@@ -101,6 +101,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #era.soon #eraFuel { color: var(--red); }
 #era.soon { border-color: var(--red); }
 #era.dark { background: #1b1e23; border-color: #59616b; }
+/* The longest line of the dark, in English, just fits beside an open window. */
+@media (max-width: 1400px) { #hud:has(#info:not([hidden])) #era { gap: 9px; padding: 5px 10px; font-size: 14px; } }
 #banner { padding: 7px 20px; border-radius: 8px; background: #5e1d16; border: 1px solid var(--red); color: #ffe3de; font-size: 16px; font-weight: 700; white-space: nowrap; }
 #eraBox { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); width: 400px; padding: 12px 16px; z-index: 6; background: rgba(15, 19, 24, 0.97); }
 /* Below the line that says what to do now, not over it. */
@@ -119,8 +121,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info .row { gap: 5px; }
 #info .row button { padding: 5px 4px; }
 #info .row.do { margin-top: 3px; padding-top: 8px; border-top: 1px solid var(--line); }
-.accepts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-.accepts button { text-align: left; padding: 3px 7px; }
+.accepts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.accepts button { text-align: left; padding: 3px 7px; white-space: normal; }
 /* Six rows of them have to fit into a low window. */
 @media (max-height: 760px) { .accepts { gap: 1px 5px; } .accepts button { min-height: 0; padding: 0 7px; } }
 .accepts .tick { display: inline-block; width: 13px; font-style: normal; color: var(--orange); }
@@ -154,6 +156,8 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 #work { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 7px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 #work button { width: 78px; height: 78px; padding: 5px 2px 4px; display: grid; grid-template-rows: 36px 1fr auto; justify-items: center; align-items: center; font-size: 12px; line-height: 1.15; }
 #work button canvas { width: 34px; height: 34px; }
+/* A long name takes two lines; all cards of a row grow with it. */
+#work .shelf button { width: 88px; height: auto; min-height: 78px; white-space: normal; }
 #work button .sign { font-size: 21px; line-height: 36px; }
 #work button em { font-style: normal; font-size: 12.5px; font-variant-numeric: tabular-nums; min-height: 15px; }
 /* The count of open repairs stands above the goods for more of them. */
@@ -239,18 +243,24 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 .go { font-size: 15px; font-weight: 700; padding: 12px 8px; background: #7a2a20; border-color: var(--red); }
 .go:hover { background: #98372b; }
 
-/* The way to shale: under every panel, and no click ends on it. */
-#toField { position: absolute; left: 0; top: 0; width: 50px; height: 50px; pointer-events: none; }
-#toField > svg { position: absolute; inset: 0; width: 50px; height: 50px; fill: #14191f; stroke: #8b98a4; stroke-width: 1.5; stroke-linejoin: round; }
-#toField > svg.sign20 { inset: 15px; width: 20px; height: 20px; stroke: none; }
+/* The ways to shale and to iron: under every panel, and no click ends on them. */
+.waySign { position: absolute; left: 0; top: 0; width: 50px; height: 50px; pointer-events: none; }
+.waySign > svg { position: absolute; inset: 0; width: 50px; height: 50px; fill: #14191f; stroke: #8b98a4; stroke-width: 1.5; stroke-linejoin: round; }
+.waySign > svg.sign20 { inset: 15px; width: 20px; height: 20px; stroke: none; }
 #tip { position: absolute; left: 0; top: 0; max-width: 270px; padding: 6px 10px; border-radius: 6px; background: rgba(10, 13, 17, 0.94); border: 1px solid var(--line); font-size: 13px; pointer-events: none !important; z-index: 8; }
 #tip b { display: block; }
-.gauge { display: flex; box-sizing: border-box; width: 230px; height: 16px; margin: 3px 0; padding: 2px; border: 1px solid #6c7784; border-radius: 3px; background: #0b0e12; }
-.gauge i { box-sizing: border-box; flex: none; height: 100%; }
-.gauge .taken { background: repeating-linear-gradient(-45deg, #4a535e 0 2px, #1c222a 2px 6px); }
-.gauge .block { border: solid #0b0e12; border-width: 0 1px; background: var(--orange); background-clip: padding-box; }
-.gauge .broken { position: relative; }
-.gauge .broken::before, .gauge .broken::after { content: ''; position: absolute; inset: 0 1px; border: 1px dashed #ffd84a; background: rgba(255, 216, 74, 0.5); }
+#tip .mouse { width: 12px; height: 17px; margin-right: 6px; vertical-align: -4px; }
+.gauge { position: relative; display: flex; box-sizing: border-box; width: 240px; height: 16px; margin: 3px 0; }
+.gauge u { position: absolute; inset: 0 auto 0 0; box-sizing: border-box; border: 1px solid #aab4be; border-radius: 3px; background: #0b0e12; }
+.gauge i { position: relative; box-sizing: border-box; flex: none; height: 100%; border: solid transparent; border-width: 3px 1px; background-clip: padding-box; }
+.gauge .taken { background-image: repeating-linear-gradient(-45deg, #87929e 0 2px, #1c222a 2px 6px); }
+.gauge .block { background-color: var(--orange); }
+.gauge .off { background-color: var(--red); }
+/* The slim bar of a raid. It has no tie to the lever and takes the width of its place. */
+#load { display: block; width: 100%; }
+#load[hidden] { display: none; }
+#load .gauge { width: 100%; height: 10px; margin: 2px 0 0; }
+#load .gauge i { border-width: 2px 0.5px; }
 .gauge .broken::before { clip-path: polygon(0 0, 48% 0, 36% 35%, 54% 60%, 42% 100%, 0 100%); transform: translate(0, -3px) rotate(-4deg); }
 .gauge .broken::after { clip-path: polygon(100% 0, 58% 0, 46% 35%, 64% 60%, 52% 100%, 100% 100%); transform: translate(2px, 3px) rotate(4deg); }
 #tip ul { margin: 5px 0; padding-left: 17px; }
@@ -297,7 +307,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 }
 
 /* ---- the otters' day */
-.opens { cursor: pointer; border-radius: 5px; padding: 3px 5px; }
+.opens { cursor: pointer; border-radius: 5px; padding: 5px; }
 .opens:hover { background: var(--over); }
 #foods { gap: 3px; }
 #foods .good b { min-width: 0; }
@@ -334,7 +344,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .log td { padding: 4px 12px 4px 0; text-align: left; white-space: normal; vertical-align: top; }
 .log td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chip .arrow { font-size: 19px; line-height: 13px; vertical-align: -2px; }
-.chip button.act { flex: none; padding: 3px 9px; font-size: 12.5px; border: 1px solid currentColor; }
+.chip button.act { flex: none; padding: 5px 9px; font-size: 12.5px; border: 1px solid currentColor; }
 
 #info { width: 312px; overflow-y: auto; scrollbar-width: thin; }
 .why { font-size: 12.5px; }
@@ -407,6 +417,8 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 
 #bar .read { padding-right: 6px; white-space: nowrap; }
 #info { gap: 6px; max-height: calc(100% - 392px); }
+/* Above the drive button there are the arrows of the course too, as long as they are open. */
+:not(.small) > body #hud:has(#course:not([hidden])) #info { max-height: calc(100% - 520px); }
 #info .needs { display: grid; gap: 6px; }
 #info .needs .meter { grid-template-columns: 62px 1fr auto; align-items: center; }
 #info .needs .meter > div { grid-column: 2; grid-row: 1; }
@@ -469,7 +481,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 #info .project button { position: relative; padding: 1px 6px; min-height: 27px; }
 #info .project button:first-child { display: grid; grid-template-columns: 46px 1fr auto; gap: 0 7px; align-items: center; text-align: left; opacity: 1; }
 #info .project button:only-child { grid-column: 1 / -1; }
-.project .opens { display: flex; gap: 2px; padding: 0; }
+.project .opens { display: flex; align-items: center; gap: 2px; min-height: 26px; padding: 0; }
 .project img { width: 22px; height: 22px; display: block; }
 .project em { font-style: normal; font-variant-numeric: tabular-nums; }
 .project i { position: absolute; left: 6px; right: 6px; bottom: 1px; height: 3px; border-radius: 2px; overflow: hidden; }

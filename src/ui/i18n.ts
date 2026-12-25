@@ -10,7 +10,7 @@ const EN = {
   'intro.4': 'After day {light} the dark era begins. For {days} days the machine must keep moving: put by {fuel} shale or more.',
   'intro.5': 'A machine that stands still in the dark for {grace} seconds is swallowed, and all stops together may last {credit}. If every otter goes down, it is over too.',
   'intro.6': 'Otters eat, sleep and have moods. They see to it themselves; give them mushrooms, a stove and beds. Who does which work is set in the work table.',
-  'intro.keys': 'L lever · Space pause · 1 2 3 4 speed · T work table · G dig · M drive · J log · R turn · C back to the machine · wheel zoom · drag the ground to look around',
+  'intro.keys': 'L lever · Space pause · 1 2 3 4 speed · T work table · G dig · M drive · J log · R turn · C back to the machine · wheel zoom · drag to look around',
   'intro.goOn': 'Continue',
   'intro.goOnAbout': 'Day {day}, {clock}',
   'intro.beginning': 'From the beginning',
@@ -70,6 +70,7 @@ const EN = {
   'thing.pebbleBoard': 'Pebble board',
   'thing.tallRock': 'Rock',
   'thing.oreVein': 'Ore vein',
+  'thing.richVein': 'Great iron lode',
   'thing.workbench': 'Workbench',
   'thing.refinery': 'Refinery',
   'thing.researchBench': 'Research bench',
@@ -90,8 +91,8 @@ const EN = {
   'drawer.module': 'Expand',
 
   'about.turret': 'Goes on a wall. Shoots only what it sees itself. Range {range}. Uses {draw} power to fire.',
-  'about.mortar': 'Goes on a wall. Shells monsters anyone sees, from {min} to {range} tiles. Uses {draw} power to fire.',
-  'about.flame': 'Goes on a wall. Burns monsters in front of it. Range {range}. Uses {draw} power to fire.',
+  'about.mortar': 'Goes on a wall. Shells monsters anyone sees, from {min} to {range} tiles. A direct hit breaks hard shells, splinters hardly do. Uses {draw} power to fire.',
+  'about.flame': 'Goes on a wall. Heats the monsters in front of it: hard shells soften, and what is hot burns a little. Burns for {burn} s, then rests for {rest} s. Range {range}. Uses {draw} power to fire.',
   'about.move': 'Click the new place. R turns furniture.',
   'about.demolish': 'Take something down and get back part of its price. Click plans or drag over them to cancel them for the full price.',
   'about.repair': 'Repair one wall, door or turret. Between raids repairs go {times} times as fast as during one.',
@@ -104,6 +105,8 @@ const EN = {
   'about.module': '{size} × {size} more tiles for the machine, with walls around them. Running then takes {module} more shale an hour: the fuel in the generator lasts {after} hours instead of {before}.',
   'about.crop': 'An otter builds it, sows and harvests. {item}: {n} pieces from a tile every {hours} hours, moving or not.',
   'about.fuelTank': 'Holds {n} pieces of fuel. The derrick fills it.',
+  'rig.field': 'On a shale field · {n} an hour',
+  'rig.bare': 'Bare ground · {n} an hour',
   'about.rig': 'Pumps {n} shale an hour here, by itself, while anchored. Uses {draw} power.',
   'about.workbench': 'Turrets, mortars and components are made here. Uses {draw} power.',
   'about.refinery': 'Turns {per} shale into 1 refined fuel, which drives as far as {worth} shale. Needs an otter. Uses {draw} power.',
@@ -327,8 +330,10 @@ const EN = {
   'guide.tank': 'Build a fuel tank for the shale.',
   'guide.leave': 'Depart before the dark era. Standing still for {grace} s, the machine is swallowed.',
 
-  'off.later': 'Off: the power left is not enough. Turrets with a target nearer the walls go first.',
-  'off.standby': 'Off: standby leaves too little power to fire.',
+  'off.lacks': 'Off: needs {need} more to fire, {left} left',
+  'off.uses': 'In use: {list}',
+  'off.kind': '{name} ×{n} {power}',
+  'off.standby': 'standby {power}',
 
   'menu.plain': 'Simple picture (slow computers)',
   'menu.high': 'Picture: high',
@@ -501,7 +506,7 @@ const EN = {
   'ask.diet.sparing': 'One meal a day. Malnutrition grows, work slows down and the mood falls.',
   'ask.shift.day': 'Sleeps at night.',
   'ask.shift.night': 'Sleeps from {from}:00 to {to}:00 and works at night.',
-  'ask.arm': 'Combat gear on whatever the lever; it does no other work, and goes where you click',
+  'ask.arm': 'Combat gear on whatever the lever; it does no other work, and goes where you right click',
   'table.open': 'Work table (T)',
   'table.show': 'Table of work',
   'table.title': 'Who does what',
@@ -546,6 +551,7 @@ const EN = {
   'chip.rack': '{name} cannot reach a gear rack',
   'chip.holes': 'Outer walls broken: {n}',
   'chip.stuck': '{name} stopped: no room',
+  'chip.noWay': '{name} stopped: no way there',
   'chip.tanksFull': '{name} stopped: fuel tanks full',
   'chip.noTank': '{name} stopped: no fuel tank',
   'chip.beyond': 'Out of reach on the road: {goods}',
@@ -575,8 +581,8 @@ const EN = {
   'note.closed': 'The new module is walled in',
   'otter.outfit.work': 'In work clothes',
   'otter.outfit.gear': 'In combat gear',
-  'otter.clickTile': 'Click a tile to send it there.',
-  'otter.armAbout': 'Combat gear on whatever the lever; it does no other work, and goes where you click',
+  'otter.clickTile': 'Right click a tile to send it there.',
+  'otter.armAbout': 'Combat gear on whatever the lever; it does no other work, and goes where you right click',
   'otter.select': 'Click: what this otter is doing',
 
   'say.lever': 'Defense power on',
@@ -630,9 +636,11 @@ const EN = {
 
   'wait.raid': 'Waits for the end of the raid',
   'wait.baseWrecked': 'Waits for the wall under it',
+  'wait.place': 'Waits until its place is free',
+  'wait.kept': 'Stays in use until the goods for what comes here are aboard',
   'wait.rock': 'A rock is in the way, drive on a little',
   'wait.noGoods': 'Not enough: {goods}',
-  'wait.claimed': 'Other plans come first: {goods}',
+  'wait.behind': '{goods} goes to [{name}] first, planned before this',
   'wait.noBench': 'Needs a workbench',
   'wait.bench': 'Waits for the workbench',
   'wait.noWay': 'No way to get there',
@@ -706,7 +714,9 @@ const EN = {
   'reason.jobHere': 'Something is already planned here',
   'reason.demolishOrdered': 'Already to be taken down',
   'reason.noMountBase': 'Turrets go on walls only',
-  'reason.baseWrecked': 'Repair the wall first',
+  'reason.baseWrecked': 'The wall has to stand first',
+  'reason.place': 'Its place is not free yet',
+  'reason.kept': 'The goods for what comes here are not aboard yet',
   'reason.noOuterWall': 'Only just inside an outer wall',
   'reason.sealsWay': 'This would close off part of the base',
   'reason.noSwapSpot': 'The rack needs a free tile beside it',
@@ -809,7 +819,7 @@ const KO: Record<TextKey, string> = {
   'intro.4': '{light}일이 지나면 암흑기가 옵니다. {days}일 동안 계속 달려야 하니 셰일을 {fuel}개 이상 모으세요.',
   'intro.5': '어둠 속에 {grace}초 멈춰 있으면 삼켜집니다. 암흑기 한 번에 다 합쳐 {credit}초까지 멈출 수 있습니다. 수달이 모두 쓰러져도 끝입니다.',
   'intro.6': '수달은 먹고 자며 기분도 있습니다. 스스로 챙기지만 버섯과 조리대, 침대가 있어야 합니다. 누가 무슨 일을 할지는 작업표에서 정합니다.',
-  'intro.keys': 'L 레버 · 스페이스 일시정지 · 1 2 3 4 속도 · T 작업표 · G 캐기 · M 이동 · J 일지 · R 돌리기 · C 기계로 돌아가기 · 휠 확대 · 바닥을 끌면 화면 이동',
+  'intro.keys': 'L 레버 · 스페이스 일시정지 · 1 2 3 4 속도 · T 작업표 · G 캐기 · M 이동 · J 일지 · R 돌리기 · C 기계로 돌아가기 · 휠 확대 · 끌면 화면 이동',
   'intro.goOn': '이어하기',
   'intro.goOnAbout': '{day}일째 {clock}',
   'intro.beginning': '처음부터',
@@ -869,6 +879,7 @@ const KO: Record<TextKey, string> = {
   'thing.pebbleBoard': '조약돌 놀이판',
   'thing.tallRock': '바위',
   'thing.oreVein': '광맥',
+  'thing.richVein': '거대 철광맥',
   'thing.workbench': '작업대',
   'thing.refinery': '정제소',
   'thing.researchBench': '연구대',
@@ -889,8 +900,8 @@ const KO: Record<TextKey, string> = {
   'drawer.module': '확장',
 
   'about.turret': '벽 위에 놓습니다. 자기가 보는 괴이만 쏩니다. 사거리 {range}칸. 쏠 때 전력 {draw}.',
-  'about.mortar': '벽 위에 놓습니다. 누구든 보고 있는 괴이를 {min}~{range}칸에서 포격합니다. 쏠 때 전력 {draw}.',
-  'about.flame': '벽 위에 놓습니다. 앞에 있는 괴이를 태웁니다. 사거리 {range}칸. 쏠 때 전력 {draw}.',
+  'about.mortar': '벽 위에 놓습니다. 누구든 보고 있는 괴이를 {min}~{range}칸에서 포격합니다. 직접 맞으면 단단한 장갑도 뚫지만 파편은 거의 못 뚫습니다. 쏠 때 전력 {draw}.',
+  'about.flame': '벽 위에 놓습니다. 앞에 있는 괴이를 달궈 단단한 장갑을 무르게 하고, 조금씩 태웁니다. {burn}초 뿜고 {rest}초 쉽니다. 사거리 {range}칸. 쏠 때 전력 {draw}.',
   'about.move': '옮길 곳을 누르세요. R 키로 가구를 돌립니다.',
   'about.demolish': '철거하고 재료 일부를 돌려받습니다. 예정된 일은 누르거나 끌면 취소되고 전부 돌려받습니다.',
   'about.repair': '벽, 문, 포탑 하나를 고칩니다. 습격이 없을 때는 습격 중보다 {times}배 빠릅니다.',
@@ -903,6 +914,8 @@ const KO: Record<TextKey, string> = {
   'about.module': '기계에 {size} × {size}칸을 벽까지 둘러 붙입니다. 달릴 때 셰일이 시간당 {module}개 더 듭니다. 발전기 연료로 달릴 시간: {before} → {after}시간.',
   'about.crop': '수달이 짓고, 심고, 거둡니다. 한 칸에서 {hours}시간마다 {item} {n}개. 달리는 중에도 자랍니다.',
   'about.fuelTank': '연료를 {n}개까지 담습니다. 데릭이 채웁니다.',
+  'rig.field': '셰일밭 위 · 시간당 {n}',
+  'rig.bare': '맨땅 · 시간당 {n}',
   'about.rig': '정박한 동안 여기서 혼자 한 시간에 셰일 {n}개를 퍼 올립니다. 전력 {draw}.',
   'about.workbench': '포탑, 박격포, 부품을 만드는 곳입니다. 전력 {draw}.',
   'about.refinery': '셰일 {per}개로 고급 연료 1개를 만듭니다. 하나로 셰일 {worth}개만큼 달립니다. 수달이 붙어 있어야 합니다. 전력 {draw}.',
@@ -1126,8 +1139,10 @@ const KO: Record<TextKey, string> = {
   'guide.tank': '셰일을 모아 둘 연료 탱크를 지으세요.',
   'guide.leave': '암흑기 전에 출발하세요. {grace}초 멈춰 있으면 삼켜집니다.',
 
-  'off.later': '꺼짐: 남은 전력으로는 모자랍니다. 벽에 더 가까운 괴이를 노리는 포탑이 먼저 받습니다.',
-  'off.standby': '꺼짐: 대기 전력을 빼면 쏠 전력이 모자랍니다.',
+  'off.lacks': '꺼짐: 쏘려면 {need} 더 필요한데 {left} 남음',
+  'off.uses': '지금 쓰는 곳: {list}',
+  'off.kind': '{name} {n}대 {power}',
+  'off.standby': '대기 {power}',
 
   'menu.plain': '단순한 화면 (느린 컴퓨터용)',
   'menu.high': '그림 높음',
@@ -1300,7 +1315,7 @@ const KO: Record<TextKey, string> = {
   'ask.diet.sparing': '하루 한 끼만 먹습니다. 영양실조가 쌓여 일이 느려지고 기분이 떨어집니다.',
   'ask.shift.day': '밤에 잡니다.',
   'ask.shift.night': '{from}시부터 {to}시까지 자고 밤에 일합니다.',
-  'ask.arm': '레버와 상관없이 전투 장비를 입습니다. 다른 일은 하지 않고, 누른 칸으로 갑니다',
+  'ask.arm': '레버와 상관없이 전투 장비를 입습니다. 다른 일은 하지 않고, 오른쪽 클릭한 칸으로 갑니다',
   'table.open': '작업표 (T)',
   'table.show': '작업표 열기',
   'table.title': '작업표',
@@ -1345,6 +1360,7 @@ const KO: Record<TextKey, string> = {
   'chip.rack': '{name}: 장비 거치대로 갈 길이 없음',
   'chip.holes': '무너진 바깥벽 {n}',
   'chip.stuck': '{name} 멈춤: 놓을 자리 없음',
+  'chip.noWay': '{name} 멈춤: 갈 수 없음',
   'chip.tanksFull': '{name} 멈춤: 연료 탱크 가득 참',
   'chip.noTank': '{name} 멈춤: 연료 탱크 없음',
   'chip.beyond': '달리면 닿지 않는 곳: {goods}',
@@ -1374,8 +1390,8 @@ const KO: Record<TextKey, string> = {
   'note.closed': '새 모듈을 벽으로 다 둘렀습니다',
   'otter.outfit.work': '작업복 차림',
   'otter.outfit.gear': '전투 장비 차림',
-  'otter.clickTile': '칸을 누르면 그곳으로 갑니다.',
-  'otter.armAbout': '레버와 상관없이 전투 장비를 입습니다. 다른 일은 하지 않고, 누른 칸으로 갑니다',
+  'otter.clickTile': '칸을 오른쪽 클릭하면 그곳으로 갑니다.',
+  'otter.armAbout': '레버와 상관없이 전투 장비를 입습니다. 다른 일은 하지 않고, 오른쪽 클릭한 칸으로 갑니다',
   'otter.select': '누르면 이 수달의 상태가 보입니다',
 
   'say.lever': '방어 전력 켜짐',
@@ -1428,10 +1444,12 @@ const KO: Record<TextKey, string> = {
   'cancel.upgrade': '업그레이드 취소',
 
   'wait.raid': '습격이 끝나야 합니다',
-  'wait.baseWrecked': '아래 벽부터 고쳐야 합니다',
+  'wait.baseWrecked': '아래 벽이 먼저 서야 합니다',
+  'wait.place': '자리가 비어야 합니다',
+  'wait.kept': '새것의 재료가 모일 때까지 그대로 씁니다',
   'wait.rock': '바위에 걸립니다. 조금 더 달려서 정박하세요',
   'wait.noGoods': '재료가 모자랍니다: {goods}',
-  'wait.claimed': '다른 계획이 먼저 씁니다: {goods}',
+  'wait.behind': '앞의 [{name}]에 {goods}을(를) 먼저 씁니다',
   'wait.noBench': '작업대가 있어야 합니다',
   'wait.bench': '작업대에서 나오길 기다립니다',
   'wait.noWay': '갈 길이 없습니다',
@@ -1505,7 +1523,9 @@ const KO: Record<TextKey, string> = {
   'reason.jobHere': '여기에는 이미 예정된 일이 있습니다',
   'reason.demolishOrdered': '이미 철거할 예정입니다',
   'reason.noMountBase': '포탑은 벽 위에만 놓습니다',
-  'reason.baseWrecked': '벽부터 고쳐야 합니다',
+  'reason.baseWrecked': '벽이 먼저 서야 합니다',
+  'reason.place': '아직 자리가 비지 않았습니다',
+  'reason.kept': '새것의 재료가 아직 모이지 않았습니다',
   'reason.noOuterWall': '바깥벽 바로 안쪽에만 놓습니다',
   'reason.sealsWay': '길이 막힙니다',
   'reason.noSwapSpot': '거치대 옆에 빈칸이 있어야 합니다',
@@ -1609,10 +1629,9 @@ export function lang(): Lang {
   return current;
 }
 
-/** Does a Korean syllable end on a consonant other than ㄹ? */
-function closed(syllable: string): boolean {
-  const end = (syllable.charCodeAt(0) - 0xac00) % 28;
-  return syllable >= '가' && syllable <= '힣' && end !== 0 && end !== 8;
+/** The consonant a Korean syllable ends on, by its place in the alphabet: 0 = none, 8 = ㄹ. */
+function ending(syllable: string): number {
+  return syllable >= '가' && syllable <= '힣' ? (syllable.charCodeAt(0) - 0xac00) % 28 : 0;
 }
 
 /** The text of a key in the current language. Keys that come from the simulation are plain strings. */
@@ -1622,7 +1641,7 @@ export function t(key: string, values: Record<string, string | number> = {}): st
   if (text === undefined) return key;
   const filled = text.replace(/\{(\w+)\}/g, (all, name: string) => (name in values ? String(values[name]) : all));
   // Korean: the particle goes with the sound the word before it ends on.
-  const full = filled.replace(/(.)\(으\)로/g, (_, last: string) => `${last}${closed(last) ? '으로' : '로'}`);
+  const full = filled.replace(/(.)\(으\)로/g, (_, last: string) => `${last}${[0, 8].includes(ending(last)) ? '로' : '으로'}`).replace(/(.)을\(를\)/g, (_, last: string) => `${last}${ending(last) === 0 ? '를' : '을'}`);
   // Browsers may break a line between a percent sign and the particle after it; the word joiner forbids it.
   return full.replace(/%(?=[가-힣])/g, '%\u2060');
 }

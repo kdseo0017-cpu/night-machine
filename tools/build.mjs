@@ -2,6 +2,7 @@
 //   node tools/build.mjs          -> game + tools
 //   node tools/build.mjs game     -> dist/night-machine.html (one self-contained file)
 //   node tools/build.mjs light    -> dist/night-machine-light.html (the same game, starting in the light picture)
+//   node tools/build.mjs release  -> dist/night-machine-release.html (as players get it: debug tools only in the developer mode)
 //   node tools/build.mjs tools    -> dist/tools/<name>.mjs for every tools/<name>.ts CLI
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 import { build } from 'esbuild';
@@ -15,7 +16,7 @@ const target = process.argv[2] ?? 'all';
 mkdirSync(join(root, 'dist'), { recursive: true });
 
 /** One self-contained page: script, style and baked pictures go into the html. */
-async function buildPage({ entry, page, css = '', out, plugins = [], quality = '' }) {
+async function buildPage({ entry, page, css = '', out, plugins = [], quality = '', release = false }) {
   const js = await build({
     entryPoints: [entry],
     bundle: true,
@@ -27,7 +28,7 @@ async function buildPage({ entry, page, css = '', out, plugins = [], quality = '
     legalComments: 'eof', // the licence line of three.js stays in the page
     plugins,
   });
-  const html = readFileSync(page, 'utf8').replace('<html ', quality ? `<html data-quality="${quality}" ` : '<html ');
+  const html = readFileSync(page, 'utf8').replace('<html ', `<html ${quality ? `data-quality="${quality}" ` : ''}${release ? 'data-release ' : ''}`);
   if (!['/*__JS__*/', '<!--__BAKED__-->', ...(css ? ['/*__CSS__*/'] : [])].every((mark) => html.includes(mark))) {
     throw new Error(`${page} must contain the placeholders /*__CSS__*/, /*__JS__*/ and <!--__BAKED__-->`);
   }
@@ -83,6 +84,7 @@ async function buildTools() {
 
 if (target === 'game') await buildGame();
 else if (target === 'light') await buildGame({ out: 'night-machine-light.html', quality: 'light' });
+else if (target === 'release') await buildGame({ out: 'night-machine-release.html', release: true });
 else if (target === 'range') await buildRange();
 else if (target === 'all') {
   if (existsSync(join(root, 'src', 'ui', 'main.ts'))) await buildGame();

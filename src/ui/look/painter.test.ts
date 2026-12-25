@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { LookPainter } from './painter';
+
+/** What a painter without a graphics card does to its canvas, in order: a new size empties it. */
+function bare(): { painter: { paced(seconds: number, script: number): void; render(...args: unknown[]): void }; done: string[] } {
+  const done: string[] = [];
+  const painter = Object.assign(Object.create(LookPainter.prototype), {
+    size: { w: 838, h: 870 },
+    quality: 'light',
+    blind: false,
+    sized: false,
+    budget: { share: 1, frame: () => true },
+    renderer: { setSize: () => done.push('size'), info: { reset() {}, render: { calls: 0, triangles: 0 } } },
+    post: { resize() {}, shimmer: { set() {} }, render: () => done.push('picture') },
+    relief: {},
+    card: { before() {}, after() {} },
+    fx: { flames: { heat: 0 }, clouds: () => null },
+    flow: { share: () => 0 },
+    uploads: { look() {}, teach() {} },
+    frame: { calls: 0, triangles: 0 },
+    prepare() {},
+  });
+  return { painter, done };
+}
+
+describe('a picture that changes its size on a slow computer', () => {
+  it('takes the new size right before the next picture, never after one: that would show an empty canvas', () => {
+    const { painter, done } = bare();
+    for (let i = 0; i < 3; i++) {
+      painter.render(null, {}, 1 / 60, 0);
+      painter.paced(1 / 20, 0.004);
+      expect(done.at(-1)).toBe('picture');
+    }
+    expect(done).toEqual(['size', 'picture', 'size', 'picture', 'size', 'picture']);
+  });
+});

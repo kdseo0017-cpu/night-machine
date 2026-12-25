@@ -3,6 +3,7 @@ import { battleConfig, type GameConfig, type Goods, type Mark, type Skill } from
 import { GuideList, guideLines } from './guide';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
+import { firingNow } from '../sim/battle/outlook';
 import { undoable } from '../sim/battle/commands';
 import { awaitsFuel } from '../sim/battle/travel';
 import { cropDraw } from '../sim/battle/crops';
@@ -34,6 +35,9 @@ import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResul
  * at the bottom in one strip, the machine in the space between. `narrow` = the width alone asks for it.
  */
 const ROOM = { width: 1280, height: 700 };
+
+/** Milliseconds for which a word beside the mouse stands. */
+const WORD = 1500;
 
 /** Pixels of a picture on the build panel. */
 const ICON = 80;
@@ -176,7 +180,10 @@ export class Hud {
         if (close?.startsWith('note.')) this.notes.close(close.slice(5));
         else if (chip) this.follow(this.current, chip);
         else if (product) this.controls.look(product);
-        else if (close === 'info') this.controls.reset();
+        else if (close === 'info') {
+          if (this.controls.panel) this.controls.back(this.current.board());
+          else this.controls.reset();
+        }
         else if (close === 'guide') {
           // The whole list beside the column folds up first.
           if (this.small && this.guideWhole) this.guideWhole = false;
@@ -270,7 +277,7 @@ export class Hud {
         this.eraOpen = false;
         return;
       case 'info':
-        return this.controls.closePanel();
+        return this.current ? this.controls.back(this.current.board()) : this.controls.closePanel();
       case 'drawer':
         this.drawer = '';
         return;
@@ -343,6 +350,13 @@ export class Hud {
     box.append(line);
     while (box.children.length > 2) box.firstElementChild?.remove();
   }
+
+  /** Says why not right beside the mouse, for a moment. */
+  beside(text: string): void {
+    this.word = { text, until: performance.now() + WORD };
+  }
+
+  private word = { text: '', until: 0 };
 
   /** Where the first line of the messages ends, in pixels of the window. */
   get textBottom(): number {
@@ -517,6 +531,8 @@ export class Hud {
     const waits = b.leverDown && b.travel.phase !== 'anchored';
     put(byId('leverHint'), t(locked ? 'lever.locked' : !b.leverDown ? 'lever.pull' : waits ? 'lever.anchoring' : b.raid || over ? 'lever.on' : 'lever.raise'));
 
+    this.load(session, board);
+
     // Driving, and the generator's store.
     const drive = byId<HTMLButtonElement>('drive');
     const { phase, left } = b.travel;
@@ -560,7 +576,7 @@ export class Hud {
     else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null, this.controls.asker);
     show(info, html !== '');
     // Whoever is about to be sent somewhere needs the base in sight: a small window then shows the title alone.
-    const sends = this.small && !watching && !this.controls.raid && !this.controls.product && this.controls.sends(board);
+    const sends = this.small && !watching && !this.controls.raid && !this.controls.product && selected >= 0 && this.controls.sends(board);
     const about = `${selected} ${inspected} ${this.controls.raid} ${this.controls.product} ${sends}`;
     if (about !== this.foldedFor) {
       this.foldedFor = about;
@@ -831,7 +847,7 @@ export class Hud {
           return lock === '' ? text : `${text} ${lock}`;
         }
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { more: Math.round(100 * ((cfg.objects[id]?.patientPace ?? 1) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds } : { more: Math.round(100 * ((cfg.objects[id]?.patientPace ?? 1) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
         return `${text} ${lacksText(board, this.cost(board, id))}`.trim();
@@ -869,6 +885,7 @@ export class Hud {
       html = `<b>${escape(button?.querySelector('span:not(.sign)')?.textContent ?? '')}</b>${escape(this.about(board, this.explained))}`;
       above = button?.getBoundingClientRect();
     } else if (this.asked?.isConnected) html = this.askedHtml(session, board, this.asked.dataset.ask ?? '');
+    else if (mouse.over && performance.now() < this.word.until) html = `<span class="bad">${escape(this.word.text)}</span>`;
     else if (mouse.over) html = this.previewHtml(session, board) ?? tileHtml(session, board, this.controls);
     show(this.tip, html !== '');
     if (html === '') return;
@@ -952,6 +969,13 @@ export class Hud {
     const [ask = '', of = ''] = what.split(':');
     const values = { own: day.crops[of]?.perOtter ?? 0, times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: day.overwork.bed, wake: day.overwork.wake, gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
     return what === 'era' && this.eraOpen ? '' : escape(t(`ask.${ask}`, values));
+  }
+
+  /** The slim power bar of a raid: what fires and what lacks the power for it. It fills whatever `#load` stands in. */
+  private load(session: Session, board: Board): void {
+    const fought = board.b.raid !== null && board.b.leverDown && !session.world.over;
+    show(byId('load'), fought);
+    if (fought) fill(byId('load'), gaugeHtml(firingNow(board, session.world.state)));
   }
 
   private previewHtml(session: Session, board: Board): string | null {

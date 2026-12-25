@@ -170,7 +170,8 @@ export class LookPainter implements Painter {
   }
 
   paced(seconds: number, script: number): void {
-    if (this.budget?.frame(seconds, script)) this.pixels();
+    // It is asked after the picture was drawn, and a new size empties the canvas: the next picture takes it right before it is drawn.
+    if (this.budget?.frame(seconds, script)) this.sized = false;
   }
 
   private sized = false;
@@ -538,15 +539,15 @@ export class LookPainter implements Painter {
 
   counts(): PainterCounts {
     const { info } = this.renderer;
-    return { drawCalls: this.frame.calls, triangles: this.frame.triangles, ...this.rig.count(), textures: info.memory.textures, geometries: info.memory.geometries, programs: info.programs?.length ?? 0, bakedMB: this.fx.bakedMB, cardMs: this.card.mean };
+    return { drawCalls: this.frame.calls, triangles: this.frame.triangles, ...this.rig.count(), textures: info.memory.textures, geometries: info.memory.geometries, programs: info.programs?.length ?? 0, bakedMB: this.fx.bakedMB, cardMs: this.card.mean, cardSum: this.card.sum };
   }
   portraits(things: readonly Portrayed[], size: number): Promise<Map<string, ImageData>> {
     if (this.blind) return Promise.resolve(new Map());
     return portraits(this.renderer, things, size);
   }
 
-  time(on: boolean): void {
-    this.card.on(on);
+  time(on: boolean, every?: number): void {
+    this.card.on(on, every);
   }
 
   private gone = false;

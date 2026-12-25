@@ -35,7 +35,7 @@ import { calendarTick, dutyOf, hourTicks, skyAt } from '../src/sim/battle/calend
 import { readBattle } from '../src/sim/battle/battle';
 import { beyond, deviceStatus, readFuel, tankLevel, tanksOf } from '../src/sim/battle/devices';
 import { foodDays } from '../src/sim/battle/food';
-import { StuckWatch, checkFaults } from '../src/sim/battle/invariants';
+import { IdleWatch, StuckWatch, checkFaults } from '../src/sim/battle/invariants';
 import { total, volumeOf } from '../src/sim/battle/goods';
 import { isOutside } from '../src/sim/battle/outside';
 import { onField, overField } from '../src/sim/battle/rig';
@@ -46,6 +46,8 @@ import type { World } from '../src/core/types';
 import type { BattleState, RaidRecord } from '../src/sim/battle/types';
 import { BOTS, battleBot, type BotName } from './bots/battlebots';
 import { ROOM } from './bots/grow';
+import { Watchman, warnings } from './bench/watchman';
+import { LEAVES } from './bots/leaves';
 
 const option = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1);
 /** Options that are not numbers of the battle config by their path. */
@@ -161,6 +163,8 @@ interface Growth {
 }
 
 interface Game {
+  /** Why this was no game (bench/watchman.ts); empty = it was one. */
+  invalid: string[];
   defence: Defence;
   bot: BotName;
   growth: Growth;
@@ -232,6 +236,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
   const act = battleBot(bot, config);
+  const watchman = new Watchman(config, LEAVES(bot));
   const from = performance.now();
   const b = world.state.battle;
   if (!b) throw new Error('no battle');
@@ -247,6 +252,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const limit = Math.max(config.battle.era.lightDays + config.battle.era.darkDays + 2, 1.5 * LAST_DAY) * day;
   const over = (): boolean => (LAST_RAID > 0 && b.records.length >= LAST_RAID && !b.raid ? true : LAST_DAY > 0 ? calendarTick(b, world.clock) >= LAST_DAY * day : b.era.survived > 0);
   const watch = new StuckWatch(config);
+  const idle = new IdleWatch();
   const { day: rules } = config.battle;
   const life: Life = { looks: 0, work: 0, idle: 0, hauling: 0, out: 0, digging: 0, rig: {}, field: 0, hunger: 0, starving: 0, malnutrition: 0, exhaustion: 0, wornOut: 0, mood: 0, steps: rules.mood.steps.map(() => 0), food: 0, short: 0, racks: { looks: 0, share: 0, full: 0, stone: 0 }, parts: { light: { work: 0, idle: 0, looks: 0, noStone: 0, oreFull: 0, stoneFull: 0 }, dark: { work: 0, idle: 0, looks: 0, noStone: 0, oreFull: 0, stoneFull: 0 } }, days: {}, downs: {}, meals: {}, spoiled: 0, worstMalnutrition: 0, worstExhaustion: 0 };
   const every = Math.round(hourTicks(config) / 6);
@@ -379,7 +385,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     const commands = act(world);
     // What the plans on walls had cost, before one of them is finished and off the list.
     const planned = b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish').map((j) => ({ kind: j.kind, tile: j.tile, steel: j.cost.steel ?? 0 }));
-    const { events } = sim.step(world, commands);
+    const { events, rejected } = sim.step(world, commands);
+    watchman.see(world, commands, rejected);
     for (const e of events) {
       if (e.type === 'raid.alarm') defence.alarms.push(outerNow());
       else if (e.type === 'shock') {
@@ -444,6 +451,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       } else if (e.type === 'module.closed' && joined > 0 && closed === 0 && boughtShut()) closed = skyAt(config, calendarTick(b, world.clock)).day;
     }
     for (const fault of [...checkFaults(events), ...watch.check(world)]) faults.add(fault);
+    const seen = world.clock.tick % config.tickRate === 0 ? readBattle(sim, world) : null;
+    if (seen) for (const fault of idle.check(seen)) faults.add(fault);
     // The first one only: the second comes ten days later, with a base of another size.
     if (warning || !events.some((e) => e.type === 'era.warning')) continue;
     warning = {
@@ -468,6 +477,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     growth.roomSteel += config.battle.structures[def]?.cost.steel ?? 0;
   }
   return {
+    invalid: watchman.verdict(),
     defence,
     bot,
     growth,
@@ -780,6 +790,8 @@ async function main(): Promise<void> {
 
 function tell(bots: readonly BotName[], done: Game[], config: GameConfig): void {
   if (done.some((g) => g.faults.length > 0)) process.exitCode = 1;
+  // Before everything else: whose numbers are none.
+  for (const bot of bots) for (const line of warnings(bot, done.filter((g) => g.bot === bot).map((g) => g.invalid ?? []))) console.log(line);
   for (const bot of bots) report(bot, done.filter((g) => g.bot === bot).sort((a, b) => a.seed - b.seed), config);
 }
 

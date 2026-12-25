@@ -8,9 +8,10 @@ import { assignCare } from './care';
 import { hourTicks, type Sky } from './calendar';
 import { growCrops, lightCrops } from './crops';
 import { objectDef } from './derive';
-import { homePower } from './devices';
-import { amountOf, available, awaited, change, keepsFor, kindsIn, objectAt, objectBusy, takeFrom, total } from './goods';
+import { coldRacks, homePower, litCrops } from './devices';
+import { amountOf, available, change, keepsFor, kindsIn, objectAt, objectBusy, takeFrom, total } from './goods';
 import { nowTick, recalls, remember } from './needs';
+import { awaited } from './turns';
 import type { DeckObject, Goods, Otter } from './types';
 import { FAR, approach, claimed, reachOf, offLimits, onTheRoad, placeTiles } from './ways';
 
@@ -35,10 +36,9 @@ function treat(g: Board, o: Otter): FoundFood | null {
 
 /** Is a dish on its way? Then nobody falls back on what is only eaten in need. A stove that gets too little power does not count. */
 export function someoneCooks(g: Board): boolean {
-  const { powered } = homePower(g);
-  return g.b.otters.some((o) => {
+  return !g.b.leverDown && g.b.otters.some((o) => {
     const stove = g.d.objects.get(o.device);
-    return stove !== undefined && objectDef(g.cfg, stove).device?.dishes === true && (powered.has(stove.id) || o.since < 0) && !g.b.leverDown;
+    return stove !== undefined && objectDef(g.cfg, stove).device?.dishes === true && (o.since < 0 || homePower(g).powered.has(stove.id));
   });
 }
 
@@ -144,7 +144,7 @@ export function runFood(g: Battle): void {
   let cooled: Set<number> | null = null;
   for (const o of b.objects) {
     if (objectDef(cfg, o).coolDraw === 0) continue;
-    cooled ??= homePower(g).cooled;
+    cooled ??= coldRacks(g).cooled;
     const next = o.cold + (cooled.has(o.id) ? 1 / freezer.coldHours : -1 / freezer.warmHours) / hour;
     o.cold = next < 1e-9 ? 0 : Math.min(1, next);
   }
@@ -277,7 +277,7 @@ export function runTargets(g: Battle): void {
     const t = g.b.targets[item];
     if (!t) continue;
     if (t.noLimit) t.resting = false;
-    else if (finished(g, item) >= t.amount) t.resting = true;
+    else if (t.amount <= 0 || finished(g, item) >= t.amount) t.resting = true;
     else if (stockOf(g, item) < restartAt(g, t.amount)) t.resting = false;
   }
 }
@@ -292,8 +292,14 @@ export function runTargets(g: Battle): void {
  */
 function nutritionAboard(g: Board, road: boolean): Record<string, number> {
   const out: Record<string, number> = {};
-  const add = (item: string, n: number): void => void (out[item] = (out[item] ?? 0) + n * (g.cfg.day.items[item]?.nutrition ?? 0));
-  const all = (goods: Goods | undefined): void => kindsIn(g.cfg, goods).forEach((item) => add(item, amountOf(goods, item)));
+  // Asked for in every tick: whatever nobody eats is passed over.
+  const add = (item: string, n: number): void => {
+    const each = g.cfg.day.items[item]?.nutrition ?? 0;
+    if (each > 0) out[item] = (out[item] ?? 0) + n * each;
+  };
+  const all = (goods: Goods | undefined): void => {
+    for (const item in goods) add(item, amountOf(goods, item));
+  };
   for (const { carry } of g.b.otters) if (carry) add(carry.item, carry.amount);
   // What lies in a stove is a meal soon.
   for (const o of g.b.objects) if (objectDef(g.cfg, o).device?.dishes && (!road || onTheRoad(g, placeTiles(g, { at: 'object', id: o.id })))) all(o.holds);
@@ -330,7 +336,7 @@ export function foodGap(g: Board, sky: Sky): { days: number; missing: number } {
   const hour = hourTicks(g.config);
   const hours = sky.dark ? sky.toLight / hour : sky.toDark / hour + cfg.era.darkDays * cfg.time.hoursPerDay;
   const food = nutritionAboard(g, true);
-  const { lit } = homePower(g);
+  const lit = litCrops(g);
   for (const [key, crop] of Object.entries(g.b.crops)) {
     const def = cfg.day.crops[crop.def];
     if (def && crop.sown && (def.draw === 0 || lit.has(Number(key))) && onTheRoad(g, [Number(key)]) && def.hours - crop.grown <= hours) food[def.item] = (food[def.item] ?? 0) + def.yield * (cfg.day.items[def.item]?.nutrition ?? 0);

@@ -20,7 +20,7 @@ import {
 } from './battle';
 import { openHoles, rollForOldHoles } from './breach';
 import { FOUR, crowdTiles, occupy, placeId, rowOf } from './derive';
-import { NO_BREAKING, UNREACHABLE, computeField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
+import { NO_BREAKING, UNREACHABLE, computeField, copyField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
 import { hurtOtter } from './otters';
 import type { Monster, StrikePlace } from './types';
 import { wreck } from './wreck';
@@ -96,8 +96,8 @@ function stale(g: Battle): void {
   g.d.inStale = true;
 }
 
-/** Forgets place, crowd and target; the monster looks for something to do from the next tick on. */
-function setWalking(g: Battle, m: Monster): void {
+/** Forgets place, crowd and target; the monster looks for something to do from the next tick on. `going`: once it has finished the step it is in. */
+function setWalking(g: Battle, m: Monster, going = false): void {
   if (m.role === 'strike' || m.role === 'push' || m.role === 'otter') g.d.standing[at(g, m)] = -1;
   if (m.role === 'toCrowd') g.d.standing[m.crowdTile] = -1;
   m.role = 'walk';
@@ -107,7 +107,7 @@ function setWalking(g: Battle, m: Monster): void {
   m.target = -1;
   m.waiting = false;
   m.wake = Math.max(m.wake, g.tick + 1);
-  halt(m);
+  if (!going) halt(m);
   stale(g);
 }
 
@@ -142,17 +142,17 @@ function stepUp(g: Battle, place: StrikePlace): void {
 }
 
 /** Takes a monster out of its place or crowd (it dies, or leaves for a hole). */
-function leavePlace(g: Battle, m: Monster): void {
+function leavePlace(g: Battle, m: Monster, going = false): void {
   const place = m.place === '' ? undefined : placeOf(g, m.place);
-  setWalking(g, m);
+  setWalking(g, m, going);
   if (!place) return;
   if (place.striker === m.id) stepUp(g, place);
   else place.pushers.splice(place.pushers.indexOf(m.id), 1);
 }
 
-/** The monster goes in for the otters. */
+/** The monster goes in for the otters, once it has finished the step it is in. */
 export function goIn(g: Battle, m: Monster): void {
-  leavePlace(g, m);
+  leavePlace(g, m, true);
   m.inside = true;
   m.rollOnArrival = false;
 }
@@ -176,12 +176,12 @@ export function releasePlaces(g: Battle, wall: TileIndex): void {
   for (const place of g.b.places.filter((p) => p.wall === wall)) {
     removePlace(g, place);
     const striker = g.d.byId.get(place.striker);
-    if (striker) setWalking(g, striker);
+    if (striker) setWalking(g, striker, true);
     for (const id of place.pushers) {
       const m = g.d.byId.get(id);
       if (!m) continue;
       const pushing = m.role === 'push';
-      setWalking(g, m);
+      setWalking(g, m, true);
       if (pushing && !m.inside) joinCrowd(g, m, at(g, m));
     }
   }
@@ -280,7 +280,10 @@ function refreshOutField(g: Battle): void {
     if (d.breakable[outer.wall] !== 1) continue;
     for (const t of taken.has(outer.id) ? outer.fan : [outer.tile]) if ((d.standing[t] as number) < 0) goals.push(t);
   }
-  computeField(d.outField, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals, needs });
+  // At the alarm nobody has a place yet. With every wall whole the goals are those of the field the raid was laid out by.
+  const same = d.hull !== null && taken.size === 0 && goals.length === d.outerPlaces.length;
+  if (same && needs.every((t) => covers(d.hull as FlowField, t))) copyField(d.outField, d.hull as FlowField);
+  else computeField(d.outField, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals, needs });
   d.outGoals = goals.length;
   d.outStale = false;
 }
@@ -599,6 +602,8 @@ function act(g: Battle, m: Monster): void {
   m.role = 'strike';
   halt(m);
   occupy(g.d, place.tile, m.id);
+  // In a corner this tile may be a place at another wall as well.
+  stale(g);
   if (g.tick >= place.due) strikeWall(g, m, place);
 }
 

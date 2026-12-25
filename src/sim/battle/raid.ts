@@ -64,8 +64,9 @@ function drawDirection(g: Battle): Direction {
 function startTiles(g: Battle, raid: RaidState, speed: number): TileIndex[] {
   const { alarm } = g.cfg;
   const { d } = g;
-  const field = hullField(d);
   const from = Math.round(alarm.seconds * speed * STRAIGHT_STEP);
+  // One step beyond the line as well: with that the monsters' own field is known (`refreshOutField`).
+  const field = hullField(d, from + 2 * DIAGONAL_STEP);
   // Doubled coordinates, so that the middle of the machine is a whole number for any deck size.
   const midX = 2 * d.box.x + d.box.w - 1;
   const midY = 2 * d.box.y + d.box.h - 1;
@@ -143,9 +144,9 @@ function whoComes(g: Battle, size: number): string[] {
 }
 
 /**
- * Sounds the alarm: monsters set out from where the walk to the machine takes the alarm's time. The sides take turns in
- * the order drawn at the start; the angle is chance [director 2026-12-25, for testing]. A side without ground for them
- * is passed over and stays the next in line; false = there is none on any.
+ * Sounds the alarm: monsters set out from where the walk to the machine takes the alarm's time. Every side has its turn
+ * once within four raids, in an order drawn anew for every four; the angle is chance [director 2026-12-25, for testing].
+ * A side without ground for them is passed over and stays the next in line; false = there is none on any.
  */
 function startRaid(g: Battle, size: number): boolean {
   const { b, cfg, config, ctx } = g;
@@ -153,13 +154,19 @@ function startRaid(g: Battle, size: number): boolean {
   const index = b.records.length;
   const raid: RaidState = { index, ...drawDirection(g), oldHoles: openHoles(g), lively: g.tick };
   let tiles: TileIndex[] = [];
-  const side = b.sides.find((s) => {
-    Object.assign(raid, onSide(raid, s));
-    tiles = startTiles(g, raid, kind.speed);
-    return tiles.length > 0;
-  });
+  const next = (): number | undefined =>
+    b.sides.find((s) => {
+      Object.assign(raid, onSide(raid, s));
+      tiles = startTiles(g, raid, kind.speed);
+      return tiles.length > 0;
+    });
+  let side = next();
+  if (side === undefined) {
+    b.sides = ctx.rng('sides').shuffled([0, 1, 2, 3]);
+    side = next();
+  }
   if (side === undefined) return false;
-  b.sides = [...b.sides.filter((s) => s !== side), side];
+  b.sides = b.sides.filter((s) => s !== side);
   const kinds = whoComes(g, size);
   b.raid = raid;
   b.stance = 'post';

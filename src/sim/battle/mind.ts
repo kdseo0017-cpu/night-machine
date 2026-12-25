@@ -18,10 +18,10 @@ import { assignCare, callIn, endCare, findBed, fuelTrip, isCalled } from './care
 import { eachDeckTile, objectDef } from './derive';
 import { fuelAtHand, fuelUrgent, heldFuel } from './devices';
 import { chooseFood, mealDue } from './food';
-import { amountOf, haulStands, leaveMeal } from './goods';
+import { amountOf, haulStands, lay, leaveMeal, room } from './goods';
 import { isAftermath, leaveWork, onHull } from './jobs';
 import { dutyNow, wake } from './needs';
-import { homeSpot, isOutside, wayBack } from './outside';
+import { homeSpot, isOutside, laySpot, wayBack } from './outside';
 import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
 import { jobTiles, otterFloor } from './placement';
 import type { Otter } from './types';
@@ -204,12 +204,30 @@ function floorSpot(g: Battle, o: Otter): TileIndex {
 
 const theTable = (g: Battle, o: Otter): boolean => {
   if (o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.dig || o.haul) return true;
-  if (o.carry && !stow(g, o)) putDownLoad(g, o);
+  if (o.carry && !stow(g, o) && laysDown(g, o)) return true;
   if (o.haul) return true;
   if (mayWork(g, o)) return stokes(g, o) || (!letsOthers(g, o) && findWork(g, o));
   // On watch the generator is all there is to see to.
   return g.b.era.keeper === o.id && stokes(g, o);
 };
+
+/** What nothing takes goes onto the floor, tile by tile. Is the otter still at it? */
+function laysDown(g: Battle, o: Otter): boolean {
+  const { carry } = o;
+  const spot = laySpot(g, o);
+  if (!carry || spot < 0) {
+    putDownLoad(g, o);
+    return false;
+  }
+  o.post = spot;
+  if (spot !== at(g, o)) return true;
+  const amount = Math.min(carry.amount, room(g, { at: 'tile', id: spot }, carry.item));
+  lay(g, spot, carry.item, amount, carry.fresh);
+  o.carry = carry.amount > amount ? { ...carry, amount: carry.amount - amount } : null;
+  o.post = -1;
+  o.lookAt = g.tick;
+  return o.carry !== null;
+}
 
 /** Ordinary refuelling is for the one at the generator first. */
 function stokes(g: Battle, o: Otter): boolean {
@@ -251,10 +269,11 @@ function comesAboard(g: Battle, o: Otter): boolean {
   return true;
 }
 
-/** On its way in with a load: to where it is needed, to a rack, or else just behind the hull. */
+/** On its way in with a load: to where it is needed, to a rack, or else onto the floor. */
 function bringIn(g: Battle, o: Otter): void {
   if (o.haul || stow(g, o)) return;
-  o.post = homeSpot(g, o);
+  const spot = laySpot(g, o);
+  o.post = spot >= 0 ? spot : homeSpot(g, o);
 }
 
 interface Line {

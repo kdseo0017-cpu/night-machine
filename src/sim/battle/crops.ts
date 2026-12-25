@@ -6,7 +6,7 @@ import type { CommandResult } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
 import { hourTicks } from './calendar';
-import { fromHeart, homePower } from './devices';
+import { fromHeart, litCrops } from './devices';
 import { onHand } from './food';
 import { change, putDown, room, spread } from './goods';
 import { leaveWork } from './jobs';
@@ -93,7 +93,7 @@ export function lightCrops(g: Battle): void {
     if (!crop?.sown || !def || def.draw === 0) continue;
     const tile = Number(key);
     const ripe = isRipe(g, tile);
-    lit ??= homePower(g).lit;
+    lit ??= litCrops(g);
     const next = crop.grown + (lit.has(tile) ? 1 : -def.wither) / hour;
     crop.grown = next < EDGE ? 0 : next > def.hours - EDGE ? def.hours : next;
     crop.peak = Math.max(crop.peak, crop.grown);

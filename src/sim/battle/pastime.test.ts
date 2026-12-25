@@ -223,7 +223,7 @@ describe('the nights of the dark era', () => {
     expect(night(B.time.bed - 0.1, 99).up).toBeLessThan(watched.up / 2);
     // At most one otter-hour in twenty of the next day's work.
     expect(watched.late).toBeLessThan((B.start.otters.length * 12) / 20);
-  }, 120_000);
+  });
 
   it('are watched from the first one on, after a last evening in the light, and up to the hour of the light', () => {
     const day = B.time.hoursPerDay;
@@ -245,7 +245,7 @@ describe('the nights of the dark era', () => {
       }
       expect(up / looks).toBeGreaterThan(0.6);
     }
-  }, 120_000);
+  });
 
   it('send nobody to bed while all are kept awake before the dark', () => {
     const t = bench(1, { ...BARE, start: { ...HOUSE, hour: 7, crops: [], fuel: B.fuel.capacity, goods: { preservedMeal: 15 } } });

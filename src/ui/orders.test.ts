@@ -4,6 +4,7 @@ import { Controls } from './controls';
 import { setLang, t } from './i18n';
 import { cropProblem } from '../sim/battle/placement';
 import { Session } from './session';
+import { signsOf } from './signs';
 import { panelHtml } from './words';
 import './testHouse';
 
@@ -58,7 +59,7 @@ describe('a tool held over a plan', () => {
     // Nothing moves while the game is paused, and the orders come through all the same.
     session.paused = true;
     const { width } = board().d;
-    const crops = [...board().d.deck.keys()].filter((x) => cropProblem(board(), 'mushroom', x) === null);
+    const crops = [...board().d.deck.keys()].filter((x) => cropProblem(board(), 'mushroom', x) === null && (board().d.objectOn[x] ?? -1) < 0 && !board().b.crops[String(x)] && !board().map.base[String(x)]);
     const [a, b] = [crops.find((x) => crops.includes(x + 1))!, crops.find((x) => crops.includes(x + 1))! + 1];
     session.send({ type: 'build.place', def: 'wall', tile: at(5, 6), turned: false });
     step(2);
@@ -132,5 +133,37 @@ describe('firing steps along two walls', () => {
     expect(planned).toContain(at(7, 7));
     expect(planned).toContain(at(6, 7));
     for (const y of [4, 5, 6]) expect(planned).toContain(at(7, y));
+  });
+});
+
+describe('something new held over what stands', () => {
+  it('shows what would go, takes its place with one click, and a line takes only more of the same', () => {
+    const { session, controls, board, step, refused } = setup();
+    session.paused = true;
+    const b = session.world.state.battle!;
+    const { width } = board().d;
+    const stands = (tile: number): string => { const o = b.objects.find((x) => x.id === board().d.objectOn[tile]); return o ? o.def : ''; };
+    const row = [...board().d.deck.keys()].find((x) => stands(x) === 'materialRack' && stands(x + 1) === 'materialRack')!;
+    const other = b.objects.find((o) => board().cfg.objects[o.def]!.buildable && o.def !== 'materialRack' && !board().cfg.objects[o.def]!.needed && !board().cfg.objects[o.def]!.onHull)!;
+    const middle = (tile: number): [number, number] => [(tile % width) + 0.5, Math.floor(tile / width) + 0.5];
+    controls.take({ kind: 'build', def: 'freezerRack', turned: false });
+    controls.hover = row;
+    expect(controls.preview(board())).toMatchObject({ problem: null, same: false, down: [{ def: 'materialRack', tile: row }] });
+    expect(signsOf(board(), controls).leaving).toEqual([[row]]);
+    controls.startStroke(...middle(row));
+    controls.use(session, ...middle(row));
+    controls.paint(session, ...middle(row + 1));
+    step(2);
+    const plans = (): string[] => board().b.jobs.map((j) => `${j.kind} ${j.def} ${j.tile}`).sort();
+    const both = [row, row + 1].flatMap((t) => [`build freezerRack ${t}`, `demolish materialRack ${t}`]).sort();
+    expect(plans()).toEqual(both);
+    // It goes on over something of another kind, and leaves that alone.
+    controls.paint(session, ...middle(other.tile));
+    step(2);
+    expect(plans().filter((x) => x.startsWith('demolish') && !x.includes('materialRack'))).toEqual([]);
+    controls.endStroke();
+    session.send({ type: 'order.undo' });
+    step(2);
+    expect([plans(), refused]).toEqual([[], []]);
   });
 });

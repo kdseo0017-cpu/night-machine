@@ -4,6 +4,7 @@ import { battleConfig, COLUMNS } from '../config';
 import { patchOf, inDigReach, markedTiles } from '../sim/battle/outside';
 import { hangsAt } from '../sim/battle/rig';
 import { rackGroup } from '../sim/battle/goods';
+import { crush, leftInLode, nearestLode } from '../sim/battle/terrain';
 import { paceHere } from '../sim/battle/devices';
 import type { GameCommand } from '../sim/types';
 import { Controls } from './controls';
@@ -11,6 +12,7 @@ import { setLang, t } from './i18n';
 import { Notes } from './notes';
 import { panelHtml, tileHtml } from './words';
 import { Session } from './session';
+import { Show } from './show';
 import './testHouse';
 
 const B = battleConfig.battle;
@@ -46,6 +48,24 @@ const setup = () => {
   return { session, controls, board, step, drag, click, rocks, group, refused };
 };
 
+describe('an otter that digs', () => {
+  it('looks at the rock at once when a save is opened while paused', () => {
+    const { session, board, rocks } = setup();
+    const [otter] = board().b.otters;
+    const { width } = board().d;
+    const rock = rocks()[0]!;
+    // Never the way everybody looks at first.
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1]] as const) {
+      Object.assign(otter!, { x: (rock % width) + x, y: Math.floor(rock / width) + y, cost: 0, dig: { tile: rock, progress: 0 } });
+      session.paused = true;
+      const show = new Show(() => {}, () => {});
+      show.update(session, 1 / 60);
+      const { angle } = show.otterView(otter!.id);
+      expect([Math.round(Math.cos(angle)), Math.round(Math.sin(angle))].map((n) => n + 0)).toEqual([-x + 0, -y + 0]);
+    }
+  });
+});
+
 describe('ordering to dig', () => {
   const sent = (html: string): GameCommand[] => [...html.matchAll(/data-send="([^"]*)"/g)].map((m) => JSON.parse(m[1]!.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))) as GameCommand);
 
@@ -63,6 +83,36 @@ describe('ordering to dig', () => {
     // Another click anywhere on the same group closes it, and one more opens it again.
     click(patch[1]!);
     expect([controls.inspected, markedTiles(board()).length]).toEqual([-1, patch.length]);
+  });
+
+  it('a whole great lode is one click and Dig, or one frame; its window says what is left in all of it', () => {
+    const { session, controls, board, step, drag, click } = setup();
+    const { b, d, cfg } = board();
+    const lode = nearestLode(cfg, d.seed, b, d.box)!;
+    b.travel.x = lode.x - b.deck.x;
+    b.travel.y = lode.y - b.deck.y - b.deck.size - 5;
+    crush(cfg, d.seed, b, d.width);
+    // Something is dug out of it already, from one side to the other.
+    for (const q of lode.tiles) if (q.x === lode.x + (lode.w >> 1)) b.land.left[`${q.x},${q.y}`] = 0;
+    session.sim.dropDerived(session.world);
+    step();
+    const tileOf = (x: number, y: number): number => (y - b.travel.y) * d.width + x - b.travel.x;
+    const all = lode.tiles.map((q) => tileOf(q.x, q.y)).filter((x) => board().d.land[x] !== 0).sort((p, q) => p - q);
+    const marked = (): number[] => markedTiles(board());
+    click(all[0]!);
+    const html = panelHtml(session, board(), controls.inspected, false);
+    expect(html).toContain(t('thing.richVein'));
+    expect(html).toContain(` ${leftInLode(cfg, b, lode)}<`);
+    controls.dig(session);
+    step();
+    expect(marked()).toEqual(all);
+    controls.dig(session);
+    step();
+    expect(marked()).toEqual([]);
+    // The frame begins on a tile of it and goes over the rest; what else lies in it may be marked as well.
+    const [first, last] = [all[0]!, tileOf(lode.x + lode.w - 1, lode.y + lode.h - 1)];
+    expect(drag(first - (first % d.width) + (lode.x - b.travel.x), last)).toEqual([]);
+    expect(all.every((x) => marked().includes(x))).toBe(true);
   });
 
   it('the key does the same for the open window, and else takes the tool in hand', () => {

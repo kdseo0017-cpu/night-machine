@@ -1,11 +1,13 @@
 /** Ties the run, the picture, the sound, the panels and the mouse together. */
 import { Controls } from './controls';
-import { FieldSign } from './fieldSign';
+import { WaySigns } from './fieldSign';
 import { byId, callsOff, fleesNow, Hud, type SaveId, type WindowId } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
-import { busyNight, Measure } from './measure';
+import { ASKED, Gatherer } from './howItRan';
+import { busyNight, cardName, Measure } from './measure';
+import { NO_LOAD, weigh } from './overload';
 import { Overlay } from './overlay';
 import type { Painter, PainterKind, Quality, Seen } from './painter';
 import type { StartId } from '../config';
@@ -13,7 +15,7 @@ import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
 import { landAt } from '../sim/battle/derive';
 import { isBound } from '../sim/battle/travel';
-import type { Sky } from '../sim/battle/calendar';
+import { calendarTick, type Sky } from '../sim/battle/calendar';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Show } from './show';
 import { rackShown } from './racks';
@@ -35,8 +37,6 @@ const SPEEDS = [1, 3, 6, 12];
 const PANELS = 0.08;
 /** What happens all the time in a fight: the panels do not have to follow it at once. */
 const STEADY: ReadonlySet<string> = new Set(['shot', 'shell.fired', 'shell.landed', 'flame', 'wall.struck', 'monster.died', 'turrets.power', 'otter.notice']);
-/** A frame whose ticks take longer than this, three times in a row, costs one step of speed (docs/design/raids-screen.md, 1.7.5) [for testing]. */
-const SLOW_FRAME = { ms: 8, frames: 3 };
 
 const options = loadOptions();
 const sound = new Sound();
@@ -60,8 +60,13 @@ const FORGET = 5 * 60_000;
 /** Dropped twice: the plain painter draws until the player asks for the full picture again. What the options say stays. */
 let givenUp = false;
 const chosen = (): PainterKind => (givenUp ? 'plain' : options.painter);
+/** Keeps how the game runs, for the record file; a release build only in the developer mode. */
+const ran = document.documentElement.dataset.release === undefined || DEV ? new Gatherer() : null;
 let painter: Painter = makePainter();
-const controls = new Controls(refuse, () => sound.play('click'));
+const controls = new Controls(refuse, () => sound.play('click'), (reason) => {
+  hud.beside(t(`reason.${reason}`));
+  sound.play('refuse');
+});
 const overlay = new Overlay();
 const notes = new Notes();
 const saves = new Saves();
@@ -96,7 +101,7 @@ const hud = new Hud(
   },
   () => sound.play('click'),
 );
-const fieldSign = new FieldSign(byId('hud'));
+const waySigns = new WaySigns(byId('hud'));
 const mouse = { x: 0, y: 0, over: false };
 /** While the start page is up the base is only looked at. */
 let started = false;
@@ -123,6 +128,7 @@ function makePainter(kind: PainterKind = chosen(), quality: Quality = options.qu
   made ??= new Stage(view, show);
   show.cues = made.cues;
   made.options(options);
+  if (ran) made.time(true, ASKED);
   return made;
 }
 
@@ -190,6 +196,8 @@ function seedFromAddress(): number | null {
 
 function begin(from: NewRun | RecordFile | SlotFile): void {
   closeMenu();
+  ran?.close();
+  tickWas = -1;
   session = new Session(from);
   // A saved game waits until the player has seen where it stands.
   session.paused = 'log' in from;
@@ -354,7 +362,8 @@ function showTitle(): void {
 // ---- records
 
 function saveRecord(): void {
-  const record = session.record();
+  ran?.close();
+  const record = session.record(session.ran.length > 0 ? cardName() : '');
   const link = document.createElement('a');
   const url = URL.createObjectURL(new Blob([JSON.stringify(record)], { type: 'application/json' }));
   link.href = url;
@@ -443,6 +452,7 @@ const togglePause = (): void => {
 const setSpeed = (speed: number): void => {
   closeMenu();
   if (session.world.over) return;
+  ran?.picked();
   // A pause stays a pause (docs/design/raids-screen.md, 1.7.1).
   session.speed = speed;
   if (aiming) aiming.speed = speed;
@@ -581,6 +591,13 @@ addEventListener('keydown', (e) => {
     session.send({ type: 'order.undo' });
     return;
   }
+  // Not the key beside it that changes the language or the third level of a keyboard.
+  if (e.key === 'Alt') {
+    // In a browser on Windows Alt alone would take the keyboard to the menu.
+    e.preventDefault();
+    overlay.hurt = !e.ctrlKey && !e.metaKey;
+    return;
+  }
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   switch (e.code) {
     case 'Space':
@@ -610,7 +627,7 @@ addEventListener('keydown', (e) => {
       if (!session.playback) controls.take({ kind: 'drive' });
       break;
     case 'KeyC':
-      show.centre(session);
+      show.back(session);
       break;
     case 'KeyR':
       controls.turnCarried();
@@ -623,11 +640,16 @@ addEventListener('keydown', (e) => {
   }
 });
 addEventListener('keyup', (e) => {
+  if (e.key === 'Alt') {
+    e.preventDefault();
+    overlay.hurt = false;
+    return;
+  }
   if (e.code !== 'Space') return;
   if (started && space.held && !space.used) togglePause();
   space.held = false;
 });
-addEventListener('blur', () => (space.held = false));
+addEventListener('blur', () => (space.held = overlay.hurt = false));
 // A pressed button must not swallow the space bar afterwards.
 addEventListener('pointerup', () => (document.activeElement as HTMLElement | null)?.blur?.());
 
@@ -635,21 +657,36 @@ addEventListener('pointerup', () => (document.activeElement as HTMLElement | nul
 
 /** The space bar: `used` = the view was dragged while it was down. */
 let space = { held: false, used: false };
-/** `button` = the one that is down, `pan` = it can only move the view. */
-const press = { down: false, moved: false, button: 0, pan: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false, painting: false, marking: false, wipe: null as ReturnType<Controls['wipes']> };
+/** `button` = the one that is down, `pan` = it can only move the view, `sent` = it has sent an otter somewhere and means nothing more. */
+const press = { down: false, moved: false, button: 0, pan: false, sent: false, x: 0, y: 0, painting: false, marking: false, wipe: null as ReturnType<Controls['wipes']> };
 
 /** Pixels of the picture per pixel of the page. */
 function pixelRatio(): number {
   return show.camera.dots;
 }
 
-function point(e: { clientX: number; clientY: number }): Seen {
-  const k = pixelRatio();
+/** The right button has gone down: does it send an otter? With space held it moves the view. */
+function sends(): boolean {
+  return !space.held && !session.playback && controls.send(session);
+}
+
+function point(e: { clientX: number; clientY: number; altKey?: boolean }): Seen {
+  // Its key may have been let go where this page did not see it.
+  if (!e.altKey) overlay.hurt = false;
   mouse.x = e.clientX;
   mouse.y = e.clientY;
-  const seen = painter.see(session, e.clientX * k, e.clientY * k);
-  const { width, height } = session.world.state.map;
-  controls.hover = seen.x >= 0 && seen.y >= 0 && seen.x < width && seen.y < height ? Math.floor(seen.y) * width + Math.floor(seen.x) : -1;
+  return aim();
+}
+
+/** Finds what is under the mouse, which may stand still while the picture moves. */
+function aim(): Seen {
+  const k = pixelRatio();
+  const seen = painter.see(session, mouse.x * k, mouse.y * k);
+  const { map: { width, height }, battle } = session.world.state;
+  // Where the machine is to go is a place on the ground, and between two tiles the ground is already on its way.
+  const ahead = controls.tool.kind === 'drive' && battle ? { x: battle.travel.x - session.ground.x, y: battle.travel.y - session.ground.y } : { x: 0, y: 0 };
+  const [x, y] = [Math.floor(seen.x - ahead.x), Math.floor(seen.y - ahead.y)];
+  controls.hover = x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1;
   return seen;
 }
 
@@ -659,17 +696,16 @@ view.addEventListener('pointerdown', (e) => {
   if (e.button === 0) closeMenu();
   view.setPointerCapture(e.pointerId);
   const board = session.board();
+  const sent = e.button === 2 && sends();
   // The middle button, the right one and any with space held move the view (docs/design/raids-screen.md, 1.12.1), but the
   // right one that goes down on a plan wipes.
   const pan = e.button !== 0 || space.held;
-  // While an otter is being sent about, nothing is picked up by a drag.
-  const free = !pan && controls.tool.kind === 'hand' && !session.playback && controls.lifts(session, at.x, at.y, at.otters) && !controls.sends(board);
   const painting = !pan && controls.draws(board) && !session.playback;
   controls.startStroke(at.x, at.y);
   const marking = !pan && !painting && !session.playback && controls.startMarking(board);
-  const wipe = !session.playback && !space.held && e.button !== 1 ? controls.wipes(board, e.button === 2) : null;
+  const wipe = !session.playback && !space.held && !sent && e.button !== 1 ? controls.wipes(board, e.button === 2) : null;
   if (painting) controls.use(session, at.x, at.y, at.otters);
-  Object.assign(press, { painting, marking, wipe, pan, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(board, controls.hover) : null });
+  Object.assign(press, { painting, marking, wipe, pan, sent, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY });
 });
 view.addEventListener('pointermove', (e) => {
   mouse.over = true;
@@ -678,18 +714,17 @@ view.addEventListener('pointermove', (e) => {
     if (controls.marking) controls.marking.box = true;
     if (space.held) space.used = true;
     if (press.wipe) controls.startWiping(press.wipe);
-    if (press.lift) {
-      controls.reset();
-      controls.tool = press.lift;
-      press.dragging = true;
-    }
   }
-  // With a tool in hand the left button leaves the view where it is.
-  if (press.down && press.moved && !press.dragging && !press.painting && !press.marking && !press.wipe && (press.pan || controls.tool.kind === 'hand')) {
+  // With a tool in hand the left button leaves the view where it is; with nothing in hand it moves it, whatever it went
+  // down on: things are moved from their panel only [director 2026-12-25].
+  if (press.down && press.moved && !press.painting && !press.marking && !press.wipe && !press.sent && (press.pan || controls.tool.kind === 'hand')) {
     const k = pixelRatio();
+    show.along = false;
     show.camera.pan((e.clientX - mouse.x) * k, (e.clientY - mouse.y) * k);
   }
   const to = point(e);
+  // While another button is down, for one that drags the view, a press comes as a move.
+  if (press.down && e.button === 2 && (e.buttons & 2) !== 0) sends();
   if (press.down && press.painting) controls.paint(session, to.x, to.y);
   if (press.down && press.moved && press.wipe) controls.wipe(session, to.x, to.y);
 });
@@ -700,28 +735,22 @@ view.addEventListener('pointerup', (e) => {
   queueMicrotask(() => controls.endStroke());
   const at = point(e);
   // Two buttons at once end here with the one let go last: that is no click, and nothing is put down.
-  if (e.button !== press.button) {
-    if (press.dragging) controls.reset();
-    return;
-  }
+  if (e.button !== press.button || press.sent) return;
   if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
   if (session.playback || press.pan || press.painting) return;
   if (press.marking) controls.endMarking(session);
-  else if (press.dragging) {
-    controls.use(session, at.x, at.y, at.otters);
-    controls.reset();
-  } else if (!press.moved) controls.use(session, at.x, at.y, at.otters);
+  else if (!press.moved) controls.use(session, at.x, at.y, at.otters);
 });
 view.addEventListener('pointercancel', () => {
   press.down = false;
   controls.endStroke();
-  if (press.dragging) controls.reset();
 });
 view.addEventListener('pointerleave', () => {
   mouse.over = false;
   if (!press.down) controls.hover = -1;
 });
-view.addEventListener('contextmenu', (e) => e.preventDefault());
+// The browser's own menu never opens, wherever the button is let go.
+addEventListener('contextmenu', (e) => e.preventDefault());
 view.addEventListener(
   'wheel',
   (e) => {
@@ -747,7 +776,12 @@ function fit(): void {
   painter.resize(w, h);
 }
 
-document.addEventListener('visibilitychange', () => sound.sleep(document.hidden));
+/** The page was out of sight: the next gap between two pictures says nothing. */
+let away = false;
+document.addEventListener('visibilitychange', () => {
+  sound.sleep(document.hidden);
+  away = true;
+});
 
 /** What the run itself asks of the screen, beyond the picture. */
 function react(type: GameEvent['type'], survived: number): void {
@@ -760,16 +794,40 @@ function react(type: GameEvent['type'], survived: number): void {
   }
 }
 
-/** Frames in a row whose ticks took too long. */
-let slow = 0;
-/** Too much for this computer: one step of speed less, and a word about it. */
-function guard(ms: number): void {
-  slow = ms > SLOW_FRAME.ms && !session.paused ? slow + 1 : 0;
+/** What the ticks of the last frame took, and of the stretch before it (milliseconds). */
+let ticked = 0;
+let load = NO_LOAD;
+/** And telling the card what to draw, and all of our code together. */
+let painted = 0;
+let scripted = 0;
+/** The tick before the last frame, or -1 when none of a game was shown. */
+let tickWas = -1;
+/** Ticks too heavy for this computer: one step of speed less, and a word about it (docs/design/raids-screen.md, 1.7.5). */
+function guard(passed: number): void {
+  const before = load;
+  const next = weigh(before, passed, ticked);
+  load = session.paused || measure.on ? NO_LOAD : next.load;
   const lower = SPEEDS.filter((x) => x < session.speed).pop();
-  if (slow < SLOW_FRAME.frames || lower === undefined) return;
-  slow = 0;
+  if (!next.over || session.paused || measure.on || lower === undefined) return;
+  ran?.lowered(session.speed, lower, (before.ticks + ticked) / (before.passed + passed));
   session.speed = lower;
   say('say.tooFast', { n: lower });
+}
+
+/** Keeps how the last picture went, `gap` milliseconds before this one (src/ui/howItRan.ts). */
+function gather(gap: number): void {
+  const { tick } = session.world.clock;
+  if (tickWas >= 0 && !away && !document.hidden) {
+    ran?.picture(session.ran, { gap, rules: ticked, draw: painted, own: scripted, tick, ticks: tick - tickWas, paused: session.paused, speed: session.speed }, () => ({
+      hour: calendarTick(session.board().b, session.world.clock) / session.hourTicks,
+      tickRate: session.sim.config.tickRate,
+      painter: painter.kind === 'look' ? `look ${options.quality}` : painter.kind,
+      counts: painter.counts(),
+      window: [innerWidth, innerHeight, Math.round(show.camera.dots * 100) / 100],
+    }));
+  }
+  away = false;
+  tickWas = started && !session.playback && !measure.on ? tick : -1;
 }
 
 let last = performance.now();
@@ -789,10 +847,12 @@ function frame(now: number): void {
   const before = last;
   const real = Math.min(0.1, Math.max(0, (now - before) / 1000));
   last = now;
+  gather(now - before);
+  guard(now - before);
   const began = performance.now();
   while (started && !session.paused && session.speed === SPEEDS.at(-1) && performance.now() - began < hurry) step(0.1, now, true);
   step(real, now);
-  const script = performance.now() - began;
+  const script = (scripted = performance.now() - began);
   // The speed measurement compares pictures of one size.
   if (measure.on) measure.frame(now, before, script);
   else painter.paced?.((now - before) / 1000, script / 1000);
@@ -807,7 +867,7 @@ function step(real: number, now: number, unseen = false): void {
   const before = performance.now();
   const events = started ? session.frame(real) : [];
   // Hours that a test hurries through are no measure of this computer.
-  if (!measure.on && !unseen) guard(performance.now() - before);
+  if (!unseen) ticked = performance.now() - before;
   show.handle(events, session);
   for (const e of events) {
     if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
@@ -822,22 +882,27 @@ function step(real: number, now: number, unseen = false): void {
   aimHolds();
   show.lids.clicked = rackShown(session.board(), controls.inspected, controls.floor);
   show.update(session, real);
-  // The turret in hand would cost the others a block of power: one click, and again only when the number has changed.
+  controls.slide(show.slid.x, show.slid.y);
+  if (show.passed.gone !== 0 && mouse.over) aim();
+  // The turret in hand pushes one out of the power: one click, and again only when the standby has changed or it was held where all fit.
   const gauge = controls.gauge(session);
-  if (controls.tool.kind === 'hand') broke = -1;
+  if (controls.tool.kind === 'hand' || gauge?.breaks === false) broke = -1;
   else if (gauge?.breaks && gauge.standby !== broke && session.board().d.deck[controls.hover] === 1) {
     broke = gauge.standby;
     sound.play('breaker');
   }
   drawn.unseen += real;
+  painted = 0;
   if (unseen) return;
   if (now - drawn.at >= rare) {
-    const signs = signsOf(session.board(), controls, session.playback !== null);
+    const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge };
+    const from = performance.now();
     painter.draw(session, signs, drawn.unseen);
     overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
     hud.single(overlay.arrowBelowText);
-    fieldSign.update(session.board(), session.world.clock.tick, show.camera, started && controls.tool.kind === 'drive');
+    waySigns.update(session.board(), session.world.clock.tick, show.camera, started && controls.tool.kind === 'drive');
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };
+    painted = performance.now() - from;
   }
   if (now - looked >= 1000 * PANELS || events.some((e) => !STEADY.has(e.type))) {
     looked = now;

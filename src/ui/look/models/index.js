@@ -11,6 +11,7 @@ export * as combatRack from './kit/combatrack.js';
 export * as rig from './kit/derrick.js';
 export * as handdrill from './kit/handdrill.js';
 export * as vein from './kit/vein.js';
+export * as lode from './kit/lode.js';
 export * as smelter from './kit/smelter.js';
 export * as refinery from './kit/refinery.js';
 export * as lever from './kit/lever.js';

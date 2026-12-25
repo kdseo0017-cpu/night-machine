@@ -310,6 +310,8 @@ export interface Job {
   /** What it works on. 'object' = a deck object (or the tile where one goes); 'crop' = a rack for a crop, 'deck' = a new module. */
   layer: 'base' | 'mount' | 'object' | 'crop' | 'deck';
   tile: TileIndex;
+  /** The first plan of the stroke of the mouse in which it was placed, when that was another one. */
+  stroke?: number;
   /** build: the record to build. */
   def: string;
   turned: boolean;
@@ -325,10 +327,15 @@ export interface Job {
   done: number;
   needed: number;
   otter: number;
+  /**
+   * demolish: ordered by a plan that takes the place of what stands there, and off with it (docs/design/work-goods-building.md,
+   * 8.23). 'kept' = the old thing stays in use, since the goods for the new one are not aboard; 'clear' = they are.
+   */
+  room?: 'kept' | 'clear';
 }
 
 /** A plan that was called off: what it takes to order it again. */
-export type CalledOff = Omit<Job, 'id' | 'cost' | 'got' | 'done' | 'needed' | 'otter'>;
+export type CalledOff = Omit<Job, 'id' | 'cost' | 'got' | 'done' | 'needed' | 'otter' | 'room'>;
 
 /** A turret that has a target. It aims, fires and reloads only while it is on. */
 export interface TurretAim {
@@ -336,6 +343,14 @@ export interface TurretAim {
   reload: number;
   /** Tick at which it was switched on, or -1 while it is off for want of power. */
   onSince: number;
+}
+
+/** A flame turret that has burned a moment ago. */
+export interface Fire {
+  /** Ticks it has burned in this go. */
+  burnt: number;
+  /** Tick of its last burst. */
+  last: number;
 }
 
 export interface Shell {
@@ -482,7 +497,7 @@ export interface BattleState {
   adjust: number;
   /** Calendar tick of the next alarm. */
   nextRaid: number;
-  /** The four sides raids come from (raid.ts, sideOf), the next one first; one that was used goes to the end. Never shown. */
+  /** The sides raids are still to come from in this round of four (raid.ts, sideOf), the next one first; empty = the next raid draws a new order. Never shown. */
   sides: number[];
   leverDown: boolean;
   /** Set from the alarm until the last monster is dead. */
@@ -506,6 +521,8 @@ export interface BattleState {
   shells: Shell[];
   /** The turrets that have a target, by tile. Empty with the lever up and between raids. */
   aiming: Record<string, TurretAim>;
+  /** The flame turrets that have burned within their rest time, by tile. Left out when there is none. */
+  fires?: Record<string, Fire>;
   /** Ticks until an open door closes, by tile. */
   doors: Record<string, number>;
   /** Next id for monsters, objects and jobs. */
