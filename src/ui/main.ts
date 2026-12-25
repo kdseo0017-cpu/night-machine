@@ -3,7 +3,6 @@ import { Controls } from './controls';
 import { byId, callsOff, fleesNow, Hud, type SaveId, type WindowId } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
-import { setConcrete } from './look/concrete';
 import { LookPainter } from './look/painter';
 import { busyNight, Measure } from './measure';
 import { Overlay } from './overlay';
@@ -194,6 +193,7 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
   due = null;
   hud.window = '';
   held = null;
+  aiming = null;
   controls.reset();
   show.settle(session);
   painter.settle(session);
@@ -214,6 +214,27 @@ function hold(): void {
 function letGo(): void {
   if (held) session.paused = held.paused;
   held = null;
+}
+
+/** While the shockwave launcher is aimed the clock stands (docs/design/raids-screen.md, 3.4.2); speed and pause come back afterwards. */
+let aiming: { paused: boolean; speed: number } | null = null;
+
+function aimHolds(): void {
+  const board = session.board();
+  const aim = controls.aimed(board);
+  if (aim) {
+    if (!aiming) {
+      aiming = { paused: session.paused, speed: session.speed };
+      session.paused = true;
+    }
+    show.hold(aim.otter, aim.angle);
+  } else if (aiming) {
+    // A window that has opened in the meantime holds the clock itself, and gives it back.
+    if (held) held.paused = aiming.paused;
+    else session.paused = aiming.paused;
+    session.speed = aiming.speed;
+    aiming = null;
+  }
 }
 
 function openWindow(name: WindowId): void {
@@ -776,6 +797,7 @@ function step(real: number, now: number, blind = false): void {
   const { b } = session.board();
   show.camera.keepOn(session.world.state.map.width, session.world.state.map.height);
   controls.follow(session.board());
+  aimHolds();
   show.lids.clicked = rackShown(session.board(), controls.inspected, controls.floor);
   show.update(session, real);
   // The turret in hand would cost the others a block of power: one click, and again only when the number has changed.
@@ -840,8 +862,6 @@ requestAnimationFrame(frame);
         rare: (ms: number) => {
           rare = ms;
         },
-        /** Walls and doors that are drawn as reinforced concrete, by tile of the map: no rule makes them yet. */
-        concrete: setConcrete,
         pictures: () => drawn.count,
         busyNight,
         film: (real: number, blind = false) => {

@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
 import { LEAN_VERT, leanFragment } from './lean';
 import { RELIEF_MAIN, RELIEF_PARS } from './relief';
-import { ROCK_MAIN, ROCK_PARS, ROCK_VERT, ROCK_VERT_PARS } from './rock';
+import { ROCK_FULL, ROCK_MAIN, ROCK_VERT, ROCK_VERT_PARS } from './rock';
 
 export const MAX_FLASH = 12;
 export const MAX_CONE = 6;
@@ -544,7 +544,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_MAIN}`);
     if (style.lean) sh.fragmentShader = leanFragment({ pars: FRAG_PARS, mat: FRAG_MAT, heat: FRAG_HEAT, eat: FRAG_EAT, zones: LEAN_ZONES, cones: MAX_CONE, relief, rock: rock !== null });
     else sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}\n${rock ? ROCK_PARS : ''}`)
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}\n${rock ? ROCK_FULL : ''}`)
       .replace('#include <lights_fragment_begin>', LIGHTS)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${relief ? RELIEF_MAIN : ''}\n${rock ? ROCK_MAIN : ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${FRAG_MAT}`)

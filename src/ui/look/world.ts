@@ -4,7 +4,6 @@ import type { Goods } from '../../config';
 import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { runsUp } from '../doorway';
-import { stepAt } from './concrete';
 import { calendarTick, dutyOf } from '../../sim/battle/calendar';
 import { deviceStatus, pieceTicks, readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
@@ -23,7 +22,7 @@ import { bedUnder } from '../panels';
 import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, STROKES, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
-import { CREW, goodsOf, ITEMS, KIT, kitOf, doorOf, PEBBLE, stackOf } from './kit';
+import { CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
 import { ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
 import { goods, LIE, monster, otter, stack as stacked, walkway, type Rig, type Words } from './models';
@@ -193,7 +192,7 @@ export class World {
     const { b, d, map, cfg, config } = board;
     const { stamper, state } = this;
     const { now, wallHits } = show;
-    this.walls.update(board, wallHits, show.dt / session.speed);
+    this.walls.update(board, wallHits, show.dt / session.speed, show.raised);
     const ahead = this.ahead(session, board, show);
     for (const key of Object.keys(map.base)) {
       const base = map.base[key];
@@ -212,8 +211,7 @@ export class World {
       // Just struck, it shakes, as the wall does.
       const hit = base.wrecked ? undefined : wallHits.get(tile);
       const by = hit ? jolt(hit) : 0;
-      const kit = doorOf(stepAt(x - 0.5, y - 0.5));
-      stamper.put(kit, this.shape(1, 1, stage, 0), x + (hit?.dx ?? 0) * by, 0, y + (hit?.dy ?? 0) * by, yaw, state, now);
+      stamper.put(kitOf(base.def), this.shape(1, 1, stage, 0), x + (hit?.dx ?? 0) * by, 0, y + (hit?.dy ?? 0) * by, yaw, state, now);
     }
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
@@ -284,7 +282,10 @@ export class World {
         state.off = !light.cooled.has(o.id);
         state.warm = 1 - o.cold;
       }
-      if (def.gearRack) state.boxes = this.boxes(board, o, show.dt);
+      if (def.gearRack) {
+        state.boxes = this.boxes(board, o, show.dt);
+        state.charges = o.holds[cfg.shock.charge] ?? 0;
+      }
       if (kit.lidded) {
         const lid = show.lids.of(o.id);
         state.open = lid.open;

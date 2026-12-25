@@ -7,11 +7,12 @@ import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
 import { crackStage } from '../art';
 import { onDeck } from '../../sim/battle/derive';
-import { stepAt } from './concrete';
+import { stepOf } from '../../sim/battle/raise';
 import { lit } from './gl/lit';
 import { HURT, RUINS } from './kit/things';
 import { ladder, wall, type Shape } from './models';
-import { dampAt, Pour, POUR, POURS } from './pour';
+import { Bind, Pour, POURS, type Rising } from './pour';
+import type { Raised } from '../show';
 
 /** The state of a tile in one number: 0 = no wall. */
 const DOOR = 1;
@@ -19,7 +20,7 @@ const WRECK = 2;
 const WALL = 3;
 /** On top of WALL: twice the stage of damage, and one for a gun. */
 const HIT = 2;
-/** On top of all that: it is of reinforced concrete. */
+/** On top of all that: this for every step of the wall above the first. */
 const STRONG = 16;
 /** The same tile without that. */
 const plain = (state: number): number => state % STRONG;
@@ -40,6 +41,9 @@ const ROOM = { v: 1.2, i: 3.5 };
  */
 const LAY_MS = 2.5;
 const MANY = 20;
+/** Seconds after which it is too late to show how a wall was raised. */
+const FRESH = 0.25;
+const NONE: ReadonlyMap<number, Raised> = new Map();
 /** So many blows are seen at once. */
 const BLOWS = 8;
 /** Tiles that a blow moves by, how fast that dies away, and how fast it swings. */
@@ -138,9 +142,9 @@ export class Walls {
   private laid = new Map<number, number>();
   private now = new Map<number, number>();
   private readonly due = new Set<number>();
-  /** Tiles that become concrete just now. Until its blow such a tile is laid as the granite it was. */
-  private readonly pours = new Map<number, Pour>();
-  /** The step such a tile had before. */
+  /** Tiles that become a better wall just now. Until its blow such a tile is laid as what it was. */
+  private readonly pours = new Map<number, Rising>();
+  /** The state such a tile had before. */
   private readonly before = new Map<number, number>();
   private readonly damp = { value: Array.from({ length: POURS }, () => new THREE.Vector3()) };
   /** Where the iron came down since the last picture: there the dust flies up. */
@@ -186,7 +190,7 @@ export class Walls {
   }
 
   /** Lays anew what has changed. `hits` = the blows that are still felt, by tile. */
-  update({ b, d, map, cfg, config }: Board, hits: ReadonlyMap<number, { age: number; dx: number; dy: number; power: number }>, dt = 0): void {
+  update({ b, d, map, cfg, config }: Board, hits: ReadonlyMap<number, { age: number; dx: number; dy: number; power: number }>, dt = 0, raised: ReadonlyMap<number, Raised> = NONE): void {
     const { now: laid, laid: now, due } = this;
     [this.laid, this.now] = [laid, now];
     now.clear();
@@ -194,13 +198,13 @@ export class Walls {
     for (const key of Object.keys(map.base)) {
       const base = map.base[key];
       if (!base) continue;
-      const strong = STRONG * stepAt(Number(key) % d.width, Math.floor(Number(key) / d.width));
+      const strong = STRONG * Math.max(0, stepOf(cfg, base.def));
       if (config.buildings[base.def]?.door === true) now.set(Number(key), DOOR);
       else if (base.wrecked) now.set(Number(key), WRECK + strong);
       else now.set(Number(key), WALL + HIT * (HURT[crackStage(b.damage[key] ?? 0, cfg.structures[base.def]?.hp ?? 0)] as number) + (map.mount[key] ? 1 : 0) + strong);
     }
     this.out = (x, y) => !onDeck(b, d.width, y * d.width + x);
-    this.pour(d.width, dt);
+    this.pour(d.width, dt, raised);
     const around = (tile: number, far: number): void => {
       due.add(tile);
       for (let y = -far; y <= far; y++) for (let x = -far; x <= far; x++) due.add(tile + y * d.width + x);
@@ -230,37 +234,37 @@ export class Walls {
     this.blows.value[n]?.set((tile % width) + 0.5, Math.floor(tile / width) + 0.5, hit.dx * by, hit.dy * by);
   }
 
-  /** Begins, carries on and ends the change from granite to concrete. Only a whole wall that was seen as granite shows it. */
-  private pour(width: number, dt: number): void {
+  /** Begins, carries on and ends the change of a wall into a better one. Only a whole wall that was seen before shows it. */
+  private pour(width: number, dt: number, raised: ReadonlyMap<number, Raised>): void {
     const { now, laid, pours } = this;
-    // Draft: only the third step, reinforced concrete, has one; it begins from any step below it.
-    const stepOf = (state: number): number => Math.floor(state / STRONG), whole = (state: number): boolean => plain(state) >= WALL && plain(state) < WALL + HIT;
-    const fresh = [...now].filter(([tile, is]) => stepOf(is) === 2 && whole(is) && !pours.has(tile) && whole(laid.get(tile) ?? 0) && stepOf(laid.get(tile) ?? 0) < 2);
-    if (fresh.length <= MANY) {
-      for (const [tile] of fresh) {
+    const steps = (state: number): number => Math.floor(state / STRONG), whole = (state: number): boolean => plain(state) >= WALL && plain(state) < WALL + HIT;
+    if (raised.size <= MANY) {
+      for (const [tile, { age }] of raised) {
+        const [is, was] = [now.get(tile) ?? 0, laid.get(tile) ?? 0];
         if (pours.size >= POURS) break;
-        const [x, y] = [tile % width, Math.floor(tile / width)];
-        pours.set(tile, new Pour(x, y, this.look(width), this.stones.material as THREE.Material, this.root));
-        this.before.set(tile, stepOf(laid.get(tile) ?? 0));
+        if (age > FRESH || pours.has(tile) || !whole(is) || plain(was) < WALL || steps(was) >= steps(is)) continue;
+        const Moment = steps(is) === 1 ? Bind : Pour;
+        pours.set(tile, new Moment(tile % width, Math.floor(tile / width), this.look(width), this.stones.material as THREE.Material, this.root));
+        this.before.set(tile, was);
       }
     }
     let n = 0;
     for (const [tile, pour] of pours) {
       pour.update(dt);
       const is = now.get(tile) ?? 0;
-      // Torn down, struck or taken back in the meantime: then it is at once what it is.
-      if (pour.age >= POUR.end || stepOf(is) !== 2 || !whole(is)) {
+      // Torn down, struck or raised again in the meantime: then it is at once what it is.
+      if (pour.age >= pour.times.end || steps(is) <= steps(this.before.get(tile) ?? 0) || !whole(is)) {
         pour.dispose();
         pours.delete(tile);
         continue;
       }
-      if (pour.age < POUR.blow) now.set(tile, plain(is) + STRONG * (this.before.get(tile) ?? 0));
+      if (pour.age < pour.times.blow) now.set(tile, this.before.get(tile) ?? 0);
       else if (!pour.laid) {
         pour.laid = true;
         pour.update(0);
-        this.settled.push({ x: pour.x + 0.5, y: pour.y + 0.5 });
+        if (pour.dusty) this.settled.push({ x: pour.x + 0.5, y: pour.y + 0.5 });
       }
-      this.damp.value[n++]?.set(pour.x + 0.5, pour.y + 0.5, pour.laid ? dampAt(pour.age) : 0);
+      this.damp.value[n++]?.set(pour.x + 0.5, pour.y + 0.5, pour.damp);
     }
     for (; n < POURS; n++) this.damp.value[n]?.set(0, 0, 0);
   }

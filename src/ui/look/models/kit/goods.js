@@ -4,6 +4,7 @@
 import { Mesher, paint, tone, shardFaces, addFaces } from './geo.js';
 import { Rig, RigSet } from './rig.js';
 import { P } from './common.js';
+import { charge } from './gear.js';
 import { rng } from '../core/rng.js';
 
 const SHALE = paint('#15171b', 0.5), SHALE_L = paint('#4b5564', 0.3), ORE = paint('#5a4640', 0.8), ORE_HOT = paint('#c9642a', 0.4, 0.55), STONE = paint('#687683', 0.95);
@@ -143,6 +144,9 @@ const M = {
       for (const e of [-1, 1]) m.cyl(s * 0.1, 0.11, e * 0.15, 0.105, 0.03, 12, POLY_D, { axis: 'z', bevel: 0.01 });
     }
     m.cyl(0, 0.25, 0, 0.075, 0.26, 12, tone(POLY, 1.25), { axis: 'x', bevel: 0.02 });
+  },
+  charge(m) { // three short canisters, one on top
+    for (const [x, y, z, a] of [[0, 0.075, -0.085, 0.06], [0.01, 0.075, 0.085, -0.05], [-0.01, 0.2, 0, 0.1]]) m.at(x, y, z, a, () => charge(m, 0, 0, 0, 0.078, 0.27));
   },
   component(m) { // one large toothed wheel, and a small one on its rim
     cog(m, 0, 0, 0, 0.2, 0.075);

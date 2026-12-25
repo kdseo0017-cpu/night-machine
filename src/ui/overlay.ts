@@ -76,7 +76,7 @@ export class Overlay {
     if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
   }
 
-  private placing(ctx: Ctx, board: Board, { preview, hover, marking }: Signs, px: number): void {
+  private placing(ctx: Ctx, board: Board, { preview, hover, marking, aim }: Signs, px: number): void {
     const { d } = board;
     if (preview) {
       const color = preview.problem ? BAD : GOOD;
@@ -102,6 +102,20 @@ export class Overlay {
       ctx.lineWidth = 2 * px;
       ctx.strokeRect((hover.tile % d.width) + px, Math.floor(hover.tile / d.width) + px, 1 - 2 * px, 1 - 2 * px);
       ctx.globalAlpha = 1;
+    }
+    if (aim) {
+      const lit = (t: number, color: string, fill: number): void => {
+        const [tx, ty] = [t % d.width, Math.floor(t / d.width)];
+        ctx.fillStyle = ctx.strokeStyle = color;
+        ctx.globalAlpha = fill;
+        ctx.fillRect(tx, ty, 1, 1);
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 2 * px;
+        ctx.strokeRect(tx + px, ty + px, 1 - 2 * px, 1 - 2 * px);
+      };
+      for (const w of aim.walls) lit(w, w === aim.wall ? GOOD : '#ffffff', w === aim.wall ? 0.32 : 0);
+      for (const t of aim.tiles) lit(t, GOOD, 0.32);
+      for (const m of board.b.monsters) if (aim.caught.includes(m.id)) lit(m.y * d.width + m.x, '#ffffff', 0.25);
     }
     if (!marking) return;
     ctx.strokeStyle = '#ffd23e';
@@ -227,7 +241,7 @@ export class Overlay {
     else if (object) drawObject(ctx, x, y, turned ? object.h : object.w, turned ? object.w : object.h, look, object.firingStep ? { joined: sidesIn(stepsOf(board), y * board.d.width + x, board.d.width) } : {});
     else if (board.config.buildings[def]?.layer === 'mount') drawMount(ctx, x, y, look, -Math.PI / 2, 1, 0);
     else if (board.config.buildings[def]?.door) drawDoor(ctx, x, y, look, 1, 0, false, runsUp(board, y * board.d.width + x), false);
-    else drawWall(ctx, x, y, look, 1, 0);
+    else drawWall(ctx, x, y, look, 1, 0, runsUp(board, y * board.d.width + x));
   }
 
   private plan(ctx: Ctx, board: Board, j: Job, px: number, flat: boolean): void {

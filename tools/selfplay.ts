@@ -7,6 +7,13 @@
  *   With `raids=2` a game ends with its second raid.
  *   With `flame=2` the turret nearest to the side the second raid comes from is a flame turret from its alarm on: the
  *   same games as without it up to there.
+ *   With `concrete=30` the walls of the last step cost that much steel in all instead of the config's; `pace=`, `fades=`
+ *   and `signal=` (the signal at the start) are short for the numbers of the raids.
+ *
+ * In parts, to be added up: `from=1 seeds=15 out=a.json` plays these seeds (instead of [games] and [firstSeed]) and writes
+ * the games to a file as well;
+ *   node dist/tools/selfplay.mjs sum a.json b.json ...
+ * prints the report of all of them together. The parts must have been run with the same options.
  *   Exits 1 when a raid got stuck or an otter or a monster stood idle in any game.
  *   node dist/tools/selfplay.mjs record <bot> <seed> <file.json> [start]
  *   writes one game as a record, to watch in the game ("Open record") or with tools/replay.ts.
@@ -16,11 +23,13 @@
  */
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { START_CONFIGS, type GameConfig, type StartId } from '../src/config';
 import { Recorder, hashWorld } from '../src/core';
 import { createGameSim } from '../src/sim';
 import { openHoles } from '../src/sim/battle/breach';
+import { isOuterTile } from '../src/sim/battle/derive';
+import { stepOf } from '../src/sim/battle/raise';
 import { calendarTick, dutyOf, hourTicks, skyAt } from '../src/sim/battle/calendar';
 import { readBattle } from '../src/sim/battle/battle';
 import { beyond, deviceStatus, readFuel, tankLevel, tanksOf } from '../src/sim/battle/devices';
@@ -35,12 +44,19 @@ import type { World } from '../src/core/types';
 import type { BattleState, RaidRecord } from '../src/sim/battle/types';
 import { BOTS, battleBot, type BotName } from './bots/battlebots';
 
+const option = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1);
+/** Options that are not numbers of the battle config by their path. */
+const OPTIONS = ['days', 'raids', 'flame', 'from', 'seeds', 'out', 'concrete'];
+const SHORT: Record<string, string> = { pace: 'raids.signal.pace', fades: 'raids.signal.fades', signal: 'start.signal' };
+/** Raids the tables tell of one by one. */
+const TOLD = 6;
+
 /** End with this raid; 0 = play on. */
 const LAST_RAID = Number(process.argv.find((a) => a.startsWith('raids='))?.slice(6) ?? 0);
 /** At the alarm of this raid one turret becomes a flame turret; 0 = never. */
 const FLAME_AT = Number(process.argv.find((a) => a.startsWith('flame='))?.slice(6) ?? 0);
 /** Play on to the end of this day; 0 = only through the first dark era. */
-const LAST_DAY = Number(process.argv.find((a) => a.startsWith('days='))?.slice(5) ?? 0);
+let LAST_DAY = Number(process.argv.find((a) => a.startsWith('days='))?.slice(5) ?? 0);
 
 /** From this share on racks count as full. */
 const NEARLY_FULL = 0.95;
@@ -102,7 +118,21 @@ interface Life {
   worstExhaustion: number;
 }
 
+/** What a game tells of its walls and its launchers. */
+interface Defence {
+  /** At each alarm: outer tiles with a wall or door of each step, and last those that are open or in rubble. */
+  alarms: number[][];
+  /** Shockwaves fired and monsters they caught, by raid. */
+  fired: number[];
+  caught: number[];
+  /** Steel that went into walls and doors that were finished. */
+  steel: number;
+  /** Was a wall or door of the last step ever finished? */
+  top: boolean;
+}
+
 interface Game {
+  defence: Defence;
   bot: BotName;
   seed: number;
   survived: boolean;
@@ -274,8 +304,42 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     const o = b.otters.find((x) => x.id === id);
     return g !== null && o !== undefined && isOutside(g, o);
   };
+  const { walls } = config.battle;
+  const defence: Defence = { alarms: [], fired: [], caught: [], steel: 0, top: false };
+  const outerNow = (): number[] => {
+    const { width, base } = world.state.map;
+    const out = Array.from({ length: walls.steps.length + 1 }, () => 0);
+    for (const part of [b.deck, ...b.joined]) {
+      for (let i = 0; i < b.deck.size * b.deck.size; i++) {
+        const tile = (part.y + Math.floor(i / b.deck.size)) * width + part.x + (i % b.deck.size);
+        if (!isOuterTile(b, width, tile)) continue;
+        const what = base[String(tile)];
+        const step = what && !what.wrecked ? stepOf(config.battle, what.def) : -1;
+        const k = step < 0 ? walls.steps.length : step;
+        out[k] = (out[k] ?? 0) + 1;
+      }
+    }
+    return out;
+  };
   while (!world.over && !over() && world.clock.tick < limit) {
-    const { events } = sim.step(world, act(world));
+    const commands = act(world);
+    // What the plans on walls had cost, before one of them is finished and off the list.
+    const planned = b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish').map((j) => ({ kind: j.kind, tile: j.tile, steel: j.cost.steel ?? 0 }));
+    const { events } = sim.step(world, commands);
+    for (const e of events) {
+      if (e.type === 'raid.alarm') defence.alarms.push(outerNow());
+      else if (e.type === 'shock') {
+        const n = b.records.length - 1;
+        defence.fired[n] = (defence.fired[n] ?? 0) + 1;
+        defence.caught[n] = (defence.caught[n] ?? 0) + e.caught.length;
+      } else if (e.type === 'job.done') {
+        const done = planned.find((j) => j.kind === e.kind && j.tile === e.tile);
+        const step = stepOf(config.battle, world.state.map.base[String(e.tile)]?.def ?? '');
+        if (!done || step < 0) continue;
+        defence.steel += done.steel;
+        if (step === walls.steps.length - 1) defence.top = true;
+      }
+    }
     if (world.clock.tick % every === 0) {
       look();
       const today = skyAt(config, calendarTick(b, world.clock)).day;
@@ -329,6 +393,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   // Whoever is swallowed was told before: by then the reading had fallen short of the light.
   if (world.over?.reason === 'battle.lose.swallowed' && (outside.fuelAtDark.at(-1) ?? 0) >= config.battle.era.darkDays * config.battle.time.hoursPerDay) faults.add(`swallowed although ${(outside.fuelAtDark.at(-1) ?? 0).toFixed(0)} hours of fuel were shown when the dark began`);
   return {
+    defence,
     bot,
     seed,
     survived: b.era.survived > 0,
@@ -455,7 +520,7 @@ function report(bot: BotName, games: Game[]): void {
   console.log(`  lost a raid        walls ${each((r) => r.wallsWrecked)}, turrets ${each((r) => r.turretsWrecked)}, otters down ${each((r) => r.downed.length)} (${all.length} raids, ${(all.length / games.length).toFixed(1)} a game)`);
   const guns = games.filter((g) => g.firstGun > 0).map((g) => g.firstGun);
   if (guns.length > 0) console.log(`  first turret made  in ${guns.length} of ${games.length} games, after ${mean(guns).toFixed(1)} hours (${Math.min(...guns).toFixed(1)}-${Math.max(...guns).toFixed(1)})`);
-  for (const n of [0, 1, 2, 3]) {
+  for (const n of Array.from({ length: TOLD }, (_, i) => i)) {
     const met = games.filter((g) => g.records[n]);
     if (met.length === 0) continue;
     // A raid that the last record of a lost game tells of was the one that ended it.
@@ -471,18 +536,37 @@ function report(bot: BotName, games: Game[]): void {
         `${rs.length} with ${spread(rs.map((r) => r.count))} monsters; walls ${mean(rs.map((r) => r.wallsWrecked)).toFixed(1)}, turrets ${mean(rs.map((r) => r.turretsWrecked)).toFixed(1)}, otters down ${mean(rs.map((r) => r.downed.length)).toFixed(1)}, not cleared ${rs.filter((r) => r.clearTick < 0).length}`,
     );
   }
+  reportDefence(games);
   console.log(`  computing          ${mean(games.map((g) => g.seconds)).toFixed(1)} s a game, ${(mean(games.map((g) => g.seconds / g.day)) * 1000).toFixed(0)} ms a day`);
 }
 
+/** One row a raid: what the walls were at its alarm, and what the launchers did in it. */
+function reportDefence(games: Game[]): void {
+  const one = (xs: number[]): string => mean(xs).toFixed(1);
+  console.log(`  steel on walls     ${spread(games.map((g) => g.defence.steel))} a game; a wall of the last step was built in ${percent(games.filter((g) => g.defence.top).length / games.length)} of the games (${games.filter((g) => g.defence.top).length} of ${games.length})`);
+  console.log('  defence by raid    met, held; walls / turrets lost; otters down; outer tiles of step 1, 2, 3 and open; shockwaves fired, monsters caught');
+  for (let n = 0; n < TOLD; n++) {
+    const met = games.filter((g) => g.records[n]);
+    if (met.length === 0) continue;
+    const held = met.filter((g) => g.records.length > n + 1 || !g.reason || g.records[n]?.clearTick !== -1).length;
+    const rs = met.map((g) => g.records[n] as RaidRecord);
+    const tiles = (met[0]?.defence.alarms[n] ?? []).map((_, k) => one(met.map((g) => g.defence.alarms[n]?.[k] ?? 0)));
+    console.log(
+      `    raid ${n + 1}           ${met.length}, ${held}; ${one(rs.map((r) => r.wallsWrecked))} / ${one(rs.map((r) => r.turretsWrecked))}; ${one(rs.map((r) => r.downed.length))}; ${tiles.join(', ')}; ${one(met.map((g) => g.defence.fired[n] ?? 0))}, ${one(met.map((g) => g.defence.caught[n] ?? 0))}`,
+    );
+  }
+}
+
 const args = process.argv.slice(2).filter((a) => !a.includes('='));
-const changes = process.argv.slice(2).filter((a) => a.includes('=') && !a.startsWith('days=') && !a.startsWith('raids=') && !a.startsWith('flame='));
+const changes = process.argv.slice(2).filter((a) => a.includes('=') && !OPTIONS.includes(a.split('=')[0] ?? ''));
 
 function configOf(start: string | undefined): GameConfig {
   const found = START_CONFIGS[(start ?? 'beginning') as StartId];
   if (!found) throw new Error(`unknown start '${start}' (${Object.keys(START_CONFIGS).join(', ')})`);
   const config = structuredClone(found);
   for (const change of changes) {
-    const [path = '', value] = change.split('=');
+    const [name = '', value] = change.split('=');
+    const path = SHORT[name] ?? name;
     const keys = path.split('.');
     const last = keys.pop() ?? '';
     let at = config.battle as unknown as Record<string, unknown>;
@@ -490,7 +574,20 @@ function configOf(start: string | undefined): GameConfig {
     if (typeof at?.[last] !== 'number') throw new Error(`no number at '${path}'`);
     at[last] = Number(value);
   }
+  if (option('concrete') !== undefined) priceTop(config, Number(option('concrete')));
   return config;
+}
+
+/** The walls and doors of the last step cost `steel` in all; the records of the buildings were worked out from the list. */
+function priceTop({ battle }: GameConfig, steel: number): void {
+  const top = battle.walls.steps.at(-1);
+  const more = steel - (battle.structures[top?.wall ?? '']?.cost.steel ?? 0);
+  if (!top || !Number.isInteger(steel) || (top.adds.steel ?? 0) + more < 0) throw new Error(`concrete=${steel}: not a price`);
+  top.adds.steel = (top.adds.steel ?? 0) + more;
+  for (const def of [top.wall, top.door]) {
+    const cost = battle.structures[def]?.cost;
+    if (cost) cost.steel = (cost.steel ?? 0) + more;
+  }
 }
 
 function record(bot: BotName, seed: number, file: string, start: string | undefined): void {
@@ -513,10 +610,14 @@ interface Task {
 
 async function main(): Promise<void> {
   if (args[0] === 'record') return record(args[1] as BotName, Number(args[2]), args[3] ?? '', args[4]);
-  const games = Number(args[0] ?? 100);
-  const list = args[1] ?? 'sensible,noCook,noShale,overwork';
-  const first = Number(args[2] ?? 1);
-  const start = args[3];
+  if (args[0] === 'sum') return sum(args.slice(1));
+  // With `seeds=` or `from=` the two numbers are not given by their places: the bots come first then.
+  const named = option('seeds') !== undefined || option('from') !== undefined;
+  const words = named && !/^\d+$/.test(args[0] ?? '') ? ['', args[0], '', args[1]] : args;
+  const games = Number(option('seeds') ?? (words[0] || 100));
+  const list = words[1] ?? 'sensible,noCook,noShale,overwork';
+  const first = Number(option('from') ?? (words[2] || 1));
+  const start = words[3];
   configOf(start);
   const bots = list === 'all' ? [...BOTS] : (list.split(',') as BotName[]);
   for (const bot of bots) if (!BOTS.includes(bot)) throw new Error(`unknown bot '${bot}' (${BOTS.join(', ')})`);
@@ -535,8 +636,24 @@ async function main(): Promise<void> {
     }),
   );
   if (done.length !== queue.length) throw new Error(`${queue.length - done.length} games did not finish`);
+  const out = option('out');
+  if (out) writeFileSync(out, JSON.stringify({ lastDay: LAST_DAY, games: done }));
+  tell(bots, done);
+}
+
+function tell(bots: readonly BotName[], done: Game[]): void {
   if (done.some((g) => g.faults.length > 0)) process.exitCode = 1;
   for (const bot of bots) report(bot, done.filter((g) => g.bot === bot).sort((a, b) => a.seed - b.seed));
+}
+
+/** The report of games written by earlier runs. */
+function sum(files: string[]): void {
+  const parts = files.map((file) => JSON.parse(readFileSync(file, 'utf8')) as { lastDay: number; games: Game[] });
+  if (parts.length === 0 || parts.some((p) => p.lastDay !== parts[0]?.lastDay)) throw new Error('sum <file.json> ...: parts of runs with the same days=');
+  LAST_DAY = parts[0]?.lastDay ?? 0;
+  const done = parts.flatMap((p) => p.games);
+  if (new Set(done.map((g) => `${g.bot} ${g.seed}`)).size !== done.length) throw new Error('a game is in two of the files');
+  tell([...new Set(done.map((g) => g.bot))], done);
 }
 
 if (isMainThread) await main();

@@ -1,7 +1,8 @@
 // The door: a thick leaf of rough stone, a little paler than the wall, that hangs in one stout iron pin; across its middle
 // runs a dark iron plate with three rivets, so that one believes it as strong as the wall [director 2026-12-24]. No rail,
 // no frame, no lamp. The way through runs along z (turn it with yaw for the other way).
-// `strong` is the door of a wall of reinforced concrete: the leaf is a plain block of the same clean concrete, straight and
+// `steps` = the door of each step of the wall. In squared stone it is a dressed slab with the same flat iron across it. In
+// reinforced concrete the leaf is a plain block of the same clean concrete, straight and
 // with the same chamfer, a hand lower than the wall, on a steel pin. Nothing lies on it but the bar of a locked one.
 //   state: { x, z, yaw, open: 0..1, lock: 0..1, hurt: 0..3 | 'wreck' }
 // Open: it folds back into the wall beside it. Locked: a heavy black bar lies over it and rests on the wall on both sides.
@@ -16,7 +17,7 @@ import { DOOR_H, WALL_H } from '../view/dims.js';
 const TAU = Math.PI * 2, FLAT = { bevel: 0 };
 const STONE = paint('#827d76', 1), COLD = paint('#777470', 1), FRESH = paint('#a39e95', 1), SILL = paint('#5d5b58', 1);
 const CEMENT = paint('#868a8c', 1);
-const PLATE = paint('#3b3633', 0.85, 0.05), BAR = paint('#171615', 0.8, 0.05), WORNBAR = paint('#43423f', 0.7, 0.1);
+const PLATE = paint('#3b3633', 0.85, 0.05), BAR = paint('#171615', 0.8, 0.05);
 /** The leaf: x from side to side, z over its thickness; the pin it turns about, at a corner; the plate across its middle. */
 const LEAF = [-0.485, -0.29, 0.485, 0.25], PIN = [-0.4, -0.2], ACROSS = { z: 0.01, wide: 0.19 };
 /** The bar: how far it reaches to each side; it lies on the wall. */
@@ -105,8 +106,8 @@ function plate(m, x0, x1, T) {
   for (const k of [0.17, 0.5, 0.83]) m.ball(x0 + (x1 - x0) * k, T + 0.034, z, 0.042, 0.024, 0.042, tone(PLATE, 1.35), { seg: 8, rings: 2, half: true });
 }
 const poured = (x, z, seed, rim) => cast(x + 7.3, z + 2.1, rim ? CHAMFER : undefined);
-/** Draft: the paint of the leaf in each step of the wall. */
-const skinOf = (step) => (step === 0 ? speck : step === 2 ? poured : (x, z, seed, rim) => SKIN[step][rim ? 'rim' : 'top']);
+/** The paint of the leaf in each step of the wall. */
+const skinOf = (step) => [speck, (x, z, seed, rim) => SKIN[rim ? 'rim' : 'top'], poured][step];
 function whole(step) {
   const strong = step >= 1;
   const m = new Mesher(), T = strong ? 0.84 : DOOR_H, [x0, z0, x1, z1] = LEAF;
@@ -118,21 +119,20 @@ function whole(step) {
   m.part('plate', x0, T, ACROSS.z, () => {
     if (!strong) plate(m, x0, x1, T);
     // The same flat iron as along the edges of its wall.
-    if (step === 1) m.box((x0 + x1) / 2, T + 0.004, ACROSS.z, x1 - x0 + 0.02, 0.024, 0.1, SKIN[1].iron, { bevel: 0.006 });
+    if (step === 1) m.box((x0 + x1) / 2, T + 0.004, ACROSS.z, x1 - x0 + 0.02, 0.024, 0.1, SKIN.iron, { bevel: 0.006 });
   }, 'leaf');
   crumbs(m, 'bits1', [[0.36, 0.36, 0.05], [0.26, 0.42, 0.035]], 3);
   crumbs(m, 'bits2', [[-0.05, 0.4, 0.07], [0.08, 0.44, 0.05], [-0.2, 0.42, 0.045], [0.3, -0.42, 0.05]], 4);
-  // A black bar would be lost on the black composite.
-  m.part('bar', 0, 0, 0, () => forged(m, -REST.half, REST.half, ACROSS.z, REST.y, REST.wide, 0.1, 3, step === 4 ? WORNBAR : BAR));
+  m.part('bar', 0, 0, 0, () => forged(m, -REST.half, REST.half, ACROSS.z, REST.y, REST.wide, 0.1, 3, BAR));
   return m;
 }
 /** Broken down: the sill, the leaf in a few large pieces across it, and its plate, bent. */
 function down(step) {
-  const strong = step >= 1, skin = SKIN[step];
+  const strong = step >= 1;
   const m = new Mesher(), r = rng(65);
   sill(m);
   for (const [x, z, s, up] of [[-0.24, 0.14, 0.27, 0], [0.2, -0.16, 0.29, 0], [0.24, 0.26, 0.19, 0.03], [-0.22, -0.26, 0.2, 0.04], [0.0, 0.02, 0.2, 0.12]])
-    m.at(x, 0.07 + up, z, r() * TAU, () => addFaces(m, shardFaces(r, s, 0.1, s * 0.75, 7), skin && r() < 0.65 ? tone(skin.top, 0.9 + 0.3 * r()) : tone(mixPaint(strong ? CEMENT : STONE, FRESH, 0.5 * r()), 0.78 + 0.15 * r())), (r() - 0.5) * 0.35, (r() - 0.5) * 0.35);
+    m.at(x, 0.07 + up, z, r() * TAU, () => addFaces(m, shardFaces(r, s, 0.1, s * 0.75, 7), step === 1 && r() < 0.65 ? tone(SKIN.top, 0.9 + 0.3 * r()) : tone(mixPaint(strong ? CEMENT : STONE, FRESH, 0.5 * r()), 0.78 + 0.15 * r())), (r() - 0.5) * 0.35, (r() - 0.5) * 0.35);
   for (let i = 0; i < 16; i++) { const s = 0.025 + 0.04 * r(); m.at((r() - 0.5) * 1.1, 0.03, (r() - 0.5) * 1.1, r() * TAU, () => addFaces(m, shardFaces(r, s, s * 0.6, s * 0.8, 6), tone(STONE, 0.75 + 0.35 * r())), r() * 0.4, r() * 0.4); }
   if (step >= 2) return m;
   m.at(-0.16, 0.2, 0.2, 0.42, () => forged(m, -0.24, 0.24, 0, 0, ACROSS.wide, 0.05, 5, PLATE, 5), 0.1, -0.12);
@@ -141,7 +141,7 @@ function down(step) {
 }
 
 export function build({ cap = 16, step = 0 } = {}) {
-  const name = step ? `door${step}` : 'door', strong = step >= 2;
+  const name = step ? `door${step}` : 'door';
   return new RigSet(name, { whole: new Rig(name, whole(step), { cap }), wreck: new Rig(`${name}Wreck`, down(step), { cap: 2 }) });
 }
 export function pose(o, s) {
@@ -159,6 +159,5 @@ export function pose(o, s) {
 }
 export const states = [{ open: 0 }, { open: 1 }, { lock: 1 }, { hurt: 1 }, { hurt: 2 }, { hurt: 3 }, { hurt: 'wreck' }];
 const inStep = (step) => ({ build: (options) => build({ ...options, step }), pose, states });
-export const strong = inStep(2);
-/** Draft: the door of each step of the wall. */
-export const steps = [0, 1, 2, 3, 4, 5].map(inStep);
+/** The door of each step of the wall. */
+export const steps = [0, 1, 2].map(inStep);

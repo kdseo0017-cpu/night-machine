@@ -64,23 +64,21 @@ export const wall: Model & {
   REACH: number;
   CORE: { whole: number; struck: number; inset: number };
 };
-/** Reinforced concrete, the step after granite. `pour` = the pieces of the moment in which a tile becomes it. */
+/** Reinforced concrete. `pour` = the pieces of the moment in which a tile becomes it. */
 interface ConcreteLook {
   at(x: number, y: number): 'wall' | 'wreck' | 'door' | null;
   hurt(x: number, y: number): number;
   seat(x: number, y: number): boolean;
   strong(x: number, y: number): boolean;
 }
-/** Draft: every step of the wall. `out` = the tile lies outside the base. */
-export const ladder: { layStep(x: number, y: number, look: ConcreteLook & { step(x: number, y: number): number; out(x: number, y: number): boolean }): Shape };
+/** Every step of the wall, 0 = granite. `out` = the tile lies outside the base; `blocks` = one block by itself of each step after granite; `bands` = the iron of the squared stone in four pieces, on its way. */
+export const ladder: { blocks: readonly Model[]; bands(x: number, y: number, look: ConcreteLook): [Shape, Shape, Shape, Shape]; layStep(x: number, y: number, look: ConcreteLook & { step(x: number, y: number): number; out(x: number, y: number): boolean }): Shape };
 export const concrete: {
   layTile(x: number, y: number, look: ConcreteLook): Shape;
   pour(x: number, y: number, look: ConcreteLook): { bars: Shape; wet: Shape; late: number[]; from: number[] };
 };
 export const door: Model;
-/** The door of a wall of reinforced concrete: the same states. */
-export const strongDoor: Model;
-/** Draft: the door of each step of the wall. */
+/** The door of each step of the wall. */
 export const stepDoors: readonly Model[];
 export const walkway: {
   build(options: { cells: readonly (readonly [number, number])[]; isWall(x: number, y: number): boolean }): Rig;

@@ -152,9 +152,9 @@ export class Hud {
     // These panels are written anew while the mouse button is down, so they act on the press itself.
     for (const id of ['info', 'crew', 'eraBox', 'guide', 'table', 'chips', 'bar', 'raidResult']) {
       byId(id).addEventListener('pointerdown', (e) => {
-        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-table], [data-otter], [data-close], [data-move], [data-product], [data-chip]');
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-table], [data-otter], [data-close], [data-move], [data-aim], [data-product], [data-chip]');
         if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
-        const { send, otter, close, move, product, chip, back } = button.dataset;
+        const { send, otter, close, move, aim, product, chip, back } = button.dataset;
         if (e.button === 2) {
           if (back) this.current.send(JSON.parse(back));
           return back ? this.clicked() : undefined;
@@ -169,6 +169,7 @@ export class Hud {
         else if (close === 'eraBox') this.eraOpen = false;
         else if (close === 'table') this.actions.window('');
         else if (close === 'raidResult') this.notes.result = -1;
+        else if (aim) this.controls.aim(this.current.board(), Number(aim));
         else if (move) this.controls.lift(this.current.board(), Number(move));
         else if (button.dataset.table) this.actions.window('table');
         else if (send) this.current.send(JSON.parse(send));
@@ -834,7 +835,9 @@ export class Hud {
     const def = board.cfg.objects[preview.def];
     if (tool.kind === 'module') return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : escape(this.about(board, 'module')));
     const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
-    return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : '') + (gauge ? gaugeHtml(gauge) : '') + turns;
+    // A stroke passes over what is as good already without a word; a single click still says why.
+    const said = preview.problem === 'noBetter' ? null : preview.problem;
+    return (said ? `<span class="bad">${escape(t(`reason.${said}`))}</span>` : '') + (gauge ? gaugeHtml(gauge) : '') + turns;
   }
 
   // ---- the end

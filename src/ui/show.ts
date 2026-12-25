@@ -11,6 +11,7 @@ import { deviceStatus, homeLine, paceHere, tankLevel } from '../sim/battle/devic
 import { fuelPlan } from '../sim/battle/era';
 import { isThere } from '../sim/battle/pastime';
 import { isBound } from '../sim/battle/travel';
+import { stepOf } from '../sim/battle/raise';
 import type { Otter, StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { Camera } from './camera';
@@ -157,10 +158,15 @@ export interface FlyingShell {
   falls: boolean;
 }
 
-/**
- * One wave of the shockwave launcher. The gun has no rules yet, so nothing in the game sends one; the firing range
- * (tools/range) does, to show its picture.
- */
+/** Seconds from the end of the work on a better wall to the blow with which it is done, by its step. [Claude, for testing] */
+export const SETS = [0, 0.6, 1.2] as const;
+/** A wall that was just raised: seconds since then, and when the blow is heard. */
+export interface Raised {
+  age: number;
+  blow: number;
+}
+
+/** One wave of the shockwave launcher. The firing range (tools/range) sends some too, to show its picture. */
 export interface ShockWave {
   otter: number;
   from: Spot;
@@ -178,6 +184,9 @@ const STILL: Driven = { x: 0, y: 0, gone: 0 };
 
 /** How a shockwave runs: seconds until it is over, how it slows down, and seconds that those it strikes slide. [Claude, for testing] */
 const BLOW = { seconds: 0.42, slows: 2.2, slide: 0.42 };
+/** Tiles from the muzzle to the end of the last row beyond it; seconds an otter still holds its launcher up. */
+const PAST_ROWS = 1.5;
+const HELD = 1.2;
 /** Tiles the front has come after `age` seconds. */
 export const waveFront = (age: number, reach: number): number => reach * (1 - (1 - Math.min(1, age / BLOW.seconds)) ** BLOW.slows);
 /** Seconds until it is `far` tiles away. */
@@ -212,6 +221,8 @@ export class Show {
   otters = new Map<number, OtterView>();
   /** Walls that were just struck, by tile. */
   wallHits = new Map<number, { age: number; dx: number; dy: number; power: number }>();
+  /** Walls that were just raised, by tile. */
+  readonly raised = new Map<number, Raised>();
   shells: FlyingShell[] = [];
   ghosts: Ghost[] = [];
   grid: Grid = { width: 0, height: 0, blocks: new Uint8Array() };
@@ -258,6 +269,9 @@ export class Show {
     this.mounts.clear();
     this.otters.clear();
     this.wallHits.clear();
+    this.raised.clear();
+    this.launchers.clear();
+    this.lowers.clear();
     this.lids.settle();
     this.levels.clear();
     this.shells = [];
@@ -295,7 +309,7 @@ export class Show {
     if (events.length === 0) return;
     if (events.some((e) => e.type === 'module.joined')) this.centre(session);
     const board = session.board();
-    const { b, cfg, d } = board;
+    const { b, cfg, config, d } = board;
     const middle = (tile: number): Spot => ({ x: (tile % d.width) + 0.5, y: Math.floor(tile / d.width) + 0.5 });
     for (const e of events) {
       switch (e.type) {
@@ -459,7 +473,21 @@ export class Show {
           this.cues?.dugOut(middle(e.tile), e.item);
           this.play('collapse', middle(e.tile));
           break;
+        case 'wall.raised':
+          // The blow at the end of it is all that is heard and seen of the work.
+          this.raised.set(e.tile, { age: 0, blow: config.buildings[e.def]?.door === true ? 0 : (SETS[stepOf(cfg, e.def)] ?? 0) });
+          break;
+        case 'shock': {
+          const [o, last] = [b.otters.find((x) => x.id === e.otter), cfg.shock.rows.at(-1) ?? 1];
+          if (!o) break;
+          this.wave({
+            otter: e.otter, from: { x: o.x + 0.5, y: o.y + 0.5 }, angle: Math.atan2(e.dy, e.dx), reach: cfg.shock.rows.length + PAST_ROWS, wide: last, still: cfg.shock.standSeconds,
+            pushed: e.caught.map((c) => ({ id: c.id, dx: c.x - c.fromX, dy: c.y - c.fromY })),
+          });
+          break;
+        }
         case 'job.done':
+          if (events.some((x) => x.type === 'wall.raised' && x.tile === e.tile)) break;
           this.cues?.built(middle(e.tile));
           this.play('built', middle(e.tile));
           break;
@@ -530,13 +558,21 @@ export class Show {
 
   /** Who holds the shockwave launcher, and which way it is held. */
   readonly launchers = new Map<number, number>();
+  /** Seconds until each of them takes up its rifle again. */
+  private readonly lowers = new Map<number, number>();
+  /** It holds its launcher that way, for so many seconds: while the player aims it, and a moment after. */
+  hold(otter: number, angle: number, seconds = 0.1): void {
+    this.launchers.set(otter, angle);
+    this.lowers.set(otter, seconds);
+  }
 
   /** The shockwave launcher is let off. */
   wave(w: ShockWave): void {
     const o = this.otterView(w.otter);
     o.fired = 0;
     o.aim = o.angle = w.angle;
-    o.aimed = 1.2;
+    o.aimed = HELD;
+    this.hold(w.otter, w.angle, HELD);
     for (const p of w.pushed) {
       const v = this.monsters.get(p.id);
       if (!v) continue;
@@ -595,6 +631,19 @@ export class Show {
     this.daylight = b.era.dark ? 0 : dayShare(session.sky.hour);
     for (const g of this.ghosts) g.age += still ? 0 : real;
     this.ghosts = this.ghosts.filter((g) => g.age < GHOST_SECONDS);
+    for (const [tile, r] of this.raised) {
+      r.age += still ? 0 : real;
+      if (r.age < r.blow) continue;
+      this.raised.delete(tile);
+      this.play('built', { x: (tile % d.width) + 0.5, y: Math.floor(tile / d.width) + 0.5 });
+    }
+    for (const [id, left] of this.lowers) {
+      if (left > 0) this.lowers.set(id, left - real);
+      else {
+        this.lowers.delete(id);
+        this.launchers.delete(id);
+      }
+    }
     const { aiming } = b;
     this.off = new Set(Object.keys(aiming).filter((key) => (aiming[key]?.onSince ?? 0) < 0).map(Number));
     const { tick } = session.world.clock;
@@ -746,7 +795,7 @@ export class Show {
         if (Math.random() < dt * 5) this.cues?.digs(rock, { x: o.x + 0.5, y: o.y + 0.5 });
       } else if (v.aimed > 0) want = v.aim;
       else if (o.idle && o.idle.face >= 0) want = Math.atan2(Math.floor(o.idle.face / d.width) - o.y, (o.idle.face % d.width) - o.x);
-      else if (this.launchers.has(o.id) && b.raid) want = this.launchers.get(o.id) as number;
+      else if (this.launchers.has(o.id) && (b.raid || this.lowers.has(o.id))) want = this.launchers.get(o.id) as number;
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
       if (want !== null && !o.down) v.angle = turn(v.angle, want, dt * 12);
     }

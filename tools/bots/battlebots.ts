@@ -32,6 +32,7 @@
  * - noTurrets: the sensible one, but it plans no turret: it has the one of the start, and its otters.
  * - digger: has everything dug that it can, and builds nothing.
  * - idle: gives no order but the lever, repairs and the departure (for reference).
+ * - banded, concrete, wallsOnly, shocks: the bots of the defence, described in ./defence.ts.
  */
 import type { World } from '../../src/core';
 import type { DeckObjectDef, GameConfig, Goods } from '../../src/config';
@@ -42,12 +43,13 @@ import { lengthOf } from '../../src/sim/battle/travel';
 import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
 import { materials, total } from '../../src/sim/battle/goods';
 import type { GameCommand } from '../../src/sim/types';
+import { defencePlans, withDefence, type DefenceBot } from './defence';
 
-export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'digger' | 'idle';
+export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noShale' | 'overwork' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'digger' | 'idle' | DefenceBot;
 
-type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'module' | 'researchBench' | 'refinery';
+export type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'module' | 'researchBench' | 'refinery';
 
-interface Plan {
+export interface Plan {
   /** Bought in this order. */
   buys: readonly Buy[];
   /** Goes on buying the last one for good. */
@@ -99,6 +101,7 @@ const PLANS: Record<BotName, Plan | null> = {
   noTurrets: { buys: SENSIBLE.filter((x) => x !== 'turret' && x !== 'mortar'), shale: 500, roams: true, finds: ['refinery'], guns: -1 },
   digger: { buys: [], shale: 500, roams: true },
   idle: null,
+  ...defencePlans(SENSIBLE),
 };
 /** What a bot has researched when its plan does not say. */
 const FINDS: readonly string[] = ['refinery', 'mortar'];
@@ -242,6 +245,10 @@ const COURSES = [
 ] as const;
 
 export function battleBot(name: BotName, config: GameConfig): (world: World) => GameCommand[] {
+  return withDefence(name, config, planBot(name, config));
+}
+
+function planBot(name: BotName, config: GameConfig): (world: World) => GameCommand[] {
   const plan = PLANS[name];
   const { battle } = config;
   const buys = [...(plan?.buys ?? [])];
@@ -561,7 +568,7 @@ function costOf({ battle }: GameConfig, def: string): Goods {
 }
 
 /** Pieces nobody has plans for yet. What has gone into a finished turret is not asked for again. */
-function spare(b: BattleState, { battle }: GameConfig, item: string): number {
+export function spare(b: BattleState, { battle }: GameConfig, item: string): number {
   const cost: Goods = {};
   for (const j of b.jobs) for (const x of Object.keys(j.cost)) cost[x] = (cost[x] ?? 0) + (j.cost[x] ?? 0);
   for (const x of Object.keys(cost)) if (battle.items[x]?.piece) cost[x] = Math.max(0, (cost[x] ?? 0) - total(b, x));

@@ -732,6 +732,26 @@ const EN = {
   'reason.notAnchored': 'Only while anchored',
   'reason.noRock': 'Nothing to dig here',
   'reason.tooFar': 'Too far from the machine',
+
+  // Build 3, stage 3
+  'thing.boundWall': 'Iron-bound wall',
+  'thing.boundDoor': 'Iron-bound door',
+  'thing.concreteWall': 'Reinforced concrete wall',
+  'thing.concreteDoor': 'Reinforced concrete door',
+  'about.boundWall': 'A wall bound with iron, harder to break. Holds a turret. Draw it over a weaker wall to raise that one.',
+  'about.boundDoor': 'A door bound with iron, harder to break. Otters pass; monsters have to break it.',
+  'about.concreteWall': 'The strongest wall. Holds a turret. Draw it over a weaker wall to raise that one.',
+  'about.concreteDoor': 'The strongest door. Otters pass; monsters have to break it.',
+  'item.charge': 'Shockwave charge',
+  'item.charge.about': 'Loads the shockwave launcher. Made at a workbench.',
+  'reason.noBetter': 'It is as good already',
+  'reason.wreckFirst': 'Raise or clear the wreck first',
+  'reason.notGeared': 'This otter is not in combat gear',
+  'reason.noStep': 'Only from a firing step',
+  'reason.noCharge': 'There is no shockwave charge',
+  'reason.noWall': 'Aim at an outer wall by the firing step',
+  'reason.hasCharge': 'It is loaded already',
+  'otter.shock': 'Shockwave',
 } as const;
 
 export type TextKey = keyof typeof EN;
@@ -1468,6 +1488,26 @@ const KO: Record<TextKey, string> = {
   'reason.notAnchored': '정박해야 할 수 있습니다',
   'reason.noRock': '캘 것이 없습니다',
   'reason.tooFar': '기계에서 너무 멉니다',
+
+  // Build 3, stage 3
+  'thing.boundWall': '철띠 두른 석벽',
+  'thing.boundDoor': '철띠 두른 돌문',
+  'thing.concreteWall': '철근 콘크리트 벽',
+  'thing.concreteDoor': '철근 콘크리트 문',
+  'about.boundWall': '철띠를 둘러 더 튼튼한 벽입니다. 위에 포탑을 올릴 수 있습니다. 약한 벽 위에 그으면 그 벽을 높입니다.',
+  'about.boundDoor': '철띠를 둘러 더 튼튼한 문입니다. 수달은 지나가고, 괴이는 부숴야 들어옵니다.',
+  'about.concreteWall': '가장 튼튼한 벽입니다. 위에 포탑을 올릴 수 있습니다. 약한 벽 위에 그으면 그 벽을 높입니다.',
+  'about.concreteDoor': '가장 튼튼한 문입니다. 수달은 지나가고, 괴이는 부숴야 들어옵니다.',
+  'item.charge': '충격파 탄',
+  'item.charge.about': '충격파 발사기에 장전합니다. 작업대에서 만듭니다.',
+  'reason.noBetter': '이미 그만큼 튼튼합니다',
+  'reason.wreckFirst': '잔해부터 다시 세우거나 치워야 합니다',
+  'reason.notGeared': '전투 장비를 입지 않았습니다',
+  'reason.noStep': '발판 위에서만 쏠 수 있습니다',
+  'reason.noCharge': '충격파 탄이 없습니다',
+  'reason.noWall': '발판이 붙은 바깥벽을 겨냥하세요',
+  'reason.hasCharge': '이미 장전했습니다',
+  'otter.shock': '충격파',
 };
 
 export const TEXTS = { en: EN, ko: KO } as const;

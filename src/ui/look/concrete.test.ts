@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { battleConfig } from '../../config';
 import { Session } from '../session';
-import { setConcrete } from './concrete';
-import { concrete, strongDoor, wall, type Shape } from './models';
-import { POUR, POURS } from './pour';
+import type { Raised } from '../show';
+import { SETS } from '../show';
+import { concrete, ladder, stepDoors, wall, type Shape } from './models';
+import { BIND, POUR, POURS } from './pour';
 import { Walls } from './walls';
 
 type Is = 'wall' | 'wreck' | 'door' | null;
@@ -19,8 +21,6 @@ const sound = (s: Shape): void => {
   expect([...s.p, ...s.n, ...s.c].every(Number.isFinite)).toBe(true);
   expect(Math.max(...s.idx)).toBeLessThan(s.p.length / 3);
 };
-
-afterEach(() => setConcrete([]));
 
 describe('reinforced concrete', () => {
   it('can be laid in every state', () => {
@@ -51,42 +51,69 @@ describe('reinforced concrete', () => {
   });
 
   it('has a door with the same states', () => {
-    const rigs = Object.keys((strongDoor.build() as unknown as { rigs: object }).rigs);
-    expect(rigs).toEqual(['whole', 'wreck']);
+    expect(stepDoors).toHaveLength(battleConfig.battle.walls.steps.length);
+    for (const door of stepDoors) expect(Object.keys((door.build() as unknown as { rigs: object }).rigs)).toEqual(['whole', 'wreck']);
   });
 });
 
-describe('the moment in which granite becomes concrete', () => {
-  const start = (): { walls: Walls; tick: (seconds: number) => number; tiles: [number, number][] } => {
+describe('squared stone', () => {
+  it('can be laid in every state, beside every other step', () => {
+    for (const step of [() => 1, (x: number) => x % 3]) for (const hurt of [0, 1, 2, 3]) for (const at of [() => 'wall' as const, (x: number): Is => (x === 7 ? 'wreck' : 'wall')]) {
+      for (const x of [4, 6, 7, 8, 11]) sound(ladder.layStep(x, 5, { ...look({ hurt, at }), step, out: () => true }));
+    }
+  });
+});
+
+describe('the moment in which a wall becomes a better one', () => {
+  const { steps } = battleConfig.battle.walls;
+  const start = () => {
     const board = new Session({ seed: 8, start: 'beginning' }).board();
     const walls = new Walls(new THREE.Scene());
-    let dust = 0;
+    const raised = new Map<number, Raised>();
+    /** How often something came down with dust, and the blows that were felt. */
     const tick = (seconds: number): number => {
-      dust = 0;
+      let dust = 0;
       for (let t = 0; t < seconds; t += 0.05) {
-        walls.update(board, new Map(), 0.05);
+        walls.update(board, new Map(), 0.05, raised);
+        for (const r of raised.values()) r.age += 0.05;
         dust += walls.settled.length;
       }
       return dust;
     };
-    tick(1);
-    const { width } = board.d;
-    const tiles = Object.keys(board.map.base).filter((k) => !board.map.base[k]?.wrecked && board.config.buildings[board.map.base[k]?.def ?? '']?.door !== true).map((k): [number, number] => [Number(k) % width, Math.floor(Number(k) / width)]);
-    return { walls, tick, tiles };
+    const tiles = Object.keys(board.map.base).filter((k) => !board.map.base[k]!.wrecked && board.config.buildings[board.map.base[k]!.def]?.door !== true).map(Number);
+    const raise = (n: number, step: number, told = true): void => {
+      for (const tile of tiles.slice(0, n)) {
+        board.map.base[String(tile)]!.def = steps[step]!.wall;
+        if (told) raised.set(tile, { age: 0, blow: 0 });
+      }
+    };
+    return { tick, raise };
   };
 
-  it('comes down once, at its blow', () => {
-    const { tick, tiles } = start();
-    setConcrete(tiles.slice(0, 1));
+  it('is over for the ear when it is over for the eye', () => {
+    expect([SETS.length, SETS[1], SETS[2]]).toEqual([steps.length, BIND.blow, POUR.blow]);
+  });
+
+  it('concrete comes down once, at its blow; iron closes without dust', () => {
+    const { tick, raise } = start();
+    tick(1);
+    raise(1, 2);
     expect(tick(POUR.blow - 0.1)).toBe(0);
     expect(tick(1)).toBe(1);
     expect(tick(3)).toBe(0);
+    const other = start();
+    other.tick(1);
+    other.raise(1, 1);
+    expect(other.tick(3)).toBe(0);
   });
 
-  it('is not shown for more than a few at once, nor when the game is loaded', () => {
-    const { tick, tiles } = start();
-    setConcrete(tiles.slice(0, POURS + 3));
+  it('is not shown for more than a few at once, nor when a game with such walls is loaded', () => {
+    const { tick, raise } = start();
+    tick(1);
+    raise(POURS + 3, 2);
     expect(tick(3)).toBe(POURS);
-    expect(start().tick(3)).toBe(0);
+    const loaded = start();
+    loaded.raise(3, 2, false);
+    expect(loaded.tick(3)).toBe(0);
   });
 });

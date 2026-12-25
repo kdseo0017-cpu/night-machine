@@ -13,8 +13,11 @@ import { moduleProblem } from '../sim/battle/modules';
 import { buildProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, staysDoor, yields } from '../sim/battle/placement';
 import { powerGauge, type PowerGauge } from '../sim/battle/power';
 import { goalProblem } from '../sim/battle/travel';
-import type { Job } from '../sim/battle/types';
+import { isOpen } from '../sim/battle/research';
+import { shockProblem } from '../sim/battle/shock';
+import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
+import { aimOf, type Aim } from './aim';
 import { ottersAt } from './panels';
 import type { Session } from './session';
 
@@ -29,6 +32,8 @@ export type Tool =
   | { kind: 'drive' }
   /** Marking floor for a crop, tile by tile. */
   | { kind: 'crop'; def: string }
+  /** Aiming the shockwave launcher of an otter. The clock stands meanwhile (main.ts). */
+  | { kind: 'shock'; otter: number }
   /** Choosing where the next module goes. */
   | { kind: 'module' }
   /** Carrying a turret (`from` = its tile) or furniture (`from` = its id) to a new place. */
@@ -104,6 +109,22 @@ export class Controls {
     this.close();
   }
 
+  /** Takes the launcher of an otter in hand, or puts it away again. The otter stays selected. */
+  aim(board: Board, otter: number): void {
+    if (this.tool.kind === 'shock') return void this.putAway();
+    const problem = shockProblem(board, board.b.otters.find((o) => o.id === otter));
+    if (problem) return this.refuse(problem);
+    this.reset();
+    this.tool = { kind: 'shock', otter };
+    this.selected = otter;
+    this.clicked();
+  }
+
+  /** Where the launcher in hand is aimed, or null. */
+  aimed(board: Board): Aim | null {
+    return this.tool.kind === 'shock' ? aimOf(board, this.tool.otter, this.hover) : null;
+  }
+
   /** Puts away the tool in hand, or what is being carried. False when there was nothing. */
   putAway(): boolean {
     // Escape in the middle of a drag: letting go sets no marks.
@@ -145,6 +166,8 @@ export class Controls {
     if (!board.b.raid) this.raid = false;
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter) this.selected = -1;
+    const { tool } = this;
+    if (tool.kind === 'shock' && shockProblem(board, board.b.otters.find((o) => o.id === tool.otter))) this.tool = HAND;
     if (this.inspected < 0) this.asker = -1;
     // The panel of a thing closes with the thing; bare floor has the panel of its room.
     if (this.inspected >= 0 && !(this.floor ? tellsOfRoom(board, this.inspected) : occupied(board, this.inspected))) {
@@ -449,6 +472,13 @@ export class Controls {
       case 'repair':
         if (!needsRepair(board, hover)) return this.refuse('notDamaged');
         return send({ type: 'repair.order', tile: hover });
+      case 'shock': {
+        const aim = this.aimed(board);
+        if (!aim || aim.wall < 0) return this.refuse('noWall');
+        send({ type: 'otter.shock', otter: tool.otter, wall: aim.wall });
+        this.tool = HAND;
+        return;
+      }
       case 'dig':
         // It drives.
         return this.refuse('notAnchored');
@@ -493,13 +523,25 @@ export class Controls {
   /** Would the other mouse button send the selected otter to do what is under the mouse? */
   orders(board: Board): boolean {
     const otter = board.b.otters.find((o) => o.id === this.selected);
-    return otter !== undefined && this.hover >= 0 && takesErrand(board, otter, this.hover);
+    return otter !== undefined && this.hover >= 0 && (this.fetches(board, otter) || takesErrand(board, otter, this.hover));
+  }
+
+  /** Is that an otter in combat gear, and the rack under the mouse one that keeps charges for its launcher? */
+  private fetches(board: Board, otter: Otter): boolean {
+    const rack = board.b.objects.find((o) => o.id === board.d.objectOn[this.hover]);
+    return rack !== undefined && objectDef(board.cfg, rack).gearRack && otter.outfit === 'gear' && isOpen(board, board.cfg.shock.charge);
   }
 
   /** The other mouse button with an otter selected: it does this one thing first. False when that can mean nothing here. */
   order(session: Session): boolean {
     const board = session.board();
     if (!this.orders(board)) return false;
+    const otter = board.b.otters.find((o) => o.id === this.selected);
+    if (otter && this.fetches(board, otter)) {
+      session.send({ type: 'otter.charge', otter: otter.id });
+      this.clicked();
+      return true;
+    }
     const problem = errandProblem(board, this.selected, this.hover);
     if (problem) this.refuse(problem);
     else {

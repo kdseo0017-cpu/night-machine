@@ -16,7 +16,8 @@
  * turrets than the power is enough for. The check fails when no run went through a power shortage, a chase, a grace
  * in the dark and the light after it, or when a command was never accepted.
  * Then a save in the middle of a day, with mixed racks switched off, goes on beside the game it was made from; so do a
- * module being joined and an otter that is carried to bed.
+ * module being joined and an otter that is carried to bed; and walls are raised and the shockwave launcher is fired and
+ * loaded again in one raid after the other.
  * Exits 1 on any mismatch or broken invariant.
  */
 import { battleConfig, defaultConfig, START_CONFIGS, type GameConfig } from '../src/config';
@@ -24,6 +25,9 @@ import { Recorder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } fro
 import type { World } from '../src/core';
 import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
+import { readBattle } from '../src/sim/battle/battle';
+import { raisedTo } from '../src/sim/battle/raise';
+import { shockProblem, stepWalls } from '../src/sim/battle/shock';
 import { checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
 import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
@@ -496,6 +500,90 @@ function fire(seed: number): boolean {
   return met;
 }
 for (let i = 0; i < 3; i++) if (!fire(7000 + i * 7919)) failures++;
+
+/**
+ * The walls and the launcher, for certain: standing walls are drawn over with better ones, charges go to the rack, and in
+ * one raid after the other otters fire from their steps and go back for more. The game is saved and loaded every second,
+ * and compared with one that is not.
+ */
+function defence(seed: number): boolean {
+  const base = QUICK[1] as GameConfig;
+  const { start, shock, walls } = base.battle;
+  const battle = createGameSim({
+    ...base,
+    battle: {
+      ...base.battle,
+      raids: { ...base.battle.raids, on: false },
+      era: { ...base.battle.era, lightDays: 30 },
+      time: { ...base.battle.time, hourSeconds: 8 },
+      start: { ...start, research: [...start.research, ...walls.steps.map((s) => s.needs).filter((id) => id !== ''), 'shockwave'] },
+    },
+  });
+  const { tickRate, version, battle: numbers } = battle.config;
+  const world = battle.createWorld(seed);
+  let copy = loadWorld(saveWorld(world), version);
+  const fail = (why: string): boolean => {
+    console.log(`FAIL defence, seed ${seed}: ${why}`);
+    return false;
+  };
+  const went = { raised: false, fired: false, refilled: false };
+  const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
+  let calm = 0;
+  for (let i = 0; i < limit; i++) {
+    const b = world.state.battle as BattleState;
+    const g = readBattle(battle, world);
+    if (!g) return fail('no battle');
+    const commands: GameCommand[] = [];
+    calm = b.raid ? 0 : calm + 1;
+    if (!b.raid) {
+      if (b.leverDown) commands.push({ type: 'lever.set', down: false });
+      if (i % (20 * tickRate) === 0) {
+        commands.push({ type: 'debug.goods', item: shock.charge, amount: shock.perGear * b.otters.length }, { type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'debug.goods', item: 'stone', amount: 75 });
+        const standing = Object.keys(world.state.map.base).map(Number).filter((t) => world.state.map.base[String(t)]?.wrecked === false && g.d.outer[t] === 1);
+        for (const [n, step] of walls.steps.slice(1).entries()) {
+          const tile = standing.filter((t) => raisedTo(numbers, world.state.map.base[String(t)]?.def ?? '', step.wall) !== '')[n];
+          if (tile !== undefined) commands.push({ type: 'build.place', def: step.wall, tile, turned: false });
+        }
+      }
+      // Time for the charges to be carried to the rack, and for some building.
+      if (calm > 30 * tickRate && !b.leverDown) commands.push({ type: 'debug.raid', count: 30 });
+    } else if (!b.leverDown) {
+      commands.push({ type: 'lever.set', down: true });
+    } else if (i % tickRate === 0) {
+      const steps = b.objects.filter((o) => numbers.objects[o.def]?.firingStep);
+      for (const [n, o] of b.otters.entries()) {
+        const problem = shockProblem(g, o);
+        const wall = stepWalls(g, o)[0];
+        const step = steps[n % Math.max(1, steps.length)];
+        if (problem === null && wall !== undefined) commands.push({ type: 'otter.shock', otter: o.id, wall });
+        else if (problem === 'noStep' && step) commands.push({ type: 'otter.move', otter: o.id, tile: step.tile });
+        if (!o.down && o.outfit === 'gear' && o.charge === '' && o.refill < 0) commands.push({ type: 'otter.charge', otter: o.id });
+      }
+    }
+    const mark = markBattle(b, world, battle.config);
+    const { rejected, events } = battle.step(world, commands);
+    battle.step(copy, commands);
+    for (const c of commands) {
+      if (rejected.some((r) => r.command === c)) continue;
+      accepted.add(c.type);
+      if (c.type === 'otter.shock') went.fired = true;
+      if (c.type === 'otter.charge') went.refilled = true;
+    }
+    if (events.some((e) => e.type === 'wall.raised')) went.raised = true;
+    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkFaults(events)];
+    if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
+    if (i % tickRate === 0) {
+      if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+      copy = loadWorld(saveWorld(copy), version);
+    }
+    if (world.over) return fail(`over: ${world.over.reason}`);
+    if (!Object.values(went).every(Boolean)) continue;
+    console.log(`ok   defence, seed ${seed}: walls raised, shockwaves fired and loaded again after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
+    return true;
+  }
+  return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
+}
+for (let i = 0; i < 2; i++) if (!defence(8000 + i * 7919)) failures++;
 
 console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
 const unseen = Object.entries(seen).flatMap(([what, was]) => (was ? [] : [what]));

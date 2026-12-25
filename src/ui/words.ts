@@ -227,7 +227,12 @@ export function otterHtml(session: Session, board: Board, o: Otter): string {
   const arm = o.down ? '' : `<div class="row do">${sender({ type: 'otter.arm', otter: o.id, on: !o.armed }, escape(t('otter.arm')), o.armed, { ask: 'arm' })}</div>`;
   const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
   return `<b class="title">${escape(t(o.name))}</b><div>${escape(doing(session, board, o))}</div>
-    ${needsHtml(session, board, o)}${hint}${arm}`;
+    ${needsHtml(session, board, o)}${hint}${arm}${launcherHtml(o)}`;
+}
+
+/** Its shockwave launcher, to be aimed. For another charge it is sent to the rack with the other mouse button. */
+function launcherHtml(o: Otter): string {
+  return o.down || o.outfit !== 'gear' || o.charge === '' ? '' : `<div class="row do"><button data-aim="${o.id}">${escape(t('otter.shock'))}</button></div>`;
 }
 
 /** What is planned for a tile, or for the object on it. */
