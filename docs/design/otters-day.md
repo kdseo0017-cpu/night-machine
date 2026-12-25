@@ -273,7 +273,7 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
 ### The stove
 
-12.6 A stove is 2×1, has 150 health, takes 30 s to build and costs 36 steel in this build. (tuned)
+12.6 A stove is 2×1, has 150 health, takes 30 s to build and costs 36 steel in this build. (tuned) *(Changed 2026-12-25: the stove costs 20 stone and 10 steel. See DECISIONS "2026-12-25 (addendum 37) — notes of the director while playing build 3, light versions 3 to 7".)*
 
   *Changed from the old game: 30 steel and 2 components, because there are no components yet; one counts as 3 steel, as with the freezer rack. From build 3 it is 30 steel and 2 components again.*
 
@@ -283,7 +283,7 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
 12.9 One otter per stove, one piece at a time. It reserves the ingredients, fetches them all, then cooks. It takes the least fresh first, then the nearest. The dish falls at its feet, fully fresh. Cooking never fails. (old)
 
-12.10 **Targets.** One number per dish for the whole base, 0 to 30, changed by 1. Default: fine 6, simple 3. (old)
+12.10 **Targets.** One number per dish for the whole base, 0 to 30, changed by 1. Default: fine 6, simple 3. (old) *(Changed 2026-12-25: the stove starts with no stock target. See DECISIONS "2026-12-25 (addendum 34) — build 3 with shelled monsters played: corner turrets, no stock targets, fronts of machines, a light version".)*
 
 12.11 Dishes are looked at in the order fine → simple. The first one whose count (racks, floor, hands and dishes in work) is below its target and whose ingredients are all there is made. Lowering a target does not stop a dish in work. (old)
 
@@ -384,7 +384,7 @@ Both stand in the work document: the stroll to an ordinary meal or to bed (12.3)
 
 15.2 Green from 3 days, yellow below 3, red below 1. (old)
 
-  *Known and left as it is: the default stock (9 meals, 24 mushrooms) swings around 3 days, so with six tiles the number is yellow on about half of the nights. Whoever wants more raises the targets. If yellow stops meaning anything in play, 2 days, the length of the dark era, is the next value to try.*
+  *Known and left as it is: the default stock (9 meals, 24 mushrooms) swings around 3 days, so with six tiles the number is yellow on about half of the nights. Whoever wants more raises the targets. If yellow stops meaning anything in play, 2 days, the length of the dark era, is the next value to try.* *(Changed 2026-12-25: there is no default stock of meals. See DECISIONS "2026-12-25 (addendum 34) — build 3 with shelled monsters played: corner turrets, no stock targets, fronts of machines, a light version".)*
 
 15.3 The food crisis notice comes when the food lasts less than 1 day (exact value) and goes at 1.2 days. (tuned)
 

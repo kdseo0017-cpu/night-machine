@@ -101,10 +101,10 @@ One table, one place in the code. "To 1×" means: a faster speed drops to 1×; a
 ### 1.7 Speed, pause and windows
 
 1. *(old)* Speeds 1, 3, 6 and 12, and a pause of its own. Changing the speed while paused keeps the pause.
-2. *(old)* An order given while paused is carried out at once: the game moves on by exactly one tick. Without an order, not one tick passes.
+2. *(old)* An order given while paused is carried out at once: the game moves on by exactly one tick. Without an order, not one tick passes. *(Changed 2026-12-25: an order in the pause takes effect at once and not one tick passes. See DECISIONS "2026-12-25 (addendum 37) — notes of the director while playing build 3, light versions 3 to 7".)*
 3. *(tuned)* A window that covers the base (result, help, later research, equipment, work table, saves, settings) pauses the game and gives back speed and pause as they were; if it was paused before, it stays paused. The small panel beside a clicked thing does not pause.
    *Changed from the old game: there nearly everything was a large window; because the new screen works with small panels, and pausing at every click would chop the game up.*
-4. *(old)* ESC and a right click without dragging undo one step at a time, the first that fits: aiming or a chosen tool, then the panel or window opened last, then the selection.
+4. *(old)* ESC and a right click without dragging undo one step at a time, the first that fits: aiming or a chosen tool, then the panel or window opened last, then the selection. *(Changed 2026-12-25: with an otter selected a right click is an order and no longer deselects. See DECISIONS "2026-12-25 (addendum 37) — notes of the director while playing build 3, light versions 3 to 7".)*
 5. *(old)* Overload guard: if working out the ticks of one frame takes more than 8 ms three frames in a row *[for testing]*, the speed drops one step, once, with a short line saying why. One frame below 8 ms, or a pause, resets the count. It never goes below 1× and never climbs back by itself.
    Measured with build 1 as it stood on 2026-12-22 on the test computer, not on the director's laptop: one tick with 200 monsters takes 0.14 ms in the middle and 0.9 ms in the slowest hundredth, so 12× (6 ticks a frame) stays well below the limit.
 6. *(old)* A frame never catches up on more than 250 ms of real time (a shorter limit is fine). Time spent in another window is not made up.
@@ -175,7 +175,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 
 ### 1.12 View and mouse
 
-1. *(old)* The wheel zooms by 1.2 a notch and keeps the point under the mouse in place. Dragging with the middle or right button, or with space held, always pans; dragging with the left button pans when no tool is chosen.
+1. *(old)* The wheel zooms by 1.2 a notch and keeps the point under the mouse in place. Dragging with the middle or right button, or with space held, always pans; dragging with the left button pans when no tool is chosen. *(Changed 2026-12-25: with an armed otter selected a right drag does not move the view; begun on a plan it sweeps plans away. See DECISIONS "2026-12-25 (addendum 37) — notes of the director while playing build 3, light versions 3 to 7".)*
 2. *(old)* Up to 8 pixels of movement are still a click.
 3. *(old)* The view stops 2 tiles beyond the edge of the map; a map smaller than the screen is centred. A key brings the view back to the machine.
 4. *(old)* What is drawn as possible is possible: the preview runs the game's own check, and a refused tile says why. Dragging a wall marks a line or an outline, and only the tiles that are possible are ordered.
