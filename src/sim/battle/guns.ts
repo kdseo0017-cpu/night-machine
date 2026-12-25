@@ -3,14 +3,15 @@
  *
  * Line fire needs the shooter's own line of sight and takes the nearest monster in range. Arc fire takes what
  * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine. A flame burns at
- * the nearest monster in range and heats all it sees in a cone around it (heat.ts); it touches nothing else.
+ * the nearest monster in range whose shell is still hard, or else at the nearest, and heats all it sees in a cone around
+ * it (heat.ts); it touches nothing else.
  */
 import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
 import { at, record, standingOtters, ticks, type Battle, type Board } from './battle';
 import { eyes, modulesOf, seen } from './derive';
-import { getsThrough, shellNow, warm } from './heat';
+import { damageRate, getsThrough, hardYet, opens, shellNow, warm } from './heat';
 import { removeMonster } from './monsters';
 import { onGround } from './travel';
 import { givePower, readPower, turretDraw, worthOf, type PowerClaim } from './power';
@@ -45,11 +46,12 @@ function cheer(g: Battle, r: RaidRecord): void {
   for (const o of g.b.otters) for (let i = 0; i < more; i++) remember(g, o, 'kills', true, killMost);
 }
 
-/** The nearest monster in range that is seen from one of the given tiles; range counts from (x, y). */
-function nearestTarget(g: Battle, x: number, y: number, weapon: WeaponDef, from: readonly TileIndex[]): Monster | null {
+/** The nearest monster in range that is seen from one of the given tiles, or of those with a hard shell only; range counts from (x, y). */
+function nearestTarget(g: Battle, x: number, y: number, weapon: WeaponDef, from: readonly TileIndex[], hardOnly = false): Monster | null {
   let best: Monster | null = null;
   let bestD = 0;
   for (const m of g.b.monsters) {
+    if (hardOnly && !hardYet(g.cfg, m)) continue;
     const d2 = squared(m.x, m.y, x, y);
     if (d2 > weapon.range * weapon.range || d2 < weapon.minRange * weapon.minRange || (best && d2 >= bestD)) continue;
     if (!from.some((t) => seen(g.d, t, at(g, m)))) continue;
@@ -188,19 +190,19 @@ export function runTurrets(g: Battle): void {
   const { b, cfg, ctx, map } = g;
   if (!b.leverDown || b.monsters.length === 0 || b.travel.phase !== 'anchored') return;
   let common: Monster[] | null = null;
-  /** The nearest monster it sees, or for a mortar the tile it aims at. */
+  /** The nearest monster it sees, for a flame first the nearest whose shell it can still soften; for a mortar the tile it aims at. */
   const look = (weapon: WeaponDef, tile: TileIndex): Monster | { x: number; y: number } | null => {
     const x = tile % g.d.width;
     const y = Math.floor(tile / g.d.width);
-    return weapon.fire === 'arc' ? aimShell(g, weapon, x, y, (common ??= spotted(g))) : nearestTarget(g, x, y, weapon, [tile]);
+    if (weapon.fire === 'arc') return aimShell(g, weapon, x, y, (common ??= spotted(g)));
+    return (weapon.fire === 'flame' ? nearestTarget(g, x, y, weapon, [tile], true) : null) ?? nearestTarget(g, x, y, weapon, [tile]);
   };
 
   /** How urgent it is that a turret hits this: how near to the walls it is, and what the power does there. */
   const urgency = (weapon: WeaponDef, tile: TileIndex, target: Monster | { x: number; y: number }, firing: number): Pick<PowerClaim, 'away' | 'worth'> => {
     const hits = 'id' in target ? (weapon.fire === 'flame' ? inCone(g, weapon, tile, target) : [target]) : (common ??= spotted(g)).filter((m) => inBlast(weapon, target, m));
-    // A flame does its damage by the burning that it starts, whatever the shell; of the others' only what gets through counts.
-    const shot = (weapon.damage * weapon.hitChance) / weapon.shotSeconds;
-    const each = (m: Monster): number => (weapon.fire === 'flame' ? cfg.heat.burns.damage : shot * getsThrough(cfg, shellNow(cfg, m), weapon.penetration));
+    // Of a shot only what gets through counts. A flame is judged by what it opens for the guns, never by its own burning.
+    const each = (m: Monster): number => (weapon.fire === 'flame' ? opens(cfg, m) : damageRate(weapon) * getsThrough(cfg, shellNow(cfg, m), weapon.penetration));
     // A mortar aims at a tile, which may be the wall itself: what counts are those its shell would hit.
     const away = 'id' in target ? toWalls(g, target.x, target.y) : Math.min(...hits.map((m) => toWalls(g, m.x, m.y)));
     return { away, worth: worthOf(hits.reduce((sum, m) => sum + each(m), 0), firing) };

@@ -4,8 +4,9 @@ import { START_CONFIGS, battleConfig, type StartDef } from '../../config';
 import { hashWorld } from '../../core';
 import { loadWorld, saveWorld } from '../../core/serialize';
 import { createGameSim } from '..';
-import { getsThrough, shellNow, warm } from './heat';
+import { damageRate, getsThrough, hardYet, opens, shellNow, warm } from './heat';
 import { readBattle } from './battle';
+import { checkHeat, markBattle } from './invariants';
 import { coverage } from './placement';
 import { bench, eventsOf, HOUSE, setAll, stageRaid, type Bench } from './testHelpers';
 import type { Monster } from './types';
@@ -101,7 +102,7 @@ describe('heat', () => {
 
   it('kills, and the kill counts for the fire', () => {
     const { t, ms: [m] } = range([], [[4, -3], [6, -3]]);
-    Object.assign(m!, { heat: most, hp: 0.1 });
+    Object.assign(m!, { heat: most, hp: burns.damage / TICKS });
     const events = t.run(2);
     expect(eventsOf(events, 'monster.died')).toMatchObject([{ id: m!.id, weapon: burns.weapon }]);
     expect(t.b.records.at(-1)!.kills).toEqual({ [burns.weapon]: 1 });
@@ -114,19 +115,73 @@ describe('the flame turret', () => {
     expect([B.objects.workbench!.device!.recipes!.flame!.takes, B.structures.flame!.needs]).toEqual([{ steel: 30, component: 1, chemfuel: 20 }, 'refinery']);
   });
 
-  it('does less to a bare monster than a basic turret, and has one with a shell soft in six to eight seconds', () => {
-    const one = range(mine, [[4, -2]]);
-    one.t.run(2 * TICKS);
-    expect(one.ms[0]!.heat).toBeGreaterThan(burns.from);
-    const { hp } = one.ms[0]!;
-    one.t.run(2 * TICKS);
-    expect(hp - one.ms[0]!.hp).toBeCloseTo(2 * burns.damage, 0);
-    expect(burns.damage).toBeLessThan((GUN.damage * GUN.hitChance) / GUN.shotSeconds);
-    const two = range(mine, [[4, -2]], 'shelled', 1e6);
-    const from = two.t.world.clock.tick;
-    two.t.until(() => two.ms[0]!.heat >= softens.to, 20 * TICKS);
-    expect((two.t.world.clock.tick - from) / TICKS).toBeGreaterThan(6);
-    expect((two.t.world.clock.tick - from) / TICKS).toBeLessThan(8.3);
+  it('has a shell soft in about two seconds, and it stays soft for a moment without fire', () => {
+    const { t, ms: [m] } = range(mine, [[4, -2]], 'shelled', 1e6);
+    const from = t.world.clock.tick;
+    t.until(() => m!.heat >= softens.to, 20 * TICKS);
+    expect((t.world.clock.tick - from) / TICKS).toBeGreaterThan(1.5);
+    expect((t.world.clock.tick - from) / TICKS).toBeLessThan(3);
+    m!.heat = most;
+    t.step({ type: 'lever.set', down: false });
+    t.run(TICKS);
+    expect(hardYet(B, m!)).toBe(false);
+    t.run(3 * TICKS);
+    expect(shellNow(B, m!)).toBeLessThan(HARD.shell * (1 - softens.by / 2));
+  });
+
+  it('does less than a basic turret with the same power would, even with a crowd of 25 in its fire', () => {
+    // One monster stands on a tile; 25 is what one time in a hundred stood in the cone in big raids (docs/OPEN_QUESTIONS.md, B3-R29).
+    const spots: [number, number][] = [];
+    for (let y = -2; y >= -6; y--) for (let x = 2; x <= 6; x++) spots.push([x, y]);
+    const { t, ms } = range(mine, spots, 'shard', 1e6);
+    t.step({ type: 'crew.stance', stance: 'inside' }); // no otter shoots
+    t.run(5 * TICKS);
+    const hot = ms.filter((m) => m.heat >= burns.from).length;
+    expect(hot).toBeGreaterThan(15);
+    const before = ms.reduce((sum, m) => sum + m.hp, 0);
+    t.run(5 * TICKS);
+    const each = (before - ms.reduce((sum, m) => sum + m.hp, 0)) / 5;
+    expect(each).toBeCloseTo(hot * burns.damage, 3);
+    expect((ms.length * burns.damage) / FLAME.draw).toBeLessThan(0.6 * (damageRate(GUN) / GUN.draw));
+  });
+
+  it('hardly hurts by itself: a bare monster that stands in the fire for a minute has most of its health left', () => {
+    const { t, ms: [m] } = range(mine, [[4, -2]]);
+    t.step({ type: 'crew.stance', stance: 'inside' });
+    t.run(60 * TICKS);
+    expect(m!.hp).toBeGreaterThan(0.8 * SHARD.hp);
+  });
+
+  it('the checks notice fire that takes more than burning may', () => {
+    const { t, ms: [m] } = range(mine, [[4, -2]], 'shard', 1e6);
+    t.run(TICKS);
+    const mark = markBattle(t.b, t.world, t.config);
+    expect(checkHeat(mark, [], t.world, t.config)).toEqual([]);
+    m!.hp -= (2 * burns.damage) / TICKS;
+    expect(checkHeat(mark, [], t.world, t.config).join()).toContain('nothing but fire');
+  });
+
+  it('turns to the nearest shell that is not soft yet, then to the nearest of all', () => {
+    const { t, ms } = range(mine, [[4, -1], [4, -3], [4, -6]], 'shard', 1e6);
+    const [bare, near, far] = ms as [Monster, Monster, Monster];
+    near.def = far.def = 'shelled';
+    const aims = (heats: [number, number]): number => {
+      Object.assign(near, { heat: heats[0] });
+      Object.assign(far, { heat: heats[1] });
+      t.b.aiming = {};
+      const [first] = eventsOf(t.run(Math.ceil(FLAME.shotSeconds * TICKS) + 1), 'flame');
+      return ms.find((m) => m.x === first!.x && m.y === first!.y)!.id;
+    };
+    expect([aims([0, 0]), aims([most, 0]), aims([most, most])]).toEqual([near.id, far.id, bare.id]);
+  });
+
+  it('is worth to a basic turret what more of its fire gets through, and nothing without a shell or once that is soft', () => {
+    const { ms: [m] } = range([], [[4, -3]], 'shelled');
+    const more = getsThrough(B, HARD.shell * (1 - softens.by), GUN.penetration) - getsThrough(B, HARD.shell, GUN.penetration);
+    expect(B.weapons[B.heat.opensFor]).toBe(GUN);
+    expect(opens(B, m!)).toBeCloseTo(damageRate(GUN) * more, 9);
+    expect(opens(B, { ...m!, heat: (softens.from + softens.to) / 2 })).toBeLessThan(opens(B, m!));
+    expect([opens(B, { ...m!, heat: softens.to }), opens(B, { ...m!, def: 'shard' })]).toEqual([0, 0]);
   });
 
   it('heats all it sees in its cone, and nothing beside it, behind it or beyond its range', () => {

@@ -107,7 +107,8 @@ export interface StructureDef {
 export interface WeaponDef {
   /**
    * 'line' needs its own line of sight; 'arc' fires over walls at what any turret or otter sees; 'flame' burns without a
-   * break at the nearest it sees and heats everything it sees in a cone around that: it does no damage of its own.
+   * break at the nearest hard shell it sees, or else the nearest monster, and heats everything it sees in a cone around
+   * that: it does no damage of its own.
    */
   fire: 'line' | 'arc' | 'flame';
   /** From shot to shot; a flame is counted in bursts of this length. */
@@ -398,6 +399,8 @@ export interface BattleConfig {
     softens: { from: number; to: number; by: number };
     /** From here on the body burns: health it loses in a second. Deaths by it count for `weapon`. */
     burns: { from: number; damage: number; weapon: string };
+    /** The gun that a flame opens shells for: how urgently a flame needs power follows from what this gun does more to a soft shell. */
+    opensFor: string;
     /** Share of its heat that a monster of heat capacity 1 loses in a second. */
     cooling: number;
     /** Nothing gets hotter. */
@@ -742,8 +745,8 @@ export const battleNumbers: BattleConfig = {
     mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
     // Lab OTTER_GUN [test].
     otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
-    // Range and power [director 2026-12-25, for testing]; heat and cone [Claude, for testing]: with `heat.cooling` one flame brings anything to 1000 degrees in the end.
-    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 900, coneCosSquared: 0.75 /* 30 degrees */, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
+    // It softens shells for the others and is no damage turret; range and power [director 2026-12-25, for testing]. Heat and cone [Claude, for testing]: a shell of 45 is soft after two seconds.
+    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 1800, coneCosSquared: 0.5 /* 45 degrees */, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
   },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
@@ -923,8 +926,9 @@ export const battleNumbers: BattleConfig = {
   shell: { least: 0.1 }, // [director]
   heat: {
     softens: { from: 400, to: 800, by: 0.75 }, // [director, for testing]
-    burns: { from: 600, damage: 3, weapon: 'flame' }, // little: a flame turret softens shells, the others kill [director 2026-12-25; the amount Claude, for testing]
-    cooling: 0.9, // [Claude, for testing]
+    burns: { from: 600, damage: 0.1, weapon: 'flame' }, // a trickle: a flame turret softens shells, the others kill [director 2026-12-25; the amount Claude, for testing]
+    opensFor: 'turret', // [Claude, for testing]
+    cooling: 0.45, // slow, so that a shell stays soft for a moment [Claude, for testing]
     most: 1000, // [Claude, for testing]
   },
   raids: {

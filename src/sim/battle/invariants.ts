@@ -711,6 +711,8 @@ export interface BattleMark {
   damage: Record<string, number>;
   /** Temperature of each monster, by id. */
   heat: Record<string, number>;
+  /** And its health. */
+  hp: Record<string, number>;
   wrecks: string[];
   mountWrecks: string[];
   buildings: string;
@@ -817,6 +819,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     repairs: Object.fromEntries(b.jobs.filter((j) => j.kind === 'repair' && j.needed > 0).map((j) => [String(j.id), j.done])),
     damage: { ...b.damage },
     heat: Object.fromEntries(b.monsters.map((m) => [String(m.id), m.heat])),
+    hp: Object.fromEntries(b.monsters.map((m) => [String(m.id), m.hp])),
     wrecks,
     mounts: mountsOf(mount),
     mountWrecks: Object.keys(mount).filter((k) => mount[k]?.wrecked),
@@ -885,7 +888,8 @@ function homeFloor(without: readonly TileIndex[], ground: boolean, world: World,
 /**
  * What a tick did to the monsters. Some of every hit gets through, so nothing is hurt less than that and nothing more than
  * by all that was fired; fire heats and never hurts at once; nothing gets hotter without a flame, which burns only while
- * the lever is down and never farther than it reaches.
+ * the lever is down and never farther than it reaches. What nothing hit loses no more than burning takes, however many flames
+ * are on it, and nothing at all below the temperature at which it burns.
  */
 export function checkHeat(before: BattleMark, events: readonly GameEvent[], world: World, config: GameConfig): string[] {
   const b = world.state.battle;
@@ -901,6 +905,16 @@ export function checkHeat(before: BattleMark, events: readonly GameEvent[], worl
   }
   for (const m of b.monsters) {
     if (m.heat > (before.heat[String(m.id)] ?? 0) && !flames.some((e) => (m.x - e.fromX) ** 2 + (m.y - e.fromY) ** 2 <= (weapons[e.weapon]?.range ?? 0) ** 2)) out.push(`monster ${m.id} got hotter without a flame`);
+  }
+  // A shell hits several at once, so a tick with one says nothing about the fire.
+  if (!events.some((e) => e.type === 'shell.landed')) {
+    const { burns } = config.battle.heat;
+    const hit = new Set(events.flatMap((e) => (e.type === 'shot' && e.hit ? [e.target] : e.type === 'shock' ? e.caught.map((c) => c.id) : [])));
+    for (const m of b.monsters) {
+      const lost = (before.hp[String(m.id)] ?? m.hp) - m.hp;
+      const most = (before.heat[String(m.id)] ?? 0) >= burns.from ? burns.damage / config.tickRate : 0;
+      if (!hit.has(m.id) && lost > most + 1e-6) out.push(`monster ${m.id} lost ${lost} that nothing but fire took`);
+    }
   }
   return out;
 }

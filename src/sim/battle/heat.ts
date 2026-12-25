@@ -23,6 +23,24 @@ export function getsThrough(cfg: BattleConfig, shell: number, penetration: numbe
   return least + (1 - least) / (1 + ratio * ratio * ratio);
 }
 
+/** Whether fire still has something to do here: a shell that is not yet as soft as it gets. */
+export function hardYet(cfg: BattleConfig, m: Monster): boolean {
+  return monsterDef(cfg, m).shell > 0 && m.heat < cfg.heat.softens.to;
+}
+
+/** What fire opens in a monster: the damage a second that the gun it is judged by would do more to it, were its shell as soft as it gets. */
+export function opens(cfg: BattleConfig, m: Monster): number {
+  const gun = cfg.weapons[cfg.heat.opensFor];
+  if (!gun || !hardYet(cfg, m)) return 0;
+  const softest = monsterDef(cfg, m).shell * (1 - cfg.heat.softens.by);
+  return damageRate(gun) * (getsThrough(cfg, softest, gun.penetration) - getsThrough(cfg, shellNow(cfg, m), gun.penetration));
+}
+
+/** Damage a second of a gun that keeps firing at one bare monster. */
+export function damageRate(weapon: WeaponDef): number {
+  return (weapon.damage * weapon.hitChance) / weapon.shotSeconds;
+}
+
 /** Fire on a monster for so many seconds. */
 export function warm(cfg: BattleConfig, m: Monster, weapon: WeaponDef, seconds: number): void {
   m.heat = Math.min(cfg.heat.most, m.heat + (weapon.heat * seconds) / monsterDef(cfg, m).heatCapacity);
