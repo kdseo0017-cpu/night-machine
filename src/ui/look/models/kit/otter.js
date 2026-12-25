@@ -261,7 +261,7 @@ export function pose(o, s, t) {
   let vest = s.outfit === 'combat' ? 1 : 0, helm = vest, gun = vest && !['build', 'carry', 'haul', 'sleep'].includes(s.act) ? 1 : 0;
   if (p.gk >= 0) { vest = smooth(p.gk / 0.4); helm = smooth((p.gk - 0.45) / 0.25); gun = p.gk > 0.78 ? 1 : 0; }
   const band = s.bandaged ? 1 : 0;
-  const on = { gauze: band, gauzeArm: band, gauzeTail: band, gauzeHead: helm > 0.02 || ['straw', 'cap', 'beanie'].includes(L.feature) ? 0 : band, combat: vest, helmet: helm > 0.02 ? 1 : 0, work: vest < 1 ? 1 : 0, rifle: (gun && !s.launcher) || p.tool === 'rag' ? 1 : 0, launcher: gun && s.launcher ? 1 : 0, hammer: p.tool === 'hammer' ? 1 : 0, spoon: p.tool === 'eat' ? 1 : 0, bowl: p.tool === 'eat' ? 1 : 0, ladle: p.tool === 'ladle' ? 1 : 0, trowel: p.tool === 'trowel' ? 1 : 0, mug: p.tool === 'mug' ? 1 : 0, rag: p.tool === 'rag' ? 1 : 0, shut: p.shut > 0.5 ? 1 : 0 };
+  const on = { gauze: band, gauzeArm: band, gauzeTail: band, gauzeHead: helm > 0.02 || (!s.coat && ['straw', 'cap', 'beanie'].includes(L.feature)) ? 0 : band, combat: vest, helmet: helm > 0.02 ? 1 : 0, work: vest < 1 ? 1 : 0, rifle: (gun && !s.launcher) || p.tool === 'rag' ? 1 : 0, launcher: gun && s.launcher ? 1 : 0, hammer: p.tool === 'hammer' ? 1 : 0, spoon: p.tool === 'eat' ? 1 : 0, bowl: p.tool === 'eat' ? 1 : 0, ladle: p.tool === 'ladle' ? 1 : 0, trowel: p.tool === 'trowel' ? 1 : 0, mug: p.tool === 'mug' ? 1 : 0, rag: p.tool === 'rag' ? 1 : 0, shut: p.shut > 0.5 ? 1 : 0 };
   for (const n of HIDE) if (!on[n]) r.hide(n); else if (n === 'combat' && vest < 1) r.size(n, vest, vest, vest);
   if (p.shut > 0.5) r.hide('eyes');
   if (helm > 0.02 && helm < 1) r.move('helmet', 0, 0.55 * (1 - helm), 0);
