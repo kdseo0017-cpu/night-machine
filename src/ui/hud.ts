@@ -7,7 +7,7 @@ import { undoable } from '../sim/battle/commands';
 import { awaitsFuel } from '../sim/battle/travel';
 import { cropDraw } from '../sim/battle/crops';
 import { fuelNobody, fuelRate, full, hasFuel, heldFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
-import { materials, shortFor, total } from '../sim/battle/goods';
+import { total } from '../sim/battle/goods';
 import { capReason, moduleCap, outputOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
@@ -21,12 +21,12 @@ import { lang, t } from './i18n';
 import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
 import type { Portrayed } from './painter';
-import { aboard, foodClass, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
+import { aboard, cardOf, foodClass, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
 import { skillFacts } from './skills';
 import { known, lockText, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
-import { amounts, escape, face, gaugeHtml, goodsText, swatch } from './bits';
+import { escape, face, gaugeHtml, goodsText, swatch } from './bits';
 import { adviceText, clockText, doing, givesText, graceText, raidHtml, raidResultHtml, otterHtml, panelHtml, spanText, tileHtml } from './words';
 
 /**
@@ -751,10 +751,6 @@ export class Hud {
 
   // ---- work between raids
 
-  private poor(board: Board, cost: Goods): boolean {
-    return shortFor(board, cost).length > 0;
-  }
-
   /** In a low window the cards lie over the machine: they step aside while one of their things is in hand. */
   private get shelfAside(): boolean {
     return innerHeight < ROOM.height && ['build', 'crop', 'module'].includes(this.controls.tool.kind);
@@ -771,31 +767,33 @@ export class Hud {
     for (const [id, button] of this.workButtons) {
       show(button, !button.dataset.in || this.drawer === button.dataset.in);
       let cost: Goods = {};
-      let shown: Goods = {};
       let on = tool.kind === id;
       let usable = true;
       if (id === 'undo') {
-        usable = undoable(board).length > 0;
+        usable = undoable(board);
       } else if (id === 'rebuild') {
         on = b.rebuild;
       } else if (!(TOOLS as readonly string[]).includes(id)) {
-        cost = id === 'module' ? modulePrice(board, tool.kind === 'module' ? this.controls.preview(board)?.tile : undefined) : priceOf(board, id);
-        // A turret shows what the workbench makes it of.
-        shown = materials(board.cfg, cost);
+        cost = this.cost(board, id);
         on = (tool.kind === 'build' || tool.kind === 'crop') && tool.def === id;
         if (id === 'module') {
           on = tool.kind === 'module';
           usable = 1 + b.joined.length < moduleCap(board);
         }
       }
-      const shut = lockText(board, id) !== '';
-      const short = shortFor(board, cost);
-      fill(button.querySelector('em') as HTMLElement, amounts(shown, shut ? [] : short));
+      const { price, shut, poor } = cardOf(board, id, cost);
+      fill(button.querySelector('em') as HTMLElement, price);
       flag(button, 'on', on);
       flag(button, 'shut', shut);
-      flag(button, 'poor', !shut && short.length > 0);
+      flag(button, 'poor', poor);
       button.disabled = !usable;
     }
+  }
+
+  /** What a card costs: a module with it in hand, at the place where it would go. */
+  private cost(board: Board, id: string): Goods {
+    if (id !== 'module') return priceOf(board, id);
+    return modulePrice(board, this.controls.tool.kind === 'module' ? this.controls.preview(board)?.tile : undefined);
   }
 
   private about(board: Board, id: string): string {
@@ -821,7 +819,8 @@ export class Hud {
         if (1 + board.b.joined.length >= moduleCap(board)) return t(`reason.${capReason(board)}`);
         const { store } = readFuel(board);
         const rate = fuelRate(board);
-        return t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });
+        const text = t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });
+        return `${text} ${lacksText(board, this.cost(board, id))}`.trim();
       }
       default: {
         const crop = cfg.day.crops[id];
@@ -834,7 +833,7 @@ export class Hud {
         const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { more: Math.round(100 * ((cfg.objects[id]?.patientPace ?? 1) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
-        return this.poor(board, priceOf(board, id)) ? `${text} ${t('about.poor')}` : text;
+        return `${text} ${lacksText(board, this.cost(board, id))}`.trim();
       }
     }
   }

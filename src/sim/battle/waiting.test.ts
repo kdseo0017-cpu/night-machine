@@ -74,7 +74,7 @@ describe('a turret on a wall that is still to come', () => {
     const t = start();
     putBuilding(t, 'wall', 2, 5);
     t.step(place('door', t.at(5, 6)), place('wall', t.at(6, 6)), place('turret', t.at(6, 6)), { type: 'demolish.order', tile: t.at(2, 5) });
-    expect([t.at(5, 6), t.at(6, 6), t.at(2, 5), t.at(4, 6)].map((x) => t.reason(place('turret', x)))).toEqual(['noMountBase', 'occupied', 'occupied', 'noMountBase']);
+    expect([t.at(5, 6), t.at(6, 6), t.at(2, 5), t.at(4, 6)].map((x) => t.reason(place('turret', x)))).toEqual(['noMountBase', 'unchanged', 'occupied', 'noMountBase']);
   });
 
   it('may be moved onto it, and stands where it stood until then', () => {
@@ -206,11 +206,26 @@ describe('something in the place of what is to go', () => {
     expect(t.reason(move(b, t.at(5, 1)))).toBe('jobHere');
   });
 
-  it('only one plan gets the place', () => {
+  it('only one plan gets the place: the last one takes it over, and undo gives it back', () => {
     const t = start();
     const id = putObject(t, 'pebbleBoard', 5, 1);
+    const names = (): string[] => t.b.jobs.map((j) => `${j.kind} ${j.def} ${j.tile}`);
     t.step(move(id, t.at(6, 1)), place('materialRack', t.at(5, 1)));
-    expect([t.reason(place('bed', t.at(5, 1))), t.reason(place('bed', t.at(6, 1)))]).toEqual(['occupied', 'occupied']);
+    const before = names();
+    t.step(place('freezerRack', t.at(5, 1)));
+    expect(names()).toEqual([before[0], `build freezerRack ${t.at(5, 1)}`]);
+    t.step({ type: 'order.undo' });
+    expect(names()).toEqual(before);
+    // Something else where the board was to go: it stays, so the rack that waited for its place goes along.
+    t.step(place('freezerRack', t.at(6, 1)));
+    expect(names()).toEqual([`build freezerRack ${t.at(6, 1)}`]);
+    t.step({ type: 'order.undo' });
+    expect(names()).toEqual(before);
+    // Calling it off takes the rack along as well, and undo brings both back.
+    t.step({ type: 'job.cancel', job: t.b.jobs[0]!.id });
+    expect(names()).toEqual([]);
+    t.step({ type: 'order.undo' });
+    expect(names()).toEqual(before);
   });
 
   it('looks at the ways as they will be', () => {

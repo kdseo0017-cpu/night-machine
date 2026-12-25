@@ -23,7 +23,7 @@ describe('mushroom racks', () => {
     t.step({ type: 'crop.mark', tiles: [...tiles, t.at(0, 0)], def: 'mushroom' });
     expect(t.b.jobs.map((j) => [j.kind, j.layer, j.tile, j.cost])).toEqual(tiles.map((tile) => ['build', 'crop', tile, CROP.cost]));
     expect(t.b.crops).toEqual({});
-    expect(t.reason({ type: 'crop.mark', tiles: [tiles[0]!], def: 'mushroom' })).toBe('occupied');
+    expect(t.reason({ type: 'crop.mark', tiles: [tiles[0]!], def: 'mushroom' })).toBe('unchanged');
     t.until(() => t.b.jobs.length === 0, 2 * HOUR);
     expect(Object.keys(t.b.crops).map(Number).sort((a, b) => a - b)).toEqual([...tiles].sort((a, b) => a - b));
     expect(have(t, 'stone')).toBe(STONE - tiles.length * CROP.cost.stone!);

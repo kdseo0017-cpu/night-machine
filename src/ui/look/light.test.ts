@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Cells } from './gl/cells';
+import { shared } from './gl/lit';
 import { Uploads } from './gl/uploads';
+import { LightRig } from './lights';
 
 describe('what the light picture leaves out', () => {
   /** A flat sheet of `n` x `n` tiles, two triangles each. */
@@ -32,6 +34,14 @@ describe('what the light picture leaves out', () => {
     expect(seen.length).toBeLessThan((w + 8) * (h + 8) * 2);
     cells.view(-1, 2 * n + 1, -1, n + 1);
     expect(drawn(all).length).toBe(n * n * 2 * 2);
+  });
+
+  it('has the shadow of the sun ready before the sun first shines: a picture that begins by night reads it too', () => {
+    const ready: THREE.WebGLRenderTarget[] = [];
+    const rig = new LightRig(new THREE.Scene(), 'light', { initRenderTarget: (target) => void ready.push(target as THREE.WebGLRenderTarget) });
+    expect(ready.map((target) => target.depthTexture)).toEqual([shared.uSunMap.value]);
+    expect(shared.uSunMap.value).toBeInstanceOf(THREE.DepthTexture);
+    rig.dispose();
   });
 
   it('sends a list of numbers to a shader only when it is new to it', () => {

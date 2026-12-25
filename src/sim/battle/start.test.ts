@@ -5,13 +5,15 @@ import type { GameCommand } from '../types';
 import { readBattle, type Board } from './battle';
 import { openHoles } from './breach';
 import { hourTicks, skyAt } from './calendar';
-import { isInside, isOuterTile, onDeck, roomAt } from './derive';
+import { isInside, isOuterTile, landAt, onDeck, roomAt } from './derive';
 import { fuelRate, readFuel } from './devices';
-import { isAway, isOutside } from './outside';
+import { hungBefore } from './rig';
+import { inDigReach, isAway, isOutside } from './outside';
 import { foodDays } from './food';
 import { signalGain } from './raid';
 import { wreckPrice } from './jobs';
 import { staysDoor } from './placement';
+import { eachStanding } from './terrain';
 import { BARE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setHour, stageRaid, store, type Bench, raised } from './testHelpers';
 
 const B = battleConfig.battle;
@@ -35,6 +37,15 @@ const rim = (t: Bench): number[] => {
 const stands = (t: Bench, tile: number): boolean => t.world.state.map.base[String(tile)]?.wrecked === false;
 /** The middle of the cut, where the door has fallen. */
 const DOOR = S.doors.find((d) => d.x === S.gaps[0]!.x)!;
+/** Rocks or veins within reach that give the item, the nearest first: what a player would click with the pick. */
+const near = (t: Bench, item: string): number[] => {
+  const g = board(t);
+  const [x, y] = [t.b.deck.x + B.deck.size / 2, t.b.deck.y + B.deck.size / 2];
+  const far = (tile: number): number => Math.hypot((tile % width(t)) - x, Math.floor(tile / width(t)) - y);
+  const all: number[] = [];
+  eachStanding(B, t.world.meta.seed, t.b, width(t), t.world.state.map.height, (tile) => void (landAt(g.d, g.cfg, tile)?.item === item && inDigReach(g, tile) && all.push(tile)));
+  return all.sort((p, q) => far(p) - far(q) || p - q);
+};
 /** The cut closed at once, without anybody's work: a wall in place of the door as well. */
 const shut = (t: Bench): void => {
   for (const p of S.wrecks) {
@@ -90,6 +101,28 @@ describe('the start', () => {
     for (const key of Object.keys(t.b.stock)) expect(isInside(t.b, width(t), Number(key))).toBe(false);
     expect(store(t)).toBe(S.fuel);
     t.step();
+  });
+
+  it('has its door halfway along the side across from the cut, with nothing before it; everybody goes in and out there once the cut is closed', () => {
+    const n = B.deck.size;
+    const [door] = S.doors.filter((d) => d !== DOOR);
+    expect(door).toEqual({ def: 'door', x: n - 1, y: Math.floor(n / 2) }); // [director 2026-12-25]
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const t = bench(seed, { start: S, ...BARE, land: B.land });
+      shut(t);
+      const at = t.at(door!.x, door!.y);
+      const g = board(t);
+      for (const beside of [at - 1, at + 1]) expect([seed, g.d.objectOn[beside], hungBefore(g, beside), g.d.land[beside]]).toEqual([seed, -1, undefined, 0]);
+      for (let x = 2; x <= 6; x++) putObject(t, 'materialRack', x, 6);
+      t.step({ type: 'dig.mark', tiles: near(t, 'stone').slice(0, 6), on: true });
+      const passes = new Set<number>();
+      const outside = (): boolean => t.b.otters.some((o) => isOutside(board(t), o));
+      const pass = (): void => t.b.otters.forEach((o) => void (o.y * width(t) + o.x === at && passes.add(o.id)));
+      t.until(() => (pass(), outside()), 6 * HOUR);
+      t.until(() => (pass(), !outside()), 6 * HOUR);
+      expect(passes.size).toBeGreaterThan(0);
+      expect(t.b.dug.stone ?? 0).toBeGreaterThan(0);
+    }
   });
 
   it('has meals until what is sown on day 2 is ripe, and a day longer', () => {
@@ -195,10 +228,10 @@ describe('closing it', () => {
     expect(roomAt(board(t).d, t.at(-4, 4))).toBe(roomAt(board(t).d, t.at(1, 4)));
   });
 
-  // With both modules wrapped the stone does not last for three beds: they cost stone since 2026-12-25.
-  it('by the first night the cut is closed and beds stand', () => {
-    const t = begin();
-    t.step(...closeCut(t), ...[[7, 2], [6, 2], [7, 4]].map(([x, y]) => place('bed', t.at(x!, y!))));
+  it('by the first night walls and beds stand', () => {
+    const t = begin({ land: B.land });
+    // Walls around both modules take nearly all the stone: that for the beds is dug.
+    t.step({ type: 'dig.mark', tiles: near(t, 'stone').slice(0, 6), on: true }, ...rim(t).map((x) => place('wall', x)), ...[[7, 2], [6, 2], [7, 4]].map(([x, y]) => place('bed', t.at(x!, y!))));
     t.until(() => t.b.jobs.length === 0, (B.time.bed - S.hour) * HOUR);
     t.run(6 * HOUR);
     expect(t.b.otters.every((o) => o.bed >= 0 || !o.asleep)).toBe(true);
@@ -221,6 +254,22 @@ describe('closing it', () => {
   });
 });
 
+describe('no dead end', () => {
+  it('without steel, smelter and workbench: stone and ore from outside make a smelter, and that the steel for the rest', () => {
+    // Not even stone is aboard, only the food.
+    const t = begin({ land: B.land }, { piles: S.piles.filter((p) => !['stone', 'steel'].includes(p.item)) });
+    expect(['stone', 'steel', 'ore'].map((item) => have(t, item))).toEqual([0, 0, 0]);
+    expect(t.b.objects.filter((o) => B.objects[o.def]!.device?.crewed)).toEqual([]);
+    t.step({ type: 'dig.mark', tiles: [...near(t, 'stone').slice(0, 6), ...near(t, 'ore').slice(0, 6)], on: true }, place('smelter', t.at(6, 2)));
+    t.until(() => t.b.objects.some((o) => o.def === 'smelter'), 12 * HOUR);
+    expect(t.b.made.steel ?? 0).toBe(0);
+    // No stock target is set: the plan that waits for steel is enough.
+    t.step(place('workbench', t.at(5, 7)));
+    t.until(() => t.b.objects.some((o) => o.def === 'workbench'), 12 * HOUR);
+    expect(t.b.made.steel).toBeGreaterThanOrEqual(B.objects.workbench!.cost.steel!);
+  });
+});
+
 describe('a night without anything', () => {
   it('all sleep on the floor, eat off the floor, and nothing is lost', () => {
     const t = begin();
@@ -235,6 +284,7 @@ describe('the bare deck', () => {
   it('goods are carried out of the way of what is built among them', () => {
     const t = begin();
     const { x, y, item } = S.piles[0]!;
+    give(t, { tile: t.at(6, 6) }, 'ore', B.objects.smelter!.cost.ore!);
     t.step(place('smelter', t.at(x, y)), place('firingStep', t.at(x + 2, y)), place('wall', t.at(x + 3, y)));
     t.until(() => t.b.jobs.length === 0, 3 * HOUR);
     expect(t.b.stock[String(t.at(x + 3, y))]).toBeUndefined();

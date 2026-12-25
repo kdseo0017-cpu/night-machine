@@ -24,7 +24,7 @@ import { t } from './i18n';
 import { itemLook } from './looks';
 import { upgradeHtml } from './generator';
 import { researchHtml, restText } from './research';
-import { cropHtml, freshText, pagesHtml, roomHtml, targetHtml, type OtterTab } from './panels';
+import { cropHtml, freshText, lacks, needsHtml, pagesHtml, roomHtml, targetHtml, type OtterTab } from './panels';
 import { escape, goodsText, meter, sender, swatch, toTable } from './bits';
 import type { Session } from './session';
 
@@ -133,14 +133,19 @@ function planText(session: Session, board: Board, j: Job, tile: number, button =
   const { clock } = session.world;
   const wait = jobWaits(board, j, clock);
   const hour = workHour(board.config, calendarTick(board.b, clock), builders(board));
-  const names = shortGoods(board, j).map((item) => t(`item.${item}`)).join(', ');
+  // The same reckoning as on the cards: what is not aboard at all, and what only other plans have taken.
+  const { missing: none } = lacks(board, j.cost);
+  const [names, claimed] = [true, false].map((is) => shortGoods(board, j).filter((item) => none.includes(item) === is).map((item) => t(`item.${item}`)).join(', ')) as [string, string];
   const toCome = kindsIn(board.cfg, j.cost)
     .filter((item) => missing(j, item) > 0)
     .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
     .join(', ');
   const parts = [t(jobTiles(board, j).includes(tile) ? `plan.${j.kind}` : 'plan.away')];
   // When work starts, or its turn comes, is no fault, only something to know.
-  if (wait) parts.push(`<span class="${wait === 'hours' || wait === 'bench' || (wait !== 'raid' && isWaiting(board, j)) ? 'dim' : 'bad'}">${escape(t(wait === 'hours' && hour < 0 ? 'wait.cure' : `wait.${wait}`, { goods: names, h: hour }))}</span>${wait === 'nobody' && button ? toTable() : ''}`);
+  if (wait === 'noGoods') {
+    if (names) parts.push(`<span class="bad">${escape(t('wait.noGoods', { goods: names }))}</span>`);
+    if (claimed) parts.push(`<span class="warn">${escape(t('wait.claimed', { goods: claimed }))}</span>`);
+  } else if (wait) parts.push(`<span class="${wait === 'hours' || wait === 'bench' || (wait !== 'raid' && isWaiting(board, j)) ? 'dim' : 'bad'}">${escape(t(wait === 'hours' && hour < 0 ? 'wait.cure' : `wait.${wait}`, { h: hour }))}</span>${wait === 'nobody' && button ? toTable() : ''}`);
   if (toCome) parts.push(escape(t('plan.goods', { goods: toCome })));
   return parts.map((p) => `<div>${p}</div>`).join('');
 }

@@ -31,7 +31,7 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect([millDef.draw, smelterDef.draw, B.travel.engineDraw, B.growth.tiers[0]!.output]).toEqual([150, 100, 300, 500]);
     expect([B.fuel.capacity, B.fuel.perHour, B.fuel.refillBelow, B.fuel.urgentHours]).toEqual([300, 10, 0.5, 5]);
     expect(['wall', 'door'].map((def) => B.structures[def]!.cost)).toEqual([{ stone: 15 }, { stone: 15, steel: 5 }]);
-    expect([B.objects.smelter!.cost, B.objects.materialRack!.cost, MILL.cost]).toEqual([{ steel: 30 }, { steel: 5 }, { steel: 40 }]);
+    expect([B.objects.smelter!.cost, B.objects.materialRack!.cost, MILL.cost]).toEqual([{ stone: 30, ore: 20 }, { stone: 10 }, { steel: 40 }]);
     expect([MILL.w, MILL.h]).toEqual([1, 1]);
   });
 });
@@ -227,8 +227,8 @@ describe('goods', () => {
     const total = have(t, 'stone');
     t.step({ type: 'demolish.order', tile: t.at(5, 6) });
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
-    expect(have(t, 'stone')).toBe(total);
-    expect(have(t, 'steel')).toBe(HOUSE.goods.steel! + Math.floor(B.objects.materialRack!.cost.steel! * B.work.demolishRefund));
+    expect(have(t, 'stone')).toBe(total + Math.floor(B.objects.materialRack!.cost.stone! * B.work.demolishRefund));
+    expect(have(t, 'steel')).toBe(HOUSE.goods.steel!);
   });
 
   it('goods in the way of a wall are put aside before it is finished', () => {
@@ -480,6 +480,7 @@ describe('building and repair', () => {
   it('a new machine pushes otters off its tiles', () => {
     const t = bench(1, NO_RACKS);
     supplies(t);
+    give(t, { tile: t.at(6, 6) }, 'ore', B.objects.smelter!.cost.ore!);
     t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 5), turned: false });
     const o = t.b.otters[0]!;
     t.until(() => {

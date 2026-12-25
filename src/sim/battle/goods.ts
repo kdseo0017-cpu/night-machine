@@ -203,14 +203,6 @@ export function plansTake(g: Board, item: string): number {
   return sum;
 }
 
-/** The kinds of which there is less aboard than a price takes, leaving out what plans have a claim on, themselves or through what is made for them. */
-export function shortFor(g: Board, cost: Goods): string[] {
-  const left = (item: string): number => total(g.b, item) - g.b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0);
-  const toMake = Object.fromEntries(Object.entries(cost).filter(([item, n]) => !g.cfg.items[item]?.piece || left(item) < n));
-  const takes = materials(g.cfg, toMake);
-  return Object.keys(takes).filter((item) => left(item) - plansTake(g, item) < (takes[item] ?? 0));
-}
-
 /**
  * Pieces of an item that plans need, by themselves or for something that is made for them first, and that are not aboard,
  * so that they have to be made. One that is begun is not aboard yet, and what it is made of still is.

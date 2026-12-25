@@ -44,6 +44,24 @@ export function startOf(configHash: string): StartId | undefined {
   return START_IDS.find((id) => SIMS[id].configHash === configHash);
 }
 
+/**
+ * Configs of earlier pages that differ from the present ones in numbers alone, or in how a new game begins: whatever a save holds means the same here,
+ * so it opens, and the run goes on with the present numbers. Only what is listed opens. A change of what the state means
+ * gets a new `version` instead, and leaves this list empty.
+ */
+export const EARLIER: ReadonlyMap<string, StartId> = new Map([
+  // Until 2026-12-25: a rock gave 30 stone an hour, not 60, a stove cost 36 steel, and a new game began with its door in the south wall.
+  ['2ac24753', 'beginning'],
+  ['42696f36', 'lastDay'],
+  ['180ec283', 'bigRaid'],
+]);
+
+/** Between the configs that a run was played with, one after the other, in its log. No page has such a config: its orders alone do not lead to the same run again, so it cannot be watched. */
+const THEN = '+';
+
+/** The config a run was played with last, by its log. */
+const lastConfig = ({ configHash }: Pick<CommandLog, 'configHash'>): string => configHash.slice(configHash.lastIndexOf(THEN) + 1);
+
 export interface Spot {
   x: number;
   y: number;
@@ -83,6 +101,8 @@ export class Session {
   readonly diary: Entry[];
 
   private readonly recorder: Recorder;
+  /** What the log says of its config: more than one for a run from an earlier page. */
+  private readonly configs: string;
   private queue: GameCommand[] = [];
   private entry = 0;
   /** Ticks owed, as a fraction: also how far the picture is between the last two ticks. */
@@ -97,14 +117,20 @@ export class Session {
 
   constructor(from: NewRun | RecordFile | SlotFile) {
     this.playback = 'entries' in from ? from : null;
-    this.start = 'start' in from ? from.start : (startOf('log' in from ? from.log.configHash : from.configHash) ?? 'beginning');
+    this.start = 'start' in from ? from.start : (startOf('log' in from ? lastConfig(from.log) : from.configHash) ?? ('log' in from ? EARLIER.get(lastConfig(from.log)) : undefined) ?? 'beginning');
     this.sim = SIMS[this.start];
     this.diary = 'log' in from ? readDiary(structuredClone(from.diary)) : [];
     if ('log' in from) {
+      const { configHash } = this.sim;
       this.world = loadWorld(from.world, this.sim.config.version);
-      this.recorder = new Recorder(this.sim, this.world, from.log);
+      const { meta } = this.world;
+      const earlier = EARLIER.get(meta.configHash) === this.start && meta.configHash === lastConfig(from.log);
+      this.configs = earlier ? `${from.log.configHash}${THEN}${configHash}` : from.log.configHash;
+      if (earlier) meta.configHash = configHash;
+      this.recorder = new Recorder(this.sim, this.world, { ...from.log, configHash: lastConfig({ configHash: this.configs }) });
     } else {
       this.world = this.sim.createWorld(from.seed);
+      this.configs = this.sim.configHash;
       this.recorder = new Recorder(this.sim, this.world);
     }
     this.track();
@@ -113,7 +139,11 @@ export class Session {
 
   /** What the save slot keeps. */
   slot(number = 0): SlotFile {
-    return { format: 'night-machine-slot', number, world: saveWorld(this.world), log: structuredClone(this.recorder.log), diary: structuredClone(this.diary) };
+    return { format: 'night-machine-slot', number, world: saveWorld(this.world), log: this.log(), diary: structuredClone(this.diary) };
+  }
+
+  private log(): CommandLog {
+    return { ...structuredClone(this.recorder.log), configHash: this.configs };
   }
 
   /**
@@ -122,8 +152,14 @@ export class Session {
    */
   cameFrom({ log }: SlotFile): boolean {
     const mine = this.playback ?? this.recorder.log;
-    if (log.seed !== mine.seed || log.configHash !== mine.configHash || log.endTick > this.world.clock.tick) return false;
-    return JSON.stringify(log.entries) === JSON.stringify(mine.entries.filter((e) => e.tick < log.endTick));
+    const configs = this.playback ? this.playback.configHash : this.configs;
+    if (log.seed !== mine.seed || !`${configs}${THEN}`.startsWith(`${log.configHash}${THEN}`) || log.endTick > this.world.clock.tick) return false;
+    const { endTick } = log;
+    const until = (entries: CommandLog['entries']): string => JSON.stringify(entries.filter((e) => e.tick < endTick));
+    // Orders given in the pause in which it was saved: this run may have had more of them since.
+    const last = (entries: CommandLog['entries']): GameCommand[] => entries.find((e) => e.tick === endTick)?.commands ?? [];
+    const then = last(log.entries);
+    return until(log.entries) === until(mine.entries) && JSON.stringify(then) === JSON.stringify(last(mine.entries).slice(0, then.length));
   }
 
   /** Where the run stands on the calendar. */
@@ -156,7 +192,7 @@ export class Session {
     return board;
   }
 
-  /** The player's order. While paused it takes effect at once: the world moves on by a single tick. */
+  /** The player's order. While paused it takes effect at once, and no time passes (docs/design/raids-screen.md, 1.7.2). */
   send(command: GameCommand): void {
     if (this.playback || this.ended) return;
     this.queue.push(command);
@@ -166,22 +202,22 @@ export class Session {
   frame(seconds: number): GameEvent[] {
     const events: GameEvent[] = [];
     if (!this.paused) this.owed += Math.min(seconds, MAX_FRAME) * this.speed * this.sim.config.tickRate;
-    else if (this.queue.length > 0) this.owed = Math.max(this.owed, 1);
     while (this.owed >= 1 && !this.ended) {
       this.owed -= 1;
       const now = this.tick();
       events.push(...now);
       if (this.playback) continue;
-      // Food that will not last is told quietly the day before; only in the dark does it slow the game.
-      if (now.some((e) => SLOWS.has(e.type) && !(e.type === 'food.short' && !e.dark)) && this.speed > 1) {
-        this.speed = 1;
-        this.owed = Math.min(this.owed, 1);
-      }
+      this.slow(now);
       // The dark has begun and the machine still stands: one pause, so that a moment of looking away does not end the game.
       if (now.some((e) => e.type === 'era.dark' && e.standing)) {
         this.paused = true;
         this.owed = 0;
       }
+    }
+    if (this.paused || this.playback) {
+      const now = this.order();
+      events.push(...now);
+      if (!this.playback) this.slow(now);
     }
     // A lost run stands still, and nothing sets it going again (docs/design/raids-screen.md, 1.11).
     if (this.world.over && !this.playback && !this.paused) {
@@ -190,6 +226,13 @@ export class Session {
     }
     if (this.ended) this.owed = Math.min(this.owed, 1);
     return events;
+  }
+
+  private slow(events: readonly GameEvent[]): void {
+    // Food that will not last is told quietly the day before; only in the dark does it slow the game.
+    if (this.speed <= 1 || !events.some((e) => SLOWS.has(e.type) && !(e.type === 'food.short' && !e.dark))) return;
+    this.speed = 1;
+    this.owed = Math.min(this.owed, 1);
   }
 
   private tick(): GameEvent[] {
@@ -202,11 +245,30 @@ export class Session {
     }
     const events = this.recorder.step(commands);
     this.track();
-    if (events.length > 0) {
-      const board = this.board();
-      for (const e of events) write(this.diary, e, board, this.world.clock.colonyTick, this.sky);
-    }
+    this.note(events);
     return events;
+  }
+
+  /** What is ordered while the clock stands still, and at the end of a record what was ordered then: carried out without a tick. */
+  private order(): GameEvent[] {
+    let commands = this.queue;
+    this.queue = [];
+    if (this.playback) {
+      const entry = this.ended ? this.playback.entries[this.entry] : undefined;
+      commands = entry && entry.tick === this.world.clock.tick ? entry.commands : [];
+      this.entry += commands.length > 0 ? 1 : 0;
+    }
+    if (commands.length === 0) return [];
+    const events = this.recorder.order(commands);
+    this.meet();
+    this.note(events);
+    return events;
+  }
+
+  private note(events: readonly GameEvent[]): void {
+    if (events.length === 0) return;
+    const board = this.board();
+    for (const e of events) write(this.diary, e, board, this.world.clock.colonyTick, this.sky);
   }
 
   /** Watching a record: skips to the next alarm. */
@@ -216,6 +278,7 @@ export class Session {
     const raids = this.battle.records.length;
     const first = this.world.clock.tick;
     while (!this.ended && (this.battle.records.length === raids || this.world.clock.tick === first)) this.tick();
+    this.order();
   }
 
   /** The game's clock as the picture sees it, between the last two ticks. */
@@ -231,7 +294,7 @@ export class Session {
   }
 
   record(): RecordFile {
-    return this.playback ?? { ...structuredClone(this.recorder.log), endHash: hashWorld(this.world) };
+    return this.playback ?? { ...this.log(), endHash: hashWorld(this.world) };
   }
 
   /** Where a monster or an otter is drawn: between its places of the last two ticks. */
@@ -256,6 +319,13 @@ export class Session {
     line.y = beside.y + line.restY;
     const { x, y } = shiftOf(b);
     return { x: x + line.x, y: y + line.y };
+  }
+
+  /** Whoever an order has brought (a raid called by a debug command) has a place in the picture; nobody else is touched. */
+  private meet(): void {
+    for (const [tracks, movers] of [[this.monsters, this.battle.monsters], [this.otters, this.battle.otters]] as const) {
+      for (const { id, x, y } of movers) if (!tracks.has(id)) tracks.set(id, { px: x, py: y, x, y, slip: { x: 0, y: 0 } });
+    }
   }
 
   private track(): void {
@@ -311,7 +381,9 @@ function follow<T extends Stride & { id: number }>(tracks: Map<number, Track>, m
 /** Reads a record file. Null when it is not a record this version can play. */
 export function parseRecord(text: string): RecordFile | null {
   try {
-    return readRecord(JSON.parse(text));
+    const record = readLog(JSON.parse(text));
+    // Its orders lead to the same run only with the very numbers it was played with.
+    return record && startOf(record.configHash) !== undefined && opens(record) ? record : null;
   } catch {
     return null;
   }
@@ -322,8 +394,8 @@ export function parseSlot(text: string | null): SlotFile | null {
   try {
     const data = JSON.parse(text ?? 'null') as Partial<SlotFile> | null;
     if (data?.format !== 'night-machine-slot' || typeof data.world !== 'string') return null;
-    const log = readRecord(data.log);
-    if (!log) return null;
+    const log = readLog(data.log);
+    if (!log || !opens(log)) return null;
     const { endHash: _, ...rest } = log;
     const slot: SlotFile = { format: data.format, number: typeof data.number === 'number' ? data.number : 0, world: data.world, log: rest, diary: readDiary(data.diary) };
     // It must open: a slot that is damaged is no slot.
@@ -334,17 +406,18 @@ export function parseSlot(text: string | null): SlotFile | null {
   }
 }
 
-/** Was this log written under the rules and numbers of this version? */
-export function fromThisVersion(input: unknown): boolean {
+/** Can a run with this log be gone on with here: was it written under these rules, and under these numbers or others that are known? */
+export function opens(input: unknown): boolean {
   const data = input as Partial<RecordFile> | null;
-  const start = data && typeof data.configHash === 'string' ? startOf(data.configHash) : undefined;
-  return start !== undefined && data?.version === SIMS[start].config.version;
+  if (typeof data?.configHash !== 'string') return false;
+  const config = lastConfig({ configHash: data.configHash });
+  const start = startOf(config) ?? EARLIER.get(config);
+  return start !== undefined && data.version === SIMS[start].config.version;
 }
 
-function readRecord(input: unknown): RecordFile | null {
+function readLog(input: unknown): RecordFile | null {
   const data = input as Partial<RecordFile> | null;
-  const start = data && typeof data.configHash === 'string' ? startOf(data.configHash) : undefined;
-  if (!data || !start || data.format !== 'night-machine-log' || data.version !== SIMS[start].config.version) return null;
+  if (!data || data.format !== 'night-machine-log' || typeof data.configHash !== 'string') return null;
   if (!Number.isInteger(data.seed) || !Number.isInteger(data.endTick) || !Array.isArray(data.entries)) return null;
   let last = -1;
   for (const e of data.entries) {

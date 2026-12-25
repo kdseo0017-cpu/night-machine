@@ -122,7 +122,7 @@ export class LookPainter implements Painter {
     this.pods = new Pods(scene);
     this.ruts = new Ruts(scene);
     this.world = new World(scene);
-    this.rig = new LightRig(scene, quality);
+    this.rig = new LightRig(scene, quality, renderer);
     this.beams = new Beams(scene, quality);
     this.signs = new GroundSigns(scene);
     this.fx = new LookFx(scene, renderer, quality, (x, y) => (this.board ? this.world.floorAt(this.board, x, y, 0) : 0), () => show.now);

@@ -495,7 +495,7 @@ export const beginning: StartDef = {
   // Both ways to close the machine need the two at the ends; the one in the middle is a door [ops, for testing].
   wrecks: [CUT[0]!, CUT[4]!, CUT[8]!],
   doors: [
-    { def: 'door', x: 4, y: 8 },
+    { def: 'door', x: 8, y: 4 }, // halfway along the side across from the cut [director 2026-12-25]
     { def: 'door', ...CUT[4]! },
   ],
   // The basic guns, a step at every corner and one turret [director 2026-12-24]; where the rack and the turret stand [Claude, for testing].
@@ -702,13 +702,14 @@ export const battleNumbers: BattleConfig = {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
     firingStep: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 2, firingStep: true }, // price [Claude, for testing]
     // Beds, racks and steps are walked over; machines are in the way [Claude, for testing].
-    // The gear for its places comes with it. Its price, and that of the bed [ops, for testing].
+    // The gear for its places comes with it. Its price [ops, for testing].
     gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildable: true, cost: { steel: 25 }, buildSeconds: 6, gearRack: true, needed: true },
+    // Price [director 2026-12-25; amount for testing].
     bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { stone: 20 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
     // Pace [director 2026-12-25, for testing], in the proportions planned for wounds; price and time [Claude, for testing].
     hospital: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 20, component: 2 }, buildSeconds: 20, needs: 'hospitalBed', bed: true, patientPace: 1.25, roomTag: 'hospital' },
     // Anyone walks over it. Price and volume [approved, for testing].
-    materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 5 }, buildSeconds: 6, rackVolume: 100 },
+    materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 6, rackVolume: 100 }, // price [director 2026-12-25; amount for testing]
     // Price [director]; draw [director, for testing].
     freezerRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 10, component: 1 }, buildSeconds: 12, rackVolume: 100, coolDraw: 10 },
     stove: {
@@ -716,7 +717,7 @@ export const battleNumbers: BattleConfig = {
       w: 1,
       h: 2,
       buildable: true,
-      cost: { steel: 36 }, // 30 steel and two components that count as 3: it has to stand on the first day
+      cost: { stone: 20, steel: 10 }, // [director 2026-12-25: far less steel; amounts for testing] and no component: it has to stand on the first day
       buildSeconds: 30,
       hp: 150, // docs/design/otters-day.md, 12.6
       roomTag: 'stove',
@@ -763,7 +764,7 @@ export const battleNumbers: BattleConfig = {
       w: 1, // size and trays [Claude, for testing]
       h: 2,
       buildable: true,
-      cost: { steel: 30 }, // [approved, for testing]
+      cost: { stone: 30, ore: 20 }, // [director 2026-12-25: stone and ore, never steel; amounts for testing]
       buildSeconds: 6,
       needed: true,
       roomTag: 'smelter',
@@ -844,9 +845,9 @@ export const battleNumbers: BattleConfig = {
       device: { runs: 'always', crewed: true, heavy: false, column: 'research', keepsHalf: false, recipes: null, draw: 50, makes: [], picks: false, dishes: false, researches: true, perHour: 0, pace: {}, takes: null, parts: {}, outVolume: 0, fieldPace: 1 },
     },
   },
-  // Amounts and paces [ops, for testing].
+  // Amounts and paces [ops, for testing]; stone comes quicker than ore [director 2026-12-25; amount for testing].
   terrain: {
-    tallRock: { blocksMove: true, blocksSight: true, item: 'stone', amount: 30, perHour: 30 },
+    tallRock: { blocksMove: true, blocksSight: true, item: 'stone', amount: 30, perHour: 60 },
     oreVein: { blocksMove: false, blocksSight: false, item: 'ore', amount: 40, perHour: 15 },
   },
   land: {

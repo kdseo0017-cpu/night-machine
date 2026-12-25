@@ -119,7 +119,8 @@ One table, one place in the code. "To 1×" means: a faster speed drops to 1×; a
 ### 1.7 Speed, pause and windows
 
 1. *(old)* Speeds 1, 3, 6 and 12, and a pause of its own. Changing the speed while paused keeps the pause.
-2. *(old)* An order given while paused is carried out at once: the game moves on by exactly one tick. Without an order, not one tick passes.
+2. *(decided 2026-12-25)* An order given while paused takes effect at once, and not one tick passes: plans appear, amounts and refusals are up to date, undo works, but nobody moves, no clock runs and no job makes progress.
+   *Changed from the old game, where each order moved the game on by one tick: with thirty orders the crew walked for a second.*
 3. *(tuned)* A window that covers the base (result, help, later research, equipment, work table, saves, settings) pauses the game and gives back speed and pause as they were; if it was paused before, it stays paused. The small panel beside a clicked thing does not pause.
    *Changed from the old game: there nearly everything was a large window; because the new screen works with small panels, and pausing at every click would chop the game up.*
 4. *(old)* ESC and a right click without dragging undo one step at a time, the first that fits: aiming or a chosen tool, then the panel or window opened last, then the selection.
@@ -193,7 +194,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 
 ### 1.12 View and mouse
 
-1. *(old)* The wheel zooms by 1.2 a notch and keeps the point under the mouse in place. Dragging with the middle or right button, or with space held, always pans; dragging with the left button pans when no tool is chosen.
+1. *(old)* The wheel zooms by 1.2 a notch and keeps the point under the mouse in place. Dragging with the middle or right button, or with space held, always pans, except that the right button wipes plans when it goes down on one with nothing in hand and no otter selected *(decided 2026-12-25)*; dragging with the left button pans when no tool is chosen.
 2. *(old)* Up to 8 pixels of movement are still a click.
 3. *(old)* The view stops 2 tiles beyond the edge of the map; a map smaller than the screen is centred. A key brings the view back to the machine.
 4. *(old)* What is drawn as possible is possible: the preview runs the game's own check, and a refused tile says why. Dragging a wall marks a line or an outline, and only the tiles that are possible are ordered.

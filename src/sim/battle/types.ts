@@ -318,6 +318,9 @@ export interface Job {
   otter: number;
 }
 
+/** A plan that was called off: what it takes to order it again. */
+export type CalledOff = Omit<Job, 'id' | 'cost' | 'got' | 'done' | 'needed' | 'otter'>;
+
 /** A turret that has a target. It aims, fires and reloads only while it is on. */
 export interface TurretAim {
   /** Ticks with power until its next shot. */
@@ -487,6 +490,8 @@ export interface BattleState {
   spared: { tile: TileIndex; part: Repair }[];
   /** The last orders placed, for undo: ids of their jobs. */
   batch: number[];
+  /** The plans the last orders called off, for undo. Left out when they called off none. */
+  off?: CalledOff[];
   shells: Shell[];
   /** The turrets that have a target, by tile. Empty with the lever up and between raids. */
   aiming: Record<string, TurretAim>;

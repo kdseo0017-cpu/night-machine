@@ -13,7 +13,7 @@ import { takesWork } from './calendar';
 import { newCrop } from './crops';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, awaited, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, recipeOf, spread, supplied, type Pile } from './goods';
-import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
+import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, replacedBy, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { enclosedWith, joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
 import { hangProblem, isHung } from './rig';
@@ -33,13 +33,14 @@ export function addJob(g: Battle, j: NewJob): void {
   const { b } = g;
   const job: Job = { turned: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
   const placed = job.kind === 'build' || job.kind === 'move';
+  const replaced = placed ? makeRoom(g, job.layer, jobTiles(g, job)) : false;
   // A turret needs the wall under it raised.
   const aside = job.kind === 'repair' ? [] : b.jobs.filter((y) => yields(y) && jobTiles(g, job).includes(y.tile) && !(placed && job.layer === 'mount' && y.layer !== 'mount'));
   for (const x of aside) cancel(g, x);
   // Rubble in the way is cleared as a part of the work, unless that is done before its turn comes.
   if (placed) for (const x of rubbleUnder(g, job.layer, jobTiles(g, job))) if (!clearedBefore(g, job, x)) job.needed += demolishTicks(g, x.def);
   b.jobs.push(job);
-  if (aside.length > 0) dropVain(g);
+  if (replaced || aside.length > 0) dropVain(g);
 }
 
 /** Does another job clear this rubble before the turn of a plan? An order to do so, or a new wall under a turret. */
@@ -92,6 +93,13 @@ function cancelWith(g: Battle, j: Job): void {
   for (const x of [j, ...allAfter(g, j)]) cancel(g, x);
 }
 
+/** Something new is planned here: the plans it takes the place of are called off. Were there any? What waited for them is looked at once the new plan is there. */
+function makeRoom(g: Battle, layer: Job['layer'], tiles: readonly TileIndex[]): boolean {
+  const gone = replacedBy(g, layer, tiles);
+  for (const x of gone) cancel(g, x);
+  return gone.length > 0;
+}
+
 /**
  * A wall fell: every job on it, or bringing its turret elsewhere, is off. Only a turret that is to come here waits until the
  * wall is raised again, if it is.
@@ -137,8 +145,10 @@ export function orderModule(g: Battle, tile: TileIndex): void {
 export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: boolean): CommandResult {
   const problem = buildProblem(g, def, tile, turned);
   if (problem) return no(problem);
-  if (raisesWreck(g, def, tile)) return orderRepair(g, tile);
   const layer = g.config.buildings[def]?.layer ?? 'object';
+  // What is raised again is no new plan, but takes the place of one all the same.
+  if (layer !== 'object') makeRoom(g, layer, [tile]);
+  if (raisesWreck(g, def, tile)) return orderRepair(g, tile);
   addJob(g, { kind: 'build', layer, tile, def, turned: layer === 'object' && turned, cost: { ...priceOf(g, def) }, needed: buildTicks(g, def) });
   return OK;
 }
@@ -150,7 +160,7 @@ export function orderCrops(g: Battle, tiles: readonly TileIndex[], def: string):
   let why: string | null = null;
   let some = false;
   for (const tile of tiles) {
-    const problem = cropProblem(g, tile);
+    const problem = cropProblem(g, def, tile);
     if (problem) {
       why ??= problem;
       continue;
@@ -180,7 +190,8 @@ export function orderObjectMove(g: Battle, id: number, tile: TileIndex, turned: 
 export function orderDemolish(g: Battle, tile: TileIndex): CommandResult {
   const target = demolishTarget(g, tile);
   if (typeof target === 'string') return no(target);
-  addJob(g, { kind: 'demolish', layer: target.layer, tile: target.tile, def: target.def, needed: demolishTicks(g, target.def) });
+  const turned = target.layer === 'object' && g.b.objects.some((o) => o.tile === target.tile && o.def === target.def && o.turned);
+  addJob(g, { kind: 'demolish', layer: target.layer, tile: target.tile, def: target.def, turned, needed: demolishTicks(g, target.def) });
   settle(g);
   return OK;
 }
@@ -319,6 +330,8 @@ export function setRebuild(g: Battle, on: boolean): CommandResult {
     for (const j of openRepairs(g)) if (j.needed > 0 && j.done === 0) cancel(g, j);
     dropVain(g);
   }
+  // The plans are there with the order, while the game is paused too.
+  if (on && !b.leverDown) orderRepairs(g);
   return OK;
 }
 

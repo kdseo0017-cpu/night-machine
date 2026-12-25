@@ -10,7 +10,7 @@ import { hungBefore, outward } from '../sim/battle/rig';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
-import { buildProblem, cropProblem, demolishTarget, moduleTiles, mountMoveProblem, objectMoveProblem, staysDoor, yields } from '../sim/battle/placement';
+import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, replacedBy, staysDoor, yields } from '../sim/battle/placement';
 import { planOnTile } from '../sim/battle/waiting';
 import { powerGauge, type PowerGauge } from '../sim/battle/power';
 import { goalProblem } from '../sim/battle/travel';
@@ -44,6 +44,17 @@ export interface Preview {
   turned: boolean;
   /** Rejection reason, or null when it may go here. */
   problem: string | null;
+  /** It is there or planned there already, just so: a click changes nothing. */
+  same: boolean;
+}
+
+/** What a wiping drag takes along: plans, or things that stand, all like the one it began on. */
+interface Wipe {
+  /** The kind of the plans; '' = the things themselves, which are ordered to be taken down. */
+  kind: Job['kind'] | '';
+  layer: Job['layer'];
+  def: string;
+  wrecked: boolean;
 }
 
 /** One of the things that lie over each other at a place. */
@@ -61,14 +72,15 @@ export class Controls {
   asker = -1;
   /** Has something been placed since the button went down? */
   private stroke = false;
-  /** The button went down on a wall with the tool for taking down: dragging takes down the walls it crosses. */
-  private tearing = false;
   /** Where the stroke under way has put something last, or -1. */
   private placed = -1;
   /** Tiles this stroke has taken already: the orders for them may still be on their way. */
   private readonly laid = new Set<number>();
   /** Where the stroke has got to, in tiles. */
   private drawn = { x: 0, y: 0 };
+  /** The wiping under way, and what it has taken along already; null = there is none. */
+  private wiping: Wipe | null = null;
+  private readonly wiped = new Set<string>();
   /** Digging is being marked from this tile on; null = it is not. */
   marking: { from: number; box: boolean } | null = null;
   /** Does the open panel tell of the floor, whatever stands on it? */
@@ -238,23 +250,23 @@ export class Controls {
       if (object?.onHull) {
         const tile = this.onHull(board, tool.def);
         const side = outward(board, tile);
-        return { def: tool.def, tile, tiles: [side ? tile + side[1] * board.d.width + side[0] : tile], turned: false, problem: buildProblem(board, tool.def, tile, false) };
+        return { def: tool.def, tile, tiles: [side ? tile + side[1] * board.d.width + side[0] : tile], turned: false, ...verdict(buildProblem(board, tool.def, tile, false)) };
       }
       const tile = object?.firingStep ? this.behindWall(board, tool.def) : hover;
       const tiles = object ? footprint(object, tile, tool.turned, board.d.width) : [tile];
-      return { def: tool.def, tile, tiles, turned: tool.turned, problem: buildProblem(board, tool.def, tile, tool.turned) };
+      return { def: tool.def, tile, tiles, turned: tool.turned, ...verdict(buildProblem(board, tool.def, tile, tool.turned)) };
     }
-    if (tool.kind === 'crop') return { def: tool.def, tile: hover, tiles: [hover], turned: false, problem: cropProblem(board, hover) };
+    if (tool.kind === 'crop') return { def: tool.def, tile: hover, tiles: [hover], turned: false, ...verdict(cropProblem(board, tool.def, hover)) };
     if (tool.kind === 'module') {
       const tile = this.beside(board);
-      return { def: 'module', tile, tiles: moduleTiles(board, tile), turned: false, problem: moduleProblem(board, tile) };
+      return { def: 'module', tile, tiles: moduleTiles(board, tile), turned: false, ...verdict(moduleProblem(board, tile)) };
     }
     if (tool.kind !== 'carry') return null;
     const def = tool.what === 'object' ? board.cfg.objects[tool.def] : undefined;
     const tiles = def ? footprint(def, hover, tool.turned, board.d.width) : [hover];
     const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned);
     const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
-    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem };
+    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem, same: home };
   }
 
   /** Where something hangs while the mouse is on the ground before the hull: on the wall behind it, where it can if there are two. */
@@ -286,7 +298,11 @@ export class Controls {
     const board = session.board();
     if (placed >= 0) return powerGauge(session.world.state, config, tool.def, planOnTile(board, placed) !== undefined);
     const preview = this.preview(board);
-    return preview && !preview.problem ? powerGauge(session.world.state, config, tool.def) : null;
+    if (!preview || preview.problem || preview.same) return null;
+    // A plan that makes room for it takes its power along.
+    const { state } = session.world;
+    const gone = replacedBy(board, 'mount', [preview.tile]);
+    return powerGauge(state.battle ? { ...state, battle: { ...state.battle, jobs: state.battle.jobs.filter((j) => !gone.includes(j)) } } : state, config, tool.def);
   }
 
   /** Where the machine would go with a click at the mouse: how many tiles from where it is, and why it cannot. Null without the tool for it. */
@@ -316,17 +332,10 @@ export class Controls {
   draws(board: Board): boolean {
     const { tool } = this;
     if (tool.kind === 'crop') return true;
-    if (tool.kind === 'demolish') return this.tears(board, this.hover);
     if (tool.kind !== 'build') return false;
     const object = board.cfg.objects[tool.def];
     if (object?.onHull) return false;
     return !object || (object.w === 1 && object.h === 1);
-  }
-
-  /** Is this a wall that can be taken down? Dragging takes down walls and nothing else: joining modules leaves long rows of them. */
-  private tears(board: Board, tile: number): boolean {
-    const target = tile < 0 || this.planAt(board, tile) ? 'empty' : demolishTarget(board, tile);
-    return typeof target !== 'string' && target.layer === 'base' && !target.wrecked && !board.config.buildings[target.def]?.door;
   }
 
   /** With the tool for digging in hand the button goes down: dragging takes in an area, a click all that hangs together. False = no tool, or no time for it. */
@@ -378,7 +387,7 @@ export class Controls {
 
   /** The button goes down: whatever is placed until it is let go is one stroke, and undone as one. */
   startStroke(x: number, y: number): void {
-    this.stroke = this.tearing = false;
+    this.stroke = false;
     this.laid.clear();
     this.placed = -1;
     this.drawn = { x, y };
@@ -387,8 +396,73 @@ export class Controls {
   /** The button is let go. */
   endStroke(): void {
     this.placed = -1;
-    this.tearing = false;
     this.marking = null;
+    this.wiping = null;
+  }
+
+  /**
+   * What a drag that begins here would wipe away, or null. With the other mouse button plans, with nothing in hand and
+   * no otter selected; with the tool for taking down what a click with it would mean: a plan, or the thing itself.
+   */
+  wipes(board: Board, other: boolean): Wipe | null {
+    const { tool, hover } = this;
+    if (hover < 0 || (other ? tool.kind !== 'hand' || this.selected >= 0 : tool.kind !== 'demolish')) return null;
+    const plan = this.planAt(board, hover);
+    const target = other ? '' : demolishTarget(board, hover);
+    if (plan && (other || !clearable(plan, target))) return { kind: plan.kind, layer: plan.layer, def: plan.def, wrecked: false };
+    return typeof target === 'string' ? null : { kind: '', layer: target.layer, def: target.def, wrecked: target.wrecked };
+  }
+
+  startWiping(wipe: Wipe): void {
+    this.wiping = wipe;
+    this.wiped.clear();
+  }
+
+  /** The plans that go when the wiping under way gets to them. */
+  going(board: Board): readonly number[] {
+    return board.b.jobs.filter((j) => this.takes(j)).map((j) => j.id);
+  }
+
+  private takes(j: Job): boolean {
+    const { wiping } = this;
+    return wiping !== null && j.kind === wiping.kind && j.layer === wiping.layer && j.def === wiping.def;
+  }
+
+  /** The mouse has moved to a place (in tiles) while it wipes: whatever is like the first, on every tile it crossed on the way. */
+  wipe(session: Session, x: number, y: number): void {
+    const board = session.board();
+    const { wiping, drawn, wiped } = this;
+    this.drawn = { x, y };
+    if (!wiping) return;
+    const { width, height } = session.world.state.map;
+    let taken = false;
+    /** Takes a thing of several tiles only once: the order for it may still be on its way. */
+    const once = (key: string, command: GameCommand): void => {
+      if (wiped.has(key)) return;
+      wiped.add(key);
+      session.send(command);
+      this.stroke = true;
+      taken = true;
+    };
+    for (const [tx, ty] of [[Math.floor(drawn.x), Math.floor(drawn.y)] as const, ...crossed(drawn.x, drawn.y, x, y)]) {
+      if (tx < 0 || ty < 0 || tx >= width || ty >= height) continue;
+      const tile = ty * width + tx;
+      if (wiping.kind !== '') {
+        const plan = board.b.jobs.find((j) => this.takes(j) && jobTiles(board, j).includes(tile));
+        const problem = plan ? cancelProblem(board, plan) : null;
+        if (plan && !problem) once(`plan ${plan.id}`, { type: 'job.cancel', job: plan.id, more: this.stroke });
+        else if (problem && !wiped.has(problem)) {
+          // Why one stays is said once.
+          wiped.add(problem);
+          this.refuse(problem);
+        }
+        continue;
+      }
+      const target = demolishTarget(board, tile);
+      if (typeof target === 'string' || target.layer !== wiping.layer || target.def !== wiping.def || target.wrecked !== wiping.wrecked) continue;
+      once(`thing ${target.tile}`, { type: 'demolish.order', tile: target.tile, more: this.stroke });
+    }
+    if (taken) this.clicked();
   }
 
   /**
@@ -399,19 +473,14 @@ export class Controls {
     const board = session.board();
     const from = this.drawn;
     this.drawn = { x, y };
-    if (!this.draws(board) && !this.tearing) return;
+    if (!this.draws(board)) return;
     const { hover, tool } = this;
     const { width, height } = session.world.state.map;
     for (const [tx, ty] of crossed(from.x, from.y, x, y)) {
       if (tx < 0 || ty < 0 || tx >= width || ty >= height) continue;
       this.hover = ty * width + tx;
-      if (tool.kind === 'demolish') {
-        if (!this.tearing || !this.tears(session.board(), this.hover)) continue;
-        session.send({ type: 'demolish.order', tile: this.hover, more: true });
-        continue;
-      }
       const p = this.preview(board);
-      if (!p || p.problem || this.laid.has(p.tile) || (tool.kind === 'build' && staysDoor(board, tool.def, p.tile))) continue;
+      if (!p || p.problem || p.same || this.laid.has(p.tile) || (tool.kind === 'build' && staysDoor(board, tool.def, p.tile))) continue;
       if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [this.hover], def: tool.def, more: this.stroke });
       else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned, more: this.stroke });
       this.stroke = true;
@@ -433,7 +502,7 @@ export class Controls {
     switch (tool.kind) {
       case 'build': {
         const p = this.preview(board);
-        if (!p) return;
+        if (!p || p.same) return;
         if (p.problem) return this.refuse(p.problem);
         // It stays in hand for the next one; plans may wait for their goods.
         this.stroke = true;
@@ -456,6 +525,7 @@ export class Controls {
       }
       case 'crop': {
         const p = this.preview(board);
+        if (p?.same) return;
         if (p?.problem) return this.refuse(p.problem);
         this.stroke = true;
         return send({ type: 'crop.mark', tiles: [hover], def: tool.def });
@@ -464,17 +534,15 @@ export class Controls {
         const p = this.preview(board);
         if (!p) return;
         if (p.problem) return this.refuse(p.problem);
-        send({ type: 'module.place', tile: p.tile });
+        if (!p.same) send({ type: 'module.place', tile: p.tile });
         this.tool = HAND;
         return;
       }
       case 'demolish': {
         const plan = this.planAt(board, hover);
-        // A wreck always has its repair on order: the tool clears it all the same, where it can be cleared.
-        if (plan && !(yields(plan) && typeof demolishTarget(board, hover) !== 'string')) return send({ type: 'job.cancel', job: plan.id });
         const target = demolishTarget(board, hover);
+        if (plan && !clearable(plan, target)) return send({ type: 'job.cancel', job: plan.id });
         if (typeof target === 'string') return this.refuse(target);
-        this.tearing = this.tears(board, hover);
         return send({ type: 'demolish.order', tile: hover });
       }
       case 'repair':
@@ -551,6 +619,11 @@ export class Controls {
   }
 }
 
+/** A wreck always has its repair on order: the tool for taking down clears it all the same, where it can be cleared. */
+function clearable(plan: Job, target: ReturnType<typeof demolishTarget>): boolean {
+  return yields(plan) && typeof target !== 'string';
+}
+
 /** Every tile a straight line runs through after the one it starts on. Each touches the one before with a whole side. */
 export function crossed(x0: number, y0: number, x1: number, y1: number): [number, number][] {
   let [tx, ty] = [Math.floor(x0), Math.floor(y0)];
@@ -594,6 +667,11 @@ export function digOrders(board: Board, tiles: readonly number[]): { dig: number
 function occupied(board: Board, tile: number): boolean {
   const key = String(tile);
   return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOnTile(board, tile) !== undefined || hungBefore(board, tile) !== undefined || (standsStill(board) && (board.d.land[tile] ?? 0) !== 0);
+}
+
+/** Why a place will not do; the very plan that is there already is no hindrance, and no order either. */
+function verdict(problem: string | null): Pick<Preview, 'problem' | 'same'> {
+  return problem === 'unchanged' ? { problem: null, same: true } : { problem, same: false };
 }
 
 function samePanel(board: Board, a: number, b: number): boolean {

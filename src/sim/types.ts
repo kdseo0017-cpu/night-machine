@@ -97,14 +97,17 @@ export type GameCommand =
    * Demolish what is on top of the tile (turret, furniture, then inner wall or door), or clear its wreck.
    * Rejects: empty, demolishOrdered, jobHere (another job), notBuildable, outerWall.
    */
-  | { type: 'demolish.order'; tile: TileIndex; more?: boolean }
+  | { type: 'demolish.order'; tile: TileIndex; /** As with `build.place`. */ more?: boolean }
   /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, repairOrdered, jobHere (another job). */
   | { type: 'repair.order'; tile: TileIndex }
   /** Are wrecks raised again without an order? Off also calls off those nobody has begun with. Rejects: unchanged. */
   | { type: 'rebuild.set'; on: boolean }
   /** Give up a job; what was brought to it is put down around it. Rejects: noJob, sealsWay. */
-  | { type: 'job.cancel'; job: number }
-  /** Takes back the last batch of orders placed, as far as it is not finished. */
+  | { type: 'job.cancel'; job: number; /** As with `build.place`. */ more?: boolean }
+  /**
+   * Takes back the last batch of orders: what it placed is called off, as far as it is not finished, and what it called
+   * off is planned again, where that is still possible. Rejects: nothingToUndo.
+   */
   | { type: 'order.undo' }
   /** Choose what a device makes; a workbench takes what is wanted by itself. Rejects: noObject, unknownItem, choosesItself, unchanged. */
   | { type: 'device.make'; object: number; item: string }

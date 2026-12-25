@@ -6,16 +6,17 @@ import { careLacks, helperOf, mendTicks } from '../sim/battle/care';
 import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { cropGoal } from '../sim/battle/crops';
 import { foodDays, isDish, plainOnly, stockOf } from '../sim/battle/food';
-import { amountOf, kindsIn, total } from '../sim/battle/goods';
+import { amountOf, kindsIn, materials, plansTake, total } from '../sim/battle/goods';
 import { homePower } from '../sim/battle/devices';
 import { isOpen } from '../sim/battle/research';
 import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
-import type { DeckObject, Otter } from '../sim/battle/types';
-import { escape, meter, otterFace, sender, swatch, toTable } from './bits';
+import type { DeckObject, Goods, Otter } from '../sim/battle/types';
+import { amounts, escape, meter, otterFace, sender, swatch, toTable } from './bits';
 import { known } from './research';
 import { shade, skillsHtml } from './skills';
 import { t } from './i18n';
 import { itemLook, MOOD_COLORS, OTTER_SCARVES } from './looks';
+import { lockText } from './research';
 import type { Session } from './session';
 
 const SHIFTS: readonly Shift[] = ['day', 'night'];
@@ -209,6 +210,44 @@ export function tableHtml(board: Board): string {
   const all = `<tr class="all"><td class="who" colspan="${COLUMNS.length + 1}">${escape(t('table.all'))}</td>${swap('shift', SHIFTS, otters, -1)}${swap('activity', cures(otters), otters, -1)}${swap('diet', dietsOf(board), otters, -1)}</tr>`;
   return `<b class="title" data-ask="table">${escape(t('table.title'))}</b>
     <table class="jobs"><tr><th></th>${head}<th>${escape(t('shift.name'))}</th><th>${escape(t('activity.name'))}</th><th>${escape(t('diet.name'))}</th></tr>${rows.join('')}${all}</table>`;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Cards
+// ------------------------------------------------------------------------------------------------
+
+/** What a price asks for beyond what there is. */
+export interface Lacks {
+  /** The kinds of which there is less aboard than that. */
+  missing: string[];
+  /** The kinds of which there is enough aboard, but not beside what other plans take, themselves or through what is made for them [director 2026-12-25]. */
+  claimed: string[];
+}
+
+export function lacks(board: Board, cost: Goods): Lacks {
+  const { b, cfg } = board;
+  const short = (left: (item: string) => number, take: (item: string) => number): string[] => {
+    const toMake = Object.fromEntries(Object.entries(cost).filter(([item, n]) => !cfg.items[item]?.piece || left(item) < n));
+    const takes = materials(cfg, toMake);
+    return Object.keys(takes).filter((item) => left(item) - take(item) < (takes[item] ?? 0));
+  };
+  const missing = short((item) => total(b, item), () => 0);
+  const all = short((item) => total(b, item) - b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0), (item) => plansTake(board, item));
+  return { missing, claimed: all.filter((item) => !missing.includes(item)) };
+}
+
+/** What a card says of its thing: the price, with what is missing in red and what other plans take first in yellow, whether it can be had yet or not. */
+export function cardOf(board: Board, id: string, cost: Goods): { price: string; shut: boolean; poor: boolean } {
+  const shut = lockText(board, id) !== '';
+  const short = lacks(board, cost);
+  // A turret shows what the workbench makes it of.
+  return { price: amounts(materials(board.cfg, cost), short), shut, poor: !shut && short.missing.length > 0 };
+}
+
+/** The same in words, for the help of a card; '' = there is enough. */
+export function lacksText(board: Board, cost: Goods): string {
+  const { missing, claimed } = lacks(board, cost);
+  return missing.length > 0 ? t('about.poor') : claimed.length > 0 ? t('about.claimed') : '';
 }
 
 // ------------------------------------------------------------------------------------------------

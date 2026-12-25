@@ -13,7 +13,7 @@ import { interrupt, outfitFor, putDownLoad } from './otters';
 import { markDig } from './outside';
 import { columnOf, columnOfErrand } from './work';
 import { canFollow } from './ways';
-import { cancelProblem, otterFloor } from './placement';
+import { cancelProblem, demolishTarget, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
 import { steer } from './travel';
 import { fuelAtHand, full, heartOf } from './devices';
@@ -22,7 +22,7 @@ import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
 import { chooseProject, isOpen, lineUp } from './research';
 import { orderUpgrade } from './tier';
-import type { Otter } from './types';
+import type { CalledOff, Job, Otter } from './types';
 import { inBounds } from '../map/tiles';
 
 type BattleCommand = Extract<
@@ -73,6 +73,7 @@ const FARTHEST = 1_000_000;
 const isPlace = (v: unknown): v is number => isInt(v) && Math.abs(v) <= FARTHEST;
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+const isMore = (v: unknown): boolean => v === undefined || typeof v === 'boolean';
 
 /** Runs a rule on the open battle. */
 function inBattle(ctx: StepContext, rule: (g: Battle) => CommandResult): CommandResult {
@@ -82,29 +83,79 @@ function inBattle(ctx: StepContext, rule: (g: Battle) => CommandResult): Command
 }
 
 /**
- * An order that places something: undo takes its jobs back (docs/design/work-goods-building.md, 8.5). One that placed
- * nothing changes nothing. A raid does not stand in the way: the plan is worked on once the lever is up (docs/design/raids-screen.md, 1.10.4).
+ * An order that places something: undo takes its jobs back, and plans again what they took the place of
+ * (docs/design/work-goods-building.md, 8.5). One that placed nothing changes nothing. A raid does not stand in the way: the plan is worked on once the lever is up (docs/design/raids-screen.md, 1.10.4).
  */
 function placing(ctx: StepContext, rule: (g: Battle) => CommandResult, more = false): CommandResult {
   return inBattle(ctx, (g) => {
     const first = g.b.nextId;
+    const before = g.b.jobs.filter((j) => j.kind === 'build' || j.kind === 'move');
     const result = rule(g);
     const jobs = g.b.jobs.filter((j) => j.id >= first).map((j) => j.id);
-    if (jobs.length > 0) g.b.batch = more ? [...g.b.batch, ...jobs] : jobs;
+    if (jobs.length > 0) {
+      // What the same stroke had placed itself is not wanted back.
+      const gone = before.filter((j) => !g.b.jobs.includes(j) && !(more && g.b.batch.includes(j.id))).map(calledOff);
+      const off = [...((more && g.b.off) || []), ...gone];
+      if (off.length > 0) g.b.off = off;
+      else delete g.b.off;
+      g.b.batch = more ? [...g.b.batch, ...jobs] : jobs;
+    }
     return result;
   });
 }
 
-/** What undo would take back now: the last orders that are neither finished nor called off. */
-export function undoable(g: Board): number[] {
+/** An order that calls a plan off, and with it all that waits for it: undo plans them again. */
+function callingOff(g: Battle, id: number, more: boolean): CommandResult {
+  const before = g.b.jobs.filter((x) => x.id === id || x.kind === 'build' || x.kind === 'move');
+  const result = cancelJob(g, id);
+  if (!result.ok) return result;
+  if (!more) g.b.batch = [];
+  g.b.off = [...((more && g.b.off) || []), ...before.filter((x) => !g.b.jobs.includes(x)).map(calledOff)];
+  return result;
+}
+
+/** What undo needs to plan it again. */
+function calledOff({ kind, layer, tile, def, turned, from }: Job): CalledOff {
+  return { kind, layer, tile, def, turned, from };
+}
+
+/** Plans again what was called off. Goods that were there already lie where they were put down, and are brought again. */
+function planAgain(g: Battle, { kind, layer, tile, def, turned, from }: CalledOff): CommandResult {
+  if (kind === 'repair') return orderRepair(g, tile);
+  if (kind === 'move') return layer === 'mount' ? orderMountMove(g, from, tile) : orderObjectMove(g, from, tile, turned);
+  if (kind === 'demolish') {
+    // Something else may stand there by now.
+    const target = demolishTarget(g, tile);
+    return typeof target !== 'string' && target.layer === layer && target.def === def ? orderDemolish(g, tile) : no('empty');
+  }
+  if (layer === 'deck') return placeModule(g, tile);
+  return layer === 'crop' ? orderCrops(g, [tile], def) : orderBuild(g, def, tile, turned);
+}
+
+/** The plans undo would call off now: those of the last orders that are neither finished nor called off. */
+function standing(g: Board): number[] {
   return g.b.batch.filter((id) => g.b.jobs.some((j) => j.id === id && cancelProblem(g, j) === null));
 }
 
+/** Is there something for undo to take back? */
+export function undoable(g: Board): boolean {
+  return g.b.off !== undefined || standing(g).length > 0;
+}
+
 function undo(g: Battle): CommandResult {
-  const jobs = undoable(g);
-  if (jobs.length === 0) return no('nothingToUndo');
+  const jobs = standing(g);
   for (const id of jobs) cancelJob(g, id);
+  let left = g.b.off ?? [];
+  let planned = 0;
+  // A wall may be allowed only once the door beside it is planned again: as often as it gets any further.
+  for (let before = -1; before !== left.length; ) {
+    before = left.length;
+    left = left.filter((x) => !planAgain(g, x).ok);
+    planned += before - left.length;
+  }
+  if (jobs.length + planned === 0) return no('nothingToUndo');
   g.b.batch = [];
+  delete g.b.off;
   return OK;
 }
 
@@ -325,7 +376,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     !isInt(cmd.object) || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean'
       ? BAD
       : placing(ctx, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned)),
-  'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) || (cmd.more !== undefined && typeof cmd.more !== 'boolean') ? BAD : placing(ctx, (g) => orderDemolish(g, cmd.tile), cmd.more === true)),
+  'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) || !isMore(cmd.more) ? BAD : placing(ctx, (g) => orderDemolish(g, cmd.tile), cmd.more === true)),
   'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderRepair(g, cmd.tile))),
   'rebuild.set': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRebuild(g, cmd.on))),
   'target.set': (ctx, cmd) =>
@@ -347,12 +398,12 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
           return why ? no(why) : OK;
         }),
   'crop.mark': (ctx, cmd) => 
-    !tilesOk(cmd.tiles) || typeof cmd.def !== 'string' || (cmd.more !== undefined && typeof cmd.more !== 'boolean') ? BAD : placing(ctx, (g) => orderCrops(g, cmd.tiles, cmd.def), cmd.more === true),
+    !tilesOk(cmd.tiles) || typeof cmd.def !== 'string' || !isMore(cmd.more) ? BAD : placing(ctx, (g) => orderCrops(g, cmd.tiles, cmd.def), cmd.more === true),
   'dig.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => markDig(g, cmd.tiles, cmd.on))),
   'crop.limit': (ctx, cmd) => (typeof cmd.def !== 'string' || !isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.def, cmd.amount))),
   'crop.power': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => switchCrops(g, cmd.tiles, cmd.on))),
   'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => placeModule(g, cmd.tile))),
   'generator.upgrade': (ctx) => placing(ctx, orderUpgrade),
   'order.undo': (ctx) => inBattle(ctx, undo),
-  'job.cancel': (ctx, cmd) => (!isInt(cmd.job) ? BAD : inBattle(ctx, (g) => cancelJob(g, cmd.job))),
+  'job.cancel': (ctx, cmd) => (!isInt(cmd.job) || !isMore(cmd.more) ? BAD : inBattle(ctx, (g) => callingOff(g, cmd.job, cmd.more === true))),
 };

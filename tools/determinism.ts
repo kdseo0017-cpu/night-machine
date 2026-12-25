@@ -11,7 +11,7 @@
  * (valid and shortest).
  *
  * Build 1 goes through the same four runs with tools/bots/monkey.ts pressing every button, against the battle
- * invariants (src/sim/battle/invariants.ts) on every step. Its hours are short, so that every run sees raids, drives
+ * invariants (src/sim/battle/invariants.ts) on every step; the recorded run gives every order in a pause, without a tick. Its hours are short, so that every run sees raids, drives
  * through the whole dark era and comes out into the light; odd seeds start on the last day before it, with more
  * turrets than the power is enough for. The check fails when no run went through a power shortage, a chase, a grace
  * in the dark and the light after it, or when a command was never accepted.
@@ -20,12 +20,12 @@
  * Exits 1 on any mismatch or broken invariant.
  */
 import { battleConfig, defaultConfig, START_CONFIGS, type GameConfig } from '../src/config';
-import { Recorder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } from '../src/core';
+import { Recorder, checkClockOrder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } from '../src/core';
 import type { World } from '../src/core';
 import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
 import { total } from '../src/sim/battle/goods';
-import { checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
+import { checkBattle, checkBattleOrder, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
 import { checkHome } from '../src/sim/battle/invariants.skills';
 import { readBattle, type Board } from '../src/sim/battle/battle';
 import { waitsFor } from '../src/sim/battle/waiting';
@@ -273,6 +273,40 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
   return world;
 }
 
+/**
+ * The same game in the hands of a player who pauses for every order: each is carried out by itself without a tick, and the game is
+ * saved and loaded between the orders and the rest of their tick. Returns the hash at the end and that of the replay.
+ */
+function pausing(battle: Sim, seed: number, until: number): [string, string] {
+  const { version, tickRate } = battle.config;
+  let world = battle.createWorld(seed);
+  let rec = new Recorder(battle, world);
+  let loadedAt = 0;
+  while (world.clock.tick < until && !world.over) {
+    const commands = monkey(world, battle.config, seed);
+    for (const command of commands) {
+      const before = { ...world.clock };
+      const broken = checkBattleOrder(world, () => rec.order([command]));
+      broken.push(...checkClockOrder(before, world.clock), ...checkBattle(world, battle.config, false));
+      if (broken.length === 0) continue;
+      failures++;
+      console.log(`FAIL battle seed ${seed} tick ${before.tick}, ${command.type} without a tick: ${broken.join('; ')}`);
+    }
+    if (commands.length > 0 && world.clock.tick - loadedAt > 15 * tickRate) {
+      loadedAt = world.clock.tick;
+      // A record that ends in the pause; only early in a run, or it takes too long.
+      if (loadedAt < 60 * tickRate && hashWorld(replay(battle, rec.log)) !== hashWorld(world)) {
+        failures++;
+        console.log(`FAIL battle seed ${seed} tick ${loadedAt}: a record made in the pause ends in another world`);
+      }
+      world = loadWorld(saveWorld(world), version);
+      rec = new Recorder(battle, world, rec.log);
+    }
+    rec.step();
+  }
+  return [hashWorld(world), hashWorld(replay(battle, rec.log))];
+}
+
 for (let i = 0; i < battleSeeds; i++) {
   const seed = 2000 + i * 7919;
   const battle = createGameSim(QUICK[i % 2] as GameConfig);
@@ -283,13 +317,11 @@ for (let i = 0; i < battleSeeds; i++) {
   let loaded = battle.createWorld(seed);
   for (let t = 450; t < battleTicks + 450; t += 450) loaded = loadWorld(saveWorld(battleTo(battle, loaded, seed, Math.min(t, battleTicks))), version);
   const c = hashWorld(loaded);
-  const recWorld = battle.createWorld(seed);
-  const rec = new Recorder(battle, recWorld);
-  while (recWorld.clock.tick < battleTicks && !recWorld.over) rec.step(monkey(recWorld, battle.config, seed));
-  const d = hashWorld(replay(battle, rec.log));
-  const ok = a === b && a === c && a === d;
+  // Recorded by a player who pauses for every order.
+  const [d, e] = pausing(battle, seed, battleTicks);
+  const ok = [b, c, d, e].every((x) => x === a);
   if (!ok) failures++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} battle seed ${seed}: run ${a} rerun ${b} save/load ${c} replay ${d}`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} battle seed ${seed}: run ${a} rerun ${b} save/load ${c} orders in a pause ${d} replay ${e}`);
 }
 /**
  * A save in the middle of a day, with racks holding several kinds of goods and then told not to take these any more. The game goes on

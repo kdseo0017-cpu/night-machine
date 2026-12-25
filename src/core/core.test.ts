@@ -6,7 +6,7 @@ import { handlers } from '../sim/commands';
 import { deriveGame, initialState } from '../sim/create';
 import { createGameSim, SYSTEMS } from '../sim';
 import type { GameCommand } from '../sim/types';
-import { checkClockStep } from './invariants';
+import { checkClockOrder, checkClockStep } from './invariants';
 import { bindRng } from './rng';
 import { Recorder, replay } from './replay';
 import { canonicalJson, hashWorld, loadWorld, saveWorld } from './serialize';
@@ -92,6 +92,29 @@ describe('engine determinism', () => {
     const replayed = replay(sim, JSON.parse(JSON.stringify(rec.log)));
     expect(hashWorld(replayed)).toBe(hashWorld(world));
     expect(rec.log.entries.map((e) => e.tick)).toEqual([30, 300]);
+  });
+
+  it('orders without a tick move no clock, and leave the world that one step with all of them leaves', () => {
+    const orders: GameCommand[] = [{ type: 'drive', mode: 'flank' }, { type: 'door.lock', tile: -1, locked: true }, { type: 'debug.combat', on: true }];
+    const together = sim.createWorld(7);
+    const paused = sim.createWorld(7);
+    const rec = new Recorder(sim, paused);
+    for (let i = 0; i < 5; i++) [sim.step(together), rec.step()];
+    const before = { ...paused.clock };
+    const told = orders.slice(0, 2).flatMap((o) => rec.order([o]));
+    expect(checkClockOrder(before, paused.clock)).toEqual([]);
+    expect(paused.state.journey.drive).toBe('flank');
+    expect(told.map((e) => [e.type, e.tick])).toEqual([['command.rejected', 5]]);
+    // A record that ends here has the orders in it, and so has one that goes on: one entry for the tick.
+    expect(rec.log.endTick).toBe(5);
+    expect(hashWorld(replay(sim, rec.log))).toBe(hashWorld(paused));
+    const loaded = loadWorld(saveWorld(paused), defaultConfig.version);
+    const on = new Recorder(sim, loaded, rec.log);
+    for (const r of [rec, on]) told.push(...r.step(orders.slice(2)));
+    sim.step(together, orders);
+    expect(rec.log.entries).toEqual([{ tick: 5, commands: orders }]);
+    for (const world of [paused, loaded, replay(sim, rec.log), replay(sim, on.log)]) expect(hashWorld(world)).toBe(hashWorld(together));
+    expect(checkClockOrder(before, paused.clock)).not.toEqual([]);
   });
 
   it('refuses a world or a log from another config', () => {

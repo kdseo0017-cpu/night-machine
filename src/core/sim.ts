@@ -25,6 +25,7 @@ export function configHash(config: GameConfig): string {
  *    Math.random, no frame rate.
  * 2. Fixed order: commands (in the order given), then systems (in the order defined).
  * 3. Clock freeze: 'colony' systems do not run while the colony clock is frozen.
+ * `order` runs commands of the coming tick ahead of the rest of it, so guarantee 2 holds for them as well.
  */
 export function createSim(def: SimDefinition): Sim {
   const { config } = def;
@@ -53,13 +54,13 @@ export function createSim(def: SimDefinition): Sim {
     };
   }
 
-  function step(world: World, commands: readonly GameCommand[] = []): StepResult {
-    const result: StepResult = { events: [], rejected: [] };
-    if (world.over) return result;
+  /** Opens the coming tick of a world: what it will report, and what handlers and systems work with. */
+  function open(world: World): { result: StepResult; ctx: StepContext } {
     if (world.meta.configHash !== hash) {
       throw new Error(`World was created with config ${world.meta.configHash}, this sim uses ${hash}`);
     }
-    const tick = world.clock.tick;
+    const result: StepResult = { events: [], rejected: [] };
+    const { tick } = world.clock;
     const emit = (event: GameEventBody): void => {
       result.events.push({ ...event, tick } as GameEvent);
     };
@@ -80,10 +81,13 @@ export function createSim(def: SimDefinition): Sim {
       emit,
       end,
     };
+    return { result, ctx };
+  }
 
-    // 1. Commands, in order.
+  /** Runs the handlers of the commands, in the order given. */
+  function obey({ result, ctx }: ReturnType<typeof open>, commands: readonly GameCommand[]): void {
     for (const cmd of commands) {
-      if (world.over) break;
+      if (ctx.world.over) break;
       // Commands may arrive as arbitrary JSON (bots, replayed logs): only a plain object whose `type` is
       // an own key of the handler table reaches a handler (never an inherited one like 'toString').
       const type: unknown = typeof cmd === 'object' && cmd !== null ? (cmd as { type?: unknown }).type : undefined;
@@ -93,15 +97,32 @@ export function createSim(def: SimDefinition): Sim {
           : undefined;
       if (!handler) {
         result.rejected.push({ command: cmd, reason: 'unknown command' });
-        emit({ type: 'command.rejected', command: typeName(type), reason: 'unknown command' });
+        ctx.emit({ type: 'command.rejected', command: typeName(type), reason: 'unknown command' });
         continue;
       }
       const r = handler(ctx, cmd as never);
       if (!r.ok) {
         result.rejected.push({ command: cmd, reason: r.reason });
-        emit({ type: 'command.rejected', command: cmd.type, reason: r.reason });
+        ctx.emit({ type: 'command.rejected', command: cmd.type, reason: r.reason });
       }
     }
+  }
+
+  function order(world: World, commands: readonly GameCommand[]): StepResult {
+    if (world.over) return { events: [], rejected: [] };
+    const opened = open(world);
+    obey(opened, commands);
+    return opened.result;
+  }
+
+  function step(world: World, commands: readonly GameCommand[] = []): StepResult {
+    if (world.over) return { events: [], rejected: [] };
+    const opened = open(world);
+    const { result, ctx } = opened;
+    const { tick } = world.clock;
+
+    // 1. Commands, in order.
+    obey(opened, commands);
 
     // 2. Systems, in fixed order. The freeze is read once per tick, after commands, so every
     //    system in a tick agrees on it.
@@ -134,5 +155,5 @@ export function createSim(def: SimDefinition): Sim {
     cache.delete(world);
   }
 
-  return { config, configHash: hash, createWorld, step, derived, dropDerived };
+  return { config, configHash: hash, createWorld, order, step, derived, dropDerived };
 }
