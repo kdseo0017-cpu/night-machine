@@ -1,11 +1,13 @@
 /** Ties the run, the picture, the sound, the panels and the mouse together. */
 import { Controls } from './controls';
 import { WaySigns } from './fieldSign';
-import { byId, callsOff, fleesNow, Hud, type SaveId, type WindowId } from './hud';
+import { callsOff, fleesNow } from './drive';
+import { byId, Hud, type SaveId, type WindowId } from './hud';
 import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
-import { busyNight, Measure } from './measure';
+import { ASKED, Gatherer } from './howItRan';
+import { busyNight, cardName, Measure } from './measure';
 import { NO_LOAD, weigh } from './overload';
 import { Overlay } from './overlay';
 import type { Painter, PainterKind, Quality, Seen } from './painter';
@@ -14,10 +16,11 @@ import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
 import { landAt } from '../sim/battle/derive';
 import { isBound } from '../sim/battle/travel';
-import type { Sky } from '../sim/battle/calendar';
+import { calendarTick, type Sky } from '../sim/battle/calendar';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Show } from './show';
 import { rackShown } from './racks';
+import { LAYER_KEYS, LAYERS } from './layers';
 import { signsOf } from './signs';
 import { Sound } from './sound';
 import { Stage } from './stage';
@@ -60,6 +63,8 @@ const FORGET = 5 * 60_000;
 /** Dropped twice: the plain painter draws until the player asks for the full picture again. What the options say stays. */
 let givenUp = false;
 const chosen = (): PainterKind => (givenUp ? 'plain' : options.painter);
+/** Keeps how the game runs, for the record file; a release build only in the developer mode. */
+const ran = document.documentElement.dataset.release === undefined || DEV ? new Gatherer() : null;
 let painter: Painter = makePainter();
 const controls = new Controls(refuse, () => sound.play('click'), (reason) => {
   hud.beside(t(`reason.${reason}`));
@@ -99,6 +104,9 @@ const hud = new Hud(
     },
     title: () => showTitle(),
     portraits: (things, size) => painter.portraits(things, size),
+    lever: () => pullLever(),
+    drive: () => drive(),
+    steer: (dx, dy) => session.send({ type: 'travel.steer', dx, dy }),
   },
   () => sound.play('click'),
 );
@@ -129,6 +137,7 @@ function makePainter(kind: PainterKind = chosen(), quality: Quality = options.qu
   made ??= new Stage(view, show);
   show.cues = made.cues;
   made.options(options);
+  if (ran) made.time(true, ASKED);
   return made;
 }
 
@@ -196,6 +205,8 @@ function seedFromAddress(): number | null {
 
 function begin(from: NewRun | RecordFile | SlotFile): void {
   closeMenu();
+  ran?.close();
+  tickWas = -1;
   session = new Session(from);
   // A saved game waits until the player has seen where it stands.
   session.paused = 'log' in from;
@@ -269,7 +280,7 @@ let due: SaveKind | null = null;
 /** Saves the run; a save that fails leaves a word on the screen until one works. */
 function write(kind: SaveKind): boolean {
   const ok = saves.write(session, kind);
-  notes.saved(ok, session.board(), session.world.clock.colonyTick);
+  notes.saved(ok);
   return ok;
 }
 
@@ -360,7 +371,8 @@ function showTitle(): void {
 // ---- records
 
 function saveRecord(): void {
-  const record = session.record();
+  ran?.close();
+  const record = session.record(session.ran.length > 0 ? cardName() : '');
   const link = document.createElement('a');
   const url = URL.createObjectURL(new Blob([JSON.stringify(record)], { type: 'application/json' }));
   link.href = url;
@@ -455,6 +467,13 @@ const pullLever = (): void => {
   if (!b.raid && !b.leverDown) return refuse('leverLocked');
   session.send({ type: 'lever.set', down: !b.leverDown });
 };
+/** The button at the generator: off or to anchor. In the dark it is off at once, else the player points at a place. */
+const drive = (): void => {
+  const { travel } = session.board().b;
+  if (isBound(travel, true) || callsOff(session)) session.send({ type: 'travel.set', moving: false });
+  else if (fleesNow(session)) session.send({ type: 'travel.set', moving: true });
+  else controls.take({ kind: 'drive' });
+};
 const togglePause = (): void => {
   // Whoever lets the game go on is done with the options.
   if (!byId('menu').hidden) {
@@ -469,6 +488,7 @@ const togglePause = (): void => {
 const setSpeed = (speed: number): void => {
   closeMenu();
   if (session.world.over) return;
+  ran?.picked();
   // A pause stays a pause (docs/design/raids-screen.md, 1.7.1).
   session.speed = speed;
   if (aiming) aiming.speed = speed;
@@ -496,8 +516,12 @@ on('loadsBack', () => {
   letGo();
   if (!started) showTitle();
 });
-on('openTable', () => switchWindow('table'));
-on('openLog', () => switchWindow('log'));
+for (const [id, name] of [['openTable', 'table'], ['openResearch', 'research'], ['openLog', 'log']] as const) {
+  on(id, () => {
+    closeMenu();
+    switchWindow(name);
+  });
+}
 on('toTitle', () => {
   // Nothing is lost on the way to the title without a word. A run that is over is not saved, so its last save stays.
   const keeps = !session.playback && !session.ended && !sinking();
@@ -513,20 +537,6 @@ on('showGuide', () => {
   closeMenu();
 });
 on('era', () => (hud.eraOpen = !hud.eraOpen));
-on('drive', () => {
-  const { travel } = session.board().b;
-  if (isBound(travel, true) || callsOff(session)) session.send({ type: 'travel.set', moving: false });
-  else if (fleesNow(session)) session.send({ type: 'travel.set', moving: true });
-  else controls.take({ kind: 'drive' });
-});
-for (const e of document.querySelectorAll<HTMLElement>('[data-course]')) {
-  e.addEventListener('click', () => {
-    const [dx = 0, dy = 0] = (e.dataset.course ?? '').split(',').map(Number);
-    session.send({ type: 'travel.steer', dx, dy });
-    sound.play('click');
-  });
-}
-on('fillUp', () => session.send({ type: 'fuel.fill', on: !session.board().b.fuel.ordered }));
 on('introLanguage', switchLanguage);
 on('language', switchLanguage);
 on('pause', togglePause);
@@ -586,7 +596,6 @@ on('nextRaid', () => {
 });
 on('inside', () => session.send({ type: 'crew.stance', stance: 'inside' }));
 on('post', () => session.send({ type: 'crew.stance', stance: 'post' }));
-byId('lever').addEventListener('click', pullLever);
 for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
   e.addEventListener('click', () => {
     setSpeed(Number(e.dataset.speed));
@@ -637,6 +646,19 @@ addEventListener('keydown', (e) => {
     case 'KeyT':
       if (!session.playback) switchWindow('table');
       break;
+    case 'KeyN':
+      if (!session.playback) switchWindow('research');
+      break;
+    case 'KeyB':
+      if (!session.playback && !held) hud.toggleBuild();
+      break;
+    case 'KeyZ':
+    case 'KeyX':
+    case 'KeyV': {
+      const layer = LAYERS.find((id) => e.code === `Key${LAYER_KEYS[id]}`);
+      if (layer && !session.playback) hud.layers.press(layer, session.board(), controls.tool);
+      break;
+    }
     case 'KeyJ':
       if (!session.playback) switchWindow('log');
       break;
@@ -644,7 +666,10 @@ addEventListener('keydown', (e) => {
       if (!session.playback) controls.dig(session);
       break;
     case 'KeyM':
-      if (!session.playback) controls.take({ kind: 'drive' });
+      // In the dark every second counts: it is off at once, as with the button. A key never calls the way off.
+      if (session.playback) break;
+      if (fleesNow(session) && !isBound(session.board().b.travel, true)) session.send({ type: 'travel.set', moving: true });
+      else controls.take({ kind: 'drive' });
       break;
     case 'KeyC':
       show.back(session);
@@ -653,7 +678,8 @@ addEventListener('keydown', (e) => {
       controls.turnCarried();
       break;
     case 'Escape':
-      hud.stepBack();
+      // With nothing left to step back from, the menu opens.
+      if (!hud.stepBack()) openMenu();
       break;
     default:
       return;
@@ -756,7 +782,10 @@ view.addEventListener('pointerup', (e) => {
   const at = point(e);
   // Two buttons at once end here with the one let go last: that is no click, and nothing is put down.
   if (e.button !== press.button || press.sent) return;
-  if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
+  if (e.button === 2 && !press.moved) {
+    hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
+    return;
+  }
   if (session.playback || press.pan || press.painting) return;
   if (press.marking) controls.endMarking(session);
   else if (!press.moved) controls.use(session, at.x, at.y, at.otters);
@@ -796,7 +825,12 @@ function fit(): void {
   painter.resize(w, h);
 }
 
-document.addEventListener('visibilitychange', () => sound.sleep(document.hidden));
+/** The page was out of sight: the next gap between two pictures says nothing. */
+let away = false;
+document.addEventListener('visibilitychange', () => {
+  sound.sleep(document.hidden);
+  away = true;
+});
 
 /** What the run itself asks of the screen, beyond the picture. */
 function react(type: GameEvent['type'], survived: number): void {
@@ -812,14 +846,37 @@ function react(type: GameEvent['type'], survived: number): void {
 /** What the ticks of the last frame took, and of the stretch before it (milliseconds). */
 let ticked = 0;
 let load = NO_LOAD;
+/** And telling the card what to draw, and all of our code together. */
+let painted = 0;
+let scripted = 0;
+/** The tick before the last frame, or -1 when none of a game was shown. */
+let tickWas = -1;
 /** Ticks too heavy for this computer: one step of speed less, and a word about it (docs/design/raids-screen.md, 1.7.5). */
 function guard(passed: number): void {
-  const next = weigh(load, passed, ticked);
+  const before = load;
+  const next = weigh(before, passed, ticked);
   load = session.paused || measure.on ? NO_LOAD : next.load;
   const lower = SPEEDS.filter((x) => x < session.speed).pop();
   if (!next.over || session.paused || measure.on || lower === undefined) return;
+  ran?.lowered(session.speed, lower, (before.ticks + ticked) / (before.passed + passed));
   session.speed = lower;
   say('say.tooFast', { n: lower });
+}
+
+/** Keeps how the last picture went, `gap` milliseconds before this one (src/ui/howItRan.ts). */
+function gather(gap: number): void {
+  const { tick } = session.world.clock;
+  if (tickWas >= 0 && !away && !document.hidden) {
+    ran?.picture(session.ran, { gap, rules: ticked, draw: painted, own: scripted, tick, ticks: tick - tickWas, paused: session.paused, speed: session.speed }, () => ({
+      hour: calendarTick(session.board().b, session.world.clock) / session.hourTicks,
+      tickRate: session.sim.config.tickRate,
+      painter: painter.kind === 'look' ? `look ${options.quality}` : painter.kind,
+      counts: painter.counts(),
+      window: [innerWidth, innerHeight, Math.round(show.camera.dots * 100) / 100],
+    }));
+  }
+  away = false;
+  tickWas = started && !session.playback && !measure.on ? tick : -1;
 }
 
 let last = performance.now();
@@ -839,11 +896,12 @@ function frame(now: number): void {
   const before = last;
   const real = Math.min(0.1, Math.max(0, (now - before) / 1000));
   last = now;
+  gather(now - before);
   guard(now - before);
   const began = performance.now();
   while (started && !session.paused && session.speed === SPEEDS.at(-1) && performance.now() - began < hurry) step(0.1, now, true);
   step(real, now);
-  const script = performance.now() - began;
+  const script = (scripted = performance.now() - began);
   // The speed measurement compares pictures of one size.
   if (measure.on) measure.frame(now, before, script);
   else painter.paced?.((now - before) / 1000, script / 1000);
@@ -863,7 +921,7 @@ function step(real: number, now: number, unseen = false): void {
   for (const e of events) {
     if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
     if (e.type === 'raid.stuck') console.error(`raid ${e.raid} got stuck and was ended`, JSON.stringify(e.monsters));
-    if (!session.playback) notes.hear(e, session.board(), session.world.clock.colonyTick);
+    if (!session.playback) notes.hear(e, session.board());
     react(e.type, e.type === 'era.light' ? e.survived : 0);
   }
   if (started && !session.playback && !measure.on) saveDue();
@@ -884,14 +942,17 @@ function step(real: number, now: number, unseen = false): void {
     sound.play('breaker');
   }
   drawn.unseen += real;
+  painted = 0;
   if (unseen) return;
   if (now - drawn.at >= rare) {
-    const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge };
+    const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge, lit: hud.lit(session) };
+    const from = performance.now();
     painter.draw(session, signs, drawn.unseen);
-    if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
+    if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));
     hud.single(overlay.arrowBelowText);
     waySigns.update(session.board(), session.world.clock.tick, show.camera, started && controls.tool.kind === 'drive');
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };
+    painted = performance.now() - from;
   }
   if (now - looked >= 1000 * PANELS || events.some((e) => !STEADY.has(e.type))) {
     looked = now;

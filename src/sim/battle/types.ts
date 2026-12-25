@@ -7,7 +7,7 @@
  * Everything here is plain JSON data. Lists keep their order; nothing iterates over an object whose key order
  * could differ after a save (objects keyed by tile index always iterate in ascending order).
  */
-import type { Activity, Column, Diet, Goods, JobId, Mark, Shift, Skill } from '../../config';
+import type { Activity, Column, Diet, Goods, JobId, MakeWay, Mark, Shift, Skill } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { Coat } from './crew';
 
@@ -82,12 +82,19 @@ export interface Crop {
   on: boolean;
 }
 
-/** How much of a product the base keeps in stock. */
+/** How a product is ordered for the base, beside what plans wait for. Each way keeps its number while another one is set. */
 export interface Target {
+  way: MakeWay;
+  /** The target of a stock. */
   amount: number;
-  noLimit: boolean;
-  /** The target was reached, and the stock has not yet fallen below the share at which work starts again. */
+  /** Pieces still to make of an order for so many: one less with each that is finished and that no plan waits for. */
+  count: number;
+  /** Its place in the line of orders: the one given first has the lowest. 0 = as the run began. */
+  turn: number;
+  /** The target of the stock was reached, and it has not yet fallen below the share at which work starts again. */
   resting: boolean;
+  /** Laid aside by the player: nothing is made for the stock, and the number is kept. Not there = it runs. */
+  paused?: true;
 }
 
 /** A module joined to the first one. */
@@ -353,6 +360,14 @@ export interface TurretAim {
   onSince: number;
 }
 
+/** A flame turret that has burned a moment ago. */
+export interface Fire {
+  /** Ticks it has burned in this go. */
+  burnt: number;
+  /** Tick of its last burst. */
+  last: number;
+}
+
 export interface Shell {
   /** Mount id that fired it. */
   weapon: string;
@@ -472,9 +487,9 @@ export interface BattleState {
   fresh: Record<string, Record<string, number>>;
   /** Racks for crops, by tile. */
   crops: Record<string, Crop>;
-  /** Pieces of each raw crop that the player wants aboard; a crop that is not in here goes by the number of otters. */
+  /** Pieces of each raw crop that the player wants aboard, -2 = without end; a crop that is not in here goes by the number of otters. */
   cropLimits: Record<string, number>;
-  /** Stock targets by product. */
+  /** How each product is ordered. */
   targets: Record<string, Target>;
   /** Last trip from rack to rack: of any kind, and by item. */
   shifted: { any: number; items: Record<string, number> };
@@ -555,6 +570,8 @@ export interface BattleState {
   shells: Shell[];
   /** The turrets that have a target, by tile. Empty with the lever up and between raids. */
   aiming: Record<string, TurretAim>;
+  /** The flame turrets that have burned within their rest time, by tile. Left out when there is none. */
+  fires?: Record<string, Fire>;
   /** Ticks until an open door closes, by tile. */
   doors: Record<string, number>;
   /** Next id for monsters, objects and jobs. */

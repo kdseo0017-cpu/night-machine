@@ -107,8 +107,9 @@ export interface StructureDef {
 /** A gun. Turret kinds are keyed by their building id; the otters' gun by `BattleConfig.otter.weapon`. */
 export interface WeaponDef {
   /**
-   * 'line' needs its own line of sight; 'arc' fires over walls at what any turret or otter sees; 'flame' burns without a
-   * break at the nearest it sees and heats everything it sees in a cone around that: it does no damage of its own.
+   * 'line' needs its own line of sight; 'arc' fires over walls at what any turret or otter sees; 'flame' burns at the
+   * nearest it sees, for a time and with a rest after it, and heats everything it sees in a cone around that: it does no
+   * damage of its own.
    */
   fire: 'line' | 'arc' | 'flame';
   /** From shot to shot; a flame is counted in bursts of this length. */
@@ -118,10 +119,15 @@ export interface WeaponDef {
   damage: number;
   /** What it is worth against a shell: as much as the shell is, and a little over half of the damage gets through. */
   penetration: number;
-  /** Flame only: degrees a second that a monster of heat capacity 1 warms up in it. */
+  /** Arc fire only: the penetration of its splinters, for all that is hit but not on the tile where it lands. */
+  splinters: number;
+  /** Flame only: degrees a second that a monster of size 1 warms up in it. */
   heat: number;
   /** Flame only: squared cosine of the angle between the middle of the cone and its edge. */
   coneCosSquared: number;
+  /** Flame only: seconds it burns in one go, and seconds without fire after which it burns again. */
+  burnSeconds: number;
+  restSeconds: number;
   /** Tiles. */
   range: number;
   minRange: number;
@@ -243,8 +249,12 @@ export interface MonsterDef {
   hp: number;
   /** How hard its shell is while it is cold; 0 = it has none. */
   shell: number;
-  /** Heat it takes to warm it, and to let it cool: both are divided by this. */
-  heatCapacity: number;
+  /**
+   * How large its body is: a third value beside health and shell, and never derived from either [director 2026-12-25]. It
+   * warms and cools so many times more slowly than one of size 1, so that something small with a hard shell is hot soon and
+   * something huge with a thin one is not. Nothing else asks for it.
+   */
+  size: number;
   /** Tiles per second; the slowest monster of a raid walks at (1 - slowMax) of it. */
   speed: number;
   slowMax: number;
@@ -281,7 +291,7 @@ export interface StartDef {
   piles: { item: string; amount: number; x: number; y: number; wide: number }[];
   /** Pieces of shale in the generator's store. */
   fuel: number;
-  /** Stock targets that differ from those in `DayConfig.targets`. */
+  /** What is kept in stock from the start, beside or instead of what `DayConfig.targets` says. */
   targets: Record<string, number>;
   /** Projects that are done already. */
   research: string[];
@@ -399,7 +409,7 @@ export interface BattleConfig {
     softens: { from: number; to: number; by: number };
     /** From here on the body burns: health it loses in a second. Deaths by it count for `weapon`. */
     burns: { from: number; damage: number; weapon: string };
-    /** Share of its heat that a monster of heat capacity 1 loses in a second. */
+    /** Share of its heat that a monster of size 1 loses in a second. */
     cooling: number;
     /** Nothing gets hotter. */
     most: number;
@@ -679,7 +689,7 @@ export const bigRaid: StartDef = {
   firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 34 } }, // [ops, for testing]
 };
 
-const NO_FLAME = { heat: 0, coneCosSquared: 1 };
+const NO_FLAME = { heat: 0, coneCosSquared: 1, burnSeconds: 0, restSeconds: 0 };
 
 export const battleNumbers: BattleConfig = {
   deck: { size: 9 /* [director 2026-12-22] */, margin: 96 },
@@ -740,13 +750,13 @@ export const battleNumbers: BattleConfig = {
   },
   weapons: {
     // Lab BASIC3 [test].
-    turret: { fire: 'line', shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 100 },
+    turret: { fire: 'line', shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 100 },
     // [director 2026-12-20]
-    mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
+    mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, splinters: 20 /* [director 2026-12-25] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
     // Lab OTTER_GUN [test].
-    otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
-    // Range and power [director 2026-12-25, for testing]; heat and cone [Claude, for testing]: with `heat.cooling` one flame brings anything to 1000 degrees in the end.
-    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 900, coneCosSquared: 0.75 /* 30 degrees */, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
+    otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
+    // Range and power [director 2026-12-25, for testing]; heat and cone the best of those measured [Claude, for testing]: with `heat.cooling` a shell on a body of size 2 is soft after a second. Burning and resting [director 2026-12-25, for testing].
+    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
   },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
@@ -919,15 +929,15 @@ export const battleNumbers: BattleConfig = {
   },
   monsters: {
     // Wall damage was 10, the lab's number; less since no place at a wall stays free and more of them strike [Claude, for testing].
-    shard: { hp: 50, shell: 0, heatCapacity: 1, speed: 3, slowMax: 0.15, wallDamage: 9, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
+    shard: { hp: 50, shell: 0, size: 1, speed: 3, slowMax: 0.15, wallDamage: 9, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
     // Its shell [director, for testing]; the rest [Claude, for testing].
-    shelled: { hp: 80, shell: 45, heatCapacity: 4, speed: 3, slowMax: 0.15, wallDamage: 9, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
+    shelled: { hp: 80, shell: 45, size: 2, speed: 3, slowMax: 0.15, wallDamage: 9, otterDamage: 10, strikeSeconds: 1, windupSeconds: 0.3 },
   },
   shell: { least: 0.1 }, // [director]
   heat: {
     softens: { from: 400, to: 800, by: 0.75 }, // [director, for testing]
-    burns: { from: 600, damage: 3, weapon: 'flame' }, // little: a flame turret softens shells, the others kill [director 2026-12-25; the amount Claude, for testing]
-    cooling: 0.9, // [Claude, for testing]
+    burns: { from: 600, damage: 1, weapon: 'flame' }, // little: a flame turret softens shells, the others kill [director 2026-12-25, for testing]
+    cooling: 0.45, // [ops 2026-12-25, for testing]
     most: 1000, // [Claude, for testing]
   },
   raids: {

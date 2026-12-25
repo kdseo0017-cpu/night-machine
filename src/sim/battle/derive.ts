@@ -12,7 +12,7 @@ import type { MapState, TileIndex } from '../map/types';
 import { eachBunkerTile } from './bunker';
 import { NO_BREAKING, computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
-import { eachFieldTile, eachLodeTile, eachStanding, type Field } from './terrain';
+import { eachFieldTile, eachLodeTile, eachStanding, nothingKnown, type Known } from './terrain';
 import type { BattleState, DeckObject, Joined, Monster } from './types';
 
 /** A tile outside from which an outer wall can be struck, with the tiles of the crowd behind the striker. */
@@ -74,8 +74,8 @@ export interface BattleDerived {
   objects: Map<number, DeckObject>;
   /** What has been counted already, while nobody changes anything (./battle.ts, `counted`). Null = count anew every time. */
   counts: Map<string, unknown> | null;
-  /** The fields of shale of the squares of ground asked about so far; they never change (./terrain.ts, `richAt`). */
-  fields: Map<string, Field | null>;
+  /** What was worked out about the ground so far; it never changes (./terrain.ts). */
+  known: Known;
   outerPlaces: OuterPlace[];
   placesAt: Map<TileIndex, OuterPlace[]>;
   fansAt: Map<TileIndex, OuterPlace[]>;
@@ -257,7 +257,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     objectOn: new Int32Array(n).fill(-1),
     objects: new Map(),
     counts: null,
-    fields: new Map(),
+    known: nothingKnown(),
     outerPlaces: [],
     placesAt: new Map(),
     fansAt: new Map(),
@@ -479,7 +479,7 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
       ground[t] = 0;
     }
     if (terrain[id]?.blocksSight) sight[t] = 1;
-  });
+  }, d.known);
   eachBunkerTile(config.battle, b, width, height, (t) => {
     if (d.deck[t] === 1) return;
     d.bunker.add(t);
@@ -490,11 +490,11 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
   d.lode.fill(0);
   eachLodeTile(config.battle, d.seed, b, width, { x0: 0, y0: 0, x1: width, y1: height }, (t) => {
     d.lode[t] = 1;
-  });
+  }, d.known);
   d.field.fill(0);
   eachFieldTile(config.battle, d.seed, b, width, height, (t) => {
     d.field[t] = 1;
-  });
+  }, d.known);
   d.outStale = true;
   d.inStale = true;
   d.hull = null;

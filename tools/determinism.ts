@@ -571,7 +571,7 @@ function growth(seed: number): boolean {
       else if (![...b.objects, ...b.jobs].some((o) => o.def === 'refinery')) commands.push({ type: 'debug.goods', item: 'steel', amount: 60 }, ...[at(-2, 5), at(-8, 2), at(6, 3)].map((tile): GameCommand => ({ type: 'build.place', def: 'refinery', tile, turned: false })));
       // One turret of each kind, from the plan to the wall; what they are made of falls from the sky.
       for (const [def, x] of [['turret', 5], ['mortar', 6], ['flame', 7]] as const) if (!world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
-      commands.push({ type: 'target.set', item: 'chemfuel', amount: 60, noLimit: false }, { type: 'target.set', item: 'component', amount: 6, noLimit: false });
+      commands.push({ type: 'target.set', item: 'chemfuel', way: 'stock', amount: 60 }, { type: 'target.set', item: 'component', way: 'stock', amount: 6 }, { type: 'target.set', item: 'turret', way: 'count', amount: 2 });
       // Plain ground gives too little shale for a flame turret in this time.
       if (!went.pieces && !Object.values(b.stock).some((x) => (x.shale ?? 0) > 0)) commands.push({ type: 'debug.goods', item: 'shale', amount: 25 });
       // The generator takes all shale before the refinery gets any more: what the flame turret lacks falls from the sky too.
@@ -619,13 +619,19 @@ function fire(seed: number): boolean {
   let copy = loadWorld(saveWorld(world), version);
   const kills = new Set<string>();
   let hot = 0;
+  let rests = 0;
+  let scorched = 0;
   for (let i = 0; i < 180 * tickRate && !world.over; i++) {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = b.raid && !b.leverDown ? [{ type: 'lever.set', down: true }] : [];
     const mark = markBattle(b, world, battle.config);
+    const health = new Map(b.monsters.map((m) => [m.id, m.hp]));
     const { events } = battle.step(world, commands);
     battle.step(copy, commands);
     for (const e of events) if (e.type === 'monster.died') kills.add(e.weapon);
+    for (const e of events) if (e.type === 'flame' && e.last) rests++;
+    // Who loses health in a tick without a single shot or shell loses it to the burning.
+    if (!events.some((e) => e.type === 'shot' || e.type === 'shell.landed')) for (const m of b.monsters) if (m.hp < (health.get(m.id) ?? m.hp)) scorched++;
     hot = Math.max(hot, ...b.monsters.map((m) => m.heat));
     const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) {
@@ -642,8 +648,9 @@ function fire(seed: number): boolean {
     if (b.records.length > 0 && !b.raid) break;
   }
   const { burns, softens } = battle.config.battle.heat;
-  const met = kills.has(burns.weapon) && hot > softens.from;
-  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, kills by ${[...kills].sort().join(', ')}, game and loaded copy agree`);
+  // Burning is a trickle [director 2026-12-25] that need not kill anybody in these raids; that it can is tested in heat.test.ts.
+  const met = scorched > 0 && rests > 0 && hot > Math.max(softens.to, burns.from);
+  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, ${rests} rests, burning alone hurt in ${scorched} cases, kills by ${[...kills].sort().join(', ')}, game and loaded copy agree`);
   return met;
 }
 for (let i = 0; i < 3; i++) if (!fire(7000 + i * 7919)) failures++;

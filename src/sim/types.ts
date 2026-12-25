@@ -14,7 +14,7 @@
 import type { BattleDerived } from './battle/derive';
 import type { Newcomer } from './battle/crew';
 import type { BattleState, JobKind, MonsterRole, Travel } from './battle/types';
-import type { Activity, Column, Diet, Mark, Shift } from '../config';
+import type { Activity, Column, Diet, MakeWay, Mark, Shift } from '../config';
 import type { BuildingLayer, MapDerived, MapState, TileIndex } from './map/types';
 
 export type DriveMode = 'stop' | 'cruise' | 'flank';
@@ -125,10 +125,13 @@ export type GameCommand =
   | { type: 'device.make'; object: number; item: string }
   /** A device that stops when there is enough of its product: how much is enough. Rejects: noObject, unchanged. */
   /**
-   * Keep this much of a product in stock, on the whole base; `noLimit` = without end. Raising it starts work at once.
-   * Rejects: unknownItem, needsResearch, unchanged.
+   * How a product is ordered for the whole base, beside what plans wait for: `count` = `amount` pieces more and then none,
+   * `stock` = until there are `amount` aboard, `endless` = without end, where `amount` says nothing. What is begun is
+   * finished whatever is set. Raising the target of a stock starts work at once. Rejects: unknownItem, needsResearch, unchanged.
    */
-  | { type: 'target.set'; item: string; amount: number; noLimit: boolean }
+  | { type: 'target.set'; item: string; way: MakeWay; amount: number }
+  /** Lay the order for a product aside, with its number, or take it up again. What a plan waits for is made all the same. Rejects: unknownItem, unchanged. */
+  | { type: 'target.pause'; item: string; on: boolean }
   /**
    * Work at this project now: it goes to the head of the line, and what stood there comes after it.
    * Rejects: unknownProject (also one that is not offered yet), researched, needsProject (another one has to be done first), unchanged.
@@ -157,7 +160,7 @@ export type GameCommand =
    * Rejects: noRock, tooFar, guards (monsters stand there), unchanged, notAnchored (marking while the machine drives or is about to).
    */
   | { type: 'dig.mark'; tiles: TileIndex[]; on: boolean }
-  /** Pieces of a raw crop wanted aboard; -1 = by the number of otters. Rejects: unknownDef, badAmount, unchanged. */
+  /** Pieces of a raw crop wanted aboard; -1 = by the number of otters, -2 = without end. Rejects: unknownDef, badAmount, unchanged. */
   | { type: 'crop.limit'; def: string; amount: number }
   /** Switch the lamps over these crops on or off, all of them or none. Rejects: noCrop (also for one without lamps), unchanged. */
   | { type: 'crop.power'; tiles: TileIndex[]; on: boolean }
@@ -166,7 +169,7 @@ export type GameCommand =
   /** Raise the generator to its next tier: a plan that otters carry the goods for and work on. Rejects: topTier, upgradeOrdered, needsResearch. */
   | { type: 'generator.upgrade' }
   /** Let a rack, and every rack touching it, take an item or not. Rejects: noRack, unknownItem. */
-  | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean }
+  | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean; /** Only this one rack, not those that touch it. */ alone?: boolean }
   /** Fill the generator's store now, before any other work, or stop doing so. Rejects: unchanged, storeFull. */
   | { type: 'fuel.fill'; on: boolean }
   /** Debug only: a raid now, with `count` monsters (0 = as many as the signal calls for). Rejects: raidActive, leverDown, quietTime. */
@@ -230,7 +233,7 @@ export type GameEventBody =
   /** A line shot. `shooter` = the mount's tile, or the otter's id for the otters' gun. */
   | { type: 'shot'; weapon: string; shooter: number; fromX: number; fromY: number; target: number; x: number; y: number; hit: boolean }
   /** A burst of a flame turret on tile `shooter`, toward the monster at (x, y): one after the other while it burns. */
-  | { type: 'flame'; weapon: string; shooter: TileIndex; fromX: number; fromY: number; x: number; y: number }
+  | { type: 'flame'; weapon: string; shooter: TileIndex; fromX: number; fromY: number; x: number; y: number; /** Its rest begins. */ last: boolean }
   /** A turret was switched on or off: every turret with a target, the most urgent first. */
   | { type: 'turrets.power'; turrets: TurretPower[] }
   | { type: 'shell.fired'; tile: TileIndex; x: number; y: number; land: number }

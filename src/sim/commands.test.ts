@@ -126,6 +126,7 @@ describe('battle commands', () => {
     { type: 'otter.arm', otter: 1, on: true },
     { type: 'device.make', object: 1, item: 'ore' },
     { type: 'rack.accept', tile: 0, item: 'ore', on: false },
+    { type: 'target.pause', item: 'steel', on: true },
     { type: 'fuel.fill', on: true },
     { type: 'lever.set', down: true },
     { type: 'otter.move', otter: 1, tile: 0 },

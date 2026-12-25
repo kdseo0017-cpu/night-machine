@@ -49,7 +49,7 @@ async function walk(width, height, language) {
   const first = await cards();
   expect(first.length === 3, `${at}: three cards`);
   await picture('three');
-  for (const part of ['#bar', '#left', '#work', '#lever', '#era']) expect(!(await page.isVisible(part)), `${at}: ${part} does not stand behind the cards`);
+  for (const part of ['#left', '#crew', '#time', '#corner', '#work', '#banner']) expect(!(await page.isVisible(part)), `${at}: ${part} does not stand behind the cards`);
   // All of it is in the window, nothing scrolls, nothing is cut off or runs out of its card.
   const bad = await page.evaluate(() => {
     const panel = document.querySelector('#choose .panel');
@@ -127,10 +127,16 @@ async function walk(width, height, language) {
   await page.keyboard.press('Enter');
   const last = await cards();
   expect(last[0] === first[0] && last[1] !== first[1], `${at}: the keys do what the mouse does`);
+  const faces = (where) => page.$$eval(`${where} .otterFace`, (all) => all.map((x) => x.innerHTML));
+  const drawn = await faces('#choose');
   expect(await tabTo('#choose [data-act=begin]'), `${at}: Tab comes to the button to begin`);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
-  expect(!(await isOpen()) && !(await page.isVisible('#intro')) && (await page.isVisible('#bar')), `${at}: the game begins, with its panels`);
+  expect(!(await isOpen()) && !(await page.isVisible('#intro')) && (await page.isVisible('#crew')), `${at}: the game begins, with its panels`);
+  expect(JSON.stringify(await faces('#crew')) === JSON.stringify(drawn), `${at}: the faces above are those of the cards`);
+  await page.click('#crew > *:first-child');
+  await page.waitForTimeout(200);
+  expect((await faces('#info'))[0] === drawn[0], `${at}: and so is the one on the otter's own card`);
   const { otters } = (await page.evaluate(() => globalThis.nightMachine.world())).state.battle;
   const shown = last.map((text) => text.split('\n').map((x) => x.trim()).filter((x) => /^\d+$/.test(x)).map(Number));
   otters.forEach((o, i) => {
@@ -140,7 +146,7 @@ async function walk(width, height, language) {
   await context.close();
 }
 
-const sizes = (process.argv[3] ?? '838x870,1680x900,835x555,1280x720').split(',').map((s) => s.split('x').map(Number));
+const sizes = (process.argv[3] ?? '838x870,1680x1050,835x555,1280x720').split(',').map((s) => s.split('x').map(Number));
 for (const [w, h] of sizes) for (const language of ['ko', 'en']) await walk(w, h, language);
 await browser.close();
 console.log(failed === 0 ? 'the start screen is as it should be' : `${failed} findings`);

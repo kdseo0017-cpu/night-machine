@@ -105,7 +105,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
     rebuild: cfg.work.autoRebuild,
     spared: [],
     batch: [],
-    targets: Object.fromEntries(Object.entries(cfg.day.targets).map(([item, t]) => [item, { amount: start.targets[item] ?? t.amount, noLimit: false, resting: false }])),
+    targets: Object.fromEntries(Object.entries(cfg.day.targets).map(([item, t]) => [item, { way: start.targets[item] === undefined ? t.way : 'stock', amount: start.targets[item] ?? t.amount, count: 0, turn: 0, resting: false }])),
     shifted: { any: -LONG_AGO, items: {} },
     foodTold: { crisis: false, short: '' },
     made,

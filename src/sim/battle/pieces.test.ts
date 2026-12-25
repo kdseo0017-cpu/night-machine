@@ -92,7 +92,7 @@ describe('a plan for a turret', () => {
   it('comes before stock targets, and a piece in stock is used first', () => {
     const t = house(['crafting']);
     give(t, { tile: t.at(6, 6) }, 'steel', STEEL + 30);
-    t.step({ type: 'target.set', item: PART, amount: 5, noLimit: false });
+    t.step({ type: 'target.set', item: PART, way: 'stock', amount: 5 });
     plan(t, GUN, 4, 0);
     const events = t.until(() => have(t, PART) === 2, 8 * HOUR);
     expect(eventsOf(events, 'device.made').map((e) => e.item)).toEqual([GUN, PART, PART]);
@@ -252,7 +252,7 @@ describe('the bench', () => {
     const t = house(['crafting'], { research: [] });
     give(t, { tile: t.at(6, 6) }, 'steel', 75);
     expect(t.reason({ type: 'device.make', object: t.shop, item: PART })).toBe('choosesItself');
-    expect(t.reason({ type: 'target.set', item: TUBE, amount: 1, noLimit: false })).toBe('needsResearch');
+    expect(t.reason({ type: 'target.set', item: TUBE, way: 'stock', amount: 1 })).toBe('needsResearch');
     t.run(HOUR);
     expect(deviceStatus(board(t), byId(t, t.shop))).toBe('enough');
   });
@@ -261,7 +261,7 @@ describe('the bench', () => {
     const t = house(['crafting']);
     give(t, { tile: t.at(6, 6) }, 'steel', 75);
     give(t, { tile: t.at(5, 6) }, 'steel', 75);
-    t.step({ type: 'target.set', item: GUN, amount: 2, noLimit: false });
+    t.step({ type: 'target.set', item: GUN, way: 'stock', amount: 2 });
     t.run(9 * HOUR);
     expect(have(t, GUN)).toBe(2);
   });

@@ -79,8 +79,11 @@ export function skillFacts(board: Board, o: Otter, skill: Skill, mark?: Mark): s
   const { speed } = board.cfg.skills;
   const signed = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
   const does = skill === 'shooting' ? t('skill.hit', { n: signed(Math.round(100 * hitBonus(board, o))) }) : t('skill.speed', { n: Math.round(100 * (speed[level] ?? 1)) });
-  const more = mark ? t(`ask.mark.${mark}`) : level < mostLevel(board, talentOf(board, o, skill)) ? t('skill.next', { n: Math.floor(100 * toNext(board, o, skill)) }) : t('skill.most');
   const talent = talentOf(board, o, skill);
-  const gift = FLAMES[talent] && !mark ? `<div>${escape(talentText(board.cfg, talent))}</div>` : '';
+  const most = mostLevel(board, talent);
+  // Over a cell one line does: level, speed, and how far this otter can come.
+  if (mark) return `<b class="line">${escape(`${t(`skill.${skill}`)} ${level} · ${does}`)}</b> <span class="dim">${escape(t('skill.limit', { n: most }))}</span>`;
+  const more = level < most ? t('skill.next', { n: Math.floor(100 * toNext(board, o, skill)) }) : t('skill.most');
+  const gift = FLAMES[talent] ? `<div>${escape(talentText(board.cfg, talent))}</div>` : '';
   return `<b>${escape(`${t(`skill.${skill}`)} ${level} · ${does}`)}</b><span class="dim">${escape(more)}</span>${gift}`;
 }

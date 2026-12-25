@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
 import { hashWorld } from '../../core';
-import { gaugeHtml } from '../../ui/bits';
+import { loneBar } from '../../ui/bits';
+import { outlookShares } from '../../ui/shares';
 import { readBattle, type Board } from './battle';
 import { firingBefore, firingNow, plannedMounts, standing, type Outlook } from './outlook';
 import { turretDraw } from './power';
@@ -21,7 +22,6 @@ function ahead(t: Bench, ...defs: string[]): Outlook {
 const firing = (o: Outlook, on: boolean): number[] => o.claims.filter((c) => c.on === on).map((c) => c.firing);
 const sum = (list: number[]): number => list.reduce((a, b) => a + b, 0);
 const many = (n: number, def = block): string[] => Array.from({ length: n }, () => def);
-const count = (html: string, what: string): number => html.split(`class="${what}"`).length - 1;
 
 describe('who fires at monsters before a stretch of wall', () => {
   it('as many as the output carries beyond the standby of all; the others are left without', () => {
@@ -98,21 +98,31 @@ describe('the turrets once all is built', () => {
 });
 
 describe('the power bar', () => {
-  const some = (on: number[], off: number[], standby = 50): Outlook => ({ output: 500, standby, claims: [...on.map((firing, tile) => ({ tile, firing, on: true })), ...off.map((firing, tile) => ({ tile, firing, on: false }))] });
+  /** So many turrets of a kind each: the first `on` fire, the next `off` lack the power, the rest have no target. */
+  const bar = (turrets: readonly { def: string; on?: number; off?: number; idle?: number }[]) => {
+    const kinds = turrets.flatMap(({ def, on = 0, off = 0, idle = 0 }) => [...many(on, def).map((d) => [d, true] as const), ...many(off, def).map((d) => [d, false] as const), ...many(idle, def).map((d) => [d, null] as const)]);
+    const mounts = Object.fromEntries(kinds.map(([def], tile) => [String(tile), standing(def)]));
+    const claims = kinds.flatMap(([def, on], tile) => (on === null ? [] : [{ tile, firing: turretDraw(battleConfig, def).firing, on }]));
+    const standby = sum(kinds.map(([def]) => turretDraw(battleConfig, def).standby));
+    return loneBar(outlookShares(battleConfig, { output, standby, claims }, mounts), 240);
+  };
   const widths = (html: string): number[] => [...html.matchAll(/width:([\d.]+)%/g)].map((m) => Number(m[1]));
+  const whole = (def: string): number => sum(Object.values(turretDraw(battleConfig, def)));
 
-  it('one block for each turret, as long as its draw, and red for what is left without; no words', () => {
-    const html = gaugeHtml(some([180, 90, 90], [90, 45]));
-    expect([count(html, 'taken'), count(html, 'block'), count(html, 'block off')]).toEqual([1, 3, 2]);
-    const [frame, taken, mortar, basic] = widths(html) as [number, number, number, number];
-    expect(mortar / basic).toBeCloseTo(2, 1);
-    expect(taken / frame).toBeCloseTo(0.1, 2);
+  it('one block for each turret, as long as what it draws, and red for those left without; no words', () => {
+    const html = bar([{ def: block, on: 1, off: 1, idle: 1 }, { def: 'mortar', on: 1 }]);
+    expect([html.split('<i ').length - 1, html.split('--past:100.00%').length - 1]).toEqual([4, 1]);
+    const [frame, basic, idle, mortar, off] = widths(html) as [number, number, number, number, number];
+    expect(basic / frame).toBeCloseTo(whole(block) / output, 2);
+    expect(idle / frame).toBeCloseTo(BASIC.standby / output, 2);
+    expect(mortar / frame).toBeCloseTo(whole('mortar') / output, 2);
+    expect(off).toBeCloseTo(basic, 1);
     expect(html.replace(/<[^>]*>/g, '')).toBe('');
   });
 
   it('what does not fit sticks out beyond the end, and nothing runs out of the picture', () => {
-    for (const o of [some([180, 180], [90, 45]), some([], Array.from({ length: 20 }, () => 90)), some([], [], 900)]) {
-      const [frame = 0, ...rest] = widths(gaugeHtml(o));
+    for (const html of [bar([{ def: block, on: 4, off: 3 }]), bar([{ def: block, off: 20 }]), bar([{ def: 'mortar', idle: Math.ceil(output / turretDraw(battleConfig, 'mortar').standby) + 1 }])]) {
+      const [frame = 0, ...rest] = widths(html);
       expect(sum(rest)).toBeGreaterThan(frame);
       expect(sum(rest)).toBeLessThanOrEqual(100.2);
     }
