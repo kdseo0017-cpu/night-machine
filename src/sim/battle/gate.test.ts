@@ -11,6 +11,7 @@ import { readBattle, type Board } from './battle';
 
 const B = battleConfig.battle;
 const SIZE = B.deck.size;
+const EAST = 0;
 const NORTH = 3;
 /** The rule switched on, whatever the game is set to. */
 const ON = gathering;
@@ -85,6 +86,25 @@ describe('the place a monster draws', () => {
     expect(off(ON.window)).toBeLessThan(off(0));
   });
 
+  it('is only drawn on a side longer than one module: on a shorter one everybody takes the nearest', () => {
+    const aims = (first: number, leastPlaces: number): number => {
+      const t = long({ leastPlaces });
+      t.b.sides = [first, ...[0, 1, 2, 3].filter((s) => s !== first)];
+      t.step({ type: 'debug.raid', count: 12 });
+      let most = 0;
+      t.until(() => {
+        most = Math.max(most, t.b.monsters.filter((m) => m.aim.length > 1).length);
+        return t.b.places.length >= 2;
+      }, t.seconds(60));
+      return most;
+    };
+    expect(ON.leastPlaces).toBeGreaterThan(SIZE);
+    expect(ON.leastPlaces).toBeLessThanOrEqual(2 * SIZE);
+    expect(aims(NORTH, ON.leastPlaces)).toBeGreaterThan(0);
+    expect(aims(EAST, ON.leastPlaces)).toBe(0);
+    expect(aims(EAST, 1)).toBeGreaterThan(0);
+  });
+
   it('gives way sooner when it is a door of the hull, though it has the health of its wall', () => {
     const strike = (def: string): number => {
       const t = long({ window: 0 }, 1, def === 'door' ? Array.from({ length: SIZE - 2 }, (_, i) => i + 1) : []);
@@ -112,6 +132,7 @@ describe('the place a monster draws', () => {
 
   it('is kept by a game loaded on the way there', () => {
     const t = long({});
+    t.b.sides = [NORTH, 0, 1, 2];
     t.step({ type: 'debug.raid', count: 20 });
     t.until(() => t.b.monsters.some((m) => m.aim.length > 1), t.seconds(60));
     const loaded = loadWorld(saveWorld(t.world), t.config.version);
