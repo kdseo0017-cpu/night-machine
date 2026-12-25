@@ -663,6 +663,11 @@ export const bigRaid: StartDef = {
     { def: 'turret', x: 0, y: 8 },
     { def: 'turret', x: 4, y: 0 },
     { def: 'turret', x: 5, y: 8 },
+    // So that the lever alone holds it in about two games of three, 64% of 200 [ops 2026-12-25, for testing].
+    { def: 'mortar', x: 0, y: 4 },
+    { def: 'turret', x: 8, y: 4 },
+    { def: 'flame', x: 2, y: 0 },
+    { def: 'flame', x: 6, y: 8 },
   ],
   objects: [
     ...beginning.objects,
@@ -680,7 +685,7 @@ export const bigRaid: StartDef = {
   ],
   piles: [],
   goods: { stone: 60, steel: 60, preservedMeal: 15 },
-  research: ['refinery'], // the flame turrets need it
+  research: ['refinery', 'mortar'], // the flame turrets and the mortar need it
   signal: 125,
   // The alarm after half a minute, and half a minute of walking after that.
   firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 34 } }, // [ops, for testing]

@@ -306,7 +306,7 @@ describe('who comes', () => {
     expect(ticks / TICKS).toBeLessThan(40);
     const by = (def: string): number => b.monsters.filter((m) => m.def === def).length;
     expect(Object.fromEntries(Object.keys(battle.start.firstRaid.monsters!).map((def) => [def, by(def)]))).toEqual(battle.start.firstRaid.monsters);
-    expect(battle.start.turrets.map((x) => x.def).sort()).toEqual(['flame', 'flame', 'turret', 'turret', 'turret', 'turret']);
+    expect(battle.start.turrets.map((x) => x.def).sort()).toEqual(['flame', 'flame', 'flame', 'flame', 'mortar', 'turret', 'turret', 'turret', 'turret', 'turret']);
   });
 });
 
