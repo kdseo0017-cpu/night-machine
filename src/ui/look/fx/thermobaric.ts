@@ -47,7 +47,7 @@ const COURSES: Record<GunForm, Course> = {
   // A high lob: the shell hangs for a moment, falls steeply, and one round dome stands up.
   pot: {
     after: 2.6, flight: 1.65, ease: 1, burns: 0, shell: { kind: 'shell', size: 0.98 },
-    muzzle: { bake: 'up', ahead: 0.15, up: 1.2, scale: 0.86, way: 1 }, lamp: { ahead: 0.2, up: 2.4, reach: 9, k: 34, seconds: 0.5 },
+    muzzle: { bake: 'up', ahead: 0.15, up: 1.2, scale: 0.6, way: 1 }, lamp: { ahead: 0.2, up: 2.4, reach: 9, k: 34, seconds: 0.5 },
     blast: { bake: 'dome', scale: 0.62, mist: 1.1, up: 0 }, drop: 0, kill: [4.6, 4.6], kick: 0.16,
   },
   // Flat and fast: the mist is thrown out along the shot, and the fire runs through it from the near end to the far one.
@@ -66,9 +66,9 @@ const COURSES: Record<GunForm, Course> = {
 /** The simulation lights its mist after so many seconds. */
 const IGNITE = 0.9;
 const BLAST: PlumeLook = { ignite: IGNITE, burn: [2.1, 3.7], thin: [3.7, 5.6], fire: 0.46, toe: [2.6, 0.3], inner: 0.6, calm: { fire: 0.2, shift: 0.14 }, soot: [0.026, 0.024, 0.023], pale: [0.4, 0.375, 0.335] };
-const MUZZLE: PlumeLook = { ignite: 0, burn: [0.5, 0.95], thin: [1.1, 3], fire: 0.6, toe: [1.4, 0.5], inner: 0.5, calm: { fire: 0.25, shift: 0.12 }, soot: [0.05, 0.047, 0.044], pale: [0.3, 0.285, 0.265] };
+const MUZZLE: PlumeLook = { ignite: 0, burn: [0.4, 0.95], thin: [0.75, 2.1], fire: 0.3, toe: [2.4, 0.9], inner: 0.5, calm: { fire: 0.25, shift: 0.12 }, soot: [0.12, 0.114, 0.107], pale: [0.46, 0.44, 0.41] };
 /** Of the ramp the fire behind it lasts as long as the rocket is near: the bake is let go early. */
-const LEAVING: PlumeLook = { ...MUZZLE, burn: [0.7, 1.25], thin: [1.3, 3.4], fire: 0.5, soot: [0.085, 0.081, 0.077], pale: [0.46, 0.44, 0.415] };
+const LEAVING: PlumeLook = { ...MUZZLE, burn: [0.7, 1.25], thin: [1.2, 2.9], fire: 0.3, toe: [2, 1], soot: [0.085, 0.081, 0.077], pale: [0.4, 0.383, 0.36] };
 /** The ring: how far it runs and in how many seconds; what it does to a crowd and to the camera. */
 export const RING = { reach: 14, seconds: 0.8, push: 3, stun: 1.6, jolt: 0.24 };
 /** What burns in the mist until it catches: a white glimmer, so that the cloud is seen for what it is, at night too. */
@@ -163,7 +163,12 @@ export class Thermobaric implements Guest {
     return this.wide;
   }
   fire(): void {
-    for (const g of this.guns) if (g.since < 0) g.clock = LOAD;
+    for (const [i, g] of this.guns.entries()) if (g.since < 0) g.clock = LOAD - 1.3 * i;
+  }
+
+  /** The first one is loaded in so many seconds, the others one after the other. */
+  wind(seconds: number): void {
+    for (const [i, g] of this.guns.entries()) Object.assign(g, { since: -1, clock: LOAD - seconds - i * 1.3 });
   }
 
   // ---- what happens
@@ -285,25 +290,35 @@ export class Thermobaric implements Guest {
     return b.fire < 0 ? b.age / mist : IGNITE + b.fire * (1.12 - 0.12 * smoothstep(0, 0.6, b.fire));
   }
 
+  /** The middle of the fire: in the lane it runs from the near end toward the far one. */
+  private heart(b: Blast): readonly [number, number] {
+    if (this.form !== 'long') return [b.x, b.y];
+    const at = COURSES.long.kill[0] * (-0.62 + 0.75 * smoothstep(0, 0.9, b.fire));
+    return [b.x + Math.cos(b.angle) * at, b.y + Math.sin(b.angle) * at];
+  }
+
   light(rig: LightRig, calm: boolean): void {
     const course = COURSES[this.form];
     const dim = calm ? LAMP.calm : 1;
     for (const [i, g] of this.guns.entries()) {
       const { lamp } = course;
-      if (g.since < 0 || g.since > lamp.seconds * 3) continue;
+      if (g.since < 0 || g.since > Math.max(2, lamp.seconds * 3)) continue;
       const k = smoothstep(0, this.form === 'ramp' ? 0.22 : 0.02, g.since) * Math.exp(-((g.since / lamp.seconds) ** 2)) * dim;
       const x = g.x + Math.cos(g.angle + g.aim) * lamp.ahead;
       const y = g.y + Math.sin(g.angle + g.aim) * lamp.ahead;
       rig.blast(x, lamp.up, y, lamp.reach, FLASH.blast, lamp.k * k);
       rig.flash(x, lamp.up, y, lamp.reach * 0.8, FLASH.blast, lamp.k * 0.3 * k, 740 + i);
+      // What still glows in the barrel lights its own smoke from below, long after the flash.
+      rig.flash(x, 1.5, y, 5, FLASH.ember, 5 * smoothstep(0.05, 0.3, g.since) * (1 - smoothstep(0.6, 2, g.since)) * dim);
     }
     for (const [i, b] of this.burnt.entries()) {
       if (b.age < 0.22) rig.flash(b.x, 1, b.y, 4.5, FLASH.blast, 7 * (1 - b.age / 0.22) * dim);
-      if (b.fire < 0.12) rig.flash(b.x, MIST.up, b.y, MIST.reach, GLIMMER, MIST.k[this.form] * smoothstep(0, 0.12, b.age) * (1 - smoothstep(0, 0.12, b.fire)) * (0.75 + 0.25 * Math.sin(b.age * 9 + b.seed)) * (calm ? 0.6 : 1));
+      if (b.fire < 0.02) rig.flash(b.x, MIST.up, b.y, MIST.reach, GLIMMER, MIST.k[this.form] * smoothstep(0, 0.12, b.age) * (1 - smoothstep(-0.1, 0.02, b.fire)) * (0.75 + 0.25 * Math.sin(b.age * 9 + b.seed)) * (calm ? 0.6 : 1));
       if (b.fire < 0 || !this.blasts || i > 5) continue;
       const k = this.blasts.light(this.time(b)) * dim * (b.strong ? 1 : LAMP.weak);
-      rig.blast(b.x, LAMP.up, b.y, LAMP.reach, FLASH.blast, LAMP.k * k);
-      rig.flash(b.x, 1.8, b.y, LAMP.reach * 0.7, k > 0.25 ? FLASH.blast : FLASH.ember, LAMP.k * 0.42 * k, 760 + i);
+      const [x, y] = this.heart(b);
+      rig.blast(x, LAMP.up, y, LAMP.reach, FLASH.blast, LAMP.k * k);
+      rig.flash(x, 1.8, y, LAMP.reach * 0.7, k > 0.25 ? FLASH.blast : FLASH.ember, LAMP.k * 0.42 * k, 760 + i);
     }
     for (const r of this.rounds) if (!r.burst && course.burns > 0 && r.age / r.way.seconds < course.burns) {
       const [x, y, z] = along(r.way, r.age, this.spot);
@@ -379,7 +394,12 @@ export class Thermobaric implements Guest {
         const v = Math.sin(a) * r * wide;
         s.mark(b.x + c * u - n * v, GROUND_Y, b.y + n * u + c * v, (i === 6 ? 1.25 : 0.95) * Math.min(long, wide) * (0.85 + 0.3 * h(i, 5)), old, h(i, 6));
       }
-      for (let i = 0; i < 54; i++) s.fragment(b.x, 0.2, b.y, GROUND_Y, b.seed, i, b.fire, CLODS);
+      // Clods fly where the fire is: along the lane one after the other.
+      const lane = this.form === 'long' ? long : 0;
+      for (let i = 0; i < 54; i++) {
+        const along = lane * (1.3 * h(i, 31) - 0.65);
+        s.fragment(b.x + c * along, 0.2, b.y + n * along, GROUND_Y, b.seed, i, b.fire - (lane > 0 ? 0.42 * (along / lane + 0.65) : 0), CLODS);
+      }
       if (b.fire < 1.3) for (let i = 0; i < 26; i++) s.spark(b.x + (h(i, 21) - 0.5) * 3, 0.4, b.y + (h(i, 22) - 0.5) * 3, h(i, 23) * TAU, 5 + 9 * h(i, 24), 4 + 8 * h(i, 25), b.fire, 0.5 + 0.8 * h(i, 26), GROUND_Y, 0.06, 3.6, 1.6, 0.45);
       // The dust that the ring strips off the ground follows it and falls behind.
       const far = front(b.fire);
@@ -426,7 +446,7 @@ export class Thermobaric implements Guest {
         if (g.since < 0 || g.since > 4) continue;
         const angle = g.angle + g.aim;
         // The bakes lie on their own ground, which here is the deck or, for what leaves over the wall, a little above it.
-        Object.assign(put, { x: g.x + Math.cos(angle) * muzzle.ahead, y: muzzle.up, z: g.y + Math.sin(angle) * muzzle.ahead, outside: false, scale: muzzle.scale, turn: muzzle.way > 0 ? angle : angle + Math.PI, mirrored: i % 2 === 1, t: g.since, fade: 1, bright: 1, own: rig.place(740 + i), calm });
+        Object.assign(put, { x: g.x + Math.cos(angle) * muzzle.ahead, y: muzzle.up, z: g.y + Math.sin(angle) * muzzle.ahead, outside: false, scale: muzzle.scale, turn: muzzle.way > 0 ? angle : angle + Math.PI, mirrored: i % 2 === 1, t: g.since, fade: 0.8, bright: 1, own: rig.place(740 + i), calm });
         this.muzzle.put(put);
       }
       any = this.muzzle.end() || any;

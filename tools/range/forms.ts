@@ -27,7 +27,7 @@ interface Settings {
 
 const weapons = packs.flatMap((pack) => pack.weapons.map((weapon) => ({ pack, weapon })));
 const first = weapons[0]!;
-const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 40, sky: 'night', quality: 'high', slow: 1 };
+const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 200, sky: 'night', quality: 'high', slow: 1 };
 const chosen = (): { pack: Pack; weapon: Pack['weapons'][number] } => weapons.find((w) => w.weapon.id === set.weapon) ?? first;
 const form = (): Pack['weapons'][number]['forms'][number] => {
   const { forms } = chosen().weapon;
@@ -267,7 +267,7 @@ if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
 
 /** For the tools that film the page picture by picture. */
 (globalThis as Record<string, unknown>).range = {
-  weapons: weapons.map(({ weapon }) => ({ id: weapon.id, forms: weapon.forms.map((f) => f.id) })),
+  weapons: weapons.map(({ weapon }) => ({ id: weapon.id, name: weapon.name, forms: weapon.forms.map((f) => f.id), names: weapon.forms.map((f) => f.name), ideas: weapon.forms.map((f) => f.idea), tiles: weapon.forms.map((f) => f.tiles) })),
   set: (to: Partial<Settings> & { calm?: boolean }) => {
     const { calm: quiet, ...rest } = to;
     change(rest);
@@ -275,6 +275,7 @@ if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
   },
   start,
   fire: () => trial.fire(),
+  wind: (seconds: number) => trial.wind?.(seconds),
   ready: () => trial.ready(),
   film: (real: number, blind = false) => {
     filming = true;
@@ -286,6 +287,7 @@ if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
   },
   centre,
   painter: () => paint.counts(),
+  paint: () => paint,
   time: (on: boolean, every?: number) => paint.time(on, every),
   show: () => show,
   trial: () => trial,

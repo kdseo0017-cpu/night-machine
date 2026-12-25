@@ -108,7 +108,7 @@ const sounds: Record<string, Voice> = {
 type Rest = Parameters<Guest['update']> extends [number, ...infer R] ? R : never;
 
 class Fire implements Trial {
-  private on: (Guest & { fire(): void }) | null = null;
+  private on: (Guest & { fire(): void; wind(seconds: number): void }) | null = null;
   constructor(private readonly stage: Stage, private readonly field: Field) {}
 
   set(weapon: string, form: string, places: readonly Place[]): void {
@@ -118,6 +118,9 @@ class Fire implements Trial {
   }
   fire(): void {
     this.on?.fire();
+  }
+  wind(seconds: number): void {
+    this.on?.wind(seconds);
   }
   ready(): boolean {
     return this.on?.ready() ?? true;

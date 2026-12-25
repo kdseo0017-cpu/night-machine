@@ -50,6 +50,8 @@ export interface Trial extends Guest {
   set(weapon: string, form: string, places: readonly Place[]): void;
   /** Loaded or not, all of them fire now. */
   fire(): void;
+  /** The first of them fires by itself after so many seconds, the others in turn (for the tools that film). */
+  wind?(seconds: number): void;
 }
 export interface Pack {
   weapons: readonly Weapon[];

@@ -88,7 +88,7 @@ const COURSES: Record<LauncherForm, Course> = {
 /** The rack turns so far to either side while it fires. */
 const SWEEP = 0.4;
 
-const EXHAUST: PlumeLook = { ignite: 0, burn: [2.75, 3.3], thin: [2.7, 4.9], fire: 0.27, toe: [2.6, 1], inner: 0.55, calm: { fire: 0.4, shift: 0.1 }, soot: [0.085, 0.081, 0.077], pale: [0.46, 0.44, 0.415] };
+const EXHAUST: PlumeLook = { ignite: 0, burn: [2.75, 3.3], thin: [2.4, 4.1], fire: 0.27, toe: [2.6, 1], inner: 0.55, calm: { fire: 0.4, shift: 0.1 }, soot: [0.085, 0.081, 0.077], pale: [0.4, 0.383, 0.36] };
 /** The bake of a mortar shell, as gl/clouds.ts plays it, only shorter: twelve of them lie close together. */
 const STRIKE: PlumeLook = { ignite: 0.9, burn: [0.36, 1.05], thin: [1.15, 2.5], fire: 0.5, toe: [2.4, 0.3], inner: 0.5, calm: { fire: 0.17, shift: 0.14 }, soot: [0.034, 0.031, 0.029], pale: [0.3, 0.262, 0.215] };
 const STRIKES = { scale: 0.185, pace: 1.1, rush: 0.5, kill: 1.55, shove: 2.6, seconds: 2.6 };
@@ -204,7 +204,12 @@ export class Rockets implements Guest {
   }
 
   fire(): void {
-    for (const g of this.guns) if (g.state !== 'fire') Object.assign(g, { state: 'ready', clock: 0 });
+    for (const [i, g] of this.guns.entries()) if (g.state !== 'fire') Object.assign(g, { state: 'ready', clock: -0.55 * i });
+  }
+
+  /** The first one is loaded in so many seconds, the others one after the other. */
+  wind(seconds: number): void {
+    for (const [i, g] of this.guns.entries()) Object.assign(g, { state: 'load', up: 0, clock: ROCKETS * EACH - seconds - i * 0.55 });
   }
 
   // ---- what happens
@@ -236,7 +241,8 @@ export class Rockets implements Guest {
       return;
     }
     if (g.state === 'ready') {
-      if (was <= 0 || was === dt) this.harm.play('hoist', g);
+      if (g.clock <= 0) return;
+      if (was <= 0) this.harm.play('hoist', g);
       g.up = Math.min(1, g.up + dt / (course.before - 0.05));
       g.target = thickest(show, g, 6, 10.5, 3.4);
       g.aim = this.aimAt(g, 0, dt);
@@ -342,7 +348,7 @@ export class Rockets implements Guest {
     const { lamp } = COURSES[this.form];
     const dim = calm ? 0.35 : 1;
     for (const [i, g] of this.guns.entries()) {
-      const k = Rockets.blaze(g.blown) * dim;
+      const k = Rockets.blaze(g.blown) * dim * (this.guns.length > 1 ? 0.6 : 1);
       if (k > 0.002) {
         const x = g.x + Math.cos(g.angle) * lamp.ahead;
         const y = g.y + Math.sin(g.angle) * lamp.ahead;
@@ -365,7 +371,10 @@ export class Rockets implements Guest {
       const u = f.age / f.way.seconds;
       if (u > COURSES[f.form].burns || f.struck) continue;
       const [x, y, z] = along(f.way, f.age, this.spot);
-      rig.flash(x, y, z, 2.6, HOT, 2.4 * dim);
+      // Its light sits in the flame, a little behind it: else the fins shine more than the fire does.
+      const [bx, by, bz] = along(f.way, Math.max(0, f.age - 0.05), this.tip);
+      const back = 0.7 / (Math.hypot(x - bx, y - by, z - bz) || 1);
+      rig.flash(x + (bx - x) * back, y + (by - y) * back, z + (bz - z) * back, 2.8, HOT, 2.4 * dim);
     }
   }
 
@@ -465,10 +474,12 @@ export class Rockets implements Guest {
     if (this.exhaust) {
       const { exhaust } = COURSES[this.form];
       this.exhaust.begin();
+      // Where several fire over the same floor, each throws out less: the base must stay readable under it.
+      const several = this.guns.length > 1;
       for (const [i, g] of this.guns.entries()) {
         if (g.blown > 5) continue;
         const aim = g.angle + (this.form === 'rack' ? g.aim * 0.35 : 0);
-        Object.assign(put, { x: g.x + Math.cos(aim) * exhaust.ahead, y: exhaust.up, z: g.y + Math.sin(aim) * exhaust.ahead, outside: false, scale: exhaust.scale, turn: aim + Math.PI, mirrored: this.form === 'rack' ? true : i % 2 === 1, t: g.blown, bright: 1, own: rig.place(700 + i), calm, fade: 0.86 });
+        Object.assign(put, { x: g.x + Math.cos(aim) * exhaust.ahead, y: exhaust.up, z: g.y + Math.sin(aim) * exhaust.ahead, outside: false, scale: exhaust.scale * (several ? 0.68 : 1), turn: aim + Math.PI, mirrored: this.form === 'rack' ? true : i % 2 === 1, t: g.blown, bright: 1, own: rig.place(700 + i), calm, fade: several ? 0.6 : 0.86 });
         this.exhaust.put(put);
       }
       any = this.exhaust.end() || any;
