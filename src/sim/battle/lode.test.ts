@@ -4,7 +4,7 @@ import { battleConfig, type BattleConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import { readBattle, type Board } from './battle';
 import { inDigReach, isMarked, leftIn, patchOf } from './outside';
-import { crush, eachLodeTile, eachStanding, fieldOfSquare, inField, leftInLode, lodeOfSquare, nearestLode, standingAt, type Lode } from './terrain';
+import { crush, eachFieldTile, eachLodeTile, eachStanding, fieldOfSquare, inField, leftInLode, lodeOfSquare, nearestLode, nothingKnown, standingAt, type Lode } from './terrain';
 import { bench, HOUSE, setAll, type Bench } from './testHelpers';
 import type { BattleState } from './types';
 
@@ -173,5 +173,24 @@ describe('digging a great lode', () => {
     let under = 0;
     eachLodeTile(t.config.battle, 1, b, width, { x0: b.deck.x, y0: b.deck.y, x1: b.deck.x + b.deck.size, y1: b.deck.y + b.deck.size }, () => under++);
     expect(under).toBeGreaterThan(0);
+  });
+});
+
+describe('what is remembered of the ground', () => {
+  it('is the same as what is worked out anew, step after step and also far away', () => {
+    const known = nothingKnown();
+    const all = (x: number, y: number, remember: boolean): unknown => {
+      const b = stateAt(x, y);
+      const out: unknown[] = [];
+      const k = remember ? known : undefined;
+      eachStanding(B, 5, b, W, W, (t, def) => out.push([t, def]), k);
+      eachLodeTile(B, 5, b, W, { x0: 0, y0: 0, x1: W, y1: W }, (t) => out.push(t), k);
+      eachFieldTile(B, 5, b, W, W, (t) => out.push(t), k);
+      out.push(crush(B, 5, b, W, k), b.land.left);
+      return out;
+    };
+    // So far that more squares pass than are kept, and back again.
+    for (const x of [0, 1, 2, 40, 41, ...Array.from({ length: 30 }, (_, i) => (i + 1) * W), 1, 0]) expect(all(x, -x, true)).toEqual(all(x, -x, false));
+    expect(known.groups.every((m) => m.size > 0)).toBe(true);
   });
 });

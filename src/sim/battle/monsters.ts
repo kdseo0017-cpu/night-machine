@@ -634,6 +634,8 @@ function act(g: Battle, m: Monster): void {
   m.role = 'strike';
   halt(m);
   occupy(g.d, place.tile, m.id);
+  // In a corner this tile may be a place at another wall as well.
+  stale(g);
   if (g.tick >= place.due) strikeWall(g, m, place);
 }
 

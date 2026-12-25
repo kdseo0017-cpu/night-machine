@@ -347,6 +347,14 @@ export interface TurretAim {
   onSince: number;
 }
 
+/** A flame turret that has burned a moment ago. */
+export interface Fire {
+  /** Ticks it has burned in this go. */
+  burnt: number;
+  /** Tick of its last burst. */
+  last: number;
+}
+
 export interface Shell {
   /** Mount id that fired it. */
   weapon: string;
@@ -515,6 +523,8 @@ export interface BattleState {
   shells: Shell[];
   /** The turrets that have a target, by tile. Empty with the lever up and between raids. */
   aiming: Record<string, TurretAim>;
+  /** The flame turrets that have burned within their rest time, by tile. Left out when there is none. */
+  fires?: Record<string, Fire>;
   /** Ticks until an open door closes, by tile. */
   doors: Record<string, number>;
   /** Next id for monsters, objects and jobs. */

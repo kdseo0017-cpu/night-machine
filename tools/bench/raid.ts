@@ -1,6 +1,7 @@
 /** Plays one raid to its end, in the arena or in a world of the whole game, and tells what came of it. */
 import type { BattleConfig } from '../../src/config';
 import type { Sim, World } from '../../src/core/types';
+import { shellForce } from '../../src/sim/battle/guns';
 import { getsThrough, shellNow } from '../../src/sim/battle/heat';
 import { turretDraw } from '../../src/sim/battle/power';
 import type { Monster } from '../../src/sim/battle/types';
@@ -84,13 +85,14 @@ export function playRaid(sim: Sim, world: World, lever: number, first: readonly 
   const credit = (before: ReadonlyMap<number, { hp: number; m: Monster }>, landing: readonly { weapon: string; x: number; y: number }[], defs: ReadonlyMap<number, string>): void => {
     const left = new Map(b.monsters.map((m) => [m.id, m.hp]));
     const touched = new Map<number, { id: string; force: number; cold: number }[]>();
-    const touch = (m: Monster, id: string): void => {
+    const touch = (m: Monster, id: string, spot?: { x: number; y: number }): void => {
       const weapon = cfg.weapons[id];
       const shell = cfg.monsters[defs.get(m.id) ?? '']?.shell ?? 0;
       if (!weapon) return;
+      const penetration = spot ? shellForce(weapon, spot, m) : weapon.penetration;
       const list = touched.get(m.id) ?? [];
       // A monster is the same object before and after the tick; its heat has hardly changed in it.
-      list.push({ id, force: weapon.damage * getsThrough(cfg, shellNow(cfg, m), weapon.penetration), cold: weapon.damage * getsThrough(cfg, shell, weapon.penetration) });
+      list.push({ id, force: weapon.damage * getsThrough(cfg, shellNow(cfg, m), penetration), cold: weapon.damage * getsThrough(cfg, shell, penetration) });
       touched.set(m.id, list);
     };
     for (const e of events) if (e.type === 'shot' && e.hit) {
@@ -100,7 +102,7 @@ export function playRaid(sim: Sim, world: World, lever: number, first: readonly 
     for (const s of landing) {
       const blast = cfg.weapons[s.weapon]?.blast ?? 0;
       const at = events.find((e) => e.type === 'shell.landed' && e.x === s.x && e.y === s.y);
-      if (at) for (const { m } of before.values()) if (Math.abs(m.x - s.x) <= blast && Math.abs(m.y - s.y) <= blast) touch(m, s.weapon);
+      if (at) for (const { m } of before.values()) if (Math.abs(m.x - s.x) <= blast && Math.abs(m.y - s.y) <= blast) touch(m, s.weapon, s);
     }
     const { burns } = cfg.heat;
     const dead = new Map(events.flatMap((e) => (e.type === 'monster.died' ? [[e.id, e.weapon] as const] : [])));

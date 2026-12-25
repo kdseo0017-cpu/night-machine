@@ -2,11 +2,13 @@
 import { SKILLS, type GameConfig, type Skill } from '../../config';
 import type { World } from '../../core/types';
 import type { GameEvent } from '../types';
-import type { Board } from './battle';
+import { counting, type Board } from './battle';
 import { objectDef, roomAt } from './derive';
-import { homePower } from './devices';
+import { homePower, inputsOf, litCrops, stockFor } from './devices';
+import { inside, rooted } from './goods';
 import type { BattleMark } from './invariants';
 import { outputOf } from './tier';
+import { leastShare, shareFor } from './turns';
 import type { BattleState } from './types';
 
 /** What the next tick is compared with. */
@@ -85,6 +87,28 @@ export function checkHome(before: BattleMark, g: Board): string[] {
     if (coolDraw > 0 && !b.leverDown && !cooled.has(o.id) && lit.size > 0 && engine + cooling + coolDraw <= most) out.push(`lamps burn while freezer rack ${o.id} is without power`);
     const room = objectDef(cfg, o).device?.recipes?.[o.makes]?.room;
     if (room && o.progress > 0 && !before.begun.includes(o.id) && roomAt(g.d, o.tile)?.use !== room) out.push(`${o.makes} is begun at ${o.id}, which is in no ${room}`);
+  }
+  return [...out, ...counting(g, () => checkShortCuts(g, lit))];
+}
+
+/** What is told without the line of plans or without the machines is what they would have said. */
+function checkShortCuts(g: Board, lit: ReadonlySet<number>): string[] {
+  const out: string[] = [];
+  const now = litCrops(g);
+  if (now.size !== lit.size || [...now].some((t) => !lit.has(t))) out.push(`${now.size} crops have light, and ${lit.size} by the whole reckoning`);
+  for (const o of g.b.objects) {
+    const { device } = objectDef(g.cfg, o);
+    for (const makes of device?.makes ?? []) {
+      const inputs = device ? inputsOf(device, makes) : [];
+      const own = makes === o.makes && rooted(g, o) && inputs.every(({ item, per }) => inside(g, o, item) >= per);
+      for (const { item, per } of inputs) {
+        const all = stockFor(g, o, item);
+        const share = shareFor(g, o, item, makes, all);
+        const least = Math.min(per, leastShare(g, item, makes, all));
+        if (share < least) out.push(`${o.id} has ${share} ${item} for ${makes}, and ${least} without the line`);
+        if (own && share < per) out.push(`${o.id} has ${share} of ${per} ${item} left for the ${makes} it is at`);
+      }
+    }
   }
   return out;
 }
