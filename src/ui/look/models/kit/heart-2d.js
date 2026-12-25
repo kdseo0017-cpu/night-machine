@@ -10,7 +10,7 @@ const TURNS = [[1.06, 0.4], [0.93, 0.5]];
 
 function lid(m, C, M) {
   m.lathe(0, 0, 0, [[LID, 1.14], [LID, 1.32], [LID - 0.05, 1.37, 1], [0.6, 1.37]], 44, M.castLight);
-  for (let i = 0; i < STUDS; i++) { const a = ((i + 0.5) / STUDS) * TAU; nut(m, Math.cos(a) * 0.695, 1.36, Math.sin(a) * 0.695, 0.07, 0.11, M.steel, M.pale); }
+  for (let i = 0; i < STUDS; i++) { const a = ((i + 0.5) / STUDS) * TAU; nut(m, Math.cos(a) * 0.695, 1.36, Math.sin(a) * 0.695, 0.072, 0.11, M.cast, M.steel); }
   m.lathe(0, 0, 0, [[0.6, 1.36], [0.59, 1.5], [0.54, TOP - 0.03], [0.5, TOP, 1], [WELL + 0.03, TOP], [WELL, TOP - 0.04, 1]], 40, C.body, { paintFn: (i) => (i === 3 ? M.steel : C.body) });
 }
 

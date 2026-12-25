@@ -12,7 +12,7 @@ import * as d from '../../src/ui/look/models/kit/heart-2d.js';
 const all = { now, a, b, c, d };
 const [, design = 'now'] = /[#&]design=(\w+)/.exec(globalThis.location?.hash ?? '') ?? [];
 const model = all[design];
-const stage = (globalThis.heart2 = { design, fitting: false, burn: 0.7, fuel: 1, triangles: {} });
+const stage = (globalThis.heart2 = { design, fitting: false, burn: 0.7, fuel: 1, triangles: {}, reach: {} });
 export const EYE_AT = model.EYE_AT;
 
 export function build() {
@@ -24,7 +24,13 @@ export function build() {
     model.fitting(m, slots('heart'));
     rigs.parts = new Rig('heart', m, { cap: 1, glows: 2 });
   }
-  for (const [k, r] of Object.entries(rigs)) stage.triangles[k] = r.tri;
+  for (const [k, r] of Object.entries(rigs)) {
+    stage.triangles[k] = r.tri;
+    // How far it reaches from its middle: more than 1.5 would lie over a neighbouring tile.
+    r.geometry.computeBoundingBox();
+    const { min, max } = r.geometry.boundingBox;
+    stage.reach[k] = [Math.max(-min.x, max.x, -min.z, max.z), max.y].map((v) => Math.round(v * 100) / 100);
+  }
   return new RigSet('heart', rigs);
 }
 

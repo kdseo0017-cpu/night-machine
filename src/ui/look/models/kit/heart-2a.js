@@ -15,7 +15,7 @@ const onCrescent = (a, b, up = 0) => {
 function winding(m, M, long, wide, thick, up = 0) {
   bar(m, oblong(long, wide, Math.min(0.2, wide * 0.95), 0.13).map(([a, b]) => [...onCrescent(a, b, up), thick]), 8, M.copper, { closed: true });
 }
-const TURNS = [[0.76, 0.25, 0.082], [0.6, 0.1, 0.078]];
+const TURNS = [[0.79, 0.27, 0.088], [0.615, 0.115, 0.08]];
 
 export function build({ cap = 1 } = {}) {
   const C = slots('heart'), M = materials(C), m = new Mesher();
@@ -33,6 +33,8 @@ export function build({ cap = 1 } = {}) {
   const half = 40 * RAD;
   sheet(m, 14, 4, (u, v) => { const b = (v - 0.5) * 0.66, [x, y, z] = onCrescent((u * 2 - 1) * half * POLE, b, -0.07); return [x, y, z, 0.25, 1, 0]; }, M.black);
   sheet(m, 14, 1, (u, v) => { const a = (u * 2 - 1) * half, r = POLE + 0.33, [, y] = onCrescent(0, 0.33, -0.07); return [EYE_AT + Math.cos(a) * r, v ? y : 0.08, Math.sin(a) * r, Math.cos(a), 0, Math.sin(a)]; }, M.black);
+  // Its pole: a bar of iron that fills the middle of the turns.
+  sheet(m, 14, 4, (u, v) => { const b = (v - 0.5) * 0.12, [x, y, z] = onCrescent((u * 2 - 1) * 0.53, b, 0.03 - (Math.abs(v - 0.5) > 0.4 ? 0.05 : 0)); return [x, y, z, (v - 0.5) * 1.5, 1, 0]; }, M.cast);
   for (const [long, wide, thick] of TURNS) winding(m, M, long, wide, thick);
 
   clamps(m, C, M, (sx) => ({ x: EYE_AT, long: sx < 0 ? 0.68 : 0.98, y: 0.78, tilt: sx < 0 ? 0.12 : 0.1 }), { wide: 0.15, thick: 0.26, big: 0.15 });
@@ -49,7 +51,7 @@ export function fitting(m, C) {
     m.lathe(0, 0, 0, [[0.7, 0.98], [0.7, TOP - 0.05], [0.65, TOP, 1], [EYE + 0.045, TOP], [EYE, TOP - 0.05, 1], [EYE, 0.9]], 44, M.cast, { paintFn: (i) => (i < 3 ? M.castLight : i === 3 ? M.steel : M.black) });
   }, 0.03, -0.05);
   // The first turn of the new winding lies over the old one.
-  m.at(-0.02, 0.32, 0, 0, () => winding(m, M, ...TURNS[0]), 0.02, 0.05);
+  m.at(-0.06, 0.3, 0.05, 0.08, () => winding(m, M, ...TURNS[0]), 0.02, -0.12);
   // An arm of the new clamps, and its nut, on the front bunker.
   m.at(-0.75, 0.55, 1.18, 0.12, () => {
     m.prism([[0.7, -0.15], [0.7, 0.15], [-0.1, 0.2], [-0.2, 0], [-0.1, -0.2]], 0, 0.22, M.black, { top: M.castLight, bevel: 0.05 });

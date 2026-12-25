@@ -21,6 +21,8 @@ interface Stage {
   fuel: number;
   surge: number;
   triangles: Record<string, number>;
+  /** Tiles from its middle to its farthest point sideways, and its height. */
+  reach: Record<string, number[]>;
 }
 const model = (globalThis as unknown as { heart2: Stage }).heart2;
 const DAYS = 24;
@@ -97,6 +99,6 @@ const send = (c: GameCommand): void => session.send(c);
     for (let i = 0; i < n; i++) step(0.02, true);
     session.paused = false;
   },
-  counts: () => ({ ...painter.counts(), model: model.triangles }),
+  counts: () => ({ ...painter.counts(), model: model.triangles, reach: model.reach }),
   board: () => session.board(),
 };
