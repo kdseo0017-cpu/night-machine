@@ -148,17 +148,21 @@ export function configWith(start: StartDef): GameConfig {
   return { ...battleConfig, battle: { ...B, start, day: { ...B.day, module: { ...B.day.module, most: mostFor(start, B.day.module.most) } } } };
 }
 
+/** Every skill works at the speed of the tables and shoots as the guns say, so that a test of something else can count on both. */
+export const EVEN: Pick<BattleConfig, 'skills'> = { skills: { ...B.skills, speed: B.skills.speed.map(() => 1), shooting: { ...B.skills.shooting, perLevel: 0 } } };
+
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   // Raids come only when a test calls them.
-  const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...over };
-  const { table } = all.day;
-  const marks = table.marks.map((m, i) => (i === 0 && m.mining ? { ...m, research: m.mining } : m));
+  const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...EVEN, ...over };
   const module = { ...all.day.module, most: mostFor(all.start, all.day.module.most) };
-  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects }, day: { ...all.day, module, table: { ...table, marks } } } };
+  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects }, day: { ...all.day, module } } };
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
   const b = world.state.battle;
   if (!b) throw new Error('no battle state');
+  // The miner also works the mill.
+  const miner = b.otters.find((o) => o.marks.mining === 'first');
+  if (miner) miner.marks.research = miner.marks.mining;
   const stuck = new StuckWatch(config);
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
     const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config)];

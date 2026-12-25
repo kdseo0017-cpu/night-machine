@@ -21,6 +21,7 @@ import { decide, mayWork } from './mind';
 import { goDown, wake, weakness, workSpeed } from './needs';
 import { digOn, homeSpot, isOutside, wayBack } from './outside';
 import { otterFloor, swapSpots } from './placement';
+import { practise } from './skills';
 import type { Haul, Otter } from './types';
 import { canFollow, claimed, closingTiles, isCutOff, mayStay, nearest, route, sidesOf, placeTiles, spotFor, stepAlong } from './ways';
 import { fetchFor } from './work';
@@ -247,7 +248,10 @@ function runOtter(g: Battle, o: Otter): void {
     if (!reach(g, o, o.post)) return;
     const job = g.b.jobs.find((j) => j.id === o.job);
     if (!job || !workable(g, job)) return letGo(g, o);
-    workOn(g, job, workSpeed(g, o));
+    const { construction: skill } = g.cfg.skills.columns;
+    // Work that is done and only waits for a free tile teaches nothing.
+    if (job.needed === 0 || job.done < job.needed) practise(g, o, skill);
+    workOn(g, job, workSpeed(g, o, skill));
     if (o.job >= 0) spend(g, o);
     return;
   }
@@ -256,7 +260,10 @@ function runOtter(g: Battle, o: Otter): void {
     return;
   }
   if (o.plot >= 0) {
-    if (reach(g, o, o.post) && tendCrop(g, o.plot, workSpeed(g, o))) letGo(g, o);
+    if (!reach(g, o, o.post)) return;
+    const { growing: skill } = g.cfg.skills.columns;
+    practise(g, o, skill);
+    if (tendCrop(g, o.plot, workSpeed(g, o, skill))) letGo(g, o);
     return;
   }
   if (o.bed >= 0) {

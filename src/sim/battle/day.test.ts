@@ -78,7 +78,7 @@ describe('gauges', () => {
     const o = first(t);
     for (const s of D.malnutrition.steps) {
       o.malnutrition = s.from;
-      expect(workSpeed(board(t), o)).toBeCloseTo(moodStep(board(t), o).work * (1 - s.slower), 9);
+      expect(workSpeed(board(t), o, 'crafting')).toBeCloseTo(moodStep(board(t), o).work * (1 - s.slower), 9);
     }
   });
 

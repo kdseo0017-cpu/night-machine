@@ -3,7 +3,7 @@
  * how fast they work and shoot, going down and getting up (docs/design/otters-day.md, 1 to 6 and 13;
  * docs/design/body-rooms-care.md, 1 and 2). Everything here runs on the colony clock, except what happens at once.
  */
-import type { Effort, MoodStep } from '../../config';
+import type { Effort, MoodStep, Skill } from '../../config';
 import { at, halt, record, standingOtters, type Battle, type Board } from './battle';
 import { calendarTick, dutyOf, hourTicks, onVigil, type Duty } from './calendar';
 import { endCare } from './care';
@@ -12,6 +12,7 @@ import { leaveMeal } from './goods';
 import { leaveWork } from './jobs';
 import { putDownLoad } from './otters';
 import { isOutside, layLoad } from './outside';
+import { skillSpeed } from './skills';
 import type { Otter } from './types';
 
 const EDGE = 1e-9;
@@ -46,9 +47,9 @@ export function moodStep(g: Board, o: Otter): MoodStep {
   return [...steps].reverse().find((s) => o.mood >= s.from) ?? (steps[0] as MoodStep);
 }
 
-/** How fast it works, 1 = as the tables say. */
-export function workSpeed(g: Board, o: Otter): number {
-  return moodStep(g, o).work * (1 - weakness(g, o));
+/** How fast it works, 1 = as the tables say: its level and its hunger, never below a least speed, then its mood. */
+export function workSpeed(g: Board, o: Otter, skill: Skill | ''): number {
+  return Math.max(g.cfg.skills.leastSpeed, skillSpeed(g, o, skill) * (1 - weakness(g, o))) * moodStep(g, o).work;
 }
 
 /** How hard it works right now: the first that fits counts. */

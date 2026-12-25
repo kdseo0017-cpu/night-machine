@@ -1,5 +1,5 @@
 /** The base a run starts with. */
-import { COLUMNS, type BattleConfig, type Column, type GameConfig, type Mark } from '../../config';
+import type { GameConfig } from '../../config';
 import type { Rng } from '../../core/rng';
 import { emptyMap, placeBuilding, resetMap, wreckTile } from '../map/edit';
 import type { MapState, TileIndex } from '../map/types';
@@ -7,6 +7,7 @@ import { hourTicks } from './calendar';
 import { isInside, isOuterTile, onDeck } from './derive';
 import { keepsFor, volumeOf } from './goods';
 import { makeObject } from './jobs';
+import { marksFrom, startSkills } from './skills';
 import { crush } from './terrain';
 import type { BattleState, Goods } from './types';
 
@@ -17,11 +18,6 @@ function must(result: { ok: true } | { ok: false; reason: string }): void {
 
 /** Ticks: no wait of any rule reaches this far back. */
 const LONG_AGO = 1e6;
-
-function startMarks(cfg: BattleConfig, index: number): Record<Column, Mark> {
-  const { marks, rest } = cfg.day.table;
-  return Object.fromEntries(COLUMNS.map((c) => [c, marks[index]?.[c] ?? rest])) as Record<Column, Mark>;
-}
 
 export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, seed: number): { map: MapState; battle: BattleState } {
   const cfg = config.battle;
@@ -165,10 +161,12 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
       shift: 'day',
       diet: 'normal',
       activity: 'normal',
-      marks: startMarks(cfg, index),
+      marks: marksFrom(cfg, startSkills(cfg, index)),
       told: [],
       armed: false,
       reload: 0,
+      skills: startSkills(cfg, index),
+      misses: 0,
       x: margin + o.x,
       y: margin + o.y,
       toX: margin + o.x,

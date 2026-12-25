@@ -11,6 +11,7 @@
 
 import { dayNumbers, type Column, type DayConfig } from './day';
 import { projects, type ProjectDef } from './research';
+import { skillNumbers, type SkillsConfig } from './skills';
 
 /** Amounts of goods by item id. Only what is there: no zero entries in the state. */
 export type Goods = Record<string, number>;
@@ -245,6 +246,8 @@ export interface BattleConfig {
   start: StartDef;
   /** Build 2: needs, mood, food, the work table, rooms, the second module. */
   day: DayConfig;
+  /** Build 3: what the otters can do well, and what they learn. */
+  skills: SkillsConfig;
   time: {
     /** Seconds of play in one game hour. */
     hourSeconds: number;
@@ -620,6 +623,7 @@ export const battleNumbers: BattleConfig = {
   deck: { size: 9 /* [director 2026-12-22] */, margin: 96 },
   start: beginning,
   day: dayNumbers,
+  skills: skillNumbers,
   time: { hourSeconds: 30, hoursPerDay: 24, wake: 6, workFrom: 7, workTo: 19, bed: 22 }, // [approved, for testing]
   era: {
     on: true,

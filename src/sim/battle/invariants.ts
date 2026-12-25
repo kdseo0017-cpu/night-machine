@@ -10,6 +10,7 @@ import { crowdTiles, footprint, isEdgeTile, isInside, isOuterTile, objectDef, on
 import { inputsOf } from './devices';
 import { trayRoom } from './goods';
 import { shellNow } from './heat';
+import { checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
 import { crush, groundKey, standingAt, tileOfGround } from './terrain';
@@ -20,7 +21,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
   const { state } = world;
   const b = state.battle;
   if (!b) return [];
-  const out: string[] = [];
+  const out = checkSkills(world, config);
   const { map } = state;
   const cfg = config.battle;
   const width = map.width;
@@ -630,6 +631,7 @@ export interface BattleMark {
   closed: boolean[];
   /** What is left for standing in this dark era; -1 in the light. */
   credit: number;
+  skills: SkillMark;
 }
 
 /** Has it a job, a place at a machine, a plot or a trip? */
@@ -643,6 +645,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
   const wrecks = Object.keys(base).filter((k) => base[k]?.wrecked);
   const off = b.otters.filter((o) => dutyOf(config, calendarTick(b, world.clock), o) === 'free' && !takesWork(config, b, world.clock, o));
   return {
+    skills: markSkills(b),
     used: { ...b.used },
     heaps: leftOutside(b),
     begun: b.objects.flatMap((o) => (o.progress > 0 ? [o.id] : [])),
@@ -727,7 +730,7 @@ export function checkHeat(before: BattleMark, events: readonly GameEvent[], worl
   const b = world.state.battle;
   if (!b) return [];
   const { weapons } = config.battle;
-  const out: string[] = [];
+  const out = checkSkillStep(before.skills, events, world, config);
   const flames = events.flatMap((e) => (e.type === 'flame' ? [e] : []));
   for (const e of flames) {
     const weapon = weapons[e.weapon];

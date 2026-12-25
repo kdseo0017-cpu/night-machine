@@ -207,11 +207,6 @@ export interface DayConfig {
   targets: Record<string, TargetDef>;
   /** Work starts again below this share of the target [director, for testing]. */
   restartShare: number;
-  table: {
-    /** Marks of the first otters, by place in the list. */
-    marks: Partial<Record<Column, Mark>>[];
-    rest: Mark;
-  };
   /** To an ordinary meal or to bed an otter strolls at this share of its pace. */
   stroll: number;
   racks: {
@@ -360,15 +355,6 @@ export const dayNumbers: DayConfig = {
     simpleMeal: { amount: 0, most: 99, steps: [1, 5] },
   },
   restartShare: 0.8, // [director, for testing]
-  table: {
-    marks: [
-      { mining: 'first', construction: 'normal', hauling: 'normal' },
-      // The one that works inside also sees to research, after everything else it does [Claude, for testing].
-      { crafting: 'first', construction: 'normal', hauling: 'normal', research: 'normal' },
-      { cooking: 'first', growing: 'normal', hauling: 'normal' },
-    ],
-    rest: 'helping',
-  },
   stroll: 0.8,
   racks: { least: 25, waitSeconds: 1.5, sameSeconds: 6 },
   care: { bedSeconds: 8, floorSeconds: 32 },

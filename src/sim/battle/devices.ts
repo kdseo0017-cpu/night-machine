@@ -15,6 +15,7 @@ import { workSpeed } from './needs';
 import { otterFloor } from './placement';
 import { isOpen, projectNow, study } from './research';
 import { onField } from './rig';
+import { practise } from './skills';
 import type { DeckObject, Otter } from './types';
 import { canGoOut, onTheRoad, placeTiles, sidesOf } from './ways';
 
@@ -327,7 +328,9 @@ export function runDevices(g: Battle): void {
       if (!power.powered.has(o.id)) continue;
     }
     choose(g, o);
-    const speed = (worker ? workSpeed(g, worker) : 1) * roomFactor(g, o) * groundFactor(g, device) * (device.draw > 0 ? (power?.share ?? 1) : 1);
+    const skill = device.column === '' ? '' : cfg.skills.columns[device.column];
+    const speed = (worker ? workSpeed(g, worker, skill) : 1) * roomFactor(g, o) * groundFactor(g, device) * (device.draw > 0 ? (power?.share ?? 1) : 1);
+    if (worker && speed > 0) practise(g, worker, skill);
     if (device.researches) {
       study(g, Math.round(1000 * speed));
       continue;

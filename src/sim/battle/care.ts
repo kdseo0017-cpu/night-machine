@@ -11,6 +11,7 @@ import { leaveMeal, objectBusy, takeFrom } from './goods';
 import { leaveWork } from './jobs';
 import { wake } from './needs';
 import { putDownLoad } from './otters';
+import { learn } from './skills';
 import { homeSpot, isAway, isOutside, layLoad, wayBack } from './outside';
 import type { Care, DeckObject, Otter } from './types';
 import { FAR, claimed, closest, isCutOff, reachOf, route, stepAlong, offLimits } from './ways';
@@ -116,7 +117,9 @@ function pickHelper(g: Battle, patient: Otter, kind: Care['kind']): Otter | null
   for (const spent of [false, true]) {
     for (const group of groups) {
       const mine = free.filter((o) => group(o) && (o.hunger === 0 || o.rest === 0 || o.errand !== null) === spent);
-      if (mine.length > 0) return mine.reduce((p, q) => ((reached.get(q) as number) < (reached.get(p) as number) ? q : p));
+      // The better one at it, then the nearer one.
+      const skilled = (o: Otter): number => o.skills.medicine.level;
+      if (mine.length > 0) return mine.reduce((p, q) => (skilled(q) > skilled(p) || (skilled(q) === skilled(p) && (reached.get(q) as number) < (reached.get(p) as number)) ? q : p));
     }
   }
   return null;
@@ -341,6 +344,7 @@ export function runCare(g: Battle, o: Otter): void {
     if (!goTo([tile])) return;
     const bed = o.bed;
     endCare(g, o);
+    if (bed >= 0) learn(g, o, 'medicine', g.cfg.skills.care.carry);
     patient.bed = bed;
     if (patient.mending > 0) patient.mending = Math.min(patient.mending, mendTicks(g, patient));
     return;
@@ -366,6 +370,7 @@ export function runCare(g: Battle, o: Otter): void {
   if (meal.left > 0) return;
   patient.lastMeal = g.ctx.world.clock.colonyTick + g.b.startTick;
   swallow(g, patient, meal.item);
+  learn(g, o, 'medicine', g.cfg.skills.care.feed);
   o.meal = null;
   endCare(g, o);
   // While it is hungry this goes on; a bed that has become free comes first.

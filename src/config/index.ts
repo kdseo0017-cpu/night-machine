@@ -16,6 +16,8 @@ export type * from './battle';
 export { COLUMNS, MARKS } from './day';
 export type * from './day';
 export type * from './research';
+export { SKILLS } from './skills';
+export type * from './skills';
 
 /**
  * A building content record. Systems read these properties, never the record's id. The rules apply only
