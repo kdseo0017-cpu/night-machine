@@ -33,9 +33,7 @@ const PLACE = { clear: 1.3, out: 8, side: 6 };
 /** Whoever is still on the way will be elsewhere when the light comes: he counts for less than one who presses at the wall. */
 const PRESS = { within: 3, others: 0.45 };
 /** The bake: its radius in tiles, and how bright its fire and the light inside its smoke are drawn. [Claude, for testing] */
-const STRIKE = { radius: 4.5, fire: 0.26, inner: 0.3, self: 4.4 };
-/** So many burning ones are drawn at once. */
-const ALIGHT = 56;
+const STRIKE = { radius: 4.5, fire: 0.15, inner: 0.3, self: 16 };
 export interface Plan {
   /** Its middle, in tiles from the corner of the base; and the prisms it shoots over, if it has no free line over the wall. */
   at: { x: number; y: number };
@@ -139,7 +137,7 @@ export class Great {
       cloud.hide();
       return false;
     }
-    cloud.play(x, GROUND_Y, y, on, R / STRIKE.radius, STRIKE.fire * (calm ? 0.45 : 1), STRIKE.inner, (on < 0.2 || Math.abs(on - COURSE.sweep) < 0.2 ? 0.024 : 0.012) * (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth(on / 0.05) * (0.55 + 0.45 * shine(bake, on)) * (calm ? 0.6 : 1) : 0, fade * (1 - 0.45 * smooth((on - COURSE.sweep) / 2.5)));
+    cloud.play(x, GROUND_Y, y, on, R / STRIKE.radius, STRIKE.fire * (calm ? 0.45 : 1), STRIKE.inner, (on < 0.2 || Math.abs(on - COURSE.sweep) < 0.2 ? 0.024 : 0.012) * (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth(on / 0.05) * (0.55 + 0.45 * shine(bake, on)) * (calm ? 0.6 : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)));
     this.power = on < last ? shine(bake, on) : 0;
     return true;
   }
@@ -308,10 +306,6 @@ export class Great {
     }
   }
 
-  /** Who is on fire now and still on its feet. */
-  private readonly alight = Array.from({ length: ALIGHT }, () => ({ x: 0, y: 0, k: 0, seed: 0 }));
-  private aflame = 0;
-
   private stand(on: number, show: Show): void {
     const { standing: s, spot } = this;
     [s.x, s.y, s.radius, s.on, s.off] = [spot.x, spot.y, this.size / 2, on, on - COURSE.sweep];
@@ -320,7 +314,6 @@ export class Great {
   /** What stands in it is a black outline and gone; round it they burn, layer by layer; farther off they are pushed back. */
   private burn(board: Board, show: Show, now: number): void {
     const { spot, standing } = this, { on, off } = standing, R = standing.radius;
-    this.aflame = 0;
     if (on < 0 || off > 3) return;
     const front = R + 17 * (1 - Math.exp(-2.3 * on));
     for (let i = board.b.monsters.length - 1; i >= 0; i--) {
@@ -350,13 +343,7 @@ export class Great {
           v.act = 'stand';
           v.beat = 0;
         }
-        const fire = rim > 0.6 && rim < R * 0.75 && chance < 0.35 ? smooth((since - 0.15 - 1.6 * chance * (rim / R)) / 0.5) * (off < 0 ? 1 : 1 - smooth(off / 2.5)) : 0;
-        const a = this.alight[this.aflame];
-        if (fire > 0.02 && a) {
-          [a.x, a.y, a.k, a.seed] = [v.x, v.y, fire, m.id];
-          this.aflame++;
-        }
-        if (rim < R * 1.1) v.heat = Math.max(v.heat, 0.55 * smooth(since / (0.8 + 2 * (rim / R))) * (off < 0 ? 1 : 0.6));
+        if (rim < R * 1.1) v.heat = Math.max(v.heat, 0.12 * smooth(since / (0.8 + 2 * (rim / R))) * (off < 0 ? 1 : 0.6));
       }
       if (rim < 1.3) {
         // Burnt away layer by layer.
@@ -366,11 +353,10 @@ export class Great {
         }
       } else if (rim < R * 1.1 && chance < 0.8 && since > 0.1 + 5 * hash2(m.id, 2, 71) * (rim / R)) {
         const thrown = since < 0.6 ? 1 : 0.35;
-        // Most are ash before they fall; a few at the rim burn.
-        const ash = chance > 0.2 || rim < R * 0.5;
-        this.range.kill(m.id, { angle: away, thrown, heat: 0.95, after: 0, ash });
+        // Near it they are ash before they fall; farther out black outlines that are thrown over.
+        const ash = rim < R * (0.25 + 0.35 * chance);
+        this.range.kill(m.id, { angle: away, thrown, heat: 0.15, after: 0, ash });
         if (ash) this.scorch.ash(now, x, y, away);
-        else this.scorch.kindle(now + 0.3, x + Math.cos(away) * thrown * 1.4, y + Math.sin(away) * thrown * 1.4, 0.7 + 0.6 * chance);
       }
     }
   }
@@ -386,14 +372,14 @@ export class Great {
       rig.blast(standing.x, 2 + R * 0.4, standing.y, 16 + R * 3.4, WHITE, 50 * k, 1.5);
       rig.flash(standing.x, 0.7, standing.y, R * 3.2, WHITE, 14 * k);
       // What lights the dust: from the middle outward, and a little from above, or its billows would have no shape.
-      rig.flash(standing.x, 3.5, standing.y, R * 7, WHITE, 60 * k);
-      rig.flash(standing.x - R, 13, standing.y - R * 1.6, R * 8, WHITE, 26 * k);
+      rig.flash(standing.x, 3.5, standing.y, R * 5, WHITE, 24 * k);
+      rig.flash(standing.x - R, 13, standing.y - R * 1.6, R * 8, WHITE, 7 * k);
     } else if (off >= 0 && off < 30) {
       // What still glows lights the ground round it and the smoke over it from below.
       rig.blast(standing.x, 0.9, standing.y, R * 3.6, HOT, 13 * soft * Math.exp(-off * 0.25), 1.5);
-      rig.flash(standing.x, 0.3, standing.y, R * 3, HOT, 70 * soft * Math.exp(-off * 0.2));
+      rig.flash(standing.x, 0.3, standing.y, R * 3, HOT, 320 * soft * Math.exp(-off * 0.2));
       // The eye opens again, and the hanging smoke stands out from the night.
-      rig.flash(standing.x - R * 4.5, 16, standing.y + R * 2, R * 10, WHITE, 150 * smooth((off - 0.5) / 1.5) * Math.exp(-off * 0.05));
+      rig.flash(standing.x - R * 4.5, 16, standing.y + R * 2, R * 10, WHITE, 260 * smooth((off - 0.5) / 1.5) * Math.exp(-off * 0.05));
     }
     // The mouth lights the whole base while it burns.
     if (out > 0) {
@@ -419,14 +405,6 @@ export class Great {
     if (on < 2.6) for (let i = 0; i < 96; i++) {
       const a = hash2(i, 4, 91) * Math.PI * 2, melt = i < 34;
       b.fragment(x + Math.cos(a) * R * 0.6 * hash2(i, 8, 91), y0 + 0.1, y + Math.sin(a) * R * 0.6 * hash2(i, 9, 91), y0, melt ? 71 : 73, i, on, melt ? SPLASH : EARTH, { angle: a, spread: 0.3 });
-    }
-    // Those on fire: flames that stand on them and lean away from the light.
-    for (let i = 0; i < this.aflame; i++) {
-      const m = this.alight[i] as { x: number; y: number; k: number; seed: number }, away = Math.atan2(m.y - y, m.x - x);
-      for (let j = 0; j < 4; j++) {
-        const h = (q: number): number => hash2(j * 9 + q, m.seed, 99), t = (now * (1.7 + h(1)) + h(2)) % 1, c = m.k * (1 - t);
-        b.fire(m.x + (h(3) - 0.5) * 0.5 + Math.cos(away) * t * 0.7, y0 + 0.35 + t * 0.9, m.y + (h(4) - 0.5) * 0.45 + Math.sin(away) * t * 0.7, 0.62 * (1 - 0.6 * t) * (0.5 + 0.5 * m.k), 2.6 * c, 0.78 * c, 0.1 * c, 0.6 * (1 - t), h(5) * 6 + t, h(6) * 50);
-      }
     }
     // Pieces of the ground lift at the rim, more and larger ones the longer it stands.
     if (off < 0) {

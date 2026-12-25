@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { HULL_PARS, sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
 
-/** Tiles: how far it reaches; how thick the front is, how far it moves what lies behind it. [Claude, for testing] */
-const FAR = 44;
+/** Tiles: how far the piece reaches, and how far colour is lost (never in the rooms); how thick the front is, how far it moves what lies behind it. [Claude, for testing] */
+const FAR = 44, REACH = 9;
 const FRONT = { thick: 0.7, shift: 0.5, shade: 0.2 };
 
 const VERT = /* glsl */ `
@@ -33,7 +33,7 @@ const FRAG = /* glsl */ `
     float x = (r - uWave.x - (n2(way * 3.1 + 9.0) - 0.5) * 1.6) / ${FRONT.thick.toFixed(2)}, push = x * exp(-x * x) * uWave.y * smoothstep(0.2, 0.7, nmBeside(vAt));
     vec2 to = way * push * -${FRONT.shift.toFixed(2)};
     vec3 c = texture2D(tUnder, gl_FragCoord.xy / uScreen + vX * to.x + vZ * to.y).rgb * (1.0 + push * ${FRONT.shade.toFixed(2)});
-    float k = uAt.z * smoothstep(${FAR.toFixed(1)}, 5.0, r), grey = dot(c, vec3(0.3, 0.59, 0.11));
+    float k = uAt.z * smoothstep(${REACH.toFixed(1)} + 1.5 * n2(vP * 0.4), 4.0, r) * smoothstep(0.0, 0.6, nmBeside(vAt)), grey = dot(c, vec3(0.3, 0.59, 0.11));
     if (k + abs(push) < 0.004) discard;
     gl_FragColor = vec4(mix(c, vec3(grey) * vec3(1.0, 1.0, 1.015), k), 1.0);
   }`;

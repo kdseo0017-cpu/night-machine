@@ -113,9 +113,9 @@ const FRAG = /* glsl */ `
     float seen = smoothstep(-0.12, 0.3, (scene - near) / (tall + 0.15));
     nmGather(P);
     // the light that stands in the middle of it: from the nearest place on it, and from higher up
-    if (uSelf > 0.0) for (int i = 0; i < 3; i++) {
-      vec3 v = vec3(uOrigin.x, uOrigin.y + tall * (0.6 + 0.3 * float(i)) + 2.6 * float(i) * uScale.x, uOrigin.z) - P; float d = max(length(v), 0.5 * uScale.x);
-      nmAdd(v / d, vec3(uSelf / (1.0 + 0.11 * d + 0.012 * d * d)));
+    if (uSelf > 0.0) for (int i = 0; i < 4; i++) {
+      vec3 v = vec3(uOrigin.x, uOrigin.y + 0.8 + 5.0 * float(i) * uScale.x, uOrigin.z) - P; float d = max(length(v), 0.5 * uScale.x);
+      nmAdd(v / d, vec3(uSelf / (0.25 + 0.2 * d * d)) * (1.0 - 0.17 * float(i)));
     }
     if (uScale.y < 0.0) { vec3 s = nmE; nmE = nmW; nmW = s; }
     // light from below: what the ground under the smoke sends up, read from the finished picture
@@ -212,9 +212,9 @@ export class Cloud {
   play(x: number, y: number, z: number, t: number, scale: number, fire: number, inner: number, split: number, self: number, fade: number): void {
     this.mesh.visible = fade > 0.003;
     if (!this.mesh.visible) return;
-    this.U.uToe.value = 5;
+    this.U.uToe.value = 9;
     this.U.uSplit.value = split;
-    this.U.uSelf.value = self;
+    this.U.uSelf.value = Math.max(self, 1e-4); // above 0: no searchlight is drawn in it
     this.U.uInner.value = inner;
     this.U.uWhite.value = 1;
     this.U.uSoot.value.set(0.34, 0.34, 0.335);
