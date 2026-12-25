@@ -25,7 +25,7 @@ import { calendarTick, dutyOf, hourTicks, skyAt } from '../src/sim/battle/calend
 import { readBattle } from '../src/sim/battle/battle';
 import { beyond, deviceStatus, readFuel, tankLevel, tanksOf } from '../src/sim/battle/devices';
 import { foodDays } from '../src/sim/battle/food';
-import { StuckWatch, checkFaults } from '../src/sim/battle/invariants';
+import { IdleWatch, StuckWatch, checkFaults } from '../src/sim/battle/invariants';
 import { total, volumeOf } from '../src/sim/battle/goods';
 import { isOutside } from '../src/sim/battle/outside';
 import { onField } from '../src/sim/battle/rig';
@@ -183,6 +183,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const limit = Math.max(12, 1.5 * LAST_DAY) * day;
   const over = (): boolean => (LAST_RAID > 0 && b.records.length >= LAST_RAID && !b.raid ? true : LAST_DAY > 0 ? calendarTick(b, world.clock) >= LAST_DAY * day : b.era.survived > 0);
   const watch = new StuckWatch(config);
+  const idle = new IdleWatch();
   const { day: rules } = config.battle;
   const life: Life = { looks: 0, work: 0, idle: 0, hauling: 0, out: 0, digging: 0, rig: {}, field: 0, hunger: 0, starving: 0, malnutrition: 0, exhaustion: 0, wornOut: 0, mood: 0, steps: rules.mood.steps.map(() => 0), food: 0, short: 0, racks: { looks: 0, share: 0, full: 0, stone: 0 }, parts: { light: { work: 0, idle: 0, looks: 0, noStone: 0, oreFull: 0, stoneFull: 0 }, dark: { work: 0, idle: 0, looks: 0, noStone: 0, oreFull: 0, stoneFull: 0 } }, days: {}, downs: {}, meals: {}, spoiled: 0, worstMalnutrition: 0, worstExhaustion: 0 };
   const every = Math.round(hourTicks(config) / 6);
@@ -312,6 +313,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       } else if (e.type === 'module.closed' && joined > 0 && closed === 0 && boughtShut()) closed = skyAt(config, calendarTick(b, world.clock)).day;
     }
     for (const fault of [...checkFaults(events), ...watch.check(world)]) faults.add(fault);
+    const seen = world.clock.tick % config.tickRate === 0 ? readBattle(sim, world) : null;
+    if (seen) for (const fault of idle.check(seen)) faults.add(fault);
     // The first one only: the second comes ten days later, with a base of another size.
     if (warning || !events.some((e) => e.type === 'era.warning')) continue;
     warning = {

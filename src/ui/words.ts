@@ -132,8 +132,8 @@ function planText(session: Session, board: Board, j: Job, tile: number, button =
   const wait = jobWaits(board, j, clock);
   const hour = workHour(board.config, calendarTick(board.b, clock), builders(board));
   // The same reckoning as on the cards: what is not aboard at all, and what only other plans have taken.
-  const { missing: none } = lacks(board, j.cost);
-  const [names, claimed] = [true, false].map((is) => shortGoods(board, j).filter((item) => none.includes(item) === is).map((item) => t(`item.${item}`)).join(', ')) as [string, string];
+  const { missing: none, less } = lacks(board, j.cost);
+  const [names, claimed] = [true, false].map((is) => shortGoods(board, j).filter((item) => none.includes(item) === is).map((item) => `${t(`item.${item}`)}${is ? ` ${less[item]}` : ''}`).join(', ')) as [string, string];
   const toCome = kindsIn(board.cfg, j.cost)
     .filter((item) => missing(j, item) > 0)
     .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
