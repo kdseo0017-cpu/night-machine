@@ -45,8 +45,10 @@ const alone = (name) => part === name;
 const look = painter === 'look';
 /** The look's page, whole, but without its pictures (tools/check/kit.mjs): for everything that is not about how it looks. */
 const blind = painter === 'blind';
-/** Milliseconds between two pictures of the look, apart from screenshots. */
-const RARE = look ? 1500 : 0;
+/** Hours that nobody looks at fly by, and most parts begin with a base that stands: without a picture always, with one when tools/behave.mjs asks for it. */
+const RUSH = blind || Boolean(process.env.CHECK_RUSH);
+/** Milliseconds between two pictures of the look, apart from screenshots, each of which waits for two fresh ones. */
+const RARE = look ? (RUSH ? 5000 : 1500) : 0;
 /** The game stands still while a picture is drawn, and one takes a second here: everything needs longer by the clock. */
 const PATIENCE = look ? 6 : blind ? 2 : 1;
 mkdirSync(out, { recursive: true });
@@ -79,6 +81,14 @@ const rare = (ms) => page.evaluate((n) => globalThis.nightMachine.rare(n), ms);
 const fresh = async (count) => {
   const from = await page.evaluate(() => globalThis.nightMachine.pictures());
   await page.waitForFunction((n) => globalThis.nightMachine.pictures() >= n, from + count, { polling: 30, timeout: 60000 });
+};
+/** What is laid over the picture changes with the next one. */
+const drawn = async (ms) => {
+  await wait(ms);
+  if (!look) return;
+  await rare(0);
+  await fresh(2);
+  await rare(RARE);
 };
 const shot = async (name) => {
   if (blind) return;
@@ -134,8 +144,8 @@ const press = async (selector) => {
   await settled();
 };
 const expect = (ok, text) => (ok ? console.log(`ok   ${text}`) : fail(text));
-/** Without pictures the fastest speed runs ahead of the clock (kit.mjs), but only while something is waited for: what is done and read meanwhile has its own time. */
-let rushes = blind;
+/** The fastest speed runs ahead of the clock (kit.mjs), but only while something is waited for: what is done and read meanwhile has its own time. */
+let rushes = RUSH;
 const rushing = (work) => async (...given) => {
   const rush = (ms) => page.evaluate((n) => globalThis.nightMachine.hurry(n), ms);
   if (rushes) await rush(12);
@@ -148,7 +158,7 @@ const until = rushing(async (what, test, seconds) => {
   while (Date.now() < end) {
     const w = await world();
     if (test(w)) return w;
-    await wait(blind ? 30 : 80);
+    await wait(RUSH ? 30 : 80);
   }
   fail(`timed out: ${what}`);
   return world();
@@ -365,7 +375,7 @@ const open = async (button) => {
 
 /** Goes on from the bare start to a small base: the cut closed, and in the core what one closed module has room for. */
 const settle = async (played = false) => {
-  if (blind && !played && part !== 'first') {
+  if (RUSH && !played && part !== 'first') {
     // The same base, played by the rules alone (tools/scenes.ts).
     const { settled: save } = await saves(['settled']);
     await page.evaluate((text) => localStorage.setItem('night-machine-save', text), save);
@@ -732,7 +742,8 @@ if (plays('day')) {
 await open('#start');
 // Not from the save: the list of the first steps belongs to a game that has been played from its start.
 await settle(true);
-await wait(5000);
+// What is done stands for a few seconds more.
+await page.waitForFunction(() => !document.querySelector('#guide li.done'), null, { timeout: 5000 * PATIENCE }).catch(() => {});
 const steps = await page.locator('#guide li').allTextContents();
 expect(steps.length > 0 && steps.length < 5 && (await page.locator('#guide li.done').count()) === 0, `the first steps that are done have left the list (${steps.length} stand)`);
 await shot('29-first-steps-left');
@@ -1300,10 +1311,10 @@ const wayOf = (id = 'toField') => page.evaluate((id) => {
   return { shown: !e.hidden, text: e.textContent.trim(), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: over.map((x) => x.id || x.className), x: r.left, y: r.top };
 }, id);
 await page.evaluate(() => globalThis.nightMachine.look(11, 4, 4));
-await wait(200);
+await drawn(200);
 expect(!(await wayOf()).shown, 'nothing points at shale while the hand is empty');
 await page.keyboard.press('m');
-await wait(300);
+await drawn(300);
 const way = await wayOf();
 expect(way.shown && way.inside && way.over.length === 0 && way.text === '', `with Drive in hand a sign without words points at the next field, clear of every panel (${JSON.stringify(way)})`);
 // And one at the next great lode, beside it where both lie the same way.
@@ -1311,7 +1322,7 @@ const iron = await wayOf('toLode');
 expect(iron.shown && iron.inside && iron.over.length === 0 && iron.text === '' && Math.max(Math.abs(iron.x - way.x), Math.abs(iron.y - way.y)) >= 50, `and another at the next great lode (${JSON.stringify(iron)})`);
 await shot('b5-way-to-shale');
 await page.keyboard.press('Escape');
-await wait(200);
+await drawn(200);
 expect(!(await wayOf()).shown && !(await wayOf('toLode')).shown, 'and both are gone when Drive is put away');
 }
 
@@ -1670,12 +1681,12 @@ if (plays('fight')) {
 await open('#startRaid');
 expect((await battle()).monsters.length === 0, 'the third start begins before its raid');
 await wordsWhole('the third start');
-await speed(blind ? 12 : 3);
+await speed(RUSH ? 12 : 3);
 await until('the alarm of the big raid', (w) => w.state.battle.raid !== null, 40);
 await speed(1);
 await press('#lever');
 expect((await battle()).leverDown, 'the lever goes down');
-await speed(blind ? 12 : 3);
+await speed(RUSH ? 12 : 3);
 await until('a flame turret burns', (w) => w.state.battle.monsters.some((m) => m.heat > 300), 60);
 await speed(1);
 await wait(700);
@@ -1801,11 +1812,11 @@ await shot('23-anchor-again');
 await wordsWhole('anchor again');
 await press('#drive');
 await until('it is time', (x) => x.state.battle.travel.phase === 'anchored', 12);
-if (blind) await speed(12);
+if (RUSH) await speed(12);
 for (const end = Date.now() + 40000 * PATIENCE; Date.now() < end && !(await page.locator('#drive.urgent').count()); ) await wait(100);
 expect((await text('#banner')).includes('지금 출발하세요'), 'then it says to leave');
 // Not pressed again when it is on: the automatic pause may come between, and would be ended.
-if (!blind) await speed(12);
+if (!RUSH) await speed(12);
 await until('the automatic pause', (x) => x.state.battle.era.dark, 30);
 await wait(300);
 expect(await paused(), 'the dark finds the machine standing: one automatic pause');
