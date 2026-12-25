@@ -449,6 +449,23 @@ const order = async (item, amount) => {
     if (shift) await page.keyboard.up('Shift');
   }
 };
+/**
+ * Full speed again, after whatever slowed the game. An alarm may come between a look at the world and the press of the
+ * button, and hours would pass with the lever up, the more the busier the machine is: so the page is asked and hurried
+ * on in one step, and only with no raid unanswered.
+ */
+const onward = async () => {
+  const unanswered = (ms) => page.evaluate((n) => {
+    const { raid, leverDown } = globalThis.nightMachine.world().state.battle;
+    globalThis.nightMachine.hurry(raid && !leverDown ? 0 : n);
+    return raid !== null && !leverDown;
+  }, ms);
+  const ms = rushes ? 12 : 0;
+  if (await fast()) return void (await unanswered(ms));
+  if (await unanswered(0)) return void (await keyLever());
+  await speed(12);
+  if (await unanswered(ms)) await keyLever();
+};
 /** Plays on at full speed until something is so, answering every raid with the lever. */
 const playOn = rushing(async (what, test, seconds) => {
   for (const end = Date.now() + seconds * PATIENCE * 1000; Date.now() < end; await wait(100)) {
@@ -462,7 +479,7 @@ const playOn = rushing(async (what, test, seconds) => {
     const b = w.state.battle;
     if (b.raid && !b.leverDown) await keyLever();
     if (!b.raid && b.leverDown) await keyLever();
-    if (!(await fast())) await speed(12);
+    await onward();
   }
   fail(`timed out: ${what}`);
   return world();
@@ -1919,7 +1936,7 @@ const toWarning = rushing(async () => {
     if (over) break;
     if ((b.raid !== null) !== b.leverDown) await keyLever();
     if (b.travel.phase === 'moving') await atGenerator('#drive');
-    if (!(await fast()) && !(await urgent())) await speed(12);
+    if (!(await urgent())) await onward();
   }
   expect((await urgent()) > 0, 'the warning comes before the dark');
   await wait(300);
@@ -2135,7 +2152,7 @@ const driveOn = rushing(async (what, test, seconds) => {
     const b = x.state.battle;
     if (b.raid && !b.leverDown) await keyLever();
     else if (!b.raid && b.travel.phase === 'anchored' && (x.state.battle.objects.find((o) => o.def === 'heart').holds.shale ?? 0) > 0) await go();
-    if (!(await fast())) await speed(12);
+    await onward();
   }
   fail(`timed out: ${what}`);
   return world();
