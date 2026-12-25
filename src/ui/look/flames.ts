@@ -58,6 +58,8 @@ interface Burning {
   /** Seconds since it was lit, since the last word of it, and since the nozzle has shut (-1 = it is open). */
   age: number;
   heard: number;
+  /** Seconds it burns on after the last word of it. */
+  holds: number;
   shut: number;
   /** Which way the nozzle looked, the newest first, and seconds since the newest. */
   looks: number[];
@@ -114,18 +116,19 @@ export class Flames {
   /** The last moment of the jet's bake. */
   private final = 0;
 
-  /** A jet burns out of the projector on this tile. */
-  burns(tile: number, from: Spot, angle: number, range: number): void {
+  /** A jet burns out of the projector on this tile, for so many seconds more unless it is called for again. */
+  burns(tile: number, from: Spot, angle: number, range: number, holds: number): void {
     const jet = this.burning.get(tile);
     if (jet && jet.shut < AGAIN) {
       if (jet.shut >= 0) jet.age = jet.last + jet.shut;
       jet.heard = 0;
+      jet.holds = holds;
       jet.shut = -1;
       return;
     }
     // The last of the fuel burns out while the new catches fire.
     if (jet) this.dying.push(jet);
-    this.burning.set(tile, { tile, x: from.x, y: from.y, long: range / MADE_FOR, age: 0, heard: 0, shut: -1, looks: Array<number>(LOOK.kept).fill(angle), since: 0, seed: this.seeds++, drops: 0, last: 0, ends: 0, ending: 0, glows: 0 });
+    this.burning.set(tile, { tile, x: from.x, y: from.y, long: range / MADE_FOR, age: 0, heard: 0, holds, shut: -1, looks: Array<number>(LOOK.kept).fill(angle), since: 0, seed: this.seeds++, drops: 0, last: 0, ends: 0, ending: 0, glows: 0 });
   }
 
   /** 0-1: how hot the air is where a jet burns. */
@@ -159,7 +162,7 @@ export class Flames {
       j.age += dt;
       j.heard += dt;
       if (j.shut >= 0) j.shut += dt;
-      else if (j.heard > FLAME.holds) {
+      else if (j.heard > j.holds) {
         j.shut = 0;
         j.last = j.age;
         if (j.ends === 0) j.ending = 0;

@@ -619,13 +619,19 @@ function fire(seed: number): boolean {
   let copy = loadWorld(saveWorld(world), version);
   const kills = new Set<string>();
   let hot = 0;
+  let rests = 0;
+  let scorched = 0;
   for (let i = 0; i < 180 * tickRate && !world.over; i++) {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = b.raid && !b.leverDown ? [{ type: 'lever.set', down: true }] : [];
     const mark = markBattle(b, world, battle.config);
+    const health = new Map(b.monsters.map((m) => [m.id, m.hp]));
     const { events } = battle.step(world, commands);
     battle.step(copy, commands);
     for (const e of events) if (e.type === 'monster.died') kills.add(e.weapon);
+    for (const e of events) if (e.type === 'flame' && e.last) rests++;
+    // Who loses health in a tick without a single shot or shell loses it to the burning.
+    if (!events.some((e) => e.type === 'shot' || e.type === 'shell.landed')) for (const m of b.monsters) if (m.hp < (health.get(m.id) ?? m.hp)) scorched++;
     hot = Math.max(hot, ...b.monsters.map((m) => m.heat));
     const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) {
@@ -642,8 +648,9 @@ function fire(seed: number): boolean {
     if (b.records.length > 0 && !b.raid) break;
   }
   const { burns, softens } = battle.config.battle.heat;
-  const met = kills.has(burns.weapon) && hot > softens.from;
-  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, kills by ${[...kills].sort().join(', ')}, game and loaded copy agree`);
+  // Burning is a trickle [director 2026-12-25] that need not kill anybody in these raids; that it can is tested in heat.test.ts.
+  const met = scorched > 0 && rests > 0 && hot > Math.max(softens.to, burns.from);
+  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, ${rests} rests, burning alone hurt in ${scorched} cases, kills by ${[...kills].sort().join(', ')}, game and loaded copy agree`);
   return met;
 }
 for (let i = 0; i < 3; i++) if (!fire(7000 + i * 7919)) failures++;

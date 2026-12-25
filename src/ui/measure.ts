@@ -168,7 +168,8 @@ export class Measure {
   }
 }
 
-function cardName(): string {
+/** The name of the graphics card, where the browser tells it. */
+export function cardName(): string {
   const gl = document.createElement('canvas').getContext('webgl2');
   if (!gl) return '-';
   const info = gl.getExtension('WEBGL_debug_renderer_info');
