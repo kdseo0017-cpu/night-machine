@@ -783,6 +783,17 @@ On a slow computer 6x fell to 3x although the rules took less than a fifth of th
 - **The first tick of a game** takes 20 to 60 ms, once: rooms and other maps are worked out before the engine has warmed up.
 - **The two worst causes after that:** (1) the tick of a raid's alarm, 12 to 25 ms: the ways over the whole map were worked out twice in that one tick, once for where the monsters start (`hullField`) and once for where they go (`refreshOutField`). *Mended:* the first search ends at the line they start from, and while every wall is whole the second takes over its result. The alarm took 10 to 24 ms and takes 7 to 10 on the same machine; 24 bot games end with the same hashes as before. (2) Not mended: otters looking for work, 5 to 12 ms: when several choose in the same tick, each goes through all tasks, stocks and distances (`decide`, `theTable`). This is the most frequent one, more than a quarter of the ticks above 5 ms; clearing away memory is behind another fifth.
 
+## How it ran, in the record file (2026-12-25)
+
+When the director says that it stutters, the file they send says why (ops). What stands in it is in docs/ARCHITECTURE.md at `tools/howitran.ts`. Chosen by Claude, all for testing:
+
+- **HR-R1 One number more than asked:** all our code together, with the panels and the sound. Without it a slow panel would look like the graphics card. And for the latest picture of each stretch what it took, so that a single hitch has a side too.
+- **HR-R2 The side:** our code is named when it fills half of the time between two pictures, and then the largest part of it; else the graphics card: known where the browser tells its time (one picture in 30 is asked about), and a guess with a question mark where it does not. "Far apart" = more than 25 ms on the average, or 100 ms once.
+- **HR-R3 The draw time can hold some of the card's:** a browser may let the page wait in a drawing call when the card is behind. "Our drawing code" with few draw calls is therefore a doubtful verdict.
+- **HR-R4 In memory only,** and written into a record file (ops): the saves do not carry it, so a file tells of the game since the page was opened or a save was loaded. The last 20 stretches stay whole; among the older ones neighbours that ran alike are joined, so that a bad half minute keeps its line. No more than 240 lines.
+- **HR-R5 Not counted:** the title page, the speed measurement, a record being watched, and time in which the page was out of sight.
+- **HR-R6 The test builds always keep it.** Only a release build asks for the developer mode, which today is `#dev` behind the address; the option in the menu is still to come.
+
 ## Power while placing and in a raid (2026-12-25)
 
 The director built turrets that could not fire and did not notice, and asked for a warning without words or numbers. With a turret in hand the turrets that would fire there light up, those left without power get a red light, and the bar beside the pointer shows it. In a raid with the lever down a slim bar at the lever shows the same of what really happens. This takes the place of "standby power is shown only while a turret is being placed" of 2026-12-23.

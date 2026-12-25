@@ -19,6 +19,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCENES = {
   first: 'day 1, benches, 60 plans and too few goods for them',
   grown: 'day 18, four modules, at rest',
+  busy: 'day 18, four modules, eight otters at work, 30 plans, many half supplied',
   dark: 'day 20, four modules, on the move in the dark',
   raid40: 'raid of 40',
   raid200: 'raid of 200',
