@@ -9,6 +9,7 @@
 import type { BattleConfig, DeckObjectDef, GameConfig, TerrainDef } from '../../config';
 import { blocksSight } from '../map/tiles';
 import type { MapState, TileIndex } from '../map/types';
+import { STRAIGHT_STEP } from '../pathfinding/types';
 import { eachBunkerTile } from './bunker';
 import { NO_BREAKING, computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
@@ -77,10 +78,11 @@ export interface BattleDerived {
   /** What was worked out about the ground so far; it never changes (./terrain.ts). */
   known: Known;
   outerPlaces: OuterPlace[];
+  placeBy: Map<string, OuterPlace>;
   placesAt: Map<TileIndex, OuterPlace[]>;
   fansAt: Map<TileIndex, OuterPlace[]>;
   /** Walking costs on the ground around places that monsters have drawn (gate.ts), until that ground changes. */
-  around: Map<TileIndex, ReadonlyMap<TileIndex, number>>;
+  around: Map<TileIndex, Near>;
   /** Id of the monster standing on (or having reserved) a tile, or -1. */
   standing: Int32Array;
   stood: TileIndex[];
@@ -265,6 +267,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     counts: null,
     known: nothingKnown(),
     outerPlaces: [],
+    placeBy: new Map(),
     placesAt: new Map(),
     fansAt: new Map(),
     around: new Map(),
@@ -317,6 +320,7 @@ function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
 /** Where walls can be struck from: outside the hull, and around every wall on the open part. */
 function layPlaces(d: BattleDerived, map: MapState, b: BattleState, config: GameConfig): void {
   d.outerPlaces = [];
+  d.placeBy.clear();
   d.placesAt.clear();
   d.fansAt.clear();
   d.around.clear();
@@ -328,6 +332,7 @@ function layPlaces(d: BattleDerived, map: MapState, b: BattleState, config: Game
       if (outWalk[tile] !== 1) continue;
       const place: OuterPlace = { id: placeId(tile, t), tile, wall: t, fan: crowdTiles(config.battle.push.rows, tile, t, width, (x) => outWalk[x] === 1) };
       d.outerPlaces.push(place);
+      d.placeBy.set(place.id, place);
       push(d.placesAt, tile, place);
       for (const f of place.fan) push(d.fansAt, f, place);
     }
@@ -575,13 +580,40 @@ export function hullField(d: BattleDerived, upTo: number): FlowField {
   return d.hull;
 }
 
-/** Walking costs to a tile over outside ground, no further than `upTo`: always asked for with the same one. */
-export function around(d: BattleDerived, tile: TileIndex, upTo: number): ReadonlyMap<TileIndex, number> {
+/** Walking costs to one tile, in a rectangle of the map that holds all that are known. */
+export interface Near {
+  /** None dearer than this is known. */
+  upTo: number;
+  box: Box;
+  /** Row by row, -1 = not known. */
+  costs: Int32Array;
+}
+
+/** What it costs from a tile, or -1. */
+export function nearCost({ box, costs }: Near, width: number, tile: TileIndex): number {
+  const [x, y] = [(tile % width) - box.x, Math.floor(tile / width) - box.y];
+  return x < 0 || y < 0 || x >= box.w || y >= box.h ? -1 : (costs[y * box.w + x] as number);
+}
+
+/**
+ * Walking costs to a tile over outside ground, for whoever stands on `from`, but none above `most`: all that are lower than
+ * its own are there. Worked out as far as it probably takes (`guess`), and all the way only when that was not enough.
+ */
+export function around(d: BattleDerived, tile: TileIndex, from: TileIndex, guess: number, most: number): Near {
+  const { width, scratch: f } = d;
   let known = d.around.get(tile);
-  if (!known) {
-    const f = d.scratch;
+  while (!known || (known.upTo < most && nearCost(known, width, from) < 0)) {
+    const upTo = known && known.upTo >= guess ? most : Math.min(guess, most);
     computeField(f, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: [tile], needs: null, upTo });
-    known = new Map(f.touched.filter((t) => f.settled[t] === f.version && (f.cost[t] as number) <= upTo).map((t) => [t, f.cost[t] as number]));
+    const far = Math.floor(upTo / STRAIGHT_STEP);
+    const [cx, cy] = [tile % width, Math.floor(tile / width)];
+    const box = { x: cx - far, y: cy - far, w: 2 * far + 1, h: 2 * far + 1 };
+    const costs = new Int32Array(box.w * box.h).fill(-1);
+    for (const t of f.touched) {
+      const cost = f.cost[t] as number;
+      if (cost <= upTo && f.settled[t] === f.version) costs[(Math.floor(t / width) - box.y) * box.w + (t % width) - box.x] = cost;
+    }
+    known = { upTo, box, costs };
     d.around.set(tile, known);
   }
   return known;

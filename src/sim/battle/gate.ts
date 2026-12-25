@@ -7,7 +7,7 @@
 import type { TileIndex } from '../map/types';
 import { DIAGONAL_STEP, STRAIGHT_STEP } from '../pathfinding/types';
 import { at, type Battle, type Board } from './battle';
-import { FOUR, around, objectDef, placeId, type OuterPlace } from './derive';
+import { FOUR, around, nearCost, objectDef, placeId, type OuterPlace } from './derive';
 import { stepOffsets, type StepOffset } from './field';
 import { sideOf } from './raid';
 import { stepOf } from './raise';
@@ -15,6 +15,9 @@ import type { Monster } from './types';
 
 /** `Monster.aim` once it has drawn and has no use for the place any more: from then on it takes the nearest one with room. */
 export const DRAWN = '-';
+
+/** What the way to a place may cost more than over open ground before all the ground around it is looked at. */
+const SLACK = 4 * STRAIGHT_STEP;
 
 const at2 = (t: TileIndex, width: number): readonly [number, number] => [t % width, Math.floor(t / width)];
 
@@ -26,15 +29,15 @@ function apart(a: TileIndex, b: TileIndex, width: number): number {
   return (far - near) * STRAIGHT_STEP + near * DIAGONAL_STEP;
 }
 
-export const outerPlace = (g: Board, id: string): OuterPlace | undefined => g.d.outerPlaces.find((p) => p.id === id);
+export const outerPlace = (g: Board, id: string): OuterPlace | undefined => g.d.placeBy.get(id);
 
-/** The places on the same straight stretch of hull, up to `most` tiles to each side, in their order. */
-function stretch(g: Board, from: OuterPlace, most: number): OuterPlace[] {
+/** The places on the same straight stretch of hull, in their order. */
+function stretch(g: Board, from: OuterPlace): OuterPlace[] {
   const { width } = g.d;
   const along = Math.abs(from.tile - from.wall) === 1 ? width : 1;
   const out = [from];
   for (const way of [-along, along]) {
-    for (let k = 1; k <= most; k++) {
+    for (let k = 1; ; k++) {
       const next = outerPlace(g, placeId(from.tile + k * way, from.wall + k * way));
       if (!next) break;
       if (way < 0) out.unshift(next);
@@ -102,23 +105,38 @@ export function drawPlace(g: Battle, m: Monster): string {
   const side = g.b.raid ? sideOf(g.b.raid) : -1;
   const [dx, dy] = FOUR.find(([dirX, dirY]) => sideOf({ dirX, dirY }) === side) ?? [0, 0];
   if (arrival.tile - arrival.wall !== dy * g.d.width + dx) return DRAWN;
-  const places = stretch(g, arrival, window);
-  const tickets = ticketsOf(g, places, stretch(g, arrival, Infinity));
+  const whole = stretch(g, arrival);
+  const middle = whole.indexOf(arrival);
+  const places = whole.slice(Math.max(0, middle - window), middle + window + 1);
+  const tickets = ticketsOf(g, places, whole);
   let left = g.ctx.rng('gate').range(0, tickets.reduce((n, x) => n + x, 0));
   const i = tickets.findIndex((n) => (left -= n) < 0);
   return (places[i] ?? arrival).id;
 }
 
+/**
+ * What a wall or door has left and what it has when it is whole, as those outside find it: a door of the hull is weaker than
+ * its wall, by the damage it takes (`strikeWall` in ./monsters.ts), so this is less than what stands in the tables.
+ */
+export function strengthOf(g: Board, tile: TileIndex): { left: number; whole: number } {
+  const base = g.map.base[String(tile)];
+  const hp = base && !base.wrecked ? (g.cfg.structures[base.def]?.hp ?? 0) : 0;
+  const hull = g.d.outer[tile] === 1 || g.d.inside[tile] !== 1;
+  const share = hull && g.config.buildings[base?.def ?? '']?.door ? g.cfg.gate.doorHealth : 1;
+  const whole = Math.round(hp * share);
+  return { left: Math.min(whole, Math.ceil((hp - (g.b.damage[String(tile)] ?? 0)) * share)), whole };
+}
+
 /** The next step on the shortest way to a place, or null when there is none close by. */
 export function stepTo(g: Battle, tile: TileIndex, goal: TileIndex): StepOffset | null {
   const { window, nearTiles } = g.cfg.gate;
-  const costs = around(g.d, goal, (nearTiles + window + 4) * DIAGONAL_STEP);
+  const near = around(g.d, goal, tile, apart(tile, goal, g.d.width) + SLACK, (nearTiles + window + 4) * DIAGONAL_STEP);
   const { outWalk, width } = g.d;
-  let best = costs.get(tile) ?? -1;
+  let best = nearCost(near, width, tile);
   let steps: StepOffset[] = [];
   for (const s of stepOffsets(width)) {
-    const there = costs.get(tile + s.offset);
-    if (there === undefined || there + s.cost > best) continue;
+    const there = nearCost(near, width, tile + s.offset);
+    if (there < 0 || there + s.cost > best) continue;
     if (s.dx !== 0 && s.dy !== 0 && (outWalk[tile + s.dx] !== 1 || outWalk[tile + s.offset - s.dx] !== 1)) continue;
     if (there + s.cost < best) [best, steps] = [there + s.cost, []];
     steps.push(s);

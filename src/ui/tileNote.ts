@@ -2,6 +2,7 @@
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { readFuel } from '../sim/battle/devices';
+import { strengthOf } from '../sim/battle/gate';
 import { volumeOf } from '../sim/battle/goods';
 import { hungBefore } from '../sim/battle/rig';
 import type { Controls } from './controls';
@@ -42,7 +43,8 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
     const about = crop && grown ? `<b>${escape(t(`thing.${crop.def}`))}</b><div>${escape(!crop.sown ? t('crop.bare') : crop.grown >= grown.hours ? t('crop.ripe', { n: grown.yield }) : t('crop.grows', { n: Math.ceil(grown.hours - crop.grown) }))}</div>` : '';
     return about + (goods ? `<b>${escape(t('thing.floor'))}</b>${escape(goods)}` : '');
   }
-  const hp = base && !base.wrecked ? (cfg.structures[base.def]?.hp ?? 0) : object ? objectDef(cfg, object).hp : 0;
+  const hp = object ? objectDef(cfg, object).hp : 0;
+  const { left, whole } = base && !base.wrecked ? strengthOf(board, hover) : { left: Math.ceil(hp - (b.damage[key] ?? 0)), whole: hp };
   const lines: string[] = [];
   if (base?.wrecked || mount?.wrecked) lines.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
   if (mount && (b.aiming[key]?.onSince ?? 0) < 0) lines.push(whyOff(session, board, mount.def));
@@ -50,7 +52,7 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
   if (object && objectDef(cfg, object).rackVolume > 0) lines.push(`<div>${escape(goods || t('rack.empty'))}</div><span class="dim">${escape(t('rack.click'))}</span>`);
   if (object && objectDef(cfg, object).tankVolume > 0) lines.push(`<div>${volumeOf(cfg, object.holds)} / ${objectDef(cfg, object).tankVolume}</div>`);
   if (object && objectDef(cfg, object).fuelStore) lines.push(`<div>${escape(t('fuel.hours', { n: Math.floor(readFuel(board).store) }))}</div>`);
-  if (hp > 0) lines.push(`<span class="dim">${Math.ceil(hp - (b.damage[key] ?? 0))} / ${hp}</span>`);
+  if (whole > 0) lines.push(`<span class="dim">${left} / ${whole}</span>`);
   return `<b>${escape(names.join(' · '))}</b>${lines.join('')}`;
 }
 
