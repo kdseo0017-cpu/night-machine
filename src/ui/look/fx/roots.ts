@@ -91,7 +91,7 @@ export class Roots {
           float f = q.z * vHow.x, show = f * f / (f + 0.35), h = clamp(f * 0.42, 0.0, 1.0) * (1.0 - smoothstep(0.15, 1.3, along) * 0.55);
           vec3 fire = mix(vec3(1.0, 0.27, 0.13), mix(vec3(1.0, 0.45, 0.2), vec3(1.0, 0.62, 0.27), smoothstep(0.25, 0.7, h)), smoothstep(0.02, 0.35, h)) * min(show * 1.15, 2.1);
           float a = q.y * vHow.y;
-          vec3 own = mix(vec3(1.0, 0.74, 0.46), vec3(1.0, 0.47, 0.27), smoothstep(0.1, 1.1, along)) * q.w * 5.5 * vHow.x;
+          vec3 own = mix(vec3(1.0, 0.76, 0.5), vec3(1.0, 0.68, 0.48), smoothstep(0.1, 1.1, along)) * q.w * 4.6 * vHow.x;
           vec3 c = vec3(0.66, 0.65, 0.63) * (vSky * (0.35 * q.y + 0.65 * q.x) + own * q.y) * vHow.y;
           float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(vP.xz));
           c = mix(c, uEatCol * a, eaten * 0.85);

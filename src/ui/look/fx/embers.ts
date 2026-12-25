@@ -222,8 +222,8 @@ export class Veils {
           vec3 L = uAmbient * 0.34 + uSunCol * 0.24;
           for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uGlowN) break; float d = max(distance(uFlashPos[i].xyz, p), 0.8); L += uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w) * 0.9; }
           // the lump lights the smoke it has just left
-          vLight = L + vec3(1.0, 0.83, 0.58) * (iFrom.w < iWay.w ? 0.15 + 0.3 * iHow.x / (0.35 + near * near) : 0.15 * exp(-(iFrom.w - iWay.w) * 1.4));
-          float a = exp(-since / 1.9) * smoothstep(0.0, 0.03, since) * smoothstep(0.0, 0.08, position.x) * (0.3 + 0.7 / (1.0 + 5.0 * grown));
+          vLight = L + vec3(1.0, 0.83, 0.58) * (iFrom.w < iWay.w ? 0.13 + 0.17 * iHow.x / (0.3 + near * near) : 0.15 * exp(-(iFrom.w - iWay.w) * 1.4));
+          float a = exp(-since / 1.9) * smoothstep(0.0, 0.03, since) * smoothstep(0.0, 0.5, position.x) * (0.3 + 0.7 / (1.0 + 5.0 * grown));
           vSmoke = vec4(a, grown, iHow.y, since);
           gl_Position = iFrom.w - iWay.w > 8.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
@@ -236,7 +236,7 @@ export class Veils {
         void main() {
           vec2 p = vUv * vec2(1.0, 0.9 + vSmoke.y);
           float n = n2(p * vec2(1.1, 1.7) + vec2(0.0, vSmoke.w * 0.3)) * 0.6 + n2(p * vec2(3.1, 3.9)) * 0.4;
-          float body = 1.0 - vUv.y * vUv.y, d = body - (1.0 - n) * (0.25 + 0.95 * vSmoke.y);
+          float body = 1.0 - vUv.y * vUv.y, d = body - (1.0 - n) * (0.7 + 0.6 * vSmoke.y);
           float a = smoothstep(0.0, 0.7, d) * vSmoke.x * 0.8 * smoothstep(-0.05, 0.3, nmBeside(vAt));
           float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(vAt));
           a *= 1.0 - 0.8 * eaten;

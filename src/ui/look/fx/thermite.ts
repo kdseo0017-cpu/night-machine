@@ -17,6 +17,7 @@ import { buildModel, litRig } from '../stamp';
 import type { Strokes } from '../strokes';
 import { C } from '../tiers';
 import { Embers, fallen, landing, Veils, type Fall, type V3 } from './embers';
+import { SHAPE } from '../gl/sprites';
 import { Lamps, SHADE } from './lamps';
 import { Plumes, type Plume, type PlumeLook } from './plumes';
 import type { Post } from './rockets';
@@ -43,13 +44,17 @@ const COURSE = {
   /** Seconds they burn. */
   burns: [5.6, 7.6] as const,
 };
+/** Tiles in front of the gun: nothing burning falls nearer than this, nor crosses the base on its way. */
+const CLEAR = { lands: 2.6, starts: 2 };
 /** The one colour of its light. */
 const PALE = C('#ffefd0');
 /** What is left of the propellant's fire in its gas. */
 const GASLIGHT = C('#e9e2d6');
 const LIGHT = { lump: 1.7, lies: 0.8, near: 2.6, far: 6.2 };
-/** Degrees: what a lump gives to the shell it clings to in a second, what the ground gives, what is lost again, and where it ends: for a heavy shell, and for the others,
- * who would burn away from 600 on. */
+/**
+ * Degrees: what a lump gives to the shell it clings to in a second, what the ground gives, what is lost again, and where
+ * it ends: for a heavy shell, and for the others, who would burn away from 600 on.
+ */
 const WARMS = { clings: 330, ground: 230, cools: 26, most: 930, light: 585 };
 /** Cold gas: at the mouth, and where the canister comes apart. */
 const GAS: PlumeLook = { ignite: 0, burn: [0, 0.01], thin: [0.7, 2.5], fire: 0, toe: [1, 1], inner: 0, calm: { fire: 0, shift: 0 }, soot: [0.5, 0.49, 0.47], pale: [0.52, 0.51, 0.49] };
@@ -68,6 +73,7 @@ interface Gun extends Post {
   target: { x: number; y: number };
 }
 interface Round {
+  gun: Post;
   way: Way;
   age: number;
   angle: number;
@@ -225,7 +231,7 @@ export class Thermite implements Guest {
     const fy = Math.sin(from.angle);
     let best = { x: from.x + fx * 9, y: from.y + fy * 9 };
     let most = 0;
-    for (let ahead = 6.2; ahead <= 11; ahead += 0.8) for (let side = -4; side <= 4; side += 1) {
+    for (let ahead = 7; ahead <= 11.8; ahead += 0.8) for (let side = -4; side <= 4; side += 1) {
       const x = from.x + fx * ahead - fy * side;
       const y = from.y + fy * ahead + fx * side;
       let n = -Math.abs(side) * 0.5;
@@ -252,7 +258,7 @@ export class Thermite implements Guest {
     const from = reach(TUBE.mouth);
     const { x, y } = g.target;
     const to: P3 = [x - c * COURSE.short - Math.cos(WIND.angle) * COURSE.upwind, GROUND_Y + COURSE.high, y - s * COURSE.short - Math.sin(WIND.angle) * COURSE.upwind];
-    this.rounds.push({ way: { a: from, b: reach(TUBE.mouth + 5), c: [to[0] - c * 2.6, to[1] + 0.9, to[2] - s * 2.6], d: to, seconds: COURSE.flight, ease: 0.9 }, age: 0, angle, seed: this.seeds++ });
+    this.rounds.push({ gun: g, way: { a: from, b: reach(TUBE.mouth + 5), c: [to[0] - c * 2.6, to[1] + 0.9, to[2] - s * 2.6], d: to, seconds: COURSE.flight, ease: 0.9 }, age: 0, angle, seed: this.seeds++ });
     this.stage.jolt.hit(0.11, -c, -s);
     this.harm.play('throw', g);
     // Two or three sparks, no flame.
@@ -267,10 +273,13 @@ export class Thermite implements Guest {
     const c = Math.cos(r.angle);
     const s = Math.sin(r.angle);
     const at = { x: bx + c * COURSE.short + Math.cos(WIND.angle) * COURSE.upwind, y: bz + s * COURSE.short + Math.sin(WIND.angle) * COURSE.upwind };
-    for (let i = 0; i < 44; i++) {
-      const a = this.chance() * TAU;
-      const v = 3 + 9 * this.chance();
-      this.embers.add(this.now, bx, by, bz, Math.cos(a) * v + c * 3, (this.chance() - 0.4) * 8, Math.sin(a) * v + s * 3, 0.18 + 0.3 * this.chance(), 1, 0.02, 0);
+    // It tears along its seams: a few ragged sheaves out of its two ends, not a ball.
+    for (let i = 0; i < 90; i++) {
+      const sheaf = i % 5;
+      const a = r.angle + (sheaf < 3 ? 0 : Math.PI) + (hash2(sheaf, r.seed, 21) - 0.5) * 2.2 + (this.chance() - 0.5) * (0.35 + 0.9 * this.chance() ** 2);
+      const v = (1 + 13 * this.chance() ** 1.7) * (0.5 + 0.7 * hash2(sheaf, r.seed, 22));
+      const off = (this.chance() - 0.5) * 0.7;
+      this.embers.add(this.now - 0.05 * this.chance(), bx + c * off, by, bz + s * off, Math.cos(a) * v + c * 2, (this.chance() - 0.45) * 7, Math.sin(a) * v + s * 2, 0.08 + 0.34 * this.chance() ** 1.6, 0.6 + 0.4 * this.chance(), 0.006 + 0.016 * this.chance() ** 2, 0);
     }
     // Whoever will stand under it; the heavy shells first.
     const under = [...show.monsters].map(([id, m]) => ({ id, m, w: this.was.get(id) })).filter(({ m }) => Math.hypot((m.x - at.x) / COURSE.spread[0], (m.y - at.y) / COURSE.spread[1]) < 1.05);
@@ -295,9 +304,16 @@ export class Thermite implements Guest {
         off[0] = victim.m.x + (victim.w?.vx ?? 0) * (falls + free) + (this.chance() - 0.5) * 0.4 - at.x;
         off[1] = victim.m.y + (victim.w?.vy ?? 0) * (falls + free) + (this.chance() - 0.5) * 0.4 - at.y;
       }
-      const to = [at.x + off[0], at.y + off[1]] as const;
+      // Nothing that burns may come down on the base, or cross it.
+      const ahead = (x: number, y: number): number => (x - r.gun.x) * Math.cos(r.gun.angle) + (y - r.gun.y) * Math.sin(r.gun.angle);
+      const clear = (x: number, y: number, least: number): [number, number] => {
+        const short = Math.max(0, least + 0.8 * this.chance() - ahead(x, y));
+        return [x + Math.cos(r.gun.angle) * short, y + Math.sin(r.gun.angle) * short];
+      };
+      const to = clear(at.x + off[0], at.y + off[1], CLEAR.lands);
       // Each starts where its place in the rain is: so all of them come down on one slant, though never quite.
-      const from: V3 = [bx + off[0] * 0.62 + c * free * 4, high, bz + off[1] * 0.62 + s * free * 4];
+      const [fx, fz] = clear(bx + off[0] * 0.62 + c * free * 4, bz + off[1] * 0.62 + s * free * 4, CLEAR.starts);
+      const from: V3 = [fx, high, fz];
       const e = (1 - Math.exp(-LUMP.drag * falls)) / LUMP.drag;
       const v: V3 = [(to[0] - from[0] - wind[0] * (falls - e)) / e, vy, (to[1] - from[2] - wind[1] * (falls - e)) / e];
       this.lumps.push({ from, v, age: -free, falls, size, seed: this.chance(), burns: COURSE.burns[0] + (COURSE.burns[1] - COURSE.burns[0]) * this.chance(), at: [0, 0, 0], on: -1, down: false, owed: 0 });
@@ -503,10 +519,10 @@ export class Thermite implements Guest {
       const high = y - GROUND_Y;
       this.lamps.put({ x, y, z, k: LIGHT.lump * size * burning * (1 - 0.62 * smoothstep(1.5, 7, high)), reach: Math.min(LIGHT.far, LIGHT.near + high * 0.55), pool: 0, heat: 0, seed: l.seed, soaked: 0 });
       // The head, and the light it drags: hard and thin, no halo.
-      const t = [-0.012, 0.03, 0.11].map((k) => fallen([0, 0, 0], l.from, l.v, wind, LUMP, Math.max(0, l.age - k)));
+      const t = [-0.012, 0, 0.022, 0.1].map((k) => fallen([0, 0, 0], l.from, l.v, wind, LUMP, Math.max(0, l.age - k)));
       const near = (0.62 + 0.48 * size) * (1 + 0.035 * high);
-      s.streak(...(t[1] as V3), ...(t[0] as V3), 0.17 * near, 4.4, 2.8, 1.25);
-      s.streak(...(t[2] as V3), ...(t[1] as V3), 0.1 * near, 1.7, 1, 0.38);
+      s.streak(...(t[2] as V3), ...(t[0] as V3), 0.125 * near, 5.2, 3.3, 1.45, SHAPE.disc);
+      s.streak(...(t[3] as V3), ...(t[1] as V3), 0.075 * near, 2.6, 1.55, 0.6);
       return;
     }
     const since = l.age - l.falls;

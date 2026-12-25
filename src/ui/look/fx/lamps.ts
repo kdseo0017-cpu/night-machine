@@ -145,13 +145,15 @@ export class Lamps {
           if (vPool.x > 0.0 && beside > -0.02) {
             vec2 q = P.xz - L.xz; float s = vHow.y * 91.0, r = length(q);
             // where it ran: along the low places, in tongues, with drops around it
-            float edge = vPool.x * (0.55 + 0.95 * n2(normalize(q + 1e-5) * 1.9 + s)) * (0.85 + 0.3 * n2(q * 14.0 + s));
+            vec2 bent = q + (vec2(n2(q * 7.0 + s), n2(q * 7.0 - s + 9.0)) - 0.5) * vPool.x * 1.5 + (vec2(n2(q * 19.0 + s), n2(q * 19.0 - s + 9.0)) - 0.5) * vPool.x * 0.35;
+            r = length(bent * vec2(0.85, 1.12)); float edge = vPool.x * 0.98;
             float in1 = 1.0 - smoothstep(0.55, 1.0, r / edge);
             float skin = n2(q * 21.0 + s + 3.0) * 0.6 + n2(q * 47.0 - s) * 0.4;
             float low = 1.0 - smoothstep(0.1, 0.3, high) * step(vHow.z, 0.0);
             // the middle stays hot the longest; the skin tears into dark crust while it cools
             float heat = vPool.y * (0.62 + 0.55 * in1) - (1.0 - in1) * 0.3 - (1.0 - vPool.y) * 0.75 * skin;
-            float drops = step(0.86, h2(floor(q * 13.0) + s)) * (1.0 - smoothstep(1.2, 3.1, r / vPool.x)) * step(length(fract(q * 13.0) - 0.5), 0.27);
+            vec2 cell = floor(q * 9.0); float one = h2(cell + s);
+            float drops = step(0.74, one) * (1.0 - smoothstep(1.2, 3.1, r / vPool.x)) * step(length(fract(q * 9.0) - 0.25 - 0.5 * vec2(h2(cell - s), h2(cell + s + 7.0))), 0.04 + 0.6 * (one - 0.74));
             c = c * (1.0 - 0.5 * in1 * low) + iron(heat) * in1 * low + iron(vPool.y * 0.66 - 0.12) * drops * low * 0.8;
           }
           if (vHow.z > 0.0 && beside > 0.0) {
