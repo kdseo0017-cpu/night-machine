@@ -1,6 +1,9 @@
 /**
  * Determinism check (CI gate).
- *   node dist/tools/determinism.mjs [seeds=8] [ticks=5400]
+ *   node dist/tools/determinism.mjs [seeds=8] [ticks=5400] [--jobs=all cores] [--share=2/5] [--gather=dir]
+ * Its parts depend on nothing but their seed, so each runs in a process of its own, side by side; what they say is
+ * printed in a fixed order. Several machines take a --share each, leave what their runs met in dist/determinism, and
+ * --gather asks of all shares together what is asked of the whole: that everything was met and every button pressed.
  * For each seed: runs the same scripted command sequence twice and compares world hashes, then
  * checks that saving mid-run and loading again continues to the same hash, and that a recorded
  * command log replays to the same hash. Every step of every run is also checked against the engine
@@ -20,6 +23,11 @@
  * the shockwave launcher is fired and loaded again in one raid after the other.
  * Exits 1 on any mismatch or broken invariant.
  */
+import { fork } from 'node:child_process';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { battleConfig, defaultConfig, START_CONFIGS, type GameConfig } from '../src/config';
 import { Recorder, checkClockOrder, checkClockStep, hashWorld, loadWorld, replay, saveWorld } from '../src/core';
 import type { World } from '../src/core';
@@ -42,8 +50,10 @@ import type { BattleState } from '../src/sim/battle/types';
 import type { GameCommand } from '../src/sim/types';
 import { monkey, PRESSED } from './bots/monkey';
 
-const seeds = Number(process.argv[2] ?? 8);
-const ticks = Number(process.argv[3] ?? 5400);
+const given = process.argv.slice(2).filter((x) => !x.startsWith('--'));
+const option = (name: string): string | undefined => process.argv.find((x) => x.startsWith(`--${name}=`))?.slice(name.length + 3);
+const seeds = Number(given[0] ?? 8);
+const ticks = Number(given[1] ?? 5400);
 const sim = createGameSim();
 const cfg = defaultConfig;
 
@@ -178,8 +188,7 @@ function runTo(world: World, seed: number, until: number): World {
   return world;
 }
 
-for (let i = 0; i < seeds; i++) {
-  const seed = 1000 + i * 7919;
+function engine(seed: number): boolean {
   const a = hashWorld(runTo(sim.createWorld(seed), seed, ticks));
   const b = hashWorld(runTo(sim.createWorld(seed), seed, ticks));
 
@@ -193,8 +202,8 @@ for (let i = 0; i < seeds; i++) {
   const d = hashWorld(replay(sim, rec.log));
 
   const ok = a === b && a === c && a === d;
-  if (!ok) failures++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} seed ${seed}: run ${a} rerun ${b} save/load ${c} replay ${d}`);
+  return ok;
 }
 
 // ---- the battle
@@ -313,21 +322,28 @@ function pausing(battle: Sim, seed: number, until: number): [string, string] {
   return [hashWorld(world), hashWorld(replay(battle, rec.log))];
 }
 
-for (let i = 0; i < battleSeeds; i++) {
+/** The game of the monkey: odd ones start rich. Four runs of the same orders, which have to end in one world. */
+const played = (i: number): Part[] => {
   const seed = 2000 + i * 7919;
   const battle = createGameSim(QUICK[i % 2] as GameConfig);
-  const { version } = battle.config;
-  const a = hashWorld(battleTo(battle, battle.createWorld(seed), seed, battleTicks));
-  const b = hashWorld(battleTo(battle, battle.createWorld(seed), seed, battleTicks));
-  // Saved and loaded every few seconds, so that a load falls into every kind of moment.
-  let loaded = battle.createWorld(seed);
-  for (let t = 450; t < battleTicks + 450; t += 450) loaded = loadWorld(saveWorld(battleTo(battle, loaded, seed, Math.min(t, battleTicks))), version);
-  const c = hashWorld(loaded);
-  // Recorded by a player who pauses for every order.
-  const [d, e] = pausing(battle, seed, battleTicks);
-  const ok = [b, c, d, e].every((x) => x === a);
-  if (!ok) failures++;
+  const run = (): string[] => [hashWorld(battleTo(battle, battle.createWorld(seed), seed, battleTicks))];
+  return [
+    run,
+    run,
+    // Saved and loaded every few seconds, so that a load falls into every kind of moment.
+    () => {
+      let loaded = battle.createWorld(seed);
+      for (let t = 450; t < battleTicks + 450; t += 450) loaded = loadWorld(saveWorld(battleTo(battle, loaded, seed, Math.min(t, battleTicks))), battle.config.version);
+      return [hashWorld(loaded)];
+    },
+    // Recorded by a player who pauses for every order.
+    () => pausing(battle, seed, battleTicks),
+  ];
+};
+function sameEnd(seed: number, [a, b, c, d, e]: string[]): boolean {
+  const ok = a !== undefined && [b, c, d, e].every((x) => x === a);
   console.log(`${ok ? 'ok  ' : 'FAIL'} battle seed ${seed}: run ${a} rerun ${b} save/load ${c} orders in a pause ${d} replay ${e}`);
+  return ok;
 }
 /**
  * A save in the middle of a day, with racks holding several kinds of goods and then told not to take these any more. The game goes on
@@ -360,7 +376,6 @@ function mixedRacks(seed: number): boolean {
   console.log(`ok   mixed racks, seed ${seed}: game and loaded copy agree for 90 s`);
   return true;
 }
-for (let i = 0; i < battleSeeds; i++) if (!mixedRacks(3000 + i * 7919)) failures++;
 
 /**
  * A base that grows, planned, paid for and done for certain: the generator raised to its next tier, a third module, and
@@ -452,7 +467,6 @@ function growing(seed: number): boolean {
   }
   return fail('never done');
 }
-for (let i = 0; i < 2; i++) if (!growing(4000 + i * 7919)) failures++;
 
 /**
  * A great lode beside the machine, marked as a whole and dug out to the last piece: the runs above are nowhere near one.
@@ -501,7 +515,6 @@ function mined(seed: number): boolean {
   }
   return fail(`${leftInLode(numbers, world.state.battle as BattleState, lode)} pieces are still in it`);
 }
-for (let i = 0; i < 2; i++) if (!mined(5000 + i * 7919)) failures++;
 
 /** One that is down and carried to a bed on order until it is up again: in the runs above whoever falls in a raid seldom gets up. */
 function rescued(seed: number): boolean {
@@ -529,7 +542,6 @@ function rescued(seed: number): boolean {
   console.log(`FAIL a rescue, seed ${seed}: the loaded game goes its own way, or nobody got up`);
   return false;
 }
-for (let i = 0; i < 2; i++) if (!rescued(5000 + i * 7919)) failures++;
 
 /**
  * From a workbench and a research bench to a turret, a mortar and a flame turret on the wall and a machine that drives on refined fuel: what the runs above are too rough and
@@ -610,7 +622,6 @@ function growth(seed: number): boolean {
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
 }
-for (let i = 0; i < 2; i++) if (!growth(6000 + i * 7919)) failures++;
 
 /**
  * The big raid of the third start against flame turrets: shells, heat and fire, saved and loaded every second. Now and then the
@@ -674,7 +685,6 @@ function fire(seed: number): boolean {
   console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, ${rests} rests, ${sent} orders by hand, burning alone hurt in ${scorched} cases, kills by ${[...kills].sort().join(', ')}, game and loaded copy agree`);
   return met;
 }
-for (let i = 0; i < 3; i++) if (!fire(7000 + i * 7919)) failures++;
 
 /**
  * The walls and the launcher, for certain: standing walls are drawn over with better ones, charges go to the rack, and in
@@ -761,7 +771,6 @@ function defence(seed: number): boolean {
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
 }
-for (let i = 0; i < 2; i++) if (!defence(8000 + i * 7919)) failures++;
 
 /**
  * Potatoes under lamps that go off and on, luxury meals from a kitchen, and otters that look for them. Beside it the random
@@ -823,7 +832,6 @@ function feast(seed: number): boolean {
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
 }
-for (let i = 0; i < 2; i++) if (!feast(8000 + i * 7919)) failures++;
 
 /** A sick room is built, and all go through it: one on rest cure, one that collapsed and is carried there. Saved and loaded every second. */
 function ward(seed: number): boolean {
@@ -883,7 +891,6 @@ function ward(seed: number): boolean {
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}, or somebody never got well`);
 }
-for (let i = 0; i < 2; i++) if (!ward(9000 + i * 7919)) failures++;
 
 /**
  * Plans that wait for each other (docs/design/work-goods-building.md, 8.22): walls and turrets in one breath, things that take
@@ -967,19 +974,144 @@ function waiting(seed: number): boolean {
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
 }
-for (let i = 0; i < 2; i++) if (!waiting(10000 + i * 7919)) failures++;
 
-console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
-const unseen = Object.entries(seen).flatMap(([what, was]) => (was ? [] : [what]));
-const unpressed = PRESSED.filter((type) => !accepted.has(type));
-if (unseen.length + unpressed.length > 0) {
-  failures++;
-  console.log(`FAIL the battle runs never went through: ${[...unseen, ...unpressed].join(', ')}`);
+// ---- all of it, side by side
+
+/** What stands behind one or two lines of the result. `takes`: seconds on one core, for sharing it out: the longest begin first. */
+interface Check {
+  name: string;
+  takes: number;
+  parts: Part[];
+  /** Compares what the parts gave, when they are only one check together. */
+  end?: (hashes: string[]) => boolean;
+}
+/** Runs by itself, in any process. Says whether all was well, or gives hashes to compare. */
+type Part = () => boolean | string[];
+/** What a process tells of a part, apart from what it prints. */
+interface Told {
+  failures: number;
+  hashes: string[];
+  accepted: string[];
+  seen: string[];
 }
 
-console.log(
-  failures === 0
-    ? `determinism: all ${seeds} + ${battleSeeds} battle seeds identical, state and clock invariants held on every step, full map checks after every command step (batched at the no-read phases)`
-    : `determinism: ${failures} failure(s)`,
-);
-process.exit(failures === 0 ? 0 : 1);
+const times = (count: number, name: string, takes: number, from: number, check: (seed: number) => boolean): Check[] =>
+  Array.from({ length: count }, (_, i) => ({ name: `${name} ${i}`, takes, parts: [() => check(from + i * 7919)] }));
+const checks: Check[] = [
+  ...times(seeds, 'engine', 1, 1000, engine),
+  ...Array.from({ length: battleSeeds }, (_, i): Check => ({ name: `battle ${i}`, takes: 10, parts: played(i), end: (hashes) => sameEnd(2000 + i * 7919, hashes) })),
+  ...times(battleSeeds, 'mixedRacks', 1, 3000, mixedRacks),
+  ...times(2, 'growing', 75, 4000, growing),
+  ...times(2, 'mined', 1, 5000, mined),
+  ...times(2, 'rescued', 4, 5000, rescued),
+  ...times(2, 'growth', 45, 6000, growth),
+  ...times(3, 'fire', 5, 7000, fire),
+  ...times(2, 'defence', 2, 8000, defence),
+  ...times(2, 'feast', 12, 8000, feast),
+  ...times(2, 'ward', 3, 9000, ward),
+  ...times(2, 'waiting', 6, 10000, waiting),
+];
+
+/** What all runs together have to have met. */
+function met(): boolean {
+  console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
+  const unseen = Object.entries(seen).flatMap(([what, was]) => (was ? [] : [what]));
+  const unpressed = PRESSED.filter((type) => !accepted.has(type));
+  if (unseen.length + unpressed.length === 0) return true;
+  console.log(`FAIL the battle runs never went through: ${[...unseen, ...unpressed].join(', ')}`);
+  return false;
+}
+function add(told: Told): void {
+  failures += told.failures;
+  for (const type of told.accepted) accepted.add(type);
+  for (const what of told.seen) seen[what as keyof typeof seen] = true;
+}
+const tell = (hashes: string[] = []): Told => ({ failures, hashes, accepted: [...accepted], seen: Object.entries(seen).flatMap(([what, was]) => (was ? [what] : [])) });
+
+/** One part in a process of its own. Resolves with what it printed and told; without a word at the end it has failed. */
+function apart(check: Check, part: number): Promise<{ said: string; told: Told }> {
+  return new Promise((done) => {
+    const child = fork(fileURLToPath(import.meta.url), [String(seeds), String(ticks), `--part=${check.name}:${part}`], { silent: true });
+    let said = '';
+    let told: Told | null = null;
+    for (const stream of [child.stdout, child.stderr]) stream?.on('data', (data) => (said += data));
+    child.on('message', (message) => (told = message as Told));
+    child.on('close', (code) => {
+      const whole = told !== null && code === 0;
+      done({ said: whole ? said : `${said}FAIL ${check.name}: its process ended early (${code})\n`, told: whole ? (told as Told) : { failures: 1, hashes: [], accepted: [], seen: [] } });
+    });
+  });
+}
+
+/** Checks of one share of several, about as long as the others: each goes to the share that has the least so far. */
+function share(which: number, of: number): Check[] {
+  const shares = Array.from({ length: of }, () => ({ takes: 0, checks: [] as Check[] }));
+  for (const check of [...checks].sort((a, b) => b.takes * b.parts.length - a.takes * a.parts.length)) {
+    const least = shares.reduce((a, b) => (b.takes < a.takes ? b : a));
+    least.takes += check.takes * check.parts.length;
+    least.checks.push(check);
+  }
+  const mine = shares[which - 1]?.checks;
+  if (!mine) throw new Error(`no share ${which} of ${of}`);
+  return checks.filter((check) => mine.includes(check));
+}
+
+async function all(mine: Check[]): Promise<void> {
+  const results = new Map(mine.map((check) => [check, check.parts.map(() => null as Awaited<ReturnType<typeof apart>> | null)]));
+  const waiting = mine.flatMap((check) => check.parts.map((_, part) => ({ check, part }))).sort((a, b) => b.check.takes - a.check.takes);
+  let printed = 0;
+  const work = async (): Promise<void> => {
+    for (let job = waiting.shift(); job; job = waiting.shift()) {
+      (results.get(job.check) as unknown[])[job.part] = await apart(job.check, job.part);
+      // In the order of the list, whichever ends first.
+      for (let check = mine[printed]; check; check = mine[++printed]) {
+        const got = (results.get(check) ?? []).flatMap((x) => (x ? [x] : []));
+        if (got.length < check.parts.length) break;
+        for (const { said, told } of got) {
+          process.stdout.write(said);
+          add(told);
+        }
+        if (check.end && !check.end(got.flatMap(({ told }) => told.hashes))) failures++;
+      }
+    }
+  };
+  const jobs = Number(option('jobs') ?? availableParallelism());
+  const at = Array.from({ length: jobs }, work);
+  // tools/check-all.mjs says so when the other cores are free too.
+  process.once('SIGUSR2', () => {
+    while (at.length < availableParallelism()) at.push(work());
+  });
+  for (let i = 0; i < at.length; i++) await at[i];
+}
+
+const LEFT = 'dist/determinism';
+const part = option('part');
+const shared = option('share')?.split('/').map(Number) as [number, number] | undefined;
+const gather = option('gather');
+if (part) {
+  const [name, index] = part.split(':');
+  const got = checks.find((check) => check.name === name)?.parts[Number(index)]?.();
+  if (got === undefined) throw new Error(`no part ${part}`);
+  if (got === false) failures++;
+  process.send?.(tell(got === true || got === false ? [] : got), () => process.disconnect?.());
+} else {
+  if (gather) {
+    const files = readdirSync(gather, { recursive: true }).map(String).filter((f) => /share-\d+-of-\d+\.json$/.test(f));
+    const of = Number(/of-(\d+)/.exec(files[0] ?? '')?.[1] ?? 0);
+    const there = new Set(files.map((f) => /share-(\d+)/.exec(f)?.[1]));
+    if (of === 0 || there.size !== of || files.some((f) => !f.endsWith(`-of-${of}.json`))) throw new Error(`not all shares are there: ${files.join(', ') || 'none'}`);
+    for (const f of files) add(JSON.parse(readFileSync(join(gather, f), 'utf8')) as Told);
+  } else await all(shared ? share(...shared) : checks);
+  if (shared) {
+    mkdirSync(LEFT, { recursive: true });
+    writeFileSync(join(LEFT, `share-${shared[0]}-of-${shared[1]}.json`), JSON.stringify(tell()));
+  } else if (!met()) failures++;
+  console.log(
+    failures > 0
+      ? `determinism: ${failures} failure(s)`
+      : shared
+        ? `determinism: share ${shared.join(' of ')} is well`
+        : `determinism: all ${seeds} + ${battleSeeds} battle seeds identical, state and clock invariants held on every step, full map checks after every command step (batched at the no-read phases)`,
+  );
+  process.exitCode = failures === 0 ? 0 : 1;
+}
