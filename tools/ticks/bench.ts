@@ -4,7 +4,8 @@
  *   node <bundle> <scene>     prints one line of JSON
  *
  * A scene is played over and over from the same world, so tick number n does the same work every time. What counts for a
- * tick is the middle one of its times: a hiccup of the computer hits another tick each time and drops out.
+ * tick is the shortest of its times, for a hiccup of the computer hits another tick each time and drops out. Only the mean
+ * takes the middle one, so that clearing away memory stays in it.
  */
 import { Session } from 'node:inspector';
 import { START_CONFIGS, type GameConfig, type StartDef } from '../../src/config';
@@ -63,6 +64,21 @@ function grown(day: number, hour: number): StartDef {
   };
 }
 
+/**
+ * Day 1 after the first hours: more is planned than there are goods for, and benches stand that make pieces for the plans.
+ * Without the benches nobody asks what is left for them, and the scene misses the fault it is here for: 882eac5 counted the
+ * line of plans anew for every such question, which takes eight times as long here as in 62507c6.
+ */
+function begun(): StartDef {
+  const { start } = START_CONFIGS.beginning.battle;
+  const benches = [
+    { def: 'workbench', x: 5, y: 7, turned: false },
+    { def: 'stove', x: 1, y: 2, turned: false },
+    { def: 'smelter', x: 2, y: 7, turned: true },
+  ];
+  return { ...start, objects: [...start.objects, ...benches] };
+}
+
 /** Puts plans wherever one can go, many kinds in turn, until so many wait. */
 function plan(run: Run, wanted: number): void {
   const b = run.world.state.battle;
@@ -89,8 +105,8 @@ const raid = (count: number): Scene => ({
 });
 
 const SCENES: Record<string, Scene> = {
-  first: { config: starting(START_CONFIGS.beginning.battle.start), ticks: 3600, prepare: (run) => plan(run, 60) },
-  grown: { config: starting(grown(18, 8)), ticks: 5400, prepare: () => undefined },
+  first: { config: starting(begun()), ticks: 1200, prepare: (run) => plan(run, 60) },
+  grown: { config: starting(grown(18, 8)), ticks: 3600, prepare: () => undefined },
   dark: { config: starting(grown(20, 8)), ticks: 3600, prepare: (run) => run.step({ type: 'travel.set', moving: true }) },
   raid40: raid(40),
   raid200: raid(200),
@@ -134,9 +150,9 @@ function play(ticks: number): { ms: number[]; ends: [from: number, to: number][]
 // The very first time the engine has seen none of it: that is how a player meets a rare tick such as the alarm.
 const cold = Math.max(...play(scene.ticks).ms);
 const runs = Array.from({ length: TIMES }, () => play(scene.ticks));
-const middle = (list: number[]): number => list.sort((a, b) => a - b)[Math.floor(list.length / 2)] as number;
 const first = runs[0] as ReturnType<typeof play>;
-const ms = first.ms.map((_, i) => middle(runs.map((r) => r.ms[i] as number)));
+const times = first.ms.map((_, i) => runs.map((r) => r.ms[i] as number).sort((a, b) => a - b));
+const ms = times.map((t) => t[0] as number);
 const sorted = [...ms].sort((a, b) => a - b);
 const most = ms.indexOf(sorted.at(-1) as number);
 
@@ -204,7 +220,7 @@ console.log(
     refused,
     end: { plans: first.world.state.battle?.jobs.length ?? 0, monsters: first.world.state.battle?.monsters.length ?? 0, over: first.world.over?.reason ?? '' },
     hash: hashWorld(first.world),
-    mean: ms.reduce((a, b) => a + b, 0) / ms.length,
+    mean: times.reduce((sum, t) => sum + (t[Math.floor(t.length / 2)] as number), 0) / ms.length,
     p99: sorted[Math.floor(0.99 * sorted.length)],
     most: sorted.at(-1),
     cold,

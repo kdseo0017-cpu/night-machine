@@ -740,7 +740,7 @@ export const battleNumbers: BattleConfig = {
     // Made at a workbench and only mounted here [director 2026-12-24]; what they are made of stands there.
     turret: { hp: 0, cost: { turret: 1 }, buildSeconds: 4, needs: '' },
     mortar: { hp: 0, cost: { mortar: 1 }, buildSeconds: 6, needs: 'mortar' },
-    flame: { hp: 0, cost: { flame: 1 }, buildSeconds: 4, needs: 'refinery' }, // no research of its own [director 2026-12-25]
+    flame: { hp: 0, cost: { flame: 1 }, buildSeconds: 4, needs: 'refinery' }, // [director 2026-12-25]
   },
   weapons: {
     // Lab BASIC3 [test].
@@ -851,7 +851,7 @@ export const battleNumbers: BattleConfig = {
           turret: { takes: { steel: 40 }, seconds: 60 },
           mortar: { takes: { steel: 80, component: 6 }, seconds: 120 },
           // Cheap, so that one stands beside every two basic turrets; as a building it needs the refinery's research [director 2026-12-25].
-          flame: { takes: { steel: 30, component: 1, chemfuel: 20 }, seconds: 90 },
+          flame: { takes: { steel: 30, component: 1, chemfuel: 20 }, seconds: 90 }, // the time [for testing]
           charge: { takes: { chemfuel: 5 }, seconds: 30, needs: 'shockwave' }, // docs/design/raids-screen.md, 3.4 [for testing]
           component: { takes: { steel: 3 /* [director] */ }, seconds: 30 },
         },

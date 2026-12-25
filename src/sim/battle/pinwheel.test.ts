@@ -222,7 +222,7 @@ describe('ground that is closed in, in the game', () => {
     expect(eventsOf(events, 'raid.contact')).toHaveLength(1);
     for (let i = 0; i < ticks; i++) t.sim.step(world, []);
     expect(saveWorld(world)).toBe(saveWorld(t.world));
-  }, 60_000);
+  });
 
   // Two modules touch at a corner beside this hole, and the ground passes under a machine that drives aslant: a monster
   // outside that corner must hold on there.
@@ -261,7 +261,7 @@ describe('four modules in a row', () => {
       expect(r!.contactTick - r!.alarmTick).toBeGreaterThan(x.seconds(B.alarm.seconds) * 0.8);
     }
     expect([...sides].sort()).toEqual(['east', 'north', 'south', 'west']);
-  }, 60_000);
+  });
 });
 
 describe('a part between the core and the open deck', () => {
