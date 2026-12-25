@@ -453,7 +453,12 @@ const order = async (item, amount) => {
 const playOn = rushing(async (what, test, seconds) => {
   for (const end = Date.now() + seconds * PATIENCE * 1000; Date.now() < end; await wait(100)) {
     const w = await world();
-    if (test(w) || w.over) return w;
+    if (test(w)) return w;
+    if (w.over) {
+      const { records, otters } = w.state.battle;
+      fail(`the game is lost while waiting for: ${what} (${w.over.reason}; raids ${JSON.stringify(records.map((r) => ({ day: r.day, count: r.count, kills: r.kills, lever: r.leverTick - r.alarmTick, contact: r.contactTick - r.alarmTick, downed: r.downed })))}; health ${otters.map((o) => Math.round(o.hp))})`);
+      return w;
+    }
     const b = w.state.battle;
     if (b.raid && !b.leverDown) await keyLever();
     if (!b.raid && b.leverDown) await keyLever();

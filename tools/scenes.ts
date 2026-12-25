@@ -7,6 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { battleConfig } from '../src/config';
 import type { GameCommand } from '../src/sim/types';
 import { Session } from '../src/ui/session';
 
@@ -144,7 +145,7 @@ function light(): Run {
     // A raid on the way anchors the machine; it goes on as soon as it can.
     if (!r.b.raid && !r.b.leverDown && r.b.travel.phase === 'anchored') r.s.send({ type: 'travel.steer', dx: 1, dy: 0 });
     return r.b.era.survived > 0;
-  }, { hours: 80 });
+  }, { hours: (battleConfig.battle.era.darkDays + 1) * battleConfig.battle.time.hoursPerDay });
   return r;
 }
 
