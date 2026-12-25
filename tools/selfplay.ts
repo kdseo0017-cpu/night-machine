@@ -789,6 +789,7 @@ function tell(bots: readonly BotName[], done: Game[], config: GameConfig): void 
   if (done.some((g) => g.faults.length > 0)) process.exitCode = 1;
   // Before everything else: whose numbers are none.
   for (const bot of bots) for (const line of warnings(bot, done.filter((g) => g.bot === bot).map((g) => g.invalid ?? []))) console.log(line);
+  for (const bot of bots) if (LEAVES(bot).length > 0) console.log(`${bot} does without, on purpose: ${LEAVES(bot).join(', ')}.`);
   for (const bot of bots) report(bot, done.filter((g) => g.bot === bot).sort((a, b) => a.seed - b.seed), config);
 }
 

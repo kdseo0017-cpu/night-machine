@@ -98,7 +98,7 @@ export function trust({ moment, times, size, ways }: TrustJob): Pair[] {
     const world = loadWorld(moment.world, config.version);
     const b = world.state.battle!;
     const dice = (w: World): void => {
-      for (const stream of ['spawn', 'combat']) w.rng[stream] = streamSeed(seed * 1000 + Math.round(size * 100) * times + k, stream);
+      for (const stream of ['spawn', 'combat', 'crowd']) w.rng[stream] = streamSeed(seed * 1000 + Math.round(size * 100) * times + k, stream);
     };
     dice(world);
     const layout = layoutOf(world);
@@ -161,7 +161,7 @@ export function pulls({ moment, times, near: at }: LeverJob): Pull[] {
     const world = loadWorld(moment.world, config.version);
     const b = world.state.battle!;
     // The same dice for every distance.
-    for (const stream of ['spawn', 'combat']) world.rng[stream] = streamSeed(moment.seed * 1000 + k, stream);
+    for (const stream of ['spawn', 'combat', 'crowd']) world.rng[stream] = streamSeed(moment.seed * 1000 + k, stream);
     let work = 0;
     const count = Math.max(1, Math.round((b.signal * b.adjust) / config.battle.raids.signal.perMonster));
     const raid = playRaid(sim, world, 0, [{ type: 'debug.raid', count }], () => {

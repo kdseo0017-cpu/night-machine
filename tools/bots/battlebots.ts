@@ -525,7 +525,12 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       return [];
     }
     const command = buy && purchase(world, config, buy, plan.parts, reserved(world, plan.grows), plan.seats);
-    if (!command) return [];
+    if (!command) {
+      // Those that buy on after the list do not wait for a place where there is none.
+      const cost = buy ? costOf(config, buy) : {};
+      if (plan.then && buy && Object.keys(cost).every((item) => spare(b, config, item) >= (cost[item] ?? 0))) bought++;
+      return [];
+    }
     bought++;
     return [command];
   };
@@ -723,7 +728,7 @@ export function spare(b: BattleState, { battle }: GameConfig, item: string): num
 }
 
 /** What all turrets would draw together, those that are planned too. */
-function drawOf(world: World, { battle }: GameConfig): number {
+export function drawOf(world: World, { battle }: GameConfig): number {
   const kinds = [...Object.values(world.state.map.mount), ...(world.state.battle?.jobs ?? [])].map((x) => x.def);
   return kinds.reduce((n, def) => n + (battle.weapons[def]?.draw ?? 0), 0);
 }

@@ -9,8 +9,8 @@
  *   not the average player. Walls around both modules, firing steps all along them, eight turrets by day 3 spread
  *   around the hull, then a mortar and flames; an otter that is badly hurt goes inside. When the defence is ready at the alarm it lets the otters work on until the monsters are near.
  *   standardTurrets and standardWalls lean to one side: basic turrets alone, or fewer of them behind better walls.
- * - exploiter: no delays, and whatever is cheapest: one kind of turret alone, no more of them than it thinks it needs, the lever as late as
- *   it goes without loss.
+ * - exploiter: no delays, and whatever is cheapest: three basic turrets, then flames alone, a tank behind a door, the lever as
+ *   late as it goes without loss.
  * They see what a player sees. The settings are looked at again at milestones, against `npm run compare`, and not in between.
  *
  * This file takes no value from ./battlebots.ts while it is loaded: that one calls `peoplePlans` while it is.
@@ -22,7 +22,7 @@ import type { BattleState } from '../../src/sim/battle/types';
 import type { GameCommand } from '../../src/sim/types';
 import { nearest } from '../bench/near';
 import { draw, ringOf } from './defence';
-import type { Buy, Plan } from './battlebots';
+import { drawOf, type Buy, type Plan } from './battlebots';
 
 export type Person = 'novice' | 'standard' | 'standardTurrets' | 'standardWalls' | 'exploiter';
 
@@ -35,16 +35,19 @@ export interface Policy {
   ready: boolean;
   /** Steps of the wall it draws over the hull, in this order: 1 = bound stone, 2 = concrete. */
   walls: readonly number[];
+  /** It raises the walls only once it has all the turrets it means to have (`Plan.load`): what becomes of steel that is left. */
+  wallsLast: boolean;
   /** Share of its health below which an otter is sent away from the walls; 0 = never. */
   retreat: number;
 }
 
 export const PEOPLE: Record<Person, Policy> = {
-  novice: { looks: 2, lever: -1, ready: false, walls: [], retreat: 0 },
-  standard: { looks: 0, lever: 40, ready: true, walls: [], retreat: 0.4 },
-  standardTurrets: { looks: 0, lever: 40, ready: true, walls: [], retreat: 0.4 },
-  standardWalls: { looks: 0, lever: 40, ready: true, walls: [1, 2], retreat: 0.4 },
-  exploiter: { looks: 0, lever: 25, ready: false, walls: [], retreat: 0.4 },
+  novice: { looks: 2, lever: -1, ready: false, walls: [], wallsLast: false, retreat: 0 },
+  standard: { looks: 0, lever: 40, ready: true, walls: [1], wallsLast: true, retreat: 0.4 },
+  standardTurrets: { looks: 0, lever: 40, ready: true, walls: [], wallsLast: false, retreat: 0.4 },
+  standardWalls: { looks: 0, lever: 40, ready: true, walls: [1, 2], wallsLast: false, retreat: 0.4 },
+  // The latest that cost nothing one could measure (docs/BENCH.md, the lever).
+  exploiter: { looks: 0, lever: 30, ready: false, walls: [1], wallsLast: true, retreat: 0.4 },
 };
 /** Beside the generator, where it sends an otter that is hurt (deck coordinates). */
 const AWAY = [[2, 4], [6, 4], [2, 6]] as const;
@@ -56,15 +59,21 @@ const EVENING = 3;
 /** Seconds to see the alarm and find the lever. */
 const REACT = 2;
 
+/** Turrets that would draw so many times what the generator gives, all together, are as many as the director had on day 15. A function, because ./battlebots.ts asks while this file is not loaded yet. */
+function fullLoad(): number {
+  return 2.6;
+}
+
 export function peoplePlans(sensible: readonly Buy[]): Record<Person, Plan> {
   const calm = sensible.filter((x) => x !== 'turret' && x !== 'mortar' && x !== 'module');
-  const standard: Plan = { buys: ['researchBench', 'refinery', 'materialRack', 'fuelTank', 'mortar', 'pebbleBoard', 'materialRack', 'smelter'], then: ['flame', 'mortar', 'turret'], load: 2.6, shale: 500, roams: true, wraps: true, posts: true, guns: 7, seats: 'spread', finds: ['mortar', 'refinery'] };
+  const standard: Plan = { buys: ['researchBench', 'pebbleBoard', 'refinery', 'materialRack', 'fuelTank', 'mortar', 'materialRack', 'smelter'], then: ['flame', 'mortar', 'turret'], load: fullLoad(), shale: 500, roams: true, wraps: true, posts: true, guns: 7, seats: 'spread', finds: ['mortar', 'refinery'] };
   return {
-    novice: { buys: [...calm, 'turret'], then: ['turret'], load: 1.6, shale: 500, roams: true, late: true, seats: 'bunched', table: false },
+    novice: { buys: [...calm, 'turret'], then: ['turret'], shale: 500, roams: true, late: true, seats: 'bunched', table: false },
     standard,
-    standardTurrets: { ...standard, then: ['turret'], load: 3 },
+    standardTurrets: { ...standard, then: ['turret'], load: undefined },
     standardWalls: { ...standard, guns: 4, then: ['turret'], load: 1.4, finds: ['concrete', 'mortar', 'refinery'] },
-    exploiter: { ...standard, buys: ['researchBench', 'refinery', 'materialRack', 'fuelTank', 'materialRack', 'smelter'], guns: 3, then: ['turret'], load: 1.6, finds: ['refinery'] },
+    // Flames alone were the best mix for the steel (docs/BENCH.md), and the second tank comes to stand behind a door.
+    exploiter: { ...standard, buys: ['pebbleBoard', 'fuelTank', 'researchBench', 'refinery', 'fuelTank', 'materialRack', 'materialRack', 'smelter'], guns: 3, then: ['flame'], finds: ['refinery'] },
   };
 }
 
@@ -125,7 +134,7 @@ export function withPeople(name: string, config: GameConfig, inner: (world: Worl
     const pressing = b.leverDown || dark || toDark <= EVENING * hour || b.travel.phase !== 'anchored';
     if (policy.looks > 0 && !pressing && now % (policy.looks * hour) >= STAYS * hour) return [];
     const own = inner(world);
-    const more = policy.walls.length > 0 && world.clock.tick % 30 === 15 ? draw(world, config, policy.walls, asked) : null;
+    const more = policy.walls.length > 0 && (!policy.wallsLast || drawOf(world, config) >= (fullLoad() * (config.battle.growth.tiers[b.tier - 1]?.output ?? 0))) && world.clock.tick % 30 === 15 ? draw(world, config, policy.walls, asked) : null;
     return more ? [...own, more] : own;
   };
 }

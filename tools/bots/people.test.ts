@@ -1,0 +1,42 @@
+/** When each of the three people pulls the lever: a choice they make by what they see, and not a time to react. */
+import { describe, expect, it } from 'vitest';
+import type { World } from '../../src/core';
+import { PLAIN, layoutFrom, stage } from '../bench/layout';
+import { nearest } from '../bench/near';
+import { PEOPLE, withPeople, type Person } from './people';
+
+/** Tiles of the nearest monster and seconds since the alarm when the lever goes down. */
+function pull(name: Person, spoil: (world: World) => void = () => undefined): { near: number; seconds: number } {
+  const { sim, world } = stage(layoutFrom(PLAIN), { shard: 10 }, 'east', 3);
+  const act = withPeople(name, sim.config, () => []);
+  sim.step(world, [{ type: 'debug.raid', count: 1 }]);
+  spoil(world);
+  const from = world.clock.tick;
+  while (!world.state.battle?.leverDown) {
+    if (world.clock.tick - from > 60 * sim.config.tickRate) throw new Error('the lever stays up');
+    const { near } = nearest(world, sim.config);
+    sim.step(world, act(world));
+    if (world.state.battle?.leverDown) return { near, seconds: (world.clock.tick - from) / sim.config.tickRate };
+  }
+  throw new Error('the lever was down');
+}
+
+describe('the lever', () => {
+  it('falls at the alarm for the novice, and as late as each allows for the others', () => {
+    expect(pull('novice').seconds).toBeLessThan(3);
+    for (const name of ['standard', 'exploiter'] as const) {
+      const { near } = pull(name);
+      expect(near).toBeLessThanOrEqual(PEOPLE[name].lever);
+      expect(near).toBeGreaterThan(PEOPLE[name].lever - 3);
+    }
+  });
+
+  it('falls at once for the standard when a turret is not standing', () => {
+    const broken = (world: World): void => {
+      const mount = Object.values(world.state.map.mount)[0];
+      if (mount) mount.wrecked = true;
+    };
+    expect(pull('standard', broken).seconds).toBeLessThan(3);
+    expect(pull('exploiter', broken).seconds).toBeGreaterThan(3);
+  });
+});

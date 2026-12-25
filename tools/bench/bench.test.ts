@@ -37,6 +37,12 @@ describe('the arena', () => {
     expect(l.filter((t) => t.corner).length).toBe(5);
   });
 
+  it('puts a tank behind each door when asked to, and nothing there otherwise', () => {
+    const tanks = (setup: Partial<Setup>): number => layoutFrom({ ...PLAIN, furniture: 'none', ...setup }).objects.filter((o) => o.def === 'fuelTank').length;
+    expect(tanks({ doors: 2 })).toBe(0);
+    for (const modules of [1, 2]) for (const doors of [1, 2, 4]) expect(tanks({ modules, doors, doorways: 'blocked' })).toBe(doors);
+  });
+
   it('spreads turrets evenly, and never on a door', () => {
     const spots = spotsFor([[0, 0]], 8, 'even', (x, y) => x === size - 1 && y === 4);
     expect(new Set(spots.map(String)).size).toBe(8);

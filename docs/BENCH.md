@@ -22,6 +22,7 @@ otherwise.
 | `walls`, `doors`, `inner` | step 1 to 3 for all sides, or `walls.north=2`; doors in the hull; walls between modules |
 | `turrets`, `place` | `turret:6,mortar:1,flame:2`, spread `even`ly or `corners` first; or exact tiles in a file |
 | `furniture` | `typical` (what the bots have in their first two modules) or `none`; or a list in a file |
+| `doorways` | `free`, or `blocked`: a tank right behind each outer door |
 | `steps`, `otters` | firing steps; `otters.count`, `otters.arms` (`steps`, `rack`, `none`), `otters.shooting`, `otters.mood` |
 | `monsters`, `side` | `shard:24,shelled:4`; `east`, `south`, `west`, `north`, or `all` = in turn |
 | `lever` | seconds from the alarm to the lever |
@@ -43,26 +44,33 @@ npm run arena -- trust lever=-1,60,40,20 bank=<folder>   # what a late lever is 
 Bots play the whole game; the world in the tick before each alarm is copied, and the raid is played out of the copies with the
 same dice in the game and in the arena, which is given the walls, turrets, steps, otters and monsters and nothing else.
 
-Rules bdd23606, 125 raids of 25 bot games (five bots, five seeds, days 2 to 25), four times each at their real size and at one
-and a half times that:
+Weak spots (rules ba2e882a), 120 raids of 24 bot games (four bots, six seeds, days 2 to 16) that were not used to look for faults,
+four times each at their real size and at one and a half times that:
 
 | | Game | Arena | Apart (90% range) |
 |---|---|---|---|
-| Held, all | 70.1% | 70.1% | 0.0 (-2.1 to 2.1) |
-| Held, real size | 91.2% | 93.8% | +2.6 (0.2 to 5.0) |
-| Held, one and a half times | 49.0% | 46.4% | -2.6 (-6.1 to 0.9) |
-| Seconds to clear | 82.9 | 83.1 | 0.2 |
-| Walls, turrets lost, otters down | 3.64, 1.20, 1.20 | 3.73, 1.18, 1.17 | within 0.1 |
+| Held, all | 58.5% | 58.8% | +0.2 (-1.9 to 2.4) |
+| Held, real size | 72.1% | 75.8% | +3.8 (0.5 to 7.0) |
+| Held, one and a half times | 45.0% | 41.7% | -3.3 (-6.0 to -0.7) |
+| Seconds to clear | 63.8 | 63.9 | +0.2 |
+| Walls, turrets lost, otters down | 0.83, 0.05, 1.41 | 0.82, 0.05, 1.43 | within 0.02 |
 
-The first arena had no furniture, and was 12 points too hard (6 at the real size, 18 at one and a half times). Putting things
-back one at a time found the cause: with the furniture the gap was gone, with the ground or the otters' places of the game it
-stayed. Of the furniture only what blocks the way counts: a stove, a workbench, a smelter and a tank hold up the monsters
-that got in, and the guns have longer. So the arena furnishes a base by itself. It also says something about the game:
-machines in the way inside save bases (18 points in a raid that is held about half of the time), and
-it is only their being in the way that does it.
+The arena is a little too kind at the real size and a little too hard at the large one; before the weak spots it was the same
+(+2.6 and -2.6, rules bdd23606). So compare rows of the arena with each other, and do not take a share for that of the game to the
+point.
 
-Not covered by the test: bases the bots do not build (concrete, flames, more than two closed modules), other
-furniture than the typical, a raid in which the player gives orders.
+It was wrong twice, and both times by what stands inside:
+
+- **Furniture** (12 points too hard without). A stove, a workbench, a smelter and a tank hold up the monsters that got in, and the
+  guns have longer. The arena furnishes a base by itself. What one can walk over does not count.
+- **A thing right behind a door** (7.6 points too hard under the weak spots, 12 at the real size). Some bots have a tank on the tile behind
+  the west door. Monsters go for the door because it is weak, break it, and nobody gets in there. In twelve raids of day 11
+  and later, 16 times each, the eight bases that had this tank held 0 to 9 times, and never without it; put into the four
+  others it helped each of them by 5 to 7. The bench, the pebble board and the refinery changed nothing to speak of. So the arena takes
+  it as a part of the door: `doorways=blocked`.
+
+Not covered by the test: bases the bots do not build (concrete, flames, more than two closed modules), a raid in which the
+player gives orders. **Run it again whenever the rules of a raid change**: the weak spots alone put the arena off by 7.6 points.
 
 ### First question: which turrets for the same steel?
 
@@ -70,32 +78,50 @@ All mixes of basic, mortar and flame turrets for the price of the preset's (day 
 against half as many monsters again as come on these days (at the real size nearly every mix holds): few with a shell
 (3 of 51 or 54) and many (12 of 33 or 36). Two rows need about 18 points between them. Share held, few / many shelled:
 
-| Day 10, 420 steel | Rules of this branch | With the flame turret of light 8 |
+| Day 10, 420 steel | Before the weak spots | With them (ba2e882a) |
 |---|---|---|
-| 10 basic | 43 / 0 | 43 / 0 |
-| 8 basic, 1 mortar | 68 / 5 | 68 / 5 |
-| 3 basic, 3 mortars | 68 / 23 | 68 / 23 |
-| 9 basic, 1 flame | 70 / 28 | 68 / 13 |
-| basic with 2 or 3 flames | 73 to 100 / 33 to 75 | 80 to 98 / 70 to 80 |
-| about as many flames as basic | 100 / 88 to 90 | 100 / 100 |
-| flames alone (9; light 8: 14) | 100 / 100 | 98 / 100 |
+| 10 basic | 43 / 0 | 8 / 0 |
+| 8 basic, 1 mortar | 68 / 5 | 15 / 0 |
+| 3 basic, 3 mortars | 68 / 23 | 23 / 8 |
+| 8 basic, 2 flames | 73 / 33 | 78 / 23 |
+| 7 basic, 3 flames | 100 / 75 | 95 / 48 |
+| 4 basic, 5 flames | 100 / 90 | 100 / 80 |
+| 9 flames | 100 / 100 | 100 / 98 |
 
-Day 15 says the same under the rules of this branch: 13 basic hold 45 / 0, 11 basic and a mortar 38 / 0, and every mix with five
-flames or more 100 / 100, among them eleven flames alone, with half the power.
-With the flame turret of light 8, 18 flames alone and mixes with 11 or more hold 100 / 100, four flames 83 to 88 / 78,
-one or two 48 to 70 / 5 to 63.
+Day 15 says the same: with the weak spots 13 basic hold 0 / 0, 11 basic and a mortar 5 / 0, 11 basic and 2 flames 38 / 0, eleven flames 100 / 100.
 
-- **Too good: the flame turret of this branch** (46 steel, burning 20 health a second). Every one put in the place of a basic
-  turret makes the base stronger, up to the last; flames alone lose the fewest walls and otters and take half the power. What
-  this leaves out: each also takes 40 shale, and a research project comes before the first (its two components are in the price).
-- **With the numbers of light 8** (30 steel, range 7, burning 3 a second) flames still win, and flames alone hold as much as
-  the best mixes, but the first two or three help less, and otters go down more often than before.
-- **Useless against shells: basic turrets alone or with one mortar.** They hold next to no raid with a third of the monsters shelled.
-- **The mortar is not worth its steel** in any of these: put in the place of two basic turrets it helps a little, one or two flames
-  for the same steel help more.
+- **Too good: the flame turret** (46 steel, range 4, burning 20 health a second). Every one put in the place of a basic turret makes
+  the base stronger, up to the last; flames alone lose few walls and otters and take half the power. What this leaves out:
+  each also takes 40 shale, and a research project comes before the first (its two components are in the price).
+- **Useless: basic turrets alone or with one mortar.** With the weak spots they lose most of these raids even to few shells.
+- **The mortar is not worth its steel** in any of these: one or two flames for the same steel help more.
+- With the three numbers that light 8 changed (30 steel, range 7, burning 3 a second), put into the rules before the weak spots,
+  14 flames alone still held 98 / 100, as much as the best mixes, but the first two or three helped less.
 
-The column for light 8 is this branch with three numbers changed (`rules.` above), not light 8 itself. The bases with
-flames are not covered by the trust test, because the bots of that test built none.
+The trust test does not cover bases with flames, because its bots built none.
+
+### Doors
+
+Base of day 10 (8 basic, 1 mortar), 3 shelled and 48 shards, 60 raids each: without an outer door 58% are held, with one 20%, with one
+and a tank right behind it 35%; two rows need 15 points between them. At the real size 98 to 100% hold in every case.
+
+### What a late lever is worth
+
+60 raids of bot games at their real size, twice each with the same dice, in the whole game (rules ba2e882a). The otters
+work until the lever is down.
+
+| Lever when the nearest monster is at | Seconds | Work gained, hours of one otter | Held | Otters down |
+|---|---|---|---|---|
+| the alarm | 0 | 0 | 74% | 1.08 |
+| 40 tiles | 15 | 1.1 | 73% | 1.07 |
+| 30 tiles | 19 | 1.4 | 73% | 1.04 |
+| 20 tiles | 24 | 1.7 | 71% | 1.16 |
+| 10 tiles | 28 | 2.0 | 70% | 1.23 |
+| 5 tiles | 30 | 2.1 | 63% | 1.33 |
+
+Down to 30 tiles waiting costs nothing that shows; from about 20 on otters go down more often, and at 5 the base is lost in 11
+more raids of 100. What is gained is small: three otters work 36 hours a day, so 1.4 hours every few days is about 1% of the work.
+The lever is hardly a matter of skill, as long as it is not pulled at the very last moment.
 
 ## A person beside the bots
 
@@ -145,5 +171,6 @@ build, make or find out anything for two days (of light, with the machine standi
 thing that was open and paid for. What a bot means to do without is written in `tools/bots/leaves.ts`, and the report
 repeats it.
 
-The bots have not been gone through yet: until `leaves.ts` is filled, `never had a ...` may mean that a bot does without on
-purpose.
+It has found real faults: bots of light 7 that stood still from day 3 on, and in the three people, while they were being
+written, a list that waited for ever for a place for a second smelter while 285 steel piled up. `idle`, `digger` and
+`noTargets` are INVALID by what they are.

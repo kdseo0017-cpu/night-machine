@@ -42,6 +42,8 @@ export interface Setup {
    * (docs/BENCH.md). 'typical' = what the bots have in their first two modules, as far as there is room for it.
    */
   furniture: 'typical' | 'none' | Layout['objects'];
+  /** 'blocked' = a tank stands right behind each outer door, so that nobody gets in where it broke. It decides whole raids (docs/BENCH.md). */
+  doorways: 'free' | 'blocked';
   /** Firing steps: on the four corners of the hull, or where. */
   steps: 'corners' | readonly Spot[];
   /**
@@ -63,6 +65,7 @@ export const PLAIN: Setup = {
   doors: 1,
   inner: true,
   furniture: 'typical',
+  doorways: 'free',
   turrets: { turret: 4 },
   place: 'even',
   steps: 'corners',
@@ -240,6 +243,18 @@ export function layoutFrom(setup: Setup): Layout {
   const objects: Layout['objects'] = steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }));
   if (otters.arms === 'rack') objects.push({ def: 'gearRack', x: 2, y: 1, turned: false });
   const joined = mods.slice(1).map(([x, y]) => ({ x, y, closed: true }));
+  if (setup.doorways !== 'free' && setup.doorways !== 'blocked') throw new Error("doorways: 'free' or 'blocked'");
+  if (setup.doorways === 'blocked') {
+    for (const [x, y] of doors) {
+      const [ox, oy] = TURNS[SIDES.indexOf(ring.find((t) => t.x === x && t.y === y)?.side ?? 'east')] as Spot;
+      const [bx, by] = [x - ox, y - oy];
+      const tank = ([[bx, by, false], [bx - 1, by, false], [bx, by, true], [bx, by - 1, true]] as const)
+        .map(([tx, ty, turned]) => ({ def: 'fuelTank', x: tx, y: ty, turned }))
+        .find((o) => layoutProblem({ base, objects: [...objects, o], joined }) === null);
+      if (!tank) throw new Error(`doorways: no room for a tank behind the door at ${x},${y}`);
+      objects.push(tank);
+    }
+  }
   if (setup.furniture !== 'none') objects.push(...(setup.furniture === 'typical' ? fitting(TYPICAL, { base, objects, joined }) : setup.furniture));
   if (otters.arms === 'steps' && steps.length < otters.count) throw new Error(`otters: ${otters.count} of them and ${steps.length} firing steps`);
   const beside: readonly Spot[] = [[2, 2], [6, 2], [2, 6], [6, 6], [2, 4], [6, 4]];
@@ -269,20 +284,31 @@ export const furnished = (layout: Layout): Layout => ({ ...layout, objects: [...
 /** The layout with only that furniture that is in the way. */
 export const blocking = (layout: Layout): Layout => ({ ...layout, objects: layout.objects.filter((o) => battle.objects[o.def]?.blocksMove || battle.objects[o.def]?.firingStep || battle.objects[o.def]?.gearRack) });
 
-/** What a raid finds in a world of the whole game. Of the deck objects only firing steps and combat racks are kept, or all with `furniture`. */
+/** Those things that stand right behind a door and let nobody through it. They belong to a base like its doors. */
+function inDoorways(objects: Layout['objects'], base: Layout['base']): Layout['objects'] {
+  const doors = base.filter((x) => Object.values(battle.walls.steps).some((s) => s.door === x.def));
+  return objects.filter((o) => {
+    const record = battle.objects[o.def];
+    if (!record?.blocksMove) return false;
+    const [w, h] = o.turned ? [record.h, record.w] : [record.w, record.h];
+    return doors.some((d) => TURNS.some(([dx, dy]) => d.x + dx >= o.x && d.x + dx < o.x + w && d.y + dy >= o.y && d.y + dy < o.y + h));
+  });
+}
+
+/** What a raid finds in a world of the whole game. Of the deck objects only firing steps, combat racks and what blocks a door are kept, or all with `furniture`. */
 export function layoutOf(world: World, furniture = false): Layout {
   const { map, battle: b } = world.state;
   if (!b) throw new Error('no battle');
   const xy = (key: string | number): { x: number; y: number } => ({ x: (Number(key) % map.width) - b.deck.x, y: Math.floor(Number(key) / map.width) - b.deck.y });
+  const base = Object.entries(map.base).map(([key, x]) => ({ ...xy(key), def: x.def, wrecked: x.wrecked, damage: b.damage[key] ?? 0, locked: x.door?.locked ?? false }));
+  const all = b.objects.filter((o) => battle.objects[o.def] && !battle.objects[o.def]?.fuelStore && !battle.objects[o.def]?.onHull).map((o) => ({ def: o.def, ...xy(o.tile), turned: o.turned }));
+  const kept = inDoorways(all, base);
   return {
     joined: b.joined.map((m) => ({ x: m.x - b.deck.x, y: m.y - b.deck.y, closed: m.closed })),
     tier: b.tier,
-    base: Object.entries(map.base).map(([key, x]) => ({ ...xy(key), def: x.def, wrecked: x.wrecked, damage: b.damage[key] ?? 0, locked: x.door?.locked ?? false })),
+    base,
     mount: Object.entries(map.mount).map(([key, x]) => ({ ...xy(key), def: x.def, wrecked: x.wrecked })),
-    objects: b.objects.flatMap((o) => {
-      const def = battle.objects[o.def];
-      return def && !def.fuelStore && !def.onHull && (furniture || def.firingStep || def.gearRack) ? [{ def: o.def, ...xy(o.tile), turned: o.turned }] : [];
-    }),
+    objects: all.filter((o) => furniture || kept.includes(o) || battle.objects[o.def]?.firingStep || battle.objects[o.def]?.gearRack),
     otters: b.otters.map((o) => ({ x: o.x - b.deck.x, y: o.y - b.deck.y, geared: o.outfit === 'gear', shooting: o.skills.shooting.level, mood: o.mood, hp: o.hp, hunger: o.hunger, malnutrition: o.malnutrition, exhaustion: o.exhaustion, down: o.down })),
   };
 }

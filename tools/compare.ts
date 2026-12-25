@@ -15,6 +15,8 @@ import { Keeper, past, type Book } from './bench/book';
 import { inThread, pool, serve, threads } from './bench/pool';
 import { openRules, playRecord, rulesFor, savesOf, triesFrom, type Part, type Played, type RecordLog } from './bench/rules';
 import { Watchman, warnings } from './bench/watchman';
+import type { BotName } from './bots/battlebots';
+import { LEAVES } from './bots/leaves';
 
 const option = (name: string): string | undefined => process.argv.slice(2).find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1);
 
@@ -35,7 +37,7 @@ async function work(job: Job): Promise<unknown> {
   if (!rules.bots.includes(job.bot)) throw new Error(`that version has no bot '${job.bot}' (${rules.bots.join(', ')})`);
   const act = rules.bot(job.bot, sim);
   const keeper = new Keeper(job.bot, sim, world);
-  const watchman = new Watchman(sim.config);
+  const watchman = new Watchman(sim.config, LEAVES(job.bot as BotName));
   while (!world.over && !past(sim, world, job.hours / sim.config.battle.time.hoursPerDay)) {
     const commands = act(world);
     keeper.before(commands);
