@@ -1,0 +1,41 @@
+/** The sign toward the next field of shale: at the edge, under nothing, and none while the field is in view. */
+import { describe, expect, it } from 'vitest';
+import type { Field } from '../sim/battle/terrain';
+import { inView, signSpot, type Box } from './fieldSign';
+
+const [W, H] = [838, 870];
+/** Much like the small arrangement: the bar, the crew and the strip at the bottom. */
+const PANELS: Box[] = [
+  { left: 0, top: 0, right: W, bottom: 70 },
+  { left: 12, top: 80, right: 200, bottom: 420 },
+  { left: 12, top: 700, right: W - 12, bottom: H - 12 },
+];
+const ways = Array.from({ length: 48 }, (_, i) => [Math.cos((i / 24) * Math.PI), Math.sin((i / 24) * Math.PI)] as const);
+
+describe('the sign toward a field', () => {
+  it('stands in the right direction from the middle, inside the screen and clear of every panel', () => {
+    for (const [dx, dy] of ways) {
+      const at = signSpot(W, H, PANELS, dx, dy)!;
+      expect(at).not.toBeNull();
+      expect((at.x - W / 2) * dy - (at.y - H / 2) * dx).toBeCloseTo(0);
+      expect((at.x - W / 2) * dx + (at.y - H / 2) * dy).toBeGreaterThan(0);
+      expect(Math.min(at.x, W - at.x, at.y, H - at.y)).toBeGreaterThanOrEqual(25);
+      for (const p of PANELS) expect(at.x + 25 <= p.left || at.x - 25 >= p.right || at.y + 25 <= p.top || at.y - 25 >= p.bottom).toBe(true);
+    }
+  });
+
+  it('is at the very edge where nothing is in the way, and nowhere when a window covers the middle', () => {
+    expect(signSpot(W, H, PANELS, 1, 0)!.x).toBeGreaterThan(W - 40);
+    expect(signSpot(W, H, [{ left: 0, top: 0, right: W, bottom: H }], 1, 0)).toBeNull();
+    expect(signSpot(W, H, [], 0, 0)).toBeNull();
+  });
+
+  it('knows whether any of the field can be seen; under a panel it cannot', () => {
+    const f: Field = { midX: 60, midY: 40, w: 25, h: 13 };
+    const seen = (left: number, top: number, panels: Box[] = []): boolean => inView(f, 400, 300, panels, (x, y) => ({ x: (x - left) * 20, y: (y - top) * 20 }));
+    expect(seen(20, 12)).toBe(true);
+    expect(seen(38, 12)).toBe(true); // its last tiles
+    expect(seen(60, 12)).toBe(false);
+    expect(seen(20, 12, [{ left: -1, top: -1, right: 401, bottom: 301 }])).toBe(false);
+  });
+});

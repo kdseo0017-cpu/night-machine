@@ -300,4 +300,34 @@ describe('a part between the core and the open deck', () => {
     t.until(() => t.b.joined[2]!.closed, 6 * HOUR);
     expect(t.b.joined[2]!.closed).toBe(true);
   });
+
+  it('and no wall may take the place of that door once it has fallen, as long as it is the only way in', () => {
+    const t = lastWall(true);
+    t.step({ type: 'build.place', def: 'wall', tile: t.at(-2, N), turned: false });
+    const door = t.at(-1, N + 4);
+    const wall = { type: 'build.place', def: 'wall', tile: door, turned: false } as const;
+    t.step({ type: 'debug.wreck', tile: door });
+    expect(t.reason(wall)).toBe('sealsWay');
+    delete t.world.state.map.base[String(t.at(-1 - N, N + 4))];
+    putBuilding(t, 'door', -1 - N, N + 4);
+    t.sim.dropDerived(t.world);
+    expect(t.reason(wall)).toBeNull();
+  });
+});
+
+describe('two halves of the core, each with a door onto the open deck', () => {
+  it('may not be made: in a raid nobody goes round over it, neither for a wall nor for a machine', () => {
+    const start = { ...battleConfig.battle.start, modules: [{ x: -N, y: 0, closed: false }], objects: B.start.objects.filter((o) => o.def === 'heart'), gaps: [], wrecks: [], doors: [], piles: [], goods: {} };
+    const t = bench(1, { ...BARE, start });
+    const { base } = t.world.state.map;
+    const put = (def: string, x: number, y: number): void => {
+      delete base[String(t.at(x, y))];
+      putBuilding(t, def, x, y);
+    };
+    for (let i = 1; i < N - 1; i++) put(i === 2 || i === 6 ? 'door' : 'wall', 0, i);
+    for (const x of [1, 6, 7]) put('wall', x, 4);
+    t.sim.dropDerived(t.world);
+    for (const def of ['wall', 'smelter']) expect(t.reason({ type: 'build.place', def, tile: t.at(2, 4), turned: false })).toBe('sealsWay');
+    expect(t.reason({ type: 'build.place', def: 'door', tile: t.at(2, 4), turned: false })).toBeNull();
+  });
 });

@@ -6,7 +6,7 @@ import type { PathMode, TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
 import { allEyes } from './guns';
-import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, landAt, objectDef, outerNeighbours, seen } from './derive';
+import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, isOuterTile, landAt, objectDef, outerNeighbours, seen } from './derive';
 import { isOpen } from './research';
 import { beforeHull, hangProblem, hangsOn, hungBefore, isHung } from './rig';
 import type { DeckObject, Goods, Job, Otter } from './types';
@@ -171,13 +171,39 @@ function pieces(g: Board, layout: Layout, doors = false): Set<TileIndex>[] {
   return out.sort((x, y) => y.size - x.size);
 }
 
-/** Would the deck fall into more pieces than now, a bed or device be shut off or the gear rack be unusable? */
-function layoutProblem(g: Board, layout: Layout): string | null {
+/**
+ * Would a wall here shut a part of the deck up, with no way in from anywhere? It counts what stands and what is planned:
+ * a door, a gap in the hull that nobody means to close, or a side without a hull.
+ */
+function shutsUp(g: Board, layout: Layout): boolean {
+  const { d, map, config } = g;
+  const now = plannedLayout(g);
+  const sealed = (l: Layout): number => pieces(g, l, true).filter((piece) => {
+    const wayIn = (t: TileIndex): boolean => {
+      const base = map.base[String(t)];
+      if (l.closed.has(t)) return false;
+      return d.deck[t] !== 1 || (base ? config.buildings[base.def]?.blocksMove !== true : d.outer[t] === 1 || d.edge[t] === 1);
+    };
+    return ![...piece].some((t) => FOUR.some(([dx, dy]) => wayIn(t + dy * d.width + dx) && !piece.has(t + dy * d.width + dx)));
+  }).length;
+  return pieces(g, layout, true).length > pieces(g, now, true).length && sealed(layout) > sealed(now);
+}
+
+/** Will an outer wall stand here once one of the open modules is closed? */
+function closesModule(g: Board, tile: TileIndex): boolean {
+  const { b, d } = g;
+  return d.outer[tile] !== 1 && b.joined.some((m) => !m.closed && isOuterTile({ ...b, joined: b.joined.map((x) => (x === m ? { ...x, closed: true } : x)) }, d.width, tile));
+}
+
+/** Would the deck fall into more pieces than now, a bed or device be shut off or the gear rack be unusable? `wall` = the tile of a wall that is planned. */
+function layoutProblem(g: Board, layout: Layout, wall = -1): string | null {
   const { cfg, d } = g;
   const open = floorOf(g, layout);
   const parts = (doors: boolean): boolean => pieces(g, layout, doors).length > Math.max(1, pieces(g, plannedLayout(g), doors).length);
-  // A door in the hull may itself give way to a wall, and walls around a new module do not cut it off when one leads in.
-  if (parts(false) && parts(true)) return 'sealsWay';
+  // Walls around a new module do not cut it off when a door leads in. Inside, such a door is no way: in a raid nobody goes round over the open deck.
+  if (parts(false) && !(wall >= 0 && closesModule(g, wall) && !parts(true))) return 'sealsWay';
+  // A door in the hull may itself give way to a wall, but not the only one of a module that is walled up.
+  if (wall >= 0 && shutsUp(g, layout)) return 'sealsWay';
   for (const o of layout.objects) {
     const def = objectDef(cfg, o);
     if (def.gearRack && !swapSpots(g, o).some(open)) return 'noSwapSpot';
@@ -389,7 +415,7 @@ export function buildProblem(g: Board, def: string, tile: TileIndex, turned: boo
       const layout = plannedLayout(g);
       if (object) layout.objects.push(planned(def, tile, turned));
       else layout.closed.add(tile);
-      problem = layoutProblem(g, layout) !== null || (object && partsBase(g, { kind: 'build', tile, def, turned })) ? 'sealsWay' : null;
+      problem = layoutProblem(g, layout, object ? -1 : tile) !== null || (object && partsBase(g, { kind: 'build', tile, def, turned })) ? 'sealsWay' : null;
     }
   }
   return problem;

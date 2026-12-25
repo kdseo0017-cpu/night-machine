@@ -13,7 +13,7 @@ import { shellNow } from './heat';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
 import { offered } from './research';
-import { crush, fieldOfSquare, groundKey, standingAt, tileOfGround } from './terrain';
+import { crush, fieldKey, fieldOfSquare, groundKey, leftInField, standingAt, tileOfGround } from './terrain';
 import { moduleCap, outputOf } from './tier';
 import { isBound } from './travel';
 import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
@@ -182,7 +182,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
     if (!Number.isInteger(n) || n < 1 || n > fieldHolds) out.push(`${n} pieces were pumped out of the field at ${key}`);
     if (!fieldOfSquare(cfg, world.meta.seed, sx, sy)) out.push(`there is no field at ${key}, and ${n} pieces came out of it`);
   }
-  if (pumped > (b.made[cfg.fuel.item] ?? 0)) out.push(`${pumped} pieces came out of fields, and only ${b.made[cfg.fuel.item] ?? 0} were made`);
+  if (pumped > (b.dug[cfg.fuel.item] ?? 0)) out.push(`${pumped} pieces came out of fields, and only ${b.dug[cfg.fuel.item] ?? 0} were dug`);
 
   // Rigs, planned ones too, hang on the hull with nothing but the ground before them, one for each module at most, no two
   // before the same ground and none on a door.
@@ -670,12 +670,28 @@ export interface BattleMark {
   closed: boolean[];
   /** What is left for standing in this dark era; -1 in the light. */
   credit: number;
+  /** The rigs over a field from which everything is pumped, by id, and how far the piece is that each is at. */
+  plain: Record<string, number>;
+}
+
+/** The rigs over a field from which everything is pumped, and how far the piece is that each is at. */
+function overDry(b: BattleState, cfg: BattleConfig, width: number): Record<string, number> {
+  return Object.fromEntries(b.objects.flatMap((o) => {
+    if (!objectDef(cfg, o).onHull) return [];
+    const out = [1, -1, width, -width].find((x) => !onDeck(b, width, o.tile + x)) ?? 0;
+    const before = o.tile + out;
+    const key = fieldKey(cfg, (before % width) + b.travel.x, Math.floor(before / width) + b.travel.y);
+    return leftInField(cfg, b, key) <= 0 ? [[String(o.id), o.progress]] : [];
+  }));
 }
 
 /** Has it a job, a place at a machine, a plot or a trip? */
 function atWork(o: Otter): boolean {
   return o.job >= 0 || o.device >= 0 || o.dig !== null || o.plot >= 0 || o.haul !== null || o.carry !== null;
 }
+
+/** Progress of a device in one tick at full power, with nothing that makes it faster. */
+const PLAIN_PACE = 1000;
 
 /** What the next tick is compared with (`checkBattleStep`). */
 export function markBattle(b: BattleState, world: World, config: GameConfig): BattleMark {
@@ -705,6 +721,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     colonyTick: world.clock.colonyTick,
     records: b.records.length,
     credit: b.era.dark ? b.era.credit : -1,
+    plain: overDry(b, config.battle, world.state.map.width),
     loads: tileLoads(b, config.battle),
     planned: b.jobs.map((j) => j.tile),
     dug: { ...b.dug },
@@ -810,6 +827,11 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
       const counted = (b.dug[item] ?? 0) - (before.dug[item] ?? 0);
       if (counted < (got[item] as number)) out.push(`${got[item]} ${item} dug, ${counted} counted`);
     }
+  }
+  // A field from which everything is pumped makes no rig faster.
+  for (const [id, was] of Object.entries(before.plain)) {
+    const now = after.plain[id];
+    if (now !== undefined && now - was > PLAIN_PACE) out.push(`object ${id} pumps faster over a field that is dry`);
   }
   // One that is down moves only in the arms of another.
   for (const o of b.otters) {
