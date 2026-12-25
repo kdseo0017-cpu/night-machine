@@ -9,6 +9,7 @@
 import type { BattleConfig, DeckObjectDef, GameConfig, TerrainDef } from '../../config';
 import { blocksSight } from '../map/tiles';
 import type { MapState, TileIndex } from '../map/types';
+import { eachBunkerTile } from './bunker';
 import { NO_BREAKING, computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
 import { eachFieldTile, eachLodeTile, eachStanding, nothingKnown, type Known } from './terrain';
@@ -61,6 +62,8 @@ export interface BattleDerived {
   land: Uint8Array;
   /** 1 = a field of shale, under the machine too. */
   field: Uint8Array;
+  /** Tiles of the bunkers on the ground (./bunker.ts). */
+  bunker: Set<TileIndex>;
   /** 1 = a great lode, also where it is dug out. Only for the picture. */
   lode: Uint8Array;
   /** 1 = blocks sight. */
@@ -252,6 +255,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     breakable: new Uint8Array(n),
     land: new Uint8Array(n),
     field: new Uint8Array(n),
+    bunker: new Set(),
     lode: new Uint8Array(n),
     sight: new Uint8Array(n),
     objectOn: new Int32Array(n).fill(-1),
@@ -458,6 +462,8 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
     land[t] = 0;
     if (d.deck[t] !== 1) sight[t] = 0;
   }
+  for (const t of d.bunker) if (d.deck[t] !== 1) sight[t] = 0;
+  d.bunker.clear();
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const t = y * width + x;
@@ -477,6 +483,13 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
     }
     if (terrain[id]?.blocksSight) sight[t] = 1;
   }, d.known);
+  eachBunkerTile(config.battle, b, width, height, (t) => {
+    if (d.deck[t] === 1) return;
+    d.bunker.add(t);
+    outWalk[t] = 0;
+    ground[t] = 0;
+    sight[t] = 1;
+  });
   d.lode.fill(0);
   eachLodeTile(config.battle, d.seed, b, width, { x0: 0, y0: 0, x1: width, y1: height }, (t) => {
     d.lode[t] = 1;

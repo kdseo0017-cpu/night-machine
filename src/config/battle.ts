@@ -11,6 +11,7 @@
 
 import { dayNumbers, type Column, type DayConfig } from './day';
 import { growthNumbers, type GrowthConfig } from './growth';
+import { rescueNumbers, type RescueConfig } from './rescue';
 import { projects, type ProjectDef } from './research';
 import { shock, type ShockConfig } from './shock';
 import { walls, wallStructures, type WallsConfig } from './walls';
@@ -444,6 +445,8 @@ export interface BattleConfig {
     /** No monster has done anything for this long: the raid is stuck. It ends, and that is a fault. */
     stuckSeconds: number;
   };
+  /** The fourth otter calls for help (./rescue.ts). */
+  rescue: RescueConfig;
   alarm: {
     /** Walking time from the alarm to the first contact. */
     seconds: number;
@@ -969,6 +972,7 @@ export const battleNumbers: BattleConfig = {
     idleSeconds: 6, // [approved, for testing]
     stuckSeconds: 30, // [approved, for testing]
   },
+  rescue: rescueNumbers,
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
   push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
   breach: { certain: 2, zero: 10 }, // [director]

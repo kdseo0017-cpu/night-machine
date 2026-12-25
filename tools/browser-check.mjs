@@ -689,7 +689,10 @@ await page.keyboard.press('Escape');
 // A click on an otter tells about it. Only an armed one goes where it is sent.
 const order = async () => (await battle()).otters[0].order;
 await pickOtter(0);
-expect((await page.locator('#crew .mate.picked').count()) === 1 && (await text('#info')).includes(await text('#crew .mate.picked b')), 'a card opens the panel of its otter');
+// The names are drawn anew for every game.
+const mates = await page.locator('#crew .mate').evaluateAll((all) => all.map((e) => [e.classList.contains('picked'), e.querySelector('b').textContent]));
+const told = await text('#info');
+expect(mates.length > 1 && mates.every(([picked, name], i) => picked === (i === 0) && name !== '' && told.includes(name) === picked), `a card opens the panel of its otter (${mates.map(([, name]) => name).join(', ')})`);
 await shot('18-otter');
 await wordsWhole('otter panel');
 await clickTile(5, 7);

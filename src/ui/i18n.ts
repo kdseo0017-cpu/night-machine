@@ -1,4 +1,5 @@
 /** Every text the player reads. English is the source; Korean is the first language of the screen. */
+import { RESCUE_EN, RESCUE_KO } from './rescueTexts';
 import { START_EN, START_KO } from './startTexts';
 
 const EN = {
@@ -895,6 +896,7 @@ const EN = {
   'skill.medicine': 'Care',
   'skill.research': 'Research',
   'skill.mining': 'Mining',
+  ...RESCUE_EN,
   'nav.build': 'Build (B)',
   'nav.table': 'Work table (T)',
   'nav.research': 'Research (N)',
@@ -1811,6 +1813,7 @@ const KO: Record<TextKey, string> = {
   'skill.medicine': '돌봄',
   'skill.research': '연구',
   'skill.mining': '채굴',
+  ...RESCUE_KO,
   'nav.build': '건설 (B)',
   'nav.table': '작업표 (T)',
   'nav.research': '연구 (N)',
