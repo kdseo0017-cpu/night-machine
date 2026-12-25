@@ -44,6 +44,24 @@ export function startOf(configHash: string): StartId | undefined {
   return START_IDS.find((id) => SIMS[id].configHash === configHash);
 }
 
+/**
+ * Configs of earlier pages that differ from the present ones in numbers alone: whatever a save holds means the same here,
+ * so it opens, and the run goes on with the present numbers. Only what is listed opens. A change of what the state means
+ * gets a new `version` instead, and leaves this list empty.
+ */
+export const EARLIER: ReadonlyMap<string, StartId> = new Map([
+  // Until 2026-12-25: a rock gave 30 stone an hour, not 60.
+  ['2ac24753', 'beginning'],
+  ['42696f36', 'lastDay'],
+  ['180ec283', 'bigRaid'],
+]);
+
+/** Between the configs that a run was played with, one after the other, in its log. No page has such a config: its orders alone do not lead to the same run again, so it cannot be watched. */
+const THEN = '+';
+
+/** The config a run was played with last, by its log. */
+const lastConfig = ({ configHash }: Pick<CommandLog, 'configHash'>): string => configHash.slice(configHash.lastIndexOf(THEN) + 1);
+
 export interface Spot {
   x: number;
   y: number;
@@ -83,6 +101,8 @@ export class Session {
   readonly diary: Entry[];
 
   private readonly recorder: Recorder;
+  /** What the log says of its config: more than one for a run from an earlier page. */
+  private readonly configs: string;
   private queue: GameCommand[] = [];
   private entry = 0;
   /** Ticks owed, as a fraction: also how far the picture is between the last two ticks. */
@@ -97,14 +117,20 @@ export class Session {
 
   constructor(from: NewRun | RecordFile | SlotFile) {
     this.playback = 'entries' in from ? from : null;
-    this.start = 'start' in from ? from.start : (startOf('log' in from ? from.log.configHash : from.configHash) ?? 'beginning');
+    this.start = 'start' in from ? from.start : (startOf('log' in from ? lastConfig(from.log) : from.configHash) ?? ('log' in from ? EARLIER.get(lastConfig(from.log)) : undefined) ?? 'beginning');
     this.sim = SIMS[this.start];
     this.diary = 'log' in from ? readDiary(structuredClone(from.diary)) : [];
     if ('log' in from) {
+      const { configHash } = this.sim;
       this.world = loadWorld(from.world, this.sim.config.version);
-      this.recorder = new Recorder(this.sim, this.world, from.log);
+      const { meta } = this.world;
+      const earlier = EARLIER.get(meta.configHash) === this.start && meta.configHash === lastConfig(from.log);
+      this.configs = earlier ? `${from.log.configHash}${THEN}${configHash}` : from.log.configHash;
+      if (earlier) meta.configHash = configHash;
+      this.recorder = new Recorder(this.sim, this.world, { ...from.log, configHash: lastConfig({ configHash: this.configs }) });
     } else {
       this.world = this.sim.createWorld(from.seed);
+      this.configs = this.sim.configHash;
       this.recorder = new Recorder(this.sim, this.world);
     }
     this.track();
@@ -113,7 +139,11 @@ export class Session {
 
   /** What the save slot keeps. */
   slot(number = 0): SlotFile {
-    return { format: 'night-machine-slot', number, world: saveWorld(this.world), log: structuredClone(this.recorder.log), diary: structuredClone(this.diary) };
+    return { format: 'night-machine-slot', number, world: saveWorld(this.world), log: this.log(), diary: structuredClone(this.diary) };
+  }
+
+  private log(): CommandLog {
+    return { ...structuredClone(this.recorder.log), configHash: this.configs };
   }
 
   /**
@@ -122,7 +152,8 @@ export class Session {
    */
   cameFrom({ log }: SlotFile): boolean {
     const mine = this.playback ?? this.recorder.log;
-    if (log.seed !== mine.seed || log.configHash !== mine.configHash || log.endTick > this.world.clock.tick) return false;
+    const configs = this.playback ? this.playback.configHash : this.configs;
+    if (log.seed !== mine.seed || !`${configs}${THEN}`.startsWith(`${log.configHash}${THEN}`) || log.endTick > this.world.clock.tick) return false;
     const { endTick } = log;
     const until = (entries: CommandLog['entries']): string => JSON.stringify(entries.filter((e) => e.tick < endTick));
     // Orders given in the pause in which it was saved: this run may have had more of them since.
@@ -263,7 +294,7 @@ export class Session {
   }
 
   record(): RecordFile {
-    return this.playback ?? { ...structuredClone(this.recorder.log), endHash: hashWorld(this.world) };
+    return this.playback ?? { ...this.log(), endHash: hashWorld(this.world) };
   }
 
   /** Where a monster or an otter is drawn: between its places of the last two ticks. */
@@ -350,7 +381,9 @@ function follow<T extends Stride & { id: number }>(tracks: Map<number, Track>, m
 /** Reads a record file. Null when it is not a record this version can play. */
 export function parseRecord(text: string): RecordFile | null {
   try {
-    return readRecord(JSON.parse(text));
+    const record = readLog(JSON.parse(text));
+    // Its orders lead to the same run only with the very numbers it was played with.
+    return record && startOf(record.configHash) !== undefined && opens(record) ? record : null;
   } catch {
     return null;
   }
@@ -361,8 +394,8 @@ export function parseSlot(text: string | null): SlotFile | null {
   try {
     const data = JSON.parse(text ?? 'null') as Partial<SlotFile> | null;
     if (data?.format !== 'night-machine-slot' || typeof data.world !== 'string') return null;
-    const log = readRecord(data.log);
-    if (!log) return null;
+    const log = readLog(data.log);
+    if (!log || !opens(log)) return null;
     const { endHash: _, ...rest } = log;
     const slot: SlotFile = { format: data.format, number: typeof data.number === 'number' ? data.number : 0, world: data.world, log: rest, diary: readDiary(data.diary) };
     // It must open: a slot that is damaged is no slot.
@@ -373,17 +406,18 @@ export function parseSlot(text: string | null): SlotFile | null {
   }
 }
 
-/** Was this log written under the rules and numbers of this version? */
-export function fromThisVersion(input: unknown): boolean {
+/** Can a run with this log be gone on with here: was it written under these rules, and under these numbers or others that are known? */
+export function opens(input: unknown): boolean {
   const data = input as Partial<RecordFile> | null;
-  const start = data && typeof data.configHash === 'string' ? startOf(data.configHash) : undefined;
-  return start !== undefined && data?.version === SIMS[start].config.version;
+  if (typeof data?.configHash !== 'string') return false;
+  const config = lastConfig({ configHash: data.configHash });
+  const start = startOf(config) ?? EARLIER.get(config);
+  return start !== undefined && data.version === SIMS[start].config.version;
 }
 
-function readRecord(input: unknown): RecordFile | null {
+function readLog(input: unknown): RecordFile | null {
   const data = input as Partial<RecordFile> | null;
-  const start = data && typeof data.configHash === 'string' ? startOf(data.configHash) : undefined;
-  if (!data || !start || data.format !== 'night-machine-log' || data.version !== SIMS[start].config.version) return null;
+  if (!data || data.format !== 'night-machine-log' || typeof data.configHash !== 'string') return null;
   if (!Number.isInteger(data.seed) || !Number.isInteger(data.endTick) || !Array.isArray(data.entries)) return null;
   let last = -1;
   for (const e of data.entries) {

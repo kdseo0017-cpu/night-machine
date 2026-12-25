@@ -18,7 +18,7 @@ import type { FuelPlan } from '../sim/battle/era';
 import { Controls } from './controls';
 import { signsOf } from './signs';
 import { adviceText, graceText, otterHtml, panelHtml } from './words';
-import { parseRecord, parseSlot, Session } from './session';
+import { EARLIER, parseRecord, parseSlot, Session, type SlotFile } from './session';
 import './testHouse';
 
 function sources(dir: string): string[] {
@@ -140,6 +140,30 @@ describe('a session', () => {
     const record = loaded.record();
     expect(hashWorld(replay(loaded.sim, record))).toBe(record.endHash);
     for (const bad of [null, '', '{}', JSON.stringify({ ...slot, world: '{}' }), JSON.stringify({ ...slot, log: { ...slot.log, endTick: 1 } })]) expect(parseSlot(bad)).toBeNull();
+  });
+
+  it('goes on with a save from an earlier page that differs in numbers alone; what comes of it is no record of this version', () => {
+    const [earlier] = [...EARLIER].find(([, id]) => id === 'lastDay')!;
+    const session = play(new Session(start), 30);
+    const own = session.sim.configHash;
+    const from = (configHash: string, log = configHash): SlotFile => {
+      const slot = session.slot();
+      return { ...slot, world: slot.world.replace(`"configHash":"${own}"`, `"configHash":"${configHash}"`), log: { ...slot.log, configHash: log } };
+    };
+    const old = parseSlot(JSON.stringify(from(earlier)));
+    expect(old).not.toBeNull();
+    let loaded = new Session(old!);
+    expect([loaded.start, loaded.world.meta.configHash, hashWorld(loaded.world) === hashWorld(session.world), loaded.cameFrom(old!)]).toEqual(['lastDay', own, true, true]);
+    // Saved here and opened once more, it is still the same run from both.
+    play(loaded, 10);
+    const slot = loaded.slot();
+    loaded = new Session(parseSlot(JSON.stringify(slot))!);
+    play(loaded, 10);
+    expect([slot, old!, session.slot()].map((x) => loaded.cameFrom(x))).toEqual([true, true, false]);
+    expect(loaded.record().configHash).toBe(`${earlier}+${own}`);
+    expect([parseRecord(JSON.stringify(loaded.record())), parseRecord(JSON.stringify({ ...session.record(), configHash: earlier }))]).toEqual([null, null]);
+    // Neither one that nobody knows, nor one whose two halves do not belong together.
+    for (const bad of [from('1234abcd'), from(earlier, own), from(own, earlier), from(earlier, `1234abcd`)]) expect(parseSlot(JSON.stringify(bad))).toBeNull();
   });
 
   it('knows whether a save is an earlier moment of the same run', () => {

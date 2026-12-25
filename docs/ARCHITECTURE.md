@@ -35,7 +35,7 @@ Systems mutate the world in place (fast, simple). Tests that need purity clone f
 - `Recorder` logs `{tick, commands}`; `replay(sim, log)` rebuilds the run. Logs and saves carry the config hash and version and are refused under another config.
 
 ## Saves
-`saveWorld(world)` writes canonical JSON with a format tag and version. `loadWorld(json, version)` refuses other versions. No silent migration: when the state meaning changes, bump `config.version`.
+`saveWorld(world)` writes canonical JSON with a format tag and version. `loadWorld(json, version)` refuses other versions. No silent migration: when the state meaning changes, bump `config.version`. When only numbers change, the page may open saves of the config before: `EARLIER` in `src/ui/session.ts` lists them, the run goes on with the present numbers, and its log names both configs, so that it is never replayed as if it had been played with one.
 
 ## Derived data (computed results kept outside the world)
 Some data is only a function of the state, costly to recompute and needed often: path grids, room labels, later power networks and reachability. It lives outside the world, so it is never saved, hashed or replayed.

@@ -118,6 +118,10 @@ describe('the ground', () => {
 });
 
 describe('digging', () => {
+  it('stone comes four times as fast as ore, pinned here and nowhere else', () => {
+    expect([B.terrain.tallRock!.perHour, B.terrain.oreVein!.perHour]).toEqual([60, 15]);
+  });
+
   it('a mark sends an otter out; it digs until its load is full and brings it in at once', () => {
     for (const item of ['stone', 'ore']) {
       const t = bench(1, { ...LIGHT, start: morning() });

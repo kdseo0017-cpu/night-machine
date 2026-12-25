@@ -819,9 +819,9 @@ export const battleNumbers: BattleConfig = {
       device: { runs: 'always', crewed: true, heavy: false, column: 'research', keepsHalf: false, recipes: null, draw: 50, makes: [], picks: false, dishes: false, researches: true, perHour: 0, pace: {}, takes: null, parts: {}, outVolume: 0, fieldPace: 1 },
     },
   },
-  // Amounts and paces [ops, for testing].
+  // Amounts and paces [ops, for testing]; stone comes quicker than ore [director 2026-12-25; amount for testing].
   terrain: {
-    tallRock: { blocksMove: true, blocksSight: true, item: 'stone', amount: 30, perHour: 30 },
+    tallRock: { blocksMove: true, blocksSight: true, item: 'stone', amount: 30, perHour: 60 },
     oreVein: { blocksMove: false, blocksSight: false, item: 'ore', amount: 40, perHour: 15 },
   },
   land: {
