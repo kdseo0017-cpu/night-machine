@@ -49,7 +49,7 @@ export const walls: WallsConfig = {
     { wall: 'concreteWall', door: 'concreteDoor', adds: { stone: 20, steel: 35 }, hp: 2000, raiseSeconds: 30, needs: 'concrete', mend: { cost: { stone: 20, steel: 8 }, seconds: 150 } },
   ],
   door: { steel: 5 }, // [director 2026-12-24, for testing]
-  doorShare: 0.7, // [director 2026-12-25, for testing]
+  doorShare: 0.85, // [director 2026-12-25, for testing]
   // Quick enough to close the machine on the first day, and slow enough that tearing a wall down and building it anew is never quicker than repairing it [director].
   buildSeconds: 10,
   back: { stone: 0, steel: 1 }, // all its steel and none of its stone [director 2026-12-24]

@@ -1,12 +1,11 @@
-/** Monsters outside go for what breaks sooner close by [director 2026-12-25, for testing]. */
+/** Monsters outside go for a door or a lower wall close by [director 2026-12-25, for testing]. */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core/serialize';
-import { crowdTiles } from './derive';
 import { CORNERS, bench, eventsOf, putBuilding, stageRaid, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
-const NEAR = B.weakSpots.tiles;
+const { tiles: NEAR, most: MOST } = B.weakSpots;
 /** The last tile of a side: from the place before the first one it is as far as a monster looks. */
 const LAST = B.deck.size - 1;
 
@@ -44,7 +43,7 @@ describe('a weak spot close by', () => {
 
   it('draws them: a door as far away as they look, but none a tile further', () => {
     for (const [tiles, drawn] of [[NEAR, true], [NEAR - 1, false]] as const) {
-      const t = house({ tiles });
+      const t = house({ tiles, most: MOST });
       door(t, LAST, 0);
       expect(firstStruck(t, 0)).toBe(drawn ? t.at(LAST, 0) : t.at(0, 0));
     }
@@ -57,50 +56,63 @@ describe('a weak spot close by', () => {
     expect(firstStruck(near, LAST - 1)).toBe(near.at(LAST, 1));
   });
 
-  it('is a wall of a lower step among better ones as well, or one that is cracked; the weakest of them', () => {
+  it('is a wall of a lower step among better ones as well', () => {
     const t = house();
     for (let i = 0; i <= LAST; i++) for (const [x, y] of [[i, 0], [i, LAST], [0, i], [LAST, i]] as const) if (x !== 5 || y !== 0) wall(t, 'boundWall', x, y);
     expect(firstStruck(t, 1)).toBe(t.at(5, 0));
-    const cracked = house();
-    cracked.b.damage[String(cracked.at(6, 0))] = 100;
-    cracked.b.damage[String(cracked.at(3, 0))] = 50;
-    expect(firstStruck(cracked, 2)).toBe(cracked.at(6, 0));
-    // It is walking and breaking together: a scratch is not worth the way.
-    const scratch = house();
-    const { speed, wallDamage, strikeSeconds } = B.monsters[B.raids.monster]!;
-    scratch.b.damage[String(scratch.at(7, 0))] = (5 / speed) * (wallDamage / strikeSeconds) * 0.8;
-    expect(firstStruck(scratch, 2)).toBe(scratch.at(2, 0));
   });
 
-  it('with walls all alike leaves everything as it is', () => {
-    const before = (tiles: number): unknown => {
-      const t = house({ tiles });
-      stageRaid(t, Array.from({ length: 30 }, (_, i) => [i % 11, -5 - Math.floor(i / 11)] as [number, number]));
-      t.until(() => t.b.monsters.filter((m) => m.role === 'strike').length > 4, t.seconds(20));
-      return t.b.monsters.map((m) => [m.id, m.x, m.y, m.role, m.place]);
+  it('is never one that is only cracked, however badly', () => {
+    const t = house();
+    t.b.damage[String(t.at(6, 0))] = B.structures.wall!.hp - 1;
+    expect(firstStruck(t, 2)).toBe(t.at(2, 0));
+  });
+
+  it('leaves a base without a door or a lower wall as it is: the same raid to the last monster', () => {
+    const raid = (tiles: number): unknown => {
+      const t = bench(4, { start: CORNERS, weakSpots: { tiles, most: MOST } });
+      t.step({ type: 'debug.raid', count: 30 }, { type: 'lever.set', down: true });
+      for (let i = 0; i < t.seconds(150) && t.b.raid && !t.world.over; i++) t.step();
+      expect(t.b.records[0]!.wallsWrecked).toBeGreaterThan(0);
+      return JSON.stringify(t.world.state);
     };
-    expect(before(NEAR)).toEqual(before(0));
+    expect(raid(NEAR)).toBe(raid(0));
+  }, 60_000);
+
+  it('is chosen by a few at a time, and the next one takes what is next best', () => {
+    // Nothing breaks while it is watched.
+    const monsters = { ...B.monsters, [B.raids.monster]: { ...B.monsters[B.raids.monster]!, wallDamage: 0.01 } };
+    const t = house(B.weakSpots, { monsters });
+    door(t, 6, 0);
+    const all = stageRaid(t, Array.from({ length: MOST + 2 }, () => [1, -1] as [number, number]));
+    t.step();
+    // All look at once: a few for the door, the next one for the place where it is, or the nearest one that is left.
+    const { width } = t.world.state.map;
+    const goes = (): number => t.b.monsters.filter((m) => m.aim >= 0 && m.aim % width >= t.b.deck.x + 5).length;
+    expect(goes()).toBe(MOST);
+    // Those two stay where they are: one strikes there, the other pushes or strikes next to it.
+    t.run(t.seconds(1));
+    const near = all.filter((m) => m.place !== '');
+    expect(near).toHaveLength(2);
+    expect(near.every((m) => Math.abs((m.x - t.b.deck.x) - 1) <= 1)).toBe(true);
+    t.run(t.seconds(10));
+    expect(t.b.places.map((p) => p.wall)).toContain(t.at(6, 0));
+    expect(all.filter((m) => m.role === 'walk')).toEqual([]);
   });
 
-  it('takes as many as have room there, and the others spread to what is next best', () => {
-    // Nothing breaks while it is watched.
+  it('that is full sends the others elsewhere, and nobody is left without a place', () => {
     const monsters = { ...B.monsters, [B.raids.monster]: { ...B.monsters[B.raids.monster]!, wallDamage: 0.01 } };
     const t = house(B.weakSpots, { monsters });
     door(t, 4, 0);
     stageRaid(t, Array.from({ length: 40 }, (_, i) => [i % 10, -4 - Math.floor(i / 10)] as [number, number]));
     t.run(t.seconds(25));
-    const at = t.b.places.find((p) => p.wall === t.at(4, 0))!;
-    // Its crowd is full, or what is left of its room is taken by those next door.
-    const { width } = t.world.state.map;
-    const stand = new Set(t.b.monsters.map((m) => m.y * width + m.x));
-    expect(crowdTiles(B.push.rows, at.tile, at.wall, width, (x) => !stand.has(x))).toEqual([]);
-    expect(at.pushers.length).toBeGreaterThan(B.push.rows[0]!);
-    expect(t.b.places.length).toBeGreaterThan(3);
+    expect(t.b.places.map((p) => p.wall)).toContain(t.at(4, 0));
+    expect(t.b.places.length).toBeGreaterThan(4);
     expect(t.b.monsters.filter((m) => m.role === 'walk')).toEqual([]);
   });
 
-  it('leaves the crowds as they are: with nothing better close by, one joins the smallest crowd of its tile, not the one at the weaker wall', () => {
-    const t = house({ tiles: 0 });
+  it('leaves the crowds as they are: with nothing better close by, one joins the smallest crowd of its tile, not the one at the door', () => {
+    const t = house({ tiles: 0, most: MOST });
     // Two that strike, one of them with a pusher; the tile behind them is in both crowds.
     const [a, b, c, d] = stageRaid(t, [[3, -1], [4, -1], [4, -2], [3, -2]]);
     const places = [[a!, 3], [b!, 4]] as const;
@@ -108,7 +120,7 @@ describe('a weak spot close by', () => {
     for (const [i, [m]] of places.entries()) Object.assign(m, { role: 'strike', place: t.b.places[i]!.id });
     Object.assign(c!, { role: 'push', place: t.b.places[1]!.id, slot: 0 });
     t.b.places[1]!.pushers.push(c!.id);
-    t.b.damage[String(t.at(4, 0))] = 100;
+    door(t, 4, 0);
     t.sim.dropDerived(t.world);
     t.step();
     expect([d!.role, d!.place]).toEqual(['push', t.b.places[0]!.id]);
@@ -118,7 +130,7 @@ describe('a weak spot close by', () => {
     const t = house();
     const [m] = stageRaid(t, [[2, -1]]);
     t.run(t.seconds(2));
-    t.b.damage[String(t.at(6, 0))] = 300;
+    door(t, 6, 0);
     t.run(t.seconds(3));
     expect(t.b.places.map((p) => p.wall)).toEqual([t.at(2, 0)]);
     m!.role = 'walk';

@@ -77,6 +77,11 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
     if (m.role === 'otter' && !world.over && b.otters.find((o) => o.id === m.target)?.down !== false) out.push(`monster ${m.id} strikes an otter that is down`);
   }
 
+  // No more than a few choose the same place from afar.
+  const chosen = new Map<TileIndex, number>();
+  for (const m of b.monsters) if (m.aim >= 0) chosen.set(m.aim, (chosen.get(m.aim) ?? 0) + 1);
+  for (const [t, n] of chosen) if (n > cfg.weakSpots.most) out.push(`${n} monsters have chosen the place ${t}`);
+
   // Strike places: one striker, facing an intact wall straight on, with a crowd that fits behind it.
   const placeIds = new Set<string>();
   const crowdMax = 1 + cfg.push.rows.reduce((sum, n) => sum + n, 0);

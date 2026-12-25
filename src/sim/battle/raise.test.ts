@@ -344,7 +344,7 @@ describe('fallen walls of a better step', () => {
 
 describe('monsters and better walls', () => {
   it('a wall takes the damage of its step', () => {
-    const t = bench(1, { ...NO_RACKS, start: { ...HOUSE, objects: HOUSE.objects.filter((o) => ['heart', 'gearRack', 'rig'].includes(o.def)), turrets: [], goods: {} } });
+    const t = bench(1, { ...NO_RACKS, start: { ...HOUSE, objects: HOUSE.objects.filter((o) => ['heart', 'gearRack', 'rig'].includes(o.def)), turrets: [], goods: {} }, weakSpots: { ...B.weakSpots, tiles: 0 } });
     const wall = t.at(3, 0);
     stands(t, wall, 'boundWall');
     stageRaid(t, [[3, -1]]);

@@ -36,7 +36,7 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect([B.work.repairRatio, B.work.wreckRepairShare, B.work.demolishRefund, B.work.rubbleRefund]).toEqual([0.75, 0.25, 0.5, 0.25]);
     expect(B.door.closeSeconds).toBe(0.6);
     expect(B.power.standbyShare).toBe(0.1);
-    expect(B.structures.door!.hp).toBe(350); // 70% of its wall [director 2026-12-25, for testing]
+    expect(B.structures.door!.hp).toBe(425); // 85% of its wall [director 2026-12-25, for testing]
   });
 });
 
