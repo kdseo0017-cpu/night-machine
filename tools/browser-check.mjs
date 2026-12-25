@@ -686,7 +686,7 @@ await markNearest('ore', 4);
 await speed(6);
 await until('the smelter stands', (x) => x.state.battle.objects.some((o) => o.def === 'smelter'), 60);
 // More steel is aboard than its target asks for.
-await debug({ type: 'target.set', item: 'steel', amount: 60, noLimit: true });
+await debug({ type: 'target.set', item: 'steel', way: 'endless', amount: 0 });
 const w1 = await playOn('the first steel', (x) => x.state.battle.objects.some((o) => o.def === 'smelter' && (o.progress > 0 || (o.holds.steel ?? 0) > 0)), 60);
 expect(!w1.over, 'the smelter works');
 await wait(200);
@@ -775,11 +775,11 @@ for (const language of ['Korean', 'English']) {
   for (const [where, show] of places) {
     await page.keyboard.press('Escape');
     await show();
-    for (const [amount, noLimit] of [[0, false], [150, false], [1000, false], [10, true]]) {
-      for (const item of Object.keys(asBefore)) await debug({ type: 'target.set', item, amount: Math.min(amount, item === 'steel' ? 1000 : 50), noLimit });
+    for (const [amount, way] of [[0, 'stock'], [150, 'count'], [1000, 'stock'], [0, 'endless']]) {
+      for (const item of Object.keys(asBefore)) await debug({ type: 'target.set', item, way, amount: Math.min(amount, item === 'steel' ? 1000 : 50) });
       await debug({ type: 'crop.limit', def: 'mushroom', amount: Math.min(200, amount) });
       await wait(150);
-      await panelWhole(`${where}, target ${noLimit ? 'without limit' : amount}, in ${language}`);
+      await panelWhole(`${where}, ${way} ${amount}, in ${language}`);
       if (amount === 150) await shot(`31-target-${where}-${language}`);
     }
   }
@@ -787,7 +787,7 @@ for (const language of ['Korean', 'English']) {
   await press('#language');
   await press('#options');
 }
-for (const [item, { amount, noLimit }] of Object.entries(asBefore)) await debug({ type: 'target.set', item, amount, noLimit });
+for (const [item, { way, amount, count }] of Object.entries(asBefore)) await debug({ type: 'target.set', item, way, amount: way === 'count' ? count : amount });
 await debug({ type: 'crop.limit', def: 'mushroom', amount: -1 });
 expect((await page.locator('#foods .good:not([hidden]) svg').count()) === 4 && (await page.locator('#crew .mood svg').count()) === 3, 'food and mood carry signs that need no explanation');
 await page.keyboard.press('Escape');
@@ -1019,11 +1019,11 @@ expect(!(await page.isVisible('#info')), 'and Esc lets go of it');
 // The window of a machine has the same as a button, for the otter that was selected.
 await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
 // No target is set when a game begins, and without one there is nothing to cook.
-await debug({ type: 'target.set', item: 'simpleMeal', amount: 5, noLimit: false });
+await debug({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 5 });
 await wait(150);
 const stove = await find('stove');
 // A stove cooks nothing until it is asked to.
-await debug({ type: 'target.set', item: 'simpleMeal', amount: 50, noLimit: false });
+await debug({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 50 });
 await wait(150);
 await press('#crew .card >> nth=1');
 await clickTile(stove.x, stove.y);
@@ -1108,13 +1108,19 @@ const up = await playOn('the turret is mounted', mounted, 400);
 expect(Object.values(up.state.map.mount).filter((m) => m.def === 'turret').length === 8, 'the turret from the workbench stands on the wall');
 const bench = await find('workbench');
 await clickTile(bench.x, bench.y);
-expect((await battle()).targets.component.amount === 0 && (await status('쉬는 중')), `nothing is made for stock until the player asks for it (${await text('#info')})`);
+expect((await battle()).targets.component.count === 0 && (await status('쉬는 중')), `nothing is made but for plans until the player asks for it (${await text('#info')})`);
 await wordsWhole('the workbench at rest');
 await shot('g1-workbench-at-rest');
 // Components are counted one by one: up to six, down and back.
 for (const amount of [5, 6, 1, 6]) {
-  await press(`#info [data-send*='"component","amount":${amount},']`);
-  expect((await battle()).targets.component.amount === amount, `the target of components can be ${amount}`);
+  await press(`#info [data-send*='"component","way":"count","amount":${amount}}']`);
+  expect((await battle()).targets.component.count === amount, `${amount} components can be ordered`);
+}
+// One button goes through the three ways, and the number comes along. It stays with six aboard: the refinery takes some.
+for (const [way, number] of [['stock', 6], ['endless', 6], ['count', 6], ['stock', 6]]) {
+  await press(`#info [data-send*='"component","way":"${way}"']`);
+  const order = (await battle()).targets.component;
+  expect(order.way === way && (way === 'count' ? order.count : order.amount) === number, `components can be ordered by ${way}`);
 }
 const parts = (await battle()).made.component ?? 0;
 await playOn('the first component', (w) => (w.state.battle.made.component ?? 0) > parts, 400);

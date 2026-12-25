@@ -38,7 +38,7 @@ describe('the stove', () => {
   const nearly = { mushroom: 16, preservedMeal: 15, fineMeal: FINE - 1, simpleMeal: HOUSE.targets.simpleMeal! };
   const fine = (): Bench => {
     const t = kitchen(nearly);
-    t.b.targets.fineMeal = { amount: FINE, noLimit: false, resting: false };
+    t.b.targets.fineMeal = { way: 'stock', amount: FINE, count: 0, turn: 0, resting: false };
     return t;
   };
 

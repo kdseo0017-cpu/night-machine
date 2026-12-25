@@ -571,7 +571,7 @@ function growth(seed: number): boolean {
       else if (![...b.objects, ...b.jobs].some((o) => o.def === 'refinery')) commands.push({ type: 'debug.goods', item: 'steel', amount: 60 }, ...[at(-2, 5), at(-8, 2), at(6, 3)].map((tile): GameCommand => ({ type: 'build.place', def: 'refinery', tile, turned: false })));
       // One turret of each kind, from the plan to the wall; what they are made of falls from the sky.
       for (const [def, x] of [['turret', 5], ['mortar', 6], ['flame', 7]] as const) if (!world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
-      commands.push({ type: 'target.set', item: 'chemfuel', amount: 60, noLimit: false }, { type: 'target.set', item: 'component', amount: 6, noLimit: false });
+      commands.push({ type: 'target.set', item: 'chemfuel', way: 'stock', amount: 60 }, { type: 'target.set', item: 'component', way: 'stock', amount: 6 }, { type: 'target.set', item: 'turret', way: 'count', amount: 2 });
       // Plain ground gives too little shale for a flame turret in this time.
       if (!went.pieces && !Object.values(b.stock).some((x) => (x.shale ?? 0) > 0)) commands.push({ type: 'debug.goods', item: 'shale', amount: 25 });
       // The generator takes all shale before the refinery gets any more: what the flame turret lacks falls from the sky too.

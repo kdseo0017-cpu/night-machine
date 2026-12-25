@@ -147,11 +147,11 @@ describe('words', () => {
     setLang('en');
   });
 
-  it('say at the cap of modules that the generator has to be upgraded', () => {
+  it('say at the cap of modules that the generator has to be raised', () => {
     setLang('en');
-    expect(t('reason.tier')).toMatch(/upgraded/);
+    expect(t('reason.tier')).toMatch(/raised/);
     setLang('ko');
-    expect(t('reason.tier')).toContain('업그레이드');
+    expect(t('reason.tier')).toContain('올려야');
     setLang('en');
   });
 });

@@ -67,6 +67,8 @@ export function skillFacts(board: Board, o: Otter, skill: Skill, mark?: Mark): s
   const { speed } = board.cfg.skills;
   const signed = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
   const does = skill === 'shooting' ? t('skill.hit', { n: signed(Math.round(100 * hitBonus(board, o))) }) : t('skill.speed', { n: Math.round(100 * (speed[level] ?? 1)) });
-  const more = mark ? t(`ask.mark.${mark}`) : level < mostLevel(board) ? t('skill.next', { n: Math.floor(100 * toNext(board, o, skill)) }) : t('skill.most');
+  // Over a cell one line does: level, speed, and how far this otter can come.
+  if (mark) return `<b class="line">${escape(`${t(`skill.${skill}`)} ${level} · ${does}`)}</b> <span class="dim">${escape(t('skill.limit', { n: mostLevel(board) }))}</span>`;
+  const more = level < mostLevel(board) ? t('skill.next', { n: Math.floor(100 * toNext(board, o, skill)) }) : t('skill.most');
   return `<b>${escape(`${t(`skill.${skill}`)} ${level} · ${does}`)}</b><span class="dim">${escape(more)}</span>`;
 }

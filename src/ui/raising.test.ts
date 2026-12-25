@@ -20,7 +20,12 @@ const setup = () => {
   const [wall] = Object.keys(base).map(Number).filter((x) => base[String(x)]!.def === steps[0]!.wall && !mount[String(x)]);
   const html = (): string => panelHtml(session, board(), wall!, false);
   /** The commands of the buttons that can be pressed, by their words. */
-  const buttons = (): Record<string, GameCommand> => Object.fromEntries([...html().matchAll(/<button([^>]*) data-send="([^"]*)">([^<]*)<\/button>/g)].filter((m) => !m[1]!.includes('disabled')).map((m) => [m[3], JSON.parse(m[2]!.replace(/&#34;/g, '"')) as GameCommand]));
+  const buttons = (): Record<string, GameCommand> =>
+    Object.fromEntries(
+      [...html().matchAll(/<button([^>]*) data-send="([^"]*)"[^>]*>(.*?)<\/button>/g)]
+        .filter((m) => !m[1]!.includes('disabled'))
+        .map((m) => [m[3]!.replace(/<[^>]*>/g, ''), JSON.parse(m[2]!.replace(/&#34;/g, '"')) as GameCommand]),
+    );
   const send = (command: GameCommand): void => {
     session.send(command);
     session.frame(1 / 30);

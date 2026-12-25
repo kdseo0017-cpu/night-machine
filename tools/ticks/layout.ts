@@ -2,7 +2,7 @@
  * What stands where in a base, what lies in it and what is planned: enough to set the same base up again with the rules
  * of any version, as a scene for `npm run ticks`. Only places, numbers and the ids of the content: no names, no dates.
  */
-import { START_CONFIGS, type GameConfig } from '../../src/config';
+import { START_CONFIGS, type GameConfig, type MakeWay } from '../../src/config';
 import type { World } from '../../src/core/types';
 import { total } from '../../src/sim/battle/goods';
 import { hourTicks } from '../../src/sim/battle/calendar';
@@ -24,6 +24,12 @@ interface Order {
   done: number;
 }
 
+/** Both shapes at once, for the bench runs one layout with the rules of today and with those of an older commit. */
+const wayOf = (t: Layout['targets'][string]): object => {
+  const way = t.way ?? (t.noLimit ? 'endless' : 'stock');
+  return { ...t, way, noLimit: way === 'endless' };
+};
+
 export interface Layout {
   /** In whole game hours since midnight before day 1. */
   hour: number;
@@ -36,7 +42,8 @@ export interface Layout {
   objects: { at: Spot; def: string; turned: boolean; on: boolean; makes: string; progress: number; accepts: string[]; holds: Goods; fresh: Goods }[];
   stock: { at: Spot; goods: Goods; fresh: Goods }[];
   crops: { at: Spot; def: string; sown: boolean; grown: number; work: number }[];
-  targets: Record<string, { amount: number; noLimit: boolean }>;
+  /** In layouts of before save version 25 `noLimit` stands for the way "without end", and else it was a stock. */
+  targets: Record<string, { amount: number; way?: MakeWay; count?: number; noLimit?: boolean }>;
   research: { done: string[]; line: string[] };
   otters: { at: Spot; hunger: number; rest: number; mood: number; shift: string; diet: string; activity: string; marks: Record<string, string> }[];
   /** Where the machine is, and the ground around it that is not as it was. */
@@ -76,7 +83,7 @@ export function layoutOf(world: World, config: GameConfig): Layout {
     objects: b.objects.map((o) => ({ at: spot(o.tile), def: o.def, turned: o.turned, on: o.on, makes: o.makes, progress: o.progress, accepts: [...o.accepts], holds: rounded(o.holds), fresh: rounded(o.fresh) })),
     stock: Object.entries(b.stock).map(([t, goods]) => ({ at: spot(Number(t)), goods: rounded(goods), fresh: rounded(b.fresh[t]) })),
     crops: Object.entries(b.crops).map(([t, c]) => ({ at: spot(Number(t)), def: c.def, sown: c.sown, grown: round(c.grown), work: c.work })),
-    targets: Object.fromEntries(Object.entries(b.targets).map(([item, t]) => [item, { amount: t.amount, noLimit: t.noLimit }])),
+    targets: Object.fromEntries(Object.entries(b.targets).map(([item, t]) => [item, { amount: t.amount, way: t.way, count: t.count }])),
     research: { done: [...b.research.done], line: [...b.research.line] },
     otters: b.otters.map((o) => ({ at: [o.x - b.deck.x, o.y - b.deck.y], hunger: round(o.hunger), rest: round(o.rest), mood: round(o.mood), shift: o.shift, diet: o.diet, activity: o.activity, marks: { ...o.marks } })),
     travel: { x: b.travel.x, y: b.travel.y, moving: b.travel.phase === 'moving' },
@@ -133,7 +140,7 @@ export function furnish(world: World, config: GameConfig, layout: Layout, order:
     if (Object.keys(fresh).length > 0) b.fresh[String(tile(at))] = { ...fresh };
   }
   for (const { at, sown, grown, work } of layout.crops) Object.assign(b.crops[String(tile(at))] as object, { sown, grown, work, ...('peak' in (b.crops[String(tile(at))] as object) ? { peak: grown } : {}) });
-  for (const [item, t] of Object.entries(layout.targets)) if (b.targets[item]) Object.assign(b.targets[item] as object, t);
+  for (const [item, t] of Object.entries(layout.targets)) if (b.targets[item]) Object.assign(b.targets[item] as object, wayOf(t));
   b.research.line = [...layout.research.line];
   layout.otters.forEach(({ hunger, rest, mood, shift, diet, activity, marks }, i) => {
     const o = b.otters[i] as (typeof b.otters)[number];

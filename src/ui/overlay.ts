@@ -1,6 +1,7 @@
 /** Marks drawn over the lit picture: previews, plans, the field of fire, otter signs and the alarm's arrow. */
 import type { Board } from '../sim/battle/battle';
-import { modulesOf, objectDef } from '../sim/battle/derive';
+import { footprint, modulesOf, objectDef } from '../sim/battle/derive';
+import { heartOf } from '../sim/battle/devices';
 import { coverage, jobTiles } from '../sim/battle/placement';
 import { hangsAt, outward, overField } from '../sim/battle/rig';
 import { goalOf } from '../sim/battle/travel';
@@ -14,8 +15,9 @@ import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
 import { bedUnder, needMark, type NeedMark } from './panels';
 import type { Session } from './session';
 import type { Painter } from './painter';
+import { LayerPainter, type Layer } from './layers';
 import type { Show } from './show';
-import { borderOf, deviceLamp, planShare, type Signs } from './signs';
+import { borderOf, deviceLamp, planShare, standSign, type Signs, type StandSign } from './signs';
 
 const TAU = 2 * Math.PI;
 /** Milliseconds for which the ring on the tile an otter was sent to is seen. */
@@ -36,6 +38,7 @@ export class Overlay {
   private field: Field | null = null;
   private fieldAge = 0;
   private hatch: CanvasPattern | null = null;
+  private readonly layers = new LayerPainter();
   private readonly start = performance.now();
   private readonly breach = new Breach();
   /** Alt is held: every wall and door that is hurt shows its health. */
@@ -48,7 +51,7 @@ export class Overlay {
    * `textBottom` = where the first line of the messages at the top ends, in pixels of the canvas. A painter that throws
    * its own signs on the ground gets only what floats over things: lamps, bars, flags and the arrow.
    */
-  draw(painter: Painter, show: Show, session: Session, signs: Signs, controls: Controls, textBottom: number): void {
+  draw(painter: Painter, show: Show, session: Session, signs: Signs, controls: Controls, textBottom: number, layer: Layer | null = null): void {
     const board = session.board();
     const ctx = painter.marks;
     const flat = painter.kind === 'plain';
@@ -66,6 +69,15 @@ export class Overlay {
       if (signs.fire) this.fieldOfFire(ctx, board, signs.fire.def, signs.fire.tile, px);
       this.opened(ctx, board, signs, px);
     }
+    // The lever is up while monsters come: the generator says so itself.
+    const heart = b.raid && !b.leverDown ? heartOf(board) : undefined;
+    const rings: [readonly number[], string, number][] = [[signs.lit?.fed ?? [], '#ffb04a', 3], [signs.lit?.without ?? [], '#ff4a3c', 4]];
+    if (heart) rings.push([footprint(objectDef(cfg, heart), heart.tile, heart.turned, d.width), `rgba(255,74,60,${(0.45 + 0.55 * beat).toFixed(2)})`, 5]);
+    for (const [tiles, color, thick] of rings) {
+      if (tiles[0] === undefined) continue;
+      painter.tiles(painter.heightAt(session, tiles[0]));
+      this.edge(ctx, tiles, d.width, color, thick * px);
+    }
     for (const o of b.objects) {
       const def = objectDef(cfg, o);
       if (!def.device) continue;
@@ -73,8 +85,11 @@ export class Overlay {
       const at = def.onHull ? hangsAt(board, o) : o.tile;
       painter.tiles(painter.heightAt(session, at));
       this.deviceSign(ctx, (at % d.width) + 0.14, Math.floor(at / d.width) + 0.14, LAMPS[deviceLamp(board, o)], px);
+      const why = standSign(board, o);
+      if (why) this.standSign(ctx, (at % d.width) + (def.onHull ? 1 : o.turned ? def.h : def.w) / 2, Math.floor(at / d.width) + (def.onHull ? 1 : o.turned ? def.w : def.h) / 2, why);
     }
     painter.tiles();
+    this.layers.draw(ctx, board, layer, controls.tool, px * show.camera.dots);
     if (flat) this.placing(ctx, board, signs, px);
     for (const c of signs.power?.claims ?? []) {
       painter.tiles(painter.heightAt(session, c.tile));
@@ -232,6 +247,20 @@ export class Overlay {
     ctx.globalAlpha = 1;
   }
 
+  /** An outline around some tiles. */
+  private edge(ctx: Ctx, tiles: readonly number[], width: number, color: string, thick: number): void {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = thick;
+    ctx.beginPath();
+    for (const [t, side] of borderOf(tiles, width)) {
+      const x = (t % width) + (side === 1 ? 1 : 0);
+      const y = Math.floor(t / width) + (side === 2 ? 1 : 0);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (side % 2 === 0 ? 1 : 0), y + (side % 2));
+    }
+    ctx.stroke();
+  }
+
   /** A frame around the thing whose panel is open, or its room. */
   private opened(ctx: Ctx, board: Board, { frame, patch, room }: Signs, px: number): void {
     const { width } = board.d;
@@ -239,17 +268,7 @@ export class Overlay {
     for (const t of room) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
     ctx.fillStyle = 'rgba(200,225,255,0.3)';
     for (const t of patch) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
-    if (frame.length === 0) return;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2 * px;
-    ctx.beginPath();
-    for (const [t, side] of borderOf(frame, width)) {
-      const x = (t % width) + (side === 1 ? 1 : 0);
-      const y = Math.floor(t / width) + (side === 2 ? 1 : 0);
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + (side % 2 === 0 ? 1 : 0), y + (side % 2));
-    }
-    ctx.stroke();
+    if (frame.length > 0) this.edge(ctx, frame, width, '#ffffff', 2 * px);
   }
 
   /** A lamp on every device: green while it works, yellow while it waits for something the player could change. */
@@ -260,6 +279,54 @@ export class Overlay {
     ctx.fillStyle = color;
     disc(ctx, x, y, 0.085);
     ctx.fill();
+  }
+
+  /** Why it stands still, in the middle of the device: what to work on is missing, no room, no power, nobody may, or off. */
+  private standSign(ctx: Ctx, x: number, y: number, why: StandSign): void {
+    const color = why === 'off' ? '#aab5bd' : LAMPS.needs;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(12,15,18,0.88)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.045;
+    disc(ctx, 0, 0, 0.27);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.lineWidth = 0.055;
+    ctx.beginPath();
+    if (why === 'power') {
+      polygon(ctx, [0.05, -0.19, -0.11, 0.03, -0.01, 0.03, -0.05, 0.19, 0.11, -0.04, 0.01, -0.04]);
+      ctx.fill();
+    } else if (why === 'off') {
+      ctx.rect(-0.1, -0.12, 0.07, 0.24);
+      ctx.rect(0.03, -0.12, 0.07, 0.24);
+      ctx.fill();
+    } else if (why === 'nobody') {
+      disc(ctx, 0, -0.07, 0.07);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0.15, 0.13, Math.PI, 0);
+      ctx.fill();
+    } else {
+      // An open tray: an arrow into it that is only dashed = nothing comes; a full one = no room.
+      ctx.moveTo(-0.14, -0.02);
+      ctx.lineTo(-0.14, 0.13);
+      ctx.lineTo(0.14, 0.13);
+      ctx.lineTo(0.14, -0.02);
+      ctx.stroke();
+      if (why === 'room') ctx.fillRect(-0.095, -0.12, 0.19, 0.21);
+      else {
+        ctx.beginPath();
+        ctx.moveTo(0, -0.17);
+        ctx.lineTo(0, 0.05);
+        ctx.moveTo(-0.06, -0.02);
+        ctx.lineTo(0, 0.05);
+        ctx.lineTo(0.06, -0.02);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   /** A turret that would fire lights up; one the power does not reach gets a red light, brighter and with a bar across. */

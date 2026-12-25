@@ -133,6 +133,56 @@ shown and what the hospital bed does before there are wounds was decided by the 
 - **Overwork and rest cure,** 3 games of 8 days without raids, everybody overworking to 80% exhaustion and then on rest cure; the paces of the two beds were imitated by the script, without their price. Share of the time at work: 41.5% on the normal day, 43.1% with ordinary beds, 43.9% with the pace of a hospital bed, 44.0% with that of a sick room. Mood is 6 to 7 points lower than on the normal day. Three games are too few to tell the last two apart.
 - **Computing time** of a game is about 6% higher (two games, measured one after the other).
 
+## The new screen, first build (baseline: docs/DECISIONS.md, 2026-12-25, addendum 39)
+
+All of this is Claude's reading of the baseline, for testing; the baseline itself is the director's.
+
+Rules touched, only to give the cards what they need:
+
+- **SC-R1 An order can be put aside** (`target.pause`). It keeps its number and asks for nothing until it goes on. Setting a new number does not wake it. Older saves know no paused order.
+- **SC-R2 One rack can be set alone** (`rack.accept` with `alone`). Without it the command goes to all racks that touch, as before.
+
+The frame:
+
+- **SC-R3 Goods folded** (windows up to 1000 pixels wide, or by hand): materials as sign and number without names, food only as days. Unfolded: names and every dish.
+- **SC-R4 Power, base signal, the store of the generator and "fill up" stand in the card of the generator.** That nobody may refuel still shows in the box with the clock.
+- **SC-R5 The log is opened from the menu;** its key stays J. New keys: B build, N research, Z X V the overlays. Esc opens the menu when there is nothing left to step back from.
+- **SC-R6 Only the next of the first steps is shown;** a click opens the whole list. It makes way while a page of an otter's card is open.
+- **SC-R7 The build panel closes when something is selected,** because the card takes its place.
+
+The cards:
+
+- **SC-R8 The sign over a machine** shows what does not pass by itself: nothing to work on, no room, no power, nobody may, switched off. That nobody stands there just now is left to the small lamp and the card.
+- **SC-R9 An order is for the product and the whole base,** as the rules are now, so two machines of a kind show the same line. An amount of nothing is no order: the product goes back to the list of what can be added. Shift takes the large step.
+
+The overlays:
+
+- **SC-R10 One at a time.** Turrets and firing steps bring up power and sight, walls and doors the rooms, furniture and machines the closed tiles. The key switches it off for the tool in hand; the next tool brings its own again.
+- **SC-R11 Closed tiles** are those on which the thing in hand cannot come to lie, the way it is turned now. With empty hands it is a material rack.
+- **SC-R12 Sight** counts the turrets that see a place, up to three shades. Mortars are left out: they shoot at what others see and would hide the gaps.
+
+News:
+
+- **SC-R13 The result of a raid is a letter;** a click unfolds the list. The other mouse button puts a letter away as the cross does. Letters stay until they are closed (director's baseline, 2026-12-25); with more than five of them one button closes all. That the last save failed is a state and goes by itself.
+
+### The generator's card (director 2026-12-25: lever and "Drive" belong to the generator)
+
+- **SC-R14 In a raid the two large buttons stand first in the card,** at other times below power and fuel. "Drive" puts the card away, because the next click points at a place.
+- **SC-R15 Words that ask for something lead to the generator too:** a click on the alarm of a raid, and on the line about departing. The alarm that the lever is still down after a raid leads there and has lost its own button to raise it: one function, one entrance.
+- **SC-R16 While the lever is up in a raid** the alarm says that the turrets are off and pulses, and the generator has a red, pulsing outline.
+- **SC-R17 The key M departs at once in the dark,** as the button does then. It never calls a departure off.
+- **SC-R18 Power at home and in a fight have one form** [director, 2026-12-25: the same in form and shape, told apart by colour alone]. Blue is home, orange is the fight; the one that does not hold now is darker. One scale for both: the frame is the generator's output, a block is one thing as wide as what it draws now, blocks under 3 pixels join those of their kind. My readings:
+  - What gets nothing stands last and is red as a whole, also a turret that still draws its little for standing by. A block that lies across the end (machines that are slowed) is red from there on.
+  - A row tells the most pressing state: no power, no light, not cooled, slowed, firing, no target, then why it stands still; beside a bad one also how many fire. Pointing at the row tells all of them.
+  - The engine has its row at home, with 0 while the machine stands.
+- **SC-R19 With many kinds the rows scroll** inside the card; the bars and the two large buttons never do. At 838 x 870, 1680 x 900 and 1680 x 1050 all nine kinds the game has at home and three kinds of turrets fit without it: while a card is open the list of goods takes its short form, and comes back when the card goes.
+- **SC-R20 "All to the steps" and "all inside"** stand in the bar at the bottom for the whole raid, also before the lever is down.
+- **SC-R20 An order stands in two lines:** what it is, how many there are, pause and cross; below them the way and the number. The three ways of B3-R44 to R50 stand side by side with the one that is on lit, instead of one button that goes through them: what the others do can be read before one is pressed. Crops have the same line without pause and cross. With "so many" the number aboard is left out, for it says nothing there.
+- **SC-R21 An order that is laid aside** asks for nothing in any of the three ways, keeps its numbers and its place, and holds up none behind it. What a plan waits for is made all the same, and a piece that is begun is finished and counts.
+- **SC-R22 In a raid the power at home is its bar alone** in the generator's card, so that the fight has more of the screen [ops, 2026-12-25]. Beside its name the generator says its tier.
+
+- **SC-O1 To look at on the trunk, after the merge with the light branch:** in the full 3D picture the base does not darken while the lever is down in a raid, as it does in the plain picture (seen at 838 x 870).
+
 ## Build 3, stage 2: a growing base (2026-12-25)
 
 Built from the order for build 3, stage 2, and the director's decisions up to addendum 33: the generator's second tier, modules three and four, a rig for each module, fields that run dry, the research room, and what taking walls down gives back.
@@ -183,7 +233,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 ### Claude's choices (built this way, not approved yet, all [Claude, for testing])
 
 - **B3-R1 One place at each machine.** The design gives the workbench two slots. It has one, like the smelter; a second bench does the same, and no window for slots is needed.
-- **B3-R2 No orders at the workbench.** Only the stock target of the product, as at the smelter and the stove (addendum 10). Turrets and mortars are made here too since addendum 30 (B3-R18 and after).
+- **B3-R2 No orders at the workbench.** Only the stock target of the product, as at the smelter and the stove (addendum 10). Turrets and mortars are made here too since addendum 30 (B3-R18 and after). *(Over since 2026-12-25, addendum 37: see B3-R44 and after.)*
 - **B3-R3 Starting targets.** 6 components (one mortar), 100 refined fuel. The number goes up to 999, for components by 1 and 5, for steel and refined fuel by 10 and 50; the steps stand with the product in the config.
 - **B3-R4 Steel of the plans.** The workbench takes only steel that no plan still lacks, and says "plans need the steel first" when nothing else is left. What lies in its tray goes to the plans too; a piece that is begun waits there, and its work is not lost. The one exception: when a plan waits for components, the steel for just these is the workbench's. *(Changed 2026-12-25, see B2-R100 and B2-R105: a piece that is begun gives nothing back, and whoever is planned first gets its goods first.)*
 - **B3-R5 Which fuel first.** Otters carry shale first and refined fuel when there is no whole load of shale left; one trip brings one kind. In the store shale burns first. So the better fuel is what remains for the end.
@@ -191,7 +241,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R7 Choosing a project.** A click on a row starts it now; the one before it is next in line. The small button lines a project up, or takes it out again. The design said that the next one never starts by itself; the order for this stage says that it does when the player has lined it up.
 - **B3-R8 Hours of the bench.** Research is work of the day like the smelter's: it stops at the end of the shift, and an otter gets up after two hours to choose again.
 - **B3-R9 The research room** (a quarter faster) is not built.
-- **B3-R10 Which machine first.** Between machines that make different goods an otter takes the one whose stock is furthest below its target, then the nearest. What a plan waits for comes before both. "No limit" counts as the target the product had at first. Without this a smelter with ore beside it keeps everybody from the workbench for good.
+- **B3-R10 Which machine first.** Between machines that make different goods an otter takes the one whose stock is furthest below its target, then the nearest. What a plan waits for comes before both. "No limit" counts as the target the product had at first. *(2026-12-25: a machine with an order for so many goes before all that fill up a stock.)* Without this a smelter with ore beside it keeps everybody from the workbench for good.
 - **B3-R15 A piece begun counts as made** for the stock target, also in a machine that is switched off, as at the smelter before. For a plan it does not: another bench makes the piece. When the first is switched on again it finishes its own, so there can be one more than the target.
 - **B3-R16 Plans before targets.** What a plan waits for is made whatever the target is, 0 included; the machine then rests again. This holds for every product. It looks back as far as the recipes go: with the target of steel at 0 the smelter also makes the steel for a planned turret and for a mortar's components. *(Until addendum 30 it looked one step back only.)*
 - **B3-R17 "All who may do this are at other work"** is said of the research bench when at least one otter who may research is on duty and every one of those on duty has something else to do. While one of them eats or strolls, and at night, it says that no otter is at it.
@@ -300,6 +350,18 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R41 The step "food" in the list of first things** is done when there are a stove, a mushroom rack and a target for some dish. Its line now also asks for the target.
 - **B3-R42 Signs of materials.** All goods in the top bar open their description, food included; a price in a card does the same and leaves the card alone. For steel, components, refined fuel and meals the block of the target stands under it, as it did for steel before.
 - **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile stay there.
+
+### Three ways to order (addenda 37 and 39; the ways are the director's, the edges [Claude, for testing])
+
+The rule is in `docs/design/otters-day.md`, 12.10. What the director has not said:
+
+- **B3-R44 Which order first at a bench.** After what plans wait for, the orders with an end, as they were given: the first is finished before the second is begun. One that is only changed keeps its place; one that had come to 0 and is given again goes to the back. Then those without end, always the one there is least of, or the first of them would keep the others waiting for good. Before, the order of the list decided: turret, mortar, flame turret, charge, component.
+- **B3-R45 A later order takes nothing that an earlier one lacks.** With a turret ordered first and 39 steel aboard, no components are made of that steel, as with plans. Only what the earlier one is made of itself is made: with a mortar first and components second, the components.
+- **B3-R46 Dishes keep their order:** luxury, fine, simple, whatever was ordered first (`docs/design/otters-day.md`, 12.11). While food is short, simple meals are cooked in place of the better ones and count for their orders.
+- **B3-R47 Charges for the shockwave** are used up like fuel, so they start on "until there are so many", at 0 as before.
+- **B3-R48 Crops** have no "so many": a tile does not know how many harvests it has given. Their window has "auto" (by the number of otters, as before), "until there are so many" and "without end", in the same words.
+- **B3-R49 A way without a number of its own** takes over the number of the way before it, so that a click on the button never makes an order vanish; an order for nothing stays one.
+- **B3-R50 What an otter brings together at a bench stays there.** A bench that makes components and then a mortar had its own components carried out by the otter that had just brought them, over and over, so the mortar was never begun. It happened before the three ways too, as soon as a mortar was wanted for stock.
 
 ### In the design, not in stage 1
 

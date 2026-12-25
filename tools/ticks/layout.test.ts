@@ -15,7 +15,7 @@ function played(): { world: World; layout: Layout } {
   for (const o of b.otters) o.name = 'Somebody 2026-12-25';
   const plans: GameCommand[] = [['workbench', 5, 6], ['materialRack', 2, 5], ['materialRack', 2, 6], ['bed', 6, 1], ['turret', 4, 0], ['wall', -9, 3], ['smelter', 3, 1]].map(([def, x, y]) => ({ type: 'build.place', def: def as string, tile: tile(x as number, y as number), turned: false }));
   sim.order(world, plans);
-  sim.order(world, [{ type: 'target.set', item: 'steel', amount: 77, noLimit: false }]);
+  sim.order(world, [{ type: 'target.set', item: 'steel', way: 'stock', amount: 77 }]);
   for (let i = 0; i < 1500; i++) sim.step(world, []);
   return { world, layout: layoutOf(world, config) };
 }
