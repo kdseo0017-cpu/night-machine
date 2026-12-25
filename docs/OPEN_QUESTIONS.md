@@ -617,6 +617,18 @@ The director decided: the left button chooses, the right one gives orders. An ar
 - **RB-R5 The ring** closes in on the tile and fades within 0.45 s. There is only ever one: the next order takes it along, so five orders in a second are one ring that jumps and no field of flashes. The word beside the mouse stands 1.5 s.
 - `tools/hand-check.mjs` plays all of it with a real mouse.
 
+## The view rests while the machine drives (2026-12-25)
+
+The director decided: in the light the picture rests on the ground and the machine rolls across it; in the dark, where the way has no end, the view goes along as before.
+
+### Claude's choices (built this way, not approved yet)
+
+- **VW-R1 C on the way** brings the view back and it goes along with the machine from there, until the player drags it or the machine stands at its goal. *(Ops' reading, for testing.)*
+- **VW-R2 The blue arrow** at the edge points to a machine that is wholly off the screen, also when the player has dragged the view away from one that stands. It does not blink. At the end of a way the view stays where it is; C goes to the machine.
+- **VW-R3 The edge of the map.** The map reaches 96 tiles beyond the first module. On a longer way the view stops at that edge, the ground slides again and the arrow stands.
+- **VW-R4 When the dark falls on the way** the view goes along from where it is just then; it does not jump to the machine.
+- **VW-R5 A mouse that stands still** points at whatever passes under it. With a tool held down nothing is drawn or wiped on what has merely passed.
+
 ## Small windows (2026-12-25)
 
 The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.

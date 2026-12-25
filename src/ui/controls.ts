@@ -385,6 +385,11 @@ export class Controls {
     this.drawn = { x, y };
   }
 
+  /** The view has gone along with the ground while the mouse stood still: a stroke goes on from there and has crossed nothing. */
+  slide(x: number, y: number): void {
+    this.drawn = { x: this.drawn.x + x, y: this.drawn.y + y };
+  }
+
   /** The button is let go. */
   endStroke(): void {
     this.placed = -1;

@@ -11,7 +11,7 @@ import { deviceStatus, homeLine, paceHere, tankLevel } from '../sim/battle/devic
 import { fuelPlan } from '../sim/battle/era';
 import { isThere } from '../sim/battle/pastime';
 import { isBound } from '../sim/battle/travel';
-import type { Otter, StrikePlace } from '../sim/battle/types';
+import type { BattleState, Otter, StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { Camera } from './camera';
 import { DIMMEST, LeverScene } from './lamps';
@@ -204,6 +204,11 @@ const RIGHT_PANELS = 328;
 /** Tiles that stay free around the machine in a small window, both sides together: what hangs on the hull has room there. */
 const AROUND = 2;
 
+/** Is the machine on a way, or about to set out? Also while it lowers the anchors at its end, and while it waits for fuel. */
+function underWay({ travel }: BattleState): boolean {
+  return travel.phase !== 'anchored' || travel.leaving || travel.way !== null;
+}
+
 /** What the panels take at each edge of a small window, in pixels of the page. */
 export interface Edges {
   left: number;
@@ -241,6 +246,10 @@ export class Show {
   ground: Driven = STILL;
   /** What it has driven since the last frame: the ground went by the other way. */
   passed: Driven = STILL;
+  /** How far the view went along with the ground since the last frame, in tiles of the map. */
+  slid: Spot = { x: 0, y: 0 };
+  /** C was pressed on the way: the view goes along with the machine until the player drags it or the machine has arrived. */
+  along = false;
   /** Does it drive up or down rather than across? */
   upright = false;
   /** Seconds of the battle that passed since the last frame: 0 while it is paused. */
@@ -281,6 +290,8 @@ export class Show {
     this.ghosts = [];
     this.ground = session.ground;
     this.passed = STILL;
+    this.slid = { x: 0, y: 0 };
+    this.along = false;
     this.gloom = b.era.dark ? 1 : 0;
     this.scene.settle(b.leverDown);
     this.wokenBefore = new Set(b.leverDown ? Object.keys(board.map.mount).map(Number) : []);
@@ -312,6 +323,30 @@ export class Show {
     }
     camera.keepOn(map.width, map.height);
     this.home = { x: camera.x, y: camera.y, view: camera.view };
+  }
+
+  /** Back to the machine. On its way the view then goes along with it. */
+  back(session: Session): void {
+    this.centre(session);
+    this.along = underWay(session.board().b);
+  }
+
+  /**
+   * In the light the view rests on the ground while the machine drives [director]: the machine keeps its tiles of the
+   * map and the ground passes, so the view goes with the ground, as far as the map reaches. In the dark the way has no
+   * end, and the view stays with the machine.
+   */
+  private rest(session: Session, b: BattleState): void {
+    const { camera, passed } = this;
+    const { map } = session.world.state;
+    this.slid = { x: 0, y: 0 };
+    if (!underWay(b)) this.along = false;
+    if (b.era.dark || this.along || (passed.x === 0 && passed.y === 0)) return;
+    const { x, y } = camera;
+    camera.x -= passed.x;
+    camera.y -= passed.y;
+    camera.keepOn(map.width, map.height);
+    this.slid = { x: camera.x - x, y: camera.y - y };
   }
 
   /**
@@ -641,6 +676,7 @@ export class Show {
     const { x, y, gone } = session.ground;
     this.passed = { x: x - this.ground.x, y: y - this.ground.y, gone: gone - this.ground.gone };
     this.ground = { x, y, gone };
+    this.rest(session, b);
     if (b.travel.way) this.upright = Math.abs(b.travel.way.dy) > Math.abs(b.travel.way.dx);
     const near = (from: number, to: number): number => (from < to ? Math.min(to, from + real / 2) : Math.max(to, from - real / 2));
     this.gloom = near(this.gloom, b.era.dark ? 1 : 0);
