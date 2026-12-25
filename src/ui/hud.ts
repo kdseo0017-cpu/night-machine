@@ -493,7 +493,7 @@ export class Hud {
     const left = foodDays(board);
     put(byId('foodDays'), t('food.short', { n: Math.floor(left) }));
     byId('foodDays').className = foodClass(board);
-    for (const e of document.querySelectorAll<HTMLElement>('#goods .good')) e.hidden = !known(board, e.dataset.ask?.slice(5) ?? '');
+    for (const e of document.querySelectorAll<HTMLElement>('#goods .good, #foods .good')) e.hidden = !known(board, e.dataset.ask?.slice(5) ?? '');
     for (const e of document.querySelectorAll<HTMLElement>('#bar [data-item]')) put(e, String(aboard(board, e.dataset.item ?? '')));
     put(byId('signal'), String(Math.round(b.signal)));
 
@@ -707,7 +707,11 @@ export class Hud {
       }
       default: {
         const crop = cfg.day.crops[id];
-        if (crop) return t('about.crop', { item: t(`item.${crop.item}`), hours: crop.hours, n: crop.yield });
+        if (crop) {
+          const text = `${t('about.crop', { item: t(`item.${crop.item}`), hours: crop.hours, n: crop.yield })}${crop.draw > 0 ? ` ${t('about.cropPower', { draw: crop.draw })}` : ''}`;
+          const lock = lockText(board, id);
+          return lock === '' ? text : `${text} ${lock}`;
+        }
         const device = cfg.objects[id]?.device;
         const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         const lock = lockText(board, id);
@@ -811,19 +815,20 @@ export class Hud {
         <div class="course">${log.map((n) => `<i style="height:${Math.max(2, Math.round((34 * n) / most))}px"></i>`).join('')}</div><span class="dim">${escape(t('signal.course'))}</span>`;
     }
     if (what === 'power') {
-      const { engine, cooling } = homePower(board);
+      const { engine, cooling, growing } = homePower(board);
       const { share, draw, driving } = homeLine(board);
       const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${n}</td></tr>`;
       // What is left once the machine drives says before the start what will slow down (docs/design/power-research-craft-skills.md, 2.12).
-      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', cfg.power.output)}${row('power.engine', engine)}${row('power.cooling', cooling)}${row('power.devices', draw)}${row('power.driving', driving)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
+      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', cfg.power.output)}${row('power.engine', engine)}${row('power.cooling', cooling)}${growing > 0 ? row('power.growing', growing) : ''}${row('power.devices', draw)}${row('power.driving', driving)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
     }
     if (what === 'food') {
       const { days, missing } = foodGap(board, session.sky);
       return `<b>${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>${escape(t(missing > 0 ? 'food.gap' : 'food.lasts', { days: days.toFixed(1), n: missing.toFixed(1) }))}`;
     }
     const { day } = cfg;
-    const values = { own: day.cropLimit.perOtter, times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: day.overwork.bed, wake: day.overwork.wake, gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
-    return what === 'era' && this.eraOpen ? '' : escape(t(`ask.${what}`, values));
+    const [ask = '', of = ''] = what.split(':');
+    const values = { own: day.crops[of]?.perOtter ?? 0, times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: day.overwork.bed, wake: day.overwork.wake, gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
+    return what === 'era' && this.eraOpen ? '' : escape(t(`ask.${ask}`, values));
   }
 
   private previewHtml(session: Session, board: Board): string | null {

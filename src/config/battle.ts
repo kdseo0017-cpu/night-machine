@@ -36,6 +36,8 @@ export interface ItemDef {
 export interface RecipeDef {
   takes: Goods;
   seconds: number;
+  /** It is only begun in a room of this use; anywhere if left out. */
+  room?: string;
 }
 
 /** A device that makes goods, or at which otters do research. */
@@ -649,10 +651,12 @@ export const battleNumbers: BattleConfig = {
     turret: { volume: 25, fuel: 0, piece: true },
     mortar: { volume: 25, fuel: 0, piece: true },
     flame: { volume: 25, fuel: 0, piece: true },
+    luxuryMeal: { volume: 10, fuel: 0, piece: false },
     fineMeal: { volume: 10, fuel: 0, piece: false },
     simpleMeal: { volume: 10, fuel: 0, piece: false },
     preservedMeal: { volume: 5, fuel: 0, piece: false },
     mushroom: { volume: 4, fuel: 0, piece: false },
+    potato: { volume: 4, fuel: 0, piece: false },
   },
   goods: {
     floorVolume: 25, // [approved, for testing]
@@ -709,15 +713,15 @@ export const battleNumbers: BattleConfig = {
         column: 'cooking',
         keepsHalf: true,
         draw: 50, // [director, for testing]
-        makes: ['fineMeal', 'simpleMeal'], // looked at in this order
+        makes: ['luxuryMeal', 'fineMeal', 'simpleMeal'], // looked at in this order
         picks: true,
         dishes: true,
         researches: false,
         perHour: 0,
         pace: {},
-        recipes: { fineMeal: { takes: { mushroom: 2 }, seconds: 18 }, simpleMeal: { takes: { mushroom: 1 }, seconds: 12 } }, // [director]
+        recipes: { luxuryMeal: { takes: { mushroom: 2, potato: 1 }, seconds: 24, room: 'kitchen' }, fineMeal: { takes: { mushroom: 2 }, seconds: 18 }, simpleMeal: { takes: { mushroom: 1 }, seconds: 12 } }, // [director]
         takes: { item: 'mushroom', per: 1, room: 18 }, // as much as an otter carries: for several dishes in one go [director 2026-12-24]
-        parts: {},
+        parts: { potato: 9 }, // for as many dishes as the mushrooms are enough [Claude, for testing]
         outVolume: 0, // the dish falls at the cook's feet
         fieldPace: 1,
       },

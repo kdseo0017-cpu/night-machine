@@ -23,8 +23,8 @@ function gauge(value: number, most: number): number {
   return value >= most - EDGE ? most : value;
 }
 
-export function nowTick(g: Battle): number {
-  return calendarTick(g.b, g.ctx.world.clock);
+export function nowTick(g: Board): number {
+  return calendarTick(g.b, g.clock);
 }
 
 export function dutyNow(g: Battle, o: Otter): Duty {
@@ -71,10 +71,19 @@ export function effortOf(g: Board, o: Otter): Effort {
 // Memories
 // ------------------------------------------------------------------------------------------------
 
-/** Gives an otter a memory; having it again moves its end. `add` counts it up instead, to at most `most`. */
+/** Does an otter still remember this? */
+export function recalls(g: Board, o: Otter, id: string): boolean {
+  return o.memories.some((m) => m.id === id && m.until > nowTick(g));
+}
+
+/**
+ * Gives an otter a memory; having it again moves its end. `add` counts it up instead, to at most `most`. One that stands
+ * under a stronger memory is not kept.
+ */
 export function remember(g: Battle, o: Otter, id: string, add = false, most = 1): void {
   const def = g.cfg.day.mood.memories[id];
   if (!def) return;
+  if (def.under?.some((x) => recalls(g, o, x))) return;
   const until = nowTick(g) + Math.round(def.hours * hourTicks(g.config));
   const had = o.memories.find((m) => m.id === id);
   o.memories = o.memories.filter((m) => !def.replaces.includes(m.id));

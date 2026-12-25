@@ -10,7 +10,7 @@ import { crowdTiles, footprint, isEdgeTile, isInside, isOuterTile, objectDef, on
 import { inputsOf } from './devices';
 import { trayRoom } from './goods';
 import { shellNow } from './heat';
-import { checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
+import { checkCrops, checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
 import { crush, groundKey, standingAt, tileOfGround } from './terrain';
@@ -21,7 +21,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
   const { state } = world;
   const b = state.battle;
   if (!b) return [];
-  const out = checkSkills(world, config);
+  const out = [...checkSkills(world, config), ...checkCrops(world, config)];
   const { map } = state;
   const cfg = config.battle;
   const width = map.width;

@@ -25,6 +25,8 @@ import type { World } from '../src/core';
 import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
 import { checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
+import { checkHome } from '../src/sim/battle/invariants.skills';
+import { readBattle, type Board } from '../src/sim/battle/battle';
 import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
@@ -251,6 +253,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       ...checkFaults(events),
       ...checkStrikes(events, battle.config),
       ...checkPower(events, world, battle.config),
+      ...checkHome(mark, readBattle(battle, world) as Board),
     ];
     if (world.clock.tick % 900 === 0) {
       const { map } = world.state;
@@ -496,6 +499,65 @@ function fire(seed: number): boolean {
   return met;
 }
 for (let i = 0; i < 3; i++) if (!fire(7000 + i * 7919)) failures++;
+
+/**
+ * Potatoes under lamps that go off and on, luxury meals from a kitchen, and otters that look for them. Beside it the random
+ * orders that belong to it; saved and loaded every second.
+ */
+function feast(seed: number): boolean {
+  const base = QUICK[1] as GameConfig;
+  const { start, day } = base.battle;
+  const things = [['heart', 3, 3], ['rig', 8, 6], ['fuelTank', 1, 1], ['materialRack', 5, 1], ['materialRack', 6, 1], ['materialRack', 5, 7], ['materialRack', 6, 7], ['freezerRack', 7, 1], ['bed', 7, 3], ['bed', 7, 5]] as const;
+  const crops = [['potato', 1, 3], ['potato', 1, 4], ['potato', 1, 5], ['mushroom', 1, 6], ['mushroom', 1, 7], ['mushroom', 2, 7]] as const;
+  const battle = createGameSim({
+    ...base,
+    battle: {
+      ...base.battle,
+      raids: { ...base.battle.raids, on: false },
+      era: { ...base.battle.era, lightDays: 30 },
+      day: { ...day, crops: Object.fromEntries(Object.entries(day.crops).map(([id, c]) => [id, { ...c, hours: c.hours / 8 }])) },
+      start: { ...start, gaps: [], hour: 8, research: ['growLights'], objects: [...things.map(([def, x, y]) => ({ def, x, y, turned: false })), { def: 'stove', x: -4, y: 1, turned: true }], crops: crops.map(([def, x, y]) => ({ def, x, y })), goods: { mushroom: 10, potato: 2, preservedMeal: 20 }, targets: { luxuryMeal: 4 }, fuel: 100 },
+    },
+  });
+  const { tickRate, version, battle: numbers } = battle.config;
+  const world = battle.createWorld(seed);
+  let copy = loadWorld(saveWorld(world), version);
+  const fail = (why: string): boolean => {
+    console.log(`FAIL feast, seed ${seed}: ${why}`);
+    return false;
+  };
+  const mine = new Set<GameCommand['type']>(['crop.power', 'crop.limit', 'otter.diet']);
+  const went = { withered: false, harvested: false, cooked: false, eaten: false };
+  for (let i = 0; i < 5 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
+    const b = world.state.battle as BattleState;
+    const commands = monkey(world, battle.config, seed).filter((c) => mine.has(c.type));
+    if (i % (10 * tickRate) === 0) {
+      const lamps = Object.keys(b.crops).filter((key) => b.crops[key]?.def === 'potato').map(Number);
+      commands.push({ type: 'crop.power', tiles: lamps, on: (i / (10 * tickRate)) % 4 !== 3 }, { type: 'crop.limit', def: 'potato', amount: 30 }, { type: 'otter.diet', otter: -1, diet: 'luxury' });
+      if (i === 0) for (const o of b.otters) commands.push({ type: 'otter.mark', otter: o.id, column: 'growing', mark: 'first' }, { type: 'otter.mark', otter: o.id, column: 'cooking', mark: 'first' });
+    }
+    const mark = markBattle(b, world, battle.config);
+    const grown = Object.fromEntries(Object.entries(b.crops).map(([key, c]) => [key, c.sown ? c.grown : 0]));
+    const { rejected, events } = battle.step(world, commands);
+    battle.step(copy, commands);
+    for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
+    if (events.some((e) => e.type === 'crop.done' && e.def === 'potato' && e.harvested)) went.harvested = true;
+    else if (Object.entries(b.crops).some(([key, c]) => c.sown && c.grown < (grown[key] ?? 0))) went.withered = true;
+    if (events.some((e) => e.type === 'device.made' && e.item === 'luxuryMeal')) went.cooked = true;
+    if (events.some((e) => e.type === 'otter.ate' && e.item === 'luxuryMeal')) went.eaten = true;
+    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...checkHome(mark, readBattle(battle, world) as Board)];
+    if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
+    if (world.over) return fail(`over: ${world.over.reason}`);
+    if (i % tickRate !== 0) continue;
+    if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+    copy = loadWorld(saveWorld(copy), version);
+    if (!Object.values(went).every(Boolean)) continue;
+    console.log(`ok   feast, seed ${seed}: potatoes withered and harvested, luxury meals cooked and eaten after ${i / tickRate} s, game and loaded copy agree`);
+    return true;
+  }
+  return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
+}
+for (let i = 0; i < 2; i++) if (!feast(8000 + i * 7919)) failures++;
 
 console.log(`battle commands accepted at least once: ${[...accepted].sort().join(', ')}`);
 const unseen = Object.entries(seen).flatMap(([what, was]) => (was ? [] : [what]));

@@ -7,6 +7,7 @@ import { hourTicks } from './calendar';
 import { isInside, isOuterTile, onDeck } from './derive';
 import { keepsFor, volumeOf } from './goods';
 import { makeObject } from './jobs';
+import { newCrop } from './crops';
 import { marksFrom, startSkills } from './skills';
 import { crush } from './terrain';
 import type { BattleState, Goods } from './types';
@@ -97,8 +98,8 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
     damage: {},
     stock,
     fresh,
-    crops: Object.fromEntries(start.crops.map((c) => [String(at(c.x, c.y)), { def: c.def, sown: false, grown: 0, work: 0 }])),
-    cropLimit: -1,
+    crops: Object.fromEntries(start.crops.map((c) => [String(at(c.x, c.y)), newCrop(c.def)])),
+    cropLimits: {},
     rebuild: cfg.work.autoRebuild,
     spared: [],
     batch: [],

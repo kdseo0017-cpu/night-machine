@@ -2,6 +2,10 @@
 import { SKILLS, type GameConfig, type Skill } from '../../config';
 import type { World } from '../../core/types';
 import type { GameEvent } from '../types';
+import type { Board } from './battle';
+import { objectDef, roomAt } from './derive';
+import { homePower } from './devices';
+import type { BattleMark } from './invariants';
 import type { BattleState } from './types';
 
 /** What the next tick is compared with. */
@@ -35,6 +39,40 @@ export function checkSkills(world: World, config: GameConfig): string[] {
       if (!whole(xp) || (level >= most ? xp > step : xp >= step)) out.push(`otter ${o.id} has ${xp} of ${step} to its next level in ${s}`);
     }
     if (!whole(o.misses)) out.push(`otter ${o.id} has missed ${o.misses} times`);
+  }
+  return out;
+}
+
+/** A crop has grown between nothing and its hours. */
+export function checkCrops(world: World, config: GameConfig): string[] {
+  const b = world.state.battle;
+  const out: string[] = [];
+  for (const [tile, crop] of Object.entries(b?.crops ?? {})) {
+    const def = config.battle.day.crops[crop.def];
+    if (!def) out.push(`nobody knows the crop ${crop.def} on ${tile}`);
+    else if (!(crop.grown >= 0 && crop.grown <= def.hours && crop.peak >= 0 && crop.peak <= def.hours)) out.push(`the crop on ${tile} has grown ${crop.grown} of ${def.hours} hours, at most ${crop.peak}`);
+    if (!crop.sown && (crop.grown !== 0 || crop.peak !== 0)) out.push(`what is not sown on ${tile} has grown`);
+  }
+  return out;
+}
+
+/**
+ * All that takes home power together takes no more than there is, and no lamp burns while a freezer rack goes without that
+ * would have had enough without the lamps. A dish that needs a room of its own is begun nowhere else (`before` = the
+ * devices with a piece begun a tick ago).
+ */
+export function checkHome(before: BattleMark, g: Board): string[] {
+  const { b, cfg } = g;
+  const out: string[] = [];
+  const { engine, cooling, cooled, growing, lit, demand, share } = homePower(g);
+  const most = cfg.power.output;
+  if (engine <= most && engine + cooling + growing + demand * share > most + 1e-9) out.push(`home takes ${engine} + ${cooling} + ${growing} + ${demand * share} of ${most}`);
+  if (b.leverDown && cooling + growing + demand > 0) out.push('home has power with the lever down');
+  for (const o of b.objects) {
+    const { coolDraw } = objectDef(cfg, o);
+    if (coolDraw > 0 && !b.leverDown && !cooled.has(o.id) && lit.size > 0 && engine + cooling + coolDraw <= most) out.push(`lamps burn while freezer rack ${o.id} is without power`);
+    const room = objectDef(cfg, o).device?.recipes?.[o.makes]?.room;
+    if (room && o.progress > 0 && !before.begun.includes(o.id) && roomAt(g.d, o.tile)?.use !== room) out.push(`${o.makes} is begun at ${o.id}, which is in no ${room}`);
   }
   return out;
 }

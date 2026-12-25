@@ -74,6 +74,11 @@ export interface Crop {
   grown: number;
   /** Ticks of work done on sowing or harvesting it. */
   work: number;
+  // Skills and food
+  /** The most hours it had grown since it was sown. */
+  peak: number;
+  /** Are its lamps switched on? One without lamps is always on. */
+  on: boolean;
 }
 
 /** How much of a product the base keeps in stock. */
@@ -401,8 +406,8 @@ export interface BattleState {
   fresh: Record<string, Record<string, number>>;
   /** Racks for crops, by tile. */
   crops: Record<string, Crop>;
-  /** Raw crops wanted aboard; -1 = by the number of otters. */
-  cropLimit: number;
+  /** Pieces of each raw crop that the player wants aboard; a crop that is not in here goes by the number of otters. */
+  cropLimits: Record<string, number>;
   /** Stock targets by product. */
   targets: Record<string, Target>;
   /** Last trip from rack to rack: of any kind, and by item. */

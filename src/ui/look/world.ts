@@ -5,7 +5,7 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { runsUp } from '../doorway';
 import { calendarTick, dutyOf } from '../../sim/battle/calendar';
-import { deviceStatus, pieceTicks, readFuel, trayVolume } from '../../sim/battle/devices';
+import { deviceStatus, homePower, pieceTicks, readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
 import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
 import { isThere } from '../../sim/battle/pastime';
@@ -483,18 +483,24 @@ export class World {
   }
 
   /** Everything that grows in a rack of its own; a tile that is only marked for it is a plan (groundsigns.ts). */
-  private crops({ b, d, cfg }: Board, now: number): void {
+  private crops(board: Board, now: number): void {
+    const { b, d, cfg } = board;
     const { state } = this;
+    let lit: Set<number> | null = null;
     for (const key of Object.keys(b.crops)) {
       const crop = b.crops[key];
-      const hours = cfg.day.crops[crop?.def ?? '']?.hours;
+      const { hours = 0, draw = 0 } = cfg.day.crops[crop?.def ?? ''] ?? {};
       if (!crop || !hours) continue;
       const kit = kitOf(crop.def);
       if (!crop.sown && !kit.bare) continue;
       const tile = Number(key);
       rest(state);
       state.seed = tile;
-      state.grow = crop.sown ? Math.min(1, crop.grown / hours) : -1;
+      // What withers keeps the size it had come to, and dries.
+      const most = Math.max(crop.peak, crop.grown);
+      state.grow = crop.sown ? Math.min(1, most / hours) : -1;
+      state.wither = most > 0 ? 1 - crop.grown / most : 0;
+      if (draw > 0) state.off = !(lit ??= homePower(board).lit).has(tile);
       this.stamper.put(kit, ONE, (tile % d.width) + 0.5, 0, Math.floor(tile / d.width) + 0.5, 0, state, now);
     }
   }

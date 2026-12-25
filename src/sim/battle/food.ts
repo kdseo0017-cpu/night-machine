@@ -6,11 +6,11 @@ import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
 import { assignCare } from './care';
 import { hourTicks, type Sky } from './calendar';
-import { growCrops } from './crops';
+import { growCrops, lightCrops } from './crops';
 import { objectDef } from './derive';
 import { homePower } from './devices';
 import { amountOf, available, awaited, change, keepsFor, kindsIn, objectAt, objectBusy, takeFrom, total } from './goods';
-import { nowTick, remember } from './needs';
+import { nowTick, recalls, remember } from './needs';
 import type { DeckObject, Goods, Otter } from './types';
 import { FAR, approach, claimed, reachOf, offLimits, onTheRoad, placeTiles } from './ways';
 
@@ -19,9 +19,18 @@ import { FAR, approach, claimed, reachOf, offLimits, onTheRoad, placeTiles } fro
 // ------------------------------------------------------------------------------------------------
 
 /** Does its food switch let it start a meal? Holds for the critical meal too. */
-export function mealDue(g: Battle, o: Otter): boolean {
+export function mealDue(g: Board, o: Otter): boolean {
   const diet = g.cfg.day.diets[o.diet];
-  return o.hunger <= diet.startAt && (o.lastMeal < 0 || diet.gapHours === 0 || nowTick(g) - o.lastMeal >= diet.gapHours * hourTicks(g.config));
+  if (o.hunger > diet.startAt) return !o.asleep && treat(g, o) !== null;
+  return o.lastMeal < 0 || diet.gapHours === 0 || nowTick(g) - o.lastMeal >= diet.gapHours * hourTicks(g.config);
+}
+
+/** The dish it looks forward to and eats before it is hungry: only when there is one, and no memory of the last. */
+function treat(g: Board, o: Otter): FoundFood | null {
+  const { early } = g.cfg.day.diets[o.diet];
+  if (!early || o.hunger > early.at) return null;
+  const memory = g.cfg.day.items[early.item]?.memory;
+  return memory && recalls(g, o, memory) ? null : findFood(g, o, [{ item: early.item }]);
 }
 
 /** Is a dish on its way? Then nobody falls back on what is only eaten in need. A stove that gets too little power does not count. */
@@ -40,19 +49,30 @@ export interface FoundFood {
   spot: TileIndex;
 }
 
-/** The piece `eater` would eat, fetched by `walker`: by its switch, then the least fresh, then the nearest. */
+/**
+ * The piece `eater` would eat, fetched by `walker`: by its switch, then the least fresh, then the nearest. Raw food comes
+ * last, and what is about to spoil of it before what is fresher (docs/design/otters-day.md, 17.6).
+ */
 export function chooseFood(g: Board, walker: Otter, eater: Otter): FoundFood | null {
   const diet = g.cfg.day.diets[eater.diet];
+  const groups = diet.fallback.length > 0 && !someoneCooks(g) ? [...diet.eats, ...diet.fallback] : diet.eats;
+  const { items, oldRaw } = g.cfg.day;
+  const raw = groups.filter((item) => items[item]?.raw);
+  return findFood(g, walker, [...groups.filter((item) => !items[item]?.raw).map((item) => ({ item })), ...raw.map((item) => ({ item, to: oldRaw })), ...raw.map((item) => ({ item }))]);
+}
+
+/** The first of these kinds that can be had; `to` = only pieces that fresh at most. */
+function findFood(g: Board, walker: Otter, kinds: readonly { item: string; to?: number }[]): FoundFood | null {
   const reach = reachOf(g, walker);
   const others = claimed(g, walker);
-  const groups = diet.fallback.length > 0 && !someoneCooks(g) ? [...diet.eats, ...diet.fallback] : diet.eats;
   const { width } = g.d;
-  for (const item of groups) {
+  for (const { item, to } of kinds) {
     const keeps = keepsFor(g.cfg, item) !== null;
     const found = Object.keys(g.b.stock)
       .map(Number)
       .filter((t) => available(g, { at: 'tile', id: t }, item) >= 1 && !offLimits(g, t))
       .map((t) => ({ t, fresh: keeps ? (g.b.fresh[String(t)]?.[item] ?? 1) : 1, far: Math.abs((t % width) - walker.x) + Math.abs(Math.floor(t / width) - walker.y) }))
+      .filter((x) => to === undefined || x.fresh <= to)
       .sort((p, q) => p.fresh - q.fresh || p.far - q.far || p.t - q.t);
     for (const { t } of found) {
       if (reach.of(t) < FAR && !others.has(t)) return { item, from: t, spot: t };
@@ -128,6 +148,7 @@ export function runFood(g: Battle): void {
     const next = o.cold + (cooled.has(o.id) ? 1 / freezer.coldHours : -1 / freezer.warmHours) / hour;
     o.cold = next < 1e-9 ? 0 : Math.min(1, next);
   }
+  lightCrops(g);
   if (nowTick(g) % hour !== 0) return;
   growCrops(g);
   const lost: Record<string, number> = {};
@@ -283,9 +304,10 @@ export function foodGap(g: Board, sky: Sky): { days: number; missing: number } {
   const hour = hourTicks(g.config);
   const hours = sky.dark ? sky.toLight / hour : sky.toDark / hour + cfg.era.darkDays * cfg.time.hoursPerDay;
   let food = nutritionAboard(g, true);
+  const { lit } = homePower(g);
   for (const [key, crop] of Object.entries(g.b.crops)) {
     const def = cfg.day.crops[crop.def];
-    if (def && crop.sown && onTheRoad(g, [Number(key)]) && def.hours - crop.grown <= hours) food += def.yield * (cfg.day.items[def.item]?.nutrition ?? 0);
+    if (def && crop.sown && (def.draw === 0 || lit.has(Number(key))) && onTheRoad(g, [Number(key)]) && def.hours - crop.grown <= hours) food += def.yield * (cfg.day.items[def.item]?.nutrition ?? 0);
   }
   const days = hours / cfg.time.hoursPerDay;
   return { days, missing: days - food / (g.b.otters.length * cfg.day.food.perDay) };

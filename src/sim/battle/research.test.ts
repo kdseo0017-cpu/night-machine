@@ -44,7 +44,7 @@ describe('the projects', () => {
   it('are offered exactly when something in the game needs them', () => {
     const g = board(house());
     for (const id of Object.keys(B.research)) expect([id, offered(g).includes(id)]).toEqual([id, opens(g, id).length > 0]);
-    expect(offered(g)).toEqual(['refinery', 'mortar']);
+    expect(offered(g)).toEqual(['refinery', 'mortar', 'growLights']);
   });
 
   it('name only things that exist, and every start has found out what stands in it', () => {

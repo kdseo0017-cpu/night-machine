@@ -15,9 +15,9 @@ function own<T>(table: Record<string, T>, id: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(table, id) ? table[id] : undefined;
 }
 
-/** The project a building or a piece of furniture needs before it can be planned; '' = none. */
+/** The project a building, a piece of furniture, a crop or a dish needs before it can be planned or made; '' = none. */
 export function needOf(g: Board, def: string): string {
-  return own(g.cfg.structures, def)?.needs ?? own(g.cfg.objects, def)?.needs ?? '';
+  return own(g.cfg.structures, def)?.needs ?? own(g.cfg.objects, def)?.needs ?? own(g.cfg.day.crops, def)?.needs ?? own(g.cfg.day.items, def)?.needs ?? '';
 }
 
 /** Is everything found out that this thing needs? */
@@ -28,7 +28,8 @@ export function isOpen(g: Board, def: string): boolean {
 
 /** What a project opens, in the order of the config. */
 export function opens(g: Board, project: string): string[] {
-  return [...Object.keys(g.cfg.structures), ...Object.keys(g.cfg.objects)].filter((def) => needOf(g, def) === project);
+  const { crops, items } = g.cfg.day;
+  return [...new Set([...Object.keys(g.cfg.structures), ...Object.keys(g.cfg.objects), ...Object.keys(crops), ...Object.keys(items)])].filter((def) => needOf(g, def) === project);
 }
 
 /** The projects there are to choose from, in the order of the config. */

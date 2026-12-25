@@ -6,7 +6,9 @@ import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
 import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
-import { readBattle } from './battle';
+import { checkHome } from './invariants.skills';
+import { readBattle, type Board } from './battle';
+import { newCrop } from './crops';
 import { footprint, objectDef } from './derive';
 import { amountOf, change, lay, total } from './goods';
 import { placeBuilding } from '../map/edit';
@@ -165,7 +167,7 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   if (miner) miner.marks.research = miner.marks.mining;
   const stuck = new StuckWatch(config);
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
-    const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config)];
+    const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config), ...checkHome(mark, readBattle(sim, world) as Board)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {
@@ -291,7 +293,7 @@ export function putObject(t: Bench, def: string, x: number, y: number, turned = 
 /** The first object of a kind. */
 /** A finished rack for a crop, or null = away with it. */
 export function setCrop(t: Bench, tile: number, def: string | null): void {
-  if (def) t.b.crops[String(tile)] = { def, sown: false, grown: 0, work: 0 };
+  if (def) t.b.crops[String(tile)] = newCrop(def);
   else delete t.b.crops[String(tile)];
   t.b.objectsRev++;
 }

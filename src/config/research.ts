@@ -17,7 +17,7 @@ export const projects: Record<string, ProjectDef> = {
   refinery: { hours: 16, after: [], offered: true },
   mortar: { hours: 16, after: [], offered: true },
   concrete: { hours: 16, after: [], offered: false },
-  growLights: { hours: 16, after: [], offered: false },
+  growLights: { hours: 16, after: [], offered: true },
   hospitalBed: { hours: 12, after: [], offered: false },
   shockwave: { hours: 24, after: ['refinery'], offered: false },
   generator2: { hours: 48, after: [], offered: false },

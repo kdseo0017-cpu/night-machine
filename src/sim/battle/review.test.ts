@@ -128,12 +128,12 @@ describe('walls and doors', () => {
 
 describe('the limit for raw mushrooms', () => {
   it('counts what others are about to harvest', () => {
-    const goal = D.cropLimit.perOtter * CORNERS.otters.length;
+    const goal = D.crops.mushroom!.perOtter * CORNERS.otters.length;
     const t = kitchen({ mushroom: goal - 1 }, { crops: [3, 4, 5].map((y) => ({ def: 'mushroom', x: 2, y })) });
     for (const crop of Object.values(t.b.crops)) Object.assign(crop, { sown: true, grown: D.crops.mushroom!.hours });
     only(t, { growing: 'first' });
     t.run(t.seconds(20));
-    expect(cropGoal(readBattle(t.sim, t.world)!)).toBe(goal);
+    expect(cropGoal(readBattle(t.sim, t.world)!, 'mushroom')).toBe(goal);
     expect(have(t, 'mushroom')).toBe(goal - 1 + D.crops.mushroom!.yield);
   });
 });
