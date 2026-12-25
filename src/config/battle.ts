@@ -590,10 +590,15 @@ export const beginning: StartDef = {
   firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
 
+/** The first dark era comes at the end of this day [on trial, accepted by the director 2026-12-24]. */
+const LIGHT_DAYS = 24;
+/** When work begins on it. */
+const LAST_MORNING = 24 * (LIGHT_DAYS - 1) + 7;
+
 /** One day before the dark era: a base as it may look by then, both modules wrapped. All of it is [Claude, for testing]. */
 export const lastDay: StartDef = {
   ...beginning,
-  hour: 175, // day 8, when work begins
+  hour: LAST_MORNING,
   modules: [{ x: -9, y: 0, closed: true }],
   gaps: [],
   wrecks: [],
@@ -623,6 +628,8 @@ export const lastDay: StartDef = {
     { def: 'bed', x: -7, y: 1, turned: false },
     { def: 'bed', x: -6, y: 1, turned: false },
     { def: 'fuelTank', x: 1, y: 1, turned: false },
+    { def: 'fuelTank', x: -8, y: 3, turned: false },
+    { def: 'fuelTank', x: -6, y: 3, turned: false },
     { def: 'materialRack', x: 5, y: 1, turned: false },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 5, y: 7, turned: false },
@@ -644,13 +651,13 @@ export const lastDay: StartDef = {
     { def: 'mushroom', x: -7, y: 7 },
     { def: 'mushroom', x: -6, y: 7 },
   ],
-  goods: { shale: 180, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2 },
+  goods: { shale: 560 /* with the store a hundred short of four dark days: a day's work on a field */, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2 },
   piles: [],
-  fuel: 200,
+  fuel: 300,
   targets: { simpleMeal: 6 }, // its kitchen has been at work for days [Claude, for testing]
   research: ['mortar'], // one stands there
   signal: 125, // a little below what the rule gives by then: the base has had its losses
-  firstRaid: { from: 178, to: 186, monsters: null },
+  firstRaid: { from: LAST_MORNING + 3, to: LAST_MORNING + 11, monsters: null },
 };
 
 /** A closed base with a big raid a minute away, to look at the fight at once. All of it is [Claude, for testing]. */
@@ -709,8 +716,8 @@ export const battleNumbers: BattleConfig = {
   time: { hourSeconds: 30, hoursPerDay: 24, wake: 6, workFrom: 7, workTo: 19, bed: 22 }, // [approved, for testing]
   era: {
     on: true,
-    lightDays: 8, // [director]
-    darkDays: 2, // [director]
+    lightDays: LIGHT_DAYS,
+    darkDays: 4, // [on trial, accepted by the director 2026-12-24]
     noticeHours: 24, // [approved]
     warningHours: 2, // [director]
     graceSeconds: 15, // [director]

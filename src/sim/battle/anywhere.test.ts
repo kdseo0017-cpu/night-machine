@@ -161,7 +161,8 @@ describe('a goal', () => {
   it('that is reached well before the dark brings no word about the fuel; one that is not, does as before', () => {
     const need = B.era.darkDays * B.time.hoursPerDay;
     const advice = (hours: number, spare: number, x: number): (string | null)[] => {
-      const t = bench(1, { ...BARE, start: FULL });
+      const objects = { ...B.objects, fuelTank: { ...B.objects.fuelTank!, tankVolume: 2 * need * B.fuel.perHour } };
+      const t = bench(1, { ...BARE, objects, start: FULL });
       setHour(t, DARK - hours);
       give(t, { object: objectOf(t, 'fuelTank').id }, B.fuel.item, (need + spare) * B.fuel.perHour - B.fuel.capacity);
       t.step({ type: 'travel.go', x, y: 0 });

@@ -384,7 +384,7 @@ export const dayNumbers: DayConfig = {
     mortar: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
     flame: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
     charge: { way: 'stock', amount: 0, most: 99, steps: [1, 5] }, // off [director 2026-12-24]
-    chemfuel: { way: 'stock', amount: 100, most: 999, steps: [10, 50] }, // two thirds of a dark era
+    chemfuel: { way: 'stock', amount: 200, most: 999, steps: [10, 50] }, // about two thirds of a dark era with two modules
     luxuryMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },
     fineMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },
     simpleMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },

@@ -187,6 +187,7 @@ export function goDown(g: Battle, o: Otter): void {
   halt(o);
   record(g)?.downed.push(o.id);
   letGoOf(g, o.id);
+  if (g.b.era.keeper === o.id) g.b.era.keeper = -1;
   g.d.inStale = true;
   shareMood(g, g.b.otters.filter((x) => x.down).length <= g.cfg.day.mood.downMost ? g.cfg.day.mood.down : 0, o);
   g.ctx.emit({ type: 'otter.down', otter: o.id, cause });

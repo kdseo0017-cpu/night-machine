@@ -387,11 +387,14 @@ export function foodDays(g: Board, road = g.b.travel.phase === 'moving'): number
   return lastsFor(g, nutritionAboard(g, road));
 }
 
-/** Days until the light comes back, and how many days of food are missing for them (0 or less = it lasts). Crops that ripen in time count. */
+/**
+ * Days until the light comes back, and how many days of food are missing for them (0 or less = it lasts). Crops that ripen
+ * in time count. Until the notice nobody stores food for all the days before the dark: then it is that day and the dark.
+ */
 export function foodGap(g: Board, sky: Sky): { days: number; missing: number } {
   const { cfg } = g;
   const hour = hourTicks(g.config);
-  const hours = sky.dark ? sky.toLight / hour : sky.toDark / hour + cfg.era.darkDays * cfg.time.hoursPerDay;
+  const hours = sky.dark ? sky.toLight / hour : Math.min(sky.toDark / hour, cfg.era.noticeHours) + cfg.era.darkDays * cfg.time.hoursPerDay;
   const food = nutritionAboard(g, true);
   const lit = litCrops(g);
   for (const [key, crop] of Object.entries(g.b.crops)) {

@@ -356,7 +356,7 @@ describe('cooking', () => {
   it('nothing that a stove or a bench makes is wanted from the start, but what smelter and refinery make is [director 2026-12-25]', () => {
     const many = Object.values(B.objects).flatMap((o) => (o.device?.picks ? o.device.makes : []));
     expect(Object.entries(D.targets).filter(([, x]) => x.amount === 0).map(([item]) => item).sort()).toEqual([...new Set(many)].sort());
-    expect([D.targets.steel!.amount, D.targets.chemfuel!.amount]).toEqual([150, 100]);
+    expect([D.targets.steel!.amount, D.targets.chemfuel!.amount]).toEqual([150, 200]);
   });
 });
 

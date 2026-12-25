@@ -303,6 +303,8 @@ const STONE = 40;
 const MUCH_ORE = 60;
 /** and with that aboard: what one smelter gets through in a dark era. */
 const DARK_ORE = 240;
+/** Hours for which it leaves a place alone where the game refused what it ordered. */
+const REFUSED = 12;
 /** Room in the tanks below which it builds another. */
 const TANK_SPARE = 25;
 /** Rocks or veins it keeps marked. */
@@ -346,6 +348,8 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
   let hopped = false;
   let turned = 0;
   let course = 0;
+  const refused: { def: string; tile: number; until: number }[] = [];
+  let asked: { def: string; tile: number } | null = null;
   const been = new Set<string>();
   const owned = new Set<string>();
   return (world) => {
@@ -402,6 +406,15 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       if (fresh) return [{ type: 'otter.activity', otter: fresh.id, activity: 'overwork' }];
     }
     if (!plan || world.clock.tick % 30 !== 0) return [];
+    // No plan stands where it ordered one a moment ago: the game would not have it there, and the next place gets its turn.
+    const last = asked;
+    asked = null;
+    if (last && ![...b.jobs, ...b.objects].some((x) => x.tile === last.tile && x.def === last.def)) refused.push({ ...last, until: world.clock.tick + REFUSED * hourTicks(config) });
+    const buyAt = (def: Buy, parts = plan.parts, kept: readonly number[] = [], seats?: Plan['seats']): GameCommand | null => {
+      const command = purchase(world, config, def, parts, [...kept, ...refused.filter((x) => x.def === def && x.until > world.clock.tick).map((x) => x.tile)], seats);
+      if (command?.type === 'build.place' && battle.objects[def]) asked = { def, tile: command.tile };
+      return command;
+    };
     if (!lights && b.research.done.includes('growLights')) {
       lights = true;
       opening.push(...POTATOES);
@@ -424,7 +437,10 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       if (plan.table !== false && smith && smith.marks.research !== (next ? 'first' : 'helping')) return [{ type: 'otter.mark', otter: smith.id, column: 'research', mark: next ? 'first' : 'helping' }];
       if (plan.table !== false && smith && smith.marks.crafting !== (next ? 'normal' : 'first')) return [{ type: 'otter.mark', otter: smith.id, column: 'crafting', mark: next ? 'normal' : 'first' }];
     }
-    const refined = Math.ceil(plan.shale / (battle.items.chemfuel?.fuel ?? 1));
+    // With each module that was bought the same drive takes half as much again.
+    const added = b.joined.length - battle.start.modules.length;
+    const wanted = plan.shale * (1 + added / 2);
+    const refined = Math.ceil(wanted / (battle.items.chemfuel?.fuel ?? 1));
     if (!plan.noTargets && b.targets.chemfuel && b.targets.chemfuel.amount !== refined && refined > 0) return [{ type: 'target.set', item: 'chemfuel', way: 'stock', amount: refined }];
     const first = opening[opened];
     if (first && drive === 'anchored') {
@@ -451,9 +467,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     const rigs = b.objects.filter((o) => battle.objects[o.def]?.onHull);
     const rig = rigs[0];
     if (rig && rig.on !== plan.shale > 0) return [{ type: 'device.power', object: rig.id, on: plan.shale > 0 }];
-    // With each module that was bought the same drive takes half as much again.
-    const added = b.joined.length - battle.start.modules.length;
-    const lacking = plan.shale * (1 + added / 2) - fuelAboard(b, config);
+    const lacking = wanted - fuelAboard(b, config);
     // Stone for the plans first, then for repairs.
     const lacks = b.jobs.reduce((n, j) => n + (j.cost.stone ?? 0), 0) - total(b, 'stone');
     if (lacks > -STONE) stony = true;
@@ -474,16 +488,16 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     // The base comes first.
     if (opened < opening.length) return [];
     // Full tanks stop the rig, and full racks the digging.
-    const tank = plan.shale > 0 && plan.buys.length > 0 && lacking > 0 && tanksFull(world, config) && !b.jobs.some((j) => j.def === 'fuelTank') ? purchase(world, config, 'fuelTank') : null;
+    const tank = plan.shale > 0 && plan.buys.length > 0 && lacking > 0 && tanksFull(world, config) && !b.jobs.some((j) => j.def === 'fuelTank') ? buyAt('fuelTank', false) : null;
     if (tank) return [tank];
-    const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? purchase(world, config, 'materialRack', plan.parts) : null;
+    const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? buyAt('materialRack') : null;
     if (rack) return [rack];
     const grown = plan.grows ? grow(world, config, plan.grows, (item) => spare(b, config, item)) : null;
     if (grown?.command) return [grown.command];
     // What research has opened comes before the list.
     for (const def of ['refinery', 'mortar'] as const) {
       if (!plan.buys.includes(def) || !b.research.done.includes(def) || owned.has(def)) continue;
-      const command = purchase(world, config, def, plan.parts, reserved(world, plan.grows), plan.seats);
+      const command = buyAt(def, plan.parts, reserved(world, plan.grows), plan.seats);
       const cost = costOf(config, def);
       // It waits for the goods, but not for a place where there is none.
       if (command || Object.keys(cost).every((item) => spare(b, config, item) >= (cost[item] ?? 0))) owned.add(def);
@@ -494,7 +508,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       if (drawOf(world, config) >= (plan.load ?? Infinity) * (battle.growth.tiers[b.tier - 1]?.output ?? 0)) return [];
       const open = plan.then.filter((x) => !battle.structures[x]?.needs || b.research.done.includes(battle.structures[x].needs));
       const next = open[(bought - buys.length) % Math.max(1, open.length)];
-      const command = next && purchase(world, config, next, plan.parts, [], plan.seats);
+      const command = next && buyAt(next, plan.parts, [], plan.seats);
       if (command) bought++;
       return command ? [command] : [];
     }
@@ -524,7 +538,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       }
       return [];
     }
-    const command = buy && purchase(world, config, buy, plan.parts, reserved(world, plan.grows), plan.seats);
+    const command = buy && buyAt(buy, plan.parts, reserved(world, plan.grows), plan.seats);
     if (!command) return [];
     bought++;
     return [command];
