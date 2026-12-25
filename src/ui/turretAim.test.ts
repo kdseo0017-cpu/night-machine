@@ -2,6 +2,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sameKind } from '../sim/battle/byHand';
 import { otterFloor } from '../sim/battle/placement';
+import { removeBuilding } from '../sim/map/edit';
 import type { Monster } from '../sim/battle/types';
 import { monsterAt } from './aim';
 import { Controls } from './controls';
@@ -27,6 +28,9 @@ function setup(lever = true) {
   const controls = new Controls((reason) => refused.push(reason), () => {}, (reason) => refused.push(reason));
   const board = session.board();
   const { b, d, map } = board;
+  const at = (x: number, y: number): number => (b.deck.y + y) * d.width + b.deck.x + x;
+  // However many the start has: here one stands on the corner at the top left and one across from it.
+  for (const key of Object.keys(map.mount)) if (map.mount[key]!.def === 'flame' && ![at(0, 0), at(8, 8)].includes(Number(key))) removeBuilding(map, null, Number(key), 'mount');
   for (let i = 0; i < 3000 && !b.raid; i++) session.frame(1 / 30);
   const step = (): void => {
     for (const e of session.frame(1 / 30)) if (e.type === 'command.rejected') refused.push(`sim: ${e.reason}`);
@@ -34,7 +38,6 @@ function setup(lever = true) {
   };
   if (lever) session.send({ type: 'lever.set', down: true });
   step();
-  const at = (x: number, y: number): number => (b.deck.y + y) * d.width + b.deck.x + x;
   const place = (m: Monster, x: number, y: number): Monster => Object.assign(m, { x: b.deck.x + x, y: b.deck.y + y, toX: b.deck.x + x, toY: b.deck.y + y, wake: 1e9 });
   const kind = sameKind(board, Number(Object.keys(map.mount).find((key) => map.mount[key]!.def === 'flame')));
   // The first stands on the corner at the top left, the other across from it.
