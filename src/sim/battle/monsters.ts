@@ -20,7 +20,7 @@ import {
 } from './battle';
 import { openHoles, rollForOldHoles } from './breach';
 import { FOUR, crowdTiles, occupy, placeId, rowOf } from './derive';
-import { NO_BREAKING, UNREACHABLE, computeField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
+import { NO_BREAKING, UNREACHABLE, computeField, copyField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
 import { hurtOtter } from './otters';
 import type { Monster, StrikePlace } from './types';
 import { wreck } from './wreck';
@@ -255,7 +255,10 @@ function refreshOutField(g: Battle): void {
     if (d.breakable[outer.wall] !== 1) continue;
     for (const t of taken.has(outer.id) ? outer.fan : [outer.tile]) if ((d.standing[t] as number) < 0) goals.push(t);
   }
-  computeField(d.outField, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals, needs });
+  // At the alarm nobody has a place yet. With every wall whole the goals are those of the field the raid was laid out by.
+  const same = d.hull !== null && taken.size === 0 && goals.length === d.outerPlaces.length;
+  if (same && needs.every((t) => covers(d.hull as FlowField, t))) copyField(d.outField, d.hull as FlowField);
+  else computeField(d.outField, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals, needs });
   d.outGoals = goals.length;
   d.outStale = false;
 }

@@ -47,8 +47,9 @@ function drawDirection(g: Battle): { dirX: number; dirY: number } {
 function startTiles(g: Battle, raid: RaidState, speed: number): TileIndex[] {
   const { alarm } = g.cfg;
   const { d } = g;
-  const field = hullField(d);
   const from = Math.round(alarm.seconds * speed * STRAIGHT_STEP);
+  // One step beyond the line as well: with that the monsters' own field is known (`refreshOutField`).
+  const field = hullField(d, from + 2 * DIAGONAL_STEP);
   // Doubled coordinates, so that the middle of the machine is a whole number for any deck size.
   const midX = 2 * d.box.x + d.box.w - 1;
   const midY = 2 * d.box.y + d.box.h - 1;
