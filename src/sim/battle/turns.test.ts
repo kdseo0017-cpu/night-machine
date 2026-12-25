@@ -330,5 +330,5 @@ describe('several plans at once', () => {
       finished += eventsOf(events, 'job.done').length;
     }
     expect(finished).toBeGreaterThan(10);
-  }, 120_000);
+  });
 });
