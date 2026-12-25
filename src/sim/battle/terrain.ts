@@ -311,16 +311,22 @@ export function eachStanding(cfg: BattleConfig, seed: number, b: BattleState, wi
  * Returns the map tiles. Veins lie flush, and nothing happens to them.
  */
 export function crush(cfg: BattleConfig, seed: number, b: BattleState, width: number, known?: Known): TileIndex[] {
-  const { clearance } = cfg.land;
   const out: TileIndex[] = [];
+  eachTooNear(cfg, seed, b, width, (tile) => {
+    b.land.left[groundKey(b, tile, width)] = 0;
+    out.push(tile);
+  }, known);
+  return out;
+}
+
+/** Calls `visit` for whatever stands up from the ground where the machine is and within its clearance, once for each module that is so near. */
+export function eachTooNear(cfg: BattleConfig, seed: number, b: BattleState, width: number, visit: (tile: TileIndex) => void, known?: Known): void {
+  const { clearance } = cfg.land;
   for (const m of [b.deck, ...b.joined]) {
     eachStandingIn(cfg, seed, b, width, { x0: m.x - clearance, y0: m.y - clearance, x1: m.x + b.deck.size + clearance, y1: m.y + b.deck.size + clearance }, (tile, def) => {
-      if (!cfg.terrain[def]?.blocksMove) return;
-      b.land.left[groundKey(b, tile, width)] = 0;
-      out.push(tile);
+      if (cfg.terrain[def]?.blocksMove) visit(tile);
     }, known);
   }
-  return out;
 }
 
 /** The fields of shale that lie on the map now, or on another stretch of ground that begins at `ox, oy`. */
@@ -398,15 +404,17 @@ export function eachFieldTile(cfg: BattleConfig, seed: number, b: BattleState, w
 }
 
 /** What stands on this map tile: the id of its terrain, or ''. Slow and independent of the derived data, for checks. */
-export function standingAt(cfg: BattleConfig, seed: number, b: BattleState, tile: TileIndex, width: number): string {
+export function standingAt(cfg: BattleConfig, seed: number, b: BattleState, tile: TileIndex, width: number, known?: Known): string {
   if (b.land.left[groundKey(b, tile, width)] === 0) return '';
   const gx = (tile % width) + b.travel.x;
   const gy = Math.floor(tile / width) + b.travel.y;
   const { lodes } = cfg.land;
-  if (lodeOfSquare(cfg, seed, Math.floor(gx / lodes.square), Math.floor(gy / lodes.square))?.tiles.some((t) => t.x === gx && t.y === gy)) return lodes.def;
-  const there = cfg.land.scatter.filter(({ square, ...kind }) => {
+  const [lx, ly] = [Math.floor(gx / lodes.square), Math.floor(gy / lodes.square)];
+  if (recall(known?.lodes, lx, ly, () => lodeOfSquare(cfg, seed, lx, ly))?.tiles.some((t) => t.x === gx && t.y === gy)) return lodes.def;
+  const there = cfg.land.scatter.filter((kind, i) => {
+    const { square } = kind;
     const [sx, sy] = [Math.floor(gx / square), Math.floor(gy / square)];
-    return groupOfSquare({ square, ...kind }, seed, sx, sy).includes((gy - sy * square) * square + gx - sx * square);
+    return recall(known && (known.groups[i] ??= new Map()), sx, sy, () => groupOfSquare(kind, seed, sx, sy)).includes((gy - sy * square) * square + gx - sx * square);
   });
   return there[there.length - 1]?.def ?? '';
 }
