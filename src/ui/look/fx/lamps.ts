@@ -160,8 +160,11 @@ export class Lamps {
             // the shell around it glows, brightest where it clings, along the edges of the stone first
             vec3 q = P - L; float r = length(q) / vHow.z, k = exp(-r * r * 1.6) * smoothstep(0.12, 0.3, high);
             float grain = 0.72 + 0.5 * n2(q.xz * 9.0 + vHow.y * 50.0);
-            float h = k * grain;
-            c += vec3(1.75, 0.62, 0.1) * vec3(smoothstep(0.06, 0.7, h), smoothstep(0.14, 0.95, h), smoothstep(0.4, 1.0, h)) * vPool.z;
+            // the faces only redden; the cracks and edges between them are what blazes
+            float r2 = deep(uv + vec2(tx.x, 0.0)), l2 = deep(uv - vec2(tx.x, 0.0)), t2 = deep(uv + vec2(0.0, tx.y)), b2 = deep(uv - vec2(0.0, tx.y));
+            float crease = smoothstep(0.012, 0.09, max(abs(r2 + l2 - 2.0 * d0), abs(t2 + b2 - 2.0 * d0)));
+            float h = k * grain * (0.52 + 0.75 * crease);
+            c += vec3(1.7, 0.66, 0.12) * vec3(smoothstep(0.04, 0.8, h), smoothstep(0.14, 0.95, h), smoothstep(0.4, 1.0, h)) * vPool.z;
           }
           c *= 1.0 - 0.8 * eaten;
           if (max(c.r, c.g) < 0.0006) discard;

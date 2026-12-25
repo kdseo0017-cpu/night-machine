@@ -55,7 +55,7 @@ const LIGHT = { lump: 1.7, lies: 0.8, near: 2.6, far: 6.2 };
  * Degrees: what a lump gives to the shell it clings to in a second, what the ground gives, what is lost again, and where
  * it ends: for a heavy shell, and for the others, who would burn away from 600 on.
  */
-const WARMS = { clings: 330, ground: 430, cools: 26, most: 840, light: 430 };
+const WARMS = { clings: 330, ground: 430, cools: 26, most: 960, light: 430 };
 /** Cold gas: at the mouth, and where the canister comes apart. */
 const GAS: PlumeLook = { ignite: 0, burn: [0, 0.01], thin: [0.7, 2.5], fire: 0, toe: [1, 1], inner: 0, calm: { fire: 0, shift: 0 }, soot: [0.5, 0.49, 0.47], pale: [0.52, 0.51, 0.49] };
 
@@ -307,7 +307,7 @@ export class Thermite implements Guest {
       const vy = -2.6 + 4.2 * this.chance();
       const high = by + (this.chance() - 0.5) * 1.6 - free;
       const big = this.chance();
-      const size = 0.55 + 0.75 * big * big * big + 0.25 * this.chance();
+      const size = 0.36 + 1.45 * big ** 5 + 0.36 * this.chance();
       const victim = i % 5 < 3 ? under[Math.floor(i * 0.6)] : undefined;
       const falls = landing(high, vy, LUMP, GROUND_Y + (victim ? 0.5 : 0.05));
       if (victim) {
@@ -453,7 +453,7 @@ export class Thermite implements Guest {
     // No flame at the mouth; but the gas is hot enough to be seen by night, for a moment.
     for (const [i, g] of this.guns.entries()) if (g.since >= 0 && g.since < 1.1) {
       const out = TUBE.at[0] + Math.cos(TUBE.lean) * (TUBE.mouth + 0.5);
-      rig.flash(g.x + Math.cos(g.angle + g.aim) * out, WALL_H + 2.3, g.y + Math.sin(g.angle + g.aim) * out, 3.2, GASLIGHT, 2.6 * Math.exp(-g.since * 2.6) * dim, 810 + i);
+      rig.flash(g.x + Math.cos(g.angle + g.aim) * out, WALL_H + 2.3, g.y + Math.sin(g.angle + g.aim) * out, 4.6, GASLIGHT, 7 * Math.exp(-g.since * 2.6) * dim, 810 + i);
     }
     // The crack: small, sharp, and over at once.
     for (const [i, b] of this.bursts.entries()) if (b.age < 0.16) rig.flash(b.x, b.y, b.z, 12, PALE, 44 * (1 - b.age / 0.16) ** 2 * dim, 820 + i);
@@ -555,10 +555,10 @@ export class Thermite implements Guest {
     const cooling = u < 0.72 ? 1 - 0.12 * u : Math.max(0, 0.914 - (u - 0.72) * 1.35);
     this.lamps.put({
       x, y: clings ? y + 0.12 : GROUND_Y + 0.26, z, k: LIGHT.lies * size * lit, reach: LIGHT.near * (0.75 + 0.3 * size),
-      pool: (clings ? 0.1 : 0.17) * (0.7 + 0.5 * size) * (clings ? 1 : 0.45 + 0.55 * smoothstep(0, 0.7, since)), heat: cooling, seed: l.seed, soaked: clings ? 0.12 + 0.5 * smoothstep(0, 3, since) * (1 - 0.5 * smoothstep(2.5, 6, since)) : 0,
+      pool: (clings ? 0.1 : 0.19) * (0.42 + 0.72 * size) * (clings ? 1 : 0.45 + 0.55 * smoothstep(0, 0.7, since)), heat: cooling, seed: l.seed, soaked: clings ? 0.12 + 0.5 * smoothstep(0, 3, since) * (1 - 0.5 * smoothstep(2.5, 6, since)) : 0,
     });
     const smoke = smoothstep(0, 0.35, since) * (1 - smoothstep(0.85, 1.25, u));
-    this.roots?.put({ x, y: y + 0.04, z, size: (clings ? 0.44 : 0.56) * (0.62 + 0.42 * size), t: this.now * (0.92 + 0.16 * hash2(Math.floor(l.seed * 1e5), 1)) * 1.25 + l.seed * 50, mirrored: l.seed > 0.5, heat: burning, smoke: 0.92 * smoke });
+    this.roots?.put({ x, y: y + 0.04, z, size: (clings ? 0.48 : 0.62) * (0.42 + 0.62 * size), t: this.now * (0.92 + 0.16 * hash2(Math.floor(l.seed * 1e5), 1)) * 1.25 + l.seed * 50, mirrored: l.seed > 0.5, heat: burning, smoke: 0.92 * smoke });
   }
 
   private readonly put: Plume = { x: 0, y: 0, z: 0, outside: false, scale: 1, turn: 0, mirrored: false, t: 0, fade: 1, bright: 1, own: -1, calm: false };
