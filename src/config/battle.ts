@@ -849,7 +849,7 @@ export const battleNumbers: BattleConfig = {
           component: { takes: { steel: 3 /* [director] */ }, seconds: 30 },
         },
         takes: { item: 'steel', per: 3, room: 80 },
-        parts: { component: 6 },
+        parts: { component: 6, chemfuel: 20 },
         outVolume: 25,
         fieldPace: 1,
       },

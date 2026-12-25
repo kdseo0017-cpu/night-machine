@@ -345,16 +345,20 @@ export function atHand(g: Board, item: string): number {
   return sum;
 }
 
-/** Is all that a plan lacks on the machine, beside what the plans before it still lack? */
-export function allAboard(g: Board, j: Job): boolean {
+/** Is all that a plan lacks on the machine, beside what the plans before it still lack? `free` = what was counted already, for asking about several plans in a row. */
+export function allAboard(g: Board, j: Job, free = new Map<string, number>()): boolean {
   return Object.keys(j.cost).every((item) => {
     const need = missing(j, item);
     if (need <= 0) return true;
-    const lack = g.b.jobs.reduce((sum, x) => sum + (x.id < j.id ? Math.max(0, room(g, { at: 'job', id: x.id }, item)) : 0), need);
-    let sum = 0;
-    for (const t of Object.keys(g.b.stock)) if (g.d.deck[Number(t)] === 1) sum += available(g, { at: 'tile', id: Number(t) }, item);
-    for (const o of g.b.objects) sum += available(g, { at: 'object', id: o.id }, item);
-    return sum >= lack;
+    let sum = free.get(item);
+    if (sum === undefined) {
+      sum = 0;
+      for (const t of Object.keys(g.b.stock)) if (g.d.deck[Number(t)] === 1) sum += available(g, { at: 'tile', id: Number(t) }, item);
+      for (const o of g.b.objects) sum += available(g, { at: 'object', id: o.id }, item);
+      free.set(item, sum);
+    }
+    // The dearest question last: most plans that wait lack more than there is in any case.
+    return sum >= need && sum >= g.b.jobs.reduce((lack, x) => lack + (x.id < j.id ? Math.max(0, room(g, { at: 'job', id: x.id }, item)) : 0), need);
   });
 }
 
