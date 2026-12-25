@@ -47,8 +47,8 @@ function box(m, C, i, T) {
     return [[-b, z0], [b, z0], [w, zc], [f - T.cut, z1], [T.cut - f, z1], [-w, zc]].map(([px, pz]) => [x + px, s * pz]);
   };
   const field = tone(C.body, 0.92);
-  // Charges for the launchers lie under the lid.
-  if (T === LIGHT) m.part(`charge${i}`, x, 0.1, s * T.z0, () => charge(m, x, T.lid + 0.035, s * 0.22, 0.05, 0.3), `tub${T.id}${i}`);
+  // Charges for the launchers lie under the lid, at the front: open, it still hides the back from above.
+  if (T === LIGHT) m.part(`charge${i}`, x, 0.1, s * T.z0, () => charge(m, x, T.lid + 0.035, s * 0.33, 0.05, 0.3), `tub${T.id}${i}`);
   m.part(`tub${T.id}${i}`, x, 0.1, s * T.z0, () => {
     m.prism(outline(0), 0.12, T.lid - 0.02, tone(C.body, 0.5), { bevel: 0, top: tone(C.metal, 1.3) });
     m.prism(outline(0.045), T.lid - 0.03, T.lid - 0.012, C.dark, { bevel: 0 });
