@@ -11,13 +11,14 @@
  */
 import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
-import { SIDES } from '../draft';
 import { LEAN_VERT, leanFragment } from './lean';
 import { RELIEF_MAIN, RELIEF_PARS } from './relief';
 import { ROCK_FULL, ROCK_MAIN, ROCK_VERT, ROCK_VERT_PARS } from './rock';
 
 export const MAX_FLASH = 12;
 export const MAX_CONE = 6;
+/** Share of the night's light in a raid that the upright faces of walls and doors take on top. [Claude, for testing] */
+const UPRIGHT = 0.8;
 /** Set by the painter: surfaces take their light the cheap way (lean.ts). */
 export const style = { lean: false };
 /** Rectangles that make up the deck, for what must know where it ends (hull.ts). */
@@ -532,7 +533,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
   own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_SHARD: bit(shard), NM_RIG: bit(rig !== null), NM_ROCK: ground, NM_EDGE: bit(edge), NM_HOT: bit(hot && rig !== null) };
   mat.userData.lit = true;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, shared, { uKeepMine: { value: new THREE.Vector3(keep, ruins, rock === 'rock' ? SIDES : 0) } }, rig);
+    Object.assign(sh.uniforms, shared, { uKeepMine: { value: new THREE.Vector3(keep, ruins, rock === 'rock' ? UPRIGHT : 0) } }, rig);
     if (style.lean) sh.vertexShader = LEAN_VERT;
     if (rig) {
       sh.vertexShader = sh.vertexShader

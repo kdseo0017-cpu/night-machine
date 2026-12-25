@@ -13,7 +13,6 @@ import { cast, CHAMFER } from './concrete.js';
 import { SKIN } from './ladder.js';
 import { hash2, rng, vnoise } from '../core/rng.js';
 import { DOOR_H, WALL_H } from '../view/dims.js';
-import { SECOND } from '../../draft.ts';
 
 const TAU = Math.PI * 2, FLAT = { bevel: 0 };
 const STONE = paint('#827d76', 1), COLD = paint('#777470', 1), FRESH = paint('#a39e95', 1), SILL = paint('#5d5b58', 1);
@@ -107,7 +106,7 @@ function plate(m, x0, x1, T) {
   for (const k of [0.17, 0.5, 0.83]) m.ball(x0 + (x1 - x0) * k, T + 0.034, z, 0.042, 0.024, 0.042, tone(PLATE, 1.35), { seg: 8, rings: 2, half: true });
 }
 /** The field of the concrete door lies in the shade of its frame. */
-const poured = (x, z, seed, rim) => (SECOND ? tone(cast(x + 7.3, z + 2.1), rim ? 0.9 : 0.66) : cast(x + 7.3, z + 2.1, rim ? CHAMFER : undefined));
+const poured = (x, z, seed, rim) => tone(cast(x + 7.3, z + 2.1), rim ? 0.9 : 0.66);
 /** Its frame: a plain pale lip of the same concrete all round. What lies over a place that breaks off goes with it. */
 function lip(m, x0, z0, x1, z1, T) {
   const w = 0.085, P = cast(1, 2, CHAMFER), piece = (part, a, b, c, d) => m.part(part, 0, 0, 0, () => m.box((a + c) / 2, T + 0.012, (b + d) / 2, c - a, 0.05, d - b, P, { bevel: 0.004 }), 'leaf');
@@ -127,7 +126,7 @@ function whole(step) {
   sill(m);
   m.part('leaf', PIN[0], 0, PIN[1], () => {
     slab(m, x0, z0, x1, z1, T, 11, [[0.43, 0.24, 0.2, 'chip'], [-0.06, 0.27, 0.22, 'gap'], [0.27, -0.27, 0.19, 'gap2']], skinOf(step), strong);
-    if (step === 2 && SECOND) lip(m, x0, z0, x1, z1, T);
+    if (step === 2) lip(m, x0, z0, x1, z1, T);
     m.cyl(PIN[0], (T + 0.06) / 2, PIN[1], 0.062, T + 0.06, 9, PLATE, { bevel: 0.018 });
   });
   m.part('plate', x0, T, ACROSS.z, () => {
