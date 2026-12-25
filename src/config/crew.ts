@@ -60,7 +60,7 @@ export const crewNumbers: CrewNumbers = {
 
 /**
  * Names that are drawn; the texts are `otter.name.<id>` (src/ui/startTexts.ts). Things of nature, water, stone and food.
- * [Claude, for testing: the list is a proposal to the director]. Mori, Duna and Pebble belong to the fixed three.
+ * [director 2026-12-25, for now]. Mori, Duna and Pebble belong to the fixed three.
  */
 export const OTTER_NAMES = [
   'acorn', 'apricot', 'barley', 'brook', 'chestnut', 'cockle', 'dewdrop', 'dumpling', 'ember', 'fig',
