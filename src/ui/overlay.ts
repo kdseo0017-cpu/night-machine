@@ -72,6 +72,12 @@ export class Overlay {
       if (fire) this.fieldOfFire(ctx, board, fire.def, [fire.tile, ...(fire.more ?? [])], px);
       for (const tile of fire?.more ?? []) this.edge(ctx, [tile], d.width, '#ffffff', 2 * px);
       this.opened(ctx, board, signs, px);
+      const { call } = signs;
+      if (call) {
+        ctx.strokeStyle = '#fff1c8';
+        ctx.lineWidth = 2 * px;
+        ctx.strokeRect(call.x - show.ground.x, call.y - show.ground.y, call.w, call.h);
+      }
     }
     // The lever is up while monsters come: the generator says so itself.
     const heart = b.raid && !b.leverDown ? heartOf(board) : undefined;

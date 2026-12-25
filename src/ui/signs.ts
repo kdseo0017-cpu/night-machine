@@ -1,7 +1,8 @@
 /** Which signs lie on the map right now: the preview of what is carried, a field of fire, the tile under the mouse, marks to dig. */
 import type { Outlook } from '../sim/battle/outlook';
 import type { Board } from '../sim/battle/battle';
-import { footprint, objectDef, roomAt } from '../sim/battle/derive';
+import { bunkerBox, grown } from '../sim/battle/bunker';
+import { footprint, objectDef, roomAt, type Box } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { rackAt, rackGroup } from '../sim/battle/goods';
 import { patchOf } from '../sim/battle/outside';
@@ -10,6 +11,7 @@ import { hangsAt, hungBefore, outward, overField } from '../sim/battle/rig';
 import type { Job } from '../sim/battle/types';
 import type { Aim } from './aim';
 import type { Controls, Preview } from './controls';
+import { callOf } from './rescueCall';
 
 /** Reasons to stand still that something can be done about. */
 const NEEDS: ReadonlySet<DeviceStatus> = new Set(['noInput', 'noRoom', 'noPower', 'noOtter', 'busy']);
@@ -49,6 +51,8 @@ export interface Signs {
   well: { tile: number; rich: boolean } | null;
   /** Are the borders of the fields of shale drawn? With a rig open, and while a place to drive to is chosen. */
   fields: boolean;
+  /** The place from which somebody calls for help: its rectangle of ground. */
+  call: Box | null;
   plans: readonly Job[];
   /** Ids of the plans that go when the wiping under way gets to them. */
   going: readonly number[];
@@ -59,7 +63,7 @@ export interface Signs {
 /** A plan on a wall whose finished gun is there already: the gun itself is shown, not its likeness. */
 export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === 'mount' && (j.got[j.def] ?? 0) > 0;
 
-export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], uses: [], well: null, fields: false, plans: [], going: [], leaving: [] };
+export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], uses: [], well: null, fields: false, call: null, plans: [], going: [], leaving: [] };
 
 /** `watching` = a record is played: nothing can be ordered. */
 export function signsOf(board: Board, controls: Controls, watching = false): Signs {
@@ -101,7 +105,8 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
   const uses = lacks ? Object.keys(b.aiming).filter((key) => (b.aiming[key]?.onSince ?? -1) >= 0).map(Number) : [];
   const rig = inspected >= 0 && !plan ? (objectOn(inspected) ?? hungBefore(board, inspected)) : undefined;
   const well = rig && objectDef(cfg, rig).onHull && b.travel.phase !== 'moving' ? { tile: hangsAt(board, rig), rich: overField(board, rig) } : null;
-  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), aim, spots: spotsOf(board, controls), uses, well, fields: well !== null || (!watching && controls.tool.kind === 'drive'), plans: b.jobs, going: controls.going(board), leaving: (preview?.down ?? []).map((x) => (x.layer === 'object' ? (footprintAt(board, x.tile) ?? [x.tile]) : [x.tile])) };
+  const callAt = callOf(board);
+  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), aim, spots: spotsOf(board, controls), uses, well, fields: well !== null || (!watching && controls.tool.kind === 'drive'), call: callAt && grown(bunkerBox(cfg, callAt), cfg.rescue.bunker.margin), plans: b.jobs, going: controls.going(board), leaving: (preview?.down ?? []).map((x) => (x.layer === 'object' ? (footprintAt(board, x.tile) ?? [x.tile]) : [x.tile])) };
 }
 
 /** The tiles of the thing that stands with its corner here. */

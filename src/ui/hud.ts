@@ -25,6 +25,7 @@ import { gizmoHtml, SIGNS, type Gizmo } from './gizmos';
 import { aboard, cardOf, foodClass, healthBar, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, woundText, type OtterTab } from './panels';
 import { LAYER_KEYS, LayerSwitch, timesBed, type Layer } from './layers';
 import { skillFacts } from './skills';
+import { callHtml } from './rescueCall';
 import { known, lockText, researchHtml, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
@@ -355,6 +356,7 @@ export class Hud {
     if (chip.otter !== undefined) this.controls.selected = chip.otter;
     else if (chip.tile !== undefined) this.controls.inspected = chip.tile;
     else if (chip.product) this.controls.product = chip.product;
+    else if (chip.call) this.controls.call = true;
     this.actions.show(chip);
   }
 
@@ -641,6 +643,7 @@ export class Hud {
     let gizmos: Gizmo[] = [];
     if (watching) html = '';
     else if (this.controls.product) html = productHtml(board, this.controls.product, t(`item.${this.controls.product}.about`, numbers(board.config, board)));
+    else if (this.controls.call) html = callHtml(session, board, spanText);
     else if (otter) {
       html = otterHtml(session, board, otter, this.page);
       gizmos = otterGizmos(session, board, otter);
@@ -688,7 +691,7 @@ export class Hud {
   private chipsUpdate(session: Session, board: Board, off: boolean): void {
     const all = off ? [] : this.notes.chips(session, board);
     const line = (c: Chip): string => {
-      const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined || c.id === 'result';
+      const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined || c.call === true || c.id === 'result';
       return `<span class="chip ${c.colour}${c.urgent ? ' urgent' : ''}"${opens ? ` data-chip="${c.id}"` : ''}${c.ask ? ` data-ask="${c.ask}"` : ''}><span>${escape(c.text).replace(/[←-↙]/, '<b class="arrow">$&</b>')}</span>${c.closable ? `<button data-close="note.${c.id}">✕</button>` : ''}</span>`;
     };
     // What has happened, to be closed by hand; below it what is so now, and goes by itself.
