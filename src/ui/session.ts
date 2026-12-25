@@ -123,7 +123,12 @@ export class Session {
   cameFrom({ log }: SlotFile): boolean {
     const mine = this.playback ?? this.recorder.log;
     if (log.seed !== mine.seed || log.configHash !== mine.configHash || log.endTick > this.world.clock.tick) return false;
-    return JSON.stringify(log.entries) === JSON.stringify(mine.entries.filter((e) => e.tick < log.endTick));
+    const { endTick } = log;
+    const until = (entries: CommandLog['entries']): string => JSON.stringify(entries.filter((e) => e.tick < endTick));
+    // Orders given in the pause in which it was saved: this run may have had more of them since.
+    const last = (entries: CommandLog['entries']): GameCommand[] => entries.find((e) => e.tick === endTick)?.commands ?? [];
+    const then = last(log.entries);
+    return until(log.entries) === until(mine.entries) && JSON.stringify(then) === JSON.stringify(last(mine.entries).slice(0, then.length));
   }
 
   /** Where the run stands on the calendar. */
@@ -156,7 +161,7 @@ export class Session {
     return board;
   }
 
-  /** The player's order. While paused it takes effect at once: the world moves on by a single tick. */
+  /** The player's order. While paused it takes effect at once, and no time passes (docs/design/raids-screen.md, 1.7.2). */
   send(command: GameCommand): void {
     if (this.playback || this.ended) return;
     this.queue.push(command);
@@ -166,22 +171,22 @@ export class Session {
   frame(seconds: number): GameEvent[] {
     const events: GameEvent[] = [];
     if (!this.paused) this.owed += Math.min(seconds, MAX_FRAME) * this.speed * this.sim.config.tickRate;
-    else if (this.queue.length > 0) this.owed = Math.max(this.owed, 1);
     while (this.owed >= 1 && !this.ended) {
       this.owed -= 1;
       const now = this.tick();
       events.push(...now);
       if (this.playback) continue;
-      // Food that will not last is told quietly the day before; only in the dark does it slow the game.
-      if (now.some((e) => SLOWS.has(e.type) && !(e.type === 'food.short' && !e.dark)) && this.speed > 1) {
-        this.speed = 1;
-        this.owed = Math.min(this.owed, 1);
-      }
+      this.slow(now);
       // The dark has begun and the machine still stands: one pause, so that a moment of looking away does not end the game.
       if (now.some((e) => e.type === 'era.dark' && e.standing)) {
         this.paused = true;
         this.owed = 0;
       }
+    }
+    if (this.paused || this.playback) {
+      const now = this.order();
+      events.push(...now);
+      if (!this.playback) this.slow(now);
     }
     // A lost run stands still, and nothing sets it going again (docs/design/raids-screen.md, 1.11).
     if (this.world.over && !this.playback && !this.paused) {
@@ -190,6 +195,13 @@ export class Session {
     }
     if (this.ended) this.owed = Math.min(this.owed, 1);
     return events;
+  }
+
+  private slow(events: readonly GameEvent[]): void {
+    // Food that will not last is told quietly the day before; only in the dark does it slow the game.
+    if (this.speed <= 1 || !events.some((e) => SLOWS.has(e.type) && !(e.type === 'food.short' && !e.dark))) return;
+    this.speed = 1;
+    this.owed = Math.min(this.owed, 1);
   }
 
   private tick(): GameEvent[] {
@@ -202,11 +214,30 @@ export class Session {
     }
     const events = this.recorder.step(commands);
     this.track();
-    if (events.length > 0) {
-      const board = this.board();
-      for (const e of events) write(this.diary, e, board, this.world.clock.colonyTick, this.sky);
-    }
+    this.note(events);
     return events;
+  }
+
+  /** What is ordered while the clock stands still, and at the end of a record what was ordered then: carried out without a tick. */
+  private order(): GameEvent[] {
+    let commands = this.queue;
+    this.queue = [];
+    if (this.playback) {
+      const entry = this.ended ? this.playback.entries[this.entry] : undefined;
+      commands = entry && entry.tick === this.world.clock.tick ? entry.commands : [];
+      this.entry += commands.length > 0 ? 1 : 0;
+    }
+    if (commands.length === 0) return [];
+    const events = this.recorder.order(commands);
+    this.meet();
+    this.note(events);
+    return events;
+  }
+
+  private note(events: readonly GameEvent[]): void {
+    if (events.length === 0) return;
+    const board = this.board();
+    for (const e of events) write(this.diary, e, board, this.world.clock.colonyTick, this.sky);
   }
 
   /** Watching a record: skips to the next alarm. */
@@ -216,6 +247,7 @@ export class Session {
     const raids = this.battle.records.length;
     const first = this.world.clock.tick;
     while (!this.ended && (this.battle.records.length === raids || this.world.clock.tick === first)) this.tick();
+    this.order();
   }
 
   /** The game's clock as the picture sees it, between the last two ticks. */
@@ -256,6 +288,13 @@ export class Session {
     line.y = beside.y + line.restY;
     const { x, y } = shiftOf(b);
     return { x: x + line.x, y: y + line.y };
+  }
+
+  /** Whoever an order has brought (a raid called by a debug command) has a place in the picture; nobody else is touched. */
+  private meet(): void {
+    for (const [tracks, movers] of [[this.monsters, this.battle.monsters], [this.otters, this.battle.otters]] as const) {
+      for (const { id, x, y } of movers) if (!tracks.has(id)) tracks.set(id, { px: x, py: y, x, y, slip: { x: 0, y: 0 } });
+    }
   }
 
   private track(): void {

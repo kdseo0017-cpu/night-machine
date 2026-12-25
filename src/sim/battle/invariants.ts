@@ -19,7 +19,8 @@ import { isBound } from './travel';
 import { checkDefence, checkDefenceStep, markDefence, type DefenceMark } from './defenceRules';
 import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
 
-export function checkBattle(world: World, config: GameConfig): string[] {
+/** `ticked` = right after a step. After an order without a tick the crew has not looked round yet for what else is broken. */
+export function checkBattle(world: World, config: GameConfig, ticked = true): string[] {
   const { state } = world;
   const b = state.battle;
   if (!b) return [];
@@ -132,7 +133,7 @@ export function checkBattle(world: World, config: GameConfig): string[] {
   }
 
   // Nothing broken waits for a word while the lever is up, but for what the player has set aside.
-  if (!b.leverDown && !world.over) {
+  if (ticked && !b.leverDown && !world.over) {
     const planned = new Set(b.jobs.flatMap((j) => (j.layer === 'object' ? footprint(cfg.objects[j.def] as DeckObjectDef, j.tile, j.turned, width) : [j.tile])));
     const waits = (key: string, part: Repair): boolean => !planned.has(Number(key)) && !b.spared.some((x) => x.tile === Number(key) && x.part === part);
     for (const key of Object.keys(b.damage)) if (waits(key, 'dents')) out.push(`nobody is to mend tile ${key}`);
@@ -696,6 +697,34 @@ function atWork(o: Otter): boolean {
 
 /** Progress of a device in one tick at full power, with nothing that makes it faster. */
 const PLAIN_PACE = 1000;
+
+/** Everything that only passing time may change: where everybody is, how far the machine has driven, how far the work on each plan is. */
+function markTime(b: BattleState): { movers: Map<string, string>; driven: string; work: Map<number, string> } {
+  const place = ({ x, y, toX, toY, cost, progress }: Stride): string => [x, y, toX, toY, cost, progress].join(' ');
+  const { x, y, step, gone } = b.travel;
+  return {
+    movers: new Map([...b.otters.map((o): [string, string] => [`otter ${o.id}`, place(o)]), ...b.monsters.map((m): [string, string] => [`monster ${m.id}`, `${place(m)} ${m.hp} ${m.heat}`])]),
+    driven: JSON.stringify([x, y, step, gone]),
+    work: new Map(b.jobs.map((j) => [j.id, `${j.done} ${JSON.stringify(j.got)}`])),
+  };
+}
+
+/**
+ * Carries out `give`, orders without a tick (`Sim.order`), and says what moved although no time has passed. What an order
+ * takes away or adds is no movement.
+ */
+export function checkBattleOrder(world: World, give: () => void): string[] {
+  const { battle: b } = world.state;
+  if (!b) return [];
+  const before = markTime(b);
+  give();
+  const after = markTime(b);
+  const out: string[] = [];
+  for (const [who, was] of before.movers) if (after.movers.get(who) !== was) out.push(`an order moved ${who}: ${was} -> ${after.movers.get(who)}`);
+  for (const [id, was] of before.work) if ((after.work.get(id) ?? was) !== was) out.push(`an order worked on plan ${id}: ${was} -> ${after.work.get(id)}`);
+  if (after.driven !== before.driven) out.push(`an order drove the machine: ${before.driven} -> ${after.driven}`);
+  return out;
+}
 
 /** What the next tick is compared with (`checkBattleStep`). */
 export function markBattle(b: BattleState, world: World, config: GameConfig): BattleMark {

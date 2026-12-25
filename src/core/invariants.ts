@@ -26,3 +26,8 @@ export function checkClockStep(before: Clock, after: Clock, tickRate: number): s
   }
   return broken;
 }
+
+/** Orders without a tick (`Sim.order`) leave every clock as it was. */
+export function checkClockOrder(before: Clock, after: Clock): string[] {
+  return (Object.keys(before) as (keyof Clock)[]).flatMap((key) => (after[key] === before[key] ? [] : [`an order moved clock.${key} from ${before[key]} to ${after[key]}`]));
+}
