@@ -149,7 +149,7 @@ State, smallest form: `BattleState.tier: number` (1 or 2) and `BattleState.land.
 | `src/ui/words.ts`, `hud.ts`, `overlay.ts` | window of the generator, card of the rig, outline | 3: cards of walls; 4: panels of otters | the window's new part in a function of its own file `src/ui/generator.ts` |
 | `src/ui/look/world.ts`, `kit/index.ts`, `chosen.js` | heart by tier, field, rigs | 3: walls; 4: potato, hospital | one line each |
 | `tools/determinism.ts`, `tools/bots/monkey.ts` | commands | 3 and 4 too | own block with a comment |
-| `docs/OPEN_QUESTIONS.md` | section "Build 3, stage 2", numbers `B3-G1` … | `B3-W…`, `B3-S…` | own section, own letters. Do not edit `docs/DECISIONS.md` |
+| `docs/OPEN_QUESTIONS.md` | section "Build 3, stage 2", numbers `B3-G1` … | `B3-D…`, `B3-F…` | own section, own letters. Do not edit `docs/DECISIONS.md` |
 
 **Meaning collisions, not only lines:**
 - Speed of fitting must go through the same speed as all building (`workOn(g, j, speed)`), so that the skill "construction" of stage 4 works for it by itself; research likewise multiplies room and otter.
