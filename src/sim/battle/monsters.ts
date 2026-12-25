@@ -81,8 +81,8 @@ function stale(g: Battle): void {
   g.d.inStale = true;
 }
 
-/** Forgets place, crowd and target; the monster looks for something to do from the next tick on. */
-function setWalking(g: Battle, m: Monster): void {
+/** Forgets place, crowd and target; the monster looks for something to do from the next tick on. `going`: once it has finished the step it is in. */
+function setWalking(g: Battle, m: Monster, going = false): void {
   if (m.role === 'strike' || m.role === 'push' || m.role === 'otter') g.d.standing[at(g, m)] = -1;
   if (m.role === 'toCrowd') g.d.standing[m.crowdTile] = -1;
   m.role = 'walk';
@@ -92,7 +92,7 @@ function setWalking(g: Battle, m: Monster): void {
   m.target = -1;
   m.waiting = false;
   m.wake = Math.max(m.wake, g.tick + 1);
-  halt(m);
+  if (!going) halt(m);
   stale(g);
 }
 
@@ -151,12 +151,12 @@ export function releasePlaces(g: Battle, wall: TileIndex): void {
   for (const place of g.b.places.filter((p) => p.wall === wall)) {
     removePlace(g, place);
     const striker = g.d.byId.get(place.striker);
-    if (striker) setWalking(g, striker);
+    if (striker) setWalking(g, striker, true);
     for (const id of place.pushers) {
       const m = g.d.byId.get(id);
       if (!m) continue;
       const pushing = m.role === 'push';
-      setWalking(g, m);
+      setWalking(g, m, true);
       if (pushing && !m.inside) joinCrowd(g, m, at(g, m));
     }
   }
