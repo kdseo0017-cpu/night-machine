@@ -6,4 +6,4 @@ export * as door from './kit/door.js'; // chosen [director 2026-12-24]: a stone 
 export * as mushroom from './kit/mushroom.js'; // chosen [director 2026-12-24]: three steps
 export * as fuelTank from './kit/tank.js'; // chosen [director 2026-12-24]: a lying cylinder with a window along its back
 export * as pebbleBoard from './kit/board.js'; // chosen [director 2026-12-24]: the round steel dish
-export * as rack from './kit/rack.js'; // chosen [director 2026-12-24]: slate blue with a bright edge
+export * as rack from './kit/rack.js'; // chosen [director 2026-12-25]: the same case as the freezer rack, of granite

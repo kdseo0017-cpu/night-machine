@@ -1,26 +1,28 @@
-// The material rack: an equipment case with a lid of its own. Shut it is a plain box in dark slate blue with one pale latch,
-// and a bright edge runs round it, so that every case in a row counts [director 2026-12-24]. The box and its lid are in case.js; the freezer rack is the same box in white. What lies in it is drawn by goods.js, at `shelves`.
+// The material rack: an equipment case with a lid of its own, the same box as the freezer rack (freezer.js), cut from granite
+// [director 2026-12-25]: the two differ in colour and surface alone. A pale rim runs round it, so that every case in a row
+// counts, with a dark joint between it and the lid. The box and its lid are in case.js. What lies in it is drawn by goods.js, at `shelves`.
 //   state: { x, z, yaw, open: 0..1, joins: { left, right, front, back } = another one stands there, hurt }
 import { lidBox, lidPose, shelves } from './case.js';
-import { Mesher, own, Rig, slots, soot, tone } from './kit.js';
+import { granite, hewn } from './hewn.js';
+import { Mesher, Rig, soot } from './kit.js';
 
 export { shelves };
 
 export function build({ cap = 1 } = {}) {
-  const C = slots('rack');
-  const m = new Mesher();
+  const m = new Mesher(), dark = granite(0.3);
   const P = {
-    panel: own('#232b33', 0.7), foam: tone(C.body, 0.8), well: tone(C.body, 0.6), divider: tone(C.body, 0.62), edge: own('#5d6f7e', 0.45, 0.25), bright: own('#8c9caa', 0.4, 0.3), knob: C.light,
-    lid: own('#415365', 0.8), hem: own('#8fa0ae', 0.45, 0.2), lining: { ...tone(C.body, 1.5), r: 0.9, m: 0 }, slot: tone(C.body, 0.18), soot, torn: C.light,
+    panel: granite(0.95), foam: granite(0.6), well: granite(0.5), divider: granite(0.72), edge: granite(1.2), bright: granite(1.5), lid: granite(1.04), hem: granite(1.1), lining: granite(0.85),
+    slot: dark, soot, torn: granite(1.3),
   };
-  lidBox(m, P, {
-    // A butterfly latch, sunk in its dish.
+  hewn(m, 2, () => lidBox(m, P, {
+    square: true,
+    joint: dark,
+    // A grip, sunk in the slab.
     onLid: (y) => {
-      m.box(0, y, 0.335, 0.25, 0.012, 0.13, C.light, { bevel: 0.004 });
-      m.plane(0, y + 0.007, 0.335, 0.2, 0.085, tone(C.body, 0.2));
-      m.box(0, y + 0.006, 0.335, 0.13, 0.008, 0.032, C.light, { bevel: 0.003 });
+      m.plane(0, y + 0.0012, 0.335, 0.24, 0.09, granite(0.42));
+      m.plane(0, y + 0.0018, 0.373, 0.24, 0.014, granite(1.3));
     },
-  });
+  }));
   return new Rig('rack', m, { cap });
 }
 
