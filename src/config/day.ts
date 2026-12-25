@@ -75,6 +75,8 @@ export interface RoomDef {
   workFactor: number;
   /** Memory of a good sleep in it, or '' for the ordinary one. */
   sleepMemory: string;
+  /** What it does for a patient in one of its beds: the pace of recovery (instead of the bed's), its mood, and how fast that rises. */
+  patients?: { pace: number; mood: number; upPerHour: number };
 }
 
 export interface MoodStep {
@@ -344,6 +346,8 @@ export const dayNumbers: DayConfig = {
     bedroom: { tag: 'bed', least: 1, most: 1, workFactor: 1, sleepMemory: 'bedroomSleep' },
     research: { tag: 'researchBench', least: 1, most: 0, workFactor: 1.25 /* [director] */, sleepMemory: '' },
     kitchen: { tag: 'stove', least: 1, most: 0, workFactor: 1.3, sleepMemory: '' },
+    // Pace [director 2026-12-25, for testing]; mood [old game].
+    sickRoom: { tag: 'hospital', least: 1, most: 0, workFactor: 1, sleepMemory: '', patients: { pace: 2, mood: 6, upPerHour: 20 } },
   },
   sleep: { good: 'goodSleep', floor: 'floorSleep' },
   leisure: { hours: 2 /* [director] */, memory: 'restfulEvening' },

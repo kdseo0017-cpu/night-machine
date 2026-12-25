@@ -311,7 +311,7 @@ function thingHtml(session: Session, board: Board, tile: number): string {
     const def = objectDef(cfg, o);
     const { device } = def;
     const per = device?.takes?.per ?? 0;
-    const values = { n: device ? paceHere(board, device, o.makes, o) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, worth: cfg.items[o.makes]?.fuel ?? 0, hours: Math.round(cfg.fuel.capacity / fuelRate(board)) };
+    const values = { more: Math.round(100 * (def.patientPace - 1)), n: device ? paceHere(board, device, o.makes, o) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, worth: cfg.items[o.makes]?.fuel ?? 0, hours: Math.round(cfg.fuel.capacity / fuelRate(board)) };
     // Machines and racks have much to set, so what it is for stands under the mouse on its name.
     const parts = device || def.rackVolume > 0 ? [`<b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>`] : [title(o.def), `<p>${escape(t(`about.${o.def}`, values))}</p>`];
     // With several targets below, what lies in it goes beside the name: the window is as high as it can be.

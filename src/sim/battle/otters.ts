@@ -10,7 +10,7 @@ import type { PathMode, TileIndex } from '../map/types';
 import { advance, at, halt, paceOf, ticks, type Battle, type Board } from './battle';
 import { openHoles } from './breach';
 import { calendarTick, hourTicks, skyAt } from './calendar';
-import { bedTile, carryAlong, endCare, fuelTrip, isCalled, runCare } from './care';
+import { bedTile, careLevel, carryAlong, endCare, fuelTrip, isCalled, runCare } from './care';
 import { eachDeckTile, isOuterTile, objectDef } from './derive';
 import { homePower, nextPiece, readiness } from './devices';
 import { tendCrop } from './crops';
@@ -272,7 +272,10 @@ function runOtter(g: Battle, o: Otter): void {
     if (tile < 0) {
       o.bed = -1;
       o.lookAt = g.tick;
-    } else if (reach(g, o, tile)) lieDown(g, o);
+    } else if (reach(g, o, tile)) {
+      o.nursed = careLevel(g, o);
+      lieDown(g, o);
+    }
     return;
   }
   if (o.post >= 0 && reach(g, o, o.post)) {

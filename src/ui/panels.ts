@@ -306,7 +306,7 @@ export function roomHtml(board: Board, tile: number): string {
   const def = rooms[room.use];
   const tags = [...new Set(room.has)].map((tag) => t(`tag.${tag}`)).join(', ');
   const parts = [`<b class="title">${escape(t(`room.${room.use || 'plain'}`))}</b>`];
-  if (def) parts.push(`<p>${escape(t(`room.${room.use}.about`, { more: percent(def.workFactor - 1), mood: board.cfg.day.mood.memories[def.sleepMemory]?.mood ?? 0 }))}</p>`);
+  if (def) parts.push(`<p>${escape(t(`room.${room.use}.about`, { more: percent(def.workFactor - 1), mood: def.patients?.mood ?? board.cfg.day.mood.memories[def.sleepMemory]?.mood ?? 0, times: def.patients?.pace ?? 1 }))}</p>`);
   else {
     // The one thing that spoils it (docs/design/body-rooms-care.md, 9.12).
     if (lack?.why === 'beds') parts.push(`<div class="bad">${escape(t('room.beds', { n: lack.n }))}</div>`);

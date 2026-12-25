@@ -132,6 +132,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
       outfit: 'work',
       swapping: 0,
       mending: 0,
+      nursed: 0,
       order: -1,
       post: -1,
       job: -1,

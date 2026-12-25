@@ -345,7 +345,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 #table .title { font-size: 18px; }
 #table p { margin: 0; color: var(--soft); font-size: 13px; max-width: 700px; }
 /* The table of work: numbers in cells whose border is the brighter the better the otter is at it (skills.ts, shade). */
-#table.work { width: max-content; max-width: calc(100vw - 24px); padding: 16px 20px 18px; gap: 10px; }
+#table.work { background: #0f1318; width: max-content; max-width: calc(100vw - 24px); padding: 16px 20px 18px; gap: 10px; }
 #table.work .title { font-size: 20px; }
 #table .jobs th, #table .jobs td { padding: 4px 3px; text-align: center; border-bottom: 1px solid #232b33; }
 #table .jobs th { font-size: 13px; font-weight: 500; padding: 2px 2px 6px; min-width: 56px; }
@@ -355,15 +355,15 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 #table .jobs .all .who { text-align: right; padding-right: 10px; }
 #table .jobs button { display: block; width: 100%; min-height: 34px; padding: 2px 5px; font-size: 14px; white-space: nowrap; }
 #table .jobs .mark button { width: 46px; height: 34px; margin: 0 auto; padding: 0; font-size: 21px; font-weight: 700; line-height: 1; border-width: 2px; border-radius: 5px; font-variant-numeric: tabular-nums; }
-#table .plain button { border-color: #323c45; background: #171d22; }
-#table .lv0 button { border-color: #323c45; background: #171d22; }
-#table .lv1 button { border-color: #64727d; background: #1f272e; }
-#table .lv2 button { border-color: #a7b3bc; background: #29323a; }
-#table .lv3 button { border-color: #f8ecc4; background: #343c42; }
+#table .plain button { border-color: #2b343c; background: #151a1f; }
+#table .lv0 button { border-color: #2b343c; background: #151a1f; }
+#table .lv1 button { border-color: #7d8d99; background: #232c34; }
+#table .lv2 button { border-color: #c3ced6; background: #303a43; }
+#table .lv3 button { border-color: #ffe9a8; background: #423f34; }
 #table .jobs .mark button:hover { background: #3a4650; }
 #table .mark.first button { color: #5fe07a; }
 #table .mark.normal button { color: #f3ecc6; }
-#table .mark.helping button { color: #a9b3ba; }
+#table .mark.helping button { color: #b0bac1; }
 .otterFace { width: 56px; height: 56px; margin-right: 10px; }
 
 /* The window of an otter: its pages, and the list of skills. */

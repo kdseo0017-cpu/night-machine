@@ -226,6 +226,8 @@ export interface Otter extends Stride {
   swapping: number;
   /** Beaten down in a raid that is over: ticks until it has part of its health back. */
   mending: number;
+  /** Medicine of whoever put it to bed, itself if it walked there. */
+  nursed: number;
   /** Tile the player sent it to, or -1. */
   order: TileIndex;
   /** Tile it chose by itself (firing step, shelter, rack spot), or -1. */

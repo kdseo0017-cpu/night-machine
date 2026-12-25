@@ -152,6 +152,8 @@ export interface DeckObjectDef {
   gearRack: boolean;
   /** Otters sleep here, and wounded ones are brought here after a raid. */
   bed: boolean;
+  /** A bed for patients alone: they recover this much faster in it. 0 = an ordinary bed. */
+  patientPace: number;
   /** Goods it holds as a storage rack; 0 = it is no rack. */
   rackVolume: number;
   /** Fuel it holds as a tank, in volume; 0 = it is no tank. */
@@ -458,6 +460,7 @@ const FURNITURE = {
   firingStep: false,
   gearRack: false,
   bed: false,
+  patientPace: 0,
   hp: 0,
   rackVolume: 0,
   tankVolume: 0,
@@ -702,6 +705,8 @@ export const battleNumbers: BattleConfig = {
     // The gear for its places comes with it. Its price, and that of the bed [ops, for testing].
     gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildable: true, cost: { steel: 25 }, buildSeconds: 6, gearRack: true, needed: true },
     bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 10 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
+    // Pace [director 2026-12-25, for testing], in the proportions planned for wounds; price and time [Claude, for testing].
+    hospital: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 20, component: 2 }, buildSeconds: 20, needs: 'hospitalBed', bed: true, patientPace: 1.25, roomTag: 'hospital' },
     // Anyone walks over it. Price and volume [approved, for testing].
     materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { steel: 5 }, buildSeconds: 6, rackVolume: 100 },
     // Price [director]; draw [director, for testing].
