@@ -1,0 +1,215 @@
+/**
+ * What a tick costs, in five scenes that are the same every time. One process measures one scene of one version:
+ * tools/ticks.mjs bundles this file with the sources of each version and lays the results side by side.
+ *   node <bundle> <scene>     prints one line of JSON
+ *
+ * A scene is played over and over from the same world, so tick number n does the same work every time. What counts for a
+ * tick is the middle one of its times: a hiccup of the computer hits another tick each time and drops out.
+ */
+import { Session } from 'node:inspector';
+import { START_CONFIGS, type GameConfig, type StartDef } from '../../src/config';
+import { hashWorld } from '../../src/core';
+import type { World } from '../../src/core/types';
+import { createGameSim } from '../../src/sim';
+import type { GameCommand } from '../../src/sim/types';
+
+/** Times each scene is played for the clock, after one time to warm up, and as often again for the profile. */
+const TIMES = 3;
+/** Microseconds between two looks of the profile at what is running. */
+const LOOK = 250;
+const LEAD = 20;
+
+interface Scene {
+  config: GameConfig;
+  /** Ticks that count. LEAD more go before them, for what is only worked out anew because the scene was just set up. */
+  ticks: number;
+  /** Before the clock starts. */
+  prepare(run: Run): void;
+  /** Commands by tick, the first one that counts being 0. */
+  orders?: Record<number, GameCommand[]>;
+}
+
+type Spot = { def: string; x: number; y: number };
+interface Run {
+  world: World;
+  step(...commands: GameCommand[]): void;
+  tile(x: number, y: number): number;
+}
+
+const starting = (start: StartDef, raids = false): GameConfig => {
+  const { battle } = START_CONFIGS.beginning;
+  return { ...START_CONFIGS.beginning, battle: { ...battle, start, raids: { ...battle.raids, on: raids } } };
+};
+
+/** A base with four modules and everything in them: the two of the "last day" start, and above them two more like them. */
+function grown(day: number, hour: number): StartDef {
+  const { start } = START_CONFIGS.lastDay.battle;
+  const { hoursPerDay } = START_CONFIGS.lastDay.battle.time;
+  const up = <T extends Spot>(list: readonly T[]): T[] => list.map((o) => ({ ...o, y: o.y - 9 }));
+  const single = new Set(['heart', 'rig', 'gearRack']);
+  const racks = Array.from({ length: 9 }, (_, i) => ({ def: 'materialRack', x: 3 + (i % 3), y: -6 + Math.floor(i / 3), turned: false }));
+  return {
+    ...start,
+    hour: (day - 1) * hoursPerDay + hour,
+    modules: [{ x: -9, y: 0 }, { x: -9, y: -9 }, { x: 0, y: -9 }].map((m) => ({ ...m, closed: true })),
+    turrets: [
+      ...[[-9, -9], [8, -9], [-9, 8], [8, 8], [-1, -9], [-1, 8], [-9, -5], [8, -5], [-9, 0], [8, 0], [-9, 4], [8, 4]].map(([x, y]) => ({ def: 'turret', x: x as number, y: y as number })),
+      { def: 'mortar', x: 2, y: -9 },
+      { def: 'mortar', x: -5, y: -9 },
+    ],
+    objects: [...start.objects, ...up(start.objects.filter((o) => !single.has(o.def))), ...racks],
+    crops: [...start.crops, ...up(start.crops)],
+    goods: { ...start.goods, ore: 120, stone: 400, steel: 150, mushroom: 60, fineMeal: 10, simpleMeal: 10 },
+  };
+}
+
+/** Puts plans wherever one can go, many kinds in turn, until so many wait. */
+function plan(run: Run, wanted: number): void {
+  const b = run.world.state.battle;
+  if (!b) throw new Error('no battle');
+  const kinds = ['wall', 'materialRack', 'bed', 'turret', 'workbench', 'wall', 'materialRack', 'stove', 'turret', 'firingStep'];
+  let next = 0;
+  for (let round = 0; round < 6 && b.jobs.length < wanted; round++) {
+    for (let y = 0; y < 9 && b.jobs.length < wanted; y++) {
+      for (let x = -9; x < 9 && b.jobs.length < wanted; x++) {
+        const had = b.jobs.length;
+        run.step({ type: 'build.place', def: kinds[next % kinds.length] as string, tile: run.tile(x, y), turned: false });
+        if (b.jobs.length > had || (x + y) % 3 === 0) next++;
+      }
+    }
+  }
+}
+
+const raid = (count: number): Scene => ({
+  config: starting(grown(17, 9)),
+  ticks: 2700,
+  prepare: () => undefined,
+  // The alarm is one of the ticks that count.
+  orders: { 0: [{ type: 'debug.raid', count }], 1: [{ type: 'lever.set', down: true }] },
+});
+
+const SCENES: Record<string, Scene> = {
+  first: { config: starting(START_CONFIGS.beginning.battle.start), ticks: 3600, prepare: (run) => plan(run, 60) },
+  grown: { config: starting(grown(18, 8)), ticks: 5400, prepare: () => undefined },
+  dark: { config: starting(grown(20, 8)), ticks: 3600, prepare: (run) => run.step({ type: 'travel.set', moving: true }) },
+  raid40: raid(40),
+  raid200: raid(200),
+};
+
+const name = process.argv[2] ?? '';
+const scene = SCENES[name];
+if (!scene) throw new Error(`scenes: ${Object.keys(SCENES).join(', ')}`);
+const sim = createGameSim(scene.config);
+
+const start = sim.createWorld(8);
+const { deck } = start.state.battle ?? { deck: { x: 0, y: 0 } };
+let refused = '';
+scene.prepare({
+  world: start,
+  step: (...commands) => {
+    for (const e of sim.step(start, commands).events) if (e.type === 'command.rejected') refused = e.reason;
+  },
+  tile: (x, y) => (deck.y + y) * start.state.map.width + deck.x + x,
+});
+const plans = start.state.battle?.jobs.length ?? 0;
+
+/** Plays the scene once; the time of each tick, and what happened in it. */
+function play(ticks: number): { ms: number[]; ends: [from: number, to: number][]; events: string[]; world: World } {
+  const world = structuredClone(start);
+  const out = { ms: [] as number[], ends: [] as [number, number][], events: [] as string[], world };
+  for (let i = 0; i < LEAD; i++) sim.step(world, []);
+  for (let i = 0; i < ticks && !world.over; i++) {
+    const commands = scene?.orders?.[i] ?? [];
+    const from = process.hrtime.bigint();
+    const { events } = sim.step(world, commands);
+    const to = process.hrtime.bigint();
+    out.ms.push(Number(to - from) / 1e6);
+    out.ends.push([Number(from / 1000n), Number(to / 1000n)]);
+    for (const e of events) if (e.type === 'command.rejected') refused = e.reason;
+    out.events.push([...new Set(events.map((e) => e.type))].join(' '));
+  }
+  return out;
+}
+
+// The very first time the engine has seen none of it: that is how a player meets a rare tick such as the alarm.
+const cold = Math.max(...play(scene.ticks).ms);
+const runs = Array.from({ length: TIMES }, () => play(scene.ticks));
+const middle = (list: number[]): number => list.sort((a, b) => a - b)[Math.floor(list.length / 2)] as number;
+const first = runs[0] as ReturnType<typeof play>;
+const ms = first.ms.map((_, i) => middle(runs.map((r) => r.ms[i] as number)));
+const sorted = [...ms].sort((a, b) => a - b);
+const most = ms.indexOf(sorted.at(-1) as number);
+
+// And again under the profiler, for the shares only.
+const session = new Session();
+session.connect();
+interface Profile {
+  nodes: { id: number; callFrame: { functionName: string; url: string }; children?: number[] }[];
+  startTime: number;
+  samples: number[];
+  timeDeltas: number[];
+}
+const post = (method: string, params: object = {}): unknown => {
+  let answer: unknown;
+  (session as unknown as { post(m: string, p: object, done: (e: Error | null, r: unknown) => void): void }).post(method, params, (e, r) => {
+    if (e) throw e;
+    answer = r;
+  });
+  return answer;
+};
+post('Profiler.enable');
+post('Profiler.setSamplingInterval', { interval: LOOK });
+post('Profiler.start');
+const seen = Array.from({ length: TIMES }, () => play(scene.ticks).ends).flat();
+const { profile } = post('Profiler.stop') as { profile: Profile };
+
+const parent = new Map(profile.nodes.flatMap((n) => (n.children ?? []).map((c) => [c, n.id] as const)));
+const nodes = new Map(profile.nodes.map((n) => [n.id, n]));
+const own: Record<string, number> = {};
+const all: Record<string, number> = {};
+/** The functions on the way down to a node, from the one that runs outward: a function without a name counts for the one around it. */
+const chains = new Map<number, string[]>();
+const chain = (id: number): string[] => {
+  let list = chains.get(id);
+  if (!list) {
+    list = [];
+    for (let at: number | undefined = id; at !== undefined; at = parent.get(at)) {
+      const f = nodes.get(at)?.callFrame.functionName;
+      // The bundler puts a number behind a name that two files use, not the same one in every version.
+      if (f && f !== '(root)' && f !== '(program)' && f !== '(idle)') list.push(f.replace(/\d+$/, ''));
+    }
+    chains.set(id, list);
+  }
+  return list;
+};
+let clock = profile.startTime;
+let tick = 0;
+profile.samples.forEach((id, i) => {
+  const took = (profile.timeDeltas[i] as number) / 1000;
+  clock += profile.timeDeltas[i] as number;
+  while (tick < seen.length && (seen[tick] as [number, number])[1] < clock) tick++;
+  if (clock < (seen[tick]?.[0] ?? Infinity)) return;
+  const list = chain(id);
+  if (list[0] === undefined) return;
+  own[list[0]] = (own[list[0]] ?? 0) + took;
+  for (const f of new Set(list)) all[f] = (all[f] ?? 0) + took;
+});
+const perTick = (list: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(list).map(([f, sum]) => [f, sum / seen.length]));
+
+console.log(
+  JSON.stringify({
+    scene: name,
+    ticks: ms.length,
+    plans,
+    refused,
+    end: { plans: first.world.state.battle?.jobs.length ?? 0, monsters: first.world.state.battle?.monsters.length ?? 0, over: first.world.over?.reason ?? '' },
+    hash: hashWorld(first.world),
+    mean: ms.reduce((a, b) => a + b, 0) / ms.length,
+    p99: sorted[Math.floor(0.99 * sorted.length)],
+    most: sorted.at(-1),
+    cold,
+    at: { tick: most, events: first.events[most] },
+    own: perTick(own),
+    all: perTick(all),
+  }),
+);
