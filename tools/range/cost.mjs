@@ -37,19 +37,20 @@ const r = await page.evaluate(async (o) => {
     script = 0;
     range.film(1 / 30);
     const ms = script;
+    const passes = guest.on.melts?.passes ?? 0;
     const { drawCalls, triangles } = range.painter();
     // The same moment without them: what of theirs is instanced goes to nothing with an empty round.
     guests.length = 0;
     const seen = range.paint().scene.children.filter((c) => c.visible && ['forms', 'trails'].includes(c.name));
-    const { models, trails, rings, strikes, exhaust, blasts, muzzle, lamps, embers, veils, roots, gas } = guest.on;
-    const own = [models, trails?.mesh, rings?.mesh, strikes?.mesh, exhaust?.mesh, blasts?.mesh, muzzle?.mesh, lamps?.mesh, embers?.mesh, veils?.mesh, roots?.mesh, gas?.mesh].filter((m) => m?.visible);
+    const { models, trails, rings, strikes, exhaust, blasts, muzzle, embers, beads, veils, roots, soaks, gas, melts } = guest.on;
+    const own = [models, trails?.mesh, rings?.mesh, strikes?.mesh, exhaust?.mesh, blasts?.mesh, muzzle?.mesh, embers?.mesh, beads?.mesh, veils?.mesh, roots?.mesh, soaks?.mesh, gas?.mesh, ...(melts?.fields.flatMap((f) => [f.ground, f.veil]) ?? [])].filter((m) => m?.visible);
     for (const m of [...own, ...seen]) m.visible = false;
     const any = range.paint().fx.anySeen;
     range.film(0);
     const bare = range.painter();
     for (const m of [...own, ...seen]) m.visible = true;
     guests.push(guest);
-    rows.push([drawCalls - bare.drawCalls, triangles - bare.triangles, ms, drawCalls, triangles, any ? 1 : 0]);
+    rows.push([drawCalls - bare.drawCalls, triangles - bare.triangles, ms, drawCalls, triangles, any ? 1 : 0, passes]);
   }
   const { bakedMB, textures, programs } = range.painter();
   return { rows, bakedMB, textures, programs };
@@ -58,4 +59,4 @@ await browser.close();
 const col = (i) => r.rows.map((x) => x[i]);
 const max = (i) => Math.max(...col(i));
 const mean = (i) => col(i).reduce((a, b) => a + b, 0) / r.rows.length;
-console.log(`${what} x${o.count} ${o.quality}: adds up to ${max(0)} draw calls (mean ${mean(0).toFixed(1)}), up to ${max(1)} triangles (mean ${mean(1).toFixed(0)}); script ${mean(2).toFixed(2)} ms a picture, at most ${max(2).toFixed(2)}; whole picture up to ${max(3)} calls, ${max(4)} triangles; baked ${r.bakedMB.toFixed(1)} MB`);
+console.log(`${what} x${o.count} ${o.quality}: adds up to ${max(0)} draw calls (mean ${mean(0).toFixed(1)}), up to ${max(1)} triangles (mean ${mean(1).toFixed(0)}); script ${mean(2).toFixed(2)} ms a picture, at most ${max(2).toFixed(2)}; whole picture up to ${max(3)} calls, ${max(4)} triangles; baked ${r.bakedMB.toFixed(1)} MB${max(6) ? `; small maps computed in up to ${max(6)} passes (mean ${mean(6).toFixed(0)})` : ''}`);
