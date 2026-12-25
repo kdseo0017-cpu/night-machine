@@ -809,7 +809,7 @@ await tool('turret');
 const wall = await at(4, 0);
 await page.mouse.move(wall.x, wall.y, { steps: 5 });
 await settled(250);
-expect((await page.isVisible('#tip .bar')) && (await page.locator('#tip .bar i').count()) > 0 && (await text('#tip')).trim() === '', `placing a turret shows a bar and no words (${await text('#tip')})`);
+expect((await page.isVisible('#tip .bar')) && (await page.locator('#tip .bar i').count()) > 0 && /^[^\d]*\d+ → \d+\S*$/.test((await text('#tip')).trim()), `placing a turret shows a bar and how many can fire at once, no other words (${await text('#tip')})`);
 await shot('42-power-bar');
 await page.mouse.click(wall.x, wall.y);
 await wait(300);
@@ -1431,6 +1431,9 @@ expect(gives.endsWith('/ 900'), `the card of the generator shows what it gives n
 // Another module: preview, plan, deck.
 await page.keyboard.press('Escape');
 await tool('module');
+// In a narrow window that place lies outside the picture: the view goes there first.
+if ((await at(14, 4)).x > page.viewportSize().width) await page.evaluate(() => globalThis.nightMachine.look(24, 8, 4));
+await settled();
 const beside = await at(12, 4);
 await page.mouse.move(beside.x, beside.y, { steps: 5 });
 await wait(200);

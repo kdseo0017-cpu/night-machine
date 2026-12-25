@@ -6,7 +6,7 @@ import { loneBar } from '../../ui/bits';
 import { outlookShares } from '../../ui/shares';
 import { readBattle, type Board } from './battle';
 import { firingBefore, firingNow, plannedMounts, standing, type Outlook } from './outlook';
-import { turretDraw } from './power';
+import { atOnce, turretDraw } from './power';
 import { BARE, bench, disarm, putBuilding, stageRaid, type Bench } from './testHelpers';
 
 const { block } = battleConfig.battle.power;
@@ -94,6 +94,31 @@ describe('the turrets once all is built', () => {
     const all = plannedMounts(board(t));
     expect([all[from], all[String(to)]?.def, all[String(fresh)]?.def]).toEqual([undefined, g.map.mount[from]?.def, 'mortar']);
     expect(plannedMounts(board(t), (j) => j.tile === fresh)[String(fresh)]).toBeUndefined();
+  });
+});
+
+describe('how many can fire at once', () => {
+  const row = (...defs: string[]) => Object.fromEntries(defs.map((def, i) => [String(i), standing(def)]));
+  const fit = (n: number): number => Math.min(n, Math.floor(Math.max(0, output - n * BASIC.standby) / BASIC.firing));
+
+  it('all of one kind: what the output carries beyond the standby of all, so one more can make it fewer', () => {
+    const list = Array.from({ length: 21 }, (_, n) => atOnce(battleConfig, output, row(...many(n))));
+    expect(list).toEqual(list.map((_, n) => ({ can: fit(n), all: n })));
+    expect(list.some((x, n) => n > 0 && x.can < list[n - 1]!.can)).toBe(true);
+  });
+
+  it('agrees with the turrets when all of them have a target', () => {
+    const o = ahead(bench(), ...many(7));
+    expect(o.claims).toHaveLength(7);
+    expect(atOnce(battleConfig, output, row(...many(7))).can).toBe(firing(o, true).length);
+  });
+
+  it('of several kinds those that need the most come first, whatever the order they stand in; a wreck neither draws nor counts', () => {
+    const kinds = ['turret', 'turret', 'mortar', 'turret', 'mortar', 'flame'];
+    const careful = atOnce(battleConfig, output, row(...kinds));
+    expect(atOnce(battleConfig, output, row(...[...kinds].reverse()))).toEqual(careful);
+    expect(careful.can).toBeLessThanOrEqual(firing(ahead(bench(), ...kinds), true).length);
+    expect(atOnce(battleConfig, output, { ...row(...kinds), 99: { ...standing('mortar'), wrecked: true } })).toEqual(careful);
   });
 });
 
