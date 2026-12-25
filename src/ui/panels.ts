@@ -1,4 +1,4 @@
-/** The panels of the otters' day: an otter's state, the table of work, stock targets, food, crops and rooms. */
+/** The panels of the otters' day: an otter's state, the table of work, orders, food, crops and rooms. */
 import { COLUMNS, MARKS, type Activity, type Diet, type Mark, type Shift } from '../config';
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, hourTicks } from '../sim/battle/calendar';
@@ -13,6 +13,7 @@ import { isOpen } from '../sim/battle/research';
 import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
 import type { DeckObject, Goods, Otter } from '../sim/battle/types';
 import { amounts, escape, meter, otterFace, sender, swatch, toTable } from './bits';
+import { cropBy, cropWayButton, orderBy, orderNumber, wayButton, type Step } from './making';
 import { known } from './research';
 import { shade, skillsHtml } from './skills';
 import { t } from './i18n';
@@ -256,23 +257,24 @@ export function lacksText(board: Board, cost: Goods): string {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Stock targets and food
+// Orders and food
 // ------------------------------------------------------------------------------------------------
 
-/** How much of a product the base keeps in stock. The same block for every machine that makes it and for its number at the top. */
+/** The steps to a number, the small ones beside it, and the button for the way. */
+function stepsHtml([small, large]: readonly [number, number], shown: string, by: (n: number) => Step, way: string): string {
+  const step = (n: number): string => sender(by(n).send, n > 0 ? `+${n}` : `−${-n}`, false, { off: by(n).off });
+  return `<div class="steps">${step(-large)}${step(-small)}<b>${shown}</b>${step(small)}${step(large)}${way}</div>`;
+}
+
+/** How a product is ordered. The same block for every machine that makes it and for its number at the top. */
 export function targetHtml(board: Board, item: string): string {
   const target = board.b.targets[item];
   const def = board.cfg.day.targets[item];
   if (!target || !def || !isOpen(board, item)) return '';
-  const { most, steps: [small, large] } = def;
-  const { amount, noLimit } = target;
-  const to = (by: number): number => Math.max(0, Math.min(most, amount + by));
-  const [less, more] = [[-large, -small], [small, large]].map((half) => half.map((by) => sender({ type: 'target.set', item, amount: to(by), noLimit: false }, by > 0 ? `+${by}` : `−${-by}`, false, { off: noLimit || to(by) === amount })).join(''));
-  const stock = stockOf(board, item);
   // A word only when something keeps it from being made that the numbers do not show.
   const line = isDish(board, item) && item !== board.cfg.day.food.plain && plainOnly(board) ? `<p>${escape(t('target.plainOnly'))}</p>` : '';
-  return `<div class="target" data-target="${item}"><div class="keep"><span>${swatch(item)}${escape(t('target.title', { item: t(`item.${item}`) }))}</span><span class="dim">${escape(t('target.stock', { n: stock }))}</span></div>
-    <div class="steps">${less}<b>${noLimit ? '∞' : amount}</b>${more}${sender({ type: 'target.set', item, amount, noLimit: !noLimit }, escape(t('target.noLimit')), noLimit)}</div>
+  return `<div class="target" data-target="${item}"><div class="keep"><span>${swatch(item)}${escape(t('target.title', { item: t(`item.${item}`) }))}</span><span class="dim">${escape(t('target.stock', { n: stockOf(board, item) }))}</span></div>
+    ${stepsHtml(def.steps, orderNumber(target), (by) => orderBy(board, item, target, by), wayButton(item, target))}
     ${line}</div>`;
 }
 
@@ -298,15 +300,12 @@ export function foodClass(board: Board): string {
 // ------------------------------------------------------------------------------------------------
 
 function cropLimitHtml(board: Board, item: string): string {
-  const { crops, cropMost: most } = board.cfg.day;
+  const { crops } = board.cfg.day;
   const def = Object.keys(crops).find((id) => crops[id]?.item === item);
   if (!def || !isOpen(board, def)) return '';
   const goal = cropGoal(board, def);
-  const to = (by: number): number => Math.max(0, Math.min(most, goal + by));
-  const [less, more] = [[-10, -1], [1, 10]].map((half) => half.map((by) => sender({ type: 'crop.limit', def, amount: to(by) }, by > 0 ? `+${by}` : `−${-by}`, false, { off: to(by) === goal })).join(''));
-  // -1 = the number goes with the size of the crew.
   return `<div class="target" data-target="${item}"><div class="keep"><span>${swatch(item)}${escape(t('crop.limit', { item: t(`item.${item}`) }))}</span><span class="dim">${escape(t('target.stock', { n: total(board.b, item) }))}</span></div>
-    <div class="steps">${less}<b>${goal}</b>${more}${sender({ type: 'crop.limit', def, amount: -1 }, escape(t('crop.limitOwn')), board.b.cropLimits[def] === undefined, { ask: `cropOwn:${def}` })}</div></div>`;
+    ${stepsHtml([1, 10], goal === Infinity ? '∞' : String(goal), (by) => cropBy(board, def, by), cropWayButton(board, def))}</div>`;
 }
 
 export function cropHtml(board: Board, tile: number): string {

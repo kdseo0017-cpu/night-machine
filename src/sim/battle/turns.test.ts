@@ -30,7 +30,7 @@ function house(goods: Record<string, number>, columns: readonly Column[] = COLUM
   const t = bench(seed, { ...BARE, ...more, era: { ...B.era, on: false }, start: { ...HOUSE, hour: B.time.workFrom, crops: [], goods: {}, turrets: [], objects: HOUSE.objects.filter((o) => !['freezerRack', 'materialRack', 'stove', 'rig'].includes(o.def)), research: ['mortar', 'refinery'] } });
   setAll(t, { hunger: 100, rest: 100 });
   for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = columns.includes(c) ? 'normal' : 'never';
-  for (const target of Object.values(t.b.targets)) Object.assign(target, { amount: 0, noLimit: false });
+  for (const target of Object.values(t.b.targets)) Object.assign(target, { way: 'stock', amount: 0 });
   if (shop) putObject(t, 'workbench', 6, 1);
   lay(t, goods);
   return t;

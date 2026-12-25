@@ -109,7 +109,7 @@ describe('the bench', () => {
     for (const o of t.b.otters.slice(0, 2)) Object.assign(o.marks, { crafting: 'first', research: 'normal' });
     t.b.otters[2]!.marks.research = 'never';
     for (const [x, y] of [[5, 6], [1, 6]] as const) give(t, { object: putObject(t, 'workbench', x, y) }, 'steel', 24);
-    t.step({ type: 'target.set', item: 'component', amount: 99, noLimit: false });
+    t.step({ type: 'target.set', item: 'component', way: 'stock', amount: 99 });
     t.step({ type: 'research.choose', project: 'refinery' });
     t.until(() => t.b.otters.slice(0, 2).every((o) => o.device >= 0), HOUR);
     expect(status()).toBe('busy');

@@ -1,6 +1,6 @@
 /**
- * Food: what an otter eats and when, spoiling and cold, the stock targets, and how long the food lasts
- * (docs/design/otters-day.md, 7, 8, 12 and 15; DECISIONS 2026-12-22, addendum 10 for the targets).
+ * Food: what an otter eats and when, spoiling and cold, the orders for what machines make, and how long the food lasts
+ * (docs/design/otters-day.md, 7, 8, 12 and 15; DECISIONS 2026-12-22, addendum 10, and 2026-12-25, addendum 37 for the orders).
  */
 import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
@@ -174,7 +174,7 @@ export function runFood(g: Battle): void {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Targets
+// Orders
 // ------------------------------------------------------------------------------------------------
 
 /**
@@ -226,57 +226,109 @@ export function owed(g: Board, item: string): number {
   return lack === 0 ? 0 : Math.max(0, lack - g.b.objects.filter((o) => o.makes === item && o.on && underWay(g, o) && !objectBusy(g, o)).length);
 }
 
-/** How much of all dishes together is still wanted while only the plain one is made. What some of the otters leave alone does not stand in for it. */
+/** Is nothing ordered of a product? */
+export function asksNothing(g: Board, item: string): boolean {
+  const target = g.b.targets[item];
+  return target !== undefined && (target.way === 'count' ? target.count === 0 : target.way === 'stock' && target.amount === 0);
+}
+
+const sumOf = (items: readonly string[], of: (item: string) => number): number => items.reduce((sum, item) => sum + of(item), 0);
+
+/** Pieces of a product that machines have begun. */
+function begun(g: Board, item: string): number {
+  return stockOf(g, item) - finished(g, item);
+}
+
+/** Pieces that are still to make of an order for so many. */
+function countOf(g: Board, item: string): number {
+  const target = g.b.targets[item];
+  return target?.way === 'count' ? target.count : 0;
+}
+
+/**
+ * How much of all dishes together their targets ask for beyond the finished ones, while only the plain one is made. What
+ * some of the otters leave alone does not stand in for it.
+ */
 function dishesShort(g: Board): number {
   const { diets } = g.cfg.day;
-  const forAll = (x: string): boolean => g.b.otters.every((o) => diets[o.diet].eats.includes(x));
-  return dishes(g).reduce((sum, x) => sum + (g.b.targets[x]?.amount ?? 0) - (forAll(x) ? stockOf(g, x) : 0), 0);
+  const forAll = dishes(g).filter((x) => g.b.otters.every((o) => diets[o.diet].eats.includes(x)));
+  return Math.max(0, sumOf(dishes(g), (x) => (g.b.targets[x]?.way === 'stock' ? g.b.targets[x].amount : 0)) - sumOf(forAll, (x) => finished(g, x)));
+}
+
+/** Pieces that the order of a product still asks for beyond those that are begun for it. */
+function asked(g: Board, item: string): number {
+  const target = g.b.targets[item];
+  if (!target) return Infinity;
+  const all = dishes(g);
+  if (all.includes(item) && plainOnly(g)) {
+    // The plain dish stands for all of them.
+    const { plain } = g.cfg.day.food;
+    if (item !== plain) return 0;
+    if (all.some((x) => g.b.targets[x]?.way === 'endless')) return Infinity;
+    return dishesShort(g) + sumOf(all, (x) => countOf(g, x)) - begun(g, plain);
+  }
+  if (target.way === 'endless') return Infinity;
+  if (target.way === 'stock') return target.resting ? 0 : target.amount - stockOf(g, item);
+  return target.count - Math.max(0, begun(g, item) - awaited(g, item));
+}
+
+/** How many more pieces of a product are wanted now: what plans wait for whatever is ordered, and what the order asks for. */
+export function moreWanted(g: Board, item: string): number {
+  const more = Math.max(0, asked(g, item));
+  // A piece that a plan waits for counts for a stock too, but never for an order for so many.
+  return g.b.targets[item]?.way === 'count' ? owed(g, item) + more : Math.max(owed(g, item), more);
 }
 
 /** Should another piece of a product be started? */
 export function wanted(g: Board, item: string): boolean {
-  const target = g.b.targets[item];
-  if (!target || owed(g, item) > 0) return true;
-  const all = dishes(g);
-  if (all.includes(item) && plainOnly(g)) {
-    if (item !== g.cfg.day.food.plain) return false;
-    if (all.some((x) => g.b.targets[x]?.noLimit)) return true;
-    return dishesShort(g) > 0;
-  }
-  return target.noLimit || (!target.resting && stockOf(g, item) < target.amount);
-}
-
-/** How many more pieces of a product are wanted now. */
-export function moreWanted(g: Board, item: string): number {
-  const target = g.b.targets[item];
-  if (!wanted(g, item)) return 0;
-  if (!target || target.noLimit) return Infinity;
-  const all = dishes(g);
-  if (!all.includes(item) || !plainOnly(g)) return Math.max(owed(g, item), target.amount - stockOf(g, item));
-  return all.some((x) => g.b.targets[x]?.noLimit) ? Infinity : dishesShort(g);
+  return moreWanted(g, item) > 0;
 }
 
 /**
- * How much of its target there is of a product, 0-1: nothing while a plan waits for it. Without a limit it is measured by
- * the target it had at first.
+ * A piece is finished: one less to make of an order for so many, unless a plan waits for it. A plain dish that is made
+ * while food is short stands for one of the others.
+ */
+export function tickOff(g: Battle, item: string): void {
+  if (awaited(g, item) > 0) return;
+  const all = dishes(g);
+  const stands = all.includes(item) && plainOnly(g) && dishesShort(g) === 0;
+  const target = g.b.targets[[item, ...(stands ? all : [])].find((x) => countOf(g, x) > 0) ?? ''];
+  if (target) target.count--;
+}
+
+/**
+ * The orders of a bench in the order in which it takes them up [Claude, for testing]: those with an end as they were
+ * given, then those without end, first what there is least of, or one of them would keep the others waiting for ever.
+ */
+export function inOrder(g: Board, items: readonly string[]): string[] {
+  const rank = (item: string): [number, number] => {
+    const target = g.b.targets[item];
+    return target?.way === 'endless' ? [1, stockOf(g, item)] : [0, target?.turn ?? 0];
+  };
+  return items.map((item) => ({ item, rank: rank(item) })).sort((p, q) => p.rank[0] - q.rank[0] || p.rank[1] - q.rank[1]).map((x) => x.item);
+}
+
+/**
+ * How much of its target there is of a product, 0-1: nothing while a plan waits for it, or while so many of it are
+ * ordered. Without end it is measured by the target it had at first.
  */
 export function shareOf(g: Board, item: string): number {
   const target = g.b.targets[item];
   if (!target) return 1;
-  if (awaited(g, item) > 0) return 0;
-  const amount = target.noLimit ? (g.cfg.day.targets[item]?.amount ?? 0) : target.amount;
+  if (awaited(g, item) > 0 || target.way === 'count') return 0;
+  const amount = target.way === 'endless' ? (g.cfg.day.targets[item]?.amount ?? 0) : target.amount;
   return Math.min(1, stockOf(g, item) / Math.max(1, amount));
 }
 
 /**
- * Work stops at the target and starts again below a share of it [director]. The target is reached by finished pieces
+ * Work for a stock stops at the target and starts again below a share of it [director]. The target is reached by finished pieces
  * only: a dish that is given up before it is begun does not count.
  */
 export function runTargets(g: Battle): void {
   for (const item of Object.keys(g.b.targets)) {
     const t = g.b.targets[item];
     if (!t) continue;
-    if (t.noLimit) t.resting = false;
+    if (t.way !== 'stock') t.resting = false;
     else if (t.amount <= 0 || finished(g, item) >= t.amount) t.resting = true;
     else if (stockOf(g, item) < restartAt(g, t.amount)) t.resting = false;
   }

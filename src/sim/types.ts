@@ -13,7 +13,7 @@
  */
 import type { BattleDerived } from './battle/derive';
 import type { BattleState, JobKind, MonsterRole, Travel } from './battle/types';
-import type { Activity, Column, Diet, Mark, Shift } from '../config';
+import type { Activity, Column, Diet, MakeWay, Mark, Shift } from '../config';
 import type { BuildingLayer, MapDerived, MapState, TileIndex } from './map/types';
 
 export type DriveMode = 'stop' | 'cruise' | 'flank';
@@ -122,10 +122,11 @@ export type GameCommand =
   | { type: 'device.make'; object: number; item: string }
   /** A device that stops when there is enough of its product: how much is enough. Rejects: noObject, unchanged. */
   /**
-   * Keep this much of a product in stock, on the whole base; `noLimit` = without end. Raising it starts work at once.
-   * Rejects: unknownItem, needsResearch, unchanged.
+   * How a product is ordered for the whole base, beside what plans wait for: `count` = `amount` pieces more and then none,
+   * `stock` = until there are `amount` aboard, `endless` = without end, where `amount` says nothing. What is begun is
+   * finished whatever is set. Raising the target of a stock starts work at once. Rejects: unknownItem, needsResearch, unchanged.
    */
-  | { type: 'target.set'; item: string; amount: number; noLimit: boolean }
+  | { type: 'target.set'; item: string; way: MakeWay; amount: number }
   /**
    * Work at this project now: it goes to the head of the line, and what stood there comes after it.
    * Rejects: unknownProject (also one that is not offered yet), researched, needsProject (another one has to be done first), unchanged.
@@ -154,7 +155,7 @@ export type GameCommand =
    * Rejects: noRock, tooFar, unchanged, notAnchored (marking while the machine drives or is about to).
    */
   | { type: 'dig.mark'; tiles: TileIndex[]; on: boolean }
-  /** Pieces of a raw crop wanted aboard; -1 = by the number of otters. Rejects: unknownDef, badAmount, unchanged. */
+  /** Pieces of a raw crop wanted aboard; -1 = by the number of otters, -2 = without end. Rejects: unknownDef, badAmount, unchanged. */
   | { type: 'crop.limit'; def: string; amount: number }
   /** Switch the lamps over these crops on or off, all of them or none. Rejects: noCrop (also for one without lamps), unchanged. */
   | { type: 'crop.power'; tiles: TileIndex[]; on: boolean }
