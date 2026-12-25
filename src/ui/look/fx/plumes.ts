@@ -35,7 +35,7 @@ export interface Plume {
   x: number;
   y: number;
   z: number;
-  /** Whether it stays off the base; a number above 1 = so many tiles more or less of a ragged edge there. */
+  /** Whether it stays off the base; a number above 1 = so many tiles more or less of a ragged edge there; below 0 = it may lie so far in over the wall. */
   outside: boolean | number;
   /** Tiles per tile of the simulation, its turn on the map, and whether it is mirrored: left and right of the way it is turned change places. */
   scale: number;
@@ -91,7 +91,9 @@ function fragment(): string {
   // Smoke of a great fire hangs over burning ground: it takes more of the light from below, or it is lost in the night.
   f = swap(f, 'nmB * B.y', 'nmB * B.y * (1.0 + 6.0 * min(uInner, 1.0))');
   // Great clouds end before the base in billows, not along a ruled line (`outside` = tiles of that, 1 = as a shell's).
-  f = swap(f, 'smoothstep(-0.05, 0.3, nmBeside(P.xz)), uOutside)', 'smoothstep(-0.05, 0.3 + 0.3 * step(1.5, uOutside), nmBeside(P.xz) - max(uOutside - 1.0, 0.0) * nmBillow(P.xz)), min(uOutside, 1.0))');
+  f = swap(f, 'smoothstep(-0.05, 0.3, nmBeside(P.xz)), uOutside)', 'smoothstep(-0.05, 0.3 + 0.3 * step(1.5, uOutside), nmBeside(P.xz) + max(-uOutside, 0.0) - max(uOutside - 1.0, 0.0) * nmBillow(P.xz)), step(0.01, abs(uOutside)))');
+  // A burst is no point: a cloud right beside its lamp shows no white spot.
+  f = swap(f, 'float d = max(length(v), 0.35);\n    nmAdd', 'float d = sqrt(dot(v, v) + 1.6);\n    nmAdd');
   f = swap(f, 'void main() {', `float nmHash1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float nmSoft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(nmHash1(i), nmHash1(i + vec2(1.0, 0.0)), f.x), mix(nmHash1(i + vec2(0.0, 1.0)), nmHash1(i + vec2(1.0, 1.0)), f.x), f.y); }
   float nmBillow(vec2 p) { return smoothstep(0.15, 0.85, nmSoft(p * 0.55 + 3.0) * 0.6 + nmSoft(p * 1.5) * 0.4); }
@@ -156,10 +158,11 @@ export class Plumes {
     });
   }
 
-  /** How much more light its dust gives back than its look says: at night dust must be read by far less light. */
+  /** How much more light its dust and soot give back than its look says: at night they must be read by far less light. */
   brighten(k: number): void {
-    const [r, g, b] = this.look.pale;
-    (this.mesh.material.uniforms.uPale as { value: THREE.Vector3 }).value.set(r * k, g * k, b * k);
+    const { uniforms } = this.mesh.material;
+    (uniforms.uPale as { value: THREE.Vector3 }).value.set(...this.look.pale).multiplyScalar(k);
+    (uniforms.uSoot as { value: THREE.Vector3 }).value.set(...this.look.soot).multiplyScalar(k);
   }
 
   private burning(t: number): number {

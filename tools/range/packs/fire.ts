@@ -1,9 +1,8 @@
-/** The multiple rocket launcher and the thermobaric gun, three forms of each. */
+/** The multiple rocket launcher, and the thermobaric gun in three forms. */
 import { Rockets, type Harm } from '../../../src/ui/look/fx/rockets';
 import { Thermobaric } from '../../../src/ui/look/fx/thermobaric';
 import type { Guest, Stage } from '../../../src/ui/look/fx';
 import type { GunForm } from '../../../src/ui/look/models/kit/thermobaric.js';
-import type { LauncherForm } from '../../../src/ui/look/models/kit/rockets.js';
 import type { Field, Pack, Place, Trial, Voice } from '../pack';
 
 const tiles = [2, 2] as const;
@@ -114,7 +113,7 @@ class Fire implements Trial {
   set(weapon: string, form: string, places: readonly Place[]): void {
     this.on?.dispose();
     const harm: Harm = this.field;
-    this.on = weapon === 'rockets' ? new Rockets(this.stage, form as LauncherForm, places, harm) : new Thermobaric(this.stage, form as GunForm, places, harm);
+    this.on = weapon === 'rockets' ? new Rockets(this.stage, places, harm) : new Thermobaric(this.stage, form as GunForm, places, harm);
   }
   fire(): void {
     this.on?.fire();
@@ -151,9 +150,7 @@ export const pack: Pack = {
       id: 'rockets',
       name: '다연장 로켓',
       forms: [
-        { id: 'box', name: '가', idea: '열두 발들이 쇠상자. 하늘을 보고 장전한 뒤, 솟아올라 기울여 쏩니다.', tiles },
-        { id: 'rack', name: '나', idea: '레일 열두 줄을 나란히 얹은 회전대. 옆으로 쓸면서 낮게 쏩니다.', tiles },
-        { id: 'ring', name: '다', idea: '구멍 열두 개를 둥글게 판 수직 발사대. 곧게 솟았다가 우박처럼 내리꽂힙니다.', tiles },
+        { id: 'tubes', name: '열두 관', idea: '굵은 관 열두 개를 띠쇠로 묶은 회전 발사대. 눕혀서 한 발씩 장전하고, 들어 올려 0.2초마다 쏩니다.', tiles },
       ],
     },
     {

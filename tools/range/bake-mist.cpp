@@ -11,6 +11,12 @@
 //   mist <raw> form=0 cell=0.13 pic=512 end=8.4 front=60 burn=20 buoy=11 mix=0.05 heat=2.8 turb=12 spray=12 sprayDiv=80 slump=5
 //     expand=3.4 cool=26 wide=0.42 patchy=0.95 breeze=-0.6 sprayT=0.45 jet1=0.5 jet0=1.1 thinLate=0.03 blurFrom=20 slow=0.34
 //     slowHeat=1.8 coolLate=4 rich=1.6 heavyFrom=2.1 heavyOver=1.4
+//   the bake `domeb`, the same with another shape:
+//   mist <raw> form=0 seed=5 cell=0.16 pic=384 every=1 end=6.2 front=70 burn=20 buoy=13 mix=0.05 heat=2.8 turb=15 spray=14 sprayDiv=70
+//     slump=4.5 expand=3.4 cool=26 wide=0.62 patchy=1.1 breeze=-0.4 sprayT=0.4 jet1=0.7 jet0=1.3 thinLate=0.03 blurFrom=20 slow=0.4
+//     slowHeat=1.7 coolLate=4.5 rich=1.7 heavyFrom=2.0 heavyOver=1.3
+//   the bakes `burst` and `burstb`, both once more for the rockets, small and with few pictures: thin.py <raw of dome> few 0.88 6.4
+//     and pack.py few burst --pic=320 --aux=64 --q=52;  thin.py <raw of domeb> few 0.88 6.1 and pack.py few burstb --pic=256 --aux=64 --q=52
 #include "light.h"
 
 #include <map>

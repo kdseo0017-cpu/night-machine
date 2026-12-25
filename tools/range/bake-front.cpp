@@ -9,6 +9,7 @@
 // Here: near.cpp's front alone, for any place of the blast and of the wind (mx, mz = the wall's own middle; bx, bz = the blast). The bake
 // `front` (base.txt = nine by nine tiles, walls 1.32 high; then pack.py <raw> front --dust --q=50):
 //   front near base.txt <raw> cell=0.14 pic=640 mx=4.5 mz=-10 bx=0 bz=0 r0=4.5 r1=14 slow=2.3 turb=40 big=1.5 sigma=2.6 pick=14 drag=1.2 rough=1.2 thin=0.4 end=7
+//   the bake `dustfront`, the same for the rockets: thin.py <raw> few 1.4 7 0.12 0.3 and pack.py few dustfront --dust --pic=384 --q=50
 #include "pillar.h"
 #include <map>
 #include <string>

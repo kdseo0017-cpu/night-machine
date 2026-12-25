@@ -5,6 +5,8 @@
 //   form=0   a tilted box of tubes: twelve jets strike the deck behind it, one after the other, and splash out along it
 //   form=1   a rack of rails: twelve flat jets side by side, from one side to the other: a curtain
 //   form=2   a silo: what the pit turns round comes out through a low wide mouth, and a little out of the wells
+//   form=5   twelve open tubes on the wall: a slanting shield behind them throws the fire to both sides, along the top of the wall
+//            and out over it, and what the rockets leave at the mouths rolls down in front; y = 0 is the ground outside
 //   form=3   a short fat mortar: one ball of burning gas straight up, that rolls over
 //   form=4   a long gun: one ball ahead of the mouth
 //
@@ -14,6 +16,8 @@
 //   ./exhaust pit form=2 cool=9 mix=1 sigma=1.5 dust=0.14 thin=1.6 fire=9 burn=12 soot=0.02
 //   ./exhaust up form=3 cool=9 mix=0.8 sigma=2.2 thin=0.9 fire=6 swell=5 fuel=0.8 burn=9 soot=0.12 expand=0.6 speed=30 turb=34
 //   ./exhaust ahead form=4 cool=9 mix=0.8 sigma=2.2 thin=0.9 fire=6 swell=5 fuel=0.9 burn=9 soot=0.12 expand=0.6 turb=34
+//   ./exhaust shield form=5 cell=0.11 pic=384 mix=1 fire=12 soot=0.03 expand=0.9 end=5 speed=23 cool=8 burn=7 heat=3.5 sigma=2.5 thin=1.0 dust=0.2
+//   python3 thin.py shield few 0 5 0.1 0.2 && python3 pack.py few shield --pic=256 --aux=64 --q=54 --out=tools/range/baked/fire
 //   python3 pack.py back back --pic=256 --aux=64 --q=54 --out=tools/range/baked/fire      (the same for the others)
 // The baked files are kept on the branch claude/weapons-fire-files, folder baked/.
 #include "light.h"
@@ -28,8 +32,8 @@ int main(int argc, char **argv) {
   std::string out = argv[1];
   for (int i = 2; i < argc; i++) { std::string s = argv[i]; size_t e = s.find('='); if (e == std::string::npos || !P.count(s.substr(0, e))) { fprintf(stderr, "unknown value %s\n", argv[i]); return 1; } P[s.substr(0, e)] = atof(s.c_str() + e + 1); }
   mkdir(out.c_str(), 0755);
-  const int form = (int)p("form"); const bool shot1 = form >= 3;
-  const float cell = p("cell"), SX = shot1 ? 11.f : 13.6f, SY = shot1 ? 6.f : 5.f, SZ = shot1 ? 9.f : 11.f;
+  const int form = (int)p("form"); const bool shot1 = form == 3 || form == 4;
+  const float cell = p("cell"), SX = shot1 ? 11.f : 13.6f, SY = shot1 ? 6.f : form == 5 ? 5.6f : 5.f, SZ = shot1 ? 9.f : form == 5 ? 17.f : 11.f;
   auto cells = [&](float s) { int n = (int)lroundf(s / cell); return (n + 7) / 8 * 8; };
   Gas g(cells(SX), cells(SY), cells(SZ), cell, form == 3 ? -SX / 2 : -2.6f, -SZ / 2); const Dim &d = g.d;
   Field T(d.n), S(d.n), D(d.n), F(d.n), ext(d.n), hot(d.n), pale(d.n); const int seed = (int)p("seed") * 977;
@@ -47,6 +51,12 @@ int main(int argc, char **argv) {
       if (form == 0) { const float c = (int)n % 4, r = (int)n / 4; j[nj++] = {0, 1.75f + 0.12f * r, (c - 1.5f) * 0.3f, 0.3f, 0.3f, 0.72f, -0.69f, 0.06f * (c - 1.5f), 1}; j[nj++] = {0, 1.8f, 0, 0.34f, 0.6f, 0.72f, -0.69f, 0, 0.55f}; }
       if (form == 1) { const float a = (n + ph / 0.2f - 5.5f) / 6; j[nj++] = {0, 1.55f, a * 0.92f, 0.24f, 0.32f, 0.97f, -0.24f, a * 0.16f, 1.1f}; j[nj++] = {0, 1.5f, a * 0.92f, 0.16f, 0.55f, 0.97f, -0.24f, a * 0.16f, 0.6f}; }
       if (form == 2) { j[nj++] = {0, 0.42f, 0, 0.26f, 0.95f, 0.985f, 0.1f, 0, 0.95f}; const float a = n * 0.5236f; j[nj++] = {-1.35f + 0.66f * cosf(a), 1.3f, 0.66f * sinf(a), 0.17f, 0.17f, 0, 1, 0, 0.32f}; }
+      if (form == 5) {
+        static const float COL[12] = {-1.5f, 1.5f, -0.5f, 0.5f, 1.5f, -1.5f, 0.5f, -0.5f, 1.5f, -1.5f, 0.5f, -0.5f};
+        const float z = COL[(int)n] * 0.3f;
+        for (int s = -1; s <= 1; s += 2) { const float own = 1 + 0.3f * s * COL[(int)n] / 1.5f; j[nj++] = {-0.5f, 1.72f, s * 0.75f, 0.27f, 0.3f, 0.62f, 0.02f, s * 0.78f, own}; j[nj++] = {-0.3f, 1.66f, s * 0.95f, 0.22f, 0.3f, 0.3f, 0.0f, s * 0.95f, 0.55f * own}; }
+        j[nj++] = {1.15f, 2.3f, z, 0.34f, 0.4f, 0.8f, -0.55f, z * 0.6f, 0.5f};
+      }
       g.each([&](int x, int y, int z, size_t c) {
         const float X = g.X(x), Y = g.Y(y), Z = g.Z(z);
         for (int i = 0; i < nj; i++) {
