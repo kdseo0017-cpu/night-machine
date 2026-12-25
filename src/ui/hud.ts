@@ -947,6 +947,8 @@ export class Hud {
     // The outline says it all, and nothing may lie over its rig; only a refusal needs words.
     const course = this.controls.course(session);
     if (course) return course.problem && course.problem !== 'unchanged' ? `<span class="bad">${escape(t(`reason.${course.problem}`))}</span>` : '';
+    // The lit ground says it; nobody is being sent there.
+    if (tool.kind === 'shock') return '';
     if (tool.kind === 'demolish') {
       const target = hover < 0 || this.controls.planAt(board, hover) ? 'empty' : demolishTarget(board, hover);
       if (target === 'empty') return null;

@@ -545,8 +545,9 @@ function defence(seed: number): boolean {
           if (tile !== undefined) commands.push({ type: 'build.place', def: step.wall, tile, turned: false });
         }
       }
-      // Time for the charges to be carried to the rack, and for some building.
-      if (calm > 30 * tickRate && !b.leverDown) commands.push({ type: 'debug.raid', count: 30 });
+      // Time for the charges to be carried to the rack, one more than there are otters, and for some building.
+      const kept = b.objects.reduce((sum, o) => sum + (numbers.objects[o.def]?.gearRack ? (o.holds[shock.charge] ?? 0) : 0), 0);
+      if (kept > b.otters.length && calm > 30 * tickRate && !b.leverDown) commands.push({ type: 'debug.raid', count: 30 });
     } else if (!b.leverDown) {
       commands.push({ type: 'lever.set', down: true });
     } else if (i % tickRate === 0) {

@@ -493,7 +493,8 @@ b.mark { font-size: 20px; line-height: 1.2; }
 .small #info .title::after { content: '▴'; margin-left: 6px; color: var(--soft); font-size: 12px; }
 .small #info.folded .title::after { content: '▾'; }
 .small #info.folded { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; width: auto; max-width: 312px; padding: 4px 34px 4px 12px; }
-.small #info.folded > :not(.title, .state, .close) { display: none; }
+/* The launcher stays at hand: it is wanted in the middle of a raid. */
+.small #info.folded > :not(.title, .state, .close, :has([data-aim])) { display: none; }
 .small #info.folded .state button { display: none; }
 .small #info.folded.sends > p { display: block; }
 .small #info.folded .title { padding-right: 0; }

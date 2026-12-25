@@ -168,6 +168,24 @@ describe('a raise and what else goes on at the tile', () => {
     expect([t.b.damage, t.b.jobs, have(t, 'steel')]).toEqual([{}, [], steel - price.steel!]);
   });
 
+  it('a wall that only becomes a door of its step keeps its damage and is repaired: no shorter way to a whole one', () => {
+    for (const s of B.walls.steps) {
+      const t = site();
+      t.b.research.done = B.walls.steps.flatMap((x) => (x.needs === '' ? [] : [x.needs]));
+      const wall = t.at(3, 0);
+      base(t, wall)!.def = s.wall;
+      t.world.state.map.rev++;
+      t.step(draw(s.door, wall));
+      const swap = t.b.jobs.find((j) => j.kind === 'build')!;
+      t.until(() => swap.done > swap.needed * 0.9, t.seconds(200));
+      t.b.damage[String(wall)] = s.hp - 1;
+      t.until(() => base(t, wall)!.def === s.door, t.seconds(100));
+      expect(t.b.damage[String(wall)]).toBeGreaterThan(s.hp / 2);
+      t.until(() => done(t), t.seconds(200));
+      expect([base(t, wall)!.def, t.b.damage]).toEqual([s.door, {}]);
+    }
+  });
+
   it('a turret may be ordered onto a wall that is to be raised, and the other way round', () => {
     for (const first of ['turret', 'boundWall']) {
       const t = site({ steel: 25, turret: 1 });

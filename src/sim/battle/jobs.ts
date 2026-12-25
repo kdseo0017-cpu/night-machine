@@ -15,7 +15,7 @@ import { addAll, addTo, awaited, change, haulStands, keepsFor, kindsIn, lacking,
 import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
-import { isRaise, mendOf, raisedTo, raisePrice, raiseSeconds } from './raise';
+import { isRaise, mendOf, raisedTo, raisePrice, raiseSeconds, stepOf } from './raise';
 import { wake } from './needs';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
 import { approach, FAR, reachOf } from './ways';
@@ -588,13 +588,19 @@ function complete(g: Battle, j: Job): Pile {
   return pile;
 }
 
-/** The better wall or door takes the place of the one that stands: whole, with its turret, open or locked as it was. */
+/**
+ * The better wall or door takes the place of the one that stands, with its turret, open or locked as it was. A higher step
+ * is whole. Where a wall only becomes a door of its step, the damage stays: else that were the quickest repair.
+ */
 function raise(g: Battle, j: Job): void {
   const { b, map } = g;
   const from = map.base[String(j.tile)]?.def ?? '';
   if (!swapBase(map, g.config, g.ctx.derived.map, j.tile, j.def).ok) return;
-  delete b.damage[String(j.tile)];
-  for (const x of openRepairs(g).filter((y) => y.layer === 'base' && y.tile === j.tile)) removeJob(g, x);
+  const repairs = openRepairs(g).filter((x) => x.layer === 'base' && x.tile === j.tile);
+  if (stepOf(g.cfg, j.def) > stepOf(g.cfg, from)) {
+    delete b.damage[String(j.tile)];
+    for (const x of repairs) removeJob(g, x);
+  } else for (const x of repairs) x.def = j.def;
   g.ctx.emit({ type: 'wall.raised', tile: j.tile, from, def: j.def });
 }
 
