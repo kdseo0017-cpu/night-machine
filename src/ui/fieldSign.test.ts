@@ -13,11 +13,10 @@ const PANELS: Box[] = [
 const ways = Array.from({ length: 48 }, (_, i) => [Math.cos((i / 24) * Math.PI), Math.sin((i / 24) * Math.PI)] as const);
 
 describe('the sign toward a field', () => {
-  it('stands in the right direction from the middle, inside the screen and clear of every panel', () => {
+  it('stands on the side of the field, inside the screen and clear of every panel', () => {
     for (const [dx, dy] of ways) {
       const at = signSpot(W, H, PANELS, dx, dy)!;
       expect(at).not.toBeNull();
-      expect((at.x - W / 2) * dy - (at.y - H / 2) * dx).toBeCloseTo(0);
       expect((at.x - W / 2) * dx + (at.y - H / 2) * dy).toBeGreaterThan(0);
       expect(Math.min(at.x, W - at.x, at.y, H - at.y)).toBeGreaterThanOrEqual(25);
       for (const p of PANELS) expect(at.x + 25 <= p.left || at.x - 25 >= p.right || at.y + 25 <= p.top || at.y - 25 >= p.bottom).toBe(true);
@@ -25,7 +24,12 @@ describe('the sign toward a field', () => {
   });
 
   it('is at the very edge where nothing is in the way, and nowhere when a window covers the middle', () => {
-    expect(signSpot(W, H, PANELS, 1, 0)!.x).toBeGreaterThan(W - 40);
+    expect(signSpot(W, H, PANELS, 1, 0)).toEqual({ x: W - 31, y: H / 2 });
+    // The crew is in the way at the left: just below it, still at the edge. The strip at the bottom leaves no edge: above it.
+    const left = signSpot(W, H, PANELS, -1, 0)!;
+    expect([left.x, left.y >= 420 + 25 && left.y < 420 + 45]).toEqual([31, true]);
+    const down = signSpot(W, H, PANELS, 0, 1)!;
+    expect([down.x, down.y <= 700 - 25 && down.y > 700 - 45]).toEqual([W / 2, true]);
     expect(signSpot(W, H, [{ left: 0, top: 0, right: W, bottom: H }], 1, 0)).toBeNull();
     expect(signSpot(W, H, [], 0, 0)).toBeNull();
   });

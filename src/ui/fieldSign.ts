@@ -25,18 +25,32 @@ const LOOKS = 12;
 
 const clear = (x: number, y: number, room: number, panels: readonly Box[]): boolean => panels.every((p) => x + room <= p.left || x - room >= p.right || y + room <= p.top || y - room >= p.bottom);
 
-/** Where the sign stands: from the middle of the screen toward the field as far out as nothing covers it. Null = nowhere. */
+/**
+ * Where the sign stands: at the edge of the screen, straight from the middle toward the field. Where a panel lies there,
+ * the nearest place that is free, along the edge or on the way back to the middle. Null = nowhere.
+ */
 export function signSpot(width: number, height: number, panels: readonly Box[], dx: number, dy: number): { x: number; y: number } | null {
   const long = Math.hypot(dx, dy);
   if (long === 0) return null;
   const [ux, uy] = [dx / long, dy / long];
   const room = HALF + AIR;
-  for (let far = Math.min((width / 2 - room) / Math.abs(ux), (height / 2 - room) / Math.abs(uy)); far > 2 * room; far -= STEP) {
-    const x = width / 2 + ux * far;
-    const y = height / 2 + uy * far;
-    if (clear(x, y, room, panels)) return { x, y };
-  }
-  return null;
+  const [midX, midY] = [width / 2, height / 2];
+  const [wide, high] = [midX - room, midY - room];
+  const most = Math.min(wide / Math.abs(ux), high / Math.abs(uy));
+  const ideal = { x: midX + ux * most, y: midY + uy * most };
+  let best: { x: number; y: number } | null = null;
+  let least = Number.POSITIVE_INFINITY;
+  const look = (x: number, y: number): void => {
+    const off = Math.hypot(x - ideal.x, y - ideal.y);
+    if (off < least && clear(x, y, room, panels)) [best, least] = [{ x, y }, off];
+  };
+  look(ideal.x, ideal.y);
+  // Not over to the other side: what stands there would point across the whole screen.
+  const ahead = (x: number, y: number): boolean => (x - midX) * ux + (y - midY) * uy > 0;
+  for (let x = -wide; x <= wide; x += STEP) for (const y of [-high, high]) if (ahead(midX + x, midY + y)) look(midX + x, midY + y);
+  for (let y = -high; y <= high; y += STEP) for (const x of [-wide, wide]) if (ahead(midX + x, midY + y)) look(midX + x, midY + y);
+  for (let far = most - STEP; far > 2 * room; far -= STEP) look(midX + ux * far, midY + uy * far);
+  return best;
 }
 
 /** Is any of the field on the screen, and not under a panel? */
@@ -93,8 +107,7 @@ export class FieldSign {
     const screen = (x: number, y: number): { x: number; y: number } => ({ x: camera.screenX(x - b.travel.x + 0.5) / camera.dots, y: camera.screenY(y - b.travel.y + 0.5) / camera.dots });
     if (inView(f, width, height, panels, screen)) return null;
     const to = screen(f.midX / 2, f.midY / 2);
-    const [dx, dy] = [to.x - width / 2, to.y - height / 2];
-    const at = signSpot(width, height, panels, dx, dy);
-    return at && { ...at, angle: Math.atan2(dy, dx) };
+    const at = signSpot(width, height, panels, to.x - width / 2, to.y - height / 2);
+    return at && { ...at, angle: Math.atan2(to.y - at.y, to.x - at.x) };
   }
 }
