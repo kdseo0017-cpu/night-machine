@@ -75,6 +75,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
       standing.set(holds, m.id);
     }
     const inPlace = m.role === 'strike' || m.role === 'stepUp' || m.role === 'push' || m.role === 'toCrowd';
+    if (m.aim !== '' && m.aim !== '-' && (cfg.gate.window === 0 || inPlace)) out.push(`monster ${m.id} is ${m.role} and on its way to ${m.aim}`);
     if (inPlace !== (m.place !== '')) out.push(`monster ${m.id} is ${m.role} with place '${m.place}'`);
     if (m.role === 'otter' && !world.over && b.otters.find((o) => o.id === m.target)?.down !== false) out.push(`monster ${m.id} strikes an otter that is down`);
   }

@@ -435,14 +435,19 @@ export interface BattleConfig {
     /** Each monster sets off up to this much later. */
     startDelayMaxSeconds: number;
   };
-  /** An idea on trial, off in the game: monsters gather at the walls across from what makes the signal (docs/OPEN_QUESTIONS.md, B3-D17). */
-  gather: {
-    /** For every tile between a place at a wall and the point across from the generator on the raid's side, it counts as so many tiles further away; 0 = the nearest place, as ever. */
-    strength: number;
-    /** 1 = the straight distance to the generator itself counts instead. */
-    straight: number;
-    /** A rig on the hull draws as well, as if it lay so many tiles off the best point; 0 = it does not. */
-    rigBehind: number;
+  /** An idea on trial, off in the game: each monster draws a place at the wall (gate.ts; docs/OPEN_QUESTIONS.md, B3-D17). */
+  gate: {
+    /** From so many tiles to each side of where it arrives; 0 = off, it takes the nearest place. */
+    window: number;
+    /** It draws when the hull is so near. */
+    nearTiles: number;
+    /** Tickets beyond the one that every place has: at the point across from the generator, falling off to none so many tiles from it; for a door; for a wall of a lower step than most on its stretch. */
+    axis: number;
+    axisTiles: number;
+    door: number;
+    lower: number;
+    /** No place has more than this share of the tickets. */
+    cap: number;
   };
   push: {
     /** Tiles in each row behind a striker. */
@@ -950,7 +955,7 @@ export const battleNumbers: BattleConfig = {
     stuckSeconds: 30, // [approved, for testing]
   },
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
-  gather: { strength: 0, straight: 0, rigBehind: 0 },
+  gate: { window: 0, nearTiles: 10, axis: 0, axisTiles: 5, door: 0, lower: 0, cap: 0.15 },
   push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {

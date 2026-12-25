@@ -19,10 +19,10 @@ import {
   type Board,
 } from './battle';
 import { openHoles, rollForOldHoles } from './breach';
-import { FOUR, crowdTiles, occupy, objectDef, placeId, rowOf, type OuterPlace } from './derive';
+import { FOUR, crowdTiles, occupy, placeId, rowOf } from './derive';
 import { NO_BREAKING, UNREACHABLE, computeField, copyField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
+import { DRAWN, drawPlace, outerPlace, stepTo } from './gate';
 import { hurtOtter } from './otters';
-import { sideOf } from './raid';
 import type { Monster, StrikePlace } from './types';
 import { wreck } from './wreck';
 
@@ -46,6 +46,7 @@ export function makeMonster(config: GameConfig, id: number, def: string, x: numb
     pace: paceOf(config, record.speed),
     wake: 0,
     place: '',
+    aim: '',
     slot: -1,
     crowdTile: -1,
     due: 0,
@@ -214,13 +215,13 @@ function vacant(g: Battle, tile: TileIndex): boolean {
   return (g.d.standing[tile] as number) < 0 && !g.b.places.some((p) => p.tile === tile && g.d.byId.get(p.striker)?.role === 'stepUp');
 }
 
-/** Joins the smallest crowd that has a place on this tile. */
-function joinCrowd(g: Battle, m: Monster, tile: TileIndex): boolean {
+/** Joins the smallest crowd that has a place on this tile, or the one of the place `only`. */
+function joinCrowd(g: Battle, m: Monster, tile: TileIndex, only = ''): boolean {
   if (!vacant(g, tile)) return false;
   let best: { place: StrikePlace; slot: number } | undefined;
   for (const outer of g.d.fansAt.get(tile) ?? []) {
     const place = placeOf(g, outer.id);
-    if (!place) continue;
+    if (!place || (only !== '' && place.id !== only)) continue;
     const slot = outer.fan.indexOf(tile);
     const fewer = best ? place.pushers.length - best.place.pushers.length || slot - best.slot : -1;
     if (fewer < 0) best = { place, slot };
@@ -267,34 +268,6 @@ export function breakCost(g: Board, tile: TileIndex): number {
   return STRAIGHT_STEP + Math.round(seconds * def.speed * STRAIGHT_STEP);
 }
 
-/**
- * How much further away a place at a wall counts because it lies off what draws the monsters, or null when nothing does.
- * On the side the raid comes from that is where the straight line from the generator leaves the machine.
- */
-function gatherCost(g: Battle): ((p: OuterPlace) => number) | null {
-  const { strength, straight, rigBehind } = g.cfg.gather;
-  if (strength <= 0 || !g.b.raid) return null;
-  const { width, deck, box } = g.d;
-  const side = sideOf(g.b.raid);
-  const [dx, dy] = FOUR.find(([dirX, dirY]) => sideOf({ dirX, dirY }) === side) as readonly [number, number];
-  const points = g.b.objects.flatMap((o) => {
-    const def = objectDef(g.cfg, o);
-    const [tx, ty] = [o.tile % width, Math.floor(o.tile / width)];
-    if (def.onHull && rigBehind > 0) return [{ x: tx, y: ty, behind: rigBehind }];
-    if (!def.fuelStore) return [];
-    const middle = { x: tx + (def.w - 1) / 2, y: ty + (def.h - 1) / 2, behind: 0 };
-    if (straight) return [middle];
-    let [x, y] = [Math.floor(middle.x), Math.floor(middle.y)];
-    const edge = { ...middle, x, y };
-    for (; x >= box.x && y >= box.y && x < box.x + box.w && y < box.y + box.h; x += dx, y += dy) if (deck[y * width + x] === 1) Object.assign(edge, { x, y });
-    return [edge];
-  });
-  return ({ wall }) => {
-    const [x, y] = [wall % width, Math.floor(wall / width)];
-    return Math.round(strength * STRAIGHT_STEP * Math.min(...points.map((p) => p.behind + Math.sqrt((x - p.x) ** 2 + (y - p.y) ** 2))));
-  };
-}
-
 function refreshOutField(g: Battle): void {
   const { b, d } = g;
   const needs: TileIndex[] = [];
@@ -305,24 +278,14 @@ function refreshOutField(g: Battle): void {
   if (!d.outStale && needs.every((t) => covers(d.outField, t))) return;
   const taken = new Set(b.places.map((p) => p.id));
   const goals: TileIndex[] = [];
-  const gather = gatherCost(g);
-  const startCosts: number[] = [];
-  d.outStart.clear();
   for (const outer of d.outerPlaces) {
     if (d.breakable[outer.wall] !== 1) continue;
-    const start = gather?.(outer) ?? 0;
-    for (const t of taken.has(outer.id) ? outer.fan : [outer.tile]) {
-      if ((d.standing[t] as number) >= 0) continue;
-      goals.push(t);
-      if (!gather) continue;
-      startCosts.push(start);
-      d.outStart.set(t, Math.min(start, d.outStart.get(t) ?? UNREACHABLE));
-    }
+    for (const t of taken.has(outer.id) ? outer.fan : [outer.tile]) if ((d.standing[t] as number) < 0) goals.push(t);
   }
   // At the alarm nobody has a place yet. With every wall whole the goals are those of the field the raid was laid out by.
-  const same = !gather && d.hull !== null && taken.size === 0 && goals.length === d.outerPlaces.length;
+  const same = d.hull !== null && taken.size === 0 && goals.length === d.outerPlaces.length;
   if (same && needs.every((t) => covers(d.hull as FlowField, t))) copyField(d.outField, d.hull as FlowField);
-  else computeField(d.outField, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals, needs, startCosts });
+  else computeField(d.outField, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals, needs });
   d.outGoals = goals.length;
   d.outStale = false;
 }
@@ -398,12 +361,40 @@ function seesPrey(g: Battle, m: Monster): boolean {
   return standingOtters(g.b).some((o) => g.d.inside[at(g, o)] !== 1 && Math.max(Math.abs(o.x - m.x), Math.abs(o.y - m.y)) <= near);
 }
 
+/** One that has drawn a place goes there and nowhere else, as long as there is room: does it know what to do? */
+function goesToDrawn(g: Battle, m: Monster): boolean {
+  if (g.cfg.gate.window === 0) return false;
+  if (m.aim === '') m.aim = drawPlace(g, m);
+  const goal = m.aim === '' || m.aim === DRAWN ? undefined : outerPlace(g, m.aim);
+  if (!goal) {
+    if (m.aim !== '') m.aim = DRAWN;
+    return false;
+  }
+  const tile = at(g, m);
+  const taken = placeOf(g, goal.id) !== undefined;
+  const arrived = taken ? joinCrowd(g, m, tile, goal.id) : tile === goal.tile && g.d.breakable[goal.wall] === 1 && vacant(g, tile);
+  if (arrived) {
+    if (!taken) takePlace(g, m, tile, goal.wall);
+    m.aim = DRAWN;
+    if (m.rollOnArrival && rollForOldHoles(g, m)) goIn(g, m);
+    return true;
+  }
+  const room = g.d.breakable[goal.wall] === 1 && (taken ? goal.fan : [goal.tile]).some((t) => (g.d.standing[t] as number) < 0);
+  const s = room && tile !== goal.tile ? stepTo(g, tile, goal.tile) : null;
+  if (!s) {
+    m.aim = DRAWN;
+    return false;
+  }
+  m.waiting = false;
+  stride(m, s.dx, s.dy, s.cost);
+  return true;
+}
+
 /** An outside monster between two steps. */
 function decideOutside(g: Battle, m: Monster): void {
   if (seesPrey(g, m)) return goIn(g, m);
-  // With something that draws them, one passes by a place while a better one is worth the way.
-  const start = g.d.outStart.get(at(g, m)) ?? 0;
-  if (costAt(g.d.outField, at(g, m)) >= start && claim(g, m)) {
+  if (goesToDrawn(g, m)) return;
+  if (claim(g, m)) {
     if (m.rollOnArrival && rollForOldHoles(g, m)) goIn(g, m);
     return;
   }
@@ -417,7 +408,7 @@ function decideOutside(g: Battle, m: Monster): void {
     return;
   }
   // Somebody took this place in the same tick; the field is fresh again on the next one.
-  if (here === start) return halt(m);
+  if (here === 0) return halt(m);
   const { steps } = bestSteps(g, g.d.outField, g.d.outWalk, tile, false);
   if (steps.length === 0) return wait(m);
   m.waiting = false;
