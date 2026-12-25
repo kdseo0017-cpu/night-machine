@@ -11,7 +11,9 @@
     "build": "node tools/build.mjs",
     "selfplay": "node tools/build.mjs tools && node dist/tools/selfplay.mjs",
     "determinism": "node tools/build.mjs tools && node dist/tools/determinism.mjs",
+    "fit": "node tools/fit-check.mjs",
     "mapbench": "node tools/build.mjs tools && node dist/tools/mapbench.mjs",
+    "ticks": "node tools/ticks.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run determinism"
   },
   "devDependencies": {

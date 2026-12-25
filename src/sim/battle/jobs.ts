@@ -190,8 +190,9 @@ function takeDown(g: Battle, { layer, tile, def }: DemolishTarget, room?: Job['r
 export function clearRoom(g: Battle): void {
   if (g.b.raid) return;
   let some = false;
+  const free = new Map<string, number>();
   for (const j of g.b.jobs) {
-    if (j.room !== 'kept' || !waitingFor(g, j).some((x) => allAboard(g, x))) continue;
+    if (j.room !== 'kept' || !waitingFor(g, j).some((x) => allAboard(g, x, free))) continue;
     j.room = 'clear';
     some = true;
   }

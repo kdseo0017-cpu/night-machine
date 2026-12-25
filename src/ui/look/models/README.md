@@ -10,7 +10,7 @@ state reads in a model's words, is in `../kit/`.
 The director chooses shapes on the picking page (branch `pick-stage`, `candidates/<object>/<round>/<number>.js`). So far
 in the game: wall, door, turret, mortar, heart (generator), combat rack, bed, hospital bed, stove, workbench, research bench,
 material and freezer rack, the three crops, fuel tank, smelter, refinery, lever, the rig, the pebble board, the hand drill, and
-what is dug outside (rock, ore, shale). What several of them share is a file of its own: `case.js` (racks), `growshelf.js`
+what is dug outside (rock, ore, shale, the great iron lode in `lode.js`). What several of them share is a file of its own: `case.js` (racks), `growshelf.js`
 (potatoes and fiberwood), `bedparts.js` (beds), `cabinet.js` (smelter, refinery). For the next one:
 
 1. **The file.** Copy it over the model of today in `kit/`. Import from `./kit.js` instead of `../../kit.js`, drop `name`
@@ -21,7 +21,7 @@ what is dug outside (rock, ore, shale). What several of them share is a file of 
    `say` the words its `pose` reads. `made` and `posed` that corrected the old model go. What the stage says to it is in
    `tools/pick/stage.js` there: take over factors, such as the 1.3 on the heart's glow.
 4. **Places on its body** that something else uses. A number the file knows is exported by the file, not written twice:
-   guns `PLAN` (flame, casings, searchlight, the mouth of the mortar); beds `LIE`; racks `shelves`; the heart `EYE_AT` (its four posts are in `HEARTS`, `../kit/things.ts`, one line for each tier).
+   guns `PLAN` (flame, casings, searchlight, the mouth of the mortar); beds `LIE`; racks `shelves`; the heart `EYE_AT` (its four posts are in `HEARTS`, `../kit/things.ts`, one line for each tier; what of a tier lies on the one before while otters fit it is its `parts`, and `off` names what that one has lost by then).
    A turned thing has its front to the right.
 5. **A word the game does not say yet**: a field in `KitState` with its rest in `rest()`, filled in `../world.ts` and eased
    there with `slide`, as the boxes of the combat rack are. Rules are never touched for it.
@@ -32,6 +32,11 @@ what is dug outside (rock, ore, shale). What several of them share is a file of 
 
 `chosen.js` says in one line which file is used of the things that were chosen last: put a new one beside the old one and
 change the name in that line.
+
+## The generator's third tier
+
+`kit/heart-3.js` is a drawing for later: nothing in the game names it. Before it goes in, its eye should be a little larger
+still: by day and from the game's distance it is hard to tell from the second tier (`docs/art/heart-three-tiers.png`).
 
 ## The wall
 

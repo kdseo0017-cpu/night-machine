@@ -8,14 +8,14 @@ import type { CommandResult } from '../../core/types';
 import { at, type Battle, type Board } from './battle';
 import { hourTicks } from './calendar';
 import { eachDeckTile, footprint, landAt, layGround, modulesOf, objectDef } from './derive';
-import { addAll, addTo, change, kindsIn, lay, lift, rankOf, room, total } from './goods';
+import { addAll, addTo, change, fits, kindsIn, lay, lift, objectAt, rankOf, room, total } from './goods';
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
-import { otterFloor } from './placement';
+import { otterFloor, swapSpots } from './placement';
 import { practise } from './skills';
 import { crush, groundKey, tileOfGround } from './terrain';
 import type { Otter } from './types';
-import { FAR, canGoOut, claimed, isCutOff, mainDeck, mayStay, nearest, offDeck, reachOf, sidesOf, type Reach, type Spot } from './ways';
+import { FAR, canGoOut, claimed, isCutOff, mainDeck, mayStay, nearest, offDeck, offLimits, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // The ground
@@ -45,20 +45,21 @@ export function inDigReach(g: Board, tile: TileIndex): boolean {
   return modulesOf(g.b).some((m) => by(x, m.x) ** 2 + by(y, m.y) ** 2 <= g.cfg.land.digTiles ** 2);
 }
 
-/** Everything that can be dug and hangs together with this tile, of one kind. A click marks all of it. */
+/** Everything that can be dug and hangs together with this tile, of one kind; a great lode is one thing even where a trench cuts it in two. A click marks all of it. */
 export function patchOf(g: Board, tile: TileIndex): TileIndex[] {
   const kind = g.d.land[tile] ?? 0;
   if (kind === 0) return [];
+  const inLode = g.d.lode[tile] === 1;
   const out = [tile];
   for (const t of out) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const n = t + dy * g.d.width + dx;
-        if (g.d.land[n] === kind && !out.includes(n)) out.push(n);
+        if ((inLode ? g.d.lode[n] === 1 : g.d.land[n] === kind) && !out.includes(n)) out.push(n);
       }
     }
   }
-  return out;
+  return inLode ? out.filter((t) => g.d.land[t] === kind) : out;
 }
 
 /** Tiles that are marked, always in the same order. */
@@ -178,6 +179,41 @@ export function homeSpot(g: Board, o: Otter): TileIndex {
   return main >= 0 ? main : nearest(g, o, floor);
 }
 
+/** Floor that loads keep clear of while there is other floor: before doors, and beside whatever is used from there. */
+function keptClear(g: Board): Set<TileIndex> {
+  const out = new Set<TileIndex>();
+  for (const o of g.b.objects) {
+    const def = objectDef(g.cfg, o);
+    if (def.onHull) continue;
+    if (def.bed || def.device || def.fuelStore || def.tankVolume > 0) for (const t of sidesOf(g, footprint(def, o.tile, o.turned, g.d.width))) out.add(t);
+    if (def.gearRack) for (const t of swapSpots(g, o)) out.add(t);
+  }
+  for (const key of Object.keys(g.map.base)) if (g.map.base[key]?.door) for (const t of sidesOf(g, [Number(key)])) out.add(t);
+  return out;
+}
+
+/**
+ * Where an otter lays what it carries when no rack and no plan takes it: the nearest bare floor that takes as much of it
+ * as an empty tile would. Floor behind the hull that nothing is used from comes first. -1 = there are only corners left.
+ */
+export function laySpot(g: Board, o: Otter): TileIndex {
+  const { carry } = o;
+  if (!carry) return -1;
+  const reach = reachOf(g, o);
+  const others = claimed(g, o);
+  const clear = keptClear(g);
+  const most = Math.min(carry.amount, Math.floor(g.cfg.goods.floorVolume / (g.cfg.items[carry.item]?.volume ?? 1)));
+  let best = { tile: -1, rank: Infinity, cost: FAR };
+  eachDeckTile(g.d, (tile) => {
+    const cost = reach.of(tile);
+    const rank = (clear.has(tile) ? 2 : 0) + (g.d.inside[tile] === 1 ? 0 : 1);
+    if (cost >= FAR || rank > best.rank || (rank === best.rank && cost >= best.cost)) return;
+    if (!mayStay(g, tile) || objectAt(g, tile) || others.has(tile) || offLimits(g, tile) || room(g, { at: 'tile', id: tile }, carry.item) < most) return;
+    best = { tile, rank, cost };
+  });
+  return best.tile;
+}
+
 // ------------------------------------------------------------------------------------------------
 // Digging
 // ------------------------------------------------------------------------------------------------
@@ -189,18 +225,32 @@ function spare(g: Board, o: Otter, item: string): number {
   return o.carry.item === item ? most - o.carry.amount : 0;
 }
 
+/** Those who dig, or are on their way in with a load that has no place yet: each may bring as much as it can carry. */
+function loadsComing(g: Board, except?: Otter): number {
+  return g.b.otters.filter((x) => x !== except && (x.dig || (x.carry && !x.haul && isOutside(g, x)))).length;
+}
+
 /**
- * Does a plan aboard wait for this, is there less than a load of it aboard, or have the racks room for one more full load
- * beside those of the otters that dig for it already? Else nobody goes out for it. `except` = the otter that asks.
+ * Does a plan aboard wait for this, or is there room on the deck, in racks or on bare floor, for one more full load
+ * beside those that are coming already? Else nobody goes out for it. What the player marks is dug, full racks or not
+ * [director 2026-12-25]. `except` = the otter that asks.
  */
-export function hasPlace(g: Board, item: string, except: Otter): boolean {
-  if (g.b.jobs.some((j) => jobTakes(g, j) && room(g, { at: 'job', id: j.id }, item) > 0)) return true;
-  const digging = g.b.otters.filter((x) => x !== except && x.dig && landAt(g.d, g.cfg, x.dig.tile)?.item === item).length;
-  const load = Math.floor(g.cfg.goods.carryVolume / (g.cfg.items[item]?.volume ?? 1));
-  // The first load comes in even without a rack: what is marked is wanted, and one load does not bury the floor.
-  if (digging === 0 && total(g.b, item) < load) return true;
-  const free = g.b.objects.reduce((sum, o) => sum + (rankOf(g, o.tile, item) > 0 ? room(g, { at: 'tile', id: o.tile }, item) : 0), 0);
-  return free >= (digging + 1) * load;
+export function hasPlace(g: Board, item: string, except?: Otter): boolean {
+  if (g.b.jobs.some((j) => room(g, { at: 'job', id: j.id }, item) > 0 && jobTakes(g, j))) return true;
+  return fits(g, item, (loadsComing(g, except) + 1) * Math.floor(g.cfg.goods.carryVolume / (g.cfg.items[item]?.volume ?? 1)));
+}
+
+/**
+ * Why nothing that is marked gets dug although otters may go out: no room for one more load on the whole deck, or no
+ * way to anything marked that has room. null = nothing is marked, somebody is at it, or somebody could go.
+ */
+export function digStop(g: Board): 'noRoom' | 'noWay' | null {
+  const marked = markedTiles(g);
+  const up = g.b.otters.filter((o) => !o.down);
+  if (marked.length === 0 || up.length === 0 || !canGoOut(g) || loadsComing(g) > 0) return null;
+  const items = new Set(marked.flatMap((t) => landAt(g.d, g.cfg, t)?.item ?? []));
+  if (![...items].some((item) => hasPlace(g, item))) return 'noRoom';
+  return up.some((o) => findDig(g, o, reachOf(g, o))) ? null : 'noWay';
 }
 
 /** The nearest marked rock or vein an otter can dig at, and where it stands for it. `item` = only what gives this. */

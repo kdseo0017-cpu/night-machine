@@ -71,7 +71,8 @@ describe('a price', () => {
     expect(html()).toContain(t('wait.claimed', { goods: t('item.stone') }));
     expect(html()).not.toContain(t('wait.noGoods', { goods: t('item.stone') }));
     b.jobs.pop();
-    expect(html()).toContain(t('wait.noGoods', { goods: t('item.stone') }));
+    // With how much is missing.
+    expect(html()).toContain(t('wait.noGoods', { goods: `${t('item.stone')} ${b.jobs[0]!.cost.stone! - total(b, 'stone')}` }));
     expect(html()).not.toContain(t('wait.claimed', { goods: t('item.stone') }));
   });
 });

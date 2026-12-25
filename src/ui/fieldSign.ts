@@ -1,9 +1,10 @@
 /**
- * The way to shale [director 2026-12-25, a trial]: while Drive is in hand a small sign stands at the edge of the screen,
- * toward the nearest field that still holds something. No number and no text; none while that field can be seen.
+ * The ways to shale and to iron [director 2026-12-25, a trial]: while Drive is in hand small signs stand at the edge of
+ * the screen, toward the nearest field of shale and the nearest great lode that still hold something. No number and no
+ * text; none toward what can be seen.
  */
 import type { Board } from '../sim/battle/battle';
-import { inField, nearestField, type Field } from '../sim/battle/terrain';
+import { inField, nearestField, nearestLode, type Field } from '../sim/battle/terrain';
 import { swatch } from './bits';
 import type { Camera } from './camera';
 
@@ -53,61 +54,127 @@ export function signSpot(width: number, height: number, panels: readonly Box[], 
   return best;
 }
 
-/** Is any of the field on the screen, and not under a panel? */
-export function inView(f: Field, width: number, height: number, panels: readonly Box[], screen: (x: number, y: number) => { x: number; y: number }): boolean {
+type Screen = (x: number, y: number) => { x: number; y: number };
+
+/** Is any of these tiles of ground on the screen, and not under a panel? */
+export function inView(tiles: readonly { x: number; y: number }[], width: number, height: number, panels: readonly Box[], screen: Screen): boolean {
+  return tiles.some((tile) => {
+    const { x, y } = screen(tile.x, tile.y);
+    return x >= 0 && x <= width && y >= 0 && y <= height && clear(x, y, 0, panels);
+  });
+}
+
+/** Places all over a field, to look whether it is in view. */
+export function placesIn(f: Field): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
   for (let i = 0; i <= LOOKS; i++) {
     for (let k = 0; k <= LOOKS; k++) {
-      const gx = (f.midX - f.w + 1) / 2 + ((f.w - 1) * i) / LOOKS;
-      const gy = (f.midY - f.h + 1) / 2 + ((f.h - 1) * k) / LOOKS;
-      if (!inField(f, gx, gy)) continue;
-      const { x, y } = screen(gx, gy);
-      if (x >= 0 && x <= width && y >= 0 && y <= height && clear(x, y, 0, panels)) return true;
+      const x = Math.round((f.midX - f.w + 1) / 2 + ((f.w - 1) * i) / LOOKS);
+      const y = Math.round((f.midY - f.h + 1) / 2 + ((f.h - 1) * k) / LOOKS);
+      if (inField(f, x, y)) out.push({ x, y });
     }
   }
-  return false;
+  return out;
 }
 
 /** Whatever may lie over the picture. */
 const PANELS = '#bar, #top > *, #left > *, #right > *, #hud > footer > *, #hud > .panel, #showResult';
 
-export class FieldSign {
+/** The room a sign takes; the air to the next one comes on top of it. */
+export const boxOf = (at: { x: number; y: number }): Box => ({ left: at.x - HALF, top: at.y - HALF, right: at.x + HALF, bottom: at.y + HALF });
+
+/** `signSpot`, and where another sign (`first`) stands in that place already, beside it. */
+export function spotBeside(width: number, height: number, panels: readonly Box[], first: { x: number; y: number } | null, dx: number, dy: number): { x: number; y: number } | null {
+  const own = signSpot(width, height, panels, dx, dy);
+  if (!own || !first || clear(own.x, own.y, HALF, [boxOf(first)])) return own;
+  const next = 2 * HALF + AIR;
+  const room = HALF + AIR;
+  let best: { x: number; y: number } | null = null;
+  let least = Number.POSITIVE_INFINITY;
+  for (const [ax, ay] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    const [x, y] = [first.x + ax * next, first.y + ay * next];
+    const off = Math.hypot(x - own.x, y - own.y);
+    if (off < least && x >= room && x <= width - room && y >= room && y <= height - room && clear(x, y, HALF, panels)) [best, least] = [{ x, y }, off];
+  }
+  return best ?? signSpot(width, height, [...panels, boxOf(first)], dx, dy);
+}
+
+/** What a sign points at: its middle on the ground, and places on it. */
+interface Goal {
+  x: number;
+  y: number;
+  places: readonly { x: number; y: number }[];
+}
+type Find = (board: Board) => Goal | null;
+
+const toShale: Find = ({ b, d, cfg }) => {
+  const f = nearestField(cfg, d.seed, b, d.box);
+  return f && { x: f.midX / 2, y: f.midY / 2, places: placesIn(f) };
+};
+const toIron: Find = ({ b, d, cfg }) => {
+  const lode = nearestLode(cfg, d.seed, b, d.box);
+  return lode && { x: lode.x + (lode.w - 1) / 2, y: lode.y + (lode.h - 1) / 2, places: lode.tiles };
+};
+
+/** One sign: what it shows, and where it points now. */
+class WaySign {
   private readonly root = document.createElement('div');
   private readonly tip: SVGElement;
-  private field: Field | null = null;
-  /** The game and the tick it was looked for in. */
-  private of = '';
+  private goal: Goal | null = null;
 
-  constructor(hud: HTMLElement) {
-    this.root.id = 'toField';
+  constructor(hud: HTMLElement, id: string, item: string, private readonly find: Find) {
+    this.root.id = id;
+    this.root.className = 'waySign';
     this.root.hidden = true;
     this.root.setAttribute('aria-hidden', 'true');
-    this.root.innerHTML = `<svg viewBox="-25 -25 50 50"><path d="M8 -12L24 0L8 12z"/><circle r="15"/></svg>${swatch('shale')}`;
+    this.root.innerHTML = `<svg viewBox="-25 -25 50 50"><path d="M8 -12L24 0L8 12z"/><circle r="15"/></svg>${swatch(item)}`;
     this.tip = this.root.firstElementChild as SVGElement;
     hud.prepend(this.root);
   }
 
-  /** Once for each picture. `inHand` = Drive is what the player holds. */
-  update(board: Board, tick: number, camera: Camera, inHand: boolean): void {
-    const spot = inHand ? this.spot(board, tick, camera) : null;
-    this.root.hidden = spot === null;
-    if (!spot) return;
-    this.root.style.transform = `translate(${Math.round(spot.x - HALF)}px, ${Math.round(spot.y - HALF)}px)`;
-    this.tip.style.transform = `rotate(${spot.angle.toFixed(3)}rad)`;
+  look(board: Board): void {
+    this.goal = this.find(board);
   }
 
-  private spot(board: Board, tick: number, camera: Camera): { x: number; y: number; angle: number } | null {
-    const { b, d, cfg } = board;
+  hide(): void {
+    this.root.hidden = true;
+  }
+
+  /** Puts it up clear of the panels and beside `first`, and gives its place; null = it has nothing to show, or no place. */
+  show(width: number, height: number, panels: readonly Box[], first: { x: number; y: number } | null, screen: Screen): { x: number; y: number } | null {
+    this.hide();
+    const { goal } = this;
+    if (!goal || inView(goal.places, width, height, panels, screen)) return null;
+    const to = screen(goal.x, goal.y);
+    const at = spotBeside(width, height, panels, first, to.x - width / 2, to.y - height / 2);
+    if (!at) return null;
+    this.root.hidden = false;
+    this.root.style.transform = `translate(${Math.round(at.x - HALF)}px, ${Math.round(at.y - HALF)}px)`;
+    this.tip.style.transform = `rotate(${Math.atan2(to.y - at.y, to.x - at.x).toFixed(3)}rad)`;
+    return at;
+  }
+}
+export class WaySigns {
+  private readonly signs: readonly WaySign[];
+  /** The game and the tick they were looked for in. */
+  private of = '';
+
+  constructor(hud: HTMLElement) {
+    this.signs = [new WaySign(hud, 'toField', 'shale', toShale), new WaySign(hud, 'toLode', 'ore', toIron)];
+  }
+
+  /** Once for each picture. `inHand` = Drive is what the player holds. */
+  update(board: Board, tick: number, camera: Camera, inHand: boolean): void {
+    if (!inHand) return this.signs.forEach((sign) => sign.hide());
+    const { b, d } = board;
     const now = `${d.seed},${tick}`;
-    if (now !== this.of) this.field = nearestField(cfg, d.seed, b, d.box);
+    if (now !== this.of) for (const sign of this.signs) sign.look(board);
     this.of = now;
-    const f = this.field;
-    if (!f) return null;
     const panels = [...document.querySelectorAll<HTMLElement>(PANELS)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
     const [width, height] = [camera.width / camera.dots, camera.height / camera.dots];
-    const screen = (x: number, y: number): { x: number; y: number } => ({ x: camera.screenX(x - b.travel.x + 0.5) / camera.dots, y: camera.screenY(y - b.travel.y + 0.5) / camera.dots });
-    if (inView(f, width, height, panels, screen)) return null;
-    const to = screen(f.midX / 2, f.midY / 2);
-    const at = signSpot(width, height, panels, to.x - width / 2, to.y - height / 2);
-    return at && { ...at, angle: Math.atan2(to.y - at.y, to.x - at.x) };
+    const screen: Screen = (x, y) => ({ x: camera.screenX(x - b.travel.x + 0.5) / camera.dots, y: camera.screenY(y - b.travel.y + 0.5) / camera.dots });
+    // Where both point the same way, the second stands beside the first.
+    let first: { x: number; y: number } | null = null;
+    for (const sign of this.signs) first = sign.show(width, height, panels, first, screen);
   }
 }

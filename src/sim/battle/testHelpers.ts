@@ -4,7 +4,7 @@ import { battleConfig, type BattleConfig, type DeckObjectDef, type GameConfig, t
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
-import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
+import { IdleWatch, StuckWatch, checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
 import { checkHome } from './invariants.skills';
 import { readBattle, type Board } from './battle';
@@ -172,8 +172,10 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   const miner = b.otters.find((o) => o.marks.mining === 'first');
   if (miner) miner.marks.research = miner.marks.mining;
   const stuck = new StuckWatch(config);
+  const idle = new IdleWatch();
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
-    const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config), ...checkHome(mark, readBattle(sim, world) as Board)];
+    const g = world.clock.tick % 30 === 0 ? readBattle(sim, world) : null;
+    const broken = [...stuck.check(world), ...(g ? idle.check(g) : []), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config), ...checkHome(mark, readBattle(sim, world) as Board)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {

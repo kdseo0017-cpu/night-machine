@@ -4,15 +4,15 @@ import { battleConfig, type BattleConfig, type StartDef } from '../../config';
 import { loadWorld, saveWorld } from '../../core/serialize';
 import type { TileIndex } from '../map/types';
 import { at, readBattle, type Board } from './battle';
-import { deviceStatus, homePower } from './devices';
-import { landAt } from './derive';
-import { amountOf, rackGroup } from './goods';
-import { homeSpot, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
-import { onField, outward } from './rig';
-import { crush, eachFieldTile, eachStanding, fieldOfSquare, fieldsOnMap, groundKey, standingAt, tileOfGround } from './terrain';
+import { deviceStatus, homePower, paceHere } from './devices';
+import { footprint, landAt } from './derive';
+import { amountOf, objectAt, rackGroup, room } from './goods';
+import { digStop, homeSpot, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
+import { hangsAt, onField, outward, overField } from './rig';
+import { crush, eachFieldTile, eachStanding, fieldOfSquare, fieldsOnMap, groundKey, inField, standingAt, tileOfGround, type Field } from './terrain';
 import { BARE, bench, eventsOf, give, have, objectOf, putObject, setAll, setHour, stageRaid, type Bench, HOUSE, giving } from './testHelpers';
 import type { BattleState, Otter } from './types';
-import { FAR, reachOf } from './ways';
+import { FAR, reachOf, sidesOf } from './ways';
 
 const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
@@ -57,6 +57,8 @@ describe('the ground', () => {
         eachStanding(B, seed, b, W, W, (t, def) => {
           const beside = [from(t % W), from(Math.floor(t / W))] as const;
           if (B.terrain[def]!.blocksMove) expect(Math.max(...beside)).toBeGreaterThan(B.land.clearance);
+          // A great lode comes on top of what every stop has.
+          if (def === B.land.lodes.def) return;
           if (beside[0] ** 2 + beside[1] ** 2 <= near ** 2 && Math.max(...beside) > 0) got[B.terrain[def]!.item as 'stone' | 'ore'] += B.terrain[def]!.amount;
         });
         expect(got.stone).toBeGreaterThan(0);
@@ -88,7 +90,7 @@ describe('the ground', () => {
   });
 
   it('has a field of shale in every square, along or across, none where the run begins, and one the first fuel reaches', () => {
-    const { square, long, half, free } = B.land.fields;
+    const { square, long, half, free, bend, round } = B.land.fields;
     const shapes = new Set<boolean>();
     for (let seed = 1; seed <= 20; seed++) {
       for (let sy = -2; sy <= 2; sy++) {
@@ -101,7 +103,9 @@ describe('the ground', () => {
           }
           const [longer, shorter] = [Math.max(f.w, f.h), Math.min(f.w, f.h)];
           shapes.add(f.w > f.h);
-          expect(longer >= long.from && longer <= long.to && shorter >= 2 * half.from + 1 && shorter <= 2 * half.to + 1).toBe(true);
+          // Lobes and the bend make it broader than the oblong it is drawn from, never narrower.
+          expect(longer >= long.from && shorter >= 2 * half.from + 1).toBe(true);
+          expect(longer <= Math.max(long.to, (2 * half.to + 1) * round.to + 4 * bend) + 2 && shorter <= (2 * half.to + 1) * round.to + 4 * bend + 2).toBe(true);
           const [x, y] = [(f.midX - f.w + 1) / 2, (f.midY - f.h + 1) / 2];
           expect([Math.floor(x / square), Math.floor((x + f.w - 1) / square), Math.floor(y / square), Math.floor((y + f.h - 1) / square)]).toEqual([sx, sx, sy, sy]);
         }
@@ -114,6 +118,49 @@ describe('the ground', () => {
       expect(2 * nearest).toBeLessThan((HOUSE.fuel / B.fuel.perHour) * B.time.hourSeconds * B.travel.speed);
     }
     expect(shapes.size).toBe(2);
+  });
+});
+
+describe('the outline of a field of shale', () => {
+  const { fields } = B.land;
+  function* some(): Generator<{ f: Field; tiles: Set<string> }> {
+    for (let seed = 1; seed <= 25; seed++) for (const [sx, sy] of [[-1, -1], [2, 0], [0, 2], [3, 3]] as const) {
+      const f = fieldOfSquare(B, seed, sx, sy)!;
+      const tiles = new Set<string>();
+      for (let y = sy * fields.square; y < (sy + 1) * fields.square; y++) for (let x = sx * fields.square; x < (sx + 1) * fields.square; x++) if (inField(f, x, y)) tiles.add(`${x},${y}`);
+      yield { f, tiles };
+    }
+  }
+
+  it('is bent and lobed, with bays: no oblong, but one piece, and its middle belongs to it', () => {
+    let filled = 0;
+    let n = 0;
+    for (const { f, tiles } of some()) {
+      n++;
+      filled += tiles.size / (f.w * f.h);
+      const [x0, y0] = [(f.midX - f.w + 1) / 2, (f.midY - f.h + 1) / 2];
+      for (const key of tiles) {
+        const [x, y] = key.split(',').map(Number) as [number, number];
+        expect(x >= x0 && x < x0 + f.w && y >= y0 && y < y0 + f.h).toBe(true);
+      }
+      const from = `${Math.floor(f.midX / 2)},${Math.floor(f.midY / 2)}`;
+      expect(tiles.has(from)).toBe(true);
+      const joined = new Set([from]);
+      for (const key of joined) {
+        const [x, y] = key.split(',').map(Number) as [number, number];
+        for (const next of [`${x + 1},${y}`, `${x - 1},${y}`, `${x},${y + 1}`, `${x},${y - 1}`]) if (tiles.has(next)) joined.add(next);
+      }
+      // A crumb of a few tiles may lie beside a bay.
+      expect(joined.size).toBeGreaterThan(0.97 * tiles.size);
+    }
+    expect(filled / n).toBeLessThan(0.8);
+  });
+
+  it('holds about as many tiles as the oblongs it took the place of', () => {
+    // An oblong with round corners fills 0.93 of its rectangle.
+    const before = 0.93 * ((fields.long.from + fields.long.to) / 2) * (fields.half.from + fields.half.to + 1);
+    const sizes = [...some()].map(({ tiles }) => tiles.size);
+    expect(Math.abs(sizes.reduce((sum, x) => sum + x, 0) / sizes.length / before - 1)).toBeLessThan(0.08);
   });
 });
 
@@ -185,40 +232,48 @@ describe('digging', () => {
     expect(t.reason({ type: 'dig.mark', tiles: [rock], on: true })).toBe('notAnchored');
   });
 
-  it('without a rack for it one load is brought in, and no more until that is used', () => {
+  /** Stone fills every rack that takes it, but for so many full loads; what no rack takes lies nowhere yet. */
+  const fillRacks = (t: Bench, loads: number): void => {
+    let room = loads;
+    for (const o of t.b.objects) {
+      const most = Math.floor(B.objects[o.def]!.rackVolume / B.items.stone!.volume);
+      if (most === 0 || !o.accepts.includes('stone')) continue;
+      if (t.b.stock[String(o.tile)]) o.accepts = o.accepts.filter((x) => x !== 'stone');
+      else give(t, { tile: o.tile }, 'stone', most - (room-- > 0 ? carryMost('stone') : 0));
+    }
+  };
+
+  it('goes on with full racks: the loads go on the bare floor, and to where nothing is in the way first [director 2026-12-25]', () => {
     const t = bench(1, { ...LIGHT, start: morning() });
     const o = digger(t);
-    for (const x of t.b.objects) x.accepts = x.accepts.filter((i) => i !== 'ore');
-    for (const x of t.b.otters) x.marks.mining = 'first';
-    t.step({ type: 'dig.mark', tiles: standing(t, 'ore'), on: true });
-    let most = 0;
-    for (let i = 0; i < 8 * HOUR; i++) {
-      t.step();
-      most = Math.max(most, t.b.otters.filter((x) => x.dig !== null).length);
+    fillRacks(t, 0);
+    const before = have(t, 'stone');
+    t.step({ type: 'dig.mark', tiles: standing(t, 'stone'), on: true });
+    t.until(() => have(t, 'stone') === before + 2 * carryMost('stone') && !o.carry, 12 * HOUR);
+    const g = board(t);
+    const beside = new Set(t.b.objects.filter((x) => B.objects[x.def]!.bed || B.objects[x.def]!.device).flatMap((x) => sidesOf(g, footprint(B.objects[x.def]!, x.tile, x.turned, g.d.width))));
+    const floor = Object.keys(t.b.stock).map(Number).filter((tile) => !t.b.objects.some((x) => x.tile === tile));
+    expect(floor.reduce((n, tile) => n + amountOf(t.b.stock[String(tile)], 'stone'), 0)).toBe(2 * carryMost('stone'));
+    for (const tile of floor) {
+      expect(amountOf(t.b.stock[String(tile)], 'stone')).toBe(Math.floor(B.goods.floorVolume / B.items.stone!.volume));
+      expect([g.d.deck[tile], g.d.inside[tile], beside.has(tile), g.map.base[String(tile)]?.def]).toEqual([1, 1, false, undefined]);
     }
-    expect([most, have(t, 'ore')]).toEqual([1, carryMost('ore')]);
-    for (const x of t.b.otters) if (x !== o) x.marks.mining = 'never';
-    setAll(t, { hunger: 100, rest: 100 });
-    for (const x of t.b.objects) if (B.objects[x.def]!.rackVolume > 0) x.accepts.push('ore');
-    t.until(() => o.dig !== null, 20);
   });
 
-  it('no more go out than the racks have room for full loads', () => {
+  it('no more go out than there is room for full loads on the whole deck, and with none they stay and it says why', () => {
     for (const loads of [0, 1]) {
       const t = bench(1, { ...LIGHT, start: morning() });
       for (const o of t.b.otters) for (const c of Object.keys(o.marks) as (keyof Otter['marks'])[]) o.marks[c] = c === 'mining' ? 'first' : 'never';
-      const load = Math.floor(B.goods.carryVolume / B.items.stone!.volume);
-      const racks = t.b.objects.filter((o) => B.objects[o.def]!.rackVolume > 0 && o.accepts.includes('stone') && !t.b.stock[String(o.tile)]);
-      for (const o of t.b.objects) if (!racks.includes(o)) o.accepts = o.accepts.filter((x) => x !== 'stone');
-      // So many of them have room for a load each, one more for a few pieces, and the others take none.
-      // A load of it is aboard already, or one would go for that.
-      racks.forEach((o, i) => {
-        const room = i < loads ? load : 5;
-        if (i > loads) o.accepts = o.accepts.filter((x) => x !== 'stone');
-        else give(t, { tile: o.tile }, 'stone', Math.floor(B.objects[o.def]!.rackVolume / B.items.stone!.volume) - room);
-      });
-      expect(racks.length).toBeGreaterThan(loads);
+      // Everybody is full and rested: nobody carries anything else about.
+      setAll(t, { hunger: 100, rest: 100 });
+      fillRacks(t, loads);
+      const g = board(t);
+      for (let tile = 0; tile < g.d.deck.length; tile++) {
+        const free = objectAt(g, tile) ? 0 : room(g, { at: 'tile', id: tile }, 'stone');
+        if (free > 0) give(t, { tile }, 'stone', free);
+      }
       t.step({ type: 'dig.mark', tiles: standing(t, 'stone'), on: true });
+      expect(digStop(board(t))).toBe(loads === 0 ? 'noRoom' : null);
       let most = 0;
       for (let i = 0; i < HOUR; i++) {
         t.step();
@@ -406,13 +461,26 @@ describe('the rig', () => {
     expect(rig.holds.shale).toBe(kept);
   });
 
-  it('is faster over a field', () => {
+  it('is three times as fast with a field right before it, and not with one under the hull alone', () => {
     const t = bench(1, { ...LIGHT, start: morning(), ...BARE });
     const [f] = fieldsOnMap(B, 1, t.b, t.world.state.map.width, t.world.state.map.height);
-    t.b.travel.x = Math.floor(f!.midX / 2) - B.deck.margin - 4;
-    t.b.travel.y = Math.floor(f!.midY / 2) - B.deck.margin - 4;
-    t.sim.dropDerived(t.world);
-    expect(onField(board(t))).toBe(true);
+    const rig = objectOf(t, 'rig');
+    const { width } = t.world.state.map;
+    const before = hangsAt(board(t), rig);
+    const put = (x: number, y: number): void => {
+      Object.assign(t.b.travel, { x: x - (before % width), y: y - Math.floor(before / width) });
+      t.sim.dropDerived(t.world);
+    };
+    // The last tile of the field on the side the rig looks to, and the one after it.
+    const y = Math.floor(f!.midY / 2);
+    let x = Math.floor(f!.midX / 2);
+    while (inField(f!, x + 1, y)) x++;
+    put(x + 1, y);
+    expect(t.b.travel.x + rig.tile % width).toBe(x);
+    expect([onField(board(t)), overField(board(t), rig), paceHere(board(t), B.objects.rig!.device!, 'shale', rig)]).toEqual([false, false, perHour]);
+    expect(overField(board(t), rig, -1)).toBe(true);
+    put(x, y);
+    expect([onField(board(t)), overField(board(t), rig), paceHere(board(t), B.objects.rig!.device!, 'shale', rig)]).toEqual([true, true, perHour * fieldPace]);
     expect(Math.abs(pumped(t, 2) - 2 * perHour * fieldPace)).toBeLessThanOrEqual(1);
   });
 

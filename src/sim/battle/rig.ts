@@ -124,7 +124,7 @@ export function hangAgain(g: Board, tile: TileIndex, door: TileIndex): { o: Deck
 
 /**
  * Does this one hang over a field that still gives something, or would it after moving so many tiles east and south, past
- * the edge of the map too? Each rig counts by itself [director].
+ * the edge of the map too? Only the tile right before it counts [director 2026-12-25], and each rig counts by itself.
  */
 export function overField(g: Board, o: DeckObject, dx = 0, dy = 0): boolean {
   const { x, y } = groundBefore(g, o);

@@ -239,18 +239,24 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 .go { font-size: 15px; font-weight: 700; padding: 12px 8px; background: #7a2a20; border-color: var(--red); }
 .go:hover { background: #98372b; }
 
-/* The way to shale: under every panel, and no click ends on it. */
-#toField { position: absolute; left: 0; top: 0; width: 50px; height: 50px; pointer-events: none; }
-#toField > svg { position: absolute; inset: 0; width: 50px; height: 50px; fill: #14191f; stroke: #8b98a4; stroke-width: 1.5; stroke-linejoin: round; }
-#toField > svg.sign20 { inset: 15px; width: 20px; height: 20px; stroke: none; }
+/* The ways to shale and to iron: under every panel, and no click ends on them. */
+.waySign { position: absolute; left: 0; top: 0; width: 50px; height: 50px; pointer-events: none; }
+.waySign > svg { position: absolute; inset: 0; width: 50px; height: 50px; fill: #14191f; stroke: #8b98a4; stroke-width: 1.5; stroke-linejoin: round; }
+.waySign > svg.sign20 { inset: 15px; width: 20px; height: 20px; stroke: none; }
 #tip { position: absolute; left: 0; top: 0; max-width: 270px; padding: 6px 10px; border-radius: 6px; background: rgba(10, 13, 17, 0.94); border: 1px solid var(--line); font-size: 13px; pointer-events: none !important; z-index: 8; }
 #tip b { display: block; }
-.gauge { display: flex; box-sizing: border-box; width: 230px; height: 16px; margin: 3px 0; padding: 2px; border: 1px solid #6c7784; border-radius: 3px; background: #0b0e12; }
-.gauge i { box-sizing: border-box; flex: none; height: 100%; }
-.gauge .taken { background: repeating-linear-gradient(-45deg, #4a535e 0 2px, #1c222a 2px 6px); }
-.gauge .block { border: solid #0b0e12; border-width: 0 1px; background: var(--orange); background-clip: padding-box; }
-.gauge .broken { position: relative; }
-.gauge .broken::before, .gauge .broken::after { content: ''; position: absolute; inset: 0 1px; border: 1px dashed #ffd84a; background: rgba(255, 216, 74, 0.5); }
+#tip .mouse { width: 12px; height: 17px; margin-right: 6px; vertical-align: -4px; }
+.gauge { position: relative; display: flex; box-sizing: border-box; width: 240px; height: 16px; margin: 3px 0; }
+.gauge u { position: absolute; inset: 0 auto 0 0; box-sizing: border-box; border: 1px solid #aab4be; border-radius: 3px; background: #0b0e12; }
+.gauge i { position: relative; box-sizing: border-box; flex: none; height: 100%; border: solid transparent; border-width: 3px 1px; background-clip: padding-box; }
+.gauge .taken { background-image: repeating-linear-gradient(-45deg, #87929e 0 2px, #1c222a 2px 6px); }
+.gauge .block { background-color: var(--orange); }
+.gauge .off { background-color: var(--red); }
+/* The slim bar of a raid. It has no tie to the lever and takes the width of its place. */
+#load { display: block; width: 100%; }
+#load[hidden] { display: none; }
+#load .gauge { width: 100%; height: 10px; margin: 2px 0 0; }
+#load .gauge i { border-width: 2px 0.5px; }
 .gauge .broken::before { clip-path: polygon(0 0, 48% 0, 36% 35%, 54% 60%, 42% 100%, 0 100%); transform: translate(0, -3px) rotate(-4deg); }
 .gauge .broken::after { clip-path: polygon(100% 0, 58% 0, 46% 35%, 64% 60%, 52% 100%, 100% 100%); transform: translate(2px, 3px) rotate(4deg); }
 #tip ul { margin: 5px 0; padding-left: 17px; }
