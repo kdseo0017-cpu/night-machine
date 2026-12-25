@@ -45,23 +45,36 @@ async function pageOf(name) {
   const commit = git('rev-parse', '--short=12', `${name}^{commit}`);
   const at = join(root, 'dist', 'look', 'commits', commit);
   const page = join(at, 'night-machine.html');
+  // Several of these may run at once: each builds in a place of its own, and what is ready is put there in one move.
   if (!existsSync(page)) {
     mkdirSync(join(at, '..'), { recursive: true });
     const work = mkdtempSync(join(at, '..', 'making-'));
     execFileSync('tar', ['-x', '-C', work], { input: execFileSync('git', ['archive', commit], { cwd: root, maxBuffer: 1 << 30 }) });
     symlinkSync(join(root, 'node_modules'), join(work, 'node_modules'));
     execFileSync(process.execPath, [join(work, 'tools', 'build.mjs'), 'game'], { stdio: 'pipe' });
-    mkdirSync(at, { recursive: true });
+    const ready = join(work, 'ready');
+    mkdirSync(join(ready, 'tools'), { recursive: true });
     // The rules of that time play the scenes of today.
-    execFileSync('cp', ['-r', join(work, 'src'), join(at, 'src')]);
-    renameSync(join(work, 'dist', 'night-machine.html'), page);
+    renameSync(join(work, 'src'), join(ready, 'src'));
+    renameSync(join(work, 'dist', 'night-machine.html'), join(ready, 'night-machine.html'));
+    try {
+      renameSync(ready, at);
+    } catch (e) {
+      // Another one was quicker.
+      if (!existsSync(page)) throw e;
+    }
     rmSync(work, { recursive: true, force: true });
   }
-  mkdirSync(join(at, 'tools'), { recursive: true });
   use(at);
   for (const maker of ['scenes', 'look-scenes']) {
-    writeFileSync(join(at, 'tools', `${maker}.ts`), readFileSync(join(root, 'tools', `${maker}.ts`)));
-    await build({ entryPoints: [join(at, 'tools', `${maker}.ts`)], bundle: true, format: 'esm', platform: 'node', target: 'node22', outfile: join(at, `${maker}.mjs`), logLevel: 'error' });
+    const own = `${maker}-${process.pid}`;
+    const place = join(at, 'tools', `${own}.ts`);
+    writeFileSync(place, readFileSync(join(root, 'tools', `${maker}.ts`)));
+    await build({ entryPoints: [place], bundle: true, format: 'esm', platform: 'node', target: 'node22', outfile: join(at, `${own}.mjs`), logLevel: 'error' });
+    rmSync(place);
+    // The name of the file is written into it, and the saves are kept by what is in it.
+    writeFileSync(join(at, `${own}.mjs`), readFileSync(join(at, `${own}.mjs`), 'utf8').replaceAll(own, maker));
+    renameSync(join(at, `${own}.mjs`), join(at, `${maker}.mjs`));
   }
   return { page, tool: join(at, 'scenes.mjs'), commit };
 }
