@@ -38,5 +38,13 @@ describe('the lever', () => {
     };
     expect(pull('standard', broken).seconds).toBeLessThan(3);
     expect(pull('exploiter', broken).seconds).toBeGreaterThan(3);
+    // What lies in ruins inside is no reason to hurry.
+    const inside = (world: World): void => {
+      const b = world.state.battle!;
+      const { base, width } = world.state.map;
+      const wall = Object.values(base)[0]!;
+      base[String((b.deck.y + 1) * width + b.deck.x + 4)] = { ...structuredClone(wall), wrecked: true };
+    };
+    expect(pull('standard', inside).seconds).toBeGreaterThan(3);
   });
 });

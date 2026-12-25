@@ -18,6 +18,7 @@
 import type { World } from '../../src/core';
 import type { DeckObjectDef, GameConfig } from '../../src/config';
 import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
+import { total } from '../../src/sim/battle/goods';
 import { footprint } from '../../src/sim/battle/derive';
 import type { BattleState } from '../../src/sim/battle/types';
 import type { GameCommand } from '../../src/sim/types';
@@ -32,7 +33,7 @@ export interface Policy {
   looks: number;
   /** -1 = the lever goes down at the alarm. Otherwise the tiles from the machine at which the nearest monster makes it pull. */
   lever: number;
-  /** With `lever`: pulls at once unless turrets stand, walls are whole and everybody is inside and on its feet. */
+  /** With `lever`: pulls at once unless turrets and walls stand and nobody is down. */
   ready: boolean;
   /** Steps of the wall it draws over the hull, in this order: 1 = bound stone, 2 = concrete. */
   walls: readonly number[];
@@ -45,7 +46,7 @@ export interface Policy {
 export const PEOPLE: Record<Person, Policy> = {
   novice: { looks: 2, lever: -1, ready: false, walls: [], wallsLast: false, retreat: 0 },
   standard: { looks: 0, lever: 40, ready: true, walls: [1], wallsLast: true, retreat: 0.4 },
-  standardTurrets: { looks: 0, lever: 40, ready: true, walls: [], wallsLast: false, retreat: 0.4 },
+  standardTurrets: { looks: 0, lever: 40, ready: true, walls: [1], wallsLast: true, retreat: 0.4 },
   standardWalls: { looks: 0, lever: 40, ready: true, walls: [1, 2], wallsLast: false, retreat: 0.4 },
   // The latest that cost nothing one could measure (docs/BENCH.md, the lever).
   exploiter: { looks: 0, lever: 30, ready: false, walls: [1], wallsLast: true, retreat: 0.4 },
@@ -53,6 +54,8 @@ export const PEOPLE: Record<Person, Policy> = {
 /** Tiles around the middle of a module, where it sends an otter that is hurt. */
 const AWAY = 3;
 
+/** Stone lying about at which it raises walls although turrets are still to come. */
+const STONE = 100;
 /** Hours for which somebody who looks at the base stays with it. */
 const STAYS = 0.5;
 /** Hours before the dark from which on nobody looks away. */
@@ -67,7 +70,7 @@ function fullLoad(): number {
 
 export function peoplePlans(sensible: readonly Buy[]): Record<Person, Plan> {
   const calm = sensible.filter((x) => x !== 'turret' && x !== 'mortar' && x !== 'module');
-  const standard: Plan = { buys: ['researchBench', 'pebbleBoard', 'refinery', 'materialRack', 'fuelTank', 'mortar', 'materialRack', 'smelter'], then: ['flame', 'mortar', 'turret'], load: fullLoad(), shale: 500, roams: true, wraps: true, posts: true, guns: 7, seats: 'spread', finds: ['mortar', 'refinery'] };
+  const standard: Plan = { buys: ['researchBench', 'pebbleBoard', 'refinery', 'materialRack', 'fuelTank', 'mortar', 'materialRack'], then: ['flame', 'mortar', 'turret'], load: fullLoad(), shale: 500, roams: true, wraps: true, posts: true, guns: 7, seats: 'spread', finds: ['mortar', 'refinery'] };
   return {
     novice: { buys: [...calm, 'turret'], then: ['turret'], shale: 500, roams: true, late: true, seats: 'bunched', table: false },
     standard,
@@ -125,15 +128,10 @@ function away(world: World, { battle }: GameConfig, hurt: { x: number; y: number
   return free.sort((p, q) => p.out - q.out || p.far - q.far)[0]?.tile ?? null;
 }
 
-/** Is everything where it should be when the monsters come? */
+/** Does everything on the hull stand, and is everybody on their feet? Who works outside is no reason to hurry: there is time to come in. */
 function isReady(world: World, b: BattleState): boolean {
   const { map } = world.state;
-  const parts = [b.deck, ...b.joined.filter((m) => m.closed)];
-  return (
-    !Object.values(map.mount).some((m) => m.wrecked) &&
-    !Object.values(map.base).some((x) => x.wrecked) &&
-    b.otters.every((o) => !o.down && parts.some((m) => o.x >= m.x && o.y >= m.y && o.x < m.x + b.deck.size && o.y < m.y + b.deck.size))
-  );
+  return !Object.values(map.mount).some((x) => x.wrecked) && !ringOf(b, map.width).some((tile) => map.base[String(tile)]?.wrecked !== false) && b.otters.every((o) => !o.down);
 }
 
 /** The bot with the habits of a person on top; any other bot comes back as it is. */
@@ -166,7 +164,7 @@ export function withPeople(name: string, config: GameConfig, inner: (world: Worl
     const pressing = b.leverDown || dark || toDark <= EVENING * hour || b.travel.phase !== 'anchored';
     if (policy.looks > 0 && !pressing && now % (policy.looks * hour) >= STAYS * hour) return [];
     const own = inner(world);
-    const more = policy.walls.length > 0 && (!policy.wallsLast || drawOf(world, config) >= (fullLoad() * (config.battle.growth.tiers[b.tier - 1]?.output ?? 0))) && world.clock.tick % 30 === 15 ? draw(world, config, policy.walls, asked) : null;
+    const more = policy.walls.length > 0 && (!policy.wallsLast || total(b, 'stone') >= STONE || drawOf(world, config) >= (fullLoad() * (config.battle.growth.tiers[b.tier - 1]?.output ?? 0))) && world.clock.tick % 30 === 15 ? draw(world, config, policy.walls, asked) : null;
     return more ? [...own, more] : own;
   };
 }

@@ -59,6 +59,9 @@ four times each at their real size and at one and a half times that:
 With the weak spots as mended afterwards (save version 24), 130 raids of other games: 53.1% and 51.5%, -1.5 (-3.5 to 0.5); -1.9 at the
 real size, -1.2 at the large one.
 
+Light 8 with the mild weak spots (rules 55adcdf1), 158 raids of other games again: 70.1% and 69.1%, -0.9 (-2.5 to 0.6); -0.3 at the real
+size, -1.6 at the large one.
+
 By size it can be up to about 4 points off either way. So compare rows of the arena with each other, and do not take a share for that of the game to the
 point.
 
@@ -81,25 +84,26 @@ All mixes of basic, mortar and flame turrets for the price of the preset's (day 
 against half as many monsters again as come on these days (at the real size nearly every mix holds): few with a shell
 (3 of 51 or 54) and many (12 of 33 or 36). Two rows need about 18 points between them. Share held, few / many shelled:
 
-| Day 10, 420 steel | Before the weak spots | With them (ba2e882a) |
-|---|---|---|
-| 10 basic | 43 / 0 | 8 / 0 |
-| 8 basic, 1 mortar | 68 / 5 | 15 / 0 |
-| 3 basic, 3 mortars | 68 / 23 | 23 / 8 |
-| 8 basic, 2 flames | 73 / 33 | 78 / 23 |
-| 7 basic, 3 flames | 100 / 75 | 95 / 48 |
-| 4 basic, 5 flames | 100 / 90 | 100 / 80 |
-| 9 flames | 100 / 100 | 100 / 98 |
+| Day 10, 420 steel | bdd23606, before the weak spots | ba2e882a, the first weak spots | 55adcdf1, light 8 and the mild ones |
+|---|---|---|---|
+| 10 basic | 43 / 0 | 8 / 0 | 30 / 0 |
+| 8 basic, 1 mortar | 68 / 5 | 15 / 0 | 83 / 0 |
+| 3 basic, 3 mortars | 68 / 23 | 23 / 8 | 65 / 33 |
+| 8 basic, 2 flames | 73 / 33 | 78 / 23 | 98 / 65 |
+| 7 basic, 3 (light 8: 4) flames | 100 / 75 | 95 / 48 | 100 / 80 |
+| 4 (5) basic, 5 (6) flames | 100 / 90 | 100 / 80 | 100 / 100 |
+| flames alone: 9 (12) | 100 / 100 | 100 / 98 | 100 / 100 |
 
-Day 15 says the same: with the weak spots 13 basic hold 0 / 0, 11 basic and a mortar 5 / 0, 11 basic and 2 flames 38 / 0, eleven flames 100 / 100.
+A flame turret of light 8 costs 33 steel with its component, reaches 7 tiles and burns 3 health a second; before it was 46, 4 and 20. Day 15 was
+played under the first two and says the same.
 
-- **Too good: the flame turret** (46 steel, range 4, burning 20 health a second). Every one put in the place of a basic turret makes
-  the base stronger, up to the last; flames alone lose few walls and otters and take half the power. What this leaves out:
-  each also takes 40 shale, and a research project comes before the first (its two components are in the price).
-- **Useless: basic turrets alone or with one mortar.** With the weak spots they lose most of these raids even to few shells.
-- **The mortar is not worth its steel** in any of these: one or two flames for the same steel help more.
-- With the three numbers that light 8 changed (30 steel, range 7, burning 3 a second), put into the rules before the weak spots,
-  14 flames alone still held 98 / 100, as much as the best mixes, but the first two or three helped less.
+- **Still too good: many flames.** Under light 8 every mix with six flames or more holds everything, and flames alone hold as much as any
+  mix, with 600 of power instead of 1000. Mixes with six flames lose about as many walls and otters as flames alone, so there is no
+  reason to mix but the 40 shale each one takes and the research before the first.
+- **Useless against shells: basic turrets alone or with one mortar** (0 of 40 under all three). One flame among nine is hardly enough
+  either (13), two are (65).
+- **The mortar** is now worth its steel beside flames and basic turrets (8 basic and one: 83 against 30 without shells), but two flames
+  for less steel hold more (98 / 65).
 
 The trust test does not cover bases with flames, because its bots built none.
 
@@ -176,7 +180,18 @@ One game of one person shows what is possible, not what is usual.
   is the upper middle. Leanings: `standardTurrets` (basic turrets only), `standardWalls` (fewer turrets, raised walls).
 - **exploiter** has three basic turrets, then flames alone, two tanks (one of them comes to stand behind a door), the lever at 30 tiles.
 
-@TABLE@
+Six games each to the end of day 15 (rules 55adcdf1, seeds 1 to 6), none INVALID:
+
+| | Alive | Raids held | Otters down a raid | Lever after (median) | Steel used a day |
+|---|---|---|---|---|---|
+| novice | 1 of 6 | 12 of 17 | 1.29 | 2 s | 69 |
+| standard | 3 of 6 | 15 of 18 | 0.56 | 16 s | 53 |
+| standardTurrets | 3 of 6 | 15 of 18 | 0.56 | 16 s | 54 |
+| standardWalls | 2 of 6 | 14 of 18 | 0.72 | 15 s | 57 |
+| exploiter | 6 of 6 | 21 of 21 | 0.14 | 20 s | 49 |
+
+Six games tell the novice from the exploiter and nothing finer: two settings of the standard that differed only in when the lever falls gave 5
+and 3 of 6. The standard still does worse than the director, whose otters made 37 to 48% of the kills, against 23% here.
 
 The settings are looked at again at milestones, with the output of `compare` in hand, and not in between.
 
