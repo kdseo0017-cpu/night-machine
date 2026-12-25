@@ -58,7 +58,7 @@ export function checkSkills(world: World, config: GameConfig): string[] {
 export function checkHospital(world: World, config: GameConfig): string[] {
   const b = world.state.battle;
   if (!b) return [];
-  const hospital = new Set(b.objects.filter((x) => objectDef(config.battle, x).patientPace > 0).map((x) => x.id));
+  const hospital = new Set(b.objects.filter((x) => objectDef(config.battle, x).forPatients).map((x) => x.id));
   return b.otters.flatMap((o) => [
     ...(hospital.has(o.bed) && !o.care && !o.down && o.activity !== 'cure' ? [`otter ${o.id} is fit and in hospital bed ${o.bed}`] : []),
     ...(Number.isInteger(o.nursed) && o.nursed >= 0 && o.nursed < config.battle.skills.speed.length ? [] : [`otter ${o.id} was nursed at level ${o.nursed}`]),

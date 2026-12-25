@@ -124,7 +124,7 @@ export class Game {
   constructor(page, { picture = 'blind', seed = 8, file = PAGE, quality = 'high' }) {
     Object.assign(this, { page, picture, seed, file, quality });
     this.trouble = [];
-    page.on('console', (m) => m.type() === 'error' && this.trouble.push(`console: ${m.text()}`));
+    page.on('console', (m) => (m.type() === 'error' || /INVALID_|program not valid|shader error/i.test(m.text())) && this.trouble.push(`console: ${m.text()}`));
     page.on('pageerror', (e) => this.trouble.push(`page: ${e.message}`));
     page.context().on('request', (r) => !/^(file|blob|data):/.test(r.url()) && this.trouble.push(`outside request: ${r.url()}`));
   }

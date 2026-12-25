@@ -20,6 +20,7 @@ export type * from './growth';
 export type * from './research';
 export type * from './shock';
 export type * from './walls';
+export type * from './wounds';
 export { SKILLS } from './skills';
 export type * from './skills';
 export { crewNumbers, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES } from './crew';
@@ -75,8 +76,8 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22.
-  version: 26,
+  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22. Build 4: chosen otters 26, wounds and care 27.
+  version: 27,
   scenario: 'foundation',
   tickRate: 30,
   journey: {

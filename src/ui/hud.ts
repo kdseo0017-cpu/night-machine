@@ -18,12 +18,12 @@ import type { Signs } from './signs';
 import { toolFor, type Controls, type Tool } from './controls';
 import { diaryHtml, killsOf } from './diary';
 import { lang, t } from './i18n';
-import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
+import { DRAWERS, OTTER_SCARVES } from './looks';
 import { heartTile, type Chip, type Notes } from './notes';
 import type { Portrayed } from './painter';
 import { gizmoHtml, SIGNS, type Gizmo } from './gizmos';
-import { aboard, cardOf, foodClass, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
-import { LAYER_KEYS, LayerSwitch, type Layer } from './layers';
+import { aboard, cardOf, foodClass, healthBar, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, woundText, type OtterTab } from './panels';
+import { LAYER_KEYS, LayerSwitch, timesBed, type Layer } from './layers';
 import { skillFacts } from './skills';
 import { known, lockText, researchHtml, showAs } from './research';
 import type { Session } from './session';
@@ -867,7 +867,7 @@ export class Hud {
           return lock === '' ? text : `${text} ${lock}`;
         }
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds } : { more: Math.round(100 * ((cfg.objects[id]?.patientPace ?? 1) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
         return `${text} ${lacksText(board, this.cost(board, id))}`.trim();
@@ -881,12 +881,13 @@ export class Hud {
     const { b, cfg } = board;
     const cards = b.otters.map((o, i) => {
       const step = moodStep(board, o.mood);
-      const share = o.down ? 0 : o.hp / cfg.otter.hp;
+      const { share, color } = healthBar(board, o);
+      const bleeds = o.bleeding > 0;
       const gun = o.outfit === 'gear' || o.armed;
       // Its health shows while it matters: hurt, or in a raid.
-      const hp = share < 1 || b.raid ? `<div class="track hp"><u style="width:${Math.round(share * 100)}%;background:${healthColor(share)}"></u></div>` : '';
-      return `<div class="mate${this.controls.selected === o.id ? ' picked' : ''}${o.down ? ' down' : ''}${step === 0 ? ' worst' : ''}" data-otter="${o.id}" data-ask="mate:${o.id}">
-        ${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, step, o.coat)}<svg class="gun${gun ? ' on' : ''}" viewBox="0 0 20 20">${SIGNS.arm}</svg><b>${escape(t(o.name))}</b>
+      const hp = share < 1 || o.down || b.raid ? `<div class="track hp"><u style="width:${Math.round(share * 100)}%;background:${color}"></u></div>` : '';
+      return `<div class="mate${this.controls.selected === o.id ? ' picked' : ''}${o.down ? ' down' : ''}${bleeds ? ' bleeds' : ''}${step === 0 ? ' worst' : ''}" data-otter="${o.id}" data-ask="mate:${o.id}">
+        ${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, step, o.coat)}<svg class="gun${gun ? ' on' : ''}" viewBox="0 0 20 20">${SIGNS.arm}</svg>${bleeds ? '<svg class="drop" viewBox="0 0 20 20"><path d="M10 1c4 6 6 8.500 6 12a6 6 0 0 1-12 0c0-3.500 2-6 6-12z"/></svg>' : ''}<b>${escape(t(o.name))}</b>
         <div class="track"><u style="width:${Math.round(o.mood)}%;background:${moodColor(board, o.mood)}"></u></div>${hp}</div>`;
     });
     flag(this.crew, 'many', b.otters.length > 6);
@@ -1002,7 +1003,7 @@ export class Hud {
     if (ask === 'heart') return escape(t('about.heart', { hours: of }));
     if (ask === 'mate') {
       const o = b.otters.find((x) => x.id === Number(of));
-      return o ? `<b>${escape(t(o.name))}</b>${escape(doing(session, board, o))}<div class="dim">${escape(`${t('otter.mood')} ${Math.round(o.mood)}`)}</div>` : '';
+      return o ? `<b>${escape(t(o.name))}</b>${escape(doing(session, board, o))}${woundText(o) && !o.down ? `<div class="bad">${escape(woundText(o))}</div>` : ''}<div class="dim">${escape(`${t('otter.mood')} ${Math.round(o.mood)}`)}</div>` : '';
     }
     if (ask === 'held.input' || ask === 'held.tray') return escape(t(ask === 'held.input' ? 'device.input' : 'device.tray', { item: t(`item.${of}`) }));
     const values = { n: of, own: day.crops[of]?.perOtter ?? 0, times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: day.overwork.bed, wake: day.overwork.wake, gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };

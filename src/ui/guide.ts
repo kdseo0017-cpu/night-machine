@@ -43,7 +43,7 @@ export function guideLines(board: Board, built: boolean): { lines: GuideLine[]; 
   const count = (test: (def: NonNullable<(typeof objects)[string]>) => boolean): number => b.objects.filter((o) => objects[o.def] && test(objects[o.def]!)).length;
   const first = [
     line('guide.walls', raided || d.rooms.length > 0),
-    line('guide.beds', count((x) => x.bed && x.patientPace === 0) >= b.otters.length),
+    line('guide.beds', count((x) => x.bed && !x.forPatients) >= b.otters.length),
     line('guide.gear', count((x) => x.gearRack) > 0),
     line('guide.turret', Object.keys(map.mount).length >= 2 && count((x) => x.firingStep) > 0),
     line('guide.food', count((x) => x.device?.column === 'cooking') > 0 && Object.keys(b.crops).length > 0 && Object.keys(b.targets).some((item) => isDish(board, item) && !asksNothing(board, item))),

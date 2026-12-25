@@ -134,6 +134,18 @@ alarm, no monster was in range of a turret without power, and 5 to 31 otter-minu
 
 One game of one person shows what is possible, not what is usual.
 
+## What raids cost the crew
+
+```bash
+node dist/tools/recovery.mjs bots=standard from=1 seeds=3 days=20 out=a.json   # parts can run side by side
+node dist/tools/recovery.mjs sum a.json b.json
+```
+
+Bots play whole games, and every otter is looked at six times an hour of the colony: otters beaten down a raid, otter-hours in
+bed and down, the share of the working hours in which nobody works because somebody lies there (a crew that never recovers),
+and the health at each alarm. `stops=50` presses "Stop bleeding" for the bots at less health than that. Results:
+`docs/OPEN_QUESTIONS.md`, "Build 4: wounds and care".
+
 ## Three people instead of thirty bots
 
 The settings are in `tools/bots/people.ts`. They have not been measured yet, so do not use them for a finding.

@@ -35,7 +35,7 @@ describe('decided numbers of skills', () => {
     expect(S.speed).toEqual([0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.16, 1.32, 1.48, 1.64, 1.8, 1.96, 2.12]);
     expect(S.steps).toEqual([680, 1768, 3536, 5984, 8840, 10880, 12920, 14960, 18360, 22440, 31280, 46240]);
     expect([S.talents.none, S.talents.passion, S.talents.genius]).toEqual([{ pace: 1, most: 6 }, { pace: 2, most: 9 }, { pace: 4, most: 12 }]);
-    expect([S.leastSpeed, S.perHour, S.perShotSecond, S.care, S.shooting]).toEqual([0.1, 100, 16, { carry: 150, feed: 100, perLevel: 0.03 }, { zero: 5, perLevel: 0.02 }]);
+    expect([S.leastSpeed, S.perHour, S.perShotSecond, S.care, S.shooting]).toEqual([0.1, 100, 16, { carry: 150, feed: 100, own: 300, other: 400, perLevel: 0.03 }, { zero: 5, perLevel: 0.02 }]);
     expect(S.steps).toHaveLength(S.speed.length - 1);
   });
 });
