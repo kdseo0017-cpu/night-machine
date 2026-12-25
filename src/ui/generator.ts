@@ -6,14 +6,16 @@ import { amounts, escape, sender } from './bits';
 import { t } from './i18n';
 
 /**
- * One button with the goods it takes, as on the build buttons. While the project is not found out it names it instead;
- * at the highest tier, and while the work is ordered, nothing is here (the plan stands in the panel by itself).
+ * One button and the goods it takes, beside it: a click on their signs tells about them (addendum 34), and a click on the
+ * button must not. While the project is not found out it is named below; at the highest tier, and while the work is
+ * ordered, nothing is here (the plan stands in the panel by itself).
  */
 export function upgradeHtml(board: Board): string {
   const next = nextTier(board);
   const problem = upgradeProblem(board);
   if (!next || (problem && problem !== 'needsResearch')) return '';
   const cost = materials(board.cfg, next.cost);
-  const button = sender({ type: 'generator.upgrade' }, `${escape(t('generator.upgrade'))} <span class="price">${amounts(cost, problem ? [] : shortFor(board, next.cost))}</span>`, false, { off: problem !== null });
-  return `<div class="row do">${button}</div>${problem ? `<div class="dim">${escape(t('about.needs', { project: t(`project.${next.needs}`) }))}</div>` : ''}`;
+  const button = sender({ type: 'generator.upgrade' }, escape(t('generator.upgrade')), false, { off: problem !== null });
+  const price = `<span class="price">${amounts(cost, problem ? [] : shortFor(board, next.cost))}</span>`;
+  return `<div class="row do">${button}${price}</div>${problem ? `<div class="dim">${escape(t('about.needs', { project: t(`project.${next.needs}`) }))}</div>` : ''}`;
 }

@@ -70,7 +70,10 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .good .swatch { margin: 0; }
 /* The sign of a material in a price can be clicked: a little more than what is seen of it. */
 #work em .of { cursor: pointer; padding: 3px 0 3px 3px; margin: -3px 0 -3px -3px; }
-#work em .of:hover .swatch { filter: brightness(1.4); }
+#work em .of:hover .swatch, #info .price .of:hover .swatch { filter: brightness(1.4); }
+#info .price .of { cursor: pointer; }
+#info .row > .price { flex: 0 0 auto; align-self: center; white-space: nowrap; }
+#info .price .short { color: var(--red); }
 
 #left { position: absolute; left: 12px; top: 58px; width: 204px; max-height: calc(100% - 70px); overflow-y: auto; scrollbar-width: none; display: grid; align-content: start; gap: 8px; pointer-events: none !important; }
 #left > * { pointer-events: auto; }

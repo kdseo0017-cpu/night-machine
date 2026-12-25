@@ -12,7 +12,7 @@ import { foodDays } from './food';
 import { signalGain } from './raid';
 import { wreckPrice } from './jobs';
 import { staysDoor } from './placement';
-import { BARE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
+import { BARE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setHour, stageRaid, store, type Bench, raised } from './testHelpers';
 
 const B = battleConfig.battle;
 const S = B.start;
@@ -213,6 +213,7 @@ describe('closing it', () => {
 
   it('two modules that lie open side by side close together', () => {
     const t = begin({ day: { ...B.day, module: { ...B.day.module, wall: '' } } }, { wrecks: [], gaps: [] , modules: [{ x: -9, y: 0, closed: false }, { x: -18, y: 0, closed: false }] });
+    raised(t);
     for (const tile of rim(t)) putBuilding(t, 'wall', (tile % width(t)) - t.b.deck.x, Math.floor(tile / width(t)) - t.b.deck.y);
     t.step();
     expect(t.b.joined.map((m) => m.closed)).toEqual([true, true]);
