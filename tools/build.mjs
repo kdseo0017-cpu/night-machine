@@ -3,6 +3,7 @@
 //   node tools/build.mjs game     -> dist/night-machine.html (one self-contained file)
 //   node tools/build.mjs light    -> dist/night-machine-light.html (the same game, starting in the light picture)
 //   node tools/build.mjs tools    -> dist/tools/<name>.mjs for every tools/<name>.ts CLI
+//   node tools/build.mjs bench [name.html]  -> dist/look-bench.html (the game with readable names, for tools/look-bench.mjs)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
@@ -15,14 +16,14 @@ const target = process.argv[2] ?? 'all';
 mkdirSync(join(root, 'dist'), { recursive: true });
 
 /** One self-contained page: script, style and baked pictures go into the html. */
-async function buildPage({ entry, page, css = '', out, plugins = [], quality = '' }) {
+async function buildPage({ entry, page, css = '', out, plugins = [], quality = '', minify = true }) {
   const js = await build({
     entryPoints: [entry],
     bundle: true,
     format: 'iife',
     platform: 'browser',
     target: 'es2022',
-    minify: true,
+    minify,
     write: false,
     legalComments: 'eof', // the licence line of three.js stays in the page
     plugins,
@@ -83,6 +84,7 @@ async function buildTools() {
 
 if (target === 'game') await buildGame();
 else if (target === 'light') await buildGame({ out: 'night-machine-light.html', quality: 'light' });
+else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false });
 else if (target === 'range') await buildRange();
 else if (target === 'all') {
   if (existsSync(join(root, 'src', 'ui', 'main.ts'))) await buildGame();
