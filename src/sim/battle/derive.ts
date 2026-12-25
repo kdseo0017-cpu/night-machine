@@ -24,12 +24,6 @@ export interface OuterPlace {
   fan: TileIndex[];
 }
 
-/** Walking costs from one tile, and the tiles among them from which a wall is struck or pushed at, the nearest first. */
-export interface Around {
-  cost: ReadonlyMap<TileIndex, number>;
-  places: readonly TileIndex[];
-}
-
 export interface BattleDerived {
   /** The world's seed: the ground comes from it. */
   seed: number;
@@ -82,8 +76,8 @@ export interface BattleDerived {
   outerPlaces: OuterPlace[];
   placesAt: Map<TileIndex, OuterPlace[]>;
   fansAt: Map<TileIndex, OuterPlace[]>;
-  /** The ways over outside ground around the tiles where monsters looked for a weak spot (monsters.ts), until that ground changes. */
-  around: Map<TileIndex, Around>;
+  /** Walking costs on the ground around places that monsters have drawn (gate.ts), until that ground changes. */
+  around: Map<TileIndex, ReadonlyMap<TileIndex, number>>;
   /** Id of the monster standing on (or having reserved) a tile, or -1. */
   standing: Int32Array;
   stood: TileIndex[];
@@ -137,28 +131,32 @@ export function modulesOf(b: Modules): Joined[] {
   return [{ x: b.deck.x, y: b.deck.y, closed: true }, ...b.joined];
 }
 
-function covered(modules: readonly Joined[], size: number, x: number, y: number): boolean {
-  return modules.some((m) => x >= m.x && y >= m.y && x < m.x + size && y < m.y + size);
+/** Does a module lie there, or one that is closed, as the first one always is? Asked so often that no list is made of them. */
+function covered({ deck, joined }: Modules, closed: boolean, x: number, y: number): boolean {
+  const { size } = deck;
+  if (x >= deck.x && y >= deck.y && x < deck.x + size && y < deck.y + size) return true;
+  for (const m of joined) if ((m.closed || !closed) && x >= m.x && y >= m.y && x < m.x + size && y < m.y + size) return true;
+  return false;
 }
 
-function onRim(b: Modules, modules: readonly Joined[], width: number, tile: TileIndex): boolean {
+function onRim(b: Modules, closed: boolean, width: number, tile: TileIndex): boolean {
   const x = tile % width;
   const y = Math.floor(tile / width);
-  return covered(modules, b.deck.size, x, y) && FOUR.some(([dx, dy]) => !covered(modules, b.deck.size, x + dx, y + dy));
+  return covered(b, closed, x, y) && !(covered(b, closed, x + 1, y) && covered(b, closed, x - 1, y) && covered(b, closed, x, y + 1) && covered(b, closed, x, y - 1));
 }
 
 export function onDeck(b: Modules, width: number, tile: TileIndex): boolean {
-  return covered(modulesOf(b), b.deck.size, tile % width, Math.floor(tile / width));
+  return covered(b, false, tile % width, Math.floor(tile / width));
 }
 
 /** Is the tile in the part that has a hull? The first module always has one, however broken; others lie open until walls and doors have closed them. */
 export function isInside(b: Modules, width: number, tile: TileIndex): boolean {
-  return covered(modulesOf(b).filter((m) => m.closed), b.deck.size, tile % width, Math.floor(tile / width));
+  return covered(b, true, tile % width, Math.floor(tile / width));
 }
 
 /** Is the tile on the rim of the whole deck? */
 export function isEdgeTile(b: Modules, width: number, tile: TileIndex): boolean {
-  return onRim(b, modulesOf(b), width, tile);
+  return onRim(b, false, width, tile);
 }
 
 /** Modules beyond those a run starts with: only they burn more, and call more raids [director 2026-12-23]. */
@@ -222,7 +220,7 @@ export function footprint(def: DeckObjectDef, tile: TileIndex, turned: boolean, 
 
 /** Is the tile part of the hull: on the rim of the closed part, where the outer walls stand? */
 export function isOuterTile(b: Modules, width: number, tile: TileIndex): boolean {
-  return onRim(b, modulesOf(b).filter((m) => m.closed), width, tile);
+  return onRim(b, true, width, tile);
 }
 
 export const FOUR: readonly (readonly [number, number])[] = [
@@ -293,7 +291,6 @@ function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
   d.shape = shapeOf(b);
   d.box = boxOf(b);
   const all = modulesOf(b);
-  const closed = all.filter((m) => m.closed);
   const { width } = d;
   for (const m of all) {
     for (let y = m.y; y < m.y + b.deck.size; y++) {
@@ -303,8 +300,8 @@ function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
         d.land[t] = 0;
         d.inside[t] = m.closed ? 1 : 0;
         if (m.closed) d.outWalk[t] = 0;
-        d.outer[t] = onRim(b, closed, width, t) ? 1 : 0;
-        d.edge[t] = onRim(b, all, width, t) ? 1 : 0;
+        d.outer[t] = onRim(b, true, width, t) ? 1 : 0;
+        d.edge[t] = onRim(b, false, width, t) ? 1 : 0;
       }
     }
   }
@@ -555,20 +552,6 @@ export function occupy(d: BattleDerived, tile: TileIndex, id: number): void {
   d.stood.push(tile);
 }
 
-/** Outside ground around a tile, no further than walking cost `within`: always asked for with the same one. */
-export function around(d: BattleDerived, tile: TileIndex, within: number): Around {
-  let known = d.around.get(tile);
-  if (!known) {
-    const f = d.scratch;
-    computeField(f, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: [tile], needs: null, upTo: within });
-    const cost = new Map(f.touched.filter((t) => f.settled[t] === f.version && (f.cost[t] as number) <= within).map((t) => [t, f.cost[t] as number]));
-    const places = [...cost.keys()].filter((t) => d.placesAt.has(t) || d.fansAt.has(t));
-    known = { cost, places: places.sort((a, b) => (cost.get(a) as number) - (cost.get(b) as number) || a - b) };
-    d.around.set(tile, known);
-  }
-  return known;
-}
-
 /** Walking cost from the tiles outside to the edge of the machine, for all from which it is `upTo` at most. */
 export function hullField(d: BattleDerived, upTo: number): FlowField {
   if (!d.hull || d.hullTo < upTo) {
@@ -577,6 +560,18 @@ export function hullField(d: BattleDerived, upTo: number): FlowField {
     computeField(d.hull, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: d.outerPlaces.map((p) => p.tile), needs: null, upTo });
   }
   return d.hull;
+}
+
+/** Walking costs to a tile over outside ground, no further than `upTo`: always asked for with the same one. */
+export function around(d: BattleDerived, tile: TileIndex, upTo: number): ReadonlyMap<TileIndex, number> {
+  let known = d.around.get(tile);
+  if (!known) {
+    const f = d.scratch;
+    computeField(f, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: [tile], needs: null, upTo });
+    known = new Map(f.touched.filter((t) => f.settled[t] === f.version && (f.cost[t] as number) <= upTo).map((t) => [t, f.cost[t] as number]));
+    d.around.set(tile, known);
+  }
+  return known;
 }
 
 /** Does someone on `viewer` see `target`? Remembers the answer until walls or furniture change. */

@@ -2,22 +2,26 @@
  * Turrets, the otters' guns and mortar shells.
  *
  * Line fire needs the shooter's own line of sight and takes the nearest monster in range. Arc fire takes what
- * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine. A flame burns at
+ * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine. Whom the player has
+ * sent a turret to goes before all that (byHand.ts). A flame burns at
  * the nearest monster in range and heats all it sees in a cone around it (heat.ts); it touches nothing else, and rests
  * after some seconds.
  */
 import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
-import { at, monsterDef, record, standingOtters, ticks, type Battle, type Board } from './battle';
-import { eyes, modulesOf, seen } from './derive';
+import { at, monsterDef, record, ticks, type Battle, type Board } from './battle';
+import { aimedAt, forgetFar } from './byHand';
+import { modulesOf, seen } from './derive';
 import { getsThrough, shellNow, warm } from './heat';
 import { removeMonster } from './monsters';
 import { onGround } from './travel';
 import { givePower, readPower, turretDraw, worthOf, type PowerClaim } from './power';
 import { moodStep, remember, shareMood } from './needs';
 import { evenChance, hitBonus, learn } from './skills';
+import { allEyes, otterEyes } from './eyes';
 import type { Monster, Otter, RaidRecord } from './types';
+import { injuryOf } from './wounds';
 
 function squared(ax: number, ay: number, bx: number, by: number): number {
   return (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
@@ -70,18 +74,36 @@ export function shellForce(weapon: WeaponDef, spot: { x: number; y: number }, m:
   return m.x === spot.x && m.y === spot.y ? weapon.penetration : weapon.splinters;
 }
 
-/** Every monster that a flame turret on `tile` sees in the cone around its target, within its range. */
-function inCone(g: Board, weapon: WeaponDef, tile: TileIndex, target: Monster): Monster[] {
+/** Whether a flame turret on `tile` that burns at `target` reaches a place, and sees it: in the cone around the target, within its range. */
+function cone(g: Board, weapon: WeaponDef, tile: TileIndex, target: { x: number; y: number }): (p: { x: number; y: number }) => boolean {
   const x = tile % g.d.width;
   const y = Math.floor(tile / g.d.width);
   const [aimX, aimY] = [target.x - x, target.y - y];
   const aim2 = aimX * aimX + aimY * aimY;
-  return g.b.monsters.filter((m) => {
-    const [dx, dy] = [m.x - x, m.y - y];
+  return (p) => {
+    const [dx, dy] = [p.x - x, p.y - y];
     const d2 = dx * dx + dy * dy;
     const dot = dx * aimX + dy * aimY;
-    return d2 <= weapon.range * weapon.range && dot > 0 && dot * dot >= weapon.coneCosSquared * d2 * aim2 && seen(g.d, tile, at(g, m));
-  });
+    return d2 <= weapon.range * weapon.range && dot > 0 && dot * dot >= weapon.coneCosSquared * d2 * aim2 && seen(g.d, tile, p.y * g.d.width + p.x);
+  };
+}
+
+/** Every monster that a flame turret on `tile` sees in the cone around its target, within its range. */
+function inCone(g: Board, weapon: WeaponDef, tile: TileIndex, target: Monster): Monster[] {
+  return g.b.monsters.filter(cone(g, weapon, tile, target));
+}
+
+/** The ground that a flame turret on `tile` heats while it burns at `target`: what the screen shows. */
+export function coneTiles(g: Board, weapon: WeaponDef, tile: TileIndex, target: { x: number; y: number }): TileIndex[] {
+  const { width, height, ground } = g.d;
+  const reaches = cone(g, weapon, tile, target);
+  const reach = Math.floor(weapon.range);
+  const [cx, cy] = [tile % width, Math.floor(tile / width)];
+  const out: TileIndex[] = [];
+  for (let y = Math.max(0, cy - reach); y <= Math.min(height - 1, cy + reach); y++) {
+    for (let x = Math.max(0, cx - reach); x <= Math.min(width - 1, cx + reach); x++) if (ground[y * width + x] === 1 && reaches({ x, y })) out.push(y * width + x);
+  }
+  return out;
 }
 
 /** Has a flame turret burned as long as it may in one go? Then it rests until `coolDown` forgets its fire. */
@@ -125,19 +147,6 @@ function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: 
   g.ctx.emit({ type: 'shot', weapon: id, shooter, fromX: x, fromY: y, target: target.id, x: target.x, y: target.y, hit });
   if (hit) strike(g, target, id, weapon, weapon.penetration);
   return hit;
-}
-
-/** Tiles from which the machine's side sees: every working turret and every otter on its feet. */
-export function allEyes(g: Board): TileIndex[] {
-  const out = new Set<TileIndex>();
-  for (const key of Object.keys(g.map.mount)) if (!g.map.mount[key]?.wrecked) out.add(Number(key));
-  for (const o of standingOtters(g.b)) for (const t of otterEyes(g, o)) out.add(t);
-  return [...out];
-}
-
-/** An otter looks over the outer walls only while it stands on the step, not while it walks across. */
-function otterEyes(g: Board, o: Otter): TileIndex[] {
-  return o.cost > 0 ? [at(g, o)] : eyes(g.d, g.b, g.cfg, at(g, o));
 }
 
 /** The monsters any turret or otter sees. */
@@ -185,6 +194,16 @@ function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number, targets: r
   return best;
 }
 
+/** The ground that a shell sweeps which lands on `spot`: what the screen shows. */
+export function blastTiles(g: Board, weapon: WeaponDef, spot: { x: number; y: number }): TileIndex[] {
+  const { width, height, ground } = g.d;
+  const out: TileIndex[] = [];
+  for (let y = Math.max(0, spot.y - weapon.blast); y <= Math.min(height - 1, spot.y + weapon.blast); y++) {
+    for (let x = Math.max(0, spot.x - weapon.blast); x <= Math.min(width - 1, spot.x + weapon.blast); x++) if (ground[y * width + x] === 1) out.push(y * width + x);
+  }
+  return out;
+}
+
 function inBlast(weapon: WeaponDef, at: { x: number; y: number }, m: Monster): boolean {
   return Math.abs(m.x - at.x) <= weapon.blast && Math.abs(m.y - at.y) <= weapon.blast;
 }
@@ -225,13 +244,16 @@ function toWalls(g: Board, x: number, y: number): number {
 export function runTurrets(g: Battle): void {
   const { b, cfg, ctx, map } = g;
   coolDown(g);
+  forgetFar(g);
   if (!b.leverDown || b.monsters.length === 0 || b.travel.phase !== 'anchored') return;
   let common: Monster[] | null = null;
-  /** The nearest monster it sees, or for a mortar the tile it aims at. */
+  /** The monster it was sent to if it sees it, else the nearest one it sees; for a mortar the tile where that one stands, or the one it finds best. */
   const look = (weapon: WeaponDef, tile: TileIndex): Monster | { x: number; y: number } | null => {
     const x = tile % g.d.width;
     const y = Math.floor(tile / g.d.width);
-    return weapon.fire === 'arc' ? aimShell(g, weapon, x, y, (common ??= spotted(g))) : nearestTarget(g, x, y, weapon, [tile]);
+    const sent = aimedAt(g, tile);
+    if (weapon.fire === 'arc') return sent ? { x: sent.x, y: sent.y } : aimShell(g, weapon, x, y, (common ??= spotted(g)));
+    return sent ?? nearestTarget(g, x, y, weapon, [tile]);
   };
 
   /** How urgent it is that a turret hits this: how near to the walls it is, and what the power does there. */
@@ -315,8 +337,9 @@ export function fireOtterGun(g: Battle, o: Otter): void {
   const target = nearestTarget(g, o.x, o.y, weapon, otterEyes(g, o));
   if (!target) return;
   const { fireRate, hit } = moodStep(g, o);
-  o.reload = Math.max(1, ticks(g.config, weapon.shotSeconds / fireRate));
-  const chance = evenChance(hitChance(g, weapon, target, hitBonus(g, o) + hit), o.misses);
+  const injury = injuryOf(g, o);
+  o.reload = Math.max(1, ticks(g.config, weapon.shotSeconds / (fireRate * (injury?.fireRate ?? 1))));
+  const chance = evenChance(hitChance(g, weapon, target, hitBonus(g, o) + hit + (injury?.hit ?? 0)), o.misses);
   o.misses = fireLine(g, id, weapon, o.id, o.x, o.y, target, chance) ? 0 : o.misses + 1;
   // Learnt from the shot, whether it hits or not, and by the gun's own rate, whatever the mood.
   learn(g, o, 'shooting', g.cfg.skills.perShotSecond * weapon.shotSeconds);

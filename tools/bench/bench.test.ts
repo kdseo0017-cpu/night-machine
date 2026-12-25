@@ -48,18 +48,6 @@ describe('the arena', () => {
     expect(spotsFor([[0, 0]], 4, 'corners', () => false).map(String).sort()).toEqual(['0,0', '0,8', '8,0', '8,8']);
   });
 
-  it('raises walls one by one: a stretch, every so many, or the tiles that are named', () => {
-    const [low, high] = battle.walls.steps;
-    const better = (set: Partial<Setup>): string[] => layoutFrom({ ...PLAIN, ...set }).base.filter((x) => x.def === high!.wall || x.def === high!.door).map((x) => `${x.x},${x.y}`);
-    const around = ringOf([[0, 0]]).map((t) => `${t.x},${t.y}`);
-    expect(better({})).toEqual([]);
-    expect(better({ raised: 0.25 })).toEqual(around.slice(0, around.length / 4));
-    expect(better({ raised: 1 })).toEqual(around);
-    expect(better({ raisedEvery: 2 })).toEqual(around.filter((_, i) => i % 2 === 0));
-    expect(better({ raised: [[4, 0], [0, 3]] }).sort()).toEqual(['0,3', '4,0']);
-    expect(layoutFrom({ ...PLAIN, raised: [[4, 0]], doors: [[4, 0]] }).base.map((x) => x.def).sort()).toEqual([high!.door, ...Array<string>(around.length - 1).fill(low!.wall)].sort());
-  });
-
   it('puts up a base that keeps every rule of the game', () => {
     for (const set of [{}, { modules: 2, turrets: { turret: 6, flame: 2, mortar: 1 }, walls: 2 }, { modules: 4, tier: 2, walls: { north: 3 }, otters: { ...PLAIN.otters, arms: 'rack' } }, { modules: 3, doors: 2, tier: 2 }] as Partial<Setup>[]) {
       const layout = layoutFrom({ ...PLAIN, ...set });

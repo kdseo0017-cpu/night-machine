@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
 import { atHand } from '../sim/battle/goods';
-import { turretDraw } from '../sim/battle/power';
+import { atOnce, turretDraw } from '../sim/battle/power';
+import { atOnceHtml } from './heart';
 import { placeBuilding } from '../sim/map/edit';
 import type { Otter } from '../sim/battle/types';
 import { Controls } from './controls';
@@ -11,7 +12,7 @@ import { DIMMEST } from './lamps';
 import { Notes } from './notes';
 import { aboard, faceOf } from './panels';
 import { Session } from './session';
-import { doing } from './words';
+import { doing } from './otterCard';
 import './testHouse';
 
 const B = battleConfig.battle;
@@ -147,11 +148,11 @@ describe('words', () => {
     setLang('en');
   });
 
-  it('say at the cap of modules that the generator has to be upgraded', () => {
+  it('say at the cap of modules that the generator has to be raised', () => {
     setLang('en');
-    expect(t('reason.tier')).toMatch(/upgraded/);
+    expect(t('reason.tier')).toMatch(/raised/);
     setLang('ko');
-    expect(t('reason.tier')).toContain('업그레이드');
+    expect(t('reason.tier')).toContain('올려야');
     setLang('en');
   });
 });
@@ -216,6 +217,16 @@ describe('the power bar while a turret is in hand', () => {
     controls.endStroke();
     expect(over(wall)).toBeNull();
     expect(over(next)!.standby).toBe(before.standby + turretDraw(session.sim.config, B.power.block).standby);
+  });
+
+  it('tells how many can fire at once, without the one in hand and with it, planned ones counted', () => {
+    const { b, session, over } = holding();
+    const { config } = session.sim;
+    const g = over(wall)!;
+    const { [String(g.tile)]: _, ...others } = g.mounts;
+    expect(g.atOnce).toEqual([atOnce(config, g.output, others).can, atOnce(config, g.output, g.mounts).can]);
+    expect(b.jobs).toEqual([]);
+    expect([atOnceHtml([4, 3]).includes('class="bad"'), atOnceHtml([4, 4]).includes('class="bad"')]).toEqual([true, false]);
   });
 
   it('is not shown where no turret can stand', () => {

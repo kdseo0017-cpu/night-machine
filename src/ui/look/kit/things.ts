@@ -381,6 +381,7 @@ export const otter: KitThing = {
     w.who = who;
     // The colour that the lists of the game give this otter.
     w.scarf = s.scarf;
+    w.coat = s.coat;
     w.seed = s.seed * APART;
     w.act = s.motion;
     w.prev = s.before;
@@ -388,6 +389,7 @@ export const otter: KitThing = {
     w.mix = s.mix;
     w.step = s.walked;
     w.outfit = s.geared ? 'combat' : 'work';
+    w.bandaged = s.bandaged;
     w.launcher = s.launcher;
     w.k = s.done;
     // The kick of the rifle, or how long ago it was struck.

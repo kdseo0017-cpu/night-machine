@@ -11,7 +11,7 @@ npm run arena -- day10 "turrets=turret:8|turret:6,flame:2" "monsters=shard:30|sh
 npm run arena -- plan.json out=result.json               # the same from a file
 ```
 
-The first word is a preset (`day5`, `day10`, `day15`, `day25`; `door` and `bait` for what draws monsters) or a file
+The first word is a preset (`day5`, `day10`, `day15`, `day25`) or a file
 `{ "base": "day10", "set": { "tier": 2 }, "axes": { "turrets": [{ "turret": 8 }, { "flame": 7 }] }, "seeds": 100 }`.
 `path=value` changes the base, `path=a|b|c` makes an axis of a sweep (four at most). One core stays free unless `workers=` says
 otherwise.
@@ -20,7 +20,6 @@ otherwise.
 |---|---|
 | `modules`, `tier` | 1 to 4 closed modules; tier of the generator |
 | `walls`, `doors`, `inner` | step 1 to 3 for all sides, or `walls.north=2`; doors in the hull; walls between modules |
-| `raised`, `raisedEvery` | walls raised one by one, a step above `walls`: a share of the hull in one stretch (`0.25`), or exact tiles in a file; every second or third tile (`2`, `3`) |
 | `turrets`, `place` | `turret:6,mortar:1,flame:2`, spread `even`ly or `corners` first; or exact tiles in a file |
 | `furniture` | `typical` (what the bots have in their first two modules) or `none`; or a list in a file |
 | `steps`, `otters` | firing steps; `otters.count`, `otters.arms` (`steps`, `rack`, `none`), `otters.shooting`, `otters.mood` |
@@ -134,6 +133,18 @@ A weak side: 30 of 36 hours of the shift idle in the dark, and a smelter only on
 alarm, no monster was in range of a turret without power, and 5 to 31 otter-minutes of game time were worked until then.
 
 One game of one person shows what is possible, not what is usual.
+
+## What raids cost the crew
+
+```bash
+node dist/tools/recovery.mjs bots=standard from=1 seeds=3 days=20 out=a.json   # parts can run side by side
+node dist/tools/recovery.mjs sum a.json b.json
+```
+
+Bots play whole games, and every otter is looked at six times an hour of the colony: otters beaten down a raid, otter-hours in
+bed and down, the share of the working hours in which nobody works because somebody lies there (a crew that never recovers),
+and the health at each alarm. `stops=50` presses "Stop bleeding" for the bots at less health than that. Results:
+`docs/OPEN_QUESTIONS.md`, "Build 4: wounds and care".
 
 ## Three people instead of thirty bots
 

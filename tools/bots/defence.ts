@@ -110,7 +110,7 @@ function shocks(world: World, config: GameConfig, read: () => ReturnType<typeof 
     const target = b.targets[charge];
     const amount = perGear * b.otters.length;
     const needs = config.battle.objects.workbench?.device?.recipes?.[charge]?.needs ?? '';
-    return world.clock.tick % 30 === 15 && target && target.amount !== amount && b.research.done.includes(needs) ? { type: 'target.set', item: charge, amount, noLimit: false } : null;
+    return world.clock.tick % 30 === 15 && target && target.amount !== amount && b.research.done.includes(needs) ? { type: 'target.set', item: charge, way: 'stock', amount } : null;
   }
   if (b.monsters.length < CROWD || !b.otters.some((o) => o.charge !== '')) return null;
   const g = read();

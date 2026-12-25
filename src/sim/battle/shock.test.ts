@@ -295,9 +295,9 @@ describe('charges', () => {
     t.run(t.seconds(60));
     expect(have(t, S.charge)).toBe(0);
     t.b.research.done = [];
-    expect([isOpen(board(t), S.charge), t.reason({ type: 'target.set', item: S.charge, amount: 1, noLimit: false })]).toEqual([false, 'needsResearch']);
+    expect([isOpen(board(t), S.charge), t.reason({ type: 'target.set', item: S.charge, way: 'stock', amount: 1 })]).toEqual([false, 'needsResearch']);
     t.b.research.done = [needs!];
-    t.step({ type: 'target.set', item: S.charge, amount: 1, noLimit: false });
+    t.step({ type: 'target.set', item: S.charge, way: 'stock', amount: 1 });
     t.until(() => kept(t) === 1, t.seconds(300));
     expect(t.b.used.chemfuel).toBe(takes.chemfuel);
   });

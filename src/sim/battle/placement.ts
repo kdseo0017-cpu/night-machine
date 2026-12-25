@@ -5,11 +5,11 @@
 import type { PathMode, TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
-import { allEyes } from './guns';
 import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, isOuterTile, landAt, objectDef, outerNeighbours, seen } from './derive';
 import { isRaise, raisedTo, raiseProblem, sameKind } from './raise';
 import { isOpen } from './research';
 import { beforeHull, hangProblem, hangsOn, hungBefore, isHung } from './rig';
+import { allEyes } from './eyes';
 import type { DeckObject, Goods, Job, Otter } from './types';
 import { allAfter, allBefore, goes, mountLeaves, objectLeaves, raisedAnyway, waitsFor, waitsInVain, wallToCome } from './waiting';
 import { covers, walkBox } from './ways';

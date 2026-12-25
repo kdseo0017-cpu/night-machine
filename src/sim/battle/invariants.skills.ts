@@ -1,5 +1,5 @@
 /** What must always hold for skills and food (docs/design/power-research-craft-skills.md, 10; docs/design/otters-day.md). */
-import { SKILLS, type GameConfig, type Skill } from '../../config';
+import { JOBS, SKILLS, type GameConfig, type Skill } from '../../config';
 import type { World } from '../../core/types';
 import type { GameEvent } from '../types';
 import { counting, type Board } from './battle';
@@ -16,31 +16,39 @@ export interface SkillMark {
   /** Levels of each otter in the order of the skills, and its misses in a row, by id. */
   levels: Record<string, number[]>;
   misses: Record<string, number>;
+  /** Its trade, '' = none: another one means that another otter was chosen for its place. */
+  trades: Record<string, string>;
 }
 
 export function markSkills(b: BattleState): SkillMark {
   return {
     levels: Object.fromEntries(b.otters.map((o) => [String(o.id), SKILLS.map((s) => o.skills[s].level)])),
     misses: Object.fromEntries(b.otters.map((o) => [String(o.id), o.misses])),
+    trades: Object.fromEntries(b.otters.map((o) => [String(o.id), o.trade ?? ''])),
   };
 }
 
-/** Levels are whole and within the table, experience is whole and below the next step, misses are counted. */
+/** No two drawn otters have one name, levels are whole and no higher than the talent allows, experience is whole and below the next step, misses are counted. */
 export function checkSkills(world: World, config: GameConfig): string[] {
   const b = world.state.battle;
   if (!b) return [];
   const { speed, steps, talents, talent } = config.battle.skills;
   const unit = config.battle.time.hourSeconds * config.tickRate;
-  const most = talents[talent]?.most ?? 0;
   const out: string[] = [];
   const whole = (n: number): boolean => Number.isInteger(n) && n >= 0;
   for (const o of b.otters) {
     for (const s of SKILLS) {
       const { level, xp } = o.skills[s];
+      const has = o.talents?.[s] ?? talent;
+      const most = talents[has]?.most ?? 0;
+      if (!talents[has]) out.push(`otter ${o.id} has the unknown talent ${has} in ${s}`);
+      if (o.talents && level > most) out.push(`otter ${o.id} has level ${level} of ${most} in ${s}`);
       if (!whole(level) || level >= speed.length) out.push(`otter ${o.id} has level ${level} in ${s}`);
       const step = (steps[Math.min(level, most - 1)] ?? 0) * unit;
       if (!whole(xp) || (level >= most ? xp > step : xp >= step)) out.push(`otter ${o.id} has ${xp} of ${step} to its next level in ${s}`);
     }
+    if (o.trade !== undefined && !(Object.hasOwn(JOBS, o.trade) && whole(o.age ?? -1) && o.talents)) out.push(`otter ${o.id} is a ${o.trade} of ${o.age}`);
+    if (o.coat && b.otters.some((x) => x.id < o.id && x.name === o.name)) out.push(`otter ${o.id} is another ${o.name}`);
     if (!whole(o.misses)) out.push(`otter ${o.id} has missed ${o.misses} times`);
   }
   return out;
@@ -50,7 +58,7 @@ export function checkSkills(world: World, config: GameConfig): string[] {
 export function checkHospital(world: World, config: GameConfig): string[] {
   const b = world.state.battle;
   if (!b) return [];
-  const hospital = new Set(b.objects.filter((x) => objectDef(config.battle, x).patientPace > 0).map((x) => x.id));
+  const hospital = new Set(b.objects.filter((x) => objectDef(config.battle, x).forPatients).map((x) => x.id));
   return b.otters.flatMap((o) => [
     ...(hospital.has(o.bed) && !o.care && !o.down && o.activity !== 'cure' ? [`otter ${o.id} is fit and in hospital bed ${o.bed}`] : []),
     ...(Number.isInteger(o.nursed) && o.nursed >= 0 && o.nursed < config.battle.skills.speed.length ? [] : [`otter ${o.id} was nursed at level ${o.nursed}`]),
@@ -122,8 +130,9 @@ export function checkSkillStep(before: SkillMark, events: readonly GameEvent[], 
     const id = String(o.id);
     const levels = before.levels[id];
     if (!levels) continue;
+    if ((o.trade ?? '') !== before.trades[id] && world.clock.tick > 1) out.push(`otter ${id} was a ${before.trades[id] || 'nobody'} and is a ${o.trade ?? 'nobody'}`);
     SKILLS.forEach((s: Skill, i) => {
-      if (o.skills[s].level < (levels[i] as number)) out.push(`otter ${id} fell from ${levels[i]} to ${o.skills[s].level} in ${s}`);
+      if ((o.trade ?? '') === before.trades[id] && o.skills[s].level < (levels[i] as number)) out.push(`otter ${id} fell from ${levels[i]} to ${o.skills[s].level} in ${s}`);
     });
     let misses = before.misses[id] ?? 0;
     for (const e of events) if (e.type === 'shot' && e.shooter === o.id && e.weapon === config.battle.otter.weapon) misses = e.hit ? 0 : misses + 1;

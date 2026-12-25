@@ -18,7 +18,7 @@ import { isOpen } from './research';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import { isStoker } from './pastime';
-import { dueOf, turnsOf, type Turns } from './turns';
+import { awaited, dueOf, turnsOf, type Turns } from './turns';
 import { awaitsFuel } from './travel';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
 import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
@@ -174,11 +174,17 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string, in
   const wish = Math.max(input.per, all) - has;
   const plans = !def.dishes && turnsOf(g).products.includes(makes);
   // Out of another tray it takes only what a plan waits for and nobody works with there.
-  const trip = fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, (from) => def.dishes || ((plans || !inTray(g, from, input.item)) && !samePlace(from, place)), plans);
+  const may = (from: Place): boolean => def.dishes || ((plans || !inTray(g, from, input.item)) && !samePlace(from, place));
+  const find = (from: (x: Place) => boolean): Trip | null => fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, from, plans);
+  const trip = find(may);
   // Fuel is fetched in loads, here as for the generator: nobody runs for each piece the rig pumps up. What a recipe takes of
   // it besides is only fetched when there is enough for a whole piece, wherever it lies.
   const { fuel, volume } = g.cfg.items[input.item] ?? { fuel: 0, volume: 0 };
-  return trip && fuel > 0 && def.takes?.item === input.item && trip.haul.amount < wish && trip.haul.amount * volume < g.cfg.goods.lotVolume ? null : trip;
+  const enough = (amount: number): boolean => amount >= wish || amount * volume >= g.cfg.goods.lotVolume;
+  if (!trip || fuel === 0 || def.takes?.item !== input.item || enough(trip.haul.amount)) return trip;
+  // The nearest heap is too small: a load may lie further away.
+  const whole = find((from) => may(from) && enough(available(g, from, input.item)));
+  return whole && enough(whole.haul.amount) ? whole : null;
 }
 
 /** Can the next piece be made with what lies in the device and what can be reached? */
@@ -453,7 +459,8 @@ function growing({ g, o, reach, stand }: Look): Take | null {
 /**
  * The place at a device of a column: a free one first, then one held by an otter that only helps out there. Between
  * devices that make different goods the one whose stock is furthest below its target comes first, or a smelter that
- * always has ore would keep everybody from the workbench beside it; then the nearest.
+ * always has ore would keep everybody from the workbench beside it, and one that can make what a plan waits for before
+ * them; then the nearest.
  */
 function atDevice(column: Column, only?: number): (look: Look) => Take | null {
   return ({ g, o, mark, reach, stand }) => {
@@ -468,7 +475,9 @@ function atDevice(column: Column, only?: number): (look: Look) => Take | null {
       const spot = closest(reach, sides, (t) => stand(t) || (sitter?.post === t && !closingTiles(g).has(t)));
       if (!spot) continue;
       const { item } = nextPiece(g, device);
-      const score = [sitter ? 1 : 0, def.dishes || def.researches ? 0 : shareOf(g, item), spot.cost, device.tile];
+      // What a plan waits for counts even while another piece is begun: whoever finishes that goes on with it.
+      const pressing = def.picks && def.makes.some((x) => awaited(g, x) > 0);
+      const score = [sitter ? 1 : 0, def.dishes || def.researches || pressing ? 0 : shareOf(g, item), spot.cost, device.tile];
       // What lies behind a locked door makes no work: the otter goes on to its other columns.
       if ((!best || before(score, best.score)) && fedWithin(g, reach, device, item)) best = { score, device, tile: spot.tile, sitter };
     }

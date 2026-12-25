@@ -295,6 +295,12 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
   *A stove without a target rests, and says so like any machine that has nothing to make. The start on the last day comes with a kitchen at work: its target for simple meals is 6 [Claude, for testing].*
 
   *Build 2 (director, 2026-12-22, addendum 10): meals follow the common rule for stock targets. Each product has one target for the whole base; work stops at it and starts again below 80% of it, or at once when it is raised above the stock; a "no limit" switch stands beside the number. The number runs from 0 to 99 [Claude, for testing]. The old limit of 30 and the one-by-one refill are gone.*
+  *Changed 2026-12-25 (director, addenda 37 and 39): what a machine makes is ordered in one of three ways, for every product, one order per product for the whole base:*
+  - *So many: that many more are made, whatever lies aboard. The number goes down by one with every finished piece, and at 0 the machine rests.*
+  - *Until there are so many: the stock target above, with its restart line.*
+  - *Without end: it takes the place of the "no limit" switch.*
+
+  *Each way keeps its own number. Changing the way or the number lets a piece that is begun be finished. What a plan waits for is made without any order and is never taken off one. Turrets, mortars, flame turrets and components are ordered by so many, at 0 when a game begins; steel, refined fuel and meals until there are so many, with the numbers they had [Claude's reading of the director's words]. Whatever the document calls a target below stands for all three.*
 
 12.11 Dishes are looked at in the order fine → simple. The first one whose count (racks, floor, hands and dishes in work) is wanted by its target (12.10) and whose ingredients are all there is made. Lowering a target does not stop a dish in work. (old)
 
