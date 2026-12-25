@@ -119,8 +119,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info .row { gap: 5px; }
 #info .row button { padding: 5px 4px; }
 #info .row.do { margin-top: 3px; padding-top: 8px; border-top: 1px solid var(--line); }
-.accepts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-.accepts button { text-align: left; padding: 3px 7px; }
+.accepts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.accepts button { text-align: left; padding: 3px 7px; white-space: normal; }
 /* Six rows of them have to fit into a low window. */
 @media (max-height: 760px) { .accepts { gap: 1px 5px; } .accepts button { min-height: 0; padding: 0 7px; } }
 .accepts .tick { display: inline-block; width: 13px; font-style: normal; color: var(--orange); }
@@ -154,6 +154,8 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 #work { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 7px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 #work button { width: 78px; height: 78px; padding: 5px 2px 4px; display: grid; grid-template-rows: 36px 1fr auto; justify-items: center; align-items: center; font-size: 12px; line-height: 1.15; }
 #work button canvas { width: 34px; height: 34px; }
+/* A long name takes two lines; all cards of a row grow with it. */
+#work .shelf button { width: 88px; height: auto; min-height: 78px; white-space: normal; }
 #work button .sign { font-size: 21px; line-height: 36px; }
 #work button em { font-style: normal; font-size: 12.5px; font-variant-numeric: tabular-nums; min-height: 15px; }
 /* The count of open repairs stands above the goods for more of them. */
@@ -303,7 +305,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 }
 
 /* ---- the otters' day */
-.opens { cursor: pointer; border-radius: 5px; padding: 3px 5px; }
+.opens { cursor: pointer; border-radius: 5px; padding: 5px; }
 .opens:hover { background: var(--over); }
 #foods { gap: 3px; }
 #foods .good b { min-width: 0; }
@@ -340,7 +342,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .log td { padding: 4px 12px 4px 0; text-align: left; white-space: normal; vertical-align: top; }
 .log td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chip .arrow { font-size: 19px; line-height: 13px; vertical-align: -2px; }
-.chip button.act { flex: none; padding: 3px 9px; font-size: 12.5px; border: 1px solid currentColor; }
+.chip button.act { flex: none; padding: 5px 9px; font-size: 12.5px; border: 1px solid currentColor; }
 
 #info { width: 312px; overflow-y: auto; scrollbar-width: thin; }
 .why { font-size: 12.5px; }
@@ -413,6 +415,8 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 
 #bar .read { padding-right: 6px; white-space: nowrap; }
 #info { gap: 6px; max-height: calc(100% - 392px); }
+/* Above the drive button there are the arrows of the course too, as long as they are open. */
+:not(.small) > body #hud:has(#course:not([hidden])) #info { max-height: calc(100% - 520px); }
 #info .needs { display: grid; gap: 6px; }
 #info .needs .meter { grid-template-columns: 62px 1fr auto; align-items: center; }
 #info .needs .meter > div { grid-column: 2; grid-row: 1; }
@@ -475,7 +479,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 #info .project button { position: relative; padding: 1px 6px; min-height: 27px; }
 #info .project button:first-child { display: grid; grid-template-columns: 46px 1fr auto; gap: 0 7px; align-items: center; text-align: left; opacity: 1; }
 #info .project button:only-child { grid-column: 1 / -1; }
-.project .opens { display: flex; gap: 2px; padding: 0; }
+.project .opens { display: flex; align-items: center; gap: 2px; min-height: 26px; padding: 0; }
 .project img { width: 22px; height: 22px; display: block; }
 .project em { font-style: normal; font-variant-numeric: tabular-nums; }
 .project i { position: absolute; left: 6px; right: 6px; bottom: 1px; height: 3px; border-radius: 2px; overflow: hidden; }
