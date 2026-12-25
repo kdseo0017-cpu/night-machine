@@ -178,7 +178,7 @@ export interface KitThing extends Kit {
   /** Its edges catch a faint light by night: a dark gun must stand out on the wall. */
   readonly edge?: boolean;
   /** What its paints of roughness 1 are (gl/rock.ts). */
-  readonly rock?: 'rock' | 'hewn' | 'soil';
+  readonly rock?: 'rock' | 'soil';
   /** It hangs on the hull and looks out from its origin: how far it reaches, in tiles. */
   readonly reaches?: number;
   /** Puts the state into the model's words. Where it stands and which way it faces is already in them. */

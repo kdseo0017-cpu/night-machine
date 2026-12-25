@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
 import { LEAN_VERT, leanFragment } from './lean';
 import { RELIEF_MAIN, RELIEF_PARS } from './relief';
-import { ROCK_FULL, ROCK_MAIN, ROCK_VERT, ROCK_VERT_CUT, ROCK_VERT_PARS } from './rock';
+import { ROCK_FULL, ROCK_MAIN, ROCK_VERT, ROCK_VERT_PARS } from './rock';
 
 export const MAX_FLASH = 12;
 export const MAX_CONE = 6;
@@ -519,8 +519,8 @@ export interface LitOptions {
   ruins?: number;
   /** Its edges catch a faint light by night: it is as dark as what it stands on. */
   edge?: boolean;
-  /** Its paints of roughness 1 are rough rock, the same rock hewn into many pieces, or soil (rock.ts). */
-  rock?: 'rock' | 'hewn' | 'soil' | null;
+  /** Its paints of roughness 1 are rough rock, or soil (rock.ts). */
+  rock?: 'rock' | 'soil' | null;
   /** The uniforms of a model whose parts move. */
   rig?: Record<string, THREE.IUniform> | null;
 }
@@ -528,9 +528,9 @@ export interface LitOptions {
 /** Turns a MeshStandardMaterial into one that takes the light of this renderer. */
 export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true, heat = false, gaze = false, relief = false, shard = false, hot = false, keep = 1, ruins = 0, edge = false, rock = null, rig = null }: LitOptions = {}): T {
   const bit = (on: boolean): number => (on ? 1 : 0);
-  const ground = rock === 'rock' || rock === 'hewn' ? 1 : rock === 'soil' ? 2 : 0;
+  const ground = rock === 'rock' ? 1 : rock === 'soil' ? 2 : 0;
   const own = mat as { defines?: Record<string, unknown> };
-  own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_SHARD: bit(shard), NM_RIG: bit(rig !== null), NM_ROCK: ground, NM_HEWN: bit(rock === 'hewn'), NM_EDGE: bit(edge), NM_HOT: bit(hot && rig !== null) };
+  own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_SHARD: bit(shard), NM_RIG: bit(rig !== null), NM_ROCK: ground, NM_EDGE: bit(edge), NM_HOT: bit(hot && rig !== null) };
   mat.userData.lit = true;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, { uKeepMine: { value: new THREE.Vector3(keep, ruins, rock === 'rock' ? UPRIGHT : 0) } }, rig);
@@ -542,7 +542,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
         .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${RIG_NORMAL}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n${RIG_MOVE}`);
     }
-    if (rock) sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${ROCK_VERT_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${rock === 'hewn' ? ROCK_VERT_CUT : ROCK_VERT}`);
+    if (rock) sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${ROCK_VERT_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${ROCK_VERT}`);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_MAIN}`);
     if (style.lean) sh.fragmentShader = leanFragment({ pars: FRAG_PARS, mat: FRAG_MAT, heat: FRAG_HEAT, eat: FRAG_EAT, zones: LEAN_ZONES, cones: MAX_CONE, relief, rock: rock !== null });
     else sh.fragmentShader = sh.fragmentShader
@@ -554,6 +554,6 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${FRAG_LIGHT}`)
       .replace('#include <opaque_fragment>', `${FRAG_EAT}\n#include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `${style.lean ? 'lean' : 'nm'}:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(shard)}${bit(rig !== null)}${ground}${bit(edge)}${bit(hot)}${bit(rock === 'hewn')}`;
+  mat.customProgramCacheKey = () => `${style.lean ? 'lean' : 'nm'}:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(shard)}${bit(rig !== null)}${ground}${bit(edge)}${bit(hot)}`;
   return mat;
 }

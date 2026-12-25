@@ -10,7 +10,7 @@ import { lump } from './wall.js';
 // ---- the whole bed
 
 /** A bar of square section `w`, from the point a to b, which lie on one line along x, y or z. */
-function bar(m, a, b, w, P = granite(1.02, 0.08), bevel = 0.012) {
+function bar(m, a, b, w, P = granite(1.2, 0.09), bevel = 0.012) {
   m.box(...[0, 1, 2].map((k) => (a[k] + b[k]) / 2), ...[0, 1, 2].map((k) => Math.abs(a[k] - b[k]) + w), P, { bevel, bottom: true });
 }
 /** What stands on the floor at z0 and leans from `low` up to z1, `high` above the floor: fn(long) draws it upright, with y from 0 to `long`. */
@@ -25,12 +25,12 @@ const FRAMES = {
     head(m, x = X) {
       const w = 0.108;
       for (const s of [-x, x]) bar(m, [s, w / 2, -0.67], [s, 0.2, -0.67], w);
-      leaning(m, -0.67, -0.935, 0.2, 0.5, (l) => { for (const s of [-x, x]) bar(m, [s, 0, 0], [s, l - w, 0], w); bar(m, [-x, l, 0], [x, l, 0], w, granite(1.06, 0.08)); });
+      leaning(m, -0.67, -0.935, 0.2, 0.5, (l) => { for (const s of [-x, x]) bar(m, [s, 0, 0], [s, l - w, 0], w); bar(m, [-x, l, 0], [x, l, 0], w, granite(1.3, 0.09)); });
     },
     foot(m, x = X) {
       const w = 0.108;
       for (const s of [-x, x]) bar(m, [s, w / 2, 0.8], [s, 0.2, 0.8], w);
-      leaning(m, 0.8, 0.935, 0.2, 0.35, (l) => { for (const s of [-x, x]) bar(m, [s, 0, 0], [s, l - w, 0], w); bar(m, [-x, l, 0], [x, l, 0], w, granite(1.06, 0.08)); });
+      leaning(m, 0.8, 0.935, 0.2, 0.35, (l) => { for (const s of [-x, x]) bar(m, [s, 0, 0], [s, l - w, 0], w); bar(m, [-x, l, 0], [x, l, 0], w, granite(1.3, 0.09)); });
     },
     rail: [-0.67, 0.8],
   },
@@ -39,15 +39,15 @@ const FRAMES = {
     mattress: -0.72,
     head(m, x = X) {
       const w = 0.125;
-      for (const s of [-x + 0.005, x - 0.005]) bar(m, [s, w / 2, -0.93], [s, 0.52, -0.93], w, granite(1.08, 0.08), 0.016);
-      bar(m, [-x + 0.115, 0.48, -0.945], [x - 0.115, 0.48, -0.945], 0.09, granite(1.1, 0.08));
+      for (const s of [-x + 0.005, x - 0.005]) bar(m, [s, w / 2, -0.93], [s, 0.52, -0.93], w, granite(1.34, 0.09), 0.016);
+      bar(m, [-x + 0.115, 0.48, -0.945], [x - 0.115, 0.48, -0.945], 0.09, granite(1.4, 0.09));
       bar(m, [-x + 0.115, 0.2, -0.77], [x - 0.115, 0.2, -0.77], 0.06);
-      leaning(m, -0.77, -0.93, 0.2, 0.46, (l) => { for (let i = -2; i <= 2; i++) bar(m, [i * 0.145, 0, 0], [i * 0.145, l, 0], 0.066, granite(1.1, 0.08)); });
+      leaning(m, -0.77, -0.93, 0.2, 0.46, (l) => { for (let i = -2; i <= 2; i++) bar(m, [i * 0.145, 0, 0], [i * 0.145, l, 0], 0.066, granite(1.4, 0.09)); });
     },
     foot(m, x = X) {
       const w = 0.125;
-      for (const s of [-x + 0.005, x - 0.005]) bar(m, [s, w / 2, 0.93], [s, 0.27, 0.93], w, granite(1.08, 0.08), 0.016);
-      bar(m, [-x + 0.115, 0.22, 0.935], [x - 0.115, 0.22, 0.935], 0.09, granite(1.03, 0.08));
+      for (const s of [-x + 0.005, x - 0.005]) bar(m, [s, w / 2, 0.93], [s, 0.27, 0.93], w, granite(1.34, 0.09), 0.016);
+      bar(m, [-x + 0.115, 0.22, 0.935], [x - 0.115, 0.22, 0.935], 0.09, granite(1.24, 0.09));
     },
     rail: [-0.86, 0.86],
   },
