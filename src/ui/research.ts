@@ -99,7 +99,7 @@ export function researchHtml(board: Board): string {
       const [x1, y1, x2, y2] = [left(from.column) + CELL.w, top(from.row) + CELL.h / 2, left(column), top(row) + CELL.h / 2];
       lines.push(`<path class="${research.done.includes(x) ? 'open' : ''}" d="M${x1} ${y1}H${x2 - CELL.across / 2}V${y2}H${x2}"/>`);
     }
-    const text = `<span>${name}</span><em>${escape(time)}</em><span class="opens">${pictured}</span><i><u style="width:${share}%"></u></i>`;
+    const text = `<span>${name}</span><em>${escape(time)}</em><span class="gives">${pictured}</span><i><u style="width:${share}%"></u></i>`;
     const place = ` style="left:${left(column)}px;top:${top(row)}px;width:${CELL.w}px;height:${CELL.h}px"`;
     const first = after.find((x) => !research.done.includes(x));
     if (problem) return `<div class="project ${found ? 'found' : 'shut'}"${place}${first ? ` title="${escape(t('about.needs', { project: t(`project.${first}`) }))}"` : ''}><button disabled>${text}</button></div>`;

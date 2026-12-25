@@ -102,8 +102,12 @@ async function picture(file: string): Promise<THREE.Texture | null> {
   return t;
 }
 
+/** For the tests alone: a page that draws no picture unpacks nothing before its first one. */
+export const unpacking = { wait: Promise.resolve() };
+
 /** Unpacks a bake; null when the page has none or the browser cannot read it. `gone` tells that nobody wants it any more. */
 export async function loadBake(renderer: THREE.WebGLRenderer, name: string, quality: Quality, gone: () => boolean, layout: Layout = STACKS): Promise<Bake | null> {
+  await unpacking.wait;
   const json = text(`bake:${name}.json`);
   if (json === null) return null;
   const index = JSON.parse(json) as Index;

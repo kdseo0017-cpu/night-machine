@@ -68,15 +68,11 @@ function bar(m, points, sides, P) {
 }
 /** How high the boiler's head is at this distance from its middle. */
 const DOME = [[0.75, 0.58], [0.745, 0.67], [0.68, 0.8], [0.54, 0.91], [0.36, 0.96], [0.3, 0.97]];
-const domeAt = (r) => {
-  const i = DOME.findIndex((p, k) => k > 0 && p[0] <= r);
-  return i < 0 ? 0.97 : lerp(DOME[i][1], DOME[i - 1][1], (r - DOME[i][0]) / (DOME[i - 1][0] - DOME[i][0]));
-};
 /**
  * One turn of the winding: a rectangle with round corners, `long` along the shaft and `wide` round the iron (both halves),
  * laid on the drum. from, to = 0..1 of the way round, which starts in the middle of the back and passes the right end first.
  */
-function turn(m, long, wide, P, { from = 0, to = 1, up = 0, lift = 0, thick = 0.086 } = {}) {
+function turn(m, long, wide, P, { from = 0, to = 1, lift = 0, thick = 0.086 } = {}) {
   const c = 0.13, path = [[0, -wide]];
   for (const [x, w, a0] of [[long - c, c - wide, -90], [long - c, wide - c, 0], [c - long, wide - c, 90], [c - long, c - wide, 180]]) {
     const n = path[path.length - 1];
@@ -87,7 +83,7 @@ function turn(m, long, wide, P, { from = 0, to = 1, up = 0, lift = 0, thick = 0.
   }
   path.push([0, -wide]);
   const n = path.length - 1, some = path.slice(Math.round(from * n), Math.round(to * n) + 1), r = DRUM + 0.04;
-  bar(m, some.map(([x, w], i) => [...on(COIL + x, r + up + lift * (i / (some.length - 1)), w / r), thick]), 8, P);
+  bar(m, some.map(([x, w], i) => [...on(COIL + x, r + lift * (i / (some.length - 1)), w / r), thick]), 8, P);
 }
 const nut = (m, x, y, z, r, h, P, top) => m.cyl(x, y + h / 2, z, r, h, 6, P, { top, bevel: r * 0.22 });
 
@@ -185,22 +181,12 @@ export function build({ cap = 1 } = {}) {
     }
     blot(m, COIL + 0.2, 0.505, 0.68, 0.3, 0.08, 4, soot);
   });
-
-  // ---- the upgrade: a third turn of copper on top of the two and a taller pole; a second ring of iron on the boiler
-  m.part('two', 0, 0, 0, () => {
-    turn(m, 0.3, 0.675, copper, { up: 0.07 });
-    arch(m, [[COIL - 0.09, DRUM], [COIL - 0.09, DRUM + 0.11], [COIL - 0.06, DRUM + 0.14], [COIL + 0.06, DRUM + 0.14], [COIL + 0.09, DRUM + 0.11], [COIL + 0.09, DRUM]], C.metal, { half: 36 });
-    m.lathe(BOILER, 0, 0, [[0.46, 0.9], [0.46, 1.0], [0.43, 1.04, 1], [0.34, 1.04]], 36, C.frame);
-    for (let i = 0; i < 4; i++) {
-      const a = TAU / 8 + (i * TAU) / 4;
-      bar(m, [0.42, 0.52, 0.64, 0.73, 0.76].map((r, k) => [BOILER + Math.cos(a) * r, k < 4 ? domeAt(r) : 0.58, Math.sin(a) * r, 0.075]), 8, C.frame);
-    }
-  });
   return new Rig('heart', m, { cap, glows: 2 });
 }
 
+/** `without` = parts that have been taken off. */
 export function pose(o, s, t) {
-  const r = o.put(s), fuel = clamp01(s.fuel ?? 1), burn = s.burn ?? 0.7, two = (s.tier ?? 1) >= 2;
+  const r = o.put(s), fuel = clamp01(s.fuel ?? 1), burn = s.burn ?? 0.7;
   for (let i = 0; i < STEPS; i++) {
     const there = clamp01(fuel * STEPS - i);
     r.show(`shale${i}`, there > 0.01).move(`shale${i}`, 0, -0.12 * (1 - there), 0);
@@ -210,5 +196,6 @@ export function pose(o, s, t) {
   r.turn('lidB', -open).turn('lidF', open);
   r.glow(2, burn * (s.light ?? 1) * (0.9 + 0.1 * Math.sin(t * 5.3 + 2 * Math.sin(t * 2.1))));
   if (s.hurt) r.turn('claw3', 0, 0.75, 0).move('claw3', 0.02, 0.02, 0.03);
-  r.show('whole', !s.hurt).show('hurt', !!s.hurt).show('two', two).done();
+  for (const part of s.without ?? []) r.hide(part);
+  r.show('whole', !s.hurt).show('hurt', !!s.hurt).done();
 }

@@ -13,7 +13,7 @@ import type { Sky } from '../sim/battle/calendar';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
 import { shareTip, tilesOfShare } from './heart';
-import { fightShares } from './shares';
+import { fightShares, outlookShares } from './shares';
 import type { Signs } from './signs';
 import { toolFor, type Controls, type Tool } from './controls';
 import { diaryHtml, killsOf } from './diary';
@@ -28,7 +28,7 @@ import { skillFacts } from './skills';
 import { known, lockText, researchHtml, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
-import { escape, gaugeHtml, otterFace, powerBar, swatch } from './bits';
+import { escape, loneBar, otterFace, swatch } from './bits';
 import { adviceText, clockText, doing, givesText, graceText, otterGizmos, otterHtml, raidHtml, raidResultHtml, spanText, thingCard, thingGizmos, tileHtml } from './words';
 
 /**
@@ -40,6 +40,9 @@ const ROOM = { width: 1280, height: 700 };
 const FOLDS = 1000;
 /** Milliseconds within which a second click on a portrait goes to the otter. */
 const TWICE = 350;
+
+/** Milliseconds for which a word beside the mouse stands. */
+const WORD = 1500;
 
 /** Pixels of a picture on the build panel. */
 const ICON = 80;
@@ -89,8 +92,8 @@ function show(e: HTMLElement, on: boolean): void {
 
 /** From more letters than this on, one click closes them all. */
 const MANY_LETTERS = 5;
-/** The slim bar leaves room for so many times the generator's output, so that its length stands still while turrets come and go. */
-const LOAD_ROOM = 1.6;
+/** The bar beside a turret in hand, in pixels (style.css). */
+const GAUGE_WIDTH = 240;
 
 const TOOLS = ['dig', 'demolish', 'repair', 'rebuild', 'undo'] as const;
 
@@ -196,8 +199,10 @@ export class Hud {
         else if (chip === 'result') this.notes.open = !this.notes.open;
         else if (chip) this.follow(this.current, chip);
         else if (product) this.controls.look(product);
-        else if (close === 'info') this.controls.reset();
-        else if (close === 'guide') this.guideOpen = false;
+        else if (close === 'info') {
+          if (this.controls.panel) this.controls.back(this.current.board());
+          else this.controls.reset();
+        } else if (close === 'guide') this.guideOpen = false;
         else if (close === 'eraBox') this.eraOpen = false;
         else if (close === 'table') this.actions.window('');
         else if (close === 'raidResult') this.notes.open = false;
@@ -381,7 +386,8 @@ export class Hud {
         this.eraOpen = false;
         return true;
       case 'info':
-        this.controls.closePanel();
+        if (this.current) this.controls.back(this.current.board());
+        else this.controls.closePanel();
         return true;
       case 'build':
         this.building = false;
@@ -447,6 +453,13 @@ export class Hud {
     box.append(line);
     while (box.children.length > 2) box.firstElementChild?.remove();
   }
+
+  /** Says why not right beside the mouse, for a moment. */
+  beside(text: string): void {
+    this.word = { text, until: performance.now() + WORD };
+  }
+
+  private word = { text: '', until: 0 };
 
   /** Where the first line of the messages ends, in pixels of the window. */
   get textBottom(): number {
@@ -614,8 +627,7 @@ export class Hud {
     // The slim bar of the turrets' power stands by the clock for as long as they fight, whatever card is open.
     show(byId('load'), raided && b.leverDown);
     if (raided && b.leverDown) {
-      const fight = fightShares(board, session.world.state);
-      fill(byId('load'), powerBar('fight', fight, Math.max(LOAD_ROOM * fight.output, fight.asked), byId('load').clientWidth || 200));
+      fill(byId('load'), loneBar(fightShares(board, session.world.state), byId('load').clientWidth || 200));
     }
     // The otter or the thing that was clicked.
     const info = byId('info');
@@ -889,6 +901,7 @@ export class Hud {
       html = `<b>${escape(button?.querySelector('span:not(.sign)')?.textContent ?? '')}</b>${escape(this.about(board, this.explained))}`;
       above = button?.getBoundingClientRect();
     } else if (this.asked?.isConnected) html = this.askedHtml(session, board, this.asked.dataset.ask ?? '');
+    else if (mouse.over && performance.now() < this.word.until) html = `<span class="bad">${escape(this.word.text)}</span>`;
     else if (mouse.over) html = this.previewHtml(session, board) ?? tileHtml(session, board, this.controls);
     show(this.tip, html !== '');
     if (html === '') return;
@@ -1010,7 +1023,7 @@ export class Hud {
     const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
     // A stroke passes over what is as good already without a word; a single click still says why.
     const said = preview.problem === 'noBetter' ? null : preview.problem;
-    return (said ? `<span class="bad">${escape(t(`reason.${said}`))}</span>` : '') + (gauge ? gaugeHtml(gauge) : '') + turns;
+    return (said ? `<span class="bad">${escape(t(`reason.${said}`))}</span>` : '') + (gauge ? loneBar(outlookShares(board.config, gauge, gauge.mounts), GAUGE_WIDTH) : '') + turns;
   }
 
   // ---- the end

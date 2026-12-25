@@ -221,6 +221,34 @@ describe('the power bar while a turret is in hand', () => {
   it('is not shown where no turret can stand', () => {
     expect(holding().over([4, 4])).toBeNull();
   });
+
+  it('names the one in hand among those with a target, and says when one is pushed out', () => {
+    const { b, session, over } = holding();
+    const first = over(wall)!;
+    expect(first.claims.map((c) => c.tile)).toContain(first.tile);
+    const fits = (g: typeof first): boolean => g.claims.every((c) => c.on);
+    expect([fits(first), first.breaks]).toEqual([true, false]);
+    // Plans along the same wall until the power is used up.
+    let g = first;
+    for (let x = 3; x < 8 && fits(g); x++) {
+      b.jobs.push({ kind: 'build', layer: 'mount', def: B.power.block, tile: first.tile - 2 + x, from: -1, got: {} } as unknown as (typeof b.jobs)[number]);
+      g = over(wall)!;
+    }
+    expect([fits(g), g.breaks]).toEqual([false, true]);
+  });
+
+  it('a turret that is carried counts at its new place only', () => {
+    const { session, b, controls, over } = holding();
+    const { mount } = session.world.state.map;
+    const from = Number(Object.keys(mount).find((k) => !mount[k]!.wrecked));
+    controls.tool = { kind: 'carry', what: 'mount', from, def: mount[String(from)]!.def, turned: false };
+    const g = over(wall)!;
+    const standing = Object.values(mount).filter((m) => !m.wrecked);
+    expect(b.jobs.filter((j) => j.layer === 'mount')).toEqual([]);
+    expect(g.standby).toBe(standing.reduce((sum, m) => sum + turretDraw(session.sim.config, m.def).standby, 0));
+    expect(g.claims.map((c) => c.tile)).toContain(g.tile);
+    expect(g.claims.map((c) => c.tile)).not.toContain(from);
+  });
 });
 
 describe('the shale at the top', () => {

@@ -5,6 +5,8 @@ import { hashWorld } from '../../core';
 import { loadWorld, saveWorld } from '../../core/serialize';
 import { createGameSim } from '..';
 import { getsThrough, shellNow, warm } from './heat';
+import { readBattle } from './battle';
+import { coverage } from './placement';
 import { bench, eventsOf, HOUSE, setAll, stageRaid, type Bench } from './testHelpers';
 import type { Monster } from './types';
 
@@ -107,17 +109,20 @@ describe('heat', () => {
 });
 
 describe('the flame turret', () => {
-  it('has the range and the power the director decided, pinned here and nowhere else', () => {
-    expect([FLAME.range, FLAME.draw / GUN.draw, FLAME.damage]).toEqual([4, 0.5, 0]);
-    expect(B.structures.flame!.needs).toBe('refinery');
+  it('has the range, the power and the price the director decided, pinned here and nowhere else', () => {
+    expect([FLAME.range, FLAME.draw / GUN.draw, FLAME.damage]).toEqual([7, 0.5, 0]);
+    const { recipes } = B.objects.workbench!.device!;
+    expect([recipes!.flame!.takes, B.structures.flame!.needs]).toEqual([{ steel: 30, component: 1, chemfuel: 20 }, 'refinery']);
   });
 
-  it('burns a bare monster to death in three to four seconds, and has one with a shell soft in six to eight', () => {
-    const one = range(mine, [[4, -2], [4, -40]]);
-    one.t.until(() => one.t.b.monsters.length === 1, 10 * TICKS);
-    const took = (one.t.b.records.at(-1)!.kills[burns.weapon] ? one.t.world.clock.tick : 0) / TICKS;
-    expect(took).toBeGreaterThan(3);
-    expect(took).toBeLessThan(4.3); // it aims first
+  it('does less to a bare monster than a basic turret, and has one with a shell soft in six to eight seconds', () => {
+    const one = range(mine, [[4, -2]]);
+    one.t.run(2 * TICKS);
+    expect(one.ms[0]!.heat).toBeGreaterThan(burns.from);
+    const { hp } = one.ms[0]!;
+    one.t.run(2 * TICKS);
+    expect(hp - one.ms[0]!.hp).toBeCloseTo(2 * burns.damage, 0);
+    expect(burns.damage).toBeLessThan((GUN.damage * GUN.hitChance) / GUN.shotSeconds);
     const two = range(mine, [[4, -2]], 'shelled', 1e6);
     const from = two.t.world.clock.tick;
     two.t.until(() => two.ms[0]!.heat >= softens.to, 20 * TICKS);
@@ -126,7 +131,7 @@ describe('the flame turret', () => {
   });
 
   it('heats all it sees in its cone, and nothing beside it, behind it or beyond its range', () => {
-    const { t, ms } = range(mine, [[4, -2], [4, -3], [5, -3], [7, -1], [4, -5], [1, -1]], 'shard', 1e6);
+    const { t, ms } = range(mine, [[4, -2], [4, -3], [5, -3], [7, -1], [4, -FLAME.range - 1], [1, -1]], 'shard', 1e6);
     const events = t.run(TICKS);
     const [near, behind, beside, side, far, other] = ms.map((m) => m.heat > 0);
     expect([near, behind, beside]).toEqual([true, true, true]);
@@ -138,12 +143,32 @@ describe('the flame turret', () => {
   });
 
   it('burns only with the lever down and a monster in reach', () => {
-    const away = range(mine, [[4, -6]], 'shard', 1e6);
+    const away = range(mine, [[4, -FLAME.range - 1]], 'shard', 1e6);
     expect(eventsOf(away.t.run(2 * TICKS), 'flame')).toEqual([]);
     const { t } = range(mine, [[4, -2]], 'shard', 1e6);
     t.run(TICKS);
     t.step({ type: 'lever.set', down: false });
     expect(eventsOf(t.run(TICKS), 'flame')).toEqual([]);
+  });
+
+  it('reaches just the tiles that the screen shows as its field while it is placed', () => {
+    const [cx, cy] = [8, 0];
+    const { t, ms: [m] } = range([{ def: 'flame', x: cx, y: cy }], [[cx, cy - 1]], 'shard', 1e6);
+    const field = new Map(coverage(readBattle(t.sim, t.world)!, 'flame', t.at(cx, cy)).map((c) => [c.tile, c.visible]));
+    let shown = 0;
+    for (let y = cy - FLAME.range - 1; y <= cy + FLAME.range + 1; y++) {
+      for (let x = cx - FLAME.range - 1; x <= cx + FLAME.range + 1; x++) {
+        // Only on the ground outside.
+        if (x >= 0 && x <= 8 && y >= 0 && y <= 8) continue;
+        Object.assign(m!, { x: t.b.deck.x + x, y: t.b.deck.y + y, toX: t.b.deck.x + x, toY: t.b.deck.y + y, heat: 0 });
+        t.b.aiming = {};
+        t.run(Math.ceil(FLAME.shotSeconds * TICKS) + 2);
+        const sees = field.get(t.at(x, y)) === true;
+        expect(m!.heat > 0, `${x}, ${y}`).toBe(sees);
+        if (sees) shown++;
+      }
+    }
+    expect(shown).toBeGreaterThan(FLAME.range ** 2);
   });
 
   it('never hurts the machine or its otters', () => {

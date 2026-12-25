@@ -122,14 +122,14 @@ export interface Jet {
   at: readonly [number, number, number];
   /** Height over which it runs out, over the ground. */
   low: number;
-  /** Angles on the map at `BENDS` places, from the nozzle outward. */
+  /** Angles on the map at `BENDS` places, from the nozzle to its end. */
   bends: readonly number[];
   now: Between;
   /** What it turns into, and how far it has: the last fire after the nozzle has shut. */
   then: Between;
   mixed: number;
   mirrored: boolean;
-  /** Share of its full length and brightness. */
+  /** Its length, 1 = as it was baked, and brightness. */
   long: number;
   bright: number;
 }
@@ -154,7 +154,7 @@ export class Jets extends Fires {
       float bend(float k) { int i = int(k); return i < 4 ? iBendA[i] : iBendB[i - 4]; }
       void main() {
         float along = ${s.x0.toFixed(4)} + position.x * ${s.long.toFixed(4)}, far = max(along, 0.0) * iHow.y;
-        float k = clamp(far / ${(s.long + s.x0).toFixed(4)}, 0.0, 1.0) * ${(BENDS - 1).toFixed(1)}, i = min(floor(k), ${(BENDS - 2).toFixed(1)});
+        float k = clamp(along / ${(s.long + s.x0).toFixed(4)}, 0.0, 1.0) * ${(BENDS - 1).toFixed(1)}, i = min(floor(k), ${(BENDS - 2).toFixed(1)});
         float a = mix(bend(i), bend(i + 1.0), k - i);
         vec2 dir = vec2(cos(a), sin(a)), way = vec2(cos(iBendA.x), sin(iBendA.x));
         // the little that lies behind the nozzle does not bend

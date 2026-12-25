@@ -435,6 +435,7 @@ await press('#options');
 expect(!(await page.isVisible('#menu')) && !(await paused()), 'and goes on when they are closed');
 await press('#lever');
 expect(!(await battle()).leverDown, 'the lever stays locked without an alarm');
+expect(!(await page.isVisible('#load')), 'and shows no power outside a raid');
 await press('#pause');
 const held = (await world()).clock.tick;
 await wait(300);
@@ -528,8 +529,7 @@ await press('#crew .card >> nth=0');
 await press('#info [data-send*="otter.arm"]');
 await wait(200);
 await wordsWhole('armed otter panel');
-// To a tile where nobody stands: a click on an otter would pick that one instead.
-await clickTile(...(await nobodyOn([[5, 7], [4, 6], [6, 6], [6, 7]])));
+await clickTile(...(await nobodyOn([[5, 7], [4, 6], [6, 6], [6, 7]])), 'right');
 await until('the armed otter is on its way', (x) => x.state.battle.otters[0].order >= 0, 3);
 await shot('19-armed-otter');
 await press('#info [data-send*="otter.arm"]');
@@ -614,16 +614,20 @@ await shot('03-preview');
 await clickTile(5, 6);
 expect((await battle()).jobs.some((j) => j.def === 'smelter'), 'a smelter is planned');
 await page.keyboard.press('Escape');
-// A turret is carried to another wall, and the plan is cancelled.
+// Dragging a turret moves the view and nothing else; "Move" in its panel carries it to another wall, and the plan is cancelled.
 const from = await at(8, 0);
-const to = await at(8, 3);
 await page.mouse.move(from.x, from.y);
 await page.mouse.down();
-await page.mouse.move(to.x, to.y, { steps: 8 });
+await page.mouse.move(from.x - 60, from.y + 40, { steps: 8 });
 await wait(150);
 await page.mouse.up();
 await wait(150);
-expect((await battle()).jobs.some((j) => j.kind === 'move'), 'dragging a turret plans its move');
+const dragged = await at(8, 0);
+expect(!(await battle()).jobs.some((j) => j.kind === 'move') && Math.abs(dragged.x - from.x + 60) < 2 && Math.abs(dragged.y - from.y - 40) < 2, 'dragging a turret moves the view and nothing else');
+await clickTile(8, 0);
+await page.click('#info [data-move]');
+await clickTile(8, 3);
+expect((await battle()).jobs.some((j) => j.kind === 'move'), '"Move" and a click plan its move');
 await clickTile(8, 3, 'right');
 expect(!(await battle()).jobs.some((j) => j.kind === 'move'), 'the right button cancels the plan');
 await tool('turret');
@@ -961,11 +965,15 @@ await wait(150);
 expect((await me()).errand?.id === last.id && (await battle()).jobs.length === steps.length, 'a right click with an otter selected orders it there, and the plan stays');
 expect(await page.isVisible('#info'), 'its panel stays open');
 await shot('51-order-by-hand');
-// On bare ground the right click does what it always did: it closes one thing after the other.
-await page.mouse.click((await at(4, -3)).x, (await at(4, -3)).y, { button: 'right' });
+// With an otter selected a right click is an order and nothing else: beside the machine too it stays selected.
 await page.mouse.click((await at(4, -3)).x, (await at(4, -3)).y, { button: 'right' });
 await wait(150);
-expect(!(await page.isVisible('#info')), 'a right click beside the machine closes the panel');
+expect(await page.isVisible('#info'), 'a right click beside the machine leaves the otter selected');
+// The drawer of the steps is open too, and closes first.
+await page.keyboard.press('Escape');
+await page.keyboard.press('Escape');
+await wait(150);
+expect(!(await page.isVisible('#info')), 'and Esc lets go of it');
 // The window of a machine has the same as a button, for the otter that was selected.
 await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
 // No target is set when a game begins, and without one there is nothing to cook.
@@ -1235,14 +1243,14 @@ await clickTile(4, -1);
 await panelWhole('a rig');
 await shot('b4-rigs');
 
-// The way to shale: a sign only while Drive is in hand, and under nothing. Near the machine no field is in view, as good as always.
+// The ways to shale and iron: signs only while Drive is in hand, and under nothing. Near the machine neither is in view, as good as always.
 await page.keyboard.press('Escape');
-const wayOf = () => page.evaluate(() => {
-  const e = document.getElementById('toField');
+const wayOf = (id = 'toField') => page.evaluate((id) => {
+  const e = document.getElementById(id);
   const r = e.getBoundingClientRect();
   const over = [...document.querySelectorAll('#bar, #top > *, #left > *, #right > *, #hud > footer > *, #hud > .panel')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; });
-  return { shown: !e.hidden, text: e.textContent.trim(), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: over.map((x) => x.id || x.className) };
-});
+  return { shown: !e.hidden, text: e.textContent.trim(), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: over.map((x) => x.id || x.className), x: r.left, y: r.top };
+}, id);
 await page.evaluate(() => globalThis.nightMachine.look(11, 4, 4));
 await wait(200);
 expect(!(await wayOf()).shown, 'nothing points at shale while the hand is empty');
@@ -1250,10 +1258,13 @@ await page.keyboard.press('m');
 await wait(300);
 const way = await wayOf();
 expect(way.shown && way.inside && way.over.length === 0 && way.text === '', `with Drive in hand a sign without words points at the next field, clear of every panel (${JSON.stringify(way)})`);
+// And one at the next great lode, beside it where both lie the same way.
+const iron = await wayOf('toLode');
+expect(iron.shown && iron.inside && iron.over.length === 0 && iron.text === '' && Math.max(Math.abs(iron.x - way.x), Math.abs(iron.y - way.y)) >= 50, `and another at the next great lode (${JSON.stringify(iron)})`);
 await shot('b5-way-to-shale');
 await page.keyboard.press('Escape');
 await wait(200);
-expect(!(await wayOf()).shown, 'and it is gone when Drive is put away');
+expect(!(await wayOf()).shown && !(await wayOf('toLode')).shown, 'and both are gone when Drive is put away');
 }
 
 // ---------------------------------------------------------------- digging outside
@@ -1395,6 +1406,7 @@ expect(before > 0 && during === before && after > during, `a long pause holds th
 await press('#lever');
 expect((await battle()).leverDown, 'the lever is down');
 await wait(2500);
+expect((await page.isVisible('#load .taken')) && (await text('#load')).trim() === '', 'a bar at the lever shows the power, without words');
 await clear('during a raid');
 await wordsWhole('during a raid');
 // Plans can be made in the middle of it, and taken back by button or key.

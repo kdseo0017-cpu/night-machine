@@ -196,18 +196,19 @@ contradicts a later decision of the director; what comes near one is noted.
 | 1.2.5, 1.10.5 | a small note after every raid: kills, walls, turrets and otters lost. It goes when it is closed or the next alarm sounds |
 | 1.5.3 | the line about the lever has the button "Raise" |
 | 1.7.1 | choosing a speed keeps the pause |
-| 1.7.4 | Esc and a right click undo one step: the tool, the panel or window opened last, the selected otter. A right click on a plan still calls the plan off, before any panel closes |
+| 1.7.4 | Esc undoes one step: the tool, the panel or window opened last, the selected otter. A right click puts the tool away; with an otter selected it is an order and nothing else (an armed one goes there, at the press; one at work does "this first"); else it calls off a plan or closes what was opened last (director, 2026-12-25) |
+| 1.7.5 | the speed falls one step when the ticks take more than half of a second of real time; slow pictures alone cost nothing |
 | 1.8.1, tables of 1.8 | alarms for the raid, the coming light, a nearly empty generator, broken walls, a gear rack out of reach and a stopped drill; notices for walls and turrets lost, a dry generator and a failed save; all in the fixed order. For the dark see the first table; the line at the top is red when the fuel will not last until the light (audit: below 48 hours within a day of the dark, anchored too, until there are 50) |
 | 1.8.3 | a click on any alarm shows the place and opens what it is about |
 | 1.8.7 | with the lever down in a raid only the alarms about the fight stand |
 | 1.8.8 | a log of the last 24 hours (J), at most 200 lines, a raid as one line. It is kept with the save |
-| 1.9.3 | taking down names the goods that come back; the lever names what it stops |
+| 1.9.3 | taking down names the goods that come back; the lever names what it stops; a turret in hand lights up all that would fire there and gives a red light to those the power would not reach, and in a raid a slim bar at the lever shows the same (director, 2026-12-25) |
 | 1.9.6 | what cannot be taken down says why |
 | 1.9.7 | one line of state in the order of the document (audit: "no otter at it" now stands before "no power"; a machine without power counts in the home power line, with or without an otter at it). That nobody may do the work is told beside "missing", "enough" and "no room" |
 | 1.9.8 | the bar over an otter shows when it is hurt or a raid is on, yellow below 60%, red below 30% |
 | 1.10.2 | from the first strike the alarm counts the monsters left; its panel shows the time since then |
 | 1.10.4 | plans can be made, moved and undone in a raid; work on them begins when the lever is up. Turrets still move between raids only (`docs/DECISIONS.md`) |
-| 1.12.1–1.12.3 | a notch zooms by 1.2; the middle and the right button, or the space bar held down, move the view; 8 pixels are still a click; the view stops 2 tiles beyond the map; C brings it back to the machine |
+| 1.12.1–1.12.3 | a notch zooms by 1.2; the middle and the right button, or the space bar held down, move the view, but the right one does not while an armed otter is selected; 8 pixels are still a click; the view stops 2 tiles beyond the map; C brings it back to the machine. In the light the view rests on the ground while the machine drives, in the dark it goes along (director, 2026-12-25) |
 | 1.11 | a lost run goes to normal speed and pauses, and nothing sets it going again (audit). One window names the reason, offers the saves, and can be hidden to look at the base |
 
 ### Rules of the decisions log that no row above names

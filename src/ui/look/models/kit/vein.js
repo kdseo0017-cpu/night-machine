@@ -13,14 +13,14 @@ const ORE = [0.225, 0.21, 0.195, 0.18, 0.175, 0.16, 0.15, 0.135, 0.125, 0.1, 0.0
 const GOES = { rock: [5, 3, 0, 6, 1, 4, 2], ore: [7, 0, 3, 9, 1, 5, 2, 10, 6, 8, 4] };
 /** What is worn flat shows more of its width. */
 const FLUSH = 1.34;
-const BED = 9;
+export const BED = 9;
 const STRAY = 6;
 /** Flakes that lie on each patch of shale, and in each stray handful. */
 const FLAKES = 8;
 const HANDFUL = 5;
 
 /** Places for the pieces that also fit round the edge of the tile, as if it went on for ever: so no seam is seen. */
-function layouts(radii, seed, many = 8) {
+export function layouts(radii, seed, many = 8) {
   const r = rng(seed);
   const wrap = (d) => Math.abs(d - Math.round(d));
   return Array.from({ length: many }, () => {
@@ -58,7 +58,7 @@ function block(m, r, rad, high, sides, P, { rim, lean, rough, step }) {
 }
 
 /** The stained earth under the pieces, or the shale itself: flat patches that overlap, each running out into the ground. */
-function bed(m, r, sides, paints, edge, grains) {
+export function bed(m, r, sides, paints, edge, grains) {
   for (let i = 0; i < BED; i++) {
     m.part(`bed${i}`, 0, 0, 0, () => {
       const y = 0.004 + (i % 3) * 0.004 + Math.floor(i / 3) * 0.0015;
@@ -123,14 +123,14 @@ let toBrown = [1, 1, 1];
 const TRACE = 0.1;
 const NONE = {};
 /** How open the patch is at a place in the tile: 0 deep inside, 1 at an open side or corner. */
-function open(j, x, z) {
+export function open(j, x, z) {
   const side = Math.max(j.left ? 0 : -x, j.right ? 0 : x, j.back ? 0 : -z, j.front ? 0 : z) * 2;
   const [h, v] = [x < 0 ? 'left' : 'right', z < 0 ? 'Back' : 'Front'];
   const corner = j[h + v] ? 0 : (Math.abs(x) + Math.abs(z)) * 1.15 - 0.15;
   return clamp01(Math.max(side, corner));
 }
 /** Keeps a round thing inside the tile at its open sides. `out` = how far it may go: left, right, back, front. */
-const held = (j, x, z, rad, out) => [
+export const held = (j, x, z, rad, out) => [
   Math.max(j.left ? rad - 0.76 : Math.min(0, rad - out[0]), Math.min(j.right ? 0.76 - rad : Math.max(0, out[1] - rad), x)),
   Math.max(j.back ? rad - 0.76 : Math.min(0, rad - out[2]), Math.min(j.front ? 0.76 - rad : Math.max(0, out[3] - rad), z)),
 ];

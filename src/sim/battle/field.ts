@@ -41,6 +41,8 @@ export interface FieldInput {
   goals: readonly TileIndex[];
   /** Tiles whose cost the caller will read; null = settle everything. */
   needs: readonly TileIndex[] | null;
+  /** With `needs` null: tiles that cost more than this may stay unsettled. */
+  upTo?: number;
 }
 
 export function createField(width: number, height: number): FlowField {
@@ -82,7 +84,7 @@ export function stepOffsets(width: number): readonly StepOffset[] {
  * Computes the field. The map's frame must not be walkable, so neighbours never leave the grid or wrap around.
  */
 export function computeField(f: FlowField, input: FieldInput): void {
-  const { walk, breakable, breakCost, goals, needs } = input;
+  const { walk, breakable, breakCost, goals, needs, upTo = UNREACHABLE } = input;
   const { cost, settled, buckets } = f;
   for (const t of f.touched) cost[t] = UNREACHABLE;
   f.touched.length = 0;
@@ -95,7 +97,7 @@ export function computeField(f: FlowField, input: FieldInput): void {
     (buckets[0] ??= []).push(t);
   }
   const wanted = new Set(needs ?? []);
-  let stopAt = needs === null || wanted.size > 0 ? UNREACHABLE : -1;
+  let stopAt = needs === null ? upTo : wanted.size > 0 ? UNREACHABLE : -1;
   const steps = stepOffsets(f.width);
   f.complete = true;
   for (let c = 0; c < buckets.length; c++) {
@@ -129,6 +131,15 @@ export function computeField(f: FlowField, input: FieldInput): void {
     }
     bucket.length = 0;
   }
+}
+
+/** Makes `into` the same field as `from`, which stays as it is. Both are of one size. */
+export function copyField(into: FlowField, from: FlowField): void {
+  into.cost.set(from.cost);
+  into.settled.set(from.settled);
+  into.version = from.version;
+  into.complete = from.complete;
+  into.touched = from.touched.slice();
 }
 
 /** Is the cost of this tile known (settled, or known to be unreachable)? */

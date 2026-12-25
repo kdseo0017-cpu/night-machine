@@ -231,7 +231,7 @@ describe('a raise and what else goes on at the tile', () => {
     // But no turret onto what becomes a door, and no door where a turret is to stand.
     const t = site({ steel: 25, turret: 1 });
     t.step(draw('door', t.at(3, 0)), draw('turret', t.at(5, 0)));
-    expect([t.reason(draw('turret', t.at(3, 0))), t.reason(draw('door', t.at(5, 0)))]).toEqual(['occupied', 'occupied']);
+    expect([t.reason(draw('turret', t.at(3, 0))), t.reason(draw('door', t.at(5, 0)))]).toEqual(['noMountBase', 'occupied']);
   });
 
   it('a turret comes off a wall that is to be raised', () => {

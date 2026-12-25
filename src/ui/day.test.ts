@@ -421,7 +421,9 @@ describe('tools of the day', () => {
     let more = 0;
     for (let i = 0; i < board.b.deck.size; i++) {
       controls.hover = (y + 6) * board.d.width + x + i;
-      if (controls.preview(session.board())?.problem === null) more++;
+      const p = controls.preview(session.board());
+      // One that stands there stays, and a line that began on free floor passes over whatever else stands.
+      if (p?.problem === null && !p.same && p.down.length === 0) more++;
       controls.paint(session, x + i + 0.5, y + 6.5);
       session.frame(1 / 30);
     }

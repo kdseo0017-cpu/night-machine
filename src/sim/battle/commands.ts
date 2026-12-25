@@ -96,9 +96,9 @@ function placing(ctx: StepContext, rule: (g: Battle) => CommandResult, more = fa
     const before = g.b.jobs.filter((j) => j.kind === 'build' || j.kind === 'move');
     const result = rule(g);
     const jobs = g.b.jobs.filter((j) => j.id >= first).map((j) => j.id);
-    if (jobs.length > 0) {
-      // What the same stroke had placed itself is not wanted back.
-      const gone = before.filter((j) => !g.b.jobs.includes(j) && !(more && g.b.batch.includes(j.id))).map(calledOff);
+    // What the same stroke had placed itself is not wanted back.
+    const gone = before.filter((j) => !g.b.jobs.includes(j) && !(more && g.b.batch.includes(j.id))).map(calledOff);
+    if (jobs.length > 0 || gone.length > 0) {
       const off = [...((more && g.b.off) || []), ...gone];
       if (off.length > 0) g.b.off = off;
       else delete g.b.off;
@@ -108,13 +108,13 @@ function placing(ctx: StepContext, rule: (g: Battle) => CommandResult, more = fa
   });
 }
 
-/** An order that calls a plan off: undo plans it again. */
+/** An order that calls a plan off, and with it all that waits for it: undo plans them again. */
 function callingOff(g: Battle, id: number, more: boolean): CommandResult {
-  const j = g.b.jobs.find((x) => x.id === id);
+  const before = g.b.jobs.filter((x) => x.id === id || x.kind === 'build' || x.kind === 'move');
   const result = cancelJob(g, id);
-  if (!result.ok || !j) return result;
+  if (!result.ok) return result;
   if (!more) g.b.batch = [];
-  g.b.off = [...((more && g.b.off) || []), calledOff(j)];
+  g.b.off = [...((more && g.b.off) || []), ...before.filter((x) => !g.b.jobs.includes(x)).map(calledOff)];
   return result;
 }
 

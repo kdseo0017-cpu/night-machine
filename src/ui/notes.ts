@@ -7,7 +7,7 @@ import { fuelFallsShort } from '../sim/battle/era';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
 import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
-import { homeSpot, inDigReach, isOutside, markedTiles, wayBack } from '../sim/battle/outside';
+import { digStop, homeSpot, inDigReach, isOutside, markedTiles, wayBack } from '../sim/battle/outside';
 import { projectNow } from '../sim/battle/research';
 import { hangsAt } from '../sim/battle/rig';
 import { canGoOut, isProvision, offDeck } from '../sim/battle/ways';
@@ -56,6 +56,9 @@ interface Note extends Chip {
   holds: ((board: Board) => boolean) | null;
 }
 
+/** Digging in `stuck`, beside the ids of machines. */
+const DIGS = -1;
+
 export class Notes {
   /** All that stand, the most urgent first; the screen shows the first few. */
   private events: Note[] = [];
@@ -68,6 +71,9 @@ export class Notes {
   private lacking = false;
   /** Since when, on the colony clock, a machine has had no room for what it makes. */
   private stuck = new Map<number, number>();
+  /** Why nothing marked was dug when last looked at, and when that was. */
+  private digs: 'noRoom' | 'noWay' | null = null;
+  private looked = -1e9;
   private unsaved = false;
   /** The raid whose result lies among the letters, or -1; `open` = its list is unfolded. */
   result = -1;
@@ -79,6 +85,8 @@ export class Notes {
     this.low = false;
     this.lacking = false;
     this.stuck.clear();
+    this.digs = null;
+    this.looked = -1e9;
     this.unsaved = false;
     this.result = -1;
     this.open = false;
@@ -179,6 +187,23 @@ export class Notes {
   }
 
   /**
+   * Why what is marked outside has not been dug for an hour of the working day although otters may go out: no room on the
+   * deck for one more load, or no way there (docs/design/work-goods-building.md, 5.13).
+   */
+  private digStuck(session: Session, board: Board): 'noRoom' | 'noWay' | null {
+    const { cfg } = board;
+    const now = session.world.clock.colonyTick;
+    const { hour } = session.sky;
+    // It is a way over the whole ground for each otter: a look every now and then will do.
+    if (now >= this.looked && now - this.looked < session.hourTicks / 10) return now - (this.stuck.get(DIGS) ?? now) >= STUCK_HOURS * session.hourTicks ? this.digs : null;
+    this.looked = now;
+    this.digs = hour < cfg.time.workFrom || hour >= cfg.time.workTo ? null : digStop(board);
+    if (!this.digs) this.stuck.delete(DIGS);
+    else if (!this.stuck.has(DIGS)) this.stuck.set(DIGS, now);
+    return now - (this.stuck.get(DIGS) ?? now) >= STUCK_HOURS * session.hourTicks ? this.digs : null;
+  }
+
+  /**
    * What is true now, in the fixed order of docs/design/raids-screen.md, 1.8.1: the dark era, the raid, otters down, the
    * lever, fuel, food, cold racks and power, the otters, the rest. What to do about the dark itself stands in the line at
    * the top of the screen.
@@ -240,6 +265,8 @@ export class Notes {
     // What hangs on the hull is clicked where it hangs.
     const placeOf = (o: DeckObject): number => (objectDef(cfg, o).onHull ? hangsAt(board, o) : o.tile);
     for (const o of this.noRoom(session, board)) add(`stuck.${o.id}`, 'yellow', t(!objectDef(cfg, o).onHull ? 'chip.stuck' : tanksOf(board).length > 0 ? 'chip.tanksFull' : 'chip.noTank', { name: t(`thing.${o.def}`) }), { tile: placeOf(o) });
+    const digs = this.digStuck(session, board);
+    if (digs) add('stuck.dig', 'yellow', t(digs === 'noRoom' ? 'chip.stuck' : 'chip.noWay', { name: t('column.mining') }), { tile: markedTiles(board)[0] });
     const next = nextProject(board);
     if (next) add('next', 'yellow', t('chip.next', { project: t(`project.${next.last}`) }), { tile: next.tile });
     return out;
