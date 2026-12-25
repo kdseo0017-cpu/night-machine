@@ -423,7 +423,7 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 
 1. A yellow notice as long as somebody calls: hours of driving there, and hours left. A click shows the place and opens its window.
 2. A sign at the edge of the screen points there while it is out of sight, whatever is in hand.
-3. A frame on the ground around the bunker. A click on it opens the window: distance, the way there in hours, fuel aboard in hours, time left. What does not suffice is red. The skills of who calls are not told: this one is a story, later ones will tell them.
+3. A frame on the ground around the bunker. A click on it opens the window: distance, the way there in hours, fuel aboard in hours, time left, how many monsters stand there and, beside it, how many came in the last raid *(ops)*. What does not suffice is red; the monsters are two plain figures without a word of warning. The skills of who calls are not told: this one is a story, later ones will tell them.
 4. A green notice when the otter has joined; a click goes to it.
 
 ### 6.3 Claude's readings (built this way, not approved yet)
@@ -439,6 +439,17 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 9. **A fight without an end.** If the dark or the net for stuck raids ends the fight, the door opens as well.
 10. **Combat gear** is not counted in this game: every otter has a set in the combat rack. So the set it brings changes no number; the rack keeps room for one charge more, as for every otter.
 11. **Marks** on the work table: its main skill first, its second as at the start. It is not given a bed: the player builds one.
+
+### 6.4 Measured (2026-12-25, one bot that always drives to the call, 20 grounds, to day 20)
+
+| | without wounds | with wounds |
+|---|---|---|
+| Fight at the bunker won | 18 of 20 | 16 of 20 |
+| Otter aboard, day (first to last) | 13.5 (12.5 to 14.5) | 13.4 (12.7 to 14.5) |
+| Games lost by day 20, with the rescue / without it | 3 / 2 | 4 / 4 |
+| Size at the bunker / of the raid before it (a shelled monster counts as three) | 42 / 36 | 42 / 37 |
+
+With wounds every one of the 15 fights against 39 monsters or fewer (size 49) was won, and one of the 5 against 41 or more (size 51). A fight that is lost there ends the game. 20 games are too few to tell whether the rescue costs games or saves them. Here the dark came after 8 light days.
 
 ---
 

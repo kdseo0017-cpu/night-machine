@@ -166,6 +166,12 @@ function calls(): Run {
   const r = settled();
   r.goods(['shale', 150]);
   r.untilHour(9);
+  // A raid behind it, so that the window of the call has all its lines.
+  r.send({ type: 'debug.raid', count: 28 });
+  r.until('the raid is over', () => {
+    r.b.monsters.length = 0;
+    return r.b.raid === null;
+  });
   r.send({ type: 'debug.rescue' });
   const { signal } = r.b.rescue;
   if (!signal) throw new Error('nobody calls');

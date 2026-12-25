@@ -6,6 +6,7 @@ import type { Board } from '../sim/battle/battle';
 import { bunkerBox, bunkersOf, hullGap2, inBox } from '../sim/battle/bunker';
 import { calendarTick } from '../sim/battle/calendar';
 import { readFuel } from '../sim/battle/devices';
+import { lastRaid } from '../sim/battle/raid';
 import { goalBefore, lengthOf, nextStop } from '../sim/battle/travel';
 import type { Ground } from '../sim/battle/types';
 import { escape } from './bits';
@@ -79,11 +80,15 @@ export function callHtml(session: Session, board: Board, span: (hours: number) =
   const facts = callFacts(session, board);
   if (!facts) return '';
   const { tiles, drive, fuel, left, reaches } = facts;
+  const { signal } = board.b.rescue;
+  const last = lastRaid(board.b);
   const rows: [string, string, boolean][] = left === null ? [['call.monsters', String(board.b.monsters.length), false]] : [
     ['call.distance', t('call.tiles', { n: tiles }), false],
     ['call.drive', span(drive), !reaches],
     ['call.fuel', t('span.hours', { h: Math.floor(fuel) }), !reaches],
     ['call.left', span(left), left < drive],
+    ['call.guards', String(signal?.guards.length ?? 0), false],
+    ...(last ? [['call.lastRaid', String(last.count), false] as [string, string, boolean]] : []),
   ];
   return `<b class="title">${escape(t('call.title'))}</b><p>${escape(t(left === null ? 'call.fight' : 'call.about'))}</p><table class="call">${rows
     .map(([name, value, bad]) => `<tr><td>${escape(t(name))}</td><td${bad ? ' class="bad"' : ''}>${escape(value)}</td></tr>`)
