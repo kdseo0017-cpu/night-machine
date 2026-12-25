@@ -152,8 +152,8 @@ export class Great {
       cloud.hide();
       return false;
     }
-    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), R / STRIKE.radius, STRIKE.fire * (calm ? 0.45 : 1), STRIKE.inner, (on < 0.2 || Math.abs(on - COURSE.sweep) < 0.2 ? 0.024 : 0.012) * (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * (0.55 + 0.45 * shine(bake, on)) * (calm ? 0.6 : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), on < 0 ? -15 * (-on / FALL) : 99);
-    this.power = on >= 0 && on < last ? Math.max(shine(bake, on), 1 - 3 * on) : 0;
+    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), R / STRIKE.radius, STRIKE.fire * (calm ? 0.45 : 1), STRIKE.inner, (on < 0.2 || Math.abs(on - COURSE.sweep) < 0.2 ? 0.024 : 0.012) * (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * (0.55 + 0.45 * shine(bake, on)) * (1 + 1.7 * Math.exp(-on * 2.4)) * (calm ? 0.6 : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), on < 0 ? -15 * (-on / FALL) : 99);
+    this.power = on >= 0 && on < last ? Math.max(shine(bake, on), 1 - 1.3 * on) : 0;
     return true;
   }
   dispose(): void {
@@ -404,7 +404,7 @@ export class Great {
       if (sky && out > 0) {
         // The light that leaves the gun is the moment: hard, and with long shadows through the rooms.
         rig.blast(this.from.x, WALL_H + 2.4, this.from.y, 30, WHITE, 78 * out * soft, 1.3);
-        rig.flash(this.spot.x, 7, this.spot.y, 14, WHITE, 320 * smooth(1 - left / (this.plan.lead ?? 1)) * soft);
+        rig.flash(this.spot.x, 7, this.spot.y, 14, WHITE, (330 + 130 * smooth(1 - left / (this.plan.lead ?? 1))) * soft);
       } else rig.blast(this.spot.x - 1, 4.5, this.spot.y + 1, 18, WHITE, 32 * k, 1.5);
       rig.flash(this.spot.x, 1.2, this.spot.y, 7, WHITE, 22 * k);
     }
@@ -414,7 +414,7 @@ export class Great {
     }
     if (on >= 0 && off < 0) {
       // One lamp throws the shadows; it is as strong as the light that can be seen.
-      const k = (0.25 + power) * (0.8 + 0.5 * smooth(on / 4.6)) * (1 + 1.4 * Math.exp(-on * 9)) * soft;
+      const k = (0.25 + power) * (0.8 + 0.5 * smooth(on / 4.6)) * (1 + 0.75 * Math.exp(-on * 3.2)) * soft;
       rig.blast(standing.x, 2 + R * 0.4, standing.y, 18 + R * 3.6, WHITE, 120 * k, 1.5);
       rig.flash(standing.x, 0.7, standing.y, 5.5, WHITE, 110 * k);
       // What lights the dust: from the middle outward, and a little from above, or its billows would have no shape.
