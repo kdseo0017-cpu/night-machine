@@ -9,7 +9,8 @@ import { drawRescued, firstDraw } from './crew';
 import { hullField } from './derive';
 import { UNREACHABLE, costAt } from './field';
 import { tileOfGround } from './terrain';
-import { BARE, CORNERS, HOUSE, bench, disarm, eventsOf, fell, setHour, type Bench } from './testHelpers';
+import { setBuildable } from '../map/edit';
+import { BARE, CORNERS, HOUSE, bench, raised, disarm, eventsOf, fell, setHour, type Bench } from './testHelpers';
 import type { Ground } from './types';
 
 const B = battleConfig.battle;
@@ -141,12 +142,17 @@ describe('the call', () => {
   });
 
   it('draws from streams of its own', () => {
-    const streams = (called: boolean): Record<string, unknown> => {
-      const t = caller();
-      t.step(...(called ? [{ type: 'debug.rescue' } as const] : []));
-      return { ...t.world.rng } as Record<string, unknown>;
-    };
-    expect(streams(true)).toMatchObject(streams(false));
+    const t = caller();
+    raid(t, 6);
+    const before = { ...t.world.rng } as Record<string, unknown>;
+    call(t);
+    arrive(t);
+    clear(t);
+    t.until(() => newcomer(t) !== undefined, 4 * HOUR);
+    const now = t.world.rng as Record<string, unknown>;
+    const drawn = Object.keys(now).filter((key) => now[key] !== before[key]);
+    // The next ordinary raid is drawn anew, and otters pass their time.
+    expect(drawn.filter((key) => !['raids', 'pastime'].includes(key)).sort()).toEqual(['crew.rescue', 'crew.rescue.looks', 'rescue']);
   });
 
   it('is guarded by a little more than the last ordinary raid, bare and shelled, all near the bunker', () => {
@@ -246,6 +252,41 @@ describe('the way there', () => {
     expect([t.b.raid, t.b.rescue.signal!.phase]).toEqual([null, 'calls']);
   });
 
+  it('wakes nobody on the way past them, however near', () => {
+    const t = caller(1, BARE);
+    const s = call(t);
+    const { deck } = t.b;
+    // Beside the way of the machine, between the two distances.
+    Object.assign(s, { x: deck.x + 40, y: deck.y + deck.size + R.guards.around + Math.floor((R.guards.near + R.guards.far) / 2) });
+    s.guards = [{ def: s.guards[0]!.def, x: s.x - 1, y: s.y }];
+    t.sim.dropDerived(t.world);
+    drive(t, { x: deck.x + 90, y: deck.y });
+    let least = Infinity;
+    t.until(() => {
+      least = Math.min(least, gap(t));
+      return t.b.travel.phase === 'anchored' && t.b.travel.x > 80;
+    }, 6 * HOUR);
+    expect(least).toBeLessThan(R.guards.far);
+    expect([t.b.records.length, t.b.rescue.signal!.phase]).toEqual([0, 'calls']);
+  });
+
+  it('leaves the machine time to mend after an ordinary raid beside the bunker', () => {
+    const t = caller(1, BARE);
+    raid(t, 6);
+    const s = call(t);
+    // It stands within reach when the raid ends.
+    const { deck } = t.b;
+    t.step({ type: 'debug.raid', count: 1 });
+    Object.assign(s, { x: deck.x + deck.size + R.guards.around + Math.floor((R.guards.near + R.guards.far) / 2), y: deck.y + 2 });
+    s.guards = [{ def: s.guards[0]!.def, x: s.x - 1, y: s.y }];
+    clear(t);
+    const from = now(t);
+    t.until(() => t.b.raid !== null, 6 * HOUR);
+    expect(t.b.raid!.rescue).toBe(true);
+    expect(now(t) - from).toBeGreaterThan(R.restHours * HOUR - 5);
+    expect(now(t) - from).toBeLessThan(R.restHours * HOUR + 5);
+  });
+
   it('nobody digs beside the monsters, and no module reaches out to them', () => {
     const t = caller(1, BARE);
     const s = call(t);
@@ -327,6 +368,13 @@ describe('the fight', () => {
     const [ordinary, fight] = t.b.records;
     expect([ordinary!.rescue, fight!.rescue]).toEqual([false, true]);
     expect(fight!.size).toBeGreaterThan(ordinary!.size);
+    // Had the first bunker been in vain, the next one would not be larger for it.
+    Object.assign(t.b.rescue, { next: -1, signal: null, comes: -1, joined: null });
+    t.b.otters.length = B.start.otters.length;
+    fight!.size = 500;
+    const s = call(t);
+    const room = s.guards.reduce((sum, m) => sum + (R.guards.kinds.find((k) => k.monster === m.def)?.room ?? 1), 0);
+    expect(room).toBeLessThan(2 * ordinary!.size);
   });
 });
 
@@ -365,6 +413,29 @@ describe('coming aboard', () => {
     const t = freed();
     t.until(() => t.b.rescue.comes < 0, t.seconds(60));
     expect(inside(t)).toBe(true);
+  });
+
+  it('open parts of the deck are on its way, not the end of it', () => {
+    // On the east side of the house hangs its rig.
+    const sides = [[-1, 0], [0, 1], [0, -1]] as const;
+    for (const start of [HOUSE, CORNERS]) {
+      for (const seed of [1, 2]) {
+        const t = raised(caller(seed, { ...BARE, start: { ...start, fuel: B.fuel.capacity } }));
+        const { deck } = t.b;
+        const { map } = t.world.state;
+        for (const [dx, dy] of sides) {
+          const [x, y] = [deck.x + dx * deck.size, deck.y + dy * deck.size];
+          t.b.joined.push({ x, y, closed: false });
+          setBuildable(map, null, Array.from({ length: deck.size ** 2 }, (_, i) => (y + Math.floor(i / deck.size)) * map.width + x + (i % deck.size)), true);
+        }
+        t.sim.dropDerived(t.world);
+        call(t);
+        arrive(t);
+        clear(t);
+        t.until(() => t.b.rescue.comes < 0, t.seconds(60));
+        expect([seed, inside(t)]).toEqual([seed, true]);
+      }
+    }
   });
 
   it('it finds the machine that has driven on, as soon as it stands', () => {

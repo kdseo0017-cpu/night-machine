@@ -397,7 +397,7 @@ export class Controls {
     const dy = Math.floor(this.hover / width) - box.y - Math.floor(box.h / 2);
     const { x, y } = board.b.travel;
     // It stops by itself before the monsters around a bunker: there it is drawn.
-    const stop = goalBefore(board, x + dx, y + dy);
+    const stop = goalBefore(board, session.sky, x + dx, y + dy);
     return { dx: stop.x - x, dy: stop.y - y, problem: goalProblem(board, session.sky, x + dx, y + dy) };
   }
 

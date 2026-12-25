@@ -145,10 +145,10 @@ function aim(g: Battle): boolean {
   return true;
 }
 
-/** The last place on the straight way to a goal to which the machine may go: it stops before the monsters around a bunker (./bunker.ts, `shutsOff`). */
-export function goalBefore(g: Board, x: number, y: number): { x: number; y: number } {
+/** The last place on the straight way to a goal to which the machine may go: it stops before the monsters around a bunker (./bunker.ts, `shutsOff`), but for nothing in the dark. */
+export function goalBefore(g: Board, sky: Sky, x: number, y: number): { x: number; y: number } {
   const from = nextStop(g.b.travel);
-  if (!g.b.rescue.signal) return { x, y };
+  if (!g.b.rescue.signal || noRest(g, sky)) return { x, y };
   const [dx, dy] = [x - from.x, y - from.y];
   const all = Math.max(Math.abs(dx), Math.abs(dy));
   let last = from;
@@ -193,7 +193,7 @@ function isHere(travel: Travel, x: number, y: number): boolean {
 /** Why the machine does not set out for a place, or null: it is there already, or its fuel does not reach. In the dark it only has to get away. */
 export function goalProblem(g: Board, sky: Sky, toX: number, toY: number): string | null {
   const { travel } = g.b;
-  const { x, y } = goalBefore(g, toX, toY);
+  const { x, y } = goalBefore(g, sky, toX, toY);
   const goal = goalOf(travel);
   if (goal?.x === x && goal.y === y) return 'unchanged';
   // Pointing at the machine itself means to stop there. In the dark it does not stop.
@@ -204,7 +204,7 @@ export function goalProblem(g: Board, sky: Sky, toX: number, toY: number): strin
 /** The player points at a place. */
 export function setGoal(g: Battle, toX: number, toY: number): CommandResult {
   const from = nextStop(g.b.travel);
-  const { x, y } = goalBefore(g, toX, toY);
+  const { x, y } = goalBefore(g, skyNow(g), toX, toY);
   if (isHere(g.b.travel, x, y)) {
     anchorNow(g);
     return OK;

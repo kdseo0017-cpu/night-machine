@@ -24,13 +24,13 @@ export function callOf({ b }: Board): Ground | null {
   return signal && signal.phase !== 'open' ? signal : null;
 }
 
-/** The old bunker on a tile of the map: the one that calls, one that is empty, or none. */
-export function bunkerAt(board: Board, tile: number): 'calls' | 'empty' | null {
+/** The old bunker on a tile of the map: the one that calls, one whose otter waits for the machine to stand, one that is empty, or none. */
+export function bunkerAt(board: Board, tile: number): 'calls' | 'open' | 'empty' | null {
   const { b, cfg, d } = board;
   if (tile < 0) return null;
   const [x, y] = [(tile % d.width) + b.travel.x, Math.floor(tile / d.width) + b.travel.y];
   const at = bunkersOf(b).find((one) => inBox(bunkerBox(cfg, one), x, y));
-  return !at ? null : at === callOf(board) ? 'calls' : 'empty';
+  return !at ? null : at === callOf(board) ? 'calls' : at === b.rescue.signal ? 'open' : 'empty';
 }
 
 /** Where on the map, in tiles, the middle of the bunker is that calls. */
@@ -60,7 +60,7 @@ export function callFacts(session: Session, board: Board): CallFacts | null {
   const { signal } = b.rescue;
   if (!at || !spot || !signal) return null;
   // As a click with Drive on the middle of the bunker would send it (`Controls.course`).
-  const goal = goalBefore(board, b.travel.x + Math.floor(spot.x) - d.box.x - Math.floor(d.box.w / 2), b.travel.y + Math.floor(spot.y) - d.box.y - Math.floor(d.box.h / 2));
+  const goal = goalBefore(board, session.sky, b.travel.x + Math.floor(spot.x) - d.box.x - Math.floor(d.box.w / 2), b.travel.y + Math.floor(spot.y) - d.box.y - Math.floor(d.box.h / 2));
   const from = nextStop(b.travel);
   const drive = lengthOf(goal.x - from.x, goal.y - from.y) / 1000 / cfg.travel.speed / cfg.time.hourSeconds;
   const { store, elsewhere } = readFuel(board);

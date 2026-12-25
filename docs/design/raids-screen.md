@@ -428,14 +428,14 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 
 ### 6.3 Claude's readings (built this way, not approved yet)
 
-1. **Where the machine stops.** It stops by itself 10 tiles before the monsters, also when it only passes by. Whoever points at the bunker gets the fight at the shortest distance; whoever anchors between 10 and 15 gets it, too. In the dark nothing stops it.
+1. **Where the machine stops.** It stops by itself 10 tiles before the monsters, also when it only passes by. Whoever points at the bunker gets the fight at the shortest distance; whoever anchors between 10 and 15 gets it, too. In the dark nothing stops it. When an ordinary raid ends beside them, they leave the machine alone for 2 more hours: else one fight would follow the other with no time to mend anything.
 2. **The size of things.** The bunker is 5 x 4 tiles with one free tile around it; the monsters stand within 4 tiles of it. Both distances are measured from the hull to the ground on which they stand.
 3. **They come together.** They turn to the base so that they arrive after the 30 seconds of the alarm. A hit on one of them wakes all.
 4. **The call and the dark.** It goes out at the warning before the dark at the latest, even when its 3 days are not over.
 5. **A missed bunker** stays where it is, open and empty; whoever called goes on and calls from elsewhere. Empty ones are crushed by the machine like rocks, one with an otter in it is not.
 6. **A full crew** hears no call. A call waits until the base stands still.
 7. **Nobody digs** within reach of the monsters, and no module is added that would come too near to them.
-8. **The way in** *(asked for)*. The otter comes in as any otter from outside does, through doors that let it. Where no way in is open it climbs over the wall. It comes out only while the machine stands in the light with more than an hour to the dark; if the machine has left, it comes from the side of the bunker once the machine stands again. When the dark falls it jumps on if the machine would run over its bunker.
+8. **The way in** *(asked for)*. The otter comes in as any otter from outside does, through doors that let it and over parts of the deck that are still open. Where no way in is open it climbs over the wall. It comes out only while the machine stands in the light with more than an hour to the dark; if the machine has left, it comes from the side of the bunker once the machine stands again. When the dark falls it jumps on if the machine would run over its bunker. As long as it waits in the open bunker, a notice says so.
 9. **A fight without an end.** If the dark or the net for stuck raids ends the fight, the door opens as well.
 10. **Combat gear** is not counted in this game: every otter has a set in the combat rack. So the set it brings changes no number; the rack keeps room for one charge more, as for every otter.
 11. **Marks** on the work table: its main skill first, its second as at the start. It is not given a bed: the player builds one.

@@ -83,6 +83,9 @@ describe('the call for help on the screen', () => {
     controls.hover = middle();
     expect(tileHtml(session, board(), controls)).toContain(t('thing.bunker'));
     const { signal } = board().b.rescue;
+    signal!.phase = 'open';
+    expect(bunkerAt(board(), controls.hover)).toBe('open');
+    expect(tileHtml(session, board(), controls)).toContain(t('bunker.open'));
     board().b.rescue.signal = null;
     board().b.rescue.empty.push({ x: signal!.x, y: signal!.y });
     expect(bunkerAt(board(), controls.hover)).toBe('empty');

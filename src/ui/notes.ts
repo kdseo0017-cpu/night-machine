@@ -274,6 +274,7 @@ export class Notes {
     if (digs) add('stuck.dig', 'yellow', t(digs === 'noRoom' ? 'chip.stuck' : 'chip.noWay', { name: t('column.mining') }), { tile: markedTiles(board)[0] });
     const call = callFacts(session, board);
     if (call?.left != null) add('call', 'yellow', t('chip.call', { drive: spanText(call.drive), left: spanText(call.left) }), { spot: callSpot(board) ?? undefined, call: true });
+    if (b.rescue.signal?.phase === 'open') add('freed', 'yellow', t('chip.freed'));
     const next = nextProject(board);
     if (next) add('next', 'yellow', t('chip.next', { project: t(`project.${next.last}`) }), { tile: next.tile });
     return out;

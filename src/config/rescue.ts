@@ -45,6 +45,8 @@ export interface RescueConfig {
      */
     kinds: { monster: string; share: number; room: number }[];
   };
+  /** After the end of an ordinary raid the monsters at a bunker leave the machine alone for so many hours. */
+  restHours: number;
   /** The otter sets out for the machine as long as there are more than this many hours to the dark. */
   boardHours: number;
   otter: {
@@ -73,6 +75,7 @@ export const rescueNumbers: RescueConfig = {
     size: { from: 1.1, to: 1.2 }, // [director 2026-12-25]
     kinds: [{ monster: 'shelled', share: 0.125, room: 3 }], // as in the raids
   },
+  restHours: 2, // [Claude, for testing]
   boardHours: 1, // [Claude, for testing]
   otter: {
     mains: ['crafting', 'construction', 'research', 'mining'],

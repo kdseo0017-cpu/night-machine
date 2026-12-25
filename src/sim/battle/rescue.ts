@@ -60,7 +60,7 @@ export function runRescue(g: Battle): void {
   if (signal) {
     if (signal.phase !== 'calls') return;
     if (now >= signal.until) return miss(g, signal);
-    if (!b.raid && stands(g) && hullGap2(b, guardBox(cfg, signal)) <= cfg.rescue.guards.far ** 2) startFight(g, signal);
+    if (!b.raid && now >= signal.calm && stands(g) && hullGap2(b, guardBox(cfg, signal)) <= cfg.rescue.guards.far ** 2) startFight(g, signal);
     return;
   }
   if (rescue.joined || rescue.comes >= 0) return;
@@ -115,6 +115,7 @@ function call(g: Battle, sky: Sky): void {
   b.rescue.signal = {
     ...groundOf(g, place),
     phase: 'calls',
+    calm: 0,
     until: Math.min(nowOf(g) + lastsHours * hour, nowOf(g) + sky.toDark - cfg.era.warningHours * hour),
     guards: kinds.map((def, i) => ({ def, ...groundOf(g, spots[i % spots.length] as TileIndex) })),
   };
@@ -223,6 +224,8 @@ export function runBunker(g: Battle): void {
       g.ctx.emit({ type: 'rescue.opened' });
     }
   }
+  // One fight right after the other would leave no time to mend anything.
+  if (signal?.phase === 'calls' && b.raid) signal.calm = nowOf(g) + Math.round(g.cfg.rescue.restHours * hourTicks(g.config));
   if (signal?.phase === 'open') {
     // In the dark the machine does not stop for it: it jumps on when it would be run over.
     if (hullGap2(b, bunkerBox(g.cfg, signal)) <= g.cfg.land.clearance ** 2) climb(g, comeOut(g, signal, d.box.y * d.width + d.box.x));
@@ -275,7 +278,10 @@ function comeOut(g: Battle, { x, y }: Signal, tile: TileIndex): Otter {
   return o;
 }
 
-/** It goes inside before it does anything else; where nothing lets it in, it climbs over the wall. It is never left outside. */
+/**
+ * It goes inside before it does anything else, over open parts of the deck as well; where nothing lets it in, it climbs
+ * over the wall. It is never left outside.
+ */
 function comeAboard(g: Battle): void {
   const { b, d } = g;
   const o = b.otters.find((x) => x.id === b.rescue.comes) as Otter;
@@ -285,7 +291,8 @@ function comeAboard(g: Battle): void {
     g.ctx.emit({ type: 'rescue.joined', otter: o.id });
     return;
   }
-  if (o.down || o.cost > 0 || !isOutside(g, o) || g.tick % g.cfg.otter.thinkTicks !== 0) return;
+  // On the open deck a raid tells it where to go, as it tells everybody.
+  if (o.down || o.cost > 0 || (b.raid && !isOutside(g, o)) || g.tick % g.cfg.otter.thinkTicks !== 0) return;
   o.lookAt = g.tick + 2 * g.cfg.otter.thinkTicks;
   const home = homeSpot(g, o);
   if (home >= 0) {

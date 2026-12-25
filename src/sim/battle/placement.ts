@@ -48,15 +48,18 @@ export function modulePrice(g: Board, tile: TileIndex = (g.b.deck.y - g.b.deck.s
   return out;
 }
 
-/** Does a rock stand where a module would be, or too near to it? Veins lie flush and are in nobody's way. */
-export function rockNear({ b, d, cfg }: Board, tile: TileIndex): boolean {
+/** What stands where a module would be, or too near to it: a rock or an old bunker. Veins lie flush and are in nobody's way. */
+export function inWay({ b, d, cfg }: Board, tile: TileIndex): 'rock' | 'bunker' | null {
   const { clearance } = cfg.land;
   const x = tile % d.width;
   const y = Math.floor(tile / d.width);
   for (let ty = Math.max(0, y - clearance); ty < Math.min(d.height, y + b.deck.size + clearance); ty++) {
-    for (let tx = Math.max(0, x - clearance); tx < Math.min(d.width, x + b.deck.size + clearance); tx++) if (landAt(d, cfg, ty * d.width + tx)?.blocksMove || d.bunker.has(ty * d.width + tx)) return true;
+    for (let tx = Math.max(0, x - clearance); tx < Math.min(d.width, x + b.deck.size + clearance); tx++) {
+      if (d.bunker.has(ty * d.width + tx)) return 'bunker';
+      if (landAt(d, cfg, ty * d.width + tx)?.blocksMove) return 'rock';
+    }
   }
-  return false;
+  return null;
 }
 
 /** The tiles beside which an otter stands to work on a job. A module is worked on from the deck at the joint, and what hangs on the hull from behind it. */

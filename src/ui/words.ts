@@ -272,7 +272,7 @@ function outsideHtml(board: Board, tile: number): string {
   const rig = hungBefore(board, tile);
   if (rig) return `<b>${escape(t(`thing.${rig.def}`))}</b>${deviceLine(board, rig)}${groundLine(board, rig)}`;
   const old = bunkerAt(board, tile);
-  if (old) return `<b>${escape(t('thing.bunker'))}</b>${escape(t(old === 'calls' ? 'call.title' : 'bunker.empty'))}`;
+  if (old) return `<b>${escape(t('thing.bunker'))}</b>${escape(t(old === 'calls' ? 'call.title' : `bunker.${old}`))}`;
   const kind = Object.keys(cfg.terrain)[(d.land[tile] ?? 0) - 1];
   if (kind !== undefined) return `<b>${escape(t(`thing.${kind}`))}</b>`;
   const goods = goodsText(b.stock[String(tile)]);

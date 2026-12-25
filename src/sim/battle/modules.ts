@@ -15,7 +15,7 @@ import { lift, putDown } from './goods';
 import { hangAgain, hungOn } from './rig';
 import { leaveWork, lookAgain, orderModule } from './jobs';
 import { leaveEnclosed, unmarkUnder } from './outside';
-import { flood, moduleTiles, moduleWalls, otterFloor, replacedBy, rockNear } from './placement';
+import { flood, moduleTiles, moduleWalls, otterFloor, replacedBy, inWay } from './placement';
 import { capReason, moduleCap } from './tier';
 
 /** Why no module can be joined with its top-left tile here, or null. */
@@ -33,7 +33,7 @@ export function moduleProblem(g: Board, tile: TileIndex): string | null {
   if (!tiles.some((t) => FOUR.some(([dx, dy]) => d.deck[t + dy * d.width + dx] === 1))) return 'noJoint';
   if (tiles.some((t) => d.deck[t] === 1)) return 'overlap';
   if (reachesGuards(g, tile)) return 'guards';
-  return rockNear(g, tile) ? 'rock' : null;
+  return inWay(g, tile);
 }
 
 export function placeModule(g: Battle, tile: TileIndex): CommandResult {

@@ -429,6 +429,8 @@ export interface Rescue {
     phase: 'calls' | 'fight' | 'open';
     /** Calendar tick at which the call goes out. */
     until: number;
+    /** Calendar tick from which the monsters turn to the machine: not right after an ordinary raid. */
+    calm: number;
     /** The monsters around it, as long as it calls. Once they turn to the machine they are a raid (`BattleState.raid`). */
     guards: (Ground & { def: string })[];
   }) | null;
