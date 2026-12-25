@@ -497,9 +497,9 @@ function growth(seed: number): boolean {
       const inside = b.objects.reduce((n, o) => n + (numbers.objects[o.def]?.fuelStore ? (o.holds.chemfuel ?? 0) : 0), 0);
       const lacks = (numbers.objects.workbench?.device?.recipes?.flame?.takes.chemfuel ?? 0) - total(b, 'chemfuel') + inside;
       if (went.refined && !went.pieces && lacks > 0) commands.push({ type: 'debug.goods', item: 'chemfuel', amount: lacks });
-      if (!went.refined && b.objects.some((o) => o.def === 'refinery')) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
-      // The flame turret has taken its refined fuel: more shale for what the machine is to drive on.
-      if (went.pieces && !paid) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
+      if (!went.refined && b.objects.some((o) => o.def === 'refinery') && total(b, 'shale') < 160) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
+      // The flame turret has taken its refined fuel: more shale for what the machine is to drive on, unless some is aboard. Raw shale burns first.
+      if (went.pieces && !paid && inside === 0) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
       paid = went.pieces;
       if (went.refined && went.pieces && b.travel.phase === 'anchored') commands.push({ type: 'travel.steer', dx: 1, dy: 0 });
     }
