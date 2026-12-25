@@ -11,7 +11,7 @@ import { DIMMEST } from './lamps';
 import { Notes } from './notes';
 import { aboard, faceOf } from './panels';
 import { Session } from './session';
-import { doing } from './words';
+import { doing } from './otterCard';
 import './testHouse';
 
 const B = battleConfig.battle;
