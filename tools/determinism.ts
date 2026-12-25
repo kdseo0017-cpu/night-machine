@@ -624,6 +624,8 @@ function defence(seed: number): boolean {
     if (!g) return fail('no battle');
     const commands: GameCommand[] = [];
     calm = b.raid ? 0 : calm + 1;
+    // Another dish for the stove: random orders do not hit on it in every version.
+    if (i === tickRate) for (const o of b.objects) for (const item of numbers.objects[o.def]?.device?.dishes ? (numbers.objects[o.def]?.device?.makes ?? []) : []) if (item !== o.makes) commands.push({ type: 'device.make', object: o.id, item });
     if (!b.raid) {
       if (b.leverDown) commands.push({ type: 'lever.set', down: false });
       if (i % (20 * tickRate) === 0) {
