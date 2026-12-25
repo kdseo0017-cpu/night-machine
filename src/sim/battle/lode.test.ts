@@ -53,9 +53,11 @@ describe('where a great lode lies', () => {
     expect(boxes).toBe(0); // no rectangle
   });
 
-  it('is never near the start and never on a field of shale', () => {
+  it('is never near the start, so that the first one is always one to drive to, and never on a field of shale', () => {
     const { margin, size } = B.deck;
-    for (const { seed, lode } of some(60, 1)) {
+    // Further off than otters go to dig.
+    expect(lodes.free).toBeGreaterThan(B.land.digTiles);
+    for (const { seed, lode } of some(200, 1)) {
       for (const t of lode.tiles) {
         for (const m of [{ x: 0, y: 0 }, ...B.start.modules]) {
           const off = (at: number, from: number): number => Math.max(margin + from - at, at - margin - from - size + 1, 0);

@@ -1,4 +1,4 @@
-// A great lode of iron, one tile each, y = 0 where feet stand. Its tiles read as one broken seam: thick blocks of ore,
+// A great lode of iron, one tile each, y = 0 where feet stand. Its tiles read as one broken seam: thick slabs of ore,
 // rust red on their flanks and dark steel grey where they broke, stand close together in stained earth. It lies low: the
 // machine drives over it. What is dug goes block after block and leaves a trench with a rim of thrown-up earth and crumbs.
 //   state: { x, y, z, amount: 0..1 = what is left of it, n: 0..1 = a number of its own,
@@ -7,13 +7,10 @@ import { hash2 as hash } from '../../noise.ts';
 import { addFaces, clamp01, lerp, Mesher, mixPaint, Rig, rng, shardFaces, slots, smooth, TAU, tone } from './kit.js';
 import { bed, BED, held, layouts, open } from './vein.js';
 
-/** Which of the three drafts in docs/art/iron-lode.png: 1 slabs that lean one way, 2 boulders, 3 layers. The others go when one is chosen. */
-const DRAFT = /** @type {number} */ (1);
 /** How large the blocks of a tile are (half their length), the largest first. */
-const BLOCKS = DRAFT === 2 ? [0.3, 0.27, 0.24, 0.21, 0.19, 0.17, 0.14, 0.12, 0.1, 0.09] : DRAFT === 3 ? [0.33, 0.3, 0.28, 0.25, 0.22, 0.2, 0.17, 0.14] : [0.27, 0.25, 0.23, 0.21, 0.19, 0.18, 0.16, 0.14, 0.13, 0.11, 0.1, 0.09];
+const BLOCKS = [0.27, 0.25, 0.23, 0.21, 0.19, 0.18, 0.16, 0.14, 0.13, 0.11, 0.1, 0.09];
 /** The order in which they are dug: large and small by turns. */
 const GOES = BLOCKS.map((_, i) => (i * 5 + 3) % BLOCKS.length);
-if (new Set(GOES).size !== BLOCKS.length) GOES.forEach((_, i) => { GOES[i] = (i * 3 + 1) % BLOCKS.length; });
 const PLACES = layouts(BLOCKS.map((r) => r * 0.8), 41);
 const HEAPS = 3;
 const CRUMBS = 9;
@@ -42,14 +39,8 @@ export function build({ cap = 1 } = {}) {
   BLOCKS.forEach((rad, i) => m.part(`p${i}`, 0, 0, 0, () => {
     const q = 0.88 + 0.24 * r();
     // What broke faces up and shows the metal; the flanks are weathered.
-    const bare = i % 4 !== 1;
-    const paintFn = DRAFT === 2 ? (nx, ny) => tone(ny > 0.35 ? (bare ? iron : red) : ny > 0 ? red : dull, q * (0.85 + 0.3 * r())) : (nx, ny) => (ny > 0.62 && r() < 0.72 ? tone(iron, q * (0.85 + 0.4 * r())) : tone(ny > 0.1 ? red : dull, q * (0.85 + 0.3 * r())));
-    if (DRAFT === 2) addFaces(m, shardFaces(r, rad, rad * 0.8, rad * 0.86, 16, { depth: [0.62, 0.84] }), red, { paintFn });
-    else if (DRAFT === 3) {
-      // Layers of iron and of rust, seen from their edge.
-      const layers = 3 + (i % 2);
-      for (let k = 0; k < layers; k++) m.box(0, 0, ((k + 0.5) / layers - 0.5) * rad * 1.5, rad * 2 * (0.8 + 0.2 * r()), rad * (0.9 + 0.35 * r()), (rad * 1.5) / layers, tone(k % 2 ? iron : red, q * (0.85 + 0.3 * r())), { bevel: 0.012 });
-    } else addFaces(m, shardFaces(r, rad, rad * 0.95, rad * 0.62, 7, { depth: [0.6, 0.92] }), red, { paintFn });
+    const paintFn = (nx, ny) => (ny > 0.62 && r() < 0.72 ? tone(iron, q * (0.85 + 0.4 * r())) : tone(ny > 0.1 ? red : dull, q * (0.85 + 0.3 * r())));
+    addFaces(m, shardFaces(r, rad, rad * 0.95, rad * 0.62, 7, { depth: [0.6, 0.92] }), red, { paintFn });
   }));
   for (const side of SIDES) for (let i = 0; i < HEAPS; i++) m.part(`${side}${i}`, 0, 0, 0, () => {
     // A low mound with an uneven foot, long as the edge it lies on.
@@ -96,9 +87,7 @@ export function pose(r, s) {
     if (k <= 0.02) return void r.hide(part);
     const [x, z] = held(j, px * mx + (by(i, 13) - 0.5) * 0.06, pz * mz + (by(i, 14) - 0.5) * 0.06, rad * k * 0.85, out);
     // They all lean the same way, as the layers in the rock do; each a little its own way.
-    if (DRAFT === 1) r.move(part, x, -rad * 0.12, z).turn(part, 0.42 + 0.3 * (by(i, 16) - 0.5), 0.6 + (by(i, 15) - 0.5) * 0.9, 0.25 * (by(i, 17) - 0.5)).size(part, k, k * (0.75 + 0.5 * by(i, 18)), k);
-    else if (DRAFT === 2) r.move(part, x, -rad * 0.32, z).turn(part, 0.3 * (by(i, 16) - 0.5), by(i, 15) * TAU, 0.3 * (by(i, 17) - 0.5)).size(part, k * 1.1, k, k * 1.1);
-    else r.move(part, x, -rad * 0.2, z).turn(part, 0.16 * (by(i, 16) - 0.5), 0.6 + (by(i, 15) - 0.5) * 0.7, 0.2 * (by(i, 17) - 0.5)).size(part, k * 1.05, k * (0.7 + 0.5 * by(i, 18)), k * 1.05);
+    r.move(part, x, -rad * 0.12, z).turn(part, 0.42 + 0.3 * (by(i, 16) - 0.5), 0.6 + (by(i, 15) - 0.5) * 0.9, 0.25 * (by(i, 17) - 0.5)).size(part, k, k * (0.75 + 0.5 * by(i, 18)), k);
   });
   SIDES.forEach((side, k) => {
     for (let i = 0; i < STAINS; i++) {
