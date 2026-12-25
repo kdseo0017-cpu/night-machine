@@ -76,17 +76,18 @@ describe('a shell', () => {
 });
 
 describe('heat', () => {
-  it('goes in and out more slowly the more it takes', () => {
+  it('goes in and out more slowly the larger the body, whatever the shell', () => {
     const { t, ms } = range([], [[4, -3], [6, -3]]);
     const [light, heavy] = ms as [Monster, Monster];
     heavy.def = 'shelled';
     warm(B, light, FLAME, 0.1);
     warm(B, heavy, FLAME, 0.1);
-    expect(light.heat / heavy.heat).toBeCloseTo(HARD.heatCapacity / SHARD.heatCapacity);
+    expect(light.heat / heavy.heat).toBeCloseTo(HARD.size / SHARD.size);
     for (const m of ms) Object.assign(m, { heat: burns.from - 1, hp: 1e6 });
     t.run(TICKS);
     const lost = ms.map((m) => burns.from - 1 - m.heat);
-    expect(lost[0]).toBeGreaterThan(2 * lost[1]!);
+    expect(lost[0]).toBeGreaterThan(1.2 * lost[1]!);
+    expect(HARD.size).toBeGreaterThan(SHARD.size);
     expect(ms.map((m) => m.hp)).toEqual([1e6, 1e6]);
     t.until(() => ms.every((m) => m.heat === 0), 60 * TICKS);
   });
@@ -195,21 +196,16 @@ describe('the flame turret', () => {
     expect(check()).toContain('in one go');
   });
 
-  it('burns less than a basic turret shoots, and softens a shell in part: two together do it wholly', () => {
+  it('burns less than a basic turret shoots, and alone it has a shell wholly soft in one go and not cold again before the next', () => {
     expect(burns.damage).toBeLessThan((GUN.damage * GUN.hitChance) / GUN.shotSeconds);
-    const hottest = (turrets: StartDef['turrets']): number => {
-      const { t, ms: [m] } = range(turrets, [[4, -2]], 'shelled', 1e6);
-      let most = 0;
-      for (let i = 0; i < 5 * (FLAME.burnSeconds + FLAME.restSeconds) * TICKS; i++) {
-        t.step();
-        most = Math.max(most, m!.heat);
-      }
-      return most;
-    };
-    const alone = hottest(mine);
-    expect(alone).toBeGreaterThan(burns.from);
-    expect(alone).toBeLessThan(softens.to);
-    expect(hottest([{ def: 'flame', x: 3, y: 0 }, { def: 'flame', x: 5, y: 0 }])).toBeGreaterThan(softens.to);
+    const { t, ms: [m] } = range(mine, [[4, -2]], 'shelled', 1e6);
+    t.until(() => m!.heat >= softens.to, FLAME.burnSeconds * TICKS);
+    // From the second go on it is never cold.
+    t.run((FLAME.burnSeconds + FLAME.restSeconds) * TICKS);
+    for (let i = 0; i < 3 * (FLAME.burnSeconds + FLAME.restSeconds) * TICKS; i++) {
+      t.step();
+      expect(m!.heat).toBeGreaterThan(softens.from);
+    }
   });
 
   it('heats all it sees in its cone, and nothing beside it, behind it or beyond its range', () => {

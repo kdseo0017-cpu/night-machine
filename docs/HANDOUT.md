@@ -18,7 +18,14 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 Compared with the last one, `e66e47e`. Its saves do not open (save version 24 instead of 23: a save holds how long each flame turret has burned).
 
-- The flame turret burns for 3 seconds and rests for 3, and burning takes 1 health a second instead of 3. While it rests it keeps its aim and its power. Range, cone, heat and power are as before.
+- The flame turret burns for 3 seconds and rests for 3. While it rests it keeps its aim and its power. How fast a monster gets hot follows from its size, not from its shell.
+
+| Flame turret | before | now |
+|---|---|---|
+| Health that burning takes in a second | 3 | 1 |
+| Heat it gives a second | 900 | 1,500 |
+| Share of its heat that a monster of size 1 loses in a second | 0.9 | 0.45 |
+| What a shelled monster counts for in heat | 4 | 2 |
 
 - The game takes less time per tick: driving in the dark, and a base with much work and many plans.
 - A mortar ordered for stock gets made when the same workbench makes its components. Before, otters carried them in and out for ever.

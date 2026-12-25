@@ -25,7 +25,7 @@ export function getsThrough(cfg: BattleConfig, shell: number, penetration: numbe
 
 /** Fire on a monster for so many seconds. */
 export function warm(cfg: BattleConfig, m: Monster, weapon: WeaponDef, seconds: number): void {
-  m.heat = Math.min(cfg.heat.most, m.heat + (weapon.heat * seconds) / monsterDef(cfg, m).heatCapacity);
+  m.heat = Math.min(cfg.heat.most, m.heat + (weapon.heat * seconds) / monsterDef(cfg, m).size);
 }
 
 /** Everything that is hot burns, if it is hot enough, and cools. */
@@ -34,7 +34,7 @@ export function runHeat(g: Battle): void {
   const { tickRate } = g.config;
   for (const m of g.b.monsters.filter((x) => x.heat > 0)) {
     const burning = m.heat >= burns.from;
-    m.heat -= (cooling * m.heat) / (monsterDef(g.cfg, m).heatCapacity * tickRate);
+    m.heat -= (cooling * m.heat) / (monsterDef(g.cfg, m).size * tickRate);
     // What is hardly warm any more is cold, or it would cool for ever.
     if (m.heat < 1) m.heat = 0;
     if (burning) hurtMonster(g, m, burns.damage / tickRate, burns.weapon);
