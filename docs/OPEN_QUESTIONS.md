@@ -87,6 +87,7 @@ Built from the order for build 3, stage 2, and the director's decisions up to ad
 - **B3-G19 Ground that modules close in** (four around a hole, like a pinwheel or a C) belongs to nobody: monsters do not aim for it, no rig hangs into it, nobody is sent there or digs there, and the last module waits until nobody stands there. Goods left on it are found again once the machine has moved on.
 - **B3-G21 A rig pushed out onto a new module** may be out of the otters' reach until the player opens a wall between the two, so an order to take it down can wait. It pumps all the same.
 - **B3-G22 A door may not go into the wall behind a rig**, and a rig comes down only while the machine is anchored and no raid is on, as it is built.
+- **B3-G23 The last wall around a module beside the open deck.** A wall that would cut the deck in two is refused. A door in the hull now counts as a way there, so a module that lies between a closed part and the open deck can be walled up when a door leads into it. Without one the last place takes a door, not a wall. Found by a bot whose fourth module stayed open for good. [Claude, for testing]
 - **B3-G20 Nobody has chosen the look of tier 2.** Until then the generator looks as it does at tier 1.
 
 ## Build 3, stage 1: materials and research (2026-12-24)

@@ -12,11 +12,12 @@ import { inDigReach, isMarked } from './outside';
 import { buildProblem } from './placement';
 import { outward } from './rig';
 import { groundKey } from './terrain';
-import { BARE, bench, eventsOf, free, give, have, HOUSE, objectOf, rolling, stageRaid, type Bench } from './testHelpers';
+import { BARE, bench, eventsOf, free, give, have, HOUSE, objectOf, putBuilding, raised, rolling, stageRaid, supplies, type Bench } from './testHelpers';
 import { FAR, reachOf } from './ways';
 
 const B = battleConfig.battle;
 const { size } = B.deck;
+const N = size;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
 const board = (t: Bench): Board => readBattle(t.sim, t.world)!;
 type Spot = readonly [number, number];
@@ -261,4 +262,42 @@ describe('four modules in a row', () => {
     }
     expect([...sides].sort()).toEqual(['east', 'north', 'south', 'west']);
   }, 60_000);
+});
+
+describe('a part between the core and the open deck', () => {
+  /** West the open deck, south a closed module; west of that one, below the open deck, a module with walls all around but for one tile. */
+  const lastWall = (door: boolean): Bench => {
+    const start = { ...battleConfig.battle.start, modules: [{ x: -N, y: 0, closed: false }, { x: -1, y: N, closed: true }, { x: -1 - N, y: N, closed: false }], gaps: [], wrecks: [], doors: [], piles: [] };
+    const t = bench(1, { ...BARE, start });
+    raised(t);
+    const { base } = t.world.state.map;
+    const put = (def: string, x: number, y: number): void => {
+      delete base[String(t.at(x, y))];
+      putBuilding(t, def, x, y);
+    };
+    for (let i = 1; i < N - 1; i++) put(i === 4 ? 'door' : 'wall', 0, i);
+    put('door', 4, N - 1);
+    for (let x = -1 - N; x < -2; x++) put('wall', x, N);
+    for (let x = -1 - N; x < -1; x++) put('wall', x, 2 * N - 1);
+    for (let y = N; y < 2 * N; y++) put('wall', -1 - N, y);
+    if (door) put('door', -1, N + 4);
+    t.sim.dropDerived(t.world);
+    return t;
+  };
+
+  it('takes its last wall when a door leads into it, and without one takes a door there', () => {
+    const last = (t: Bench, def: string): string | null => t.reason({ type: 'build.place', def, tile: t.at(-2, N), turned: false });
+    expect(last(lastWall(true), 'wall')).toBeNull();
+    expect(last(lastWall(false), 'wall')).toBe('sealsWay');
+    expect(last(lastWall(false), 'door')).toBeNull();
+  });
+
+  it('is closed with it', () => {
+    const t = lastWall(true);
+    expect(t.b.joined[2]!.closed).toBe(false);
+    supplies(t);
+    t.step({ type: 'build.place', def: 'wall', tile: t.at(-2, N), turned: false });
+    t.until(() => t.b.joined[2]!.closed, 6 * HOUR);
+    expect(t.b.joined[2]!.closed).toBe(true);
+  });
 });

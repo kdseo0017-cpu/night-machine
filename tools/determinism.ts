@@ -350,6 +350,9 @@ function growing(seed: number): boolean {
     if (b.jobs.some((j) => j.def === RIG)) return [];
     const m = b.joined.at(-1) ?? deck;
     const middle = deck.size >> 1;
+    // The new module comes with walls all around: a door out of the core first.
+    const door = (deck.y + middle + Math.sign(m.y - deck.y) * middle) * width + deck.x + middle + Math.sign(m.x - deck.x) * middle;
+    if (world.state.map.base[String(door)]?.def !== 'door') return b.jobs.some((j) => j.tile === door) ? [] : [{ type: 'build.place', def: 'door', tile: door, turned: false }];
     return [[0, middle], [middle, 0], [deck.size - 1, middle], [middle, deck.size - 1]].map(([x, y]) => ({ type: 'build.place', def: RIG, tile: (m.y + (y as number)) * width + m.x + (x as number), turned: false }));
   };
   const first = rigs(world.state.battle as BattleState);
@@ -359,7 +362,8 @@ function growing(seed: number): boolean {
     const commands = i % tickRate === 0 ? next(b) : [];
     // Goods come as fast as they are used up.
     if (i % (10 * tickRate) === 5) {
-      for (const j of b.jobs) for (const item of Object.keys(j.cost)) if ((j.got[item] ?? 0) < (j.cost[item] ?? 0) && !commands.some((c) => c.type === 'debug.goods' && c.item === item) && !Object.values(b.stock).some((x) => (x[item] ?? 0) > 0)) commands.push({ type: 'debug.goods', item, amount: 25 });
+      const lying = (item: string): number => Object.values(b.stock).reduce((sum, x) => sum + (x[item] ?? 0), 0);
+      for (const j of b.jobs) for (const item of Object.keys(j.cost)) if ((j.cost[item] ?? 0) - (j.got[item] ?? 0) > lying(item) && !commands.some((c) => c.type === 'debug.goods' && c.item === item)) commands.push({ type: 'debug.goods', item, amount: 25 });
     }
     const mark = markBattle(b, world, battle.config);
     battle.step(world, commands);
@@ -449,6 +453,8 @@ function growth(seed: number): boolean {
       // One turret of each kind, from the plan to the wall; what they are made of falls from the sky.
       for (const [def, x] of [['turret', 5], ['mortar', 6], ['flame', 7]] as const) if (!world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
       commands.push({ type: 'target.set', item: 'chemfuel', amount: 60, noLimit: false }, { type: 'target.set', item: 'component', amount: 6, noLimit: false });
+      // Plain ground gives too little shale for a flame turret in this time.
+      if (!went.pieces && !Object.values(b.stock).some((x) => (x.shale ?? 0) > 0)) commands.push({ type: 'debug.goods', item: 'shale', amount: 25 });
       // The flame turret has taken its refined fuel: more shale for what the machine is to drive on.
       if (went.pieces && !paid) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
       paid = went.pieces;

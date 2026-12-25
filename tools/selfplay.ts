@@ -3,6 +3,7 @@
  *   node dist/tools/selfplay.mjs [games=100] [bots=sensible,noCook,noShale,overwork] [firstSeed=1] [start=beginning]
  *   Any argument `path=value` changes a number of the battle config for the run, e.g. raids.signal.perMonster=6.
  *   `all` instead of a list of bots runs every bot of tools/bots/battlebots.ts; start is `beginning` or `lastDay`.
+ *   With `workers=2` it computes on that many threads at most.
  *   With `days=25` the bots play on to that day, and the report says how many are alive at the end of each day.
  *   With `raids=2` a game ends with its second raid.
  *   With `flame=2` the turret nearest to the side the second raid comes from is a flame turret from its alarm on: the
@@ -28,12 +29,14 @@ import { foodDays } from '../src/sim/battle/food';
 import { StuckWatch, checkFaults } from '../src/sim/battle/invariants';
 import { total, volumeOf } from '../src/sim/battle/goods';
 import { isOutside } from '../src/sim/battle/outside';
-import { onField } from '../src/sim/battle/rig';
+import { onField, overField } from '../src/sim/battle/rig';
+import { leftInField } from '../src/sim/battle/terrain';
 import { hasWork } from '../src/sim/battle/mind';
 
 import type { World } from '../src/core/types';
 import type { BattleState, RaidRecord } from '../src/sim/battle/types';
 import { BOTS, battleBot, type BotName } from './bots/battlebots';
+import { ROOM } from './bots/grow';
 
 /** End with this raid; 0 = play on. */
 const LAST_RAID = Number(process.argv.find((a) => a.startsWith('raids='))?.slice(6) ?? 0);
@@ -41,6 +44,9 @@ const LAST_RAID = Number(process.argv.find((a) => a.startsWith('raids='))?.slice
 const FLAME_AT = Number(process.argv.find((a) => a.startsWith('flame='))?.slice(6) ?? 0);
 /** Play on to the end of this day; 0 = only through the first dark era. */
 const LAST_DAY = Number(process.argv.find((a) => a.startsWith('days='))?.slice(5) ?? 0);
+
+/** Threads at most; 0 = as many as there are cores. */
+const WORKERS = Number(process.argv.find((a) => a.startsWith('workers='))?.slice(8) ?? 0);
 
 /** From this share on racks count as full. */
 const NEARLY_FULL = 0.95;
@@ -102,8 +108,32 @@ interface Life {
   worstExhaustion: number;
 }
 
+/** What a base that grows is measured by (docs/orders/build-3-stage-2.md, 6). */
+interface Growth {
+  /** Day of each step, 0 = never. */
+  tier: number;
+  third: number;
+  fourth: number;
+  second: number;
+  room: number;
+  /** Looks at the machine in the light, and by the number of its modules: all, anchored over a field with any rig, the rigs on it then and all its rigs then; `by[n]` = looks with n rigs on a field. */
+  field: Record<number, { looks: number; on: number; over: number; rigs: number; by: Record<number, number> }>;
+  /** The same looks with a rig on a field, in the first light era. */
+  firstEra: number;
+  emptied: number;
+  /** Hours of fuel aboard when a dark era came and when the light came, with the number of modules. */
+  atDark: { modules: number; hours: number }[];
+  atLight: { modules: number; hours: number }[];
+  /** Goods in the walls and the door of the research room that stand at the end. */
+  roomStone: number;
+  roomSteel: number;
+  /** At each alarm: the base then; `joined` = the first alarm after a module was joined. */
+  alarms: { modules: number; tier: number; turrets: number; joined: boolean }[];
+}
+
 interface Game {
   bot: BotName;
+  growth: Growth;
   seed: number;
   survived: boolean;
   /** Why it ended, '' when it lived. */
@@ -180,7 +210,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   };
   const day = config.battle.time.hoursPerDay * hourTicks(config);
   // Raids stop the calendar, so the real clock may take a little longer.
-  const limit = Math.max(12, 1.5 * LAST_DAY) * day;
+  const limit = Math.max(config.battle.era.lightDays + config.battle.era.darkDays + 2, 1.5 * LAST_DAY) * day;
   const over = (): boolean => (LAST_RAID > 0 && b.records.length >= LAST_RAID && !b.raid ? true : LAST_DAY > 0 ? calendarTick(b, world.clock) >= LAST_DAY * day : b.era.survived > 0);
   const watch = new StuckWatch(config);
   const { day: rules } = config.battle;
@@ -197,6 +227,9 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     const g = readBattle(sim, world);
     return g ? beyond(g, config.battle.fuel.item).amount : 0;
   };
+  const growth: Growth = { tier: 0, third: 0, fourth: 0, second: 0, room: 0, field: {}, firstEra: 0, emptied: 0, atDark: [], atLight: [], roomStone: 0, roomSteel: 0, alarms: [] };
+  const dayNow = (): number => skyAt(config, calendarTick(b, world.clock)).day;
+  let justJoined = false;
   const look = (): void => {
     const { toDark } = skyAt(config, calendarTick(b, world.clock));
     if (toDark <= (config.battle.era.noticeHours + 1) * hourTicks(config)) cutMost = Math.max(cutMost, cut());
@@ -225,7 +258,22 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     sums.looks = (sums.looks ?? 0) + 1;
     if (byStone) sums.stoneFull = (sums.stoneFull ?? 0) + 1;
     for (const item of GOODS) sums[item] = (sums[item] ?? 0) + total(b, item);
-    const rig = b.objects.find((o) => config.battle.objects[o.def]?.onHull);
+    const rigs = b.objects.filter((o) => config.battle.objects[o.def]?.onHull);
+    const rig = rigs[0];
+    if (growth.second === 0 && rigs.length > 1) growth.second = today;
+    if (growth.room === 0 && g.d.rooms.some((r) => r.use === 'research')) growth.room = today;
+    if (!dark) {
+      const at = (growth.field[1 + b.joined.length] ??= { looks: 0, on: 0, over: 0, rigs: 0, by: {} });
+      at.looks++;
+      const over = b.travel.phase === 'anchored' ? rigs.filter((o) => overField(g, o)).length : 0;
+      if (over > 0) {
+        at.on++;
+        at.over += over;
+        at.rigs += rigs.length;
+        at.by[over] = (at.by[over] ?? 0) + 1;
+        if (b.era.survived === 0) growth.firstEra++;
+      }
+    }
     if (rig && !dark && b.travel.phase === 'anchored') {
       const status = deviceStatus(g, rig);
       life.rig[status] = (life.rig[status] ?? 0) + 1;
@@ -294,6 +342,18 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       else if (e.type === 'device.made' && firstGun === 0 && config.battle.items[e.item]?.piece) firstGun = world.clock.colonyTick / hourTicks(config);
       if (e.type === 'raid.alarm' && b.records.length === FLAME_AT) swapOne(world, b);
       if (e.type === 'raid.alarm') armed.push(Object.values(world.state.map.mount).filter((m) => !m.wrecked).length);
+      if (e.type === 'raid.alarm') {
+        growth.alarms.push({ modules: 1 + b.joined.length, tier: b.tier, turrets: armed.at(-1) ?? 0, joined: justJoined });
+        justJoined = false;
+      }
+      if (e.type === 'generator.upgraded') growth.tier = dayNow();
+      if (e.type === 'module.joined') {
+        justJoined = true;
+        if (b.joined.length === config.battle.start.modules.length + 1) growth.third = dayNow();
+        else if (b.joined.length === config.battle.start.modules.length + 2) growth.fourth = dayNow();
+      }
+      if (e.type === 'era.dark') growth.atDark.push({ modules: 1 + b.joined.length, hours: stores().hours });
+      if (e.type === 'era.light') growth.atLight.push({ modules: 1 + b.joined.length, hours: stores().hours });
       if (e.type === 'raid.alarm') outside.alarmsOut += b.otters.some((o) => isOut(o.id)) ? 1 : 0;
       else if (e.type === 'raid.contact') outside.lateIn += b.otters.filter((o) => isOut(o.id)).length;
       else if (e.type === 'otter.struck' && isOut(e.otter)) outside.struckOut++;
@@ -328,8 +388,16 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   }
   // Whoever is swallowed was told before: by then the reading had fallen short of the light.
   if (world.over?.reason === 'battle.lose.swallowed' && (outside.fuelAtDark.at(-1) ?? 0) >= config.battle.era.darkDays * config.battle.time.hoursPerDay) faults.add(`swallowed although ${(outside.fuelAtDark.at(-1) ?? 0).toFixed(0)} hours of fuel were shown when the dark began`);
+  growth.emptied = Object.keys(b.land.pumped).filter((key) => leftInField(config.battle, b, key) <= 0).length;
+  for (const [def, x, y] of ROOM) {
+    const stands = world.state.map.base[String((b.deck.y + y) * world.state.map.width + b.deck.x + x)];
+    if (stands?.def !== def || !bot.startsWith('grower')) continue;
+    growth.roomStone += config.battle.structures[def]?.cost.stone ?? 0;
+    growth.roomSteel += config.battle.structures[def]?.cost.steel ?? 0;
+  }
   return {
     bot,
+    growth,
     seed,
     survived: b.era.survived > 0,
     reason: world.over?.reason ?? (b.era.survived > 0 ? '' : 'time'),
@@ -375,7 +443,51 @@ const spread = (xs: number[]): string => {
   return s.length === 0 ? '-' : `${mean(xs).toFixed(0)} (${at(0.1)}-${at(0.9)})`;
 };
 
-function report(bot: BotName, games: Game[]): void {
+/** The middle one, and from the least to the most. */
+const median = (xs: number[]): string => {
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = ((s[(s.length - 1) >> 1] ?? 0) + (s[s.length >> 1] ?? 0)) / 2;
+  return s.length === 0 ? '-' : `${mid} (${s[0]}-${s[s.length - 1]})`;
+};
+
+/** The readings of a base that grows. */
+function reportGrowth(games: Game[], config: GameConfig): void {
+  const n = games.length;
+  const reached = (name: string, of: (x: Growth) => number): void => {
+    const days = games.map((g) => of(g.growth)).filter((d) => d > 0);
+    console.log(`  ${name.padEnd(19)}in ${percent(days.length / n)} of the games, on day ${median(days)}`);
+  };
+  reached('generator tier 2', (x) => x.tier);
+  reached('third module', (x) => x.third);
+  reached('fourth module', (x) => x.fourth);
+  reached('second rig', (x) => x.second);
+  reached('research room', (x) => x.room);
+  const day = config.battle.time.hoursPerDay * 6;
+  console.log(`  first light era    ${(mean(games.map((g) => g.growth.firstEra)) / day).toFixed(1)} of ${config.battle.era.lightDays} light days with a rig on a field (${median(games.map((g) => Math.round((10 * g.growth.firstEra) / day) / 10))})`);
+  for (const modules of [...new Set(games.flatMap((g) => Object.keys(g.growth.field)))].map(Number).sort((a, b) => a - b)) {
+    const at = games.flatMap((g) => (g.growth.field[modules] ? [g.growth.field[modules]] : []));
+    const sum = (of: (x: Growth['field'][number]) => number): number => at.reduce((s, x) => s + of(x), 0);
+    const by = [...new Set(at.flatMap((x) => Object.keys(x.by)))].sort().map((k) => `${k}: ${percent(sum((x) => x.by[Number(k)] ?? 0) / Math.max(1, sum((x) => x.on)))}`);
+    console.log(`  ${modules} modules in light `.padEnd(21) + `on a field ${percent(sum((x) => x.on) / Math.max(1, sum((x) => x.looks)))} of the time; while on one, ${percent(sum((x) => x.over) / Math.max(1, sum((x) => x.rigs)))} of the rigs stand on it (rigs on a field: ${by.join(', ') || '-'}); ${(sum((x) => x.looks) / day / n).toFixed(1)} light days a game`);
+  }
+  console.log(`  fields emptied     ${(mean(games.map((g) => g.growth.emptied))).toFixed(1)} a game`);
+  for (const [name, of] of [['fuel into the dark', (x: Growth) => x.atDark], ['fuel at the light', (x: Growth) => x.atLight]] as const) {
+    const all = games.flatMap((g) => of(g.growth));
+    const sizes = [...new Set(all.map((x) => x.modules))].sort((a, b) => a - b);
+    if (sizes.length > 0) console.log(`  ${name.padEnd(19)}${sizes.map((m) => `${m} modules: ${spread(all.filter((x) => x.modules === m).map((x) => x.hours))} h (${all.filter((x) => x.modules === m).length})`).join(', ')}`);
+  }
+  if (games.some((g) => g.growth.roomStone > 0)) console.log(`  room walls         ${mean(games.map((g) => g.growth.roomStone)).toFixed(0)} stone and ${mean(games.map((g) => g.growth.roomSteel)).toFixed(1)} steel a game`);
+  // The raid that ended a game is its last record, and never cleared.
+  const raids = games.flatMap((g) => g.records.flatMap((r, i) => (g.growth.alarms[i] ? [{ n: i, record: r, ...g.growth.alarms[i], fell: g.reason !== '' && i === g.records.length - 1 && r.clearTick < 0 }] : [])));
+  const after = raids.filter((r) => r.joined);
+  if (after.length > 0) console.log(`  raid after a module ${after.length} raids, the base fell in ${after.filter((r) => r.fell).length}; ${mean(after.map((r) => r.turrets)).toFixed(1)} turrets at the alarm`);
+  for (const [name, grown] of [['4 modules, tier 2', true], ['smaller bases', false]] as const) {
+    const rs = raids.filter((r) => r.n >= 2 && (r.modules >= 4 && r.tier >= 2) === grown);
+    if (rs.length > 0) console.log(`  raid 3 on, ${name}: ${rs.length} raids, held ${percent(rs.filter((r) => !r.fell).length / rs.length)}; walls ${mean(rs.map((r) => r.record.wallsWrecked)).toFixed(1)}, turrets ${mean(rs.map((r) => r.record.turretsWrecked)).toFixed(1)}, otters down ${mean(rs.map((r) => r.record.downed.length)).toFixed(1)}, against ${mean(rs.map((r) => r.turrets)).toFixed(1)} turrets`);
+  }
+}
+
+function report(bot: BotName, games: Game[], config: GameConfig): void {
   const lived = games.filter((g) => g.survived);
   console.log(`\n${bot}: lives through the first dark era in ${percent(lived.length / games.length)} of ${games.length} games`);
   const why: Record<string, number> = {};
@@ -471,11 +583,12 @@ function report(bot: BotName, games: Game[]): void {
         `${rs.length} with ${spread(rs.map((r) => r.count))} monsters; walls ${mean(rs.map((r) => r.wallsWrecked)).toFixed(1)}, turrets ${mean(rs.map((r) => r.turretsWrecked)).toFixed(1)}, otters down ${mean(rs.map((r) => r.downed.length)).toFixed(1)}, not cleared ${rs.filter((r) => r.clearTick < 0).length}`,
     );
   }
+  reportGrowth(games, config);
   console.log(`  computing          ${mean(games.map((g) => g.seconds)).toFixed(1)} s a game, ${(mean(games.map((g) => g.seconds / g.day)) * 1000).toFixed(0)} ms a day`);
 }
 
 const args = process.argv.slice(2).filter((a) => !a.includes('='));
-const changes = process.argv.slice(2).filter((a) => a.includes('=') && !a.startsWith('days=') && !a.startsWith('raids=') && !a.startsWith('flame='));
+const changes = process.argv.slice(2).filter((a) => a.includes('=') && !a.startsWith('days=') && !a.startsWith('raids=') && !a.startsWith('flame=') && !a.startsWith('workers='));
 
 function configOf(start: string | undefined): GameConfig {
   const found = START_CONFIGS[(start ?? 'beginning') as StartId];
@@ -517,12 +630,12 @@ async function main(): Promise<void> {
   const list = args[1] ?? 'sensible,noCook,noShale,overwork';
   const first = Number(args[2] ?? 1);
   const start = args[3];
-  configOf(start);
+  const config = configOf(start);
   const bots = list === 'all' ? [...BOTS] : (list.split(',') as BotName[]);
   for (const bot of bots) if (!BOTS.includes(bot)) throw new Error(`unknown bot '${bot}' (${BOTS.join(', ')})`);
   const queue: Task[] = bots.flatMap((bot) => Array.from({ length: games }, (_, i) => ({ bot, seed: first + i, start })));
   const done: Game[] = [];
-  const workers = Math.min(availableParallelism(), queue.length);
+  const workers = Math.min(WORKERS || availableParallelism(), queue.length);
   await Promise.all(
     Array.from({ length: workers }, (_, k) => {
       const mine = queue.filter((_, i) => i % workers === k);
@@ -536,7 +649,7 @@ async function main(): Promise<void> {
   );
   if (done.length !== queue.length) throw new Error(`${queue.length - done.length} games did not finish`);
   if (done.some((g) => g.faults.length > 0)) process.exitCode = 1;
-  for (const bot of bots) report(bot, done.filter((g) => g.bot === bot).sort((a, b) => a.seed - b.seed));
+  for (const bot of bots) report(bot, done.filter((g) => g.bot === bot).sort((a, b) => a.seed - b.seed), config);
 }
 
 if (isMainThread) await main();

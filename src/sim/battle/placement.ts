@@ -152,9 +152,17 @@ function floorOf(g: Board, layout: Layout): (t: TileIndex) => boolean {
   };
 }
 
-/** The separate pieces of a layout's floor, the largest first. */
+/**
+ * The separate pieces of a layout's floor, the largest first. A door in the hull joins the closed part to the open deck
+ * beyond it: walls around a new module do not cut it off as long as one leads in.
+ */
 function pieces(g: Board, layout: Layout): Set<TileIndex>[] {
-  const open = floorOf(g, layout);
+  const floor = floorOf(g, layout);
+  const door = (t: TileIndex): boolean => {
+    const base = g.map.base[String(t)];
+    return g.d.outer[t] === 1 && base !== undefined && g.config.buildings[base.def]?.blocksMove !== true && !layout.closed.has(t);
+  };
+  const open = (t: TileIndex): boolean => floor(t) || door(t);
   const seenBefore = new Set<TileIndex>();
   const out: Set<TileIndex>[] = [];
   eachDeckTile(g.d, (t) => {
