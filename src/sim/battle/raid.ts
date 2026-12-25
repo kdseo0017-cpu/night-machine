@@ -152,7 +152,7 @@ function startRaid(g: Battle, size: number): boolean {
   const { b, cfg, config, ctx } = g;
   const kind = cfg.monsters[cfg.raids.monster] as MonsterDef;
   const index = b.records.length;
-  const raid: RaidState = { index, ...drawDirection(g), oldHoles: openHoles(g), lively: g.tick };
+  const raid: RaidState = { index, ...drawDirection(g), oldHoles: openHoles(g), lively: g.tick, rescue: false };
   let tiles: TileIndex[] = [];
   const next = (): number | undefined =>
     b.sides.find((s) => {
@@ -175,6 +175,8 @@ function startRaid(g: Battle, size: number): boolean {
   b.records.push({
     day: skyAt(config, calendarTick(b, ctx.world.clock)).day,
     count: kinds.length,
+    size: 0,
+    rescue: false,
     kills: {},
     wallsWrecked: 0,
     turretsWrecked: 0,

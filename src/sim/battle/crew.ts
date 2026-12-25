@@ -2,10 +2,11 @@
  * The first otters: how they are drawn on the screen before a new game, and how the chosen ones enter the run
  * (docs/design/power-research-craft-skills.md, 11 and 12).
  */
-import { crewNumbers, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES, SKILLS, type CrewNumbers, type FurId, type JobId, type MarkingId, type PatchId, type Skill, type SkillsConfig, type Span } from '../../config';
+import { crewNumbers, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES, SKILLS, type CrewNumbers, type FurId, type JobId, type MarkingId, type PatchId, type RescueConfig, type Skill, type SkillsConfig, type Span } from '../../config';
 import { bindRng, type Rng } from '../../core/rng';
 import type { Battle } from './battle';
 import { marksFrom } from './skills';
+import type { Otter } from './types';
 
 /** An otter as it comes: all there is to know about it. */
 export interface Newcomer {
@@ -150,4 +151,20 @@ export function enter(g: Battle, crew: readonly Newcomer[]): void {
     o.skills = Object.fromEntries(SKILLS.map((s) => [s, { level: levels[s], xp: 0 }])) as typeof o.skills;
     o.marks = marksFrom(g.cfg, o.skills, tradeOf({ job, levels }));
   });
+}
+
+/** The otter that calls for help, and the two skills whose columns it starts with. */
+export interface Rescued extends Newcomer {
+  name: string;
+  coat: Coat;
+  trade: readonly [main: Skill, second: Skill];
+}
+
+/**
+ * Drawn as at the start, but good at what these are worst at (src/config/rescue.ts): the skill of the first list in which
+ * the best of them is lowest is its main one, with a talent, and of all others in both lists the lowest is its second. The
+ * order of the lists decides between equals. No name and no shade of fur that one of them has, as long as there is another.
+ */
+export function drawRescued(_rng: Rng, _looks: Rng, _crew: readonly Pick<Otter, 'name' | 'skills' | 'coat'>[], _cfg: RescueConfig['otter'], _numbers: CrewNumbers = crewNumbers): Rescued {
+  throw new Error('not there yet');
 }

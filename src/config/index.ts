@@ -17,6 +17,7 @@ export type * from './battle';
 export { COLUMNS, MARKS } from './day';
 export type * from './day';
 export type * from './growth';
+export type * from './rescue';
 export type * from './research';
 export type * from './shock';
 export type * from './walls';

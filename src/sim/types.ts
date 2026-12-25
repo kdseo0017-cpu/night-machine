@@ -77,7 +77,7 @@ export type GameCommand =
    */
   /** Off in the direction it last had, or to a stop. */
   | { type: 'travel.set'; moving: boolean }
-  /** To a place, in tiles east and south of where the run began, and to a stop there. */
+  /** To a place, in tiles east and south of where the run began, and to a stop there; or as near to it as the monsters around a bunker let it (./battle/bunker.ts, `goalBefore`). */
   | { type: 'travel.go'; x: number; y: number }
   /** Off in this direction without an end. */
   | { type: 'travel.steer'; dx: number; dy: number }
@@ -154,14 +154,14 @@ export type GameCommand =
   | { type: 'crop.mark'; tiles: TileIndex[]; def: string; more?: boolean }
   /**
    * Mark rocks and veins outside for digging, or take the marks off. Of many tiles those count that can be marked.
-   * Rejects: noRock, tooFar, unchanged, notAnchored (marking while the machine drives or is about to).
+   * Rejects: noRock, tooFar, guards (monsters stand there), unchanged, notAnchored (marking while the machine drives or is about to).
    */
   | { type: 'dig.mark'; tiles: TileIndex[]; on: boolean }
   /** Pieces of a raw crop wanted aboard; -1 = by the number of otters. Rejects: unknownDef, badAmount, unchanged. */
   | { type: 'crop.limit'; def: string; amount: number }
   /** Switch the lamps over these crops on or off, all of them or none. Rejects: noCrop (also for one without lamps), unchanged. */
   | { type: 'crop.power'; tiles: TileIndex[]; on: boolean }
-  /** Join a module whose top-left tile this is. Rejects: tier, notAnchored, noJoint, overlap, rock, occupied (one is being joined). */
+  /** Join a module whose top-left tile this is. Rejects: tier, notAnchored, noJoint, overlap, rock, guards (too near to monsters that stand there), occupied (one is being joined). */
   | { type: 'module.place'; tile: TileIndex }
   /** Raise the generator to its next tier: a plan that otters carry the goods for and work on. Rejects: topTier, upgradeOrdered, needsResearch. */
   | { type: 'generator.upgrade' }
@@ -171,6 +171,8 @@ export type GameCommand =
   | { type: 'fuel.fill'; on: boolean }
   /** Debug only: a raid now, with `count` monsters (0 = as many as the signal calls for). Rejects: raidActive, leverDown, quietTime. */
   | { type: 'debug.raid'; count: number }
+  /** Debug only: somebody calls for help now. Rejects: crewFull, unchanged (one is called for or on its way already), raidActive, notAnchored, quietTime. */
+  | { type: 'debug.rescue' }
   /** Debug only: put goods into the racks. Rejects: unknownItem. */
   | { type: 'debug.goods'; item: string; amount: number }
   /** Debug only: force the combat flag (used by tests). */
@@ -219,6 +221,11 @@ export type GameEventBody =
   | { type: 'raid.cleared'; raid: number }
   /** A fault: nothing moved in this raid any more, and it was ended with these monsters left. */
   | { type: 'raid.stuck'; raid: number; monsters: { id: number; x: number; y: number; role: MonsterRole }[] }
+  /** Somebody calls for help from a bunker; the call has gone out unanswered; its door opens after the fight; that otter is aboard. */
+  | { type: 'rescue.called' }
+  | { type: 'rescue.missed' }
+  | { type: 'rescue.opened' }
+  | { type: 'rescue.joined'; otter: number }
   | { type: 'lever.changed'; down: boolean }
   /** A line shot. `shooter` = the mount's tile, or the otter's id for the otters' gun. */
   | { type: 'shot'; weapon: string; shooter: number; fromX: number; fromY: number; target: number; x: number; y: number; hit: boolean }

@@ -120,6 +120,7 @@ describe('battle commands', () => {
   const PLAIN: GameCommand[] = [
     { type: 'crew.choose', crew: firstDraw(3, battleConfig.battle.start.otters.length).crew },
     { type: 'debug.raid', count: 0 },
+    { type: 'debug.rescue' },
     { type: 'debug.goods', item: 'steel', amount: 1 },
     { type: 'travel.set', moving: true },
     { type: 'otter.arm', otter: 1, on: true },

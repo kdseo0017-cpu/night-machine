@@ -161,8 +161,8 @@ export function configWith(start: StartDef): GameConfig {
 export const EVEN: Pick<BattleConfig, 'skills'> = { skills: { ...B.skills, speed: B.skills.speed.map(() => 1), shooting: { ...B.skills.shooting, perLevel: 0 } } };
 
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
-  // Raids come only when a test calls them.
-  const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...EVEN, ...over };
+  // Raids come only when a test calls them, and nobody calls for help.
+  const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, rescue: { ...B.rescue, on: false }, ...EVEN, ...over };
   const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects } } };
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);

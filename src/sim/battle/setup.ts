@@ -120,6 +120,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
     adjust: 1,
     nextRaid: Math.round(rng('raids').range(start.firstRaid.from, start.firstRaid.to) * hour),
     sides: [],
+    rescue: { next: -1, signal: null, empty: [], comes: -1, joined: null },
     leverDown: false,
     raid: null,
     records: [],

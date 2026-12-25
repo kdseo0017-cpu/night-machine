@@ -12,12 +12,13 @@ import { assignHelp } from './mind';
 import { shutModules } from './modules';
 import { mend, runNeeds } from './needs';
 import { endRaidIfCleared, endStuckRaid, runRaidClock, runSignal } from './raid';
+import { runBunker, runRescue } from './rescue';
 import { runWatch, settleIdle } from './pastime';
 import { runShocks } from './shock';
 import { runDry, runTravel } from './travel';
 import { runDoors } from './wreck';
 
-/** Everything that waits while a fight has the colony clock stopped: fuel, devices, the calendar, the next raid. */
+/** Everything that waits while a fight has the colony clock stopped: fuel, devices, the calendar, the next raid, a call for help. */
 export const colonySystem: System = {
   id: 'colony',
   clock: 'colony',
@@ -38,13 +39,15 @@ export const colonySystem: System = {
     updateFuelMarks(g);
     runSignal(g);
     runEra(g);
-    if (!ctx.world.over) runRaidClock(g);
+    if (ctx.world.over) return;
+    runRaidClock(g);
+    runRescue(g);
   },
 };
 
 /**
  * The machine and the fight, in one fixed order per tick: shockwaves, driving, doors, monsters, shells landing, heat, turrets, otters,
- * then the end of the raid. On the real clock: a fight never stands still.
+ * then the end of the raid and an otter that comes aboard. On the real clock: a fight never stands still.
  */
 export const battleSystem: System = {
   id: 'battle',
@@ -72,5 +75,6 @@ export const battleSystem: System = {
     shutModules(g);
     endStuckRaid(g);
     endRaidIfCleared(g);
+    runBunker(g);
   },
 };
