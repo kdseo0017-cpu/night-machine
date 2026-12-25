@@ -8,16 +8,18 @@ import * as a from '../../src/ui/look/models/kit/heart-2a.js';
 import * as b from '../../src/ui/look/models/kit/heart-2b.js';
 import * as c from '../../src/ui/look/models/kit/heart-2c.js';
 import * as d from '../../src/ui/look/models/kit/heart-2d.js';
+import * as three from '../../src/ui/look/models/kit/heart-3.js';
 
-const all = { now, a, b, c, d };
+const all = { now, a, b, c, d, three };
 const [, design = 'now'] = /[#&]design=(\w+)/.exec(globalThis.location?.hash ?? '') ?? [];
 const model = all[design];
-const stage = (globalThis.heart2 = { design, fitting: false, burn: 0.7, fuel: 1, triangles: {}, reach: {} });
+const stage = (globalThis.heart2 = { design, fitting: false, fitted: 1, hurt: false, burn: 0.7, fuel: 1, triangles: {}, reach: {} });
 export const EYE_AT = model.EYE_AT;
 
 export function build() {
   const rigs = { done: model.build() };
-  if (model.fitting) {
+  if (model.parts) [rigs.old, rigs.parts] = [now.build(), model.parts.build()];
+  else if (model.fitting) {
     // While it is fitted: the machine of today with some of its parts off, and the new ones lying in it.
     rigs.old = now.build();
     const m = new Mesher();
@@ -35,10 +37,11 @@ export function build() {
 }
 
 export function pose(o, s, t) {
-  const words = { ...s, burn: stage.burn, fuel: stage.fuel, light: s.light / (stage.surge ?? 1) };
+  const words = { ...s, hurt: stage.hurt, burn: stage.burn, fuel: stage.fuel, light: s.light / (stage.surge ?? 1) };
   const to = (key) => ({ put: () => o.put(key, words) });
-  if (!stage.fitting || !model.fitting) return model.pose(to('done'), words, t);
+  if (!stage.fitting || !(model.fitting || model.parts)) return model.pose(to('done'), words, t);
   // The rig that is posed last stays the one the game asks about.
-  o.put('parts', words).glow(2, 0).done();
+  if (model.parts) model.parts.pose({ put: () => o.put('parts', words) }, { ...words, fitted: stage.fitted });
+  else o.put('parts', words).glow(2, 0).done();
   now.pose({ put: () => { const r = o.put('old', words); for (const part of model.OFF ?? []) r.hide(part); return r; } }, words, t);
 }

@@ -17,6 +17,8 @@ type Scene = 'day' | 'night' | 'raid' | 'drive';
 interface Stage {
   design: string;
   fitting: boolean;
+  fitted: number;
+  hurt: boolean;
   burn: number;
   fuel: number;
   surge: number;
@@ -47,7 +49,7 @@ function open(scene: Scene): Session {
 const show = new Show(() => {}, () => {});
 Object.defineProperty(show, 'surge', { get: () => model.surge });
 const view = document.getElementById('view') as HTMLElement;
-const painter = new LookPainter(view, show, 'high', () => {});
+const painter = new LookPainter(view, show, /[#&]light(?:&|$)/.test(location.hash) ? 'light' : 'high', () => {});
 show.cues = painter.cues;
 let session = open('day');
 
@@ -82,12 +84,12 @@ const send = (c: GameCommand): void => session.send(c);
     } else run(scene === 'day' ? 6 : 3);
   },
   /** `full` = it burns as hard as in battle, its light in the room with it. */
-  set({ full, fitting = false, fuel = 1, off = false }: { full: boolean; fitting?: boolean; fuel?: number; off?: boolean }) {
+  set({ full, fitting = false, fitted = 1, hurt = false, fuel = 1, off = false }: { full: boolean; fitting?: boolean; fitted?: number; hurt?: boolean; fuel?: number; off?: boolean }) {
     const { glowRun, glowCombat } = HEART;
     const { combat } = show.scene;
     const want = off ? 0 : full ? glowCombat : glowRun;
     model.surge = Math.max(0.001, want / (glowRun + (glowCombat - glowRun) * combat));
-    Object.assign(model, { burn: off ? 0 : full ? 1 : 0.7, fitting, fuel });
+    Object.assign(model, { burn: off ? 0 : full ? 1 : 0.7, fitting, fitted, hurt, fuel });
   },
   look(tiles: number, dx = 0, dy = 0) {
     const { heart } = show.scene;

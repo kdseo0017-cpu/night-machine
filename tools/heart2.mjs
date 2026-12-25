@@ -1,10 +1,13 @@
 // The four designs for the generator's second tier, as pictures of the game's own base.
 //   node tools/heart2.mjs build                       -> dist/heart2.html (the stage)
 //   node tools/heart2.mjs look a,b day,raid 5 [out]   -> quick pictures to look at, one sheet
+//                                                      a design with `+light` after it in the light picture
 //   node tools/heart2.mjs shoot [a,b]                 -> dist/heart2/*.webp, all that the page shows
 //   node tools/heart2.mjs page                        -> docs/art/heart2-four-designs.html and .png from them
+//   node tools/heart2.mjs tiers                       -> docs/art/heart-three-tiers.png: today, C and what is to come after it
 // The game's build never comes here. Needs Playwright with a Chromium on the machine, like tools/browser-check.mjs.
 import { build } from 'esbuild';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -37,7 +40,7 @@ async function open(browser, design, width, height) {
   const p = await (await browser.newContext({ viewport: { width, height } })).newPage();
   p.on('pageerror', (e) => console.log(`${design}: ${e.message}`));
   p.on('console', (e) => e.type() === 'error' && console.log(`${design}: ${e.text()}`));
-  await p.goto(`file://${page}#design=${design}`);
+  await p.goto(`file://${page}#design=${design.replace('+', '&')}`);
   await p.waitForFunction(() => globalThis.stage);
   // The first picture of a scene needs some more for its light to settle.
   let fresh = 6;
@@ -107,6 +110,33 @@ async function writePage(browser) {
   await p.screenshot({ path: join(out, 'heart2-four-designs.png') });
 }
 
+/** Three tiers beside each other: by day, at night and in a night raid, from near and as far as the game looks at first. */
+async function tiers(browser) {
+  const [w, h, small] = [420, 370, 262];
+  const NAMES = { now: '1단계', c: '2단계', three: '3단계' };
+  const shown = await Promise.all(Object.keys(NAMES).map(async (design) => {
+    const s = await open(browser, design, w, h);
+    const got = [];
+    for (const scene of ['day', 'night', 'raid']) {
+      await s.scene(scene);
+      for (const tiles of [3.8, h / 54]) got.push((await s.shoot({ full: scene === 'raid' }, tiles)).toString('base64'));
+    }
+    console.log(design, JSON.stringify(await s.counts()));
+    await s.close();
+    return got;
+  }));
+  const cell = (png, far) => `<div style="height:${h}px;background:url(data:image/png;base64,${png}) center${far ? '' : '/cover'}"></div>`;
+  const names = Object.values(NAMES).map((n) => `<p>${n}</p>`).join('');
+  const rows = [0, 1, 2].map((r) => [0, 1].map((far) => shown.map((d) => cell(d[r * 2 + far], far)).join('')).join('')).join('');
+  const p = await (await browser.newContext({ viewport: { width: (w + small) * 3 + 28, height: h * 3 + 64 } })).newPage();
+  await p.setContent(`<style>body{margin:0;background:#14171b;color:#e8edf0;font:600 20px NanumGothic,'Noto Sans KR',sans-serif;display:grid;grid-template-columns:repeat(3,${w}px) repeat(3,${small}px);gap:4px;padding:4px}p{margin:0;text-align:center;line-height:40px}</style>${names}${names}${rows}`);
+  await p.waitForTimeout(500);
+  const out = join(root, 'docs/art/heart-three-tiers.png');
+  await p.screenshot({ path: out });
+  // Steps of four in each colour: less than half the size, and no difference to be seen. Needs Python with Pillow.
+  execFileSync('python3', ['-c', 'import sys; from PIL import Image; f = sys.argv[1]; Image.open(f).convert("RGB").point(lambda v: min(255, (v + 2) >> 2 << 2)).save(f, optimize=True)', out]);
+}
+
 const [, , what = 'build', ...rest] = process.argv;
 if (what !== 'page') await buildStage();
 if (what !== 'build') {
@@ -121,7 +151,7 @@ if (what !== 'build') {
       const cells = [];
       for (const scene of scenes.split(',')) {
         await s.scene(scene);
-        for (const word of words.split(',')) cells.push(await s.shoot({ full: word === 'full' || (scene === 'raid' && word === 'idle'), fitting: word === 'fit', off: word === 'off', fuel: word === 'low' ? 0.15 : 1 }, Number(tiles)));
+        for (const word of words.split(',')) cells.push(await s.shoot({ full: word === 'full' || (scene === 'raid' && word === 'idle'), fitting: word.startsWith('fit'), fitted: word.startsWith('fit') ? Number(word.slice(3) || 100) / 100 : 1, hurt: word === 'hurt', off: word === 'off', fuel: word === 'low' ? 0.15 : 1 }, Number(tiles)));
       }
       const { model, reach, drawCalls, triangles } = await s.counts();
       console.log(d, model, reach, drawCalls, triangles);
@@ -137,6 +167,7 @@ if (what !== 'build') {
     mkdirSync(shots, { recursive: true });
     await Promise.all((rest[0]?.split(',') ?? DESIGNS).map((d) => shoot(browser, d)));
   }
+  if (what === 'tiers') await tiers(browser);
   if (what === 'page') await writePage(browser);
   await browser.close();
 }
