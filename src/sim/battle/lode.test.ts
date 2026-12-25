@@ -137,6 +137,17 @@ describe('digging a great lode', () => {
     expect(new Set(at()).size).toBe(at().length);
   });
 
+  it('is still one thing when a trench cuts it in two', () => {
+    const { t, lode, tiles } = beside();
+    const middle = lode.x + (lode.w >> 1);
+    for (const q of lode.tiles) if (Math.abs(q.x - middle) <= 1) t.b.land.left[`${q.x},${q.y}`] = 0;
+    t.sim.dropDerived(t.world);
+    const g = board(t);
+    const rest = tiles.filter((x) => leftIn(g, x) > 0);
+    expect(rest.length > 0 && rest.length < tiles.length).toBe(true);
+    for (const x of [rest[0]!, rest[rest.length - 1]!]) expect([...patchOf(g, x)].sort((p, q) => p - q)).toEqual(rest);
+  });
+
   it('gives all its ore and leaves plain ground, of which only the picture still knows', () => {
     const small = { ...B, terrain: { ...B.terrain, [lodes.def]: { ...GROUND, amount: 3 } } };
     const { t, tiles } = beside({ terrain: small.terrain });
