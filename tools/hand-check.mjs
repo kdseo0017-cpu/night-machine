@@ -24,7 +24,7 @@ for (const [width, height] of sizes) {
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${tag} ${text}`);
   };
   const page = await (await browser.newContext({ viewport: { width, height } })).newPage();
-  page.on('console', (m) => m.type() === 'error' && expect(false, `console: ${m.text()}`));
+  page.on('console', (m) => (m.type() === 'error' || /INVALID_|program not valid|shader error/i.test(m.text())) && expect(false, `console: ${m.text()}`));
   page.on('pageerror', (e) => expect(false, `page: ${e.message}`));
   const wait = (ms) => page.waitForTimeout(ms);
   await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=8&dev`);
