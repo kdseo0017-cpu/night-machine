@@ -37,6 +37,7 @@
  * - digger: has everything dug that it can, and builds nothing.
  * - idle: gives no order but the lever, repairs and the departure (for reference).
  * - banded, concrete, wallsOnly, bound, twoGuns, threeGuns, shocks: the bots of the defence, described in ./defence.ts.
+ * - novice, standard, standardTurrets, standardWalls, exploiter: people with their habits, described in ./people.ts.
  */
 import type { World } from '../../src/core';
 import type { DeckObjectDef, GameConfig, Goods } from '../../src/config';
@@ -52,10 +53,11 @@ import type { Board } from '../../src/sim/battle/battle';
 import type { GameCommand } from '../../src/sim/types';
 import { defencePlans, withDefence, type DefenceBot } from './defence';
 import { grow, growFinds, growOpening, reserved, type Grows } from './grow';
+import { peoplePlans, seat, withPeople, type Person } from './people';
 
-export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'gourmet' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'grower' | 'growerNoRoom' | 'digger' | 'idle' | DefenceBot;
+export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'gourmet' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'grower' | 'growerNoRoom' | 'digger' | 'idle' | DefenceBot | Person;
 
-export type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'module' | 'researchBench' | 'refinery';
+export type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'flame' | 'module' | 'researchBench' | 'refinery';
 
 export interface Plan {
   /** Bought in this order. */
@@ -89,6 +91,19 @@ export interface Plan {
   parts?: boolean;
   /** What comes on top in ./grow.ts. */
   grows?: Grows;
+  // For ./people.ts
+  /** Bought round and round when the list is done, as far as research has opened it. */
+  then?: readonly Buy[];
+  /** No more turrets once all of them together would draw so many times what the generator gives. */
+  load?: number;
+  /** Where turrets go; without it by a list of places on the core. */
+  seats?: 'spread' | 'bunched';
+  /** Firing steps along the walls of the second module, after the first turrets. */
+  posts?: boolean;
+  /** The turrets of its opening come last. */
+  late?: boolean;
+  /** false = it leaves the table of work as it comes. */
+  table?: false;
 }
 
 const SENSIBLE: readonly Buy[] = ['turret', 'turret', 'researchBench', 'refinery', 'materialRack', 'fuelTank', 'module', 'turret', 'turret', 'materialRack', 'pebbleBoard', 'mortar', 'materialRack', 'turret', 'turret', 'smelter', 'materialRack', 'turret', 'turret', 'turret', 'turret'];
@@ -121,6 +136,7 @@ const PLANS: Record<BotName, Plan | null> = {
   digger: { buys: [], shale: 500, roams: true },
   idle: null,
   ...defencePlans(SENSIBLE),
+  ...peoplePlans(SENSIBLE),
 };
 /** What a bot has researched when its plan does not say. */
 const FINDS: readonly string[] = ['refinery', 'mortar'];
@@ -191,6 +207,8 @@ const POTATOES: typeof OPENING = [
   ['potato', -3, 3],
   ['potato', -4, 3],
 ];
+/** Tiles for firing steps in the module behind the core, which has none at the start: corners first. */
+const POSTS: readonly Spot[] = [[-8, 1], [-8, 7], [-8, 4], [-5, 1], [-5, 7], [-2, 1], [-2, 7], [-7, 1], [-7, 7]];
 /** Times it gives an order of the opening that comes to nothing, before it goes on to the next. */
 const TRIES = 5;
 /** Simple meals it keeps in stock as soon as it has a stove. */
@@ -306,7 +324,7 @@ const COURSES = [
 ] as const;
 
 export function battleBot(name: BotName, config: GameConfig): (world: World) => GameCommand[] {
-  return withDefence(name, config, planBot(name, config));
+  return withPeople(name, config, withDefence(name, config, planBot(name, config)));
 }
 
 function planBot(name: BotName, config: GameConfig): (world: World) => GameCommand[] {
@@ -403,19 +421,20 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     if (b.objects.some((o) => battle.objects[o.def]?.device?.researches)) {
       if (next && b.research.line[0] !== next) return [{ type: 'research.choose', project: next }];
       const smith = b.otters[1];
-      if (smith && smith.marks.research !== (next ? 'first' : 'helping')) return [{ type: 'otter.mark', otter: smith.id, column: 'research', mark: next ? 'first' : 'helping' }];
-      if (smith && smith.marks.crafting !== (next ? 'normal' : 'first')) return [{ type: 'otter.mark', otter: smith.id, column: 'crafting', mark: next ? 'normal' : 'first' }];
+      if (plan.table !== false && smith && smith.marks.research !== (next ? 'first' : 'helping')) return [{ type: 'otter.mark', otter: smith.id, column: 'research', mark: next ? 'first' : 'helping' }];
+      if (plan.table !== false && smith && smith.marks.crafting !== (next ? 'normal' : 'first')) return [{ type: 'otter.mark', otter: smith.id, column: 'crafting', mark: next ? 'normal' : 'first' }];
     }
     const refined = Math.ceil(plan.shale / (battle.items.chemfuel?.fuel ?? 1));
     if (!plan.noTargets && b.targets.chemfuel && b.targets.chemfuel.amount !== refined && refined > 0) return [{ type: 'target.set', item: 'chemfuel', amount: refined, noLimit: false }];
     const first = opening[opened];
     if (first && drive === 'anchored') {
       const [def, x, y, turned = false] = first;
-      const tile = (b.deck.y + y) * world.state.map.width + b.deck.x + x;
+      const seated = plan.seats && battle.weapons[def] ? seat(world, b, plan.seats, battle.weapons) : null;
+      const tile = seated ?? (b.deck.y + y) * world.state.map.width + b.deck.x + x;
       const { base, mount } = world.state.map;
       const key = String(tile);
       const stands = b.jobs.some((j) => j.tile === tile && j.def === def) || b.objects.some((o) => o.tile === tile) || b.crops[key] || (def === base[key]?.def && !base[key].wrecked) || mount[key];
-      if (stands || orders >= TRIES) {
+      if (stands || orders >= (seated === null ? TRIES : 1)) {
         opened++;
         orders = 0;
         return [];
@@ -464,13 +483,21 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     // What research has opened comes before the list.
     for (const def of ['refinery', 'mortar'] as const) {
       if (!plan.buys.includes(def) || !b.research.done.includes(def) || owned.has(def)) continue;
-      const command = purchase(world, config, def, plan.parts, reserved(world, plan.grows));
+      const command = purchase(world, config, def, plan.parts, reserved(world, plan.grows), plan.seats);
       const cost = costOf(config, def);
       // It waits for the goods, but not for a place where there is none.
       if (command || Object.keys(cost).every((item) => spare(b, config, item) >= (cost[item] ?? 0))) owned.add(def);
       return command ? [command] : [];
     }
     while (buys[bought] === 'refinery' || buys[bought] === 'mortar') bought++;
+    if (plan.then && bought >= buys.length) {
+      if (drawOf(world, config) >= (plan.load ?? Infinity) * (battle.growth.tiers[b.tier - 1]?.output ?? 0)) return [];
+      const open = plan.then.filter((x) => !battle.structures[x]?.needs || b.research.done.includes(battle.structures[x].needs));
+      const next = open[(bought - buys.length) % Math.max(1, open.length)];
+      const command = next && purchase(world, config, next, plan.parts, [], plan.seats);
+      if (command) bought++;
+      return command ? [command] : [];
+    }
     // Too late for a module before the dark: what comes after it on the list goes first.
     const late = sky.toDark <= 3 * 24 * hourTicks(config);
     // Nor does it wait for one that the generator cannot carry yet.
@@ -497,7 +524,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       }
       return [];
     }
-    const command = buy && purchase(world, config, buy, plan.parts, reserved(world, plan.grows));
+    const command = buy && purchase(world, config, buy, plan.parts, reserved(world, plan.grows), plan.seats);
     if (!command) return [];
     bought++;
     return [command];
@@ -505,7 +532,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
 }
 
 /** The walls it begins with, and then the rest. The door in the cut is raised by itself, unless a wall takes its place. */
-function openingOf(config: GameConfig, { wraps, parts, gourmet, guns = 0, grows }: Plan): (readonly [def: string, ...Spot])[] {
+function openingOf(config: GameConfig, { wraps, parts, gourmet, guns = 0, grows, late, posts }: Plan): (readonly [def: string, ...Spot])[] {
   const { start, deck } = config.battle;
   const { size } = deck;
   const within = (x: number, y: number): boolean => [{ x: 0, y: 0 }, ...start.modules].some((m) => x >= m.x && y >= m.y && x < m.x + size && y < m.y + size);
@@ -518,9 +545,11 @@ function openingOf(config: GameConfig, { wraps, parts, gourmet, guns = 0, grows 
   );
   const [behind] = start.modules;
   const early = WALLS.slice(0, Math.max(0, guns)).map(([x, y]) => ['turret', x, y] as const);
-  const list = gourmet ? KITCHEN : guns === 0 ? OPENING : [...OPENING.filter(([def]) => guns > 0 && def === 'workbench'), ...early, ...OPENING.filter(([def]) => def !== 'turret' && (guns < 0 || def !== 'workbench'))];
+  const list = gourmet ? [...KITCHEN] : guns === 0 ? [...OPENING] : [...OPENING.filter(([def]) => guns > 0 && def === 'workbench'), ...early, ...OPENING.filter(([def]) => def !== 'turret' && (guns < 0 || def !== 'workbench'))];
+  if (late) list.sort((p, q) => Number(p[0] === 'turret') - Number(q[0] === 'turret'));
   const rest = !parts || !behind ? list : list.map(([def, x, y, turned]): readonly [string, ...Spot] => [def, def === 'materialRack' || (wraps && def === 'bed' && x === 6) ? x + behind.x : x, y, turned]);
-  return [...(wraps ? rim : []), ...(!wraps || parts ? cut : []), ...(grows ? growOpening(rest) : rest)];
+  const steps = posts ? POSTS.map(([x, y]): readonly [string, ...Spot] => ['firingStep', x, y]) : [];
+  return [...(wraps ? rim : []), ...(!wraps || parts ? cut : []), ...(grows ? growOpening(rest) : rest), ...steps];
 }
 
 /** What the readings of the rigs need of a board (src/sim/battle/rig.ts), without the derived data. */
@@ -586,7 +615,8 @@ function whatToMark(world: World, config: GameConfig, item: string): { mark: num
   for (const [tile, what] of gives) {
     const [x, y] = [tile % map.width, Math.floor(tile / map.width)];
     const far = Math.min(...[b.deck, ...b.joined].map((d) => Math.hypot(Math.max(d.x - x, 0, x - d.x - b.deck.size + 1), Math.max(d.y - y, 0, y - d.y - b.deck.size + 1))));
-    if (what === item && far <= land.digTiles) near.push({ tile, far });
+    // A vein under the machine is out of reach until it drives on.
+    if (what === item && far > 0 && far <= land.digTiles) near.push({ tile, far });
   }
   near.sort((p, q) => p.far - q.far || p.tile - q.tile);
   // With enough of everything what is marked is still dug out, and nothing more is marked.
@@ -692,8 +722,14 @@ export function spare(b: BattleState, { battle }: GameConfig, item: string): num
   return total(b, item) - (materials(battle, cost)[item] ?? 0);
 }
 
+/** What all turrets would draw together, those that are planned too. */
+function drawOf(world: World, { battle }: GameConfig): number {
+  const kinds = [...Object.values(world.state.map.mount), ...(world.state.battle?.jobs ?? [])].map((x) => x.def);
+  return kinds.reduce((n, def) => n + (battle.weapons[def]?.draw ?? 0), 0);
+}
+
 /** The order that builds it now, or null while the goods do not reach or there is no place left. */
-function purchase(world: World, config: GameConfig, buy: Buy, parts = false, kept: readonly number[] = []): GameCommand | null {
+function purchase(world: World, config: GameConfig, buy: Buy, parts = false, kept: readonly number[] = [], seats?: Plan['seats']): GameCommand | null {
   const b = world.state.battle;
   if (!b) return null;
   const { objects } = config.battle;
@@ -701,6 +737,8 @@ function purchase(world: World, config: GameConfig, buy: Buy, parts = false, kep
   // Components are made for a plan that waits for them, once there is a workbench.
   const made = b.objects.flatMap((o) => (objects[o.def]?.device?.dishes ? [] : Object.keys(objects[o.def]?.device?.recipes ?? {})));
   if (Object.keys(cost).some((item) => !made.includes(item) && spare(b, config, item) < (cost[item] ?? 0))) return null;
+  const seated = seats && config.battle.weapons[buy] ? seat(world, b, seats, config.battle.weapons) : null;
+  if (seated !== null) return { type: 'build.place', def: buy, tile: seated, turned: false };
   const { map } = world.state;
   const spots = (parts && buy === 'materialRack' ? b.joined : [b.deck, ...b.joined]).flatMap((part) => (FLOORS[buy] ?? WALLS).map(([x, y, turned]) => ({ tile: (part.y + y) * map.width + part.x + x, turned })));
   const covered = new Set([...b.objects, ...b.jobs].flatMap((o) => (objects[o.def] ? footprint(objects[o.def] as DeckObjectDef, o.tile, o.turned, map.width) : [o.tile])).concat(Object.keys(b.crops).map(Number), kept));
