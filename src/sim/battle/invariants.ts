@@ -84,6 +84,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
       standing.set(holds, m.id);
     }
     const inPlace = m.role === 'strike' || m.role === 'stepUp' || m.role === 'push' || m.role === 'toCrowd';
+    if (m.aim !== '' && m.aim !== '-' && (cfg.gate.window === 0 || inPlace)) out.push(`monster ${m.id} is ${m.role} and on its way to ${m.aim}`);
     if (inPlace !== (m.place !== '')) out.push(`monster ${m.id} is ${m.role} with place '${m.place}'`);
     if (m.role === 'otter' && !world.over && b.otters.find((o) => o.id === m.target)?.down !== false) out.push(`monster ${m.id} strikes an otter that is down`);
   }
@@ -1004,10 +1005,10 @@ export function checkHeat(before: BattleMark, events: readonly GameEvent[], worl
   return out;
 }
 
-/** Damage of one strike on a wall: never more than the decided most a crowd can add. */
+/** Damage of one strike on a wall: never more than the decided most a crowd can add, and what a door of the hull lacks. */
 export function checkStrikes(events: readonly GameEvent[], config: GameConfig): string[] {
-  const { monsters, push } = config.battle;
-  const most = Math.max(...Object.values(monsters).map((m) => m.wallDamage)) * push.cap;
+  const { monsters, push, gate } = config.battle;
+  const most = (Math.max(...Object.values(monsters).map((m) => m.wallDamage)) * push.cap) / gate.doorHealth;
   return events.flatMap((e) => (e.type === 'wall.struck' && !(e.damage > 0 && e.damage <= most + 1e-9) ? [`a strike of ${e.damage} on tile ${e.tile}`] : []));
 }
 

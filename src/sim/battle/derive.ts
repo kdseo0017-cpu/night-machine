@@ -79,6 +79,8 @@ export interface BattleDerived {
   outerPlaces: OuterPlace[];
   placesAt: Map<TileIndex, OuterPlace[]>;
   fansAt: Map<TileIndex, OuterPlace[]>;
+  /** Walking costs on the ground around places that monsters have drawn (gate.ts), until that ground changes. */
+  around: Map<TileIndex, ReadonlyMap<TileIndex, number>>;
   /** Id of the monster standing on (or having reserved) a tile, or -1. */
   standing: Int32Array;
   stood: TileIndex[];
@@ -265,6 +267,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     outerPlaces: [],
     placesAt: new Map(),
     fansAt: new Map(),
+    around: new Map(),
     standing: new Int32Array(n).fill(-1),
     stood: [],
     byId: new Map(),
@@ -316,6 +319,7 @@ function layPlaces(d: BattleDerived, map: MapState, b: BattleState, config: Game
   d.outerPlaces = [];
   d.placesAt.clear();
   d.fansAt.clear();
+  d.around.clear();
   const { width, outWalk } = d;
   eachDeckTile(d, (t) => {
     if (d.outer[t] !== 1 && (d.inside[t] === 1 || !map.base[String(t)])) return;
@@ -501,6 +505,7 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
   d.outStale = true;
   d.inStale = true;
   d.hull = null;
+  d.around.clear();
   d.viewStamp++;
 }
 
@@ -568,6 +573,18 @@ export function hullField(d: BattleDerived, upTo: number): FlowField {
     computeField(d.hull, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: d.outerPlaces.map((p) => p.tile), needs: null, upTo });
   }
   return d.hull;
+}
+
+/** Walking costs to a tile over outside ground, no further than `upTo`: always asked for with the same one. */
+export function around(d: BattleDerived, tile: TileIndex, upTo: number): ReadonlyMap<TileIndex, number> {
+  let known = d.around.get(tile);
+  if (!known) {
+    const f = d.scratch;
+    computeField(f, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: [tile], needs: null, upTo });
+    known = new Map(f.touched.filter((t) => f.settled[t] === f.version && (f.cost[t] as number) <= upTo).map((t) => [t, f.cost[t] as number]));
+    d.around.set(tile, known);
+  }
+  return known;
 }
 
 /** Does someone on `viewer` see `target`? Remembers the answer until walls or furniture change. */

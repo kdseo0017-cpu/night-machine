@@ -181,6 +181,8 @@ export interface Monster extends Stride {
   wake: number;
   /** Id of its strike place (`StrikePlace.id`), or '' when it has none. */
   place: string;
+  /** The place it has drawn and is on its way to, '' = it has not drawn yet, '-' = done with it (gate.ts). */
+  aim: string;
   /** Its position in the crowd behind the striker, or -1. */
   slot: number;
   /** toCrowd: the tile it is heading for, or -1. */

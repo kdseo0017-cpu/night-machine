@@ -455,6 +455,22 @@ export interface BattleConfig {
     /** Each monster sets off up to this much later. */
     startDelayMaxSeconds: number;
   };
+  /** Where a raid strikes: each monster draws a place at the wall (gate.ts; docs/OPEN_QUESTIONS.md, B3-D17). */
+  gate: {
+    /** From so many tiles to each side of where it arrives; 0 = off, it takes the nearest place. */
+    window: number;
+    /** It draws when the hull is so near. */
+    nearTiles: number;
+    /** Tickets beyond the one that every place has: at the point across from the generator, falling off to none so many tiles from it; for a door; for a wall of a lower step than most on its stretch. */
+    axis: number;
+    axisTiles: number;
+    door: number;
+    lower: number;
+    /** No place has more than this share of the tickets. */
+    cap: number;
+    /** Health of a door of the hull as a share of that of its wall: monsters outside do so much more damage to it. */
+    doorHealth: number;
+  };
   push: {
     /** Tiles in each row behind a striker. */
     rows: number[];
@@ -967,6 +983,8 @@ export const battleNumbers: BattleConfig = {
   },
   rescue: rescueNumbers,
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
+  // The rule, about six of ten strikes in the best 7 tiles, and the door [director 2026-12-25, for testing]; the numbers that bring that about [Claude, for testing].
+  gate: { window: 17, nearTiles: 10, axis: 6, axisTiles: 5, door: 5, lower: 3, cap: 0.15, doorHealth: 0.95 },
   push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
