@@ -19,6 +19,7 @@
  *        --slot=<file>   a saved game instead    --lever=<s>  pulls the lever after so many seconds
  *        --speed=3       the game at 3, 6 or 12 times its speed
  *        --look=pale     the colour scheme (src/ui/look/scheme.ts)
+ *        --quality=light the quality of the picture (src/ui/painter.ts)
  *        --page=<file>   the built page (default dist/night-machine.html)
  *        --range=all12   the firing range instead (node tools/build.mjs range): turret, mortar, rifle, wave, flame or all, with
  *                        1, 4 or 12 of them; --before = the look from before
@@ -40,6 +41,7 @@ const JOBS = +flag('jobs', 3);
 const FROM = +flag('from', 0);
 const SPEED = +flag('speed', 1);
 const LOOK = flag('look', 'pale');
+const QUALITY = flag('quality', 'high');
 const RANGE = /^([a-z]+?)(\d+)$/.exec(flag('range', ''));
 const PAGE = resolve(root, flag('page', RANGE ? 'dist/firing-range.html' : 'dist/night-machine.html'));
 const FPS = 30, FPS_B = 60;
@@ -242,7 +244,7 @@ const launch = () => chromium.launch({ args: ['--use-angle=swiftshader', '--enab
 async function open(browser, slot) {
   const page = await browser.newPage({ viewport: { width: W * 4, height: H * 4 }, deviceScaleFactor: 1 / 4 });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-  await page.addInitScript(([slot, options]) => { if (slot) localStorage.setItem('night-machine-save', slot); localStorage.setItem('night-machine-options', options); }, [slot, JSON.stringify({ muted: true, painter: 'look', quality: 'high', calmFlash: CALM })]);
+  await page.addInitScript(([slot, options]) => { if (slot) localStorage.setItem('night-machine-save', slot); localStorage.setItem('night-machine-options', options); }, [slot, JSON.stringify({ muted: true, painter: 'look', quality: QUALITY, calmFlash: CALM })]);
   await page.goto(`${pathToFileURL(PAGE)}#${RANGE ? 'film' : 'dev'}&look=${LOOK}`);
   if (RANGE) await page.evaluate((o) => { document.getElementById('panel').hidden = true; range.set(o); globalThis.nightMachine = { film: range.film, painter: range.painter }; }, { weapon: RANGE[1], count: +RANGE[2], day: HOUR === 12 ? 1 : 0, after: args.includes('--before') ? 0 : 1, speed: SPEED, calm: CALM });
   return page;
@@ -265,7 +267,7 @@ const parts = await Promise.all(browsers.map(async (browser, k) => {
   const page = await open(browser, slot);
   // a loaded game waits for the player: let it go on
   if (!RANGE) await page.evaluate(() => { document.getElementById('goOn').click(); document.getElementById('pause').click(); nightMachine.film(0); });
-  await page.waitForFunction(() => { nightMachine.film(0); return nightMachine.painter().bakedMB > 20; }, null, { timeout: 120000, polling: 300 });
+  await page.waitForFunction(() => { nightMachine.film(0); return nightMachine.painter().bakedMB > 5; }, null, { timeout: 120000, polling: 300 });
   if (RANGE) await page.evaluate(() => range.set({})); // the bake may have come late: from the start
   // the way there goes by unseen; the last second of it is drawn, so that what still burns is there
   await page.evaluate(([from, lever]) => { for (let i = 0; i < Math.round(from * 30); i++) { if (lever >= 0 && Math.round(lever * 30) === i) nightMachine.send({ type: 'lever.set', down: true }); nightMachine.film(1 / 30, i < from * 30 - 30); } }, [from, lever]);

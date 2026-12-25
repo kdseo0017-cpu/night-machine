@@ -19,6 +19,7 @@ import { Deck, HEAD, HEADLAMPS, leading, TAIL, type Headlamp } from './deck';
 import { GROUND_Y, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
 import { LookFx } from './fx';
+import { PixelBudget } from './gl/budget';
 import { CardClock } from './gl/clock';
 import { makeLean } from './gl/lean';
 import { MAX_HULL, shared, style } from './gl/lit';
@@ -76,6 +77,7 @@ export class LookPainter implements Painter {
   private readonly flow = new Flow();
   private readonly card: CardClock;
   private readonly relief: THREE.WebGLRenderTarget;
+  private readonly budget: PixelBudget | null;
   private readonly rock: THREE.WebGLRenderTarget | null = null;
   private calm = false;
   private board: Board | null = null;
@@ -121,6 +123,7 @@ export class LookPainter implements Painter {
     this.signs = new GroundSigns(scene);
     this.fx = new LookFx(scene, renderer, quality, (x, y) => (this.board ? this.world.floorAt(this.board, x, y, 0) : 0), () => show.now);
     this.cues = this.fx.cues;
+    this.budget = lean ? new PixelBudget() : null;
     this.post = new Post(renderer, scene, this.camera, quality === 'high' ? 10 : 6, lean);
     if (lean) {
       const { relief, rock } = makeLean(renderer, 512);
@@ -148,7 +151,18 @@ export class LookPainter implements Painter {
     this.size = { w: width, h: height };
     this.markCanvas.width = width;
     this.markCanvas.height = height;
-    const k = Math.min(1, Math.sqrt(PIXELS[this.quality] / Math.max(1, width * height)));
+    this.pixels();
+  }
+
+  paced(seconds: number, script: number): void {
+    if (this.budget?.frame(seconds, script)) this.pixels();
+  }
+
+  /** Gives the 3D picture its size; the page stretches it over the window. */
+  private pixels(): void {
+    const { w: width, h: height } = this.size;
+    const most = PIXELS[this.quality] * (this.budget?.share ?? 1);
+    const k = Math.min(1, Math.sqrt(most / Math.max(1, width * height)));
     const w = Math.max(16, Math.round(width * k));
     const h = Math.max(16, Math.round(height * k));
     this.renderer.setSize(w, h, false);

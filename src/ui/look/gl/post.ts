@@ -163,6 +163,9 @@ const BRIGHT_LEAN = (taps: number): string => /* glsl */ `
 const FINISH_LEAN = /* glsl */ `
   uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tSmoke; uniform float uSmoke;
   uniform float uBloom; uniform float uVignette; uniform float uExposure; uniform vec3 uFloor;
+#ifdef FLOW
+  uniform sampler2D tLast; uniform vec4 uWas; uniform float uFresh;
+#endif
   varying vec2 vUv;
 ${TONE}
   void main() {
@@ -203,14 +206,19 @@ export const CLOUD_FRAME = {
 
 type Uniforms = Record<string, THREE.IUniform>;
 
-const target = (w: number, h: number): THREE.WebGLRenderTarget =>
-  new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+type Kind = Pick<THREE.RenderTargetOptions, 'type' | 'format' | 'internalFormat'>;
+const HALF: Kind = { type: THREE.HalfFloatType };
+/** Bright numbers without a fourth channel, in half the bytes. */
+const SMALL: Kind = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' };
+const target = (w: number, h: number, kind = HALF): THREE.WebGLRenderTarget =>
+  new THREE.WebGLRenderTarget(w, h, { ...kind, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
 
 const _right = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const _view = new THREE.Vector4();
 
 export class Post {
+  private readonly kind: Kind;
   private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly quad = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(2, 2));
   private readonly bright: THREE.ShaderMaterial;
@@ -240,6 +248,7 @@ export class Post {
     private readonly lean = false,
   ) {
     this.quad.frustumCulled = false;
+    this.kind = lean ? SMALL : HALF;
     const mat = (fragmentShader: string, uniforms: Uniforms): THREE.ShaderMaterial => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false });
     const depth = (): Uniforms => ({ tScene: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uHalf: { value: new THREE.Vector2(1, 1) }, uNear: { value: 1 }, uFar: { value: 200 }, uAo: { value: 0.5 } });
     const smoke = (): Uniforms => (lean ? { tSmoke: { value: null }, uSmoke: { value: 0 } } : {});
@@ -247,7 +256,7 @@ export class Post {
     this.blur = mat(BLUR, { tIn: { value: null }, uStep: { value: new THREE.Vector2() } });
     const end = (): Uniforms => ({ ...depth(), tBloom: { value: null }, uShimmer: { value: new THREE.Vector2() }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
     this.finish = lean ? mat(FINISH_LEAN, { ...end(), ...smoke() }) : mat(finish(taps), end());
-    this.flowing = mat(finish(taps), { ...end(), tLast: { value: null }, uWas: { value: new THREE.Vector4(1, 1, 0, 0) }, uFresh: { value: 1 } });
+    this.flowing = mat(lean ? FINISH_LEAN : finish(taps), { ...end(), ...smoke(), tLast: { value: null }, uWas: { value: new THREE.Vector4(1, 1, 0, 0) }, uFresh: { value: 1 } });
     this.flowing.defines = { FLOW: 1 };
     this.show = mat(SHOW, { tScene: { value: null }, uFloor: { value: new THREE.Vector3() } });
     this.ground = mat(ground(taps), depth());
@@ -259,9 +268,7 @@ export class Post {
     this.h = h;
     const depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     depthTexture.minFilter = depthTexture.magFilter = THREE.NearestFilter;
-    // The light version keeps its bright numbers in half the bytes.
-    const kind = this.lean ? ({ type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' } as const) : ({ type: THREE.HalfFloatType } as const);
-    this.picture = new THREE.WebGLRenderTarget(w, h, { ...kind, samples: msaa ? 4 : 0, depthBuffer: true, depthTexture, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    this.picture = new THREE.WebGLRenderTarget(w, h, { ...this.kind, samples: msaa ? 4 : 0, depthBuffer: true, depthTexture, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     const qw = Math.max(2, Math.round(w / 4));
     const qh = Math.max(2, Math.round(h / 4));
     this.a = target(qw, qh);
@@ -305,7 +312,7 @@ export class Post {
     if (scene === this.scene) {
       this.renderer.setRenderTarget(picture);
       this.renderer.render(scene, this.camera);
-      if (!this.lean) this.prepareFlow(comp);
+      this.prepareFlow(comp);
     } else this.lay(scene, picture, 0.5);
     for (const o of hidden) o.visible = false;
     for (const t of [picture, comp]) t.viewport.set(0, 0, t.width, t.height);
@@ -374,7 +381,7 @@ export class Post {
     if (!picture || !a || !b) return;
     renderer.setRenderTarget(picture);
     renderer.render(scene, camera);
-    if (this.lean) return this.end(tier, picture, clouds && this.lay(clouds, picture, 0), a, b);
+    if (this.lean) return this.end(tier, picture, clouds && this.lay(clouds, picture, 0), a, b, fresh);
     let from = picture;
     let ao = tier.ao;
     if (clouds) {
@@ -389,7 +396,12 @@ export class Post {
     (F.tScene as THREE.IUniform).value = from.texture;
     this.tone(F, tier, a);
     (F.uShimmer as THREE.IUniform<THREE.Vector2>).value.copy(this.shimmer);
-    if (!flows) {
+    this.put(F, tier, fresh);
+  }
+
+  /** The last pass, onto the page; in a fast game by way of the picture before. */
+  private put(F: Uniforms, tier: Tier, fresh: number): void {
+    if (fresh >= 1) {
       this.was = null;
       this.pass(this.finish, null);
       return;
@@ -402,9 +414,9 @@ export class Post {
   }
 
   /** The last passes of the light version. */
-  private end(tier: Tier, picture: THREE.WebGLRenderTarget, smoke: THREE.WebGLRenderTarget | null, a: THREE.WebGLRenderTarget, b: THREE.WebGLRenderTarget): void {
+  private end(tier: Tier, picture: THREE.WebGLRenderTarget, smoke: THREE.WebGLRenderTarget | null, a: THREE.WebGLRenderTarget, b: THREE.WebGLRenderTarget, fresh: number): void {
     const B = this.depthOf(this.bright, picture, tier.ao);
-    const F = this.finish.uniforms;
+    const F = (fresh < 1 ? this.flowing : this.finish).uniforms;
     for (const U of [B, F]) {
       (U.tSmoke as THREE.IUniform).value = smoke?.texture ?? null;
       (U.uSmoke as THREE.IUniform).value = smoke ? 1 : 0;
@@ -413,7 +425,7 @@ export class Post {
     this.soften(a, b);
     (F.tScene as THREE.IUniform).value = picture.texture;
     this.tone(F, tier, a);
-    this.pass(this.finish, null);
+    this.put(F, tier, fresh);
   }
 
   /** Blurs `a`, by way of `b`. */
@@ -438,8 +450,8 @@ export class Post {
 
   private flow(F: Uniforms, fresh: number): void {
     const { camera } = this;
-    const last = (this.last ??= target(this.w, this.h));
-    const next = (this.next ??= target(this.w, this.h));
+    const last = (this.last ??= target(this.w, this.h, this.kind));
+    const next = (this.next ??= target(this.w, this.h, this.kind));
     _right.setFromMatrixColumn(camera.matrixWorld, 0);
     _up.setFromMatrixColumn(camera.matrixWorld, 1);
     const at = { x: _right.dot(camera.position), y: _up.dot(camera.position), hx: (camera.right - camera.left) / 2, hy: (camera.top - camera.bottom) / 2 };

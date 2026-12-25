@@ -753,7 +753,10 @@ function frame(now: number): void {
   last = now;
   const began = performance.now();
   step(real, now);
-  measure.frame(now, before, performance.now() - began);
+  const script = performance.now() - began;
+  // The speed measurement compares pictures of one size.
+  if (measure.on) measure.frame(now, before, script);
+  else painter.paced?.((now - before) / 1000, script / 1000);
   requestAnimationFrame(frame);
 }
 
