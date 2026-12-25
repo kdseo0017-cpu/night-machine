@@ -641,7 +641,7 @@ export class Hud {
       html = otterHtml(session, board, otter, this.page);
       gizmos = otterGizmos(session, board, otter);
     } else if (inspected >= 0) {
-      html = (this.controls.floor && roomHtml(board, inspected)) || thingCard(session, board, inspected, this.alone);
+      html = (this.controls.floor && roomHtml(board, inspected)) || thingCard(session, board, inspected, this.alone, this.controls.guns(board).length);
       // Bare floor has nothing to be done with.
       if (html !== '' && !(this.controls.floor && roomHtml(board, inspected))) gizmos = thingGizmos(board, inspected, this.controls.liftable(board, inspected) !== null, this.controls.asker);
     }

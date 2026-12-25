@@ -243,12 +243,12 @@ let aiming: { paused: boolean; speed: number } | null = null;
 function aimHolds(): void {
   const board = session.board();
   const aim = controls.aimed(board);
-  if (aim) {
+  if (aim && 'otter' in aim.by) {
     if (!aiming) {
       aiming = { paused: session.paused, speed: session.speed };
       session.paused = true;
     }
-    show.hold(aim.otter, aim.angle);
+    show.hold(aim.by.otter, aim.by.angle);
   } else if (aiming) {
     // A window that has opened in the meantime holds the clock itself, and gives it back.
     if (held) held.paused = aiming.paused;
@@ -684,8 +684,8 @@ function pixelRatio(): number {
 }
 
 /** The right button has gone down: does it send an otter? With space held it moves the view. */
-function sends(): boolean {
-  return !space.held && !session.playback && controls.send(session);
+function sends(when: number): boolean {
+  return !space.held && !session.playback && controls.send(session, when);
 }
 
 function point(e: { clientX: number; clientY: number; altKey?: boolean }): Seen {
@@ -705,6 +705,7 @@ function aim(): Seen {
   const ahead = controls.tool.kind === 'drive' && battle ? { x: battle.travel.x - session.ground.x, y: battle.travel.y - session.ground.y } : { x: 0, y: 0 };
   const [x, y] = [Math.floor(seen.x - ahead.x), Math.floor(seen.y - ahead.y)];
   controls.hover = x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1;
+  controls.monster = seen.monster;
   return seen;
 }
 
@@ -714,7 +715,7 @@ view.addEventListener('pointerdown', (e) => {
   if (e.button === 0) closeMenu();
   view.setPointerCapture(e.pointerId);
   const board = session.board();
-  const sent = e.button === 2 && sends();
+  const sent = e.button === 2 && sends(e.timeStamp);
   // The middle button, the right one and any with space held move the view (docs/design/raids-screen.md, 1.12.1), but the
   // right one that goes down on a plan wipes.
   const pan = e.button !== 0 || space.held;
@@ -722,7 +723,7 @@ view.addEventListener('pointerdown', (e) => {
   controls.startStroke(at.x, at.y);
   const marking = !pan && !painting && !session.playback && controls.startMarking(board);
   const wipe = !session.playback && !space.held && !sent && e.button !== 1 ? controls.wipes(board, e.button === 2) : null;
-  if (painting) controls.use(session, at.x, at.y, at.otters);
+  if (painting) controls.use(session, at.x, at.y, at.otters, e.timeStamp);
   Object.assign(press, { painting, marking, wipe, pan, sent, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY });
 });
 view.addEventListener('pointermove', (e) => {
@@ -742,7 +743,7 @@ view.addEventListener('pointermove', (e) => {
   }
   const to = point(e);
   // While another button is down, for one that drags the view, a press comes as a move.
-  if (press.down && e.button === 2 && (e.buttons & 2) !== 0) sends();
+  if (press.down && e.button === 2 && (e.buttons & 2) !== 0) sends(e.timeStamp);
   if (press.down && press.painting) controls.paint(session, to.x, to.y);
   if (press.down && press.moved && press.wipe) controls.wipe(session, to.x, to.y);
 });
@@ -760,7 +761,7 @@ view.addEventListener('pointerup', (e) => {
   }
   if (session.playback || press.pan || press.painting) return;
   if (press.marking) controls.endMarking(session);
-  else if (!press.moved) controls.use(session, at.x, at.y, at.otters);
+  else if (!press.moved) controls.use(session, at.x, at.y, at.otters, e.timeStamp);
 });
 view.addEventListener('pointercancel', () => {
   press.down = false;
@@ -768,7 +769,7 @@ view.addEventListener('pointercancel', () => {
 });
 view.addEventListener('pointerleave', () => {
   mouse.over = false;
-  if (!press.down) controls.hover = -1;
+  if (!press.down) controls.hover = controls.monster = -1;
 });
 // The browser's own menu never opens, wherever the button is let go.
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -904,7 +905,8 @@ function step(real: number, now: number, unseen = false): void {
   show.lids.clicked = rackShown(session.board(), controls.inspected, controls.floor);
   show.update(session, real);
   controls.slide(show.slid.x, show.slid.y);
-  if (show.passed.gone !== 0 && mouse.over) aim();
+  // Under a mouse that stands still the ground passes, and monsters run while turrets are picked.
+  if (mouse.over && (show.passed.gone !== 0 || controls.guns(session.board()).length > 0)) aim();
   // The turret in hand pushes one out of the power: one click, and again only when the standby has changed or it was held where all fit.
   const gauge = controls.gauge(session);
   if (controls.tool.kind === 'hand' || gauge?.breaks === false) broke = -1;
@@ -955,6 +957,8 @@ requestAnimationFrame(frame);
   /** The rectangle around the whole machine. */
   box: () => ({ ...session.board().d.box }),
   hash: () => hashWorld(session.world),
+  /** Where the monsters are seen, by id: they glide between their tiles. */
+  monsters: () => [...show.monsters].map(([id, { x, y }]) => ({ id, x, y })),
   painter: () => ({ kind: painter.kind, ...painter.counts() }),
   /** Tiles of rocks and veins, which the state does not list: they come from the seed. */
   land: () => {

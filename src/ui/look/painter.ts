@@ -8,6 +8,7 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { homePower } from '../../sim/battle/devices';
 import { standLeft } from '../../sim/battle/era';
+import { monsterAt } from '../aim';
 import type { Ctx } from '../art';
 import { lookOf } from '../looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Portrayed, Quality, Seen } from '../painter';
@@ -16,7 +17,7 @@ import { anchorShare, turn, type Show } from '../show';
 import type { Signs } from '../signs';
 import { Beams } from './beams';
 import { Deck, HEAD, HEADLAMPS, leading, TAIL, type Headlamp } from './deck';
-import { GROUND_Y, RUBBLE_H, TILT, WALL_H } from './dims';
+import { GROUND_Y, MONSTER_MIDDLE, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
 import { LookFx } from './fx';
 import { unpacking } from './gl/baked';
@@ -534,7 +535,9 @@ export class LookPainter implements Painter {
   }
 
   see(session: Session, px: number, py: number): Seen {
-    return pick(session.board(), this.show.camera, px, py, this.world.otters);
+    const { camera, monsters } = this.show;
+    // A monster is meant where its body is seen, not where its feet stand.
+    return { ...pick(session.board(), camera, px, py, this.world.otters), monster: monsterAt(monsters, camera.tileX(px), camera.tileY(py, GROUND_Y + MONSTER_MIDDLE)) };
   }
 
   counts(): PainterCounts {
