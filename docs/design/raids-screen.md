@@ -447,9 +447,9 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 | Fight at the bunker won | 18 of 20 | 16 of 20 |
 | Otter aboard, day (first to last) | 13.5 (12.5 to 14.5) | 13.4 (12.7 to 14.5) |
 | Games lost by day 20, with the rescue / without it | 3 / 2 | 4 / 4 |
-| Monsters at the bunker / in the raid before it | 42 / 36 | 42 / 37 |
+| Size at the bunker / of the raid before it (a shelled monster counts as three) | 42 / 36 | 42 / 37 |
 
-With wounds every one of the 15 fights against 49 monsters or fewer was won, and one of the 5 against 51 or more. A fight that is lost there ends the game. 20 games are too few to tell whether the rescue costs games or saves them. Here the dark came after 8 light days.
+With wounds every one of the 15 fights against 39 monsters or fewer (size 49) was won, and one of the 5 against 41 or more (size 51). A fight that is lost there ends the game. 20 games are too few to tell whether the rescue costs games or saves them. Here the dark came after 8 light days.
 
 ---
 
