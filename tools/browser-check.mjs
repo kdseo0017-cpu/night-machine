@@ -689,7 +689,7 @@ await page.keyboard.press('Escape');
 // A click on an otter tells about it. Only an armed one goes where it is sent.
 const order = async () => (await battle()).otters[0].order;
 await pickOtter(0);
-expect((await page.locator('#crew .mate.picked').count()) === 1 && (await text('#info')).includes('모리'), 'a card opens the panel of its otter');
+expect((await page.locator('#crew .mate.picked').count()) === 1 && (await text('#info')).includes(await text('#crew .mate.picked b')), 'a card opens the panel of its otter');
 await shot('18-otter');
 await wordsWhole('otter panel');
 await clickTile(5, 7);
@@ -1276,7 +1276,8 @@ await clickTile(bench.x, bench.y);
 expect((await battle()).targets.component.count === 0 && (await status('쉬는 중')), `nothing is made but for plans until the player asks for it (${await text('#info')})`);
 await wordsWhole('the workbench at rest');
 await shot('g1-workbench-at-rest');
-// Components are counted one by one: up to six, down and back.
+// Components are counted one by one: up to six, down and back. Paused, or one that is finished meanwhile is ticked off the order.
+await press('#pause');
 for (const amount of [5, 6, 1, 6]) {
   await order('component', amount);
   expect((await battle()).targets.component.count === amount, `${amount} components can be ordered`);
@@ -1287,6 +1288,7 @@ for (const [way, number] of [['stock', 6], ['endless', 6], ['count', 6], ['stock
   const order = (await battle()).targets.component;
   expect(order.way === way && (way === 'count' ? order.count : order.amount) === number, `components can be ordered by ${way}`);
 }
+await speed(1);
 const parts = (await battle()).made.component ?? 0;
 await playOn('the first component', (w) => (w.state.battle.made.component ?? 0) > parts, 400);
 await speed(1);

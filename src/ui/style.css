@@ -358,6 +358,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info > :not(.shares) { flex: none; }
 #info > .shares { flex: 0 1 auto; }
 .kind { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto minmax(26px, auto); align-items: center; gap: 5px; height: 19px; padding-left: 5px; border-left: 3px solid var(--tone); font-variant-numeric: tabular-nums; }
+@media (max-height: 780px) { .kind { height: 18px; } }
 .kind:hover { background: var(--over); }
 .kind > svg, .kind > img, .kind > i:first-child { width: 16px; height: 16px; }
 .kind > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
