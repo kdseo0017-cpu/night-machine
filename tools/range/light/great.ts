@@ -145,7 +145,7 @@ export class Great {
     const { x, y, radius: R, on } = this.standing;
     this.power = 0;
     if (!cloud || !bake) return false;
-    const last = (bake.frames[bake.frames.length - 1] as Moment).t, fade = on < -FALL ? 0 : 1 - smooth((on - last - 0.5) / 4);
+    const last = (bake.frames[bake.frames.length - 1] as Moment).t, fade = on < -FALL ? 0 : 1 - smooth((on - last + 1.8) / 2.6);
     if (fade <= 0.003) {
       cloud.hide();
       return false;
@@ -179,7 +179,7 @@ export class Great {
   /** The light that goes up from the gun, for the shaft that is laid over the picture; null = it aims at the ground itself. */
   get rising(): { x: number; h: number; y: number; k: number; age: number } | null {
     if (this.plan.body !== 3) return null;
-    return { x: this.x, h: WALL_H + guns.SKY.up, y: this.y, k: this.out, age: Math.max(0, this.t - this.shot) };
+    return { x: this.x, h: WALL_H + guns.SKY.up, y: this.y, k: this.out * (this.t < this.charge ? 1 : 0.62 + 0.38 * Math.exp(-(this.t - this.charge) * 6)), age: Math.max(0, this.t - this.shot) };
   }
   /** Seconds until the light strikes, while the place already shows it; below 0 = it has. */
   get before(): number {
@@ -401,13 +401,13 @@ export class Great {
       const u = 1 - left / PILOT, k = (0.12 + u ** 2.2) * (1 + 0.2 * Math.sin(t * 23) * Math.sin(t * 11)) * soft;
       if (sky && out > 0) {
         // The light that leaves the gun is the moment: hard, and with long shadows through the rooms.
-        rig.blast(this.x, WALL_H + 2.4, this.y, 30, WHITE, 95 * out * soft, 1.45);
+        rig.blast(this.x, WALL_H + 2.4, this.y, 30, WHITE, 78 * out * soft, 1.3);
         rig.flash(this.spot.x, 7, this.spot.y, 14, WHITE, 320 * smooth(1 - left / (this.plan.lead ?? 1)) * soft);
       } else rig.blast(this.spot.x - 1, 4.5, this.spot.y + 1, 18, WHITE, 32 * k, 1.5);
       rig.flash(this.spot.x, 1.2, this.spot.y, 7, WHITE, 22 * k);
     }
     if (sky && out > 0) {
-      rig.flash(this.x, WALL_H + 2.6, this.y, 15, WHITE, (on < 0 ? 34 : 24) * out * soft);
+      rig.flash(this.x, WALL_H + 2.6, this.y, 15, WHITE, (on < 0 ? 9 : 20) * out * soft);
       rig.flash(this.x, WALL_H + 0.8, this.y, 4, WHITE, 14 * out * soft);
     }
     if (on >= 0 && off < 0) {
@@ -531,6 +531,7 @@ export class Great {
           }
         }
       }
+      b.from(false); // the machine's own dust and steam lie over its rooms
       // Dust and small stones on the wall and the floor stir, and lie still when it holds its breath.
       const stir = clamp01((load - 0.3) / 0.7);
       for (let i = 0; i < 34; i++) {
@@ -546,12 +547,24 @@ export class Great {
     } else {
       // Dust shaken from the walls and the roof beams by the blow; and after it the hot body smokes.
       const on = t - this.charge, lit = t - this.shot;
+      b.from(false);
       if (lit < 1.6) for (let i = 0; i < 40; i++) {
         const px = ox + 0.4 + 8.2 * hash2(i, 1, 79), py = oy + 0.4 + 8.2 * hash2(i, 2, 79), u = lit / (0.8 + 0.8 * hash2(i, 3, 79));
         if (u < 1) b.smoke(px, 1.2 - 0.6 * u, py, 0.2 + 0.7 * u, DUST, 1, 0.3 * Math.min(1, u * 8) * (1 - u), i, i * 2, 0.4);
       }
       const end = on - COURSE.sweep;
-      if (end > 0) {
+      if (sky) {
+        // The vent in its corner blows steam while it burns, hard when the light goes out, and long after; the shaft smokes.
+        const [vx, vy] = guns.SKY.vent, k = end < 0 ? 0.35 * smooth(lit / 0.8) : 0.3 * Math.exp(-end * 0.22) + 0.9 * Math.exp(-Math.max(0, end - 0.5) * 0.8);
+        for (let i = 0; i < 40; i++) {
+          const u = (now * (0.7 + 0.5 * k) + i / 40) % 1, a = 0.62 + 0.9 * (hash2(i, 1, 87) - 0.5), far = 2.6 * (1 - (1 - u) ** 2) * (0.35 + 0.65 * k) * (0.7 + 0.5 * hash2(i, 2, 87));
+          b.smoke(x + vx + Math.cos(a) * far, WALL_H + 0.45 + u * 1.3, y + vy + Math.sin(a) * far * 0.7 - 0.5 * u * u, 0.16 + 1.05 * u, STEAM, 1.1 + 1.5 * smooth((end - 0.4) / 1.4), 0.7 * Math.min(1, k * 1.3) * Math.min(1, u * 9) * (1 - u), i, i * 1.7, 0.6);
+        }
+        if (end > 0) for (let i = 0; i < 18; i++) {
+          const u = (now * 0.4 + i / 18) % 1, a = hash2(i, 1, 89) * Math.PI * 2, d = 0.45 * hash2(i, 2, 89) ** 0.5;
+          b.smoke(x + Math.cos(a) * d + 0.7 * u * u, WALL_H + 0.3 + u * 1.8, y + Math.sin(a) * d - 0.5 * u, 0.22 + 0.8 * u, STEAM, 2.2, 0.4 * Math.exp(-end * 0.2) * Math.min(1, u * 5) * (1 - u), i, i, 0.5);
+        }
+      } else if (end > 0) {
         const [ca, sa] = [Math.cos(this.aim), Math.sin(this.aim)];
         // Steam blows out of both flanks of the breech, hard at first, and rises from the coils.
         for (let i = 0; i < 44; i++) {

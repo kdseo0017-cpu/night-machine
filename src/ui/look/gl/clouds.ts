@@ -121,7 +121,7 @@ const FRAG = /* glsl */ `
       nmAdd(v / d, vec3(uSelf * 1.5 / (0.35 + 0.24 * d * d)));
       // where it strikes it is brightest
       v = vec3(uOrigin.x, uOrigin.y + 0.7, uOrigin.z) - P; d = max(length(v), 0.6);
-      nmAdd(v / d, vec3(uSelf * 3.2 / (0.7 + 0.3 * d * d)));
+      nmAdd(v / d, vec3(uSelf * 5.0 / (0.9 + 0.24 * d * d)));
     }
     if (uScale.y < 0.0) { vec3 s = nmE; nmE = nmW; nmW = s; }
     // light from below: what the ground under the smoke sends up, read from the finished picture
@@ -141,13 +141,14 @@ const FRAG = /* glsl */ `
       float mid = fireAt(p) + 0.4;
       vec3 f3 = fire * clamp(vec3(fireAt(p + vec2(w, 0.0)) + 0.4, mid, fireAt(p - vec2(w, 0.0)) + 0.4) / mid, 0.6, 1.6);
       // the first moment is a burst, torn into tongues
-      if (uAge < 0.7) { float r = length(p), a = atan(p.y, p.x), n = nz(vec2(a * 2.5 + 20.0, r * 0.9 - uAge * 16.0)) * 0.6 + nz(vec2(a * 6.0 + 50.0, r * 1.7 - uAge * 22.0)) * 0.4; float torn = mix(1.0, smoothstep(0.2, 0.8, n + 0.4 * (1.2 - r)), smoothstep(0.7, 0.35, uAge) * smoothstep(-3.5, -1.0, p.y)); f3 *= torn; c *= 0.22 + 0.78 * torn; }
+      if (uAge < 0.7) { float r = length(p), a = atan(p.y, p.x), n = nz(vec2(a * 1.6 + 20.0, r * 0.7 - uAge * 12.0)) * 0.45 + nz(p * 1.5 * (1.0 - 0.6 * uAge) + 40.0) * 0.35 + nz(p * 3.7 + 9.0 - uAge * 5.0) * 0.2; float torn = mix(1.0, smoothstep(0.2, 0.8, n + 0.4 * (1.2 - r)), smoothstep(0.7, 0.35, uAge) * smoothstep(-3.5, -1.0, p.y)); f3 *= torn; c *= 0.22 + 0.78 * torn; }
       vec3 s3 = f3 * f3 / (f3 + uToe) * uMix.z;
       // inside the core: torn strands of white in a greyer body, and knots, all racing down onto the ground
       float up = max(0.0, -p.y), wide = 1.5 + 0.09 * up, core = smoothstep(wide + 0.9, wide - 0.3, abs(p.x)) * smoothstep(1.8, 0.4, p.y);
-      float y = p.y - uAge * 26.0, x = p.x + 0.5 * (nz(vec2(p.x * 1.3, y * 0.6)) - 0.5);
-      float strand = nz(vec2(x * 3.1, y * 0.3)) * 0.5 + nz(vec2(x * 6.7 + 9.0, y * 0.75)) * 0.3 + nz(vec2(x * 13.0, y * 1.6)) * 0.2, knot = nz(vec2(x * 1.3 + 31.0, y * 0.55));
-      strand = smoothstep(0.4, 0.75, strand + 0.45 * (knot - 0.5));
+      // long and nearly straight, torn off sideways only near the foot
+      float low = smoothstep(-3.5, 0.0, p.y), y = p.y - uAge * 26.0, x = p.x / (1.0 + 0.045 * up) + 0.05 * sin(p.y * 0.5 - uAge * 9.0) + low * 0.7 * (nz(vec2(p.x * 1.3, y * 0.6)) - 0.5);
+      float strand = nz(vec2(x * 1.7, y * 0.05)) * 0.45 + nz(vec2(x * 3.9 + 9.0, y * 0.1)) * 0.37 + nz(vec2(x * 9.0, y * 0.2)) * 0.18, knot = nz(vec2(x * 1.1 + 31.0, y * 0.3));
+      strand = smoothstep(0.3, 0.8, strand + 0.35 * (knot - 0.5) + 0.12 * low + 0.22 - 0.3 * min(1.0, abs(p.x) / wide));
       float foot = smoothstep(-5.0, -0.5, p.y);
       vec3 body = (1.0 - exp(-s3 * 1.6)) * (0.4 + 0.35 * foot) + s3 * strand * (0.8 + 0.8 * foot);
       c = mix(c + s3 * 0.45, c * (1.0 - 0.6 * min(1.0, s3.g)) + body, core);

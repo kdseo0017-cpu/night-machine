@@ -50,19 +50,25 @@ const FRAG = /* glsl */ `
     float large = smoothstep(0.02 + 0.34 * wide * mid, 0.0, joint(bent * 0.42)), small = smoothstep(0.01 + 0.15 * wide * fine, 0.0, joint(bent * 1.15 + 9.0)) * smoothstep(1.15, 0.6, rough);
     float broken = smoothstep(0.38, 0.6, fb(at * 0.6 + 61.0)); // here and there it is closed
     float melt = max(max(own, large) * (0.35 + 0.65 * broken), small * broken);
-    // pools where joints meet, never a whole one
-    melt = max(melt, smoothstep(0.6 - 0.26 * smoothstep(0.7, 0.1, rough), 0.72 - 0.14 * smoothstep(0.7, 0.1, rough), fb(at * 0.75 + 80.0)) * smoothstep(0.95, 0.35, rough) * smoothstep(0.3, 2.0, uOn) * (0.45 + 0.55 * fine));
-    // in the middle a crust that breaks: dark plates, and the melt between them
-    float gap = 0.05 + 0.16 * mid; melt *= mix(1.0, smoothstep(gap + 0.1, gap, joint(bent * 1.7 + 3.0 + 0.4 * fine + 0.35 * vec2(sin(uTime * 0.31 + at.y), cos(uTime * 0.23 + at.x)))) + 0.05 * fine, smoothstep(1.0, 0.6, rough) * smoothstep(-0.2, 1.2, uOff));
+    // where it was hit hardest it is a shallow lake with a ragged shore, longer than wide, and no middle of its own
+    vec2 off = at / uAt.z - vec2(0.1, -0.06); float shore = length(off * mat2(0.94, 0.34, -0.5, 1.25)) + (fb(at * 0.55 + 80.0) - 0.5) * 0.95 + (fine - 0.5) * 0.22;
+    float lake = smoothstep(0.52, 0.4, shore) * smoothstep(0.3, 2.0, uOn);
+    // crust on it: plates of every size that drift, crack and thin out; it closes slowly from the shore
+    float after = max(0.0, uOff); vec2 sway = vec2(sin(uTime * 0.31 + at.y * 0.9), cos(uTime * 0.23 + at.x * 0.8)) * 0.16 + vec2(0.05, 0.03) * after;
+    vec2 q1 = at + 0.7 * vec2(fb(at * 1.3 + 3.0), fb(at * 1.3 + 51.0)) + sway; float thin = fb(at * 0.8 + 17.0 + sway * 0.5);
+    float crack = max(smoothstep(0.07 + 0.55 * thin * thin, 0.0, joint(q1 * 0.95)), 0.8 * smoothstep(0.02 + 0.2 * thin * thin, 0.0, joint(q1 * 2.3 + 9.0)) * smoothstep(0.42, 0.55, thin));
+    float open = smoothstep(0.55, 0.66, thin + 0.1 * exp(-0.5 * after) - 0.025 * after - 0.25 * smoothstep(0.2, 0.5, shore));
+    melt = mix(melt, max(crack, open * (0.55 + 0.45 * fine)) + 0.04 * fine, lake);
     melt *= smoothstep(0.0, 0.35, uOn - 0.5 * q);
-    float t = max(0.0, uOff), slow = 0.6 + 1.5 * fb(at * 0.7 + 90.0) + 0.6 * melt, skin = smoothstep(0.42, 0.66, fb(at * 2.6 + vec2(0.05, 0.02) * uTime + 33.0) + 0.05 * t) * smoothstep(0.3, 3.0, t);
-    float T = clamp((0.62 + 0.42 * melt - 0.22 * q + 0.2 * (mid - 0.5)) * exp(-0.15 * t / slow), 0.0, 1.0);
-    vec3 glow = nmHeat(T) * pow(T, 3.4) * 7.5 * melt * (1.0 - 0.88 * skin);
+    float slag = lake * (fb(q1 * 1.9 + vec2(0.0, 0.22) * uTime) * 0.65 + fb(q1 * 5.0 - 0.15 * uTime) * 0.35 - 0.5);
+    float t = after, slow = 0.6 + 1.5 * fb(at * 0.7 + 90.0) + 0.6 * melt, skin = smoothstep(0.42, 0.66, fb(at * 2.6 + vec2(0.05, 0.02) * uTime + 33.0) + 0.05 * t) * smoothstep(0.3, 3.0, t);
+    float T = clamp((0.62 + 0.42 * melt - 0.22 * q + 0.2 * (mid - 0.5) - 0.1 * lake + 0.9 * slag) * exp(-0.15 * t / slow), 0.0, 1.0);
+    vec3 glow = nmHeat(T) * pow(T, 3.4) * 7.5 * melt * (1.0 - 0.88 * skin * (1.0 - 0.7 * lake));
     // the ground round a joint is hot too, and glows long after
     glow += vec3(1.0, 0.23, 0.03) * 0.16 * smoothstep(1.35, 0.4, rough) * (0.4 + fine) * exp(-0.3 * t) * smoothstep(0.1, 1.2, uOn);
-    float much = smoothstep(0.38, 0.66, fb(at * 0.36 + 71.0) + 0.1 * (1.0 - q)); glow *= 0.04 + 1.2 * much * much; // much here, hardly any there
+    float much = smoothstep(0.38, 0.66, fb(at * 0.36 + 71.0) + 0.1 * (1.0 - q)); glow *= mix(0.04 + 1.2 * much * much, 0.75, lake); // much here, hardly any there
     // deepest in the middle, where it runs together; outward the joints are thin and dim
-    glow *= (0.3 + 1.5 * smoothstep(0.95, 0.1, rough)) * (uOff < 0.0 ? smoothstep(4.4, 5.0, uOn) * smoothstep(0.7, 0.3, q) : 1.0);
+    glow *= (0.3 + 0.9 * max(lake, smoothstep(0.95, 0.1, rough))) * (uOff < 0.0 ? smoothstep(4.4, 5.0, uOn) * smoothstep(0.7, 0.3, q) : 1.0);
     cover = max(cover, melt);
     float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
     if (cover * edge < 0.004) discard;

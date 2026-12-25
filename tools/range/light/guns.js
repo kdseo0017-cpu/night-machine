@@ -434,57 +434,81 @@ export function poseGreat(o, s) {
   r.glow(11, 0.02 + 0.8 * s.heat ** 5 * s.live + 15 * s.out).glow(12, 0.3 * s.heat ** 1.5 * s.live + 0.7 * s.out).done();
 }
 
-// ---- the sky gun, three by three tiles: a deep shaft of coils in a square iron block, looking straight up. Four thick leaves
-// lie over it like a hatch; charging, they are pushed apart and leave a cross through which the coils are seen heating inward.
+// ---- the sky gun, three by three tiles: a deep shaft that looks straight up, shut by two plates of heavy steel on rails, like
+// the port of a ship's gun. Under them coils sit at three depths behind their clamps. Coolant comes in on one side, power on the other.
 
-export const SKY = { up: 0.62, rings: 3 };
+export const SKY = { up: 0.5, vent: [-1.12, 1.17] };
 export function buildSky() {
   const m = new Mesher(), C = paints();
-  const e = 1.46, c = 0.3;
-  m.prism([[-e + c, -e], [e - c, -e], [e, -e + c], [e, e - c], [e - c, e], [-e + c, e], [-e, e - c], [-e, -e + c]], 0, 0.16, C.skin, { top: C.frame, bevel: 0.04 });
-  for (const s of [-1, 1]) for (const z of [-1.15, 1.15]) m.box(s * 1.15, -0.5, z, 0.24, 1, 0.24, C.metal, { bevel: 0.025 });
-  m.part('well', 0, 0, 0, () => {
-    // the shaft: a thick collar, and steps that go down to the lens
-    m.lathe(0, 0.12, 0, [[1.12, 0], [1.12, 0.3, 1], [1.06, 0.36, 1], [0.98, 0.36, 1], [0.96, 0.02, 1], [0, 0.02]], 40, C.metal, { paintFn: (i) => (i > 2 ? C.hole : i > 1 ? C.edge : C.metal) });
-    for (let i = 0; i < SKY.rings; i++) {
-      const r = 0.93 - i * 0.19, y = 0.36 - i * 0.07;
-      m.lathe(0, y, 0, [[r, -0.05], [r, 0.03, 1], [r - 0.09, 0.03, 1], [r - 0.09, -0.05]], 40, arc(3 + i));
-      m.lathe(0, y - 0.02, 0, [[r - 0.09, -0.05], [r - 0.09, 0.03, 1], [r - 0.19, 0.03, 1], [r - 0.19, -0.05]], 40, C.dark);
-    }
-    m.cyl(0, 0.17, 0, 0.35, 0.04, 32, arc(11), { bevel: 0 });
-    m.lathe(0, 0.18, 0, [[0.38, 0], [0.38, 0.05, 1], [0.33, 0.05, 1], [0.33, 0]], 32, C.pale);
-  });
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * TAU, q = a + TAU / 8;
-    // in the corners the drums that feed the coils, bound with copper
-    m.at(Math.cos(q) * 1.64, 0, Math.sin(q) * 1.64, 0, () => {
-      m.cyl(0, 0.16, 0, 0.21, 0.44, 20, C.can, { bevel: 0.03, top: C.metal });
-      m.cyl(0, 0.34, 0, 0.225, 0.08, 20, C.copper, { bevel: 0.015 });
-      m.cyl(0, 0.6, 0, 0.09, 0.05, 6, C.edge, { bevel: 0.012 });
-    });
-    // the rails the leaves run on
-    for (const s of [-1, 1]) m.at(0, 0, 0, -a, () => m.box(1.2, 0.3, s * 0.42, 0.46, 0.08, 0.1, C.pale, { bevel: 0.015 }));
-    m.part(`leaf${i}`, 0, 0, 0, () => m.at(0, 0, 0, -a, () => {
-      m.prism([[0.03, 0], [0.92, -0.86], [0.99, -0.8], [0.99, 0.8], [0.92, 0.86]], 0.46, 0.61, C.skin, { top: C.roof, bevel: 0.035 });
-      m.prism([[0.42, 0], [0.86, -0.42], [0.86, 0.42]], 0.61, 0.66, C.metal, { top: C.edge, bevel: 0.015 });
-      for (const z of [-0.58, 0.58]) m.cyl(0.87, 0.61, z, 0.045, 0.04, 6, C.edge, { bevel: 0.008 });
-      // its inner edges glow when the coils do
-      for (const s of [-1, 1]) m.at(0.47, 0.5, s * 0.435, s * 0.768, () => m.box(0, 0, 0, 1.16, 0.1, 0.012, arc(12), { bevel: 0 }));
-    }));
+  const worn = tone(C.edge, 1.15), old = tone(C.skin, 0.82), oily = tone(C.dark, 1.6);
+  // the bed: four slabs round a square hole, not all of one casting
+  m.box(-0.1, 0.09, -1.13, 2.66, 0.18, 0.66, C.skin, { bevel: 0.035, top: C.frame });
+  m.box(0.06, 0.08, 1.13, 2.78, 0.16, 0.66, old, { bevel: 0.035, top: C.skin });
+  for (const s of [-1, 1]) m.box(s * 1.13, 0.085, 0, 0.66, 0.17, 1.66, s < 0 ? old : C.skin, { bevel: 0.03, top: C.frame });
+  m.box(1.36, 0.06, -1.3, 0.2, 0.12, 0.3, C.metal, { bevel: 0.02 });
+  for (const s of [-1, 1]) for (const z of [-1.1, 1.1]) m.box(s * 1.1, -0.5, z, 0.26, 1, 0.26, C.metal, { bevel: 0.025 });
+  // the rails, worn bright where the plates run
+  for (const s of [-1, 1]) {
+    m.box(0, 0.21, s * 0.885, 2.88, 0.1, 0.13, C.dark, { bevel: 0.015 });
+    m.box(0, 0.27, s * 0.885, 2.84, 0.03, 0.05, worn, { bevel: 0.008 });
+    for (const x of [-1.38, -0.62, 0.7, 1.38]) m.box(x, 0.2, s * 0.885, 0.1, 0.13, 0.2, C.metal, { bevel: 0.015 });
   }
+  m.part('well', 0, 0, 0, () => {
+    // the collar, then a shaft that steps down into the dark
+    m.lathe(0, 0, 0, [[1.16, 0.15], [1.16, 0.19, 1], [0.8, 0.19, 1], [0.77, 0.16, 1], [0.76, -0.12, 1], [0.6, -0.14, 1], [0.59, -0.42, 1], [0.44, -0.44, 1], [0.43, -0.8, 1], [0, -0.8]], 44, C.hole, { paintFn: (i) => (i < 2 ? C.metal : i === 2 ? C.edge : i === 4 || i === 6 ? oily : C.hole) });
+    const coil = (r, y, t, P) => m.tube(Array.from({ length: 37 }, (_, k) => { const a = (k / 36) * TAU; return [Math.cos(a) * r, y, Math.sin(a) * r, t]; }), 8, P);
+    coil(0.685, -0.04, 0.05, hot(3)); coil(0.525, -0.33, 0.045, hot(4)); coil(0.375, -0.66, 0.05, arc(5));
+    m.cyl(0, -0.8, 0, 0.31, 0.05, 28, arc(11), { bevel: 0 });
+    // iron clamps over the coils, set where there was room for them
+    for (const [a, r0, r1, y, w] of [[0.35, 0.56, 0.83, 0.05, 0.17], [1.75, 0.56, 0.83, 0.05, 0.13], [2.9, 0.5, 0.83, 0.05, 0.2], [4.3, 0.56, 0.83, 0.05, 0.13], [5.35, 0.54, 0.83, 0.05, 0.15], [1.1, 0.4, 0.62, -0.25, 0.13], [3.5, 0.42, 0.62, -0.25, 0.16], [5.0, 0.4, 0.62, -0.25, 0.12]]) m.at(0, 0, 0, -a, () => {
+      m.box((r0 + r1) / 2, y, 0, r1 - r0, 0.09, w, C.metal, { bevel: 0.015, top: C.dark });
+      m.cyl(r1 - 0.06, y + 0.045, 0, 0.025, 0.025, 6, C.edge, { bevel: 0.006 });
+    });
+  });
+  // the plates: the larger one laps over the other; ribs, bolts, a bare bright lip where they meet
+  m.part('left', 0, 0, 0, () => {
+    m.box(-0.36, 0.38, 0, 0.8, 0.2, 1.72, C.skin, { bevel: 0.045, top: C.roof });
+    m.box(0.015, 0.43, 0, 0.09, 0.1, 1.6, worn, { bevel: 0.02 });
+    for (const z of [-0.6, -0.08, 0.5]) m.box(-0.4, 0.5, z, 0.62, 0.08, 0.11, C.skin, { bevel: 0.025, top: C.edge });
+    m.box(-0.66, 0.51, 0.22, 0.14, 0.1, 0.3, C.dark, { bevel: 0.02 });
+    for (const [x, z] of [[-0.7, -0.76], [-0.42, -0.76], [-0.14, -0.76], [-0.7, 0.76], [-0.42, 0.76], [-0.14, 0.76], [-0.1, -0.34], [-0.1, 0.22]]) m.cyl(x, 0.48, z, 0.034, 0.03, 6, C.edge, { bevel: 0.008 });
+  });
+  m.part('right', 0, 0, 0, () => {
+    m.box(0.4, 0.35, -0.03, 0.74, 0.16, 1.62, old, { bevel: 0.04, top: C.skin });
+    m.box(0.05, 0.37, -0.03, 0.06, 0.09, 1.5, C.edge, { bevel: 0.015 });
+    m.box(0.44, 0.45, -0.42, 0.5, 0.06, 0.1, C.metal, { bevel: 0.02 });
+    m.box(0.44, 0.45, 0.4, 0.5, 0.06, 0.1, C.metal, { bevel: 0.02 });
+    m.box(0.52, 0.45, 0, 0.26, 0.05, 0.4, C.dark, { bevel: 0.015, top: C.frame });
+    for (const [x, z] of [[0.68, -0.72], [0.38, -0.72], [0.14, -0.72], [0.68, 0.66], [0.38, 0.66], [0.14, 0.66]]) m.cyl(x, 0.43, z, 0.03, 0.03, 6, C.pale, { bevel: 0.008 });
+  });
+  // north: coolant. Two pipes, a flange, an elbow down into the bed, and the pump that drives it
+  for (const [z, r, x1] of [[-1.1, 0.075, 0.42], [-1.29, 0.06, 0.62]]) m.tube([[-1.32, 0.2, z, r], [-1.2, 0.3, z, r], [x1 - 0.12, 0.3, z, r], [x1, 0.24, z, r], [x1 + 0.03, 0.12, z, r]], 10, r > 0.07 ? C.can : C.pale);
+  m.cyl(-0.42, 0.3, -1.1, 0.115, 0.06, 14, C.metal, { axis: 'x', bevel: 0.012 });
+  m.cyl(0.08, 0.3, -1.29, 0.095, 0.05, 14, C.edge, { axis: 'x', bevel: 0.012 });
+  m.cyl(0.98, 0.17, -1.16, 0.235, 0.24, 24, C.can, { bevel: 0.04, top: C.metal });
+  m.cyl(0.98, 0.41, -1.16, 0.12, 0.07, 16, C.dark, { bevel: 0.015 });
+  m.box(0.72, 0.24, -1.13, 0.2, 0.12, 0.14, C.metal, { bevel: 0.02 });
+  // south: power. Three thick cables from the lugs, clamped down, into the shaft; copper only at their ends
+  for (const [i, z] of [[0, 1.02], [1, 1.16], [2, 1.3]]) {
+    m.tube([[1.42, 0.24, z, 0.055], [1.1, 0.25, z, 0.055], [0.62 - i * 0.14, 0.24, z - 0.01, 0.055], [0.34 - i * 0.2, 0.22, 1.1, 0.055], [0.2 - i * 0.22, 0.17, 0.93, 0.055]], 9, C.dark);
+    m.box(1.36, 0.25, z, 0.14, 0.1, 0.1, C.copper, { bevel: 0.015 });
+  }
+  m.box(0.86, 0.29, 1.16, 0.1, 0.07, 0.46, C.metal, { bevel: 0.015, top: C.edge });
+  // the vent in the corner: a box with slats
+  m.box(-1.12, 0.26, 1.17, 0.56, 0.22, 0.46, C.skin, { bevel: 0.03, top: C.dark });
+  for (let i = 0; i < 4; i++) m.at(-1.31 + i * 0.13, 0.385, 1.17, 0, () => m.box(0, 0, 0, 0.09, 0.03, 0.36, C.edge, { bevel: 0.006 }));
+  m.box(-0.62, 0.23, 1.2, 0.3, 0.14, 0.3, C.metal, { bevel: 0.025, top: C.frame });
   return new Rig('lightSky', m, { cap: 1, glows: 12, tints: 2 });
 }
 /** open, heat, out = 0-1; kick = how hard it is pressed down; live = how it flickers, near 1. */
 export function poseSky(o, s) {
   const r = o.put({ x: s.x, y: s.y, z: s.z });
-  r.move('well', 0, -0.12 * s.kick, 0);
-  for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU, far = 0.47 * s.open + 0.05 * s.kick; r.move(`leaf${i}`, Math.cos(a) * far, -0.05 * s.kick, Math.sin(a) * far); }
-  for (let i = 0; i < SKY.rings; i++) {
-    const k = clamp01(s.heat * 1.6 - (i / SKY.rings) * 0.6);
-    r.glow(3 + i, 0.01 + (0.6 * k ** 1.2 + 0.8 * k ** 7) * s.live + 1.2 * s.out);
-  }
+  // the larger plate goes first, the other a little behind it
+  r.move('well', 0, -0.06 * s.kick, 0).move('left', -0.7 * smooth(clamp01(s.open * 1.25)) - 0.03 * s.kick, 0, 0).move('right', 0.68 * smooth(clamp01(s.open * 1.25 - 0.25)) + 0.03 * s.kick, 0, 0);
+  const k = (i) => clamp01(s.heat * 1.6 - i * 0.25);
+  r.glow(3, 0.01 + 0.34 * k(2) ** 1.5 * s.live + 0.5 * s.out).glow(4, 0.01 + 0.75 * k(1) ** 1.4 * s.live + s.out).glow(5, 0.01 + 1.1 * k(0) ** 1.4 * s.live + 2 * s.out);
   heatTint(r, Math.max(s.heat ** 1.5, s.out));
-  r.glow(11, 0.02 + 0.9 * s.heat ** 4 * s.live + 15 * s.out).glow(12, 0.25 * s.heat ** 1.5 * s.live + 1.2 * s.out).done();
+  r.glow(11, 0.01 + 1.3 * s.heat ** 3 * s.live + 15 * s.out).done();
 }
 
 // ---- the prism: the lens of a lighthouse in an iron cage on an iron post, one tile on top of a wall. It turns by itself and bends the beam down over the wall.
