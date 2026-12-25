@@ -1,48 +1,72 @@
 name: ci
 on:
   push:
-    branches: [main, claude/build-3-play-notes]
+    branches: [main, claude/build-3-play-notes, 'claude/candidate*', claude/build-3-checks]
   pull_request:
   workflow_dispatch:
-# A newer push of the trunk of a build makes the run of the older one needless. Runs of main go on to their end.
+# A newer push of a branch makes the run of the older one needless. Runs of main go on to their end.
 concurrency:
   group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
+# All that `npm run check` asks, shared out over many machines. `check` at the end is green only when every part of it is.
 jobs:
-  # main and pull requests, all in one.
-  check:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+  build:
+    name: types and build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
+        with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run check
-  # The trunk of a build, side by side.
-  trunk:
-    if: github.ref != 'refs/heads/main' && github.event_name != 'pull_request'
+      - run: npm run typecheck
+      - run: npm run build
+  tests:
+    name: tests ${{ matrix.share }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: types and build
-            run: npm run typecheck && npm run build
-          - name: tests
-            run: npm test
-          - name: determinism
-            run: npm run determinism
-    name: ${{ matrix.name }}
+        share: [1/4, 2/4, 3/4, 4/4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
+        with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: ${{ matrix.run }}
+      - run: npm test -- --shard=${{ matrix.share }}
+  determinism:
+    name: determinism ${{ matrix.share }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1/3, 2/3, 3/3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run determinism -- --share=${{ matrix.share }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: determinism-${{ strategy.job-index }}
+          path: dist/determinism/*.json
+          retention-days: 1
+  # What the runs of all shares met together, and one word for the whole.
+  check:
+    needs: [build, tests, determinism]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - if: needs.build.result != 'success' || needs.tests.result != 'success' || needs.determinism.result != 'success'
+        run: exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { path: dist/determinism, pattern: determinism-* }
+      - run: npm run determinism -- --gather=dist/determinism
