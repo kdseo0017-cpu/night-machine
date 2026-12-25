@@ -4,7 +4,8 @@
  *
  * Full rebuild (`buildMapDerived`), deterministic and O(width * height):
  * 1. `buildable` = copy of map.buildable; `moveCost` = MOVE_COST everywhere;
- *    `passableAuto[t]` / `passableOrdered[t]` = blocksMove(t, mode) ? 0 : 1.
+ *    `passableAuto[t]` / `passableOrdered[t]` = blocksMove(t, mode) ? 0 : 1. Only tiles that something stands on are
+ *    asked; of the others `buildable` says it all. The same goes for the boundaries below.
  * 2. Rooms: mark boundary tiles (isRoomBoundary) ROOM_BOUNDARY; flood ROOM_OUTSIDE from every outside seed
  *    (isOutsideSeed) through 4-neighbour non-boundary tiles; then scan tiles in ascending index order and
  *    flood each unlabelled non-boundary tile's component with its own index (the first tile met in
@@ -34,7 +35,7 @@
  */
 import type { GameConfig } from '../../config';
 import type { PathGrid } from '../pathfinding/types';
-import { blocksMove, isOutsideSeed, isRoomBoundary } from './tiles';
+import { blocksMove, inBounds, isOutsideSeed, isRoomBoundary } from './tiles';
 import type { MapDerived, MapState, PathMode, TileIndex } from './types';
 import { MOVE_COST, ROOM_BOUNDARY, ROOM_OUTSIDE } from './types';
 
@@ -52,18 +53,22 @@ function onFrame(width: number, height: number, t: number): boolean {
   return x === 0 || y === 0 || x === width - 1 || y === height - 1;
 }
 
-/** Room labels from scratch (step 2 of the full rebuild). */
-function buildRooms(map: MapState, config: GameConfig): Int32Array {
+/** Every tile with something on it, a wreck too; one with a turret comes twice. */
+function builtTiles(map: MapState): TileIndex[] {
+  return [map.base, map.mount].flatMap((layer) => Object.keys(layer).map(Number)).filter((t) => inBounds(map, t));
+}
+
+/** Room labels from scratch (step 2 of the full rebuild). `built` = `builtTiles`. */
+function buildRooms(map: MapState, config: GameConfig, built: readonly TileIndex[]): Int32Array {
   const { width, height } = map;
   const n = width * height;
   const roomOf = new Int32Array(n).fill(UNSET);
   const queue = new Int32Array(n);
   let tail = 0;
+  for (const t of built) if (isRoomBoundary(map, config, t)) roomOf[t] = ROOM_BOUNDARY;
   for (let t = 0; t < n; t++) {
-    if (isRoomBoundary(map, config, t)) roomOf[t] = ROOM_BOUNDARY;
-  }
-  for (let t = 0; t < n; t++) {
-    if (roomOf[t] === UNSET && isOutsideSeed(map, config, t)) {
+    // A tile that is no boundary is a seed iff it is off the machine or on the frame.
+    if (roomOf[t] === UNSET && (map.buildable[t] !== 1 || onFrame(width, height, t))) {
       roomOf[t] = ROOM_OUTSIDE;
       queue[tail++] = t;
     }
@@ -109,7 +114,13 @@ export function buildMapDerived(map: MapState, config: GameConfig): MapDerived {
   const passableAuto = new Uint8Array(n);
   const passableOrdered = new Uint8Array(n);
   for (let t = 0; t < n; t++) {
-    buildable[t] = map.buildable[t] === 1 ? 1 : 0;
+    const on = map.buildable[t] === 1 ? 1 : 0;
+    buildable[t] = on;
+    passableAuto[t] = on;
+    passableOrdered[t] = on;
+  }
+  const built = builtTiles(map);
+  for (const t of built) {
     passableAuto[t] = blocksMove(map, config, t, 'auto') ? 0 : 1;
     passableOrdered[t] = blocksMove(map, config, t, 'ordered') ? 0 : 1;
   }
@@ -122,7 +133,7 @@ export function buildMapDerived(map: MapState, config: GameConfig): MapDerived {
     passableAuto,
     passableOrdered,
     moveCost: new Float32Array(n).fill(MOVE_COST),
-    roomOf: buildRooms(map, config),
+    roomOf: buildRooms(map, config, built),
   };
 }
 
