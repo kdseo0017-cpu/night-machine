@@ -1,14 +1,15 @@
 /**
- * Food: what an otter eats and when, crops, spoiling and cold, the stock targets, and how long the food lasts
+ * Food: what an otter eats and when, spoiling and cold, the stock targets, and how long the food lasts
  * (docs/design/otters-day.md, 7, 8, 12 and 15; DECISIONS 2026-12-22, addendum 10 for the targets).
  */
 import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
 import { assignCare } from './care';
 import { hourTicks, type Sky } from './calendar';
+import { growCrops } from './crops';
 import { objectDef } from './derive';
 import { homePower } from './devices';
-import { amountOf, available, awaited, change, keepsFor, kindsIn, objectAt, objectBusy, putDown, room, spread, takeFrom, total } from './goods';
+import { amountOf, available, awaited, change, keepsFor, kindsIn, objectAt, objectBusy, takeFrom, total } from './goods';
 import { nowTick, remember } from './needs';
 import type { DeckObject, Goods, Otter } from './types';
 import { FAR, approach, claimed, reachOf, offLimits, onTheRoad, placeTiles } from './ways';
@@ -100,20 +101,6 @@ export function eat(g: Battle, o: Otter): void {
   if (o.hunger >= g.cfg.day.hunger.enough || available(g, place, meal.item) < 0) done();
 }
 
-// ------------------------------------------------------------------------------------------------
-// Crops
-// ------------------------------------------------------------------------------------------------
-
-/** Raw crops that are wanted: the player's number, or so many for each otter. */
-export function cropGoal(g: Board): number {
-  return g.b.cropLimit >= 0 ? g.b.cropLimit : g.cfg.day.cropLimit.perOtter * g.b.otters.length;
-}
-
-export function isRipe(g: Board, tile: TileIndex): boolean {
-  const crop = g.b.crops[String(tile)];
-  return crop !== undefined && crop.sown && crop.grown >= (g.cfg.day.crops[crop.def]?.hours ?? 0);
-}
-
 /** Pieces on racks, on the floor and in paws. */
 export function onHand(g: Board, item: string): number {
   let sum = 0;
@@ -122,47 +109,8 @@ export function onHand(g: Board, item: string): number {
   return sum;
 }
 
-/** Is there something to do on a crop tile: sow, or harvest while more is wanted and finds room? */
-export function cropCalls(g: Board, tile: TileIndex): boolean {
-  const crop = g.b.crops[String(tile)];
-  const def = crop && g.cfg.day.crops[crop.def];
-  if (!crop || !def) return false;
-  if (!crop.sown) return true;
-  if (!isRipe(g, tile)) return false;
-  if (crop.work > 0) return true;
-  // What others are about to harvest counts as well.
-  const coming = g.b.otters.reduce((sum, o) => sum + (o.plot >= 0 && o.plot !== tile && isRipe(g, o.plot) ? (g.cfg.day.crops[g.b.crops[String(o.plot)]?.def ?? '']?.yield ?? 0) : 0), 0);
-  if (onHand(g, def.item) + coming >= cropGoal(g)) return false;
-  let fits = 0;
-  for (const t of spread(g, tile)) {
-    fits += room(g, { at: 'tile', id: t }, def.item);
-    if (fits >= def.yield) return true;
-  }
-  return false;
-}
-
-/** One tick of sowing or harvesting. True when the tile is done. */
-export function tendCrop(g: Battle, tile: TileIndex, speed: number): boolean {
-  const crop = g.b.crops[String(tile)];
-  const def = crop && g.cfg.day.crops[crop.def];
-  if (!crop || !def) return true;
-  crop.work += speed;
-  if (crop.work < ticks(g.config, crop.sown ? def.harvestSeconds : def.sowSeconds)) return false;
-  crop.work = 0;
-  const harvested = crop.sown;
-  crop.sown = !harvested;
-  crop.grown = 0;
-  if (harvested) {
-    // On its own tile first, then where it fits, like everything that is put down.
-    putDown(g, tile, { [def.item]: def.yield });
-    change(g.b.made, def.item, def.yield);
-  }
-  g.ctx.emit({ type: 'crop.done', tile, def: crop.def, harvested });
-  return true;
-}
-
 // ------------------------------------------------------------------------------------------------
-// Cold, spoiling and growing, on the colony clock
+// Cold and spoiling, on the colony clock
 // ------------------------------------------------------------------------------------------------
 
 function isCold(o: DeckObject | undefined): boolean {
@@ -181,11 +129,7 @@ export function runFood(g: Battle): void {
     o.cold = next < 1e-9 ? 0 : Math.min(1, next);
   }
   if (nowTick(g) % hour !== 0) return;
-  for (const key of Object.keys(b.crops)) {
-    const crop = b.crops[key];
-    const def = crop && cfg.day.crops[crop.def];
-    if (crop?.sown && def && crop.grown < def.hours) crop.grown++;
-  }
+  growCrops(g);
   const lost: Record<string, number> = {};
   for (const key of Object.keys(b.fresh)) {
     if (isCold(objectAt(g, Number(key)))) continue;

@@ -5,7 +5,7 @@ import { COLUMNS, type Column, type Mark } from '../../config';
 import type { Otter } from './types';
 import { readBattle } from './battle';
 import { landAt } from './derive';
-import { cropGoal } from './food';
+import { cropGoal } from './crops';
 import { room } from './goods';
 import { moduleTiles } from './placement';
 import { CORNERS, HOUSE, bench, disarm, eventsOf, give, have, objectOf, putBuilding, putObject, setCrop, stageRaid, type Bench, BARE } from './testHelpers';
