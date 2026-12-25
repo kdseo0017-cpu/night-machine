@@ -12,10 +12,10 @@
 static std::map<std::string, float> P = {
   {"cell", 0.2f}, {"pic", 512}, {"seed", 1}, {"cycles", 4}, {"end", 9.3f}, {"cut", 5}, {"frames", 0},
   {"R", 4.5f}, {"mapX", 4.5f}, {"mapZ", -6.f}, {"tall", 24},
-  {"core", 1.05f}, {"coreT", 1.12f}, {"coreGlow", 1.1f}, {"feed", 1.0f}, {"jet", 20}, {"draft", 34}, {"low", 15}, {"swell", 2.2f}, {"slam", 26},
+  {"core", 1.05f}, {"coreT", 1.12f}, {"coreGlow", 1.1f}, {"feed", 1.0f}, {"jet", 20}, {"draft", 26}, {"low", 27}, {"swell", 2.2f}, {"slam", 26},
   {"buoy", 15}, {"weight", 0.35f}, {"cool", 1.7f}, {"mix", 0.10f}, {"skin", 7.0f}, {"spin", 0.2f}, {"turb", 13}, {"drag", 0.4f}, {"thin", 0.1f},
-  {"soot", 0.5f}, {"sigma", 4.0f}, {"dustSigma", 3.0f}, {"fire", 7}, {"albedo", 0.4f}, {"calm", 15}, {"over", 5}, {"calmK", 1.6f}, {"breeze", 0.5f},
-  {"wind", 22}, {"pick", 34}, {"reach", 15}, {"pace", 2.7f}, {"heavy", 0.18f}, {"own", 0.45f},
+  {"soot", 0.5f}, {"sigma", 4.0f}, {"dustSigma", 3.0f}, {"fire", 7}, {"albedo", 0.4f}, {"calm", 15}, {"over", 5}, {"calmK", 1.6f}, {"breeze", 0.9f},
+  {"wind", 28}, {"pick", 34}, {"reach", 15}, {"pace", 3.4f}, {"heavy", 0.18f}, {"own", 0.45f},
 };
 static float p(const char *k) { return P.at(k); }
 
@@ -52,13 +52,13 @@ int main(int argc, char **argv) {
   // where the core stands at height y: it is never quite straight and never quite still
   auto axis = [&](float y, float time, float &ax, float &az, float &rc, float &k) {
     ax = 0.5f * (vnoise(y * 0.35f - time * 7, 3.3f, time * 2, seed + 1) - 0.5f); az = 0.5f * (vnoise(y * 0.35f - time * 7, 9.1f, time * 2, seed + 2) - 0.5f);
-    k = (0.8f + 0.4f * vnoise(y * 0.8f + time * 16, 1.7f, time * 5, seed + 3)) * (1 + 0.5f * smooth01((time - 3.4f) / 1.2f)); rc = p("core") * (0.75f + 0.5f * vnoise(y * 0.5f + time * 9, 5.5f, time * 3, seed + 4)) * (1 + 0.04f * y);
+    k = (0.8f + 0.4f * vnoise(y * 0.8f + time * 16, 1.7f, time * 5, seed + 3)) * (1 + 0.5f * smooth01((time - 3.4f) / 1.2f)); rc = p("core") * (0.75f + 0.5f * vnoise(y * 0.5f + time * 9, 5.5f, time * 3, seed + 4)) * (0.72f + 0.05f * y) * (0.8f + 0.45f * std::min(1.f, time / 4.5f));
     k *= 0.75f + 0.35f * vnoise(y * 0.42f + time * 11, 8.3f, time * 2, seed + 6);
   };
   auto rag = [&](float X, float Y, float Z, float time) { return (fbm(X * 1.1f, Y * 0.55f - time * 11, Z * 1.1f, seed + 51, 3) - 0.5f) * 2.2f; };
   while (shot < at.size()) {
     const float dt = std::min(std::min(1 / 40.f, 2.6f * cell / std::max(1.f, g.maxv)), at[shot] - t + 1e-6f), mid = t + dt / 2;
-    const float on = smooth01(mid / 0.03f) * (1 - smooth01((mid - CUT) / 0.08f)), after = std::max(0.f, mid - CUT), grow = smooth01((mid - 0.2f) / 1.6f), deep = smooth01((mid - 3.2f) / 1.4f), dark = 0.45f * smooth01((mid - 1.0f) / 1.6f);
+    const float on = smooth01(mid / 0.03f) * (1 - smooth01((mid - CUT) / 0.08f)), after = std::max(0.f, mid - CUT), grow = smooth01((mid - 0.2f) / 1.6f), rise = std::min(1.f, mid / 4.5f), deep = smooth01((mid - 3.2f) / 1.4f), dark = 0.45f * smooth01((mid - 1.0f) / 1.6f);
     g.div.fill(0);
     // ---- the core eats what comes into it
     if (on > 0.02f) g.each([&](int x, int y, int z, size_t c) {
@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
       float q = (1 - r * r) * (0.4f + 1.2f * vnoise(X * 1.1f, Y * 1.1f, Z * 1.1f, seed + 21)); g.div[c] += p("slam") * q * (1 - mid / 0.16f); T[c] = std::max(T[c], 0.95f * std::min(1.f, q)); D[c] = std::min(1.4f, D[c] + 14 * q * dt);
     });
     // ---- the ground boils off over the whole circle, in outbreaks that never come twice at one place
-    { const float feed = p("feed") * (on * (0.55f + 0.45f * grow + 0.5f * deep) + (1 - on) * 0.4f * expf(-after / 2.2f)), hotter = on * (0.86f + 0.12f * deep) + (1 - on) * 0.8f * expf(-after / 2.4f);
+    { const float feed = p("feed") * (on * (0.4f + 0.25f * grow + 0.85f * rise) + (1 - on) * 0.4f * expf(-after / 2.2f)), hotter = on * (0.86f + 0.12f * deep) + (1 - on) * 0.8f * expf(-after / 2.4f);
 #pragma omp parallel for schedule(static)
       for (int z = 1; z <= d.nz; z++) for (int x = 1; x <= d.nx; x++) {
         float X = g.X(x), Z = g.Z(z), r = sqrtf(X * X + Z * Z); if (r > R * 1.35f) continue;
@@ -105,7 +105,7 @@ int main(int argc, char **argv) {
         T[c] = h / powf(1 + 3 * (cool * see) * h * h * h * dt, 1 / 3.f) * (1 - mixK * dt);
         // high up everything loses itself in haze, and so it does at the sides of the box
         float a = std::min(std::min(x, d.nx + 1 - x), std::min(z, d.nz + 1 - z)) * cell, hi = std::max(0.f, (g.Y(y) - lid) / 5.f), k = expf(-dt * (2.6f * hi * hi + 6 * powf(std::max(0.f, 1 - a / 3.f), 2)));
-        float X = g.X(x), Z = g.Z(z), out = smooth01((sqrtf(X * X + Z * Z) - R * 1.25f) / (R * 0.9f)); S[c] *= k * (1 - (thin + 2.2f * out) * dt); D[c] *= k * (1 - (2.5f * thin + 0.9f * out) * dt); T[c] *= k;
+        float X = g.X(x), Z = g.Z(z), out = smooth01((sqrtf(X * X + Z * Z) - R * 1.25f) / (R * 0.9f)); S[c] *= k * (1 - (thin + 2.2f * out) * dt); D[c] *= k * (1 - (2.5f * thin + 1.4f * out) * dt); T[c] *= k;
       });
     }
     // ---- forces
@@ -117,9 +117,9 @@ int main(int argc, char **argv) {
       if (on > 0.02f) g.each([&](int x, int y, int z, size_t c) {
         float X = g.X(x), Y = g.Y(y), Z = g.Z(z), r = sqrtf(X * X + Z * Z) + 1e-3f; if (r > 11) return; float ang = atan2f(Z, X);
         float strand = smooth01((fbm(cosf(ang) * 2.2f + 7, sinf(ang) * 2.2f + mid * 0.9f, Y * 0.12f - mid * 2.5f, seed + 71, 3) - 0.34f) * 4.f);
-        float a = expf(-powf((r - 1.8f) / 1.5f, 2)) * smooth01(mid / 0.35f) * on, want = p("draft") * strand * (1 - 0.5f * smooth01((Y - 10) / 12)); if (g.v[c] < want) g.v[c] += (want - g.v[c]) * std::min(1.f, 9 * dt) * a;
+        float a = expf(-powf((r - 1.9f) / 1.4f, 2)) * smooth01(mid / 0.35f) * smooth01((Y - 1.2f) / 2.f) * on, want = p("draft") * strand * (1 - 0.5f * smooth01((Y - 10) / 12)); if (g.v[c] < want) g.v[c] += (want - g.v[c]) * std::min(1.f, 9 * dt) * a;
         float in = -7 * strand * smooth01((r - 1.8f) / 1.5f) * smooth01((6.5f - r) / 2) * smooth01((Y - 1.8f) / 1.5f) * smooth01((9 - Y) / 4) * on; if (in < -0.1f) { g.u[c] += (in * X / r - g.u[c]) * std::min(1.f, 2.5f * dt); g.w[c] += (in * Z / r - g.w[c]) * std::min(1.f, 2.5f * dt); }
-        float b = smooth01((r - 1.6f) / 1.5f) * smooth01((10.5f - r) / 4) * expf(-Y * 0.9f) * on, o = p("low") * (0.35f + 1.2f * strand); if (b > 0.02f) { float k = b * std::min(1.f, 5 * dt); g.u[c] += (o * X / r - g.u[c]) * k; g.w[c] += (o * Z / r - g.w[c]) * k; }
+        float b = smooth01((r - 1.6f) / 1.5f) * smooth01((11.5f - r) / 5) * expf(-Y * 0.8f) * on, o = p("low") * (0.3f + 1.3f * strand) * (0.6f + 0.55f * rise) * (1.15f - 0.06f * r); if (b > 0.02f) { float k = b * std::min(1.f, 9 * dt); g.u[c] += (o * X / r - g.u[c]) * k; g.w[c] += (o * Z / r - g.w[c]) * k; }
       });
       // the wind of the blow, near the ground, and the dust it tears off
       if (mid < 3) {
@@ -128,17 +128,17 @@ int main(int argc, char **argv) {
         for (int z = 1; z <= d.nz; z++) for (int x = 1; x <= d.nx; x++) {
           const size_t m = (size_t)z * mx + x; const float X = g.X(x), Z = g.Z(z), s = mid - when[m], k = power[m]; if (s <= 0 || s > 0.84f || k < 0.01f) continue;
           float push = 1 - expf(-14 * dt * expf(-s / 0.28f)), gust = U0 * k * (0.85f + 0.3f * fbm(X * 0.4f, Z * 0.4f, mid * 1.5f, seed + 31, 3));
-          for (int y = 1; y <= d.ny; y++) { size_t c = d.id(x, y, z); float Y = g.Y(y), w = expf(-Y * 0.4f); if (w < 0.03f) break; if (g.solid[c]) continue; g.u[c] += (gust * dirX[m] * w - g.u[c]) * push * w; g.w[c] += (gust * dirZ[m] * w - g.w[c]) * push * w;
-            if (s < 0.12f && Y < 1.8f) g.v[c] += dt * 34 * k * (1 - Y / 1.8f) * (0.3f + 1.9f * powf(vnoise(X * 0.7f, Z * 0.7f, mid * 4, seed + 8), 1.5f)); }
-          size_t e = d.id(x, 2, z); if (g.solid[e]) continue; float q = sqrtf(g.u[e] * g.u[e] + g.w[e] * g.w[e]), loose = (0.55f + 0.9f * smooth01((fbm(X * 0.45f, Z * 0.45f, 3 + mid, seed + 77, 3) - 0.3f) * 2.5f)) * expf(-s / 0.22f) + 0.04f * expf(-s / 0.8f), a = std::max(0.f, q - 3) * 0.05f * p("pick") * dt * loose * k;
+          for (int y = 1; y <= d.ny; y++) { size_t c = d.id(x, y, z); float Y = g.Y(y), w = expf(-Y * 0.75f); if (w < 0.03f) break; if (g.solid[c]) continue; g.u[c] += (gust * dirX[m] * w - g.u[c]) * push * w; g.w[c] += (gust * dirZ[m] * w - g.w[c]) * push * w;
+            if (s < 0.12f && Y < 1.8f) g.v[c] += dt * 13 * k * (1 - Y / 1.8f) * (0.3f + 1.9f * powf(vnoise(X * 0.7f, Z * 0.7f, mid * 4, seed + 8), 1.5f)); }
+          size_t e = d.id(x, 2, z); if (g.solid[e]) continue; float q = sqrtf(g.u[e] * g.u[e] + g.w[e] * g.w[e]), loose = (0.08f + 1.7f * smooth01((fbm(X * 0.6f, Z * 0.6f, 3 + mid, seed + 77, 4) - 0.42f) * 5.f)) * expf(-s / 0.22f) + 0.04f * expf(-s / 0.8f), a = std::max(0.f, q - 3) * 0.05f * p("pick") * dt * loose * k;
           for (int y = 1; y <= 3; y++) { size_t c = d.id(x, y, z); D[c] = std::min(1.5f, D[c] + a * (y == 3 ? 0.5f : 1.f)); }
         }
       }
-      const float tb = p("turb") * dt;
+      const float tb = p("turb") * dt; const int fineness = cell < 0.2f ? 4 : 3;
       g.each([&](int x, int y, int z, size_t c) {
         float m = std::min(1.f, T[c] + 0.6f * S[c] + 0.8f * D[c]); if (m < 0.03f) return;
         float X = g.X(x), Y = g.Y(y), Z = g.Z(z), sp = std::min(3.f, 0.25f * (fabsf(g.u[c]) + fabsf(g.v[c]) + fabsf(g.w[c]))), k = tb * m * (0.5f + 2 * sp) * expf(-0.4f * sp * sp), q = 0.95f, tt = mid * 1.7f;
-        g.u[c] += k * (fbm(X * q, Y * q - tt, Z * q, seed + 201, 3) - 0.5f) * 4; g.w[c] += k * (fbm(X * q + 40, Y * q - tt, Z * q, seed + 202, 3) - 0.5f) * 4; g.v[c] += k * (fbm(X * q, Y * q + 30, Z * q + tt, seed + 203, 3) - 0.5f) * 4;
+        g.u[c] += k * (fbm(X * q, Y * q - tt, Z * q, seed + 201, fineness) - 0.5f) * 4; g.w[c] += k * (fbm(X * q + 40, Y * q - tt, Z * q, seed + 202, fineness) - 0.5f) * 4; g.v[c] += k * (fbm(X * q, Y * q + 30, Z * q + tt, seed + 203, fineness) - 0.5f) * 4;
       });
       g.each([&](int, int, int, size_t c) { const float most = mid < 0.8f ? 40.f : 32.f; for (Field *f : {&g.u, &g.v, &g.w}) { float &v = (*f)[c]; if (fabsf(v) > most) v = copysignf(most + 0.2f * (fabsf(v) - most), v); } }); // nothing runs away
       const float sp = p("spin") * 6; g.confine(dt, [&](size_t c) { float m = T[c] + 0.7f * S[c] + D[c]; return sp * (m > 1 ? 1.f : m); });

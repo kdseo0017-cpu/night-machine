@@ -34,6 +34,8 @@ interface Index {
   cols: number;
   frames: Moment[];
   lean?: number;
+  /** Tiles that the largest stored height stands for, if not 16. */
+  tall?: number;
   pages: { ch: number; page: number; file: string }[];
   steady?: Steady;
 }
@@ -52,6 +54,8 @@ export interface Bake {
   aspect: number;
   /** Tiles up the picture for each tile of height, where it was not drawn as the camera sees it. */
   lean?: number;
+  /** Tiles that the largest stored height stands for, if not 16. */
+  tall?: number;
   stacks: Record<Stack, THREE.Texture>;
   steady: Steady | null;
   bytes: number;
@@ -176,7 +180,7 @@ export async function loadBake(renderer: THREE.WebGLRenderer, name: string, qual
     material.dispose();
     quad.geometry.dispose();
   }
-  return { frames: index.frames, aspect: index.h / index.w, lean: index.lean, stacks, steady: index.steady ?? null, bytes: size, dispose: drop };
+  return { frames: index.frames, aspect: index.h / index.w, lean: index.lean, tall: index.tall, stacks, steady: index.steady ?? null, bytes: size, dispose: drop };
 }
 
 /** Which two moments surround time t, and how far between them. */

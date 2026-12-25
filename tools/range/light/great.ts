@@ -33,7 +33,7 @@ const PLACE = { clear: 1.3, out: 8, side: 6 };
 /** Whoever is still on the way will be elsewhere when the light comes: he counts for less than one who presses at the wall. */
 const PRESS = { within: 3, others: 0.45 };
 /** The bake: its radius in tiles, and how bright its fire and the light inside its smoke are drawn. [Claude, for testing] */
-const STRIKE = { radius: 4.5, fire: 0.15, inner: 0.3, self: 16 };
+const STRIKE = { radius: 4.5, fire: 0.15, inner: 0.3, self: 9 };
 export interface Plan {
   /** Its middle, in tiles from the corner of the base; and the prisms it shoots over, if it has no free line over the wall. */
   at: { x: number; y: number };
@@ -68,6 +68,10 @@ const EARTH: Burst = { out: [4, 13], up: [2.5, 8.5], size: [0.08, 0.34], life: 2
 const SPIT: Burst = { out: [2, 8], up: [2.2, 6.5], size: [0.05, 0.17], life: 1.3, hot: 1, glow: 1.2, color: [0.06, 0.05, 0.045], tone: [0.7, 1.4], from: 0.35 };
 const SPLASH: Burst = { out: [5, 15], up: [4, 10], size: [0.14, 0.36], life: 2.4, hot: 1, glow: 1.3, color: [0.07, 0.055, 0.05], tone: [0.7, 1.4], from: 0.4 };
 const LIFT: Burst = { out: [0.3, 2.6], up: [3.5, 7.5], size: [0.14, 0.42], life: 1.6, hot: 0.55, glow: 0.7, color: [0.2, 0.15, 0.11], tone: [0.5, 1.3], from: 0.3 };
+/** Seconds before the blow at which the place is marked by a thread of light. [Claude, for testing] */
+const PILOT = 2.1;
+/** Torn out of the ground at the foot and swept away low over it, as long as it burns. */
+const SWEEP: Burst = { out: [11, 24], up: [0.6, 2.6], size: [0.05, 0.2], life: 0.9, hot: 0.25, glow: 0.6, color: [0.34, 0.33, 0.32], tone: [0.5, 1.4], from: 0.4 };
 const REEK: Vec3 = [0.3, 0.26, 0.235];
 /** Seconds until the blow reaches somebody so far from the rim. */
 const reached = (rim: number): number => (rim <= 0 ? 0 : -Math.log(Math.max(0.02, 1 - rim / 17)) / 2.3);
@@ -366,11 +370,18 @@ export class Great {
     const k = t < this.charge ? this.load ** 2 * (1 - 0.8 * this.hush) : Math.exp(-Math.max(0, t - this.charge - COURSE.sweep) * 0.9);
     rig.flash(this.x, WALL_H + 1.7, this.y, 5.5, out > 0 ? WHITE : HOT, (out > 0 ? 3.5 * out : 7 * k) * soft);
     const { standing, power } = this, R = standing.radius, on = standing.on, off = standing.off;
+    // While it charges, a thread of light already marks the place: one small trembling spot on the ground.
+    const left = this.charge - t;
+    if (left > 0 && left < PILOT) {
+      const k = smooth((PILOT - left) / 0.5) * (0.7 + 0.3 * Math.sin(t * 43) * Math.sin(t * 17)) * (1 + 2.5 * smooth((0.5 - left) / 0.4)) * soft;
+      rig.flash(this.spot.x, 0.5, this.spot.y, 3.4, WHITE, 5 * k);
+      rig.flash(this.spot.x, 0.2, this.spot.y, 0.9, WHITE, 9 * k);
+    }
     if (on >= 0 && off < 0) {
       // One lamp throws the shadows; it is as strong as the light that can be seen.
-      const k = (0.25 + power) * (1 + 1.4 * Math.exp(-on * 9)) * soft;
+      const k = (0.25 + power) * (0.8 + 0.5 * smooth(on / 4.6)) * (1 + 1.4 * Math.exp(-on * 9)) * soft;
       rig.blast(standing.x, 2 + R * 0.4, standing.y, 16 + R * 3.4, WHITE, 50 * k, 1.5);
-      rig.flash(standing.x, 0.7, standing.y, R * 3.2, WHITE, 14 * k);
+      rig.flash(standing.x, 0.7, standing.y, 5.5, WHITE, 110 * k);
       // What lights the dust: from the middle outward, and a little from above, or its billows would have no shape.
       rig.flash(standing.x, 3.5, standing.y, R * 5, WHITE, 24 * k);
       rig.flash(standing.x - R, 13, standing.y - R * 1.6, R * 8, WHITE, 7 * k);
@@ -379,7 +390,7 @@ export class Great {
       rig.blast(standing.x, 0.9, standing.y, R * 3.6, HOT, 13 * soft * Math.exp(-off * 0.25), 1.5);
       rig.flash(standing.x, 0.3, standing.y, R * 3, HOT, 320 * soft * Math.exp(-off * 0.2));
       // The eye opens again, and the hanging smoke stands out from the night.
-      rig.flash(standing.x - R * 4.5, 16, standing.y + R * 2, R * 10, WHITE, 260 * smooth((off - 0.5) / 1.5) * Math.exp(-off * 0.05));
+      rig.flash(standing.x - R * 4.5, 16, standing.y + R * 2, R * 10, WHITE, 380 * smooth((off - 0.5) / 1.5) * Math.exp(-off * 0.05));
     }
     // The mouth lights the whole base while it burns.
     if (out > 0) {
@@ -397,8 +408,15 @@ export class Great {
 
   /** Dust of the blow, what streams outward while it pours, a rain of embers, and the tall smoke that stays. */
   private air(b: Strokes, now: number, calm: boolean): void {
-    const { x, y, radius: R, on, off } = this.standing;
-    if (on < 0) return;
+    const { x, y, radius: R, on, off } = this.standing, left = this.charge - this.t;
+    if (on < 0) {
+      // The sand over the place begins to hop, more and more of it.
+      if (left > 0 && left < 1.1) for (let i = 0; i < 60 * (1 - left / 1.1); i++) {
+        const t = (now * (3 + 2 * hash2(i, 1, 97)) + hash2(i, 2, 97)) % 1, a = hash2(i, 3, 97) * Math.PI * 2, d = 2.6 * hash2(i, 4, 97) ** 0.6, c = 0.9 / (1 + d);
+        b.disc(this.spot.x + Math.cos(a) * d, GROUND_Y + 0.05 + 1.2 * t * (1 - t), this.spot.y + Math.sin(a) * d - 0.5 * t * (1 - t), 0.035, c, c * 0.95, c * 0.88);
+      }
+      return;
+    }
     b.from(true);
     const y0 = GROUND_Y;
     // Heavy molten splashes, thrown in arcs by the blow; and stones.
@@ -412,6 +430,13 @@ export class Great {
       for (let i = 0; i < 64; i++) {
         const n = first - i, a = hash2(n, 6, 91) * Math.PI * 2, d = R * (1 + 0.35 * hash2(n, 7, 91));
         if (now - n / lifts < on && hash2(n, 8, 91) < 0.35 + 0.65 * grow) b.fragment(x + Math.cos(a) * d, y0 + 0.05, y + Math.sin(a) * d, y0, 11, n % 4096, now - n / lifts, LIFT, { angle: a, spread: 1.2 });
+      }
+    }
+    if (on < COURSE.sweep) {
+      const rate = 90, first = Math.floor(on * rate), grow = 0.35 + 0.65 * smooth(on / 4.5);
+      for (let i = 0; i < 80; i++) {
+        const n = first - i, a = hash2(n, 6, 93) * Math.PI * 2, d = 0.6 + 1.6 * hash2(n, 7, 93);
+        if (n >= 0 && hash2(n, 8, 93) < grow) b.fragment(x + Math.cos(a) * d, y0 + 0.1, y + Math.sin(a) * d, y0, 17, n % 4096, on - n / rate, SWEEP, { angle: a, spread: 0.25 });
       }
     }
     // A narrow stream of embers rises over the hot middle.

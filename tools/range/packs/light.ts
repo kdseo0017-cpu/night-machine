@@ -320,7 +320,7 @@ export class LightGuest implements Guest {
     if (this.weapon === 1) {
       const { x, y, on, off } = this.great.standing;
       this.laid = this.great.matter(this.cloud, this.bake, where.calm);
-      const lost = on < 0 ? 0 : 0.92 * smooth(on / 0.08) * (1 - smooth(off / 1.1));
+      const lost = on < 0 ? 0 : 0.92 * smooth(on / 0.08) * (1 - smooth(off / 0.25));
       if (this.bleach.show(x, y, lost, 30 * (1 - Math.exp(-1.5 * Math.max(0, on))), on < 0 ? 0 : smooth(on / 0.08) * (1 - smooth((on - 0.7) / 0.8)))) this.laid = true;
     } else {
       this.cloud?.hide();

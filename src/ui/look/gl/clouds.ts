@@ -77,7 +77,7 @@ const FRAG = /* glsl */ `
   ${HEAT}
   varying vec2 vP;
   const float SN = ${Math.sin(A).toFixed(6)};
-  uniform float uLean; uniform float uWhite; uniform float uSplit;
+  uniform float uLean; uniform float uTall; uniform float uAge; uniform float uWhite; uniform float uSplit;
   vec2 move(vec2 e) { vec2 v = e * 2.0 - 1.0; return v * abs(v) * 30.0; }
   void read(vec4 win, vec2 p, float dt, out vec4 a, out vec4 b, out vec4 x, out vec2 h) {
     vec2 sz = win.z * vec2(1.0, uAspect), uv = (p - win.xy) / sz + 0.5;
@@ -95,6 +95,8 @@ const FRAG = /* glsl */ `
     vec2 a = (p - uWinA.xy) / (uWinA.z * vec2(1.0, uAspect)) + 0.5, b = (p - uWinB.xy) / (uWinB.z * vec2(1.0, uAspect)) + 0.5;
     return (exp2(mix(texture(tB, vec3(a, uWinA.w)).a, texture(tB, vec3(b, uWinB.w)).a, uMix.x) * 8.588715) - 1.0) / 6.0;
   }
+  float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
   void main() {
     vec2 p = vP; float f = uMix.x;
     vec4 a0, b0, x0, a1, b1, x1; vec2 h0, h1;
@@ -106,16 +108,19 @@ const FRAG = /* glsl */ `
     float alpha = B.z, dusty = mix(x0.w * b0.z, x1.w * b1.z, f) / max(alpha, 1e-3);
     if (alpha < 0.002 && fire < 0.002) discard;
     // where this bit of smoke is
-    float tall = X.z * 16.0;
+    float tall = X.z * uTall;
     vec3 P = uOrigin + vec3(p.x * uScale.y, tall, (p.y + tall * uLean) / SN) * uScale.x;
     tall *= uScale.x;
     float near = dot(P - uCamPos, uCamFwd), scene = uNear + texture2D(uDepth, gl_FragCoord.xy / uScreen).r * (uFar - uNear);
     float seen = smoothstep(-0.12, 0.3, (scene - near) / (tall + 0.15));
     nmGather(P);
     // the light that stands in the middle of it: from the nearest place on it, and from higher up
-    if (uSelf > 0.0) for (int i = 0; i < 4; i++) {
-      vec3 v = vec3(uOrigin.x, uOrigin.y + 0.8 + 5.0 * float(i) * uScale.x, uOrigin.z) - P; float d = max(length(v), 0.5 * uScale.x);
-      nmAdd(v / d, vec3(uSelf / (0.25 + 0.2 * d * d)) * (1.0 - 0.17 * float(i)));
+    if (uSelf > 0.0) {
+      vec3 v = vec3(uOrigin.x, P.y + 1.0, uOrigin.z) - P; float d = max(length(v), 0.6);
+      nmAdd(v / d, vec3(uSelf * 1.5 / (0.35 + 0.24 * d * d)));
+      // where it strikes it is brightest
+      v = vec3(uOrigin.x, uOrigin.y + 0.7, uOrigin.z) - P; d = max(length(v), 0.6);
+      nmAdd(v / d, vec3(uSelf * 3.2 / (0.4 + 0.3 * d * d)));
     }
     if (uScale.y < 0.0) { vec3 s = nmE; nmE = nmW; nmW = s; }
     // light from below: what the ground under the smoke sends up, read from the finished picture
@@ -134,7 +139,15 @@ const FRAG = /* glsl */ `
       float w = uSplit * (0.6 + 0.8 * fract(sin(floor(p.y * 5.0) * 12.99) * 43758.5));
       float mid = fireAt(p) + 0.4;
       vec3 f3 = fire * clamp(vec3(fireAt(p + vec2(w, 0.0)) + 0.4, mid, fireAt(p - vec2(w, 0.0)) + 0.4) / mid, 0.6, 1.6);
-      c += f3 * f3 / (f3 + uToe) * uMix.z;
+      vec3 s3 = f3 * f3 / (f3 + uToe) * uMix.z;
+      // inside the core: torn strands of white in a greyer body, and knots, all racing down onto the ground
+      float up = max(0.0, -p.y), wide = 1.5 + 0.09 * up, core = smoothstep(wide + 0.9, wide - 0.3, abs(p.x)) * smoothstep(1.8, 0.4, p.y);
+      float y = p.y - uAge * 26.0, x = p.x + 0.5 * (nz(vec2(p.x * 1.3, y * 0.6)) - 0.5);
+      float strand = nz(vec2(x * 3.1, y * 0.3)) * 0.5 + nz(vec2(x * 6.7 + 9.0, y * 0.75)) * 0.3 + nz(vec2(x * 13.0, y * 1.6)) * 0.2, knot = nz(vec2(x * 1.3 + 31.0, y * 0.55));
+      strand = smoothstep(0.4, 0.75, strand + 0.45 * (knot - 0.5));
+      float foot = smoothstep(-5.0, -0.5, p.y);
+      vec3 body = (1.0 - exp(-s3 * 1.6)) * (0.4 + 0.35 * foot) + s3 * strand * (0.8 + 0.8 * foot);
+      c = mix(c + s3 * 0.45, c * (1.0 - 0.6 * min(1.0, s3.g)) + body, core);
     } else c += nmHeat(clamp(heat + uMix.w + clamp(0.05 * log2((fire + 0.02) / 4.0), -0.2, 0.06), 0.0, 1.05)) * show * uMix.z;
     // the smoke lit from within: what the soot let through
     c += (uWhite > 0.0 ? vec3(1.0) : nmHeat(clamp(heat * 0.92 + uMix.w, 0.3, 0.8))) * mix(h0.y, h1.y, f) * uInner * uMix.z * al * (0.25 + 1.5 * B.y / max(alpha, 0.05));
@@ -179,7 +192,7 @@ export class Cloud {
       tA: own(bake.stacks.a), tB: own(bake.stacks.b), tAux: own(bake.stacks.aux), tHeat: own(bake.stacks.heat),
       uAspect: own(bake.aspect), uWinA: own(new THREE.Vector4()), uWinB: own(new THREE.Vector4()), uMix: own(new THREE.Vector4()), uBox: own(new THREE.Vector4()),
       uOrigin: own(new THREE.Vector3()), uScale: own(new THREE.Vector2(1, 1)), uSoot: own(new THREE.Vector3(0.06, 0.056, 0.053)), uPale: own(new THREE.Vector3(0.29, 0.25, 0.2)),
-      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uWhite: own(0), uSplit: own(0), uSelf: own(0),
+      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uTall: own(bake.tall ?? 16), uAge: own(0), uWhite: own(0), uSplit: own(0), uSelf: own(0),
     };
     const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(kind?.mesh.geometry ?? new THREE.PlaneGeometry(1, 1), material);
@@ -217,6 +230,7 @@ export class Cloud {
     this.U.uSelf.value = Math.max(self, 1e-4); // above 0: no searchlight is drawn in it
     this.U.uInner.value = inner;
     this.U.uWhite.value = 1;
+    this.U.uAge.value = t;
     this.U.uSoot.value.set(0.34, 0.34, 0.335);
     this.U.uPale.value.set(0.42, 0.415, 0.405);
     this.put(x, y, z, true, t, scale, false, fire, 0, fade, -1);
