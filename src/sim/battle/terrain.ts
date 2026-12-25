@@ -3,7 +3,7 @@
  * any direction. The machine stands on fixed map tiles; what lies on a map tile depends on where it has driven to. Only
  * what otters have dug and the machine has crushed is saved (`BattleState.land`).
  */
-import type { BattleConfig, LodeDef, ScatterDef } from '../../config';
+import type { BattleConfig, FieldDef, LodeDef, ScatterDef } from '../../config';
 import { bindRng, hashString, type Rng } from '../../core/rng';
 import type { TileIndex } from '../map/types';
 import type { BattleState } from './types';
@@ -43,34 +43,81 @@ export function groupOfSquare(kind: ScatterDef, seed: number, squareX: number, s
   }
 }
 
+/** A round part of a field, on the ground: its middle and its radius, all doubled so that they are whole numbers. */
+interface Round {
+  x: number;
+  y: number;
+  r: number;
+}
 export interface Field {
-  /** Its middle on the ground, doubled so that it is a whole number. */
+  /** Its middle on the ground, doubled so that it is a whole number. The tile there belongs to it. */
   midX: number;
   midY: number;
-  /** Tiles from edge to edge. */
+  /** Tiles from edge to edge, as far from the middle on both sides as the further of the two. */
   w: number;
   h: number;
+  /** It is made of these, */
+  lobes: readonly Round[];
+  /** but for these bays. */
+  bays: readonly Round[];
 }
 
 /** The field of shale in one square of ground, lying along or across, or null where the run begins. */
 export function fieldOfSquare(cfg: BattleConfig, seed: number, squareX: number, squareY: number): Field | null {
-  const { square, free, long, half } = cfg.land.fields;
+  const def = cfg.land.fields;
+  const { square, free, long, half } = def;
   const { margin, size } = cfg.deck;
   const rng = groundRng(seed, `${squareX},${squareY}`, 'land.fields');
   const along = rng.int(long.from, long.to);
   const across = 2 * rng.int(half.from, half.to) + 1;
-  const [w, h] = rng.chance(0.5) ? [along, across] : [across, along];
-  const x = squareX * square + rng.int(0, square - w);
-  const y = squareY * square + rng.int(0, square - h);
+  const lying = rng.chance(0.5);
+  const [w0, h0] = lying ? [along, across] : [across, along];
+  const [x0, y0] = [rng.int(0, square - w0), rng.int(0, square - h0)];
+  // Lengths are doubled from here on, and lie along (u) and across (v) from the middle.
+  const { lobes, bays } = outline(def, groundRng(seed, `${squareX},${squareY}`, 'land.fields.outline'), along, across);
+  const reach = (of: (c: { u: number; v: number; r: number }) => number, least: number): number => Math.max(least, ...lobes.map((c) => Math.abs(of(c)) + c.r));
+  // In tiles, and as odd or even as before, so that the middle stays where it was.
+  const grown = (tiles: number, doubled: number): number => tiles + 2 * Math.max(0, Math.ceil((doubled - tiles) / 2));
+  const [longer, broader] = [grown(along, reach((c) => c.u, 0)), grown(across, reach((c) => c.v, 0))];
+  const [w, h] = lying ? [longer, broader] : [broader, longer];
+  // It never leaves its square.
+  const inside = (from: number, was: number, tiles: number): number => Math.max(0, Math.min(square - tiles, from - (tiles - was) / 2));
+  const x = squareX * square + inside(x0, w0, w);
+  const y = squareY * square + inside(y0, h0, h);
   const near = (from: number, tiles: number): boolean => from < margin + size + free && from + tiles > margin - free;
-  return near(x, w) && near(y, h) ? null : { midX: 2 * x + w - 1, midY: 2 * y + h - 1, w, h };
+  if (near(x, w) && near(y, h)) return null;
+  const [midX, midY] = [2 * x + w - 1, 2 * y + h - 1];
+  const laid = ({ u, v, r }: { u: number; v: number; r: number }): Round => (lying ? { x: midX + u, y: midY + v, r } : { x: midX + v, y: midY + u, r });
+  return { midX, midY, w, h, lobes: lobes.map(laid), bays: bays.map(laid) };
 }
 
-/** Is a tile of the ground part of the field? Fields are oblong with round corners. */
+/** Lobes and bays of a field that lies along u, around its middle; everything doubled. */
+function outline(def: FieldDef, rng: Rng, along: number, across: number): Record<'lobes' | 'bays', { u: number; v: number; r: number }[]> {
+  const between = (range: { from: number; to: number }): number => range.from + (range.to - range.from) * rng.next();
+  const middle = (def.lobes - 1) / 2;
+  const bow = 2 * def.bend * (2 * rng.next() - 1);
+  const slant = def.bend * (2 * rng.next() - 1);
+  const lobes = Array.from({ length: def.lobes }, (_, i) => {
+    const t = (i - middle) / middle;
+    // The one in the middle is a whole one: the middle of the field belongs to it.
+    const r = Math.round(across * (t === 0 ? 1 : between(def.round)));
+    return { u: Math.round(t * (along - r)), v: Math.round(bow * (t * t - 1 / 3) + slant * t), r };
+  });
+  const bays = Array.from({ length: rng.int(def.bays.from, def.bays.to) }, (_, i) => {
+    // Never in the round of an end, where a bay would cut off the tip.
+    const at = lobes[rng.int(1, def.lobes - 2)] as (typeof lobes)[number];
+    const r = Math.round(2 * between(def.bay));
+    // By turns in the one long side and in the other.
+    const off = at.r + r - Math.round(2 * between(def.bite));
+    return { u: at.u + rng.int(-4, 4), v: at.v + (i % 2 ? off : -off), r };
+  });
+  return { lobes, bays };
+}
+
+/** Is a tile of the ground part of the field? In whole numbers, so that every computer says the same. */
 export function inField(f: Field, x: number, y: number): boolean {
-  const dx = (2 * x - f.midX) / f.w;
-  const dy = (2 * y - f.midY) / f.h;
-  return dx * dx * dx * dx + dy * dy * dy * dy <= 1;
+  const within = (c: Round): boolean => (2 * x - c.x) ** 2 + (2 * y - c.y) ** 2 <= c.r * c.r;
+  return f.lobes.some(within) && !f.bays.some(within);
 }
 
 /** The key under which the state keeps what was pumped out of the field in a square of ground: `sx,sy`. */
@@ -266,13 +313,13 @@ const FAR = 12;
 /** Part of the map or of the ground: its first tile, and tiles from edge to edge. */
 type Rect = { x: number; y: number; w: number; h: number };
 
-/** What `find` gives for the squares of ground, the one nearest to a part of the map from edge to edge, on the map or beyond it. */
-function nearestOf<T>(b: BattleState, box: Rect, square: number, find: (squareX: number, squareY: number) => T | null, rectOf: (found: T) => Rect): T | null {
+/** What `find` gives for the squares of ground, the one nearest to a part of the map, on the map or beyond it. `farFrom` = tiles from a part of the ground to it. */
+function nearestOf<T>(b: BattleState, box: Rect, square: number, find: (squareX: number, squareY: number) => T | null, farFrom: (part: Rect, found: T) => number): T | null {
   const x = box.x + b.travel.x;
   const y = box.y + b.travel.y;
   const midX = Math.floor((x + box.w / 2) / square);
   const midY = Math.floor((y + box.h / 2) / square);
-  const gap = (from: number, tiles: number, from2: number, tiles2: number): number => Math.max(0, from2 - from - tiles, from - from2 - tiles2);
+  const part = { ...box, x, y };
   let best: T | null = null;
   let least = Number.POSITIVE_INFINITY;
   // Ring by ring; what lies further out than the best so far cannot be nearer.
@@ -281,8 +328,7 @@ function nearestOf<T>(b: BattleState, box: Rect, square: number, find: (squareX:
       for (let sx = midX - ring; sx <= midX + ring; sx++) {
         const found = Math.max(Math.abs(sx - midX), Math.abs(sy - midY)) === ring ? find(sx, sy) : null;
         if (!found) continue;
-        const r = rectOf(found);
-        const far = Math.hypot(gap(x, box.w, r.x, r.w), gap(y, box.h, r.y, r.h));
+        const far = farFrom(part, found);
         if (far < least) [best, least] = [found, far];
       }
     }
@@ -290,10 +336,17 @@ function nearestOf<T>(b: BattleState, box: Rect, square: number, find: (squareX:
   return best;
 }
 
+const gap = (from: number, tiles: number, from2: number, tiles2: number): number => Math.max(0, from2 - from - tiles, from - from2 - tiles2);
+
+/** Tiles from a part of the ground to the nearest lobe of a field; that a bay may lie there does not count. */
+function farToField(part: Rect, f: Field): number {
+  return Math.min(...f.lobes.map((c) => Math.max(0, Math.hypot(gap(part.x, part.w, (c.x + 1) / 2, 0), gap(part.y, part.h, (c.y + 1) / 2, 0)) - c.r / 2)));
+}
+
 /** The field nearest to a part of the map that still holds something. */
 export function nearestField(cfg: BattleConfig, seed: number, b: BattleState, box: Rect): Field | null {
   const find = (sx: number, sy: number): Field | null => (leftInField(cfg, b, `${sx},${sy}`) > 0 ? fieldOfSquare(cfg, seed, sx, sy) : null);
-  return nearestOf(b, box, cfg.land.fields.square, find, (f) => ({ x: (f.midX - f.w + 1) / 2, y: (f.midY - f.h + 1) / 2, w: f.w, h: f.h }));
+  return nearestOf(b, box, cfg.land.fields.square, find, farToField);
 }
 
 /** The great lode nearest to a part of the map that still holds something. */
@@ -302,7 +355,7 @@ export function nearestLode(cfg: BattleConfig, seed: number, b: BattleState, box
     const lode = lodeOfSquare(cfg, seed, sx, sy);
     return lode && leftInLode(cfg, b, lode) > 0 ? lode : null;
   };
-  return nearestOf(b, box, cfg.land.lodes.square, find, (lode) => lode);
+  return nearestOf(b, box, cfg.land.lodes.square, find, (part, lode) => Math.hypot(gap(part.x, part.w, lode.x, lode.w), gap(part.y, part.h, lode.y, lode.h)));
 }
 
 /** Calls `visit` for every tile of a field of shale on the map as the ground lies now. */

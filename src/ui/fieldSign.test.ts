@@ -49,7 +49,7 @@ describe('the sign toward a field', () => {
   });
 
   it('knows whether any of the field can be seen; under a panel it cannot', () => {
-    const f: Field = { midX: 60, midY: 40, w: 25, h: 13 };
+    const f: Field = { midX: 60, midY: 40, w: 25, h: 13, lobes: [48, 60, 72].map((x) => ({ x, y: 40, r: 13 })), bays: [] };
     const seen = (left: number, top: number, panels: Box[] = []): boolean => inView(placesIn(f), 400, 300, panels, (x, y) => ({ x: (x - left) * 20, y: (y - top) * 20 }));
     expect(seen(20, 12)).toBe(true);
     expect(seen(38, 12)).toBe(true); // its last tiles

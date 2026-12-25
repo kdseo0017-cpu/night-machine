@@ -192,6 +192,23 @@ export interface ScatterDef {
   maxTiles: number;
 }
 
+/** A field of shale: a bent row of round lobes, as long and about as broad as it says, with bays in its long sides (`fieldOfSquare`). Tiles. */
+export interface FieldDef {
+  square: number;
+  free: number;
+  long: { from: number; to: number };
+  half: { from: number; to: number };
+  lobes: number;
+  /** Half the breadth times this is the radius of a lobe. */
+  round: { from: number; to: number };
+  /** How far the ends may lie off the line, to one side or to both. */
+  bend: number;
+  bays: { from: number; to: number };
+  /** Radius of a bay, and how deep it bites. */
+  bay: { from: number; to: number };
+  bite: { from: number; to: number };
+}
+
 /** A great lode: a bent band of joined tiles with a side arm (`lodeOfSquare`). */
 export interface LodeDef {
   /** Id of a `BattleConfig.terrain` record. */
@@ -348,7 +365,7 @@ export interface BattleConfig {
     /** A kind with a chance of 1 is in every square, so that no stop is without it. */
     scatter: ScatterDef[];
     /** One field of shale in every square of ground, along or across, but none within `free` tiles of the first module at the start. */
-    fields: { square: number; free: number; long: { from: number; to: number }; half: { from: number; to: number } };
+    fields: FieldDef;
     /** One great lode of ore in every square of ground, but none within `free` tiles of the machine at the start and none on a field of shale. */
     lodes: LodeDef;
     /** Rocks and veins can be marked for digging up to this many tiles from the machine. */
@@ -866,7 +883,8 @@ export const battleNumbers: BattleConfig = {
       { def: 'tallRock', square: 22, chance: 1, minTiles: 2, maxTiles: 3 },
       { def: 'oreVein', square: 23, chance: 1, minTiles: 1, maxTiles: 2 },
     ],
-    fields: { square: 100, free: 10, long: { from: 25, to: 35 }, half: { from: 6, to: 9 } }, // one in 100 tiles, and how long [ops, for testing]; the rest [Claude, for testing]
+    fields: { square: 100, free: 10, long: { from: 25, to: 35 }, half: { from: 6, to: 9 }, // one in 100 tiles, and how long [ops, for testing]; the rest [Claude, for testing]
+      lobes: 5, round: { from: 0.93, to: 1.23 }, bend: 4, bays: { from: 2, to: 4 }, bay: { from: 2, to: 4 }, bite: { from: 2, to: 3.5 } },
     // How many there are, how large, and how far from the start [ops for the director, for testing]; the rest [Claude, for testing].
     lodes: { def: 'richVein', square: 110, free: 15, minTiles: 16, maxTiles: 24, margin: 16, main: 0.68, bends: 0.33, strays: 0.1, wider: 0.12, tries: 12 },
     digTiles: 30, // [ops, for testing]
