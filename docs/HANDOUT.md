@@ -8,13 +8,13 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 |---|---|
 | Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
 | The front tile of machines, where an otter stands to work | `claude/build-3-front-look`, comes through defence |
-| Wounds and care | build 4, `claude/build-4-wounds`, being written |
 
 ## Next file
 
-Compared with the last one, `25f0e32`. Its saves do not open (save version 26 instead of 24: orders hold more, and otters have a job, an age and looks of their own).
+Compared with the last one, `25f0e32`. Its saves do not open (save version 27 instead of 24: orders hold more, otters have a job, an age and looks of their own, and wounds).
 
 - **Three otters are chosen before a new game.** Each has a job, an age, eight skills with the most it can learn in each, and its talents as flames. "Draw again" deals new ones and leaves those that are locked. The two starts for testing keep the three fixed otters. Names and coats are a test set.
+- **Otters bleed when they are hit.** Bleeding does not stop by itself: a free otter comes to help, or the player selects the one that bleeds and presses "Stop bleeding". At 0 health an otter goes down. It gets up again once the bleeding is stopped and its health is back at 30, and it is neither starved nor exhausted. It heals slowly on the floor, faster in a bed, fastest in a medical bed in a sick room. Heavy hits can leave one of five injuries, which lasts until health is 80. An otter's card has a page for its health.
 - **The new screen.** Stock at the top left folds up, otters stand in the middle, time, power and fuel at the bottom right. Building, the work table, research and the menu are four buttons at the bottom, with their keys beside them. During a raid the orders for all otters stand there too.
 - **The generator has a card of its own**: the lever, driving off and anchoring, refuelling, and how the power is shared out, a block for every thing. It says how many turrets can fire at once, and so does a turret in the hand. `L` still pulls the lever.
 - **Three ways to order what a machine makes**: so many; until there are so many; without end. An order for so many counts down and rests at 0; what plans wait for is made beside it. An order can be laid aside and taken up again. Machines take orders up as they were given.
@@ -24,7 +24,7 @@ Compared with the last one, `25f0e32`. Its saves do not open (save version 26 in
 - Five quick presses on "+" count as five; before, two of them could get lost.
 - Research is a window of its own, as one tree. Three overlays can be switched on over the picture. The result of a raid comes as a letter that stays until it is closed.
 - **The picture takes less time to draw**: high by day about half, in a raid of 200 a quarter less, measured without a graphics card. Nothing is drawn anew in a pause while nothing changes.
-- The third start, a big raid at once, has a mortar, a turret and two flame turrets more, and the research they need. The 40 monsters are the same. With the lever alone it was held 0 times in 200 before and 127 times now.
+- The third start, a big raid at once, has a mortar, a turret and two flame turrets more, and the research they need. The 40 monsters are the same. With the lever alone it was held 0 times in 200 before and 127 times now. That was measured before otters could bleed.
 
 ## Handed out
 

@@ -1,8 +1,8 @@
-/** Hospital beds and sick rooms before there are wounds (docs/DECISIONS.md, 2026-12-25; docs/design/body-rooms-care.md, 8 and 16). */
+/** Hospital beds and sick rooms: who lies there, and the mood (docs/design/body-rooms-care.md, 8 and 16). How they heal: ./wounds.test.ts. */
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS, type StartDef } from '../../config';
 import { readBattle, type Battle } from './battle';
-import { carePace, findBed, mendTicks } from './care';
+import { findBed } from './care';
 import { objectDef, roomAt } from './derive';
 import { moodReasons } from './needs';
 import { bench, fell, HOUSE, putBuilding, putObject, setAll, type Bench } from './testHelpers';
@@ -44,7 +44,7 @@ const cure = (t: Bench): number => {
 
 describe('decided numbers of the hospital bed', () => {
   it('are pinned here and nowhere else', () => {
-    expect([BED.patientPace, SICK]).toEqual([1.25, { pace: 2, mood: 6, upPerHour: 20 }]);
+    expect([SICK.mood, SICK.upPerHour]).toEqual([6, 20]);
     expect([BED.w, BED.h, BED.blocksMove, BED.device, BED.coolDraw, BED.needs, BED.cost, BED.buildSeconds]).toEqual([1, 2, false, null, 0, 'hospitalBed', { steel: 20, component: 2 }, 20]);
   });
 });
@@ -131,60 +131,10 @@ describe('the sick room', () => {
 });
 
 describe('recovery', () => {
-  const by = 1 + B.skills.care.perLevel * B.skills.rest;
-
-  it('rest cure is faster by the bed and by the room, and by the Medicine of the patient that walked there', () => {
+  it('rest cure takes away tiredness and exhaustion at the same pace in every bed: only wounds heal faster in a hospital bed', () => {
     // The bed beside it keeps the house from being one big sick room.
-    const { cureHours } = D.exhaustion;
     const [plain, bed, ward] = [cure(house([['bed', 1, 3]])), cure(house([['hospital', 1, 3], ['bed', 7, 3]])), cure(house([['hospital', 7, 6]], true))];
-    expect(plain).toBeCloseTo(cureHours, 0);
-    expect(bed).toBeCloseTo(cureHours / BED.patientPace / by, 0);
-    expect(ward).toBeCloseTo(cureHours / SICK.pace / by, 0);
-    expect(plain > bed && bed > ward).toBe(true);
-  });
-
-  it('so is getting up after a raid, by the Medicine of the helper', () => {
-    const t = house([['hospital', 7, 6]], true);
-    const [hurt, helper, other] = t.b.otters as [Otter, Otter, Otter];
-    helper.marks.care = 'first';
-    helper.skills.medicine = { level: 4, xp: 0 };
-    other.skills.medicine = { level: 0, xp: 0 };
-    fell(t, hurt);
-    hurt.mending = mendTicks(board(t), hurt);
-    expect(hurt.mending).toBe(D.care.floorSeconds * battleConfig.tickRate);
-    t.until(() => hurt.bed >= 0, HOUR);
-    expect(hurt.nursed).toBe(4);
-    const g = board(t);
-    expect(carePace(g, hurt)).toBeCloseTo(SICK.pace * (1 + 4 * B.skills.care.perLevel), 9);
-    expect(mendTicks(g, hurt)).toBe(Math.round((D.care.bedSeconds * battleConfig.tickRate) / carePace(g, hurt)));
-    expect(hurt.mending).toBeLessThanOrEqual(mendTicks(g, hurt));
-  });
-
-  it('a room that becomes a sick room helps whoever mends in it already', () => {
-    const t = house([['hospital', 7, 6]], true);
-    const hurt = t.b.otters[0]!;
-    fell(t, hurt);
-    hurt.bed = bedAt(t, 7, 6);
-    hurt.mending = 2 * mendTicks(board(t), hurt);
-    t.run(1);
-    expect(hurt.mending).toBeLessThan(mendTicks(board(t), hurt));
-  });
-
-  it('so is getting up after a collapse', () => {
-    const up = (beds: Parameters<typeof house>[0], ward: boolean): number => {
-      const t = house(beds, ward);
-      const [o, helper] = t.b.otters as [Otter, Otter];
-      helper.marks.care = 'first';
-      Object.assign(o, { exhaustion: 1, rest: 0 });
-      t.until(() => o.bed >= 0 && o.down, HOUR);
-      const [from, was] = [t.world.clock.tick, o.exhaustion];
-      t.until(() => {
-        o.hunger = 100;
-        return !o.down;
-      }, 20 * HOUR);
-      return (t.world.clock.tick - from) / (was - D.exhaustion.restedBelow);
-    };
-    expect(up([['bed', 7, 6]], false) / up([['hospital', 7, 6]], true)).toBeCloseTo(SICK.pace * by, 1);
+    for (const hours of [plain, bed, ward]) expect(hours).toBeCloseTo(D.exhaustion.cureHours, 0);
   });
 
   it('the bed needs its project', () => {

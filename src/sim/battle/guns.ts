@@ -19,6 +19,7 @@ import { givePower, readPower, turretDraw, worthOf, type PowerClaim } from './po
 import { moodStep, remember, shareMood } from './needs';
 import { evenChance, hitBonus, learn } from './skills';
 import type { Monster, Otter, RaidRecord } from './types';
+import { injuryOf } from './wounds';
 
 function squared(ax: number, ay: number, bx: number, by: number): number {
   return (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
@@ -335,8 +336,9 @@ export function fireOtterGun(g: Battle, o: Otter): void {
   const target = nearestTarget(g, o.x, o.y, weapon, otterEyes(g, o));
   if (!target) return;
   const { fireRate, hit } = moodStep(g, o);
-  o.reload = Math.max(1, ticks(g.config, weapon.shotSeconds / fireRate));
-  const chance = evenChance(hitChance(g, weapon, target, hitBonus(g, o) + hit), o.misses);
+  const injury = injuryOf(g, o);
+  o.reload = Math.max(1, ticks(g.config, weapon.shotSeconds / (fireRate * (injury?.fireRate ?? 1))));
+  const chance = evenChance(hitChance(g, weapon, target, hitBonus(g, o) + hit + (injury?.hit ?? 0)), o.misses);
   o.misses = fireLine(g, id, weapon, o.id, o.x, o.y, target, chance) ? 0 : o.misses + 1;
   // Learnt from the shot, whether it hits or not, and by the gun's own rate, whatever the mood.
   learn(g, o, 'shooting', g.cfg.skills.perShotSecond * weapon.shotSeconds);

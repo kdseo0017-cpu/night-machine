@@ -12,7 +12,7 @@ import type { Camera } from './camera';
 import type { Controls } from './controls';
 import { runsUp } from './doorway';
 import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
-import { bedUnder, needMark, type NeedMark } from './panels';
+import { bedUnder, healthBar, needMark, type NeedMark } from './panels';
 import type { Session } from './session';
 import type { Painter } from './painter';
 import { LayerPainter, type Layer } from './layers';
@@ -517,8 +517,8 @@ export class Overlay {
         ctx.lineTo(x - 0.13, y - 0.35);
         ctx.stroke();
       } else if (o.hp < cfg.otter.hp || b.raid) {
-        const share = o.hp / cfg.otter.hp;
-        bar(ctx, x - 0.36, y - 0.56, 0.72, share, healthColor(share), px);
+        const { share, color } = healthBar(board, o);
+        bar(ctx, x - 0.36, y - 0.56, 0.72, share, color, px);
       }
       const need = needMark(o);
       if (need) needSign(ctx, x, y - 0.86, need);
