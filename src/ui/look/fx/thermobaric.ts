@@ -187,7 +187,7 @@ export class Thermobaric implements Guest {
       g.clock += dt;
       const steps = this.form === 'long' ? [0.2, 4.4, 7.6, 9] : [0.2, 9.4];
       for (const at of steps) if (was < at && g.clock >= at) this.harm.play(at > 7 ? 'ram' : 'hoist', g);
-      if (g.clock > LOAD - 1.2) g.target = thickest(show, g, this.form === 'long' ? 8 : 7.2, 9.5, 4.4);
+      if (g.clock > LOAD - 1.2) g.target = thickest(show, g, this.form === 'long' ? 6 : 7.2, this.form === 'long' ? 7.5 : 9.5, 4.4);
       const to = Math.atan2(g.target.y - g.y, g.target.x - g.x) - g.angle;
       const want = this.form === 'long' && g.clock > LOAD - 1.2 ? Math.max(-0.3, Math.min(0.3, Math.atan2(Math.sin(to), Math.cos(to)))) : 0;
       g.aim += (want - g.aim) * Math.min(1, dt * 4);

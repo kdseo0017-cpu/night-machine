@@ -19,7 +19,7 @@ const PAGE = (args.find((a) => a.startsWith('--page=')) ?? '--page=dist/forms.ht
 /** Which seconds of the clips the sheets show, and what they are called; `loaded` = how it is shown at the distance of the game. */
 const MOMENTS = {
   rockets: { names: ['첫 발', '뒤로 뿜는 불', '쏟아지는 로켓', '쏘고 난 뒤'], at: [[3.3, 4.85, 6.3, 7.7], [2.75, 3.9, 5.1, 6.6], [2.8, 4.2, 6.1, 7.7]], close: 4.6 },
-  thermobaric: { names: ['발사', '안개', '불과 충격파', '검은 연기'], at: [[1.65, 4.0, 4.4, 7.0], [2.72, 3.75, 4.35, 6.6], [2.2, 4.75, 5.25, 7.6]], close: 4 },
+  thermobaric: { names: ['발사', '안개', '불과 충격파', '사그라드는 불'], at: [[1.65, 4.0, 4.4, 7.0], [2.72, 3.75, 4.35, 6.6], [2.2, 4.75, 5.25, 7.6]], close: 4 },
 };
 const temp = mkdtempSync(join(tmpdir(), 'sheets-'));
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -33,7 +33,8 @@ for (const w of weapons) {
   const { names, at, close } = MOMENTS[w.id];
   const rows = [['장전하는 모습', []], ['게임에서 보는 거리', []], ...names.map((n) => [n, []])];
   for (const [i, form] of w.forms.entries()) {
-    for (const [row, look, before] of [[0, [4.4, 4, 1], close], [1, [20, 4.5, 1.5], 0.4]]) {
+    // The second at the size of the game: 36 points a tile.
+    for (const [row, look, before] of [[0, [4.4, 4, 1], close], [1, [480 / 36, 4.5, 0.5], 0.4]]) {
       await range.evaluate(async ([weapon, form, look, before]) => {
         const r = globalThis.range;
         r.set({ weapon, form, count: 1, crowd: 40, sky: 'day', quality: 'high' });
