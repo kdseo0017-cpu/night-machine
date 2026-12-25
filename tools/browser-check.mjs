@@ -1174,35 +1174,35 @@ expect((await text('[data-ask="power"]')).includes('900'), `the top bar shows wh
 // Another module: preview, plan, deck.
 await page.keyboard.press('Escape');
 await tool('module');
-const beside = await at(4, -5);
+const beside = await at(12, 4);
 await page.mouse.move(beside.x, beside.y, { steps: 5 });
 await wait(200);
 expect(/\d+ → \d+시간/.test(await text('#tip')), 'the module says what it costs in fuel');
 await shot('34-module');
 await wordsWhole('placing the module');
 const { deck: old } = await battle();
-expect(!(await page.locator('#tip .bad').count()), `the place above is free (${await text('#tip')})`);
+expect(!(await page.locator('#tip .bad').count()), `the place at the right is free (${await text('#tip')})`);
 await page.mouse.click(beside.x, beside.y);
 await wait(200);
 expect((await battle()).jobs.some((j) => j.layer === 'deck'), 'the module is planned');
 await page.keyboard.press('Escape');
 const joined = await playOn('the module is joined', (x) => x.state.battle.joined.length === 2, 240);
 expect(joined.state.battle.joined[1].closed && !joined.state.battle.joined[0].closed, 'it comes with its walls; the cargo deck is as open as before');
-expect(joined.state.battle.joined[1].y === old.y - old.size, 'it stands where the mouse was');
+expect(joined.state.battle.joined[1].x === old.x + old.size, 'it stands where the mouse was');
 await wait(500);
 expect((await text('#chips')).includes('모듈'), 'a note tells about it');
 await speed(1);
 await shot('35-joined');
 await wordsWhole('the joined module');
 
-// A rig for it: in hand it keeps to the hull, before a wall and never at a corner.
+// The rig of the start has gone on to the new module, so the core has room for another: in hand it keeps to the hull.
 await press('#pause');
 for (const item of ['steel', 'component', 'stone', 'stone']) await debug({ type: 'debug.goods', item, amount: 75 });
 await tool('rig');
-const hangs = await at(4, -10);
+const hangs = await at(4, -1);
 await page.mouse.move(hangs.x, hangs.y, { steps: 5 });
 await wait(200);
-expect(!(await page.locator('#tip .bad').count()), `a rig may hang on the new module (${await text('#tip')})`);
+expect(!(await page.locator('#tip .bad').count()), `a rig may hang on the core (${await text('#tip')})`);
 await shot('b3-rig-in-hand');
 await page.mouse.click(hangs.x, hangs.y);
 await wait(150);
@@ -1210,7 +1210,7 @@ expect((await battle()).jobs.some((j) => j.def === 'rig'), 'the rig is planned')
 await page.keyboard.press('Escape');
 await playOn('the second rig works', (x) => x.state.battle.objects.filter((o) => o.def === 'rig').length === 2, 120);
 await speed(1);
-await clickTile(4, -10);
+await clickTile(4, -1);
 await panelWhole('a rig');
 await shot('b4-rigs');
 }

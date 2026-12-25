@@ -83,8 +83,10 @@ Built from the order for build 3, stage 2, and the director's decisions up to ad
 - **B3-G15 The pump nods more slowly on plain ground** (a stroke in seven seconds, before in four), because over a field it is now six times as fast and would look hectic; there it nods about once a second.
 - **B3-G16 At the last tier with all modules** the build button says that the machine cannot grow any further, no longer that the generator has to be upgraded.
 - **B3-G17 Where a rig can hang** is marked on the ground before the hull while one is in hand. A click on the ground there or on the wall behind it is the same.
-- **B3-G18 A module joined over a rig** pushes it straight out to the far side of the new module, as before. When that side has a rig already, or is a corner or a door, it takes the nearest free place of the new module.
-- **B3-G19 Ground that modules close in** (four in a ring around a hole) belongs to nobody: monsters do not aim for it, no rig hangs into it, nobody is sent there, and the last module waits until nobody stands there.
+- **B3-G18 A module joined over a rig** pushes it straight out to the far side of the new module, as before. When that place is a corner, a door or taken, it goes to the nearest free place of the new module, on the side it had if two are as near. A second rig pushed out by the same module goes to the nearest module without one. A plan for a rig that loses its place is called off and its goods are put down; an order to take a rig down goes along with it.
+- **B3-G19 Ground that modules close in** (four around a hole, like a pinwheel or a C) belongs to nobody: monsters do not aim for it, no rig hangs into it, nobody is sent there or digs there, and the last module waits until nobody stands there. Goods left on it are found again once the machine has moved on.
+- **B3-G21 A rig pushed out onto a new module** may be out of the otters' reach until the player opens a wall between the two, so an order to take it down can wait. It pumps all the same.
+- **B3-G22 A door may not go into the wall behind a rig**, and a rig comes down only while the machine is anchored and no raid is on, as it is built.
 - **B3-G20 Nobody has chosen the look of tier 2.** Until then the generator looks as it does at tier 1.
 
 ## Build 3, stage 1: materials and research (2026-12-24)
