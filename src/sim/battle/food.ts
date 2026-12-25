@@ -283,19 +283,38 @@ export function runTargets(g: Battle): void {
  * Of the food on racks and floor, in the stoves, and of what is being carried: otherwise a base that carries its stores inside seems to starve.
  * `road` = only what is within reach while the machine drives.
  */
-function nutritionAboard(g: Board, road: boolean): number {
-  let sum = 0;
-  const worth = (goods: Goods | undefined): number => kindsIn(g.cfg, goods).reduce((all, item) => all + amountOf(goods, item) * (g.cfg.day.items[item]?.nutrition ?? 0), 0);
-  for (const { carry } of g.b.otters) if (carry) sum += carry.amount * (g.cfg.day.items[carry.item]?.nutrition ?? 0);
+function nutritionAboard(g: Board, road: boolean): Record<string, number> {
+  const out: Record<string, number> = {};
+  const add = (item: string, n: number): void => void (out[item] = (out[item] ?? 0) + n * (g.cfg.day.items[item]?.nutrition ?? 0));
+  const all = (goods: Goods | undefined): void => kindsIn(g.cfg, goods).forEach((item) => add(item, amountOf(goods, item)));
+  for (const { carry } of g.b.otters) if (carry) add(carry.item, carry.amount);
   // What lies in a stove is a meal soon.
-  for (const o of g.b.objects) if (objectDef(g.cfg, o).device?.dishes && (!road || onTheRoad(g, placeTiles(g, { at: 'object', id: o.id })))) sum += worth(o.holds);
-  for (const key of Object.keys(g.b.stock)) if (!road || onTheRoad(g, [Number(key)])) sum += worth(g.b.stock[key]);
-  return sum;
+  for (const o of g.b.objects) if (objectDef(g.cfg, o).device?.dishes && (!road || onTheRoad(g, placeTiles(g, { at: 'object', id: o.id })))) all(o.holds);
+  for (const key of Object.keys(g.b.stock)) if (!road || onTheRoad(g, [Number(key)])) all(g.b.stock[key]);
+  return out;
+}
+
+/**
+ * Days for which everybody has something that it eats by its food switch [ops 2026-12-25]: a luxury meal feeds nobody who
+ * leaves it alone. However the food is shared out, some of the switches together have only what one of them takes, so the
+ * scarcest group of them decides.
+ */
+function lastsFor(g: Board, food: Record<string, number>): number {
+  const { diets, food: need } = g.cfg.day;
+  const chosen = [...new Set(g.b.otters.map((o) => o.diet))];
+  let least = Infinity;
+  for (let group = 1; group < 1 << chosen.length; group++) {
+    const mine = chosen.filter((_, i) => group & (1 << i));
+    const eaten = new Set(mine.flatMap((diet) => [...diets[diet].eats, ...diets[diet].fallback]));
+    const there = Object.keys(food).reduce((sum, item) => sum + (eaten.has(item) ? (food[item] ?? 0) : 0), 0);
+    least = Math.min(least, there / (g.b.otters.filter((o) => mine.includes(o.diet)).length * need.perDay));
+  }
+  return least;
 }
 
 /** Days the food aboard lasts. On the road only what is within reach counts, as in the reading for the dark (`road`). */
 export function foodDays(g: Board, road = g.b.travel.phase === 'moving'): number {
-  return nutritionAboard(g, road) / (g.b.otters.length * g.cfg.day.food.perDay);
+  return lastsFor(g, nutritionAboard(g, road));
 }
 
 /** Days until the light comes back, and how many days of food are missing for them (0 or less = it lasts). Crops that ripen in time count. */
@@ -303,14 +322,14 @@ export function foodGap(g: Board, sky: Sky): { days: number; missing: number } {
   const { cfg } = g;
   const hour = hourTicks(g.config);
   const hours = sky.dark ? sky.toLight / hour : sky.toDark / hour + cfg.era.darkDays * cfg.time.hoursPerDay;
-  let food = nutritionAboard(g, true);
+  const food = nutritionAboard(g, true);
   const { lit } = homePower(g);
   for (const [key, crop] of Object.entries(g.b.crops)) {
     const def = cfg.day.crops[crop.def];
-    if (def && crop.sown && (def.draw === 0 || lit.has(Number(key))) && onTheRoad(g, [Number(key)]) && def.hours - crop.grown <= hours) food += def.yield * (cfg.day.items[def.item]?.nutrition ?? 0);
+    if (def && crop.sown && (def.draw === 0 || lit.has(Number(key))) && onTheRoad(g, [Number(key)]) && def.hours - crop.grown <= hours) food[def.item] = (food[def.item] ?? 0) + def.yield * (cfg.day.items[def.item]?.nutrition ?? 0);
   }
   const days = hours / cfg.time.hoursPerDay;
-  return { days, missing: days - food / (g.b.otters.length * cfg.day.food.perDay) };
+  return { days, missing: days - lastsFor(g, food) };
 }
 
 /** The two words about food: less than a day of it, and not enough until the light. */

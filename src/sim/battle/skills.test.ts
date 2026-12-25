@@ -44,7 +44,7 @@ describe('the start', () => {
   it('each otter is good at one thing and fair at a second, and its marks follow from that', () => {
     const { otters } = bench(1, REAL).b;
     const name = (o: Otter): object => Object.fromEntries(SKILLS.filter((s) => o.skills[s].level !== S.rest).map((s) => [s, o.skills[s].level]));
-    expect(otters.map(name)).toEqual([{ mining: 5, construction: 3 }, { crafting: 5, research: 3 }, { cooking: 5, farming: 3 }]);
+    expect(otters.map(name)).toEqual([{ mining: 5, construction: 3 }, { crafting: 5, research: 3, construction: 2 }, { cooking: 5, farming: 3, construction: 2 }]);
     const marks = bench(1, { ...REAL, start: HOUSE }).b.otters.map((o) => Object.fromEntries(COLUMNS.filter((c) => c !== 'research' || o.marks.mining !== 'first').map((c) => [c, o.marks[c]])));
     expect(marks[0]).toMatchObject({ mining: 'first', construction: 'normal', hauling: 'normal', crafting: 'helping', care: 'helping' });
     expect(marks[1]).toMatchObject({ crafting: 'first', research: 'normal', hauling: 'normal', construction: 'helping' });

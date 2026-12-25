@@ -59,10 +59,11 @@ export const skillNumbers: SkillsConfig = {
   care: { carry: 150, feed: 100, perLevel: 0.03 }, // per level [design; Claude, for testing: whose level]
   shooting: { zero: 5, perLevel: 0.02 },
   columns: { care: 'medicine', cooking: 'cooking', construction: 'construction', growing: 'farming', mining: 'mining', crafting: 'crafting', hauling: '', research: 'research' },
+  // Nobody starts below 2 in construction, or the first day takes far longer [ops 2026-12-25, for testing].
   crew: [
     { mining: 5, construction: 3 },
-    { crafting: 5, research: 3 },
-    { cooking: 5, farming: 3 },
+    { crafting: 5, research: 3, construction: 2 },
+    { cooking: 5, farming: 3, construction: 2 },
   ],
   rest: 1,
   marks: { main: 'first', second: 'normal', fixed: { hauling: 'normal' }, rest: 'helping', instead: { column: 'construction', mark: 'normal' } },

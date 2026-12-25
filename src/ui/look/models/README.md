@@ -50,7 +50,6 @@ These shapes are installed, but the rules here do not know the things yet. As so
 drawn; what else each of them needs:
 
 - Whatever breaks: stage 5 instead of 0 in the call of `shape` in `World.furniture`; every shape here has its wreck.
-- `hospital` (1x2): `bed: true` in the config, as every bed, so that the patient lies in it and under the blanket.
 - `lever` (1x1, follows `leverDown` by itself): nothing.
 - `piece` (a turret or a mortar as goods): items with the ids `turret` and `mortar`, and a device with a `plate` that makes them.
 - `fiberwood`: its entry in `DayConfig.crops`; `World.crops` draws every crop there is, withered and unlit as well.

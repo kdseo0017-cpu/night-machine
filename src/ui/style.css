@@ -382,7 +382,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .skill .bar u { background: #9fb8c6; }
 .skill .bar .way { background: #55707f; }
 /* All eight fit into a low window. */
-@media (max-height: 620px) { .skill { height: 22px; } }
+@media (max-height: 780px) { .skills { gap: 0; } .skill { height: 21px; } }
 /* From here on this otter does not get. */
 .skill .bar s { right: 0; background: #1b2228; border-left: 2px solid #d8a13a; z-index: 1; }
 
@@ -456,14 +456,16 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 #tip .list td { padding: 1px 0; border: 0; white-space: normal; }
 #tip .list { margin: 3px 0; }
 
-.projects { display: grid; gap: 4px; }
+/* One line for each project, so that all of them fit into a low window. */
+.projects { display: grid; gap: 2px; }
 .project { display: grid; grid-template-columns: 1fr 26px; gap: 4px; }
-#info .project button { padding: 4px 6px; }
-#info .project button:first-child { display: grid; grid-template-columns: 26px 1fr auto; gap: 2px 7px; align-items: center; text-align: left; opacity: 1; }
+#info .project button { position: relative; padding: 1px 6px; min-height: 27px; }
+#info .project button:first-child { display: grid; grid-template-columns: 46px 1fr auto; gap: 0 7px; align-items: center; text-align: left; opacity: 1; }
 #info .project button:only-child { grid-column: 1 / -1; }
-.project img { width: 24px; height: 24px; display: block; }
+.project .opens { display: flex; gap: 2px; padding: 0; }
+.project img { width: 22px; height: 22px; display: block; }
 .project em { font-style: normal; font-variant-numeric: tabular-nums; }
-.project i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: #0c0f12; overflow: hidden; }
+.project i { position: absolute; left: 6px; right: 6px; bottom: 1px; height: 3px; border-radius: 2px; overflow: hidden; }
 .project u { display: block; height: 100%; background: var(--green); }
 .project.found, .project.shut { opacity: 0.55; }
 

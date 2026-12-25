@@ -746,7 +746,7 @@ for (const language of ['Korean', 'English']) {
     await show();
     for (const [amount, noLimit] of [[0, false], [150, false], [1000, false], [10, true]]) {
       for (const item of Object.keys(asBefore)) await debug({ type: 'target.set', item, amount: Math.min(amount, item === 'steel' ? 1000 : 50), noLimit });
-      await debug({ type: 'crop.limit', amount: Math.min(200, amount) });
+      await debug({ type: 'crop.limit', def: 'mushroom', amount: Math.min(200, amount) });
       await wait(150);
       await panelWhole(`${where}, target ${noLimit ? 'without limit' : amount}, in ${language}`);
       if (amount === 150) await shot(`31-target-${where}-${language}`);
@@ -757,8 +757,8 @@ for (const language of ['Korean', 'English']) {
   await press('#options');
 }
 for (const [item, { amount, noLimit }] of Object.entries(asBefore)) await debug({ type: 'target.set', item, amount, noLimit });
-await debug({ type: 'crop.limit', amount: -1 });
-expect((await page.locator('#foods svg').count()) === 4 && (await page.locator('#crew .mood svg').count()) === 3, 'food and mood carry signs that need no explanation');
+await debug({ type: 'crop.limit', def: 'mushroom', amount: -1 });
+expect((await page.locator('#foods .good:not([hidden]) svg').count()) === 4 && (await page.locator('#crew .mood svg').count()) === 3, 'food and mood carry signs that need no explanation');
 await page.keyboard.press('Escape');
 await press('#pause');
 
@@ -970,6 +970,9 @@ expect(!(await page.isVisible('#info')), 'a right click beside the machine close
 await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
 await wait(150);
 const stove = await find('stove');
+// A stove cooks nothing until it is asked to.
+await debug({ type: 'target.set', item: 'simpleMeal', amount: 50, noLimit: false });
+await wait(150);
 await press('#crew .card >> nth=1');
 await clickTile(stove.x, stove.y);
 await wait(150);

@@ -4,7 +4,7 @@ import { battleConfig, COLUMNS, type BattleConfig, type StartDef } from '../../c
 import { readBattle, type Battle } from './battle';
 import { roomAt } from './derive';
 import { deviceStatus, nextPiece } from './devices';
-import { chooseFood, mealDue } from './food';
+import { chooseFood, foodDays, mealDue } from './food';
 import { inside } from './goods';
 import { remember } from './needs';
 import { bench, eventsOf, give, have, HOUSE, objectOf, putBuilding, setAll, setCrop, type Bench } from './testHelpers';
@@ -153,6 +153,24 @@ describe('eating it', () => {
     remember(board(t), q!, 'luxuryMeal');
     remember(board(t), q!, 'fineMeal');
     expect(kept(q)).toEqual(['luxuryMeal']);
+  });
+
+  it('counts as food only for those who eat it', () => {
+    const t = table({ luxuryMeal: 6, simpleMeal: 3 });
+    const [a] = t.b.otters;
+    const per = D.food.perDay;
+    const [luxury, simple] = [6 * D.items.luxuryMeal!.nutrition, 3 * D.items.simpleMeal!.nutrition];
+    expect(foodDays(board(t))).toBeCloseTo(simple / (3 * per), 9);
+    // One takes them: the simple ones are left to the two others.
+    a!.diet = 'luxury';
+    expect(foodDays(board(t))).toBeCloseTo(Math.min(simple / (2 * per), (luxury + simple) / (3 * per)), 9);
+    for (const o of t.b.otters) o.diet = 'luxury';
+    expect(foodDays(board(t))).toBeCloseTo((luxury + simple) / (3 * per), 9);
+    // Nothing else aboard: the crew is told, and the sign says that there is none.
+    const bare = bench(1, { start: { ...HOUSE, hour: B.time.workFrom, crops: [], targets: {}, goods: { luxuryMeal: 12 } } });
+    setAll(bare, { hunger: 100, rest: 100 });
+    bare.run(HOUR);
+    expect([foodDays(board(bare)), bare.b.foodTold.crisis]).toEqual([0, true]);
   });
 
   it('nobody else touches one, even when nothing else is left', () => {
