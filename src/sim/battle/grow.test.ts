@@ -4,7 +4,7 @@ import { battleConfig, COLUMNS } from '../../config';
 import { readBattle, type Board } from './battle';
 import { roomAt } from './derive';
 import { demolishGives } from './jobs';
-import { BARE, bench, have, HOUSE, NO_RACKS, objectOf, putBuilding, putObject, setAll, type Bench } from './testHelpers';
+import { BARE, bench, have, HOUSE, NO_RACKS, objectOf, putBuilding, putObject, setAll, setCrop, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
@@ -100,7 +100,8 @@ describe('the research room', () => {
     b.sim.dropDerived(b.world);
     expect(use(b)).toBe('bedroom');
     const c = walled();
-    c.step({ type: 'crop.mark', tiles: [c.at(2, 6)], def: 'mushroom' });
+    setCrop(c, c.at(2, 6), 'mushroom');
+    c.step();
     expect(use(c)).toBe('');
   });
 

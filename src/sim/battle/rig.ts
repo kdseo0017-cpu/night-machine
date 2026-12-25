@@ -1,26 +1,35 @@
 /**
  * The rig that pumps shale: a derrick on the outside of the hull [director 2026-12-23]. It takes no tile and needs no
- * otter; what it brings up goes into the fuel tanks by itself. How it runs is in ./devices.ts, like every device.
+ * otter; what it brings up goes into the fuel tanks by itself. How it runs is in ./devices.ts, like every device. Each
+ * module has room for one [director]: which one it belongs to follows from the tile of the hull it hangs on.
  */
 import type { TileIndex } from '../map/types';
 import type { Board } from './battle';
-import { FOUR, objectDef, onDeck } from './derive';
+import { FOUR, boxOf, enclosedBy, modulesOf, objectDef, onDeck, type Modules } from './derive';
 import { richAt } from './terrain';
-import type { DeckObject } from './types';
+import type { DeckObject, Job } from './types';
 
 type Side = readonly [number, number];
 
+function outwardIn(b: Modules, width: number, tile: TileIndex): Side | null {
+  const out = FOUR.filter(([dx, dy]) => !onDeck(b, width, tile + dy * width + dx));
+  return out.length === 1 ? (out[0] as Side) : null;
+}
+
 /** The way out from a tile of the hull that is no corner, or null. */
 export function outward(g: Board, tile: TileIndex): Side | null {
-  const { width } = g.d;
-  const out = FOUR.filter(([dx, dy]) => !onDeck(g.b, width, tile + dy * width + dx));
-  return out.length === 1 ? (out[0] as Side) : null;
+  return outwardIn(g.b, g.d.width, tile);
+}
+
+/** The tile of the ground before a tile of the hull; without an outer side the tile itself. */
+export function beforeHull(g: Board, tile: TileIndex): TileIndex {
+  const [dx, dy] = outward(g, tile) ?? [0, 0];
+  return tile + dy * g.d.width + dx;
 }
 
 /** The tile outside before which something hangs on the hull: there it is seen, and clicked. */
 export function hangsAt(g: Board, o: DeckObject): TileIndex {
-  const [dx, dy] = outward(g, o.tile) ?? [0, 0];
-  return o.tile + dy * g.d.width + dx;
+  return beforeHull(g, o.tile);
 }
 
 /** What hangs before the hull on this tile, if anything. */
@@ -33,29 +42,81 @@ export function hungOn(g: Board): { o: DeckObject; side: Side }[] {
   return g.b.objects.filter((o) => objectDef(g.cfg, o).onHull).map((o) => ({ o, side: outward(g, o.tile) ?? [1, 0] }));
 }
 
-/** After a module was joined: what now hangs between two modules goes to the outer wall beyond, on the same side. */
-export function hangAgain(g: Board, hung: readonly { o: DeckObject; side: Side }[]): void {
+/** Is this the work on something that hangs on the hull? */
+export function isHung(g: Board, j: Job): boolean {
+  return j.layer === 'object' && g.cfg.objects[j.def]?.onHull === true;
+}
+
+/** The tiles of the hull where something hangs, or is planned to; `except` = without this plan. */
+function hullTaken(g: Board, except?: Job): TileIndex[] {
+  return [...hungOn(g).map(({ o }) => o.tile), ...g.b.jobs.filter((j) => j !== except && j.kind === 'build' && isHung(g, j)).map((j) => j.tile)];
+}
+
+/** Does something hang on this tile of the hull, or is it planned to? */
+export function hangsOn(g: Board, tile: TileIndex): boolean {
+  return hullTaken(g).includes(tile);
+}
+
+/** The place of the module a tile belongs to in `modulesOf`, or -1. */
+function moduleAt(b: Modules, width: number, tile: TileIndex): number {
+  const x = tile % width;
+  const y = Math.floor(tile / width);
+  return modulesOf(b).findIndex((m) => x >= m.x && y >= m.y && x < m.x + b.deck.size && y < m.y + b.deck.size);
+}
+
+/** Is there a door on this tile, standing, fallen or planned? */
+function doorAt(g: Board, tile: TileIndex): boolean {
+  const { buildings } = g.config;
+  return buildings[g.map.base[String(tile)]?.def ?? '']?.blocksMove === false || g.b.jobs.some((j) => j.kind === 'build' && j.layer === 'base' && j.tile === tile && buildings[j.def]?.blocksMove === false);
+}
+
+/** Why nothing can hang on this tile of the hull, or null. `except` = the plan that asks for itself. */
+export function hangProblem(g: Board, tile: TileIndex, except?: Job): string | null {
   const { b, d } = g;
-  const { width } = d;
-  const inner = (t: TileIndex): boolean => FOUR.every(([dx, dy]) => onDeck(b, width, t + dy * width + dx));
-  for (const { o, side: [dx, dy] } of hung) {
-    if (outward(g, o.tile)) continue;
-    // Straight on to the end of the deck.
-    let tile = o.tile;
-    while (onDeck(b, width, tile + dy * width + dx)) tile += dy * width + dx;
-    // A corner has no floor behind it: along the wall to the nearest place that has.
-    const along = dx === 0 ? 1 : width;
-    const fits = (t: TileIndex): boolean => {
-      const side = onDeck(b, width, t) ? outward(g, t) : null;
-      return side !== null && side[0] === dx && side[1] === dy && inner(t - dy * width - dx);
-    };
-    for (let k = 0; k < b.deck.size; k++) {
-      const found = [tile + k * along, tile - k * along].find(fits);
-      if (found === undefined) continue;
-      o.tile = found;
-      break;
-    }
-  }
+  if (d.deck[tile] !== 1 || !outward(g, tile) || d.enclosed[beforeHull(g, tile)] === 1) return 'noOuterSide';
+  const taken = hullTaken(g, except);
+  if (taken.some((t) => moduleAt(b, d.width, t) === moduleAt(b, d.width, tile))) return 'onePerModule';
+  // In the inner corner of an L two tiles of the hull have the same ground before them.
+  return doorAt(g, tile) || taken.some((t) => beforeHull(g, t) === beforeHull(g, tile)) ? 'occupied' : null;
+}
+
+/**
+ * Where everything goes that would hang between two modules, or into ground that is closed in, with a module joined at
+ * `tile`: straight on to the outer wall beyond. If nothing can hang there, to the nearest place of the new module that is
+ * free; if that has one already, to the nearest place of any module. `door` = the tile of the new module that gets a door,
+ * or -1.
+ */
+export function hangAgain(g: Board, tile: TileIndex, door: TileIndex): { o: DeckObject; tile: TileIndex }[] {
+  const { width } = g.d;
+  const then: Modules = { deck: g.b.deck, joined: [...g.b.joined, { x: tile % width, y: Math.floor(tile / width), closed: false }] };
+  const closed = new Set(enclosedBy(then, width));
+  const before = (t: TileIndex): TileIndex | null => {
+    const side = outwardIn(then, width, t);
+    const ground = side && t + side[1] * width + side[0];
+    return ground === null || closed.has(ground) ? null : ground;
+  };
+  const hung = hungOn(g);
+  const moving = hung.filter(({ o }) => before(o.tile) === null);
+  if (moving.length === 0) return [];
+  const taken = hung.filter((x) => !moving.includes(x)).map(({ o }) => o.tile);
+  const fits = (t: TileIndex): boolean => {
+    const ground = onDeck(then, width, t) ? before(t) : null;
+    return ground !== null && t !== door && !doorAt(g, t) && !taken.some((x) => moduleAt(then, width, x) === moduleAt(then, width, t) || before(x) === ground);
+  };
+  const box = boxOf(then);
+  const deck = Array.from({ length: box.w * box.h }, (_, i) => (box.y + Math.floor(i / box.w)) * width + box.x + (i % box.w)).filter((t) => onDeck(then, width, t));
+  const nearest = (to: TileIndex, among: readonly TileIndex[]): TileIndex | undefined => {
+    const far = (t: TileIndex): number => ((t % width) - (to % width)) ** 2 + (Math.floor(t / width) - Math.floor(to / width)) ** 2;
+    return among.filter(fits).sort((p, q) => far(p) - far(q) || p - q)[0];
+  };
+  const last = modulesOf(then).length - 1;
+  return moving.map(({ o, side: [dx, dy] }) => {
+    let straight = o.tile;
+    for (let t = straight + dy * width + dx; onDeck(then, width, t) || closed.has(t); t += dy * width + dx) straight = t;
+    const to = fits(straight) ? straight : (nearest(straight, deck.filter((t) => moduleAt(then, width, t) === last)) ?? nearest(o.tile, deck) ?? o.tile);
+    taken.push(to);
+    return { o, tile: to };
+  });
 }
 
 /**

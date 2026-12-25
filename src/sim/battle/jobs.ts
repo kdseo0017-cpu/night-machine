@@ -13,8 +13,9 @@ import { takesWork } from './calendar';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, awaited, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, recipeOf, spread, supplied, type Pile } from './goods';
 import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
-import { joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
+import { enclosedWith, joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
+import { hangProblem, isHung } from './rig';
 import { wake } from './needs';
 import { raiseTier } from './tier';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
@@ -368,6 +369,8 @@ export function jobShut(g: Board, j: Job): 'raid' | 'baseWrecked' | 'notAnchored
   // Turrets move between raids only [director].
   if (b.raid && (j.layer === 'deck' || lies(g, j) === 'open' || replaces(g, j) || (j.layer === 'mount' && j.kind === 'move'))) return 'raid';
   if (j.layer === 'deck') return b.travel.phase !== 'anchored' ? 'notAnchored' : rockNear(g, j.tile) ? 'rock' : null;
+  // It stands on the ground before the hull.
+  if (isHung(g, j) && b.travel.phase !== 'anchored') return 'notAnchored';
   // A turret goes up only on a standing wall.
   if (j.layer === 'mount' && j.kind !== 'demolish' && map.base[String(j.tile)]?.wrecked !== false) return 'baseWrecked';
   return j.layer === 'object' && objectInUse(g, j) ? (b.raid ? 'raid' : 'inUse') : null;
@@ -433,7 +436,7 @@ function displaced(g: Board, j: Job): Pile {
   if (j.kind === 'demolish') {
     const wrecked = (j.layer === 'mount' ? g.map.mount : g.map.base)[String(j.tile)]?.wrecked === true;
     back(refund(g, j.def, j.layer !== 'object' && wrecked));
-    const o = j.layer === 'object' ? g.d.objects.get(g.d.objectOn[j.tile] as number) : undefined;
+    const o = j.layer === 'object' ? g.b.objects.find((x) => x.tile === j.tile && x.def === j.def) : undefined;
     if (o) back(o.holds, o.fresh);
     if (o && objectDef(g.cfg, o).rackVolume > 0) lying(j.tile);
   } else if (j.kind !== 'repair' && j.layer === 'mount') {
@@ -479,7 +482,12 @@ function refund(g: Board, def: string, wrecked: boolean): Goods {
 function clear(g: Battle, j: Job): boolean {
   const tiles = jobTiles(g, j);
   // Nobody outside is built over by a new module, or left without a way in.
-  if (j.layer === 'deck') return !g.b.otters.some((o) => tiles.some((t) => touches(g, o, t))) && (outsiders(g).length === 0 || wayOutWith(g, j.tile, moduleDoor(g, j.tile)));
+  if (j.layer === 'deck') {
+    // Nor closed in by it on ground from which there is no way.
+    const lost = enclosedWith(g, j.tile);
+    if ([...g.b.otters, ...g.b.monsters].some((who) => lost.some((t) => touches(g, who, t)))) return false;
+    return !g.b.otters.some((o) => tiles.some((t) => touches(g, o, t))) && (outsiders(g).length === 0 || wayOutWith(g, j.tile, moduleDoor(g, j.tile)));
+  }
   if (!jobCloses(g, j)) return true;
   if (g.b.monsters.some((m) => tiles.some((t) => touches(g, m, t))) || shutsIn(g, j)) return false;
   const inWay = g.b.otters.filter((o) => tiles.some((t) => touches(g, o, t)));
@@ -560,6 +568,8 @@ function complete(g: Battle, j: Job): Pile {
   }
   if (j.layer === 'deck') {
     joinModule(g, j.tile);
+    // Plans for the hull that now have no place there are off.
+    for (const x of b.jobs.filter((y) => y.kind === 'build' && isHung(g, y))) if (hangProblem(g, x.tile, x)) cancel(g, x);
     // Closed at once, unless a wall of the older part lies in rubble: that is no news of its own.
     shutModules(g, true);
   } else if (j.layer === 'object') changeObjects(g, j);
@@ -592,6 +602,15 @@ function complete(g: Battle, j: Job): Pile {
   return pile;
 }
 
+/** An object goes to another place: whoever worked at it, or was on the way to it, looks for it again. */
+export function lookAgain(g: Battle, o: DeckObject): void {
+  for (const x of g.b.otters) {
+    const picks = x.haul && [...x.haul.picks.map((p) => p.from), x.haul.to];
+    if (x.device === o.id || picks?.some((p) => p.at === 'object' && p.id === o.id)) leaveWork(g, x);
+    if (x.bed === o.id && !x.asleep && !x.down && !x.care) x.bed = -1;
+  }
+}
+
 /** The goods that lie around are off the tiles already (`displaced`). */
 function changeObjects(g: Battle, j: Job): void {
   const { b, cfg } = g;
@@ -610,12 +629,7 @@ function changeObjects(g: Battle, j: Job): void {
       if (Object.keys(cargo.goods).length > 0) b.stock[String(j.tile)] = cargo.goods;
       if (Object.keys(cargo.fresh).length > 0) b.fresh[String(j.tile)] = cargo.fresh;
     }
-    // Whoever worked at it, or was on the way to it, looks for it again.
-    for (const x of b.otters) {
-      const picks = x.haul && [...x.haul.picks.map((p) => p.from), x.haul.to];
-      if (x.device === o.id || picks?.some((p) => p.at === 'object' && p.id === o.id)) leaveWork(g, x);
-      if (x.bed === o.id && !x.asleep && !x.down && !x.care) x.bed = -1;
-    }
+    lookAgain(g, o);
     o.tile = j.tile;
     o.turned = j.turned;
   } else {
