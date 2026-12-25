@@ -1368,6 +1368,9 @@ expect(gives.endsWith('/ 900'), `the card of the generator shows what it gives n
 // Another module: preview, plan, deck.
 await page.keyboard.press('Escape');
 await tool('module');
+// In a narrow window that place lies outside the picture: the view goes there first.
+if ((await at(14, 4)).x > page.viewportSize().width) await page.evaluate(() => globalThis.nightMachine.look(24, 8, 4));
+await settled();
 const beside = await at(12, 4);
 await page.mouse.move(beside.x, beside.y, { steps: 5 });
 await wait(200);
