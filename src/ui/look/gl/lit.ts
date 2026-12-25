@@ -84,6 +84,8 @@ export const shared = {
    */
   uKeepDir: { value: new THREE.Vector3(0, 1, 0) },
   uKeepCol: { value: new THREE.Vector4() },
+  /** The share of the sun and the sky that the hull and what is on it still take: less while the lever is down. The ground outside keeps all of it. */
+  uShade: { value: 1 },
   /** The faint light on the edges of the guns: none by day. */
   uEdge: { value: new THREE.Vector3() },
   /** The monsters' stone: how much light it gives back; and the pale edge that tells it from the floor of a room. */
@@ -314,6 +316,8 @@ float nmOverWall() { return 1.0; }
 ${HULL_PARS}
 // 1 on the hull, 0 a quarter of a tile beside it
 float nmAboard() { return 1.0 - smoothstep( 0.02, 0.25, nmAway( vNmW.xz ) ); }
+uniform float uShade;
+float nmShade() { return uShade < 1.0 ? mix( 1.0, uShade, nmAboard() ) : 1.0; }
 #if NM_GAZE == 1
 uniform int uGazeN;
 uniform vec4 uGazeA[4];
@@ -397,6 +401,7 @@ const FRAG_LIGHT = /* glsl */ `
 {
   IncidentLight nmL;
   nmL.visible = true;
+  irradiance *= nmShade();
   {
     vec3 nmNw = inverseTransformDirection( geometryNormal, viewMatrix );
     vec2 nmUv = ( vNmW.xz + nmNw.xz * 0.3 - uMapRect.xy ) * uMapRect.zw;
@@ -496,7 +501,10 @@ function hook(chunk: string, mark: string): string {
   return chunk.replace(mark, `${mark}\n#if NM_RELIEF == 1\n\t\tif ( directLight.visible ) directLight.color *= nmReliefShade( inverseTransformDirection( directLight.direction, viewMatrix ) );\n#endif\n`);
 }
 const SPOT = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
-const LIGHTS = hook(hook(THREE.ShaderChunk.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );'), SPOT)
+const SUN = 'getDirectionalLightInfo( directionalLight, directLight );';
+const LIGHTS = hook(hook(THREE.ShaderChunk.lights_fragment_begin, SUN), SPOT)
+  // the sun is the only light of this kind
+  .replace(SUN, `${SUN}\n\t\tdirectLight.color *= nmShade();`)
   // the narrow ones are searchlights and headlights; the wide one is a blast
   .replace(SPOT, `${SPOT}\n\t\tif ( spotLight.coneCos > 0.5 ) directLight.color *= nmOverWall();`);
 

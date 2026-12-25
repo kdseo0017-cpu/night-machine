@@ -27,7 +27,7 @@ import { Stage } from './stage';
 import { Notes } from './notes';
 import { Saves, type SaveKind } from './saves';
 import { escape } from './bits';
-import { clockText } from './words';
+import { clockText } from './timeWords';
 
 /** How far the mouse moves before a press becomes a drag, in pixels (docs/design/raids-screen.md, 1.12.2). */
 const DRAG = 8;
@@ -104,7 +104,11 @@ const hud = new Hud(
     drive: () => drive(),
     steer: (dx, dy) => session.send({ type: 'travel.steer', dx, dy }),
   },
-  () => sound.play('click'),
+  () => {
+    sound.play('click');
+    // The buttons carry what they send: with the next picture they must know of this press, or a second quick one repeats it.
+    looked = -Infinity;
+  },
 );
 const waySigns = new WaySigns(byId('hud'));
 const mouse = { x: 0, y: 0, over: false };

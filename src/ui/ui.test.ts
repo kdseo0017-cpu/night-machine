@@ -19,7 +19,9 @@ import type { DeckObject, Otter } from '../sim/battle/types';
 import type { FuelPlan } from '../sim/battle/era';
 import { Controls } from './controls';
 import { signsOf } from './signs';
-import { adviceText, graceText, otterHtml, panelHtml } from './words';
+import { otterHtml } from './otterCard';
+import { panelHtml } from './thingCard';
+import { adviceText, graceText } from './timeWords';
 import { EARLIER, parseRecord, parseSlot, Session, type SlotFile } from './session';
 import './testHouse';
 

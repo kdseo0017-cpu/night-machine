@@ -6,7 +6,8 @@ import { Controls } from './controls';
 import { setLang, t, type Lang } from './i18n';
 import { Session } from './session';
 import { signsOf } from './signs';
-import { otterHtml, tileHtml } from './words';
+import { otterHtml } from './otterCard';
+import { tileHtml } from './tileNote';
 import './testHouse';
 
 beforeAll(() => setLang('en'));

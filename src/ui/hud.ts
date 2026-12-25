@@ -29,7 +29,11 @@ import { known, lockText, researchHtml, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
 import { escape, loneBar, otterFace, swatch } from './bits';
-import { adviceText, clockText, doing, givesText, graceText, otterGizmos, otterHtml, raidHtml, raidResultHtml, spanText, thingCard, thingGizmos, tileHtml } from './words';
+import { doing, otterGizmos, otterHtml } from './otterCard';
+import { raidHtml, raidResultHtml } from './raidNotes';
+import { givesText, thingCard, thingGizmos } from './thingCard';
+import { tileHtml } from './tileNote';
+import { adviceText, clockText, graceText, spanText } from './timeWords';
 
 /**
  * Below this many pixels the panels take their small arrangement (`small` in style.css): the bar in two rows, everything

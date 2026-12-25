@@ -13,7 +13,8 @@ import { healthColor } from './looks';
 import { heartTile, Notes } from './notes';
 import { roomHtml } from './panels';
 import { parseSlot, Session } from './session';
-import { givesText, panelHtml, raidHtml, raidResultHtml } from './words';
+import { raidHtml, raidResultHtml } from './raidNotes';
+import { givesText, panelHtml } from './thingCard';
 import './testHouse';
 
 const B = battleConfig.battle;

@@ -45,6 +45,7 @@ describe('a base out of a record', () => {
       '', 'day', 'night', 'normal', 'sparing', 'luxury', 'overwork', 'cure',
       'count', 'stock', 'endless',
       'build', 'demolish', 'move', 'mountMove', 'crop', 'module', 'upgrade',
+      'count', 'stock', 'endless',
     ]);
     const words: string[] = [];
     const look = (x: unknown): void => {
