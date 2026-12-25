@@ -68,6 +68,8 @@ function orders(s: Session): { give: () => GameCommand; shows: () => boolean }[]
     { give: () => ({ type: 'job.cancel', job: b.jobs.find((j) => j.tile === inner)!.id }), shows: () => !job((j) => j.tile === inner) },
     { give: () => ({ type: 'order.undo' }), shows: () => job((j) => j.tile === inner && j.def === 'door') },
     { give: () => ({ type: 'job.cancel', job: b.jobs.find((j) => j.tile === inner)!.id }), shows: () => !job((j) => j.tile === inner) },
+    { give: () => ({ type: 'build.place', def: 'boundWall', tile: inner, turned: false }), shows: () => job((j) => j.tile === inner && j.def === 'boundWall') },
+    { give: () => ({ type: 'job.cancel', job: b.jobs.find((j) => j.tile === inner)!.id }), shows: () => !job((j) => j.tile === inner) },
     { give: () => ({ type: 'demolish.order', tile: bed }), shows: () => job((j) => j.tile === bed && j.kind === 'demolish') },
     { give: () => ({ type: 'order.undo' }), shows: () => !job((j) => j.tile === bed) },
     { give: () => ({ type: 'object.move', object: b.objects.find((x) => x.tile === bed)!.id, tile: spare!, turned: false }), shows: () => job((j) => j.tile === spare) },

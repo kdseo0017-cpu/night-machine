@@ -7,7 +7,7 @@ import { undoable } from '../sim/battle/commands';
 import { awaitsFuel } from '../sim/battle/travel';
 import { cropDraw } from '../sim/battle/crops';
 import { fuelNobody, fuelRate, full, hasFuel, heldFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
-import { materials, shortFor, total } from '../sim/battle/goods';
+import { materials, total } from '../sim/battle/goods';
 import { capReason, moduleCap, outputOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
@@ -751,10 +751,6 @@ export class Hud {
   }
 
   // ---- work between raids
-
-  private poor(board: Board, cost: Goods): boolean {
-    return shortFor(board, cost).length > 0;
-  }
 
   /** In a low window the cards lie over the machine: they step aside while one of their things is in hand. */
   private get shelfAside(): boolean {
