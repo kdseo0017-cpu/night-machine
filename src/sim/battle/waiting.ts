@@ -7,6 +7,7 @@ import type { TileIndex } from '../map/types';
 import type { Board } from './battle';
 import { footprint, objectDef } from './derive';
 import { jobTiles } from './placement';
+import { isRaise } from './raise';
 import { isHung } from './rig';
 import type { Job } from './types';
 
@@ -43,7 +44,7 @@ export function raisedAnyway(g: Board, tile: TileIndex): boolean {
 export function wallToCome(g: Board, tile: TileIndex): Need | null | undefined {
   const carries = (def: string | undefined): boolean => def !== undefined && g.config.buildings[def]?.mountable === true;
   const base = g.map.base[String(tile)];
-  // To come: a wall that stands and is being raised to a better one carries a turret already.
+  // A wall that is being raised to a better one stands meanwhile, and carries a turret already.
   if (base && !base.wrecked) return carries(base.def) ? null : undefined;
   const plan = g.b.jobs.find((j) => j.layer === 'base' && j.tile === tile && j.kind !== 'demolish');
   if (plan) return carries(plan.def) ? { job: plan, later: false } : undefined;
@@ -52,7 +53,8 @@ export function wallToCome(g: Board, tile: TileIndex): Need | null | undefined {
 
 /** All that is not yet as a plan needs it. */
 function needsOf(g: Board, j: Job): Need[] {
-  if ((j.kind !== 'build' && j.kind !== 'move') || j.layer === 'deck' || isHung(g, j)) return [];
+  // What is raised in place has its place.
+  if ((j.kind !== 'build' && j.kind !== 'move') || j.layer === 'deck' || isHung(g, j) || isRaise(g.map, j)) return [];
   const { map, b, d } = g;
   const out: Need[] = [];
   const until = (job: Job | null): void => {
@@ -77,8 +79,8 @@ function needsOf(g: Board, j: Job): Need[] {
     const base = map.base[String(t)];
     if (!base) continue;
     const cleared = goes(g, 'base', t);
-    // Rubble that nobody else clears is a part of the plan's own work, though not of a rack for a crop; and a door takes
-    // the place of a wall that stands.
+    // Rubble that nobody else clears is a part of the plan's own work, though not of a rack for a crop; and a wall
+    // that stands is raised in place.
     if (cleared || j.layer === 'crop' || (!base.wrecked && j.layer !== 'base')) until(cleared);
   }
   return out;

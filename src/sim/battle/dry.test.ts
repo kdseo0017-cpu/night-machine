@@ -5,8 +5,8 @@ import { loadWorld, saveWorld } from '../../core/serialize';
 import { readBattle, type Board } from './battle';
 import { deviceStatus, paceHere } from './devices';
 import { groundBefore, onField, overField } from './rig';
-import { fieldKey, fieldShare, fieldsOnMap, leftInField, richAt } from './terrain';
-import { BARE, bench, HOUSE, objectOf, type Bench } from './testHelpers';
+import { fieldKey, fieldShare, fieldsOnMap, inField, leftInField, nearestField, richAt } from './terrain';
+import { BARE, bench, HOUSE, objectOf, putObject, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
 const HOUR = B.time.hourSeconds * battleConfig.tickRate;
@@ -31,7 +31,46 @@ function drain(t: Bench, key: string, n: number): void {
   t.b.land.pumped[key] = n;
   t.b.made.shale = (t.b.made.shale ?? 0) + n;
   t.b.used.shale = (t.b.used.shale ?? 0) + n;
+  t.b.dug.shale = (t.b.dug.shale ?? 0) + n;
 }
+
+describe('the nearest field', () => {
+  const nearest = (t: Bench): ReturnType<typeof nearestField> => nearestField(B, board(t).d.seed, t.b, board(t).d.box);
+  const mid = (f: ReturnType<typeof nearestField>): [number, number] => [Math.floor(f!.midX / 2), Math.floor(f!.midY / 2)];
+
+  it('is the one the machine stands on, and the next one once that is dry', () => {
+    const { t, key } = onIt();
+    expect(fieldKey(B, ...mid(nearest(t)))).toBe(key);
+    drain(t, key, HOLDS - 1);
+    expect(fieldKey(B, ...mid(nearest(t)))).toBe(key);
+    drain(t, key, HOLDS);
+    const next = nearest(t);
+    expect(fieldKey(B, ...mid(next))).not.toBe(key);
+    expect(richAt(B, board(t).d.seed, t.b, ...mid(next))).toBe(true);
+  });
+
+  it('is really the nearest of all around, wherever the machine is', () => {
+    const { t } = onIt();
+    const { square } = B.land.fields;
+    for (const [x, y] of [[0, 0], [37, 61], [-444, 90], [1234, -777]] as const) {
+      Object.assign(t.b.travel, { x, y });
+      const { box, seed } = board(t).d;
+      /** Tiles from the hull to the nearest tile of a field, looked for one by one. */
+      const gap = (gx: number, gy: number): number => Math.hypot(Math.max(0, box.x + x - gx - 1, gx - box.x - x - box.w), Math.max(0, box.y + y - gy - 1, gy - box.y - y - box.h));
+      let least = Number.POSITIVE_INFINITY;
+      const all = fieldsOnMap(B, seed, t.b, 5 * square, 5 * square, { x: x + box.x - 2 * square, y: y + box.y - 2 * square });
+      const f = nearest(t)!;
+      let own = Number.POSITIVE_INFINITY;
+      for (const q of all) for (let gy = (q.midY - q.h + 1) / 2; gy <= (q.midY + q.h) / 2; gy++) for (let gx = (q.midX - q.w + 1) / 2; gx <= (q.midX + q.w) / 2; gx++) {
+        if (!inField(q, gx, gy)) continue;
+        least = Math.min(least, gap(gx, gy));
+        if (q.midX === f.midX && q.midY === f.midY) own = Math.min(own, gap(gx, gy));
+      }
+      // Its corners are round, the search takes it as an oblong: a tile or two.
+      expect(own - least).toBeLessThan(4);
+    }
+  });
+});
 
 describe('a field of shale', () => {
   it('holds what was decided, and a rig over it is six times as fast, pinned here and nowhere else', () => {
@@ -69,6 +108,44 @@ describe('a field of shale', () => {
     t.b.land.pumped[key] = HOLDS;
     t.step();
     expect(rig.progress).toBeGreaterThan(progress);
+  });
+
+  it('is shared by two rigs, gives exactly what it holds, and then both go on at the plain pace', () => {
+    const { t, key } = onIt();
+    const first = objectOf(t, 'rig');
+    // Both on the north side, one on the core and one on the module beside it, over the same field.
+    const { deck, joined, travel } = t.b;
+    if (joined.length === 0) joined.push({ x: deck.x - deck.size, y: deck.y, closed: false });
+    t.sim.dropDerived(t.world);
+    putObject(t, 'rig', -2, 0);
+    const second = t.b.objects.filter((o) => o.def === 'rig')[1]!;
+    const was = groundBefore(board(t), first);
+    first.tile = t.at(2, 0);
+    t.sim.dropDerived(t.world);
+    const at = groundBefore(board(t), first);
+    travel.x += was.x - at.x;
+    travel.y += was.y - at.y;
+    t.sim.dropDerived(t.world);
+    expect([first, second].map((o) => overField(board(t), o))).toEqual([true, true]);
+    drain(t, key, HOLDS - 5);
+    const from = t.b.dug.shale!;
+    t.until(() => t.b.land.pumped[key] === HOLDS, 2 * HOUR);
+    expect(t.b.dug.shale! - from).toBe(5);
+    expect([first, second].map((o) => paceHere(board(t), RIG, 'shale', o))).toEqual([RIG.perHour, RIG.perHour]);
+    t.run(3 * HOUR);
+    expect(t.b.land.pumped[key]).toBe(HOLDS);
+    expect(t.b.dug.shale! - from - 5).toBeLessThanOrEqual(6 * RIG.perHour + 2);
+  });
+
+  it('keeps its last piece while the rig is switched off', () => {
+    const { t, key } = onIt();
+    const rig = objectOf(t, 'rig');
+    drain(t, key, HOLDS - 1);
+    t.step({ type: 'device.power', object: rig.id, on: false });
+    t.run(HOUR);
+    expect([t.b.land.pumped[key], overField(board(t), rig)]).toEqual([HOLDS - 1, true]);
+    t.step({ type: 'device.power', object: rig.id, on: true });
+    t.until(() => t.b.land.pumped[key] === HOLDS, HOUR);
   });
 
   it('stays dry when the machine leaves and comes back, and in a saved game', () => {

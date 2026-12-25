@@ -160,7 +160,10 @@ Built from the order for build 3, stage 2, and the director's decisions up to ad
 - **B3-G19 Ground that modules close in** (four around a hole, like a pinwheel or a C) belongs to nobody: monsters do not aim for it, no rig hangs into it, nobody is sent there or digs there, and the last module waits until nobody stands there. Goods left on it are found again once the machine has moved on.
 - **B3-G21 A rig pushed out onto a new module** may be out of the otters' reach until the player opens a wall between the two, so an order to take it down can wait. It pumps all the same.
 - **B3-G22 A door may not go into the wall behind a rig**, and a rig comes down only while the machine is anchored and no raid is on, as it is built.
+- **B3-G23 The last wall around a module beside the open deck.** A wall that would cut the deck in two is refused. A door in the hull now counts as a way there, so a module that lies between a closed part and the open deck can be walled up when a door leads into it. Without one the last place takes a door, not a wall, and a fallen door that is the only way in cannot be replaced by a wall. Inside a closed part the old rule holds: two halves that are joined only over the open deck count as cut in two. Found by a bot whose fourth module stayed open for good. [Claude, for testing]
+- **B3-G24 The way to the next field [director, 2026-12-25, option (b), a trial].** While Drive is in hand a small shale sign with a tip stands at the edge of the screen, toward the nearest field that still holds something; no number, no text, no distance; none while that field is in view. Nearest = from the hull to the edge of the field. The sign stands where the line from the middle of the screen to the field meets the edge; where a panel lies there, at the nearest free place along the edge or on that line; a field that lies wholly under panels counts as not in view. Its size (30 pixels, 50 with the tip) and look. [Claude, for testing]
 - **B3-G20 Nobody has chosen the look of tier 2.** Until then the generator looks as it does at tier 1.
+- **B3-G25 Tier 2 comes a little early** [a proposal, nothing is changed]. The aim is days 11 to 13. The bot `grower`, 20 games (seeds 1 to 20) to day 15 for each length of the research: 48 hours, as it is now: day 9 in the middle of the games (8 to 12), done in 15 games; 72 hours: day 10 (9 to 13), 16 games; 96 hours: day 11 (11 to 14), 15 games. So 96 hours in `src/config/research.ts` is the smallest of these that meets the aim. Its price: by day 15 the third module stands in 1 game of 20, with 48 hours in 6. The bot heads straight for tier 2; whether a person takes longer has not been measured. The second calendar was not measured. Stays at 48 hours for now [ops, 2026-12-25]: it is measured again once stages 2, 3 and 4 are merged, with `node dist/tools/selfplay.mjs 20 grower 1 days=15 research.generator2.hours=48`, and the same with 72 and 96.
 
 ## Build 3, stage 1: materials and research (2026-12-24)
 
@@ -303,6 +306,30 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 **To ask:**
 - **Should research be worth it before the first dark era?** As it is, fuel is not what bases die of. Either the mortar gets cheaper or stronger for its price, or research is meant to pay only later.
 - **What is the crew to do in the dark?** Longer projects from stage 2 on; or more ore aboard; or a product that is always wanted.
+
+## Build 3, stage 3: defence (2026-12-25)
+
+Built from the order for build 3, stage 3: wall steps 2 and 3 with doors, the shockwave launcher, and a slower growth of
+raids. The numbers are in `src/config/walls.ts`, `src/config/shock.ts` and `raids.signal` in `src/config/battle.ts`.
+
+### Chosen by the director on trial (2026-12-25, all [for testing])
+- **B3-D1 How fast raids grow.** Aimed at, with neither luck nor the hidden adjustment (in brackets those with a shell), for a base that stays as it is: 14 on day 2, 21 (2) on day 6, 27 (3) on day 11, 33 (4) on day 15, 37 (5) on day 19, 42 (5) on day 24, 45 (6) on day 28. With tier 2 from day 12, a third module from day 14 and a fourth from day 19: 14, 21, 27, 36 (5), 48 (6), 59 (7), 68 (8). The numbers in the config were kept: they come to within one monster of every one of these, and `growth.test.ts` holds them there.
+- **B3-D2 Who may hold the second raid.** Any real preparation counts: who adds nothing falls; who strengthens the walls or adds two or three turrets holds it in most games, with losses. If either of the two alone holds too few, the next try is shelled monsters from the third raid on.
+- **B3-D3 The side a raid comes from.** Each of the four sides once within four raids, in an order drawn at the start, which then begins again; the angle within a side is chance. Nothing on the screen says so. *Claude's reading:* the same order comes again and again; raids called in developer mode count; a side without ground for monsters is passed over and stays the next in line.
+
+### Claude's choices (built this way, not approved yet, all [Claude, for testing])
+- **B3-D4 Times.** Raising to step 2 takes 6 s, to step 3 30 s, for one otter (the order began with 5 and 20). These are the least with which tearing a damaged wall down and building it anew is never quicker than repairing it, also by way of a lower step. For the same reason a damaged wall that only becomes a door of its own step keeps its damage; only a higher step comes out whole. A new wall of a higher step takes the wall's 10 s and its own on top. A concrete wreck is 30 s of work between raids and 150 s in a raid; by its health it would be 296 s, and nobody would begin with it.
+- **B3-D5 Raising.** The better wall or door is drawn over the one that stands. Only what lies between the two is paid, nothing comes back, and the old one stands, with its damage, until the work is done; a turret stays on it. The new one is whole. A stroke that begins on a wall of the same or a better step says so once.
+- **B3-D6 A wreck of a lower step.** It is repaired first and raised afterwards; a better wall cannot be drawn over it. Clearing a wreck gives a quarter of its steel and no stone (B3-G9; the order had said 8 stone for concrete).
+- **B3-D7 Walls and the size of raids.** Walls and their steps never count for the signal.
+- **B3-D8 Charges.** The combat racks keep two for each otter of the crew, those in the launchers included. A charge goes on with the gear and comes back with it, into the rack where the otter changes or another with room. An otter that goes down in a raid keeps its charge. Charges are carried to the rack before other tidying.
+- **B3-D9 Fetching another charge** in a fight: a right click on the combat rack with the otter selected. It goes back to its place afterwards, also when there was none left. Any other order ends the errand.
+- **B3-D10 The shot.** At once, from the firing step on which the otter stands, and with the first tick after a pause when it is ordered in one: in a pause nobody moves (raids-screen, 1.7.2). An order for another wall in the same pause takes the place of the first; its rifle reloads anew. It may be fired without a raid. From a corner step the player aims at either wall, and the mouse on the swept ground picks the wall as well.
+- **B3-D11 Held monsters.** They neither walk nor strike, do not push with the crowd, and are not taken for stuck. A second shock does not add up: the later end counts.
+- **B3-D12 Aiming on the screen.** The clock stands still while the player aims, and goes on as before afterwards. The button is in the otter's panel; there is no key for it.
+- **B3-D13 The otter's hands.** It holds the launcher only while the player aims and for 1.2 s after the shot; otherwise the rifle.
+- **B3-D14 The moment of raising.** Squared stone closes in 0.6 s, concrete is poured in 1.2 s. Doors have no such moment, and of many walls at once only the first ones show it.
+- **B3-D15 The button that raises a wall** (asked for by the director) stands in the window of a wall or door, with the goods beside it as in the window of the generator, and is called "Upgrade". The window of a turret hides its wall and has no such button; there the next step is drawn over it. A wall that is to be raised keeps its own window, with the plan and the way back below.
 
 ## Build 2: the otters' day (2026-12-22)
 

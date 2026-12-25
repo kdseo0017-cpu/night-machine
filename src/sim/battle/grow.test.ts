@@ -12,7 +12,7 @@ const board = (t: Bench): Board => readBattle(t.sim, t.world)!;
 
 describe('taking walls and doors down', () => {
   it('gives all steel and no stone, and what is no wall or door gives half, pinned here and nowhere else', () => {
-    expect([B.structures.wall!.back, B.structures.door!.back]).toEqual([{ stone: 0 }, { stone: 0, steel: 1 }]);
+    for (const s of B.walls.steps) for (const def of [s.wall, s.door]) expect(B.structures[def]!.back).toEqual({ stone: 0, steel: 1 });
     const t = bench(1, NO_RACKS);
     putBuilding(t, 'wall', 2, 6);
     putBuilding(t, 'door', 3, 6);
@@ -88,11 +88,35 @@ describe('the research room', () => {
     expect(pace(inside) / pace(plain)).toBeCloseTo(workFactor, 1);
   });
 
+  it('gives the share to a second bench in it as well', () => {
+    const { workFactor } = B.day.rooms.research!;
+    const both = [false, true].map((closed) => {
+      // Around the corner of the generator: a bench at each end, and a way to both from the door.
+      const t = walled(false);
+      t.b.objects = t.b.objects.filter((o) => o.def !== 'researchBench');
+      t.b.objectsRev++;
+      if (closed) for (const [def, x, y] of [['wall', 1, 5], ['door', 2, 5], ['wall', 3, 6], ['wall', 4, 6], ['wall', 5, 6], ['wall', 6, 7]] as const) putBuilding(t, def, x, y);
+      putObject(t, 'researchBench', 1, 6, true);
+      putObject(t, 'researchBench', 4, 7);
+      t.sim.dropDerived(t.world);
+      t.b.otters[1]!.marks.research = 'first';
+      expect(use(t) === 'research').toBe(closed);
+      const seats = (): number => new Set(t.b.otters.map((o) => o.device).filter((id) => id >= 0)).size;
+      t.until(() => seats() === 2, 2 * HOUR);
+      return pace(t);
+    });
+    expect(both[1]! / both[0]!).toBeCloseTo(workFactor, 1);
+  });
+
   it('racks do not spoil it, anything else does', () => {
     const t = walled();
     putObject(t, 'materialRack', 2, 6);
     t.sim.dropDerived(t.world);
     expect(use(t)).toBe('research');
+    const stove = walled();
+    putObject(stove, 'stove', 1, 6, true);
+    stove.sim.dropDerived(stove.world);
+    expect(use(stove)).toBe('');
     const b = walled();
     b.b.objects = b.b.objects.filter((o) => o.def !== 'researchBench');
     b.b.objectsRev++;

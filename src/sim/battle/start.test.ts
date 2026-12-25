@@ -144,10 +144,10 @@ describe('the start', () => {
     const t = begin();
     const signal = signalGain(t.config, t.b);
     expect(fuelRate(board(t))).toBe(B.fuel.perHour);
-    expect(signal).toBe(B.growth.tiers[0]!.output / B.raids.signal.outputPer + B.raids.signal.perModule + B.raids.signal.perOtter * S.otters.length);
+    expect(signal).toBeCloseTo(B.raids.signal.pace * (B.growth.tiers[0]!.output / B.raids.signal.outputPer + B.raids.signal.perModule + B.raids.signal.perOtter * S.otters.length), 9);
     t.b.joined.push({ x: t.b.deck.x, y: t.b.deck.y - B.deck.size, closed: false });
     expect(fuelRate(board(t))).toBe(B.fuel.perHour + B.fuel.perModule);
-    expect(signalGain(t.config, t.b)).toBe(signal + B.raids.signal.perModule);
+    expect(signalGain(t.config, t.b)).toBeCloseTo(signal + B.raids.signal.pace * B.raids.signal.perModule, 9);
     expect(readFuel(board(t)).store).toBeLessThan(S.fuel / B.fuel.perHour);
   });
 

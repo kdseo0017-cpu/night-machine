@@ -89,6 +89,8 @@ export interface KitState {
   share: number;
   /** Combat rack: how far each of its boxes stands open, 0-1; null = all are shut. */
   boxes: readonly number[] | null;
+  /** Combat rack: charges in it, one under each lid. */
+  charges: number;
   /** The combat lever: 0 = home, 1 = battle. */
   pulled: number;
   /** Beds: somebody lies in it. */
@@ -201,6 +203,7 @@ export function rest(s: KitState): KitState {
   s.lamp = NaN;
   s.makes = s.mood = '';
   s.scarf = s.boxes = s.joins = null;
+  s.charges = 0;
   return s;
 }
 export const restState = (): KitState => rest({} as KitState);

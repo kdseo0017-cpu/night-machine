@@ -1,7 +1,9 @@
 /** Orders while the game is paused: they take effect at once, and no time passes (docs/design/raids-screen.md, 1.7.2). */
 import { describe, expect, it } from 'vitest';
 import { checkClockOrder, hashWorld, replay } from '../core';
+import { outerNeighbours } from '../sim/battle/derive';
 import { checkBattle, checkBattleOrder } from '../sim/battle/invariants';
+import type { Otter } from '../sim/battle/types';
 import { eachStanding } from '../sim/battle/terrain';
 import type { GameCommand, GameEvent } from '../sim/types';
 import { parseRecord, parseSlot, Session } from './session';
@@ -65,6 +67,8 @@ function orders(s: Session): { give: () => GameCommand; shows: () => boolean }[]
     { give: () => ({ type: 'build.place', def: 'door', tile: inner, turned: false }), shows: () => job((j) => j.tile === inner) },
     { give: () => ({ type: 'job.cancel', job: b.jobs.find((j) => j.tile === inner)!.id }), shows: () => !job((j) => j.tile === inner) },
     { give: () => ({ type: 'order.undo' }), shows: () => job((j) => j.tile === inner && j.def === 'door') },
+    { give: () => ({ type: 'job.cancel', job: b.jobs.find((j) => j.tile === inner)!.id }), shows: () => !job((j) => j.tile === inner) },
+    { give: () => ({ type: 'build.place', def: 'boundWall', tile: inner, turned: false }), shows: () => job((j) => j.tile === inner && j.def === 'boundWall') },
     { give: () => ({ type: 'job.cancel', job: b.jobs.find((j) => j.tile === inner)!.id }), shows: () => !job((j) => j.tile === inner) },
     { give: () => ({ type: 'demolish.order', tile: bed }), shows: () => job((j) => j.tile === bed && j.kind === 'demolish') },
     { give: () => ({ type: 'order.undo' }), shows: () => !job((j) => j.tile === bed) },
@@ -176,5 +180,33 @@ describe('orders while the game is paused', () => {
     for (const run of [s, loaded]) expect(hashWorld(replay(run.sim, run.record()))).toBe(hashWorld(s.world));
     expect(loaded.record().entries).toEqual(s.record().entries);
     expect(s.record().entries.filter((e) => e.tick === record.endTick)).toHaveLength(1);
+  });
+});
+
+describe('the shockwave launcher while the game is paused', () => {
+  it('is let off with the first tick, over the wall that was named last', () => {
+    const s = new Session({ seed: 11, start: 'lastDay' });
+    const idle = (): Otter | undefined => s.board().b.otters.find((x) => !x.carry && !x.haul && x.job < 0 && x.device < 0 && x.plot < 0 && !x.dig && !x.care);
+    do s.frame(1 / 30);
+    while (!idle() && s.world.clock.tick < 1e5);
+    s.paused = true;
+    const { b, d, cfg } = s.board();
+    const step = b.objects.find((o) => cfg.objects[o.def]?.firingStep && outerNeighbours(d, o.tile).length > 0)!;
+    const walls = outerNeighbours(d, step.tile);
+    const o = idle()!;
+    const [x, y] = [step.tile % d.width, Math.floor(step.tile / d.width)];
+    Object.assign(o, { armed: true, outfit: 'gear', swapping: 0, x, y, toX: x, toY: y, cost: 0, progress: 0, order: step.tile, post: -1, idle: null, charge: cfg.shock.charge });
+    b.made[cfg.shock.charge] = (b.made[cfg.shock.charge] ?? 0) + 1;
+    for (const wall of [walls[0]!, walls.at(-1)!]) {
+      s.send({ type: 'otter.shock', otter: o.id, wall });
+      expect(checkBattleOrder(s.world, () => expect(s.frame(1 / 60)).toEqual([]))).toEqual([]);
+      expect([o.fires, o.charge]).toEqual([wall, cfg.shock.charge]);
+      expect(checkBattle(s.world, s.sim.config, false)).toEqual([]);
+    }
+    s.paused = false;
+    const shots: GameEvent[] = [];
+    while (shots.length === 0 && s.world.clock.tick < 1e5) shots.push(...s.frame(1 / 30).filter((e) => e.type === 'shock'));
+    expect(shots).toMatchObject([{ otter: o.id, wall: walls.at(-1) }]);
+    expect([o.fires, o.charge]).toEqual([-1, '']);
   });
 });

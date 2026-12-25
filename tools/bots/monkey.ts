@@ -21,6 +21,8 @@ export const PRESSED = [
   'otter.move',
   'otter.arm',
   'crew.stance',
+  'otter.shock',
+  'otter.charge',
   'build.place',
   'mount.move',
   'object.move',
@@ -241,6 +243,10 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     },
     () => ({ type: 'debug.wreck', tile: tile() }),
     () => ({ type: 'debug.build', tile: tile(), def: Object.keys(config.buildings)[0] ?? '' }),
+    // A better wall or door over one that stands, and the launcher: mostly for nothing, now and then in earnest.
+    () => ({ type: 'build.place', def: rng.pick(config.battle.walls.steps.flatMap((s) => [s.wall, s.door])), tile: Number(rng.pick(Object.keys(map.base))), turned }),
+    () => ({ type: 'otter.shock', otter: someone(), wall: Number(rng.pick(Object.keys(map.base))) }),
+    () => ({ type: 'otter.charge', otter: someone() }),
   ];
   return rng.pick(make)();
 }

@@ -17,11 +17,17 @@ export interface Look {
   sheds?: boolean;
   /** Monsters: bullets glance off its shell while that is cold. */
   shell?: boolean;
+  /** Walls and doors: bound with iron bands, or cast in one piece with bars inside; none = plain stone. */
+  finish?: 'bound' | 'cast';
 }
 
 const LOOKS: Record<string, Look> = {
   wall: { shape: 'wall', face: '#aeb9c1', light: '#dfe8ed', dark: '#59646d', accent: '#8c98a1' },
   door: { shape: 'door', face: '#c98f4a', light: '#f0c284', dark: '#6b4a26', accent: '#8a5f30' },
+  boundWall: { shape: 'wall', face: '#b9b2a4', light: '#ece4d3', dark: '#645d52', accent: '#958d7f', finish: 'bound' },
+  boundDoor: { shape: 'door', face: '#cf8a44', light: '#f5c283', dark: '#6c4522', accent: '#8d5a2a', finish: 'bound' },
+  concreteWall: { shape: 'wall', face: '#c9cecd', light: '#e8ebea', dark: '#7b8284', accent: '#a9afb0', finish: 'cast' },
+  concreteDoor: { shape: 'door', face: '#dcc095', light: '#f4e2c2', dark: '#82705a', accent: '#a58f70', finish: 'cast' },
   turret: { shape: 'gun', face: '#d9dee1', light: '#ffffff', dark: '#4b545b', accent: '#ff9a2e' },
   mortar: { shape: 'tube', face: '#b9c2a5', light: '#e6edd2', dark: '#444b38', accent: '#ff7a2e' },
   flame: { shape: 'jet', face: '#a9b0b4', light: '#dfe5e8', dark: '#3f464c', accent: '#ff9a2e' },
@@ -70,6 +76,8 @@ export interface ItemLook {
   face: string;
   light: string;
   dark: string;
+  /** Lies and is pictured as small canisters, not as lumps. */
+  canister?: boolean;
 }
 
 const ITEM_LOOKS: Record<string, ItemLook> = {
@@ -79,6 +87,7 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   ore: { face: '#ff8f38', light: '#ffd3a0', dark: '#6d483a' },
   stone: { face: '#939495', light: '#cfd0cf', dark: '#5a5c5f' },
   steel: { face: '#a3b4c1', light: '#e8f0f6', dark: '#5b6b79' },
+  charge: { face: '#d8c477', light: '#f4e6a4', dark: '#6b5b2e', canister: true },
   turret: { face: '#a3aeb8', light: '#c9d3dc', dark: '#4b545d' },
   mortar: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   flame: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
@@ -152,6 +161,14 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
       ['#8793a0', 'M4 8.5L5.5 7 8.5 10l3-3L13 8.5 10 11.5l3 3L11.5 16l-3-3-3 3L4 14.5l3-3z'],
       [face, 'M11 5l2-3 4 3-2 3z'],
     ),
+  // A short canister with a lighter cap.
+  charge: ({ face, light, dark }) =>
+    flat(
+      [dark, 'M3 8l2-2h1V1h6v5h1l2 2v8l-2 2H5l-2-2z'],
+      [light, 'M7 2h4v4H7z'],
+      [face, 'M4 8.5L5.5 7h7L14 8.5v7L12.5 17h-7L4 15.5z'],
+      ['#ffc23a', 'M4 11h10v2.5H4z'],
+    ),
   // The guns as goods: the iron dome on its ring with the thick barrel, the steel box with the tube that leans out of it.
   turret: ({ face, light, dark }) =>
     flat(
@@ -203,7 +220,7 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 
 /** The build panel: what stands in which drawer. Whatever is missing here comes last. */
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
-  { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'flame', 'firingStep', 'gearRack'] },
+  { id: 'defence', things: ['wall', 'boundWall', 'concreteWall', 'door', 'boundDoor', 'concreteDoor', 'turret', 'mortar', 'flame', 'firingStep', 'gearRack'] },
   { id: 'living', things: ['bed', 'hospital', 'stove', 'mushroom', 'potato', 'freezerRack', 'pebbleBoard'] },
   { id: 'work', things: ['smelter', 'workbench', 'researchBench', 'refinery', 'rig', 'fuelTank', 'materialRack'] },
   { id: 'module', things: ['module'] },

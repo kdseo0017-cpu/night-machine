@@ -224,7 +224,7 @@ export class Stage implements Painter {
       if (base.wrecked && door) drawFallenDoor(g, x, y, look, runsUp(board, tile));
       else if (base.wrecked) drawRubble(g, x, y, tile, look);
       else if (door) drawDoor(g, x, y, look, tile, stage, base.door?.open === true, runsUp(board, tile), base.door?.locked === true);
-      else drawWall(g, x, y, look, tile, stage);
+      else drawWall(g, x, y, look, tile, stage, runsUp(board, tile));
     };
     const { box } = d;
     const key = [d.shape, scene.lines.map((l) => l.points.length + ':' + l.tile), walls.map((w) => [w.tile, w.base.def, w.base.wrecked, w.stage, w.base.door?.open, w.base.door?.locked])].join();

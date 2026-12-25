@@ -45,9 +45,10 @@ describe('the projects', () => {
 
   it('are offered exactly when something in the game needs them', () => {
     const g = board(house());
-    const needed = [...Object.values(B.structures), ...Object.values(B.objects), ...B.growth.tiers, ...Object.values(B.day.crops), ...Object.values(B.day.items)].map((x) => x.needs);
+    const recipes = Object.values(B.objects).flatMap((o) => Object.values(o.device?.recipes ?? {}));
+    const needed = [...Object.values(B.structures), ...Object.values(B.objects), ...recipes, ...B.growth.tiers, ...Object.values(B.day.crops), ...Object.values(B.day.items)].map((x) => x.needs);
     expect(offered(g)).toEqual(Object.keys(B.research).filter((id) => needed.includes(id)));
-    expect(offered(g).length).toBeGreaterThan(0);
+    expect(offered(g)).toEqual(expect.arrayContaining(['concrete', 'shockwave']));
   });
 
   it('name only things that exist, and every start has found out what stands in it', () => {

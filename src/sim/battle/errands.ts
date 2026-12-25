@@ -12,6 +12,7 @@ import { nextPiece, placeOffered } from './devices';
 import { atHand, lacking, leaveMeal, objectAt, objectBusy } from './goods';
 import { jobShut, needsRepair, orderRepair, wreckPrice } from './jobs';
 import { jobTiles, siteTiles } from './placement';
+import { isRaise } from './raise';
 import type { Errand, Job, Otter } from './types';
 import { isWaiting } from './waiting';
 import { FAR, approach, reachOf, sidesOf, placeTiles } from './ways';
@@ -22,8 +23,8 @@ type Target = Errand | { at: 'repair' };
 
 function errandAt(g: Board, tile: TileIndex): Target | null {
   if (!inBounds(g.map, tile)) return null;
-  // Of two repairs the wall comes first: the turret waits for it. A plan that waits comes after what it waits for.
-  const turn = (j: Job): number => (isWaiting(g, j) ? 2 : j.kind === 'repair' && j.layer === 'mount' ? 1 : 0);
+  // Of two repairs the wall comes first: the turret waits for it. A plan that waits comes after what it waits for, and a raise that has to wait keeps nobody from the rest.
+  const turn = (j: Job): number => (isWaiting(g, j) || (isRaise(g.map, j) && (jobShut(g, j) !== null || lacking(g, j).length > 0)) ? 2 : j.kind === 'repair' && j.layer === 'mount' ? 1 : 0);
   const [job] = g.b.jobs.filter((j) => jobTiles(g, j).includes(tile)).sort((p, q) => turn(p) - turn(q));
   const object = objectAt(g, tile);
   const device = object && objectDef(g.cfg, object).device;

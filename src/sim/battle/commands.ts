@@ -9,7 +9,8 @@ import { switchCrops } from './crops';
 import { orderErrand } from './errands';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
-import { interrupt, outfitFor, putDownLoad } from './otters';
+import { endRefill, interrupt, outfitFor, putDownLoad, sendForCharge } from './otters';
+import { orderShock } from './shock';
 import { markDig } from './outside';
 import { columnOf, columnOfErrand } from './work';
 import { canFollow } from './ways';
@@ -62,6 +63,8 @@ type BattleCommand = Extract<
   | 'crop.limit'
   | 'crop.power'
   | 'module.place'
+  | 'otter.shock'
+  | 'otter.charge'
   | 'generator.upgrade'
 >;
 
@@ -192,6 +195,7 @@ function armOtter(g: Battle, id: number, on: boolean): CommandResult {
   if (o.down) return no('otterDown');
   if (o.armed === on) return no('unchanged');
   o.armed = on;
+  endRefill(o);
   // One that is released finishes the walk it was sent on, as when the lever goes up [director].
   if (on || o.order === at(g, o)) o.order = -1;
   // With the lever down it wears its gear anyway.
@@ -356,12 +360,15 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on)),
   'fuel.fill': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => fillUp(g, cmd.on))),
   'lever.set': (ctx, cmd) => (typeof cmd.down !== 'boolean' ? BAD : inBattle(ctx, (g) => setLever(g, cmd.down))),
+  'otter.shock': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.wall) ? BAD : inBattle(ctx, (g) => orderShock(g, cmd.otter, cmd.wall))),
+  'otter.charge': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => sendForCharge(g, cmd.otter))),
   'otter.move': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.tile) ? BAD : inBattle(ctx, (g) => moveOtter(g, cmd.otter, cmd.tile))),
   'crew.stance'(ctx, cmd) {
     if (cmd.stance !== 'post' && cmd.stance !== 'inside') return BAD;
     return inBattle(ctx, (g) => {
       g.b.stance = cmd.stance;
       for (const o of g.b.otters) {
+        endRefill(o);
         o.order = -1;
         // Whoever is changing clothes finishes that first.
         if (o.outfit === 'gear' && g.b.leverDown) o.post = -1;
@@ -395,6 +402,8 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
       ? BAD
       : inBattle(ctx, (g) => {
           const why = orderHelp(g, cmd.otter, cmd.patient);
+          const o = g.b.otters.find((x) => x.id === cmd.otter);
+          if (!why && o) endRefill(o);
           return why ? no(why) : OK;
         }),
   'crop.mark': (ctx, cmd) => 

@@ -7,7 +7,7 @@ import { undoable } from '../sim/battle/commands';
 import { awaitsFuel } from '../sim/battle/travel';
 import { cropDraw } from '../sim/battle/crops';
 import { fuelNobody, fuelRate, full, hasFuel, heldFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
-import { total } from '../sim/battle/goods';
+import { materials, total } from '../sim/battle/goods';
 import { capReason, moduleCap, outputOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
@@ -21,7 +21,7 @@ import { lang, t } from './i18n';
 import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
 import type { Portrayed } from './painter';
-import { aboard, cardOf, foodClass, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
+import { aboard, cardOf, foodClass, lacks, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
 import { skillFacts } from './skills';
 import { known, lockText, showAs } from './research';
 import type { Session } from './session';
@@ -164,9 +164,9 @@ export class Hud {
     // These panels are written anew while the mouse button is down, so they act on the press itself.
     for (const id of ['info', 'crew', 'eraBox', 'guide', 'table', 'chips', 'bar', 'raidResult']) {
       byId(id).addEventListener('pointerdown', (e) => {
-        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-otter], [data-close], [data-move], [data-product], [data-chip]');
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-otter], [data-close], [data-move], [data-aim], [data-product], [data-chip]');
         if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
-        const { send, otter, close, move, product, chip, back } = button.dataset;
+        const { send, otter, close, move, aim, product, chip, back } = button.dataset;
         if (e.button === 2) {
           if (back) this.current.send(JSON.parse(back));
           return back ? this.clicked() : undefined;
@@ -185,6 +185,7 @@ export class Hud {
         else if (close === 'eraBox') this.eraOpen = false;
         else if (close === 'table') this.actions.window('');
         else if (close === 'raidResult') this.notes.result = -1;
+        else if (aim) this.controls.aim(this.current.board(), Number(aim));
         else if (move) this.controls.lift(this.current.board(), Number(move));
         else if (button.dataset.tab) this.page = button.dataset.tab as OtterTab;
         else if (button.dataset.table) this.actions.window('table');
@@ -958,6 +959,8 @@ export class Hud {
     // The outline says it all, and nothing may lie over its rig; only a refusal needs words.
     const course = this.controls.course(session);
     if (course) return course.problem && course.problem !== 'unchanged' ? `<span class="bad">${escape(t(`reason.${course.problem}`))}</span>` : '';
+    // The lit ground says it; nobody is being sent there.
+    if (tool.kind === 'shock') return '';
     if (tool.kind === 'demolish') {
       const target = hover < 0 || this.controls.planAt(board, hover) ? 'empty' : demolishTarget(board, hover);
       if (target === 'empty') return null;
@@ -969,7 +972,9 @@ export class Hud {
     const def = board.cfg.objects[preview.def];
     if (tool.kind === 'module') return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : escape(this.about(board, 'module')));
     const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
-    return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : '') + (gauge ? gaugeHtml(gauge) : '') + turns;
+    // A stroke passes over what is as good already without a word; a single click still says why.
+    const said = preview.problem === 'noBetter' ? null : preview.problem;
+    return (said ? `<span class="bad">${escape(t(`reason.${said}`))}</span>` : '') + (gauge ? gaugeHtml(gauge) : '') + turns;
   }
 
   // ---- the end

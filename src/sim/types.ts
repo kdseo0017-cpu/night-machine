@@ -82,11 +82,20 @@ export type GameCommand =
   | { type: 'otter.move'; otter: number; tile: TileIndex }
   /** Combat gear for one otter whatever the lever; it does no other work. Rejects: noOtter, otterDown, unchanged. */
   | { type: 'otter.arm'; otter: number; on: boolean }
+  /**
+   * A shockwave from the firing step the otter stands on, straight out from this outer wall tile (docs/design/raids-screen.md,
+   * 3.4), let off as soon as time passes: ordered in a pause it moves nobody yet. Rejects, in this order and at no cost: noOtter, otterDown, notGeared (also while it changes), noStep, noCharge, noWall.
+   */
+  | { type: 'otter.shock'; otter: number; wall: TileIndex }
+  /** Back to a combat rack for another charge, and to its place again. Rejects: noOtter, otterDown, notGeared, hasCharge, noCharge (in no rack), unreachable. */
+  | { type: 'otter.charge'; otter: number }
   /** All otters: 'inside' = fall back from the walls, 'post' = back to the firing steps. Clears every order. */
   | { type: 'crew.stance'; stance: 'post' | 'inside' }
   /**
    * Plan a building, a device, a rack or a firing step; otters carry what it costs to the site. Rejects:
    * unknownDef, notBuildable, needsResearch, notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay.
+   * A better wall or door over a standing one raises it in place (./battle/raise.ts). Rejects as well: noBetter (it is as good
+   * already), wreckFirst (the wreck of a lower step has to be raised or cleared first).
    */
   | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean; /** One stroke of the mouse with the one before it. */ more?: boolean }
   /** Move a turret to another wall, free of charge. Rejects: noMount, wrecked, jobHere, and as build.place. */
@@ -219,6 +228,10 @@ export type GameEventBody =
   | { type: 'monster.died'; id: number; x: number; y: number; weapon: string }
   | { type: 'wall.struck'; tile: TileIndex; from: TileIndex; crowd: number; damage: number }
   | { type: 'structure.wrecked'; tile: TileIndex; mount: string }
+  /** A standing wall or door was raised to a better one, or a door was cut into it. */
+  | { type: 'wall.raised'; tile: TileIndex; from: string; def: string }
+  /** A shockwave straight out (dx, dy) from a wall tile: everyone it caught, from where to where. */
+  | { type: 'shock'; otter: number; wall: TileIndex; dx: number; dy: number; caught: { id: number; fromX: number; fromY: number; x: number; y: number }[] }
   /** A wall fell and opened a way in; `entered` of the `outside` monsters go for it. */
   | { type: 'breach'; tile: TileIndex; entered: number; outside: number }
   | { type: 'otter.struck'; otter: number; damage: number }

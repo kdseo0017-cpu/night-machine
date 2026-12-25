@@ -10,7 +10,7 @@ import { carePace, endCare, findBed, inHospital, mendTicks, sickRoom } from './c
 import { objectDef, roomAt } from './derive';
 import { leaveMeal } from './goods';
 import { leaveWork } from './jobs';
-import { putDownLoad } from './otters';
+import { endRefill, giveBackCharge, putDownLoad } from './otters';
 import { isOutside, layLoad } from './outside';
 import { skillSpeed } from './skills';
 import type { Otter } from './types';
@@ -177,6 +177,7 @@ export function goDown(g: Battle, o: Otter): void {
   o.order = -1;
   o.post = -1;
   o.swapping = 0;
+  endRefill(o);
   o.mending = 0;
   o.sleepCut = false;
   halt(o);
@@ -212,6 +213,7 @@ export function mend(g: Battle): void {
     // Its gear is back in the rack at once, wherever it lies (docs/design/body-rooms-care.md, 10.3).
     if (o.outfit === 'gear' && !g.b.leverDown) {
       o.outfit = 'work';
+      giveBackCharge(g, o);
       g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
     }
     if (o.mending > 0 && !g.b.raid) {

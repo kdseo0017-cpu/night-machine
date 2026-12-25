@@ -6,7 +6,8 @@ import type { PathMode, TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
 import { allEyes } from './guns';
-import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, landAt, objectDef, outerNeighbours, seen } from './derive';
+import { FOUR, eachDeckTile, eyes, footprint, isEdgeTile, isOuterTile, landAt, objectDef, outerNeighbours, seen } from './derive';
+import { isRaise, raisedTo, raiseProblem, sameKind } from './raise';
 import { isOpen } from './research';
 import { beforeHull, hangProblem, hangsOn, hungBefore, isHung } from './rig';
 import type { DeckObject, Goods, Job, Otter } from './types';
@@ -72,9 +73,11 @@ export function jobBlocks(g: Board, j: Job): boolean {
   return j.layer === 'object' && own(g.cfg.objects, j.def)?.blocksMove === true;
 }
 
-/** Must its tiles be empty when this job is finished? Doors and walls close, and so does furniture. */
+/** Must its tiles be empty when this job is finished? Doors and walls close, and so does furniture. What is raised stays as open or closed as it is. */
 export function jobCloses(g: Board, j: Job): boolean {
   if (j.kind === 'demolish' || j.layer === 'deck') return false;
+  const stands = isRaise(g.map, j) ? g.map.base[String(j.tile)] : undefined;
+  if (stands && sameKind(g.cfg, stands.def, j.def)) return false;
   return j.layer === 'base' || jobBlocks(g, j);
 }
 
@@ -143,8 +146,11 @@ interface Takeover {
 export function takeover(now: Board, layer: Job['layer'], def: string, tile: TileIndex, turned: boolean): Takeover {
   const object = layer === 'object' ? own(now.cfg.objects, def) : undefined;
   const tiles = object ? footprint(object, tile, turned, now.d.width) : [tile];
+  // A wall drawn over a door that stands raises that door.
+  const base = layer === 'base' && inBounds(now.map, tile) ? now.map.base[String(tile)] : undefined;
+  const as = (base?.wrecked === false && raisedTo(now.cfg, base.def, def)) || def;
   const gone = replacedBy(now, layer, tiles);
-  if (plannedAlready(gone, def, tile, turned)) return { then: now, gone, down: [], stands: false, problem: 'unchanged' };
+  if (plannedAlready(gone, as, tile, turned)) return { then: now, gone, down: [], stands: false, problem: 'unchanged' };
   const g = without(now, gone);
   if (standsAlready(g, layer, def, tile, turned)) return { then: g, gone, down: [], stands: true, problem: gone.length > 0 ? null : 'unchanged' };
   const down = object?.onHull ? [] : standsThere(g, layer, tiles);
@@ -203,9 +209,13 @@ export function yields(j: Job): boolean {
   return j.kind === 'repair' && j.needed > 0 && j.done === 0;
 }
 
-/** Is another job already at work on this tile (or bringing something here)? */
-function hasJob(g: Board, tile: TileIndex): boolean {
-  return g.b.jobs.some((j) => !yields(j) && (jobTiles(g, j).includes(tile) || (j.kind === 'move' && j.layer === 'mount' && j.from === tile)));
+/**
+ * Is another job already at work on this tile (or bringing something here)? For a turret (`mount`) the raising of the wall
+ * under it is none, unless that becomes a door.
+ */
+function hasJob(g: Board, tile: TileIndex, mount = false): boolean {
+  const bears = (j: Job): boolean => mount && isRaise(g.map, j) && g.config.buildings[j.def]?.mountable === true;
+  return g.b.jobs.some((j) => !yields(j) && !bears(j) && (jobTiles(g, j).includes(tile) || (j.kind === 'move' && j.layer === 'mount' && j.from === tile)));
 }
 
 /** Does a plan claim the floor of this tile? Taking something down claims nothing, and a turret takes no floor. */
@@ -253,9 +263,14 @@ function floorOf(g: Board, layout: Layout): (t: TileIndex) => boolean {
   };
 }
 
-/** The separate pieces of a layout's floor, the largest first. */
-function pieces(g: Board, layout: Layout): Set<TileIndex>[] {
-  const open = floorOf(g, layout);
+/** The separate pieces of a layout's floor, the largest first. With `doors` those in the hull join what is on both sides. */
+function pieces(g: Board, layout: Layout, doors = false): Set<TileIndex>[] {
+  const floor = floorOf(g, layout);
+  const door = (t: TileIndex): boolean => {
+    const base = g.map.base[String(t)];
+    return g.d.outer[t] === 1 && base !== undefined && g.config.buildings[base.def]?.blocksMove !== true && !layout.closed.has(t);
+  };
+  const open = (t: TileIndex): boolean => floor(t) || (doors && door(t));
   const seenBefore = new Set<TileIndex>();
   const out: Set<TileIndex>[] = [];
   eachDeckTile(g.d, (t) => {
@@ -267,11 +282,41 @@ function pieces(g: Board, layout: Layout): Set<TileIndex>[] {
   return out.sort((x, y) => y.size - x.size);
 }
 
-/** Would the deck fall into more pieces than in the layout `before` (`least` are allowed in any case), a bed or device be shut off or the gear rack be unusable? */
-function layoutProblem(g: Board, layout: Layout, before: Layout = plannedLayout(g), least = 1): string | null {
+/**
+ * Would a wall here shut a part of the deck up, with no way in from anywhere? It counts what stands and what is planned:
+ * a door, a gap in the hull that nobody means to close, or a side without a hull.
+ */
+function shutsUp(g: Board, layout: Layout, now: Layout): boolean {
+  const { d, map, config } = g;
+  const sealed = (l: Layout): number => pieces(g, l, true).filter((piece) => {
+    const wayIn = (t: TileIndex): boolean => {
+      const base = map.base[String(t)];
+      if (l.closed.has(t)) return false;
+      return d.deck[t] !== 1 || (base ? config.buildings[base.def]?.blocksMove !== true : d.outer[t] === 1 || d.edge[t] === 1);
+    };
+    return ![...piece].some((t) => FOUR.some(([dx, dy]) => wayIn(t + dy * d.width + dx) && !piece.has(t + dy * d.width + dx)));
+  }).length;
+  return pieces(g, layout, true).length > pieces(g, now, true).length && sealed(layout) > sealed(now);
+}
+
+/** Will an outer wall stand here once one of the open modules is closed? */
+function closesModule(g: Board, tile: TileIndex): boolean {
+  const { b, d } = g;
+  return d.outer[tile] !== 1 && b.joined.some((m) => !m.closed && isOuterTile({ ...b, joined: b.joined.map((x) => (x === m ? { ...x, closed: true } : x)) }, d.width, tile));
+}
+
+/**
+ * Would the deck fall into more pieces than in the layout `before` (`least` are allowed in any case), a bed or device be shut
+ * off or the gear rack be unusable? `wall` = the tile of a wall that is planned.
+ */
+function layoutProblem(g: Board, layout: Layout, { before = plannedLayout(g), least = 1, wall = -1 }: { before?: Layout; least?: number; wall?: TileIndex } = {}): string | null {
   const { cfg, d } = g;
   const open = floorOf(g, layout);
-  if (pieces(g, layout).length > Math.max(least, pieces(g, before).length)) return 'sealsWay';
+  const parts = (doors: boolean): boolean => pieces(g, layout, doors).length > Math.max(least, pieces(g, before, doors).length);
+  // Walls around a new module do not cut it off when a door leads in. Inside, such a door is no way: in a raid nobody goes round over the open deck.
+  if (parts(false) && !(wall >= 0 && closesModule(g, wall) && !parts(true))) return 'sealsWay';
+  // A door in the hull may itself give way to a wall, but not the only one of a module that is walled up.
+  if (wall >= 0 && shutsUp(g, layout, before)) return 'sealsWay';
   for (const o of layout.objects) {
     const def = objectDef(cfg, o);
     if (def.gearRack && !swapSpots(g, o).some(open)) return 'noSwapSpot';
@@ -318,12 +363,13 @@ function plannedLayout(g: Board): Layout {
 
 /** Why a plan has to stay: something else was allowed only because of it. What waits for it goes along and does not count. */
 export function cancelProblem(g: Board, j: Job): string | null {
-  if (j.layer === 'deck' || j.kind === 'repair' || j.kind === 'upgrade') return null;
+  // What is to be raised stands either way.
+  if (j.layer === 'deck' || j.kind === 'repair' || j.kind === 'upgrade' || isRaise(g.map, j)) return null;
   const along = allAfter(g, j);
   if (along.length === 0 && (j.layer === 'mount' || j.layer === 'crop' || j.kind === 'demolish')) return null;
   // Whatever is called off, the base as it stands now is no worse for it.
-  const now = pieces(g, plannedLayout(withJobs(g, []))).length;
-  return layoutProblem(g, plannedLayout(withJobs(g, g.b.jobs.filter((x) => x !== j && !along.includes(x)))), plannedLayout(g), now);
+  const least = pieces(g, plannedLayout(withJobs(g, []))).length;
+  return layoutProblem(g, plannedLayout(withJobs(g, g.b.jobs.filter((x) => x !== j && !along.includes(x)))), { least });
 }
 
 /**
@@ -423,15 +469,7 @@ function onEdge(g: Board, tile: TileIndex): boolean {
 export function cropProblem(g: Board, def: string, tile: TileIndex): string | null {
   const { then, gone, stands, problem } = takeover(g, 'crop', def, tile, false);
   if (problem || stands) return problem;
-  return floorProblem(then, tile) ?? (onEdge(g, tile) ? 'edge' : null) ?? (gone.length > 0 ? layoutProblem(then, plannedLayout(then), plannedLayout(g)) : null);
-}
-
-/** A door may be ordered on a standing wall, which stands until the door is done (docs/design/work-goods-building.md, 10.10). */
-function doorInWall(g: Board, def: string, tile: TileIndex): boolean {
-  const { buildings } = g.config;
-  const key = String(tile);
-  const base = inBounds(g.map, tile) && g.d.deck[tile] === 1 ? g.map.base[key] : undefined;
-  return base !== undefined && !base.wrecked && !g.map.mount[key] && buildings[base.def]?.blocksMove === true && buildings[def]?.blocksMove === false && !hasJob(g, tile);
+  return floorProblem(then, tile) ?? (onEdge(g, tile) ? 'edge' : null) ?? (gone.length > 0 ? layoutProblem(then, plannedLayout(then), { before: plannedLayout(g) }) : null);
 }
 
 /**
@@ -448,10 +486,11 @@ export function staysDoor(g: Board, def: string, tile: TileIndex): boolean {
   return base?.wrecked === true && g.config.buildings[base.def]?.blocksMove === false && own(g.config.buildings, def)?.blocksMove === true;
 }
 
-/** What has to be cleared away before something new stands on these tiles: fallen turrets, walls and doors. */
+/** What has to be cleared away before something new stands on these tiles: fallen turrets, walls and doors. A fallen turret stays on a wall that is raised. */
 export function rubbleUnder(g: Board, layer: Job['layer'], tiles: readonly TileIndex[]): { layer: 'mount' | 'base'; tile: TileIndex; def: string }[] {
   const out: { layer: 'mount' | 'base'; tile: TileIndex; def: string }[] = [];
   for (const tile of tiles) {
+    if (layer !== 'mount' && g.map.base[String(tile)]?.wrecked === false) continue;
     for (const part of layer === 'mount' ? (['mount'] as const) : (['mount', 'base'] as const)) {
       const what = g.map[part][String(tile)];
       if (what?.wrecked) out.push({ layer: part, tile, def: what.def });
@@ -471,7 +510,7 @@ export function raisesWreck(g: Board, def: string, tile: TileIndex): boolean {
   if (what?.wrecked !== true || what.def !== def) return false;
   if (layer === 'base') return !hasJob(withJobs(g, g.b.jobs.filter((j) => j.layer !== 'mount')), tile);
   const others = withJobs(g, g.b.jobs.filter((j) => j.layer !== 'base' || j.kind !== 'repair'));
-  return !hasJob(others, tile) && (g.map.base[String(tile)]?.wrecked === false || g.b.jobs.some((j) => j.kind === 'repair' && j.layer === 'base' && j.tile === tile) || raisedAnyway(g, tile));
+  return !hasJob(others, tile, true) && (g.map.base[String(tile)]?.wrecked === false || g.b.jobs.some((j) => j.kind === 'repair' && j.layer === 'base' && j.tile === tile) || raisedAnyway(g, tile));
 }
 
 /** Is there nothing on an inner deck tile that stays there, and no plan for it? */
@@ -514,22 +553,25 @@ export function buildProblem(now: Board, def: string, tile: TileIndex, turned: b
   if (!isOpen(g, def) && !raisesWreck(g, def, tile)) return 'needsResearch';
   if (raisesWreck(g, def, tile)) {
     if (g.b.jobs.some((j) => j.kind === 'repair' && j.tile === tile && j.layer === (building?.layer ?? 'object'))) return 'repairOrdered';
-    return gone.length > 0 && layoutProblem(g, plannedLayout(g), plannedLayout(now)) !== null ? 'sealsWay' : null;
+    return gone.length > 0 && layoutProblem(g, plannedLayout(g), { before: plannedLayout(now) }) !== null ? 'sealsWay' : null;
   }
   if (object?.onHull) return hullProblem(g, tile);
   // No door behind what hangs on the hull.
   if (building?.layer === 'base' && !building.blocksMove && hangsOn(g, tile)) return 'occupied';
   if (stays || stands) return stays;
+  // What stands there already is closed as before: only what gives way for it can matter to the ways.
+  const raise = raiseProblem(g, def, tile);
+  if (raise !== undefined) return raise ?? (gone.length > 0 ? layoutProblem(g, plannedLayout(g), { before: plannedLayout(now) }) : null);
   let problem: string | null;
   if (building?.layer === 'mount') problem = mountProblem(g, tile);
   else {
-    problem = building && doorInWall(g, def, tile) ? null : (tiles.map((t) => floorProblem(g, t, -1, true, building?.layer === 'base')).find((p) => p !== null) ?? null);
+    problem = tiles.map((t) => floorProblem(g, t, -1, true, building?.layer === 'base')).find((p) => p !== null) ?? null;
     if (!problem && object && tiles.some((t) => onEdge(g, t))) problem = 'edge';
     if (!problem && object?.firingStep && outerNeighbours(g.d, tile).length === 0) problem = 'noOuterWall';
     const blocks = (object ?? building)?.blocksMove === true;
     if (!problem && (blocks || gone.length > 0)) {
       const plan = trial({ kind: 'build', layer: object ? 'object' : 'base', tile, def, turned });
-      problem = layoutProblem(g, plannedLayout(withJobs(g, [...g.b.jobs, plan])), plannedLayout(now)) !== null || (blocks && object && partsBase(g, plan)) ? 'sealsWay' : null;
+      problem = layoutProblem(g, plannedLayout(withJobs(g, [...g.b.jobs, plan])), { before: plannedLayout(now), wall: blocks && !object ? tile : -1 }) !== null || (blocks && object && partsBase(g, plan)) ? 'sealsWay' : null;
     }
   }
   return problem;
@@ -540,7 +582,7 @@ export function mountMoveProblem(now: Board, from: TileIndex, to: TileIndex): st
   const mount = own(g.map.mount, String(from));
   if (!mount) return 'noMount';
   if (mount.wrecked) return 'wrecked';
-  if (hasJob(g, from)) return 'jobHere';
+  if (hasJob(g, from, true)) return 'jobHere';
   return mountProblem(g, to);
 }
 
@@ -558,7 +600,7 @@ export function objectMoveProblem(now: Board, id: number, tile: TileIndex, turne
   }
   if (def.firingStep && outerNeighbours(g.d, tile).length === 0) return 'noOuterWall';
   const plan = trial({ kind: 'move', layer: 'object', tile, def: o.def, turned, from: id });
-  return layoutProblem(g, plannedLayout(withJobs(g, [...g.b.jobs, plan])), plannedLayout(now)) ?? (def.blocksMove && partsBase(g, plan) ? 'sealsWay' : null);
+  return layoutProblem(g, plannedLayout(withJobs(g, [...g.b.jobs, plan])), { before: plannedLayout(now) }) ?? (def.blocksMove && partsBase(g, plan) ? 'sealsWay' : null);
 }
 
 export interface DemolishTarget {
@@ -580,7 +622,7 @@ export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | stri
   if (!mount && !base && !object && !crop) return 'empty';
   if (g.b.jobs.some((j) => j.kind === 'demolish' && jobTiles(g, j).includes(tile))) return 'demolishOrdered';
   // A module planned over what hangs there does not keep it.
-  if ((!outside && hasJob(g, tile)) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
+  if ((!outside && hasJob(g, tile, mount !== undefined)) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
   if (mount) return { layer: 'mount', def: mount.def, tile, wrecked: mount.wrecked };
   if (object) {
     const def = objectDef(g.cfg, object);

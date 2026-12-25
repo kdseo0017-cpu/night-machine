@@ -17,7 +17,7 @@ import { jobWaits, openRepairs } from './jobs';
 import { jobTiles } from './placement';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, type PowerClaim } from './power';
-import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putBuilding, putObject, stageRaid, supplies, type Bench, fell, BARE, giving } from './testHelpers';
+import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putBuilding, putObject, stageRaid, supplies, type Bench, fell, BARE, fromSide, giving } from './testHelpers';
 import type { Monster } from './types';
 
 const B = battleConfig.battle;
@@ -600,7 +600,8 @@ describe('work between raids', () => {
     expect(place('wall', 3, 3)).toBe('occupied'); // the heart
     expect(place('wall', -1, 0)).toBe('notDeck');
     expect(place('firingStep', 5, 6)).toBe('noOuterWall');
-    expect(place('rig', 1, 1)).toBe('noOuterSide');
+    expect(place('heart', 1, 1)).toBe('notBuildable');
+    expect(place('rig', 1, 1)).toBe('noOuterSide'); // it hangs on the hull
     expect(place('nothing', 1, 1)).toBe('unknownDef');
     expect(place('toString', 1, 1)).toBe('unknownDef');
     expect(t.reason({ type: 'demolish.order', tile: t.at(4, 0) })).toBe('outerWall');
@@ -830,8 +831,7 @@ describe('otters', () => {
     disarm(t);
     stageRaid(t, [[4, -40]], 1e6);
     t.b.monsters[0]!.wake = 1e9;
-    t.b.raid!.dirX = 0;
-    t.b.raid!.dirY = -1000;
+    fromSide(t, 0, -1000);
     t.step({ type: 'lever.set', down: true });
     t.run(t.seconds(16));
     const steps = t.b.objects.filter((o) => t.config.battle.objects[o.def]!.firingStep).map((o) => o.tile);
@@ -994,7 +994,7 @@ describe('nobody waits for good', () => {
     for (const x of [1, 7]) t.step({ type: 'build.place', def: 'door', tile: t.at(x, 3), turned: false });
     t.until(() => t.b.jobs.length === 0, t.seconds(60));
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
-    Object.assign(t.b.raid!, { dirX: 0, dirY: -1000 });
+    fromSide(t, 0, -1000);
     t.step({ type: 'lever.set', down: true });
     t.run(t.seconds(16));
     t.step(...[1, 7].map((x) => ({ type: 'door.lock' as const, tile: t.at(x, 3), locked: true })));

@@ -18,9 +18,14 @@ function own<T>(table: Record<string, T>, id: string): T | undefined {
 /** All that these readings need of a board: which projects there are does not change in a game. */
 type Known = Pick<Board, 'cfg'>;
 
-/** The project a building, a piece of furniture, a crop or a dish needs before it can be planned or made; '' = none. */
+/** The recipes that name a project themselves, by what they make. */
+function gatedRecipes(g: Known): [string, string][] {
+  return Object.values(g.cfg.objects).flatMap((o) => Object.entries(o.device?.recipes ?? {}).flatMap(([item, r]): [string, string][] => (r.needs ? [[item, r.needs]] : [])));
+}
+
+/** The project a building, a piece of furniture, a crop or a product needs before it can be planned or made; '' = none. */
 export function needOf(g: Known, def: string): string {
-  return own(g.cfg.structures, def)?.needs ?? own(g.cfg.objects, def)?.needs ?? own(g.cfg.day.crops, def)?.needs ?? own(g.cfg.day.items, def)?.needs ?? '';
+  return own(g.cfg.structures, def)?.needs ?? own(g.cfg.objects, def)?.needs ?? own(g.cfg.day.crops, def)?.needs ?? own(g.cfg.day.items, def)?.needs ?? gatedRecipes(g).find(([item]) => item === def)?.[1] ?? '';
 }
 
 /** Is everything found out that this thing needs? */
@@ -33,7 +38,7 @@ export function isOpen(g: Board, def: string): boolean {
 export function opens(g: Known, project: string): string[] {
   const { structures, objects, growth, day } = g.cfg;
   const tier = growth.tiers.some((x) => x.needs === project);
-  const all = [structures, objects, day.crops, day.items].flatMap((table) => Object.keys(table));
+  const all = [...[structures, objects, day.crops, day.items].flatMap((table) => Object.keys(table)), ...gatedRecipes(g).map(([item]) => item)];
   return [...new Set(all)].filter((def) => needOf(g, def) === project || (tier && own(objects, def)?.fuelStore));
 }
 

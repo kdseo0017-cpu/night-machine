@@ -24,7 +24,9 @@ function picture(board: Board, def: string): string {
     src = canvas.toDataURL();
     pictures.set(def, src);
   }
-  return `<img alt="${escape(t(`thing.${def}`))}" title="${escape(t(`thing.${def}`))}" src="${src ?? ''}">`;
+  // What a project opens may be a recipe's item, which is named as goods are.
+  const name = escape(t(board.cfg.structures[def] || board.cfg.objects[def] ? `thing.${def}` : `item.${def}`));
+  return `<img alt="${name}" title="${name}" src="${src ?? ''}">`;
 }
 
 /** Can the player have a kind of goods at all by now? What only a locked machine makes is not on the screen before. */

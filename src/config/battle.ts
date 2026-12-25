@@ -12,6 +12,8 @@
 import { dayNumbers, type Column, type DayConfig } from './day';
 import { growthNumbers, type GrowthConfig } from './growth';
 import { projects, type ProjectDef } from './research';
+import { shock, type ShockConfig } from './shock';
+import { walls, wallStructures, type WallsConfig } from './walls';
 import { skillNumbers, type SkillsConfig } from './skills';
 
 /** Amounts of goods by item id. Only what is there: no zero entries in the state. */
@@ -37,6 +39,8 @@ export interface ItemDef {
 export interface RecipeDef {
   takes: Goods;
   seconds: number;
+  /** The research project that opens it; absent = none of its own (a `piece` has that of its building). */
+  needs?: string;
   /** It is only begun in a room of this use; anywhere if left out. */
   room?: string;
 }
@@ -324,6 +328,9 @@ export interface BattleConfig {
     /** Power the engine takes, before everything else, while the machine moves. */
     engineDraw: number;
   };
+  /** The steps of walls and doors; their records in `structures` are worked out from it. */
+  walls: WallsConfig;
+  shock: ShockConfig;
   structures: Record<string, StructureDef>;
   weapons: Record<string, WeaponDef>;
   objects: Record<string, DeckObjectDef>;
@@ -371,7 +378,7 @@ export interface BattleConfig {
     /** Hours after the dark era in which none starts. */
     quietHours: number;
     /** What the base signal gains a day, and the share of it that fades a day. */
-    signal: { outputPer: number; perModule: number; perOtter: number; fades: number; perMonster: number };
+    signal: { outputPer: number; perModule: number; perOtter: number; /** The whole gain is multiplied by this. */ pace: number; fades: number; perMonster: number };
     /** The hidden adjustment: factors after a raid held without a loss, and after one with an otter down or a turret lost. */
     adjust: { stronger: number; weaker: number; min: number; max: number };
     /** Chance adds or takes up to this share. */
@@ -524,7 +531,7 @@ export const beginning: StartDef = {
   fuel: 300, // [director]
   targets: {},
   research: [],
-  signal: 30, // [approved, for testing]
+  signal: 48, // [director 2026-12-25, for testing], with `raids.signal`
   firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
 
@@ -659,6 +666,7 @@ export const battleNumbers: BattleConfig = {
     stone: { volume: 1, fuel: 0, piece: false },
     steel: { volume: 1, fuel: 0, piece: false },
     component: { volume: 1, fuel: 0, piece: false },
+    charge: { volume: 1, fuel: 0, piece: false },
     // One fills a tile of floor, four a rack [Claude, for testing].
     turret: { volume: 25, fuel: 0, piece: true },
     mortar: { volume: 25, fuel: 0, piece: true },
@@ -679,10 +687,10 @@ export const battleNumbers: BattleConfig = {
   research: projects,
   fuel: { item: 'shale', capacity: 300, perHour: 10, perModule: 5 /* for each one beyond those of the start [director] */, refillBelow: 0.5, urgentHours: 5 }, // [approved, for testing]
   travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */, engineDraw: 300 /* [approved, for testing] */ },
+  walls,
+  shock,
   structures: {
-    // Quick enough to close the machine on the first day, and slow enough that tearing a wall down and building it anew is never quicker than repairing it [director].
-    wall: { hp: 500, cost: { stone: 15 }, buildSeconds: 10, needs: '', back: { stone: 0 /* [director] */ } }, // price [director 2026-12-24, for testing]; hp [test] (lab REF4: 300)
-    door: { hp: 500, cost: { stone: 15, steel: 5 }, buildSeconds: 10, needs: '', back: { stone: 0, steel: 1 } /* as a wall [Claude] */ }, // as strong as a wall [director]; price [director 2026-12-24, for testing]
+    ...wallStructures,
     // Made at a workbench and only mounted here [director 2026-12-24]; what they are made of stands there.
     turret: { hp: 0, cost: { turret: 1 }, buildSeconds: 4, needs: '' },
     mortar: { hp: 0, cost: { mortar: 1 }, buildSeconds: 6, needs: 'mortar' },
@@ -786,7 +794,7 @@ export const battleNumbers: BattleConfig = {
         column: 'crafting',
         keepsHalf: true,
         draw: 50,
-        makes: ['turret', 'mortar', 'flame', 'component'],
+        makes: ['turret', 'mortar', 'flame', 'charge', 'component'],
         picks: true,
         dishes: false,
         researches: false,
@@ -797,6 +805,7 @@ export const battleNumbers: BattleConfig = {
           turret: { takes: { steel: 40 }, seconds: 60 },
           mortar: { takes: { steel: 80, component: 6 }, seconds: 120 },
           flame: { takes: { steel: 40, component: 2, chemfuel: 20 }, seconds: 90 }, // [Claude, for testing]
+          charge: { takes: { chemfuel: 5 }, seconds: 30, needs: 'shockwave' }, // docs/design/raids-screen.md, 3.4 [for testing]
           component: { takes: { steel: 3 /* [director] */ }, seconds: 30 },
         },
         takes: { item: 'steel', per: 3, room: 80 },
@@ -880,7 +889,8 @@ export const battleNumbers: BattleConfig = {
     mix: { monster: 'shelled', fromRaid: 2, share: 0.125, room: 3 }, // [Claude, for testing]
     gapDays: { from: 3, to: 5 }, // four on average [director, on trial]; the spread [approved, for testing]
     quietHours: 12, // [approved, for testing]
-    signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1, perMonster: 5 /* [ops, for testing]: 8 on paper, 3.5 was tuned with the bots */ }, // [approved, for testing]
+    // They meet the numbers of monsters the director chose [director 2026-12-25, for testing] to within one; growth.test.ts holds them.
+    signal: { outputPer: 25, perModule: 3, perOtter: 2, pace: 0.55, fades: 0.04, perMonster: 5 },
     adjust: { stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 }, // [approved, for testing]
     chance: 0.15, // [approved, for testing]
     idleSeconds: 6, // [approved, for testing]

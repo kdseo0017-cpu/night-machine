@@ -510,6 +510,25 @@ describe('waiting plans at the edges', () => {
     expect(ids.map((job) => t.reason({ type: 'job.cancel', job }))).toEqual(['sealsWay', 'sealsWay']);
   });
 
+  it('a rack over a wall that is to be raised takes the wall down instead, and undo raises it again', () => {
+    const t = start();
+    putBuilding(t, 'wall', 6, 5);
+    const tile = t.at(6, 5);
+    t.step(place('boundWall', tile));
+    const [raise] = t.b.jobs;
+    t.step(place('materialRack', tile));
+    expect(t.b.jobs.map((j) => [j.kind, j.def]).sort()).toEqual([['build', 'materialRack'], ['demolish', 'wall']]);
+    t.step({ type: 'order.undo' });
+    expect(t.b.jobs).toMatchObject([{ kind: 'build', layer: 'base', def: 'boundWall', cost: raise!.cost }]);
+  });
+
+  it('a turret does not wait while the wall under it is raised', () => {
+    const t = start();
+    const tile = t.at(4, 0);
+    t.step(place('boundWall', tile), place('turret', tile));
+    expect(t.b.jobs.map((j) => waitsFor(board(t), j).length)).toEqual([0, 0]);
+  });
+
   it('whoever brings something to a turret plan stops when its wall falls', () => {
     const t = start();
     const tile = t.at(4, 0);

@@ -13,10 +13,12 @@ import { shellNow } from './heat';
 import { checkCrops, checkHospital, checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
+import { sideOf } from './raid';
 import { offered } from './research';
-import { crush, fieldOfSquare, groundKey, standingAt, tileOfGround } from './terrain';
+import { crush, fieldKey, fieldOfSquare, groundKey, leftInField, standingAt, tileOfGround } from './terrain';
 import { moduleCap, outputOf } from './tier';
 import { isBound } from './travel';
+import { checkDefence, checkDefenceStep, markDefence, type DefenceMark } from './defenceRules';
 import type { BattleState, Goods, Job, Place, Repair, Stride, TurretAim, Otter } from './types';
 
 /** `ticked` = right after a step. After an order without a tick the crew has not looked round yet for what else is broken. */
@@ -147,7 +149,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
     }
   }
 
-  out.push(...checkGoods(world, config), ...checkTravel(world, config), ...checkResearch(world, config));
+  out.push(...checkGoods(world, config), ...checkTravel(world, config), ...checkResearch(world, config), ...checkDefence(world, config, ticked));
 
   // A door that stands open is about to close.
   for (const key of Object.keys(map.base)) {
@@ -185,7 +187,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
     if (!Number.isInteger(n) || n < 1 || n > fieldHolds) out.push(`${n} pieces were pumped out of the field at ${key}`);
     if (!fieldOfSquare(cfg, world.meta.seed, sx, sy)) out.push(`there is no field at ${key}, and ${n} pieces came out of it`);
   }
-  if (pumped > (b.made[cfg.fuel.item] ?? 0)) out.push(`${pumped} pieces came out of fields, and only ${b.made[cfg.fuel.item] ?? 0} were made`);
+  if (pumped > (b.dug[cfg.fuel.item] ?? 0)) out.push(`${pumped} pieces came out of fields, and only ${b.dug[cfg.fuel.item] ?? 0} were dug`);
 
   // Rigs, planned ones too, hang on the hull with nothing but the ground before them, one for each module at most, no two
   // before the same ground and none on a door.
@@ -250,7 +252,8 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
       if (o.down || o.asleep || o.bed >= 0 || o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.dig || o.haul || o.carry || o.meal || o.care || o.order >= 0 || b.leverDown || o.armed) out.push(`otter ${o.id} is busy and passes its time`);
       if (b.otters.some((x) => x !== o && x.idle?.spot === spot)) out.push(`two otters pass their time at ${spot}`);
       if (mate >= 0 && b.otters.find((x) => x.id === mate)?.idle?.mate !== o.id) out.push(`otter ${o.id} keeps company with ${mate}, which does not know`);
-      if (def?.sits && b.raid) out.push(`otter ${o.id} sits in a raid`);
+      // In a pause it keeps its seat; it gets up with the first tick.
+      if (def?.sits && b.raid && ticked) out.push(`otter ${o.id} sits in a raid`);
     }
     if ((o.meal || o.asleep || o.care?.kind === 'feed') && (b.leverDown || o.armed)) out.push(`otter ${o.id} is called to fight and eats, sleeps or feeds`);
     if (o.bed >= 0 && !b.objects.some((x) => x.id === o.bed && objectDef(cfg, x).bed)) out.push(`otter ${o.id} lies in a bed that is gone`);
@@ -300,6 +303,8 @@ function checkPlans(world: World, config: GameConfig): string[] {
   }
   for (const j of b.jobs) {
     if (j.kind === 'demolish' || j.layer === 'deck' || (j.layer === 'object' && cfg.objects[j.def]?.onHull)) continue;
+    // Dents are mended while a better wall is on its way.
+    if (j.kind === 'repair' && j.layer === 'base' && map.base[String(j.tile)]?.wrecked === false) continue;
     const tiles = j.layer === 'object' ? footprint(cfg.objects[j.def] as DeckObjectDef, j.tile, j.turned, width) : [j.tile];
     for (const t of tiles) {
       const place = `${j.layer === 'mount' ? 'wall' : 'floor'} ${t}`;
@@ -307,6 +312,8 @@ function checkPlans(world: World, config: GameConfig): string[] {
       claims.set(place, j.id);
     }
     if (j.kind !== 'build' && j.kind !== 'move') continue;
+    // A wall that stands is raised in its place, whatever becomes of its turret.
+    if (j.layer === 'base' && map.base[String(j.tile)]?.wrecked === false) continue;
     // Everything it is not its turn for yet, and whether that will be seen to.
     const awaits: boolean[] = [];
     for (const t of tiles) {
@@ -343,6 +350,7 @@ function checkGoods(world: World, config: GameConfig): string[] {
     ...b.jobs.map((j) => j.got),
     ...b.otters.flatMap((o) => (o.carry ? [{ [o.carry.item]: o.carry.amount }] : [])),
     ...b.otters.flatMap((o) => (o.meal && o.meal.from < 0 ? [{ [o.meal.item]: 1 }] : [])),
+    ...b.otters.flatMap((o) => (o.charge !== '' ? [{ [o.charge]: 1 }] : [])),
   ];
   const seen: Goods = {};
   for (const goods of holders()) {
@@ -379,7 +387,7 @@ function checkGoods(world: World, config: GameConfig): string[] {
     }
     for (const item of Object.keys(cfg.items)) {
       const n = (o.holds[item] ?? 0) + coming('object', o.id, item);
-      const most = def?.fuelStore ? (worth(item) > 0 ? cfg.fuel.capacity : 0) : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : def?.device ? Math.max(trayRoom(def.device, item), def.device.makes.includes(item) && def.device.takes?.item !== item ? Math.floor(def.device.outVolume / volume(item)) : 0) : 0;
+      const most = def?.fuelStore ? (worth(item) > 0 ? cfg.fuel.capacity : 0) : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : def?.gearRack ? (item === cfg.shock.charge ? cfg.shock.perGear * b.otters.length : 0) : def?.device ? Math.max(trayRoom(def.device, item), def.device.makes.includes(item) && def.device.takes?.item !== item ? Math.floor(def.device.outVolume / volume(item)) : 0) : 0;
       if (n > most) out.push(`object ${o.id} holds or expects ${n} ${item} of ${most}`);
     }
   }
@@ -527,6 +535,8 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if (b.era.grace >= 0 && !b.era.dark) out.push('a grace in the light');
   if ((b.era.grace === 0 || (b.era.dark && b.era.credit <= 0)) && !world.over) out.push('the grace is over and the machine still stands');
   if (!b.era.dark && b.era.credit !== 0) out.push(`${b.era.credit} ticks of credit in the light`);
+  if ([0, 1, 2, 3].some((s) => !b.sides.includes(s)) || b.sides.length !== 4) out.push(`the sides of raids are ${b.sides.join(', ')}`);
+  if (b.raid && sideOf(b.raid) !== b.sides[3]) out.push(`the raid comes from side ${sideOf(b.raid)}, but ${b.sides[3]} was the last in turn`);
   if (!(b.signal > 0) || b.adjust < cfg.raids.adjust.min || b.adjust > cfg.raids.adjust.max) out.push(`signal ${b.signal}, adjustment ${b.adjust}`);
   return out;
 }
@@ -674,6 +684,7 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
   const burnt = before.fire + taken - onFire(b);
   if (burnt < 0 || burnt > 1 || (burnt === 1 && !rolls(b) && !before.rolls)) out.push(`${taken} worth of fuel went on the fire, which went from ${before.fire} to ${onFire(b)}`);
   if (studied(b, config) < before.studied || before.found.some((id, i) => b.research.done[i] !== id)) out.push('research went back');
+  out.push(...checkDefenceStep(before.defence, events, world, config));
   return out;
 }
 
@@ -731,12 +742,29 @@ export interface BattleMark {
   /** What is left for standing in this dark era; -1 in the light. */
   credit: number;
   skills: SkillMark;
+  defence: DefenceMark;
+  /** The rigs over a field from which everything is pumped, by id, and how far the piece is that each is at. */
+  plain: Record<string, number>;
+}
+
+/** The rigs over a field from which everything is pumped, and how far the piece is that each is at. */
+function overDry(b: BattleState, cfg: BattleConfig, width: number): Record<string, number> {
+  return Object.fromEntries(b.objects.flatMap((o) => {
+    if (!objectDef(cfg, o).onHull) return [];
+    const out = [1, -1, width, -width].find((x) => !onDeck(b, width, o.tile + x)) ?? 0;
+    const before = o.tile + out;
+    const key = fieldKey(cfg, (before % width) + b.travel.x, Math.floor(before / width) + b.travel.y);
+    return leftInField(cfg, b, key) <= 0 ? [[String(o.id), o.progress]] : [];
+  }));
 }
 
 /** Has it a job, a place at a machine, a plot or a trip? */
 function atWork(o: Otter): boolean {
   return o.job >= 0 || o.device >= 0 || o.dig !== null || o.plot >= 0 || o.haul !== null || o.carry !== null;
 }
+
+/** Progress of a device in one tick at full power, with nothing that makes it faster. */
+const PLAIN_PACE = 1000;
 
 /** Everything that only passing time may change: where everybody is, how far the machine has driven, how far the work on each plan is. */
 function markTime(b: BattleState): { movers: Map<string, string>; driven: string; work: Map<number, string> } {
@@ -795,8 +823,10 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     colonyTick: world.clock.colonyTick,
     records: b.records.length,
     credit: b.era.dark ? b.era.credit : -1,
+    plain: overDry(b, config.battle, world.state.map.width),
     loads: tileLoads(b, config.battle),
     planned: b.jobs.map((j) => j.tile),
+    defence: markDefence(b, world),
     dug: { ...b.dug },
     digging: Object.fromEntries(b.otters.filter((o) => o.dig).map((o) => [String(o.id), o.carry ? { [o.carry.item]: o.carry.amount } : {}])),
     walling: b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish' && config.buildings[j.def]?.blocksMove === true && (base[String(j.tile)]?.wrecked ?? true)).map((j) => j.tile),
@@ -900,6 +930,11 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
       const counted = (b.dug[item] ?? 0) - (before.dug[item] ?? 0);
       if (counted < (got[item] as number)) out.push(`${got[item]} ${item} dug, ${counted} counted`);
     }
+  }
+  // A field from which everything is pumped makes no rig faster.
+  for (const [id, was] of Object.entries(before.plain)) {
+    const now = after.plain[id];
+    if (now !== undefined && now - was > PLAIN_PACE) out.push(`object ${id} pumps faster over a field that is dry`);
   }
   // One that is down moves only in the arms of another.
   for (const o of b.otters) {
@@ -1058,7 +1093,8 @@ export class StuckWatch {
       for (const id of p.pushers) {
         const m = b.monsters.find((x) => x.id === id);
         const front = m ? m.y * width + m.x - back : -1;
-        if (m?.role !== 'push') continue;
+        // A shockwave holds it where it is.
+        if (m?.role !== 'push' || m.stunnedUntil > world.clock.tick) continue;
         // A free place at any wall within one step of a pusher outside.
         for (const [dx, dy] of isInside(b, width, m.y * width + m.x) ? [] : EIGHT) {
           const t = (m.y + dy) * width + m.x + dx;

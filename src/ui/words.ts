@@ -13,6 +13,7 @@ import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/p
 import { isWaiting, planOnTile } from '../sim/battle/waiting';
 import { leftIn, patchOf } from '../sim/battle/outside';
 import { isThere } from '../sim/battle/pastime';
+import { isRaise } from '../sim/battle/raise';
 import { projectNow } from '../sim/battle/research';
 import { readPower, turretDraw } from '../sim/battle/power';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
@@ -23,6 +24,7 @@ import { killsOf } from './diary';
 import { t } from './i18n';
 import { itemLook } from './looks';
 import { upgradeHtml } from './generator';
+import { raiseHtml, raisePlan } from './raising';
 import { researchHtml, restText } from './research';
 import { cropHtml, freshText, lacks, needsHtml, pagesHtml, roomHtml, targetHtml, type OtterTab } from './panels';
 import { escape, goodsText, meter, sender, swatch, toTable } from './bits';
@@ -128,6 +130,9 @@ export function adviceText(board: Board, plan: FuelPlan, toDark: number): string
   }
 }
 
+/** The word for what a plan does: raising a wall is no building of one. */
+const wordOf = (board: Board, j: Job): string => (isRaise(board.map, j) ? 'upgrade' : j.kind);
+
 /** Why a plan is not worked on, or how far it is. `button` = with the way to the table of work. */
 function planText(session: Session, board: Board, j: Job, tile: number, button = false): string {
   const { clock } = session.world;
@@ -140,7 +145,7 @@ function planText(session: Session, board: Board, j: Job, tile: number, button =
     .filter((item) => missing(j, item) > 0)
     .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
     .join(', ');
-  const parts = [t(jobTiles(board, j).includes(tile) ? `plan.${j.kind}` : 'plan.away')];
+  const parts = [t(jobTiles(board, j).includes(tile) ? `plan.${wordOf(board, j)}` : 'plan.away')];
   // When work starts, or its turn comes, is no fault, only something to know.
   if (wait === 'noGoods') {
     if (names) parts.push(`<span class="bad">${escape(t('wait.noGoods', { goods: names }))}</span>`);
@@ -234,13 +239,19 @@ export function otterHtml(session: Session, board: Board, o: Otter, tab: OtterTa
   const arm = o.down ? '' : `<div class="row do">${sender({ type: 'otter.arm', otter: o.id, on: !o.armed }, escape(t('otter.arm')), o.armed, { ask: 'arm' })}</div>`;
   const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
   return `<b class="title">${escape(t(o.name))}</b><div>${escape(doing(session, board, o))}</div>
-    ${pagesHtml(session, board, o, tab)}${hint}${arm}`;
+    ${pagesHtml(session, board, o, tab)}${hint}${arm}${session.playback ? '' : launcherHtml(o)}`;
+}
+
+/** Its shockwave launcher, to be aimed. For another charge it is sent to the rack with the other mouse button. */
+function launcherHtml(o: Otter): string {
+  return o.down || o.outfit !== 'gear' || o.charge === '' ? '' : `<div class="row do"><button data-aim="${o.id}">${escape(t('otter.shock'))}</button></div>`;
 }
 
 /** What is planned for a tile, or for the object on it. */
 function planFor(board: Board, tile: number): Job | undefined {
   const object = board.d.objectOn[tile] ?? -1;
-  return planOnTile(board, tile) ?? board.b.jobs.find((j) => j.from >= 0 && j.from === (j.layer === 'object' ? object : tile));
+  // The plan to raise a wall comes before that to mend it.
+  return raisePlan(board, tile) ?? planOnTile(board, tile) ?? board.b.jobs.find((j) => j.from >= 0 && j.from === (j.layer === 'object' ? object : tile));
 }
 
 /** What can be done with the thing on a tile: move it, take it down, repair it, or call off what is planned for it. */
@@ -251,7 +262,7 @@ function actions(board: Board, tile: number, movable: boolean, asker: number): s
   const target = demolishTarget(board, tile);
   const demolish = typeof target === 'string' ? '' : sender({ type: 'demolish.order', tile }, escape(t('tool.demolish')), false, { ask: `gives.${tile}` });
   if (plan) {
-    const cancel = cancelProblem(board, plan) ? '' : sender({ type: 'job.cancel', job: plan.id }, escape(t(`cancel.${plan.kind}`)));
+    const cancel = cancelProblem(board, plan) ? '' : sender({ type: 'job.cancel', job: plan.id }, escape(t(`cancel.${wordOf(board, plan)}`)));
     const all = first + cancel + (yields(plan) ? demolish : '');
     return all && `<div class="row do">${all}</div>`;
   }
@@ -295,7 +306,7 @@ export function raidResultHtml(board: Board, raid: number): string {
 export function panelHtml(session: Session, board: Board, tile: number, movable: boolean, asker = -1): string {
   const plan = planFor(board, tile);
   // What is to stand here comes before what stands here now.
-  const coming = plan && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
+  const coming = plan && !isRaise(board.map, plan) && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
   const about = (coming ? `<b class="title">${escape(t(`thing.${plan.def}`))}</b>` : thingHtml(session, board, tile)) + (plan ? planText(session, board, plan, tile, true) : '')
     // A machine or rack is used until its place is taken, so what can be set at it stays within reach.
     + (coming && (board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan) ? thingHtml(session, board, tile) : '');
@@ -393,5 +404,6 @@ function thingHtml(session: Session, board: Board, tile: number): string {
   if (base.wrecked) parts.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
   else parts.push(`<p>${escape(t(`about.${base.def}`))}</p>`, meter(t('thing.health'), Math.ceil(hp - (b.damage[key] ?? 0)), hp, '#5dff9a'));
   if (base.door && !base.wrecked) parts.push(`<div class="row">${sender({ type: 'door.lock', tile, locked: !base.door.locked }, escape(t(base.door.locked ? 'door.unlock' : 'door.lock')), base.door.locked)}</div>`);
+  parts.push(raiseHtml(board, tile));
   return parts.join('');
 }

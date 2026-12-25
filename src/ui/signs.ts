@@ -7,6 +7,7 @@ import { patchOf } from '../sim/battle/outside';
 import { buildProblem, jobTiles } from '../sim/battle/placement';
 import { hungBefore, outward } from '../sim/battle/rig';
 import type { Job } from '../sim/battle/types';
+import type { Aim } from './aim';
 import type { Controls, Preview } from './controls';
 
 /** Reasons to stand still that something can be done about. */
@@ -33,6 +34,8 @@ export interface Signs {
   room: readonly number[];
   patch: readonly number[];
   marking: Marking | null;
+  /** The launcher that is being aimed. */
+  aim: Aim | null;
   /** With something in hand that hangs on the hull: the tiles of the ground before which it can. */
   spots: readonly number[];
   plans: readonly Job[];
@@ -45,7 +48,7 @@ export interface Signs {
 /** A plan on a wall whose finished gun is there already: the gun itself is shown, not its likeness. */
 export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === 'mount' && (j.got[j.def] ?? 0) > 0;
 
-export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, spots: [], plans: [], going: [], leaving: [] };
+export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], plans: [], going: [], leaving: [] };
 
 /** `watching` = a record is played: nothing can be ordered. */
 export function signsOf(board: Board, controls: Controls, watching = false): Signs {
@@ -65,7 +68,8 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     fire = mount && !mount.wrecked ? { def: mount.def, tile: inspected } : stepOn(inspected);
   } else if (controls.selected >= 0 && at >= 0) fire = stepOn(at);
 
-  const hovers = !preview && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
+  const aim = watching ? null : controls.aimed(board);
+  const hovers = !preview && !aim && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
   const hover = hovers ? { tile: at, refused: controls.tool.kind === 'demolish' || (controls.sends(board) && controls.sendProblem(board) !== null) } : null;
 
   let frame: readonly number[] = [];
@@ -82,7 +86,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     else if (rackAt(board, inspected)) frame = rackGroup(board, inspected).map((r) => r.tile);
     else frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : [inspected];
   }
-  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), spots: spotsOf(board, controls), plans: b.jobs, going: controls.going(board), leaving: (preview?.down ?? []).map((x) => (x.layer === 'object' ? (footprintAt(board, x.tile) ?? [x.tile]) : [x.tile])) };
+  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), aim, spots: spotsOf(board, controls), plans: b.jobs, going: controls.going(board), leaving: (preview?.down ?? []).map((x) => (x.layer === 'object' ? (footprintAt(board, x.tile) ?? [x.tile]) : [x.tile])) };
 }
 
 /** The tiles of the thing that stands with its corner here. */

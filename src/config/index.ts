@@ -11,12 +11,15 @@
  */
 
 import { battleNumbers, bigRaid, lastDay, type BattleConfig } from './battle';
+import { wallBuildings } from './walls';
 
 export type * from './battle';
 export { COLUMNS, MARKS } from './day';
 export type * from './day';
 export type * from './growth';
 export type * from './research';
+export type * from './shock';
+export type * from './walls';
 export { SKILLS } from './skills';
 export type * from './skills';
 
@@ -70,8 +73,8 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  // Reserved: 19 for the growing base, 20 for the defences, 21 for skills and food (build 3, stages 2 to 4).
-  version: 21,
+  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22.
+  version: 22,
   scenario: 'foundation',
   tickRate: 30,
   journey: {
@@ -81,10 +84,7 @@ export const defaultConfig: GameConfig = {
   },
   // Director decisions 2026-12-19 (docs/DECISIONS.md, "Turrets, walls, doors, wrecks"):
   buildings: {
-    // One wall type for rooms and defense lines alike. Turrets are built on top of walls.
-    wall: { layer: 'base', blocksMove: true, blocksSight: true, roomBoundary: true, door: false, mountable: true },
-    // Otters pass a door they may open; closed doors block sight, open doors do not. Doors cannot hold a turret.
-    door: { layer: 'base', blocksMove: false, blocksSight: true, roomBoundary: true, door: true, mountable: false },
+    ...wallBuildings,
     // Sits on a wall; the wall under it already blocks movement and sight.
     turret: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
     // Every turret kind stands on walls only (director 2026-12-20).

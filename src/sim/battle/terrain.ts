@@ -160,6 +160,34 @@ export function fieldsOnMap(cfg: BattleConfig, seed: number, b: BattleState, wid
   return out;
 }
 
+/** Squares of ground around the machine that are searched for a field; there is one in nearly every square. */
+const FAR = 12;
+
+/** The field nearest to a part of the map (from edge to edge) that still holds something, on the map or beyond it. */
+export function nearestField(cfg: BattleConfig, seed: number, b: BattleState, box: { x: number; y: number; w: number; h: number }): Field | null {
+  const { square } = cfg.land.fields;
+  const x = box.x + b.travel.x;
+  const y = box.y + b.travel.y;
+  const midX = Math.floor((x + box.w / 2) / square);
+  const midY = Math.floor((y + box.h / 2) / square);
+  const gap = (from: number, tiles: number, from2: number, tiles2: number): number => Math.max(0, from2 - from - tiles, from - from2 - tiles2);
+  let best: Field | null = null;
+  let least = Number.POSITIVE_INFINITY;
+  // Ring by ring; what lies further out than the best so far cannot be nearer.
+  for (let ring = 0; ring <= FAR && (ring - 1) * square - Math.max(box.w, box.h) <= least; ring++) {
+    for (let sy = midY - ring; sy <= midY + ring; sy++) {
+      for (let sx = midX - ring; sx <= midX + ring; sx++) {
+        if (Math.max(Math.abs(sx - midX), Math.abs(sy - midY)) !== ring || leftInField(cfg, b, `${sx},${sy}`) <= 0) continue;
+        const f = fieldOfSquare(cfg, seed, sx, sy);
+        if (!f) continue;
+        const far = Math.hypot(gap(x, box.w, (f.midX - f.w + 1) / 2, f.w), gap(y, box.h, (f.midY - f.h + 1) / 2, f.h));
+        if (far < least) [best, least] = [f, far];
+      }
+    }
+  }
+  return best;
+}
+
 /** Calls `visit` for every tile of a field of shale on the map as the ground lies now. */
 export function eachFieldTile(cfg: BattleConfig, seed: number, b: BattleState, width: number, height: number, visit: (tile: TileIndex) => void): void {
   const { x: ox, y: oy } = b.travel;

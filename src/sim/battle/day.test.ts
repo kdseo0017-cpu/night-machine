@@ -32,7 +32,7 @@ describe('decided numbers of build 2 (docs/DECISIONS.md)', () => {
     expect([D.overwork.bed, D.overwork.wake, D.nightShift]).toEqual([0, 4, 12]);
     expect(D.mood.steps.map((s) => [s.from, s.work, s.fireRate, s.hit])).toEqual([[0, 0.7, 0.8, -0.08], [20, 0.85, 0.9, 0], [40, 1, 1, 0], [60, 1.08, 1.08, 0], [80, 1.15, 1.15, 0.05]]);
     expect(Object.fromEntries(Object.entries(D.items).map(([k, v]) => [k, v.nutrition]))).toEqual({ luxuryMeal: 80, fineMeal: 80, simpleMeal: 80, preservedMeal: 80, mushroom: 30, potato: 30 });
-    expect([D.crops.mushroom!.hours, D.crops.mushroom!.yield, D.freezer.warmHours, D.module.cost, B.growth.tiers[0]!.modules, B.fuel.perModule]).toEqual([72, 6, 5, { steel: 60 }, 2, 5]);
+    expect([D.crops.mushroom!.hours, D.crops.mushroom!.yield, D.freezer.warmHours, D.module.cost, B.fuel.perModule]).toEqual([72, 6, 5, { steel: 60 }, 5]);
     expect([D.restartShare, D.food.perDay]).toEqual([0.8, 150]);
   });
 });

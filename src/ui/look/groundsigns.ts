@@ -375,7 +375,13 @@ export class GroundSigns {
       else for (const t of preview.tiles) this.cell(preview.problem ? K.blocked : K.ok, (t % width) + 0.5, high, Math.floor(t / width) + 0.5, 0.48, 0.48);
       if (!plate) ghost(preview.def, preview.tiles, preview.turned, preview.problem ? SIGN.blocked : SIGN.ok, 1, preview.tile);
     } else if (hover) this.cell(hover.refused ? K.blocked : K.hover, (hover.tile % width) + 0.5, this.top(board, hover.tile, false), Math.floor(hover.tile / width) + 0.5, 0.46, 0.46);
-    const { marking } = signs;
+    const { marking, aim } = signs;
+    if (aim) {
+      const at = (kind: number, t: number, high: number, half: number): void => this.cell(kind, (t % width) + 0.5, high, Math.floor(t / width) + 0.5, half, half);
+      for (const w of aim.walls) at(w === aim.wall ? K.ok : K.hover, w, this.top(board, w, false), 0.48);
+      for (const t of aim.tiles) at(K.ok, t, GROUND_Y, 0.48);
+      for (const m of board.b.monsters) if (aim.caught.includes(m.id)) at(K.hover, m.y * width + m.x, GROUND_Y, 0.42);
+    }
     if (marking) {
       for (const t of marking.tiles) this.cell(marking.on ? K.repair : K.blocked, (t % width) + 0.5, GROUND_Y + this.standing(board, t), Math.floor(t / width) + 0.5, 0.46, 0.46);
       const { box } = marking;

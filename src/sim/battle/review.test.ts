@@ -181,9 +181,9 @@ describe('a plan on rubble [8.7]', () => {
     t.until(() => t.b.jobs.length === 0, 2 * HOUR);
     if (def === 'door') expect(t.world.state.map.base[key]).toMatchObject({ def: 'door', wrecked: false });
     else expect([t.world.state.map.base[key], t.b.objects.some((o) => o.tile === t.at(5, 6))]).toEqual([undefined, true]);
-    // Of a wall no stone comes back [director], so its rubble gives none either.
-    const back = Math.floor((B.structures.wall!.cost.stone ?? 0) * Math.min(B.work.rubbleRefund, B.structures.wall!.back?.stone ?? 1) + 1e-9);
-    expect(have(t, 'stone')).toBe(stone + back - ((B.structures[def] ?? B.objects[def]!).cost.stone ?? 0));
+    const wall = B.structures.wall!;
+    const back = Math.floor((wall.cost.stone ?? 0) * Math.min(B.work.rubbleRefund, wall.back?.stone ?? 1) + 1e-9);
+    expect(have(t, 'stone')).toBe(stone + back - (job!.cost.stone ?? (B.structures[def] ?? B.objects[def]!).cost.stone ?? 0));
   });
 
   it('taking the rubble away comes before raising it again', () => {

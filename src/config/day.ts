@@ -383,6 +383,7 @@ export const dayNumbers: DayConfig = {
     turret: { amount: 0, most: 99, steps: [1, 5] },
     mortar: { amount: 0, most: 99, steps: [1, 5] },
     flame: { amount: 0, most: 99, steps: [1, 5] },
+    charge: { amount: 0, most: 99, steps: [1, 5] }, // off [director 2026-12-24]
     chemfuel: { amount: 100, most: 999, steps: [10, 50] }, // two thirds of a dark era
     luxuryMeal: { amount: 0, most: 99, steps: [1, 5] },
     fineMeal: { amount: 0, most: 99, steps: [1, 5] },
