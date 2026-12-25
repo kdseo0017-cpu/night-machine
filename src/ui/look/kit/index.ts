@@ -3,7 +3,7 @@
  * knows how a thing is built. Its flat likeness for the plain painter is in ../../looks.ts.
  */
 import {
-  boundDoor, boundWall, concreteDoor, concreteWall, bed, door, fiberwood, field, firingStep, freezerRack, fuelTank, gearRack, goodsKit, gunKit, flame, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, pebble, pebbleBoard, potato, refinery, research, rig, rock, shelled, smelter, stackKit, stove, turret, wall, workbench,
+  boundDoor, boundWall, concreteDoor, concreteWall, bed, door, fiberwood, field, firingStep, freezerRack, fuelTank, gearRack, goodsKit, gunKit, flame, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, pebble, pebbleBoard, potato, refinery, research, richVein, rig, rock, shelled, smelter, stackKit, stove, turret, wall, workbench,
 } from './things';
 import { stack } from '../models';
 import type { KitModule, KitThing } from './types';
@@ -18,7 +18,7 @@ export const KIT: Record<string, KitModule> = {
   // crops
   mushroom, potato, fiberwood,
   // outside
-  tallRock: rock, oreVein, field, rig, shard: monster, shelled,
+  tallRock: rock, oreVein, richVein, field, rig, shard: monster, shelled,
 };
 
 const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel'), mushroom: goodsKit('mushrooms'), fineMeal: goodsKit('fineMeal', 0.15), simpleMeal: goodsKit('simpleMeal'), preservedMeal: goodsKit('preservedMeal'), component: goodsKit('component', 0.15), chemfuel: goodsKit('chemfuel', 0.18), charge: goodsKit('charge', 0.28), turret: gunKit('turret'), mortar: gunKit('mortar'), flame: gunKit('flame') };

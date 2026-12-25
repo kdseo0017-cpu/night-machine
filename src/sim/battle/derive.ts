@@ -11,7 +11,7 @@ import { blocksSight } from '../map/tiles';
 import type { MapState, TileIndex } from '../map/types';
 import { NO_BREAKING, computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
-import { eachFieldTile, eachStanding } from './terrain';
+import { eachFieldTile, eachLodeTile, eachStanding } from './terrain';
 import type { BattleState, DeckObject, Joined, Monster } from './types';
 
 /** A tile outside from which an outer wall can be struck, with the tiles of the crowd behind the striker. */
@@ -61,6 +61,8 @@ export interface BattleDerived {
   land: Uint8Array;
   /** 1 = a field of shale, under the machine too. */
   field: Uint8Array;
+  /** 1 = a great lode, also where it is dug out. Only for the picture. */
+  lode: Uint8Array;
   /** 1 = blocks sight. */
   sight: Uint8Array;
   /** Id of the object covering a tile, or -1. */
@@ -240,6 +242,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     breakable: new Uint8Array(n),
     land: new Uint8Array(n),
     field: new Uint8Array(n),
+    lode: new Uint8Array(n),
     sight: new Uint8Array(n),
     objectOn: new Int32Array(n).fill(-1),
     objects: new Map(),
@@ -461,6 +464,10 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
       ground[t] = 0;
     }
     if (terrain[id]?.blocksSight) sight[t] = 1;
+  });
+  d.lode.fill(0);
+  eachLodeTile(config.battle, d.seed, b, width, { x0: 0, y0: 0, x1: width, y1: height }, (t) => {
+    d.lode[t] = 1;
   });
   d.field.fill(0);
   eachFieldTile(config.battle, d.seed, b, width, height, (t) => {

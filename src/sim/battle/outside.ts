@@ -45,20 +45,21 @@ export function inDigReach(g: Board, tile: TileIndex): boolean {
   return modulesOf(g.b).some((m) => by(x, m.x) ** 2 + by(y, m.y) ** 2 <= g.cfg.land.digTiles ** 2);
 }
 
-/** Everything that can be dug and hangs together with this tile, of one kind. A click marks all of it. */
+/** Everything that can be dug and hangs together with this tile, of one kind; a great lode is one thing even where a trench cuts it in two. A click marks all of it. */
 export function patchOf(g: Board, tile: TileIndex): TileIndex[] {
   const kind = g.d.land[tile] ?? 0;
   if (kind === 0) return [];
+  const inLode = g.d.lode[tile] === 1;
   const out = [tile];
   for (const t of out) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const n = t + dy * g.d.width + dx;
-        if (g.d.land[n] === kind && !out.includes(n)) out.push(n);
+        if ((inLode ? g.d.lode[n] === 1 : g.d.land[n] === kind) && !out.includes(n)) out.push(n);
       }
     }
   }
-  return out;
+  return inLode ? out.filter((t) => g.d.land[t] === kind) : out;
 }
 
 /** Tiles that are marked, always in the same order. */

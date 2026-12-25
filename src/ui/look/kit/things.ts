@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   bed as bedModel, combatRack, door as doorModel, ladder, stepDoors, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, heart2 as heart2Model, hospital as hospitalModel, lever as leverModel,
-  flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel,
+  flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel, lode as lodeModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
@@ -320,6 +320,8 @@ const lies = (kind: 'rock' | 'ore' | 'shale', height: number): KitThing => ({
 export const rock = lies('rock', 0.75);
 export const oreVein = lies('ore', 0.06);
 export const field = lies('shale', 0.05);
+/** One tile of a great lode: also where it is dug out, as a trench. */
+export const richVein: KitThing = { ...oreVein, height: 0.2, model: lodeModel };
 
 // ---- goods
 

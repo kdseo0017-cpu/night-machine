@@ -9,7 +9,7 @@ import { footprint, landAt } from './derive';
 import { amountOf, objectAt, rackGroup, room } from './goods';
 import { digStop, homeSpot, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
 import { hangsAt, onField, outward, overField } from './rig';
-import { crush, eachFieldTile, eachStanding, fieldOfSquare, fieldsOnMap, groundKey, inField, standingAt, tileOfGround } from './terrain';
+import { crush, eachFieldTile, eachStanding, fieldOfSquare, fieldsOnMap, groundKey, inField, standingAt, tileOfGround, type Field } from './terrain';
 import { BARE, bench, eventsOf, give, have, objectOf, putObject, setAll, setHour, stageRaid, type Bench, HOUSE, giving } from './testHelpers';
 import type { BattleState, Otter } from './types';
 import { FAR, reachOf, sidesOf } from './ways';
@@ -57,6 +57,8 @@ describe('the ground', () => {
         eachStanding(B, seed, b, W, W, (t, def) => {
           const beside = [from(t % W), from(Math.floor(t / W))] as const;
           if (B.terrain[def]!.blocksMove) expect(Math.max(...beside)).toBeGreaterThan(B.land.clearance);
+          // A great lode comes on top of what every stop has.
+          if (def === B.land.lodes.def) return;
           if (beside[0] ** 2 + beside[1] ** 2 <= near ** 2 && Math.max(...beside) > 0) got[B.terrain[def]!.item as 'stone' | 'ore'] += B.terrain[def]!.amount;
         });
         expect(got.stone).toBeGreaterThan(0);
@@ -88,7 +90,7 @@ describe('the ground', () => {
   });
 
   it('has a field of shale in every square, along or across, none where the run begins, and one the first fuel reaches', () => {
-    const { square, long, half, free } = B.land.fields;
+    const { square, long, half, free, bend, round } = B.land.fields;
     const shapes = new Set<boolean>();
     for (let seed = 1; seed <= 20; seed++) {
       for (let sy = -2; sy <= 2; sy++) {
@@ -101,7 +103,9 @@ describe('the ground', () => {
           }
           const [longer, shorter] = [Math.max(f.w, f.h), Math.min(f.w, f.h)];
           shapes.add(f.w > f.h);
-          expect(longer >= long.from && longer <= long.to && shorter >= 2 * half.from + 1 && shorter <= 2 * half.to + 1).toBe(true);
+          // Lobes and the bend make it broader than the oblong it is drawn from, never narrower.
+          expect(longer >= long.from && shorter >= 2 * half.from + 1).toBe(true);
+          expect(longer <= Math.max(long.to, (2 * half.to + 1) * round.to + 4 * bend) + 2 && shorter <= (2 * half.to + 1) * round.to + 4 * bend + 2).toBe(true);
           const [x, y] = [(f.midX - f.w + 1) / 2, (f.midY - f.h + 1) / 2];
           expect([Math.floor(x / square), Math.floor((x + f.w - 1) / square), Math.floor(y / square), Math.floor((y + f.h - 1) / square)]).toEqual([sx, sx, sy, sy]);
         }
@@ -114,6 +118,49 @@ describe('the ground', () => {
       expect(2 * nearest).toBeLessThan((HOUSE.fuel / B.fuel.perHour) * B.time.hourSeconds * B.travel.speed);
     }
     expect(shapes.size).toBe(2);
+  });
+});
+
+describe('the outline of a field of shale', () => {
+  const { fields } = B.land;
+  function* some(): Generator<{ f: Field; tiles: Set<string> }> {
+    for (let seed = 1; seed <= 25; seed++) for (const [sx, sy] of [[-1, -1], [2, 0], [0, 2], [3, 3]] as const) {
+      const f = fieldOfSquare(B, seed, sx, sy)!;
+      const tiles = new Set<string>();
+      for (let y = sy * fields.square; y < (sy + 1) * fields.square; y++) for (let x = sx * fields.square; x < (sx + 1) * fields.square; x++) if (inField(f, x, y)) tiles.add(`${x},${y}`);
+      yield { f, tiles };
+    }
+  }
+
+  it('is bent and lobed, with bays: no oblong, but one piece, and its middle belongs to it', () => {
+    let filled = 0;
+    let n = 0;
+    for (const { f, tiles } of some()) {
+      n++;
+      filled += tiles.size / (f.w * f.h);
+      const [x0, y0] = [(f.midX - f.w + 1) / 2, (f.midY - f.h + 1) / 2];
+      for (const key of tiles) {
+        const [x, y] = key.split(',').map(Number) as [number, number];
+        expect(x >= x0 && x < x0 + f.w && y >= y0 && y < y0 + f.h).toBe(true);
+      }
+      const from = `${Math.floor(f.midX / 2)},${Math.floor(f.midY / 2)}`;
+      expect(tiles.has(from)).toBe(true);
+      const joined = new Set([from]);
+      for (const key of joined) {
+        const [x, y] = key.split(',').map(Number) as [number, number];
+        for (const next of [`${x + 1},${y}`, `${x - 1},${y}`, `${x},${y + 1}`, `${x},${y - 1}`]) if (tiles.has(next)) joined.add(next);
+      }
+      // A crumb of a few tiles may lie beside a bay.
+      expect(joined.size).toBeGreaterThan(0.97 * tiles.size);
+    }
+    expect(filled / n).toBeLessThan(0.8);
+  });
+
+  it('holds about as many tiles as the oblongs it took the place of', () => {
+    // An oblong with round corners fills 0.93 of its rectangle.
+    const before = 0.93 * ((fields.long.from + fields.long.to) / 2) * (fields.half.from + fields.half.to + 1);
+    const sizes = [...some()].map(({ tiles }) => tiles.size);
+    expect(Math.abs(sizes.reduce((sum, x) => sum + x, 0) / sizes.length / before - 1)).toBeLessThan(0.08);
   });
 });
 

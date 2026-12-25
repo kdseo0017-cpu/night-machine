@@ -18,7 +18,7 @@ export { rng } from '../core/rng.js';
 export const soot = P.soot;
 
 /** What the scheme (../../scheme.ts) knows an object as, where its name is another one. */
-const KIND = { 'combat-rack': 'combatRack', crate: 'rack', walkway: 'step', anchor: 'pod', mushroom: 'grow', potato: 'grow', fiberwood: 'grow', rig: 'drill', handdrill: 'drill', vein: 'ground' };
+const KIND = { 'combat-rack': 'combatRack', crate: 'rack', walkway: 'step', anchor: 'pod', mushroom: 'grow', potato: 'grow', fiberwood: 'grow', rig: 'drill', handdrill: 'drill', vein: 'ground', lode: 'ground' };
 
 /** One colour (linear r, g, b) of a thing of this kind, as the scheme in use has it. */
 function drawn(kind, c) {
