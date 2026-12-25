@@ -113,7 +113,7 @@ export function seat(world: World, b: BattleState, how: 'spread' | 'bunched', we
 }
 
 /** The tile nearest to the middle that nothing stands on and nobody is at; null = there is none. */
-function away(world: World, { battle }: GameConfig, hurt: { x: number; y: number }): number | null {
+export function away(world: World, { battle }: GameConfig, hurt: { x: number; y: number }): number | null {
   const { width, base } = world.state.map;
   const b = world.state.battle;
   if (!b) return null;

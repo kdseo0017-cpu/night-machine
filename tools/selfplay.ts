@@ -46,6 +46,7 @@ import type { World } from '../src/core/types';
 import type { BattleState, RaidRecord } from '../src/sim/battle/types';
 import { BOTS, battleBot, type BotName } from './bots/battlebots';
 import { ROOM } from './bots/grow';
+import { WAIT_HOURS, Waits, type Wait } from './bench/waits';
 import { Watchman, warnings } from './bench/watchman';
 import { LEAVES } from './bots/leaves';
 
@@ -94,6 +95,10 @@ interface Life {
   /** Looks in working hours at otters that are not down, and at those of them with nothing to do. */
   work: number;
   idle: number;
+  /** Looks at otters in a bed at any hour, those of them in working hours, and looks at otters that are down. */
+  abed: number;
+  abedAtWork: number;
+  down: number;
   /** Looks in working hours at otters that carry goods to a rack. */
   hauling: number;
   /** Looks at otters that are out to dig or on their way back, and at those of them with the drill at a rock. */
@@ -165,6 +170,8 @@ interface Growth {
 interface Game {
   /** Why this was no game (bench/watchman.ts); empty = it was one. */
   invalid: string[];
+  /** Plans that nobody got on with although everything was there (bench/waits.ts). */
+  waits: Wait[];
   defence: Defence;
   bot: BotName;
   growth: Growth;
@@ -237,6 +244,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const world = sim.createWorld(seed);
   const act = battleBot(bot, config);
   const watchman = new Watchman(config, LEAVES(bot));
+  const waits = new Waits(sim);
   const from = performance.now();
   const b = world.state.battle;
   if (!b) throw new Error('no battle');
@@ -254,7 +262,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   const watch = new StuckWatch(config);
   const idle = new IdleWatch();
   const { day: rules } = config.battle;
-  const life: Life = { looks: 0, work: 0, idle: 0, hauling: 0, out: 0, digging: 0, rig: {}, field: 0, hunger: 0, starving: 0, malnutrition: 0, exhaustion: 0, wornOut: 0, mood: 0, steps: rules.mood.steps.map(() => 0), food: 0, short: 0, racks: { looks: 0, share: 0, full: 0, stone: 0 }, parts: { light: { work: 0, idle: 0, looks: 0, noStone: 0, oreFull: 0, stoneFull: 0 }, dark: { work: 0, idle: 0, looks: 0, noStone: 0, oreFull: 0, stoneFull: 0 } }, days: {}, downs: {}, meals: {}, spoiled: 0, worstMalnutrition: 0, worstExhaustion: 0 };
+  const life: Life = { looks: 0, work: 0, idle: 0, abed: 0, abedAtWork: 0, down: 0, hauling: 0, out: 0, digging: 0, rig: {}, field: 0, hunger: 0, starving: 0, malnutrition: 0, exhaustion: 0, wornOut: 0, mood: 0, steps: rules.mood.steps.map(() => 0), food: 0, short: 0, racks: { looks: 0, share: 0, full: 0, stone: 0 }, parts: { light: { work: 0, idle: 0, looks: 0, noStone: 0, oreFull: 0, stoneFull: 0 }, dark: { work: 0, idle: 0, looks: 0, noStone: 0, oreFull: 0, stoneFull: 0 } }, days: {}, downs: {}, meals: {}, spoiled: 0, worstMalnutrition: 0, worstExhaustion: 0 };
   const every = Math.round(hourTicks(config) / 6);
   let joined = 0;
   let closed = 0;
@@ -337,7 +345,14 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       life.short += food < 1 ? 1 : 0;
       life.worstMalnutrition = Math.max(life.worstMalnutrition, o.malnutrition);
       life.worstExhaustion = Math.max(life.worstExhaustion, o.exhaustion);
-      if (o.down || dutyOf(config, calendarTick(b, world.clock), o) !== 'work') continue;
+      const working = dutyOf(config, calendarTick(b, world.clock), o) === 'work';
+      const abed = !o.down && o.bed >= 0;
+      life.down += o.down ? 1 : 0;
+      life.abed += abed ? 1 : 0;
+      life.abedAtWork += abed && working ? 1 : 0;
+      sums.abedAtWork = (sums.abedAtWork ?? 0) + (abed && working ? 1 : 0);
+      sums.down = (sums.down ?? 0) + (o.down ? 1 : 0);
+      if (o.down || !working) continue;
       life.work++;
       life.hauling += o.haul?.to.at === 'tile' ? 1 : 0;
       const free = hasWork(o) || o.meal || o.care || o.bed >= 0 || o.asleep ? 0 : 1;
@@ -387,6 +402,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     const planned = b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish').map((j) => ({ kind: j.kind, tile: j.tile, steel: j.cost.steel ?? 0 }));
     const { events, rejected } = sim.step(world, commands);
     watchman.see(world, commands, rejected);
+    waits.see(world);
     for (const e of events) {
       if (e.type === 'raid.alarm') defence.alarms.push(outerNow());
       else if (e.type === 'shock') {
@@ -478,6 +494,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   }
   return {
     invalid: watchman.verdict(),
+    waits: waits.list,
     defence,
     bot,
     growth,
@@ -635,6 +652,8 @@ function report(bot: BotName, games: Game[], config: GameConfig): void {
   console.log(`  dug a day          ${Object.keys(games[0]?.dug ?? {}).sort().map((k) => `${k} ${(games.reduce((n, g) => n + (g.dug[k] ?? 0), 0) / lives).toFixed(1)}`).join(', ')}`);
   console.log(`  hunger             mean ${average((x) => x.hunger)}, at 0 ${share((x) => x.starving)} of the time; malnutrition mean ${share((x) => x.malnutrition)}, worst ${spread(games.map((g) => 100 * g.life.worstMalnutrition))}%`);
   console.log(`  exhaustion         mean ${share((x) => x.exhaustion)}, worst ${spread(games.map((g) => 100 * g.life.worstExhaustion))}%, worn out ${share((x) => x.wornOut)} of the time`);
+  const aDay = (f: (x: Life) => number): string => ((config.battle.time.hoursPerDay * games.reduce((n, g) => n + f(g.life), 0)) / games.reduce((n, g) => n + g.life.looks, 0)).toFixed(1);
+  console.log(`  in bed             ${aDay((x) => x.abed)} h a day for each otter, ${aDay((x) => x.abedAtWork)} of them in working hours; down ${aDay((x) => x.down)} h a day`);
   console.log(`  mood               mean ${average((x) => x.mood)}; from listless to thrilled ${(games[0]?.life.steps ?? []).map((_, i) => share((x) => x.steps[i] ?? 0)).join(', ')}`);
   console.log(`  food               ${average((x) => x.food)} days on average, under one day ${share((x) => x.short)} of the time; eaten a game: ${counts((x) => x.meals)}; spoiled ${(sum((x) => x.spoiled) / games.length).toFixed(1)}`);
   console.log(`  down a game        ${counts((x) => x.downs) || 'nobody'}`);
@@ -792,6 +811,13 @@ function tell(bots: readonly BotName[], done: Game[], config: GameConfig): void 
   if (done.some((g) => g.faults.length > 0)) process.exitCode = 1;
   // Before everything else: whose numbers are none.
   for (const bot of bots) for (const line of warnings(bot, done.filter((g) => g.bot === bot).map((g) => g.invalid ?? []))) console.log(line);
+  for (const bot of bots) {
+    const games = done.filter((g) => g.bot === bot);
+    const all = games.flatMap((g) => (g.waits ?? []).map((w) => ({ ...w, seed: g.seed }))).sort((p, q) => q.hours - p.hours);
+    if (all.length === 0) continue;
+    console.log(`STALLED PLANS: ${bot}, ${new Set(all.map((w) => w.seed)).size} of ${games.length} games, ${all.length} plans waited more than ${WAIT_HOURS} hours of work with everything there. The longest:`);
+    for (const w of all.slice(0, 5)) console.log(`  seed ${w.seed}, day ${w.day}: ${w.def}, ${w.hours} h${w.open ? ' and still waiting at the end' : ''} (${w.why})`);
+  }
   for (const bot of bots) if (LEAVES(bot).length > 0) console.log(`${bot} does without, on purpose: ${LEAVES(bot).join(', ')}.`);
   for (const bot of bots) report(bot, done.filter((g) => g.bot === bot).sort((a, b) => a.seed - b.seed), config);
 }

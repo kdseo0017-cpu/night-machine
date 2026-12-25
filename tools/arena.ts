@@ -19,6 +19,7 @@ import { battleConfig } from '../src/config';
 import { configHash, loadWorld } from '../src/core';
 import { calendarTick, skyAt } from '../src/sim/battle/calendar';
 import { SIDES, changeRules, layoutFrom, layoutOf, rulesNow, stage, steelOf, stepsOf, worth, type Counts, type Layout, type Setup, type Side } from './bench/layout';
+import { ordersOf } from './bench/orders';
 import { readPlan, rowsOf, say, type Row } from './bench/plan';
 import { inThread, pool, serve, threads } from './bench/pool';
 import { drawOf, playRaid, type Arm, type RaidResult } from './bench/raid';
@@ -35,7 +36,7 @@ const option = (name: string): string | undefined => process.argv.slice(2).find(
 const LEFT_OUT =
   'Left out of the base: the rig, goods, food, crops and plans; furniture is a typical set (furniture=none leaves it out, and the base falls far more often). ' +
   'The otters are fed, rested and healthy, and stand on firing steps in combat gear at the alarm (arms=rack: they fetch it; arms=none: they hide). ' +
-  'Nobody repairs or gives an order in the raid but the lever. A raid comes from one side, as in the game; side=all takes them in turn.';
+  'Nobody repairs or gives an order in the raid but the lever, unless otters.retreat or otters.posts says so. A raid comes from one side, as in the game; side=all takes them in turn.';
 
 interface Job {
   setup: Setup;
@@ -46,7 +47,7 @@ function work({ setup, seed }: Job): RaidResult {
   const side = setup.side === 'all' ? (SIDES[seed % SIDES.length] as Side) : setup.side;
   if (!SIDES.includes(side)) throw new Error(`side: all or ${SIDES.join(', ')}`);
   const { sim, world } = stage(layoutFrom(setup), setup.monsters, side, seed);
-  return playRaid(sim, world, setup.lever, [{ type: 'debug.raid', count: 1 }]);
+  return playRaid(sim, world, setup.lever, [{ type: 'debug.raid', count: 1 }], ordersOf(setup, sim.config));
 }
 
 /** One line of the table, for programs. */
@@ -56,6 +57,8 @@ export interface Line {
   n: number;
   held: number;
   share: number;
+  /** Held, and nobody went down. */
+  clean: number;
   range90: [number, number];
   seconds: number;
   walls: number;
@@ -87,7 +90,7 @@ function lineOf(labels: string[], setup: Setup, results: RaidResult[]): Line {
   const gunKills = kinds.filter((id) => id !== weapon).reduce((k, id) => k + of(id, (a) => a.kills), 0);
   const per = (kills: number, all: number): number => (all > 0 ? (100 * kills) / all : 0);
   return {
-    labels, setup, n, held, share: held / n, range90: range90(held, n),
+    labels, setup, n, held, share: held / n, clean: results.filter((r) => r.held && r.downed === 0).length / n, range90: range90(held, n),
     seconds: mean(results.map((r) => r.seconds)),
     walls: mean(results.map((r) => r.walls)),
     turretsLost: mean(results.map((r) => r.turrets)),
@@ -125,13 +128,13 @@ export function print(axes: readonly string[], lines: readonly Line[]): void {
     if (l.share > (best.get(fight)?.share ?? -1)) best.set(fight, l);
   }
   const names = axes.length > 0 ? [...axes] : ['base'];
-  const head = [...names, 'held %', '90% range', ' ', 'seconds', 'walls', 'turrets', 'down', 'got in', 'steel', 'on walls', 'power', 'kills/100 steel', 'kills/100 power', 'by kind: number: kills, damage, time with power'];
+  const head = [...names, 'held %', '90% range', ' ', 'nobody down %', 'seconds', 'walls', 'turrets', 'down', 'got in', 'steel', 'on walls', 'power', 'kills/100 steel', 'kills/100 power', 'by kind: number: kills, damage, time with power'];
   const rows = lines.map((l) => {
     const top = best.get(fightOf(axes, l)) as Line;
     return [
       ...(axes.length > 0 ? l.labels : [say(l.setup.turrets)]),
       percent(l.share), `${percent(l.range90[0])}-${percent(l.range90[1])}`,
-      l === top ? 'best' : apart(l.held, l.n, top.held, top.n) ? '' : '~',
+      l === top ? 'best' : apart(l.held, l.n, top.held, top.n) ? '' : '~', percent(l.clean),
       l.seconds.toFixed(0), l.walls.toFixed(1), l.turretsLost.toFixed(1), l.downed.toFixed(1), l.entered.toFixed(1),
       String(l.steel.turrets), String(l.steel.walls), `${l.draw}/${l.output}`, l.killsPer100Steel.toFixed(1), l.killsPer100Power.toFixed(1),
       Object.entries(l.arms).sort(([p], [q]) => Number(p === weapon) - Number(q === weapon)).map(([id, a]) => `${id} ${a.count.toFixed(0)}: ${a.kills.toFixed(1)}, ${a.damage.toFixed(0)}${a.opened >= 1 ? ` (+${a.opened.toFixed(0)} opened)` : ''}${a.powered === null ? '' : `, ${percent(a.powered)}%`}`).join('; '),

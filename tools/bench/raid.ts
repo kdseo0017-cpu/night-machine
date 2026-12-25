@@ -67,7 +67,9 @@ export function playRaid(sim: Sim, world: World, lever: number, first: readonly 
     const shells = new Map(b.monsters.map((m) => [m.id, m.def]));
     const out = sim.step(world, commands);
     events = out.events;
-    if (out.rejected.length > 0) fault ||= `rejected: ${out.rejected.map((r) => `${r.command.type} ${r.reason}`).join(', ')}`;
+    // An otter that monsters stand around cannot be called away: the game says no, as it does to a player.
+    const wrong = out.rejected.filter((r) => r.command.type !== 'otter.move');
+    if (wrong.length > 0) fault ||= `rejected: ${wrong.map((r) => `${r.command.type} ${r.reason}`).join(', ')}`;
     credit(before, landing, shells);
     for (const [key, aim] of Object.entries(b.aiming)) {
       const kind = arm(map.mount[key]?.def ?? '');

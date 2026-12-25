@@ -52,9 +52,11 @@ export interface Setup {
   steps: 'corners' | readonly Spot[];
   /**
    * `arms`: 'steps' = in combat gear on a firing step from the start; 'rack' = in work clothes beside the generator, with a
-   * combat rack; 'none' = no gear to be had: they hide.
+   * combat rack; 'none' = no gear to be had: they hide. `retreat`: the share of its health below which an otter is sent
+   * inside, once in a raid; 0 = never. `posts`: 'lever' = where the lever sends them; 'oneInside' = the one furthest from
+   * the raid is kept in the middle; 'oneAway' = that one goes to the step furthest from the raid; 'inside' = all in the middle.
    */
-  otters: { count: number; arms: 'steps' | 'rack' | 'none'; shooting: number; mood: number };
+  otters: { count: number; arms: 'steps' | 'rack' | 'none'; shooting: number; mood: number; retreat: number; posts: 'lever' | 'oneInside' | 'oneAway' | 'inside' };
   monsters: Counts;
   /** Where the raid comes from; 'all' = each seed another side, in turn. A raid of the game always comes from one side. */
   side: Side | 'all';
@@ -75,7 +77,7 @@ export const PLAIN: Setup = {
   turrets: { turret: 4 },
   place: 'even',
   steps: 'corners',
-  otters: { count: 3, arms: 'steps', shooting: 1, mood: 50 },
+  otters: { count: 3, arms: 'steps', shooting: 1, mood: 50, retreat: 0, posts: 'lever' },
   monsters: { shard: 20 },
   side: 'all',
   lever: 2,
@@ -103,12 +105,23 @@ let { battle } = battleConfig;
 const { size, margin } = battle.deck;
 const HALF = Math.floor(size / 2);
 /** Counted over the bases of bot games at their alarms (`npm run arena -- trust`): what at least half of them have, less the steps. */
-const TYPICAL: Layout['objects'] = (
-  [
+type Thing = readonly [def: string, x: number, y: number, turned?: boolean];
+const things = (list: readonly Thing[]): Layout['objects'] => list.map(([def, x, y, turned = false]) => ({ def, x, y, turned }));
+const TYPICAL = things([
     ['gearRack', 2, 1], ['stove', 1, 2], ['fuelTank', 3, 2], ['smelter', 2, 7, true], ['workbench', 5, 7], ['bed', 7, 2], ['bed', 6, 2], ['bed', 7, 4], ['materialRack', 6, 1], ['materialRack', 6, 4],
     ['materialRack', 6, 5], ['materialRack', 7, 6], ['freezerRack', 3, 6], ['materialRack', -3, 1], ['materialRack', -3, 4], ['materialRack', -3, 5], ['materialRack', -2, 6], ['materialRack', -6, 6], ['refinery', -8, 2],
-  ] as const
-).map(([def, x, y, turned = false]) => ({ def, x, y, turned }));
+]);
+/**
+ * The same for bases of three and four modules, which have the second generator: what at least half of the 26 bases of the
+ * bot `grower` had from day 15 on. Its third and fourth module hold hardly anything.
+ */
+const TYPICAL_LATE = things([
+  ['gearRack', 2, 1], ['stove', 1, 2], ['fuelTank', 3, 2], ['smelter', 2, 7, true], ['workbench', 6, 2, true], ['researchBench', 6, 6, true], ['bed', 7, 2], ['bed', 4, 6], ['bed', 1, 4, true],
+  ['materialRack', 6, 1], ['materialRack', 7, 4], ['materialRack', 5, 2], ['materialRack', 6, 4], ['materialRack', 7, 6], ['freezerRack', 3, 6],
+  ['fuelTank', -6, 2], ['refinery', -8, 2], ['pebbleBoard', -4, 2], ['smelter', -7, 7, true], ['materialRack', -3, 1], ['materialRack', -3, 4], ['materialRack', -3, 5], ['materialRack', -2, 6],
+  ['materialRack', -2, 7], ['materialRack', -6, 6], ['materialRack', 6, 10],
+]);
+const typicalFor = (layout: Pick<Layout, 'joined'>): Layout['objects'] => (layout.joined.length >= 2 ? TYPICAL_LATE : TYPICAL);
 
 /** The config that is played: the game's own, unless `changeRules` has changed a number of it. */
 export const rulesNow = (): GameConfig => ({ ...battleConfig, battle });
@@ -264,9 +277,16 @@ export function layoutFrom(setup: Setup): Layout {
       objects.push(tank);
     }
   }
-  if (setup.furniture !== 'none') objects.push(...(setup.furniture === 'typical' ? fitting(TYPICAL, { base, objects, joined }) : setup.furniture));
+  if (setup.furniture !== 'none') objects.push(...(setup.furniture === 'typical' ? fitting(typicalFor({ joined }), { base, objects, joined }) : setup.furniture));
   if (otters.arms === 'steps' && steps.length < otters.count) throw new Error(`otters: ${otters.count} of them and ${steps.length} firing steps`);
-  const beside: readonly Spot[] = [[2, 2], [6, 2], [2, 6], [6, 6], [2, 4], [6, 4]];
+  const under = (x: number, y: number): boolean => objects.some((o) => {
+    const record = battle.objects[o.def];
+    if (!record?.blocksMove) return false;
+    const [w, h] = o.turned ? [record.h, record.w] : [record.w, record.h];
+    return x >= o.x && x < o.x + w && y >= o.y && y < o.y + h;
+  });
+  const around: readonly Spot[] = [[2, 2], [6, 2], [2, 6], [6, 6], [2, 4], [6, 4], [2, 3], [2, 5], [6, 3], [6, 5]];
+  const beside = around.filter(([x, y]) => !under(x, y));
   return {
     joined,
     tier: setup.tier,
@@ -288,7 +308,7 @@ function fitting(things: Layout['objects'], layout: Pick<Layout, 'base' | 'objec
 }
 
 /** The layout with the typical furniture instead of its own. */
-export const furnished = (layout: Layout): Layout => ({ ...layout, objects: [...layout.objects, ...fitting(TYPICAL, layout)] });
+export const furnished = (layout: Layout): Layout => ({ ...layout, objects: [...layout.objects, ...fitting(typicalFor(layout), layout)] });
 
 /** The layout with only that furniture that is in the way. */
 export const blocking = (layout: Layout): Layout => ({ ...layout, objects: layout.objects.filter((o) => battle.objects[o.def]?.blocksMove || battle.objects[o.def]?.firingStep || battle.objects[o.def]?.gearRack) });

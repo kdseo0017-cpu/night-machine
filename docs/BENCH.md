@@ -27,6 +27,7 @@ otherwise.
 | `steps`, `otters` | firing steps; `otters.count`, `otters.arms` (`steps`, `rack`, `none`), `otters.shooting`, `otters.mood` |
 | `monsters`, `side` | `shard:24,shelled:4`; `east`, `south`, `west`, `north`, or `all` = in turn |
 | `lever` | seconds from the alarm to the lever |
+| `otters.posts`, `otters.retreat` | who stays back in a raid, and at which share of its health an otter is called in |
 | `rules.<path>=<number>` | another number of the battle config for this run, e.g. `rules.weapons.flame.range=7`; the output says that these are not the rules of the game |
 
 What a raid does not need is left out through the start state, never through changed rules: goods, food, sleep, the rig.
@@ -62,7 +63,20 @@ real size, -1.2 at the large one.
 Light 8 with the mild weak spots (rules 55adcdf1), 158 raids of other games again: 70.1% and 69.1%, -0.9 (-2.5 to 0.6); -0.3 at the real
 size, -1.6 at the large one.
 
-By size it can be up to about 4 points off either way. So compare rows of the arena with each other, and do not take a share for that of the game to the
+**Late bases are not solved.** 110 raids of 8 games of `grower` (days 2 to 31, up to four modules, rules 25f0e32), three times each. With each
+base's own furniture (`ways=all`) the arena is right: +0.6 at the real size, -3.0 at the large one, both within chance. With the typical set
+(`TYPICAL`, from the third module on `TYPICAL_LATE`) it depends on the size of the base; held, apart (90% range):
+
+| Modules | Real size | One and a half times |
+|---|---|---|
+| 2 | -1.3 (-3.6 to 0) | **-20.5 (-26.7 to -14.1)** |
+| 3 | +4.8 (0 to 13.3) | -4.8 (-11.1 to 2.6) |
+| 4 | **+15.6 (2.0 to 35.7)** | +4.4 (-10.5 to 23.8) |
+
+So do not read a row on two modules at one and a half times, or one on four, as the game's: rows can be compared, shares cannot.
+Look for a better set on other games than these.
+
+In the first tests, by size, it was up to about 4 points off either way. So compare rows of the arena with each other, and do not take a share for that of the game to the
 point.
 
 It was wrong twice, and both times by what stands inside:
@@ -75,7 +89,7 @@ It was wrong twice, and both times by what stands inside:
   others it helped each of them by 5 to 7. The bench, the pebble board and the refinery changed nothing to speak of. So the arena takes
   it as a part of the door: `doorways=blocked`.
 
-Not covered by the test: bases the bots do not build (concrete, flames, more than two closed modules), a raid in which the
+Not covered by the test: bases the bots do not build (concrete, flames), a raid in which the
 player gives orders. **Run it again whenever the rules of a raid change**: the weak spots alone put the arena off by 7.6 points.
 
 ### First question: which turrets for the same steel?
@@ -112,15 +126,49 @@ The trust test does not cover bases with flames, because its bots built none.
 Day 10, 80 raids a cell, seeds 1 to 80; bare + shelled monsters. Write raids down like this: "3 of 51" was read as 51 + 3 once, and two
 tables of the same rules did not agree until that was found.
 
-| | 48 + 3 | 21 + 12 | 39 + 6 (one in eight shelled, as the rule sends them, half as many again) |
+| | 39 + 6: by the rule | 48 + 3: few | 21 + 12: many |
 |---|---|---|---|
-| 10 basic | 61 | 0 | 14 |
-| 8 basic, 1 mortar | 79 | 0 | 39 |
-| 8 basic, 2 flames | 79 | 41 | 69 |
-| 7 basic, 4 flames | 85 | 78 | 80 |
-| 5 basic, 6 flames | 74 | 81 | 74 |
+| 10 basic | 14 | 61 | 0 |
+| 8 basic, 1 mortar | 39 | 79 | 0 |
+| 8 basic, 2 flames | 69 | 79 | 41 |
+| 7 basic, 4 flames | 80 | 85 | 78 |
+| 5 basic, 6 flames | 74 | 74 | 81 |
 
-Flames alone hold none of the first two (40 raids each).
+The first column of every table is the raid as the rule sends it (one in eight shelled, a shelled one in the room of three), here half as
+many again; judge by that one. Raids with fewer or more shells stand beside it as the extremes.
+
+Flames alone hold none of the extremes (40 raids each); by the rule they were not tried.
+
+### What "held" hides
+
+A raid is lost when all otters are down, so "held" is survival and no easy win: read "nobody down %" beside it. The presets have firing steps
+on the corners only, and there one otter always stands far from the raid. With 18 steps all around the hull the lever sends all three to the
+attacked side. Rules 25f0e32, day 10, 26 + 4 shelled, 80 raids a cell; held % / held with nobody down %:
+
+| | 8 basic | 10 basic | 7 basic, 1 mortar, 2 flames |
+|---|---|---|---|
+| all around, as the lever sends them | 31 / 16 | 60 / 23 | 65 / 45 |
+| all around, the third kept inside (`otters.posts=oneInside`) | 75 / 5 | 90 / 8 | 99 / 19 |
+| all around, the third on the far side (`oneAway`) | 76 / 8 | 94 / 15 | 96 / 25 |
+| corners only, as the lever sends them | 100 / 0 | 100 / 3 | 100 / 13 |
+
+`otters.retreat=0.4` calls hurt otters in, and changes nothing: monsters often stand around them already, and the game refuses the order.
+
+### Raids 5 to 7 on the second generator
+
+Rules 25f0e32, three modules, tier 2, raids by the rule only, 40 raids a cell; held % / held with nobody down %. The arena is a little too easy
+here if anything (see the trust test).
+
+| | Steel | 33 + 5 | 41 + 6 | 47 + 7 | 33 + 5, double walls | 41 + 6 | 47 + 7 |
+|---|---|---|---|---|---|---|---|
+| 10 basic | 400 | 63 / 3 | 20 / 0 | 0 / 0 | 100 / 8 | 70 / 0 | 28 / 0 |
+| 14 basic | 560 | 100 / 0 | 80 / 0 | 35 / 0 | 100 / 38 | 100 / 13 | 100 / 3 |
+| 18 basic | 720 | 100 / 25 | 100 / 3 | 83 / 0 | 100 / 93 | 100 / 57 | 100 / 23 |
+| 12 basic, 3 flames | 579 | 100 / 5 | 85 / 0 | 73 / 0 | 100 / 63 | 100 / 15 | 98 / 0 |
+| 12 basic, 1 mortar | 578 | 98 / 18 | 90 / 0 | 88 / 0 | 100 / 73 | 100 / 43 | 100 / 25 |
+| 10 basic, 2 mortars | 596 | 100 / 35 | 98 / 15 | 93 / 0 | 100 / 100 | 100 / 88 | 100 / 73 |
+
+Basic turrets alone last through raid 7 if one goes on building. What mortars buy is otters that stay on their feet, for less steel.
 
 ### Power comes first
 
@@ -128,7 +176,6 @@ Look at `powered` before blaming a turret. A basic turret waits on 10 and takes 
 while there are 8 to 14 of them and three from the 15th on: 45 monsters on day 10 are held 53% with 14 basic, 29 with 15, 3 with 18. With
 `rules.power.standbyShare=0` it is 94, 96 and 98. The second generator (900) feeds eight. A row with more than 14 basic turrets on tier 1
 says nothing about the turret.
-
 
 ### Doors
 
@@ -236,3 +283,14 @@ repeats it.
 It has found real faults: bots of light 7 that stood still from day 3 on, and in the three people, while they were being
 written, a list that waited for ever for a place for a second smelter while 285 steel piled up. `idle`, `digger` and
 `noTargets` are INVALID by what they are.
+
+Plans that stall are told apart from that, as `STALLED PLANS` (`tools/bench/waits.ts`), and the numbers of the game stay good: all goods for a
+plan lie ready, or what they are made of does, and in more than 12 hours of work nobody does anything for it. Hours count only while the
+machine stands, no raid is on, the place is free, somebody is in the shift, and no plan placed earlier got on. The line says what
+the bench had to say and where the otters were that have its work marked highest: that tells the game's fault from the player's own table of work.
+
+60 games of the three people to day 16 (rules 25f0e32) had 32 of them in 26 games. In 21 (19 games) the bench held a begun component and the smith, with crafting marked
+first, sat at the smelter: the bench is judged by the piece begun on it, and the plan that waits for a turret there is not seen. In 9
+the standard had research marked above crafting by then, and in 2 the smith sat at the refinery and nothing was begun. With one line of
+`atDevice` changed, so that a bench counts as pressing when a plan waits for any of its products, 2 of the 32 were left, both among the
+exploiter's; about as much steel was made (865 against 872 by day 15), and days lived and raids held could not be told apart.
