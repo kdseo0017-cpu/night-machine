@@ -213,13 +213,14 @@ export class Ground {
       // One layer lies on another here, and the upper ones were built last: from the last to the first, and only what
       // lies truly higher wins, the same picture comes out and hardly a place is lit twice. Every place where the ground
       // is seen is marked for the ruts.
-      for (const { idx } of [made.flat, made.life]) for (let i = 0, j = idx.length - 3; i < j; i += 3, j -= 3) for (let k = 0; k < 3; k++) [idx[i + k], idx[j + k]] = [idx[j + k] as number, idx[i + k] as number];
       Object.assign(material, { depthFunc: THREE.LessDepth, stencilWrite: true, stencilRef: GROUND_MARK, stencilZPass: THREE.ReplaceStencilOp });
     }
     const make = (mesher: Mesher, name: string, cast: boolean): THREE.Mesh => {
       const o = new THREE.Mesh(mesher.geometry(), material);
       // All of it is matte: nobody reads how rough a corner is.
       o.geometry.deleteAttribute('aMat');
+      const idx = o.geometry.index?.array;
+      if (!lean && idx) for (let i = 0, j = idx.length - 3; i < j; i += 3, j -= 3) for (let k = 0; k < 3; k++) [idx[i + k], idx[j + k]] = [idx[j + k] as number, idx[i + k] as number];
       this.cells.push(new Cells(o.geometry, Array.from({ length: COLS * ROWS }, (_, i) => ({ x: (i % COLS) * P, z: Math.floor(i / COLS) * P }))));
       o.name = name;
       o.frustumCulled = false;

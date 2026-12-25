@@ -153,8 +153,7 @@ export class World {
   /** The same, without a jump at the edges. */
   private softFloor(board: Board, x: number, y: number, sunk: number, climbs = false): number {
     const r = 0.24;
-    const at = (dx: number, dy: number): number => this.floorAt(board, x + dx, y + dy, sunk, climbs);
-    return (at(-r, -r) + at(r, -r) + at(-r, r) + at(r, r)) / 4;
+    return (this.floorAt(board, x - r, y - r, sunk, climbs) + this.floorAt(board, x + r, y - r, sunk, climbs) + this.floorAt(board, x - r, y + r, sunk, climbs) + this.floorAt(board, x + r, y + r, sunk, climbs)) / 4;
   }
 
   draw(session: Session, board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number, light: WorldLight): void {

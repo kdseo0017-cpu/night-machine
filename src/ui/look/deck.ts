@@ -136,8 +136,6 @@ export class Deck {
   /** `out` = the way out from the hull there. */
   readonly exhausts: { x: number; z: number; out: readonly [number, number] }[] = [];
   strips: Strip[] = [];
-  /** When the floor is drawn among the solid things. */
-  floorOrder = 0;
   /** Small lamps at the edge of a part without walls. */
   edge: Strip[] = [];
   private readonly filled = new Float32Array(LINES);
@@ -162,8 +160,26 @@ export class Deck {
     return o;
   }
 
+  private work: Generator<void, void> | null = null;
+
+  /** Builds the deck of this plan at once. */
   build(plan: DeckPlan): void {
-    this.clear();
+    this.start(plan);
+    while (!this.go());
+  }
+
+  /** Begins the deck of this plan. It takes too long for one picture of a raid, so each `go` does a part of it, and the old deck stays until all of it is ready. */
+  start(plan: DeckPlan): void {
+    this.work = this.parts(plan);
+  }
+
+  /** Goes on with it; says whether nothing is left to do. */
+  go(): boolean {
+    if (this.work?.next().done !== false) this.work = null;
+    return this.work === null;
+  }
+
+  private *parts(plan: DeckPlan): Generator<void, void> {
     const { hull, wall } = plan;
     const { box } = hull;
     const floor = new Mesher();
@@ -178,13 +194,17 @@ export class Deck {
         else this.barePlate(floor, tx, ty, hull);
       }
     }
+    yield;
     for (const p of hull.parts) this.under(hull, p, solids);
     this.joints(plan, solids);
     this.ends(hull, solids, glows);
     this.torn(plan, solids);
     this.layStrips(plan, solids, glows);
+    yield;
+    this.clear();
     this.layLines(plan, solids);
-    this.mesh(floor, materials().whole, 'floor', false).renderOrder = this.floorOrder;
+    // After what stands on it: a floor that is covered costs nothing then.
+    this.mesh(floor, materials().whole, 'floor', false).renderOrder = 1;
     dye('deck', this.mesh(solids, materials().whole, 'deckParts', true).geometry);
     const g = this.mesh(glows.m, this.glowMat, 'deckGlow', false);
     g.geometry.setAttribute('aChan', new THREE.Float32BufferAttribute(glows.chan, 1));
@@ -498,7 +518,8 @@ export class Deck {
   current(scene: LeverScene, load: (tile: number) => { much: number; awake: number }): void {
     (this.lineMat.uniforms.uPulse as THREE.IUniform).value = scheme.light.line;
     this.lines.forEach(({ tile, length }, i) => {
-      const line = scene.lines[i];
+      // While the next deck is under way the scene may have other lines already than those that lie here.
+      const line = scene.lines[i]?.tile === tile ? scene.lines[i] : scene.lines.find((l) => l.tile === tile);
       const { much, awake } = load(tile);
       const k = Math.max(line ? scene.current(line) : 0, scene.down ? awake : 0);
       // The pulse runs on past the end, or it would stay standing there.
@@ -515,6 +536,7 @@ export class Deck {
   }
 
   dispose(): void {
+    this.work = null;
     this.clear();
     this.glowMat.dispose();
     this.lineMat.dispose();

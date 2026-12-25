@@ -15,7 +15,7 @@ import type { Session } from '../session';
 import { anchorShare, turn, type Show } from '../show';
 import type { Signs } from '../signs';
 import { Beams } from './beams';
-import { Deck, HEAD, HEADLAMPS, leading, TAIL, type Headlamp } from './deck';
+import { Deck, HEAD, HEADLAMPS, leading, TAIL, type DeckPlan, type Headlamp } from './deck';
 import { GROUND_Y, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
 import { LookFx } from './fx';
@@ -34,7 +34,7 @@ import { Ground } from './ground';
 import { hullOf, leaves, makeHull, rectsOf, type Hull } from './hull';
 import { kitOf } from './kit';
 import { heartOf, LAMP_AT } from './kit/things';
-import { LightMaps, rooms } from './lightmap';
+import { LightMaps, rooms, type LightPlan } from './lightmap';
 import { LightRig } from './lights';
 import { lerp, smoothstep } from './noise';
 import { pick } from './pick';
@@ -150,7 +150,6 @@ export class LookPainter implements Painter {
       this.relief = relief;
       shared.uRock.value = (this.rock = rock).texture;
       this.ruts.behind();
-      this.deck.floorOrder = 1;
     } else this.relief = makeRelief(this.renderer, this.quality === 'high' ? 1024 : 512);
     shared.uRelief.value = this.relief.texture;
   }
@@ -195,6 +194,8 @@ export class LookPainter implements Painter {
     this.post.forget();
     this.world.settle();
     this.maps.dispose();
+    this.lights = null;
+    this.shape = '';
     this.mapRev = -1;
     this.board = session.board();
     this.anchor = anchorShare(this.board);
@@ -214,7 +215,9 @@ export class LookPainter implements Painter {
     const { camera: look } = show;
     if (this.mapRev !== board.d.mapRev || this.objectsRev !== board.d.objectsRev || this.tier !== board.b.tier) this.rebuild(board);
     // Where pictures are slow anyway, one more slow one is better than old light for a second.
-    this.maps.go(real > 1 / 20 ? Infinity : BAKE_MS);
+    const slow = real > 1 / 20;
+    this.goOn(slow);
+    this.maps.go(slow ? Infinity : BAKE_MS);
     const dt = session.paused ? 0 : real;
     this.fx.rush = session.speed;
     this.fx.update(board, show, dt);
@@ -356,12 +359,15 @@ export class LookPainter implements Painter {
     this.mapRev = d.mapRev;
     this.objectsRev = d.objectsRev;
     this.tier = b.tier;
-    const wall = (x: number, y: number): 'wall' | 'door' | 'wreck' | null => {
-      if (!hull.has(x, y)) return null;
-      const base = map.base[String(y * d.width + x)];
+    const { box } = hull;
+    // As it is now: the deck and its light are worked out over several pictures, and the walls may go on breaking.
+    const walls = Array.from({ length: box.w * box.h }, (_, i) => {
+      const [x, y] = [box.x + (i % box.w), box.y + Math.floor(i / box.w)];
+      const base = hull.has(x, y) ? map.base[String(y * d.width + x)] : undefined;
       if (!base) return null;
       return base.wrecked ? 'wreck' : config.buildings[base.def]?.door === true ? 'door' : 'wall';
-    };
+    });
+    const wall = (x: number, y: number): 'wall' | 'door' | 'wreck' | null => (hull.has(x, y) ? (walls[(y - box.y) * box.w + x - box.x] ?? null) : null);
     this.show.scene.refresh(board, this.show.grid);
     const things = b.objects.map((o) => {
       const def = objectDef(cfg, o);
@@ -382,8 +388,8 @@ export class LookPainter implements Painter {
       },
     } as const;
     const share = rooms(place);
-    this.deck.build({ hull, wall, scene: this.show.scene, things, room: (x, y) => share[(y - hull.box.y) * hull.box.w + x - hull.box.x] ?? 0 });
-    this.maps.bake({
+    const deck: DeckPlan = { hull, wall, scene: this.show.scene, things, room: (x, y) => share[(y - box.y) * box.w + x - box.x] ?? 0 };
+    const next = () => ({
       ...place,
       rooms: share,
       strips: this.deck.strips,
@@ -391,12 +397,30 @@ export class LookPainter implements Painter {
       heart: at,
       pillars: heart ? [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: at.x + sx * pillars.at, z: at.y + sz * pillars.at, half: pillars.half }))) : [],
     });
+    const shape = JSON.stringify([hull.parts, b.tier]);
+    // A deck of another shape is there at once; so is the one under way before it is replaced by the next.
+    this.goOn(true);
+    this.deck.start(deck);
+    this.lights = next;
+    if (shape !== this.shape) this.goOn(true);
+    this.shape = shape;
     this.pods.layout(hull);
     const rects = rectsOf(hull, MAX_HULL);
     shared.uHull.value.forEach((v, i) => {
       const r = rects[Math.min(i, rects.length - 1)];
       if (r) v.set(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2);
     });
+  }
+
+  private shape = '';
+  /** The plan of the light, wanted as soon as the deck under way is ready: that one knows where the lamps are. */
+  private lights: (() => LightPlan) | null = null;
+  /** Goes on with the deck under way, by one part or to its end. */
+  private goOn(all: boolean): void {
+    if (!this.lights) return;
+    while (!this.deck.go()) if (!all) return;
+    this.maps.bake(this.lights());
+    this.lights = null;
   }
 
   private aim([dx, dy]: readonly [number, number]): void {
