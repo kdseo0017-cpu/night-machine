@@ -232,6 +232,7 @@ export class LookPainter implements Painter {
     this.fx.rush = session.speed;
     this.fx.update(board, show, dt);
     const tier = tierAt(show.daylight, show.gloom, scheme.light.tiers);
+    for (const g of this.fx.guests) g.adapt?.(tier);
     this.aim(dt === 0 ? [0, 0] : this.fx.shakeOffset());
     look.width = this.size.w;
     look.height = this.size.h;

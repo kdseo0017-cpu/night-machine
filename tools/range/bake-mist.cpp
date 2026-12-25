@@ -7,13 +7,10 @@
 //
 // It needs fluid.h, light.h and pack.py of that branch beside it.
 //   g++ -O3 -march=native -ffast-math -fopenmp bake-mist.cpp -o mist
-//   C="front=60 burn=20 buoy=11 mix=0.05 heat=2.8 turb=12 spray=10 sprayDiv=80 slump=5 jet1=0.75 sprayT=0.3 expand=3.6 cool=26 coolLate=7
-//      slowHeat=1.05 slow=0.5 rich=1.1 thinLate=0.05 wide=0.42 patchy=0.95 breeze=-0.3 cell=0.14 pic=384 end=6"
-//   ./mist dome form=0 $C sprayT=0.45 jet1=0.2 jet0=1.2
-//   ./mist carpet form=2 $C
-//   ./mist lane form=1 $C front=26 offX=-5
-//   python3 pack.py dome dome --pic=384 --aux=96 --q=54 --out=tools/range/baked/fire      (the same for carpet and lane)
-// The baked files are kept on the branch claude/weapons-fire-files, folder baked/.
+//   the bake `dome`, a fire that turns into a heavy black mass (then pack.py <raw> dome --aux=96 --q=54):
+//   mist <raw> form=0 cell=0.13 pic=512 end=8.4 front=60 burn=20 buoy=11 mix=0.05 heat=2.8 turb=12 spray=12 sprayDiv=80 slump=5
+//     expand=3.4 cool=26 wide=0.42 patchy=0.95 breeze=-0.6 sprayT=0.45 jet1=0.5 jet0=1.1 thinLate=0.03 blurFrom=20 slow=0.34
+//     slowHeat=1.8 coolLate=4 rich=1.6 heavyFrom=2.1 heavyOver=1.4
 #include "light.h"
 
 #include <map>
@@ -99,6 +96,7 @@ int main(int argc, char **argv) {
           float X = g.X(x) - q0[0], Y = g.Y(y), Z = g.Z(z) - q0[1]; if (fabsf(X) > R1 || fabsf(Z) > R1) return; float r = sqrtf(X * X + Y * Y * 1.6f + Z * Z); if (r > R1) return;
           // the canister tears open unevenly: many small jets of different strength, slow in the middle, fast outside
           float a = atan2f(Z, X) + n * 1.7f, e = p("jet1"), q = t * 2.f;
+          if (form == 0) a += 0.5f * sinf(2 * a + 0.7f) + 6.f * (vnoise(X * 1.3f + 9, 1, Z * 1.3f, seed + 5) - 0.5f); // no two jets alike: even ones would give the dome corners
           float j = p("jet0") * (1 + e * (0.30f * sinf(5 * a + 1.1f + q) + 0.26f * sinf(8 * a + 4.0f - q) + 0.24f * sinf(13 * a + 2.2f) + 0.3f * sinf(3 * a + 0.4f) + 0.5f * (vnoise(X * 6, Y * 6, Z * 6 + t * 20, seed + 3) - 0.5f)));
           j *= 0.35f + 0.95f * r / R1;
           float rr = std::max(0.15f, sqrtf(X * X + Z * Z)), V = V0 * (0.4f + 0.6f * z1);

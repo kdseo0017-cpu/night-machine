@@ -65,7 +65,10 @@ function open(): Arena {
     const across = Math.abs(Math.sin(p.angle)) > 0.5;
     return Math.abs(x + 0.5 - p.x) < (across ? wide : deep) / 2 && Math.abs(y + 0.5 - p.y) < (across ? deep : wide) / 2;
   });
+  // Two by two tiles stand wholly on wall (director, 2026-12-25).
+  const blocks = Array.from({ length: 81 }, (_, i): [number, number] => [i % 9, Math.floor(i / 9)]).filter(([x, y]) => wide * deep > 1 && taken(x, y));
   const plan: Plan = {
+    blocks,
     turrets: [], lamps: [[0, 0], [8, 0]], mortars: [], flames: [], shells: 0, steps: [], waves: 0,
     crowd: set.crowd, from: set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
     first: set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: set.count === 1 ? 8 : 4,

@@ -19,19 +19,24 @@ export interface PlumeLook {
   burn: readonly [number, number];
   thin: readonly [number, number];
   fire: number;
+  /** How much its dim parts are held back, early and late, and the seconds between which that changes. */
   toe: readonly [number, number];
+  even?: readonly [number, number];
   inner: number;
   /** What stays of the fire with flashes reduced, and how much yellower it burns then. */
   calm: { fire: number; shift: number };
   soot: readonly [number, number, number];
   pale: readonly [number, number, number];
+  /** How much yellower than a real one it burns. */
+  shift?: number;
 }
 
 export interface Plume {
   x: number;
   y: number;
   z: number;
-  outside: boolean;
+  /** Whether it stays off the base; a number above 1 = so many tiles more or less of a ragged edge there. */
+  outside: boolean | number;
   /** Tiles per tile of the simulation, its turn on the map, and whether it is mirrored: left and right of the way it is turned change places. */
   scale: number;
   turn: number;
@@ -83,10 +88,19 @@ function fragment(): string {
   // The light comes from the sides of the world, the bake knows its own.
   f = swap(f, 'void nmAdd(vec3 dir, vec3 col) {', 'void nmAdd(vec3 dir, vec3 col) {\n  dir.xz = vec2(dir.x * vTurn.x + dir.z * vTurn.y, dir.z * vTurn.x - dir.x * vTurn.y);');
   f = swap(f, 'vec3 P = uOrigin + vec3(p.x * uScale.y, tall, (p.y + tall * CS) / SN) * uScale.x;', 'vec2 flatAt = vec2(p.x * uScale.y, p.y); flatAt = vec2(flatAt.x * vTurn.x - flatAt.y * vTurn.y, flatAt.x * vTurn.y + flatAt.y * vTurn.x);\n    vec3 P = uOrigin + vec3(flatAt.x, tall, (flatAt.y + tall * CS) / SN) * uScale.x;');
+  // Smoke of a great fire hangs over burning ground: it takes more of the light from below, or it is lost in the night.
+  f = swap(f, 'nmB * B.y', 'nmB * B.y * (1.0 + 6.0 * min(uInner, 1.0))');
+  // Great clouds end before the base in billows, not along a ruled line (`outside` = tiles of that, 1 = as a shell's).
+  f = swap(f, 'smoothstep(-0.05, 0.3, nmBeside(P.xz)), uOutside)', 'smoothstep(-0.05, 0.3 + 0.3 * step(1.5, uOutside), nmBeside(P.xz) - max(uOutside - 1.0, 0.0) * nmBillow(P.xz)), min(uOutside, 1.0))');
+  f = swap(f, 'void main() {', `float nmHash1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float nmSoft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(nmHash1(i), nmHash1(i + vec2(1.0, 0.0)), f.x), mix(nmHash1(i + vec2(0.0, 1.0)), nmHash1(i + vec2(1.0, 1.0)), f.x), f.y); }
+  float nmBillow(vec2 p) { return smoothstep(0.15, 0.85, nmSoft(p * 0.55 + 3.0) * 0.6 + nmSoft(p * 1.5) * 0.4); }
+  void main() {`);
   return `flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vTurn;\n${f}`;
 }
 
-const sides = (f: Moment): number => f.power.slice(0, 5).reduce((n, v) => n + v, 0) / 5;
+/** A bake of dust alone has no fire, and says nothing of it. */
+const sides = (f: Moment): number => ((f.power as number[] | undefined) ?? []).slice(0, 5).reduce((n, v) => n + v, 0) / 5;
 
 export class Plumes {
   count = 0;
@@ -115,7 +129,7 @@ export class Plumes {
       uniforms: {
         ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull'),
         ...CLOUD_FRAME,
-        tA: own(stacks.a), tB: own(stacks.b), tAux: own(stacks.aux), tHeat: own(stacks.heat), uAspect: own(bake.aspect),
+        tA: own(stacks.a), tB: own(stacks.b), tAux: own(stacks.aux), tHeat: own((stacks.heat as THREE.Texture | undefined) ?? stacks.b), uAspect: own(bake.aspect),
         uSoot: own(new THREE.Vector3(...look.soot)), uPale: own(new THREE.Vector3(...look.pale)),
       },
       vertexShader: VERT, fragmentShader: fragment(),
@@ -140,6 +154,12 @@ export class Plumes {
       low = Math.min(low, v);
       return low / v;
     });
+  }
+
+  /** How much more light its dust gives back than its look says: at night dust must be read by far less light. */
+  brighten(k: number): void {
+    const [r, g, b] = this.look.pale;
+    (this.mesh.material.uniforms.uPale as { value: THREE.Vector3 }).value.set(r * k, g * k, b * k);
   }
 
   private burning(t: number): number {
@@ -191,10 +211,10 @@ export class Plumes {
     write('iOrigin', p.x, p.y, p.z, p.own);
     write('iWinA', a.cx, a.cv, a.size, M.a);
     write('iWinB', b.cx, b.cv, b.size, M.b);
-    write('iMix', M.f, M.dt, look.fire * p.bright * this.burning(p.t) * even * (p.calm ? look.calm.fire * smoothstep(0, 0.5, s) : 1), p.calm ? look.calm.shift : 0);
+    write('iMix', M.f, M.dt, look.fire * p.bright * this.burning(p.t) * even * (p.calm ? look.calm.fire * smoothstep(0, 0.5, s) : 1), (look.shift ?? 0) + (p.calm ? look.calm.shift : 0));
     write('iBox', x0, y0, x1 - x0, y1 - y0);
-    write('iLook', p.scale, p.mirrored ? -1 : 1, fade, look.toe[0] + (look.toe[1] - look.toe[0]) * smoothstep(0.9, 2.6, s));
-    write('iMore', look.inner * smoothstep(0.7, 1.9, s), over > 0 ? 1.2 * (1 - Math.exp(-over / 1.2)) : 0, p.outside ? 1 : 0, p.mirrored ? p.turn + Math.PI : p.turn);
+    write('iLook', p.scale, p.mirrored ? -1 : 1, fade, look.toe[0] + (look.toe[1] - look.toe[0]) * smoothstep(look.even?.[0] ?? 0.9, look.even?.[1] ?? 2.6, s));
+    write('iMore', look.inner * smoothstep(0.7, 1.9, s), over > 0 ? 1.2 * (1 - Math.exp(-over / 1.2)) : 0, Number(p.outside), p.mirrored ? p.turn + Math.PI : p.turn);
     return true;
   }
 

@@ -7,6 +7,7 @@ import { battleConfig, type GameConfig, type StartId } from '../../src/config';
 import type { ShockWave } from '../../src/ui/show';
 import { SIMS, Session } from '../../src/ui/session';
 import { createGameSim } from '../../src/sim';
+import { placeBuilding } from '../../src/sim/map/edit';
 import { makeMonster } from '../../src/sim/battle/monsters';
 import type { Monster } from '../../src/sim/battle/types';
 import type { GameEvent } from '../../src/sim/types';
@@ -23,6 +24,8 @@ export interface Plan {
   turrets: readonly Spot[];
   /** Objects of the room that stand in the way of what is looked at. */
   without?: (thing: { x: number; y: number }) => boolean;
+  /** Tiles inside the wall that are wall as well: a heavy gun stands on a block of it. */
+  blocks?: readonly Spot[];
   /** Turrets that only shine: in a real raid no weapon stands in the dark by itself. */
   lamps: readonly Spot[];
   mortars: readonly Spot[];
@@ -77,7 +80,7 @@ const PLENTY = 100_000;
 const SCARCE = 0.4;
 
 /** Seconds in which the ring of a great blast runs out. [Claude, for testing] */
-export const SHOVE = 0.8;
+export const SHOVE = 1;
 export const WAVE = { reach: 3, wide: 5, push: 2, still: 2 };
 /** Seconds between two waves of one launcher. In the game the charges set the pace; here one wants to see it again. */
 const WAVE_PAUSE = 6;
@@ -140,6 +143,12 @@ export class Arena {
     Object.defineProperty(this.session, 'sky', { get: () => ({ ...real, hour: hour() }) });
 
     const { session } = this;
+    const { map: ground, d: at } = session.board();
+    const home = session.board().b.deck;
+    for (const [x, y] of plan.blocks ?? []) {
+      const tile = (home.y + y) * at.width + home.x + x;
+      if (!ground.base[String(tile)]) placeBuilding(ground, this.config, null, tile, this.config.battle.start.outerWall);
+    }
     session.send({ type: 'debug.raid', count: 1 });
     session.frame(0.04);
     const { b, d } = session.board();

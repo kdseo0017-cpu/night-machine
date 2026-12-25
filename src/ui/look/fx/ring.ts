@@ -1,7 +1,6 @@
 /**
  * The shockwave of a great blast: a ring of dense air that runs out over the ground. Nothing in it shines. What lies
- * behind it is seen a little beside its place, brighter on its front and darker behind it, and for a moment the air in it
- * turns to mist. All rings are one draw call, laid over the picture with the baked clouds (gl/post.ts).
+ * behind it is seen a little beside its place; in the dark it is not seen at all. All rings are one draw call, laid over the picture with the baked clouds (gl/post.ts).
  */
 import * as THREE from 'three';
 import { uploadRange } from '../gl/batch';
@@ -10,7 +9,7 @@ import { CLOUD_FRAME } from '../gl/post';
 import { smoothstep } from '../noise';
 
 /** Tiles: how thick the front is, and how far it moves what is behind it; how much it brightens and darkens it; its mist. [Claude, for testing] */
-const FRONT = { thick: 0.62, shift: 0.62, shade: 0.42, mist: 0.2 };
+const FRONT = { thick: 0.8, shift: 0.7, shade: 0.1, mist: 0 };
 const ROOM = 8;
 
 export class Rings {
@@ -54,7 +53,7 @@ export class Rings {
           float x = (r - far) / ${FRONT.thick.toFixed(2)}, y = x + 2.6;
           float one = exp(-x * x), two = 0.4 * exp(-y * y * 0.7), k = (one + two) * vHow.x;
           // over the base the air bends less: the walls and rooms stay in their place
-          k *= mix(0.35, 1.0, smoothstep(0.0, 0.8, nmBeside(vAt)));
+          k *= mix(0.12, 1.0, smoothstep(0.0, 0.8, nmBeside(vAt)));
           if (k < 0.015) discard;
           float push = (x * one + y * two) * vHow.x;
           vec2 way = vP / max(r, 1e-3) * push * -${FRONT.shift.toFixed(2)};

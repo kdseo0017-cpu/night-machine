@@ -253,6 +253,8 @@ export interface Guest {
   ready(): boolean;
   /** Whether something of it is laid over the picture now (`Stage.over`). */
   over(): boolean;
+  /** Changes the light of the hour: an eye that is dazzled sees the rest darker. */
+  adapt?(tier: Tier): void;
   dispose(): void;
 }
 /** Where a guest works: in the picture, over the finished picture (gl/post.ts), and at the camera. */

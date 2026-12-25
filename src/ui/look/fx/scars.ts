@@ -1,0 +1,120 @@
+/**
+ * The ground a great fire has stood on: burnt black, broken into slabs that lie askew, and aglow in the cracks between
+ * them until it has cooled. One draw call for all; every place follows from its seed and its age. For looking only.
+ */
+import * as THREE from 'three';
+import { GROUND_Y } from '../dims';
+import { uploadRange } from '../gl/batch';
+import { HEAT } from '../gl/clouds';
+import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
+
+const ROOM = 8;
+/** How bright the cracks are at first; tiles of one slab; how steep the slabs lie. [Claude, for testing] */
+const LOOK = { glow: 2.6, slab: 1.15, askew: 0.75 };
+
+export class Scars {
+  count = 0;
+  private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly at = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4);
+  private readonly how = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4);
+  private readonly ranges = [0, 1].map(() => ({ start: 0, count: 0 }));
+
+  constructor(scene: THREE.Scene) {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
+    g.setIndex([0, 2, 1, 0, 3, 2]);
+    g.setAttribute('iAt', this.at);
+    g.setAttribute('iHow', this.how);
+    g.instanceCount = 0;
+    const material = new THREE.ShaderMaterial({
+      name: 'scars',
+      uniforms: sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uHull', 'uTime'),
+      vertexShader: /* glsl */ `
+        attribute vec4 iAt; // x, z, how far it reaches along and across
+        attribute vec4 iHow; // how dark, how hot, seed, turn
+        varying vec2 vP; varying vec3 vW; flat varying vec4 vHow; flat varying vec2 vSize;
+        void main() {
+          vP = position.xz * iAt.zw * 1.25;
+          float c = cos(iHow.w), s = sin(iHow.w);
+          vW = vec3(iAt.x + c * vP.x - s * vP.y, ${(GROUND_Y + 0.02).toFixed(3)}, iAt.y + s * vP.x + c * vP.y);
+          vHow = iHow; vSize = iAt.zw;
+          gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uTime;
+        ${HULL_PARS}
+        ${LIGHT_PARS}
+        ${HEAT}
+        varying vec2 vP; varying vec3 vW; flat varying vec4 vHow; flat varying vec2 vSize;
+        float h1(vec2 p) { p = fract(p * vec2(0.1031, 0.1030) + 0.137); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+        vec2 h2(vec2 p) { return vec2(h1(p), h1(p + 57.31)); }
+        float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.0), f.x), f.y); }
+        // the way to the nearest joint between two slabs, and which slab this is
+        vec3 slabs(vec2 p) {
+          vec2 i = floor(p), f = fract(p), mr = vec2(0.0), mg = vec2(0.0); float md = 9.0;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + h2(i + g) * 0.9 + 0.05 - f; float d = dot(r, r); if (d < md) { md = d; mr = r; mg = g; } }
+          md = 9.0;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = mg + vec2(x, y), r = g + h2(i + g) * 0.9 + 0.05 - f, q = r - mr; if (dot(q, q) > 1e-4) md = min(md, dot(0.5 * (mr + r), normalize(q))); }
+          return vec3(md, i + mg);
+        }
+        void main() {
+          float seed = vHow.z * 40.0, n = vn(vP * 0.55 + seed) * 0.6 + vn(vP * 1.7 + seed) * 0.4;
+          float ray = vn(vec2(atan(vP.y, vP.x) * 4.0, seed));
+          float r = length(vP / vSize) + (n - 0.5) * 0.34 + (ray - 0.5) * 0.26;
+          float burnt = smoothstep(1.02, 0.42, r) * vHow.x;
+          if (burnt < 0.01) discard;
+          vec2 w = vP + (vec2(vn(vP * 2.3 + seed), vn(vP * 2.3 + 31.0 + seed)) - 0.5) * 0.5;
+          vec3 A = slabs(w / ${LOOK.slab.toFixed(2)} + seed), B = slabs(w / ${(LOOK.slab * 0.42).toFixed(3)} + seed + 9.0);
+          float torn = smoothstep(0.95, 0.35, r);
+          float wide = mix(0.012, 0.085, torn * smoothstep(0.25, 0.75, vn(vP * 0.8 + seed + 5.0)));
+          float gap = 1.0 - smoothstep(wide * 0.45, wide, A.x), fine = (1.0 - smoothstep(0.02, 0.07, B.x)) * 0.5 * torn;
+          // each slab lies askew, and its edge has crumbled
+          vec2 lie = (h2(A.yz + 3.0) - 0.5) * ${LOOK.askew.toFixed(2)} * torn + (h2(B.yz + 8.0) - 0.5) * 0.3 * torn + (vec2(vn(vP * 5.0 + seed), vn(vP * 5.0 + 17.0 + seed)) - 0.5) * 0.5;
+          vec3 N = normalize(vec3(lie.x, 1.0, lie.y));
+          vec3 lit = uAmbient * 0.7 + uSunCol * max(dot(N, uSunDir), 0.0);
+          for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uFlashN) break; vec3 v = uFlashPos[i].xyz - vW; float d = max(length(v), 0.35); lit += uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w) * max(dot(N, v / d), 0.0); }
+          for (int i = 0; i < ${MAX_CONE}; i++) { if (i >= uConeN) break; vec3 l; float a = nmConeAtt(vW, i, l); lit += uConeCol[i].rgb * a * max(dot(N, l), 0.0); }
+          float ash = smoothstep(0.55, 0.8, vn(vP * 1.1 + seed + 60.0)) * smoothstep(0.3, 0.8, r);
+          vec3 c = mix(vec3(0.022, 0.019, 0.017), vec3(0.085, 0.078, 0.07), ash) * (1.0 - 0.8 * gap - 0.5 * fine) * lit * 0.9;
+          // what still burns below shows in the joints: hottest in the middle, and going out from the rim inward
+          float hot = vHow.y * (1.15 - r) * (0.55 + 0.9 * vn(vP * 0.7 + seed + 90.0)) - 0.12 * (1.0 - vHow.y);
+          hot *= 0.94 + 0.06 * sin(uTime * 2.3 + n * 20.0);
+          float k = clamp(hot, 0.0, 1.0), seen = gap + fine * k + 0.05 * k * vn(vP * 7.0 + seed);
+          vec3 g = nmHeat(0.2 + 0.42 * k) * k * k * seen * ${LOOK.glow.toFixed(2)};
+          g.g = max(g.g, g.r * 0.47 * smoothstep(0.12, 0.25, g.r)); // redder and as bright as this, the smoke would take it for eyes and let it through (gl/clouds.ts)
+          c += g;
+          float a = burnt * mix(0.9, 1.0, gap) * smoothstep(0.0, 0.2, nmBeside(vW.xz));
+          gl_FragColor = vec4(c * a, a);
+        }`,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
+    this.mesh = new THREE.Mesh(g, material);
+    this.mesh.name = 'scars';
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+  }
+
+  begin(): void {
+    this.count = 0;
+  }
+  /** `long`, `wide` = tiles from its middle; `dark` and `hot` 0-1. */
+  put(x: number, y: number, long: number, wide: number, turn: number, dark: number, hot: number, seed: number): void {
+    if (dark < 0.01 || this.count >= ROOM) return;
+    const i = this.count++ * 4;
+    this.at.set([x, y, long, wide], i);
+    this.how.set([dark, hot, seed, turn], i);
+  }
+  end(): void {
+    this.mesh.geometry.instanceCount = this.count;
+    this.mesh.visible = this.count > 0;
+    if (this.count > 0) [this.at, this.how].forEach((a, i) => uploadRange(a, this.ranges[i] as { start: number; count: number }, this.count * 4));
+  }
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
