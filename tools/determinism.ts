@@ -340,6 +340,7 @@ function growing(seed: number): boolean {
     return false;
   };
   const RIG = Object.keys(numbers.objects).find((id) => numbers.objects[id]?.onHull) as string;
+  const DOOR = Object.keys(battle.config.buildings).find((id) => battle.config.buildings[id]?.door) as string;
   const rigs = (b: BattleState): number => b.objects.filter((o) => o.def === RIG).length;
   const planned = (b: BattleState, kind: string, layer: string): boolean => b.jobs.some((j) => j.kind === kind && j.layer === layer);
   /** The next step, on whatever place takes it: the others are refused. */
@@ -351,9 +352,13 @@ function growing(seed: number): boolean {
       if (planned(b, 'build', 'deck')) return [];
       return [[0, -deck.size], [0, deck.size], [deck.size, 0], [-deck.size, 0]].map(([x, y]) => ({ type: 'module.place', tile: (deck.y + (y as number)) * width + deck.x + (x as number) }));
     }
-    if (b.jobs.some((j) => j.def === RIG)) return [];
+    if (b.jobs.some((j) => j.def === RIG || j.def === DOOR)) return [];
     const m = b.joined.at(-1) ?? deck;
     const middle = deck.size >> 1;
+    // The new module stands at a closed side of the core: a door in the wall between lets the otters in to hang the rig.
+    const wall = [[middle, 0], [middle, deck.size - 1], [deck.size - 1, middle], [0, middle]].map(([x, y]) => (deck.y + (y as number)) * width + deck.x + (x as number));
+    const between = wall[[m.y < deck.y, m.y > deck.y, m.x > deck.x].findIndex((x) => x)] ?? (wall[3] as number);
+    if (world.state.map.base[String(between)]?.door === null) return [{ type: 'build.place', def: DOOR, tile: between, turned: false }];
     return [[0, middle], [middle, 0], [deck.size - 1, middle], [middle, deck.size - 1]].map(([x, y]) => ({ type: 'build.place', def: RIG, tile: (m.y + (y as number)) * width + m.x + (x as number), turned: false }));
   };
   const first = rigs(world.state.battle as BattleState);
@@ -361,9 +366,9 @@ function growing(seed: number): boolean {
   for (let i = 0; i < limit; i++) {
     const b = world.state.battle as BattleState;
     const commands = i % tickRate === 0 ? next(b) : [];
-    // Goods come as fast as they are used up.
+    // Goods come until there is enough for the plan: with less nobody begins to carry.
     if (i % (10 * tickRate) === 5) {
-      for (const j of b.jobs) for (const item of Object.keys(j.cost)) if ((j.got[item] ?? 0) < (j.cost[item] ?? 0) && !commands.some((c) => c.type === 'debug.goods' && c.item === item) && !Object.values(b.stock).some((x) => (x[item] ?? 0) > 0)) commands.push({ type: 'debug.goods', item, amount: 25 });
+      for (const j of b.jobs) for (const item of Object.keys(j.cost)) if ((j.got[item] ?? 0) + Object.values(b.stock).reduce((sum, x) => sum + (x[item] ?? 0), 0) < (j.cost[item] ?? 0) && !commands.some((c) => c.type === 'debug.goods' && c.item === item)) commands.push({ type: 'debug.goods', item, amount: 25 });
     }
     const mark = markBattle(b, world, battle.config);
     battle.step(world, commands);
