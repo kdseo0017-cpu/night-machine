@@ -177,10 +177,15 @@ export function placeOffered(g: Board, o: DeckObject): boolean {
   return homePower(g, o).powered.has(o.id);
 }
 
-/** May this kind of what a device has made, or a tank holds, be fetched? In lots; all of it once the device stands still or its otter has left. */
+/**
+ * May this kind of what a device has made, or a tank holds, be fetched? In lots; all of it once the device stands still or
+ * its otter has left. What the otter at a bench brings together for its next piece stays there, also when the bench could
+ * make it itself, such as the components of a mortar.
+ */
 export function lotReady(g: Board, o: DeckObject, item: string): boolean {
   const { device, tankVolume } = objectDef(g.cfg, o);
   if (!device && tankVolume === 0) return true;
+  if (device && item !== o.makes && inputsOf(device, o.makes).some((input) => input.item === item) && crewOf(g, o) && nextPiece(g, o).item === o.makes) return false;
   // What somebody is on the way for does not count: else the next one picks up what is made meanwhile, piece by piece.
   const free = available(g, { at: 'object', id: o.id }, item) * (g.cfg.items[item]?.volume ?? 0);
   return (device && item !== o.makes) || free >= g.cfg.goods.lotVolume || (device !== null && !runsOn(g, o));

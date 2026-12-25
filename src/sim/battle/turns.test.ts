@@ -128,6 +128,24 @@ describe('two plans, and goods for one of them', () => {
   });
 });
 
+describe('a piece for stock whose parts the same bench makes', () => {
+  it('is made: what its otter brings together there is not carried away again', () => {
+    const t = house({ steel: TUBE.steel + TUBE.component * PER });
+    t.b.targets[PART]!.amount = TUBE.component;
+    t.until(() => have(t, PART) === TUBE.component, 12 * HOUR);
+    t.b.targets.mortar!.amount = 1;
+    t.until(() => have(t, 'mortar') === 1, 12 * HOUR);
+    expect([have(t, PART), have(t, 'steel')]).toEqual([0, 0]);
+  });
+
+  it('and so it is when both are asked for from the start', () => {
+    const t = house({ steel: TUBE.steel + 2 * TUBE.component * PER });
+    t.b.targets[PART]!.amount = TUBE.component;
+    t.b.targets.mortar!.amount = 1;
+    t.until(() => have(t, 'mortar') === 1, 24 * HOUR);
+  });
+});
+
 describe('the line', () => {
   const SMALL = recipes!.turret!.takes.steel!;
 
