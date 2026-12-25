@@ -73,6 +73,8 @@ export interface BattleDerived {
   objectOn: Int32Array;
   /** Deck objects by id. */
   objects: Map<number, DeckObject>;
+  /** The places before the machines that stand, in the order of the objects. */
+  fronts: { id: number; tile: TileIndex }[];
   /** What has been counted already, while nobody changes anything (./battle.ts, `counted`). Null = count anew every time. */
   counts: Map<string, unknown> | null;
   /** What was worked out about the ground so far; it never changes (./terrain.ts). */
@@ -223,6 +225,26 @@ export function footprint(def: DeckObjectDef, tile: TileIndex, turned: boolean, 
   return out;
 }
 
+/** The tile before a machine where an otter stands to work, and the way from the machine to it: that side is its front. */
+export interface Front {
+  tile: TileIndex;
+  dx: number;
+  dy: number;
+}
+
+/** Where a machine standing (or planned) like this has its front, or null when any side serves. */
+export function frontOf(def: DeckObjectDef, o: { tile: TileIndex; turned: boolean; flipped: boolean }, width: number): Front | null {
+  if (!def.front) return null;
+  let { x, y } = def.front;
+  let [w, h] = [def.w, def.h];
+  // Clockwise, a quarter at a time.
+  for (let quarters = (o.turned ? 1 : 0) + (o.flipped ? 2 : 0); quarters > 0; quarters--) {
+    [x, y] = [h - 1 - y, x];
+    [w, h] = [h, w];
+  }
+  return { tile: o.tile + y * width + x, dx: x < 0 ? -1 : x >= w ? 1 : 0, dy: y < 0 ? -1 : y >= h ? 1 : 0 };
+}
+
 /** Is the tile part of the hull: on the rim of the closed part, where the outer walls stand? */
 export function isOuterTile(b: Modules, width: number, tile: TileIndex): boolean {
   return onRim(b, true, width, tile);
@@ -264,6 +286,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     sight: new Uint8Array(n),
     objectOn: new Int32Array(n).fill(-1),
     objects: new Map(),
+    fronts: [],
     counts: null,
     known: nothingKnown(),
     outerPlaces: [],
@@ -537,9 +560,12 @@ export function refresh(d: BattleDerived, map: MapState, b: BattleState, config:
     d.objectOn[t] = -1;
   });
   d.objects.clear();
+  d.fronts.length = 0;
   for (const o of b.objects) {
     d.objects.set(o.id, o);
     const def = objectDef(config.battle, o);
+    const front = frontOf(def, o, width);
+    if (front) d.fronts.push({ id: o.id, tile: front.tile });
     for (const t of footprint(def, o.tile, o.turned, width)) {
       d.objectOn[t] = o.id;
       if (def.blocksMove) d.ground[t] = 0;

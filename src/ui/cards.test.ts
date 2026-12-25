@@ -91,7 +91,7 @@ describe('the card of a door', () => {
     const { config, d, map } = board();
     const tile = Object.keys(map.base).map(Number).find((x) => d.outer[x] === 1 && config.buildings[map.base[String(x)]!.def]?.door) as number;
     const { whole } = strengthOf(board(), tile);
-    expect(whole).toBeLessThan(config.battle.structures[map.base[String(tile)]!.def]!.hp);
+    expect(whole).toBe(Math.round(config.battle.structures[map.base[String(tile)]!.def]!.hp * config.battle.gate.doorHealth));
     expect(thingCard(session, board(), tile)).toMatch(new RegExp(`\\b${whole}\\b`));
   });
 });

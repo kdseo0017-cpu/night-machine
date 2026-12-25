@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { MARKINGS, PATCHES, START_CONFIGS } from '../../config';
-import { objectDef } from '../../sim/battle/derive';
+import { footprint, frontOf, objectDef } from '../../sim/battle/derive';
 import { swapSpots } from '../../sim/battle/placement';
 import { Camera } from '../camera';
 import { OTTER_SCARVES } from '../looks';
 import { Session } from '../session';
 import * as dims from './dims';
 import { GROUND_Y, TILT } from './dims';
+import { facing } from './facing';
 import { Flow, FLOW } from './flow';
 import { distance, pause } from './gaze';
 import { MAX_CONE, shared } from './gl/lit';
@@ -325,6 +326,46 @@ describe('the kit', () => {
 
   it('the models are as high as the rest of the picture takes them for', () => {
     for (const k of ['WALL_H', 'GROUND_Y', 'STEP_H', 'DOOR_H', 'RUBBLE_H'] as const) expect(modelDims[k]).toBe(dims[k]);
+  });
+});
+
+describe('the front of a machine', () => {
+  it('its model looks at the tile where its otter stands, in all four directions, and lies on its own tiles', () => {
+    const width = 100;
+    const tile = 50 * width + 50;
+    const machines = Object.keys(cfg.objects).filter((id) => cfg.objects[id]!.front);
+    expect(machines.length).toBeGreaterThan(0);
+    for (const id of machines) for (const turned of [false, true]) for (const flipped of [false, true]) {
+      const def = cfg.objects[id]!;
+      const o = { tile, turned, flipped };
+      const front = frontOf(def, o, width)!;
+      const yaw = facing(def, o, kitOf(id), width);
+      const cos = Math.round(Math.cos(yaw));
+      const sin = Math.round(Math.sin(yaw));
+      // Its +z, on the map.
+      expect([id, turned, flipped, -sin + 0, cos + 0]).toEqual([id, turned, flipped, front.dx + 0, front.dy + 0]);
+      // The models of tables are 2 wide and 1 deep, the cabinets 1 wide and 2 deep.
+      const [w, h] = kitOf(id).wide ? [2, 1] : [def.w, def.h];
+      const own = footprint(def, tile, turned, width).map((t) => t % width);
+      expect([id, turned, flipped, sin === 0 ? w : h]).toEqual([id, turned, flipped, Math.max(...own) - Math.min(...own) + 1]);
+    }
+  });
+
+  it('an otter at work looks straight at the machine', () => {
+    for (const [turned, flipped] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+      const session = new Session({ seed: 3, start: 'lastDay' });
+      const board = session.board();
+      const { b, d } = board;
+      const o = b.objects.find((x) => x.def === 'smelter')!;
+      Object.assign(o, { turned, flipped });
+      const front = frontOf(cfg.objects.smelter!, o, d.width)!;
+      const worker = b.otters[0]!;
+      Object.assign(worker, { device: o.id, cost: 0, x: front.tile % d.width, y: Math.floor(front.tile / d.width) });
+      const show = new Show(() => {}, () => {});
+      for (let i = 0; i < 60; i++) show.update(session, 1 / 30);
+      const { angle } = show.otterView(worker.id);
+      expect([turned, flipped, Math.round(Math.cos(angle)) + 0, Math.round(Math.sin(angle)) + 0]).toEqual([turned, flipped, -front.dx + 0, -front.dy + 0]);
+    }
   });
 });
 

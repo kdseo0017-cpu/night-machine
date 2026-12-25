@@ -21,7 +21,7 @@ import { isStoker } from './pastime';
 import { awaited, dueOf, turnsOf, type Turns } from './turns';
 import { awaitsFuel } from './travel';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
-import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
+import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, seatsOf, type Reach, type Spot } from './ways';
 
 // ------------------------------------------------------------------------------------------------
 // Trips
@@ -484,7 +484,7 @@ function atDevice(column: Column, only?: number): (look: Look) => Take | null {
       if (!def?.crewed || def.column !== column || offLimits(g, device.tile) || !placeOffered(g, device)) continue;
       const sitter = crewOf(g, device);
       if (sitter && only === undefined && !givesWay(g, sitter, mark, device)) continue;
-      const sides = sidesOf(g, placeTiles(g, { at: 'object', id: device.id }));
+      const sides = seatsOf(g, device.id);
       const spot = closest(reach, sides, (t) => stand(t) || (sitter?.post === t && !closingTiles(g).has(t)));
       if (!spot) continue;
       const { item } = nextPiece(g, device);

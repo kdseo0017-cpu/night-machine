@@ -148,6 +148,11 @@ export interface DeckObjectDef {
   /** Footprint in tiles before turning. */
   w: number;
   h: number;
+  /**
+   * The one tile before it on which an otter stands to work [director 2026-12-25], counted from its top left tile before
+   * turning and just outside its footprint. It turns with the machine and stays free. null = it has no front, any side serves.
+   */
+  front: { x: number; y: number } | null;
   blocksMove: boolean;
   blocksSight: boolean;
   /** The player may move it between raids. */
@@ -286,7 +291,8 @@ export interface StartDef {
   /** Outer wall tiles that hold a door instead. */
   doors: { def: string; x: number; y: number }[];
   turrets: { def: string; x: number; y: number }[];
-  objects: { def: string; x: number; y: number; turned: boolean }[];
+  /** `turned` and `flipped` as in `DeckObject`. */
+  objects: { def: string; x: number; y: number; turned: boolean; flipped?: boolean }[];
   otters: { name: string; x: number; y: number }[];
   /** Racks for a crop, still empty. */
   crops: { def: string; x: number; y: number }[];
@@ -530,6 +536,7 @@ export interface BattleConfig {
 }
 
 const FURNITURE = {
+  front: null,
   blocksMove: true,
   blocksSight: false,
   movable: true,
@@ -609,10 +616,15 @@ export const beginning: StartDef = {
   firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
 
+/** The first dark era comes at the end of this day [on trial, accepted by the director 2026-12-24]. */
+const LIGHT_DAYS = 24;
+/** When work begins on it. */
+const LAST_MORNING = 24 * (LIGHT_DAYS - 1) + 7;
+
 /** One day before the dark era: a base as it may look by then, both modules wrapped. All of it is [Claude, for testing]. */
 export const lastDay: StartDef = {
   ...beginning,
-  hour: 175, // day 8, when work begins
+  hour: LAST_MORNING,
   modules: [{ x: -9, y: 0, closed: true }],
   gaps: [],
   wrecks: [],
@@ -642,13 +654,15 @@ export const lastDay: StartDef = {
     { def: 'bed', x: -7, y: 1, turned: false },
     { def: 'bed', x: -6, y: 1, turned: false },
     { def: 'fuelTank', x: 1, y: 1, turned: false },
+    { def: 'fuelTank', x: -8, y: 3, turned: false },
+    { def: 'fuelTank', x: 3, y: 1, turned: false },
     { def: 'materialRack', x: 5, y: 1, turned: false },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 5, y: 7, turned: false },
     { def: 'materialRack', x: 6, y: 7, turned: false },
     { def: 'stove', x: -4, y: 1, turned: true },
     { def: 'freezerRack', x: -2, y: 1, turned: false },
-    { def: 'smelter', x: 1, y: 6, turned: true },
+    { def: 'smelter', x: 1, y: 6, turned: true, flipped: true }, // its front away from the wall
   ],
   otters: [
     { name: 'otter.name.0', x: 2, y: 2 },
@@ -663,13 +677,13 @@ export const lastDay: StartDef = {
     { def: 'mushroom', x: -7, y: 7 },
     { def: 'mushroom', x: -6, y: 7 },
   ],
-  goods: { shale: 180, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2 },
+  goods: { shale: 640 /* with the store a little short of four dark days: some hours of pumping on a field [ops, for testing] */, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2, preservedMeal: 4 },
   piles: [],
-  fuel: 200,
+  fuel: 300,
   targets: { simpleMeal: 6 }, // its kitchen has been at work for days [Claude, for testing]
   research: ['mortar'], // one stands there
   signal: 125, // a little below what the rule gives by then: the base has had its losses
-  firstRaid: { from: 178, to: 186, monsters: null },
+  firstRaid: { from: LAST_MORNING + 3, to: LAST_MORNING + 11, monsters: null },
 };
 
 /** A closed base with a big raid a minute away, to look at the fight at once. All of it is [Claude, for testing]. */
@@ -718,6 +732,13 @@ export const bigRaid: StartDef = {
 
 const NO_FLAME = { heat: 0, coneCosSquared: 1, burnSeconds: 0, restSeconds: 0 };
 
+/**
+ * Monsters gather at the wall across from the generator and at gates: the numbers with which that was measured. The rule, about
+ * six of ten strikes in the best 7 tiles, and the door [director 2026-12-25, for testing]; the numbers that bring that about
+ * [Claude, for testing].
+ */
+export const gathering: BattleConfig['gate'] = { window: 17, nearTiles: 10, axis: 6, axisTiles: 5, door: 5, lower: 3, cap: 0.15, doorHealth: 0.95 };
+
 export const battleNumbers: BattleConfig = {
   deck: { size: 9 /* [director 2026-12-22] */, margin: 96 },
   start: beginning,
@@ -728,8 +749,8 @@ export const battleNumbers: BattleConfig = {
   time: { hourSeconds: 30, hoursPerDay: 24, wake: 6, workFrom: 7, workTo: 19, bed: 22 }, // [approved, for testing]
   era: {
     on: true,
-    lightDays: 8, // [director]
-    darkDays: 2, // [director]
+    lightDays: LIGHT_DAYS,
+    darkDays: 4, // [on trial, accepted by the director 2026-12-24]
     noticeHours: 24, // [approved]
     warningHours: 2, // [director]
     graceSeconds: 15, // [director]
@@ -804,6 +825,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1,
       h: 2,
+      front: { x: 1, y: 0 },
       buildable: true,
       cost: { stone: 20, steel: 10 }, // [director 2026-12-25: far less steel; amounts for testing] and no component: it has to stand on the first day
       buildSeconds: 30,
@@ -851,6 +873,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1, // size and trays [Claude, for testing]
       h: 2,
+      front: { x: 0, y: 2 }, // at its narrow end, where the tray is [Claude, for testing]
       buildable: true,
       cost: { stone: 30, ore: 20 }, // [director 2026-12-25: stone and ore, never steel; amounts for testing]
       buildSeconds: 6,
@@ -863,6 +886,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 2,
       h: 1,
+      front: { x: 1, y: 1 },
       buildable: true,
       cost: { stone: 20, steel: 10 }, // never a component, since it is what makes them
       buildSeconds: 30,
@@ -899,6 +923,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1,
       h: 2,
+      front: { x: 0, y: 2 }, // at its narrow end, where the tray is [Claude, for testing]
       buildable: true,
       cost: { steel: 40, component: 2 },
       buildSeconds: 30,
@@ -928,6 +953,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 2,
       h: 1,
+      front: { x: 1, y: 1 },
       buildable: true,
       cost: { stone: 20, steel: 10 },
       buildSeconds: 30,
@@ -983,8 +1009,8 @@ export const battleNumbers: BattleConfig = {
   },
   rescue: rescueNumbers,
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
-  // The rule, about six of ten strikes in the best 7 tiles, and the door [director 2026-12-25, for testing]; the numbers that bring that about [Claude, for testing].
-  gate: { window: 17, nearTiles: 10, axis: 6, axisTiles: 5, door: 5, lower: 3, cap: 0.15, doorHealth: 0.95 },
+  // OFF [ops 2026-12-25: stopped when bots lost three games in ten more by day 13]. On again: `gate: gathering`.
+  gate: { ...gathering, window: 0, doorHealth: 1 },
   push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {

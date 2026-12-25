@@ -6,21 +6,30 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 | What | Where it stands |
 |---|---|
+| Monsters gather at the wall across from the generator and at gates | written and in the code, switched off: with it bots lost three games in ten more by day 13, far more than was meant |
 | Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
-| The front tile of machines, where an otter stands to work | `claude/build-3-front-look`, comes through defence |
 
 ## Next file
 
-Compared with the last one, `f392dfe`. Its saves do not open (save version 29 instead of 27: a save holds the call for help and its bunker, and where each monster means to strike).
+Compared with the last one, `c69cc1e`. Saves of that file still open.
 
-- **The rescue of the fourth otter.** Some 18 to 24 hours after the end of the third raid somebody calls for help over the radio, and can be heard for three days. A yellow notice says how many hours of driving it is and how many are left; a sign at the edge of the screen points there. An old bunker stands there, the last module of an older machine, with 1.1 to 1.2 times as many monsters around it as in the last raid. Nobody goes out: the base drives there, anchors, and fights from its walls. When the last monster is dead the door opens and the otter walks aboard, skilled in what the crew is worst at. It brings a recorder with five lines on living through the dark, kept in the log; their words are a draft. A call that was missed comes again after two or three days from another place.
-- **Monsters gather.** They used to strike the outer wall wherever they came to it. Now they are drawn to the stretch of wall across from the generator, and to gates. A gate in the outer wall is a little weaker than its wall: it has 95 % of its health, and its card says so (475 instead of 500).
+- In windows wider than 1000 px the corner with the clock is a little wider, and the box of the goods grows with its words: with wider letters than ours the English food numbers ran out of it, and "Night" was cut off.
+- A base with many plans and many machines runs a little lighter; nothing in the game changes by it.
+
+## Handed out
+
+### `c69cc1e`, 2026-12-25, the 12th file of build 3
+
+Compared with the last one, `f392dfe`. Its saves do not open (save version 30 instead of 27: a save holds the call for help and its bunker, and which way a machine faces).
+
+- **The rescue of the fourth otter.** Some 18 to 24 hours after the end of the third raid somebody calls for help over the radio, and can be heard for three days. A yellow notice says how many hours of driving it is and how many are left; a sign at the edge of the screen points there. An old bunker stands there, the last module of an older machine, with 1.1 to 1.2 times as many monsters around it as in the last raid. Nobody goes out: the base drives there, anchors, and fights from its walls. When the last monster is dead the door opens and the otter walks aboard, skilled in what the crew is worst at. It brings a recorder with five lines on living through the dark, kept in the log; their words are a draft. A call that was missed comes again after two or three days from another place. The window of the call says how many monsters stand there and how many came in the last raid. In Korean monsters are called 괴이 everywhere.
+- **The first dark era comes on day 25 and lasts four days**, on trial; until now it came on day 9 and lasted two. Before it there is time for the whole base. Leaving stands among the first steps only from the day before the dark on, and the box of the food counts the days until the light only from then on. In 12 games played by bots 10 came to the dark, with fuel for 127 to 181 hours where 98 are needed, and all 10 into the light. The start for testing "one day before the dark" now begins on the morning of day 24, a little short of fuel: some hours of pumping on the nearest shale field are enough, and whoever stays where it begins runs dry before the light.
+- Refined fuel is kept up to 200 by itself instead of 100. An otter that goes down on its night watch hands the watch on.
+- **Machines have a front.** Stove, workbench, smelter, refinery and research bench need one free tile before them, where the otter stands to work. It is shown while the machine is placed or selected, nothing can be built on it, and `R` turns the machine in four directions. A machine cannot be placed where something stands on that tile, unless it is already ordered away.
 - **A planned turret no longer waits for days with everything for it aboard.** A bench that can make what a plan waits for comes before the smelter, also while a component is begun on it. In 60 games played by bots a plan waited more than 12 hours of work 32 times before and 2 times now. That was measured on `25f0e32` with this change alone. As much steel is made as before, within 1 %; less of it lies about (on day 15, 23 pieces instead of 36).
 - **Basic turrets and mortars are aimed by hand as well**, as the flame turret is: pick one, then a right click on a monster; a double click picks all of its kind. A basic turret has to see the monster itself. For a mortar it is enough that any turret or otter sees it, and it aims at the tile where the monster stands when it fires, not ahead of it; closer than its least range it refuses. A turret sent to a monster far from the walls is among the first to go dark when power is short.
 - A refinery no longer stands still when the nearest tank holds less than a load of shale (25) and a full load lies further away, when several small heaps make a load together, when a plan needs less than a load, or when less than a load is all there is and no rig is pumping. While a rig pumps and only the stock is to grow, it still waits for a load.
 - In a window 720 high the rows of the generator's card all fit. The English button for doing something first is shorter, so that long names stay inside it.
-
-## Handed out
 
 ### `f392dfe`, 2026-12-25
 

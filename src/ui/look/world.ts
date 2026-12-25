@@ -25,6 +25,7 @@ import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, type O
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
 import { BUNKER, CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
+import { facing } from './facing';
 import { heartOf, HEARTS, ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
 import { goods, LIE, monster, otter, stack as stacked, walkway, type Rig, type Words } from './models';
@@ -307,10 +308,11 @@ export class World {
       // One pebble is with whoever throws.
       if (def.players > 0) state.taken = this.games.has(o.tile) ? 1 : 0;
       state.used = def.bed && b.otters.some((q) => bedUnder(board, q)?.id === o.id);
-      // A turned thing has its front to the right, and what lies in it turns with it.
-      const yaw = (o.turned ? -Math.PI / 2 : 0) + (kit.wide && def.w < def.h ? Math.PI / 2 : 0);
-      const across = (px: number, pz: number): number => x + (o.turned ? pz : px);
-      const down = (px: number, pz: number): number => y + (o.turned ? -px : pz);
+      // What lies in it turns with it.
+      const yaw = facing(def, o, kit, d.width);
+      const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+      const across = (px: number, pz: number): number => x + px * cos - pz * sin;
+      const down = (px: number, pz: number): number => y + px * sin + pz * cos;
       stamper.put(kit, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);
       const parts = def.fuelStore && fitted >= 0 ? HEARTS[tier]?.parts : undefined;
       if (parts) stamper.put(parts, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);

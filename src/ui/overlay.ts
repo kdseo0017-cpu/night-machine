@@ -71,6 +71,7 @@ export class Overlay {
       const { fire } = signs;
       if (fire) this.fieldOfFire(ctx, board, fire.def, [fire.tile, ...(fire.more ?? [])], px);
       for (const tile of fire?.more ?? []) this.edge(ctx, [tile], d.width, '#ffffff', 2 * px);
+      this.stands(ctx, board, signs, px);
       this.opened(ctx, board, signs, px);
       const { call } = signs;
       if (call) {
@@ -284,6 +285,28 @@ export class Overlay {
     ctx.fillStyle = 'rgba(200,225,255,0.3)';
     for (const t of patch) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
     if (frame.length > 0) this.edge(ctx, frame, width, '#ffffff', 2 * px);
+  }
+
+  /** Two feet in a dashed frame on each place where an otter stands to use a thing; faint where something is in the way. */
+  private stands(ctx: Ctx, { d }: Board, { stands }: Signs, px: number): void {
+    ctx.lineWidth = 2 * px;
+    ctx.setLineDash([0.16, 0.1]);
+    for (const { tile, kind, faint, stood } of stands) {
+      const x = tile % d.width;
+      const y = Math.floor(tile / d.width);
+      ctx.strokeStyle = ctx.fillStyle = { plan: PLAN, ok: GOOD, blocked: BAD, open: '#ffffff' }[kind];
+      ctx.globalAlpha = faint ? 0.25 : 0.9;
+      ctx.strokeRect(x + 0.1, y + 0.1, 0.8, 0.8);
+      // Whoever stands there shows it well enough.
+      if (stood) continue;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(x + 0.5 + side * 0.12, y + 0.5, 0.075, 0.13, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
   }
 
   /** A lamp on every device: green while it works, yellow while it waits for something the player could change. */

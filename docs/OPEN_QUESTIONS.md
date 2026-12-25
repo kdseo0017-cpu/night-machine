@@ -60,6 +60,84 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   `outOfBounds`). A command that is not an object, or whose `type` is not a known command, is rejected as
   `unknown command`. Extra fields are ignored.
 
+## Build 4: the long rhythm (2026-12-25)
+
+24 light days and 4 dark ones (docs/DECISIONS.md, 2026-12-24, addenda 31 and 32, on trial). Raids are untouched. Only
+`era.lightDays` and `era.darkDays` are the director's; what follows from them is read from the config.
+
+### Claude's readings (built this way, not approved yet)
+
+- **B4-T1 What to have** keeps its rule: the dark era and the two hours before it, now 98 hours. The line at the lower right counts against it from the first minute ("30 / 98 hours"), and its window names the pieces that are missing and how many days they take at this pace. There is no new text for it.
+- **B4-T2 Refined fuel** is kept in stock up to 200 instead of 100: the same two thirds of a dark era with two modules.
+- **B4-T3 Food for the dark** is counted for the last day and the dark era, five days, and no longer for all the days before it, which nobody stores for. The box of the food names the days until the light only from the notice on; the window of the dark era says "needed".
+- **B4-T4 The first steps** ask for leaving from the notice on, one day before the dark. Until then the line would have stood there for three weeks.
+- **B4-T5 The start on the last day** is day 24 at 7:00, with 940 shale aboard of the 960 that four days take, and three tanks for it. *(860 before: then a whole day on the nearest field and leaving at the last moment ended an hour short, on seeds 1, 2 and 8. With 900 leaving at the warning was lost on seed 2, with 920 and 940 it was won.)* It is as before a start that needs a day's digging on a field.
+- **B4-T6 The watch** in the dark nights is given up by an otter that goes down. Four nights were long enough for that to happen.
+- Saves from before open no more, as with every change of a number that is not listed as an earlier page; the save version stays.
+
+### Is there a way through? What it takes, from the config
+
+98 hours. A field gives 480 shale at 6 an hour and rig, plain ground 1. Each module has its rig.
+
+| Modules | Fuel in shale | Raw: tanks beside the generator, fields, hours on them | Refined: pieces, shale for them, tanks, fields, hours on them, hours at the refinery |
+|---|---|---|---|
+| 2 (tier 1) | 980 | 3, 2.0, 82 | 327, 654, 1, 1.4, 54, 16 |
+| 3 (tier 2) | 1470 | 5, 3.1, 82 | 490, 980, 2, 2.0, 54, 24 |
+| 4 (tier 2) | 1960 | 7, 4.1, 82 | 654, 1308, 3, 2.7, 54, 33 |
+
+The light era has 576 hours, so nothing has to change for it. With two modules the refinery is a convenience, with four nearly a must.
+
+### Whole games, both rhythms
+
+`grower`, seeds 1 to 12, raids as they are, the fourth otter's rescue in it, played to day 29.
+
+| | 24 + 4 | 8 + 2 |
+|---|---|---|
+| Alive on day 25 | 10 of 12 | 10 of 12 |
+| Fuel at its first dark, hours (98 and 50 needed) | 127 to 181 | 102 to 125 |
+| Through its first dark | 10 of 10, 33 to 85 hours left | 12 of 12 |
+| Lost, all by raids | raids 6 and 7, days 21 and 23 | raid 4 twice, days 12 and 13 |
+| Raids before day 25, median | 7 | 6 |
+
+- **The rhythm does not make raids harder, and nobody was swallowed.** Twenty-four games cannot show a difference of one or two.
+- **With the monsters drawn to the generator's side and to gates** (save version 29), the same seeds: 9 of 12 alive on day 25 in the long rhythm (125 to 160 hours at the dark, all 9 through), 8 of 12 in the old one. The losses are raids 2 to 4, days 7 to 14.
+- This bot stands with 7 or 8 basic turrets from the second raid to the sixth, while the raid grows from 20 to 45. It never makes a flame turret.
+
+- **More modules get their fuel together too,** at tier 2 with the refinery: 127 to 139 hours with four modules (5 games), 129 and 151 with three, 157 to 181 with two; 2 to 4 tanks.
+
+The people of `tools/bots/people.ts`, 20 seeds each, the state before the rescue, to day 29 (measured by the lab): games alive after day 16 / 20 / 24 / 28.
+
+| | 24 + 4 | 8 + 2 |
+|---|---|---|
+| standard | 18 / 17 / 16 / 16 | 16 / 16 / 16 / 16 |
+| exploiter | 12 / 11 / 11 / 11 | 13 / 13 / 13 / 8 |
+| novice | 8 / 0 / 0 / 0 | 7 / 7 / 1 / 0 |
+
+All 27 that reached the four dark days came through, with 146 hours of fuel or more at their start. Every loss is a raid, at tier 1 with two modules. In the long rhythm the novice falls sooner, at the fifth raid. The lab found it there with 23 basic turrets and more on the first generator, whose standby draw leaves too little to fire with; why the rhythm brings that forward was not looked into.
+
+### Is the dark empty?
+
+Working hours with nothing to do in the four days, three of the bases above. "Orders" = every open project in line, steel and
+components without end. A crew of four has 192 working hours there.
+
+| Seed | As the bot plays | With orders | With orders and 300 ore more |
+|---|---|---|---|
+| 1 | 84% | 34% | 23% |
+| 3 | 90% | 47% | 25% |
+| 5 | 61% | 20% | 3% |
+
+- What was left to do on day 25: 68 of 148 hours of research in every game; 10 ore an hour at the smelter, 3 steel an hour as components, 40 shale an hour at the refinery.
+- **Work is not what lacks, but ore and steel to work on:** digging stands still for four days. Half of the bases came with 430 ore, the other half with none. Nothing on the screen says "take ore along".
+
+### Faults of the bots that decided late games
+
+They are mended; what was measured of late days before 2026-12-25 has them in it.
+
+- A place that the game refused was asked for again every second, and nothing else was ordered (`sensible`, from day 4).
+- The order of refined fuel did not grow with the modules (`grower`: 93 of 98 hours with four).
+- A door behind which the wall of a room stood counted as the way into a module, so its last wall was refused for ever (`grower`, from day 16 to 18 on).
+- Ore for the dark was a fixed amount, two days' worth.
+
 ## Build 4: wounds and care (2026-12-25)
 
 Built from `docs/design/body-rooms-care.md`, sections 11 to 16, and the rules marked "from build 4" in the sections before
@@ -396,13 +474,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 
 **To ask after play:** should a player who adds no turret fall at the second raid in every game? If not, the smallest change is the growth of the raid with time (the signal), not the interval.
 
-**Places that still assume the old rhythm** (light 8 days, dark 2, raids every one to three). The rules themselves read all of it from the config.
-- Texts: the first screen says "every few days" and stays right. The first raid "on the evening of day 2" is written out in two texts (`intro.1`, `guide.turret`), in both languages.
-- Starts: `lastDay` begins at hour 175 and its raid comes at hours 178 to 186, both counted by hand from a dark era at hour 192.
-- Bots: the usual ones buy and store for a dark era that comes on day 9 (500 shale, a module no later than three days before). A game of self-play ends after 12 days, unless `days=` is given; one with a dark era on day 25 needs `days=` or a larger limit.
-- Tests: the length of light and dark is pinned in `journey.test.ts`, in one place. The rest derives it.
-- Browser walk: two checks name "day 8, 22:xx" and "day 9, 06:00" for the saves around the dark.
-- Design: `raids-screen.md` 1.10.5 ("because raids come every two days") and `body-rooms-care.md` ("Raids come every 1 to 3 days here"), where the length of a hospital stay was weighed against it. Research of 16 to 48 hours a project was planned for a first dark era on day 9.
+**The rhythm of 24 light and 4 dark days** is built (2026-12-25), see "Build 4: the long rhythm". What was listed here as resting on the old one is done; two reasons in the design still speak of raids "every two days" (`raids-screen.md` 1.10.5) and "every 1 to 3 days" (`body-rooms-care.md`), and their rules stay.
 
 ### Corner turrets, no stock targets, mushroom racks (addendum 34; built this way, not approved yet, all [Claude, for testing])
 
@@ -412,6 +484,27 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R41 The step "food" in the list of first things** is done when there are a stove, a mushroom rack and a target for some dish. Its line now also asks for the target.
 - **B3-R42 Signs of materials.** All goods in the top bar open their description, food included; a price in a card does the same and leaves the card alone. For steel, components, refined fuel and meals the block of the target stands under it, as it did for steel before.
 - **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile stay there.
+
+### Fronts of machines (addendum 34; built this way, not approved yet, all [Claude, for testing])
+
+- **B3-R51 Two machines never share the place before them.** The one whose otter comes second would stand idle without the player seeing why.
+- **B3-R52 Which tile it is.** Workbench, research bench and stove are worked at from a long side: seen from the otter that stands there, it is the tile before the right half. Smelter and refinery are worked at from a narrow end, where their models have the tray. Workbench, research bench, smelter and refinery begin with it below them, the stove with it to its right; R turns them clockwise.
+- **B3-R53 A blocked front** can only come from outside the plans, since none may cover it: nobody gets there, or somebody who is down lies on it. Then the machine says "no way to get there". An otter that only passes its time there makes room.
+- **B3-R54 What is shown.** Two feet in a dashed frame. With something in hand that takes floor, the places of all machines standing and planned show in blue; of the combat rack's eight, those in a wall are left out and those under furniture are faint.
+- **B3-R55 Turning a machine on its place** is an order to move it, as it was with a bed.
+- **B3-R56 Fronts and plans that wait or take the place of others** (design 8.22 and 8.23). Building takes down what stands on the new thing's own tiles, and never what stands on the place before a machine: there the machine is refused, so that nothing goes that the player did not point at. What the player has ordered away counts as gone, and the machine waits for it. The other way round, something may be planned before a machine that is to leave, and waits until it has. When the order to leave is called off, what waited for it goes as well.
+
+**Measured after addendum 34** (60 games each, seeds 1 to 60, to the end of the second raid; raid sizes untouched)
+
+| Player | First raid held (day 2.0, 14 monsters) | Second raid held (day 6.5 on average, 24 bodies) | Lost in the second: walls / turrets / otters down | Second raid without a wall or turret lost |
+|---|---|---|---|---|
+| (a) adds no turret | 60 of 60 | 0 of 60 | 4.8 / 0 / 3.0 | 0 |
+| (b) turrets as fast as the bench allows, 8.6 by then | 60 of 60 | 58 of 60 | 2.1 / 0.8 / 0.4 | 6 |
+| (c) builds on evenly, 5.0 turrets, never sets a target | 60 of 60 | 48 of 60 | 3.0 / 0.8 / 1.4 | 1 |
+
+- **Against the runs before** (b held 58, with 2.1 / 0.8 / 0.5) this is no difference. The bots were given a new layout because of the fronts and keep six components in stock, so the two runs differ in more than the corner turrets.
+- **Without any target nobody starves and nothing gets stuck.** In (c) no otter was at hunger 0. In three longer games without raids and dark eras (measured before the work tiles of smelter and refinery went to their narrow end), to day 17, the preserved meals were gone on day 7.5 to 8.3, then the otters ate raw mushrooms. An otter reached hunger 0 for the first time on day 10 to 17, and nobody went down.
+- **The 29 preserved meals alone,** with no mushrooms at all, last until day 9.7. All three otters are down two days later.
 
 ### Three ways to order (addenda 37 and 39; the ways are the director's, the edges [Claude, for testing])
 

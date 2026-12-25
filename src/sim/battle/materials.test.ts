@@ -74,7 +74,7 @@ describe('the workbench', () => {
 
   it('never passes the target together with others', () => {
     const t = house(['crafting']);
-    for (const [x, y] of [[6, 1], [6, 2], [5, 6]] as const) putObject(t, 'workbench', x, y);
+    for (const [x, y] of [[6, 1], [6, 6], [1, 6]] as const) putObject(t, 'workbench', x, y);
     give(t, { tile: t.at(3, 6) }, 'steel', 60);
     t.step({ type: 'target.set', item: PART, way: 'stock', amount: 5 });
     t.run(5 * EACH);

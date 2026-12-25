@@ -138,21 +138,21 @@ function callingOff(g: Battle, id: number, more: boolean): CommandResult {
 }
 
 /** What undo needs to plan it again. */
-function calledOff({ kind, layer, tile, def, turned, from }: Job): CalledOff {
-  return { kind, layer, tile, def, turned, from };
+function calledOff({ kind, layer, tile, def, turned, flipped, from }: Job): CalledOff {
+  return { kind, layer, tile, def, turned, flipped, from };
 }
 
 /** Plans again what was called off. Goods that were there already lie where they were put down, and are brought again. */
-function planAgain(g: Battle, { kind, layer, tile, def, turned, from }: CalledOff): CommandResult {
+function planAgain(g: Battle, { kind, layer, tile, def, turned, flipped, from }: CalledOff): CommandResult {
   if (kind === 'repair') return orderRepair(g, tile);
-  if (kind === 'move') return layer === 'mount' ? orderMountMove(g, from, tile) : orderObjectMove(g, from, tile, turned);
+  if (kind === 'move') return layer === 'mount' ? orderMountMove(g, from, tile) : orderObjectMove(g, from, tile, turned, flipped);
   if (kind === 'demolish') {
     // Something else may stand there by now.
     const target = demolishTarget(g, tile);
     return typeof target !== 'string' && target.layer === layer && target.def === def ? orderDemolish(g, tile) : no('empty');
   }
   if (layer === 'deck') return placeModule(g, tile);
-  return layer === 'crop' ? orderCrops(g, [tile], def) : orderBuild(g, def, tile, turned);
+  return layer === 'crop' ? orderCrops(g, [tile], def) : orderBuild(g, def, tile, turned, flipped);
 }
 
 /** The plans undo would call off now: those of the last orders that are neither finished nor called off. */
@@ -422,12 +422,14 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     });
   },
   'build.place': (ctx, cmd) =>
-    typeof cmd.def !== 'string' || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean' ? BAD : placing(ctx, (g) => orderBuild(g, cmd.def, cmd.tile, cmd.turned), cmd.more === true),
+    typeof cmd.def !== 'string' || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean' || !['boolean', 'undefined'].includes(typeof cmd.flipped)
+      ? BAD
+      : placing(ctx, (g) => orderBuild(g, cmd.def, cmd.tile, cmd.turned, cmd.flipped), cmd.more === true),
   'mount.move': (ctx, cmd) => (!isInt(cmd.from) || !isInt(cmd.to) ? BAD : placing(ctx, (g) => orderMountMove(g, cmd.from, cmd.to))),
   'object.move': (ctx, cmd) =>
-    !isInt(cmd.object) || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean'
+    !isInt(cmd.object) || !isInt(cmd.tile) || typeof cmd.turned !== 'boolean' || !['boolean', 'undefined'].includes(typeof cmd.flipped)
       ? BAD
-      : placing(ctx, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned)),
+      : placing(ctx, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned, cmd.flipped)),
   'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) || !isMore(cmd.more) ? BAD : placing(ctx, (g) => orderDemolish(g, cmd.tile), cmd.more === true)),
   'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderRepair(g, cmd.tile))),
   'rebuild.set': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRebuild(g, cmd.on))),

@@ -1,6 +1,7 @@
 /** Where a raid strikes: each monster draws its place at the wall (docs/OPEN_QUESTIONS.md, B3-D17). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
+import { gathering } from '../../config/battle';
 import { hashWorld } from '../../core';
 import { loadWorld, saveWorld } from '../../core/serialize';
 import { strengthOf, ticketsOf } from './gate';
@@ -11,7 +12,8 @@ import { readBattle, type Board } from './battle';
 const B = battleConfig.battle;
 const SIZE = B.deck.size;
 const NORTH = 3;
-const ON = B.gate;
+/** The rule switched on, whatever the game is set to. */
+const ON = gathering;
 
 /** Two modules in a row; the generator stands in the eastern one. Doors in the north side at the columns `doors`. */
 const long = (gate: Partial<typeof ON>, seed = 1, doors: readonly number[] = []): Bench =>
@@ -96,7 +98,7 @@ describe('the place a monster draws', () => {
   });
 
   it('shows a door of the hull with the health it really has, and one between two modules with that of its wall', () => {
-    const t = bench(1, { start: { ...CORNERS, modules: [{ x: -SIZE, y: 0, closed: true }], doors: [{ def: 'door', x: -5, y: 0 }] } });
+    const t = bench(1, { start: { ...CORNERS, modules: [{ x: -SIZE, y: 0, closed: true }], doors: [{ def: 'door', x: -5, y: 0 }] }, gate: ON });
     const [hull, inner] = [t.at(-5, 0), t.at(0, 4)];
     t.world.state.map.base[String(inner)] = { def: 'door', wrecked: false, door: { open: false, locked: false } };
     const { hp } = B.structures.door as { hp: number };

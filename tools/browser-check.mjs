@@ -331,11 +331,11 @@ const find = async (def) => {
   const o = b.objects.find((x) => x.def === def);
   return o && { ...o, x: (o.tile % w.state.map.width) - b.deck.x, y: Math.floor(o.tile / w.state.map.width) - b.deck.y };
 };
-/** A rack that nobody stands on: a click there would mean the otter. */
-const freeRack = async () => {
+/** A rack that nobody stands on: a click there would mean the otter. `touching` = one with another rack beside it. */
+const freeRack = async (touching = false) => {
   const w = await world();
   const b = w.state.battle;
-  const o = b.objects.find((x) => x.def === 'materialRack' && !b.otters.some((q) => Math.abs(q.x - (x.tile % w.state.map.width)) + Math.abs(q.y - Math.floor(x.tile / w.state.map.width)) <= 1));
+  const o = b.objects.find((x) => x.def === 'materialRack' && (!touching || b.objects.some((q) => q.def === x.def && [1, w.state.map.width].includes(Math.abs(q.tile - x.tile)))) && !b.otters.some((q) => Math.abs(q.x - (x.tile % w.state.map.width)) + Math.abs(q.y - Math.floor(x.tile / w.state.map.width)) <= 1));
   return o ? { ...o, x: (o.tile % w.state.map.width) - b.deck.x, y: Math.floor(o.tile / w.state.map.width) - b.deck.y } : find('materialRack');
 };
 /** A tile of the core with nothing on it and nobody near. */
@@ -350,8 +350,8 @@ const freeFloor = async () => {
   return { x: 6, y: 6 };
 };
 /** Opens the panel of a rack. An otter that stands on it is what the first click means; the next ones go below it. */
-const openRack = async () => {
-  const o = await freeRack();
+const openRack = async (touching = false) => {
+  const o = await freeRack(touching);
   for (let i = 0; i < 4; i++) {
     await clickTile(o.x, o.y);
     if (await page.isVisible('#gizmos [data-move]')) break;
@@ -453,7 +453,12 @@ const order = async (item, amount) => {
 const playOn = rushing(async (what, test, seconds) => {
   for (const end = Date.now() + seconds * PATIENCE * 1000; Date.now() < end; await wait(100)) {
     const w = await world();
-    if (test(w) || w.over) return w;
+    if (test(w)) return w;
+    if (w.over) {
+      const { records, otters } = w.state.battle;
+      fail(`the game is lost while waiting for: ${what} (${w.over.reason}; raids ${JSON.stringify(records.map((r) => ({ day: r.day, count: r.count, kills: r.kills, lever: r.leverTick - r.alarmTick, contact: r.contactTick - r.alarmTick, downed: r.downed })))}; health ${otters.map((o) => Math.round(o.hp))})`);
+      return w;
+    }
     const b = w.state.battle;
     if (b.raid && !b.leverDown) await keyLever();
     if (!b.raid && b.leverDown) await keyLever();
@@ -508,7 +513,8 @@ const settle = async (played = false) => {
     // The door between them is raised by itself.
     ...[1, 2, 3, 5, 6, 7].map((y) => ['wall', 0, y]),
     ...[[1, 2], [2, 2], [3, 2, true]].map((p) => ['bed', ...p]),
-    ...[[7, 2], [7, 3], [6, 3]].map((p) => ['materialRack', ...p]),
+    // The place before the stove, below it, stays free.
+    ...[[7, 2], [7, 3], [2, 6]].map((p) => ['materialRack', ...p]),
     ['fuelTank', 6, 4, true],
     ['stove', 5, 2, true],
     ['freezerRack', 6, 1],
@@ -677,7 +683,12 @@ await wordsWhole('rack panel');
 expect((await page.locator('#info [data-send*="shale"]').count()) === 0, 'a rack offers no place for shale');
 await press('#info .accepts [data-send*="\\"ore\\""]');
 const { objects: racks } = await battle();
-expect(racks.filter((o) => o.def === 'materialRack').every((o) => !o.accepts.includes('ore')), 'touching racks change what they take together');
+{
+  // Two of the three touch.
+  const { width } = (await world()).state.map;
+  const column = racks.find((o) => o.id === rack.id).tile % width;
+  expect(racks.filter((o) => o.def === 'materialRack').every((o) => o.accepts.includes('ore') === (o.tile % width !== column)), 'touching racks change what they take together');
+}
 await press('#info .accepts [data-send*="\\"ore\\""]');
 const tank = await find('fuelTank');
 await clickTile(tank.x, tank.y);
@@ -1231,10 +1242,10 @@ await playOn('more turrets', (w) => w.state.battle.jobs.length === 0, 400);
 await speed(1);
 const status = async (name) => (await text('#info')).includes(name);
 /** Puts one down with the mouse: the tool, and a click on the deck. */
-const put = async (def, x, y, turned = false) => {
+const put = async (def, x, y, turns = 0) => {
   const before = (await battle()).jobs.length;
   await tool(def);
-  if (turned) await page.keyboard.press('r');
+  for (let i = 0; i < turns; i++) await page.keyboard.press('r');
   const p = await at(x, y);
   await page.mouse.move(p.x, p.y, { steps: 3 });
   await wait(150);
@@ -1259,7 +1270,24 @@ expect(await status('작업대가 있어야 합니다'), `the plan says what it 
 await wordsWhole('a turret planned without a workbench');
 await shot('g0-turret-without-bench');
 await page.keyboard.press('Escape');
-await put('workbench', 5, 7);
+// Its front would be in the wall: R turns it a quarter at a time, and after two it looks inside.
+{
+  await tool('workbench');
+  const p = await at(5, 7);
+  const said = [];
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.move(p.x + i, p.y, { steps: 2 });
+    await wait(150);
+    said.push(await text('#tip'));
+    if (i === 0) await shot('g0-front-in-the-wall');
+    if (i === 2) await shot('g0-front-free');
+    await page.keyboard.press('r');
+  }
+  expect(said[0].includes('기계 앞은 비워 두어야 합니다') && !said[2].includes('기계 앞은'), `a machine needs the place before it free (${said.join(' | ')})`);
+  await wordsWhole('a machine in hand');
+  await clickTile(5, 7, 'right');
+}
+await put('workbench', 5, 7, 2);
 await playOn('the workbench stands', has('workbench'), 400);
 const mounted = (w) => w.state.battle.jobs.every((j) => j.def !== 'turret');
 await playOn('a turret is begun', (w) => mounted(w) || w.state.battle.objects.some((o) => o.def === 'workbench' && o.progress > 0), 400);
@@ -1285,6 +1313,7 @@ for (const amount of [5, 6, 1, 6]) {
   await order('component', amount);
   expect((await battle()).targets.component.count === amount, `${amount} components can be ordered`);
 }
+await press('#pause');
 // The three ways stand side by side, and the number comes along. It stays with six aboard: the refinery takes some.
 for (const [way, number] of [['stock', 6], ['endless', 6], ['count', 6], ['stock', 6]]) {
   await press(`#info .order[data-target="component"] .ways button >> nth=${['count', 'stock', 'endless'].indexOf(way)}`);
@@ -1298,6 +1327,11 @@ await speed(1);
 await panelWhole('the workbench');
 await wordsWhole('the workbench');
 await shot('g1-workbench');
+// The combat rack has no front: the places along both its long sides are shown.
+const gear = await find('gearRack');
+await clickTile(gear.x + 1, gear.y);
+await shot('g1-combat-rack');
+await clickTile(bench.x, bench.y);
 expect((await page.locator('#info .order > p, #info .order + p, #info .target p').count()) === 0, 'no line explains the target');
 await put('researchBench', 3, 6);
 await playOn('the research bench stands', has('researchBench'), 400);
@@ -1356,7 +1390,7 @@ expect((await battle()).research.line.join() === 'mortar' && (await choose.count
 await shutProjects();
 await debug({ type: 'debug.goods', item: 'steel', amount: 80 });
 await debug({ type: 'debug.goods', item: 'shale', amount: 90 });
-await put('refinery', 5, 6, true);
+await put('refinery', -4, 5);
 await playOn('the refinery stands', has('refinery'), 400);
 await playOn('refined fuel', (w) => (w.state.battle.made.chemfuel ?? 0) >= 12, 400);
 await speed(1);
@@ -1620,7 +1654,7 @@ await shot('59-arrived');
 // Racks that touch are opened as one.
 await press('#pause');
 await page.keyboard.press('c');
-const rack = await openRack();
+const rack = await openRack(true);
 expect((await page.locator('#info .accepts button b').count()) > 1, 'a click on a rack lists the goods of the whole block');
 await panelWhole('the racks');
 await shot('60-racks');
@@ -1865,6 +1899,19 @@ expect((await battle()).leverDown, 'pulling the lever on the move anchors first'
 
 /** Is the line about leaving there? */
 const urgent = async () => ((await page.isVisible('#banner')) ? 1 : 0);
+/**
+ * The dark era by the config: shale for so many hours more than it lasts with the modules there are, the seconds it takes
+ * at the highest speed (12), the last day before it, and the hours of fuel to have.
+ */
+const theDark = async () => {
+  const { era, time, fuel } = await page.evaluate(() => globalThis.nightMachine.calendar());
+  const hours = era.darkDays * time.hoursPerDay;
+  return { driving: (more) => (hours + more) * fuel.perHour, inside: (hours * time.hourSeconds) / 12, last: era.lightDays, goal: hours + era.warningHours };
+};
+const shaleAboard = async () => {
+  const has = await battle();
+  return [...Object.values(has.stock), ...has.objects.map((o) => o.holds), ...has.otters.map((o) => (o.carry ? { [o.carry.item]: o.carry.amount } : {}))].reduce((n, x) => n + (x.shale ?? 0), 0);
+};
 /** Plays to the two-hour warning before the dark. */
 const toWarning = rushing(async () => {
   for (const end = Date.now() + 150000 * PATIENCE; Date.now() < end && !(await urgent()); await wait(60)) {
@@ -1906,7 +1953,8 @@ expect(fires > 0, `fire killed ${fires} of ${over.state.battle.records[0].count}
 // ---------------------------------------------------------------- the dark era, with fuel enough this time
 if (plays('dark')) {
 await open('#startLast');
-await debug({ type: 'debug.goods', item: 'shale', amount: 150 });
+const { driving, inside, goal } = await theDark();
+await debug({ type: 'debug.goods', item: 'shale', amount: Math.max(1, Math.round(driving(3)) - (await shaleAboard())) });
 await toWarning();
 expect((await text('#banner')).includes('지금 출발하세요') && !(await text('#say')).includes('암흑기입니다'), 'with fuel enough one line says to leave');
 await wait(500);
@@ -1950,7 +1998,7 @@ await wordsWhole('the grace');
 await clear('the grace');
 await atGenerator('#drive');
 await until('moving again', (x) => x.state.battle.travel.phase === 'moving' && x.state.battle.era.grace < 0, 15);
-const w = await playOn('the light', (x) => x.state.battle.era.survived > 0, 200);
+const w = await playOn('the light', (x) => x.state.battle.era.survived > 0, 1.5 * inside);
 await wait(500);
 expect(!w.over && (await page.isVisible('#result')), 'the first dark era ends with a result screen');
 expect(await paused(), 'the game waits behind it');
@@ -1970,7 +2018,7 @@ await press('#result [data-act="goOn"]');
 await wait(300);
 expect(!(await page.isVisible('#result')) && !(await paused()), 'the game goes on after it');
 await generator();
-expect((await text('#drive b')) === '정박' && (await text('#eraFuel')).endsWith('/ 50시간'), `driving in the light the line shows the ordinary goal (${await text('#eraFuel')})`);
+expect((await text('#drive b')) === '정박' && (await text('#eraFuel')).endsWith(`/ ${goal}시간`), `driving in the light the line shows the ordinary goal (${await text('#eraFuel')})`);
 await closeCard();
 // The record opens in the game too.
 await page.setInputFiles('#file', file);
@@ -2008,10 +2056,9 @@ const ownSave = await kept();
 const leftSave = await kept('-left');
 const savedTick = JSON.parse(ownSave).log.endTick;
 // Enough for the dark, but not for leaving two hours before it.
-const has = await battle();
-const fuelAboard = [...Object.values(has.stock), ...has.objects.map((o) => o.holds), ...has.otters.map((o) => (o.carry ? { [o.carry.item]: o.carry.amount } : {}))].reduce((n, x) => n + (x.shale ?? 0), 0);
+const { driving, inside, last } = await theDark();
 await debug({ type: 'device.power', object: (await find('rig')).id, on: false });
-await debug({ type: 'debug.goods', item: 'shale', amount: 490 - fuelAboard });
+await debug({ type: 'debug.goods', item: 'shale', amount: driving(1) - (await shaleAboard()) });
 await toWarning();
 await generator();
 expect((await page.locator('#drive').count()) === 1 && /\d+초 뒤에 출발하면 연료가 충분합니다/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `it does not say to leave while that wastes fuel (${await text('#banner')})`);
@@ -2049,7 +2096,7 @@ expect(await paused(), 'and nothing sets it going again');
 await shot('15-swallowed');
 await wordsWhole('swallowed');
 const offers = async () => (await page.locator('#result [data-act="load"]').allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
-expect((await offers()).join('|').match(/^암흑기 2시간 전 불러오기 8일째 22:\d\d\|마지막 저장 불러오기 8일째 07:\d\d$/) !== null, `a lost run offers both of its saves, and says from when they are (${await offers()})`);
+expect(new RegExp(`^암흑기 2시간 전 불러오기 ${last}일째 22:\\d\\d\\|마지막 저장 불러오기 ${last}일째 07:\\d\\d$`).test((await offers()).join('|')), `a lost run offers both of its saves, and says from when they are (${await offers()})`);
 expect((await text('#result h2')).includes('너무 오래 멈춰'), 'and why it was lost');
 await press('#result [data-act="look"]');
 await press('#options');
@@ -2103,10 +2150,10 @@ const warned = await kept('-warning');
 expect((await kept()) === ownSave && warned !== ownSave, 'to the title while standing in the dark: the last seconds take the place of no save');
 await press('#goOn');
 expect((await world()).clock.tick === JSON.parse(warned).log.endTick && (await paused()), '"continue" opens the newest save, the one of the warning');
-const w = await driveOn('the fuel runs out', () => false, 200);
+const w = await driveOn('the fuel runs out', () => false, 1.5 * inside);
 await wait(500);
 expect(w.over?.reason === 'battle.lose.swallowed' && (await text('#result h2')).includes('연료가 떨어져'), `a loss for want of fuel says so (${await text('#result h2')})`);
-expect(/^마지막 저장 불러오기 9일째 06:00\|암흑기 2시간 전 불러오기 8일째 22:\d\d$/.test((await offers()).join('|')), `the save from before the dark is still there (${await offers()})`);
+expect(new RegExp(`^마지막 저장 불러오기 (\\d+)일째 06:00\\|암흑기 2시간 전 불러오기 ${last}일째 22:\\d\\d$`).exec((await offers()).join('|'))?.[1] > last, `the save from before the dark is still there (${await offers()})`);
 await shot('27-out-of-fuel');
 await wordsWhole('out of fuel');
 await press('#result [data-save="warning"]');

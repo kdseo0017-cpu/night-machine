@@ -7,7 +7,7 @@ import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
 import { eachBunkerTile } from './bunker';
-import { crowdTiles, enclosedBy, footprint, isEdgeTile, isInside, isOuterTile, modulesOf, objectDef, onDeck } from './derive';
+import { crowdTiles, enclosedBy, footprint, frontOf, isEdgeTile, isInside, isOuterTile, modulesOf, objectDef, onDeck } from './derive';
 import { inputsOf } from './devices';
 import { trayRoom } from './goods';
 import { shellNow } from './heat';
@@ -24,7 +24,7 @@ import { moduleCap, outputOf } from './tier';
 import { isBound } from './travel';
 import { FAR, canGoOut, reachOf } from './ways';
 import { checkDefence, checkDefenceStep, markDefence, type DefenceMark } from './defenceRules';
-import type { BattleState, Goods, Job, Place, Repair, Stride, Fire, TurretAim, Otter } from './types';
+import type { BattleState, DeckObject, Goods, Job, Place, Repair, Stride, Fire, TurretAim, Otter } from './types';
 
 /**
  * `ticked` = right after a step. After an order without a tick the crew has not looked round yet for what else is broken.
@@ -54,6 +54,23 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
       if (map.base[String(t)] || !isFloor(b, width, t)) out.push(`object ${o.id} stands on a wall tile ${t}`);
       if (def.blocksMove) closed.add(t);
     }
+  }
+  // The place before a machine is free floor, and its own; nothing is planned there either.
+  const before = new Map<TileIndex, number>();
+  for (const o of b.objects) {
+    const front = frontOf(objectDef(cfg, o), o, width)?.tile;
+    if (front === undefined) {
+      if (o.flipped) out.push(`object ${o.id} has no front and is flipped`);
+      continue;
+    }
+    if (before.has(front)) out.push(`machines ${before.get(front)} and ${o.id} share the place ${front}`);
+    before.set(front, o.id);
+    if (furniture.has(front) || map.base[String(front)] || b.crops[String(front)] || !isFloor(b, width, front)) out.push(`something stands before machine ${o.id}`);
+    // Only what waits until it has left is planned there (checkPlans).
+    const leaves = b.jobs.some((j) => j.layer === 'object' && ((j.kind === 'move' && j.from === o.id) || (j.kind === 'demolish' && j.tile === o.tile)));
+    if (!leaves && b.jobs.some((j) => (j.layer === 'object' ? footprint(cfg.objects[j.def] as DeckObjectDef, j.tile, j.turned, width).includes(front) && j.from !== o.id : j.layer !== 'deck' && j.tile === front))) out.push(`something is planned before machine ${o.id}`);
+    const worker = b.otters.find((x) => x.device === o.id && x.since >= 0 && x.cost === 0 && !x.haul);
+    if (worker && tileOf(worker) !== front) out.push(`otter ${worker.id} works at machine ${o.id}, but not before its front`);
   }
   const bunkers = new Set<TileIndex>();
   eachBunkerTile(cfg, b, width, map.height, (t) => bunkers.add(t));
@@ -321,13 +338,18 @@ function checkPlans(world: World, config: GameConfig): string[] {
   const out: string[] = [];
   if (b.jobs.length === 0) return out;
   const claims = new Map<string, number>();
+  /** The places before the machines that are planned. */
+  const fronts: [TileIndex, number][] = [];
   const goes = (layer: Job['layer'], tile: TileIndex): boolean => b.jobs.some((j) => j.kind === 'demolish' && j.layer === layer && j.tile === tile);
+  const leaves = (o: DeckObject): boolean => goes('object', o.tile) || b.jobs.some((x) => x.kind === 'move' && x.layer === 'object' && x.from === o.id);
+  const before = (x: { def: string; tile: TileIndex; turned: boolean; flipped: boolean }): TileIndex | undefined => frontOf(cfg.objects[x.def] as DeckObjectDef, x, width)?.tile;
   const objectOn = new Map(b.objects.filter((o) => !objectDef(cfg, o).onHull).flatMap((o) => footprint(objectDef(cfg, o), o.tile, o.turned, width).map((t) => [t, o] as const)));
   // What makes room for a plan has one: something is planned on a tile that it frees, on the wall or on the floor.
   for (const j of b.jobs) {
     if (!j.room) continue;
     const o = b.objects.find((x) => x.tile === j.tile);
-    const frees = j.layer === 'object' && o ? footprint(objectDef(cfg, o), o.tile, o.turned, width) : [j.tile];
+    const freed = j.layer === 'object' && o ? before(o) : undefined;
+    const frees = [...(j.layer === 'object' && o ? footprint(objectDef(cfg, o), o.tile, o.turned, width) : [j.tile]), ...(freed === undefined ? [] : [freed])];
     const taker = b.jobs.some((x) => {
       if ((x.kind !== 'build' && x.kind !== 'move') || (x.layer === 'mount') !== (j.layer === 'mount')) return false;
       const wants = x.layer === 'object' ? footprint(cfg.objects[x.def] as DeckObjectDef, x.tile, x.turned, width) : [x.tile];
@@ -361,12 +383,31 @@ function checkPlans(world: World, config: GameConfig): string[] {
         awaits.push(config.buildings[wall]?.mountable === true);
         continue;
       }
-      if (o && !(j.kind === 'move' && j.from === o.id)) awaits.push(goes('object', o.tile) || b.jobs.some((x) => x.kind === 'move' && x.layer === 'object' && x.from === o.id));
+      if (o && !(j.kind === 'move' && j.from === o.id)) awaits.push(leaves(o));
       if (b.crops[String(t)]) awaits.push(goes('crop', t));
       if (base && (goes('base', t) || j.layer === 'crop' || (j.layer === 'object' && !base.wrecked))) awaits.push(goes('base', t));
     }
+    if (j.layer !== 'mount') {
+      // The place before a machine is its own as well: nothing else is planned there, and what stands there is about to go.
+      const front = j.layer === 'object' ? before(j) : undefined;
+      if (front !== undefined) {
+        const o = objectOn.get(front);
+        if (o && !(j.kind === 'move' && j.from === o.id)) awaits.push(leaves(o));
+        if (b.crops[String(front)]) awaits.push(goes('crop', front));
+        if (map.base[String(front)]) awaits.push(goes('base', front));
+        fronts.push([front, j.id]);
+      }
+      for (const o of b.objects) {
+        const at = j.kind === 'move' && j.from === o.id ? undefined : before(o);
+        if (at !== undefined && (at === front || tiles.includes(at))) awaits.push(leaves(o));
+      }
+    }
     if (awaits.includes(false)) out.push(`plan ${j.id} waits for nothing that comes`);
     if (awaits.length > 0 && (j.otter >= 0 || b.otters.some((o) => o.haul?.to.at === 'job' && o.haul.to.id === j.id))) out.push(`somebody is at plan ${j.id} before its turn`);
+  }
+  for (const [t, id] of fronts) {
+    if (claims.has(`floor ${t}`)) out.push(`plan ${claims.get(`floor ${t}`)} is before the machine of plan ${id}`);
+    if (fronts.some(([x, other]) => x === t && other !== id)) out.push(`two plans share the place ${t}`);
   }
   return out;
 }
@@ -586,7 +627,8 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if ((b.era.grace === 0 || (b.era.dark && b.era.credit <= 0)) && !world.over) out.push('the grace is over and the machine still stands');
   if (!b.era.dark && b.era.credit !== 0) out.push(`${b.era.credit} ticks of credit in the light`);
   if (b.sides.some((s, i) => ![0, 1, 2, 3].includes(s) || b.sides.indexOf(s) !== i)) out.push(`the sides of raids are ${b.sides.join(', ')}`);
-  if (b.raid && b.sides.includes(sideOf(b.raid))) out.push(`the raid comes from side ${sideOf(b.raid)}, which is still to have its turn`);
+  // The fight at a bunker comes from where the bunker lies, and no side has had its turn by it.
+  if (b.raid && !b.raid.rescue && b.sides.includes(sideOf(b.raid))) out.push(`the raid comes from side ${sideOf(b.raid)}, which is still to have its turn`);
   if (!(b.signal > 0) || b.adjust < cfg.raids.adjust.min || b.adjust > cfg.raids.adjust.max) out.push(`signal ${b.signal}, adjustment ${b.adjust}`);
   return out;
 }

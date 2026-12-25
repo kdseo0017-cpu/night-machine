@@ -78,9 +78,9 @@ function grown(day: number, hour: number): StartDef {
 function begun(): StartDef {
   const { start } = START_CONFIGS.beginning.battle;
   const benches = [
-    { def: 'workbench', x: 5, y: 7, turned: false },
+    { def: 'workbench', x: 5, y: 7, turned: false, flipped: true },
     { def: 'stove', x: 1, y: 2, turned: false },
-    { def: 'smelter', x: 2, y: 7, turned: true },
+    { def: 'smelter', x: 2, y: 7, turned: true, flipped: true },
   ];
   return { ...start, objects: [...start.objects, ...benches] };
 }
