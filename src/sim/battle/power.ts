@@ -4,7 +4,7 @@
  * either on at full speed or off. Nothing slows down.
  */
 import type { GameConfig } from '../../config';
-import type { TileIndex } from '../map/types';
+import type { Building, TileIndex } from '../map/types';
 import type { GameState } from '../types';
 import { outputOf } from './tier';
 
@@ -73,4 +73,15 @@ export function givePower(spare: number, claims: PowerClaim[]): Set<TileIndex> {
     on.add(c.tile);
   }
   return on;
+}
+
+/**
+ * How many of these turrets can fire at the same moment when each has a target, and how many there are (director
+ * 2026-12-25). For reading only. Handed out by `givePower`; who is the most urgent depends on the targets, so the ones
+ * that need the most power are served first here: of several kinds a raid may let more fire, hardly ever fewer.
+ */
+export function atOnce(config: GameConfig, output: number, mounts: Readonly<Record<string, Building>>): { can: number; all: number } {
+  const working = Object.entries(mounts).filter(([, m]) => !m.wrecked).map(([key, m]) => ({ tile: Number(key), ...turretDraw(config, m.def) }));
+  const spare = Math.max(0, output - working.reduce((sum, x) => sum + x.standby, 0));
+  return { can: givePower(spare, working.map(({ tile, firing }) => ({ tile, firing, held: false, away: 0, worth: firing }))).size, all: working.length };
 }

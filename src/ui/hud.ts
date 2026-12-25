@@ -12,7 +12,7 @@ import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
-import { shareTip, tilesOfShare } from './heart';
+import { atOnceHtml, shareTip, tilesOfShare } from './heart';
 import { fightShares, outlookShares } from './shares';
 import type { Signs } from './signs';
 import { toolFor, type Controls, type Tool } from './controls';
@@ -1029,7 +1029,7 @@ export class Hud {
     const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
     // A stroke passes over what is as good already without a word; a single click still says why.
     const said = preview.problem === 'noBetter' ? null : preview.problem;
-    return (said ? `<span class="bad">${escape(t(`reason.${said}`))}</span>` : '') + (gauge ? loneBar(outlookShares(board.config, gauge, gauge.mounts), GAUGE_WIDTH) : '') + turns;
+    return (said ? `<span class="bad">${escape(t(`reason.${said}`))}</span>` : '') + (gauge ? loneBar(outlookShares(board.config, gauge, gauge.mounts), GAUGE_WIDTH) + atOnceHtml(gauge.atOnce) : '') + turns;
   }
 
   // ---- the end

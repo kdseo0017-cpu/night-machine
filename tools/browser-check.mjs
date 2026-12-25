@@ -764,7 +764,7 @@ await tool('turret');
 const wall = await at(4, 0);
 await page.mouse.move(wall.x, wall.y, { steps: 5 });
 await settled(250);
-expect((await page.isVisible('#tip .bar')) && (await page.locator('#tip .bar i').count()) > 0 && (await text('#tip')).trim() === '', `placing a turret shows a bar and no words (${await text('#tip')})`);
+expect((await page.isVisible('#tip .bar')) && (await page.locator('#tip .bar i').count()) > 0 && /^[^\d]*\d+ → \d+\S*$/.test((await text('#tip')).trim()), `placing a turret shows a bar and how many can fire at once, no other words (${await text('#tip')})`);
 await shot('42-power-bar');
 await page.mouse.click(wall.x, wall.y);
 await wait(300);

@@ -891,6 +891,7 @@ The director built turrets that could not fire and did not notice, and asked for
 - **PW-R4 A turret being moved** is shown like a new one, at its new place only. Plans count as if they stood; wrecks do not count.
 - **PW-R5 The low click** comes when the turret in hand leaves one more without power, itself or another. It sounds once, and again only after a place where all fit or after another turret was placed.
 - **PW-R6 At the lever** (a part of its own, `#load`, that can be moved elsewhere) the bar stands under the words, only in a raid with the lever down. While the machine still anchors it shows the standby alone.
+- **PW-R7 How many can fire at once** [director, 2026-12-25: shown in the generator's card, and before and after while a turret is in hand] is counted as if every working turret had a target, the lever down (`atOnce` in `src/sim/battle/power.ts`). Who comes first depends in a raid on the targets; here those that need the most power come first, the careful reading: with several kinds a raid may let more fire. In hand, plans count as if they stood, as in the bar; the card counts what stands. A turret being moved is counted before and after, so the number stays.
 - The number `power.block` of the config is no longer read by the game. It stays until the config changes anyway, for saves and records know their config.
 
 ## Small windows (2026-12-25)
