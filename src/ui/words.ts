@@ -4,6 +4,7 @@ import { calendarTick, dutyOf, workHour } from '../sim/battle/calendar';
 import { landAt, objectDef } from '../sim/battle/derive';
 import { deviceStatus, hasFuel, heartOf, homePower, inputsOf, lackOf, nextPiece, paceHere, readFuel, tanksOf, trayVolume } from '../sim/battle/devices';
 import { isCalled, recovery } from '../sim/battle/care';
+import { stopTicks } from '../sim/battle/wounds';
 import { departLeft, standLeft, type FuelPlan } from '../sim/battle/era';
 import { atHand, kindsIn, missing, rackAt, rackGroup, rackLack, room, volumeOf } from '../sim/battle/goods';
 import { commandable } from '../sim/battle/commands';
@@ -28,7 +29,7 @@ import { heartCard } from './heart';
 import { raiseHtml, raisePlan } from './raising';
 import { lockText, restText } from './research';
 import { timesBed } from './layers';
-import { cropHtml, freshText, moodColor, moodStep, ordersHtml, pageHtml, tabsHtml, patientHtml, rackHtml, roomHtml, switches, type OtterTab } from './panels';
+import { cropHtml, freshText, moodColor, moodStep, ordersHtml, pageHtml, tabsHtml, healthHtml, patientHtml, rackHtml, roomHtml, switches, type OtterTab } from './panels';
 import { RIGHT_BUTTON, escape, goodsText, meter, otterFace, sender, swatch, toTable } from './bits';
 import { gizmoHtml, type Gizmo } from './gizmos';
 import type { Session } from './session';
@@ -52,7 +53,8 @@ export function spanText(hours: number): string {
 export function doing(session: Session, board: Board, o: Otter): string {
   const { b } = board;
   const ordered = (): string => t(o.y * board.d.width + o.x === o.order ? 'otter.ordered' : 'otter.walk');
-  if (o.down) return t('otter.recovers', { n: Math.floor(100 * recovery(board, o)) });
+  if (o.down) return o.bleeding > 0 ? t('otter.worsens') : t('otter.recovers', { n: Math.floor(100 * recovery(board, o)) });
+  if (o.stopping > 0) return t('otter.stopping');
   if (o.swapping > 0) return t('otter.swap');
   if (o.asleep) return t(o.activity === 'cure' ? 'otter.cure' : 'otter.sleep');
   if (o.care) {
@@ -278,16 +280,17 @@ export function otterHtml(session: Session, board: Board, o: Otter, tab: OtterTa
   const bar = (key: string, value: number, color: string, ask = ''): string => `<div class="thin"${ask ? ` data-ask="${ask}"` : ''}><span>${escape(t(key))} <b>${Math.round(value)}</b></span><div><u style="width:${Math.round(value)}%;background:${color}"></u></div></div>`;
   const scarf = OTTER_SCARVES[b.otters.indexOf(o) % OTTER_SCARVES.length] ?? OTTER_SCARVES[0];
   const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
-  const hurt = o.hp < cfg.otter.hp ? meter(t('otter.health'), Math.max(0, Math.ceil(o.hp)), cfg.otter.hp, '#5dff9a') : '';
   const bars = bar('otter.mood', o.mood, moodColor(board, o.mood), 'mood') + bar('otter.hunger', o.hunger, o.hunger < hunger.low ? '#ff5a4c' : '#9fc4d8') + bar('otter.rest', o.rest, o.rest < rest.low ? '#ff5a4c' : '#9fc4d8');
   return `<div class="who">${otterFace(scarf, moodStep(board, o.mood))}<div><b class="title">${escape(t(o.name))}</b><div class="doing">${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</div></div></div>
-    ${o.down ? patientHtml(board, o) : ''}${hurt}${hint}${tabsHtml(tab)}<div class="thins">${bars}</div>${pageHtml(session, board, o, tab)}`;
+    ${tab === 'health' ? '' : healthHtml(board, o)}${patientHtml(board, o)}${hint}${tabsHtml(tab)}<div class="thins">${bars}</div>${pageHtml(session, board, o, tab)}`;
 }
 
 /** What can be set for an otter, and its call to arms. */
 export function otterGizmos(session: Session, board: Board, o: Otter): Gizmo[] {
   if (session.playback) return [];
   const out: Gizmo[] = [];
+  // First of all: it cannot wait (docs/design/body-rooms-care.md, 12.4).
+  if (!o.down && o.bleeding > 0) out.push({ sign: 'bandage', name: t('otter.stop'), on: o.stopping > 0, off: o.stopping > 0, ask: `stop:${Math.round((10 * stopTicks(board, o)) / board.config.tickRate) / 10}`, send: { type: 'otter.stop', otter: o.id } });
   if (!o.down) out.push({ sign: 'arm', name: t('otter.arm'), on: o.armed, ask: 'arm', send: { type: 'otter.arm', otter: o.id, on: !o.armed } });
   // Its shockwave launcher, to be aimed. For another charge it is sent to the rack with the other mouse button.
   if (!o.down && o.outfit === 'gear' && o.charge !== '') out.push({ sign: 'shock', name: t('otter.shock'), does: { aim: o.id } });

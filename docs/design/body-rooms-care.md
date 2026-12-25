@@ -349,7 +349,7 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
 
    *Changed from the old game: 30 wood for a bed; 20 wood, 10 cloth and 20 steel for a medical bed. Fiberwood is wood and cloth in one.*
 3. **Sick room:** the values of section 14; and an otter lying there down or on rest cure has mood +6, and its mood rises by up to 20 per game hour instead of 12. **[as old]**
-   *Until wounds come in build 4 (director, 2026-12-25, a trial): the medical bed speeds up rest cure, the recovery from a collapse and getting up after a raid, by a quarter, in a sick room to twice the pace. Its price until there is fiberwood: 20 steel and 2 components [Claude, for testing].*
+   *Until wounds come in build 4 (director, 2026-12-25, a trial): the medical bed speeds up rest cure, the recovery from a collapse and getting up after a raid, by a quarter, in a sick room to twice the pace. Its price until there is fiberwood: 20 steel and 2 components [Claude, for testing]. That trial ended on the same day, when the wounds were built; the price stays.*
 4. Healthy otters never use a medical bed, not even when every other bed is taken; they sleep on the floor. **[as old]**
 
 ---

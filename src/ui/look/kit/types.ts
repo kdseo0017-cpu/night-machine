@@ -122,6 +122,8 @@ export interface KitState {
   mood: '' | 'tired' | 'hungry';
   /** Otters: in combat gear; the colour of the scarf. */
   geared: boolean;
+  /** Wounded, and seen to: it wears a bandage. */
+  bandaged: boolean;
   /** Otters in combat gear: it holds the shockwave launcher instead of its rifle. */
   launcher: boolean;
   scarf: readonly number[] | null;
@@ -201,7 +203,7 @@ export function rest(s: KitState): KitState {
   s.heat = s.slack = s.busy = s.warm = s.wither = 0;
   s.opened = s.fitted = -1;
   s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
-  s.works = s.off = s.used = s.geared = s.launcher = s.slung = s.digs = false;
+  s.works = s.off = s.used = s.geared = s.bandaged = s.launcher = s.slung = s.digs = false;
   s.fired = s.struck = s.left = 1000;
   s.motion = s.before = 'idle';
   s.lamp = NaN;

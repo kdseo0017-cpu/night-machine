@@ -11,7 +11,7 @@ import type { PathMode, TileIndex } from '../map/types';
 import { advance, at, counting, halt, paceOf, ticks, type Battle, type Board } from './battle';
 import { openHoles } from './breach';
 import { calendarTick, hourTicks, skyAt } from './calendar';
-import { bedTile, carryAlong, endCare, fuelTrip, isCalled, runCare } from './care';
+import { bedTile, carryAlong, endCare, fuelTrip, isCalled, runCare, tendsItself } from './care';
 import { eachDeckTile, isOuterTile, objectDef } from './derive';
 import { homePower, nextPiece, readiness } from './devices';
 import { tendCrop } from './crops';
@@ -27,6 +27,7 @@ import { practise } from './skills';
 import type { DeckObject, Haul, Otter } from './types';
 import { canFollow, claimed, closingTiles, isCutOff, mayStay, nearest, route, sidesOf, placeTiles, spotFor, stepAlong } from './ways';
 import { fetchFor } from './work';
+import { injuryOf, stopOwn } from './wounds';
 
 // ------------------------------------------------------------------------------------------------
 // Combat gear
@@ -197,8 +198,8 @@ function pickShelter(g: Battle, o: Otter): TileIndex {
   return spots.find((t) => route(g, o, [t], 'auto') !== null) ?? -1;
 }
 
-/** One that is called to fight. */
-function fight(g: Battle, o: Otter): void {
+/** One that is called to fight. `busy` = it is at its own wound in this tick: it walks, but does not shoot. */
+function fight(g: Battle, o: Otter, busy: boolean): void {
   const { b } = g;
   // Something was built where it was sent, or on the only way there, or the machine leaves. In a raid monsters may still clear the way.
   const sure = o.order >= 0 && canFollow(g, o, o.order);
@@ -241,8 +242,8 @@ function fight(g: Battle, o: Otter): void {
   halt(o);
   if (!unarmed) {
     if (!b.raid) o.post = -1;
-    if (o.reload === 0) fireOtterGun(g, o);
-  } else if (rackSpots(g).includes(at(g, o)) && o.post === at(g, o)) startSwap(g, o);
+    if (o.reload === 0 && !busy) fireOtterGun(g, o);
+  } else if (!busy && rackSpots(g).includes(at(g, o)) && o.post === at(g, o)) startSwap(g, o);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -313,39 +314,47 @@ function reach(g: Battle, o: Otter, goal: TileIndex, mode: PathMode = 'auto'): b
 
 function runOtter(g: Battle, o: Otter): void {
   if (o.reload > 0) o.reload--;
+  const busy = o.stopping > 0;
+  if (busy) {
+    if (o.asleep) wake(g, o, true);
+    stopOwn(g, o);
+  }
   if (o.asleep) {
     decide(g, o);
     if (o.asleep) return;
   }
   const before = at(g, o);
-  const pace = paceOf(g.config, g.cfg.otter.speed * (1 - weakness(g, o)) * (strolls(g, o) ? g.cfg.day.stroll : 1));
+  const pace = paceOf(g.config, g.cfg.otter.speed * (1 - weakness(g, o)) * (strolls(g, o) ? g.cfg.day.stroll : 1) * (injuryOf(g, o)?.walk ?? 1));
   const free = advance(o, pace);
   if (at(g, o) !== before) g.d.inStale = true;
   carryAlong(g, o);
   if (!free) return;
+  if (tendsItself(g, o)) return halt(o);
   decide(g, o);
-  if (o.asleep) return halt(o);
-  if (o.swapping > 0) return swap(g, o);
+  if (o.asleep || tendsItself(g, o)) return halt(o);
+  if (o.swapping > 0) return o.stopping > 0 ? halt(o) : swap(g, o);
   if (o.care) return runCare(g, o);
-  if (isCalled(g, o)) return fight(g, o);
+  if (isCalled(g, o)) return fight(g, o, busy || o.stopping > 0);
   if (o.order >= 0) {
     if (reach(g, o, o.order, 'ordered') || o.cost === 0) o.order = -1;
     return;
   }
+  // Outside it walks on while it stops its own bleeding, but does no work.
+  const there = (): boolean => reach(g, o, o.post) && o.stopping === 0;
   if (o.haul) {
-    if (reach(g, o, o.post)) doHaul(g, o, o.haul);
+    if (there()) doHaul(g, o, o.haul);
     return;
   }
   if (o.meal) {
-    if (reach(g, o, o.post)) eat(g, o);
+    if (there()) eat(g, o);
     return;
   }
   if (o.device >= 0) {
-    if (reach(g, o, o.post)) workDevice(g, o);
+    if (there()) workDevice(g, o);
     return;
   }
   if (o.job >= 0) {
-    if (!reach(g, o, o.post)) return;
+    if (!there()) return;
     const job = g.b.jobs.find((j) => j.id === o.job);
     if (!job || !workable(g, job)) return letGo(g, o);
     const { construction: skill } = g.cfg.skills.columns;
@@ -356,11 +365,11 @@ function runOtter(g: Battle, o: Otter): void {
     return;
   }
   if (o.dig) {
-    if (reach(g, o, o.post)) digOn(g, o);
+    if (there()) digOn(g, o);
     return;
   }
   if (o.plot >= 0) {
-    if (!reach(g, o, o.post)) return;
+    if (!there()) return;
     const { growing: skill } = g.cfg.skills.columns;
     practise(g, o, skill);
     if (tendCrop(g, o.plot, workSpeed(g, o, skill))) letGo(g, o);

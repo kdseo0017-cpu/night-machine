@@ -388,6 +388,7 @@ export const otter: KitThing = {
     w.mix = s.mix;
     w.step = s.walked;
     w.outfit = s.geared ? 'combat' : 'work';
+    w.bandaged = s.bandaged;
     w.launcher = s.launcher;
     w.k = s.done;
     // The kick of the rifle, or how long ago it was struck.

@@ -158,7 +158,7 @@ describe('major injuries and pain', () => {
       const t = house();
       far(t);
       const [o] = crew(t);
-      Object.assign(o, { injury, outfit: 'gear', armed: true });
+      Object.assign(o, { injury, hp: W.injuryOver / 2, outfit: 'gear', armed: true });
       t.step({ type: 'otter.move', otter: o.id, tile: t.at(5, 7) });
       const from = t.world.clock.tick;
       t.until(() => o.cost === 0 && t.at(5, 7) === o.y * t.world.state.map.width + o.x, HOUR);

@@ -45,6 +45,7 @@ export const PRESSED = [
   'otter.activity',
   'otter.do',
   'otter.help',
+  'otter.stop',
   'crop.mark',
   'dig.mark',
   'crop.limit',
@@ -140,6 +141,8 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   if (b.research.line.length === 0 && rng.chance(0.03)) out.push({ type: 'research.choose', project: rng.pick(Object.keys(research)) });
   const patient = b.otters.some((o) => o.care?.ordered) ? undefined : b.otters.find((o) => o.down && o.bed < 0);
   const helpers = b.otters.filter((o) => !o.down);
+  const bleeds = helpers.find((o) => o.bleeding > 0 && o.stopping === 0);
+  if (bleeds && rng.chance(0.01)) out.push({ type: 'otter.stop', otter: bleeds.id });
   if (patient && helpers.length > 0 && rng.chance(0.06)) out.push({ type: 'otter.help', otter: rng.pick(helpers).id, patient: patient.id });
   if (rng.chance(0.002)) out.push({ type: 'debug.goods', item: rng.pick(Object.keys(config.battle.items)), amount: rng.int(1, 60) });
   // Something to dig outside, most of the time.
@@ -218,6 +221,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
       return { type: 'otter.do', otter: rng.pick(b.otters).id, tile: work.length > 0 && rng.chance(0.9) ? rng.pick(work) : tile() };
     },
     () => ({ type: 'otter.help', otter: rng.pick(b.otters).id, patient: (b.otters.find((o) => o.down) ?? rng.pick(b.otters)).id }),
+    () => ({ type: 'otter.stop', otter: rng.pick(b.otters).id }),
     () => ({ type: 'crop.mark', tiles: Array.from({ length: rng.int(1, 4) }, tile), def: rng.pick(crops), more: rng.chance(0.3) }),
     () => ({ type: 'order.undo' }),
     () => ({ type: 'demolish.order', tile: Number(rng.pick(Object.keys(b.crops).length > 0 ? Object.keys(b.crops) : ['0'])) }),

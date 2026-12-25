@@ -60,11 +60,36 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   `outOfBounds`). A command that is not an object, or whose `type` is not a known command, is rejected as
   `unknown command`. Extra fields are ignored.
 
+## Build 4: wounds and care (2026-12-25)
+
+Built from `docs/design/body-rooms-care.md`, sections 11 to 16, and the rules marked "from build 4" in the sections before
+and after them. The numbers are those of the document, unless a line here says otherwise. Save version 25. The interim rule
+(2.3), full health after every raid and the trial of the hospital bed are gone.
+
+### Claude's readings (built this way, not approved yet)
+
+- **B4-W1 The hospital bed and the sick room heal wounds, and only wounds.** Rest and exhaustion go there as fast as in any other bed (sections 14 and 16 name health alone).
+- **B4-W2 In the arms of its helper** a patient does not heal: section 14 counts only where it lies.
+- **B4-W3 A helper that bleeds itself** first finishes stopping a bleeding or carrying, but breaks off feeding, and then sees to itself (12.5 against 5.6: a patient is not laid down on the way).
+- **B4-W4 The player's order to help does one thing** (4.8): it stops the bleeding if there is any, otherwise it carries. Both take two orders, or the crew does the second by itself.
+- **B4-W5 Broken ribs** count from the next hit on, also when that hit falls in the same tick.
+- **B4-W6 A patient that begins to bleed** while it is carried or fed is let go of: the bleeding comes first (3.1).
+- **B4-W7 Seeing to itself, an otter stands still** when it is free. One at its post, called by the lever or sent by the player goes on walking (12.4).
+- **B4-W8 A hurt otter on its feet** sleeps in an ordinary bed as always. Only on rest cure does it take a hospital bed (8.2, 8.3).
+- **B4-W9 Pain shows on the face:** below 75 health it looks worried (`raids-screen.md`, 2.4.2).
+- **B4-W10 Full paws:** an otter with a load or in the middle of a bite does not go to one that bleeds on its feet; another goes, or that one sees to itself. For one that is down it drops everything (4.5).
+- **B4-W11 Nobody is woken** for one that bleeds on its feet: it can see to itself (4.2 names no sleepers for it).
+- **B4-W12 One that already sees to itself** gets no helper on its own. An order still sends one.
+- **B4-W13 Outside in a raid** nobody goes to a bleeding by itself: the alarm calls everybody in. Outside, an otter that sees to itself walks on but does not dig.
+- **B4-W14 The shockwave launcher** waits, too, while its otter stops its own bleeding (12.4: it does not shoot).
+- **B4-W15 On the screen:** a red drop and a red edge on the portrait of one that bleeds; a page "Health" on its card with bars for health, bleeding and healing; a chip "name is bleeding" that selects it; a white bandage on a wounded otter whose bleeding was stopped, until its health is 80. The bar of one that is down is violet and shows how far it has recovered.
+- **B4-W16 Stop bleeding is the first button** at the lower right while a bleeding otter is selected.
+
 ## Build 3, stage 4: skills and food (2026-12-25)
 
 Built from the order for build 3, stage 4, and the director's decisions up to addendum 34. The numbers of the skills, the
 potato and the luxury meal are those of `docs/design/`, unless a line here says otherwise. Save version 21. How skills are
-shown and what the hospital bed does before there are wounds was decided by the director on 2026-12-25 (through ops).
+shown was decided by the director on 2026-12-25 (through ops).
 
 ### Claude's choices (built this way, not approved yet, all [Claude, for testing])
 
@@ -103,14 +128,12 @@ shown and what the hospital bed does before there are wounds was decided by the 
 
 - **B3-F23 Nobody starts below 2 in construction** *(ops 2026-12-25, for testing)*. Before that, two of three started at 1, and building alone made the first day slower.
 
-**Hospital bed and sick room** (a trial until wounds come in build 4)
+**Hospital bed and sick room** (the trial of 2026-12-25 ended when wounds came, see "Build 4: wounds and care")
 
-- *The director's:* a quarter faster in a hospital bed, twice as fast in a sick room, for rest cure, collapse and getting up after a raid; patients like it best; healthy otters do not sleep in it.
-- **B3-F24 Price** 20 steel and 2 components, 20 s, no power.
-- **B3-F25 Medicine** makes it 3% faster a level: that of whoever carried the patient there, or its own when it walked. At level 1 rest cure takes about 9.3 hours in the bed and 5.8 in the sick room, instead of 12.
-- **B3-F26 Tiredness** goes at the same pace as exhaustion for a patient there; otherwise a cure could not end after 6 hours.
+- **B3-F24 Price** 20 steel and 2 components, 20 s, no power. It stays until there is fiberwood.
 - **B3-F27 Cured at night,** it leaves the hospital bed for an ordinary one. Without a free one it stays up.
 - **B3-F28 Whoever lies in another bed already** is not moved when a hospital bed becomes free.
+- B3-F25 and B3-F26 (Medicine and the pace of rest in these beds) are gone with the trial.
 
 ### Measurements
 

@@ -14,6 +14,7 @@ import { endRefill, putDownLoad } from './otters';
 import { isOutside, layLoad } from './outside';
 import { skillSpeed } from './skills';
 import type { Otter } from './types';
+import { injuryOf, painOf } from './wounds';
 
 const EDGE = 1e-9;
 
@@ -47,9 +48,9 @@ export function moodStep(g: Board, o: Otter): MoodStep {
   return [...steps].reverse().find((s) => o.mood >= s.from) ?? (steps[0] as MoodStep);
 }
 
-/** How fast it works, 1 = as the tables say: its level and its hunger, never below a least speed, then its mood. */
+/** How fast it works, 1 = as the tables say: its level, hunger and injury, never below a least speed, then its mood. */
 export function workSpeed(g: Board, o: Otter, skill: Skill | ''): number {
-  return Math.max(g.cfg.skills.leastSpeed, skillSpeed(g, o, skill) * (1 - weakness(g, o))) * moodStep(g, o).work;
+  return Math.max(g.cfg.skills.leastSpeed, skillSpeed(g, o, skill) * (1 - weakness(g, o)) * (injuryOf(g, o)?.work ?? 1)) * moodStep(g, o).work;
 }
 
 /** How hard it works right now: the first that fits counts. */
@@ -119,6 +120,8 @@ export function moodReasons(g: Board, o: Otter): MoodReason[] {
   if (o.hunger === 0) holds('starving', mood.starving);
   else if (o.hunger < hunger.low) holds('hungry', mood.hungry);
   holds('malnourished', [...malnutrition.steps].reverse().find((s) => o.malnutrition >= s.from)?.mood ?? 0);
+  holds('pain', painOf(g, o));
+  holds(o.injury, injuryOf(g, o)?.mood ?? 0);
   holds('sickRoom', sickRoom(g, o)?.mood ?? 0);
   holds('down', mood.down * Math.min(mood.downMost, g.b.otters.filter((x) => x !== o && x.down).length));
   for (const m of o.memories) out.push({ id: m.id, mood: (mood.memories[m.id]?.mood ?? 0) * m.count, until: m.until });

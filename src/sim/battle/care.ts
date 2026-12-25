@@ -1,12 +1,13 @@
 /**
- * Beds, and help for those who are down: who goes, carrying them to bed and feeding them
- * (docs/design/body-rooms-care.md, 3 to 8). Nobody is woken for it but otters on rest cure, unless the patient would stay
- * outside.
+ * Beds, and help for others: who goes, stopping a bleeding, carrying those who are down to bed and feeding them
+ * (docs/design/body-rooms-care.md, 3 to 8, 12 and 13). Nobody is woken for it but otters on rest cure, unless the patient
+ * would stay outside or is down and bleeds.
  */
-import type { RoomDef } from '../../config';
+import type { Mark, RoomDef } from '../../config';
 import type { PathMode, TileIndex } from '../map/types';
 import { at, halt, ticks, type Battle, type Board } from './battle';
 import { FOUR, footprint, objectDef, roomAt } from './derive';
+import { heldFuel } from './devices';
 import { chooseFood, swallow } from './food';
 import { leaveMeal, objectBusy, takeFrom } from './goods';
 import { leaveWork } from './jobs';
@@ -16,6 +17,7 @@ import { learn } from './skills';
 import { homeSpot, isAway, isOutside, layLoad, wayBack } from './outside';
 import type { Care, DeckObject, Otter } from './types';
 import { FAR, claimed, closest, isCutOff, reachOf, route, stepAlong, offLimits } from './ways';
+import { beginStop, stopBleeding, stopTicks } from './wounds';
 
 // ------------------------------------------------------------------------------------------------
 // Beds
@@ -113,20 +115,55 @@ function danger(g: Board): Set<TileIndex> {
 }
 
 /** Does it hold a firing step or a tile in this raid, or is it on its way there? One that has fallen back has no post once it is there. */
-export function holdsPost(_g: Board, _o: Otter): boolean {
-  return false;
+export function holdsPost(g: Board, o: Otter): boolean {
+  if (!g.b.raid || !isCalled(g, o) || o.down || o.outfit !== 'gear') return false;
+  if (o.order >= 0) return true;
+  // One that fetches a charge comes back to its place.
+  const post = o.refill >= 0 ? o.refill : o.post;
+  return post >= 0 && (post !== at(g, o) || g.b.objects.some((x) => x.tile === post && objectDef(g.cfg, x).firingStep));
+}
+
+/** Does it stand still for its own wound? One that is called, sent, helps or is outside walks on meanwhile. */
+export function tendsItself(g: Board, o: Otter): boolean {
+  return o.stopping > 0 && !isCalled(g, o) && o.order < 0 && !o.care && !isOutside(g, o);
 }
 
 export function helperOf(g: Board, patient: Otter): Otter | undefined {
   return g.b.otters.find((o) => o.care?.patient === patient.id);
 }
 
-/** The first group that has anybody in it gives the helper; one that starves, drops from tiredness or has an order goes only if nobody else can. */
-function pickHelper(g: Battle, patient: Otter, kind: Care['kind']): Otter | null {
+/** Where a bleeding is stopped or a patient fed from: its own tile and the four beside it, but for those of others and `avoid`. */
+function workTiles(g: Board, helper: Otter, patient: Otter, avoid?: ReadonlySet<TileIndex>): TileIndex[] {
+  const others = claimed(g, helper);
+  const there = at(g, patient);
+  return [there, ...FOUR.map(([dx, dy]) => there + dy * g.d.width + dx).filter((t) => !others.has(t))].filter((t) => !avoid?.has(t));
+}
+
+/** Is there a way to stop its bleeding? By itself nobody goes through locked doors, or over or beside a monster. */
+function stopWay(g: Battle, helper: Otter, patient: Otter, ordered: boolean): boolean {
+  const avoid = ordered || g.b.monsters.length === 0 ? undefined : danger(g);
+  if (avoid?.has(at(g, patient))) return false;
+  return route(g, asCarrier(helper, patient), workTiles(g, helper, patient, avoid), ordered ? 'ordered' : 'auto', avoid) !== null;
+}
+
+/** What a helper is wanted for: 'urgent' = the patient is down and bleeds, 'stop' = it stands and bleeds. */
+type Need = 'urgent' | Care['kind'];
+
+/** The first group that has anybody in it gives the helper; one that starves, drops from tiredness or has an order goes only if nobody else can, unless it is urgent. */
+function pickHelper(g: Battle, patient: Otter, kind: Need): Otter | null {
   const { b } = g;
   const reached = new Map<Otter, number>();
   const can = (o: Otter): boolean => {
-    if (o === patient || o.down || o.care || o.order >= 0 || o.swapping > 0 || (o.haul && fuelTrip(g, o))) return false;
+    if (o === patient || o.down || o.care || o.order >= 0 || o.swapping > 0 || o.bleeding > 0 || (o.haul && fuelTrip(g, o)) || holdsPost(g, o)) return false;
+    if (kind === 'urgent' || kind === 'stop') {
+      // One that has something in its paws finishes that first; meanwhile the patient sees to itself.
+      if (kind === 'stop' && busyHands(o)) return false;
+      if (b.raid && (isOutside(g, patient) || isOutside(g, o))) return false;
+      const way = closest(reachOf(g, asCarrier(o, patient)), workTiles(g, o, patient), () => true);
+      if (!way || !stopWay(g, o, patient, false)) return false;
+      reached.set(o, way.cost);
+      return true;
+    }
     if (kind === 'feed' && (o.outfit === 'gear' || isCalled(g, o))) return false;
     if (b.raid && (isCalled(g, o) || isOutside(g, patient))) return false;
     const cost = reachOf(g, kind === 'carry' ? asCarrier(o, patient) : o).of(at(g, patient));
@@ -134,19 +171,23 @@ function pickHelper(g: Battle, patient: Otter, kind: Care['kind']): Otter | null
     return cost < FAR;
   };
   const cure = (o: Otter): boolean => o.activity === 'cure';
-  const groups: ((o: Otter) => boolean)[] = [
-    (o) => !o.asleep && !cure(o) && o.marks.care === 'first',
-    (o) => !o.asleep && !cure(o) && o.marks.care === 'normal',
-    (o) => !o.asleep && !cure(o) && o.marks.care === 'helping',
-    (o) => cure(o) && o.marks.care !== 'never',
-    (o) => !o.asleep && !cure(o) && o.marks.care === 'never',
+  type Group = (o: Otter) => boolean;
+  const awake = (mark: Mark): Group => (o) => !o.asleep && !cure(o) && o.marks.care === mark;
+  const asleep = (mark: Mark): Group => (o) => o.asleep && !cure(o) && o.marks.care === mark;
+  const resting: Group = (o) => cure(o) && o.marks.care !== 'never';
+  const groups: Record<Need, Group[]> = {
+    urgent: [awake('first'), awake('normal'), asleep('first'), asleep('normal'), awake('helping'), resting, awake('never'), () => true],
     // One that lies outside or would be left behind is fetched, whoever has to get up for it.
-    () => mustCome(g, patient),
-  ];
+    carry: [awake('first'), awake('normal'), awake('helping'), resting, awake('never'), () => mustCome(g, patient)],
+    feed: [awake('first'), awake('normal'), awake('helping'), resting, awake('never'), () => mustCome(g, patient)],
+    // One on its feet can see to itself: nobody gets up for it.
+    stop: [awake('first'), awake('normal'), awake('helping'), awake('never')],
+  };
   const free = b.otters.filter(can);
-  for (const spent of [false, true]) {
-    for (const group of groups) {
-      const mine = free.filter((o) => group(o) && (o.hunger === 0 || o.rest === 0 || o.errand !== null) === spent);
+  const spent = (o: Otter): boolean => kind !== 'urgent' && (o.hunger === 0 || o.rest === 0 || o.errand !== null);
+  for (const last of [false, true]) {
+    for (const group of groups[kind]) {
+      const mine = free.filter((o) => group(o) && spent(o) === last);
       // The better one at it, then the nearer one.
       const skilled = (o: Otter): number => careLevel(g, o);
       if (mine.length > 0) return mine.reduce((p, q) => (skilled(q) > skilled(p) || (skilled(q) === skilled(p) && (reached.get(q) as number) < (reached.get(p) as number)) ? q : p));
@@ -166,6 +207,18 @@ export type CareLack = 'alone' | 'posts' | 'monsters' | 'gear' | 'locked' | 'noW
 
 export function careLacks(g: Board, patient: Otter): CareLack[] {
   const { b, cfg } = g;
+  const locked = (): CareLack => (Object.values(g.map.base).some((x) => x.door?.locked && !x.wrecked) ? 'locked' : 'noWay');
+  if (patient.bleeding > 0) {
+    if (helperOf(g, patient) || patient.stopping > 0) return [];
+    const others = b.otters.filter((o) => o !== patient && !o.down);
+    if (others.length === 0) return ['alone'];
+    if (danger(g).has(at(g, patient))) return ['monsters'];
+    const near = others.filter((o) => closest(reachOf(g, asCarrier(o, patient)), workTiles(g, o, patient), () => true));
+    if (near.length === 0) return [locked()];
+    return [near.every((o) => holdsPost(g, o)) ? 'posts' : 'nobody'];
+  }
+  // Carrying and feeding wait for the end of the raid while the clock stands still.
+  if (g.clock.frozen) return [];
   const bed = patient.bed < 0;
   const food = patient.hunger < cfg.day.hunger.feedBelow;
   if ((!bed && !food) || helperOf(g, patient)) return [];
@@ -176,7 +229,7 @@ export function careLacks(g: Board, patient: Otter): CareLack[] {
   const dressed = crew.filter((o) => !isCalled(g, o) && o.outfit === 'work');
   if (dressed.length === 0 && (food || b.raid)) return ['gear'];
   const near = (food ? dressed : crew).filter((o) => reachOf(g, o).of(at(g, patient)) < FAR);
-  if (near.length === 0) return [Object.values(g.map.base).some((x) => x.door?.locked && !x.wrecked) ? 'locked' : 'noWay'];
+  if (near.length === 0) return [locked()];
   if (near.every((o) => o.asleep && o.activity !== 'cure')) return ['asleep'];
   const out: CareLack[] = [];
   if (bed && !mustCome(g, patient) && !near.some((o) => findBed(g, o, true))) out.push('noBed');
@@ -206,14 +259,53 @@ function free(g: Battle, o: Otter): void {
   o.bed = -1;
 }
 
+/** A bleeding comes before carrying and feeding: is such a help to be broken off, for the patient's or, at feeding, for the helper's own? */
+function bleedsOver(care: Care, helper: Otter, patient: Otter): boolean {
+  return care.kind !== 'stop' && (patient.bleeding > 0 || (care.kind === 'feed' && helper.bleeding > 0));
+}
+
 /**
- * Sends a helper to everybody who is down and needs one: carrying comes before feeding (3.1), and within a step the
- * patients come in crew order. Whoever has something in its paws brings it to its place first.
+ * Sends a helper to everybody who needs one, in this order (3.1): those who are down and bleed, carrying, feeding, those
+ * who stand and bleed. Within a step the patients come in crew order. While the clock stands still only bleeding is seen to.
  */
 export function assignCare(g: Battle): void {
+  for (const o of g.b.otters) {
+    const patient = o.care && g.b.otters.find((x) => x.id === o.care?.patient);
+    if (o.care && patient && bleedsOver(o.care, o, patient)) endCare(g, o);
+  }
+  for (const patient of g.b.otters) {
+    if (!patient.down || patient.bleeding === 0 || helperOf(g, patient)) continue;
+    const helper = pickHelper(g, patient, 'urgent');
+    if (helper) beginHelp(g, helper, patient);
+  }
+  if (!g.ctx.state.combat) assignBeds(g);
+  for (const patient of g.b.otters) {
+    if (patient.down || patient.bleeding === 0 || patient.stopping > 0 || helperOf(g, patient) || holdsPost(g, patient)) continue;
+    const helper = pickHelper(g, patient, 'stop');
+    if (helper) beginHelp(g, helper, patient);
+    else if (maySeeToItself(g, patient)) {
+      if (patient.asleep) wake(g, patient, true);
+      beginStop(g, patient);
+    }
+  }
+}
+
+/** It drops what it does and goes to stop the bleeding of another. */
+function beginHelp(g: Battle, helper: Otter, patient: Otter): void {
+  free(g, helper);
+  helper.care = { kind: 'stop', patient: patient.id, holding: false, ordered: false, left: 0 };
+}
+
+/** May it stop its own bleeding now? It finishes its change of clothes, a piece of food and the help for another first; fuel in the last seconds of the dark comes before it. */
+function maySeeToItself(g: Battle, o: Otter): boolean {
+  if (o.swapping > 0 || o.care || (o.meal && o.meal.left > 0)) return false;
+  return !(g.b.era.grace >= 0 && heldFuel(g) === 0 && fuelTrip(g, o));
+}
+
+/** Carrying and feeding. Whoever has something in its paws brings it to its place first. */
+function assignBeds(g: Battle): void {
   const { b, cfg } = g;
-  if (g.ctx.state.combat) return;
-  const waiting = b.otters.filter((o) => o.down && !helperOf(g, o));
+  const waiting = b.otters.filter((o) => o.down && o.bleeding === 0 && !helperOf(g, o));
   if (waiting.length === 0) return;
   // For these a helper is on its way in a moment.
   const promised = new Set<Otter>();
@@ -289,12 +381,23 @@ function carryWay(g: Battle, helper: Otter, patient: Otter, bed: TileIndex, orde
   return route(g, carrier, [at(g, patient)], mode, avoid) !== null && route(g, { ...carrier, x: patient.x, y: patient.y }, [bed], mode, avoid) !== null;
 }
 
-/** The player sends an otter to carry one that is down to a bed. Returns why not, or null. */
+/** The player sends an otter to help another: to stop its bleeding, or else to carry it to a bed. Returns why not, or null. */
 export function orderHelp(g: Battle, id: number, patientId: number): string | null {
   const o = g.b.otters.find((x) => x.id === id);
   const patient = g.b.otters.find((x) => x.id === patientId);
-  if (!o || !patient) return 'noOtter';
+  if (!o || !patient || o === patient) return 'noOtter';
   if (o.down) return 'otterDown';
+  if (patient.bleeding > 0) {
+    if (!stopWay(g, o, patient, true)) return 'unreachable';
+    const before = helperOf(g, patient);
+    // Told while it is at it, it goes on where it is.
+    const left = before === o && o.care?.kind === 'stop' ? o.care.left : 0;
+    if (before) endCare(g, before);
+    free(g, o);
+    o.order = -1;
+    o.care = { kind: 'stop', patient: patient.id, holding: false, ordered: true, left };
+    return null;
+  }
   if (!patient.down) return 'notDown';
   if (patient.bed >= 0) return 'inBed';
   // An order goes through locked doors, there and back [director].
@@ -335,25 +438,42 @@ export function carryAlong(g: Battle, o: Otter): void {
   halt(patient);
 }
 
-/** One look of a helper that stands on a tile: it walks on, picks up, lays down or feeds. */
+/** One look of a helper that stands on a tile: it walks on, stops a bleeding, picks up, lays down or feeds. */
 export function runCare(g: Battle, o: Otter): void {
   const { care } = o;
   const patient = g.b.otters.find((x) => x.id === care?.patient);
-  if (!care || !patient?.down) return endCare(g, o);
+  if (!care || !patient || (care.kind === 'stop' ? patient.bleeding === 0 : !patient.down) || bleedsOver(care, o, patient)) return endCare(g, o);
   const mode: PathMode = care.ordered ? 'ordered' : 'auto';
   const avoid = care.ordered || g.b.monsters.length === 0 ? undefined : danger(g);
   /** True when it is there; otherwise it takes a step, or gives up when there is no way. */
   const goTo = (goals: readonly TileIndex[]): boolean => {
-    const way = route(g, o, goals, mode, avoid);
+    // To a bleeding it may go wherever it may go to carry somebody.
+    const walker = care.kind === 'stop' ? asCarrier(o, patient) : o;
+    const way = route(g, walker, goals, mode, avoid);
     if (way === null) {
       endCare(g, o);
       return false;
     }
     if (way.length === 0) return true;
-    stepAlong(g, o, way[way.length - 1] as TileIndex, mode, avoid);
+    stepAlong(g, walker, way[way.length - 1] as TileIndex, mode, avoid);
+    const { toX, toY, cost, progress } = walker;
+    Object.assign(o, { toX, toY, cost, progress });
     if (o.cost === 0) endCare(g, o);
     return false;
   };
+  if (care.kind === 'stop') {
+    if (avoid?.has(at(g, patient))) return endCare(g, o);
+    // The patient may walk on: then it follows, and goes on where it was.
+    if (!goTo(workTiles(g, o, patient, avoid))) return;
+    halt(o);
+    // Its own wound first.
+    if (o.stopping > 0) return;
+    if (care.left === 0) care.left = stopTicks(g, o);
+    care.left--;
+    if (care.left > 0) return;
+    stopBleeding(g, patient, o);
+    return endCare(g, o);
+  }
   if (care.kind === 'carry') {
     if (!care.holding) {
       if (!goTo([at(g, patient)])) return;
@@ -389,9 +509,7 @@ export function runCare(g: Battle, o: Otter): void {
     o.post = -1;
   }
   if (avoid?.has(at(g, patient))) return endCare(g, o);
-  const others = claimed(g, o);
-  const beside = FOUR.map(([dx, dy]) => at(g, patient) + dy * g.d.width + dx).filter((t) => !others.has(t));
-  if (!goTo([at(g, patient), ...beside])) return;
+  if (!goTo(workTiles(g, o, patient))) return;
   if (avoid?.has(at(g, o))) return endCare(g, o);
   halt(o);
   if (meal.left === 0) meal.left = ticks(g.config, g.cfg.day.hunger.biteSeconds);
