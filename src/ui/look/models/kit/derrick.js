@@ -10,7 +10,7 @@ const OUT = 1.05, LEAN = 0.44, SINK = 0.13; // how far it slides, tips (radians)
 const POST = 1.1, REACH = 0.83, TAIL = 0.6; // the bearing of the beam, bearing to rod, bearing to pitman
 const GEAR = [0.6, 0.43], CRANK = 0.2, PITMAN = POST - GEAR[1];
 const PARKED = -0.6; // crank angle for folding
-const STROKE = TAU / 4; // four seconds a stroke on bare ground
+const STROKE = TAU;
 
 const X = (v) => EDGE - v;
 const poly = (points) => points.map(([u, v]) => [X(v), u]);

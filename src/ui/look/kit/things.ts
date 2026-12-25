@@ -269,6 +269,7 @@ export const rig: KitThing = {
   height: 1,
   model: rigModel,
   painted: true,
+  reaches: 1.9,
   say(s, w) {
     device(s, w);
     w.down = s.lowered;

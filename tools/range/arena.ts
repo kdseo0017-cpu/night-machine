@@ -106,7 +106,7 @@ export class Arena {
         era: { ...battle.era, on: false },
         raids: { ...battle.raids, on: false, stuckSeconds: PLENTY },
         structures: { ...battle.structures, wall: { ...battle.structures.wall, hp: 1e9 }, door: { ...battle.structures.door, hp: 1e9 } } as typeof battle.structures,
-        growth: { tiers: [{ ...battle.growth.tiers[0]!, output: PLENTY }] },
+        growth: { ...battle.growth, tiers: [{ ...battle.growth.tiers[0]!, output: PLENTY }] },
         start: {
           ...battle.start,
           // One closed module.

@@ -4,8 +4,8 @@
  */
 import type { TileIndex } from '../map/types';
 import type { Board } from './battle';
-import { FOUR, eachDeckTile, objectDef, onDeck } from './derive';
-import { fieldsOnMap, inField } from './terrain';
+import { FOUR, objectDef, onDeck } from './derive';
+import { richAt } from './terrain';
 import type { DeckObject } from './types';
 
 type Side = readonly [number, number];
@@ -58,16 +58,22 @@ export function hangAgain(g: Board, hung: readonly { o: DeckObject; side: Side }
   }
 }
 
-/** Does any part of the machine stand over a field of shale, or would it after moving so many tiles east and south, past the edge of the map too? */
-export function onField({ b, cfg, d }: Board, dx = 0, dy = 0): boolean {
-  let found = false;
-  const { x, y, w, h } = d.box;
-  const inside = x + dx >= 0 && y + dy >= 0 && x + dx + w <= d.width && y + dy + h <= d.height;
-  const from = { x: b.travel.x + x + dx, y: b.travel.y + y + dy };
-  const fields = inside ? [] : fieldsOnMap(cfg, d.seed, b, w, h, from);
-  eachDeckTile(d, (t) => {
-    const [tx, ty] = [(t % d.width) + dx, Math.floor(t / d.width) + dy];
-    if (inside ? d.field[ty * d.width + tx] === 1 : fields.some((f) => inField(f, b.travel.x + tx, b.travel.y + ty))) found = true;
-  });
-  return found;
+/**
+ * Does this one hang over a field that still gives something, or would it after moving so many tiles east and south, past
+ * the edge of the map too? Each rig counts by itself [director].
+ */
+export function overField(g: Board, o: DeckObject, dx = 0, dy = 0): boolean {
+  const { x, y } = groundBefore(g, o);
+  return richAt(g.cfg, g.d.seed, g.b, x + dx, y + dy);
+}
+
+/** The tile of the ground a rig pumps from. */
+export function groundBefore(g: Board, o: DeckObject): { x: number; y: number } {
+  const tile = hangsAt(g, o);
+  return { x: (tile % g.d.width) + g.b.travel.x, y: Math.floor(tile / g.d.width) + g.b.travel.y };
+}
+
+/** Does any rig? */
+export function onField(g: Board, dx = 0, dy = 0): boolean {
+  return hungOn(g).some(({ o }) => overField(g, o, dx, dy));
 }

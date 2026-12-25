@@ -9,9 +9,9 @@ import { deviceStatus, pieceTicks, readFuel, trayVolume } from '../../sim/battle
 import { rackAt } from '../../sim/battle/goods';
 import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
 import { isThere } from '../../sim/battle/pastime';
-import { swapSpots } from '../../sim/battle/placement';
+import { jobTiles, swapSpots } from '../../sim/battle/placement';
 import { hungOn } from '../../sim/battle/rig';
-import { tileOfGround } from '../../sim/battle/terrain';
+import { fieldShare, tileOfGround } from '../../sim/battle/terrain';
 import type { DeckObject, Job, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
 import { OTTER_SCARVES } from '../looks';
@@ -19,7 +19,7 @@ import type { Lids } from '../racks';
 import type { Session } from '../session';
 import { isFitted } from '../signs';
 import { bedUnder } from '../panels';
-import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, STROKES, type OtterPicture, type Show } from '../show';
+import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
 import { CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
@@ -275,7 +275,7 @@ export class World {
       if (def.fuelStore) {
         state.fuel = Math.min(1, (readFuel(board).store * cfg.fuel.perHour) / cfg.fuel.capacity);
         state.drive = light.combat;
-        state.share = heartShare(b.deck.size).glow;
+        state.share = heartShare(b.deck.size).glow * show.surge;
       }
       if (def.tankVolume > 0) state.fuel = show.level(o.id);
       if (def.coolDraw > 0) {
@@ -321,7 +321,8 @@ export class World {
     for (const key of Object.keys(b.stock)) if (!rackAt(board, Number(key))) this.pile(board, Number(key), b.stock[key], now);
     for (const j of b.jobs) {
       if (isFitted(j)) this.fitted(board, j, now);
-      else this.pile(board, j.tile, j.got, now);
+      // What the generator is made larger with lies in it already.
+      else if (j.kind !== 'upgrade') this.pile(board, jobTiles(board, j)[0] ?? j.tile, j.got, now);
     }
   }
 
@@ -443,6 +444,7 @@ export class World {
     // It lies where whole tiles put it; between two tiles the ground is already on its way.
     const ahead = { x: b.travel.x - show.ground.x, y: b.travel.y - show.ground.y };
     const level = GROUND_Y - sunk;
+    const fieldLeft = (x: number, y: number): number => fieldShare(cfg, b, x + b.travel.x, y + b.travel.y);
     for (let y = Math.max(0, Math.floor(view.y0 - 1)); y < Math.min(d.height, view.y1 + 2); y++) {
       for (let x = Math.max(0, Math.floor(view.x0 - 2)); x < Math.min(width, view.x1 + 2); x++) {
         const tile = y * width + x;
@@ -456,7 +458,7 @@ export class World {
         }
         // What lies flush goes on under the machine; nobody sees it there.
         if (d.deck[tile] === 1) continue;
-        if (d.field[tile] === 1) this.outside.ground({ ...at, def: 'field', left: 1, joins: joinsOf((dx, dy) => d.field[tile + dy * width + dx] === 1), marked: false }, level, ahead);
+        if (d.field[tile] === 1) this.outside.ground({ ...at, def: 'field', left: fieldLeft(x, y), joins: joinsOf((dx, dy) => d.field[tile + dy * width + dx] === 1), marked: false }, level, ahead);
       }
     }
   }
@@ -478,7 +480,7 @@ export class World {
     for (const { o, side: [dx, dy] } of hungOn(board)) {
       const status = deviceStatus(board, o);
       const [x, y] = [(o.tile % width) + 0.5 + dx * 0.5, Math.floor(o.tile / width) + 0.5 + dy * 0.5];
-      this.outside.rig({ x, y, out: Math.atan2(dy, dx), down: anchorShare(board), pumped: show.strokes / STROKES, works: show.working.has(o.id), off: status === 'off' || status === 'noPower' }, show.now);
+      this.outside.rig({ x, y, out: Math.atan2(dy, dx), down: anchorShare(board), strokes: show.strokes(o.id), works: show.working.has(o.id), off: status === 'off' || status === 'noPower' }, show.now);
     }
   }
 

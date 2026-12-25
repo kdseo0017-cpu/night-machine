@@ -60,6 +60,33 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   `outOfBounds`). A command that is not an object, or whose `type` is not a known command, is rejected as
   `unknown command`. Extra fields are ignored.
 
+## Build 3, stage 2: a growing base (2026-12-25)
+
+Built from the order for build 3, stage 2, and the director's decisions up to addendum 33: the generator's second tier, modules three and four, a rig for each module, fields that run dry, the research room, and what taking walls down gives back.
+
+### Claude's choices (built this way, not approved yet, all [Claude, for testing])
+
+- **B3-G1 Time to build a rig**: 30 s of work, as long as other large machines take, done from inside behind the hull. Nobody has to go out.
+- **B3-G2 A rig is built only while the machine is anchored**, for it stands on the ground. Work on it rests while driving; goods and progress stay in it.
+- **B3-G3 A rig when none stands** costs 60 steel and 80 stone, no components. It cannot happen before things break (build 4).
+- **B3-G4 Taking a rig down** gives half back, like any machine. The last one stays.
+- **B3-G5 A rig cannot be moved.** So the choice of its side stays a choice. To be asked after play.
+- **B3-G6 The tile that decides about a field** is the one the rig hangs over, because that is where the pump stands.
+- **B3-G7 A dry field** is the brown of the ground with a last tenth of its black, so that one recognises where one has been. It pales evenly, without steps.
+- **B3-G8 No notice when a field is dry**: the ground is pale and the pump nods slowly.
+- **B3-G9 The wreck of a wall or door** gives no stone, for the standing one gives none either; of its steel a quarter, rounded down. A door put into a standing wall gives that wall's steel back and no stone.
+- **B3-G10 The upgrade is a plan like any other**: steel is carried first, then components; it stands behind repairs like every new building, and is undone and called off like one.
+- **B3-G11 The generator's store** stays at 300 at tier 2. With four modules a sleeper is then woken in the dark to refill it, as the design intends.
+- **B3-G12 The generator's window** shows one button with the goods it takes, nothing about output, modules or larger raids (addendum 12 is newer than the design here). While the project is not found out the button waits and the project is named under it.
+- **B3-G13 Taking walls down by dragging**: with the tool in hand a drag that begins on a wall takes down every wall it crosses, and nothing else (no doors, no furniture, no wrecks). One undo takes the whole stroke back.
+- **B3-G14 The research room** is called `research` in the config and stands between the bedroom and the kitchen. Its name on the screen is "Research room" / "연구실".
+- **B3-G15 The pump nods more slowly on plain ground** (a stroke in seven seconds, before in four), because over a field it is now six times as fast and would look hectic; there it nods about once a second.
+- **B3-G16 At the last tier with all modules** the build button says that the machine cannot grow any further, no longer that the generator has to be upgraded.
+- **B3-G17 Where a rig can hang** is marked on the ground before the hull while one is in hand. A click on the ground there or on the wall behind it is the same.
+- **B3-G18 A module joined over a rig** pushes it straight out to the far side of the new module, as before. When that side has a rig already, or is a corner or a door, it takes the nearest free place of the new module.
+- **B3-G19 Ground that modules close in** (four in a ring around a hole) belongs to nobody: monsters do not aim for it, no rig hangs into it, nobody is sent there, and the last module waits until nobody stands there.
+- **B3-G20 Nobody has chosen the look of tier 2.** Until then the generator looks as it does at tier 1.
+
 ## Build 3, stage 1: materials and research (2026-12-24)
 
 Built from the order for build 3, stage 1, and the director's decisions up to addendum 27. The numbers of the three
@@ -162,7 +189,6 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 ### In the design, not in stage 1
 
 - **The switch for automatic refilling** (`power-research-craft-skills.md`, 4-5). Without it the generator is filled before the refinery gets anything: in the independent review a nearly empty generator took 223 of 240 shale first. Nothing is lost by it, but whoever wants to refine first cannot hold the shale back.
-- The research room, a quarter faster (8-14).
 - The two slots of the workbench, and orders for single pieces.
 - Polymer; the recipes are a list in the config, so it is one line when something uses it.
 - The five projects without a result yet are in the data and not offered.

@@ -13,7 +13,7 @@ import { shellNow } from './heat';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import { flood } from './placement';
 import { offered } from './research';
-import { crush, groundKey, standingAt, tileOfGround } from './terrain';
+import { crush, fieldOfSquare, groundKey, standingAt, tileOfGround } from './terrain';
 import { moduleCap, outputOf } from './tier';
 import { isBound } from './travel';
 import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
@@ -162,6 +162,21 @@ export function checkBattle(world: World, config: GameConfig): string[] {
   for (const key of Object.keys(b.land.marked)) if (onDeck(b, width, tileOfGround(b, key, width, map.height))) out.push(`the ground at ${key} is marked under the machine`);
   // No rock stands where the machine is or within its clearance: it has crushed them all.
   for (const tile of crush(cfg, world.meta.seed, { ...b, land: { ...b.land, left: { ...b.land.left } } }, width)) out.push(`a rock stands at ${tile}, too near to the machine`);
+
+  // The generator: a tier that there is, not more modules than it carries, one upgrade at a time and none beyond the last.
+  const { tiers, fieldHolds } = cfg.growth;
+  if (!tiers[b.tier - 1]) return [...out, `the generator is at tier ${b.tier}`];
+  const upgrades = b.jobs.filter((j) => j.kind === 'upgrade').length;
+  if (upgrades > (b.tier < tiers.length ? 1 : 0)) out.push(`${upgrades} upgrades are ordered at tier ${b.tier}`);
+  // Fields give what they hold and no more, and all of it is shale that was brought up.
+  let pumped = 0;
+  for (const [key, n] of Object.entries(b.land.pumped)) {
+    pumped += n;
+    const [sx, sy] = key.split(',').map(Number) as [number, number];
+    if (!Number.isInteger(n) || n < 1 || n > fieldHolds) out.push(`${n} pieces were pumped out of the field at ${key}`);
+    if (!fieldOfSquare(cfg, world.meta.seed, sx, sy)) out.push(`there is no field at ${key}, and ${n} pieces came out of it`);
+  }
+  if (pumped > (b.made[cfg.fuel.item] ?? 0)) out.push(`${pumped} pieces came out of fields, and only ${b.made[cfg.fuel.item] ?? 0} were made`);
 
   // The rig hangs on the hull with nothing but the ground before it.
   for (const o of b.objects) {

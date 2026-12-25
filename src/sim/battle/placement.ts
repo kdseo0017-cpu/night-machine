@@ -63,7 +63,7 @@ export function siteTiles(g: Board, j: Job): TileIndex[] {
 
 /** Will finishing this job close its tiles to walkers? */
 export function jobBlocks(g: Board, j: Job): boolean {
-  if (j.kind === 'demolish') return false;
+  if (j.kind === 'demolish' || j.kind === 'upgrade') return false;
   if (j.layer === 'base') return g.config.buildings[j.def]?.blocksMove === true;
   return j.layer === 'object' && own(g.cfg.objects, j.def)?.blocksMove === true;
 }
@@ -201,7 +201,7 @@ function plannedLayout(g: Board, without?: Job): Layout {
 
 /** Why a plan has to stay: something else was allowed only because of it. */
 export function cancelProblem(g: Board, j: Job): string | null {
-  return j.layer === 'mount' || j.layer === 'deck' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
+  return j.layer === 'mount' || j.layer === 'deck' || j.kind === 'repair' || j.kind === 'demolish' || j.kind === 'upgrade' ? null : layoutProblem(g, plannedLayout(g, j));
 }
 
 /**
@@ -340,8 +340,11 @@ function floorProblem(g: Board, tile: TileIndex, except = -1, rubble = false, cl
   return null;
 }
 
+/** What it costs now: the first of its kind may cost less, as long as none stands or is planned. */
 export function priceOf(g: Board, def: string): Goods {
-  return own(g.cfg.structures, def)?.cost ?? own(g.cfg.objects, def)?.cost ?? {};
+  const object = own(g.cfg.objects, def);
+  if (object?.firstCost && !g.b.objects.some((o) => o.def === def) && !g.b.jobs.some((j) => j.kind === 'build' && j.def === def)) return object.firstCost;
+  return own(g.cfg.structures, def)?.cost ?? object?.cost ?? {};
 }
 
 /** `build.place`: every check. */

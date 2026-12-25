@@ -1,4 +1,4 @@
-/** What lets a base grow: the tiers of the generator (docs/DECISIONS.md, 2026-12-22). */
+/** What lets a base grow: the tiers of the generator and what a field of shale holds (docs/DECISIONS.md, 2026-12-22 and 2026-12-24, addenda 20 and 21). */
 
 /** One tier of the generator, and what it takes to get there from the one before. */
 export interface TierDef {
@@ -16,8 +16,15 @@ export interface TierDef {
 export interface GrowthConfig {
   /** Tier 1 first: what every machine has from the start. */
   tiers: TierDef[];
+  /** Pieces of shale that rigs get out of one field before it is plain ground. */
+  fieldHolds: number;
 }
 
 export const growthNumbers: GrowthConfig = {
-  tiers: [{ output: 500 /* [test] */, modules: 3, cost: {}, seconds: 0, needs: '' }],
+  tiers: [
+    { output: 500 /* [director] */, modules: 2 /* [director] */, cost: {}, seconds: 0, needs: '' },
+    // Output and modules [director]; the price [director, for testing]; the time [ops, for testing]: six hours of work.
+    { output: 900, modules: 4, cost: { steel: 60, component: 12 }, seconds: 180, needs: 'generator2' },
+  ],
+  fieldHolds: 480, // [ops' proposal, approved, for testing]
 };

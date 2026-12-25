@@ -16,6 +16,7 @@ import { buildProblem, siteTiles, cancelProblem, demolishTarget, jobCloses, jobT
 import { joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
 import { wake } from './needs';
+import { raiseTier } from './tier';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
 import { approach, FAR, reachOf } from './ways';
 
@@ -24,7 +25,7 @@ const no = (reason: string): CommandResult => ({ ok: false, reason });
 
 type NewJob = Pick<Job, 'kind' | 'layer' | 'tile' | 'def'> & Partial<Job>;
 
-function addJob(g: Battle, j: NewJob): void {
+export function addJob(g: Battle, j: NewJob): void {
   const { b } = g;
   const job: Job = { turned: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
   if (job.kind !== 'repair') for (const x of b.jobs.filter((y) => yields(y) && jobTiles(g, job).includes(y.tile))) cancel(g, x);
@@ -431,11 +432,16 @@ export function demolishGives(g: Board, tile: TileIndex): Goods {
   return typeof target === 'string' ? {} : refund(g, target.def, target.wrecked);
 }
 
+/** Its share of the price, kind by kind (`StructureDef.back`): of a wall all steel and no stone [director]. */
 function refund(g: Board, def: string, wrecked: boolean): Goods {
   const price = priceOf(g, def);
-  if (wrecked) return shareOf(materials(g.cfg, price), g.cfg.work.rubbleRefund, false);
   const shares = g.cfg.structures[def]?.back ?? {};
   const out: Goods = {};
+  if (wrecked) {
+    const made = materials(g.cfg, price);
+    for (const item of Object.keys(made)) Object.assign(out, shareOf({ [item]: made[item] ?? 0 }, Math.min(g.cfg.work.rubbleRefund, shares[item] ?? 1), false));
+    return out;
+  }
   for (const item of Object.keys(price)) {
     const share = g.cfg.items[item]?.piece ? 1 : (shares[item] ?? g.cfg.work.demolishRefund);
     Object.assign(out, shareOf({ [item]: price[item] ?? 0 }, share, false));
@@ -515,6 +521,10 @@ function complete(g: Battle, j: Job): Pile {
   addAll(b.used, j.got);
   j.got = {};
   j.cost = {};
+  if (j.kind === 'upgrade') {
+    raiseTier(g);
+    return { goods: {}, fresh: {} };
+  }
   // What a building gives back comes into being as goods.
   if (j.kind === 'demolish') addAll(b.made, refund(g, j.def, j.layer !== 'object' && (j.layer === 'mount' ? map.mount : map.base)[key]?.wrecked === true));
   if (replaces(g, j)) addAll(b.made, refund(g, map.base[key]?.def ?? '', false));
