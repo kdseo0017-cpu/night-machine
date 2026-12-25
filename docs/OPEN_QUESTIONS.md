@@ -100,6 +100,7 @@ The light era has 576 hours, so nothing has to change for it. With two modules t
 | Raids before day 25, median | 7 | 6 |
 
 - **The rhythm does not make raids harder, and nobody was swallowed.** Twenty-four games cannot show a difference of one or two.
+- **With the monsters drawn to the generator's side and to gates** (save version 29), the same seeds: 9 of 12 alive on day 25 in the long rhythm (125 to 160 hours at the dark, all 9 through), 8 of 12 in the old one. The losses are raids 2 to 4, days 7 to 14.
 - This bot stands with 7 or 8 basic turrets from the second raid to the sixth, while the raid grows from 20 to 45. It never makes a flame turret.
 
 - **More modules get their fuel together too,** at tier 2 with the refinery: 127 to 139 hours with four modules (5 games), 129 and 151 with three, 157 to 181 with two; 2 to 4 tanks.
