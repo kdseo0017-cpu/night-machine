@@ -270,7 +270,7 @@ export function pose(o, s, t) {
   const a = bow + roll, c = Math.cos(a), k = Math.sin(a);
   r.move('lamp', LAMP[0] * (c - 1) - LAMP[1] * k, LAMP[0] * k + LAMP[1] * (c - 1)).turn('lamp', 0, s.beam === undefined ? 0 : aim - s.beam, a);
   statusLight(r, s, t);
-  r.glow(2, off ? 0 : 0.05 + 0.95 * w * w).glow(3, 0.35 * (s.heat || 0) ** 2);
+  r.glow(2, off ? 0 : 0.05 + 0.95 * w * w * (s.lit ?? 1)).glow(3, 0.35 * (s.heat || 0) ** 2);
   r.show('hurt', !!s.hurt).done();
 }
 export const states = [{ wake: 0, aim: -1.2 }, { wake: 0.5, aim: -1.2 }, { wake: 1, aim: -1.2 }, { wake: 1, aim: -0.6, since: 0.03 }, { mode: 'nopower', aim: -1.2 }, { wake: 1, hurt: 1, aim: -1.2 }, { hurt: 'wreck', aim: -1 }];

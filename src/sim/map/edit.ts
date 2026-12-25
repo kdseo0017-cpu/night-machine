@@ -106,6 +106,25 @@ export function placeBuilding(
 }
 
 /**
+ * Put another base building in the place of the intact one on `tile`: a mount on it stays as it is, and a door keeps
+ * its state when a door follows it (a new one starts closed and unlocked).
+ * Rejects: `outOfBounds`, `unknownDef` (no such base building), `empty` (no base building), `wrecked`,
+ * `mountAttached` (a mount is on it and the new one is not `mountable`).
+ */
+export function swapBase(map: MapState, config: GameConfig, derived: MapDerived | null, tile: TileIndex, def: string): EditResult {
+  if (!inBounds(map, tile)) return fail('outOfBounds');
+  const record = Object.prototype.hasOwnProperty.call(config.buildings, def) ? config.buildings[def] : undefined;
+  if (record?.layer !== 'base') return fail('unknownDef');
+  const key = String(tile);
+  const old = map.base[key];
+  if (old === undefined) return fail('empty');
+  if (old.wrecked) return fail('wrecked');
+  if (map.mount[key] !== undefined && !record.mountable) return fail('mountAttached');
+  map.base[key] = { def, wrecked: false, door: record.door ? (old.door ?? { open: false, locked: false }) : null };
+  return markChanged(map, derived, [tile]);
+}
+
+/**
  * Remove the building in `layer` from `tile`.
  * Rejects: `outOfBounds`, `empty` (nothing in that layer), `mountAttached` (removing a base that still has
  * a mount: director decision 2026-12-19, a turret must be detached before its wall is demolished).

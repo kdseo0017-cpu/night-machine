@@ -13,10 +13,12 @@ import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
 import { LEAN_VERT, leanFragment } from './lean';
 import { RELIEF_MAIN, RELIEF_PARS } from './relief';
-import { ROCK_MAIN, ROCK_PARS, ROCK_VERT, ROCK_VERT_PARS } from './rock';
+import { ROCK_FULL, ROCK_MAIN, ROCK_VERT, ROCK_VERT_PARS } from './rock';
 
 export const MAX_FLASH = 12;
 export const MAX_CONE = 6;
+/** Share of the night's light in a raid that the upright faces of walls and doors take on top. [Claude, for testing] */
+const UPRIGHT = 0.8;
 /** Set by the painter: surfaces take their light the cheap way (lean.ts). */
 export const style = { lean: false };
 /** Rectangles that make up the deck, for what must know where it ends (hull.ts). */
@@ -295,7 +297,7 @@ uniform int uConeFrom;
 #if NM_VMAT == 1
 uniform vec3 uKeepDir;
 uniform vec4 uKeepCol;
-uniform vec2 uKeepMine; // its share high over the deck, and that of its ruins
+uniform vec3 uKeepMine; // its share high over the deck, that of its ruins, and that of its upright faces
 #endif
 #if NM_EDGE == 1
 uniform vec3 uEdge;
@@ -446,7 +448,7 @@ const FRAG_LIGHT = /* glsl */ `
       float nmShare = uKeepMine.x * mix( uKeepCol.a, 1.0, smoothstep( 0.12, 0.6, vNmW.y ) );
       nmShare = max( nmShare, uKeepMine.y * smoothstep( 0.02, 0.16, vNmW.y ) * ( 1.0 - smoothstep( 0.6, 0.9, vNmW.y ) ) );
       vec3 nmKeep = uKeepCol.rgb * ( nmShare * nmAboard() );
-      irradiance += nmKeep * 0.3;
+      irradiance += nmKeep * 0.3 + uKeepCol.rgb * ( uKeepMine.z * nmAboard() * ( 1.0 - smoothstep( 0.3, 0.8, inverseTransformDirection( geometryNormal, viewMatrix ).y ) ) );
       nmL.direction = normalize( ( viewMatrix * vec4( uKeepDir, 0.0 ) ).xyz );
       nmL.color = nmKeep;
       RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
@@ -531,7 +533,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
   own.defines = { ...own.defines, NM_VMAT: bit(vmat), NM_HEAT: bit(heat), NM_GAZE: bit(gaze), NM_RELIEF: bit(relief), NM_SHARD: bit(shard), NM_RIG: bit(rig !== null), NM_ROCK: ground, NM_EDGE: bit(edge), NM_HOT: bit(hot && rig !== null) };
   mat.userData.lit = true;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, shared, { uKeepMine: { value: new THREE.Vector2(keep, ruins) } }, rig);
+    Object.assign(sh.uniforms, shared, { uKeepMine: { value: new THREE.Vector3(keep, ruins, rock === 'rock' ? UPRIGHT : 0) } }, rig);
     if (style.lean) sh.vertexShader = LEAN_VERT;
     if (rig) {
       sh.vertexShader = sh.vertexShader
@@ -544,7 +546,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_MAIN}`);
     if (style.lean) sh.fragmentShader = leanFragment({ pars: FRAG_PARS, mat: FRAG_MAT, heat: FRAG_HEAT, eat: FRAG_EAT, zones: LEAN_ZONES, cones: MAX_CONE, relief, rock: rock !== null });
     else sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}\n${rock ? ROCK_PARS : ''}`)
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}\n${rock ? ROCK_FULL : ''}`)
       .replace('#include <lights_fragment_begin>', LIGHTS)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${relief ? RELIEF_MAIN : ''}\n${rock ? ROCK_MAIN : ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${FRAG_MAT}`)

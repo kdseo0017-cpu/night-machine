@@ -8,18 +8,23 @@ import type { TileIndex } from '../map/types';
 import { at, nobodyMay, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, hourTicks, skyAt, takesWork } from './calendar';
 import { addedModules, footprint, objectDef, roomAt } from './derive';
+import { cropDraw, cropPower } from './crops';
 import { owed, wanted } from './food';
-import { amountOf, atHand, available, awaited, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, objectAt, objectBusy, plansLack, plansTake, promised, putDown, room, total, volumeOf } from './goods';
+import { amountOf, atHand, available, awaited, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, missing, objectAt, objectBusy, plansLack, plansTake, promised, putDown, room, rooted, total, trayRoom, volumeOf } from './goods';
+import { claimOf, lentAll, turnsOf } from './turns';
 import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
 import { isOpen, projectNow, study } from './research';
-import { onField } from './rig';
+import { groundBefore, overField } from './rig';
+import { practise } from './skills';
+import { fieldKey } from './terrain';
+import { outputOf } from './tier';
 import type { DeckObject, Otter } from './types';
 import { canGoOut, onTheRoad, placeTiles, sidesOf } from './ways';
 
 /** Why a device works or stands still. */
-export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'beingMoved' | 'noInput' | 'plansFirst' | 'noProject' | 'noRoom' | 'enough' | 'noOtter' | 'busy' | 'nobody' | 'noPower';
+export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'beingMoved' | 'noInput' | 'plansFirst' | 'noProject' | 'noKitchen' | 'noRoom' | 'enough' | 'noOtter' | 'busy' | 'nobody' | 'noPower';
 
 /**
  * Volume of a kind that a device has made and nobody has fetched. Each kind has the tray to itself.
@@ -48,21 +53,32 @@ export function inputsOf(device: DeviceDef, makes: string): { item: string; per:
 /**
  * How much of an item is a device's to use, with what lies in its tray. What plans lack of it is theirs, and so is what
  * the turrets take that plans wait for: a stock target never holds up building. But when a plan waits for the very thing
- * the device makes, as much as that takes is the device's. A piece that is begun gives way to plans alone, not to the
- * next piece at the same bench, or neither would ever be finished.
+ * the device makes, as much as that takes is the device's, those plans first that can be finished (./turns.ts). A piece
+ * that has all it takes is finished in any case.
  */
 export function leftFor(g: Board, o: DeckObject, input: { item: string; per: number }, makes: string): number {
   const all = allOf(g, o, input.item);
+  const least = makes === o.makes && rooted(g, o) ? input.per : 0;
+  const turns = turnsOf(g);
   const plans = plansLack(g, input.item);
+  const sure = awaited(g, makes, (j) => turns.sure.has(j.id)) * input.per;
+  if (sure > 0) return Math.max(least, Math.min(all, Math.max(all - plans, sure)));
+  // What the plans leave that can be finished.
+  const rest = all - claimOf(g, input.item, turns);
   const own = awaited(g, makes) * input.per;
-  const others = own > 0 || o.progress > 0 ? 0 : plansTake(g, input.item);
-  return Math.max(0, Math.min(all, Math.max(all - plans - others, own)));
+  return Math.max(least, Math.min(rest, own > 0 ? Math.max(all - plans, own) : all - plans - plansTake(g, input.item)), 0);
 }
 
-/** What lies free of an item, and what is in the device already or on its way there. */
+/** What lies free of an item or is handed on, and what is in the device already or on its way there. */
 function allOf(g: Board, o: DeckObject, item: string): number {
   const place = { at: 'object', id: o.id } as const;
-  return atHand(g, item) - Math.max(0, available(g, place, item)) + inside(g, o, item) + promised(g, place, item, 'in');
+  return atHand(g, item) + lentAll(g, item) - Math.max(0, available(g, place, item)) + inside(g, o, item) + promised(g, place, item, 'in');
+}
+
+/** For how many pieces the other goods they take are there, besides `item`. */
+export function matchedBy(g: Board, o: DeckObject, makes: string, item: string): number {
+  const { device } = objectDef(g.cfg, o);
+  return Math.min(...(device ? inputsOf(device, makes) : []).filter((x) => x.item !== item).map((x) => Math.floor(allOf(g, o, x.item) / x.per)), Infinity);
 }
 
 /** What one piece lacks: nothing (null) when it is in the device or lies free. For a plan even a piece that is begun is put aside; its work is kept. */
@@ -72,10 +88,29 @@ function lacks(g: Board, o: DeckObject, device: DeviceDef, item: string): 'noInp
   return inputs.some((input) => leftFor(g, o, input, item) < input.per) ? 'plansFirst' : null;
 }
 
+/**
+ * A piece that was begun, and out of which something was taken, is given up when it cannot go on and a plan that can be
+ * finished needs something else from this bench, or what lies in it. It comes from saves of the time when plans took steel out of a piece.
+ */
+export function givesUp(g: Board, o: DeckObject): boolean {
+  const { device } = objectDef(g.cfg, o);
+  if (!device?.recipes || device.dishes || o.progress === 0 || rooted(g, o)) return false;
+  const { products, sure } = turnsOf(g);
+  if (products.includes(o.makes)) return false;
+  const takes = device.recipes[o.makes]?.takes ?? {};
+  return device.makes.some((item) => products.includes(item) || (takes[item] && (amountOf(o.holds, item) < takes[item] || g.b.jobs.some((j) => sure.has(j.id) && missing(j, item) > 0))));
+}
+
 /** The kind of goods a device has too little of for the piece it would make, or ''. */
 export function lackOf(g: Board, o: DeckObject, makes: string): string {
   const { device } = objectDef(g.cfg, o);
   return (device && inputsOf(device, makes).find((input) => allOf(g, o, input.item) < input.per)?.item) ?? '';
+}
+
+/** Does the room it stands in let it begin such a piece? */
+export function roomFor(g: Board, o: DeckObject, item: string): boolean {
+  const room = objectDef(g.cfg, o).device?.recipes?.[item]?.room;
+  return room === undefined || roomAt(g.d, o.tile)?.use === room;
 }
 
 /**
@@ -83,26 +118,29 @@ export function lackOf(g: Board, o: DeckObject, makes: string): string {
  * products that is wanted and for which everything is there, those that plans wait for before all others. '' = nothing,
  * and why; `for` = the product that this is about.
  */
-export function nextPiece(g: Board, o: DeckObject): { item: string; for: string; why: 'enough' | 'noInput' | 'plansFirst' | 'noProject' | null } {
+export function nextPiece(g: Board, o: DeckObject): { item: string; for: string; why: 'enough' | 'noInput' | 'plansFirst' | 'noProject' | 'noKitchen' | null } {
   const device = objectDef(g.cfg, o).device as DeviceDef;
   if (device.researches) return { item: '', for: '', why: projectNow(g) === '' ? 'noProject' : null };
-  if (o.progress > 0 || (device.dishes ? crewOf(g, o) : !device.picks && wanted(g, o.makes))) return { item: o.makes, for: o.makes, why: lacks(g, o, device, o.makes) };
+  if ((o.progress > 0 && !givesUp(g, o)) || (device.dishes ? crewOf(g, o) && roomFor(g, o, o.makes) : !device.picks && wanted(g, o.makes))) return { item: o.makes, for: o.makes, why: lacks(g, o, device, o.makes) };
   if (!device.picks) return { item: '', for: o.makes, why: 'enough' };
-  const open = device.makes.filter((item) => isOpen(g, item) && wanted(g, item));
-  const first = open.filter((item) => owed(g, item) > 0);
+  const open = device.makes.filter((item) => isOpen(g, item) && wanted(g, item) && roomFor(g, o, item));
+  const due = turnsOf(g).products.filter((item) => open.includes(item));
+  const first = [...due, ...open.filter((item) => !due.includes(item) && owed(g, item) > 0)];
   let why: { for: string; why: 'noInput' | 'plansFirst' } | null = null;
   for (const item of [...first, ...open.filter((x) => !first.includes(x))]) {
     const lack = lacks(g, o, device, item);
     if (!lack) return { item, for: item, why: null };
     why ??= { for: item, why: lack };
   }
-  return { item: '', ...(why ?? { for: o.makes, why: 'enough' }) };
+  const elsewhere = why ? undefined : device.makes.find((item) => isOpen(g, item) && wanted(g, item));
+  return { item: '', ...(why ?? (elsewhere ? { for: elsewhere, why: 'noKitchen' } : { for: o.makes, why: 'enough' })) };
 }
 
 /** A device that takes what is wanted turns to it, unless a piece is begun. */
 export function choose(g: Battle, o: DeckObject): void {
   const { device } = objectDef(g.cfg, o);
-  if (!device?.picks || o.progress > 0) return;
+  if (!device?.picks) return;
+  if (o.progress > 0) return;
   const { item } = nextPiece(g, o);
   if (item !== '') o.makes = item;
 }
@@ -119,7 +157,7 @@ export function readiness(g: Board, o: DeckObject): DeviceStatus {
   if (device.runs === 'anchored' && g.b.travel.phase !== 'anchored') return 'notAnchored';
   if (objectBusy(g, o)) return 'beingMoved';
   const next = nextPiece(g, o);
-  if (next.why === 'enough' || next.why === 'noProject') return next.why;
+  if (next.why === 'enough' || next.why === 'noProject' || next.why === 'noKitchen') return next.why;
   if (device.outVolume > 0 && device.outVolume - trayVolume(g.cfg, device, o, next.item || o.makes) < (g.cfg.items[next.item || o.makes]?.volume ?? 0)) return 'noRoom';
   // A dish is laid down at once, so there has to be a place for it somewhere.
   if (device.dishes && next.item && !fits(g, next.item, 1)) return 'noRoom';
@@ -176,7 +214,7 @@ export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
     const none = device.picks && status === 'enough' && device.makes.every((item) => g.b.targets[item]?.amount === 0 && !g.b.targets[item]?.noLimit);
     if (!none && lack.every((x) => x === 'noInput')) return 'noInput';
   }
-  if (status === 'enough' || status === 'noRoom' || status === 'plansFirst' || status === 'noProject') return status;
+  if (status === 'enough' || status === 'noKitchen' || status === 'noRoom' || status === 'plansFirst' || status === 'noProject') return status;
   if (nextPiece(g, o).why === 'noInput') return 'noInput';
   const there = !device.crewed || g.b.otters.some((x) => x.device === o.id && atWork(g, x));
   if (!there && device.column !== '' && nobodyMay(g, device.column)) return 'nobody';
@@ -191,6 +229,9 @@ export interface HomePower {
   /** What the freezer racks take next, and which of them get it. */
   cooling: number;
   cooled: Set<number>;
+  /** What the lamps over the crops take then, and which tiles are lit. */
+  growing: number;
+  lit: Set<TileIndex>;
   /** What the running devices would like to draw. */
   demand: number;
   /** The share of it they get, 0-1: all of them slow down alike. */
@@ -199,20 +240,17 @@ export interface HomePower {
   powered: Set<number>;
 }
 
-/** The engine first, then the freezer racks, the devices from what is left [director]. With the lever down all of it goes to the turrets. */
+/** The engine first, then the freezer racks, then the lamps over the crops, the devices from what is left [director]. With the lever down all of it goes to the turrets. */
 export function homePower(g: Board, asking?: DeckObject): HomePower {
   const { cfg, b } = g;
-  const out: HomePower = { engine: 0, cooling: 0, cooled: new Set(), demand: 0, share: 0, powered: new Set() };
+  const out: HomePower = { engine: 0, cooling: 0, cooled: new Set(), growing: 0, lit: new Set(), demand: 0, share: 0, powered: new Set() };
   if (b.leverDown) return out;
   out.engine = b.travel.phase === 'moving' ? cfg.travel.engineDraw : 0;
-  let left = Math.max(0, cfg.power.output - out.engine);
+  let left = Math.max(0, outputOf(g) - out.engine);
   const racks = b.objects.filter((o) => objectDef(cfg, o).coolDraw > 0);
   if (racks.length > 0) {
-    const heart = heartOf(g);
-    const def = heart && objectDef(cfg, heart);
-    const mid = heart && def ? heart.tile + Math.floor(def.h / 2) * g.d.width + Math.floor(def.w / 2) : 0;
-    const far = (o: DeckObject): number => Math.abs((o.tile % g.d.width) - (mid % g.d.width)) + Math.abs(Math.floor(o.tile / g.d.width) - Math.floor(mid / g.d.width));
-    for (const o of racks.sort((p, q) => far(p) - far(q) || p.tile - q.tile)) {
+    const far = fromHeart(g);
+    for (const o of racks.sort((p, q) => far(p.tile) - far(q.tile) || p.tile - q.tile)) {
       const { coolDraw } = objectDef(cfg, o);
       if (coolDraw > left) continue;
       left -= coolDraw;
@@ -220,6 +258,8 @@ export function homePower(g: Board, asking?: DeckObject): HomePower {
       out.cooled.add(o.id);
     }
   }
+  Object.assign(out, cropPower(g, left));
+  left -= out.growing;
   const running: { id: number; draw: number; since: number }[] = [];
   for (const o of b.objects) {
     const { device } = objectDef(cfg, o);
@@ -248,15 +288,15 @@ export function homePower(g: Board, asking?: DeckObject): HomePower {
  */
 export function homeLine(g: Board): { share: number; draw: number; warm: boolean; driving: number } {
   const { cfg, b } = g;
-  const { cooled, cooling, engine, demand, powered } = homePower(g);
+  const { cooled, cooling, growing, engine, demand, powered } = homePower(g);
   // A machine that only waits for an otter counts as well when it would get no power: that is why nobody goes there.
   const waits = (o: DeckObject): boolean => ['noPower', 'noOtter'].includes(deviceStatus(g, o)) && !homePower(g, o).powered.has(o.id);
   const off = b.leverDown ? [] : b.objects.filter((o) => !powered.has(o.id) && (objectDef(cfg, o).device?.draw ?? 0) > 0 && waits(o));
   const draw = off.reduce((sum, o) => sum + (objectDef(cfg, o).device?.draw ?? 0), demand);
-  const left = Math.max(0, cfg.power.output - engine - cooling);
+  const left = Math.max(0, outputOf(g) - engine - cooling - growing);
   const warm = b.objects.some((o) => objectDef(cfg, o).coolDraw > 0 && !cooled.has(o.id) && Object.values(b.stock[String(o.tile)] ?? {}).some((n) => n > 0));
   const racks = b.objects.reduce((sum, o) => sum + objectDef(cfg, o).coolDraw, 0);
-  return { share: draw === 0 || b.leverDown ? 1 : Math.min(1, left / draw), draw, warm, driving: Math.max(0, cfg.power.output - cfg.travel.engineDraw - racks) };
+  return { share: draw === 0 || b.leverDown ? 1 : Math.min(1, left / draw), draw, warm, driving: Math.max(0, outputOf(g) - cfg.travel.engineDraw - racks - cropDraw(g)) };
 }
 
 /**
@@ -266,31 +306,33 @@ export function homeLine(g: Board): { share: number; draw: number; warm: boolean
  * too, the device stops. Floor that plans, doors, beds or steps need is no room (./goods.ts, `tileVolume`).
  */
 function putOut(g: Battle, o: DeckObject, device: DeviceDef): void {
-  if (device.outVolume === 0 || !device.makes.some((item) => amountOf(o.holds, item) > 0)) return;
+  // What it makes, and what a save has in its tray from when it took more kinds than now.
+  const holds = [...device.makes, ...Object.keys(o.holds).filter((item) => trayRoom(device, item) === 0 && !device.makes.includes(item)).sort()].filter((item) => amountOf(o.holds, item) > 0);
+  if (device.outVolume === 0 || holds.length === 0) return;
   const sides = besideOf(g, o);
   // One that has let go in the last tick may take the same place again without leaving it (docs/design/work-goods-building.md, 2.8).
   if (device.crewed && !crewOf(g, o) && g.b.otters.some((x) => x.lookAt === g.tick - 1 && x.device < 0 && !x.down && x.cost === 0 && sides.includes(at(g, x)))) return;
   let floor: TileIndex[] | null = null;
-  for (const item of device.makes) {
+  for (const item of holds) {
     // What somebody is on the way to fetch out of the tray stays there.
     let left = available(g, { at: 'object', id: o.id }, item);
     if (left < 1 || !lotReady(g, o, item)) continue;
     const volume = g.cfg.items[item]?.volume ?? 1;
     const lot = Math.floor(g.cfg.goods.lotVolume / volume);
     const beside = (floor ??= sides.filter((t) => otterFloor(g, t, 'auto') && !objectAt(g, t)));
-    const holds = (tile: TileIndex): number => room(g, { at: 'tile', id: tile }, item);
+    const fitsOn = (tile: TileIndex): number => room(g, { at: 'tile', id: tile }, item);
     const put = (tile: TileIndex, amount: number): void => {
       if (amount < 1) return;
       change(o.holds, item, -amount);
       lay(g, tile, item, amount, 1);
       left -= amount;
     };
-    for (const tile of beside) if (left >= lot && holds(tile) >= lot) put(tile, lot);
+    for (const tile of beside) if (left >= lot && fitsOn(tile) >= lot) put(tile, lot);
     const full = device.outVolume - trayVolume(g.cfg, device, o, item) < volume;
     if (item === o.makes && runsOn(g, o) && !full) continue;
-    const whole = beside.find((t) => holds(t) >= left);
+    const whole = beside.find((t) => fitsOn(t) >= left);
     if (whole !== undefined) put(whole, left);
-    else for (const tile of beside) put(tile, Math.min(left, holds(tile)));
+    else for (const tile of beside) put(tile, Math.min(left, fitsOn(tile)));
   }
 }
 
@@ -320,6 +362,7 @@ export function runDevices(g: Battle): void {
     if (!device) continue;
     if (objectDef(cfg, o).onHull) passOn(g, o, device);
     else putOut(g, o, device);
+    if (givesUp(g, o)) o.progress = 0;
     const worker = device.crewed ? b.otters.find((x) => x.device === o.id && atWork(g, x)) : undefined;
     if ((device.crewed && !worker) || readiness(g, o) !== 'working') continue;
     if (device.draw > 0) {
@@ -327,7 +370,9 @@ export function runDevices(g: Battle): void {
       if (!power.powered.has(o.id)) continue;
     }
     choose(g, o);
-    const speed = (worker ? workSpeed(g, worker) : 1) * roomFactor(g, o) * groundFactor(g, device) * (device.draw > 0 ? (power?.share ?? 1) : 1);
+    const skill = device.column === '' ? '' : cfg.skills.columns[device.column];
+    const speed = (worker ? workSpeed(g, worker, skill) : 1) * roomFactor(g, o) * groundFactor(g, device, o) * (device.draw > 0 ? (power?.share ?? 1) : 1);
+    if (worker && speed > 0) practise(g, worker, skill);
     if (device.researches) {
       study(g, Math.round(1000 * speed));
       continue;
@@ -339,9 +384,9 @@ export function runDevices(g: Battle): void {
   }
 }
 
-/** A field of shale under the hull makes the rig faster. */
-function groundFactor(g: Board, device: DeviceDef): number {
-  return device.fieldPace !== 1 && onField(g) ? device.fieldPace : 1;
+/** A field of shale under it makes a rig faster. Without one in particular the ground makes no difference. */
+function groundFactor(g: Board, device: DeviceDef, o?: DeckObject): number {
+  return o && device.fieldPace !== 1 && overField(g, o) ? device.fieldPace : 1;
 }
 
 /** Work in a room made for it is faster. */
@@ -361,6 +406,11 @@ function finishPiece(g: Battle, o: DeckObject, device: DeviceDef, worker: Otter 
   change(b.made, o.makes, 1);
   // What the rig pumps comes out of the ground.
   if (device.runs === 'anchored') change(b.dug, o.makes, 1);
+  // A field runs dry as it is pumped [director].
+  if (device.fieldPace !== 1 && overField(g, o)) {
+    const { x, y } = groundBefore(g, o);
+    change(b.land.pumped, fieldKey(g.cfg, x, y), 1);
+  }
   g.ctx.emit({ type: 'device.made', object: o.id, item: o.makes });
   if (device.dishes && worker) {
     // The dish falls at the cook's feet, and the cook chooses again.
@@ -372,11 +422,11 @@ function finishPiece(g: Battle, o: DeckObject, device: DeviceDef, worker: Otter 
   } else change(o.holds, o.makes, 1);
 }
 
-/** Pieces a device makes in a game hour where the machine stands now, at full power. */
-export function paceHere(g: Board, device: DeviceDef, makes: string): number {
+/** Pieces a device makes in a game hour at full power where the machine stands now. `o` = the one that is meant, if there is one yet. */
+export function paceHere(g: Board, device: DeviceDef, makes: string, o?: DeckObject): number {
   const recipe = device.recipes?.[makes];
-  if (recipe) return (g.cfg.time.hourSeconds / recipe.seconds) * groundFactor(g, device);
-  return device.perHour * (device.pace[makes] ?? 1) * groundFactor(g, device);
+  if (recipe) return (g.cfg.time.hourSeconds / recipe.seconds) * groundFactor(g, device, o);
+  return device.perHour * (device.pace[makes] ?? 1) * groundFactor(g, device, o);
 }
 
 /** Ticks one piece takes at full power and speed 1. */
@@ -397,6 +447,14 @@ export function tanksOf(g: Board): DeckObject[] {
 /** How full a tank is, 0-1. */
 export function tankLevel(g: Board, o: DeckObject): number {
   return volumeOf(g.cfg, o.holds) / objectDef(g.cfg, o).tankVolume;
+}
+
+/** How far a tile is from the middle of the generator, columns plus rows. */
+export function fromHeart(g: Board): (tile: TileIndex) => number {
+  const heart = heartOf(g);
+  const def = heart && objectDef(g.cfg, heart);
+  const mid = heart && def ? heart.tile + Math.floor(def.h / 2) * g.d.width + Math.floor(def.w / 2) : 0;
+  return (tile) => Math.abs((tile % g.d.width) - (mid % g.d.width)) + Math.abs(Math.floor(tile / g.d.width) - Math.floor(mid / g.d.width));
 }
 
 export function heartOf(g: Board): DeckObject | undefined {

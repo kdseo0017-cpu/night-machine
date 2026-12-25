@@ -17,6 +17,7 @@ import { orderRepairs } from './jobs';
 import { remember, shareMood, wake } from './needs';
 import { interrupt, outfitFor } from './otters';
 import { isOutside } from './outside';
+import { outputOf } from './tier';
 import { mendTicks } from './care';
 import { anchorNow, orderProblem, setGoal, setTravel, steer } from './travel';
 import type { BattleState, RaidState } from './types';
@@ -32,8 +33,24 @@ function updateCombat(g: Battle): void {
   g.ctx.emit({ type: 'combat.changed', on });
 }
 
-/** A side for the raid, every angle equally likely, as whole numbers (no trigonometry in the simulation). */
-function drawDirection(g: Battle): { dirX: number; dirY: number } {
+type Direction = { dirX: number; dirY: number };
+
+/** The side of the machine a direction lies on: 0 east, 1 south, 2 west, 3 north, a quarter of all angles each. */
+export function sideOf({ dirX, dirY }: Direction): number {
+  if (dirX > 0 && -dirX <= dirY && dirY < dirX) return 0;
+  if (dirY > 0 && -dirY < dirX && dirX <= dirY) return 1;
+  return dirX < 0 && dirX < dirY && dirY <= -dirX ? 2 : 3;
+}
+
+/** The same angle, on another side. */
+function onSide(from: Direction, side: number): Direction {
+  let { dirX, dirY } = from;
+  while (sideOf({ dirX, dirY }) !== side) [dirX, dirY] = [-dirY, dirX];
+  return { dirX, dirY };
+}
+
+/** A direction for the raid, every angle equally likely, as whole numbers (no trigonometry in the simulation). */
+function drawDirection(g: Battle): Direction {
   const rng = g.ctx.rng('spawn');
   for (;;) {
     const dirX = rng.int(-1000, 1000);
@@ -73,10 +90,10 @@ function startTiles(g: Battle, raid: RaidState, speed: number): TileIndex[] {
 // When, and how many
 // ------------------------------------------------------------------------------------------------
 
-/** What the base signal gains in a day: full output, modules (those of the start count as one), otters on their feet. Stored goods and turrets never count. */
+/** What the base signal gains in a day: full output, modules (those of the start count as one), otters on their feet. Stored goods, turrets and walls never count [director]. */
 export function signalGain(config: GameConfig, b: BattleState): number {
   const { signal } = config.battle.raids;
-  return config.battle.power.output / signal.outputPer + signal.perModule * (1 + addedModules(config.battle, b)) + signal.perOtter * b.otters.filter((o) => !o.down).length;
+  return signal.pace * (outputOf({ b, cfg: config.battle }) / signal.outputPer + signal.perModule * (1 + addedModules(config.battle, b)) + signal.perOtter * b.otters.filter((o) => !o.down).length);
 }
 
 /** The signal builds up and fades a little every tick of the colony clock. */
@@ -127,20 +144,23 @@ function whoComes(g: Battle, size: number): string[] {
 }
 
 /**
- * Sounds the alarm: monsters set out from where the walk to the machine takes the alarm's time. When there is no
- * ground for them on the side drawn, they come from another; false = there is none on any.
+ * Sounds the alarm: monsters set out from where the walk to the machine takes the alarm's time. The sides take turns in
+ * the order drawn at the start; the angle is chance [director 2026-12-25, for testing]. A side without ground for them
+ * is passed over and stays the next in line; false = there is none on any.
  */
 function startRaid(g: Battle, size: number): boolean {
   const { b, cfg, config, ctx } = g;
   const kind = cfg.monsters[cfg.raids.monster] as MonsterDef;
   const index = b.records.length;
   const raid: RaidState = { index, ...drawDirection(g), oldHoles: openHoles(g), lively: g.tick };
-  let tiles = startTiles(g, raid, kind.speed);
-  for (let turn = 0; turn < 3 && tiles.length === 0; turn++) {
-    [raid.dirX, raid.dirY] = [-raid.dirY, raid.dirX];
+  let tiles: TileIndex[] = [];
+  const side = b.sides.find((s) => {
+    Object.assign(raid, onSide(raid, s));
     tiles = startTiles(g, raid, kind.speed);
-  }
-  if (tiles.length === 0) return false;
+    return tiles.length > 0;
+  });
+  if (side === undefined) return false;
+  b.sides = [...b.sides.filter((s) => s !== side), side];
   const kinds = whoComes(g, size);
   b.raid = raid;
   b.stance = 'post';

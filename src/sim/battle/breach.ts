@@ -57,6 +57,27 @@ function distancesToHole(g: Battle, hole: TileIndex, from: TileIndex[]): (tile: 
   return (tile) => costAt(scratch, tile);
 }
 
+/**
+ * Walking costs over outside ground from one tile to each of the holes, in their order: the same as `distancesToHole` for
+ * every single one, with one search for all. A way to a hole leads through no other hole, for those are not outside
+ * ground; and what opens around the corner of a hole is never shorter than the step into it.
+ */
+export function distancesToHoles(g: Pick<Battle, 'd'>, from: TileIndex, holes: readonly TileIndex[]): number[] {
+  const { outWalk, scratch, width } = g.d;
+  const steps = stepOffsets(width);
+  /** The tiles from which one steps into each hole, and what the step costs. */
+  const before = holes.map((hole) =>
+    steps.flatMap((s) => {
+      const n = hole + s.offset;
+      if (outWalk[n] !== 1 || (s.dx !== 0 && s.dy !== 0 && (outWalk[hole + s.dx] !== 1 || outWalk[n - s.dx] !== 1))) return [];
+      return [{ tile: n, cost: s.cost }];
+    }),
+  );
+  const needs = before.flatMap((list) => list.map((x) => x.tile));
+  if (needs.length > 0) computeField(scratch, { walk: outWalk, breakable: null, breakCost: NO_BREAKING, goals: [from], needs });
+  return holes.map((hole, i) => (hole === from ? 0 : (before[i] ?? []).reduce((least, x) => Math.min(least, costAt(scratch, x.tile) + x.cost), UNREACHABLE)));
+}
+
 function rolls(g: Battle, cost: number): boolean {
   const roll = g.ctx.rng('breach').next();
   return roll < entryChance(g.config, cost >= UNREACHABLE ? Number.POSITIVE_INFINITY : cost);
@@ -82,9 +103,8 @@ export function rollForHole(g: Battle, hole: TileIndex): { entered: number; outs
 export function rollForOldHoles(g: Battle, m: Monster): boolean {
   m.rollOnArrival = false;
   const old = g.b.raid?.oldHoles ?? [];
-  for (const hole of openHoles(g)) {
-    if (!old.includes(hole)) continue;
-    if (rolls(g, distancesToHole(g, hole, [at(g, m)])(at(g, m)))) return true;
-  }
-  return false;
+  if (old.length === 0) return false;
+  const holes = openHoles(g).filter((hole) => old.includes(hole));
+  // One after the other: the first that draws it in ends it, and no further number is drawn.
+  return distancesToHoles(g, at(g, m), holes).some((cost) => rolls(g, cost));
 }

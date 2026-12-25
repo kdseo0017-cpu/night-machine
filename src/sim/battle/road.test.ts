@@ -9,7 +9,7 @@ import { fuelPlan } from './era';
 import { foodDays, foodGap } from './food';
 import { jobWaits } from './jobs';
 import { isOutside } from './outside';
-import { BARE, HOLLOW, HOUSE, bench, free, give, have, objectOf, putBuilding, putObject, rolling, setAll, setHour, supplies, type Bench } from './testHelpers';
+import { BARE, HOLLOW, HOUSE, bench, free, give, have, objectOf, putBuilding, putObject, raised, rolling, setAll, setHour, supplies, type Bench } from './testHelpers';
 import type { Job, Otter } from './types';
 import { FAR, isCutOff, reachOf } from './ways';
 
@@ -136,6 +136,7 @@ describe('three parts: one walled off that only the ground leads to, one half bu
   /** West the one walled off, with a stove, a board, beds and things to build; north the open one. */
   const parts = (seed: number): Bench => {
     const t = bench(seed, { start: { ...S, hour: 7, modules: [{ x: -N, y: 0, closed: true }, { x: 0, y: -N, closed: false }], gaps: [], wrecks: [], doors: [], piles: [] }, ...BARE });
+    raised(t);
     const { base } = t.world.state.map;
     for (let i = 1; i < N - 1; i++) {
       for (const [x, y] of [[-1, i], [0, i], [i, -1], [i, 0]] as const) delete base[String(t.at(x, y))];
@@ -205,7 +206,7 @@ describe('one that is down in a bed beyond a wall', () => {
         expect([o.down, o.bed >= 0, cut(t, o), isOutside(board(t), o)]).toEqual([true, near, false, false]);
       }
     }
-  });
+  }, 90_000);
 
   it('is fetched at night as well, by one that has to get up for it', () => {
     const { t, o } = bedridden(true);

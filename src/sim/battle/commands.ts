@@ -5,10 +5,12 @@ import { at, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
+import { switchCrops } from './crops';
 import { orderErrand } from './errands';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
-import { interrupt, outfitFor, putDownLoad } from './otters';
+import { endRefill, interrupt, outfitFor, putDownLoad, sendForCharge } from './otters';
+import { orderShock } from './shock';
 import { markDig } from './outside';
 import { columnOf, columnOfErrand } from './work';
 import { canFollow } from './ways';
@@ -20,6 +22,7 @@ import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
 import { chooseProject, isOpen, lineUp } from './research';
+import { orderUpgrade } from './tier';
 import type { CalledOff, Job, Otter } from './types';
 import { inBounds } from '../map/tiles';
 
@@ -58,7 +61,11 @@ type BattleCommand = Extract<
   | 'crop.mark'
   | 'dig.mark'
   | 'crop.limit'
+  | 'crop.power'
   | 'module.place'
+  | 'otter.shock'
+  | 'otter.charge'
+  | 'generator.upgrade'
 >;
 
 const OK: CommandResult = { ok: true };
@@ -88,9 +95,9 @@ function placing(ctx: StepContext, rule: (g: Battle) => CommandResult, more = fa
     const before = g.b.jobs.filter((j) => j.kind === 'build' || j.kind === 'move');
     const result = rule(g);
     const jobs = g.b.jobs.filter((j) => j.id >= first).map((j) => j.id);
-    if (jobs.length > 0) {
-      // What the same stroke had placed itself is not wanted back.
-      const gone = before.filter((j) => !g.b.jobs.includes(j) && !(more && g.b.batch.includes(j.id))).map(calledOff);
+    // What the same stroke had placed itself is not wanted back.
+    const gone = before.filter((j) => !g.b.jobs.includes(j) && !(more && g.b.batch.includes(j.id))).map(calledOff);
+    if (jobs.length > 0 || gone.length > 0) {
       const off = [...((more && g.b.off) || []), ...gone];
       if (off.length > 0) g.b.off = off;
       else delete g.b.off;
@@ -100,13 +107,13 @@ function placing(ctx: StepContext, rule: (g: Battle) => CommandResult, more = fa
   });
 }
 
-/** An order that calls a plan off: undo plans it again. */
+/** An order that calls a plan off, and with it all that waits for it: undo plans them again. */
 function callingOff(g: Battle, id: number, more: boolean): CommandResult {
-  const j = g.b.jobs.find((x) => x.id === id);
+  const before = g.b.jobs.filter((x) => x.id === id || x.kind === 'build' || x.kind === 'move');
   const result = cancelJob(g, id);
-  if (!result.ok || !j) return result;
+  if (!result.ok) return result;
   if (!more) g.b.batch = [];
-  g.b.off = [...((more && g.b.off) || []), calledOff(j)];
+  g.b.off = [...((more && g.b.off) || []), ...before.filter((x) => !g.b.jobs.includes(x)).map(calledOff)];
   return result;
 }
 
@@ -188,6 +195,7 @@ function armOtter(g: Battle, id: number, on: boolean): CommandResult {
   if (o.down) return no('otterDown');
   if (o.armed === on) return no('unchanged');
   o.armed = on;
+  endRefill(o);
   // One that is released finishes the walk it was sent on, as when the lever goes up [director].
   if (on || o.order === at(g, o)) o.order = -1;
   // With the lever down it wears its gear anyway.
@@ -317,15 +325,23 @@ function setActivity(g: Battle, id: number, activity: Activity): CommandResult {
   return OK;
 }
 
-function setCropLimit(g: Battle, amount: number): CommandResult {
-  if (amount > g.cfg.day.cropLimit.most) return no('badAmount');
-  if (g.b.cropLimit === amount) return no('unchanged');
-  g.b.cropLimit = amount;
+function setCropLimit(g: Battle, def: string, amount: number): CommandResult {
+  if (!Object.prototype.hasOwnProperty.call(g.cfg.day.crops, def)) return no('unknownDef');
+  if (amount > g.cfg.day.cropMost) return no('badAmount');
+  if ((g.b.cropLimits[def] ?? -1) === amount) return no('unchanged');
+  if (amount < 0) delete g.b.cropLimits[def];
+  else g.b.cropLimits[def] = amount;
   return OK;
 }
 
+function setDiet(g: Battle, id: number, diet: Diet): CommandResult {
+  const { needs } = g.cfg.day.diets[diet];
+  if (needs && !g.b.research.done.includes(needs)) return no('needsResearch');
+  return setFor(g, id, (o) => (o.diet = diet));
+}
+
 const SHIFTS: readonly Shift[] = ['day', 'night'];
-const DIETS: readonly Diet[] = ['normal', 'sparing'];
+const DIETS: readonly Diet[] = ['normal', 'sparing', 'luxury'];
 const ACTIVITIES: readonly Activity[] = ['normal', 'overwork', 'cure'];
 const tilesOk = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= 1000 && v.every(isInt);
 
@@ -344,12 +360,15 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on)),
   'fuel.fill': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => fillUp(g, cmd.on))),
   'lever.set': (ctx, cmd) => (typeof cmd.down !== 'boolean' ? BAD : inBattle(ctx, (g) => setLever(g, cmd.down))),
+  'otter.shock': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.wall) ? BAD : inBattle(ctx, (g) => orderShock(g, cmd.otter, cmd.wall))),
+  'otter.charge': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => sendForCharge(g, cmd.otter))),
   'otter.move': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.tile) ? BAD : inBattle(ctx, (g) => moveOtter(g, cmd.otter, cmd.tile))),
   'crew.stance'(ctx, cmd) {
     if (cmd.stance !== 'post' && cmd.stance !== 'inside') return BAD;
     return inBattle(ctx, (g) => {
       g.b.stance = cmd.stance;
       for (const o of g.b.otters) {
+        endRefill(o);
         o.order = -1;
         // Whoever is changing clothes finishes that first.
         if (o.outfit === 'gear' && g.b.leverDown) o.post = -1;
@@ -375,7 +394,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'otter.mark': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => markOtter(g, cmd.otter, cmd.column, cmd.mark))),
   'otter.shift': (ctx, cmd) =>
     !isInt(cmd.otter) || !SHIFTS.includes(cmd.shift) ? BAD : inBattle(ctx, (g) => setFor(g, cmd.otter, (o) => (o.shift = cmd.shift))),
-  'otter.diet': (ctx, cmd) => (!isInt(cmd.otter) || !DIETS.includes(cmd.diet) ? BAD : inBattle(ctx, (g) => setFor(g, cmd.otter, (o) => (o.diet = cmd.diet)))),
+  'otter.diet': (ctx, cmd) => (!isInt(cmd.otter) || !DIETS.includes(cmd.diet) ? BAD : inBattle(ctx, (g) => setDiet(g, cmd.otter, cmd.diet))),
   'otter.activity': (ctx, cmd) => (!isInt(cmd.otter) || !ACTIVITIES.includes(cmd.activity) ? BAD : inBattle(ctx, (g) => setActivity(g, cmd.otter, cmd.activity))),
   'otter.do': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.tile) ? BAD : inBattle(ctx, (g) => orderErrand(g, cmd.otter, cmd.tile))),
   'otter.help': (ctx, cmd) =>
@@ -383,13 +402,17 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
       ? BAD
       : inBattle(ctx, (g) => {
           const why = orderHelp(g, cmd.otter, cmd.patient);
+          const o = g.b.otters.find((x) => x.id === cmd.otter);
+          if (!why && o) endRefill(o);
           return why ? no(why) : OK;
         }),
   'crop.mark': (ctx, cmd) => 
     !tilesOk(cmd.tiles) || typeof cmd.def !== 'string' || !isMore(cmd.more) ? BAD : placing(ctx, (g) => orderCrops(g, cmd.tiles, cmd.def), cmd.more === true),
   'dig.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => markDig(g, cmd.tiles, cmd.on))),
-  'crop.limit': (ctx, cmd) => (!isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.amount))),
+  'crop.limit': (ctx, cmd) => (typeof cmd.def !== 'string' || !isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.def, cmd.amount))),
+  'crop.power': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => switchCrops(g, cmd.tiles, cmd.on))),
   'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => placeModule(g, cmd.tile))),
+  'generator.upgrade': (ctx) => placing(ctx, orderUpgrade),
   'order.undo': (ctx) => inBattle(ctx, undo),
   'job.cancel': (ctx, cmd) => (!isInt(cmd.job) || !isMore(cmd.more) ? BAD : inBattle(ctx, (g) => callingOff(g, cmd.job, cmd.more === true))),
 };

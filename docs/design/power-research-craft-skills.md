@@ -184,7 +184,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Component | 3 steel | 30 s `[old]` | – | 1 |
 | Basic turret *(made here since 2026-12-24, addendum 30)* | 40 steel *(decided 2026-12-24)* | 60 s | – | 25 *([Claude, for testing]; 20 before)* |
 | Mortar *(made here since 2026-12-24, addendum 30)* | 80 steel, 6 components *(decided 2026-12-24)* | 120 s | Mortar | 25 *([Claude, for testing]; 46 before)* |
-| Flame turret *(made here since 2026-12-24, addendum 33)* | 40 steel, 2 components, 20 chemfuel *([Claude, for testing])* | 90 s | Refinery | 25 |
+| Flame turret *(made here since 2026-12-24, addendum 33)* | 30 steel, 1 component, 20 chemfuel *(director 2026-12-25, for testing)* | 90 s | Refinery | 25 |
 | Launcher charge | 5 chemfuel | 30 s | Shockwave launcher | 1 |
 
 `[gap]` The launcher itself is not made: from the end of its research on it belongs to every set of combat gear. Charges are hauled to the combat rack; how many wait there is in raids and screen 3.4.10.
@@ -231,7 +231,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Mortar | 16 | – | mortar |
 | Concrete | 16 | – | reinforced concrete walls *(added with the order for build 3; offered from stage 3)* |
 | Grow lights | 16 | – | potatoes, and with them luxury meals |
-| Medical bed | 12 | – | medical bed, sick room bonus (offered from build 4) |
+| Medical bed | 12 | – | medical bed, sick room bonus *(offered from build 3, stage 4: director, 2026-12-25)* |
 | Shockwave launcher | 24 | Refinery | launcher charges |
 | Generator tier 2 | 48 | – | the upgrade of section 9 |
 

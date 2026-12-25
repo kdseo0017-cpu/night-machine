@@ -14,7 +14,7 @@ import { signalGain } from './raid';
 import { wreckPrice } from './jobs';
 import { staysDoor } from './placement';
 import { eachStanding } from './terrain';
-import { BARE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
+import { BARE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setHour, stageRaid, store, type Bench, raised } from './testHelpers';
 
 const B = battleConfig.battle;
 const S = B.start;
@@ -144,10 +144,10 @@ describe('the start', () => {
     const t = begin();
     const signal = signalGain(t.config, t.b);
     expect(fuelRate(board(t))).toBe(B.fuel.perHour);
-    expect(signal).toBe(B.power.output / B.raids.signal.outputPer + B.raids.signal.perModule + B.raids.signal.perOtter * S.otters.length);
+    expect(signal).toBeCloseTo(B.raids.signal.pace * (B.growth.tiers[0]!.output / B.raids.signal.outputPer + B.raids.signal.perModule + B.raids.signal.perOtter * S.otters.length), 9);
     t.b.joined.push({ x: t.b.deck.x, y: t.b.deck.y - B.deck.size, closed: false });
     expect(fuelRate(board(t))).toBe(B.fuel.perHour + B.fuel.perModule);
-    expect(signalGain(t.config, t.b)).toBe(signal + B.raids.signal.perModule);
+    expect(signalGain(t.config, t.b)).toBeCloseTo(signal + B.raids.signal.pace * B.raids.signal.perModule, 9);
     expect(readFuel(board(t)).store).toBeLessThan(S.fuel / B.fuel.perHour);
   });
 
@@ -247,6 +247,7 @@ describe('closing it', () => {
 
   it('two modules that lie open side by side close together', () => {
     const t = begin({ day: { ...B.day, module: { ...B.day.module, wall: '' } } }, { wrecks: [], gaps: [] , modules: [{ x: -9, y: 0, closed: false }, { x: -18, y: 0, closed: false }] });
+    raised(t);
     for (const tile of rim(t)) putBuilding(t, 'wall', (tile % width(t)) - t.b.deck.x, Math.floor(tile / width(t)) - t.b.deck.y);
     t.step();
     expect(t.b.joined.map((m) => m.closed)).toEqual([true, true]);

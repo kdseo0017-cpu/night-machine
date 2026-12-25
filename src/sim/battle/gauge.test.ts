@@ -8,7 +8,8 @@ import { firingBefore, firingNow, plannedMounts, standing, type Outlook } from '
 import { turretDraw } from './power';
 import { BARE, bench, disarm, putBuilding, stageRaid, type Bench } from './testHelpers';
 
-const { output, block } = battleConfig.battle.power;
+const { block } = battleConfig.battle.power;
+const { output } = battleConfig.battle.growth.tiers[0]!;
 const BASIC = turretDraw(battleConfig, block);
 
 const board = (t: Bench): Board => readBattle(t.sim, t.world)!;

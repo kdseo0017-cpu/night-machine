@@ -32,9 +32,9 @@ const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 /**
  * P: panel (the sides), foam, well (its floor), divider, edge (the aluminium), bright (where it is the outside of a
  * group), knob (the corners), lid, lining (its inside), hem (its edges), slot, soot, torn (the bent edge of a gash). `corner` = true leaves the front right
- * corner of the lid free. `onLid` adds to the front leaf, which is modelled shut, its face at `TOP + 0.012`.
+ * corner of the lid free. `joint` = a dark line between the lid and its box; `square` = no steel caps on the corners. `onLid` adds to the front leaf, which is modelled shut, its face at `TOP + 0.012`.
  */
-export function lidBox(m, P, { corner = false, onLid } = {}) {
+export function lidBox(m, P, { corner = false, onLid, joint, square = false } = {}) {
   for (const s of [-1, 1]) {
     m.quad([-OUT * s, 0, OUT * s], [OUT * s, 0, OUT * s], [OUT * s, TOP - 0.04, OUT * s], [-OUT * s, TOP - 0.04, OUT * s], [0, 0, s], P.panel);
     m.quad([OUT * s, 0, OUT * s], [OUT * s, 0, -OUT * s], [OUT * s, TOP - 0.04, -OUT * s], [OUT * s, TOP - 0.04, OUT * s], [s, 0, 0], P.panel);
@@ -69,11 +69,13 @@ export function lidBox(m, P, { corner = false, onLid } = {}) {
     m.box(sx * (OUT - RIM / 2), TOP / 2 - 0.005, sz * (OUT - RIM / 2), RIM, TOP - 0.01, RIM, P.edge, { bevel: 0.012 });
     if (corner && i === 2) return;
     m.part(`corner${i}`, sx * 0.44, TOP, sz * 0.44, () => {
+      if (square) return void m.box(sx * 0.4615, TOP - 0.02, sz * 0.4615, 0.057, 0.05, 0.057, P.bright, { bevel: 0.006 });
       m.box(sx * 0.41, TOP - 0.01, sz * 0.462, 0.15, 0.05, 0.06, P.knob, { bevel: 0.014 });
       m.box(sx * 0.462, TOP - 0.01, sz * 0.41, 0.06, 0.05, 0.15, P.knob, { bevel: 0.014 });
       m.ball(sx * 0.435, TOP - 0.005, sz * 0.435, 0.062, 0.062, 0.062, P.knob, { seg: 10, rings: 3, half: true });
     });
   });
+  if (joint) for (const [, turn] of SIDES) m.at(0, 0, 0, turn, () => m.plane(0, TOP - 0.008, IN + 0.003, IN * 2 + 0.02, 0.016, joint));
   // The lid, modelled shut.
   const under = TOP - THICK, face = TOP + THICK;
   const lining = (x0, x1, z0, z1, y, paint) => m.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, -1, 0], paint);

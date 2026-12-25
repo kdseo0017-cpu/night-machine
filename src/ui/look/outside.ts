@@ -18,8 +18,8 @@ export interface RigAt {
   out: number;
   /** How far it is let down, 0-1. */
   down: number;
-  /** How much it has pumped, in seconds of slow pumping: on bare ground it grows by 1 a second, on shale by 3. */
-  pumped: number;
+  /** How far its beam has gone, in strokes. */
+  strokes: number;
   works: boolean;
   off: boolean;
 }
@@ -31,7 +31,7 @@ export interface GroundTile {
   y: number;
   column: number;
   row: number;
-  /** What is left of it, 0-1. */
+  /** What is left of it, 0-1. A field of shale or a great lode that is empty still shows where it was. */
   left: number;
   joins: Joins;
   /** The player wants it dug. */
@@ -70,8 +70,8 @@ export function joinsOf(same: (dx: number, dy: number) => boolean): Joins {
   return { left: same(-1, 0), right: same(1, 0), front: same(0, 1), back: same(0, -1), leftBack: same(-1, -1), rightBack: same(1, -1), leftFront: same(-1, 1), rightFront: same(1, 1) };
 }
 
-/** The weak lamps at night [director 2026-12-23]: over the rig, over each otter that digs, and over those on a deck without walls. [Strength from the stage; Claude, for testing] */
-const LAMP = { color: new THREE.Color('#ffd8a0'), k: 8, rig: { ahead: 2.8, up: 3, reach: 6 }, digger: { up: 1.7, reach: 5 }, open: { up: 1.7, reach: 4, k: 0.7 }, day: 0.95 };
+/** The weak lamps at night [director 2026-12-23]: over the rig, over each otter that digs, and over those on a deck without walls. A digger's hangs high, so that goggles, paws and drill do not burn out while the ground around is lit as before. [Strength from the stage; Claude, for testing] */
+const LAMP = { color: new THREE.Color('#ffd8a0'), k: 8, rig: { ahead: 2.8, up: 3, reach: 6 }, digger: { up: 2.8, reach: 5.6, k: 1.6 }, open: { up: 1.7, reach: 4, k: 0.7 }, day: 0.95 };
 
 /**
  * "To be dug": a pickaxe over the tile that one sees through [director 2026-12-24], pale with a dark edge, so that it is
@@ -156,7 +156,7 @@ export class Outside {
     this.rigs.push(at);
     const s = rest(this.state);
     s.lowered = at.down;
-    s.pumped = at.pumped;
+    s.pumped = at.strokes;
     s.works = at.works;
     s.off = at.off;
     this.stamper.put(rig, ONE, at.x, 0, at.y, at.out, s, now);
@@ -164,7 +164,6 @@ export class Outside {
 
   /** One tile of rock, ore or shale. `level` = where the ground lies; `ahead` = how far it still is from its tile, between two of them. */
   ground(tile: GroundTile, level: number, ahead = { x: 0, y: 0 }): void {
-    if (tile.left <= 0) return;
     const s = rest(this.state);
     s.seed = hash2(tile.column, tile.row, 83);
     s.amount = tile.left;
@@ -199,7 +198,7 @@ export class Outside {
     if (daylight > LAMP.day) return;
     const k = LAMP.k * (1 - daylight);
     const { rig: of, digger, open } = LAMP;
-    for (const d of this.diggers) light.flash(d.x, digger.up, d.y, digger.reach, LAMP.color, k);
+    for (const d of this.diggers) light.flash(d.x, digger.up, d.y, digger.reach, LAMP.color, k * digger.k);
     for (const o of this.open) light.flash(o.x, open.up, o.y, open.reach, LAMP.color, k * open.k);
     for (const at of this.rigs) if (at.down === 1 && !at.off) light.flash(at.x + Math.cos(at.out) * of.ahead, of.up, at.y + Math.sin(at.out) * of.ahead, of.reach, LAMP.color, k);
   }

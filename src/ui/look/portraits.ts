@@ -73,10 +73,12 @@ export async function portraits(renderer: THREE.WebGLRenderer, things: readonly 
   known.forEach(({ def, w, h, gun }, i) => {
     const kit = KIT[def];
     if (!kit) return;
+    // What hangs on the hull takes no tile of its own.
+    const reach = 'reaches' in kit ? (kit.reaches ?? 0) : 0;
     stamper.begin();
-    stamper.put(kit, { w, h, stage: 0, variant: 0 }, 0, 0, 0, gun ? AIM : 0, state, 0);
+    stamper.put(kit, { w, h, stage: 0, variant: 0 }, -reach / 2, 0, 0, gun ? AIM : 0, state, 0);
     stamper.end();
-    const half = Math.max(w, h) / 2 + (gun ? ROOM.gun : ROOM.edge);
+    const half = Math.max(w, h, reach) / 2 + (gun ? ROOM.gun : ROOM.edge);
     Object.assign(camera, { left: -half, right: half, top: half, bottom: -half });
     camera.updateProjectionMatrix();
     sheet.viewport.set(0, i * size, size, size);

@@ -11,7 +11,7 @@ import { blocksSight } from '../map/tiles';
 import type { MapState, TileIndex } from '../map/types';
 import { NO_BREAKING, computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
-import { eachFieldTile, eachStanding } from './terrain';
+import { eachFieldTile, eachLodeTile, eachStanding } from './terrain';
 import type { BattleState, DeckObject, Joined, Monster } from './types';
 
 /** A tile outside from which an outer wall can be struck, with the tiles of the crowd behind the striker. */
@@ -47,6 +47,8 @@ export interface BattleDerived {
   /** The rooms of the closed-in part, and by tile the place of its room in that list (-1 = none). */
   rooms: Room[];
   roomOn: Int32Array;
+  /** 1 = ground that the deck closes in all around (`enclosedBy`): nobody gets there. */
+  enclosed: Uint8Array;
   /** 1 = where monsters walk that have not broken in: the ground, and the open part of the deck. */
   outWalk: Uint8Array;
   /** 1 = a monster can stand here (otters ignored): outside ground, floor, rubble, open doors. */
@@ -59,6 +61,8 @@ export interface BattleDerived {
   land: Uint8Array;
   /** 1 = a field of shale, under the machine too. */
   field: Uint8Array;
+  /** 1 = a great lode, also where it is dug out. Only for the picture. */
+  lode: Uint8Array;
   /** 1 = blocks sight. */
   sight: Uint8Array;
   /** Id of the object covering a tile, or -1. */
@@ -150,11 +154,41 @@ export function addedModules(cfg: BattleConfig, b: Modules): number {
   return Math.max(0, b.joined.length - cfg.start.modules.length);
 }
 
+/**
+ * Ground from which one cannot walk to the edge of the map because the deck is all around, in ascending order: four modules
+ * can stand like a pinwheel around a hole. Diagonal steps need both sides free, so four sides will do.
+ */
+export function enclosedBy(b: Modules, width: number): TileIndex[] {
+  const { size } = b.deck;
+  const all = modulesOf(b);
+  // Fewer squares of one size never close anything in (./pinwheel.test.ts).
+  if (all.length < 4) return [];
+  // With a rim of ground around them, where the search begins.
+  const { x, y, w, h } = boxOf(b);
+  const [wide, high] = [w + 2, h + 2];
+  // 0 = ground nobody has got to.
+  const seen = new Uint8Array(wide * high);
+  for (const m of all) for (let i = 0; i < size * size; i++) seen[(m.y - y + 1 + Math.floor(i / size)) * wide + m.x - x + 1 + (i % size)] = 1;
+  const queue = [0];
+  seen[0] = 1;
+  for (const from of queue) {
+    for (const [dx, dy] of FOUR) {
+      const lx = (from % wide) + dx;
+      const ly = Math.floor(from / wide) + dy;
+      const next = ly * wide + lx;
+      if (lx < 0 || ly < 0 || lx >= wide || ly >= high || seen[next] === 1) continue;
+      seen[next] = 1;
+      queue.push(next);
+    }
+  }
+  return [...seen.keys()].filter((i) => seen[i] === 0).map((i) => (y - 1 + Math.floor(i / wide)) * width + x - 1 + (i % wide));
+}
+
 function shapeOf(b: BattleState): string {
   return modulesOf(b).map((m) => `${m.x},${m.y},${m.closed}`).join(';');
 }
 
-export function boxOf(b: BattleState): Box {
+export function boxOf(b: Modules): Box {
   const all = modulesOf(b);
   const x = Math.min(...all.map((m) => m.x));
   const y = Math.min(...all.map((m) => m.y));
@@ -203,12 +237,14 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     edge: new Uint8Array(n),
     rooms: [],
     roomOn: new Int32Array(n).fill(-1),
+    enclosed: new Uint8Array(n),
     outWalk: new Uint8Array(n),
     ground: new Uint8Array(n),
     inWalk: new Uint8Array(n),
     breakable: new Uint8Array(n),
     land: new Uint8Array(n),
     field: new Uint8Array(n),
+    lode: new Uint8Array(n),
     sight: new Uint8Array(n),
     objectOn: new Int32Array(n).fill(-1),
     objects: new Map(),
@@ -257,6 +293,8 @@ function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
       }
     }
   }
+  d.enclosed.fill(0);
+  for (const t of enclosedBy(b, width)) d.enclosed[t] = 1;
   layGround(d, b, config);
 }
 
@@ -415,7 +453,7 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
     for (let x = 0; x < width; x++) {
       const t = y * width + x;
       if (d.deck[t] === 1) continue;
-      const open = x > 0 && y > 0 && x < width - 1 && y < height - 1 ? 1 : 0;
+      const open = x > 0 && y > 0 && x < width - 1 && y < height - 1 && d.enclosed[t] !== 1 ? 1 : 0;
       outWalk[t] = open;
       ground[t] = open;
     }
@@ -429,6 +467,10 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
       ground[t] = 0;
     }
     if (terrain[id]?.blocksSight) sight[t] = 1;
+  });
+  d.lode.fill(0);
+  eachLodeTile(config.battle, d.seed, b, width, { x0: 0, y0: 0, x1: width, y1: height }, (t) => {
+    d.lode[t] = 1;
   });
   d.field.fill(0);
   eachFieldTile(config.battle, d.seed, b, width, height, (t) => {

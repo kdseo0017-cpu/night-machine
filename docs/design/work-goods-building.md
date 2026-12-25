@@ -183,7 +183,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 ### Placing plans
 
-1. `[old]` Dragging judges each tile by itself: good tiles are placed, bad ones are refused. `[decided 2026-12-23]` Firing steps are laid the same way, along the inside of the outer wall; the player decides how much of the wall gets them, and nothing is laid by itself. *[for testing]* With the mouse on the wall itself they go on the floor right behind it. Things of several tiles are placed whole or not at all. `[decided 2026-12-25]` **A plan on a plan:** what is placed where something else is only planned takes the place of that plan, also where the two only touch in part; the old plan is called off by rule 6. The very same plan again changes nothing. Undo takes the new plan back and gives the old ones back. A plan for a wall top and one for the floor are not in each other's way. What stands already is in the way as before.
+1. `[old]` Dragging judges each tile by itself: good tiles are placed, bad ones are refused. `[decided 2026-12-23]` Firing steps are laid the same way, along the inside of the outer wall; the player decides how much of the wall gets them, and nothing is laid by itself. *[for testing]* With the mouse on the wall itself they go on the floor right behind it. Things of several tiles are placed whole or not at all. `[decided 2026-12-25]` **A plan on a plan:** what is placed where something else is only planned takes the place of that plan, also where the two only touch in part; the old plan is called off by rule 6. The very same plan again changes nothing. Undo takes the new plan back and gives the old ones back. A plan for a wall top and one for the floor are not in each other's way. What stands already makes room too, by rule 23.
 2. `[old]` Only the first reason is given.
 3. `[old]` A thing that needs research is refused before its place is looked at.
 4. `[old]` A plan closes no way, makes no room, draws no power and cannot be hit.
@@ -197,7 +197,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 9. `[old]` One otter at a time works on a plan. `[build 1]` Several may bring goods to it.
 10. `[old]` Part deliveries are allowed. Building starts when everything is there.
-11. `[tuned]` **Which plan is supplied first:** those whose whole missing price lies free on the machine, the nearest first; only then the others.
+11. `[tuned]` **Which plan is supplied first:** those whose whole missing price lies free on the machine, the nearest first; only then the others. *(Build 3, 2026-12-25 [for testing]: plans take turns. One that can be finished with everything aboard always is, the one placed first before the others; see `docs/OPEN_QUESTIONS.md`, B2-R100.)*
     *Changed from the old game: only distance counted. With 40 steel aboard, a deck for 60 beside the rack would swallow all of it and wait, while a turret for 40 could stand.*
 12. `[old]` A plan that lacks goods or a way is passed over; it never stops the others. (It says why, rule 2.14.)
 
@@ -227,6 +227,25 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 19. `[old]` Whoever was going to fetch goods that are pushed aside chooses again.
 20. `[old]` What can be walked over (doors, racks, beds, steps) pushes nobody.
 21. `[old]` When a thing goes, every job in it ends in the same tick: nobody sleeps in a bed that is gone.
+
+### Plans that wait for each other
+
+22. `[decided 2026-12-25]` A plan may count on an order already given; the otters choose the order by themselves *[the details are Claude's reading, for testing]*.
+    - A turret may be planned on, or moved to, a wall that is planned or to be raised, if that wall can carry one. It waits until the wall stands.
+    - Anything may be planned on, or moved to, tiles that something leaves by an order already given: it is to be moved away or taken down. It waits until they are free. Chains are allowed: A to where B stands, B to C. Two things that want each other's place are refused, since nobody could begin.
+    - What a waiting plan needs is made meanwhile, but nothing is carried to it before its turn.
+    - When the order it waits for is cancelled or undone, the waiting plan goes with it, and what was made stays in store.
+    - Refused as before is what will never be free. Ways, reach and everything else a plan is checked for are looked at as they will be when its turn comes.
+    - A wall that falls while a turret waits for it is repaired first, and the turret goes on waiting; if the wall is not to be raised, the turret's plan goes.
+    - The screen says nothing new: a waiting plan is drawn like any other, a turret on the ghost of its wall, and the line of a selected plan says what it waits for.
+23. `[decided 2026-12-25]` **Building where something stands:** what I build there takes its place; the game does not say that something is there already *[the details are Claude's reading, for testing]*.
+    - The plan orders the old thing taken down, if the player may take it down, and waits for its place by rule 22. This holds for furniture, machines, racks for a crop, inner walls and turrets.
+    - The old thing stays in use until all that the new one needs is aboard and not promised to earlier plans. Only then is it given up and taken down, with the goods back that rule 9.1 gives.
+    - The order to take it down belongs to the plan: when the plan is called off or undone, the old thing stays. One undo is enough for both. An order the player gave alone stays as it is.
+    - The very same thing in the very same place changes nothing. If it was to make room for a plan, that plan is called off and the thing stays.
+    - Refused as before: over the generator, over the last combat rack, over what the rig is hung on, over an inner wall that carries a turret, and over an outer wall with anything but a wall, a door or a turret. A bed that somebody lies in is taken down once it is free. A wall or a door over a standing wall or door is no plan of this kind: it is raised in its place, and the old one stands until that is done; a turret planned on it need not wait. Something else planned over a wall that is to be raised takes the wall down instead.
+    - Only building does this. Moving something onto what stands is refused as before, so that no thing is lost by a slip of the hand.
+    - While the new thing is held over it, what would go has a red outline. A line drawn with the button held down takes the place of standing things only if the first one did, and only of the same kind of thing; anything else on its way is passed over.
 
 ## 9. Taking down and moving
 
@@ -385,7 +404,7 @@ The player closes the cut (9 tiles) and uses the cargo deck as an open one, or w
    *(Build 3, stage 1 [Claude, for testing]: both have volume 25, so they fit on a floor tile and this rule is not needed yet.)*
 5. `[old]` **Plans of several materials** (freezer rack, mortar, generator): the materials are brought in one fixed order; one that is missing is passed over for the next. `[tuned]` Rule 8.11 stands above that: steel does not go to a plan whose components do not exist while another plan can be finished with it.
    *Changed from the old game: it would fill the first plan with steel and wait for components.*
-   *(Build 3, stage 1 [Claude, for testing]: steel that plans still lack is theirs, and the workbench does not take it, unless one of these plans waits for components. What lies in its tray goes to them too, a piece that is begun included.)*
+   *(Build 3, stage 1 [Claude, for testing]: steel that plans still lack is theirs, and the workbench does not take it, unless one of these plans waits for components. What lies in its tray goes to them too. Since 2026-12-25 a piece that is begun keeps what it is made of.)*
 6. `[old]` Rounding: a freezer rack taken down gives no component back (half of one). *(The director has accepted this kind of loss, 2026-12-19.)*
 7. `[old]` The upgrade of the generator is supplied and worked like a building; the machine keeps its power meanwhile. 180 s of work, so rule 2.8 cuts it in three, and nobody misses bed for it.
 8. **Both fuels are hauled by the rules of section 3;** which one is taken, and how much of it still fits, is in the power document (4.4).

@@ -65,7 +65,7 @@ export interface KitState {
   /** Crops: how far they have grown, below 0 = not sown yet, and how far they have died, 0-1. */
   grow: number;
   wither: number;
-  /** The rig: how far it is let down, 0-1, and how much it has pumped: that grows by its pace each second and never jumps. */
+  /** The rig: how far it is let down, 0-1, and how far its beam has gone, in strokes: that grows by its pace each second and never jumps. */
   lowered: number;
   pumped: number;
   /** Rocks, veins, shale: how much is left, 0-1. */
@@ -82,13 +82,19 @@ export interface KitState {
   /** Guns: how hot the barrel is; monsters: how hot their stone is, 0-1. Guns: how far it hangs its head for want of power, 0-1. */
   heat: number;
   slack: number;
+  /** Guns: do they fire, or only wait for a target? 0-1. */
+  busy: number;
   /** The heart and the tanks: how full, 0-1. The heart: how hard it burns (0 = home, 1 = battle). */
   fuel: number;
   drive: number;
   /** The heart: share of its light that it gives on a base of this size. */
   share: number;
+  /** The heart: how much of the work on its next tier is done, 0-1; below 0 = nobody works on it. */
+  fitted: number;
   /** Combat rack: how far each of its boxes stands open, 0-1; null = all are shut. */
   boxes: readonly number[] | null;
+  /** Combat rack: charges in it, one under each lid. */
+  charges: number;
   /** The combat lever: 0 = home, 1 = battle. */
   pulled: number;
   /** Beds: somebody lies in it. */
@@ -177,6 +183,8 @@ export interface KitThing extends Kit {
   readonly edge?: boolean;
   /** What its paints of roughness 1 are (gl/rock.ts). */
   readonly rock?: 'rock' | 'soil';
+  /** It hangs on the hull and looks out from its origin: how far it reaches, in tiles. */
+  readonly reaches?: number;
   /** Puts the state into the model's words. Where it stands and which way it faces is already in them. */
   say(state: KitState, words: Words, options: KitOptions): void;
   /** Once, when the model has been built. */
@@ -190,8 +198,8 @@ export type KitModule = KitShape | KitThing;
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = s.taken = 0;
-  s.heat = s.slack = s.warm = s.wither = 0;
-  s.opened = -1;
+  s.heat = s.slack = s.busy = s.warm = s.wither = 0;
+  s.opened = s.fitted = -1;
   s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
   s.works = s.off = s.used = s.geared = s.launcher = s.slung = s.digs = false;
   s.fired = s.struck = s.left = 1000;
@@ -199,6 +207,7 @@ export function rest(s: KitState): KitState {
   s.lamp = NaN;
   s.makes = s.mood = '';
   s.scarf = s.boxes = s.joins = null;
+  s.charges = 0;
   return s;
 }
 export const restState = (): KitState => rest({} as KitState);

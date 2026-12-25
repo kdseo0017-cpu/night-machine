@@ -1,13 +1,15 @@
 /** The panels over the picture. They show the state and turn clicks into commands. */
-import { battleConfig, type GameConfig, type Goods } from '../config';
+import { battleConfig, type GameConfig, type Goods, type Mark, type Skill } from '../config';
 import { GuideList, guideLines } from './guide';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { firingNow } from '../sim/battle/outlook';
 import { undoable } from '../sim/battle/commands';
 import { awaitsFuel } from '../sim/battle/travel';
+import { cropDraw } from '../sim/battle/crops';
 import { fuelNobody, fuelRate, full, hasFuel, heldFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
-import { total } from '../sim/battle/goods';
+import { materials, total } from '../sim/battle/goods';
+import { capReason, moduleCap, outputOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
@@ -20,7 +22,8 @@ import { lang, t } from './i18n';
 import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
 import type { Portrayed } from './painter';
-import { aboard, cardOf, foodClass, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml } from './panels';
+import { aboard, cardOf, foodClass, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
+import { skillFacts } from './skills';
 import { known, lockText, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
@@ -127,6 +130,8 @@ export class Hud {
   /** Where the mouse is on the panels. */
   private at = { x: -1, y: -1 };
   window: WindowId = '';
+  /** The page of an otter's window that is open. It stays while one otter after the other is looked at. */
+  private page: OtterTab = 'state';
   /** Every panel and window that is open, in the order in which they were opened. */
   private opened: string[] = [];
   /** The build panel button under the mouse, for its explanation. */
@@ -163,9 +168,9 @@ export class Hud {
     // These panels are written anew while the mouse button is down, so they act on the press itself.
     for (const id of ['info', 'crew', 'eraBox', 'guide', 'table', 'chips', 'bar', 'raidResult']) {
       byId(id).addEventListener('pointerdown', (e) => {
-        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-table], [data-otter], [data-close], [data-move], [data-product], [data-chip]');
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-otter], [data-close], [data-move], [data-aim], [data-product], [data-chip]');
         if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
-        const { send, otter, close, move, product, chip, back } = button.dataset;
+        const { send, otter, close, move, aim, product, chip, back } = button.dataset;
         if (e.button === 2) {
           if (back) this.current.send(JSON.parse(back));
           return back ? this.clicked() : undefined;
@@ -187,7 +192,9 @@ export class Hud {
         else if (close === 'eraBox') this.eraOpen = false;
         else if (close === 'table') this.actions.window('');
         else if (close === 'raidResult') this.notes.result = -1;
+        else if (aim) this.controls.aim(this.current.board(), Number(aim));
         else if (move) this.controls.lift(this.current.board(), Number(move));
+        else if (button.dataset.tab) this.page = button.dataset.tab as OtterTab;
         else if (button.dataset.table) this.actions.window('table');
         else if (send) this.current.send(JSON.parse(send));
         else if (otter && !this.current.playback) return this.controls.choose(this.current, Number(otter));
@@ -440,6 +447,13 @@ export class Hud {
         }).dataset.in = id;
       }
     }
+    // No button builds the generator; the project of its next tier shows it.
+    for (const [def, { w, h, fuelStore }] of Object.entries(config.battle.objects)) {
+      if (!fuelStore) continue;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = ICON;
+      this.icons.set(def, { canvas, thing: { def, w, h, gun: false } });
+    }
     this.drawIcons();
     const split = document.createElement('div');
     split.className = 'split';
@@ -557,7 +571,7 @@ export class Hud {
     let html = '';
     if (!watching && this.controls.raid) html = raidHtml(session, board);
     else if (!watching && this.controls.product) html = productHtml(board, this.controls.product, t(`item.${this.controls.product}.about`, numbers(board.config, board)));
-    else if (!watching && otter) html = otterHtml(session, board, otter);
+    else if (!watching && otter) html = otterHtml(session, board, otter, this.page);
     else if (!watching && inspected >= 0 && this.controls.floor) html = roomHtml(board, inspected) || panelHtml(session, board, inspected, false);
     else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null, this.controls.asker);
     show(info, html !== '');
@@ -587,11 +601,11 @@ export class Hud {
     const left = foodDays(board);
     put(byId('foodDays'), t('food.short', { n: Math.floor(left) }));
     byId('foodDays').className = foodClass(board);
-    for (const e of document.querySelectorAll<HTMLElement>('#goods .good')) e.hidden = !known(board, e.dataset.ask?.slice(5) ?? '');
+    for (const e of document.querySelectorAll<HTMLElement>('#goods .good, #foods .good')) e.hidden = !known(board, e.dataset.ask?.slice(5) ?? '');
     for (const e of document.querySelectorAll<HTMLElement>('#bar [data-item]')) put(e, String(aboard(board, e.dataset.item ?? '')));
     put(byId('signal'), String(Math.round(b.signal)));
 
-    const { output } = cfg.power;
+    const output = outputOf(board);
     const home = homePower(board);
     const drawn = home.engine + home.cooling + Math.min(home.demand, Math.max(0, output - home.engine - home.cooling));
     // In a fight the turrets tell it themselves; the bar beside the mouse does while one is placed (docs/DECISIONS.md, 2026-12-23, addendum 12).
@@ -694,7 +708,7 @@ export class Hud {
     const pumping = b.objects.filter((o) => o.on && o.makes === fuel.item);
     const aDay = pumping.reduce((sum, o) => {
       const { device } = objectDef(cfg, o);
-      return sum + (device ? paceHere(board, device, o.makes) * (device.crewed ? time.workTo - time.workFrom : time.hoursPerDay) : 0);
+      return sum + (device ? paceHere(board, device, o.makes, o) * (device.crewed ? time.workTo - time.workFrom : time.hoursPerDay) : 0);
     }, 0) * homePower(board).share;
     const rows: [string, string, boolean][] = [
       [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],
@@ -781,7 +795,7 @@ export class Hud {
         on = (tool.kind === 'build' || tool.kind === 'crop') && tool.def === id;
         if (id === 'module') {
           on = tool.kind === 'module';
-          usable = 1 + b.joined.length < board.cfg.day.module.most;
+          usable = 1 + b.joined.length < moduleCap(board);
         }
       }
       const { price, shut, poor } = cardOf(board, id, cost);
@@ -816,10 +830,10 @@ export class Hud {
       case 'undo':
         return t('about.undo');
       case 'demolish':
-        return t('about.demolish', { share: Math.round(cfg.work.demolishRefund * 100), rubble: Math.round(cfg.work.rubbleRefund * 100) });
+        return t('about.demolish');
       case 'module': {
         // At the cap it says what would lift it (docs/DECISIONS.md, "Modules and the heart generator").
-        if (1 + board.b.joined.length >= cfg.day.module.most) return t('reason.tier');
+        if (1 + board.b.joined.length >= moduleCap(board)) return t(`reason.${capReason(board)}`);
         const { store } = readFuel(board);
         const rate = fuelRate(board);
         const text = t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });
@@ -827,9 +841,13 @@ export class Hud {
       }
       default: {
         const crop = cfg.day.crops[id];
-        if (crop) return t('about.crop', { item: t(`item.${crop.item}`), hours: crop.hours, n: crop.yield });
+        if (crop) {
+          const text = `${t('about.crop', { item: t(`item.${crop.item}`), hours: crop.hours, n: crop.yield })}${crop.draw > 0 ? ` ${t('about.cropPower', { draw: crop.draw })}` : ''}`;
+          const lock = lockText(board, id);
+          return lock === '' ? text : `${text} ${lock}`;
+        }
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { more: Math.round(100 * ((cfg.objects[id]?.patientPace ?? 1) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
         return `${text} ${lacksText(board, this.cost(board, id))}`.trim();
@@ -915,6 +933,11 @@ export class Hud {
   private askedHtml(session: Session, board: Board, what: string): string {
     const { b, cfg } = board;
     if (what.startsWith('item.')) return `<b>${escape(t(what))}</b>${escape(t(`${what}.about`, numbers(board.config, board)))}`;
+    if (what.startsWith('skill.')) {
+      const [, id, skill, mark] = what.split('.');
+      const o = b.otters.find((x) => x.id === Number(id));
+      return o ? skillFacts(board, o, skill as Skill, mark as Mark | undefined) : '';
+    }
     if (what.startsWith('gives.')) return escape(givesText(board, Number(what.slice(6))));
     if (what === 'lever') {
       if (b.leverDown) return '';
@@ -932,19 +955,20 @@ export class Hud {
         <div class="course">${log.map((n) => `<i style="height:${Math.max(2, Math.round((34 * n) / most))}px"></i>`).join('')}</div><span class="dim">${escape(t('signal.course'))}</span>`;
     }
     if (what === 'power') {
-      const { engine, cooling } = homePower(board);
+      const { engine, cooling, growing } = homePower(board);
       const { share, draw, driving } = homeLine(board);
       const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${n}</td></tr>`;
       // What is left once the machine drives says before the start what will slow down (docs/design/power-research-craft-skills.md, 2.12).
-      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', cfg.power.output)}${row('power.engine', engine)}${row('power.cooling', cooling)}${row('power.devices', draw)}${row('power.driving', driving)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
+      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', outputOf(board))}${row('power.engine', engine)}${row('power.cooling', cooling)}${cropDraw(board) > 0 ? row('power.growing', growing) : ''}${row('power.devices', draw)}${row('power.driving', driving)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
     }
     if (what === 'food') {
       const { days, missing } = foodGap(board, session.sky);
       return `<b>${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>${escape(t(missing > 0 ? 'food.gap' : 'food.lasts', { days: days.toFixed(1), n: missing.toFixed(1) }))}`;
     }
     const { day } = cfg;
-    const values = { own: day.cropLimit.perOtter, times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: day.overwork.bed, wake: day.overwork.wake, gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
-    return what === 'era' && this.eraOpen ? '' : escape(t(`ask.${what}`, values));
+    const [ask = '', of = ''] = what.split(':');
+    const values = { own: day.crops[of]?.perOtter ?? 0, times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: day.overwork.bed, wake: day.overwork.wake, gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
+    return what === 'era' && this.eraOpen ? '' : escape(t(`ask.${ask}`, values));
   }
 
   /** The slim power bar of a raid: what fires and what lacks the power for it. It fills whatever `#load` stands in. */
@@ -959,6 +983,8 @@ export class Hud {
     // The outline says it all, and nothing may lie over its rig; only a refusal needs words.
     const course = this.controls.course(session);
     if (course) return course.problem && course.problem !== 'unchanged' ? `<span class="bad">${escape(t(`reason.${course.problem}`))}</span>` : '';
+    // The lit ground says it; nobody is being sent there.
+    if (tool.kind === 'shock') return '';
     if (tool.kind === 'demolish') {
       const target = hover < 0 || this.controls.planAt(board, hover) ? 'empty' : demolishTarget(board, hover);
       if (target === 'empty') return null;
@@ -970,7 +996,9 @@ export class Hud {
     const def = board.cfg.objects[preview.def];
     if (tool.kind === 'module') return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : escape(this.about(board, 'module')));
     const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
-    return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : '') + (gauge ? gaugeHtml(gauge) : '') + turns;
+    // A stroke passes over what is as good already without a word; a single click still says why.
+    const said = preview.problem === 'noBetter' ? null : preview.problem;
+    return (said ? `<span class="bad">${escape(t(`reason.${said}`))}</span>` : '') + (gauge ? gaugeHtml(gauge) : '') + turns;
   }
 
   // ---- the end

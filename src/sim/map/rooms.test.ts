@@ -3,7 +3,7 @@ import { defaultConfig } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core/serialize';
 import { createGameSim } from '..';
 import { buildMapDerived, isEnclosed, refreshMapDerived, roomLabels } from './derive';
-import { placeBuilding, removeBuilding, repairTile, setBuildable, setDoorLocked, setDoorOpen, wreckTile } from './edit';
+import { placeBuilding, removeBuilding, repairTile, setBuildable, setDoorLocked, setDoorOpen, swapBase, wreckTile } from './edit';
 import { checkMapDerived, oracleRoomOf } from './invariants';
 import { at, commandsFor, mapFrom, testRandom } from './testHelpers';
 import type { MapDerived, MapState } from './types';
@@ -267,8 +267,9 @@ describe('room labels after edits (partial update = full rebuild)', () => {
       const derived = buildMapDerived(map, cfg);
       const tile = (): number => Math.floor(rnd() * n);
       for (let step = 0; step < 120; step++) {
-        const op = Math.floor(rnd() * 9);
-        if (op <= 2) placeBuilding(map, cfg, derived, tile(), op === 2 ? pick(defs) : 'wall');
+        const op = Math.floor(rnd() * 10);
+        if (op === 9) swapBase(map, cfg, derived, tile(), pick(defs));
+        else if (op <= 2) placeBuilding(map, cfg, derived, tile(), op === 2 ? pick(defs) : 'wall');
         else if (op === 3) removeBuilding(map, derived, tile(), rnd() < 0.7 ? 'base' : 'mount');
         else if (op === 4) wreckTile(map, derived, tile());
         else if (op === 5) repairTile(map, derived, tile());

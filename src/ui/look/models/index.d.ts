@@ -64,7 +64,22 @@ export const wall: Model & {
   REACH: number;
   CORE: { whole: number; struck: number; inset: number };
 };
+/** Reinforced concrete. `pour` = the pieces of the moment in which a tile becomes it. */
+interface ConcreteLook {
+  at(x: number, y: number): 'wall' | 'wreck' | 'door' | null;
+  hurt(x: number, y: number): number;
+  seat(x: number, y: number): boolean;
+  strong(x: number, y: number): boolean;
+}
+/** Every step of the wall, 0 = granite. `out` = the tile lies outside the base; `blocks` = one block by itself of each step after granite; `bands` = the iron of the squared stone in four pieces, on its way. */
+export const ladder: { blocks: readonly Model[]; bands(x: number, y: number, look: ConcreteLook): [Shape, Shape, Shape, Shape]; layStep(x: number, y: number, look: ConcreteLook & { step(x: number, y: number): number; out(x: number, y: number): boolean }): Shape };
+export const concrete: {
+  layTile(x: number, y: number, look: ConcreteLook): Shape;
+  pour(x: number, y: number, look: ConcreteLook): { bars: Shape; wet: Shape; late: number[]; from: number[] };
+};
 export const door: Model;
+/** The door of each step of the wall. */
+export const stepDoors: readonly Model[];
 export const walkway: {
   build(options: { cells: readonly (readonly [number, number])[]; isWall(x: number, y: number): boolean }): Rig;
   pose(object: Rig, state: { x: number; z: number }): void;
@@ -86,6 +101,7 @@ export const combatRack: Model;
 export const rig: Model;
 export const handdrill: Model & { air(fx: Air, state: Words, time: number): void };
 export const vein: Model;
+export const lode: Model;
 export const smelter: Model;
 export const refinery: Model;
 export const lever: Model;
@@ -103,6 +119,8 @@ export const fiberwood: Model;
 export const LIE: { x: number; y: number; z: number };
 /** EYE_AT = the eye to its fire, tiles from its middle along x. */
 export const heart: Model & { EYE_AT: number };
+/** The same from the second tier on. `parts` = what of it lies on the first one while it is fitted, `off` = what the first one has lost by then. */
+export const heart2: Model & { EYE_AT: number; parts: Model; off(fitted: number): readonly string[] };
 export const turret: Model & {
   /** All that the motion and the effects know of its body: see turret.js. */
   PLAN: {

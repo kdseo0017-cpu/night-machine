@@ -7,7 +7,7 @@ import { readBattle } from './battle';
 import { deviceStatus, homePower, readFuel } from './devices';
 import { lacking, rackGroup, volumeOf } from './goods';
 import { jobWaits } from './jobs';
-import { CORNERS, NO_RACKS, setAll, bench, disarm, eventsOf, give, have, putObject, stageRaid, store, supplies, type Bench, MILL, HOUSE, RAW, RAW_GUNS } from './testHelpers';
+import { CORNERS, NO_RACKS, setAll, bench, disarm, eventsOf, give, have, putObject, stageRaid, store, supplies, type Bench, MILL, HOUSE, RAW, RAW_GUNS, giving } from './testHelpers';
 import { placeTiles } from './ways';
 
 const B = battleConfig.battle;
@@ -25,10 +25,10 @@ const LIGHT: Partial<BattleConfig> = { era: { ...B.era, on: false } };
 describe('decided numbers (docs/DECISIONS.md)', () => {
   it('are pinned here and nowhere else', () => {
     expect([B.time.hourSeconds, B.time.wake, B.time.workFrom, B.time.workTo, B.time.bed]).toEqual([30, 6, 7, 19, 22]);
-    expect(Object.fromEntries(Object.entries(B.items).map(([k, v]) => [k, v.volume]))).toEqual({ shale: 1, chemfuel: 1, component: 1, ore: 2, stone: 1, steel: 1, mushroom: 4, simpleMeal: 10, fineMeal: 10, preservedMeal: 5, turret: 25, mortar: 25, flame: 25 });
+    expect(Object.fromEntries(Object.entries(B.items).map(([k, v]) => [k, v.volume]))).toEqual({ shale: 1, chemfuel: 1, component: 1, ore: 2, stone: 1, steel: 1, mushroom: 4, simpleMeal: 10, fineMeal: 10, luxuryMeal: 10, potato: 4, preservedMeal: 5, turret: 25, mortar: 25, flame: 25, charge: 1 });
     expect([B.objects.materialRack!.rackVolume, B.goods.floorVolume, B.goods.carryVolume]).toEqual([100, 25, 75]);
     expect([millDef.perHour, smelterDef.perHour]).toEqual([15, 5]);
-    expect([millDef.draw, smelterDef.draw, B.travel.engineDraw, B.power.output]).toEqual([150, 100, 300, 500]);
+    expect([millDef.draw, smelterDef.draw, B.travel.engineDraw]).toEqual([150, 100, 300]);
     expect([B.fuel.capacity, B.fuel.perHour, B.fuel.refillBelow, B.fuel.urgentHours]).toEqual([300, 10, 0.5, 5]);
     expect(['wall', 'door'].map((def) => B.structures[def]!.cost)).toEqual([{ stone: 15 }, { stone: 15, steel: 5 }]);
     expect([B.objects.smelter!.cost, B.objects.materialRack!.cost, MILL.cost]).toEqual([{ stone: 30, ore: 20 }, { stone: 10 }, { steel: 40 }]);
@@ -117,7 +117,7 @@ describe('devices', () => {
   });
 
   it('share what the engine leaves: short power slows all of them alike', () => {
-    const t = bench(1, { ...LIGHT, power: { ...B.power, output: millDef.draw } });
+    const t = bench(1, { ...LIGHT, growth: giving(millDef.draw) });
     const mill = objectOf(t, 'mill');
     const second = putObject(t, 'mill', 1, 5);
     t.step();
@@ -178,7 +178,7 @@ describe('devices', () => {
   });
 
   it('the engine is served first', () => {
-    const t = bench(1, { ...LIGHT, power: { ...B.power, output: B.travel.engineDraw + smelterDef.draw / 4 } });
+    const t = bench(1, { ...LIGHT, growth: giving(B.travel.engineDraw + smelterDef.draw / 4) });
     putObject(t, 'smelter', 6, 2);
     t.step({ type: 'debug.goods', item: 'ore', amount: 20 });
     t.step({ type: 'travel.set', moving: true });

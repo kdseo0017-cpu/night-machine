@@ -1,17 +1,20 @@
 /** Helpers for the battle tests. Not game code. */
 import { groundKey, standingAt } from './terrain';
-import { battleConfig, type BattleConfig, type DeckObjectDef, type GameConfig, type StartDef } from '../../config';
+import { battleConfig, type BattleConfig, type DeckObjectDef, type GameConfig, type GrowthConfig, type StartDef } from '../../config';
 import type { Sim, World } from '../../core/types';
 import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
-import { StuckWatch, checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
+import { IdleWatch, StuckWatch, checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
-import { readBattle } from './battle';
+import { checkHome } from './invariants.skills';
+import { readBattle, type Board } from './battle';
+import { newCrop } from './crops';
 import { footprint, objectDef } from './derive';
 import { amountOf, change, lay, total } from './goods';
 import { placeBuilding } from '../map/edit';
 import type { TileIndex } from '../map/types';
 import { makeMonster } from './monsters';
+import { sideOf } from './raid';
 import type { BattleState, DeckObject, Monster, Otter } from './types';
 
 export interface Bench {
@@ -138,30 +141,41 @@ export const RAW_GUNS: Pick<BattleConfig, 'structures'> = { structures: { ...B.s
 /** Ground with nothing on it. */
 export const BARE: Pick<BattleConfig, 'land'> = { land: { ...B.land, scatter: [] } };
 
-/** As many modules to be joined in play as in the game, whatever the start has. */
-function mostFor(start: StartDef, most: number): number {
-  return most - B.start.modules.length + start.modules.length;
+/** The generator is at this tier already, with all that it carries. */
+export function raised(t: Bench, tier = t.config.battle.growth.tiers.length): Bench {
+  t.b.tier = tier;
+  return t;
+}
+
+/** A generator that gives this much at every tier. */
+export function giving(output: number): GrowthConfig {
+  return { ...B.growth, tiers: B.growth.tiers.map((x) => ({ ...x, output })) };
 }
 
 /** The game with another start. */
 export function configWith(start: StartDef): GameConfig {
-  return { ...battleConfig, battle: { ...B, start, day: { ...B.day, module: { ...B.day.module, most: mostFor(start, B.day.module.most) } } } };
+  return { ...battleConfig, battle: { ...B, start } };
 }
+
+/** Every skill works at the speed of the tables and shoots as the guns say, so that a test of something else can count on both. */
+export const EVEN: Pick<BattleConfig, 'skills'> = { skills: { ...B.skills, speed: B.skills.speed.map(() => 1), shooting: { ...B.skills.shooting, perLevel: 0 } } };
 
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   // Raids come only when a test calls them.
-  const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...over };
-  const { table } = all.day;
-  const marks = table.marks.map((m, i) => (i === 0 && m.mining ? { ...m, research: m.mining } : m));
-  const module = { ...all.day.module, most: mostFor(all.start, all.day.module.most) };
-  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects }, day: { ...all.day, module, table: { ...table, marks } } } };
+  const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...EVEN, ...over };
+  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects } } };
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
   const b = world.state.battle;
   if (!b) throw new Error('no battle state');
+  // The miner also works the mill.
+  const miner = b.otters.find((o) => o.marks.mining === 'first');
+  if (miner) miner.marks.research = miner.marks.mining;
   const stuck = new StuckWatch(config);
+  const idle = new IdleWatch();
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
-    const broken = [...stuck.check(world), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config)];
+    const g = world.clock.tick % 30 === 0 ? readBattle(sim, world) : null;
+    const broken = [...stuck.check(world), ...(g ? idle.check(g) : []), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config), ...checkHome(mark, readBattle(sim, world) as Board)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {
@@ -287,7 +301,7 @@ export function putObject(t: Bench, def: string, x: number, y: number, turned = 
 /** The first object of a kind. */
 /** A finished rack for a crop, or null = away with it. */
 export function setCrop(t: Bench, tile: number, def: string | null): void {
-  if (def) t.b.crops[String(tile)] = { def, sown: false, grown: 0, work: 0 };
+  if (def) t.b.crops[String(tile)] = newCrop(def);
   else delete t.b.crops[String(tile)];
   t.b.objectsRev++;
 }
@@ -332,4 +346,11 @@ export function disarm(t: Bench): void {
 
 export function eventsOf<T extends GameEvent['type']>(events: GameEvent[], type: T): Extract<GameEvent, { type: T }>[] {
   return events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
+}
+
+/** The raid that is on comes from this direction instead, as if its side had been the next in turn. */
+export function fromSide(t: Bench, dirX: number, dirY: number): void {
+  Object.assign(t.b.raid!, { dirX, dirY });
+  const side = sideOf({ dirX, dirY });
+  t.b.sides = [...t.b.sides.filter((s) => s !== side), side];
 }

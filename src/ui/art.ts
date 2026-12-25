@@ -182,15 +182,22 @@ export function drawRockShadow(ctx: Ctx, x: number, y: number): void {
   ctx.fill();
 }
 
+/** What is left to see of a field of shale that is dry. [Claude, for testing] */
+export const DRY = 0.1;
+
 /** One tile of a shale field: flat dark ground in thin plates. `seed` belongs to the tile of ground. */
-export function drawField(ctx: Ctx, x: number, y: number, seed: number, look: Look): void {
+export function drawField(ctx: Ctx, x: number, y: number, seed: number, look: Look, left = 1): void {
   const rand = scatter(seed);
+  ctx.save();
+  // The ground shows through more and more; a last trace stays.
+  ctx.globalAlpha = DRY + (1 - DRY) * left;
   ctx.fillStyle = look.face;
-  ctx.fillRect(x - 0.01, y - 0.01, 1.02, 1.02);
+  ctx.fillRect(x - 0.01 * left, y - 0.01 * left, 1 + 0.02 * left, 1 + 0.02 * left);
   for (let i = 0; i < 3; i++) {
     ctx.fillStyle = [look.dark, look.light, look.accent][i] as string;
     ctx.fillRect(x + rand() * 0.55, y + 0.1 + 0.3 * i + rand() * 0.15, 0.25 + rand() * 0.35, i === 2 ? 0.03 : 0.07);
   }
+  ctx.restore();
 }
 
 /** One tile of a vein, flush with the ground: a dark flat patch with the ore in bright streaks, the fewer the less is `left`. */
@@ -216,6 +223,41 @@ export function drawVein(ctx: Ctx, x: number, y: number, seed: number, look: Loo
       ctx.lineTo(ex, ey);
       ctx.stroke();
     }
+  }
+}
+
+/** Blocks of ore on one tile of a great lode, and crumbs on the floor of the trench. [Claude, for testing] */
+const LODE = { blocks: 9, crumbs: 5 };
+
+/** One tile of a great lode: blocks of iron, close together in rust red earth; where they are dug out, a trench with crumbs. */
+export function drawLode(ctx: Ctx, x: number, y: number, seed: number, look: Look, left: number): void {
+  const rand = scatter(seed);
+  const rim: number[] = [];
+  for (const [cx, cy] of [[0, 0], [0.5, -0.08], [1, 0], [1.08, 0.5], [1, 1], [0.5, 1.08], [0, 1], [-0.08, 0.5]] as const) rim.push(x + cx + (rand() - 0.5) * 0.24, y + cy + (rand() - 0.5) * 0.24);
+  ctx.fillStyle = look.dark;
+  polygon(ctx, rim);
+  ctx.fill();
+  if (left < 1) {
+    ctx.fillStyle = `rgba(20,13,9,${(0.55 * (1 - left)).toFixed(2)})`;
+    ctx.fillRect(x, y, 1, 1);
+  }
+  const shown = Math.ceil(LODE.blocks * left);
+  for (let i = 0; i < LODE.blocks; i++) {
+    const [cx, cy] = [x + 0.17 + 0.33 * (i % 3) + (rand() - 0.5) * 0.16, y + 0.17 + 0.33 * Math.floor(i / 3) + (rand() - 0.5) * 0.16];
+    const [r, turn, steel] = [0.15 + 0.08 * rand(), rand() * Math.PI, rand() < 0.5];
+    // They go here and there, not row by row.
+    if ((i * 5 + 2) % LODE.blocks >= shown) continue;
+    const at = (k: number, far: number): [number, number] => [cx + Math.cos(turn + (k * Math.PI) / 2.5) * r * far, cy + Math.sin(turn + (k * Math.PI) / 2.5) * r * far];
+    ctx.fillStyle = steel ? look.face : look.accent;
+    polygon(ctx, [0, 1, 2, 3, 4].flatMap((k) => at(k, k % 2 ? 1 : 1.2)));
+    ctx.fill();
+    ctx.fillStyle = steel ? look.light : 'rgba(255,190,150,0.18)';
+    polygon(ctx, [...at(2.4, 1), ...at(3.2, 1), ...at(3.1, 0.35)]);
+    ctx.fill();
+  }
+  for (let i = 0; i < LODE.crumbs * (1 - left); i++) {
+    ctx.fillStyle = i % 2 ? look.accent : look.face;
+    ctx.fillRect(x + 0.1 + rand() * 0.75, y + 0.1 + rand() * 0.75, 0.07, 0.06);
   }
 }
 
@@ -354,11 +396,42 @@ function drawCracks(ctx: Ctx, x: number, y: number, seed: number, stage: number)
   }
 }
 
-export function drawWall(ctx: Ctx, x: number, y: number, look: Look, seed: number, stage: number): void {
-  block(ctx, x, y, 1, 1, look.face, look.light, look.dark, 0.11);
-  ctx.strokeStyle = look.accent;
-  ctx.lineWidth = 0.035;
-  ctx.strokeRect(x + 0.26, y + 0.26, 0.48, 0.48);
+/** The two thin iron bands of a bound wall or door, lengthwise: `at` = how far down each lies. */
+function bands(ctx: Ctx, x: number, y: number, at: readonly number[], upright: boolean): void {
+  ctx.fillStyle = '#34363a';
+  for (const k of at) {
+    if (upright) ctx.fillRect(x + k, y, 0.07, 1);
+    else ctx.fillRect(x, y + k, 1, 0.07);
+  }
+}
+
+/** The bars of cast concrete that stick out of its wreck, bent and rusty. */
+function bars(ctx: Ctx, x: number, y: number, seed: number): void {
+  const rand = scatter(seed * 29 + 3);
+  ctx.strokeStyle = '#8f4f2c';
+  ctx.lineWidth = 0.045;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const sx = x + 0.2 + 0.25 * i + rand() * 0.1;
+    const sy = y + 0.6 + rand() * 0.2;
+    const mx = sx + (rand() - 0.5) * 0.25;
+    const my = sy - 0.25 - rand() * 0.15;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(mx, my);
+    ctx.lineTo(mx + (rand() < 0.5 ? -0.18 : 0.18), my - 0.06 - rand() * 0.08);
+    ctx.stroke();
+  }
+}
+
+export function drawWall(ctx: Ctx, x: number, y: number, look: Look, seed: number, stage: number, upright = false): void {
+  block(ctx, x, y, 1, 1, look.face, look.light, look.dark, look.finish === 'cast' ? 0.04 : 0.11);
+  if (look.finish === 'bound') bands(ctx, x, y, [0.25, 0.68], upright);
+  else if (look.finish !== 'cast') {
+    ctx.strokeStyle = look.accent;
+    ctx.lineWidth = 0.035;
+    ctx.strokeRect(x + 0.26, y + 0.26, 0.48, 0.48);
+  }
   if (stage > 0) drawCracks(ctx, x, y, seed, stage);
 }
 
@@ -369,8 +442,12 @@ export function drawDoor(ctx: Ctx, x: number, y: number, look: Look, seed: numbe
   const slide = open ? 0.4 : 0;
   ctx.fillStyle = '#4c5358';
   ctx.fillRect(-0.5, -0.3, 1, 0.6);
-  block(ctx, -0.5 - slide, -0.24, 0.5, 0.48, look.face, look.light, look.dark);
-  block(ctx, slide, -0.24, 0.5, 0.48, look.face, look.light, look.dark);
+  for (const at of [-0.5 - slide, slide]) {
+    block(ctx, at, -0.24, 0.5, 0.48, look.face, look.light, look.dark, look.finish === 'cast' ? 0.03 : BEVEL);
+    if (look.finish !== 'bound') continue;
+    ctx.fillStyle = '#34363a';
+    for (const k of [-0.14, 0.08]) ctx.fillRect(at, k, 0.5, 0.06);
+  }
   ctx.fillStyle = '#59646d';
   ctx.fillRect(-0.5, -0.34, 0.1, 0.68);
   ctx.fillRect(0.4, -0.34, 0.1, 0.68);
@@ -414,6 +491,7 @@ export function drawFallenDoor(ctx: Ctx, x: number, y: number, look: Look, uprig
   leaf(0.14, 0.1, 0.5, [-0.2, -0.36, 0.18, -0.4, 0.24, 0.02, 0.16, 0.38, -0.24, 0.32, -0.16, 0]);
   leaf(-0.22, -0.12, -0.35, [-0.2, -0.2, 0.2, -0.26, 0.24, 0.12, 0.02, 0.24, -0.2, 0.16]);
   ctx.restore();
+  if (look.finish === 'cast') bars(ctx, x, y, 1);
 }
 
 /** What is left of a wall or a turret: rubble anyone can walk over. */
@@ -439,6 +517,7 @@ export function drawRubble(ctx: Ctx, x: number, y: number, seed: number, look: L
     ctx.fill();
     ctx.restore();
   }
+  if (look.finish === 'cast') bars(ctx, x, y, seed);
 }
 
 /** A gun or mortar on its wall. `raise` 0-1: folded down to fully awake. `kick` 0-1: recoil. */
@@ -624,7 +703,7 @@ export function drawObject(ctx: Ctx, x: number, y: number, w: number, h: number,
     case 'bed': {
       const upright = h >= w;
       shadow(ctx, x + p, y + p, w - 2 * p, h - 2 * p);
-      block(ctx, x + p, y + p, w - 2 * p, h - 2 * p, look.dark, '#b98a5c', '#54381f');
+      block(ctx, x + p, y + p, w - 2 * p, h - 2 * p, look.dark, '#918f8b', '#3d3d3c');
       ctx.fillStyle = look.light;
       if (upright) round(ctx, x + 0.18, y + 0.16, 0.64, 0.42, 0.12);
       else round(ctx, x + 0.16, y + 0.18, 0.42, 0.64, 0.12);
@@ -797,8 +876,19 @@ function drawDevice(ctx: Ctx, x: number, y: number, w: number, h: number, look: 
   }
 }
 
-/** A bed of earth. `grown` 0-1 = how far the crop is, -1 = not sown yet. Ripe caps have a bright rim. */
-export function drawCrop(ctx: Ctx, x: number, y: number, seed: number, grown: number, item: ItemLook): void {
+/** A bed of earth. `grown` 0-1 = how far the crop is, -1 = not sown yet. Ripe caps have a bright rim. `lamp` = the light over it is on or off; null = it needs none. */
+export function drawCrop(ctx: Ctx, x: number, y: number, seed: number, grown: number, item: ItemLook, lamp: boolean | null = null): void {
+  bedOf(ctx, x, y, seed, grown, item);
+  if (lamp === null) return;
+  if (lamp) {
+    ctx.fillStyle = 'rgba(255, 120, 220, 0.16)';
+    ctx.fillRect(x + 0.05, y + 0.05, 0.9, 0.9);
+  }
+  ctx.fillStyle = lamp ? '#ffb3ec' : '#15181c';
+  ctx.fillRect(x + 0.1, y + 0.03, 0.8, 0.09);
+}
+
+function bedOf(ctx: Ctx, x: number, y: number, seed: number, grown: number, item: ItemLook): void {
   ctx.fillStyle = '#2b2119';
   round(ctx, x + 0.05, y + 0.05, 0.9, 0.9, 0.1);
   ctx.fill();
@@ -825,6 +915,16 @@ export function drawCrop(ctx: Ctx, x: number, y: number, seed: number, grown: nu
   }
 }
 
+/** A short canister with a lighter cap, standing, its middle at x, y; `size` = its height in tiles. */
+function drawCanister(ctx: Ctx, x: number, y: number, look: ItemLook, size: number): void {
+  const w = size * 0.7;
+  block(ctx, x - w / 2, y - size * 0.25, w, size * 0.75, look.face, look.light, look.dark, size * 0.1);
+  ctx.fillStyle = look.dark;
+  ctx.fillRect(x - w * 0.3, y - size * 0.5, w * 0.6, size * 0.27);
+  ctx.fillStyle = look.light;
+  ctx.fillRect(x - w * 0.22, y - size * 0.46, w * 0.44, size * 0.2);
+}
+
 /** A few lumps or bars of one item. `amount` 0-1 = how large the heap is. */
 export function drawGoods(ctx: Ctx, x: number, y: number, item: string, amount: number, seed: number): void {
   const thing = lookOf(item);
@@ -840,6 +940,10 @@ export function drawGoods(ctx: Ctx, x: number, y: number, item: string, amount: 
   const look = itemLook(item);
   const rand = scatter(seed * 17 + 5);
   const count = 1 + Math.round(5 * amount);
+  if (look.canister) {
+    for (let i = 0; i < count; i++) drawCanister(ctx, x - 0.18 + 0.18 * (i % 3) + (rand() - 0.5) * 0.04, y - 0.1 + 0.2 * Math.floor(i / 3), look, 0.24);
+    return;
+  }
   for (let i = 0; i < count; i++) {
     const r = 0.1 + 0.05 * rand();
     const a = rand() * TAU;
@@ -1243,14 +1347,19 @@ export function eyesOf(id: number, x: number, y: number, angle: number, size: nu
 export function drawIcon(canvas: HTMLCanvasElement, def: string, w: number, h: number): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const long = Math.max(w, h);
   const look = lookOf(def);
+  // What hangs on the hull takes no tile of its own.
+  if (look.shape === 'derrick') w = h = 1;
+  const long = Math.max(w, h);
   ctx.setTransform(canvas.width / (long + 0.2), 0, 0, canvas.height / (long + 0.2), 0, 0);
   ctx.clearRect(0, 0, long + 0.2, long + 0.2);
   ctx.translate(0.1 + (long - w) / 2, 0.1 + (long - h) / 2);
-  if (look.shape === 'wall') drawWall(ctx, 0, 0, look, 1, 0);
+  // An item that a research opens is pictured as itself.
+  if (itemLook(def).canister) drawCanister(ctx, 0.5, 0.5, itemLook(def), 0.9);
+  else if (look.shape === 'wall') drawWall(ctx, 0, 0, look, 1, 0);
   else if (look.shape === 'door') drawDoor(ctx, 0, 0, look, 1, 0, false, false, false);
   else if (look.shape === 'gun' || look.shape === 'tube' || look.shape === 'jet') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
+  else if (look.shape === 'derrick') drawDerrick(ctx, 0, 0, [1, 0], 1, 0.5, look);
   else if (look.shape === 'crop') drawCrop(ctx, 0, 0, 3, 1, itemLook(def));
   else drawObject(ctx, 0, 0, w, h, look, { filled: ['ore', 'stone', 'steel', 'shale'], tray: 0.6, level: 0.7, item: 'steel' });
 }

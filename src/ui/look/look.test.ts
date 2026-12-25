@@ -18,7 +18,7 @@ import { LAMPS, tierAt } from './tiers';
 import { follow, Show, wakes, waveFront } from '../show';
 import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
-import { APART, gunKit, handdrill } from './kit/things';
+import { APART, gunKit, handdrill, HEARTS, type HeartLook } from './kit/things';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
 import { combatRack, modelDims, otter as otterModel, RigSet, type Rig, type Words } from './models';
 import { boxBefore } from './world';
@@ -28,7 +28,7 @@ const cfg = START_CONFIGS.lastDay.battle;
 describe('the kit', () => {
   // What the rules do not know yet, and the rig, which takes no tile.
   const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])), rig: { w: 4, h: 2 } };
-  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ['piece flame', gunKit('flame')], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
+  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ...HEARTS.map((x, i): [string, KitModule] => [`heart of tier ${i + 1}`, x.kit]), ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ['piece flame', gunKit('flame')], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
 
   it('has a model for everything the game can put on the map', () => {
     const ids = [...Object.keys(cfg.structures), ...Object.keys(cfg.objects), ...Object.keys(cfg.monsters), ...Object.keys(cfg.terrain)];
@@ -66,17 +66,43 @@ describe('the kit', () => {
 
   it.each(all)('%s keeps to its tiles and to the height the mouse goes by', (id, kit) => {
     const complain = vi.spyOn(console, 'error');
-    const { w, h } = kit.wide ? { w: 2, h: 1 } : (sizes[id] ?? { w: 1, h: 1 });
+    const { w, h } = kit.wide ? { w: 2, h: 1 } : (sizes[HEARTS.some((x) => x.kit === kit) ? 'heart' : id] ?? { w: 1, h: 1 });
     const variants = 'variants' in kit ? (kit.variants ?? 1) : 1;
     for (let variant = 0; variant < variants; variant++) for (const stage of [0, 1, 2, 3, 4, 5]) {
       const box = measure(kit, { w, h, stage, variant }, restState());
-      // A little more for a barrel and doors that hang in their hinges.
-      expect(Math.max(-box.min.x, box.max.x), 'x').toBeLessThan(w / 2 + 0.42);
-      expect(Math.max(-box.min.z, box.max.z), 'z').toBeLessThan(h / 2 + 0.42);
+      // A little more for a barrel and doors that hang in their hinges; the stained earth round a great lode runs out further.
+      const more = id === cfg.land.lodes.def ? 0.75 : 0.42;
+      expect(Math.max(-box.min.x, box.max.x), 'x').toBeLessThan(w / 2 + more);
+      expect(Math.max(-box.min.z, box.max.z), 'z').toBeLessThan(h / 2 + more);
       if (stage < 5) expect(Math.abs(box.max.y - kit.height), `height ${box.max.y}`).toBeLessThan(0.16);
     }
     expect(complain.mock.calls).toEqual([]);
     complain.mockRestore();
+  });
+
+  it('the generator keeps to its tiles while its next tier is fitted, and loses and gains parts as the work goes on', () => {
+    const [first, second] = HEARTS as [HeartLook, HeartLook];
+    const own = { w: 3, h: 3, stage: 0, variant: 0 };
+    /** How many of its parts are to be seen. */
+    const seen = (kit: KitThing, fitted: number): number => {
+      const rig = kit.model.build({ cap: 1 }) as Rig;
+      const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim: 0 };
+      kit.say({ ...restState(), fitted }, words, own);
+      kit.model.pose(rig, words, 0);
+      return rig.bones.filter((_, i) => rig.mat[i * 12] !== 0 || rig.mat[i * 12 + 2] !== 0).length;
+    };
+    const parts = second.parts as KitThing;
+    const shares = [0, 0.1, 0.3, 0.5, 0.7, 1];
+    for (const fitted of shares.slice(1)) {
+      const box = measure(parts, own, { ...restState(), fitted });
+      expect(Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z)).toBeLessThan(1.5);
+      expect(box.max.y).toBeLessThan(parts.height + 0.6);
+    }
+    const lying = shares.map((x) => seen(parts, x));
+    expect(lying).toEqual([...lying].sort((a, b) => a - b));
+    expect(lying.at(-1)).toBeGreaterThan(lying[0] as number);
+    expect(seen(first.kit, 0)).toBe(seen(first.kit, -1));
+    expect(seen(first.kit, 1)).toBeLessThan(seen(first.kit, -1));
   });
 
   it('the level of a tank grows from one and the same end; turned, that end is the lower one', () => {
@@ -185,7 +211,7 @@ describe('the kit', () => {
 
   it('the shapes that were chosen keep to their triangles', () => {
     const most = {
-      wall: 300, door: 1000, turret: 2500, mortar: 3000, flame: 2500, shard: 1500, shelled: 1500, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, workbench: 4000, researchBench: 4000, smelter: 4000, refinery: 4000, fuelTank: 1500, pebbleBoard: 1500, lever: 1500, materialRack: 2000, freezerRack: 2200, rig: 5000, oreVein: 700, mushroom: 3500, potato: 3500, fiberwood: 3500,
+      wall: 300, door: 1000, turret: 2500, mortar: 3000, flame: 2500, shard: 1500, shelled: 1500, heart: 12000, gearRack: 6500, bed: 2500, hospital: 3500, stove: 4000, workbench: 4000, researchBench: 4000, smelter: 4000, refinery: 4000, fuelTank: 1500, pebbleBoard: 1500, lever: 1500, materialRack: 2000, freezerRack: 2200, rig: 5000, oreVein: 700, richVein: 1500, mushroom: 3500, potato: 3500, fiberwood: 3500,
     };
     for (const [id, limit] of Object.entries(most)) {
       expect(Object.keys(KIT)).toContain(id);
@@ -193,6 +219,8 @@ describe('the kit', () => {
       const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
       for (const rig of rigs) expect((rig.geometry.index?.count ?? 0) / 3, rig.name).toBeLessThanOrEqual(limit);
     }
+    // Every tier of the generator, and what lies in it while it is fitted, by the limit of the first.
+    for (const kit of HEARTS.flatMap((x) => [x.kit, ...(x.parts ? [x.parts] : [])])) expect(((kit.model.build() as Rig).geometry.index?.count ?? 0) / 3).toBeLessThanOrEqual(most.heart);
   });
 
   it.each(['x', 'y', 'z'])('a cylinder along %s is not inside out', async (axis) => {
@@ -228,6 +256,21 @@ describe('the kit', () => {
         const from = { x: (tile % board.d.width) + 0.5, y: Math.floor(tile / board.d.width) + 0.5 };
         expect(Math.hypot(from.x - at.x, from.y - at.y), `${turned} ${spot}`).toBeLessThan(1.05);
       });
+    }
+  });
+
+  it('a great lode lies low, loses its blocks as it is dug, and leaves a trench', () => {
+    const kit = kitOf(cfg.land.lodes.def) as KitThing;
+    const on = { left: true, right: true, front: false, back: true };
+    const boxOf = (amount: number, seed: number): THREE.Box3 => measure(kit, { w: 1, h: 1, stage: 0, variant: 0 }, { ...restState(), seed, amount, joins: on });
+    for (let i = 0; i < 12; i++) {
+      const [whole, half, none] = [1, 0.5, 0].map((amount) => boxOf(amount, i / 12)) as [THREE.Box3, THREE.Box3, THREE.Box3];
+      // The machine drives over it; its feet are higher.
+      expect(whole.max.y).toBeLessThan(0.45);
+      expect(whole.max.y).toBeGreaterThan(0.12);
+      expect(half.max.y).toBeLessThanOrEqual(whole.max.y + 1e-6);
+      expect(none.max.y).toBeLessThan(0.12);
+      expect(none.max.x - none.min.x).toBeGreaterThan(0.9); // still there
     }
   });
 

@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
 import { SUN_DIR } from '../tiers';
 import { bakeOnce, HEIGHT, RELIEF_SPAN, VS } from './relief';
-import { ROCK_PARS } from './rock';
+import { ROCK_PARS, SLABS_LEAN } from './rock';
 
 /** Rock units one copy of its picture covers, and the most of the shared flashes that light a surface. [Claude, for testing] */
 const ROCK_SPAN = 8;
@@ -111,6 +111,12 @@ if ( vNmMat.x > 0.97 ) {
     diffuseColor.rgb *= 0.75 + 0.5 * rk.a;
   #endif
 }
+#if NM_ROCK == 1
+else if ( vNmMat.x > 0.825 && vNmMat.x < 0.845 && nmN.y > 0.6 ) {
+  float rkAt = vNmMat.x > 0.835 ? vRock.z : vRock.x, rkW = max( length( dFdx( vRock.xz ) ), length( dFdy( vRock.xz ) ) );
+  diffuseColor.rgb *= rkSlabs( rkAt, rkW, 0.0 );
+}
+#endif
 #endif
 `;
 
@@ -161,7 +167,7 @@ for ( int i = 0; i < MAX_CONES; i ++ ) {
     float nmShare = uKeepMine.x * mix( uKeepCol.a, 1.0, smoothstep( 0.12, 0.6, vNmW.y ) );
     nmShare = max( nmShare, uKeepMine.y * smoothstep( 0.02, 0.16, vNmW.y ) * ( 1.0 - smoothstep( 0.6, 0.9, vNmW.y ) ) );
     vec3 nmKeep = uKeepCol.rgb * ( nmShare * nmAboard() );
-    nmSky += nmKeep * 0.3;
+    nmSky += nmKeep * 0.3 + uKeepCol.rgb * ( uKeepMine.z * nmAboard() * ( 1.0 - smoothstep( 0.3, 0.8, nmN.y ) ) );
     NM_ADD( uKeepDir, nmKeep )
   }
   // no picture of the surroundings to mirror: metal mirrors the plain ambient light, so that it never dies black
@@ -224,6 +230,7 @@ uniform vec4 uBurst;
 uniform vec3 uBurstCol;
 ${p.relief ? 'uniform sampler2D uRelief; uniform vec4 uReliefK;' : ''}
 ${p.rock ? 'uniform sampler2D uRock; varying vec3 vRock;' : ''}
+${p.rock ? SLABS_LEAN : ''}
 void main() {
   vec4 diffuseColor = vec4( diffuse, opacity );
   #include <color_fragment>

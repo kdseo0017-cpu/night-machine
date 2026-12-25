@@ -16,8 +16,8 @@ import { materials } from './goods';
 import { jobWaits, openRepairs } from './jobs';
 import { jobTiles } from './placement';
 import { pushMultiplier } from './monsters';
-import { givePower, readPower, type PowerClaim } from './power';
-import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putObject, stageRaid, supplies, type Bench, fell, BARE } from './testHelpers';
+import { givePower, readPower, turretDraw, type PowerClaim } from './power';
+import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putBuilding, putObject, stageRaid, supplies, type Bench, fell, BARE, fromSide, giving } from './testHelpers';
 import type { Monster } from './types';
 
 const B = battleConfig.battle;
@@ -291,7 +291,7 @@ describe('turrets and power', () => {
   const share = B.power.standbyShare;
   const UNIT = B.weapons.turret!.draw;
   /** Generator output that lets `n` of `all` basic turrets fire. */
-  const outputFor = (n: number, all: number): Partial<BattleConfig> => ({ ...BARE, power: { ...B.power, output: UNIT * (all * share + n * (1 - share)) } });
+  const outputFor = (n: number, all: number): Partial<BattleConfig> => ({ ...BARE, growth: giving(UNIT * (all * share + n * (1 - share))) });
   /** Monsters that stand still and do not die. */
   const targets = (t: Bench, spots: [number, number][]): Monster[] => {
     const list = stageRaid(t, spots, 1e9);
@@ -308,7 +308,7 @@ describe('turrets and power', () => {
   it('every working turret draws its standby share; a wrecked one draws nothing', () => {
     const t = bench();
     const start = CORNERS.turrets.reduce((sum, m) => sum + B.weapons[m.def]!.draw, 0);
-    expect(readPower(t.world.state, t.config)).toMatchObject({ output: B.power.output, standby: start * share });
+    expect(readPower(t.world.state, t.config)).toMatchObject({ output: B.growth.tiers[0]!.output, standby: start * share });
     const mortar = put(t, 'mortar', 2, 0);
     expect(readPower(t.world.state, t.config).standby).toBeCloseTo((start + B.weapons.mortar!.draw) * share, 9);
     const now = readPower(t.world.state, t.config);
@@ -317,11 +317,12 @@ describe('turrets and power', () => {
     expect(readPower(t.world.state, t.config).standby).toBeCloseTo(start * share, 9);
   });
 
-  it('power goes down the line: held ones first, then the nearest to the walls, then by tile; what does not fit is skipped', () => {
-    const claim = (tile: number, firing: number, away: number, held = false): PowerClaim => ({ tile, firing, away, held });
+  it('power goes down the line: held ones first, then the nearest to the walls, then the most damage for its power, then by tile; what does not fit is skipped', () => {
+    const claim = (tile: number, firing: number, away: number, held = false, worth = 1): PowerClaim => ({ tile, firing, away, held, worth });
     const given = (spare: number, ...claims: PowerClaim[]): number[] => [...givePower(spare, claims)];
     expect(given(2, claim(1, 1, 9), claim(2, 1, 4), claim(3, 1, 1))).toEqual([3, 2]);
     expect(given(1, claim(7, 1, 4), claim(5, 1, 4))).toEqual([5]);
+    expect(given(1, claim(5, 1, 4), claim(7, 1, 4, false, 2), claim(9, 1, 5, false, 3))).toEqual([7]);
     expect(given(2, claim(1, 1, 25, true), claim(2, 1, 0), claim(3, 1, 1))).toEqual([1, 2]);
     expect(given(2, claim(1, 1, 1), claim(2, 2, 2), claim(3, 1, 3))).toEqual([1, 3]);
     expect(given(0, claim(1, 1, 0))).toEqual([]);
@@ -347,7 +348,7 @@ describe('turrets and power', () => {
   });
 
   it('standby alone above the output leaves nothing to fire with', () => {
-    const t = bench(1, { power: { ...B.power, output: 3 * share * UNIT } });
+    const t = bench(1, { growth: giving(3 * share * UNIT) });
     targets(t, [[4, -4]]);
     t.step({ type: 'lever.set', down: true });
     expect(eventsOf(t.run(t.seconds(5)), 'shot')).toEqual([]);
@@ -409,6 +410,37 @@ describe('turrets and power', () => {
     expect(far!.hp).toBeGreaterThan(0);
   });
 
+  it('those next to a monster at the wall come before a mortar far off, whose shell comes down on the wall [found by the director 2026-12-25]', () => {
+    const turrets = [['turret', 0, 0], ['turret', 0, 4], ['turret', 0, 8], ['turret', 5, 0], ['turret', 3, 8], ['turret', 8, 4], ['turret', 8, 8], ['flame', 8, 0], ['mortar', 2, 0], ['mortar', 2, 8]].map(([def, x, y]) => ({ def, x, y }) as (typeof CORNERS.turrets)[number]);
+    const t = bench(1, { ...BARE, start: { ...CORNERS, turrets } });
+    targets(t, [[9, 1], [9, 5]]);
+    // Not enough for all of them, whatever the numbers are.
+    const { firing } = turretDraw(t.config, 'turret');
+    const flame = turretDraw(t.config, 'flame').firing;
+    t.config.battle.growth = giving(readPower(t.world.state, t.config).standby + flame + 2 * firing + turretDraw(t.config, 'mortar').firing);
+    const [first] = eventsOf(t.step({ type: 'lever.set', down: true }), 'turrets.power');
+    const defOf = (tile: number): string => t.world.state.map.mount[String(tile)]!.def;
+    const mortars = first!.turrets.filter((x) => defOf(x.tile) === 'mortar');
+    // The same two at the same distance for all of them.
+    expect(new Set(first!.turrets.map((x) => x.away))).toEqual(new Set([1]));
+    const on = first!.turrets.filter((x) => x.power === 'fresh').map((x) => defOf(x.tile));
+    expect(on.slice(0, 3).sort()).toEqual(['flame', 'turret', 'turret']);
+    // Two monsters are not worth a shell: every other turret with a target comes before the mortars.
+    expect(first!.turrets.slice(-2)).toEqual(mortars);
+  });
+
+  it('a flame comes before a basic turret while a shell is cold, and after it once the shell is soft', () => {
+    const turrets = [{ def: 'turret', x: 0, y: 0 }, { def: 'flame', x: 8, y: 0 }];
+    const order = (heat: number): string[] => {
+      const t = bench(1, { ...BARE, start: { ...CORNERS, turrets } });
+      const [m] = stageRaid(t, [[4, -1]], undefined, 'shelled');
+      Object.assign(m!, { wake: 1e9, heat });
+      const [first] = eventsOf(t.step({ type: 'lever.set', down: true }), 'turrets.power');
+      return first!.turrets.sort((p, q) => q.worth - p.worth).map((x) => t.world.state.map.mount[String(x.tile)]!.def);
+    };
+    expect([order(0), order(B.heat.most)]).toEqual([['flame', 'turret'], ['turret', 'flame']]);
+  });
+
   it('raising the lever switches every turret off and clears its aim', () => {
     const t = bench();
     targets(t, [[4, -4]]);
@@ -423,7 +455,7 @@ describe('turrets and power', () => {
     targets(t, [[4, -4]]);
     t.step({ type: 'lever.set', down: true });
     const [a, b] = [t.at(0, 0), t.at(8, 0)];
-    expect(checkPower([{ type: 'turrets.power', tick: 0, turrets: [{ tile: a, away: 16, power: 'off' }, { tile: b, away: 25, power: 'fresh' }] }], t.world, t.config)).toHaveLength(1);
+    expect(checkPower([{ type: 'turrets.power', tick: 0, turrets: [{ tile: a, away: 16, worth: 1, power: 'off' }, { tile: b, away: 25, worth: 2, power: 'fresh' }] }], t.world, t.config)).toHaveLength(1);
     for (const aim of Object.values(t.b.aiming)) aim.onSince = 0;
     expect(checkBattle(t.world, t.config).join()).toContain('turrets get');
   });
@@ -596,11 +628,12 @@ describe('work between raids', () => {
     supplies(t);
     const place = (def: string, x: number, y: number): string | null => t.reason({ type: 'build.place', def, tile: t.at(x, y), turned: false });
     expect(place('turret', 1, 1)).toBe('noMountBase'); // turrets stand on walls only
-    expect(place('mortar', 0, 0)).toBe('occupied');
+    expect(place('turret', 0, 0)).toBe('unchanged'); // it stands there
     expect(place('wall', 3, 3)).toBe('occupied'); // the heart
     expect(place('wall', -1, 0)).toBe('notDeck');
     expect(place('firingStep', 5, 6)).toBe('noOuterWall');
-    expect(place('rig', 1, 1)).toBe('notBuildable');
+    expect(place('heart', 1, 1)).toBe('notBuildable');
+    expect(place('rig', 1, 1)).toBe('noOuterSide'); // it hangs on the hull
     expect(place('nothing', 1, 1)).toBe('unknownDef');
     expect(place('toString', 1, 1)).toBe('unknownDef');
     expect(t.reason({ type: 'demolish.order', tile: t.at(4, 0) })).toBe('outerWall');
@@ -677,7 +710,7 @@ describe('work between raids', () => {
       expect(plans.length).toBe(5);
       rub(t, t.b.jobs.map((j) => j.id));
       expect(t.b.jobs).toEqual([]);
-      putObject(t, 'materialRack', 2, 6);
+      putBuilding(t, 'wall', 2, 6);
       t.step({ type: 'order.undo' });
       expect(plansOf(t)).toEqual(plans.filter((x) => !x.startsWith(`build,base,${wall},`)));
     });
@@ -784,9 +817,7 @@ describe('work between raids', () => {
       expect(t.b.jobs.map((j) => [j.layer, j.def])).toEqual([['mount', 'turret']]);
     });
 
-    it('what stands is in the way as before, and a way is not sealed by it', () => {
-      const t = base();
-      expect(t.reason(place('wall', t.b.objects.find((o) => o.def === 'materialRack')!.tile))).toBe('occupied');
+    it('a way is not sealed by it', () => {
       const u = bench();
       supplies(u);
       u.step(place('wall', u.at(1, 2)), place('door', u.at(2, 1)));
@@ -832,8 +863,7 @@ describe('otters', () => {
     disarm(t);
     stageRaid(t, [[4, -40]], 1e6);
     t.b.monsters[0]!.wake = 1e9;
-    t.b.raid!.dirX = 0;
-    t.b.raid!.dirY = -1000;
+    fromSide(t, 0, -1000);
     t.step({ type: 'lever.set', down: true });
     t.run(t.seconds(16));
     const steps = t.b.objects.filter((o) => t.config.battle.objects[o.def]!.firingStep).map((o) => o.tile);
@@ -996,7 +1026,7 @@ describe('nobody waits for good', () => {
     for (const x of [1, 7]) t.step({ type: 'build.place', def: 'door', tile: t.at(x, 3), turned: false });
     t.until(() => t.b.jobs.length === 0, t.seconds(60));
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
-    Object.assign(t.b.raid!, { dirX: 0, dirY: -1000 });
+    fromSide(t, 0, -1000);
     t.step({ type: 'lever.set', down: true });
     t.run(t.seconds(16));
     t.step(...[1, 7].map((x) => ({ type: 'door.lock' as const, tile: t.at(x, 3), locked: true })));

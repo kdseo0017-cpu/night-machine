@@ -91,6 +91,20 @@ describe('a crowd closes up', () => {
     expect(standing).toBeLessThan(pushers().length);
   });
 
+  it('one on its way to a wall that falls finishes its step, and nobody jumps back', () => {
+    const { t, place, row, pushers } = crowded();
+    kill(t, pushers().filter((m) => row(m) === 1));
+    const going = (): Monster[] => t.b.monsters.filter((m) => m.cost > 0 && m.progress > 0);
+    t.until(() => going().some((m) => m.role === 'toCrowd'), t.seconds(closeUpSeconds + 0.2));
+    const before = going().map((m) => [m.id, m.x, m.y, m.toX, m.toY, m.cost, m.progress]);
+    // Without a tick, as in a pause.
+    t.sim.order(t.world, [{ type: 'debug.wreck', tile: place.wall }]);
+    expect(t.b.places).not.toContain(place);
+    expect(going().map((m) => [m.id, m.x, m.y, m.toX, m.toY, m.cost, m.progress])).toEqual(before);
+    t.run(t.seconds(HOLE_SECONDS));
+    expect(t.b.monsters.some((m) => m.inside)).toBe(true);
+  });
+
   it('whoever pushes behind a free place at the wall steps up to it, though it pushes at another wall', () => {
     const { t, place } = crowded();
     const { width } = t.world.state.map;

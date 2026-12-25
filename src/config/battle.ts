@@ -10,7 +10,11 @@
  */
 
 import { dayNumbers, type Column, type DayConfig } from './day';
+import { growthNumbers, type GrowthConfig } from './growth';
 import { projects, type ProjectDef } from './research';
+import { shock, type ShockConfig } from './shock';
+import { walls, wallStructures, type WallsConfig } from './walls';
+import { skillNumbers, type SkillsConfig } from './skills';
 
 /** Amounts of goods by item id. Only what is there: no zero entries in the state. */
 export type Goods = Record<string, number>;
@@ -35,6 +39,10 @@ export interface ItemDef {
 export interface RecipeDef {
   takes: Goods;
   seconds: number;
+  /** The research project that opens it; absent = none of its own (a `piece` has that of its building). */
+  needs?: string;
+  /** It is only begun in a room of this use; anywhere if left out. */
+  room?: string;
 }
 
 /** A device that makes goods, or at which otters do research. */
@@ -88,6 +96,11 @@ export interface StructureDef {
   buildSeconds: number;
   /** The research project that opens it; '' = it can be built from the start. */
   needs: string;
+  /**
+   * Share of each kind of goods that taking it down gives back while it is intact; `work.demolishRefund` for a kind not
+   * named here. Of a wreck comes `work.rubbleRefund`, and never more than this.
+   */
+  back?: Record<string, number>;
 }
 
 /** A gun. Turret kinds are keyed by their building id; the otters' gun by `BattleConfig.otter.weapon`. */
@@ -132,6 +145,8 @@ export interface DeckObjectDef {
   /** The player may build and demolish it. */
   buildable: boolean;
   cost: Goods;
+  /** What it costs while the machine has none of its kind; absent = the same. */
+  firstCost?: Goods;
   buildSeconds: number;
   /** The research project that opens it; '' = it can be built from the start. */
   needs: string;
@@ -141,6 +156,8 @@ export interface DeckObjectDef {
   gearRack: boolean;
   /** Otters sleep here, and wounded ones are brought here after a raid. */
   bed: boolean;
+  /** A bed for patients alone: they recover this much faster in it. 0 = an ordinary bed. */
+  patientPace: number;
   /** Goods it holds as a storage rack; 0 = it is no rack. */
   rackVolume: number;
   /** Fuel it holds as a tank, in volume; 0 = it is no tank. */
@@ -182,6 +199,43 @@ export interface ScatterDef {
   chance: number;
   minTiles: number;
   maxTiles: number;
+}
+
+/** A field of shale: a bent row of round lobes, as long and about as broad as it says, with bays in its long sides (`fieldOfSquare`). Tiles. */
+export interface FieldDef {
+  square: number;
+  free: number;
+  long: { from: number; to: number };
+  half: { from: number; to: number };
+  lobes: number;
+  /** Half the breadth times this is the radius of a lobe. */
+  round: { from: number; to: number };
+  /** How far the ends may lie off the line, to one side or to both. */
+  bend: number;
+  bays: { from: number; to: number };
+  /** Radius of a bay, and how deep it bites. */
+  bay: { from: number; to: number };
+  bite: { from: number; to: number };
+}
+
+/** A great lode: a bent band of joined tiles with a side arm (`lodeOfSquare`). */
+export interface LodeDef {
+  /** Id of a `BattleConfig.terrain` record. */
+  def: string;
+  square: number;
+  free: number;
+  minTiles: number;
+  maxTiles: number;
+  /** It begins at least this far from the edges of its square, so that it never leaves it. */
+  margin: number;
+  /** Share of the tiles that lie in the main band; the rest are the side arm. */
+  main: number;
+  /** Chances for each step along it: to turn the way it bends, to turn the other way, and to be a tile wider. */
+  bends: number;
+  strays: number;
+  wider: number;
+  /** So many places are tried in a square before it stays without one. */
+  tries: number;
 }
 
 export interface MonsterDef {
@@ -245,6 +299,10 @@ export interface BattleConfig {
   start: StartDef;
   /** Build 2: needs, mood, food, the work table, rooms, the second module. */
   day: DayConfig;
+  /** Build 3: what the otters can do well, and what they learn. */
+  skills: SkillsConfig;
+  /** Build 3: the tiers of the generator. */
+  growth: GrowthConfig;
   time: {
     /** Seconds of play in one game hour. */
     hourSeconds: number;
@@ -307,6 +365,9 @@ export interface BattleConfig {
     /** Power the engine takes, before everything else, while the machine moves. */
     engineDraw: number;
   };
+  /** The steps of walls and doors; their records in `structures` are worked out from it. */
+  walls: WallsConfig;
+  shock: ShockConfig;
   structures: Record<string, StructureDef>;
   weapons: Record<string, WeaponDef>;
   objects: Record<string, DeckObjectDef>;
@@ -318,7 +379,9 @@ export interface BattleConfig {
     /** A kind with a chance of 1 is in every square, so that no stop is without it. */
     scatter: ScatterDef[];
     /** One field of shale in every square of ground, along or across, but none within `free` tiles of the first module at the start. */
-    fields: { square: number; free: number; long: { from: number; to: number }; half: { from: number; to: number } };
+    fields: FieldDef;
+    /** One great lode of ore in every square of ground, but none within `free` tiles of the machine at the start and none on a field of shale. */
+    lodes: LodeDef;
     /** Rocks and veins can be marked for digging up to this many tiles from the machine. */
     digTiles: number;
     /** Tiles around the farthest place to dig at that a way outside may still use. */
@@ -354,7 +417,7 @@ export interface BattleConfig {
     /** Hours after the dark era in which none starts. */
     quietHours: number;
     /** What the base signal gains a day, and the share of it that fades a day. */
-    signal: { outputPer: number; perModule: number; perOtter: number; fades: number; perMonster: number };
+    signal: { outputPer: number; perModule: number; perOtter: number; /** The whole gain is multiplied by this. */ pace: number; fades: number; perMonster: number };
     /** The hidden adjustment: factors after a raid held without a loss, and after one with an otter down or a turret lost. */
     adjust: { stronger: number; weaker: number; min: number; max: number };
     /** Chance adds or takes up to this share. */
@@ -387,8 +450,6 @@ export interface BattleConfig {
     zero: number;
   };
   power: {
-    /** Generator output in the unit of `WeaponDef.draw`. */
-    output: number;
     /** Share of its `draw` a turret takes all the time with the lever down; it needs the rest only to fire. */
     standbyShare: number;
     /** A turret that is switched on keeps its power at least this long while it has a target. */
@@ -445,6 +506,7 @@ const FURNITURE = {
   firingStep: false,
   gearRack: false,
   bed: false,
+  patientPace: 0,
   hp: 0,
   rackVolume: 0,
   tankVolume: 0,
@@ -508,7 +570,7 @@ export const beginning: StartDef = {
   fuel: 300, // [director]
   targets: {},
   research: [],
-  signal: 30, // [approved, for testing]
+  signal: 48, // [director 2026-12-25, for testing], with `raids.signal`
   firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
 
@@ -620,6 +682,8 @@ export const battleNumbers: BattleConfig = {
   deck: { size: 9 /* [director 2026-12-22] */, margin: 96 },
   start: beginning,
   day: dayNumbers,
+  skills: skillNumbers,
+  growth: growthNumbers,
   time: { hourSeconds: 30, hoursPerDay: 24, wake: 6, workFrom: 7, workTo: 19, bed: 22 }, // [approved, for testing]
   era: {
     on: true,
@@ -641,14 +705,17 @@ export const battleNumbers: BattleConfig = {
     stone: { volume: 1, fuel: 0, piece: false },
     steel: { volume: 1, fuel: 0, piece: false },
     component: { volume: 1, fuel: 0, piece: false },
+    charge: { volume: 1, fuel: 0, piece: false },
     // One fills a tile of floor, four a rack [Claude, for testing].
     turret: { volume: 25, fuel: 0, piece: true },
     mortar: { volume: 25, fuel: 0, piece: true },
     flame: { volume: 25, fuel: 0, piece: true },
+    luxuryMeal: { volume: 10, fuel: 0, piece: false },
     fineMeal: { volume: 10, fuel: 0, piece: false },
     simpleMeal: { volume: 10, fuel: 0, piece: false },
     preservedMeal: { volume: 5, fuel: 0, piece: false },
     mushroom: { volume: 4, fuel: 0, piece: false },
+    potato: { volume: 4, fuel: 0, piece: false },
   },
   goods: {
     floorVolume: 25, // [approved, for testing]
@@ -659,14 +726,14 @@ export const battleNumbers: BattleConfig = {
   research: projects,
   fuel: { item: 'shale', capacity: 300, perHour: 10, perModule: 5 /* for each one beyond those of the start [director] */, refillBelow: 0.5, urgentHours: 5 }, // [approved, for testing]
   travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */, engineDraw: 300 /* [approved, for testing] */ },
+  walls,
+  shock,
   structures: {
-    // Quick enough to close the machine on the first day, and slow enough that tearing a wall down and building it anew is never quicker than repairing it [director].
-    wall: { hp: 500, cost: { stone: 15 }, buildSeconds: 10, needs: '' }, // price [director 2026-12-24, for testing]; hp [test] (lab REF4: 300)
-    door: { hp: 500, cost: { stone: 15, steel: 5 }, buildSeconds: 10, needs: '' }, // as strong as a wall [director]; price [director 2026-12-24, for testing]
+    ...wallStructures,
     // Made at a workbench and only mounted here [director 2026-12-24]; what they are made of stands there.
     turret: { hp: 0, cost: { turret: 1 }, buildSeconds: 4, needs: '' },
     mortar: { hp: 0, cost: { mortar: 1 }, buildSeconds: 6, needs: 'mortar' },
-    flame: { hp: 0, cost: { flame: 1 }, buildSeconds: 4, needs: 'refinery' }, // no research of its own [Claude, for testing]
+    flame: { hp: 0, cost: { flame: 1 }, buildSeconds: 4, needs: 'refinery' }, // no research of its own [director 2026-12-25]
   },
   weapons: {
     // Lab BASIC3 [test].
@@ -675,8 +742,8 @@ export const battleNumbers: BattleConfig = {
     mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
     // Lab OTTER_GUN [test].
     otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
-    // Range and power [director, for testing]; heat and cone [Claude, for testing]: with `heat.cooling` one flame brings anything to 1000 degrees in the end.
-    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 900, coneCosSquared: 0.75 /* 30 degrees */, range: 4, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
+    // Range and power [director 2026-12-25, for testing]; heat and cone [Claude, for testing]: with `heat.cooling` one flame brings anything to 1000 degrees in the end.
+    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, heat: 900, coneCosSquared: 0.75 /* 30 degrees */, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
   },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
@@ -686,6 +753,8 @@ export const battleNumbers: BattleConfig = {
     gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildable: true, cost: { steel: 25 }, buildSeconds: 6, gearRack: true, needed: true },
     // Price [director 2026-12-25; amount for testing].
     bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { stone: 20 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
+    // Pace [director 2026-12-25, for testing], in the proportions planned for wounds; price and time [Claude, for testing].
+    hospital: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 20, component: 2 }, buildSeconds: 20, needs: 'hospitalBed', bed: true, patientPace: 1.25, roomTag: 'hospital' },
     // Anyone walks over it. Price and volume [approved, for testing].
     materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 6, rackVolume: 100 }, // price [director 2026-12-25; amount for testing]
     // Price [director]; draw [director, for testing].
@@ -706,15 +775,15 @@ export const battleNumbers: BattleConfig = {
         column: 'cooking',
         keepsHalf: true,
         draw: 50, // [director, for testing]
-        makes: ['fineMeal', 'simpleMeal'], // looked at in this order
+        makes: ['luxuryMeal', 'fineMeal', 'simpleMeal'], // looked at in this order
         picks: true,
         dishes: true,
         researches: false,
         perHour: 0,
         pace: {},
-        recipes: { fineMeal: { takes: { mushroom: 2 }, seconds: 18 }, simpleMeal: { takes: { mushroom: 1 }, seconds: 12 } }, // [director]
+        recipes: { luxuryMeal: { takes: { mushroom: 2, potato: 1 }, seconds: 24, room: 'kitchen' }, fineMeal: { takes: { mushroom: 2 }, seconds: 18 }, simpleMeal: { takes: { mushroom: 1 }, seconds: 12 } }, // [director]
         takes: { item: 'mushroom', per: 1, room: 18 }, // as much as an otter carries: for several dishes in one go [director 2026-12-24]
-        parts: {},
+        parts: { potato: 9 }, // for as many dishes as the mushrooms are enough [Claude, for testing]
         outVolume: 0, // the dish falls at the cook's feet
         fieldPace: 1,
       },
@@ -722,16 +791,20 @@ export const battleNumbers: BattleConfig = {
     pebbleBoard: { ...FURNITURE, w: 1, h: 1, buildable: true, cost: { stone: 10 }, buildSeconds: 4, players: 2 }, // [director]; its time [Claude, for testing]
     // Only for goods that burn; no pipes, no power [director 2026-12-24]. Price and volume [director, for testing]; the time [Claude, for testing].
     fuelTank: { ...FURNITURE, w: 2, h: 1, buildable: true, cost: { steel: 20 }, buildSeconds: 10, tankVolume: 240 },
-    // The derrick outside the hull [director]: place, both paces and its own store (`outVolume`) [ops, for testing].
+    // The derrick outside the hull, one for each module [director]: its price, both paces and what a field gives [director, for testing], its own store (`outVolume`) [ops, for testing]; its time, and the first one's price [Claude, for testing].
     rig: {
       ...FURNITURE,
       w: 0,
       h: 0,
       blocksMove: false,
       movable: false,
+      buildable: true,
+      cost: { stone: 80, steel: 60, component: 6 },
+      firstCost: { stone: 80, steel: 60 },
+      buildSeconds: 30,
       needed: true,
       onHull: true,
-      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], picks: false, dishes: false, researches: false, perHour: 2 /* [ops, for testing] */, pace: {}, takes: null, parts: {}, outVolume: 75, fieldPace: 3 /* [director] */ }, // draw [approved, for testing]
+      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], picks: false, dishes: false, researches: false, perHour: 1, pace: {}, takes: null, parts: {}, outVolume: 75, fieldPace: 6 }, // draw [approved, for testing]
     },
     smelter: {
       ...FURNITURE,
@@ -760,7 +833,7 @@ export const battleNumbers: BattleConfig = {
         column: 'crafting',
         keepsHalf: true,
         draw: 50,
-        makes: ['turret', 'mortar', 'flame', 'component'],
+        makes: ['turret', 'mortar', 'flame', 'charge', 'component'],
         picks: true,
         dishes: false,
         researches: false,
@@ -770,7 +843,9 @@ export const battleNumbers: BattleConfig = {
         recipes: {
           turret: { takes: { steel: 40 }, seconds: 60 },
           mortar: { takes: { steel: 80, component: 6 }, seconds: 120 },
-          flame: { takes: { steel: 40, component: 2, chemfuel: 20 }, seconds: 90 }, // [Claude, for testing]
+          // Cheap, so that one stands beside every two basic turrets; as a building it needs the refinery's research [director 2026-12-25].
+          flame: { takes: { steel: 30, component: 1, chemfuel: 20 }, seconds: 90 },
+          charge: { takes: { chemfuel: 5 }, seconds: 30, needs: 'shockwave' }, // docs/design/raids-screen.md, 3.4 [for testing]
           component: { takes: { steel: 3 /* [director] */ }, seconds: 30 },
         },
         takes: { item: 'steel', per: 3, room: 80 },
@@ -823,6 +898,7 @@ export const battleNumbers: BattleConfig = {
   terrain: {
     tallRock: { blocksMove: true, blocksSight: true, item: 'stone', amount: 30, perHour: 60 },
     oreVein: { blocksMove: false, blocksSight: false, item: 'ore', amount: 40, perHour: 15 },
+    richVein: { blocksMove: false, blocksSight: false, item: 'ore', amount: 45, perHour: 25 }, // [ops for the director, for testing]
   },
   land: {
     clearance: 3, // [director]
@@ -831,7 +907,10 @@ export const battleNumbers: BattleConfig = {
       { def: 'tallRock', square: 22, chance: 1, minTiles: 2, maxTiles: 3 },
       { def: 'oreVein', square: 23, chance: 1, minTiles: 1, maxTiles: 2 },
     ],
-    fields: { square: 100, free: 10, long: { from: 25, to: 35 }, half: { from: 6, to: 9 } }, // one in 100 tiles, and how long [ops, for testing]; the rest [Claude, for testing]
+    fields: { square: 100, free: 10, long: { from: 25, to: 35 }, half: { from: 6, to: 9 }, // one in 100 tiles, and how long [ops, for testing]; the rest [Claude, for testing]
+      lobes: 5, round: { from: 0.93, to: 1.23 }, bend: 4, bays: { from: 2, to: 4 }, bay: { from: 2, to: 4 }, bite: { from: 2, to: 3.5 } },
+    // How many there are, how large, and how far from the start [ops for the director, for testing]; the rest [Claude, for testing].
+    lodes: { def: 'richVein', square: 110, free: 35, minTiles: 16, maxTiles: 24, margin: 16, main: 0.68, bends: 0.33, strays: 0.1, wider: 0.12, tries: 12 },
     digTiles: 30, // [ops, for testing]
     detourTiles: 4, // [Claude, for testing]
   },
@@ -844,7 +923,7 @@ export const battleNumbers: BattleConfig = {
   shell: { least: 0.1 }, // [director]
   heat: {
     softens: { from: 400, to: 800, by: 0.75 }, // [director, for testing]
-    burns: { from: 600, damage: 20, weapon: 'flame' }, // [Claude, for testing]
+    burns: { from: 600, damage: 3, weapon: 'flame' }, // little: a flame turret softens shells, the others kill [director 2026-12-25; the amount Claude, for testing]
     cooling: 0.9, // [Claude, for testing]
     most: 1000, // [Claude, for testing]
   },
@@ -854,7 +933,8 @@ export const battleNumbers: BattleConfig = {
     mix: { monster: 'shelled', fromRaid: 2, share: 0.125, room: 3 }, // [Claude, for testing]
     gapDays: { from: 3, to: 5 }, // four on average [director, on trial]; the spread [approved, for testing]
     quietHours: 12, // [approved, for testing]
-    signal: { outputPer: 25, perModule: 3, perOtter: 2, fades: 0.1, perMonster: 5 /* [ops, for testing]: 8 on paper, 3.5 was tuned with the bots */ }, // [approved, for testing]
+    // They meet the numbers of monsters the director chose [director 2026-12-25, for testing] to within one; growth.test.ts holds them.
+    signal: { outputPer: 25, perModule: 3, perOtter: 2, pace: 0.55, fades: 0.04, perMonster: 5 },
     adjust: { stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 }, // [approved, for testing]
     chance: 0.15, // [approved, for testing]
     idleSeconds: 6, // [approved, for testing]
@@ -864,7 +944,6 @@ export const battleNumbers: BattleConfig = {
   push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
-    output: 500, // [test]
     standbyShare: 0.1, // [director 2026-12-22]
     holdSeconds: 1.5, // [test]
     block: 'turret', // [director]

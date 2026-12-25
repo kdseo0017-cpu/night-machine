@@ -1,8 +1,8 @@
 /** How the game's things read in the words of the models: one entry per thing. */
 import * as THREE from 'three';
 import {
-  bed as bedModel, combatRack, door as doorModel, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, hospital as hospitalModel, lever as leverModel,
-  flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel,
+  bed as bedModel, combatRack, door as doorModel, ladder, stepDoors, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, heart2 as heart2Model, hospital as hospitalModel, lever as leverModel,
+  flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel, lode as lodeModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
@@ -38,6 +38,10 @@ export const door: KitThing = {
   },
 };
 
+/** The higher steps of the wall and their doors. The wall itself is laid by walls.ts; these single blocks are for the buttons. */
+export const [boundWall, concreteWall] = ladder.blocks.map((model): KitThing => ({ ...wall, model })) as [KitThing, KitThing];
+export const [boundDoor, concreteDoor] = stepDoors.slice(1).map((model): KitThing => ({ ...door, model })) as [KitThing, KitThing];
+
 const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   w.mode = s.off ? 'nopower' : 'on';
   w.wake = s.awake;
@@ -45,6 +49,7 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   w.shot = s.shots;
   w.heat = s.heat;
   w.slack = s.slack;
+  w.lit = s.busy;
   w.hurt = stage === 5 ? 'wreck' : 0;
   if (Number.isNaN(s.lamp)) delete w.beam;
   else w.beam = s.lamp;
@@ -118,11 +123,12 @@ export const gearRack: KitThing = {
   painted: true,
   say(s, w) {
     w.uses = s.boxes;
+    w.charges = s.charges;
   },
 };
 
 export const bed: KitThing = {
-  height: 0.5,
+  height: 0.42,
   model: bedModel,
   painted: true,
   say(s, w, { stage }) {
@@ -141,12 +147,10 @@ export const hospital: KitThing = {
   },
 };
 
-/** The four posts of the heart, for the shadows of its light; and its eye, so far from its middle, over which the air is warm. */
-export const PILLARS = { at: 1.2, half: 0.25 };
-export const HEART_EYE = heartModel.EYE_AT;
-export const heart: KitThing = {
-  height: 1.05,
-  model: heartModel,
+/** `off` = which of its parts have come off when so much of its next tier has been fitted. */
+const generator = (model: KitThing['model'], height: number, off?: (fitted: number) => readonly string[]): KitThing => ({
+  height,
+  model,
   painted: true,
   say(s, w) {
     w.fuel = s.fuel;
@@ -154,8 +158,29 @@ export const heart: KitThing = {
     w.burn = 0.7 + 0.3 * s.drive;
     // The model is as bright as it was drawn on a base where the heart gives three quarters of its light.
     w.light = 1.3 * s.share;
+    w.without = off?.(s.fitted);
   },
-};
+});
+/** The generator at one of its tiers: the four posts, for the shadows of its light, and its eye, so far from its middle, over which the air is warm. */
+export interface HeartLook {
+  kit: KitThing;
+  pillars: { at: number; half: number };
+  eye: number;
+  /** What of it lies on the tier before while otters fit it. */
+  parts?: KitThing;
+}
+/** By tier, the first one first. This is the only place that knows which tier looks like what; the drawings are named in models/chosen.js. */
+export const HEARTS: readonly HeartLook[] = [
+  { kit: generator(heartModel, 1.05, heart2Model.off), pillars: { at: 1.2, half: 0.25 }, eye: heartModel.EYE_AT },
+  {
+    kit: generator(heart2Model, 1.2),
+    pillars: { at: 1.2, half: 0.25 },
+    eye: heart2Model.EYE_AT,
+    parts: { height: 1.4, model: heart2Model.parts, painted: true, say: (s, w) => void (w.fitted = s.fitted) },
+  },
+];
+export const heartOf = (tier: number): HeartLook => HEARTS[Math.min(tier, HEARTS.length) - 1] as HeartLook;
+export const heart: KitThing = heartOf(1).kit;
 
 const device = (s: KitState, w: Words): void => {
   w.mode = s.works ? 'work' : s.off ? 'nopower' : 'idle';
@@ -259,7 +284,7 @@ const crop = (model: KitThing['model'], height: number): KitThing => ({
   },
 });
 export const mushroom: KitThing = { ...crop(mushroomModel, 0.45), rock: 'soil', bare: true };
-export const potato = crop(potatoModel, 0.45);
+export const potato: KitThing = { ...crop(potatoModel, 0.45), bare: true };
 export const fiberwood = crop(fiberwoodModel, 0.62);
 
 // ---- outside: how each of them is put there is in ../outside.ts
@@ -269,6 +294,7 @@ export const rig: KitThing = {
   height: 1,
   model: rigModel,
   painted: true,
+  reaches: 1.9,
   say(s, w) {
     device(s, w);
     w.down = s.lowered;
@@ -303,6 +329,8 @@ const lies = (kind: 'rock' | 'ore' | 'shale', height: number): KitThing => ({
 export const rock = lies('rock', 0.75);
 export const oreVein = lies('ore', 0.06);
 export const field = lies('shale', 0.05);
+/** One tile of a great lode: also where it is dug out, as a trench. */
+export const richVein: KitThing = { ...oreVein, height: 0.2, model: lodeModel };
 
 // ---- goods
 

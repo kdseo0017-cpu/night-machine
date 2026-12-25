@@ -2,10 +2,11 @@
 import type { Board } from '../sim/battle/battle';
 import { modulesOf, objectDef } from '../sim/battle/derive';
 import { coverage, jobTiles } from '../sim/battle/placement';
-import { hangsAt, onField, outward } from '../sim/battle/rig';
+import { hangsAt, outward, overField } from '../sim/battle/rig';
 import { goalOf } from '../sim/battle/travel';
 import type { Job } from '../sim/battle/types';
 import { disc, drawCrop, drawDerrick, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
+import { Breach, edgeSigns, type Free, type Hurt } from './breach';
 import type { Camera } from './camera';
 import type { Controls } from './controls';
 import { runsUp } from './doorway';
@@ -36,6 +37,9 @@ export class Overlay {
   private fieldAge = 0;
   private hatch: CanvasPattern | null = null;
   private readonly start = performance.now();
+  private readonly breach = new Breach();
+  /** Alt is held: every wall and door that is hurt shows its health. */
+  hurt = false;
 
   /** The arrow stands under the messages at the top of the screen. */
   arrowBelowText = false;
@@ -82,16 +86,20 @@ export class Overlay {
     this.otterSigns(ctx, session, board, controls, px);
     this.ring(ctx, d.width, controls, px);
     this.arrowBelowText = false;
+    this.wallSigns(ctx, painter, show, session, board, px, textBottom);
     if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
     this.pointer(ctx, show, board, textBottom);
   }
 
-  private placing(ctx: Ctx, board: Board, { preview, hover, marking }: Signs, px: number): void {
+  private placing(ctx: Ctx, board: Board, { preview, hover, marking, aim, spots, leaving }: Signs, px: number): void {
     const { d } = board;
+    ctx.fillStyle = 'rgba(200,225,255,0.3)';
+    for (const t of spots) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
     if (preview) {
       const color = preview.problem ? BAD : GOOD;
-      const x = preview.tile % d.width;
-      const y = Math.floor(preview.tile / d.width);
+      const first = preview.tiles[0] ?? preview.tile;
+      const x = first % d.width;
+      const y = Math.floor(first / d.width);
       for (const t of preview.tiles) {
         const tx = t % d.width;
         const ty = Math.floor(t / d.width);
@@ -103,8 +111,16 @@ export class Overlay {
         ctx.lineWidth = 2 * px;
         ctx.strokeRect(tx + px, ty + px, 1 - 2 * px, 1 - 2 * px);
       }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = BAD;
+      ctx.lineWidth = 3 * px;
+      for (const at of leaving) {
+        const [xs, ys] = [at.map((t) => t % d.width), at.map((t) => Math.floor(t / d.width))];
+        const [left, up] = [Math.min(...xs), Math.min(...ys)];
+        ctx.strokeRect(left, up, Math.max(...xs) - left + 1, Math.max(...ys) - up + 1);
+      }
       ctx.globalAlpha = 0.8;
-      if (preview.def !== 'module') this.ghost(ctx, board, preview.def, x, y, preview.turned);
+      if (preview.def !== 'module') this.ghost(ctx, board, preview.def, x, y, preview.turned, preview.tile);
       ctx.globalAlpha = 1;
     } else if (hover) {
       ctx.strokeStyle = hover.refused ? BAD : '#ffffff';
@@ -112,6 +128,20 @@ export class Overlay {
       ctx.lineWidth = 2 * px;
       ctx.strokeRect((hover.tile % d.width) + px, Math.floor(hover.tile / d.width) + px, 1 - 2 * px, 1 - 2 * px);
       ctx.globalAlpha = 1;
+    }
+    if (aim) {
+      const lit = (t: number, color: string, fill: number): void => {
+        const [tx, ty] = [t % d.width, Math.floor(t / d.width)];
+        ctx.fillStyle = ctx.strokeStyle = color;
+        ctx.globalAlpha = fill;
+        ctx.fillRect(tx, ty, 1, 1);
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 2 * px;
+        ctx.strokeRect(tx + px, ty + px, 1 - 2 * px, 1 - 2 * px);
+      };
+      for (const w of aim.walls) lit(w, w === aim.wall ? GOOD : '#ffffff', w === aim.wall ? 0.32 : 0);
+      for (const t of aim.tiles) lit(t, GOOD, 0.32);
+      for (const m of board.b.monsters) if (aim.caught.includes(m.id)) lit(m.y * d.width + m.x, '#ffffff', 0.25);
     }
     if (!marking) return;
     ctx.strokeStyle = '#ffd23e';
@@ -138,16 +168,19 @@ export class Overlay {
       ctx.moveTo(x + w / 2, y + h / 2);
       ctx.lineTo(x + w / 2 + dx, y + h / 2 + dy);
       ctx.stroke();
-      this.outline(ctx, board, dx, dy, PLAN, onField(board, goal.x - travel.x, goal.y - travel.y), px);
+      this.outline(ctx, board, dx, dy, PLAN, goal.x - travel.x, goal.y - travel.y, px);
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
     const to = session.playback ? null : controls.course(session);
-    if (to && (to.dx !== 0 || to.dy !== 0)) this.outline(ctx, board, to.dx + ahead.x, to.dy + ahead.y, to.problem ? BAD : GOOD, onField(board, to.dx, to.dy), px);
+    if (to && (to.dx !== 0 || to.dy !== 0)) this.outline(ctx, board, to.dx + ahead.x, to.dy + ahead.y, to.problem ? BAD : GOOD, to.dx, to.dy, px);
   }
 
-  /** The whole machine with its rig as it would stand so many tiles away. Over a field of shale the rig lights up. */
-  private outline(ctx: Ctx, board: Board, dx: number, dy: number, color: string, field: boolean, px: number): void {
+  /**
+   * The whole machine with its rigs as it would stand so many tiles away: `east, south` whole tiles, `dx, dy` where that
+   * is drawn now. A rig whose own tile of the ground would lie on a field that still gives something lights up.
+   */
+  private outline(ctx: Ctx, board: Board, dx: number, dy: number, color: string, east: number, south: number, px: number): void {
     const { b, d, cfg } = board;
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.5 * px;
@@ -179,6 +212,7 @@ export class Overlay {
       const side = objectDef(cfg, o).onHull && outward(board, o.tile);
       if (!side) continue;
       const at = hangsAt(board, o);
+      const field = overField(board, o, east, south);
       const x = (at % d.width) + dx;
       const y = Math.floor(at / d.width) + dy;
       if (field) {
@@ -249,23 +283,24 @@ export class Overlay {
 
   // ---- plans
 
-  private ghost(ctx: Ctx, board: Board, def: string, x: number, y: number, turned: boolean): void {
+  private ghost(ctx: Ctx, board: Board, def: string, x: number, y: number, turned: boolean, from: number): void {
     const look = lookOf(def);
     const object = board.cfg.objects[def];
+    if (object?.onHull) return drawDerrick(ctx, x, y, outward(board, from) ?? [1, 0], 1, 0, look);
     if (board.cfg.day.crops[def]) drawCrop(ctx, x, y, 1, -1, itemLook(def));
     else if (object) drawObject(ctx, x, y, turned ? object.h : object.w, turned ? object.w : object.h, look, object.firingStep ? { joined: sidesIn(stepsOf(board), y * board.d.width + x, board.d.width) } : {});
     else if (board.config.buildings[def]?.layer === 'mount') drawMount(ctx, x, y, look, -Math.PI / 2, 1, 0);
     else if (board.config.buildings[def]?.door) drawDoor(ctx, x, y, look, 1, 0, false, runsUp(board, y * board.d.width + x), false);
-    else drawWall(ctx, x, y, look, 1, 0);
+    else drawWall(ctx, x, y, look, 1, 0, runsUp(board, y * board.d.width + x));
   }
 
   private plan(ctx: Ctx, board: Board, j: Job, px: number, flat: boolean, going: boolean): void {
     const { width } = board.d;
     const tiles = jobTiles(board, j);
-    const x = j.tile % width;
-    const y = Math.floor(j.tile / width);
     const xs = tiles.map((t) => t % width);
     const ys = tiles.map((t) => Math.floor(t / width));
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
     const w = Math.max(...xs) - x + 1;
     const h = Math.max(...ys) - y + 1;
     const color = going || j.kind === 'demolish' ? BAD : j.kind === 'repair' ? '#ffd23e' : PLAN;
@@ -275,7 +310,7 @@ export class Overlay {
       ctx.fillRect(x, y, w, h);
     } else if (flat && (j.kind === 'build' || j.kind === 'move')) {
       ctx.globalAlpha = 0.45;
-      this.ghost(ctx, board, j.def, x, y, j.turned);
+      this.ghost(ctx, board, j.def, x, y, j.turned, j.tile);
     }
     if (j.kind === 'move') {
       const from = j.layer === 'mount' ? j.from : (board.b.objects.find((o) => o.id === j.from)?.tile ?? j.tile);
@@ -415,6 +450,38 @@ export class Overlay {
     });
   }
 
+  // ---- walls
+
+  /** Bars over the walls that are about to give way, and signs at the edge of the screen for those that are not in view. */
+  private wallSigns(ctx: Ctx, painter: Painter, show: Show, session: Session, board: Board, px: number, textBottom: number): void {
+    const { b, d, cfg, map, config } = board;
+    const walls: Hurt[] = [];
+    for (const key of Object.keys(b.damage)) {
+      const base = map.base[key];
+      const whole = base && !base.wrecked ? (cfg.structures[base.def]?.hp ?? 0) : 0;
+      const lost = b.damage[key] ?? 0;
+      const tile = Number(key);
+      if (whole > 0 && lost > 0) walls.push({ tile, x: tile % d.width, y: Math.floor(tile / d.width), left: Math.max(0, whole - lost), whole });
+    }
+    const bars = this.breach.update(session.world, walls, b.raid !== null, session.world.clock.tick, config.tickRate, performance.now() / 1000);
+    const over = (w: Hurt, strength: number, color: string): void => {
+      painter.tiles(painter.heightAt(session, w.tile));
+      ctx.globalAlpha = strength;
+      bar(ctx, w.x + 0.14, w.y + 0.02, 0.72, w.left / w.whole, color, px);
+      ctx.globalAlpha = 1;
+    };
+    const told = new Set(bars.map((w) => w.tile));
+    if (this.hurt) for (const w of walls) if (!told.has(w.tile)) over(w, 1, healthColor(w.left / w.whole));
+    // One of these is in danger, however much is left of it.
+    for (const w of bars) over(w, this.hurt ? 1 : w.strength, healthColor(Math.min(0.5, w.left / w.whole)));
+    painter.tiles();
+
+    const { camera } = show;
+    const { dots } = camera;
+    const free = freeOf(show, textBottom);
+    for (const w of edgeSigns(bars.map((w) => ({ ...w, sx: camera.screenX(w.x + 0.5), sy: camera.screenY(w.y + 0.5) })), free)) wallSign(ctx, w.x, w.y, dots, w.strength);
+  }
+
   /** Where an otter was just sent: one thin ring that closes in on the tile and fades. The next order takes it along, so it never blinks in two places. */
   private ring(ctx: Ctx, width: number, { ring: { tile, since } }: Controls, px: number): void {
     const gone = (performance.now() - since) / RING;
@@ -444,11 +511,7 @@ export class Overlay {
     const unit = camera.height / 720;
     // From the base toward the raid's side, but inside the part of the screen that no panel covers.
     const { dots } = camera;
-    const left = covered ? (covered.left + 40) * dots : 205 * unit;
-    const right = camera.width - (covered ? (covered.right + 40) * dots : 60 * unit);
-    // Half an arrow below the messages.
-    const top = textBottom + 32 * unit;
-    const bottom = camera.height - (covered ? (covered.bottom + 32) * dots : 150 * unit);
+    const { left, right, top, bottom } = freeOf({ camera, covered }, textBottom);
     let far = camera.scale * 9.2;
     if (dx > 0) far = Math.min(far, (right - midX) / dx);
     if (dx < 0) far = Math.min(far, (left - midX) / dx);
@@ -507,6 +570,41 @@ export class Overlay {
 /** Is nothing of the whole machine left on the screen? */
 export function outOfSight(camera: Camera, { box }: Board['d']): boolean {
   return camera.screenX(box.x + box.w) <= 0 || camera.screenX(box.x) >= camera.width || camera.screenY(box.y + box.h) <= 0 || camera.screenY(box.y) >= camera.height;
+}
+
+/** The part of the canvas between the panels, where a sign at the edge can stand. */
+function freeOf({ camera, covered }: Pick<Show, 'camera' | 'covered'>, textBottom: number): Free {
+  const { dots } = camera;
+  const unit = camera.height / 720;
+  return {
+    left: covered ? (covered.left + 40) * dots : 205 * unit,
+    right: camera.width - (covered ? (covered.right + 40) * dots : 60 * unit),
+    // Half a sign below the messages.
+    top: textBottom + 32 * unit,
+    bottom: camera.height - (covered ? (covered.bottom + 32) * dots : 150 * unit),
+  };
+}
+
+/** A small piece of a red wall, cracked. */
+function wallSign(ctx: Ctx, x: number, y: number, dots: number, strength: number): void {
+  ctx.save();
+  ctx.setTransform(dots, 0, 0, dots, x, y);
+  ctx.globalAlpha = strength;
+  polygon(ctx, [-15, 10, -15, -10, -7, -10, -7, -5, -4, -5, -4, -10, 4, -10, 4, -5, 7, -5, 7, -10, 15, -10, 15, 10]);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+  ctx.stroke();
+  ctx.fillStyle = BAD;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(40,6,2,0.9)';
+  ctx.beginPath();
+  ctx.moveTo(1, -5);
+  ctx.lineTo(-3, 0);
+  ctx.lineTo(2, 4);
+  ctx.lineTo(-1, 10);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** Over the head of an otter that is starving or dropping with tiredness: a bowl, or a moon. */

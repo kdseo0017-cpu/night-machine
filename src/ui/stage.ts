@@ -6,12 +6,13 @@
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
-import { trayVolume } from '../sim/battle/devices';
+import { homePower, trayVolume } from '../sim/battle/devices';
 import { rackAt } from '../sim/battle/goods';
 import { leftIn, markedTiles } from '../sim/battle/outside';
+import { jobTiles } from '../sim/battle/placement';
 import { hangsAt, outward } from '../sim/battle/rig';
-import { tileOfGround } from '../sim/battle/terrain';
-import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawJet, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawVein, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
+import { fieldShare, tileOfGround } from '../sim/battle/terrain';
+import { Baked, crackStage, disc, drawCrop, drawDerrick, drawDoor, drawFallenDoor, drawField, drawFloor, drawGear, drawGoods, drawJet, drawMonster, drawMount, drawObject, drawOtter, drawPick, drawRock, drawRockShadow, drawRubble, drawLode, drawVein, drawWall, eyesOf, Ground, polygon, SHELF_PLACES, sidesIn, type Ctx } from './art';
 import { runsUp } from './doorway';
 import { Effects, lampPoint } from './fx';
 import { COLD_REACH, WARM_REACH } from './lamps';
@@ -192,19 +193,22 @@ export class Stage implements Painter {
     const toX = Math.min(d.width, camera.x + halfW + 2);
     const fromY = Math.max(0, Math.floor(camera.y - halfH - 1));
     const toY = Math.min(d.height, camera.y + halfH + 1);
-    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.field[y * d.width + x] === 1) drawField(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf('field'));
+    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.field[y * d.width + x] === 1) drawField(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf('field'), fieldShare(cfg, b, x + b.travel.x, y + b.travel.y));
+    const { lodes } = cfg.land;
     const kinds = Object.keys(cfg.terrain);
     /** Every tile in sight on which something stands, or on which something lies flush. */
     const land = (stands: boolean, draw: (x: number, y: number, def: string, tile: number) => void): void => {
       for (let y = fromY; y < toY; y++) {
         for (let x = fromX; x < toX; x++) {
           const def = kinds[(d.land[y * d.width + x] as number) - 1];
-          if (def !== undefined && cfg.terrain[def]?.blocksMove === stands) draw(x, y, def, y * d.width + x);
+          if (def !== undefined && def !== lodes.def && cfg.terrain[def]?.blocksMove === stands) draw(x, y, def, y * d.width + x);
         }
       }
     };
     const leftOf = (tile: number, def: string): number => leftIn(board, tile) / (cfg.terrain[def]?.amount ?? 1);
     land(false, (x, y, def, tile) => drawVein(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf(def), leftOf(tile, def)));
+    // A great lode, also where it is dug out: there a trench stays.
+    for (let y = fromY; y < toY; y++) for (let x = fromX; x < toX; x++) if (d.lode[y * d.width + x] === 1) drawLode(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf(lodes.def), leftOf(y * d.width + x, lodes.def));
     fx.drawMarks(ctx);
 
     const { deck } = b;
@@ -223,7 +227,7 @@ export class Stage implements Painter {
       if (base.wrecked && door) drawFallenDoor(g, x, y, look, runsUp(board, tile));
       else if (base.wrecked) drawRubble(g, x, y, tile, look);
       else if (door) drawDoor(g, x, y, look, tile, stage, base.door?.open === true, runsUp(board, tile), base.door?.locked === true);
-      else drawWall(g, x, y, look, tile, stage);
+      else drawWall(g, x, y, look, tile, stage, runsUp(board, tile));
     };
     const { box } = d;
     const key = [d.shape, scene.lines.map((l) => l.points.length + ':' + l.tile), walls.map((w) => [w.tile, w.base.def, w.base.wrecked, w.stage, w.base.door?.open, w.base.door?.locked])].join();
@@ -244,7 +248,7 @@ export class Stage implements Painter {
     for (const key of Object.keys(b.crops)) {
       const crop = b.crops[key];
       const def = cfg.day.crops[crop?.def ?? ''];
-      if (crop && def) drawCrop(ctx, Number(key) % d.width, Math.floor(Number(key) / d.width), Number(key), crop.sown ? Math.min(1, crop.grown / def.hours) : -1, itemLook(def.item));
+      if (crop && def) drawCrop(ctx, Number(key) % d.width, Math.floor(Number(key) / d.width), Number(key), crop.sown ? Math.min(1, crop.grown / def.hours) : -1, itemLook(def.item), def.draw > 0 ? homePower(board).lit.has(Number(key)) : null);
     }
     const steps = new Set(b.objects.filter((o) => objectDef(cfg, o).firingStep).map((o) => o.tile));
     for (const o of b.objects) {
@@ -275,7 +279,7 @@ export class Stage implements Painter {
       this.heap(board, tile, b.land.heaps[key]?.goods);
       ctx.restore();
     }
-    for (const j of b.jobs) this.heap(board, j.tile, j.got);
+    for (const j of b.jobs) if (j.kind !== 'upgrade') this.heap(board, jobTiles(board, j)[0] ?? j.tile, j.got);
     // Walls that were just struck shake over their picture.
     for (const w of walls) {
       const hit = wallHits.get(w.tile);
@@ -291,7 +295,7 @@ export class Stage implements Painter {
       const side = objectDef(cfg, o).onHull && outward(board, o.tile);
       if (!side) continue;
       const at = hangsAt(board, o);
-      drawDerrick(ctx, at % d.width, Math.floor(at / d.width), side, anchorShare(board), show.strokes, lookOf(o.def));
+      drawDerrick(ctx, at % d.width, Math.floor(at / d.width), side, anchorShare(board), show.strokes(o.id), lookOf(o.def));
     }
 
     b.otters.forEach((o, i) => {
@@ -408,7 +412,7 @@ export class Stage implements Painter {
     for (const g of glows(board, working)) pool(lit, lightRound(grid, g.x, g.y, g.reach, 40, -1, 1), g.x, g.y, g.reach, g.color, g.strength);
     const { heart } = scene;
     const pulse = 1 + 0.08 * Math.sin(now * 2.3);
-    pool(lit, null, heart.x, heart.y, 2.6 + 0.9 * k, [255, 132, 44], (0.4 + 0.45 * k) * pulse);
+    pool(lit, null, heart.x, heart.y, 2.6 + 0.9 * k, [255, 132, 44], (0.4 + 0.45 * k) * pulse * this.show.surge);
 
     // The current throws a faint orange light on the floor beside the lines.
     lit.lineCap = 'round';
@@ -536,7 +540,8 @@ export class Stage implements Painter {
       const v = this.show.mountView(tile);
       const x = (tile % d.width) + 0.5;
       const y = Math.floor(tile / d.width) + 0.5;
-      ctx.globalAlpha = awake * 0.9;
+      // One that only waits for a target is dark.
+      ctx.globalAlpha = awake * (dark ? 0.9 : 0.12 + 0.78 * v.busy);
       ctx.fillStyle = dark ? '#ff2a1c' : '#ff9a2e';
       disc(ctx, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, dark ? 0.13 : 0.085);
       ctx.fill();

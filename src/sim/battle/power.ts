@@ -6,6 +6,7 @@
 import type { GameConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { GameState } from '../types';
+import { outputOf } from './tier';
 
 export interface PowerReading {
   /** What the generator gives, and what all working turrets draw without firing. */
@@ -23,11 +24,21 @@ export function turretDraw(config: GameConfig, def: string): { standby: number; 
 }
 
 export function readPower(state: GameState, config: GameConfig): PowerReading {
-  const { power } = config.battle;
-  const { output } = power;
+  const output = state.battle ? outputOf({ b: state.battle, cfg: config.battle }) : 0;
   let standby = 0;
   for (const mount of Object.values(state.map.mount)) if (!mount.wrecked) standby += turretDraw(config, mount.def).standby;
   return { output, standby, spare: Math.max(0, output - standby) };
+}
+
+/** Where the power to fire goes now: the turrets that are on, and what is left of it. */
+export function powerUse(state: GameState, config: GameConfig): PowerReading & { on: { tile: TileIndex; def: string; firing: number }[]; left: number } {
+  const reading = readPower(state, config);
+  const { aiming = {} } = state.battle ?? {};
+  const on = Object.keys(aiming).flatMap((key) => {
+    const def = state.map.mount[key]?.def;
+    return def !== undefined && (aiming[key]?.onSince ?? -1) >= 0 ? [{ tile: Number(key), def, firing: turretDraw(config, def).firing }] : [];
+  });
+  return { ...reading, on, left: Math.max(0, reading.spare - on.reduce((sum, x) => sum + x.firing, 0)) };
 }
 
 /** A turret with a target asks for power to fire. */
@@ -37,13 +48,23 @@ export interface PowerClaim {
   firing: number;
   /** Still inside its hold time. */
   held: boolean;
-  /** Squared distance from its target to the outer walls. */
+  /** Squared distance to the outer walls from what it would hit, the nearest of it. */
   away: number;
+  /** Damage it would do in a second for its power, in whole numbers. */
+  worth: number;
 }
 
-/** Puts the claims in order, the most urgent first, and returns the tiles of those that fit into `spare`. */
+/** What so much damage a second is worth to a turret that needs so much power to fire. Whole, so that all browsers agree. */
+export function worthOf(damage: number, firing: number): number {
+  return firing > 0 ? Math.round((1000 * damage) / firing) : 0;
+}
+
+/**
+ * Puts the claims in order, the most urgent first, and returns the tiles of those that fit into `spare`: those that hold
+ * on, then whose target is nearest to the walls [director], then who does the most damage for its power [ops, for testing].
+ */
 export function givePower(spare: number, claims: PowerClaim[]): Set<TileIndex> {
-  claims.sort((p, q) => Number(q.held) - Number(p.held) || p.away - q.away || p.tile - q.tile);
+  claims.sort((p, q) => Number(q.held) - Number(p.held) || p.away - q.away || q.worth - p.worth || p.tile - q.tile);
   const on = new Set<TileIndex>();
   let left = spare;
   for (const c of claims) {

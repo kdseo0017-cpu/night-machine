@@ -9,10 +9,13 @@ import type { Battle, Board } from './battle';
 import { isCalled } from './care';
 import { objectDef } from './derive';
 import { nextPiece, placeOffered } from './devices';
-import { atHand, lacking, leaveMeal, objectAt } from './goods';
+import { atHand, lacking, leaveMeal, objectAt, objectBusy } from './goods';
 import { jobShut, needsRepair, orderRepair, wreckPrice } from './jobs';
 import { jobTiles, siteTiles } from './placement';
+import { isRaise } from './raise';
+import { turnsOf } from './turns';
 import type { Errand, Job, Otter } from './types';
+import { isWaiting } from './waiting';
 import { FAR, approach, reachOf, sidesOf, placeTiles } from './ways';
 import { beginStint, fedWithin } from './work';
 
@@ -21,14 +24,16 @@ type Target = Errand | { at: 'repair' };
 
 function errandAt(g: Board, tile: TileIndex): Target | null {
   if (!inBounds(g.map, tile)) return null;
-  // Of two repairs the wall comes first: the turret waits for it.
-  const turn = (j: Job): number => (j.kind === 'repair' && j.layer === 'mount' ? 1 : 0);
+  // Of two repairs the wall comes first: the turret waits for it. A plan that waits comes after what it waits for, and a raise that has to wait keeps nobody from the rest.
+  const turn = (j: Job): number => (isWaiting(g, j) || (isRaise(g.map, j) && (jobShut(g, j) !== null || lacking(g, j).length > 0)) ? 2 : j.kind === 'repair' && j.layer === 'mount' ? 1 : 0);
   const [job] = g.b.jobs.filter((j) => jobTiles(g, j).includes(tile)).sort((p, q) => turn(p) - turn(q));
-  if (job) return { at: 'job', id: job.id };
-  if (needsRepair(g, tile)) return { at: 'repair' };
   const object = objectAt(g, tile);
   const device = object && objectDef(g.cfg, object).device;
-  return object && device?.crewed && device.column !== '' ? { at: 'object', id: object.id } : null;
+  const machine: Target | null = object && device?.crewed && device.column !== '' ? { at: 'object', id: object.id } : null;
+  // A machine works on while a plan waits for its place, unless it is given up.
+  if (job && !(object && machine && isWaiting(g, job) && !objectBusy(g, object))) return { at: 'job', id: job.id };
+  if (needsRepair(g, tile)) return { at: 'repair' };
+  return machine;
 }
 
 /** Is there anything on this tile that an otter could be sent to? One that sleeps or is down says so when it is asked. */
@@ -66,7 +71,8 @@ export function errandProblem(g: Board, id: number, tile: TileIndex): string | n
   const shut = job && jobShut(g, job);
   if (shut) return shut === 'raid' ? 'raidActive' : shut;
   if (!approach(g, reach, job ? siteTiles(g, job) : [tile], anywhere)) return 'unreachable';
-  if (job) return lacking(g, job).length > 0 ? 'noGoods' : null;
+  // Told so, it comes before all other plans.
+  if (job) return lacking(g, job, turnsOf(g, job.id)).length > 0 ? 'noGoods' : null;
   const wreck = [g.map.base, g.map.mount].map((layer) => layer[String(tile)]).find((x) => x?.wrecked);
   const price = wreck ? wreckPrice(g, wreck.def) : {};
   return Object.keys(price).some((item) => atHand(g, item) < (price[item] ?? 0)) ? 'noGoods' : null;

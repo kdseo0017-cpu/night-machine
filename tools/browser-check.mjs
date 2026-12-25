@@ -2,7 +2,7 @@
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [painter=both] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About ten minutes for the plain painter; the
-// parts (first, day, hand, growth, outside, raid, fight, dark, still, lost, sizes) do not depend on each
+// parts (first, day, hand, growth, base, outside, raid, fight, dark, still, lost, sizes) do not depend on each
 // other and can run one by one.
 //
 // `painter` is look, plain or both (one after the other). Here the look is drawn without a graphics card, a few pictures
@@ -614,16 +614,20 @@ await shot('03-preview');
 await clickTile(5, 6);
 expect((await battle()).jobs.some((j) => j.def === 'smelter'), 'a smelter is planned');
 await page.keyboard.press('Escape');
-// A turret is carried to another wall, and the plan is cancelled.
+// Dragging a turret moves the view and nothing else; "Move" in its panel carries it to another wall, and the plan is cancelled.
 const from = await at(8, 0);
-const to = await at(8, 3);
 await page.mouse.move(from.x, from.y);
 await page.mouse.down();
-await page.mouse.move(to.x, to.y, { steps: 8 });
+await page.mouse.move(from.x - 60, from.y + 40, { steps: 8 });
 await wait(150);
 await page.mouse.up();
 await wait(150);
-expect((await battle()).jobs.some((j) => j.kind === 'move'), 'dragging a turret plans its move');
+const dragged = await at(8, 0);
+expect(!(await battle()).jobs.some((j) => j.kind === 'move') && Math.abs(dragged.x - from.x + 60) < 2 && Math.abs(dragged.y - from.y - 40) < 2, 'dragging a turret moves the view and nothing else');
+await clickTile(8, 0);
+await page.click('#info [data-move]');
+await clickTile(8, 3);
+expect((await battle()).jobs.some((j) => j.kind === 'move'), '"Move" and a click plan its move');
 await clickTile(8, 3, 'right');
 expect(!(await battle()).jobs.some((j) => j.kind === 'move'), 'the right button cancels the plan');
 await tool('turret');
@@ -746,7 +750,7 @@ for (const language of ['Korean', 'English']) {
     await show();
     for (const [amount, noLimit] of [[0, false], [150, false], [1000, false], [10, true]]) {
       for (const item of Object.keys(asBefore)) await debug({ type: 'target.set', item, amount: Math.min(amount, item === 'steel' ? 1000 : 50), noLimit });
-      await debug({ type: 'crop.limit', amount: Math.min(200, amount) });
+      await debug({ type: 'crop.limit', def: 'mushroom', amount: Math.min(200, amount) });
       await wait(150);
       await panelWhole(`${where}, target ${noLimit ? 'without limit' : amount}, in ${language}`);
       if (amount === 150) await shot(`31-target-${where}-${language}`);
@@ -757,8 +761,8 @@ for (const language of ['Korean', 'English']) {
   await press('#options');
 }
 for (const [item, { amount, noLimit }] of Object.entries(asBefore)) await debug({ type: 'target.set', item, amount, noLimit });
-await debug({ type: 'crop.limit', amount: -1 });
-expect((await page.locator('#foods svg').count()) === 4 && (await page.locator('#crew .mood svg').count()) === 3, 'food and mood carry signs that need no explanation');
+await debug({ type: 'crop.limit', def: 'mushroom', amount: -1 });
+expect((await page.locator('#foods .good:not([hidden]) svg').count()) === 4 && (await page.locator('#crew .mood svg').count()) === 3, 'food and mood carry signs that need no explanation');
 await page.keyboard.press('Escape');
 await press('#pause');
 
@@ -816,6 +820,15 @@ for (const what of ['activity.normal', 'activity.overwork', 'diet.sparing', 'shi
   expect(!over, `${tag}: the note about ${what} covers no row of the panel`);
 }
 await wordsWhole('the otter panel');
+await press('#info [data-tab="skills"]');
+expect((await page.locator('#info .skill').count()) === 8 && !(await page.isVisible('#info [data-send*="otter.diet"]')), 'its other page lists eight skills');
+await page.hover('#info .skill >> nth=7');
+await wait(200);
+expect((await text('#tip')).includes('속도'), 'and the mouse over one says what it does');
+await shot('33-skills');
+await panelWhole('the skills of an otter');
+await wordsWhole('the skills of an otter');
+await press('#info [data-tab="state"]');
 await press('#info [data-send*="otter.activity"] >> nth=0');
 await page.keyboard.press('Escape');
 
@@ -880,33 +893,9 @@ expect(floorSays.startsWith('✕방'), `a click on the floor tells about the roo
 await wordsWhole('a room');
 await page.keyboard.press('Escape');
 
-// Another module: preview, plan, deck.
-await debug({ type: 'debug.goods', item: 'steel', amount: 60 });
-for (let i = 0; i < 4; i++) await debug({ type: 'debug.goods', item: 'stone', amount: 75 });
-await tool('module');
-const beside = await at(12, 4);
-await page.mouse.move(beside.x, beside.y, { steps: 5 });
-await wait(200);
-expect(/\d+ → \d+시간/.test(await text('#tip')), 'the module says what it costs in fuel');
-await shot('34-module');
-await wordsWhole('placing the module');
-const { deck: old } = await battle();
-if (!(await page.locator('#tip .bad').count())) {
-  await page.mouse.click(beside.x, beside.y);
-  await wait(200);
-  expect((await battle()).jobs.some((j) => j.layer === 'deck'), 'the module is planned');
-  await page.keyboard.press('Escape');
-  const joined = await playOn('the module is joined', (x) => x.state.battle.joined.length === 2, 180);
-  expect(joined.state.battle.joined[1].closed && !joined.state.battle.joined[0].closed, 'it comes with its walls; the cargo deck is as open as before');
-  expect(joined.state.battle.joined[1].x === old.x + old.size, 'it stands where the mouse was');
-  await wait(500);
-  expect((await text('#chips')).includes('모듈'), 'a note tells about it');
-  await speed(1);
-  await shot('35-joined');
-  await wordsWhole('the joined module');
-  // At the cap the button says what would lift it.
-  await page.keyboard.press('Escape');
-  if (!(await page.isVisible('#work [data-id="module"]'))) await press('[data-drawer="module"]');
+// Two modules are all that the generator carries: the button says what would lift that.
+if (!(await page.isVisible('#work [data-id="module"]'))) await press('[data-drawer="module"]');
+{
   const most = await page.locator('#work [data-id="module"]').boundingBox();
   await page.mouse.move(most.x + most.width / 2, most.y + most.height / 2);
   await wait(200);
@@ -987,10 +976,13 @@ await wait(150);
 expect(!(await page.isVisible('#info')), 'and Esc lets go of it');
 // The window of a machine has the same as a button, for the otter that was selected.
 await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
-// Nobody cooks before the player has asked for meals.
+// No target is set when a game begins, and without one there is nothing to cook.
 await debug({ type: 'target.set', item: 'simpleMeal', amount: 5, noLimit: false });
 await wait(150);
 const stove = await find('stove');
+// A stove cooks nothing until it is asked to.
+await debug({ type: 'target.set', item: 'simpleMeal', amount: 50, noLimit: false });
+await wait(150);
 await press('#crew .card >> nth=1');
 await clickTile(stove.x, stove.y);
 await wait(150);
@@ -1164,6 +1156,115 @@ await clickTile(4, 4);
 await panelWhole('the generator with both kinds');
 await shot('g7-mixed-fuel');
 await bothLanguages('mixed fuel');
+}
+
+// ---------------------------------------------------------------- a base that grows: the generator, modules, rigs
+if (plays('base')) {
+await open('#start');
+await settle();
+await press('#pause');
+const upgrade = '#info [data-send*="generator.upgrade"]';
+await clickTile(4, 4);
+expect(await page.locator(upgrade).isDisabled(), 'the generator cannot be upgraded before the project is done');
+await panelWhole('the generator at its first tier');
+await shot('b1-generator');
+// The project takes days: it is written into the save as done.
+await press('#options');
+await press('#saveNow');
+await page.evaluate(() => {
+  const slot = JSON.parse(localStorage.getItem('night-machine-save'));
+  const world = JSON.parse(slot.world);
+  world.world.state.battle.research.done.push('generator2');
+  slot.world = JSON.stringify(world);
+  localStorage.setItem('night-machine-save', JSON.stringify(slot));
+});
+await open('#goOn');
+await clickTile(4, 4);
+await wordsWhole('the generator may be upgraded');
+await press(upgrade);
+expect((await battle()).jobs.some((j) => j.kind === 'upgrade') && !(await page.isVisible(upgrade)), 'the upgrade is ordered, once');
+await shot('b2-upgrade-planned');
+await wordsWhole('the upgrade is planned');
+await press('#work [data-id="undo"]');
+expect(!(await battle()).jobs.some((j) => j.kind === 'upgrade'), 'and can be undone');
+if (!(await page.isVisible(upgrade))) await clickTile(4, 4);
+await press(upgrade);
+for (const [item, amount] of [['component', 24], ['steel', 75], ['steel', 75], ['steel', 75], ...Array(8).fill(['stone', 75])]) await debug({ type: 'debug.goods', item, amount });
+await playOn('the generator is upgraded', (x) => x.state.battle.tier === 2, 240);
+await speed(1);
+expect((await text('[data-ask="power"]')).includes('900'), `the top bar shows what it gives now (${await text('[data-ask="power"]')})`);
+
+// Another module: preview, plan, deck.
+await page.keyboard.press('Escape');
+await tool('module');
+const beside = await at(12, 4);
+await page.mouse.move(beside.x, beside.y, { steps: 5 });
+await wait(200);
+expect(/\d+ → \d+시간/.test(await text('#tip')), 'the module says what it costs in fuel');
+await shot('34-module');
+await wordsWhole('placing the module');
+const { deck: old } = await battle();
+expect(!(await page.locator('#tip .bad:visible').count()), `the place at the right is free (${await text('#tip')})`);
+await page.mouse.click(beside.x, beside.y);
+await wait(200);
+expect((await battle()).jobs.some((j) => j.layer === 'deck'), 'the module is planned');
+await page.keyboard.press('Escape');
+const joined = await playOn('the module is joined', (x) => x.state.battle.joined.length === 2, 240);
+expect(joined.state.battle.joined[1].closed && !joined.state.battle.joined[0].closed, 'it comes with its walls; the cargo deck is as open as before');
+expect(joined.state.battle.joined[1].x === old.x + old.size, 'it stands where the mouse was');
+await wait(500);
+expect((await text('#chips')).includes('모듈'), 'a note tells about it');
+await speed(1);
+await shot('35-joined');
+await wordsWhole('the joined module');
+
+// The rig of the start has gone on to the new module, so the core has room for another: in hand it keeps to the hull.
+await press('#pause');
+for (const item of ['steel', 'component', 'stone', 'stone']) await debug({ type: 'debug.goods', item, amount: 75 });
+await tool('rig');
+const within = await at(5, 7);
+await page.mouse.move(within.x, within.y, { steps: 5 });
+await wait(200);
+expect(await page.locator('#tip .bad:visible').count(), 'and inside it may not stand');
+const hangs = await at(4, -1);
+await page.mouse.move(hangs.x, hangs.y, { steps: 5 });
+await wait(200);
+// The words of the last refusal stay in the note while it is hidden.
+expect(!(await page.locator('#tip .bad:visible').count()), `a rig may hang on the core (${await text('#tip')})`);
+await shot('b3-rig-in-hand');
+await wordsWhole('the prices of machines, a rig in hand');
+await page.mouse.click(hangs.x, hangs.y);
+await wait(150);
+expect((await battle()).jobs.some((j) => j.def === 'rig'), 'the rig is planned');
+await page.keyboard.press('Escape');
+await playOn('the second rig works', (x) => x.state.battle.objects.filter((o) => o.def === 'rig').length === 2, 120);
+await speed(1);
+await clickTile(4, -1);
+await panelWhole('a rig');
+await shot('b4-rigs');
+
+// The ways to shale and iron: signs only while Drive is in hand, and under nothing. Near the machine neither is in view, as good as always.
+await page.keyboard.press('Escape');
+const wayOf = (id = 'toField') => page.evaluate((id) => {
+  const e = document.getElementById(id);
+  const r = e.getBoundingClientRect();
+  const over = [...document.querySelectorAll('#bar, #top > *, #left > *, #right > *, #hud > footer > *, #hud > .panel')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; });
+  return { shown: !e.hidden, text: e.textContent.trim(), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: over.map((x) => x.id || x.className), x: r.left, y: r.top };
+}, id);
+await page.evaluate(() => globalThis.nightMachine.look(11, 4, 4));
+await wait(200);
+expect(!(await wayOf()).shown, 'nothing points at shale while the hand is empty');
+await page.keyboard.press('m');
+await wait(300);
+const way = await wayOf();
+expect(way.shown && way.inside && way.over.length === 0 && way.text === '', `with Drive in hand a sign without words points at the next field, clear of every panel (${JSON.stringify(way)})`);
+// And one at the next great lode, beside it where both lie the same way.
+const iron = await wayOf('toLode');
+expect(iron.shown && iron.inside && iron.over.length === 0 && iron.text === '' && Math.max(Math.abs(iron.x - way.x), Math.abs(iron.y - way.y)) >= 50, `and another at the next great lode (${JSON.stringify(iron)})`);
+await shot('b5-way-to-shale');
+await page.keyboard.press('Escape');
+await wait(200);
+expect(!(await wayOf()).shown && !(await wayOf('toLode')).shown, 'and both are gone when Drive is put away');
 }
 
 // ---------------------------------------------------------------- digging outside

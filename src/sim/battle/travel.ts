@@ -5,6 +5,7 @@
  * that do, or are inside move along with the machine.
  */
 import type { CommandResult } from '../../core/types';
+import type { TileIndex } from '../map/types';
 import { DIAGONAL_STEP, STRAIGHT_STEP } from '../pathfinding/types';
 import { halt, ticks, type Battle, type Board } from './battle';
 import { calendarTick, hourTicks, skyAt, type Sky } from './calendar';
@@ -304,9 +305,10 @@ function passGround(g: Battle): void {
   crushRocks(g);
   unmarkUnder(g);
   layGround(d, b, g.config);
+  const shut = (t: TileIndex): boolean => d.deck[t] === 1 || d.enclosed[t] === 1;
   for (const m of carried) {
-    if (d.deck[m.y * d.width + m.x - by] === 1 || d.deck[m.toY * d.width + m.toX - by] === 1) {
-      // The bow has caught up with it: it holds on where it stands.
+    if (shut(m.y * d.width + m.x - by) || shut(m.toY * d.width + m.toX - by)) {
+      // The bow has caught up with it, or a corner of the hull that it would be carried in behind: it holds on where it stands.
       halt(m);
       continue;
     }
