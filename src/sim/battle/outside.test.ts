@@ -430,7 +430,7 @@ describe('who is outside when it matters', () => {
     t.step({ type: 'debug.raid', count: 200 });
     t.until(() => t.b.otters.every((o) => o.down || !outside(t, o)), t.seconds(B.alarm.seconds));
     t.run(t.seconds(15));
-  }, 60_000);
+  });
 });
 
 describe('the rig', () => {

@@ -271,5 +271,5 @@ describe('the lever forgotten', () => {
     t.step({ type: 'lever.set', down: false });
     t.run(30 * HOUR);
     expect(t.b.otters.every((o) => !o.down && o.outfit === 'work' && o.rest > 0 && o.hunger > 0)).toBe(true);
-  }, 60_000);
+  });
 });

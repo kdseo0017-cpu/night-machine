@@ -88,12 +88,15 @@ describe('the side of a raid', () => {
     });
   };
 
-  it('is every one of the four once within four raids, and then the same again', () => {
+  it('is every one of the four once within every four raids, in an order that is drawn anew each time', () => {
+    let differ = 0;
     for (let seed = 1; seed <= 12; seed++) {
-      const sides = sidesOf(seed, 8);
-      expect([...sides.slice(0, 4)].sort()).toEqual([0, 1, 2, 3]);
-      expect(sides.slice(4)).toEqual(sides.slice(0, 4));
+      const sides = sidesOf(seed, 12);
+      const rounds = [0, 4, 8].map((from) => sides.slice(from, from + 4));
+      for (const round of rounds) expect([...round].sort()).toEqual([0, 1, 2, 3]);
+      if (new Set(rounds.map(String)).size > 1) differ++;
     }
+    expect(differ).toBeGreaterThan(8);
     expect(new Set(Array.from({ length: 12 }, (_, i) => sidesOf(i + 1, 4).join())).size).toBeGreaterThan(4);
   });
 
@@ -116,6 +119,8 @@ describe('the side of a raid', () => {
 
   it('is saved with the game', () => {
     const t = bench(5);
+    t.step({ type: 'debug.raid', count: 1 });
+    expect(t.b.sides).toHaveLength(3);
     expect((loadWorld(saveWorld(t.world), t.config.version).state as typeof t.world.state).battle!.sides).toEqual(t.b.sides);
   });
 });

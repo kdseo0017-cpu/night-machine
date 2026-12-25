@@ -136,11 +136,13 @@ export function fieldShare(cfg: BattleConfig, b: BattleState, x: number, y: numb
   return Math.max(0, leftInField(cfg, b, fieldKey(cfg, x, y))) / cfg.growth.fieldHolds;
 }
 
-/** Does a tile of the ground lie on a field that still gives something? */
-export function richAt(cfg: BattleConfig, seed: number, b: BattleState, x: number, y: number): boolean {
-  if (leftInField(cfg, b, fieldKey(cfg, x, y)) <= 0) return false;
+/** Does a tile of the ground lie on a field that still gives something? `known` = the fields worked out so far. */
+export function richAt(cfg: BattleConfig, seed: number, b: BattleState, x: number, y: number, known = new Map<string, Field | null>()): boolean {
+  const key = fieldKey(cfg, x, y);
+  if (leftInField(cfg, b, key) <= 0) return false;
   const { square } = cfg.land.fields;
-  const f = fieldOfSquare(cfg, seed, Math.floor(x / square), Math.floor(y / square));
+  let f = known.get(key);
+  if (f === undefined) known.set(key, (f = fieldOfSquare(cfg, seed, Math.floor(x / square), Math.floor(y / square))));
   return f !== null && inField(f, x, y);
 }
 

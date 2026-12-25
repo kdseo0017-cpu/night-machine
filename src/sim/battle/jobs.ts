@@ -8,11 +8,11 @@ import { placeBuilding, removeBuilding, repairTile, swapBase } from '../map/edit
 import { inBounds } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import type { BattleConfig } from '../../config';
-import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from './battle';
+import { counting, edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from './battle';
 import { takesWork } from './calendar';
 import { newCrop } from './crops';
 import { FOUR, objectDef } from './derive';
-import { addAll, addTo, allAboard, awaited, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, recipeOf, spread, supplied, type Pile } from './goods';
+import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
 import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, replacedBy, takeover, type DemolishTarget, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { enclosedWith, joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
@@ -21,6 +21,7 @@ import { isRaise, mendOf, raisedTo, raisePrice, raiseSeconds, stepOf } from './r
 import { wake } from './needs';
 import { isOpen } from './research';
 import { raiseTier } from './tier';
+import { hasAll, turnsOf } from './turns';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
 import { allAfter, goes, isWaiting, mountLeaves, wallToCome, waitingFor, waitsFor, waitsInVain } from './waiting';
 import { approach, FAR, reachOf } from './ways';
@@ -189,14 +190,15 @@ function takeDown(g: Battle, { layer, tile, def }: DemolishTarget, room?: Job['r
 /** What makes room for a plan is given up once all that the plan needs is aboard, and stays in use until then; in a raid nothing is. */
 export function clearRoom(g: Battle): void {
   if (g.b.raid) return;
-  let some = false;
-  const free = new Map<string, number>();
-  for (const j of g.b.jobs) {
-    if (j.room !== 'kept' || !waitingFor(g, j).some((x) => allAboard(g, x, free))) continue;
-    j.room = 'clear';
-    some = true;
-  }
-  if (some) settle(g);
+  if (!g.b.jobs.some((j) => j.room === 'kept')) return;
+  const clear = counting(g, () =>
+    g.b.jobs.flatMap((x) => {
+      const kept = waitsFor(g, x).filter((j) => j.room === 'kept');
+      return kept.length > 0 && hasAll(g, x) ? kept : [];
+    }),
+  );
+  for (const j of clear) j.room = 'clear';
+  if (clear.length > 0) settle(g);
 }
 
 /** Racks for a crop, on those of the tiles that can take one. */
@@ -447,14 +449,9 @@ export function jobWaits(g: Board, j: Job, clock: Clock): 'kept' | 'raid' | 'bas
   return builders(g).some((o) => takesWork(g.config, g.b, clock, o) || (o.haul?.to.at === 'job' && o.haul.to.id === j.id)) ? null : 'hours';
 }
 
-/** What a job lacks. A part that has to be made for it first stands for what is lacking to make it, down to what no recipe makes. */
+/** What is not aboard for a job. A part that has to be made for it first stands for what is lacking to make it, down to what no recipe makes. */
 export function shortGoods(g: Board, j: Job): string[] {
-  const lacksFor = (item: string): string[] => {
-    const takes = Object.keys(recipeOf(g.cfg, item));
-    return takes.length > 0 ? takes.filter((x) => awaited(g, x) > 0).flatMap(lacksFor) : [item];
-  };
-  const out = lacking(g, j).flatMap((item) => (g.cfg.items[item]?.piece ? lacksFor(item) : [item]));
-  return Object.keys(g.cfg.items).filter((item) => out.includes(item));
+  return kindsIn(g.cfg, turnsOf(g).lacks.get(j.id));
 }
 
 /** The otters that may build. */
@@ -502,12 +499,6 @@ function objectInUse(g: Board, j: Job): boolean {
 export function jobTakes(g: Board, j: Job): boolean {
   const shut = jobShut(g, j);
   return shut === null || shut === 'inUse' || (shut === 'baseWrecked' && j.kind === 'repair');
-}
-
-/** Is what it needs made at this time? For a plan that waits for its turn as well. */
-export function jobNeeds(g: Board, j: Job): boolean {
-  const shut = jobShut(g, j);
-  return shut === null || shut === 'inUse' || shut === 'baseWrecked' || shut === 'place';
 }
 
 /** May otters work on it at this time? */

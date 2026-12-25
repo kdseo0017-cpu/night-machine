@@ -200,19 +200,21 @@ describe('work', () => {
     expect(fuelNobody(board(t))).toBe(true);
   });
 
-  it('of two plans the nearer one is built first, wherever the goods lie', () => {
-    const t = bench(1, withStart({ hour: 9, objects: bare, goods: {} }));
-    const [a] = t.b.otters as [Otter];
-    only(t, { construction: 'normal' }, [a]);
-    only(t, {}, t.b.otters.slice(1));
-    setAll(t, { hunger: 95, rest: 95 });
-    put(t, a, 6, 6);
-    give(t, { tile: t.at(1, 1) }, 'stone', 30);
-    give(t, { tile: t.at(1, 1) }, 'steel', 30);
-    t.step({ type: 'build.place', def: 'wall', tile: t.at(2, 1), turned: false }, { type: 'build.place', def: 'wall', tile: t.at(6, 5), turned: false });
-    const near = t.b.jobs.find((j) => j.tile === t.at(6, 5))!;
-    t.until(() => t.b.jobs.length === 1, 2 * HOUR);
-    expect(t.b.jobs.some((j) => j.id === near.id)).toBe(false);
+  it('of two plans of one stroke the nearer one is built first, wherever the goods lie; of others the one that was placed first', () => {
+    for (const more of [true, false]) {
+      const t = bench(1, withStart({ hour: 9, objects: bare, goods: {} }));
+      const [a] = t.b.otters as [Otter];
+      only(t, { construction: 'normal' }, [a]);
+      only(t, {}, t.b.otters.slice(1));
+      setAll(t, { hunger: 95, rest: 95 });
+      put(t, a, 6, 6);
+      give(t, { tile: t.at(1, 1) }, 'stone', 30);
+      give(t, { tile: t.at(1, 1) }, 'steel', 30);
+      t.step({ type: 'build.place', def: 'wall', tile: t.at(2, 1), turned: false }, { type: 'build.place', def: 'wall', tile: t.at(6, 5), turned: false, more });
+      const near = t.b.jobs.find((j) => j.tile === t.at(6, 5))!;
+      t.until(() => t.b.jobs.length === 1, 2 * HOUR);
+      expect(t.b.jobs.some((j) => j.id === near.id)).toBe(!more);
+    }
   });
 
   it('a stove cooks on until its move is done, and the cook looks for it again', () => {

@@ -171,7 +171,8 @@ export class LookPainter implements Painter {
   }
 
   paced(seconds: number, script: number): void {
-    if (this.budget?.frame(seconds, script)) this.pixels();
+    // It is asked after the picture was drawn, and a new size empties the canvas: the next picture takes it right before it is drawn.
+    if (this.budget?.frame(seconds, script)) this.sized = false;
   }
 
   private sized = false;

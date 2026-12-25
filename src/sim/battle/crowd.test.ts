@@ -129,7 +129,7 @@ describe('a crowd closes up', () => {
       t.run(t.seconds(60));
       expect(t.b.records.at(-1)!.count).toBe(30);
     }
-  }, 60_000);
+  });
 
   it('the first strike from such a place comes after the walk and the wind-up', () => {
     const { t, place } = crowded();
