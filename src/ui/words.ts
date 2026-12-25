@@ -12,7 +12,7 @@ import { builders, demolishGives, jobWaits, needsRepair, openRepairs, shortGoods
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
 import { leftIn, patchOf } from '../sim/battle/outside';
 import { isThere } from '../sim/battle/pastime';
-import { isRaise } from '../sim/battle/raise';
+import { isRaise, sameKind } from '../sim/battle/raise';
 import { projectNow } from '../sim/battle/research';
 import { readPower, turretDraw } from '../sim/battle/power';
 import type { DeckObject, Job, Otter } from '../sim/battle/types';
@@ -25,7 +25,7 @@ import { itemLook } from './looks';
 import { upgradeHtml } from './generator';
 import { raiseHtml, raisePlan } from './raising';
 import { researchHtml, restText } from './research';
-import { cropHtml, freshText, pagesHtml, roomHtml, targetHtml, type OtterTab } from './panels';
+import { cropHtml, freshText, lacks, pagesHtml, roomHtml, targetHtml, type OtterTab } from './panels';
 import { escape, goodsText, meter, sender, swatch, toTable } from './bits';
 import type { Session } from './session';
 
@@ -129,22 +129,30 @@ export function adviceText(board: Board, plan: FuelPlan, toDark: number): string
   }
 }
 
-/** The word for what a plan does: raising a wall is no building of one. */
-const wordOf = (board: Board, j: Job): string => (isRaise(board.map, j) ? 'upgrade' : j.kind);
+/** Does this plan make a better wall of a wall, or a better door of a door? */
+const betters = (board: Board, j: Job): boolean => isRaise(board.map, j) && sameKind(board.cfg, board.map.base[String(j.tile)]?.def ?? '', j.def);
+
+/** The word for what a plan does: that is no building of one. */
+const wordOf = (board: Board, j: Job): string => (betters(board, j) ? 'upgrade' : j.kind);
 
 /** Why a plan is not worked on, or how far it is. `button` = with the way to the table of work. */
 function planText(session: Session, board: Board, j: Job, tile: number, button = false): string {
   const { clock } = session.world;
   const wait = jobWaits(board, j, clock);
   const hour = workHour(board.config, calendarTick(board.b, clock), builders(board));
-  const names = shortGoods(board, j).map((item) => t(`item.${item}`)).join(', ');
+  // The same reckoning as on the cards: what is not aboard at all, and what only other plans have taken.
+  const { missing: none } = lacks(board, j.cost);
+  const [names, claimed] = [true, false].map((is) => shortGoods(board, j).filter((item) => none.includes(item) === is).map((item) => t(`item.${item}`)).join(', ')) as [string, string];
   const toCome = kindsIn(board.cfg, j.cost)
     .filter((item) => missing(j, item) > 0)
     .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
     .join(', ');
   const parts = [t(jobTiles(board, j).includes(tile) ? `plan.${wordOf(board, j)}` : 'plan.away')];
   // When work starts is no fault, only something to know.
-  if (wait) parts.push(`<span class="${wait === 'hours' || wait === 'bench' ? 'dim' : 'bad'}">${escape(t(wait === 'hours' && hour < 0 ? 'wait.cure' : `wait.${wait}`, { goods: names, h: hour }))}</span>${wait === 'nobody' && button ? toTable() : ''}`);
+  if (wait === 'noGoods') {
+    if (names) parts.push(`<span class="bad">${escape(t('wait.noGoods', { goods: names }))}</span>`);
+    if (claimed) parts.push(`<span class="warn">${escape(t('wait.claimed', { goods: claimed }))}</span>`);
+  } else if (wait) parts.push(`<span class="${wait === 'hours' || wait === 'bench' ? 'dim' : 'bad'}">${escape(t(wait === 'hours' && hour < 0 ? 'wait.cure' : `wait.${wait}`, { h: hour }))}</span>${wait === 'nobody' && button ? toTable() : ''}`);
   if (toCome) parts.push(escape(t('plan.goods', { goods: toCome })));
   return parts.map((p) => `<div>${p}</div>`).join('');
 }
@@ -300,7 +308,7 @@ export function raidResultHtml(board: Board, raid: number): string {
 export function panelHtml(session: Session, board: Board, tile: number, movable: boolean, asker = -1): string {
   const plan = planFor(board, tile);
   // What is to stand here comes before what stands here now.
-  const coming = plan && !isRaise(board.map, plan) && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
+  const coming = plan && !betters(board, plan) && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
   const about = (coming ? `<b class="title">${escape(t(`thing.${plan.def}`))}</b>` : thingHtml(session, board, tile)) + (plan ? planText(session, board, plan, tile, true) : '');
   return about && about + actions(board, tile, movable, asker);
 }

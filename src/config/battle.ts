@@ -502,7 +502,7 @@ export const beginning: StartDef = {
   // Both ways to close the machine need the two at the ends; the one in the middle is a door [ops, for testing].
   wrecks: [CUT[0]!, CUT[4]!, CUT[8]!],
   doors: [
-    { def: 'door', x: 4, y: 8 },
+    { def: 'door', x: 8, y: 4 }, // halfway along the side across from the cut [director 2026-12-25]
     { def: 'door', ...CUT[4]! },
   ],
   // The basic guns, a step at every corner and one turret [director 2026-12-24]; where the rack and the turret stand [Claude, for testing].
@@ -725,7 +725,7 @@ export const battleNumbers: BattleConfig = {
       w: 1,
       h: 2,
       buildable: true,
-      cost: { steel: 36 }, // 30 steel and two components that count as 3: it has to stand on the first day
+      cost: { stone: 20, steel: 10 }, // [director 2026-12-25: far less steel; amounts for testing] and no component: it has to stand on the first day
       buildSeconds: 30,
       hp: 150, // docs/design/otters-day.md, 12.6
       roomTag: 'stove',
@@ -854,9 +854,9 @@ export const battleNumbers: BattleConfig = {
       device: { runs: 'always', crewed: true, heavy: false, column: 'research', keepsHalf: false, recipes: null, draw: 50, makes: [], picks: false, dishes: false, researches: true, perHour: 0, pace: {}, takes: null, parts: {}, outVolume: 0, fieldPace: 1 },
     },
   },
-  // Amounts and paces [ops, for testing].
+  // Amounts and paces [ops, for testing]; stone comes quicker than ore [director 2026-12-25; amount for testing].
   terrain: {
-    tallRock: { blocksMove: true, blocksSight: true, item: 'stone', amount: 30, perHour: 30 },
+    tallRock: { blocksMove: true, blocksSight: true, item: 'stone', amount: 30, perHour: 60 },
     oreVein: { blocksMove: false, blocksSight: false, item: 'ore', amount: 40, perHour: 15 },
   },
   land: {

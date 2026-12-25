@@ -280,7 +280,7 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
 ### The stove
 
-12.6 A stove is 2×1, has 150 health, takes 30 s to build and costs 36 steel in this build. (tuned)
+12.6 A stove is 2×1, has 150 health, takes 30 s to build and costs 20 stone and 10 steel, like the workbench *(director 2026-12-25, amounts for testing; until then 36 steel)*. (tuned)
 
   *Changed from the old game: 30 steel and 2 components, because there are no components yet; one counts as 3 steel, as with the freezer rack. From build 3 it is 30 steel and 2 components again.*
 

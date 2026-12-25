@@ -17,7 +17,7 @@ import { jobWaits, openRepairs } from './jobs';
 import { jobTiles } from './placement';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, type PowerClaim } from './power';
-import { CORNERS, NO_RACKS, bench, disarm, eventsOf, have, putObject, stageRaid, supplies, type Bench, fell, BARE, fromSide, giving } from './testHelpers';
+import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putObject, stageRaid, supplies, type Bench, fell, BARE, fromSide, giving } from './testHelpers';
 import type { Monster } from './types';
 
 const B = battleConfig.battle;
@@ -704,6 +704,96 @@ describe('work between raids', () => {
       const t = bench();
       const more = 1 as unknown as boolean;
       expect([t.reason({ type: 'job.cancel', job: 1, more }), t.reason({ type: 'demolish.order', tile: 1, more })]).toEqual(['badPayload', 'badPayload']);
+    });
+  });
+
+  describe('a plan on a plan', () => {
+    const plansOf = (t: Bench): string[] => t.b.jobs.map((j) => [j.kind, j.layer, j.tile, j.def, j.turned, j.from].join()).sort();
+    const place = (def: string, tile: number, turned = false, more = false) => ({ type: 'build.place', def, tile, turned, more }) as const;
+    /** A base with stone and steel enough, and free floor at (1..5, 6). */
+    const base = (): Bench => {
+      const t = bench(1, { start: { ...HOUSE, crops: [] }, ...BARE });
+      supplies(t);
+      return t;
+    };
+
+    it('takes its place, also where only a part of it lies; its goods stay aboard; undo gives the old ones back', () => {
+      const t = base();
+      const [a, b, c] = [t.at(2, 6), t.at(3, 6), t.at(4, 6)];
+      t.step(place('wall', a));
+      t.step(place('wall', b));
+      t.step(place('materialRack', c));
+      t.until(() => t.b.jobs.some((j) => Object.keys(j.got).length > 0), t.seconds(60));
+      const [plans, stone] = [plansOf(t), have(t, 'stone')];
+      const wide = Object.keys(B.objects).find((id) => B.objects[id]!.buildable && B.objects[id]!.w === 2 && B.objects[id]!.h === 1)!;
+      expect(t.reason(place(wide, a))).toBeNull();
+      expect(t.b.jobs.map((j) => [j.def, j.tile])).toEqual([['materialRack', c], [wide, a]]);
+      expect([have(t, 'stone'), checkBattle(t.world, t.config)]).toEqual([stone, []]);
+      t.step({ type: 'order.undo' });
+      expect(plansOf(t)).toEqual(plans);
+      expect(t.reason({ type: 'order.undo' })).toBe('nothingToUndo');
+    });
+
+    it('nothing happens when it is the same; turned round it is another', () => {
+      const t = base();
+      const tile = t.at(1, 5);
+      t.step(place('bed', tile));
+      const id = t.b.jobs[0]!.id;
+      expect(t.reason(place('bed', tile))).toBe('unchanged');
+      expect([t.b.jobs.map((j) => j.id), t.b.off]).toEqual([[id], undefined]);
+      expect(t.reason(place('bed', tile, true))).toBeNull();
+      expect(t.b.jobs.map((j) => [j.def, j.turned])).toEqual([['bed', true]]);
+    });
+
+    it('one stroke over several is undone as one', () => {
+      const t = base();
+      const row = [2, 3, 4].map((x) => t.at(x, 6));
+      t.step({ type: 'crop.mark', tiles: row, def: 'mushroom' });
+      const plans = plansOf(t);
+      row.forEach((tile, i) => t.step(place('materialRack', tile, false, i > 0)));
+      expect(t.b.jobs.map((j) => [j.def, j.tile])).toEqual(row.map((tile) => ['materialRack', tile]));
+      t.step({ type: 'order.undo' });
+      expect(plansOf(t)).toEqual(plans);
+      // Racks for a crop go on plans just the same.
+      t.step(place('wall', row[1]!));
+      t.step({ type: 'crop.mark', tiles: row, def: 'mushroom' });
+      expect(plansOf(t)).toEqual(plans);
+    });
+
+    it('what is to be moved there stays where it is; what is moved takes the place of a plan', () => {
+      const t = base();
+      const [tile, bed] = [t.at(3, 6), t.b.objects.find((o) => o.def === 'bed')!];
+      t.step({ type: 'object.move', object: bed.id, tile, turned: true });
+      const plans = plansOf(t);
+      t.step(place('wall', tile));
+      expect(plansOf(t)).toEqual([['build', 'base', tile, 'wall', false, -1].join()]);
+      t.step({ type: 'order.undo' });
+      expect(plansOf(t)).toEqual(plans);
+      t.step({ type: 'job.cancel', job: t.b.jobs[0]!.id }, place('wall', tile));
+      t.step({ type: 'object.move', object: bed.id, tile, turned: true });
+      expect(plansOf(t)).toEqual(plans);
+    });
+
+    it('turrets go by themselves: one takes the place of another, and neither touches what is planned for the wall', () => {
+      const t = base();
+      const tile = t.at(4, 0);
+      t.step(place('turret', tile));
+      expect(t.reason(place('door', tile))).toBe('occupied');
+      t.step(place('mortar', tile));
+      expect(t.b.jobs.map((j) => [j.layer, j.def])).toEqual([['mount', 'mortar']]);
+      t.step({ type: 'order.undo' });
+      expect(t.b.jobs.map((j) => [j.layer, j.def])).toEqual([['mount', 'turret']]);
+    });
+
+    it('what stands is in the way as before, and a way is not sealed by it', () => {
+      const t = base();
+      expect(t.reason(place('wall', t.b.objects.find((o) => o.def === 'materialRack')!.tile))).toBe('occupied');
+      const u = bench();
+      supplies(u);
+      u.step(place('wall', u.at(1, 2)), place('door', u.at(2, 1)));
+      expect(u.b.jobs).toHaveLength(2);
+      expect(u.reason(place('wall', u.at(2, 1)))).toBe('sealsWay');
+      expect(u.b.jobs.map((j) => j.def)).toEqual(['wall', 'door']);
     });
   });
 

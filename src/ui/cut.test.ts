@@ -35,9 +35,10 @@ const setup = () => {
 describe('which way a door stands', () => {
   it('goes with the walls beside it, and alone in the cut with the edge of its module', () => {
     const { board, at, shut } = setup();
-    // At the start nothing stands beside the fallen door; the other door is in the wall at the bottom.
+    // At the start nothing stands beside the fallen door; the other door is in the wall across from it.
     expect(board().map.base[String(at(0, 4))]).toMatchObject({ def: 'door', wrecked: true });
-    expect([runsUp(board(), at(0, 4)), runsUp(board(), at(4, 8))]).toEqual([true, false]);
+    expect(board().map.base[String(at(N - 1, 4))]).toMatchObject({ def: 'door', wrecked: false });
+    expect([runsUp(board(), at(0, 4)), runsUp(board(), at(N - 1, 4)), runsUp(board(), at(4, N - 1))]).toEqual([true, true, false]);
     shut('door');
     expect(runsUp(board(), at(0, 4))).toBe(true);
   });

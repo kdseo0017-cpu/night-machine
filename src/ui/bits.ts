@@ -30,11 +30,12 @@ export function otterFace(scarf: string, step: number): string {
   return `<svg class="otterFace" viewBox="0 0 48 48"><path d="M8 38c4-7 28-7 32 0v6H8z" fill="${scarf}"/><circle cx="10" cy="14" r="5" fill="#7b5233"/><circle cx="38" cy="14" r="5" fill="#7b5233"/><ellipse cx="24" cy="22" rx="17" ry="15.5" fill="#9a6a43"/><ellipse cx="24" cy="28" rx="11" ry="8.5" fill="#ecd3b0"/><circle cx="16.5" cy="19" r="2.3" fill="#201510"/><circle cx="31.5" cy="19" r="2.3" fill="#201510"/><ellipse cx="24" cy="24" rx="3.4" ry="2.4" fill="#201510"/><path d="M14 27l-8-1.5M14 30l-7 2M34 27l8-1.5M34 30l7 2" stroke="#d9c3a2" stroke-width="0.9" stroke-linecap="round"/><path transform="translate(14 17.5)" d="${mouth}" stroke="#201510" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>`;
 }
 
-/** Goods as pictures and numbers, for the build cards. A click on a picture tells about the item. */
-export function amounts(goods: Goods, short: readonly string[] = []): string {
+/** Goods as pictures and numbers, for the build cards: red what is missing, yellow what is claimed. A click on a picture tells about the item. */
+export function amounts(goods: Goods, short: { missing: readonly string[]; claimed: readonly string[] } = { missing: [], claimed: [] }): string {
+  const colour = (item: string): string => (short.missing.includes(item) ? 'short' : short.claimed.includes(item) ? 'claimed' : '');
   return Object.entries(goods)
     .filter(([, n]) => n > 0)
-    .map(([item, n]) => `<span class="of" data-product="${item}">${swatch(item)}</span>${short.includes(item) ? `<span class="short">${n}</span>` : n}`)
+    .map(([item, n]) => `<span class="of" data-product="${item}">${swatch(item)}</span>${colour(item) ? `<span class="${colour(item)}">${n}</span>` : n}`)
     .join(' ');
 }
 

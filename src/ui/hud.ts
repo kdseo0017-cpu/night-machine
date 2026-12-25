@@ -21,7 +21,7 @@ import { lang, t } from './i18n';
 import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
 import type { Chip, Notes } from './notes';
 import type { Portrayed } from './painter';
-import { aboard, cardOf, foodClass, lacks, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
+import { aboard, cardOf, foodClass, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
 import { skillFacts } from './skills';
 import { known, lockText, showAs } from './research';
 import type { Session } from './session';
@@ -775,7 +775,7 @@ export class Hud {
       } else if (id === 'rebuild') {
         on = b.rebuild;
       } else if (!(TOOLS as readonly string[]).includes(id)) {
-        cost = id === 'module' ? modulePrice(board, tool.kind === 'module' ? this.controls.preview(board)?.tile : undefined) : priceOf(board, id);
+        cost = this.cost(board, id);
         on = (tool.kind === 'build' || tool.kind === 'crop') && tool.def === id;
         if (id === 'module') {
           on = tool.kind === 'module';
@@ -789,6 +789,12 @@ export class Hud {
       flag(button, 'poor', poor);
       button.disabled = !usable;
     }
+  }
+
+  /** What a card costs: a module with it in hand, at the place where it would go. */
+  private cost(board: Board, id: string): Goods {
+    if (id !== 'module') return priceOf(board, id);
+    return modulePrice(board, this.controls.tool.kind === 'module' ? this.controls.preview(board)?.tile : undefined);
   }
 
   private about(board: Board, id: string): string {
@@ -814,7 +820,8 @@ export class Hud {
         if (1 + board.b.joined.length >= moduleCap(board)) return t(`reason.${capReason(board)}`);
         const { store } = readFuel(board);
         const rate = fuelRate(board);
-        return t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });
+        const text = t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });
+        return `${text} ${lacksText(board, this.cost(board, id))}`.trim();
       }
       default: {
         const crop = cfg.day.crops[id];
@@ -827,7 +834,7 @@ export class Hud {
         const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw } : { more: Math.round(100 * ((cfg.objects[id]?.patientPace ?? 1) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
-        return lacks(board, priceOf(board, id)).length > 0 ? `${text} ${t('about.poor')}` : text;
+        return `${text} ${lacksText(board, this.cost(board, id))}`.trim();
       }
     }
   }

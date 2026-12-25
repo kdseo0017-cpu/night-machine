@@ -5,7 +5,7 @@
  * every save, not by the computer's clock.
  */
 import type { Sky } from '../sim/battle/calendar';
-import { fromThisVersion, parseSlot, Session, type SlotFile } from './session';
+import { opens, parseSlot, Session, type SlotFile } from './session';
 
 /** The slot of build 1 is the player's own. */
 const OWN = 'night-machine-save';
@@ -96,7 +96,7 @@ export class Saves {
 function fromElsewhere(text: string): boolean {
   try {
     const data = JSON.parse(text) as { format?: unknown; world?: unknown; log?: unknown } | null;
-    return data?.format === 'night-machine-slot' && typeof data.world === 'string' && !fromThisVersion(data.log);
+    return data?.format === 'night-machine-slot' && typeof data.world === 'string' && !opens(data.log);
   } catch {
     return false;
   }

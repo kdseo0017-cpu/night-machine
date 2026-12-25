@@ -10,7 +10,7 @@ import { hungBefore, outward } from '../sim/battle/rig';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
-import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, staysDoor, yields } from '../sim/battle/placement';
+import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, replacedBy, staysDoor, yields } from '../sim/battle/placement';
 import { powerGauge, type PowerGauge } from '../sim/battle/power';
 import { goalProblem } from '../sim/battle/travel';
 import { isOpen } from '../sim/battle/research';
@@ -48,6 +48,8 @@ export interface Preview {
   turned: boolean;
   /** Rejection reason, or null when it may go here. */
   problem: string | null;
+  /** It is there or planned there already, just so: a click changes nothing. */
+  same: boolean;
 }
 
 /** What a wiping drag takes along: plans, or things that stand, all like the one it began on. */
@@ -272,23 +274,23 @@ export class Controls {
       if (object?.onHull) {
         const tile = this.onHull(board, tool.def);
         const side = outward(board, tile);
-        return { def: tool.def, tile, tiles: [side ? tile + side[1] * board.d.width + side[0] : tile], turned: false, problem: buildProblem(board, tool.def, tile, false) };
+        return { def: tool.def, tile, tiles: [side ? tile + side[1] * board.d.width + side[0] : tile], turned: false, ...verdict(buildProblem(board, tool.def, tile, false)) };
       }
       const tile = object?.firingStep ? this.behindWall(board, tool.def) : hover;
       const tiles = object ? footprint(object, tile, tool.turned, board.d.width) : [tile];
-      return { def: tool.def, tile, tiles, turned: tool.turned, problem: buildProblem(board, tool.def, tile, tool.turned) };
+      return { def: tool.def, tile, tiles, turned: tool.turned, ...verdict(buildProblem(board, tool.def, tile, tool.turned)) };
     }
-    if (tool.kind === 'crop') return { def: tool.def, tile: hover, tiles: [hover], turned: false, problem: cropProblem(board, hover) };
+    if (tool.kind === 'crop') return { def: tool.def, tile: hover, tiles: [hover], turned: false, ...verdict(cropProblem(board, tool.def, hover)) };
     if (tool.kind === 'module') {
       const tile = this.beside(board);
-      return { def: 'module', tile, tiles: moduleTiles(board, tile), turned: false, problem: moduleProblem(board, tile) };
+      return { def: 'module', tile, tiles: moduleTiles(board, tile), turned: false, ...verdict(moduleProblem(board, tile)) };
     }
     if (tool.kind !== 'carry') return null;
     const def = tool.what === 'object' ? board.cfg.objects[tool.def] : undefined;
     const tiles = def ? footprint(def, hover, tool.turned, board.d.width) : [hover];
     const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned);
     const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned);
-    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem };
+    return { def: tool.def, tile: hover, tiles, turned: tool.turned, problem: home ? null : problem, same: home };
   }
 
   /** Where something hangs while the mouse is on the ground before the hull: on the wall behind it, where it can if there are two. */
@@ -320,7 +322,11 @@ export class Controls {
     const board = session.board();
     if (placed >= 0) return powerGauge(session.world.state, config, tool.def, planOn(board, placed) !== undefined);
     const preview = this.preview(board);
-    return preview && !preview.problem ? powerGauge(session.world.state, config, tool.def) : null;
+    if (!preview || preview.problem || preview.same) return null;
+    // A plan that makes room for it takes its power along.
+    const { state } = session.world;
+    const gone = replacedBy(board, 'mount', [preview.tile]);
+    return powerGauge(state.battle ? { ...state, battle: { ...state.battle, jobs: state.battle.jobs.filter((j) => !gone.includes(j)) } } : state, config, tool.def);
   }
 
   /** Where the machine would go with a click at the mouse: how many tiles from where it is, and why it cannot. Null without the tool for it. */
@@ -511,7 +517,7 @@ export class Controls {
         continue;
       }
       const p = this.preview(board);
-      if (!p || p.problem || this.laid.has(p.tile) || (tool.kind === 'build' && staysDoor(board, tool.def, p.tile))) continue;
+      if (!p || p.problem || p.same || this.laid.has(p.tile) || (tool.kind === 'build' && staysDoor(board, tool.def, p.tile))) continue;
       if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [this.hover], def: tool.def, more: this.stroke });
       else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned, more: this.stroke });
       this.stroke = true;
@@ -533,7 +539,7 @@ export class Controls {
     switch (tool.kind) {
       case 'build': {
         const p = this.preview(board);
-        if (!p) return;
+        if (!p || p.same) return;
         if (p.problem) return this.refuse(p.problem);
         // It stays in hand for the next one; plans may wait for their goods.
         this.stroke = true;
@@ -556,6 +562,7 @@ export class Controls {
       }
       case 'crop': {
         const p = this.preview(board);
+        if (p?.same) return;
         if (p?.problem) return this.refuse(p.problem);
         this.stroke = true;
         return send({ type: 'crop.mark', tiles: [hover], def: tool.def });
@@ -564,7 +571,7 @@ export class Controls {
         const p = this.preview(board);
         if (!p) return;
         if (p.problem) return this.refuse(p.problem);
-        send({ type: 'module.place', tile: p.tile });
+        if (!p.same) send({ type: 'module.place', tile: p.tile });
         this.tool = HAND;
         return;
       }
@@ -717,6 +724,11 @@ export function digOrders(board: Board, tiles: readonly number[]): { dig: number
 function occupied(board: Board, tile: number): boolean {
   const key = String(tile);
   return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOn(board, tile) !== undefined || hungBefore(board, tile) !== undefined || (standsStill(board) && (board.d.land[tile] ?? 0) !== 0);
+}
+
+/** Why a place will not do; the very plan that is there already is no hindrance, and no order either. */
+function verdict(problem: string | null): Pick<Preview, 'problem' | 'same'> {
+  return problem === 'unchanged' ? { problem: null, same: true } : { problem, same: false };
 }
 
 function samePanel(board: Board, a: number, b: number): boolean {

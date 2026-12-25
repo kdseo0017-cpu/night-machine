@@ -183,7 +183,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 ### Placing plans
 
-1. `[old]` Dragging judges each tile by itself: good tiles are placed, bad ones are refused. `[decided 2026-12-23]` Firing steps are laid the same way, along the inside of the outer wall; the player decides how much of the wall gets them, and nothing is laid by itself. *[for testing]* With the mouse on the wall itself they go on the floor right behind it. Things of several tiles are placed whole or not at all.
+1. `[old]` Dragging judges each tile by itself: good tiles are placed, bad ones are refused. `[decided 2026-12-23]` Firing steps are laid the same way, along the inside of the outer wall; the player decides how much of the wall gets them, and nothing is laid by itself. *[for testing]* With the mouse on the wall itself they go on the floor right behind it. Things of several tiles are placed whole or not at all. `[decided 2026-12-25]` **A plan on a plan:** what is placed where something else is only planned takes the place of that plan, also where the two only touch in part; the old plan is called off by rule 6. The very same plan again changes nothing. Undo takes the new plan back and gives the old ones back. A plan for a wall top and one for the floor are not in each other's way. What stands already is in the way as before.
 2. `[old]` Only the first reason is given.
 3. `[old]` A thing that needs research is refused before its place is looked at.
 4. `[old]` A plan closes no way, makes no room, draws no power and cannot be hit.
@@ -357,7 +357,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 | One save, written over at every dawn | see below |
 
 **What a run starts with in build 2** (one list; the other documents point here) `[decided 2026-12-23]`: two modules side by side, torn off a big base.
-- The core: the heart generator in the centre with 300 shale, one rig on the hull, outer walls on three sides with one door. The side toward the other module, the cut, is open; the walls at its two ends are wrecks.
+- The core: the heart generator in the centre with 300 shale, one rig on the hull, outer walls on three sides with one door *(since 2026-12-25 halfway along the side across from the cut [director]; before, in the south wall)*. The side toward the other module, the cut, is open; the walls at its two ends are wrecks.
 - The cargo deck: bare, without walls, with the goods in piles: 400 stone, 300 steel, 29 preserved meals `[for testing]`.
 - *(Since 2026-12-24, addendum 30:)* in the core the combat rack with the basic guns, a firing step in each of its four inside corners, and one basic turret on the outer corner of the wall that is away from the cut, on the side opposite the door `[place: Claude, for testing]`.
 - Nothing else. Beds (20 stone; until 2026-12-25 10 steel) and material racks (10 stone; until then 5 steel) are built like everything else `[for testing]`. *(Until 2026-12-24 the combat rack, 25 steel, had to be built too.)*

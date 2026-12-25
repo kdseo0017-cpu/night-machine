@@ -14,14 +14,17 @@ import { lift, putDown } from './goods';
 import { hangAgain } from './rig';
 import { leaveWork, lookAgain, orderModule } from './jobs';
 import { leaveEnclosed, unmarkUnder } from './outside';
-import { flood, moduleTiles, moduleWalls, otterFloor, rockNear } from './placement';
+import { flood, moduleTiles, moduleWalls, otterFloor, replacedBy, rockNear } from './placement';
 import { capReason, moduleCap } from './tier';
 
 /** Why no module can be joined with its top-left tile here, or null. */
 export function moduleProblem(g: Board, tile: TileIndex): string | null {
   const { b, d, map } = g;
   const { size } = b.deck;
-  if (b.jobs.some((j) => j.layer === 'deck')) return 'occupied';
+  // One at a time; another place for it that touches the old one takes the place of that plan.
+  const plan = b.jobs.find((j) => j.layer === 'deck');
+  if (plan?.tile === tile) return 'unchanged';
+  if (plan && replacedBy(g, 'deck', moduleTiles(g, tile)).length === 0) return 'occupied';
   if (1 + b.joined.length >= moduleCap(g)) return capReason(g);
   if (b.travel.phase !== 'anchored') return 'notAnchored';
   if (!inBounds(map, tile) || (tile % d.width) + size > d.width || Math.floor(tile / d.width) + size > d.height) return 'noJoint';

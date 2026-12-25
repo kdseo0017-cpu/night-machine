@@ -216,21 +216,38 @@ export function tableHtml(board: Board): string {
 // Cards
 // ------------------------------------------------------------------------------------------------
 
-/** The kinds of which there is less aboard than this, leaving out what other plans have a claim on, themselves or through what is made for them. */
-export function lacks(board: Board, cost: Goods): string[] {
-  const { b, cfg } = board;
-  const left = (item: string): number => total(b, item) - b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0);
-  const toMake = Object.fromEntries(Object.entries(cost).filter(([item, n]) => !cfg.items[item]?.piece || left(item) < n));
-  const takes = materials(cfg, toMake);
-  return Object.keys(takes).filter((item) => left(item) - plansTake(board, item) < (takes[item] ?? 0));
+/** What a price asks for beyond what there is. */
+export interface Lacks {
+  /** The kinds of which there is less aboard than that. */
+  missing: string[];
+  /** The kinds of which there is enough aboard, but not beside what other plans take, themselves or through what is made for them [director 2026-12-25]. */
+  claimed: string[];
 }
 
-/** What a card says of its thing: the price, with what is missing in red whether it can be had yet or not. */
+export function lacks(board: Board, cost: Goods): Lacks {
+  const { b, cfg } = board;
+  const short = (left: (item: string) => number, take: (item: string) => number): string[] => {
+    const toMake = Object.fromEntries(Object.entries(cost).filter(([item, n]) => !cfg.items[item]?.piece || left(item) < n));
+    const takes = materials(cfg, toMake);
+    return Object.keys(takes).filter((item) => left(item) - take(item) < (takes[item] ?? 0));
+  };
+  const missing = short((item) => total(b, item), () => 0);
+  const all = short((item) => total(b, item) - b.jobs.reduce((sum, j) => sum + (j.cost[item] ?? 0), 0), (item) => plansTake(board, item));
+  return { missing, claimed: all.filter((item) => !missing.includes(item)) };
+}
+
+/** What a card says of its thing: the price, with what is missing in red and what other plans take first in yellow, whether it can be had yet or not. */
 export function cardOf(board: Board, id: string, cost: Goods): { price: string; shut: boolean; poor: boolean } {
   const shut = lockText(board, id) !== '';
-  const missing = lacks(board, cost);
+  const short = lacks(board, cost);
   // A turret shows what the workbench makes it of.
-  return { price: amounts(materials(board.cfg, cost), missing), shut, poor: !shut && missing.length > 0 };
+  return { price: amounts(materials(board.cfg, cost), short), shut, poor: !shut && short.missing.length > 0 };
+}
+
+/** The same in words, for the help of a card; '' = there is enough. */
+export function lacksText(board: Board, cost: Goods): string {
+  const { missing, claimed } = lacks(board, cost);
+  return missing.length > 0 ? t('about.poor') : claimed.length > 0 ? t('about.claimed') : '';
 }
 
 // ------------------------------------------------------------------------------------------------
