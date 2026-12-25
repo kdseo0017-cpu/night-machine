@@ -20,6 +20,8 @@ import type { Strokes } from './strokes';
 const AGAIN = 0.35;
 /** How fast the bakes are played: a little slower than life they weigh more, and the eyes have less to follow. [Claude, for testing] */
 const PACE = { jet: 0.74, fire: 0.8, spread: 0.12 };
+/** The range in tiles that the bake, its lamps and its fires on the ground are made for; for another they are drawn longer or shorter. */
+const MADE_FOR = 4;
 /** Tiles that fuel flies in a second, for how a swinging jet bends. [Claude, for testing] */
 const FLIES = 15;
 /** The most a jet turns from one of its `BENDS` to the next, in radians: a little more than the nozzle's own speed makes. */
@@ -51,6 +53,8 @@ interface Burning {
   tile: number;
   x: number;
   y: number;
+  /** How much longer it is than the bake. */
+  long: number;
   /** Seconds since it was lit, since the last word of it, and since the nozzle has shut (-1 = it is open). */
   age: number;
   heard: number;
@@ -111,7 +115,7 @@ export class Flames {
   private final = 0;
 
   /** A jet burns out of the projector on this tile. */
-  burns(tile: number, from: Spot, angle: number): void {
+  burns(tile: number, from: Spot, angle: number, range: number): void {
     const jet = this.burning.get(tile);
     if (jet && jet.shut < AGAIN) {
       if (jet.shut >= 0) jet.age = jet.last + jet.shut;
@@ -121,7 +125,7 @@ export class Flames {
     }
     // The last of the fuel burns out while the new catches fire.
     if (jet) this.dying.push(jet);
-    this.burning.set(tile, { tile, x: from.x, y: from.y, age: 0, heard: 0, shut: -1, looks: Array<number>(LOOK.kept).fill(angle), since: 0, seed: this.seeds++, drops: 0, last: 0, ends: 0, ending: 0, glows: 0 });
+    this.burning.set(tile, { tile, x: from.x, y: from.y, long: range / MADE_FOR, age: 0, heard: 0, shut: -1, looks: Array<number>(LOOK.kept).fill(angle), since: 0, seed: this.seeds++, drops: 0, last: 0, ends: 0, ending: 0, glows: 0 });
   }
 
   /** 0-1: how hot the air is where a jet burns. */
@@ -180,7 +184,7 @@ export class Flames {
       for (; j.drops < j.age - LEFT.after; j.drops += LEFT.every) {
         const n = this.seeds++;
         const pool = Math.floor(j.drops / LEFT.every / LEFT.pool) * 131 + j.tile;
-        const far = between([LEFT.near, LEFT.far], Math.sqrt(hash2(pool, 1, 7)));
+        const far = j.long * between([LEFT.near, LEFT.far], Math.sqrt(hash2(pool, 1, 7)));
         const a = to + (hash2(pool, 2, 7) - 0.5) * 2 * LEFT.wide;
         const off = LEFT.apart * Math.sqrt(hash2(n, 5, 7));
         const round = hash2(n, 6, 7) * Math.PI * 2;
@@ -209,9 +213,10 @@ export class Flames {
     for (const j of this.all) {
       const k = this.shine(j) * (calm ? 0.7 : 1);
       LAMPS.forEach((l, i) => {
-        const a = this.lookedAt(j, l.ahead);
+        const ahead = l.ahead * j.long;
+        const a = this.lookedAt(j, ahead);
         // Its light walks out with the fuel.
-        rig.flash(j.x + Math.cos(a) * l.ahead, GROUND_Y + l.up + (i === 0 ? 0.6 : 0), j.y + Math.sin(a) * l.ahead, l.reach, COLOR.jet, l.k * k * (i === 0 ? 1 : smoothstep(0.15, 0.6, j.age)));
+        rig.flash(j.x + Math.cos(a) * ahead, GROUND_Y + l.up + (i === 0 ? 0.6 : 0), j.y + Math.sin(a) * ahead, l.reach * Math.sqrt(j.long), COLOR.jet, l.k * k * (i === 0 ? 1 : smoothstep(0.15, 0.6, j.age)));
       });
     }
     // The fires on the ground share one lamp: the middle of them.
@@ -226,7 +231,7 @@ export class Flames {
   }
 
   private lookedAt(j: Burning, far: number): number {
-    const k = Math.min(LOOK.kept - 1.001, far / FLIES / LOOK.every);
+    const k = Math.min(LOOK.kept - 1.001, far / (FLIES * j.long) / LOOK.every);
     const i = Math.floor(k);
     return (j.looks[i] as number) + ((j.looks[i + 1] as number) - (j.looks[i] as number)) * (k - i);
   }
@@ -258,10 +263,10 @@ export class Flames {
         jets.put({
           at: [j.x + Math.cos(j.looks[0] as number) * NOZZLE.ahead, WALL_H + NOZZLE.up, j.y + Math.sin(j.looks[0] as number) * NOZZLE.ahead],
           low: ground + OVER,
-          bends: this.bent(j, long + x0),
+          bends: this.bent(j, (long + x0) * j.long),
           now, then: [Math.min(Math.floor(e), this.final), Math.min(Math.floor(e) + 1, this.final), e % 1],
           mixed: smoothstep(0, 1, j.ends),
-          mirrored: hash2(j.seed, 5, 7) > 0.5, long: 1, bright: short ? 1 - smoothstep(0, 0.3, j.shut) : 1,
+          mirrored: hash2(j.seed, 5, 7) > 0.5, long: j.long, bright: short ? 1 - smoothstep(0, 0.3, j.shut) : 1,
         });
       }
       jets.end();

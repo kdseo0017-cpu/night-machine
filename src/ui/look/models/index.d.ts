@@ -101,6 +101,7 @@ export const combatRack: Model;
 export const rig: Model;
 export const handdrill: Model & { air(fx: Air, state: Words, time: number): void };
 export const vein: Model;
+export const lode: Model;
 export const smelter: Model;
 export const refinery: Model;
 export const lever: Model;
@@ -118,8 +119,8 @@ export const fiberwood: Model;
 export const LIE: { x: number; y: number; z: number };
 /** EYE_AT = the eye to its fire, tiles from its middle along x. */
 export const heart: Model & { EYE_AT: number };
-/** The same from the second tier on. */
-export const heart2: Model & { EYE_AT: number };
+/** The same from the second tier on. `parts` = what of it lies on the first one while it is fitted, `off` = what the first one has lost by then. */
+export const heart2: Model & { EYE_AT: number; parts: Model; off(fitted: number): readonly string[] };
 export const turret: Model & {
   /** All that the motion and the effects know of its body: see turret.js. */
   PLAN: {

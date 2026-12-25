@@ -19,6 +19,7 @@ import { Deck, HEAD, HEADLAMPS, leading, TAIL, type Headlamp } from './deck';
 import { GROUND_Y, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
 import { LookFx } from './fx';
+import { unpacking } from './gl/baked';
 import { PixelBudget } from './gl/budget';
 import { CardClock } from './gl/clock';
 import { makeLean } from './gl/lean';
@@ -79,10 +80,10 @@ export class LookPainter implements Painter {
   private readonly flow = new Flow();
   private readonly still = new Still();
   private readonly card: CardClock;
-  private readonly relief: THREE.WebGLRenderTarget;
+  private relief: THREE.WebGLRenderTarget | null = null;
   private readonly uploads = new Uploads(shared);
   private readonly budget: PixelBudget | null;
-  private readonly rock: THREE.WebGLRenderTarget | null = null;
+  private rock: THREE.WebGLRenderTarget | null = null;
   private calm = false;
   private board: Board | null = null;
   private mapRev = -1;
@@ -98,6 +99,8 @@ export class LookPainter implements Painter {
     readonly quality: Quality,
     /** The graphics card has dropped the picture. */
     lost: () => void,
+    /** For the tests alone (main.ts): all is worked out as always, but the graphics card draws nothing. */
+    public blind = false,
   ) {
     const marks = this.markCanvas.getContext('2d');
     const gl = this.glCanvas.getContext('webgl2', { antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance' });
@@ -117,6 +120,7 @@ export class LookPainter implements Painter {
     const lean = (style.lean = quality === 'light');
     // Asking after every shader whether it is well makes a slow computer wait; the tests ask with the other pictures.
     renderer.debug.checkShaderErrors = !lean;
+    if (blind) unpacking.wait = new Promise((done) => (this.unpack = done));
     const { scene } = this;
     this.camera.up.set(0, 0, -1);
     const mats = materials();
@@ -132,16 +136,23 @@ export class LookPainter implements Painter {
     this.cues = this.fx.cues;
     this.budget = lean ? new PixelBudget() : null;
     this.post = new Post(renderer, scene, this.camera, quality === 'high' ? 10 : 6, lean);
-    if (lean) {
-      const { relief, rock } = makeLean(renderer, 512);
+    if (!blind) this.carve();
+    host.append(this.glCanvas, this.markCanvas);
+    show.camera.lean(TILT);
+  }
+
+  private unpack = (): void => {};
+  /** Makes the ground's relief, which takes the graphics card a moment, and lets the baked pictures come. */
+  private carve(): void {
+    this.unpack();
+    if (style.lean) {
+      const { relief, rock } = makeLean(this.renderer, 512);
       this.relief = relief;
       shared.uRock.value = (this.rock = rock).texture;
       this.ruts.behind();
       this.deck.floorOrder = 1;
-    } else this.relief = makeRelief(renderer, quality === 'high' ? 1024 : 512);
+    } else this.relief = makeRelief(this.renderer, this.quality === 'high' ? 1024 : 512);
     shared.uRelief.value = this.relief.texture;
-    host.append(this.glCanvas, this.markCanvas);
-    show.camera.lean(TILT);
   }
 
   options(o: PainterOptions): void {
@@ -164,8 +175,11 @@ export class LookPainter implements Painter {
     if (this.budget?.frame(seconds, script)) this.pixels();
   }
 
+  private sized = false;
   /** Gives the 3D picture its size; the page stretches it over the window. */
   private pixels(): void {
+    this.sized = !this.blind;
+    if (this.blind) return;
     const { w: width, h: height } = this.size;
     const most = PIXELS[this.quality] * (this.budget?.share ?? 1);
     const k = Math.min(1, Math.sqrt(most / Math.max(1, width * height)));
@@ -286,6 +300,17 @@ export class LookPainter implements Painter {
     rig.glowOnly(show.scene.heart.x + eye, 1, show.scene.heart.y, 3.2, HEART.color, 1.6 * heart);
     this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, eye, aboard: this.world.aboard, airs: this.world.airs }, rig);
 
+    if (!this.blind) this.render(tier, session, real, now);
+    this.marks.setTransform(1, 0, 0, 1, 0, 0);
+    this.marks.globalCompositeOperation = 'source-over';
+    this.marks.globalAlpha = 1;
+    this.marks.clearRect(0, 0, this.size.w, this.size.h);
+  }
+
+  /** The picture itself: all that the graphics card does. */
+  private render(tier: ReturnType<typeof tierAt>, session: Session, real: number, now: number): void {
+    if (!this.relief) this.carve();
+    if (!this.sized) this.pixels();
     this.renderer.info.reset();
     this.post.shimmer.set(this.fx.flames.heat, now % 1000);
     const clouds = this.fx.clouds();
@@ -294,10 +319,7 @@ export class LookPainter implements Painter {
       // In a pause a picture that would come out as the last one did is not drawn again: the page still shows that one.
       const { exposure, bloom, ao, vignette, floor } = tier;
       const { x, y } = this.post.shimmer;
-      if (this.still.same(clouds ? [this.scene, clouds] : [this.scene], this.camera, shared, [exposure, bloom, ao, vignette, ...floor, x, y])) {
-        this.clearMarks();
-        return;
-      }
+      if (this.still.same(clouds ? [this.scene, clouds] : [this.scene], this.camera, shared, [exposure, bloom, ao, vignette, ...floor, x, y])) return;
     } else this.still.forget();
     this.card.before();
     this.uploads.look();
@@ -307,14 +329,6 @@ export class LookPainter implements Painter {
     this.frame.calls = this.renderer.info.render.calls;
     this.frame.triangles = this.renderer.info.render.triangles;
     this.prepare();
-    this.clearMarks();
-  }
-
-  private clearMarks(): void {
-    this.marks.setTransform(1, 0, 0, 1, 0, 0);
-    this.marks.globalCompositeOperation = 'source-over';
-    this.marks.globalAlpha = 1;
-    this.marks.clearRect(0, 0, this.size.w, this.size.h);
   }
 
   private drawn = 0;
@@ -538,6 +552,7 @@ export class LookPainter implements Painter {
     return { drawCalls: this.frame.calls, triangles: this.frame.triangles, ...this.rig.count(), textures: info.memory.textures, geometries: info.memory.geometries, programs: info.programs?.length ?? 0, bakedMB: this.fx.bakedMB, cardMs: this.card.mean };
   }
   portraits(things: readonly Portrayed[], size: number): Promise<Map<string, ImageData>> {
+    if (this.blind) return Promise.resolve(new Map());
     return portraits(this.renderer, things, size);
   }
 
@@ -548,7 +563,8 @@ export class LookPainter implements Painter {
   private gone = false;
   dispose(): void {
     this.gone = true;
-    for (const part of [this.ground, this.deck, this.maps, this.pods, this.ruts, this.world, this.rig, this.beams, this.signs, this.fx, this.post, this.relief]) part.dispose();
+    for (const part of [this.ground, this.deck, this.maps, this.pods, this.ruts, this.world, this.rig, this.beams, this.signs, this.fx, this.post]) part.dispose();
+    this.relief?.dispose();
     this.rock?.dispose();
     dropMaterials();
     this.renderer.dispose();

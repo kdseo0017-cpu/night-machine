@@ -197,7 +197,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 9. `[old]` One otter at a time works on a plan. `[build 1]` Several may bring goods to it.
 10. `[old]` Part deliveries are allowed. Building starts when everything is there.
-11. `[tuned]` **Which plan is supplied first:** those whose whole missing price lies free on the machine, the nearest first; only then the others.
+11. `[tuned]` **Which plan is supplied first:** those whose whole missing price lies free on the machine, the nearest first; only then the others. *(Build 3, 2026-12-25 [for testing]: plans take turns. One that can be finished with everything aboard always is, the one placed first before the others; see `docs/OPEN_QUESTIONS.md`, B2-R100.)*
     *Changed from the old game: only distance counted. With 40 steel aboard, a deck for 60 beside the rack would swallow all of it and wait, while a turret for 40 could stand.*
 12. `[old]` A plan that lacks goods or a way is passed over; it never stops the others. (It says why, rule 2.14.)
 
@@ -404,7 +404,7 @@ The player closes the cut (9 tiles) and uses the cargo deck as an open one, or w
    *(Build 3, stage 1 [Claude, for testing]: both have volume 25, so they fit on a floor tile and this rule is not needed yet.)*
 5. `[old]` **Plans of several materials** (freezer rack, mortar, generator): the materials are brought in one fixed order; one that is missing is passed over for the next. `[tuned]` Rule 8.11 stands above that: steel does not go to a plan whose components do not exist while another plan can be finished with it.
    *Changed from the old game: it would fill the first plan with steel and wait for components.*
-   *(Build 3, stage 1 [Claude, for testing]: steel that plans still lack is theirs, and the workbench does not take it, unless one of these plans waits for components. What lies in its tray goes to them too, a piece that is begun included.)*
+   *(Build 3, stage 1 [Claude, for testing]: steel that plans still lack is theirs, and the workbench does not take it, unless one of these plans waits for components. What lies in its tray goes to them too. Since 2026-12-25 a piece that is begun keeps what it is made of.)*
 6. `[old]` Rounding: a freezer rack taken down gives no component back (half of one). *(The director has accepted this kind of loss, 2026-12-19.)*
 7. `[old]` The upgrade of the generator is supplied and worked like a building; the machine keeps its power meanwhile. 180 s of work, so rule 2.8 cuts it in three, and nobody misses bed for it.
 8. **Both fuels are hauled by the rules of section 3;** which one is taken, and how much of it still fits, is in the power document (4.4).

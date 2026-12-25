@@ -68,7 +68,7 @@ What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 
 
 6. A monster has health, a shell and a heat capacity. A hit does its damage × (0.10 + 0.90 / (1 + (shell / penetration)³)): at least a tenth always gets through. Penetration: basic turret and otters 25, mortar 40. Shell: ordinary monsters 0, the shelled one 45, so a cold one lets 23% of a basic turret's shot through and a hot one 92%.
 7. Every monster has a temperature. Between 400 and 800 degrees the shell softens evenly, by up to three quarters. From 600 degrees on the body loses 20 health a second, shell or not. It cools by nine tenths of its heat a second. Warming and cooling are divided by the heat capacity: 1, and 4 for the shelled one.
-8. The flame turret has no hits of its own. It burns without a break at the nearest monster it sees within 4 tiles and heats all it sees in a cone of 30 degrees to each side: up to 900 degrees a second, and with the cooling never beyond 1000. A bare monster dies in it after three to four seconds; a shelled one is soft after about seven. It never harms walls or otters.
+8. The flame turret has no hits of its own. It burns without a break at the nearest monster it sees within 7 tiles and heats all it sees in a cone of 30 degrees to each side: up to 900 degrees a second, and with the cooling never beyond 1000. A shelled monster is soft after about seven seconds; the burning itself takes only 3 health a second, so that basic turrets are needed beside it *(director 2026-12-25, numbers for testing)*. It never harms walls or otters.
 9. Shelled monsters come from the second raid on, about one in eight, with 80 health instead of 50. Each takes the room of three ordinary ones, so such a raid has fewer monsters.
 
 ### 1.5 The lever and leaving
@@ -194,7 +194,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 
 ### 1.12 View and mouse
 
-1. *(old)* The wheel zooms by 1.2 a notch and keeps the point under the mouse in place. Dragging with the middle or right button, or with space held, always pans, except that the right button wipes plans when it goes down on one with nothing in hand and no otter selected *(decided 2026-12-25)*; dragging with the left button pans when no tool is chosen.
+1. *(old)* The wheel zooms by 1.2 a notch and keeps the point under the mouse in place. Dragging with the middle or right button, or with space held, always pans, except that the right button wipes plans when it goes down on one with nothing in hand and no otter selected *(decided 2026-12-25)*; dragging with the left button pans when no tool is chosen, on a turret or a piece of furniture too: nothing is moved by dragging it *(decided 2026-12-25)*. Only digging is still marked by a drag that begins on a rock or a vein.
 2. *(old)* Up to 8 pixels of movement are still a click.
 3. *(old)* The view stops 2 tiles beyond the edge of the map; a map smaller than the screen is centred. A key brings the view back to the machine.
 4. *(old)* What is drawn as possible is possible: the preview runs the game's own check, and a refused tile says why. Dragging a wall marks a line or an outline, and only the tiles that are possible are ordered.

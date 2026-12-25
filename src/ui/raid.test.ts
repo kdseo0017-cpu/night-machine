@@ -1,7 +1,8 @@
 /** The screen in a raid and around it: alarms, the log, planning, and what panels say before a click (docs/design/raids-screen.md, section 1). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
-import { total } from '../sim/battle/goods';
+import { objectAt, room, total } from '../sim/battle/goods';
+import { inDigReach } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import type { GameEvent } from '../sim/types';
 import { Camera } from './camera';
@@ -81,6 +82,38 @@ describe('alarms of a raid', () => {
     const order = ['light', 'raid', 'down', 'lever', 'low', 'crisis', 'short', 'warm', 'power', 'starving', 'locked', 'rack', 'holes', 'stuck'];
     expect(ids).toEqual(order.filter((id) => ids.includes(id)));
     for (const id of ['down', 'lever', 'crisis', 'starving', 'holes']) expect(ids).toContain(id);
+  });
+
+  it('says why nothing that is marked gets dug, after an hour of the working day: no room, or no way there', () => {
+    for (const why of ['chip.stuck', 'chip.noWay'] as const) {
+      const { session, board, send } = game();
+      const notes = new Notes();
+      const { b } = board;
+      const chip = (): string | undefined => notes.chips(session, session.board()).find((c) => c.id === 'stuck.dig')?.text;
+      const mark = [...board.d.land.keys()].find((tile) => board.d.land[tile] !== 0 && inDigReach(board, tile))!;
+      send({ type: 'dig.mark', tiles: [mark], on: true });
+      const wait = (hours: number): void => void (session.world.clock.colonyTick += hours * session.hourTicks);
+      wait((board.cfg.time.workFrom + 1 - session.sky.hour + 24) % 24);
+      expect(chip()).toBeUndefined();
+      for (const o of b.otters) o.dig = null;
+      if (why === 'chip.stuck') {
+        // Nothing takes any more: the racks refuse it, and the floor is full.
+        for (const o of b.objects) o.accepts = [];
+        for (let tile = 0; tile < board.d.deck.length; tile++) {
+          const free = objectAt(board, tile) ? 0 : Math.floor(room(board, { at: 'tile', id: tile }, 'stone'));
+          if (free > 0) b.stock[String(tile)] = { stone: free };
+        }
+      } else for (const o of b.otters) Object.assign(o, { x: b.deck.x + 1, y: b.deck.y + 1 });
+      if (why === 'chip.noWay') for (const [x, y] of [[2, 1], [1, 2], [2, 2]] as const) session.world.state.map.base[String((b.deck.y + y) * board.d.width + b.deck.x + x)] = { ...Object.values(session.world.state.map.base).find((x) => x.def === 'wall')! };
+      session.sim.dropDerived(session.world);
+      wait(0.5);
+      expect(chip()).toBeUndefined();
+      wait(1.1);
+      expect(chip()).toBe(t(why, { name: t('column.mining') }));
+      b.land.marked = {};
+      wait(0.2);
+      expect(chip()).toBeUndefined();
+    }
   });
 
   it('says that the rig stands still for lack of room, after an hour of the working day', () => {
