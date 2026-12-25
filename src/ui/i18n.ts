@@ -92,8 +92,8 @@ const EN = {
   'drawer.expansion': 'Expansion',
 
   'about.turret': 'Goes on a wall. Shoots only what it sees itself. Range {range}. Uses {draw} power to fire.',
-  'about.mortar': 'Goes on a wall. Shells monsters anyone sees, from {min} to {range} tiles. Uses {draw} power to fire.',
-  'about.flame': 'Goes on a wall. Burns monsters in front of it. Range {range}. Uses {draw} power to fire.',
+  'about.mortar': 'Goes on a wall. Shells monsters anyone sees, from {min} to {range} tiles. A direct hit breaks hard shells, splinters hardly do. Uses {draw} power to fire.',
+  'about.flame': 'Goes on a wall. Heats the monsters in front of it: hard shells soften, and what is hot burns a little. Burns for {burn} s, then rests for {rest} s. Range {range}. Uses {draw} power to fire.',
   'about.demolish': 'Take something down and get back part of its price. Click plans or drag over them to cancel them for the full price.',
   'about.repair': 'Repair one wall, door or turret. Between raids repairs go {times} times as fast as during one.',
   'about.wall': 'A wall. Holds a turret.',
@@ -961,8 +961,8 @@ const KO: Record<TextKey, string> = {
   'drawer.expansion': '확장',
 
   'about.turret': '벽 위에 놓습니다. 자기가 보는 괴이만 쏩니다. 사거리 {range}칸. 쏠 때 전력 {draw}.',
-  'about.mortar': '벽 위에 놓습니다. 누구든 보고 있는 괴이를 {min}~{range}칸에서 포격합니다. 쏠 때 전력 {draw}.',
-  'about.flame': '벽 위에 놓습니다. 앞에 있는 괴이를 태웁니다. 사거리 {range}칸. 쏠 때 전력 {draw}.',
+  'about.mortar': '벽 위에 놓습니다. 누구든 보고 있는 괴이를 {min}~{range}칸에서 포격합니다. 직접 맞으면 단단한 장갑도 뚫지만 파편은 거의 못 뚫습니다. 쏠 때 전력 {draw}.',
+  'about.flame': '벽 위에 놓습니다. 앞에 있는 괴이를 달궈 단단한 장갑을 무르게 하고, 조금씩 태웁니다. {burn}초 뿜고 {rest}초 쉽니다. 사거리 {range}칸. 쏠 때 전력 {draw}.',
   'about.demolish': '철거하고 재료 일부를 돌려받습니다. 예정된 일은 누르거나 끌면 취소되고 전부 돌려받습니다.',
   'about.repair': '벽, 문, 포탑 하나를 고칩니다. 습격이 없을 때는 습격 중보다 {times}배 빠릅니다.',
   'about.wall': '벽입니다. 위에 포탑을 올릴 수 있습니다.',
