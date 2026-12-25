@@ -6,34 +6,49 @@ import type { World } from './types';
  * whatever order their keys were created in. Throws on values JSON cannot represent faithfully.
  */
 export function canonicalJson(value: unknown): string {
-  return JSON.stringify(normalize(value, '$'));
+  return JSON.stringify(normalize(value, []));
 }
 
-function normalize(value: unknown, path: string): unknown {
+/** The way to a value, for the message when something is wrong with it: `$.battle.otters[2].x`. */
+function named(path: readonly (string | number)[]): string {
+  return `$${path.map((step) => (typeof step === 'number' ? `[${step}]` : `.${step}`)).join('')}`;
+}
+
+/** `path` = the way to `value`; one list for all of them, for it is only read when something is wrong. */
+function normalize(value: unknown, path: (string | number)[]): unknown {
   if (value === null) return null;
   switch (typeof value) {
     case 'number':
-      if (!Number.isFinite(value)) throw new Error(`Non-finite number at ${path}: ${value}`);
+      if (!Number.isFinite(value)) throw new Error(`Non-finite number at ${named(path)}: ${value}`);
       return Object.is(value, -0) ? 0 : value;
     case 'string':
     case 'boolean':
       return value;
     case 'object': {
-      if (Array.isArray(value)) return value.map((v, i) => normalize(v, `${path}[${i}]`));
+      if (Array.isArray(value)) {
+        return value.map((v, i) => {
+          path.push(i);
+          const plain = normalize(v, path);
+          path.pop();
+          return plain;
+        });
+      }
       const proto = Object.getPrototypeOf(value) as unknown;
       if (proto !== Object.prototype && proto !== null) {
-        throw new Error(`Non-plain object at ${path} (state must be plain data)`);
+        throw new Error(`Non-plain object at ${named(path)} (state must be plain data)`);
       }
       const out: Record<string, unknown> = {};
       for (const key of Object.keys(value as Record<string, unknown>).sort()) {
         const v = (value as Record<string, unknown>)[key];
-        if (v === undefined) throw new Error(`undefined at ${path}.${key} (use null or omit the key)`);
-        out[key] = normalize(v, `${path}.${key}`);
+        if (v === undefined) throw new Error(`undefined at ${named(path)}.${key} (use null or omit the key)`);
+        path.push(key);
+        out[key] = normalize(v, path);
+        path.pop();
       }
       return out;
     }
     default:
-      throw new Error(`Unsupported value at ${path}: ${typeof value}`);
+      throw new Error(`Unsupported value at ${named(path)}: ${typeof value}`);
   }
 }
 

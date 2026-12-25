@@ -45,7 +45,7 @@ import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
 import { findPath } from '../src/sim/pathfinding/pathfinding';
-import { crush, fieldsOnMap, leftInLode, nearestLode } from '../src/sim/battle/terrain';
+import { crush, fieldsOnMap, leftInLode, nearestLode, nothingKnown } from '../src/sim/battle/terrain';
 import type { BattleState } from '../src/sim/battle/types';
 import type { GameCommand } from '../src/sim/types';
 import { monkey, PRESSED } from './bots/monkey';
@@ -266,7 +266,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
     if (b.fuel.rest > 0) seen.mixed = true;
     const broken = [
       ...checkClockStep(before, world.clock, battle.config.tickRate),
-      ...checkBattle(world, battle.config),
+      ...checkBattle(world, battle.config, true, watch.known),
       ...checkBattleStep(mark, world, battle.config),
       ...checkMaking(mark, events, world, battle.config),
       ...checkHeat(mark, events, world, battle.config),
@@ -297,12 +297,13 @@ function pausing(battle: Sim, seed: number, until: number): [string, string] {
   let world = battle.createWorld(seed);
   let rec = new Recorder(battle, world);
   let loadedAt = 0;
+  const known = nothingKnown();
   while (world.clock.tick < until && !world.over) {
     const commands = monkey(world, battle.config, seed);
     for (const command of commands) {
       const before = { ...world.clock };
       const broken = checkBattleOrder(world, () => rec.order([command]));
-      broken.push(...checkClockOrder(before, world.clock), ...checkBattle(world, battle.config, false));
+      broken.push(...checkClockOrder(before, world.clock), ...checkBattle(world, battle.config, false, known));
       if (broken.length === 0) continue;
       failures++;
       console.log(`FAIL battle seed ${seed} tick ${before.tick}, ${command.type} without a tick: ${broken.join('; ')}`);
@@ -329,7 +330,13 @@ const played = (i: number): Part[] => {
   const run = (): string[] => [hashWorld(battleTo(battle, battle.createWorld(seed), seed, battleTicks))];
   return [
     run,
-    run,
+    // Again, where another game was played before: whatever a game leaves behind outside its world shows here.
+    () => {
+      const n = (i + 1) % battleSeeds;
+      const other = createGameSim(QUICK[n % 2] as GameConfig);
+      battleTo(other, other.createWorld(2000 + n * 7919), 2000 + n * 7919, Math.round(battleTicks / 10));
+      return run();
+    },
     // Saved and loaded every few seconds, so that a load falls into every kind of moment.
     () => {
       let loaded = battle.createWorld(seed);
@@ -440,6 +447,7 @@ function growing(seed: number): boolean {
     return [[0, middle], [middle, 0], [deck.size - 1, middle], [middle, deck.size - 1]].map(([x, y]) => ({ type: 'build.place', def: RIG, tile: (m.y + (y as number)) * width + m.x + (x as number), turned: false }));
   };
   const limit = 12 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
+  const known = nothingKnown();
   for (let i = 0; i < limit; i++) {
     const b = world.state.battle as BattleState;
     const commands = i % tickRate === 0 ? next(b) : [];
@@ -453,7 +461,7 @@ function growing(seed: number): boolean {
     battle.step(copy, commands);
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
     if (events.some((e) => e.type === 'generator.upgraded')) seen.raised = true;
-    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config)];
+    const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (i % tickRate === 0) {
       if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
@@ -496,6 +504,7 @@ function mined(seed: number): boolean {
   battle.dropDerived(world);
   let copy = loadWorld(saveWorld(world), version);
   const tiles = lode.tiles.map((t) => (t.y - b0.travel.y) * width + t.x - b0.travel.x);
+  const known = nothingKnown();
   for (let i = 0; i < 4 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = i === tickRate ? [{ type: 'dig.mark', tiles, on: true }] : [];
@@ -503,7 +512,7 @@ function mined(seed: number): boolean {
     const { rejected } = battle.step(world, commands);
     battle.step(copy, commands);
     if (rejected.length > 0) return fail(`the order is refused: ${rejected[0]?.reason}`);
-    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config)];
+    const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (i % tickRate !== 0) continue;
     if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
@@ -572,6 +581,7 @@ function growth(seed: number): boolean {
   const went = { found: false, refined: false, parts: false, pieces: false, mixed: false };
   const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
   let paid = false;
+  const known = nothingKnown();
   for (let i = 0; i < limit; i++) {
     const b = world.state.battle as BattleState;
     const at = (x: number, y: number): TileIndex => (b.deck.y + y) * world.state.map.width + b.deck.x + x;
@@ -606,7 +616,7 @@ function growth(seed: number): boolean {
     if (events.some((e) => e.type === 'device.made' && e.item === 'chemfuel')) went.refined = true;
     went.pieces ||= [5, 6, 7].every((x) => world.state.map.mount[String(at(x, 0))]);
     if (b.fuel.rest > 0) went.mixed = true;
-    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkFaults(events)];
+    const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (i % tickRate === 0) {
       if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
@@ -637,6 +647,7 @@ function fire(seed: number): boolean {
   let hot = 0;
   let rests = 0;
   let scorched = 0;
+  const known = nothingKnown();
   let sent = 0;
   for (let i = 0; i < 180 * tickRate && !world.over; i++) {
     const b = world.state.battle as BattleState;
@@ -661,7 +672,7 @@ function fire(seed: number): boolean {
     // Who loses health in a tick without a single shot or shell loses it to the burning.
     if (!events.some((e) => e.type === 'shot' || e.type === 'shell.landed')) for (const m of b.monsters) if (m.hp < (health.get(m.id) ?? m.hp)) scorched++;
     hot = Math.max(hot, ...b.monsters.map((m) => m.heat));
-    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events)];
+    const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) {
       console.log(`FAIL fire, seed ${seed}, tick ${i}: ${broken.join('; ')}`);
       return false;
@@ -714,6 +725,7 @@ function defence(seed: number): boolean {
   const went = { raised: false, fired: false, refilled: false };
   const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
   let calm = 0;
+  const known = nothingKnown();
   for (let i = 0; i < limit; i++) {
     const b = world.state.battle as BattleState;
     const g = readBattle(battle, world);
@@ -758,7 +770,7 @@ function defence(seed: number): boolean {
       if (c.type === 'otter.charge') went.refilled = true;
     }
     if (events.some((e) => e.type === 'wall.raised')) went.raised = true;
-    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkFaults(events)];
+    const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (i % tickRate === 0) {
       if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
@@ -801,6 +813,7 @@ function feast(seed: number): boolean {
   };
   const mine = new Set<GameCommand['type']>(['crop.power', 'crop.limit', 'otter.diet']);
   const went = { withered: false, harvested: false, cooked: false, eaten: false };
+  const known = nothingKnown();
   for (let i = 0; i < 5 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
     const b = world.state.battle as BattleState;
     const commands = monkey(world, battle.config, seed).filter((c) => mine.has(c.type));
@@ -820,7 +833,7 @@ function feast(seed: number): boolean {
     else if (Object.entries(b.crops).some(([key, c]) => c.sown && c.grown < (grown[key] ?? 0))) went.withered = true;
     if (events.some((e) => e.type === 'device.made' && e.item === 'luxuryMeal')) went.cooked = true;
     if (events.some((e) => e.type === 'otter.ate' && e.item === 'luxuryMeal')) went.eaten = true;
-    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...checkHome(mark, readBattle(battle, world) as Board)];
+    const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...checkHome(mark, readBattle(battle, world) as Board)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (world.over) return fail(`over: ${world.over.reason}`);
     if (i % tickRate !== 0) continue;
@@ -857,6 +870,7 @@ function ward(seed: number): boolean {
   };
   const went = { built: false, cured: false, carried: false };
   let patients: number[] = [];
+  const known = nothingKnown();
   for (let i = 0; i < 4 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = monkey(world, battle.config, seed).filter((c) => c.type === 'otter.diet');
@@ -879,7 +893,7 @@ function ward(seed: number): boolean {
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
     if (b.otters.some((o) => o.id === patients[0] && o.asleep && beds.includes(o.bed))) went.cured = true;
     if (b.otters.some((o) => o.id === patients[1] && o.down && beds.includes(o.bed))) went.carried = true;
-    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...checkHome(mark, readBattle(battle, world) as Board)];
+    const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...checkHome(mark, readBattle(battle, world) as Board)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (world.over) return fail(`over: ${world.over.reason}`);
     if (i % tickRate !== 0) continue;
@@ -1042,6 +1056,7 @@ function waiting(seed: number): boolean {
   };
   const went = { turretOnPlan: false, chain: false, done: false, goneAlong: false, kept: false, cleared: false };
   const waited = new Set<number>();
+  const known = nothingKnown();
   for (let i = 0; i < 2 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
     const b = world.state.battle as BattleState;
     const { width } = world.state.map;
@@ -1085,7 +1100,7 @@ function waiting(seed: number): boolean {
     }
     const calledOff = commands.some((c) => c.type === 'job.cancel' || c.type === 'order.undo');
     for (const id of before) if (waited.has(id) && !b.jobs.some((j) => j.id === id)) went[calledOff ? 'goneAlong' : 'done'] = true;
-    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...checkHome(mark, board)];
+    const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...checkHome(mark, board)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (world.over) return fail(`over: ${world.over.reason}`);
     if (i % tickRate !== 0) continue;

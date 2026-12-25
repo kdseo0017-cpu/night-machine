@@ -132,28 +132,32 @@ export function modulesOf(b: Modules): Joined[] {
   return [{ x: b.deck.x, y: b.deck.y, closed: true }, ...b.joined];
 }
 
-function covered(modules: readonly Joined[], size: number, x: number, y: number): boolean {
-  return modules.some((m) => x >= m.x && y >= m.y && x < m.x + size && y < m.y + size);
+/** Does a module lie there, or one that is closed, as the first one always is? Asked so often that no list is made of them. */
+function covered({ deck, joined }: Modules, closed: boolean, x: number, y: number): boolean {
+  const { size } = deck;
+  if (x >= deck.x && y >= deck.y && x < deck.x + size && y < deck.y + size) return true;
+  for (const m of joined) if ((m.closed || !closed) && x >= m.x && y >= m.y && x < m.x + size && y < m.y + size) return true;
+  return false;
 }
 
-function onRim(b: Modules, modules: readonly Joined[], width: number, tile: TileIndex): boolean {
+function onRim(b: Modules, closed: boolean, width: number, tile: TileIndex): boolean {
   const x = tile % width;
   const y = Math.floor(tile / width);
-  return covered(modules, b.deck.size, x, y) && FOUR.some(([dx, dy]) => !covered(modules, b.deck.size, x + dx, y + dy));
+  return covered(b, closed, x, y) && !(covered(b, closed, x + 1, y) && covered(b, closed, x - 1, y) && covered(b, closed, x, y + 1) && covered(b, closed, x, y - 1));
 }
 
 export function onDeck(b: Modules, width: number, tile: TileIndex): boolean {
-  return covered(modulesOf(b), b.deck.size, tile % width, Math.floor(tile / width));
+  return covered(b, false, tile % width, Math.floor(tile / width));
 }
 
 /** Is the tile in the part that has a hull? The first module always has one, however broken; others lie open until walls and doors have closed them. */
 export function isInside(b: Modules, width: number, tile: TileIndex): boolean {
-  return covered(modulesOf(b).filter((m) => m.closed), b.deck.size, tile % width, Math.floor(tile / width));
+  return covered(b, true, tile % width, Math.floor(tile / width));
 }
 
 /** Is the tile on the rim of the whole deck? */
 export function isEdgeTile(b: Modules, width: number, tile: TileIndex): boolean {
-  return onRim(b, modulesOf(b), width, tile);
+  return onRim(b, false, width, tile);
 }
 
 /** Modules beyond those a run starts with: only they burn more, and call more raids [director 2026-12-23]. */
@@ -217,7 +221,7 @@ export function footprint(def: DeckObjectDef, tile: TileIndex, turned: boolean, 
 
 /** Is the tile part of the hull: on the rim of the closed part, where the outer walls stand? */
 export function isOuterTile(b: Modules, width: number, tile: TileIndex): boolean {
-  return onRim(b, modulesOf(b).filter((m) => m.closed), width, tile);
+  return onRim(b, true, width, tile);
 }
 
 export const FOUR: readonly (readonly [number, number])[] = [
@@ -288,7 +292,6 @@ function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
   d.shape = shapeOf(b);
   d.box = boxOf(b);
   const all = modulesOf(b);
-  const closed = all.filter((m) => m.closed);
   const { width } = d;
   for (const m of all) {
     for (let y = m.y; y < m.y + b.deck.size; y++) {
@@ -298,8 +301,8 @@ function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
         d.land[t] = 0;
         d.inside[t] = m.closed ? 1 : 0;
         if (m.closed) d.outWalk[t] = 0;
-        d.outer[t] = onRim(b, closed, width, t) ? 1 : 0;
-        d.edge[t] = onRim(b, all, width, t) ? 1 : 0;
+        d.outer[t] = onRim(b, true, width, t) ? 1 : 0;
+        d.edge[t] = onRim(b, false, width, t) ? 1 : 0;
       }
     }
   }
