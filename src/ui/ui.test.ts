@@ -1,7 +1,7 @@
 /** What can be checked of the screen without a browser: texts, records and light rays. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { battleConfig } from '../config';
 import { hashWorld, replay } from '../core';
 import { battleBot } from '../../tools/bots/battlebots';
@@ -143,7 +143,10 @@ describe('a session', () => {
   });
 
   it('goes on with a save from an earlier page that differs in numbers alone; what comes of it is no record of this version', () => {
-    const [earlier] = [...EARLIER].find(([, id]) => id === 'lastDay')!;
+    // The list is empty as long as no page before had the same save version: here it knows one.
+    const earlier = 'earlier1';
+    (EARLIER as Map<string, string>).set(earlier, 'lastDay');
+    onTestFinished(() => void (EARLIER as Map<string, string>).delete(earlier));
     const session = play(new Session(start), 30);
     const own = session.sim.configHash;
     const from = (configHash: string, log = configHash): SlotFile => {

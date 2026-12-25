@@ -1,6 +1,6 @@
 /** The line of the plans [director 2026-12-25]: whoever was ordered first gets its goods first, kind by kind, and is worked on first. */
 import { describe, expect, it } from 'vitest';
-import { battleConfig, COLUMNS, type BattleConfig, type Column } from '../../config';
+import { battleConfig, COLUMNS, type Column } from '../../config';
 import { loadWorld, saveWorld } from '../../core/serialize';
 import { readBattle, type Board } from './battle';
 import { lacking } from './goods';
@@ -26,8 +26,8 @@ const refineries = (t: Bench): number => t.b.objects.filter((o) => o.def === 're
 const PLACES: Record<string, [number, number]> = { mortar: [3, 0], refinery: [1, 5], smelter: [3, 6], workbench: [6, 1], flame: [3, 8], fuelTank: [6, 2], researchBench: [5, 6], turret: [0, 3], freezerRack: [5, 2], stove: [4, 1], wall: [1, 3] };
 
 /** A house in the morning with a workbench and these goods, where everybody does everything and nothing is made for stock. */
-function house(goods: Record<string, number>, columns: readonly Column[] = COLUMNS, seed = 1, more: Partial<BattleConfig> = {}, shop = true): Bench {
-  const t = bench(seed, { ...BARE, ...more, era: { ...B.era, on: false }, start: { ...HOUSE, hour: B.time.workFrom, crops: [], goods: {}, turrets: [], objects: HOUSE.objects.filter((o) => !['freezerRack', 'materialRack', 'stove', 'rig'].includes(o.def)), research: ['mortar', 'refinery'] } });
+function house(goods: Record<string, number>, columns: readonly Column[] = COLUMNS, seed = 1, shop = true): Bench {
+  const t = bench(seed, { ...BARE, era: { ...B.era, on: false }, start: { ...HOUSE, hour: B.time.workFrom, crops: [], goods: {}, turrets: [], objects: HOUSE.objects.filter((o) => !['freezerRack', 'materialRack', 'stove', 'rig'].includes(o.def)), research: ['mortar', 'refinery'] } });
   setAll(t, { hunger: 100, rest: 100 });
   for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = columns.includes(c) ? 'normal' : 'never';
   for (const target of Object.values(t.b.targets)) Object.assign(target, { amount: 0, noLimit: false });
@@ -213,7 +213,7 @@ describe('a machine without which a plan could never be finished goes right befo
   const cost = (def: string): Record<string, number> => B.objects[def]!.cost;
 
   it('the workbench for the components, though the plan has first claim to all the steel', () => {
-    const t = house({ steel: cost('workbench').steel! + REFINERY.steel + REFINERY.component * PER, stone: cost('workbench').stone! }, COLUMNS, 1, {}, false);
+    const t = house({ steel: cost('workbench').steel! + REFINERY.steel + REFINERY.component * PER, stone: cost('workbench').stone! }, COLUMNS, 1, false);
     plan(t, 'refinery', 'fuelTank', 'workbench');
     const { place: spots } = turnsOf(board(t));
     expect(['workbench', 'refinery', 'fuelTank'].map((def) => spots.get(job(t, def).id))).toEqual([1, 2, 3]);
@@ -222,11 +222,9 @@ describe('a machine without which a plan could never be finished goes right befo
   });
 
   it('the refinery for the refined fuel, and the workbench before that', () => {
-    const FUEL = 10;
-    const flame = { takes: { steel: 30, chemfuel: FUEL }, seconds: 10 };
-    const objects = { ...B.objects, workbench: { ...B.objects.workbench!, device: { ...B.objects.workbench!.device!, recipes: { ...recipes!, flame }, parts: { [PART]: 6, chemfuel: FUEL } } } };
-    const per = B.objects.refinery!.device!.recipes!.chemfuel!.takes.shale!;
-    const t = house({ steel: cost('workbench').steel! + REFINERY.steel + REFINERY.component * PER + flame.takes.steel, stone: cost('workbench').stone!, shale: B.fuel.capacity + FUEL * per }, COLUMNS, 1, { objects }, false);
+    const takes = recipes!.flame!.takes;
+    const { shale } = B.objects.refinery!.device!.recipes!.chemfuel!.takes;
+    const t = house({ steel: cost('workbench').steel! + REFINERY.steel + (REFINERY.component + takes.component!) * PER + takes.steel!, stone: cost('workbench').stone!, shale: B.fuel.capacity + takes.chemfuel! * shale! }, COLUMNS, 1, false);
     plan(t, 'flame', 'refinery', 'workbench');
     const { place: spots } = turnsOf(board(t));
     expect(['workbench', 'refinery', 'flame'].map((def) => spots.get(job(t, def).id))).toEqual([1, 2, 3]);
@@ -265,6 +263,15 @@ describe('a machine without which a plan could never be finished goes right befo
     const { place: spots } = turnsOf(board(t));
     expect(['refinery', 'fuelTank', 'workbench'].map((def) => spots.get(job(t, def).id))).toEqual([1, 2, 3]);
   });
+});
+
+it('a piece that lacks something new after all, in a save from when it took less, does not stop the others', () => {
+  const { steel, component } = recipes!.flame!.takes;
+  const t = house({ steel: component! * PER + recipes!.turret!.takes.steel!, chemfuel: recipes!.flame!.takes.chemfuel! });
+  plan(t, 'turret', 'flame');
+  Object.assign(shopOf(t), { makes: 'flame', progress: 1000, holds: { steel } });
+  t.b.made.steel = (t.b.made.steel ?? 0) + steel!;
+  t.until(() => t.b.jobs.length === 0, 20 * HOUR);
 });
 
 describe('the work it takes', () => {

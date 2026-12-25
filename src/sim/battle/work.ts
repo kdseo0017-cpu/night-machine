@@ -11,14 +11,14 @@ import { objectDef } from './derive';
 import { choose, crewOf, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, matchedBy, nextPiece, pieceTicks, placeOffered, readiness, roomFor } from './devices';
 import { cropCalls } from './crops';
 import { moreWanted, shareOf, underWay } from './food';
-import { amountOf, atHand, available, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
+import { amountOf, available, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, promised, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { cropLeaves, isAftermath, jobTakes, leaveWork, onHull, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
 import { isOpen } from './research';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import { isStoker } from './pastime';
-import { dueOf, plansTake, turnsOf, type Turns } from './turns';
+import { dueOf, turnsOf, type Turns } from './turns';
 import { awaitsFuel } from './travel';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
 import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
@@ -130,7 +130,7 @@ function fuelTripTo(g: Board, o: Otter, heart: DeckObject): Trip | null {
   const reach = reachOf(g, o);
   const any = g.b.fuel.ordered || (fuelUrgent(g) && (g.b.era.dark || g.b.travel.phase === 'moving' || awaitsFuel(g.b.travel)));
   // Better fuel that goes into what plans wait for is left for that, unless the machine would soon stand still.
-  const spare = (item: string): number => (any || item === g.cfg.fuel.item ? FAR : atHand(g, item) - plansTake(g, item));
+  const spare = (item: string): number => (any || item === g.cfg.fuel.item ? FAR : amountOf(turnsOf(g).left, item) - promised(g, to, item, 'in'));
   const trip = (crumbs: boolean, may: (from: Place, item: string) => boolean): Trip | null => {
     for (const item of kinds) {
       const most = spare(item);
