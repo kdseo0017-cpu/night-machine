@@ -72,6 +72,11 @@ export class Overlay {
     }
     painter.tiles();
     if (flat) this.placing(ctx, board, signs, px);
+    for (const c of signs.power?.claims ?? []) {
+      painter.tiles(painter.heightAt(session, c.tile));
+      this.powerSign(ctx, (c.tile % d.width) + 0.5, Math.floor(c.tile / d.width) + 0.5, c.on, px);
+    }
+    painter.tiles();
     this.courseSigns(ctx, session, board, controls, px);
 
     this.otterSigns(ctx, session, board, controls, px);
@@ -221,6 +226,25 @@ export class Overlay {
     ctx.fillStyle = color;
     disc(ctx, x, y, 0.085);
     ctx.fill();
+  }
+
+  /** A turret that would fire lights up; one the power does not reach gets a red light, brighter and with a bar across. */
+  private powerSign(ctx: Ctx, x: number, y: number, on: boolean, px: number): void {
+    const color = on ? '#ffb04a' : '#ff2a1c';
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = on ? 0.28 : 0.42;
+    disc(ctx, x, y, 0.54);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 3 * px;
+    disc(ctx, x, y, 0.54);
+    ctx.stroke();
+    if (on) return;
+    ctx.beginPath();
+    ctx.moveTo(x - 0.38, y + 0.38);
+    ctx.lineTo(x + 0.38, y - 0.38);
+    ctx.stroke();
   }
 
   // ---- plans

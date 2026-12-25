@@ -812,9 +812,9 @@ function step(real: number, now: number, blind = false): void {
   show.update(session, real);
   controls.slide(show.slid.x, show.slid.y);
   if (show.passed.gone !== 0 && mouse.over) aim();
-  // The turret in hand would cost the others a block of power: one click, and again only when the number has changed.
+  // The turret in hand pushes one out of the power: one click, and again only when the standby has changed or it was held where all fit.
   const gauge = controls.gauge(session);
-  if (controls.tool.kind === 'hand') broke = -1;
+  if (controls.tool.kind === 'hand' || gauge?.breaks === false) broke = -1;
   else if (gauge?.breaks && gauge.standby !== broke && session.board().d.deck[controls.hover] === 1) {
     broke = gauge.standby;
     sound.play('breaker');
@@ -822,7 +822,7 @@ function step(real: number, now: number, blind = false): void {
   drawn.unseen += real;
   if (blind) return;
   if (now - drawn.at >= rare) {
-    const signs = signsOf(session.board(), controls, session.playback !== null);
+    const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge };
     painter.draw(session, signs, drawn.unseen);
     overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
     hud.single(overlay.arrowBelowText);

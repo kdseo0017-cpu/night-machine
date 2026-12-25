@@ -202,7 +202,7 @@ contradicts a later decision of the director; what comes near one is noted.
 | 1.8.3 | a click on any alarm shows the place and opens what it is about |
 | 1.8.7 | with the lever down in a raid only the alarms about the fight stand |
 | 1.8.8 | a log of the last 24 hours (J), at most 200 lines, a raid as one line. It is kept with the save |
-| 1.9.3 | taking down names the goods that come back; the lever names what it stops |
+| 1.9.3 | taking down names the goods that come back; the lever names what it stops; a turret in hand lights up all that would fire there and gives a red light to those the power would not reach, and in a raid a slim bar at the lever shows the same (director, 2026-12-25) |
 | 1.9.6 | what cannot be taken down says why |
 | 1.9.7 | one line of state in the order of the document (audit: "no otter at it" now stands before "no power"; a machine without power counts in the home power line, with or without an otter at it). That nobody may do the work is told beside "missing", "enough" and "no room" |
 | 1.9.8 | the bar over an otter shows when it is hurt or a raid is on, yellow below 60%, red below 30% |

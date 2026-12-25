@@ -1,6 +1,6 @@
 /** Small pieces of HTML that all panels are put together from. */
 import type { Goods } from '../config';
-import type { PowerGauge } from '../sim/battle/power';
+import type { Outlook } from '../sim/battle/outlook';
 import type { GameCommand } from '../sim/types';
 import { t } from './i18n';
 import { itemLook, itemSign, MOOD_COLORS, MOOD_MOUTHS } from './looks';
@@ -59,15 +59,19 @@ export function sender(command: GameCommand, text: string, on = false, { ask = '
 /** A button to the table of work, for whatever waits because nobody may do it. */
 export const toTable = (): string => `<button class="toTable" data-table="1">${escape(t('table.show'))}</button>`;
 
+/** So many times its own length the power bar leaves room for what does not fit into it; beyond that the whole of it shrinks. */
+const GAUGE_ROOM = 1.6;
+
 /**
- * The power bar beside a turret in hand: hatched what standing by takes, one block for each basic turret that could fire
- * at once, and the block that this turret costs, broken in two. Shapes only, no words (docs/DECISIONS.md, 2026-12-23, addendum 12).
+ * The power bar: its frame is as long as what the generator gives. Hatched what standing by takes, then one block for
+ * each turret that fires, as long as what it draws, then in red those left without power, sticking out beyond the end.
+ * Shapes only, no words (director, 2026-12-25).
  */
-export function gaugeHtml({ output, standby, block, blocks, breaks }: PowerGauge): string {
-  const share = (n: number): string => `${((100 * Math.max(0, n)) / output).toFixed(2)}%`;
-  const taken = Math.min(output, standby);
-  const rest = output - taken - blocks * block;
-  return `<div class="gauge"><i class="taken" style="width:${share(taken)}"></i>${`<i class="block" style="width:${share(block)}"></i>`.repeat(blocks)}${breaks ? `<i class="broken" style="width:${share(Math.min(block, rest))}"></i>` : ''}</div>`;
+export function gaugeHtml({ output, standby, claims }: Outlook): string {
+  const all = Math.max(GAUGE_ROOM * output, claims.reduce((sum, c) => sum + c.firing, standby));
+  const share = (n: number): string => `${((100 * n) / all).toFixed(2)}%`;
+  const blocks = claims.map((c) => `<i class="block${c.on ? '' : ' off'}" style="width:${share(c.firing)}"></i>`).join('');
+  return `<div class="gauge"><u style="width:${share(output)}"></u><i class="taken" style="width:${share(standby)}"></i>${blocks}</div>`;
 }
 
 /** A bar with its number. `unit` = the number stands alone with this sign, for a share of a whole. */

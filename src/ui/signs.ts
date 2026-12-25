@@ -1,4 +1,5 @@
 /** Which signs lie on the map right now: the preview of what is carried, a field of fire, the tile under the mouse, marks to dig. */
+import type { Outlook } from '../sim/battle/outlook';
 import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef, roomAt } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
@@ -25,6 +26,8 @@ export interface Signs {
   preview: Preview | null;
   /** The field of fire of this weapon or step, as if it stood on `tile`. */
   fire: { def: string; tile: number } | null;
+  /** Who would fire, and who would lack the power, with the turret in hand where it is held (`Controls.gauge`). */
+  power?: Outlook | null;
   hover: { tile: number; refused: boolean } | null;
   /** The tiles of the thing or of the plan whose panel is open; racks that touch are open as one. */
   frame: readonly number[];
