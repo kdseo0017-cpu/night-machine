@@ -16,6 +16,9 @@
 #choose .row { margin-top: 14px; }
 #choose .row button { min-height: 42px; font-size: 16px; }
 #chooseTip { position: fixed; left: 0; top: 0; max-width: calc(100vw - 12px); padding: 6px 10px; border-radius: 6px; background: #0a0d11; border: 1px solid var(--line); font-size: 14px; white-space: nowrap; pointer-events: none; z-index: 2; }
+#choose .bar { cursor: help; }
+/* While otters are chosen nothing stands behind the cards but the ground and the machine. */
+.choosing > :not(#view, #choose) { visibility: hidden; }
 /* Talents: one or two flames after the bar. */
 .skills.gifted .skill { grid-template-columns: 18px 62px 21px 1fr 28px; }
 .skill .flames { display: flex; height: 100%; align-items: center; }

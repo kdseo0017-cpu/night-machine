@@ -5,7 +5,7 @@ import { at, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
-import { enter, isNewcomer } from './crew';
+import { enter, isCrew } from './crew';
 import { switchCrops } from './crops';
 import { orderErrand } from './errands';
 import { placeModule } from './modules';
@@ -374,7 +374,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'crew.choose': (ctx, cmd) =>
     inBattle(ctx, (g) => {
       const crew: unknown = cmd.crew;
-      if (!Array.isArray(crew) || crew.length !== g.b.otters.length || !crew.every((o) => isNewcomer(g.cfg.skills, o))) return BAD;
+      if (!isCrew(g.cfg.skills, crew, g.b.otters.length)) return BAD;
       if (ctx.world.clock.tick > 0 || g.b.otters.some((o) => o.trade !== undefined)) return no('begun');
       enter(g, crew);
       return OK;

@@ -304,7 +304,7 @@ export class Stage implements Painter {
       const v = show.otterView(o.id);
       const bob = p.walking ? 0.035 * Math.sin(v.walked * 19) : p.working || p.swapping ? 0.03 * Math.sin(now * 17 + i) : 0;
       const idle = p.idle && { ...p.idle, gesture: gestureOf(p.idle.act), beat: now * 0.45 + i * 0.37 };
-      drawOtter(ctx, p.x, p.held ? p.y - 0.38 : p.y, { ...p, asleep: p.lying || idle?.gesture === 'doze', idle, bob, kick: v.kick, hurt: v.hurt, scarf: OTTER_SCARVES[i % OTTER_SCARVES.length] as string });
+      drawOtter(ctx, p.x, p.held ? p.y - 0.38 : p.y, { ...p, asleep: p.lying || idle?.gesture === 'doze', idle, bob, kick: v.kick, hurt: v.hurt, scarf: OTTER_SCARVES[i % OTTER_SCARVES.length] as string, coat: o.coat });
     });
     for (const g of show.ghosts) {
       const left = 1 - g.age / GHOST_SECONDS;

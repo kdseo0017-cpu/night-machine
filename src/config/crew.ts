@@ -57,3 +57,29 @@ export const crewNumbers: CrewNumbers = {
   raw: { one: { from: 1, to: 2 }, rest: [0.5, 0.35, 0.15] },
   talents: { usual: 'passion', best: 'genius', from: 2, genius: 0.08, further: { perSquare: 0.035, most: 0.85 }, raw: { both: 0.06, first: 0.3 } },
 };
+
+/**
+ * Names that are drawn; the texts are `otter.name.<id>` (src/ui/startTexts.ts). Things of nature, water, stone and food.
+ * [Claude, for testing: the list is a proposal to the director]. Mori, Duna and Pebble belong to the fixed three.
+ */
+export const OTTER_NAMES = [
+  'acorn', 'apricot', 'barley', 'brook', 'chestnut', 'cockle', 'dewdrop', 'dumpling', 'ember', 'fig',
+  'ginger', 'icicle', 'jujube', 'kelp', 'lilypad', 'maple', 'millet', 'noodle', 'oats', 'pinecone',
+  'plum', 'puddle', 'quartz', 'snowflake', 'spud', 'toast', 'turnip', 'urchin', 'walnut', 'willow',
+] as const;
+export type OtterName = (typeof OTTER_NAMES)[number];
+
+/** Furs by how they look from afar. The three of one draw always have three different shades. Colours: src/ui/coats.ts. */
+export const FURS = {
+  sand: 'light', honey: 'light',
+  chestnut: 'brown', russet: 'brown',
+  umber: 'dark', soot: 'dark',
+  silver: 'grey', slate: 'grey',
+} as const;
+export type FurId = keyof typeof FURS;
+/** How far the light patch of muzzle and chest reaches. */
+export const PATCHES = ['snout', 'cheeks', 'throat', 'mask'] as const;
+export type PatchId = (typeof PATCHES)[number];
+/** The one small mark of an otter; each can be seen from above. */
+export const MARKINGS = ['ear', 'brows', 'stripe', 'crown', 'tail'] as const;
+export type MarkingId = (typeof MARKINGS)[number];

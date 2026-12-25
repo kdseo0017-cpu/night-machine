@@ -49,6 +49,7 @@ async function walk(width, height, language) {
   const first = await cards();
   expect(first.length === 3, `${at}: three cards`);
   await picture('three');
+  for (const part of ['#bar', '#left', '#work', '#lever', '#era']) expect(!(await page.isVisible(part)), `${at}: ${part} does not stand behind the cards`);
   // All of it is in the window, nothing scrolls, nothing is cut off or runs out of its card.
   const bad = await page.evaluate(() => {
     const panel = document.querySelector('#choose .panel');
@@ -68,14 +69,14 @@ async function walk(width, height, language) {
   });
   expect(bad.length === 0, `${at}: ${bad.join('; ')}`);
 
-  // One line for a job and for a flame, inside the window.
-  for (const [what, count] of [['.job', 3], ['.flames[data-tell]', await page.locator('#choose .flames[data-tell]').count()], ['.lock', 3]]) {
+  // One line for a job, a flame, a bar and a lock, inside the window.
+  for (const [what, count] of [['.job', 3], ['.flames[data-tell]', await page.locator('#choose .flames[data-tell]').count()], ['.bar', 24], ['.lock', 3]]) {
     for (let i = 0; i < count; i++) {
       await page.mouse.move(...(await middle(`#choose ${what}`, i)));
       await page.waitForTimeout(30);
       const tip = await page.locator('#chooseTip').boundingBox();
       expect(tip && tip.x >= 0 && tip.y >= 0 && tip.x + tip.width <= width && tip.y + tip.height <= height && tip.height < 40, `${at}: the line of ${what} ${i}`);
-      if (i === 0 && what !== '.lock') await picture(what === '.job' ? 'job' : 'flame');
+      if (i === 0) await picture({ '.job': 'job', '.bar': 'bar', '.lock': 'lock' }[what] ?? 'flame');
     }
   }
   await page.mouse.move(2, 2);
@@ -129,7 +130,7 @@ async function walk(width, height, language) {
   expect(await tabTo('#choose [data-act=begin]'), `${at}: Tab comes to the button to begin`);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
-  expect(!(await isOpen()) && !(await page.isVisible('#intro')), `${at}: the game begins`);
+  expect(!(await isOpen()) && !(await page.isVisible('#intro')) && (await page.isVisible('#bar')), `${at}: the game begins, with its panels`);
   const { otters } = (await page.evaluate(() => globalThis.nightMachine.world())).state.battle;
   const shown = last.map((text) => text.split('\n').map((x) => x.trim()).filter((x) => /^\d+$/.test(x)).map(Number));
   otters.forEach((o, i) => {

@@ -1,4 +1,7 @@
 /** Shapes. Everything is drawn in tile units: the caller has scaled the canvas so that 1 is one tile. */
+import type { MarkingId } from '../config';
+import type { Coat } from '../sim/battle/crew';
+import { darker, FUR_COLORS, PALE } from './coats';
 import { scatter } from './noise';
 import { itemLook, lookOf, type Gesture, type ItemLook, type Look } from './looks';
 
@@ -1056,6 +1059,8 @@ export interface OtterPose {
   /** 0-1: just hurt. */
   hurt: number;
   scarf: string;
+  /** How a drawn otter looks; absent = as the fixed three. */
+  coat?: Coat;
   /** Is it digging? Only then is its hand drill seen. */
   digs: boolean;
   /** What it does to pass the time (`DayConfig.idle`), sitting or not, and how far that motion is, in turns. */
@@ -1108,6 +1113,24 @@ function drawIdle(ctx: Ctx, { gesture, sits, beat }: NonNullable<OtterPose['idle
   }
 }
 
+/** Half the length and half the width of the light patch on the face, from above. */
+const MUZZLES: Record<string, readonly [number, number]> = { snout: [0.055, 0.075], cheeks: [0.07, 0.135], throat: [0.075, 0.095], mask: [0.1, 0.13] };
+
+/** The mark on the head of an otter that looks along +x. */
+function drawMark(ctx: Ctx, mark: MarkingId, y: number): void {
+  ctx.fillStyle = PALE;
+  ctx.beginPath();
+  if (mark === 'brows') {
+    ctx.ellipse(0.185, y - 0.08, 0.024, 0.042, 0, 0, TAU);
+    ctx.closePath();
+    ctx.moveTo(0.209, y + 0.08);
+    ctx.ellipse(0.185, y + 0.08, 0.024, 0.042, 0, 0, TAU);
+  }
+  if (mark === 'stripe') ctx.ellipse(0.2, y, 0.14, 0.032, 0, 0, TAU);
+  if (mark === 'crown') ctx.ellipse(0.125, y, 0.05, 0.062, 0, 0, TAU);
+  ctx.fill();
+}
+
 /** An otter from above: a round body with a tail, a head and a scarf in its own colour. */
 export function drawOtter(ctx: Ctx, x: number, y: number, pose: OtterPose): void {
   ctx.save();
@@ -1119,12 +1142,20 @@ export function drawOtter(ctx: Ctx, x: number, y: number, pose: OtterPose): void
   ctx.rotate(pose.angle + (pose.down ? 0.9 : 0));
   // Sitting, it is short and round, with the feet in front.
   if (pose.idle?.sits) ctx.scale(0.86, 1.06);
-  const fur = pose.hurt > 0.4 ? '#ffd9c4' : '#9a6a43';
-  const pale = '#ecd3b0';
-  ctx.fillStyle = '#7b5233';
+  const { coat } = pose;
+  const own = coat ? FUR_COLORS[coat.fur] : '#9a6a43';
+  const fur = pose.hurt > 0.4 ? '#ffd9c4' : own;
+  const pale = coat ? PALE : '#ecd3b0';
+  ctx.fillStyle = coat ? darker(own, 0.8) : '#7b5233';
   ctx.beginPath();
   ctx.ellipse(-0.36, pose.bob * 1.4, 0.2, 0.085, pose.bob * 3, 0, TAU);
   ctx.fill();
+  if (coat?.mark === 'tail') {
+    ctx.fillStyle = pale;
+    ctx.beginPath();
+    ctx.ellipse(-0.5, pose.bob * 1.9, 0.09, 0.075, pose.bob * 3, 0, TAU);
+    ctx.fill();
+  }
   ctx.fillStyle = fur;
   ctx.beginPath();
   ctx.ellipse(-0.04, 0, 0.3, pose.down ? 0.19 : 0.235, 0, 0, TAU);
@@ -1163,12 +1194,15 @@ export function drawOtter(ctx: Ctx, x: number, y: number, pose: OtterPose): void
   ctx.fill();
   disc(ctx, 0.13, -0.14 + pose.bob * 0.5, 0.05);
   ctx.fill();
+  if (coat?.mark === 'ear') ctx.fillStyle = pale;
   disc(ctx, 0.13, 0.14 + pose.bob * 0.5, 0.05);
   ctx.fill();
   ctx.fillStyle = pale;
+  const [reach, wide] = MUZZLES[coat?.patch ?? ''] ?? [0.075, 0.095];
   ctx.beginPath();
-  ctx.ellipse(0.3, pose.bob * 0.5, 0.075, 0.095, 0, 0, TAU);
+  ctx.ellipse(0.375 - reach, pose.bob * 0.5, reach, wide, 0, 0, TAU);
   ctx.fill();
+  if (coat) drawMark(ctx, coat.mark, pose.bob * 0.5);
   ctx.fillStyle = '#201510';
   disc(ctx, 0.36, pose.bob * 0.5, 0.03);
   ctx.fill();

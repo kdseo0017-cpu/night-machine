@@ -1,6 +1,6 @@
 /** Drawing the first otters, and what a talent does to learning (docs/design/power-research-craft-skills.md, 11 and 12; DECISIONS 2026-12-22, addendum 4). */
 import { describe, expect, it } from 'vitest';
-import { battleConfig, COLUMNS, crewNumbers, JOBS, SKILLS, type JobId, type Skill, type Span } from '../../config';
+import { battleConfig, COLUMNS, crewNumbers, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES, SKILLS, type JobId, type Skill, type Span } from '../../config';
 import { bindRng, hashWorld, loadWorld, Recorder, replay, saveWorld } from '../../core';
 import { createGameSim } from '..';
 import type { GameCommand } from '../types';
@@ -150,6 +150,52 @@ describe('the table with the otters', () => {
   });
 });
 
+describe('name and coat', () => {
+  /** Tables as somebody leaves them who presses the button now and then, with locks. */
+  const tables = ((): Newcomer[][] => {
+    const seen: Newcomer[][] = [];
+    for (let seed = 1; seed <= 3000; seed++) {
+      const draw = firstDraw(seed, CREW);
+      seen.push(draw.crew);
+      for (const locked of [[], [seed % 2 === 0, seed % 3 === 0, seed % 5 === 0]]) {
+        const before = draw.crew;
+        drawAgain(draw, locked);
+        // Whoever comes has none of the names that were just read.
+        draw.crew.forEach((o, i) => locked[i] || expect(before.map((x) => x.name)).not.toContain(o.name));
+        seen.push(draw.crew);
+      }
+    }
+    return seen;
+  })();
+
+  it('are never alike on one table: three names, three shades of fur', () => {
+    for (const crew of tables) {
+      expect(new Set(crew.map((o) => o.name)).size).toBe(CREW);
+      expect(new Set(crew.map((o) => FURS[o.coat!.fur])).size).toBe(CREW);
+    }
+  });
+
+  it('are all drawn, every one as likely as the others', () => {
+    const first = tables.filter((_, i) => i % 3 === 0).map((crew) => crew[0]!);
+    for (const id of OTTER_NAMES) near(first.filter((o) => o.name === `otter.name.${id}`).length, first.length, 1 / OTTER_NAMES.length);
+    for (const [key, all] of [['fur', Object.keys(FURS)], ['patch', PATCHES], ['mark', MARKINGS]] as const) for (const id of all) near(first.filter((o) => o.coat![key] === id).length, first.length, 1 / all.length);
+  });
+
+  it('do not change what the otters can do', () => {
+    // The draw of skills by itself, press for press.
+    for (let seed = 1; seed <= 200; seed++) {
+      const [draw, states] = [firstDraw(seed, CREW), {}];
+      const rng = bindRng(states, seed, 'crew.start');
+      let bare = Array.from({ length: CREW }, () => drawOtter(rng));
+      for (const locked of [[false, true, false], []]) {
+        expect(draw.crew.map(({ name: _, coat: __, ...skills }) => skills)).toEqual(bare);
+        drawAgain(draw, locked);
+        bare = bare.map((o, i) => (locked[i] ? o : drawOtter(rng)));
+      }
+    }
+  });
+});
+
 describe('the chosen otters', () => {
   const crew = firstDraw(11, CREW).crew;
   const choose: GameCommand = { type: 'crew.choose', crew };
@@ -160,7 +206,7 @@ describe('the chosen otters', () => {
     const otters = world.state.battle!.otters;
     otters.forEach((o, i) => {
       const one = crew[i]!;
-      expect([o.trade, o.age, o.talents]).toEqual([one.job, one.age, one.talents]);
+      expect([o.trade, o.age, o.talents, o.name, o.coat]).toEqual([one.job, one.age, one.talents, one.name, one.coat]);
       expect(SKILLS.map((s) => o.skills[s])).toEqual(SKILLS.map((s) => ({ level: one.levels[s], xp: 0 })));
       expect(o.marks).toEqual(marksFrom(B, o.skills, tradeOf(one)));
     });
@@ -168,9 +214,16 @@ describe('the chosen otters', () => {
       delete o.trade;
       delete o.age;
       delete o.talents;
+      delete o.coat;
     }
-    plain.state.battle!.otters.forEach((o, i) => Object.assign(otters[i]!, { skills: o.skills, marks: o.marks }));
+    plain.state.battle!.otters.forEach((o, i) => Object.assign(otters[i]!, { skills: o.skills, marks: o.marks, name: o.name }));
     expect(hashWorld(world)).toBe(hashWorld(plain));
+  });
+
+  it('without name and coat take those of the fixed ones', () => {
+    const world = sim.createWorld(4);
+    expect(sim.order(world, [{ type: 'crew.choose', crew: crew.map(({ name: _, coat: __, ...o }) => o) }]).rejected).toEqual([]);
+    expect(world.state.battle!.otters.map((o) => [o.name, 'coat' in o])).toEqual(B.start.otters.map((o) => [o.name, false]));
   });
 
   it('start with the first mark for their main skill and the second for the other, even when a third is as high', () => {
@@ -212,7 +265,7 @@ describe('the chosen otters', () => {
     const most = S.talents[S.talent]!.most;
     const broken: unknown[] = [
       crew.slice(1), [...crew, one],
-      ...[{ job: 'king' }, { job: 'toString' }, { age: 1.5 }, { age: -1 }, { levels: {} }, { levels: { ...one.levels, mining: most + 1 }, talents: {} }, { levels: { ...one.levels, mining: 1.5 } }, { talents: { mining: 'none at all' } }, { talents: { mining: 3 } }, { talents: { singing: 'genius' } }, { talents: [] }].map((x) => [{ ...one, ...x }, ...crew.slice(1)]),
+      ...[{ job: 'king' }, { job: 'toString' }, { age: 1.5 }, { age: -1 }, { levels: {} }, { levels: { ...one.levels, mining: most + 1 }, talents: {} }, { levels: { ...one.levels, mining: 1.5 } }, { talents: { mining: 'none at all' } }, { talents: { mining: 3 } }, { talents: { singing: 'genius' } }, { talents: [] }, { name: 'otter.name.0' }, { name: 'otter.name.nobody' }, { name: 3 }, { name: crew[1]!.name }, { coat: { ...one.coat, fur: 'green' } }, { coat: { ...one.coat, fur: 'toString' } }, { coat: { ...one.coat, patch: 'none' } }, { coat: { ...one.coat, mark: 'hat' } }, { coat: 'sand' }].map((x) => [{ ...one, ...x }, ...crew.slice(1)]),
     ];
     for (const bad of broken) {
       const world = sim.createWorld(4);

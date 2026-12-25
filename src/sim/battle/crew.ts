@@ -2,7 +2,7 @@
  * The first otters: how they are drawn on the screen before a new game, and how the chosen ones enter the run
  * (docs/design/power-research-craft-skills.md, 11 and 12).
  */
-import { crewNumbers, JOBS, SKILLS, type CrewNumbers, type JobId, type Skill, type SkillsConfig, type Span } from '../../config';
+import { crewNumbers, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES, SKILLS, type CrewNumbers, type FurId, type JobId, type MarkingId, type PatchId, type Skill, type SkillsConfig, type Span } from '../../config';
 import { bindRng, type Rng } from '../../core/rng';
 import type { Battle } from './battle';
 import { marksFrom } from './skills';
@@ -14,10 +14,22 @@ export interface Newcomer {
   levels: Record<Skill, number>;
   /** Only skills with a talent. */
   talents: Partial<Record<Skill, string>>;
+  /** String key, and what it looks like. Absent = those of the otter whose place it takes. */
+  name?: string;
+  coat?: Coat;
+}
+
+/** Its fur, how far the light patch reaches, and its one small mark. */
+export interface Coat {
+  fur: FurId;
+  patch: PatchId;
+  mark: MarkingId;
 }
 
 /** Drawing otters changes neither the ground nor the raids. */
 const STREAM = 'crew.start';
+/** Nor do their names and looks change what they can do. */
+const LOOKS = 'crew.looks';
 
 /** The table: `states` = where the stream stands, `crew` = the otters shown now. */
 export interface Draw {
@@ -30,16 +42,40 @@ export function firstDraw(seed: number, count: number, numbers: CrewNumbers = cr
   const draw: Draw = { seed, states: {}, crew: [] };
   const rng = bindRng(draw.states, seed, STREAM);
   for (let i = 0; i < count; i++) draw.crew.push(drawOtter(rng, numbers));
+  dress(draw, []);
   return draw;
 }
+
+/** Name and coat for those that are not locked: no name that lies on the table already, and no shade of fur twice. */
+function dress(draw: Draw, locked: readonly boolean[], shown: readonly Newcomer[] = []): void {
+  const rng = bindRng(draw.states, draw.seed, LOOKS);
+  const names = new Set(shown.map((o) => o.name));
+  const shades = new Set<string>();
+  const wear = (coat?: Coat): void => void (coat && shades.add(FURS[coat.fur]));
+  draw.crew.forEach((o, i) => locked[i] && wear(o.coat));
+  draw.crew = draw.crew.map((o, i) => {
+    if (locked[i]) return o;
+    const furs = Object.keys(FURS) as FurId[];
+    const free = furs.filter((f) => !shades.has(FURS[f]));
+    const name = nameKey(rng.pick(OTTER_NAMES.filter((id) => !names.has(nameKey(id)))));
+    const coat: Coat = { fur: rng.pick(free.length > 0 ? free : furs), patch: rng.pick(PATCHES), mark: rng.pick(MARKINGS) };
+    names.add(name);
+    wear(coat);
+    return { ...o, name, coat };
+  });
+}
+
+const nameKey = (id: string): string => `otter.name.${id}`;
 
 /** Others in the place of those that are not locked. */
 export function drawAgain(draw: Draw, locked: readonly boolean[], numbers: CrewNumbers = crewNumbers): void {
   const rng = bindRng(draw.states, draw.seed, STREAM);
-  draw.crew = draw.crew.map((o, i) => (locked[i] ? o : drawOtter(rng, numbers)));
+  const shown = draw.crew;
+  draw.crew = shown.map((o, i) => (locked[i] ? o : drawOtter(rng, numbers)));
+  dress(draw, locked, shown);
 }
 
-/** Always in this order: job, age, levels, talents, further talents. */
+/** What it can do, always in this order: job, age, levels, talents, further talents. Name and coat come after it (`dress`). */
 export function drawOtter(rng: Rng, numbers: CrewNumbers = crewNumbers): Newcomer {
   const { job: ordinary, raw, talents: rules } = numbers;
   const job = rng.pick(Object.keys(JOBS) as JobId[]);
@@ -79,10 +115,22 @@ export function tradeOf({ job, levels }: Pick<Newcomer, 'job' | 'levels'>): read
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isWhole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 
+const isCoat = (v: unknown): v is Coat =>
+  isRecord(v) && typeof v.fur === 'string' && Object.hasOwn(FURS, v.fur) && (PATCHES as readonly unknown[]).includes(v.patch) && (MARKINGS as readonly unknown[]).includes(v.mark);
+
+/** Can these come together? No two of them have one name. */
+export function isCrew(skills: SkillsConfig, v: unknown, count: number): v is Newcomer[] {
+  if (!Array.isArray(v) || v.length !== count || !v.every((o) => isNewcomer(skills, o))) return false;
+  const names = (v as Newcomer[]).flatMap((o) => o.name ?? []);
+  return new Set(names).size === names.length;
+}
+
 /** Can an otter be like this? Asked of commands, which may hold anything. */
 export function isNewcomer({ talent, talents: known }: SkillsConfig, v: unknown): v is Newcomer {
   if (!isRecord(v) || typeof v.job !== 'string' || !Object.hasOwn(JOBS, v.job) || !isWhole(v.age) || !isRecord(v.levels) || !isRecord(v.talents)) return false;
-  const { levels, talents } = v;
+  const { levels, talents, name, coat } = v;
+  if (name !== undefined && !OTTER_NAMES.some((id) => name === nameKey(id))) return false;
+  if (coat !== undefined && !isCoat(coat)) return false;
   if (!Object.keys(talents).every((s) => (SKILLS as readonly string[]).includes(s))) return false;
   return SKILLS.every((s) => {
     const has = talents[s] ?? talent;
@@ -90,10 +138,12 @@ export function isNewcomer({ talent, talents: known }: SkillsConfig, v: unknown)
   });
 }
 
-/** The chosen otters take the places of the fixed ones, one for one; name and place on the deck stay. */
+/** The chosen otters take the places of the fixed ones on the deck, one for one. */
 export function enter(g: Battle, crew: readonly Newcomer[]): void {
   g.b.otters.forEach((o, i) => {
-    const { job, age, levels, talents } = crew[i] as Newcomer;
+    const { job, age, levels, talents, name, coat } = crew[i] as Newcomer;
+    if (name) o.name = name;
+    if (coat) o.coat = { fur: coat.fur, patch: coat.patch, mark: coat.mark };
     o.trade = job;
     o.age = age;
     o.talents = Object.fromEntries(SKILLS.flatMap((s) => (talents[s] === undefined ? [] : [[s, talents[s]]])));

@@ -22,7 +22,7 @@ export type * from './shock';
 export type * from './walls';
 export { SKILLS } from './skills';
 export type * from './skills';
-export { crewNumbers, JOBS } from './crew';
+export { crewNumbers, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES } from './crew';
 export type * from './crew';
 
 /**

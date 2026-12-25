@@ -9,6 +9,7 @@
  */
 import type { Activity, Column, Diet, Goods, JobId, Mark, Shift, Skill } from '../../config';
 import type { TileIndex } from '../map/types';
+import type { Coat } from './crew';
 
 export type { Goods };
 
@@ -301,6 +302,8 @@ export interface Otter extends Stride {
   /** What it has learnt to be (`job` is what it does now). */
   trade?: JobId;
   age?: number;
+  /** What it looks like; absent = as the otter of its place has always looked. */
+  coat?: Coat;
   /** Shots of its gun that missed since the last hit. */
   misses: number;
 }

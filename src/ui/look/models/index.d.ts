@@ -139,6 +139,9 @@ export const flame: Model & {
 };
 export const otter: Model & {
   LOOKS: { scarf: readonly number[]; fur: readonly number[]; feature: string }[];
+  /** Parts of the coat of a drawn otter (`Words.coat`). */
+  PATCHES: readonly string[];
+  MARKS: readonly string[];
   /** Where goods lie in its paws. */
   hands(state: Words, time: number, out: { x: number; y: number; z: number; yaw: number }): { x: number; y: number; z: number; yaw: number };
   /** Where one hangs that this otter carries over its shoulder. */

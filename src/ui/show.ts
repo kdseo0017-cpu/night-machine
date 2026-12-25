@@ -250,6 +250,8 @@ export class Show {
   private home: { x: number; y: number; view: number } | null = null;
   private before = 0;
   readonly scene = new LeverScene();
+  /** Nobody is on the machine: the otters of a new game are still to be chosen. */
+  empty = false;
   /** Seconds of the picture's own time. */
   now = 0;
   monsters = new Map<number, MonsterView>();
@@ -1173,7 +1175,7 @@ export interface OtterPicture {
 
 export function otterPicture(session: Session, board: Board, show: Show, o: Otter): OtterPicture | null {
   const at = session.spot('otter', o.id);
-  if (!at) return null;
+  if (!at || show.empty) return null;
   const { b, cfg, d } = board;
   const bed = bedUnder(board, o);
   const digs = o.dig !== null && o.cost === 0 && !o.down;

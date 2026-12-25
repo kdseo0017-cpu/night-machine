@@ -755,7 +755,7 @@ Built from `docs/DECISIONS.md`, 2026-12-22 (addendum 4), addenda 35 and 39 of 20
 
 ### Claude's choices (built this way, not approved yet)
 
-- **CO-R1 Names stay with the places.** There are only three names, themselves placeholders (FP-R21), and no list to draw from. So the left card is always Mori with the yellow scarf, the middle one Duna, the right one Pebble; drawing anew changes job, age, skills and talents, not name and face. *[Claude, for testing]* **To ask:** a list of names, and faces that differ?
+- **CO-R1 Names and looks are drawn too** (settled by the director, 2026-12-25, passed on by ops: drawing anew changes name and markings; the scarf stays with the place). How it is built is CO-R9 to CO-R12.
 - **CO-R2 Every otter can be locked, all three as well** (addendum 39; before, only one). With all three locked there is nothing to draw and the button is off.
 - **CO-R3 Words of the jobs.** Builder, technician, researcher, doctor, guard, cook, farmer, miner, raw talent; in Korean 건설공, 기술자, 연구원, 의사, 경비병, 요리사, 농부, 광부, 원석. The talents are "passion" and "genius", 열정 and 천재. The titles of the old game are open and not drawn. *[Claude, for testing]*
 - **CO-R4 One flame is a passion, two are a genius,** behind the bar of the skill. *[Claude, for testing]*
@@ -763,6 +763,11 @@ Built from `docs/DECISIONS.md`, 2026-12-22 (addendum 4), addenda 35 and 39 of 20
 - **CO-R6 "This start again"** after a lost run brings the same ground and the same three otters; "From the beginning" opens the choice.
 - **CO-R7 The two starts for testing** keep the three fixed otters and skip the choice, and so do all older saves and records.
 - **CO-R8 No help for bad luck.** A set may have nobody who can build or craft; drawing anew is the only remedy, as decided.
+- **CO-R9 Thirty names** *[proposal to the director]*: `OTTER_NAMES` in `src/config/crew.ts`, texts in `src/ui/startTexts.ts`. In Korean all thirty begin with another syllable. Mori, Duna and Pebble are not among them: they belong to the fixed three. No name is drawn that lies on the table at that moment.
+- **CO-R10 The coat** *[Claude, for testing]*: eight furs in four shades (light, brown, dark, grey), and the three of one draw have three different shades; four light patches (snout, cheeks, throat, mask); five marks (one pale ear, pale brows, a stripe on the nose, a pale crown, a white tail tip), of which each otter has one. A pale ear stands in the place of the nick in the ear: a nick cannot be seen from above. Sheet: `docs/art/start-otters-coats.png`.
+- **CO-R11 In combat gear** the helmet hides the crown and most of what is on the head; fur, tail and scarf stay.
+- **CO-R12 The hats, goggles and bows of the ten old looks** stay with the fixed three and are not drawn for others.
+- **CO-R13 The gold mark on a bar** explains itself when the mouse is on the bar: the most this otter can learn there, and what one or two flames make of it.
 - The job and the age are kept in the run, but no window of the game shows them yet, and the cells of the work table have no flames yet; both wait for the new screen.
 
 ### Measured: how much luck decides
@@ -784,6 +789,16 @@ Built from `docs/DECISIONS.md`, 2026-12-22 (addendum 4), addenda 35 and 39 of 20
 - **Redrawing to geniuses does not break the game for the bot.** The dream team has its turrets sooner and one or two more of them up to day 10, then the others catch up, and it lives no longer. The bot dies in raids it does not know how to hold, whoever its otters are; a good player may get more out of geniuses.
 - **Nobody for an early job** costs time, not the game: with a best crafting level of 0 or 1 (7 sets) the four turrets stood on day 3.0 instead of 1.4 with 4 or more (26 sets), with construction 0 or 1 (8 sets) on day 2.3 instead of 1.4, with research 0 or 1 (10 sets) the refinery was researched on day 4.1 instead of 3.2. They lived as long as the others, and all of them got everything.
 - In 6 of the 50 drawn games the refinery was researched only on day 7 to 9: one weak, one strong, one genius and three dream sets. Why has not been looked into.
+
+**A second batch on ten new grounds**, with the rules of play-notes at 632ebd3 (30 games, no fault), median (lowest-highest):
+
+| Otters | days survived | lost before day 30 | 4 more turrets, day | refinery researched, day | turrets on day 10 |
+| --- | --- | --- | --- | --- | --- |
+| the fixed three | 30 (14.8-30) | 2 of 10 | 1.5 | 3.0 (3.0-3.1) | 10.4 |
+| weak | 30 (21.1-30) | 2 of 10 | 1.8 (up to 6.5) | 3.4 (2.4-4.2) | 9.9 |
+| dream | 27.9 (10.3-30) | 5 of 10 | 1.3 | 3.2 (2.3-10.2) | 12.9 |
+
+- Again no gain from geniuses for the bot. The dream team was even lost more often; ten games are too few to say that it is worse. Over both batches it lived shorter than the fixed three on 9 of 20 grounds and longer on 3. More turrets early may draw larger raids; that has not been checked.
 
 ## The right button gives orders (2026-12-25)
 

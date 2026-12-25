@@ -54,7 +54,7 @@ export interface SkillRow {
   ask?: string;
 }
 
-/** Skills one under the other: sign, name, level, a bar over all levels there are, darker beyond what this otter can reach, and the flames of its talents; `tells` = the flames explain themselves. */
+/** Skills one under the other: sign, name, level, a bar over all levels there are, darker beyond what this otter can reach, and the flames of its talents; `tells` = bars and flames explain themselves. */
 export function skillList(rows: readonly SkillRow[], levels: number, tells = false): string {
   const gifted = rows.some((r) => FLAMES[r.talent ?? '']);
   const share = (n: number): string => `${Math.round((1000 * n) / levels) / 10}%`;
@@ -63,7 +63,7 @@ export function skillList(rows: readonly SkillRow[], levels: number, tells = fal
       const flames = FLAMES[talent] ? `<span class="flames"${tells ? ` data-tell="talent.${talent}"` : ''}>${FLAME.repeat(FLAMES[talent])}</span>` : '';
       const next = way > 0 ? `<u class="way" style="left:${share(level)};width:${share(way)}"></u>` : '';
       const beyond = limit < levels ? `<s style="left:${share(limit)}"></s>` : '';
-      return `<div class="skill" data-skill="${skill}"${ask ? ` data-ask="${escape(ask)}"` : ''}><svg viewBox="0 0 20 20">${SIGNS[skill]}</svg><span>${escape(t(`skill.${skill}`))}</span><b>${level}</b><div class="bar"><u style="width:${share(level)}"></u>${next}${beyond}</div>${flames}</div>`;
+      return `<div class="skill" data-skill="${skill}"${ask ? ` data-ask="${escape(ask)}"` : ''}><svg viewBox="0 0 20 20">${SIGNS[skill]}</svg><span>${escape(t(`skill.${skill}`))}</span><b>${level}</b><div class="bar"${tells ? ` data-tell="limit.${talent}"` : ''}><u style="width:${share(level)}"></u>${next}${beyond}</div>${flames}</div>`;
     })
     .join('')}</div>`;
 }

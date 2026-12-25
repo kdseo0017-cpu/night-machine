@@ -26,7 +26,7 @@ export function markSkills(b: BattleState): SkillMark {
   };
 }
 
-/** Levels are whole and no higher than the talent allows, experience is whole and below the next step, misses are counted. */
+/** No two drawn otters have one name, levels are whole and no higher than the talent allows, experience is whole and below the next step, misses are counted. */
 export function checkSkills(world: World, config: GameConfig): string[] {
   const b = world.state.battle;
   if (!b) return [];
@@ -46,6 +46,7 @@ export function checkSkills(world: World, config: GameConfig): string[] {
       if (!whole(xp) || (level >= most ? xp > step : xp >= step)) out.push(`otter ${o.id} has ${xp} of ${step} to its next level in ${s}`);
     }
     if (o.trade !== undefined && !(Object.hasOwn(JOBS, o.trade) && whole(o.age ?? -1) && o.talents)) out.push(`otter ${o.id} is a ${o.trade} of ${o.age}`);
+    if (o.coat && b.otters.some((x) => x.id < o.id && x.name === o.name)) out.push(`otter ${o.id} is another ${o.name}`);
     if (!whole(o.misses)) out.push(`otter ${o.id} has missed ${o.misses} times`);
   }
   return out;

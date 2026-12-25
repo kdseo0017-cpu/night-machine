@@ -14,6 +14,7 @@ import { hungOn } from '../../sim/battle/rig';
 import { fieldShare, tileOfGround } from '../../sim/battle/terrain';
 import type { DeckObject, Job, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
+import { FUR_COLORS } from '../coats';
 import { OTTER_SCARVES } from '../looks';
 import type { Lids } from '../racks';
 import type { Session } from '../session';
@@ -42,6 +43,8 @@ const underTheSky = ({ d }: Board, x: number, y: number): boolean => {
 };
 
 const SCARVES = OTTER_SCARVES.map((c) => new THREE.Color(c).toArray());
+/** The colours of the furs for the models. */
+const FURS = Object.fromEntries(Object.entries(FUR_COLORS).map(([id, c]) => [id, new THREE.Color(c).toArray()]));
 const ONE: KitOptions = { w: 1, h: 1, stage: 0, variant: 0 };
 /** An otter takes this long to go over from one motion into the next. */
 const CHANGE = 0.22;
@@ -606,6 +609,7 @@ export class World {
       state.fired = v.fired;
       state.struck = v.hurt > 0 ? (1 - v.hurt) / 4 : 1000;
       state.scarf = SCARVES[i % SCARVES.length] ?? null;
+      state.coat = o.coat ? { fur: FURS[o.coat.fur] ?? [1, 1, 1], patch: o.coat.patch, mark: o.coat.mark } : null;
       state.motion = this.motion(board, o, p, state.struck, v.aim !== null);
       if (state.motion === 'idle' && p.idle) state.motion = this.pastime(o, p.idle.act, b.raid === null && dutyOf(config, tick, o) === 'free', now);
       state.mood = o.hunger < cfg.day.hunger.low ? 'hungry' : p.face === 'tired' ? 'tired' : '';

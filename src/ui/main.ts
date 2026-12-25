@@ -868,6 +868,7 @@ function step(real: number, now: number, unseen = false): void {
   }
   if (started && !session.playback && !measure.on) saveDue();
   const { b } = session.board();
+  show.empty = startScreen.isOpen;
   show.camera.keepOn(session.world.state.map.width, session.world.state.map.height);
   controls.follow(session.board());
   aimHolds();
@@ -887,7 +888,7 @@ function step(real: number, now: number, unseen = false): void {
   if (now - drawn.at >= rare) {
     const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge };
     painter.draw(session, signs, drawn.unseen);
-    overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
+    if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio());
     hud.single(overlay.arrowBelowText);
     waySigns.update(session.board(), session.world.clock.tick, show.camera, started && controls.tool.kind === 'drive');
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };
@@ -939,6 +940,8 @@ requestAnimationFrame(frame);
           rare = ms;
         },
         pictures: () => drawn.count,
+        /** Where an otter is seen, on its way from tile to tile too. */
+        otterAt: (id: number) => session.spot('otter', id),
         blind: (on: boolean) => {
           blind = on;
           painter.blind = on;
