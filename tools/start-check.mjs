@@ -130,7 +130,7 @@ async function walk(width, height, language) {
   expect(await tabTo('#choose [data-act=begin]'), `${at}: Tab comes to the button to begin`);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
-  expect(!(await isOpen()) && !(await page.isVisible('#intro')) && (await page.isVisible('#bar')), `${at}: the game begins, with its panels`);
+  expect(!(await isOpen()) && !(await page.isVisible('#intro')) && (await page.isVisible('#tabs')), `${at}: the game begins, with its panels`);
   const { otters } = (await page.evaluate(() => globalThis.nightMachine.world())).state.battle;
   const shown = last.map((text) => text.split('\n').map((x) => x.trim()).filter((x) => /^\d+$/.test(x)).map(Number));
   otters.forEach((o, i) => {
