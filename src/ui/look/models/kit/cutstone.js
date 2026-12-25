@@ -1,6 +1,7 @@
 // Blocks cut from the granite of the first walls (wall.js), for what is built of stone indoors: the bed and the stone bin.
 // Square, with a dressed face: not smooth, but slightly uneven, and its edges are finely chipped, as a chisel leaves them.
-//   cut(m, n, x0, x1, z0, z1, high) lays block number `n` on the floor; every number is another piece of the same rock.
+//   cut(m, n, x0, x1, z0, z1, high, how) lays block number `n` on the floor; every number is another piece of the same rock.
+//     how = { low: what it lies on, pale: how light its face is against the usual one, sides: the same for what stands upright }
 import { mixPaint, paint, tone } from './geo.js';
 import { granite, freshGranite } from './wall.js';
 import { hash2, vnoise } from '../core/rng.js';
@@ -26,7 +27,7 @@ function cuts(a, b) {
   return [...rim, ...Array.from({ length: parts - 1 }, (_, i) => last + ((l - 2 * last) * (i + 1)) / parts), ...rim.map((r) => l - r).reverse()].map((r) => a + r);
 }
 
-export function cut(m, n, x0, x1, z0, z1, high) {
+export function cut(m, n, x0, x1, z0, z1, high, { low = 0, pale = 1, sides = 1 } = {}) {
   const xs = cuts(x0, x1), zs = cuts(z0, z1), I = xs.length - 1, J = zs.length - 1;
   /** How much has chipped off the edge here: a little everywhere, and a real chip now and then. */
   const chip = (x, z) => { const k = vnoise((x + n * 1.3) * 11, (z - n) * 11, 65); return 0.004 + 0.008 * vnoise(x * 23, z * 23, 66) + 0.13 * Math.max(0, k - 0.64); };
@@ -40,7 +41,7 @@ export function cut(m, n, x0, x1, z0, z1, high) {
     const hx = face(n, p.ix + e, p.iz) - face(n, p.ix - e, p.iz), hz = face(n, p.ix, p.iz + e) - face(n, p.ix, p.iz - e);
     const ox = p.ix - x0 < 0.03 ? -1 : x1 - p.ix < 0.03 ? 1 : 0, oz = p.iz - z0 < 0.03 ? -1 : z1 - p.iz < 0.03 ? 1 : 0;
     // What has just been broken is paler.
-    const P = mixPaint(stone(n, p.ix, p.iz), tone(freshGranite, 1.05), Math.min(0.85, p.k * (0.22 + 20 * Math.max(0, p.c - 0.012))));
+    const P = mixPaint(tone(stone(n, p.ix, p.iz), pale), tone(freshGranite, 1.05 * pale), Math.min(0.85, p.k * (0.22 + 20 * Math.max(0, p.c - 0.012))));
     return m.v(p.x, p.y, p.z, (-hx / (2 * e)) * 1.6 + ox * p.k, 1, (-hz / (2 * e)) * 1.6 + oz * p.k, P);
   }));
   for (let j = 0; j < J; j++) for (let i = 0; i < I; i++) {
@@ -50,7 +51,7 @@ export function cut(m, n, x0, x1, z0, z1, high) {
   }
   // The four upright faces get less light, as the front of a wall does, and least at the floor.
   const row = (list, dx, dz) => {
-    const ids = list.map((p) => { const P = tone(stone(n, p.ix + p.iz, 0.3), 0.56); return [m.v(p.x, p.y, p.z, dx, 0.3, dz, P), m.v(p.x, 0, p.z, dx, 0, dz, tone(P, 0.55))]; });
+    const ids = list.map((p) => { const P = tone(stone(n, p.ix + p.iz, 0.3), 0.56 * sides); return [m.v(p.x, p.y, p.z, dx, 0.3, dz, P), m.v(p.x, low, p.z, dx, 0, dz, tone(P, 0.55))]; });
     for (let i = 0; i + 1 < ids.length; i++) m.q(ids[i][1], ids[i + 1][1], ids[i + 1][0], ids[i][0]);
   };
   row(points[J], 0, 1);
