@@ -14,6 +14,7 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 Compared with the last one, `c69cc1e`. Saves of that file still open.
 
 - In windows wider than 1000 px the corner with the clock is a little wider, and the box of the goods grows with its words: with wider letters than ours the English food numbers ran out of it, and "Night" was cut off.
+- A base with many plans and many machines runs a little lighter; nothing in the game changes by it.
 
 ## Handed out
 

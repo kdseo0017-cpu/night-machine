@@ -73,6 +73,8 @@ export interface BattleDerived {
   objectOn: Int32Array;
   /** Deck objects by id. */
   objects: Map<number, DeckObject>;
+  /** The places before the machines that stand, in the order of the objects. */
+  fronts: { id: number; tile: TileIndex }[];
   /** What has been counted already, while nobody changes anything (./battle.ts, `counted`). Null = count anew every time. */
   counts: Map<string, unknown> | null;
   /** What was worked out about the ground so far; it never changes (./terrain.ts). */
@@ -284,6 +286,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     sight: new Uint8Array(n),
     objectOn: new Int32Array(n).fill(-1),
     objects: new Map(),
+    fronts: [],
     counts: null,
     known: nothingKnown(),
     outerPlaces: [],
@@ -557,9 +560,12 @@ export function refresh(d: BattleDerived, map: MapState, b: BattleState, config:
     d.objectOn[t] = -1;
   });
   d.objects.clear();
+  d.fronts.length = 0;
   for (const o of b.objects) {
     d.objects.set(o.id, o);
     const def = objectDef(config.battle, o);
+    const front = frontOf(def, o, width);
+    if (front) d.fronts.push({ id: o.id, tile: front.tile });
     for (const t of footprint(def, o.tile, o.turned, width)) {
       d.objectOn[t] = o.id;
       if (def.blocksMove) d.ground[t] = 0;

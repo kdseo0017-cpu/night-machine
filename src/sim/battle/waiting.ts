@@ -81,7 +81,8 @@ function needsOf(g: Board, j: Job): Need[] {
     if (off || mount?.wrecked === false) until(off);
     return out;
   }
-  for (const t of jobTiles(g, j)) {
+  const tiles = jobTiles(g, j);
+  for (const t of tiles) {
     const id = d.objectOn[t] ?? -1;
     if (id >= 0 && !(j.kind === 'move' && j.from === id)) until(objectLeaves(g, id));
     if (b.crops[String(t)]) until(goes(g, 'crop', t));
@@ -102,11 +103,7 @@ function needsOf(g: Board, j: Job): Need[] {
     if (b.crops[String(front)]) until(goes(g, 'crop', front));
     if (map.base[String(front)]) until(goes(g, 'base', front));
   }
-  const claims = claimsOf(g, j);
-  for (const o of b.objects) {
-    const before = frontOf(objectDef(g.cfg, o), o, d.width);
-    if (before && claims.includes(before.tile) && !(j.kind === 'move' && j.from === o.id)) until(objectLeaves(g, o.id));
-  }
+  for (const { id, tile } of d.fronts) if ((tile === front || tiles.includes(tile)) && !(j.kind === 'move' && j.from === id)) until(objectLeaves(g, id));
   return out;
 }
 
