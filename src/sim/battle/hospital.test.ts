@@ -90,6 +90,20 @@ describe('who lies where', () => {
   });
 });
 
+describe('cured at night', () => {
+  it('without another bed it stays up, and has no night on the floor to remember', () => {
+    const t = house([['hospital', 1, 3]], false, { hour: B.time.bed });
+    const o = t.b.otters[0]!;
+    for (const x of t.b.otters.slice(1)) x.rest = 100;
+    Object.assign(o, { exhaustion: 0.05, rest: 95 });
+    t.step({ type: 'otter.activity', otter: o.id, activity: 'cure' });
+    t.until(() => o.activity === 'normal', 4 * HOUR);
+    t.run(HOUR);
+    expect([o.bed, o.asleep]).toEqual([-1, false]);
+    expect(moodReasons(board(t), o).map((r) => r.id)).not.toContain('floorSleep');
+  });
+});
+
 describe('the sick room', () => {
   it('is a closed room with hospital beds and nothing else that counts', () => {
     const use = (beds: Parameters<typeof house>[0], ward = true): string | undefined => {
@@ -144,6 +158,16 @@ describe('recovery', () => {
     expect(carePace(g, hurt)).toBeCloseTo(SICK.pace * (1 + 4 * B.skills.care.perLevel), 9);
     expect(mendTicks(g, hurt)).toBe(Math.round((D.care.bedSeconds * battleConfig.tickRate) / carePace(g, hurt)));
     expect(hurt.mending).toBeLessThanOrEqual(mendTicks(g, hurt));
+  });
+
+  it('a room that becomes a sick room helps whoever mends in it already', () => {
+    const t = house([['hospital', 7, 6]], true);
+    const hurt = t.b.otters[0]!;
+    fell(t, hurt);
+    hurt.bed = bedAt(t, 7, 6);
+    hurt.mending = 2 * mendTicks(board(t), hurt);
+    t.run(1);
+    expect(hurt.mending).toBeLessThan(mendTicks(board(t), hurt));
   });
 
   it('so is getting up after a collapse', () => {

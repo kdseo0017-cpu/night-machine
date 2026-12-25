@@ -6,7 +6,7 @@
 import type { Effort, MoodStep, Skill } from '../../config';
 import { at, halt, record, standingOtters, type Battle, type Board } from './battle';
 import { calendarTick, dutyOf, hourTicks, onVigil, type Duty } from './calendar';
-import { carePace, endCare, inHospital, sickRoom } from './care';
+import { carePace, endCare, findBed, inHospital, mendTicks, sickRoom } from './care';
 import { objectDef, roomAt } from './derive';
 import { leaveMeal } from './goods';
 import { leaveWork } from './jobs';
@@ -215,7 +215,8 @@ export function mend(g: Battle): void {
       g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
     }
     if (o.mending > 0 && !g.b.raid) {
-      o.mending--;
+      // A room that has become a sick room meanwhile helps from now on.
+      o.mending = Math.min(o.mending, mendTicks(g, o)) - 1;
       if (o.mending === 0) o.hp = g.cfg.otter.hp * g.cfg.otter.recoveredShare;
     }
     if (mayGetUp(g, o)) getUp(g, o);
@@ -301,8 +302,9 @@ export function cureOver(o: Otter): boolean {
 /** Rest cure turns itself off. At night the otter stays in bed, and what follows is ordinary sleep. */
 function endCure(g: Battle, o: Otter): void {
   // By day it gets up, and no good sleep comes from a cure. A hospital bed it leaves at night too, for one of the others.
+  // Without a free one it stays up: it is rested, and need not lie on the floor.
   const hospital = inHospital(g, o);
-  if (o.asleep && (hospital || dutyNow(g, o) !== 'sleep')) wake(g, o, hospital);
+  if (o.asleep && (hospital || dutyNow(g, o) !== 'sleep')) wake(g, o, hospital && findBed(g, o, false) !== null);
   else if (hospital) {
     o.bed = -1;
     o.lookAt = g.tick;

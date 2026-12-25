@@ -4,7 +4,7 @@ import { battleConfig, COLUMNS, type BattleConfig, type StartDef } from '../../c
 import { readBattle, type Battle } from './battle';
 import { roomAt } from './derive';
 import { deviceStatus, nextPiece } from './devices';
-import { chooseFood, foodDays, mealDue } from './food';
+import { chooseFood, foodDays, mealDue, plainOnly, wanted } from './food';
 import { inside } from './goods';
 import { remember } from './needs';
 import { bench, eventsOf, give, have, HOUSE, objectOf, putBuilding, setAll, setCrop, type Bench } from './testHelpers';
@@ -95,6 +95,30 @@ describe('cooking it', () => {
     }
   });
 
+  it('without a limit it fetches no more than goes with the potatoes', () => {
+    const t = kitchen();
+    const stove = objectOf(t, 'stove');
+    for (const [item, n] of Object.entries(stove.holds)) t.b.used[item] = (t.b.used[item] ?? 0) + n!;
+    stove.holds = {};
+    for (const key of Object.keys(t.b.stock)) for (const item of ['mushroom', 'potato']) {
+      const n = t.b.stock[key]?.[item] ?? 0;
+      if (n === 0) continue;
+      t.b.used[item] = (t.b.used[item] ?? 0) + n;
+      delete t.b.stock[key]![item];
+      delete t.b.fresh[key]?.[item];
+    }
+    const { takes } = B.objects.stove!.device!.recipes!.luxuryMeal!;
+    give(t, { tile: t.at(1, 5) }, 'mushroom', 14);
+    give(t, { tile: t.at(2, 5) }, 'potato', takes.potato!);
+    t.step({ type: 'target.set', item: 'luxuryMeal', amount: 1, noLimit: true });
+    let most = 0;
+    t.until(() => {
+      most = Math.max(most, inside(board(t), stove, 'mushroom'));
+      return have(t, 'luxuryMeal') > 0;
+    }, 8 * HOUR);
+    expect(most).toBe(takes.mushroom);
+  });
+
   it('waits while food is short', () => {
     const t = kitchen();
     for (const key of Object.keys(t.b.stock)) if (t.b.stock[key]!.preservedMeal) {
@@ -171,6 +195,23 @@ describe('eating it', () => {
     setAll(bare, { hunger: 100, rest: 100 });
     bare.run(HOUR);
     expect([foodDays(board(bare)), bare.b.foodTold.crisis]).toEqual([0, true]);
+  });
+
+  it('a surplus of them that nobody eats does not stand in for the plain dish', () => {
+    const t = kitchen();
+    for (const key of Object.keys(t.b.stock)) for (const item of ['preservedMeal']) {
+      const n = t.b.stock[key]?.[item] ?? 0;
+      if (n === 0) continue;
+      t.b.used[item] = (t.b.used[item] ?? 0) + n;
+      delete t.b.stock[key]![item];
+      delete t.b.fresh[key]?.[item];
+    }
+    give(t, { tile: t.at(2, 5) }, 'luxuryMeal', 3);
+    t.step({ type: 'target.set', item: 'luxuryMeal', amount: 0, noLimit: false }, { type: 'target.set', item: 'simpleMeal', amount: 2, noLimit: false });
+    expect([plainOnly(board(t)), wanted(board(t), 'simpleMeal')]).toEqual([true, true]);
+    // For a crew that eats them all they are food like any other.
+    for (const o of t.b.otters) o.diet = 'luxury';
+    expect([plainOnly(board(t)), wanted(board(t), 'simpleMeal')]).toEqual([true, false]);
   });
 
   it('nobody else touches one, even when nothing else is left', () => {

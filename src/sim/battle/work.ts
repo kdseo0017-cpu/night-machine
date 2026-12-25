@@ -159,7 +159,7 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string, in
   const free = def.dishes ? FAR : leftFor(g, device, input, makes);
   // Only for what this very device may begin here and has the rest for: what lies in it is out of everybody else's reach.
   const pieces = (x: string): number => (ahead(x) < Infinity && isOpen(g, x) && roomFor(g, device, x) ? Math.min(ahead(x), matchedBy(g, device, x, input.item)) : 0);
-  const all = !recipes ? FAR : ahead(makes) === Infinity ? session * input.per : def.makes.reduce((sum, x) => sum + (recipes[x]?.takes[input.item] ? pieces(x) * (recipes[x].takes[input.item] ?? 0) : 0), 0);
+  const all = !recipes ? FAR : ahead(makes) === Infinity ? Math.min(session, matchedBy(g, device, makes, input.item)) * input.per : def.makes.reduce((sum, x) => sum + (recipes[x]?.takes[input.item] ? pieces(x) * (recipes[x].takes[input.item] ?? 0) : 0), 0);
   const wish = Math.max(input.per, all) - has;
   const trip = fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, (from) => def.dishes || (!inTray(g, from, input.item) && !samePlace(from, place)));
   // Fuel is fetched in loads, here as for the generator: nobody runs for each piece the rig pumps up. What a recipe takes of

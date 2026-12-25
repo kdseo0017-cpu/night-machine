@@ -1216,8 +1216,9 @@ for (const item of ['steel', 'component', 'stone', 'stone']) await debug({ type:
 await tool('rig');
 const hangs = await at(4, -1);
 await page.mouse.move(hangs.x, hangs.y, { steps: 5 });
-await settled(400);
-expect(!(await page.locator('#tip .bad').count()), `a rig may hang on the core (${await text('#tip')})`);
+await wait(200);
+// Where nothing is wrong the note is hidden, with its old words still in it.
+expect(!(await page.isVisible('#tip .bad')), `a rig may hang on the core (${await text('#tip')})`);
 await shot('b3-rig-in-hand');
 await wordsWhole('the prices of machines, a rig in hand');
 await page.mouse.click(hangs.x, hangs.y);
