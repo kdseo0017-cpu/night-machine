@@ -20,7 +20,12 @@ const game = () => {
     for (let i = 0; i < ticks && !test(); i++) session.frame(1 / 30);
     expect(test()).toBe(true);
   };
-  return { session, board: () => session.board(), run };
+  /** As it stands now: what is counted only once between two ticks is counted anew, for the tests change things by hand. */
+  const board = (): Board => {
+    session.sim.dropDerived(session.world);
+    return session.board();
+  };
+  return { session, board, run };
 };
 
 const sizes = (blocks: readonly Block[], of: (x: Block) => number): number => blocks.reduce((n, x) => n + of(x), 0);
@@ -77,8 +82,11 @@ describe('the power at home', () => {
     run(() => homePower(board()).demand > 0);
     const before = homeShares(board());
     board().b.leverDown = true;
-    expect(homePower(board()).demand).toBe(0);
-    expect(homeShares(board())).toEqual(before);
+    // In one picture, where what was counted for the fight is still known.
+    const now = board();
+    expect(homePower(now).demand).toBe(0);
+    expect(homeShares(now)).toEqual(before);
+    expect(homePower(now).demand).toBe(0);
   });
 });
 

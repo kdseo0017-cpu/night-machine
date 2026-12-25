@@ -107,7 +107,8 @@ function adder(kinds: Map<string, Kind>): (id: string, each: number, one: One) =
 
 /** The power at home; with the lever down, as it will be when it is up again. */
 export function homeShares(board: Board): Shares {
-  const g: Board = board.b.leverDown ? { ...board, b: { ...board.b, leverDown: false } } : board;
+  // Another base than the one that is: nothing that was counted for that one holds here.
+  const g: Board = board.b.leverDown ? { ...board, b: { ...board.b, leverDown: false }, d: { ...board.d, counts: new Map() } } : board;
   const { cfg, b, d } = g;
   const { engine, cooled, lit, share, powered } = homePower(g);
   const kinds = new Map<string, Kind>();

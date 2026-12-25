@@ -75,7 +75,7 @@ describe('devices', () => {
     const steel = t.b.targets.steel!;
     // Everything is wrong at once; what is said first is put right first.
     o.on = false;
-    Object.assign(steel, { amount: 0, noLimit: false });
+    Object.assign(steel, { way: 'stock', amount: 0 });
     no('crafting');
     no('hauling');
     t.step();

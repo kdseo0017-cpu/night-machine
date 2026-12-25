@@ -27,14 +27,14 @@ export function heartCard(session: Session, board: Board): string {
   const home = homeShares(board);
   const fight = fightShares(board, session.world.state);
   const [text, bad] = stateOf(session, board, home);
-  const head = `<div class="state"><b class="title" data-ask="heart:${hours}">${escape(t('thing.heart'))}</b><span class="held" data-ask="signal">${escape(t('bar.signal'))} ${Math.round(b.signal)}</span></div><div class="${bad ? 'bad' : 'dim'}">${escape(text)}</div>`;
+  const head = `<div class="state"><b class="title" data-ask="heart:${hours}">${escape(t('thing.heart'))} <small>${escape(t('heart.tier', { n: b.tier }))}</small></b><span class="held" data-ask="signal">${escape(t('bar.signal'))} ${Math.round(b.signal)}</span></div><div class="${bad ? 'bad' : 'dim'}">${escape(text)}</div>`;
   const { ordered } = b.fuel;
   const filled = full(board) && !ordered;
   const fill = sender({ type: 'fuel.fill', on: !ordered }, escape(t(ordered ? 'fuel.filling' : filled ? 'fuel.full' : 'fuel.fill')), ordered, { ask: 'fuel', off: filled });
   const fuel = `<div class="fuel"><div>${meter(t('fuel.store'), heldFuel(board), cfg.fuel.capacity, '#ff9a2e')}<div class="dim">${escape(t('fuel.hours', { n: Math.floor(store) }))} · ${escape(t('fuel.elsewhere', { n: Math.floor(elsewhere) }))}</div></div>${fill}</div>`;
   // Both bars on one scale, so that what the generator gives is as long in the one as in the other.
   const scale = Math.max(home.output, home.asked, fight.asked);
-  const power = sharesHtml('home', t('shares.home'), home, scale, !b.leverDown) + sharesHtml('fight', t(isFought(board) ? 'shares.fight' : 'shares.ifAll'), fight, scale, b.leverDown);
+  const power = sharesHtml('home', t('shares.home'), home, scale, !b.leverDown, b.raid !== null) + sharesHtml('fight', t(isFought(board) ? 'shares.fight' : 'shares.ifAll'), fight, scale, b.leverDown);
   const pulls = `<div id="pulls">${driveHtml(session, board)}${leverHtml(session, board)}</div>${courseHtml(session, board)}`;
   const raise = upgradeHtml(board);
   // In a raid every second counts: the lever comes first.
@@ -52,10 +52,10 @@ function stateOf(session: Session, board: Board, home: Shares): [string, boolean
   return [t(b.travel.phase === 'moving' ? 'heart.drives' : 'heart.enough'), false];
 }
 
-/** How the power is shared out on one `side`: the same for both but for the colour, which is bright on the side that holds `now`. */
-export function sharesHtml(side: 'home' | 'fight', name: string, shares: Shares, scale: number, now: boolean): string {
+/** How the power is shared out on one `side`: the same for both but for the colour, which is bright on the side that holds `now`. `folded` = its bar alone, as for the home in a raid: the fight has the screen. */
+export function sharesHtml(side: 'home' | 'fight', name: string, shares: Shares, scale: number, now: boolean, folded = false): string {
   const { asked, output, kinds, share } = shares;
-  return `<div class="shares ${side}${now ? '' : ' waits'}"><div class="state"><b>${escape(name)}</b><span class="${asked > output ? 'bad' : ''}">${asked} / ${output}</span></div>${powerBar(side, shares, scale, BAR_WIDTH)}<div class="kinds" data-keep="${side}">${kinds.map((k) => rowHtml(side, k, share)).join('')}</div></div>`;
+  return `<div class="shares ${side}${now ? '' : ' waits'}"><div class="state"><b>${escape(name)}</b><span class="${asked > output ? 'bad' : ''}">${asked} / ${output}</span></div>${powerBar(side, shares, scale, BAR_WIDTH)}${folded ? '' : `<div class="kinds" data-keep="${side}">${kinds.map((k) => rowHtml(side, k, share)).join('')}</div>`}</div>`;
 }
 
 const nameOf = (id: string): string => t(id === 'engine' ? 'shares.engine' : `thing.${id}`);

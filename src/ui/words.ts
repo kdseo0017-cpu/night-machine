@@ -204,9 +204,9 @@ function deviceLine(board: Board, o: DeckObject, button = false): string {
   const { device } = objectDef(cfg, o);
   const makes = (device && !device.researches && nextPiece(board, o).for) || o.makes || (device?.makes[0] ?? '');
   const input = (makes && lackOf(board, o, makes)) || (device && inputsOf(device, makes)[0]?.item) || makes;
-  const values = { item: input ? t(`item.${input}`) : '', n: board.b.targets[makes]?.amount ?? 0 };
+  const values = { item: input ? t(`item.${input}`) : '', n: board.b.targets[makes]?.way === 'stock' ? board.b.targets[makes].amount : 0 };
   const kind = status === 'working' ? 'fine' : ['enough', 'plansFirst', 'noProject'].includes(status) ? 'dim' : 'bad';
-  const text = status === 'noRoom' ? noRoomText(board, makes) : status === 'noProject' ? restText(board, o) : status === 'working' && device?.picks && !device.dishes ? t('device.making', { item: t(`item.${makes}`) }) : t(status === 'enough' && device?.picks && (!device.dishes || values.n === 0) ? 'device.nothing' : `device.${status}`, values);
+  const text = status === 'noRoom' ? noRoomText(board, makes) : status === 'noProject' ? restText(board, o) : status === 'working' && device?.picks && !device.dishes ? t('device.making', { item: t(`item.${makes}`) }) : t(status === 'enough' && (values.n === 0 || (device?.picks && !device.dishes)) ? 'device.nothing' : `device.${status}`, values);
   const table = button && (status === 'nobody' || (status === 'noRoom' && !cfg.items[makes]?.fuel && !rackLack(board, makes) && nobodyMay(board, 'hauling')));
   // One line of state, but that nobody may do the work is told as well: goods alone would not get it going.
   const also = device && device.column !== '' && !['nobody', 'working', 'leverDown', 'off'].includes(status) && nobodyMay(board, device.column);

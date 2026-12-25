@@ -3,10 +3,11 @@ import type { CommandHandlers, CommandResult, StepContext } from '../../core/typ
 import type { CommandType } from '../types';
 import { at, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
-import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
+import { COLUMNS, MARKS, type Activity, type Column, type Diet, type MakeWay, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
-import { switchCrops } from './crops';
+import { CROP_LIMIT, switchCrops } from './crops';
 import { orderErrand } from './errands';
+import { asksNothing } from './food';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
 import { endRefill, interrupt, outfitFor, putDownLoad, sendForCharge } from './otters';
@@ -256,17 +257,22 @@ function giveGoods(g: Battle, item: string, amount: number): CommandResult {
   return OK;
 }
 
-function setTarget(g: Battle, item: string, amount: number, noLimit: boolean): CommandResult {
+const WAYS: readonly string[] = ['count', 'stock', 'endless'] satisfies MakeWay[];
+
+function setTarget(g: Battle, item: string, way: MakeWay, amount: number): CommandResult {
   const target = Object.prototype.hasOwnProperty.call(g.b.targets, item) ? g.b.targets[item] : undefined;
   const def = g.cfg.day.targets[item];
   if (!target || !def) return no('unknownItem');
   if (amount > def.most) return BAD;
   if (!isOpen(g, item)) return no('needsResearch');
-  if (target.amount === amount && target.noLimit === noLimit) return no('unchanged');
+  if (target.way === way && (way === 'endless' || (way === 'count' ? target.count : target.amount) === amount)) return no('unchanged');
   // Raising it starts work at once, without waiting for the restart line [director].
-  if (amount > target.amount) target.resting = false;
-  target.amount = amount;
-  target.noLimit = noLimit;
+  if (target.way !== way || amount > target.amount) target.resting = false;
+  // A new order stands behind all others; one that is only changed keeps its place.
+  if (asksNothing(g, item)) target.turn = Math.max(...Object.values(g.b.targets).map((x) => x.turn)) + 1;
+  target.way = way;
+  if (way === 'count') target.count = amount;
+  if (way === 'stock') target.amount = amount;
   return OK;
 }
 
@@ -349,8 +355,8 @@ function setActivity(g: Battle, id: number, activity: Activity): CommandResult {
 function setCropLimit(g: Battle, def: string, amount: number): CommandResult {
   if (!Object.prototype.hasOwnProperty.call(g.cfg.day.crops, def)) return no('unknownDef');
   if (amount > g.cfg.day.cropMost) return no('badAmount');
-  if ((g.b.cropLimits[def] ?? -1) === amount) return no('unchanged');
-  if (amount < 0) delete g.b.cropLimits[def];
+  if ((g.b.cropLimits[def] ?? CROP_LIMIT.crew) === amount) return no('unchanged');
+  if (amount === CROP_LIMIT.crew) delete g.b.cropLimits[def];
   else g.b.cropLimits[def] = amount;
   return OK;
 }
@@ -408,7 +414,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderRepair(g, cmd.tile))),
   'rebuild.set': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRebuild(g, cmd.on))),
   'target.set': (ctx, cmd) =>
-    typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 0 || typeof cmd.noLimit !== 'boolean' ? BAD : inBattle(ctx, (g) => setTarget(g, cmd.item, cmd.amount, cmd.noLimit)),
+    typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 0 || !WAYS.includes(cmd.way) ? BAD : inBattle(ctx, (g) => setTarget(g, cmd.item, cmd.way, cmd.amount)),
   'target.pause': (ctx, cmd) => (typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => pauseTarget(g, cmd.item, cmd.on))),
   'device.power': (ctx, cmd) => (!isInt(cmd.object) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => switchDevice(g, cmd.object, cmd.on))),
   'research.choose': (ctx, cmd) => (typeof cmd.project !== 'string' ? BAD : inBattle(ctx, (g) => chooseProject(g, cmd.project))),
@@ -431,7 +437,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'crop.mark': (ctx, cmd) => 
     !tilesOk(cmd.tiles) || typeof cmd.def !== 'string' || !isMore(cmd.more) ? BAD : placing(ctx, (g) => orderCrops(g, cmd.tiles, cmd.def), cmd.more === true),
   'dig.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => markDig(g, cmd.tiles, cmd.on))),
-  'crop.limit': (ctx, cmd) => (typeof cmd.def !== 'string' || !isInt(cmd.amount) || cmd.amount < -1 ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.def, cmd.amount))),
+  'crop.limit': (ctx, cmd) => (typeof cmd.def !== 'string' || !isInt(cmd.amount) || cmd.amount < CROP_LIMIT.endless ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.def, cmd.amount))),
   'crop.power': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => switchCrops(g, cmd.tiles, cmd.on))),
   'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => placeModule(g, cmd.tile))),
   'generator.upgrade': (ctx) => placing(ctx, orderUpgrade),

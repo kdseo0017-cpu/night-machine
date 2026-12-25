@@ -7,7 +7,7 @@
  * Everything here is plain JSON data. Lists keep their order; nothing iterates over an object whose key order
  * could differ after a save (objects keyed by tile index always iterate in ascending order).
  */
-import type { Activity, Column, Diet, Goods, Mark, Shift, Skill } from '../../config';
+import type { Activity, Column, Diet, Goods, MakeWay, Mark, Shift, Skill } from '../../config';
 import type { TileIndex } from '../map/types';
 
 export type { Goods };
@@ -81,11 +81,16 @@ export interface Crop {
   on: boolean;
 }
 
-/** How much of a product the base keeps in stock. */
+/** How a product is ordered for the base, beside what plans wait for. Each way keeps its number while another one is set. */
 export interface Target {
+  way: MakeWay;
+  /** The target of a stock. */
   amount: number;
-  noLimit: boolean;
-  /** The target was reached, and the stock has not yet fallen below the share at which work starts again. */
+  /** Pieces still to make of an order for so many: one less with each that is finished and that no plan waits for. */
+  count: number;
+  /** Its place in the line of orders: the one given first has the lowest. 0 = as the run began. */
+  turn: number;
+  /** The target of the stock was reached, and it has not yet fallen below the share at which work starts again. */
   resting: boolean;
   /** Laid aside by the player: nothing is made for the stock, and the number is kept. Not there = it runs. */
   paused?: true;
@@ -433,9 +438,9 @@ export interface BattleState {
   fresh: Record<string, Record<string, number>>;
   /** Racks for crops, by tile. */
   crops: Record<string, Crop>;
-  /** Pieces of each raw crop that the player wants aboard; a crop that is not in here goes by the number of otters. */
+  /** Pieces of each raw crop that the player wants aboard, -2 = without end; a crop that is not in here goes by the number of otters. */
   cropLimits: Record<string, number>;
-  /** Stock targets by product. */
+  /** How each product is ordered. */
   targets: Record<string, Target>;
   /** Last trip from rack to rack: of any kind, and by item. */
   shifted: { any: number; items: Record<string, number> };

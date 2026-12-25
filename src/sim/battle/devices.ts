@@ -9,7 +9,7 @@ import { at, changed, counted, counting, nobodyMay, type Battle, type Board } fr
 import { calendarTick, dayTicks, hourTicks, skyAt, takesWork } from './calendar';
 import { addedModules, footprint, objectDef, roomAt } from './derive';
 import { cropDraw, cropPower } from './crops';
-import { owed, wanted } from './food';
+import { asksNothing, inOrder, owed, tickOff, wanted } from './food';
 import { amountOf, atHand, available, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, objectAt, objectBusy, promised, putDown, room, rooted, total, trayRoom, volumeOf } from './goods';
 import { lentAll, shareFor, turnsOf } from './turns';
 import { leaveWork } from './jobs';
@@ -100,8 +100,9 @@ export function roomFor(g: Board, o: DeckObject, item: string): boolean {
 
 /**
  * What a device would make next: the piece that is begun or that somebody has set out to make, else the first of its
- * products that is wanted and for which everything is there, those that plans wait for before all others. '' = nothing,
- * and why; `for` = the product that this is about.
+ * products that is wanted and for which everything is there: what plans wait for before all others, then at a bench the
+ * orders in their line, at a stove the dishes as they are listed. In the line one further back takes nothing that one
+ * before it lacks, unless that is made of it. '' = nothing, and why; `for` = the product that this is about.
  */
 export function nextPiece(g: Board, o: DeckObject): Next {
   return counting(g, () => counted(g, `next ${o.id}`, () => pieceFor(g, o)));
@@ -122,10 +123,14 @@ function pieceFor(g: Board, o: DeckObject): Next {
   const due = turnsOf(g).products.filter((item) => open.includes(item));
   const first = [...due, ...open.filter((item) => !due.includes(item) && owed(g, item) > 0)];
   let why: { for: string; why: 'noInput' | 'plansFirst' } | null = null;
-  for (const item of [...first, ...open.filter((x) => !first.includes(x))]) {
+  const orders = open.filter((x) => !first.includes(x));
+  const kept = new Set<string>();
+  for (const item of [...first, ...(device.dishes ? orders : inOrder(g, orders))]) {
+    const inputs = inputsOf(device, item);
     const lack = lacks(g, o, device, item);
-    if (!lack) return { item, for: item, why: null };
-    why ??= { for: item, why: lack };
+    if (!lack && (kept.has(item) || !inputs.some((input) => kept.has(input.item)))) return { item, for: item, why: null };
+    if (lack) why ??= { for: item, why: lack };
+    if (!device.dishes && !first.includes(item)) for (const input of inputs) if (leftFor(g, o, input, item) < input.per) kept.add(input.item);
   }
   const elsewhere = why ? undefined : device.makes.find((item) => isOpen(g, item) && wanted(g, item));
   return { item: '', ...(why ?? (elsewhere ? { for: elsewhere, why: 'noKitchen' } : { for: o.makes, why: 'enough' })) };
@@ -173,10 +178,15 @@ export function placeOffered(g: Board, o: DeckObject): boolean {
   return homePower(g, o).powered.has(o.id);
 }
 
-/** May this kind of what a device has made, or a tank holds, be fetched? In lots; all of it once the device stands still or its otter has left. */
+/**
+ * May this kind of what a device has made, or a tank holds, be fetched? In lots; all of it once the device stands still or
+ * its otter has left. What the otter at a bench brings together for its next piece stays there, also when the bench could
+ * make it itself, such as the components of a mortar.
+ */
 export function lotReady(g: Board, o: DeckObject, item: string): boolean {
   const { device, tankVolume } = objectDef(g.cfg, o);
   if (!device && tankVolume === 0) return true;
+  if (device && item !== o.makes && inputsOf(device, o.makes).some((input) => input.item === item) && crewOf(g, o) && nextPiece(g, o).item === o.makes) return false;
   // What somebody is on the way for does not count: else the next one picks up what is made meanwhile, piece by piece.
   const free = available(g, { at: 'object', id: o.id }, item) * (g.cfg.items[item]?.volume ?? 0);
   return (device && item !== o.makes) || free >= g.cfg.goods.lotVolume || (device !== null && !runsOn(g, o));
@@ -212,7 +222,7 @@ export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
   if (!device.researches) {
     const lack = device.makes.filter((item) => (device.picks ? isOpen(g, item) : item === o.makes)).map((item) => lacks(g, o, device, item));
     // One that makes several things and is to make none of them lacks nothing: it rests.
-    const none = device.picks && status === 'enough' && device.makes.every((item) => g.b.targets[item]?.paused || (g.b.targets[item]?.amount === 0 && !g.b.targets[item]?.noLimit));
+    const none = device.picks && status === 'enough' && device.makes.every((item) => asksNothing(g, item) || g.b.targets[item]?.paused);
     if (!none && lack.every((x) => x === 'noInput')) return 'noInput';
   }
   if (status === 'enough' || status === 'noKitchen' || status === 'noRoom' || status === 'plansFirst' || status === 'noProject') return status;
@@ -437,6 +447,7 @@ function finishPiece(g: Battle, o: DeckObject, device: DeviceDef, worker: Otter 
     if (!o.holds[input.item]) delete o.fresh[input.item];
     change(b.used, input.item, input.per);
   }
+  tickOff(g, o.makes);
   change(b.made, o.makes, 1);
   // What the rig pumps comes out of the ground.
   if (device.runs === 'anchored') change(b.dug, o.makes, 1);
