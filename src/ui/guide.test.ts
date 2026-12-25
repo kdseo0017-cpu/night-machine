@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
-import { bench, stageRaid } from '../sim/battle/testHelpers';
+import { HOUSE, bench, stageRaid } from '../sim/battle/testHelpers';
 import { readBattle } from '../sim/battle/battle';
 import { DONE_MS, GuideList, guideLines, type GuideLine } from './guide';
 import { TEXTS } from './i18n';
@@ -18,6 +18,15 @@ describe('the first steps', () => {
     expect(at(9000)).toBe('a c');
     list.clear();
     expect(at(9001)).toBe('a c');
+  });
+
+  it('food is seen to once the stove is told how many meals to keep', () => {
+    const t = bench(1, { start: HOUSE });
+    const done = (): boolean | undefined => guideLines(readBattle(t.sim, t.world)!, false).lines.find((x) => x.text === 'guide.food')?.done;
+    t.b.targets.simpleMeal!.amount = 0;
+    expect(done()).toBe(false);
+    t.step({ type: 'target.set', item: 'simpleMeal', amount: 1, noLimit: false });
+    expect(done()).toBe(true);
   });
 
   it('begin with walls, beds and what the first raid needs; shale comes only after it', () => {

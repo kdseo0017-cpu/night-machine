@@ -264,6 +264,8 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
 12.1 A mushroom tile is marked anywhere on the deck, free of charge, and is there at once. It can be walked on, has no health, monsters ignore it, goods may lie on it. Removing it is immediate, takes the crop along and gives nothing back. (old)
 
+  *Changed 2026-12-25 (director, addendum 34): the tile is a mushroom rack. It costs 5 stone and takes 4 s to build [for testing], brought and built by an otter like the other racks, and taking it down gives half back. Several are still planned with one stroke, and it can still be walked on. A crop on a rack that is to be taken down is neither sown nor harvested any more; it is gone with the rack [Claude, for testing].*
+
   It follows the old open field, not the old powered mushroom rack, whose rules go to the potato (build 3).
 
 12.2 It needs no power and no light. It grows once a game hour by 1/72 and gives 6 mushrooms after 3 days. (decided)
@@ -288,7 +290,9 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
 12.9 One otter per stove, one piece at a time. It reserves the ingredients, fetches them all, then cooks. In one go it fetches for all the dishes that the targets still want, as far as it can carry and the stove holds (18 mushrooms *[for testing]*; director, 2026-12-24); without a limit, for as many as it makes in one stint of two hours. What lies in the stove shows in its window. While the stove is switched off it is carried out again, into a rack or else on the floor beside; only what a begun dish needs stays in. It takes the least fresh first, then the nearest. The dish falls at its feet, fully fresh. Cooking never fails. (old)
 
-12.10 **Targets.** One number per dish for the whole base. Default: simple 6, fine off. (director, 2026-12-24; until then fine 6, simple 3)
+12.10 **Targets.** One number per dish for the whole base. Default: none, the stove cooks nothing until the player asks for it. (director, 2026-12-25, addendum 34; before it simple 6, and until 2026-12-24 fine 6, simple 3)
+
+  *A stove without a target rests, and says so like any machine that has nothing to make. The start on the last day comes with a kitchen at work: its target for simple meals is 6 [Claude, for testing].*
 
   *Build 2 (director, 2026-12-22, addendum 10): meals follow the common rule for stock targets. Each product has one target for the whole base; work stops at it and starts again below 80% of it, or at once when it is raised above the stock; a "no limit" switch stands beside the number. The number runs from 0 to 99 [Claude, for testing]. The old limit of 30 and the one-by-one refill are gone.*
 

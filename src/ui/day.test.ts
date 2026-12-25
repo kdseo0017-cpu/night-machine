@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
 import { offered } from '../sim/battle/research';
 import type { GameEvent } from '../sim/types';
-import { escape } from './bits';
+import { amounts, escape } from './bits';
 import { Controls, crossed } from './controls';
 import { setLang, t, TEXTS } from './i18n';
 import { DRAWERS } from './looks';
 import { Notes } from './notes';
-import { needMark, needsHtml, tableHtml, targetHtml } from './panels';
+import { needMark, needsHtml, productHtml, tableHtml, targetHtml } from './panels';
 import { Saves } from './saves';
 import { Session } from './session';
 import './testHouse';
@@ -76,13 +76,18 @@ describe('panels of the day', () => {
 
   it('a target panel shows the target and changes it by the steps of the product, without a word about the rule', () => {
     const session = game();
-    for (const [item, { amount, most, steps }] of Object.entries(B.day.targets)) {
+    for (const [item, { most, steps }] of Object.entries(B.day.targets)) {
+      const { amount } = session.board().b.targets[item]!;
       const html = targetHtml(session.board(), item);
       expect(html).toContain(`<b>${amount}</b>`);
       expect(html).not.toContain('<p>');
       const ways = steps.flatMap((by) => [-by, by]).filter((by) => amount + by >= 0 && amount + by <= most);
       for (const by of ways) expect(html).toContain(escape(`"amount":${amount + by}`));
     }
+    // The sign of a material opens the same block under its short description.
+    expect(productHtml(session.board(), 'steel', 'About steel.')).toContain(`<p>About steel.</p>${targetHtml(session.board(), 'steel')}`);
+    expect(productHtml(session.board(), 'mushroom', 'About mushrooms.')).toContain('<p>About mushrooms.</p>');
+    expect(amounts({ stone: 5 })).toContain('data-product="stone"');
     // Few and dear: they are counted one by one.
     expect(B.day.targets.component!.steps).toEqual([1, 5]);
   });
@@ -249,9 +254,8 @@ describe('tools of the day', () => {
     expect([refused, session.board().b.jobs.map((j) => [j.layer, j.tile])]).toEqual([[], [['deck', place]]]);
   });
 
-  it('marks floor for mushrooms as the mouse goes over it, and passes over what cannot take them', () => {
+  it('plans racks for mushrooms as the mouse goes over it, and passes over what cannot take them', () => {
     const { session, controls, board } = setup();
-    const before = Object.keys(board.b.crops).length;
     controls.take({ kind: 'crop', def: 'mushroom' });
     const { x, y } = board.b.deck;
     controls.startStroke(x - 0.5, y + 6.5);
@@ -263,7 +267,7 @@ describe('tools of the day', () => {
       session.frame(1 / 30);
     }
     expect(more).toBeGreaterThan(0);
-    expect(Object.keys(session.board().b.crops).length).toBe(before + more);
+    expect(session.board().b.jobs.filter((j) => j.layer === 'crop').length).toBe(more);
   });
 });
 

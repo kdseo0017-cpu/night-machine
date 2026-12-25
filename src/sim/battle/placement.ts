@@ -201,7 +201,7 @@ function plannedLayout(g: Board, without?: Job): Layout {
 
 /** Why a plan has to stay: something else was allowed only because of it. */
 export function cancelProblem(g: Board, j: Job): string | null {
-  return j.layer === 'mount' || j.layer === 'deck' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
+  return j.layer === 'mount' || j.layer === 'deck' || j.layer === 'crop' || j.kind === 'repair' || j.kind === 'demolish' ? null : layoutProblem(g, plannedLayout(g, j));
 }
 
 /**
@@ -285,7 +285,7 @@ function onEdge(g: Board, tile: TileIndex): boolean {
   return g.d.outer[tile] === 1 || g.d.edge[tile] === 1;
 }
 
-/** Why a tile cannot be marked for a crop. Goods may lie on it. */
+/** Why a rack for a crop cannot stand on a tile. Goods may lie on it. */
 export function cropProblem(g: Board, tile: TileIndex): string | null {
   return floorProblem(g, tile) ?? (onEdge(g, tile) ? 'edge' : null);
 }
@@ -341,7 +341,7 @@ function floorProblem(g: Board, tile: TileIndex, except = -1, rubble = false, cl
 }
 
 export function priceOf(g: Board, def: string): Goods {
-  return own(g.cfg.structures, def)?.cost ?? own(g.cfg.objects, def)?.cost ?? {};
+  return own(g.cfg.structures, def)?.cost ?? own(g.cfg.objects, def)?.cost ?? own(g.cfg.day.crops, def)?.cost ?? {};
 }
 
 /** `build.place`: every check. */
@@ -409,7 +409,8 @@ export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | stri
   const mount = g.map.mount[key];
   const base = g.map.base[key];
   const object = g.b.objects.find((o) => o.id === g.d.objectOn[tile]);
-  if (!mount && !base && !object) return 'empty';
+  const crop = g.b.crops[key];
+  if (!mount && !base && !object && !crop) return 'empty';
   if (g.b.jobs.some((j) => j.kind === 'demolish' && jobTiles(g, j).includes(tile))) return 'demolishOrdered';
   if (hasJob(g, tile) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
   if (mount) return { layer: 'mount', def: mount.def, tile, wrecked: mount.wrecked };
@@ -420,6 +421,7 @@ export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | stri
     if (def.needed && !g.b.objects.some((x) => x !== object && x.def === object.def && !leaving(x))) return 'lastOne';
     return { layer: 'object', def: object.def, tile: object.tile, wrecked: false };
   }
+  if (crop) return { layer: 'crop', def: crop.def, tile, wrecked: false };
   if (g.d.outer[tile] === 1) return 'outerWall';
   return base ? { layer: 'base', def: base.def, tile, wrecked: base.wrecked } : 'empty';
 }

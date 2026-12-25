@@ -37,11 +37,6 @@ function drawers(config: GameConfig): { id: string; things: string[] }[] {
   return placed;
 }
 
-/** What a thing on the build panel is called: a crop is a bed of earth there. */
-function nameOf(config: GameConfig, def: string): string {
-  return t(config.battle.day.crops[def] ? 'thing.crop' : `thing.${def}`);
-}
-
 /** The numbers that fixed texts mention. More modules burn more. */
 export function numbers({ battle }: GameConfig, board?: Board): Record<string, number> {
   const { era, fuel, day } = battle;
@@ -176,6 +171,23 @@ export class Hud {
         this.clicked();
       });
     }
+    // The sign of a material in the price of a card tells about the material, and the card stays where it is.
+    let onSign = false;
+    this.work.addEventListener('pointerdown', (e) => {
+      const product = e.button === 0 ? (e.target as HTMLElement).closest<HTMLElement>('[data-product]')?.dataset.product : undefined;
+      onSign = product !== undefined;
+      if (!product) return;
+      this.controls.look(product);
+      this.clicked();
+    });
+    this.work.addEventListener(
+      'click',
+      (e) => {
+        if (onSign) e.stopPropagation();
+        onSign = false;
+      },
+      true,
+    );
     byId('hud').addEventListener('contextmenu', (e) => e.preventDefault());
     byId('hud').addEventListener('pointermove', (e) => (this.at = { x: e.clientX, y: e.clientY }));
     byId('hud').addEventListener('pointerover', (e) => (this.asked = (e.target as HTMLElement).closest<HTMLElement>('[data-ask]')));
@@ -339,7 +351,7 @@ export class Hud {
         const { w = 1, h = 1 } = config.battle.objects[def] ?? {};
         this.icons.set(def, { canvas, thing: { def, w, h, gun: config.buildings[def]?.layer === 'mount' } });
         const tool: Tool = def === 'module' ? { kind: 'module' } : config.battle.day.crops[def] ? { kind: 'crop', def } : { kind: 'build', def, turned: false };
-        add(shelf, def, nameOf(config, def), canvas, () => {
+        add(shelf, def, t(`thing.${def}`), canvas, () => {
           // What is not found out yet says so under the mouse.
           if (lockText(session.board(), def) === '') this.controls.take(tool);
         }).dataset.in = id;
@@ -360,10 +372,7 @@ export class Hud {
       byId('goods'),
       Object.keys(config.battle.items)
         .filter((item) => !config.battle.day.items[item] && !config.battle.items[item]?.piece)
-        .map((item) => {
-          const opens = config.battle.day.targets[item] ? ` data-product="${item}"` : '';
-          return `<span class="good${opens ? ' opens' : ''}" data-ask="item.${item}"${opens}>${swatch(item)}<span class="label">${escape(t(`item.${item}`))}</span><b data-item="${item}"></b></span>`;
-        })
+        .map((item) => `<span class="good opens" data-ask="item.${item}" data-product="${item}">${swatch(item)}<span class="label">${escape(t(`item.${item}`))}</span><b data-item="${item}"></b></span>`)
         .join(''),
     );
     fill(
@@ -462,7 +471,7 @@ export class Hud {
     const otter = b.otters.find((o) => o.id === selected);
     let html = '';
     if (!watching && this.controls.raid) html = raidHtml(session, board);
-    else if (!watching && this.controls.product) html = productHtml(board, this.controls.product);
+    else if (!watching && this.controls.product) html = productHtml(board, this.controls.product, t(`item.${this.controls.product}.about`, numbers(board.config, board)));
     else if (!watching && otter) html = otterHtml(session, board, otter);
     else if (!watching && inspected >= 0 && this.controls.floor) html = roomHtml(board, inspected) || panelHtml(session, board, inspected, false);
     else if (!watching && inspected >= 0) html = panelHtml(session, board, inspected, this.controls.liftable(board, inspected) !== null, this.controls.asker);
@@ -648,8 +657,7 @@ export class Hud {
       let on = tool.kind === id;
       let usable = true;
       if (id === 'undo') {
-        const { jobs, crops } = undoable(board);
-        usable = jobs.length + crops.length > 0;
+        usable = undoable(board).length > 0;
       } else if (id === 'rebuild') {
         on = b.rebuild;
       } else if (!(TOOLS as readonly string[]).includes(id)) {
