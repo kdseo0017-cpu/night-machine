@@ -25,6 +25,7 @@ import { Recorder, checkClockOrder, checkClockStep, hashWorld, loadWorld, replay
 import type { World } from '../src/core';
 import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
+import { NOBODY } from '../src/sim/battle/byHand';
 import { readBattle, type Board } from '../src/sim/battle/battle';
 import { total } from '../src/sim/battle/goods';
 import { raisedTo } from '../src/sim/battle/raise';
@@ -611,20 +612,36 @@ function growth(seed: number): boolean {
 }
 for (let i = 0; i < 2; i++) if (!growth(6000 + i * 7919)) failures++;
 
-/** The big raid of the third start against flame turrets: shells, heat and fire, saved and loaded every second. */
+/**
+ * The big raid of the third start against flame turrets: shells, heat and fire, saved and loaded every second. Now and then the
+ * flames are sent to one monster by hand, together or one alone, and left to themselves again; a second run gets the same orders.
+ */
 function fire(seed: number): boolean {
   const battle = createGameSim(START_CONFIGS.bigRaid);
   const { tickRate, version } = battle.config;
   const world = battle.createWorld(seed);
   let copy = loadWorld(saveWorld(world), version);
+  const again = battle.createWorld(seed);
   const kills = new Set<string>();
   let hot = 0;
+  let sent = 0;
   for (let i = 0; i < 180 * tickRate && !world.over; i++) {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = b.raid && !b.leverDown ? [{ type: 'lever.set', down: true }] : [];
+    const { mount } = world.state.map;
+    const flames = Object.keys(mount).filter((key) => battle.config.battle.weapons[mount[key]?.def ?? '']?.byHand).map(Number);
+    if (i % tickRate === 7 && flames.length > 0 && b.monsters.length > 0) {
+      const turn = Math.floor(i / tickRate);
+      commands.push({ type: 'turret.aim', tiles: turn % 3 === 0 ? flames.slice(0, 1) : flames, monster: turn % 5 === 4 ? NOBODY : (b.monsters[(turn * 7) % b.monsters.length]?.id ?? NOBODY) });
+    }
     const mark = markBattle(b, world, battle.config);
-    const { events } = battle.step(world, commands);
+    const { events, rejected } = battle.step(world, commands);
     battle.step(copy, commands);
+    battle.step(again, JSON.parse(JSON.stringify(commands)) as GameCommand[]);
+    if (commands.some((c) => c.type === 'turret.aim') && !rejected.some((r) => r.command.type === 'turret.aim')) {
+      accepted.add('turret.aim');
+      sent++;
+    }
     for (const e of events) if (e.type === 'monster.died') kills.add(e.weapon);
     hot = Math.max(hot, ...b.monsters.map((m) => m.heat));
     const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events)];
@@ -642,8 +659,12 @@ function fire(seed: number): boolean {
     if (b.records.length > 0 && !b.raid) break;
   }
   const { burns, softens } = battle.config.battle.heat;
-  const met = kills.has(burns.weapon) && hot > softens.from;
-  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, kills by ${[...kills].sort().join(', ')}, game and loaded copy agree`);
+  if (hashWorld(world) !== hashWorld(again)) {
+    console.log(`FAIL fire, seed ${seed}: the same orders end in another game`);
+    return false;
+  }
+  const met = kills.has(burns.weapon) && hot > softens.from && sent > 0;
+  console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, kills by ${[...kills].sort().join(', ')}, ${sent} orders by hand, game and loaded copy agree`);
   return met;
 }
 for (let i = 0; i < 3; i++) if (!fire(7000 + i * 7919)) failures++;
