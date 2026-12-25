@@ -191,11 +191,12 @@ export function runTurrets(g: Battle): void {
   /** How urgent it is that a turret hits this: how near to the walls it is, and what the power does there. */
   const urgency = (weapon: WeaponDef, tile: TileIndex, target: Monster | { x: number; y: number }, firing: number): Pick<PowerClaim, 'away' | 'worth'> => {
     const hits = 'id' in target ? (weapon.fire === 'flame' ? inCone(g, weapon, tile, target) : [target]) : (common ??= spotted(g)).filter((m) => inBlast(weapon, target, m));
-    // A flame does its damage by the burning that it starts.
-    const each = weapon.fire === 'flame' ? cfg.heat.burns.damage : (weapon.damage * weapon.hitChance) / weapon.shotSeconds;
+    // A flame does its damage by the burning that it starts, whatever the shell; of the others' only what gets through counts.
+    const shot = (weapon.damage * weapon.hitChance) / weapon.shotSeconds;
+    const each = (m: Monster): number => (weapon.fire === 'flame' ? cfg.heat.burns.damage : shot * getsThrough(cfg, shellNow(cfg, m), weapon.penetration));
     // A mortar aims at a tile, which may be the wall itself: what counts are those its shell would hit.
     const away = 'id' in target ? toWalls(g, target.x, target.y) : Math.min(...hits.map((m) => toWalls(g, m.x, m.y)));
-    return { away, worth: worthOf(hits.length * each, firing) };
+    return { away, worth: worthOf(hits.reduce((sum, m) => sum + each(m), 0), firing) };
   };
 
   const hold = ticks(g.config, cfg.power.holdSeconds);

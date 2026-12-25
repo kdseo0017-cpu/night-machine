@@ -38,7 +38,9 @@ import type { World } from '../../src/core';
 import type { DeckObjectDef, GameConfig, Goods } from '../../src/config';
 import { footprint } from '../../src/sim/battle/derive';
 import type { BattleState } from '../../src/sim/battle/types';
-import { eachFieldTile, eachStanding, fieldsOnMap, tileOfGround } from '../../src/sim/battle/terrain';
+import type { Board } from '../../src/sim/battle/battle';
+import { groundBefore, onField } from '../../src/sim/battle/rig';
+import { eachStanding, fieldsOnMap, tileOfGround } from '../../src/sim/battle/terrain';
 import { lengthOf } from '../../src/sim/battle/travel';
 import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
 import { materials, total } from '../../src/sim/battle/goods';
@@ -440,27 +442,27 @@ function openingOf(config: GameConfig, { wraps, parts, guns = 0 }: Plan): (reado
   return [...(wraps ? rim : []), ...(!wraps || parts ? cut : []), ...rest];
 }
 
-/** Does the machine stand over a shale field? */
-function overField(world: World, config: GameConfig): boolean {
-  const { map, battle: b } = world.state;
-  let found = false;
-  if (b) {
-    eachFieldTile(config.battle, world.meta.seed, b, map.width, map.height, (tile) => {
-      const [x, y] = [tile % map.width, Math.floor(tile / map.width)];
-      if ([b.deck, ...b.joined].some((d) => x >= d.x && y >= d.y && x < d.x + b.deck.size && y < d.y + b.deck.size)) found = true;
-    });
-  }
-  return found;
+/** What the readings of the rigs need of a board (src/sim/battle/rig.ts), without the derived data. */
+function looking(world: World, config: GameConfig): Board {
+  return { b: world.state.battle, cfg: config.battle, d: { width: world.state.map.width, seed: world.meta.seed } } as unknown as Board;
 }
 
-/** The order to drive to the nearest field it has not been on, with the middle of the first module over the field's, or null when there is none on the map. */
+/** Does a rig stand over a shale field? */
+function overField(world: World, config: GameConfig): boolean {
+  return world.state.battle !== null && onField(looking(world, config));
+}
+
+/** The order to drive to the nearest field it has not been on, with the rig over the middle of it, or null when there is none on the map. */
 function toField(world: World, config: GameConfig, been: Set<string>): GameCommand | null {
   const { map, battle: b } = world.state;
   if (!b) return null;
   const { x, y } = b.travel;
-  const mine = (at: number): number => 2 * at + b.deck.size - 1;
+  const g = looking(world, config);
+  const rig = b.objects.find((o) => config.battle.objects[o.def]?.onHull);
+  if (!rig) return null;
+  const from = groundBefore(g, rig);
   const goals = fieldsOnMap(config.battle, world.meta.seed, b, map.width, map.height)
-    .map((f) => ({ x: Math.floor((f.midX - mine(b.deck.x)) / 2), y: Math.floor((f.midY - mine(b.deck.y)) / 2) }))
+    .map((f) => ({ x: Math.floor(f.midX / 2) - from.x + x, y: Math.floor(f.midY / 2) - from.y + y }))
     .filter((goal) => !been.has(`${goal.x},${goal.y}`))
     .sort((p, q) => lengthOf(p.x - x, p.y - y) - lengthOf(q.x - x, q.y - y));
   const goal = goals[0];

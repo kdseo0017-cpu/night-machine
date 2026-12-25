@@ -136,6 +136,11 @@ export function fieldsOnMap(cfg: BattleConfig, seed: number, b: BattleState, wid
   return out;
 }
 
+/** Does a field of shale lie on this tile of the ground? The numbers count on the ground, not on the map, so it may be far off. */
+export function richAt(cfg: BattleConfig, seed: number, b: BattleState, x: number, y: number): boolean {
+  return fieldsOnMap(cfg, seed, b, 1, 1, { x, y }).some((f) => inField(f, x, y));
+}
+
 /** Calls `visit` for every tile of a field of shale on the map as the ground lies now. */
 export function eachFieldTile(cfg: BattleConfig, seed: number, b: BattleState, width: number, height: number, visit: (tile: TileIndex) => void): void {
   const { x: ox, y: oy } = b.travel;

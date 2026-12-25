@@ -103,6 +103,8 @@ const EN = {
   'about.module': '{size} × {size} more tiles for the machine, with walls around them. Running then takes {module} more shale an hour: the fuel in the generator lasts {after} hours instead of {before}.',
   'about.crop': 'An otter builds it, sows and harvests. {item}: {n} pieces from a tile every {hours} hours, moving or not.',
   'about.fuelTank': 'Holds {n} pieces of fuel. The derrick fills it.',
+  'rig.field': 'On a shale field · {n} an hour',
+  'rig.bare': 'Bare ground · {n} an hour',
   'about.rig': 'Pumps {n} shale an hour here, by itself, while anchored. Uses {draw} power.',
   'about.workbench': 'Turrets, mortars and components are made here. Uses {draw} power.',
   'about.refinery': 'Turns {per} shale into 1 refined fuel, which drives as far as {worth} shale. Needs an otter. Uses {draw} power.',
@@ -318,8 +320,10 @@ const EN = {
   'guide.tank': 'Build a fuel tank for the shale.',
   'guide.leave': 'Depart before the dark era. Standing still for {grace} s, the machine is swallowed.',
 
-  'off.later': 'Off: the power left is not enough. Turrets with a target nearer the walls go first.',
-  'off.standby': 'Off: standby leaves too little power to fire.',
+  'off.lacks': 'Off: needs {need} more to fire, {left} left',
+  'off.uses': 'In use: {list}',
+  'off.kind': '{name} ×{n} {power}',
+  'off.standby': 'standby {power}',
 
   'menu.plain': 'Simple picture (slow computers)',
   'menu.high': 'Picture: high',
@@ -841,6 +845,8 @@ const KO: Record<TextKey, string> = {
   'about.module': '기계에 {size} × {size}칸을 벽까지 둘러 붙입니다. 달릴 때 셰일이 시간당 {module}개 더 듭니다. 발전기 연료로 달릴 시간: {before} → {after}시간.',
   'about.crop': '수달이 짓고, 심고, 거둡니다. 한 칸에서 {hours}시간마다 {item} {n}개. 달리는 중에도 자랍니다.',
   'about.fuelTank': '연료를 {n}개까지 담습니다. 데릭이 채웁니다.',
+  'rig.field': '셰일밭 위 · 시간당 {n}',
+  'rig.bare': '맨땅 · 시간당 {n}',
   'about.rig': '정박한 동안 여기서 혼자 한 시간에 셰일 {n}개를 퍼 올립니다. 전력 {draw}.',
   'about.workbench': '포탑, 박격포, 부품을 만드는 곳입니다. 전력 {draw}.',
   'about.refinery': '셰일 {per}개로 고급 연료 1개를 만듭니다. 하나로 셰일 {worth}개만큼 달립니다. 수달이 붙어 있어야 합니다. 전력 {draw}.',
@@ -1056,8 +1062,10 @@ const KO: Record<TextKey, string> = {
   'guide.tank': '셰일을 모아 둘 연료 탱크를 지으세요.',
   'guide.leave': '암흑기 전에 출발하세요. {grace}초 멈춰 있으면 삼켜집니다.',
 
-  'off.later': '꺼짐: 남은 전력으로는 모자랍니다. 벽에 더 가까운 괴이를 노리는 포탑이 먼저 받습니다.',
-  'off.standby': '꺼짐: 대기 전력을 빼면 쏠 전력이 모자랍니다.',
+  'off.lacks': '꺼짐: 쏘려면 {need} 더 필요한데 {left} 남음',
+  'off.uses': '지금 쓰는 곳: {list}',
+  'off.kind': '{name} {n}대 {power}',
+  'off.standby': '대기 {power}',
 
   'menu.plain': '단순한 화면 (느린 컴퓨터용)',
   'menu.high': '그림 높음',

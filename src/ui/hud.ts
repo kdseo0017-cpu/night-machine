@@ -691,7 +691,7 @@ export class Hud {
     const pumping = b.objects.filter((o) => o.on && o.makes === fuel.item);
     const aDay = pumping.reduce((sum, o) => {
       const { device } = objectDef(cfg, o);
-      return sum + (device ? paceHere(board, device, o.makes) * (device.crewed ? time.workTo - time.workFrom : time.hoursPerDay) : 0);
+      return sum + (device ? paceHere(board, device, o.makes, o) * (device.crewed ? time.workTo - time.workFrom : time.hoursPerDay) : 0);
     }, 0) * homePower(board).share;
     const rows: [string, string, boolean][] = [
       [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],

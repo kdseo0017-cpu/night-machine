@@ -554,6 +554,13 @@ addEventListener('keydown', (e) => {
     session.send({ type: 'order.undo' });
     return;
   }
+  // Not the key beside it that changes the language or the third level of a keyboard.
+  if (e.key === 'Alt') {
+    // In a browser on Windows Alt alone would take the keyboard to the menu.
+    e.preventDefault();
+    overlay.hurt = !e.ctrlKey && !e.metaKey;
+    return;
+  }
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   switch (e.code) {
     case 'Space':
@@ -596,11 +603,16 @@ addEventListener('keydown', (e) => {
   }
 });
 addEventListener('keyup', (e) => {
+  if (e.key === 'Alt') {
+    e.preventDefault();
+    overlay.hurt = false;
+    return;
+  }
   if (e.code !== 'Space') return;
   if (started && space.held && !space.used) togglePause();
   space.held = false;
 });
-addEventListener('blur', () => (space.held = false));
+addEventListener('blur', () => (space.held = overlay.hurt = false));
 // A pressed button must not swallow the space bar afterwards.
 addEventListener('pointerup', () => (document.activeElement as HTMLElement | null)?.blur?.());
 
@@ -621,7 +633,9 @@ function sends(): boolean {
   return !space.held && !session.playback && controls.send(session);
 }
 
-function point(e: { clientX: number; clientY: number }): Seen {
+function point(e: { clientX: number; clientY: number; altKey?: boolean }): Seen {
+  // Its key may have been let go where this page did not see it.
+  if (!e.altKey) overlay.hurt = false;
   const k = pixelRatio();
   mouse.x = e.clientX;
   mouse.y = e.clientY;

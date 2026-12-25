@@ -7,7 +7,7 @@ import { calendarTick, skyAt, type Sky } from './calendar';
 import { eachDeckTile, landAt } from './derive';
 import { change, lay, total } from './goods';
 import { markedTiles } from './outside';
-import { onField } from './rig';
+import { hangsAt, onField } from './rig';
 import { crush, eachStanding, fieldsOnMap, groundKey, inField, standingAt, tileOfGround } from './terrain';
 import { BARE, HOUSE, bench, eventsOf, give, objectOf, rolling, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
 import { fuelPlan } from './era';
@@ -408,7 +408,8 @@ describe('the ground on the way', () => {
     const t = bench(1, { ...LIGHT, start: FULL });
     const { width, height } = t.world.state.map;
     const [f] = fieldsOnMap(B, 1, t.b, width, height).sort((p, q) => Math.hypot(p.midX / 2 - 100, p.midY / 2 - 100) - Math.hypot(q.midX / 2 - 100, q.midY / 2 - 100));
-    const goal = { x: Math.floor(f!.midX / 2) - t.b.deck.x - 4, y: Math.floor(f!.midY / 2) - t.b.deck.y - 4 };
+    const at = hangsAt(board(t), objectOf(t, 'rig'));
+    const goal = { x: Math.floor(f!.midX / 2) - (at % width), y: Math.floor(f!.midY / 2) - Math.floor(at / width) };
     // The outline tells it before, from far away too: at the edge of the map and past it as from beside the field.
     for (const [x, y] of [[width - t.b.deck.x, 0], [-t.b.deck.x - 5, -7], [3, height - t.b.deck.y - 4], [70, 70]] as const) {
       const far = structuredClone(board(t).b);
@@ -416,13 +417,8 @@ describe('the ground on the way', () => {
       const there = onField(g, x, y);
       far.travel.x += x;
       far.travel.y += y;
-      const { d } = g;
-      let found = false;
       const fields = fieldsOnMap(B, 1, far, width, height);
-      eachDeckTile(d, (tile) => {
-        found ||= fields.some((q) => inField(q, (tile % width) + far.travel.x, Math.floor(tile / width) + far.travel.y));
-      });
-      expect(there).toBe(found);
+      expect(there).toBe(fields.some((q) => inField(q, (at % width) + far.travel.x, Math.floor(at / width) + far.travel.y)));
     }
     expect([onField(board(t)), onField(board(t), goal.x, goal.y)]).toEqual([false, true]);
     t.step({ type: 'travel.go', ...goal });

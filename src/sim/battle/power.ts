@@ -30,6 +30,17 @@ export function readPower(state: GameState, config: GameConfig): PowerReading {
   return { output, standby, spare: Math.max(0, output - standby) };
 }
 
+/** Where the power to fire goes now: the turrets that are on, and what is left of it. */
+export function powerUse(state: GameState, config: GameConfig): PowerReading & { on: { tile: TileIndex; def: string; firing: number }[]; left: number } {
+  const reading = readPower(state, config);
+  const { aiming = {} } = state.battle ?? {};
+  const on = Object.keys(aiming).flatMap((key) => {
+    const def = state.map.mount[key]?.def;
+    return def !== undefined && (aiming[key]?.onSince ?? -1) >= 0 ? [{ tile: Number(key), def, firing: turretDraw(config, def).firing }] : [];
+  });
+  return { ...reading, on, left: Math.max(0, reading.spare - on.reduce((sum, x) => sum + x.firing, 0)) };
+}
+
 /** The generator's output while a turret is in hand: what standing by takes, and how many basic turrets the rest lets fire at once. */
 export interface PowerGauge {
   output: number;

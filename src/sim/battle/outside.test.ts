@@ -4,12 +4,12 @@ import { battleConfig, type BattleConfig, type StartDef } from '../../config';
 import { loadWorld, saveWorld } from '../../core/serialize';
 import type { TileIndex } from '../map/types';
 import { at, readBattle, type Board } from './battle';
-import { deviceStatus, homePower } from './devices';
+import { deviceStatus, homePower, paceHere } from './devices';
 import { footprint, landAt } from './derive';
 import { amountOf, objectAt, rackGroup, room } from './goods';
 import { digStop, homeSpot, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
-import { onField, outward } from './rig';
-import { crush, eachFieldTile, eachStanding, fieldOfSquare, fieldsOnMap, groundKey, standingAt, tileOfGround } from './terrain';
+import { hangsAt, onField, outward, overField } from './rig';
+import { crush, eachFieldTile, eachStanding, fieldOfSquare, fieldsOnMap, groundKey, inField, standingAt, tileOfGround } from './terrain';
 import { BARE, bench, eventsOf, give, have, objectOf, putObject, setAll, setHour, stageRaid, type Bench, HOUSE } from './testHelpers';
 import type { BattleState, Otter } from './types';
 import { FAR, reachOf, sidesOf } from './ways';
@@ -413,13 +413,26 @@ describe('the rig', () => {
     expect(rig.holds.shale).toBe(kept);
   });
 
-  it('is three times as fast with any part of the hull over a field', () => {
+  it('is three times as fast with a field right before it, and not with one under the hull alone', () => {
     const t = bench(1, { ...LIGHT, start: morning(), ...BARE });
     const [f] = fieldsOnMap(B, 1, t.b, t.world.state.map.width, t.world.state.map.height);
-    t.b.travel.x = Math.floor(f!.midX / 2) - B.deck.margin - 4;
-    t.b.travel.y = Math.floor(f!.midY / 2) - B.deck.margin - 4;
-    t.sim.dropDerived(t.world);
-    expect(onField(board(t))).toBe(true);
+    const rig = objectOf(t, 'rig');
+    const { width } = t.world.state.map;
+    const before = hangsAt(board(t), rig);
+    const put = (x: number, y: number): void => {
+      Object.assign(t.b.travel, { x: x - (before % width), y: y - Math.floor(before / width) });
+      t.sim.dropDerived(t.world);
+    };
+    // The last tile of the field on the side the rig looks to, and the one after it.
+    const y = Math.floor(f!.midY / 2);
+    let x = Math.floor(f!.midX / 2);
+    while (inField(f!, x + 1, y)) x++;
+    put(x + 1, y);
+    expect(t.b.travel.x + rig.tile % width).toBe(x);
+    expect([onField(board(t)), overField(board(t), rig), paceHere(board(t), B.objects.rig!.device!, 'shale', rig)]).toEqual([false, false, perHour]);
+    expect(overField(board(t), rig, -1)).toBe(true);
+    put(x, y);
+    expect([onField(board(t)), overField(board(t), rig), paceHere(board(t), B.objects.rig!.device!, 'shale', rig)]).toEqual([true, true, perHour * fieldPace]);
     expect(Math.abs(pumped(t, 2) - 2 * perHour * fieldPace)).toBeLessThanOrEqual(1);
   });
 

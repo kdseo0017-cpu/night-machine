@@ -15,7 +15,7 @@ import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
 import { isOpen, projectNow, study } from './research';
-import { onField } from './rig';
+import { overField } from './rig';
 import type { DeckObject, Otter } from './types';
 import { canGoOut, onTheRoad, placeTiles, sidesOf } from './ways';
 
@@ -351,7 +351,7 @@ export function runDevices(g: Battle): void {
       if (!power.powered.has(o.id)) continue;
     }
     choose(g, o);
-    const speed = (worker ? workSpeed(g, worker) : 1) * roomFactor(g, o) * groundFactor(g, device) * (device.draw > 0 ? (power?.share ?? 1) : 1);
+    const speed = (worker ? workSpeed(g, worker) : 1) * roomFactor(g, o) * groundFactor(g, device, o) * (device.draw > 0 ? (power?.share ?? 1) : 1);
     if (device.researches) {
       study(g, Math.round(1000 * speed));
       continue;
@@ -363,9 +363,9 @@ export function runDevices(g: Battle): void {
   }
 }
 
-/** A field of shale under the hull makes the rig faster. */
-function groundFactor(g: Board, device: DeviceDef): number {
-  return device.fieldPace !== 1 && onField(g) ? device.fieldPace : 1;
+/** A field of shale right before the rig makes it faster. */
+function groundFactor(g: Board, device: DeviceDef, o: DeckObject | undefined): number {
+  return o && device.fieldPace !== 1 && overField(g, o) ? device.fieldPace : 1;
 }
 
 /** Work in a room made for it is faster. */
@@ -396,11 +396,11 @@ function finishPiece(g: Battle, o: DeckObject, device: DeviceDef, worker: Otter 
   } else change(o.holds, o.makes, 1);
 }
 
-/** Pieces a device makes in a game hour where the machine stands now, at full power. */
-export function paceHere(g: Board, device: DeviceDef, makes: string): number {
+/** Pieces a device makes in a game hour where the machine stands now, at full power. `o` = the one that is meant, if there is one yet. */
+export function paceHere(g: Board, device: DeviceDef, makes: string, o?: DeckObject): number {
   const recipe = device.recipes?.[makes];
-  if (recipe) return (g.cfg.time.hourSeconds / recipe.seconds) * groundFactor(g, device);
-  return device.perHour * (device.pace[makes] ?? 1) * groundFactor(g, device);
+  if (recipe) return (g.cfg.time.hourSeconds / recipe.seconds) * groundFactor(g, device, o);
+  return device.perHour * (device.pace[makes] ?? 1) * groundFactor(g, device, o);
 }
 
 /** Ticks one piece takes at full power and speed 1. */

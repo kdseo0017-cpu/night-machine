@@ -524,7 +524,7 @@ export class Show {
         case 'device.made': {
           const o = b.objects.find((x) => x.id === e.object);
           const device = o && objectDef(cfg, o).device;
-          if (!o || !device?.crewed || session.speed > 3 || paceHere(board, device, o.makes) > STREAM) break;
+          if (!o || !device?.crewed || session.speed > 3 || paceHere(board, device, o.makes, o) > STREAM) break;
           const at = middle(o.tile);
           if (lookOf(o.def).sheds) this.cues?.made(at);
           this.play('work', at);
@@ -814,7 +814,7 @@ export class Show {
   private nod(board: Board, real: number): void {
     for (const o of board.b.objects) {
       const { onHull, device } = objectDef(board.cfg, o);
-      if (onHull && device && this.working.has(o.id)) this.strokes += (real * STROKES * paceHere(board, device, o.makes) * this.homeShare) / device.perHour;
+      if (onHull && device && this.working.has(o.id)) this.strokes += (real * STROKES * paceHere(board, device, o.makes, o) * this.homeShare) / device.perHour;
     }
   }
 

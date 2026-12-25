@@ -28,7 +28,7 @@ const ROOM = 2048;
 const ARCS = 8;
 const DOTS = 72;
 /** Kinds of cells. */
-const K = { range: 0, hidden: 1, ok: 2, blocked: 3, hover: 4, plan: 5, repair: 6, land: 7, room: 8, group: 9 } as const;
+const K = { range: 0, hidden: 1, ok: 2, blocked: 3, hover: 4, plan: 5, repair: 6, land: 7, room: 8, group: 9, field: 10, uses: 11, well: 12, bare: 13 } as const;
 /** Seconds after which a field of fire is worked out again: the ground may have moved. */
 const FIELD_AGE = 0.5;
 /** The camera hardly shows how high a shell flies, so its path is bent up the screen a little more. */
@@ -46,14 +46,14 @@ function cellMaterial(): THREE.ShaderMaterial {
     uniforms: {
       ...sharedUniforms('uTime'),
       uSignK: { value: 1 },
-      uCol: { value: [SIGN.range, SIGN.hidden, SIGN.ok, SIGN.blocked, SIGN.hover, SIGN.plan, SIGN.repair, SIGN.arc, SIGN.room, SIGN.hover] },
+      uCol: { value: [SIGN.range, SIGN.hidden, SIGN.ok, SIGN.blocked, SIGN.hover, SIGN.plan, SIGN.repair, SIGN.arc, SIGN.room, SIGN.hover, SIGN.field, SIGN.uses, SIGN.well, SIGN.bare] },
     },
     vertexShader: /* glsl */ `
       attribute vec4 iA; // middle (x, height, z), kind
       attribute vec4 iB; // is there an outline on the north, east, south, west side?
       attribute vec4 iC; // inner corners: NE, SE, SW, NW
       attribute vec4 iD; // half size x, z; how far along; how red
-      uniform vec3 uCol[10];
+      uniform vec3 uCol[14];
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
         float grow = iA.w > 3.5 && iA.w < 7.5 ? 0.1 : 0.0;
@@ -68,7 +68,7 @@ function cellMaterial(): THREE.ShaderMaterial {
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
         vec3 col;
-        if (vK < 0.5 || vK > 7.5) {
+        if (vK < 0.5 || (vK > 7.5 && vK < 11.5)) {
           // what can be shot at: a white edge along the outline, fading to nothing inward; a room the same with a tint,
           // things that are open as one only the edge
           float d = 9.0;
@@ -83,7 +83,7 @@ function cellMaterial(): THREE.ShaderMaterial {
           float line = 1.0 - smoothstep(0.04, 0.09, d);
           if (vK < 0.5) col = vCol * (0.035 + line + 0.32 * exp(-d * 2.6));
           else if (vK < 8.5) col = vCol * (0.16 + 0.7 * line);
-          else col = vCol * line * (0.8 + 0.2 * sin(uTime * 4.0));
+          else col = vCol * line * (vK > 9.5 ? 1.0 : 0.8 + 0.2 * sin(uTime * 4.0));
         } else if (vK < 1.5) {
           // in range but out of sight: thin hatching
           float h = abs(fract((vW.x + vW.y) * 2.5) - 0.5) * 2.0;
@@ -98,6 +98,9 @@ function cellMaterial(): THREE.ShaderMaterial {
             col = vCol * (0.13 * step(r, 0.0) + rim + cross * step(r, -0.1) * 0.8);
           } else if (vK < 4.5) {
             col = vCol * ((1.0 - smoothstep(0.0, 0.035, abs(r))) + 0.3 * exp(-abs(r) * 14.0)) * (0.8 + 0.2 * sin(uTime * 4.0));
+          } else if (vK > 11.5) {
+            // the tile a rig pumps from: filled where shale lies, only a frame on bare ground
+            col = vCol * ((vK < 12.5 ? 0.42 * step(r, 0.0) : 0.0) + rim);
           } else if (vK < 6.5) {
             // a plan: a dashed outline and a faint fill
             float dash = smoothstep(0.35, 0.5, abs(fract((vW.x + vW.y) * 2.0) - 0.5) * 2.0);
@@ -204,6 +207,7 @@ const REDDER = 0.7;
 /** No thing takes up more tiles than the heart. */
 const MANY = 9;
 const NONE = [0, 0, 0, 0] as const;
+const ALL = [1, 1, 1, 1] as const;
 
 export class GroundSigns {
   private readonly cells: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
@@ -340,6 +344,9 @@ export class GroundSigns {
       this.around(board, K.plan, [Number(key)], 0);
       ghost(crop.def, [Number(key)], false, SIGN.plan, 0.8);
     }
+    if (signs.fields) this.borders(board);
+    const { well } = signs;
+    if (well) this.cell(well.rich ? K.well : K.bare, (well.tile % width) + 0.5, GROUND_Y, Math.floor(well.tile / width) + 0.5, 0.5, 0.5);
     this.area(K.room, new Set(signs.room), width, 0);
     const [lies] = signs.patch;
     if (lies !== undefined) this.area(K.group, new Set(signs.patch), width, GROUND_Y + this.standing(board, lies));
@@ -353,6 +360,7 @@ export class GroundSigns {
       else if (rackAt(board, framed) && signs.frame.length > 1) this.area(K.group, new Set(signs.frame), width, this.frameHeight(board, framed));
       else this.around(board, K.hover, signs.frame, this.frameHeight(board, framed));
     }
+    for (const tile of signs.uses) this.cell(K.uses, (tile % width) + 0.5, this.top(board, tile, true), Math.floor(tile / width) + 0.5, 0.5, 0.5, ALL);
     const { preview, hover } = signs;
     if (preview) {
       const high = this.top(board, preview.tile, onWall(preview.def));
@@ -400,6 +408,18 @@ export class GroundSigns {
     const { width } = d;
     this.area(K.range, f.seen, width, GROUND_Y);
     for (const t of f.hidden) this.cell(K.hidden, (t % width) + 0.5, GROUND_Y, Math.floor(t / width) + 0.5, 0.5, 0.5);
+  }
+
+  /** Where the fields of shale end. */
+  private borders({ d }: Board): void {
+    const { width, field } = d;
+    const has = (x: number, y: number): boolean => x >= 0 && x < width && field[y * width + x] === 1;
+    for (let t = 0; t < field.length; t++) {
+      if (field[t] !== 1) continue;
+      const [x, y] = [t % width, Math.floor(t / width)];
+      const edges = [has(x, y - 1) ? 0 : 1, has(x + 1, y) ? 0 : 1, has(x, y + 1) ? 0 : 1, has(x - 1, y) ? 0 : 1];
+      if (edges.includes(1)) this.cell(K.field, x + 0.5, GROUND_Y, y + 0.5, 0.5, 0.5, edges);
+    }
   }
 
   /** Tiles as one area with a line along its outline. */

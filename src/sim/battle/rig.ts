@@ -4,23 +4,31 @@
  */
 import type { TileIndex } from '../map/types';
 import type { Board } from './battle';
-import { FOUR, eachDeckTile, objectDef, onDeck } from './derive';
-import { fieldsOnMap, inField } from './terrain';
-import type { DeckObject } from './types';
+import { FOUR, objectDef, onDeck } from './derive';
+import { richAt } from './terrain';
+import type { BattleState, DeckObject } from './types';
 
 type Side = readonly [number, number];
 
+function outwardIn(b: Pick<BattleState, 'deck' | 'joined'>, width: number, tile: TileIndex): Side | null {
+  const out = FOUR.filter(([dx, dy]) => !onDeck(b, width, tile + dy * width + dx));
+  return out.length === 1 ? (out[0] as Side) : null;
+}
+
 /** The way out from a tile of the hull that is no corner, or null. */
 export function outward(g: Board, tile: TileIndex): Side | null {
-  const { width } = g.d;
-  const out = FOUR.filter(([dx, dy]) => !onDeck(g.b, width, tile + dy * width + dx));
-  return out.length === 1 ? (out[0] as Side) : null;
+  return outwardIn(g.b, g.d.width, tile);
+}
+
+/** The tile of the ground before a tile of the hull; without an outer side the tile itself. */
+export function beforeHull(g: Board, tile: TileIndex): TileIndex {
+  const [dx, dy] = outward(g, tile) ?? [0, 0];
+  return tile + dy * g.d.width + dx;
 }
 
 /** The tile outside before which something hangs on the hull: there it is seen, and clicked. */
 export function hangsAt(g: Board, o: DeckObject): TileIndex {
-  const [dx, dy] = outward(g, o.tile) ?? [0, 0];
-  return o.tile + dy * g.d.width + dx;
+  return beforeHull(g, o.tile);
 }
 
 /** What hangs before the hull on this tile, if anything. */
@@ -58,16 +66,22 @@ export function hangAgain(g: Board, hung: readonly { o: DeckObject; side: Side }
   }
 }
 
-/** Does any part of the machine stand over a field of shale, or would it after moving so many tiles east and south, past the edge of the map too? */
-export function onField({ b, cfg, d }: Board, dx = 0, dy = 0): boolean {
-  let found = false;
-  const { x, y, w, h } = d.box;
-  const inside = x + dx >= 0 && y + dy >= 0 && x + dx + w <= d.width && y + dy + h <= d.height;
-  const from = { x: b.travel.x + x + dx, y: b.travel.y + y + dy };
-  const fields = inside ? [] : fieldsOnMap(cfg, d.seed, b, w, h, from);
-  eachDeckTile(d, (t) => {
-    const [tx, ty] = [(t % d.width) + dx, Math.floor(t / d.width) + dy];
-    if (inside ? d.field[ty * d.width + tx] === 1 : fields.some((f) => inField(f, b.travel.x + tx, b.travel.y + ty))) found = true;
-  });
-  return found;
+/** The tile of the ground that a rig pumps from: the one before its place on the hull. */
+export function groundBefore(g: Board, o: DeckObject): { x: number; y: number } {
+  const tile = hangsAt(g, o);
+  return { x: (tile % g.d.width) + g.b.travel.x, y: Math.floor(tile / g.d.width) + g.b.travel.y };
+}
+
+/**
+ * Does this one hang over a field of shale, or would it after moving so many tiles east and south, past the edge of the
+ * map too? Only the tile right before it counts [director 2026-12-25], and each rig counts by itself.
+ */
+export function overField(g: Board, o: DeckObject, dx = 0, dy = 0): boolean {
+  const { x, y } = groundBefore(g, o);
+  return richAt(g.cfg, g.d.seed, g.b, x + dx, y + dy);
+}
+
+/** Does any rig? */
+export function onField(g: Board, dx = 0, dy = 0): boolean {
+  return hungOn(g).some(({ o }) => overField(g, o, dx, dy));
 }
