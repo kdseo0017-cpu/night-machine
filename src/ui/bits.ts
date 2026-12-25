@@ -1,9 +1,9 @@
 /** Small pieces of HTML that all panels are put together from. */
 import type { Goods } from '../config';
-import type { Outlook } from '../sim/battle/outlook';
 import type { GameCommand } from '../sim/types';
 import { t } from './i18n';
 import { itemLook, itemSign, MOOD_COLORS, MOOD_MOUTHS } from './looks';
+import { blocksOf, type Shares } from './shares';
 
 export function escape(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -50,29 +50,34 @@ export function goodsText(goods: Goods | undefined): string {
     .join(', ');
 }
 
-/** A button that sends a command. `back` = what the other mouse button sends, `ask` = the explanation under the mouse. */
-export function sender(command: GameCommand, text: string, on = false, { ask = '', back, off = false }: { ask?: string; back?: GameCommand; off?: boolean } = {}): string {
+/** A button that sends a command. `back` = what the other mouse button sends, `large` = what a click with Shift sends, `ask` = the explanation under the mouse. */
+export function sender(command: GameCommand | readonly GameCommand[], text: string, on = false, { ask = '', back, off = false, large }: { ask?: string; back?: GameCommand; off?: boolean; large?: GameCommand } = {}): string {
   const attribute = (name: string, value: string): string => (value === '' ? '' : ` ${name}="${escape(value)}"`);
-  return `<button class="${on ? 'on' : ''}"${off ? ' disabled' : ''}${attribute('data-ask', ask)}${attribute('data-back', back ? JSON.stringify(back) : '')} data-send="${escape(JSON.stringify(command))}">${text}</button>`;
+  return `<button class="${on ? 'on' : ''}"${off ? ' disabled' : ''}${attribute('data-ask', ask)}${attribute('data-back', back ? JSON.stringify(back) : '')}${attribute('data-large', large ? JSON.stringify(large) : '')} data-send="${escape(JSON.stringify(command))}">${text}</button>`;
 }
 
 /** A button to the table of work, for whatever waits because nobody may do it. */
 export const toTable = (): string => `<button class="toTable" data-table="1">${escape(t('table.show'))}</button>`;
 
-/** So many times its own length the power bar leaves room for what does not fit into it; beyond that the whole of it shrinks. */
-const GAUGE_ROOM = 1.6;
+/** A piece of the bar narrower than this many pixels joins the others of its kind. */
+const LEAST = 3;
 
 /**
- * The power bar: its frame is as long as what the generator gives. Hatched what standing by takes, then one block for
- * each turret that fires, as long as what it draws, then in red those left without power, sticking out beyond the end.
- * Shapes only, no words (director, 2026-12-25).
+ * The bar of the power, the same wherever it is shown and for home and fight alike; `side` gives the colour alone. Its
+ * frame is as long as what the generator gives, each thing that draws is a block as wide as what it draws, and what
+ * lies in the red goes beyond the output or gets nothing. `scale` = the power that `width` pixels stand for.
  */
-export function gaugeHtml({ output, standby, claims }: Outlook): string {
-  const all = Math.max(GAUGE_ROOM * output, claims.reduce((sum, c) => sum + c.firing, standby));
-  const share = (n: number): string => `${((100 * n) / all).toFixed(2)}%`;
-  const blocks = claims.map((c) => `<i class="block${c.on ? '' : ' off'}" style="width:${share(c.firing)}"></i>`).join('');
-  return `<div class="gauge"><u style="width:${share(output)}"></u><i class="taken" style="width:${share(standby)}"></i>${blocks}</div>`;
+export function powerBar(side: 'home' | 'fight', shares: Shares, scale: number, width: number): string {
+  const part = (n: number, of: number): string => `${((100 * n) / Math.max(1, of)).toFixed(2)}%`;
+  const blocks = blocksOf(shares, (LEAST * scale) / width).map(({ kind, draw, past, first, ones }) => `<i class="${[first ? 'first' : '', past > 0 ? 'past' : ''].join(' ').trim()}" style="width:${part(draw, scale)}${past > 0 ? `;--past:${part(past, draw)}` : ''}" data-ask="share.${side}.${kind}.${ones.map((x) => x.tiles[0] ?? '').join('-')}"></i>`);
+  return `<div class="bar ${side}"><u style="width:${part(shares.output, scale)}"></u>${blocks.join('')}</div>`;
 }
+
+/** So many times its own length the bar leaves room for what does not fit into it, where it stands alone; beyond that the whole of it shrinks. */
+const ROOM = 1.6;
+
+/** The bar of the turrets where it stands alone: beside a turret in hand, and by the clock in a raid. */
+export const loneBar = (fight: Shares, width: number): string => powerBar('fight', fight, Math.max(ROOM * fight.output, fight.asked), width);
 
 /** A bar with its number. `unit` = the number stands alone with this sign, for a share of a whole. */
 export function meter(name: string, is: number, most: number, color: string, unit = ''): string {

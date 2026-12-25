@@ -37,6 +37,9 @@ export const AT = {
   loads: '#openLoads',
   loadsBack: '#loadsBack',
   table: '#openTable',
+  build: '#openBuild',
+  research: '#openResearch',
+  stockFold: '#stockFold',
   log: '#openLog',
   result: '#result',
   file: '#file',
@@ -189,6 +192,21 @@ export class Game {
     await this.page.mouse.move(p.x, p.y);
     await this.page.mouse.click(p.x, p.y, { button });
     await this.settled();
+  }
+
+  /** Closes whatever card or menu is open. With none open the key would open the menu. */
+  async free() {
+    for (let i = 0; i < 4 && ((await this.sees(AT.info)) || (await this.sees('#menu')) || (await this.sees('#table'))); i++) await this.key('Escape');
+  }
+
+  /** Opens the generator's card by a click on it, wherever the machine is. */
+  async heart() {
+    await this.free();
+    await this.key('c');
+    const { state } = await this.world();
+    const { tile } = state.battle.objects.find((o) => o.def === 'heart');
+    // Its middle: it is three tiles wide and high.
+    await this.click(tile + state.map.width + 1);
   }
 
   /** At the fastest speed the page plays on for so many milliseconds more in every frame: hours pass in a moment. */

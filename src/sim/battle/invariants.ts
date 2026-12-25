@@ -229,9 +229,9 @@ export function checkBattle(world: World, config: GameConfig, ticked = true): st
     }
     if (!(o.hp >= 0 && o.hp <= cfg.otter.hp) || (o.hp === 0 && !o.down)) out.push(`otter ${o.id} has ${o.hp} health, down ${o.down}`);
     if ([hunger, rest, mood].some((n) => !(n >= 0 && n <= 100)) || [malnutrition, exhaustion].some((n) => !(n >= 0 && n <= 1))) out.push(`otter ${o.id} has a gauge past its end: ${[hunger, rest, mood, malnutrition, exhaustion].join()}`);
-    // Down as long as anything that fells it holds, and not a tick longer.
+    // Down as long as anything that fells it holds, and not a tick longer, unless that very tick ended the run.
     if (!o.down && (malnutrition >= 1 || exhaustion >= 1)) out.push(`otter ${o.id} stands with malnutrition ${malnutrition} and exhaustion ${exhaustion}`);
-    if (o.down && o.hp > 0 && malnutrition < cfg.day.malnutrition.upBelow && exhaustion < cfg.day.exhaustion.restedBelow && !b.leverDown) out.push(`otter ${o.id} is down for nothing`);
+    if (!world.over && o.down && o.hp > 0 && malnutrition < cfg.day.malnutrition.upBelow && exhaustion < cfg.day.exhaustion.restedBelow && !b.leverDown) out.push(`otter ${o.id} is down for nothing`);
     if (o.down && (o.asleep || o.haul || o.carry || o.job >= 0 || o.device >= 0 || o.dig || o.plot >= 0 || o.meal || o.care || o.order >= 0)) out.push(`otter ${o.id} is down and busy`);
     if (o.job >= 0 && !b.jobs.some((j) => j.id === o.job && j.otter === o.id)) out.push(`otter ${o.id} works on nothing`);
     // What follows a raid begins with taking the gear off, where the otter stands.
@@ -527,7 +527,13 @@ function checkTravel(world: World, config: GameConfig): string[] {
     if (!apart.some(([x, y]) => (x === b.deck.size && y < b.deck.size) || (y === b.deck.size && x < b.deck.size))) out.push(`module ${i} touches nothing`);
   }
   for (const key of Object.keys(b.crops)) if (!isFloor(b, world.state.map.width, Number(key))) out.push(`a crop at ${key}, which is no floor`);
-  for (const item of Object.keys(b.targets)) if (b.targets[item]?.noLimit && b.targets[item]?.resting && world.clock.colonyTick === 0) out.push(`${item} rests without a limit`);
+  for (const item of Object.keys(b.targets)) {
+    const { way, amount, count, turn, resting } = b.targets[item]!;
+    const { most } = cfg.day.targets[item] ?? { most: 0 };
+    if (!['count', 'stock', 'endless'].includes(way) || ![amount, count].every((n) => Number.isInteger(n) && n >= 0 && n <= most)) out.push(`${item} is ordered by ${way}, ${amount} aboard, ${count} to make`);
+    if (!Number.isInteger(turn) || turn < 0) out.push(`the order of ${item} stands at ${turn}`);
+    if (resting && way !== 'stock' && world.clock.colonyTick === 0) out.push(`${item} rests without a target`);
+  }
 
   const hour = cfg.time.hourSeconds * config.tickRate;
   const cycle = (cfg.era.lightDays + cfg.era.darkDays) * cfg.time.hoursPerDay * hour;
@@ -671,9 +677,24 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
   for (const o of b.objects) {
     const target = b.targets[o.makes];
     const begun = o.progress > 0 && (!before.begun.includes(o.id) || events.some((e) => e.type === 'device.made' && e.object === o.id));
-    if (!begun || !target || target.noLimit || cfg.day.items[o.makes] || inStock(b, o.makes) <= target.amount) continue;
-    const stuck = b.objects.filter((x) => x.makes === o.makes && x.progress > 0 && (!x.on || b.jobs.some((j) => j.layer === 'object' && j.tile === x.tile))).length;
-    if (inStock(b, o.makes) - stuck <= Math.max(before.owed[o.makes] ?? 0, planned(b, cfg, o.makes))) continue;
+    if (!begun || !target || (target.way === 'endless' && !target.paused) || cfg.day.items[o.makes]) continue;
+    const forPlans = Math.max(before.owed[o.makes] ?? 0, planned(b, cfg, o.makes));
+    // An order that is laid aside asks for nothing.
+    if (target.paused) {
+      if (forPlans === 0) out.push(`a ${o.makes} is begun, and its order is laid aside`);
+      continue;
+    }
+    const running = b.objects.filter((x) => x.makes === o.makes && x.progress > 0);
+    const stuck = running.filter((x) => !x.on || b.jobs.some((j) => j.layer === 'object' && j.tile === x.tile)).length;
+    if (target.way === 'count') {
+      // Those that plans need and that do not lie there already are made beside the order.
+      const free = inStock(b, o.makes) - running.length;
+      const beside = Math.max(0, forPlans - free);
+      if (running.length - stuck > beside && running.length > target.count + beside) out.push(`${running.length} ${o.makes} begun of an order for ${target.count}, with ${free} aboard and ${forPlans} for plans`);
+      continue;
+    }
+    if (inStock(b, o.makes) <= target.amount) continue;
+    if (inStock(b, o.makes) - stuck <= forPlans) continue;
     out.push(`a ${o.makes} is begun with ${inStock(b, o.makes)} aboard or begun and a target of ${target.amount}`);
   }
   // A turret goes up only for a finished part that leaves the books with it.

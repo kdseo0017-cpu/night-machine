@@ -110,7 +110,7 @@ describe('stock targets', () => {
 
   it('work stops at the target, says why, and starts again below the share of it', () => {
     const { t, smelter } = smelting();
-    t.step({ type: 'target.set', item: 'steel', amount: 10, noLimit: false });
+    t.step({ type: 'target.set', item: 'steel', way: 'stock', amount: 10 });
     t.until(() => statusOf(t, smelter) === 'enough', 3 * HOUR);
     expect(stockOf(board(t), 'steel')).toBe(10);
     expect(t.b.otters.every((o) => o.device !== smelter)).toBe(true);
@@ -132,12 +132,12 @@ describe('stock targets', () => {
 
   it('raising it starts work at once, although the stock is above the restart line; no limit never stops', () => {
     const { t, smelter } = smelting();
-    t.step({ type: 'target.set', item: 'steel', amount: 10, noLimit: false });
+    t.step({ type: 'target.set', item: 'steel', way: 'stock', amount: 10 });
     t.until(() => t.b.targets.steel!.resting, 3 * HOUR);
-    t.step({ type: 'target.set', item: 'steel', amount: 11, noLimit: false });
+    t.step({ type: 'target.set', item: 'steel', way: 'stock', amount: 11 });
     t.until(() => t.b.otters.some((o) => o.device === smelter), t.seconds(5));
     t.until(() => t.b.targets.steel!.resting, HOUR);
-    t.step({ type: 'target.set', item: 'steel', amount: 11, noLimit: true });
+    t.step({ type: 'target.set', item: 'steel', way: 'endless', amount: 0 });
     t.run(HOUR);
     expect(have(t, 'steel')).toBeGreaterThan(12);
   });
@@ -145,17 +145,30 @@ describe('stock targets', () => {
   it('two machines and two otters never make more than the target', () => {
     const { t } = smelting();
     putObject(t, 'smelter', 1, 5);
-    t.step({ type: 'debug.goods', item: 'ore', amount: 60 }, { type: 'target.set', item: 'steel', amount: 7, noLimit: false });
+    t.step({ type: 'debug.goods', item: 'ore', amount: 60 }, { type: 'target.set', item: 'steel', way: 'stock', amount: 7 });
     t.until(() => t.b.targets.steel!.resting, 3 * HOUR);
     t.run(HOUR);
     expect(have(t, 'steel')).toBe(7);
   });
 
+  it('an order laid aside makes nothing and keeps its number; taken up again it goes on', () => {
+    const { t, smelter } = smelting();
+    t.step({ type: 'target.set', item: 'steel', way: 'endless', amount: 0 }, { type: 'target.pause', item: 'steel', on: true });
+    t.run(HOUR);
+    expect([statusOf(t, smelter), have(t, 'steel')]).toEqual(['enough', 0]);
+    expect(t.b.targets.steel).toMatchObject({ way: 'endless', paused: true });
+    expect(t.reason({ type: 'target.pause', item: 'steel', on: true })).toBe('unchanged');
+    t.step({ type: 'target.pause', item: 'steel', on: false });
+    expect('paused' in t.b.targets.steel!).toBe(false);
+    t.until(() => have(t, 'steel') > 0, HOUR);
+  });
+
   it('refuses what it does not know', () => {
     const t = bench(1, LIGHT);
-    expect(t.reason({ type: 'target.set', item: 'shale', amount: 10, noLimit: false })).toBe('unknownItem');
-    expect(t.reason({ type: 'target.set', item: 'steel', amount: D.targets.steel!.amount, noLimit: false })).toBe('unchanged');
-    expect(t.reason({ type: 'target.set', item: 'steel', amount: D.targets.steel!.most + 1, noLimit: false })).toBe('badPayload');
+    expect(t.reason({ type: 'target.pause', item: 'shale', on: true })).toBe('unknownItem');
+    expect(t.reason({ type: 'target.set', item: 'shale', way: 'stock', amount: 10 })).toBe('unknownItem');
+    expect(t.reason({ type: 'target.set', item: 'steel', way: 'stock', amount: D.targets.steel!.amount })).toBe('unchanged');
+    expect(t.reason({ type: 'target.set', item: 'steel', way: 'stock', amount: D.targets.steel!.most + 1 })).toBe('badPayload');
   });
 });
 
@@ -184,7 +197,7 @@ describe('food', () => {
   it('cooks the fine dish first, up to the target, and the dishes go to the cold rack', () => {
     const t = kitchen({ mushroom: 16, preservedMeal: 15 });
     expect(plainOnly(board(t))).toBe(false);
-    t.step({ type: 'target.set', item: 'fineMeal', amount: 2, noLimit: false }, { type: 'target.set', item: 'simpleMeal', amount: 1, noLimit: false });
+    t.step({ type: 'target.set', item: 'fineMeal', way: 'stock', amount: 2 }, { type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 1 });
     const events = t.until(() => have(t, 'fineMeal') + have(t, 'simpleMeal') === 3, 2 * HOUR);
     expect(eventsOf(events, 'device.made').map((e) => e.item)).toEqual(['fineMeal', 'fineMeal', 'simpleMeal']);
     expect(have(t, 'mushroom')).toBe(16 - 5);
@@ -264,7 +277,7 @@ describe('cooking', () => {
   /** Mushrooms each trip brought to the stove. */
   const trips = (target: number, mushroom: number, most = Infinity): number[] => {
     const t = kitchen({ mushroom, preservedMeal: 15 });
-    t.step({ type: 'target.set', item: 'simpleMeal', amount: target, noLimit: false });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: target });
     const stove = objectOf(t, 'stove');
     const out: number[] = [];
     let held = 0;
@@ -288,7 +301,7 @@ describe('cooking', () => {
 
   it('without a limit fetches for one stint of work, not all it can carry', () => {
     const t = kitchen({ mushroom: 25, preservedMeal: 15 });
-    t.step({ type: 'target.set', item: 'simpleMeal', amount: 6, noLimit: true });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'endless', amount: 0 });
     const stove = objectOf(t, 'stove');
     t.until(() => (stove.holds.mushroom ?? 0) > 0, HOUR);
     const stint = Math.ceil((B.otter.stintHours * B.time.hourSeconds) / recipes!.simpleMeal!.seconds) * plain;
@@ -297,7 +310,7 @@ describe('cooking', () => {
 
   it('what lies in the stove counts as food all the while', () => {
     const t = kitchen({ mushroom: 18, preservedMeal: 3 });
-    t.step({ type: 'target.set', item: 'simpleMeal', amount: 18, noLimit: false });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 18 });
     const stove = objectOf(t, 'stove');
     const before = foodDays(board(t));
     t.until(() => (stove.holds.mushroom ?? 0) > 0, HOUR);
@@ -326,7 +339,7 @@ describe('cooking', () => {
 
   it('switched off in the middle of a dish, the stove keeps only what that dish needs, and the dish is finished later', () => {
     const t = kitchen({ mushroom: takes!.room, preservedMeal: 15 });
-    t.step({ type: 'target.set', item: 'simpleMeal', amount: takes!.room, noLimit: false });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: takes!.room });
     const stove = objectOf(t, 'stove');
     t.until(() => stove.progress > 0.3, HOUR);
     const all = have(t, 'mushroom');

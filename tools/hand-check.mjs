@@ -66,8 +66,8 @@ for (const [width, height] of sizes) {
     }
     return out;
   };
-  const card = '#crew .card >> nth=0';
-  const picked = async () => (await page.locator('#crew .card.picked').count()) === 1;
+  const card = '#crew .mate >> nth=0';
+  const picked = async () => (await page.locator('#crew .mate.picked').count()) === 1;
   const { id } = (await world()).state.battle.otters[0];
   const corner = () => page.evaluate(() => globalThis.nightMachine.screenOf(0, 0));
   const drag = async (tile, button, by = 30) => {
@@ -156,6 +156,8 @@ for (const [width, height] of sizes) {
   }
   // Tool in hand: the first right click only puts it away.
   const held = (await mine(id)).order;
+  await page.click('#openBuild');
+  await page.click('[data-drawer="orders"]:not(.on)', { timeout: 1000 }).catch(() => {});
   await page.click('#work [data-id="demolish"]');
   await click(free[4], 'right');
   expect((await mine(id)).order === held && (await page.locator('#work [data-id="demolish"].on').count()) === 0, 'with a tool in hand a right click puts it away and orders nothing');
@@ -165,7 +167,10 @@ for (const [width, height] of sizes) {
   await debug({ type: 'debug.raid', count: 6 });
   await page.click('#pause');
   await wait(400);
+  // The lever is in the generator's card, and the alarm leads there.
+  await page.click('[data-chip="raid"]');
   await page.click('#lever');
+  expect((await world()).state.battle.leverDown, 'the alarm opens the generator, and its lever goes down');
   await wait(1200);
   if ((await page.locator('#pause.on').count()) === 0) await page.click('#pause');
   await page.keyboard.press('c');
@@ -198,7 +203,7 @@ for (const [width, height] of sizes) {
   await page.click('#pause');
 
   // ---- the browser's own menu, also over the panels and beside them
-  for (const selector of ['#info', '#bar', '#crew', '#work', '#lever', '#view']) {
+  for (const selector of ['#info', '#stock', '#crew', '#tabs', '#time', '#view']) {
     const box = await page.locator(selector).boundingBox();
     if (!box) continue;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

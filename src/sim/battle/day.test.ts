@@ -73,6 +73,17 @@ describe('gauges', () => {
     expect(goals(t, t.b.otters[1]!)).not.toContain('down');
   });
 
+  it('the last one standing ends the run as it goes down, also in the tick in which another would have got up', () => {
+    const t = bench(1, BARE);
+    // The gauges run in the order of the otters: the others are fit already when the last one starves.
+    const others = t.b.otters.slice(0, -1);
+    const last = t.b.otters.at(-1) as Otter;
+    for (const o of others) Object.assign(o, { down: true, malnutrition: D.malnutrition.upBelow, hunger: 100 });
+    Object.assign(last, { malnutrition: 1 - 1e-9, hunger: 0 });
+    t.step();
+    expect([t.world.over?.result, last.down, others.every((o) => o.down && o.malnutrition < D.malnutrition.upBelow)]).toEqual(['lose', true, true]);
+  });
+
   it('malnutrition makes work and walking slower by the highest step it has reached', () => {
     const t = bench(1, BARE);
     const o = first(t);

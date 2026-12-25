@@ -35,6 +35,8 @@ export interface Signs {
   frame: readonly number[];
   /** The tiles of the room whose panel is open, or of the rocks or the vein. */
   room: readonly number[];
+  /** What a row of the generator's card speaks of: the things with power and those without. */
+  lit?: { fed: readonly number[]; without: readonly number[] } | null;
   patch: readonly number[];
   marking: Marking | null;
   /** The launcher that is being aimed. */
@@ -145,6 +147,14 @@ export function borderOf(tiles: readonly number[], width: number): [tile: number
 export function deviceLamp(board: Board, o: Board['b']['objects'][number]): 'works' | 'needs' | 'rests' {
   const status = deviceStatus(board, o);
   return status === 'working' ? 'works' : NEEDS.has(status) ? 'needs' : 'rests';
+}
+
+/** Why a device stands still, as a sign over it: only what does not pass by itself (nobody at it just now is for the lamp alone). */
+export type StandSign = 'input' | 'room' | 'power' | 'nobody' | 'off';
+const STANDS: Partial<Record<DeviceStatus, StandSign>> = { noInput: 'input', noRoom: 'room', noPower: 'power', nobody: 'nobody', off: 'off' };
+
+export function standSign(board: Board, o: Board['b']['objects'][number]): StandSign | null {
+  return STANDS[deviceStatus(board, o)] ?? null;
 }
 
 /** How far a plan has come, 0-1. */
