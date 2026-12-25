@@ -137,7 +137,8 @@ export interface Jet {
 const JET = { gain: 0.78, toe: 0.6, cool: 0.03, white: 1.6, stream: 1.5 };
 
 export class Jets extends Fires {
-  constructor(scene: THREE.Scene, room: number, private readonly bake: Bake, order: number) {
+  /** `aboard` = it may burn over the base: the fire that a launcher throws out behind it. */
+  constructor(scene: THREE.Scene, room: number, private readonly bake: Bake, order: number, aboard = false) {
     const at: number[] = [];
     const index: number[] = [];
     for (let i = 0; i <= STRIPS; i++) at.push(i / STRIPS, -0.5, 0, i / STRIPS, 0.5, 0);
@@ -179,7 +180,7 @@ export class Jets extends Fires {
         float stream = 1.0 - smoothstep(0.2, ${JET.stream.toFixed(2)}, vUv.x * SIZE.x + ${s.x0.toFixed(4)});
         vec4 c = nmFire(q, vSky + vec3(0.9, 0.36, 0.09) * min(q.z, 1.5), ${JET.gain.toFixed(2)} * vHow.y * (1.0 + ${JET.white.toFixed(2)} * stream), ${JET.toe.toFixed(2)} * (1.0 - 0.8 * stream), ${JET.cool.toFixed(2)} - 0.16 * stream, ${SMOKE.thick.toFixed(2)});
         // It leaves over the wall its gun stands on; the fire ends on it, and the smoke before it. The edge of the bake runs out softly.
-        float out1 = nmBeside(vAt);
+        float out1 = ${aboard ? '1.0' : 'nmBeside(vAt)'};
         vec2 rim = smoothstep(vec2(0.0), vec2(0.03, 0.1), vUv) * smoothstep(vec2(0.0), vec2(0.14, 0.1), 1.0 - vUv);
         float k = rim.x * rim.y, smoky = k * smoothstep(-0.05, 0.4, out1);
         gl_FragColor = vec4(c.rgb * k * smoothstep(-0.75, -0.3, out1), c.a * smoky);

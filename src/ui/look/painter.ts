@@ -19,7 +19,7 @@ import { Beams } from './beams';
 import { Deck, HEAD, HEADLAMPS, leading, TAIL, type DeckPlan, type Headlamp } from './deck';
 import { GROUND_Y, MONSTER_MIDDLE, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
-import { LookFx } from './fx';
+import { LookFx, type Guest, type Stage } from './fx';
 import { unpacking } from './gl/baked';
 import { PixelBudget } from './gl/budget';
 import { CardClock } from './gl/clock';
@@ -190,6 +190,13 @@ export class LookPainter implements Painter {
     this.renderer.setSize(w, h, false);
     this.still.forget();
     this.post.resize(w, h, this.quality === 'high');
+  }
+
+  /** A weapon on trial comes into the picture (fx.ts, `Guest`); its shaders are built with the next pictures. */
+  invite(make: (stage: Stage) => Guest): void {
+    for (const g of this.fx.guests.splice(0)) g.dispose();
+    this.fx.invite(make, this.scene, this.renderer, this.quality);
+    this.readied = 0;
   }
 
   settle(session: Session): void {

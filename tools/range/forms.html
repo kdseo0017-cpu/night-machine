@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나이트머신 새 무기 사격장</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #05060a; }
+body { color: #e8edf0; font: 14px/1.4 Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; word-break: keep-all; user-select: none; -webkit-user-select: none; }
+[hidden] { display: none !important; }
+.view { position: fixed; inset: 0; touch-action: none; }
+.view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#panel { position: fixed; left: 12px; top: 12px; width: 232px; background: rgba(15, 19, 24, 0.88); border: 1px solid #323c45; border-radius: 10px; }
+#fold { width: 100%; text-align: left; border: 0; background: none; padding: 10px 12px; font-weight: 600; }
+#fold::after { content: '접기'; float: right; font-weight: 400; color: #98a5ae; }
+.folded #fold::after { content: '펴기'; }
+.folded #body { display: none; }
+#body { padding: 0 12px 12px; }
+.row { display: flex; gap: 4px; margin-top: 8px; }
+.row.two { flex-wrap: wrap; }
+.row button { flex: 1; }
+.row.two button { flex: 1 0 45%; }
+button { font: inherit; color: inherit; background: #232b33; border: 1px solid #323c45; border-radius: 6px; padding: 6px 4px; cursor: pointer; white-space: nowrap; }
+button:hover { background: #313c47; }
+button:focus-visible { outline: 2px solid #ff9a2e; outline-offset: 1px; }
+button:disabled { opacity: 0.4; cursor: default; }
+button.on { border-color: #ff9a2e; color: #ffd9a8; background: #3a2c1b; }
+#fire { background: #4a2f16; border-color: #a8641f; }
+p { margin: 8px 0 0; color: #98a5ae; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="view" id="view"></div>
+<div id="panel">
+  <button id="fold">새 무기 사격장</button>
+  <div id="body">
+    <div class="row two" id="weapons"></div>
+    <div class="row" id="forms"></div>
+    <p id="idea"></p>
+    <div class="row">
+      <button data-set="count" data-to="1">1대</button>
+      <button data-set="count" data-to="4">4대</button>
+    </div>
+    <div class="row">
+      <button data-set="crowd" data-to="40">괴물 40</button>
+      <button data-set="crowd" data-to="200">괴물 200</button>
+    </div>
+    <div class="row">
+      <button data-set="sky" data-to="day">낮</button>
+      <button data-set="sky" data-to="night">밤</button>
+      <button data-set="sky" data-to="dark">암흑기</button>
+    </div>
+    <div class="row">
+      <button data-set="quality" data-to="light">낮음</button>
+      <button data-set="quality" data-to="low">중간</button>
+      <button data-set="quality" data-to="high">높음</button>
+    </div>
+    <div class="row">
+      <button data-set="slow" data-to="1">1배</button>
+      <button data-set="slow" data-to="0.25">1/4배</button>
+      <button data-set="slow" data-to="0">멈춤</button>
+    </div>
+    <div class="row"><button id="fire">지금 쏘기</button></div>
+    <div class="row two">
+      <button id="calm">번쩍임 줄이기</button>
+      <button id="sound">소리 켜기</button>
+      <button id="again">처음부터</button>
+    </div>
+    <p>휠로 확대, 끌어서 이동</p>
+  </div>
+</div>
+<!--__BAKED__-->
+<script>/*__JS__*/</script>
+</body>
+</html>

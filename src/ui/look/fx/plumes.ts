@@ -1,0 +1,213 @@
+/**
+ * Many baked clouds of fire and smoke in ONE draw call: the shader of gl/clouds.ts, with everything that differs from
+ * cloud to cloud read per copy. A cloud may also be turned on the ground: the camera looks almost straight down, so a
+ * bake that was computed along +x serves every direction; the light of every side is turned back into the bake.
+ */
+import * as THREE from 'three';
+import { smoothstep } from '../noise';
+import { uploadRange } from '../gl/batch';
+import { moment, type At, type Bake, type Moment } from '../gl/baked';
+import { CLOUD_FRAG } from '../gl/clouds';
+import { sharedUniforms } from '../gl/lit';
+import { CLOUD_FRAME } from '../gl/post';
+
+/** How a bake is played: the words of `BLAST` in gl/clouds.ts. Times count from the start of the fire. */
+export interface PlumeLook {
+  /** The simulation's second in which the fire starts. */
+  ignite: number;
+  /** Seconds in which the fire goes out, and in which the smoke thins out. */
+  burn: readonly [number, number];
+  thin: readonly [number, number];
+  fire: number;
+  toe: readonly [number, number];
+  inner: number;
+  /** What stays of the fire with flashes reduced, and how much yellower it burns then. */
+  calm: { fire: number; shift: number };
+  soot: readonly [number, number, number];
+  pale: readonly [number, number, number];
+}
+
+export interface Plume {
+  x: number;
+  y: number;
+  z: number;
+  outside: boolean;
+  /** Tiles per tile of the simulation, its turn on the map, and whether it is mirrored: left and right of the way it is turned change places. */
+  scale: number;
+  turn: number;
+  mirrored: boolean;
+  /** Seconds of the simulation. */
+  t: number;
+  /** 0-1 on top of its own fading. */
+  fade: number;
+  bright: number;
+  /** Place of its own lamp in the shared lights (LightRig.place), or -1. */
+  own: number;
+  calm: boolean;
+}
+
+/** One number per name: where in the copies' numbers it lies. */
+const PARTS = ['iOrigin', 'iWinA', 'iWinB', 'iMix', 'iBox', 'iLook', 'iMore'] as const;
+type Part = (typeof PARTS)[number];
+
+function swap(text: string, from: string, to: string): string {
+  if (!text.includes(from)) throw new Error(`plumes: gl/clouds.ts no longer has "${from}"`);
+  return text.replace(from, to);
+}
+
+const VERT = /* glsl */ `
+  attribute vec4 iOrigin; // place, own lamp
+  attribute vec4 iWinA; attribute vec4 iWinB; attribute vec4 iMix; attribute vec4 iBox;
+  attribute vec4 iLook; // scale, -1 = mirrored, fade, toe
+  attribute vec4 iMore; // inner, after, outside, turn
+  uniform vec3 uCamRight; uniform vec3 uCamUp;
+  varying vec2 vP;
+  flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vTurn;
+  void main() {
+    vP = iBox.xy + (position.xy + 0.5) * iBox.zw;
+    vOrigin = iOrigin; vWinA = iWinA; vWinB = iWinB; vMix = iMix; vLook = iLook; vMore = iMore; vTurn = vec2(cos(iMore.w), sin(iMore.w));
+    vec2 q = vec2(vP.x * iLook.y, vP.y);
+    q = vec2(q.x * vTurn.x - q.y * vTurn.y, q.x * vTurn.y + q.y * vTurn.x) * iLook.x;
+    gl_Position = projectionMatrix * viewMatrix * vec4(iOrigin.xyz + uCamRight * q.x - uCamUp * q.y, 1.0);
+    gl_Position.z = 0.0;
+  }`;
+
+function fragment(): string {
+  let f = CLOUD_FRAG;
+  f = swap(f, 'uniform vec4 uWinA; uniform vec4 uWinB;', '#define uWinA vWinA\n#define uWinB vWinB\n');
+  f = swap(f, 'uniform vec2 uScale;', '\n#define uScale vLook.xy\n');
+  f = swap(f, 'uniform float uToe; uniform vec4 uMix;', '#define uToe vLook.w\n#define uMix vMix\n');
+  f = swap(f, 'uniform vec3 uOrigin;', '#define uOrigin vOrigin.xyz\n');
+  f = swap(f, 'uniform float uFade; uniform float uInner; uniform float uAfter; uniform float uOutside;', '\n#define uFade vLook.z\n#define uInner vMore.x\n#define uAfter vMore.y\n#define uOutside vMore.z\n');
+  f = swap(f, 'uniform int uOwn;', '\n#define uOwn int(vOrigin.w)\n');
+  // The light comes from the sides of the world, the bake knows its own.
+  f = swap(f, 'void nmAdd(vec3 dir, vec3 col) {', 'void nmAdd(vec3 dir, vec3 col) {\n  dir.xz = vec2(dir.x * vTurn.x + dir.z * vTurn.y, dir.z * vTurn.x - dir.x * vTurn.y);');
+  f = swap(f, 'vec3 P = uOrigin + vec3(p.x * uScale.y, tall, (p.y + tall * CS) / SN) * uScale.x;', 'vec2 flatAt = vec2(p.x * uScale.y, p.y); flatAt = vec2(flatAt.x * vTurn.x - flatAt.y * vTurn.y, flatAt.x * vTurn.y + flatAt.y * vTurn.x);\n    vec3 P = uOrigin + vec3(flatAt.x, tall, (flatAt.y + tall * CS) / SN) * uScale.x;');
+  return `flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vTurn;\n${f}`;
+}
+
+const sides = (f: Moment): number => f.power.slice(0, 5).reduce((n, v) => n + v, 0) / 5;
+
+export class Plumes {
+  count = 0;
+  private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly data = new Map<Part, THREE.InstancedBufferAttribute>();
+  private readonly ranges = PARTS.map(() => ({ start: 0, count: 0 }));
+  private readonly at: At = { a: 0, b: 0, f: 0, dt: 1 };
+  private readonly even: number[];
+  private readonly peak: number;
+
+  constructor(scene: THREE.Scene, private readonly bake: Bake, private readonly look: PlumeLook, private readonly room: number, order: number) {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    for (const name of PARTS) {
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4);
+      a.setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute(name, a);
+      this.data.set(name, a);
+    }
+    g.instanceCount = 0;
+    const own = <T>(value: T): { value: T } => ({ value });
+    const { stacks } = bake;
+    const material = new THREE.ShaderMaterial({
+      name: 'plumes',
+      uniforms: {
+        ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull'),
+        ...CLOUD_FRAME,
+        tA: own(stacks.a), tB: own(stacks.b), tAux: own(stacks.aux), tHeat: own(stacks.heat), uAspect: own(bake.aspect),
+        uSoot: own(new THREE.Vector3(...look.soot)), uPale: own(new THREE.Vector3(...look.pale)),
+      },
+      vertexShader: VERT, fragmentShader: fragment(),
+      transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
+    this.mesh = new THREE.Mesh(g, material);
+    this.mesh.name = 'plumes';
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = order;
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+    // One flash, not two: from its peak on the fire may only lose brightness.
+    const S = bake.frames.map(sides);
+    let peak = 0;
+    S.forEach((v, i) => {
+      if (v > (S[peak] as number)) peak = i;
+    });
+    let low = Infinity;
+    this.peak = Math.max(1e-6, S[peak] as number);
+    this.even = S.map((v, i) => {
+      if (i < peak || v <= 0) return 1;
+      low = Math.min(low, v);
+      return low / v;
+    });
+  }
+
+  private burning(t: number): number {
+    return 1 - smoothstep(this.look.burn[0], this.look.burn[1], t - this.look.ignite);
+  }
+  /** 0-1: how strongly the fire shines at second t of the simulation. */
+  light(t: number): number {
+    const { frames } = this.bake;
+    if (t < this.look.ignite || t >= (frames[frames.length - 1] as Moment).t) return 0;
+    const M = moment(this.at, frames, t);
+    const of = (i: number): number => sides(frames[i] as Moment) * (this.even[i] as number);
+    return ((of(M.a) * (1 - M.f) + of(M.b) * M.f) * this.burning(t)) / this.peak;
+  }
+  /** Half the width of what there is at second t, in tiles of the simulation. */
+  half(t: number): number {
+    const M = moment(this.at, this.bake.frames, t);
+    return ((this.bake.frames[M.a] as Moment).size - 0.8) / 2;
+  }
+
+  begin(): void {
+    this.count = 0;
+  }
+
+  /** False when nothing of it is left, or there is no room. */
+  put(p: Plume): boolean {
+    const { look, bake } = this;
+    const { frames } = bake;
+    const s = p.t - look.ignite;
+    const fade = p.fade * (1 - smoothstep(look.thin[0], look.thin[1], s));
+    if (fade < 0.003 || this.count >= this.room) return false;
+    const M = moment(this.at, frames, p.t);
+    const a = frames[M.a] as Moment;
+    const b = frames[M.b] as Moment;
+    const even = (this.even[M.a] as number) * (1 - M.f) + (this.even[M.b] as number) * M.f;
+    const over = Math.max(0, p.t - (frames[frames.length - 1] as Moment).t);
+    const q = bake.aspect / 2;
+    const x0 = Math.min(a.cx - a.size / 2, b.cx - b.size / 2);
+    const x1 = Math.max(a.cx + a.size / 2, b.cx + b.size / 2);
+    const y0 = Math.min(a.cv - a.size * q, b.cv - b.size * q);
+    const y1 = Math.max(a.cv + a.size * q, b.cv + b.size * q);
+    const i = this.count++ * 4;
+    const write = (name: Part, v0: number, v1: number, v2: number, v3: number): void => {
+      const to = (this.data.get(name) as THREE.InstancedBufferAttribute).array;
+      to[i] = v0;
+      to[i + 1] = v1;
+      to[i + 2] = v2;
+      to[i + 3] = v3;
+    };
+    write('iOrigin', p.x, p.y, p.z, p.own);
+    write('iWinA', a.cx, a.cv, a.size, M.a);
+    write('iWinB', b.cx, b.cv, b.size, M.b);
+    write('iMix', M.f, M.dt, look.fire * p.bright * this.burning(p.t) * even * (p.calm ? look.calm.fire * smoothstep(0, 0.5, s) : 1), p.calm ? look.calm.shift : 0);
+    write('iBox', x0, y0, x1 - x0, y1 - y0);
+    write('iLook', p.scale, p.mirrored ? -1 : 1, fade, look.toe[0] + (look.toe[1] - look.toe[0]) * smoothstep(0.9, 2.6, s));
+    write('iMore', look.inner * smoothstep(0.7, 1.9, s), over > 0 ? 1.2 * (1 - Math.exp(-over / 1.2)) : 0, p.outside ? 1 : 0, p.mirrored ? p.turn + Math.PI : p.turn);
+    return true;
+  }
+
+  end(): boolean {
+    this.mesh.geometry.instanceCount = this.count;
+    this.mesh.visible = this.count > 0;
+    if (this.count > 0) PARTS.forEach((name, i) => uploadRange(this.data.get(name) as THREE.InstancedBufferAttribute, this.ranges[i] as { start: number; count: number }, this.count * 4));
+    return this.count > 0;
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}

@@ -239,7 +239,35 @@ export interface Rig {
   airs: World['airs'];
 }
 
+/**
+ * Somebody who is looked at before they belong to the game: a weapon on trial (tools/range/forms.ts) that brings its own
+ * models and effects. The game itself invites nobody.
+ */
+export interface Guest {
+  /** `dt` = seconds of the picture's time, 0 while paused. */
+  update(dt: number, board: Board, show: Show): void;
+  light(rig: LightRig, calm: boolean): void;
+  /** `sun` = how much of the day's light there is, 0-1. */
+  draw(s: Strokes, at: { ground: number; sun: number; calm: boolean; rig: LightRig }): void;
+  /** Whether its baked pictures are there, so that all its shaders can be built. */
+  ready(): boolean;
+  /** Whether something of it is laid over the picture now (`Stage.over`). */
+  over(): boolean;
+  dispose(): void;
+}
+/** Where a guest works: in the picture, over the finished picture (gl/post.ts), and at the camera. */
+export interface Stage {
+  scene: THREE.Scene;
+  over: THREE.Scene;
+  renderer: THREE.WebGLRenderer;
+  quality: Quality;
+  jolt: Jolt;
+  /** Whether another flash may light a large part of the screen now: all share one budget. */
+  flash(): 'new' | 'same' | 'none';
+}
+
 export class LookFx {
+  readonly guests: Guest[] = [];
   calm = false;
   noShake = false;
   get bakedMB(): number {
@@ -359,8 +387,9 @@ export class LookFx {
 
   /** Hands over what is drawn after everything else, to have its shaders built. False = the baked clouds are not there yet. */
   prepare(build: (scene: THREE.Scene) => void): boolean {
-    if (this.clouds_.length > 0) build(this.over);
-    return this.clouds_.length > 0;
+    const there = this.clouds_.length > 0 && this.guests.every((g) => g.ready());
+    if (there) build(this.over);
+    return there;
   }
 
   // ---- what happens
@@ -435,6 +464,7 @@ export class LookFx {
     this.board = board;
     this.now += dt;
     this.jolt.update(dt);
+    for (const g of this.guests) g.update(dt, board, show);
     if (dt <= 0) return;
     for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.waves, this.blasts] as const) for (const p of list) p.age += dt;
     this.happenings = this.happenings.filter((p) => p.age < LIFE[p.kind]);
@@ -479,6 +509,7 @@ export class LookFx {
       if (p.age < flame.life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, lamp.reach, FLASH.muzzle, lamp.k * p.light * (1 - smoothstep(0.35, 1, p.age / flame.life)) * (calm ? 0.5 : 1));
     }
     this.flames.light(rig, calm);
+    for (const g of this.guests) g.light(rig, calm);
     for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * MOUTH.ahead, WALL_H + MOUTH.up + 0.1, p.y + Math.sin(p.angle) * MOUTH.ahead, 4, FLASH.muzzle, 11 * p.k * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
       if (p.age > 2) continue;
@@ -544,10 +575,11 @@ export class LookFx {
     this.swarmDust(show, ground);
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
     this.machineDust(machine, ground);
+    for (const g of this.guests) g.draw(s, { ground, sun, calm: this.calm, rig });
     s.end();
     this.motes.update(view, show.ground, tier.beam * (shared.uConeN.value + shared.uFlashN.value > 0 ? 1 : 0));
 
-    this.anySeen = false;
+    this.anySeen = this.guests.some((g) => g.over());
     this.clouds_.forEach((c) => c.hide());
     this.bends.forEach((c, i) => {
       const p = this.waves[this.waves.length - 1 - i];
@@ -968,6 +1000,10 @@ export class LookFx {
     });
   }
 
+  invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): void {
+    this.guests.push(make({ scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash() }));
+  }
+
   /** What is laid over the finished picture, or null. */
   clouds(): THREE.Scene | null {
     return this.anySeen ? this.over : null;
@@ -975,6 +1011,7 @@ export class LookFx {
 
   dispose(): void {
     this.gone = true;
+    for (const g of this.guests) g.dispose();
     this.s.dispose();
     this.motes.dispose();
     for (const c of this.clouds_) c.dispose();

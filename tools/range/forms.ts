@@ -1,0 +1,296 @@
+/**
+ * The firing range for weapons that the game does not have yet. The base, the crowd, the light and the rest of the picture
+ * are the game's own; the weapons, their fire and what it does to the crowd come from the packs (pack.ts) and are for
+ * looking only. A page of its own: `node tools/build.mjs forms`.
+ */
+import { packs } from 'packs';
+import type { GameEvent } from '../../src/sim/types';
+import type { Quality } from '../../src/ui/painter';
+import { NO_SIGNS } from '../../src/ui/signs';
+import { LookPainter } from '../../src/ui/look/painter';
+import { Show } from '../../src/ui/show';
+import { Arena, type Plan } from './arena';
+import { Mixer } from './mixer';
+import type { Field, Pack, Place, Trial } from './pack';
+
+const byId = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+type Sky = 'day' | 'night' | 'dark';
+interface Settings {
+  weapon: string;
+  form: string;
+  count: 1 | 4;
+  crowd: 40 | 200;
+  sky: Sky;
+  quality: Quality;
+  slow: number;
+}
+
+const weapons = packs.flatMap((pack) => pack.weapons.map((weapon) => ({ pack, weapon })));
+const first = weapons[0]!;
+const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 40, sky: 'night', quality: 'high', slow: 1 };
+const chosen = (): { pack: Pack; weapon: Pack['weapons'][number] } => weapons.find((w) => w.weapon.id === set.weapon) ?? first;
+const form = (): Pack['weapons'][number]['forms'][number] => {
+  const { forms } = chosen().weapon;
+  return forms.find((f) => f.id === set.form) ?? forms[0]!;
+};
+
+let calm = false;
+let loud = false;
+const mixer = new Mixer(Object.assign({}, ...packs.map((p) => p.sounds)));
+const show = new Show(() => {}, () => {});
+const view = byId('view');
+let paint = brush();
+let trial: Trial;
+let arena = open();
+
+function brush(): LookPainter {
+  const made = new LookPainter(view, show, set.quality, () => location.reload());
+  show.cues = made.cues;
+  return made;
+}
+
+/** Tiles of the module, nine by nine: one weapon in the middle of the north wall, or two there and one on either side. */
+function spots(): Place[] {
+  const [wide, deep] = form().tiles;
+  const beside = (from: number): number => from + wide / 2;
+  const n = (from: number): Place => ({ x: beside(from), y: deep / 2, angle: -Math.PI / 2 });
+  if (set.count === 1) return [n(wide > 1 ? 3 : 4)];
+  return [n(wide > 1 ? 1 : 2), n(6), { x: 9 - deep / 2, y: beside(4), angle: 0 }, { x: deep / 2, y: beside(4), angle: Math.PI }];
+}
+
+function open(): Arena {
+  const at = spots();
+  const [wide, deep] = form().tiles;
+  const taken = (x: number, y: number): boolean => at.some((p) => {
+    const across = Math.abs(Math.sin(p.angle)) > 0.5;
+    return Math.abs(x + 0.5 - p.x) < (across ? wide : deep) / 2 && Math.abs(y + 0.5 - p.y) < (across ? deep : wide) / 2;
+  });
+  const plan: Plan = {
+    turrets: [], lamps: [[0, 0], [8, 0]], mortars: [], flames: [], shells: 0, steps: [], waves: 0,
+    crowd: set.crowd, from: set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
+    first: set.count === 1 ? [7, 22] : [7, 19], later: [18, 23], wide: set.count === 1 ? 8 : 4,
+    without: (o) => [0, 1].some((dx) => [0, 1].some((dy) => taken(o.x + dx, o.y + dy))),
+  };
+  const made = new Arena(plan, () => (set.sky === 'day' ? 12 : 22));
+  made.launching = false;
+  return made;
+}
+
+const field: Field = {
+  strike(who) {
+    const { b } = arena.session.board();
+    const ids = new Set<number>();
+    for (const { id, angle, thrown, heat } of who) {
+      const m = b.monsters.find((x) => x.id === id);
+      const v = show.monsters.get(id);
+      if (!m) continue;
+      ids.add(id);
+      show.cues?.monsterDied(id, m.def, v ? { x: v.x, y: v.y } : { x: m.x + 0.5, y: m.y + 0.5 }, angle, { after: 0, thrown, heat });
+      show.monsters.delete(id);
+    }
+    if (ids.size > 0) arena.strike(ids);
+  },
+  shove(from, reach, far, seconds) {
+    for (const p of arena.shove(from, reach, far, seconds)) {
+      const v = show.monsters.get(p.id);
+      if (!v) continue;
+      // Each is caught when the front is there.
+      v.shove = { x: v.x, y: v.y, age: -p.after };
+      v.stun = Math.max(v.stun, p.after + seconds);
+      v.driven = p.angle;
+    }
+  },
+  play: (sound, at, power = 1) => mixer.play(sound, at, power),
+};
+
+/** The weapon that is chosen comes into the picture. */
+function arm(): void {
+  const { pack } = chosen();
+  paint.invite((stage) => (trial = pack.make(stage, field)));
+  aim();
+}
+function aim(): void {
+  const { deck } = arena.session.board().b;
+  trial.set(set.weapon, form().id, spots().map((p) => ({ ...p, x: deck.x + p.x, y: deck.y + p.y })));
+}
+
+function settle(): void {
+  paint.options({ calmFlash: calm, noShake: false, quality: set.quality, joinSteps: false });
+  show.settle(arena.session);
+  paint.settle(arena.session);
+}
+
+function centre(): void {
+  show.centre(arena.session);
+  const { deck } = arena.session.board().b;
+  const one = set.count === 1;
+  // The blows fall in front of it, what it throws out behind falls on the base: both must be seen.
+  const across = innerWidth / Math.max(1, innerHeight);
+  Object.assign(show.camera, { view: (one ? 23 : 29) * Math.max(1, across), x: deck.x + 4.5, y: deck.y + (one ? -2 : 1.5) });
+}
+
+function start(): void {
+  arena = open();
+  settle();
+  aim();
+  arena.pull(true);
+  mark();
+}
+
+function mark(): void {
+  for (const e of document.querySelectorAll<HTMLButtonElement>('[data-set]')) e.classList.toggle('on', String(set[e.dataset.set as keyof Settings]) === e.dataset.to);
+  byId('idea').textContent = form().idea;
+  byId('calm').classList.toggle('on', calm);
+  byId('sound').classList.toggle('on', loud);
+  byId('sound').textContent = loud ? '소리 끄기' : '소리 켜기';
+}
+
+function button(row: string, key: string, to: string, text: string): void {
+  const e = document.createElement('button');
+  Object.assign(e.dataset, { set: key, to });
+  e.textContent = text;
+  byId(row).append(e);
+}
+function offer(): void {
+  byId('forms').replaceChildren();
+  for (const f of chosen().weapon.forms) button('forms', 'form', f.id, f.name);
+}
+for (const { weapon } of weapons) button('weapons', 'weapon', weapon.id, weapon.name);
+
+function change(to: Partial<Settings>): void {
+  const was = { ...set };
+  Object.assign(set, to);
+  if (set.weapon !== was.weapon) {
+    offer();
+    if (!chosen().weapon.forms.some((f) => f.id === set.form)) set.form = chosen().weapon.forms[0]!.id;
+  }
+  const other = set.quality !== was.quality;
+  if (other) {
+    paint.dispose();
+    paint = brush();
+  }
+  if (other || set.weapon !== was.weapon) {
+    // Its place may be another one, so the base is opened anew before it comes.
+    arena = open();
+    settle();
+    arm();
+  }
+  if ((['weapon', 'form', 'count', 'crowd', 'quality'] as const).some((k) => set[k] !== was[k])) start();
+  if (set.count !== was.count) centre();
+  mark();
+}
+
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-set]');
+  if (!b) return;
+  const key = b.dataset.set as keyof Settings;
+  const to = b.dataset.to as string;
+  change({ [key]: key === 'count' || key === 'crowd' || key === 'slow' ? Number(to) : to });
+});
+byId('fold').addEventListener('click', () => byId('panel').classList.toggle('folded'));
+byId('fire').addEventListener('click', () => trial.fire());
+byId('again').addEventListener('click', start);
+byId('calm').addEventListener('click', () => {
+  calm = !calm;
+  paint.options({ calmFlash: calm, noShake: false, quality: set.quality, joinSteps: false });
+  mark();
+});
+byId('sound').addEventListener('click', () => {
+  loud = !loud;
+  mixer.on(loud);
+  mark();
+});
+addEventListener('pointerup', () => (document.activeElement as HTMLElement | null)?.blur?.());
+
+const ratio = (): number => show.camera.width / Math.max(1, innerWidth);
+view.addEventListener('pointerdown', (e) => view.setPointerCapture(e.pointerId));
+view.addEventListener('pointermove', (e) => {
+  if (e.buttons > 0) show.camera.pan(e.movementX * ratio(), e.movementY * ratio());
+});
+view.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    const { camera } = show;
+    const x = camera.tileX(e.clientX * ratio());
+    const y = camera.tileY(e.clientY * ratio());
+    // Closer than the game lets one go: this page is for looking.
+    camera.view = Math.max(5, Math.min(60, camera.view * Math.exp(Math.sign(e.deltaY) * Math.min(0.2, Math.abs(e.deltaY) * 0.0015))));
+    camera.x += x - camera.tileX(e.clientX * ratio());
+    camera.y += y - camera.tileY(e.clientY * ratio());
+  },
+  { passive: false },
+);
+
+/** Time that passed without a picture: the next one makes up for it. */
+let unseen = 0;
+function step(real: number, blind = false): void {
+  const { session } = arena;
+  const scale = Math.min(devicePixelRatio || 1, Math.sqrt(3_700_000 / Math.max(1, innerWidth * innerHeight)));
+  show.camera.width = Math.round(innerWidth * scale);
+  show.camera.height = Math.round(innerHeight * scale);
+  paint.resize(show.camera.width, show.camera.height);
+  // Slow motion slows everything down, the picture's own time too.
+  const passed = real * set.slow;
+  const { era } = session.board().b;
+  era.dark = false;
+  const events = passed > 0 ? arena.frame(passed) : [];
+  era.dark = set.sky === 'dark';
+  show.handle(events as GameEvent[], session);
+  const { width, height } = session.board().d;
+  show.camera.keepOn(width, height);
+  mixer.ear = { x: show.camera.x, half: show.camera.width / show.camera.scale / 2 };
+  mixer.pass(passed, set.slow);
+  show.update(session, passed);
+  unseen += passed;
+  if (blind) return;
+  paint.draw(session, NO_SIGNS, unseen);
+  unseen = 0;
+}
+
+let last = performance.now();
+let filming = false;
+function frame(at: number): void {
+  if (filming) return;
+  step(Math.min(0.1, Math.max(0, (at - last) / 1000)));
+  last = at;
+  requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', () => mixer.sleep(document.hidden));
+
+offer();
+settle();
+arm();
+centre();
+start();
+if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
+
+/** For the tools that film the page picture by picture. */
+(globalThis as Record<string, unknown>).range = {
+  weapons: weapons.map(({ weapon }) => ({ id: weapon.id, forms: weapon.forms.map((f) => f.id) })),
+  set: (to: Partial<Settings> & { calm?: boolean }) => {
+    const { calm: quiet, ...rest } = to;
+    change(rest);
+    if (quiet !== undefined && quiet !== calm) byId('calm').click();
+  },
+  start,
+  fire: () => trial.fire(),
+  ready: () => trial.ready(),
+  film: (real: number, blind = false) => {
+    filming = true;
+    step(real, blind);
+  },
+  look: (across: number, x: number, y: number) => {
+    const { deck } = arena.session.board().b;
+    Object.assign(show.camera, { view: across, x: deck.x + x, y: deck.y + y });
+  },
+  centre,
+  painter: () => paint.counts(),
+  time: (on: boolean, every?: number) => paint.time(on, every),
+  show: () => show,
+  trial: () => trial,
+  board: () => arena.session.board(),
+  /** The sound of what was filmed since `hush`, as a wave file in base64. */
+  hush: () => mixer.forget(),
+  sound: (seconds: number) => mixer.record(seconds),
+};

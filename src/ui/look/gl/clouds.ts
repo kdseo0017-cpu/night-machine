@@ -61,7 +61,7 @@ const VERT = /* glsl */ `
 
 /** How much of a monster's eyes the smoke lets through: whoever walks in it must still be seen. */
 const BLAST_EYES = '0.8';
-const FRAG = /* glsl */ `
+export const CLOUD_FRAG = /* glsl */ `
   precision highp sampler2DArray;
   uniform sampler2DArray tA; uniform sampler2DArray tB; uniform sampler2DArray tAux; uniform sampler2DArray tHeat;
   uniform vec4 uWinA; uniform vec4 uWinB; // window of each moment: centre, size, layer
@@ -163,7 +163,7 @@ export class Cloud {
       uOrigin: own(new THREE.Vector3()), uScale: own(new THREE.Vector2(1, 1)), uSoot: own(new THREE.Vector3(0.06, 0.056, 0.053)), uPale: own(new THREE.Vector3(0.29, 0.25, 0.2)),
       uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1),
     };
-    const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: CLOUD_FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(kind?.mesh.geometry ?? new THREE.PlaneGeometry(1, 1), material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;
