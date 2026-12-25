@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../../config';
 import { calendarTick, dutyOf } from './calendar';
+import { checkBattle } from './invariants';
 import { isThere, isStoker } from './pastime';
 import { readBattle, type Board } from './battle';
 import { BARE, bench, eventsOf, give, have, HOUSE, objectOf, putBuilding, putObject, setAll, setHour, store, type Bench, rolling } from './testHelpers';
@@ -70,6 +71,17 @@ describe('an otter with nothing to do', () => {
       }
       expect([free, idles / looks > 0.9]).toEqual([free, true]);
     }
+  });
+
+  it('keeps its seat when a raid is called in a pause, and gets up with the first tick', () => {
+    const t = lazy(19);
+    const sitting = (): number => t.b.otters.filter((o) => o.idle && idle.pastimes[o.idle.act]?.sits).length;
+    expect(t.until(() => sitting() > 0, 4 * HOUR)).toBeTruthy();
+    const seats = sitting();
+    expect(t.sim.order(t.world, [{ type: 'debug.raid', count: 1 }]).rejected).toEqual([]);
+    expect([sitting(), checkBattle(t.world, t.config, false)]).toEqual([seats, []]);
+    t.step();
+    expect([t.b.raid !== null, sitting()]).toEqual([true, 0]);
   });
 
   it('stays on its feet in working hours, and sits down in the evening only', () => {
