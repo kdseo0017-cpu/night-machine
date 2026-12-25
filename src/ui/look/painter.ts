@@ -31,7 +31,7 @@ import { Gaze, type Pace } from './gaze';
 import { Ground } from './ground';
 import { hullOf, leaves, makeHull, rectsOf, type Hull } from './hull';
 import { kitOf } from './kit';
-import { HEART_EYE, LAMP_AT, PILLARS } from './kit/things';
+import { heartOf, LAMP_AT } from './kit/things';
 import { LightMaps, rooms } from './lightmap';
 import { LightRig } from './lights';
 import { lerp, smoothstep } from './noise';
@@ -85,6 +85,7 @@ export class LookPainter implements Painter {
   private board: Board | null = null;
   private mapRev = -1;
   private objectsRev = -1;
+  private tier = 0;
   private zones: { warm: number; cold: number }[] = [];
   private readonly frame = { calls: 0, triangles: 0 };
 
@@ -194,7 +195,7 @@ export class LookPainter implements Painter {
     const { deck } = board.b;
     const tick = session.tickNow;
     const { camera: look } = show;
-    if (this.mapRev !== board.d.mapRev || this.objectsRev !== board.d.objectsRev) this.rebuild(board);
+    if (this.mapRev !== board.d.mapRev || this.objectsRev !== board.d.objectsRev || this.tier !== board.b.tier) this.rebuild(board);
     // Where pictures are slow anyway, one more slow one is better than old light for a second.
     this.maps.go(real > 1 / 20 ? Infinity : BAKE_MS);
     const dt = session.paused ? 0 : real;
@@ -277,8 +278,9 @@ export class LookPainter implements Painter {
     this.beams.update(tier.beam, show.ground);
     this.signs.update(board, show, signs, now, tick);
     // The heart is in the light map; what floats around it needs it as a lamp.
-    rig.glowOnly(show.scene.heart.x + HEART_EYE, 1, show.scene.heart.y, 3.2, HEART.color, 1.6 * heart);
-    this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, aboard: this.world.aboard, airs: this.world.airs }, rig);
+    const { eye } = heartOf(board.b.tier);
+    rig.glowOnly(show.scene.heart.x + eye, 1, show.scene.heart.y, 3.2, HEART.color, 1.6 * heart);
+    this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, eye, aboard: this.world.aboard, airs: this.world.airs }, rig);
 
     this.renderer.info.reset();
     this.card.before();
@@ -320,6 +322,7 @@ export class LookPainter implements Painter {
     const hull = (this.hull = hullOf(board));
     this.mapRev = d.mapRev;
     this.objectsRev = d.objectsRev;
+    this.tier = b.tier;
     const wall = (x: number, y: number): 'wall' | 'door' | 'wreck' | null => {
       if (!hull.has(x, y)) return null;
       const base = map.base[String(y * d.width + x)];
@@ -336,6 +339,7 @@ export class LookPainter implements Painter {
     for (const key of Object.keys(map.base)) if (map.base[key]?.wrecked === false) blocks[Number(key)] = 1;
     const heart = b.objects.find((o) => !objectDef(cfg, o).movable);
     const at = this.show.scene.heart;
+    const { pillars } = heartOf(b.tier);
     const place = {
       hull,
       grid: { width: d.width, height: d.height, blocks },
@@ -352,7 +356,7 @@ export class LookPainter implements Painter {
       strips: this.deck.strips,
       edge: this.deck.edge,
       heart: at,
-      pillars: heart ? [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: at.x + sx * PILLARS.at, z: at.y + sz * PILLARS.at, half: PILLARS.half }))) : [],
+      pillars: heart ? [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: at.x + sx * pillars.at, z: at.y + sz * pillars.at, half: pillars.half }))) : [],
     });
     this.pods.layout(hull);
     const rects = rectsOf(hull, MAX_HULL);

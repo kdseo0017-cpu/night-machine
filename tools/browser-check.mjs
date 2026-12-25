@@ -1201,7 +1201,7 @@ for (const item of ['steel', 'component', 'stone', 'stone']) await debug({ type:
 await tool('rig');
 const hangs = await at(4, -1);
 await page.mouse.move(hangs.x, hangs.y, { steps: 5 });
-await wait(200);
+await wait(600);
 expect(!(await page.locator('#tip .bad').count()), `a rig may hang on the core (${await text('#tip')})`);
 await shot('b3-rig-in-hand');
 await wordsWhole('the prices of machines, a rig in hand');
@@ -1214,6 +1214,26 @@ await speed(1);
 await clickTile(4, -1);
 await panelWhole('a rig');
 await shot('b4-rigs');
+
+// The way to shale: a sign only while Drive is in hand, and under nothing. Near the machine no field is in view, as good as always.
+await page.keyboard.press('Escape');
+const wayOf = () => page.evaluate(() => {
+  const e = document.getElementById('toField');
+  const r = e.getBoundingClientRect();
+  const over = [...document.querySelectorAll('#bar, #top > *, #left > *, #right > *, #hud > footer > *, #hud > .panel')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; });
+  return { shown: !e.hidden, text: e.textContent.trim(), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, over: over.map((x) => x.id || x.className) };
+});
+await page.evaluate(() => globalThis.nightMachine.look(11, 4, 4));
+await wait(200);
+expect(!(await wayOf()).shown, 'nothing points at shale while the hand is empty');
+await page.keyboard.press('m');
+await wait(300);
+const way = await wayOf();
+expect(way.shown && way.inside && way.over.length === 0 && way.text === '', `with Drive in hand a sign without words points at the next field, clear of every panel (${JSON.stringify(way)})`);
+await shot('b5-way-to-shale');
+await page.keyboard.press('Escape');
+await wait(200);
+expect(!(await wayOf()).shown, 'and it is gone when Drive is put away');
 }
 
 // ---------------------------------------------------------------- digging outside
