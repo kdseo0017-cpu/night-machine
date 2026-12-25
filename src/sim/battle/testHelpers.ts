@@ -140,9 +140,10 @@ export const RAW_GUNS: Pick<BattleConfig, 'structures'> = { structures: { ...B.s
 /** Ground with nothing on it. */
 export const BARE: Pick<BattleConfig, 'land'> = { land: { ...B.land, scatter: [] } };
 
-/** As many modules to be joined in play as in the game, whatever the start has. */
-function growthFor(start: StartDef, growth: GrowthConfig): GrowthConfig {
-  return { ...growth, tiers: growth.tiers.map((x) => ({ ...x, modules: x.modules - B.start.modules.length + start.modules.length })) };
+/** The generator is at this tier already, with all that it carries. */
+export function raised(t: Bench, tier = t.config.battle.growth.tiers.length): Bench {
+  t.b.tier = tier;
+  return t;
 }
 
 /** A generator that gives this much at every tier. */
@@ -152,7 +153,7 @@ export function giving(output: number): GrowthConfig {
 
 /** The game with another start. */
 export function configWith(start: StartDef): GameConfig {
-  return { ...battleConfig, battle: { ...B, start, growth: growthFor(start, B.growth) } };
+  return { ...battleConfig, battle: { ...B, start } };
 }
 
 /** Every skill works at the speed of the tables and shoots as the guns say, so that a test of something else can count on both. */
@@ -161,7 +162,7 @@ export const EVEN: Pick<BattleConfig, 'skills'> = { skills: { ...B.skills, speed
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   // Raids come only when a test calls them.
   const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...EVEN, ...over };
-  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects }, growth: growthFor(all.start, all.growth) } };
+  const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects } } };
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
   const b = world.state.battle;

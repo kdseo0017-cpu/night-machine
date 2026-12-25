@@ -92,7 +92,10 @@ export interface StructureDef {
   buildSeconds: number;
   /** The research project that opens it; '' = it can be built from the start. */
   needs: string;
-  /** Share of each kind of goods that taking it down gives back while it is intact; `work.demolishRefund` for a kind not named here. */
+  /**
+   * Share of each kind of goods that taking it down gives back while it is intact; `work.demolishRefund` for a kind not
+   * named here. Of a wreck comes `work.rubbleRefund`, and never more than this.
+   */
   back?: Record<string, number>;
 }
 
@@ -138,6 +141,8 @@ export interface DeckObjectDef {
   /** The player may build and demolish it. */
   buildable: boolean;
   cost: Goods;
+  /** What it costs while the machine has none of its kind; absent = the same. */
+  firstCost?: Goods;
   buildSeconds: number;
   /** The research project that opens it; '' = it can be built from the start. */
   needs: string;
@@ -673,8 +678,8 @@ export const battleNumbers: BattleConfig = {
   travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */, engineDraw: 300 /* [approved, for testing] */ },
   structures: {
     // Quick enough to close the machine on the first day, and slow enough that tearing a wall down and building it anew is never quicker than repairing it [director].
-    wall: { hp: 500, cost: { stone: 15 }, buildSeconds: 10, needs: '' }, // price [director 2026-12-24, for testing]; hp [test] (lab REF4: 300)
-    door: { hp: 500, cost: { stone: 15, steel: 5 }, buildSeconds: 10, needs: '' }, // as strong as a wall [director]; price [director 2026-12-24, for testing]
+    wall: { hp: 500, cost: { stone: 15 }, buildSeconds: 10, needs: '', back: { stone: 0 /* [director] */ } }, // price [director 2026-12-24, for testing]; hp [test] (lab REF4: 300)
+    door: { hp: 500, cost: { stone: 15, steel: 5 }, buildSeconds: 10, needs: '', back: { stone: 0, steel: 1 } /* as a wall [Claude] */ }, // as strong as a wall [director]; price [director 2026-12-24, for testing]
     // Made at a workbench and only mounted here [director 2026-12-24]; what they are made of stands there.
     turret: { hp: 0, cost: { turret: 1 }, buildSeconds: 4, needs: '' },
     mortar: { hp: 0, cost: { mortar: 1 }, buildSeconds: 6, needs: 'mortar' },
@@ -733,16 +738,20 @@ export const battleNumbers: BattleConfig = {
     pebbleBoard: { ...FURNITURE, w: 1, h: 1, buildable: true, cost: { stone: 10 }, buildSeconds: 4, players: 2 }, // [director]; its time [Claude, for testing]
     // Only for goods that burn; no pipes, no power [director 2026-12-24]. Price and volume [director, for testing]; the time [Claude, for testing].
     fuelTank: { ...FURNITURE, w: 2, h: 1, buildable: true, cost: { steel: 20 }, buildSeconds: 10, tankVolume: 240 },
-    // The derrick outside the hull [director]: place, both paces and its own store (`outVolume`) [ops, for testing].
+    // The derrick outside the hull, one for each module [director]: its price, both paces and what a field gives [director, for testing], its own store (`outVolume`) [ops, for testing]; its time, and the first one's price [Claude, for testing].
     rig: {
       ...FURNITURE,
       w: 0,
       h: 0,
       blocksMove: false,
       movable: false,
+      buildable: true,
+      cost: { stone: 80, steel: 60, component: 6 },
+      firstCost: { stone: 80, steel: 60 },
+      buildSeconds: 30,
       needed: true,
       onHull: true,
-      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], picks: false, dishes: false, researches: false, perHour: 2 /* [ops, for testing] */, pace: {}, takes: null, parts: {}, outVolume: 75, fieldPace: 3 /* [director] */ }, // draw [approved, for testing]
+      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 150, makes: ['shale'], picks: false, dishes: false, researches: false, perHour: 1, pace: {}, takes: null, parts: {}, outVolume: 75, fieldPace: 6 }, // draw [approved, for testing]
     },
     smelter: {
       ...FURNITURE,

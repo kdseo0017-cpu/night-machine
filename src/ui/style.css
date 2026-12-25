@@ -70,7 +70,10 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .good .swatch { margin: 0; }
 /* The sign of a material in a price can be clicked: a little more than what is seen of it. */
 #work em .of { cursor: pointer; padding: 3px 0 3px 3px; margin: -3px 0 -3px -3px; }
-#work em .of:hover .swatch { filter: brightness(1.4); }
+#work em .of:hover .swatch, #info .price .of:hover .swatch { filter: brightness(1.4); }
+#info .price .of { cursor: pointer; }
+#info .row > .price { flex: 0 0 auto; align-self: center; white-space: nowrap; }
+#info .price .short { color: var(--red); }
 
 #left { position: absolute; left: 12px; top: 58px; width: 204px; max-height: calc(100% - 70px); overflow-y: auto; scrollbar-width: none; display: grid; align-content: start; gap: 8px; pointer-events: none !important; }
 #left > * { pointer-events: auto; }
@@ -157,9 +160,9 @@ footer { position: absolute; left: 12px; right: 212px; bottom: 12px; display: fl
 #work button em span { white-space: nowrap; color: var(--ink); }
 #work button[data-id='module'] { width: 92px; }
 /* A price of three goods. */
-#work .shelf button:has(em .sign20 ~ .sign20 ~ .sign20) { width: 104px; }
+#work .shelf button:has(em .of ~ .of ~ .of) { width: 104px; }
 /* A price of two goods stands in one line. */
-#work button em:has(.sign20 ~ .sign20) .sign20 { width: 15px; height: 15px; margin-right: 1px; vertical-align: -3px; }
+#work button em:has(.of ~ .of) .sign20 { width: 15px; height: 15px; margin-right: 1px; vertical-align: -3px; }
 /* A switch, not a tool in hand: a small lamp says whether it is on. */
 #work button[data-id='rebuild'], #work button[data-id='rebuild'].on { position: relative; border-color: var(--line); color: var(--ink); background: var(--button); }
 #work button[data-id='rebuild']:hover { background: var(--over); }
@@ -463,3 +466,140 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .project i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: #0c0f12; overflow: hidden; }
 .project u { display: block; height: 100%; background: var(--green); }
 .project.found, .project.shut { opacity: 0.55; }
+
+/* What gives way in the bar when it would run out of the window (hud.ts, barFits). Everything in it still says its name under the mouse. */
+#bar.tight { gap: 3px; padding: 0 6px; }
+#bar.tight .read { gap: 4px; padding-right: 4px; }
+#bar.tight #goods { gap: 8px; }
+#bar.tight #goods .label { display: none; }
+#bar.tight .good { gap: 3px; }
+#bar.tight .good b, #bar.tight #signal, #bar.tight #power, #bar.tight #skyName { min-width: 0; }
+#bar.tight #speeds { gap: 2px; }
+#bar.tight #speeds button { min-width: 31px; padding: 6px 3px; }
+#bar.tighter #foods .label, #bar.tighter #powerBox .label { display: none; }
+#bar.tightest .label:not(#skyName) { display: none; }
+
+/*
+ * ---- small windows: half a screen, or a low one (hud.ts says when: `small`, `narrow` = by its width, `low` = by its height).
+ * The bar takes two rows, everything at the bottom stands in one strip, and the machine has all the space between them
+ * beside the column at the left. --head = where the lines at the top end, --foot = how much the bottom takes, drawer and
+ * orders included; both are measured by hud.ts.
+ */
+.small #hud { --bar: 46px; --column: 184px; --strip: 90px; --side: 328px; --edge: 8px; }
+.small.narrow #hud { --bar: 68px; }
+.narrow #bar { height: var(--bar); flex-wrap: wrap; align-content: space-evenly; gap: 0 6px; padding: 0 8px; }
+.narrow #bar::after { content: ''; order: 1; flex-basis: 100%; height: 0; }
+.narrow #bar #goods, .narrow #bar #foods { order: 2; }
+.narrow #bar .read { gap: 5px; padding-right: 10px; }
+.narrow #bar #foods { gap: 4px; }
+.narrow #bar.fight #foods { display: flex; }
+.narrow #speeds { gap: 3px; }
+.narrow #speeds button { min-width: 34px; padding: 4px 3px; }
+.narrow #options { padding: 4px 9px; }
+
+.small #left { left: var(--edge); top: calc(var(--bar) + 6px); width: var(--column); max-height: calc(100% - var(--bar) - var(--strip) - 20px); gap: 6px; }
+.small #crew { gap: 4px; }
+.small #crew .card { padding: 4px 8px; gap: 1px 6px; }
+.small #crew .arm { position: relative; font-size: 12px; }
+.small #crew .arm::after, .small .chip button:not(.act)::after { content: ''; position: absolute; inset: -5px -6px; }
+.small .chip button { position: relative; }
+.small #windows button { padding: 4px 2px; font-size: 13px; }
+.small #guide { padding: 6px 9px; }
+.small #guide.cut { cursor: pointer; }
+.small #guide.cut:hover { background: var(--over); }
+.small #guide.cut > b::after { content: '▾'; margin-left: 5px; color: var(--soft); }
+.small #guide.whole { position: fixed; left: calc(var(--edge) + var(--column) + 8px); bottom: calc(var(--foot) + 8px); width: 340px; z-index: 5; cursor: pointer; background: rgba(15, 19, 24, 0.97); }
+.small .close { padding: 4px 9px; right: 2px; top: 2px; }
+
+.small #top { left: calc(var(--edge) + var(--column) + 8px); right: var(--edge); top: calc(var(--bar) + 6px); transform: none; }
+.small #era { flex-wrap: wrap; justify-content: center; gap: 0 12px; padding: 3px 12px; font-size: 14px; }
+.small #banner { padding: 5px 14px; font-size: 14px; white-space: normal; text-align: center; }
+.small #say div { padding: 5px 14px; font-size: 14px; white-space: normal; text-align: center; }
+/* What is open at the right keeps the messages beside it. */
+.small #hud:has(#info:not([hidden]), #menu:not([hidden])) #say { margin-right: 320px; }
+.small #hud:has(#raidResult:not([hidden])) #say { margin-right: 196px; }
+.small #eraBox, .small #hud:has(#banner:not([hidden])) #eraBox { top: calc(var(--head) + 6px); left: calc(var(--edge) + var(--column) + 8px); right: var(--edge); margin: 0 auto; transform: none; max-height: calc(100% - var(--head) - var(--strip) - 28px); overflow-y: auto; }
+.small #info { right: var(--edge); top: calc(var(--head) + 6px); width: 312px; max-height: calc(100% - var(--head) - var(--foot) - 14px); }
+.small #info button { min-width: 28px; min-height: 28px; }
+.small #info .title { cursor: pointer; }
+.small #info .title::after { content: '▴'; margin-left: 6px; color: var(--soft); font-size: 12px; }
+.small #info.folded .title::after { content: '▾'; }
+.small #info.folded { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; width: auto; max-width: 312px; padding: 4px 34px 4px 12px; }
+.small #info.folded > :not(.title, .state, .close) { display: none; }
+.small #info.folded .state button { display: none; }
+.small #info.folded.sends > p { display: block; }
+.small #info.folded .title { padding-right: 0; }
+.small #raidResult { right: var(--edge); top: calc(var(--head) + 6px); max-height: calc(100% - var(--head) - var(--foot) - 14px); overflow-y: auto; scrollbar-width: thin; }
+.small #menu { right: var(--edge); top: calc(var(--bar) + 4px); max-height: calc(100% - var(--bar) - 12px); }
+
+/* The strip: the groups over the tools, then the drive button, the fuel and the lever. */
+.small footer { left: var(--edge); right: var(--edge); bottom: var(--edge); align-items: stretch; }
+.small #hud footer { pointer-events: none; }
+.small #work { padding: 0; background: none; border: 0; pointer-events: none !important; }
+.small #work .shelf, .small #work .tabs { padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; pointer-events: auto; }
+.small #work .shelf { flex-wrap: wrap; justify-self: center; margin-left: calc(var(--column) + 8px); }
+.small #work .shelf button, .small #work .shelf button:has(em .of ~ .of ~ .of) { width: auto; min-width: 66px; padding: 5px 6px 4px; }
+.small #hud:has(#course:not([hidden])) .shelf { margin-right: 132px; }
+.small #work .tabs { flex-wrap: wrap; gap: 3px; height: var(--strip); margin-right: var(--side); align-content: space-between; }
+.small #work .tabs > button { flex: 1 1 auto; height: 37px; min-width: 40px; padding: 0 4px; gap: 4px; font-size: 13px; }
+:lang(en).small #work .tabs > button { padding: 0 3px; gap: 3px; font-size: 12.5px; }
+.small #work .split { flex-basis: 100%; width: auto; height: 0; margin: 0; }
+.small #orders { justify-content: center; margin-left: calc(var(--column) + 8px); }
+.small #hud:has(#course:not([hidden])) #orders { margin-right: 132px; }
+.small .big { font-size: 14px; padding: 9px 14px; }
+.small #replay { margin-right: var(--side); min-height: var(--strip); justify-content: center; }
+.small #showResult { bottom: calc(var(--strip) + 16px); }
+
+.small #right { right: var(--edge); bottom: var(--edge); width: calc(var(--side) - 6px); height: var(--strip); display: flex; gap: 6px; }
+.small #drive { flex: 0 0 92px; padding: 4px; align-content: center; line-height: 1.25; }
+.small #drive b { font-size: 15px; }
+.small #drive span { font-size: 12px; }
+.small #drive.urgent { padding: 4px; }
+.small #drive.urgent b { font-size: 22px; }
+.small #fuel { flex: 0 0 102px; grid-template-columns: 1fr; gap: 3px; padding: 5px 7px; align-content: space-between; line-height: 1.2; }
+.small #fuel .label { font-size: 12px; white-space: nowrap; }
+.small #fuel button { min-height: 28px; padding: 2px; }
+.small #course { position: absolute; right: 0; bottom: calc(100% + 8px); width: 124px; }
+.small #lever { flex: 1; width: auto; height: auto; margin-left: auto; padding: 4px 6px 4px 48px; gap: 2px; line-height: 1.2; }
+.small #lever .slot { left: 13px; top: 8px; bottom: 8px; width: 24px; border-radius: 7px; }
+.small #lever .handle { left: -6px; top: 3px; width: 36px; height: 21px; border-radius: 6px; }
+.small #lever .handle i { inset: 5px 7px; }
+.small #lever.down .handle { top: 41px; }
+.small #lever .lamp { position: absolute; right: 4px; top: 5px; width: 8px; height: 8px; }
+.small #lever .name { font-size: 13px; }
+.small #lever .hint, .small #lever.ready .hint, .small #lever.raise .hint { font-size: 12px; }
+
+/* Windows over the base. */
+.small #table { top: 8px; transform: translateX(-50%); max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); padding: 12px 14px; }
+.small #table.work { width: min(1240px, calc(100vw - 16px)); padding: 12px 14px; gap: 10px; }
+.small #table .title { font-size: 18px; }
+.small #table.work p { font-size: 13px; }
+.small .log { width: auto; max-width: 560px; max-height: calc(100vh - 90px); }
+.small .jobs th { font-size: 13px; }
+.small .jobs th:first-child { width: 124px; }
+.small .jobs th, .small .jobs td { padding: 4px 2px; }
+.small .jobs button { min-height: 40px; font-size: 13px; }
+.small .jobs .mark button { font-size: 22px; }
+.small .jobs .who { font-size: 15px; }
+.small .otterFace { width: 38px; height: 38px; margin-right: 6px; }
+.small .legend { gap: 16px; font-size: 14px; }
+.small .cover .panel { padding: 16px 20px; max-width: calc(100vw - 24px); max-height: calc(100vh - 16px); }
+.low .cover h1 { font-size: 26px; }
+.low .cover h2 { margin-bottom: 8px; }
+.low .cover ol { gap: 3px; margin-bottom: 8px; font-size: 14px; max-width: none; }
+.low .cover p { margin-bottom: 10px; }
+.low .cover .row { margin-top: 10px; }
+.low .starts button { padding: 8px 10px; }
+.low .facts { margin: 4px 0 8px; }
+.low .facts div { padding: 5px 10px; }
+.low .facts b { font-size: 20px; }
+.low #result th, .low #result td { padding: 3px 12px; }
+.low #result .starts { margin-top: 10px; }
+.small #measure > div { padding: 14px 16px; }
+.small #measure > div:has(> p:only-child) { margin-bottom: calc(var(--strip) + 16px); }
+.small #measure th, .small #measure td { padding: 6px 8px; }
+.low #menu { gap: 5px; padding: 8px 12px; }
+.low #menu hr { margin: 0; }
+.low #menu button { padding: 3px 11px; min-height: 28px; }
+/* The ways on stay in sight under a long list of raids. */
+.low #result .row { position: sticky; bottom: -16px; margin: 0 -20px -16px; padding: 10px 20px 16px; background: #0f1318; }

@@ -32,6 +32,8 @@ const ZOOM = 1.2;
 const SPEEDS = [1, 3, 6, 12];
 /** Seconds between two looks of the panels at the state. */
 const PANELS = 0.08;
+/** What happens all the time in a fight: the panels do not have to follow it at once. */
+const STEADY: ReadonlySet<string> = new Set(['shot', 'shell.fired', 'shell.landed', 'flame', 'wall.struck', 'monster.died', 'turrets.power', 'otter.notice']);
 /** A frame whose ticks take longer than this, three times in a row, costs one step of speed (docs/design/raids-screen.md, 1.7.5) [for testing]. */
 const SLOW_FRAME = { ms: 8, frames: 3 };
 
@@ -753,7 +755,10 @@ function frame(now: number): void {
   last = now;
   const began = performance.now();
   step(real, now);
-  measure.frame(now, before, performance.now() - began);
+  const script = performance.now() - began;
+  // The speed measurement compares pictures of one size.
+  if (measure.on) measure.frame(now, before, script);
+  else painter.paced?.((now - before) / 1000, script / 1000);
   requestAnimationFrame(frame);
 }
 
@@ -761,6 +766,7 @@ function frame(now: number): void {
 function step(real: number, now: number, blind = false): void {
   fit();
   hud.fit();
+  show.cover(hud.covered, session);
   const before = performance.now();
   const events = started ? session.frame(real) : [];
   if (!measure.on) guard(performance.now() - before);
@@ -793,7 +799,7 @@ function step(real: number, now: number, blind = false): void {
     hud.single(overlay.arrowBelowText);
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };
   }
-  if (now - looked >= 1000 * PANELS || events.length > 0) {
+  if (now - looked >= 1000 * PANELS || events.some((e) => !STEADY.has(e.type))) {
     looked = now;
     hud.update(session, mouse);
   }

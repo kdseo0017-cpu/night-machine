@@ -97,7 +97,7 @@ export type GameCommand =
    * Demolish what is on top of the tile (turret, furniture, then inner wall or door), or clear its wreck.
    * Rejects: empty, demolishOrdered, jobHere (another job), notBuildable, outerWall.
    */
-  | { type: 'demolish.order'; tile: TileIndex }
+  | { type: 'demolish.order'; tile: TileIndex; more?: boolean }
   /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, repairOrdered, jobHere (another job). */
   | { type: 'repair.order'; tile: TileIndex }
   /** Are wrecks raised again without an order? Off also calls off those nobody has begun with. Rejects: unchanged. */
@@ -148,6 +148,8 @@ export type GameCommand =
   | { type: 'crop.power'; tiles: TileIndex[]; on: boolean }
   /** Join a module whose top-left tile this is. Rejects: tier, notAnchored, noJoint, overlap, rock, occupied (one is being joined). */
   | { type: 'module.place'; tile: TileIndex }
+  /** Raise the generator to its next tier: a plan that otters carry the goods for and work on. Rejects: topTier, upgradeOrdered, needsResearch. */
+  | { type: 'generator.upgrade' }
   /** Let a rack, and every rack touching it, take an item or not. Rejects: noRack, unknownItem. */
   | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean }
   /** Fill the generator's store now, before any other work, or stop doing so. Rejects: unchanged, storeFull. */
@@ -230,6 +232,8 @@ export type GameEventBody =
   | { type: 'crop.done'; tile: TileIndex; def: string; harvested: boolean }
   /** A module was joined; hours of running on the fuel in the generator before and after. */
   | { type: 'module.joined'; before: number; after: number }
+  /** The generator is at this tier from now on. */
+  | { type: 'generator.upgraded'; tier: number }
   /** Walls and doors have closed it. */
   | { type: 'module.closed'; index: number }
   | { type: 'otter.geared'; otter: number; outfit: 'work' | 'gear' }

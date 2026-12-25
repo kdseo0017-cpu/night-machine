@@ -204,7 +204,7 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
   { id: 'defence', things: ['wall', 'door', 'turret', 'mortar', 'flame', 'firingStep', 'gearRack'] },
   { id: 'living', things: ['bed', 'stove', 'mushroom', 'potato', 'freezerRack', 'pebbleBoard'] },
-  { id: 'work', things: ['smelter', 'workbench', 'researchBench', 'refinery', 'fuelTank', 'materialRack'] },
+  { id: 'work', things: ['smelter', 'workbench', 'researchBench', 'refinery', 'rig', 'fuelTank', 'materialRack'] },
   { id: 'module', things: ['module'] },
 ];
 

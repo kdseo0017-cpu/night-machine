@@ -19,12 +19,14 @@ import { Deck, HEAD, HEADLAMPS, leading, TAIL, type Headlamp } from './deck';
 import { GROUND_Y, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
 import { LookFx } from './fx';
+import { PixelBudget } from './gl/budget';
 import { CardClock } from './gl/clock';
 import { makeLean } from './gl/lean';
 import { MAX_HULL, shared, style } from './gl/lit';
 import { dropMaterials, materials } from './gl/materials';
 import { Post } from './gl/post';
 import { makeRelief } from './gl/relief';
+import { Uploads } from './gl/uploads';
 import { Gaze, type Pace } from './gaze';
 import { Ground } from './ground';
 import { hullOf, leaves, makeHull, rectsOf, type Hull } from './hull';
@@ -76,6 +78,8 @@ export class LookPainter implements Painter {
   private readonly flow = new Flow();
   private readonly card: CardClock;
   private readonly relief: THREE.WebGLRenderTarget;
+  private readonly uploads = new Uploads(shared);
+  private readonly budget: PixelBudget | null;
   private readonly rock: THREE.WebGLRenderTarget | null = null;
   private calm = false;
   private board: Board | null = null;
@@ -108,10 +112,12 @@ export class LookPainter implements Painter {
       if (!this.gone) lost();
     });
     const lean = (style.lean = quality === 'light');
+    // Asking after every shader whether it is well makes a slow computer wait; the tests ask with the other pictures.
+    renderer.debug.checkShaderErrors = !lean;
     const { scene } = this;
     this.camera.up.set(0, 0, -1);
     const mats = materials();
-    this.ground = new Ground(scene, mats.ground);
+    this.ground = new Ground(scene, mats.ground, lean);
     this.deck = new Deck(scene);
     this.pods = new Pods(scene);
     this.ruts = new Ruts(scene);
@@ -121,12 +127,12 @@ export class LookPainter implements Painter {
     this.signs = new GroundSigns(scene);
     this.fx = new LookFx(scene, renderer, quality, (x, y) => (this.board ? this.world.floorAt(this.board, x, y, 0) : 0), () => show.now);
     this.cues = this.fx.cues;
+    this.budget = lean ? new PixelBudget() : null;
     this.post = new Post(renderer, scene, this.camera, quality === 'high' ? 10 : 6, lean);
     if (lean) {
       const { relief, rock } = makeLean(renderer, 512);
       this.relief = relief;
       shared.uRock.value = (this.rock = rock).texture;
-      this.ground.behind();
       this.ruts.behind();
       this.deck.floorOrder = 1;
     } else this.relief = makeRelief(renderer, quality === 'high' ? 1024 : 512);
@@ -148,7 +154,18 @@ export class LookPainter implements Painter {
     this.size = { w: width, h: height };
     this.markCanvas.width = width;
     this.markCanvas.height = height;
-    const k = Math.min(1, Math.sqrt(PIXELS[this.quality] / Math.max(1, width * height)));
+    this.pixels();
+  }
+
+  paced(seconds: number, script: number): void {
+    if (this.budget?.frame(seconds, script)) this.pixels();
+  }
+
+  /** Gives the 3D picture its size; the page stretches it over the window. */
+  private pixels(): void {
+    const { w: width, h: height } = this.size;
+    const most = PIXELS[this.quality] * (this.budget?.share ?? 1);
+    const k = Math.min(1, Math.sqrt(most / Math.max(1, width * height)));
     const w = Math.max(16, Math.round(width * k));
     const h = Math.max(16, Math.round(height * k));
     this.renderer.setSize(w, h, false);
@@ -222,7 +239,7 @@ export class LookPainter implements Painter {
     const { combat } = show.scene;
     const { share: home, cooled } = homePower(board);
     this.home += (home - this.home) * Math.min(1, real * 3);
-    const heart = lerp(HEART.glowRun, HEART.glowCombat, combat) * heartShare(deck.size).light;
+    const heart = lerp(HEART.glowRun, HEART.glowCombat, combat) * heartShare(deck.size).light * show.surge;
     rig.apply(tier, look, half, this.zones, combat > 0.5 ? 1 : this.home, heart, now);
     rig.strips.forEach((c, i) => (base.chan[i] as THREE.Vector3).set(c.r, c.g, c.b));
     // Only the lenses that look ahead burn.
@@ -266,8 +283,10 @@ export class LookPainter implements Painter {
     this.renderer.info.reset();
     this.card.before();
     this.post.shimmer.set(this.fx.flames.heat, now % 1000);
+    this.uploads.look();
     this.post.render(tier, this.fx.clouds(), this.flow.share(session.speed, session.paused, real, this.calm));
     this.card.after();
+    this.uploads.teach(this.renderer);
     this.frame.calls = this.renderer.info.render.calls;
     this.frame.triangles = this.renderer.info.render.triangles;
     this.prepare();

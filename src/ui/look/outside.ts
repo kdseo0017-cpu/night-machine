@@ -18,8 +18,8 @@ export interface RigAt {
   out: number;
   /** How far it is let down, 0-1. */
   down: number;
-  /** How much it has pumped, in seconds of slow pumping: on bare ground it grows by 1 a second, on shale by 3. */
-  pumped: number;
+  /** How far its beam has gone, in strokes. */
+  strokes: number;
   works: boolean;
   off: boolean;
 }
@@ -31,7 +31,7 @@ export interface GroundTile {
   y: number;
   column: number;
   row: number;
-  /** What is left of it, 0-1. */
+  /** What is left of it, 0-1. A field of shale that is empty still shows where it was. */
   left: number;
   joins: Joins;
   /** The player wants it dug. */
@@ -156,7 +156,7 @@ export class Outside {
     this.rigs.push(at);
     const s = rest(this.state);
     s.lowered = at.down;
-    s.pumped = at.pumped;
+    s.pumped = at.strokes;
     s.works = at.works;
     s.off = at.off;
     this.stamper.put(rig, ONE, at.x, 0, at.y, at.out, s, now);
@@ -164,7 +164,7 @@ export class Outside {
 
   /** One tile of rock, ore or shale. `level` = where the ground lies; `ahead` = how far it still is from its tile, between two of them. */
   ground(tile: GroundTile, level: number, ahead = { x: 0, y: 0 }): void {
-    if (tile.left <= 0) return;
+    if (tile.left <= 0 && tile.def !== 'field') return;
     const s = rest(this.state);
     s.seed = hash2(tile.column, tile.row, 83);
     s.amount = tile.left;

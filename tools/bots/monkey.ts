@@ -47,6 +47,7 @@ export const PRESSED = [
   'crop.limit',
   'crop.power',
   'module.place',
+  'generator.upgrade',
   'debug.raid',
   'debug.goods',
   'debug.wreck',
@@ -74,11 +75,25 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
     ];
   }
   if (tick < 200) return [];
-  // Another module as soon as there is a place for it, and steel for it now and then.
   if (tick === 200) return [{ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'debug.goods', item: 'stone', amount: 75 }];
-  if (b.joined.length === config.battle.start.modules.length && !b.jobs.some((j) => j.layer === 'deck') && b.travel.phase === 'anchored' && rng.chance(0.02)) {
+  // The generator is raised early on, and what it takes falls from the sky; then as many modules as it carries, and a rig on each.
+  const fitting = b.jobs.find((j) => j.kind === 'upgrade');
+  if (fitting) {
+    const lacks = Object.keys(fitting.cost).find((item) => total(b, item) < (fitting.cost[item] ?? 0) - (fitting.got[item] ?? 0));
+    if (lacks && rng.chance(0.01)) out.push({ type: 'debug.goods', item: lacks, amount: 30 });
+  } else if (b.tier < config.battle.growth.tiers.length && rng.chance(0.01)) out.push({ type: 'generator.upgrade' });
+  if (rng.chance(0.004)) {
+    const parts = [b.deck, ...b.joined];
+    const m = rng.pick(parts);
+    const [along, last] = [rng.int(0, b.deck.size - 1), b.deck.size - 1];
+    const [x, y] = rng.pick([[along, 0], [along, last], [0, along], [last, along]] as const);
+    out.push({ type: 'build.place', def: 'rig', tile: (m.y + y) * width + m.x + x, turned: false });
+  }
+  // Another module as soon as there is a place for it, and steel for it now and then.
+  if (1 + b.joined.length < (config.battle.growth.tiers[b.tier - 1]?.modules ?? 1) && !b.jobs.some((j) => j.layer === 'deck') && b.travel.phase === 'anchored' && rng.chance(0.02)) {
     const [dx, dy] = rng.pick([[0, -1], [1, 0], [0, 1], [-1, 0]] as const);
-    out.push({ type: 'module.place', tile: (b.deck.y + dy * b.deck.size + rng.int(-3, 3) * dx * dx) * width + b.deck.x + dx * b.deck.size + rng.int(-3, 3) * dy * dy });
+    const from = rng.pick([b.deck, ...b.joined]);
+    out.push({ type: 'module.place', tile: (from.y + dy * b.deck.size + rng.int(-3, 3) * dx * dx) * width + from.x + dx * b.deck.size + rng.int(-3, 3) * dy * dy });
   }
   // It comes with its walls: their stone falls from the sky, a load at a time.
   const deck = b.jobs.find((j) => j.layer === 'deck');

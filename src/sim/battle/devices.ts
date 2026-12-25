@@ -15,8 +15,9 @@ import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor } from './placement';
 import { isOpen, projectNow, study } from './research';
-import { onField } from './rig';
+import { groundBefore, overField } from './rig';
 import { practise } from './skills';
+import { fieldKey } from './terrain';
 import { outputOf } from './tier';
 import type { DeckObject, Otter } from './types';
 import { canGoOut, onTheRoad, placeTiles, sidesOf } from './ways';
@@ -340,7 +341,7 @@ export function runDevices(g: Battle): void {
     }
     choose(g, o);
     const skill = device.column === '' ? '' : cfg.skills.columns[device.column];
-    const speed = (worker ? workSpeed(g, worker, skill) : 1) * roomFactor(g, o) * groundFactor(g, device) * (device.draw > 0 ? (power?.share ?? 1) : 1);
+    const speed = (worker ? workSpeed(g, worker, skill) : 1) * roomFactor(g, o) * groundFactor(g, device, o) * (device.draw > 0 ? (power?.share ?? 1) : 1);
     if (worker && speed > 0) practise(g, worker, skill);
     if (device.researches) {
       study(g, Math.round(1000 * speed));
@@ -353,9 +354,9 @@ export function runDevices(g: Battle): void {
   }
 }
 
-/** A field of shale under the hull makes the rig faster. */
-function groundFactor(g: Board, device: DeviceDef): number {
-  return device.fieldPace !== 1 && onField(g) ? device.fieldPace : 1;
+/** A field of shale under it makes a rig faster. Without one in particular the ground makes no difference. */
+function groundFactor(g: Board, device: DeviceDef, o?: DeckObject): number {
+  return o && device.fieldPace !== 1 && overField(g, o) ? device.fieldPace : 1;
 }
 
 /** Work in a room made for it is faster. */
@@ -375,6 +376,11 @@ function finishPiece(g: Battle, o: DeckObject, device: DeviceDef, worker: Otter 
   change(b.made, o.makes, 1);
   // What the rig pumps comes out of the ground.
   if (device.runs === 'anchored') change(b.dug, o.makes, 1);
+  // A field runs dry as it is pumped [director].
+  if (device.fieldPace !== 1 && overField(g, o)) {
+    const { x, y } = groundBefore(g, o);
+    change(b.land.pumped, fieldKey(g.cfg, x, y), 1);
+  }
   g.ctx.emit({ type: 'device.made', object: o.id, item: o.makes });
   if (device.dishes && worker) {
     // The dish falls at the cook's feet, and the cook chooses again.
@@ -386,11 +392,11 @@ function finishPiece(g: Battle, o: DeckObject, device: DeviceDef, worker: Otter 
   } else change(o.holds, o.makes, 1);
 }
 
-/** Pieces a device makes in a game hour where the machine stands now, at full power. */
-export function paceHere(g: Board, device: DeviceDef, makes: string): number {
+/** Pieces a device makes in a game hour at full power, this very one where the machine stands now. */
+export function paceHere(g: Board, device: DeviceDef, makes: string, o?: DeckObject): number {
   const recipe = device.recipes?.[makes];
-  if (recipe) return (g.cfg.time.hourSeconds / recipe.seconds) * groundFactor(g, device);
-  return device.perHour * (device.pace[makes] ?? 1) * groundFactor(g, device);
+  if (recipe) return (g.cfg.time.hourSeconds / recipe.seconds) * groundFactor(g, device, o);
+  return device.perHour * (device.pace[makes] ?? 1) * groundFactor(g, device, o);
 }
 
 /** Ticks one piece takes at full power and speed 1. */

@@ -60,6 +60,35 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
   `outOfBounds`). A command that is not an object, or whose `type` is not a known command, is rejected as
   `unknown command`. Extra fields are ignored.
 
+## Build 3, stage 2: a growing base (2026-12-25)
+
+Built from the order for build 3, stage 2, and the director's decisions up to addendum 33: the generator's second tier, modules three and four, a rig for each module, fields that run dry, the research room, and what taking walls down gives back.
+
+### Claude's choices (built this way, not approved yet, all [Claude, for testing])
+
+- **B3-G1 Time to build a rig**: 30 s of work, as long as other large machines take, done from inside behind the hull. Nobody has to go out.
+- **B3-G2 A rig is built only while the machine is anchored**, for it stands on the ground. Work on it rests while driving; goods and progress stay in it.
+- **B3-G3 A rig when none stands** costs 60 steel and 80 stone, no components. It cannot happen before things break (build 4).
+- **B3-G4 Taking a rig down** gives half back, like any machine. The last one stays.
+- **B3-G5 A rig cannot be moved.** So the choice of its side stays a choice. To be asked after play.
+- **B3-G6 The tile that decides about a field** is the one the rig hangs over, because that is where the pump stands.
+- **B3-G7 A dry field** is the brown of the ground with a last tenth of its black, so that one recognises where one has been. It pales evenly, without steps.
+- **B3-G8 No notice when a field is dry**: the ground is pale and the pump nods slowly.
+- **B3-G9 The wreck of a wall or door** gives no stone, for the standing one gives none either; of its steel a quarter, rounded down. A door put into a standing wall gives that wall's steel back and no stone.
+- **B3-G10 The upgrade is a plan like any other**: steel is carried first, then components; it stands behind repairs like every new building, and is undone and called off like one.
+- **B3-G11 The generator's store** stays at 300 at tier 2. With four modules a sleeper is then woken in the dark to refill it, as the design intends.
+- **B3-G12 The generator's window** shows one button and beside it the goods it takes, whose signs tell about them as everywhere (addendum 34); nothing about output, modules or larger raids (addendum 12 is newer than the design here). While the project is not found out the button waits and the project is named under it.
+- **B3-G13 Taking walls down by dragging**: with the tool in hand a drag that begins on a wall takes down every wall it crosses, and nothing else (no doors, no furniture, no wrecks). One undo takes the whole stroke back.
+- **B3-G14 The research room** is called `research` in the config and stands between the bedroom and the kitchen. Its name on the screen is "Research room" / "연구실".
+- **B3-G15 The pump nods more slowly on plain ground** (a stroke in seven seconds, before in four), because over a field it is now six times as fast and would look hectic; there it nods about once a second.
+- **B3-G16 At the last tier with all modules** the build button says that the machine cannot grow any further, no longer that the generator has to be upgraded.
+- **B3-G17 Where a rig can hang** is marked on the ground before the hull while one is in hand. A click on the ground there or on the wall behind it is the same.
+- **B3-G18 A module joined over a rig** pushes it straight out to the far side of the new module, as before. When that place is a corner, a door or taken, it goes to the nearest free place of the new module, on the side it had if two are as near. A second rig pushed out by the same module goes to the nearest module without one. A plan for a rig that loses its place is called off and its goods are put down; an order to take a rig down goes along with it.
+- **B3-G19 Ground that modules close in** (four around a hole, like a pinwheel or a C) belongs to nobody: monsters do not aim for it, no rig hangs into it, nobody is sent there or digs there, and the last module waits until nobody stands there. Goods left on it are found again once the machine has moved on.
+- **B3-G21 A rig pushed out onto a new module** may be out of the otters' reach until the player opens a wall between the two, so an order to take it down can wait. It pumps all the same.
+- **B3-G22 A door may not go into the wall behind a rig**, and a rig comes down only while the machine is anchored and no raid is on, as it is built.
+- **B3-G20 Nobody has chosen the look of tier 2.** Until then the generator looks as it does at tier 1.
+
 ## Build 3, stage 1: materials and research (2026-12-24)
 
 Built from the order for build 3, stage 1, and the director's decisions up to addendum 27. The numbers of the three
@@ -171,7 +200,6 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 ### In the design, not in stage 1
 
 - **The switch for automatic refilling** (`power-research-craft-skills.md`, 4-5). Without it the generator is filled before the refinery gets anything: in the independent review a nearly empty generator took 223 of 240 shale first. Nothing is lost by it, but whoever wants to refine first cannot hold the shale back.
-- The research room, a quarter faster (8-14).
 - The two slots of the workbench, and orders for single pieces.
 - Polymer; the recipes are a list in the config, so it is one line when something uses it.
 - The five projects without a result yet are in the data and not offered.
@@ -589,6 +617,20 @@ Third pass (2026-12-22):
 - Working out every turret's target each tick costs little: 62 monsters against 8 turrets and a mortar take 0.08 ms a tick instead of 0.03, 22 turrets and 10 mortars 0.28 instead of 0.04. A tick is 33 ms long.
 - Extra firing steps do not pay for the bots: the stepper wins less often than the saver. They fill three corners and two sides with steps before they save for the mortar, and never send an otter by hand.
 
+## Small windows (2026-12-25)
+
+The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.
+
+### Claude's choices (built this way, not approved yet)
+
+- **SW-R1 The bar** takes two rows in a narrow window: time, signal, power and the speed buttons above, stocks and food below. In any window, when large numbers would push the buttons at its end out, names give way step by step; the mouse still says them.
+- **SW-R2 One strip at the bottom:** groups over tools, then the drive button, the fuel and a smaller lever. Cards, orders and the arrows for driving stand above it.
+- **SW-R3 In a low window** the cards step aside while one of their things is in hand; the tool put away, or a click on the group, brings them back.
+- **SW-R4 The first list** shows as many lines as the column has room for; a click opens it whole beside the column.
+- **SW-R5 The panel of a thing** folds up to its title by a click on it. For an otter that can be sent somewhere it starts folded, for the next click belongs to the base.
+- **SW-R6 The view** is centred in the part that the panels leave free, and again when the window changes, unless the player has moved it.
+- `tools/fit-check.mjs` looks at every panel in nine window sizes and both languages.
+
 ## The look in the game (2026-12-22)
 
 The look of round 7 is approved (`docs/DECISIONS.md`); these are the places where the real game needed something the round did not show.
@@ -668,6 +710,9 @@ Shapes and signs:
 
 Speed:
 
-- **LK-R13 Pixels.** The 3D picture has at most 2.1 million pixels in high quality and 1.1 million in low, and is stretched to the window beyond that. Panels and text stay sharp.
+- **LK-R13 Pixels.** The 3D picture has at most 2.1 million pixels in high quality, 1.1 million in low and 0.65 million in light, and is stretched to the window beyond that. Panels and text stay sharp.
+- **LK-R66 The light picture** (director, 2026-12-25: the visuals may be cut, the way it plays may not) is the same picture with less work for every point of it. Gone are: the shadows of searchlights and blasts, the shimmer of hot air, two thirds of the motes. Simpler are: the gloss of metal, the contact shadow, the edges of fire and smoke. The sun's shadow is drawn with every second picture. Everything that tells the player something stays.
+- **LK-R67 Its size follows the computer.** When fewer than 45 pictures a second come for a second and a half, the 3D picture loses a fifth of its points, three times at most, down to half; it grows back after 20 good seconds, and later each time that was too much. Panels, marks and text keep their size. If the script is what takes the time, nothing changes. *[Claude, for testing]*
+- **LK-R68 A page for weak computers** (`node tools/build.mjs light`) starts in the light picture whatever another page has stored, and keeps its own choice of picture.
 - **LK-R20 A lost graphics card.** After the second loss within five minutes the plain drawing takes over and says so. The player's choice in the options stays; one click there, or the next start, brings the full picture back.
-- **LK-R14 Measure speed** plays ten seconds five times: the plain drawing, low, high, high from far away (60 monsters each), and high with 200.
+- **LK-R14 Measure speed** plays ten seconds six times: light, the plain drawing, low, high, high from far away (60 monsters each), and high with 200.

@@ -73,6 +73,30 @@ export function inField(f: Field, x: number, y: number): boolean {
   return dx * dx * dx * dx + dy * dy * dy * dy <= 1;
 }
 
+/** The key under which the state keeps what was pumped out of the field in a square of ground: `sx,sy`. */
+export function fieldKey(cfg: BattleConfig, x: number, y: number): string {
+  const { square } = cfg.land.fields;
+  return `${Math.floor(x / square)},${Math.floor(y / square)}`;
+}
+
+/** Pieces of shale still in the field in a square of ground, whether there is one or not. */
+export function leftInField(cfg: BattleConfig, b: BattleState, key: string): number {
+  return cfg.growth.fieldHolds - (b.land.pumped[key] ?? 0);
+}
+
+/** The same as a share of the whole, 0-1, for a tile of the ground. */
+export function fieldShare(cfg: BattleConfig, b: BattleState, x: number, y: number): number {
+  return Math.max(0, leftInField(cfg, b, fieldKey(cfg, x, y))) / cfg.growth.fieldHolds;
+}
+
+/** Does a tile of the ground lie on a field that still gives something? */
+export function richAt(cfg: BattleConfig, seed: number, b: BattleState, x: number, y: number): boolean {
+  if (leftInField(cfg, b, fieldKey(cfg, x, y)) <= 0) return false;
+  const { square } = cfg.land.fields;
+  const f = fieldOfSquare(cfg, seed, Math.floor(x / square), Math.floor(y / square));
+  return f !== null && inField(f, x, y);
+}
+
 /** A part of the map, from its first tile to the one after its last. */
 export interface Part {
   x0: number;

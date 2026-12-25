@@ -192,8 +192,8 @@ export interface Ghost {
   age: number;
 }
 export const GHOST_SECONDS = 3;
-/** Strokes of the rig's beam in a second of slow pumping. [Claude, for testing] */
-export const STROKES = 0.45;
+/** Strokes of a rig's beam in a second of slow pumping; over a field it is as many times faster as it brings up more. [Claude, for testing] */
+export const STROKES = 0.15;
 
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
 export type Play = (sound: SoundName, at?: Spot, power?: number, seconds?: number) => void;
@@ -201,9 +201,40 @@ export type Play = (sound: SoundName, at?: Spot, power?: number, seconds?: numbe
 /** Pixels that the panels take at the left and, with one open, at the right. */
 const LEFT_PANELS = 220;
 const RIGHT_PANELS = 328;
+/** Tiles that stay free around the machine in a small window, both sides together: what hangs on the hull has room there. */
+const AROUND = 2;
+
+/** What the panels take at each edge of a small window, in pixels of the page. */
+export interface Edges {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/**
+ * The generator starts on a new tier: its light sinks for a second, comes up stronger than before and settles. One
+ * fall and one rise, so it is a single flash however large it is on the screen. [Claude, for testing]
+ */
+const SURGE = { sink: 0.35, low: 0.2, wait: 1, rise: 0.6, high: 1.45, settle: 2.5 };
+export function surge(t: number): number {
+  const { sink, low, wait, rise, high, settle } = SURGE;
+  const ease = (from: number, to: number, k: number): number => from + (to - from) * k * k * (3 - 2 * k);
+  if (t < sink) return ease(1, low, t / sink);
+  if (t < wait) return low;
+  if (t < wait + rise) return ease(low, high, (t - wait) / rise);
+  if (t < wait + rise + settle) return ease(high, 1, (t - wait - rise) / settle);
+  return 1;
+}
 
 export class Show {
   readonly camera = new Camera();
+  /** What the panels cover in a small window; null = a window with the usual room for them. */
+  covered: Edges | null = null;
+  private coverKey = '';
+  /** Where the view was put when it was last centred, and the zoom before that. */
+  private home: { x: number; y: number; view: number } | null = null;
+  private before = 0;
   readonly scene = new LeverScene();
   /** Seconds of the picture's own time. */
   now = 0;
@@ -231,8 +262,17 @@ export class Show {
   dt = 0;
   /** The share of their power the machines get; it follows slowly. */
   private homeShare = 1;
-  /** How far the beam of the rig has gone, in strokes: on bare ground `STROKES` a second. */
-  strokes = 0;
+  /** How far the beam of each rig has gone, in strokes, by its id: on bare ground `STROKES` a second. */
+  private readonly beams = new Map<number, number>();
+  strokes(id: number): number {
+    return this.beams.get(id) ?? 0;
+  }
+  /** Seconds since the generator was raised a tier. */
+  private raised = Infinity;
+  /** How hard the generator burns while it starts on its new tier, 1 at any other time. */
+  get surge(): number {
+    return surge(this.raised);
+  }
   /** Ids of the devices that work right now. */
   working = new Set<number>();
   /** How far the racks stand open, and which one the player has clicked. */
@@ -260,6 +300,7 @@ export class Show {
     this.wallHits.clear();
     this.lids.settle();
     this.levels.clear();
+    this.raised = Infinity;
     this.shells = [];
     this.bullets = [];
     this.ghosts = [];
@@ -274,14 +315,50 @@ export class Show {
   /** Shows the whole machine between the panels: a tall or a long one from further away. */
   centre(session: Session): void {
     const { b, d } = session.board();
-    const { camera } = this;
+    const { camera, covered } = this;
     const { width, height, dots } = camera;
-    // In a very narrow window the panels lie over the machine rather than that it shrinks to a dot.
-    const free = Math.max(width * 0.4, width - (LEFT_PANELS + RIGHT_PANELS) * dots);
-    camera.view = Math.max(camera.view, 20 + d.box.h - b.deck.size, (height * d.box.w) / free);
-    camera.x = d.box.x + d.box.w / 2 + ((RIGHT_PANELS - LEFT_PANELS) * dots) / 2 / camera.scale;
-    // A little above the middle, clear of the panel below.
-    camera.y = d.box.y + d.box.h / 2 + 0.25;
+    const { map } = session.world.state;
+    this.before = camera.view;
+    const least = 20 + d.box.h - b.deck.size;
+    if (covered) {
+      const { left, right, top, bottom } = covered;
+      const wide = Math.max(width * 0.4, width - (left + right) * dots);
+      const high = Math.max(height * 0.3, height - (top + bottom) * dots);
+      camera.view = Math.max(camera.view, least, (height * (d.box.w + AROUND)) / wide, (height * (d.box.h + AROUND) * camera.flat) / high);
+      camera.x = d.box.x + d.box.w / 2 + ((right - left) * dots) / 2 / camera.scale;
+      camera.y = d.box.y + d.box.h / 2 + ((bottom - top) * dots) / 2 / camera.scale / camera.flat;
+    } else {
+      // In a very narrow window the panels lie over the machine rather than that it shrinks to a dot.
+      const free = Math.max(width * 0.4, width - (LEFT_PANELS + RIGHT_PANELS) * dots);
+      camera.view = Math.max(camera.view, least, (height * d.box.w) / free);
+      camera.x = d.box.x + d.box.w / 2 + ((RIGHT_PANELS - LEFT_PANELS) * dots) / 2 / camera.scale;
+      // A little above the middle, clear of the panel below.
+      camera.y = d.box.y + d.box.h / 2 + 0.25;
+    }
+    camera.keepOn(map.width, map.height);
+    this.home = { x: camera.x, y: camera.y, view: camera.view };
+  }
+
+  /**
+   * The window or what the panels take of it has changed. A view that the player has not touched since it was centred is
+   * centred again; any other keeps its place in the middle of the free part.
+   */
+  cover(edges: Edges | null, session: Session): void {
+    const { camera, home } = this;
+    const key = `${camera.width} ${camera.height} ${camera.flat} ${JSON.stringify(edges)}`;
+    if (key === this.coverKey) return;
+    const first = this.coverKey === '';
+    this.coverKey = key;
+    const was = this.covered;
+    this.covered = edges;
+    if (first || (home && home.x === camera.x && home.y === camera.y && home.view === camera.view)) {
+      camera.view = this.before;
+      this.centre(session);
+      return;
+    }
+    const aside = (e: Edges | null): number => (e ? e.right - e.left : RIGHT_PANELS - LEFT_PANELS);
+    camera.x += ((aside(edges) - aside(was)) * camera.dots) / 2 / camera.scale;
+    camera.y += (((edges ? edges.bottom - edges.top : 0) - (was ? was.bottom - was.top : 0)) * camera.dots) / 2 / camera.scale / camera.flat;
   }
 
   /** How bright the room lights are: they draw nothing, but they show how short home power is (docs/design/power-research-craft-skills.md, 2.10). */
@@ -459,7 +536,13 @@ export class Show {
           this.cues?.dugOut(middle(e.tile), e.item);
           this.play('collapse', middle(e.tile));
           break;
+        case 'generator.upgraded':
+          this.raised = 0;
+          this.play('raised', this.scene.heart);
+          break;
         case 'job.done':
+          // The generator has its own moment.
+          if (e.kind === 'upgrade') break;
           this.cues?.built(middle(e.tile));
           this.play('built', middle(e.tile));
           break;
@@ -472,7 +555,7 @@ export class Show {
         case 'device.made': {
           const o = b.objects.find((x) => x.id === e.object);
           const device = o && objectDef(cfg, o).device;
-          if (!o || !device?.crewed || session.speed > 3 || paceHere(board, device, o.makes) > STREAM) break;
+          if (!o || !device?.crewed || session.speed > 3 || paceHere(board, device, o.makes, o) > STREAM) break;
           const at = middle(o.tile);
           if (lookOf(o.def).sheds) this.cues?.made(at);
           this.play('work', at);
@@ -584,6 +667,7 @@ export class Show {
     const still = session.paused;
     const dt = still ? 0 : real * session.speed;
     this.now += still ? 0 : real;
+    this.raised += still ? 0 : real;
     this.grid = { width: d.width, height: d.height, blocks: d.sight };
     this.dt = dt;
     const { x, y, gone } = session.ground;
@@ -762,7 +846,7 @@ export class Show {
   private nod(board: Board, real: number): void {
     for (const o of board.b.objects) {
       const { onHull, device } = objectDef(board.cfg, o);
-      if (onHull && device && this.working.has(o.id)) this.strokes += (real * STROKES * paceHere(board, device, o.makes) * this.homeShare) / device.perHour;
+      if (onHull && device && this.working.has(o.id)) this.beams.set(o.id, this.strokes(o.id) + (real * STROKES * paceHere(board, device, o.makes, o) * this.homeShare) / device.perHour);
     }
   }
 

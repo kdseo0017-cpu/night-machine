@@ -65,7 +65,7 @@ export interface KitState {
   /** Crops: how far they have grown, below 0 = not sown yet, and how far they have died, 0-1. */
   grow: number;
   wither: number;
-  /** The rig: how far it is let down, 0-1, and how much it has pumped: that grows by its pace each second and never jumps. */
+  /** The rig: how far it is let down, 0-1, and how far its beam has gone, in strokes: that grows by its pace each second and never jumps. */
   lowered: number;
   pumped: number;
   /** Rocks, veins, shale: how much is left, 0-1. */
@@ -177,6 +177,8 @@ export interface KitThing extends Kit {
   readonly edge?: boolean;
   /** What its paints of roughness 1 are (gl/rock.ts). */
   readonly rock?: 'rock' | 'soil';
+  /** It hangs on the hull and looks out from its origin: how far it reaches, in tiles. */
+  readonly reaches?: number;
   /** Puts the state into the model's words. Where it stands and which way it faces is already in them. */
   say(state: KitState, words: Words, options: KitOptions): void;
   /** Once, when the model has been built. */
