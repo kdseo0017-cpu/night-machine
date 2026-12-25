@@ -301,8 +301,8 @@ const LEAVE = 20;
 const STONE = 40;
 /** Ore aboard that is enough while there is not shale enough; */
 const MUCH_ORE = 60;
-/** and with that aboard: what one smelter gets through in a dark era. */
-const DARK_ORE = 240;
+/** and with that aboard: what one smelter gets through in a day of the dark. */
+const DARK_ORE = 120;
 /** Hours for which it leaves a place alone where the game refused what it ordered. */
 const REFUSED = 12;
 /** Room in the tanks below which it builds another. */
@@ -472,7 +472,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     const lacks = b.jobs.reduce((n, j) => n + (j.cost.stone ?? 0), 0) - total(b, 'stone');
     if (lacks > -STONE) stony = true;
     else if (lacks <= -2 * STONE) stony = false;
-    const dig = plan.buys.length === 0 ? (total(b, 'ore') <= total(b, 'stone') ? 'ore' : 'stone') : stony ? 'stone' : total(b, 'ore') < (lacking > 0 ? MUCH_ORE : DARK_ORE) ? 'ore' : '';
+    const dig = plan.buys.length === 0 ? (total(b, 'ore') <= total(b, 'stone') ? 'ore' : 'stone') : stony ? 'stone' : total(b, 'ore') < (lacking > 0 ? MUCH_ORE : DARK_ORE * battle.era.darkDays) ? 'ore' : '';
     if (drive === 'anchored' && !b.travel.leaving) {
       const { mark, clear, empty } = whatToMark(world, config, dig);
       if (clear.length > 0) return [{ type: 'dig.mark', tiles: clear, on: false }];
@@ -678,13 +678,15 @@ function closeOne(world: World, config: GameConfig, k: number): GameCommand | nu
     if (inside(x + 2 * dx, y + 2 * dy) && inside(x + 2 * dx + dy, y + 2 * dy + dx) && inside(x + 2 * dx - dy, y + 2 * dy - dx)) joint.push(y * width + x);
   }
   const far = (t: number): number => Math.abs(2 * joint.indexOf(t) - joint.length + 1);
-  // A wall that carries a turret stays one, and a door before furniture is none.
+  // A wall that carries a turret stays one, and a door before furniture or the wall of a room is none.
   const filled = new Set(b.objects.flatMap((o) => (config.battle.objects[o.def]?.blocksMove ? footprint(config.battle.objects[o.def]!, o.tile, o.turned, width) : [])));
-  const usable = (t: number): boolean => !filled.has(t - dy * width - dx) && !filled.has(t + dy * width + dx);
-  const open = joint.some((t) => base[String(t)]?.door || planned(t));
+  const blocked = (t: number): boolean => filled.has(t) || (base[String(t)] !== undefined && !base[String(t)]?.door) || b.jobs.some((j) => j.tile === t && j.layer === 'base' && j.kind === 'build' && j.def === 'wall');
+  const usable = (t: number): boolean => !blocked(t - dy * width - dx) && !blocked(t + dy * width + dx);
+  const open = joint.some((t) => (base[String(t)]?.door || planned(t)) && usable(t));
   const gate = joint.filter((t) => !mount[String(t)]).sort((p, q) => Number(usable(q)) - Number(usable(p)) || far(p) - far(q) || p - q)[0];
-  if (!open && gate !== undefined) return buy('door', gate);
-  if (b.jobs.length > 15 || m.closed) return null;
+  if (!open && gate !== undefined && !base[String(gate)]?.door && !planned(gate)) return buy('door', gate);
+  // The game shuts nothing up behind a door that is only planned.
+  if (b.jobs.length > 15 || m.closed || !joint.some((t) => base[String(t)]?.door && usable(t))) return null;
   // Beside deck that lies outside, such as the second module of the start, it needs walls as well.
   const walled = (x: number, y: number): boolean => [b.deck, ...b.joined.filter((o) => o.closed), m].some((d) => x >= d.x && y >= d.y && x < d.x + size && y < d.y + size);
   for (let i = 0; i < size * size; i++) {
