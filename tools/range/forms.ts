@@ -66,7 +66,7 @@ function open(): Arena {
     return Math.abs(x + 0.5 - p.x) < (across ? wide : deep) / 2 && Math.abs(y + 0.5 - p.y) < (across ? deep : wide) / 2;
   });
   const plan: Plan = {
-    turrets: [], lamps: [[0, 0], [8, 0]], mortars: [], flames: [], shells: 0, steps: [], waves: 0,
+    turrets: [], lamps: [[0, 0], [8, 0]], mortars: [], flames: [], shells: chosen().weapon.shells ?? 0, steps: [], waves: 0,
     crowd: set.crowd, from: set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
     first: set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: set.count === 1 ? 8 : 4,
     without: (o) => [0, 1].some((dx) => [0, 1].some((dy) => taken(o.x + dx, o.y + dy))),
@@ -99,6 +99,10 @@ const field: Field = {
       v.stun = Math.max(v.stun, p.after + seconds);
       v.driven = p.angle;
     }
+  },
+  warm(id, degrees) {
+    const m = arena.session.board().b.monsters.find((x) => x.id === id);
+    if (m) m.heat = Math.round(degrees);
   },
   play: (sound, at, power = 1) => mixer.play(sound, at, power),
 };
