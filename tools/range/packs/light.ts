@@ -32,7 +32,7 @@ export interface Place {
 }
 export interface Form {
   id: string;
-  name: '가' | '나' | '다';
+  name: '가' | '나' | '다' | '라';
   /** Tiles it takes, across and deep. */
   tiles: readonly [number, number];
   note: string;
@@ -71,7 +71,8 @@ export const weapons: readonly Weapon[] = [
     forms: [
       { id: 'sweep-1', name: '가', tiles: [3, 3], places: () => [], note: '세 칸 크기의 큰 포. 양쪽 쇠 껍데기가 벌어지며 속 코일이 뒤에서 앞으로 검붉은색에서 흰색까지 달아오르고, 잠깐 조용해진 뒤 쏩니다.' },
       { id: 'sweep-2', name: '나', tiles: [3, 3], places: () => [], note: '같은 포가 기지 안쪽에 서서, 높은 철탑 위의 등대 렌즈를 쏩니다. 렌즈가 빛을 벽 너머 땅으로 꺾어 내립니다.' },
-      { id: 'sweep-3', name: '다', tiles: [3, 3], places: () => [], note: '하늘을 보는 포. 쇠 뚜껑 네 장이 벌어지고 코일이 안쪽으로 달아오른 뒤 빛이 곧장 위로 솟습니다. 잠깐 숨을 멈춘 다음, 하늘에서 빛이 떨어져 땅에 박힙니다.' },
+      { id: 'sweep-3', name: '다', tiles: [3, 3], places: () => [], note: '하늘을 보는 포. 무거운 쇠 뚜껑 두 장이 레일을 따라 벌어지고 깊은 곳의 코일이 달아오른 뒤 빛이 곧장 위로 솟습니다. 잠깐 숨을 멈춘 다음, 하늘에서 빛이 떨어져 땅에 박힙니다.' },
+      { id: 'sweep-4', name: '라', tiles: [3, 3], places: () => [], note: '기지 안쪽의 포가 외벽 위의 렌즈를 쏘면, 렌즈가 빛을 하늘로 꺾어 올립니다. 잠깐 뒤 하늘에서 빛이 떨어집니다.' },
     ],
   },
 ];

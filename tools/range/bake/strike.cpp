@@ -1,6 +1,6 @@
-// The great white beam where it strikes: a thin core of heat that stands for five seconds, and everything it throws up.
-// The core is the only thing that gives light of its own accord. Its breadth is matter: over the whole circle the ground
-// boils off as dust and glowing vapour, which rises round the core, cools to soot at its skin and is torn open again.
+// The great white beam where it strikes: a core of heat that stands for five seconds, and everything it throws up. The core
+// is the only thing that gives light of its own accord; it runs down out of the sky, dense at its foot. Over the whole circle
+// the ground boils off as pale rock vapour, goes outward low and fast in billows, and climbs behind and beside the core.
 // A front of dust runs out over the ground, strikes the hull, piles up and parts (pillar.h).
 //
 // usage: strike <out folder> <base.txt> [name=value ...]     times: seconds since the strike

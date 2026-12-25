@@ -67,6 +67,11 @@ export const PLANS: readonly Plan[] = [
     at: { x: 1.5, y: 6.5 }, prisms: [],
     runs: [[[3.6, 6.05], [3.6, 6.4], [3.0, 6.4]], [[4.1, 7.35], [3.0, 7.35]]], bank: { x: 5.0, y: 7.45, yaw: 0 }, body: 3, lead: 0.42,
   },
+  {
+    // The gun stands inside and shoots at a lens on the wall; that turns the light up, and it falls out of the sky.
+    at: { x: 1.5, y: 6.5 }, prisms: [{ x: 4.5, y: 0.5 }],
+    runs: [[[3.6, 6.05], [3.6, 6.4], [3.0, 6.4]], [[4.1, 7.35], [3.0, 7.35]]], bank: { x: 5.0, y: 7.45, yaw: 0 }, body: 0, lead: 0.42,
+  },
 ];
 const HERE = PLANS[0] as Plan;
 /** Two more bodies, to be seen as pictures. */
@@ -81,12 +86,9 @@ const LIFT: Burst = { out: [0.3, 2.6], up: [3.5, 7.5], size: [0.14, 0.42], life:
 const PILOT = 2.6;
 /** Torn out of the ground at the foot and swept away low over it, as long as it burns. */
 const SWEEP: Burst = { out: [11, 24], up: [0.6, 2.6], size: [0.05, 0.2], life: 0.9, hot: 0.25, glow: 0.6, color: [0.34, 0.33, 0.32], tone: [0.5, 1.4], from: 0.4 };
-const REEK: Vec3 = [0.3, 0.26, 0.235];
 /** Seconds until the blow reaches somebody so far from the rim. */
 const reached = (rim: number): number => (rim <= 0 ? 0 : -Math.log(Math.max(0.02, 1 - rim / 17)) / 2.3);
 const HOT = new THREE.Color(1, 0.36, 0.1);
-const WARM = new THREE.Color(1, 0.95, 0.86);
-const GOLD = new THREE.Color(1, 0.76, 0.42);
 const WHITE = new THREE.Color(0.94, 0.97, 1);
 const HOP: Burst = { out: [0, 0.12], up: [0.5, 1.5], size: [0.05, 0.12], life: 9, hot: 0, color: [0.32, 0.27, 0.22], tone: [0.5, 1.2] };
 
@@ -131,7 +133,7 @@ export class Great {
   /** 0-1: how much the eye closes: hard at the blow, less while it stands, and blind for a moment when it is gone. */
   get glare(): number {
     const { on, off } = this.standing;
-    if (on < 0) return this.plan.body === 3 && this.out > 0 ? 0.5 : 0;
+    if (on < 0) return this.plan.lead && this.out > 0 ? 0.5 : 0;
     return off < 0 ? 0.55 + 0.45 * Math.exp(-on * 1.6) : 1 - smooth((off - 0.7) / 1.5);
   }
   get shimmer(): number {
@@ -178,8 +180,8 @@ export class Great {
   }
   /** The light that goes up from the gun, for the shaft that is laid over the picture; null = it aims at the ground itself. */
   get rising(): { x: number; h: number; y: number; k: number; age: number } | null {
-    if (this.plan.body !== 3) return null;
-    return { x: this.x, h: WALL_H + guns.SKY.up, y: this.y, k: this.out * (this.t < this.charge ? 1 : 0.62 + 0.38 * Math.exp(-(this.t - this.charge) * 6)), age: Math.max(0, this.t - this.shot) };
+    if (!this.plan.lead) return null;
+    return { x: this.from.x, h: WALL_H + (this.plan.body === 3 ? guns.SKY.up : guns.PRISM.up + 0.3), y: this.from.y, k: this.out * (this.t < this.charge ? 1 : 0.5 + 0.5 * Math.exp(-(this.t - this.charge) * 6)), age: Math.max(0, this.t - this.shot) };
   }
   /** Seconds until the light strikes, while the place already shows it; below 0 = it has. */
   get before(): number {
@@ -396,19 +398,19 @@ export class Great {
     rig.flash(this.x, WALL_H + 1.7, this.y, 5.5, out > 0 ? WHITE : HOT, (out > 0 ? 3.5 * out : 7 * k) * soft);
     const { standing, power } = this, R = standing.radius, on = standing.on, off = standing.off;
     // While it charges the place is already lit from above, faint and cold, more and more; whoever stands there casts a shadow.
-    const left = this.charge - t, sky = this.plan.body === 3;
+    const left = this.charge - t, sky = !!this.plan.lead;
     if (left > 0 && left < PILOT) {
       const u = 1 - left / PILOT, k = (0.12 + u ** 2.2) * (1 + 0.2 * Math.sin(t * 23) * Math.sin(t * 11)) * soft;
       if (sky && out > 0) {
         // The light that leaves the gun is the moment: hard, and with long shadows through the rooms.
-        rig.blast(this.x, WALL_H + 2.4, this.y, 30, WHITE, 78 * out * soft, 1.3);
+        rig.blast(this.from.x, WALL_H + 2.4, this.from.y, 30, WHITE, 78 * out * soft, 1.3);
         rig.flash(this.spot.x, 7, this.spot.y, 14, WHITE, 320 * smooth(1 - left / (this.plan.lead ?? 1)) * soft);
       } else rig.blast(this.spot.x - 1, 4.5, this.spot.y + 1, 18, WHITE, 32 * k, 1.5);
       rig.flash(this.spot.x, 1.2, this.spot.y, 7, WHITE, 22 * k);
     }
     if (sky && out > 0) {
-      rig.flash(this.x, WALL_H + 2.6, this.y, 15, WHITE, (on < 0 ? 9 : 20) * out * soft);
-      rig.flash(this.x, WALL_H + 0.8, this.y, 4, WHITE, 14 * out * soft);
+      rig.flash(this.from.x, WALL_H + 2.6, this.from.y, 15, WHITE, (on < 0 ? 9 : 20) * out * soft);
+      rig.flash(this.from.x, WALL_H + 0.8, this.from.y, 4, WHITE, 14 * out * soft);
     }
     if (on >= 0 && off < 0) {
       // One lamp throws the shadows; it is as strong as the light that can be seen.
@@ -426,7 +428,7 @@ export class Great {
       rig.flash(standing.x - R * 4.5, 16, standing.y + R * 2, R * 10, WHITE, 380 * smooth((off - 0.5) / 1.5) * Math.exp(-off * 0.05));
     }
     // The mouth lights the whole base while it burns.
-    if (out > 0 && !sky) {
+    if (out > 0 && this.plan.body !== 3) {
       const { prisms } = this.plan, { deck } = this;
       rig.flash(this.mouth.x, WALL_H + 3, this.mouth.y + (prisms.length > 0 ? 0 : 1.5), 13, WHITE, 13 * out * soft);
       let ax = this.mouth.x, ay = this.mouth.y;
@@ -491,8 +493,8 @@ export class Great {
     this.air(b, now, calm);
     const { prisms } = this.plan, since = t - this.charge, late = since - COURSE.sweep - FADE;
     // When it has gone the eye still sees it for a moment.
-    const sky = this.plan.body === 3, ghost = !sky && late > -FADE && late < COURSE.after ? 0.16 * (1 - Math.max(0, late) / COURSE.after) ** 1.5 : 0;
-    if (!sky && (out > 0 || ghost > 0)) {
+    const sky = !!this.plan.lead, ghost = !sky && late > -FADE && late < COURSE.after ? 0.16 * (1 - Math.max(0, late) / COURSE.after) ** 1.5 : 0;
+    if (this.plan.body !== 3 && (out > 0 || ghost > 0)) {
       const k = out * (calm ? 0.6 : 1), g = Math.max(ghost, 0);
       if (g > 0) ribbons.put(LINE.shaft, ray.x, ray.h, ray.y, ray.tx, 0, ray.ty, 0.3, 0.3, 9 * g, 9 * g, 9 * g, 0, 0, 36);
       let ax = this.mouth.x, ay = this.mouth.y, ah = this.mouth.h;
@@ -502,11 +504,11 @@ export class Great {
         if (out > 0) ribbons.put(LINE.razor, ax, ah, ay, px, h, py, 0.42, 0.42, k, k, k, 0.3, 0, 40 + i);
         if (g > 0) ribbons.put(LINE.shaft, ax, ah, ay, px, h, py, 0.3, 0.3, 9 * g, 9 * g, 9 * g, 0, 0, 46 + i);
         // The lens flashes as the light reaches it, and shines from then on.
-        const flash = Math.exp(-Math.max(0, since - 0.05 * i) * 9) * (calm ? 0.3 : 1);
+        const flash = Math.exp(-Math.max(0, since + (this.plan.lead ?? 0) - 0.05 * i) * 9) * (calm ? 0.3 : 1);
         b.disc(px, h, py, 1.1 + 1.3 * flash, (0.9 + 3.5 * flash) * k, (0.9 + 3.5 * flash) * k, (0.87 + 3.4 * flash) * k);
         [ax, ay, ah] = [px, py, h];
       }
-      if (out > 0) ribbons.put(LINE.razor, ax, ah, ay, ray.tx, GROUND_Y, ray.ty, 0.42, 0.3, k, k, k, 0.3, 0, 39);
+      if (out > 0 && !sky) ribbons.put(LINE.razor, ax, ah, ay, ray.tx, GROUND_Y, ray.ty, 0.42, 0.3, k, k, k, 0.3, 0, 39);
       b.disc(this.mouth.x, this.mouth.h, this.mouth.y, 1.2, 1.7 * k, 1.7 * k, 1.66 * k);
     }
     if (t < this.shot) {
