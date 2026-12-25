@@ -3,13 +3,14 @@
  *
  * Line fire needs the shooter's own line of sight and takes the nearest monster in range. Arc fire takes what
  * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine. A flame burns at
- * the nearest monster in range and heats all it sees in a cone around it (heat.ts); it touches nothing else, and rests
+ * the nearest monster in range, or at the one the player has sent it to (byHand.ts), and heats all it sees in a cone around it (heat.ts); it touches nothing else, and rests
  * after some seconds.
  */
 import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
 import { at, monsterDef, record, standingOtters, ticks, type Battle, type Board } from './battle';
+import { aimedAt, forgetFar } from './byHand';
 import { eyes, modulesOf, seen } from './derive';
 import { getsThrough, shellNow, warm } from './heat';
 import { removeMonster } from './monsters';
@@ -70,18 +71,36 @@ export function shellForce(weapon: WeaponDef, spot: { x: number; y: number }, m:
   return m.x === spot.x && m.y === spot.y ? weapon.penetration : weapon.splinters;
 }
 
-/** Every monster that a flame turret on `tile` sees in the cone around its target, within its range. */
-function inCone(g: Board, weapon: WeaponDef, tile: TileIndex, target: Monster): Monster[] {
+/** Whether a flame turret on `tile` that burns at `target` reaches a place, and sees it: in the cone around the target, within its range. */
+function cone(g: Board, weapon: WeaponDef, tile: TileIndex, target: { x: number; y: number }): (p: { x: number; y: number }) => boolean {
   const x = tile % g.d.width;
   const y = Math.floor(tile / g.d.width);
   const [aimX, aimY] = [target.x - x, target.y - y];
   const aim2 = aimX * aimX + aimY * aimY;
-  return g.b.monsters.filter((m) => {
-    const [dx, dy] = [m.x - x, m.y - y];
+  return (p) => {
+    const [dx, dy] = [p.x - x, p.y - y];
     const d2 = dx * dx + dy * dy;
     const dot = dx * aimX + dy * aimY;
-    return d2 <= weapon.range * weapon.range && dot > 0 && dot * dot >= weapon.coneCosSquared * d2 * aim2 && seen(g.d, tile, at(g, m));
-  });
+    return d2 <= weapon.range * weapon.range && dot > 0 && dot * dot >= weapon.coneCosSquared * d2 * aim2 && seen(g.d, tile, p.y * g.d.width + p.x);
+  };
+}
+
+/** Every monster that a flame turret on `tile` sees in the cone around its target, within its range. */
+function inCone(g: Board, weapon: WeaponDef, tile: TileIndex, target: Monster): Monster[] {
+  return g.b.monsters.filter(cone(g, weapon, tile, target));
+}
+
+/** The ground that a flame turret on `tile` heats while it burns at `target`: what the screen shows. */
+export function coneTiles(g: Board, weapon: WeaponDef, tile: TileIndex, target: { x: number; y: number }): TileIndex[] {
+  const { width, height, ground } = g.d;
+  const reaches = cone(g, weapon, tile, target);
+  const reach = Math.floor(weapon.range);
+  const [cx, cy] = [tile % width, Math.floor(tile / width)];
+  const out: TileIndex[] = [];
+  for (let y = Math.max(0, cy - reach); y <= Math.min(height - 1, cy + reach); y++) {
+    for (let x = Math.max(0, cx - reach); x <= Math.min(width - 1, cx + reach); x++) if (ground[y * width + x] === 1 && reaches({ x, y })) out.push(y * width + x);
+  }
+  return out;
 }
 
 /** Has a flame turret burned as long as it may in one go? Then it rests until `coolDown` forgets its fire. */
@@ -225,13 +244,14 @@ function toWalls(g: Board, x: number, y: number): number {
 export function runTurrets(g: Battle): void {
   const { b, cfg, ctx, map } = g;
   coolDown(g);
+  forgetFar(g);
   if (!b.leverDown || b.monsters.length === 0 || b.travel.phase !== 'anchored') return;
   let common: Monster[] | null = null;
-  /** The nearest monster it sees, or for a mortar the tile it aims at. */
+  /** The monster it was sent to if it sees it, else the nearest one it sees, or for a mortar the tile it aims at. */
   const look = (weapon: WeaponDef, tile: TileIndex): Monster | { x: number; y: number } | null => {
     const x = tile % g.d.width;
     const y = Math.floor(tile / g.d.width);
-    return weapon.fire === 'arc' ? aimShell(g, weapon, x, y, (common ??= spotted(g))) : nearestTarget(g, x, y, weapon, [tile]);
+    return weapon.fire === 'arc' ? aimShell(g, weapon, x, y, (common ??= spotted(g))) : (aimedAt(g, tile) ?? nearestTarget(g, x, y, weapon, [tile]));
   };
 
   /** How urgent it is that a turret hits this: how near to the walls it is, and what the power does there. */

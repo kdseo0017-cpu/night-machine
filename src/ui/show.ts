@@ -6,6 +6,7 @@
  */
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
+import { aimedAt } from '../sim/battle/byHand';
 import { FOUR, modulesOf, objectDef, seen } from '../sim/battle/derive';
 import { deviceStatus, homeLine, paceHere, tankLevel } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
@@ -996,9 +997,10 @@ export class Show {
       if (v.fired < GUN.hold) continue;
       if (fed && weapon) {
         // It looks at whom it will fire at next: while it aims before its first shot, and when the last one has fallen.
-        if (v.look <= 0 || !this.monsters.has(v.target)) {
+        const sent = aimedAt(board, tile);
+        if (v.look <= 0 || !this.monsters.has(v.target) || (sent && sent.id !== v.target)) {
           v.look = arc ? 4 * GUN.look : GUN.look;
-          v.target = arc ? this.thickest(board, x, y, weapon) : this.nearest(board, tile, weapon.range);
+          v.target = arc ? this.thickest(board, x, y, weapon) : (sent?.id ?? this.nearest(board, tile, weapon.range));
         }
         const target = this.monsters.get(v.target);
         if (target) {

@@ -538,6 +538,8 @@ export interface BattleState {
   aiming: Record<string, TurretAim>;
   /** The flame turrets that have burned within their rest time, by tile. Left out when there is none. */
   fires?: Record<string, Fire>;
+  /** Turrets that the player has sent to a monster, by tile: its id. Only with the lever down in a raid. Left out when there is none. */
+  byHand?: Record<string, number>;
   /** Ticks until an open door closes, by tile. */
   doors: Record<string, number>;
   /** Next id for monsters, objects and jobs. */

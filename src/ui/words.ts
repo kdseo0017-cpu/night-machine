@@ -227,6 +227,12 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
   const { hover, tool } = controls;
   if (hover < 0 || session.playback) return '';
   const { b, cfg, d, map } = board;
+  const aim = controls.monster >= 0 ? controls.aimed(board) : null;
+  if (aim && 'turrets' in aim.by) {
+    const { order, why } = aim;
+    if (order?.type === 'turret.aim') return `${RIGHT_BUTTON}${escape(t(order.monster < 0 ? 'turret.let' : 'turret.send'))}`;
+    if (why) return `<span class="bad">${escape(t(`reason.${why}`))}</span>`;
+  }
   const plan = controls.planAt(board, hover);
   if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover) : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
   const chosen = b.otters.find((o) => o.id === controls.sent(board));
@@ -370,13 +376,13 @@ export function raidResultHtml(board: Board, raid: number): string {
 }
 
 /** The card of the thing that was clicked: what it is, how it is doing, and what it is set to. `alone` = a rack is set by itself. */
-export function thingCard(session: Session, board: Board, tile: number, alone = false): string {
+export function thingCard(session: Session, board: Board, tile: number, alone = false, together = 1): string {
   const plan = planFor(board, tile);
   // What is to stand here comes before what stands here now.
   const coming = plan && !betters(board, plan) && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
-  const about = (coming ? `<b class="title">${escape(t(planKey(plan)))}</b>` : thingHtml(session, board, tile, alone)) + (plan ? planText(session, board, plan, tile, true) : '')
+  const about = (coming ? `<b class="title">${escape(t(planKey(plan)))}</b>` : thingHtml(session, board, tile, alone, together)) + (plan ? planText(session, board, plan, tile, true) : '')
     // A machine or rack is used until its place is taken, so what can be set at it stays within reach.
-    + (coming && (board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan) ? thingHtml(session, board, tile, alone) : '');
+    + (coming && (board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan) ? thingHtml(session, board, tile, alone, together) : '');
   return about && about + whyStays(board, tile);
 }
 
@@ -386,7 +392,7 @@ export function panelHtml(session: Session, board: Board, tile: number, movable:
   return card && card + thingGizmos(board, tile, movable, asker).map(gizmoHtml).join('');
 }
 
-function thingHtml(session: Session, board: Board, tile: number, alone: boolean): string {
+function thingHtml(session: Session, board: Board, tile: number, alone: boolean, together: number): string {
   const { b, cfg, d, map } = board;
   const key = String(tile);
   const mount = map.mount[key];
@@ -397,7 +403,9 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean)
     const weapon = cfg.weapons[mount.def];
     const off = (b.aiming[key]?.onSince ?? 0) < 0 ? whyOff(session, board, mount.def) + whoUses(session, board) : '';
     const state = mount.wrecked ? `<div class="bad">${escape(t('thing.wrecked'))}</div>` : off || `<div class="dim">${escape(t(b.leverDown && b.travel.phase === 'anchored' ? 'turret.awake' : 'turret.asleep'))}</div>`;
-    return `${title(mount.def)}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0 }))}</p>${state}`;
+    const many = together > 1 ? `<b class="title">${escape(t('turret.many', { name: t(`thing.${mount.def}`), n: together }))}</b>` : title(mount.def);
+    const hand = weapon?.byHand && !mount.wrecked ? `<div class="dim">${escape(t('turret.byHand'))}</div>` : '';
+    return `${many}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0 }))}</p>${state}${hand}`;
   }
   if (o) {
     const def = objectDef(cfg, o);

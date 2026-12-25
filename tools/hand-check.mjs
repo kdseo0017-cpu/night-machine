@@ -170,6 +170,7 @@ for (const [width, height] of sizes) {
   // The lever is in the generator's card, and the alarm leads there.
   await page.click('[data-chip="raid"]');
   await page.click('#lever');
+  await wait(200);
   expect((await world()).state.battle.leverDown, 'the alarm opens the generator, and its lever goes down');
   await wait(1200);
   if ((await page.locator('#pause.on').count()) === 0) await page.click('#pause');

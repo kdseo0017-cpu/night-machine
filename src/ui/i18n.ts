@@ -267,6 +267,10 @@ const EN = {
 
   'turret.awake': 'Awake',
   'turret.asleep': 'Off until the lever is pulled',
+  'turret.byHand': 'It aims by itself. In a raid, right click a monster and it burns that one. Double click picks all of them.',
+  'turret.many': '{name} ×{n}',
+  'turret.send': 'Burn this one',
+  'turret.let': 'Let it aim by itself',
 
   'door.lock': 'Lock',
   'door.unlock': 'Unlock',
@@ -765,6 +769,9 @@ const EN = {
   'reason.sealsWay': 'This would close off part of the base',
   'reason.noSwapSpot': 'The rack needs a free tile beside it',
   'reason.noMount': 'No turret here',
+  'reason.notByHand': 'This turret aims only by itself',
+  'reason.noMonster': 'That monster is gone',
+  'reason.outOfRange': 'Out of its range',
   'reason.wrecked': 'Repair it first',
   'reason.noObject': 'Nothing to move here',
   'reason.notMovable': 'This is built in',
@@ -1137,6 +1144,10 @@ const KO: Record<TextKey, string> = {
 
   'turret.awake': '깨어 있음',
   'turret.asleep': '꺼짐: 레버를 내려야 켜집니다',
+  'turret.byHand': '스스로 겨눕니다. 습격 때 괴이를 오른쪽 클릭하면 그 괴이를 태웁니다. 더블 클릭하면 모두 고릅니다.',
+  'turret.many': '{name} ×{n}',
+  'turret.send': '이 괴이를 태우기',
+  'turret.let': '스스로 겨누게 두기',
 
   'door.lock': '잠그기',
   'door.unlock': '잠금 풀기',
@@ -1635,6 +1646,9 @@ const KO: Record<TextKey, string> = {
   'reason.sealsWay': '길이 막힙니다',
   'reason.noSwapSpot': '거치대 옆에 빈칸이 있어야 합니다',
   'reason.noMount': '여기에는 포탑이 없습니다',
+  'reason.notByHand': '이 포탑은 스스로만 겨눕니다',
+  'reason.noMonster': '그 괴이는 이미 없습니다',
+  'reason.outOfRange': '사거리 밖입니다',
   'reason.wrecked': '먼저 고쳐야 합니다',
   'reason.noObject': '옮길 것이 없습니다',
   'reason.notMovable': '붙박이라 옮길 수 없습니다',

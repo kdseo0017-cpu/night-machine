@@ -25,6 +25,7 @@ export const PRESSED = [
   'crew.stance',
   'otter.shock',
   'otter.charge',
+  'turret.aim',
   'build.place',
   'mount.move',
   'object.move',
@@ -256,6 +257,10 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'build.place', def: rng.pick(config.battle.walls.steps.flatMap((s) => [s.wall, s.door])), tile: Number(rng.pick(Object.keys(map.base))), turned }),
     () => ({ type: 'otter.shock', otter: someone(), wall: Number(rng.pick(Object.keys(map.base))) }),
     () => ({ type: 'otter.charge', otter: someone() }),
+    () => {
+      const guns = Object.keys(map.mount).map(Number);
+      return { type: 'turret.aim', tiles: guns.length > 0 ? guns : [tile()], monster: b.monsters.length > 0 && rng.chance(0.8) ? rng.pick(b.monsters).id : -1 };
+    },
   ];
   return rng.pick(make)();
 }
