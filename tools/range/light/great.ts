@@ -7,7 +7,7 @@ import type { Board } from '../../../src/sim/battle/battle';
 import type { Show } from '../../../src/ui/show';
 import { GROUND_Y, WALL_H } from '../../../src/ui/look/dims';
 import type { Bake, Moment } from '../../../src/ui/look/gl/baked';
-import { shine, type Cloud } from '../../../src/ui/look/gl/clouds';
+import { type Cloud } from '../../../src/ui/look/gl/clouds';
 import { Torn, type Standing } from '../../../src/ui/look/fx/torn';
 import { Scorch } from '../../../src/ui/look/fx/scorch';
 import { LINE, type Ribbons } from '../../../src/ui/look/fx/ribbon';
@@ -36,6 +36,8 @@ const PLACE = { clear: 1.3, out: 8, side: 6 };
 const PRESS = { within: 3, others: 0.45 };
 /** The bake: its radius in tiles, and how bright its fire and the light inside its smoke are drawn. [Claude, for testing] */
 const STRIKE = { radius: 4.5, fire: 0.15, inner: 0.3, self: 9 };
+/** How strongly it shines on the world, 0-1: full at once, and a little more to the end. The computed light wavers too much for that. */
+const steady = (on: number): number => 0.82 + 0.18 * smooth(on / 4.4);
 export interface Plan {
   /** Its middle, in tiles from the corner of the base; and the prisms it shoots over, if it has no free line over the wall. */
   at: { x: number; y: number };
@@ -152,8 +154,8 @@ export class Great {
       cloud.hide();
       return false;
     }
-    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), R / STRIKE.radius, STRIKE.fire * (calm ? 0.45 : 1), STRIKE.inner, (on < 0.2 || Math.abs(on - COURSE.sweep) < 0.2 ? 0.024 : 0.012) * (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * (0.55 + 0.45 * shine(bake, on)) * (1 + 1.7 * Math.exp(-on * 2.4)) * (calm ? 0.6 : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), on < 0 ? -15 * (-on / FALL) : 99);
-    this.power = on >= 0 && on < last ? Math.max(shine(bake, on), 1 - 1.3 * on) : 0;
+    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), R / STRIKE.radius, STRIKE.fire * (calm ? 0.45 : 1), STRIKE.inner, (on < 0.2 || Math.abs(on - COURSE.sweep) < 0.2 ? 0.024 : 0.012) * (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * steady(on) * (1 + 0.8 * Math.exp(-on * 2.4)) * (calm ? 0.6 : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), on < 0 ? -15 * (-on / FALL) : 99);
+    this.power = on >= 0 && on < last ? 1 : 0;
     return true;
   }
   dispose(): void {
@@ -416,7 +418,7 @@ export class Great {
     }
     if (on >= 0 && off < 0) {
       // One lamp throws the shadows; it is as strong as the light that can be seen.
-      const k = (0.25 + power) * (0.8 + 0.5 * smooth(on / 4.6)) * (1 + 0.75 * Math.exp(-on * 3.2)) * soft;
+      const k = 1.8 * power * steady(on) * (1 + 0.12 * Math.exp(-on * 3)) * soft;
       rig.blast(standing.x, 2 + R * 0.4, standing.y, 18 + R * 3.6, WHITE, 120 * k, 1.5);
       rig.flash(standing.x, 0.7, standing.y, 5.5, WHITE, 110 * k);
       // What lights the dust: from the middle outward, and a little from above, or its billows would have no shape.
