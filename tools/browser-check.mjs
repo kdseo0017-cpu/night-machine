@@ -1204,6 +1204,7 @@ await page.mouse.move(hangs.x, hangs.y, { steps: 5 });
 await wait(200);
 expect(!(await page.locator('#tip .bad').count()), `a rig may hang on the core (${await text('#tip')})`);
 await shot('b3-rig-in-hand');
+await wordsWhole('the prices of machines, a rig in hand');
 await page.mouse.click(hangs.x, hangs.y);
 await wait(150);
 expect((await battle()).jobs.some((j) => j.def === 'rig'), 'the rig is planned');
