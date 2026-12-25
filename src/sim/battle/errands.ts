@@ -9,7 +9,7 @@ import type { Battle, Board } from './battle';
 import { isCalled } from './care';
 import { objectDef } from './derive';
 import { nextPiece, placeOffered } from './devices';
-import { atHand, lacking, leaveMeal, objectAt } from './goods';
+import { atHand, lacking, leaveMeal, objectAt, objectBusy } from './goods';
 import { jobShut, needsRepair, orderRepair, wreckPrice } from './jobs';
 import { jobTiles, siteTiles } from './placement';
 import type { Errand, Job, Otter } from './types';
@@ -25,11 +25,13 @@ function errandAt(g: Board, tile: TileIndex): Target | null {
   // Of two repairs the wall comes first: the turret waits for it. A plan that waits comes after what it waits for.
   const turn = (j: Job): number => (isWaiting(g, j) ? 2 : j.kind === 'repair' && j.layer === 'mount' ? 1 : 0);
   const [job] = g.b.jobs.filter((j) => jobTiles(g, j).includes(tile)).sort((p, q) => turn(p) - turn(q));
-  if (job) return { at: 'job', id: job.id };
-  if (needsRepair(g, tile)) return { at: 'repair' };
   const object = objectAt(g, tile);
   const device = object && objectDef(g.cfg, object).device;
-  return object && device?.crewed && device.column !== '' ? { at: 'object', id: object.id } : null;
+  const machine: Target | null = object && device?.crewed && device.column !== '' ? { at: 'object', id: object.id } : null;
+  // A machine works on while a plan waits for its place, unless it is given up.
+  if (job && !(object && machine && isWaiting(g, job) && !objectBusy(g, object))) return { at: 'job', id: job.id };
+  if (needsRepair(g, tile)) return { at: 'repair' };
+  return machine;
 }
 
 /** Is there anything on this tile that an otter could be sent to? One that sleeps or is down says so when it is asked. */

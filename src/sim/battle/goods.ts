@@ -97,11 +97,11 @@ export function rackAt(g: Board, tile: TileIndex): DeckObject | undefined {
 }
 
 /**
- * Is this object given up already? One that is to be taken down is; everything else works at its old place until a move
+ * Is this object given up already? One that is to be taken down is, unless it is kept until what takes its place can be built; everything else works at its old place until a move
  * is done (docs/design/work-goods-building.md, 2.10 and 9.7).
  */
 export function objectBusy(g: Board, o: DeckObject): boolean {
-  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile);
+  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile && j.room !== 'kept');
 }
 
 /** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. */
@@ -301,6 +301,19 @@ export function atHand(g: Board, item: string): number {
   for (const t of Object.keys(g.b.stock)) sum += available(g, { at: 'tile', id: Number(t) }, item);
   for (const o of g.b.objects) sum += available(g, { at: 'object', id: o.id }, item);
   return sum;
+}
+
+/** Is all that a plan lacks on the machine, beside what the plans before it still lack? */
+export function allAboard(g: Board, j: Job): boolean {
+  return Object.keys(j.cost).every((item) => {
+    const need = missing(j, item);
+    if (need <= 0) return true;
+    const lack = g.b.jobs.reduce((sum, x) => sum + (x.id < j.id ? Math.max(0, room(g, { at: 'job', id: x.id }, item)) : 0), need);
+    let sum = 0;
+    for (const t of Object.keys(g.b.stock)) if (g.d.deck[Number(t)] === 1) sum += available(g, { at: 'tile', id: Number(t) }, item);
+    for (const o of g.b.objects) sum += available(g, { at: 'object', id: o.id }, item);
+    return sum >= lack;
+  });
 }
 
 /** The kinds a job still lacks beyond what is on its way to it and what lies free. */

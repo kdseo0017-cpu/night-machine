@@ -183,7 +183,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 ### Placing plans
 
-1. `[old]` Dragging judges each tile by itself: good tiles are placed, bad ones are refused. `[decided 2026-12-23]` Firing steps are laid the same way, along the inside of the outer wall; the player decides how much of the wall gets them, and nothing is laid by itself. *[for testing]* With the mouse on the wall itself they go on the floor right behind it. Things of several tiles are placed whole or not at all. `[decided 2026-12-25]` **A plan on a plan:** what is placed where something else is only planned takes the place of that plan, also where the two only touch in part; the old plan is called off by rule 6. The very same plan again changes nothing. Undo takes the new plan back and gives the old ones back. A plan for a wall top and one for the floor are not in each other's way. What stands already is in the way as before.
+1. `[old]` Dragging judges each tile by itself: good tiles are placed, bad ones are refused. `[decided 2026-12-23]` Firing steps are laid the same way, along the inside of the outer wall; the player decides how much of the wall gets them, and nothing is laid by itself. *[for testing]* With the mouse on the wall itself they go on the floor right behind it. Things of several tiles are placed whole or not at all. `[decided 2026-12-25]` **A plan on a plan:** what is placed where something else is only planned takes the place of that plan, also where the two only touch in part; the old plan is called off by rule 6. The very same plan again changes nothing. Undo takes the new plan back and gives the old ones back. A plan for a wall top and one for the floor are not in each other's way. What stands already makes room too, by rule 23.
 2. `[old]` Only the first reason is given.
 3. `[old]` A thing that needs research is refused before its place is looked at.
 4. `[old]` A plan closes no way, makes no room, draws no power and cannot be hit.
@@ -238,6 +238,14 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
     - Refused as before is what will never be free. Ways, reach and everything else a plan is checked for are looked at as they will be when its turn comes.
     - A wall that falls while a turret waits for it is repaired first, and the turret goes on waiting; if the wall is not to be raised, the turret's plan goes.
     - The screen says nothing new: a waiting plan is drawn like any other, a turret on the ghost of its wall, and the line of a selected plan says what it waits for.
+23. `[decided 2026-12-25]` **Building where something stands:** what I build there takes its place; the game does not say that something is there already *[the details are Claude's reading, for testing]*.
+    - The plan orders the old thing taken down, if the player may take it down, and waits for its place by rule 22. This holds for furniture, machines, racks for a crop, inner walls and turrets.
+    - The old thing stays in use until all that the new one needs is aboard and not promised to earlier plans. Only then is it given up and taken down, with the goods back that rule 9.1 gives.
+    - The order to take it down belongs to the plan: when the plan is called off or undone, the old thing stays. One undo is enough for both. An order the player gave alone stays as it is.
+    - The very same thing in the very same place changes nothing. If it was to make room for a plan, that plan is called off and the thing stays.
+    - Refused as before: over the generator, over the last combat rack, over what the rig is hung on, over an inner wall that carries a turret, and over an outer wall with anything but a wall, a door or a turret. A bed that somebody lies in is taken down once it is free. A wall or a door over a standing wall or door is no plan of this kind: the old one stands until the new one is done.
+    - Only building does this. Moving something onto what stands is refused as before, so that no thing is lost by a slip of the hand.
+    - While the new thing is held over it, what would go has a red outline. A line drawn with the button held down takes the place of standing things only if the first one did, and only of the same kind of thing; anything else on its way is passed over.
 
 ## 9. Taking down and moving
 

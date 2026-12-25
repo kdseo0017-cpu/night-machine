@@ -76,7 +76,7 @@ export class Overlay {
     if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
   }
 
-  private placing(ctx: Ctx, board: Board, { preview, hover, marking, spots }: Signs, px: number): void {
+  private placing(ctx: Ctx, board: Board, { preview, hover, marking, spots, leaving }: Signs, px: number): void {
     const { d } = board;
     ctx.fillStyle = 'rgba(200,225,255,0.3)';
     for (const t of spots) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
@@ -95,6 +95,14 @@ export class Overlay {
         ctx.strokeStyle = color;
         ctx.lineWidth = 2 * px;
         ctx.strokeRect(tx + px, ty + px, 1 - 2 * px, 1 - 2 * px);
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = BAD;
+      ctx.lineWidth = 3 * px;
+      for (const at of leaving) {
+        const [xs, ys] = [at.map((t) => t % d.width), at.map((t) => Math.floor(t / d.width))];
+        const [left, up] = [Math.min(...xs), Math.min(...ys)];
+        ctx.strokeRect(left, up, Math.max(...xs) - left + 1, Math.max(...ys) - up + 1);
       }
       ctx.globalAlpha = 0.8;
       if (preview.def !== 'module') this.ghost(ctx, board, preview.def, x, y, preview.turned, preview.tile);

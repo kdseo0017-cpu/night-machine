@@ -714,7 +714,7 @@ function waiting(seed: number): boolean {
     console.log(`FAIL waiting, seed ${seed}: ${why}`);
     return false;
   };
-  const went = { turretOnPlan: false, chain: false, done: false, goneAlong: false };
+  const went = { turretOnPlan: false, chain: false, done: false, goneAlong: false, kept: false, cleared: false };
   const waited = new Set<number>();
   for (let i = 0; i < 2 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
     const b = world.state.battle as BattleState;
@@ -736,6 +736,14 @@ function waiting(seed: number): boolean {
     }
     // Every other round what was built goes again, and something else is planned there at once.
     if (i % (24 * tickRate) === 9 * tickRate) for (const o of b.objects.filter((x) => x.def === 'materialRack').slice(2)) commands.push({ type: 'demolish.order', tile: o.tile }, { type: 'build.place', def: 'materialRack', tile: o.tile, turned: false });
+    // In between something new is built where something stands (8.23): a turret for a turret, and furniture for furniture.
+    if (i % (24 * tickRate) === 17 * tickRate) {
+      const old = b.objects.filter((o) => ['bed', 'materialRack', 'freezerRack'].includes(o.def) && !b.jobs.some((j) => j.from === o.id));
+      const o = old[turn % Math.max(1, old.length)];
+      const [mount] = Object.keys(world.state.map.mount);
+      if (o) commands.push({ type: 'build.place', def: o.def === 'bed' ? 'materialRack' : 'bed', tile: o.tile, turned: false });
+      if (mount) commands.push({ type: 'build.place', def: 'mortar', tile: Number(mount), turned: false });
+    }
     const before = new Set(b.jobs.map((j) => j.id));
     const mark = markBattle(b, world, battle.config);
     const { rejected, events } = battle.step(world, commands);
@@ -743,6 +751,7 @@ function waiting(seed: number): boolean {
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
     const board = readBattle(battle, world) as Board;
     for (const j of b.jobs) {
+      if (j.room) went[j.room === 'kept' ? 'kept' : 'cleared'] = true;
       const first = waitsFor(board, j);
       if (first.length > 0) waited.add(j.id);
       if (j.layer === 'mount' && first.some((x) => x.layer === 'base' && x.kind === 'build')) went.turretOnPlan = true;

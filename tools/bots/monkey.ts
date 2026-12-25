@@ -233,6 +233,12 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
       const to = away.length > 0 ? rng.pick(away) : tile();
       return rng.chance(0.5) ? { type: 'object.move', object: rng.pick(b.objects).id, tile: to, turned } : { type: 'build.place', def: rng.pick(['bed', 'materialRack', 'smelter', 'wall', 'turret']), tile: to, turned };
     },
+    // Something new where something stands.
+    () => {
+      const o = rng.pick(b.objects);
+      const turret = Object.keys(map.mount);
+      return turret.length > 0 && rng.chance(0.3) ? { type: 'build.place', def: rng.pick(['turret', 'mortar', 'flame']), tile: Number(rng.pick(turret)), turned } : { type: 'build.place', def: rng.pick(['bed', 'materialRack', 'freezerRack', 'stove', 'wall', o.def]), tile: o.tile, turned: rng.chance(0.8) ? o.turned : turned };
+    },
     () => ({ type: 'debug.wreck', tile: tile() }),
     () => ({ type: 'debug.build', tile: tile(), def: Object.keys(config.buildings)[0] ?? '' }),
   ];

@@ -38,12 +38,14 @@ export interface Signs {
   plans: readonly Job[];
   /** Ids of the plans that go when the wiping under way gets to them. */
   going: readonly number[];
+  /** The tiles of each thing that would be taken down for what is held in hand here. */
+  leaving: readonly (readonly number[])[];
 }
 
 /** A plan on a wall whose finished gun is there already: the gun itself is shown, not its likeness. */
 export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === 'mount' && (j.got[j.def] ?? 0) > 0;
 
-export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, spots: [], plans: [], going: [] };
+export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, spots: [], plans: [], going: [], leaving: [] };
 
 /** `watching` = a record is played: nothing can be ordered. */
 export function signsOf(board: Board, controls: Controls, watching = false): Signs {
@@ -80,7 +82,13 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     else if (rackAt(board, inspected)) frame = rackGroup(board, inspected).map((r) => r.tile);
     else frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : [inspected];
   }
-  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), spots: spotsOf(board, controls), plans: b.jobs, going: controls.going(board) };
+  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), spots: spotsOf(board, controls), plans: b.jobs, going: controls.going(board), leaving: (preview?.down ?? []).map((x) => (x.layer === 'object' ? (footprintAt(board, x.tile) ?? [x.tile]) : [x.tile])) };
+}
+
+/** The tiles of the thing that stands with its corner here. */
+function footprintAt({ b, cfg, d }: Board, tile: number): number[] | null {
+  const o = b.objects.find((x) => x.tile === tile && !objectDef(cfg, x).onHull);
+  return o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : null;
 }
 
 function spotsOf(board: Board, { tool }: Controls): number[] {

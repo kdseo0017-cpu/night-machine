@@ -17,7 +17,7 @@ import { jobWaits, openRepairs } from './jobs';
 import { jobTiles } from './placement';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, type PowerClaim } from './power';
-import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putObject, stageRaid, supplies, type Bench, fell, BARE, giving } from './testHelpers';
+import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putBuilding, putObject, stageRaid, supplies, type Bench, fell, BARE, giving } from './testHelpers';
 import type { Monster } from './types';
 
 const B = battleConfig.battle;
@@ -596,7 +596,7 @@ describe('work between raids', () => {
     supplies(t);
     const place = (def: string, x: number, y: number): string | null => t.reason({ type: 'build.place', def, tile: t.at(x, y), turned: false });
     expect(place('turret', 1, 1)).toBe('noMountBase'); // turrets stand on walls only
-    expect(place('mortar', 0, 0)).toBe('occupied');
+    expect(place('turret', 0, 0)).toBe('unchanged'); // it stands there
     expect(place('wall', 3, 3)).toBe('occupied'); // the heart
     expect(place('wall', -1, 0)).toBe('notDeck');
     expect(place('firingStep', 5, 6)).toBe('noOuterWall');
@@ -677,7 +677,7 @@ describe('work between raids', () => {
       expect(plans.length).toBe(5);
       rub(t, t.b.jobs.map((j) => j.id));
       expect(t.b.jobs).toEqual([]);
-      putObject(t, 'materialRack', 2, 6);
+      putBuilding(t, 'wall', 2, 6);
       t.step({ type: 'order.undo' });
       expect(plansOf(t)).toEqual(plans.filter((x) => !x.startsWith(`build,base,${wall},`)));
     });
@@ -784,9 +784,7 @@ describe('work between raids', () => {
       expect(t.b.jobs.map((j) => [j.layer, j.def])).toEqual([['mount', 'turret']]);
     });
 
-    it('what stands is in the way as before, and a way is not sealed by it', () => {
-      const t = base();
-      expect(t.reason(place('wall', t.b.objects.find((o) => o.def === 'materialRack')!.tile))).toBe('occupied');
+    it('a way is not sealed by it', () => {
       const u = bench();
       supplies(u);
       u.step(place('wall', u.at(1, 2)), place('door', u.at(2, 1)));

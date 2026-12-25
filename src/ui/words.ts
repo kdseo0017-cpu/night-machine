@@ -296,7 +296,9 @@ export function panelHtml(session: Session, board: Board, tile: number, movable:
   const plan = planFor(board, tile);
   // What is to stand here comes before what stands here now.
   const coming = plan && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
-  const about = (coming ? `<b class="title">${escape(t(`thing.${plan.def}`))}</b>` : thingHtml(session, board, tile)) + (plan ? planText(session, board, plan, tile, true) : '');
+  const about = (coming ? `<b class="title">${escape(t(`thing.${plan.def}`))}</b>` : thingHtml(session, board, tile)) + (plan ? planText(session, board, plan, tile, true) : '')
+    // A machine or rack is used until its place is taken, so what can be set at it stays within reach.
+    + (coming && (board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan) ? thingHtml(session, board, tile) : '');
   return about && about + actions(board, tile, movable, asker);
 }
 

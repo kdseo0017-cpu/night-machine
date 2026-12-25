@@ -92,9 +92,9 @@ function placing(ctx: StepContext, rule: (g: Battle) => CommandResult, more = fa
     const before = g.b.jobs.filter((j) => j.kind === 'build' || j.kind === 'move');
     const result = rule(g);
     const jobs = g.b.jobs.filter((j) => j.id >= first).map((j) => j.id);
-    if (jobs.length > 0) {
-      // What the same stroke had placed itself is not wanted back.
-      const gone = before.filter((j) => !g.b.jobs.includes(j) && !(more && g.b.batch.includes(j.id))).map(calledOff);
+    // What the same stroke had placed itself is not wanted back.
+    const gone = before.filter((j) => !g.b.jobs.includes(j) && !(more && g.b.batch.includes(j.id))).map(calledOff);
+    if (jobs.length > 0 || gone.length > 0) {
       const off = [...((more && g.b.off) || []), ...gone];
       if (off.length > 0) g.b.off = off;
       else delete g.b.off;

@@ -38,7 +38,7 @@ describe('texts', () => {
       for (const found of readFileSync(file, 'utf8').matchAll(/(?:no|reject)\('([a-zA-Z]+)'\)|reason: '([a-zA-Z]+)'/g)) reasons.add((found[1] ?? found[2]) as string);
     }
     for (const found of ['placement', 'errands'].map((x) => readFileSync(`src/sim/battle/${x}.ts`, 'utf8')).join().matchAll(/(?:return|\?|:|[^=]=) '([a-z][a-zA-Z]+)'/g)) {
-      if (!['mount', 'base', 'object', 'crop', 'auto', 'ordered', 'job', 'repair', 'raid', 'build', 'move'].includes(found[1] as string)) reasons.add(found[1] as string);
+      if (!['mount', 'base', 'object', 'crop', 'auto', 'ordered', 'job', 'repair', 'raid', 'build', 'move', 'demolish'].includes(found[1] as string)) reasons.add(found[1] as string);
     }
     expect(reasons.size).toBeGreaterThan(20);
     const foundation = ['badSize', 'mountAttached', 'alreadyWrecked', 'notWrecked'];
@@ -70,7 +70,7 @@ describe('texts', () => {
     const causes = words('src/sim/types.ts', "type: 'otter.down'; otter: number; cause:");
     expect([lacks.length, causes.length]).toEqual([9, 3]);
     for (const key of [...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
-    expect([statuses.length, waits.length, phases.length]).toEqual([15, 14, 4]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([15, 15, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 

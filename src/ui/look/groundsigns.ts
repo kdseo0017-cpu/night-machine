@@ -366,6 +366,7 @@ export class GroundSigns {
       else this.around(board, K.hover, signs.frame, this.frameHeight(board, framed));
     }
     const { preview, hover } = signs;
+    for (const tiles of signs.leaving) if (tiles[0] !== undefined) this.around(board, K.blocked, tiles, this.top(board, tiles[0], onWall(preview?.def ?? '')) + 0.01, REDDER);
     if (preview) {
       const high = this.top(board, preview.tiles[0] ?? preview.tile, onWall(preview.def));
       // A whole module is one large plate.
