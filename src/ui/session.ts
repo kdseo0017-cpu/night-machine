@@ -12,6 +12,7 @@ import { calendarTick, hourTicks, skyAt, type Sky } from '../sim/battle/calendar
 import { lengthOf, onGround } from '../sim/battle/travel';
 import { DIAGONAL_STEP, STRAIGHT_STEP } from '../sim/pathfinding/types';
 import type { BattleState, Monster, Stride } from '../sim/battle/types';
+import type { Newcomer } from '../sim/battle/crew';
 import type { GameCommand, GameEvent } from '../sim/types';
 
 /** A record file: the command log, and the hash of the world it ends in, to prove that a replay matches. */
@@ -34,6 +35,8 @@ export interface SlotFile {
 export interface NewRun {
   seed: number;
   start: StartId;
+  /** The otters chosen for it; without them the fixed ones. */
+  crew?: Newcomer[];
 }
 
 /** One simulation for each way to start: they differ only in their config. */
@@ -132,9 +135,18 @@ export class Session {
       this.world = this.sim.createWorld(from.seed);
       this.configs = this.sim.configHash;
       this.recorder = new Recorder(this.sim, this.world);
+      // The first order of the run, so that its record and its saves hold them.
+      if ('start' in from && from.crew) this.recorder.order([{ type: 'crew.choose', crew: from.crew }]);
     }
     this.track();
     this.drivenBefore = this.driven;
+  }
+
+  /** The otters that were chosen for this run, or undefined when it has the fixed ones. */
+  get crew(): Newcomer[] | undefined {
+    const first = (this.playback ?? this.recorder.log).entries[0];
+    const chosen = first?.tick === 0 ? first.commands.find((c) => c.type === 'crew.choose') : undefined;
+    return chosen && structuredClone(chosen.crew);
   }
 
   /** What the save slot keeps. */

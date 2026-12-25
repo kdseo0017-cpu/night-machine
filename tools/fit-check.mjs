@@ -63,6 +63,8 @@ const start = async (button) => {
   await wait(300);
   if (button) await press(button);
   if (await page.isVisible('#fresh')) await press('#freshYes');
+  // The three otters of a new game are chosen first (tools/start-check.mjs looks at that screen).
+  if (await page.isVisible('#choose')) await press('#choose [data-act="begin"]');
   await wait(300);
 };
 /** Clicks the middle of a thing. */

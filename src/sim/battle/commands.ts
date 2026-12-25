@@ -5,6 +5,7 @@ import { at, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
+import { enter, isNewcomer } from './crew';
 import { switchCrops } from './crops';
 import { orderErrand } from './errands';
 import { placeModule } from './modules';
@@ -28,6 +29,7 @@ import { inBounds } from '../map/tiles';
 
 type BattleCommand = Extract<
   CommandType,
+  | 'crew.choose'
   | 'lever.set'
   | 'travel.set'
   | 'travel.go'
@@ -359,6 +361,14 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'rack.accept': (ctx, cmd) =>
     !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on)),
   'fuel.fill': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => fillUp(g, cmd.on))),
+  'crew.choose': (ctx, cmd) =>
+    inBattle(ctx, (g) => {
+      const crew: unknown = cmd.crew;
+      if (!Array.isArray(crew) || crew.length !== g.b.otters.length || !crew.every((o) => isNewcomer(g.cfg.skills, o))) return BAD;
+      if (ctx.world.clock.tick > 0 || g.b.otters.some((o) => o.trade !== undefined)) return no('begun');
+      enter(g, crew);
+      return OK;
+    }),
   'lever.set': (ctx, cmd) => (typeof cmd.down !== 'boolean' ? BAD : inBattle(ctx, (g) => setLever(g, cmd.down))),
   'otter.shock': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.wall) ? BAD : inBattle(ctx, (g) => orderShock(g, cmd.otter, cmd.wall))),
   'otter.charge': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => sendForCharge(g, cmd.otter))),

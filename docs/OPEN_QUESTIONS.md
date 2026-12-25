@@ -723,6 +723,22 @@ Third pass (2026-12-22):
 - Working out every turret's target each tick costs little: 62 monsters against 8 turrets and a mortar take 0.08 ms a tick instead of 0.03, 22 turrets and 10 mortars 0.28 instead of 0.04. A tick is 33 ms long.
 - Extra firing steps do not pay for the bots: the stepper wins less often than the saver. They fill three corners and two sides with steps before they save for the mortar, and never send an otter by hand.
 
+## The first otters (build 4, 2026-12-25)
+
+Built from `docs/DECISIONS.md`, 2026-12-22 (addendum 4), addenda 35 and 39 of 2026-12-25 (on `main`), and sections 11 and 12 of `docs/design/power-research-craft-skills.md`. Drawing: `src/sim/battle/crew.ts`, numbers `src/config/crew.ts`; screen: `src/ui/startScreen.ts`. Pictures of the built screen: `docs/art/start-otters-838.png`, `start-otters-1680.png` and the two with `-locked`.
+
+### Claude's choices (built this way, not approved yet)
+
+- **CO-R1 Names stay with the places.** There are only three names, themselves placeholders (FP-R21), and no list to draw from. So the left card is always Mori with the yellow scarf, the middle one Duna, the right one Pebble; drawing anew changes job, age, skills and talents, not name and face. *[Claude, for testing]* **To ask:** a list of names, and faces that differ?
+- **CO-R2 Every otter can be locked, all three as well** (addendum 39; before, only one). With all three locked there is nothing to draw and the button is off.
+- **CO-R3 Words of the jobs.** Builder, technician, researcher, doctor, guard, cook, farmer, miner, raw talent; in Korean 건설공, 기술자, 연구원, 의사, 경비병, 요리사, 농부, 광부, 원석. The talents are "passion" and "genius", 열정 and 천재. The titles of the old game are open and not drawn. *[Claude, for testing]*
+- **CO-R4 One flame is a passion, two are a genius,** behind the bar of the skill. *[Claude, for testing]*
+- **CO-R5 Back** (button, Esc or right click) leads to where one came from: to the title, or to the run as it was. Nothing is saved or lost before "Begin".
+- **CO-R6 "This start again"** after a lost run brings the same ground and the same three otters; "From the beginning" opens the choice.
+- **CO-R7 The two starts for testing** keep the three fixed otters and skip the choice, and so do all older saves and records.
+- **CO-R8 No help for bad luck.** A set may have nobody who can build or craft; drawing anew is the only remedy, as decided.
+- The job and the age are kept in the run, but no window of the game shows them yet, and the cells of the work table have no flames yet; both wait for the new screen.
+
 ## Small windows (2026-12-25)
 
 The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.

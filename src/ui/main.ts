@@ -8,7 +8,7 @@ import { LookPainter } from './look/painter';
 import { busyNight, Measure } from './measure';
 import { Overlay } from './overlay';
 import type { Painter, PainterKind, Quality, Seen } from './painter';
-import type { StartId } from '../config';
+import { START_CONFIGS, type StartId } from '../config';
 import { hashWorld } from '../core';
 import type { GameCommand, GameEvent } from '../sim/types';
 import { landAt } from '../sim/battle/derive';
@@ -22,6 +22,7 @@ import { Sound } from './sound';
 import { Stage } from './stage';
 import { Notes } from './notes';
 import { Saves, type SaveKind } from './saves';
+import { StartScreen } from './startScreen';
 import { escape } from './bits';
 import { clockText } from './words';
 
@@ -80,8 +81,11 @@ const hud = new Hud(
     },
     window: (name) => openWindow(name),
     closeMenu: () => closeMenu(),
-    again: () => askFirst(() => begin({ seed: newSeed(), start: 'beginning' })),
-    same: () => askFirst(() => begin({ seed: session.seed, start: session.start })),
+    again: () => askFirst(() => choose(newSeed())),
+    same: () => {
+      const { seed, start, crew } = session;
+      askFirst(() => begin({ seed, start, ...(crew && { crew }) }));
+    },
     save: saveRecord,
     goOn: () => {
       hud.survived = false;
@@ -413,11 +417,31 @@ function closeMenu(): void {
   byId('menu').hidden = true;
   letGo();
 }
-/** The ways to start, from the title. */
+/** The first otters of a new game are chosen before anything of it is there; until then the run under the screen stays as it is. */
+const startScreen = new StartScreen(START_CONFIGS.beginning.battle, {
+  begin: (seed, crew) => {
+    open();
+    begin({ seed, start: 'beginning', crew });
+  },
+  back: () => {
+    startScreen.close();
+    letGo();
+    if (!started) showTitle();
+  },
+  clicked: () => sound.play('click'),
+});
+function choose(seed: number): void {
+  if (started) hold();
+  byId('intro').hidden = true;
+  startScreen.open(seed);
+}
+/** The ways to start, from the title. The starts for testing have their fixed otters. */
 const startNew = (start: StartId): void =>
   askFirst(() => {
+    const seed = seedFromAddress() ?? newSeed();
+    if (start === 'beginning') return choose(seed);
     open();
-    begin({ seed: seedFromAddress() ?? newSeed(), start });
+    begin({ seed, start });
   });
 const pullLever = (): void => {
   const b = session.board().b;
@@ -566,6 +590,10 @@ for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
 
 addEventListener('keydown', (e) => {
   if (measure.on) return;
+  if (startScreen.isOpen) {
+    if (e.code === 'Escape' && !e.repeat) startScreen.back();
+    return;
+  }
   if (e.code === 'Escape' && !e.repeat) {
     // The windows over the title close with it too.
     if (!byId('fresh').hidden) return byId('freshNo').click();

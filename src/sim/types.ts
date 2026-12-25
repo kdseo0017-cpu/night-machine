@@ -12,6 +12,7 @@
  * 2026-12-22: build 1 (src/sim/battle): goods and devices, raids by the base signal, driving, the dark era.
  */
 import type { BattleDerived } from './battle/derive';
+import type { Newcomer } from './battle/crew';
 import type { BattleState, JobKind, MonsterRole, Travel } from './battle/types';
 import type { Activity, Column, Diet, Mark, Shift } from '../config';
 import type { BuildingLayer, MapDerived, MapState, TileIndex } from './map/types';
@@ -63,6 +64,8 @@ export type GameCommand =
   | { type: 'door.lock'; tile: TileIndex; locked: boolean }
   // --- Build 1. All of these reject with `noBattle` outside the battle scenario; inside it, `drive` and the debug
   // commands except debug.wreck, debug.raid and debug.goods reject with `inBattle`.
+  /** The otters the run begins with, one for each of the fixed ones, before anything else has happened. Rejects: begun (time has passed, or they are chosen already). */
+  | { type: 'crew.choose'; crew: Newcomer[] }
   /**
    * Pull the lever. Down is possible only while a raid is active; while the machine moves it anchors first, and the
    * turrets come on once the anchor holds. Rejects: leverLocked, unchanged.

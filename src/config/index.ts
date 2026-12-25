@@ -22,6 +22,8 @@ export type * from './shock';
 export type * from './walls';
 export { SKILLS } from './skills';
 export type * from './skills';
+export { crewNumbers, JOBS } from './crew';
+export type * from './crew';
 
 /**
  * A building content record. Systems read these properties, never the record's id. The rules apply only

@@ -327,6 +327,12 @@ const agree = async () => {
   await press('#freshYes');
   await wait(200);
 };
+/** A new game begins on the screen on which its three otters are chosen; here the first three drawn are taken. */
+const take = async () => {
+  if (!(await page.isVisible('#choose'))) return;
+  await press('#choose [data-act="begin"]');
+  await wait(200);
+};
 const kept = (which = '') => page.evaluate((w) => localStorage.getItem(`night-machine-save${w}`), which);
 const visit = async () => {
   await page.goto('about:blank');
@@ -344,6 +350,7 @@ const open = async (button) => {
   if (button) await press(button);
   await wait(200);
   await agree();
+  await take();
 };
 
 /** Goes on from the bare start to a small base: the cut closed, and in the core what one closed module has room for. */
@@ -377,6 +384,9 @@ await shot('00-title');
 await wordsWhole('title');
 expect(!(await page.isVisible('#goOn')), 'nothing to continue at first');
 await press('#start');
+expect(await page.isVisible('#choose'), 'a new game begins with the choice of three otters');
+await take();
+expect(!(await page.isVisible('#choose')), 'and goes on with the chosen ones');
 // The generator is full, and there is no other shale.
 const heap = (b) => Object.values(b.stock).reduce((n, x) => n + (x.shale ?? 0), 0) + b.objects.reduce((n, o) => n + (o.def === 'heart' ? 0 : (o.holds.shale ?? 0)), 0);
 expect(heap(await battle()) === 0 && (await text('#goods [data-item="shale"]')) === '0', 'at first there is no shale but in the generator');
