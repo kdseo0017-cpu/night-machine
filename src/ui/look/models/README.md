@@ -53,5 +53,4 @@ drawn; what else each of them needs:
 - `hospital` (1x2): `bed: true` in the config, as every bed, so that the patient lies in it and under the blanket.
 - `lever` (1x1, follows `leverDown` by itself): nothing.
 - `piece` (a turret or a mortar as goods): items with the ids `turret` and `mortar`, and a device with a `plate` that makes them.
-- `potato`, `fiberwood`: their entries in `DayConfig.crops`; `World.crops` draws every crop there is. A crop that can die or
-  wants power needs `state.wither` and `state.off` there.
+- `fiberwood`: its entry in `DayConfig.crops`; `World.crops` draws every crop there is, withered and unlit as well.
