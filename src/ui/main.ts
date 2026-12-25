@@ -606,7 +606,7 @@ addEventListener('pointerup', () => (document.activeElement as HTMLElement | nul
 /** The space bar: `used` = the view was dragged while it was down. */
 let space = { held: false, used: false };
 /** `button` = the one that is down, `pan` = it can only move the view. */
-const press = { down: false, moved: false, button: 0, pan: false, x: 0, y: 0, lift: null as ReturnType<Controls['liftable']>, dragging: false, painting: false, marking: false, wipe: null as ReturnType<Controls['wipes']> };
+const press = { down: false, moved: false, button: 0, pan: false, x: 0, y: 0, painting: false, marking: false, wipe: null as ReturnType<Controls['wipes']> };
 
 /** Pixels of the picture per pixel of the page. */
 function pixelRatio(): number {
@@ -632,14 +632,12 @@ view.addEventListener('pointerdown', (e) => {
   // The middle button, the right one and any with space held move the view (docs/design/raids-screen.md, 1.12.1), but the
   // right one that goes down on a plan wipes.
   const pan = e.button !== 0 || space.held;
-  // While an otter is being sent about, nothing is picked up by a drag.
-  const free = !pan && controls.tool.kind === 'hand' && !session.playback && controls.lifts(session, at.x, at.y, at.otters) && !controls.sends(board);
   const painting = !pan && controls.draws(board) && !session.playback;
   controls.startStroke(at.x, at.y);
   const marking = !pan && !painting && !session.playback && controls.startMarking(board);
   const wipe = !session.playback && !space.held && e.button !== 1 ? controls.wipes(board, e.button === 2) : null;
   if (painting) controls.use(session, at.x, at.y, at.otters);
-  Object.assign(press, { painting, marking, wipe, pan, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY, dragging: false, lift: free ? controls.liftable(board, controls.hover) : null });
+  Object.assign(press, { painting, marking, wipe, pan, button: e.button, down: true, moved: false, x: e.clientX, y: e.clientY });
 });
 view.addEventListener('pointermove', (e) => {
   mouse.over = true;
@@ -648,14 +646,10 @@ view.addEventListener('pointermove', (e) => {
     if (controls.marking) controls.marking.box = true;
     if (space.held) space.used = true;
     if (press.wipe) controls.startWiping(press.wipe);
-    if (press.lift) {
-      controls.reset();
-      controls.tool = press.lift;
-      press.dragging = true;
-    }
   }
-  // With a tool in hand the left button leaves the view where it is.
-  if (press.down && press.moved && !press.dragging && !press.painting && !press.marking && !press.wipe && (press.pan || controls.tool.kind === 'hand')) {
+  // With a tool in hand the left button leaves the view where it is; with nothing in hand it moves it, whatever it went
+  // down on: things are moved from their panel only [director 2026-12-25].
+  if (press.down && press.moved && !press.painting && !press.marking && !press.wipe && (press.pan || controls.tool.kind === 'hand')) {
     const k = pixelRatio();
     show.camera.pan((e.clientX - mouse.x) * k, (e.clientY - mouse.y) * k);
   }
@@ -670,22 +664,15 @@ view.addEventListener('pointerup', (e) => {
   queueMicrotask(() => controls.endStroke());
   const at = point(e);
   // Two buttons at once end here with the one let go last: that is no click, and nothing is put down.
-  if (e.button !== press.button) {
-    if (press.dragging) controls.reset();
-    return;
-  }
+  if (e.button !== press.button) return;
   if (e.button === 2 && !press.moved) return hud.stepBack(() => !session.playback && (controls.order(session) || controls.callOff(session)));
   if (session.playback || press.pan || press.painting) return;
   if (press.marking) controls.endMarking(session);
-  else if (press.dragging) {
-    controls.use(session, at.x, at.y, at.otters);
-    controls.reset();
-  } else if (!press.moved) controls.use(session, at.x, at.y, at.otters);
+  else if (!press.moved) controls.use(session, at.x, at.y, at.otters);
 });
 view.addEventListener('pointercancel', () => {
   press.down = false;
   controls.endStroke();
-  if (press.dragging) controls.reset();
 });
 view.addEventListener('pointerleave', () => {
   mouse.over = false;

@@ -614,16 +614,20 @@ await shot('03-preview');
 await clickTile(5, 6);
 expect((await battle()).jobs.some((j) => j.def === 'smelter'), 'a smelter is planned');
 await page.keyboard.press('Escape');
-// A turret is carried to another wall, and the plan is cancelled.
+// Dragging a turret moves the view and nothing else; "Move" in its panel carries it to another wall, and the plan is cancelled.
 const from = await at(8, 0);
-const to = await at(8, 3);
 await page.mouse.move(from.x, from.y);
 await page.mouse.down();
-await page.mouse.move(to.x, to.y, { steps: 8 });
+await page.mouse.move(from.x - 60, from.y + 40, { steps: 8 });
 await wait(150);
 await page.mouse.up();
 await wait(150);
-expect((await battle()).jobs.some((j) => j.kind === 'move'), 'dragging a turret plans its move');
+const dragged = await at(8, 0);
+expect(!(await battle()).jobs.some((j) => j.kind === 'move') && Math.abs(dragged.x - from.x + 60) < 2 && Math.abs(dragged.y - from.y - 40) < 2, 'dragging a turret moves the view and nothing else');
+await clickTile(8, 0);
+await page.click('#info [data-move]');
+await clickTile(8, 3);
+expect((await battle()).jobs.some((j) => j.kind === 'move'), '"Move" and a click plan its move');
 await clickTile(8, 3, 'right');
 expect(!(await battle()).jobs.some((j) => j.kind === 'move'), 'the right button cancels the plan');
 await tool('turret');

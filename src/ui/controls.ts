@@ -214,16 +214,6 @@ export class Controls {
     return p.kind === 'floor' ? roomAt(board.d, this.inspected) === roomAt(board.d, this.hover) : samePanel(board, this.inspected, this.hover);
   }
 
-  /**
-   * Does a drag from here take up the thing on the tile? Not from under an otter, unless the thing itself is picked.
-   * `otters` = those that are seen at this place, the topmost first: the painter knows, from the plain map it follows
-   * from where they stand.
-   */
-  lifts(session: Session, x: number, y: number, otters: readonly number[] = ottersAt(session, x, y)): boolean {
-    const pile = this.pile(session, otters);
-    return pile[0]?.kind !== 'otter' || pile.some((p) => p.kind === 'thing' && this.picked(session.board(), p));
-  }
-
   /** What could be picked up on a tile: the turret first, then the furniture. */
   liftable(board: Board, tile: number): Tool | null {
     if (tile < 0) return null;
@@ -474,7 +464,10 @@ export class Controls {
     this.hover = hover;
   }
 
-  /** The player lets go of what they carry, or clicks with a tool in hand. `otters` as in `lifts`. */
+  /**
+   * The player puts down what they carry, or clicks with a tool in hand. `otters` = those that are seen at this place, the
+   * topmost first: the painter knows, from the plain map it follows from where they stand.
+   */
   use(session: Session, x: number, y: number, otters: readonly number[] = ottersAt(session, x, y)): void {
     const board = session.board();
     const { tool, hover } = this;

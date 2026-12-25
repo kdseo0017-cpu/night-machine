@@ -271,8 +271,10 @@ export type GameEventBody =
  */
 export interface TurretPower {
   tile: TileIndex;
-  /** Squared distance in tiles from its target to the outer walls, 0 inside. */
+  /** Squared distance in tiles to the outer walls from the nearest it would hit, 0 inside. */
   away: number;
+  /** Damage it would do in a second for its power, in whole numbers. */
+  worth: number;
   power: 'held' | 'kept' | 'fresh' | 'off';
 }
 

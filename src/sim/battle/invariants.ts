@@ -11,9 +11,11 @@ import { inputsOf } from './devices';
 import { trayRoom } from './goods';
 import { shellNow } from './heat';
 import { calendarTick, dutyOf, takesWork } from './calendar';
-import { flood } from './placement';
+import type { Board } from './battle';
+import { flood, jobTiles } from './placement';
 import { crush, groundKey, standingAt, tileOfGround } from './terrain';
 import { isBound } from './travel';
+import { FAR, canGoOut, reachOf } from './ways';
 import type { BattleState, Goods, Place, Repair, Stride, TurretAim, Otter } from './types';
 
 /** `ticked` = right after a step. After an order without a tick the crew has not looked round yet for what else is broken. */
@@ -312,7 +314,7 @@ function checkGoods(world: World, config: GameConfig): string[] {
   for (const o of b.otters) if (o.meal && o.meal.from >= 0) eaten[`${o.meal.from}:${o.meal.item}`] = (eaten[`${o.meal.from}:${o.meal.item}`] ?? 0) + 1;
   const picks = trips.flatMap((h) => h.picks.map((p) => ({ ...p, item: h.item })));
   for (const { from, item } of picks) {
-    const there = from.at === 'tile' ? b.stock[String(from.id)] : b.objects.find((o) => o.id === from.id)?.holds;
+    const there = from.at === 'tile' ? b.stock[String(from.id)] : from.at === 'job' ? b.jobs.find((j) => j.id === from.id)?.got : b.objects.find((o) => o.id === from.id)?.holds;
     const promised = picks.reduce((n, q) => n + (q.from.at === from.at && q.from.id === from.id && q.item === item ? q.amount : 0), from.at === 'tile' ? (eaten[`${from.id}:${item}`] ?? 0) : 0);
     if (promised > (there?.[item] ?? 0)) out.push(`${promised} ${item} promised from ${from.at} ${from.id}, which has ${there?.[item] ?? 0}`);
   }
@@ -449,7 +451,7 @@ export function checkPower(events: readonly GameEvent[], world: World, config: G
     if (shooter >= 0 && (b.aiming[String(shooter)]?.onSince ?? 0) < 0) out.push(`turret ${shooter} fired without power`);
     if (e.type !== 'turrets.power') continue;
     const standby = Object.keys(mount).reduce((sum, key) => sum + (mount[key]?.wrecked ? 0 : draw(Number(key)) * power.standbyShare), 0);
-    const more = (p: TurretPower, q: TurretPower): boolean => p.away < q.away || (p.away === q.away && p.tile < q.tile);
+    const more = (p: TurretPower, q: TurretPower): boolean => p.away < q.away || (p.away === q.away && (p.worth > q.worth || (p.worth === q.worth && p.tile < q.tile)));
     const need = (list: TurretPower[]): number => list.reduce((sum, x) => sum + draw(x.tile) * (1 - power.standbyShare), 0);
     for (const off of e.turrets.filter((x) => x.power === 'off')) {
       if (!e.turrets.some((x) => x.power === 'fresh' && more(off, x))) continue;
@@ -895,6 +897,83 @@ const EIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, 
 
 /** No place at a wall stays free for longer while somebody of a crowd could step up to it. */
 export const HOLE_SECONDS = 2;
+
+/**
+ * Can this plan be finished with what is aboard, all of it for this one plan alone? Goods in the places of other plans and
+ * in the trays of benches count, those in a piece that is begun do not, but the piece does.
+ */
+function couldStand(b: BattleState, cfg: BattleConfig, config: GameConfig, cost: Goods): boolean {
+  const left: Goods = {};
+  for (const item of Object.keys(cfg.items)) left[item] = (b.made[item] ?? 0) - (b.used[item] ?? 0);
+  const benches = b.objects.filter((o) => cfg.objects[o.def]?.device?.recipes && !cfg.objects[o.def]?.device?.dishes);
+  for (const o of b.objects) {
+    const def = cfg.objects[o.def];
+    if (!benches.includes(o) && (def?.device || def?.fuelStore)) for (const item of Object.keys(o.holds)) left[item] = (left[item] ?? 0) - (o.holds[item] ?? 0);
+    const takes = benches.includes(o) && o.progress > 0 ? (def?.device?.recipes?.[o.makes]?.takes ?? {}) : {};
+    if (Object.keys(takes).length === 0 || Object.keys(takes).some((item) => (o.holds[item] ?? 0) < (takes[item] ?? 0))) continue;
+    for (const item of Object.keys(takes)) left[item] = (left[item] ?? 0) - (takes[item] ?? 0);
+    if (o.on) left[o.makes] = (left[o.makes] ?? 0) + 1;
+  }
+  const draw = (item: string, amount: number): boolean => {
+    const have = Math.min(amount, Math.max(0, left[item] ?? 0));
+    left[item] = (left[item] ?? 0) - have;
+    if (have === amount) return true;
+    const maker = benches.find((o) => o.on && cfg.objects[o.def]?.device?.makes.includes(item));
+    const need = config.buildings[item] ? (cfg.structures[item]?.needs ?? '') : '';
+    const takes = maker && (need === '' || b.research.done.includes(need)) ? (cfg.objects[maker.def]?.device?.recipes?.[item]?.takes ?? {}) : {};
+    return Object.keys(takes).length > 0 && Object.keys(takes).every((x) => draw(x, (amount - have) * (takes[x] ?? 0)));
+  };
+  return Object.keys(cost).every((item) => draw(item, cost[item] ?? 0));
+}
+
+/**
+ * Nobody stands about while there is something to do that the player has asked for: with an idle otter whose working hours
+ * these are, a plan that all goods aboard would do for gets on within `HOURS`, and what is marked for digging is dug when
+ * there is a way to it and room for a load. Feed it the open battle every now and then.
+ */
+export class IdleWatch {
+  private static readonly HOURS = 1;
+  private plans = { tick: -1, mark: '' };
+  private digs = -1;
+
+  check(g: Board): string[] {
+    const { b, cfg, config, clock } = g;
+    const now = clock.colonyTick;
+    const long = IdleWatch.HOURS * cfg.time.hourSeconds * config.tickRate;
+    const out: string[] = [];
+    const idle = b.raid || b.leverDown ? [] : b.otters.filter((o) => o.idle && !o.down && !o.asleep && o.outfit === 'work' && takesWork(config, b, clock, o) && o.exhaustion < cfg.day.exhaustion.wornOutFrom);
+    const works = idle.some((o) => o.marks.construction !== 'never' && o.marks.crafting !== 'never');
+    const open = (j: BattleState['jobs'][number]): boolean => j.otter < 0 && j.layer !== 'deck' && j.kind === 'build' && (j.layer !== 'mount' || g.map.base[String(j.tile)]?.wrecked === false);
+    const waits = works ? b.jobs.filter((j) => open(j) && couldStand(b, cfg, config, j.cost)) : [];
+    const benches = b.objects.filter((o) => cfg.objects[o.def]?.device?.recipes);
+    const mark = JSON.stringify([b.jobs.map((j) => [j.id, j.got, j.done]), benches.map((o) => [o.holds, o.progress]), b.otters.map((o) => (o.haul?.to.at === 'job' || o.device >= 0 ? [o.x, o.y, o.carry] : 0))]);
+    if (waits.length === 0 || mark !== this.plans.mark) this.plans = { tick: now, mark };
+    else if (now - this.plans.tick > long) out.push(`nothing gets on although there is enough for ${waits.map((j) => `${j.def} ${j.id}`).join(', ')} and ${idle.map((o) => o.id).join(', ')} stand about`);
+
+    const digs = idle.some((o) => {
+      if (o.marks.mining === 'never' || !canGoOut(g)) return false;
+      const reach = reachOf(g, o);
+      return Object.keys(b.land.marked).some((key) => {
+        const tile = tileOfGround(b, key, g.d.width, g.d.height);
+        if (b.otters.some((x) => x.dig?.tile === tile)) return false;
+        return EIGHT.some(([dx, dy]) => !onDeck(b, g.d.width, tile + dy * g.d.width + dx) && reach.of(tile + dy * g.d.width + dx) < FAR) && this.roomFor(g) >= (1 + b.otters.filter((x) => x.dig || x.carry).length) * cfg.goods.carryVolume;
+      });
+    });
+    if (!digs) this.digs = now;
+    else if (now - this.digs > long) out.push(`nobody digs what is marked, and ${idle.map((o) => o.id).join(', ')} stand about`);
+    return out;
+  }
+
+  /** Volume that is free on the bare floor, on tiles that nothing lies on yet. */
+  private roomFor(g: Board): number {
+    const { b, cfg } = g;
+    const { width } = g.d;
+    const taken = new Set(b.objects.flatMap((o) => footprint(objectDef(cfg, o), o.tile, o.turned, width)));
+    let sum = 0;
+    for (let tile = 0; tile < g.d.deck.length; tile++) if (g.d.deck[tile] === 1 && isFloor(b, width, tile) && !taken.has(tile) && !g.map.base[String(tile)] && !b.stock[String(tile)] && !b.jobs.some((j) => j.layer !== 'deck' && jobTiles(g, j).includes(tile))) sum += cfg.goods.floorVolume;
+    return sum;
+  }
+}
 
 /**
  * Nobody is stuck: an otter that has a job, a trip or a machine gets somewhere with it. Feed it every world in turn; it

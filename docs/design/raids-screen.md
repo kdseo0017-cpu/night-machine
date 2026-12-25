@@ -194,7 +194,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 
 ### 1.12 View and mouse
 
-1. *(old)* The wheel zooms by 1.2 a notch and keeps the point under the mouse in place. Dragging with the middle or right button, or with space held, always pans, except that the right button wipes plans when it goes down on one with nothing in hand and no otter selected *(decided 2026-12-25)*; dragging with the left button pans when no tool is chosen.
+1. *(old)* The wheel zooms by 1.2 a notch and keeps the point under the mouse in place. Dragging with the middle or right button, or with space held, always pans, except that the right button wipes plans when it goes down on one with nothing in hand and no otter selected *(decided 2026-12-25)*; dragging with the left button pans when no tool is chosen, on a turret or a piece of furniture too: nothing is moved by dragging it *(decided 2026-12-25)*. Only digging is still marked by a drag that begins on a rock or a vein.
 2. *(old)* Up to 8 pixels of movement are still a click.
 3. *(old)* The view stops 2 tiles beyond the edge of the map; a map smaller than the screen is centred. A key brings the view back to the machine.
 4. *(old)* What is drawn as possible is possible: the preview runs the game's own check, and a refused tile says why. Dragging a wall marks a line or an outline, and only the tiles that are possible are ordered.

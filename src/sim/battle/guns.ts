@@ -13,7 +13,7 @@ import { eyes, modulesOf, seen } from './derive';
 import { getsThrough, shellNow, warm } from './heat';
 import { removeMonster } from './monsters';
 import { onGround } from './travel';
-import { givePower, readPower, turretDraw, type PowerClaim } from './power';
+import { givePower, readPower, turretDraw, worthOf, type PowerClaim } from './power';
 import { moodStep, remember, shareMood } from './needs';
 import type { Monster, Otter, RaidRecord } from './types';
 
@@ -63,21 +63,27 @@ function strike(g: Battle, m: Monster, id: string, weapon: WeaponDef): void {
   hurtMonster(g, m, weapon.damage * getsThrough(g.cfg, shellNow(g.cfg, m), weapon.penetration), id);
 }
 
-/** One burst of a flame turret on `tile`: everything it sees in the cone around its target gets hotter. */
-function burn(g: Battle, id: string, weapon: WeaponDef, tile: TileIndex, target: Monster): void {
+/** Every monster that a flame turret on `tile` sees in the cone around its target, within its range. */
+function inCone(g: Board, weapon: WeaponDef, tile: TileIndex, target: Monster): Monster[] {
   const x = tile % g.d.width;
   const y = Math.floor(tile / g.d.width);
   const [aimX, aimY] = [target.x - x, target.y - y];
   const aim2 = aimX * aimX + aimY * aimY;
-  g.ctx.emit({ type: 'flame', weapon: id, shooter: tile, fromX: x, fromY: y, x: target.x, y: target.y });
-  if (g.b.raid) g.b.raid.lively = g.tick;
-  for (const m of g.b.monsters) {
+  return g.b.monsters.filter((m) => {
     const [dx, dy] = [m.x - x, m.y - y];
     const d2 = dx * dx + dy * dy;
     const dot = dx * aimX + dy * aimY;
-    if (d2 > weapon.range * weapon.range || dot <= 0 || dot * dot < weapon.coneCosSquared * d2 * aim2 || !seen(g.d, tile, at(g, m))) continue;
-    warm(g.cfg, m, weapon, weapon.shotSeconds);
-  }
+    return d2 <= weapon.range * weapon.range && dot > 0 && dot * dot >= weapon.coneCosSquared * d2 * aim2 && seen(g.d, tile, at(g, m));
+  });
+}
+
+/** One burst of a flame turret on `tile`: everything it sees in the cone around its target gets hotter. */
+function burn(g: Battle, id: string, weapon: WeaponDef, tile: TileIndex, target: Monster): void {
+  const x = tile % g.d.width;
+  const y = Math.floor(tile / g.d.width);
+  g.ctx.emit({ type: 'flame', weapon: id, shooter: tile, fromX: x, fromY: y, x: target.x, y: target.y });
+  if (g.b.raid) g.b.raid.lively = g.tick;
+  for (const m of inCone(g, weapon, tile, target)) warm(g.cfg, m, weapon, weapon.shotSeconds);
 }
 
 function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster, better = 0): void {
@@ -135,6 +141,10 @@ function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number, targets: r
   return best;
 }
 
+function inBlast(weapon: WeaponDef, at: { x: number; y: number }, m: Monster): boolean {
+  return Math.abs(m.x - at.x) <= weapon.blast && Math.abs(m.y - at.y) <= weapon.blast;
+}
+
 export function landShells(g: Battle): void {
   const { b } = g;
   const landing = b.shells.filter((s) => s.land <= g.tick);
@@ -143,7 +153,7 @@ export function landShells(g: Battle): void {
   for (const s of landing) {
     const weapon = g.cfg.weapons[s.weapon];
     if (!weapon) continue;
-    const hit = b.monsters.filter((m) => Math.abs(m.x - s.x) <= weapon.blast && Math.abs(m.y - s.y) <= weapon.blast);
+    const hit = b.monsters.filter((m) => inBlast(weapon, s, m));
     g.ctx.emit({ type: 'shell.landed', x: s.x, y: s.y, hits: hit.length });
     for (const m of hit) strike(g, m, s.weapon, weapon);
   }
@@ -178,6 +188,16 @@ export function runTurrets(g: Battle): void {
     return weapon.fire === 'arc' ? aimShell(g, weapon, x, y, (common ??= spotted(g))) : nearestTarget(g, x, y, weapon, [tile]);
   };
 
+  /** How urgent it is that a turret hits this: how near to the walls it is, and what the power does there. */
+  const urgency = (weapon: WeaponDef, tile: TileIndex, target: Monster | { x: number; y: number }, firing: number): Pick<PowerClaim, 'away' | 'worth'> => {
+    const hits = 'id' in target ? (weapon.fire === 'flame' ? inCone(g, weapon, tile, target) : [target]) : (common ??= spotted(g)).filter((m) => inBlast(weapon, target, m));
+    // A flame does its damage by the burning that it starts.
+    const each = weapon.fire === 'flame' ? cfg.heat.burns.damage : (weapon.damage * weapon.hitChance) / weapon.shotSeconds;
+    // A mortar aims at a tile, which may be the wall itself: what counts are those its shell would hit.
+    const away = 'id' in target ? toWalls(g, target.x, target.y) : Math.min(...hits.map((m) => toWalls(g, m.x, m.y)));
+    return { away, worth: worthOf(hits.length * each, firing) };
+  };
+
   const hold = ticks(g.config, cfg.power.holdSeconds);
   const claims: PowerClaim[] = [];
   for (const key of Object.keys(map.mount)) {
@@ -191,13 +211,14 @@ export function runTurrets(g: Battle): void {
       continue;
     }
     const since = b.aiming[key]?.onSince ?? -1;
-    claims.push({ tile, firing: turretDraw(g.config, mount.def).firing, held: since >= 0 && g.tick - since < hold, away: toWalls(g, target.x, target.y) });
+    const { firing } = turretDraw(g.config, mount.def);
+    claims.push({ tile, firing, held: since >= 0 && g.tick - since < hold, ...urgency(weapon, tile, target, firing) });
   }
   if (claims.length === 0) return;
 
   const on = givePower(readPower(ctx.state, g.config).spare, claims);
   let changed = false;
-  const report = claims.map(({ tile, held, away }): TurretPower => {
+  const report = claims.map(({ tile, held, away, worth }): TurretPower => {
     const key = String(tile);
     const full = ticks(g.config, cfg.weapons[map.mount[key]?.def ?? '']?.shotSeconds ?? 0);
     const aim = (b.aiming[key] ??= { reload: full, onSince: -1 });
@@ -207,7 +228,7 @@ export function runTurrets(g: Battle): void {
       changed = true;
       aim.onSince = is ? g.tick : -1;
     }
-    return { tile, away, power: !is ? 'off' : !was ? 'fresh' : held ? 'held' : 'kept' };
+    return { tile, away, worth, power: !is ? 'off' : !was ? 'fresh' : held ? 'held' : 'kept' };
   });
   if (changed) ctx.emit({ type: 'turrets.power', turrets: report });
 

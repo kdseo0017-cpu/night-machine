@@ -522,20 +522,6 @@ describe('the mouse', () => {
     expect(shown()).toBe(`thing ${rack.id}`);
   });
 
-  it('a bed with an otter in it is dragged only once it is picked itself, anything else at once', () => {
-    const { session, controls, board } = setup();
-    const { tiles } = sleeper(board);
-    const { width } = board.d;
-    const drags = (tile: number): boolean => {
-      controls.hover = tile;
-      return controls.lifts(session, (tile % width) + 0.5, Math.floor(tile / width) + 0.5);
-    };
-    expect(drags(board.b.objects.find((x) => x.def === 'materialRack')!.tile)).toBe(true);
-    for (const tile of tiles) expect(drags(tile)).toBe(false);
-    controls.inspected = tiles[0]!;
-    for (const tile of tiles) expect(drags(tile)).toBe(true);
-  });
-
   it('one called to fight is still sent wherever nobody is, also onto furniture', () => {
     const { session, controls, board, click } = setup();
     const o = board.b.otters.at(-1)!;

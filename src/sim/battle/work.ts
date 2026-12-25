@@ -10,12 +10,13 @@ import { hourTicks, takesWork } from './calendar';
 import { objectDef } from './derive';
 import { choose, crewOf, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, nextPiece, pieceTicks, placeOffered, readiness } from './devices';
 import { cropCalls, moreWanted, shareOf, underWay } from './food';
-import { plansTake, amountOf, atHand, available, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
+import { plansTake, amountOf, atHand, available, awaited, forJob, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { cropLeaves, isAftermath, jobTakes, leaveWork, onHull, rankOfJob, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import { isStoker } from './pastime';
+import { claimOf, lentAll, spareOf, turnsOf, type Turns } from './turns';
 import { awaitsFuel } from './travel';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
 import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
@@ -49,16 +50,22 @@ function load(g: Board, item: string): number {
   return Math.floor(g.cfg.goods.carryVolume / (g.cfg.items[item]?.volume ?? 1));
 }
 
+/** The plans that have got some of an item, for one that is sure of its goods to take what they hand on (./turns.ts). */
+function lenders(g: Board, item: string): Place[] {
+  return g.b.jobs.filter((j) => amountOf(j.got, item) > 0).map((j) => ({ at: 'job', id: j.id }));
+}
+
 /**
  * The nearest place from which to bring `need` pieces to `to`, and what else of it lies close to that place. At the
- * same distance the floor comes before a rack. `oldest` = the least fresh comes before the nearest.
+ * same distance the floor comes before a rack. `oldest` = the least fresh comes before the nearest. `line` = for a plan
+ * that is sure of its goods: those further back hand on what lies nowhere else.
  */
-function gather(g: Board, reach: Reach, to: Place, item: string, need: number, may: (from: Place) => boolean, oldest = false): Trip | null {
+function gather(g: Board, reach: Reach, to: Place, item: string, need: number, may: (from: Place) => boolean, oldest = false, line: Turns | null = null): Trip | null {
   if (need < 1 || !approach(g, reach, placeTiles(g, to), anywhere)) return null;
   const { width } = g.d;
   const near = g.cfg.goods.gatherTiles;
   const found: { from: Place; tile: TileIndex; amount: number; spot: Spot; rack: number; fresh: number }[] = [];
-  for (const from of sources(g)) {
+  for (const from of line && lentAll(g, item, line) > 0 ? [...sources(g), ...lenders(g, item)] : sources(g)) {
     const amount = available(g, from, item);
     if (amount < 1 || !may(from)) continue;
     const tiles = placeTiles(g, from);
@@ -81,14 +88,14 @@ function gather(g: Board, reach: Reach, to: Place, item: string, need: number, m
 }
 
 /** A trip that brings `to` what it needs of an item. `any` = even the single pieces a device has just made, or that have just come into a tank. */
-function fetch(g: Board, reach: Reach, to: Place, item: string, most: number, any: boolean, oldest = false, may: (from: Place) => boolean = anywhere): Trip | null {
+function fetch(g: Board, reach: Reach, to: Place, item: string, most: number, any: boolean, oldest = false, may: (from: Place) => boolean = anywhere, line: Turns | null = null): Trip | null {
   const need = Math.min(most, room(g, to, item), load(g, item));
   const ready = (from: Place): boolean => {
     if (!may(from)) return false;
     const o = from.at === 'object' ? g.d.objects.get(from.id) : undefined;
     return any || !o || lotReady(g, o, item) || available(g, from, item) >= need;
   };
-  return gather(g, reach, to, item, need, ready, oldest);
+  return gather(g, reach, to, item, need, ready, oldest, line);
 }
 
 /** Does this lie in the tray of a device that uses it up? */
@@ -157,7 +164,10 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string, in
   const free = def.dishes ? FAR : leftFor(g, device, input, makes);
   const all = !recipes ? FAR : ahead(makes) === Infinity ? session * input.per : def.makes.reduce((sum, x) => sum + (recipes[x]?.takes[input.item] && ahead(x) < Infinity ? ahead(x) * (recipes[x].takes[input.item] ?? 0) : 0), 0);
   const wish = Math.max(input.per, all) - has;
-  const trip = fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, (from) => def.dishes || (!inTray(g, from, input.item) && !samePlace(from, place)));
+  const turns = turnsOf(g);
+  const sure = !def.dishes && awaited(g, makes, (j) => turns.sure.has(j.id)) > 0;
+  // Out of another tray it takes only what a plan that can be finished waits for and nobody works with there.
+  const trip = fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, (from) => def.dishes || ((sure || !inTray(g, from, input.item)) && !samePlace(from, place)), sure ? turns : null);
   // Fuel is fetched in loads, here as for the generator: nobody runs for each piece the rig pumps up. What a recipe takes of
   // it besides is only fetched when there is enough for a whole piece, wherever it lies.
   const { fuel, volume } = g.cfg.items[input.item] ?? { fuel: 0, volume: 0 };
@@ -289,23 +299,24 @@ function tidy(g: Battle, reach: Reach, later: (from: Place, item: string) => boo
 }
 
 /** What a job is still waiting for, from the nearest place that has it. */
-function supply(g: Board, reach: Reach, j: Job): Trip | null {
+function supply(g: Board, reach: Reach, j: Job, turns: Turns): Trip | null {
   let best: Trip | null = null;
+  const sure = turns.sure.has(j.id);
   for (const item of kindsIn(g.cfg, j.cost)) {
     if (missing(j, item) <= 0) continue;
-    const trip = fetch(g, reach, { at: 'job', id: j.id }, item, FAR, false);
+    const trip = fetch(g, reach, { at: 'job', id: j.id }, item, sure ? FAR : spareOf(g, item, turns), false, false, anywhere, sure ? turns : null);
     if (trip && (!best || trip.spot.cost < best.spot.cost)) best = trip;
   }
   return best;
 }
 
 /**
- * How many pieces a job is short of beyond what lies free (docs/design/work-goods-building.md, 8.11). Those that are
+ * How many pieces a job is short of beyond what it may have (docs/design/work-goods-building.md, 8.11). Those that are
  * short of nothing are supplied first, or a big plan would take every piece and wait while a small one could stand.
  * `held` = a load in somebody's paws that could go there too.
  */
-function shortOf(g: Board, j: Job, held?: Load): number {
-  const free = (item: string): number => atHand(g, item) + (held?.item === item ? held.amount : 0);
+function shortOf(g: Board, j: Job, turns: Turns, held?: Load): number {
+  const free = (item: string): number => forJob(g, j, item, turns) + (held?.item === item ? held.amount : 0);
   return kindsIn(g.cfg, j.cost).reduce((sum, item) => sum + Math.max(0, room(g, { at: 'job', id: j.id }, item) - free(item)), 0);
 }
 
@@ -314,7 +325,12 @@ export function stow(g: Battle, o: Otter): boolean {
   const { carry } = o;
   if (!carry) return false;
   const reach = reachOf(g, o);
-  const jobs = g.b.jobs.filter((j) => jobTakes(g, j) && room(g, { at: 'job', id: j.id }, carry.item) > 0).map((j) => ({ turn: shortOf(g, j, carry), place: { at: 'job', id: j.id } as Place }));
+  const line = turnsOf(g);
+  const { sure } = line;
+  // What a plan that can be finished lacks goes there, or lies ready for the bench that needs it.
+  const wants = g.b.jobs.filter((j) => jobTakes(g, j) && room(g, { at: 'job', id: j.id }, carry.item) > 0);
+  const lacked = claimOf(g, carry.item, line) > atHand(g, carry.item);
+  const jobs = wants.filter((j) => sure.has(j.id) || !lacked).map((j) => ({ turn: sure.has(j.id) ? -1 : shortOf(g, j, line, carry), place: { at: 'job', id: j.id } as Place }));
   const turns = [...new Set(jobs.map((j) => j.turn))].sort((x, y) => x - y);
   const over = isProvision(g, carry.item) && bringsOver(g);
   const racks = [2, 1].map((rank) => g.b.objects.map((x) => shelfFor(g, x, carry.item)).filter((x) => x.rank === rank && !(over && !onTheRoad(g, placeTiles(g, x.place)))).map((x) => x.place));
@@ -382,15 +398,16 @@ function construction({ g, o, reach, stand }: Look, only: (j: Job) => boolean = 
   const offer = (score: number[], take: Take): void => {
     if (!best || before(score, best.score)) best = { score, take };
   };
+  const turns = turnsOf(g);
   for (const j of g.b.jobs) {
     if (!only(j) || !jobTakes(g, j)) continue;
-    const rank = first(j);
+    const rank = [...first(j), supplied(j) || turns.sure.has(j.id) ? 0 : 1];
     if (!supplied(j)) {
-      const short = shortOf(g, j);
+      const short = shortOf(g, j, turns);
       if (best && before((best as { score: number[] }).score, [...rank, short, 0])) continue;
       // The way to the plan counts, not the way to its goods (2.6).
       const site = approach(g, reach, siteTiles(g, j), anywhere);
-      const trip = site && supply(g, reach, j);
+      const trip = site && supply(g, reach, j, turns);
       if (trip) offer([...rank, short, site.cost, j.tile, j.id], () => takeTrip(o, trip));
       continue;
     }

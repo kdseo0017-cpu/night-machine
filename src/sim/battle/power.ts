@@ -59,13 +59,23 @@ export interface PowerClaim {
   firing: number;
   /** Still inside its hold time. */
   held: boolean;
-  /** Squared distance from its target to the outer walls. */
+  /** Squared distance to the outer walls from what it would hit, the nearest of it. */
   away: number;
+  /** Damage it would do in a second for its power, in whole numbers. */
+  worth: number;
 }
 
-/** Puts the claims in order, the most urgent first, and returns the tiles of those that fit into `spare`. */
+/** What so much damage a second is worth to a turret that needs so much power to fire. Whole, so that all browsers agree. */
+export function worthOf(damage: number, firing: number): number {
+  return firing > 0 ? Math.round((1000 * damage) / firing) : 0;
+}
+
+/**
+ * Puts the claims in order, the most urgent first, and returns the tiles of those that fit into `spare`: those that hold
+ * on, then whose target is nearest to the walls [director], then who does the most damage for its power [ops, for testing].
+ */
 export function givePower(spare: number, claims: PowerClaim[]): Set<TileIndex> {
-  claims.sort((p, q) => Number(q.held) - Number(p.held) || p.away - q.away || p.tile - q.tile);
+  claims.sort((p, q) => Number(q.held) - Number(p.held) || p.away - q.away || q.worth - p.worth || p.tile - q.tile);
   const on = new Set<TileIndex>();
   let left = spare;
   for (const c of claims) {
