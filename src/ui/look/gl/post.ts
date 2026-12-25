@@ -11,6 +11,9 @@
  *
  * In a fast game every picture flows out of the ones before it, like a long exposure: a crowd that races over pale sand
  * would blink otherwise. The last pass then keeps its picture in linear light, and one more pass shows it.
+ *
+ * The light version does less at full size: the contact shadow is found at a quarter of the size and travels with the
+ * glow, fire and smoke are drawn at half the size and laid over the picture by the last pass, and there is no shimmer.
  */
 import * as THREE from 'three';
 import type { Tier } from '../tiers';
@@ -32,11 +35,11 @@ const BLUR = /* glsl */ `
   uniform sampler2D tIn; uniform vec2 uStep; varying vec2 vUv;
   void main() {
     // 13 texels wide with 7 reads (the bilinear filter does the pairs)
-    vec3 c = texture2D(tIn, vUv).rgb * 0.1964825501511404;
-    c += (texture2D(tIn, vUv + uStep * 1.411764705882353).rgb + texture2D(tIn, vUv - uStep * 1.411764705882353).rgb) * 0.2969069646728344;
-    c += (texture2D(tIn, vUv + uStep * 3.2941176470588234).rgb + texture2D(tIn, vUv - uStep * 3.2941176470588234).rgb) * 0.09447039785044732;
-    c += (texture2D(tIn, vUv + uStep * 5.176470588235294).rgb + texture2D(tIn, vUv - uStep * 5.176470588235294).rgb) * 0.010381362401148057;
-    gl_FragColor = vec4(c, 1.0);
+    vec4 c = texture2D(tIn, vUv) * 0.1964825501511404;
+    c += (texture2D(tIn, vUv + uStep * 1.411764705882353) + texture2D(tIn, vUv - uStep * 1.411764705882353)) * 0.2969069646728344;
+    c += (texture2D(tIn, vUv + uStep * 3.2941176470588234) + texture2D(tIn, vUv - uStep * 3.2941176470588234)) * 0.09447039785044732;
+    c += (texture2D(tIn, vUv + uStep * 5.176470588235294) + texture2D(tIn, vUv - uStep * 5.176470588235294)) * 0.010381362401148057;
+    gl_FragColor = c;
   }`;
 
 const TONE = /* glsl */ `  vec3 fit(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
@@ -122,6 +125,55 @@ ${TONE}
 ${CONTACT(taps, 'at')}    c += glow * uBloom;
 ${FINAL}  }`;
 
+/** The light version of BRIGHT: the glow, with the smoke over it, and the contact shadow of the place in the fourth channel. */
+const BRIGHT_LEAN = (taps: number): string => /* glsl */ `
+  uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tSmoke; uniform float uSmoke;
+  uniform vec2 uTexel; uniform vec2 uHalf; uniform float uNear; uniform float uFar; uniform float uAo;
+  varying vec2 vUv;
+  vec3 viewPos(vec2 uv) { return vec3((uv * 2.0 - 1.0) * uHalf, -(uNear + texture2D(tDepth, uv).r * (uFar - uNear))); }
+  vec4 smoke;
+  vec3 pick(vec2 o) {
+    vec3 c = max(texture2D(tScene, vUv + o * uTexel).rgb, 0.0) * smoke.a + smoke.rgb;
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), k = max(l - 1.0, 0.0);
+    return c * (k * k / (k + 0.5)) / max(l, 1e-4) / (1.0 + 0.04 * l);
+  }
+  float contact() {
+    if (uAo <= 0.0) return 1.0;
+    vec3 p = viewPos(vUv);
+    vec3 px1 = viewPos(vUv + vec2(uTexel.x, 0.0)), px0 = viewPos(vUv - vec2(uTexel.x, 0.0));
+    vec3 py1 = viewPos(vUv + vec2(0.0, uTexel.y)), py0 = viewPos(vUv - vec2(0.0, uTexel.y));
+    vec3 dx = abs(px1.z - p.z) < abs(p.z - px0.z) ? px1 - p : p - px0;
+    vec3 dy = abs(py1.z - p.z) < abs(p.z - py0.z) ? py1 - p : p - py0;
+    vec3 n = normalize(cross(dx, dy));
+    float occ = 0.0;
+    for (int i = 0; i < ${taps}; i++) {
+      float fi = float(i) + 0.5, r = sqrt(fi / float(${taps})) * 0.4, a = fi * 2.399963;
+      vec3 v = viewPos(vUv + vec2(cos(a), sin(a)) * r / uHalf * 0.5) - p;
+      float d2 = dot(v, v);
+      occ += max(0.0, dot(n, v) - 0.03) / (d2 + 0.015) * (1.0 - smoothstep(0.25, 0.8, d2));
+    }
+    return 1.0 - 0.62 * (1.0 - exp(-uAo * occ * (3.2 / float(${taps}))));
+  }
+  void main() {
+    smoke = vec4(0.0, 0.0, 0.0, 1.0);
+    if (uSmoke > 0.5) { smoke = texture2D(tSmoke, vUv); smoke.a = 1.0 - smoke.a; }
+    gl_FragColor = vec4((pick(vec2(-1.0, -1.0)) + pick(vec2(1.0, -1.0)) + pick(vec2(-1.0, 1.0)) + pick(vec2(1.0, 1.0))) * 0.25, contact());
+  }`;
+
+const FINISH_LEAN = /* glsl */ `
+  uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tSmoke; uniform float uSmoke;
+  uniform float uBloom; uniform float uVignette; uniform float uExposure; uniform vec3 uFloor;
+  varying vec2 vUv;
+${TONE}
+  void main() {
+    vec4 glow = texture2D(tBloom, vUv);
+    vec3 c = max(texture2D(tScene, vUv).rgb, 0.0);
+    // emitters are not shadowed
+    c *= mix(glow.a, 1.0, smoothstep(0.9, 2.5, dot(c, vec3(0.2126, 0.7152, 0.0722))));
+    if (uSmoke > 0.5) { vec4 s = texture2D(tSmoke, vUv); c = c * (1.0 - s.a) + s.rgb; }
+    c += glow.rgb * uBloom;
+${FINAL}  }`;
+
 const SHOW = /* glsl */ `
   uniform sampler2D tScene; uniform vec3 uFloor; varying vec2 vUv;
 ${TONE}
@@ -184,14 +236,17 @@ export class Post {
     private readonly scene: THREE.Scene,
     private readonly camera: THREE.OrthographicCamera,
     taps: number,
+    /** The light version. */
+    private readonly lean = false,
   ) {
     this.quad.frustumCulled = false;
     const mat = (fragmentShader: string, uniforms: Uniforms): THREE.ShaderMaterial => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false });
     const depth = (): Uniforms => ({ tScene: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uHalf: { value: new THREE.Vector2(1, 1) }, uNear: { value: 1 }, uFar: { value: 200 }, uAo: { value: 0.5 } });
-    this.bright = mat(BRIGHT, { tScene: { value: null }, uTexel: { value: new THREE.Vector2() } });
+    const smoke = (): Uniforms => (lean ? { tSmoke: { value: null }, uSmoke: { value: 0 } } : {});
+    this.bright = lean ? mat(BRIGHT_LEAN(taps), { ...depth(), ...smoke() }) : mat(BRIGHT, { tScene: { value: null }, uTexel: { value: new THREE.Vector2() } });
     this.blur = mat(BLUR, { tIn: { value: null }, uStep: { value: new THREE.Vector2() } });
     const end = (): Uniforms => ({ ...depth(), tBloom: { value: null }, uShimmer: { value: new THREE.Vector2() }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
-    this.finish = mat(finish(taps), end());
+    this.finish = lean ? mat(FINISH_LEAN, { ...end(), ...smoke() }) : mat(finish(taps), end());
     this.flowing = mat(finish(taps), { ...end(), tLast: { value: null }, uWas: { value: new THREE.Vector4(1, 1, 0, 0) }, uFresh: { value: 1 } });
     this.flowing.defines = { FLOW: 1 };
     this.show = mat(SHOW, { tScene: { value: null }, uFloor: { value: new THREE.Vector3() } });
@@ -204,7 +259,9 @@ export class Post {
     this.h = h;
     const depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     depthTexture.minFilter = depthTexture.magFilter = THREE.NearestFilter;
-    this.picture = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: msaa ? 4 : 0, depthBuffer: true, depthTexture, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    // The light version keeps its bright numbers in half the bytes.
+    const kind = this.lean ? ({ type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' } as const) : ({ type: THREE.HalfFloatType } as const);
+    this.picture = new THREE.WebGLRenderTarget(w, h, { ...kind, samples: msaa ? 4 : 0, depthBuffer: true, depthTexture, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     const qw = Math.max(2, Math.round(w / 4));
     const qh = Math.max(2, Math.round(h / 4));
     this.a = target(qw, qh);
@@ -237,7 +294,7 @@ export class Post {
   prepare(scene: THREE.Scene = this.scene): void {
     const { picture } = this;
     if (!picture) return;
-    const comp = (this.comp ??= target(this.w, this.h));
+    const comp = this.over();
     for (const t of [picture, comp]) t.viewport.set(0, 0, 8, 8);
     const hidden: THREE.Object3D[] = [];
     scene.traverse((o) => {
@@ -248,10 +305,10 @@ export class Post {
     if (scene === this.scene) {
       this.renderer.setRenderTarget(picture);
       this.renderer.render(scene, this.camera);
-      this.prepareFlow(comp);
+      if (!this.lean) this.prepareFlow(comp);
     } else this.lay(scene, picture, 0.5);
     for (const o of hidden) o.visible = false;
-    for (const t of [picture, comp]) t.viewport.set(0, 0, this.w, this.h);
+    for (const t of [picture, comp]) t.viewport.set(0, 0, t.width, t.height);
     this.renderer.setRenderTarget(null);
   }
 
@@ -271,15 +328,28 @@ export class Post {
     renderer.autoClear = true;
   }
 
+  /** What the clouds are laid over; in the light version a picture of half the size for them alone. */
+  private over(): THREE.WebGLRenderTarget {
+    const k = this.lean ? 2 : 1;
+    return (this.comp ??= target(Math.ceil(this.w / k), Math.ceil(this.h / k)));
+  }
+
   /** The picture with its contact shadows, and the clouds over it. */
   private lay(clouds: THREE.Scene, picture: THREE.WebGLRenderTarget, ao: number): THREE.WebGLRenderTarget {
     const { renderer, camera } = this;
-    const comp = (this.comp ??= target(this.w, this.h));
-    this.depthOf(this.ground, picture, ao);
-    this.pass(this.ground, comp);
+    const comp = this.over();
+    if (this.lean) {
+      renderer.setRenderTarget(comp);
+      renderer.setClearAlpha(0);
+      renderer.clear();
+      renderer.setClearAlpha(1);
+    } else {
+      this.depthOf(this.ground, picture, ao);
+      this.pass(this.ground, comp);
+    }
     CLOUD_FRAME.uDepth.value = picture.depthTexture;
     CLOUD_FRAME.tUnder.value = picture.texture;
-    CLOUD_FRAME.uScreen.value.set(this.w, this.h);
+    CLOUD_FRAME.uScreen.value.set(comp.width, comp.height);
     CLOUD_FRAME.uNear.value = camera.near;
     CLOUD_FRAME.uFar.value = camera.far;
     CLOUD_FRAME.uCamPos.value.copy(camera.position);
@@ -304,31 +374,21 @@ export class Post {
     if (!picture || !a || !b) return;
     renderer.setRenderTarget(picture);
     renderer.render(scene, camera);
+    if (this.lean) return this.end(tier, picture, clouds && this.lay(clouds, picture, 0), a, b);
     let from = picture;
     let ao = tier.ao;
     if (clouds) {
       from = this.lay(clouds, picture, ao);
       ao = 0;
     }
-    const step = this.blur.uniforms.uStep as THREE.IUniform<THREE.Vector2>;
-    const input = this.blur.uniforms.tIn as THREE.IUniform;
     (this.bright.uniforms.tScene as THREE.IUniform).value = from.texture;
     this.pass(this.bright, a);
-    input.value = a.texture;
-    step.value.set(1 / a.width, 0);
-    this.pass(this.blur, b);
-    input.value = b.texture;
-    step.value.set(0, 1 / a.height);
-    this.pass(this.blur, a);
+    this.soften(a, b);
     const flows = fresh < 1;
     const F = this.depthOf(flows ? this.flowing : this.finish, picture, ao);
     (F.tScene as THREE.IUniform).value = from.texture;
-    (F.tBloom as THREE.IUniform).value = a.texture;
-    (F.uBloom as THREE.IUniform).value = tier.bloom;
+    this.tone(F, tier, a);
     (F.uShimmer as THREE.IUniform<THREE.Vector2>).value.copy(this.shimmer);
-    (F.uVignette as THREE.IUniform).value = tier.vignette;
-    (F.uExposure as THREE.IUniform).value = tier.exposure;
-    (F.uFloor as THREE.IUniform<THREE.Vector3>).value.set(tier.floor[0], tier.floor[1], tier.floor[2]);
     if (!flows) {
       this.was = null;
       this.pass(this.finish, null);
@@ -339,6 +399,41 @@ export class Post {
     (S.tScene as THREE.IUniform).value = this.last?.texture;
     (S.uFloor as THREE.IUniform<THREE.Vector3>).value.set(tier.floor[0], tier.floor[1], tier.floor[2]);
     this.pass(this.show, null);
+  }
+
+  /** The last passes of the light version. */
+  private end(tier: Tier, picture: THREE.WebGLRenderTarget, smoke: THREE.WebGLRenderTarget | null, a: THREE.WebGLRenderTarget, b: THREE.WebGLRenderTarget): void {
+    const B = this.depthOf(this.bright, picture, tier.ao);
+    const F = this.finish.uniforms;
+    for (const U of [B, F]) {
+      (U.tSmoke as THREE.IUniform).value = smoke?.texture ?? null;
+      (U.uSmoke as THREE.IUniform).value = smoke ? 1 : 0;
+    }
+    this.pass(this.bright, a);
+    this.soften(a, b);
+    (F.tScene as THREE.IUniform).value = picture.texture;
+    this.tone(F, tier, a);
+    this.pass(this.finish, null);
+  }
+
+  /** Blurs `a`, by way of `b`. */
+  private soften(a: THREE.WebGLRenderTarget, b: THREE.WebGLRenderTarget): void {
+    const step = this.blur.uniforms.uStep as THREE.IUniform<THREE.Vector2>;
+    const input = this.blur.uniforms.tIn as THREE.IUniform;
+    input.value = a.texture;
+    step.value.set(1 / a.width, 0);
+    this.pass(this.blur, b);
+    input.value = b.texture;
+    step.value.set(0, 1 / a.height);
+    this.pass(this.blur, a);
+  }
+
+  private tone(F: Uniforms, tier: Tier, glow: THREE.WebGLRenderTarget): void {
+    (F.tBloom as THREE.IUniform).value = glow.texture;
+    (F.uBloom as THREE.IUniform).value = tier.bloom;
+    (F.uVignette as THREE.IUniform).value = tier.vignette;
+    (F.uExposure as THREE.IUniform).value = tier.exposure;
+    (F.uFloor as THREE.IUniform<THREE.Vector3>).value.set(tier.floor[0], tier.floor[1], tier.floor[2]);
   }
 
   private flow(F: Uniforms, fresh: number): void {

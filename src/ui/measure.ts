@@ -1,5 +1,5 @@
 /**
- * "Measure speed": plays ten seconds of a busy night raid five times, each time drawn another way, and lays the numbers
+ * "Measure speed": plays ten seconds of a busy night raid several times, each time drawn another way, and lays the numbers
  * on the screen so that they can be photographed. Nothing is stored and nothing leaves the page.
  *
  *   average      pictures shown in a second
@@ -23,6 +23,7 @@ interface Step {
   view: number;
 }
 const STEPS: readonly Step[] = [
+  { key: 'measure.light', painter: 'look', quality: 'light', monsters: 60, view: 20 },
   { key: 'measure.plain', painter: 'plain', quality: 'high', monsters: 60, view: 20 },
   { key: 'measure.low', painter: 'look', quality: 'low', monsters: 60, view: 20 },
   { key: 'measure.high', painter: 'look', quality: 'high', monsters: 60, view: 20 },
@@ -77,6 +78,8 @@ export class Measure {
     private readonly set: (kind: PainterKind, quality: Quality, slot: SlotFile, view: number) => Painter,
     /** Gives the player's own game back, still held. */
     private readonly done: () => void,
+    /** What the player has chosen: its line says so. */
+    private readonly now: () => { painter: PainterKind; quality: Quality },
     /** The result has been read: the game may go on. */
     private readonly closed: () => void,
   ) {
@@ -148,8 +151,10 @@ export class Measure {
     };
     const table = document.createElement('table');
     table.append(line(['', 'measure.fps', 'measure.slow', 'measure.script', 'measure.card'].map((key) => cell(key && t(key), 'th'))));
+    const now = this.now();
+    const mine = STEPS.find((s) => s.painter === now.painter && (s.painter === 'plain' || s.quality === now.quality));
     for (const r of this.rows) {
-      const name = r.kind === STEPS.find((s) => s.key === r.key)?.painter ? t(r.key) : `${t(r.key)} · ${t('measure.fellBack')}`;
+      const name = r.kind === STEPS.find((s) => s.key === r.key)?.painter ? (r.key === mine?.key ? t('measure.now', { what: t(r.key) }) : t(r.key)) : `${t(r.key)} · ${t('measure.fellBack')}`;
       table.append(line([cell(name, 'th'), cell(r.fps.toFixed(0)), cell(r.slow.toFixed(0)), cell(`${r.script.toFixed(1)} ms`), cell(r.card === null ? '-' : `${r.card.toFixed(1)} ms`)]));
     }
     box.replaceChildren(cell(t('measure.result'), 'h2'), cell(t('measure.screen', { w, h, ratio: ratio.toFixed(2), card: cardName() }), 'p'), table, cell(t('measure.close'), 'p'));

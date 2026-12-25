@@ -13,6 +13,7 @@
  */
 import * as THREE from 'three';
 import type { Quality } from '../painter';
+import { LEAN_FLASH } from './gl/lean';
 import { MAX_CONE, MAX_FLASH, shared, ZONES } from './gl/lit';
 import { scheme } from './scheme';
 import { HEART, LAMPS, ROOM, SUN_DIR, type LampDef, type Tier } from './tiers';
@@ -36,6 +37,8 @@ interface Cone {
 
 /** Seconds in which a searchlight goes down, or comes up, when the places are not enough for all. [Claude, for testing] */
 const PLACE_SECONDS = 0.5;
+/** In the light version the sun's shadow is drawn anew with every so many pictures; one that is a picture old is not seen. [Claude, for testing] */
+const SHADOW_EVERY = 2;
 
 export class LightRig {
   private readonly hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
@@ -57,12 +60,16 @@ export class LightRig {
   /** Brightness of the strips themselves, per zone. */
   readonly strips = Array.from({ length: ZONES }, () => new THREE.Color());
   private readonly all: THREE.Light[];
+  /** Only the sun is a lamp of three.js; everything else comes from the shared arrays, without a shadow. */
+  private readonly lean: boolean;
+  private pictures = 0;
 
   constructor(
     private readonly scene: THREE.Scene,
     quality: Quality,
   ) {
-    const big = quality === 'low' ? 1024 : 2048;
+    this.lean = quality === 'light';
+    const big = quality === 'high' ? 2048 : 1024;
     const small = quality === 'low' ? 512 : 1024;
     const { sun, burst } = this;
     sun.castShadow = true;
@@ -71,6 +78,19 @@ export class LightRig {
     sun.shadow.normalBias = 0.03;
     sun.shadow.radius = 3;
     scene.add(this.hemi, sun, sun.target);
+    shared.uConeDecay.value = LAMPS.decay;
+    if (this.lean) {
+      // The card compares the depths itself and mixes four of them in one read.
+      const depthTexture = new THREE.DepthTexture(big, big, THREE.UnsignedIntType);
+      depthTexture.compareFunction = THREE.LessEqualCompare;
+      depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter;
+      sun.shadow.map = new THREE.WebGLRenderTarget(big, big, { depthTexture, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      sun.shadow.autoUpdate = false;
+      shared.uSunMap.value = depthTexture;
+      shared.uSunMat.value = sun.shadow.matrix;
+      this.all = [this.hemi, sun];
+      return;
+    }
     for (let i = 0; i < SHADOW_SPOTS; i++) {
       const s = new THREE.SpotLight(0xffffff, 0);
       s.castShadow = true;
@@ -84,7 +104,6 @@ export class LightRig {
       scene.add(s, s.target);
       this.spots.push(s);
     }
-    shared.uConeDecay.value = LAMPS.decay;
     burst.castShadow = true;
     burst.shadow.mapSize.set(small, small);
     burst.shadow.camera.near = 0.25;
@@ -169,9 +188,10 @@ export class LightRig {
     hemi.color.copy(tier.hemiSky);
     hemi.groundColor.copy(tier.hemiGround);
     const day = Math.max(tier.sun.r, tier.sun.g, tier.sun.b);
-    sun.visible = day > 0.01;
+    // One lamp more or less is another set of shaders: in the light version it stays, and only its shadow rests.
+    sun.visible = this.lean || day > 0.01;
     sun.color.copy(tier.sun);
-    if (sun.visible) {
+    if (day > 0.01) {
       const wide = Math.max(12, half.x);
       if (Math.abs(wide - this.sunHalf) > 0.01) {
         // The shadow map covers the picture, however far out the camera stands.
@@ -188,9 +208,11 @@ export class LightRig {
       sun.target.position.set(cx, 0, cz);
       sun.position.set(cx + SUN_DIR.x * d, SUN_DIR.y * d, cz + SUN_DIR.z * d);
       sun.target.updateMatrixWorld();
+      if (this.lean && this.pictures++ % SHADOW_EVERY === 0) sun.shadow.needsUpdate = true;
     }
     shared.uSunDir.value.copy(SUN_DIR);
     shared.uSunCol.value.set(tier.sun.r, tier.sun.g, tier.sun.b);
+    shared.uSkyLow.value.set(tier.hemiGround.r, tier.hemiGround.g, tier.hemiGround.b);
     shared.uAmbient.value.set(tier.hemiSky.r, tier.hemiSky.g, tier.hemiSky.b);
     shared.uSkyIn.value = tier.skyIn;
     shared.uSpill.value = tier.spill;
@@ -217,6 +239,11 @@ export class LightRig {
     this.then = time;
     this.pick();
     const { burst, ask } = this;
+    if (this.lean) {
+      shared.uBurst.value.set(ask.x, ask.y, ask.z, ask.k > 0.01 ? ask.reach : 0);
+      shared.uBurstCol.value.set(ask.color.r * ask.k, ask.color.g * ask.k, ask.color.b * ask.k);
+      return;
+    }
     burst.visible = ask.k > 0.01;
     burst.intensity = burst.visible ? ask.k : 0;
     if (burst.visible) {
@@ -268,7 +295,7 @@ export class LightRig {
     const n = this.cones.length;
     /** The low ones never ask for a shadow; they weigh least and come last. */
     const high = this.cones.filter((c) => !c.def.low).length;
-    this.shadowed = this.cones.slice(0, SHADOW_SPOTS).map((c) => c.key);
+    this.shadowed = this.cones.slice(0, this.spots.length).map((c) => c.key);
     for (let i = 0; i < n; i++) {
       const c = this.cones[i] as Cone;
       const d = c.def;
@@ -300,7 +327,7 @@ export class LightRig {
       s.shadow.autoUpdate = i < high;
     });
     shared.uConeN.value = n;
-    shared.uConeFrom.value = high > 0 ? SHADOW_SPOTS : 0;
+    shared.uConeFrom.value = high > 0 ? this.spots.length : 0;
   }
 
   /** After `apply`: which of the shared lights a tagged one has become, or -1. */
@@ -311,7 +338,7 @@ export class LightRig {
 
   private pick(): void {
     const C = this.cand;
-    const n = Math.min(MAX_FLASH, this.candN);
+    const n = Math.min(this.lean ? LEAN_FLASH : MAX_FLASH, this.candN);
     this.tags.length = 0;
     for (let i = 0; i < n; i++) {
       let best = i;
@@ -344,9 +371,12 @@ export class LightRig {
   }
 
   /** How many sets of lamps can be on together: sun, spot lamps and the lamp of a blast, each on or off. */
-  static readonly SETS = 8;
+  get sets(): number {
+    return this.lean ? 1 : 8;
+  }
   /** Runs `each` with one of these sets on, so that its shaders can be built ahead. */
   withSet(set: number, each: () => void): void {
+    if (this.lean) return each();
     const was = this.all.map((l) => l.visible);
     this.sun.visible = (set & 1) !== 0;
     for (const s of this.spots) s.visible = (set & 2) !== 0;
@@ -361,5 +391,7 @@ export class LightRig {
       if (l instanceof THREE.SpotLight || l instanceof THREE.DirectionalLight) this.scene.remove(l.target);
       l.dispose();
     }
+    if (this.lean) shared.uSunMap.value?.dispose();
+    shared.uSunMap.value = null;
   }
 }

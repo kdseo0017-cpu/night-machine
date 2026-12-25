@@ -29,7 +29,7 @@ export class Beams {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('aCone', new THREE.Float32BufferAttribute(cone, 1));
     g.setIndex(idx);
-    const steps = quality === 'low' ? 6 : 10;
+    const steps = { high: 10, low: 6, light: 3 }[quality];
     this.material = new THREE.ShaderMaterial({
       name: 'beams',
       uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uConeAir', 'uCamFwd', 'uTime'), uGain: { value: 1 }, uOff: { value: new THREE.Vector2() } },

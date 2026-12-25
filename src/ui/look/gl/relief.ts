@@ -15,8 +15,8 @@ import { GROUND_Y } from '../dims';
 
 export const RELIEF_SPAN = 16; // tiles one copy covers
 
-const VS = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-const HEIGHT = /* glsl */ `
+export const VS = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+export const HEIGHT = /* glsl */ `
   varying vec2 vUv;
   float h1(vec2 p) { p = fract(p * vec2(0.1031, 0.1030) + 0.137); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
   vec2 h2(vec2 p) { return vec2(h1(p), h1(p + 57.31)); }
@@ -78,21 +78,28 @@ const DERIVE = /* glsl */ `
     gl_FragColor = vec4(clamp(d / 3.0, -1.0, 1.0) * 0.5 + 0.5, clamp(h / 0.4 + 0.5, 0.0, 1.0), clamp(0.5 + (h - m / 16.0) * 6.0, 0.0, 1.0));
   }`;
 
-/** Makes the field (about a tenth of a second on a graphics card). The caller disposes of the target. */
-export function makeRelief(renderer: THREE.WebGLRenderer, size: number): THREE.WebGLRenderTarget {
+/** Draws a picture that repeats, once: each step reads the one before it as `tH`. The caller disposes of the target. */
+export function bakeOnce(renderer: THREE.WebGLRenderer, size: number, steps: readonly { fs: string; uniforms: Record<string, THREE.IUniform> }[]): THREE.WebGLRenderTarget {
   const quad = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(2, 2)), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   quad.frustumCulled = false;
   const opt = { depthBuffer: false, generateMipmaps: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping } as const;
   const a = new THREE.WebGLRenderTarget(size, size, { ...opt, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const b = new THREE.WebGLRenderTarget(size, size, { ...opt, type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
   b.texture.anisotropy = 2;
-  const draw = (fs: string, uniforms: Record<string, THREE.IUniform>, to: THREE.WebGLRenderTarget): void => { quad.material = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false }); renderer.setRenderTarget(to); renderer.render(quad, cam); quad.material.dispose(); };
-  draw(HEIGHT, {}, a);
-  draw(DERIVE, { tH: { value: a.texture }, uT: { value: 1 / size } }, b);
+  steps.forEach(({ fs, uniforms }, i) => {
+    quad.material = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: { ...uniforms, tH: { value: i > 0 ? a.texture : null } }, depthTest: false, depthWrite: false });
+    renderer.setRenderTarget(i === steps.length - 1 ? b : a);
+    renderer.render(quad, cam);
+    quad.material.dispose();
+  });
   renderer.setRenderTarget(null);
   a.dispose(); quad.geometry.dispose();
   return b;
 }
+
+/** Makes the field (about a tenth of a second on a graphics card). The caller disposes of the target. */
+export const makeRelief = (renderer: THREE.WebGLRenderer, size: number): THREE.WebGLRenderTarget =>
+  bakeOnce(renderer, size, [{ fs: HEIGHT, uniforms: {} }, { fs: DERIVE, uniforms: { uT: { value: 1 / size } } }]);
 
 // ---- the part inside the ground's material (lit.ts)
 export const RELIEF_PARS = /* glsl */ `

@@ -136,6 +136,8 @@ export class Deck {
   /** `out` = the way out from the hull there. */
   readonly exhausts: { x: number; z: number; out: readonly [number, number] }[] = [];
   strips: Strip[] = [];
+  /** When the floor is drawn among the solid things. */
+  floorOrder = 0;
   /** Small lamps at the edge of a part without walls. */
   edge: Strip[] = [];
   private readonly filled = new Float32Array(LINES);
@@ -182,7 +184,7 @@ export class Deck {
     this.torn(plan, solids);
     this.layStrips(plan, solids, glows);
     this.layLines(plan, solids);
-    this.mesh(floor, materials().solid, 'floor', false);
+    this.mesh(floor, materials().solid, 'floor', false).renderOrder = this.floorOrder;
     dye('deck', this.mesh(solids, materials().solid, 'deckParts', true).geometry);
     const g = this.mesh(glows.m, this.glowMat, 'deckGlow', false);
     g.geometry.setAttribute('aChan', new THREE.Float32BufferAttribute(glows.chan, 1));

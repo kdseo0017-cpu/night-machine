@@ -20,7 +20,8 @@ import { GROUND_Y, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
 import { LookFx } from './fx';
 import { CardClock } from './gl/clock';
-import { MAX_HULL, shared } from './gl/lit';
+import { makeLean } from './gl/lean';
+import { MAX_HULL, shared, style } from './gl/lit';
 import { dropMaterials, materials } from './gl/materials';
 import { Post } from './gl/post';
 import { makeRelief } from './gl/relief';
@@ -42,7 +43,7 @@ import { GRAPHITE, GUN_EDGE, HEART, KEEP, LAMPS, SHARD, SWING, tierAt, type Lamp
 import { World } from './world';
 
 /** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
-const PIXELS: Record<Quality, number> = { high: 2_100_000, low: 1_100_000 };
+const PIXELS: Record<Quality, number> = { high: 2_100_000, low: 1_100_000, light: 650_000 };
 const EYE = 80;
 /** Milliseconds of a picture for the light of the rooms, while a new wall changes it. */
 const BAKE_MS = 4;
@@ -75,6 +76,7 @@ export class LookPainter implements Painter {
   private readonly flow = new Flow();
   private readonly card: CardClock;
   private readonly relief: THREE.WebGLRenderTarget;
+  private readonly rock: THREE.WebGLRenderTarget | null = null;
   private calm = false;
   private board: Board | null = null;
   private mapRev = -1;
@@ -105,6 +107,7 @@ export class LookPainter implements Painter {
       e.preventDefault();
       if (!this.gone) lost();
     });
+    const lean = (style.lean = quality === 'light');
     const { scene } = this;
     this.camera.up.set(0, 0, -1);
     const mats = materials();
@@ -118,8 +121,15 @@ export class LookPainter implements Painter {
     this.signs = new GroundSigns(scene);
     this.fx = new LookFx(scene, renderer, quality, (x, y) => (this.board ? this.world.floorAt(this.board, x, y, 0) : 0), () => show.now);
     this.cues = this.fx.cues;
-    this.post = new Post(renderer, scene, this.camera, quality === 'high' ? 10 : 6);
-    this.relief = makeRelief(renderer, quality === 'high' ? 1024 : 512);
+    this.post = new Post(renderer, scene, this.camera, quality === 'high' ? 10 : 6, lean);
+    if (lean) {
+      const { relief, rock } = makeLean(renderer, 512);
+      this.relief = relief;
+      shared.uRock.value = (this.rock = rock).texture;
+      this.ground.behind();
+      this.ruts.behind();
+      this.deck.floorOrder = 1;
+    } else this.relief = makeRelief(renderer, quality === 'high' ? 1024 : 512);
     shared.uRelief.value = this.relief.texture;
     host.append(this.glCanvas, this.markCanvas);
     show.camera.lean(TILT);
@@ -275,9 +285,9 @@ export class LookPainter implements Painter {
    * of the clouds.
    */
   private prepare(): void {
-    if (this.readied > LightRig.SETS || this.drawn++ % 4 !== 3) return;
+    if (this.readied > this.rig.sets || this.drawn++ % 4 !== 3) return;
     const set = this.readied;
-    if (set < LightRig.SETS) this.rig.withSet(set, () => this.post.prepare());
+    if (set < this.rig.sets) this.rig.withSet(set, () => this.post.prepare());
     else if (!this.fx.prepare((scene) => this.post.prepare(scene))) return;
     this.readied++;
   }
@@ -497,6 +507,7 @@ export class LookPainter implements Painter {
   dispose(): void {
     this.gone = true;
     for (const part of [this.ground, this.deck, this.maps, this.pods, this.ruts, this.world, this.rig, this.beams, this.signs, this.fx, this.post, this.relief]) part.dispose();
+    this.rock?.dispose();
     dropMaterials();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

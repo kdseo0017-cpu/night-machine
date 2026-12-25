@@ -1,6 +1,7 @@
 // Build script.
 //   node tools/build.mjs          -> game + tools
 //   node tools/build.mjs game     -> dist/night-machine.html (one self-contained file)
+//   node tools/build.mjs light    -> dist/night-machine-light.html (the same game, starting in the light picture)
 //   node tools/build.mjs tools    -> dist/tools/<name>.mjs for every tools/<name>.ts CLI
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 import { build } from 'esbuild';
@@ -14,7 +15,7 @@ const target = process.argv[2] ?? 'all';
 mkdirSync(join(root, 'dist'), { recursive: true });
 
 /** One self-contained page: script, style and baked pictures go into the html. */
-async function buildPage({ entry, page, css = '', out, plugins = [] }) {
+async function buildPage({ entry, page, css = '', out, plugins = [], quality = '' }) {
   const js = await build({
     entryPoints: [entry],
     bundle: true,
@@ -26,7 +27,7 @@ async function buildPage({ entry, page, css = '', out, plugins = [] }) {
     legalComments: 'eof', // the licence line of three.js stays in the page
     plugins,
   });
-  const html = readFileSync(page, 'utf8');
+  const html = readFileSync(page, 'utf8').replace('<html ', quality ? `<html data-quality="${quality}" ` : '<html ');
   if (!['/*__JS__*/', '<!--__BAKED__-->', ...(css ? ['/*__CSS__*/'] : [])].every((mark) => html.includes(mark))) {
     throw new Error(`${page} must contain the placeholders /*__CSS__*/, /*__JS__*/ and <!--__BAKED__-->`);
   }
@@ -41,12 +42,12 @@ async function buildPage({ entry, page, css = '', out, plugins = [] }) {
   console.log(`built dist/${out} ${(text.length / 1024).toFixed(0)} KB`);
 }
 
-async function buildGame() {
+async function buildGame(more = {}) {
   const ui = join(root, 'src', 'ui');
   for (const f of ['index.html', 'style.css', 'main.ts']) {
     if (!existsSync(join(ui, f))) throw new Error(`build game: missing src/ui/${f}`);
   }
-  await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: readFileSync(join(ui, 'style.css'), 'utf8'), out: 'night-machine.html' });
+  await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: readFileSync(join(ui, 'style.css'), 'utf8'), out: 'night-machine.html', ...more });
 }
 
 /** The commit whose look the firing range shows as "before": the last one before the guns were worked on. */
@@ -81,6 +82,7 @@ async function buildTools() {
 }
 
 if (target === 'game') await buildGame();
+else if (target === 'light') await buildGame({ out: 'night-machine-light.html', quality: 'light' });
 else if (target === 'range') await buildRange();
 else if (target === 'all') {
   if (existsSync(join(root, 'src', 'ui', 'main.ts'))) await buildGame();

@@ -163,6 +163,7 @@ const measure = new Measure(
     changePainter();
     Object.assign(show.camera, { view: aside.view, x: aside.x, y: aside.y });
   },
+  () => ({ painter: chosen(), quality: options.quality }),
   () => {
     if (!aside) return;
     session.paused = aside.paused;
@@ -351,7 +352,7 @@ function applyOptions(): void {
   byId<HTMLInputElement>('volume').value = String(Math.round(options.volume * 100));
   byId('mute').classList.toggle('on', options.muted);
   byId('plain').classList.toggle('on', chosen() === 'plain');
-  byId('lowQuality').classList.toggle('on', options.quality === 'low');
+  for (const b of byId('quality').children) b.classList.toggle('on', (b as HTMLElement).dataset.quality === options.quality);
   byId('joinSteps').classList.toggle('on', options.joinSteps);
   saveOptions(options);
 }
@@ -483,8 +484,10 @@ on('plain', () => {
   applyOptions();
   changePainter();
 });
-on('lowQuality', () => {
-  options.quality = options.quality === 'low' ? 'high' : 'low';
+byId('quality').addEventListener('click', (e) => {
+  const picked = (e.target as HTMLElement).dataset.quality as Quality | undefined;
+  if (!picked || picked === options.quality) return;
+  options.quality = picked;
   applyOptions();
   if (chosen() === 'look') changePainter();
 });

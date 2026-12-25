@@ -282,7 +282,7 @@ export class LookFx {
     private readonly time: () => number,
   ) {
     this.s = new Strokes(scene);
-    this.motes = new Motes(scene, quality === 'low' ? 900 : 1800);
+    this.motes = new Motes(scene, { high: 1800, low: 900, light: 300 }[quality]);
     this.flames = new Flames(scene, renderer, quality);
     this.over.matrixWorldAutoUpdate = false;
     for (let i = 0; i < WAVES; i++) this.bends.push(new Bend(this.over));

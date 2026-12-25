@@ -127,6 +127,12 @@ export class Ruts {
     scene.add(this.mesh);
   }
 
+  /** Drawn after what stands on the ground: they must then keep below it, but not below the ground's own steps. */
+  behind(): void {
+    this.mesh.renderOrder = 2.4;
+    Object.assign(this.material, { depthTest: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -20000 });
+  }
+
   /** The machine has come here along `course`, for all one knows: nothing of an earlier way is left. */
   forget(): void {
     this.bends = [];

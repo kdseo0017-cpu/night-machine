@@ -219,6 +219,11 @@ export class Ground {
     this.life = make(made.life, 'groundLife', true);
   }
 
+  /** Drawn after what stands on it and before all that is laid over it: what is hidden anyway costs nothing then. */
+  behind(): void {
+    this.flat.renderOrder = this.life.renderOrder = 2.2;
+  }
+
   /** `lift` = how far the hull stands on its jacks: the ground goes down by as much. */
   update(driven: { x: number; y: number }, camera: { x: number; y: number }, half: { x: number; y: number }, lift: number): void {
     this.flat.position.y = this.life.position.y = -lift;

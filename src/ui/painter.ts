@@ -8,7 +8,9 @@ import type { Session, Spot } from './session';
 import type { Signs } from './signs';
 
 export type PainterKind = 'look' | 'plain';
-export type Quality = 'high' | 'low';
+/** 'light' is for a computer without a graphics card of its own: the same picture with far less work (look/gl/lean.ts). */
+export type Quality = 'high' | 'low' | 'light';
+export const QUALITIES: readonly Quality[] = ['high', 'low', 'light'];
 
 /** What a painter makes of the things that happen. Places are in tiles. */
 export interface Cues {

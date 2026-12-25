@@ -125,7 +125,7 @@ export async function loadBake(renderer: THREE.WebGLRenderer, name: string, qual
     for (const [key, chans, small] of layout) {
       const fw = small ? index.aw : index.w;
       const fh = small ? index.ah : index.h;
-      const less = quality === 'low' && !small ? 2 : 1;
+      const less = quality !== 'high' && !small ? 2 : 1;
       const w = fw / less;
       const h = fh / less;
       const cols = small ? SMALL_COLS : index.cols;
