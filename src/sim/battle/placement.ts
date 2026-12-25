@@ -152,17 +152,14 @@ function floorOf(g: Board, layout: Layout): (t: TileIndex) => boolean {
   };
 }
 
-/**
- * The separate pieces of a layout's floor, the largest first. A door in the hull joins the closed part to the open deck
- * beyond it: walls around a new module do not cut it off as long as one leads in.
- */
-function pieces(g: Board, layout: Layout): Set<TileIndex>[] {
+/** The separate pieces of a layout's floor, the largest first. With `doors` those in the hull join what is on both sides. */
+function pieces(g: Board, layout: Layout, doors = false): Set<TileIndex>[] {
   const floor = floorOf(g, layout);
   const door = (t: TileIndex): boolean => {
     const base = g.map.base[String(t)];
     return g.d.outer[t] === 1 && base !== undefined && g.config.buildings[base.def]?.blocksMove !== true && !layout.closed.has(t);
   };
-  const open = (t: TileIndex): boolean => floor(t) || door(t);
+  const open = (t: TileIndex): boolean => floor(t) || (doors && door(t));
   const seenBefore = new Set<TileIndex>();
   const out: Set<TileIndex>[] = [];
   eachDeckTile(g.d, (t) => {
@@ -178,7 +175,9 @@ function pieces(g: Board, layout: Layout): Set<TileIndex>[] {
 function layoutProblem(g: Board, layout: Layout): string | null {
   const { cfg, d } = g;
   const open = floorOf(g, layout);
-  if (pieces(g, layout).length > Math.max(1, pieces(g, plannedLayout(g)).length)) return 'sealsWay';
+  const parts = (doors: boolean): boolean => pieces(g, layout, doors).length > Math.max(1, pieces(g, plannedLayout(g), doors).length);
+  // A door in the hull may itself give way to a wall, and walls around a new module do not cut it off when one leads in.
+  if (parts(false) && parts(true)) return 'sealsWay';
   for (const o of layout.objects) {
     const def = objectDef(cfg, o);
     if (def.gearRack && !swapSpots(g, o).some(open)) return 'noSwapSpot';
