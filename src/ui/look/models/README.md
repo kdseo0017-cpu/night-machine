@@ -10,7 +10,7 @@ state reads in a model's words, is in `../kit/`.
 The director chooses shapes on the picking page (branch `pick-stage`, `candidates/<object>/<round>/<number>.js`). So far
 in the game: wall, door, turret, mortar, heart (generator), combat rack, bed, hospital bed, stove, workbench, research bench,
 material and freezer rack, the three crops, fuel tank, smelter, refinery, lever, the rig, the pebble board, the hand drill, and
-what is dug outside (rock, ore, shale). The great iron lode (`lode.js`) still holds three drafts: `DRAFT` and the others go once one is chosen. What several of them share is a file of its own: `case.js` (racks), `growshelf.js`
+what is dug outside (rock, ore, shale, the great iron lode in `lode.js`). What several of them share is a file of its own: `case.js` (racks), `growshelf.js`
 (potatoes and fiberwood), `bedparts.js` (beds), `cabinet.js` (smelter, refinery). For the next one:
 
 1. **The file.** Copy it over the model of today in `kit/`. Import from `./kit.js` instead of `../../kit.js`, drop `name`
