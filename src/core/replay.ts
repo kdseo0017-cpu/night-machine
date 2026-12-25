@@ -11,7 +11,10 @@ export interface CommandLog {
   version: number;
   configHash: string;
   seed: number;
-  /** Only ticks that had commands, in increasing tick order. */
+  /**
+   * Only ticks that had commands, in increasing tick order, each tick once. Commands given while the clock stood still
+   * belong to the tick that comes next, so the last entry may be of `endTick` itself: its commands are carried out, the rest of its tick is not.
+   */
   entries: { tick: number; commands: GameCommand[] }[];
   /** Tick count of the recorded run (replay stops here). */
   endTick: number;
@@ -41,18 +44,32 @@ export class Recorder {
     if (!log && world.clock.tick !== 0) throw new Error('Recorder must start on a fresh world (tick 0)');
   }
 
+  /** Carries out commands without a tick (`Sim.order`). */
+  order(commands: readonly GameCommand[]): GameEvent[] {
+    this.note(commands);
+    return this.sim.order(this.world, commands).events;
+  }
+
   step(commands: readonly GameCommand[] = []): GameEvent[] {
-    if (commands.length > 0) {
-      this.log.entries.push({ tick: this.world.clock.tick, commands: structuredClone([...commands]) });
-    }
+    this.note(commands);
     const { events } = this.sim.step(this.world, commands);
     this.log.endTick = this.world.clock.tick;
     return events;
   }
+
+  private note(commands: readonly GameCommand[]): void {
+    if (commands.length === 0) return;
+    const { entries } = this.log;
+    const { tick } = this.world.clock;
+    const last = entries.at(-1);
+    if (last?.tick === tick) last.commands.push(...structuredClone([...commands]));
+    else entries.push({ tick, commands: structuredClone([...commands]) });
+  }
 }
 
 /**
- * Rebuilds a run from its log. Returns the world at `untilTick` (default: the end of the log).
+ * Rebuilds a run from its log. Returns the world at `untilTick` (default: the end of the log, with the orders that were
+ * given there while the clock stood still).
  * Refuses a log recorded under another config or version.
  */
 export function replay(sim: Sim, log: CommandLog, untilTick: number = log.endTick): World {
@@ -74,5 +91,7 @@ export function replay(sim: Sim, log: CommandLog, untilTick: number = log.endTic
     }
     sim.step(world, commands);
   }
+  const last = log.entries[i];
+  if (last && last.tick === log.endTick && world.clock.tick === last.tick) sim.order(world, last.commands);
   return world;
 }

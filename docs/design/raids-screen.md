@@ -119,7 +119,8 @@ One table, one place in the code. "To 1×" means: a faster speed drops to 1×; a
 ### 1.7 Speed, pause and windows
 
 1. *(old)* Speeds 1, 3, 6 and 12, and a pause of its own. Changing the speed while paused keeps the pause.
-2. *(old)* An order given while paused is carried out at once: the game moves on by exactly one tick. Without an order, not one tick passes.
+2. *(decided 2026-12-25)* An order given while paused takes effect at once, and not one tick passes: plans appear, amounts and refusals are up to date, undo works, but nobody moves, no clock runs and no job makes progress.
+   *Changed from the old game, where each order moved the game on by one tick: with thirty orders the crew walked for a second.*
 3. *(tuned)* A window that covers the base (result, help, later research, equipment, work table, saves, settings) pauses the game and gives back speed and pause as they were; if it was paused before, it stays paused. The small panel beside a clicked thing does not pause.
    *Changed from the old game: there nearly everything was a large window; because the new screen works with small panels, and pausing at every click would chop the game up.*
 4. *(old)* ESC and a right click without dragging undo one step at a time, the first that fits: aiming or a chosen tool, then the panel or window opened last, then the selection.

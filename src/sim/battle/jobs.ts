@@ -277,6 +277,8 @@ export function setRebuild(g: Battle, on: boolean): CommandResult {
   b.rebuild = on;
   if (on) b.spared = [];
   else for (const j of openRepairs(g)) if (j.needed > 0 && j.done === 0) cancel(g, j);
+  // The plans are there with the order, while the game is paused too.
+  if (on && !b.leverDown) orderRepairs(g);
   return OK;
 }
 

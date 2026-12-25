@@ -208,10 +208,9 @@ describe('a session', () => {
     expect(session.world.clock.tick).toBe(0);
     session.send({ type: 'debug.raid', count: 1 });
     session.frame(0.016);
-    expect(session.world.clock.tick).toBe(1);
     expect(session.world.state.battle?.raid).not.toBeNull();
     for (let i = 0; i < 50; i++) session.frame(0.05);
-    expect(session.world.clock.tick).toBe(1);
+    expect(session.world.clock.tick).toBe(0);
   });
 
   it('drops to normal speed at the alarm, once, and leaves a pause alone', () => {

@@ -198,6 +198,8 @@ export function setLever(g: Battle, down: boolean): CommandResult {
   for (const o of b.otters) if (!o.down && (down || !o.asleep)) interrupt(g, o);
   g.ctx.emit({ type: 'lever.changed', down });
   updateCombat(g);
+  // What the fight broke is planned with the order, while the game is paused too.
+  if (!down) orderRepairs(g);
   return OK;
 }
 

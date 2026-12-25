@@ -114,6 +114,12 @@ export interface Sim {
    */
   step(world: World, commands?: readonly GameCommand[]): StepResult;
   /**
+   * Carries out commands of the coming tick at once, without its systems and without moving a clock: what the
+   * player orders while the game is paused. The next `step` completes that tick, and
+   * `order(a)`, `order(b)`, `step(c)` leave the same world as `step([...a, ...b, ...c])`.
+   */
+  order(world: World, commands: readonly GameCommand[]): StepResult;
+  /**
    * The derived data of this world (built on first use, then kept outside the world). Tools, tests and
    * the UI read through it; it never changes the world.
    */
