@@ -175,6 +175,8 @@ export interface Monster extends Stride {
   slot: number;
   /** toCrowd: the tile it is heading for, or -1. */
   crowdTile: TileIndex;
+  /** walk, outside: the tile of the place it has chosen, because it breaks sooner than the nearest one, or -1. */
+  aim: TileIndex;
   /** otter: tick of its next strike. */
   due: number;
   /** Went in through a hole: it goes for the otters. */
