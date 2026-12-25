@@ -113,7 +113,7 @@ const DOWN_FRAG = /* glsl */ `
     cover = max(burn * 0.88, tongue) * come * smoothstep(0.0, 0.5, uOn);
     float ash = smoothstep(0.98, 1.08, q) * smoothstep(1.62, 1.12, q + (rough - 0.5) * 0.5) * smoothstep(0.35, 0.7, rough) * come;
     vec3 day = uAmbient + uSunCol * 0.6;
-    c += vec3(0.2, 0.19, 0.18) * ash * (day + 0.035);
+    c += vec3(0.2, 0.19, 0.18) * ash * (day + 0.09);
     // the halo: a blaze that streams outward, steady
     float wind = n2(vec2(a * 44.0, r * 0.8 - uTime * 5.0)) * 0.6 + n2(vP * 1.1 - vP / max(r, 0.1) * uTime * 4.0) * 0.4;
     float halo = smoothstep(2.15, 0.95, q);
@@ -122,7 +122,7 @@ const DOWN_FRAG = /* glsl */ `
     c += tint * (main_.x * 2.6 + fine.x * 1.5) * (0.42 + 1.5 * slam) * k * come * out_;
     // the ring of the blow
     float at = uFull + 17.0 * (1.0 - exp(-2.3 * uOn)), behind = at - r, torn = n2(vP * 0.8) * 0.4 + n2(vP * 2.6 - vP / max(r, 0.1) * uTime * 2.0) * 0.6;
-    float band = smoothstep(-0.25, 0.15, behind + (torn - 0.5) * 1.3) * (exp(-max(0.0, behind) * 2.2) + 0.3 * exp(-max(0.0, behind) * 0.5) * torn);
+    float band = smoothstep(-0.7, 0.9, behind + (torn - 0.5) * 1.6) * (exp(-max(0.0, behind) * 1.3) + 0.3 * exp(-max(0.0, behind) * 0.5) * torn);
     float ebb = max(0.0, 1.0 - uOn / 1.1);
     c += vec3(1.0, 0.86, 0.62) * band * (0.12 + 1.6 * torn * torn) * 1.0 * uSoft * ebb * ebb * step(uFull, r);
     cover = max(cover, 0.3 * band * ebb * step(uFull, r));
@@ -134,17 +134,17 @@ const DOWN_FRAG = /* glsl */ `
       float heat = exp(-t * 0.3), closed = smoothstep(0.9, 5.5, t + plate.y * 1.3), crack = smoothstep(0.06 + 0.16 * rough, 0.0, plate.x);
       float deep = max(0.62 * exp(-t * 0.2), 0.045), shown = mix(1.0, crack * 0.9 + 0.06 * plate.y, closed);
       float T = clamp(mix(heat, max(heat, deep), closed), 0.0, 1.05);
-      vec3 g = nmHeat(T) * pow(T, 3.1) * mix(6.5, 11.0, step(uOff, 0.0)) * shown;
+      vec3 g = nmHeat(T) * pow(T, 3.1) * mix(6.5, 11.0, step(uOff, 0.0)) * mix(0.16, 1.0, smoothstep(0.24, 0.6, uOn)) * shown; // at first only so bright that what stands in it is seen black
       // a shallow bowl of black glass: one lip catches the light, the other lies in the dark, a pale gloss drifts on it
       vec2 n = vP / max(r, 0.01); float wall_ = smoothstep(0.62, 0.97, q), lit = dot(n, vec2(0.45, 0.89));
       float gloss = smoothstep(0.62, 0.9, n2(vP * vec2(0.5, 1.5) + swirl)) * 0.7 + pow(max(0.0, lit), 3.0) * wall_ * 1.6;
-      vec3 glass = vec3(0.02, 0.021, 0.024) * day * (1.0 + 1.4 * plate.y) + vec3(0.62, 0.68, 0.78) * gloss * (0.05 * day + 0.011);
+      vec3 glass = vec3(0.02, 0.021, 0.024) * day * (1.0 + 1.4 * plate.y) + vec3(0.62, 0.68, 0.78) * gloss * (0.05 * day + 0.03);
       g += glass * closed * (1.0 - 0.7 * wall_ * max(0.0, -lit));
       c = mix(c, g, pool); cover = max(cover, pool * 0.985);
     }
     // its raised lip
     float lip = exp(-pow((edge - 1.05) / 0.045, 2.0)) * smoothstep(0.3, 1.0, uOn);
-    c += (vec3(0.17, 0.15, 0.135) * (day + 0.03) * (0.6 + 0.8 * rough) + vec3(1.0, 0.24, 0.03) * 1.6 * exp(-max(0.0, uOff) * 0.55)) * lip;
+    c += (vec3(0.17, 0.15, 0.135) * (day + 0.09) * (0.6 + 0.8 * rough) + vec3(1.0, 0.24, 0.03) * 1.6 * exp(-max(0.0, uOff) * 0.55)) * lip;
     if (cover < 0.004 && c.r < 0.002) discard;
     gl_FragColor = vec4(c, clamp(cover, 0.0, 1.0));
   }`;

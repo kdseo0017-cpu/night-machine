@@ -181,15 +181,9 @@ export class Great {
       }
       return n;
     };
-    // Not where rocks stand, for the sake of the picture.
-    const rocks = (x: number, y: number): number => {
-      let n = 0;
-      for (let ty = Math.floor(y - R); ty < y + R; ty++) for (let tx = Math.floor(x - R); tx < x + R; tx++) if ((board.d.land[ty * board.d.width + tx] ?? 0) > 0) n += 9;
-      return n;
-    };
     let best = this.look > 0 ? count(place.x, place.y) * AIMS.better : -1;
     for (let out = 0; out <= PLACE.out; out += 0.5) for (let side = -PLACE.side; side <= PLACE.side; side += 0.5) {
-      const x = this.from.x + side, y = box.y - PLACE.clear - R - out, n = count(x, y) - 0.05 * Math.abs(side) - 0.1 * out - rocks(x, y);
+      const x = this.from.x + side, y = box.y - PLACE.clear - R - out, n = count(x, y) - 0.05 * Math.abs(side) - 0.1 * out;
       if (n > best) {
         best = n;
         [place.x, place.y] = [x, y];
@@ -257,6 +251,11 @@ export class Great {
         if (v) v.hurt = 1;
       }
     }
+    // They turn their backs to the light and cower as long as it stands.
+    if (on > 0.5 && end < 0.4) for (const o of board.b.otters) {
+      const v = show.otters.get(o.id);
+      if (v) v.angle = Math.atan2(o.y + 0.5 - spot.y, o.x + 0.5 - spot.x);
+    }
     // A slow heavy tremor while it burns; before that the ground begins to stir.
     this.rumble -= dt;
     if (this.rumble < 0 && (out > 0.5 || (load > 0.75 && hush === 0 && t < this.charge))) {
@@ -308,7 +307,7 @@ export class Great {
       const v = show.monsters.get(m.id), x = v ? v.x : m.x + 0.5, y = v ? v.y : m.y + 0.5;
       const far = Math.hypot(x - spot.x, y - spot.y), away = Math.atan2(y - spot.y, x - spot.x), chance = hash2(m.id, 1, 71);
       if (far < R + 0.15 && off < 0) {
-        if (v) v.heat = 0.34;
+        if (v) v.heat = 0.24;
         // From the middle outward, in the first moments; who comes later is gone at once.
         if (on > 0.2 + 0.3 * (far / R) + 0.1 * chance) this.range.kill(m.id, { angle: away, thrown: 0, heat: 1, after: 0, ash: true });
         continue;
@@ -355,7 +354,7 @@ export class Great {
       // What still glows lights the ground round it and the smoke over it from below.
       rig.blast(standing.x, 1.1, standing.y, R * 4, HOT, 34 * soft * Math.exp(-off * 0.3), 1.5);
       rig.flash(standing.x, 0.4, standing.y, R * 3, HOT, 70 * soft * Math.exp(-off * 0.2));
-      rig.flash(standing.x + 1, 4, standing.y - 1.5, R * 2.6, HOT, 60 * soft * Math.exp(-off * 0.24));
+      rig.flash(standing.x + 1, 4, standing.y - 1.5, R * 3.2, HOT, 130 * soft * Math.exp(-off * 0.24));
     }
     // The mouth lights the whole base while it burns.
     if (out > 0) {
@@ -418,11 +417,11 @@ export class Great {
     }
     // The smoke: a ring of it while the light stands, then one high column.
     const rise = off < 0 ? 0.55 * smooth((on - 1) / 2) : 1 - 0.75 * smooth((off - 7) / 14);
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 96; i++) {
       const life = 4.5 + 3 * hash2(i, 1, 97), t = (now / life + hash2(i, 2, 97)) % 1, a = hash2(i, 3, 97) * Math.PI * 2;
       const ring = off < 0 ? 1.15 + 0.5 * hash2(i, 4, 97) : 0.95 * hash2(i, 4, 97) ** 0.6, up = 0.3 + 9 * t ** 0.85;
       const seen = off >= 0 ? smooth((off - 0.15 - t * 2) / 1.4) : 1;
-      b.smoke(x + Math.cos(a) * R * ring * (1 - 0.35 * t) + t * 2.2, y0 + up, y + Math.sin(a) * R * ring * (1 - 0.35 * t) - t * 2.4, 1 + 2.6 * t, REEK, 1 - 0.55 * t, 0.62 * rise * seen * smoothstep(0, 0.12, t) * (1 - t) ** 1.1, i + t, i * 7, 0.7);
+      b.smoke(x + Math.cos(a) * R * ring * (1 - 0.35 * t) + t * 2.2, y0 + up, y + Math.sin(a) * R * ring * (1 - 0.35 * t) - t * 2.4, 1 + 2.6 * t, REEK, 1 - 0.55 * t, 0.62 * rise * seen * smoothstep(0, 0.12, t) * (1 - t) ** 1.1, i + t, i * 7, 1);
     }
     b.from(false);
   }
