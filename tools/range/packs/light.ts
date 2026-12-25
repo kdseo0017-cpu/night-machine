@@ -18,7 +18,7 @@ import type { Rig } from '../../../src/ui/look/models';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
 import { buildModel } from '../../../src/ui/look/stamp';
 import type { Tier } from '../../../src/ui/look/tiers';
-import { Great, OTHERS, PLANS, type Plan } from '../light/great';
+import { Great, OTHERS, PLANS, SIZES, type Plan } from '../light/great';
 import * as guns from '../light/guns';
 
 /** Where a gun stands: its middle on the map, in tiles from the corner of the base, and which way is out. */
@@ -129,7 +129,7 @@ export class LightGuest implements Guest {
     this.lines = PLANS.map(({ runs }) => buildModel(() => guns.buildLines(runs)));
     this.live.add(...this.models, ...this.lines);
     range.scene.add(this.live);
-    this.great = new Great(range, this.sweeps);
+    this.great = new Great(range);
   }
 
   /** How long one whole course lasts. */
@@ -144,6 +144,7 @@ export class LightGuest implements Guest {
     this.shots.clear();
     this.sweeps.clear();
     this.great.plan = [...PLANS, ...OTHERS][form] as Plan;
+    this.great.size = SIZES[Math.min(SIZES.length, count) - 1] as number;
     this.great.begin(0);
     this.dazzle = 0;
   }
@@ -177,7 +178,7 @@ export class LightGuest implements Guest {
     for (const m of this.models) m.end();
     for (const m of this.lines) m.end();
     // The eye closes a little before the light comes, and opens again slowly.
-    const want = this.sweeps.glare;
+    const want = Math.max(this.sweeps.glare, this.weapon === 1 ? this.great.glare : 0);
     this.dazzle += (want - this.dazzle) * (1 - Math.exp(-dt * (want > this.dazzle ? 5 : 1.6)));
   }
 
@@ -314,7 +315,7 @@ export class LightGuest implements Guest {
     return this.weapon === 1 ? this.great.dim : 0;
   }
   get heat(): number {
-    return this.sweeps.heat;
+    return Math.max(this.sweeps.heat, this.weapon === 1 ? this.great.shimmer : 0);
   }
   adapt(tier: Tier): void {
     const k = this.dazzle * mix(0.35, 0.72, this.day);
@@ -325,6 +326,7 @@ export class LightGuest implements Guest {
   dispose(): void {
     this.ribbons.dispose();
     this.melt.dispose();
+    this.great.dispose();
     this.live.removeFromParent();
     for (const m of [...this.models, ...this.lines]) (m as unknown as { dispose(): void }).dispose();
   }

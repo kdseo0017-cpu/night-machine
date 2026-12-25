@@ -1,15 +1,17 @@
 /**
- * The great white beam and its whole course: it charges, holds its breath, strikes, rakes outward from the crowd before
- * the wall, and dies away groaning. For looking only; every number is [Claude, for testing].
+ * The great white beam and its whole course: it charges, holds its breath, strikes one round place, pours into it for five
+ * seconds, swells once more and snaps off. For looking only; every number is [Claude, for testing].
  */
 import * as THREE from 'three';
 import type { Board } from '../../../src/sim/battle/battle';
 import type { Show } from '../../../src/ui/show';
-import { WALL_H } from '../../../src/ui/look/dims';
+import { GROUND_Y, WALL_H } from '../../../src/ui/look/dims';
+import { Pillar, type Standing } from '../../../src/ui/look/fx/pillar';
 import { Scorch } from '../../../src/ui/look/fx/scorch';
 import { LINE, type Ribbons } from '../../../src/ui/look/fx/ribbon';
-import type { Ray, Sweeps } from '../../../src/ui/look/fx/sweep';
+import type { Ray } from '../../../src/ui/look/fx/sweep';
 import type { LightRig } from '../../../src/ui/look/lights';
+import type { Vec3 } from '../../../src/ui/look/gl/geo';
 import type { Rig } from '../../../src/ui/look/models';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
 import type { Burst, Strokes } from '../../../src/ui/look/strokes';
@@ -21,22 +23,21 @@ export const COURSE = { charge: 6, short: 2.4, hush: 0.12, sweep: 5, groan: 3.5,
 const RISE = 0.05;
 const FADE = 0.035;
 type Spot = readonly [number, number];
-interface Arc { far: number; half: number; mid: number }
-/** Whoever is still on the way will be elsewhere when the light comes: he counts for less than one who presses at the wall. */
-const PRESS = { within: 2.6, others: 0.3 };
-/** Seconds between two looks at the crowd, the last one so long before the shot; a new way must be better by this factor. */
+/** Tiles across of the round place it burns: three sizes to compare. */
+export const SIZES = [7, 5, 9] as const;
+/** Seconds between two looks at the crowd, the last one so long before the shot; a new place must be better by this factor. */
 const AIMS = { every: 0.3, last: 0.8, better: 1.15 };
-/** Tiles from the wall's outer face to a straight cut, the nearest and the farthest. */
-const CUT = { least: 0.85, most: 5 };
-/** Tiles the line is long, whatever arc it takes; how far out it may lie, from the wall's outer face and from its axis. */
-const LINE_LONG = 8.3;
-const REACH = { least: 3.4, most: 8.6, clear: 0.7 };
+/** Tiles from the wall to the rim of the place, at the least; and how far out and aside its middle may lie. */
+const PLACE = { clear: 1.3, out: 8, side: 6 };
+/** Whoever is still on the way will be elsewhere when the light comes: he counts for less than one who presses at the wall. */
+const PRESS = { within: 3, others: 0.45 };
+/** Seconds into the burning when it swells for the last blow; when it begins to thin. */
+const LAST_BLOW = 4.35;
+const THINS = 4.8;
 export interface Plan {
   /** Its middle, in tiles from the corner of the base; and the prisms it shoots over, if it has no free line over the wall. */
   at: { x: number; y: number };
   prisms: readonly { x: number; y: number }[];
-  /** The line on the ground is an arc round the last of them (or the gun): how far out, half its angle, and which way its middle lies. */
-  arc: Arc;
   /** From the generator and from the bank of capacitors to its foot. */
   runs: readonly (readonly Spot[])[];
   bank: { x: number; y: number; yaw: number };
@@ -45,16 +46,16 @@ export interface Plan {
 }
 export const PLANS: readonly Plan[] = [
   {
-    at: { x: 4.5, y: 1.5 }, prisms: [], arc: { far: 4.7, half: 0.88, mid: -Math.PI / 2 },
+    at: { x: 4.5, y: 1.5 }, prisms: [],
     runs: [[[6.0, 3.7], [6.5, 3.7], [6.5, 2.3], [6.0, 2.3]], [[1.6, 3.0], [1.6, 2.3], [3.0, 2.3]]], bank: { x: 1.6, y: 4.0, yaw: Math.PI / 2 }, body: 0,
   },
   {
-    at: { x: 1.5, y: 6.5 }, prisms: [{ x: 4.5, y: 0.5 }], arc: { far: 4.1, half: 0.95, mid: -Math.PI / 2 },
+    at: { x: 1.5, y: 6.5 }, prisms: [{ x: 4.5, y: 0.5 }],
     runs: [[[3.6, 6.05], [3.6, 6.4], [3.0, 6.4]], [[4.1, 7.35], [3.0, 7.35]]], bank: { x: 5.0, y: 7.45, yaw: 0 }, body: 0,
   },
   {
     // A large base, three by three modules: the outer wall lies farther off than one stretch of the beam may be long.
-    at: { x: 1.5, y: 6.5 }, prisms: [{ x: 4.5, y: -8.5 }, { x: -4.5, y: -17.5 }], arc: { far: 4.1, half: 0.95, mid: -Math.PI / 2 },
+    at: { x: 1.5, y: 6.5 }, prisms: [{ x: 4.5, y: -8.5 }, { x: -4.5, y: -17.5 }],
     runs: [[[3.6, 6.05], [3.6, 6.4], [3.0, 6.4]], [[4.1, 7.35], [3.0, 7.35]]], bank: { x: 5.0, y: 7.45, yaw: 0 }, body: 0,
   },
 ];
@@ -63,8 +64,14 @@ const HERE = PLANS[0] as Plan;
 export const OTHERS: readonly Plan[] = [{ ...HERE, body: 1 }, { ...HERE, body: 2 }];
 /** They were drawn for two by two tiles. */
 const GROWN = 1.5;
-const BURNS = { ash: 0.95, throws: 1.8, outline: 0.42 };
+const EARTH: Burst = { out: [4, 13], up: [2.5, 8.5], size: [0.08, 0.34], life: 2.4, hot: 0.4, glow: 0.8, color: [0.3, 0.22, 0.15], tone: [0.5, 1.2], from: 0.5 };
+const SPIT: Burst = { out: [2, 8], up: [2.2, 6.5], size: [0.05, 0.17], life: 1.3, hot: 1, glow: 1.2, color: [0.06, 0.05, 0.045], tone: [0.7, 1.4], from: 0.35 };
+const REEK: Vec3 = [0.3, 0.26, 0.235];
+/** Seconds until the blow reaches somebody so far from the rim. */
+const reached = (rim: number): number => (rim <= 0 ? 0 : -Math.log(Math.max(0.02, 1 - rim / 17)) / 2.3);
 const HOT = new THREE.Color(1, 0.36, 0.1);
+const WARM = new THREE.Color(1, 0.95, 0.86);
+const GOLD = new THREE.Color(1, 0.76, 0.42);
 const WHITE = new THREE.Color(0.94, 0.97, 1);
 const HOP: Burst = { out: [0, 0.12], up: [0.5, 1.5], size: [0.05, 0.12], life: 9, hot: 0, color: [0.32, 0.27, 0.22], tone: [0.5, 1.2] };
 
@@ -89,26 +96,47 @@ export class Great {
   private readonly from = { x: 0, y: 0 };
   private readonly deck = { x: 0, y: 0 };
   private turned = 0;
+  private day = 0;
   plan: Plan = PLANS[0] as Plan;
-  /** The arc it has chosen, and whether it runs the other way round; or a straight cut: `far` = to its middle, `half` = tiles. */
-  private readonly arc = { far: 0, half: 0, mid: 0, way: 1, straight: false };
+  /** The round place it has chosen. */
+  readonly place = { x: 0, y: 0 };
+  size: number = SIZES[0];
+  readonly standing: Standing = { x: 0, y: 0, radius: 3.5, wide: 0, k: 0, solid: 0, on: -1, off: -1 };
   private look = 0;
   private held = -Math.PI / 2;
   /** Seconds it charges: the long course, or the short one of a gun whose capacitors are full. */
   charge: number = COURSE.charge;
 
-  constructor(private readonly range: Range, private readonly sweeps: Sweeps) {}
+  private readonly pillar: Pillar;
+
+  constructor(private readonly range: Range) {
+    this.pillar = new Pillar(range.scene);
+  }
+  /** 0-1: how much the eye closes before it, and how hot the air over the ground is. */
+  get glare(): number {
+    return Math.min(1, this.standing.k);
+  }
+  get shimmer(): number {
+    return this.standing.on < 0 ? 0 : this.standing.off < 0 ? 1 : Math.exp(-this.standing.off * 0.3);
+  }
+  hide(): void {
+    this.pillar.hide();
+  }
+  dispose(): void {
+    this.pillar.dispose();
+  }
 
   get course(): number {
     return this.charge + COURSE.sweep + COURSE.rest;
   }
   begin(at: number): void {
     this.t = at;
-    Object.assign(this.arc, this.plan.arc, { straight: false });
     this.look = 0;
     this.lit = 0;
     this.doomed.clear();
     this.scorch.clear();
+    this.standing.on = this.standing.off = -1;
+    this.pillar.hide();
   }
   fire(): void {
     if (this.t > this.charge + COURSE.sweep || this.t < this.charge - 2) this.t = this.charge - 2;
@@ -147,70 +175,29 @@ export class Great {
     return this.t < this.charge ? this.load ** 2.4 : end < 0 ? 0.9 : 0.9 * Math.exp(-end * 1.1);
   }
 
-  /** Where on the ground the line runs, 0-1. */
-  private way(s: number, out: { x: number; y: number }): void {
-    const { far, half, mid, way, straight } = this.arc, off = mix(-half, half, s) * way;
-    const a = straight ? mid + Math.atan2(off, far) : mid + off, d = straight ? Math.hypot(far, off) : far;
-    out.x = this.from.x + Math.cos(a) * d;
-    out.y = this.from.y + Math.sin(a) * d;
-  }
-
-  /** Tries arcs about its axis and takes the one that burns the most; none that touches the wall. */
+  /** Tries round places before the wall and takes the one with the most in it. */
   private choose(board: Board, show: Show): void {
-    const { arc, from, plan } = this, { box } = board.d, { mid } = plan.arc;
-    const worth = (x: number, y: number): number => {
-      const out = Math.max(box.x - x, x - box.x - box.w, box.y - y, y - box.y - box.h);
-      return out < PRESS.within ? 1 : PRESS.others;
-    };
-    // What the way it holds would burn now: another one must be clearly better.
-    let best = -1;
-    if (this.look > 0) {
-      best = 0;
-      const { far, half, mid: a, straight } = arc;
-      for (const m of board.b.monsters) {
-        const v = show.monsters.get(m.id), x = v ? v.x : m.x + 0.5, y = v ? v.y : m.y + 0.5, dx = x - from.x, dy = y - from.y, off = Math.atan2(dy, dx) - a;
-        const on = straight
-          ? Math.abs(dx * Math.cos(a) + dy * Math.sin(a) - far) < BURNS.ash && Math.abs(dx * Math.sin(a) - dy * Math.cos(a)) < half
-          : Math.abs(Math.hypot(dx, dy) - far) < BURNS.ash && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < half;
-        if (on) best += worth(x, y);
-      }
-      best *= AIMS.better;
-    }
-    for (let far = REACH.least; far <= REACH.most; far += 0.35) {
-      const half = Math.min(1.05, LINE_LONG / 2 / far);
-      for (let turn = -0.6; turn <= 0.61; turn += 0.1) {
-        const a = mid + turn;
-        let clear = true;
-        for (const end of [a - half, a + half]) {
-          const x = from.x + Math.cos(end) * far - box.x, y = from.y + Math.sin(end) * far - box.y;
-          if (x > -REACH.clear && y > -REACH.clear && x < box.w + REACH.clear && y < box.h + REACH.clear) clear = false;
-        }
-        if (!clear) continue;
-        let n = 0;
-        for (const m of board.b.monsters) {
-          const v = show.monsters.get(m.id), dx = (v ? v.x : m.x + 0.5) - from.x, dy = (v ? v.y : m.y + 0.5) - from.y, off = Math.atan2(dy, dx) - a;
-          if (Math.abs(Math.hypot(dx, dy) - far) < BURNS.ash && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < half) n += worth(dx + from.x, dy + from.y);
-        }
-        n -= Math.abs(turn) * 0.5;
-        if (n > best) {
-          best = n;
-          [arc.far, arc.half, arc.mid, arc.straight] = [far, half, a, false];
-        }
-      }
-    }
-    // Straight along the wall, close to it: what an arc about the gun can never reach.
-    const [nx, ny] = [Math.round(Math.cos(mid)), Math.round(Math.sin(mid))];
-    const face = nx !== 0 ? (nx > 0 ? box.x + box.w - from.x : from.x - box.x) : ny > 0 ? box.y + box.h - from.y : from.y - box.y;
-    for (let out = CUT.least; out <= CUT.most; out += 0.3) {
-      const far = face + out;
+    const { place } = this, { box } = board.d, R = this.size / 2;
+    const count = (x: number, y: number): number => {
       let n = 0;
       for (const m of board.b.monsters) {
-        const v = show.monsters.get(m.id), dx = (v ? v.x : m.x + 0.5) - from.x, dy = (v ? v.y : m.y + 0.5) - from.y;
-        if (Math.abs(dx * nx + dy * ny - far) < BURNS.ash && Math.abs(dx * ny - dy * nx) < LINE_LONG / 2) n += worth(dx + from.x, dy + from.y);
+        const v = show.monsters.get(m.id), mx = v ? v.x : m.x + 0.5, my = v ? v.y : m.y + 0.5;
+        if (Math.hypot(mx - x, my - y) < R) n += box.y - my < PRESS.within ? 1 : PRESS.others;
       }
+      return n;
+    };
+    // Not where rocks stand, for the sake of the picture.
+    const rocks = (x: number, y: number): number => {
+      let n = 0;
+      for (let ty = Math.floor(y - R); ty < y + R; ty++) for (let tx = Math.floor(x - R); tx < x + R; tx++) if ((board.d.land[ty * board.d.width + tx] ?? 0) > 0) n += 9;
+      return n;
+    };
+    let best = this.look > 0 ? count(place.x, place.y) * AIMS.better : -1;
+    for (let out = 0; out <= PLACE.out; out += 0.5) for (let side = -PLACE.side; side <= PLACE.side; side += 0.5) {
+      const x = this.from.x + side, y = box.y - PLACE.clear - R - out, n = count(x, y) - 0.05 * Math.abs(side) - 0.1 * out - rocks(x, y);
       if (n > best) {
         best = n;
-        [arc.far, arc.half, arc.mid, arc.straight] = [far, LINE_LONG / 2, Math.atan2(ny, nx), true];
+        [place.x, place.y] = [x, y];
       }
     }
     this.look = this.t + AIMS.every;
@@ -220,6 +207,7 @@ export class Great {
     const { range, ray, spot } = this;
     const { deck } = board.b;
     this.now = now;
+    this.day = show.daylight * (1 - show.gloom);
     const { at, prisms } = this.plan, prism = prisms[prisms.length - 1];
     [this.deck.x, this.deck.y] = [deck.x, deck.y];
     this.x = deck.x + at.x;
@@ -235,12 +223,12 @@ export class Great {
     }
     const { t, load, hush, out } = this;
     const on = t - this.charge, end = on - COURSE.sweep;
-    const s = clamp01((on - 0.25) / (COURSE.sweep - 0.25));
     // It keeps looking for the thickest of the crowd until shortly before the shot.
     if (t > this.look && t / this.charge > 0.5 && t < this.charge - Math.min(AIMS.last, this.charge * 0.25)) this.choose(board, show);
     // It turns to where it begins while it still charges, slowly, and holds still.
-    this.way(s, spot);
-    const straight = this.plan.arc.mid;
+    if (this.look === 0) [this.place.x, this.place.y] = [this.from.x, board.d.box.y - PLACE.clear - this.size / 2 - 1.5];
+    [spot.x, spot.y] = [this.place.x, this.place.y];
+    const straight = -Math.PI / 2;
     const aimed = Math.atan2(spot.y - this.from.y, spot.x - this.from.x);
     // Heavy: it swings over to a new aim, and follows the light exactly once it burns.
     this.held = on >= 0 ? aimed : this.held + Math.atan2(Math.sin(aimed - this.held), Math.cos(aimed - this.held)) * (1 - Math.exp(-dt * 7));
@@ -269,7 +257,6 @@ export class Great {
 
     if (was < this.charge && t >= this.charge) {
       range.shove('wall', -Math.cos(look), -Math.sin(look));
-      this.scorch.strike(now, spot.x, spot.y);
       // Everyone on board flinches, and the outer walls feel it.
       for (const o of board.b.otters) {
         const v = show.otters.get(o.id);
@@ -284,6 +271,8 @@ export class Great {
       this.rumble = 0.42;
     }
     ray.k = out;
+    this.stand(on, show);
+    this.burn(board, show, now);
     if (out > 0) {
       const own = [guns.GREAT, guns.POT, guns.DISH][which] as { front: number; up: number }, grown = which ? GROWN : 1, front = own.front * grown - (which ? 0 : kick);
       this.mouth.x = ray.x = this.x + Math.cos(this.aim) * front;
@@ -298,47 +287,58 @@ export class Great {
       ray.ty = spot.y;
       ray.wide = 0.9;
       ray.at = 1;
-      this.sweeps.shine(0, ray);
-      // Back over where it has been: across the ray, against the way it goes.
-      this.scorch.touch(now, spot.x, spot.y, toward - (Math.PI / 2) * this.arc.way, out);
-      this.kindle(s, now);
-      this.burn(board, show, now);
     }
   }
 
-  /** What lies dry beside its way is on fire before it comes. */
-  private kindle(s: number, now: number): void {
-    const n = 30;
-    while (this.lit < n && this.lit / n < s + 0.16) {
-      const i = this.lit++;
-      this.way(Math.min(1, i / n + 0.05), _at);
-      const a = hash2(i, 3, 67) * Math.PI * 2, d = 0.75 + 1.1 * hash2(i, 4, 67);
-      this.scorch.kindle(now + 0.25 * hash2(i, 5, 67), _at.x + Math.cos(a) * d, _at.y + Math.sin(a) * d, 0.55 + 0.6 * hash2(i, 6, 67));
-    }
+  /** The pillar: there at once at full strength, soft waves while it pours, one swelling at the end, then a thread. */
+  private stand(on: number, show: Show, calm = false): void {
+    const { standing: s, spot, now } = this, end = on - COURSE.sweep;
+    Object.assign(s, { x: spot.x, y: spot.y, radius: this.size / 2, on, off: end });
+    const swell = on < LAST_BLOW ? 0 : Math.sin(Math.PI * clamp01((on - LAST_BLOW) / (THINS + 0.12 - LAST_BLOW)));
+    const thin = smooth((on - THINS) / (COURSE.sweep - THINS));
+    s.wide = (smooth(on / 0.045) + 0.06 * Math.exp(-on * 5) * Math.sin(on * 30) + 0.08 * swell) * (1 - 0.985 * thin);
+    s.k = on < 0 || end > 0 ? 0 : smooth(on / 0.03) * (1 + 0.07 * Math.sin(now * 5.3) + 0.4 * swell + 0.45 * Math.exp(-on * 4)) * (1 - 0.35 * thin);
+    s.solid = smooth((on - 0.22) / 0.35);
+    this.pillar.set(s, show.ground, calm);
   }
 
+  /** What stands in it is a black outline and gone; round it they burn, layer by layer; farther off they are pushed back. */
   private burn(board: Board, show: Show, now: number): void {
-    const { spot, doomed } = this;
+    const { spot, standing } = this, { on, off } = standing, R = standing.radius;
+    if (on < 0 || off > 3) return;
+    const front = R + 17 * (1 - Math.exp(-2.3 * on));
     for (let i = board.b.monsters.length - 1; i >= 0; i--) {
       const m = board.b.monsters[i];
       if (!m) continue;
       const v = show.monsters.get(m.id), x = v ? v.x : m.x + 0.5, y = v ? v.y : m.y + 0.5;
-      const far = Math.hypot(x - spot.x, y - spot.y), since = doomed.get(m.id);
-      const away = Math.atan2(y - spot.y, x - spot.x);
-      if (since !== undefined) {
-        // For a moment only a black outline in the white.
-        if (v) v.heat = 0.5;
-        if (now - since < BURNS.outline) continue;
-        doomed.delete(m.id);
-        this.scorch.ash(now, x, y, away);
-        this.range.kill(m.id, { angle: away, thrown: 0, heat: 1, after: 0, ash: true });
+      const far = Math.hypot(x - spot.x, y - spot.y), away = Math.atan2(y - spot.y, x - spot.x), chance = hash2(m.id, 1, 71);
+      if (far < R + 0.15 && off < 0) {
+        if (v) v.heat = 0.34;
+        // From the middle outward, in the first moments; who comes later is gone at once.
+        if (on > 0.2 + 0.3 * (far / R) + 0.1 * chance) this.range.kill(m.id, { angle: away, thrown: 0, heat: 1, after: 0, ash: true });
         continue;
       }
-      if (far < BURNS.ash) doomed.set(m.id, now);
-      else if (far < BURNS.throws) {
-        // Beside its way they are not burnt to nothing, but thrown, and singed. Who stands in its way waits for it.
-        const { arc, from } = this, beside = Math.abs((arc.straight ? (x - from.x) * Math.cos(arc.mid) + (y - from.y) * Math.sin(arc.mid) : Math.hypot(x - from.x, y - from.y)) - arc.far);
-        if (beside > BURNS.ash && hash2(m.id, 1, 71) < 0.75) this.range.kill(m.id, { angle: away, thrown: 1, heat: 0.9, after: 0 });
+      if (far > front) continue;
+      const since = on - reached(far - R), rim = far - R;
+      if (v) {
+        // The blow: bent away from it and dazed for a moment; and nobody walks on into the blaze.
+        const push = 1.7 * Math.exp(-rim * 0.16) * smooth(since / 0.16) * (1 - smooth((since - 0.5) / 2.2));
+        const back = off < 0 ? 0.7 * smooth((on - 0.8) / 2.5) * smoothstep(R * 1.4, 0, rim) : 0;
+        v.x += Math.cos(away) * (push + back);
+        v.y += Math.sin(away) * (push + back);
+        if (since < 1.6) v.stun = Math.max(v.stun, 0.15);
+        if (rim < R * 1.1) v.heat = Math.max(v.heat, 0.55 * smooth(since / (0.8 + 2 * (rim / R))) * (off < 0 ? 1 : 0.6));
+      }
+      if (rim < 1.3) {
+        // Burnt away layer by layer.
+        if (on > 0.5 + rim * 2.6 + chance * 0.8) {
+          this.range.kill(m.id, { angle: away, thrown: 0, heat: 1, after: 0, ash: true });
+          this.scorch.ash(now, x, y, away);
+        }
+      } else if (rim < R * 1.1 && chance < 0.8 && since > 0.1 + 5 * hash2(m.id, 2, 71) * (rim / R)) {
+        const thrown = since < 0.6 ? 1 : 0.35;
+        this.range.kill(m.id, { angle: away, thrown, heat: 0.95, after: 0 });
+        this.scorch.kindle(now + 0.3, x + Math.cos(away) * thrown * 1.4, y + Math.sin(away) * thrown * 1.4, 0.7 + 0.6 * chance);
       }
     }
   }
@@ -347,13 +347,20 @@ export class Great {
     const { t, out } = this, soft = calm ? 0.45 : 1;
     const k = t < this.charge ? this.load ** 2 * (1 - 0.8 * this.hush) : Math.exp(-Math.max(0, t - this.charge - COURSE.sweep) * 0.9);
     rig.flash(this.x, WALL_H + 1.7, this.y, 5.5, out > 0 ? WHITE : HOT, (out > 0 ? 3.5 * out : 7 * k) * soft);
-    // What lies glowing on the ground lights the smoke over it from below.
-    const s = clamp01((t - this.charge - 0.25) / (COURSE.sweep - 0.25));
-    if (t > this.charge) for (let i = 0; i < 4; i++) {
-      const at = 0.1 + i * 0.27;
-      if (s < at) break;
-      this.way(at, _at);
-      rig.flash(_at.x, 0.1, _at.y, 4.6, HOT, 15 * soft * Math.exp(-(t - this.charge - at * COURSE.sweep) * 0.24));
+    const { standing } = this, R = standing.radius, on = standing.on, off = standing.off;
+    if (standing.k > 0) {
+      // One lamp throws the shadows, all of them away from the pillar.
+      const wave = 0.92 + 0.08 * Math.sin(this.now * 5.3) + 0.35 * Math.exp(-on * 3), k = standing.k * wave * soft;
+      rig.blast(standing.x, 1.5 + R * 0.35, standing.y, 15 + R * 3.4, WARM, 74 * k, 1.5);
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI * (0.25 + i / 2);
+        rig.flash(standing.x + Math.cos(a) * R * 1.35, 0.9, standing.y + Math.sin(a) * R * 1.35, R * 1.7 + 2, GOLD, 8 * k);
+      }
+    } else if (off > 0 && off < 30) {
+      // What still glows lights the ground round it and the smoke over it from below.
+      rig.blast(standing.x, 1.1, standing.y, R * 4, HOT, 34 * soft * Math.exp(-off * 0.3), 1.5);
+      rig.flash(standing.x, 0.4, standing.y, R * 3, HOT, 70 * soft * Math.exp(-off * 0.2));
+      rig.flash(standing.x + 1, 4, standing.y - 1.5, R * 2.6, HOT, 60 * soft * Math.exp(-off * 0.24));
     }
     // The mouth lights the whole base while it burns.
     if (out > 0) {
@@ -369,10 +376,67 @@ export class Great {
     }
   }
 
+  /** Dust of the blow, what streams outward while it pours, a rain of embers, and the tall smoke that stays. */
+  private air(b: Strokes, now: number, calm: boolean): void {
+    const { x, y, radius: R, on, off } = this.standing;
+    if (on < 0) return;
+    b.from(true);
+    // The blaze is far stronger than the lamps the smoke knows of.
+    const y0 = GROUND_Y, lit = 1 + 6 * Math.min(1, this.standing.k) * (1 - this.day);
+    if (on < 2.6) {
+      const far = R + 15 * (1 - Math.exp(-2.1 * on)), t = on / 2.6;
+      for (let i = 0; i < 64; i++) {
+        const a = ((i + hash2(i, 1, 91)) / 64) * Math.PI * 2, d = far * (0.84 + 0.2 * hash2(i, 2, 91));
+        b.smoke(x + Math.cos(a) * d, y0 + 0.25 + t * hash2(i, 3, 91), y + Math.sin(a) * d, 0.7 + 2.1 * t, DUST, lit, 0.24 * Math.min(1, on * 14) * (1 - t) ** 1.5, i, i * 3.1, 0.6);
+      }
+      for (let i = 0; i < 70; i++) {
+        const a = hash2(i, 4, 91) * Math.PI * 2;
+        b.fragment(x + Math.cos(a) * R * 0.9, y0 + 0.1, y + Math.sin(a) * R * 0.9, y0, 73, i, on, EARTH, { angle: a, spread: 0.3 });
+      }
+    }
+    if (off < 0) {
+      // Outward all the time: slag, sparks, and dust along the ground.
+      const slag = 46, stone = Math.floor(now * slag);
+      for (let i = 0; i < 60; i++) {
+        const n = stone - i, a = hash2(n, 5, 91) * Math.PI * 2;
+        if (now - n / slag < on) b.fragment(x + Math.cos(a) * R * 0.96, y0 + 0.12, y + Math.sin(a) * R * 0.96, y0, 9, n % 4096, now - n / slag, SPIT, { angle: a, spread: 0.7 });
+      }
+      const rate = 150, spark = Math.floor(now * rate);
+      for (let i = 0; i < 100; i++) {
+        const n = spark - i, h = (q: number): number => hash2(n * 7 + q, 2, 93), a = h(1) * Math.PI * 2;
+        if (now - n / rate < on) b.spark(x + Math.cos(a) * R, y0 + 0.1, y + Math.sin(a) * R, a + (h(2) - 0.5) * 0.4, 5 + h(4) * 13, 1 + h(5) * 4, now - n / rate, 0.3 + h(6) * 0.5, y0, 0.06, 13, 8.2, 3.6);
+      }
+      const puffs = 46, first = Math.floor(now * puffs);
+      for (let i = 0; i < 50; i++) {
+        const n = first - i, age = now - n / puffs, t = age / 1.08;
+        if (t >= 1 || age > on) continue;
+        const a = hash2(n, 3, 93) * Math.PI * 2, d = R * 1.02 + 6.5 * (1 - Math.exp(-2.2 * age));
+        b.smoke(x + Math.cos(a) * d, y0 + 0.2 + t * 0.6, y + Math.sin(a) * d, 0.45 + t * 1.5, DUST, lit, 0.4 * Math.min(1, t * 7) * (1 - t), n % 7, n % 97, 0.5);
+      }
+    }
+    // Embers come down round it, and for long after.
+    const fall = off < 0 ? smooth((on - 0.7) / 1.2) : Math.exp(-off * 0.16);
+    for (let i = 0; i < 90 * fall; i++) {
+      const life = 2.2 + 1.6 * hash2(i, 1, 95), t = (now / life + hash2(i, 2, 95)) % 1, a = hash2(i, 3, 95) * Math.PI * 2, d = R * (1.05 + 1.15 * hash2(i, 4, 95) ** 0.8);
+      const c = (calm ? 0.9 : 1.3) * (1 - t) * Math.min(1, t * 8);
+      b.disc(x + Math.cos(a) * d + Math.sin(now * 1.7 + i) * 0.25 + t, y0 + 3.4 * (1 - t), y + Math.sin(a) * d - t * 0.4, 0.13, c * 4, c * 1.35, c * 0.28);
+    }
+    // The smoke: a ring of it while the light stands, then one high column.
+    const rise = off < 0 ? 0.55 * smooth((on - 1) / 2) : 1 - 0.75 * smooth((off - 7) / 14);
+    for (let i = 0; i < 60; i++) {
+      const life = 4.5 + 3 * hash2(i, 1, 97), t = (now / life + hash2(i, 2, 97)) % 1, a = hash2(i, 3, 97) * Math.PI * 2;
+      const ring = off < 0 ? 1.15 + 0.5 * hash2(i, 4, 97) : 0.95 * hash2(i, 4, 97) ** 0.6, up = 0.3 + 9 * t ** 0.85;
+      const seen = off >= 0 ? smooth((off - 0.15 - t * 2) / 1.4) : 1;
+      b.smoke(x + Math.cos(a) * R * ring * (1 - 0.35 * t) + t * 2.2, y0 + up, y + Math.sin(a) * R * ring * (1 - 0.35 * t) - t * 2.4, 1 + 2.6 * t, REEK, 1 - 0.55 * t, 0.62 * rise * seen * smoothstep(0, 0.12, t) * (1 - t) ** 1.1, i + t, i * 7, 0.7);
+    }
+    b.from(false);
+  }
+
   draw(b: Strokes, ribbons: Ribbons, calm: boolean): void {
     const { t, now, ray, load, hush, out } = this;
     const { x, y } = this, { x: ox, y: oy } = this.deck;
     this.scorch.draw(b, now, calm);
+    this.air(b, now, calm);
     const { prisms } = this.plan, since = t - this.charge, late = since - COURSE.sweep - FADE;
     // When it has gone the eye still sees it for a moment.
     const ghost = late > -FADE && late < COURSE.after ? 0.16 * (1 - Math.max(0, late) / COURSE.after) ** 1.5 : 0;
@@ -390,8 +454,8 @@ export class Great {
         b.disc(px, h, py, 1.1 + 1.3 * flash, (0.9 + 3.5 * flash) * k, (0.9 + 3.5 * flash) * k, (0.87 + 3.4 * flash) * k);
         [ax, ay, ah] = [px, py, h];
       }
+      if (out > 0) ribbons.put(LINE.razor, ax, ah, ay, ray.tx, GROUND_Y, ray.ty, 0.9, 0.9, k, k, k, 0.5, 0, 39);
       b.disc(this.mouth.x, this.mouth.h, this.mouth.y, 1.2, 1.7 * k, 1.7 * k, 1.66 * k);
-      b.disc(ray.tx, 0, ray.ty, 6, 0.4 * k, 0.4 * k, 0.38 * k);
     }
     if (t < this.charge) {
       const pull = load * (1 - hush);
