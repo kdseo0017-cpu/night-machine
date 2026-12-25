@@ -19,7 +19,7 @@
  * turrets than the power is enough for. The check fails when no run went through a power shortage, a chase, a grace
  * in the dark and the light after it, or when a command was never accepted.
  * Then a save in the middle of a day, with mixed racks switched off, goes on beside the game it was made from; so do a
- * base that grows, an otter that is carried to bed, a sick room, otters that are wounded and plans that wait for each other; and walls are raised and
+ * base that grows, an otter that is carried to bed, a sick room, otters that are wounded, the rescue of the fourth otter and plans that wait for each other; and walls are raised and
  * the shockwave launcher is fired and loaded again in one raid after the other.
  * Exits 1 on any mismatch or broken invariant.
  */
@@ -639,7 +639,7 @@ function growth(seed: number): boolean {
 
 /**
  * The big raid of the third start against flame turrets: shells, heat and fire, saved and loaded every second. Now and then the
- * flames are sent to one monster by hand, together or one alone, and left to themselves again; a second run gets the same orders.
+ * turrets are sent to one monster by hand, together or one alone, and left to themselves again; a second run gets the same orders.
  */
 function fire(seed: number): boolean {
   const battle = createGameSim(START_CONFIGS.bigRaid);
@@ -657,10 +657,10 @@ function fire(seed: number): boolean {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = b.raid && !b.leverDown ? [{ type: 'lever.set', down: true }] : [];
     const { mount } = world.state.map;
-    const flames = Object.keys(mount).filter((key) => battle.config.battle.weapons[mount[key]?.def ?? '']?.byHand).map(Number);
-    if (i % tickRate === 7 && flames.length > 0 && b.monsters.length > 0) {
+    const guns = Object.keys(mount).filter((key) => battle.config.battle.weapons[mount[key]?.def ?? '']?.byHand).map(Number);
+    if (i % tickRate === 7 && guns.length > 0 && b.monsters.length > 0) {
       const turn = Math.floor(i / tickRate);
-      commands.push({ type: 'turret.aim', tiles: turn % 3 === 0 ? flames.slice(0, 1) : flames, monster: turn % 5 === 4 ? NOBODY : (b.monsters[(turn * 7) % b.monsters.length]?.id ?? NOBODY) });
+      commands.push({ type: 'turret.aim', tiles: turn % 3 === 0 ? guns.slice(0, 1) : guns, monster: turn % 5 === 4 ? NOBODY : (b.monsters[(turn * 7) % b.monsters.length]?.id ?? NOBODY) });
     }
     const mark = markBattle(b, world, battle.config);
     const health = new Map(b.monsters.map((m) => [m.id, m.hp]));
@@ -981,8 +981,57 @@ function wounded(seed: number): boolean {
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
 }
-for (let i = 0; i < 2; i++) if (!wounded(11000 + i * 7919)) failures++;
 
+/**
+ * The rescue of the fourth otter (docs/design/raids-screen.md, 6): the call, the way there, the fight and the way aboard, each
+ * with the game saved and loaded in the middle of it. The call comes by itself, soon and without raids before it.
+ */
+function fourth(seed: number): boolean {
+  const base = quick(battleConfig, { lightDays: 8 });
+  const { battle: b0 } = base;
+  const battle = createGameSim({
+    ...base,
+    battle: { ...b0, raids: { ...b0.raids, on: false }, rescue: { ...b0.rescue, afterRaid: 0, waitHours: { from: 2, to: 4 }, guards: { ...b0.rescue.guards, size: { from: 0.4, to: 0.5 } } } },
+  });
+  const { tickRate, version, battle: numbers } = battle.config;
+  const world = battle.createWorld(seed);
+  let copy = loadWorld(saveWorld(world), version);
+  const fail = (why: string): boolean => {
+    console.log(`FAIL the fourth otter, seed ${seed}: ${why}`);
+    return false;
+  };
+  /** Loads in each part. */
+  const loads = { call: 0, drive: 0, fight: 0, aboard: 0 };
+  const watch = new StuckWatch(battle.config);
+  for (let i = 0; i < 2 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
+    const b = world.state.battle as BattleState;
+    const { signal, comes, joined } = b.rescue;
+    const commands: GameCommand[] = i === 0 ? [{ type: 'debug.goods', item: numbers.fuel.item, amount: 60 }] : [];
+    if (b.raid && !b.leverDown && world.clock.tick - (b.records.at(-1)?.alarmTick ?? 0) > 3 * tickRate) commands.push({ type: 'lever.set', down: true });
+    if (!b.raid && b.leverDown) commands.push({ type: 'lever.set', down: false });
+    // Not at once, so that a load falls into the call as well.
+    if (signal?.phase === 'calls' && loads.call > 2 && loads.drive === 0 && b.travel.phase === 'anchored' && !b.travel.way) commands.push({ type: 'travel.go', x: signal.x - b.deck.x, y: signal.y - b.deck.y });
+    const mark = markBattle(b, world, battle.config);
+    const { rejected, events } = battle.step(world, commands);
+    battle.step(copy, commands);
+    if (rejected.length > 0) return fail(`${rejected[0]?.command.type}: ${rejected[0]?.reason}`);
+    const broken = [...checkBattle(world, battle.config), ...checkBattleStep(mark, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events), ...watch.check(world)];
+    if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
+    if (world.over) return fail(`over: ${world.over.reason}`);
+    if (joined && Object.values(loads).every((n) => n > 0)) {
+      console.log(`ok   the fourth otter, seed ${seed}: aboard after ${Math.round(i / tickRate)} s; loaded ${loads.call} times in the call, ${loads.drive} on the way, ${loads.fight} in the fight and ${loads.aboard} on its way aboard`);
+      return true;
+    }
+    // The way aboard is short: there it is loaded more often.
+    if (i % (comes >= 0 ? 5 : tickRate) !== 0) continue;
+    if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+    copy = loadWorld(saveWorld(copy), version);
+    if (comes >= 0) loads.aboard++;
+    else if (signal?.phase === 'fight') loads.fight++;
+    else if (signal?.phase === 'calls') loads[b.travel.phase === 'anchored' ? 'call' : 'drive']++;
+  }
+  return fail(`never got through it: ${JSON.stringify(loads)}`);
+}
 /**
  * Plans that wait for each other (docs/design/work-goods-building.md, 8.22): walls and turrets in one breath, things that take
  * each other's place, now and then an order called off or undone. Saved and loaded every second.
@@ -1102,6 +1151,8 @@ const checks: Check[] = [
   ...times(2, 'feast', 12, 8000, feast),
   ...times(2, 'ward', 3, 9000, ward),
   ...times(2, 'waiting', 6, 10000, waiting),
+  ...times(2, 'fourth', 15, 11000, fourth),
+  ...times(2, 'wounded', 10, 11000, wounded),
 ];
 
 /** What all runs together have to have met. */

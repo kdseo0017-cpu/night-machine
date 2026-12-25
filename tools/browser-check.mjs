@@ -695,7 +695,10 @@ await page.keyboard.press('Escape');
 // A click on an otter tells about it. Only an armed one goes where it is sent.
 const order = async () => (await battle()).otters[0].order;
 await pickOtter(0);
-expect((await page.locator('#crew .mate.picked').count()) === 1 && (await text('#info')).includes('모리'), 'a card opens the panel of its otter');
+// The names are drawn anew for every game.
+const mates = await page.locator('#crew .mate').evaluateAll((all) => all.map((e) => [e.classList.contains('picked'), e.querySelector('b').textContent]));
+const told = await text('#info');
+expect(mates.length > 1 && mates.every(([picked, name], i) => picked === (i === 0) && name !== '' && told.includes(name) === picked), `a card opens the panel of its otter (${mates.map(([, name]) => name).join(', ')})`);
 await shot('18-otter');
 await wordsWhole('otter panel');
 await clickTile(5, 7);
@@ -1299,8 +1302,7 @@ await clickTile(bench.x, bench.y);
 expect((await battle()).targets.component.count === 0 && (await status('쉬는 중')), `nothing is made but for plans until the player asks for it (${await text('#info')})`);
 await wordsWhole('the workbench at rest');
 await shot('g1-workbench-at-rest');
-// Components are counted one by one: up to six, down and back. The clock stands still: with slow drawing
-// the one that is being made would be finished between two clicks, and the count would be another.
+// Components are counted one by one: up to six, down and back. Paused, or one that is finished meanwhile is ticked off the order.
 await press('#pause');
 for (const amount of [5, 6, 1, 6]) {
   await order('component', amount);
@@ -1313,6 +1315,7 @@ for (const [way, number] of [['stock', 6], ['endless', 6], ['count', 6], ['stock
   const order = (await battle()).targets.component;
   expect(order.way === way && (way === 'count' ? order.count : order.amount) === number, `components can be ordered by ${way}`);
 }
+await speed(1);
 const parts = (await battle()).made.component ?? 0;
 await playOn('the first component', (w) => (w.state.battle.made.component ?? 0) > parts, 400);
 await speed(1);

@@ -674,6 +674,17 @@ export class Show {
           this.play('win');
           this.say('say.light');
           break;
+        case 'rescue.called':
+          this.play('gear');
+          this.say('say.called');
+          break;
+        case 'rescue.missed':
+          this.say('say.missed');
+          break;
+        case 'rescue.opened':
+          this.play('leverDown');
+          this.say('say.opened');
+          break;
         case 'run.over':
           this.play(e.result);
           break;
@@ -1003,7 +1014,7 @@ export class Show {
         const sent = aimedAt(board, tile);
         if (v.look <= 0 || !this.monsters.has(v.target) || (sent && sent.id !== v.target)) {
           v.look = arc ? 4 * GUN.look : GUN.look;
-          v.target = arc ? this.thickest(board, x, y, weapon) : (sent?.id ?? this.nearest(board, tile, weapon.range));
+          v.target = sent?.id ?? (arc ? this.thickest(board, x, y, weapon) : this.nearest(board, tile, weapon.range));
         }
         const target = this.monsters.get(v.target);
         if (target) {

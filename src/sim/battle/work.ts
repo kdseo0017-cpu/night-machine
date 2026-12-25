@@ -8,9 +8,9 @@ import type { TileIndex } from '../map/types';
 import { counting, ticks, type Battle, type Board } from './battle';
 import { hourTicks, takesWork } from './calendar';
 import { objectDef } from './derive';
-import { choose, crewOf, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, matchedBy, nextPiece, pieceTicks, placeOffered, readiness, roomFor } from './devices';
+import { choose, crewOf, deviceStatus, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, matchedBy, nextPiece, pieceTicks, placeOffered, readiness, roomFor } from './devices';
 import { cropCalls } from './crops';
-import { moreWanted, shareOf, underWay } from './food';
+import { moreWanted, owed, shareOf, underWay } from './food';
 import { amountOf, available, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, promised, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { cropLeaves, isAftermath, jobTakes, leaveWork, onHull, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
@@ -174,11 +174,30 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string, in
   const wish = Math.max(input.per, all) - has;
   const plans = !def.dishes && turnsOf(g).products.includes(makes);
   // Out of another tray it takes only what a plan waits for and nobody works with there.
-  const trip = fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, (from) => def.dishes || ((plans || !inTray(g, from, input.item)) && !samePlace(from, place)), plans);
+  const may = (from: Place): boolean => def.dishes || ((plans || !inTray(g, from, input.item)) && !samePlace(from, place));
+  const find = (from: (x: Place) => boolean): Trip | null => fetch(g, reach, place, input.item, Math.min(free - has, wish), true, def.dishes, from, plans);
+  const trip = find(may);
   // Fuel is fetched in loads, here as for the generator: nobody runs for each piece the rig pumps up. What a recipe takes of
   // it besides is only fetched when there is enough for a whole piece, wherever it lies.
   const { fuel, volume } = g.cfg.items[input.item] ?? { fuel: 0, volume: 0 };
-  return trip && fuel > 0 && def.takes?.item === input.item && trip.haul.amount < wish && trip.haul.amount * volume < g.cfg.goods.lotVolume ? null : trip;
+  // For a plan it is enough when there is what the plan still needs, however much is ordered besides.
+  const least = plans ? Math.min(wish, Math.max(input.per, (owed(g, makes) + (makes === own ? 1 : 0)) * input.per) - has) : wish;
+  const enough = (amount: number): boolean => amount >= least || amount * volume >= g.cfg.goods.lotVolume;
+  if (!trip || fuel === 0 || def.takes?.item !== input.item || enough(trip.haul.amount)) return trip;
+  // The nearest heap is too small: a load may lie further away.
+  const whole = find((from) => may(from) && enough(available(g, from, input.item)));
+  if (whole && enough(whole.haul.amount)) return whole;
+  // Small heaps far from each other that make a load together, or less than a load when that is all there is and no rig
+  // pumps up the rest: the largest heap first, as long as it makes a piece.
+  const heaps: number[] = [];
+  find((from) => {
+    if (may(from)) heaps.push(available(g, from, input.item));
+    return false;
+  });
+  const most = Math.max(0, ...heaps);
+  if (has + most < input.per) return null;
+  const pumps = (): boolean => g.b.objects.some((o) => objectDef(g.cfg, o).device?.makes.includes(input.item) && deviceStatus(g, o) === 'working');
+  return enough(heaps.reduce((sum, x) => sum + x, 0)) || !pumps() ? find((from) => may(from) && available(g, from, input.item) >= most) : null;
 }
 
 /** Can the next piece be made with what lies in the device and what can be reached? */

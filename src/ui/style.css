@@ -199,6 +199,9 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info .state .title { padding-right: 0; }
 #info > .state:first-of-type { padding-right: 22px; }
 #info p { margin: 0; color: var(--soft); }
+#info .call { width: 100%; border-collapse: collapse; }
+#info .call td { padding: 3px 0; }
+#info .call td:last-child { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 #info .row { gap: 5px; }
 #info .row button { padding: 3px 4px; }
 #gizmos { position: absolute; right: calc(var(--side) + var(--edge) + 8px); left: calc(var(--card) + var(--edge) + 8px); bottom: calc(var(--edge) + var(--bar) + 6px); display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 5px; pointer-events: none !important; }
@@ -358,6 +361,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info > :not(.shares) { flex: none; }
 #info > .shares { flex: 0 1 auto; }
 .kind { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto minmax(26px, auto); align-items: center; gap: 5px; height: 19px; padding-left: 5px; border-left: 3px solid var(--tone); font-variant-numeric: tabular-nums; }
+@media (max-height: 780px) { .kind { height: 18px; } }
 .kind:hover { background: var(--over); }
 .kind > svg, .kind > img, .kind > i:first-child { width: 16px; height: 16px; }
 .kind > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -429,6 +433,8 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 #raidResult td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .log { width: 560px; max-height: 420px; overflow-y: auto; scrollbar-width: thin; }
 .log table { width: 100%; }
+.tape { padding: 10px 14px; border-left: 3px solid #ffd23e; background: rgba(255, 210, 62, 0.06); }
+#table .tape p { margin-top: 5px; font-size: 14px; }
 .log td { padding: 4px 12px 4px 0; text-align: left; white-space: normal; vertical-align: top; }
 .log td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chip .arrow { font-size: 19px; line-height: 13px; vertical-align: -2px; }

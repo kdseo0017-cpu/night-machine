@@ -16,13 +16,14 @@ import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, mod
 import { planOnTile } from '../sim/battle/waiting';
 import { firingBefore, plannedMounts, standing, type Outlook } from '../sim/battle/outlook';
 import { atOnce, readPower } from '../sim/battle/power';
-import { goalProblem } from '../sim/battle/travel';
+import { goalBefore, goalProblem } from '../sim/battle/travel';
 import { isOpen } from '../sim/battle/research';
 import { shockProblem } from '../sim/battle/shock';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
 import { launcherAim, letThemAim, turretAim, type Aim } from './aim';
 import { ottersAt } from './panels';
+import { bunkerAt, callOf } from './rescueCall';
 import type { Session } from './session';
 
 /** Milliseconds within which a second click belongs to the first one. */
@@ -83,7 +84,7 @@ interface Wipe {
 }
 
 /** One of the things that lie over each other at a place. */
-type Pile = { kind: 'otter'; id: number } | { kind: 'thing' | 'floor' };
+type Pile = { kind: 'otter'; id: number } | { kind: 'thing' | 'floor' | 'call' };
 
 export class Controls {
   tool: Tool = HAND;
@@ -121,6 +122,8 @@ export class Controls {
   floor = false;
   /** The product whose number at the top was clicked, or ''. */
   product = '';
+  /** Is the window about the call for help open? */
+  call = false;
   /** Where an otter was sent last, and when (milliseconds of the page): a ring shows it for a moment. */
   ring = { tile: -1, since: 0 };
 
@@ -192,7 +195,7 @@ export class Controls {
 
   /** Is the panel of a thing or a product open? */
   get panel(): boolean {
-    return this.inspected >= 0 || this.product !== '';
+    return this.inspected >= 0 || this.product !== '' || this.call;
   }
 
   closePanel(): void {
@@ -201,6 +204,7 @@ export class Controls {
     this.every = false;
     this.floor = false;
     this.product = '';
+    this.call = false;
   }
 
   /** Closes the window that is open. An otter that is sent about from beside it stays chosen. */
@@ -228,6 +232,7 @@ export class Controls {
   follow(board: Board): void {
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter) this.selected = -1;
+    if (this.call && !callOf(board)) this.call = false;
     const { tool } = this;
     if (tool.kind === 'shock' && shockProblem(board, board.b.otters.find((o) => o.id === tool.otter))) this.tool = HAND;
     if (this.inspected < 0) this.asker = -1;
@@ -280,6 +285,7 @@ export class Controls {
     const board = session.board();
     const { hover } = this;
     const out: Pile[] = otters.map((id) => ({ kind: 'otter', id }));
+    if (bunkerAt(board, hover) === 'calls') out.push({ kind: 'call' });
     if (occupied(board, hover)) out.push({ kind: 'thing' });
     if (tellsOfRoom(board, hover)) out.push({ kind: 'floor' });
     return out;
@@ -288,6 +294,7 @@ export class Controls {
   /** Is this what is picked now? */
   private picked(board: Board, p: Pile): boolean {
     if (p.kind === 'otter') return this.selected === p.id;
+    if (p.kind === 'call') return this.call;
     // Of several turrets that are picked together none is it alone.
     if (this.selected >= 0 || this.inspected < 0 || this.every || this.floor !== (p.kind === 'floor')) return false;
     return p.kind === 'floor' ? roomAt(board.d, this.inspected) === roomAt(board.d, this.hover) : samePanel(board, this.inspected, this.hover);
@@ -397,7 +404,9 @@ export class Controls {
     const dx = (this.hover % width) - box.x - Math.floor(box.w / 2);
     const dy = Math.floor(this.hover / width) - box.y - Math.floor(box.h / 2);
     const { x, y } = board.b.travel;
-    return { dx, dy, problem: goalProblem(board, session.sky, x + dx, y + dy) };
+    // It stops by itself before the monsters around a bunker: there it is drawn.
+    const stop = goalBefore(board, session.sky, x + dx, y + dy);
+    return { dx: stop.x - x, dy: stop.y - y, problem: goalProblem(board, session.sky, x + dx, y + dy) };
   }
 
   /** The place for a module nearest to the mouse that touches the machine: its top-left tile. */
@@ -697,6 +706,7 @@ export class Controls {
       return;
     }
     if (next.kind === 'otter') this.selected = next.id;
+    else if (next.kind === 'call') this.call = true;
     else {
       this.inspected = hover;
       this.floor = next.kind === 'floor';

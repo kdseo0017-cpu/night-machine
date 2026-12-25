@@ -1,5 +1,5 @@
 /** The left button chooses, the right one gives orders: every line of the rule for the pointer. What the hand itself does is played in tools/hand-check.mjs. */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { objectDef } from '../sim/battle/derive';
 import { fronts, otterFloor } from '../sim/battle/placement';
 import { Controls } from './controls';
@@ -122,7 +122,10 @@ describe('an armed otter is chosen', () => {
     controls.back(board);
     expect([controls.selected, controls.inspected]).toEqual([o.id, -1]);
     left(gun);
+    // Slowly: two quick clicks pick all turrets of the kind.
+    const later = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 5000);
     left(gun);
+    later.mockRestore();
     expect([controls.selected, controls.inspected]).toEqual([o.id, -1]);
   });
 

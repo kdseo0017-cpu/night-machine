@@ -392,6 +392,10 @@ export interface RaidRecord {
   /** Day of the calendar on which it came. */
   day: number;
   count: number;
+  /** The same in ordinary monsters: others take the room of several. */
+  size: number;
+  /** The fight at a bunker (`Rescue`) and no ordinary raid: it counts for nothing that goes by the raids before. */
+  rescue: boolean;
   /** Kills by weapon id. */
   kills: Record<string, number>;
   wallsWrecked: number;
@@ -415,6 +419,37 @@ export interface RaidState {
   oldHoles: TileIndex[];
   /** Tick on which a monster last walked, struck, pushed or lost health. */
   lively: number;
+  /** As in its record. */
+  rescue: boolean;
+}
+
+/** A place on the ground, by ground and not by map tile (`groundKey`). */
+export interface Ground {
+  x: number;
+  y: number;
+}
+
+/** An otter in an old bunker calls for help (src/config/rescue.ts). */
+export interface Rescue {
+  /** Calendar tick from which the next call may come; -1 = none is to come. */
+  next: number;
+  /** The bunker it calls from, by its top-left tile. */
+  signal: (Ground & {
+    /** It calls; the fight is on; the fight is over, and the otter comes out as soon as the machine stands. */
+    phase: 'calls' | 'fight' | 'open';
+    /** Calendar tick at which the call goes out. */
+    until: number;
+    /** Calendar tick from which the monsters turn to the machine: not right after an ordinary raid. */
+    calm: number;
+    /** The monsters around it, as long as it calls. Once they turn to the machine they are a raid (`BattleState.raid`). */
+    guards: (Ground & { def: string })[];
+  }) | null;
+  /** Bunkers that stand open and empty, by their top-left tiles, until the machine drives over them. */
+  empty: Ground[];
+  /** The otter that has come out and is not inside yet, or -1. */
+  comes: number;
+  /** Who has come aboard, and at which calendar tick. */
+  joined: { otter: number; tick: number } | null;
 }
 
 /** The machine's drive. It stands on fixed map tiles; the ground passes under it, the other way than it drives. */
@@ -524,6 +559,7 @@ export interface BattleState {
   nextRaid: number;
   /** The sides raids are still to come from in this round of four (raid.ts, sideOf), the next one first; empty = the next raid draws a new order. Never shown. */
   sides: number[];
+  rescue: Rescue;
   leverDown: boolean;
   /** Set from the alarm until the last monster is dead. */
   raid: RaidState | null;

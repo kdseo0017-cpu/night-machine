@@ -7,6 +7,7 @@ import { hungBefore } from '../sim/battle/rig';
 import type { Controls } from './controls';
 import { t } from './i18n';
 import { RIGHT_BUTTON, escape, goodsText } from './bits';
+import { bunkerAt } from './rescueCall';
 import type { Session } from './session';
 import { deviceLine, groundLine, planKey, planText, whyOff } from './stateLines';
 
@@ -58,6 +59,8 @@ function outsideHtml(board: Board, tile: number): string {
   const { b, cfg, d } = board;
   const rig = hungBefore(board, tile);
   if (rig) return `<b>${escape(t(`thing.${rig.def}`))}</b>${deviceLine(board, rig)}${groundLine(board, rig)}`;
+  const old = bunkerAt(board, tile);
+  if (old) return `<b>${escape(t('thing.bunker'))}</b>${escape(t(old === 'calls' ? 'call.title' : `bunker.${old}`))}`;
   const kind = Object.keys(cfg.terrain)[(d.land[tile] ?? 0) - 1];
   if (kind !== undefined) return `<b>${escape(t(`thing.${kind}`))}</b>`;
   const goods = goodsText(b.stock[String(tile)]);

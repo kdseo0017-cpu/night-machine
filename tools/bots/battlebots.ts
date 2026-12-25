@@ -36,6 +36,7 @@
  * - grower, growerNoRoom: the sensible one, grown to tier 2, four modules and a rig on each (./grow.ts).
  * - digger: has everything dug that it can, and builds nothing.
  * - idle: gives no order but the lever, repairs and the departure (for reference).
+ * All that roam answer a call for help (./rescue.ts).
  * - banded, concrete, wallsOnly, bound, twoGuns, threeGuns, shocks: the bots of the defence, described in ./defence.ts.
  * - novice, standard, standardTurrets, standardWalls, exploiter: people with their habits, described in ./people.ts.
  */
@@ -54,10 +55,11 @@ import type { GameCommand } from '../../src/sim/types';
 import { defencePlans, withDefence, type DefenceBot } from './defence';
 import { grow, growFinds, growOpening, reserved, type Grows } from './grow';
 import { peoplePlans, seat, withPeople, type Person } from './people';
+import { isCalled, lacksBed, toRescue } from './rescue';
 
 export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'gourmet' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'grower' | 'growerNoRoom' | 'digger' | 'idle' | DefenceBot | Person;
 
-export type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'flame' | 'module' | 'researchBench' | 'refinery';
+export type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'flame' | 'module' | 'researchBench' | 'refinery' | 'bed';
 
 export interface Plan {
   /** Bought in this order. */
@@ -262,6 +264,13 @@ const FLOORS: Record<string, readonly Spot[]> = {
     [5, 2],
     [4, 6],
     [6, 5],
+  ],
+  bed: [
+    [6, 2],
+    [7, 4],
+    [6, 6],
+    [2, 2],
+    [2, 5],
   ],
   fuelTank: [
     [3, 2],
@@ -469,9 +478,14 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       const pace = rigs.length * (battle.objects[rig?.def ?? '']?.device?.perHour ?? 0);
       const dry = lacking > 0 && plan.shale > 0 && lacking > 0.8 * pace * hoursLeft && !onField(looking(world, config));
       const may = plan.roams && !sky.dark && hoursLeft > LATE && fuelAboard(b, config) >= ROAM_FUEL && !b.jobs.some((j) => j.layer === 'deck');
-      const go = may && (empty || dry) ? toField(world, config, been) : null;
+      const help = plan.roams ? toRescue(world, config, fuelAboard(b, config), ROAM_FUEL) : null;
+      if (help) return [help];
+      // While somebody calls it goes to another field only for want of shale.
+      const go = may && (dry || (empty && !isCalled(b))) ? toField(world, config, been) : null;
       if (go) return [go];
     }
+    const bed = plan.buys.length > 0 && lacksBed(b, config) ? purchase(world, config, 'bed') : null;
+    if (bed) return [bed];
 
     // The base comes first.
     if (opened < opening.length) return [];
