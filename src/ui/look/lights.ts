@@ -67,6 +67,7 @@ export class LightRig {
   constructor(
     private readonly scene: THREE.Scene,
     quality: Quality,
+    renderer?: Pick<THREE.WebGLRenderer, 'initRenderTarget'>,
   ) {
     this.lean = quality === 'light';
     const big = quality === 'high' ? 2048 : 1024;
@@ -86,6 +87,9 @@ export class LightRig {
       depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter;
       sun.shadow.map = new THREE.WebGLRenderTarget(big, big, { depthTexture, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
       sun.shadow.autoUpdate = false;
+      // By night no shadow is drawn into it. The shaders read it all the same, and without this a painter that begins by
+      // night (another quality, a graphics card that dropped the picture) draws nothing at all.
+      renderer?.initRenderTarget(sun.shadow.map);
       shared.uSunMap.value = depthTexture;
       shared.uSunMat.value = sun.shadow.matrix;
       this.all = [this.hemi, sun];
