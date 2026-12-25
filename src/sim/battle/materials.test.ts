@@ -177,6 +177,26 @@ describe('the workbench', () => {
     }
   });
 
+  it('comes before the smelter while a plan waits for something it makes, also with a component begun that is as good as enough', () => {
+    const t = house(['construction']);
+    t.b.otters[0]!.marks.crafting = 'first';
+    const smelter = putObject(t, 'smelter', 7, 1);
+    const id = putObject(t, 'workbench', 5, 6);
+    const { takes } = benchDef.device!.recipes!.turret!;
+    for (const [item, amount] of Object.entries(takes)) give(t, { tile: t.at(6, 6) }, item, amount);
+    give(t, { object: smelter }, 'ore', 40);
+    give(t, { tile: t.at(5, 7) }, 'ore', 40);
+    // The component on the bench is all that its target asks for, and there is little steel for the target of the smelter.
+    const each = benchDef.device!.recipes![PART]!.takes.steel!;
+    give(t, { object: id }, 'steel', each);
+    Object.assign(byId(t, id), { makes: PART, progress: 1000 });
+    t.step({ type: 'target.set', item: PART, way: 'stock', amount: 1 }, { type: 'build.place', def: 'turret', tile: t.at(4, 0), turned: false });
+    expect(t.b.jobs.length).toBe(1);
+    t.until(() => t.b.jobs.length === 0, 5 * HOUR);
+    // The smelter had work all the time.
+    expect(have(t, 'ore')).toBeGreaterThan(0);
+  });
+
   it('finishes what is begun when the target is lowered, and begins no more', () => {
     const t = house(['crafting']);
     const id = putObject(t, 'workbench', 6, 1);

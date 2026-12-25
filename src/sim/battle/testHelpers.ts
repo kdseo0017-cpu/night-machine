@@ -193,7 +193,7 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   const idle = new IdleWatch();
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
     const g = world.clock.tick % 30 === 0 ? readBattle(sim, world) : null;
-    const broken = [...stuck.check(world), ...(g ? idle.check(g) : []), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config), ...checkHome(mark, readBattle(sim, world) as Board)];
+    const broken = [...stuck.check(world), ...(g ? idle.check(g) : []), ...checkBattle(world, config, true, stuck.known), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config), ...checkHome(mark, readBattle(sim, world) as Board)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {

@@ -62,7 +62,7 @@ const tag = `${painter}-${width}x${height}`;
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(process.env.SHOT_SCALE ?? 1), acceptDownloads: true });
 const page = await context.newPage();
-page.on('console', (m) => m.type() === 'error' && fail(`console: ${m.text()}`));
+page.on('console', (m) => (m.type() === 'error' || /INVALID_|program not valid|shader error/i.test(m.text())) && fail(`console: ${m.text()}`));
 page.on('pageerror', (e) => fail(`page: ${e.message}`));
 // Counts the wails of the alarm: the only sounds with an oscillator detuned by 9.
 await page.addInitScript(() => {

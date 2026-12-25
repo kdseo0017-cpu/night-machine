@@ -277,7 +277,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     if (!g || b.raid || b.leverDown) return;
     const gone = world.clock.colonyTick / hourTicks(config);
     if (shut === 0 && openHoles(g).length === 0) shut = gone;
-    if (beds === 0 && b.objects.filter((o) => config.battle.objects[o.def]?.bed && !config.battle.objects[o.def]?.patientPace).length >= b.otters.length) beds = gone;
+    if (beds === 0 && b.objects.filter((o) => config.battle.objects[o.def]?.bed && !config.battle.objects[o.def]?.forPatients).length >= b.otters.length) beds = gone;
     const food = foodDays(g);
     const racks = b.objects.filter((o) => (config.battle.objects[o.def]?.rackVolume ?? 0) > 0);
     const held = racks.reduce((n, o) => n + volumeOf(config.battle, b.stock[String(o.tile)]), 0) / Math.max(1, racks.reduce((n, o) => n + (config.battle.objects[o.def]?.rackVolume ?? 0), 0));

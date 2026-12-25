@@ -9,14 +9,14 @@ import { amounts, escape } from './bits';
 import { Controls, crossed } from './controls';
 import { setLang, t, TEXTS } from './i18n';
 import { mostLevel } from '../sim/battle/skills';
-import { DRAWERS } from './looks';
+import { BLEEDS, DOWN, DRAWERS } from './looks';
 import { Notes } from './notes';
 import { gizmoHtml } from './gizmos';
-import { cardOf, MARK_SIGNS, needMark, pageHtml, productHtml, tableHtml, targetHtml } from './panels';
+import { cardOf, faceOf, healthBar, MARK_SIGNS, needMark, pageHtml, productHtml, tableHtml, targetHtml } from './panels';
 import { Saves } from './saves';
 import { Session } from './session';
 import { shade, skillFacts, skillList } from './skills';
-import { otterGizmos } from './otterCard';
+import { otterGizmos, otterHtml } from './otterCard';
 import './testHouse';
 
 const B = battleConfig.battle;
@@ -110,6 +110,35 @@ describe('panels of the day', () => {
     expect(pageHtml(session, board, o, '')).not.toContain('class="page"');
     // The table leaves out what is no work.
     expect(tableHtml(board)).not.toContain('shooting');
+  });
+
+  it('tells the wounds of an otter in its card, on its page of health, on its portrait and in a chip', () => {
+    const session = game();
+    const board = session.board();
+    const o = board.b.otters[0]!;
+    const { wounds } = B;
+    const [card, page] = [() => otterHtml(session, board, o), () => pageHtml(session, board, o, 'health')];
+    const stop = (): boolean => otterGizmos(session, board, o).some((x) => JSON.stringify(x.send) === JSON.stringify({ type: 'otter.stop', otter: o.id }));
+    const chips = (): string[] => new Notes().chips(session, board).map((c) => c.id);
+    expect([page().includes(t('health.fine')), card().includes(`<span>${t('otter.health')}</span>`), stop(), chips().includes(`bleeds.${o.id}`)]).toEqual([true, false, false, false]);
+
+    Object.assign(o, { hp: 40.2, bleeding: 0.5, injury: 'leg' });
+    for (const html of [card(), page()]) expect([html.includes('41 / 100'), html.includes(t('injury.leg'))]).toEqual([true, true]);
+    expect(card()).toContain(t('health.bleeds'));
+    expect(page()).toContain(t('health.fallsIn', { n: Math.ceil(40.2 / 0.5) }));
+    expect(page()).toContain(t('injury.leg.about', { walk: Math.round(100 * (1 - wounds.injuries.leg!.walk)) }));
+    expect([stop(), chips().includes(`bleeds.${o.id}`), healthBar(board, o)]).toEqual([true, true, { share: 0.402, color: BLEEDS }]);
+    expect(faceOf(board, o)).toBe('warning');
+
+    // Down: no number below nothing, and how far it is on its way.
+    Object.assign(o, { hp: -35, down: true });
+    expect(card()).toContain(t('otter.worsens'));
+    o.bleeding = 0;
+    const n = Math.floor((100 * (o.hp - wounds.least)) / (wounds.upFrom - wounds.least));
+    expect(card()).toContain(t('otter.recovers', { n }));
+    expect(page()).toContain(`<em>${n}%</em>`);
+    expect([page().includes('-35'), card().includes('-35'), stop(), healthBar(board, o).color]).toEqual([false, false, false, DOWN]);
+    expect(page()).toContain(t('health.perHour', { n: wounds.floorPerHour }));
   });
 
   it('a skill says its speed in one line, shooting its hits, and the list marks how far an otter can come', () => {

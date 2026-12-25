@@ -95,6 +95,9 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .mate.picked { border-color: var(--ink); background: #2c353e; }
 .mate.down { border-color: var(--red); }
 .mate.down .otterFace { filter: grayscale(0.8) brightness(0.7); }
+/* It bleeds: told at a glance, before anything else but one that is down. */
+.mate.bleeds { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+.mate .drop { position: absolute; left: 3px; top: 3px; width: 15px; height: 15px; fill: #ff3b57; }
 .mate.worst { animation: worst 1s infinite alternate ease-in-out; }
 @keyframes worst { to { border-color: var(--red); } }
 .mate .otterFace { width: 36px; height: 34px; margin: 0; }

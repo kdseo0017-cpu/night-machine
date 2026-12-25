@@ -15,6 +15,7 @@ import { projects, type ProjectDef } from './research';
 import { shock, type ShockConfig } from './shock';
 import { walls, wallStructures, type WallsConfig } from './walls';
 import { skillNumbers, type SkillsConfig } from './skills';
+import { woundNumbers, type WoundsConfig } from './wounds';
 
 /** Amounts of goods by item id. Only what is there: no zero entries in the state. */
 export type Goods = Record<string, number>;
@@ -169,8 +170,10 @@ export interface DeckObjectDef {
   gearRack: boolean;
   /** Otters sleep here, and wounded ones are brought here after a raid. */
   bed: boolean;
-  /** A bed for patients alone: they recover this much faster in it. 0 = an ordinary bed. */
-  patientPace: number;
+  /** Health an hour for whoever lies in it; 0 = it is no bed. */
+  healPerHour: number;
+  /** A bed for patients alone: the Medicine of whoever stopped their bleeding counts in it. */
+  forPatients: boolean;
   /** Goods it holds as a storage rack; 0 = it is no rack. */
   rackVolume: number;
   /** Fuel it holds as a tank, in volume; 0 = it is no tank. */
@@ -319,6 +322,8 @@ export interface BattleConfig {
   day: DayConfig;
   /** Build 3: what the otters can do well, and what they learn. */
   skills: SkillsConfig;
+  /** Build 4: health, bleeding, wounds and pain. */
+  wounds: WoundsConfig;
   /** Build 3: the tiers of the generator. */
   growth: GrowthConfig;
   time: {
@@ -487,8 +492,6 @@ export interface BattleConfig {
     stintHours: number;
     /** Changing into combat gear, or out of it. */
     swapSeconds: number;
-    /** Share of full health with which an otter that was down enters the next raid. */
-    recoveredShare: number;
   };
   work: {
     /** Repair speed while a raid is on, as a share of one monster's wall damage per second. */
@@ -525,7 +528,8 @@ const FURNITURE = {
   firingStep: false,
   gearRack: false,
   bed: false,
-  patientPace: 0,
+  healPerHour: 0,
+  forPatients: false,
   hp: 0,
   rackVolume: 0,
   tankVolume: 0,
@@ -707,6 +711,7 @@ export const battleNumbers: BattleConfig = {
   start: beginning,
   day: dayNumbers,
   skills: skillNumbers,
+  wounds: woundNumbers,
   growth: growthNumbers,
   time: { hourSeconds: 30, hoursPerDay: 24, wake: 6, workFrom: 7, workTo: 19, bed: 22 }, // [approved, for testing]
   era: {
@@ -776,9 +781,9 @@ export const battleNumbers: BattleConfig = {
     // The gear for its places comes with it. Its price [ops, for testing].
     gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildable: true, cost: { steel: 25 }, buildSeconds: 6, gearRack: true, needed: true },
     // Price [director 2026-12-25; amount for testing].
-    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { stone: 20 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
+    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { stone: 20 }, buildSeconds: 20, bed: true, healPerHour: 8 /* [design, for testing] */, roomTag: 'bed' },
     // Pace [director 2026-12-25, for testing], in the proportions planned for wounds; price and time [Claude, for testing].
-    hospital: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 20, component: 2 }, buildSeconds: 20, needs: 'hospitalBed', bed: true, patientPace: 1.25, roomTag: 'hospital' },
+    hospital: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 20, component: 2 }, buildSeconds: 20, needs: 'hospitalBed', bed: true, healPerHour: 10 /* [design, for testing] */, forPatients: true, roomTag: 'hospital' },
     // Anyone walks over it. Price and volume [approved, for testing].
     materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 6, rackVolume: 100 }, // price [director 2026-12-25; amount for testing]
     // Price [director]; draw [director, for testing].
@@ -985,7 +990,6 @@ export const battleNumbers: BattleConfig = {
     thinkTicks: 10, // no rule, only how often an idle otter looks around
     stintHours: 2, // [Claude, for testing]
     swapSeconds: 4, // [director]
-    recoveredShare: 0.6, // [test]
   },
   work: {
     repairRatio: 0.75, // [director]

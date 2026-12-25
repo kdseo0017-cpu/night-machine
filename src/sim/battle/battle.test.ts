@@ -968,7 +968,7 @@ describe('otters', () => {
     expect(t.reason(send)).toBeNull();
   });
 
-  it('one that is down stays down until the raid ends, then comes back with part of its health', () => {
+  it('one that is down stays down after the raid too, until it has healed, and nobody is well by magic', () => {
     const t = bench();
     disarm(t);
     stageRaid(t, [[4, 40]], 1e6);
@@ -980,12 +980,11 @@ describe('otters', () => {
     expect(o.down).toBe(true);
     t.b.monsters.length = 0;
     t.step();
-    expect(t.b.otters[1]!.hp).toBe(B.otter.hp);
-    // Nobody is put to bed by magic any more: it mends where it lies until it is carried, and quicker in a bed.
+    expect(t.b.otters[1]!.hp).toBe(5);
     expect(o.down).toBe(true);
-    expect(o.mending).toBeGreaterThan(0);
-    t.until(() => !o.down, t.seconds(B.day.care.floorSeconds));
-    expect(o.hp).toBe(B.otter.hp * B.otter.recoveredShare);
+    const { healPerHour } = B.objects.bed!;
+    t.until(() => !o.down, ((B.wounds.upFrom / healPerHour) * B.time.hourSeconds + 40) * t.config.tickRate);
+    expect(o.hp).toBeGreaterThanOrEqual(B.wounds.upFrom);
   });
 });
 

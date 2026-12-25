@@ -44,7 +44,7 @@ const NEARLY_EMPTY = { on: 5, off: 6 };
 /** Working hours a machine for heavy work stands without room before a word about it. */
 const STUCK_HOURS = 1;
 /** While the lever is down in a raid only these stand (docs/design/raids-screen.md, 1.8.7). */
-const IN_BATTLE = /^(light|raid|down\..*|rack\..*|wall|turret)$/;
+const IN_BATTLE = /^(light|raid|down\..*|bleeds\..*|rack\..*|wall|turret)$/;
 const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 
 interface Note extends Chip {
@@ -223,7 +223,8 @@ export class Notes {
       // The lever is at the generator.
       add('raid', 'red', b.leverDown ? text : `${text}\n${t('chip.unarmed')}`, { tile: heart, urgent: !b.leverDown, ...(b.leverDown ? { ask: 'raid' } : {}) });
     }
-    for (const o of b.otters) if (o.down) add(`down.${o.id}`, 'red', t('chip.down', { name: t(o.name) }), { otter: o.id });
+    for (const o of b.otters) if (o.down) add(`down.${o.id}`, 'red', t(o.bleeding > 0 ? 'chip.downBleeds' : 'chip.down', { name: t(o.name) }), { otter: o.id });
+    for (const o of b.otters) if (!o.down && o.bleeding > 0) add(`bleeds.${o.id}`, 'red', t('chip.bleeds', { name: t(o.name) }), { otter: o.id });
 
     const racks = b.objects.filter((o) => objectDef(cfg, o).coolDraw > 0 && volumeOf(cfg, b.stock[String(o.tile)]) > 0);
     const { cooled } = homePower(board);

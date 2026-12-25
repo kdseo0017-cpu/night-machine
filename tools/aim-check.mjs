@@ -20,7 +20,7 @@ const expect = (ok, text) => {
 };
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 })).newPage();
-page.on('console', (m) => m.type() === 'error' && expect(false, `console: ${m.text()}`));
+page.on('console', (m) => (m.type() === 'error' || /INVALID_|program not valid|shader error/i.test(m.text())) && expect(false, `console: ${m.text()}`));
 page.on('pageerror', (e) => expect(false, `page: ${e.message}`));
 const wait = (ms) => page.waitForTimeout(ms);
 await page.goto(`file://${file}#seed=8&dev`);

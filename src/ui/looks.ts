@@ -233,6 +233,10 @@ export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
 export const OTTER_SCARVES = ['#f2b52a', '#3fae58', '#f07fae', '#3e8fe0', '#f27a2c', '#e9e4d6', '#9a5fd0', '#e0402f', '#20b5ac', '#8db52e'] as const;
 
 /** Colour of an otter's health bar, by its share of full health (docs/design/raids-screen.md, 1.9.8). */
+/** The bar of an otter that is down, and of one that bleeds. */
+export const DOWN = '#8b6fd0';
+export const BLEEDS = '#ff3b57';
+
 export function healthColor(share: number): string {
   return share < 0.3 ? '#ff5a4c' : share < 0.6 ? '#ffd23e' : '#5dff9a';
 }

@@ -54,6 +54,11 @@ function keyOf(tool: Tool): string {
   return tool.kind === 'build' || tool.kind === 'carry' ? `${tool.kind} ${tool.def}` : '';
 }
 
+/** How many times as fast as in an ordinary bed wounds heal at so much an hour. */
+export function timesBed(cfg: Board['cfg'], perHour: number): number {
+  return perHour / Math.max(1, ...Object.values(cfg.objects).filter((x) => x.bed && !x.forPatients).map((x) => x.healPerHour));
+}
+
 /** What a room gives, in a few words; '' = it is no room of use. */
 export function roomGives(board: Board, use: string): string {
   const { rooms, mood } = board.cfg.day;
@@ -63,7 +68,7 @@ export function roomGives(board: Board, use: string): string {
   if (def.workFactor !== 1) parts.push(t('layer.work', { n: Math.round(100 * (def.workFactor - 1)) }));
   const feels = def.patients?.mood ?? mood.memories[def.sleepMemory]?.mood ?? 0;
   if (feels > 0) parts.push(t('layer.mood', { n: feels }));
-  if (def.patients && def.patients.pace !== 1) parts.push(t('layer.heals', { n: def.patients.pace }));
+  if (def.patients) parts.push(t('layer.heals', { n: timesBed(board.cfg, def.patients.healPerHour) }));
   return parts.join(' · ');
 }
 

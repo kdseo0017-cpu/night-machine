@@ -413,7 +413,7 @@ describe('care', () => {
     return { t, patient };
   };
 
-  it('one that is beaten is carried to a bed after the raid and is up again soon', () => {
+  it('one that is beaten is carried to a bed after the raid and heals there', () => {
     const { t, patient } = beaten();
     t.b.monsters.length = 0;
     t.until(() => t.b.otters.some((o) => o.care?.holding), t.seconds(15));
@@ -421,16 +421,18 @@ describe('care', () => {
     t.until(() => patient.down && patient.bed >= 0 && t.b.otters.every((o) => !o.care), t.seconds(20));
     const bed = t.b.objects.find((o) => o.id === patient.bed)!;
     expect(t.config.battle.objects[bed.def]!.bed).toBe(true);
-    t.until(() => !patient.down, t.seconds(D.care.bedSeconds + 1));
-    expect(patient.hp).toBe(B.otter.hp * B.otter.recoveredShare);
+    const [from, was] = [t.world.clock.tick, patient.hp];
+    t.until(() => !patient.down, 20 * HOUR);
+    expect((t.world.clock.tick - from) / HOUR).toBeCloseTo((B.wounds.upFrom - was) / B.objects.bed!.healPerHour, 1);
   });
 
-  it('without a bed it mends on the floor, four times as slowly', () => {
+  it('without a bed it heals on the floor, more slowly', () => {
     const { t, patient } = beaten({ start: { ...CORNERS, objects: CORNERS.objects.filter((o) => !B.objects[o.def]?.bed) } });
     t.b.monsters.length = 0;
     const from = t.world.clock.tick;
-    t.until(() => !patient.down, t.seconds(D.care.floorSeconds + 1));
-    expect((t.world.clock.tick - from) / t.config.tickRate).toBeCloseTo(D.care.floorSeconds, 0);
+    patient.hp = B.wounds.upFrom - 4;
+    t.until(() => !patient.down, 20 * HOUR);
+    expect((t.world.clock.tick - from) / HOUR).toBeCloseTo(4 / B.wounds.floorPerHour, 1);
   });
 
   it('a hungry patient is carried first, then fed, whatever its switch said about the hours', () => {
