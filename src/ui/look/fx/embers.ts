@@ -25,6 +25,12 @@ export function fallen(out: V3, from: Readonly<V3>, v: Readonly<V3>, wind: reado
   out[2] = from[2] + v[2] * e + wind[1] * (t - e);
   return out;
 }
+/** How soon the air stops what a bursting canister flings aside: share of that speed lost in a second. */
+export const FLUNG = 5.5;
+/** How much of it is behind a lump `t` seconds after it came free. */
+export const flung = (t: number): number => 1 - Math.exp(-FLUNG * t);
+/** Seconds after which a lump that came free catches fire: until then it flies unseen, and no star of light stands in the sky. */
+export const catches = (seed: number): number => 0.12 + 0.36 * seed;
 /** Seconds until it is down at `floor`. */
 export function landing(y: number, vy: number, f: Fall, floor: number): number {
   let lo = 0;
@@ -164,6 +170,8 @@ export class Embers {
 export interface Veil {
   from: Readonly<V3>;
   v: Readonly<V3>;
+  /** Tiles it is flung aside at first (`flung`). */
+  aside: readonly [number, number];
   /** Seconds since it began, and seconds it falls. */
   age: number;
   falls: number;
@@ -202,17 +210,18 @@ export class Veils {
       vertexShader: /* glsl */ `
         attribute vec4 iFrom; // where it began, age
         attribute vec4 iWay; // speed, seconds it falls
-        attribute vec4 iHow; // size, seed
+        attribute vec4 iHow; // size, seed, how far it is flung aside at first
         uniform vec3 uCamRight; uniform vec3 uCamUp; uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform vec2 uDrift;
         ${WAY}
         ${LIGHT_PARS}
         varying vec2 vUv; varying vec4 vSmoke; varying vec3 vLight; varying vec2 vAt;
+        vec3 way(float t) { return fallen(iFrom.xyz, iWay.xyz, t) + vec3(iHow.z, 0.0, iHow.w) * (1.0 - exp(-${FLUNG.toFixed(2)} * t)); }
         // slow eddies: neighbours are carried alike, for they hang in the same air
         vec3 eddy(vec3 p, float t) { return vec3(sin(p.z * 1.3 + p.y * 0.9 + t * 0.7) + 0.5 * sin(p.x * 2.9 - p.y * 2.1 + t), 0.35 * sin(p.x * 1.7 + t), cos(p.x * 1.1 - p.y * 1.2 + t * 0.6) + 0.5 * sin(p.z * 3.1 + p.y * 1.9 - t)); }
         void main() {
           float now = min(iFrom.w, iWay.w), s = now * position.x, since = iFrom.w - s;
-          vec3 p = fallen(iFrom.xyz, iWay.xyz, s), q3 = fallen(iFrom.xyz, iWay.xyz, s + 0.02) - p;
-          vec3 head = fallen(iFrom.xyz, iWay.xyz, now);
+          vec3 p = way(s), q3 = way(s + 0.02) - p;
+          vec3 head = way(now);
           vec2 q = normalize(vec2(dot(q3, uCamRight), dot(q3, uCamUp)) + vec2(1e-4, 0.0));
           float grown = 1.0 - exp(-since * 0.75), w = iHow.x * (0.03 + 0.3 * grown);
           p += eddy(p + iHow.y * 0.6, since) * 0.24 * grown * since / (0.8 + since) + vec3(uDrift.x, 0.12, uDrift.y) * since;
@@ -222,8 +231,8 @@ export class Veils {
           vec3 L = uAmbient * 0.34 + uSunCol * 0.24;
           for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uGlowN) break; float d = max(distance(uFlashPos[i].xyz, p), 0.8); L += uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w) * 0.9; }
           // the lump lights the smoke it has just left
-          vLight = L + vec3(1.0, 0.83, 0.58) * (iFrom.w < iWay.w ? 0.13 + 0.17 * iHow.x / (0.3 + near * near) : 0.15 * exp(-(iFrom.w - iWay.w) * 1.4));
-          float a = exp(-since / 1.9) * smoothstep(0.0, 0.03, since) * smoothstep(0.0, 0.5, position.x) * (0.3 + 0.7 / (1.0 + 5.0 * grown));
+          vLight = L + vec3(1.0, 0.83, 0.58) * (iFrom.w < iWay.w ? 0.27 + 0.17 * iHow.x / (0.3 + near * near) : 0.27 * exp(-(iFrom.w - iWay.w) * 1.4));
+          float a = exp(-since / 1.9) * smoothstep(0.0, 0.03, since) * smoothstep(0.0, 0.12, s - (0.12 + 0.36 * iHow.y)) * smoothstep(0.0, 0.35, position.x) * (0.4 + 0.6 / (1.0 + 4.0 * grown));
           vSmoke = vec4(a, grown, iHow.y, since);
           gl_Position = iFrom.w - iWay.w > 8.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
@@ -262,7 +271,7 @@ export class Veils {
     const [from, way, how] = this.data as [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute];
     from.set([...o.from, o.age], i);
     way.set([...o.v, o.falls], i);
-    how.set([o.size, o.seed, 0, 0], i);
+    how.set([o.size, o.seed, ...o.aside], i);
   }
   end(): void {
     this.mesh.geometry.instanceCount = this.count;

@@ -41,8 +41,8 @@ const r = await page.evaluate(async (o) => {
     // The same moment without them: what of theirs is instanced goes to nothing with an empty round.
     guests.length = 0;
     const seen = range.paint().scene.children.filter((c) => c.visible && ['forms', 'trails'].includes(c.name));
-    const { models, trails, rings, strikes, exhaust, blasts, muzzle } = guest.on;
-    const own = [models, trails?.mesh, rings?.mesh, strikes?.mesh, exhaust?.mesh, blasts?.mesh, muzzle?.mesh].filter((m) => m?.visible);
+    const { models, trails, rings, strikes, exhaust, blasts, muzzle, lamps, embers, veils, roots, gas } = guest.on;
+    const own = [models, trails?.mesh, rings?.mesh, strikes?.mesh, exhaust?.mesh, blasts?.mesh, muzzle?.mesh, lamps?.mesh, embers?.mesh, veils?.mesh, roots?.mesh, gas?.mesh].filter((m) => m?.visible);
     for (const m of [...own, ...seen]) m.visible = false;
     const any = range.paint().fx.anySeen;
     range.film(0);
