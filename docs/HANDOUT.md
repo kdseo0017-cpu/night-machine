@@ -20,6 +20,7 @@ Compared with the last one, `e66e47e`. Its saves open and go on (save version 23
 - Driving in the dark costs less per tick than in light 7; before, a quarter more.
 - A module or a rig that nobody can work on while the machine drives lends its goods to the plans behind it, and has its old place in the line again at anchor. The same for a module that waits for a rock to be cleared.
 - The bed is "stone 4": its head stands upright, and the frame closes round the mattress.
+- In a window 1280 wide, in English, the line of the dark era no longer lies under an otter's window.
 - A record file also says how smoothly the game ran on the player's computer: `npm run howitran -- <record.json>`. It is kept in memory from the moment the page was opened or a save was loaded, so the record has to be saved before the page is closed.
 
 ## Handed out
