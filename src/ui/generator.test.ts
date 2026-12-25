@@ -9,7 +9,7 @@ import { offered } from '../sim/battle/research';
 import { researchHtml, treeOf } from './research';
 import { Session } from './session';
 import { Show, STROKES, surge } from './show';
-import { panelHtml } from './words';
+import { panelHtml } from './thingCard';
 import './testHouse';
 
 const B = battleConfig.battle;
