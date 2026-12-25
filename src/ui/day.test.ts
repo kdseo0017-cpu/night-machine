@@ -8,12 +8,15 @@ import type { GameEvent } from '../sim/types';
 import { amounts, escape } from './bits';
 import { Controls, crossed } from './controls';
 import { setLang, t, TEXTS } from './i18n';
-import { DRAWERS } from './looks';
+import { mostLevel } from '../sim/battle/skills';
+import { BLEEDS, DOWN, DRAWERS } from './looks';
 import { Notes } from './notes';
-import { cardOf, MARK_SIGNS, needMark, needsHtml, pagesHtml, productHtml, tableHtml, targetHtml } from './panels';
+import { gizmoHtml } from './gizmos';
+import { cardOf, faceOf, healthBar, MARK_SIGNS, needMark, pageHtml, productHtml, tableHtml, targetHtml } from './panels';
 import { Saves } from './saves';
 import { Session } from './session';
 import { shade, skillFacts, skillList } from './skills';
+import { otterGizmos, otterHtml } from './otterCard';
 import './testHouse';
 
 const B = battleConfig.battle;
@@ -73,7 +76,7 @@ describe('panels of the day', () => {
     const table = tableHtml(board);
     for (const o of board.b.otters) for (const c of COLUMNS) expect(table.includes(escape(`"otter":${o.id},"column":"${c}"`))).toBe(true);
     const o = board.b.otters[1]!;
-    const html = needsHtml(session, board, o);
+    const html = otterGizmos(session, board, o).map(gizmoHtml).join('');
     for (const what of ['otter.activity', 'otter.diet', 'otter.shift']) expect(html.includes(escape(`${what}","otter":${o.id}`))).toBe(true);
   });
 
@@ -81,7 +84,7 @@ describe('panels of the day', () => {
     const board = game().board();
     const [o] = board.b.otters;
     const { columns } = B.skills;
-    const cells = (): string[] => [...tableHtml(board).split('<tr>')[2]!.matchAll(/<td class="mark ([^"]*)"><button[^>]*>([^<]*)<\/button>/g)].map((m) => `${m[1]} ${m[2]}`);
+    const cells = (): string[] => [...tableHtml(board).split('<tr>')[2]!.matchAll(/<td class="mark ([^"]*)"[^>]*><button[^>]*>([^<]*)<\/button>/g)].map((m) => `${m[1]} ${m[2]}`);
     MARKS.forEach((mark, k) => {
       for (const c of COLUMNS) o!.marks[c] = mark;
       for (const s of SKILLS) o!.skills[s].level = [0, 3, 6, 12][k]!;
@@ -98,12 +101,44 @@ describe('panels of the day', () => {
     const session = game();
     const board = session.board();
     const o = board.b.otters[0]!;
-    const [state, skills] = [pagesHtml(session, board, o, 'state'), pagesHtml(session, board, o, 'skills')];
-    expect([state.includes('otter.diet'), state.includes('data-skill')]).toEqual([true, false]);
-    expect([skills.includes('otter.diet'), skills.match(/data-skill="\w+"/g)]).toEqual([false, SKILLS.map((s) => `data-skill="${s}"`)]);
+    const [state, skills] = [pageHtml(session, board, o, 'state'), pageHtml(session, board, o, 'skills')];
+    const mood = 'class="needs"';
+    expect([state.includes(mood), state.includes('data-skill')]).toEqual([true, false]);
+    expect([skills.includes(mood), skills.match(/data-skill="\w+"/g)]).toEqual([false, SKILLS.map((s) => `data-skill="${s}"`)]);
     for (const s of SKILLS) expect(skills).toContain(`${t(`skill.${s}`)}</span><b>${o.skills[s].level}</b>`);
+    // Until a tab is pressed the card is only its head.
+    expect(pageHtml(session, board, o, '')).not.toContain('class="page"');
     // The table leaves out what is no work.
     expect(tableHtml(board)).not.toContain('shooting');
+  });
+
+  it('tells the wounds of an otter in its card, on its page of health, on its portrait and in a chip', () => {
+    const session = game();
+    const board = session.board();
+    const o = board.b.otters[0]!;
+    const { wounds } = B;
+    const [card, page] = [() => otterHtml(session, board, o), () => pageHtml(session, board, o, 'health')];
+    const stop = (): boolean => otterGizmos(session, board, o).some((x) => JSON.stringify(x.send) === JSON.stringify({ type: 'otter.stop', otter: o.id }));
+    const chips = (): string[] => new Notes().chips(session, board).map((c) => c.id);
+    expect([page().includes(t('health.fine')), card().includes(`<span>${t('otter.health')}</span>`), stop(), chips().includes(`bleeds.${o.id}`)]).toEqual([true, false, false, false]);
+
+    Object.assign(o, { hp: 40.2, bleeding: 0.5, injury: 'leg' });
+    for (const html of [card(), page()]) expect([html.includes('41 / 100'), html.includes(t('injury.leg'))]).toEqual([true, true]);
+    expect(card()).toContain(t('health.bleeds'));
+    expect(page()).toContain(t('health.fallsIn', { n: Math.ceil(40.2 / 0.5) }));
+    expect(page()).toContain(t('injury.leg.about', { walk: Math.round(100 * (1 - wounds.injuries.leg!.walk)) }));
+    expect([stop(), chips().includes(`bleeds.${o.id}`), healthBar(board, o)]).toEqual([true, true, { share: 0.402, color: BLEEDS }]);
+    expect(faceOf(board, o)).toBe('warning');
+
+    // Down: no number below nothing, and how far it is on its way.
+    Object.assign(o, { hp: -35, down: true });
+    expect(card()).toContain(t('otter.worsens'));
+    o.bleeding = 0;
+    const n = Math.floor((100 * (o.hp - wounds.least)) / (wounds.upFrom - wounds.least));
+    expect(card()).toContain(t('otter.recovers', { n }));
+    expect(page()).toContain(`<em>${n}%</em>`);
+    expect([page().includes('-35'), card().includes('-35'), stop(), healthBar(board, o).color]).toEqual([false, false, false, DOWN]);
+    expect(page()).toContain(t('health.perHour', { n: wounds.floorPerHour }));
   });
 
   it('a skill says its speed in one line, shooting its hits, and the list marks how far an otter can come', () => {
@@ -111,8 +146,8 @@ describe('panels of the day', () => {
     const o = board.b.otters[0]!;
     o.skills.mining = { level: 5, xp: 0 };
     o.skills.shooting = { level: 1, xp: 0 };
-    expect(skillFacts(board, o, 'mining', 'first')).toContain(`<b>Mining 5 · speed ${Math.round(100 * B.skills.speed[5]!)}%</b>`);
-    expect(skillFacts(board, o, 'mining', 'first')).toContain(t('ask.mark.first'));
+    expect(skillFacts(board, o, 'mining', 'first')).toContain(`Mining 5 · speed ${Math.round(100 * B.skills.speed[5]!)}%</b>`);
+    expect(skillFacts(board, o, 'mining', 'first')).toContain(t('skill.limit', { n: mostLevel(board) }));
     expect(skillFacts(board, o, 'shooting')).toContain(`Shooting 1 · hits −${Math.round(100 * (B.skills.shooting.zero - 1) * B.skills.shooting.perLevel)}%`);
     const html = skillList([{ skill: 'mining', level: 3, way: 0.5, limit: 6 }, { skill: 'cooking', level: 12, way: 0, limit: 12 }], 12);
     expect(html).toContain('<u style="width:25%"></u><u class="way" style="left:25%;width:4.2%"></u><s style="left:50%"></s>');
@@ -139,11 +174,11 @@ describe('panels of the day', () => {
 });
 
 describe('alarms', () => {
-  it('states cannot be closed and go by themselves; of events at most three stand, the worst first', () => {
+  it('states cannot be closed and go by themselves; letters stay until they are closed, the worst first', () => {
     const session = game();
     const board = session.board();
     const notes = new Notes();
-    const hear = (e: Record<string, unknown>): void => notes.hear({ tick: 0, ...e } as unknown as GameEvent, board, session.world.clock.colonyTick);
+    const hear = (e: Record<string, unknown>): void => notes.hear({ tick: 0, ...e } as unknown as GameEvent, board);
     expect(notes.chips(session, board)).toEqual([]);
     const [o, p] = board.b.otters;
     o!.down = true;
@@ -157,15 +192,15 @@ describe('alarms', () => {
     expect(chips.map((c) => [c.id, c.closable])).toEqual([[`down.${o!.id}`, false], [`mood.${p!.id}`, true], ['module', true], ['spoiled', true]]);
     expect(chips[3]!.text).toBe(t('note.spoiled', { n: 5 }));
     hear({ type: 'otter.notice', otter: p!.id, about: 'overwork' });
-    expect(notes.chips(session, board).filter((c) => c.closable).length).toBe(3);
+    const letters = (): string[] => notes.chips(session, board).filter((c) => c.closable).map((c) => c.id);
+    expect(letters()).toEqual([`overwork.${p!.id}`, `mood.${p!.id}`, 'module', 'spoiled']);
     notes.close('module');
     o!.down = false;
-    // The one that found no place comes up now.
-    expect(notes.chips(session, board).map((c) => c.id)).toEqual([`overwork.${p!.id}`, `mood.${p!.id}`, 'spoiled']);
-    // Gone with its cause, and after a day in any case.
-    p!.told = ['overwork'];
-    expect(notes.chips(session, board).map((c) => c.id)).toEqual([`overwork.${p!.id}`, 'spoiled']);
-    session.world.clock.colonyTick += 24 * session.hourTicks + 1;
+    // Neither with their cause nor after days do they go.
+    p!.told = [];
+    session.world.clock.colonyTick += 72 * session.hourTicks;
+    expect(letters()).toEqual([`overwork.${p!.id}`, `mood.${p!.id}`, 'spoiled']);
+    notes.close('all');
     expect(notes.chips(session, board)).toEqual([]);
   });
 
@@ -177,7 +212,7 @@ describe('alarms', () => {
     const chips = () => notes.chips(session, board).map((c) => [c.id, c.text, c.closable]);
     const done = (project: string): void => {
       b.research.done.push(project);
-      notes.hear({ type: 'research.done', tick: 0, project, next: '' } as unknown as GameEvent, board, session.world.clock.colonyTick);
+      notes.hear({ type: 'research.done', tick: 0, project, next: '' } as unknown as GameEvent, board);
     };
     const [first, ...rest] = offered(board) as [string, ...string[]];
     b.research.done = [];
@@ -204,10 +239,10 @@ describe('alarms', () => {
     const notes = new Notes();
     const module = { x: board.b.deck.x, y: board.b.deck.y - board.b.deck.size, closed: false };
     board.b.joined.push(module);
-    notes.hear({ type: 'module.joined', tick: 0, before: 10, after: 6 } as unknown as GameEvent, board, session.world.clock.colonyTick);
+    notes.hear({ type: 'module.joined', tick: 0, before: 10, after: 6 } as unknown as GameEvent, board);
     expect(notes.chips(session, board).map((c) => c.id)).toEqual(['module']);
     module.closed = true;
-    notes.hear({ type: 'module.closed', tick: 0, index: 0 } as unknown as GameEvent, board, session.world.clock.colonyTick);
+    notes.hear({ type: 'module.closed', tick: 0, index: 0 } as unknown as GameEvent, board);
     expect(notes.chips(session, board).map((c) => c.id)).toEqual(['module']);
   });
 });

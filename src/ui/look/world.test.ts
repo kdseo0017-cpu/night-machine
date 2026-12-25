@@ -68,7 +68,7 @@ describe('what the picture shows of the otters\' day', () => {
     const [low, by] = draw((s) => {
       const [p, q] = s.board().b.otters;
       p!.down = true;
-      q!.care = { kind: 'carry', patient: p!.id, holding: true, ordered: false };
+      q!.care = { kind: 'carry', patient: p!.id, holding: true, ordered: false, left: 0 };
     }).filter((c) => c.module === CREW);
     expect([low!.state.motion, by!.state.motion]).toEqual(['carried', 'haul']);
     expect(Math.hypot(low!.x - by!.x, low!.z - by!.z)).toBeLessThan(0.2);

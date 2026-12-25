@@ -20,8 +20,12 @@ export function newCrop(def: string): Crop {
   return { def, sown: false, grown: 0, work: 0, peak: 0, on: true };
 }
 
-/** How much of a raw crop is wanted: the player's number, or so many for each otter. */
+/** What `cropLimits` and the command for it say instead of a number: go by the number of otters, or harvest without end. */
+export const CROP_LIMIT = { crew: -1, endless: -2 } as const;
+
+/** How much of a raw crop is wanted: the player's number, so many for each otter, or no end of it. */
 export function cropGoal(g: Board, def: string): number {
+  if (g.b.cropLimits[def] === CROP_LIMIT.endless) return Infinity;
   return g.b.cropLimits[def] ?? (g.cfg.day.crops[def]?.perOtter ?? 0) * g.b.otters.length;
 }
 

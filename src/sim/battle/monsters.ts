@@ -19,9 +19,10 @@ import {
   type Board,
 } from './battle';
 import { openHoles, rollForOldHoles } from './breach';
+import { forgetMonster } from './byHand';
 import { FOUR, crowdTiles, occupy, placeId, rowOf } from './derive';
 import { NO_BREAKING, UNREACHABLE, computeField, copyField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
-import { hurtOtter } from './otters';
+import { hurtOtter } from './wounds';
 import type { Monster, StrikePlace } from './types';
 import { wreck } from './wreck';
 
@@ -94,6 +95,11 @@ function placeOf(g: Battle, id: string): StrikePlace | undefined {
 function stale(g: Battle): void {
   g.d.outStale = true;
   g.d.inStale = true;
+}
+
+/** Whoever strikes this otter lets go of it. */
+export function letGoOf(g: Battle, otter: number): void {
+  for (const m of g.b.monsters) if (m.role === 'otter' && m.target === otter) setWalking(g, m);
 }
 
 /** Forgets place, crowd and target; the monster looks for something to do from the next tick on. `going`: once it has finished the step it is in. */
@@ -169,6 +175,7 @@ export function removeMonster(g: Battle, m: Monster): void {
   leavePlace(g, m);
   g.d.byId.delete(m.id);
   g.b.monsters.splice(g.b.monsters.indexOf(m), 1);
+  forgetMonster(g, m.id);
 }
 
 /** The wall or door is no longer in the way: everyone at it moves on, outside pushers to a crowd next door if they can. */
@@ -575,9 +582,7 @@ function act(g: Battle, m: Monster): void {
     const def = monsterDef(g.cfg, m);
     m.due = g.tick + ticks(g.config, def.strikeSeconds);
     m.did = g.tick;
-    if (hurtOtter(g, o, def.otterDamage)) {
-      for (const other of g.b.monsters) if (other.role === 'otter' && other.target === o.id) setWalking(g, other);
-    }
+    hurtOtter(g, o, def.otterDamage);
     return;
   }
   if (m.role === 'push') return closeUp(g, m);

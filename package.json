@@ -22,7 +22,7 @@
     "layout": "node tools/layout.mjs",
     "howitran": "node tools/build.mjs tools && node dist/tools/howitran.mjs",
     "merged": "node tools/merge-check.mjs",
-    "check": "npm run typecheck && npm test && npm run build && npm run determinism"
+    "check": "node tools/check-all.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

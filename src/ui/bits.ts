@@ -1,9 +1,11 @@
 /** Small pieces of HTML that all panels are put together from. */
 import type { Goods } from '../config';
-import type { Outlook } from '../sim/battle/outlook';
+import type { Coat } from '../sim/battle/crew';
 import type { GameCommand } from '../sim/types';
+import { coatFace } from './coats';
 import { t } from './i18n';
 import { itemLook, itemSign, MOOD_COLORS, MOOD_MOUTHS } from './looks';
+import { blocksOf, type Shares } from './shares';
 
 export function escape(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -27,10 +29,14 @@ export function face(step: number): string {
   return `<svg class="sign20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="${color}"/><circle cx="7" cy="8" r="1.3" fill="#14181c"/><circle cx="13" cy="8" r="1.3" fill="#14181c"/><path d="${MOOD_MOUTHS[at]}" stroke="#14181c" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>`;
 }
 
-/** An otter's face from the front, in its scarf, with the mouth of its mood (0 = the lowest step). */
-export function otterFace(scarf: string, step: number): string {
+/** The fixed three. */
+const PLAIN_FACE: ReturnType<typeof coatFace> = { fur: '#9a6a43', ears: ['#7b5233', '#7b5233'], under: '', muzzle: '<ellipse cx="24" cy="28" rx="11" ry="8.5" fill="#ecd3b0"/>', over: '', eyes: '' };
+
+/** An otter's face from the front, in its scarf, with the mouth of its mood (0 = the lowest step); `coat` = how a drawn one looks. */
+export function otterFace(scarf: string, step: number, coat?: Coat): string {
   const mouth = MOOD_MOUTHS[Math.max(0, Math.min(MOOD_MOUTHS.length - 1, step))];
-  return `<svg class="otterFace" viewBox="0 0 48 48"><path d="M8 38c4-7 28-7 32 0v6H8z" fill="${scarf}"/><circle cx="10" cy="14" r="5" fill="#7b5233"/><circle cx="38" cy="14" r="5" fill="#7b5233"/><ellipse cx="24" cy="22" rx="17" ry="15.5" fill="#9a6a43"/><ellipse cx="24" cy="28" rx="11" ry="8.5" fill="#ecd3b0"/><circle cx="16.5" cy="19" r="2.3" fill="#201510"/><circle cx="31.5" cy="19" r="2.3" fill="#201510"/><ellipse cx="24" cy="24" rx="3.4" ry="2.4" fill="#201510"/><path d="M14 27l-8-1.5M14 30l-7 2M34 27l8-1.5M34 30l7 2" stroke="#d9c3a2" stroke-width="0.9" stroke-linecap="round"/><path transform="translate(14 17.5)" d="${mouth}" stroke="#201510" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>`;
+  const { fur, ears, under, muzzle, over, eyes } = coat ? coatFace(coat) : PLAIN_FACE;
+  return `<svg class="otterFace" viewBox="0 0 48 48"><path d="M8 38c4-7 28-7 32 0v6H8z" fill="${scarf}"/>${under}<circle cx="10" cy="14" r="5" fill="${ears[0]}"/><circle cx="38" cy="14" r="5" fill="${ears[1]}"/><ellipse cx="24" cy="22" rx="17" ry="15.5" fill="${fur}"/>${muzzle}${over}<circle cx="16.5" cy="19" r="2.3" fill="#201510"/><circle cx="31.5" cy="19" r="2.3" fill="#201510"/>${eyes}<ellipse cx="24" cy="24" rx="3.4" ry="2.4" fill="#201510"/><path d="M14 27l-8-1.5M14 30l-7 2M34 27l8-1.5M34 30l7 2" stroke="#d9c3a2" stroke-width="0.9" stroke-linecap="round"/><path transform="translate(14 17.5)" d="${mouth}" stroke="#201510" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>`;
 }
 
 /** Goods as pictures and numbers, for the build cards: red what is missing, yellow what is claimed. A click on a picture tells about the item. */
@@ -50,29 +56,34 @@ export function goodsText(goods: Goods | undefined): string {
     .join(', ');
 }
 
-/** A button that sends a command. `back` = what the other mouse button sends, `ask` = the explanation under the mouse. */
-export function sender(command: GameCommand, text: string, on = false, { ask = '', back, off = false }: { ask?: string; back?: GameCommand; off?: boolean } = {}): string {
+/** A button that sends a command. `back` = what the other mouse button sends, `large` = what a click with Shift sends, `ask` = the explanation under the mouse. */
+export function sender(command: GameCommand | readonly GameCommand[], text: string, on = false, { ask = '', back, off = false, large }: { ask?: string; back?: GameCommand; off?: boolean; large?: GameCommand } = {}): string {
   const attribute = (name: string, value: string): string => (value === '' ? '' : ` ${name}="${escape(value)}"`);
-  return `<button class="${on ? 'on' : ''}"${off ? ' disabled' : ''}${attribute('data-ask', ask)}${attribute('data-back', back ? JSON.stringify(back) : '')} data-send="${escape(JSON.stringify(command))}">${text}</button>`;
+  return `<button class="${on ? 'on' : ''}"${off ? ' disabled' : ''}${attribute('data-ask', ask)}${attribute('data-back', back ? JSON.stringify(back) : '')}${attribute('data-large', large ? JSON.stringify(large) : '')} data-send="${escape(JSON.stringify(command))}">${text}</button>`;
 }
 
 /** A button to the table of work, for whatever waits because nobody may do it. */
 export const toTable = (): string => `<button class="toTable" data-table="1">${escape(t('table.show'))}</button>`;
 
-/** So many times its own length the power bar leaves room for what does not fit into it; beyond that the whole of it shrinks. */
-const GAUGE_ROOM = 1.6;
+/** A piece of the bar narrower than this many pixels joins the others of its kind. */
+const LEAST = 3;
 
 /**
- * The power bar: its frame is as long as what the generator gives. Hatched what standing by takes, then one block for
- * each turret that fires, as long as what it draws, then in red those left without power, sticking out beyond the end.
- * Shapes only, no words (director, 2026-12-25).
+ * The bar of the power, the same wherever it is shown and for home and fight alike; `side` gives the colour alone. Its
+ * frame is as long as what the generator gives, each thing that draws is a block as wide as what it draws, and what
+ * lies in the red goes beyond the output or gets nothing. `scale` = the power that `width` pixels stand for.
  */
-export function gaugeHtml({ output, standby, claims }: Outlook): string {
-  const all = Math.max(GAUGE_ROOM * output, claims.reduce((sum, c) => sum + c.firing, standby));
-  const share = (n: number): string => `${((100 * n) / all).toFixed(2)}%`;
-  const blocks = claims.map((c) => `<i class="block${c.on ? '' : ' off'}" style="width:${share(c.firing)}"></i>`).join('');
-  return `<div class="gauge"><u style="width:${share(output)}"></u><i class="taken" style="width:${share(standby)}"></i>${blocks}</div>`;
+export function powerBar(side: 'home' | 'fight', shares: Shares, scale: number, width: number): string {
+  const part = (n: number, of: number): string => `${((100 * n) / Math.max(1, of)).toFixed(2)}%`;
+  const blocks = blocksOf(shares, (LEAST * scale) / width).map(({ kind, draw, past, first, ones }) => `<i class="${[first ? 'first' : '', past > 0 ? 'past' : ''].join(' ').trim()}" style="width:${part(draw, scale)}${past > 0 ? `;--past:${part(past, draw)}` : ''}" data-ask="share.${side}.${kind}.${ones.map((x) => x.tiles[0] ?? '').join('-')}"></i>`);
+  return `<div class="bar ${side}"><u style="width:${part(shares.output, scale)}"></u>${blocks.join('')}</div>`;
 }
+
+/** So many times its own length the bar leaves room for what does not fit into it, where it stands alone; beyond that the whole of it shrinks. */
+const ROOM = 1.6;
+
+/** The bar of the turrets where it stands alone: beside a turret in hand, and by the clock in a raid. */
+export const loneBar = (fight: Shares, width: number): string => powerBar('fight', fight, Math.max(ROOM * fight.output, fight.asked), width);
 
 /** A bar with its number. `unit` = the number stands alone with this sign, for a share of a whole. */
 export function meter(name: string, is: number, most: number, color: string, unit = ''): string {

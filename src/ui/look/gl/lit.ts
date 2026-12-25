@@ -84,6 +84,8 @@ export const shared = {
    */
   uKeepDir: { value: new THREE.Vector3(0, 1, 0) },
   uKeepCol: { value: new THREE.Vector4() },
+  /** The share of the sun and the sky that the hull and what is on it still take: less while the lever is down. The ground outside keeps all of it. */
+  uShade: { value: 1 },
   /** The faint light on the edges of the guns: none by day. */
   uEdge: { value: new THREE.Vector3() },
   /** The monsters' stone: how much light it gives back; and the pale edge that tells it from the floor of a room. */
@@ -175,13 +177,6 @@ float nmConeAtt(vec3 p, int i, out vec3 toLight) {
   float x = d / uConeApex[i].w;
   float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);
   return spot * win * win / max(pow(d, uConeDecay), 0.01);
-}
-// Most places lie beside, behind or beyond a searchlight, where it gives exactly nothing: they are out before the dear part begins.
-bool nmConeMiss(vec3 p, int i) {
-  vec3 v = p - uConeApex[i].xyz;
-  float ahead = dot(v, uConeAxis[i].xyz);
-  if (ahead < -1.5 || ahead > uConeApex[i].w + 1.5) return true;
-  return uConeLow[i] < 0.5 && (ahead <= 0.0 || ahead * ahead < uConeAxis[i].w * uConeAxis[i].w * dot(v, v));
 }
 // Smoke and dust stand close before the lamps: nearer than about four tiles they get no brighter, or they would be white tufts.
 float nmConeSoft(vec3 p, int i, out vec3 toLight) { return min(nmConeAtt(p, i, toLight), 0.1); }
@@ -301,7 +296,6 @@ uniform vec2 uEatBand;
 uniform vec3 uEatCol;
 uniform vec3 uEatPale;
 uniform int uConeFrom;
-float nmLit = 0.0; // how much the searchlights give here, for the dark
 #if NM_VMAT == 1
 uniform vec3 uKeepDir;
 uniform vec4 uKeepCol;
@@ -322,6 +316,8 @@ float nmOverWall() { return 1.0; }
 ${HULL_PARS}
 // 1 on the hull, 0 a quarter of a tile beside it
 float nmAboard() { return 1.0 - smoothstep( 0.02, 0.25, nmAway( vNmW.xz ) ); }
+uniform float uShade;
+float nmShade() { return uShade < 1.0 ? mix( 1.0, uShade, nmAboard() ) : 1.0; }
 #if NM_GAZE == 1
 uniform int uGazeN;
 uniform vec4 uGazeA[4];
@@ -406,6 +402,7 @@ const FRAG_LIGHT = /* glsl */ `
 {
   IncidentLight nmL;
   nmL.visible = true;
+  irradiance *= nmShade();
   {
     vec3 nmNw = inverseTransformDirection( geometryNormal, viewMatrix );
     vec2 nmUv = ( vNmW.xz + nmNw.xz * 0.3 - uMapRect.xy ) * uMapRect.zw;
@@ -437,7 +434,6 @@ const FRAG_LIGHT = /* glsl */ `
   for ( int i = 0; i < ${MAX_FLASH}; i ++ ) {
     if ( i >= uFlashN ) break;
     vec3 nmV = ( viewMatrix * vec4( uFlashPos[ i ].xyz, 1.0 ) ).xyz - geometryPosition;
-    if ( dot( nmV, nmV ) >= uFlashPos[ i ].w * uFlashPos[ i ].w || dot( nmV, geometryNormal ) <= 0.0 ) continue;
     float nmDist = length( nmV );
     float nmAtt = nmFlashAtt( nmDist, uFlashPos[ i ].w );
     if ( nmAtt > 0.0 ) {
@@ -447,14 +443,11 @@ const FRAG_LIGHT = /* glsl */ `
     }
   }
   for ( int i = 0; i < ${MAX_CONE}; i ++ ) {
+    if ( i < uConeFrom && uConeLow[ i ] < 0.5 ) continue;
     if ( i >= uConeN ) break;
-    // the lamps with shadows have lit this place already; the dark asks for all of them (FRAG_EAT)
-    bool nmMine = i >= uConeFrom || uConeLow[ i ] > 0.5;
-    if ( ( ! nmMine && uEatThrough <= 0.0 ) || nmConeMiss( vNmW, i ) ) continue;
     vec3 nmToL;
     float nmAtt = nmConeAtt( vNmW, i, nmToL );
-    nmLit += nmAtt * uConeCol[ i ].g;
-    if ( nmMine && nmAtt > 0.001 ) {
+    if ( nmAtt > 0.001 ) {
       nmL.direction = normalize( ( viewMatrix * vec4( nmToL, 0.0 ) ).xyz );
       nmL.color = uConeCol[ i ].rgb * ( nmAtt * nmOverWall() );
       nmAdd( nmL );
@@ -486,7 +479,15 @@ if ( uEat > 0.0 ) {
   #else
     float nmK = uEat * smoothstep( uEatBand.x, uEatBand.y, nmQ );
   #endif
-  if ( uEatThrough > 0.0 ) nmK *= 1.0 - uEatThrough * ( 1.0 - exp( -0.7 * nmLit ) );
+  if ( uEatThrough > 0.0 ) {
+    float nmLit = 0.0;
+    for ( int i = 0; i < ${MAX_CONE}; i ++ ) {
+      if ( i >= uConeN ) break;
+      vec3 nmToL;
+      nmLit += nmConeAtt( vNmW, i, nmToL ) * uConeCol[ i ].g;
+    }
+    nmK *= 1.0 - uEatThrough * ( 1.0 - exp( -0.7 * nmLit ) );
+  }
   float nmLum = dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) );
   float nmPale = smoothstep( 0.0, 0.05, nmLum );
   #if NM_VMAT == 1
@@ -508,10 +509,12 @@ const SPOT = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
 const DIRECT = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
 /** A lamp that does not reach this place, or shines on its back, adds exactly nothing: its shadows are not asked for, nor is the rest. */
 const BACK = 'if ( dot( geometryNormal, directLight.direction ) <= 0.0 ) { directLight.visible = false; directLight.color = vec3( 0.0 ); }';
+const SUN = 'getDirectionalLightInfo( directionalLight, directLight );';
 const LIGHTS = after(
   // the narrow ones are searchlights and headlights; the wide one is a blast
   after(THREE.ShaderChunk.lights_fragment_begin, SPOT, `if ( spotLight.coneCos > 0.5 ) directLight.color *= nmOverWall();\n${BACK}`),
-  'getDirectionalLightInfo( directionalLight, directLight );', BACK,
+  // the sun is the only light of this kind
+  SUN, `directLight.color *= nmShade();\n${BACK}`,
 ).replaceAll(DIRECT, `if ( directLight.visible && directLight.color != vec3( 0.0 ) ) {
 #if NM_RELIEF == 1
   directLight.color *= nmReliefShade( inverseTransformDirection( directLight.direction, viewMatrix ) );

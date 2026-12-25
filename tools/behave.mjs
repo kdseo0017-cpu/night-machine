@@ -15,17 +15,17 @@ const PARTS = { growth: 100, dark: 95, still: 85, first: 65, fight: 55, raid: 50
 const wanted = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : Object.keys(PARTS);
 const [width, height] = (process.argv[3] ?? '1280x720').split('x');
 const painter = process.argv[4] ?? 'blind';
-/** One picture keeps the whole processor busy; two pages that draw now and then still share it well. */
-const many = painter === 'blind' ? cpus().length + 1 : Math.ceil(cpus().length / 2);
+/** One picture of the look keeps the whole processor busy; two pages that draw now and then still share it well. */
+const many = painter === 'look' ? Math.ceil(cpus().length / 2) : cpus().length + 1;
 const strange = wanted.filter((name) => !(name in PARTS));
 if (strange.length > 0) throw new Error(`no such part: ${strange.join(', ')} (${Object.keys(PARTS).join(', ')})`);
 
 built();
 const began = Date.now();
 let [asked, failed] = [0, 0];
-await sideBySide(wanted.map((name) => ({ name, takes: PARTS[name] })), ({ name }) => new Promise((done) => {
+const play = ({ name }) => new Promise((done) => {
   const from = Date.now();
-  const child = spawn(process.execPath, [join(root, 'tools', 'browser-check.mjs'), width, height, join(root, 'dist', 'shots'), '8', painter, name]);
+  const child = spawn(process.execPath, [join(root, 'tools', 'browser-check.mjs'), width, height, join(root, 'dist', 'shots'), '8', painter, name], { env: { ...process.env, CHECK_RUSH: '1' } });
   let said = '';
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => {
     said += data;
@@ -42,6 +42,11 @@ await sideBySide(wanted.map((name) => ({ name, takes: PARTS[name] })), ({ name }
     if (!process.env.VERBOSE) for (const line of off ? lines.slice(-25) : bad) console.log(`   ${line}`);
     done();
   });
-}), Number(process.env.CHECK_JOBS) || many);
+});
+// The chase in the plain picture measures the frame rate: it has the machine for itself.
+const apart = painter === 'plain' ? ['chase'] : [];
+const jobs = wanted.map((name) => ({ name, takes: PARTS[name] }));
+await sideBySide(jobs.filter(({ name }) => !apart.includes(name)), play, Number(process.env.CHECK_JOBS) || many);
+await sideBySide(jobs.filter(({ name }) => apart.includes(name)), play, 1);
 console.log(`\n${asked} questions in ${((Date.now() - began) / 1000).toFixed(0)} s, ${failed} failure(s)`);
 process.exit(failed === 0 ? 0 : 1);

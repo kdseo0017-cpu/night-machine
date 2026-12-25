@@ -57,7 +57,7 @@ describe('cooking it', () => {
     expect(have(open, 'luxuryMeal')).toBe(0);
     const early = kitchen(true, {}, { research: [] });
     expect(nextPiece(board(early), objectOf(early, 'stove')).why).toBe('enough');
-    expect(early.reason({ type: 'target.set', item: 'luxuryMeal', amount: 5, noLimit: false })).toBe('needsResearch');
+    expect(early.reason({ type: 'target.set', item: 'luxuryMeal', way: 'stock', amount: 5 })).toBe('needsResearch');
   });
 
   it('one that is begun is finished when the room is no kitchen any more', () => {
@@ -84,7 +84,7 @@ describe('cooking it', () => {
       stove.holds = {};
       give(t, { tile: t.at(1, 5) }, 'mushroom', 14);
       if (potatoes > 0) give(t, { tile: t.at(2, 5) }, 'potato', potatoes);
-      t.step({ type: 'target.set', item: 'simpleMeal', amount: 1, noLimit: false });
+      t.step({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 1 });
       let most = 0;
       t.until(() => {
         most = Math.max(most, inside(board(t), stove, 'mushroom'));
@@ -110,7 +110,7 @@ describe('cooking it', () => {
     const { takes } = B.objects.stove!.device!.recipes!.luxuryMeal!;
     give(t, { tile: t.at(1, 5) }, 'mushroom', 14);
     give(t, { tile: t.at(2, 5) }, 'potato', takes.potato!);
-    t.step({ type: 'target.set', item: 'luxuryMeal', amount: 1, noLimit: true });
+    t.step({ type: 'target.set', item: 'luxuryMeal', way: 'endless', amount: 0 });
     let most = 0;
     t.until(() => {
       most = Math.max(most, inside(board(t), stove, 'mushroom'));
@@ -126,7 +126,7 @@ describe('cooking it', () => {
       delete t.b.stock[key];
       delete t.b.fresh[key];
     }
-    t.step({ type: 'target.set', item: 'simpleMeal', amount: 2, noLimit: false });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 2 });
     const made = eventsOf(t.until(() => have(t, 'simpleMeal') > 0, 4 * HOUR), 'device.made');
     expect(made.map((e) => e.item)).toEqual(['simpleMeal']);
   });
@@ -207,7 +207,7 @@ describe('eating it', () => {
       delete t.b.fresh[key]?.[item];
     }
     give(t, { tile: t.at(2, 5) }, 'luxuryMeal', 3);
-    t.step({ type: 'target.set', item: 'luxuryMeal', amount: 0, noLimit: false }, { type: 'target.set', item: 'simpleMeal', amount: 2, noLimit: false });
+    t.step({ type: 'target.set', item: 'luxuryMeal', way: 'stock', amount: 0 }, { type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 2 });
     expect([plainOnly(board(t)), wanted(board(t), 'simpleMeal')]).toEqual([true, true]);
     // For a crew that eats them all they are food like any other.
     for (const o of t.b.otters) o.diet = 'luxury';

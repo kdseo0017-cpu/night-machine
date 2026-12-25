@@ -59,7 +59,7 @@ async function buildGame(more = {}) {
   for (const f of ['index.html', 'style.css', 'main.ts']) {
     if (!existsSync(join(ui, f))) throw new Error(`build game: missing src/ui/${f}`);
   }
-  await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: readFileSync(join(ui, 'style.css'), 'utf8'), out: 'night-machine.html', ...more });
+  await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: ['style.css', 'startScreen.css'].map((f) => readFileSync(join(ui, f), 'utf8')).join(''), out: 'night-machine.html', ...more });
 }
 
 /** The commit whose look the firing range shows as "before": the last one before the guns were worked on. */

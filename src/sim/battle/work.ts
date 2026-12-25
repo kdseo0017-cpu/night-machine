@@ -18,7 +18,7 @@ import { isOpen } from './research';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
 import { isStoker } from './pastime';
-import { dueOf, turnsOf, type Turns } from './turns';
+import { awaited, dueOf, turnsOf, type Turns } from './turns';
 import { awaitsFuel } from './travel';
 import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
 import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, sidesOf, type Reach, type Spot } from './ways';
@@ -453,7 +453,8 @@ function growing({ g, o, reach, stand }: Look): Take | null {
 /**
  * The place at a device of a column: a free one first, then one held by an otter that only helps out there. Between
  * devices that make different goods the one whose stock is furthest below its target comes first, or a smelter that
- * always has ore would keep everybody from the workbench beside it; then the nearest.
+ * always has ore would keep everybody from the workbench beside it, and one that can make what a plan waits for before
+ * them; then the nearest.
  */
 function atDevice(column: Column, only?: number): (look: Look) => Take | null {
   return ({ g, o, mark, reach, stand }) => {
@@ -468,7 +469,9 @@ function atDevice(column: Column, only?: number): (look: Look) => Take | null {
       const spot = closest(reach, sides, (t) => stand(t) || (sitter?.post === t && !closingTiles(g).has(t)));
       if (!spot) continue;
       const { item } = nextPiece(g, device);
-      const score = [sitter ? 1 : 0, def.dishes || def.researches ? 0 : shareOf(g, item), spot.cost, device.tile];
+      // What a plan waits for counts even while another piece is begun: whoever finishes that goes on with it.
+      const pressing = def.picks && def.makes.some((x) => awaited(g, x) > 0);
+      const score = [sitter ? 1 : 0, def.dishes || def.researches || pressing ? 0 : shareOf(g, item), spot.cost, device.tile];
       // What lies behind a locked door makes no work: the otter goes on to its other columns.
       if ((!best || before(score, best.score)) && fedWithin(g, reach, device, item)) best = { score, device, tile: spot.tile, sitter };
     }

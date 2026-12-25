@@ -8,6 +8,7 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { homePower } from '../../sim/battle/devices';
 import { standLeft } from '../../sim/battle/era';
+import { monsterAt } from '../aim';
 import type { Ctx } from '../art';
 import { lookOf } from '../looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Portrayed, Quality, Seen } from '../painter';
@@ -16,7 +17,7 @@ import { anchorShare, turn, type Show } from '../show';
 import type { Signs } from '../signs';
 import { Beams } from './beams';
 import { Deck, HEAD, HEADLAMPS, leading, TAIL, type DeckPlan, type Headlamp } from './deck';
-import { GROUND_Y, RUBBLE_H, TILT, WALL_H } from './dims';
+import { GROUND_Y, MONSTER_MIDDLE, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
 import { LookFx } from './fx';
 import { unpacking } from './gl/baked';
@@ -43,7 +44,7 @@ import { portraits } from './portraits';
 import { Ruts } from './ruts';
 import { heartShare, scheme } from './scheme';
 import { GroundSigns } from './groundsigns';
-import { GRAPHITE, GUN_EDGE, HEART, KEEP, LAMPS, SHARD, SWING, tierAt, type LampDef } from './tiers';
+import { GRAPHITE, GUN_EDGE, HEART, KEEP, LAMPS, SHARD, SWING, shadeAt, tierAt, type LampDef } from './tiers';
 import { World } from './world';
 
 /** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
@@ -277,7 +278,9 @@ export class LookPainter implements Painter {
     shared.uEatPale.value.setFromColor(GRAPHITE.pale);
     shared.uReliefK.value.set(show.ground.x, show.ground.y, 1, 0.9);
     const day = show.daylight * (1 - show.gloom);
-    const keep = KEPT.light * combat * (1 - day);
+    const shade = shadeAt(combat);
+    shared.uShade.value = shade;
+    const keep = KEPT.light * combat * (1 - day * shade);
     shared.uKeepDir.value.copy(KEEP.dir);
     shared.uKeepCol.value.set(KEPT.color.r * keep, KEPT.color.g * keep, KEPT.color.b * keep, KEPT.floor);
     const rim = GUN_EDGE.light * (1 - day);
@@ -578,7 +581,9 @@ export class LookPainter implements Painter {
   }
 
   see(session: Session, px: number, py: number): Seen {
-    return pick(session.board(), this.show.camera, px, py, this.world.otters);
+    const { camera, monsters } = this.show;
+    // A monster is meant where its body is seen, not where its feet stand.
+    return { ...pick(session.board(), camera, px, py, this.world.otters), monster: monsterAt(monsters, camera.tileX(px), camera.tileY(py, GROUND_Y + MONSTER_MIDDLE)) };
   }
 
   counts(): PainterCounts {

@@ -15,6 +15,7 @@ import { projects, type ProjectDef } from './research';
 import { shock, type ShockConfig } from './shock';
 import { walls, wallStructures, type WallsConfig } from './walls';
 import { skillNumbers, type SkillsConfig } from './skills';
+import { woundNumbers, type WoundsConfig } from './wounds';
 
 /** Amounts of goods by item id. Only what is there: no zero entries in the state. */
 export type Goods = Record<string, number>;
@@ -111,6 +112,8 @@ export interface WeaponDef {
    * damage of its own.
    */
   fire: 'line' | 'arc' | 'flame';
+  /** Can the player send this turret to a monster of their choice? It aims by itself all the same without such an order. */
+  byHand: boolean;
   /** From shot to shot; a flame is counted in bursts of this length. */
   shotSeconds: number;
   /** Line fire only. */
@@ -162,8 +165,10 @@ export interface DeckObjectDef {
   gearRack: boolean;
   /** Otters sleep here, and wounded ones are brought here after a raid. */
   bed: boolean;
-  /** A bed for patients alone: they recover this much faster in it. 0 = an ordinary bed. */
-  patientPace: number;
+  /** Health an hour for whoever lies in it; 0 = it is no bed. */
+  healPerHour: number;
+  /** A bed for patients alone: the Medicine of whoever stopped their bleeding counts in it. */
+  forPatients: boolean;
   /** Goods it holds as a storage rack; 0 = it is no rack. */
   rackVolume: number;
   /** Fuel it holds as a tank, in volume; 0 = it is no tank. */
@@ -290,7 +295,7 @@ export interface StartDef {
   piles: { item: string; amount: number; x: number; y: number; wide: number }[];
   /** Pieces of shale in the generator's store. */
   fuel: number;
-  /** Stock targets that differ from those in `DayConfig.targets`. */
+  /** What is kept in stock from the start, beside or instead of what `DayConfig.targets` says. */
   targets: Record<string, number>;
   /** Projects that are done already. */
   research: string[];
@@ -311,6 +316,8 @@ export interface BattleConfig {
   day: DayConfig;
   /** Build 3: what the otters can do well, and what they learn. */
   skills: SkillsConfig;
+  /** Build 4: health, bleeding, wounds and pain. */
+  wounds: WoundsConfig;
   /** Build 3: the tiers of the generator. */
   growth: GrowthConfig;
   time: {
@@ -479,8 +486,6 @@ export interface BattleConfig {
     stintHours: number;
     /** Changing into combat gear, or out of it. */
     swapSeconds: number;
-    /** Share of full health with which an otter that was down enters the next raid. */
-    recoveredShare: number;
   };
   work: {
     /** Repair speed while a raid is on, as a share of one monster's wall damage per second. */
@@ -516,7 +521,8 @@ const FURNITURE = {
   firingStep: false,
   gearRack: false,
   bed: false,
-  patientPace: 0,
+  healPerHour: 0,
+  forPatients: false,
   hp: 0,
   rackVolume: 0,
   tankVolume: 0,
@@ -663,6 +669,11 @@ export const bigRaid: StartDef = {
     { def: 'turret', x: 0, y: 8 },
     { def: 'turret', x: 4, y: 0 },
     { def: 'turret', x: 5, y: 8 },
+    // So that the lever alone holds it in about two games of three, 64% of 200 [ops 2026-12-25, for testing].
+    { def: 'mortar', x: 0, y: 4 },
+    { def: 'turret', x: 8, y: 4 },
+    { def: 'flame', x: 2, y: 0 },
+    { def: 'flame', x: 6, y: 8 },
   ],
   objects: [
     ...beginning.objects,
@@ -680,7 +691,7 @@ export const bigRaid: StartDef = {
   ],
   piles: [],
   goods: { stone: 60, steel: 60, preservedMeal: 15 },
-  research: ['refinery'], // the flame turrets need it
+  research: ['refinery', 'mortar'], // the flame turrets and the mortar need it
   signal: 125,
   // The alarm after half a minute, and half a minute of walking after that.
   firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 34 } }, // [ops, for testing]
@@ -693,6 +704,7 @@ export const battleNumbers: BattleConfig = {
   start: beginning,
   day: dayNumbers,
   skills: skillNumbers,
+  wounds: woundNumbers,
   growth: growthNumbers,
   time: { hourSeconds: 30, hoursPerDay: 24, wake: 6, workFrom: 7, workTo: 19, bed: 22 }, // [approved, for testing]
   era: {
@@ -747,13 +759,13 @@ export const battleNumbers: BattleConfig = {
   },
   weapons: {
     // Lab BASIC3 [test].
-    turret: { fire: 'line', shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 100 },
+    turret: { fire: 'line', byHand: false, shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 100 },
     // [director 2026-12-20]
-    mortar: { fire: 'arc', shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, splinters: 20 /* [director 2026-12-25] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
+    mortar: { fire: 'arc', byHand: false, shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, splinters: 20 /* [director 2026-12-25] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
     // Lab OTTER_GUN [test].
-    otterGun: { fire: 'line', shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
+    otterGun: { fire: 'line', byHand: false, shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
     // Range and power [director 2026-12-25, for testing]; heat and cone the best of those measured [Claude, for testing]: with `heat.cooling` a shell on a body of size 2 is soft after a second. Burning and resting [director 2026-12-25, for testing].
-    flame: { fire: 'flame', shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
+    flame: { fire: 'flame', byHand: true /* [director 2026-12-25] */, shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
   },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
@@ -762,9 +774,9 @@ export const battleNumbers: BattleConfig = {
     // The gear for its places comes with it. Its price [ops, for testing].
     gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildable: true, cost: { steel: 25 }, buildSeconds: 6, gearRack: true, needed: true },
     // Price [director 2026-12-25; amount for testing].
-    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { stone: 20 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
+    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { stone: 20 }, buildSeconds: 20, bed: true, healPerHour: 8 /* [design, for testing] */, roomTag: 'bed' },
     // Pace [director 2026-12-25, for testing], in the proportions planned for wounds; price and time [Claude, for testing].
-    hospital: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 20, component: 2 }, buildSeconds: 20, needs: 'hospitalBed', bed: true, patientPace: 1.25, roomTag: 'hospital' },
+    hospital: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 20, component: 2 }, buildSeconds: 20, needs: 'hospitalBed', bed: true, healPerHour: 10 /* [design, for testing] */, forPatients: true, roomTag: 'hospital' },
     // Anyone walks over it. Price and volume [approved, for testing].
     materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 6, rackVolume: 100 }, // price [director 2026-12-25; amount for testing]
     // Price [director]; draw [director, for testing].
@@ -966,7 +978,6 @@ export const battleNumbers: BattleConfig = {
     thinkTicks: 10, // no rule, only how often an idle otter looks around
     stintHours: 2, // [Claude, for testing]
     swapSeconds: 4, // [director]
-    recoveredShare: 0.6, // [test]
   },
   work: {
     repairRatio: 0.75, // [director]

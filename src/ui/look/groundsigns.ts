@@ -315,7 +315,8 @@ export class GroundSigns {
     (this.cells.material.uniforms.uSignK as THREE.IUniform).value = 1 - 0.38 * show.daylight;
     const { d, cfg, config } = board;
     const { width } = d;
-    if (signs.fire) this.fieldOfFire(board, signs.fire.def, signs.fire.tile, now);
+    const together = signs.fire?.more ?? [];
+    if (signs.fire) this.fieldOfFire(board, signs.fire.def, [signs.fire.tile, ...together], now);
     else this.field = null;
     this.ghosts.begin();
     const onWall = (def: string): boolean => config.buildings[def]?.layer === 'mount';
@@ -376,6 +377,7 @@ export class GroundSigns {
       else if (rackAt(board, framed) && signs.frame.length > 1) this.area(K.group, new Set(signs.frame), width, this.frameHeight(board, framed));
       else this.around(board, K.hover, signs.frame, this.frameHeight(board, framed));
     }
+    for (const tile of together) this.around(board, K.hover, [tile], this.frameHeight(board, tile));
     for (const tile of signs.uses) this.cell(K.uses, (tile % width) + 0.5, this.top(board, tile, true), Math.floor(tile / width) + 0.5, 0.5, 0.5, ALL);
     const { preview, hover } = signs;
     for (const tiles of signs.leaving) if (tiles[0] !== undefined) this.around(board, K.blocked, tiles, this.top(board, tiles[0], onWall(preview?.def ?? '')) + 0.01, REDDER);
@@ -388,7 +390,9 @@ export class GroundSigns {
       if (!plate) ghost(preview.def, preview.tiles, preview.turned, preview.problem ? SIGN.blocked : SIGN.ok, 1, preview.tile);
     } else if (hover) this.cell(hover.refused ? K.blocked : K.hover, (hover.tile % width) + 0.5, this.top(board, hover.tile, false), Math.floor(hover.tile / width) + 0.5, 0.46, 0.46);
     const { marking, aim } = signs;
-    if (aim) {
+    // What the picked turrets burn, or would with a click: light on their field, in the colour of fire.
+    if (aim && 'turrets' in aim.by) this.area(K.uses, new Set(aim.tiles), width, GROUND_Y + 0.01);
+    else if (aim) {
       const at = (kind: number, t: number, high: number, half: number): void => this.cell(kind, (t % width) + 0.5, high, Math.floor(t / width) + 0.5, half, half);
       for (const w of aim.walls) at(w === aim.wall ? K.ok : K.hover, w, this.top(board, w, false), 0.48);
       for (const t of aim.tiles) at(K.ok, t, GROUND_Y, 0.48);
@@ -420,13 +424,14 @@ export class GroundSigns {
     return o ? kitOf(o.def).height * (objectDef(cfg, o).firingStep ? 1 : 0.5) : 0;
   }
 
-  private fieldOfFire(board: Board, def: string, tile: number, now: number): void {
+  private fieldOfFire(board: Board, def: string, guns: readonly number[], now: number): void {
     const { d } = board;
-    const key = `${def} ${tile} ${d.mapRev} ${d.objectsRev}`;
+    const key = `${def} ${guns.join()} ${d.mapRev} ${d.objectsRev}`;
     let f = this.field;
     if (!f || f.key !== key || Math.abs(now - f.at) > FIELD_AGE) {
-      const all = coverage(board, def, tile);
-      f = this.field = { key, at: now, seen: new Set(all.filter((c) => c.visible).map((c) => c.tile)), hidden: all.filter((c) => !c.visible).map((c) => c.tile) };
+      const all = guns.flatMap((tile) => coverage(board, def, tile));
+      const seen = new Set(all.filter((c) => c.visible).map((c) => c.tile));
+      f = this.field = { key, at: now, seen, hidden: [...new Set(all.map((c) => c.tile))].filter((t) => !seen.has(t)) };
     }
     const { width } = d;
     this.area(K.range, f.seen, width, GROUND_Y);

@@ -5,6 +5,7 @@
  *   1 down                      6 carry, feed (./care.ts)       11 giving the gear back
  *   2 called to fight           7 critical meal                 12 ordinary meal
  *   3 an order of the player    8 forced sleep                  13 ordinary sleep, rest cure
+ *   4 urgent bleeding (care.ts)
  *   5 urgent fuel               9 warning meal                  14 the table (./work.ts)
  *                                                         15 passing the time (./pastime.ts)
  *                              10 an order by hand, then outer walls in a raid, and the damage once it is over
@@ -14,7 +15,7 @@
 import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, onVigil, skyAt, takesWork } from './calendar';
-import { assignCare, callIn, endCare, findBed, fuelTrip, isCalled } from './care';
+import { assignCare, assignUrgent, callIn, endCare, findBed, fuelTrip, isCalled, tendsItself } from './care';
 import { eachDeckTile, objectDef } from './derive';
 import { fuelAtHand, fuelUrgent, heldFuel } from './devices';
 import { chooseFood, mealDue } from './food';
@@ -28,6 +29,7 @@ import type { Otter } from './types';
 import { isStoker, letsOthers, passTime, restsEarly } from './pastime';
 import { awaitsFuel } from './travel';
 import { canGoOut, claimed, closingTiles, nearest, offLimits } from './ways';
+import { isHurt } from './wounds';
 import { findErrand, findFuelTrip, findAftermath, findWallWork, findWork, stow, takeTrip } from './work';
 
 /** Ordinary sleep is off and all work goes on. */
@@ -145,8 +147,10 @@ const aftermath = (g: Battle, o: Otter): boolean => {
 
 const gearBack = (g: Battle, o: Otter): boolean => {
   if (o.outfit !== 'gear') return false;
-  if (o.post >= 0) return true;
-  const spot = o.activity === 'cure' ? -1 : pickSwapSpot(g, o);
+  // The hurt do it on the spot (docs/design/body-rooms-care.md, 10.3).
+  const hurt = isHurt(o);
+  if (o.post >= 0 && !hurt) return true;
+  const spot = hurt ? -1 : pickSwapSpot(g, o);
   drop(g, o);
   if (spot < 0) startSwap(g, o);
   else o.post = spot;
@@ -301,7 +305,7 @@ const LINES: readonly Line[] = [
 /** Settles what an otter that stands on a tile does with this tick. */
 export function decide(g: Battle, o: Otter): void {
   if (o.asleep) return stirs(g, o);
-  // An alarm: whoever is on the way out to one that is down turns round. One that is carried comes in with its helper.
+  // An alarm: whoever is on the way out to another turns round. One that is carried comes in with its helper.
   if (o.care && !o.care.holding && g.b.raid && (isOutside(g, o) || g.b.otters.some((x) => x.id === o.care?.patient && isOutside(g, x)))) endCare(g, o);
   // Line 2: one that carries a patient lays it down first; feeding is broken off.
   if (isCalled(g, o)) {
@@ -331,9 +335,9 @@ export function decide(g: Battle, o: Otter): void {
   // A load from outside is brought in before anything else.
   if (o.carry && !o.dig && isOutside(g, o)) return bringIn(g, o);
   if (!hasWork(o)) {
-    assignFuel(g);
+    assignTrips(g);
     if (!o.haul) assignCare(g);
-    if (o.haul || o.care) return;
+    if (o.haul || o.care || tendsItself(g, o)) return;
   }
   const safe = isProtected(g, o);
   for (const line of LINES) {
@@ -444,7 +448,13 @@ export function assignFuel(g: Battle): void {
 /** Lines 5 and 6 look around as often as an otter does. */
 export function assignHelp(g: Battle): void {
   if (g.tick % g.cfg.otter.thinkTicks !== 0) return;
-  assignFuel(g);
+  assignTrips(g);
   assignCare(g);
+}
+
+/** Lines 4 and 5: urgent bleeding before fuel, except in the last seconds of the dark with nothing left to burn (docs/design/body-rooms-care.md, 3.4). */
+function assignTrips(g: Battle): void {
+  if (g.b.era.grace < 0 || heldFuel(g) > 0) assignUrgent(g);
+  assignFuel(g);
 }
 
