@@ -8,7 +8,7 @@
  */
 import type { Board } from '../sim/battle/battle';
 import { aimedAt, aimProblem, handWeapon, NOBODY, sentTo } from '../sim/battle/byHand';
-import { coneTiles } from '../sim/battle/guns';
+import { blastTiles, coneTiles } from '../sim/battle/guns';
 import { shockCatch, shockTiles, stepWalls } from '../sim/battle/shock';
 import type { GameCommand } from '../sim/types';
 
@@ -58,16 +58,17 @@ export function turretAim(board: Board, turrets: readonly number[], monster: num
   const able = over ? turrets.filter((t) => aimProblem(board, t, monster) === null) : [];
   const back = able.length > 0 && able.every((t) => sentTo(board, t)?.id === monster);
   const sent = new Set(turrets.flatMap((t) => sentTo(board, t)?.id ?? []));
-  const cone = turrets.flatMap((t) => {
+  const swept = turrets.flatMap((t) => {
     const weapon = handWeapon(board, t);
     const target = over && able.includes(t) ? over : aimedAt(board, t);
-    return weapon?.fire === 'flame' && target ? coneTiles(board, weapon, t, target) : [];
+    if (!weapon || !target) return [];
+    return weapon.fire === 'flame' ? coneTiles(board, weapon, t, target) : weapon.fire === 'arc' ? blastTiles(board, weapon, target) : [];
   });
   return {
     by: { turrets },
     walls: [],
     wall: -1,
-    tiles: [...new Set(cone)],
+    tiles: [...new Set(swept)],
     caught: [],
     rings: [...[...sent].map((id) => ({ monster: id, sent: true })), ...(able.length > 0 && !sent.has(monster) ? [{ monster, sent: false }] : [])],
     order: able.length > 0 ? { type: 'turret.aim', tiles: [...able], monster: back ? NOBODY : monster } : null,
