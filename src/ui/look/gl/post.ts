@@ -68,9 +68,19 @@ const FINAL = /* glsl */ `    vec2 d = (vUv - 0.5) * vec2(1.0, 0.72);
 #else
 ${SCREEN}#endif
 `;
-const CONTACT = (taps: number, at = 'vUv'): string => /* glsl */ `    vec3 c = max(texture2D(tScene, ${at}).rgb, 0.0);
+/** Where the contact shadow looks, in halves of a tile: worked out here once instead of for every pixel. */
+const spiral = (taps: number): [string, string][] => Array.from({ length: taps }, (_, i) => {
+  const r = Math.sqrt((i + 0.5) / taps) * 0.2;
+  const a = (i + 0.5) * 2.399963;
+  return [(Math.cos(a) * r).toFixed(8), (Math.sin(a) * r).toFixed(8)];
+});
+/** Light under this much is black after the tone curve (its toe goes below zero there), with a shadow on it or without. */
+const BLACK = 0.002;
+/** `seen` = whether a place can be seen at all. The level of every reading is named, so that they may stand in a branch. */
+const CONTACT = (taps: number, seen: string, at = 'vUv'): string => /* glsl */ `    vec3 c = max(texture2D(tScene, ${at}).rgb, 0.0);
     float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    if (uAo > 0.0) {
+    // emitters are not shadowed, and what is black stays so
+    if (uAo > 0.0 && lum < 2.5 && ${seen}) {
       // contact shadow: how much of the half-space above this point is blocked by what stands next to it.
       // The surface normal comes from the depth buffer itself (the nearer neighbour on each axis).
       vec3 p = viewPos(vUv);
@@ -80,17 +90,11 @@ const CONTACT = (taps: number, at = 'vUv'): string => /* glsl */ `    vec3 c = m
       vec3 dy = abs(py1.z - p.z) < abs(p.z - py0.z) ? py1 - p : p - py0;
       vec3 n = normalize(cross(dx, dy));
       float occ = 0.0;
-      for (int i = 0; i < ${taps}; i++) {
-        // fixed taps on a spiral (no per-pixel noise: the night has to stay clean)
-        float fi = float(i) + 0.5, r = sqrt(fi / float(${taps})) * 0.4, a = fi * 2.399963;
-        vec2 o = vec2(cos(a), sin(a)) * r;
-        vec3 v = viewPos(vUv + o / uHalf * 0.5) - p;
-        float d2 = dot(v, v);
-        occ += max(0.0, dot(n, v) - 0.03) / (d2 + 0.015) * (1.0 - smoothstep(0.25, 0.8, d2));
-      }
+      vec3 v; float d2;
+      // fixed taps on a spiral (no per-pixel noise: the night has to stay clean)
+${spiral(taps).map(([x, y]) => `      v = viewPos(vUv + vec2(${x}, ${y}) / uHalf) - p; d2 = dot(v, v); occ += max(0.0, dot(n, v) - 0.03) / (d2 + 0.015) * (1.0 - smoothstep(0.25, 0.8, d2));`).join('\n')}
       // contact shade that saturates: it grounds things but never draws a black ring around them
       float ao = 1.0 - 0.62 * (1.0 - exp(-uAo * occ * (3.2 / float(${taps}))));
-      // emitters are not shadowed
       c *= mix(ao, 1.0, smoothstep(0.9, 2.5, lum));
     }
 `;
@@ -108,7 +112,7 @@ const finish = (taps: number): string => /* glsl */ `
   varying vec2 vUv;
   vec3 viewPos(vec2 uv) {
     // orthographic camera: depth is linear, x and y follow the screen
-    return vec3((uv * 2.0 - 1.0) * uHalf, -(uNear + texture2D(tDepth, uv).r * (uFar - uNear)));
+    return vec3((uv * 2.0 - 1.0) * uHalf, -(uNear + textureLod(tDepth, uv, 0.0).r * (uFar - uNear)));
   }
 ${TONE}
   // Hot air bends what is seen through it, by a pixel or two. Where it is hot the glow of the fire tells.
@@ -122,7 +126,7 @@ ${TONE}
   void main() {
     vec3 glow = texture2D(tBloom, vUv).rgb;
     vec2 at = bent(glow.r);
-${CONTACT(taps, 'at')}    c += glow * uBloom;
+${CONTACT(taps, `max(max(c.r + glow.r * uBloom, c.g + glow.g * uBloom), c.b + glow.b * uBloom) * uExposure > ${BLACK}`, 'at')}    c += glow * uBloom;
 ${FINAL}  }`;
 
 /** The light version of BRIGHT: the glow, with the smoke over it, and the contact shadow of the place in the fourth channel. */
@@ -187,9 +191,9 @@ ${SCREEN}  }`;
 const ground = (taps: number): string => /* glsl */ `
   uniform sampler2D tScene; uniform sampler2D tDepth; uniform vec2 uTexel; uniform vec2 uHalf; uniform float uNear; uniform float uFar; uniform float uAo;
   varying vec2 vUv;
-  vec3 viewPos(vec2 uv) { return vec3((uv * 2.0 - 1.0) * uHalf, -(uNear + texture2D(tDepth, uv).r * (uFar - uNear))); }
+  vec3 viewPos(vec2 uv) { return vec3((uv * 2.0 - 1.0) * uHalf, -(uNear + textureLod(tDepth, uv, 0.0).r * (uFar - uNear))); }
   void main() {
-${CONTACT(taps)}
+${CONTACT(taps, `max(max(c.r, c.g), c.b) > ${BLACK / 8}`)}
     gl_FragColor = vec4(c, 1.0);
   }`;
 

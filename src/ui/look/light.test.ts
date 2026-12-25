@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Cells } from './gl/cells';
 import { shared } from './gl/lit';
+import { Still } from './gl/still';
 import { Uploads } from './gl/uploads';
 import { LightRig } from './lights';
 
@@ -69,5 +70,50 @@ describe('what the light picture leaves out', () => {
     sent = 0;
     (slot.setValue as (gl: unknown, v: unknown) => void)(null, []);
     expect(sent).toBe(1);
+  });
+});
+
+describe('a pause', () => {
+  it('draws a picture again only when something in it has changed, whatever that is', () => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera();
+    const lamp = new THREE.SpotLight();
+    const crowd = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 4);
+    const parts = new Float32Array(4 * 2 * 4);
+    Object.assign(crowd, { tex: new THREE.DataTexture(parts, 2, 4, THREE.RGBAFormat, THREE.FloatType) });
+    crowd.count = 3;
+    const sign = new THREE.Mesh(new THREE.InstancedBufferGeometry(), new THREE.ShaderMaterial({ uniforms: { uK: { value: 1 } } }));
+    const at = new THREE.InstancedBufferAttribute(new Float32Array(8), 4);
+    sign.geometry.setAttribute('iA', at);
+    (sign.geometry as THREE.InstancedBufferGeometry).instanceCount = 1;
+    scene.add(lamp, crowd, sign);
+    const uniforms = { uList: { value: [new THREE.Vector4(), new THREE.Vector4()] } };
+    const still = new Still();
+    const more = [1, 2];
+    const same = (): boolean => still.same([scene], camera, uniforms, more);
+    expect([same(), same()]).toEqual([false, true]);
+    const changes: Record<string, () => void> = {
+      'a lamp dims': () => void (lamp.intensity = 0.5),
+      'a lamp goes out': () => void (lamp.visible = false),
+      'a copy moves': () => void (crowd.instanceMatrix.array[2 * 16 + 12] = 0.1),
+      'a part of a copy turns': () => void (parts[2 * 2 * 4] = 0.1),
+      'one copy less': () => void (crowd.count = 2),
+      'a sign moves': () => void (at.array[0] = 1),
+      'one sign more': () => void ((sign.geometry as THREE.InstancedBufferGeometry).instanceCount = 2),
+      'a number of a shader': () => void ((sign.material as THREE.ShaderMaterial).uniforms.uK = { value: 2 }),
+      'a number of all shaders': () => void uniforms.uList.value[1]?.setW(2),
+      'a number of the last pass': () => void (more[1] = 3),
+      'the camera': () => camera.position.setX(1),
+    };
+    for (const [what, change] of Object.entries(changes)) {
+      change();
+      camera.updateMatrixWorld();
+      expect([what, same(), same()]).toEqual([what, false, true]);
+    }
+    // Room for copies that are not there is not looked at; a picture that is gone is drawn in any case.
+    crowd.instanceMatrix.array[3 * 16 + 12] = 5;
+    expect(same()).toBe(true);
+    still.forget();
+    expect(same()).toBe(false);
   });
 });

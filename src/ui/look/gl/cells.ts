@@ -1,5 +1,5 @@
 /**
- * A large still mesh of which only the part in view is drawn, for the light picture. The triangles are sorted into square
+ * A large still mesh of which only the part in view is drawn. The triangles are sorted into square
  * cells; whenever the view reaches other cells, a new list of triangles is written, and the graphics card never hears of
  * the rest. One draw call, as before.
  */

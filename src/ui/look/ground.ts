@@ -25,7 +25,6 @@ export const GROUND_MARK = 1;
 // and feet are never buried by a rock step.
 const BASE = GROUND_Y - 0.17, TUFT_TOP = GROUND_Y + 0.2;
 const TAU = Math.PI * 2;
-const _m = new THREE.Matrix4();
 type Flat = [number, number];
 
 // linear albedo. The ground is BROWN earth (director, 2026-12-22): warm against the base's cool steel and against the
@@ -201,11 +200,11 @@ function buildTile(): { flat: Mesher; life: Mesher } {
 }
 
 export class Ground {
-  private readonly flat: THREE.InstancedMesh;
-  private readonly life: THREE.InstancedMesh;
+  private readonly flat: THREE.Mesh;
+  private readonly life: THREE.Mesh;
   private readonly last = { x: 1e9, y: 1e9, cx: 1e9, cy: 1e9, hx: 0 };
 
-  /** The light picture draws only what is in view: all copies are one mesh then. */
+  /** All copies are one mesh each, of which only what is in view is drawn. */
   private readonly cells: Cells[] = [];
 
   constructor(private readonly scene: THREE.Scene, material: THREE.Material, lean = false) {
@@ -217,9 +216,11 @@ export class Ground {
       for (const { idx } of [made.flat, made.life]) for (let i = 0, j = idx.length - 3; i < j; i += 3, j -= 3) for (let k = 0; k < 3; k++) [idx[i + k], idx[j + k]] = [idx[j + k] as number, idx[i + k] as number];
       Object.assign(material, { depthFunc: THREE.LessDepth, stencilWrite: true, stencilRef: GROUND_MARK, stencilZPass: THREE.ReplaceStencilOp });
     }
-    const make = (mesher: Mesher, name: string, cast: boolean): THREE.InstancedMesh => {
-      const o = new THREE.InstancedMesh(mesher.geometry(), material, COLS * ROWS);
-      if (lean) this.cells.push(new Cells(o.geometry, Array.from({ length: COLS * ROWS }, (_, i) => ({ x: (i % COLS) * P, z: Math.floor(i / COLS) * P }))));
+    const make = (mesher: Mesher, name: string, cast: boolean): THREE.Mesh => {
+      const o = new THREE.Mesh(mesher.geometry(), material);
+      // All of it is matte: nobody reads how rough a corner is.
+      o.geometry.deleteAttribute('aMat');
+      this.cells.push(new Cells(o.geometry, Array.from({ length: COLS * ROWS }, (_, i) => ({ x: (i % COLS) * P, z: Math.floor(i / COLS) * P }))));
       o.name = name;
       o.frustumCulled = false;
       o.receiveShadow = true;
@@ -245,31 +246,20 @@ export class Ground {
     L.cx = camera.x;
     L.cy = camera.y;
     L.hx = half.x;
-    const viewX = half.x + VIEW_PAD, viewZ = Math.min(30, half.y + VIEW_PAD);
-    const cols = Math.min(COLS, viewX * 2 <= P ? 2 : 3);
-    this.flat.count = this.life.count = cols * ROWS;
+    const viewX = half.x + VIEW_PAD, viewZ = half.y + VIEW_PAD;
     const first = (from: number, way: number): number => { const s = wrap(-way); return s + Math.floor((from - s) / P) * P; };
-    const ox = first(camera.x - viewX, driven.x), oz = first(camera.y - viewZ, driven.y);
-    if (this.cells.length > 0) {
-      this.flat.count = this.life.count = 1;
-      _m.makeTranslation(ox, 0, oz);
-      this.flat.setMatrixAt(0, _m);
-      this.life.setMatrixAt(0, _m);
-      for (const c of this.cells) c.view(camera.x - viewX - ox, camera.x + viewX - ox, camera.y - viewZ - oz, camera.y + viewZ - oz);
-    } else for (let j = 0; j < ROWS; j++) for (let i = 0; i < cols; i++) {
-      _m.makeTranslation(ox + i * P, 0, oz + j * P);
-      this.flat.setMatrixAt(j * cols + i, _m);
-      this.life.setMatrixAt(j * cols + i, _m);
+    const ox = first(camera.x - viewX, driven.x), oz = first(camera.y - Math.min(30, viewZ), driven.y);
+    for (const m of [this.flat, this.life]) {
+      m.position.x = ox;
+      m.position.z = oz;
     }
-    this.flat.instanceMatrix.needsUpdate = true;
-    this.life.instanceMatrix.needsUpdate = true;
+    for (const c of this.cells) c.view(camera.x - viewX - ox, camera.x + viewX - ox, camera.y - viewZ - oz, camera.y + viewZ - oz);
   }
 
   dispose(): void {
     for (const m of [this.flat, this.life]) {
       this.scene.remove(m);
       m.geometry.dispose();
-      m.dispose();
     }
   }
 }

@@ -26,6 +26,7 @@ import { MAX_HULL, shared, style } from './gl/lit';
 import { dropMaterials, materials } from './gl/materials';
 import { Post } from './gl/post';
 import { makeRelief } from './gl/relief';
+import { Still } from './gl/still';
 import { Uploads } from './gl/uploads';
 import { Gaze, type Pace } from './gaze';
 import { Ground } from './ground';
@@ -76,6 +77,7 @@ export class LookPainter implements Painter {
   private readonly fx: LookFx;
   private readonly post: Post;
   private readonly flow = new Flow();
+  private readonly still = new Still();
   private readonly card: CardClock;
   private readonly relief: THREE.WebGLRenderTarget;
   private readonly uploads = new Uploads(shared);
@@ -170,6 +172,7 @@ export class LookPainter implements Painter {
     const w = Math.max(16, Math.round(width * k));
     const h = Math.max(16, Math.round(height * k));
     this.renderer.setSize(w, h, false);
+    this.still.forget();
     this.post.resize(w, h, this.quality === 'high');
   }
 
@@ -284,15 +287,30 @@ export class LookPainter implements Painter {
     this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, eye, aboard: this.world.aboard, airs: this.world.airs }, rig);
 
     this.renderer.info.reset();
-    this.card.before();
     this.post.shimmer.set(this.fx.flames.heat, now % 1000);
+    const clouds = this.fx.clouds();
+    const fresh = this.flow.share(session.speed, session.paused, real, this.calm);
+    if (session.paused && fresh >= 1 && this.readied > this.rig.sets) {
+      // In a pause a picture that would come out as the last one did is not drawn again: the page still shows that one.
+      const { exposure, bloom, ao, vignette, floor } = tier;
+      const { x, y } = this.post.shimmer;
+      if (this.still.same(clouds ? [this.scene, clouds] : [this.scene], this.camera, shared, [exposure, bloom, ao, vignette, ...floor, x, y])) {
+        this.clearMarks();
+        return;
+      }
+    } else this.still.forget();
+    this.card.before();
     this.uploads.look();
-    this.post.render(tier, this.fx.clouds(), this.flow.share(session.speed, session.paused, real, this.calm));
+    this.post.render(tier, clouds, fresh);
     this.card.after();
     this.uploads.teach(this.renderer);
     this.frame.calls = this.renderer.info.render.calls;
     this.frame.triangles = this.renderer.info.render.triangles;
     this.prepare();
+    this.clearMarks();
+  }
+
+  private clearMarks(): void {
     this.marks.setTransform(1, 0, 0, 1, 0, 0);
     this.marks.globalCompositeOperation = 'source-over';
     this.marks.globalAlpha = 1;

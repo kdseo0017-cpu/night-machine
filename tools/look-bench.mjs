@@ -7,6 +7,7 @@
  *                                                 our own script's time and garbage per picture
  *   node tools/look-bench.mjs time [options]      milliseconds to a finished picture, on this machine
  *   node tools/look-bench.mjs shoot <folder> [options]    pictures of each scene at fixed moments
+ *   node tools/look-bench.mjs pause [options]     whether the card rests in a pause, and wakes for every change
  *   node tools/look-bench.mjs diff <before> <after> [folder]   compares two such folders, pixel by pixel
  *
  *   --page=dist/look-bench.html  --scenes=day,night,...  --size=1680x900  --quality=high|low|light  --speed=1  --jobs=2
@@ -293,6 +294,27 @@ async function shoot(folder) {
   });
 }
 
+/** In a pause the card rests, but not one change may be missed: how many pictures are drawn while nothing, then something, changes? */
+async function pause() {
+  await all(async (browser, scene) => {
+    const page = await open(browser, scene, 1.5, true);
+    const drawn = (n) => page.evaluate((n) => { bench.dry = true; let k = 0; for (let i = 0; i < n; i++) { const d = bench.T.draws; bench.step(1 / 60); if (bench.T.draws > d) k++; } return k; }, n);
+    const out = [`running ${await drawn(20)} of 20`];
+    await page.evaluate(() => document.getElementById('pause').click());
+    out.push(`paused ${await drawn(60)} of 60`, `then ${await drawn(60)} of 60`);
+    await page.mouse.move(W / 2, H / 2);
+    out.push(`mouse on the base ${await drawn(10)} of 10`);
+    await page.mouse.move(W / 2 + 90, H / 2 + 90);
+    out.push(`mouse moved ${await drawn(10)} of 10`);
+    await page.mouse.wheel(0, 240);
+    out.push(`zoom ${await drawn(10)} of 10`);
+    await page.evaluate(() => document.getElementById('pause').click());
+    out.push(`running ${await drawn(20)} of 20`);
+    console.log(`${scene}: pictures drawn: ${out.join(', ')}`);
+    await page.close();
+  });
+}
+
 function diff(before, after, out) {
   let worst = 0;
   if (out) mkdirSync(out, { recursive: true });
@@ -322,5 +344,6 @@ const [what = 'count', x, y, z] = words;
 if (what === 'count') await count();
 else if (what === 'time') await time();
 else if (what === 'shoot') await shoot(resolve(x));
+else if (what === 'pause') await pause();
 else if (what === 'diff') diff(resolve(x), resolve(y), z && resolve(z));
 else throw new Error(`count, time, shoot or diff, not ${what}`);
