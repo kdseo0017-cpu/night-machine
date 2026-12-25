@@ -3,12 +3,12 @@
  * of any version, as a scene for `npm run ticks`. Only places, numbers and the ids of the content: no names, no dates.
  */
 import { START_CONFIGS, type GameConfig } from '../../src/config';
+import type { MakeWay } from '../../src/config/day';
 import type { World } from '../../src/core/types';
 import { total } from '../../src/sim/battle/goods';
 import { hourTicks } from '../../src/sim/battle/calendar';
 import { placeBuilding, wreckTile } from '../../src/sim/map/edit';
 import type { GameCommand } from '../../src/sim/types';
-import type { Target } from '../../src/sim/battle/types';
 
 type Goods = Record<string, number>;
 /** East and south of the first module's corner. */
@@ -37,7 +37,7 @@ export interface Layout {
   objects: { at: Spot; def: string; turned: boolean; on: boolean; makes: string; progress: number; accepts: string[]; holds: Goods; fresh: Goods }[];
   stock: { at: Spot; goods: Goods; fresh: Goods }[];
   crops: { at: Spot; def: string; sown: boolean; grown: number; work: number }[];
-  targets: Record<string, Pick<Target, 'way' | 'amount' | 'count'>>;
+  targets: Record<string, { way: MakeWay; amount: number; count?: number }>;
   research: { done: string[]; line: string[] };
   otters: { at: Spot; hunger: number; rest: number; mood: number; shift: string; diet: string; activity: string; marks: Record<string, string> }[];
   /** Where the machine is, and the ground around it that is not as it was. */

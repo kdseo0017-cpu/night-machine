@@ -6,7 +6,7 @@ import { priceOf } from '../sim/battle/placement';
 import { setLang, t } from './i18n';
 import { cardOf, lacksText } from './panels';
 import { Session } from './session';
-import { panelHtml } from './words';
+import { panelHtml } from './thingCard';
 
 beforeAll(() => setLang('en'));
 

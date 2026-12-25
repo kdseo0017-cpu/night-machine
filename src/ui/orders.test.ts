@@ -5,7 +5,7 @@ import { setLang, t } from './i18n';
 import { cropProblem } from '../sim/battle/placement';
 import { Session } from './session';
 import { signsOf } from './signs';
-import { panelHtml } from './words';
+import { panelHtml } from './thingCard';
 import './testHouse';
 
 beforeAll(() => setLang('en'));
