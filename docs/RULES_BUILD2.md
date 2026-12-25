@@ -197,6 +197,7 @@ contradicts a later decision of the director; what comes near one is noted.
 | 1.5.3 | the line about the lever has the button "Raise" |
 | 1.7.1 | choosing a speed keeps the pause |
 | 1.7.4 | Esc undoes one step: the tool, the panel or window opened last, the selected otter. A right click puts the tool away; with an otter selected it is an order and nothing else (an armed one goes there, at the press; one at work does "this first"); else it calls off a plan or closes what was opened last (director, 2026-12-25) |
+| 1.7.5 | the speed falls one step when the ticks take more than half of a second of real time; slow pictures alone cost nothing |
 | 1.8.1, tables of 1.8 | alarms for the raid, the coming light, a nearly empty generator, broken walls, a gear rack out of reach and a stopped drill; notices for walls and turrets lost, a dry generator and a failed save; all in the fixed order. For the dark see the first table; the line at the top is red when the fuel will not last until the light (audit: below 48 hours within a day of the dark, anchored too, until there are 50) |
 | 1.8.3 | a click on any alarm shows the place and opens what it is about |
 | 1.8.7 | with the lever down in a raid only the alarms about the fight stand |

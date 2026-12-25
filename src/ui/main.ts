@@ -5,6 +5,7 @@ import { lang, setLang, t } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
 import { busyNight, Measure } from './measure';
+import { NO_LOAD, weigh } from './overload';
 import { Overlay } from './overlay';
 import type { Painter, PainterKind, Quality, Seen } from './painter';
 import type { StartId } from '../config';
@@ -34,8 +35,6 @@ const SPEEDS = [1, 3, 6, 12];
 const PANELS = 0.08;
 /** What happens all the time in a fight: the panels do not have to follow it at once. */
 const STEADY: ReadonlySet<string> = new Set(['shot', 'shell.fired', 'shell.landed', 'flame', 'wall.struck', 'monster.died', 'turrets.power', 'otter.notice']);
-/** A frame whose ticks take longer than this, three times in a row, costs one step of speed (docs/design/raids-screen.md, 1.7.5) [for testing]. */
-const SLOW_FRAME = { ms: 8, frames: 3 };
 
 const options = loadOptions();
 const sound = new Sound();
@@ -752,14 +751,15 @@ function react(type: GameEvent['type'], survived: number): void {
   }
 }
 
-/** Frames in a row whose ticks took too long. */
-let slow = 0;
-/** Too much for this computer: one step of speed less, and a word about it. */
-function guard(ms: number): void {
-  slow = ms > SLOW_FRAME.ms && !session.paused ? slow + 1 : 0;
+/** What the ticks of the last frame took, and of the stretch before it (milliseconds). */
+let ticked = 0;
+let load = NO_LOAD;
+/** Ticks too heavy for this computer: one step of speed less, and a word about it (docs/design/raids-screen.md, 1.7.5). */
+function guard(passed: number): void {
+  const next = weigh(load, passed, ticked);
+  load = session.paused || measure.on ? NO_LOAD : next.load;
   const lower = SPEEDS.filter((x) => x < session.speed).pop();
-  if (slow < SLOW_FRAME.frames || lower === undefined) return;
-  slow = 0;
+  if (!next.over || session.paused || measure.on || lower === undefined) return;
   session.speed = lower;
   say('say.tooFast', { n: lower });
 }
@@ -779,6 +779,7 @@ function frame(now: number): void {
   const before = last;
   const real = Math.min(0.1, Math.max(0, (now - before) / 1000));
   last = now;
+  guard(now - before);
   const began = performance.now();
   step(real, now);
   const script = performance.now() - began;
@@ -795,7 +796,7 @@ function step(real: number, now: number, blind = false): void {
   show.cover(hud.covered, session);
   const before = performance.now();
   const events = started ? session.frame(real) : [];
-  if (!measure.on) guard(performance.now() - before);
+  ticked = performance.now() - before;
   show.handle(events, session);
   for (const e of events) {
     if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
