@@ -112,7 +112,26 @@ shown and what the hospital bed does before there are wounds was decided by the 
 - **B3-F27 Cured at night,** it leaves the hospital bed for an ordinary one. Without a free one it stays up.
 - **B3-F28 Whoever lies in another bed already** is not moved when a hospital bed becomes free.
 
-*Measurements follow at the end of the stage.*
+### Measurements
+
+60 games of the bot `sensible` with two raids, stage 2 alone against stage 2 with skills and food (construction 2 at the start). The second column was played shortly before the fixes of the second review, which touch luxury meals, cures and mending only.
+
+| | stage 2 | with stage 4 |
+|---|---|---|
+| First raid held | 60 of 60 | 60 of 60 |
+| Second raid held | 50 of 60 | 48 of 60 |
+| Turrets at the first raid | 4.5 | 4.0 |
+| First turret made after | 7.2 h | 8.3 h |
+| Start closed after | 3.3 h | 4.1 h |
+| A bed for each after | 6.5 h | 9.2 h |
+| Refinery researched (of the games that did) | day 4.3 (58) | day 4.8 (60) |
+| Mortar researched (of the games that did) | day 5.7 (54) | day 6.6 (37) |
+| Nothing to do | 8.9% | 5.1% |
+| Food in store, mean | 4.5 days | 4.4 days |
+
+- **Luxury meals,** 3 games of 16 days without raids: crews that eat them have a mood of 73 to 74 and work at 1.07 of the usual speed; crews on simple meals 55.5 and 1.00. The first luxury meal comes on day 7.4 to 8.2. Nobody went hungry.
+- **Overwork and rest cure,** 3 games of 8 days without raids, everybody overworking to 80% exhaustion and then on rest cure; the paces of the two beds were imitated by the script, without their price. Share of the time at work: 41.5% on the normal day, 43.1% with ordinary beds, 43.9% with the pace of a hospital bed, 44.0% with that of a sick room. Mood is 6 to 7 points lower than on the normal day. Three games are too few to tell the last two apart.
+- **Computing time** of a game is about 6% higher (two games, measured one after the other).
 
 ## Build 3, stage 2: a growing base (2026-12-25)
 
