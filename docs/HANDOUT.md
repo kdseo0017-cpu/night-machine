@@ -11,9 +11,12 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `f392dfe`. Its saves open.
+Compared with the last one, `f392dfe`. Its saves do not open: the numbers of the turrets have changed.
 
 - **A planned turret no longer waits for days with everything for it aboard.** A bench that can make what a plan waits for comes before the smelter, also while a component is begun on it. In 60 games played by bots a plan waited more than 12 hours of work 32 times before and 2 times now. That was measured on `25f0e32` with this change alone. As much steel is made as before, within 1 %; less of it lies about (on day 15, 23 pieces instead of 36).
+- **Basic turrets and mortars are aimed by hand as well**, as the flame turret is: pick one, then a right click on a monster; a double click picks all of its kind. A basic turret has to see the monster itself. For a mortar it is enough that any turret or otter sees it, and it aims at the tile where the monster stands when it fires, not ahead of it; closer than its least range it refuses. A turret sent to a monster far from the walls is among the first to go dark when power is short.
+- A refinery no longer stands still when the nearest tank holds less than a load of shale (25) and a full load lies further away.
+- In a window 720 high the rows of the generator's card all fit. The English button for doing something first is shorter, so that long names stay inside it.
 
 ## Handed out
 
