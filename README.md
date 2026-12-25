@@ -1,9 +1,16 @@
-# Files of the weapons on trial: rocket launcher and thermobaric gun, round 1
+# Files of the rocket launcher (and of the dropped thermobaric gun)
 
-Only the last delivery is kept here. The source is on the branch `claude/weapons-fire`.
+The source is on the branch `claude/weapons-fire`.
 
-- `range-fire.html`: the firing range with all six forms (`node tools/build.mjs forms fire`)
-- `clips.html`: the six clips side by side (the clips are inside the file); `clip-*.mp4`: the same, one by one
-- `moments-*.webp`: six moments of one form in a row, from its clip
-- `sheet-*.webp`: the three forms of each weapon, close up, at the distance of the game, and four moments of the shot
-- `baked/fire/`: the simulated fires; copy the folder to `tools/range/baked/` before building the page
+The final delivery of the rocket launcher:
+
+- `range-fire.html`: the firing range with the launcher (`node tools/build.mjs forms fire`)
+- `clip-salvo-final.mp4`: one salvo by night, 10 seconds, no sound
+- `salvo-final-stills.jpg`: 2.3, 4.2 and 8 seconds, by night, by day and in the dark era
+- `launcher-body-stills.jpg`: the launcher close up, loading and firing (taken in round 3; since then its hot collars became a darker red)
+
+Earlier rounds, kept to compare: `salvo-round*`, `salvo-test-*`, `pot-round2-stills.jpg`, `clips.html`, `clip-rockets-*`, `clip-thermobaric-*`, `moments-*`, `sheet-*`.
+
+`baked/fire/` holds the simulated fires. The launcher needs only `slant`, `slantb`, `slantc`, `shield` and `dustfront`: copy
+these to `tools/range/baked/fire/` before building the page. All others belong to the earlier rounds and to the thermobaric
+gun, and would only make the page larger. How each was made stands at the top of `tools/range/bake-*.cpp`.
