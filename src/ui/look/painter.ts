@@ -19,7 +19,7 @@ import { Beams } from './beams';
 import { Deck, HEAD, HEADLAMPS, leading, TAIL, type DeckPlan, type Headlamp } from './deck';
 import { GROUND_Y, MONSTER_MIDDLE, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
-import { LookFx } from './fx';
+import { type Guest, LookFx, type Stage } from './fx';
 import { unpacking } from './gl/baked';
 import { PixelBudget } from './gl/budget';
 import { CardClock } from './gl/clock';
@@ -155,6 +155,11 @@ export class LookPainter implements Painter {
     shared.uRelief.value = this.relief.texture;
   }
 
+  /** Lets something into the picture that is not of the game (fx.ts, Guest). */
+  invite(make: (stage: Stage) => Guest): Guest {
+    return this.fx.invite(make, this.scene, this.renderer, this.quality);
+  }
+
   options(o: PainterOptions): void {
     this.calm = o.calmFlash;
     this.fx.calm = o.calmFlash;
@@ -225,6 +230,11 @@ export class LookPainter implements Painter {
     this.fx.rush = session.speed;
     this.fx.update(board, show, dt);
     const tier = tierAt(show.daylight, show.gloom, scheme.light.tiers);
+    this.hot = 0;
+    for (const g of this.fx.guests) {
+      g.adapt?.(tier);
+      this.hot = Math.max(this.hot, g.heat ?? 0);
+    }
     this.aim(dt === 0 ? [0, 0] : this.fx.shakeOffset());
     look.width = this.size.w;
     look.height = this.size.h;
@@ -320,7 +330,7 @@ export class LookPainter implements Painter {
     if (!this.relief) this.carve();
     if (!this.sized) this.pixels();
     this.renderer.info.reset();
-    this.post.shimmer.set(this.fx.flames.heat, now % 1000);
+    this.post.shimmer.set(Math.max(this.hot, this.fx.flames.heat), now % 1000);
     const clouds = this.fx.clouds();
     const fresh = this.flow.share(session.speed, session.paused, real, this.calm);
     if (session.paused && fresh >= 1 && this.readied > this.rig.sets) {
@@ -362,6 +372,8 @@ export class LookPainter implements Painter {
     this.readied++;
   }
 
+  /** How hot the air of the guests is. */
+  private hot = 0;
   private home = 1;
   private anchor = 1;
   private hull: Hull = makeHull(1, [{ x: 0, y: 0, closed: true }]);

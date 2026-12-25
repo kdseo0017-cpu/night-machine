@@ -239,7 +239,31 @@ export interface Rig {
   airs: World['airs'];
 }
 
+/** What a guest is given to build with. `over` = what is laid over the finished picture (clouds, bent air). */
+export interface Stage {
+  scene: THREE.Scene;
+  over: THREE.Scene;
+  renderer: THREE.WebGLRenderer;
+  quality: Quality;
+  /** Knocks the camera. */
+  shove(blow: Blow, dx: number, dy: number): void;
+}
+/** Something that happens in the picture and is not of the game (tools/range): lit and painted with all else. The game invites nobody. */
+export interface Guest {
+  update(dt: number, board: Board, show: Show): void;
+  light(rig: LightRig, calm: boolean): void;
+  draw(brush: Strokes, where: { ground: number; sun: number; calm: boolean }): void;
+  /** Whether anything of it is laid over the finished picture now. */
+  over(): boolean;
+  /** Changes the light of the hour: an eye that is dazzled sees the rest darker. */
+  adapt?(tier: Tier): void;
+  /** 0-1, how hot the air is. */
+  readonly heat?: number;
+  dispose(): void;
+}
+
 export class LookFx {
+  readonly guests: Guest[] = [];
   calm = false;
   noShake = false;
   get bakedMB(): number {
@@ -407,6 +431,12 @@ export class LookFx {
     return 'new';
   }
 
+  invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
+    const guest = make({ scene, over: this.over, renderer, quality, shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy) });
+    this.guests.push(guest);
+    return guest;
+  }
+
   /** Pushes the camera away from where it happened. */
   private knock(blow: Blow, at: Spot): void {
     const { box } = this.board?.d ?? {};
@@ -445,6 +475,7 @@ export class LookFx {
     this.blasts = this.blasts.filter((p) => p.age < 40);
     for (let i = 0; i < this.blasts.length - KEPT; i++) (this.blasts[i] as Blast).worn += dt * 1.5;
     this.flames.update(show, dt);
+    for (const g of this.guests) g.update(dt, board, show);
     // The ground takes along what lies on it.
     const { passed, pace } = { passed: show.passed, pace: this.pace };
     if (passed.gone !== 0) {
@@ -479,6 +510,7 @@ export class LookFx {
       if (p.age < flame.life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, lamp.reach, FLASH.muzzle, lamp.k * p.light * (1 - smoothstep(0.35, 1, p.age / flame.life)) * (calm ? 0.5 : 1));
     }
     this.flames.light(rig, calm);
+    for (const g of this.guests) g.light(rig, calm);
     for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * MOUTH.ahead, WALL_H + MOUTH.up + 0.1, p.y + Math.sin(p.angle) * MOUTH.ahead, 4, FLASH.muzzle, 11 * p.k * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
       if (p.age > 2) continue;
@@ -540,6 +572,7 @@ export class LookFx {
     for (const p of this.waves) this.drawWave(p, ground, sun);
     for (const p of this.happenings) this.drawHappening(p, ground);
     this.flames.draw(show, s, ground, machine.aboard, this.dying);
+    for (const g of this.guests) g.draw(s, { ground, sun, calm: this.calm });
     this.pilots(show);
     this.swarmDust(show, ground);
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
@@ -554,6 +587,7 @@ export class LookFx {
       if (p && c.show(p.x, 0.5, p.y, p.angle, waveFront(p.age, p.reach), p.reach, p.half)) this.anySeen = true;
       else c.hide();
     });
+    for (const g of this.guests) if (g.over()) this.anySeen = true;
     if (!this.bake) return;
     // The latest blasts get the clouds; an older one has thinned out by then.
     this.blasts.slice(-CLOUDS).forEach((p, i) => {
@@ -975,6 +1009,7 @@ export class LookFx {
 
   dispose(): void {
     this.gone = true;
+    for (const g of this.guests) g.dispose();
     this.s.dispose();
     this.motes.dispose();
     for (const c of this.clouds_) c.dispose();

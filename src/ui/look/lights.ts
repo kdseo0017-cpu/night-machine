@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import type { Quality } from '../painter';
 import { LEAN_FLASH } from './gl/lean';
-import { MAX_CONE, MAX_FLASH, shared, ZONES } from './gl/lit';
+import { MAX_CONE, MAX_FLASH, MAX_LINE, shared, ZONES } from './gl/lit';
 import { scheme } from './scheme';
 import { HEART, LAMPS, ROOM, SUN_DIR, type LampDef, type Tier } from './tiers';
 
@@ -125,6 +125,7 @@ export class LightRig {
   // ---- asking for light, between begin and apply
 
   begin(): void {
+    shared.uLineN.value = 0;
     this.candN = 0;
     this.glowN = 0;
     this.picking = true;
@@ -158,6 +159,16 @@ export class LightRig {
     c.b = color.b * k;
     c.score = score;
     c.tag = tag;
+  }
+
+  /** A light as long as a line, without a shadow. When all places are taken the rest is left out. */
+  line(ax: number, ay: number, az: number, bx: number, by: number, bz: number, reach: number, color: THREE.Color, k: number): void {
+    const i = shared.uLineN.value;
+    if (k <= 0.001 || i >= MAX_LINE) return;
+    (shared.uLineA.value[i] as THREE.Vector4).set(ax, ay, az, reach);
+    (shared.uLineB.value[i] as THREE.Vector3).set(bx, by, bz);
+    (shared.uLineCol.value[i] as THREE.Vector3).set(color.r * k, color.g * k, color.b * k);
+    shared.uLineN.value = i + 1;
   }
 
   /** An all-round light close to the ground that throws shadows. The strongest request of the frame gets the lamp. */
