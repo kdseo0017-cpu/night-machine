@@ -228,6 +228,17 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 20. `[old]` What can be walked over (doors, racks, beds, steps) pushes nobody.
 21. `[old]` When a thing goes, every job in it ends in the same tick: nobody sleeps in a bed that is gone.
 
+### Plans that wait for each other
+
+22. `[decided 2026-12-25]` A plan may count on an order already given; the otters choose the order by themselves *[the details are Claude's reading, for testing]*.
+    - A turret may be planned on, or moved to, a wall that is planned or to be raised, if that wall can carry one. It waits until the wall stands.
+    - Anything may be planned on, or moved to, tiles that something leaves by an order already given: it is to be moved away or taken down. It waits until they are free. Chains are allowed: A to where B stands, B to C. Two things that want each other's place are refused, since nobody could begin.
+    - What a waiting plan needs is made meanwhile, but nothing is carried to it before its turn.
+    - When the order it waits for is cancelled or undone, the waiting plan goes with it, and what was made stays in store.
+    - Refused as before is what will never be free. Ways, reach and everything else a plan is checked for are looked at as they will be when its turn comes.
+    - A wall that falls while a turret waits for it is repaired first, and the turret goes on waiting; if the wall is not to be raised, the turret's plan goes.
+    - The screen says nothing new: a waiting plan is drawn like any other, a turret on the ghost of its wall, and the line of a selected plan says what it waits for.
+
 ## 9. Taking down and moving
 
 1. `[decided]` Cancelling returns 100 %, taking down 50 % per material rounded down, clearing a wreck 25 % rounded down. `[old]` Damage does not change it.
