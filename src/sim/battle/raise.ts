@@ -72,18 +72,6 @@ export function sameKind(cfg: BattleConfig, from: string, to: string): boolean {
   return isDoor(cfg, from) === isDoor(cfg, to);
 }
 
-/** What an intact wall or door gives back when it is taken down, or null for everything else. */
-export function wallGives(cfg: BattleConfig, def: string): Goods | null {
-  if (stepOf(cfg, def) < 0) return null;
-  const price = cfg.structures[def]?.cost ?? {};
-  const out: Goods = {};
-  for (const item of Object.keys(price)) {
-    const back = Math.floor((price[item] ?? 0) * (cfg.walls.back[item] ?? 0) + 1e-9);
-    if (back > 0) out[item] = back;
-  }
-  return out;
-}
-
 /** Goods and work of its own that a step's wreck takes, or null: as every other wreck. */
 export function mendOf(cfg: BattleConfig, def: string): { cost: Goods; seconds: number } | null {
   return cfg.walls.steps[stepOf(cfg, def)]?.mend ?? null;

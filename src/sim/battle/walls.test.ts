@@ -1,7 +1,7 @@
 /** The steps of the wall as they were decided (docs/DECISIONS.md, 2026-12-24, addenda 22 to 29): numbers pinned here and nowhere else. */
 import { describe, expect, it } from 'vitest';
 import { battleConfig, START_CONFIGS } from '../../config';
-import { mendOf, raisedTo, raisePrice, raiseSeconds, stepOf, wallGives } from './raise';
+import { mendOf, raisedTo, raisePrice, raiseSeconds, stepOf } from './raise';
 
 const B = battleConfig.battle;
 const { steps } = B.walls;
@@ -23,7 +23,7 @@ describe('the steps of the wall', () => {
     expect([B.walls.buildSeconds, ...steps.map((s) => s.raiseSeconds)]).toEqual([10, 0, 6, 30]);
     expect(steps.map((s) => B.structures[s.wall]!.buildSeconds)).toEqual([10, 16, 40]);
     // All the steel and none of the stone; a breached wall of concrete is raised for little steel.
-    expect([wallGives(B, 'wall'), wallGives(B, 'door'), wallGives(B, 'concreteWall'), wallGives(B, 'turret')]).toEqual([{}, { steel: 5 }, { steel: 40 }, null]);
+    for (const s of steps) for (const def of [s.wall, s.door]) expect(B.structures[def]!.back).toEqual({ stone: 0, steel: 1 });
     expect([mendOf(B, 'wall'), mendOf(B, 'boundDoor'), mendOf(B, 'concreteWall'), mendOf(B, 'concreteDoor')?.cost]).toEqual([null, null, { cost: { stone: 20, steel: 8 }, seconds: 150 }, { stone: 20, steel: 8 }]);
   });
 

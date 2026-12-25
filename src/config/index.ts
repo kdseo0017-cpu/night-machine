@@ -16,6 +16,7 @@ import { wallBuildings } from './walls';
 export type * from './battle';
 export { COLUMNS, MARKS } from './day';
 export type * from './day';
+export type * from './growth';
 export type * from './research';
 export type * from './shock';
 export type * from './walls';
@@ -70,6 +71,7 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
+  // Reserved: 18 for the growing base, 19 for the defences, 20 for skills and food (build 3, stages 2 to 4).
   version: 20,
   scenario: 'foundation',
   tickRate: 30,

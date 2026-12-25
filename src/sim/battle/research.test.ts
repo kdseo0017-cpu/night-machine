@@ -14,7 +14,7 @@ const board = (t: Bench): Board => readBattle(t.sim, t.world)!;
 
 /** A house in the morning with nothing found out, whose otters only do research, and the projects of the game or others. */
 function house(benches = 1, research: Record<string, ProjectDef> = B.research, hour = B.time.workFrom): Bench {
-  const t = bench(1, { ...BARE, research, era: { ...B.era, on: false }, start: { ...HOUSE, hour, crops: [], goods: {}, research: [], objects: HOUSE.objects.filter((o) => o.def !== 'freezerRack' && o.def !== 'materialRack') } });
+  const t = bench(1, { ...BARE, research, objects: research === B.research ? B.objects : { ...B.objects, ...THINGS }, era: { ...B.era, on: false }, start: { ...HOUSE, hour, crops: [], goods: {}, research: [], objects: HOUSE.objects.filter((o) => o.def !== 'freezerRack' && o.def !== 'materialRack') } });
   setAll(t, { hunger: 100, rest: 100 });
   for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = c === 'research' ? 'first' : 'never';
   const spots = [[6, 1], [5, 6], [1, 6]] as const;
@@ -23,8 +23,10 @@ function house(benches = 1, research: Record<string, ProjectDef> = B.research, h
   return t;
 }
 
-const project = (hours: number, after: string[] = [], on = true): ProjectDef => ({ hours, after, offered: on });
-const SHORT = { one: project(1), two: project(0.5), later: project(1, ['one']), hidden: project(1, [], false) };
+const project = (hours: number, after: string[] = []): ProjectDef => ({ hours, after });
+const SHORT = { one: project(1), two: project(0.5), later: project(1, ['one']), hidden: project(1) };
+/** Something for each of them to open; `hidden` opens nothing. */
+const THINGS = Object.fromEntries(['one', 'two', 'later'].map((id) => [`thing.${id}`, { ...B.objects.pebbleBoard!, needs: id }]));
 
 describe('the projects', () => {
   it('are what was decided, pinned here and nowhere else', () => {
@@ -43,12 +45,14 @@ describe('the projects', () => {
 
   it('are offered exactly when something in the game needs them', () => {
     const g = board(house());
-    for (const id of Object.keys(B.research)) expect([id, offered(g).includes(id)]).toEqual([id, opens(g, id).length > 0]);
-    expect(offered(g)).toEqual(['refinery', 'mortar', 'concrete', 'shockwave']);
+    const recipes = Object.values(B.objects).flatMap((o) => Object.values(o.device?.recipes ?? {}));
+    const needed = [...Object.values(B.structures), ...Object.values(B.objects), ...recipes, ...B.growth.tiers].map((x) => x.needs);
+    expect(offered(g)).toEqual(Object.keys(B.research).filter((id) => needed.includes(id)));
+    expect(offered(g)).toEqual(expect.arrayContaining(['concrete', 'shockwave']));
   });
 
   it('name only things that exist, and every start has found out what stands in it', () => {
-    for (const def of [...Object.values(B.structures), ...Object.values(B.objects)]) if (def.needs !== '') expect(B.research[def.needs]?.offered).toBe(true);
+    for (const { needs } of [...Object.values(B.structures), ...Object.values(B.objects), ...B.growth.tiers]) if (needs !== '') expect(B.research[needs]).toBeDefined();
     for (const p of Object.values(B.research)) for (const id of p.after) expect(B.research[id]).toBeDefined();
     for (const { battle } of Object.values(START_CONFIGS)) {
       for (const x of [...battle.start.turrets, ...battle.start.objects]) {

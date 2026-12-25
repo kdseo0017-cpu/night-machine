@@ -31,7 +31,7 @@ export interface WallsConfig {
   door: Goods;
   /** Seconds to build a wall or door of the first step, and to cut a door into a standing wall. */
   buildSeconds: number;
-  /** Share of each kind of goods that comes back when an intact wall or door is taken down; none of what is not named. */
+  /** `back` of every one of them, see `StructureDef`. */
   back: Record<string, number>;
 }
 
@@ -49,7 +49,7 @@ export const walls: WallsConfig = {
   door: { steel: 5 }, // [director 2026-12-24, for testing]
   // Quick enough to close the machine on the first day, and slow enough that tearing a wall down and building it anew is never quicker than repairing it [director].
   buildSeconds: 10,
-  back: { steel: 1 }, // all its steel and none of its stone [director 2026-12-24]
+  back: { stone: 0, steel: 1 }, // all its steel and none of its stone [director 2026-12-24]
 };
 
 const sum = (...parts: Goods[]): Goods => {
@@ -62,7 +62,7 @@ const sum = (...parts: Goods[]): Goods => {
 export const wallStructures: Record<string, StructureDef> = Object.fromEntries(
   walls.steps.flatMap((step, i) => {
     const cost = sum(...walls.steps.slice(0, i + 1).map((s) => s.adds));
-    const def = { hp: step.hp, buildSeconds: walls.buildSeconds + step.raiseSeconds, needs: step.needs };
+    const def = { hp: step.hp, buildSeconds: walls.buildSeconds + step.raiseSeconds, needs: step.needs, back: walls.back };
     return [
       [step.wall, { ...def, cost }],
       [step.door, { ...def, cost: sum(cost, walls.door) }], // as strong as the wall [director]

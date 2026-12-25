@@ -15,13 +15,16 @@ function own<T>(table: Record<string, T>, id: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(table, id) ? table[id] : undefined;
 }
 
+/** All that these readings need of a board: which projects there are does not change in a game. */
+type Known = Pick<Board, 'cfg'>;
+
 /** The recipes that name a project themselves, by what they make. */
-function gatedRecipes(g: Board): [string, string][] {
+function gatedRecipes(g: Known): [string, string][] {
   return Object.values(g.cfg.objects).flatMap((o) => Object.entries(o.device?.recipes ?? {}).flatMap(([item, r]): [string, string][] => (r.needs ? [[item, r.needs]] : [])));
 }
 
 /** The project a building or a piece of furniture needs before it can be planned, or a product before it can be made; '' = none. */
-export function needOf(g: Board, def: string): string {
+export function needOf(g: Known, def: string): string {
   return own(g.cfg.structures, def)?.needs ?? own(g.cfg.objects, def)?.needs ?? gatedRecipes(g).find(([item]) => item === def)?.[1] ?? '';
 }
 
@@ -31,14 +34,16 @@ export function isOpen(g: Board, def: string): boolean {
   return need === '' || g.b.research.done.includes(need);
 }
 
-/** What a project opens, in the order of the config. */
-export function opens(g: Board, project: string): string[] {
-  return [...Object.keys(g.cfg.structures), ...Object.keys(g.cfg.objects), ...gatedRecipes(g).map(([item]) => item)].filter((def) => needOf(g, def) === project);
+/** What a project opens, in the order of the config. The generator stands for a tier of its own. */
+export function opens(g: Known, project: string): string[] {
+  const tier = g.cfg.growth.tiers.some((x) => x.needs === project);
+  const things = [...Object.keys(g.cfg.structures), ...Object.keys(g.cfg.objects), ...gatedRecipes(g).map(([item]) => item)];
+  return things.filter((def) => needOf(g, def) === project || (tier && own(g.cfg.objects, def)?.fuelStore));
 }
 
-/** The projects there are to choose from, in the order of the config. */
-export function offered(g: Board): string[] {
-  return Object.keys(g.cfg.research).filter((id) => g.cfg.research[id]?.offered);
+/** The projects there are to choose from, in the order of the config: those that open something. */
+export function offered(g: Known): string[] {
+  return Object.keys(g.cfg.research).filter((id) => opens(g, id).length > 0);
 }
 
 /** The project that is worked at, '' = none. */
@@ -55,7 +60,7 @@ export function hoursDone(g: Board, id: string): number {
 /** Why nobody can look into a project, or null. */
 export function projectProblem(g: Board, id: string): string | null {
   const def: ProjectDef | undefined = own(g.cfg.research, id);
-  if (!def?.offered) return 'unknownProject';
+  if (!def || opens(g, id).length === 0) return 'unknownProject';
   if (g.b.research.done.includes(id)) return 'researched';
   return def.after.every((x) => g.b.research.done.includes(x)) ? null : 'needsProject';
 }

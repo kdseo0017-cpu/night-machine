@@ -225,7 +225,7 @@ describe('when raids come', () => {
   it('the signal gains what output, module and otters give and loses its share, a little every tick', () => {
     const t = bench();
     const gain = signalGain(t.config, t.b);
-    expect(gain).toBeCloseTo(B.raids.signal.pace * (B.power.output / B.raids.signal.outputPer + B.raids.signal.perModule + B.raids.signal.perOtter * 3), 9);
+    expect(gain).toBeCloseTo(B.raids.signal.pace * (B.growth.tiers[0]!.output / B.raids.signal.outputPer + B.raids.signal.perModule + B.raids.signal.perOtter * 3), 9);
     const { fades } = B.raids.signal;
     const level = gain / fades;
     const from = t.b.signal;

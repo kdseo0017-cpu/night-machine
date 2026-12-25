@@ -6,7 +6,7 @@ import type { GameCommand } from '../types';
 import { readBattle, type Board } from './battle';
 import { shareOf, wreckPrice } from './jobs';
 import { buildProblem } from './placement';
-import { raisePrice, raiseSeconds, wallGives } from './raise';
+import { raisePrice, raiseSeconds } from './raise';
 import { bench, disarm, eventsOf, give, have, HOUSE, NO_RACKS, putBuilding, stageRaid, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
@@ -287,7 +287,7 @@ describe('fallen walls of a better step', () => {
     const had = [have(t, 'stone'), have(t, 'steel')];
     t.step({ type: 'demolish.order', tile: t.at(6, 3) });
     t.until(() => done(t), t.seconds(200));
-    expect([have(t, 'stone'), have(t, 'steel')]).toEqual([had[0], had[1]! + wallGives(B, 'concreteDoor')!.steel!]);
+    expect([have(t, 'stone'), have(t, 'steel')]).toEqual([had[0], had[1]! + B.structures.concreteDoor!.cost.steel!]);
   });
 });
 
