@@ -53,5 +53,5 @@ Compared with the last one, light 8 (`882eac5`). Old saves do not open.
 ### Rough edges known
 
 - A module is 13 game hours of work for one otter, and idle ones do not join in: one otter at a time works on a plan (`work-goods-building.md`), several may bring goods.
-- Driving in the dark costs about 0.02 ms more per tick than in light 7 (0.11 instead of 0.09): the great lodes are worked out anew at every step. Being mended.
+- Driving in the dark costs 0.01 to 0.02 ms more per tick than in light 7 (0.10 instead of 0.09): the great lodes are worked out anew at every step. Being mended.
 - A door over a standing wall whose turret was ordered away is refused until the turret is gone.
