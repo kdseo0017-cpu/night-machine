@@ -9,6 +9,7 @@ import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/p
 import { isSwap, isWaiting } from '../sim/battle/waiting';
 import { leftIn, patchOf } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
+import { anchorMoves } from '../sim/battle/travel';
 import { digOrders, toolFor } from './controls';
 import { t, why } from './i18n';
 import { heartCard } from './heart';
@@ -20,7 +21,7 @@ import { cropHtml, freshText, ordersHtml, rackHtml, roomHtml } from './panels';
 import { escape, goodsText, meter, sender, swatch } from './bits';
 import { gizmoHtml, type Gizmo } from './gizmos';
 import type { Session } from './session';
-import { betters, deviceLine, groundLine, planFor, planKey, planText, whoUses, whyOff, wordOf } from './stateLines';
+import { accuracyLine, betters, deviceLine, groundLine, planFor, planKey, planText, whoUses, whyOff, wordOf } from './stateLines';
 
 /** The card of the thing that was clicked: what it is, how it is doing, and what it is set to. `alone` = a rack is set by itself, `under` = the wall below a turret. */
 export function thingCard(session: Session, board: Board, tile: number, alone = false, together = 1, under = false): string {
@@ -49,10 +50,11 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
   if (mount) {
     const weapon = cfg.weapons[mount.def];
     const off = (b.aiming[key]?.onSince ?? 0) < 0 ? whyOff(board, mount.def) + whoUses(board) : '';
-    const state = mount.wrecked ? `<div class="bad">${escape(t('thing.wrecked'))}</div>` : off || `<div class="dim">${escape(t(b.travel.phase !== 'anchored' ? 'turret.drives' : b.raid ? 'turret.awake' : 'turret.asleep'))}</div>`;
+    const state = mount.wrecked ? `<div class="bad">${escape(t('thing.wrecked'))}</div>` : off || `<div class="dim">${escape(t(anchorMoves(b.travel) ? 'turret.silent' : b.raid ? 'turret.awake' : 'turret.asleep'))}</div>`;
+    const aim = !mount.wrecked && weapon?.fire === 'line' ? accuracyLine(board) : '';
     const many = together > 1 ? `<b class="title">${escape(t('turret.many', { name: t(`thing.${mount.def}`), n: together }))}</b>` : title(mount.def);
     const hand = weapon?.byHand && !mount.wrecked ? `<div class="dim">${escape(t(weapon.fire === 'flame' ? 'turret.byPlace' : 'turret.byHand'))}</div>` : '';
-    return `${many}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, heat: weapon?.heatRange ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0 }))}</p>${state}${hand}`;
+    return `${many}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, heat: weapon?.heatRange ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0 }))}</p>${state}${aim}${hand}`;
   }
   if (o) {
     const def = objectDef(cfg, o);

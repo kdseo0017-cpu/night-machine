@@ -282,7 +282,8 @@ const EN = {
 
   'turret.awake': 'Awake',
   'turret.asleep': 'Fires when a raid comes',
-  'turret.drives': 'Silent until the machine is anchored',
+  'turret.silent': 'Silent while the anchor moves',
+  'aim.drives': 'Driving: {wall}% at the wall, {ground}% on the ground',
   'turret.byHand': 'It aims by itself. In a raid, right click a monster and it aims at that one. Double click picks all of them.',
   'turret.many': '{name} ×{n}',
   'turret.byPlace': 'In a raid, right click a monster and it aims at that one; right click the ground and it holds that direction. Double click picks all of them.',
@@ -422,7 +423,6 @@ const EN = {
   'lever.on': 'All power to the turrets',
   'lever.raise': 'Raise the lever',
   'lever.about': 'Down, all power goes to the turrets and the otters put on combat gear. This stops: {things}. Up, the home takes what it needs first and the turrets fire with the rest.',
-  'lever.anchoring': 'Turrets come on once anchored',
 
   'crew.inside': 'All inside',
   'crew.post': 'All to the steps',
@@ -698,6 +698,7 @@ const EN = {
   'say.lowering': 'Lowering the anchor',
   'say.anchored': 'Anchored',
   'say.fuelEmpty': 'Out of fuel: the machine stops',
+  'say.fueled': 'Fuel is aboard: the machine can go on',
   'say.generatorStopped': 'The generator has stopped: no fuel',
   'say.generatorStarted': 'The generator runs again',
   'say.notice': 'The dark era comes in a day, and there is not enough fuel',
@@ -1248,7 +1249,8 @@ const KO: Record<TextKey, string> = {
 
   'turret.awake': '깨어 있음',
   'turret.asleep': '습격이 오면 쏩니다',
-  'turret.drives': '정박해야 쏩니다',
+  'turret.silent': '닻이 움직이는 동안 쏘지 않습니다',
+  'aim.drives': '주행 중 명중: 벽 {wall}%, 땅 {ground}%',
   'turret.byHand': '스스로 겨눕니다. 습격 때 괴이를 오른쪽 클릭하면 그 괴이를 겨눕니다. 더블 클릭하면 모두 고릅니다.',
   'turret.many': '{name} ×{n}',
   'turret.byPlace': '습격 때 괴이를 오른쪽 클릭하면 그 괴이를, 땅을 오른쪽 클릭하면 그 방향을 계속 겨눕니다. 더블 클릭하면 모두 고릅니다.',
@@ -1388,7 +1390,6 @@ const KO: Record<TextKey, string> = {
   'lever.on': '모든 전력이 포탑으로',
   'lever.raise': '레버를 올리세요',
   'lever.about': '내리면 전력이 모두 포탑으로 가고 수달은 전투 장비로 갈아입습니다. 멈추는 것: {things}. 올리면 집이 먼저 쓰고, 포탑은 남는 전력으로 쏩니다.',
-  'lever.anchoring': '정박하면 포탑이 켜집니다',
 
   'crew.inside': '모두 안으로',
   'crew.post': '모두 발판으로',
@@ -1664,6 +1665,7 @@ const KO: Record<TextKey, string> = {
   'say.lowering': '닻을 내립니다',
   'say.anchored': '정박했습니다',
   'say.fuelEmpty': '연료가 떨어져 멈춥니다',
+  'say.fueled': '연료가 들어왔습니다. 다시 출발할 수 있습니다',
   'say.generatorStopped': '연료가 떨어져 발전기가 멈췄습니다',
   'say.generatorStarted': '발전기가 다시 돕니다',
   'say.notice': '하루 뒤 암흑기입니다. 연료가 모자랍니다',

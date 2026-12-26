@@ -23,10 +23,10 @@ import { sideOf } from './raid';
 import { opens } from './research';
 import { crush, eachTooNear, fieldKey, fieldOfSquare, groundKey, leftInField, nothingKnown, standingAt, tileOfGround, type Known } from './terrain';
 import { moduleCap, outputOf, tierOf } from './tier';
-import { isBound } from './travel';
+import { anchorMoves, awaitsFuel, isBound } from './travel';
 import { FAR, canGoOut, reachOf } from './ways';
 import { checkDefence, checkDefenceStep, markDefence, type DefenceMark } from './defenceRules';
-import type { BattleState, DeckObject, Goods, Job, Place, Repair, Stride, Fire, TurretAim, Otter } from './types';
+import type { BattleState, DeckObject, Goods, Job, Place, Repair, Shell, Stride, Fire, TurretAim, Otter } from './types';
 
 /**
  * `ticked` = right after a step. After an order without a tick the crew has not looked round yet for what else is broken.
@@ -132,6 +132,10 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
   // Power and lever. The turrets together never get more than the generator gives, and a stopped one gives nothing.
   const given = outputOf({ b, cfg });
   let firing = 0;
+  if (b.loading && !b.raid) out.push('turrets reload without a raid');
+  if (ticked && b.loading && !anchorMoves(b.travel)) out.push(`turrets reload apart from aiming while the machine is ${b.travel.phase}`);
+  for (const [key, left] of Object.entries(b.loading ?? {})) if (!(left >= 1)) out.push(`turret ${key} has ${left} ticks to its shot`);
+  if (ticked && b.travel.fueled && !awaitsFuel(b.travel)) out.push('the machine has fuel to go on, and does not wait');
   for (const key of Object.keys(b.aiming)) {
     const aim = b.aiming[key] as TurretAim;
     const mount = map.mount[key];
@@ -141,14 +145,15 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
       continue;
     }
     if (!b.raid) out.push(`turret ${key} aims without a raid`);
-    if (b.travel.phase !== 'anchored') out.push(`turret ${key} aims while the machine is ${b.travel.phase}`);
+    // An order given while the game is paused is felt in the next tick.
+    if (ticked && anchorMoves(b.travel)) out.push(`turret ${key} aims while the anchor is ${b.travel.phase}`);
     if (!(aim.reload >= 1 && aim.reload <= weapon.shotSeconds * config.tickRate + 1)) out.push(`turret ${key} has ${aim.reload} ticks to its shot`);
     if (aim.onSince >= world.clock.tick) out.push(`turret ${key} is switched on in the future`);
     if (aim.onSince >= 0) firing += weapon.draw;
   }
-  // Orders by hand: only in a raid and on the anchors, for a turret that takes them, and for a monster that lives and is in its range.
+  // Orders by hand: only in a raid, for a turret that takes them, and for a monster that lives and is in its range.
   if (b.byHand) {
-    if (!b.raid || b.travel.phase !== 'anchored' || Object.keys(b.byHand).length === 0) out.push('orders by hand outside a raid, or none at all');
+    if (!b.raid || Object.keys(b.byHand).length === 0) out.push('orders by hand outside a raid, or none at all');
     for (const [key, id] of Object.entries(b.byHand)) {
       const mount = map.mount[key];
       const weapon = mount && !mount.wrecked ? cfg.weapons[mount.def] : undefined;
@@ -163,7 +168,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
   }
   // And at places: only for flame turrets, on the ground outside, and never beside an order at a monster.
   if (b.byPlace) {
-    if (!b.raid || b.travel.phase !== 'anchored' || Object.keys(b.byPlace).length === 0) out.push('turrets pointed at places outside a raid, or none at all');
+    if (!b.raid || Object.keys(b.byPlace).length === 0) out.push('turrets pointed at places outside a raid, or none at all');
     for (const [key, place] of Object.entries(b.byPlace)) {
       const mount = map.mount[key];
       const weapon = mount && !mount.wrecked ? cfg.weapons[mount.def] : undefined;
@@ -595,10 +600,9 @@ function checkTravel(world: World, config: GameConfig): string[] {
   const { step, way } = b.travel;
   if (phase === 'anchored' && step.done !== 0) out.push('the machine stands on its anchors and is still on its way');
   // It keeps a way while it stands only to go on when somebody has brought fuel.
-  if (way && !isBound(b.travel, true) && (b.leverDown || (!way.on && way.made >= Math.max(Math.abs(way.dx), Math.abs(way.dy))))) out.push('the machine stands and still has a way');
+  if (way && !isBound(b.travel, true) && !way.on && way.made >= Math.max(Math.abs(way.dx), Math.abs(way.dy))) out.push('the machine stands and still has a way');
   if (Math.abs(step.dx) > 1 || Math.abs(step.dy) > 1 || (step.dx === 0 && step.dy === 0) || !(step.done >= 0)) out.push(`a step of ${step.dx}, ${step.dy} with ${step.done} done`);
   if (!way && (phase === 'moving' || phase === 'folding' || b.travel.leaving)) out.push(`the machine is ${phase} and has nowhere to go`);
-  if (b.leverDown && (phase === 'moving' || phase === 'folding')) out.push('the lever is down and the machine drives');
   if (b.travel.leaving && phase !== 'anchored') out.push(`everybody is called in while the machine is ${phase}`);
   // The store never falls below nothing, and the generator stops in the tick in which the last of it is burnt.
   const { fire, running, choice } = b.fuel;
@@ -642,8 +646,9 @@ function checkTravel(world: World, config: GameConfig): string[] {
 }
 
 /**
- * What a tick did with the power, from its events: only a turret that is on fires, and none is freshly switched on
- * while one with a target nearer the walls stays off although its power was there when its turn came.
+ * What a tick did with the power, from its events: only a turret that is on fires, and never while the anchor folds or is
+ * lowered, when the otters alone go on [director 2026-12-26]; and none is freshly switched on while one with a target nearer
+ * the walls stays off although its power was there when its turn came.
  */
 export function checkPower(events: readonly GameEvent[], world: World, config: GameConfig): string[] {
   const b = world.state.battle;
@@ -654,6 +659,7 @@ export function checkPower(events: readonly GameEvent[], world: World, config: G
   const draw = (tile: TileIndex): number => weapons[mount[String(tile)]?.def ?? '']?.draw ?? 0;
   for (const e of events) {
     const shooter = (e.type === 'shot' && e.weapon !== otter.weapon) || e.type === 'flame' ? e.shooter : e.type === 'shell.fired' ? e.tile : -1;
+    if (shooter >= 0 && anchorMoves(b.travel)) out.push(`turret ${shooter} fired while the anchor is ${b.travel.phase}`);
     if (shooter >= 0 && !b.fuel.running) out.push(`turret ${shooter} fired beside a stopped generator`);
     if (shooter >= 0 && (b.aiming[String(shooter)]?.onSince ?? 0) < 0) out.push(`turret ${shooter} fired without power`);
     // With the lever up they have what the home leaves over, which may have changed since.
@@ -843,6 +849,10 @@ export interface BattleMark {
   mountWrecks: string[];
   buildings: string;
   aiming: Record<string, TurretAim>;
+  loading: Record<string, number>;
+  shells: Shell[];
+  /** Where the machine is. */
+  place: { x: number; y: number };
   /** Fuel in the generator and pieces dug, both of which only change on certain ticks. */
   phase: BattleState['travel']['phase'];
   records: number;
@@ -972,6 +982,9 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     mounts: mountsOf(mount),
     closed: b.joined.map((m) => m.closed),
     aiming: Object.fromEntries(Object.entries(b.aiming).map(([k, v]) => [k, { ...v }])),
+    loading: { ...b.loading },
+    shells: b.shells.map((s) => ({ ...s })),
+    place: { x: b.travel.x, y: b.travel.y },
     records: b.records.length,
     loads: tileLoads(b, config.battle),
     planned: b.jobs.map((j) => j.tile),
@@ -1028,8 +1041,8 @@ function homeFloor(without: readonly TileIndex[], ground: boolean, world: World,
 
 /**
  * What a tick did to the monsters. Some of every hit gets through, so nothing is hurt less than that and nothing more than
- * by all that was fired; fire heats and never hurts at once; nothing gets hotter without a flame, which burns only while
- * the machine stands on its anchors, never farther than it reaches, never longer than its time in one go, and never in its rest.
+ * by all that was fired; fire heats and never hurts at once; nothing gets hotter without a flame, which never burns while
+ * the anchor folds or is lowered, never farther than it reaches, never longer than its time in one go, and never in its rest.
  */
 export function checkHeat(before: BattleMark, events: readonly GameEvent[], world: World, config: GameConfig): string[] {
   const b = world.state.battle;
@@ -1040,7 +1053,7 @@ export function checkHeat(before: BattleMark, events: readonly GameEvent[], worl
   for (const e of flames) {
     const weapon = weapons[e.weapon];
     const mount = world.state.map.mount[String(e.shooter)];
-    if (b.travel.phase !== 'anchored' || weapon?.fire !== 'flame' || mount?.def !== e.weapon || mount.wrecked) out.push(`a flame from tile ${e.shooter} that cannot burn`);
+    if (anchorMoves(b.travel) || weapon?.fire !== 'flame' || mount?.def !== e.weapon || mount.wrecked) out.push(`a flame from tile ${e.shooter} that cannot burn`);
     // By itself it looks for nobody beyond its range; pointed at a place it may heat further, and the place may be anywhere.
     else if (b.raid && b.byPlace?.[String(e.shooter)] !== e.y * world.state.map.width + e.x && (e.x - e.fromX) ** 2 + (e.y - e.fromY) ** 2 > weapon.range ** 2) out.push(`the flame on tile ${e.shooter} aims too far`);
     if (!weapon) continue;
@@ -1163,9 +1176,21 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
     const is = b.aiming[key];
     if (is && was.onSince >= 0 && tick - was.onSince < hold && is.onSince < 0 && is.reload === was.reload) out.push(`turret ${key} lost its power after ${tick - was.onSince} ticks`);
   }
+  // A shell in the air stays with the hull, or with the ground, which passes by what is driven.
+  const [east, south] = [b.travel.x - before.place.x, b.travel.y - before.place.y];
+  const flying = before.shells.filter((s) => s.land > tick);
+  for (const [i, s] of flying.entries()) {
+    const now = b.shells[i];
+    const [x, y] = s.ground ? [s.x - east, s.y - south] : [s.x, s.y];
+    if (b.raid && !(now && now.land === s.land && now.ground === s.ground && now.x === x && now.y === y)) out.push(`a shell for ${x},${y} is ${now ? `on its way to ${now.x},${now.y}` : 'gone'}`);
+  }
+  for (const [key, left] of Object.entries(b.loading ?? {})) {
+    const full = Math.round((weapons[world.state.map.mount[key]?.def ?? '']?.shotSeconds ?? 0) * config.tickRate);
+    if (left < (before.loading[key] ?? before.aiming[key]?.reload ?? full) - 1) out.push(`turret ${key} reloads faster than time passes`);
+  }
   for (const key of Object.keys(b.aiming)) {
     const full = Math.round((weapons[world.state.map.mount[key]?.def ?? '']?.shotSeconds ?? 0) * config.tickRate);
-    if (!before.aiming[key] && (b.aiming[key] as TurretAim).reload < full) out.push(`turret ${key} had no target and is half ready to fire`);
+    if (!before.aiming[key] && (b.aiming[key] as TurretAim).reload < (before.loading[key] ?? full)) out.push(`turret ${key} had no target and is half ready to fire`);
   }
   if (before.records < b.records.length && era.on) {
     const hour = time.hourSeconds * config.tickRate;

@@ -10,7 +10,7 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `3306320`. Its saves do not open (save version 39 instead of 38: the generator can stop, and there is one clock).
+Compared with the last one, `3306320`. Its saves do not open (save version 40 instead of 38: the generator can stop, there is one clock, and shells may stay with the ground).
 
 - **Power is written in kW,** a tenth of the old numbers: the generator gives 50, later 90.
 - **The generator always burns fuel:** 2 an hour, 3 after its upgrade, whatever is used. The engine burns its own on top while driving and takes no power any more.
@@ -19,6 +19,20 @@ Compared with the last one, `3306320`. Its saves do not open (save version 39 in
 - **Turrets draw nothing while they wait,** and they fire with the lever up too, with what the home leaves over. The lever gives them everything and arms the otters.
 - **The clock runs on in a fight.** Hunger, crops, cold racks and the way to the dark do not wait.
 - **No raid starts in the last 6 hours before the dark.**
+- **Fighting on the move.** Turrets fire while the machine drives, with the lever up or down, and departing is free in a raid. While the anchor folds or is lowered, 5 s each, all turrets are silent and reload; the otters go on shooting.
+- **Shooting from the running machine hits less often:** turrets and otters have 0.9 of their chance at monsters that hold on to the machine or are inside, half of it at those on the ground. A mortar shell lands where it was aimed on the machine; when most of the monsters in its blast stand on the ground it stays with the ground. Flame turrets are as at the anchor. The card of a turret or an armed otter says so while the machine drives.
+- **Orders by hand** at a monster or a direction hold while the machine drives off, drives and anchors.
+- **A machine that ran dry in a raid** says once when there is fuel again and waits for the player's order. After the raid, and in the dark, it goes on by itself.
+- **The otters' gun shoots a little slower:** once in 0.625 s instead of 0.5 s. An otter with skill 6 is as good as a basic turret.
+- **Raids are a little smaller to go with it,** the lab's numbers, on trial:
+
+| Monsters in a raid, in brackets those with a shell | day 2 | day 6 | day 11 | day 15 | day 19 | day 24 | day 28 |
+|---|---|---|---|---|---|---|---|
+| The base stays as it is, 13th file | 14 | 21 (3) | 33 (4) | 41 (5) | 47 (6) | 53 (7) | 58 (7) |
+| now | 13 | 19 (3) | 29 (4) | 35 (5) | 42 (5) | 47 (6) | 52 (6) |
+| The base grows, 13th file | 14 | 21 (3) | 33 (4) | 45 (6) | 58 (7) | 71 (9) | 80 (10) |
+| now | 13 | 19 (3) | 29 (4) | 42 (5) | 52 (7) | 66 (8) | 74 (9) |
+
 - **One line of notice** when the fuel lasts for less than a day.
 - The fuel in the window of the tank is a step brighter and more amber by day.
 

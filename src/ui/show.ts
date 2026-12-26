@@ -156,6 +156,8 @@ export interface FlyingShell {
   y: number;
   start: number;
   land: number;
+  /** It stays with the ground, which passes while the machine drives. */
+  ground: boolean;
   /** Its whistle has begun. */
   falls: boolean;
 }
@@ -500,7 +502,9 @@ export class Show {
         }
         case 'shell.fired': {
           const from = middle(e.tile);
-          const to = { x: e.x + 0.5, y: e.y + 0.5 };
+          // The ground lies in the picture where it has passed to so far, between whole tiles.
+          const off = e.ground ? { x: b.travel.x - this.ground.x, y: b.travel.y - this.ground.y } : { x: 0, y: 0 };
+          const to = { x: e.x + 0.5 + off.x, y: e.y + 0.5 + off.y };
           const m = this.mountView(e.tile);
           m.angle = Math.atan2(to.y - from.y, to.x - from.x);
           m.turning = 0;
@@ -508,13 +512,16 @@ export class Show {
           m.fired = 0;
           m.shots++;
           m.aim = to;
-          this.shells.push({ x0: from.x, y0: from.y, x: to.x, y: to.y, start: e.tick, land: e.land, falls: false });
+          this.shells.push({ x0: from.x, y0: from.y, x: to.x, y: to.y, start: e.tick, land: e.land, ground: e.ground, falls: false });
           this.cues?.shellFired(from, to);
           this.play('mortar', from);
           break;
         }
         case 'shell.landed': {
-          const at = { x: e.x + 0.5, y: e.y + 0.5 };
+          // One that belongs to the ground comes down where it was seen to fly, among the monsters there.
+          const far = (s: FlyingShell): number => Math.hypot(s.x - e.x - 0.5, s.y - e.y - 0.5);
+          const [own] = this.shells.filter((s) => s.ground && s.land <= e.tick && far(s) < 1.5).sort((p, q) => far(p) - far(q));
+          const at = own ? { x: own.x, y: own.y } : { x: e.x + 0.5, y: e.y + 0.5 };
           this.shells = this.shells.filter((s) => s.land > e.tick);
           this.cues?.shellLanded(at);
           this.play('blast', at);
@@ -640,6 +647,9 @@ export class Show {
           if (e.phase === 'moving' || e.phase === 'folding') this.play(e.phase === 'moving' ? 'power' : 'leverUp');
           else this.play(e.phase === 'anchored' ? 'leverDown' : 'leverUp');
           if (e.phase === 'anchored') this.cues?.anchored([d.box.x - 0.8, d.box.x + d.box.w + 0.8].flatMap((x) => [d.box.y - 0.8, d.box.y + d.box.h + 0.8].map((y) => ({ x, y }))));
+          break;
+        case 'travel.fueled':
+          this.say('say.fueled');
           break;
         case 'fuel.empty':
           this.play('refuse');
@@ -800,6 +810,10 @@ export class Show {
     const { tick } = session.world.clock;
     this.shells = this.shells.filter((s) => s.land > tick);
     for (const s of this.shells) {
+      if (s.ground) {
+        s.x -= this.passed.x;
+        s.y -= this.passed.y;
+      }
       if (s.falls || tick < s.start + (s.land - s.start) * 0.45) continue;
       s.falls = true;
       this.play('fall', s, 1, (s.land - tick) / config.tickRate / Math.max(1, session.speed));

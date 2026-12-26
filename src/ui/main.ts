@@ -471,11 +471,11 @@ const pullLever = (): void => {
   if (!b.raid && !b.leverDown) return refuse('leverLocked');
   session.send({ type: 'lever.set', down: !b.leverDown });
 };
-/** The button at the generator: off or to anchor. In the dark it is off at once, else the player points at a place. */
+/** The button at the generator: off or to anchor. In the dark, and on the way it kept when the fuel ran out in a raid, it is off at once, else the player points at a place. */
 const drive = (): void => {
   const { travel } = session.board().b;
   if (isBound(travel, true) || callsOff(session)) session.send({ type: 'travel.set', moving: false });
-  else if (fleesNow(session)) session.send({ type: 'travel.set', moving: true });
+  else if (fleesNow(session) || travel.fueled) session.send({ type: 'travel.set', moving: true });
   else controls.take({ kind: 'drive' });
 };
 const togglePause = (): void => {
@@ -672,7 +672,7 @@ addEventListener('keydown', (e) => {
     case 'KeyM':
       // In the dark every second counts: it is off at once, as with the button. A key never calls the way off.
       if (session.playback) break;
-      if (fleesNow(session) && !isBound(session.board().b.travel, true)) session.send({ type: 'travel.set', moving: true });
+      if ((fleesNow(session) || session.board().b.travel.fueled) && !isBound(session.board().b.travel, true)) session.send({ type: 'travel.set', moving: true });
       else controls.take({ kind: 'drive' });
       break;
     case 'KeyC':

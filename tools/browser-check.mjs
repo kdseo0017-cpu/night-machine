@@ -1926,8 +1926,11 @@ expect(crowd > 20 && (look || blind || (own < 8 && (large || frames.fps >= 55)))
 await clear('a chase');
 await wordsWhole('a chase');
 await atGenerator('#lever');
-await until('the turrets wake', (x) => x.state.battle.travel.phase === 'anchored', 40);
-expect((await battle()).leverDown, 'pulling the lever on the move anchors first');
+await until('the lever goes down', (x) => x.state.battle.leverDown, 10);
+expect((await battle()).travel.phase === 'moving', 'pulling the lever on the move changes nothing about the way');
+await atGenerator('#drive');
+await until('the machine stands', (x) => x.state.battle.travel.phase === 'anchored', 40);
+expect((await battle()).leverDown, 'the machine anchors with the lever down');
 }
 
 /** Is the line about leaving there? */

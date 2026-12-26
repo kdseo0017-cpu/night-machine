@@ -329,7 +329,7 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
 
    **[as old]**
 4. Armour: once gear has armour values, the weight of ribs is multiplied by 25 ÷ (25 + body armour), that of sight and concussion by 25 ÷ (25 + helmet). Until then the weights stand as they are. **[as old]**
-5. The points for sight are taken off the hit chance first; the factor 0.5 for shooting from the moving machine comes after that (0.8 → 0.65 → 0.325). The injury never changes how far or what an otter sees.
+5. The points for sight are taken off the hit chance first; the factor for shooting from the moving machine comes after that: 0.5 at monsters on the ground (0.8 → 0.65 → 0.325), 0.9 at those that come along with it (`raids-screen.md`, 1.5.8). The injury never changes how far or what an otter sees.
    *Changed from the old game: the moving machine did not exist there; and sight must not depend on injuries, or the shared sight of the turrets would change with them.*
 6. The sixth injury, a deep burn, is left out: no attack burns otters.
    *Changed from the old game: it came only from fire.*

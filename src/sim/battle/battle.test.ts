@@ -196,7 +196,7 @@ describe('monsters at the walls', () => {
     const striker = t.b.monsters.find((m) => m.id === place.striker)!;
     striker.hp = 1e-3;
     // A shell on the striker kills it; the pusher behind survives with its huge health.
-    t.b.shells.push({ weapon: 'mortar', land: t.world.clock.tick, x: striker.x, y: striker.y });
+    t.b.shells.push({ weapon: 'mortar', land: t.world.clock.tick, x: striker.x, y: striker.y, ground: false });
     t.step();
     const next = eventsOf(t.run(t.seconds(SHARD.strikeSeconds) + 1), 'wall.struck').filter((e) => e.from === place.tile);
     expect(next[0]!.tick).toBe(due);
@@ -478,7 +478,7 @@ describe('turrets and power', () => {
       const [direct, beside, bare] = stageRaid(t, [[4, 14], [5, 15], [3, 14]], 1e6, 'shelled');
       bare!.def = 'shard';
       for (const m of [direct!, beside!, bare!]) m.wake = 1e9;
-      t.b.shells.push({ weapon: 'mortar', land: t.world.clock.tick, x: direct!.x, y: direct!.y });
+      t.b.shells.push({ weapon: 'mortar', land: t.world.clock.tick, x: direct!.x, y: direct!.y, ground: false });
       t.step();
       const { shell } = B.monsters.shelled!;
       const lost = [direct!, beside!, bare!].map((m) => 1e6 - m.hp);
@@ -522,7 +522,7 @@ describe('turrets and power', () => {
     const t = bench();
     t.step({ type: 'debug.raid', count: 0 });
     const o = t.b.otters[0]!;
-    t.b.shells.push({ weapon: 'mortar', land: t.world.clock.tick, x: o.x, y: o.y });
+    t.b.shells.push({ weapon: 'mortar', land: t.world.clock.tick, x: o.x, y: o.y, ground: false });
     t.step();
     expect(o.hp).toBe(B.otter.hp);
     expect(t.b.damage).toEqual({});

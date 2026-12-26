@@ -392,6 +392,11 @@ export interface BattleConfig {
     speed: number;
     foldSeconds: number;
     lowerSeconds: number;
+    /**
+     * What is left of the chance to hit of whatever fires straight, turrets and otters alike: at the anchor; while the machine
+     * drives, at a monster that comes along with it (at the wall or inside); while it drives, at one on the ground.
+     */
+    accuracy: { anchored: number; held: number; ground: number };
   };
   /** The steps of walls and doors; their records in `structures` are worked out from it. */
   walls: WallsConfig;
@@ -508,8 +513,6 @@ export interface BattleConfig {
     hp: number;
     speed: number;
     weapon: string;
-    /** Share of its shots that still hit monsters outside that do not move along with the running machine. */
-    movingHitShare: number;
     /** Ticks between two looks around for work. */
     thinkTicks: number;
     /** Game hours at a drill before an otter looks for other work again. */
@@ -617,7 +620,7 @@ export const beginning: StartDef = {
   fuel: 300, // [director]
   targets: {},
   research: [],
-  signal: 40, // [lab, for testing], with `raids.signal`
+  signal: 42, // [lab, for testing], with `raids.signal`
   firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
 
@@ -794,7 +797,7 @@ export const battleNumbers: BattleConfig = {
   },
   research: projects,
   fuel: { item: 'shale', capacity: 300, perHour: 10, perModule: 5 /* for each one beyond those of the start [director] */, refillBelow: 0.5, urgentHours: 5, noticeHours: 24 /* [director 2026-12-26, for testing] */ }, // [approved, for testing]
-  travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */ },
+  travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */, accuracy: { anchored: 1, held: 0.9, ground: 0.5 } /* the three steps [director 2026-12-26], the numbers [ops, for testing] */ },
   walls,
   shock,
   structures: {
@@ -809,8 +812,8 @@ export const battleNumbers: BattleConfig = {
     turret: { fire: 'line', byHand: true /* [ops, for testing] */, shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 10 },
     // [director 2026-12-20]
     mortar: { fire: 'arc', byHand: true /* [ops, for testing] */, shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, splinters: 20 /* [director 2026-12-25] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 20 },
-    // A basic turret in the hand [director 2026-12-26]: its rate, reach and hits [ops, for testing]; skills.test.ts holds the two together. How well it is aimed is the skill's.
-    otterGun: { fire: 'line', byHand: false, shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
+    // The bullet and reach of a basic turret at four fifths of its rate [director 2026-12-26, for testing]; skills.test.ts holds the two together. How well it is aimed is the skill's: an otter at level 6 is worth a basic turret.
+    otterGun: { fire: 'line', byHand: false, shotSeconds: 0.625, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
     // Range and power [director 2026-12-25, for testing]; how far it heats [director 2026-12-26: 9 or 10; ops, for testing: from the middle of a side of 18 tiles 10 covers all of it]; heat and cone the best of those measured [Claude, for testing]: with `heat.cooling` a shell on a body of size 2 is soft after a second. Burning and resting [director 2026-12-25, for testing].
     flame: { fire: 'flame', byHand: true /* [director 2026-12-25] */, shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, heatRange: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 5 },
   },
@@ -1009,7 +1012,7 @@ export const battleNumbers: BattleConfig = {
     quietHours: 12, // [approved, for testing]
     quietBeforeHours: 6, // [director 2026-12-26]
     // The director chose the numbers of monsters 2026-12-25 and, with otters that shoot like a basic turret, a few more 2026-12-26; how many more [lab, for testing]: as hard as before that. growth.test.ts holds them.
-    signal: { outputPer: 2.5, perModule: 3, perOtter: 5, pace: 0.55, fades: 0.04, perMonster: 5 },
+    signal: { outputPer: 2.5, perModule: 3, perOtter: 3.5, pace: 0.55, fades: 0.04, perMonster: 5 },
     adjust: { stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 }, // [approved, for testing]
     chance: 0.15, // [approved, for testing]
     idleSeconds: 6, // [approved, for testing]
@@ -1028,7 +1031,6 @@ export const battleNumbers: BattleConfig = {
     hp: 100,
     speed: 3, // [director]
     weapon: 'otterGun',
-    movingHitShare: 0.5, // [director]
     thinkTicks: 10, // no rule, only how often an idle otter looks around
     stintHours: 2, // [Claude, for testing]
     swapSeconds: 4, // [director]

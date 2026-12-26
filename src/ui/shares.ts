@@ -11,6 +11,7 @@ import { firingNow, type Outlook } from '../sim/battle/outlook';
 import { turretDraw } from '../sim/battle/power';
 import { hangsAt } from '../sim/battle/rig';
 import { outputOf } from '../sim/battle/tier';
+import { anchorMoves } from '../sim/battle/travel';
 import type { DeckObject } from '../sim/battle/types';
 import type { Building } from '../sim/map/types';
 
@@ -136,7 +137,7 @@ export function homeShares(board: Board): Shares {
 }
 
 /** Is it fought, so that the bar of the turrets shows what happens and not what could? */
-export const isFought = ({ b }: Board): boolean => b.raid !== null && b.travel.phase === 'anchored';
+export const isFought = ({ b }: Board): boolean => b.raid !== null && !anchorMoves(b.travel);
 
 type Mounts = Readonly<Record<string, Building>>;
 

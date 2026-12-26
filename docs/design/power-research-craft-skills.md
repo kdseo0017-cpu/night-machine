@@ -311,7 +311,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 6. `[old]` Needed for the next level, 0→1 to 11→12: 680, 1768, 3536, 5984, 8840, 10880, 12920, 14960, 18360, 22440, 31280, 46240. Surplus carries over, and one gain may bring several levels.
 7. `[old]` At the highest level of a talent experience is kept only up to what the last step had cost: 10,880, 18,360 or 46,240.
 8. `[old]` Skills never fade.
-9. `[tuned]` **Shooting:** 16 × the gun's normal time between shots in seconds, for each shot fired, hit or miss: 8 for the otter gun, which fires twice a second since 2026-12-26 (16 and once a second before), so a second of shooting teaches as much as it did. Mood and injuries do not change it. The launcher gives nothing.
+9. `[tuned]` **Shooting:** 16 × the gun's normal time between shots in seconds, for each shot fired, hit or miss: 10 for the otter gun, which fires once in 0.625 s since 2026-12-26 (16 and once a second before), so a second of shooting teaches as much as it did. Mood and injuries do not change it. The launcher gives nothing.
    *Changed from the old game: same amount per real second. It hangs on the shot and not on game hours, because raids are short. It cannot be farmed, since a raid has a fixed number of monsters. At about 23 shots a raid that is about 370 a raid and 4,400 in 30 days, before talent; the old game gave about 3,600.*
 10. `[old]` **Medicine,** in one sum when done: stopping one's own bleeding 300, somebody else's 400, carrying somebody to a bed 150, feeding 100. Carrying and feeding count from build 3, bleeding from build 4.
 

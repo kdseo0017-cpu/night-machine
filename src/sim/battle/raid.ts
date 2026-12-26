@@ -19,7 +19,7 @@ import { remember, shareMood, wake } from './needs';
 import { interrupt, outfitFor } from './otters';
 import { isOutside } from './outside';
 import { tierOf } from './tier';
-import { anchorNow, orderProblem, setGoal, setTravel, steer } from './travel';
+import { orderProblem, setGoal, setTravel, steer } from './travel';
 import type { BattleState, Monster, RaidRecord, RaidState } from './types';
 
 const OK: CommandResult = { ok: true };
@@ -241,7 +241,7 @@ function releasePosts(g: Battle): void {
   for (const o of g.b.otters) if (o.order === at(g, o)) o.order = -1;
 }
 
-/** Pulls the lever. Down only while a raid is on, anchoring first if need be; up at any time (docs/DECISIONS.md, "Lever"). */
+/** Pulls the lever. Down only while a raid is on, up at any time (docs/DECISIONS.md, "Lever"). Whether the machine drives makes no difference. */
 export function setLever(g: Battle, down: boolean): CommandResult {
   const { b } = g;
   if (b.leverDown === down) return no('unchanged');
@@ -249,7 +249,6 @@ export function setLever(g: Battle, down: boolean): CommandResult {
   b.leverDown = down;
   const r = record(g);
   if (down && r && r.leverTick < 0) r.leverTick = g.tick;
-  if (down) anchorNow(g);
   if (!down) releasePosts(g);
   for (const o of b.otters) {
     if (!down && !o.armed) o.sentAt = NOBODY;
@@ -263,13 +262,13 @@ export function setLever(g: Battle, down: boolean): CommandResult {
 
 /**
  * The player departs or anchors. With the lever still down after a raid, departing raises it in the same press; during a
- * raid it does not (docs/design/raids-screen.md, 1.5.4).
+ * raid it stays where it is (docs/design/raids-screen.md, 1.5.4).
  */
 export function orderTravel(g: Battle, order: Parameters<typeof orderProblem>[1]): CommandResult {
   const reason = orderProblem(g, order);
   if (reason) return { ok: false, reason };
   // An order that is refused leaves the lever where it is.
-  if (g.b.leverDown && !('moving' in order && !order.moving)) setLever(g, false);
+  if (g.b.leverDown && !g.b.raid && !('moving' in order && !order.moving)) setLever(g, false);
   return 'x' in order ? setGoal(g, order.x, order.y) : 'dx' in order ? steer(g, order.dx, order.dy) : setTravel(g, order.moving);
 }
 
@@ -321,6 +320,7 @@ export function endRaid(g: Battle, killed: boolean): void {
   b.places = [];
   b.shells = [];
   b.aiming = {};
+  delete b.loading;
   forgetOrders(b);
   b.stance = 'post';
   releasePosts(g);

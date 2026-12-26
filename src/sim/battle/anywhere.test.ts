@@ -9,7 +9,7 @@ import { change, lay, total } from './goods';
 import { markedTiles } from './outside';
 import { groundBefore, onField } from './rig';
 import { crush, eachStanding, fieldsOnMap, groundKey, inField, standingAt, tileOfGround } from './terrain';
-import { DRIVING, BARE, HOUSE, bench, eventsOf, give, objectOf, rolling, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
+import { DRIVING, BARE, HOUSE, bench, disarm, eventsOf, give, objectOf, rolling, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
 import { fuelPlan } from './era';
 import { awaitsFuel, goalOf, goalProblem, isBound, lengthOf, onGround } from './travel';
 
@@ -74,7 +74,7 @@ describe('a goal', () => {
     expect(t.reason({ type: 'travel.go', x: 6, y: -8 })).toBe('unchanged');
   });
 
-  it('while the anchors come down it sets out again at once, and a goal is refused as long as the lever is down', () => {
+  it('while the anchors come down it sets out again at once, and in a raid with the lever down as well', () => {
     const t = bench(1, { ...LIGHT, start: FULL });
     t.step({ type: 'travel.go', x: 3, y: 0 });
     t.until(() => t.b.travel.phase === 'lowering', HOUR);
@@ -85,11 +85,9 @@ describe('a goal', () => {
     expect(place(t)).toEqual([3, 4]);
     t.step({ type: 'debug.raid', count: 1 });
     t.step({ type: 'lever.set', down: true });
-    expect(t.reason({ type: 'travel.go', x: 0, y: 0 })).toBe('leverDown');
-    // Nothing holds an anchored machine in a raid but the lever [director 2026-12-19].
-    t.step({ type: 'lever.set', down: false });
+    // Nothing holds an anchored machine in a raid, not even the lever [director 2026-12-26]; and it stays where it is.
     t.step({ type: 'travel.go', x: 0, y: 0 });
-    expect(t.b.travel.way).not.toBe(null);
+    expect([t.b.travel.way !== null, t.b.leverDown]).toEqual([true, true]);
   });
 
   it('beyond the fuel aboard is refused in the light, and in the dark it is as good as any', () => {
@@ -136,14 +134,14 @@ describe('a goal', () => {
     expect([t.b.leverDown, isBound(t.b.travel, true)]).toEqual([false, true]);
   });
 
-  it('is red in advance when the machine cannot set out at all', () => {
+  it('is red in advance when the machine cannot set out at all, which the lever has no say in', () => {
     const t = bench(1, { ...BARE, ...LIGHT, start: { ...FULL, fuel: 0, goods: {} } });
     const sky = (): Sky => skyAt(t.config, calendarTick(t.b, t.world.clock));
     expect(goalProblem(board(t), sky(), 5, 5)).toBe('noFuel');
     const down = bench(1, { ...BARE, ...LIGHT, start: FULL });
     down.step({ type: 'debug.raid', count: 1 });
     down.step({ type: 'lever.set', down: true });
-    expect(goalProblem(board(down), skyAt(down.config, calendarTick(down.b, down.world.clock)), 5, 5)).toBe('leverDown');
+    expect(goalProblem(board(down), skyAt(down.config, calendarTick(down.b, down.world.clock)), 5, 5)).toBe(null);
   });
 
   it('is forgotten with a stop, but its direction is not: the next departure without a goal goes on along it', () => {
@@ -234,13 +232,13 @@ describe('a goal', () => {
     expect([t.b.travel.phase, t.b.travel.y]).toEqual(['moving', 0]);
   });
 
-  it('that waits for fuel can be called off, by the lever too', () => {
-    for (const order of [{ type: 'travel.set', moving: false }, { type: 'lever.set', down: true }] as const) {
-      const t = dry();
-      if (order.type === 'lever.set') t.step({ type: 'debug.raid', count: 1 });
-      t.step(order);
-      expect(t.b.travel.way).toBe(null);
-    }
+  it('that waits for fuel can be called off; the lever does not do it', () => {
+    const t = dry();
+    t.step({ type: 'debug.raid', count: 1 });
+    t.step({ type: 'lever.set', down: true });
+    expect(t.b.travel.way).not.toBe(null);
+    t.step({ type: 'travel.set', moving: false });
+    expect(t.b.travel.way).toBe(null);
   });
 
   it('on the machine itself means to stop there; in the dark it changes nothing', () => {
@@ -470,6 +468,8 @@ describe('monsters', () => {
   it('before the bow are pushed along and not crushed: they have lost nothing and strike as soon as they can', () => {
     for (const [dx, dy] of EIGHT) {
       const t = bench(1, { ...BARE, ...LIGHT, start: FULL });
+      // Else its turrets hurt them on the way.
+      disarm(t);
       const [m] = stageRaid(t, [[4 + 9 * dx, 4 + 9 * dy]], 1e6);
       m!.wake = 1e9;
       t.step({ type: 'travel.steer', dx, dy });
