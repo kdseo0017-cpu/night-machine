@@ -183,10 +183,10 @@ export class Great {
       cloud.hide();
       return false;
     }
-    cloud.breath = this.breath * (calm ? 0.5 : 1) * (this.heavy ? 0.4 : 1); // so broad a bank must not go to and fro: it would flash
+    cloud.breath = this.breath * (this.heavy ? (calm ? 0 : 0.4) : calm ? 0.5 : 1); // so broad a bank must not go to and fro: it would flash
     // Under a light that comes from a tower only the foot burns, and that is the heavier: broader, and growing as long as it stands.
     const foot = this.heavy ? 0.78 + 0.34 * smooth(on / 0.5) + 0.33 * smooth((on - 0.5) / 4.2) : 0;
-    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), (R / STRIKE.radius) * (foot ? FOOT.wide : 1), STRIKE.fire * (1 - (foot ? 0.1 : 0.48) * smooth((on - 0.8) / 2.6)) * (calm ? 0.45 : 1), STRIKE.inner * (on < COURSE.sweep ? 1 : Math.exp(-(on - COURSE.sweep) * 9)), (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * steady(on) * (1 + 0.8 * Math.exp(-on * 2.4)) * (calm ? 1.3 * gentle(on) : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), foot);
+    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), (R / STRIKE.radius) * (foot ? FOOT.wide : 1), STRIKE.fire * (1 - (foot ? 0.1 : 0.48) * smooth((on - 0.8) / 2.6)) * (calm ? 0.45 : 1), STRIKE.inner * (on < COURSE.sweep ? 1 : Math.exp(-(on - COURSE.sweep) * 9)), (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * steady(on) * (1 + 0.8 * Math.exp(-on * 2.4)) * (calm ? (foot ? 0.85 : 1.3) * gentle(on) : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), foot);
     const { deck } = this, beside = Math.abs(x - deck.x - deck.w / 2) - deck.w / 2, below = y - deck.y - deck.h;
     cloud.room = below > 0 && beside < 1.5 * R ? Math.max(3, below - 1.5) : 1e3;
     this.power = on >= 0 && on < last ? 1 : 0;
