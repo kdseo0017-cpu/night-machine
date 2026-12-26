@@ -93,16 +93,18 @@ export interface EmptyChip {
   id: string;
   text: string;
   tile: number;
-  /** The product its machine is opened at. */
+  /** The product its machine is opened at, or the window that a click opens instead. */
   item?: string;
+  window?: 'table';
 }
 
 /**
  * The notices about them: turrets have nothing to fire, and none is aboard. What nobody has ordered has one of its own that
- * says so, for each kind of ammunition; a click on it leads to where that is made, once there is such a place. All the rest is one notice, and in a raid,
- * when it is too late for an order, everything is.
+ * says so, for each kind of ammunition; a click on it leads to where that is made, once there is such a place. All the
+ * rest is one notice, and in a raid, when it is too late for an order, everything is. `unmade` = what is on order while nobody goes to make it: a click on
+ * that notice leads to the table of who does what.
  */
-export function emptyChips(board: Board): EmptyChip[] {
+export function emptyChips(board: Board, unmade: readonly string[] = []): EmptyChip[] {
   const { b, map } = board;
   const all = empties(board).filter((x) => x.silent === 'none');
   const said = (list: readonly Empty[], key: string, values: Record<string, string> = {}): string => {
@@ -119,12 +121,14 @@ export function emptyChips(board: Board): EmptyChip[] {
     const key = stands ? item : def;
     matters.set(key, [...(matters.get(key) ?? []), item]);
   }
-  const own = [...matters].map(([key, items]) => {
+  const own: EmptyChip[] = [...matters].map(([key, items]) => {
     const list = all.filter((x) => items.includes(x.item));
     const { def, stands } = makerOf(board, items[0] as string);
     return { id: `ammo.${key}`, text: said(list, stands ? 'chip.ammoOrder' : 'chip.ammoBuild', { place: t(`thing.${def}`) }), tile: stands?.tile ?? (list[0] as Empty).tile, ...(stands ? { item: key } : {}) };
   });
-  const rest = all.filter((x) => !forgotten.includes(x.item));
+  const idle = b.raid ? [] : unmade.filter((item) => !forgotten.includes(item));
+  if (idle[0] !== undefined) own.push({ id: 'ammo.unmade', text: t('chip.ammoUnmade', { items: idle.map(nameOf).join(', ') }), tile: makerOf(board, idle[0]).stands?.tile ?? -1, window: 'table' });
+  const rest = all.filter((x) => !forgotten.includes(x.item) && !idle.includes(x.item));
   const [first] = rest;
   if (!first) return own;
   const maker = b.raid ? undefined : makerOf(board, first.item).stands;

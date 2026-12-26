@@ -370,6 +370,7 @@ export class Hud {
     // Every second counts then: nothing may lie over the generator's card.
     if (chip.urgent) this.actions.window('');
     this.controls.reset();
+    if (chip.window) return this.actions.window(chip.window);
     if (chip.otter !== undefined) this.controls.selected = chip.otter;
     else if (chip.tile !== undefined) {
       this.controls.inspected = chip.tile;

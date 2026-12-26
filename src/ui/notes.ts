@@ -2,7 +2,7 @@
 import type { Column } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { FOUR, footprint, objectDef } from '../sim/battle/derive';
-import { beyond, deviceStatus, engineRuns, heartOf, homeLine, homePower, lackOf, tanksOf } from '../sim/battle/devices';
+import { beyond, crewOf, deviceStatus, engineRuns, heartOf, homeLine, homePower, lackOf, tanksOf, type DeviceStatus } from '../sim/battle/devices';
 import { fuelFallsShort } from '../sim/battle/era';
 import { fuelLow, readGenerator } from '../sim/battle/generator';
 import { asksNothing, foodDays, foodGap, stockOf } from '../sim/battle/food';
@@ -11,6 +11,7 @@ import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement'
 import { digStop, homeSpot, inDigReach, isOutside, markedTiles, wayBack } from '../sim/battle/outside';
 import { projectNow } from '../sim/battle/research';
 import { hangsAt } from '../sim/battle/rig';
+import { turnsOf } from '../sim/battle/turns';
 import { canGoOut, isProvision, offDeck } from '../sim/battle/ways';
 import type { DeckObject, Otter } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
@@ -36,6 +37,8 @@ export interface Chip {
   product?: string;
   /** The product that a machine's card is opened at. */
   item?: string;
+  /** The window that a click opens. */
+  window?: 'table';
   /** What it explains under the mouse. */
   ask?: string;
   /** A place that is no tile of the base, in tiles. */
@@ -53,6 +56,10 @@ const RANK: Record<Colour, number> = { red: 0, yellow: 1, green: 2 };
 const NEARLY_EMPTY = { on: 5, off: 6 };
 /** Working hours a machine for heavy work stands without room before a word about it. */
 const STUCK_HOURS = 1;
+/** Working hours for which nobody has been at a bench that empty turrets wait for, before a word about it [ops 2026-12-26, for testing]. */
+const UNMADE_HOURS = 6;
+/** What a bench says of itself when nothing but an otter is lacking. */
+const UNMANNED: ReadonlySet<DeviceStatus> = new Set(['noOtter', 'nobody', 'busy']);
 /** While the lever is down in a raid only these stand (docs/design/raids-screen.md, 1.8.7). */
 const IN_BATTLE = /^(light|raid|stopped|ammo|down\..*|bleeds\..*|rack\..*|wall|turret)$/;
 const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
@@ -97,6 +104,7 @@ export class Notes {
     this.fewToDrive = false;
     this.lacking = false;
     this.stuck.clear();
+    this.unmade.clear();
     this.digs = null;
     this.looked = -1e9;
     this.unsaved = false;
@@ -207,6 +215,30 @@ export class Notes {
     return heavy.filter((o) => now - (this.stuck.get(o.id) ?? now) >= STUCK_HOURS * session.hourTicks);
   }
 
+  /** For how many ticks of the working day nobody has been at a bench for what empty turrets wait for, and when that was counted last. */
+  private unmade = new Map<string, { waited: number; seen: number }>();
+
+  /** The ammunition that empty turrets have been waiting for in vain, for want of an otter at the bench and of nothing else. */
+  private nobodyMakes(session: Session, board: Board): string[] {
+    const { b, cfg } = board;
+    const now = session.world.clock.tick;
+    const { hour } = session.sky;
+    const { urgent } = turnsOf(board);
+    const idle = (item: string): boolean => {
+      const benches = b.objects.filter((o) => objectDef(cfg, o).device?.makes.includes(item));
+      return !benches.some((o) => crewOf(board, o)) && benches.some((o) => UNMANNED.has(deviceStatus(board, o)));
+    };
+    const waits = Object.keys(urgent).filter((item) => (urgent[item] ?? 0) > 0 && idle(item));
+    for (const item of this.unmade.keys()) if (!waits.includes(item)) this.unmade.delete(item);
+    return waits.filter((item) => {
+      const { waited, seen } = this.unmade.get(item) ?? { waited: 0, seen: now };
+      // At night they sleep, and the evening is free.
+      const sum = waited + (hour >= cfg.time.workFrom && hour < cfg.time.workTo ? now - seen : 0);
+      this.unmade.set(item, { waited: sum, seen: now });
+      return sum >= UNMADE_HOURS * session.hourTicks;
+    });
+  }
+
   /**
    * Why what is marked outside has not been dug for an hour of the working day although otters may go out: no room on the
    * deck for one more load, or no way there (docs/design/work-goods-building.md, 5.13).
@@ -244,7 +276,7 @@ export class Notes {
       // The lever is at the generator. One that has stopped leaves nothing over; its own line tells that.
       add('raid', 'red', b.leverDown || !b.fuel.running ? text : `${text}\n${t('chip.unarmed')}`, { tile: heart, urgent: !b.leverDown, ...(b.leverDown ? { ask: 'raid' } : {}) });
     }
-    for (const { id, text, ...at } of emptyChips(board)) add(id, b.raid ? 'red' : 'yellow', text, at);
+    for (const { id, text, ...at } of emptyChips(board, this.nobodyMakes(session, board))) add(id, b.raid ? 'red' : 'yellow', text, at);
     for (const o of b.otters) if (o.down) add(`down.${o.id}`, 'red', t(o.bleeding > 0 ? 'chip.downBleeds' : 'chip.down', { name: t(o.name) }), { otter: o.id });
     for (const o of b.otters) if (!o.down && o.bleeding > 0) add(`bleeds.${o.id}`, 'red', t('chip.bleeds', { name: t(o.name) }), { otter: o.id });
 
