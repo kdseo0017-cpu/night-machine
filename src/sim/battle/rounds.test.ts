@@ -310,6 +310,27 @@ describe('making it', () => {
     expect(objectOf(t, 'workbench').progress).toBe(0);
   });
 
+  it('makes what an empty turret fires before parts and before what plans wait for, but only what was ordered', () => {
+    const PART = 'component';
+    const batch = RECIPES[ROUND]!.takes.steel!;
+    /** What the bench makes first when there is steel for one thing only, and how much of it the plan has got by then. */
+    const first = (rounds: GameCommand[], store: number): [string | undefined, number] => {
+      const t = work({ steel: Math.max(batch, RECIPES[PART]!.takes.steel!) });
+      putBuilding(t, GUN, 8, 0);
+      setAmmo(t, corner(t), store);
+      t.step(order(PART, 5), ...rounds, { type: 'build.place', def: 'gearRack', tile: t.at(2, 6), turned: false });
+      const [made] = eventsOf(t.run(t.seconds(4 * HOUR)), 'device.made').filter((e) => [PART, ROUND].includes(e.item));
+      return [made?.item, t.b.jobs[0]?.got.steel ?? 0];
+    };
+    expect(first([order(ROUND, 100)], 0)[0]).toBe(ROUND);
+    // Laid aside, not ordered, or with something left to fire: the plan was there first and keeps its steel.
+    for (const [rounds, store] of [[[], 0], [[order(ROUND, 100), { type: 'target.pause', item: ROUND, on: true }], 0], [[order(ROUND, 100)], Math.floor(FULL * B.ammo.firstBelow) + 1]] as [GameCommand[], number][]) {
+      const [made, got] = first(rounds, store);
+      expect(made).toBeUndefined();
+      expect(got).toBeGreaterThan(0);
+    }
+  });
+
   it('does not count what lies in the turrets as stock', () => {
     const t = make();
     expect(inMagazines(t.b, ROUND)).toBe(FULL);
