@@ -268,8 +268,8 @@ const GROUND_F = /* glsl */ `
     even /= ${NOON}; slant /= ${SUN};
   }
   // loose earth: lumps of three sizes, round on top and with dark gaps between them
-  float lumps(vec2 p) { vec2 i = floor(p), f = fract(p); float d = 1.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y); float k = h2(i + o + 23.0); vec2 v = o + 0.2 + 0.6 * vec2(h2(i + o), h2(i + o + 41.0)) - f; d = min(d, dot(v, v) / (0.12 + 0.5 * k * k)); } return sqrt(max(1.0 - d, 0.0)); }
-  float clods(vec2 p) { p += (vec2(n2(p * 7.0), n2(p * 7.0 + 7.0)) - 0.5) * 0.09; return lumps(p * 3.1) * 0.42 * smoothstep(0.35, 0.6, n2(p * 1.3 + 50.0)) + lumps(p * 6.7 + 3.0) * 0.36 + lumps(p * 14.0 + 9.0) * 0.16 + n2(p * 24.0) * 0.12; }
+  float lumps(vec2 p) { vec2 i = floor(p), f = fract(p); float top = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y); float k = h2(i + o + 23.0); vec2 v = o + vec2(h2(i + o), h2(i + o + 41.0)) - f; top = max(top, k * (1.0 - dot(v, v) / (0.06 + 0.8 * k * k))); } return sqrt(top); }
+  float clods(vec2 p) { p += (vec2(n2(p * 5.0), n2(p * 5.0 + 7.0)) - 0.5) * 0.16; vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * p, r = mat2(0.28, 0.96, -0.96, 0.28) * p; return max(lumps(q * 2.9) * 0.62 * smoothstep(0.5, 0.7, n2(p * 1.5 + 50.0)), max(lumps(r * 5.6 + 3.0) * 0.5, lumps(q * 10.0 + 9.0) * 0.36)) + n2(p * 1.7 + 20.0) * 0.22 + n2(r * 21.0) * 0.14; }
   varying vec3 vRay; flat varying vec3 vFwd; flat varying vec3 vUp; flat varying vec3 vStep;
   void main() {
     vec2 uv = gl_FragCoord.xy / uScreen, tx = 1.0 / uScreen; float d0 = deep(uv);
@@ -334,7 +334,7 @@ const GROUND_F = /* glsl */ `
         // loose earth: a bowl full of clods
         vec2 e = vec2(0.022, 0.0); float h0 = clods(W); vec2 t = vec2(3.0 / float(textureSize(tM, 0).x), 0.0);
         vec2 bowl = vec2(textureLod(tM, mu + t.xy, 0.0).a - textureLod(tM, mu - t.xy, 0.0).a, textureLod(tM, mu + t.yx, 0.0).a - textureLod(tM, mu - t.yx, 0.0).a) / (2.0 * t.x * uBox.z);
-        n = normalize(vec3(bowl.x * 1.1 - (clods(W + e.xy) - h0) * 4.0, 1.0, bowl.y * 1.1 - (clods(W + e.yx) - h0) * 4.0));
+        n = normalize(vec3(bowl.x * 1.9 - (clods(W + e.xy) - h0) * 3.4, 1.0, bowl.y * 1.9 - (clods(W + e.yx) - h0) * 3.4));
       } else if (m.r > 0.0) {
         vec2 t = vec2(1.0 / float(textureSize(tM, 0).x), 0.0);
         n = normalize(vec3(textureLod(tM, mu - t.xy, 0.0).r - textureLod(tM, mu + t.xy, 0.0).r, 0.12 / uBox.z, textureLod(tM, mu - t.yx, 0.0).r - textureLod(tM, mu + t.yx, 0.0).r));
@@ -359,7 +359,7 @@ const GROUND_F = /* glsl */ `
     if (dug > 0.0 && beside > -0.02) {
       // The hole: dark earth thrown about, darkest at the bottom and under the edge of the crust that stands toward the sun.
       float h0 = clods(W), low = 1.0 - smoothstep(0.06, 0.2, high), crust = textureLod(tM, mu + uSunDir.xz * 0.16 / uBox.z, 0.0).r, shade = 1.0 - 0.75 * smoothstep(0.004, 0.02, crust) * smoothstep(0.05, 0.4, uSunCol.g);
-      vec3 earth = mix(vec3(0.014, 0.01, 0.008), vec3(0.1, 0.066, 0.042), smoothstep(0.08, 0.75, h0)) * (1.0 - 0.55 * smoothstep(1.6, 1.95, m.a));
+      vec3 earth = mix(vec3(0.014, 0.01, 0.008), vec3(0.082, 0.054, 0.035), smoothstep(0.12, 0.85, h0)) * (1.0 - 0.55 * smoothstep(1.6, 1.95, m.a));
       earth *= even * 0.45 + slant * 1.1 * shade + L.rgb / (1.0 + L.r) * 0.45;
       c = mix(c, earth, dug * low); cover = max(cover, dug * low * 0.96);
     }
