@@ -171,7 +171,7 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
   // an angle of its own, the claws loose. Either way blows no longer move it.
   const p = dying ? 0 : s.pressed ?? 0, l = dying ? 0 : s.lifted ?? 0, spread = 0.55 * p;
   if (p > 0) { up -= p * (0.13 + 0.04 * hash2(seed, 81)); roll += p * (0.12 * h(0, seed, 82) - 0.8 * roll); lean += p * (0.1 * h(0, seed, 83) - 0.8 * lean); }
-  if (l > 0) { roll += l * (0.95 * h(0, seed, 82) - 0.6 * roll); lean += l * (0.85 * h(0, seed, 83) - 0.6 * lean); twist += l * 0.7 * h(0, seed, 85); }
+  if (l > 0) { const way = hash2(seed, 82) * 6.283, tip = 0.45 + 0.65 * hash2(seed, 83); roll += l * (tip * Math.cos(way) - roll); lean += l * (tip * Math.sin(way) - lean); twist += l * 2.6 * h(0, seed, 85); grow *= 1 + l * (0.12 + 0.1 * hash2(seed, 89)); fwd += l * 0.16 * h(0, seed, 90); side += l * 0.16 * h(0, seed, 91); }
   const ca = Math.cos(f), sa = Math.sin(f);
   q.i = s.i; q.x = s.x + ca * fwd - sa * side; q.z = s.z + sa * fwd + ca * side; q.y = (s.y || 0) + up; q.yaw = -f - twist; q.roll = 0; q.pitch = 0; q.scale = grow;
   const r = o.put(kind, q);

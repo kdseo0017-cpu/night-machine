@@ -14,7 +14,7 @@ function clod(seed) {
   });
   return m;
 }
-export function build({ cap = 24 } = {}) {
+export function build({ cap = 40 } = {}) {
   return new RigSet('clods', Object.fromEntries(Array.from({ length: KINDS }, (_, i) => [i, new Rig(`clods${i}`, clod(i * 13 + 5), { cap, glows: 1, tints: 1 })])));
 }
 export function pose(o, s) {

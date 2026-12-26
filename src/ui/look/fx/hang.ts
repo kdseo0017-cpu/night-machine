@@ -14,8 +14,8 @@ import { buildModel } from '../stamp';
 import { EDGE_GLSL } from './press';
 import { OVER } from './ribbon';
 
-const KIND = { shade: 0, ribbon: 1, streak: 2, air: 3 };
-const ROOM = 420;
+const KIND = { shade: 0, ribbon: 1, streak: 2, air: 3, blaze: 4, thread: 5 };
+const ROOM = 620;
 
 const VERT = /* glsl */ `
   attribute vec4 iA; // its middle; its length
@@ -50,13 +50,25 @@ const FRAG = /* glsl */ `
       float u = vP.x * 0.5 + 0.5, bow = 0.62 * sin(u * 2.6 + seed) * (1.0 - 0.7 * u) + 0.16 * sin(u * 9.0 + seed * 3.0), wide = 0.42 * pow(u, 0.7) * smoothstep(1.0, 0.88, u) * (0.5 + nz(vec2(u * 7.0, seed)));
       float body = smoothstep(wide + 0.04, 0.0, abs(vP.y - bow)) * smoothstep(0.0, 0.35, u);
       a = body * smoothstep(0.12, 0.5, nz(vec2(u * vSize.x * 3.0, vP.y * 7.0 + seed))) * vC.a; c = vC.rgb * a;
+    } else if (kind > 4.5) {
+      // a discharge: one hair that runs in jerks from end to end, with a stub where it could not decide
+      float u = vP.x * 0.5 + 0.5, s = u * vSize.x, y = vP.y * vSize.y * 0.5, tied = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u); vec2 way = vec2(0.0);
+      for (int i = 0; i < 3; i++) { float n = s * (i == 0 ? 3.1 : i == 1 ? 7.7 : 17.0), at = floor(n), k = i == 0 ? 0.34 : i == 1 ? 0.13 : 0.05, a0 = h1(vec2(at, seed)), a1 = h1(vec2(at + 1.0, seed)); way += vec2(mix(a0, a1, n - at) - 0.5, (a1 - a0) * (i == 0 ? 3.1 : i == 1 ? 7.7 : 17.0)) * k; }
+      float off = abs(y - way.x * tied) / sqrt(1.0 + way.y * way.y * tied), thin = smoothstep(0.022, 0.006, off);
+      c = (vec3(0.86, 0.8, 1.0) * thin + vec3(0.36, 0.24, 0.95) * 0.16 * exp(-off * 22.0)) * vC.a * smoothstep(1.0, 0.8, abs(vP.y)) * smoothstep(0.0, 0.03, u) * smoothstep(1.0, 0.97, u); a = thin * 0.6;
+    } else if (kind > 3.5) {
+      // the light of the slam: white under the blow, torn into tongues, violet where it ends
+      vec2 p = vP * vSize.x * 0.5; float w = atan(p.y, p.x), r = length(p) / vC.y, age = vC.z; vec2 d = vec2(cos(w), sin(w));
+      float lobe = nz(d * 1.5 + seed), tongue = 0.42 + 0.95 * lobe + 0.35 * (nz(d * 4.5 - seed) - 0.5), x = r / (tongue * (0.85 + 0.3 * age)) + 0.55 * (nz(p * 1.7 + seed) - 0.5) + 0.3 * (nz(p * 5.0 - seed) - 0.5), grit = 0.55 + 0.75 * nz(p * 3.1 + seed) * (0.6 + 0.8 * nz(p * 9.0));
+      float core = smoothstep(1.0, 0.1, x), skirt = smoothstep(1.2, 0.85, x) * smoothstep(0.55, 0.95, x);
+      c = (mix(vec3(0.62, 0.56, 0.95), vec3(1.0, 0.97, 1.0), core) * pow(core, 1.5) * grit * 1.15 + vec3(0.3, 0.2, 0.75) * 0.3 * skirt * grit) * vC.a;
     } else {
-      // the air of the field by night: pale and still, in torn wisps; it is gone before the edge, or it would be a drawn circle
+      // the light of the field by night: it comes from below, through torn seams, and leaves it black between them; gone before the edge
       vec2 p = vP * vSize.x * 0.5; float far = length(p) / vC.y / edge(atan(p.y, p.x) + vB.x, vC.x);
       if (far > 1.1) discard;
       float big = nz(p * 0.8 + seed), fine = nz(p * 2.3 + seed + big * 2.0), grit = nz(p * 7.0 + seed);
-      float wisp = smoothstep(0.15, 0.95, 0.5 * big + 0.5 * fine) * (0.85 + 0.3 * grit), there = smoothstep(1.04, 0.62, far + 0.3 * (fine - 0.5) + 0.1 * (grit - 0.5));
-      c = mix(vec3(0.120, 0.098, 0.150), vec3(0.190, 0.176, 0.270), wisp) * there * (0.12 + 0.88 * wisp * wisp) * mix(1.0, 0.45, smoothstep(0.35, 0.95, far)) * vC.a;
+      float seam = 1.0 - abs(2.0 * nz(p * 1.15 + seed * 1.3 + 0.5 * vec2(fine, big)) - 1.0), wisp = (0.75 * smoothstep(0.62, 0.98, seam) + 0.3 * smoothstep(0.5, 0.85, big)) * (0.6 + 0.8 * grit), there = smoothstep(1.04, 0.62, far + 0.3 * (fine - 0.5) + 0.1 * (grit - 0.5));
+      c = mix(vec3(0.120, 0.098, 0.150), vec3(0.190, 0.176, 0.270), wisp) * there * (0.03 + 1.35 * wisp) * mix(1.0, 0.45, smoothstep(0.35, 0.95, far)) * vC.a;
     }
     if (a + c.r < 0.006) discard;
     gl_FragColor = vec4(c, a);
@@ -109,6 +121,14 @@ export class Hang {
   }
   air(x: number, h: number, z: number, radius: number, turn: number, rim: number, seed: number, k: number): void {
     if (k > 0.01) this.quads.put(x, h, z, radius * 2.3, turn, radius * 2.3, seed, KIND.air, rim, radius, 0, k);
+  }
+  /** A discharge from (x, z) to (tx, tz). */
+  thread(x: number, h: number, z: number, tx: number, tz: number, seed: number, k: number): void {
+    this.quads.put((x + tx) / 2, h, (z + tz) / 2, Math.hypot(tx - x, tz - z), Math.atan2(tz - z, tx - x), 0.9, seed, KIND.thread, 0, 0, 0, k);
+  }
+  /** The light of the slam on the ground; `age` = 0-1. */
+  blaze(x: number, h: number, z: number, radius: number, rim: number, seed: number, k: number, age: number): void {
+    this.quads.put(x, h, z, radius * 3.2, 0, radius * 3.2, seed, KIND.blaze, rim, radius, age, k);
   }
   end(): void {
     this.stones.end();

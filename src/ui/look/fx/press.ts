@@ -13,14 +13,14 @@ import { CLOUD_FRAME } from '../gl/post';
 import { Sprites } from '../gl/sprites';
 
 /** Seconds the beam holds the place before anything happens; half its width where it begins, how it widens; seconds in which all is drawn in; in which the shock runs out; in which the bend collapses. [Claude, for testing; the times of the blow and the end are the order of 2026-12-26] */
-export const PRESS = { flight: 0.15, mouth: 0.4, spread: 0.62, draw: 0.12, shock: 0.26, falls: 0.15 };
+export const PRESS = { flight: 0.15, mouth: 0.4, spread: 0.62, draw: 0.16, shock: 0.26, falls: 0.15 };
 const KIND = { tremble: 0, draw: 1, shock: 2, field: 3 };
 /** How far the field goes that way, as a share of its radius: no two sides alike. Who is caught asks the same. */
 export const edgeAt = (angle: number, seed: number): number => 0.97 + 0.055 * Math.sin(angle * 2 + seed) + 0.05 * Math.sin(angle * 3 - seed * 1.7) + 0.035 * Math.sin(angle * 7 + seed * 2.3) + 0.02 * Math.sin(angle * 13 - seed * 3.1);
 export const EDGE_GLSL = /* glsl */ `
   float edge(float a, float s) { return 0.97 + 0.055 * sin(a * 2.0 + s) + 0.05 * sin(a * 3.0 - s * 1.7) + 0.035 * sin(a * 7.0 + s * 2.3) + 0.02 * sin(a * 13.0 - s * 3.1); }`;
 /** Tiles by which it moves what lies behind it: at the edge of the lens, unevenly in its middle, in the shock, in drawing in. How wide the strong edge is. [Claude, for testing; the width is the order of 2026-12-26] */
-const SHIFT = { edge: 0.85, slow: 0.09, shock: 0.55, draw: 0.8, wide: 0.35 };
+const SHIFT = { edge: 0.85, slow: 0.09, shock: 0.95, draw: 0.8, wide: 0.35 };
 
 const VERT = /* glsl */ `
   uniform float uGround;
@@ -79,8 +79,8 @@ const FRAG = (lean: boolean): string => /* glsl */ `
       // one front that runs out: it lifts what it passes, pale before it and dark behind
       float a = atan(vP.y, vP.x), own = nz(vec2(cos(a), sin(a)) * 1.9 + seed), at = r - vC.x * (0.88 + 0.24 * own), wide = (0.34 + 0.25 * own) * min(1.0, 0.2 + vB.x * 0.13);
       float front = smoothstep(wide, 0.0, at) * smoothstep(-wide * 2.4, 0.0, at) * smoothstep(0.35, 0.8, r / max(vC.x, 0.1));
-      dense = front * out1 * (0.45 + 0.8 * own) * smoothstep(1.13, 0.95, r / vB.x); free = 1.0;
-      push = way * ${SHIFT.shock.toFixed(2)}; split = 0.03;
+      dense = front * out1 * smoothstep(0.3, 0.6, own) * (0.45 + 0.8 * own) * smoothstep(1.13, 0.95, r / vB.x); free = 1.0;
+      push = way * ${SHIFT.shock.toFixed(2)}; split = 0.012;
       shade = (at > 0.0 ? 0.5 : -0.5) * smoothstep(0.0, 0.12, abs(at)) * (0.6 + 0.6 * dot(way, sky));
       glow = vec3(0.42, 0.34, 0.9) * vC.w * smoothstep(0.45, 0.75, own);
     } else {
@@ -88,17 +88,18 @@ const FRAG = (lean: boolean): string => /* glsl */ `
       float a = atan(vP.y, vP.x), e = vB.x * vC.x * edge(a + vWay, seed), x = e - r;
       if (x <= 0.0) discard;
       float own = nz(vec2(cos(a), sin(a)) * 2.3 + seed * 1.3), fine = nz(vec2(cos(a), sin(a)) * 9.0 + seed), wide = ${SHIFT.wide.toFixed(2)} * (0.75 + 0.6 * own);
-      float rim = smoothstep(wide, 0.0, x), much = rim * rim * (0.6 + 0.6 * own);
-      dense = smoothstep(0.0, 0.035, x) * out1;
+      // it is broken open: along half of its way round nothing tells where it ends
+      float here1 = smoothstep(0.4, 0.6, nz(vec2(cos(a), sin(a)) * 1.7 + seed * 2.9) + 0.35 * (fine - 0.5)), rim = smoothstep(wide, 0.0, x) * here1, much = rim * rim * (0.6 + 0.6 * own);
+      dense = mix(smoothstep(0.0, 1.1, x + 0.35 * (fine - 0.5)), smoothstep(0.0, 0.035, x), here1) * out1;
       // read from farther in the nearer it is to the edge, as in a drop of water; in the middle a little larger than it is, and uneven
       push = way * (${SHIFT.edge.toFixed(2)} * much + 0.045 * r) + slope(vP * 0.95 + seed) * ${SHIFT.slow.toFixed(2)} * smoothstep(0.0, 1.0, x);
       split = 0.05 * rim;
       float turned = dot(way, sky);
-      shade = rim * (0.6 * turned * (0.5 + own) - 0.08) + 0.5 * smoothstep(0.12, 0.02, x) * max(turned, 0.0) * fine + 0.16 * dot(slope(vP * 0.7 - seed), sky) * smoothstep(0.0, 0.7, x) - 0.06;
-      pale = mix(0.5, 0.2, uDay);
-      // a cold violet runs along some pieces of the edge and leaves the others dark
-      float runs = smoothstep(0.52, 0.72, nz(vec2(a * 1.9 + seed, vC.w * 0.35))) * smoothstep(0.3, 0.6, fine);
-      glow = vec3(0.46, 0.33, 1.0) * runs * smoothstep(0.02, 0.07, x) * smoothstep(0.24, 0.07, x) * mix(0.55, 0.16, uDay)${lean ? ' * 0.0' : ''};
+      shade = rim * (0.6 * turned * (0.5 + own) - 0.08) + 0.5 * smoothstep(0.12, 0.02, x) * max(turned, 0.0) * fine + 0.16 * dot(slope(vP * 0.7 - seed), sky) * smoothstep(0.0, 0.7, x);
+      pale = mix(0.5, 0.2, uDay) * smoothstep(0.0, 0.9, x);
+      // a cold violet catches in a few short folds of it, not along its outline
+      float runs = smoothstep(0.6, 0.78, nz(vec2(a * 3.1 + seed, r * 2.2 + vC.w * 0.35))) * here1;
+      glow = vec3(0.46, 0.33, 1.0) * runs * smoothstep(0.03, 0.14, x) * smoothstep(0.42, 0.14, x) * mix(0.2, 0.13, uDay)${lean ? ' * 0.0' : ''};
     }
     float k = vC.z * dense;
     if (k < 0.012) discard;
