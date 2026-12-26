@@ -4,6 +4,7 @@
  *
  *   hot        what glows stays above what does not, and of two that glow the hotter one is seen
  *   newer      a newer mark covers an older one softly, but only where that one has gone cold; where it is dug out, almost wholly
+ *   buried     what lay under something that burnt is old when it comes out again; what lay in the core of a great heat is gone
  *   the place  the ragged edges belong to the place on the ground, not to the mark: the same tongue joins two marks
  *
  * The map lies on the ground, not on the picture: it repeats every SPAN tiles, and what the machine drives over comes in
@@ -37,8 +38,8 @@ export interface Blow {
   covers?: number;
   /** 0-1: how much of what was molten there flies to the rim; the rest is gone. */
   throws?: number;
-  /** It only pushes the ground down: nothing older is covered, nothing is torn open; what is molten there sinks, and what lands later runs in. */
-  presses?: boolean;
+  /** 0-1 of `wide`: nothing that lay within it is left; beyond it older marks stay, half molten. */
+  core?: number;
   seed: number;
 }
 
@@ -52,17 +53,21 @@ export const SOIL_PARS = /* glsl */ `
   const float SOIL_TILE = ${(1 / SPAN).toFixed(6)};
   float nmGives(vec2 p, float born, float hot) {
     vec2 uv = (p + uSoilAt.xy) * SOIL_TILE;
-    vec4 s = textureLod(uSoil, uv, 0.0); float heat = textureLod(uSoilHeat, uv, 0.0).r, gives = smoothstep(0.1, 0.35, heat - hot);
+    vec4 s = textureLod(uSoil, uv, 0.0); vec2 warm = textureLod(uSoilHeat, uv, 0.0).rg;
+    // what glowed there is gone where a later blow has dug it out
+    float heat = warm.r * (s.a > 0.004 ? 1.0 - smoothstep(0.2, 0.6, s.r / s.a - warm.g) * smoothstep(0.25, 0.6, s.g) : 1.0), gives = smoothstep(0.1, 0.35, heat - hot);
     if (s.a > 0.004) {
-      float t = s.r / s.a, newer = smoothstep(0.35, 0.8, t - born) * smoothstep(0.0, 0.3, uSoilAt.z - t) * min(s.a, 1.0);
+      float t = s.r / s.a, newer = smoothstep(0.35, 0.8, t - born) * smoothstep(0.0, 0.3, uSoilAt.z - t) * smoothstep(0.08, 0.7, s.g); // by its depth: that falls off softly, the time does not
       gives = max(gives, newer * mix(1.0 - smoothstep(0.08, 0.5, hot), 1.0, 0.85 * smoothstep(0.3, 0.7, s.g)));
     }
     return gives;
-  }`;
+  }
+  /** For marks that never glow again: x = how old it has become under others, y = how much of it was burnt away. */
+  vec2 nmBuried(vec2 p) { float b = textureLod(uSoil, (p + uSoilAt.xy) * SOIL_TILE, 0.0).b; return vec2(clamp(b, 0.0, 1.0), smoothstep(0.0, -1.5, b)); }`;
 
 const VERT = /* glsl */ `
   attribute vec4 iFrom; // both ends, in tiles of the ground
-  attribute vec4 iWhat; // how wide; how thickly it covers, or how hot; how deep; seed
+  attribute vec4 iWhat; // how wide; how thickly it covers, or how hot; how deep, below 0 = it only burns what lies there; its core, or when it was made
   varying vec2 vG; flat varying vec4 vFrom; flat varying vec4 vWhat;
   void main() {
     vFrom = iFrom; vWhat = iWhat;
@@ -73,17 +78,25 @@ const VERT = /* glsl */ `
 const AWAY = /* glsl */ `
   varying vec2 vG; flat varying vec4 vFrom; flat varying vec4 vWhat;
   float away() { vec2 ab = vFrom.zw - vFrom.xy, v = vG - vFrom.xy; return length(v - ab * clamp(dot(v, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0)) / vWhat.x; }`;
-/** Time times cover, depth times cover, nothing, cover: what comes later lies over what was there. */
+/** Time times cover, depth times cover, how old it made what lies there (1 = old, far below 0 = gone), cover: what comes later lies over what was there. */
 const STRUCK = /* glsl */ `
   uniform float uNow; ${AWAY} ${SOIL_NOISE}
   void main() {
-    float r = away() + (soN(vG * 0.9) * 0.6 + soN(vG * 2.6) * 0.4 - 0.5) * 0.4, c = smoothstep(1.02, 0.5, r) * vWhat.y;
-    if (c < 0.004) discard;
-    gl_FragColor = vec4(uNow * c, vWhat.z * smoothstep(0.85, 0.45, r) * c, 0.0, c);
+    float r = away() + (soN(vG * 0.9) * 0.6 + soN(vG * 2.6) * 0.4 - 0.5) * 0.4, dig = vWhat.w > 0.0 ? 0.0 : 0.24 * clamp(vWhat.z, 0.0, 1.0), c = smoothstep(1.02 - dig, 0.5 - 0.5 * dig, r) * vWhat.y; // a crater wipes only what its own black hides
+    if (c < 0.0005) discard;
+    if (vWhat.z < 0.0) { gl_FragColor = vec4(0.0, 0.0, c, 0.0); return; }
+    float core = vWhat.w > 0.0 ? smoothstep(vWhat.w + 0.12, vWhat.w - 0.08, r + (soN(vG * 1.7 + 40.0) - 0.5) * 0.4) : 0.0;
+    gl_FragColor = vec4(uNow * c, max(vWhat.z, 0.0) * smoothstep(0.85, 0.45, r) * c, vWhat.w > 0.0 ? mix(1.0, -8.0, core) * c : 0.0, c);
   }`;
 const GLOWS = /* glsl */ `
-  ${AWAY}
-  void main() { gl_FragColor = vec4(vWhat.y * smoothstep(1.25, 0.8, away())); }`;
+  ${AWAY} ${SOIL_NOISE}
+  void main() {
+    float r = away(), k = smoothstep(1.25, 0.8, r);
+    // torn: whole only in its core, outward ever fewer patches
+    if (vWhat.z > 0.0) k = smoothstep(-0.08, 0.1, (soN(vG * 0.55 + 5.0) * 0.45 + soN(vG * 1.5) * 0.3 + soN(vG * 4.3) * 0.25) * 1.15 - mix(0.0, 0.72, smoothstep(0.3, 1.0, r)) - smoothstep(0.95, 1.3, r));
+    if (vWhat.y * k < 0.02) discard;
+    gl_FragColor = vec4(vWhat.y * k, vWhat.w, 0.0, 0.0);
+  }`;
 const BACK = /* glsl */ `
   uniform sampler2D tM; varying vec2 vUv;
   void main() { vec4 m = texture2D(tM, vUv); gl_FragColor = vec4(max(m.r - ${EPOCH.toFixed(1)} * m.a, 0.0), m.gba); }`;
@@ -147,16 +160,20 @@ export class Soil {
   /** Something struck the ground there, just now. */
   struck(blow: Blow): void {
     this.recent.push({ ...blow, age: 0 });
-    if (!blow.presses) this.put(this.blows, blow.x, blow.y, blow.to?.x ?? blow.x, blow.to?.y ?? blow.y, blow.wide, blow.covers ?? 1, blow.deep, blow.seed);
+    this.put(this.blows, blow.x, blow.y, blow.to?.x ?? blow.x, blow.to?.y ?? blow.y, blow.wide, blow.covers ?? 1, blow.core ? 0.2 * blow.deep : Math.max(blow.deep, 0.6 * (blow.covers ?? 1)), blow.core ?? 0);
     for (const hears of this.heard) hears(blow);
   }
-  /** Something glows there in this picture, from a to b, so wide to either side and so hot, 0-1. */
-  glows(ax: number, ay: number, bx: number, by: number, wide: number, heat: number): void {
-    if (heat > 0.02) this.put(this.hot, ax, ay, bx, by, wide, heat, 0, 0);
+  /** Something burns on it, so wide: what lies under it is old when it comes out again. `much` adds up to 1. */
+  burns(x: number, y: number, wide: number, much: number): void {
+    this.put(this.blows, x, y, x, y, wide, much, -1, 0);
+  }
+  /** Something glows there in this picture, from a to b, so wide to either side and so hot, 0-1; `torn` = whole only in its core, in patches farther out; `age` = its seconds. */
+  glows(ax: number, ay: number, bx: number, by: number, wide: number, heat: number, age: number, torn = false): void {
+    if (heat > 0.02) this.put(this.hot, ax, ay, bx, by, wide, heat, torn ? 1 : 0, this.now - age);
   }
 
   /** The map repeats: what lies over its edge is drawn at the other one, too. */
-  private put(list: Row[], ax: number, ay: number, bx: number, by: number, wide: number, much: number, deep: number, seed: number): void {
+  private put(list: Row[], ax: number, ay: number, bx: number, by: number, wide: number, much: number, deep: number, core: number): void {
     const { x: gx, y: gy } = this.gone;
     const [x, y] = [ax + gx, ay + gy];
     const [ox, oy] = [Math.floor(x / SPAN) * SPAN, Math.floor(y / SPAN) * SPAN];
@@ -165,7 +182,7 @@ export class Soil {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       const [sx, sy] = [i * SPAN, j * SPAN];
       if (Math.max(x0, x1) + sx + reach < 0 || Math.min(x0, x1) + sx - reach > SPAN || Math.max(y0, y1) + sy + reach < 0 || Math.min(y0, y1) + sy - reach > SPAN) continue;
-      list.push([x0 + sx, y0 + sy, x1 + sx, y1 + sy, wide, much, deep, seed]);
+      list.push([x0 + sx, y0 + sy, x1 + sx, y1 + sy, wide, much, deep, core]);
     }
   }
 

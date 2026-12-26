@@ -4,9 +4,8 @@
  * usage: node tools/build.mjs forms && node tools/range/film.mjs <weapon>/<form> <out.mp4>
  *          --lead=1.5    seconds of loading before the shot     --seconds=8   length of the clip
  *          --ahead=0.5   seconds the crowd walks before the clip begins
- *          --count=1 --crowd=200 --sky=night --quality=high --calm --melee --mate    as on the page
+ *          --count=1 --crowd=200 --sky=night --quality=high --calm --melee    as on the page
  *          --at=4.5,-7   the place it is pointed at, in tiles of the base (a weapon that takes one)
- *          --smash=3     so many seconds after the clip begins every third body in the thick of the crowd breaks, by no weapon
  *          --fps=30      pictures a second
  *          --size=960x720 --view=26.7,4.5,-2   the picture; tiles across, and its middle in tiles of the base
  *          --page=dist/forms.html
@@ -53,17 +52,13 @@ await page.evaluate(async ([o, look, lead, ahead, at]) => {
   for (let i = 0; i < ahead * 30; i++) range.film(1 / 30, i < ahead * 30 - 4);
   range.wind(lead);
   range.hush();
-}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm'), melee: args.includes('--melee'), mate: args.includes('--mate') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5), +flag('ahead', 0.5), flag('at', '') ? flag('at', '').split(',').map(Number) : null]);
+}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm'), melee: args.includes('--melee') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5), +flag('ahead', 0.5), flag('at', '') ? flag('at', '').split(',').map(Number) : null]);
 
 const dir = mkdtempSync(join(tmpdir(), 'film-'));
 const silent = join(dir, 'silent.mp4');
 const pipe = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-pix_fmt', 'yuv420p', silent], { stdio: ['pipe', 'inherit', 'inherit'] });
 const start = Date.now();
 for (let i = 0; i < seconds * FPS; i++) {
-  if (i === Math.round(+flag('smash', -1) * FPS)) await page.evaluate(() => {
-    const { x, y } = range.trial().struck ?? range.trial().thick(), { deck } = range.board().b;
-    range.smash(x - deck.x, y - deck.y, 3.4, 3);
-  });
   await page.evaluate((s) => range.film(s), 1 / FPS);
   if (!pipe.stdin.write(await page.screenshot({ type: 'jpeg', quality: 95 }))) await once(pipe.stdin, 'drain');
   if ((i + 1) % FPS === 0) console.log(`${what} ${(i + 1) / FPS} s  [${((Date.now() - start) / 1000).toFixed(0)} s]`);

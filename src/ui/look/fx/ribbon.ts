@@ -25,9 +25,6 @@ export const LINE = {
 /** Tiles that a swelling line reaches past the place it strikes; half its width there. Give it a width of at least three times that. [Claude, for testing] */
 export const SWELL = { on: 0.9, half: 0.85 };
 
-/** The width at which a razor line is as thick as it was drawn. */
-export const RAZOR = 0.36;
-
 const VERT = /* glsl */ `
   attribute vec4 iA; // one end, width there
   attribute vec4 iB; // the other end, width there
@@ -100,9 +97,9 @@ const FRAG = /* glsl */ `
       float thread = n2(vec2(s * 1.3 - uTime * 31.0, w * 26.0 + seed)) * 0.6 + n2(vec2(s * 4.1 - uTime * 47.0, w * 60.0)) * 0.4;
       float border = edge * (0.72 + 0.28 * n1(s * 2.3 - uTime * 23.0 + step(0.0, w) * 40.0));
       float sheath = smoothstep(border, border * 0.55, aw) * (0.025 + 0.24 * thread * thread * thread);
-      float full = vWide / ${RAZOR.toFixed(2)}, at = aw / full, core = smoothstep(0.062, 0.04, at) * mix(5.5, 3.0, high) + exp(-at * 34.0) * mix(0.5, 0.25, high); // a thicker body of light is thicker in its white too
+      float core = smoothstep(0.062, 0.04, aw) * mix(5.5, 3.0, high) + exp(-aw * 34.0) * mix(0.5, 0.25, high);
       c = vCol.rgb * (core + sheath);
-      dark = max(smoothstep(border * 1.25, border * 0.5, aw) * 0.8, smoothstep(0.2, 0.05, at));
+      dark = max(smoothstep(border * 1.25, border * 0.5, aw) * 0.8, smoothstep(0.2, 0.05, aw));
     } else {
       float gap = (0.06 + 0.72 * sqrt(age)) * (0.75 + 0.5 * n1(s * 1.9 + seed * 13.0));
       float lip = (abs(y) - gap) / 0.13, thread = (y - (n1(s * 3.3 + seed * 7.0 + floor(uTime * 24.0) * 3.7) - 0.5) * 1.2 * gap) * vWide * 0.5 / 0.022;

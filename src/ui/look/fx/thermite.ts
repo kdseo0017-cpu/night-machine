@@ -112,6 +112,8 @@ const AFTER = { seconds: 2.5, bright: 0.16 } as const;
 const BURST = { ring: 2.6, runs: 0.12, flash: 0.1, wide: 0.8, scraps: 30, flames: 9, tears: 0.3 } as const;
 /** The lump on its way: its size, sparks and drops it loses in a second; rags of haze behind it, how bright, and seconds until they are gone. */
 const FLIES = { size: 1.05, sparks: 150, drops: 60, rags: 16, haze: 0.12, gone: 0.5 } as const;
+/** Seconds until the marks under burning iron have become old ones. */
+const BURIES = 2;
 /**
  * When they strike, in seconds after the crack: the great ones first, one after the other from the middle outward, then the
  * middle ones, then the small ones; `out` = how much later at the edge of the field; `lean` = tiles they all drift the way of
@@ -428,7 +430,7 @@ export class Thermite implements Guest {
   }
   /** Something strikes into the field: pieces of its crust fly. */
   private torn(b: Struck): void {
-    if (b.presses || b.deep < 0.3 || !b.throws || b.to) return;
+    if (b.deep < 0.3 || !b.throws || b.to) return;
     const l = this.nearest(b.x, b.y, b.wide + 0.9);
     if (l) this.crusts.fling(b.x, b.y, b.wide, b.throws * (1 - smoothstep(4, 9, l.age - l.falls)), b.seed, b.deep > 0.7 ? 2 : 1);
   }
@@ -816,6 +818,8 @@ export class Thermite implements Guest {
     const light = this.stage.quality === 'light';
     const reach = (l.bulk > 1 ? BAKE.great : l.bulk < 0.6 ? BAKE.small : BAKE.middle) * (light ? BAKE.light : 1);
     if (!l.stray) {
+      // whatever lies under it is old when the iron is gone
+      if (since < BURIES) this.stage.soil.burns(l.hits[0], l.hits[1], reach + BAKE.chars, dt / BURIES);
       if (since < BAKE.runs) this.melts.gust(l.map, l.hits[0], l.hits[1], reach + BAKE.chars, l.seed + 23, 0, 0, 0, (0.55 * dt) / BAKE.runs);
       if (since < BAKE.runs) this.melts.gust(l.map, l.on < 0 ? x : l.hits[0], l.on < 0 ? z : l.hits[1], reach * (0.55 + (0.45 * since) / BAKE.runs), l.seed + 11, 0, 0, (BAKE.heat * dt) / BAKE.runs);
       else if (k > 0.2) this.melts.gust(l.map, l.hits[0], l.hits[1], reach * 0.8, l.seed + 11, 0, 0, dt * 0.07 * k);

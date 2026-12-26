@@ -89,6 +89,8 @@ interface Gun {
   aim: number;
   charge: number;
   since: number;
+  /** How many of the six in its cassette are left. Looks only: when the last is gone, the range gives it six new ones. */
+  left: number;
   /** Seconds until it begins to load. */
   wait: number;
   /** Its next shot goes at the big one, not into the crowd beside it. */
@@ -114,7 +116,7 @@ interface Shot {
 export interface Field {
   strike(who: { id: number; angle: number; after: number; thrown: number; heat: number }[]): void;
   /** The front of pressure goes over the crowd: looks only, nobody is moved in the rules. */
-  sweep(way: Way): void;
+  sweep?(way: Way): void;
 }
 
 const _a = new THREE.Vector3();
@@ -166,8 +168,8 @@ export class RailTrial implements Guest {
   private calm = false;
   /** Where the generator's fire burns, in tiles of the base. */
   hearth: { x: number; y: number } | null = null;
-  /** What the painter takes from the lights of the rooms (Guest.dim), and this file from the searchlights: 0 = nothing. */
-  get dim(): number {
+  /** What the painter takes from the lights of the rooms and its searchlights (Guest.sag), and this file from its own: 0 = nothing. */
+  get sag(): number {
     return SAG.deep * (this.calm ? 0.5 : 1) * smoothstep(0, 1, this.sunk);
   }
 
@@ -202,14 +204,14 @@ export class RailTrial implements Guest {
   set(places: readonly Place[], deck: { x: number; y: number; size: number }): void {
     this.deck = { x: deck.x, y: deck.y, size: deck.size };
     if (!this.rig) this.stage.scene.add((this.rig = buildModel(() => buildGun(), (rig) => litRig(rig, { edge: true }))));
-    this.guns = places.map((place, i) => ({ place, x: deck.x + place.x, z: deck.y + place.y, aim: place.aim ?? place.angle, charge: 0, since: -1, wait: 0.5 + i * this.gap, big: this.first !== (i % 2 === 1) }));
+    this.guns = places.map((place, i) => ({ place, x: deck.x + place.x, z: deck.y + place.y, aim: place.aim ?? place.angle, charge: 0, since: -1, left: 6, wait: 0.5 + i * this.gap, big: this.first !== (i % 2 === 1) }));
     this.shots = [];
     this.hold = null;
     this.rise();
   }
   /** Seconds until the first one begins to load. */
   wind(seconds: number): void {
-    this.guns.forEach((g, i) => Object.assign(g, { charge: 0, since: -1, wait: seconds + i * this.gap, big: this.first !== (i % 2 === 1) }));
+    this.guns.forEach((g, i) => Object.assign(g, { charge: 0, since: -1, left: 6, wait: seconds + i * this.gap, big: this.first !== (i % 2 === 1) }));
   }
   private rise(): void {
     Object.assign(this.target, { on: !this.empty, far: HULK.from, walk: 0, hits: [-1, -1], dead: -1, back: 0 });
@@ -251,7 +253,7 @@ export class RailTrial implements Guest {
         g.since = this.hold.since;
       } else if (g.since >= 0) {
         g.since += dt;
-        if (g.since > PACE.rest) Object.assign(g, { since: -1, charge: 0 });
+        if (g.since > PACE.rest) Object.assign(g, { since: -1, charge: 0, left: g.left || 6 });
       } else if (g.wait > 0) g.wait -= dt;
       else {
         g.charge += dt / PACE.charge;
@@ -269,7 +271,7 @@ export class RailTrial implements Guest {
     this.stage.quake(this.hold ? 0 : Math.max(...this.guns.map((g) => (g.since < 0 ? 0.12 * g.charge ** 3 + 0.22 * blaze(g.charge) : 0))));
 
     this.rig.begin();
-    for (const g of this.guns) poseGun(this.rig, { x: g.x, y: WALL_H, z: g.z, yaw: -g.place.angle, turn: g.place.angle - g.aim, charge: Math.min(1, g.charge), since: g.since, dark: this.night ? 1 : 0 });
+    for (const g of this.guns) poseGun(this.rig, { x: g.x, y: WALL_H, z: g.z, yaw: -g.place.angle, turn: g.place.angle - g.aim, charge: Math.min(1, g.charge), since: g.since, left: g.left, dark: this.night ? 1 : 0 });
     this.rig.end();
     this.hulk.begin();
     if (t.on) poseHulk(this.hulk, { x: t.x, y: GROUND_Y, z: t.z, yaw: t.yaw, walk: t.walk, hits: t.hits, dead: t.dead, scale: t.dead > HULK.falls - 0.7 ? Math.max(0.01, (HULK.falls - t.dead) / 0.7) : 1 } as Parameters<typeof poseHulk>[1]);
@@ -300,7 +302,7 @@ export class RailTrial implements Guest {
   private fire(g: Gun, show: Show): void {
     const t = this.target;
     this.fired++;
-    Object.assign(g, { charge: 1, since: 0.012 });
+    Object.assign(g, { charge: 1, since: 0.012, left: g.left - 1 });
     const from = this.mouth(g, new THREE.Vector3());
     const big = g.big || !t.on;
     g.big = !g.big;
@@ -335,7 +337,7 @@ export class RailTrial implements Guest {
       die.push({ id, after: Math.max(0, along) / BOW.slug, angle: angle + (beside < 0 ? -1 : 1) * (0.55 + 0.6 * hash2(id, 5, 4)), thrown: 1.9 - 0.7 * Math.abs(beside) + 0.6 * hash2(id, 4, 4), heat: 0 });
     }
     this.field.strike(die);
-    this.field.sweep({ x: from.x, y: from.z, angle, long: far });
+    this.field.sweep?.({ x: from.x, y: from.z, angle, long: far });
   }
 
   light(rig: LightRig, calm: boolean): void {
@@ -346,14 +348,14 @@ export class RailTrial implements Guest {
     // The searchlights of the two corners hold the largest of them, and sink with all other lamps while the gun draws.
     if (this.target.on && this.night) for (const [i, y] of [0.5, 8.5].entries()) {
       const [px, pz] = this.point(i ? 0.5 : -0.5, 0.4 - i);
-      rig.cone(990001 + i, this.deck.x + 8.5, WALL_H + 0.9, this.deck.y + y, px, 0.4, pz, SEARCH, (1 - this.dim) * 1.15, 5);
+      rig.cone(990001 + i, this.deck.x + 8.5, WALL_H + 0.9, this.deck.y + y, px, 0.4, pz, SEARCH, (1 - this.sag) * 1.15, 5);
     }
     if (this.night) for (const g of this.guns) {
       // The chips behind it and the lamps on the wall before it: just enough for the upper edges of the rails.
       const c = Math.cos(g.place.angle);
       const d = Math.sin(g.place.angle);
       rig.flash(g.x + c * GUN.deck, WALL_H + 1.5, g.z + d * GUN.deck, 4.6, BLUE, 0.8);
-      rig.flash(g.x + c * 2.6 - d * 1.2, WALL_H + 2.1, g.z + d * 2.6 + c * 1.2, 4.4, LAMPS.search.color, 1.5 * (1 - this.dim));
+      rig.flash(g.x + c * 2.6 - d * 1.2, WALL_H + 2.1, g.z + d * 2.6 + c * 1.2, 4.4, LAMPS.search.color, 1.5 * (1 - this.sag));
     }
     for (const g of this.guns) {
       // What shines in the slot lies cold on the edges of the turret, on the deck and on the floor of the base beside it.

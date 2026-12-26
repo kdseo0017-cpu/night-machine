@@ -70,8 +70,6 @@ export interface Trial extends Guest {
   point?(id: number): void;
   /** The same with a place on the map, and where it goes when nobody points (null = it chooses). */
   place?(at: { x: number; y: number }): void;
-  /** The place it would choose by itself now. */
-  thick?(): { x: number; y: number } | null;
   mark?(at: { x: number; y: number } | null): void;
   numbers?(size: { seconds: number; radius: number }): void;
   /** Takes out what it has loaded, or puts it in (for the tools that film). */

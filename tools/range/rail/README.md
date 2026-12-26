@@ -4,7 +4,7 @@ Pictures only: nothing here is a rule of the game, and every number is a number 
 
 | File | What it is |
 | --- | --- |
-| `guns.js` | the body: a turning house of sloping plates with two free rails, and a low fixed deck with its charge; 2 x 3 tiles. Its steel in one table (`STEEL`); `buildGun(cap, { rounds: true })` = the trial with six rounds |
+| `guns.js` | the body: a turning house of sloping plates with two free rails, and a low fixed deck with its charge; 2 x 3 tiles. The faces that carry the current run parallel; only the upper inner edges open by a tenth toward the mouth (`OPEN`). Six slots, one empties with every shot (`left`). Its steel in one table (`STEEL`) |
 | `slot.ts` | the light that burns between the rails |
 | `shot.ts` | loading, the shot, what it does to crowd, target, ground and base |
 | `wake.ts` | the shader that lights the computed dust, vapour and torn air |
@@ -29,3 +29,7 @@ To compute them again: build `tools/range/bake/rail.cpp` (the command is in its 
 and `earth` (`torn` and `muzzle` belong to the first two rounds), and pack each with `tools/range/bake/pack.py`.
 
 Flashes: `node tools/flash-check.mjs 60 5 --rail=1` (one gun) and `--rail=2` (two guns); `--gap=0.2` = seconds between the two.
+
+Two things reach beyond the gun. At the shot the lights of the base sag once and come back: `RailTrial.dim` (numbers in
+`SAG`), which the painter takes as `Guest.dim`; the eyes of the monsters and the controls do not sag. And a gun that fires
+within a second of another adds little light of its own (`AFTER`), so that two guns stay at two great flashes a second.

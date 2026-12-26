@@ -13,7 +13,7 @@ const FLAKES: Burst = { out: [0.5, 3], up: [1.2, 4.2], size: [0.05, 0.14], life:
 /** The same in the great light: the blast takes it with it, low and far; fine and thin, so that no dark cloud beats on the white ground. */
 const TORN: Burst = { out: [6, 17], up: [0.6, 3.2], size: [0.04, 0.12], life: 1.1, hot: 0, color: [0.028, 0.027, 0.026], tone: [0.6, 1.5], from: 0.35 };
 /** What is left where a monster stood. */
-const HEAP: Burst = { out: [0.02, 0.5], up: [0.1, 0.7], size: [0.1, 0.26], life: 400, hot: 0, color: [0.085, 0.078, 0.072], tone: [0.5, 1.3], from: 0.12 };
+const HEAP: Burst = { out: [0.02, 0.5], up: [0.1, 0.7], size: [0.1, 0.26], life: 400, hot: 0, color: [0.23, 0.22, 0.215], tone: [0.5, 1.3], from: 0.12 };
 const ROOM = { ash: 64, fires: 36 };
 const LAST = { ash: 2.4, fire: 4.2 };
 
@@ -27,15 +27,6 @@ export class Scorch {
 
   clear(): void {
     for (const list of [this.ashes, this.fires]) for (const m of list) m.at = -1e9;
-  }
-
-  /** The machine drives on: what lies on the ground stays behind. */
-  pass(x: number, y: number): void {
-    if (x === 0 && y === 0) return;
-    for (const list of [this.ashes, this.fires]) for (const m of list) {
-      m.x -= x;
-      m.y -= y;
-    }
   }
 
   private set(m: Mark, now: number, x: number, y: number, angle = 0, k = 1): void {
