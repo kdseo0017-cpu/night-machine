@@ -220,7 +220,6 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
   const mostThere = Math.max(...Object.values(cfg.terrain).map((x) => x.amount));
   for (const [key, n] of Object.entries(b.land.left)) {
     if (!Number.isInteger(n) || n < 0 || n >= mostThere) out.push(`${n} pieces are left in the ground at ${key}`);
-    if (n === 0 && b.land.marked[key]) out.push(`the ground at ${key} is marked and there is nothing left`);
   }
   if (b.travel.phase === 'anchored') {
     for (const key of Object.keys(b.land.heaps)) {
@@ -283,7 +282,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
     if (o.dig) {
       if (b.leverDown || o.outfit !== 'work' || o.down) out.push(`otter ${o.id} digs in combat gear`);
       if (b.otters.some((x) => x !== o && x.dig?.tile === o.dig?.tile)) out.push(`two otters dig at ${o.dig.tile}`);
-      if (o.carry && cfg.terrain[standingAt(cfg, world.meta.seed, b, o.dig.tile, width, known)]?.item !== o.carry.item && b.land.marked[groundKey(b, o.dig.tile, width)]) out.push(`otter ${o.id} digs for something else than it carries`);
+      if (o.carry && (cfg.terrain[standingAt(cfg, world.meta.seed, b, o.dig.tile, width, known)]?.item ?? cfg.land.bare.item) !== o.carry.item && b.land.marked[groundKey(b, o.dig.tile, width)]) out.push(`otter ${o.id} digs for something else than it carries`);
     }
     const { wounds } = cfg;
     if (!(o.hp >= wounds.least && o.hp <= cfg.otter.hp) || (o.hp <= 0 && !o.down)) out.push(`otter ${o.id} has ${o.hp} health, down ${o.down}`);
@@ -875,6 +874,8 @@ export interface BattleMark {
   /** What was dug so far, and what each of those at a rock or vein has in its paws. */
   dug: Goods;
   digging: Record<string, Goods>;
+  /** Pieces left in what each of those is at, by ground; the last one has not been counted there before. */
+  seam: Record<string, number>;
   /** Tiles on which somebody builds or raises a wall. */
   walling: TileIndex[];
   /** Pieces otters were still to take from each tile. */
@@ -991,6 +992,10 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     defence: markDefence(b, world),
     dug: { ...b.dug },
     digging: Object.fromEntries(b.otters.filter((o) => o.dig).map((o) => [String(o.id), o.carry ? { [o.carry.item]: o.carry.amount } : {}])),
+    seam: Object.fromEntries(b.otters.flatMap((o) => {
+      const key = o.dig ? groundKey(b, o.dig.tile, width) : '';
+      return key in b.land.left ? [[key, b.land.left[key] as number]] : [];
+    })),
     walling: b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish' && config.buildings[j.def]?.blocksMove === true && (base[String(j.tile)]?.wrecked ?? true)).map((j) => j.tile),
     picked: pickedFrom(b),
     resting: b.otters.filter((o) => step.offDuty.includes(o.id) && !atWork(o)).map((o) => o.id),
@@ -1098,6 +1103,8 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
       if (counted < (got[item] as number)) out.push(`${got[item]} ${item} dug, ${counted} counted`);
     }
   }
+  // What is dug out is marked no more: the bare ground under it is another order.
+  for (const [key, left] of Object.entries(before.seam)) if (left > 0 && b.land.left[key] === 0 && b.land.marked[key]) out.push(`the ground at ${key} is dug out and still marked`);
   // A field from which everything is pumped makes no rig faster.
   for (const [id, was] of Object.entries(before.plain)) {
     const now = after.plain[id];

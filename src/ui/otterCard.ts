@@ -1,9 +1,10 @@
 /** An otter that is chosen: what it does, its card and what can be set for it. */
 import type { Board } from '../sim/battle/battle';
 import { calendarTick, dutyOf } from '../sim/battle/calendar';
-import { landAt, objectDef } from '../sim/battle/derive';
+import { objectDef } from '../sim/battle/derive';
 import { isCalled, recovery } from '../sim/battle/care';
 import { commandable } from '../sim/battle/commands';
+import { digAt } from '../sim/battle/outside';
 import { isThere } from '../sim/battle/pastime';
 import { projectNow } from '../sim/battle/research';
 import type { DeckObject, Otter } from '../sim/battle/types';
@@ -53,7 +54,7 @@ export function doing(session: Session, board: Board, o: Otter): string {
     if (at && objectDef(board.cfg, at).device?.researches) return projectNow(board) ? t('otter.research', { project: t(`project.${projectNow(board)}`) }) : t('otter.nothing');
     return t(column === 'cooking' ? 'otter.cook' : column === 'crafting' ? (objectDef(board.cfg, at as DeckObject).device?.recipes ? 'otter.make' : 'otter.craft') : 'otter.dig', { item: t(`item.${at?.makes ?? ''}`) });
   }
-  if (o.dig) return t('otter.dig', { item: t(`item.${landAt(board.d, board.cfg, o.dig.tile)?.item ?? ''}`) });
+  if (o.dig) return t('otter.dig', { item: t(`item.${digAt(board, o.dig.tile)?.item ?? ''}`) });
   if (o.plot >= 0) return t(b.crops[String(o.plot)]?.sown ? 'otter.harvest' : 'otter.sow');
   if (o.carry) return t('otter.haul', { item: t(`item.${o.carry.item}`) });
   if (o.order >= 0) return ordered();

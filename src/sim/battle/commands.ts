@@ -384,7 +384,9 @@ function setDiet(g: Battle, id: number, diet: Diet): CommandResult {
 const SHIFTS: readonly Shift[] = ['day', 'night'];
 const DIETS: readonly Diet[] = ['normal', 'sparing', 'luxury'];
 const ACTIVITIES: readonly Activity[] = ['normal', 'overwork', 'cure'];
-const tilesOk = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= 1000 && v.every(isInt);
+/** The most tiles one command may name: a guard like the next one, more than a frame over all the ground within reach. */
+const MOST_TILES = 20000;
+const tilesOk = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= MOST_TILES && v.every(isInt);
 
 /** The most monsters a debug raid may have: a guard against commands no machine could run. */
 const MOST_MONSTERS = 500;

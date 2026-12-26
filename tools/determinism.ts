@@ -48,7 +48,7 @@ import { navGrid } from '../src/sim/map/derive';
 import { checkMapDerived, checkMapState, checkPathOptimal, checkTileRules } from '../src/sim/map/invariants';
 import type { PathMode, TileIndex } from '../src/sim/map/types';
 import { findPath } from '../src/sim/pathfinding/pathfinding';
-import { crush, fieldsOnMap, leftInLode, nearestLode, nothingKnown } from '../src/sim/battle/terrain';
+import { crush, fieldsOnMap, inField, leftInLode, nearestField, nearestLode, nothingKnown } from '../src/sim/battle/terrain';
 import type { BattleState } from '../src/sim/battle/types';
 import type { GameCommand } from '../src/sim/types';
 import { monkey, PRESSED } from './bots/monkey';
@@ -528,6 +528,61 @@ function mined(seed: number): boolean {
     }
   }
   return fail(`${leftInLode(numbers, world.state.battle as BattleState, lode)} pieces are still in it`);
+}
+
+/**
+ * Raw fuel dug by hand on a field that is soon empty, until more has come out than it held, and then the machine drives off, which ends the order. Saved and loaded every second.
+ */
+function dugByHand(seed: number): boolean {
+  const { growth, raids } = battleConfig.battle;
+  const holds = 12;
+  const battle = createGameSim({ ...battleConfig, battle: { ...battleConfig.battle, growth: { ...growth, fieldHolds: holds }, raids: { ...raids, on: false } } });
+  const { tickRate, version, battle: numbers } = battle.config;
+  const world = battle.createWorld(seed);
+  const b0 = world.state.battle as BattleState;
+  const { width } = world.state.map;
+  const { size } = b0.deck;
+  const fail = (why: string): boolean => {
+    console.log(`FAIL raw fuel dug by hand, seed ${seed}: ${why}`);
+    return false;
+  };
+  const f = nearestField(numbers, seed, b0, { x: b0.deck.x, y: b0.deck.y, w: size, h: size });
+  if (!f) return fail('there is no field');
+  b0.travel.x = Math.floor(f.midX / 2) - b0.deck.x - (size >> 1);
+  b0.travel.y = Math.floor((f.midY - f.h) / 2) - b0.deck.y - size - 2;
+  crush(numbers, seed, b0, width);
+  // No rig: all of it comes out of paws.
+  b0.objects = b0.objects.filter((o) => !numbers.objects[o.def]?.onHull);
+  for (const o of b0.otters) o.marks.mining = 'first';
+  battle.dropDerived(world);
+  let copy = loadWorld(saveWorld(world), version);
+  const known = nothingKnown();
+  // Four tiles of the field: when it is empty the same ones are bare ground.
+  const tiles = Array.from({ length: 40 }, (_, i) => (b0.deck.y + size + 1 + (i >> 1)) * width + b0.deck.x + (size >> 1) + (i % 2)).filter((tile) => inField(f, (tile % width) + b0.travel.x, Math.floor(tile / width) + b0.travel.y)).slice(0, 4);
+  let gone = false;
+  for (let i = 0; i < 8 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
+    const b = world.state.battle as BattleState;
+    const dug = b.dug[numbers.land.bare.item] ?? 0;
+    const commands: GameCommand[] = i === tickRate ? [{ type: 'dig.mark', tiles, on: true }] : [];
+    if (!gone && dug > holds + 6) commands.push({ type: 'travel.set', moving: true });
+    const mark = markBattle(b, world, battle.config);
+    const { rejected } = battle.step(world, commands);
+    battle.step(copy, commands);
+    if (rejected.length > 0) return fail(`an order is refused: ${rejected[0]?.reason}`);
+    if (commands.some((c) => c.type === 'travel.set')) gone = true;
+    const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config)];
+    if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
+    if (i % tickRate !== 0) continue;
+    if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+    copy = loadWorld(saveWorld(copy), version);
+    if (gone && b.travel.phase === 'moving') {
+      if (Object.keys(b.land.marked).length > 0) return fail('something is still marked on the road');
+      if (Object.values(b.land.pumped).reduce((sum, n) => sum + n, 0) < holds) return fail('the field is not empty');
+      console.log(`ok   raw fuel dug by hand, seed ${seed}: a field of ${holds} emptied and ${dug - holds} out of the bare ground after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
+      return true;
+    }
+  }
+  return fail('never done');
 }
 
 /**
@@ -1405,6 +1460,7 @@ const checks: Check[] = [
   ...times(battleSeeds, 'mixedRacks', 1, 3000, mixedRacks),
   ...times(2, 'growing', 75, 4000, growing),
   ...times(2, 'mined', 1, 5000, mined),
+  ...times(2, 'dugByHand', 2, 5000, dugByHand),
   ...times(2, 'standing', 5, 5000, standing),
   ...times(2, 'rescued', 4, 5000, rescued),
   ...times(2, 'growth', 45, 6000, growth),

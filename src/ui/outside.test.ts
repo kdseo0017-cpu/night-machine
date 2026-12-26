@@ -1,7 +1,7 @@
 /** Marking what is to be dug, the rig, and racks that are opened as one, on the screen (docs/DECISIONS.md, 2026-12-23, addendum 15). */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
-import { patchOf, inDigReach, markedTiles } from '../sim/battle/outside';
+import { digAt, patchOf, inDigReach, markedTiles } from '../sim/battle/outside';
 import { hangsAt } from '../sim/battle/rig';
 import { rackGroup } from '../sim/battle/goods';
 import { crush, leftInLode, nearestLode } from '../sim/battle/terrain';
@@ -114,6 +114,64 @@ describe('ordering to dig', () => {
     const [first, last] = [all[0]!, tileOf(lode.x + lode.w - 1, lode.y + lode.h - 1)];
     expect(drag(first - (first % d.width) + (lode.x - b.travel.x), last)).toEqual([]);
     expect(all.every((x) => marked().includes(x))).toBe(true);
+  });
+
+  it('bare ground is marked by a click or by a frame without a rock in it; its window says who digs how fast', () => {
+    const { session, controls, board, step, drag, click, rocks } = setup();
+    const { d, cfg, b } = board();
+    const { width } = d;
+    const at = (x: number, y: number): number => (b.deck.y + y) * width + b.deck.x + x;
+    // Two by two tiles of nothing, not before the rig.
+    const corner = [...Array(20).keys()].map((x) => at(x - 5, -4)).find((x) => [0, 1, width, width + 1].every((by) => d.land[x + by] === 0))!;
+    const marked = (): number[] => markedTiles(board());
+    // With nothing in hand a click there is a click on nothing.
+    click(corner);
+    expect(controls.inspected).toBe(-1);
+    expect(drag(corner, corner)).toEqual([]);
+    expect(marked()).toEqual([corner]);
+    expect(tileHtml(session, board(), controls)).toContain(t('item.shale'));
+    expect(drag(corner, corner)).toEqual([]);
+    expect(marked()).toEqual([]);
+    expect(drag(corner, corner + width + 1)).toEqual([]);
+    expect(marked()).toEqual([corner, corner + 1, corner + width, corner + width + 1]);
+    controls.take({ kind: 'dig' });
+    click(corner + 1);
+    expect(controls.inspected).toBe(corner + 1);
+    const html = (): string => panelHtml(session, board(), controls.inspected, false);
+    const miner = b.otters.find((o) => o.marks.mining === 'first')!;
+    miner.skills.mining.level = 12;
+    const { perHour } = cfg.land.bare;
+    expect(html()).toContain(t('dig.bare', { name: t(miner.name), n: Math.round(perHour * cfg.skills.speed[12]! * 10) / 10 }));
+    expect(sent(html())).toEqual([{ type: 'dig.mark', tiles: expect.arrayContaining(marked()), on: false }]);
+    // Whoever is at it is named, one or several.
+    const other = b.otters.find((o) => o !== miner)!;
+    miner.dig = null;
+    other.dig = { tile: corner, progress: 0 };
+    expect(html()).toContain(t(other.name));
+    expect(html()).not.toContain(t(miner.name));
+    other.dig = null;
+    for (const o of b.otters) o.marks.mining = 'never';
+    expect(html()).toContain(t('device.nobodyAlso'));
+    // The key takes the order off, and the window goes with it.
+    controls.dig(session);
+    step();
+    controls.follow(board());
+    expect([marked(), controls.inspected]).toEqual([[], -1]);
+    // One frame may go over all the ground there is.
+    const inside = (b.deck.y + 4) * width + b.deck.x + 4;
+    b.land.left = Object.fromEntries(rocks().map((x) => [`${(x % width) + b.travel.x},${Math.floor(x / width) + b.travel.y}`, 0]));
+    session.sim.dropDerived(session.world);
+    step();
+    expect(drag(0, d.deck.length - 1)).toEqual([]);
+    expect(marked()).toEqual([...d.deck.keys()].filter((x) => digAt(board(), x) !== null && inDigReach(board(), x)));
+    session.send({ type: 'dig.mark', tiles: marked(), on: false });
+    b.land.left = {};
+    session.sim.dropDerived(session.world);
+    step();
+    // A frame with a rock in it means the rock.
+    const rock = rocks().find((x) => inDigReach(board(), x) && d.land[x - 1] === 0 && d.deck[x - 1] !== 1)!;
+    expect(drag(rock - 1, rock)).toEqual([]);
+    expect(marked()).toEqual([rock]);
   });
 
   it('the key does the same for the open window, and else takes the tool in hand', () => {

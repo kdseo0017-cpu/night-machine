@@ -415,7 +415,9 @@ export interface BattleConfig {
     fields: FieldDef;
     /** One great lode of ore in every square of ground, but none within `free` tiles of the machine at the start and none on a field of shale. */
     lodes: LodeDef;
-    /** Rocks and veins can be marked for digging up to this many tiles from the machine. */
+    /** What otters dig out of the bare ground, wherever nothing else stands: pieces in a game hour, and how many times as fast on a field that still holds some. It never runs out, but for what the field held. */
+    bare: { item: string; perHour: number; fieldPace: number };
+    /** Rocks, veins and bare ground can be marked for digging up to this many tiles from the machine. */
     digTiles: number;
     /** Tiles around the farthest place to dig at that a way outside may still use. */
     detourTiles: number;
@@ -986,6 +988,7 @@ export const battleNumbers: BattleConfig = {
       lobes: 5, round: { from: 0.93, to: 1.23 }, bend: 4, bays: { from: 2, to: 4 }, bay: { from: 2, to: 4 }, bite: { from: 2, to: 3.5 } },
     // How many there are, how large, and how far from the start [ops for the director, for testing]; the rest [Claude, for testing].
     lodes: { def: 'richVein', square: 110, free: 35, minTiles: 16, maxTiles: 24, margin: 16, main: 0.68, bends: 0.33, strays: 0.1, wider: 0.12, tries: 12 },
+    bare: { item: 'shale', perHour: 2, fieldPace: 3 }, // [director 2026-12-26]
     digTiles: 30, // [ops, for testing]
     detourTiles: 4, // [Claude, for testing]
   },

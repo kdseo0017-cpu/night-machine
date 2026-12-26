@@ -528,10 +528,11 @@ function givesWay(g: Board, sitter: Otter, mark: Mark, device: DeckObject): bool
   return !def.keepsHalf || device.progress * 2 < pieceTicks(g, def, device.makes) * 1000;
 }
 
-/** Out to the nearest marked rock or vein. It digs until its load is full, whatever the two hours of other work. */
+/** Out to the nearest marked place. At a rock or a vein it digs until its load is full, whatever the two hours of other work. */
 function digging({ g, o, reach }: Look): Take | null {
   const spot = findDig(g, o, reach);
   return spot && ((): void => {
+    if (!spot.ends) beginStint(g, o);
     o.dig = { tile: spot.dig, progress: 0 };
     o.post = spot.tile;
   });
