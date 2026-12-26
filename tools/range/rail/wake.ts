@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import { smokes } from '../../../src/ui/look/gl/veil';
+import { feels, WIND_BACK, windOn } from '../../../src/ui/look/gl/wind';
 import type { Bake } from '../../../src/ui/look/gl/baked';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../../../src/ui/look/gl/lit';
 import { CLOUD_FRAME } from '../../../src/ui/look/gl/post';
@@ -21,12 +22,13 @@ export const LAYOUT = [
 
 const VERT = /* glsl */ `
   uniform vec3 uFrom; uniform vec3 uWay; uniform vec4 uBox; // box: from, to along the way; half the width; how far along its first pixel lies
-  uniform vec3 uCamFwd; uniform float uFlat;
-  varying vec2 vP; varying vec3 vW;
+  uniform vec3 uCamFwd; uniform float uFlat; uniform float uWider;
+  varying vec2 vP; varying vec3 vW; flat varying vec3 vSide;
   void main() {
     vec3 side = uFlat > 0.5 ? normalize(vec3(-uWay.z, 0.0, uWay.x)) : normalize(cross(uCamFwd, uWay));
     if (side.x * -uWay.z + side.z * uWay.x < 0.0) side = -side;
-    vP = vec2(mix(uBox.x, uBox.y, position.x + 0.5), position.y * 2.0 * uBox.z);
+    vSide = side;
+    vP = vec2(mix(uBox.x - uWider, uBox.y + uWider, position.x + 0.5), position.y * 2.0 * (uBox.z + uWider));
     vW = uFrom + uWay * vP.x + side * vP.y;
     gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
     gl_Position.z = 0.0;
@@ -41,7 +43,7 @@ const FRAG = /* glsl */ `
   uniform vec3 uWay; uniform vec4 uBox; uniform vec3 uDust; uniform vec3 uSmoke; uniform vec4 uOwnCol; uniform float uFade; uniform float uGain; uniform vec2 uThin; uniform float uFollow;
   uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol;
   uniform sampler2D tUnder; uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform vec3 uCamPos; uniform vec3 uCamFwd;
-  varying vec2 vP; varying vec3 vW;
+  varying vec2 vP; varying vec3 vW; flat varying vec3 vSide; uniform int uWindBits;
   ${HULL_PARS}
   ${LIGHT_PARS}
   float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -68,8 +70,11 @@ const FRAG = /* glsl */ `
     vec3 q = vec3(uv - m, k); a = texture(tA, q); b = texture(tB, q); x = texture(tAux, q);
     a *= a; b.xy *= b.xy; b.w = (exp2(b.w * 8.588715) - 1.0) / 6.0;
   }
+  ${WIND_BACK}
   void main() {
-    float along = vP.x, wide = vP.y, size = uPiece.w;
+    vec2 at = vP; float thick = 1.0, low = 0.0;
+    if (uWindBits != 0) { vec2 on = nmWindFrom(vW.xz, uWindBits, false, thick, low) - vW.xz; at += vec2(dot(on, normalize(uWay.xz)), dot(on, normalize(vSide.xz))); if (thick < 0.004) discard; }
+    float along = at.x, wide = at.y, size = uPiece.w;
     float age = uTime.x - max(0.0, along) / uSpeed;
     vec3 c = vec3(0.0); float al = 0.0;
     vec2 su = gl_FragCoord.xy / uScreen;
@@ -87,7 +92,7 @@ const FRAG = /* glsl */ `
       vec4 A = mix(a0, a1, f), B = mix(b0, b1, f), X = mix(x0, x1, f);
       vec2 rim = smoothstep(vec2(0.0), vec2(uRepeat > 0.5 ? 0.0001 : 0.2, 0.09), p) * smoothstep(vec2(0.0), vec2(uRepeat > 0.5 ? 0.0001 : 0.2, 0.09), 1.0 - p); float edge = rim.x * rim.y;
       // How much of it there is, unevenly along the way.
-      float ends = uRepeat > 0.5 ? smoothstep(0.0, uTorn > 0.5 ? 0.9 : 2.2, uBox.y - along + (nz(vP * 1.7) - 0.5) * 0.9) * smoothstep(-0.1, 0.5, along) : 1.0;
+      float ends = uRepeat > 0.5 ? smoothstep(0.0, uTorn > 0.5 ? 0.9 : 2.2, uBox.y - along + (nz(at * 1.7) - 0.5) * 0.9) * smoothstep(-0.1, 0.5, along) : 1.0;
       float share = uFade * edge * ends * (1.0 - smoothstep(uThin.x, uThin.y, age * (0.85 + 0.3 * nz(vec2(along * 0.6, uSeed * 9.0)))));
       if (uTorn > 0.0) {
         // The air the slug went through: for a moment it glows, thin and uneven, then it is one thread of pale vapour that
@@ -109,7 +114,7 @@ const FRAG = /* glsl */ `
         if (uRepeat > 0.5) { float n = fract(piece / uPiece.y), m1 = 0.5 * (A.x + A.y), q = 0.5 * smoothstep(0.2, 0.0, min(n, 1.0 - n)) * 2.0; A.x = mix(A.x, m1, q); A.y = mix(A.y, m1, q); } // no seam where two pieces meet
         vec3 lit = nmE * A.x + nmW * A.y + nmS * A.z + nmN * A.w + nmA * B.x;
         // the line's own light, which was sent through this very dust
-        float near = uRepeat > 0.5 ? 1.0 / (0.35 + abs(wide)) : 1.0 / (0.5 + 0.5 * dot(vP, vP));
+        float near = uRepeat > 0.5 ? 1.0 / (0.35 + abs(wide)) : 1.0 / (0.5 + 0.5 * dot(at, at));
         vec3 own = uOwnCol.rgb * B.y * near * (uRepeat > 0.5 ? exp(-age / uOwnCol.a) : exp(-uTime.x / uOwnCol.a));
         float veil = smoothstep(0.004, 0.04, alpha) * share;
         vec3 body = mix(uSmoke, uDust, clamp(dusty, 0.0, 1.0));
@@ -124,6 +129,7 @@ const FRAG = /* glsl */ `
     float k = mix(1.0, smoothstep(-0.05, 0.3, nmBeside(vW.xz)), uOutside);
     vec3 behind = texture2D(tUnder, su).rgb; // red eyes glow through it
     k *= 1.0 - 0.6 * (1.0 - step(0.5, uTorn)) * smoothstep(0.25, 1.0, behind.r) * smoothstep(0.45, 0.2, behind.g / max(behind.r, 1e-3));
+    if (uWindBits != 0) nmWindThick(c, al, thick);
     gl_FragColor = vec4(c * k, al * k);
   }`;
 
@@ -151,6 +157,8 @@ export interface WakeKind {
 export class Wake {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly U;
+  private readonly air: { readonly owner: number };
+  private readonly blow = { bits: 0, wider: 0 };
   constructor(scene: THREE.Scene, private readonly bake: Bake, private readonly kind: WakeKind, order: number) {
     const own = <T>(value: T): { value: T } => ({ value });
     const first = bake.frames[0]!;
@@ -164,7 +172,7 @@ export class Wake {
       uTime: own(new THREE.Vector4(0, last.t, kind.warp, bake.frames.length)),
       uSpeed: own(100), uRepeat: own(kind.repeat ? 1 : 0), uSeed: own(0), uTorn: own(kind.torn ? 1 : 0), uSlow: own(kind.slow ?? 1), uLift: own(kind.lift * kind.size), uOutside: own(kind.outside ? 1 : 0),
       uFrom: own(new THREE.Vector3()), uWay: own(new THREE.Vector3(1, 0, 0)), uBox: own(new THREE.Vector4()), uFlat: own(kind.torn ? 0 : 1),
-      uDust: own(new THREE.Vector3(...kind.dust)), uSmoke: own(new THREE.Vector3(...kind.smoke)), uOwnCol: own(new THREE.Vector4()), uFade: own(1), uGain: own(kind.gain), uThin: own(new THREE.Vector2(...kind.thin)), uFollow: own(0),
+      uDust: own(new THREE.Vector3(...kind.dust)), uSmoke: own(new THREE.Vector3(...kind.smoke)), uOwnCol: own(new THREE.Vector4()), uFade: own(1), uGain: own(kind.gain), uThin: own(new THREE.Vector2(...kind.thin)), uFollow: own(0), uWindBits: own(0), uWider: own(0),
     };
     const material = new THREE.ShaderMaterial({ name: 'wake', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
@@ -172,6 +180,7 @@ export class Wake {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    this.air = feels(this.mesh);
     smokes(this.mesh, { at: 'vW + vec3(0.0, 0.4, 0.0)', late: true, sided: ['gather', 'add'] });
   }
 
@@ -192,6 +201,11 @@ export class Wake {
     const { x, y, z, w } = U.uPiece.value;
     if (kind.repeat) U.uBox.value.set(0, long, (z * w) / 2, 0);
     else U.uBox.value.set(x * w, (x + y) * w, (z * w) / 2, 0);
+    // What blows elsewhere on the field moves it: a circle round all of it is near enough.
+    const { blow } = this, mid = (U.uBox.value.x + U.uBox.value.y) / 2, way = U.uWay.value;
+    windOn(this.air.owner, from.x + way.x * mid, from.z + way.z * mid, Math.hypot(U.uBox.value.y - U.uBox.value.x, 2 * U.uBox.value.z) / 2, age, blow);
+    U.uWindBits.value = blow.bits;
+    U.uWider.value = blow.wider;
     U.uTime.value.x = age;
     U.uSpeed.value = speed;
     U.uSeed.value = seed;

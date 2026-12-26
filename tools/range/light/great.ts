@@ -15,6 +15,7 @@ import { CORE, SWELLS, Torn, type Standing } from '../../../src/ui/look/fx/torn'
 import { Scorch } from '../../../src/ui/look/fx/scorch';
 import { LINE, SWELL, type Ribbons } from '../../../src/ui/look/fx/ribbon';
 import type { LightRig } from '../../../src/ui/look/lights';
+import { wind } from '../../../src/ui/look/gl/wind';
 import type { Vec3 } from '../../../src/ui/look/gl/geo';
 import type { Rig } from '../../../src/ui/look/models';
 import { shaft } from '../../../src/ui/look/gl/veil';
@@ -37,6 +38,8 @@ const FALL = 0.075;
  * same table stands in tools/range/bake/surge.cpp, whose dust and vapour are driven by them. [Claude, for testing]
  */
 export const BEATS: readonly (readonly [number, number])[] = [[0, 1], [0.44, 0.6], [0.8, 0.8], [1.24, 0.55], [1.6, 0.85], [2.04, 0.65], [2.4, 0.75], [2.78, 0.55], [3.22, 0.9], [3.58, 0.65], [4.0, 0.8], [4.36, 0.9], [4.66, 1.1]];
+/** At its landing and with each later swell of dust it drives the smoke of all others away: how far (of its radius). [Claude, for testing] */
+const THRUSTS = [1.3, 0.8, 0.9] as const;
 /** The first front runs about 14 tiles, the later ones a little less. */
 const frontOf = (i: number, s: number): number => (i === 0 ? 1.5 + 14 * (1 - Math.exp(-2.6 * s)) : 2 + 13 * (1 - Math.exp(-2.6 * s)));
 /** How hard it shakes: at the blow, all the while, and at the very end (director, 2026-12-26: 1.25 in the last 0.4 seconds). */
@@ -577,6 +580,8 @@ export class Great {
     // The smoke that hangs there opens where the light goes through it, and closes slowly.
     const through = on < 0 ? 0 : off < 0 ? smooth(on / 0.12) : 1 - smooth(off / 0.9);
     if (through > 0) shaft(this.spot.x, this.spot.y, this.size * 0.5, through);
+    // Where it comes down, and each time it bears down again, it drives the smoke of others outward; that comes back once the light is gone.
+    if (on >= 0) for (const [i, at] of SWELLS.entries()) if (on > at) wind.burst(rig.owner, standing.x, standing.y, THRUSTS[i as 0] * R * (1 - Math.exp(-(on - at) / 0.12)), on - at, { back: [COURSE.sweep + 0.4 - at, COURSE.sweep + 7 - at] });
     if (on >= 0 && off < 0) {
       // One lamp throws the shadows; it is as strong as the light that can be seen.
       const k = 1.8 * power * steady(on) * (calm ? gentle(on) : 1) * (this.heavy ? FOOT.world : 1);

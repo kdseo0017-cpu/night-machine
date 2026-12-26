@@ -23,6 +23,7 @@ import { GROUND_Y } from '../dims';
 import { DAY, SUN_DIR } from '../tiers';
 import { hash2, smoothstep } from '../noise';
 import { lies, smokes } from '../gl/veil';
+import { feels, WIND_BACK, windOn } from '../gl/wind';
 import { SOIL_PARS, type Blow, type Soil } from './soil';
 
 /** Tiles each map covers, and its size in pixels for each quality. */
@@ -431,10 +432,13 @@ const VEIL_V = /* glsl */ `
   }`;
 const VEIL_F = /* glsl */ `
   ${SEEN}
-  uniform vec3 uEatCol; uniform vec2 uWind;
+  uniform vec3 uEatCol; uniform vec2 uWind; uniform int uWindBits;
   varying vec3 vP; varying vec3 vSky; varying float vDay;
+  ${WIND_BACK}
   void main() {
-    vec2 W = vP.xz + uOff;
+    // The blows of others move it (gl/wind.ts); the iron under it goes on smoking, so it soon fills again.
+    vec2 from = vP.xz; float thick = 1.0, low = 0.0; if (uWindBits != 0) from = nmWindFrom(from, uWindBits, true, thick, low);
+    vec2 W = from + uOff;
     vec2 at = (W - uAir.xy) / uAir.z; if (max(texture2D(tS, at).r, texture2D(tS, at).g) < 0.002) discard;
     // wisps finer than the map: its edges are drawn out by small eddies that drift with it
     vec2 q = W - uWind * uNow * 0.6, curl = vec2(n2(q * 2.6 + vec2(uNow * 0.3, 0.0)), n2(q * 2.6 + vec2(19.0, uNow * 0.3))) - 0.5, small = vec2(n2(q * 7.0 + curl * 3.0), n2(q * 7.0 + 31.0 - curl * 3.0)) - 0.5;
@@ -462,6 +466,7 @@ const VEIL_F = /* glsl */ `
     vec3 c = body * (sky * 0.8 + under) * a1; c = c * (1.0 - a2) + body * (sky + over) * a2; float a = a1 + a2 - a1 * a2;
     float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(vP.xz)); c = mix(c, uEatCol * a, eaten * 0.8); a *= 1.0 - 0.6 * eaten;
     float show = uFade * smoothstep(-0.02, 0.3, nmBeside(vP.xz));
+    if (uWindBits != 0) nmWindThick(c, a, thick);
     gl_FragColor = vec4(c, a) * show;
   }`;
 
@@ -497,6 +502,8 @@ export class Melts {
   private readonly mats: Record<'bed' | 'flow' | 'shine' | 'spread' | 'gather' | 'blow' | 'burst' | 'bare' | 'feed' | 'lamp', THREE.ShaderMaterial>;
   private readonly soft: THREE.WebGLRenderTarget[];
   private readonly clears = new THREE.Color();
+  private mine = { owner: 0 } as { readonly owner: number };
+  private readonly blow = { bits: 0, wider: 0 };
   private now = 0;
   /** What struck the ground since the last picture. */
   private blows: Blow[] = [];
@@ -601,13 +608,16 @@ export class Melts {
       this.scene.add(mesh);
       // The iron lies under low smoke, and its own smoke lies under the clouds of others (gl/veil.ts).
       if (name === 'melt') lies(mesh.material);
-      else smokes(mesh, { at: 'vP', late: true, quiet: true });
+      else {
+        this.mine = feels(mesh);
+        smokes(mesh, { at: 'vP', late: true, quiet: true });
+      }
       return mesh;
     };
     return {
       metal, smoke, bed: this.target(METAL.size[q]), light, box, air, off, age: LASTS, owed: 0, feeds: [], gusts: [], lamps: [], dents: [], rims: [],
       ground: seen(GROUND_V, GROUND_F, 'melt', -3, { ...this.soil.uniforms, ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uRelief', 'uReliefK') }),
-      veil: seen(VEIL_V, VEIL_F, 'veil', 2, { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uEatCol'), uWind: { value: new THREE.Vector2(...this.wind) } }),
+      veil: seen(VEIL_V, VEIL_F, 'veil', 2, { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uEatCol'), uWind: { value: new THREE.Vector2(...this.wind) }, uWindBits: { value: 0 } }),
     };
   }
 
@@ -764,6 +774,9 @@ export class Melts {
           (m.material.uniforms.uAge as THREE.IUniform).value = f.age;
           u.uFade.value = Math.min(1, (LASTS - f.age) / 3);
         }
+        // Its rectangle has room to spare.
+        windOn(this.mine.owner, f.air.x + AIR.span / 2 - f.off.x, f.air.y + AIR.span / 2 - f.off.y, AIR.span / 2, -1, this.blow);
+        (f.veil.material.uniforms.uWindBits as THREE.IUniform).value = this.blow.bits;
       }
     });
     return any;

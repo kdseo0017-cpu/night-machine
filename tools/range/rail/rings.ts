@@ -5,23 +5,26 @@
  */
 import * as THREE from 'three';
 import { smokes } from '../../../src/ui/look/gl/veil';
+import { feels, WIND_ON } from '../../../src/ui/look/gl/wind';
 import { LIGHT_PARS, MAX_CONE, MAX_FLASH, HULL_PARS, sharedUniforms } from '../../../src/ui/look/gl/lit';
 import { CLOUD_FRAME } from '../../../src/ui/look/gl/post';
 
 const VERT = /* glsl */ `
   uniform vec3 uAt; uniform float uSize; uniform vec3 uCamFwd;
-  varying vec3 vW;
+  uniform float uAge; varying vec3 vW; varying float vLeft;
+  ${WIND_ON}
   void main() {
     vec3 r = normalize(cross(uCamFwd, vec3(0.0, 0.0, 1.0))), u = cross(r, uCamFwd);
     vW = uAt + (r * position.x + u * position.y) * 2.0 * uSize;
-    gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+    vec3 on = uAt; vLeft = nmWindOn(on, uAge, uWindOwner);
+    gl_Position = projectionMatrix * viewMatrix * vec4(vW + on - uAt, 1.0);
     gl_Position.z = 0.0;
   }`;
 const FRAG = /* glsl */ `
   uniform vec3 uAt; uniform vec3 uAxis; uniform float uSize; uniform float uR; uniform float uThick; uniform float uAge; uniform float uSeed; uniform float uK; uniform float uTorn; uniform vec3 uOwn; uniform vec4 uGap;
   uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol;
   uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform vec3 uCamPos; uniform vec3 uCamFwd;
-  varying vec3 vW;
+  varying vec3 vW; varying float vLeft;
   ${HULL_PARS}
   ${LIGHT_PARS}
   float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -49,7 +52,7 @@ const FRAG = /* glsl */ `
       float gone = uGap.w * smoothstep(-0.35, 0.3, dot(normalize(p - uAxis * a + 1e-4), uGap.xyz) + 0.9 * (n - 0.5));
       sum += (1.0 - gone) * d * smoothstep(0.22 + 0.14 * uTorn, 0.74 + 0.1 * uTorn, n) * (0.22 + 1.2 * smoothstep(0.32, 0.72, n3(normalize(p - uAxis * a + 1e-4) * 1.5 + uSeed * 41.0))) * step_;
     }
-    float al = (1.0 - exp(-sum * uK)) * mix(1.0, smoothstep(-0.1, 0.4, nmBeside(vW.xz)), 1.0);
+    float al = (1.0 - exp(-sum * uK)) * mix(1.0, smoothstep(-0.1, 0.4, nmBeside(vW.xz)), 1.0) * vLeft;
     if (al < 0.004) discard;
     vec3 lit = uAmbient * 1.6 + uSunCol * 0.8;
     for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uFlashN) break; float d = max(distance(uFlashPos[i].xyz, vW), 0.35); lit += uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w) * 0.6; }
@@ -72,6 +75,7 @@ class Ring {
     this.mesh.renderOrder = 9;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    feels(this.mesh);
     smokes(this.mesh, { at: 'vW + vec3(0.0, 0.4, 0.0)', late: true });
   }
 }

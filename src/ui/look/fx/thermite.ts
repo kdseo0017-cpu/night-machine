@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { Show } from '../../show';
 import { GROUND_Y, WALL_H } from '../dims';
+import { wind as air } from '../gl/wind';
 import type { Guest, Stage } from '../fx';
 import { FIRE, loadBake, type Bake } from '../gl/baked';
 import type { LightRig } from '../lights';
@@ -109,7 +110,7 @@ const AFTER = { seconds: 2.5, bright: 0.16 } as const;
 /** The burst: tiles of its tear in the air, and in how many seconds; seconds of its light, tiles of its body, pieces of the case. */
 /** Seconds until the marks under burning iron have become old ones. */
 const BURIES = 2;
-const BURST = { ring: 2.6, runs: 0.12, flash: 0.1, wide: 0.8, shards: 6, scraps: 30, flames: 9, tears: 0.3 } as const;
+const BURST = { ring: 2.6, runs: 0.12, flash: 0.1, wide: 0.8, shards: 6, scraps: 30, flames: 9, tears: 0.3, shoves: 0.6 } as const;
 /** Behind the canister: tiles of its streak of light; rags of haze, how bright, and seconds until they are gone. */
 const LANCE = { long: 2.1, rags: 16, haze: 0.12, gone: 0.5 } as const;
 /**
@@ -944,6 +945,8 @@ export class Thermite implements Guest {
   }
 
   light(rig: LightRig, calm: boolean): void {
+    // It hardly pushes: a burst high over the ground, and it is short.
+    for (const b of this.bursts) air.burst(rig.owner, b.x, b.z, BURST.shoves * (1 - Math.exp(-b.age / 0.09)), b.age, { h: b.y, back: [0.5, 3.5], front: 0.5 });
     const dim = calm ? 0.6 : 1;
     // One hard blink at the mouth, and gas that still glows for a moment: brightness only ever falls, so it counts as one flash.
     for (const [i, g] of this.guns.entries()) if (g.since >= 0 && g.since < 1.1) {
