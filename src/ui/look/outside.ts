@@ -76,7 +76,8 @@ const LAMP = { color: new THREE.Color('#ffd8a0'), k: 8, rig: { ahead: 2.8, up: 3
 
 /**
  * "To be dug": a pickaxe over the tile that one sees through [director 2026-12-24], pale with a dark edge, so that it is
- * found on sunlit stone and at night; then it is fainter, so that nothing dazzles.
+ * found on sunlit stone and at night; then it is fainter, so that nothing dazzles. From far away the edge keeps its width on
+ * the screen, or pale would stand on pale [ops 2026-12-26].
  */
 const MARK = { pale: '#ffe7ae', dark: '#101418', size: 0.94, up: 0.5, night: 0.42, day: 0.62 };
 function pickaxe(): THREE.ShaderMaterial {
@@ -103,7 +104,7 @@ function pickaxe(): THREE.ShaderMaterial {
         float head = length(q - on) - mix(0.058, 0.012, k * k);
         float d = min(handle, head), soft = max(fwidth(d), 0.004);
         float pale = 1.0 - smoothstep(-soft, soft, d);
-        float all = 1.0 - smoothstep(-soft, soft, d - 0.036);
+        float all = 1.0 - smoothstep(-soft, soft, d - max(0.036, 1.5 * fwidth(p.x)));
         gl_FragColor = vec4(mix(uDark, uPale, pale), all * uShare);
       }`,
     transparent: true, depthTest: false, depthWrite: false,
