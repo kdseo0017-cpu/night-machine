@@ -1,15 +1,15 @@
 // The multiple rocket launcher, on trial (tools/range/packs/fire.ts), on a block of wall of 2 x 3 tiles, and the rocket it
 // throws. Forward is +x, the top of the wall is y = 0, the middle of the ring is the origin.
-//   front, 2 x 2: a ring, a turntable with two trunnions, and between them, clear above the table, one armoured pod: twelve
-//                 tubes, three rows of four, lie inside a thick casing. Its roof stands open: between the
-//                 armoured lip, sides and rear one sees the round backs of the upper four, held down by two thick bands. Two rams raise it; behind it a
-//                 bent plate of steel throws the fire back and up. All of this turns, all the way round, over the deck.
+//   front, 2 x 2: a ring, a turntable, a narrow armoured core, and on its shaft two long pods, left and right, six tubes each,
+//                 three rows of two. Between them a dark gap: the core lies lower than they do. Each pod is one heavy thick-walled
+//                 mass; its front is cut at a slant, inside a heavy frame, so all six mouths look up even while it lies low. Its
+//                 roof stands open over the round backs of the upper two, held by two bands. Behind each a bent plate of
+//                 steel throws the fire back and up. All of this turns, all the way round, over the deck.
 //   rear,  2 x 1: a low deck in one piece with the ring's base: spare rockets under a half-closed hatch, and the ram that loads.
-// The front of the pod leans back, the mouths lie sunk behind its lip: so all twelve are seen from above when it is raised.
-// To be loaded the pod slides forward, out over the wall, and the rockets come up behind it through a hatch in the turntable.
+// To be loaded the pods slide forward, out over the wall, and the rockets come up behind them through hatches in the turntable.
 // They are copies of their own: the launcher only says where each lies (`SEATS`).
-//   state: { x, y, z, yaw, aim: turn against yaw, up: 0 level .. 1 raised, out: 0 drawn in .. 1 slid out to be loaded, kick: 0..1,
-//            ready: 0..1 its amber lamp, dark: 0 day .. 1 night, plate: false = without the blast plate }
+//   state: { x, y, z, yaw, aim: turn against yaw, up: 0 at rest .. 1 raised, out: 0 drawn in .. 1 slid out to be loaded, kick: [left, right] 0..1,
+//            ready: 0..1 its amber lamp, dark: 0 day .. 1 night, plate: false = without the blast plates }
 import { glowPaint, Mesher, mixPaint, own, Rig, RigSet, slots, TAU, tone } from './kit.js';
 
 /** Dark gunmetal and dark olive plates, matt; no darker than the railgun. Only edges rubbed bare are bright. Colour, roughness, metalness. */
@@ -28,19 +28,17 @@ function colours() {
 }
 const eight = (x0, x1, b, k) => [[x1, -b + k], [x1, b - k], [x1 - k, b], [x0 + k, b], [x0, b - k], [x0, -b + k], [x0 + k, -b], [x1 - k, -b]];
 
-/** Tiles: a tube's radius, how far apart they lie, how long the top row is and how much each lower one reaches out, how far the mouths lie behind the lip; where the pod swings, and how far (radians); how far it slides out to be loaded; the rocket's size as it is seen in flight. */
-export const TUBES = { r: 0.143, bore: 0.128, across: 0.36, rows: 0.3, long: 1.5, step: 0.17, sunk: 0.11, pivot: [-0.46, 0.86, 0], raise: 0.68, flown: 0.86, calibre: 0.11, slide: 0.7 };
-const T = TUBES, [PX, PY] = T.pivot, BACK = PX - 0.18;
-const COLS = [-1.5, -0.5, 0.5, 1.5].map((k) => k * T.across), ROWS = [0, 1, 2].map((r) => PY + 0.03 + r * T.rows), REACH = [2, 1, 0].map((k) => T.long + k * T.step);
+/** Tiles: a tube's radius, how far apart they lie, how long the top row is and how much each lower one reaches out, how far the mouths lie behind the lip; how far each pod lies from the middle; where they swing, how they lie at rest and how far they are raised (radians); how far they rise as they turn away from straight ahead, over what stands beside; how far they slide out to be loaded; the rocket's size as it is seen in flight. */
+export const TUBES = { r: 0.148, bore: 0.132, across: 0.32, rows: 0.3, long: 1.58, step: 0.3, sunk: 0.1, aside: 0.566, pivot: [-0.12, 1.62, 0], rest: 0.26, raise: 0.62, lift: 0.5, flown: 0.86, calibre: 0.113, slide: 0.7 };
+const T = TUBES, [PX, PY] = T.pivot, BACK = PX - 0.72, SIDES = [['left', -1], ['right', 1]];
+const COLS = [-0.5, 0.5].map((k) => k * T.across), ROWS = [-1, 0, 1].map((r) => PY + r * T.rows), REACH = [2, 1, 0].map((k) => T.long + k * T.step);
 /** Where the plane of the mouths lies at height y: it leans back. */
 const LEAN = T.step / T.rows, FACE = (y) => BACK + T.long - (y - ROWS[2]) * LEAN;
-/** How far a rocket's tip lies behind its mouth, and its length against that of a short one. */
-const HID = 0.09, FAT = T.calibre / 0.1;
+/** How far a rocket's tip lies behind the middle of its mouth, and its length against that of a short one. */
+const HID = 0.15, FAT = T.calibre / 0.1;
 /** Tiles from the tail of a rocket to its tip, at size 1. */
 export const LONG = 0.98;
 const REST = 0.05, STRETCH = (T.long - HID - REST) / (LONG * FAT);
-/** The rams that raise it: where they stand on the turntable, where they hold the pod (level), and the length of their sleeves. */
-const RAM = { x: -0.4, y: 0.56, z: 0.925, grip: [0.62, 0.86], sleeve: 0.68 };
 
 /** A body with sloping sides: `low` and `high` are outlines with as many corners, [x, z] each, both the same way round; its upper edges are worn. */
 function hood(m, low, high, y0, y1, P, top, C) {
@@ -85,23 +83,23 @@ function drawn(m, edge, at, { open = false, back = null } = {}) {
   lid(rows[0], back ?? at[0], -1);
   if (!open) lid(rows.at(-1), at.at(-1), 1);
 }
-/** Half the outline of the pod, from the middle of the roof to the middle of the belly: a flat roof whose edge steps down in two levels, a steep flank, a belly cut off below. [height, side] */
-const TOP = ROWS[2] + T.r + 0.1, LOW = ROWS[0] - T.r - 0.05;
-const HALF = [[TOP, 0.6], [TOP - 0.075, 0.635], [TOP - 0.085, 0.765], [TOP - 0.25, 0.8], [TOP - 0.265, 0.85], [LOW + 0.2, 0.85], [LOW, 0.66]];
+/** Half the outline of a pod, from the middle of its roof to the middle of its belly: one strong bevel, a steep flank, a belly cut off below; and that of the frame round its mouths. [height, side] */
+const TOP = ROWS[2] + T.r + 0.1, LOW = ROWS[0] - T.r - 0.05, WIDE = 0.402;
+const HALF = [[TOP, 0.25], [TOP - 0.16, WIDE], [LOW + 0.2, WIDE], [LOW, 0.25]], HEAVY = [[TOP + 0.04, 0.26], [TOP - 0.14, WIDE + 0.028], [LOW + 0.18, WIDE + 0.028], [LOW - 0.03, 0.26]];
 const outline = (half) => [...half, ...half.slice().reverse().map(([y, z]) => [y, -z])];
-const POD = outline(HALF), CORE = outline([[ROWS[2] + 0.02, 0.66], [LOW + 0.16, 0.7], [LOW + 0.06, 0.6]]);
+const POD = outline(HALF), FRAME = outline(HEAVY), CORE = outline([[ROWS[2] + 0.02, 0.29], [LOW + 0.16, 0.34], [LOW + 0.06, 0.23]]);
 
-/** The front of the pod: a dark plate that leans back, with twelve round holes, a rubbed rim on each, and the dark bore behind it. */
+/** The front of the pod: a dark plate that leans back, with six round holes, a rubbed rim on each, and the dark bore behind it. */
 function mouths(m, C) {
   const seg = 18, put = (y, z, r, a, back) => { const h = y + Math.cos(a) * r; return [FACE(h) - back, h, z + Math.sin(a) * r]; };
   for (const [r, y] of ROWS.entries()) for (const [k, z] of COLS.entries()) {
-    const up = r === 2 ? T.r + 0.012 : T.rows / 2, down = r === 0 ? T.r + 0.03 : T.rows / 2, right = k === 3 ? T.r + 0.02 : T.across / 2, left = k === 0 ? T.r + 0.02 : T.across / 2;
+    const up = r === 2 ? T.r + 0.012 : T.rows / 2, down = r === 0 ? T.r + 0.03 : T.rows / 2, right = k === 1 ? T.r + 0.02 : T.across / 2, left = k === 0 ? T.r + 0.02 : T.across / 2;
     const corners = [[up, right], [-down, right], [-down, -left], [up, -left]].map(([v, w]) => (Math.atan2(w, v) + TAU) % TAU);
     const turns = [...Array.from({ length: seg }, (_, i) => (i / seg) * TAU), ...corners].sort((p, q) => p - q);
     for (const [i, a] of turns.entries()) {
       const b = i + 1 < turns.length ? turns[i + 1] : turns[0] + TAU, far = (t) => Math.min(Math.cos(t) > 1e-6 ? up / Math.cos(t) : Math.cos(t) < -1e-6 ? -down / Math.cos(t) : 9, Math.sin(t) > 1e-6 ? right / Math.sin(t) : Math.sin(t) < -1e-6 ? -left / Math.sin(t) : 9);
       if (b - a < 1e-4) continue;
-      m.fan([put(y, z, far(b), b, 0), put(y, z, T.bore + 0.02, b, 0), put(y, z, T.bore + 0.02, a, 0), put(y, z, far(a), a, 0)], C.low);
+      m.fan([put(y, z, far(b), b, 0), put(y, z, T.bore + 0.02, b, 0), put(y, z, T.bore + 0.02, a, 0), put(y, z, far(a), a, 0)], C.hull);
       // the rim stands out a little and is rubbed; behind it all is black
       m.fan([put(y, z, T.bore + 0.024, b, 0), put(y, z, T.bore + 0.014, b, -0.02), put(y, z, T.bore + 0.014, a, -0.02), put(y, z, T.bore + 0.024, a, 0)], C.roof);
       m.fan([put(y, z, T.bore + 0.014, b, -0.02), put(y, z, T.bore, b, -0.012), put(y, z, T.bore, a, -0.012), put(y, z, T.bore + 0.014, a, -0.02)], C.worn);
@@ -111,61 +109,54 @@ function mouths(m, C) {
     m.cyl(FACE(y) - 0.62, y, z, T.bore + 0.01, 0.02, 12, C.hole, { axis: 'x', bevel: 0 });
   }
 }
-/** Tiles from the back of the pod: where its roof stands open, and where the two bands lie over the tubes, and how wide they are. */
-const OPEN = [0.22, 1.2], BANDS = [0.5, 0.93], BAND = 0.13;
+/** Tiles from the back of a pod: where its roof stands open, and where the two bands lie over the tubes, and how wide they are; how broad the frame round its mouths is. */
+const OPEN = [0.34, 0.93], BANDS = [0.48, 0.78], BAND = 0.11, BROAD = 0.46;
 /** The back of one tube of the upper row, seen through the open roof. */
 function backs(m, C, z, sooty) {
-  const seg = 14, R = T.r - 0.008, at = [OPEN[0] - 0.05, 0.36, 0.6, OPEN[1] + 0.05];
+  const seg = 14, R = T.r - 0.008, at = [OPEN[0] - 0.05, 0.54, 0.74, OPEN[1] + 0.08];
   const v = (u, i) => { const a = ((i / seg) * 2 - 1) * 1.75, n = [Math.cos(a), Math.sin(a)]; return m.v(BACK + u, ROWS[2] + n[0] * R, z + n[1] * R, 0, n[0], n[1], mixPaint(C.hole, sooty(BACK + u, C.tube), Math.max(0, Math.min(1, (n[0] - 0.25) / 0.6)))); };
   for (let k = 0; k + 1 < at.length; k++) for (let i = 0; i < seg; i++) m.q(v(at[k], i + 1), v(at[k + 1], i + 1), v(at[k + 1], i), v(at[k], i));
 }
-function pod(m, C) {
-  const b = 0.024, high = (y) => y > ROWS[1], edge = (y) => (high(y) ? C.worn : C.hull);
+/** One pod, its middle at z = 0; `s` = the side that looks outward. */
+function pod(m, C, s) {
+  const b = 0.028, high = (y) => y > ROWS[1], edge = (y) => (high(y) ? C.worn : C.hull);
   // Soot from behind thins out forward along the roof.
-  const sooty = (x, P) => mixPaint(C.soot, P, Math.max(0, Math.min(1, (x - BACK - 0.02) / 0.42)));
-  const shade = (y, x) => sooty(x, high(y) ? C.roof : y > ROWS[0] ? C.hull : C.low);
+  const sooty = (x, P) => mixPaint(C.soot, P, Math.max(0, Math.min(1, (x - BACK - 0.02) / 0.5)));
+  const shade = (y, x) => sooty(x, y > ROWS[2] ? C.roof : y > ROWS[0] ? C.hull : C.low);
+  const lip = (y) => FACE(y) + T.sunk, neck = (y) => lip(y) - BROAD;
   // One dark core, and in it, side by side, the round backs of the upper tubes: dark where they lie against each other.
-  drawn(m, CORE, [{ x: BACK + 0.06, p: C.black }, { x: BACK + 1.42, p: C.black }]);
+  drawn(m, CORE, [{ x: BACK + 0.06, p: C.black }, { x: (y) => FACE(y) - 0.61, p: C.black }]);
+  m.box(BACK + 0.74, ROWS[2] - 0.01, 0, 0.8, 0.02, 0.62, C.hole, { bevel: 0 });
   for (const z of COLS) backs(m, C, z, sooty);
-  // The casing is closed behind and in front; between them only its sides stand, higher than the tubes.
-  const [x0, x1] = [BACK - 0.02, BACK + OPEN[0]];
+  // Closed behind; then only its thick sides stand, higher than the tubes.
+  const [x0, x1] = [BACK, BACK + OPEN[0]];
   drawn(m, POD, [{ x: x0, in: b, p: C.black }, { x: x0 + b, p: edge, own: true }, { x: x0 + b, p: (y) => shade(y, x0 + b) }, { x: x1 - b, p: (y) => shade(y, x1 - b) }, { x: x1, in: b, p: edge, own: true }, { x: x1, in: b, p: C.black }]);
-  for (const s of [-1, 1]) {
-    const wall = [[TOP - 0.045, 0.705], [TOP - 0.045, 0.765], ...HALF.slice(3), [LOW, 0.6], [ROWS[2] - 0.05, 0.69]], side = s > 0 ? wall : wall.slice().reverse().map(([y, z]) => [y, -z]);
-    drawn(m, side, [{ x: x1 - 0.03, p: (y, z) => (Math.abs(z) < 0.7 ? C.black : shade(y, x1)) }, { x: BACK + OPEN[1] + 0.03, p: (y, z) => (Math.abs(z) < 0.7 ? C.black : shade(y, 1)) }]);
-    for (const z of [0.707, 0.768]) m.tube([[x1, TOP - 0.045, s * z, 0.01], [BACK + OPEN[1], TOP - 0.045, s * z, 0.01]], 5, C.worn, { cap: false });
+  for (const w of [-1, 1]) {
+    const wall = [[TOP - 0.05, 0.306], [TOP - 0.05, 0.314], ...HALF.slice(1, 3), [LOW, 0.21], [ROWS[2] - 0.05, 0.3]], side = w > 0 ? wall : wall.slice().reverse().map(([y, z]) => [y, -z]);
+    drawn(m, side, [{ x: x1 - 0.03, p: (y, z) => (Math.abs(z) < 0.305 ? C.black : shade(y, x1)) }, { x: (y) => neck(y) + 0.05, p: (y, z) => (Math.abs(z) < 0.305 ? C.black : shade(y, 1)) }]);
+    // The one bevel is rubbed bare along both its edges.
+    m.tube([[x1, TOP - 0.05, w * 0.311, 0.012], [neck(TOP) + 0.03, TOP - 0.05, w * 0.311, 0.012]], 5, C.worn, { cap: false });
+    m.tube([[x0 + b, TOP - 0.16, w * WIDE, 0.012], [neck(TOP - 0.16) + 0.03, TOP - 0.16, w * WIDE, 0.012]], 5, C.worn, { cap: false });
   }
-  // Two thick bands of steel clamp the tubes down; they follow their backs and are bolted to the sides.
+  // Two thick bands of steel clamp the tubes down; they follow their backs.
   for (const u of BANDS) {
-    m.box(BACK + u, ROWS[2] + 0.055, 0, BAND, 0.09, 1.42, C.low, { bevel: 0.014, top: C.low });
-    for (const z of COLS) m.cyl(BACK + u, ROWS[2], z, T.r + 0.036, BAND, 18, C.hull, { axis: 'x', bevel: 0.016, capStart: true });
-    for (const s of [-1, 1]) { m.box(BACK + u, TOP - 0.03, s * 0.735, BAND + 0.03, 0.05, 0.1, C.hull, { bevel: 0.014, top: C.roof }); m.cyl(BACK + u, TOP - 0.0, s * 0.735, 0.026, 0.025, 6, C.worn, { bevel: 0.006 }); }
+    m.box(BACK + u, ROWS[2] + 0.055, 0, BAND, 0.09, 0.6, C.low, { bevel: 0.014, top: C.low });
+    for (const z of COLS) m.cyl(BACK + u, ROWS[2], z, T.r + 0.034, BAND, 18, C.hull, { axis: 'x', bevel: 0.016, capStart: true });
   }
-  // The foremost one leans back like the mouths that lie sunk in it.
-  const lip = (y) => FACE(y) + T.sunk, x2 = BACK + OPEN[1];
-  drawn(m, POD, [{ x: x2, in: b, p: C.black }, { x: x2 + b, p: edge, own: true }, { x: x2 + b, p: (y) => shade(y, x2) }, { x: (y) => lip(y) - b, p: (y) => shade(y, 1) }, { x: lip, in: b, p: edge, own: true }, { x: lip, in: 0.05, p: C.roof, own: true }, { x: (y) => FACE(y) - 0.015, in: 0.055, p: C.black, own: true }], { open: true });
-  // What closes the gap between the holes and the casing.
-  const seen = POD.flatMap(([y, z], i) => { const [v, w] = POD[(i + 1) % POD.length]; return Array.from({ length: 5 }, (_, k) => [y + ((v - y) * k) / 5, z + ((w - z) * k) / 5]); }), Y0 = ROWS[0] - T.r - 0.03, Y1 = ROWS[2] + T.r + 0.012, Z = COLS[3] + T.r + 0.02;
+  // The frame round the mouths: heavier than the body, cut at the same slant before and behind.
+  drawn(m, FRAME, [{ x: neck, in: 0.05, p: C.black }, { x: (y) => neck(y) + b, p: edge, own: true }, { x: (y) => neck(y) + b, p: (y) => shade(y, 1) }, { x: (y) => lip(y) - 0.055, p: (y) => shade(y, 1) }, { x: lip, in: 0.055, p: C.worn, own: true }, { x: lip, in: 0.055, p: C.roof, own: true }, { x: lip, in: 0.1, p: C.roof, own: true }, { x: (y) => FACE(y) - 0.015, in: 0.11, p: C.black, own: true }], { open: true });
+  // What closes the gap between the holes and the frame.
+  const seen = FRAME.flatMap(([y, z], i) => { const [v, w] = FRAME[(i + 1) % FRAME.length]; return Array.from({ length: 5 }, (_, k) => [y + ((v - y) * k) / 5, z + ((w - z) * k) / 5]); }), Y0 = ROWS[0] - T.r - 0.03, Y1 = ROWS[2] + T.r + 0.012, Z = COLS[1] + T.r + 0.02;
   const near = ([y, z]) => [Math.max(Y0, Math.min(Y1, y)), Math.max(-Z, Math.min(Z, z))], on = ([y, z]) => [FACE(y), y, z];
   for (const [i, q] of seen.entries()) { const e = seen[(i + 1) % seen.length]; m.fan([on(q), on(e), on(near(e)), on(near(q))], C.low); }
   mouths(m, C);
-
-  for (const s of [-1, 1]) {
-    // Lifting eyes: a pair in front, a pair behind.
-    for (const u of [0.09, 1.3]) m.tube([[-0.05, 0], [-0.045, 0.05], [0, 0.075], [0.045, 0.05], [0.05, 0]].map(([v, h]) => [BACK + u + v, TOP + h - 0.005, s * 0.5, 0.014]), 5, C.worn);
-    // The flanks: a skirt with its own step, lower than the roof; its olive paint is rubbed off towards the front and along the bottom.
-    const rubbed = (k) => (y) => (y > ROWS[1] + 0.12 ? mixPaint(C.oliveTop, C.roof, k) : y > ROWS[0] + 0.1 ? mixPaint(C.olive, C.hull, k) : mixPaint(C.olive, C.hull, Math.min(1, k + 0.35)));
-    drawn(m, outline([[ROWS[1] + 0.2, 0.028], [ROWS[1] + 0.16, 0.05], [ROWS[0] - 0.02, 0.05]]).map(([y, z]) => [y, z + s * 0.86]), [[0.1, 0.5], [0.16, 0.1], [0.5, 0], [0.7, 0.35], [0.82, 0.1], [1.02, 0.7]].map(([u, k]) => ({ x: BACK + u, p: rubbed(k) })));
-    // Lugs for the rams.
-    m.box(RAM.grip[0], RAM.grip[1], s * (RAM.z - 0.02), 0.2, 0.2, 0.17, C.low, { bevel: 0.03, bottom: true, top: C.hull });
-    m.cyl(RAM.grip[0], RAM.grip[1], s * (RAM.z + 0.07), 0.05, 0.03, 10, C.worn, { axis: 'z', bevel: 0.008, capStart: true });
-  }
-  // The one flat box of its sensors, on the rear slab, and the amber lamp that says ready.
-  m.box(BACK + 0.09, TOP + 0.03, -0.26, 0.15, 0.06, 0.2, C.low, { bevel: 0.015, top: C.hull });
-  m.box(BACK + 0.167, TOP + 0.033, -0.26, 0.008, 0.035, 0.13, C.hole, { bevel: 0 });
-  m.cyl(BACK + 0.085, TOP + 0.064, -0.26, 0.022, 0.02, 10, C.amber, { bevel: 0.005 });
+  // A flank of its own on the outer side: a skirt with a step, its olive paint rubbed off towards the front and along the bottom.
+  const rubbed = (k) => (y) => (y > ROWS[1] + 0.1 ? mixPaint(C.oliveTop, C.roof, k) : y > ROWS[0] + 0.1 ? mixPaint(C.olive, C.hull, k) : mixPaint(C.olive, C.hull, Math.min(1, k + 0.35)));
+  drawn(m, outline([[ROWS[1] + 0.17, 0.01], [ROWS[1] + 0.1, 0.028], [ROWS[0] + 0.02, 0.028]]).map(([y, z]) => [y, z + s * WIDE]), [[0.06, 0.5], [0.14, 0.1], [0.6, 0], [0.9, 0.35], [1.1, 0.1], [1.45, 0.7]].map(([u, k]) => ({ x: BACK + u, p: rubbed(k) })));
+  // One lifting eye behind.
+  m.tube([[-0.06, 0], [-0.055, 0.055], [0, 0.085], [0.055, 0.055], [0.06, 0]].map(([v, h]) => [BACK + 0.1 , TOP + h - 0.005, v * 1.3, 0.016]), 5, C.worn);
   // Behind: the ends of the nozzles in the soot.
-  for (const y of ROWS) for (const z of COLS) { m.cyl(BACK - 0.05, y, z, 0.125, 0.09, 12, C.low, { axis: 'x', r2: 0.14, bevel: 0, capStart: true }); m.cyl(BACK - 0.098, y, z, 0.095, 0.008, 12, C.hole, { axis: 'x', bevel: 0, capStart: true }); }
+  for (const y of ROWS) for (const z of COLS) { m.cyl(BACK - 0.04, y, z, 0.125, 0.09, 12, C.low, { axis: 'x', r2: 0.142, bevel: 0, capStart: true }); m.cyl(BACK - 0.088, y, z, 0.095, 0.008, 12, C.hole, { axis: 'x', bevel: 0, capStart: true }); }
 }
 
 function deck(m, C) {
@@ -182,8 +173,8 @@ function deck(m, C) {
   }
   m.box(-1.66, 0.3, -0.2, 0.07, 0.05, 1.22, C.low, { bevel: 0.012, top: C.hull });
   // The hatch: an armoured lid in two leaves, hinged on the left, one of them shut and the other pushed half over it.
-  m.box(-1.49, 0.375, -0.6, 0.9, 0.05, 0.5, C.olive, { bevel: 0.018, top: C.oliveTop });
-  m.box(-1.52, 0.425, -0.42, 0.8, 0.045, 0.42, C.olive, { bevel: 0.018, top: C.oliveTop });
+  m.box(-1.49, 0.375, -0.6, 0.9, 0.05, 0.5, C.low, { bevel: 0.018, top: C.hull });
+  m.box(-1.52, 0.425, -0.42, 0.8, 0.045, 0.42, C.low, { bevel: 0.018, top: C.hull });
   for (const x of [-1.78, -1.52, -1.26]) m.box(x, 0.462, -0.42, 0.045, 0.035, 0.36, C.low, { bevel: 0.01, top: C.hull });
   m.tube([[-1.91, 0.45, -0.205, 0.012], [-1.13, 0.45, -0.205, 0.012]], 5, C.worn);
   for (const x of [-1.74, -1.24]) m.cyl(x, 0.375, -0.86, 0.036, 0.16, 8, C.low, { axis: 'x', bevel: 0.008, capStart: true });
@@ -205,54 +196,51 @@ function launcher(cap) {
   deck(m, C);
   m.part('table', 0, 0.3, 0, () => {
     m.prism([[0.92, -0.42], [0.92, 0.42], [0.5, 0.88], [-0.66, 0.88], [-0.94, 0.62], [-0.94, -0.62], [-0.66, -0.88], [0.5, -0.88]], 0.27, 0.4, C.low, { bevel: 0.03, top: C.hull });
-    // Dark under the pod: no light falls there. Two rails on which it slides out.
-    m.box(0.12, 0.404, 0, 1.4, 0.01, 1.3, C.low, { bevel: 0 });
-    for (const s of [-1, 1]) m.box(0.05, 0.43, s * T.across, 1.6, 0.05, 0.07, C.hull, { bevel: 0.012, top: C.roof });
-    for (const s of [-1, 1]) {
-      // The trunnions in which it swings: heavy sloping cheeks, a boss with its pin on each, and the feet of the rams.
-      hood(m, [[PX - 0.4, s * 0.87], [PX + 0.34, s * 0.87], [PX + 0.34, s * 0.985], [PX - 0.4, s * 0.985]], [[PX - 0.17, s * 0.875], [PX + 0.13, s * 0.875], [PX + 0.13, s * 0.95], [PX - 0.17, s * 0.95]], 0.36, PY + 0.2, C.olive, C.oliveTop, C.worn);
-      m.cyl(PX, PY + 0.03, s * 0.975, 0.11, 0.06, 14, C.hull, { axis: 'z', bevel: 0.015, capStart: true });
-      m.box(RAM.x + 0.06, RAM.y - 0.08, s * RAM.z, 0.3, 0.14, 0.18, C.low, { bevel: 0.03, top: C.hull });
-    }
-    // The hatch through which the rockets come up, with its frame.
-    m.box(-0.42, 0.41, 0, 0.42, 0.01, 1.3, C.black, { bevel: 0 });
-    for (const s of [-1, 1]) m.box(-0.42 + s * 0.23, 0.415, 0, 0.05, 0.04, 1.34, C.hull, { bevel: 0.012 });
+    // Dark under the pods and between them: no light falls there.
+    m.box(0.02, 0.404, 0, 1.6, 0.01, 1.62, C.black, { bevel: 0 });
+    // The hatches through which the rockets come up, with their frames.
+    for (const [, s] of SIDES) for (const u of [-1, 1]) m.box(-0.42 + u * 0.23, 0.415, s * 0.55, 0.05, 0.04, 0.46, C.hull, { bevel: 0.012 });
+    // The core: narrow and armoured, lower than the pods; it bears the shaft in two cheeks.
+    hood(m, [[-0.86, -0.13], [0.78, -0.13], [0.78, 0.13], [-0.86, 0.13]], [[-0.7, -0.1], [0.5, -0.1], [0.5, 0.1], [-0.7, 0.1]], 0.36, 0.86, C.black, C.low);
+    for (const s of [-1, 1]) hood(m, [[PX - 0.34, s * 0.075], [PX + 0.34, s * 0.075], [PX + 0.34, s * 0.125], [PX - 0.34, s * 0.125]], [[PX - 0.13, s * 0.075], [PX + 0.13, s * 0.075], [PX + 0.13, s * 0.12], [PX - 0.13, s * 0.12]], 0.5, PY + 0.06, C.low, C.hull);
+    // Its sight: one flat box with a dark window, and the amber lamp that says ready.
+    m.box(0.36, 0.93, 0, 0.3, 0.16, 0.18, C.low, { bevel: 0.025, top: C.low });
+    m.box(0.512, 0.95, 0, 0.008, 0.08, 0.12, C.hole, { bevel: 0 });
+    m.cyl(0.3, 1.015, 0, 0.026, 0.02, 10, C.amber, { bevel: 0.005 });
+    // A thick hose from the core to the ring.
+    m.tube([[-0.62, 0.84, 0, 0.034], [-0.78, 0.86, 0.01, 0.034], [-0.9, 0.7, 0.03, 0.034], [-0.92, 0.42, 0.04, 0.034]], 7, C.rubber);
   });
-  // The rams: thick sleeves that turn in their feet, and bright rods that slide in them.
-  m.part('ram', RAM.x, RAM.y, 0, () => { for (const s of [-1, 1]) {
-    m.cyl(RAM.x + RAM.sleeve / 2, RAM.y, s * RAM.z, 0.088, RAM.sleeve, 14, C.hull, { axis: 'x', bevel: 0.015, capStart: true });
-    for (const x of [0.06, RAM.sleeve - 0.05]) m.cyl(RAM.x + x, RAM.y, s * RAM.z, 0.1, 0.09, 14, C.low, { axis: 'x', bevel: 0.015, capStart: true });
-  } }, 'table');
-  m.part('rod', RAM.x, RAM.y, 0, () => { for (const s of [-1, 1]) m.cyl(RAM.x + RAM.sleeve / 2 + 0.02, RAM.y, s * RAM.z, 0.056, RAM.sleeve - 0.04, 12, C.rod, { axis: 'x', bevel: 0 }); }, 'ram');
-  m.part('bundle', PX, PY, 0, () => pod(m, C), 'table');
-  // The blast plate: thick steel, bent twice, its wings folded forward, burnt where the fire strikes, on ribs.
-  m.part('plate', -0.8, 0.42, 0, () => {
-    const at = [[-0.76, 0.42], [-0.82, 0.74], [-0.99, 1.02], [-1.26, 1.16]], thick = 0.055, W = 0.62, wing = 0.24, fold = 0.13;
-    const side = [-1, -0.72, -0.5, -0.3, -0.1, 0.1, 0.3, 0.5, 0.72, 1].map((k) => [k * (W + wing), Math.max(0, Math.abs(k) * (W + wing) - W) * (fold / wing)]), last = side.length - 1;
+  // The column on which the shaft rises; at rest it is sunk in the core.
+  m.part('column', PX, PY, 0, () => m.box(PX, PY - 0.42, 0, 0.34, 0.76, 0.14, C.low, { bevel: 0.015 }), 'table');
+  // The shaft goes through both cheeks and carries the pods; it turns with them.
+  m.part('shaft', PX, PY, 0, () => {
+    m.cyl(PX, PY, 0, 0.115, 0.36, 16, C.hull, { axis: 'z', bevel: 0.01 });
+    m.box(PX + 0.02, PY + 0.1, 0, 0.16, 0.06, 0.14, C.low, { bevel: 0.015, top: C.low });
+  }, 'table');
+  for (const [name, s] of SIDES) m.part(name, PX, PY, 0, () => m.at(0, 0, s * T.aside, 0, () => pod(m, C, s)), 'table');
+  // A blast plate behind each: thick steel, bent twice, burnt where the fire strikes.
+  m.part('plate', -0.85, 0.42, 0, () => { for (const [, s] of SIDES) m.at(0, 0, s * T.aside, 0, () => {
+    const at = [[-0.86, 0.5], [-0.95, 0.76], [-1.12, 0.98], [-1.36, 1.1]], thick = 0.055, W = 0.375, side = [-1, -0.7, -0.35, 0, 0.35, 0.7, 1].map((k) => k * W), last = side.length - 1;
     // Soot thins out toward the sides and the upper edge, unevenly.
-    const paint = (i, k) => { const u = side[k][0] / (W + wing), far = Math.hypot(u * 1.15, i * 0.26) + 0.12 * Math.sin(k * 2.7 + i * 1.9); return mixPaint(C.soot, C.roof, Math.max(0, Math.min(1, (far - 0.55) / 0.62))); };
-    const p = (i, k, back) => [at[i][0] + side[k][1] - back, at[i][1] - (k === 0 || k === last ? 0.07 * i / 3 : 0), side[k][0]];
+    const paint = (i, k) => { const far = Math.hypot((side[k] / W) * 0.95, i * 0.27) + 0.12 * Math.sin(k * 2.7 + i * 1.9 + s); return mixPaint(C.soot, C.roof, Math.max(0, Math.min(1, (far - 0.5) / 0.65))); };
+    const p = (i, k, back) => [at[i][0] - back, at[i][1] - (k === 0 || k === last ? 0.05 * i / 3 : 0), side[k]];
     for (let i = 0; i < 3; i++) {
       const l = Math.hypot(at[i + 1][0] - at[i][0], at[i + 1][1] - at[i][1]), n = [(at[i + 1][1] - at[i][1]) / l, (at[i][0] - at[i + 1][0]) / l];
       for (let k = 0; k < last; k++) {
-        const lean = -Math.sign(Math.round((side[k][0] + side[k + 1][0]) * 10)) * (side[k][1] !== side[k + 1][1] ? 0.45 : 0);
-        const [a, b, c, d] = [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]].map(([u, v]) => m.v(...p(u, v, 0), n[0], n[1], lean, paint(u, v)));
-        m.q(a, b, c, d);
+        const [a, c, d, e] = [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]].map(([u, v]) => m.v(...p(u, v, 0), n[0], n[1], 0, paint(u, v)));
+        m.q(a, c, d, e);
         m.fan([p(i, k, thick), p(i, k + 1, thick), p(i + 1, k + 1, thick), p(i + 1, k, thick)], C.low);
       }
     }
-    // Ribs on the side of the fire cut it into fields.
-    for (const z of [-0.42, -0.14, 0.14, 0.42]) for (let i = 0; i < 3; i++) { const [a, b] = [at[i], at[i + 1]]; m.tube([[a[0] + 0.012, a[1] + 0.01, z, 0.028], [b[0] + 0.012, b[1] + 0.01, z, 0.028]], 4, C.low, { cap: false }); }
-    // Its upper edge is ground bright; two ribs hold it from behind.
+    // Its upper edge is ground bright; its sides are thick.
     m.tube(side.map((_, k) => [...p(3, k, thick / 2), 0.034]), 6, C.worn);
-    for (const k of [0, last]) m.tube(at.map((_, i) => [...p(i, k, thick / 2), 0.03]), 6, C.hull);
-    for (const z of [-0.4, 0.4]) m.fan([[-0.82, 0.42, z], [-1.24, 1.08, z], [-1.02, 0.5, z]], C.low).fan([[-0.82, 0.42, z], [-1.02, 0.5, z], [-1.24, 1.08, z]], C.low);
-  }, 'table');
+    for (const k of [0, last]) m.tube(at.map((_, i) => [...p(i, k, thick / 2), 0.034]), 6, C.hull);
+  }); }, 'table');
   return new Rig('rocketTubes', m, { cap, tints: 2 });
 }
 
 /** Where the twelve lie, in the order in which they are loaded, low row first: the middle of the rocket's tail, which way it points (level), its size and its length against its width. */
-export const SEATS = ROWS.flatMap((y, r) => COLS.map((z) => ({ part: 'bundle', at: [BACK + REST + (2 - r) * T.step, y, z], way: [1, 0, 0], size: FAT, long: STRETCH, mouth: [BACK + REACH[r], y, z] })));
+export const SEATS = ROWS.flatMap((y, r) => SIDES.flatMap(([part, s]) => COLS.map((c) => [part, s * T.aside + c])).map(([part, z]) => ({ part, at: [BACK + REST + (2 - r) * T.step, y, z], way: [1, 0, 0], size: FAT, long: STRETCH, mouth: [BACK + REACH[r], y, z] })));
 /** Radians by which a rocket stands up in the hatch when it comes. */
 export const HATCH = 1.05;
 
@@ -277,16 +265,17 @@ function rocket(cap) {
 export function build({ cap = 4 } = {}) {
   return new RigSet('rockets', { tubes: launcher(cap), rocket: rocket(cap * 24), rim: rim(cap * 4) });
 }
-/** Tiles by which a shot throws the bundle back in its bed. */
-const KICK = 0.11;
+/** Tiles by which a shot throws its pod back in its bed. */
+const KICK = 0.1;
 const ease = (k) => k * k * (3 - 2 * k);
 export function pose(o, s) {
-  const r = o.put('tubes', s), worn = 1 + 0.3 * (s.dark ?? 0), k = s.kick || 0, up = ease(Math.max(0, Math.min(1, s.up || 0))), lean = T.raise * up + 0.035 * k, slide = T.slide * ease(s.out || 0) * (1 - up);
-  // Where the rams hold the bundle now, seen from their feet.
-  const gx = RAM.grip[0] - PX, gy = RAM.grip[1] - PY, c = Math.cos(lean), n = Math.sin(lean);
-  const dx = PX + slide + gx * c - gy * n - RAM.x, dy = PY + gx * n + gy * c - RAM.y, far = Math.hypot(dx, dy);
-  r.turn('table', 0, s.aim || 0, 0).turn('bundle', 0, 0, lean).move('bundle', slide - KICK * k * Math.cos(lean), -KICK * k * Math.sin(lean), 0);
-  r.turn('ram', 0, 0, Math.atan2(dy, dx)).move('rod', Math.max(0, far - RAM.sleeve), 0, 0);
+  const r = o.put('tubes', s), worn = 1 + 0.3 * (s.dark ?? 0), up = ease(Math.max(0, Math.min(1, s.up || 0))), slide = T.slide * ease(s.out || 0) * (1 - up), level = T.rest + (T.raise - T.rest) * up;
+  const aim = s.aim || 0, high = T.lift * ease(Math.min(1, Math.abs(Math.atan2(Math.sin(aim), Math.cos(aim))) / 0.8));
+  r.turn('table', 0, aim, 0).turn('shaft', 0, 0, level).move('shaft', 0, high, 0).move('column', 0, high, 0);
+  for (const [i, [name]] of SIDES.entries()) {
+    const k = s.kick?.[i] ?? 0, lean = level + 0.03 * k, by = slide - KICK * k;
+    r.turn(name, 0, 0, lean).move(name, by * Math.cos(lean), by * Math.sin(lean) + high, 0);
+  }
   return r.move('plate', 0, s.plate === false ? -3 : 0, 0).glow(1, s.ready ?? 1).tint(1, worn, worn, worn).done();
 }
 export function poseRocket(o, s) {
