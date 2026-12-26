@@ -84,7 +84,7 @@ const FRAG = /* glsl */ `
       vec4 a0, b0, x0, a1, b1, x1;
       read(p, i0, t - t0, flip, a0, b0, x0); read(p, i0 + 1.0, t - t1, flip, a1, b1, x1);
       vec4 A = mix(a0, a1, f), B = mix(b0, b1, f), X = mix(x0, x1, f);
-      vec2 rim = smoothstep(vec2(0.0), vec2(uRepeat > 0.5 ? 0.0001 : 0.05, 0.09), p) * smoothstep(vec2(0.0), vec2(uRepeat > 0.5 ? 0.0001 : 0.05, 0.09), 1.0 - p); float edge = rim.x * rim.y;
+      vec2 rim = smoothstep(vec2(0.0), vec2(uRepeat > 0.5 ? 0.0001 : 0.2, 0.09), p) * smoothstep(vec2(0.0), vec2(uRepeat > 0.5 ? 0.0001 : 0.2, 0.09), 1.0 - p); float edge = rim.x * rim.y;
       // How much of it there is, unevenly along the way.
       float ends = uRepeat > 0.5 ? smoothstep(0.0, uTorn > 0.5 ? 0.9 : 2.2, uBox.y - along + (nz(vP * 1.7) - 0.5) * 0.9) * smoothstep(-0.1, 0.5, along) : 1.0;
       float share = uFade * edge * ends * (1.0 - smoothstep(uThin.x, uThin.y, age * (0.85 + 0.3 * nz(vec2(along * 0.6, uSeed * 9.0)))));

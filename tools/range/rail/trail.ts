@@ -39,7 +39,9 @@ const FRAG = /* glsl */ `
     float w = 0.05 + 0.3 * pow(q, 0.75), y = (b + 0.1 * q) / w;
     if (abs(y) < 2.6) {
       float n = 0.6 * nz(vec2(a * 0.9 + seed, y * 1.1 + q * 0.7)) + 0.4 * nz(vec2(a * 2.3 + seed, y * 2.1 - q)), torn = smoothstep(0.35, 2.0, q);
-      float veil = exp(-y * y) * smoothstep(0.1 + 0.26 * torn, 0.66 + 0.2 * torn, n + 0.06) * smoothstep(0.03, 0.2, q) * (1.0 - smoothstep(1.1, ${TRAIL.hangs.toFixed(2)}, q)) * 0.55;
+      float veil = exp(-y * y) * smoothstep(0.1 + 0.26 * torn, 0.66 + 0.2 * torn, n + 0.06) * smoothstep(0.03, 0.2, q) * (1.0 - smoothstep(1.1, ${TRAIL.hangs.toFixed(2)}, q)) * 0.55
+        // Both ends run out, raggedly.
+        * smoothstep(0.0, 1.4, a - 0.5 * n) * smoothstep(0.0, 2.6, uBox.x - a - 0.9 * n);
       vec3 lit = uAmbient * 1.3 + uSunCol * 0.8;
       for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uFlashN) break; float r = max(distance(uFlashPos[i].xyz, vW), 0.35); lit += uFlashCol[i] * nmFlashAtt(r, uFlashPos[i].w) * 0.5; }
       for (int i = 0; i < ${MAX_CONE}; i++) { if (i >= uConeN) break; vec3 l; lit += uConeCol[i].rgb * nmConeSoft(vW, i, l) * 0.6; }
