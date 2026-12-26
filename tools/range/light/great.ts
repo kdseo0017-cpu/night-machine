@@ -130,8 +130,8 @@ const PILOT = 2.6;
 /** What the later pushes sweep along: clods of the same ground. */
 const CLODS: Burst = { out: [11, 24], up: [0.5, 3], size: [0.05, 0.2], life: 0.85, hot: 0, color: [0.13, 0.095, 0.065], tone: [0.5, 1.3], from: 0.4 };
 const SWEEP: Burst = { out: [13, 28], up: [0.5, 2.8], size: [0.06, 0.27], life: 0.85, hot: 0, color: [0.3, 0.29, 0.28], tone: [0.15, 1.4], from: 0.4 };
-/** How much of a wave of sand a surge drives out, 1 = as much as the blow. [Claude, for testing] */
-const WAVE = 0.5;
+/** How much sand the wave of a surge carries, 1 = as much as that of the blow. [Claude, for testing] */
+const WAVE = 1;
 /** Seconds until the blow reaches somebody so far from the rim. */
 const reached = (rim: number): number => (rim <= 0 ? 0 : -Math.log(Math.max(0.02, 1 - rim / 17)) / 2.3);
 const HOT = new THREE.Color(1, 0.36, 0.1);
