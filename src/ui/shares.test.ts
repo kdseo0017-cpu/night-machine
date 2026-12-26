@@ -327,6 +327,24 @@ describe('the fuel in the card', () => {
     expect(html).not.toContain('class="start calls"');
   });
 
+  it('with the lever down it says that nobody can bring fuel, and so does the button that asks for it', () => {
+    const { session, board } = stopped(0, true);
+    const { b } = board();
+    const card = (): string => heartCard(session, board());
+    expect(card()).toContain(t('generator.awaits'));
+    b.leverDown = true;
+    expect(card()).toContain(t('fuel.leverDown'));
+    expect(card()).not.toContain(t('generator.awaits'));
+    expect(/<button[^>]*data-ask="fuel"[^>]*>[^<]*/.exec(card())![0]).toMatch(new RegExp(`disabled.*${t('fuel.leverFirst')}`));
+    // It runs, and some is left: the line stands with the fuel.
+    heartOf(board())!.holds = { shale: 40 };
+    b.fuel.running = true;
+    expect(card()).toContain(`<div class="dim">${t('fuel.leverDown')}</div>`);
+    b.leverDown = false;
+    expect(card()).not.toContain(t('fuel.leverDown'));
+    expect(card()).toContain(t('fuel.fill'));
+  });
+
   it('the notice about fuel for less than a day stands once, leads there, and goes with more fuel', () => {
     const { session, board } = stopped(0, false);
     const { b, cfg } = board();
