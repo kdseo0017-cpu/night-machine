@@ -15,6 +15,7 @@ import { DIAGONAL_STEP, STRAIGHT_STEP } from '../sim/pathfinding/types';
 import type { BattleState, Monster, Stride } from '../sim/battle/types';
 import type { Newcomer } from '../sim/battle/crew';
 import type { GameCommand, GameEvent } from '../sim/types';
+import { Waits } from './waits';
 
 /** A record file: the command log, and the hash of the world it ends in, to prove that a replay matches. */
 export interface RecordFile extends CommandLog {
@@ -102,8 +103,8 @@ export class Session {
   readonly diary: Entry[];
   /** How it ran on this page. The page fills it in; nothing in the run looks at it, and no save keeps it. */
   readonly ran: Stretch[] = [];
-  /** For how many ticks of the working day a machine, by its id, has waited for an otter, and when that was counted last (./waits.ts). No save keeps it. */
-  readonly waits = new Map<number, { waited: number; seen: number }>();
+  /** The machines, by their ids, that wait for an otter. No save keeps it. */
+  readonly waits = new Waits<number>();
 
   private readonly recorder: Recorder;
   /** What the log says of its config: more than one for a run from an earlier page. */

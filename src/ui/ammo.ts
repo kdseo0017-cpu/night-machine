@@ -6,6 +6,7 @@ import { ammoLies, heldBack } from '../sim/battle/loading';
 import { ammoOf, readAmmo } from '../sim/battle/rounds';
 import type { DeckObject } from '../sim/battle/types';
 import { approach, mayLoad, placeTiles, reachOf } from '../sim/battle/ways';
+import { outsideText } from './ammoPlace';
 import { escape, swatch } from './bits';
 import { t } from './i18n';
 
@@ -34,6 +35,8 @@ export interface Store {
   cutOff: boolean;
   /** One of them is not full, and what lies aboard is kept for a turret that is still to be built. */
   kept: boolean;
+  /** What to say when all that lies aboard for it is outside the walls; '' = nothing. */
+  outside: string;
   /** null = it can fire, as far as this goes. */
   silent: Silent | null;
 }
@@ -70,6 +73,7 @@ export function storeOf(board: Board, guns: readonly number[]): Store | null {
     coming,
     cutOff: cut.length > 0,
     kept,
+    outside: outsideText(board, first.item),
     silent: all.some((x) => x.shots === 0) ? why() : null,
   };
 }
@@ -82,11 +86,11 @@ export function silentHtml({ item, coming, silent }: Store): string {
 }
 
 /** The store of these turrets on their card: the bar with its number, how much lies aboard, and what is being brought. */
-export function storeHtml({ item, held, most, share, stock, coming, cutOff, kept, silent }: Store): string {
+export function storeHtml({ item, held, most, share, stock, coming, cutOff, kept, outside, silent }: Store): string {
   const color = share < FEW ? COLORS.few : COLORS.fine;
   const bar = `<div class="meter"><span>${swatch(item)}${escape(nameOf(item))}</span><em>${held} / ${most}</em><div><u style="width:${(100 * share).toFixed(1)}%;background:${color}"></u></div></div>`;
   const brought = coming > 0 ? `<div class="fine">${escape(t('ammo.coming', { n: coming }))}</div>` : silent === 'unloaded' ? `<div class="dim">${escape(t('ammo.how'))}</div>` : cutOff && silent === null ? `<div class="warn">${escape(t('ammo.noWay'))}</div>` : kept ? `<div class="dim">${escape(t('ammo.kept'))}</div>` : '';
-  return `<div class="ammo" data-ask="item.${item}">${bar}<div class="${stock > 0 ? 'dim' : 'warn'}">${escape(t('ammo.stock', { n: stock }))}</div></div>${brought}`;
+  return `<div class="ammo" data-ask="item.${item}">${bar}<div class="${stock > 0 ? 'dim' : 'warn'}">${escape(t('ammo.stock', { n: stock }))}</div>${outside && `<div class="warn">${escape(outside)}</div>`}</div>${brought}`;
 }
 
 export interface Empty {

@@ -24,7 +24,8 @@ import { joinedText } from './skills';
 import { spanText } from './timeWords';
 import { turretHome } from './parts';
 import { emptyChips } from './ammo';
-import { countWaits } from './waits';
+import { outsideNote, shutOut } from './ammoPlace';
+import { countWaits, Waits } from './waits';
 import { firstChip } from './bench';
 
 type Colour = 'red' | 'yellow' | 'green';
@@ -60,6 +61,8 @@ const NEARLY_EMPTY = { on: 5, off: 6 };
 const STUCK_HOURS = 1;
 /** Working hours for which nobody has been at a bench that empty turrets wait for, before a word about it [ops 2026-12-26, for testing]. */
 const UNMADE_HOURS = 6;
+/** Working hours for which ammunition lies outside the walls, with no room inside, before a word about it [Claude, for testing]. */
+const OUTSIDE_HOURS = 6;
 /** What a bench says of itself when nothing but an otter is lacking. */
 const UNMANNED: ReadonlySet<DeviceStatus> = new Set(['noOtter', 'nobody', 'busy']);
 /** While the lever is down in a raid only these stand (docs/design/raids-screen.md, 1.8.7). */
@@ -107,6 +110,8 @@ export class Notes {
     this.lacking = false;
     this.stuck.clear();
     this.unmade.clear();
+    this.shut.clear();
+    this.shutTold = -1;
     this.digs = null;
     this.looked = -1e9;
     this.unsaved = false;
@@ -217,28 +222,34 @@ export class Notes {
     return heavy.filter((o) => now - (this.stuck.get(o.id) ?? now) >= STUCK_HOURS * session.hourTicks);
   }
 
-  /** For how many ticks of the working day nobody has been at a bench for what empty turrets wait for, and when that was counted last. */
-  private unmade = new Map<string, { waited: number; seen: number }>();
+  /** What empty turrets wait for while nobody is at a bench for it. */
+  private unmade = new Waits<string>();
 
   /** The ammunition that empty turrets have been waiting for in vain, for want of an otter at the bench and of nothing else. */
   private nobodyMakes(session: Session, board: Board): string[] {
     const { b, cfg } = board;
-    const now = session.world.clock.tick;
-    const { hour } = session.sky;
     const { urgent } = turnsOf(board);
     const idle = (item: string): boolean => {
       const benches = b.objects.filter((o) => objectDef(cfg, o).device?.makes.includes(item));
       return !benches.some((o) => crewOf(board, o)) && benches.some((o) => UNMANNED.has(deviceStatus(board, o)));
     };
     const waits = Object.keys(urgent).filter((item) => (urgent[item] ?? 0) > 0 && idle(item));
-    for (const item of this.unmade.keys()) if (!waits.includes(item)) this.unmade.delete(item);
-    return waits.filter((item) => {
-      const { waited, seen } = this.unmade.get(item) ?? { waited: 0, seen: now };
-      // At night they sleep, and the evening is free.
-      const sum = waited + (hour >= cfg.time.workFrom && hour < cfg.time.workTo ? now - seen : 0);
-      this.unmade.set(item, { waited: sum, seen: now });
-      return sum >= UNMADE_HOURS * session.hourTicks;
-    });
+    this.unmade.look(session, waits);
+    return waits.filter((item) => this.unmade.long(session, item, UNMADE_HOURS));
+  }
+
+  /** Ammunition that lies outside the walls with no room for it inside, and the number of raids there had been when that was told last. */
+  private shut = new Waits<string>();
+  private shutTold = -1;
+
+  /** Tells of it once between two raids at most, and not beside another word about ammunition [ops 2026-12-26, for testing]. */
+  private lookOutside(session: Session, board: Board, alone: boolean): void {
+    const items = shutOut(board);
+    this.shut.look(session, items);
+    const raids = board.b.records.length;
+    if (!alone || raids === this.shutTold || !items.some((item) => this.shut.long(session, item, OUTSIDE_HOURS))) return;
+    this.shutTold = raids;
+    this.add({ id: 'outside', colour: 'yellow', ...outsideNote(board, items) }, (now) => shutOut(now).length > 0);
   }
 
   /**
@@ -280,6 +291,7 @@ export class Notes {
       add('raid', 'red', b.leverDown || !b.fuel.running ? text : `${text}\n${t('chip.unarmed')}`, { tile: heart, urgent: !b.leverDown, ...(b.leverDown ? { ask: 'raid' } : {}) });
     }
     for (const { id, text, ...at } of emptyChips(board, this.nobodyMakes(session, board))) add(id, b.raid ? 'red' : 'yellow', text, at);
+    this.lookOutside(session, board, out.every((x) => !x.id.startsWith('ammo')));
     const first = firstChip(board, session.world.clock);
     // Where the ammunition waits for the same machine, its own notice says so already.
     if (first && !out.some((x) => x.id === `ammo.${first.def}`)) add('first', 'yellow', first.text, { tile: first.tile });
