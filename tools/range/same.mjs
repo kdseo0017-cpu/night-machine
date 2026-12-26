@@ -2,7 +2,10 @@
  * Whether the weapons look as they did: two pages of all of them (tools/build.mjs together), played with the clock and chance
  * held (tools/look-rig.mjs), 200 monsters, high, 960x600, day and night; the difference of all pixels at a few moments.
  *
- *   node tools/range/same.mjs <before.html> <after.html> [--scenes=rockets,autocannon,pulse,rail,light] [--at=1.1,1.6,3] [--skies=day,night]
+ * A few pictures are not quite steady (the rockets by day differ now and then from one run of a page to the next). So where two
+ * differ, both pages play again, up to --tries times: they are the same if both have shown the very same picture.
+ *
+ *   node tools/range/same.mjs <before.html> <after.html> [--scenes=rockets,autocannon,pulse,rail,light] [--at=1.1,1.6,3] [--skies=day,night] [--tries=5]
  */
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -40,10 +43,14 @@ async function play(browser, file, scene, sky) {
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const paper = await browser.newPage();
 for (const scene of flag('scenes', 'rockets,autocannon,pulse,rail,light').split(',')) for (const sky of flag('skies', 'day,night').split(',')) {
-  const [a, b] = [await play(browser, files[0], scene, sky), await play(browser, files[1], scene, sky)];
+  const hash = (x) => createHash('sha256').update(x).digest('hex'), runs = [[], []];
+  const same = (i) => runs[0].some((p) => runs[1].some((q) => hash(p[i][1]) === hash(q[i][1])));
+  do for (const k of [0, 1]) runs[k].push(await play(browser, files[k], scene, sky));
+  while (runs[0].length < +flag('tries', 5) && runs[0][0].some((_, i) => !same(i)));
+  const [[a], [b]] = runs;
   for (const [i, [at, one]] of a.entries()) {
-    const two = b[i][1], hash = (x) => createHash('sha256').update(x).digest('hex');
-    const { mean, most, share } = hash(one) === hash(two) ? { mean: 0, most: 0, share: 0 } : await paper.evaluate(async (pair) => {
+    const two = b[i][1];
+    const { mean, most, share } = same(i) ? { mean: 0, most: 0, share: 0 } : await paper.evaluate(async (pair) => {
       const [p, q] = await Promise.all(pair.map(async (d) => {
         const m = await createImageBitmap(await (await fetch(`data:image/png;base64,${d}`)).blob()), c = new OffscreenCanvas(m.width, m.height).getContext('2d');
         c.drawImage(m, 0, 0);
@@ -53,7 +60,7 @@ for (const scene of flag('scenes', 'rockets,autocannon,pulse,rail,light').split(
       for (let k = 0; k < p.length; k += 4) { let d = 0; for (let c = 0; c < 3; c++) { const e = Math.abs(p[k + c] - q[k + c]); sum += e; d = Math.max(d, e); } most = Math.max(most, d); if (d) n++; }
       return { mean: sum / (p.length * 0.75), most, share: n / (p.length / 4) };
     }, [one.toString('base64'), two.toString('base64')]);
-    console.log(`${scene} ${sky} ${at} s: mean ${mean.toFixed(3)} of 255, most ${most}, pixels that differ ${(share * 100).toFixed(3)} %`);
+    console.log(`${scene} ${sky} ${at} s: mean ${mean.toFixed(3)} of 255, most ${most}, pixels that differ ${(share * 100).toFixed(3)} % (runs: ${runs[0].length})`);
   }
 }
 await browser.close();

@@ -30,7 +30,7 @@ Replace its own files and its sheets; nothing else.
 |---|---|
 | Rockets | `fx/rockets.ts`, `models/kit/rockets.*`, `packs/fire.ts`, sheets `baked/fire/` |
 | Autocannon | `fx/autocannon.ts`, `models/kit/autocannon.*`, `packs/autocannon.ts` |
-| Thermite | `fx/thermite.ts`, `iron.ts`, `roots.ts`, `soaks.ts`, `embers.ts`, its model, `packs/thermite.ts`, sheets `baked/thermite/` |
+| Thermite | (its bodies side by side with the other great guns: `tools/range/bodies.mjs`) `fx/thermite.ts`, `iron.ts`, `roots.ts`, `soaks.ts`, `embers.ts`, its model, `packs/thermite.ts`, sheets `baked/thermite/` |
 | Beam | `light/*`, `packs/light.ts`, `fx/bleach.ts`, `glare.ts`, `shaft.ts`, `melt.ts`, `gl/whiteCloud.ts`, sheets `baked/light/` |
 | Railgun | `rail/*`, sheets `baked/rail/` |
 | Pulse | `fx/pulse.ts`, `models/kit/pulse.*`, `packs/pulse.ts` |
@@ -54,6 +54,9 @@ held (`tools/look-rig.mjs`): 200 monsters, high, 960x600, day and night, two to 
 | Railgun | 0.034 | single scraps of stone |
 | Beam | 0.096 | where a few of the driven monsters and scraps lie |
 | Thermite | 0.288 | the floor of the range under the gun is wall now, so an otter stands one tile aside and the lamp falls differently; the weapon itself does not differ |
+
+Whether a new round of one weapon leaves the others alone: build this page before and after it, then
+`node tools/range/same.mjs <before.html> <after.html> --scenes=<the others>`.
 
 ## What is shared among weapons that fire together
 
