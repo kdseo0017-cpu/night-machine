@@ -153,12 +153,14 @@ for ( int i = 0; i < ${LEAN_FLASH}; i ++ ) {
   vec3 v = uFlashPos[ i ].xyz - vNmW; float d2 = dot( v, v ), w = 1.0 - d2 / ( uFlashPos[ i ].w * uFlashPos[ i ].w );
   if ( w > 0.0 ) { v *= inversesqrt( d2 + 1e-6 ); NM_ADD( v, uFlashCol[ i ] * ( w * w / ( 0.3 + d2 ) ) ) }
 }
+// <lines>
 for ( int i = 0; i < MAX_LINES; i ++ ) {
   if ( i >= uLineN ) break;
   vec3 toL;
   float att = nmLineAtt( vNmW, i, toL );
   if ( att > 0.0 ) NM_ADD( toL, uLineCol[ i ] * ( att * nmBehind( i ) ) )
 }
+// </lines>
 for ( int i = 0; i < MAX_CONES; i ++ ) {
   if ( i >= uConeN ) break;
   // Most places lie beside, behind or beyond a searchlight: they are out before the dear part begins.

@@ -3,6 +3,7 @@
  * own numbers for every gun; only what would end the show is changed: the walls hold, no other raid comes, the
  * generator gives what is asked of it. The shockwave launcher has no rules yet, so its push is made here.
  */
+import { style } from '../../src/ui/look/gl/lit';
 import { battleConfig, type GameConfig, type StartId } from '../../src/config';
 import type { ShockWave } from '../../src/ui/show';
 import { SIMS, Session } from '../../src/ui/session';
@@ -12,6 +13,8 @@ import { makeMonster } from '../../src/sim/battle/monsters';
 import type { Monster } from '../../src/sim/battle/types';
 import type { GameEvent } from '../../src/sim/types';
 import type { Sim } from '../../src/core/types';
+
+style.lines = true; // the weapons on trial shine as lines, too (gl/lit.ts)
 
 export type Weapon = 'turret' | 'mortar' | 'rifle' | 'wave' | 'flame' | 'all';
 export interface Order {
