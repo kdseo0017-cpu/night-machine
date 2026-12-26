@@ -3,11 +3,11 @@
  * docs/design/power-research-craft-skills.md, 11). Numbers [for testing] unless a tag says otherwise. What a talent does
  * to learning stands with the skills (./skills.ts).
  *
- * These tables are not part of the GameConfig: the otters go into a run in full (`crew.choose`), so tuning how they are
- * drawn changes no run, and no record or save of an earlier one. The two skills of a job set the marks an otter starts with:
- * whoever changes those raises the `version` of the config.
+ * The first three are drawn on the screen before a run and go into it in full (`crew.choose`), but the fourth otter is drawn
+ * in the run itself (src/sim/battle/rescue.ts). So whatever a draw goes by belongs to the config, order and all, and a
+ * record of an earlier draw is refused (`crewTables`).
  */
-import type { Skill } from './skills';
+import { SKILLS, type Skill } from './skills';
 
 /** The main and the second skill of each job; the raw talent has none [director]. */
 export const JOBS = {
@@ -83,3 +83,17 @@ export type PatchId = (typeof PATCHES)[number];
 /** The one small mark of an otter; each can be seen from above. */
 export const MARKINGS = ['ear', 'brows', 'stripe', 'crown', 'tail'] as const;
 export type MarkingId = (typeof MARKINGS)[number];
+
+/**
+ * All that a draw goes by, for the hash of the config. The lots fall on places in a list, so the order counts as well; the
+ * hash sorts the keys of a record, so records stand here as lists.
+ */
+export const crewTables = {
+  numbers: crewNumbers,
+  skills: SKILLS,
+  jobs: Object.entries(JOBS),
+  names: OTTER_NAMES,
+  furs: Object.entries(FURS),
+  patches: PATCHES,
+  markings: MARKINGS,
+};

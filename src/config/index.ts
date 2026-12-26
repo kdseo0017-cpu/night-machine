@@ -11,6 +11,7 @@
  */
 
 import { battleNumbers, bigRaid, lastDay, type BattleConfig } from './battle';
+import { crewTables } from './crew';
 import { wallBuildings } from './walls';
 
 export type * from './battle';
@@ -23,7 +24,7 @@ export type * from './walls';
 export type * from './wounds';
 export { SKILLS } from './skills';
 export type * from './skills';
-export { crewNumbers, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES } from './crew';
+export { crewNumbers, crewTables, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES } from './crew';
 export type * from './crew';
 
 /**
@@ -66,6 +67,8 @@ export interface GameConfig {
   /** Building content by id. */
   buildings: Record<string, BuildingDef>;
   battle: BattleConfig;
+  /** What otters are drawn by (./crew.ts). Here so that it is part of the hash; the draw reads the tables themselves. */
+  crew: typeof crewTables;
   map: {
     /**
      * Largest width and largest height `debug.map` accepts (a guard against commands that would need
@@ -95,6 +98,7 @@ export const defaultConfig: GameConfig = {
     flame: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
   },
   battle: battleNumbers,
+  crew: crewTables,
   map: {
     // Claude's choice (docs/OPEN_QUESTIONS.md, CMD-R1): 5x the side of the 200 x 200 benchmark map.
     maxSide: 1000,
