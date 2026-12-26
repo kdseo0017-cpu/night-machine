@@ -19,7 +19,6 @@ import { FLASH, type Tier } from '../tiers';
 import { Plumes, type Plume, type PlumeLook } from './plumes';
 import { Rings } from './ring';
 import { thickest, type Harm, type Post } from './rockets';
-import { Scars } from './scars';
 import { along, Trails, type P3, type Way } from './trails';
 
 const TAU = Math.PI * 2;
@@ -134,7 +133,6 @@ export class Thermobaric implements Guest {
   private blasts: Plumes | null = null;
   private muzzle: Plumes | null = null;
   private dust: Plumes | null = null;
-  private readonly scars: Scars;
   /** 0-1, how dazzled the eye is. */
   private dazzled = 0;
   private readonly bakes: { dispose(): void }[] = [];
@@ -156,7 +154,6 @@ export class Thermobaric implements Guest {
     stage.scene.add(this.models);
     this.trails = new Trails(stage.scene, 8, 5);
     this.rings = new Rings(stage.over);
-    this.scars = new Scars(stage.scene, stage.soil);
     this.guns = posts.map((p, i) => ({ ...p, clock: LOAD - 2.2 - i * 2.4, since: -1, aim: 0, seed: i * 5 + 1, target: { x: p.x, y: p.y } }));
     const course = COURSES[form];
     void this.unpack(course.blast.bake, BLAST, 6, 2).then((p) => (this.blasts = p));
@@ -226,6 +223,14 @@ export class Thermobaric implements Guest {
     for (const b of this.burnt) if (b.fire > 0 && b.strong) to = Math.max(to, b.fire < DAZZLE.holds ? 1 : Math.exp(-(b.fire - DAZZLE.holds) / DAZZLE.back));
     this.dazzled += (to - this.dazzled) * Math.min(1, dt * (to > this.dazzled ? 14 : 4));
     this.burnt = this.burnt.filter((b) => b.age < 32);
+    for (const b of this.burnt) {
+      b.x -= show.passed.x;
+      b.y -= show.passed.y;
+      const [long, wide] = COURSES[this.form].kill;
+      const far = Math.max(0, long - wide);
+      const [c, n] = [Math.cos(b.angle) * far, Math.sin(b.angle) * far];
+      if (b.fire > 0) this.stage.soil.glows(b.x - c, b.y - n, b.x + c, b.y + n, wide, Math.max(0, this.glow(b)), b.fire);
+    }
   }
 
   /** The thickest crowd within its range. */
@@ -286,6 +291,8 @@ export class Thermobaric implements Guest {
       b.lit = true;
       b.strong = this.stage.flash() === 'new';
       this.harm.play('inferno', b);
+      // It digs no crater: what lies there is burnt black.
+      this.stage.soil.struck({ x: b.x, y: b.y, wide: course.kill[1], deep: 0, covers: 0.8, throws: 0, seed: b.seed % 97 });
       // Whoever stands beyond the fire is met by the ring.
       this.harm.shove(b, RING.reach, RING.push, RING.stun);
     }
@@ -448,7 +455,6 @@ export class Thermobaric implements Guest {
   private ground(s: Strokes, calm: boolean): void {
     const course = COURSES[this.form];
     s.from(true);
-    this.scars.begin();
     for (const b of this.burnt) {
       const h = (i: number, k: number): number => hash2(i, b.seed, k);
       if (b.age < 0.35) for (let i = 0; i < 10; i++) s.spark(b.x, 0.4, b.y, h(i, 1) * TAU, 3 + 5 * h(i, 2), 1 + 4 * h(i, 3), b.age, 0.2 + 0.15 * h(i, 4), GROUND_Y, 0.05, 3, 1.7, 0.7);
@@ -457,7 +463,7 @@ export class Thermobaric implements Guest {
       const [long, wide] = course.kill;
       const c = Math.cos(b.angle);
       const n = Math.sin(b.angle);
-      this.scars.put(b.x, b.y, long * 1.02, wide * 1.02, b.angle, 0.96 * smoothstep(0.05, 0.45, b.fire) * (1 - smoothstep(SCAR.from, SCAR.gone, b.fire)), this.glow(b), h(1, 6));
+      this.stage.scars.put(b, b.fire, b.x, b.y, long * 1.02, wide * 1.02, b.angle, 0.96 * smoothstep(0.05, 0.45, b.fire) * (1 - smoothstep(SCAR.from, SCAR.gone, b.fire)), this.glow(b), h(1, 6));
       if (b.fire > FIRES.from) for (let n = 0; n < FIRES.n; n++) {
         const [x, y, burns] = this.ember(b, n);
         if (burns > 0.02) for (let i = 0; i < 12; i++) {
@@ -481,7 +487,6 @@ export class Thermobaric implements Guest {
         if (age > 0) s.fragment(b.x + Math.cos(a) * at, GROUND_Y, b.y + Math.sin(a) * at, GROUND_Y, b.seed, 100 + i, age, GRIT, { angle: a, spread: 0.5 });
       }
     }
-    this.scars.end();
   }
 
   private readonly put: Plume = { x: 0, y: 0, z: 0, outside: false, scale: 1, turn: 0, mirrored: false, t: 0, fade: 1, bright: 1, own: -1, calm: false };
@@ -538,7 +543,6 @@ export class Thermobaric implements Guest {
     this.blasts?.dispose();
     this.muzzle?.dispose();
     this.dust?.dispose();
-    this.scars.dispose();
     for (const b of this.bakes) b.dispose();
   }
 }
