@@ -233,8 +233,8 @@ export class Notes {
       const arrow = ARROWS[(Math.round((4 * Math.atan2(dirY, dirX)) / Math.PI) + 8) % 8] as string;
       const record = b.records[index];
       const text = record && record.contactTick >= 0 ? t('chip.raidLeft', { arrow, left: b.monsters.length, count: record.count }) : t('chip.raid', { arrow });
-      // The lever is at the generator.
-      add('raid', 'red', b.leverDown ? text : `${text}\n${t('chip.unarmed')}`, { tile: heart, urgent: !b.leverDown, ...(b.leverDown ? { ask: 'raid' } : {}) });
+      // The lever is at the generator. One that has stopped leaves nothing over; its own line tells that.
+      add('raid', 'red', b.leverDown || !b.fuel.running ? text : `${text}\n${t('chip.unarmed')}`, { tile: heart, urgent: !b.leverDown, ...(b.leverDown ? { ask: 'raid' } : {}) });
     }
     for (const o of b.otters) if (o.down) add(`down.${o.id}`, 'red', t(o.bleeding > 0 ? 'chip.downBleeds' : 'chip.down', { name: t(o.name) }), { otter: o.id });
     for (const o of b.otters) if (!o.down && o.bleeding > 0) add(`bleeds.${o.id}`, 'red', t('chip.bleeds', { name: t(o.name) }), { otter: o.id });

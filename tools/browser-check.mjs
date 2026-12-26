@@ -1494,7 +1494,7 @@ await playOn('the generator is upgraded', (x) => x.state.battle.tier === 2, 240)
 await speed(1);
 await generator();
 const gives = await text('#info .shares.home .state span');
-expect(gives.endsWith('/ 900'), `the card of the generator shows what it gives now (${gives})`);
+expect(gives === '전체 90kW', `the card of the generator shows what it gives now (${gives})`);
 
 // Another module: preview, plan, deck.
 await page.keyboard.press('Escape');
@@ -1704,7 +1704,7 @@ const RAID = 34;
 await debug({ type: 'debug.raid', count: RAID });
 await until('the alarm', (x) => x.state.battle.raid !== null, 3);
 await wait(400);
-expect(/^습격: . 쪽에서\n포탑 꺼짐: 레버를 내리세요$/.test(await text('[data-chip="raid"]')), `the alarm shows a direction and no number (${await text('[data-chip="raid"]')})`);
+expect(/^습격: . 쪽에서\n포탑이 남는 전력만 씀: 레버를 내리세요$/.test(await text('[data-chip="raid"]')), `the alarm shows a direction and no number (${await text('[data-chip="raid"]')})`);
 // Longer than the whole alarm: it must still go on afterwards. The picture comes after the pause: without a graphics
 // card it takes longer than the alarm.
 await press('#pause');
@@ -1725,7 +1725,7 @@ expect((await battle()).leverDown, 'the lever is down');
 await closeCard();
 await page.keyboard.press('c');
 await wait(2500);
-expect((await page.isVisible('#load .bar')) && (await page.locator('#load .bar i').count()) > 0 && (await text('#load')).trim() === '', 'a bar at the lever shows the power, without words');
+expect((await page.isVisible('#load .bar')) && (await page.locator('#load .bar u').count()) === 1 && (await text('#load')).trim() === '', 'a bar at the lever shows the power, without words');
 await clear('during a raid');
 await wordsWhole('during a raid');
 // Plans can be made in the middle of it, and taken back by button or key.

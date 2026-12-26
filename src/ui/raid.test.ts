@@ -1,7 +1,6 @@
 /** The screen in a raid and around it: alarms, the log, planning, and what panels say before a click (docs/design/raids-screen.md, section 1). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
-import { fuelRate } from '../sim/battle/devices';
 import { objectAt, room, total } from '../sim/battle/goods';
 import { inDigReach } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
@@ -17,6 +16,7 @@ import { parseSlot, Session } from './session';
 import { raidHtml, raidResultHtml } from './raidNotes';
 import { givesText, panelHtml } from './thingCard';
 import './testHouse';
+import { DRIVING } from '../sim/battle/testHelpers';
 
 const B = battleConfig.battle;
 
@@ -68,8 +68,30 @@ describe('alarms of a raid', () => {
     for (const id of ['raid', `down.${o!.id}`, `starving.${p!.id}`, 'wall', 'spoiled']) expect(calm).toContain(id);
     board.b.leverDown = true;
     expect(ids()).toEqual(['raid', `down.${o!.id}`, 'wall']);
+    // Without the generator no turret fires.
+    board.b.fuel.running = false;
+    expect(ids()).toEqual(['raid', `down.${o!.id}`, 'stopped', 'wall']);
+    board.b.fuel.running = true;
     board.b.leverDown = false;
     expect(ids()).toEqual(calm);
+  });
+
+  it('says once when the fuel lasts for less than a day, and only that it has stopped once it has', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const fuel = () => notes.chips(session, session.board()).map((c) => c.id).filter((id) => ['fuelLow', 'low', 'stopped'].includes(id));
+    const heart = board.b.objects.find((o) => o.def === 'heart')!;
+    const less = B.fuel.noticeHours * B.growth.tiers[0]!.burns - 1 - total(board.b, B.fuel.item) + (heart.holds[B.fuel.item] ?? 0);
+    expect(fuel()).toEqual([]);
+    heart.holds[B.fuel.item] = less;
+    board.b.fuel.fire = 0;
+    expect(fuel()).toEqual(['fuelLow']);
+    heart.holds[B.fuel.item] = less + 2;
+    expect(fuel()).toEqual(['fuelLow']);
+    heart.holds[B.fuel.item] = less + 60;
+    expect(fuel()).toEqual([]);
+    board.b.fuel.running = false;
+    expect(fuel()).toEqual(['stopped']);
   });
 
   it('stands in the fixed order, whatever came first', () => {
@@ -174,7 +196,7 @@ describe('alarms of a raid', () => {
     const notes = new Notes();
     const low = (): boolean => notes.chips(session, board).some((c) => c.id === 'low');
     const heart = board.b.objects.find((o) => o.def === 'heart')!;
-    const hours = (n: number): void => void (heart.holds.shale = n * fuelRate(board));
+    const hours = (n: number): void => void (heart.holds.shale = n * DRIVING);
     board.b.travel.phase = 'moving';
     hours(5);
     expect(low()).toBe(false);

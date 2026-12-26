@@ -195,10 +195,14 @@ describe('the call', () => {
     expect({ x: t.b.rescue.signal!.x, y: t.b.rescue.signal!.y }).not.toEqual(place);
   });
 
-  it('goes out at the warning before the dark at the latest', () => {
+  it('goes out when the last hours before the dark begin, in which no fight starts', () => {
     const t = caller();
     setHour(t, DARK - R.clearHours - 5);
-    expect(call(t).until).toBe((DARK - B.era.warningHours) * HOUR);
+    expect(call(t).until).toBe((DARK - B.raids.quietBeforeHours) * HOUR);
+    // At the bunker a tick before that it wakes them, a tick later nobody calls any more: no fight begins in the quiet time.
+    t.b.startTick += t.b.rescue.signal!.until - now(t);
+    t.run(2);
+    expect([t.b.rescue.signal?.phase === 'calls', t.b.raid]).toEqual([false, null]);
   });
 
   it('can be called by hand once, on a machine that stands, outside a raid and the quiet time', () => {

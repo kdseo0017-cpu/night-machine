@@ -30,7 +30,7 @@ export function toRescue(world: World, { battle, tickRate, ...config }: GameConf
   const x = signal.x + Math.floor((bunker.w - b.deck.size) / 2) - b.deck.x;
   const y = signal.y + Math.floor((bunker.h - b.deck.size) / 2) - b.deck.y;
   const hours = lengthOf(x - b.travel.x, y - b.travel.y) / 1000 / battle.travel.speed / battle.time.hourSeconds;
-  const burns = battle.fuel.perHour + battle.fuel.perModule * Math.max(0, b.joined.length - battle.start.modules.length);
+  const burns = (battle.growth.tiers[b.tier - 1]?.burns ?? 0) + battle.fuel.perHour + battle.fuel.perModule * Math.max(0, b.joined.length - battle.start.modules.length);
   const { base, mount } = world.state.map;
   // Only what somebody is to raise again: rubble that nobody wants lies there for good, as the door in the cut once walls stand around it.
   const whole = Object.keys(b.damage).length === 0 && !b.jobs.some((j) => base[String(j.tile)]?.wrecked || mount[String(j.tile)]?.wrecked);

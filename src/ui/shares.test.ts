@@ -188,7 +188,8 @@ describe('the turrets in the card', () => {
   it('has the rows of home: the same columns, with what one draws where home says so, and what all draw at the end', () => {
     const html = armed(...mixed).card();
     const rows = (side: string) => html.split('<div class="kind').slice(1).filter((x) => x.includes(`data-ask="share.${side}.`));
-    const columns = (row: string): string[] => [...row.slice(row.indexOf('<span>')).matchAll(/<(span|em|i|b)>/g)].map((m) => m[1]!).slice(0, 5);
+    // Whether a thing has a small drawing or only a place for its picture is no column.
+    const columns = (row: string): string[] => [...row.replace('<i></i>', '').matchAll(/<(span|em|i|b)>/g)].map((m) => m[1]!).slice(0, 5);
     expect(rows('fight').length).toBe(new Set(mixed).size);
     const form = columns(rows('home')[0]!.replace(/<em>.*?<\/em>/, '<em></em>'));
     for (const row of rows('fight')) expect(columns(row)).toEqual(form);
@@ -312,6 +313,10 @@ describe('the card', () => {
     const alarm = () => new Notes().chips(session, board()).find((c) => c.id === 'raid')!;
     expect(alarm()).toMatchObject({ tile: heartTile(board()), urgent: true });
     expect(alarm().text).toContain(t('chip.unarmed'));
+    // One that has stopped leaves nothing over.
+    session.world.state.battle!.fuel.running = false;
+    expect(alarm().text).not.toContain(t('chip.unarmed'));
+    session.world.state.battle!.fuel.running = true;
     session.send({ type: 'lever.set', down: true });
     session.frame(1 / 30);
     expect(alarm()).toMatchObject({ urgent: false });

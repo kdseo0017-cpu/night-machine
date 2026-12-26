@@ -202,7 +202,7 @@ describe('healing', () => {
     expect(healPerHour(g, o)).toBe(0);
   });
 
-  it('runs on the clock of the colony: not while a fight has it stopped', () => {
+  it('goes on while the lever is down in a raid', () => {
     const t = house();
     const [o] = crew(t);
     lay(t, o, -50);
@@ -210,7 +210,7 @@ describe('healing', () => {
     t.step({ type: 'lever.set', down: true });
     const was = o.hp;
     t.run(t.seconds(20));
-    expect(o.hp).toBe(was);
+    expect(o.hp).toBeGreaterThan(was);
   });
 
   it('rest cure lasts until the health is full', () => {

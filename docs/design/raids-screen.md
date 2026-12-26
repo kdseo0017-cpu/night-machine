@@ -10,7 +10,7 @@ Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the
 - *(tuned)*: an old rule changed to fit. The italic line under it says what changed and why.
 - *(added)*: a small rule without which an old rule does not work here. All of them are for testing.
 - *[for testing]*: a number to try out. Numbers go into the config, never into the rules.
-- "Hour" and "day" are colony time: 30 s and 12 min at 1×. The colony clock stands still while the lever is down **and** a raid is on (decided 2026-12-19). "Seconds" are real seconds at 1×, whether the clock stands or not.
+- "Hour" and "day" are colony time: 30 s and 12 min at 1×. There is one clock: it runs on in a fight, whatever the lever *(Changed 2026-12-26, addendum 46)*; until then it stood still while the lever was down in a raid. "Seconds" are real seconds at 1×.
 - A raid is **on** from its alarm until its last monster is gone.
 - Neighbouring documents: *work, goods and building* (with the one list of who comes first, 13.8), *otters' day*, *body, care and rooms*, *power, research, crafting and skills*. Each owns its own rules; here they are only pointed to.
 
@@ -20,7 +20,7 @@ Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the
 
 ### 1.1 When raids come
 
-1. *(decided)* The first raid comes on day 2. Later ones come ~~1 to 3~~ 3 to 5 days apart, ~~two~~ four on average *(changed 2026-12-24, addendum 32, on trial)*. None starts in the two hours of warning, in the dark era or in the first 12 hours of light.
+1. *(decided)* The first raid comes on day 2. Later ones come ~~1 to 3~~ 3 to 5 days apart, ~~two~~ four on average *(changed 2026-12-24, addendum 32, on trial)*. None starts in the last 6 hours before the dark era *(two until 2026-12-26, addendum 46; the warning still comes 2 hours before it)*, in the dark era or in the first 12 hours of light.
 2. *(old)* The gap is counted from the tick in which the last raid **ended**, not from its alarm. It is drawn once, in that tick.
 3. *(old)* Every length between 3 and 5 days is equally likely *(1 and 3 until 2026-12-24)*. No other shape: a long tail would break the promise "at most five days".
 4. *(old)* There are never two raids at once.
@@ -77,6 +77,7 @@ What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 
    *Changed from the old game: the nearest otter ran to the switchboard and pulled for one second while the others waited to change; because the alarm leaves only 30 s, a machine in the dark only 15 s, and in the old game a hungry puller and its meal could cancel each other for ever. An otter may be drawn hitting the lever if one stands beside it; nothing waits for that.*
 2. *(decided)* It is locked until an alarm sounds; after a raid the player raises it by hand.
 3. *(added)* When a raid is over and the lever is still down, a line stands on the screen until it is raised: "Raid beaten. The lever is still down: home devices are off", with a button **Raise**.
+   *(Since 2026-12-26, addendum 46: turrets also fire with the lever up, with the power that the home leaves over. The lever takes the home's power away, gives all of it to the turrets and arms the otters.)*
 4. *(tuned)* Pressing **Depart** while the lever is down and no raid is on raises the lever and starts folding the anchor, in one press. While a raid is on, Depart is refused with the reason "raise the lever first".
    *Changed from the old game: there releasing the crew raised the lever by itself; because here the dark can take the monsters while the lever is down, and two presses would eat into the 15 s.*
 
@@ -170,7 +171,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 4. *(old)* The screen never judges by itself. Whether a tile can be built on, whether a raid is on, whether fuel lasts: the screen asks the function the game itself uses. One question has one function, for every place that shows it.
 5. *(old)* A click picks the first of these on a tile: otter, turret, machine or furniture, goods on the floor or in a rack, wall or door, floor. A second click on the same thing, or a click on empty ground, closes the panel. *(Changed 2026-12-23, director:)* a second click on the same place goes on to what lies under it, and from the floor back to the top; an otter in a bed is picked anywhere on its body.
 6. *(old)* A panel shows only what can be done with that thing right now. If something is not possible, it says why.
-7. *(tuned)* A machine shows one line of state, the first that fits: wrecked, all power goes to the turrets, switched off, works only anchored (or only moving), about to be moved, material missing, limit reached, no room, no otter at it, no power, working.
+7. *(tuned)* A machine shows one line of state, the first that fits: wrecked, all power goes to the turrets, switched off, works only anchored (or only moving), about to be moved, material missing, limit reached, no room, no otter at it, no power, working. *(Since 2026-12-26, addendum 46: beside a stopped generator every machine that needs power says "no power", whatever else it lacks.)*
    *Changed from the old game: its list was broken, switched off, no fuel, short of power, working; because machines here can also wait for the anchor, for room and for an otter.*
 8. *(old)* The health of an otter is a bar over it, only when it is hurt or a raid is on: below 60% yellow, below 30% red. Negative health is never shown; a downed otter reads "down".
 
@@ -221,7 +222,7 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
 1. The steps, what each does to fire rate, hit chance and work, and every number of points stand in the otters' day document (section 13). Turrets do not care about mood.
 2. *(old)* Only the lowest and the highest step touch the hit chance.
 3. *(old)* Time between two shots = the gun's own time ÷ fire rate, rounded to ticks, at least one tick (1 s becomes 38, 33, 30, 28 and 26 ticks).
-4. *(old)* Battle events change the mood **now** as well as the level it drifts to, and are cut to 0 to 100. The drift (12 up, 8 down an hour) belongs to the colony clock and stands still in a fight; the events do not.
+4. *(old)* Battle events change the mood **now** as well as the level it drifts to, and are cut to 0 to 100. The drift (12 up, 8 down an hour) goes on in a fight as well *(Changed 2026-12-26, addendum 46)*.
 5. *(tuned)* **Kills:** +1 each time another fifth of the raid is dead, at most +5, whoever killed. It lasts 5 hours, or until the raid ends.
    *Changed from the old game: +1 for each of the first five kills; because with 20 to 200 monsters the five would be full in the first seconds and say nothing about the fight.*
 6. *(old)* **Victory** (otters' day 13.7, 13.8) comes when a raid ends, however it ends. It wipes the kill points, and the kill of that last tick does not count extra.
@@ -230,7 +231,7 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
 
 ### 2.2 Needs while a raid is on
 
-1. *(decided)* Lever down: the colony clock stands, nobody gets hungrier, sleepier or more exhausted, nothing spoils.
+1. *(decided)* Lever down: the clock runs on, so everybody gets hungrier and sleepier, and food in a rack that is no longer cold spoils *(Changed 2026-12-26, addendum 46)*. Armed otters still neither eat nor sleep by themselves.
 2. *(tuned)* Lever up: the clock runs and so do needs. Bedtime waits until the raid is over, meals do not; an ordinary meal comes after the outer walls (otters' day 5.10, work document 13.8). An otter that is called to fight answers no need (decided 2026-12-22). Without this a long chase starves a crew that has food aboard.
 3. *(decided)* The alarm wakes everyone. How released otters go back to their day: work document 13.7.
 
@@ -341,7 +342,7 @@ Calculated: one shock takes 3.25 s of striking from everyone it moves, for a ful
 
 ### 4.2 Wounds in a fight (the body document owns them)
 
-1. Bleeding and first aid go by **real seconds**, because the colony clock stands still. Numbers: body document 11.3.
+1. Bleeding and first aid go by **real seconds**, so that they can be followed in a fight. Numbers: body document 11.3.
 2. *(old)* Where wounds change shooting: an injured eye −15 percentage points (added in 3.1.3 before the half), an injured arm 12% fewer shots (multiplied with the mood's fire rate, rounded once).
 
 ### 4.3 Alarms and windows added in build 4
@@ -439,7 +440,7 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 1. **Where the machine stops.** It stops by itself 10 tiles before the monsters, also when it only passes by. Whoever points at the bunker gets the fight at the shortest distance; whoever anchors between 10 and 15 gets it, too. In the dark nothing stops it. When an ordinary raid ends beside them, they leave the machine alone for 2 more hours: else one fight would follow the other with no time to mend anything.
 2. **The size of things.** The bunker is 5 x 4 tiles with one free tile around it; the monsters stand within 4 tiles of it. Both distances are measured from the hull to the ground on which they stand.
 3. **They come together.** They turn to the base so that they arrive after the 30 seconds of the alarm. A hit on one of them wakes all.
-4. **The call and the dark.** It goes out at the warning before the dark at the latest, even when its 3 days are not over.
+4. **The call and the dark.** It goes out 6 hours before the dark at the latest, when the time without raids begins *(at the warning until 2026-12-26)*, even when its 3 days are not over.
 5. **A missed bunker** stays where it is, open and empty; whoever called goes on and calls from elsewhere. Empty ones are crushed by the machine like rocks, one with an otter in it is not.
 6. **A full crew** hears no call. A call waits until the base stands still.
 7. **Nobody digs** within reach of the monsters, and no module is added that would come too near to them.
@@ -487,7 +488,7 @@ Rules to take out again when the thing itself is decided.
 | The dark takes a raid while the lever is down | machine locked, 15 s run, two presses needed | one press raises and folds; 10 s to decide (1.5.4, 1.6.6) |
 | Raid over, lever forgotten, 12× | drill, stove and cold racks off for hours | line until raised, red when food warms (1.5.3, 2.5) |
 | One monster kept alive to put off the next raid | no raid ever again | it breaks walls faster than one otter mends them, at any skill (1.2.2) |
-| A monster wedged somewhere while the lever is down | the clock stands for ever | chooses again after 6 s, stuck raid ended after 30 s (1.3) |
+| A monster wedged somewhere while the lever is down | the raid never ends | chooses again after 6 s, stuck raid ended after 30 s (1.3) |
 | Generator runs dry in the dark at 12× | 1.3 s until lost | 1× at once, and the screen says what is missing (1.6.3, 1.6.6) |
 | Door locked at bedtime, alarm at night | one otter stays unarmed, nobody notices | chip (1.8) |
 | Chase of many hours with the lever up | crew starves beside full racks | meals go on, only bedtime waits (2.2.2) |

@@ -501,8 +501,6 @@ export interface BattleConfig {
   power: {
     /** A turret that is switched on keeps its power at least this long while it has a target. */
     holdSeconds: number;
-    /** The basic turret. The game no longer reads this (docs/OPEN_QUESTIONS.md, "Power while placing and in a raid"). */
-    block: string;
   };
   otter: {
     hp: number;
@@ -661,6 +659,7 @@ export const lastDay: StartDef = {
     { def: 'fuelTank', x: 1, y: 1, turned: false },
     { def: 'fuelTank', x: -8, y: 3, turned: false },
     { def: 'fuelTank', x: 3, y: 1, turned: false },
+    { def: 'fuelTank', x: -4, y: 7, turned: false },
     { def: 'materialRack', x: 5, y: 1, turned: false },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 5, y: 7, turned: false },
@@ -682,7 +681,7 @@ export const lastDay: StartDef = {
     { def: 'mushroom', x: -7, y: 7 },
     { def: 'mushroom', x: -6, y: 7 },
   ],
-  goods: { shale: 640 /* with the store a little short of four dark days: some hours of pumping on a field [ops, for testing] */, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2, preservedMeal: 4 },
+  goods: { shale: 832 /* with the store a little short of four dark days, for the engine and the generator: some hours of pumping on a field [ops, for testing; 640 before the generator burnt its own] */, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2, preservedMeal: 4 },
   piles: [],
   fuel: 300,
   targets: { simpleMeal: 6 }, // its kitchen has been at work for days [Claude, for testing]
@@ -1021,7 +1020,6 @@ export const battleNumbers: BattleConfig = {
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
     holdSeconds: 1.5, // [test]
-    block: 'turret', // [director]
   },
   otter: {
     hp: 100,

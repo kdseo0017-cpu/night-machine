@@ -143,12 +143,13 @@ describe('the start', () => {
   it('two modules burn and call what one did; each one more adds to it', () => {
     const t = begin();
     const signal = signalGain(t.config, t.b);
-    expect(fuelRate(board(t))).toBe(B.fuel.perHour);
+    const { burns } = B.growth.tiers[0]!;
+    expect(fuelRate(board(t))).toBe(burns + B.fuel.perHour);
     expect(signal).toBeCloseTo(B.raids.signal.pace * (B.growth.tiers[0]!.output / B.raids.signal.outputPer + B.raids.signal.perModule + B.raids.signal.perOtter * S.otters.length), 9);
     t.b.joined.push({ x: t.b.deck.x, y: t.b.deck.y - B.deck.size, closed: false });
-    expect(fuelRate(board(t))).toBe(B.fuel.perHour + B.fuel.perModule);
+    expect(fuelRate(board(t))).toBe(burns + B.fuel.perHour + B.fuel.perModule);
     expect(signalGain(t.config, t.b)).toBeCloseTo(signal + B.raids.signal.pace * B.raids.signal.perModule, 9);
-    expect(readFuel(board(t)).store).toBeLessThan(S.fuel / B.fuel.perHour);
+    expect(readFuel(board(t)).store).toBeLessThan(S.fuel / (burns + B.fuel.perHour));
   });
 
   it('brings the first raid on the evening of day 2, whatever the seed', () => {
@@ -413,11 +414,12 @@ describe('the first raid', () => {
   });
 
   it('begins the last day short of fuel, and ten of its hours on a field are enough', () => {
-    const { start, era, fuel, objects, time } = START_CONFIGS.lastDay.battle;
+    const { start, era, fuel, growth, objects, time } = START_CONFIGS.lastDay.battle;
+    const burns = fuel.perHour + growth.tiers[0]!.burns;
     const aboard = start.fuel + (start.goods.shale ?? 0);
     const { perHour, fieldPace } = objects.rig!.device!;
-    const dark = era.darkDays * time.hoursPerDay * fuel.perHour;
+    const dark = era.darkDays * time.hoursPerDay * burns;
     expect(aboard).toBeLessThan(dark);
-    expect(aboard + 10 * perHour * fieldPace).toBeGreaterThanOrEqual(dark + era.warningHours * fuel.perHour);
+    expect(aboard + 10 * perHour * fieldPace).toBeGreaterThanOrEqual(dark + era.warningHours * burns);
   });
 });
