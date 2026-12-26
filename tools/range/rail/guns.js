@@ -21,8 +21,8 @@ const N = GUN.ribs, LAST = GUN.mouth - 0.3;
 const noise = (i, k = 0) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
 /** 0..1 along the row of ribs -> tiles from the middle of the ring: they stand closer toward the mouth. */
 export const along = (u) => GUN.from + (LAST - GUN.from) * u * (1.21 - 0.21 * u);
-/** The cells between the ribs have a light of their own each, the same on both rails; then the breech, the chips, the seams. */
-const BREECH = N + 1, CHIPS = N + 2, SEAMS = N + 3;
+/** The cells between the ribs have a light of their own each, the same on both rails; then the breech, the chips, the seams, the edges of the tips. */
+const BREECH = N + 1, CHIPS = N + 2, SEAMS = N + 3, TIP = N + 4;
 /** Colours that are set from outside: the light in the seams, and the worn edges, which give a little more back by night. */
 const SEAM = BREECH + 1, EDGE = BREECH + 2, RIB = BREECH + 3;
 const cell = (i, k = 1) => ({ c: [k, k, k], r: 0.6, m: 0, g: i + 1, t: i + 1 });
@@ -152,7 +152,13 @@ function rail(m, C, s) {
   piece(-0.3, 1.62, 0.045, 0, 0.7);
   // The notch at the tip: the rail goes on lower and thinner, and ends in a step.
   const [g, w, t, b] = at(3.5);
-  m.prism([[3.2, s * g], [GUN.mouth, s * g], [GUN.mouth, s * (g + 0.09)], [3.56, s * (g + 0.17)], [3.2, s * (g + 0.17)]], b + 0.04, t - 0.1, C.rail, { bevel: 0.02, top: C.shoulder });
+  const tip = [[3.2, g], [GUN.mouth, g], [GUN.mouth, g + 0.09], [3.56, g + 0.17], [3.2, g + 0.17]], high = t - 0.1, k = 0.045;
+  m.prism(tip.map(([x, z]) => [x, s * z]), b + 0.04, high - 0.11, C.rail, { bevel: 0 });
+  // Its upper edges are ground off steeply: by night they take the light of the sky, and show how long the gun is.
+  const brow = [[3.2, g + OPEN.casing], [GUN.mouth - k, g + OPEN.casing], [GUN.mouth - k, g + 0.09 - k * 0.6], [3.56 - k * 0.5, g + 0.17 - k], [3.2, g + 0.17 - k]];
+  const [low, up] = [tip.map(([x, z]) => [x, high - 0.11, s * z]), brow.map(([x, z]) => [x, high, s * z])], outs = [[0, 0.1, -s], [1, 0.1, 0], [0.4, 0.1, s], [0, 0.1, s]];
+  outs.forEach((out, q) => plate(m, [low[q], low[q + 1], up[q + 1], up[q]], { ...C.shoulder, t: EDGE, g: TIP }, out));
+  plate(m, up, C.shoulder, [0, 1, 0]);
   // Fine teeth along the outer edge, out of the same metal.
   for (let x = 1.74; x < 3.2; x += 0.098) { const [i, wide, top] = at(x); m.box(x, top - 0.1, s * (i + wide - 0.012), 0.042, 0.15, 0.075, C.shoulder, { bevel: 0.008 }); }
   // Deep in the gap, under the ribs, a black lip from end to end.
@@ -222,7 +228,7 @@ function model() {
   m.part('slug', 0, Y, 0, () => { m.cyl(0.02, Y + 0.12, 0, 0.09, 0.46, 14, C.slug, { axis: 'x', bevel: 0.012, capStart: true }); m.cyl(0.4, Y + 0.12, 0, 0.09, 0.3, 14, C.worn, { axis: 'x', r2: 0.012, bevel: 0 }); m.cyl(0.14, Y + 0.12, 0, 0.098, 0.06, 14, C.band, { axis: 'x', bevel: 0.01, capStart: true }); }, 'gun');
   return m;
 }
-export const buildGun = (cap = 2) => new Rig('railgun', model(), { cap, glows: SEAMS, tints: RIB + 1 });
+export const buildGun = (cap = 2) => new Rig('railgun', model(), { cap, glows: TIP, tints: RIB + 1 });
 
 // ---- how it moves
 
@@ -273,6 +279,8 @@ export function poseGun(o, s) {
   const seep = since >= 0 ? 1.9 * Math.exp(-since / 0.25) : 1.9 * charge ** 1.4;
   r.glow(SEAMS, 1).tint(SEAM, 0.008 + 0.012 * seep, 0.009 + 0.15 * seep, 0.011 + 0.85 * seep);
   r.tint(EDGE, 1 + 0.6 * dark, 1 + 0.85 * dark, 1 + 1.2 * dark).tint(RIB, 1 + 2.4 * dark, 1 + 3.6 * dark, 1 + 5 * dark);
+  // The breath of cold blue that the metal between the ribs has by night, on the edges of the tips; nothing by day.
+  r.glow(TIP, 0.5 * dark);
   for (let i = 0; i < 6; i++) r.show(`chip${i}`, i < left);
   // The next slug is pushed in from the breech while the rails come home.
   const ready = left <= 0 ? 0 : since < 0 ? 1 : smooth(clamp01((since - 1.5) / 0.4));
