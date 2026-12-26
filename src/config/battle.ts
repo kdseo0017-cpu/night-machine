@@ -503,8 +503,6 @@ export interface BattleConfig {
   power: {
     /** A turret that is switched on keeps its power at least this long while it has a target. */
     holdSeconds: number;
-    /** The basic turret. The game no longer reads this (docs/OPEN_QUESTIONS.md, "Power while placing and in a raid"). */
-    block: string;
   };
   otter: {
     hp: number;
@@ -663,7 +661,7 @@ export const lastDay: StartDef = {
     { def: 'fuelTank', x: 1, y: 1, turned: false },
     { def: 'fuelTank', x: -8, y: 3, turned: false },
     { def: 'fuelTank', x: 3, y: 1, turned: false },
-    { def: 'fuelTank', x: -6, y: 3, turned: false },
+    { def: 'fuelTank', x: -4, y: 7, turned: false },
     { def: 'materialRack', x: 5, y: 1, turned: false },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 5, y: 7, turned: false },
@@ -1025,7 +1023,6 @@ export const battleNumbers: BattleConfig = {
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
     holdSeconds: 1.5, // [test]
-    block: 'turret', // [director]
   },
   otter: {
     hp: 100,

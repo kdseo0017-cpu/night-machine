@@ -246,7 +246,10 @@ describe('a session', () => {
     expect(line('leave', 55 * rate, true)).toBe(t('banner.warningRaid', { n: 60 }));
     expect(line('leave', 55 * rate, true)).not.toMatch(/lever/i);
     // The clock goes on in a fight: the lever changes nothing about the hurry.
-    expect(line('leave', 55 * rate, true, true)).toBe(t('banner.warningRaid', { n: 60 }));
+    for (const advice of ['leave', 'wait', 'tight', 'short'] as const) {
+      expect(line(advice, 55 * rate, true, true)).toBe(line(advice, 55 * rate, true));
+      expect(line(advice, 55 * rate, true, true)).not.toBe('');
+    }
     expect(line('wait', 27 * rate)).toBe(t('banner.wait', { n: 27 }));
     // It only just suffices: both ends of the time are said, one when they are the same, and only the end once it has begun.
     expect(line('tight', 55 * rate, false, false, 20 * rate)).toBe(t('banner.tight', { from: 20, n: 55 }));

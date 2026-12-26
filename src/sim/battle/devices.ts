@@ -10,7 +10,7 @@ import { calendarTick, dayTicks, hourTicks, skyAt, takesWork } from './calendar'
 import { addedModules, footprint, frontOf, objectDef, roomAt } from './derive';
 import { cropPower } from './crops';
 import { asksNothing, inOrder, owed, tickOff, wanted } from './food';
-import { amountOf, atHand, available, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, objectAt, objectBusy, promised, putDown, room, rooted, total, trayRoom, volumeOf } from './goods';
+import { amountOf, atHand, available, change, fits, fuelWorth, hauls, inside, lay, objectAt, objectBusy, promised, putDown, room, rooted, total, trayRoom, volumeOf } from './goods';
 import { lentAll, leastShare, shareFor, turnsOf } from './turns';
 import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
@@ -231,6 +231,8 @@ export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
   const status = readiness(g, o);
   const { device } = objectDef(g.cfg, o);
   if (!device || FIRST.has(status)) return status;
+  // Beside a stopped generator nothing else matters.
+  if (!g.b.fuel.running && device.draw > 0) return 'noPower';
   if (!device.researches) {
     const lack = device.makes.filter((item) => (device.picks ? isOpen(g, item) : item === o.makes)).map((item) => lacks(g, o, device, item));
     // One that makes several things and is to make none of them lacks nothing: it rests.

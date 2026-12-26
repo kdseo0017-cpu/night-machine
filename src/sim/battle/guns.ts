@@ -256,10 +256,6 @@ export function runTurrets(g: Battle): void {
   const { b, cfg, ctx, map } = g;
   coolDown(g);
   forgetFar(g);
-  if (b.travel.phase !== 'anchored') {
-    b.aiming = {};
-    forgetOrders(b);
-  }
   if (b.monsters.length === 0 || b.travel.phase !== 'anchored') return;
   let common: Monster[] | null = null;
   /** The monster it was sent to if it sees it, or the place it was pointed at if it heats somebody there, else the nearest one it sees; for a mortar the tile where that one stands, or the one it finds best. */

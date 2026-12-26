@@ -104,7 +104,6 @@ function play(task: Task): Game {
   const faults = new Set<string>();
   const mark = (what: string): void => void (first[what] ??= gone() - start);
   const every = Math.round(hourTicks(config) / 6);
-  // Raids stop the calendar, so the real clock may take a little longer.
   while (!world.over && gone() < task.days && world.clock.tick < 1.5 * task.days * day) {
     const { events } = sim.step(world, act(world));
     for (const fault of checkFaults(events)) faults.add(fault);
