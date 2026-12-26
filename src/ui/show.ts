@@ -400,8 +400,9 @@ export class Show {
     const was = { x: camera.x, y: camera.y };
     Object.assign(camera, { x, y }).keepOn(map.width, map.height);
     const to = { x: camera.x, y: camera.y, view: camera.view };
+    // What it is sent to counts from now on, not what it passes on the way.
+    this.lost = !camera.sees(session.board().d.box);
     this.motion.send(Object.assign(camera, was), to);
-    this.touched = true;
   }
 
   /** The player drags the view, by pixels of the picture. */
@@ -426,9 +427,13 @@ export class Show {
   private follow(session: Session, b: BattleState, box: Board['d']['box'], real: number): void {
     const { camera, motion } = this;
     if (!underWay(b)) this.along = false;
-    // One that is out of the picture drags nothing along, until the player has it back in the picture or it is whole in it by itself.
-    if (camera.sees(box)) this.lost &&= !this.touched && !camera.sees(box, true);
-    else if (!motion.gliding) this.lost = true;
+    // One that is out of the picture drags nothing along, until the player has it back in the picture or it has come well
+    // into it by itself: whole, or with its middle if it is too large for the window.
+    if (!motion.gliding) {
+      const middle = { x: box.x + box.w / 2, y: box.y + box.h / 2, w: 0, h: 0 };
+      if (!camera.sees(box)) this.lost = true;
+      else if (this.touched || camera.sees(box, true) || (!camera.fits(box) && camera.sees(middle, true))) this.lost = false;
+    }
     if (this.lost) this.along = false;
     this.touched = false;
     const { x, y } = camera;
@@ -516,7 +521,7 @@ export class Show {
           this.play(byHand ? 'otterGun' : 'turret', from);
           if (e.hit && target) {
             target.driven = angle;
-            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: (byHand ? 0.1 : 0.24) * (1 - 0.75 * glances), glances });
+            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: (byHand ? 0.1 : 0.3) * (1 - 0.75 * glances), glances });
           }
           break;
         }
@@ -842,8 +847,10 @@ export class Show {
       const m = q.left <= 0 ? this.monsters.get(q.id) : undefined;
       if (!m) continue;
       m.flash = 1 - 0.7 * q.glances;
-      m.kx += Math.cos(q.angle) * q.far;
-      m.ky += Math.sin(q.angle) * q.far;
+      // Driven back, and jerked aside.
+      const jerk = (Math.random() - 0.5) * q.far;
+      m.kx += Math.cos(q.angle) * q.far - Math.sin(q.angle) * jerk;
+      m.ky += Math.sin(q.angle) * q.far + Math.cos(q.angle) * jerk;
       this.play(q.glances > 0.5 ? 'glance' : 'hit', m);
     }
     this.bullets = this.bullets.filter((q) => q.left > 0);

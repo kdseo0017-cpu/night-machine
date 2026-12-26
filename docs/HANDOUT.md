@@ -15,7 +15,8 @@ Compared with the last one, `3306320`. Its saves do not open (save version 43 in
 - **Power is written in kW,** a tenth of the old numbers: the generator gives 50, later 90.
 - **The generator always burns fuel:** 2 an hour, 3 after its upgrade, whatever is used. The engine burns its own on top while driving and takes no power any more.
 - **When the generator's fuel is gone it stops,** and home and turrets have no power. Bring fuel, then press "Start again" in its card.
-- **Two fuels:** raw fuel from the fuel fields, refined fuel from the refinery. After the upgrade the generator takes both, and its card asks which goes first.
+- **Two fuels:** raw fuel from the fuel fields, refined fuel from the refinery. After the upgrade the generator takes both, refined first; its card lets you choose raw only. When it then stands still while refined fuel lies in the base, the alarm says so.
+- **Refined fuel is kept up to 20 by itself instead of 200,** enough for one flame turret: more would eat the raw fuel that the first generator burns. The order window raises it.
 - **Turrets draw nothing while they wait,** and they fire with the lever up too, with what the home leaves over. The lever gives them everything and arms the otters.
 - **The clock runs on in a fight.** Hunger, crops, cold racks and the way to the dark do not wait.
 - **Raw fuel can be dug by hand,** out of the bare ground anywhere outside the machine: the tool for digging (`G`), one click on a tile. An otter with mining 5 brings 2 an hour, on a fuel field 6, and uses the field up as the rig does. The words at the mouse and the panel of the spot say who gets how much. Marked rocks and veins come first.
@@ -23,11 +24,16 @@ Compared with the last one, `3306320`. Its saves do not open (save version 43 in
 - **The otters' shockwave launcher is out of the game,** with its charges and its research.
 - **No raid starts in the last 6 hours before the dark.**
 - **The generator's card is new:** first whether it runs, then what the home and the turrets take, what is not used, and how many days and hours the fuel lasts, by what is in it and by all that is aboard. It says so when the turrets are silent because the anchor moves.
-- **The window before the dark** says how much fuel there is room for, and how many more tanks are needed. **The refinery** says that a generator of tier 1 does not burn refined fuel.
+- **A base that ran dry** is told in the generator's card how much raw fuel is aboard and how much the drive to the nearest fuel field takes, with 5 hours of standing on top. The button to start again is quiet until that is enough: started with the first piece, the generator burns what the otters dig. In a raid it calls with any fuel at all, for without power the turrets are silent.
+- **With the lever down nobody brings fuel;** the card and its button say so when the generator has run empty.
+- **A turret's bullet ends on the body it hits,** with a spark, splinters and a jerk, and no longer flies on through the monsters. A miss strikes the ground close by.
+- **The window before the dark** says how much fuel there is room for, and how many more tanks are needed. The days until all is gathered take off what the generator burns meanwhile, and it says so plainly when it never comes together. **The refinery** says that a generator of tier 1 does not burn refined fuel.
 - **A stopped generator no longer glows:** its fire, its light on the floor and the current in the lines to the turrets die down in about a second, and come back when it runs.
 - **"Harvest now" goes before other work** of an otter that may grow crops, on trial; before, the order could wait for hours. When there is no room for the harvest, the card of the rack says so.
 - **A machine turned with `R`** no longer shows red tiles where it can be built.
-- **The view glides.** In a fight on the road it goes along with the base, and rests on the ground again when the raid is over. `C` and the jumps to an otter or a place glide for half a second; a way of more than two screens is a cut. A base that you have dragged out of the picture is not followed.
+- **The view glides.** In a fight on the road it goes along with the base, and rests on the ground again when the raid is over. `C` and the jumps to an otter or a place glide for half a second; a way of more than two screens is a cut. A base that you have dragged out of the picture is not followed. After a click on the alarm it goes along at every zoom, also when the machine is larger than the window.
+- **On the road a bunker, a rock or a vein answers to the mouse where it is seen;** before, up to a tile beside it.
+- **Ore veins or rocks no longer stay unseen,** or lie over the picture as a black wedge, when their number grew in the first moments after a start or a change of quality.
 - **The ground no longer trembles** when the base drives by day at a fast speed: the ground, the shadows of the rocks and the signs on it go by evenly.
 - **Fighting on the move.** Turrets fire while the machine drives, with the lever up or down, and departing is free in a raid. While the anchor folds or is lowered, 5 s each, all turrets are silent and reload; the otters go on shooting.
 - **Shooting from the running machine hits less often:** turrets and otters have 0.9 of their chance at monsters that hold on to the machine or are inside, half of it at those on the ground. A mortar shell lands where it was aimed on the machine; when most of the monsters in its blast stand on the ground it stays with the ground. Flame turrets are as at the anchor. The card of a turret or an armed otter says so while the machine drives.

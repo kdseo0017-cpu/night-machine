@@ -609,7 +609,7 @@ function checkTravel(world: World, config: GameConfig): string[] {
   if (inside < 0) out.push(`the generator holds ${inside}`);
   if (running && inside === 0 && fire === 0) out.push('the generator runs on nothing');
   if (!running && outputOf({ b, cfg }) > 0) out.push('a stopped generator gives power');
-  if (tierOf({ b, cfg }).fuels.length < 2 && choice !== 'rawOnly') out.push(`a generator that takes one fuel is set to ${choice}`);
+  if (tierOf({ b, cfg }).fuels.length < 2 && choice !== 'refinedFirst') out.push(`a generator that takes one fuel is set to ${choice}`);
 
   // Modules: no more than the generator carries, side by side and never one on the other.
   if (1 + b.joined.length > moduleCap({ b, cfg })) out.push(`${1 + b.joined.length} modules`);

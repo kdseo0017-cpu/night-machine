@@ -250,7 +250,7 @@ export class Notes {
     this.few = fuelLow(board, this.few);
     // The hours that the card tells too.
     const left = readGenerator(board).hours.store;
-    if (!b.fuel.running) add('stopped', 'red', t('chip.stopped'), { tile: heart, urgent: true });
+    if (!b.fuel.running) add('stopped', 'red', stoppedText(board), { tile: heart, urgent: true });
     else if (this.nearlyEmpty(board, left, sky.dark ? 0 : sky.toDark, hour)) add('low', 'yellow', t('chip.low', { n: Math.floor(left) }), { tile: heart });
     else if (this.few) add('fuelLow', 'yellow', t('chip.fuelLow'), { tile: heart });
     if (b.foodTold.crisis) add('crisis', 'red', t('chip.crisis', { n: Math.floor(10 * foodDays(board)) / 10 }), { product: cfg.day.food.plain });
@@ -319,6 +319,14 @@ function idleStove(board: Board): number {
     if (lackOf(board, o, cfg.day.food.plain) === '') return o.tile;
   }
   return -1;
+}
+
+/** Why the generator stands still. When it waits for raw fuel by the player's choice while refined fuel lies in the base, that is told [ops, 2026-12-26]. */
+function stoppedText(board: Board): string {
+  const { choice, fuels, startable } = readGenerator(board);
+  const left = fuels.filter((x) => !x.brought).reduce((sum, x) => sum + x.elsewhere, 0);
+  const waits = choice === 'rawOnly' && !startable && left > 0 && !fuels.some((x) => x.brought && x.elsewhere > 0);
+  return waits ? t('chip.stoppedRaw', { n: left }) : t('chip.stopped');
 }
 
 /** The generator, where the lever and all power come from. */

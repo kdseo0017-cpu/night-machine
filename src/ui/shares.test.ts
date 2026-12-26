@@ -1,7 +1,11 @@
 /** The generator's card: what its two bars show is what the rules give (docs/DECISIONS.md, 2026-12-25, addendum 40). */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Board } from '../sim/battle/battle';
-import { heartOf, homePower } from '../sim/battle/devices';
+import { fuelRate, heartOf, homePower } from '../sim/battle/devices';
+import { groundBefore, hungOn, onField } from '../sim/battle/rig';
+import { nearestField } from '../sim/battle/terrain';
+import { lengthOf } from '../sim/battle/travel';
+import { tilesOf, wayOut } from './wayOut';
 import { objectDef } from '../sim/battle/derive';
 import { readGenerator } from '../sim/battle/generator';
 import { readPower, turretDraw } from '../sim/battle/power';
@@ -233,35 +237,114 @@ describe('the turrets in the card', () => {
 describe('the fuel in the card', () => {
   /** The generator has stopped, with so much in it, and with nothing else in the base unless `rest`. */
   const stopped = (inside: number, rest: boolean) => {
-    const { session, board } = game();
+    const { session, board, run } = game();
     const { b } = board();
     if (!rest) for (const goods of [...Object.values(b.stock), ...b.objects.map((o) => o.holds)]) delete (goods as Record<string, number>).shale;
     heartOf(board())!.holds = inside > 0 ? { shale: inside } : {};
     Object.assign(b.fuel, { running: false, fire: 0 });
     session.sim.dropDerived(session.world);
-    return { session, board, html: heartCard(session, board()) };
+    return { session, board, run, html: heartCard(session, board()) };
   };
-  const button = (html: string): string => /<div class="start"><button[^>]*>/.exec(html)![0];
+  const button = (html: string): string => /<div class="start[^"]*"><button[^>]*>/.exec(html)![0];
 
   it('a stopped generator comes first, with one button, and no shares of a power that is not there', () => {
-    const { session, board, html } = stopped(40, true);
-    expect(html).toContain(`<div class="bad">${t('fuel.ready')}</div><div class="start">`);
+    const { session, board, html } = stopped(250, true);
+    expect(html).toContain(`<div class="bad">${t(onField(board()) ? 'fuel.ready' : 'fuel.leave')}</div><div class="start calls">`);
     expect(html).toContain(t('generator.start'));
     expect(button(html)).not.toContain('disabled');
     expect(html).not.toContain('class="shares');
     session.send({ type: 'generator.start' });
     session.frame(1 / 30);
-    expect(heartCard(session, board())).not.toContain('class="start"');
+    expect(heartCard(session, board())).not.toContain('class="start');
   });
 
   it('without fuel the button says what is missing', () => {
     const dry = stopped(0, false).html;
     expect(button(dry)).toContain('disabled');
     expect(dry).toContain(t('generator.noFuel'));
-    expect(dry).toContain(t('fuel.stopped'));
     const { board, html } = stopped(0, true);
     expect(readGenerator(board()).fuels[0]!.elsewhere).toBeGreaterThan(0);
     expect(html).toContain(t('generator.awaits'));
+  });
+
+  it('away from a field it says how much the drive to the nearest takes, and calls only when there is so much', () => {
+    const { session, board, run } = stopped(1, false);
+    const { b, cfg } = board();
+    // Off any field.
+    while (onField(board())) b.travel.x++;
+    const at = (n: number): string => {
+      heartOf(board())!.holds = n > 0 ? { shale: n } : {};
+      return heartCard(session, board());
+    };
+    at(1);
+    const need = wayOut(board()).need!;
+    // Driving, generator included, and the anchor to fold first.
+    expect(need).toBeGreaterThanOrEqual(Math.ceil((cfg.travel.foldSeconds / cfg.time.hourSeconds) * fuelRate(board())));
+    for (const [n, enough] of [[need - 1, false], [need, true]] as const) {
+      const html = at(n);
+      expect(html).toContain(enough ? t('fuel.leave') : t('fuel.way', { have: n, need }));
+      expect(html.includes('class="start calls"')).toBe(enough);
+      expect(button(html)).not.toContain('disabled');
+    }
+    // Nothing in it: the line goes on counting, and the button says what is missing.
+    expect(at(0)).toContain(t('fuel.way', { have: 0, need }));
+    expect(at(0)).toContain(t('generator.noFuel'));
+    // It suffices, also when the base stands for some hours before it goes: the machine arrives with the generator running.
+    at(need);
+    const field = nearestField(cfg, board().d.seed, b, board().d.box)!;
+    const { x, y } = groundBefore(board(), hungOn(board())[0]!.o);
+    const near = tilesOf(field).reduce((p, q) => (lengthOf(q.x - x, q.y - y) < lengthOf(p.x - x, p.y - y) ? q : p));
+    session.send({ type: 'generator.start' });
+    const from = session.world.clock.tick;
+    run(() => session.world.clock.tick - from >= cfg.fuel.idleHours * cfg.time.hourSeconds * board().config.tickRate);
+    session.send({ type: 'travel.go', x: b.travel.x + near.x - x, y: b.travel.y + near.y - y });
+    run(() => board().b.travel.phase === 'moving');
+    run(() => board().b.travel.phase === 'anchored');
+    expect([onField(board()), board().b.fuel.running]).toEqual([true, true]);
+  });
+
+  it('in a raid it calls with any fuel at all, for the turrets are silent without it', () => {
+    const { session, board } = stopped(1, false);
+    const { b } = board();
+    while (onField(board())) b.travel.x++;
+    const calls = (): boolean => heartCard(session, board()).includes('class="start calls"');
+    expect([wayOut(board()).enough, calls()]).toEqual([false, false]);
+    b.raid = { dirX: 1, dirY: 0, index: 0 } as unknown as typeof b.raid;
+    expect(calls()).toBe(true);
+    expect(heartCard(session, board())).toContain(t('fuel.ready'));
+    heartOf(board())!.holds = {};
+    expect(calls()).toBe(false);
+    expect(button(heartCard(session, board()))).toContain('disabled');
+  });
+
+  it('where no field is known it says how much there is, and that otters can dig', () => {
+    const { session, board } = stopped(7, false);
+    const { b } = board();
+    while (onField(board())) b.travel.x++;
+    const g = board();
+    const bare: Board = { ...g, cfg: { ...g.cfg, growth: { ...g.cfg.growth, fieldHolds: 0 } } };
+    expect(wayOut(bare)).toEqual({ have: 7, need: null, enough: false });
+    const html = heartCard(session, bare);
+    expect(html).toContain(t('fuel.noField', { have: 7 }));
+    expect(html).not.toContain('class="start calls"');
+  });
+
+  it('with the lever down it says that nobody can bring fuel, and so does the button that asks for it', () => {
+    const { session, board } = stopped(0, true);
+    const { b } = board();
+    const card = (): string => heartCard(session, board());
+    expect(card()).toContain(t('generator.awaits'));
+    b.leverDown = true;
+    expect(card()).toContain(t('fuel.leverDown'));
+    expect(card()).not.toContain(t('generator.awaits'));
+    expect(/<button[^>]*data-ask="fuel"[^>]*>[^<]*/.exec(card())![0]).toMatch(new RegExp(`disabled.*${t('fuel.leverFirst')}`));
+    // It runs, and some is left: the line stands with the fuel.
+    heartOf(board())!.holds = { shale: 40 };
+    b.fuel.running = true;
+    expect(card()).toContain(`<div class="dim">${t('fuel.leverDown')}</div>`);
+    b.leverDown = false;
+    expect(card()).not.toContain(t('fuel.leverDown'));
+    expect(card()).toContain(t('fuel.fill'));
   });
 
   it('the notice about fuel for less than a day stands once, leads there, and goes with more fuel', () => {
