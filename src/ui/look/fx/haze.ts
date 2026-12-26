@@ -162,6 +162,9 @@ export class Haze {
   private readonly box = new THREE.Vector3();
   private readonly size;
   private owed = 0;
+  /** Seconds that the dust has not been carried yet. */
+  private waits = 0;
+  private other = false;
   private now = 0;
   /** Seconds since the last blow: after a while the maps are empty and nothing is computed. */
   private quiet = 1000;
@@ -178,6 +181,8 @@ export class Haze {
     this.mats = { wave: make(WAVE), carry: make(CARRY) };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mats.wave);
     this.quad.frustumCulled = false;
+    this.quad.matrixAutoUpdate = false;
+    this.cam.matrixAutoUpdate = false;
     const target = (size: number): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     this.air = [target(this.size.air), target(this.size.air)];
     this.dust = [target(this.size.dust), target(this.size.dust)];
@@ -261,7 +266,12 @@ export class Haze {
     const n = this.quiet > 2.5 ? 0 : Math.min(4, Math.ceil(this.owed / most));
     for (let i = 0; i < n; i++) this.step(Math.min(most, this.owed / n), jolts);
     this.owed = 0;
-    this.carry(Math.min(dt, 0.05));
+    // Dust is slow: every other picture is enough for it, and saves a pass.
+    this.waits += dt;
+    this.other = !this.other;
+    if (this.other && this.waits < 0.03) return;
+    this.carry(Math.min(this.waits, 0.07));
+    this.waits = 0;
   }
 
   /** `thick` = how much of it is seen; `pale` = the colour of its dust, by night lighter; `day` 0-1: it lies low, so that bodies are not paled by it. */

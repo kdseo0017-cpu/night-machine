@@ -39,6 +39,8 @@ export function setPushes(all: readonly Push[]): void {
   for (const [i, p] of pushes.entries()) (list[i] as THREE.Vector4).set(p.x, p.y, p.wide, p.age);
 }
 
+const filled = (p: Push, of: number): boolean => pushes.some((q) => q.of === of && q.age < p.age && Math.hypot(q.x - p.x, q.y - p.y) < p.wide + q.wide);
+
 /** Which of them reach a cloud of that size and age (as bits), and by how many tiles they may widen it. */
 export function reached(x: number, y: number, half: number, age: number, of: number | undefined, out: { bits: number; wider: number }): void {
   out.bits = 0;
@@ -46,10 +48,14 @@ export function reached(x: number, y: number, half: number, age: number, of: num
   for (const [i, p] of pushes.entries()) {
     // Only what hung there before the blow.
     if (age < p.age + 0.06 || (of !== undefined && of === p.of)) continue;
+    // A later blow of its own fills the older hole in its place: else that hole would cut the new fire out.
+    if (of !== undefined && filled(p, of)) continue;
     const away = Math.hypot(p.x - x, p.y - y) - half;
     if (away > p.wide * FAR) continue;
     out.bits += 2 ** i;
-    out.wider = Math.max(out.wider, p.wide * 1.25) + 0.15 * p.wide;
+    // A blow at its middle or far off hardly widens it, one at its edge does most.
+    const by = p.wide * 1.35;
+    out.wider = Math.max(out.wider, Math.hypot(away, by) - Math.abs(away)) + 0.06 * p.wide;
   }
 }
 

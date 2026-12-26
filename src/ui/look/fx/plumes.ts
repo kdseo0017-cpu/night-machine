@@ -35,6 +35,8 @@ export interface PlumeLook {
   late?: { from: number; to: number; ember: number; grey: number };
   /** How much of its stored speed carries it from one picture to the next; 1 if absent. Very fast jets need less, or pieces of them land far away. */
   carried?: number;
+  /** Half the width and half the height of the box it was computed in (tiles of the bake), and over how many tiles its smoke frays before that: what has reached the side of the box ends there as if cut. */
+  box?: readonly [number, number, number];
   /** Several blows burn in it one after the other: its light may swell again. */
   several?: boolean;
 }
@@ -126,7 +128,8 @@ function fragment(): string {
   // Eyes glimmer through thin smoke only: thick smoke hides them.
   f = swap(f, 'k *= 1.0 - ', 'k *= 1.0 - (1.0 - smoothstep(0.35, 0.75, al)) * ');
   // Smoke does not fade as a whole: it is torn open, here first and there last.
-  f = swap(f, 'float k = seen * uFade *', 'float k = seen * smoothstep(0.0, 1.0, uFade * 1.75 - 0.75 * nmBillow(P.xz * 1.7 + uOrigin.zx)) *');
+  f = swap(f, 'void main() {\n    vec2 p = vP;', 'uniform vec3 uBoxed;\n  void main() {\n    vec2 p = vP;');
+  f = swap(f, 'float k = seen * uFade *', 'float k = seen * smoothstep(0.0, 1.0, uFade * 1.75 * smoothstep(0.0, uBoxed.z, min(uBoxed.x - abs(p.x), uBoxed.y - abs(p.y)) + uBoxed.z * 0.3) - 0.75 * nmBillow(P.xz * 1.7 + uOrigin.zx)) *');
   // Empty air has speeds too, and they would carry bits of the fire far away: only gas is moved.
   f = swap(f, 'vec2 m = move(texture(tAux, vec3(uv, win.w)).xy);', 'vec2 m = move(texture(tAux, vec3(uv, win.w)).xy) * smoothstep(0.0, 0.06, texture(tB, vec3(uv, win.w)).z);');
   // Where there is no gas at all there is no fire: what is left there comes from the packing of the pictures.
@@ -177,7 +180,7 @@ export class Plumes {
       uniforms: {
         ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull'),
         ...CLOUD_FRAME, ...PUSH_UNIFORMS,
-        tA: own(stacks.a), tB: own(stacks.b), tAux: own(stacks.aux), tHeat: own((stacks.heat as THREE.Texture | undefined) ?? stacks.b), uAspect: own(bake.aspect),
+        tA: own(stacks.a), tB: own(stacks.b), tAux: own(stacks.aux), tHeat: own((stacks.heat as THREE.Texture | undefined) ?? stacks.b), uAspect: own(bake.aspect), uBoxed: own(new THREE.Vector3(...(look.box ?? [1e6, 1e6, 1]))),
         uSoot: own(new THREE.Vector3(...look.soot)), uPale: own(new THREE.Vector3(...look.pale)),
       },
       vertexShader: VERT, fragmentShader: fragment(),

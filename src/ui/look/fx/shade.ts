@@ -13,9 +13,10 @@ import * as THREE from 'three';
 import { GROUND_Y, TILT } from '../dims';
 import { HULL_PARS, sharedUniforms } from '../gl/lit';
 
-const SIZE = { high: 256, low: 192, light: 128 } as const;
-/** Of the width of a cloud: how high the smoke stands that throws the shadow. How dark the thickest is at most; how far it reaches in over the wall, and how much lower the lower parts of the smoke stand (tiles). */
-const LOOK = { high: 0.38, dark: 1.05, over: 1.1, lower: 0.9 } as const;
+/** Spots of the map from side to side: few, the shadow is soft anyhow. */
+const SIZE = { high: 176, low: 136, light: 96 } as const;
+/** Of the width of a cloud: how high the smoke stands that throws the shadow. How dark the thickest is at most; how far it reaches in over the wall, and how much lower the lower parts of the smoke stand (tiles); how much more ground than the smoke it is given. */
+const LOOK = { high: 0.38, dark: 1.05, over: 1.1, lower: 0.9, room: 1.35 } as const;
 const A = (TILT * Math.PI) / 180;
 
 /** What a set of clouds hands over: its copies' numbers and its pictures (Plumes.casts). */
@@ -33,6 +34,8 @@ export class SmokeShade {
   private readonly box = new THREE.Vector3(0, 0, 40);
   private readonly shared = sharedUniforms('uAmbient', 'uSunDir', 'uSunCol', 'uHull');
   readonly bytes: number;
+  /** Whether the map was drawn for the last picture. */
+  private fresh = false;
 
   constructor(scene: THREE.Scene, private readonly renderer: THREE.WebGLRenderer, quality: 'high' | 'low' | 'light', order: number) {
     const size = SIZE[quality];
@@ -42,7 +45,7 @@ export class SmokeShade {
     this.seen = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       name: 'smoke shade', transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { ...this.shared, tMap: { value: this.map.texture }, uBox: { value: this.box }, uStep: { value: 1.6 / size } },
+      uniforms: { ...this.shared, tMap: { value: this.map.texture }, uBox: { value: this.box }, uStep: { value: 0.9 / size } },
       vertexShader: /* glsl */ `
         uniform vec3 uBox; uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir; varying vec2 vAt; varying vec2 vW; varying float vSun; varying vec2 vLow;
         void main() {
@@ -65,6 +68,7 @@ export class SmokeShade {
           if (d < 0.004) discard;
           // it falls on the wall too, but fades out before the rooms
           float a = (1.0 - exp(-2.4 * d)) * ${LOOK.dark.toFixed(2)} * vSun * smoothstep(-${LOOK.over.toFixed(2)}, -0.3, nmBeside(vW));
+          vec2 rim = min(vAt, 1.0 - vAt); a *= smoothstep(0.0, 0.07, min(rim.x, rim.y));
           a *= 0.86 + 0.28 * (n2(vW * 0.9 + 4.0) - 0.5);
           gl_FragColor = vec4(vec3(0.012, 0.016, 0.024) * a, a);
         }`,
@@ -78,7 +82,9 @@ export class SmokeShade {
 
   /** Which part of the ground may lie in shadow: middle, and tiles from side to side. */
   lay(x: number, y: number, across: number): void {
-    this.box.set(x - across / 2, y - across / 2, across);
+    // The shadow lies beside its smoke, so it needs more ground than that.
+    const wide = across * LOOK.room;
+    this.box.set(x - wide / 2, y - wide / 2, wide);
   }
 
   takes({ geometry, tB, aspect }: Casts): void {
@@ -119,8 +125,9 @@ export class SmokeShade {
     const sun = this.shared.uSunCol?.value as THREE.Vector3;
     const any = sun.y > 0.05 && this.flat.children.some((m) => ((m as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount > 0);
     seen.visible = any;
-    if (!any) return;
-    seen.position.set(0, 0, 0);
+    // Smoke is slow: every other picture its shadow is drawn anew.
+    this.fresh = any && !this.fresh;
+    if (!this.fresh) return;
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(this.map);
     renderer.render(this.flat, this.cam);
