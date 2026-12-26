@@ -175,7 +175,7 @@ export function configWith(start: StartDef): GameConfig {
 }
 
 /** Every skill works at the speed of the tables and shoots as the guns say, so that a test of something else can count on both. */
-export const EVEN: Pick<BattleConfig, 'skills'> = { skills: { ...B.skills, speed: B.skills.speed.map(() => 1), shooting: { ...B.skills.shooting, perLevel: 0 } } };
+export const EVEN: Pick<BattleConfig, 'skills'> = { skills: { ...B.skills, speed: B.skills.speed.map(() => 1), shooting: { ...B.skills.shooting, perLevel: 0, faster: 0 } } };
 
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   // Raids come only when a test calls them, and nobody calls for help.

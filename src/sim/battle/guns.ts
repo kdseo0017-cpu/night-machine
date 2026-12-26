@@ -18,7 +18,7 @@ import { removeMonster } from './monsters';
 import { onGround } from './travel';
 import { givePower, readPower, turretDraw, worthOf, type PowerClaim } from './power';
 import { moodStep, remember, shareMood } from './needs';
-import { evenChance, hitBonus, learn } from './skills';
+import { evenChance, hitBonus, learn, shotRate } from './skills';
 import { allEyes, otterEyes } from './eyes';
 import type { Monster, Otter, RaidRecord } from './types';
 import { injuryOf } from './wounds';
@@ -329,6 +329,11 @@ export function runTurrets(g: Battle): void {
   }
 }
 
+/** How often an otter hits this target: the gun, its skill, its mood and its injury are added up, the running machine takes its share, and only then it is cut to 0 to 1. */
+export function otterHit(g: Battle, o: Otter, weapon: WeaponDef, target: Monster): number {
+  return hitChance(g, weapon, target, hitBonus(g, o) + moodStep(g, o).hit + (injuryOf(g, o)?.hit ?? 0));
+}
+
 /** An otter in combat gear, standing still, with its gun ready: at the monster it was told to shoot at if it can hit it now, else at the nearest. */
 export function fireOtterGun(g: Battle, o: Otter): void {
   const id = g.cfg.otter.weapon;
@@ -338,11 +343,11 @@ export function fireOtterGun(g: Battle, o: Otter): void {
   const sent = g.d.byId.get(o.sentAt);
   const target = sent && inRange(g, weapon, at(g, o), sent) && from.some((t) => seen(g.d, t, at(g, sent))) ? sent : nearestTarget(g, o.x, o.y, weapon, from);
   if (!target) return;
-  const { fireRate, hit } = moodStep(g, o);
-  const injury = injuryOf(g, o);
-  o.reload = Math.max(1, ticks(g.config, weapon.shotSeconds / (fireRate * (injury?.fireRate ?? 1))));
-  const chance = evenChance(hitChance(g, weapon, target, hitBonus(g, o) + hit + (injury?.hit ?? 0)), o.misses);
+  const rate = shotRate(g, o);
+  // What the last shot came late, by less than a tick, comes off this one: else a few percent would be lost in the rounding.
+  o.reload = Math.max(1, o.reload + (weapon.shotSeconds * g.config.tickRate) / (rate * moodStep(g, o).fireRate * (injuryOf(g, o)?.fireRate ?? 1)));
+  const chance = evenChance(otterHit(g, o, weapon, target), o.misses);
   o.misses = fireLine(g, id, weapon, o.id, o.x, o.y, target, chance) ? 0 : o.misses + 1;
-  // Learnt from the shot, whether it hits or not, and by the gun's own rate, whatever the mood.
-  learn(g, o, 'shooting', g.cfg.skills.perShotSecond * weapon.shotSeconds);
+  // Learnt from the shot, whether it hits or not, and by the gun's own rate, whatever the mood; who fires faster by skill learns less from each.
+  learn(g, o, 'shooting', (g.cfg.skills.perShotSecond * weapon.shotSeconds) / rate);
 }

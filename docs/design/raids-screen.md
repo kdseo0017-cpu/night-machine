@@ -278,14 +278,16 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
 
 ### 3.1 Shooting skill
 
-1. *(old)* Level 5 is the zero line. Each level above or below is worth 2 percentage points of hit chance: level 0 −10, level 12 +14.
-2. *(old)* The skill never changes the fire rate. The general table of work speed by skill does not apply to shooting.
-3. *(old)* Hit chance = (base of the gun + skill + mood) × 0.5 if rule 1.4.5 applies, cut to 0 to 1 at the end. With the gun's 0.8: 0.70 at level 0, 0.80 at 5, 0.94 at 12; half of that against monsters that slip past.
+1. Each level is worth 5 percentage points of hit chance *(director, 2026-12-26, for testing)*, and level 2 is the zero line *(ops, for testing)*: level 0 −10, level 6 +20.
+   *Changed from the old game: 2 points a level around level 5, which hardly told a shooter from any other otter.*
+2. *(director, 2026-12-26, for testing)* From level 7 on each level lets the otter fire 5% faster: 1.05 times the rate at 7, 1.30 times at 12. The time between two shots is divided by 1 + 0.05 × (level − 6), together with mood and injury. The general table of work speed by skill does not apply to shooting.
+   *Changed from the old game: there the skill never changed the fire rate; here all shots hit from level 6 on, so more levels would give nothing.*
+3. *(old)* Hit chance = (base of the gun + skill + mood + injury) × 0.5 if rule 1.4.5 applies, cut to 0 to 1 at the end. With the gun's 0.8: 0.70 at level 0, 0.80 at 2, 0.90 at 4, 1 from 6 on; half of the sum against monsters that slip past. What a level above 6 adds makes up for a low mood, hurt eyes or the running machine; against a target that is hit anyway it gives nothing but the faster fire of rule 2.
 4. *(old)* Only the otters' guns. Turrets have no skill. Whether skill changes the launcher's push is open (decided: it may change nothing else); until then it changes nothing.
 
 ### 3.2 Learning to shoot
 
-How much a shot teaches stands in the power document (10.9): 16 points a second of the gun's own time between shots, times talent, hit or miss. An otter fires about 23 shots a raid in the bot runs, so about 370 a raid and 4,400 in 30 days, against about 3,600 in the old game. Level 5 to 6 costs 10,880. Shooting stays the slowest skill, as it was.
+How much a shot teaches stands in the power document (10.9): 16 points a second of the gun's own time between shots, times talent, hit or miss. Who fires faster by skill learns as much by the hour as before, so less from each shot. An otter fires about 23 shots a raid in the bot runs, so about 370 a raid and 4,400 in 30 days, against about 3,600 in the old game. Level 5 to 6 costs 10,880. Shooting stays the slowest skill, as it was.
 
 ### 3.3 No long run of misses
 

@@ -295,7 +295,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
    - `[decided]` mining: the drill. Crafting: smelter, workbench, refinery. Construction: building, repair, generator upgrades. Farming, cooking, research: as named. Medicine: speed of stopping bleeding, healing in a medical bed.
    - `[old]` construction also: tearing down, clearing wrecks, fixing and taking off turrets, carrying material to a blueprint counts as its column but trains nothing.
    - `[old]` no skill: hauling, refuelling, walking, changing gear. 
-4. `[old]` **Shooting changes the hit chance, not the rate of fire;** the speed table does not apply to it. The numbers are in raids and screen 3.1.
+4. `[old]` **Shooting changes the hit chance, and from level 7 on the rate of fire (director, 2026-12-26);** the speed table does not apply to it. The numbers are in raids and screen 3.1.
 
 **Experience**
 5. `[old]` **100 per game hour of actual work, whatever the speed.** Only ticks in which the work moves on count. Walking, fetching, hauling, refuelling, changing gear, eating and sleeping give none.
