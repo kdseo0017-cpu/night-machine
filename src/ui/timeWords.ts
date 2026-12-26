@@ -33,18 +33,36 @@ export function graceText(board: Board, paused: boolean): string {
   return t(paused ? 'banner.paused' : 'banner.grace', seconds(left));
 }
 
+/**
+ * What is there and what is needed, in whole numbers. What is there never looks like more than it is; what suffices never
+ * looks short for the rounding, and what does not always does. The slack takes back what dividing may have lost.
+ */
+export function against(have: number, need: number): { have: number; need: number } {
+  const there = Math.floor(have + 1e-6);
+  const asked = Math.ceil(need - 1e-6);
+  return { have: there, need: have >= need ? Math.min(there, asked) : Math.max(there + 1, asked) };
+}
+
+/** Is this the time to leave? */
+export function leavesNow({ advice, from }: FuelPlan): boolean {
+  return advice === 'leave' || (advice === 'tight' && from === 0);
+}
+
 /** What to do about the coming dark, in one line; '' = nothing. `toDark` in seconds. */
 export function adviceText(board: Board, plan: FuelPlan, toDark: number): string {
   const n = Math.ceil(plan.ticks / board.config.tickRate);
+  const from = Math.ceil(plan.from / board.config.tickRate);
   const { raid, leverDown } = board.b;
   // With the lever down the clock stands still, so there is no hurry.
   if (raid && leverDown) return '';
+  if (raid && leavesNow(plan)) return t('banner.warningRaid', { n: Math.ceil(toDark) });
   switch (plan.advice) {
     case 'leave':
-      if (raid) return t('banner.warningRaid', { n: Math.ceil(toDark) });
       return n > 0 ? t('banner.warning', { n }) : t('banner.warningLast');
     case 'wait':
       return t('banner.wait', { n });
+    case 'tight':
+      return from === 0 ? t('banner.tightNow', { n }) : from < n ? t('banner.tight', { from, n }) : t('banner.tightAt', { n });
     case 'short':
       return t('banner.digOn', { h: Math.max(1, Math.ceil(plan.need - plan.have)), n });
     case 'anchor':

@@ -82,9 +82,12 @@ export function callHtml(session: Session, board: Board, span: (hours: number) =
   const { tiles, drive, fuel, left, reaches } = facts;
   const { signal } = board.b.rescue;
   const last = lastRaid(board.b);
+  // Beside the fuel, whose hours are whole ones, the way never looks longer than the fuel when it is not, and always when it is.
+  const whole = Math.floor(fuel);
+  const shown = drive < 1 ? drive : reaches ? Math.min(drive, whole) : Math.max(drive, whole + 1);
   const rows: [string, string, boolean][] = left === null ? [['call.monsters', String(board.b.monsters.length), false]] : [
     ['call.distance', t('call.tiles', { n: tiles }), false],
-    ['call.drive', span(drive), !reaches],
+    ['call.drive', span(shown), !reaches],
     ['call.fuel', t('span.hours', { h: Math.floor(fuel) }), !reaches],
     ['call.left', span(left), left < drive],
     ['call.guards', String(signal?.guards.length ?? 0), false],

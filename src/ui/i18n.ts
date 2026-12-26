@@ -197,7 +197,10 @@ const EN = {
 
   'banner.warning': 'Depart now! {n} s left to be rolling before the dark',
   'banner.warningLast': 'The dark is almost here. Depart at once!',
-  'banner.wait': 'Depart in {n} s and the fuel will last',
+  'banner.wait': 'Depart in {n} s and there will be fuel to spare',
+  'banner.tight': 'The fuel only just lasts. Pump on, and depart {from} to {n} s from now',
+  'banner.tightAt': 'The fuel only just lasts. Pump on, and depart {n} s from now',
+  'banner.tightNow': 'The fuel only just lasts. Depart within {n} s',
   'banner.digOn': 'Fuel for {h} more hours is missing. Pump on, and depart within {n} s',
   'banner.anchor': 'Driving on, the fuel will not last. Anchor, and depart again just before the dark',
   'banner.anchorDig': 'Driving on, the fuel will not last. Anchor and pump shale, and depart again just before the dark',
@@ -1125,7 +1128,10 @@ const KO: Record<TextKey, string> = {
 
   'banner.warning': '지금 출발하세요! 암흑기 전에 떠날 시간 {n}초',
   'banner.warningLast': '곧 암흑기입니다. 바로 출발하세요!',
-  'banner.wait': '{n}초 뒤에 출발하면 연료가 충분합니다',
+  'banner.wait': '{n}초 뒤에 출발하면 연료가 넉넉합니다',
+  'banner.tight': '연료가 겨우 맞습니다. 셰일을 더 퍼 올리다가 {from}~{n}초 뒤에 출발하세요',
+  'banner.tightAt': '연료가 겨우 맞습니다. 셰일을 더 퍼 올리다가 {n}초 뒤에 출발하세요',
+  'banner.tightNow': '연료가 겨우 맞습니다. {n}초 안에 출발하세요',
   'banner.digOn': '연료가 {h}시간 모자랍니다. 셰일을 더 퍼 올리다가 {n}초 안에 출발하세요',
   'banner.anchor': '이대로 달리면 연료가 모자랍니다. 정박했다가 암흑기 직전에 다시 출발하세요',
   'banner.anchorDig': '이대로 달리면 연료가 모자랍니다. 정박해서 셰일을 더 퍼 올리고, 암흑기 직전에 다시 출발하세요',

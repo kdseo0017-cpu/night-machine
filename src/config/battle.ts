@@ -351,6 +351,8 @@ export interface BattleConfig {
     creditSeconds: number;
     /** With too little fuel whatever it does, the machine is told to leave this many seconds before the last moment. */
     lastCallSeconds: number;
+    /** Hours of fuel to spare with which the advice to leave is content. With less it says that the fuel only just suffices. */
+    spareHours: number;
     /** The warning that fuel will not last may come again only after there were this many hours more than needed. */
     shortAgainHours: number;
     /** The watch in its nights: from this hour on one otter goes to bed early for it, and nobody keeps it with less rest than `keep`. */
@@ -758,6 +760,7 @@ export const battleNumbers: BattleConfig = {
     graceSeconds: 15, // [director]
     creditSeconds: 30, // [director]
     lastCallSeconds: 5, // [Claude, for testing] pressing too late costs nothing: the dark stops the clock once
+    spareHours: 1, // [ops 2026-12-26, for testing]
     shortAgainHours: 2, // [Claude, for testing]
     watch: { early: 18, keep: 50 }, // [Claude, for testing]; what came of it: docs/OPEN_QUESTIONS.md, B2-R94
   },
