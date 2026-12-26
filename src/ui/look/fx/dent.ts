@@ -11,8 +11,8 @@ import { OVER } from './ribbon';
 import { SOIL_NOISE, SOIL_PARS, type Soil } from './soil';
 
 const ROOM = 48;
-/** What the shared ground is told of it: how far it reaches of its radius, how deep it digs. It only pushes down: nothing older is covered, nothing is thrown. [Claude, for testing] */
-const TOLD = { wide: 0.9, deep: 0.35, covers: 0, throws: 0 };
+/** What the shared ground is told of it: how far a blow reaches of its radius and how deep it goes; the same of what one heavy body presses in, in tiles. It only pushes down. [Agreed with the ground, for testing] */
+const TOLD = { wide: 0.9, deep: 0.35, body: { wide: 1.3, deep: 0.5 } };
 /** Seconds in which the cracks run out; tiles that a rim stands high; seconds until it has gone. [Claude, for testing] */
 const LOOK = { runs: 0.11, gone: 90 };
 
@@ -109,15 +109,15 @@ export class Dents {
     scene.add(this.mesh);
   }
 
-  /** The ground is pressed in there, just now: `deep` 1 = as by the blow itself. */
-  press(x: number, y: number, radius: number, deep: number, seed: number): void {
+  /** The ground is pressed in there, just now: `deep` 1 = as by the blow itself; `body` = by one that is too heavy to be lifted. */
+  press(x: number, y: number, radius: number, deep: number, seed: number, body = false): void {
     const [A, B] = this.rows as [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute], i = this.next, { x: gx, y: gy } = this.gone.value;
     A.setXYZW(i, x, y, radius, deep);
     B.setXYZW(i, this.now.value, seed % 53, gx, gy);
     A.needsUpdate = B.needsUpdate = true;
     this.next = (i + 1) % ROOM;
     this.filled = Math.min(ROOM, this.filled + 1);
-    this.soil.struck({ x, y, wide: TOLD.wide * radius, deep: TOLD.deep, covers: TOLD.covers, throws: TOLD.throws, seed });
+    this.soil.struck({ x, y, ...(body ? TOLD.body : { wide: TOLD.wide * radius, deep: TOLD.deep }), presses: true, seed });
   }
   update(now: number, gone: { x: number; y: number }): void {
     this.now.value = now;

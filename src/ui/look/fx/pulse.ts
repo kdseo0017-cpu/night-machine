@@ -303,7 +303,7 @@ export class Pulse {
       const sees = until + 0.03 + 0.12 * own(1), wakes = Math.max(sees + 0.06, until + HELD.wakes * (0.5 + 0.5 * own(2)));
       s.caught.set(m.id, { id: m.id, big, from: s.t, until, sees, wakes });
       // What is too heavy to be lifted is pressed into the ground.
-      if (big && !this.aboard(v.x, v.y)) this.dents.press(v.x, v.y, 1.25, 0.9, m.id * 3.7 + s.seed);
+      if (big && !this.aboard(v.x, v.y)) this.dents.press(v.x, v.y, 1.25, 0.9, m.id * 3.7 + s.seed, true);
       fresh.push({ id: m.id, after: HELD.slows, seconds: wakes - 0.1 - s.t - HELD.slows });
     }
     if (fresh.length > 0) this.hold.stun(fresh);
