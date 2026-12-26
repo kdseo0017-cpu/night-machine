@@ -21,6 +21,7 @@ import { callFacts, callSpot } from './rescueCall';
 import type { Session } from './session';
 import { joinedText } from './skills';
 import { spanText } from './timeWords';
+import { turretHome } from './parts';
 
 type Colour = 'red' | 'yellow' | 'green';
 
@@ -128,7 +129,7 @@ export class Notes {
     }
     else if (e.type === 'structure.wrecked') {
       this.fell('wall', e.tile, board);
-      if (e.mount !== '') this.fell('turret', e.tile, board);
+      if (e.mount !== '') this.fell('turret', turretHome(board, e.tile), board);
     } else if (e.type === 'fuel.empty') this.add({ id: 'dry', colour: 'red', text: t('note.dry'), tile: heartTile(board) });
     else if (e.type === 'otter.notice' && otter) this.add({ id: `${e.about}.${otter.id}`, colour: 'yellow', text: t(`note.${e.about}`, { name }), otter: otter.id });
     else if (e.type === 'food.spoiled') {

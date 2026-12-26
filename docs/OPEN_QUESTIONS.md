@@ -1296,6 +1296,11 @@ Decided in `docs/DECISIONS.md`, addendum 49; the rules as they are built stand i
 - **LG-R7 With the mouse** on any tile of a block the gun in hand goes onto that block. A stroke with the button held down draws no large guns.
 - **LG-R8 The bots** that play sensibly do not build it until it has a price.
 - **LG-R9 A gun that is longer than wide** (2 by 3) needs a way to be turned, which is not built.
+- **LG-R10 Reaching over a block.** Whoever stands beside the block of a large gun, standing or fallen, reaches the walls right behind it. Without that the corner of the hull could never be mended or raised behind a gun in the corner, for every place within two tiles of it is wall.
+
+### Found while building
+
+- **LG-F1 An otter that is walled in** on all four sides, by walls or furniture, cannot be got at by monsters, for they have no free tile to strike it from. A raid with nobody else left stands still then and ends by the net for stuck raids, with a fault in the log. That is older than the large guns, but a block of walls beside a firing step in a corner makes it easier to come by. It was seen in the lab only, which no longer builds such a base.
 
 ## Small windows (2026-12-25)
 

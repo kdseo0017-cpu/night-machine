@@ -667,7 +667,7 @@ export function seen(d: BattleDerived, viewer: TileIndex, target: TileIndex): bo
   let line = stand?.overLine ? d.lines.get(viewer) : undefined;
   if (stand?.overLine && line?.stamp !== d.viewStamp) d.lines.set(viewer, (line = { stamp: d.viewStamp, tiles: linesAt(d, tile, stand.w, stand.h) }));
   const blocks: SightBlocks = (x, y) => x >= 0 && y >= 0 && x < w && y < d.height && d.sight[y * w + x] === 1 && !line?.tiles.has(y * w + x);
-  const yes = seesTile(blocks, tile % w, Math.floor(tile / w), target % w, Math.floor(target / w), stand?.w, stand?.h);
+  const yes = seesTile(blocks, tile % w, Math.floor(tile / w), target % w, Math.floor(target / w), stand?.w, stand?.h, stand ? true : undefined);
   view[target] = d.viewStamp * 2 + (yes ? 1 : 0);
   return yes;
 }

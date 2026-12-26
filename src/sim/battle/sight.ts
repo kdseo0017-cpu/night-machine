@@ -65,15 +65,17 @@ function lineClear(blocks: SightBlocks, px: number, py: number, qx: number, qy: 
   return true;
 }
 
-/** Does someone on tile (sx, sy) see the tile (tx, ty)? `w` and `h` = the tiles it takes from there to the right and down. */
-export function seesTile(blocksAnywhere: SightBlocks, sx: number, sy: number, tx: number, ty: number, w = 1, h = 1): boolean {
+/**
+ * Does someone on tile (sx, sy) see the tile (tx, ty)? `w` and `h` = the tiles it takes from there to the right and down.
+ * `onTop` = it stands on a wall and not on the floor.
+ */
+export function seesTile(blocksAnywhere: SightBlocks, sx: number, sy: number, tx: number, ty: number, w = 1, h = 1, onTop = blocksAnywhere(sx, sy)): boolean {
   const own: SightBlocks = (x, y) => x >= sx && y >= sy && x < sx + w && y < sy + h;
   if (own(tx, ty)) return true;
   const blocks: SightBlocks = (x, y) => !own(x, y) && blocksAnywhere(x, y);
   const qx = 2 * tx;
   const qy = 2 * ty;
   if (lineClear(blocks, 2 * sx + w - 1, 2 * sy + h - 1, qx, qy)) return true;
-  const onTop = blocksAnywhere(sx, sy);
   for (const [cx, cy] of CORNERS) {
     // The outermost tile of its own at this corner.
     const ox = cx < 0 ? sx : sx + w - 1;

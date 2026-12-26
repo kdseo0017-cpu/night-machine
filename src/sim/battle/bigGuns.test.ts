@@ -151,6 +151,19 @@ describe('what a gun behind the outer wall sees', () => {
     expect([sees(u, N - 1, 1, 2 * N - 1, -1), sees(u, N - 1, 1, N, -N)]).toEqual([true, true]);
   });
 
+  it('is as much inside from every corner of the hull, with walls beside the inner corner of the block', () => {
+    const corners = [[0, 0, 1, 1], [N - 2, 0, -1, 1], [0, N - 2, 1, -1], [N - 2, N - 2, -1, -1]] as const;
+    const seenFrom = corners.map(([x, y, dx, dy]) => {
+      const t = make({ ...BASE, objects: [], otters: BASE.otters.map((o, i) => ({ ...o, x: 3 + i, y: 4 })) });
+      // The tile of the block at its inner corner, and a wall to each side of the tile diagonally beyond it.
+      const [ix, iy] = [dx > 0 ? x + 1 : x, dy > 0 ? y + 1 : y];
+      putBuilding(t, 'wall', ix + dx, iy);
+      putBuilding(t, 'wall', ix, iy + dy);
+      return [1, 2, 3].map((n) => sees(t, x, y, ix + n * dx, iy + n * dy));
+    });
+    for (const one of seenFrom) expect(one).toEqual([true, true, true]);
+  });
+
   it('is the same from a block that is itself a part of the outer wall', () => {
     const t = make(LONG);
     putGun(t, GUN, MIDDLE, 0);
@@ -268,6 +281,53 @@ describe('building, repairing and moving it', () => {
       expect(t.b.jobs.map((j) => [j.layer, j.tile]).sort()).toEqual([['base', gun], ['base', t.at(MIDDLE + 1, 2)], ['mount', gun]].sort());
       t.step({ type: 'job.cancel', job: t.b.jobs.find((j) => j.tile === t.at(MIDDLE + 1, 2))!.id });
       expect(t.b.jobs.map((j) => [j.layer, j.tile])).toEqual([['base', gun]]);
+    }
+  });
+
+  it('gives way for good to a turret that is planned on any tile of its wreck', () => {
+    for (const [x, y] of spots) {
+      const t = ready();
+      const gun = putGun(t, GUN, MIDDLE, 1);
+      t.step({ type: 'debug.goods', item: 'turret', amount: 1 }, { type: 'rebuild.set', on: false }, wreck(t, MIDDLE, 1));
+      t.step({ type: 'repair.order', tile: gun, part: 'base' });
+      done(t);
+      expect(gunAt(t, gun)).toMatchObject({ def: GUN, wrecked: true });
+      const tile = t.at(MIDDLE + x, 1 + y);
+      t.step({ type: 'rebuild.set', on: true });
+      t.step(place('turret', tile));
+      t.run(3);
+      expect(t.b.jobs.map((j) => [j.kind, j.def, j.tile])).toEqual([['build', 'turret', tile]]);
+      done(t);
+      expect(Object.entries(t.world.state.map.mount)).toEqual([[String(tile), { def: 'turret', wrecked: false, door: null }]]);
+    }
+  });
+
+  it('leaves no wall behind it out of reach, in a corner either', () => {
+    for (const fallen of [false, true]) {
+      const t = ready();
+      const gun = putGun(t, GUN, 1, 1);
+      t.step(wreck(t, 0, 0), ...(fallen ? [wreck(t, 1, 1)] : []));
+      done(t);
+      expect([t.world.state.map.base[String(t.at(0, 0))]!.wrecked, gunAt(t, gun)!.wrecked]).toEqual([false, false]);
+      // And it is raised like any other.
+      const [, better] = B.walls.steps;
+      t.b.research.done = Object.keys(B.research);
+      t.step(place(better!.wall, t.at(0, 0)));
+      done(t);
+      expect(t.world.state.map.base[String(t.at(0, 0))]!.def).toBe(better!.wall);
+    }
+  });
+
+  it('sends an otter to the fallen wall first, from any of its tiles', () => {
+    for (const [x, y] of spots) {
+      const t = ready();
+      putGun(t, GUN, MIDDLE, 1);
+      t.step({ type: 'rebuild.set', on: false }, wreck(t, MIDDLE, 1));
+      t.step({ type: 'otter.do', otter: t.b.otters[0]!.id, tile: t.at(MIDDLE + x, 1 + y) });
+      const wall = t.b.jobs.find((j) => j.layer === 'base' && j.tile === t.at(MIDDLE, 1))!;
+      expect(t.b.otters[0]!.errand).toEqual({ at: 'job', id: wall.id });
+      t.run(3);
+      expect(t.b.otters[0]!.errand).not.toBeNull();
     }
   });
 

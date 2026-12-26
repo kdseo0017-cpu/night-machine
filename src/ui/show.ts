@@ -5,7 +5,7 @@
  * changes it.
  */
 import { gunPlace } from '../sim/battle/mounts';
-import { turretSpot, turretTiles } from './parts';
+import { turretHome, turretSpot, turretTiles } from './parts';
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { aimedAt, placeOf } from '../sim/battle/byHand';
@@ -569,8 +569,10 @@ export class Show {
         case 'structure.wrecked': {
           const at = middle(e.tile);
           this.wallHits.delete(e.tile);
-          this.mounts.delete(e.tile);
-          this.cues?.wrecked(at, board.map.mount[String(e.tile)]?.def ?? board.map.base[String(e.tile)]?.def ?? '');
+          // A large gun falls with any wall of its block.
+          const home = turretHome(board, e.tile);
+          this.mounts.delete(home);
+          this.cues?.wrecked(at, board.map.mount[String(home)]?.def ?? board.map.base[String(e.tile)]?.def ?? '');
           this.play('collapse', at);
           break;
         }

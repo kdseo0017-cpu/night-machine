@@ -198,9 +198,10 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
 
   // Nothing broken waits for a word while the lever is up, but for what the player has set aside.
   if (ticked && !b.leverDown && !world.over) {
-    const planned = new Set(b.jobs.flatMap((j) => (j.layer === 'object' ? footprint(cfg.objects[j.def] as DeckObjectDef, j.tile, j.turned, width) : [j.tile])));
+    const planned = new Set(b.jobs.flatMap((j) => (j.layer === 'object' ? footprint(cfg.objects[j.def] as DeckObjectDef, j.tile, j.turned, width) : j.layer === 'mount' ? spanOf(map, config, j.def, j.tile) : [j.tile])));
     const fallen = (def: string, key: string): boolean => spanOf(map, config, def, Number(key)).some((t) => map.base[String(t)]?.wrecked);
-    const waits = (key: string, part: Repair): boolean => !planned.has(Number(key)) && !b.spared.some((x) => x.tile === Number(key) && x.part === part);
+    const waits = (key: string, part: Repair): boolean =>
+      !(part === 'mount' ? spanOf(map, config, map.mount[key]?.def ?? '', Number(key)) : [Number(key)]).some((t) => planned.has(t)) && !b.spared.some((x) => x.tile === Number(key) && x.part === part);
     for (const key of Object.keys(b.damage)) if (waits(key, 'dents')) out.push(`nobody is to mend tile ${key}`);
     // A fallen door that nothing stands or is planned beside waits for the walls.
     const alone = (t: TileIndex): boolean => config.buildings[map.base[String(t)]?.def ?? '']?.blocksMove === false && [1, -1, width, -width].every((by) => !map.base[String(t + by)] && !b.jobs.some((j) => j.layer === 'base' && j.tile === t + by));

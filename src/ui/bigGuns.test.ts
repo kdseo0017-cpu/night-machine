@@ -3,10 +3,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
 import { createGameSim } from '../sim';
 import { configWith, HOUSE } from '../sim/battle/testHelpers';
-import type { GameCommand } from '../sim/types';
+import type { GameCommand, GameEvent } from '../sim/types';
 import { Controls, toolFor } from './controls';
 import { setLang, t } from './i18n';
 import { boxesOn } from './look/pick';
+import { Notes } from './notes';
 import { turretHome, turretSpot, turretTiles } from './parts';
 import { Session, SIMS } from './session';
 import { signsOf } from './signs';
@@ -172,6 +173,21 @@ describe('a gun that takes several tiles', () => {
     expect(w.buttons()).toContain(t('tool.repair'));
     w.send({ type: 'repair.order', tile: w.controls.inspected, part: 'mount' });
     expect([w.refused, w.board().b.jobs.map((j) => [j.kind, j.tile])]).toEqual([[], [['repair', w.at(1, 1)]]]);
+  });
+
+  it('is counted among the fallen turrets by whichever of its walls fell', () => {
+    const s = setup([[1, 1], [5, 1]]);
+    s.put(1, 1, true);
+    s.put(5, 1, true);
+    const notes = new Notes();
+    const fell = (tile: number): void => {
+      s.map.base[String(tile)]!.wrecked = true;
+      notes.hear({ type: 'structure.wrecked', tile, mount: GUN, tick: 1 } as GameEvent, s.board());
+    };
+    fell(s.all(1, 1)[3]!);
+    fell(s.all(5, 1)[2]!);
+    const said = notes.chips(s.session, s.board()).find((c) => c.id === 'turret')!;
+    expect([said.text, said.tile]).toEqual([t('note.turrets', { n: 2 }), s.at(5, 1)]);
   });
 
   it('stands in the middle of its tiles, and the mouse meets it over every one', () => {

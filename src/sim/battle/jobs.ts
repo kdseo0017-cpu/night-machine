@@ -307,7 +307,10 @@ function wreckTicks(g: Board, def: string): number {
 
 /** Is something planned for this layer of a tile, or furniture on its rubble? What is to be raised is mended until then. */
 function isPlanned(g: Board, tile: TileIndex, layer: Job['layer']): boolean {
-  return g.b.jobs.some((j) => (j.layer === layer && (layer === 'mount' ? jobTiles(g, j).includes(tile) : j.tile === tile) && !isRaise(g.map, j)) || (j.layer === 'object' && j.kind !== 'demolish' && jobTiles(g, j).includes(tile)));
+  const def = layer === 'mount' ? g.map.mount[String(tile)]?.def : undefined;
+  const mine = def === undefined ? [tile] : mountTiles(g, def, tile);
+  const meets = (j: Job): boolean => jobTiles(g, j).some((t) => mine.includes(t));
+  return g.b.jobs.some((j) => (j.layer === layer && (layer === 'mount' ? meets(j) : j.tile === tile) && !isRaise(g.map, j)) || (j.layer === 'object' && j.kind !== 'demolish' && meets(j)));
 }
 
 function orderedRepair(g: Board, tile: TileIndex, layer: Job['layer']): boolean {
