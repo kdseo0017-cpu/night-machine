@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
 import { atHand } from '../sim/battle/goods';
-import { atOnce, turretDraw } from '../sim/battle/power';
+import { turretDraw } from '../sim/battle/power';
 import { atOnceHtml } from './heart';
+import { together } from './together';
 import { placeBuilding } from '../sim/map/edit';
 import type { Otter } from '../sim/battle/types';
 import { Controls } from './controls';
@@ -224,9 +225,11 @@ describe('the power bar while a turret is in hand', () => {
     const { config } = session.sim;
     const g = over(wall)!;
     const { [String(g.tile)]: _, ...others } = g.mounts;
-    expect(g.atOnce).toEqual([atOnce(config, g.output, others).can, atOnce(config, g.output, g.mounts).can]);
+    expect(g.atOnce).toEqual([together(config, g.output, others), together(config, g.output, g.mounts)]);
     expect(b.jobs).toEqual([]);
-    expect([atOnceHtml([4, 3]).includes('class="bad"'), atOnceHtml([4, 4]).includes('class="bad"')]).toEqual([true, false]);
+    const span = (least: number, most: number) => ({ least, most, all: 9 });
+    const warns = ([p, q]: [number, number], [r, s]: [number, number]): boolean => atOnceHtml([span(p, q), span(r, s)]).includes('class="bad"');
+    expect([warns([4, 5], [3, 5]), warns([4, 5], [4, 4]), warns([4, 5], [4, 5]), warns([4, 5], [4, 6])]).toEqual([true, true, false, false]);
   });
 
   it('is not shown where no turret can stand', () => {

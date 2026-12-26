@@ -15,7 +15,7 @@ import { moduleProblem } from '../sim/battle/modules';
 import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, otterFloor, staysDoor, takeover, yields, type DemolishTarget } from '../sim/battle/placement';
 import { planOnTile } from '../sim/battle/waiting';
 import { firingBefore, plannedMounts, standing, type Outlook } from '../sim/battle/outlook';
-import { atOnce, readPower } from '../sim/battle/power';
+import { readPower } from '../sim/battle/power';
 import { goalBefore, goalProblem } from '../sim/battle/travel';
 import { isOpen } from '../sim/battle/research';
 import { shockProblem } from '../sim/battle/shock';
@@ -25,6 +25,7 @@ import { gunAim, launcherAim, letThemAim, turretAim, type Aim } from './aim';
 import { ottersAt } from './panels';
 import { bunkerAt, callOf } from './rescueCall';
 import type { Session } from './session';
+import { together, type Span } from './together';
 
 /** Milliseconds within which a second click belongs to the first one. */
 const TWICE = 350;
@@ -57,7 +58,7 @@ export interface Gauge extends Outlook {
   /** Does it push a turret out, itself or another? */
   breaks: boolean;
   /** How many can fire at once, before it stands there and after. */
-  atOnce: [before: number, after: number];
+  atOnce: [before: Span, after: Span];
 }
 
 export interface Preview {
@@ -384,12 +385,12 @@ export class Controls {
     const { state } = session.world;
     // Without it: a plan that makes room for it is gone too, and one that is carried stands nowhere.
     const without = plannedMounts(board, (j) => j.tile === tile || (carried && j.from === tool.from));
-    const before = atOnce(board.config, readPower(state, board.config).output, without).can;
+    const before = together(board.config, readPower(state, board.config).output, without);
     if (carried) delete without[String(tool.from)];
     const off = (o: Outlook): number => o.claims.filter((c) => !c.on).length;
     const mounts = { ...without, [tile]: standing(tool.def) };
     const outlook = firingBefore(board, state, mounts, tile);
-    return { ...outlook, tile, mounts, breaks: off(outlook) > off(firingBefore(board, state, without, tile)), atOnce: [before, atOnce(board.config, outlook.output, mounts).can] };
+    return { ...outlook, tile, mounts, breaks: off(outlook) > off(firingBefore(board, state, without, tile)), atOnce: [before, together(board.config, outlook.output, mounts)] };
   }
 
   /** Where the machine would go with a click at the mouse: how many tiles from where it is, and why it cannot. Null without the tool for it. */

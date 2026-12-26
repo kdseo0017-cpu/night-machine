@@ -54,6 +54,8 @@ describe('texts', () => {
     const { battle, buildings } = battleConfig;
     for (const o of battle.start.otters) expect(o.name in TEXTS.en).toBe(true);
     for (const id of [...Object.keys(buildings), ...Object.keys(battle.objects)]) expect([id, `thing.${id}` in TEXTS.en]).toEqual([id, true]);
+    // The short names in the examples of what fires together.
+    for (const id of Object.keys(battle.weapons).filter((x) => x in buildings)) expect([id, `gun.${id}` in TEXTS.en]).toEqual([id, true]);
     const plain = lookOf('nothing');
     for (const id of [...Object.keys(buildings), ...Object.keys(battle.objects), ...Object.keys(battle.terrain), ...Object.keys(battle.monsters)]) expect([id, lookOf(id) === plain]).toEqual([id, false]);
     for (const id of Object.keys(battle.items)) expect([id, itemLook(id) === itemLook('nothing'), itemSign(id) === '', `item.${id}` in TEXTS.en, `item.${id}.about` in TEXTS.en]).toEqual([id, false, false, true, true]);
