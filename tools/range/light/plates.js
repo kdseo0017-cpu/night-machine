@@ -21,12 +21,17 @@ export function face(m, pts, out, paint) {
 }
 /** A solid from loops of as many corners each, one after the other; paints: one for each band, then both ends. */
 export function loft(m, loops, paints, ends = [paints[0], paints[paints.length - 1]]) {
-  const c = mid(loops.flat()), n = loops[0].length;
+  const n = loops[0].length, bands = [];
   for (let k = 0; k + 1 < loops.length; k++) for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n, q = [loops[k][i], loops[k][j], loops[k + 1][j], loops[k + 1][i]];
-    face(m, q, sub(mid(q), c), paints[Math.min(k, paints.length - 1)]);
+    const j = (i + 1) % n;
+    bands.push([[loops[k][i], loops[k][j], loops[k + 1][j], loops[k + 1][i]], paints[Math.min(k, paints.length - 1)]]);
   }
-  for (const [l, p] of [[loops[0], ends[0]], [loops[loops.length - 1], ends[1]]]) if (p) face(m, l, sub(mid(l), c), p);
+  bands.push([loops[0].slice().reverse(), ends[0]], [loops[loops.length - 1], ends[1]]);
+  // all faces run the same way round; whether that way is outward, the volume they enclose tells
+  let v = 0;
+  const o = mid(loops.flat());
+  for (const [q] of bands) for (let i = 1; i + 1 < q.length; i++) v += dot(sub(q[0], o), cross(sub(q[i], o), sub(q[i + 1], o)));
+  for (const [q, paint] of bands) if (paint) { const f = v < 0 ? q.slice().reverse() : q; for (let i = 1; i + 1 < f.length; i++) m.tri(f[0], f[i], f[i + 1], paint); }
 }
 export const shrink = (pts, d) => { const c = mid(pts); return pts.map((p) => { const v = sub(c, p), l = Math.hypot(...v); return add(p, v, Math.min(0.8, d / l)); }); };
 /** A plate laid on a face, smaller than it by `gap`, `h` thick, its rim broken to bare metal. */

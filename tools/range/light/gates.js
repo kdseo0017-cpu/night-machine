@@ -105,7 +105,9 @@ function light(m, x, y, parent, up, flat = 0) {
 /** One slab that stands upright beside the slot: x0..x1 along it, z0 at the slot, z1 outside. */
 function slab(m, C, x0, x1, z0, z1, y0, y1, side, cut = 0.2, top = 0.14, foot = 0) {
   const sec = (y, d, out = 0) => { const [a, b, o, c] = [x0 + d - out, x1 - d + out, z1 - d + out, cut]; return [[a + 0.04, z0], [b - 0.04, z0], [b, z0 + 0.04], [b, o - c], [b - c, o], [a + c, o], [a, o - c], [a, z0 + 0.04]].map(([x, z]) => [x, y, z * side]); };
-  loft(m, foot ? [sec(y0, 0, foot), sec(y0 + 0.5, 0, foot), sec(y0 + 0.5 + foot * 1.6, 0), sec(y1 - top, 0), sec(y1, top)] : [sec(y0, 0), sec(y1 - top, 0), sec(y1, top)], foot ? [C.iron, C.skin, C.skin, C.edge] : [C.skin, C.edge], [null, C.iron]);
+  // the shoe it stands in, then the slab itself
+  if (foot) loft(m, [sec(y0, 0, foot), sec(y0 + 0.56, 0, foot), sec(y0 + 0.64, 0.05, foot)], [C.iron, C.edge], [null, C.iron]);
+  loft(m, [sec(y0 + (foot ? 0.5 : 0), 0), sec(y1 - top, 0), sec(y1, top)], [C.skin, C.edge], [null, C.iron]);
 }
 /** Ribs that cool the inside of the slot, dense and thin, before a lining that takes the light. They run the way the light runs, so that nothing breaks its edge. */
 function ribs(m, C, along, from, to, a0, a1, z, side, step = 0.13) {
@@ -192,7 +194,7 @@ function gate(m) {
 }
 function walls(m) {
   const C = steel(), [top, y] = HIGH.walls;
-  foot(m, C, false);
+  foot(m, C, true);
   m.part('turn', 0, 0, 0, () => holders(m, C, 4.75, y, C.skin));
   light(m, 0, 0.3, 'turn', true, 2.5);
   for (const s of [-1, 1]) m.part(s < 0 ? 'left' : 'right', 0, 0, 0, () => {
@@ -225,7 +227,7 @@ function rises(m) {
       m.cyl(RISE.x, RISE.y, s * 1.02, 0.24, 0.12, 8, C.edge, { axis: 'z', bevel: 0.03, turn: TAU / 16 });
     }
     // its back is shut with a plate as well
-    armour(m, C, [-1.06, 0, 0], [0, 0, 1], [0, 1, 0], [-1, 0, 0], [-0.72, 0, 0.72], [0.55, 1.55], C.skin, 0.06, 35);
+    armour(m, C, [-1.06, 0, 0], [0, 0, 1], [0, 1, 0], [-1, 0, 0], [-0.72, 0, 0.72], [0.55, 1.55], C.white, 0.06, 35);
     bar(m, [-0.95, 1.05, -0.8], [-0.95, 1.05, 0.8], 0.3, 1.1, C.iron, 0.3, 1.1, C.edge);
     const l = (z, d) => shrink([[0.5, 0.42], [1.02, 0.42], [0.94, 1.94], [0.62, 1.94]].map(([x, y]) => [x, y, z]), d);
     loft(m, [l(-0.3, 0.04), l(-0.26, 0), l(0.26, 0), l(0.3, 0.04)], [C.edge, C.iron, C.edge], [C.skin, C.skin]);
@@ -335,11 +337,11 @@ export function poseGate(f, o, s) {
   r.turn('turn', 0, -dir).turn('hoop', 0, 0, lerp(flat, tilt, turned)).turn('mirror', 0, yaw * turned);
   if (k) {
     const stands = f === 1 ? slope * heavy(s.open, 0.08, 0.8) : f === 2 ? slope : slope * heavy(s.open, 0.2, 0.8);
-    r.turn('rails', 0, 0, stands).move('left', 0, 0, -0.4 * parted).move('right', 0, 0, 0.4 * parted).size('light', (k.front - k.back - 0.4 + REACH * turned) * Math.max(grown, 0.001), wide * 1.5, wide * 1.5);
+    r.turn('rails', 0, 0, stands).move('left', 0, 0, -0.4 * parted).move('right', 0, 0, 0.4 * parted).size('light', (k.front - k.back - 0.4 + (REACH - 0.25) * turned) * Math.max(grown, 0.001), wide * 1.5, wide * 1.5);
     if (f === 1) for (const i of [-1, 1]) poseRam(r, `lift${i}`, ...LIFT, about(LIFT[1], k, stands));
     if (f === 4) poseRam(r, 'tilt', ...TILT, about(TILT[1], k, stands));
   } else {
-    const shut = f === 0 ? 0.2 - 0.3 * parted : 0.17 - 0.22 * parted, tall = (HIGH[f === 0 ? 'gate' : 'walls'][f === 0 ? 1 : 0] - 0.45) * Math.max(grown, 0.001);
+    const shut = f === 0 ? 0.2 - 0.3 * parted : 0.17 - 0.22 * parted, tall = (HIGH[f === 0 ? 'gate' : 'walls'][f === 0 ? 1 : 0] - (f === 0 ? 0.67 : 0.45)) * Math.max(grown, 0.001);
     r.move('left', 0, 0, shut).move('right', 0, 0, -shut).size('light', f === 0 ? wide * 1.4 : 1, tall, f === 0 ? wide * 1.4 : wide * 0.8);
   }
   for (let i = 0; i < 3; i++) r.glow(CHIP + i, 0.1 + 1.5 * fed[i] * (s.chips?.[i] ?? 1));
