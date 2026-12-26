@@ -2,17 +2,20 @@
 
 For looking only. No rule of the game is in it and none was changed; nothing here is in the game. Taken from the trunk
 `claude/build-3-play-notes` (3364de0), with rockets fbb30b2, autocannon 32bbbd8, thermite ae452bd, beam a4d81fa, railgun
-2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26, picture 3): rockets round 12 with body 5 (a4c2a4d, two by three
-tiles), autocannon 6 (7e91b9f), thermite with body 4-1 (a9b5170, confirmed by the director) on round 3 of the common ground, beam 7
-(5bf1c01, sheets `baked/light-07/` of its files branch, put into `baked/light/`), railgun 3 (44116aa), pulse 5 (256b267).
+2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26, picture 4): rockets round 12 with the final body 5-3 (c2a2bfb, two by
+three tiles), autocannon 6 (7e91b9f), thermite with body 4-1 (a9b5170, confirmed by the director) on round 3 of the common ground, beam 7
+(5bf1c01, sheets `baked/light-07/` of its files branch, put into `baked/light/`), railgun 3 (44116aa), pulse 7-1 (eee97ad, it acts on
+monsters and the air only; not yet confirmed by the director).
 
 Of the autocannon only its own commits were taken: its branch also holds file 14 of the game, which is not in the trunk yet, and the
 new strike of the game's ordinary turrets (9f4ce7a), which would be seen in the game.
 
-**Before a later round of the pulse is merged:** rounds 6 of beam and pulse were in this branch for a short time and were taken out
-again by hand (the director had turned them down). Git counts them as merged and as undone here, so what a later round still shares
-with round 6 would be missing without a conflict. Take the weapon's own files (table below) whole from its branch, then add the lines
-of the joining (`smokes`, `lies`, `shaft`), and compare the weapon alone. Beam 7 has come in that way.
+**Whoever merges the branch of a weapon: never bring its pictures and films (`docs/art/`) into the trunk.** They stay in its branch.
+
+Rounds 6 of beam and pulse were in this branch for a short time and were taken out again by hand (the director had turned them
+down). Git counts them as merged and as undone here, so a later round of these two must not come in by a plain merge: what it still
+shares with round 6 would be missing without a conflict. Take the weapon's own files (table below) whole from its branch, then add
+the lines of the joining (`smokes`, `lies`, `shaft`, `firm`), and compare the weapon alone. Beam 7 and pulse 7-1 have come in that way.
 
 ## Which version of each shared file
 
@@ -43,7 +46,7 @@ Replace its own files and its sheets; nothing else.
 | Thermite | (its body in the moments of a shot, and beside the other great guns: `tools/range/bodies.mjs`) `fx/thermite.ts`, `iron.ts`, `roots.ts`, `soaks.ts`, `embers.ts`, its model, `packs/thermite.ts`, sheets `baked/thermite/` |
 | Beam | `light/*`, `packs/light.ts`, `fx/bleach.ts`, `glare.ts`, `shaft.ts`, `melt.ts`, `gl/whiteCloud.ts`, sheets `baked/light/` |
 | Railgun | `rail/*`, sheets `baked/rail/` |
-| Pulse | `fx/pulse.ts`, `fx/press.ts`, `fx/sand.ts`, `models/kit/pulse.*`, `packs/pulse.ts`; who stands still is told by `held` in `show.ts` and drawn by `models/kit/monster.js` |
+| Pulse | `fx/pulse.ts`, `fx/press.ts`, `models/kit/pulse.*`, `packs/pulse.ts`; who stands still is told by `held` in `show.ts` and drawn by `models/kit/monster.js` |
 
 The sheets lie on the branches `claude/weapons-*-files` and go to `tools/range/baked/`, which git ignores.
 
@@ -66,11 +69,15 @@ held (`tools/look-rig.mjs`): 200 monsters, high, 960x600, day and night, two to 
 | Thermite (round 8) | 0.288 | the floor of the range under the gun is wall now, so an otter stands one tile aside and the lamp falls differently; the weapon itself does not differ |
 
 Again after the rounds named at the top, with everything below in place, one to three moments each; worst moment by night / by day:
-rockets 0.21 / 0.22, autocannon 0.00 / 0.00, pulse 0.07 / 0.07, beam 0.04 / 0.03, railgun 0.29 / 0.49 (the trail of the slug lies a
+rockets 0.15 / 0.16 (body 5; body 5-3 below), autocannon 0.00 / 0.00, pulse 7-1 0.00 / 0.00, beam 0.04 / 0.03, railgun 0.29 / 0.49 (the trail of the slug lies a
 little under its own dust), thermite 0.29 / 0.18 (its flash smoke meets the ceiling). A part of it is, for rockets, pulse and
 railgun, the fuel window of the stove, which the trunk has made dull since those branches left it. In the joined range the front of
 the slug only makes the crowd stagger; the railgun's own range also throws them over. Wait until all sheets are unpacked before the
-first picture (`bakedMB` does not count those of the weapons): a missing fireball was taken for a difference twice.
+first picture (`range.ready()` after `range.start()`, which mounts the weapon anew; `bakedMB` does not count its sheets): a missing
+fireball was taken for a difference three times.
+
+Rockets with body 5-3 against c2a2bfb, by night and by day, 1.4 to 6 s: 0.13 to 0.17 where both pages draw the fireballs in the same
+order, 0.65 at most where they do not. That order is the one in which the sheets finish unpacking, in the weapon's own branch, too.
 
 
 ## What is shared among weapons that fire together
@@ -119,6 +126,14 @@ stands above it. `quiet` in `smokes` is for smoke that should give way to the cl
 whoever makes them; whatever lies there gives way to what came later.
 `pictures/six-together-2.jpg`: number 1 beside number 2: railgun 3, round 3 of the ground, sparks through smoke, light that falls off sooner.
 `pictures/six-together-3.jpg`: number 2 beside number 3: beam 7, rockets 12 with body 5, autocannon 6, thermite body 4-1.
+`pictures/six-together-4.jpg`: number 3 beside number 4: rockets with body 5-3, which is lifted before it fires and so fires 0.75 s
+later, pulse 7-1, a firm base.
+`pictures/lineup-1.jpg`: all guns but the beam in one row, at rest and awake, at the game's size and blurred (`tools/range/lineup.mjs`).
+
+**A base does not bend** (`src/ui/look/gl/firm.ts`, order of ops). Whoever shows the picture beneath it a little beside its place
+(bent air, rings, the beam's fronts, the pulse, the haze of the rockets, the slug's bow) hands its material to `firm(material)`,
+once, before `smokes`. Then nothing is moved where the base lies, floor or top of a wall, and nobody beside it gets a piece of it.
+It works for a base of any shape. The shimmer over the whole picture in `gl/post.ts` belongs to the game and is as it was.
 
 **Lamps of the base** (`Guest.dim`, `Guest.sag`): of several weapons that dim them the darkest wish wins.
 
