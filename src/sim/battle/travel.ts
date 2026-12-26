@@ -9,6 +9,7 @@ import type { TileIndex } from '../map/types';
 import { DIAGONAL_STEP, STRAIGHT_STEP } from '../pathfinding/types';
 import { halt, ticks, type Battle, type Board } from './battle';
 import { shutsOff } from './bunker';
+import { forgetOrders } from './byHand';
 import { calendarTick, hourTicks, skyAt, type Sky } from './calendar';
 import { layGround } from './derive';
 import { fuelAtHand, hasFuel, readFuel } from './devices';
@@ -26,6 +27,11 @@ export function heading({ travel: { step } }: Battle['b']): readonly [number, nu
 export function setPhase(g: Battle, phase: Travel['phase'], left: number): void {
   g.b.travel.phase = phase;
   g.b.travel.left = left;
+  // Turrets fire only from the anchor: what they aim at, and what they were told to, is over at once, also in a pause.
+  if (phase !== 'anchored') {
+    g.b.aiming = {};
+    forgetOrders(g.b);
+  }
   g.ctx.emit({ type: 'travel.changed', phase });
 }
 
@@ -266,7 +272,7 @@ function goesOn(g: Battle): boolean {
 // Rolling
 // ------------------------------------------------------------------------------------------------
 
-/** One tick of folding, driving or lowering, on the real clock. */
+/** One tick of folding, driving or lowering. */
 export function runTravel(g: Battle): void {
   const { travel } = g.b;
   if (awaitsFuel(travel) && goesOn(g)) return setOut(g);

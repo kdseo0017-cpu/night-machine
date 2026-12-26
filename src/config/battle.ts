@@ -501,8 +501,6 @@ export interface BattleConfig {
   power: {
     /** A turret that is switched on keeps its power at least this long while it has a target. */
     holdSeconds: number;
-    /** The basic turret. The game no longer reads this (docs/OPEN_QUESTIONS.md, "Power while placing and in a raid"). */
-    block: string;
   };
   otter: {
     hp: number;
@@ -1022,7 +1020,6 @@ export const battleNumbers: BattleConfig = {
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
     holdSeconds: 1.5, // [test]
-    block: 'turret', // [director]
   },
   otter: {
     hp: 100,

@@ -40,7 +40,7 @@ import { total } from '../src/sim/battle/goods';
 import { raisedTo } from '../src/sim/battle/raise';
 import { shockProblem, stepWalls } from '../src/sim/battle/shock';
 import { checkBattle, checkBattleOrder, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
-import { checkHome } from '../src/sim/battle/invariants.skills';
+import { checkHome, checkShares, homeInRaid } from '../src/sim/battle/invariants.skills';
 import { waitsFor } from '../src/sim/battle/waiting';
 import { littered } from '../src/sim/battle/clearing';
 import { jobWaits } from '../src/sim/battle/jobs';
@@ -248,6 +248,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
     if (!b) throw new Error('no battle');
     const before = { ...world.clock };
     const mark = markBattle(b, world, battle.config);
+    const home = homeInRaid(readBattle(battle, world));
     const commands = monkey(world, battle.config, seed);
     const { rejected, events } = battle.step(world, commands);
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
@@ -278,6 +279,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       ...checkStrikes(events, battle.config),
       ...checkPower(events, world, battle.config),
       ...checkHome(mark, readBattle(battle, world) as Board),
+      ...checkShares(home, readBattle(battle, world)),
     ];
     if (world.clock.tick % 900 === 0) {
       const { map } = world.state;

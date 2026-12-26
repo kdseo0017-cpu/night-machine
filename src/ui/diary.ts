@@ -17,7 +17,7 @@ const KEPT_HOURS = 24;
 const MOST = 200;
 
 export interface Entry {
-  /** On the colony clock, and as the player reads it. */
+  /** By the calendar, and as the player reads it. */
   at: number;
   day: number;
   hour: number;
@@ -30,7 +30,7 @@ export interface Entry {
 
 const COLOURS: Record<string, string> = { 'log.raid': 'bad', 'say.down.hurt': 'bad', 'say.down.starved': 'bad', 'say.down.collapsed': 'bad', 'say.fuelEmpty': 'bad', 'say.generatorStopped': 'bad', 'say.dark': 'bad', 'say.short': 'bad', 'say.foodShort': 'bad', 'say.light': 'fine', 'log.up': 'fine', 'say.warning': 'warn', 'say.notice': 'warn', 'note.mood': 'warn', 'note.overwork': 'warn', 'note.hungry': 'warn', 'note.tired': 'warn' };
 
-/** Takes in what happened at this tick of the colony clock. */
+/** Takes in what happened at this tick of the calendar. */
 export function write(diary: Entry[], e: GameEvent, board: Board, now: number, sky: Sky): void {
   const add = (key: string, values: Entry['values'] = {}, raid = -1): void => void diary.push({ at: now, day: sky.day, hour: sky.hour, key, values, raid });
   const name = 'otter' in e ? (board.b.otters.find((o) => o.id === e.otter)?.name ?? '') : '';
