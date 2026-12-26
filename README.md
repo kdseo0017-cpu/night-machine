@@ -11,3 +11,4 @@ Files for the branch `claude/weapons-thermite`; no code here.
 - `round6/`: the last round. `night.mp4`, `night-near.mp4`, `day.mp4`, a sheet of twelve moments of each; `dark-era-medium-light.jpg` = dark era in high, night in medium, night in light, at 1.6, 4 and 8.5 s; `range-page.html` = the range itself, to open in a browser.
 - `round7/`: only the shot, 0 to 2.5 s. `rough-near.mp4` at true speed with sound (the shot comes at 0.8 s), `rough-near-quarter-speed.mp4` the same four times slower, `rough-20-moments.jpg` = its moments in seconds after the shot.
   `second-near.mp4`, `second-near-quarter-speed.mp4`, `second-20-moments.jpg`: the same after the first answer (streak of light, body of light at the burst, collar).
+  `third-near.mp4`, `third-near-quarter-speed.mp4`, `third-game-distance-light.mp4` (838 x 870, light quality), `third-20-moments.jpg`: the burst tears open instead of opening like a firework.
