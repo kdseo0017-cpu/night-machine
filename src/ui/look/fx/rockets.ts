@@ -43,8 +43,8 @@ export interface Post {
   plate?: boolean;
 }
 
-/** Which tube fires when: to and fro across the bundle. */
-const ORDER = [8, 5, 10, 7, 1, 11, 6, 9, 4, 3, 0, 2] as const;
+/** Which tube fires when: the pods take turns, left and right, each to and fro across its own six. */
+const ORDER = [9, 6, 4, 11, 1, 7, 8, 2, 5, 10, 0, 3] as const;
 /** The last so many come down almost together, deepest in the crowd: the peak of the salvo. */
 const PEAK = 3;
 /** The three that are computed in one gas (GROUP) and strike the thick mass: every fourth, the last one the peak. */
@@ -62,7 +62,7 @@ const COURSE = {
 /** Where they may strike: tiles ahead of the launcher, half the angle of the fan before it; the thick mass is what lies within so many tiles of its middle. [Angle: ops, for testing] */
 const FAN = { near: 5, far: 15.5, half: Math.PI / 3, mass: 4.2 } as const;
 /** The steel plate behind the tubes throws their fire back and steeply up: it stands over the launcher, and nowhere further in over the wall than `over` tiles. It burns as one body and swells a little with each shot. One lamp for the whole salvo, over the plate or, without it, before the tubes. */
-const JETS = { bake: 'plate', over: -3.6, gone: 2.4, swell: 0.15, lamp: { back: -0.5, front: 1.5, up: 2.7, reach: 9.5, k: 20 } };
+const JETS = { bake: 'plate', over: -3.6, gone: 2.4, swell: 0.15, scale: 0.68, askew: 0.08, bright: 0.85, lamp: { back: -0.5, front: 1.5, up: 2.7, reach: 9.5, k: 20 } };
 /** What each shot drives out of its tube: a short white-yellow jet, then smoke. Tiles that it may lie in over the wall, how much each differs in size and way, seconds; by day it is so much thinner after half a second, or it would hide who comes at the wall. */
 const MOUTH = { bakes: ['mouth', 'mouthb'], over: -1.2, scale: [0.85, 1.35], askew: 0.4, lasts: 1.1, clears: [0.3, 1.1], thick: 0.8, byDay: 0.33 } as const;
 /** Seconds a rim glows after its shot. */
@@ -500,14 +500,15 @@ export class Rockets implements Guest {
   }
   private stand(g: Launcher): Parameters<typeof pose>[1] {
     // Each shot throws it back before it has settled from the last one.
-    let kick = 0;
+    const pods: [number, number] = [0, 0];
     if (g.state === 'fire') for (let i = 0; i < g.shot; i++) {
       const t = g.clock - i * APART;
-      kick += (1 - Math.exp(-t / 0.012)) * Math.exp(-t / 0.13) * (0.85 + 0.3 * hash2(i, g.seed, 12));
+      pods[i % 2 as 0] += (1 - Math.exp(-t / 0.012)) * Math.exp(-t / 0.13) * (0.85 + 0.3 * hash2(i, g.seed, 12));
     }
+    const kick = pods[0] + pods[1];
     const back = 0.03 * kick;
     const shake = kick * 0.014 * Math.sin(this.now * 90);
-    return { x: g.x - Math.cos(g.angle + g.aim) * back + shake, y: WALL_H, z: g.y - Math.sin(g.angle + g.aim) * back - shake, yaw: -g.angle, aim: -g.aim, up: g.up, out: g.out, ready: g.state === 'load' ? 0 : 1, dark: this.black, kick, plate: g.plate === true };
+    return { x: g.x - Math.cos(g.angle + g.aim) * back + shake, y: WALL_H, z: g.y - Math.sin(g.angle + g.aim) * back - shake, yaw: -g.angle, aim: -g.aim, up: g.up, out: g.out, ready: g.state === 'load' ? 0 : 1, dark: this.black, kick: pods, plate: g.plate === true };
   }
 
   private course(f: Flight, x: number, y: number): number {
@@ -664,7 +665,10 @@ export class Rockets implements Guest {
           const rise = HATCH * Math.max(0, 1 - 2.6 * share);
           const c = Math.cos(rise);
           const n = Math.sin(rise);
-          this.rocket(x - dx * out * c, y - out * n, z - dz * out * c, dx * c, n, dz * c, seat.size, long);
+          // The pods lie high: from the floor under the hatch it is lifted first.
+          const under = WALL_H + 0.4 - LONG * long * seat.size * Math.sin(HATCH);
+          const low = Math.min(0, under - (y - out * n)) * (1 - smoothstep(0, 0.34, share));
+          this.rocket(x - dx * out * c, y - out * n + low, z - dz * out * c, dx * c, n, dz * c, seat.size, long);
         }
         if (hot <= 0) continue;
         const far = seat.mouth[0] - seat.at[0];
@@ -871,9 +875,15 @@ export class Rockets implements Guest {
     if (this.exhaust) {
       this.exhaust.begin();
       for (const [i, g] of this.guns.entries()) {
-        if (!g.plate || g.blown > JETS.gone) continue;
-        Object.assign(put, { x: g.x, y: WALL_H + 0.2, z: g.y, outside: JETS.over, scale: 1, turn: g.angle + g.aim, mirrored: false, t: g.blown, bright: (0.5 + 0.5 * smoothstep(0.2, 0.8, g.blown)) * (1 + JETS.swell * Math.exp(-(g.blown % APART) / 0.06) * (g.blown < SALVO ? 1 : 0)), own: rig.place(700 + i), calm, age: undefined, leave: 0, fade: 0.95 });
-        this.exhaust.put(put);
+        if (!g.plate) continue;
+        // One behind each pod, the second as much later as its first rocket; they burn on between the shots, so it is one glow and no beat.
+        for (const [k, side] of [-1, 1].entries()) {
+          const t = g.blown - k * APART;
+          if (t < 0 || t > JETS.gone) continue;
+          const a = g.angle + g.aim;
+          Object.assign(put, { x: g.x - Math.sin(a) * TUBES.aside * side, y: WALL_H + 0.2, z: g.y + Math.cos(a) * TUBES.aside * side, outside: JETS.over, scale: JETS.scale, turn: a + side * JETS.askew, mirrored: k === 1, t, bright: JETS.bright * (0.5 + 0.5 * smoothstep(0.2, 0.8, t)) * (1 + JETS.swell * Math.exp(-(t % (2 * APART)) / 0.1) * (t < SALVO ? 1 : 0)), own: rig.place(700 + i), calm, age: undefined, leave: 0, fade: 0.95 });
+          this.exhaust.put(put);
+        }
       }
       any = this.exhaust.end() || any;
     }
@@ -886,7 +896,7 @@ export class Rockets implements Guest {
         const h = (n: number): number => hash2(f.seed, n, 33);
         const [, my, mz] = (SEATS[ORDER[f.shot] as number] as (typeof SEATS)[number]).mouth;
         const a = g.angle + g.aim;
-        const ahead = 0.55;
+        const ahead = 1.0;
         Object.assign(put, {
           x: g.x + Math.cos(a) * ahead - Math.sin(a) * mz, y: WALL_H + my + 0.75, z: g.y + Math.sin(a) * ahead + Math.cos(a) * mz, outside: MOUTH.over,
           scale: MOUTH.scale[0] + (MOUTH.scale[1] - MOUTH.scale[0]) * h(1), turn: a + (h(2) - 0.5) * 2 * MOUTH.askew + mz * 0.25, mirrored: h(3) > 0.5, age: undefined, leave: 0, t: f.age, bright: 1, own: -1, calm, fade: MOUTH.thick * (1 - MOUTH.byDay * (1 - this.black) * smoothstep(0.35, 0.5, f.age)) * (1 - smoothstep(MOUTH.clears[0], MOUTH.clears[1], f.age)),
