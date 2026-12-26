@@ -141,6 +141,10 @@ It works for a base of any shape. The shimmer over the whole picture in `gl/post
 
 **Lamps of the base** (`Guest.dim`, `Guest.sag`): of several weapons that dim them the darkest wish wins.
 
+**The smoke of others beside the beam is not whiter than the beam's own dust** (asked by the ops session, found by the wind session): the
+bright edge round a `shaft` in `gl/veil.ts` is warm and 0.32 strong instead of white and 0.8 [Claude, for testing]. Seen in B by night and
+with all six by day, high quality.
+
 **Wind: every great blow shoves the smoke, dust and sparks of all others** (`src/ui/look/gl/wind.ts`). A weapon writes its blows in
 `light()`, as with `shaft`; whatever floats reads them. Nobody knows whose smoke it moves or whose blow moved it. Four kinds:
 

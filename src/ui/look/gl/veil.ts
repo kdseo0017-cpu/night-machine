@@ -186,7 +186,7 @@ export function smokes(mesh: THREE.Mesh, { at, y, low = false, late = false, own
       }
       ${late ? `${quiet ? '' : 'm.xy = max(m.xy - t * vec2(at.y, 1.0), 0.0);'} q *= nmThrough(m, at.y);` : ''}
     }
-    q.rgb += vec3(1.0, 0.98, 0.95) * rim * q.a * 0.8;
+    q.rgb += vec3(1.0, 0.82, 0.68) * rim * q.a * 0.32;
     gl_FragColor = q;
   }`), `nmVeil(${at});`);
   if (y) m.fragmentShader = m.fragmentShader.replace(`nmVeil(${at});`, `nmVeil(${at.replaceAll('nmY', 'vVeilY')});`);
