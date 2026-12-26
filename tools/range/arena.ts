@@ -7,6 +7,7 @@ import { battleConfig, type GameConfig, type StartId } from '../../src/config';
 import type { ShockWave } from '../../src/ui/show';
 import { SIMS, Session } from '../../src/ui/session';
 import { createGameSim } from '../../src/sim';
+import { placeBuilding } from '../../src/sim/map/edit';
 import { makeMonster } from '../../src/sim/battle/monsters';
 import type { Monster } from '../../src/sim/battle/types';
 import type { GameEvent } from '../../src/sim/types';
@@ -19,8 +20,12 @@ export interface Order {
 }
 type Side = 'n' | 'e' | 'w';
 type Spot = readonly [number, number];
-interface Plan {
+export interface Plan {
   turrets: readonly Spot[];
+  /** Objects of the room that stand in the way of what is looked at. */
+  without?: (thing: { x: number; y: number }) => boolean;
+  /** Tiles inside the wall that are wall as well: a heavy gun stands on a block of it. */
+  blocks?: readonly Spot[];
   /** Turrets that only shine: in a real raid no weapon stands in the dark by itself. */
   lamps: readonly Spot[];
   mortars: readonly Spot[];
@@ -32,6 +37,12 @@ interface Plan {
   waves: number;
   crowd: number;
   from: readonly Side[];
+  /** Tiles from the middle at which the first ones stand and the later ones appear, and how wide they come beside the base. */
+  first?: Spot;
+  later?: Spot;
+  wide?: number;
+  /** The crowd comes in heaps, not in an even stream: middle of each in tiles of the base, how wide, and its share. Later ones come from further out toward the same heap. */
+  heaps?: readonly { x: number; y: number; r: number; share: number }[];
 }
 
 const GUNS: readonly Spot[] = [[4, 0], [0, 0], [8, 0], [8, 4], [2, 0], [6, 0], [0, 4], [8, 2], [0, 2], [8, 6], [0, 6], [8, 8]];
@@ -70,6 +81,8 @@ const PLENTY = 100_000;
 /** With the switch for too little power on: a third of what the turrets ask for. */
 const SCARCE = 0.4;
 
+/** Seconds in which the ring of a great blast runs out. [Claude, for testing] */
+export const SHOVE = 1;
 export const WAVE = { reach: 3, wide: 5, push: 2, still: 2 };
 /** Seconds between two waves of one launcher. In the game the charges set the pace; here one wants to see it again. */
 const WAVE_PAUSE = 6;
@@ -95,8 +108,8 @@ export class Arena {
   private spawned = 0;
   private random = 12345;
 
-  constructor(order: Order, hour: () => number) {
-    const plan = (this.plan = planOf(order));
+  constructor(order: Order | Plan, hour: () => number) {
+    const plan = (this.plan = 'weapon' in order ? planOf(order) : order);
     const { battle } = battleConfig;
     this.config = {
       ...battleConfig,
@@ -117,7 +130,7 @@ export class Arena {
           crops: [],
           piles: [],
           turrets: [...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y })), ...plan.flames.map(([x, y]) => ({ def: 'flame', x, y }))],
-          objects: [...ROOM, ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
+          objects: [...ROOM.filter((o) => !plan.without?.(o)), ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
           otters: (plan.steps.length > 0 ? plan.steps : ([[2, 4], [6, 3], [4, 6]] as const)).map(([x, y], i) => ({ name: `otter.name.${i}`, x, y })),
           goods: { stone: 60, steel: 90, ore: 20 },
           fuel: 200,
@@ -132,6 +145,12 @@ export class Arena {
     Object.defineProperty(this.session, 'sky', { get: () => ({ ...real, hour: hour() }) });
 
     const { session } = this;
+    const { map: ground, d: at } = session.board();
+    const home = session.board().b.deck;
+    for (const [x, y] of plan.blocks ?? []) {
+      const tile = (home.y + y) * at.width + home.x + x;
+      if (!ground.base[String(tile)]) placeBuilding(ground, this.config, null, tile, this.config.battle.start.outerWall);
+    }
     session.send({ type: 'debug.raid', count: 1 });
     session.frame(0.04);
     const { b, d } = session.board();
@@ -146,7 +165,8 @@ export class Arena {
     this.launchers = b.otters.slice(0, plan.waves).map((o) => o.id);
     this.ready = this.launchers.map((_, i) => 1.2 + i * (WAVE_PAUSE / Math.max(1, plan.waves)));
     // The first ones are close enough not to be waited for, and far enough for the guns to be seen waking.
-    for (let i = 0; i < plan.crowd; i++) this.spawn(11 + this.chance() * 6);
+    const [near, far] = plan.first ?? [11, 17];
+    for (let i = 0; i < plan.crowd; i++) if (plan.heaps) this.heap(true); else this.spawn(near + this.chance() * (far - near));
   }
 
   /** Not `Math.random`: two measurements must see the same crowd. */
@@ -155,22 +175,54 @@ export class Arena {
     return this.random / 2 ** 32;
   }
 
+  /** One more for the heap that has the fewest of its share. */
+  private heap(first: boolean): void {
+    const { b, d } = this.session.board();
+    const heaps = this.plan.heaps ?? [];
+    let k = 0;
+    heaps.forEach((h, i) => {
+      if ((this.heaped[i] ?? 0) / h.share < (this.heaped[k] ?? 0) / (heaps[k]?.share ?? 1)) k = i;
+    });
+    const h = heaps[k];
+    if (!h) return;
+    this.heaped[k] = (this.heaped[k] ?? 0) + 1;
+    const mid = (b.deck.size - 1) / 2;
+    const out = first ? 1 : 20 / Math.max(1, Math.hypot(h.x - mid, h.y - mid));
+    for (let i = 0; i < 40; i++) {
+      const a = this.chance() * Math.PI * 2;
+      const r = h.r * Math.sqrt(this.chance()) * (1 + i / 40);
+      const x = Math.round(b.deck.x + mid + (h.x - mid) * out + Math.cos(a) * r);
+      const y = Math.round(b.deck.y + mid + (h.y - mid) * out + Math.sin(a) * r);
+      const tile = y * d.width + x;
+      if (x < 0 || y < 0 || x >= d.width || b.monsters.some((m) => m.x === x && m.y === y) || d.land[tile] !== 0 || d.deck[tile] === 1) continue;
+      this.add(x, y);
+      return;
+    }
+  }
+  private readonly heaped: number[] = [];
+
+  private add(x: number, y: number): void {
+    const { b } = this.session.board();
+    this.spawned++;
+    const m = makeMonster(this.config, b.nextId++, this.plan.shells > 0 && this.spawned % this.plan.shells === 0 ? 'shelled' : this.config.battle.raids.monster, x, y);
+    m.pace = Math.round(m.pace * (0.85 + this.chance() * 0.15));
+    b.monsters.push(m);
+  }
+
   private spawn(far: number): void {
     const { b, d } = this.session.board();
     const { deck } = b;
     for (let i = 0; i < 20; i++) {
       const side = this.plan.from[this.spawned % this.plan.from.length] as Side;
-      const along = Math.round((this.chance() - 0.5) * (deck.size + 5));
+      const along = Math.round((this.chance() - 0.5) * (deck.size + (this.plan.wide ?? 5)));
       const mid = (deck.size - 1) / 2;
       const away = Math.round(mid + far);
       const x = deck.x + mid + (side === 'n' ? along : side === 'e' ? away : -away);
       const y = deck.y + mid + (side === 'n' ? -away : along);
       const tile = y * d.width + x;
+      if (this.plan.first && b.monsters.some((m) => m.x === x && m.y === y)) continue;
       if (d.land[tile] !== 0 || d.deck[tile] === 1) continue;
-      this.spawned++;
-      const m = makeMonster(this.config, b.nextId++, this.plan.shells > 0 && this.spawned % this.plan.shells === 0 ? 'shelled' : this.config.battle.raids.monster, x, y);
-      m.pace = Math.round(m.pace * (0.85 + this.chance() * 0.15));
-      b.monsters.push(m);
+      this.add(x, y);
       return;
     }
   }
@@ -194,7 +246,8 @@ export class Arena {
   frame(seconds: number): GameEvent[] {
     const { session } = this;
     const { b } = session.board();
-    for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) this.spawn(11 + this.chance() * 4);
+    const [near, far] = this.plan.later ?? [11, 15];
+    for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) if (this.plan.heaps) this.heap(false); else this.spawn(near + this.chance() * (far - near));
     // Nobody tires of it.
     for (const o of b.otters) {
       Object.assign(o, { hp: this.config.battle.otter.hp, hunger: 100, rest: 100, mood: 50 });
@@ -264,6 +317,43 @@ export class Arena {
     }
     d.outStale = true;
     return { otter: id, from, angle: Math.atan2(dy, dx), reach: WAVE.reach + 1.5, wide: WAVE.wide, still: WAVE.still, pushed };
+  }
+
+  /** A shockwave all round: whoever it meets goes back, the further the nearer it stood, and stands still for a while. */
+  shove(from: { x: number; y: number }, reach: number, most: number, still: number): { id: number; angle: number; after: number }[] {
+    const { b, d } = this.session.board();
+    const { deck } = b;
+    const aboard = (x: number, y: number): boolean => x >= deck.x - 1 && y >= deck.y - 1 && x <= deck.x + deck.size && y <= deck.y + deck.size;
+    const met: { id: number; angle: number; after: number }[] = [];
+    for (const m of b.monsters) {
+      const dx = m.x + 0.5 - from.x;
+      const dy = m.y + 0.5 - from.y;
+      const away = Math.hypot(dx, dy);
+      if (away > reach || away < 0.01) continue;
+      this.free(m);
+      let far = Math.round(most * (1 - (0.75 * away) / reach));
+      const to = (n: number): [number, number] => [Math.round(m.x + (dx / away) * n), Math.round(m.y + (dy / away) * n)];
+      while (far > 0 && (d.land[to(far)[1] * d.width + to(far)[0]] !== 0 || aboard(...to(far)))) far--;
+      const [x, y] = to(far);
+      m.x = m.toX = x;
+      m.y = m.toY = y;
+      const after = (away / reach) ** 1.3 * SHOVE;
+      m.wake = this.session.world.clock.tick + Math.round((still + after) * this.config.tickRate);
+      met.push({ id: m.id, angle: Math.atan2(dy, dx), after });
+    }
+    d.outStale = true;
+    return met;
+  }
+
+  /** Takes these off the map: what killed them has no rules yet. */
+  strike(ids: ReadonlySet<number>): void {
+    const { b, d } = this.session.board();
+    for (const m of b.monsters) if (ids.has(m.id)) {
+      this.free(m);
+      d.standing[m.y * d.width + m.x] = -1;
+    }
+    b.monsters = b.monsters.filter((m) => !ids.has(m.id));
+    d.outStale = true;
   }
 
   /** Takes a monster out of the crowd at the wall. */

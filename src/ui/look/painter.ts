@@ -19,7 +19,7 @@ import { Beams } from './beams';
 import { Deck, HEAD, HEADLAMPS, leading, TAIL, type DeckPlan, type Headlamp } from './deck';
 import { GROUND_Y, MONSTER_MIDDLE, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
-import { LookFx } from './fx';
+import { LookFx, type Guest, type Stage } from './fx';
 import { unpacking } from './gl/baked';
 import { PixelBudget } from './gl/budget';
 import { CardClock } from './gl/clock';
@@ -192,6 +192,13 @@ export class LookPainter implements Painter {
     this.post.resize(w, h, this.quality === 'high');
   }
 
+  /** A weapon on trial comes into the picture (fx.ts, `Guest`); its shaders are built with the next pictures. */
+  invite(make: (stage: Stage) => Guest): void {
+    for (const g of this.fx.guests.splice(0)) g.dispose();
+    this.fx.invite(make, this.scene, this.renderer, this.quality);
+    this.readied = 0;
+  }
+
   settle(session: Session): void {
     this.fx.clear();
     this.post.forget();
@@ -225,6 +232,7 @@ export class LookPainter implements Painter {
     this.fx.rush = session.speed;
     this.fx.update(board, show, dt);
     const tier = tierAt(show.daylight, show.gloom, scheme.light.tiers);
+    for (const g of this.fx.guests) g.adapt?.(tier);
     this.aim(dt === 0 ? [0, 0] : this.fx.shakeOffset());
     look.width = this.size.w;
     look.height = this.size.h;
@@ -492,12 +500,14 @@ export class LookPainter implements Painter {
       const ca = Math.cos(v.angle);
       const sa = Math.sin(v.angle);
       const { search } = LAMPS;
-      const toward = v.aim ? Math.atan2(v.aim.y - cy, v.aim.x - cx) : v.angle;
-      const far = v.aim ? Math.min(search.range, Math.max(SWING.near, Math.hypot(v.aim.x - cx, v.aim.y - cy))) : SWING.idle;
+      const led = this.fx.guests[0]?.sweep?.(cx, cy);
+      const to = led ?? v.aim;
+      const toward = to ? Math.atan2(to.y - cy, to.x - cx) : v.angle;
+      const far = to ? Math.min(search.range, Math.max(SWING.near, Math.hypot(to.x - cx, to.y - cy))) : SWING.idle;
       // In the rooms there is light already: at full strength the lamp would only burn out what lies there.
-      const aboard = v.aim && this.hull.inside(Math.floor(v.aim.x), Math.floor(v.aim.y));
+      const aboard = to && this.hull.inside(Math.floor(to.x), Math.floor(to.y));
       // Without a target it is off: light lies only where a gun aims.
-      const bright = aboard ? SWING.aboard : v.aim ? 1 : 0;
+      const bright = aboard ? SWING.aboard : to ? led?.k ?? 1 : 0;
       if (!lamp) this.lamps.set(tile, (lamp = { angle: toward, reach: far, level: bright, power: 1, out: aboard ? 0 : 1 }));
       const fast = Math.min(speed, SWING.fast);
       const ease = Math.min(1, dt * SWING.ease * fast);
