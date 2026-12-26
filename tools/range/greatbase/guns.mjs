@@ -27,4 +27,7 @@ const r = search(hull, counts, { steps: +flag('steps', 60000), seed: +flag('seed
 const by = {};
 for (const g of r.guns) (by[g.name] ??= []).push([g.x + OX, g.y + OY, ...(g.w * g.h === 6 ? [g.w, g.h] : []), g.sees]);
 console.log(`score ${r.score.toFixed(0)}`);
+const worth = {};
+for (const g of r.guns) (worth[g.name] ??= []).push(Math.round(g.worth));
 for (const [k, v] of Object.entries(by)) console.log(`  ${k.padEnd(10)} ${v.map((g) => `[${g.slice(0, -1).join(', ')}]`).join(', ')}`);
+console.log(`what is lost without this one: ${Object.entries(worth).map(([k, v]) => `${k} ${v.join(' ')}`).join('; ')}`);

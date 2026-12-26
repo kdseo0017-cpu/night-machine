@@ -16,7 +16,7 @@ export interface Spot { x: number; y: number; w: number; h: number; tiles: numbe
 /** What one, two, three guns of a kind on a tile are worth; and the worth of near, middle and far ground. */
 const WORTH: Record<Name, readonly number[]> = {
   turret: [1, 1.7, 2.1, 2.3], autocannon: [1.2, 1.7, 1.9, 2], rail: [0.9, 1.1, 1.15, 1.2], flame: [0.9, 1.2, 1.3, 1.3],
-  rockets: [0.9, 1.2, 1.3, 1.3], thermite: [0.9, 1.2, 1.3, 1.3], mortar: [0.4, 0.6, 0.7, 0.7], pulse: [0.6, 0.75, 0.8, 0.8],
+  rockets: [0.9, 1.2, 1.3, 1.3], thermite: [0.9, 1.2, 1.3, 1.3], mortar: [0.7, 0.9, 1, 1], pulse: [0.6, 0.75, 0.8, 0.8],
 };
 const BANDS = [0, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1];
 /** For the railgun alone: ground farther out, up to its reach. */
@@ -95,5 +95,8 @@ export function search(base: Base, counts: Record<Name, number>, opts: { steps: 
     gain += change(q.name, next, 1);
     if (gain >= 0 || rnd() < Math.exp(gain / heat)) { q.p = next; score += gain; if (score > best) { best = score; kept = stand.map((o) => o.p); } } else { change(q.name, next, -1); change(q.name, was, 1); }
   }
-  return { score: best, guns: stand.map((q, i) => ({ name: q.name, x: kept[i]!.x, y: kept[i]!.y, w: kept[i]!.w, h: kept[i]!.h, sees: kept[i]!.reach.length })) };
+  stand.forEach((q, i) => { change(q.name, q.p, -1); q.p = kept[i]!; });
+  stand.forEach((q) => change(q.name, q.p, 1));
+  /** `worth` = what is lost when this gun alone is taken away. */
+  return { score: best, guns: stand.map((q) => { const worth = -change(q.name, q.p, -1); change(q.name, q.p, 1); return { name: q.name, x: q.p.x, y: q.p.y, w: q.p.w, h: q.p.h, sees: q.p.reach.length, worth }; }) };
 }

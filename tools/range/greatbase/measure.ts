@@ -13,7 +13,7 @@ const FOUR = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 const mean = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
 
 export interface Chain { id: string; parts: { what: string; tiles: number }[]; sum: number }
-export function walks(base: Base): { chains: Chain[]; ways: Record<string, (readonly [number, number])[]> } {
+export function walks(base: Base): { chains: Chain[]; stuck: string[]; ways: Record<string, (readonly [number, number])[]> } {
   let world: Board | null = null;
   const { plan } = legal(base, 0, true, (g) => { world = g; });
   if (!world) throw new Error('no world');
@@ -53,6 +53,7 @@ export function walks(base: Base): { chains: Chain[]; ways: Record<string, (read
     chain('alarmAll', [['bed to a place at a wall, middle of all', mean(beds.map((t) => mean(rim.map((r) => near(t, [r])))))]]),
     chain('shells', [['rack to a great gun', each(great, shells.flat())]]),
     chain('shellsWorst', [['rack to the worst placed great gun', Math.max(...great.map((t) => near(t, shells.flat())))]]),
+    chain('repair', [['wall to the nearest steel or stone, middle of all', mean(rim.map((r) => near([r], [...steel, ...(base.draft ? stock('stone') : [])].flat())))]]),
     chain('sick', [['wall to hospital bed, middle of all', mean(rim.map((r) => near([r], things('hospital').flat())))]]),
   ];
   /** One way, tile by tile. */
@@ -73,7 +74,12 @@ export function walks(base: Base): { chains: Chain[]; ways: Record<string, (read
     meal: [...way(pick(crops, 9), freezers.flat()), ...way(freezers.flat(), stoves.flat()), ...way(stoves.flat(), pick(beds, 2))],
     fuel: [...way(pick(refineries, 0), tanks.flat()), ...way(pick(tanks, 8), heart)],
   };
-  return { chains, ways };
+  // In every room one walks from door to door without stepping over furniture or a field; firing steps are floor.
+  const full = new Set([...plan.crops!.map(({ x, y }) => tile(x, y)), ...plan.room!.filter((o) => o.def !== 'rig').flatMap((o) => { const c = g.cfg.objects[o.def]!; return Array.from({ length: c.w * c.h }, (_, i) => tile(o.x + (o.turned ? Math.floor(i / c.w) : i % c.w), o.y + (o.turned ? i % c.w : Math.floor(i / c.w)))); })]);
+  const isDoor = (t: number): boolean => g.map.base[String(t)]?.door != null, spread = (s: number, ok: (t: number) => boolean): Set<number> => { const seen = new Set([s]), todo = [s]; for (let t = todo.pop(); t !== undefined; t = todo.pop()) for (const [dx, dy] of FOUR) { const n = t + dy * W + dx; if (!seen.has(n) && d.deck[n] === 1 && open(n) && !isDoor(n) && ok(n)) { seen.add(n); todo.push(n); } } return seen; };
+  const stuck: string[] = [], all = Object.keys(g.map.base).map(Number).filter(isDoor);
+  for (const one of all) { const room = spread(one, () => true), clear = spread(one, (t) => !full.has(t)); for (const two of all) if (two > one && beside([two]).some((t) => room.has(t) && !isDoor(t))) if (!beside([two]).some((t) => clear.has(t) && !isDoor(t))) stuck.push(`${spot(one)} to ${spot(two)}`); }
+  return { chains, stuck, ways };
 }
 
 /** Of the ground up to six tiles from the wall in eight quarters: how much two guns that see hold, and what is left when the best gun of the quarter is gone. */

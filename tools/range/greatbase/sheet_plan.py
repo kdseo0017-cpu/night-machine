@@ -149,19 +149,28 @@ for i, (key, name) in enumerate(KIND):
 # Numbers and reasons.
 TX = RX + 2 * fw + 66
 text(TX, y, '걷는 거리 (칸, 게임의 길 찾기로)', 24)
-NAMES = {'ore': '광석→강철→작업대', 'turret': '작업대→포탑 자리', 'meal': '밭→화덕→침대', 'fuel': '정제→연료통→발전기', 'alarm': '침대→가까운 벽', 'alarmAll': '침대→벽 전체 평균', 'shells': '탄약 선반→큰 포', 'shellsWorst': '탄약→가장 먼 큰 포', 'sick': '벽→병실 침대'}
+NAMES = {'ore': '광석→강철→작업대', 'turret': '작업대→포탑 자리', 'meal': '밭→화덕→침대', 'fuel': '정제→연료통→발전기', 'alarm': '침대→가까운 벽', 'alarmAll': '침대→벽 전체 평균', 'shells': '탄약 선반→큰 포', 'shellsWorst': '탄약→가장 먼 큰 포', 'sick': '벽→병실 침대', 'repair': '벽→수리용 돌·강철'}
 ty = y + 40
 for a, b in zip(old['chains'], new['chains']):
     text(TX, ty, NAMES[a['id']], 20); worse = b['sum'] > a['sum'] + .5
     text(TX + 236, ty, f"{a['sum']:.0f} → {b['sum']:.0f}", 20, (170, 50, 30) if worse else (30, 110, 50)); ty += 29
+text(TX, ty, '문에서 문까지 막힌 곳', 20); text(TX + 236, ty, f"{len(old['stuck'])} → {len(new['stuck'])}군데", 20, (30, 110, 50)); ty += 29
 ty += 14
 worst = lambda m, f: min(round(q[f] * 100) for q in m['hold'])
 text(TX, ty, '여덟 방향 중 가장 약한 곳 (벽에서 6칸)', 20); ty += 30
 for name, f in (('곧게 쏘는 포 둘 이상', 'two'), ('가장 좋은 포를 잃은 뒤', 'without'), ('넓게 때리는 포', 'area')): text(TX, ty, name, 20, SOFT); text(TX + 236, ty, f"{worst(old, f)} → {worst(new, f)}%", 20, (30, 110, 50)); ty += 29
 ty += 22
 text(TX, ty, '왜 여기 서 있나', 24); ty += 40
-WHY = ['1  발전기: 배 한가운데. 괴물이 노리는 것이라', '   어느 벽에서도 가장 멀다.', '2  연료통·정제소: 발전기 둘레와 바로 옆 방.', '3  큰 포: 배 끝 모서리의 둘째 줄. 두 벽 너머로 쏜다.', '4  레일건 셋: 뱃머리·배꼬리·위쪽. 구역이 서로 다르다.', '5  로켓·테르밋: 안쪽 벽 위. 바깥벽은 보는 포에게.', '6  침실: 바깥벽에서 먼 안쪽, 한 칸에 침대 하나.', '7  부엌: 침실 바로 아래, 재배실 바로 옆.', '8  제련: 광부가 드나드는 두 문 앞. 문은 배가 꺾인', '   안쪽에 있어 양옆 벽이 함께 지킨다.', '9  작업대 둘: 앞뒤 하나씩, 포탑 자리까지 짧다.', '10 격벽: 뱃머리·앞 창고·배꼬리를 문으로 잠근다.']
+WHY = ['1  발전기: 배 한가운데. 괴물이 노리는 것이라', '   바깥벽에서 멀리 둔다.', '2  연료통·정제소: 발전기 둘레와 바로 옆 방.', '3  큰 포: 배 끝 모서리의 둘째 줄. 두 벽 너머로 쏜다.', '4  레일건 셋: 뱃머리·배꼬리·위쪽. 구역이 서로 다르다.', '5  로켓·테르밋: 넘겨 쏘니 안쪽 벽 위.', '6  침실: 바깥벽에서 먼 안쪽, 한 칸에 침대 하나.', '   그래서 가까운 벽까지 10칸을 뛴다.', '7  부엌: 침실 바로 아래, 재배실 바로 옆.', '8  제련·작업대: 광부가 드나드는 두 문 옆.', '9  둘째 작업대: 뱃머리 쪽 포탑을 위해 앞에 하나 더.', '10 격벽: 뱃머리·앞 창고·배꼬리를 문으로 잠근다.', '', '걸리는 점', '·  앞 창고는 방 크기에 견줘 물건이 적다.', '·  레일건은 배 아래쪽 가운데에 못 닿는다.', '·  로켓이 닿는 땅은 전보다 줄었다.', '·  큰 포의 사거리는 아직 어림값이다.']
 for s in WHY: text(TX, ty, s, 19.5); ty += 28
-bottom = int(max(ty + 20, gy + 7 * c + 24, y + 40 + 4 * (fh + 44)))
+# What is left after the prologue: the generator's module and the one left of it.
+py = gy + 7 * c + 34
+text(36, py, '프롤로그 뒤에 남는 두 칸 (밝은 곳)', 24)
+ship(new, 46 - x0 * k, py + 40 - y0 * k, k, names=False, ways=False)
+stay = [q['at'] for q in new['modules'][:2]]
+for a, b in (q['at'] for q in new['modules'][2:]): rect(46 + (a - x0) * k, py + 40 + (b - y0) * k, 9 * k, 9 * k, (236, 230, 220, 190))
+for a, b in stay: d.rectangle([(46 + (a - x0) * k) * S, (py + 40 + (b - y0) * k) * S, (46 + (a - x0 + 9) * k) * S, (py + 40 + (b - y0 + 9) * k) * S], outline=(220, 30, 30), width=3 * S)
+for i, s in enumerate(('발전기 칸과 그 왼쪽 침실 칸.', '왼쪽 칸이 한 칸 내려앉아 있고, 찢긴 자리는 둘레 전부다.')): text(36, py + 52 + 28 * k + i * 30, s, 21, SOFT)
+bottom = int(max(ty + 20, py + 28 * k + 130, y + 40 + 4 * (fh + 44)))
 im = im.crop((0, 0, W * S, bottom * S)).resize((W, bottom), Image.LANCZOS)
 im.save(out, optimize=True); print(im.size)
