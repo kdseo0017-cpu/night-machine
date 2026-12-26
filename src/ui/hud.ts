@@ -10,6 +10,7 @@ import { capReason, moduleCap, outputOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
+import { feedOf, rawKinds } from '../sim/battle/feed';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
 import { atOnceHtml, shareTip, tilesOfShare } from './heart';
@@ -754,15 +755,21 @@ export class Hud {
       const { device } = objectDef(cfg, o);
       return sum + (device ? paceHere(board, device, o.makes, o) * (device.crewed ? time.workTo - time.workFrom : time.hoursPerDay) : 0);
     }, 0) * homePower(board).share;
-    const rows: [string, string, boolean][] = [
+    // Too little of it is no fault: it is said without a colour, and never in red.
+    const raw = rawKinds(cfg).map((item): [string, string, boolean | null] => {
+      const { aboard: n, days } = feedOf(board, item);
+      return [t('eraBox.raw', { item: t(`item.${item}`) }), days === null ? t('eraBox.pieces', { n }) : t('eraBox.rawDays', { n, days: days.toFixed(1), dark: era.darkDays }), days !== null && days >= era.darkDays ? false : null];
+    });
+    const rows: [string, string, boolean | null][] = [
       [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
       [t('eraBox.when'), pieces === 0 ? '–' : aDay > 0 && !session.sky.dark ? t('eraBox.inDays', { n: Math.max(0.1, pieces / aDay).toFixed(1) }) : t('eraBox.notPumping'), pieces > 0 && (aDay <= 0 || (pieces / aDay) * time.hoursPerDay * session.hourTicks > session.sky.toDark)],
       [t('eraBox.food'), t('eraBox.days', { have: foodDays(board, true).toFixed(1), need: gap.days.toFixed(1) }), gap.missing > 0],
+      ...raw,
       [t('eraBox.walls'), String(brokenWalls(board)), brokenWalls(board) > 0],
     ];
     return `<b>${escape(t('eraBox.title'))}</b>
-      <table>${rows.map(([name, value, bad]) => `<tr><td>${escape(name)}</td><td class="${bad ? 'bad' : 'fine'}">${escape(value)}</td></tr>`).join('')}</table>
+      <table>${rows.map(([name, value, bad]) => `<tr><td>${escape(name)}</td><td${bad === null ? '' : ` class="${bad ? 'bad' : 'fine'}"`}>${escape(value)}</td></tr>`).join('')}</table>
       <p>${escape(`${t(`eraBox.${needFor}`, { fuel: needed, before: era.warningHours })} ${t('eraBox.about', { ...numbers(board.config, board), hours: era.darkDays * time.hoursPerDay })}`)}</p>`;
   }
 

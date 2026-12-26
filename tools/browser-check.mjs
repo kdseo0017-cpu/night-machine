@@ -806,7 +806,12 @@ await clickTile(...there);
 expect((await battle()).jobs.some((j) => j.kind === 'move' && j.from === rack.id), 'the next click is its new place');
 await clickTile(...there);
 await settled(150);
-expect((await page.isVisible('#gizmos [data-send*="job.cancel"]')) && (await cardText()).includes('여기로 옮길 예정'), 'a click on the planned place opens its panel');
+{
+  const opened = (await page.isVisible('#gizmos [data-send*="job.cancel"]')) && (await cardText()).includes('여기로 옮길 예정');
+  const { otters, jobs, deck } = await battle();
+  const about = opened ? '' : `: at ${there}, paused ${await paused()}, moves ${JSON.stringify(jobs.filter((j) => j.kind === 'move'))}, otters ${otters.map((o) => `${o.x - deck.x},${o.y - deck.y}`).join(' ')}, card "${(await page.isVisible('#info')) ? (await cardText()).slice(0, 120) : 'none'}"`;
+  expect(opened, `a click on the planned place opens its panel${about}`);
+}
 await shot('24-planned-place');
 await clickTile(rack.x, rack.y);
 expect((await cardText()).includes('옮기기 취소') && !(await cardText()).includes('여기로'), 'the old place offers to call the move off');

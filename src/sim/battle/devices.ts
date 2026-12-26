@@ -453,7 +453,7 @@ function groundFactor(g: Board, device: DeviceDef, o?: DeckObject): number {
 }
 
 /** Work in a room made for it is faster. */
-function roomFactor(g: Board, o: DeckObject): number {
+export function roomFactor(g: Board, o: DeckObject): number {
   const { roomTag } = objectDef(g.cfg, o);
   const room = g.cfg.day.rooms[roomAt(g.d, o.tile)?.use ?? ''];
   return room && room.tag === roomTag ? room.workFactor : 1;
