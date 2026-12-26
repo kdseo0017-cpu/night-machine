@@ -130,9 +130,40 @@ describe('the notice', () => {
     session.send({ type: 'debug.raid', count: 5 });
     session.frame(1 / 30);
     expect(b.raid).not.toBeNull();
-    expect(chips()).toMatchObject([{ id: 'ammo', colour: 'red' }]);
+    // With the lever down no bench works.
     b.leverDown = true;
+    expect(chips()).toMatchObject([{ id: 'ammo', colour: 'red' }]);
+  });
+
+  it('comes in peace before a turret is empty: under two thirds, with none aboard and none ordered', () => {
+    const { guns, fill, lay, chips, b, session } = setup();
+    const bench = build(b);
+    for (const tile of guns) fill(tile, FULL);
+    lay(0);
+    expect(chips()).toEqual([]);
+    fill(guns[1]!, Math.ceil((FULL * 2) / 3));
+    expect(chips()).toEqual([]);
+    fill(guns[1]!, Math.floor((FULL * 2) / 3) - 1);
+    const values = { items: t(`item.${ROUND}`), place: t('thing.workbench') };
+    expect(chips()).toMatchObject([{ id: `ammo.${ROUND}`, colour: 'yellow', tile: bench, item: ROUND, text: t('chip.ammoLow', values) }]);
+    // Some aboard, or on order: nothing to say. Laid aside is not on order.
+    lay(1);
+    expect(chips()).toEqual([]);
+    lay(0);
+    b.targets[ROUND]!.amount = 100;
+    expect(chips()).toEqual([]);
+    b.targets[ROUND]!.paused = true;
     expect(chips()).toHaveLength(1);
+    // Without a bench that comes first.
+    b.objects.pop();
+    expect(chips()).toMatchObject([{ tile: guns[1], text: t('chip.ammoLowBuild', values) }]);
+    // The alarm still leaves time for an order. Once they are here it is too late, and the turret still fires.
+    session.send({ type: 'debug.raid', count: 5 });
+    session.frame(1 / 30);
+    expect(b.raid).not.toBeNull();
+    expect(chips()).toMatchObject([{ colour: 'red', text: t('chip.ammoLowBuild', values) }]);
+    b.records[b.raid!.index]!.contactTick = session.world.clock.tick;
+    expect(chips()).toEqual([]);
   });
 
   it('says after six working hours that nobody makes what was ordered, and leads to the table of work', () => {

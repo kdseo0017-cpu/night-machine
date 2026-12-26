@@ -10,6 +10,8 @@ import { t } from './i18n';
 
 /** The store below this share is told in another colour, a pale green: red belongs to the monsters' eyes [Claude, for testing]. */
 const FEW = 0.25;
+/** In peace a store below this share is told of already when there is nothing to fill it up with and nobody has ordered any [ops 2026-12-26, for testing]. */
+const RUNS_OUT = 2 / 3;
 const COLORS = { fine: '#d9a441', few: '#b9f6c5' } as const;
 
 const nameOf = (item: string): string => t(`item.${item}`);
@@ -71,6 +73,16 @@ export function empties(board: Board): Empty[] {
   });
 }
 
+/** One turret for each kind of ammunition that runs out: its store is no longer near full, and none lies aboard to fill it up. */
+function runningOut(board: Board): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const tile of Object.keys(board.map.mount).map(Number)) {
+    const x = readAmmo(board, tile);
+    if (x && x.share < RUNS_OUT && !out.has(x.item) && !ammoLies(board, x.item)) out.set(x.item, tile);
+  }
+  return out;
+}
+
 /** Where an item is made: the kind of machine, and one of them that stands. */
 function makerOf({ b, cfg }: Board, item: string): { def: string; stands: DeckObject | undefined } {
   const def = Object.keys(cfg.objects).find((id) => cfg.objects[id]?.device?.makes.includes(item)) ?? '';
@@ -100,12 +112,14 @@ export interface EmptyChip {
 
 /**
  * The notices about them: turrets have nothing to fire, and none is aboard. What nobody has ordered has one of its own that
- * says so, for each kind of ammunition; a click on it leads to where that is made, once there is such a place. All the
- * rest is one notice, and in a raid, when it is too late for an order, everything is. `unmade` = what is on order while nobody goes to make it: a click on
- * that notice leads to the table of who does what.
+ * says so, for each kind of ammunition, as soon as it runs out and not only once a turret is empty; a click on it leads to
+ * where that is made, once there is such a place. All the rest is one notice, and so is everything when it is too late for
+ * an order: in a raid, once the lever is down or they are here. `unmade` = what is on order while nobody goes to make it:
+ * a click on that notice leads to the table of who does what.
  */
 export function emptyChips(board: Board, unmade: readonly string[] = []): EmptyChip[] {
   const { b, map } = board;
+  const late = b.raid !== null && (b.leverDown || (b.records[b.raid.index]?.contactTick ?? -1) >= 0);
   const all = empties(board).filter((x) => x.silent === 'none');
   const said = (list: readonly Empty[], key: string, values: Record<string, string> = {}): string => {
     const defs = new Set(list.map((x) => map.mount[String(x.tile)]?.def ?? ''));
@@ -113,7 +127,8 @@ export function emptyChips(board: Board, unmade: readonly string[] = []): EmptyC
     const name = defs.size === 1 ? t(`thing.${def}`) : t('ammo.turrets');
     return t(key, { ...values, who: list.length > 1 ? t('ammo.several', { name, n: list.length }) : name, items: [...new Set(list.map((x) => x.item))].map(nameOf).join(', ') });
   };
-  const forgotten = b.raid ? [] : [...new Set(all.map((x) => x.item))].filter((item) => !isComing(board, item));
+  const low = late ? new Map<string, number>() : runningOut(board);
+  const forgotten = [...low.keys()].filter((item) => !isComing(board, item));
   // Where the machine itself is lacking, all that it would make is one matter.
   const matters = new Map<string, string[]>();
   for (const item of forgotten) {
@@ -124,13 +139,17 @@ export function emptyChips(board: Board, unmade: readonly string[] = []): EmptyC
   const own: EmptyChip[] = [...matters].map(([key, items]) => {
     const list = all.filter((x) => items.includes(x.item));
     const { def, stands } = makerOf(board, items[0] as string);
-    return { id: `ammo.${key}`, text: said(list, stands ? 'chip.ammoOrder' : 'chip.ammoBuild', { place: t(`thing.${def}`) }), tile: stands?.tile ?? (list[0] as Empty).tile, ...(stands ? { item: key } : {}) };
+    const place = t(`thing.${def}`);
+    // As long as the turrets still have some of it, it is the goods that are told of and not the turrets.
+    const silent = items.every((item) => list.some((x) => x.item === item));
+    const text = silent ? said(list, stands ? 'chip.ammoOrder' : 'chip.ammoBuild', { place }) : t(stands ? 'chip.ammoLow' : 'chip.ammoLowBuild', { items: items.map(nameOf).join(', '), place });
+    return { id: `ammo.${key}`, text, tile: stands?.tile ?? (low.get(items[0] as string) as number), ...(stands ? { item: key } : {}) };
   });
-  const idle = b.raid ? [] : unmade.filter((item) => !forgotten.includes(item));
+  const idle = late ? [] : unmade.filter((item) => !forgotten.includes(item));
   if (idle[0] !== undefined) own.push({ id: 'ammo.unmade', text: t('chip.ammoUnmade', { items: idle.map(nameOf).join(', ') }), tile: makerOf(board, idle[0]).stands?.tile ?? -1, window: 'table' });
   const rest = all.filter((x) => !forgotten.includes(x.item) && !idle.includes(x.item));
   const [first] = rest;
   if (!first) return own;
-  const maker = b.raid ? undefined : makerOf(board, first.item).stands;
+  const maker = late ? undefined : makerOf(board, first.item).stands;
   return [...own, { id: 'ammo', text: said(rest, 'chip.ammo'), tile: maker?.tile ?? first.tile, ...(maker ? { item: first.item } : {}) }];
 }
