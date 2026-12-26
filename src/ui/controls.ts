@@ -24,6 +24,7 @@ import type { GameCommand } from '../sim/types';
 import { gunAim, launcherAim, letThemAim, turretAim, type Aim } from './aim';
 import { ottersAt } from './panels';
 import { bunkerAt, callOf } from './rescueCall';
+import type { Layer } from './layers';
 import type { Session } from './session';
 import { together, type Span } from './together';
 
@@ -391,6 +392,25 @@ export class Controls {
     const mounts = { ...without, [tile]: standing(tool.def) };
     const outlook = firingBefore(board, state, mounts, tile);
     return { ...outlook, tile, mounts, breaks: off(outlook) > off(firingBefore(board, state, without, tile)), atOnce: [before, together(board.config, outlook.output, mounts)] };
+  }
+
+  /** Who would fire before the outer wall under the mouse, and for which wall, which turrets and which tick that is so. */
+  private before: { of: readonly unknown[]; outlook: Outlook } | null = null;
+
+  /**
+   * Who would fire if a raid stood before the outer wall under the mouse (director, 2026-12-26), with nothing in hand and
+   * the generator's card open, or the `layer` of the power on. The turrets' own rule answers it, as for a turret in hand.
+   */
+  facing(session: Session, layer: Layer | null): Outlook | null {
+    const { hover, inspected } = this;
+    const board = session.board();
+    const { b, cfg, d, map } = board;
+    if (this.tool.kind !== 'hand' || d.outer[hover] !== 1) return null;
+    const open = inspected >= 0 && !this.floor ? d.objects.get(d.objectOn[inspected] ?? -1) : undefined;
+    if (layer !== 'power' && !(open && objectDef(cfg, open).fuelStore)) return null;
+    const of = [hover, session.world.clock.tick, b, d.mapRev, d.objectsRev, b.tier];
+    if (this.before?.of.every((x, i) => x === of[i]) !== true) this.before = { of, outlook: firingBefore(board, session.world.state, map.mount, hover) };
+    return this.before.outlook;
   }
 
   /** Where the machine would go with a click at the mouse: how many tiles from where it is, and why it cannot. Null without the tool for it. */

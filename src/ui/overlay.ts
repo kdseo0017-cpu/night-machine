@@ -104,6 +104,10 @@ export class Overlay {
       painter.tiles(painter.heightAt(session, c.tile));
       this.powerSign(ctx, (c.tile % d.width) + 0.5, Math.floor(c.tile / d.width) + 0.5, c.on, px);
     }
+    for (const c of signs.facing?.claims ?? []) {
+      painter.tiles(painter.heightAt(session, c.tile));
+      this.facingSign(ctx, (c.tile % d.width) + 0.5, Math.floor(c.tile / d.width) + 0.5, c.on, px);
+    }
     painter.tiles();
     this.courseSigns(ctx, session, board, controls, px);
 
@@ -381,6 +385,20 @@ export class Overlay {
     ctx.beginPath();
     ctx.moveTo(x - 0.38, y + 0.38);
     ctx.lineTo(x + 0.38, y - 0.38);
+    ctx.stroke();
+  }
+
+  /** With a raid before the wall under the mouse: a turret that would fire is lit blue, one that would get no power has a red rim. */
+  private facingSign(ctx: Ctx, x: number, y: number, on: boolean, px: number): void {
+    disc(ctx, x, y, 0.54);
+    if (on) {
+      ctx.fillStyle = '#3fb4ff';
+      ctx.globalAlpha = 0.45;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = on ? '#9fdcff' : '#ff3a2c';
+    ctx.lineWidth = (on ? 2.5 : 4) * px;
     ctx.stroke();
   }
 

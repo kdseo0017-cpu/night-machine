@@ -952,7 +952,7 @@ function step(real: number, now: number, unseen = false): void {
   painted = 0;
   if (unseen) return;
   if (now - drawn.at >= rare) {
-    const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge, lit: hud.lit(session) };
+    const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge, facing: mouse.over ? controls.facing(session, hud.layers.shown(session.board(), controls.tool)) : null, lit: hud.lit(session) };
     const from = performance.now();
     painter.draw(session, signs, drawn.unseen);
     if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
 import { atHand } from '../sim/battle/goods';
+import { firingBefore, standing } from '../sim/battle/outlook';
 import { turretDraw } from '../sim/battle/power';
 import { atOnceHtml } from './heart';
 import { together } from './together';
@@ -275,5 +276,52 @@ describe('the shale at the top', () => {
     b.stock[Object.keys(b.stock)[0]!]![B.fuel.item] = 4;
     b.objects.find((o) => B.objects[o.def]?.device)!.holds[B.fuel.item] = 3;
     expect(aboard(session.board(), B.fuel.item)).toBe(7);
+  });
+});
+
+describe('who would fire before the wall under the mouse', () => {
+  const pointing = () => {
+    const { b, session } = game();
+    const controls = new Controls(() => undefined, () => undefined);
+    const { map, d } = session.board();
+    const at = (x: number, y: number): number => (b.deck.y + y) * d.width + b.deck.x + x;
+    // On all sides, so that no wall is out of reach of all.
+    for (const key of Object.keys(map.mount)) delete map.mount[key];
+    for (const [i, [x, y]] of ([[1, 0], [7, 0], [1, 8], [7, 8], [0, 2], [0, 6], [8, 2], [8, 6]] as const).entries()) map.mount[String(at(x, y))] = standing(i % 2 ? 'mortar' : B.power.block);
+    session.sim.dropDerived(session.world);
+    controls.inspected = b.objects.find((o) => B.objects[o.def]?.fuelStore)!.tile;
+    return { session, controls, at };
+  };
+
+  it('is what the turrets themselves do with monsters there, and changes nothing', () => {
+    const { session, controls, at } = pointing();
+    const before = JSON.stringify(session.world);
+    const over = (x: number, y: number) => {
+      controls.hover = at(x, y);
+      const seen = controls.facing(session, null)!;
+      const board = session.board();
+      expect(seen).toEqual(firingBefore(board, session.world.state, board.map.mount, controls.hover));
+      // While neither the mouse nor the clock moves it is not worked out again.
+      expect(controls.facing(session, null)).toBe(seen);
+      return seen.claims;
+    };
+    const [north, south] = [over(4, 0), over(4, 8)];
+    expect([north.some((c) => c.on), north.some((c) => !c.on)]).toEqual([true, true]);
+    expect(north).not.toEqual(south);
+    expect(JSON.stringify(session.world)).toBe(before);
+  });
+
+  it('only over an outer wall, with empty hands, and with the card of the generator or the power on the map open', () => {
+    const { session, controls, at } = pointing();
+    const seen = (tile: number, layer: 'power' | 'rooms' | null): boolean => {
+      controls.hover = tile;
+      return controls.facing(session, layer) !== null;
+    };
+    const wall = at(4, 0);
+    expect([seen(wall, null), seen(at(4, 4), 'power'), seen(-1, 'power')]).toEqual([true, false, false]);
+    controls.inspected = -1;
+    expect([seen(wall, null), seen(wall, 'rooms'), seen(wall, 'power')]).toEqual([false, false, true]);
+    controls.tool = { kind: 'build', def: B.power.block, turned: false };
+    expect(seen(wall, 'power')).toBe(false);
   });
 });
