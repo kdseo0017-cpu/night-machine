@@ -44,6 +44,6 @@ The traces of a battle stay. One large raid with all of it (rockets four times, 
 `1-evening-night` and `2-next-morning-day` are one run, the raid by night and the same place in the morning; `3-evening-day` and
 `4-next-night` the same raid by day and the night after it. Evening = 8 s after the last salvo; next morning and next night = 66 s
 after it, when all has gone cold (no longer time was played: from then on nothing changes any more).
-`5-driving-off`: the base leaves, the marks stay in the land. `6-…-one-place`: seven salvos, four irons and two beams on one place.
+`5-driving-off`: the base leaves, the marks stay in the land. `6-…-one-place`: six salvos, four irons and two beams on one place.
 `7-wall-soot-and-repair`: soot on the outer wall goes with the repair; the damage was set by hand for this picture.
 `8-rockets-alone`: left before (b773fbea), right now. Code: commit 3f978de7.
