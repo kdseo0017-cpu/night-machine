@@ -210,7 +210,10 @@ export class Sound {
     }
   }
 
-  /** After the last monster: steel that cools and ticks, one last case that rolls, and embers where fuel burned [director 2026-12-26]. */
+  /**
+   * After the last monster: mostly silence. Steel ticks three or four times as it cools, dry and without any pitch, and
+   * embers crackle, barely there; more of them where fuel burned [director and ops 2026-12-26].
+   */
   private quiet(burnt: boolean): void {
     const { audio, master } = this;
     if (!audio || !master) return;
@@ -218,20 +221,14 @@ export class Sound {
     const out = audio.createGain();
     out.connect(master);
     this.embers = out;
-    // Cooling steel ticks fast at first and then ever more slowly.
-    for (let t = 0.12, wait = 0.1; t < TIMES.hold - 0.1; t += wait * (0.6 + Math.random() * 0.8), wait *= 1.28) {
-      const f = 1500 + Math.random() * 1700;
-      this.ring(out, now + t, [f, f * 1.83], 0.035, 0.05 + Math.random() * 0.05);
-      this.burst(out, now + t, 0.006, 0.09, 'bandpass', f * 1.4, 3);
+    const between = (a: number, b: number): number => a + Math.random() * (b - a);
+    // Each a little later than the one before was.
+    for (let t = between(0.12, 0.25), wait = between(0.2, 0.3); t < TIMES.hold - 0.1; t += wait, wait *= between(1.5, 2)) {
+      this.burst(out, now + t, between(0.002, 0.005), between(0.16, 0.34), 'bandpass', between(1100, 2600), 0.5);
     }
-    // The case: it lands, hops twice and rolls out, a rattle that slows down.
-    const brass = 2350 + Math.random() * 350;
-    for (const [t, k] of [[0.42, 1], [0.6, 0.5], [0.7, 0.28]] as const) this.ring(out, now + t, [brass, brass * 1.62, brass * 2.41], 0.14 * k + 0.04, 0.1 * k);
-    for (let t = 0.76, wait = 0.036, k = 0.05; t < 1.55; t += wait, wait *= 1.09, k *= 0.86) this.ring(out, now + t, [brass * (0.92 + Math.random() * 0.05)], 0.03, k);
-    if (!burnt) return;
-    // Embers: small dry cracks over a breath of heat, which dies away as the music comes back.
-    for (let i = 0; i < 16; i++) this.burst(out, now + Math.random() * TIMES.hold, 0.004 + Math.random() * 0.01, 0.06 + Math.random() * 0.16, 'bandpass', 900 + Math.random() * 2600, 1.2);
-    this.burst(out, now, TIMES.hold + 1, 0.12, 'lowpass', 420, 0.6, 160);
+    for (let i = 0; i < (burnt ? 18 : 5); i++) this.burst(out, now + between(0, TIMES.hold), between(0.005, 0.014), between(0.03, burnt ? 0.14 : 0.07), 'bandpass', between(350, 1100), 0.6);
+    // A breath of heat under them, which dies away as the music comes back.
+    if (burnt) this.burst(out, now, TIMES.hold + 1, 0.09, 'lowpass', 380, 0.5, 160);
   }
 
   /**
@@ -502,28 +499,6 @@ export class Sound {
     this.horn = { id, gate, left: HORNS[id].times, next: audio.currentTime, open: true };
   }
 
-  private tone(out: AudioNode, at: number, type: OscillatorType, from: number, to: number, long: number, loud: number, cut = 0): void {
-    const { audio } = this;
-    if (!audio) return;
-    const o = audio.createOscillator();
-    const g = audio.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(from, at);
-    o.frequency.exponentialRampToValueAtTime(Math.max(1, to), at + long);
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(loud, at + Math.min(0.006, long / 4));
-    g.gain.exponentialRampToValueAtTime(0.0001, at + long);
-    if (cut > 0) {
-      const f = audio.createBiquadFilter();
-      f.type = 'lowpass';
-      f.frequency.value = cut;
-      o.connect(f).connect(g);
-    } else o.connect(g);
-    g.connect(out);
-    o.start(at);
-    o.stop(at + long + 0.02);
-  }
-
   private burst(out: AudioNode, at: number, long: number, loud: number, type: BiquadFilterType, frequency: number, q: number, to = 0): void {
     const { audio, noise } = this;
     if (!audio || !noise) return;
@@ -541,10 +516,5 @@ export class Sound {
     source.connect(f).connect(g).connect(out);
     source.start(at, Math.random() * 1.5);
     source.stop(at + long + 0.02);
-  }
-
-  /** Struck steel: a few partials that die away. */
-  private ring(out: AudioNode, at: number, partials: readonly number[], long: number, loud: number): void {
-    partials.forEach((f, i) => this.tone(out, at, 'sine', f, f * 0.995, long / (1 + i * 0.35), loud / (1 + i * 0.4)));
   }
 }

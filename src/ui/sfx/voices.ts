@@ -151,7 +151,7 @@ export const VOICES = {
     // The handle comes out of its rest and is drawn over.
     b.puff(0, 'bandpass', 1500, 1.3, { k: 0.35, long: 0.03 }, out);
     b.wash(0.02, 0.2, 'bandpass', 520, 1.1, 0.4, 0.05, 0.05, out, 900);
-    for (let i = 0; i < 4; i++) b.steel(0.05 + i * 0.038, b.about(700, 0.1), METAL.link, { k: 0.12, long: 0.03 }, 0.8, out);
+    for (let i = 0; i < 4; i++) b.tick(0.05 + i * 0.038, b.about(1100, 0.25), 0.2, out);
     // The knives go home: the heaviest blow in the game that is not war.
     const home = b.press(1.9, out);
     b.body(0.24, 118, 34, { k: 1.25, long: 0.6 }, home);
@@ -330,7 +330,7 @@ export const VOICES = {
     for (let i = 0; i < 5; i++) b.puff(0.03 + i * b.about(0.08, 0.2), 'lowpass', 620 - 80 * i, 0.9, { k: 0.7 * (1 - i / 6), long: 0.11, soft: 0.01 }, out, 170);
     b.wash(0.1, 2.9, 'bandpass', 2900, 0.7, 0.22, 0.1, 2.6, out, 1500);
     b.wash(0.1, 2.2, 'bandpass', 760, 1, 0.16, 0.1, 2, out, 420);
-    for (let i = 0, t = 0.5; t < 2.8; i++, t += 0.12 * 1.24 ** i) b.steel(t, b.between(620, 1150), METAL.box, { k: 0.09, long: 0.03 }, 1, out);
+    for (let i = 0, t = 0.5; t < 2.8; i++, t += 0.12 * 1.24 ** i) b.tick(t, b.between(900, 2200), b.between(0.06, 0.16), out);
   },
   gunsUp: (b) => {
     // The mass begins to turn.
@@ -342,7 +342,7 @@ export const VOICES = {
     const muzzle = b.press(3.6, b.out);
     for (let i = 0; i < 24; i++) gunBeat(b, i / 12 + b.between(0, 0.004), b.between(0.8, 1), 50, 0.36, muzzle);
     // Cases on steel, here and there among the shots.
-    for (let i = 0; i < 9; i++) b.steel(b.between(0.05, 1.95), b.between(1500, 2300), METAL.brass, { k: 0.05, long: 0.07 }, 0.9);
+    for (let i = 0; i < 9; i++) b.tick(b.between(0.05, 1.95), b.between(1700, 3000), 0.12);
   },
   gunsDown: (b) => {
     const out = b.both('plain', 0.25);
@@ -352,10 +352,9 @@ export const VOICES = {
     b.steel(1.05, 150, METAL.plate, { k: 0.3, long: 0.16 }, 0.5, out);
     b.body(1.05, 110, 60, { k: 0.4, long: 0.1 }, out);
     // The last cases, and barrels that tick as they cool.
-    for (let i = 0; i < 6; i++) b.steel(b.between(0.05, 0.8), b.between(1400, 2200), METAL.brass, { k: 0.08, long: 0.09 }, 0.9, out);
+    for (let i = 0; i < 6; i++) b.tick(b.between(0.05, 0.8), b.between(1600, 2800), 0.16, out);
     for (let i = 0, t = 1.15; t < 3.1; i++, t += 0.13 * 1.2 ** i) {
-      b.steel(t, b.between(700, 1500), METAL.box, { k: 0.1, long: 0.028 }, 1, out);
-      b.puff(t, 'bandpass', 2100, 2, { k: 0.05, long: 0.008 }, out);
+      b.tick(t, b.between(1000, 2400), b.between(0.08, 0.2), out);
     }
   },
 
@@ -444,7 +443,7 @@ export const VOICES = {
     // Mending: a file, a wrench.
     const out = b.both('hull', 0.25);
     b.wash(0, 0.15, 'bandpass', b.about(1050, 0.12), 1.8, 0.45, 0.04, 0.05, out, 760);
-    for (let i = 0; i < 3; i++) b.steel(0.17 + i * 0.035, b.about(640, 0.06), METAL.link, { k: 0.16, long: 0.025 }, 0.9, out);
+    for (let i = 0; i < 3; i++) b.tick(0.17 + i * 0.035, b.about(1200, 0.2), 0.3, out);
     b.body(0.17, 140, 90, { k: 0.3, long: 0.06 }, out);
   },
   setDown: (b) => {
