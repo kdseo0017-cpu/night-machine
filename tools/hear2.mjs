@@ -47,7 +47,7 @@ const music = await open('listening-page.html');
 for (const [name, parts, from] of MUSIC) {
   const takes = {};
   const whole = parts.reduce((s, [, n]) => s + n, 0);
-  for (const [w, middle] of Object.entries(WHICH)) takes[w] = file(await music.evaluate(async ([p, m]) => text(await listening.render(p, 10, { middle: m, every: 0.05, volumes: { volume: 0.7, music: 0.7, effects: 0 } })), [parts, middle]), from, whole);
+  for (const [w, middle] of Object.entries(WHICH)) takes[w] = file(await music.evaluate(async ([p, m]) => text(await listening.render(p, 0, { middle: m, every: 0.05, volumes: { volume: 0.7, music: 0.7, effects: 0 } })), [parts, middle]), from, whole);
   clips.push({ name, takes });
 }
 const board = await open('sound-board.html');
