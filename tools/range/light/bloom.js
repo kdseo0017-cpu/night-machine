@@ -124,7 +124,7 @@ const swing = (p, h, a) => { const [x, y] = [p[0] - h[0], p[1] - h[1]], c = Math
 const LEAVES = {
   drawn: { bands: [[[2.02, 0.05], [1.2, 0.92]], [[1.24, 1.0], [0.62, 1.62]]], hinge: [1.02, 0.56], fall: 1.2, foot: [0.5, 0.34], head: [1.0, 1.06], heart: 1.22, split: [0.42] },
   calm: { bands: [[[1.86, 0.05], [0.56, 1.62]]], hinge: [1.04, 0.5], fall: 1.12, foot: [0.5, 0.32], head: [0.98, 0.96], heart: 1.05, split: [] },
-  tall: { bands: [[[4.1, 0.04], [2.9, 0.6]], [[2.96, 0.7], [1.72, 1.12]], [[1.78, 1.22], [0.52, 1.6]]], hinge: [1.08, 0.5], fall: 0.66, foot: [0.46, 0.34], head: [0.95, 1.36], heart: 1.85, split: [0.55] },
+  tall: { bands: [[[4.1, 0.04], [2.9, 0.6]], [[2.96, 0.7], [1.72, 1.12]], [[1.78, 1.22], [0.52, 1.6]]], hinge: [1.08, 0.5], fall: 0.5, foot: [0.46, 0.34], head: [0.95, 1.36], heart: 1.85, split: [0.55] },
 };
 function flower(kind) {
   const F = LEAVES[kind], calm = kind === 'calm', tall = kind === 'tall';
@@ -260,7 +260,8 @@ function obelisk(m) {
 }
 function poseObelisk(r, s) {
   const u = heavy(s.open, 0.05, 0.6), l = heavy(s.open, 0.4, 1);
-  r.turn('head', 0, -s.aim).move('left', 0, 0, -0.15 * u).move('right', 0, 0, 0.15 * u).move('tip', 0, 0.62 * l, 0).move('light', 0, 0.26 * l, 0).turn('tip', 0, (TAU / 8) * l, 0);
+  // a square house does not turn on its three tiles: only its point follows the prism
+  r.move('left', 0, 0, -0.15 * u).move('right', 0, 0, 0.15 * u).move('tip', 0, 0.62 * l, 0).move('light', 0, 0.26 * l, 0).turn('tip', 0, -(s.aim + TAU / 4) * l, 0);
 }
 
 // ---- the prisms: a pier of the same plates on the wall, and what holds the glass
@@ -285,43 +286,43 @@ function frame(m, y, r, w, d, skip = 1) {
 }
 const lie = 0.72;
 function prismCube(m, up, o = {}) {
-  pier(m, up - 0.5, o);
+  pier(m, up - 0.62, { head: 0.15, ...o });
   m.part('head', 0, up, 0, () => {
     m.at(0, up, 0, 0, () => {
-      frame(m, 0, 0.56, 0.17, 0.13);
-      m.at(0, 0, 0, Math.PI / 2, () => { hoop(m, 0, 0, 0, 0.36, 0.035, ROD); hoop(m, 0, 0, 0.27, 0.22, 0.03, EDGE); });
-      for (const a of [0.5, 2.6, 4.7]) bar(m, [0.12, Math.cos(a) * 0.42, Math.sin(a) * 0.42], [0.3, Math.cos(a) * 0.2, Math.sin(a) * 0.2], 0.09, 0.07, PLATE, 0.03, 0.03);
-      cube(m, 0, 0, 0, 0.155);
+      frame(m, 0, 0.7, 0.2, 0.16);
+      m.at(0, 0, 0, Math.PI / 2, () => { hoop(m, 0, 0, 0, 0.45, 0.04, ROD); hoop(m, 0, 0, 0.36, 0.28, 0.034, EDGE); });
+      for (const a of [0.5, 2.6, 4.7]) bar(m, [0.14, Math.cos(a) * 0.54, Math.sin(a) * 0.54], [0.4, Math.cos(a) * 0.26, Math.sin(a) * 0.26], 0.12, 0.09, PLATE, 0.035, 0.035);
+      cube(m, 0, 0, 0, 0.205);
     }, 0, lie);
-    bar(m, [0, up - 0.62, 0], [-0.22, up - 0.3, 0], 0.3, 0.26, IRON, 0.24, 0.2);
+    bar(m, [0, up - 0.74, 0], [-0.3, up - 0.36, 0], 0.32, 0.28, IRON, 0.26, 0.22);
   });
 }
 function prismLens(m, up) {
-  pier(m, up - 0.46, { steps: 1, split: [], foot: 0.38, head: 0.2 });
+  pier(m, up - 0.6, { steps: 1, split: [], foot: 0.38, head: 0.17 });
   m.part('head', 0, up, 0, () => {
     m.at(0, up, 0, 0, () => {
-      frame(m, 0, 0.58, 0.2, 0.17);
-      m.at(0, 0, 0, 0, () => m.lathe(0, 0, 0, [[0, -0.15], [0.24, -0.11, 1], [0.37, 0, 1], [0.24, 0.11, 1], [0.12, 0.15, 1], [0, 0.16]], 28, glass(HEART), { paintFn: (i) => glass(HEART, [0.8, 0.95, 1, 0.75, 0.9][i]) }), 0, -Math.PI / 2);
+      frame(m, 0, 0.7, 0.23, 0.2);
+      m.at(0, 0, 0, 0, () => m.lathe(0, 0, 0, [[0, -0.19], [0.3, -0.14, 1], [0.47, 0, 1], [0.3, 0.14, 1], [0.15, 0.19, 1], [0, 0.2]], 28, glass(HEART), { paintFn: (i) => glass(HEART, [0.8, 0.95, 1, 0.75, 0.9][i]) }), 0, -Math.PI / 2);
     }, 0, lie);
-    bar(m, [0, up - 0.58, 0], [-0.24, up - 0.32, 0], 0.34, 0.3, IRON, 0.28, 0.24);
+    bar(m, [0, up - 0.72, 0], [-0.32, up - 0.38, 0], 0.36, 0.32, IRON, 0.3, 0.26);
   });
 }
-const BUD = { hinge: [0.3, 0], fall: 1.0 };
+const BUD = { hinge: [0.3, 0], fall: 0.62 };
 function prismBud(m, up) {
   pier(m, up - 0.42, { steps: 3, head: 0.2, foot: 0.4 });
-  cube(m, 0, up, 0, 0.17);
-  m.part('gyro', 0, up, 0, () => hoop(m, 0, up, 0, 0.33, 0.03, ROD));
-  for (let i = 0; i < 4; i++) { m.part(`f${i}`, 0, up, 0, () => {}); m.part(`leaf${i}`, 0.3, up - 0.42, 0, () => { skin(m, [[[up + 0.72, 0.03], [up - 0.42, 0.5]]], quarter, { t: 0.07, seam: 0.03, split: [], gap: 0.03, thick: 0.025, cut: 0.04 }); m.cyl(0.32, up - 0.42, 0, 0.05, 0.3, 10, ROD, { axis: 'z', bevel: 0.01, capStart: true }); }, `f${i}`); }
+  cube(m, 0, up, 0, 0.21);
+  m.part('gyro', 0, up, 0, () => hoop(m, 0, up, 0, 0.42, 0.034, ROD));
+  for (let i = 0; i < 4; i++) { m.part(`f${i}`, 0, up, 0, () => {}); m.part(`leaf${i}`, 0.42, up - 0.42, 0, () => { skin(m, [[[up + 1.0, 0.03], [up - 0.42, 0.66]]], quarter, { t: 0.09, seam: 0.03, split: [], gap: 0.03, thick: 0.025, cut: 0.04 }); m.cyl(0.42, up - 0.42, 0, 0.06, 0.4, 10, ROD, { axis: 'z', bevel: 0.01, capStart: true }); }, `f${i}`); }
 }
 function prismClaws(m, up) {
   pier(m, up - 0.46, { steps: 2 });
   m.part('head', 0, up, 0, () => {
     bar(m, [0, up - 0.6, 0], [-0.2, up - 0.22, 0], 0.32, 0.28, IRON, 0.28, 0.24);
     m.at(0, up, 0, 0, () => {
-      m.cyl(-0.04, 0, 0, 0.42, 0.2, 8, IRON, { axis: 'x', bevel: 0.05, capStart: true, top: PLATE, turn: TAU / 16 });
-      m.cyl(0.08, 0, 0, 0.31, 0.12, 28, glass(HEART), { axis: 'x', bevel: 0.05 });
+      m.cyl(-0.05, 0, 0, 0.5, 0.24, 8, IRON, { axis: 'x', bevel: 0.05, capStart: true, top: PLATE, turn: TAU / 16 });
+      m.cyl(0.1, 0, 0, 0.38, 0.14, 28, glass(HEART), { axis: 'x', bevel: 0.05 });
     }, 0, lie);
-    [0, 1, 2].forEach((i) => m.at(0, up, 0, 0, () => m.at(0, 0, 0, 0, () => { const sec = (x, lo, hi, w) => [[x, lo, -w], [x, hi, -w * 0.4], [x, hi, w * 0.4], [x, lo, w]]; loft(m, [sec(-0.12, 0.34, 0.5, 0.12), sec(0.16, 0.38, 0.6, 0.14), sec(0.42, 0.28, 0.46, 0.09), sec(0.66, 0.1, 0.15, 0.02)], [IRON, PLATE, IRON], [IRON, EDGE]); }, (i * TAU) / 3 + 0.5), 0, lie));
+    [0, 1, 2].forEach((i) => m.at(0, up, 0, 0, () => m.at(0, 0, 0, 0, () => { const sec = (x, lo, hi, w) => [[x, lo, -w], [x, hi, -w * 0.4], [x, hi, w * 0.4], [x, lo, w]]; loft(m, [sec(-0.16, 0.4, 0.6, 0.15), sec(0.2, 0.46, 0.74, 0.18), sec(0.54, 0.34, 0.56, 0.11), sec(0.86, 0.12, 0.18, 0.025)], [IRON, PLATE, IRON], [IRON, EDGE]); }, (i * TAU) / 3 + 0.5), 0, lie));
   });
 }
 function prismSlit(m, up) {
@@ -329,8 +330,8 @@ function prismSlit(m, up) {
     const b = [[[up - 0.3, 0.19], [up * 0.5, 0.27]], [[up * 0.5 + 0.05, 0.31], [0.22, 0.4]]];
     m.box(0, up / 2, 0, 0.3, up - 0.5, 0.03, glass(CORE), { bevel: 0 });
     for (const s of [-1, 1]) m.part(s < 0 ? 'left' : 'right', 0, 0, 0, () => skin(m, b, half(s), { t: 0.12, seam: 0.022, split: [0.5], gap: 0.03, thick: 0.03, cut: 0.05 }), 'head');
-    cube(m, 0, up, 0, 0.17);
-    m.part('tip', 0, up, 0, () => { const sq = (w, y) => [[w, y, -w], [w, y, w], [-w, y, w], [-w, y, -w]]; loft(m, [sq(0.12, up - 0.24), sq(0.27, up - 0.16), sq(0.24, up - 0.08), sq(0.02, up + 0.7)], [DEEP, EDGE, IRON], [DEEP, EDGE]); }, 'head');
+    cube(m, 0, up, 0, 0.2);
+    m.part('tip', 0, up, 0, () => { const sq = (w, y) => [[w, y, -w], [w, y, w], [-w, y, w], [-w, y, -w]]; loft(m, [sq(0.16, up - 0.26), sq(0.36, up - 0.16), sq(0.32, up - 0.06), sq(0.02, up + 0.95)], [DEEP, EDGE, IRON], [DEEP, EDGE]); }, 'head');
   });
   const sq = (w, y) => [[w, y, -w], [w, y, w], [-w, y, w], [-w, y, -w]];
   loft(m, [sq(0.47, 0), sq(0.47, 0.16), sq(0.41, 0.24)], [DEEP, EDGE], [null, IRON]);
@@ -363,7 +364,7 @@ export function posePrismBloom(f, o, s) {
   if (f === 2) for (let i = 0; i < 4; i++) r.turn(`f${i}`, 0, (-i * TAU) / 4 + s.aim * -1).turn(`leaf${i}`, 0, 0, -BUD.fall * heavy(s.open, 0.05 * i, 0.8 + 0.05 * i));
   else r.turn('head', 0, -s.aim);
   if (f === 2) r.turn('gyro', 1.0 * u, -s.aim, 0);
-  if (f === 4) r.move('left', 0, 0, -0.05 * u).move('right', 0, 0, 0.05 * u).move('tip', 0, 0.5 * u, 0);
+  if (f === 4) r.move('left', 0, 0, -0.05 * u).move('right', 0, 0, 0.05 * u).move('tip', 0, 0.56 * u, 0);
   const l2 = s.load ** 2;
   r.glow(RIM, 0.12 + 0.5 * l2 + 1.5 * s.out).glow(HEART, 0.09 + 0.7 * l2 + 5 * s.out).glow(CORE, 0.4 + 0.6 * l2 + 2 * s.out).glow(SEAM, 0.8 + 0.6 * l2 + 0.8 * s.out).done();
 }
