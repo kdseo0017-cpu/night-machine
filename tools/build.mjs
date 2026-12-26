@@ -4,7 +4,7 @@
 //   node tools/build.mjs light    -> dist/night-machine-light.html (the same game, starting in the light picture)
 //   node tools/build.mjs release  -> dist/night-machine-release.html (as players get it: debug tools only in the developer mode)
 //   node tools/build.mjs tools    -> dist/tools/<name>.mjs for every tools/<name>.ts CLI
-//   node tools/build.mjs bench [name.html]  -> dist/look-bench.html (the game with readable names, for tools/look-bench.mjs)
+//   node tools/build.mjs bench [name.html]  -> dist/look-bench.html (the game with readable names and clocks, for tools/look-bench.mjs)
 //   node tools/build.mjs look-compare [commit]  -> dist/look-compare.html (HIGH before and after, to be measured on a real graphics card;
 //                                             by hand: needs the git history and the scenes of dist/tools/look-scenes.mjs)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pictureClocks } from './big/clocks.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const target = process.argv[2] ?? 'all';
@@ -125,7 +126,7 @@ async function buildTools() {
 if (target === 'game') await buildGame();
 else if (target === 'light') await buildGame({ out: 'night-machine-light.html', quality: 'light' });
 else if (target === 'release') await buildGame({ out: 'night-machine-release.html', release: true });
-else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false });
+else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false, plugins: [pictureClocks()] });
 else if (target === 'range') await buildRange();
 else if (target === 'listen') {
   const listen = join(root, 'tools', 'listen');
