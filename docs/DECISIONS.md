@@ -2097,3 +2097,9 @@ The director played build 3, step 2, with the new look (seed 677727093) on a wea
 - **Decided — a light version of the picture for weak PCs (director):** the visuals may be cut, the way it plays may not, and the game itself does not change for it. The reference notebook stays the measure for the normal picture.
 - **Decided — the screen fits a window of half a desktop screen (director):** the bar at the top and the buttons at the bottom show completely there.
 - **Open:** how hard the second raid is, see "2026-12-24 (addendum 33)".
+
+## 2026-12-26 — the otters' shockwave launcher goes out of the game
+
+- **Decided — the shockwave launcher is taken out (director),** with its charges, their recipe and its research. It changes "the MVP's first item is a shockwave launcher" of 2026-12-22 (night) and what followed from it: the charge from the combat rack, the research of 24 hours after the refinery, the aiming.
+- **Decided — pushing and stopping crowds will belong to a turret that comes later, the pulse emitter (director).** It has no rules yet.
+- *Claude's handling:* the picture of the wave (bent air, swept dust, monsters that slide back and stand dazed) is kept for that turret; only the firing range (`tools/range`) shows it.

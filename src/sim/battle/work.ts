@@ -221,10 +221,9 @@ export function fetchFor(g: Battle, o: Otter, device: DeckObject): boolean {
   return true;
 }
 
-/** How good a rack or a tank is for an item, and what place it is. Charges belong into the combat rack before any other. */
+/** How good a rack or a tank is for an item, and what place it is. */
 function shelfFor(g: Board, o: DeckObject, item: string): { rank: number; place: Place } {
   if (objectDef(g.cfg, o).tankVolume > 0) return { rank: g.cfg.items[item]?.fuel ? 1 : 0, place: { at: 'object', id: o.id } };
-  if (objectDef(g.cfg, o).gearRack) return { rank: item === g.cfg.shock.charge ? 2 : 0, place: { at: 'object', id: o.id } };
   return { rank: rankOf(g, o.tile, item), place: { at: 'tile', id: o.tile } };
 }
 
@@ -303,17 +302,14 @@ function tidy(g: Battle, reach: Reach, later: (from: Place, item: string) => boo
     const spot = approach(g, reach, tiles, anywhere);
     if (!spot || (best && spot.cost >= best.spot.cost)) continue;
     const shelf = fromRack(from);
-    const waits = shelf && g.tick - shifted.any < ticks(g.config, racks.waitSeconds);
+    if (shelf && g.tick - shifted.any < ticks(g.config, racks.waitSeconds)) continue;
     for (const item of kindsIn(g.cfg, goodsAt(g, from))) {
-      // Every single charge counts, so it waits for nothing.
-      const charge = item === g.cfg.shock.charge;
-      if (waits && !charge) continue;
       const there = available(g, from, item);
       if (there < 1 || !loose(from, item) || later(from, item)) continue;
-      if (shelf && !charge && g.tick - (shifted.items[item] ?? -1e9) < ticks(g.config, racks.sameSeconds)) continue;
+      if (shelf && g.tick - (shifted.items[item] ?? -1e9) < ticks(g.config, racks.sameSeconds)) continue;
       const rank = worth(g, from, item);
       // No crumbs: neither from rack to rack nor off a pile that a plan waits for, or they are carried back out to it.
-      const picky = !charge && (shelf || g.b.jobs.some((j) => missing(j, item) > 0 && jobTakes(g, j)));
+      const picky = shelf || g.b.jobs.some((j) => missing(j, item) > 0 && jobTakes(g, j));
       const enough = (fits: number): boolean => {
         const n = Math.min(fits, load(g, item), there);
         return !picky || n >= there || n * (g.cfg.items[item]?.volume ?? 1) >= racks.least;

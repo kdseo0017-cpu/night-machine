@@ -56,7 +56,7 @@ export interface Signs {
   lit?: { fed: readonly number[]; without: readonly number[] } | null;
   patch: readonly number[];
   marking: Marking | null;
-  /** What is being aimed by hand: a launcher, or the picked turrets. */
+  /** What is being aimed by hand: the picked turrets, or the gun of the chosen otter. */
   aim: Aim | null;
   /** With something in hand that hangs on the hull: the tiles of the ground before which it can. */
   spots: readonly number[];
@@ -118,7 +118,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
   const aim = watching ? null : controls.aimed(board);
   // A click that is a shot sends nobody to the tile.
   const shoots = aim !== null && 'guns' in aim.by && (aim.order !== null || aim.why !== null);
-  const hovers = !preview && !shoots && !(aim && 'otter' in aim.by) && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
+  const hovers = !preview && !shoots && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
   const hover = hovers ? { tile: at, refused: controls.tool.kind === 'demolish' || (controls.sends(board) && controls.sendProblem(board) !== null) } : null;
 
   let frame: readonly number[] = [];

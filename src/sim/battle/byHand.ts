@@ -187,7 +187,7 @@ export function forgetFar(g: Battle): void {
 
 /** Where an otter in combat gear fights from: the place it is on its way to, else the one where it is. */
 function standOf(g: Board, o: Otter): TileIndex {
-  return o.order >= 0 ? o.order : o.refill >= 0 ? o.refill : o.post >= 0 ? o.post : at(g, o);
+  return o.order >= 0 ? o.order : o.post >= 0 ? o.post : at(g, o);
 }
 
 /** Why an otter's gun does not reach a monster from a tile, or null. */

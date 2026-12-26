@@ -126,13 +126,10 @@ interface Life {
   worstExhaustion: number;
 }
 
-/** What a game tells of its walls and its launchers. */
+/** What a game tells of its walls. */
 interface Defence {
   /** At each alarm: outer tiles with a wall or door of each step, and last those that are open or in rubble. */
   alarms: number[][];
-  /** Shockwaves fired and monsters they caught, by raid. */
-  fired: number[];
-  caught: number[];
   /** Steel that went into walls and doors that were finished. */
   steel: number;
   /** Was a wall or door of the last step ever finished? */
@@ -365,7 +362,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     return g !== null && o !== undefined && isOutside(g, o);
   };
   const { walls } = config.battle;
-  const defence: Defence = { alarms: [], fired: [], caught: [], steel: 0, top: false };
+  const defence: Defence = { alarms: [], steel: 0, top: false };
   const outerNow = (): number[] => {
     const { width, base } = world.state.map;
     const out = Array.from({ length: walls.steps.length + 1 }, () => 0);
@@ -389,11 +386,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     watchman.see(world, commands, rejected);
     for (const e of events) {
       if (e.type === 'raid.alarm') defence.alarms.push(outerNow());
-      else if (e.type === 'shock') {
-        const n = b.records.length - 1;
-        defence.fired[n] = (defence.fired[n] ?? 0) + 1;
-        defence.caught[n] = (defence.caught[n] ?? 0) + e.caught.length;
-      } else if (e.type === 'job.done') {
+      else if (e.type === 'job.done') {
         const done = planned.find((j) => j.kind === e.kind && j.tile === e.tile);
         const step = stepOf(config.battle, world.state.map.base[String(e.tile)]?.def ?? '');
         if (!done || step < 0) continue;
@@ -687,11 +680,11 @@ function report(bot: BotName, games: Game[], config: GameConfig): void {
   console.log(`  computing          ${mean(games.map((g) => g.seconds)).toFixed(1)} s a game, ${(mean(games.map((g) => g.seconds / g.day)) * 1000).toFixed(0)} ms a day`);
 }
 
-/** One row a raid: what the walls were at its alarm, and what the launchers did in it. */
+/** One row a raid: what the walls were at its alarm. */
 function reportDefence(games: Game[]): void {
   const one = (xs: number[]): string => mean(xs).toFixed(1);
   console.log(`  steel on walls     ${spread(games.map((g) => g.defence.steel))} a game; a wall of the last step was built in ${percent(games.filter((g) => g.defence.top).length / games.length)} of the games (${games.filter((g) => g.defence.top).length} of ${games.length})`);
-  console.log('  defence by raid    met, held; walls / turrets lost; otters down; outer tiles of step 1, 2, 3 and open; shockwaves fired, monsters caught');
+  console.log('  defence by raid    met, held; walls / turrets lost; otters down; outer tiles of step 1, 2, 3 and open');
   for (let n = 0; n < TOLD; n++) {
     const met = games.filter((g) => g.records[n]);
     if (met.length === 0) continue;
@@ -699,7 +692,7 @@ function reportDefence(games: Game[]): void {
     const rs = met.map((g) => g.records[n] as RaidRecord);
     const tiles = (met[0]?.defence.alarms[n] ?? []).map((_, k) => one(met.map((g) => g.defence.alarms[n]?.[k] ?? 0)));
     console.log(
-      `    raid ${n + 1}           ${met.length}, ${held}; ${one(rs.map((r) => r.wallsWrecked))} / ${one(rs.map((r) => r.turretsWrecked))}; ${one(rs.map((r) => r.downed.length))}; ${tiles.join(', ')}; ${one(met.map((g) => g.defence.fired[n] ?? 0))}, ${one(met.map((g) => g.defence.caught[n] ?? 0))}`,
+      `    raid ${n + 1}           ${met.length}, ${held}; ${one(rs.map((r) => r.wallsWrecked))} / ${one(rs.map((r) => r.turretsWrecked))}; ${one(rs.map((r) => r.downed.length))}; ${tiles.join(', ')}`,
     );
   }
 }

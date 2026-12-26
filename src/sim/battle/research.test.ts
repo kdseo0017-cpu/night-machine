@@ -36,7 +36,6 @@ describe('the projects', () => {
       ['concrete', 16, []],
       ['growLights', 16, []],
       ['hospitalBed', 12, []],
-      ['shockwave', 24, ['refinery']],
       ['generator2', 48, []],
     ]);
     expect(B.objects[DESK]!.device!.draw).toBe(50);
@@ -48,7 +47,7 @@ describe('the projects', () => {
     const recipes = Object.values(B.objects).flatMap((o) => Object.values(o.device?.recipes ?? {}));
     const needed = [...Object.values(B.structures), ...Object.values(B.objects), ...recipes, ...B.growth.tiers, ...Object.values(B.day.crops), ...Object.values(B.day.items)].map((x) => x.needs);
     expect(offered(g)).toEqual(Object.keys(B.research).filter((id) => needed.includes(id)));
-    expect(offered(g)).toEqual(expect.arrayContaining(['concrete', 'shockwave']));
+    expect(offered(g)).toEqual(expect.arrayContaining(['concrete', 'refinery']));
   });
 
   it('name only things that exist, and every start has found out what stands in it', () => {

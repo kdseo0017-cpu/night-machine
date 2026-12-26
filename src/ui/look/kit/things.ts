@@ -123,7 +123,6 @@ export const gearRack: KitThing = {
   painted: true,
   say(s, w) {
     w.uses = s.boxes;
-    w.charges = s.charges;
   },
 };
 
@@ -402,7 +401,6 @@ export const otter: KitThing = {
     w.step = s.walked;
     w.outfit = s.geared ? 'combat' : 'work';
     w.bandaged = s.bandaged;
-    w.launcher = s.launcher;
     w.k = s.done;
     // The kick of the rifle, or how long ago it was struck.
     w.since = s.motion === 'hit' ? s.struck : s.fired;

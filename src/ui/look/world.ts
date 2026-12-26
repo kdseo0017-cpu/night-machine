@@ -296,7 +296,6 @@ export class World {
       }
       if (def.gearRack) {
         state.boxes = this.boxes(board, o, show.dt);
-        state.charges = o.holds[cfg.shock.charge] ?? 0;
       }
       if (kit.lidded) {
         const lid = show.lids.of(o.id);
@@ -640,7 +639,6 @@ export class World {
       state.seed = i;
       state.geared = p.gear;
       state.bandaged = o.bleeding === 0 && o.hp < cfg.wounds.injuryOver;
-      state.launcher = show.launchers.has(o.id);
       state.walked = v.walked * STRIDE;
       state.fired = v.fired;
       state.struck = v.hurt > 0 ? (1 - v.hurt) / 4 : 1000;

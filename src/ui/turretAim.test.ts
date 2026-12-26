@@ -259,7 +259,7 @@ describe('an armed otter alone', () => {
     const { b, d, cfg } = board;
     const steps = b.objects.filter((o) => cfg.objects[o.def]!.firingStep).map((o) => o.tile);
     const [o, second] = b.otters as [Otter, Otter];
-    const stand = (who: Otter, tile: number): void => void Object.assign(who, { x: tile % d.width, y: Math.floor(tile / d.width), toX: tile % d.width, toY: Math.floor(tile / d.width), cost: 0, progress: 0, order: tile, post: -1, outfit: 'gear', swapping: 0, refill: -1, armed: !lever });
+    const stand = (who: Otter, tile: number): void => void Object.assign(who, { x: tile % d.width, y: Math.floor(tile / d.width), toX: tile % d.width, toY: Math.floor(tile / d.width), cost: 0, progress: 0, order: tile, post: -1, outfit: 'gear', swapping: 0, armed: !lever });
     // The first step from which it hits one.
     let can: Monster[] = [];
     let spot = -1;
