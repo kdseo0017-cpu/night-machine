@@ -21,7 +21,8 @@ import { buildGun as buildOld, poseGun as poseOld } from './rail/guns-2.js';
 
 type At = { x: number; y: number; z: number; yaw: number };
 /** What the thermite gun does just now: the state of its pose, for the new one. */
-let state: { load: number; since: number } = { load: 0.82, since: -1 };
+type State = { load: number; since: number; cools: number; fuel: number; slag: number; now: number };
+let state: State = { load: 0, since: -1, cools: 99, fuel: 1, slag: 0, now: 0 };
 let turned = 0;
 let hour = 12;
 const N = -Math.PI / 2;
@@ -50,7 +51,7 @@ let made: Record<string, number> = {};
 paint.invite((stage): Guest => {
   const edge = (rig: Parameters<typeof litRig>[0]) => litRig(rig, { edge: true });
   const sets = { autocannon: buildModel(() => autocannon.build({ cap: 1 }), edge), rockets: buildModel(() => rockets.build({ cap: 1 }), edge), thermite: buildModel(() => thermite.build({ cap: 1 }), (rig) => litRig(rig, {})) };
-  const rail = buildModel(() => buildGun(1)), six = buildModel(() => buildGun(1, { rounds: true })), old = buildModel(() => buildOld(1));
+  const rail = buildModel(() => buildGun(1), edge), six = buildModel(() => buildGun(1, { rounds: true }), edge), old = buildModel(() => buildOld(1));
   stage.scene.add(six, old);
   for (const [name, set] of Object.entries(sets)) {
     set.name = name;
@@ -65,11 +66,11 @@ paint.invite((stage): Guest => {
       const at = (id: keyof typeof PLACES): At => ({ x: deck.x + PLACES[id][0], y: WALL_H, z: deck.y + PLACES[id][1], yaw: -N });
       for (const set of Object.values(sets)) set.begin();
       autocannon.pose(sets.autocannon, { ...at('autocannon'), y: WALL_H + 0.01, out: N, aim: N + turned, wake: 1, lit: 0.6, spin: 0, kick: 0, fed: 0, heat: 0 }, 0);
-      rockets.pose(sets.rockets, { ...at('rockets'), aim: -turned, up: 1, kick: 0 });
+      rockets.pose(sets.rockets, { ...at('rockets'), dark: hour === 12 ? 0 : 1, aim: -turned, up: 1, kick: 0 });
       thermite.pose(sets.thermite, { ...at('thermite'), aim: -turned, ...state });
       for (const set of Object.values(sets)) set.end();
-      poseGun(rail, { ...at('rail'), turn: -turned, ...power });
-      poseGun(six, { ...at('six'), turn: -turned, ...power });
+      poseGun(rail, { ...at('rail'), turn: -turned, ...power, dark: hour === 12 ? 0 : 1 });
+      poseGun(six, { ...at('six'), turn: -turned, ...power, dark: hour === 12 ? 0 : 1 });
       poseOld(old, { ...at('old'), turn: -turned, ...power });
       if (s) for (const id of ['rail', 'six'] as const) { const p = at(id); burnSlot(s, { x: p.x, z: p.z, y: WALL_H, aim: N + turned, charge: power.charge, since: power.since }, 1); }
     },
@@ -86,7 +87,7 @@ paint.settle(arena.session);
     if (o.turned !== undefined) turned = o.turned;
     power = { charge: o.charge ?? 0, since: o.fired ?? -1, left: o.left ?? 6 };
     show.camera.lean(o.lean ?? 80);
-    state = { load: o.load ?? state.load, since: o.since ?? state.since };
+
     for (let i = 0; i < times; i++) {
       Object.assign(show.camera, { width: innerWidth * devicePixelRatio, height: innerHeight * devicePixelRatio, view: tiles, x: deck.x + x, y: deck.y + y });
       paint.resize(show.camera.width, show.camera.height);

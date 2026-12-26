@@ -27,7 +27,7 @@ part('게임에서 보이는 크기', '왼쪽이 레일건 2, 오른쪽이 레�
 for (const [hour, charge] of [[day, 0], [night, 0.5]]) for (const old of [true, false]) b += fig(await shot(side, { hour, charge, lean: 22, turned: old ? -1.25 : 1.25 }, [3.9, old ? 0.6 : 6.4, -0.7]), `레일건 ${old ? 2 : 3}, ${sky(hour)}, ${charge ? '절반 충전' : '쉼'}`, 984);
 part('옆에서', '게임에서는 이렇게 보이지 않습니다. 모양을 확인하는 그림입니다.', b); b = '';
 for (const turned of [0, 0.785]) for (const hour of [day, night]) b += fig(await shot(row, { hour, turned }, [6.7, 9.6, 0.15]), `${sky(hour)}, ${turned ? '45도 돌린 모습' : '쉬는 모습'}`, W);
-part('다른 큰 포들과 나란히', '모두 같은 축척. 왼쪽부터 레일건 2, 레일건 3, 기관포, 다연장 로켓, 테르밋포, 레일건 3 (탄이 보이는 시험판).', b); b = '';
+part('다른 큰 포들과 나란히', '모두 같은 축척. 왼쪽부터 레일건 2, 레일건 3, 기관포, 다연장 로켓(몸체 4), 테르밋포(몸체 3), 레일건 3 (탄이 보이는 시험판).', b); b = '';
 b += fig(await shot(rounds, { hour: day }, [3.6, 5, 0.9]), '지금 (칩 네 개)', 485);
 for (const [left, n] of [[6, '시험: 가득, 여섯 발'], [3, '시험: 절반, 세 발'], [0, '시험: 빔']]) b += fig(await shot(rounds, { hour: day, left }, [3.6, 17, 0.9]), n, 485);
 part('남은 탄이 보이는 시험판', '뒤쪽 탄창에 여섯 칸이 있고, 한 발 쏠 때마다 하나씩 사라집니다. 다 쓰면 가운데 탄도 없습니다.', b);
