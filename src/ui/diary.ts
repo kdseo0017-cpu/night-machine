@@ -10,6 +10,7 @@ import type { GameEvent } from '../sim/types';
 import { escape } from './bits';
 import { t, TEXTS } from './i18n';
 import { tapeHtml } from './rescueCall';
+import { joinedText } from './skills';
 
 /** [raids-screen 1.8.8] */
 const KEPT_HOURS = 24;
@@ -88,9 +89,13 @@ export function write(diary: Entry[], e: GameEvent, board: Board, now: number, s
     case 'rescue.opened':
       add(`say.${e.type.slice(7)}`);
       break;
-    case 'rescue.joined':
-      add('log.crew', { name });
+    case 'rescue.joined': {
+      const otter = board.b.otters.find((o) => o.id === e.otter);
+      if (!otter) break;
+      const { key, values } = joinedText(otter);
+      add(key, values);
       break;
+    }
     default:
       return;
   }

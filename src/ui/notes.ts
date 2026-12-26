@@ -18,6 +18,7 @@ import { t } from './i18n';
 import { allFound } from './research';
 import { callFacts, callSpot } from './rescueCall';
 import type { Session } from './session';
+import { joinedText } from './skills';
 import { spanText } from './timeWords';
 
 type Colour = 'red' | 'yellow' | 'green';
@@ -135,8 +136,11 @@ export class Notes {
     } else if (e.type === 'research.done' && !nextProject(board)) {
       const bench = board.b.objects.find((o) => objectDef(board.cfg, o).device?.researches);
       this.add({ id: `found.${e.project}`, colour: 'green', text: t('note.found', { project: t(`project.${e.project}`) }), tile: bench?.tile });
-    } else if (e.type === 'rescue.joined' && otter) this.add({ id: 'crew', colour: 'green', text: t('note.crew', { name }), otter: otter.id });
-    else if (e.type === 'module.joined') this.add({ id: 'module', colour: 'green', text: t('note.joined', { before: Math.floor(e.before), after: Math.floor(e.after) }), tile: middle(board) });
+    } else if (e.type === 'rescue.joined' && otter) {
+      const { key, values } = joinedText(otter);
+      const said = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, t(v)]));
+      this.add({ id: 'crew', colour: 'green', text: `${t(key, said)}\n${t('note.tape')}`, otter: otter.id });
+    } else if (e.type === 'module.joined') this.add({ id: 'module', colour: 'green', text: t('note.joined', { before: Math.floor(e.before), after: Math.floor(e.after) }), tile: middle(board) });
     else if (e.type === 'module.closed') this.add({ id: 'module', colour: 'green', text: t('note.closed'), tile: middle(board) });
   }
 
