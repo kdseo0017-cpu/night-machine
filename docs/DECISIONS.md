@@ -2696,7 +2696,7 @@ From three long exchanges with the director on fuel, power and logistics, with a
 - **Decided — a second electromagnetic weapon waits until there is a really good idea (director).**
 
 ### Looks
-- **Decided — the thermite gun is final with round 9 (director).**
+- **Decided — the thermite gun is final with round 9 (director).** *(Changed 2026-12-26: the staging stays; the body and what comes out at the launch are made anew. See addendum 53.)*
 - **Decided — the rocket launcher is still a little short of it (director);** the beam's direction is right, but where it lands it looks like cotton wool or steam: less haze, a sharper core (director, agreeing with an outside assistant).
 
 ## 2026-12-26 (addendum 52) — six weapons on one range, and the next round of railgun and autocannon
