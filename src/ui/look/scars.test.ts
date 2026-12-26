@@ -10,7 +10,7 @@ describe('the pool of fresh craters', () => {
     const fell: Blow[] = [];
     const land = {
       material: () => new THREE.ShaderMaterial(),
-      print: ({ geometry }: Scars['mesh']) => {
+      warm: () => {}, print: ({ geometry }: Scars['mesh']) => {
         for (let i = 0; i < geometry.instanceCount; i++) printed.push(geometry.getAttribute('iHow').getZ(i));
       },
     };

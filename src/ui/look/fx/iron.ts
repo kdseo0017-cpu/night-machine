@@ -608,6 +608,7 @@ export class Melts {
     this.update(STEP * 2);
     this.light();
     for (const f of this.fields) {
+      soil.land.warm(f.ground, f.prints);
       f.age = LASTS;
       f.ground.visible = f.veil.visible = false;
     }

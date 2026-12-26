@@ -218,6 +218,7 @@ export class Torn {
     // The first one is there from the start: its shader is built with all others.
     const first = this.make();
     this.prints = soil.land.material('tornPrint', VERT, FRAG, { ...first.mesh.material.uniforms });
+    soil.land.warm(first.mesh, this.prints);
     this.era = soil.era;
   }
 

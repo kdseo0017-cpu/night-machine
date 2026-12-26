@@ -224,6 +224,10 @@ export class Scars {
     scene.add(this.mesh);
     const uniforms = { ...soil.uniforms, ...sharedUniforms('uAmbient', 'uSunDir', 'uSunCol', 'uHull', 'uTime') };
     this.prints = [soil.land.material('scarsSoot', VERT, FRAG, uniforms, true), soil.land.material('scarsPrint', VERT, FRAG, uniforms)];
+    // With a mark that nobody sees.
+    this.fill([[0, 0, 1, 1, 0, 0, 0, 0]]);
+    for (const by of this.prints) soil.land.warm(this.mesh, by);
+    this.fill([]);
   }
 
   private list: Row[] = [];

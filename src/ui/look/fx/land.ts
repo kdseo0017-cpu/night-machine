@@ -152,8 +152,17 @@ export class Land implements Prints {
     this.clear();
     // Its shader is built now, not at the first blow.
     s.instanceCount = 1;
-    this.print(this.spots, { x: 0, y: 0, reach: 1 });
-    this.mesh.visible = false;
+    this.warm(this.spots, this.spots.material);
+  }
+
+  /** Builds the shader of a print now, not at the first blow. It must leave nothing. */
+  warm(mesh: THREE.Mesh, by: THREE.Material | THREE.Material[]): void {
+    const { material } = mesh;
+    const { visible } = this.mesh;
+    mesh.material = by;
+    this.print(mesh, { x: 0, y: 0, reach: 1 });
+    mesh.material = material;
+    this.mesh.visible = visible;
   }
 
   /** A material that prints with these shaders. `soot` = it never gets darker than the darkest of it. */
