@@ -12,6 +12,7 @@ import { smoothstep } from '../noise';
 import { moment, type At, type Bake, type Moment } from './baked';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from './lit';
 import { CLOUD_FRAME } from './post';
+import { whiteCloudFrag } from './whiteCloud';
 
 const A = (TILT * Math.PI) / 180;
 
@@ -60,8 +61,8 @@ const VERT = /* glsl */ `
   }`;
 
 /** How much of a monster's eyes the smoke lets through: whoever walks in it must still be seen. */
-const BLAST_EYES = '0.8';
-const FRAG = /* glsl */ `
+export const BLAST_EYES = '0.8';
+export const CLOUD_FRAG = /* glsl */ `
   precision highp sampler2DArray;
   uniform sampler2DArray tA; uniform sampler2DArray tB; uniform sampler2DArray tAux; uniform sampler2DArray tHeat;
   uniform vec4 uWinA; uniform vec4 uWinB; // window of each moment: centre, size, layer
@@ -155,15 +156,17 @@ export class Cloud {
 
   constructor(scene: THREE.Scene, order: number, private readonly bake: Bake, kind?: Cloud) {
     const own = <T>(value: T): { value: T } => ({ value });
+    // Only the white light is computed with a height and a slant of its own.
+    const white = bake.tall !== undefined;
     this.U = {
       ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull'),
       ...CLOUD_FRAME,
       tA: own(bake.stacks.a), tB: own(bake.stacks.b), tAux: own(bake.stacks.aux), tHeat: own(bake.stacks.heat),
       uAspect: own(bake.aspect), uWinA: own(new THREE.Vector4()), uWinB: own(new THREE.Vector4()), uMix: own(new THREE.Vector4()), uBox: own(new THREE.Vector4()),
       uOrigin: own(new THREE.Vector3()), uScale: own(new THREE.Vector2(1, 1)), uSoot: own(new THREE.Vector3(0.06, 0.056, 0.053)), uPale: own(new THREE.Vector3(0.29, 0.25, 0.2)),
-      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1),
+      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uTall: own(bake.tall ?? 16), uAge: own(0), uWhite: own(0), uSplit: own(0), uBreath: own(0), uSelf: own(0), uFoot: own(0), uRoom: own(1e3),
     };
-    const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: white ? whiteCloudFrag() : CLOUD_FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(kind?.mesh.geometry ?? new THREE.PlaneGeometry(1, 1), material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;
@@ -174,30 +177,62 @@ export class Cloud {
   hide(): void {
     this.mesh.visible = false;
   }
+  /** 0-1: how far what surrounds the white light is driven outward just now. */
+  set breath(k: number) {
+    this.U.uBreath.value = k;
+  }
+
+  /** Tiles up the picture that a low white cloud may climb: a base that lies there stays free. */
+  set room(tiles: number) {
+    this.U.uRoom.value = tiles / this.U.uScale.value.x;
+  }
 
   /** The blast as it is `age` seconds after it began. `own` = place of its lamp in the shared lights; `seed` turns and sizes it. */
   show(x: number, y: number, z: number, outside: boolean, age: number, seed: number, own: number, calm: boolean): boolean {
     const { U } = this;
-    const { frames } = this.bake;
     const s = elapsed(age);
     const fade = 1 - smoothstep(BLAST.thin, BLAST.thin + BLAST.over, age);
     this.mesh.visible = fade > 0.003;
     if (!this.mesh.visible) return false;
     const t = s + BLAST.ignite;
+    const fire = BLAST.fire * burning(age) * (calm ? BLAST.calm.fire * smoothstep(0, 0.5, s) : 1) * evenness(this.bake, t);
+    U.uToe.value = BLAST.toe[0] + (BLAST.toe[1] - BLAST.toe[0]) * smoothstep(0.9, 2.6, s);
+    U.uInner.value = BLAST.inner * smoothstep(0.7, 1.9, s);
+    this.put(x, y, z, outside, t, BLAST.scale * (0.92 + 0.2 * seed), seed > 0.5, fire, calm ? BLAST.calm.shift : 0, fade, own);
+    return true;
+  }
+
+  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. `foot` = 0: a column climbs out of it; else only its foot burns, so many times as broad. */
+  play(x: number, y: number, z: number, t: number, scale: number, fire: number, inner: number, split: number, self: number, fade: number, foot = 0): void {
+    this.mesh.visible = fade > 0.003;
+    if (!this.mesh.visible) return;
+    this.U.uFoot.value = foot;
+    this.U.uToe.value = 9;
+    this.U.uSplit.value = split;
+    this.U.uSelf.value = Math.max(self, 1e-4); // above 0: no searchlight is drawn in it
+    this.U.uInner.value = inner;
+    this.U.uWhite.value = 1;
+    this.U.uAge.value = t;
+    this.U.uSoot.value.set(0.34, 0.34, 0.335);
+    this.U.uPale.value.set(0.42, 0.415, 0.405);
+    this.put(x, y, z, true, t, scale, false, fire, 0, fade, -1);
+  }
+
+  private put(x: number, y: number, z: number, outside: boolean, t: number, scale: number, mirrored: boolean, fire: number, shift: number, fade: number, own: number): void {
+    const { U } = this;
+    const { frames } = this.bake;
     const M = moment(this.at, frames, t);
     const a = frames[M.a] as Moment;
     const b = frames[M.b] as Moment;
     U.uOrigin.value.set(x, y, z);
     U.uOutside.value = outside ? 1 : 0;
-    U.uScale.value.set(BLAST.scale * (0.92 + 0.2 * seed), seed > 0.5 ? -1 : 1);
+    U.uScale.value.set(scale, mirrored ? -1 : 1);
     U.uWinA.value.set(a.cx, a.cv, a.size, M.a);
     U.uWinB.value.set(b.cx, b.cv, b.size, M.b);
-    U.uMix.value.set(M.f, M.dt, BLAST.fire * burning(age) * (calm ? BLAST.calm.fire * smoothstep(0, 0.5, s) : 1) * evenness(this.bake, t), calm ? BLAST.calm.shift : 0);
+    U.uMix.value.set(M.f, M.dt, fire, shift);
     const over = Math.max(0, t - (frames[frames.length - 1] as Moment).t);
     U.uAfter.value = over > 0 ? 1.2 * (1 - Math.exp(-over / 1.2)) : 0;
     U.uFade.value = fade;
-    U.uToe.value = BLAST.toe[0] + (BLAST.toe[1] - BLAST.toe[0]) * smoothstep(0.9, 2.6, s);
-    U.uInner.value = BLAST.inner * smoothstep(0.7, 1.9, s);
     U.uOwn.value = own;
     // The rectangle holds both windows.
     const q = this.bake.aspect / 2;
@@ -206,7 +241,6 @@ export class Cloud {
     const y0 = Math.min(a.cv - a.size * q, b.cv - b.size * q);
     const y1 = Math.max(a.cv + a.size * q, b.cv + b.size * q);
     U.uBox.value.set(x0, y0, x1 - x0, y1 - y0);
-    return true;
   }
 
   dispose(): void {
@@ -258,4 +292,10 @@ function peakOf(bake: Bake): number {
   let p = peaks.get(bake);
   if (p === undefined) peaks.set(bake, (p = Math.max(...bake.frames.map(sides))));
   return p;
+}
+
+/** 0-1: how strongly the fire of any bake shines at its second `t`, as it was computed. */
+export function shine(bake: Bake, t: number): number {
+  const M = moment(_at, bake.frames, t);
+  return (sides(bake.frames[M.a] as Moment) * (1 - M.f) + sides(bake.frames[M.b] as Moment) * M.f) / Math.max(1e-6, peakOf(bake));
 }

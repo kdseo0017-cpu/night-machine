@@ -94,6 +94,8 @@ export class Flames {
   private standing: Standing | null = null;
   private readonly burning = new Map<number, Burning>();
   /** Those that burn out while a new one leaves the same nozzle. */
+  /** Who never stands in these flames, by id (fx.ts, `Stage`). */
+  readonly spared = new Set<number>();
   private dying: Burning[] = [];
   private left: Left[] = [];
   private seeds = 1;
@@ -289,7 +291,7 @@ export class Flames {
         // On a shell the fire only licks: its glow is what one reads.
         const { size, bright } = lookOf(def).shell ? ALIGHT.shell : { size: 1, bright: 1 };
         const k = smoothstep(ALIGHT.from, ALIGHT.full, heat);
-        if (k <= 0.02) return;
+        if (k <= 0.02 || this.spared.has(id)) return;
         const seed = hash2(id, 8, 7);
         standing.put(x, up, y + ALIGHT.front * size, ALIGHT.size * size * (0.75 + 0.35 * k), this.now * PACE.fire * (1 + PACE.spread * seed) + seed * 9, seed > 0.5, bright * (0.35 + 0.65 * k), ALIGHT.smoke * k, out);
       };

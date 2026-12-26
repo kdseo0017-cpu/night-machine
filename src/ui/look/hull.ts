@@ -73,6 +73,11 @@ export function rectsOf({ parts, size }: Hull, most: number): Rect[] {
       if (h === 0 && w > 0) all.push({ x, y: y - size, w, h: 2 * size });
     }
   });
+  // Rows and columns of a large base grow together, until nothing new comes of it.
+  for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) {
+    const a = all[i] as Rect, c = all[j] as Rect, x = Math.min(a.x, c.x), y = Math.min(a.y, c.y), w = Math.max(a.x + a.w, c.x + c.w) - x, h = Math.max(a.y + a.h, c.y + c.h) - y;
+    if (((a.x === c.x && a.w === c.w && h <= a.h + c.h) || (a.y === c.y && a.h === c.h && w <= a.w + c.w)) && !all.some((r) => r.x === x && r.y === y && r.w === w && r.h === h)) all.push({ x, y, w, h });
+  }
   const holds = (a: Rect, c: Rect): boolean => a.x <= c.x && a.y <= c.y && a.x + a.w >= c.x + c.w && a.y + a.h >= c.y + c.h;
   return all.filter((c, i) => !all.some((a, j) => i !== j && holds(a, c) && (j > i || !holds(c, a)))).slice(0, most);
 }

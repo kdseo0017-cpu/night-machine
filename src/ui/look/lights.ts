@@ -14,12 +14,15 @@
 import * as THREE from 'three';
 import type { Quality } from '../painter';
 import { LEAN_FLASH } from './gl/lean';
-import { MAX_CONE, MAX_FLASH, shared, ZONES } from './gl/lit';
+import { MAX_CONE, MAX_FLASH, MAX_LINE, shared, ZONES } from './gl/lit';
 import { scheme } from './scheme';
+import { SHARING, Sharing, type Budget } from './sharing';
 import { HEART, LAMPS, ROOM, SUN_DIR, type LampDef, type Tier } from './tiers';
 
 const SHADOW_SPOTS = 2;
 const CANDIDATES = 48;
+/** The game, and the weapons on trial. */
+const ASKERS = 8;
 const BURST = { angle: 1.44, penumbra: 0.1, decay: 1.25 };
 const _c = new THREE.Color();
 const _v = new THREE.Vector3();
@@ -45,11 +48,19 @@ export class LightRig {
   private readonly sun = new THREE.DirectionalLight(0xffffff, 1);
   private readonly spots: THREE.SpotLight[] = [];
   private readonly burst = new THREE.SpotLight(0xffffff, 0);
-  private readonly cand = Array.from({ length: CANDIDATES }, () => ({ x: 0, y: 0, z: 0, reach: 0, r: 0, g: 0, b: 0, score: 0, tag: 0 }));
+  private readonly cand = Array.from({ length: CANDIDATES }, () => ({ x: 0, y: 0, z: 0, reach: 0, r: 0, g: 0, b: 0, score: 0, tag: 0, owner: 0 }));
   private candN = 0;
   private glowN = 0;
   private picking = false;
-  private readonly ask = { x: 0, y: 0, z: 0, reach: 1, color: new THREE.Color(), k: 0 };
+  /** The strongest blast of each who asks for one; `ask` is the one that gets the lamp. */
+  private readonly asks = Array.from({ length: ASKERS }, () => ({ x: 0, y: 0, z: 0, reach: 1, color: new THREE.Color(), k: 0, angle: BURST.angle as number }));
+  private ask = this.asks[0] as LightRig['asks'][number];
+  private keeper = 0;
+  /** Who asks from now on: 0 = the game, 1 and up = the weapons on trial (sharing.ts). */
+  owner = 0;
+  readonly sharing = new Sharing();
+  private readonly lines = Array.from({ length: 4 * MAX_LINE }, () => ({ a: new THREE.Vector4(), b: new THREE.Vector3(), c: new THREE.Vector3(), score: 0, i: 0 }));
+  private lineN = 0;
   private cones: Cone[] = [];
   /** The searchlights that had the shadows in the last frame keep them while they shine. */
   private shadowed: number[] = [];
@@ -125,11 +136,14 @@ export class LightRig {
   // ---- asking for light, between begin and apply
 
   begin(): void {
+    shared.uLineN.value = 0;
+    this.lineN = 0;
+    this.owner = 0;
     this.candN = 0;
     this.glowN = 0;
     this.picking = true;
     this.cones = [];
-    this.ask.k = 0;
+    for (const q of this.asks) q.k = 0;
   }
 
   /** A point of light on surfaces and particles. The strongest win a place; who gives a `tag` can ask for it (`place`). */
@@ -158,11 +172,23 @@ export class LightRig {
     c.b = color.b * k;
     c.score = score;
     c.tag = tag;
+    c.owner = this.owner;
+  }
+
+  /** A light as long as a line, without a shadow. The strongest win a place. */
+  line(ax: number, ay: number, az: number, bx: number, by: number, bz: number, reach: number, color: THREE.Color, k: number): void {
+    const l = this.lines[this.lineN];
+    if (k <= 0.001 || !l) return;
+    l.a.set(ax, ay, az, reach);
+    l.b.set(bx, by, bz);
+    l.c.set(color.r * k, color.g * k, color.b * k);
+    l.score = k * reach * (1 + Math.hypot(bx - ax, by - ay, bz - az));
+    l.i = this.lineN++;
   }
 
   /** An all-round light close to the ground that throws shadows. The strongest request of the frame gets the lamp. */
-  blast(x: number, y: number, z: number, reach: number, color: THREE.Color, k: number): void {
-    const q = this.ask;
+  blast(x: number, y: number, z: number, reach: number, color: THREE.Color, k: number, angle = BURST.angle): void {
+    const q = this.asks[Math.min(this.owner, ASKERS - 1)] as LightRig['ask'];
     if (k * reach <= q.k * q.reach) return;
     q.x = x;
     q.y = y;
@@ -170,6 +196,7 @@ export class LightRig {
     q.reach = reach;
     q.color.copy(color);
     q.k = k;
+    q.angle = angle;
   }
 
   /** A searchlight or a headlight. `key` tells it from the others. */
@@ -179,6 +206,36 @@ export class LightRig {
     const far = Math.hypot(tx - x, ty - y, tz - z);
     const reach = def.focus ? Math.min(def.range, Math.max(4, far * def.focus + 1.5)) : def.range;
     this.cones.push({ key, x, y, z, tx, ty, tz, reach, level, weight, def });
+  }
+
+  /** All have asked: those on trial share what there is (sharing.ts). */
+  share(dt: number, budget: Budget): void {
+    this.owner = 0;
+    const { asks } = this, power = (q: LightRig['ask']): number => q.k * q.reach;
+    let best = this.keeper;
+    asks.forEach((q, i) => {
+      if (power(q) > power(asks[best] as LightRig['ask']) * (best === this.keeper ? SHARING.takes : 1)) best = i;
+    });
+    asks.forEach((q, i) => {
+      if (i === best || q.k <= 0.01) return;
+      this.owner = i;
+      this.flash(q.x, q.y, q.z, q.reach, q.color, q.k * SHARING.without);
+    });
+    this.owner = 0;
+    this.keeper = best;
+    this.ask = asks[best] as LightRig['ask'];
+    this.sharing.settle(this.cand, this.candN, dt, budget);
+  }
+
+  private writeLines(): void {
+    const all = this.lines.slice(0, this.lineN);
+    if (all.length > MAX_LINE) all.sort((p, q) => q.score - p.score).splice(MAX_LINE);
+    all.sort((p, q) => p.i - q.i).forEach((l, i) => {
+      (shared.uLineA.value[i] as THREE.Vector4).copy(l.a);
+      (shared.uLineB.value[i] as THREE.Vector3).copy(l.b);
+      (shared.uLineCol.value[i] as THREE.Vector3).copy(l.c);
+    });
+    shared.uLineN.value = all.length;
   }
 
   // ---- writing it all down
@@ -242,6 +299,7 @@ export class LightRig {
     this.applyCones(Math.max(0, Math.min(0.1, time - this.then)));
     this.then = time;
     this.pick();
+    this.writeLines();
     const { burst, ask } = this;
     if (this.lean) {
       shared.uBurst.value.set(ask.x, ask.y, ask.z, ask.k > 0.01 ? ask.reach : 0);
@@ -254,6 +312,7 @@ export class LightRig {
       burst.position.set(ask.x, ask.y, ask.z);
       burst.target.position.set(ask.x, ask.y - 1, ask.z);
       burst.target.updateMatrixWorld();
+      burst.angle = ask.angle;
       burst.color.copy(ask.color);
       burst.distance = ask.reach;
     }

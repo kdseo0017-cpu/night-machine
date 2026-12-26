@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
 import { rng } from '../noise';
 import { uploadRange } from './batch';
-import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from './lit';
+import { HULL_PARS, LIGHT_PARS, LINE_PARS, MAX_CONE, MAX_FLASH, MAX_LINE, sharedUniforms, withLines } from './lit';
 
 export class Sprites {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
@@ -85,13 +85,16 @@ const READS = ['uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeAp
 export function puffMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'puffs',
-    uniforms: sharedUniforms(...READS, 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull', 'uEat', 'uEatBand', 'uEatCol'),
-    vertexShader: /* glsl */ `
+    uniforms: sharedUniforms(...READS, 'uLineN', 'uLineA', 'uLineB', 'uLineCol', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull', 'uEat', 'uEatBand', 'uEatCol'),
+    vertexShader: withLines(/* glsl */ `
       attribute vec4 iA; // centre, size
       attribute vec4 iB; // colour, opacity
       attribute vec4 iC; // turn, fire (1 = burning gas: it shines), seed, how much light shines through it (+2: it comes from outside)
       uniform vec3 uCamRight; uniform vec3 uCamUp; uniform vec3 uCamFwd; uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol;
       ${LIGHT_PARS}
+      // <lines>
+      ${LINE_PARS}
+      // </lines>
       varying vec2 vUv; varying vec4 vCol; varying vec3 vLight; varying vec3 vFx; varying vec2 vAt;
       void main() {
         vec2 q = position.xy;
@@ -115,9 +118,17 @@ export function puffMaterial(): THREE.ShaderMaterial {
           float att = nmConeSoft(wp, i, toL);
           L += uConeCol[i].rgb * att * (0.45 + 0.55 * max(dot(n, toL), 0.0)) * 0.3;
         }
+        // <lines>
+        for (int i = 0; i < ${MAX_LINE}; i++) {
+          if (i >= uLineN) break;
+          vec3 toL;
+          float att = nmLineAtt(iA.xyz, i, toL);
+          L += uLineCol[i] * att * (0.18 + 0.3 * max(dot(n, toL), 0.0) + 0.35 * through1);
+        }
+        // </lines>
         vLight = L; vUv = q; vCol = iB; vFx = vec3(iC.y, iC.z, outside); vAt = wp.xz;
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-      }`,
+      }`),
     fragmentShader: /* glsl */ `
       uniform float uEat; uniform vec2 uEatBand; uniform vec3 uEatCol;
       varying vec2 vUv; varying vec4 vCol; varying vec3 vLight; varying vec3 vFx; varying vec2 vAt;
@@ -139,8 +150,8 @@ export function puffMaterial(): THREE.ShaderMaterial {
   });
 }
 
-/** Shapes of a glow. */
-export const SHAPE = { disc: 0, streak: 1, flame: 2 } as const;
+/** Shapes of a glow. `molten` + a seed from 0 to 0.99: a hard, uneven lump of burning metal; the seed may run on, then it tumbles. */
+export const SHAPE = { disc: 0, streak: 1, flame: 2, molten: 3 } as const;
 
 export function glowMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -148,7 +159,7 @@ export function glowMaterial(): THREE.ShaderMaterial {
     uniforms: sharedUniforms('uCamRight', 'uCamUp', 'uCamFwd'),
     vertexShader: /* glsl */ `
       attribute vec4 iA; // centre, length (or size)
-      attribute vec4 iB; // colour, shape: 0 soft disc, 1 streak, 2 muzzle flame
+      attribute vec4 iB; // colour, shape: 0 soft disc, 1 streak, 2 muzzle flame, 3 to 4 molten lump
       attribute vec4 iC; // axis (streak, flame), width
       uniform vec3 uCamRight; uniform vec3 uCamUp; uniform vec3 uCamFwd;
       varying vec2 vUv; varying vec4 vCol;
@@ -169,7 +180,14 @@ export function glowMaterial(): THREE.ShaderMaterial {
         float s = vCol.a, k;
         if (s < 0.5) { float d = dot(vUv, vUv); k = exp(-d * 4.5) * (1.0 - smoothstep(0.7, 1.0, d)); }
         else if (s < 1.5) { float y = 1.0 - abs(vUv.y); k = y * y * y * smoothstep(-1.0, 0.2, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x)); }
-        else {
+        else if (s > 2.5) {
+          // never round: a jagged outline, an orange skin, and white-hot metal within that is torn too
+          float a = atan(vUv.y, vUv.x), r = length(vUv), q = (s - 3.0) * 6.2832;
+          float e = 0.6 + 0.15 * sin(a * 2.0 + q) + 0.1 * sin(a * 3.0 - q * 2.0 + 1.0) + 0.06 * sin(a * 7.0 + q * 3.0) - r;
+          float body = smoothstep(0.0, 0.07, e), core = smoothstep(0.1, 0.26, e + 0.12 * sin(vUv.x * 8.0 + q * 2.0) * cos(vUv.y * 7.0 - q));
+          gl_FragColor = vec4(vCol.rgb * body * mix(vec3(0.42, 0.13, 0.025), vec3(1.0), core), 1.0);
+          return;
+        } else {
           // muzzle flame: a drop of fire that runs out into a point, two stubs of side jets, a hot root; it reddens outward
           float x = vUv.x * 0.5 + 0.5, y = abs(vUv.y), w = 1.05 * sqrt(x) * (1.0 - x) + 0.01;
           float tongue = smoothstep(w, w * 0.25, y) * smoothstep(0.0, 0.05, x);
