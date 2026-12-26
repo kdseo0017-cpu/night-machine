@@ -8,6 +8,7 @@
  *   4 urgent bleeding (care.ts)
  *   5 urgent fuel               9 warning meal                  14 the table (./work.ts)
  *                                                         15 passing the time (./pastime.ts)
+ *                                                         (before 14: a crop to be harvested now)
  *                              10 an order by hand, then outer walls in a raid, and the damage once it is over
  *
  * Fuel and care choose one otter for each case; whoever is not chosen goes on down the list.
@@ -30,7 +31,7 @@ import { isStoker, letsOthers, passTime, restsEarly } from './pastime';
 import { awaitsFuel } from './travel';
 import { canGoOut, claimed, closingTiles, nearest, offLimits } from './ways';
 import { isHurt } from './wounds';
-import { findErrand, findFuelTrip, findAftermath, findWallWork, findWork, stow, takeTrip } from './work';
+import { findErrand, findFuelTrip, findAftermath, findHarvest, findWallWork, findWork, stow, takeTrip } from './work';
 
 /** Ordinary sleep is off and all work goes on. */
 export function keepsAwake(g: Battle): boolean {
@@ -206,6 +207,21 @@ function floorSpot(g: Battle, o: Otter): TileIndex {
   return nearest(g, o, tilesWhere(g, good));
 }
 
+/**
+ * A crop that the player wants harvested now goes before all other work of the table, also of one that is at it already
+ * [ops 2026-12-26, for testing]; needs, the fight and what a raid has damaged stay above it. Whoever digs outside fills its load first.
+ */
+const harvestNow = (g: Battle, o: Otter): boolean => {
+  const { crops } = g.b;
+  if (o.marks.growing === 'never' || o.dig || !mayWork(g, o) || !Object.values(crops).some((crop) => crop.now)) return false;
+  if (o.plot >= 0 && crops[String(o.plot)]?.now) return true;
+  const take = findHarvest(g, o);
+  if (!take) return false;
+  drop(g, o);
+  take();
+  return true;
+};
+
 const theTable = (g: Battle, o: Otter): boolean => {
   if (o.job >= 0 || o.device >= 0 || o.plot >= 0 || o.dig || o.haul) return true;
   if (o.carry && !stow(g, o) && laysDown(g, o)) return true;
@@ -298,6 +314,7 @@ const LINES: readonly Line[] = [
   { id: 'gearBack', waits: true, take: gearBack },
   { id: 'ordinaryMeal', waits: true, take: ordinaryMeal },
   { id: 'ordinarySleep', waits: true, take: ordinarySleep },
+  { id: 'harvestNow', waits: true, take: harvestNow },
   { id: 'theTable', waits: false, take: theTable },
   { id: 'earlySleep', waits: false, take: earlySleep },
 ];
