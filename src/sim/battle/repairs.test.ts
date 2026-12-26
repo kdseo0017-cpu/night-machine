@@ -4,7 +4,7 @@ import { battleConfig } from '../../config';
 import { lacking, materials, total } from './goods';
 import { rankOfJob } from './jobs';
 import { readBattle } from './battle';
-import { NO_RACKS, bench, give, putBuilding, stageRaid, type Bench } from './testHelpers';
+import { NO_RACKS, arm, bench, give, putBuilding, stageRaid, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
 
@@ -174,6 +174,7 @@ describe('repair by itself', () => {
     const t = bench(1, NO_RACKS);
     const corner = t.at(4, 0);
     t.world.state.map.mount[String(corner)] = { def: 'turret', wrecked: false, door: null };
+    arm(t);
     t.world.state.map.rev++;
     t.step();
     t.step({ type: 'rebuild.set', on: false }, { type: 'debug.wreck', tile: corner });

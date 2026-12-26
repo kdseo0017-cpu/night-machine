@@ -7,12 +7,12 @@ concreteWall        e266b9bd  e9c4f0f7  5a2fcf2f  73043993  35c0d31f
 door                6b838fa8  7211b9e8  1c3c007c  a7a057c3  d0d0f455
 boundDoor           3f86c7ef  fe7487a1  783910e6  125e3cf1  acd9e63e
 concreteDoor        9a82bcd3  e6d1cf54  2423465c  5fb6f3f9  b158c033
-turret              710136f8  5d0ab8b1  bae6fb91  9c02242e  fa0f4a9b
+turret              6a4d3f6c  ff4189cf  affbb0ae  9c02242e  fa0f4a9b
 mortar              416c04e9  9c14550d  b5475355  c3134c21  507a8e4f
 flame               6ba8a546  2e6f22fd  7976fdaa  15b92325  7abd5234
-turret as a piece   6bf27c84  70212d79  61f65336  8e36c201  bb0c11af
-mortar as a piece   6bf27c84  70212d79  af9b7a4f  8e36c201  bb0c11af
-flame as a piece    6bf27c84  70212d79  9cc76ca3  8e36c201  bb0c11af
+turret as a piece   79d32f54  8db0aad6  bba72ce2  803685ba  e4bcf0ea
+mortar as a piece   79d32f54  8db0aad6  b048257e  803685ba  e4bcf0ea
+flame as a piece    79d32f54  8db0aad6  f9070e5d  803685ba  e4bcf0ea
 materialRack        e2d448f7  92308fe3  9ba6d8fe  2b6b0e83  3f0909e4
 freezerRack         e93a3bda  65d30f39  354ab243  85c2d9ad  c420e788
 gearRack            c4b1603a  74c12c69  07442814  0380e48f  59b94500

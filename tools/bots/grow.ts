@@ -4,6 +4,8 @@
  * researched, orders the upgrade at once, joins a third and a fourth module, as near to a square as it can, and hangs a
  * rig on every module once the components of the upgrade are secured. `grower` also walls its research bench into a
  * room of its own; `growerNoRoom` is the same without the walls (with the same furniture in the same places).
+ * `cannoneer` is `grower` that finds out about the autocannon right after tier 2 and puts one on a corner of the core; the
+ * turret that stands there goes somewhere else.
  */
 import type { World } from '../../src/core';
 import type { GameConfig } from '../../src/config';
@@ -21,6 +23,12 @@ import type { GameCommand } from '../../src/sim/types';
 
 export interface Grows {
   room: boolean;
+  /** The large gun that it wants, a building that takes a block of walls. */
+  gun?: string;
+  /** Only from this day on, with nothing moved for it from the start, and no more modules or rigs than it has. */
+  from?: number;
+  /** A second bench, and whoever knows most of research beside the smith at it. */
+  second?: boolean;
 }
 
 type Entry = readonly [def: string, x: number, y: number, turned?: boolean, flipped?: boolean];
@@ -32,6 +40,8 @@ export const ROOM: readonly (readonly ['door' | 'wall', number, number])[] = [
   ['wall', 5, 6],
   ['wall', 5, 7],
 ];
+/** Corners for a large gun, by the place of the core's corner tile and the way to its inside (deck coordinates): the first of them that can be had. */
+const CORNERS = [[8, 0, -1, 1], [0, 0, 1, 1], [8, 8, -1, -1], [0, 8, 1, -1]] as const;
 /** Stone to have over what the room takes, before it orders it. */
 const SPARE_STONE = 40;
 /** As the sensible bot: no module in the last days before the dark. */
@@ -64,13 +74,44 @@ export function reserved(world: World, grows: Grows | undefined): number[] {
   return b && grows?.room ? ROOM.map(([, x, y]) => (b.deck.y + y) * world.state.map.width + b.deck.x + x) : [];
 }
 
+/** Does it stand, or is it planned? */
+export const hasGun = (world: World, gun: string): boolean => Object.values(world.state.map.mount).some((m) => m.def === gun) || (world.state.battle?.jobs ?? []).some((j) => j.def === gun);
+
+/** The next orders for a large gun on a corner: what stands in the way goes, then come the walls that its block lacks, then the gun. */
+export function largeGun(world: World, config: GameConfig, gun: string): GameCommand[] {
+  const g = boardOf(world, config);
+  const { w = 1, h = 1 } = config.buildings[gun] ?? {};
+  if (!g) return [];
+  const { map } = world.state;
+  for (const [cx, cy, dx, dy] of CORNERS) {
+    const [left, top] = [g.b.deck.x + cx + Math.min(0, dx * (w - 1)), g.b.deck.y + cy + Math.min(0, dy * (h - 1))];
+    const block = Array.from({ length: w * h }, (_, i) => (top + Math.floor(i / w)) * map.width + left + (i % w));
+    const corner = (g.b.deck.y + cy) * map.width + g.b.deck.x + cx;
+    // A module that was joined there has taken the view.
+    if (g.d.outer[corner] !== 1 || block.some((t) => map.base[String(t)]?.door)) continue;
+    const bare = block.filter((t) => !map.base[String(t)] && !g.b.jobs.some((j) => j.tile === t && j.def === 'wall'));
+    const ways = bare.map((tile) => makeWay(g, 'wall', tile));
+    if (ways.includes(null)) continue;
+    // What is to be taken down first.
+    if (block.some((t) => g.b.jobs.some((j) => j.kind === 'demolish' && j.tile === t))) return [];
+    const small = block.filter((t) => map.mount[String(t)]);
+    if (small.length > 0) return small.map((tile) => ({ type: 'demolish.order', tile }));
+    const first = block[0] as number;
+    if (buildProblem(g, gun, first, false) === null) return [{ type: 'build.place', def: gun, tile: first, turned: false }];
+    if (bare.length > 0) return bare.flatMap((tile, i): GameCommand[] => [...(ways[i] ?? []), { type: 'build.place', def: 'wall', tile, turned: false }]);
+  }
+  return [];
+}
+
 /**
  * Nothing while a plan waits for a turret that is not made yet: tier 2 keeps the smith for days, and the turrets of the
  * second raid would not be there.
  */
-export function growFinds(b: BattleState): readonly string[] {
+export function growFinds(b: BattleState, { gun, from }: Grows): readonly string[] {
+  // Whoever turns to it later ends what is begun first.
+  if (from !== undefined) return ['mortar', 'generator2', ...(gun ? [gun] : []), 'refinery'];
   if (total(b, 'turret') === 0 && b.jobs.some((j) => (j.cost.turret ?? 0) > (j.got.turret ?? 0))) return [];
-  return b.tier >= 2 ? ['refinery', 'generator2', 'mortar'] : ['refinery', 'generator2'];
+  return b.tier >= 2 ? ['refinery', 'generator2', ...(gun ? [gun] : []), 'mortar'] : ['refinery', 'generator2'];
 }
 
 export function boardOf(world: World, config: GameConfig): Board | null {
@@ -95,6 +136,7 @@ export function grow(world: World, config: GameConfig, grows: Grows, spare: (ite
   const { battle } = config;
   const upgrade = b.jobs.find((j) => j.kind === 'upgrade');
   if (b.tier < 2 && !upgrade && b.research.done.includes(battle.growth.tiers[1]?.needs ?? '')) return { command: { type: 'generator.upgrade' } };
+  if (grows.from !== undefined) return { hold: b.tier < 2 || (grows.gun !== undefined && !hasGun(world, grows.gun)) };
   if (b.travel.phase !== 'anchored' || b.travel.leaving) return {};
   const { width, base } = world.state.map;
   const rigs = b.objects.filter((o) => battle.objects[o.def]?.onHull);

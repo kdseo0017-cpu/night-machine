@@ -9,6 +9,7 @@ import type { TileIndex } from '../map/types';
 import { STRAIGHT_STEP, DIAGONAL_STEP } from '../pathfinding/types';
 import { at, halt, monsterDef, paceOf, record, ticks, type Battle } from './battle';
 import { openHoles } from './breach';
+import { isCalled } from './care';
 import { forgetOrders, NOBODY } from './byHand';
 import { calendarTick, dayTicks, skyAt } from './calendar';
 import { addedModules, hullField } from './derive';
@@ -16,11 +17,12 @@ import { covers, costAt } from './field';
 import { makeMonster, removeMonster } from './monsters';
 import { orderRepairs } from './jobs';
 import { remember, shareMood, wake } from './needs';
+import { loadsTurret } from './loading';
 import { interrupt, outfitFor } from './otters';
 import { isOutside } from './outside';
 import { tierOf } from './tier';
 import { orderProblem, setGoal, setTravel, steer } from './travel';
-import type { BattleState, Monster, RaidRecord, RaidState } from './types';
+import type { BattleState, Monster, Otter, RaidRecord, RaidState } from './types';
 
 const OK: CommandResult = { ok: true };
 const no = (reason: string): CommandResult => ({ ok: false, reason });
@@ -225,7 +227,7 @@ export function attack(g: Battle, { dirX, dirY, rescue }: Pick<RaidState, 'dirX'
   }
   // Everybody gets up but those on rest cure, who would lie down again at once. Work goes on until the lever goes down.
   for (const o of b.otters) if (!o.down && o.asleep && (o.activity !== 'cure' || b.leverDown)) wake(g, o, true);
-  if (b.leverDown) for (const o of b.otters) if (!o.down) interrupt(g, o);
+  if (b.leverDown) for (const o of b.otters) if (!o.down) callAway(g, o);
   // Whoever is outside runs in at once.
   for (const o of b.otters) if (isOutside(g, o)) o.lookAt = g.tick;
   ctx.emit({ type: 'raid.alarm', raid: index, dirX, dirY });
@@ -241,6 +243,12 @@ function releasePosts(g: Battle): void {
   for (const o of g.b.otters) if (o.order === at(g, o)) o.order = -1;
 }
 
+/** An alarm, the lever, or the end of a raid. Whoever brings a turret its rounds sees that through, but another order waits for nobody who is called to fight. */
+function callAway(g: Battle, o: Otter): void {
+  if (!loadsTurret(o)) interrupt(g, o);
+  else if (isCalled(g, o) && o.errand?.at !== 'mount') o.errand = null;
+}
+
 /** Pulls the lever. Down only while a raid is on, up at any time (docs/DECISIONS.md, "Lever"). Whether the machine drives makes no difference. */
 export function setLever(g: Battle, down: boolean): CommandResult {
   const { b } = g;
@@ -252,7 +260,7 @@ export function setLever(g: Battle, down: boolean): CommandResult {
   if (!down) releasePosts(g);
   for (const o of b.otters) {
     if (!down && !o.armed) o.sentAt = NOBODY;
-    if (!o.down && (down || !o.asleep)) interrupt(g, o);
+    if (!o.down && (down || !o.asleep)) callAway(g, o);
   }
   g.ctx.emit({ type: 'lever.changed', down });
   // What the fight broke is planned with the order, while the game is paused too.
@@ -327,7 +335,7 @@ export function endRaid(g: Battle, killed: boolean): void {
   for (const o of b.otters) {
     if (o.armed) {
       o.armed = false;
-      if (!b.leverDown && !o.down) interrupt(g, o);
+      if (!b.leverDown && !o.down) callAway(g, o);
     }
   }
   shareMood(g, cfg.day.mood.memories.victory?.mood ?? 0);

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소리 확인 2</title>
+<style>
+html { background: #0a0d11; }
+body { margin: 0 auto; max-width: 760px; padding: 24px 16px 40px; box-sizing: border-box; color: #e8edf0; font: 16px/1.5 Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; word-break: keep-all; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 17px; margin: 24px 0 8px; }
+p { margin: 0 0 8px; color: #98a5ae; }
+button { font: inherit; color: inherit; background: #1b2229; border: 1px solid #323c45; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+button:hover { background: #28323b; }
+button:focus-visible { outline: 2px solid #ff9a2e; outline-offset: 2px; }
+button.on { border-color: #ff9a2e; color: #ffd9a8; background: #3a2c1b; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border: 1px solid #323c45; border-radius: 6px; padding: 10px 12px; margin: 0 0 8px; }
+.row .play { min-width: 210px; text-align: left; }
+.row.now { border-color: #ff9a2e; }
+.gap { flex: 1; }
+#said { white-space: pre-line; color: #c4ced5; font-size: 14px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1>소리 확인 2 · <!--__STAMP__--></h1>
+<p>A는 지금 게임의 소리, B는 작은 스피커에 맞춘 소리, C는 B보다 두 배 바꾼 소리입니다. 하나씩 눌러 듣고, 들렸는지 골라 주세요. 컴퓨터의 음량은 평소대로 두세요. C는 클 수 있습니다.</p>
+<div id="list"></div>
+<button id="copy">결과 글자로 복사</button>
+<div id="said"></div>
+<script>
+const CLIPS = /*__CLIPS__*/;
+const ANSWERS = ['들림', '희미함', '안 들림'];
+const NAMES = { A: '지금', B: '바꾼 것', C: '두 배 바꾼 것' };
+const list = document.getElementById('list');
+const said = {};
+let playing = null;
+function stop() {
+  if (!playing) return;
+  playing.audio.pause();
+  playing.row.classList.remove('now');
+  playing.button.textContent = playing.label;
+  playing = null;
+}
+for (const { name, takes } of CLIPS) {
+  const h = document.createElement('h2');
+  h.textContent = name;
+  list.append(h);
+  for (const [which, file] of Object.entries(takes)) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const label = `▶ ${which} · ${NAMES[which]}`;
+    const button = document.createElement('button');
+    button.className = 'play';
+    button.textContent = label;
+    const audio = new Audio(file);
+    const key = `${name} ${which}`;
+    said[key] = '대답 없음';
+    button.addEventListener('click', () => {
+      const same = playing?.audio === audio;
+      stop();
+      if (same) return;
+      playing = { audio, row, button, label };
+      row.classList.add('now');
+      button.textContent = `■ ${which} · 멈추기`;
+      audio.currentTime = 0;
+      audio.play().catch((e) => { said[key] = `오류: ${e.message}`; tell(); stop(); });
+    });
+    audio.addEventListener('ended', stop);
+    const gap = document.createElement('span');
+    gap.className = 'gap';
+    row.append(button, gap);
+    for (const a of ANSWERS) {
+      const b = document.createElement('button');
+      b.textContent = a;
+      b.className = 'answer';
+      b.addEventListener('click', () => {
+        said[key] = a;
+        for (const x of row.querySelectorAll('.answer')) x.classList.toggle('on', x === b);
+        tell();
+      });
+      row.append(b);
+    }
+    list.append(row);
+  }
+}
+const text = () => CLIPS.map(({ name, takes }) => `${name}: ${Object.keys(takes).map((w) => `${w} ${said[`${name} ${w}`]}`).join(', ')}`).join('\n');
+function tell() { document.getElementById('said').textContent = text(); }
+document.getElementById('copy').addEventListener('click', () => {
+  tell();
+  navigator.clipboard.writeText(`소리 확인 2\n${text()}`).then(() => { document.getElementById('copy').textContent = '복사했습니다'; }, () => { document.getElementById('copy').textContent = '복사가 막혀 있습니다. 화면을 사진으로 찍어 주세요.'; });
+});
+</script>
+</body>
+</html>

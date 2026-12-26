@@ -21,6 +21,7 @@ function bare(): { painter: { paced(seconds: number, script: number): void; rend
     uploads: { look() {}, teach() {} },
     frame: { calls: 0, triangles: 0 },
     prepare() {},
+    outline() {},
     still: new Still(),
     scene: new THREE.Scene(),
     camera: new THREE.OrthographicCamera(),
@@ -34,7 +35,7 @@ describe('a picture that changes its size on a slow computer', () => {
   it('takes the new size right before the next picture, never after one: that would show an empty canvas', () => {
     const { painter, done } = bare();
     for (let i = 0; i < 3; i++) {
-      painter.render(null, {}, 1 / 60, 0);
+      painter.render({ sun: { r: 1 } }, {}, 1 / 60, 0);
       painter.paced(1 / 20, 0.004);
       expect(done.at(-1)).toBe('picture');
     }

@@ -19,6 +19,7 @@ import { eat } from './food';
 import { addTo, available, change, freshAt, goodsAt, kindsIn, lay, leaveMeal, putDown, room, takeFrom } from './goods';
 import { fireOtterGun } from './guns';
 import { leaveWork, workable, workOn } from './jobs';
+import { loadsTurret } from './loading';
 import { decide, mayWork } from './mind';
 import { wake, weakness, workSpeed } from './needs';
 import { digOn, homeSpot, isOutside, wayBack } from './outside';
@@ -191,7 +192,7 @@ export function interrupt(g: Battle, o: Otter): void {
   if (o.asleep) wake(g, o, true);
   o.bed = -1;
   o.lookAt = g.tick;
-  if (called) putDownLoad(g, o);
+  if (called || o.outfit === 'gear') putDownLoad(g, o);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -246,8 +247,9 @@ function runOtter(g: Battle, o: Otter): void {
   if (o.asleep || tendsItself(g, o)) return halt(o);
   if (o.swapping > 0) return o.stopping > 0 ? halt(o) : swap(g, o);
   if (o.care) return runCare(g, o);
-  if (isCalled(g, o)) return fight(g, o, busy || o.stopping > 0);
-  if (o.order >= 0) {
+  const loads = loadsTurret(o);
+  if (isCalled(g, o) && !loads) return fight(g, o, busy || o.stopping > 0);
+  if (o.order >= 0 && !loads) {
     if (reach(g, o, o.order, 'ordered') || o.cost === 0) o.order = -1;
     return;
   }
@@ -384,8 +386,19 @@ function doHaul(g: Battle, o: Otter, h: Haul): void {
   }
   if (!o.carry) return letGo(g, o);
   const { fresh } = o.carry;
+  // A turret takes some seconds; it fires on with what it has.
+  if (h.to.at === 'mount') {
+    h.loading ??= ticks(g.config, g.cfg.ammo.loadSeconds);
+    if (h.loading > 0) {
+      h.loading--;
+      return;
+    }
+  }
   const amount = Math.min(o.carry.amount, h.amount, room(g, h.to, h.item, h));
-  if (amount < 1) return letGo(g, o);
+  if (amount < 1) {
+    if (o.outfit === 'gear') putDownLoad(g, o);
+    return letGo(g, o);
+  }
   if (h.to.at === 'tile') lay(g, h.to.id, h.item, amount, fresh);
   else {
     const object = h.to.at === 'object' ? g.d.objects.get(h.to.id) : undefined;
@@ -394,6 +407,12 @@ function doHaul(g: Battle, o: Otter, h: Haul): void {
   }
   o.carry = o.carry.amount > amount ? { ...o.carry, amount: o.carry.amount - amount } : null;
   g.ctx.emit({ type: 'goods.moved', otter: o.id, item: h.item, amount, put: true, tile: h.to.at === 'tile' ? h.to.id : -1 });
+  if (h.to.at === 'mount') {
+    g.ctx.emit({ type: 'turret.loaded', tile: h.to.id, otter: o.id, item: h.item, amount });
+    if (o.errand?.at === 'mount' && o.errand.id === h.to.id) o.errand = null;
+    // Nobody hauls in combat gear: what is left over stays here.
+    if (o.outfit === 'gear') putDownLoad(g, o);
+  }
   if (o.device < 0) return letGo(g, o);
   // The worker has brought what its device needs; anything too much goes back.
   putDownLoad(g, o);

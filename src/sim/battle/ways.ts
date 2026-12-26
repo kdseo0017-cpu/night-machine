@@ -6,6 +6,7 @@ import { at, halt, stride, type Battle, type Board } from './battle';
 import { hourTicks, calendarTick, skyAt } from './calendar';
 import { FOUR, eachDeckTile, footprint, frontOf, isInside, objectDef, type Box } from './derive';
 import { stepOffsets } from './field';
+import { mountTiles } from './mounts';
 import { flood, jobCloses, jobTiles, otterFloor, siteTiles } from './placement';
 import { isHung } from './rig';
 import type { Otter, Place } from './types';
@@ -292,7 +293,7 @@ function onWalls(g: Board, tile: TileIndex): boolean {
  * Where to stand to reach any of `tiles`: on one of them or next to it, or one tile farther when furniture or other
  * plans take all of those. Nobody takes goods through a wall, or works on the machine from outside.
  */
-export function approach(g: Board, reach: Reach, tiles: readonly TileIndex[], stand: (t: TileIndex) => boolean): Spot | null {
+export function approach(g: Board, reach: Reach, tiles: readonly TileIndex[], stand: (t: TileIndex) => boolean, farther = true): Spot | null {
   const { width } = g.d;
   for (let ring = 1; ring <= g.cfg.work.reachTiles; ring++) {
     let best: Spot | null = null;
@@ -311,7 +312,20 @@ export function approach(g: Board, reach: Reach, tiles: readonly TileIndex[], st
     }
     if (best) return best;
   }
-  return null;
+  // Beside the block of a large gun the arms reach over it: a wall behind it has no other side to be worked from.
+  if (!farther) return null;
+  const over = tiles.flatMap((t) => (onWalls(g, t) && !offDeck(g, t) ? blocksBeside(g, t) : []));
+  return over.length > 0 ? approach(g, reach, over, stand, false) : null;
+}
+
+/** The tiles of the large guns, or of their wrecks, whose blocks touch this tile, at a corner too. */
+function blocksBeside(g: Board, tile: TileIndex): TileIndex[] {
+  const { width } = g.d;
+  const near = (t: TileIndex): boolean => Math.abs((t % width) - (tile % width)) <= 1 && Math.abs(Math.floor(t / width) - Math.floor(tile / width)) <= 1;
+  return Object.entries(g.map.mount).flatMap(([key, m]) => {
+    const block = mountTiles(g, m.def, Number(key));
+    return block.length > 1 && block.some(near) ? block : [];
+  });
 }
 
 /** Tiles a place takes up. */
@@ -321,6 +335,7 @@ export function placeTiles(g: Board, place: Place): TileIndex[] {
     const j = g.b.jobs.find((x) => x.id === place.id);
     return j ? siteTiles(g, j) : [];
   }
+  if (place.at === 'mount') return mountTiles(g, g.map.mount[String(place.id)]?.def ?? '', place.id);
   const o = g.d.objects.get(place.id);
   if (!o) return [];
   // What hangs on the hull is reached at its wall.
@@ -340,7 +355,13 @@ export function spotFor(g: Board, o: Otter, place: Place): TileIndex {
     const seat = closest(reach, seatsOf(g, place.id), (t) => mayStay(g, t) && !shut.has(t) && !others.has(t));
     if (seat) return seat.tile;
   }
-  return approach(g, reach, tiles, () => true)?.tile ?? -1;
+  // A turret is loaded from inside, from the floor beside its wall [ops 2026-12-26, for testing].
+  return approach(g, reach, tiles, place.at === 'mount' ? (t) => mayLoad(g, t) : () => true)?.tile ?? -1;
+}
+
+/** Floor on which an otter stands to load a turret. */
+export function mayLoad(g: Board, t: TileIndex): boolean {
+  return g.d.inside[t] === 1 && mayStay(g, t);
 }
 
 /** Floor to stand and work on: no door, and open to otters that walk by themselves. */

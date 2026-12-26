@@ -53,11 +53,11 @@ import { moduleCap } from '../../src/sim/battle/tier';
 import type { Board } from '../../src/sim/battle/battle';
 import type { GameCommand } from '../../src/sim/types';
 import { defencePlans, withDefence, type DefenceBot } from './defence';
-import { boardOf, grow, growFinds, growOpening, makeWay, reserved, type Grows } from './grow';
+import { boardOf, grow, growFinds, growOpening, hasGun, largeGun, makeWay, reserved, type Grows } from './grow';
 import { peoplePlans, pullStanding, seat, withPeople, type Person } from './people';
 import { isCalled, lacksBed, toRescue } from './rescue';
 
-export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'gourmet' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'grower' | 'growerNoRoom' | 'digger' | 'idle' | DefenceBot | Person;
+export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'gourmet' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'grower' | 'growerNoRoom' | 'cannoneer' | 'digger' | 'idle' | DefenceBot | Person;
 
 export type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'flame' | 'module' | 'researchBench' | 'refinery' | 'bed';
 
@@ -135,6 +135,7 @@ const PLANS: Record<BotName, Plan | null> = {
   // Its bench is part of its opening, and modules are ordered by ./grow.ts.
   grower: { buys: SENSIBLE.filter((x) => x !== 'module' && x !== 'researchBench'), shale: 500, roams: true, grows: { room: true } },
   growerNoRoom: { buys: SENSIBLE.filter((x) => x !== 'module' && x !== 'researchBench'), shale: 500, roams: true, grows: { room: false } },
+  cannoneer: { buys: SENSIBLE.filter((x) => x !== 'module' && x !== 'researchBench'), shale: 500, roams: true, grows: { room: true, gun: 'autocannon' } },
   digger: { buys: [], shale: 500, roams: true },
   idle: null,
   ...defencePlans(SENSIBLE),
@@ -330,10 +331,50 @@ const REFUSED = 12;
 const TANK_SPARE = 25;
 /** Rocks or veins it keeps marked. */
 const MARKED = 4;
-/** Hours before the dark from which on it does not drive to another place any more; */
-const LATE = 8;
 /** Refined fuel it keeps while its generator takes none: as much as a flame turret needs. */
 const FLAME_FUEL = 20;
+
+/** As many basic turrets a growing base wants before tier 2: what it has by day 4 when no steel goes into rounds. */
+const EARLY_TURRETS = 7;
+
+/** This share of what the stores of the turrets hold lies ready beside them. */
+const READY = 1 / 2;
+
+/** The order for ammunition that a bench can make and that is not as it should be, or null. */
+function ammoToOrder(world: World, { battle }: GameConfig): GameCommand | null {
+  const b = world.state.battle;
+  if (!b) return null;
+  const holds: Record<string, number> = {};
+  // Those that are planned count too, so that shells are ordered together with the mortar.
+  for (const { def } of [...Object.values(world.state.map.mount), ...b.jobs.filter((j) => j.kind === 'build')]) {
+    const ammo = battle.weapons[def]?.ammo;
+    if (ammo) holds[ammo.item] = (holds[ammo.item] ?? 0) + ammo.holds;
+  }
+  const bench = b.objects.map((o) => battle.objects[o.def]?.device?.recipes).find((recipes) => recipes && Object.keys(holds).some((item) => recipes[item]));
+  for (const item of Object.keys(holds).sort()) {
+    const gives = bench?.[item]?.gives;
+    const target = b.targets[item];
+    const amount = Math.min(battle.day.targets[item]?.most ?? 0, gives ? Math.ceil(((holds[item] ?? 0) * READY) / gives) * gives : 0);
+    if (gives && target && b.research.done.includes(bench?.[item]?.needs ?? '') === (bench?.[item]?.needs !== undefined) && (target.way !== 'stock' || target.amount !== amount)) return { type: 'target.set', item, way: 'stock', amount };
+  }
+  return null;
+}
+
+/** Is less aboard of something a bench makes for the turrets than their stores have room for? */
+function ammoShort(world: World, { battle }: GameConfig): boolean {
+  const b = world.state.battle;
+  if (!b) return false;
+  const lack: Record<string, number> = {};
+  for (const [key, { def, wrecked }] of Object.entries(world.state.map.mount)) {
+    const ammo = battle.weapons[def]?.ammo;
+    if (ammo && !wrecked && b.targets[ammo.item]?.resting === false) lack[ammo.item] = (lack[ammo.item] ?? 0) + ammo.holds - (b.magazines[key]?.holds[ammo.item] ?? 0);
+  }
+  const made = b.objects.flatMap((o) => Object.keys(battle.objects[o.def]?.device?.recipes ?? {}));
+  return Object.keys(lack).some((item) => made.includes(item) && (lack[item] ?? 0) > Object.values(b.stock).reduce((sum, x) => sum + (x[item] ?? 0), 0));
+}
+
+/** Hours before the dark from which on it does not drive to another place any more; */
+const LATE = 8;
 /** and shale it must have to drive in the light, for the way to the next field and back. */
 const ROAM_FUEL = 60;
 /** The directions it takes in the dark, one after the other. */
@@ -469,14 +510,27 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     if (plan.buys.length > 0 && !plan.noTargets && b.targets.steel && b.targets.steel.way !== 'endless') return [{ type: 'target.set', item: 'steel', way: 'endless', amount: 0 }];
     if (!plan.noMeals && !plan.noTargets && b.targets.simpleMeal && b.targets.simpleMeal.amount < MEALS && b.objects.some((o) => battle.objects[o.def]?.device?.dishes)) return [{ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: MEALS }];
     if (!plan.noTargets && b.targets.component && (b.targets.component.way !== 'stock' || b.targets.component.amount < COMPONENTS) && b.objects.some((o) => battle.objects[o.def]?.device?.makes.includes('component'))) return [{ type: 'target.set', item: 'component', way: 'stock', amount: COMPONENTS }];
+    // Rounds and shells for the turrets that stand: a share of what their stores hold lies ready beside what is in them.
+    const ammo = plan.noTargets ? null : ammoToOrder(world, config);
+    if (ammo) return [ammo];
     // Research, once there is a bench: the smith does it before everything else, and goes back to its smelter afterwards.
-    const finds = plan.grows ? growFinds(b) : (plan.finds ?? FINDS);
+    const grows = plan.grows && sky.day >= (plan.grows.from ?? 0) ? plan.grows : undefined;
+    const finds = grows ? growFinds(b, grows) : (plan.finds ?? FINDS);
     const next = finds.find((x) => !b.research.done.includes(x));
     if (b.objects.some((o) => battle.objects[o.def]?.device?.researches)) {
       if (next && b.research.line[0] !== next) return [{ type: 'research.choose', project: next }];
       const smith = b.otters[1];
-      if (plan.table !== false && smith && smith.marks.research !== (next ? 'first' : 'helping')) return [{ type: 'otter.mark', otter: smith.id, column: 'research', mark: next ? 'first' : 'helping' }];
-      if (plan.table !== false && smith && smith.marks.crafting !== (next ? 'normal' : 'first')) return [{ type: 'otter.mark', otter: smith.id, column: 'crafting', mark: next ? 'normal' : 'first' }];
+      // Rounds for the turrets go before research.
+      const [research, crafting] = !next ? (['helping', 'first'] as const) : ammoShort(world, config) ? (['normal', 'first'] as const) : (['first', 'normal'] as const);
+      if (plan.table !== false && smith && smith.marks.research !== research) return [{ type: 'otter.mark', otter: smith.id, column: 'research', mark: research }];
+      if (plan.table !== false && smith && smith.marks.crafting !== crafting) return [{ type: 'otter.mark', otter: smith.id, column: 'crafting', mark: crafting }];
+      if (grows?.second) {
+        const other = b.otters.filter((o) => o !== smith && !o.down).sort((p, q) => q.skills.research.level - p.skills.research.level)[0];
+        if (other && other.marks.research !== (next ? 'first' : 'helping')) return [{ type: 'otter.mark', otter: other.id, column: 'research', mark: next ? 'first' : 'helping' }];
+        const benches = b.objects.filter((o) => battle.objects[o.def]?.device?.researches).length + b.jobs.filter((j) => battle.objects[j.def]?.device?.researches && j.kind === 'build').length;
+        const place = next && benches < 2 && drive === 'anchored' && Object.entries(costOf(config, 'researchBench')).every(([item, n]) => spare(b, config, item) >= n) ? buyAt('researchBench') : null;
+        if (place) return [place];
+      }
     }
     // With each module that was bought the same drive takes half as much again.
     const added = b.joined.length - battle.start.modules.length;
@@ -542,12 +596,30 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
 
     // The base comes first.
     if (opened < opening.length) return [];
+    // A turret that a growing base missed while steel was short is planned all the same, and has its steel before parts have theirs.
+    if (grows && grows.from === undefined && b.records.length > 0 && b.tier < 2) {
+      const turrets = Object.values(world.state.map.mount).filter((m) => m.def === 'turret').length + b.jobs.filter((j) => j.def === 'turret' && j.kind === 'build').length;
+      const missed = turrets < EARLY_TURRETS ? purchase(world, config, 'turret', plan.parts, [], plan.seats, true) : null;
+      if (missed) return [missed];
+    }
     // Full tanks stop the rig, and full racks the digging.
     const tank = plan.shale > 0 && plan.buys.length > 0 && lacking > 0 && tanksFull(world, config) && !b.jobs.some((j) => j.def === 'fuelTank') ? buyAt('fuelTank', false) : null;
     if (tank) return [tank];
     const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? buyAt('materialRack') : null;
     if (rack) return [rack];
-    const grown = plan.grows ? grow(world, config, plan.grows, (item) => spare(b, config, item)) : null;
+    // The large gun is planned before more modules and rigs, and gets all steel from then on: racks that are full would never hold enough for it.
+    const gun = grows?.gun;
+    if (gun && !owned.has(gun) && b.research.done.includes(battle.structures[gun]?.needs ?? '')) {
+      if (hasGun(world, gun)) owned.add(gun);
+      else if (b.travel.phase !== 'anchored') return [];
+      else return largeGun(world, config, gun);
+    }
+    // The turret that made room for it goes up again elsewhere.
+    if (gun && owned.has(gun) && total(b, 'turret') > b.jobs.filter((j) => (j.cost.turret ?? 0) > 0).length) {
+      const again = purchase(world, config, 'turret', plan.parts, [], plan.seats, true);
+      if (again) return [again];
+    }
+    const grown = grows ? grow(world, config, grows, (item) => spare(b, config, item)) : null;
     if (grown?.command) return [...(grown.before ?? []), grown.command];
     // What research has opened comes before the list.
     for (const def of ['refinery', 'mortar'] as const) {
@@ -560,6 +632,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     }
     while (buys[bought] === 'refinery' || buys[bought] === 'mortar') bought++;
     if (plan.then && bought >= buys.length) {
+      if (grown?.hold) return [];
       if (drawOf(world, config) >= (plan.load ?? Infinity) * (battle.growth.tiers[b.tier - 1]?.output ?? 0)) return [];
       const open = plan.then.filter((x) => !battle.structures[x]?.needs || b.research.done.includes(battle.structures[x].needs));
       const next = open[(bought - buys.length) % Math.max(1, open.length)];
@@ -623,7 +696,7 @@ function openingOf(config: GameConfig, { wraps, parts, gourmet, guns = 0, grows,
   if (late) list.sort((p, q) => Number(p[0] === 'turret') - Number(q[0] === 'turret'));
   const rest = !parts || !behind ? list : list.map(([def, x, y, ...way]): readonly [string, ...Spot] => [def, def === 'materialRack' || (wraps && def === 'bed' && x === 6) ? x + behind.x : x, y, ...way]);
   const steps = posts ? POSTS.map(([x, y]): readonly [string, ...Spot] => ['firingStep', x, y]) : [];
-  return [...(wraps ? rim : []), ...(!wraps || parts ? cut : []), ...(grows ? growOpening(rest) : rest), ...steps];
+  return [...(wraps ? rim : []), ...(!wraps || parts ? cut : []), ...(grows && grows.from === undefined ? growOpening(rest) : rest), ...steps];
 }
 
 /** What the readings of the rigs need of a board (src/sim/battle/rig.ts), without the derived data. */
@@ -807,14 +880,14 @@ export function drawOf(world: World, { battle }: GameConfig): number {
 }
 
 /** The order that builds it now, or null while the goods do not reach or there is no place left. */
-function purchase(world: World, config: GameConfig, buy: Buy, parts = false, kept: readonly number[] = [], seats?: Plan['seats']): GameCommand | null {
+function purchase(world: World, config: GameConfig, buy: Buy, parts = false, kept: readonly number[] = [], seats?: Plan['seats'], paid = false): GameCommand | null {
   const b = world.state.battle;
   if (!b) return null;
   const { objects } = config.battle;
   const cost = costOf(config, buy);
   // Components are made for a plan that waits for them, once there is a workbench.
   const made = b.objects.flatMap((o) => (objects[o.def]?.device?.dishes ? [] : Object.keys(objects[o.def]?.device?.recipes ?? {})));
-  if (Object.keys(cost).some((item) => !made.includes(item) && spare(b, config, item) < (cost[item] ?? 0))) return null;
+  if (!paid && Object.keys(cost).some((item) => !made.includes(item) && spare(b, config, item) < (cost[item] ?? 0))) return null;
   const seated = seats && config.battle.weapons[buy] ? seat(world, b, seats, config.battle.weapons) : null;
   if (seated !== null) return { type: 'build.place', def: buy, tile: seated, turned: false, flipped: false };
   const { map } = world.state;

@@ -9,7 +9,9 @@ import { COLUMNS, MARKS } from '../../src/config/day';
 import { calendarTick, skyAt, type Sky } from '../../src/sim/battle/calendar';
 import { drawAgain, firstDraw } from '../../src/sim/battle/crew';
 import { eachStanding, tileOfGround } from '../../src/sim/battle/terrain';
+import { footprint } from '../../src/sim/battle/derive';
 import { total } from '../../src/sim/battle/goods';
+import { mountOn, spanOf } from '../../src/sim/map/tiles';
 import type { CommandType, GameCommand } from '../../src/sim/types';
 
 /** The commands of the game: each must be accepted at least once in the runs. */
@@ -62,6 +64,7 @@ export const PRESSED = [
   'debug.rescue',
   'debug.goods',
   'debug.wreck',
+  'debug.build',
 ] as const satisfies readonly CommandType[];
 
 export function monkey(world: World, config: GameConfig, seed: number): GameCommand[] {
@@ -120,6 +123,17 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
     const short = Object.keys(deck.cost).find((item) => total(b, item) - (deck.got[item] ?? 0) < Math.min(75, (deck.cost[item] ?? 0) - (deck.got[item] ?? 0)));
     if (short && rng.chance(0.02)) out.push({ type: 'debug.goods', item: short, amount: 75 });
   }
+  // The turrets fire, are loaded by whoever is told to, and now and then the wall falls under one that is being loaded.
+  const guns = Object.keys(b.magazines).map(Number);
+  if (guns.length > 0) {
+    const luck = bindRng({}, (seed * 100003 + tick) >>> 0, 'monkey.loading');
+    if (luck.chance(0.005)) out.push({ type: 'otter.do', otter: luck.pick(b.otters).id, tile: luck.pick(guns) });
+    const ammo = config.battle.weapons[world.state.map.mount[String(luck.pick(guns))]?.def ?? '']?.ammo;
+    if (ammo && total(b, ammo.item) === 0 && luck.chance(0.02)) out.push({ type: 'debug.goods', item: ammo.item, amount: ammo.holds });
+    // Not a wall that monsters are at: without a tick, whoever pushes there is set back by a part of its step, and that is checked for.
+    const loaded = b.otters.find((o) => o.haul?.to.at === 'mount');
+    if (loaded?.haul && b.places.length === 0 && luck.chance(0.004)) out.push({ type: 'debug.wreck', tile: loaded.haul.to.id });
+  }
   const sky = skyAt(config, calendarTick(b, world.clock));
   // The backbone: big raids keep coming, the lever mostly follows them, and the machine mostly runs from the dark.
   if (!b.raid && b.leverDown && rng.chance(0.05)) out.push({ type: 'lever.set', down: false });
@@ -172,6 +186,31 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
     // And here and there the bare ground, for raw fuel.
     if (rng.chance(0.4)) for (let i = 0; i < 4; i++) tiles.unshift((b.deck.y + rng.int(-12, b.deck.size + 11)) * width + b.deck.x + rng.int(-12, b.deck.size + 11));
     if (tiles.length > 0) out.push({ type: 'dig.mark', tiles: tiles.slice(0, 400), on: rng.chance(0.8) });
+  }
+  // A gun that takes a block of walls, at the hull: where the fewest walls are lacking those first, then the gun itself, which nobody can order yet.
+  const large = Object.keys(config.buildings).filter((id) => config.buildings[id]?.layer === 'mount' && (config.buildings[id]?.w ?? 1) * (config.buildings[id]?.h ?? 1) > 1);
+  const { map } = world.state;
+  // Dice of their own, so that the rest of the play stays as it is.
+  const dice = bindRng({}, (seed * 100003 + tick) >>> 0, 'largeGuns');
+  if (large.length > 0 && Object.values(map.mount).filter((m) => large.includes(m.def)).length < 2 && dice.chance(0.02)) {
+    const def = dice.pick(large);
+    const { w = 1, h = 1 } = config.buildings[def] ?? {};
+    const bears = (t: number): boolean => config.buildings[map.base[String(t)]?.def ?? '']?.mountable === true && map.base[String(t)]?.wrecked === false;
+    const spots = Array.from({ length: b.deck.size - w + 1 }, (_, x) => [0, b.deck.size - h].map((y) => at(x, y))).flat().map((tile) => ({ tile, span: spanOf(map, config, def, tile) }));
+    const things = new Set(b.objects.flatMap((o) => footprint(config.battle.objects[o.def]!, o.tile, o.turned, width)));
+    const open = spots.filter((s) => s.span.every((t) => !things.has(t) && mountOn(map, config, t) < 0 && (bears(t) || !map.base[String(t)])));
+    const best = open.sort((p, q) => p.span.filter((t) => !bears(t)).length - q.span.filter((t) => !bears(t)).length)[0];
+    if (best?.span.every(bears)) {
+      if (!b.leverDown) out.push({ type: 'debug.build', tile: best.tile, def });
+    } else {
+      const lacks = (best?.span ?? []).filter((t) => !bears(t));
+      if (lacks.length > 0 && total(b, 'stone') < 40) out.push({ type: 'debug.goods', item: 'stone', amount: 20 });
+      for (const tile of lacks) {
+        if (!b.jobs.some((job) => job.tile === tile)) out.push({ type: 'build.place', def: 'wall', tile, turned: false });
+        // By itself nobody would come to it before the run ends.
+        else if (!b.raid) out.push({ type: 'otter.do', otter: dice.pick(b.otters).id, tile });
+      }
+    }
   }
   if (rng.chance(b.raid ? 0.03 : 0.1)) out.push(anything(world, config, sky, rng));
   const doors = Object.keys(world.state.map.base).filter((k) => world.state.map.base[k]?.door);

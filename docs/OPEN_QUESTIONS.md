@@ -71,13 +71,14 @@ Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 —
 - **B4-T2 Refined fuel** is kept in stock up to 200 instead of 100: the same two thirds of a dark era with two modules.
 - **B4-T3 Food for the dark** is counted for the last day and the dark era, five days, and no longer for all the days before it, which nobody stores for. The box of the food names the days until the light only from the notice on; the window of the dark era says "needed".
 - **B4-T4 The first steps** ask for leaving from the notice on, one day before the dark. Until then the line would have stood there for three weeks.
-- **B4-T5 The start on the last day** is day 24 at 7:00, with 940 shale aboard of the 960 that four days take, and three tanks for it. *(860 before: then a whole day on the nearest field and leaving at the last moment ended an hour short, on seeds 1, 2 and 8. With 900 leaving at the warning was lost on seed 2, with 920 and 940 it was won.)* It is as before a start that needs a day's digging on a field.
+- **B4-T9 The first dark era comes on day 29** instead of 25 [later: director 2026-12-26; the day: ops, for testing, settled after the director has played]. It lasts 4 days as before. That gives one raid more, near day 28, and a few days of use for the first autocannon before the dark.
+- **B4-T5 The start on the last day** is day 28 at 7:00 (24 until 2026-12-26), with 940 shale aboard of the 960 that four days take, and three tanks for it. *(860 before: then a whole day on the nearest field and leaving at the last moment ended an hour short, on seeds 1, 2 and 8. With 900 leaving at the warning was lost on seed 2, with 920 and 940 it was won.)* It is as before a start that needs a day's digging on a field.
 - **B4-T6 The watch** in the dark nights is given up by an otter that goes down. Four nights were long enough for that to happen.
 - Saves from before open no more, as with every change of a number that is not listed as an earlier page; the save version stays.
 
 ### Is there a way through? What it takes, from the config
 
-98 hours. A field gives 480 shale at 6 an hour and rig, plain ground 1. Each module has its rig.
+98 hours. A field gives 480 shale at 8 an hour and rig (until 2026-12-26: 6), plain ground 1. Each module has its rig.
 
 | Modules | Fuel in shale | Raw: tanks beside the generator, fields, hours on them | Refined: pieces, shale for them, tanks, fields, hours on them, hours at the refinery |
 |---|---|---|---|
@@ -743,7 +744,7 @@ The director decided: two modules at the start, one side of the first torn open,
 - **B2-R68 A module over the only door.** If a joined module would leave no way out of the machine, its outer wall comes with a door in the middle of the side across from the joint, at the same price. If even that gave no way out, the join would wait until nobody is outside.
 - **B2-R69 Who goes out to dig.** An otter goes out for stone or ore when a plan aboard waits for it, when the racks have room for a full load beyond those of the otters that dig for it already, or when there is less than one load of it aboard. Before, room for a single piece sent all three, and up to 390 pieces ended on the floor. *The third case is for the new start:* the 400 stone fill the first racks (B2-R66), so the step "Have ore dug outside" would have been marked and nobody would have gone. Now one otter brings one load, onto the floor if need be, and the next goes when that is used. Rock marked on day 1 still waits while there is stone enough and no room for more; nothing on the screen says so. *(Changed 2026-12-25, see B2-R101: what is marked is dug with full racks too.)*
 - **B2-R70 Smaller edges after the review.** An order to help one that lies outside, with no bed free, brings it behind the hull, as the crew does by itself. Calling off the repair of a fallen wall calls off its turret too, and the steel for it is free again. Escape in the middle of a marking drag drops it.
-- **B2-R71 The rig pumps 2 shale an hour [ops, for testing],** 6 on a field (before: 5 and 15). When it has had no room for an hour of the working day it now has the same yellow line at the edge of the screen as the smelter; its lamp and its panel said so before. All figures of B2-R50 are from the old pace. "Alive after day 25" varies by about 20 points over 24 games, so differences smaller than that say nothing.
+- **B2-R71 The rig pumps 2 shale an hour [ops, for testing],** 6 on a field (before: 5 and 15; 8 on a field since 2026-12-26 [ops, for testing]). When it has had no room for an hour of the working day it now has the same yellow line at the edge of the screen as the smelter; its lamp and its panel said so before. All figures of B2-R50 are from the old pace. "Alive after day 25" varies by about 20 points over 24 games, so differences smaller than that say nothing.
 - **B2-R73 Plans before racks [ops, for testing].** Goods that keep, shale aside, stay on the floor while there is something to build for an otter, whatever its marks say about building and hauling. The third otter has a lower mark at building than at hauling, and spent part of day 1 carrying stone from the open deck into racks while beds and turrets waited. What spoils, shale, and what lies in the tray of a machine are carried as before. With the highest mark at hauling the otter hauls all the same: that is the player's word.
 - **B2-R74 The list of first steps gets shorter [ops, for testing].** A line that is done stands struck through for 4 seconds and leaves; the rest move up and are numbered anew. One that is no longer true comes back. If the column at the left would still run out of the window, the last lines wait until there is room.
 - **B2-R75 One line for a machine without room [ops].** The yellow line that covers the rig (B2-R71) says it; there is no line of its own about full racks. A click on it selects the rig.
@@ -1135,7 +1136,7 @@ The director decided: turrets do too much by themselves. The flame turret aims a
 The director decided: the player must be able to let at least the otters attack the enemy that he or she wants. An otter in combat gear is chosen, and a right click on a monster has it shoot at that one from where it stands, as with a turret; a right click on a place still sends it there. Claude's choices, not approved yet:
 
 - **HA-R9 A shot or a walk.** Where the otter could be sent, the mouse has to be on the body of the monster (within 0.55 tiles). Everywhere else, on walls and on the ground outside, one within 0.95 tiles is meant, as with turrets. The note at the mouse says which it will be.
-- **HA-R10 Out of sight is refused** ("It cannot be seen from there"), other than with turrets (HA-R1): an otter behind a wall would never see its target. This is the one new reason; all others are the turrets'. Once ordered, the target is kept through a loss of sight, and the otter takes others meanwhile.
+- **HA-R10 Out of sight is refused** *(approved by the director, 2026-12-26)* ("It cannot be seen from there"), other than with turrets (HA-R1): an otter behind a wall would never see its target. This is the one new reason; all others are the turrets'. Once ordered, the target is kept through a loss of sight, and the otter takes others meanwhile.
 - **HA-R11 On its way.** An otter that walks to a place is asked about that place: in a pause it can be sent to a step and told whom to shoot at from there. When it arrives and cannot hit its target, it aims by itself.
 - **HA-R12 Letting go.** Another right click on the same monster lets it go, as with a turret. A right click on ground where it cannot stand is refused as before and takes nothing back.
 - **HA-R13 With the lever up** it works for an otter that keeps its combat gear on. A left click on a turret lets go of the otter (RB-R6), which keeps its target; the next right click on a monster is the turret's.
@@ -1164,11 +1165,11 @@ The director decided (addenda 46 and 47): otters dig raw fuel out of the bare gr
 - **FD-R6 Where it goes.** Like any raw fuel: to the generator when that asks for some, else to a tank, else to the floor. When there is no room left for a load, digging waits and the note about it stands on the screen, for as long as the mark is there.
 - **FD-R7 The guide's line about ore** is not met by marking bare ground.
 - **FD-R8 Sent there by hand** [ops, 2026-12-26: a right click with an otter chosen sends it to marked ground, as the only way to say "you, fuel, now"]. Until now an otter could not be sent to a marked rock or vein either; all of them take the order now, by the same click. It comes before the rocks that are marked and before other work, whatever the otter's mark for mining says. Whoever digs on that tile makes room, and nobody else takes it while a load is brought in. *On ground* it goes on in turns of two hours, through bedtime too like any order by hand, until the player gives another order, the mark goes, or a need that comes before an order calls (hunger below 15, hunger 0, rest 0): that ends it, or an order without an end would keep it up for good. *At a rock or a vein* it sees to the need and comes back, as to a plan, until that tile is dug out. An alarm, the dark coming near and the departure end it. It is refused with the reason when nobody may go out, when there is no way or no room for what is dug.
-- *Counted:* digging alone, levels 0 / 5 / 12 bring 1 / 2 / 4.2 an hour out of bare ground and 3 / 6 / 12.7 out of a field, so one otter empties a field of 480 in 160 / 80 / 38 hours of digging (the rig: 80). *Measured* over three days, one otter with nothing else to do, two tiles from the hull, with its meals, walks and sleep: 8 / 18 / 39 a day and 27 / 56 / 119; fifteen tiles away a tenth to a sixth less.
+- *Counted:* digging alone, levels 0 / 5 / 12 bring 1 / 2 / 4.2 an hour out of bare ground and 3 / 6 / 12.7 out of a field, so one otter empties a field of 480 in 160 / 80 / 38 hours of digging (the rig: 60, and 80 until 2026-12-26). *Measured* over three days, one otter with nothing else to do, two tiles from the hull, with its meals, walks and sleep: 8 / 18 / 39 a day and 27 / 56 / 119; fifteen tiles away a tenth to a sixth less.
 
 ### A flame turret at a place on the ground (2026-12-26)
 
-The director decided: a flame turret picks its monster within 7 tiles as before, by itself or by hand, but heats further, 9 or 10 tiles, so that the player can send it at empty ground and soften those at the end of its reach. A right click on the ground outside points the picked flame turrets there. Settled by ops for testing: 10 tiles; while nobody stands in that cone the turret aims by itself; a place further than 10 only gives the direction; a right click on a monster beyond 7 is taken as the place where it stands; only the flame turret takes a place. Claude's choices, not approved yet:
+The director decided: a flame turret picks its monster within 7 tiles as before, by itself or by hand, but heats further, 9 or 10 tiles, so that the player can send it at empty ground and soften those at the end of its reach. A right click on the ground outside points the picked flame turrets there. Settled by ops for testing: 10 tiles; while nobody stands in that cone the turret aims by itself *(approved by the director, 2026-12-26)*; a place further than 10 only gives the direction; a right click on a monster beyond 7 is taken as the place where it stands; only the flame turret takes a place. Claude's choices, not approved yet:
 
 - **HA-R14 Beyond the heat too.** A right click on a monster further than 10 tiles away is taken as a place as well, just as the ground beside it is, so a flame turret says "out of its range" only of one that has broken into the machine. It does not follow the monster.
 - **HA-R15 All of them picked.** Those within 7 tiles of the monster are sent to it, the others hold the place where it stands. The screen can pick one turret or all of a kind, not some of them.
@@ -1242,13 +1243,13 @@ The rules are the director's (`docs/DECISIONS.md`, addendum 46). What stands her
 - **GP-R1 The fuel choice** stands at "refined first" until the player changes it *[ops, for testing; until 2026-12-26 "raw only", with which a machine was lost in the dark with 150 refined aboard]*. Refined fuel aboard that the generator does not take, at tier 1 or with "raw only", does not count in the hours of fuel; only what is in the generator already does.
 - **GP-R2 Hours of fuel** are counted as if the generator ran, also while it is stopped: the generator's own burn at anchor, that and the engine's while driving.
 - **GP-R3 Urgent fuel.** At anchor the few hours at which refuelling comes before all else are counted with the generator's burn alone. An otter may be woken for it when the generator has stopped.
-- **GP-R4 The notice** counts what is in the generator and what can be brought to it, at the generator's burn alone, driving or not. It comes again only after there were two hours more, like the other warnings.
+- **GP-R4 The notice** *(decided by the director, 2026-12-26: on the road the engine counts too; before, the generator's burn alone, driving or not)* counts what is in the generator and what can be brought to it: at anchor at the generator's burn alone, while the machine drives at that of the engine and the generator together. It comes again only after there were two hours more, like the other warnings. What it says of driving goes when the machine stands *(ops, for testing)*. In the dark it does not count the engine: there the hours of fuel against the hours to the light speak.
 - **GP-R5 The fuel to have before the dark** is still counted for the dark days and the two hours of warning, now with the generator's burn on top of the engine's.
-- **GP-R6 A stopped generator** still counts with its full output for the size of raids, or stopping it would be a way to smaller ones.
+- **GP-R6 A stopped generator** *(approved by the director, 2026-12-26)* still counts with its full output for the size of raids, or stopping it would be a way to smaller ones.
 - **GP-R7 The lever in a raid.** Turrets take aims by hand whatever the lever, as long as the machine is anchored; raising the lever does not clear them, and neither does leaving the anchor (RD-R4).
-- **GP-R8 The dark during a raid** still takes the monsters and ends the raid, as before. Addendum 46 says that nothing special happens then.
+- **GP-R8 The dark during a raid** *(approved by the director, 2026-12-26)* still takes the monsters and ends the raid, as before. Addendum 46 says that nothing special happens then.
 - **GP-R9 Raids at a bunker** keep out of the last 6 hours like all others: a call for help goes out 6 hours before the dark at the latest, no longer 2.
-- **GP-R11 In a fight with the lever down** the screen shows only words about the fight; "the generator has stopped" is one of them now. The line at the top about leaving for the dark stands there too, for the clock runs on. Departing is free with the lever down (RD-R1).
+- **GP-R11 In a fight with the lever down** the screen shows only words about the fight; "the generator has stopped" is one of them now. The line at the top about leaving for the dark stands there too, for the clock runs on. Departing is free with the lever down (RD-R1). In a raid a stopped generator's lever does not call to be pulled *(Claude's reading, 2026-12-26)*: down, it asks to be raised while there is fuel aboard to bring; else it says that there is no power.
 - **GP-R10 Lights.** With the lever up a turret's searchlight and pilot flame are lit while it has power for a target.
 
 ### Found while building
@@ -1266,6 +1267,47 @@ The rules are the director's (`docs/DECISIONS.md`, addendum 46). What stands her
 - *Work:* research and machines still rest with the lever down, for want of power and hands, and go on with it up. Stock targets are looked at as always.
 - *Fuel* burns all through the fight. With the lever down nobody can refill.
 - *The calendar:* dawn, its save, the warning, the notices and the dark itself can come in a raid. A call for help can run out in one. The base's signal goes on. The next raid is still counted from the end of the last.
+
+## Music and sound (2026-12-26)
+
+Ordered by the director on 2026-12-26: the seat for the music, the quiet after a battle, volumes apart, stand-ins made in code. Nothing in the simulation changes. Nobody who built it could hear it: levels, bands, peaks and seams are measured, how it sounds is open.
+
+### Claude's choices (built this way, not approved yet)
+
+- **MU-R1 All stand-ins are for testing:** thirteen layers made in code, their levels and fades, the root (47 Hz, the generator's own hum) and the beat (100 a minute). They are to be replaced or tuned once the director has heard them.
+- **MU-R2 "Before a raid"** runs from the alarm to the first shot of either side, or until the monsters touch the hull. The same piece sounds from the alarm before the dark, two hours ahead, until the dark.
+- **MU-R3 What does not wait for the 20 seconds:** an alarm, the fight, the dark, the end of a fight, the title. Only the return to the quiet piece waits.
+- **MU-R4 The time after a battle** lasts 50 real seconds after the two of quiet, the return of the light 60. Then the quiet day.
+- **MU-R5 The quiet after a battle.** The three rising notes that said "raid over" are gone, because hardly anything is to be heard: three or four dry ticks of cooling steel and faint embers, all noise without a pitch. (The rolling case is gone since 2026-12-26: its row of pure tones sounded like a modem [director].) The generator's hum sinks to under a third for these two seconds. Embers are heard when a flame turret burned in that raid; there is no thermite yet. Sounds of things that really happen meanwhile are still heard.
+- **MU-R6 A long pause** is one of more than 20 seconds: the music goes down to a quarter of itself within six.
+- **MU-R7 The title** has music from the first click or key anywhere on the page. The generator's hum is not heard there.
+- **MU-R8 Volumes.** "Volume" stays and governs all of it. Below it are music (70 at first) and effects (100). With music at 0, or with the sound off, no layer runs.
+- **MU-R9 When a run ends,** lost or won, the piece after a battle plays.
+- **MU-R10 Places for sounds to come,** silent now: last rounds of a magazine, empty breech, reloading, a case that falls, a case trodden on. Every shot already asks for the falling case; the others wait for a rule that knows of magazines or of cases on the floor.
+
+- **MU-R11 The music makes way** [ops: the siren stays in front, and nothing may hide what the player needs to hear]. Under the siren it is at two fifths and rises within a second and a half when the siren ends. When a structure falls, the hull is breached or an otter goes down it is at under a half for about a second.
+- **MU-R12 Files later.** A layer is a voice made in code or a file. Two versions of one piece run in step if they are equally long, and a file is fetched by its address, so it can lie beside the page or inside it. A page opened straight from the disk may not fetch a file beside it: there it has to be built in. A stereo track of three minutes takes about 66 MB of memory once it is unpacked. What is used is listed in `docs/design/audio-sources.md`.
+- **MU-R13 Small loudspeakers.** On the director's computer the game was silent though the browser played it: nearly all of the music lay below what its loudspeakers give back, and the default was very soft. The director compared three versions there and chose the middle one ("소리 확인 2", B) [director 2026-12-26]. Since then the deep of music and effects gets overtones between 240 and 1700 Hz, the music's middle is raised, every piece has a loudness of its own, and quiet effects (not the work of the day) are nearer to the loud ones. For testing, by Claude: under shots the music goes down to two fifths and comes back within a second and a half; a lone shot is a quarter louder than its recording and gives way as more sounds at once; the sliders are straight up to 70 and rise gently beyond, so that a setting turned up in an older file does not blare.
+
+### Found while building
+
+- The effects alone went past the limit when many guns and blasts sounded together: well past it with "volume" at 100, as before the music, and just barely at the 70 it starts with. Mended with a soft ceiling at the very end [ops]: what is louder than 0.8 of the limit is bent and stays below 0.98 of it; everything quieter passes unchanged.
+- The short melodies that were left (the light returns, the run is lost, power comes on) are gone [ops 2026-12-26]: they are now air and steel like the rest.
+
+### The first full set of effects (2026-12-26)
+
+Ordered for the morning file: rough allowed, the director tunes the weapons by ear afterwards. All is made in code. Nobody who built it could hear it.
+
+- **SF-R1 All voices, loudness, gaps and pitches** are for testing (`src/ui/sfx/table.ts`, `voices.ts`). For each weapon two other ways lie on the listening board; the game plays the first.
+- **SF-R2 The order when much sounds at once** is ops': otter down, wall breaks, alarm, the player's click, weapons, work. Whatever is further back steps back for a moment, to between a third and three quarters. In a fight the click is up to twice as loud as in the quiet.
+- **SF-R3 The horn** blows three times for a raid, 2.5 seconds apart, and then is silent although the lever is still up; before, a siren wailed for up to 12 seconds. The warning of the dark is the same horn from far off, twice.
+- **SF-R4 The lever:** the hum falls away with the lamps for about two seconds and comes back about a fourth deeper for the fight.
+- **SF-R5 One dry stroke** stands for a finished research, the notice before the dark, the light that is near, a call for rescue and an era that falls short.
+- **SF-R6 Fast time.** From speed 6 shots come at a third of their density and softer; hits, building, mending, digging and machines are silent. Between 1 and 6 they thin a little.
+- **SF-R7 Zoom.** Work is heard in full up to 18 tiles from top to bottom and not at all from 34; the hum grows a little with height.
+- **SF-R8 A pause** also stops what is still ringing of shots and work. Clicks and signals go on.
+- **SF-R9 No compressor any more** for the effects: it pumped and lifted the quiet. Only the soft ceiling is left. The hum keeps its place beside the other effects.
+- **SF-R10 The rig** sounds like a piece of rock that breaks out; mending is a file and a wrench, taking down like building.
 
 ## Power while placing and in a raid (2026-12-25)
 
@@ -1293,13 +1335,72 @@ Decided in `docs/DECISIONS.md`, addenda 46 and 47; the rules as they are built s
 
 - **RD-R1 Depart and the lever.** During a raid departing leaves the lever where it is. When the raid is over and the lever is still down, departing raises it as before (1.5.4 there).
 - **RD-R2 A machine that ran dry in a raid** keeps its goal and says once that there is fuel again. It goes on at the player's order (the button to depart, or the same place again), or by itself once the raid is over; the 5 silent seconds are the player's to choose *[ops, for testing]*. Once the dark has begun it goes on by itself with the first piece, for the dark ends the raid. Anchor calls the way off; the lever no longer does.
-- **RD-R3 The generator and the engine** are two things. After running dry the machine can drive on as soon as fuel is in the store, while the generator, and with it every turret, waits for the player.
+- **RD-R3 The generator and the engine** *(approved by the director, 2026-12-26)* are two things. After running dry the machine can drive on as soon as fuel is in the store, while the generator, and with it every turret, waits for the player.
 - **RD-R4 Orders by hand** at monsters and directions of flame turrets hold through folding, the road and lowering, and can be given in all of them. Before, leaving the anchor wiped them. A direction goes with the hull.
-- **RD-R5 Most of the monsters in a blast** means more than half of all that are there, seen or not. Half and half: the shell belongs to the hull.
+- **RD-R5 Most of the monsters in a blast** *(approved by the director, 2026-12-26)* means more than half of all that are there, seen or not. Half and half: the shell belongs to the hull.
 - **RD-R6 The last step.** A machine that is told to stop still finishes its step from tile to tile while the anchor goes down. Shells in the air that belong to the ground pass with it; the otters shoot with their full accuracy already.
 - **RD-R7 The silence is no longer than the anchor takes** *[ops, for testing]*. All turrets reload meanwhile, with a target or without, and fire at once when it is over; one that finds its target only later aims for its whole reload time as ever. They draw nothing for it, but with the generator stopped they do not reload *(Claude)*. A flame turret's rest runs on meanwhile.
 - **RD-R8 On the screen.** The line on the steps stands in a turret's or an otter's card only while the machine drives, not for mortars and flame turrets, and for otters only in combat gear. During the silent seconds the turret's card and the lever say "Silent while the anchor moves". The button to depart is no longer dimmed in a fight.
 - **RD-R9 The bots** still have the machine stand for a fight: with the lever they give the order to anchor.
+
+## Large guns: the autocannon (2026-12-26)
+
+Decided in `docs/DECISIONS.md`, addendum 49; the rules as they are built stand in `docs/design/raids-screen.md`, 1.4.10 to 1.4.12.
+
+Its price and its research are decided for testing (addendum 50). Mending a wreck of it and clearing one away go by the same shares of its material as with every turret.
+
+### Claude's readings (built this way, not approved yet)
+
+- **LG-R1 The middle.** Range is counted from the middle of the block, and shots leave from there.
+- **LG-R2 A block in the hull.** Tiles of the block may themselves be tiles of the outer wall; then the gun fires over that line as well.
+- **LG-R3 Corners.** The tile where two outer walls meet, at an outer or an inner corner, belongs to both lines, so a block that touches or takes that tile fires over both.
+- **LG-R4 Beyond the end of a line** the gun also sees the ground that lies straight on from it.
+- **LG-R5 Eyes.** What a large gun sees, mortars may fire at, as with what any turret sees.
+- **LG-R6 Shifting.** A gun may be moved by less than its own size onto a block that overlaps the old one.
+- **LG-R7 With the mouse** on any tile of a block the gun in hand goes onto that block. A stroke with the button held down draws no large guns.
+- **LG-R8 The bots.** `cannoneer` plays like `grower`, finds out about the autocannon right after tier 2 and plans it before more modules and rigs. The other bots do not build it.
+- **LG-R9 A gun that is longer than wide** (2 by 3) needs a way to be turned, which is not built.
+- **LG-R10 Reaching over a block.** Whoever stands beside the block of a large gun, standing or fallen, reaches the walls right behind it. Without that the corner of the hull could never be mended or raised behind a gun in the corner, for every place within two tiles of it is wall.
+- **LG-R11 The tray of the workbench** holds 80 steel and 6 components as before, and as much as an autocannon takes while one is planned, ordered or being made there.
+- **LG-R12 A store that is too full.** A bench is fed once all that a piece takes is aboard. When the racks have no room for what is still to come, otters who haul bring what is there into the tray already. Before, a full base never got 160 steel together: the first of it lay in the way of the rest, and the smelter stood still. It goes for everything that a plan waits for or that is ordered at a bench, so for mortars too, but not for refined fuel, which has tanks of its own.
+- **LG-R13 Volume.** An autocannon off its wall has volume 25, as the other turrets: one trip of an otter, one floor tile.
+
+### Found while building
+
+- **LG-F1 *(mended 2026-12-26, `booth.test.ts`)* An otter that is walled in** on all four sides, by walls or furniture, cannot be got at by monsters, for they have no free tile to strike it from. A raid with nobody else left stands still then and ends by the net for stuck raids, with a fault in the log. That is older than the large guns, but a block of walls beside a firing step in a corner makes it easier to come by. It was seen in the lab only, which no longer builds such a base.
+
+## Ammunition for the turrets (2026-12-26)
+
+Decided in `docs/DECISIONS.md`, addenda 46 to 48 and 56: power is the condition to fire and ammunition is how long one can fire; one shot is one round; every turret holds a store of its own (basic turret 150, autocannon 450); otters load by hand, by themselves in a fight too; steel rounds feed basic turrets and autocannons, high-explosive shells (2 steel and fuel worth 6 a batch) feed mortars, flame turrets burn refined fuel; a batch of rounds takes ten minutes of the clock at most; a turret that has just been built is empty, the one the game starts with is full. The state and the reading for the screen are in `src/sim/battle/rounds.ts`, who loads in `loading.ts`, `mind.ts` and `work.ts`, all numbers in the config.
+
+### For testing [ops, 2026-12-26]
+
+- **AM-R1 The otters' guns need no ammunition** in this file. That is also the floor under everything: a base without steel can still defend itself a little.
+- **AM-R2 Batches.** 2 steel make 100 rounds in 10 minutes, and that from the start of the game; 2 steel and 6 raw fuel, or 2 refined when there is not enough raw fuel aboard, make 5 shells in 20 minutes, with the mortar's research.
+- **AM-R3 Stores.** 12 shells in a mortar; in a flame turret refined fuel for 60 seconds of burning.
+- **AM-R4 One raised again from its wreck is empty too** (`ammo.newIsFull` turns that round for both). 200 rounds lie among the goods of the first morning.
+- **AM-R5 Between raids** every turret that is not full calls for an otter: first of all hauling after the generator's fuel. *Ops asked for a bound of two thirds; measured on 45 raids saved at the alarm, each played four times, 80% were held with it, 93% with full stores and 95% without ammunition at all, for turrets that go into a raid with 100 rounds run dry [Claude, for testing].*
+- **AM-R6 In a raid**, once the lever is down, it calls under one third. The nearest otter that is free goes, one to a turret, and at most a third of those on their feet at a time, but always one.
+- **AM-R19 Too little for all.** An empty turret comes before a half-full one. A third of a store is held back for every other turret that stands empty, and between raids for every one that is planned or waits to be raised; so what is too little for all is shared out. An otter sent by the player brings all it can.
+- **AM-R7 Loading** takes some seconds, from inside, on the floor beside the wall. The turret fires on meanwhile.
+- **AM-R8 Without a round** a turret does not aim, draws no power and is silent.
+
+### Claude's readings (built this way, not approved yet)
+
+- **AM-R9 Three seconds** of loading; the rounds go in all at once at the end.
+- **AM-R10 Who is not free in a raid**: whoever bleeds, helps, eats, sleeps, brings the generator its fuel, does something by the player's order, or was sent to a tile by the player. Whoever mends a wall or shoots at a monster of the player's choice goes only if nobody else can.
+- **AM-R11 The right click** on a turret sends the otter to load it, in combat gear too, however little is missing; afterwards it goes back to its place. A plan on that tile comes before it, dents in the wall come after it.
+- **AM-R17 The lever.** Whoever is loading when the lever moves or a raid begins or ends finishes that first. An order by the player breaks it off.
+- **AM-R18 Where to put a turret.** What the screen says about who would fire before a wall takes every turret for loaded.
+- **AM-R12 The way of the rounds.** A turret that is moved keeps them, one that is taken down gives them back, one whose wall falls loses them. One that is to be taken down gets no more.
+- **AM-R13 Stock.** What is in the turrets counts for no stock target and not for the fuel of the generator.
+- **AM-R14 Pieces.** Eight rounds take the room of one steel, a shell that of two. A piece of refined fuel gives a flame turret 6 seconds of burning; a piece that is begun is off the books.
+- **AM-R20 First at the bench.** While a turret has a third of its store or less and too little is aboard for it, what it fires is made before all that plans and other orders want, and its steel is kept for it; only what is being mended comes before that, and a piece that is begun is finished first. Only what is ordered is made, and an order that is laid aside is not. At the same mark in the work table the bench comes before research, as before *[ops, for testing; 24 games each with the bounds zero and any, 18 with a half, told no difference that is more than chance]*.
+- **AM-R21 Little left.** Between raids a turret under a third of its store, with something aboard for it, is loaded before all other work but what stands at the highest mark, by any otter that may haul. From the alarm until the lever everybody goes who is up and may haul, and fills what is not full; nobody is woken for it. While the lever stays down after a raid, loading goes on as in the raid *[ops, for testing]*.
+- **AM-R22 One turret, one otter.** A turret that an otter was told to load is left to it, also while it still eats or changes its clothes. When the turret falls or goes, the order is forgotten and what was brought is put down.
+- **AM-R23 Without an order** nothing is made: of 36 games in which nobody ordered rounds none reached day 13, and a third were lost in the second raid. So a notice says it as soon as none are aboard, none are ordered and a turret has less than two thirds left *[ops, for testing]*.
+- **AM-R15 The presets** start with 400 rounds and some shells beside their full turrets.
+- **AM-R16 The bots** that plan a base keep half of what their turrets hold in stock, once they have a bench. They count planned turrets too, so shells are ordered together with the mortar, and their smith makes rounds before it does research while the stores lack more than lies aboard.
 
 ## Small windows (2026-12-25)
 

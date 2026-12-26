@@ -182,16 +182,16 @@ describe('room labels after edits (partial update = full rebuild)', () => {
     expect(draw()[2]).toBe('-#---#-');
     expect(placeBuilding(map, cfg, derived, at(7, 3, 1), 'wall')).toEqual({ ok: true });
     expect(draw()).toEqual(RING_ROOMS);
-    expect(removeBuilding(map, derived, at(7, 3, 1), 'base')).toEqual({ ok: true });
+    expect(removeBuilding(map, cfg, derived, at(7, 3, 1), 'base')).toEqual({ ok: true });
     expect(draw()[2]).toBe('-#---#-');
   });
 
   it('a wreck breaks the room and the repair restores it with the same key', () => {
     const { map, derived, draw } = live(RING);
     const key = roomLabels(map, cfg, derived)[at(7, 2, 2)];
-    expect(wreckTile(map, derived, at(7, 5, 3))).toEqual({ ok: true });
+    expect(wreckTile(map, cfg, derived, at(7, 5, 3))).toEqual({ ok: true });
     expect(draw()[3]).toBe('-#-----');
-    expect(repairTile(map, derived, at(7, 5, 3))).toEqual({ ok: true });
+    expect(repairTile(map, cfg, derived, at(7, 5, 3))).toEqual({ ok: true });
     expect(draw()).toEqual(RING_ROOMS);
     expect(roomLabels(map, cfg, derived)[at(7, 2, 2)]).toBe(key);
   });
@@ -213,7 +213,7 @@ describe('room labels after edits (partial update = full rebuild)', () => {
     expect(placeBuilding(map, cfg, derived, at(7, 4, 3), 'wall')).toEqual({ ok: true });
     expect(draw()).toEqual(['-------', '-#####-', '-#aaa#-', '-#####-', '-#bbb#-', '-#####-', '-------']);
     expect(roomLabels(map, cfg, derived)[at(7, 2, 4)]).toBe(at(7, 2, 4));
-    expect(wreckTile(map, derived, at(7, 3, 3))).toEqual({ ok: true });
+    expect(wreckTile(map, cfg, derived, at(7, 3, 3))).toEqual({ ok: true });
     expect(draw()).toEqual(['-------', '-#####-', '-#aaa#-', '-##a##-', '-#aaa#-', '-#####-', '-------']);
   });
 
@@ -270,9 +270,9 @@ describe('room labels after edits (partial update = full rebuild)', () => {
         const op = Math.floor(rnd() * 10);
         if (op === 9) swapBase(map, cfg, derived, tile(), pick(defs));
         else if (op <= 2) placeBuilding(map, cfg, derived, tile(), op === 2 ? pick(defs) : 'wall');
-        else if (op === 3) removeBuilding(map, derived, tile(), rnd() < 0.7 ? 'base' : 'mount');
-        else if (op === 4) wreckTile(map, derived, tile());
-        else if (op === 5) repairTile(map, derived, tile());
+        else if (op === 3) removeBuilding(map, cfg, derived, tile(), rnd() < 0.7 ? 'base' : 'mount');
+        else if (op === 4) wreckTile(map, cfg, derived, tile());
+        else if (op === 5) repairTile(map, cfg, derived, tile());
         else if (op === 6) setDoorLocked(map, derived, tile(), rnd() < 0.5);
         else if (op === 7) setDoorOpen(map, derived, tile(), rnd() < 0.5);
         else setBuildable(map, derived, [tile(), tile()].slice(0, 1 + Math.floor(rnd() * 2)), rnd() < 0.6);
@@ -308,10 +308,10 @@ describe('room labels after edits (partial update = full rebuild)', () => {
         for (let e = 0; e < batch; e++) {
           const op = Math.floor(rnd() * 8);
           const t = tile();
-          if (op === 0) wreckTile(map, derived, t);
-          else if (op === 1) repairTile(map, derived, t);
-          else if (op === 2) removeBuilding(map, derived, t, 'mount');
-          else if (op === 3) removeBuilding(map, derived, t, 'base');
+          if (op === 0) wreckTile(map, cfg, derived, t);
+          else if (op === 1) repairTile(map, cfg, derived, t);
+          else if (op === 2) removeBuilding(map, cfg, derived, t, 'mount');
+          else if (op === 3) removeBuilding(map, cfg, derived, t, 'base');
           else if (op === 4) placeBuilding(map, cfg, derived, t, rnd() < 0.3 ? 'door' : 'wall');
           else if (op === 5) setDoorLocked(map, derived, t, rnd() < 0.5);
           else if (op === 6) setBuildable(map, derived, [t], false);

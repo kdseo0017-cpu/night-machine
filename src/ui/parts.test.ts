@@ -40,7 +40,7 @@ function setup() {
     step();
   };
   /** What the open card is about, and its buttons. */
-  const card = (): string => thingCard(session, board(), controls.inspected, false, 1, controls.under(board()));
+  const card = (): string => thingCard(session, board(), controls.inspected, false, [], controls.under(board()));
   const buttons = (): string[] => thingGizmos(board(), controls.inspected, controls.liftable(board(), controls.inspected) !== null, controls.under(board())).map((g) => g.name).sort();
   const words = (...keys: string[]): string[] => keys.map((k) => t(k)).sort();
   return { session, controls, board, map, at, step, send, click, card, buttons, words, refused };

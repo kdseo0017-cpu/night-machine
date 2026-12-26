@@ -12,9 +12,11 @@ import { newCrop } from './crops';
 import { footprint, frontOf, objectDef } from './derive';
 import { amountOf, change, lay, lift, objectAt, putDown, rackAt, total } from './goods';
 import { placeBuilding } from '../map/edit';
+import { spanOf } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import { makeMonster } from './monsters';
 import { sideOf } from './raid';
+import { ammoOf, fillStores } from './rounds';
 import type { BattleState, DeckObject, Monster, Otter } from './types';
 
 export interface Bench {
@@ -308,11 +310,28 @@ function aside(t: Bench, tiles: readonly TileIndex[]): void {
   }
 }
 
-/** Puts a finished wall, door or turret on the deck. */
+/** Sets the store of a turret to so many pieces, with the books; `begun` = shots left of one in use. */
+export function setAmmo(t: Bench, tile: TileIndex, pieces: number, begun = 0): void {
+  const { item } = ammoOf(t.config.battle, t.world.state.map.mount[String(tile)]!.def)!;
+  change(t.b.made, item, pieces - amountOf(t.b.magazines[String(tile)]?.holds, item));
+  t.b.magazines[String(tile)] = { holds: pieces > 0 ? { [item]: pieces } : {}, begun };
+}
+
+/** Puts a finished wall, door or turret on the deck; a turret with a full store. */
 export function putBuilding(t: Bench, def: string, x: number, y: number): void {
   const r = placeBuilding(t.world.state.map, t.config, null, t.at(x, y), def);
   if (!r.ok) throw new Error(`no ${def} at ${x}, ${y}: ${r.reason}`);
+  const ammo = ammoOf(t.config.battle, def);
+  if (ammo) setAmmo(t, t.at(x, y), ammo.holds);
   aside(t, [t.at(x, y)]);
+}
+
+/** Puts a finished gun on the deck, on walls of its own where none stand yet; (x, y) = its top-left tile. */
+export function putGun(t: Bench, def: string, x: number, y: number): TileIndex {
+  const { map } = t.world.state;
+  for (const tile of spanOf(map, t.config, def, t.at(x, y))) if (!map.base[String(tile)]) putBuilding(t, t.config.battle.start.outerWall, (tile % map.width) - t.b.deck.x, Math.floor(tile / map.width) - t.b.deck.y);
+  putBuilding(t, def, x, y);
+  return t.at(x, y);
 }
 
 /** Puts a finished object on the deck, turned round when its front would not be free. */
@@ -387,9 +406,18 @@ export function setHour(t: Bench, hour: number): void {
   t.b.startTick = Math.round(hour * perHour) - t.world.clock.tick;
 }
 
+/** Full stores for all turrets that stand on the map now, for a test that has put them there or felled them itself. */
+export function arm(t: Bench): void {
+  fillStores(t.config.battle, t.world.state.map.mount, t.b);
+}
+
 /** Takes every turret and otter out of the fight, so monsters can work undisturbed. */
 export function disarm(t: Bench): void {
-  for (const key of Object.keys(t.world.state.map.mount)) delete t.world.state.map.mount[key];
+  for (const key of Object.keys(t.world.state.map.mount)) {
+    if (t.b.magazines[key]) setAmmo(t, Number(key), 0);
+    delete t.b.magazines[key];
+    delete t.world.state.map.mount[key];
+  }
   t.world.state.map.rev++;
 }
 

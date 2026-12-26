@@ -9,9 +9,10 @@ import { keepsFor, volumeOf } from './goods';
 import { makeObject } from './jobs';
 import { newOtter } from './crew';
 import { newCrop } from './crops';
+import { ammoOf } from './rounds';
 import { startSkills } from './skills';
 import { crush } from './terrain';
-import type { BattleState, Goods } from './types';
+import type { BattleState, Goods, Magazine } from './types';
 
 /** Throws on a start layout the map refuses: a mistake in the config, never a player's doing. */
 function must(result: { ok: true } | { ok: false; reason: string }): void {
@@ -36,7 +37,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
     if (!isInside({ deck, joined }, side, t) || !isOuterTile({ deck, joined }, side, t) || listed(cfg.start.gaps, t)) continue;
     const door = cfg.start.doors.find((d) => at(d.x, d.y) === t);
     must(placeBuilding(map, config, null, t, door?.def ?? cfg.start.outerWall));
-    if (listed(cfg.start.wrecks, t)) must(wreckTile(map, null, t));
+    if (listed(cfg.start.wrecks, t)) must(wreckTile(map, config, null, t));
   }
   for (const t of cfg.start.turrets) must(placeBuilding(map, config, null, at(t.x, t.y), t.def));
   let nextId = 1;
@@ -89,6 +90,14 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
   const heart = objects.find((o) => cfg.objects[o.def]?.fuelStore);
   if (heart && start.fuel > 0) heart.holds[cfg.fuel.item] = start.fuel;
   count(cfg.fuel.item, start.fuel);
+  // The turrets of the start are full [ops 2026-12-26, for testing].
+  const magazines: Record<string, Magazine> = {};
+  for (const t of start.turrets) {
+    const ammo = ammoOf(cfg, t.def);
+    if (!ammo) continue;
+    magazines[String(at(t.x, t.y))] = { holds: { [ammo.item]: ammo.holds }, begun: 0 };
+    count(ammo.item, ammo.holds);
+  }
   const hour = hourTicks(config);
   const battle: BattleState = {
     deck,
@@ -131,6 +140,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
     stance: 'post',
     jobs: [],
     shells: [],
+    magazines,
     aiming: {},
     doors: {},
     nextId: 0,

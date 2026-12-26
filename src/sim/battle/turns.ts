@@ -5,14 +5,18 @@
  * need, kind by kind. The otters work along the same line. There is one exception: when nothing can make what a plan
  * lacks and the machine for it is planned too, that machine goes right before it, or both would wait forever. For the
  * same reason what a plan waits for in its place (./waiting.ts), such as the wall under a turret, comes before it.
+ * Before the whole line stands what a turret with little or nothing in its store is to fire, as far as it is ordered [ops 2026-12-26, for
+ * testing]: without it the plans and the parts would keep the turret silent for days.
  */
 import type { BattleConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import { counted, type Board } from './battle';
 import { objectDef } from './derive';
-import { inputsOf } from './devices';
+import { batchesFor, batchOf, inputsNow } from './devices';
 import { amountOf, available, change, inside, kindsIn, missing, objectBusy, promised, recipeOf, rooted, total, trayRoom } from './goods';
 import { jobShut, jobTakes, rankOfJob } from './jobs';
+import { isOpen } from './research';
+import { readAmmo } from './rounds';
 import type { DeckObject, Goods, Job } from './types';
 import { waitsFor } from './waiting';
 import { canGoOut } from './ways';
@@ -31,6 +35,8 @@ export interface Turns {
   /** Pieces that the plans wait for and that nobody has begun, and those that lie begun in a machine. */
   toMake: Goods;
   begun: Goods;
+  /** Pieces that turrets with little or nothing left wait for and that nobody has begun: they are made before all others. */
+  urgent: Goods;
   /** What is kept to make each product of. */
   parts: Readonly<Record<string, Goods>>;
   /** What no plan needs. */
@@ -88,8 +94,8 @@ function pool(g: Board, line: readonly Job[]): Pool {
       else if (o.on && !device?.dishes) change(out.trays, item, amountOf(o.holds, item));
     }
     if (!device || !rooted(g, o)) continue;
-    for (const input of inputsOf(device, o.makes)) change(out.left, input.item, -input.per);
-    if (o.on && !objectBusy(g, o)) change(out.soon, o.makes, 1);
+    for (const input of inputsNow(g, o, o.makes)) change(out.left, input.item, -input.per);
+    if (o.on && !objectBusy(g, o)) change(out.soon, o.makes, batchOf(cfg, o.makes));
   }
   return out;
 }
@@ -102,6 +108,21 @@ function pool(g: Board, line: readonly Job[]): Pool {
 function outOfReach(g: Board, j: Job): boolean {
   const shut = jobShut(g, j);
   return shut === 'notAnchored' || shut === 'rock' || shut === 'bunker' || shut === 'guards';
+}
+
+/** What turrets lack that have little or nothing left (`AmmoConfig.firstBelow`), as far as it is ordered. */
+function silentNeeds(g: Board): Goods {
+  const out: Goods = {};
+  for (const key of Object.keys(g.b.magazines)) {
+    const x = readAmmo(g, Number(key) as TileIndex);
+    if (x && x.shots <= x.most * g.cfg.ammo.firstBelow) change(out, x.item, x.holds - x.pieces);
+  }
+  for (const item of Object.keys(out)) {
+    const target = g.b.targets[item];
+    const most = !target || target.paused || (target.way === 'stock' && target.resting) || !isOpen(g, item) ? 0 : target.way === 'stock' ? target.amount : target.way === 'count' ? target.count : Infinity;
+    out[item] = Math.min(amountOf(out, item), most);
+  }
+  return out;
 }
 
 /** The line as it is, or as it would be with this plan at its head. */
@@ -118,6 +139,7 @@ function lineUp(g: Board, ahead: number): Turns {
   const products: string[] = [];
   const toMake: Goods = {};
   const begun: Goods = {};
+  const urgent: Goods = {};
   const parts: Record<string, Goods> = {};
   const waits = (j: Job): boolean => Object.keys(j.cost).some((item) => missing(j, item) > 0);
   const { left, soon, trays } = pool(g, b.jobs.filter(waits));
@@ -239,10 +261,23 @@ function lineUp(g: Board, ahead: number): Turns {
     behind.set(j.id, firsts);
     for (const item of wants) if (!first.has(item)) first.set(item, { id: j.id, stroke });
   };
+  const needs = silentNeeds(g);
+  /** What is being mended keeps its goods all the same. */
+  const mends = (item: string): number => b.jobs.reduce((sum, j) => sum + (j.kind === 'repair' ? missing(j, item) : 0), 0);
+  for (const item of Object.keys(needs).sort()) {
+    const recipe = b.objects.map((o) => objectDef(cfg, o).device?.recipes?.[item]).find((x) => x);
+    const more = amountOf(needs, item) - amountOf(left, item) - amountOf(soon, item);
+    if (!recipe || more <= 0) continue;
+    const pays = (way: Goods): boolean => Object.keys(way).every((x) => amountOf(left, x) >= amountOf(way, x));
+    const way = recipe.or && !pays(recipe.takes) && pays(recipe.or) ? recipe.or : recipe.takes;
+    for (const x of Object.keys(way)) change((parts[item] ??= {}), x, take(left, x, Math.min(batchesFor(cfg, item, more) * amountOf(way, x), Math.max(0, amountOf(left, x) - mends(x)))));
+    urgent[item] = more;
+    products.push(item);
+  }
   line.forEach((_, i) => {
     if (!seen.has(i)) visit(i);
   });
-  return { place, gets, lacks, behind, products, toMake, begun, parts, left };
+  return { place, gets, lacks, behind, products, toMake, begun, urgent, parts, left };
 }
 
 /** Takes up to so many out of a pile. How many it were. */
@@ -314,7 +349,7 @@ export function shareFor(g: Board, o: DeckObject, item: string, makes: string, a
  */
 export function leastShare(g: Board, item: string, makes: string, all: number): number {
   const others = Object.values(g.cfg.objects).some(({ device }) =>
-    device?.recipes ? Object.keys(device.recipes).some((x) => x !== makes && device.recipes?.[x]?.takes[item]) : device?.takes?.item === item && device.makes.some((x) => x !== makes),
+    device?.recipes ? Object.keys(device.recipes).some((x) => x !== makes && (device.recipes?.[x]?.takes[item] || device.recipes?.[x]?.or?.[item])) : device?.takes?.item === item && device.makes.some((x) => x !== makes),
   );
   return others ? 0 : g.b.jobs.reduce((left, j) => left - Math.max(0, missing(j, item)), all);
 }

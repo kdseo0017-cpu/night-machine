@@ -8,6 +8,7 @@
  * - standard: set by hand to what the director did in a recorded game (docs/BENCH.md), which makes it the upper middle and
  *   not the average player. Walls around both modules, firing steps all along them, eight turrets by day 3 spread
  *   around the hull, then a mortar and flames; an otter that is badly hurt goes inside. When the defence is ready at the alarm it lets the otters work on until the monsters are near.
+ *   standardLate is the same with the lever up until some seconds after the first hit, as the director does it.
  *   standardTurrets and standardWalls lean to one side: basic turrets alone, or fewer of them behind better walls.
  * - exploiter: no delays, and whatever is cheapest: three basic turrets, then flames alone, a tank behind a door, the lever as
  *   late as it goes without loss.
@@ -27,13 +28,15 @@ import { nearest } from '../bench/near';
 import { draw, ringOf } from './defence';
 import { drawOf, type Buy, type Plan } from './battlebots';
 
-export type Person = 'novice' | 'standard' | 'standardTurrets' | 'standardWalls' | 'exploiter';
+export type Person = 'novice' | 'standard' | 'standardLate' | 'directorNow' | 'directorGun' | 'directorTwo' | 'standardTurrets' | 'standardWalls' | 'exploiter';
 
 export interface Policy {
   /** Hours between two looks at the base; 0 = always there. */
   looks: number;
   /** -1 = the lever goes down at the alarm. Otherwise the tiles from the machine at which the nearest monster makes it pull. */
   lever: number;
+  /** Instead of `lever`: seconds after the first hit on a monster at which it pulls, with the lever up until then. */
+  afterHit?: number;
   /** With `lever`: pulls at once unless turrets and walls stand and nobody is down. */
   ready: boolean;
   /** Steps of the wall it draws over the hull, in this order: 1 = bound stone, 2 = concrete. */
@@ -47,6 +50,11 @@ export interface Policy {
 export const PEOPLE: Record<Person, Policy> = {
   novice: { looks: 2, lever: -1, ready: false, walls: [], wallsLast: false, retreat: 0 },
   standard: { looks: 0, lever: 40, ready: true, walls: [1], wallsLast: true, retreat: 0.4 },
+  // The director's own habit: turrets fire for a while before the lever goes down.
+  standardLate: { looks: 0, lever: 0, afterHit: 8, ready: false, walls: [1], wallsLast: true, retreat: 0.4 },
+  directorNow: { looks: 0, lever: 40, ready: true, walls: [1], wallsLast: false, retreat: 0.4 },
+  directorGun: { looks: 0, lever: 40, ready: true, walls: [1], wallsLast: false, retreat: 0.4 },
+  directorTwo: { looks: 0, lever: 40, ready: true, walls: [1], wallsLast: false, retreat: 0.4 },
   standardTurrets: { looks: 0, lever: 40, ready: true, walls: [1], wallsLast: true, retreat: 0.4 },
   standardWalls: { looks: 0, lever: 40, ready: true, walls: [1, 2], wallsLast: false, retreat: 0.4 },
   // The latest that cost nothing one could measure (docs/BENCH.md, the lever).
@@ -72,9 +80,16 @@ function fullLoad(): number {
 export function peoplePlans(sensible: readonly Buy[]): Record<Person, Plan> {
   const calm = sensible.filter((x) => x !== 'turret' && x !== 'mortar' && x !== 'module');
   const standard: Plan = { buys: ['researchBench', 'pebbleBoard', 'refinery', 'materialRack', 'fuelTank', 'mortar', 'materialRack'], then: ['flame', 'mortar', 'turret'], load: fullLoad(), shale: 500, roams: true, wraps: true, posts: true, guns: 7, seats: 'spread', finds: ['mortar', 'refinery'] };
+  const directorNow: Plan = { ...standard, guns: 4, buys: ['researchBench', 'pebbleBoard', 'materialRack', 'fuelTank', 'refinery', 'mortar', 'materialRack'], then: ['mortar', 'flame', 'flame'], load: 2, finds: ['mortar', 'refinery'] };
   return {
     novice: { buys: [...calm, 'turret'], then: ['turret'], shale: 500, roams: true, late: true, seats: 'bunched', table: false },
     standard,
+    standardLate: standard,
+    // The director's newest record: few basic turrets, walls and research early, a mortar and two flames late, no more after that.
+    directorNow,
+    // The same with tier 2 and the autocannon as its goal from day 8 on.
+    directorGun: { ...directorNow, grows: { room: false, gun: 'autocannon', from: 8 } },
+    directorTwo: { ...directorNow, grows: { room: false, gun: 'autocannon', from: 8, second: true } },
     standardTurrets: { ...standard, then: ['turret'], load: undefined },
     standardWalls: { ...standard, guns: 4, then: ['turret'], load: 1.4, finds: ['concrete', 'mortar', 'refinery'] },
     // Flames alone were the best mix for the steel (docs/BENCH.md), and the second tank comes to stand behind a door.
@@ -103,7 +118,10 @@ export function seat(world: World, b: BattleState, how: 'spread' | 'bunched', we
   const { width, base, mount } = world.state.map;
   const taken = [...Object.keys(mount).map(Number), ...b.jobs.filter((j) => weapons[j.def]).map((j) => j.tile)];
   const away = (tile: number): number => Math.min(...taken.map((t) => Math.hypot((t % width) - (tile % width), Math.floor(t / width) - Math.floor(tile / width))));
+  // A thing on the hull, such as a rig, keeps its tile.
+  const things = new Set(b.objects.map((o) => o.tile));
   const free = (whole ? outline(b, width) : ringOf(b, width)).filter((tile) => {
+    if (things.has(tile)) return false;
     const stands = base[String(tile)];
     if (whole && !stands) return !taken.includes(tile);
     return stands && !stands.wrecked && !stands.door && !taken.includes(tile) && !b.jobs.some((j) => j.tile === tile);
@@ -135,9 +153,16 @@ function isReady(world: World, b: BattleState): boolean {
   return !Object.values(map.mount).some((x) => x.wrecked) && !ringOf(b, map.width).some((tile) => map.base[String(tile)]?.wrecked !== false) && b.otters.every((o) => !o.down);
 }
 
+/** Has any monster of this raid been hit? */
+function isHit({ monsters, records }: BattleState, { battle }: GameConfig): boolean {
+  return Object.values(records.at(-1)?.kills ?? {}).some((n) => n > 0) || monsters.some((m) => m.hp < (battle.monsters[m.def]?.hp ?? 0));
+}
+
 /** Pulls the lever, and has the machine stand for the fight: the bots do not fight on the move yet. */
-export function pullStanding({ travel }: BattleState): GameCommand[] {
+export function pullStanding({ travel, era }: BattleState): GameCommand[] {
   const pull: GameCommand = { type: 'lever.set', down: true };
+  // In the dark a machine that stands is swallowed.
+  if (era.dark) return [pull];
   return isBound(travel, true) || awaitsFuel(travel) ? [pull, { type: 'travel.set', moving: false }] : [pull];
 }
 
@@ -149,6 +174,8 @@ export function withPeople(name: string, config: GameConfig, inner: (world: Worl
   const hour = hourTicks(config);
   /** Otters it has sent away in this raid. */
   const sent = new Set<number>();
+  /** Tick at which it saw the first hit of this raid, or -1. */
+  let hit = -1;
   return (world) => {
     const b = world.state.battle;
     if (!b) return [];
@@ -163,9 +190,14 @@ export function withPeople(name: string, config: GameConfig, inner: (world: Worl
         return tile === null ? [] : [{ type: 'otter.move', otter: hurt.id, tile }];
       }
       if (!seen) return [];
+      if (policy.afterHit !== undefined) {
+        if (hit < 0 && isHit(b, config)) hit = world.clock.tick;
+        return hit >= 0 && world.clock.tick - hit >= policy.afterHit * config.tickRate ? pullStanding(b) : [];
+      }
       return policy.lever < 0 || (policy.ready && !isReady(world, b)) || nearest(world, config).near <= policy.lever ? pullStanding(b) : [];
     }
     sent.clear();
+    hit = -1;
     const now = calendarTick(b, world.clock);
     const { dark, toDark } = skyAt(config, now);
     const pressing = b.leverDown || dark || toDark <= EVENING * hour || b.travel.phase !== 'anchored';

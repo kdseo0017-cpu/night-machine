@@ -159,12 +159,12 @@ console.log(`map bench ${size} x ${size}, ${reps} repetitions per case`);
   const door = idx(15, 20); // a door of the room grid
   const roomTile = idx(13, 13); // inside a room
   editCase('wreck / repair a wall between two rooms', roomGrid, [
-    (m, d) => wreckTile(m, d, inner),
-    (m, d) => repairTile(m, d, inner),
+    (m, d) => wreckTile(m, cfg, d, inner),
+    (m, d) => repairTile(m, cfg, d, inner),
   ]);
   editCase('wreck / repair an outer wall (room <-> outside)', roomGrid, [
-    (m, d) => wreckTile(m, d, outer),
-    (m, d) => repairTile(m, d, outer),
+    (m, d) => wreckTile(m, cfg, d, outer),
+    (m, d) => repairTile(m, cfg, d, outer),
   ]);
   editCase('lock / unlock a door (path grids only)', roomGrid, [
     (m, d) => setDoorLocked(m, d, door, true),
@@ -176,11 +176,11 @@ console.log(`map bench ${size} x ${size}, ${reps} repetitions per case`);
   ]);
   editCase('build / remove a wall mid open map (long outside flood)', emptyGrid, [
     (m, d) => placeBuilding(m, cfg, d, idx(size >> 1, size >> 1), 'wall'),
-    (m, d) => removeBuilding(m, d, idx(size >> 1, size >> 1), 'base'),
+    (m, d) => removeBuilding(m, cfg, d, idx(size >> 1, size >> 1), 'base'),
   ]);
   editCase('build / remove a wall in the open outside band', roomGrid, [
     (m, d) => placeBuilding(m, cfg, d, idx(4, 4), 'wall'),
-    (m, d) => removeBuilding(m, d, idx(4, 4), 'base'),
+    (m, d) => removeBuilding(m, cfg, d, idx(4, 4), 'base'),
   ]);
   const pocket = (): MapState => {
     const m = roomGrid();
@@ -189,15 +189,15 @@ console.log(`map bench ${size} x ${size}, ${reps} repetitions per case`);
   };
   editCase('close / open a 1-tile pocket in the outside band', pocket, [
     (m, d) => placeBuilding(m, cfg, d, idx(3, 4), 'wall'),
-    (m, d) => removeBuilding(m, d, idx(3, 4), 'base'),
+    (m, d) => removeBuilding(m, cfg, d, idx(3, 4), 'base'),
   ]);
   editCase('wreck / repair the wall of one huge room', hugeRoom, [
-    (m, d) => wreckTile(m, d, idx(size >> 1, 1)),
-    (m, d) => repairTile(m, d, idx(size >> 1, 1)),
+    (m, d) => wreckTile(m, cfg, d, idx(size >> 1, 1)),
+    (m, d) => repairTile(m, cfg, d, idx(size >> 1, 1)),
   ]);
   editCase('build / remove a pillar inside one huge room', hugeRoom, [
     (m, d) => placeBuilding(m, cfg, d, idx(size >> 1, size >> 1), 'wall'),
-    (m, d) => removeBuilding(m, d, idx(size >> 1, size >> 1), 'base'),
+    (m, d) => removeBuilding(m, cfg, d, idx(size >> 1, size >> 1), 'base'),
   ]);
 }
 

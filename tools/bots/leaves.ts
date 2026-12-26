@@ -22,6 +22,7 @@ const OWN: Partial<Record<BotName, readonly string[]>> = {
   standardWalls: ['module', 'flame', 'mortar'],
   standardTurrets: [...WALLS, 'module', 'flame', 'mortar'],
   standard: [...WALLS, 'module'],
+  standardLate: [...WALLS, 'module'],
   // Walls and what else is new come to its mind late or never.
   novice: [...WALLS, 'module', 'flame', 'mortar'],
   exploiter: [...WALLS, 'module', 'mortar'],

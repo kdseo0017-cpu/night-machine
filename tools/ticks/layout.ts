@@ -6,6 +6,7 @@ import { START_CONFIGS, type GameConfig } from '../../src/config';
 import type { World } from '../../src/core/types';
 import { total } from '../../src/sim/battle/goods';
 import { hourTicks } from '../../src/sim/battle/calendar';
+import { fillStores } from '../../src/sim/battle/rounds';
 import { placeBuilding, wreckTile } from '../../src/sim/map/edit';
 import type { GameCommand } from '../../src/sim/types';
 
@@ -127,10 +128,14 @@ export function furnish(world: World, config: GameConfig, layout: Layout, order:
   };
   for (const w of layout.walls) {
     must(placeBuilding(map, config, null, tile(w.at), w.def));
-    if (w.mount) must(placeBuilding(map, config, null, tile(w.at), w.mount));
-    if (w.wrecked) must(wreckTile(map, null, tile(w.at)));
+  }
+  // A large gun needs all of its walls first.
+  for (const w of layout.walls) if (w.mount) must(placeBuilding(map, config, null, tile(w.at), w.mount));
+  for (const w of layout.walls) {
+    if (w.wrecked) must(wreckTile(map, config, null, tile(w.at)));
     if (w.damage > 0) b.damage[String(tile(w.at))] = w.damage;
   }
+  fillStores(config.battle, map.mount, b);
   if ('tier' in b) b.tier = layout.tier;
   layout.objects.forEach(({ on, makes, progress, accepts, holds, fresh }, i) => Object.assign(b.objects[i] as object, { on, makes, progress, accepts: [...accepts], holds: { ...holds }, fresh: { ...fresh } }));
   b.objectsRev++;

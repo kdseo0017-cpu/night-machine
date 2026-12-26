@@ -5,6 +5,8 @@
 import type { BattleConfig } from '../../config';
 import type { MapState, TileIndex } from '../map/types';
 import type { Board } from './battle';
+import { mountAt } from './mounts';
+import { jobTiles } from './placement';
 import type { Goods, Job } from './types';
 
 /** The place of a wall or door in the list of steps, 0 = the first; -1 = it is none of them. */
@@ -62,10 +64,10 @@ export function raiseProblem(g: Board, drawn: string, tile: TileIndex): string |
   if (!to) return 'noBetter';
   // A turret, also one that is only planned, needs a wall under it. Dents are mended in the meantime.
   const turns = !sameKind(cfg, there.def, to);
-  const mount = map.mount[String(tile)];
+  const mount = mountAt(g, tile);
   if (turns && mount) return `stands:${mount.def}`;
   const inWay = (j: Job): boolean => (j.layer === 'mount' ? turns : j.kind !== 'repair' || j.needed > 0);
-  return b.jobs.some((j) => j.tile === tile && inWay(j)) ? 'occupied' : null;
+  return b.jobs.some((j) => (j.tile === tile || (j.layer === 'mount' && jobTiles(g, j).includes(tile))) && inWay(j)) ? 'occupied' : null;
 }
 
 /** Is it a raise that leaves the tile what it is, a wall or a door? */

@@ -32,6 +32,8 @@ export function doing(session: Session, board: Board, o: Otter): string {
   if (o.outfit === 'work' && isCalled(board, o)) return t('otter.toGear');
   if (o.meal) return t(o.meal.left > 0 ? 'otter.eat' : 'otter.toMeal', { item: t(`item.${o.meal.item}`) });
   if (o.bed >= 0) return t('otter.toBed');
+  // Also one that is called to fight brings rounds in between.
+  if (o.haul?.to.at === 'mount') return t(o.haul.loading ? 'otter.load' : 'otter.toLoad', { item: t(`item.${o.haul.item}`), thing: t(`thing.${board.map.mount[String(o.haul.to.id)]?.def ?? ''}`) });
   if (o.outfit === 'gear') {
     if (o.order >= 0) return ordered();
     return t(!b.leverDown ? 'otter.guard' : b.stance === 'inside' ? 'otter.shelter' : 'otter.fight');

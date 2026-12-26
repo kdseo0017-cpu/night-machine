@@ -11,7 +11,7 @@
  * that is not an integer in [0, width * height) is `outOfBounds` (`inBounds` in ./tiles).
  */
 import type { GameConfig } from '../../config';
-import { inBounds } from './tiles';
+import { inBounds, mountOn, spanOf } from './tiles';
 import type { Building, BuildingLayer, DoorState, EditResult, MapDerived, MapState, TileIndex } from './types';
 
 /** A 0 x 0 map with nothing on it and rev 0 (the starting state until a starting layout is decided). */
@@ -75,8 +75,8 @@ export function setBuildable(map: MapState, derived: MapDerived | null, tiles: r
  * unlocked (`door: { open: false, locked: false }`); any other building gets `door: null`.
  * Rejects: `outOfBounds`, `unknownDef` (no such record), `notBuildable`; then
  * - base: `occupied` (the tile already has a base building);
- * - mount: `noMountBase` (no base building, or its def is not `mountable`), `baseWrecked` (the base is
- *   wrecked), `occupied` (the tile already has a mount).
+ * - mount, for every tile it takes (`tile` = its top-left one): `outOfBounds`, `notBuildable`, `noMountBase` (no base
+ *   building, or its def is not `mountable`), `baseWrecked` (the base is wrecked), `occupied` (another mount is there).
  */
 export function placeBuilding(
   map: MapState,
@@ -95,11 +95,13 @@ export function placeBuilding(
     if (map.base[key] !== undefined) return fail('occupied');
     map.base[key] = building;
   } else {
-    const base = map.base[key];
-    const baseDef = base !== undefined ? config.buildings[base.def] : undefined;
-    if (base === undefined || baseDef === undefined || !baseDef.mountable) return fail('noMountBase');
-    if (base.wrecked) return fail('baseWrecked');
-    if (map.mount[key] !== undefined) return fail('occupied');
+    const span = spanOf(map, config, def, tile);
+    if (span.length === 0) return fail('outOfBounds');
+    if (span.some((t) => map.buildable[t] !== 1)) return fail('notBuildable');
+    const bases = span.map((t) => map.base[String(t)]);
+    if (bases.some((base) => base === undefined || config.buildings[base.def]?.mountable !== true)) return fail('noMountBase');
+    if (bases.some((base) => base?.wrecked)) return fail('baseWrecked');
+    if (span.some((t) => mountOn(map, config, t) >= 0)) return fail('occupied');
     map.mount[key] = building;
   }
   return markChanged(map, derived, [tile]);
@@ -119,39 +121,43 @@ export function swapBase(map: MapState, config: GameConfig, derived: MapDerived 
   const old = map.base[key];
   if (old === undefined) return fail('empty');
   if (old.wrecked) return fail('wrecked');
-  if (map.mount[key] !== undefined && !record.mountable) return fail('mountAttached');
+  if (!record.mountable && mountOn(map, config, tile) >= 0) return fail('mountAttached');
   map.base[key] = { def, wrecked: false, door: record.door ? (old.door ?? { open: false, locked: false }) : null };
   return markChanged(map, derived, [tile]);
 }
 
 /**
- * Remove the building in `layer` from `tile`.
+ * Remove the building in `layer` from `tile`; a mount goes by any tile that it takes.
  * Rejects: `outOfBounds`, `empty` (nothing in that layer), `mountAttached` (removing a base that still has
  * a mount: director decision 2026-12-19, a turret must be detached before its wall is demolished).
  */
-export function removeBuilding(map: MapState, derived: MapDerived | null, tile: TileIndex, layer: BuildingLayer): EditResult {
+export function removeBuilding(map: MapState, config: GameConfig, derived: MapDerived | null, tile: TileIndex, layer: BuildingLayer): EditResult {
   if (!inBounds(map, tile)) return fail('outOfBounds');
-  const key = String(tile);
-  const slot = layer === 'base' ? map.base : map.mount;
-  if (slot[key] === undefined) return fail('empty');
-  if (layer === 'base' && map.mount[key] !== undefined) return fail('mountAttached');
-  delete slot[key];
+  const mount = mountOn(map, config, tile);
+  if (layer === 'mount') {
+    if (mount < 0) return fail('empty');
+    delete map.mount[String(mount)];
+    return markChanged(map, derived, [tile]);
+  }
+  if (map.base[String(tile)] === undefined) return fail('empty');
+  if (mount >= 0) return fail('mountAttached');
+  delete map.base[String(tile)];
   return markChanged(map, derived, [tile]);
 }
 
 /**
  * Wreck the base building of `tile`; a mount on it is wrecked too (director decision 2026-12-19: when a
- * wall falls, the turret on it drops and is wrecked in place). Door state is kept as is.
+ * wall falls, the turret on it drops and is wrecked in place), whichever of its tiles this is. Door state is kept as is.
  * Rejects: `outOfBounds`, `empty` (no base building), `alreadyWrecked` (the base is wrecked).
  */
-export function wreckTile(map: MapState, derived: MapDerived | null, tile: TileIndex): EditResult {
+export function wreckTile(map: MapState, config: GameConfig, derived: MapDerived | null, tile: TileIndex): EditResult {
   if (!inBounds(map, tile)) return fail('outOfBounds');
   const key = String(tile);
   const base = map.base[key];
   if (base === undefined) return fail('empty');
   if (base.wrecked) return fail('alreadyWrecked');
   base.wrecked = true;
-  const mount = map.mount[key];
+  const mount = map.mount[String(mountOn(map, config, tile))];
   if (mount !== undefined) mount.wrecked = true;
   return markChanged(map, derived, [tile]);
 }
@@ -159,17 +165,20 @@ export function wreckTile(map: MapState, derived: MapDerived | null, tile: TileI
 /**
  * Repair one step on `tile`: the base if it is wrecked, otherwise the mount (director decision 2026-12-19:
  * repairing a turret queues the wall under it first). Door state comes back as it was.
- * Rejects: `outOfBounds`, `empty` (no base building), `notWrecked` (neither base nor mount is wrecked).
+ * Rejects: `outOfBounds`, `empty` (no base building), `notWrecked` (neither base nor mount is wrecked), `baseWrecked` (the
+ * mount lies on another wall that is wrecked).
  */
-export function repairTile(map: MapState, derived: MapDerived | null, tile: TileIndex): EditResult {
+export function repairTile(map: MapState, config: GameConfig, derived: MapDerived | null, tile: TileIndex): EditResult {
   if (!inBounds(map, tile)) return fail('outOfBounds');
   const key = String(tile);
   const base = map.base[key];
   if (base === undefined) return fail('empty');
-  const mount = map.mount[key];
+  const from = mountOn(map, config, tile);
+  const mount = map.mount[String(from)];
   if (base.wrecked) {
     base.wrecked = false;
   } else if (mount !== undefined && mount.wrecked) {
+    if (spanOf(map, config, mount.def, from).some((t) => map.base[String(t)]?.wrecked !== false)) return fail('baseWrecked');
     mount.wrecked = false;
   } else {
     return fail('notWrecked');

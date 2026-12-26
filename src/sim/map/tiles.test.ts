@@ -22,6 +22,8 @@ describe('building records (director decisions 2026-12-19; the one place these p
       roomBoundary: true,
       door: false,
       mountable: true,
+      w: 1,
+      h: 1,
     });
   });
 
@@ -33,6 +35,8 @@ describe('building records (director decisions 2026-12-19; the one place these p
       roomBoundary: true,
       door: true,
       mountable: false,
+      w: 1,
+      h: 1,
     });
   });
 
@@ -44,7 +48,16 @@ describe('building records (director decisions 2026-12-19; the one place these p
       roomBoundary: false,
       door: false,
       mountable: false,
+      w: 1,
+      h: 1,
     });
+  });
+
+  it('only turrets take more than one tile, and none of them blocks anything itself', () => {
+    for (const def of Object.values(cfg.buildings)) {
+      if (def.w * def.h > 1) expect(def.layer).toBe('mount');
+      if (def.layer === 'mount') expect([def.blocksMove, def.blocksSight, def.roomBoundary, def.mountable]).toEqual([false, false, false, false]);
+    }
   });
 
   it('only base buildings can carry door state', () => {

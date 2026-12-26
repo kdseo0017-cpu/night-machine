@@ -387,6 +387,9 @@ export const dayNumbers: DayConfig = {
     turret: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
     mortar: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
     flame: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
+    autocannon: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
+    steelRound: { way: 'stock', amount: 0, most: 9900, steps: [100, 500] },
+    explosiveShell: { way: 'stock', amount: 0, most: 990, steps: [5, 20] },
     // Enough for one flame turret [ops, for testing]: a first generator burns only the raw fuel that this is made of.
     chemfuel: { way: 'stock', amount: 20, most: 999, steps: [10, 50] },
     luxuryMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },

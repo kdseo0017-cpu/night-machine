@@ -47,4 +47,20 @@ describe('the lever', () => {
     };
     expect(pull('standard', inside).seconds).toBeGreaterThan(3);
   });
+
+  it('stays up until some seconds after the first hit for the one that waits, ready or not', () => {
+    const { sim, world } = stage(layoutFrom(PLAIN), { shard: 10 }, 'east', 3);
+    const act = withPeople('standardLate', sim.config, () => []);
+    sim.step(world, [{ type: 'debug.raid', count: 1 }]);
+    const b = world.state.battle!;
+    const full = (def: string): number => sim.config.battle.monsters[def]?.hp ?? 0;
+    let hit = -1;
+    while (!b.leverDown && world.clock.tick < 90 * sim.config.tickRate) {
+      sim.step(world, act(world));
+      if (hit < 0 && (b.monsters.some((m) => m.hp < full(m.def)) || Object.values(b.records.at(-1)!.kills).some((n) => n > 0))) hit = world.clock.tick;
+    }
+    expect(b.leverDown).toBe(true);
+    expect(hit).toBeGreaterThan(0);
+    expect((world.clock.tick - hit) / sim.config.tickRate).toBeCloseTo(PEOPLE.standardLate.afterHit!, 0);
+  });
 });

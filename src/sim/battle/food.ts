@@ -8,7 +8,7 @@ import { assignCare } from './care';
 import { hourTicks, type Sky } from './calendar';
 import { growCrops, lightCrops } from './crops';
 import { objectDef } from './derive';
-import { coldRacks, homePower, litCrops } from './devices';
+import { batchOf, coldRacks, homePower, litCrops } from './devices';
 import { amountOf, available, change, keepsFor, kindsIn, objectAt, objectBusy, takeFrom, total } from './goods';
 import { nowTick, recalls, remember } from './needs';
 import { awaited } from './turns';
@@ -183,7 +183,7 @@ export function runFood(g: Battle): void {
  */
 export function stockOf(g: Board, item: string): number {
   let sum = finished(g, item);
-  for (const o of g.b.objects) if (o.makes === item && underWay(g, o)) sum++;
+  for (const o of g.b.objects) if (o.makes === item && underWay(g, o)) sum += batchOf(g.cfg, item);
   return sum;
 }
 
@@ -223,7 +223,7 @@ export function plainOnly(g: Board): boolean {
  */
 export function owed(g: Board, item: string): number {
   const lack = awaited(g, item);
-  return lack === 0 ? 0 : Math.max(0, lack - g.b.objects.filter((o) => o.makes === item && o.on && underWay(g, o) && !objectBusy(g, o)).length);
+  return lack === 0 ? 0 : Math.max(0, lack - batchOf(g.cfg, item) * g.b.objects.filter((o) => o.makes === item && o.on && underWay(g, o) && !objectBusy(g, o)).length);
 }
 
 /** Is nothing ordered of a product? */
@@ -277,7 +277,7 @@ function asked(g: Board, item: string): number {
   return target.count - Math.max(0, begun(g, item) - awaited(g, item));
 }
 
-/** How many more pieces of a product are wanted now: what plans wait for whatever is ordered, and what the order asks for. */
+/** How many more pieces of a product are wanted now, whatever comes out at a time: what plans wait for whatever is ordered, and what the order asks for. */
 export function moreWanted(g: Board, item: string): number {
   const more = Math.max(0, asked(g, item));
   // A piece that a plan waits for counts for a stock too, but never for an order for so many.
@@ -298,7 +298,7 @@ export function tickOff(g: Battle, item: string): void {
   const all = dishes(g);
   const stands = all.includes(item) && plainOnly(g) && dishesShort(g) === 0;
   const target = g.b.targets[[item, ...(stands ? all : [])].find((x) => countOf(g, x) > 0) ?? ''];
-  if (target) target.count--;
+  if (target) target.count = Math.max(0, target.count - batchOf(g.cfg, item));
 }
 
 /**

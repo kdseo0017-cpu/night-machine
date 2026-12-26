@@ -17,6 +17,10 @@ export interface Look {
   sheds?: boolean;
   /** Monsters: bullets glance off its shell while that is cold. */
   shell?: boolean;
+  /** Guns: they fire a stream of rounds that are seen on their way, not single shots. */
+  stream?: boolean;
+  /** Guns: they throw out empty cases, which stay lying about. */
+  cases?: boolean;
   /** Walls and doors: bound with iron bands, or cast in one piece with bars inside; none = plain stone. */
   finish?: 'bound' | 'cast';
 }
@@ -28,8 +32,9 @@ const LOOKS: Record<string, Look> = {
   boundDoor: { shape: 'door', face: '#cf8a44', light: '#f5c283', dark: '#6c4522', accent: '#8d5a2a', finish: 'bound' },
   concreteWall: { shape: 'wall', face: '#c9cecd', light: '#e8ebea', dark: '#7b8284', accent: '#a9afb0', finish: 'cast' },
   concreteDoor: { shape: 'door', face: '#dcc095', light: '#f4e2c2', dark: '#82705a', accent: '#a58f70', finish: 'cast' },
-  turret: { shape: 'gun', face: '#d9dee1', light: '#ffffff', dark: '#4b545b', accent: '#ff9a2e' },
+  turret: { shape: 'gun', face: '#d9dee1', light: '#ffffff', dark: '#4b545b', accent: '#ff9a2e', cases: true },
   mortar: { shape: 'tube', face: '#b9c2a5', light: '#e6edd2', dark: '#444b38', accent: '#ff7a2e' },
+  autocannon: { shape: 'gun', face: '#cbd2d6', light: '#f4f6f7', dark: '#41494f', accent: '#ff9a2e', stream: true, cases: true },
   flame: { shape: 'jet', face: '#a9b0b4', light: '#dfe5e8', dark: '#3f464c', accent: '#ff9a2e' },
   firingStep: { shape: 'step', face: '#e0b04a', light: '#ffdf8d', dark: '#7a5c1f', accent: '#5a4418' },
   gearRack: { shape: 'rack', face: '#6f7f93', light: '#a9bace', dark: '#35404d', accent: '#ff9a2e' },
@@ -86,9 +91,12 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   ore: { face: '#ff8f38', light: '#ffd3a0', dark: '#6d483a' },
   stone: { face: '#939495', light: '#cfd0cf', dark: '#5a5c5f' },
   steel: { face: '#a3b4c1', light: '#e8f0f6', dark: '#5b6b79' },
+  steelRound: { face: '#d9a441', light: '#f6dc94', dark: '#7d5519' },
+  explosiveShell: { face: '#7f8f63', light: '#b9c795', dark: '#414b33' },
   turret: { face: '#a3aeb8', light: '#c9d3dc', dark: '#4b545d' },
   mortar: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   flame: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
+  autocannon: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   mushroom: { face: '#df6a4f', light: '#fbe9d0', dark: '#7d3022' },
   potato: { face: '#c79a58', light: '#5f4120', dark: '#a0763c' },
   luxuryMeal: { face: '#f0b64a', light: '#f4f8fa', dark: '#d8402e' },
@@ -159,6 +167,27 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
       ['#8793a0', 'M4 8.5L5.5 7 8.5 10l3-3L13 8.5 10 11.5l3 3L11.5 16l-3-3-3 3L4 14.5l3-3z'],
       [face, 'M11 5l2-3 4 3-2 3z'],
     ),
+  // A piece of a belt: three brass cartridges with steel points, held by one dark link.
+  steelRound: ({ face, light, dark }) =>
+    flat(
+      [dark, 'M1 6h4v11H1zM7 6h4v11H7zM13 6h4v11h-4z'],
+      ['#b9c6d1', 'M1 6c0-2 1-4 2-5 1 1 2 3 2 5zM7 6c0-2 1-4 2-5 1 1 2 3 2 5zM13 6c0-2 1-4 2-5 1 1 2 3 2 5z'],
+      [face, 'M1 7h4v8H1zM7 7h4v8H7zM13 7h4v8h-4z'],
+      [light, 'M1 7h1.500v8H1zM7 7h1.500v8H7zM13 7h1.500v8H13z'],
+      ['#2f3a45', 'M0 10h18v3H0z'],
+      ['#6f7f8d', 'M0 10h18v1H0z'],
+    ),
+  // One stubby shell on its base: a wide body that runs into a point, the fuse at its tip, a yellow ring and a copper band.
+  explosiveShell: ({ face, light, dark }) =>
+    flat(
+      [dark, 'M9 0c3 2 6 6 6 10v8H3v-8c0-4 3-8 6-10z'],
+      [face, 'M9 1.500c2.500 2 5 5 5 8.500v2H4v-2c0-3.500 2.500-6.500 5-8.500z'],
+      [light, 'M9 1.500c-1 2.500-2 5-2 8.500v2H4v-2c0-3.500 2.500-6.500 5-8.500z'],
+      ['#dfe6ec', 'M9 0c1.200.8 2.300 2 3.200 3.500H5.800C6.700 2 7.800.8 9 0z'],
+      ['#ffd23e', 'M4 9h10v1.500H4z'],
+      ['#d07a3a', 'M3 13h12v2H3z'],
+      [face, 'M4 15.500h10v1.500H4z'],
+    ),
   // The guns as goods: the iron dome on its ring with the thick barrel, the steel box with the tube that leans out of it.
   turret: ({ face, light, dark }) =>
     flat(
@@ -176,6 +205,16 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
       ['#15181c', 'M6 2.7l4.2-.8.2 1.2-4.2.8z'],
       ['#7e8a95', 'M2 10h14v3H2z'],
       ['#59636d', 'M2 14h14v2.5H2z'],
+    ),
+  // Two long barrels out of a broad housing.
+  autocannon: ({ face, light, dark }) =>
+    flat(
+      [dark, 'M0 7h9v10H0z'],
+      [face, 'M1 8h7v5H1z'],
+      [light, 'M1 8h7v1.5H1z'],
+      [dark, 'M9 7.5h9v3H9zM9 11.5h9v3H9z'],
+      [light, 'M9 8h8v1.2H9zM9 12h8v1.2H9z'],
+      ['#59636d', 'M1 14h7v2.5H1z'],
     ),
   // The low wide housing, its short thick nozzle, and the fire that says what it is for.
   flame: ({ face, light, dark }) =>
@@ -212,7 +251,7 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
   // The tools stand here (hud.ts).
   { id: 'orders', things: [] },
-  { id: 'defence', things: ['wall', 'boundWall', 'concreteWall', 'door', 'boundDoor', 'concreteDoor', 'turret', 'mortar', 'flame', 'firingStep', 'gearRack'] },
+  { id: 'defence', things: ['wall', 'boundWall', 'concreteWall', 'door', 'boundDoor', 'concreteDoor', 'turret', 'mortar', 'flame', 'autocannon', 'firingStep', 'gearRack'] },
   { id: 'production', things: ['smelter', 'workbench', 'researchBench', 'refinery', 'rig', 'fuelTank', 'materialRack'] },
   { id: 'living', things: ['bed', 'hospital', 'stove', 'mushroom', 'potato', 'freezerRack', 'pebbleBoard'] },
   { id: 'expansion', things: ['module'] },

@@ -13,6 +13,7 @@ import { asksNothing } from './food';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
 import { orderStop } from './wounds';
+import { loadsTurret } from './loading';
 import { interrupt, outfitFor, putDownLoad } from './otters';
 import { markDig } from './outside';
 import { columnOf, columnOfErrand } from './work';
@@ -421,7 +422,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
       for (const o of g.b.otters) {
         o.order = -1;
         // Whoever is changing clothes finishes that first.
-        if (o.outfit === 'gear' && g.b.leverDown) o.post = -1;
+        if (o.outfit === 'gear' && g.b.leverDown && !loadsTurret(o)) o.post = -1;
       }
       return OK;
     });

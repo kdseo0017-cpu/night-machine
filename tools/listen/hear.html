@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소리 확인</title>
+<style>
+html { background: #0a0d11; }
+body { margin: 0 auto; max-width: 680px; padding: 24px 16px 40px; box-sizing: border-box; color: #e8edf0; font: 16px/1.5 Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; word-break: keep-all; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+p { margin: 0 0 8px; color: #98a5ae; }
+button { font: inherit; color: inherit; background: #1b2229; border: 1px solid #323c45; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+button:hover { background: #28323b; }
+button:focus-visible { outline: 2px solid #ff9a2e; outline-offset: 2px; }
+button.on { border-color: #ff9a2e; color: #ffd9a8; background: #3a2c1b; }
+#go { display: block; width: 100%; padding: 22px; font-size: 22px; font-weight: 600; margin: 16px 0; background: #ff9a2e; border-color: #ff9a2e; color: #14100a; }
+#go:hover { background: #ffb057; }
+#go:disabled { background: #1b2229; border-color: #323c45; color: #98a5ae; cursor: default; }
+section { border: 1px solid #323c45; border-radius: 6px; padding: 14px 16px; margin: 0 0 12px; }
+section.now { border-color: #ff9a2e; }
+.said { white-space: pre-line; color: #c4ced5; font-size: 14px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ask { margin-top: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#verdict { font-size: 18px; color: #ffd9a8; margin: 20px 0 8px; white-space: pre-line; }
+#hints { color: #c4ced5; padding-left: 20px; margin: 0 0 16px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>소리 확인 · <!--__STAMP__--></h1>
+<p>버튼을 한 번 누르면 작은 소리 세 가지가 차례로 납니다. 20초쯤 걸립니다.</p>
+<button id="go">누르면 소리가 납니다</button>
+<div id="verdict"></div>
+<ul id="hints" hidden></ul>
+<section id="a"><h2>1. 보통 소리 파일</h2><div class="said">아직 확인 전</div></section>
+<section id="b"><h2>2. 웹 페이지가 만드는 소리</h2><div class="said">아직 확인 전</div></section>
+<section id="c"><h2>3. 게임의 소리</h2><div class="said">아직 확인 전</div></section>
+<button id="copy" hidden>결과 글자로 복사</button>
+<script>/*__JS__*/</script>
+<!--__BAKED__-->
+</body>
+</html>

@@ -3,7 +3,7 @@
  * (`Otter.haul`) is the reservation: `available` and `room` leave out what trips have been promised, so nothing is
  * promised twice.
  */
-import type { BattleConfig, DeviceDef } from '../../config';
+import type { BattleConfig, DeviceDef, RecipeDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import { at, counted, type Battle, type Board } from './battle';
 import { FOUR, eachDeckTile, objectDef } from './derive';
@@ -122,6 +122,7 @@ export function tileVolume(g: Board, tile: TileIndex): number {
 export function goodsAt(g: Board, place: Place): Goods | undefined {
   if (place.at === 'tile') return g.b.stock[String(place.id)];
   if (place.at === 'object') return g.d.objects.get(place.id)?.holds;
+  if (place.at === 'mount') return g.b.magazines[String(place.id)]?.holds;
   return g.b.jobs.find((j) => j.id === place.id)?.got;
 }
 
@@ -162,9 +163,24 @@ export function materials(cfg: BattleConfig, goods: Goods): Goods {
   return out;
 }
 
-/** Pieces of an item that a device holds to make something out of them. */
-export function trayRoom(device: DeviceDef | null | undefined, item: string): number {
-  return device?.takes?.item === item ? device.takes.room : (device?.parts[item] ?? 0);
+/** Pieces of an item that a recipe takes, in the one way or the other. */
+function mostTaken(recipe: RecipeDef | undefined, item: string): number {
+  return Math.max(recipe?.takes[item] ?? 0, recipe?.or?.[item] ?? 0);
+}
+
+/** What a recipe takes, of its two ways the first for which all lies in the tray; undefined when neither does. */
+export function inTheTray(o: DeckObject, recipe: RecipeDef | undefined): Goods | undefined {
+  return recipe && [recipe.takes, ...(recipe.or ? [recipe.or] : [])].find((way) => Object.keys(way).every((item) => amountOf(o.holds, item) >= (way[item] ?? 0)));
+}
+
+/**
+ * Pieces of an item that a device holds to make something out of them: at least as many as a piece takes of those products
+ * that count, which are all of them when nothing is said.
+ */
+export function trayRoom(device: DeviceDef | null | undefined, item: string, counts: (product: string) => boolean = () => true): number {
+  if (!device) return 0;
+  const room = device.takes?.item === item ? device.takes.room : (device.parts[item] ?? 0);
+  return device.makes.reduce((most, x) => Math.max(most, counts(x) ? mostTaken(device.recipes?.[x], item) : 0), room);
 }
 
 /** A stove or a bench that is switched off: what lies in it may be taken out again, but for what a begun dish needs. */
@@ -175,8 +191,7 @@ export function givesBack(g: Board, o: DeckObject): boolean {
 /** Has a bench begun a piece, with all that it takes in its tray? */
 export function rooted(g: Board, o: DeckObject): boolean {
   const { device } = objectDef(g.cfg, o);
-  const takes = device?.dishes ? undefined : device?.recipes?.[o.makes]?.takes;
-  return takes !== undefined && o.progress > 0 && Object.keys(takes).every((item) => amountOf(o.holds, item) >= (takes[item] ?? 0));
+  return o.progress > 0 && !device?.dishes && inTheTray(o, device?.recipes?.[o.makes]) !== undefined;
 }
 
 /**
@@ -188,7 +203,8 @@ export function rooted(g: Board, o: DeckObject): boolean {
 function kept(g: Board, o: DeckObject, item: string): number {
   const device = objectDef(g.cfg, o).device;
   if (!device || trayRoom(device, item) === 0) return 0;
-  const per = device.recipes?.[o.makes]?.takes[item] ?? 0;
+  const recipe = device.recipes?.[o.makes];
+  const per = o.progress > 0 ? ((inTheTray(o, recipe) ?? recipe?.takes)?.[item] ?? 0) : mostTaken(recipe, item);
   if (device.recipes && !device.dishes) {
     if (per === 0) return 0;
     // A piece begun that lacks something keeps what only the bench itself can make, or nobody could finish it.
@@ -204,8 +220,9 @@ export function inside(g: Board, o: DeckObject, item: string): number {
   return amountOf(o.holds, item) - promised(g, { at: 'object', id: o.id }, item, 'out');
 }
 
-/** Pieces that can still be promised from a place: what lies on tiles or is in tanks, and what devices have made. */
+/** Pieces that can still be promised from a place: what lies on tiles or is in tanks, and what devices have made. Nobody takes rounds out of a turret. */
 export function available(g: Board, place: Place, item: string, except?: Haul): number {
+  if (place.at === 'mount') return 0;
   if (place.at === 'job') {
     // Only what the plan has to hand on; a trip that has set out for it gets it.
     const j = g.b.jobs.find((x) => x.id === place.id);
@@ -241,6 +258,17 @@ export function supplied(j: Job): boolean {
   return Object.keys(j.cost).every((item) => missing(j, item) <= 0);
 }
 
+/** Does a plan wait for this product, or has the player ordered any of it? */
+function asksFor({ b }: Board, product: string): boolean {
+  const target = b.targets[product];
+  return b.jobs.some((j) => missing(j, product) > 0) || (target !== undefined && (target.way === 'endless' || target.amount > 0 || target.count > 0));
+}
+
+/** How many pieces of an item a device holds to make something of them, as things stand: more while a piece that takes more is made, planned or ordered. */
+export function trayNow(g: Board, o: DeckObject, item: string): number {
+  return trayRoom(objectDef(g.cfg, o).device, item, (x) => x === o.makes || asksFor(g, x));
+}
+
 /** Pieces of an item that can still be promised to a place. */
 export function room(g: Board, place: Place, item: string, except?: Haul): number {
   const volume = g.cfg.items[item]?.volume;
@@ -256,6 +284,13 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     return lacks > 0 ? Math.max(0, lacks - promised(g, place, item, 'in', except)) : 0;
   }
   const coming = promised(g, place, item, 'in', except);
+  if (place.at === 'mount') {
+    const mount = g.map.mount[String(place.id)];
+    const ammo = mount && !mount.wrecked ? g.cfg.weapons[mount.def]?.ammo : null;
+    // One that is to be taken down gets nothing more.
+    if (ammo?.item !== item || g.b.jobs.some((j) => j.layer === 'mount' && j.kind === 'demolish' && j.tile === place.id)) return 0;
+    return Math.max(0, ammo.holds - amountOf(goodsAt(g, place), item) - coming);
+  }
   const o = g.d.objects.get(place.id);
   if (!o) return 0;
   const def = objectDef(g.cfg, o);
@@ -269,7 +304,7 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     const onTheWay = hauls(g).reduce((sum, h) => sum + (h !== except && samePlace(h.to, place) ? h.amount * (g.cfg.items[h.item]?.fuel ?? 0) : 0), 0);
     return worth > 0 ? Math.max(0, Math.floor((g.cfg.fuel.capacity - fuelWorth(g.cfg, o.holds) - onTheWay) / worth)) : 0;
   }
-  const most = objectBusy(g, o) ? 0 : trayRoom(def.device, item);
+  const most = objectBusy(g, o) ? 0 : trayNow(g, o, item);
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 
@@ -407,7 +442,7 @@ export function takeFrom(g: Battle, tile: TileIndex, item: string, amount: numbe
   if (Object.keys(stock).length === 0) delete g.b.stock[key];
 }
 
-/** Everything of an item on the machine, wherever it is. */
+/** Everything of an item on the machine, wherever it is, but for what is in the stores of the turrets (./rounds.ts): that is spoken for. */
 export function total(b: BattleState, item: string): number {
   let sum = 0;
   for (const key of Object.keys(b.stock)) sum += amountOf(b.stock[key], item);

@@ -13,17 +13,17 @@ import type { Coat } from './crew';
 
 export type { Goods };
 
-/** Where goods can lie or go: a deck tile (floor or rack), a deck object (a device, the heart), or the site of a job. */
+/** Where goods can lie or go: a deck tile (floor or rack), a deck object (a device, the heart), the site of a job, or the store of a turret. */
 export interface Place {
-  at: 'tile' | 'object' | 'job';
-  /** Tile, object id or job id. */
+  at: 'tile' | 'object' | 'job' | 'mount';
+  /** Tile, object id, job id, or the turret's top-left tile. */
   id: number;
 }
 
-/** The one thing the player has told an otter to do first: a plan, a machine to work at, or a marked tile to dig. */
+/** The one thing the player has told an otter to do first: a plan, a machine to work at, a marked tile to dig, or a turret to load. */
 export interface Errand {
-  at: 'job' | 'object' | 'dig';
-  /** Job id, object id or tile. */
+  at: 'job' | 'object' | 'dig' | 'mount';
+  /** Job id, object id, tile, or the turret's top-left tile. */
   id: number;
 }
 
@@ -120,6 +120,8 @@ export interface Haul extends Load {
   to: Place;
   /** The plan out of whose way it is carried (./clearing.ts). */
   clears?: number;
+  /** To a turret: ticks it still stands there until what it has brought is in. Left out until it is there. */
+  loading?: number;
 }
 
 export interface Pick {
@@ -373,6 +375,17 @@ export interface Fire {
   last: number;
 }
 
+/**
+ * The store of a turret that needs ammunition (`WeaponDef.ammo`). It moves with its turret, falls with it, and comes out as
+ * goods when it is taken down.
+ */
+export interface Magazine {
+  /** Whole pieces in it, in the books like all goods; empty = none. Only of the item that the weapon takes. */
+  holds: Goods;
+  /** Shots left of the piece that is in use, which is off the books already; always 0 for a weapon that fires whole pieces. */
+  begun: number;
+}
+
 export interface Shell {
   /** Mount id that fired it. */
   weapon: string;
@@ -588,6 +601,8 @@ export interface BattleState {
   /** The plans the last orders called off, for undo. Left out when they called off none. */
   off?: CalledOff[];
   shells: Shell[];
+  /** The stores of the turrets, by the top-left tile: one for each that stands and needs ammunition, none for a wreck. */
+  magazines: Record<string, Magazine>;
   /** The turrets that have a target, by tile. Empty between raids, and while the anchor folds or is lowered. */
   aiming: Record<string, TurretAim>;
   /** Ticks each turret still has to reload, by tile, while the anchor folds or is lowered in a raid: they fire at once when it is over. Left out otherwise. */

@@ -43,9 +43,12 @@ interface Row {
   card: number | null;
 }
 
-/** A raid at the moment it reaches the walls, with all power on the turrets: by night, or at another hour. */
-export function busyNight(monsters: number, hour = 21): SlotFile {
-  const s = new Session({ seed: 8, start: 'lastDay' });
+/**
+ * A raid at the moment it reaches the walls, with all power on the turrets: by night, or at another hour. With `off` it is
+ * still on its way: the first of them are so many tiles from the middle of the base.
+ */
+export function busyNight(monsters: number, hour = 21, off = 0): SlotFile {
+  const s = new Session({ seed: 8, start: 'dayBefore' });
   const run = (seconds: number, until: () => boolean = () => false): void => {
     for (let i = 0; i < seconds * 10 && !until(); i++) {
       s.paused = false;
@@ -59,7 +62,11 @@ export function busyNight(monsters: number, hour = 21): SlotFile {
   s.send({ type: 'debug.raid', count: monsters });
   run(1);
   s.send({ type: 'crew.stance', stance: 'post' });
-  run(90, () => s.board().b.monsters.some((m) => m.role === 'strike'));
+  run(90, () => {
+    const { monsters: all, deck } = s.board().b;
+    const [x, y] = [deck.x + deck.size / 2, deck.y + deck.size / 2];
+    return all.some((m) => m.role === 'strike' || Math.hypot(m.x - x, m.y - y) < off);
+  });
   return s.slot();
 }
 

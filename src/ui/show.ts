@@ -4,6 +4,8 @@
  * messages and plays the sounds, so that both painters look and sound like the same game. It reads the world and never
  * changes it.
  */
+import { gunPlace } from '../sim/battle/mounts';
+import { turretHome, turretSpot, turretTiles } from './parts';
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { aimedAt, placeOf } from '../sim/battle/byHand';
@@ -14,6 +16,7 @@ import { fuelPlan } from '../sim/battle/era';
 import { isThere } from '../sim/battle/pastime';
 import { isBound } from '../sim/battle/travel';
 import { stepOf } from '../sim/battle/raise';
+import { readAmmo } from '../sim/battle/rounds';
 import type { BattleState, Otter, StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { Camera, outOfSight } from './camera';
@@ -25,6 +28,7 @@ import { bedUnder, faceOf } from './panels';
 import { Lids } from './racks';
 import type { Grid } from './rays';
 import type { Driven, Session, Spot } from './session';
+import { gunSound, workSound, type RunningId } from './sfx/table';
 import type { SoundName } from './sound';
 
 const TAU = 2 * Math.PI;
@@ -49,6 +53,16 @@ export const GUN = {
   /** Seconds it takes to wake, and at most this share of what a gun aims before its first shot: none fires in its sleep. */
   wake: 0.4, early: 0.8,
 };
+/**
+ * A gun that fires a stream of rounds (`Look.stream`): tiles a second a round flies, so slow that the eye follows it, but from afar it is there after `most` seconds; how
+ * quickly the gun turns, and beyond which angle it hurries, since the simulation fires at the next one at once; the heat of
+ * one shot; turns of the barrels: seconds to come up to speed and to run down, and how long it holds its speed after a shot;
+ * how a hit is seen in whom it strikes: flash, push in tiles, push aside; `near` = guns closer together than this could cross
+ * their barrels, so that every other one stands `rise` tiles higher. Whoever is `close` (tiles from its middle: right before
+ * the mouth, and where that begins to tell) is `drives` times as hard driven back, never more than `held` tiles, falls
+ * `thrown` along the shot, and only the places struck light up, not the whole of it. [Claude, for testing]
+ */
+export const STREAM_FIRE = { speed: 23, most: 0.3, quick: 0.75, far: 0.5, hurry: 1.8, heat: 0.034, barrels: 6, up: 0.25, down: 0.5, stays: 0.4, flash: 0.42, push: 0.16, aside: 0.34, near: 3.3, rise: 0.3, close: [3.1, 7.1] as const, drives: 1.4, held: 0.42, thrown: 0.3 };
 /** How a shell throws those it does not kill: how high in tiles, for how many seconds, and how far. [Claude, for testing] */
 const TOSS = { up: 0.55, seconds: 0.42, far: 0.75, reach: 2.4 };
 /** Seconds this gun takes to wake. */
@@ -110,9 +124,14 @@ export interface MonsterView {
   tossed: number;
   toss: number;
   up: number;
+  /** 0-1: how much of it a stream of rounds has knocked off; `struck` = one of them has hit it. */
+  worn: number;
+  struck: boolean;
 }
 
 export interface MountView {
+  /** Its middle. */
+  at: Spot;
   angle: number;
   kick: number;
   /** Seconds since it fired. */
@@ -121,6 +140,8 @@ export interface MountView {
   shots: number;
   /** Seconds for which its jet of fire goes on burning; 0 = it has none. */
   burns: number;
+  /** The weapon whose jet it is. */
+  burner: string;
   /** Monster it fired at last. */
   target: number;
   /** Where the target was last seen. */
@@ -137,6 +158,13 @@ export interface MountView {
   slack: number;
   /** 0-1: whether it draws the current of a gun that fires or only that of one that waits. */
   busy: number;
+  /** How much of its magazine is left, 0-1; 1 also for a turret that needs no ammunition. */
+  full: number;
+  /** Barrels that turn: how often they have gone round, and the share of their full speed. */
+  spin: number;
+  whirl: number;
+  /** Tiles it stands higher than usual: every other one of guns whose long barrels could cross. */
+  rise: number;
 }
 
 export interface OtterView {
@@ -206,9 +234,12 @@ export interface Ghost {
 }
 export const GHOST_SECONDS = 3;
 /** Strokes of a rig's beam in a second of slow pumping; over a field it is as many times faster as it brings up more. [Claude, for testing] */
-export const STROKES = 0.15;
+export const STROKES = 0.12;
 
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
+/** Seconds without a shot after which a gun that fires like a saw is thought to have stopped. [Claude, for testing] */
+const STOPS = 0.3;
+
 export type Play = (sound: SoundName, at?: Spot, power?: number, seconds?: number) => void;
 
 /** Pixels that the panels take at the left and, with one open, at the right. */
@@ -317,7 +348,7 @@ export class Show {
   private wokenBefore = new Set<number>();
   private lampsChanged = 0;
   /** Bullets on their way to someone who will live. */
-  private bullets: { left: number; id: number; angle: number; far: number; glances: number }[] = [];
+  private bullets: { left: number; id: number; angle: number; far: number; aside: number; flash: number; glances: number; wears: boolean; near: number }[] = [];
 
   constructor(
     private readonly play: Play,
@@ -333,6 +364,7 @@ export class Show {
     this.cues?.clear();
     this.monsters.clear();
     this.mounts.clear();
+    this.firing.clear();
     this.otters.clear();
     this.wallHits.clear();
     this.raisedWalls.clear();
@@ -498,6 +530,7 @@ export class Show {
           const to = target ? { x: target.x, y: target.y } : { x: e.x + 0.5, y: e.y + 0.5 };
           const byHand = e.weapon === cfg.otter.weapon;
           const angle = Math.atan2(to.y - from.y, to.x - from.x);
+          const stream = lookOf(e.weapon).stream === true;
           if (byHand) {
             const o = this.otterView(e.shooter);
             o.kick = 1;
@@ -506,22 +539,39 @@ export class Show {
             o.aimed = 1.4;
           } else {
             const m = this.mountView(e.shooter);
-            m.angle = angle;
+            // One that fires all the time follows its target; a single shot has to come from where the barrel points.
+            if (!stream || Number.isNaN(m.angle)) {
+              m.angle = angle;
+              m.turning = 0;
+            }
             m.kick = 1;
             m.fired = 0;
-            m.turning = 0;
             m.shots++;
-            m.heat = Math.min(1, m.heat + GUN.heat);
+            m.heat = Math.min(1, m.heat + (stream ? STREAM_FIRE.heat : GUN.heat));
             m.target = e.target;
             m.aim = to;
             m.held = 0.8;
           }
           const glances = target ? glancing(target) : 0;
+          if (stream) {
+            const speed = Math.max(1, session.speed);
+            const far = Math.hypot(to.x - from.x, to.y - from.y);
+            const left = Math.min(STREAM_FIRE.most, far / STREAM_FIRE.speed) / speed;
+            const u = Math.max(0, Math.min(1, (far - STREAM_FIRE.close[0]) / (STREAM_FIRE.close[1] - STREAM_FIRE.close[0])));
+            const near = 1 - u * u * (3 - 2 * u);
+            if (this.cues?.streamed) this.cues.streamed({ gun: e.shooter, weapon: e.weapon, from, to, angle: this.mountView(e.shooter).angle, target: target ? e.target : -1, hit: e.hit, glances, flight: left, near });
+            else this.cues?.shot(from, to, false, e.hit, glances);
+            this.fires(e.weapon, e.shooter, from);
+            if (e.hit && target) this.bullets.push({ left, id: e.target, angle, far: STREAM_FIRE.push * (1 + (STREAM_FIRE.drives - 1) * near) * (1 - 0.65 * glances), aside: STREAM_FIRE.aside * (1 - 0.8 * near) * (1 - 0.65 * glances), flash: Math.random() < near ? 0 : STREAM_FIRE.flash * (1 - 0.65 * glances), glances, wears: true, near });
+            break;
+          }
           this.cues?.shot(from, to, byHand, e.hit, glances);
-          this.play(byHand ? 'otterGun' : 'turret', from);
+          this.fires(e.weapon, e.shooter, from);
+          this.play('caseFalls', from);
           if (e.hit && target) {
             target.driven = angle;
-            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: (byHand ? 0.1 : 0.3) * (1 - 0.75 * glances), glances });
+            const far = (byHand ? 0.1 : 0.3) * (1 - 0.75 * glances);
+            this.bullets.push({ left: flight(from, to), id: e.target, angle, far, aside: far, flash: 1 - 0.7 * glances, glances, wears: false, near: 0 });
           }
           break;
         }
@@ -534,8 +584,9 @@ export class Show {
             m.angle = Math.atan2(to.y - from.y, to.x - from.x);
             m.turning = 0;
             m.shots++;
-            this.play('ignite', from);
+            this.fires(e.weapon, e.shooter, from);
           }
+          m.burner = e.weapon;
           // No further word comes while it rests: the jet ends with its last burst.
           const holds = e.last ? (cfg.weapons[e.weapon]?.shotSeconds ?? 0) : FLAME.holds;
           m.burns = holds;
@@ -546,7 +597,7 @@ export class Show {
           break;
         }
         case 'shell.fired': {
-          const from = middle(e.tile);
+          const from = turretSpot(board, e.tile);
           // The ground lies in the picture where it has passed to so far, between whole tiles.
           const off = e.ground ? { x: b.travel.x - this.ground.x, y: b.travel.y - this.ground.y } : { x: 0, y: 0 };
           const to = { x: e.x + 0.5 + off.x, y: e.y + 0.5 + off.y };
@@ -559,7 +610,7 @@ export class Show {
           m.aim = to;
           this.shells.push({ x0: from.x, y0: from.y, x: to.x, y: to.y, start: e.tick, land: e.land, ground: e.ground, falls: false });
           this.cues?.shellFired(from, to);
-          this.play('mortar', from);
+          this.fires(board.map.mount[String(e.tile)]?.def ?? '', e.tile, from);
           break;
         }
         case 'shell.landed': {
@@ -590,8 +641,10 @@ export class Show {
           const at = m ? { x: m.x, y: m.y } : { x: e.x + 0.5, y: e.y + 0.5 };
           // It stands until the bullet is there.
           const wait = Math.max(0, ...this.bullets.filter((q) => q.id === e.id).map((q) => q.left));
+          // A stream close by drives it to the ground along its way.
+          const last = this.bullets.find((q) => q.id === e.id && q.near > 0);
           this.bullets = this.bullets.filter((q) => q.id !== e.id);
-          this.cues?.monsterDied(e.id, m?.def || cfg.raids.monster, at, m?.driven ?? 0, { after: wait, thrown: m && m.tossed === 0 ? m.toss : 0, heat: m?.heat ?? 0 });
+          this.cues?.monsterDied(e.id, m?.def || cfg.raids.monster, at, last?.angle ?? m?.driven ?? 0, { after: wait, thrown: m && m.tossed === 0 ? m.toss : STREAM_FIRE.thrown * (last?.near ?? 0), heat: m?.heat ?? 0, worn: m?.worn ?? 0 });
           this.monsters.delete(e.id);
           this.play('death', at);
           break;
@@ -610,8 +663,10 @@ export class Show {
         case 'structure.wrecked': {
           const at = middle(e.tile);
           this.wallHits.delete(e.tile);
-          this.mounts.delete(e.tile);
-          this.cues?.wrecked(at, board.map.mount[String(e.tile)]?.def ?? board.map.base[String(e.tile)]?.def ?? '');
+          // A large gun falls with any wall of its block.
+          const home = turretHome(board, e.tile);
+          this.mounts.delete(home);
+          this.cues?.wrecked(at, board.map.mount[String(home)]?.def ?? board.map.base[String(e.tile)]?.def ?? '');
           this.play('collapse', at);
           break;
         }
@@ -640,12 +695,12 @@ export class Show {
           this.play('gear');
           break;
         case 'land.crushed':
-          this.play('collapse', middle(e.tile));
+          this.play('crush', middle(e.tile));
           this.cues?.crushed(middle(e.tile));
           break;
         case 'land.dug':
           this.cues?.dugOut(middle(e.tile), e.item);
-          this.play('collapse', middle(e.tile));
+          this.play('dug', middle(e.tile));
           break;
         case 'wall.raised':
           // The blow at the end of it is all that is heard and seen of the work.
@@ -665,7 +720,7 @@ export class Show {
         case 'raid.cleared':
           // The dark takes the monsters of a raid that is still on; its own message says so.
           if (b.era.dark) break;
-          this.play('cleared');
+          // No sound of its own: what follows is the quiet (`Sound.accompany`) [director 2026-12-26].
           this.say('say.cleared', { n: e.raid + 1 });
           break;
         case 'device.made': {
@@ -674,37 +729,41 @@ export class Show {
           if (!o || !device?.crewed || session.speed > 3 || paceHere(board, device, o.makes, o) > STREAM) break;
           const at = middle(o.tile);
           if (lookOf(o.def).sheds) this.cues?.made(at);
-          this.play('work', at);
+          this.play(workSound(o.def), at);
           break;
         }
         case 'travel.changed':
           this.say(`say.${e.phase}`);
           if (e.phase === 'moving') this.cues?.drivesOff();
-          if (e.phase === 'moving' || e.phase === 'folding') this.play(e.phase === 'moving' ? 'power' : 'leverUp');
-          else this.play(e.phase === 'anchored' ? 'leverDown' : 'leverUp');
+          // The arms take as long as the state says; in fast time the sound is only the end of itself.
+          if (e.phase === 'folding' || e.phase === 'lowering') this.play(e.phase === 'folding' ? 'anchorUp' : 'anchorDown', undefined, 1, (e.phase === 'folding' ? cfg.travel.foldSeconds : cfg.travel.lowerSeconds) / Math.max(1, session.speed));
+          else this.play(e.phase === 'moving' ? 'driveOff' : 'anchorHome');
           if (e.phase === 'anchored') this.cues?.anchored([d.box.x - 0.8, d.box.x + d.box.w + 0.8].flatMap((x) => [d.box.y - 0.8, d.box.y + d.box.h + 0.8].map((y) => ({ x, y }))));
           break;
         case 'travel.fueled':
           this.say('say.fueled');
           break;
         case 'fuel.empty':
-          this.play('refuse');
+          this.play('powerOff');
           this.say('say.fuelEmpty', {}, true);
           break;
         case 'generator.stopped':
-          this.play('refuse');
+          this.play('powerOff');
           this.say('say.generatorStopped', {}, true);
           break;
         case 'generator.started':
-          this.play('power');
+          this.play('powerOn');
           this.say('say.generatorStarted');
           break;
         case 'era.notice':
-          this.play('gear');
+          this.play('notice');
           this.say('say.notice');
           break;
+        case 'research.done':
+          this.play('notice');
+          break;
         case 'era.warning':
-          this.play('alarm');
+          this.play('warning');
           // A standing machine has the banner, which is more urgent and says what to do.
           if (isBound(b.travel, true) && fuelPlan(board, session.sky).advice === null) this.say('say.warning', { hours: cfg.era.warningHours }, true);
           break;
@@ -713,37 +772,37 @@ export class Show {
           // In the light the machine may have driven out of the picture; in the dark nothing else is left to see [ops 2026-12-26].
           if (outOfSight(this.camera, session.board().d)) this.back(session);
           this.say(e.swallowed.length > 0 ? 'say.darkTakes' : 'say.dark', {}, true);
-          this.play('collapse');
+          this.play('darkFalls');
           break;
         case 'food.short':
           // Quiet the day before, when only the chip comes up; in the dark the game slows down for it.
           if (e.dark) this.say('say.foodShort', {}, true);
           break;
         case 'era.short':
-          this.play('refuse');
+          this.play('notice');
           this.say('say.short', {}, true);
           break;
         case 'era.lightSoon':
-          this.play('gear');
+          this.play('notice');
           this.say('say.lightSoon', { hours: cfg.era.warningHours });
           break;
         case 'era.light':
-          this.play('win');
+          this.play('lightReturns');
           this.say('say.light');
           break;
         case 'rescue.called':
-          this.play('gear');
+          this.play('notice');
           this.say('say.called');
           break;
         case 'rescue.missed':
           this.say('say.missed');
           break;
         case 'rescue.opened':
-          this.play('leverDown');
+          this.play('opened');
           this.say('say.opened');
           break;
         case 'run.over':
-          this.play(e.result);
+          this.play(e.result === 'win' ? 'lightReturns' : 'lost');
           break;
         default:
           break;
@@ -767,7 +826,7 @@ export class Show {
   private monsterView(id: number, at: Spot): MonsterView {
     let v = this.monsters.get(id);
     if (!v) {
-      v = { def: '', heat: 0, x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0 };
+      v = { def: '', heat: 0, x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0, worn: 0, struck: false };
       this.monsters.set(id, v);
     }
     return v;
@@ -776,7 +835,7 @@ export class Show {
   mountView(tile: number): MountView {
     let v = this.mounts.get(tile);
     if (!v) {
-      v = { angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0 };
+      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, burner: '', target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0, full: 1, spin: 0, whirl: 0, rise: 0 };
       this.mounts.set(tile, v);
     }
     return v;
@@ -846,14 +905,29 @@ export class Show {
       q.left -= still ? 0 : real;
       const m = q.left <= 0 ? this.monsters.get(q.id) : undefined;
       if (!m) continue;
-      m.flash = 1 - 0.7 * q.glances;
+      m.flash = q.wears ? Math.max(m.flash, q.flash) : q.flash;
       // Driven back, and jerked aside.
-      const jerk = (Math.random() - 0.5) * q.far;
+      const jerk = (Math.random() - 0.5) * q.aside;
       m.kx += Math.cos(q.angle) * q.far - Math.sin(q.angle) * jerk;
       m.ky += Math.sin(q.angle) * q.far + Math.cos(q.angle) * jerk;
+      if (q.wears) {
+        m.driven = q.angle;
+        m.struck = true;
+        const off = Math.hypot(m.kx, m.ky);
+        if (off > STREAM_FIRE.held) {
+          m.kx *= STREAM_FIRE.held / off;
+          m.ky *= STREAM_FIRE.held / off;
+        }
+      }
       this.play(q.glances > 0.5 ? 'glance' : 'hit', m);
     }
     this.bullets = this.bullets.filter((q) => q.left > 0);
+    for (const [shooter, f] of this.firing) {
+      f.left -= still ? 0 : real;
+      if (f.left > 0) continue;
+      this.firing.delete(shooter);
+      this.falls(f.weapon, f.at);
+    }
 
     const places = new Map<string, StrikePlace>(b.places.map((p) => [p.id, p]));
     const alive = new Set<number>();
@@ -865,6 +939,8 @@ export class Show {
       const def = cfg.monsters[m.def];
       v.def = m.def;
       v.heat += (heatOf(m) - v.heat) * Math.min(1, dt * 8);
+      // What it has lost is what is gone of its health, seen a moment later, as the rounds arrive.
+      if (v.struck && def) v.worn += (Math.max(0, 1 - m.hp / def.hp) - v.worn) * Math.min(1, dt * 6);
       let ox = 0;
       let oy = 0;
       let want = v.angle;
@@ -974,12 +1050,15 @@ export class Show {
         if (j && dt > 0 && !b.leverDown && Math.random() < dt * 5) {
           const site = { x: (j.tile % d.width) + 0.5, y: Math.floor(j.tile / d.width) + 0.5 };
           this.cues?.worked(site, { x: o.x + 0.5, y: o.y + 0.5 });
-          this.play('work', site);
+          this.play(j.kind === 'repair' ? 'mend' : 'build', site);
         }
       } else if (o.dig && o.cost === 0) {
         const rock = { x: (o.dig.tile % d.width) + 0.5, y: Math.floor(o.dig.tile / d.width) + 0.5 };
         want = Math.atan2(rock.y - o.y - 0.5, rock.x - o.x - 0.5);
-        if (Math.random() < dt * 5) this.cues?.digs(rock, { x: o.x + 0.5, y: o.y + 0.5 });
+        if (Math.random() < dt * 5) {
+          this.cues?.digs(rock, { x: o.x + 0.5, y: o.y + 0.5 });
+          this.play('dig', rock);
+        }
       } else if (v.aimed > 0) want = v.aim;
       else if (o.idle && o.idle.face >= 0) want = Math.atan2(Math.floor(o.idle.face / d.width) - o.y, (o.idle.face % d.width) - o.x);
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
@@ -1002,14 +1081,36 @@ export class Show {
     }
   }
 
-  /** Where jets of fire burn now, for the ear. */
+  /** Weapons with one voice for as long as they fire: where they stand, and the seconds until they are thought to have stopped. */
+  private readonly firing = new Map<number, { weapon: string; at: Spot; left: number }>();
+
+  /** A weapon fires: a shot is heard, or the beginning of what goes on until it stops. */
+  private fires(weapon: string, shooter: number, at: Spot): void {
+    const sound = gunSound(weapon);
+    if ('shot' in sound) return this.play(sound.shot, at);
+    // The jet of a flame turret has a length of its own (`burns`), which also ends it.
+    const jet = sound.runs === 'flame';
+    if (jet || !this.firing.has(shooter)) this.play(sound.begins, at);
+    if (!jet) this.firing.set(shooter, { weapon, at, left: STOPS });
+  }
+  private falls(weapon: string, at: Spot): void {
+    const sound = gunSound(weapon);
+    if ('runs' in sound) this.play(sound.ends, at);
+  }
+
+  /** Where the weapons fire that sound as one, for the ear. */
+  get running(): Record<RunningId, readonly Spot[]> {
+    return { flame: this.jets, guns: [...this.firing.values()].map((f) => f.at) };
+  }
+
+  /** Where jets of fire burn now. */
   get jets(): Spot[] {
-    const { width } = this.grid ?? { width: 1 };
-    return [...this.mounts].flatMap(([tile, v]) => (v.burns > 0 ? [{ x: (tile % width) + 0.5, y: Math.floor(tile / width) + 0.5 }] : []));
+    return [...this.mounts.values()].flatMap((v) => (v.burns > 0 ? [v.at] : []));
   }
 
   private aimMounts(board: Board, dt: number, real: number): void {
     const { b, d, map, cfg } = board;
+    const long: { at: Spot; high: boolean }[] = [];
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
       if (!mount || mount.wrecked) continue;
@@ -1017,18 +1118,30 @@ export class Show {
       const v = this.mountView(tile);
       const weapon = cfg.weapons[mount.def];
       const arc = weapon?.fire === 'arc';
-      const x = (tile % d.width) + 0.5;
-      const y = Math.floor(tile / d.width) + 0.5;
+      const { x, y } = turretSpot(board, tile);
+      v.at = { x, y };
       const out = awayFrom(board, x, y);
       if (Number.isNaN(v.angle)) v.angle = out;
+      v.full = readAmmo(board, tile)?.share ?? 1;
       v.fired += dt;
       v.kick = Math.max(0, v.kick - dt * (arc ? 2.5 : 9));
       v.held -= dt;
       v.look -= dt;
       v.heat *= Math.exp(-dt / GUN.cool);
+      const stream = lookOf(mount.def).stream === true;
+      if (stream && weapon) {
+        const runs = v.fired < STREAM_FIRE.stays || (b.aiming[key]?.onSince ?? -1) >= 0;
+        v.whirl = runs ? Math.min(1, v.whirl + real / STREAM_FIRE.up) : v.whirl * Math.exp(-real / STREAM_FIRE.down);
+        // One barrel passes for each shot; in a fast game no faster than the eye can tell.
+        const near = long.filter((o) => Math.hypot(o.at.x - x, o.at.y - y) < STREAM_FIRE.near);
+        const high = near.length > 0 && 2 * near.filter((o) => !o.high).length >= near.length;
+        long.push({ at: v.at, high });
+        v.rise = toward(v.rise, high ? STREAM_FIRE.rise : 0, real);
+        v.spin += (v.whirl * real) / weapon.shotSeconds / STREAM_FIRE.barrels;
+      }
       const burnt = v.burns > 0;
       v.burns = Math.max(0, v.burns - dt);
-      if (burnt && v.burns === 0) this.play('dies', { x, y });
+      if (burnt && v.burns === 0) this.falls(v.burner, { x, y });
       if (v.burns > 0 && v.aim) {
         v.heat = Math.min(1, v.heat + dt * FLAME.heats);
         this.swing(v, Math.atan2(v.aim.y - y, v.aim.x - x), dt, FLAME.heavy, FLAME.turns);
@@ -1048,6 +1161,14 @@ export class Show {
       if (claim !== undefined && !fed) {
         // Nothing turns it now.
         v.turning = 0;
+        continue;
+      }
+      const goal = stream ? this.monsters.get(v.target) : undefined;
+      if (stream && v.fired < GUN.hold) {
+        if (goal) v.aim = { x: goal.x, y: goal.y };
+        if (!v.aim) continue;
+        const want = Math.atan2(v.aim.y - y, v.aim.x - x);
+        this.swing(v, want, dt, Math.abs(wrap(want - v.angle)) > STREAM_FIRE.far ? STREAM_FIRE.hurry : STREAM_FIRE.quick);
         continue;
       }
       if (v.fired < GUN.hold) continue;
@@ -1070,7 +1191,7 @@ export class Show {
         if (target) {
           v.aim = { x: target.x, y: target.y };
           v.held = 0.8;
-          this.swing(v, Math.atan2(target.y - y, target.x - x), dt, arc ? GUN.heavy : 1);
+          this.swing(v, Math.atan2(target.y - y, target.x - x), dt, arc ? GUN.heavy : stream ? STREAM_FIRE.quick : 1);
           continue;
         }
       }
@@ -1086,7 +1207,8 @@ export class Show {
         // No target: it sweeps toward the raid's side, but never back over the base.
         const side = Math.atan2(b.raid.dirY, b.raid.dirX);
         // On a corner of the deck two sides are open.
-        const corner = FOUR.filter(([dx, dy]) => d.deck[tile + dy * d.width + dx] !== 1).length > 1;
+        const own = turretTiles(board, tile);
+        const corner = FOUR.filter(([dx, dy]) => own.some((t) => d.deck[t + dy * d.width + dx] !== 1)).length > 1;
         const reach = corner ? 1.7 : 0.9;
         const off = Math.max(-reach, Math.min(reach, wrap(side - out)));
         v.angle = turn(v.angle, out + off + 0.42 * Math.sin(this.now * 0.55 + tile), dt * 2.4);
@@ -1112,12 +1234,14 @@ export class Show {
   }
 
   /** The monster a turret will take next: the rule of the simulation, read only (src/sim/battle/guns.ts). */
-  private nearest({ b, d }: Board, tile: number, range: number): number {
+  private nearest(g: Board, tile: number, range: number): number {
+    const { b, d } = g;
+    const from = gunPlace(g, tile);
     let best = -1;
     let bestD = range * range + 1e-6;
     for (const m of b.monsters) {
-      const d2 = (m.x - (tile % d.width)) ** 2 + (m.y - Math.floor(tile / d.width)) ** 2;
-      if (d2 >= bestD || !seen(d, tile, m.y * d.width + m.x)) continue;
+      const d2 = (m.x - from.x) ** 2 + (m.y - from.y) ** 2;
+      if (d2 >= bestD || !seen(d, from.eye, m.y * d.width + m.x)) continue;
       best = m.id;
       bestD = d2;
     }
@@ -1214,6 +1338,9 @@ export function awayFrom({ b }: Board, x: number, y: number): number {
   const m = modulesOf(b).find((q) => x >= q.x && y >= q.y && x < q.x + size && y < q.y + size) ?? b.deck;
   return Math.atan2(y - m.y - size / 2, x - m.x - size / 2);
 }
+
+/** The nearest of the four turns: what stands still on a block of walls lies along the tiles. */
+export const quarter = (angle: number): number => (Math.round(angle / (TAU / 4)) * TAU) / 4;
 
 export function wrap(a: number): number {
   return a - TAU * Math.round(a / TAU);

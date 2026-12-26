@@ -7,8 +7,10 @@ export interface Options {
   calmFlash: boolean;
   noShake: boolean;
   muted: boolean;
-  /** 0-1 */
+  /** All of it, and in it the music and the effects apart: 0-1 each. */
   volume: number;
+  music: number;
+  effects: number;
   painter: PainterKind;
   quality: Quality;
   /** Firing steps side by side are drawn as one layer. Changes the picture only. */
@@ -32,7 +34,7 @@ const read = (key: string): Record<string, unknown> => {
 };
 
 export function loadOptions(): Options {
-  const out: Options = { lang: 'ko', calmFlash: false, noShake: false, muted: false, volume: 0.7, painter: 'look', quality: 'high', joinSteps: false };
+  const out: Options = { lang: 'ko', calmFlash: false, noShake: false, muted: false, volume: 0.7, music: 0.7, effects: 1, painter: 'look', quality: 'high', joinSteps: false };
   const own = made();
   if (own) out.quality = own;
   try {
@@ -41,7 +43,10 @@ export function loadOptions(): Options {
     if (typeof s.calmFlash === 'boolean') out.calmFlash = s.calmFlash;
     if (typeof s.noShake === 'boolean') out.noShake = s.noShake;
     if (typeof s.muted === 'boolean') out.muted = s.muted;
-    if (typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 1) out.volume = s.volume;
+    for (const k of ['volume', 'music', 'effects'] as const) {
+      const v = s[k];
+      if (typeof v === 'number' && v >= 0 && v <= 1) out[k] = v;
+    }
     const picture = own ? read(PICTURE_KEY) : s;
     if (picture.painter === 'look' || picture.painter === 'plain') out.painter = picture.painter;
     if (QUALITIES.includes(picture.quality as Quality)) out.quality = picture.quality as Quality;

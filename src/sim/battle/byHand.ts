@@ -22,6 +22,7 @@ import { isCalled } from './care';
 import { eyes, seen } from './derive';
 import { allEyes } from './eyes';
 import { heatsGround } from './guns';
+import { gunPlace, mountAt } from './mounts';
 import type { BattleState, Monster, Otter } from './types';
 
 /** In a command: no monster, the turrets aim by themselves again. */
@@ -29,9 +30,9 @@ export const NOBODY = -1;
 
 const no = (reason: string): CommandResult => ({ ok: false, reason });
 
-/** Is this place in a weapon's range from a tile? */
-export function inRange(g: Board, weapon: WeaponDef, tile: TileIndex, { x, y }: { x: number; y: number }): boolean {
-  const [dx, dy] = [x - (tile % g.d.width), y - Math.floor(tile / g.d.width)];
+/** Is this place in a weapon's range from where it stands? */
+export function inRange(weapon: WeaponDef, from: { x: number; y: number }, { x, y }: { x: number; y: number }): boolean {
+  const [dx, dy] = [x - from.x, y - from.y];
   const d2 = dx * dx + dy * dy;
   return d2 <= weapon.range * weapon.range && d2 >= weapon.minRange * weapon.minRange;
 }
@@ -65,7 +66,7 @@ export function sentTo(g: Board, tile: TileIndex): Monster | null {
 export function aimedAt(g: Board, tile: TileIndex): Monster | null {
   const m = sentTo(g, tile);
   if (!m) return null;
-  const from = handWeapon(g, tile)?.fire === 'arc' ? allEyes(g) : [tile];
+  const from = handWeapon(g, tile)?.fire === 'arc' ? allEyes(g) : [gunPlace(g, tile).eye];
   return from.some((t) => seen(g.d, t, at(g, m))) ? m : null;
 }
 
@@ -97,7 +98,7 @@ export function aimProblem(g: Board, tile: TileIndex, monster: number): string |
 /** What becomes of an order at this monster: the turret is sent to it, or pointed at the place where it stands; null = neither. One that has broken in stands on no such place, nor does one behind the machine. */
 export function orderFor(g: Board, tile: TileIndex, m: Monster): { monster: number } | { place: TileIndex } | null {
   const weapon = handWeapon(g, tile);
-  if (weapon && inRange(g, weapon, tile, m)) return { monster: m.id };
+  if (weapon && inRange(weapon, gunPlace(g, tile), m)) return { monster: m.id };
   return weapon?.fire === 'flame' && g.d.deck[at(g, m)] !== 1 && heatsGround(g, weapon, tile, m) ? { place: at(g, m) } : null;
 }
 
@@ -118,14 +119,19 @@ export function hasOrder(g: Board, tile: TileIndex, order: { monster: number } |
   return 'place' in order ? byPlace?.[key] === order.place : (byHand?.[key] ?? NOBODY) === order.monster && byPlace?.[key] === undefined;
 }
 
+/** The turrets that these tiles name, each once and by its top-left tile. */
+const named = (g: Board, tiles: readonly TileIndex[]): TileIndex[] => [...new Set(tiles.map((t) => mountAt(g, t)?.tile ?? t))];
+
 /** Points every one of these flame turrets that can at a place on the ground. Refused only when none of them can. */
-export function orderPlace(g: Battle, tiles: readonly TileIndex[], place: TileIndex): CommandResult {
+export function orderPlace(g: Battle, at: readonly TileIndex[], place: TileIndex): CommandResult {
+  const tiles = named(g, at);
   const problems = tiles.map((t) => placeProblem(g, t, place));
   return give(g, tiles.filter((_, i) => problems[i] === null), () => ({ place }), problems[0]);
 }
 
 /** Sends every one of these turrets that can to a monster, or takes their orders back. Refused only when none of them can. */
-export function orderAim(g: Battle, tiles: readonly TileIndex[], monster: number): CommandResult {
+export function orderAim(g: Battle, at: readonly TileIndex[], monster: number): CommandResult {
+  const tiles = named(g, at);
   const problems = tiles.map((t) => aimProblem(g, t, monster));
   const m = g.d.byId.get(monster);
   return give(g, tiles.filter((_, i) => problems[i] === null), (t) => (m && orderFor(g, t, m)) || { monster: NOBODY }, problems[0]);
@@ -179,7 +185,7 @@ export function forgetFar(g: Battle): void {
   drop(g, (id, tile) => {
     const m = g.d.byId.get(id);
     const weapon = handWeapon(g, tile);
-    return !m || !weapon || !inRange(g, weapon, tile, m);
+    return !m || !weapon || !inRange(weapon, gunPlace(g, tile), m);
   });
 }
 
@@ -195,7 +201,7 @@ function standOf(g: Board, o: Otter): TileIndex {
 /** Why an otter's gun does not reach a monster from a tile, or null. */
 function shotProblem(g: Board, from: TileIndex, m: Monster): 'outOfRange' | 'noSight' | null {
   const weapon = g.cfg.weapons[g.cfg.otter.weapon];
-  if (!weapon || !inRange(g, weapon, from, m)) return 'outOfRange';
+  if (!weapon || !inRange(weapon, { x: from % g.d.width, y: Math.floor(from / g.d.width) }, m)) return 'outOfRange';
   return eyes(g.d, g.b, g.cfg, from).some((t) => seen(g.d, t, at(g, m))) ? null : 'noSight';
 }
 

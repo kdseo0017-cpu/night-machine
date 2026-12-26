@@ -1,4 +1,4 @@
-// Proves the checks: builds the game with thirteen faults put in on purpose, one page each, and asks whether the check that is
+// Proves the checks: builds the game with fifteen faults put in on purpose, one page each, and asks whether the check that is
 // there for it finds it, and does not find it in the page as it is.
 //   npm run build && node tools/check/faults.mjs [names=all]
 // Nothing under src/ is touched: each page is built from a copy in dist/faults. Exits 1 when a fault stays unseen.
@@ -65,9 +65,19 @@ const FAULTS = {
     check: ['tools/look.mjs', 'base', '--out=missingModel'], says: /FAIL base: something is missing/,
   },
   trembling: {
-    fault: 'a fast game lays its last picture by what moves, not by what rests',
-    file: 'src/ui/look/flow.ts', old: 'return onGround ?', put: 'return !onGround ?',
+    fault: 'a fast game lays the ground of its last picture by the machine',
+    file: 'src/ui/look/flow.ts', old: 'const gone = { x: was.x - ground.x, y: was.y - ground.y };', put: 'const gone = { x: 0, y: 0 };',
     check: ['tools/rest-check.mjs', 'light'], says: /FAIL light, the ground at 12x/,
+  },
+  smearing: {
+    fault: 'a fast game lays the machine of its last picture by the ground',
+    file: 'src/ui/look/painter.ts', old: 'post.parts = flow.went.x !== 0 || flow.went.y !== 0 ? this.rects.length : 0;', put: 'post.parts = 0;',
+    check: ['tools/rest-check.mjs', 'light'], says: /FAIL light, machine and ground at 12x, the view going along/,
+  },
+  flashingMachine: {
+    fault: 'a machine that races over a view at rest is not blurred, and flashes',
+    file: 'src/ui/look/painter.ts', old: 'post.blurs.set(blur.x, 0, blur.y);', put: '',
+    check: ['tools/rest-check.mjs', 'light'], says: /FAIL light, the ground beside the machine at 12x, by day/,
   },
   slidingShadows: {
     fault: 'the shadows of the light picture stay a picture behind while the machine drives',

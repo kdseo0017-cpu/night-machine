@@ -4,23 +4,29 @@ import type { EditResult, TileIndex } from '../map/types';
 import { edited, record, ticks, touches, type Battle } from './battle';
 import { forgetTurret } from './byHand';
 import { opensWayIn, rollForHole } from './breach';
-import { dropJobsAt } from './jobs';
+import { dropJobsAt, recheckHauls } from './jobs';
+import { mountAt } from './mounts';
 import { releasePlaces } from './monsters';
+import { loseMagazine } from './rounds';
 
-/** Wrecks the wall or door on a tile; the turret on it falls with it. */
+/** Wrecks the wall or door on a tile; the turret on it falls with it, a large one with any tile of its block. */
 export function wreck(g: Battle, tile: TileIndex): EditResult {
   const { b, map } = g;
   const key = String(tile);
-  const mount = map.mount[key];
-  const lostTurret = mount !== undefined && !mount.wrecked;
-  const result = wreckTile(map, g.ctx.derived.map, tile);
+  const mount = mountAt(g, tile);
+  const lostTurret = mount !== null && !mount.wrecked;
+  const result = wreckTile(map, g.config, g.ctx.derived.map, tile);
   if (!result.ok) return result;
   delete b.damage[key];
-  delete b.aiming[key];
-  if (b.fires) delete b.fires[key];
-  forgetTurret(g, tile);
+  if (mount) {
+    delete b.aiming[String(mount.tile)];
+    if (b.fires) delete b.fires[String(mount.tile)];
+    forgetTurret(g, mount.tile);
+    loseMagazine(g, mount.tile);
+  }
   delete b.doors[key];
   dropJobsAt(g, tile);
+  if (lostTurret) recheckHauls(g);
   edited(g);
   const r = record(g);
   if (r) {

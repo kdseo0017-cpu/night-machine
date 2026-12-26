@@ -11,6 +11,7 @@ import { materials } from '../../src/sim/battle/goods';
 import { makeObject } from '../../src/sim/battle/jobs';
 import { sideOf } from '../../src/sim/battle/raid';
 import { stepOf } from '../../src/sim/battle/raise';
+import { fillStores } from '../../src/sim/battle/rounds';
 import type { BattleState } from '../../src/sim/battle/types';
 import { placeBuilding, wreckTile } from '../../src/sim/map/edit';
 import type { MapState } from '../../src/sim/map/types';
@@ -37,7 +38,10 @@ export interface Setup {
   doors: number | readonly Spot[];
   /** Does the wall between two modules stand, with a door in its middle, as in the game? */
   inner: boolean;
-  /** Turrets by kind: how many (put by `place`), or on which wall tiles. */
+  /**
+   * Turrets by kind: how many (put by `place`), or on which wall tiles. A kind that takes a block of walls stands right
+   * behind the hull, by its top-left tile, and brings the walls of its block with it.
+   */
   turrets: Record<string, number | readonly Spot[]>;
   /** 'even' = at equal distances around the hull, kinds mixed evenly; 'corners' = corners first, then the middles, then between. */
   place: 'even' | 'corners';
@@ -212,6 +216,47 @@ export function spotsFor(mods: readonly Spot[], count: number, place: Setup['pla
   return used.map((i) => [ring[i]?.x ?? 0, ring[i]?.y ?? 0]);
 }
 
+/** The tiles that a turret of this kind takes from its top-left one. */
+function blockOf(def: string, [x, y]: Spot): Spot[] {
+  const { w = 1, h = 1 } = battleConfig.buildings[def] ?? {};
+  return Array.from({ length: w * h }, (_, i): Spot => [x + (i % w), y + Math.floor(i / w)]);
+}
+
+/**
+ * Places for a kind that takes a block of walls, right behind the hull: in 'corners' those that touch two of its walls come
+ * first, then as far from each other as they can; else at equal distances round the hull. `taken` = tiles that must stay free.
+ */
+export function blocksFor(mods: readonly Spot[], def: string, count: number, place: Setup['place'], taken: (x: number, y: number) => boolean): Spot[] {
+  const ring = ringOf(mods);
+  const ringAt = new Map(ring.map((t, i) => [`${t.x},${t.y}`, i]));
+  const { w = 1, h = 1 } = battleConfig.buildings[def] ?? {};
+  const all: { spot: Spot; along: number; walls: number }[] = [];
+  for (const [mx, my] of mods) {
+    for (let k = 0; k < size * size; k++) {
+      const spot: Spot = [mx + (k % size), my + Math.floor(k / size)];
+      const block = blockOf(def, spot);
+      if (block.some(([x, y]) => !within(mods, x, y) || ringAt.has(`${x},${y}`) || taken(x, y))) continue;
+      const touched = [...new Set(block.flatMap(([x, y]) => TURNS.flatMap(([dx, dy]) => ringAt.get(`${x + dx},${y + dy}`) ?? [])))];
+      if (touched.length === 0) continue;
+      const [cx, cy] = [spot[0] + (w - 1) / 2, spot[1] + (h - 1) / 2];
+      const far = (i: number): number => Math.hypot((ring[i]?.x ?? 0) - cx, (ring[i]?.y ?? 0) - cy);
+      const along = touched.sort((p, q) => far(p) - far(q) || p - q)[0] as number;
+      all.push({ spot, along, walls: new Set(touched.map((i) => ring[i]?.side)).size });
+    }
+  }
+  const used: typeof all = [];
+  const apart = (p: number, q: number): number => Math.min(Math.abs(p - q), ring.length - Math.abs(p - q));
+  const free = (): typeof all => all.filter((a) => !used.some((u) => blockOf(def, u.spot).some(([x, y]) => blockOf(def, a.spot).some(([p, q]) => p === x && q === y))));
+  for (let k = 0; k < count; k++) {
+    const far = (a: (typeof all)[number]): number => Math.min(ring.length, ...used.map((u) => apart(u.along, a.along)));
+    const want = Math.round((k * ring.length) / count);
+    const [best] = place === 'corners' ? free().sort((p, q) => q.walls - p.walls || far(q) - far(p) || p.along - q.along) : free().sort((p, q) => apart(p.along, want) - apart(q.along, want) || p.along - q.along);
+    if (!best) throw new Error(`no room for ${count} of ${def} on ${mods.length} module(s)`);
+    used.push(best);
+  }
+  return used.map((u) => u.spot);
+}
+
 export function layoutFrom(setup: Setup): Layout {
   const { modules, walls, turrets, otters } = setup;
   if (typeof modules === 'number' && (!Number.isInteger(modules) || modules < 1 || modules > MODULES.length)) throw new Error(`modules: 1 to ${MODULES.length}`);
@@ -243,27 +288,48 @@ export function layoutFrom(setup: Setup): Layout {
       }
     });
   }
-  const mount: Standing[] = [];
-  const counts: Counts = {};
-  for (const [def, where] of Object.entries(turrets)) {
-    if (!battle.weapons[def] || !battle.structures[def]) throw new Error(`turrets: no kind '${def}'`);
-    if (typeof where === 'number') {
-      if (where > 0) counts[def] = where;
-    } else for (const [x, y] of where) mount.push({ x, y, def, wrecked: false });
-  }
-  const kinds = mixed(counts);
-  // The order along the hull and not the order of choosing, so that the kinds are spread as well.
-  const spots = spotsFor(mods, kinds.length, setup.place, (x, y) => isDoor(x, y) || mount.some((m) => m.x === x && m.y === y));
-  const round = (s: Spot): number => ring.findIndex((t) => t.x === s[0] && t.y === s[1]);
-  [...spots].sort((p, q) => round(p) - round(q)).forEach(([x, y], i) => mount.push({ x, y, def: kinds[i] as string, wrecked: false }));
   const corners = ring.filter((t) => t.corner).map((t): Spot => {
     // One tile in from the corner of the hull.
     const [ix, iy] = [within(mods, t.x - 1, t.y) ? -1 : 1, within(mods, t.x, t.y - 1) ? -1 : 1];
     return [t.x + ix, t.y + iy];
   });
   const steps = setup.steps === 'corners' ? corners : setup.steps;
+  const mount: Standing[] = [];
+  const counts: Counts = {};
+  /** The blocks of large guns keep off steps and the way to them, the generator, other blocks and whatever lies before a door. */
+  const heart = battle.start.objects.filter((o) => battle.objects[o.def]?.fuelStore).flatMap((o) => footprint(battle.objects[o.def]!, (o.y + 100) * 1000 + o.x + 100, o.turned, 1000).map((t): Spot => [(t % 1000) - 100, Math.floor(t / 1000) - 100]));
+  const is = (list: readonly Spot[], x: number, y: number): boolean => list.some(([p, q]) => p === x && q === y);
+  const taken = (x: number, y: number): boolean =>
+    is(steps, x, y) || TURNS.some(([dx, dy]) => is(steps, x + dx, y + dy)) || is(heart, x, y) || base.some((b) => b.x === x && b.y === y) || TURNS.some(([dx, dy]) => is(doors, x + dx, y + dy)) || mount.some((m) => is(blockOf(m.def, [m.x, m.y]), x, y));
+  const onBlock = (def: string, spot: Spot): void => {
+    for (const [x, y] of blockOf(def, spot)) {
+      if (!within(mods, x, y)) throw new Error(`turrets: ${def} at ${spot.join()} is not all on the deck`);
+      // As strong as the hull beside it.
+      const near = [...ring].sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0];
+      if (!base.some((b) => b.x === x && b.y === y)) put(x, y, stepAt(walls, near?.side ?? 'north'), false);
+    }
+    mount.push({ x: spot[0], y: spot[1], def, wrecked: false });
+  };
+  for (const [def, where] of Object.entries(turrets)) {
+    if (!battle.weapons[def] || !battle.structures[def]) throw new Error(`turrets: no kind '${def}'`);
+    if (blockOf(def, [0, 0]).length > 1) for (const spot of typeof where === 'number' ? blocksFor(mods, def, where, setup.place, taken) : where) onBlock(def, spot);
+    else if (typeof where === 'number') {
+      if (where > 0) counts[def] = where;
+    } else for (const [x, y] of where) mount.push({ x, y, def, wrecked: false });
+  }
+  const kinds = mixed(counts);
+  // The order along the hull and not the order of choosing, so that the kinds are spread as well.
+  const spots = spotsFor(mods, kinds.length, setup.place, (x, y) => isDoor(x, y) || mount.some((m) => is(blockOf(m.def, [m.x, m.y]), x, y)));
+  const round = (s: Spot): number => ring.findIndex((t) => t.x === s[0] && t.y === s[1]);
+  [...spots].sort((p, q) => round(p) - round(q)).forEach(([x, y], i) => mount.push({ x, y, def: kinds[i] as string, wrecked: false }));
   const objects: Layout['objects'] = steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }));
-  if (otters.arms === 'rack') objects.push({ def: 'gearRack', x: 2, y: 1, turned: false });
+  // Where the block of a large gun has taken their usual place, the rack and the otters stand at the next free one.
+  const inner = Array.from({ length: (size - 2) ** 2 }, (_, i): Spot => [1 + (i % (size - 2)), 1 + Math.floor(i / (size - 2))]);
+  const free = (list: readonly Spot[]): Spot[] => [...list, ...inner].filter(([x, y], i, all) => !is(steps, x, y) && !is(heart, x, y) && !base.some((b) => b.x === x && b.y === y) && all.findIndex(([p, q]) => p === x && q === y) === i);
+  if (otters.arms === 'rack') {
+    const [x, y] = free([[2, 1]])[0] as Spot;
+    objects.push({ def: 'gearRack', x, y, turned: false });
+  }
   const joined = mods.slice(1).map(([x, y]) => ({ x, y, closed: true }));
   if (setup.doorways !== 'free' && setup.doorways !== 'blocked') throw new Error("doorways: 'free' or 'blocked'");
   if (setup.doorways === 'blocked') {
@@ -286,7 +352,7 @@ export function layoutFrom(setup: Setup): Layout {
     return x >= o.x && x < o.x + w && y >= o.y && y < o.y + h;
   });
   const around: readonly Spot[] = [[2, 2], [6, 2], [2, 6], [6, 6], [2, 4], [6, 4], [2, 3], [2, 5], [6, 3], [6, 5]];
-  const beside = around.filter(([x, y]) => !under(x, y));
+  const beside = free(around).filter(([x, y]) => !under(x, y));
   return {
     joined,
     tier: setup.tier,
@@ -300,10 +366,34 @@ export function layoutFrom(setup: Setup): Layout {
   };
 }
 
-/** Those of a list of things that find room on the deck between what stands there already. */
+/** Into how many parts walls and things divide the firing steps: nobody walks from one part to another. */
+function stepsApart({ base, objects, joined }: Pick<Layout, 'base' | 'objects' | 'joined'>): number {
+  const mods: Spot[] = [[0, 0], ...joined.map((m): Spot => [m.x, m.y])];
+  const key = (x: number, y: number): number => (y + 100) * 1000 + x + 100;
+  const closed = new Set(base.filter((b) => !battleConfig.buildings[b.def]?.door).map((b) => key(b.x, b.y)));
+  for (const o of objects) if (battle.objects[o.def]?.blocksMove) for (const t of footprint(battle.objects[o.def]!, key(o.x, o.y), o.turned, 1000)) closed.add(t);
+  const seen = new Set<number>();
+  let parts = 0;
+  for (const step of objects.filter((o) => battle.objects[o.def]?.firingStep)) {
+    if (seen.has(key(step.x, step.y))) continue;
+    parts++;
+    const open: Spot[] = [[step.x, step.y]];
+    for (const [x, y] of open) {
+      if (seen.has(key(x, y)) || closed.has(key(x, y)) || !within(mods, x, y)) continue;
+      seen.add(key(x, y));
+      for (const [dx, dy] of TURNS) open.push([x + dx, y + dy]);
+    }
+  }
+  return parts;
+}
+
+/** Those of a list of things that find room on the deck between what stands there already, and leave the way to every firing step open. */
 function fitting(things: Layout['objects'], layout: Pick<Layout, 'base' | 'objects' | 'joined'>): Layout['objects'] {
   const out: Layout['objects'] = [];
-  for (const o of things) if (layoutProblem({ ...layout, objects: [...layout.objects, ...out, o] }) === null) out.push(o);
+  for (const o of things) {
+    const next = { ...layout, objects: [...layout.objects, ...out, o] };
+    if (layoutProblem(next) === null && stepsApart(next) <= stepsApart({ ...layout, objects: [...layout.objects, ...out] })) out.push(o);
+  }
   return out;
 }
 
@@ -418,11 +508,12 @@ export function stage(layout: Layout, monsters: Counts, side: Side, seed: number
     if (x.damage > 0) b.damage[String(tileOf(x))] = x.damage;
   }
   for (const x of layout.mount) must(placeBuilding(map, config, null, tileOf(x), x.def), `${x.def} at ${x.x},${x.y}`);
-  for (const x of layout.base) if (x.wrecked) must(wreckTile(map, null, tileOf(x)), 'wreck');
+  for (const x of layout.base) if (x.wrecked) must(wreckTile(map, config, null, tileOf(x)), 'wreck');
   for (const x of layout.mount) {
     const mount = map.mount[String(tileOf(x))];
     if (mount) mount.wrecked = x.wrecked || mount.wrecked;
   }
+  fillStores(battle, map.mount, b);
   map.rev++;
   sortByTile(map);
   for (const o of layout.objects) b.objects.push(makeObject(battle, b.nextId++, o.def, tileOf(o), o.turned, o.flipped));

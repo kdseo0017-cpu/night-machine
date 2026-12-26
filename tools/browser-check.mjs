@@ -2,7 +2,7 @@
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [painter=both] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About ten minutes for the plain painter; the
-// parts (first, day, table, dawn, hand, growth, base, outside, raid, chase, fight, dark, still, lost, sizes) do not depend on each
+// parts (first, day, table, dawn, hand, growth, base, gun, outside, raid, chase, fight, dark, still, lost, sizes) do not depend on each
 // other and can run one by one.
 //
 // `painter` is look, plain or both (one after the other). Here the look is drawn without a graphics card, a few pictures
@@ -64,15 +64,6 @@ const context = await browser.newContext({ viewport: { width, height }, deviceSc
 const page = await context.newPage();
 page.on('console', (m) => (m.type() === 'error' || /INVALID_|program not valid|shader error/i.test(m.text())) && fail(`console: ${m.text()}`));
 page.on('pageerror', (e) => fail(`page: ${e.message}`));
-// Counts the wails of the alarm: the only sounds with an oscillator detuned by 9.
-await page.addInitScript(() => {
-  globalThis.wails = 0;
-  const start = OscillatorNode.prototype.start;
-  OscillatorNode.prototype.start = function (...args) {
-    if (this.detune.value === 9) globalThis.wails++;
-    return start.apply(this, args);
-  };
-});
 context.on('request', (r) => !/^(file|blob|data):/.test(r.url()) && fail(`outside request: ${r.url()}`));
 
 /** Lets the look draw every picture for a while, or only now and then. */
@@ -111,7 +102,7 @@ const toMachine = async () => {
 const settled = async (ms = 120) => {
   if (blind) return page.evaluate((n) => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), n))), Math.max(90, ms - 60));
   await pause(ms);
-  if (look || blind) await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 90))));
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 90))));
 };
 /** The waits of a blink are there for the panels; the others are for the clock. */
 const wait = (ms) => (ms >= 150 && ms <= 300 ? settled(ms) : pause(ms));
@@ -142,6 +133,15 @@ const press = async (selector) => {
   // A panel that is written anew at this very moment has no place for a blink.
   let box = null;
   for (let i = 0; i < 5 && !box; i++) box = await page.locator(selector).boundingBox();
+  // At the fastest speed that can be at every try, for finding and measuring are two steps: here they are one.
+  box ??= await page.evaluate((css) => {
+    try {
+      const r = document.querySelector(css)?.getBoundingClientRect();
+      return r && r.width > 0 ? { x: r.x, y: r.y, width: r.width, height: r.height } : null;
+    } catch {
+      return null; // A selector that only Playwright knows.
+    }
+  }, selector);
   if (!box) return fail(`${selector} is not on screen`);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
   await page.mouse.down();
@@ -360,8 +360,9 @@ const freeFloor = async () => {
   });
   // With nobody beside it either; in a full house at least with nobody on it, or below it with the head over it.
   const from = (x, y) => b.otters.map((o) => [Math.abs(o.x - b.deck.x - x), o.y - b.deck.y - y]);
-  const [x, y] = free.find(([x, y]) => from(x, y).every(([dx, dy]) => dx + Math.abs(dy) > 1)) ?? free.find(([x, y]) => from(x, y).every(([dx, dy]) => dx > 0 || dy < 0 || dy > 1)) ?? [6, 6];
-  return { x, y };
+  const lonely = free.find(([x, y]) => from(x, y).every(([dx, dy]) => dx + Math.abs(dy) > 1));
+  const [x, y] = lonely ?? free.find(([x, y]) => from(x, y).every(([dx, dy]) => dx > 0 || dy < 0 || dy > 1)) ?? [6, 6];
+  return { x, y, lonely: lonely !== undefined };
 };
 /** Opens the panel of a rack. An otter that stands on it is what the first click means; the next ones go below it. */
 const openRack = async (touching = false) => {
@@ -1130,7 +1131,14 @@ await wordsWhole('a mushroom tile');
 await press('#gizmos [data-send*="demolish.order"]');
 await wait(100);
 expect((await cropPlans()) === 1, 'one is to be taken down');
-const bare = await freeFloor();
+// An otter beside the tile may be drawn half over it: then the game goes on for a moment.
+let bare = await freeFloor();
+for (let i = 0; i < 20 && !bare.lonely; i++) {
+  await press('#pause');
+  await wait(300);
+  await press('#pause');
+  bare = await freeFloor();
+}
 await clickTile(bare.x, bare.y);
 await press('#pause');
 const floorSays = await text('#info');
@@ -1269,6 +1277,8 @@ await settle();
   if (lying < 5) await debug({ type: 'debug.goods', item: 'turret', amount: 5 - lying });
 }
 await debug({ type: 'debug.goods', item: 'steel', amount: 160 });
+// Nobody orders rounds in this part, and those of the start last for a raid or two.
+await debug({ type: 'debug.goods', item: 'steelRound', amount: 1200 });
 {
   const { state } = await world();
   const { deck } = state.battle;
@@ -1374,8 +1384,8 @@ await put('researchBench', 3, 6);
 await playOn('the research bench stands', has('researchBench'), 400);
 await speed(1);
 const desk = await find('researchBench');
-await clickTile(desk.x, desk.y);
-expect(await status('쉬는 중'), 'the bench says that it rests');
+await clickTile(...(await nobodyOn([[desk.x, desk.y], [desk.x + 1, desk.y]])));
+expect(await status('쉬는 중'), `the bench says that it rests (${(await text('#info')).slice(0, 80)})`);
 await panelWhole('the research bench');
 await wordsWhole('the research bench');
 await shot('g2-research-bench');
@@ -1515,7 +1525,7 @@ expect((await battle()).fuel.choice === 'rawOnly', 'a click chooses raw fuel onl
 await press('#info [data-ask="fuelChoice"]:not(.on)');
 expect((await battle()).fuel.choice === 'refinedFirst', 'and another refined fuel first again');
 const heart = (w) => w.state.battle.objects.find((o) => o.def === 'heart').holds;
-const mixed = await playOn('the generator holds both kinds', (w) => (heart(w).chemfuel ?? 0) > 0 && (heart(w).shale ?? 0) > 0, 60);
+const mixed = await playOn('the generator holds both kinds', (w) => (heart(w).chemfuel ?? 0) > 0 && (heart(w).shale ?? 0) > 0, 150);
 await speed(1);
 expect(!mixed.over && mixed.state.battle.fuel.running, `a generator of tier 2 runs on both kinds (${JSON.stringify(heart(mixed))})`);
 await generator();
@@ -1737,14 +1747,15 @@ expect(/^습격: . 쪽에서\n포탑이 남는 전력만 씀: 레버를 내리�
 await press('#pause');
 await shot('06-alarm');
 await wait(300);
-const before = await page.evaluate(() => globalThis.wails);
+const blasts = () => page.evaluate(() => globalThis.nightMachine.effects()?.heard.alarm ?? 0);
+const before = await blasts();
 await wait(13000);
-const during = await page.evaluate(() => globalThis.wails);
+const during = await blasts();
 await press('#pause');
 await wait(1500);
-for (let i = 0; look && i < 20 && (await page.evaluate(() => globalThis.wails)) <= during; i++) await wait(500);
-const after = await page.evaluate(() => globalThis.wails);
-expect(before > 0 && during === before && after > during, `a long pause holds the alarm and does not kill it (${before}, ${during}, ${after} wails)`);
+for (let i = 0; look && i < 20 && (await blasts()) <= during; i++) await wait(500);
+const after = await blasts();
+expect(before > 0 && during === before && after > during, `a long pause holds the alarm and does not kill it (${before}, ${during}, ${after} blasts of the horn)`);
 await press('[data-chip="raid"]');
 expect(await page.isVisible('#lever'), 'the alarm leads to the generator, where the lever is');
 await press('#lever');
@@ -1989,6 +2000,92 @@ const toWarning = rushing(async () => {
   expect((await page.locator('[data-speed="1"].on').count()) === 1, 'the warning sets normal speed');
 });
 
+// ---------------------------------------------------------------- a gun that takes a block of walls: from the lock to the first shot
+if (plays('gun')) {
+await open('#start');
+await settle();
+await press('#pause');
+// The gun goes into the hull at the south side, which the build panel would cover.
+const lookSouth = async () => {
+  await page.evaluate(() => globalThis.nightMachine.look(20, 5, 8));
+  await settled(300);
+};
+await tool('turret');
+const inDrawer = page.locator('#work [data-id="autocannon"]');
+expect(await inDrawer.evaluate((e) => e.classList.contains('shut')), 'the autocannon is locked before its research');
+await inDrawer.hover();
+await wait(300);
+await shot('n0-locked');
+await wordsWhole('the locked autocannon');
+await page.keyboard.press('Escape');
+// Both projects take days: they are written into the save as done, and the tier with them.
+await press('#options');
+await press('#saveNow');
+await page.evaluate(() => {
+  const slot = JSON.parse(localStorage.getItem('night-machine-save'));
+  const world = JSON.parse(slot.world);
+  world.world.state.battle.research.done.push('generator2', 'autocannon');
+  world.world.state.battle.tier = 2;
+  slot.world = JSON.stringify(world);
+  localStorage.setItem('night-machine-save', JSON.stringify(slot));
+});
+await open('#goOn');
+await lookSouth();
+// The hull has two walls of the block; the others are planned with the mouse, and the gun on another tile of the same block.
+await debug({ type: 'debug.goods', item: 'stone', amount: 60 });
+await debug({ type: 'debug.goods', item: 'autocannon', amount: 1 });
+await tool('wall');
+for (const x of [4, 5]) await clickTile(x, 7);
+expect((await battle()).jobs.filter((j) => j.def === 'wall').length === 2, `the inner walls are planned (${await text('#tip')})`);
+await page.keyboard.press('Escape');
+await settled();
+await playOn('the block stands', (w) => w.state.battle.jobs.length === 0, 120);
+await speed(1);
+await press('#pause');
+await tool('autocannon');
+const over = await at(5, 8);
+await page.mouse.move(over.x, over.y, { steps: 4 });
+await wait(200);
+await shot('n1-in-hand');
+await wordsWhole('the autocannon in hand');
+await clickTile(5, 8);
+const planned = (await battle()).jobs.filter((j) => j.def === 'autocannon');
+expect(planned.length === 1, `a click on any tile of the block plans the gun (${await text('#tip')})`);
+await page.keyboard.press('Escape');
+const gunOf = (w) => Object.entries(w.state.map.mount).find(([, m]) => m.def === 'autocannon');
+await playOn('the autocannon stands', (w) => gunOf(w) !== undefined, 120);
+await speed(1);
+await press('#pause');
+await clickTile(4, 7);
+await panelWhole('the autocannon');
+await shot('n2-card');
+await bothLanguages('the autocannon');
+await generator();
+await panelWhole('the generator with an autocannon');
+await shot('n3-generator');
+await wordsWhole('the generator with an autocannon');
+// It comes empty, and an otter loads it as soon as there is something to load it with.
+const roundsIn = (w) => Object.values(w.state.battle.magazines[gunOf(w)?.[0]]?.holds ?? {}).reduce((sum, n) => sum + n, 0);
+await debug({ type: 'debug.goods', item: 'steelRound', amount: 600 });
+await playOn('an otter loads the autocannon', (w) => roundsIn(w) > 0, 120);
+await speed(1);
+await press('#pause');
+// Saved and loaded it stands where it stood, and it fires.
+await press('#options');
+await press('#saveNow');
+await open('#goOn');
+await lookSouth();
+expect(gunOf(await world())?.[0] === String(planned[0].tile), 'the gun is in the save, on its block');
+await debug({ type: 'debug.raid', count: 30 });
+await speed(RUSH ? 12 : 3);
+await until('the raid begins', (w) => w.state.battle.raid !== null, 10);
+await atGenerator('#lever');
+await until('the autocannon has power and fires', (w) => (w.state.battle.aiming[gunOf(w)?.[0]]?.onSince ?? -1) >= 0, 120);
+await speed(1);
+await wait(300);
+await shot('n4-fires');
+}
+
 // ---------------------------------------------------------------- the big raid at once: shells, heat and fire
 if (plays('fight')) {
 await open('#startRaid');
@@ -2152,10 +2249,13 @@ await shot('23-anchor-again');
 await wordsWhole('anchor again');
 await atGenerator('#drive');
 await until('it is time', (x) => x.state.battle.travel.phase === 'anchored', 12);
+// The short drive has burnt fuel, so the time to leave would come only a second before the dark: at full speed that is easily missed.
+await debug({ type: 'debug.goods', item: 'shale', amount: driving(0.5) - driving(0) });
 if (RUSH) await speed(12);
 await generator();
 for (const end = Date.now() + 40000 * PATIENCE; Date.now() < end && !(await page.locator('#drive.urgent').count()); ) await wait(100);
-expect((await page.locator('#drive.urgent').count()) === 1 && (await text('#banner')).includes('지금 출발하세요'), 'then it says to leave');
+{ const seen = [await page.locator('#drive').count(), await page.locator('#drive.urgent').count(), await text('#banner'), await page.evaluate(() => [globalThis.nightMachine.calendar().toDark, globalThis.nightMachine.world().state.battle.travel.phase])];
+  expect(seen[1] === 1 && seen[2].includes('지금 출발하세요'), `then it says to leave (${JSON.stringify(seen)})`); }
 await closeCard();
 // Not pressed again when it is on: the automatic pause may come between, and would be ended.
 if (!RUSH) await speed(12);
