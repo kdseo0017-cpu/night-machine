@@ -348,12 +348,14 @@ const freeRack = async (touching = false) => {
 const freeFloor = async () => {
   const { state } = await world();
   const b = state.battle;
-  for (const [x, y] of [[6, 6], [5, 6], [3, 6], [7, 6], [6, 7], [7, 7], [4, 6], [2, 6], [2, 7], [3, 7], [4, 7], [5, 7], [1, 6], [1, 7], [7, 2], [7, 3], [6, 1], [7, 1]]) {
+  const free = [[6, 6], [5, 6], [3, 6], [7, 6], [6, 7], [7, 7], [4, 6], [2, 6], [2, 7], [3, 7], [4, 7], [5, 7], [1, 6], [1, 7], [7, 2], [7, 3], [6, 1], [7, 1]].filter(([x, y]) => {
     const tile = (b.deck.y + y) * state.map.width + b.deck.x + x;
-    const near = b.otters.some((o) => Math.abs(o.x - b.deck.x - x) + Math.abs(o.y - b.deck.y - y) <= 1);
-    if (!near && !b.stock[tile] && !b.crops[tile] && !b.objects.some((o) => o.tile === tile) && !b.jobs.some((j) => j.tile === tile)) return { x, y };
-  }
-  return { x: 6, y: 6 };
+    return !b.stock[tile] && !b.crops[tile] && !b.objects.some((o) => o.tile === tile) && !b.jobs.some((j) => j.tile === tile);
+  });
+  // With nobody beside it either; in a full house at least with nobody on it, or below it with the head over it.
+  const from = (x, y) => b.otters.map((o) => [Math.abs(o.x - b.deck.x - x), o.y - b.deck.y - y]);
+  const [x, y] = free.find(([x, y]) => from(x, y).every(([dx, dy]) => dx + Math.abs(dy) > 1)) ?? free.find(([x, y]) => from(x, y).every(([dx, dy]) => dx > 0 || dy < 0 || dy > 1)) ?? [6, 6];
+  return { x, y };
 };
 /** Opens the panel of a rack. An otter that stands on it is what the first click means; the next ones go below it. */
 const openRack = async (touching = false) => {
@@ -2002,8 +2004,11 @@ await closeCard();
 await page.keyboard.press('c');
 await until('the machine moves', (x) => x.state.battle.travel.phase === 'moving', 12);
 await speed(12);
+const speedAt = () => page.locator('[data-speed="1"]').boundingBox();
+const stood = await speedAt();
 await until('the dark', (x) => x.state.battle.era.dark, 30);
 expect(!(await paused()), 'no pause when the machine is on its way');
+expect((await page.isVisible('#eraCredit')) && (await speedAt()).y === stood.y, 'a line more for the dark, and the buttons of the speed stay where they are');
 await speed(1);
 await wait(4000);
 expect((await text('#eraCredit')).includes('30초'), 'in the dark the line shows what is left for stops');
