@@ -6,7 +6,8 @@
  */
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
-import { FOUR, modulesOf, objectDef, seen } from '../sim/battle/derive';
+import { aimedAt } from '../sim/battle/byHand';
+import { FOUR, frontOf, modulesOf, objectDef, seen } from '../sim/battle/derive';
 import { deviceStatus, homeLine, paceHere, tankLevel } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
 import { isThere } from '../sim/battle/pastime';
@@ -250,6 +251,8 @@ export class Show {
   private home: { x: number; y: number; view: number } | null = null;
   private before = 0;
   readonly scene = new LeverScene();
+  /** Nobody is on the machine: the otters of a new game are still to be chosen. */
+  empty = false;
   /** Seconds of the picture's own time. */
   now = 0;
   monsters = new Map<number, MonsterView>();
@@ -485,11 +488,13 @@ export class Show {
             m.shots++;
             this.play('ignite', from);
           }
-          m.burns = FLAME.holds;
+          // No further word comes while it rests: the jet ends with its last burst.
+          const holds = e.last ? (cfg.weapons[e.weapon]?.shotSeconds ?? 0) : FLAME.holds;
+          m.burns = holds;
           m.fired = 0;
           m.aim = to;
           m.held = 0.8;
-          this.cues?.flamed?.(e.shooter, from, m.angle, cfg.weapons[e.weapon]?.range ?? 0);
+          this.cues?.flamed?.(e.shooter, from, m.angle, cfg.weapons[e.weapon]?.range ?? 0, holds);
           break;
         }
         case 'shell.fired': {
@@ -668,6 +673,17 @@ export class Show {
         case 'era.light':
           this.play('win');
           this.say('say.light');
+          break;
+        case 'rescue.called':
+          this.play('gear');
+          this.say('say.called');
+          break;
+        case 'rescue.missed':
+          this.say('say.missed');
+          break;
+        case 'rescue.opened':
+          this.play('leverDown');
+          this.say('say.opened');
           break;
         case 'run.over':
           this.play(e.result);
@@ -905,7 +921,10 @@ export class Show {
         v.walked += dt;
       } else if (o.device >= 0) {
         const at = b.objects.find((x) => x.id === o.device);
-        if (at) want = Math.atan2(Math.floor(at.tile / d.width) - o.y, (at.tile % d.width) - o.x);
+        // Straight at the front of a machine that has one.
+        const front = at && frontOf(objectDef(cfg, at), at, d.width);
+        if (front) want = Math.atan2(-front.dy, -front.dx);
+        else if (at) want = Math.atan2(Math.floor(at.tile / d.width) - o.y, (at.tile % d.width) - o.x);
       } else if (o.job >= 0) {
         const j = b.jobs.find((x) => x.id === o.job);
         if (j) want = Math.atan2(Math.floor(j.tile / d.width) - o.y, (j.tile % d.width) - o.x);
@@ -992,9 +1011,10 @@ export class Show {
       if (v.fired < GUN.hold) continue;
       if (fed && weapon) {
         // It looks at whom it will fire at next: while it aims before its first shot, and when the last one has fallen.
-        if (v.look <= 0 || !this.monsters.has(v.target)) {
+        const sent = aimedAt(board, tile);
+        if (v.look <= 0 || !this.monsters.has(v.target) || (sent && sent.id !== v.target)) {
           v.look = arc ? 4 * GUN.look : GUN.look;
-          v.target = arc ? this.thickest(board, x, y, weapon) : this.nearest(board, tile, weapon.range);
+          v.target = sent?.id ?? (arc ? this.thickest(board, x, y, weapon) : this.nearest(board, tile, weapon.range));
         }
         const target = this.monsters.get(v.target);
         if (target) {
@@ -1173,7 +1193,7 @@ export interface OtterPicture {
 
 export function otterPicture(session: Session, board: Board, show: Show, o: Otter): OtterPicture | null {
   const at = session.spot('otter', o.id);
-  if (!at) return null;
+  if (!at || show.empty) return null;
   const { b, cfg, d } = board;
   const bed = bedUnder(board, o);
   const digs = o.dig !== null && o.cost === 0 && !o.down;

@@ -161,7 +161,8 @@ describe('a goal', () => {
   it('that is reached well before the dark brings no word about the fuel; one that is not, does as before', () => {
     const need = B.era.darkDays * B.time.hoursPerDay;
     const advice = (hours: number, spare: number, x: number): (string | null)[] => {
-      const t = bench(1, { ...BARE, start: FULL });
+      const objects = { ...B.objects, fuelTank: { ...B.objects.fuelTank!, tankVolume: 2 * need * B.fuel.perHour } };
+      const t = bench(1, { ...BARE, objects, start: FULL });
       setHour(t, DARK - hours);
       give(t, { object: objectOf(t, 'fuelTank').id }, B.fuel.item, (need + spare) * B.fuel.perHour - B.fuel.capacity);
       t.step({ type: 'travel.go', x, y: 0 });
@@ -449,7 +450,7 @@ describe('monsters', () => {
       expect(loose.every((m) => onGround(board(t), m))).toBe(true);
       expect(holding.map((m) => [m.x, m.y])).toEqual(held);
     }
-  }, 60_000);
+  });
 
   it('left behind past the edge of the map they come on from there, whichever edge it is', () => {
     for (const [dx, dy] of EIGHT) {
@@ -464,7 +465,7 @@ describe('monsters', () => {
       t.step({ type: 'travel.set', moving: false });
       t.until(() => m!.role === 'strike', t.seconds(90));
     }
-  }, 60_000);
+  });
 
   it('before the bow are pushed along and not crushed: they have lost nothing and strike as soon as they can', () => {
     for (const [dx, dy] of EIGHT) {
@@ -478,7 +479,7 @@ describe('monsters', () => {
       m!.wake = 0;
       t.until(() => m!.role === 'strike', t.seconds(20));
     }
-  }, 60_000);
+  });
 
   it('a raid finds the machine wherever it stands and whichever way it drives', () => {
     for (const [i, [dx, dy]] of EIGHT.entries()) {
@@ -489,5 +490,5 @@ describe('monsters', () => {
       expect(eventsOf(events, 'raid.alarm')).toHaveLength(1);
       t.until(() => t.b.records.at(-1)!.contactTick >= 0, t.seconds(3 * B.alarm.seconds));
     }
-  }, 60_000);
+  });
 });

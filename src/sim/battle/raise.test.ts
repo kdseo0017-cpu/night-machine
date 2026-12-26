@@ -200,7 +200,7 @@ describe('a raise and what else goes on at the tile', () => {
     expect([t.b.damage, t.b.jobs, have(t, 'steel')]).toEqual([{}, [], steel - price.steel!]);
   });
 
-  it('a wall that only becomes a door of its step stays as badly damaged and is repaired: no shorter way to a whole one', () => {
+  it('a wall that only becomes a door of its step keeps its damage and is repaired: no shorter way to a whole one', () => {
     for (const s of B.walls.steps) {
       const t = site();
       t.b.research.done = B.walls.steps.flatMap((x) => (x.needs === '' ? [] : [x.needs]));
@@ -212,7 +212,7 @@ describe('a raise and what else goes on at the tile', () => {
       t.until(() => swap.done > swap.needed * 0.9, t.seconds(200));
       t.b.damage[String(wall)] = s.hp - 1;
       t.until(() => base(t, wall)!.def === s.door, t.seconds(100));
-      expect(t.b.damage[String(wall)]! / B.structures[s.door]!.hp).toBeGreaterThan(0.5);
+      expect(t.b.damage[String(wall)]).toBeGreaterThan(s.hp / 2);
       t.until(() => done(t), t.seconds(200));
       expect([base(t, wall)!.def, t.b.damage]).toEqual([s.door, {}]);
     }
@@ -344,7 +344,7 @@ describe('fallen walls of a better step', () => {
 
 describe('monsters and better walls', () => {
   it('a wall takes the damage of its step', () => {
-    const t = bench(1, { ...NO_RACKS, start: { ...HOUSE, objects: HOUSE.objects.filter((o) => ['heart', 'gearRack', 'rig'].includes(o.def)), turrets: [], goods: {} }, weakSpots: { ...B.weakSpots, tiles: 0 } });
+    const t = bench(1, { ...NO_RACKS, start: { ...HOUSE, objects: HOUSE.objects.filter((o) => ['heart', 'gearRack', 'rig'].includes(o.def)), turrets: [], goods: {} } });
     const wall = t.at(3, 0);
     stands(t, wall, 'boundWall');
     stageRaid(t, [[3, -1]]);

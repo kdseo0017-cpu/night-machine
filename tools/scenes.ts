@@ -7,6 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { battleConfig } from '../src/config';
 import type { GameCommand } from '../src/sim/types';
 import { Session } from '../src/ui/session';
 
@@ -26,18 +27,18 @@ class Run {
   tile(x: number, y: number): number {
     return (this.b.deck.y + y) * this.s.world.state.map.width + this.b.deck.x + x;
   }
-  /** Orders, carried out at once. */
+  /** Orders, carried out at once. One that the rules refuse ends it: a scene without the thing would go unnoticed. */
   send(...commands: GameCommand[]): void {
     for (const c of commands) this.s.send(c);
     this.s.paused = true;
-    this.s.frame(0);
+    for (const e of this.s.frame(0)) if (e.type === 'command.rejected') throw new Error(`refused: ${e.reason}, one of ${JSON.stringify(commands)}`);
   }
   goods(...goods: [item: string, amount: number][]): void {
     // One order puts down as much as a hand carries at most.
     for (const [item, amount] of goods) for (let left = amount; left > 0; left -= 75) this.send({ type: 'debug.goods', item, amount: Math.min(75, left) });
   }
-  build(...things: [def: string, x: number, y: number, turned?: boolean][]): void {
-    for (const [def, x, y, turned = false] of things) this.send({ type: 'build.place', def, tile: this.tile(x, y), turned });
+  build(...things: [def: string, x: number, y: number, turned?: boolean, flipped?: boolean][]): void {
+    for (const [def, x, y, turned = false, flipped = false] of things) this.send({ type: 'build.place', def, tile: this.tile(x, y), turned, flipped });
   }
   /** Plays until something is so, a tenth of a second at a time. `answer` = the lever follows the raids. */
   until(what: string, test: () => boolean, { hours = 72, answer = true, slowly = false } = {}): void {
@@ -70,7 +71,7 @@ function settled(): Run {
   r.build(
     ...[1, 2, 3, 5, 6, 7].map((y): [string, number, number] => ['wall', 0, y]),
     ['bed', 1, 2], ['bed', 2, 2], ['bed', 3, 2, true],
-    ['materialRack', 7, 2], ['materialRack', 7, 3], ['materialRack', 6, 3],
+    ['materialRack', 7, 2], ['materialRack', 7, 3], ['materialRack', 2, 6], // the place before the stove stays free
     ['fuelTank', 6, 4, true], ['stove', 5, 2, true], ['freezerRack', 6, 1], ['turret', 8, 8],
   );
   r.send({ type: 'crop.mark', tiles: ([[1, 4], [2, 4], [1, 5], [2, 5], [1, 6], [2, 7]] as const).map(([x, y]) => r.tile(x, y)), def: 'mushroom', more: false });
@@ -83,8 +84,10 @@ function benches(): Run {
   const r = settled();
   r.knows('refinery');
   r.goods(['component', 30], ['steel', 300], ['stone', 150], ['turret', 2], ['chemfuel', 30], ['preservedMeal', 20]);
-  r.build(['workbench', 5, 7], ['researchBench', 3, 6], ['smelter', 5, 5]);
-  r.until('the benches stand', () => r.idle() || r.b.objects.filter((o) => ['workbench', 'researchBench', 'smelter'].includes(o.def)).length === 3);
+  // What the smelter costs, and enough aboard for all that is said of ore.
+  r.goods(['ore', 120 + (battleConfig.battle.objects.smelter?.cost.ore ?? 0)]);
+  r.build(['workbench', 5, 7, false, true], ['researchBench', 3, 7, false, true], ['smelter', 7, 4]);
+  r.until('the benches stand', () => r.b.objects.filter((o) => ['workbench', 'researchBench', 'smelter'].includes(o.def)).length === 3);
   return r;
 }
 
@@ -144,23 +147,73 @@ function light(): Run {
     // A raid on the way anchors the machine; it goes on as soon as it can.
     if (!r.b.raid && !r.b.leverDown && r.b.travel.phase === 'anchored') r.s.send({ type: 'travel.steer', dx: 1, dy: 0 });
     return r.b.era.survived > 0;
-  }, { hours: 80 });
+  }, { hours: (battleConfig.battle.era.darkDays + 1) * battleConfig.battle.time.hoursPerDay });
   return r;
 }
 
-/** The big raid by night, some seconds after its first strike: shelled monsters, fire, searchlights. */
+/** A raid in the middle of the night, some seconds after its first blow: shelled monsters, fire, searchlights. */
 function raid(): Run {
   const r = new Run('bigRaid');
-  // The raid it begins with is won or lost by day; the one for the picture comes in the evening, with as many of the same kinds.
+  // It would come in the morning.
+  r.b.nextRaid += 14 * r.s.hourTicks;
   r.until('the alarm', () => r.b.raid !== null);
-  r.until('contact', () => (r.b.records[0]?.contactTick ?? -1) >= 0, { slowly: true });
+  r.until('contact', () => (r.b.records.at(-1)?.contactTick ?? -1) >= 0, { slowly: true });
   const from = r.s.world.clock.tick;
-  r.until('the fight', () => r.s.world.clock.tick > from + 8 * 30, { slowly: true });
+  r.until('the fight', () => r.s.world.clock.tick > from + 6 * 30, { slowly: true });
+  if (!r.b.monsters.some((m) => m.def === 'shelled')) throw new Error('raid: nobody with a shell');
+  return r;
+}
+
+/** The same crowd in the morning, when it comes by itself, a moment before its first blow: the monsters by the light of day. */
+function morning(): Run {
+  const r = new Run('bigRaid');
+  r.until('the alarm', () => r.b.raid !== null);
+  r.until('contact', () => (r.b.records.at(-1)?.contactTick ?? -1) >= 0, { slowly: true });
+  if (r.s.sky.hour < 6 || r.s.sky.hour > 18) throw new Error(`morning: it is ${r.s.sky.hour.toFixed(1)} h`);
+  if (!r.b.monsters.some((m) => m.def === 'shelled')) throw new Error('morning: nobody with a shell');
+  return r;
+}
+
+/** Somebody calls from an old bunker, and the machine stands near enough to see it, but not to wake what is around it. */
+function calls(): Run {
+  const r = settled();
+  r.goods(['shale', 150]);
+  r.untilHour(9);
+  // A raid behind it, so that the window of the call has all its lines.
+  r.send({ type: 'debug.raid', count: 28 });
+  r.until('the raid is over', () => {
+    r.b.monsters.length = 0;
+    return r.b.raid === null;
+  });
+  r.send({ type: 'debug.rescue' });
+  const { signal } = r.b.rescue;
+  if (!signal) throw new Error('nobody calls');
+  const [dx, dy] = [signal.x - r.b.travel.x - r.b.deck.x, signal.y - r.b.travel.y - r.b.deck.y];
+  const far = Math.hypot(dx, dy);
+  // The bunker with its monsters begins four tiles before it, and they wake at fifteen.
+  const share = (far - 40) / far;
+  r.send({ type: 'travel.go', x: r.b.travel.x + Math.round(dx * share), y: r.b.travel.y + Math.round(dy * share) });
+  r.until('the machine is under way', () => r.b.travel.phase === 'moving');
+  r.until('it stands', () => r.b.travel.phase === 'anchored');
+  return r;
+}
+
+/** The otter from the bunker is aboard: a crew of four. The monsters are gone as soon as they stir. */
+function four(): Run {
+  const r = calls();
+  const { signal } = r.b.rescue;
+  if (!signal) throw new Error('nobody calls');
+  r.send({ type: 'travel.go', x: signal.x - r.b.deck.x, y: signal.y - r.b.deck.y });
+  r.until('the monsters come', () => r.b.monsters.length > 0);
+  r.until('the fourth otter is aboard', () => {
+    r.b.monsters.length = 0;
+    return r.b.rescue.joined !== null;
+  });
   return r;
 }
 
 /** Every save by name. */
-const SCENES: Record<string, () => Run> = { settled, benches, tier2, driving, dusk, dark, light, raid };
+const SCENES: Record<string, () => Run> = { calls, four, settled, benches, tier2, driving, dusk, dark, light, raid, morning };
 
 const out = process.argv[2] ?? 'dist/scenes';
 const names = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : Object.keys(SCENES);

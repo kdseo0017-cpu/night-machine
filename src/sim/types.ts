@@ -12,8 +12,9 @@
  * 2026-12-22: build 1 (src/sim/battle): goods and devices, raids by the base signal, driving, the dark era.
  */
 import type { BattleDerived } from './battle/derive';
+import type { Newcomer } from './battle/crew';
 import type { BattleState, JobKind, MonsterRole, Travel } from './battle/types';
-import type { Activity, Column, Diet, Mark, Shift } from '../config';
+import type { Activity, Column, Diet, MakeWay, Mark, Shift } from '../config';
 import type { BuildingLayer, MapDerived, MapState, TileIndex } from './map/types';
 
 export type DriveMode = 'stop' | 'cruise' | 'flank';
@@ -63,6 +64,8 @@ export type GameCommand =
   | { type: 'door.lock'; tile: TileIndex; locked: boolean }
   // --- Build 1. All of these reject with `noBattle` outside the battle scenario; inside it, `drive` and the debug
   // commands except debug.wreck, debug.raid and debug.goods reject with `inBattle`.
+  /** The otters the run begins with, one for each of the fixed ones, before anything else has happened. Rejects: begun (time has passed, or they are chosen already). */
+  | { type: 'crew.choose'; crew: Newcomer[] }
   /**
    * Pull the lever. Down is possible only while a raid is active; while the machine moves it anchors first, and the
    * turrets come on once the anchor holds. Rejects: leverLocked, unchanged.
@@ -74,7 +77,7 @@ export type GameCommand =
    */
   /** Off in the direction it last had, or to a stop. */
   | { type: 'travel.set'; moving: boolean }
-  /** To a place, in tiles east and south of where the run began, and to a stop there. */
+  /** To a place, in tiles east and south of where the run began, and to a stop there; or as near to it as the monsters around a bunker let it (./battle/bunker.ts, `goalBefore`). */
   | { type: 'travel.go'; x: number; y: number }
   /** Off in this direction without an end. */
   | { type: 'travel.steer'; dx: number; dy: number }
@@ -84,9 +87,15 @@ export type GameCommand =
   | { type: 'otter.arm'; otter: number; on: boolean }
   /**
    * A shockwave from the firing step the otter stands on, straight out from this outer wall tile (docs/design/raids-screen.md,
-   * 3.4), let off as soon as time passes: ordered in a pause it moves nobody yet. Rejects, in this order and at no cost: noOtter, otterDown, notGeared (also while it changes), noStep, noCharge, noWall.
+   * 3.4), let off as soon as time passes: ordered in a pause it moves nobody yet. Rejects, in this order and at no cost: noOtter, otterDown, notGeared (also while it changes), stopping (its own bleeding), noStep, noCharge, noWall.
    */
   | { type: 'otter.shock'; otter: number; wall: TileIndex }
+  /**
+   * Turrets that can be aimed by hand are sent to one monster, by its id, until it is dead or out of their range; -1 = they aim
+   * by themselves again. All of the named ones that can take the order do. Rejects only when none can, with the reason of the
+   * first: leverUp, noMount, wrecked, notByHand, noMonster, outOfRange; and unchanged.
+   */
+  | { type: 'turret.aim'; tiles: TileIndex[]; monster: number }
   /** Back to a combat rack for another charge, and to its place again. Rejects: noOtter, otterDown, notGeared, hasCharge, noCharge (in no rack), unreachable. */
   | { type: 'otter.charge'; otter: number }
   /** All otters: 'inside' = fall back from the walls, 'post' = back to the firing steps. Clears every order. */
@@ -97,11 +106,12 @@ export type GameCommand =
    * A better wall or door over a standing one raises it in place (./battle/raise.ts). Rejects as well: noBetter (it is as good
    * already), wreckFirst (the wreck of a lower step has to be raised or cleared first).
    */
-  | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean; /** One stroke of the mouse with the one before it. */ more?: boolean }
+  /** `flipped`: turned by another half; it counts only for what has a front. */
+  | { type: 'build.place'; def: string; tile: TileIndex; turned: boolean; flipped?: boolean; /** One stroke of the mouse with the one before it. */ more?: boolean }
   /** Move a turret to another wall, free of charge. Rejects: noMount, wrecked, jobHere, and as build.place. */
   | { type: 'mount.move'; from: TileIndex; to: TileIndex }
   /** Move a piece of furniture, with what is in it. Rejects: noObject, notMovable, jobHere, occupied, notDeck, sealsWay, noSwapSpot. */
-  | { type: 'object.move'; object: number; tile: TileIndex; turned: boolean }
+  | { type: 'object.move'; object: number; tile: TileIndex; turned: boolean; flipped?: boolean }
   /**
    * Demolish what is on top of the tile (turret, furniture, then inner wall or door), or clear its wreck.
    * Rejects: empty, demolishOrdered, jobHere (another job), notBuildable, outerWall.
@@ -122,10 +132,13 @@ export type GameCommand =
   | { type: 'device.make'; object: number; item: string }
   /** A device that stops when there is enough of its product: how much is enough. Rejects: noObject, unchanged. */
   /**
-   * Keep this much of a product in stock, on the whole base; `noLimit` = without end. Raising it starts work at once.
-   * Rejects: unknownItem, needsResearch, unchanged.
+   * How a product is ordered for the whole base, beside what plans wait for: `count` = `amount` pieces more and then none,
+   * `stock` = until there are `amount` aboard, `endless` = without end, where `amount` says nothing. What is begun is
+   * finished whatever is set. Raising the target of a stock starts work at once. Rejects: unknownItem, needsResearch, unchanged.
    */
-  | { type: 'target.set'; item: string; amount: number; noLimit: boolean }
+  | { type: 'target.set'; item: string; way: MakeWay; amount: number }
+  /** Lay the order for a product aside, with its number, or take it up again. What a plan waits for is made all the same. Rejects: unknownItem, unchanged. */
+  | { type: 'target.pause'; item: string; on: boolean }
   /**
    * Work at this project now: it goes to the head of the line, and what stood there comes after it.
    * Rejects: unknownProject (also one that is not offered yet), researched, needsProject (another one has to be done first), unchanged.
@@ -142,32 +155,36 @@ export type GameCommand =
   /** Rejects: noOtter, needsResearch. */
   | { type: 'otter.diet'; otter: number; diet: Diet }
   | { type: 'otter.activity'; otter: number; activity: Activity }
-  /** Send an otter to help one that is down: it carries it to a bed, past doors and monsters. Rejects: noOtter, otterDown, notDown, noBed, unreachable. */
   /** This otter does what is on the tile first: a plan, a repair, a stint at a machine. */
   | { type: 'otter.do'; otter: number; tile: number }
+  /** Send an otter to help another, past doors and monsters: it stops its bleeding, or, when there is none, carries one that is down to a bed. Rejects: noOtter (also itself), otterDown, notDown, inBed, noBed, unreachable. */
   | { type: 'otter.help'; otter: number; patient: number }
+  /** An otter on its feet stops its own bleeding. Rejects: noOtter, otterDown, notBleeding, unchanged (it is at it). */
+  | { type: 'otter.stop'; otter: number }
   /** Order racks for a crop on these tiles, those that can take one. Rejects: unknownDef, needsResearch, and as the first tile when none can: notDeck, occupied, edge. */
   /** `more` = goes on with the stroke of the command before, so undo takes both back together. */
   | { type: 'crop.mark'; tiles: TileIndex[]; def: string; more?: boolean }
   /**
    * Mark rocks and veins outside for digging, or take the marks off. Of many tiles those count that can be marked.
-   * Rejects: noRock, tooFar, unchanged, notAnchored (marking while the machine drives or is about to).
+   * Rejects: noRock, tooFar, guards (monsters stand there), unchanged, notAnchored (marking while the machine drives or is about to).
    */
   | { type: 'dig.mark'; tiles: TileIndex[]; on: boolean }
-  /** Pieces of a raw crop wanted aboard; -1 = by the number of otters. Rejects: unknownDef, badAmount, unchanged. */
+  /** Pieces of a raw crop wanted aboard; -1 = by the number of otters, -2 = without end. Rejects: unknownDef, badAmount, unchanged. */
   | { type: 'crop.limit'; def: string; amount: number }
   /** Switch the lamps over these crops on or off, all of them or none. Rejects: noCrop (also for one without lamps), unchanged. */
   | { type: 'crop.power'; tiles: TileIndex[]; on: boolean }
-  /** Join a module whose top-left tile this is. Rejects: tier, notAnchored, noJoint, overlap, rock, occupied (one is being joined). */
+  /** Join a module whose top-left tile this is. Rejects: tier, notAnchored, noJoint, overlap, rock, guards (too near to monsters that stand there), occupied (one is being joined). */
   | { type: 'module.place'; tile: TileIndex }
   /** Raise the generator to its next tier: a plan that otters carry the goods for and work on. Rejects: topTier, upgradeOrdered, needsResearch. */
   | { type: 'generator.upgrade' }
   /** Let a rack, and every rack touching it, take an item or not. Rejects: noRack, unknownItem. */
-  | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean }
+  | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean; /** Only this one rack, not those that touch it. */ alone?: boolean }
   /** Fill the generator's store now, before any other work, or stop doing so. Rejects: unchanged, storeFull. */
   | { type: 'fuel.fill'; on: boolean }
   /** Debug only: a raid now, with `count` monsters (0 = as many as the signal calls for). Rejects: raidActive, leverDown, quietTime. */
   | { type: 'debug.raid'; count: number }
+  /** Debug only: somebody calls for help now. Rejects: crewFull, unchanged (one is called for or on its way already), raidActive, notAnchored, quietTime. */
+  | { type: 'debug.rescue' }
   /** Debug only: put goods into the racks. Rejects: unknownItem. */
   | { type: 'debug.goods'; item: string; amount: number }
   /** Debug only: force the combat flag (used by tests). */
@@ -216,11 +233,16 @@ export type GameEventBody =
   | { type: 'raid.cleared'; raid: number }
   /** A fault: nothing moved in this raid any more, and it was ended with these monsters left. */
   | { type: 'raid.stuck'; raid: number; monsters: { id: number; x: number; y: number; role: MonsterRole }[] }
+  /** Somebody calls for help from a bunker; the call has gone out unanswered; its door opens after the fight; that otter is aboard. */
+  | { type: 'rescue.called' }
+  | { type: 'rescue.missed' }
+  | { type: 'rescue.opened' }
+  | { type: 'rescue.joined'; otter: number }
   | { type: 'lever.changed'; down: boolean }
   /** A line shot. `shooter` = the mount's tile, or the otter's id for the otters' gun. */
   | { type: 'shot'; weapon: string; shooter: number; fromX: number; fromY: number; target: number; x: number; y: number; hit: boolean }
   /** A burst of a flame turret on tile `shooter`, toward the monster at (x, y): one after the other while it burns. */
-  | { type: 'flame'; weapon: string; shooter: TileIndex; fromX: number; fromY: number; x: number; y: number }
+  | { type: 'flame'; weapon: string; shooter: TileIndex; fromX: number; fromY: number; x: number; y: number; /** Its rest begins. */ last: boolean }
   /** A turret was switched on or off: every turret with a target, the most urgent first. */
   | { type: 'turrets.power'; turrets: TurretPower[] }
   | { type: 'shell.fired'; tile: TileIndex; x: number; y: number; land: number }
@@ -237,6 +259,10 @@ export type GameEventBody =
   | { type: 'otter.struck'; otter: number; damage: number }
   | { type: 'otter.down'; otter: number; cause: 'starved' | 'hurt' | 'collapsed' }
   | { type: 'otter.up'; otter: number }
+  /** A hit gave it a major injury. */
+  | { type: 'otter.injured'; otter: number; injury: string }
+  /** Its bleeding was stopped, by `by`: itself or another. */
+  | { type: 'otter.stopped'; otter: number; by: number }
   /** A word about one otter: very low mood, close to exhaustion, or hungry or tired in its own combat stance. */
   | { type: 'otter.notice'; otter: number; about: 'mood' | 'overwork' | 'hungry' | 'tired' }
   | { type: 'otter.ate'; otter: number; item: string }

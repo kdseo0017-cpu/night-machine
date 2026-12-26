@@ -9,11 +9,12 @@ import { inBounds } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import type { BattleConfig } from '../../config';
 import { counting, edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from './battle';
+import { reachesGuards } from './bunker';
 import { takesWork } from './calendar';
 import { newCrop } from './crops';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
-import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, replacedBy, takeover, type DemolishTarget, rockNear, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
+import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, replacedBy, takeover, type DemolishTarget, inWay, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { enclosedWith, joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
 import { hangProblem, isHung } from './rig';
@@ -34,7 +35,7 @@ type NewJob = Pick<Job, 'kind' | 'layer' | 'tile' | 'def'> & Partial<Job>;
 /** `first` = the plan it makes room for is added next: until then it looks as if nobody needs it. */
 export function addJob(g: Battle, j: NewJob, first = false): void {
   const { b } = g;
-  const job: Job = { turned: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
+  const job: Job = { turned: false, flipped: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
   const placed = job.kind === 'build' || job.kind === 'move';
   const replaced = placed ? makeRoom(g, job.layer, jobTiles(g, job), isHung(g, job)) : false;
   // A turret needs the wall under it raised, and one that is to stand again on a wall does so on a better one as well.
@@ -146,12 +147,12 @@ export function orderModule(g: Battle, tile: TileIndex): void {
   addJob(g, { kind: 'build', layer: 'deck', tile, def: '', cost: modulePrice(g, tile), needed: ticks(g.config, work) });
 }
 
-export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: boolean): CommandResult {
-  const problem = buildProblem(g, def, tile, turned);
+export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: boolean, flipped = false): CommandResult {
+  const problem = buildProblem(g, def, tile, turned, flipped);
   if (problem) return no(problem);
   const layer = g.config.buildings[def]?.layer ?? 'object';
   // What is raised again is no new plan, but takes the place of one all the same.
-  if (layer !== 'object' && raisesWreck(takeover(g, layer, def, tile, false).then, def, tile)) {
+  if (layer !== 'object' && raisesWreck(takeover(g, layer, def, tile).then, def, tile)) {
     makeRoom(g, layer, [tile]);
     const result = orderRepair(g, tile);
     dropVain(g);
@@ -163,13 +164,13 @@ export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: bool
     addJob(g, { kind: 'build', layer: 'base', tile, def: to, cost: raisePrice(g.cfg, stands.def, to), needed: ticks(g.config, raiseSeconds(g.cfg, stands.def, to)) });
     return OK;
   }
-  plan(g, { kind: 'build', layer, tile, def, turned: layer === 'object' && turned, needed: buildTicks(g, def) });
+  plan(g, { kind: 'build', layer, tile, def, turned: layer === 'object' && turned, flipped: flipped && g.cfg.objects[def]?.front != null, needed: buildTicks(g, def) });
   return OK;
 }
 
 /** Plans something new: what stands in its place is ordered down for it, unless that very thing may simply stay (docs/design/work-goods-building.md, 8.23). */
 function plan(g: Battle, j: NewJob): void {
-  const { then, gone, down, stands } = takeover(g, j.layer, j.def, j.tile, j.turned === true);
+  const { then, gone, down, stands } = takeover(g, j.layer, j.def, j.tile, j.turned, j.flipped);
   if (stands) {
     for (const x of gone) cancel(g, x);
     dropVain(g);
@@ -183,8 +184,8 @@ function plan(g: Battle, j: NewJob): void {
 }
 
 function takeDown(g: Battle, { layer, tile, def }: DemolishTarget, room?: Job['room']): void {
-  const turned = layer === 'object' && g.b.objects.some((o) => o.tile === tile && o.def === def && o.turned);
-  addJob(g, { kind: 'demolish', layer, tile, def, turned, needed: demolishTicks(g, def), ...(room && { room }) }, room !== undefined);
+  const o = layer === 'object' ? g.b.objects.find((x) => x.tile === tile && x.def === def) : undefined;
+  addJob(g, { kind: 'demolish', layer, tile, def, turned: o?.turned === true, flipped: o?.flipped === true, needed: demolishTicks(g, def), ...(room && { room }) }, room !== undefined);
 }
 
 /** What makes room for a plan is given up once all that the plan needs is aboard, and stays in use until then; in a raid nothing is. */
@@ -226,11 +227,11 @@ export function orderMountMove(g: Battle, from: TileIndex, to: TileIndex): Comma
   return OK;
 }
 
-export function orderObjectMove(g: Battle, id: number, tile: TileIndex, turned: boolean): CommandResult {
-  const problem = objectMoveProblem(g, id, tile, turned);
+export function orderObjectMove(g: Battle, id: number, tile: TileIndex, turned: boolean, flipped = false): CommandResult {
+  const problem = objectMoveProblem(g, id, tile, turned, flipped);
   if (problem) return no(problem);
   const def = g.b.objects.find((o) => o.id === id)?.def ?? '';
-  addJob(g, { kind: 'move', layer: 'object', tile, def, turned, from: id, needed: moveTicks(g, def) });
+  addJob(g, { kind: 'move', layer: 'object', tile, def, turned, flipped: flipped && g.cfg.objects[def]?.front != null, from: id, needed: moveTicks(g, def) });
   settle(g);
   return OK;
 }
@@ -430,7 +431,7 @@ export function rankOfJob(g: Board, j: Job): number {
 }
 
 /** Why nobody works on a job yet; null = somebody does, or could any moment. */
-export function jobWaits(g: Board, j: Job, clock: Clock): 'kept' | 'raid' | 'baseWrecked' | 'place' | 'notAnchored' | 'rock' | 'inUse' | 'nobody' | 'noGoods' | 'noBench' | 'bench' | 'noWay' | 'sealsWay' | 'hours' | 'lever' | null {
+export function jobWaits(g: Board, j: Job, clock: Clock): 'kept' | 'raid' | 'baseWrecked' | 'place' | 'notAnchored' | 'rock' | 'bunker' | 'guards' | 'inUse' | 'nobody' | 'noGoods' | 'noBench' | 'bench' | 'noWay' | 'sealsWay' | 'hours' | 'lever' | null {
   if (j.otter >= 0) return null;
   // With the lever down nobody builds.
   const shut = jobShut(g, j);
@@ -465,12 +466,12 @@ function lies(g: Board, j: Job): 'open' | 'inside' {
 }
 
 /** What keeps everybody from a job at this time, goods aside. */
-export function jobShut(g: Board, j: Job): 'kept' | 'raid' | 'baseWrecked' | 'place' | 'notAnchored' | 'rock' | 'inUse' | null {
+export function jobShut(g: Board, j: Job): 'kept' | 'raid' | 'baseWrecked' | 'place' | 'notAnchored' | 'rock' | 'bunker' | 'guards' | 'inUse' | null {
   const { b, map } = g;
   // Turrets move between raids only [director].
   if (b.raid && (j.layer === 'deck' || lies(g, j) === 'open' || isRaise(g.map, j) || (j.layer === 'mount' && j.kind === 'move'))) return 'raid';
   if (j.room === 'kept') return 'kept';
-  if (j.layer === 'deck') return b.travel.phase !== 'anchored' ? 'notAnchored' : rockNear(g, j.tile) ? 'rock' : null;
+  if (j.layer === 'deck') return b.travel.phase !== 'anchored' ? 'notAnchored' : inWay(g, j.tile) ?? (reachesGuards(g, j.tile) ? 'guards' : null);
   // A plan has its turn once its place is free, and its wall stands.
   if (isWaiting(g, j)) return j.layer === 'mount' && wallToCome(g, j.tile) !== null ? 'baseWrecked' : 'place';
   // It stands on the ground before the hull.
@@ -703,8 +704,7 @@ function complete(g: Battle, j: Job): Pile {
 
 /**
  * The better wall or door takes the place of the one that stands, with its turret, open or locked as it was. A higher step
- * is whole. Where a wall only becomes a door of its step, it stays as badly damaged as it was, by its share of the
- * health: else that were the quickest repair.
+ * is whole. Where a wall only becomes a door of its step, the damage stays: else that were the quickest repair.
  */
 function raise(g: Battle, j: Job): void {
   const { b, map } = g;
@@ -714,12 +714,7 @@ function raise(g: Battle, j: Job): void {
   if (stepOf(g.cfg, j.def) > stepOf(g.cfg, from)) {
     delete b.damage[String(j.tile)];
     for (const x of repairs) removeJob(g, x);
-  } else {
-    const key = String(j.tile);
-    const [had, has] = [from, j.def].map((def) => g.cfg.structures[def]?.hp ?? 0) as [number, number];
-    if (b.damage[key] !== undefined) b.damage[key] *= has / had;
-    for (const x of repairs) x.def = j.def;
-  }
+  } else for (const x of repairs) x.def = j.def;
   g.ctx.emit({ type: 'wall.raised', tile: j.tile, from, def: j.def });
 }
 
@@ -737,7 +732,7 @@ function changeObjects(g: Battle, j: Job): void {
   const { b, cfg } = g;
   const def = cfg.objects[j.def];
   if (j.kind === 'build') {
-    const made = makeObject(cfg, b.nextId++, j.def, j.tile, j.turned);
+    const made = makeObject(cfg, b.nextId++, j.def, j.tile, j.turned, j.flipped);
     const beside = def?.rackVolume ? FOUR.map(([dx, dy]) => rackAt(g, j.tile + dy * g.d.width + dx)).find((o) => o?.def === j.def) : undefined;
     // A new rack is set like the one it touches.
     if (beside) made.accepts = [...beside.accepts];
@@ -753,6 +748,7 @@ function changeObjects(g: Battle, j: Job): void {
     lookAgain(g, o);
     o.tile = j.tile;
     o.turned = j.turned;
+    o.flipped = j.flipped;
   } else {
     const gone = b.objects.find((o) => o.tile === j.tile);
     b.objects = b.objects.filter((o) => o !== gone);
@@ -765,8 +761,8 @@ function changeObjects(g: Battle, j: Job): void {
 }
 
 /** A deck object as it is when it is new. Racks take no fuel, and freezer racks only what spoils. */
-export function makeObject(cfg: BattleConfig, id: number, def: string, tile: TileIndex, turned: boolean): DeckObject {
+export function makeObject(cfg: BattleConfig, id: number, def: string, tile: TileIndex, turned: boolean, flipped = false): DeckObject {
   const what = cfg.objects[def];
   const accepts = what?.rackVolume ? Object.keys(cfg.items).filter((item) => !cfg.items[item]?.fuel && (what.coolDraw === 0 || keepsFor(cfg, item) !== null)) : [];
-  return { id, def, tile, turned, accepts, makes: what?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
+  return { id, def, tile, turned, flipped, accepts, makes: what?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
 }

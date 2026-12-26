@@ -6,23 +6,81 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 | What | Where it stands |
 |---|---|
-| The three ways of ordering | being written, `claude/build-3-light` |
-| One rack alone gets its own switches for goods | `claude/build-3-screen` |
-| The new screen with the generator's card | `claude/build-3-screen` |
-| The bed: "stone 4", its head standing upright, the frame close round the mattress | next on the trunk after this file |
-| Monsters go for weak spots | works, `claude/build-3-defence`; ops keeps it for a later file |
-| The front tile of machines, where an otter stands to work | `claude/build-3-front-look`, comes through defence |
-| The start screen | build 4 |
+| Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
 
 ## Next file
 
-Compared with the last one, light 8 (`882eac5`). Old saves do not open.
+Compared with the last one, `c69cc1e`. Its saves do not open (save version 31 instead of 30: where each monster means to strike follows a new rule).
 
-### New
+- **Monsters gather, on trial.** On a side longer than one module they no longer strike wherever they come to the wall: most are drawn to the stretch across from the generator, and to gates. In whole games played by bots the 7 tiles there, of 18, get about half of the blows instead of about a quarter; it differs much from raid to raid. A side of a single module is as before. A gate in the outer wall holds 475 instead of 500, and its card says so. In games played by bots about as many are alive after two weeks as without it.
+- **The window about the dark era has a line for the ore:** how much is aboard and for about how many days the smelter can work on it, beside the length of the dark. Green when it lasts the whole dark, never red.
+- In windows wider than 1000 px the corner with the clock is a little wider, and the box of the goods grows with its words: with wider letters than ours the English food numbers ran out of it, and "Night" was cut off.
+- A base with many plans and many machines runs a little lighter; nothing in the game changes by it.
+
+## Handed out
+
+### `c69cc1e`, 2026-12-25, the 12th file of build 3
+
+Compared with the last one, `f392dfe`. Its saves do not open (save version 30 instead of 27: a save holds the call for help and its bunker, and which way a machine faces).
+
+- **The rescue of the fourth otter.** Some 18 to 24 hours after the end of the third raid somebody calls for help over the radio, and can be heard for three days. A yellow notice says how many hours of driving it is and how many are left; a sign at the edge of the screen points there. An old bunker stands there, the last module of an older machine, with 1.1 to 1.2 times as many monsters around it as in the last raid. Nobody goes out: the base drives there, anchors, and fights from its walls. When the last monster is dead the door opens and the otter walks aboard, skilled in what the crew is worst at. It brings a recorder with five lines on living through the dark, kept in the log; their words are a draft. A call that was missed comes again after two or three days from another place. The window of the call says how many monsters stand there and how many came in the last raid. In Korean monsters are called 괴이 everywhere.
+- **The first dark era comes on day 25 and lasts four days**, on trial; until now it came on day 9 and lasted two. Before it there is time for the whole base. Leaving stands among the first steps only from the day before the dark on, and the box of the food counts the days until the light only from then on. In 12 games played by bots 10 came to the dark, with fuel for 127 to 181 hours where 98 are needed, and all 10 into the light. The start for testing "one day before the dark" now begins on the morning of day 24, a little short of fuel: some hours of pumping on the nearest shale field are enough, and whoever stays where it begins runs dry before the light.
+- Refined fuel is kept up to 200 by itself instead of 100. An otter that goes down on its night watch hands the watch on.
+- **Machines have a front.** Stove, workbench, smelter, refinery and research bench need one free tile before them, where the otter stands to work. It is shown while the machine is placed or selected, nothing can be built on it, and `R` turns the machine in four directions. A machine cannot be placed where something stands on that tile, unless it is already ordered away.
+- **A planned turret no longer waits for days with everything for it aboard.** A bench that can make what a plan waits for comes before the smelter, also while a component is begun on it. In 60 games played by bots a plan waited more than 12 hours of work 32 times before and 2 times now. That was measured on `25f0e32` with this change alone. As much steel is made as before, within 1 %; less of it lies about (on day 15, 23 pieces instead of 36).
+- **Basic turrets and mortars are aimed by hand as well**, as the flame turret is: pick one, then a right click on a monster; a double click picks all of its kind. A basic turret has to see the monster itself. For a mortar it is enough that any turret or otter sees it, and it aims at the tile where the monster stands when it fires, not ahead of it; closer than its least range it refuses. A turret sent to a monster far from the walls is among the first to go dark when power is short.
+- A refinery no longer stands still when the nearest tank holds less than a load of shale (25) and a full load lies further away, when several small heaps make a load together, when a plan needs less than a load, or when less than a load is all there is and no rig is pumping. While a rig pumps and only the stock is to grow, it still waits for a load.
+- In a window 720 high the rows of the generator's card all fit. The English button for doing something first is shorter, so that long names stay inside it.
+
+### `f392dfe`, 2026-12-25
+
+Compared with the last one, `25f0e32`. Its saves do not open (save version 27 instead of 24: orders hold more, otters have a job, an age and looks of their own, and wounds).
+
+- **Three otters are chosen before a new game.** Each has a job, an age, eight skills with the most it can learn in each, and its talents as flames. "Draw again" deals new ones and leaves those that are locked. The two starts for testing keep the three fixed otters. Names and coats are a test set.
+- **Otters bleed when they are hit.** Bleeding does not stop by itself: a free otter comes to help, or the player selects the one that bleeds and presses "Stop bleeding". At 0 health an otter goes down. It gets up again once the bleeding is stopped and its health is back at 30, and it is neither starved nor exhausted. It heals slowly on the floor, faster in a bed, fastest in a medical bed in a sick room. Heavy hits can leave one of five injuries, which lasts until health is 80. An otter's card has a page for its health.
+- **The new screen.** Stock at the top left folds up, otters stand in the middle, time, power and fuel at the bottom right. Building, the work table, research and the menu are four buttons at the bottom, with their keys beside them. During a raid the orders for all otters stand there too.
+- **The generator has a card of its own**: the lever, driving off and anchoring, refuelling, and how the power is shared out, a block for every thing. It says how many turrets can fire at once, and so does a turret in the hand. `L` still pulls the lever.
+- **Three ways to order what a machine makes**: so many; until there are so many; without end. An order for so many counts down and rests at 0; what plans wait for is made beside it. An order can be laid aside and taken up again. Machines take orders up as they were given.
+- **A flame turret is sent to a monster by hand**: click the turret, then the right button on a monster; a double click takes all flame turrets. It holds until that monster is dead or out of range; a right click elsewhere lets the turret aim by itself again. Only while the lever is down.
+- One rack alone, or all that touch it, gets its own switches for goods.
+- While the lever is down the base takes only a fifth of the sun, so a raid by day has its red lamps and searchlights, too.
+- Five quick presses on "+" count as five; before, two of them could get lost.
+- Research is a window of its own, as one tree. Three overlays can be switched on over the picture. The result of a raid comes as a letter that stays until it is closed.
+- **The picture takes less time to draw**: high by day about half, in a raid of 200 a quarter less, measured without a graphics card. Nothing is drawn anew in a pause while nothing changes.
+- The third start, a big raid at once, has a mortar, a turret and two flame turrets more, and the research they need. The 40 monsters are the same. With the lever alone it was held 0 times in 200 before and 127 times now. Measured again with wounds: the same 127.
+
+### `25f0e32`, 2026-12-25
+
+Compared with the one before, `e66e47e`. Its saves do not open (save version 24 instead of 23: a save holds how long each flame turret has burned).
+
+- The flame turret burns for 3 seconds and rests for 3. While it rests it keeps its aim and its power. How fast a monster gets hot follows from its size, not from its shell.
+
+| Flame turret | before | now |
+|---|---|---|
+| Health that burning takes in a second | 3 | 1 |
+| Heat it gives a second | 900 | 1,800 |
+| Its cone, to each side | 30 degrees | 35 degrees |
+| Share of its heat that a monster of size 1 loses in a second | 0.9 | 0.45 |
+| What a shelled monster counts for in heat | 4 | 2 |
+
+- A mortar shell breaks a hard shell only where it lands: whoever stands on that tile is hit with a penetration of 40 as before, the eight tiles around get splinters with 20. Among tiles where it hits equally many it aims at a shelled monster.
+- A monster that has just stepped up to a wall in a corner counts as standing there at once, so others no longer walk into it, and a saved raid goes on exactly as it would have.
+- The game takes less time per tick: driving in the dark, and a base with much work and many plans.
+- A mortar ordered for stock gets made when the same workbench makes its components. Before, otters carried them in and out for ever.
+- A module or a rig that nobody can work on while the machine drives lends its goods to the plans behind it, and has its old place in the line again at anchor. The same for a module that waits for a rock to be cleared.
+- In a window 1280 wide, in English, the line of the dark era no longer lies under an otter's window.
+- A record file also says how smoothly the game ran on the player's computer: `npm run howitran -- <record.json>`. It is kept in memory from the moment the page was opened or a save was loaded, so the record has to be saved before the page is closed.
+
+### `e66e47e`, 2026-12-25
+
+Compared with the one before, light 8 (`882eac5`). Old saves do not open.
+
+#### New
 
 - **Building**
   - What is built where something stands takes its place; a plan can be made on a plan: a turret on a wall that is only planned waits for it, and both get built without another click.
   - Walls are raised in place: from stone (500) to bound stone (800) and reinforced concrete (2,000, after its research). A wall's window has a button for it.
+  - Whoever is planned first is built first: a plan keeps the goods it still lacks, and those after it get only what it does not need. What it waits for comes before it: a wall under a turret, a planned machine that has to make its parts. The window of a plan says which other plan gets the goods first.
 - **The base grows**
   - Second tier of the generator, after its research: 900 power instead of 500, four modules instead of two.
   - Rigs can be built, one for each module; a field of shale runs dry, and a sign at the edge of the screen shows the way to the next one.
@@ -32,12 +90,12 @@ Compared with the last one, light 8 (`882eac5`). Old saves do not open.
   - Skills: seen in the table of work and in an otter's window; they rise with the work.
   - Grow lights, potatoes and luxury meals; research room, hospital bed and sick room.
 - **Raids**
-  - The four sides take turns.
+  - Each of the four sides once within four raids, in an order drawn anew for every four.
   - The combat rack holds charges, and shockwave launchers throw monsters back (after the research).
   - A turret in hand shows who would fire there and who would lack the power.
 - **Looks**: material rack and bed of the walls' granite; the second generator; a lamp that hangs higher over diggers at night.
 
-### Numbers that changed
+#### Numbers that changed
 
 | | before | now |
 |---|---|---|
@@ -49,6 +107,7 @@ Compared with the last one, light 8 (`882eac5`). Old saves do not open.
 | A wall or door taken down gives back | half | steel only, all of it |
 | Speed of an otter's work | the same for all | by skill, from 0.5 to 2.12 |
 
-### Rough edges known
+#### Rough edges known
 
+- A module is 13 game hours of work for one otter, and idle ones do not join in: one otter at a time works on a plan (`work-goods-building.md`), several may bring goods.
 - A door over a standing wall whose turret was ordered away is refused until the turret is gone.

@@ -1,8 +1,9 @@
 // The otters. One rig for all of them: work clothes, combat gear, tools and the ten features are parts that show or hide.
-//   state: { x, y, z, face, act, prev, mix, who: 0..9, outfit: 'work' | 'combat', since, k, mood, step, hurt, seed }
+//   state: { x, y, z, face, act, prev, mix, who: 0..9, outfit: 'work' | 'combat', bandaged, since, k, mood, step, hurt, seed }
 //     face    where it looks: an angle on the map, 0 = +x (right), a quarter turn = +z (down the picture)
 //     act     one of ACTS;  prev + mix (0..1): blend from the pose of prev into the pose of act
 //     who     which of the ten otters (scarf, fur and one feature: LOOKS);  scarf: another colour for its scarf
+//     coat    { fur: [r, g, b], patch, mark }: a drawn otter instead of one of the ten (no feature; PATCHES, MARKS)
 //     since   seconds since its last shot (act 'fire') or since it was hit
 //     k       progress 0..1 of acts that have an end: 'gear' (0 = work clothes, 1 = combat gear on), 'fall', a throw of the
 //             pebble ('toss', and for who looks on: 'watch'); how much of the talking it does ('talk')
@@ -25,6 +26,9 @@ export const LOOKS = [
   ['#f27a2c', '#5b3d2c', 'beanie'], ['#20b5ac', '#b27c4a', 'glasses'], ['#f07fae', '#84532f', 'bow'], ['#e9e4d6', '#6a4a38', 'band'], ['#8db52e', '#8a6a55', 'mask'],
 ].map(([s, f, feature]) => ({ scarf: lin(s), fur: lin(f), feature }));
 export const FEATURES = LOOKS.map((l) => l.feature);
+/** What a drawn otter may show besides its fur: how far the pale patch reaches (the snout alone needs no part), and one mark that is seen from above. */
+export const PATCHES = ['cheeks', 'throat', 'mask'], MARKS = ['ear', 'brows', 'stripe', 'crown', 'tail'];
+const PALE = paint('#f6ead2', 0.85);
 
 const NECK = [0.02, 0.5], SHOULDER = [0.0, 0.43, 0.185], HIP = [0.0, 0.16, 0.105];
 
@@ -101,6 +105,22 @@ function model() {
   F('bow', () => { for (const s of [-1, 1]) m.at(hx - 0.05, hy + 0.17, s * 0.07, 0, () => m.ball(0, 0, 0, 0.06, 0.04, 0.075, SCARF, { seg: 8, rings: 4 })); m.ball(hx - 0.05, hy + 0.18, 0, 0.035, 0.035, 0.035, SCARF_D, { seg: 7, rings: 4 }); });
   F('band', () => { const R = paint('#c8372b', 0.8); m.cyl(hx, hy + 0.07, 0, 0.196, 0.062, 16, R, { cap: false }); m.at(hx - 0.2, hy + 0.06, 0.03, 0.3, () => m.box(-0.06, 0, 0, 0.16, 0.03, 0.06, R, { bevel: 0.01, bottom: true }), 0, 0.3); m.at(hx - 0.2, hy + 0.05, -0.03, -0.4, () => m.box(-0.05, 0, 0, 0.13, 0.03, 0.055, tone(R, 0.8), { bevel: 0.01, bottom: true }), 0, 0.3); });
   F('mask', () => { const D = tintPaint(2, 0.3, 0.85); for (const s of [-1, 1]) m.ball(hx + 0.06, hy + 0.055, s * 0.1, 0.105, 0.085, 0.085, D, { seg: 9, rings: 5 }); m.ball(hx - 0.09, hy + 0.09, 0, 0.09, 0.075, 0.12, D, { seg: 9, rings: 5 }); });
+  // ---- the coat of a drawn otter: larger pale patches, and the marks
+  const C = (name, fn) => m.part(`c:${name}`, hx, hy, 0, fn, 'head');
+  C('cheeks', () => { for (const s of [-1, 1]) m.ball(hx + 0.1, hy - 0.035, s * 0.1, 0.105, 0.085, 0.108, CREAM, { seg: 10, rings: 5 }); });
+  C('mask', () => { m.ball(hx + 0.07, hy - 0.025, 0, 0.155, 0.13, 0.198, CREAM, { seg: 14, rings: 6 }); });
+  m.part('c:throat', 0.08, 0.42, 0, () => { m.ball(0.1, 0.43, 0, 0.135, 0.15, 0.125, CREAM, { seg: 10, rings: 6 }); }, 'body');
+  C('ear', () => { m.ball(hx - 0.06, hy + 0.08, 0.18, 0.062, 0.066, 0.056, PALE, { seg: 9, rings: 5 }); });
+  C('brows', () => { for (const s of [-1, 1]) m.ball(hx + 0.065, hy + 0.13, s * 0.092, 0.036, 0.024, 0.052, PALE, { seg: 8, rings: 4 }); });
+  C('stripe', () => { m.ball(hx + 0.02, hy + 0.035, 0, 0.194, 0.135, 0.044, PALE, { seg: 12, rings: 6 }); });
+  C('crown', () => { m.ball(hx - 0.055, hy + 0.1, 0, 0.09, 0.07, 0.095, PALE, { seg: 10, rings: 5 }); });
+  m.part('c:tail', -0.38, 0.15, 0, () => { m.tube([[-0.44, 0.143, 0, 0.076], [-0.5, 0.136, 0, 0.068], [-0.57, 0.13, 0, 0.05]], 8, PALE, { flatY: 0.8 }); }, 'tail2');
+  // ---- bandages: round the belly, one arm and the tail, and over the head where no hat is
+  const GAUZE = paint('#f4efe4', 0.9), GAUZE_D = tone(GAUZE, 0.82);
+  m.part('gauze', -0.04, 0.3, 0, () => { m.cyl(-0.04, 0.27, 0, 0.262, 0.07, 14, GAUZE, { cap: false }); m.cyl(-0.04, 0.335, 0, 0.258, 0.05, 14, GAUZE_D, { cap: false }); }, 'body');
+  m.part('gauzeArm', 0, 0.33, -0.2, () => { m.cyl(0.004, 0.31, -0.203, 0.084, 0.1, 10, GAUZE, { bevel: 0.01 }); }, 'armL');
+  m.part('gauzeHead', hx, hy + 0.07, 0, () => { m.ball(hx - 0.075, hy + 0.012, 0, 0.055, 0.168, 0.214, GAUZE, { seg: 12, rings: 6 }); m.ball(hx - 0.03, hy + 0.012, 0, 0.03, 0.166, 0.21, GAUZE_D, { seg: 12, rings: 6 }); }, 'head');
+  m.part('gauzeTail', -0.28, 0.17, 0, () => { m.tube([[-0.25, 0.178, 0, 0.106], [-0.34, 0.158, 0, 0.1]], 8, GAUZE, { flatY: 0.82 }); }, 'tail');
   // ---- what it holds
   m.part('rifle', 0.1, 0.46, 0.1, () => m.at(0.2, 0.47, 0.1, 0, () => rifle(m)), 'body');
   m.part('launcher', 0.1, 0.46, 0.1, () => m.at(0.2, 0.47, 0.1, 0, () => launcher(m)), 'body');
@@ -116,7 +136,7 @@ function model() {
   m.part('mug', paw[0], paw[1], paw[2], () => { m.cyl(paw[0] + 0.0, paw[1] - 0.05, paw[2] - 0.05, 0.07, 0.12, 10, P.white, { axis: 'x' }); m.cyl(paw[0] + 0.062, paw[1] - 0.05, paw[2] - 0.05, 0.05, 0.01, 10, paint('#6b3f22', 0.4), { axis: 'x', bevel: 0 }); }, 'armR');
   return m;
 }
-const HIDE = ['work', 'combat', 'helmet', 'rifle', 'launcher', 'hammer', 'spoon', 'ladle', 'trowel', 'bowl', 'mug', 'rag', 'shut'];
+const HIDE = ['gauze', 'gauzeArm', 'gauzeHead', 'gauzeTail', 'work', 'combat', 'helmet', 'rifle', 'launcher', 'hammer', 'spoon', 'ladle', 'trowel', 'bowl', 'mug', 'rag', 'shut'];
 
 export function build({ cap = 12 } = {}) { return new Rig('otter', model(), { cap, glows: 1, tints: 3 }); }
 
@@ -223,7 +243,7 @@ function blended(s, t) {
 const BIG = 1.12;
 const rs = {}, H = { p: null, s: null };
 export function pose(o, s, t) {
-  const p = blended(s, t), L = LOOKS[(s.who || 0) % LOOKS.length], face = s.face || 0, ca = Math.cos(face), sa = Math.sin(face);
+  const p = blended(s, t), L = LOOKS[(s.who || 0) % LOOKS.length], coat = s.coat, fur = coat ? coat.fur : L.fur, face = s.face || 0, ca = Math.cos(face), sa = Math.sin(face);
   // lying: it turns about its feet, so it is moved back by half its length to stay on its spot
   const fx = (p.fwd + p.lie * 0.4) * BIG, fz = -p.side * 0.38 * BIG;
   rs.i = s.i; rs.scale = (s.scale || 1) * BIG;
@@ -240,11 +260,14 @@ export function pose(o, s, t) {
   // clothes, tools, face
   let vest = s.outfit === 'combat' ? 1 : 0, helm = vest, gun = vest && !['build', 'carry', 'haul', 'sleep'].includes(s.act) ? 1 : 0;
   if (p.gk >= 0) { vest = smooth(p.gk / 0.4); helm = smooth((p.gk - 0.45) / 0.25); gun = p.gk > 0.78 ? 1 : 0; }
-  const on = { combat: vest, helmet: helm > 0.02 ? 1 : 0, work: vest < 1 ? 1 : 0, rifle: (gun && !s.launcher) || p.tool === 'rag' ? 1 : 0, launcher: gun && s.launcher ? 1 : 0, hammer: p.tool === 'hammer' ? 1 : 0, spoon: p.tool === 'eat' ? 1 : 0, bowl: p.tool === 'eat' ? 1 : 0, ladle: p.tool === 'ladle' ? 1 : 0, trowel: p.tool === 'trowel' ? 1 : 0, mug: p.tool === 'mug' ? 1 : 0, rag: p.tool === 'rag' ? 1 : 0, shut: p.shut > 0.5 ? 1 : 0 };
+  const band = s.bandaged ? 1 : 0;
+  const on = { gauze: band, gauzeArm: band, gauzeTail: band, gauzeHead: helm > 0.02 || (!s.coat && ['straw', 'cap', 'beanie'].includes(L.feature)) ? 0 : band, combat: vest, helmet: helm > 0.02 ? 1 : 0, work: vest < 1 ? 1 : 0, rifle: (gun && !s.launcher) || p.tool === 'rag' ? 1 : 0, launcher: gun && s.launcher ? 1 : 0, hammer: p.tool === 'hammer' ? 1 : 0, spoon: p.tool === 'eat' ? 1 : 0, bowl: p.tool === 'eat' ? 1 : 0, ladle: p.tool === 'ladle' ? 1 : 0, trowel: p.tool === 'trowel' ? 1 : 0, mug: p.tool === 'mug' ? 1 : 0, rag: p.tool === 'rag' ? 1 : 0, shut: p.shut > 0.5 ? 1 : 0 };
   for (const n of HIDE) if (!on[n]) r.hide(n); else if (n === 'combat' && vest < 1) r.size(n, vest, vest, vest);
   if (p.shut > 0.5) r.hide('eyes');
   if (helm > 0.02 && helm < 1) r.move('helmet', 0, 0.55 * (1 - helm), 0);
-  for (const f of FEATURES) { const hat = f !== 'blaze' && f !== 'glasses' && f !== 'mask'; r.show(`f:${f}`, f === L.feature && !(hat && helm > 0.5)); }
+  for (const f of FEATURES) { const hat = f !== 'blaze' && f !== 'glasses' && f !== 'mask'; r.show(`f:${f}`, !coat && f === L.feature && !(hat && helm > 0.5)); }
+  for (const c of PATCHES) r.show(`c:${c}`, !!coat && coat.patch === c);
+  for (const c of MARKS) r.show(`c:${c}`, !!coat && coat.mark === c && !(c === 'crown' && helm > 0.5));
   if (gun) {
     const it = s.launcher ? 'launcher' : 'rifle';
     if (p.tool === 'aim') r.move(it, -0.1 * p.kick, 0.24, -0.02).turn(it, 0, 0, -0.03 - p.lean + 0.05 * p.kick);
@@ -254,7 +277,7 @@ export function pose(o, s, t) {
   // Across its lap.
   if (p.tool === 'rag') r.move('rifle', 0.24, -0.15, 0.08).turn('rifle', 0, Math.PI / 2, 0);
   const flash = s.act === 'hit' ? Math.exp(-(s.since ?? 0) * 12) * 1.6 : 0;
-  r.tint(0, 1 + flash, 1 + flash * 0.8, 1 + flash * 0.7).tintA(1, s.scarf ?? L.scarf).tint(2, L.fur[0] * (1 + flash), L.fur[1] * (1 + flash), L.fur[2] * (1 + flash));
+  r.tint(0, 1 + flash, 1 + flash * 0.8, 1 + flash * 0.7).tintA(1, s.scarf ?? L.scarf).tint(2, fur[0] * (1 + flash), fur[1] * (1 + flash), fur[2] * (1 + flash));
   r.done();
   H.p = p; H.s = s;
 }

@@ -8,7 +8,7 @@ import { lacks } from './panels';
 
 /**
  * One button and the goods it takes, beside it: a click on their signs tells about them (addendum 34), and a click on the
- * button must not. While the project is not found out it is named below; at the highest tier, and while the work is
+ * button must not. While the project is not found out it is named beside them; at the highest tier, and while the work is
  * ordered, nothing is here (the plan stands in the panel by itself).
  */
 export function upgradeHtml(board: Board): string {
@@ -18,5 +18,5 @@ export function upgradeHtml(board: Board): string {
   const cost = materials(board.cfg, next.cost);
   const button = sender({ type: 'generator.upgrade' }, escape(t('generator.upgrade')), false, { off: problem !== null });
   const price = `<span class="price">${amounts(cost, problem ? { missing: [], claimed: [] } : lacks(board, next.cost))}</span>`;
-  return `<div class="row do">${button}${price}</div>${problem ? `<div class="dim">${escape(t('about.needs', { project: t(`project.${next.needs}`) }))}</div>` : ''}`;
+  return `<div class="raise">${button}${price}${problem ? `<span class="dim">${escape(t('about.needs', { project: t(`project.${next.needs}`) }))}</span>` : ''}</div>`;
 }

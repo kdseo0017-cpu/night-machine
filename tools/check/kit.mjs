@@ -4,7 +4,7 @@
 // is asked for. It is a switch of the developer mode (`#dev&blind` in the address), so no player meets it.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { cpus } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -12,7 +12,15 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const PAGE = join(root, 'dist', 'night-machine.html');
+/** The page that is checked: the built one, or another by CHECK_PAGE in the environment (tools/check/faults.mjs). */
+export const PAGE = process.env.CHECK_PAGE ?? join(root, 'dist', 'night-machine.html');
+/** Nobody checks yesterday's page by mistake: it has to be younger than every file it is made of. */
+export function built() {
+  if (process.env.CHECK_PAGE) return;
+  const page = existsSync(PAGE) ? statSync(PAGE).mtimeMs : 0;
+  const newer = readdirSync(join(root, 'src'), { recursive: true }).filter((f) => !f.endsWith('.test.ts')).map((f) => join(root, 'src', f)).find((f) => statSync(f).isFile() && statSync(f).mtimeMs > page);
+  if (newer) throw new Error(`the built page is older than ${newer.slice(root.length + 1)}: npm run build`);
+}
 const BLANK = join(root, 'dist', 'blank.html');
 const run = promisify(execFile);
 
@@ -24,6 +32,9 @@ export const AT = {
   goOn: '#goOn',
   freshYes: '#freshYes',
   fresh: '#fresh',
+  /** The screen on which the three otters of a new game are chosen, and its button to begin. */
+  choose: '#choose',
+  begin: '#choose [data-act="begin"]',
   pause: '#pause',
   options: '#options',
   language: '#language',
@@ -37,6 +48,9 @@ export const AT = {
   loads: '#openLoads',
   loadsBack: '#loadsBack',
   table: '#openTable',
+  build: '#openBuild',
+  research: '#openResearch',
+  stockFold: '#stockFold',
   log: '#openLog',
   result: '#result',
   file: '#file',
@@ -48,26 +62,50 @@ export async function browser() {
 }
 
 /**
+ * Of what the checks keep in `dir`, only the last three used stay; what `group` gives the same word counts together, and
+ * what it gives nothing for is not theirs and stays. Another check may be at it: nothing goes within an hour of its last use.
+ */
+export function tidy(dir, group, now = Date.now()) {
+  const groups = new Map();
+  for (const name of existsSync(dir) ? readdirSync(dir) : []) {
+    const word = group(name);
+    if (word) groups.set(word, [...(groups.get(word) ?? []), { at: join(dir, name), used: statSync(join(dir, name)).mtimeMs }]);
+  }
+  const gone = [...groups.values()].flatMap((all) => all.sort((p, q) => q.used - p.used).slice(3)).filter(({ used }) => now - used > 3600e3);
+  for (const { at } of gone) rmSync(at, { recursive: true, force: true });
+  return gone.length;
+}
+/** Marks it as used just now. */
+export const use = (at) => utimesSync(at, new Date(), new Date());
+
+/** `bench-four` is the scene `four` of the bench of the look (tools/look-scenes.ts), so that there is one of each. */
+const BENCH = 'bench-';
+/**
  * The saves by name (tools/scenes.ts), made side by side. They are kept under a name that says which rules made them, so
  * the second run finds them ready.
  */
 export async function saves(names, tool = join(root, 'dist', 'tools', 'scenes.mjs'), dir = join(root, 'dist', 'scenes')) {
-  if (!existsSync(tool)) throw new Error(`${tool} is missing: npm run build`);
-  const kept = join(dir, createHash('sha1').update(readFileSync(tool)).digest('hex').slice(0, 12));
-  mkdirSync(kept, { recursive: true });
+  const from = (name) => join(dirname(tool), name.startsWith(BENCH) ? 'look-scenes.mjs' : 'scenes.mjs');
   const made = await Promise.all(
     [...new Set(names)].map(async (name) => {
+      const maker = from(name);
+      if (!existsSync(maker)) throw new Error(`${maker} is missing: npm run build`);
+      const kept = join(dir, createHash('sha1').update(readFileSync(maker)).digest('hex').slice(0, 12));
+      mkdirSync(kept, { recursive: true });
+      use(kept);
       const file = join(kept, `${name}.json`);
       if (!existsSync(file)) {
         // Another check may be making the same one: each writes into a place of its own, and the name is given at the end.
-        const own = join(kept, `${name}-${process.pid}`);
-        await run(process.execPath, [tool, own, name]);
-        renameSync(join(own, `${name}.json`), file);
+        const own = mkdtempSync(join(kept, `${name}-`));
+        const called = name.startsWith(BENCH) ? name.slice(BENCH.length) : name;
+        await run(process.execPath, [maker, own, called]);
+        renameSync(join(own, `${called}.json`), file);
         rmSync(own, { recursive: true, force: true });
       }
       return [name, readFileSync(file, 'utf8')];
     }),
   );
+  tidy(dir, (name) => /^[0-9a-f]{12}$/.test(name) && (readdirSync(join(dir, name)).some((x) => x.startsWith(BENCH)) ? 'bench' : 'scenes'));
   return Object.fromEntries(made);
 }
 
@@ -87,7 +125,7 @@ export class Game {
   constructor(page, { picture = 'blind', seed = 8, file = PAGE, quality = 'high' }) {
     Object.assign(this, { page, picture, seed, file, quality });
     this.trouble = [];
-    page.on('console', (m) => m.type() === 'error' && this.trouble.push(`console: ${m.text()}`));
+    page.on('console', (m) => (m.type() === 'error' || /INVALID_|program not valid|shader error/i.test(m.text())) && this.trouble.push(`console: ${m.text()}`));
     page.on('pageerror', (e) => this.trouble.push(`page: ${e.message}`));
     page.context().on('request', (r) => !/^(file|blob|data):/.test(r.url()) && this.trouble.push(`outside request: ${r.url()}`));
   }
@@ -131,6 +169,7 @@ export class Game {
     await this.frames(3);
     if (save || press) await this.press(save ? AT.goOn : press);
     if (await this.sees(AT.freshYes)) await this.press(AT.freshYes);
+    if (await this.sees(AT.begin)) await this.press(AT.begin);
   }
 
   /** Waits for so many turns of the page. */
@@ -161,8 +200,9 @@ export class Game {
     await this.settled();
   }
 
-  world() {
-    return this.page.evaluate(() => globalThis.nightMachine.world());
+  /** As text: handing the world over thing by thing takes ten times as long. */
+  async world() {
+    return JSON.parse(await this.page.evaluate(() => JSON.stringify(globalThis.nightMachine.world())));
   }
 
   send(command) {
@@ -189,6 +229,21 @@ export class Game {
     await this.page.mouse.move(p.x, p.y);
     await this.page.mouse.click(p.x, p.y, { button });
     await this.settled();
+  }
+
+  /** Closes whatever card or menu is open. With none open the key would open the menu. */
+  async free() {
+    for (let i = 0; i < 4 && ((await this.sees(AT.info)) || (await this.sees('#menu')) || (await this.sees('#table'))); i++) await this.key('Escape');
+  }
+
+  /** Opens the generator's card by a click on it, wherever the machine is. */
+  async heart() {
+    await this.free();
+    await this.key('c');
+    const { state } = await this.world();
+    const { tile } = state.battle.objects.find((o) => o.def === 'heart');
+    // Its middle: it is three tiles wide and high.
+    await this.click(tile + state.map.width + 1);
   }
 
   /** At the fastest speed the page plays on for so many milliseconds more in every frame: hours pass in a moment. */

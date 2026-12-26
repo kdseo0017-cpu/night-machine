@@ -1,0 +1,26 @@
+
+/* ---- the first otters: three cards side by side, in half a window too (startScreen.ts) */
+#choose .panel, .small #choose .panel { width: min(960px, calc(100vw - 16px)); max-width: none; padding: 16px 14px; background: #12171d; }
+#choose h1 { font-size: 24px; margin: 0 4px 12px; }
+#choose .otters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#choose article { padding: 10px; background: #0f1318; border: 1px solid var(--line); border-radius: 8px; }
+#choose article.on { border-color: var(--orange); }
+#choose .who { display: flex; align-items: center; margin-bottom: 8px; white-space: nowrap; }
+#choose .who > div { flex: 1; min-width: 0; }
+#choose .who b { font-size: 17px; }
+#choose .otterFace { flex: none; width: 48px; height: 48px; margin-right: 9px; }
+#choose .job { cursor: help; }
+#choose .age { color: var(--soft); margin-left: 5px; }
+#choose .lock { flex: none; width: 34px; height: 34px; padding: 6px; }
+#choose .lock svg { display: block; width: 20px; height: 20px; }
+#choose .row { margin-top: 14px; }
+#choose .row button { min-height: 42px; font-size: 16px; }
+#chooseTip { position: fixed; left: 0; top: 0; max-width: calc(100vw - 12px); padding: 6px 10px; border-radius: 6px; background: #0a0d11; border: 1px solid var(--line); font-size: 14px; white-space: nowrap; pointer-events: none; z-index: 2; }
+#choose .bar { cursor: help; }
+/* While otters are chosen nothing stands behind the cards but the ground and the machine. */
+.choosing > :not(#view, #choose) { visibility: hidden; }
+/* Talents: one or two flames after the bar. */
+.skills.gifted .skill { grid-template-columns: 18px 62px 21px 1fr 28px; }
+.skill .flames { display: flex; height: 100%; align-items: center; }
+.skill .flames svg { width: 14px; height: 16px; }
+.skill .flames[data-tell] { cursor: help; }

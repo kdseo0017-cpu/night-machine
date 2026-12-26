@@ -26,7 +26,7 @@ const withStart = (over: Partial<StartDef>, more: Partial<BattleConfig> = {}): P
 describe('the work table', () => {
   it('the best mark goes first; equal marks go by the order of the columns', () => {
     const t = bench(1, withStart({ goods: { ore: 40 } }));
-    const smelter = putObject(t, 'smelter', 6, 2);
+    const smelter = putObject(t, 'smelter', 5, 6, true);
     const [a, b, c] = t.b.otters as [Otter, Otter, Otter];
     only(t, {});
     only(t, { research: 'normal', crafting: 'first' }, [a]);
@@ -100,9 +100,11 @@ describe('the work table', () => {
 });
 
 describe('stock targets', () => {
-  const smelting = (): { t: Bench; smelter: number } => {
-    const t = bench(1, withStart({ hour: 7, goods: {} }));
-    const smelter = putObject(t, 'smelter', 6, 2);
+  const smelting = (two = false): { t: Bench; smelter: number } => {
+    // The second one takes the place of the mill.
+    const t = bench(1, withStart({ hour: 7, goods: {}, ...(two ? { objects: CORNERS.objects.filter((o) => o.def !== 'mill') } : {}) }));
+    const smelter = putObject(t, 'smelter', 5, 6, true);
+    if (two) putObject(t, 'smelter', 6, 3);
     only(t, { crafting: 'first', hauling: 'normal' });
     t.step({ type: 'debug.goods', item: 'ore', amount: 100 });
     return { t, smelter };
@@ -110,7 +112,7 @@ describe('stock targets', () => {
 
   it('work stops at the target, says why, and starts again below the share of it', () => {
     const { t, smelter } = smelting();
-    t.step({ type: 'target.set', item: 'steel', amount: 10, noLimit: false });
+    t.step({ type: 'target.set', item: 'steel', way: 'stock', amount: 10 });
     t.until(() => statusOf(t, smelter) === 'enough', 3 * HOUR);
     expect(stockOf(board(t), 'steel')).toBe(10);
     expect(t.b.otters.every((o) => o.device !== smelter)).toBe(true);
@@ -132,30 +134,42 @@ describe('stock targets', () => {
 
   it('raising it starts work at once, although the stock is above the restart line; no limit never stops', () => {
     const { t, smelter } = smelting();
-    t.step({ type: 'target.set', item: 'steel', amount: 10, noLimit: false });
+    t.step({ type: 'target.set', item: 'steel', way: 'stock', amount: 10 });
     t.until(() => t.b.targets.steel!.resting, 3 * HOUR);
-    t.step({ type: 'target.set', item: 'steel', amount: 11, noLimit: false });
+    t.step({ type: 'target.set', item: 'steel', way: 'stock', amount: 11 });
     t.until(() => t.b.otters.some((o) => o.device === smelter), t.seconds(5));
     t.until(() => t.b.targets.steel!.resting, HOUR);
-    t.step({ type: 'target.set', item: 'steel', amount: 11, noLimit: true });
+    t.step({ type: 'target.set', item: 'steel', way: 'endless', amount: 0 });
     t.run(HOUR);
     expect(have(t, 'steel')).toBeGreaterThan(12);
   });
 
   it('two machines and two otters never make more than the target', () => {
-    const { t } = smelting();
-    putObject(t, 'smelter', 1, 5);
-    t.step({ type: 'debug.goods', item: 'ore', amount: 60 }, { type: 'target.set', item: 'steel', amount: 7, noLimit: false });
+    const { t } = smelting(true);
+    t.step({ type: 'debug.goods', item: 'ore', amount: 60 }, { type: 'target.set', item: 'steel', way: 'stock', amount: 7 });
     t.until(() => t.b.targets.steel!.resting, 3 * HOUR);
     t.run(HOUR);
     expect(have(t, 'steel')).toBe(7);
   });
 
+  it('an order laid aside makes nothing and keeps its number; taken up again it goes on', () => {
+    const { t, smelter } = smelting();
+    t.step({ type: 'target.set', item: 'steel', way: 'endless', amount: 0 }, { type: 'target.pause', item: 'steel', on: true });
+    t.run(HOUR);
+    expect([statusOf(t, smelter), have(t, 'steel')]).toEqual(['enough', 0]);
+    expect(t.b.targets.steel).toMatchObject({ way: 'endless', paused: true });
+    expect(t.reason({ type: 'target.pause', item: 'steel', on: true })).toBe('unchanged');
+    t.step({ type: 'target.pause', item: 'steel', on: false });
+    expect('paused' in t.b.targets.steel!).toBe(false);
+    t.until(() => have(t, 'steel') > 0, HOUR);
+  });
+
   it('refuses what it does not know', () => {
     const t = bench(1, LIGHT);
-    expect(t.reason({ type: 'target.set', item: 'shale', amount: 10, noLimit: false })).toBe('unknownItem');
-    expect(t.reason({ type: 'target.set', item: 'steel', amount: D.targets.steel!.amount, noLimit: false })).toBe('unchanged');
-    expect(t.reason({ type: 'target.set', item: 'steel', amount: D.targets.steel!.most + 1, noLimit: false })).toBe('badPayload');
+    expect(t.reason({ type: 'target.pause', item: 'shale', on: true })).toBe('unknownItem');
+    expect(t.reason({ type: 'target.set', item: 'shale', way: 'stock', amount: 10 })).toBe('unknownItem');
+    expect(t.reason({ type: 'target.set', item: 'steel', way: 'stock', amount: D.targets.steel!.amount })).toBe('unchanged');
+    expect(t.reason({ type: 'target.set', item: 'steel', way: 'stock', amount: D.targets.steel!.most + 1 })).toBe('badPayload');
   });
 });
 
@@ -184,7 +198,7 @@ describe('food', () => {
   it('cooks the fine dish first, up to the target, and the dishes go to the cold rack', () => {
     const t = kitchen({ mushroom: 16, preservedMeal: 15 });
     expect(plainOnly(board(t))).toBe(false);
-    t.step({ type: 'target.set', item: 'fineMeal', amount: 2, noLimit: false }, { type: 'target.set', item: 'simpleMeal', amount: 1, noLimit: false });
+    t.step({ type: 'target.set', item: 'fineMeal', way: 'stock', amount: 2 }, { type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 1 });
     const events = t.until(() => have(t, 'fineMeal') + have(t, 'simpleMeal') === 3, 2 * HOUR);
     expect(eventsOf(events, 'device.made').map((e) => e.item)).toEqual(['fineMeal', 'fineMeal', 'simpleMeal']);
     expect(have(t, 'mushroom')).toBe(16 - 5);
@@ -264,7 +278,7 @@ describe('cooking', () => {
   /** Mushrooms each trip brought to the stove. */
   const trips = (target: number, mushroom: number, most = Infinity): number[] => {
     const t = kitchen({ mushroom, preservedMeal: 15 });
-    t.step({ type: 'target.set', item: 'simpleMeal', amount: target, noLimit: false });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: target });
     const stove = objectOf(t, 'stove');
     const out: number[] = [];
     let held = 0;
@@ -288,7 +302,7 @@ describe('cooking', () => {
 
   it('without a limit fetches for one stint of work, not all it can carry', () => {
     const t = kitchen({ mushroom: 25, preservedMeal: 15 });
-    t.step({ type: 'target.set', item: 'simpleMeal', amount: 6, noLimit: true });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'endless', amount: 0 });
     const stove = objectOf(t, 'stove');
     t.until(() => (stove.holds.mushroom ?? 0) > 0, HOUR);
     const stint = Math.ceil((B.otter.stintHours * B.time.hourSeconds) / recipes!.simpleMeal!.seconds) * plain;
@@ -297,7 +311,7 @@ describe('cooking', () => {
 
   it('what lies in the stove counts as food all the while', () => {
     const t = kitchen({ mushroom: 18, preservedMeal: 3 });
-    t.step({ type: 'target.set', item: 'simpleMeal', amount: 18, noLimit: false });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 18 });
     const stove = objectOf(t, 'stove');
     const before = foodDays(board(t));
     t.until(() => (stove.holds.mushroom ?? 0) > 0, HOUR);
@@ -326,7 +340,7 @@ describe('cooking', () => {
 
   it('switched off in the middle of a dish, the stove keeps only what that dish needs, and the dish is finished later', () => {
     const t = kitchen({ mushroom: takes!.room, preservedMeal: 15 });
-    t.step({ type: 'target.set', item: 'simpleMeal', amount: takes!.room, noLimit: false });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: takes!.room });
     const stove = objectOf(t, 'stove');
     t.until(() => stove.progress > 0.3, HOUR);
     const all = have(t, 'mushroom');
@@ -343,7 +357,7 @@ describe('cooking', () => {
   it('nothing that a stove or a bench makes is wanted from the start, but what smelter and refinery make is [director 2026-12-25]', () => {
     const many = Object.values(B.objects).flatMap((o) => (o.device?.picks ? o.device.makes : []));
     expect(Object.entries(D.targets).filter(([, x]) => x.amount === 0).map(([item]) => item).sort()).toEqual([...new Set(many)].sort());
-    expect([D.targets.steel!.amount, D.targets.chemfuel!.amount]).toEqual([150, 100]);
+    expect([D.targets.steel!.amount, D.targets.chemfuel!.amount]).toEqual([150, 200]);
   });
 });
 
@@ -399,7 +413,7 @@ describe('care', () => {
     return { t, patient };
   };
 
-  it('one that is beaten is carried to a bed after the raid and is up again soon', () => {
+  it('one that is beaten is carried to a bed after the raid and heals there', () => {
     const { t, patient } = beaten();
     t.b.monsters.length = 0;
     t.until(() => t.b.otters.some((o) => o.care?.holding), t.seconds(15));
@@ -407,16 +421,18 @@ describe('care', () => {
     t.until(() => patient.down && patient.bed >= 0 && t.b.otters.every((o) => !o.care), t.seconds(20));
     const bed = t.b.objects.find((o) => o.id === patient.bed)!;
     expect(t.config.battle.objects[bed.def]!.bed).toBe(true);
-    t.until(() => !patient.down, t.seconds(D.care.bedSeconds + 1));
-    expect(patient.hp).toBe(B.otter.hp * B.otter.recoveredShare);
+    const [from, was] = [t.world.clock.tick, patient.hp];
+    t.until(() => !patient.down, 20 * HOUR);
+    expect((t.world.clock.tick - from) / HOUR).toBeCloseTo((B.wounds.upFrom - was) / B.objects.bed!.healPerHour, 1);
   });
 
-  it('without a bed it mends on the floor, four times as slowly', () => {
+  it('without a bed it heals on the floor, more slowly', () => {
     const { t, patient } = beaten({ start: { ...CORNERS, objects: CORNERS.objects.filter((o) => !B.objects[o.def]?.bed) } });
     t.b.monsters.length = 0;
     const from = t.world.clock.tick;
-    t.until(() => !patient.down, t.seconds(D.care.floorSeconds + 1));
-    expect((t.world.clock.tick - from) / t.config.tickRate).toBeCloseTo(D.care.floorSeconds, 0);
+    patient.hp = B.wounds.upFrom - 4;
+    t.until(() => !patient.down, 20 * HOUR);
+    expect((t.world.clock.tick - from) / HOUR).toBeCloseTo(4 / B.wounds.floorPerHour, 1);
   });
 
   it('a hungry patient is carried first, then fed, whatever its switch said about the hours', () => {

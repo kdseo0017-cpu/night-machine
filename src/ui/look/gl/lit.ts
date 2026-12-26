@@ -84,6 +84,8 @@ export const shared = {
    */
   uKeepDir: { value: new THREE.Vector3(0, 1, 0) },
   uKeepCol: { value: new THREE.Vector4() },
+  /** The share of the sun and the sky that the hull and what is on it still take: less while the lever is down. The ground outside keeps all of it. */
+  uShade: { value: 1 },
   /** The faint light on the edges of the guns: none by day. */
   uEdge: { value: new THREE.Vector3() },
   /** The monsters' stone: how much light it gives back; and the pale edge that tells it from the floor of a room. */
@@ -314,6 +316,8 @@ float nmOverWall() { return 1.0; }
 ${HULL_PARS}
 // 1 on the hull, 0 a quarter of a tile beside it
 float nmAboard() { return 1.0 - smoothstep( 0.02, 0.25, nmAway( vNmW.xz ) ); }
+uniform float uShade;
+float nmShade() { return uShade < 1.0 ? mix( 1.0, uShade, nmAboard() ) : 1.0; }
 #if NM_GAZE == 1
 uniform int uGazeN;
 uniform vec4 uGazeA[4];
@@ -394,13 +398,18 @@ const FRAG_HEAT = /* glsl */ `
 const zones = (f: (i: number, tex: string, ch: string) => string): string => Array.from({ length: ZONES }, (_, i) => f(i, i < 4 ? 'nmZa' : 'nmZb', 'xyzw'[i % 4] as string)).join('\n    ');
 const LEAN_ZONES = zones((i, tex, ch) => `nmLampC += uLamp[ ${i} ] * ${tex}.${ch}; nmFillC += uFill[ ${i} ] * ${tex}.${ch};`);
 const FRAG_LIGHT = /* glsl */ `
+#define nmAdd( l ) if ( dot( geometryNormal, l.direction ) > 0.0 && l.color != vec3( 0.0 ) ) RE_Direct( l, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight )
 {
   IncidentLight nmL;
   nmL.visible = true;
+  irradiance *= nmShade();
   {
     vec3 nmNw = inverseTransformDirection( geometryNormal, viewMatrix );
     vec2 nmUv = ( vNmW.xz + nmNw.xz * 0.3 - uMapRect.xy ) * uMapRect.zw;
-    vec4 nmZa = texture2D( uZoneA, nmUv ), nmZb = texture2D( uZoneB, nmUv ), nmZd = texture2D( uZoneDir, nmUv );
+    // The rooms' light ends before the edge of its map does: beside the map there is none (lightmap.ts).
+    vec2 nmIn = abs( nmUv - 0.5 );
+    if ( max( nmIn.x, nmIn.y ) < 0.5 ) {
+    vec4 nmZa = textureLod( uZoneA, nmUv, 0.0 ), nmZb = textureLod( uZoneB, nmUv, 0.0 ), nmZd = textureLod( uZoneDir, nmUv, 0.0 );
     nmZa *= nmZa; nmZb *= nmZb; // stored as square roots: the faint end stays smooth in 8 bits
     float nmE = dot( nmZa + nmZb, vec4( 1.0 ) ) + 1e-4;
     vec3 nmLampC = vec3( 0.0 ), nmFillC = vec3( 0.0 );
@@ -414,12 +423,13 @@ const FRAG_LIGHT = /* glsl */ `
     vec3 nmLw = vec3( nmD.x, sqrt( max( 0.0, 1.0 - dot( nmD, nmD ) ) ), nmD.y );
     nmL.direction = normalize( ( viewMatrix * vec4( nmLw, 0.0 ) ).xyz );
     nmL.color = nmLampC * pow( min( nmE, 1.0 ), nmNarrow - 1.0 ) * mix( uSpill * nmOut, 1.0, smoothstep( 0.0, 0.4, nmZd.b ) );
-    RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    nmAdd( nmL );
     // the heart: one strong low light, with the shadows of the walls in the map
     vec3 nmTo = uHeart - vNmW;
     nmL.direction = normalize( ( viewMatrix * vec4( normalize( nmTo ), 0.0 ) ).xyz );
     nmL.color = uHeartCol * nmZd.a * nmZd.a;
-    RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    nmAdd( nmL );
+    }
   }
   for ( int i = 0; i < ${MAX_FLASH}; i ++ ) {
     if ( i >= uFlashN ) break;
@@ -429,7 +439,7 @@ const FRAG_LIGHT = /* glsl */ `
     if ( nmAtt > 0.0 ) {
       nmL.direction = nmV / max( nmDist, 1e-4 );
       nmL.color = uFlashCol[ i ] * nmAtt;
-      RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      nmAdd( nmL );
     }
   }
   for ( int i = 0; i < ${MAX_CONE}; i ++ ) {
@@ -440,7 +450,7 @@ const FRAG_LIGHT = /* glsl */ `
     if ( nmAtt > 0.001 ) {
       nmL.direction = normalize( ( viewMatrix * vec4( nmToL, 0.0 ) ).xyz );
       nmL.color = uConeCol[ i ].rgb * ( nmAtt * nmOverWall() );
-      RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      nmAdd( nmL );
     }
   }
   #if NM_VMAT == 1
@@ -451,7 +461,7 @@ const FRAG_LIGHT = /* glsl */ `
       irradiance += nmKeep * 0.3 + uKeepCol.rgb * ( uKeepMine.z * nmAboard() * ( 1.0 - smoothstep( 0.3, 0.8, inverseTransformDirection( geometryNormal, viewMatrix ).y ) ) );
       nmL.direction = normalize( ( viewMatrix * vec4( uKeepDir, 0.0 ) ).xyz );
       nmL.color = nmKeep;
-      RE_Direct( nmL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      nmAdd( nmL );
     }
   #endif
   // no environment map: smooth and metal surfaces mirror the plain ambient light, so that they never die black
@@ -491,14 +501,43 @@ outgoingLight += nmSheen;
 #endif
 `;
 
-function hook(chunk: string, mark: string): string {
-  if (!chunk.includes(mark)) throw new Error(`three.js changed its light code; the relief needs a new hook at: ${mark}`);
-  return chunk.replace(mark, `${mark}\n#if NM_RELIEF == 1\n\t\tif ( directLight.visible ) directLight.color *= nmReliefShade( inverseTransformDirection( directLight.direction, viewMatrix ) );\n#endif\n`);
+function after(chunk: string, mark: string, more: string): string {
+  if (!chunk.includes(mark)) throw new Error(`three.js changed its light code; it needs a new hook at: ${mark}`);
+  return chunk.replaceAll(mark, `${mark}\n${more}`);
 }
 const SPOT = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
-const LIGHTS = hook(hook(THREE.ShaderChunk.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );'), SPOT)
+const DIRECT = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+/** A lamp that does not reach this place, or shines on its back, adds exactly nothing: its shadows are not asked for, nor is the rest. */
+const BACK = 'if ( dot( geometryNormal, directLight.direction ) <= 0.0 ) { directLight.visible = false; directLight.color = vec3( 0.0 ); }';
+const SUN = 'getDirectionalLightInfo( directionalLight, directLight );';
+const LIGHTS = after(
   // the narrow ones are searchlights and headlights; the wide one is a blast
-  .replace(SPOT, `${SPOT}\n\t\tif ( spotLight.coneCos > 0.5 ) directLight.color *= nmOverWall();`);
+  after(THREE.ShaderChunk.lights_fragment_begin, SPOT, `if ( spotLight.coneCos > 0.5 ) directLight.color *= nmOverWall();\n${BACK}`),
+  // the sun is the only light of this kind
+  SUN, `directLight.color *= nmShade();\n${BACK}`,
+).replaceAll(DIRECT, `if ( directLight.visible && directLight.color != vec3( 0.0 ) ) {
+#if NM_RELIEF == 1
+  directLight.color *= nmReliefShade( inverseTransformDirection( directLight.direction, viewMatrix ) );
+#endif
+  ${DIRECT}
+}`);
+
+/**
+ * three.js reads the shadow map seventeen times for every soft edge, everywhere. Here the nine of its rim and middle go
+ * first, and where they agree there is no edge. (The level is named, so that the rest may stand in a branch.)
+ */
+const SHADOWS = ((chunk: string): string => {
+  const read = 'texture2D( depths, uv )';
+  const from = chunk.indexOf('shadow = (', chunk.indexOf('defined( SHADOWMAP_TYPE_PCF )'));
+  const end = '( 1.0 / 17.0 );';
+  const to = chunk.indexOf(end, from) + end.length;
+  if (from < 0 || to < end.length || !chunk.includes(read)) throw new Error('three.js changed how it reads its shadow maps');
+  const at = (list: string): string => list.split(' ').map((o) => `texture2DCompare( shadowMap, shadowCoord.xy + vec2( ${o} ), shadowCoord.z )`).join(' + ');
+  const some = `shadow = ${at('dx0,dy0 0.0,dy0 dx1,dy0 dx0,0.0 0.0,0.0 dx1,0.0 dx0,dy1 0.0,dy1 dx1,dy1')};
+    if ( shadow == 0.0 || shadow == 9.0 ) shadow /= 9.0;
+    else shadow = ( shadow + ${at('dx2,dy2 0.0,dy2 dx3,dy2 dx2,0.0 dx3,0.0 dx2,dy3 0.0,dy3 dx3,dy3')} ) * ( 1.0 / 17.0 );`;
+  return (chunk.slice(0, from) + some + chunk.slice(to)).replace(read, 'textureLod( depths, uv, 0.0 )');
+})(THREE.ShaderChunk.shadowmap_pars_fragment);
 
 export interface LitOptions {
   /** Roughness and metalness come per vertex (attribute aMat) instead of from the material. */
@@ -547,6 +586,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
     if (style.lean) sh.fragmentShader = leanFragment({ pars: FRAG_PARS, mat: FRAG_MAT, heat: FRAG_HEAT, eat: FRAG_EAT, zones: LEAN_ZONES, cones: MAX_CONE, relief, rock: rock !== null });
     else sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}\n${rock ? ROCK_FULL : ''}`)
+      .replace('#include <shadowmap_pars_fragment>', SHADOWS)
       .replace('#include <lights_fragment_begin>', LIGHTS)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${relief ? RELIEF_MAIN : ''}\n${rock ? ROCK_MAIN : ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${FRAG_MAT}`)

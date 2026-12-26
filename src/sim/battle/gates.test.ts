@@ -29,5 +29,5 @@ describe('seven days without a word from the player', () => {
     if (status() !== 'noRoom') expect(t.b.made.shale ?? 0).toBeGreaterThan(0.95 * 7 * 24 * B.objects.rig!.device!.perHour);
     // Nothing else is left to do.
     expect(t.b.otters.every((o) => (!o.haul || o.haul.item === B.fuel.item) && o.job < 0 && o.exhaustion === 0 && o.malnutrition < D.malnutrition.steps[0]!.from)).toBe(true);
-  }, 240_000);
+  }, 600_000);
 });

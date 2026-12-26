@@ -38,7 +38,7 @@ describe('the stove', () => {
   const nearly = { mushroom: 16, preservedMeal: 15, fineMeal: FINE - 1, simpleMeal: HOUSE.targets.simpleMeal! };
   const fine = (): Bench => {
     const t = kitchen(nearly);
-    t.b.targets.fineMeal = { amount: FINE, noLimit: false, resting: false };
+    t.b.targets.fineMeal = { way: 'stock', amount: FINE, count: 0, turn: 0, resting: false };
     return t;
   };
 
@@ -113,6 +113,8 @@ describe('walls and doors', () => {
   it('nobody takes goods through them', () => {
     const t = kitchen({ preservedMeal: 15 });
     t.b.objects = t.b.objects.filter((o) => o.def !== 'gearRack');
+    // The walls part the deck: the stove is worked from the side on which the mushrooms are.
+    objectOf(t, 'stove').flipped = true;
     t.b.objectsRev++;
     putBuilding(t, 'wall', 1, 6);
     putBuilding(t, 'wall', 2, 6);

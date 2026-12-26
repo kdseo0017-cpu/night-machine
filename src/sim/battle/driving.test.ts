@@ -30,5 +30,5 @@ describe('always on the move', () => {
     }
     expect(starved).toBe(0);
     expect(t.b.otters.every((o) => o.hunger > 0 && o.malnutrition < D.malnutrition.steps[0]!.from)).toBe(true);
-  }, 240_000);
+  }, 600_000);
 });

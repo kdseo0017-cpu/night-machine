@@ -1,12 +1,14 @@
 /**
  * The ways to shale and to iron [director 2026-12-25, a trial]: while Drive is in hand small signs stand at the edge of
  * the screen, toward the nearest field of shale and the nearest great lode that still hold something. No number and no
- * text; none toward what can be seen.
+ * text; none toward what can be seen. A third one stands there for as long as somebody calls for help, whatever is in
+ * hand (docs/design/raids-screen.md, 6).
  */
 import type { Board } from '../sim/battle/battle';
 import { inField, nearestField, nearestLode, type Field } from '../sim/battle/terrain';
 import { swatch } from './bits';
 import type { Camera } from './camera';
+import { CALL_SIGN, callOf } from './rescueCall';
 
 /** Part of the page, in its pixels. */
 export interface Box {
@@ -78,7 +80,7 @@ export function placesIn(f: Field): { x: number; y: number }[] {
 }
 
 /** Whatever may lie over the picture. */
-const PANELS = '#bar, #top > *, #left > *, #right > *, #hud > footer > *, #hud > .panel, #showResult';
+export const COVERS = '#left > *, #top > *, #news > *, #corner > *, #tabs, #gizmos > *, #replay, #hud > .panel, #showResult';
 
 /** The room a sign takes; the air to the next one comes on top of it. */
 export const boxOf = (at: { x: number; y: number }): Box => ({ left: at.x - HALF, top: at.y - HALF, right: at.x + HALF, bottom: at.y + HALF });
@@ -116,18 +118,26 @@ const toIron: Find = ({ b, d, cfg }) => {
   return lode && { x: lode.x + (lode.w - 1) / 2, y: lode.y + (lode.h - 1) / 2, places: lode.tiles };
 };
 
+const toCall: Find = (board) => {
+  const at = callOf(board);
+  if (!at) return null;
+  const { w, h } = board.cfg.rescue.bunker;
+  const places = Array.from({ length: w * h }, (_, i) => ({ x: at.x + (i % w), y: at.y + Math.floor(i / w) }));
+  return { x: at.x + (w - 1) / 2, y: at.y + (h - 1) / 2, places };
+};
+
 /** One sign: what it shows, and where it points now. */
 class WaySign {
   private readonly root = document.createElement('div');
   private readonly tip: SVGElement;
   private goal: Goal | null = null;
 
-  constructor(hud: HTMLElement, id: string, item: string, private readonly find: Find) {
+  constructor(hud: HTMLElement, id: string, sign: string, private readonly find: Find, readonly always = false) {
     this.root.id = id;
     this.root.className = 'waySign';
     this.root.hidden = true;
     this.root.setAttribute('aria-hidden', 'true');
-    this.root.innerHTML = `<svg viewBox="-25 -25 50 50"><path d="M8 -12L24 0L8 12z"/><circle r="15"/></svg>${swatch(item)}`;
+    this.root.innerHTML = `<svg viewBox="-25 -25 50 50"><path d="M8 -12L24 0L8 12z"/><circle r="15"/></svg>${sign}`;
     this.tip = this.root.firstElementChild as SVGElement;
     hud.prepend(this.root);
   }
@@ -160,21 +170,27 @@ export class WaySigns {
   private of = '';
 
   constructor(hud: HTMLElement) {
-    this.signs = [new WaySign(hud, 'toField', 'shale', toShale), new WaySign(hud, 'toLode', 'ore', toIron)];
+    this.signs = [new WaySign(hud, 'toCall', CALL_SIGN, toCall, true), new WaySign(hud, 'toField', swatch('shale'), toShale), new WaySign(hud, 'toLode', swatch('ore'), toIron)];
   }
 
-  /** Once for each picture. `inHand` = Drive is what the player holds. */
-  update(board: Board, tick: number, camera: Camera, inHand: boolean): void {
-    if (!inHand) return this.signs.forEach((sign) => sign.hide());
+  /** Once for each picture. `on` = a game is on the screen, `inHand` = Drive is what the player holds in it. */
+  update(board: Board, tick: number, camera: Camera, on: boolean, inHand: boolean): void {
+    const calls = callOf(board) !== null;
+    const signs = on ? this.signs.filter((sign) => (sign.always ? calls : inHand)) : [];
+    for (const sign of this.signs) if (!signs.includes(sign)) sign.hide();
+    if (signs.length === 0) return;
     const { b, d } = board;
-    const now = `${d.seed},${tick}`;
-    if (now !== this.of) for (const sign of this.signs) sign.look(board);
+    const now = `${d.seed},${tick},${inHand}`;
+    if (now !== this.of) for (const sign of signs) sign.look(board);
     this.of = now;
-    const panels = [...document.querySelectorAll<HTMLElement>(PANELS)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+    const panels = [...document.querySelectorAll<HTMLElement>(COVERS)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
     const [width, height] = [camera.width / camera.dots, camera.height / camera.dots];
     const screen: Screen = (x, y) => ({ x: camera.screenX(x - b.travel.x + 0.5) / camera.dots, y: camera.screenY(y - b.travel.y + 0.5) / camera.dots });
-    // Where both point the same way, the second stands beside the first.
-    let first: { x: number; y: number } | null = null;
-    for (const sign of this.signs) first = sign.show(width, height, panels, first, screen);
+    // Where two point the same way, the later one stands beside the earlier, and never on another.
+    const up: { x: number; y: number }[] = [];
+    for (const sign of signs) {
+      const at = sign.show(width, height, [...panels, ...up.slice(0, -1).map(boxOf)], up.at(-1) ?? null, screen);
+      if (at) up.push(at);
+    }
   }
 }

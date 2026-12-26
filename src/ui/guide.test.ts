@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
-import { HOUSE, bench, stageRaid } from '../sim/battle/testHelpers';
+import { HOUSE, bench, setHour, stageRaid } from '../sim/battle/testHelpers';
 import { readBattle } from '../sim/battle/battle';
+import { calendarTick, skyAt } from '../sim/battle/calendar';
 import { DONE_MS, GuideList, guideLines, type GuideLine } from './guide';
 import { TEXTS } from './i18n';
 
@@ -22,16 +23,16 @@ describe('the first steps', () => {
 
   it('food is seen to once the stove is told how many meals to keep', () => {
     const t = bench(1, { start: HOUSE });
-    const done = (): boolean | undefined => guideLines(readBattle(t.sim, t.world)!, false).lines.find((x) => x.text === 'guide.food')?.done;
+    const done = (): boolean | undefined => guideLines(readBattle(t.sim, t.world)!, false, skyAt(t.config, calendarTick(t.b, t.world.clock))).lines.find((x) => x.text === 'guide.food')?.done;
     t.b.targets.simpleMeal!.amount = 0;
     expect(done()).toBe(false);
-    t.step({ type: 'target.set', item: 'simpleMeal', amount: 1, noLimit: false });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 1 });
     expect(done()).toBe(true);
   });
 
   it('begin with walls, beds and what the first raid needs; shale comes only after it', () => {
     const t = bench(1, { start: battleConfig.battle.start });
-    const read = (): ReturnType<typeof guideLines> => guideLines(readBattle(t.sim, t.world)!, false);
+    const read = (): ReturnType<typeof guideLines> => guideLines(readBattle(t.sim, t.world)!, false, skyAt(t.config, calendarTick(t.b, t.world.clock)));
     expect(read().lines.map((x) => x.text)).toEqual(['guide.walls', 'guide.beds', 'guide.gear', 'guide.turret', 'guide.food', 'guide.rack', 'guide.ore', 'guide.smelter']);
     // The gear rack stands from the start.
     expect([read().lines.filter((x) => x.done).map((x) => x.text), read().more]).toEqual([['guide.gear'], true]);
@@ -39,7 +40,11 @@ describe('the first steps', () => {
     expect(read().more).toBe(true);
     t.b.monsters.length = 0;
     t.until(() => t.b.raid === null, t.seconds(30));
-    expect(read().lines.slice(-2).map((x) => x.text)).toEqual(['guide.tank', 'guide.leave']);
+    expect([read().lines.at(-1)?.text, read().more]).toEqual(['guide.tank', true]);
+    // Leaving is asked for from the notice on.
+    const { era, time } = battleConfig.battle;
+    setHour(t, era.lightDays * time.hoursPerDay - era.noticeHours);
+    expect([read().lines.slice(-2).map((x) => x.text), read().more]).toEqual([['guide.tank', 'guide.leave'], false]);
     for (const { text } of read().lines) expect([text in TEXTS.en, text in TEXTS.ko]).toEqual([true, true]);
   });
 });

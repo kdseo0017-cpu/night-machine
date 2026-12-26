@@ -15,6 +15,7 @@ import { checkBattle, checkPower } from './invariants';
 import { materials } from './goods';
 import { jobWaits, openRepairs } from './jobs';
 import { jobTiles } from './placement';
+import { getsThrough } from './heat';
 import { pushMultiplier } from './monsters';
 import { givePower, readPower, turretDraw, type PowerClaim } from './power';
 import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putBuilding, putObject, stageRaid, supplies, type Bench, fell, BARE, fromSide, giving } from './testHelpers';
@@ -36,7 +37,7 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect([B.work.repairRatio, B.work.wreckRepairShare, B.work.demolishRefund, B.work.rubbleRefund]).toEqual([0.75, 0.25, 0.5, 0.25]);
     expect(B.door.closeSeconds).toBe(0.6);
     expect(B.power.standbyShare).toBe(0.1);
-    expect(B.structures.door!.hp).toBe(425); // 85% of its wall [director 2026-12-25, for testing]
+    expect(B.structures.door!.hp).toBe(B.structures.wall!.hp);
   });
 });
 
@@ -429,12 +430,11 @@ describe('turrets and power', () => {
     expect(first!.turrets.slice(-2)).toEqual(mortars);
   });
 
-  it('a flame comes before a basic turret while a shell is cold, and after it once the shell is soft', () => {
+  it('a flame with two in its fire comes before a basic turret while their shells are cold, and after it once they are soft', () => {
     const turrets = [{ def: 'turret', x: 0, y: 0 }, { def: 'flame', x: 8, y: 0 }];
     const order = (heat: number): string[] => {
       const t = bench(1, { ...BARE, start: { ...CORNERS, turrets } });
-      const [m] = stageRaid(t, [[4, -1]], undefined, 'shelled');
-      Object.assign(m!, { wake: 1e9, heat });
+      for (const m of stageRaid(t, [[4, -1], [4, -2]], undefined, 'shelled')) Object.assign(m, { wake: 1e9, heat });
       const [first] = eventsOf(t.step({ type: 'lever.set', down: true }), 'turrets.power');
       return first!.turrets.sort((p, q) => q.worth - p.worth).map((x) => t.world.state.map.mount[String(x.tile)]!.def);
     };
@@ -458,6 +458,50 @@ describe('turrets and power', () => {
     expect(checkPower([{ type: 'turrets.power', tick: 0, turrets: [{ tile: a, away: 16, worth: 1, power: 'off' }, { tile: b, away: 25, worth: 2, power: 'fresh' }] }], t.world, t.config)).toHaveLength(1);
     for (const aim of Object.values(t.b.aiming)) aim.onSince = 0;
     expect(checkBattle(t.world, t.config).join()).toContain('turrets get');
+  });
+
+  describe('a mortar shell', () => {
+    const M = B.weapons.mortar!;
+    /** Where the one mortar aims first with these monsters south of it. */
+    const aims = (...monsters: [number, number, string][]): { x: number; y: number } => {
+      const t = bench(1, { ...BARE });
+      disarm(t);
+      put(t, 'mortar', 4, 8);
+      stageRaid(t, monsters.map(([x, y]) => [x, y]), 1e6).forEach((m, i) => Object.assign(m, { wake: 1e9, def: monsters[i]![2] }));
+      t.step({ type: 'crew.stance', stance: 'inside' }, { type: 'lever.set', down: true });
+      const [shell] = eventsOf(t.run(t.seconds(M.shotSeconds + 1)), 'shell.fired');
+      return { x: shell!.x - t.b.deck.x, y: shell!.y - t.b.deck.y };
+    };
+
+    it('breaks a shell where it lands and hardly by its splinters, as the director decided', () => {
+      expect([M.penetration, M.splinters]).toEqual([40, 20]);
+      const t = bench(1, { ...BARE });
+      disarm(t);
+      const [direct, beside, bare] = stageRaid(t, [[4, 14], [5, 15], [3, 14]], 1e6, 'shelled');
+      bare!.def = 'shard';
+      for (const m of [direct!, beside!, bare!]) m.wake = 1e9;
+      t.b.shells.push({ weapon: 'mortar', land: t.world.clock.tick, x: direct!.x, y: direct!.y });
+      t.step();
+      const { shell } = B.monsters.shelled!;
+      const lost = [direct!, beside!, bare!].map((m) => 1e6 - m.hp);
+      [getsThrough(B, shell, M.penetration), getsThrough(B, shell, M.splinters), 1].forEach((share, i) => expect(lost[i]).toBeCloseTo(M.damage * share, 6));
+      expect(lost[1]).toBeLessThan(lost[0]! / 2);
+    });
+
+    it('comes down right on a shelled one among places that hit equally many', () => {
+      expect(aims([4, 12, 'shard'], [8, 15, 'shelled'])).toEqual({ x: 8, y: 15 });
+      // Beside each other every place around them hits both; the one with the shell under it wins, whichever it is.
+      expect(aims([4, 13, 'shard'], [5, 13, 'shelled'])).toEqual({ x: 5, y: 13 });
+      expect(aims([4, 13, 'shelled'], [5, 13, 'shard'])).toEqual({ x: 4, y: 13 });
+    });
+
+    it('goes for more monsters before a shell, and without one for the place nearest the middle', () => {
+      const crowd = aims([4, 12, 'shard'], [5, 12, 'shard'], [8, 16, 'shelled']);
+      expect(crowd.y).toBeLessThanOrEqual(13);
+      expect(aims([4, 12, 'shard'], [5, 12, 'shard'], [8, 16, 'shard'])).toEqual(crowd);
+      const lone = aims([4, 12, 'shard'], [8, 15, 'shard']);
+      expect([lone.x, lone.y]).toEqual([4, 11]);
+    });
   });
 
   it('a basic turret fires only at what it sees itself; the mortar at what anyone sees', () => {
@@ -697,7 +741,7 @@ describe('work between raids', () => {
     it('brings back every kind of plan, turned as it was, and leaves out what has no room any more', () => {
       const t = bench();
       supplies(t);
-      const [stove, freezer] = [putObject(t, 'stove', 1, 1, true), putObject(t, 'freezerRack', 1, 6)];
+      const [stove, freezer] = [putObject(t, 'stove', 1, 1), putObject(t, 'freezerRack', 1, 6)];
       const [wall, bed] = [t.at(2, 6), t.at(5, 6)];
       t.step(
         { type: 'demolish.order', tile: t.b.objects.find((o) => o.id === stove)!.tile },
@@ -829,7 +873,7 @@ describe('work between raids', () => {
 
   it('a turned thing is taken down on the tiles it stands on, and called off from each of them', () => {
     const t = bench();
-    const id = putObject(t, 'stove', 1, 1, true);
+    const id = putObject(t, 'stove', 1, 5, true);
     const stove = t.b.objects.find((o) => o.id === id)!;
     const g = readBattle(t.sim, t.world)!;
     const tiles = footprint(objectDef(g.cfg, stove), stove.tile, stove.turned, t.world.state.map.width);
@@ -924,7 +968,7 @@ describe('otters', () => {
     expect(t.reason(send)).toBeNull();
   });
 
-  it('one that is down stays down until the raid ends, then comes back with part of its health', () => {
+  it('one that is down stays down after the raid too, until it has healed, and nobody is well by magic', () => {
     const t = bench();
     disarm(t);
     stageRaid(t, [[4, 40]], 1e6);
@@ -936,12 +980,11 @@ describe('otters', () => {
     expect(o.down).toBe(true);
     t.b.monsters.length = 0;
     t.step();
-    expect(t.b.otters[1]!.hp).toBe(B.otter.hp);
-    // Nobody is put to bed by magic any more: it mends where it lies until it is carried, and quicker in a bed.
+    expect(t.b.otters[1]!.hp).toBe(5);
     expect(o.down).toBe(true);
-    expect(o.mending).toBeGreaterThan(0);
-    t.until(() => !o.down, t.seconds(B.day.care.floorSeconds));
-    expect(o.hp).toBe(B.otter.hp * B.otter.recoveredShare);
+    const { healPerHour } = B.objects.bed!;
+    t.until(() => !o.down, ((B.wounds.upFrom / healPerHour) * B.time.hourSeconds + 40) * t.config.tickRate);
+    expect(o.hp).toBeGreaterThanOrEqual(B.wounds.upFrom);
   });
 });
 

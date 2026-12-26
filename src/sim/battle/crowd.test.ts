@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core';
+import { readBattle } from './battle';
+import { costAt } from './field';
 import { bench, NO_RACKS, stageRaid, type Bench, BARE, HOUSE } from './testHelpers';
 import { HOLE_SECONDS } from './invariants';
 import type { Monster, StrikePlace } from './types';
@@ -129,7 +131,7 @@ describe('a crowd closes up', () => {
       t.run(t.seconds(60));
       expect(t.b.records.at(-1)!.count).toBe(30);
     }
-  }, 60_000);
+  });
 
   it('the first strike from such a place comes after the walk and the wind-up', () => {
     const { t, place } = crowded();
@@ -176,5 +178,32 @@ describe('a crowd closes up', () => {
     // The bench looks at every invariant after every step.
     t.run(t.seconds(1));
     expect(up.role).toBe('strike');
+  });
+
+  it('in a corner of two walls, whoever has stepped up takes the place at both: a game that was just loaded goes on the same', () => {
+    const t = bench(5, { ...NO_RACKS, ...BARE });
+    for (const key of Object.keys(t.world.state.map.mount)) delete t.world.state.map.mount[key];
+    const { map } = t.world.state;
+    const { size } = t.b.deck;
+    // An open module at the east side, with a wall on it that makes a corner with the hull.
+    t.b.joined.push({ x: t.b.deck.x + size, y: t.b.deck.y, closed: false });
+    const [corner, hull, wall] = [t.at(size, 4), t.at(size - 1, 4), t.at(size, 5)];
+    map.base[String(wall)] = structuredClone(map.base[String(hull)]!);
+    map.rev++;
+    const [up] = stageRaid(t, [[size, 3], [size + 4, 3], [size + 5, 3]], 1e6) as [Monster, Monster, Monster];
+    const id = `${corner}:${hull}`;
+    t.b.places.push({ id, tile: corner, wall: hull, striker: up.id, pushers: [], due: t.world.clock.tick + t.seconds(30) });
+    for (const m of t.b.monsters) m.wake = 0;
+    Object.assign(up, { role: 'stepUp', place: id });
+    t.sim.dropDerived(t.world);
+    t.until(() => up.role === 'strike', t.seconds(5));
+    const twin = loadWorld(saveWorld(t.world), t.config.version);
+    for (let i = 0; i < t.seconds(3); i++) {
+      t.sim.step(t.world, []);
+      t.sim.step(twin, []);
+      expect(hashWorld(twin), `${i} ticks later`).toBe(hashWorld(t.world));
+      const { d } = readBattle(t.sim, t.world)!;
+      if (!d.outStale && t.b.monsters.some((m) => m.role === 'walk')) expect(costAt(d.outField, corner)).not.toBe(0);
+    }
   });
 });

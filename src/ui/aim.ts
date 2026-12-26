@@ -1,24 +1,35 @@
 /**
- * Aiming the shockwave launcher (docs/design/raids-screen.md, 3.4): which wall the mouse means, and whom the shock would
- * catch. The clock stands while the player aims; main.ts gives speed and pause back afterwards.
+ * What is aimed by hand, all in one shape: who aims, what the mouse means, what is drawn on the ground, and which order goes out.
+ *
+ * - The shockwave launcher of an otter (docs/design/raids-screen.md, 3.4): a tool in hand. The clock stands while the player
+ *   aims; main.ts gives speed and pause back afterwards. A left click fires.
+ * - Turrets whose config allows it (src/sim/battle/byHand.ts) [director 2026-12-25]: picked by a left click, sent by a right one.
+ *   The clock goes on.
  */
 import type { Board } from '../sim/battle/battle';
+import { aimedAt, aimProblem, handWeapon, NOBODY, sentTo } from '../sim/battle/byHand';
+import { blastTiles, coneTiles } from '../sim/battle/guns';
 import { shockCatch, shockTiles, stepWalls } from '../sim/battle/shock';
+import type { GameCommand } from '../sim/types';
 
 export interface Aim {
-  otter: number;
-  /** The outer walls it can fire over from its step. */
+  /** Who aims: an otter, and which way it holds its launcher, or turrets by tile. */
+  by: { otter: number; angle: number } | { turrets: readonly number[] };
+  /** What it can be pointed at besides monsters: the outer walls that an otter can fire over, and the one the mouse means, or -1. */
   walls: readonly number[];
-  /** The one the mouse means, or -1; the ground the shock would sweep, and the ids of the monsters on it. */
   wall: number;
+  /** The ground it would sweep or burn, and the ids of the monsters that would be caught. */
   tiles: readonly number[];
   caught: readonly number[];
-  /** Which way it is held. */
-  angle: number;
+  /** Monsters with a ring: those the turrets are sent to, and the one that the mouse means. */
+  rings: readonly { monster: number; sent: boolean }[];
+  /** What a click here orders; else why it orders nothing, or null when the mouse means nothing. */
+  order: GameCommand | null;
+  why: string | null;
 }
 
 /** The mouse means a wall when it is on it, or on the ground before it that its shock sweeps. */
-export function aimOf(board: Board, otter: number, hover: number): Aim | null {
+export function launcherAim(board: Board, otter: number, hover: number): Aim | null {
   const o = board.b.otters.find((x) => x.id === otter);
   if (!o) return null;
   const { width } = board.d;
@@ -29,11 +40,63 @@ export function aimOf(board: Board, otter: number, hover: number): Aim | null {
   const wall = walls.length === 0 || hover < 0 ? -1 : (walls.filter((w) => w === hover || shockTiles(board, from, w).includes(hover)).sort((p, q) => far(p) - far(q) || p - q)[0] ?? -1);
   const to = wall >= 0 ? wall : (walls[0] ?? from);
   return {
-    otter,
+    by: { otter, angle: Math.atan2(Math.floor(to / width) - o.y, (to % width) - o.x) },
     walls,
     wall,
     tiles: wall < 0 ? [] : shockTiles(board, from, wall),
     caught: wall < 0 ? [] : shockCatch(board, from, wall).map((m) => m.id),
-    angle: Math.atan2(Math.floor(to / width) - o.y, (to % width) - o.x),
+    rings: [],
+    order: wall < 0 ? null : { type: 'otter.shock', otter, wall },
+    why: wall < 0 ? 'noWall' : null,
   };
+}
+
+/** Turrets that are picked, with the mouse over a monster (its id) or over none (-1). On the monster they are sent to already the click takes the order back. */
+export function turretAim(board: Board, turrets: readonly number[], monster: number): Aim | null {
+  if (turrets.length === 0) return null;
+  const over = monster === NOBODY ? undefined : board.d.byId.get(monster);
+  const able = over ? turrets.filter((t) => aimProblem(board, t, monster) === null) : [];
+  const back = able.length > 0 && able.every((t) => sentTo(board, t)?.id === monster);
+  const sent = new Set(turrets.flatMap((t) => sentTo(board, t)?.id ?? []));
+  const swept = turrets.flatMap((t) => {
+    const weapon = handWeapon(board, t);
+    const target = over && able.includes(t) ? over : aimedAt(board, t);
+    if (!weapon || !target) return [];
+    return weapon.fire === 'flame' ? coneTiles(board, weapon, t, target) : weapon.fire === 'arc' ? blastTiles(board, weapon, target) : [];
+  });
+  return {
+    by: { turrets },
+    walls: [],
+    wall: -1,
+    tiles: [...new Set(swept)],
+    caught: [],
+    rings: [...[...sent].map((id) => ({ monster: id, sent: true })), ...(able.length > 0 && !sent.has(monster) ? [{ monster, sent: false }] : [])],
+    order: able.length > 0 ? { type: 'turret.aim', tiles: [...able], monster: back ? NOBODY : monster } : null,
+    why: over && able.length === 0 ? aimProblem(board, turrets[0] as number, monster) : null,
+  };
+}
+
+/** The order that leaves these turrets to themselves again, or null when none of them has one. */
+export function letThemAim(board: Board, turrets: readonly number[]): GameCommand | null {
+  const tiles = turrets.filter((t) => sentTo(board, t));
+  return tiles.length > 0 ? { type: 'turret.aim', tiles, monster: NOBODY } : null;
+}
+
+/**
+ * How far from the middle of a monster the mouse still means it, in tiles. They are small and they run, and a click beside one
+ * would take the order back; but the tile next to one, where an otter may be sent, is not the monster.
+ */
+const NEAR = 0.95;
+
+/** The monster nearest to a place in the picture, or -1. */
+export function monsterAt(monsters: ReadonlyMap<number, { x: number; y: number }>, x: number, y: number): number {
+  let best = NOBODY;
+  let bestFar = NEAR;
+  for (const [id, m] of monsters) {
+    const far = Math.hypot(m.x - x, m.y - y);
+    if (far >= bestFar) continue;
+    best = id;
+    bestFar = far;
+  }
+  return best;
 }

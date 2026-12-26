@@ -6,7 +6,7 @@ import type { CommandResult } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import { ticks, type Battle, type Board } from './battle';
 import { hourTicks } from './calendar';
-import { fromHeart, homePower } from './devices';
+import { fromHeart, litCrops } from './devices';
 import { onHand } from './food';
 import { change, putDown, room, spread } from './goods';
 import { leaveWork } from './jobs';
@@ -20,8 +20,12 @@ export function newCrop(def: string): Crop {
   return { def, sown: false, grown: 0, work: 0, peak: 0, on: true };
 }
 
-/** How much of a raw crop is wanted: the player's number, or so many for each otter. */
+/** What `cropLimits` and the command for it say instead of a number: go by the number of otters, or harvest without end. */
+export const CROP_LIMIT = { crew: -1, endless: -2 } as const;
+
+/** How much of a raw crop is wanted: the player's number, so many for each otter, or no end of it. */
 export function cropGoal(g: Board, def: string): number {
+  if (g.b.cropLimits[def] === CROP_LIMIT.endless) return Infinity;
   return g.b.cropLimits[def] ?? (g.cfg.day.crops[def]?.perOtter ?? 0) * g.b.otters.length;
 }
 
@@ -93,7 +97,7 @@ export function lightCrops(g: Battle): void {
     if (!crop?.sown || !def || def.draw === 0) continue;
     const tile = Number(key);
     const ripe = isRipe(g, tile);
-    lit ??= homePower(g).lit;
+    lit ??= litCrops(g);
     const next = crop.grown + (lit.has(tile) ? 1 : -def.wither) / hour;
     crop.grown = next < EDGE ? 0 : next > def.hours - EDGE ? def.hours : next;
     crop.peak = Math.max(crop.peak, crop.grown);

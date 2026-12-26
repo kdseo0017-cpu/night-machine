@@ -15,9 +15,9 @@ describe('the steps of the wall', () => {
       ['concreteWall', { stone: 35, steel: 40 }, 2000, 'concrete'],
     ]);
     expect(steps.map((s) => [s.door, ...of(s.door)])).toEqual([
-      ['door', { stone: 15, steel: 5 }, 425, ''],
-      ['boundDoor', { stone: 15, steel: 10 }, 680, ''],
-      ['concreteDoor', { stone: 35, steel: 45 }, 1700, 'concrete'],
+      ['door', { stone: 15, steel: 5 }, 500, ''],
+      ['boundDoor', { stone: 15, steel: 10 }, 800, ''],
+      ['concreteDoor', { stone: 35, steel: 45 }, 2000, 'concrete'],
     ]);
     // On trial.
     expect([B.walls.buildSeconds, ...steps.map((s) => s.raiseSeconds)]).toEqual([10, 0, 6, 30]);

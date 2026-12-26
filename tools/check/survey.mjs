@@ -3,7 +3,7 @@
  * the page itself what lies where: it knows no panel by name, so it holds for any arrangement of them.
  *
  * - a control (a button, a field, whatever a click is meant for) that is outside the window, cut off where nothing says
- *   that one can scroll, under something else, or in small windows below 26 pixels
+ *   that one can scroll, under something else, or in small windows below 26 pixels wide or 28 high
  * - words that run out of their button, are cut off, lie under something else or in small windows are below 12 pixels
  * - two boxes over each other, or a box beyond the edge
  *
@@ -95,7 +95,7 @@ export function survey({ covers, lively, roomy }) {
       const at = document.elementFromPoint(x, y);
       return at !== null && (at === e || e.contains(at));
     };
-    const [wide, high] = [q.width >= 26 || (takes(mid[0] - 13, mid[1]) && takes(mid[0] + 13, mid[1])), q.height >= 26 || (takes(mid[0], mid[1] - 13) && takes(mid[0], mid[1] + 13))];
+    const [wide, high] = [q.width >= 26 || (takes(mid[0] - 13, mid[1]) && takes(mid[0] + 13, mid[1])), q.height >= 27.9 || (takes(mid[0], mid[1] - 13.9) && takes(mid[0], mid[1] + 13.9))];
     if (!wide || !high) bad.add(`${name(e)} is small to the mouse (${Math.round(q.width)} x ${Math.round(q.height)})`);
   };
   for (const e of controls) {

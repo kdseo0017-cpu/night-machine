@@ -22,7 +22,7 @@ export interface Grows {
   room: boolean;
 }
 
-type Entry = readonly [def: string, x: number, y: number, turned?: boolean];
+type Entry = readonly [def: string, x: number, y: number, turned?: boolean, flipped?: boolean];
 
 /** The door and the walls that make the south-east corner of the first module a room (deck coordinates); the door first. */
 export const ROOM: readonly (readonly ['door' | 'wall', number, number])[] = [
@@ -40,15 +40,21 @@ const SHIFTS = [0, 1, -1, 2, -2, 3, -3] as const;
 
 /** What has to stand elsewhere so that the corner is free, and the bench in it. */
 const MOVED: Record<string, Entry> = {
-  'workbench,5,7': ['workbench', 6, 2, true],
-  'bed,6,2': ['bed', 4, 6],
-  'bed,7,4': ['bed', 1, 4, true],
-  'materialRack,6,5': ['materialRack', 5, 2],
-  'materialRack,7,6': ['materialRack', 7, 4],
+  'workbench,5,7': ['workbench', 6, 2, true, true],
+  'bed,7,2': ['bed', 7, 3],
+  'bed,6,2': ['bed', 2, 3],
+  'bed,7,4': ['bed', 1, 5],
+  'mushroom,2,3': ['mushroom', 1, 4],
+  'mushroom,2,4': ['mushroom', 2, 5],
+  'mushroom,1,6': ['mushroom', 2, 6],
+  // What the free tiles before the machines leave no room for stands on the part behind the core.
+  'materialRack,7,6': ['materialRack', -2, 4],
+  'materialRack,6,5': ['materialRack', -2, 3],
+  'freezerRack,6,6': ['freezerRack', -2, 5],
 };
 
 export function growOpening(list: readonly Entry[]): Entry[] {
-  return [...list.map((e): Entry => MOVED[`${e[0]},${e[1]},${e[2]}`] ?? e), ['researchBench', 6, 6, true]];
+  return [...list.map((e): Entry => MOVED[`${e[0]},${e[1]},${e[2]}`] ?? e), ['researchBench', 6, 6, true, true]];
 }
 
 /** Map tiles that nothing else is to be put on. */

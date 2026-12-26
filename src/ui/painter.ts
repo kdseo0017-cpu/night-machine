@@ -21,8 +21,8 @@ export interface Cues {
   shot(from: Spot, to: Spot, byHand: boolean, hit: boolean, glances: number): void;
   /** A shockwave leaves the muzzle in front of `from` as a cone: tiles it reaches from there, and how wide it is at its end. */
   waved?(from: Spot, angle: number, reach: number, wide: number): void;
-  /** The projector on this tile sends its jet of fire this way; said again and again for as long as it burns. */
-  flamed?(tile: number, from: Spot, angle: number, range: number): void;
+  /** The projector on this tile sends its jet of fire this way, for so many seconds more; said again and again for as long as it burns. */
+  flamed?(tile: number, from: Spot, angle: number, range: number, holds: number): void;
   shellFired(from: Spot, to: Spot): void;
   shellLanded(at: Spot): void;
   /**
@@ -60,6 +60,8 @@ export interface Seen {
   y: number;
   /** Ids of the otters seen there, the topmost first. */
   otters: readonly number[];
+  /** Id of the monster seen there or right beside it, or -1. */
+  monster: number;
 }
 
 export interface PainterOptions {
@@ -82,6 +84,8 @@ export interface PainterCounts {
   bakedMB: number;
   /** The graphics card's own time per picture since `time(true)`, or null where the browser does not tell. */
   cardMs: number | null;
+  /** The same as a sum, and the pictures it was asked about. */
+  cardSum: { ms: number; pictures: number };
 }
 
 /** A thing to be drawn on a button, and its size in tiles. */
@@ -115,8 +119,8 @@ export interface Painter {
   counts(): PainterCounts;
   /** Small square pictures of things for the buttons, `size` pixels wide, of those it can draw as they look in the game. */
   portraits(things: readonly Portrayed[], size: number): Promise<Map<string, ImageData>>;
-  /** Starts or ends asking the graphics card for its time. */
-  time(on: boolean): void;
+  /** Starts or ends asking the graphics card for its time, for one picture in `every`. */
+  time(on: boolean, every?: number): void;
   /** Leaves the page and gives back what it took. */
   dispose(): void;
 }

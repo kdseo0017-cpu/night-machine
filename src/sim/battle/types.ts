@@ -7,8 +7,9 @@
  * Everything here is plain JSON data. Lists keep their order; nothing iterates over an object whose key order
  * could differ after a save (objects keyed by tile index always iterate in ascending order).
  */
-import type { Activity, Column, Diet, Goods, Mark, Shift, Skill } from '../../config';
+import type { Activity, Column, Diet, Goods, JobId, MakeWay, Mark, Shift, Skill } from '../../config';
 import type { TileIndex } from '../map/types';
+import type { Coat } from './crew';
 
 export type { Goods };
 
@@ -48,14 +49,16 @@ export interface Meal {
   fresh: number;
 }
 
-/** Help for an otter that is down: a bed, or food (the food itself is `Otter.meal`). */
+/** Help for another otter: its bleeding is stopped, or, when it is down, a bed or food (the food itself is `Otter.meal`). */
 export interface Care {
-  kind: 'carry' | 'feed';
+  kind: 'stop' | 'carry' | 'feed';
   patient: number;
   /** The patient is in its arms. */
   holding: boolean;
   /** Told by the player: past locked doors and monsters. */
   ordered: boolean;
+  /** stop: ticks of work left, 0 = not begun. */
+  left: number;
 }
 
 export interface Memory {
@@ -81,12 +84,19 @@ export interface Crop {
   on: boolean;
 }
 
-/** How much of a product the base keeps in stock. */
+/** How a product is ordered for the base, beside what plans wait for. Each way keeps its number while another one is set. */
 export interface Target {
+  way: MakeWay;
+  /** The target of a stock. */
   amount: number;
-  noLimit: boolean;
-  /** The target was reached, and the stock has not yet fallen below the share at which work starts again. */
+  /** Pieces still to make of an order for so many: one less with each that is finished and that no plan waits for. */
+  count: number;
+  /** Its place in the line of orders: the one given first has the lowest. 0 = as the run began. */
+  turn: number;
+  /** The target of the stock was reached, and it has not yet fallen below the share at which work starts again. */
   resting: boolean;
+  /** Laid aside by the player: nothing is made for the stock, and the number is kept. Not there = it runs. */
+  paused?: true;
 }
 
 /** A module joined to the first one. */
@@ -118,8 +128,10 @@ export interface DeckObject {
   def: string;
   /** Top-left tile of its footprint. */
   tile: TileIndex;
-  /** Turned by 90 degrees (width and height swapped). */
+  /** Turned clockwise by 90 degrees (width and height swapped). */
   turned: boolean;
+  /** And by another 180: a machine with a front has four directions (`frontOf`). Always false for everything else. */
+  flipped: boolean;
   /** Racks: the items it takes. */
   accepts: string[];
   /** Devices: what it makes now ('' for everything else). */
@@ -171,12 +183,12 @@ export interface Monster extends Stride {
   wake: number;
   /** Id of its strike place (`StrikePlace.id`), or '' when it has none. */
   place: string;
+  /** The place it has drawn and is on its way to, '' = it has not drawn yet, '-' = done with it (gate.ts). */
+  aim: string;
   /** Its position in the crowd behind the striker, or -1. */
   slot: number;
   /** toCrowd: the tile it is heading for, or -1. */
   crowdTile: TileIndex;
-  /** walk, outside: the tile of the place it has chosen, because it breaks sooner than the nearest one, or -1. */
-  aim: TileIndex;
   /** otter: tick of its next strike. */
   due: number;
   /** Went in through a hole: it goes for the otters. */
@@ -223,15 +235,20 @@ export interface Otter extends Stride {
   id: number;
   /** String key. */
   name: string;
+  /** Health, from `wounds.least` to `otter.hp`. */
   hp: number;
+  /** Health it loses a second, 0 = it does not bleed. */
+  bleeding: number;
+  /** Its major injury (`wounds.injuries`), '' = none. */
+  injury: string;
+  /** Ticks left of stopping its own bleeding, 0 = it is not at it. */
+  stopping: number;
   /** Lying helpless. Otters never die (director 2026-12-22). */
   down: boolean;
   outfit: 'work' | 'gear';
   /** Ticks left of the change of clothes in progress, 0 = none. */
   swapping: number;
-  /** Beaten down in a raid that is over: ticks until it has part of its health back. */
-  mending: number;
-  /** Medicine of whoever put it to bed, itself if it walked there. */
+  /** Medicine of whoever stopped its bleeding last, 0 again with the next wound. */
   nursed: number;
   /** Tile the player sent it to, or -1. */
   order: TileIndex;
@@ -298,6 +315,13 @@ export interface Otter extends Stride {
   // Skills and food
   /** Level of each skill, and experience since it was reached: points times the ticks of a game hour. */
   skills: Record<Skill, { level: number; xp: number }>;
+  /** Its talent in each skill it has one for. The fixed otters have none, nor trade and age. */
+  talents?: Partial<Record<Skill, string>>;
+  /** What it has learnt to be (`job` is what it does now). */
+  trade?: JobId;
+  age?: number;
+  /** What it looks like; absent = as the otter of its place has always looked. */
+  coat?: Coat;
   /** Shots of its gun that missed since the last hit. */
   misses: number;
 }
@@ -317,6 +341,7 @@ export interface Job {
   /** build: the record to build. */
   def: string;
   turned: boolean;
+  flipped: boolean;
   /** move: the tile of the mount to bring here, or the id of the object; -1 otherwise. */
   from: number;
   /** Goods it needs, and those already brought. The work starts when all are there. */
@@ -347,6 +372,14 @@ export interface TurretAim {
   onSince: number;
 }
 
+/** A flame turret that has burned a moment ago. */
+export interface Fire {
+  /** Ticks it has burned in this go. */
+  burnt: number;
+  /** Tick of its last burst. */
+  last: number;
+}
+
 export interface Shell {
   /** Mount id that fired it. */
   weapon: string;
@@ -361,6 +394,10 @@ export interface RaidRecord {
   /** Day of the calendar on which it came. */
   day: number;
   count: number;
+  /** The same in ordinary monsters: others take the room of several. */
+  size: number;
+  /** The fight at a bunker (`Rescue`) and no ordinary raid: it counts for nothing that goes by the raids before. */
+  rescue: boolean;
   /** Kills by weapon id. */
   kills: Record<string, number>;
   wallsWrecked: number;
@@ -384,6 +421,37 @@ export interface RaidState {
   oldHoles: TileIndex[];
   /** Tick on which a monster last walked, struck, pushed or lost health. */
   lively: number;
+  /** As in its record. */
+  rescue: boolean;
+}
+
+/** A place on the ground, by ground and not by map tile (`groundKey`). */
+export interface Ground {
+  x: number;
+  y: number;
+}
+
+/** An otter in an old bunker calls for help (src/config/rescue.ts). */
+export interface Rescue {
+  /** Calendar tick from which the next call may come; -1 = none is to come. */
+  next: number;
+  /** The bunker it calls from, by its top-left tile. */
+  signal: (Ground & {
+    /** It calls; the fight is on; the fight is over, and the otter comes out as soon as the machine stands. */
+    phase: 'calls' | 'fight' | 'open';
+    /** Calendar tick at which the call goes out. */
+    until: number;
+    /** Calendar tick from which the monsters turn to the machine: not right after an ordinary raid. */
+    calm: number;
+    /** The monsters around it, as long as it calls. Once they turn to the machine they are a raid (`BattleState.raid`). */
+    guards: (Ground & { def: string })[];
+  }) | null;
+  /** Bunkers that stand open and empty, by their top-left tiles, until the machine drives over them. */
+  empty: Ground[];
+  /** The otter that has come out and is not inside yet, or -1. */
+  comes: number;
+  /** Who has come aboard, and at which calendar tick. */
+  joined: { otter: number; tick: number } | null;
 }
 
 /** The machine's drive. It stands on fixed map tiles; the ground passes under it, the other way than it drives. */
@@ -433,9 +501,9 @@ export interface BattleState {
   fresh: Record<string, Record<string, number>>;
   /** Racks for crops, by tile. */
   crops: Record<string, Crop>;
-  /** Pieces of each raw crop that the player wants aboard; a crop that is not in here goes by the number of otters. */
+  /** Pieces of each raw crop that the player wants aboard, -2 = without end; a crop that is not in here goes by the number of otters. */
   cropLimits: Record<string, number>;
-  /** Stock targets by product. */
+  /** How each product is ordered. */
   targets: Record<string, Target>;
   /** Last trip from rack to rack: of any kind, and by item. */
   shifted: { any: number; items: Record<string, number> };
@@ -493,6 +561,7 @@ export interface BattleState {
   nextRaid: number;
   /** The sides raids are still to come from in this round of four (raid.ts, sideOf), the next one first; empty = the next raid draws a new order. Never shown. */
   sides: number[];
+  rescue: Rescue;
   leverDown: boolean;
   /** Set from the alarm until the last monster is dead. */
   raid: RaidState | null;
@@ -515,6 +584,10 @@ export interface BattleState {
   shells: Shell[];
   /** The turrets that have a target, by tile. Empty with the lever up and between raids. */
   aiming: Record<string, TurretAim>;
+  /** The flame turrets that have burned within their rest time, by tile. Left out when there is none. */
+  fires?: Record<string, Fire>;
+  /** Turrets that the player has sent to a monster, by tile: its id. Only with the lever down in a raid. Left out when there is none. */
+  byHand?: Record<string, number>;
   /** Ticks until an open door closes, by tile. */
   doors: Record<string, number>;
   /** Next id for monsters, objects and jobs. */

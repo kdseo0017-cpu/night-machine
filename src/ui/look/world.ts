@@ -7,6 +7,7 @@ import { runsUp } from '../doorway';
 import { calendarTick, dutyOf } from '../../sim/battle/calendar';
 import { deviceStatus, homePower, pieceTicks, readFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
+import { bunkersOf } from '../../sim/battle/bunker';
 import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
 import { isThere } from '../../sim/battle/pastime';
 import { jobTiles, swapSpots } from '../../sim/battle/placement';
@@ -14,6 +15,7 @@ import { hungOn } from '../../sim/battle/rig';
 import { fieldShare, tileOfGround } from '../../sim/battle/terrain';
 import type { DeckObject, Job, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
+import { FUR_COLORS } from '../coats';
 import { OTTER_SCARVES } from '../looks';
 import type { Lids } from '../racks';
 import type { Session } from '../session';
@@ -22,7 +24,8 @@ import { bedUnder } from '../panels';
 import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
-import { CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
+import { BUNKER, CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
+import { facing } from './facing';
 import { heartOf, HEARTS, ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
 import { goods, LIE, monster, otter, stack as stacked, walkway, type Rig, type Words } from './models';
@@ -42,6 +45,8 @@ const underTheSky = ({ d }: Board, x: number, y: number): boolean => {
 };
 
 const SCARVES = OTTER_SCARVES.map((c) => new THREE.Color(c).toArray());
+/** The colours of the furs for the models. */
+const FURS = Object.fromEntries(Object.entries(FUR_COLORS).map(([id, c]) => [id, new THREE.Color(c).toArray()]));
 const ONE: KitOptions = { w: 1, h: 1, stage: 0, variant: 0 };
 /** An otter takes this long to go over from one motion into the next. */
 const CHANGE = 0.22;
@@ -115,7 +120,7 @@ export class World {
 
   constructor(private readonly scene: THREE.Scene) {
     this.stamper = new Stamper(scene);
-    this.stamper.prepare([CREW, PEBBLE, ...Object.values(KIT), ...HEARTS.flatMap((x) => (x.parts ? [x.kit, x.parts] : [x.kit])), ...ITEMS]);
+    this.stamper.prepare([CREW, PEBBLE, BUNKER, ...Object.values(KIT), ...HEARTS.flatMap((x) => (x.parts ? [x.kit, x.parts] : [x.kit])), ...ITEMS]);
     this.walls = new Walls(scene);
     this.outside = new Outside(scene, this.stamper, this.airs);
   }
@@ -153,8 +158,7 @@ export class World {
   /** The same, without a jump at the edges. */
   private softFloor(board: Board, x: number, y: number, sunk: number, climbs = false): number {
     const r = 0.24;
-    const at = (dx: number, dy: number): number => this.floorAt(board, x + dx, y + dy, sunk, climbs);
-    return (at(-r, -r) + at(r, -r) + at(-r, r) + at(r, r)) / 4;
+    return (this.floorAt(board, x - r, y - r, sunk, climbs) + this.floorAt(board, x + r, y - r, sunk, climbs) + this.floorAt(board, x - r, y + r, sunk, climbs) + this.floorAt(board, x + r, y + r, sunk, climbs)) / 4;
   }
 
   draw(session: Session, board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number, light: WorldLight): void {
@@ -168,6 +172,8 @@ export class World {
     this.furniture(board, show, light);
     this.crops(board, show.now);
     this.ground(board, show, view, sunk);
+    this.eyes = light.eyes;
+    this.bunkers(board, show, view, sunk);
     this.heaps(board, show);
     this.rigs(board, show);
     this.crew(session, board, show, sunk);
@@ -302,10 +308,11 @@ export class World {
       // One pebble is with whoever throws.
       if (def.players > 0) state.taken = this.games.has(o.tile) ? 1 : 0;
       state.used = def.bed && b.otters.some((q) => bedUnder(board, q)?.id === o.id);
-      // A turned thing has its front to the right, and what lies in it turns with it.
-      const yaw = (o.turned ? -Math.PI / 2 : 0) + (kit.wide && def.w < def.h ? Math.PI / 2 : 0);
-      const across = (px: number, pz: number): number => x + (o.turned ? pz : px);
-      const down = (px: number, pz: number): number => y + (o.turned ? -px : pz);
+      // What lies in it turns with it.
+      const yaw = facing(def, o, kit, d.width);
+      const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+      const across = (px: number, pz: number): number => x + px * cos - pz * sin;
+      const down = (px: number, pz: number): number => y + px * sin + pz * cos;
       stamper.put(kit, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);
       const parts = def.fuelStore && fitted >= 0 ? HEARTS[tier]?.parts : undefined;
       if (parts) stamper.put(parts, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);
@@ -446,6 +453,8 @@ export class World {
     this.stamper.put(goodsOf(item), ONE, x, y, z, -yaw, rest(this.piece), now, undefined, size);
   }
   private readonly piece = restState();
+  /** How much the eyes of monsters glow in this picture. */
+  private eyes = 1;
 
   /** What lies outside: rocks, veins and fields of shale. */
   private ground(board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number): void {
@@ -459,22 +468,51 @@ export class World {
     for (let y = Math.max(0, Math.floor(view.y0 - 1)); y < Math.min(d.height, view.y1 + 2); y++) {
       for (let x = Math.max(0, Math.floor(view.x0 - 2)); x < Math.min(width, view.x1 + 2); x++) {
         const tile = y * width + x;
+        // What lies there goes on under the machine; nobody sees it there.
+        if (d.deck[tile] === 1) continue;
         const land = d.land[tile] as number;
+        // Most of the ground is bare, and nothing is made for it.
+        if (land <= 0 && d.field[tile] !== 1 && d.lode[tile] !== 1) continue;
         // The same piece keeps its shape while it passes.
         const at = { x, y, column: x + b.travel.x, row: y + b.travel.y };
-        if (d.lode[tile] === 1 && d.deck[tile] !== 1) {
+        if (d.lode[tile] === 1) {
           // Where it is dug out a trench stays.
           const { def } = cfg.land.lodes;
           this.outside.ground({ ...at, def, left: leftIn(board, tile) / (cfg.terrain[def]?.amount || 1), joins: joinsOf((dx, dy) => d.lode[tile + dy * width + dx] === 1), marked: isMarked(board, tile) }, level, ahead);
-        } else if (land > 0 && d.deck[tile] !== 1) {
+        } else if (land > 0) {
           const def = kinds[land - 1] as string;
           const left = leftIn(board, tile) / (cfg.terrain[def]?.amount || 1);
           this.outside.ground({ ...at, def, left, joins: joinsOf((dx, dy) => d.land[tile + dy * width + dx] === land), marked: isMarked(board, tile) }, level, ahead);
         }
-        // What lies flush goes on under the machine; nobody sees it there.
-        if (d.deck[tile] === 1) continue;
         if (d.field[tile] === 1) this.outside.ground({ ...at, def: 'field', left: fieldLeft(x, y), joins: joinsOf((dx, dy) => d.field[tile + dy * width + dx] === 1), marked: false }, level, ahead);
       }
+    }
+  }
+
+  /** Old bunkers, and the monsters around the one that calls: those stand still until they turn to the machine. */
+  private bunkers(board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number): void {
+    const { b, cfg } = board;
+    const { stamper, state } = this;
+    const { w, h } = cfg.rescue.bunker;
+    const { signal } = b.rescue;
+    const level = GROUND_Y - sunk;
+    const seen = (x: number, y: number, room: number): boolean => x > view.x0 - room && x < view.x1 + room && y > view.y0 - room && y < view.y1 + room + 1;
+    for (const at of bunkersOf(b)) {
+      const [x, y] = [at.x - show.ground.x + w / 2, at.y - show.ground.y + h / 2];
+      if (!seen(x, y, w)) continue;
+      rest(state);
+      state.open = at === signal && signal.phase !== 'open' ? 0 : 1;
+      stamper.put(BUNKER, ONE, x, level, y, 0, state, show.now);
+    }
+    if (signal?.phase !== 'calls') return;
+    for (const [i, m] of signal.guards.entries()) {
+      const [x, y] = [m.x - show.ground.x + 0.5, m.y - show.ground.y + 0.5];
+      if (!seen(x, y, 1)) continue;
+      rest(state);
+      state.seed = i;
+      state.speed = cfg.monsters[m.def]?.speed ?? 0;
+      state.eyes = this.eyes;
+      stamper.put(kitOf(m.def), ONE, x, level, y, hash2(m.x, m.y, 91) * TAU, state, show.now);
     }
   }
 
@@ -601,11 +639,13 @@ export class World {
       rest(state);
       state.seed = i;
       state.geared = p.gear;
+      state.bandaged = o.bleeding === 0 && o.hp < cfg.wounds.injuryOver;
       state.launcher = show.launchers.has(o.id);
       state.walked = v.walked * STRIDE;
       state.fired = v.fired;
       state.struck = v.hurt > 0 ? (1 - v.hurt) / 4 : 1000;
       state.scarf = SCARVES[i % SCARVES.length] ?? null;
+      state.coat = o.coat ? { fur: FURS[o.coat.fur] ?? [1, 1, 1], patch: o.coat.patch, mark: o.coat.mark } : null;
       state.motion = this.motion(board, o, p, state.struck, v.aim !== null);
       if (state.motion === 'idle' && p.idle) state.motion = this.pastime(o, p.idle.act, b.raid === null && dutyOf(config, tick, o) === 'free', now);
       state.mood = o.hunger < cfg.day.hunger.low ? 'hungry' : p.face === 'tired' ? 'tired' : '';

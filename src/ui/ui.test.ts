@@ -1,10 +1,12 @@
 /** What can be checked of the screen without a browser: texts, records and light rays. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { battleConfig } from '../config';
 import { hashWorld, replay } from '../core';
 import { battleBot } from '../../tools/bots/battlebots';
+import { Gatherer } from './howItRan';
+import { QUALITIES } from './painter';
 import { setLang, t, TEXTS } from './i18n';
 import { itemLook, itemSign, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
@@ -17,7 +19,9 @@ import type { DeckObject, Otter } from '../sim/battle/types';
 import type { FuelPlan } from '../sim/battle/era';
 import { Controls } from './controls';
 import { signsOf } from './signs';
-import { adviceText, graceText, otterHtml, panelHtml } from './words';
+import { otterHtml } from './otterCard';
+import { panelHtml } from './thingCard';
+import { adviceText, graceText } from './timeWords';
 import { EARLIER, parseRecord, parseSlot, Session, type SlotFile } from './session';
 import './testHouse';
 
@@ -61,16 +65,17 @@ describe('texts', () => {
     const words = (file: string, after: string): string[] => {
       const text = readFileSync(file, 'utf8');
       const from = text.indexOf(after);
-      return [...text.slice(from + after.length, text.indexOf('\n', from)).matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1] as string);
+      return [...text.slice(from + after.length, text.indexOf('\n', from + after.length)).matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1] as string);
     };
     const statuses = words('src/sim/battle/devices.ts', 'export type DeviceStatus =');
     const waits = words('src/sim/battle/jobs.ts', 'export function jobWaits');
-    const phases = words('src/sim/battle/types.ts', '  phase:');
+    const phases = words('src/sim/battle/types.ts', 'export interface Travel {\n  phase:');
     const lacks = words('src/sim/battle/care.ts', 'export type CareLack =');
     const causes = words('src/sim/types.ts', "type: 'otter.down'; otter: number; cause:");
-    expect([lacks.length, causes.length]).toEqual([9, 3]);
-    for (const key of [...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
-    expect([statuses.length, waits.length, phases.length]).toEqual([15, 15, 4]);
+    expect([lacks.length, causes.length]).toEqual([11, 3]);
+    const wounds = Object.entries(battleConfig.battle.wounds.injuries).flatMap(([id, x]) => [`injury.${id}`, `injury.${id}.about`, ...(x.mood !== 0 ? [`mood.${id}`] : [])]);
+    for (const key of [...wounds, ...['stop', 'carry', 'feed'].flatMap((x) => [`patient.${x}`, `otter.care.${x}`]), ...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([16, 17, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 
@@ -120,7 +125,7 @@ describe('a session', () => {
     const skipped = new Session(record);
     for (let i = 0; i < 10; i++) skipped.skipToNextRaid();
     expect(hashWorld(skipped.world)).toBe(record.endHash);
-  }, 60_000);
+  });
 
   it('comes back from the save slot with the same hash, and goes on the same way', () => {
     const session = play(new Session(start), 90);
@@ -143,7 +148,10 @@ describe('a session', () => {
   });
 
   it('goes on with a save from an earlier page that differs in numbers alone; what comes of it is no record of this version', () => {
-    const [earlier] = [...EARLIER].find(([, id]) => id === 'lastDay')!;
+    // The list is empty as long as no page before had the same save version: here it knows one.
+    const earlier = 'earlier1';
+    (EARLIER as Map<string, string>).set(earlier, 'lastDay');
+    onTestFinished(() => void (EARLIER as Map<string, string>).delete(earlier));
     const session = play(new Session(start), 30);
     const own = session.sim.configHash;
     const from = (configHash: string, log = configHash): SlotFile => {
@@ -311,7 +319,21 @@ describe('a session', () => {
   });
 
   it('keeps nothing personal in a record', () => {
-    expect(Object.keys(new Session(start).record()).sort()).toEqual(['configHash', 'endHash', 'endTick', 'entries', 'format', 'seed', 'version']);
+    const session = new Session(start);
+    const own = ['configHash', 'endHash', 'endTick', 'entries', 'format', 'seed', 'version'];
+    expect(Object.keys(session.record()).sort()).toEqual(own);
+    // How it ran (./howItRan.ts): the name of the card, and besides it numbers and the names of our painters only.
+    const g = new Gatherer();
+    g.lowered(3, 1, 0.6);
+    g.picture(session.ran, { gap: 20, rules: 1, draw: 2, own: 4, tick: 1, ticks: 1, paused: false, speed: 1 }, () => ({ hour: 7, tickRate: 20, painter: 'look high', counts: { drawCalls: 1, triangles: 1, cardSum: { ms: 3, pictures: 1 } }, window: [800, 600, 1] }));
+    g.close();
+    const record = session.record('A card');
+    expect(Object.keys(record).sort()).toEqual([...own, 'ran'].sort());
+    expect(Object.keys(record.ran!).sort()).toEqual(['card', 'stretches']);
+    const words = (x: unknown): string[] => (typeof x === 'string' ? [x] : typeof x === 'object' && x !== null ? Object.values(x).flatMap(words) : []);
+    expect(record.ran!.stretches).toHaveLength(1);
+    for (const word of words(record.ran!.stretches)) expect(['plain', ...QUALITIES.map((q) => `look ${q}`)]).toContain(word);
+    expect(Object.keys(session.slot()).sort()).toEqual(['diary', 'format', 'log', 'number', 'world']);
   });
 });
 
@@ -354,7 +376,7 @@ describe('the mouse', () => {
       controls.follow(session.board());
     };
     const free = (): [number, number] => {
-      for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) if (board.d.objectOn[tile(x, y)] === -1 && !board.b.crops[String(tile(x, y))] && !board.b.otters.some((o) => Math.hypot(o.x - board.b.deck.x - x, o.y - board.b.deck.y - y) < 2)) return [x, y];
+      for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) if (board.d.objectOn[tile(x, y)] === -1 && buildProblem(board, 'wall', tile(x, y), false) === null && !board.b.crops[String(tile(x, y))] && !board.b.otters.some((o) => Math.hypot(o.x - board.b.deck.x - x, o.y - board.b.deck.y - y) < 2)) return [x, y];
       throw new Error('no free tile');
     };
     return { session, controls, refused, board, tile, click, free };

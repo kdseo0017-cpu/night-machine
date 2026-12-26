@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { START_CONFIGS } from '../../config';
-import { objectDef } from '../../sim/battle/derive';
+import { MARKINGS, PATCHES, START_CONFIGS } from '../../config';
+import { footprint, frontOf, objectDef } from '../../sim/battle/derive';
 import { swapSpots } from '../../sim/battle/placement';
 import { Camera } from '../camera';
 import { OTTER_SCARVES } from '../looks';
 import { Session } from '../session';
 import * as dims from './dims';
 import { GROUND_Y, TILT } from './dims';
+import { facing } from './facing';
 import { Flow, FLOW } from './flow';
 import { distance, pause } from './gaze';
 import { MAX_CONE, shared } from './gl/lit';
@@ -20,7 +21,7 @@ import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
 import { APART, gunKit, handdrill, HEARTS, type HeartLook } from './kit/things';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
-import { combatRack, modelDims, otter as otterModel, RigSet, type Rig, type Words } from './models';
+import { combatRack, modelDims, otter as otterModel, RigSet, type Model, type Rig, type Words } from './models';
 import { boxBefore } from './world';
 
 const cfg = START_CONFIGS.lastDay.battle;
@@ -223,6 +224,24 @@ describe('the kit', () => {
     for (const kit of HEARTS.flatMap((x) => [x.kit, ...(x.parts ? [x.parts] : [])])) expect(((kit.model.build() as Rig).geometry.index?.count ?? 0) / 3).toBeLessThanOrEqual(most.heart);
   });
 
+  it('the old bunker keeps to its place and its triangles, and its door opens', async () => {
+    const { bunker } = cfg.rescue;
+    // @ts-expect-error The models are plain JavaScript; only what the game takes from them has types.
+    const model = (await import('./models/kit/bunker.js')) as Model;
+    const rig = model.build() as Rig;
+    expect((rig.geometry.index?.count ?? 0) / 3).toBeLessThanOrEqual(6000);
+    rig.geometry.computeBoundingBox();
+    const { min, max } = rig.geometry.boundingBox as THREE.Box3;
+    // Its tiles, and earth that runs out over the bare ground around them.
+    expect(Math.max(-min.x, max.x)).toBeLessThan(bunker.w / 2 + bunker.margin);
+    expect(Math.max(-min.z, max.z)).toBeLessThan(bunker.h / 2 + bunker.margin);
+    const foot = (open: number): readonly number[] => {
+      model.pose(rig, { x: 0, y: 0, z: 0, open }, 0);
+      return rig.spot([0, 0, 0], 'door', 0, 0.1, bunker.h / 2);
+    };
+    expect(foot(1)[2]).toBeLessThan((foot(0)[2] as number) - 1);
+  });
+
   it.each(['x', 'y', 'z'])('a cylinder along %s is not inside out', async (axis) => {
     // @ts-expect-error The models are plain JavaScript; only what the game takes from them has types.
     const { Mesher, paint } = await import('./models/kit/geo.js');
@@ -282,8 +301,71 @@ describe('the kit', () => {
     });
   });
 
+  it('a drawn otter shows its patch and its one mark, none of the ten features, and is still one mesh', () => {
+    // The snout is the least there is and needs no part of its own.
+    expect(['snout', ...otterModel.PATCHES]).toEqual([...PATCHES]);
+    expect([...otterModel.MARKS]).toEqual([...MARKINGS]);
+    const rig = otterModel.build({}) as Rig;
+    expect(rig).toBeInstanceOf(THREE.InstancedMesh);
+    // A part that is hidden has shrunk to nothing.
+    const shown = (words: Words): string[] => {
+      otterModel.pose(rig, words, 0);
+      return rig.bones.flatMap(({ name }, i) => (/^[cf]:/.test(name) && Math.hypot(...rig.data.slice(i * 12, i * 12 + 3)) > 0.01 ? [name] : []));
+    };
+    for (const patch of PATCHES) {
+      for (const mark of MARKINGS) {
+        const words: Words = { x: 0, y: 0, z: 0 };
+        CREW.say({ ...restState(), coat: { fur: [1, 1, 1], patch, mark } }, words, { w: 1, h: 1, stage: 0, variant: 0 });
+        expect(shown(words).sort()).toEqual([...(patch === 'snout' ? [] : [`c:${patch}`]), `c:${mark}`].sort());
+      }
+    }
+    const plain: Words = { x: 0, y: 0, z: 0 };
+    CREW.say(restState(), plain, { w: 1, h: 1, stage: 0, variant: 0 });
+    expect(shown(plain).every((name) => name.startsWith('f:'))).toBe(true);
+  });
+
   it('the models are as high as the rest of the picture takes them for', () => {
     for (const k of ['WALL_H', 'GROUND_Y', 'STEP_H', 'DOOR_H', 'RUBBLE_H'] as const) expect(modelDims[k]).toBe(dims[k]);
+  });
+});
+
+describe('the front of a machine', () => {
+  it('its model looks at the tile where its otter stands, in all four directions, and lies on its own tiles', () => {
+    const width = 100;
+    const tile = 50 * width + 50;
+    const machines = Object.keys(cfg.objects).filter((id) => cfg.objects[id]!.front);
+    expect(machines.length).toBeGreaterThan(0);
+    for (const id of machines) for (const turned of [false, true]) for (const flipped of [false, true]) {
+      const def = cfg.objects[id]!;
+      const o = { tile, turned, flipped };
+      const front = frontOf(def, o, width)!;
+      const yaw = facing(def, o, kitOf(id), width);
+      const cos = Math.round(Math.cos(yaw));
+      const sin = Math.round(Math.sin(yaw));
+      // Its +z, on the map.
+      expect([id, turned, flipped, -sin + 0, cos + 0]).toEqual([id, turned, flipped, front.dx + 0, front.dy + 0]);
+      // The models of tables are 2 wide and 1 deep, the cabinets 1 wide and 2 deep.
+      const [w, h] = kitOf(id).wide ? [2, 1] : [def.w, def.h];
+      const own = footprint(def, tile, turned, width).map((t) => t % width);
+      expect([id, turned, flipped, sin === 0 ? w : h]).toEqual([id, turned, flipped, Math.max(...own) - Math.min(...own) + 1]);
+    }
+  });
+
+  it('an otter at work looks straight at the machine', () => {
+    for (const [turned, flipped] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+      const session = new Session({ seed: 3, start: 'lastDay' });
+      const board = session.board();
+      const { b, d } = board;
+      const o = b.objects.find((x) => x.def === 'smelter')!;
+      Object.assign(o, { turned, flipped });
+      const front = frontOf(cfg.objects.smelter!, o, d.width)!;
+      const worker = b.otters[0]!;
+      Object.assign(worker, { device: o.id, cost: 0, x: front.tile % d.width, y: Math.floor(front.tile / d.width) });
+      const show = new Show(() => {}, () => {});
+      for (let i = 0; i < 60; i++) show.update(session, 1 / 30);
+      const { angle } = show.otterView(worker.id);
+      expect([turned, flipped, Math.round(Math.cos(angle)) + 0, Math.round(Math.sin(angle)) + 0]).toEqual([turned, flipped, -front.dx + 0, -front.dy + 0]);
+    }
   });
 });
 

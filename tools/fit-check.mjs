@@ -11,7 +11,7 @@
 import { mkdirSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join, resolve } from 'node:path';
-import { AT, browser, Game, PAGE, saves, sideBySide } from './check/kit.mjs';
+import { AT, browser, built, Game, PAGE, saves, sideBySide } from './check/kit.mjs';
 import { survey } from './check/survey.mjs';
 
 const USUAL = '838x870,960x870,1680x900,1920x1080';
@@ -22,10 +22,19 @@ const sizes = (process.argv[3] === 'all' ? ALL : given(3, 'usual').replace('usua
 const out = given(4, '') && resolve(given(4, ''));
 const file = resolve(given(5, PAGE));
 if (out) mkdirSync(out, { recursive: true });
+if (file === resolve(PAGE)) built();
+/**
+ * The letters are not those of the player's computer, so words count as fitting only with some room to spare: the page gets
+ * the letters of this machine under the name it asks for first, this much wider. FIT_ROOM=0 = just as they are.
+ */
+const ROOM = Number(process.env.FIT_ROOM ?? 8);
+const HANGUL = 'U+1100-11FF,U+3000-303F,U+3130-318F,U+AC00-D7AF';
+const face = (local, weight, range) => `@font-face { font-family: Pretendard; font-weight: ${weight}; src: local('${local}'); size-adjust: ${100 + ROOM}%; ${range ? `unicode-range: ${range};` : ''} }`;
+const LETTERS = [face('Inter Regular', '100 500'), face('Inter SemiBold', '600'), face('Inter Bold', '700 900'), face('WenQuanYi Zen Hei', '100 900', HANGUL)].join('\n');
 /** What lies over the game on purpose, and what comes and goes over the rest: see tools/check/survey.mjs. */
-const HOW = { covers: '.cover, #menu, #table, #measure, [role=dialog]', lively: '#tip, #say, #toField, [aria-live]', roomy: { width: 1280, height: 700 } };
-/** Known of the usual arrangement, from before the small one was made: the first list reaches a little under the build panel, one name is wider than its card, and in English the longest panels touch the drive button. */
-const KNOWN = [/^#guide and #work lie/, /"Research bench" runs out of #work/, /"10" runs out of #work \[id=researchBench\]/, /^#drive is under #info/, /^#info and #drive lie/];
+const HOW = { covers: '.cover, #menu, #table, #measure, [role=dialog]', lively: '#tip, #say, .waySign, [aria-live]', roomy: { width: 1280, height: 700 } };
+/** Known of the usual arrangement and left as it is. */
+const KNOWN = [];
 
 const findings = new Map();
 const known = new Set();
@@ -74,7 +83,7 @@ class Part {
   }
 
   /** Opens one thing, looks at it and goes back. */
-  async open(state, act, back = () => this.game.key('Escape')) {
+  async open(state, act, back = () => this.game.free()) {
     try {
       await act();
       await this.measure(state);
@@ -84,10 +93,37 @@ class Part {
     await back();
   }
 
+  /** All drawers of the build window, which an open card or window gives way to. */
   async drawers(state = '') {
-    for (const id of await this.page.evaluate(() => [...document.querySelectorAll('[data-drawer]')].map((e) => e.dataset.drawer))) {
-      await this.open(`${state}drawer ${id}`, () => this.game.press(`[data-drawer="${id}"]`), () => this.page.evaluate((x) => document.querySelector(`[data-drawer="${x}"].on`)?.click(), id));
+    await this.game.press(AT.build);
+    const ids = await this.page.evaluate(() => [...document.querySelectorAll('[data-drawer]')].map((e) => e.dataset.drawer));
+    if (ids.length === 0) this.note(`${state}build window`, '', 'has no drawers');
+    for (const id of ids) {
+      await this.open(`${state}drawer ${id}`, () => this.page.evaluate((x) => document.querySelector(`[data-drawer="${x}"]:not(.on)`)?.click(), id), async () => {});
     }
+    await this.game.press(AT.build);
+  }
+
+  /** The generator's card, by a click on the generator: the lever, the way to drive and the shares of power are there. */
+  async generator(state) {
+    await this.open(state, async () => {
+      await this.game.heart();
+      if (!(await this.game.sees(AT.lever))) throw new Error('there is no lever in the card');
+    });
+  }
+
+  /** Plays on until no otter stands at a tile, and halts at that very moment. */
+  async leaves(tile) {
+    const { game } = this;
+    await game.press('[data-speed="12"]');
+    await game.pause(false);
+    await game.until('the otter there leaves', `(w, { tile, pause }) => {
+      const { width } = w.state.map;
+      if (w.state.battle.otters.some((o) => Math.abs(o.x - (tile % width)) + Math.abs(o.y - Math.floor(tile / width)) <= 1)) return false;
+      if (!document.querySelector(pause).classList.contains('on')) document.querySelector(pause).click();
+      return true;
+    }`, { seconds: 30, arg: { tile, pause: AT.pause } });
+    await game.settled();
   }
 
   /** The panel of one thing of every kind that is there, by a click on it, with all its pages. */
@@ -103,20 +139,16 @@ class Part {
     for (const [tile, w] of Object.entries(state.map.base)) if (!state.map.mount[tile]) add(w.wrecked ? `wreck of ${w.def}` : w.def, tile);
     for (const [tile, c] of Object.entries(b.crops)) add(`crop ${c.def}`, tile);
     for (const j of b.jobs) add(`plan ${j.def || j.kind}`, j.tile);
-    for (const [kind, tile] of [...kinds].filter((_, i) => i % of === nth)) {
-      // An otter that stands there is what the click means.
-      const stands = b.otters.some((o) => Math.abs(o.x - (tile % width)) + Math.abs(o.y - Math.floor(tile / width)) <= 1);
-      if (stands && !only) {
-        console.log(`   ${this.name}: ${kind} left out, an otter stands there`);
-        continue;
-      }
+    // An otter that stands there is what the click means: what has one comes last, when it has gone.
+    const stands = (tile) => b.otters.some((o) => Math.abs(o.x - (tile % width)) + Math.abs(o.y - Math.floor(tile / width)) <= 1);
+    const mine = [...kinds].filter((_, i) => i % of === nth);
+    const later = new Set(only ? [] : mine.filter(([, tile]) => stands(tile)).map(([kind]) => kind));
+    for (const [kind, tile] of [...mine.filter(([kind]) => !later.has(kind)), ...mine.filter(([kind]) => later.has(kind))]) {
       await this.open(`panel of ${kind}`, async () => {
+        if (later.has(kind)) await this.leaves(tile);
         await game.click(tile);
         if (!(await game.sees(AT.info))) throw new Error('a click on it opens no panel');
-      }, async () => {
-        await game.key('Escape');
-        await game.key('Escape');
-      });
+      }, () => game.free());
     }
   }
 }
@@ -136,7 +168,25 @@ const parts = {
       await p.game.pause(true);
       await p.measure('peace');
       await p.open('dark era window', () => p.game.press(AT.era), () => p.game.press(AT.era));
+      await p.open('goods the other way', () => p.game.press(AT.stockFold), () => p.game.press(AT.stockFold));
+      await p.generator('generator');
       await p.drawers();
+    },
+  },
+  call: {
+    save: 'calls',
+    takes: 2,
+    play: async (p) => {
+      await p.measure('somebody calls');
+      await p.open('the call', () => p.game.press('[data-chip="call"]'), () => p.page.keyboard.press('Escape'));
+    },
+  },
+  four: {
+    save: 'four',
+    takes: 2,
+    play: async (p) => {
+      await p.measure('a crew of four');
+      for (const [name, key] of [['work table of four', 'KeyT'], ['the recorder in the log', 'KeyJ']]) await p.open(name, () => p.page.keyboard.press(key), () => p.page.keyboard.press(key));
     },
   },
   first: {
@@ -164,12 +214,19 @@ const parts = {
       }, () => game.press(AT.loadsBack));
       if (await game.sees(AT.title)) await game.press(AT.options);
       await p.open('table of work', () => game.press(AT.table));
-      await p.open('diary', () => game.press(AT.log));
+      // Some of its lines are there only with a smelter and ore.
+      await p.open('dark era window with a smelter', () => game.press(AT.era), () => game.press(AT.era));
+      await p.open('research', () => game.press(AT.research));
+      await p.open('diary', async () => {
+        await game.press(AT.options);
+        await game.press(AT.log);
+      });
       await p.open('title with a save', async () => {
         await game.press(AT.options);
         await game.press(AT.title);
       }, async () => {});
       await p.open('question about a new game', () => game.press(AT.start), async () => {});
+      await p.open('choosing three otters', () => game.press(AT.freshYes), async () => {});
     },
   },
   otters: {
@@ -184,7 +241,6 @@ const parts = {
       await p.open('otter with an order', () => p.things(/^workbench$/), async () => {});
       await p.game.key('Escape');
       await p.game.press(card);
-      await p.drawers('otter and ');
     },
   },
   things: { save: 'benches', takes: 7, play: (p) => p.things(undefined, [0, 2]) },
@@ -209,7 +265,8 @@ const parts = {
       // What is said at that moment is gone after three seconds.
       await game.pause(true);
       await p.measure('alarm');
-      await p.open('panel of the raid', () => game.press('[data-chip="raid"]'));
+      // The alarm leads to the generator, where the lever is.
+      await p.open('generator at the alarm', () => game.press('[data-chip="raid"]'));
     },
   },
   raid: {
@@ -219,7 +276,7 @@ const parts = {
       const { game } = p;
       await p.measure('raid');
       await p.drawers('raid and ');
-      await p.open('panel of the raid', () => game.press('[data-chip="raid"]'));
+      await p.open('generator in a raid', () => game.press('[data-chip="raid"]'));
       await p.open('otter in a raid', () => game.press('[data-otter]'));
     },
   },
@@ -251,6 +308,7 @@ const parts = {
     play: async (p) => {
       await p.measure('time to leave');
       await p.open('time to leave, dark era window', () => p.game.press(AT.era), () => p.game.press(AT.era));
+      await p.generator('time to leave, generator');
       await p.drawers('time to leave and ');
     },
   },
@@ -262,8 +320,10 @@ const parts = {
       await p.measure('dark');
       await p.drawers('dark and ');
       await p.open('dark, otter', () => game.press('[data-otter]'));
+      await p.generator('dark, generator');
       // Standing still: the grace, and at last the end.
       await game.pause(false);
+      await game.heart();
       await game.press(AT.drive);
       await game.until('the grace', (w) => w.state.battle.era.grace >= 0);
       await game.pause(true);
@@ -299,6 +359,15 @@ await sideBySide(chosen, async ({ name, save, press, play }) => {
   const part = new Part(name, game);
   try {
     await game.begin({ save: save && made[save], press });
+    if (ROOM > 0) {
+      await game.page.addStyleTag({ content: LETTERS });
+      const there = await game.page.evaluate(async () => {
+        const all = [...document.fonts];
+        await Promise.allSettled(all.map((x) => x.load('가a')));
+        return all.filter((x) => x.status === 'loaded').length;
+      });
+      if (there < 4) throw new Error('this machine has other letters than Inter and WenQuanYi Zen Hei: name its own in LETTERS, or FIT_ROOM=0');
+    }
     await game.page.evaluate(() => globalThis.nightMachine.rare(500));
     await play(part);
   } catch (e) {

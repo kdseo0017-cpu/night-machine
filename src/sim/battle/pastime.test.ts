@@ -223,7 +223,20 @@ describe('the nights of the dark era', () => {
     expect(night(B.time.bed - 0.1, 99).up).toBeLessThan(watched.up / 2);
     // At most one otter-hour in twenty of the next day's work.
     expect(watched.late).toBeLessThan((B.start.otters.length * 12) / 20);
-  }, 120_000);
+  });
+
+  it('one that goes down on its watch keeps it no more', () => {
+    const t = bench(1, { ...BARE, start: { ...HOUSE, hour: 7, crops: [], fuel: B.fuel.capacity, goods: { preservedMeal: 15 } } });
+    setHour(t, DARK + B.time.hoursPerDay - 1);
+    rolling(t);
+    setAll(t, { hunger: 100, rest: 95 });
+    t.until(() => t.b.era.keeper >= 0, HOUR);
+    const keeper = t.b.otters.find((o) => o.id === t.b.era.keeper)!;
+    Object.assign(keeper, { hunger: 0, malnutrition: 0.99999 });
+    // The bench looks after every tick whether the watch is kept by one that is up.
+    t.until(() => keeper.down, HOUR);
+    expect(t.b.era.keeper).not.toBe(keeper.id);
+  });
 
   it('are watched from the first one on, after a last evening in the light, and up to the hour of the light', () => {
     const day = B.time.hoursPerDay;
@@ -245,7 +258,7 @@ describe('the nights of the dark era', () => {
       }
       expect(up / looks).toBeGreaterThan(0.6);
     }
-  }, 120_000);
+  });
 
   it('send nobody to bed while all are kept awake before the dark', () => {
     const t = bench(1, { ...BARE, start: { ...HOUSE, hour: 7, crops: [], fuel: B.fuel.capacity, goods: { preservedMeal: 15 } } });

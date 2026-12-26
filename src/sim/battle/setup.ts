@@ -7,8 +7,9 @@ import { hourTicks } from './calendar';
 import { isInside, isOuterTile, onDeck } from './derive';
 import { keepsFor, volumeOf } from './goods';
 import { makeObject } from './jobs';
+import { newOtter } from './crew';
 import { newCrop } from './crops';
-import { marksFrom, startSkills } from './skills';
+import { startSkills } from './skills';
 import { crush } from './terrain';
 import type { BattleState, Goods } from './types';
 
@@ -40,7 +41,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
   for (const t of cfg.start.turrets) must(placeBuilding(map, config, null, at(t.x, t.y), t.def));
   let nextId = 1;
   const { start } = cfg;
-  const objects = start.objects.map((o) => makeObject(cfg, nextId++, o.def, at(o.x, o.y), o.turned));
+  const objects = start.objects.map((o) => makeObject(cfg, nextId++, o.def, at(o.x, o.y), o.turned, o.flipped));
   const stock: Record<string, Goods> = {};
   const made: Goods = {};
   const count = (item: string, amount: number): void => {
@@ -104,7 +105,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
     rebuild: cfg.work.autoRebuild,
     spared: [],
     batch: [],
-    targets: Object.fromEntries(Object.entries(cfg.day.targets).map(([item, t]) => [item, { amount: start.targets[item] ?? t.amount, noLimit: false, resting: false }])),
+    targets: Object.fromEntries(Object.entries(cfg.day.targets).map(([item, t]) => [item, { way: start.targets[item] === undefined ? t.way : 'stock', amount: start.targets[item] ?? t.amount, count: 0, turn: 0, resting: false }])),
     shifted: { any: -LONG_AGO, items: {} },
     foodTold: { crisis: false, short: '' },
     made,
@@ -120,67 +121,13 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
     adjust: 1,
     nextRaid: Math.round(rng('raids').range(start.firstRaid.from, start.firstRaid.to) * hour),
     sides: [],
+    rescue: { next: -1, signal: null, empty: [], comes: -1, joined: null },
     leverDown: false,
     raid: null,
     records: [],
     monsters: [],
     places: [],
-    otters: start.otters.map((o, index) => ({
-      id: nextId++,
-      name: o.name,
-      hp: cfg.otter.hp,
-      down: false,
-      outfit: 'work',
-      swapping: 0,
-      mending: 0,
-      nursed: 0,
-      order: -1,
-      post: -1,
-      job: -1,
-      device: -1,
-      dig: null,
-      plot: -1,
-      since: -1,
-      stint: 0,
-      haul: null,
-      carry: null,
-      meal: null,
-      care: null,
-      idle: null,
-      asleep: false,
-      bed: -1,
-      forced: false,
-      sleepCut: false,
-      lookAt: 0,
-      hunger: 100,
-      rest: 100,
-      mood: cfg.day.mood.start,
-      malnutrition: 0,
-      exhaustion: 0,
-      wornOut: false,
-      memories: [],
-      leisure: 0,
-      errand: null,
-      lastMeal: -1,
-      shift: 'day',
-      diet: 'normal',
-      activity: 'normal',
-      marks: marksFrom(cfg, startSkills(cfg, index)),
-      told: [],
-      armed: false,
-      reload: 0,
-      charge: '',
-      refill: -1,
-      fires: -1,
-      skills: startSkills(cfg, index),
-      misses: 0,
-      x: margin + o.x,
-      y: margin + o.y,
-      toX: margin + o.x,
-      toY: margin + o.y,
-      cost: 0,
-      progress: 0,
-    })),
+    otters: start.otters.map((o, index) => newOtter(cfg, nextId++, o.name, { x: margin + o.x, y: margin + o.y }, startSkills(cfg, index))),
     stance: 'post',
     jobs: [],
     shells: [],

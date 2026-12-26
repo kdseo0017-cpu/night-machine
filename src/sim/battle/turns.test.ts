@@ -1,9 +1,9 @@
 /** The line of the plans [director 2026-12-25]: whoever was ordered first gets its goods first, kind by kind, and is worked on first. */
 import { describe, expect, it } from 'vitest';
-import { battleConfig, COLUMNS, type BattleConfig, type Column } from '../../config';
+import { battleConfig, COLUMNS, type Column } from '../../config';
 import { loadWorld, saveWorld } from '../../core/serialize';
 import { readBattle, type Board } from './battle';
-import { lacking } from './goods';
+import { amountOf, lacking } from './goods';
 import { jobWaits } from './jobs';
 import { buildProblem } from './placement';
 import { BARE, bench, eventsOf, give, have, HOUSE, putObject, setAll, type Bench } from './testHelpers';
@@ -23,14 +23,14 @@ const shopOf = (t: Bench): DeckObject => t.b.objects.find((o) => o.def === 'work
 const job = (t: Bench, def: string): Job => t.b.jobs.find((j) => j.def === def)!;
 const mortars = (t: Bench): number => Object.values(t.world.state.map.mount).filter((x) => x.def === 'mortar').length;
 const refineries = (t: Bench): number => t.b.objects.filter((o) => o.def === 'refinery').length;
-const PLACES: Record<string, [number, number]> = { mortar: [3, 0], refinery: [1, 5], smelter: [3, 6], workbench: [6, 1], flame: [3, 8], fuelTank: [6, 2], researchBench: [5, 6], turret: [0, 3], freezerRack: [5, 2], stove: [4, 1], wall: [1, 3] };
+const PLACES: Record<string, [number, number]> = { mortar: [3, 0], refinery: [2, 3], smelter: [7, 5], workbench: [6, 1], flame: [3, 8], fuelTank: [2, 6], researchBench: [5, 6], turret: [0, 3], freezerRack: [5, 2], stove: [4, 1], wall: [1, 3] };
 
 /** A house in the morning with a workbench and these goods, where everybody does everything and nothing is made for stock. */
-function house(goods: Record<string, number>, columns: readonly Column[] = COLUMNS, seed = 1, more: Partial<BattleConfig> = {}, shop = true): Bench {
-  const t = bench(seed, { ...BARE, ...more, era: { ...B.era, on: false }, start: { ...HOUSE, hour: B.time.workFrom, crops: [], goods: {}, turrets: [], objects: HOUSE.objects.filter((o) => !['freezerRack', 'materialRack', 'stove', 'rig'].includes(o.def)), research: ['mortar', 'refinery'] } });
+function house(goods: Record<string, number>, columns: readonly Column[] = COLUMNS, seed = 1, shop = true): Bench {
+  const t = bench(seed, { ...BARE, era: { ...B.era, on: false }, start: { ...HOUSE, hour: B.time.workFrom, crops: [], goods: {}, turrets: [], objects: HOUSE.objects.filter((o) => !['freezerRack', 'materialRack', 'stove', 'rig'].includes(o.def)), research: ['mortar', 'refinery'] } });
   setAll(t, { hunger: 100, rest: 100 });
   for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = columns.includes(c) ? 'normal' : 'never';
-  for (const target of Object.values(t.b.targets)) Object.assign(target, { amount: 0, noLimit: false });
+  for (const target of Object.values(t.b.targets)) Object.assign(target, { way: 'stock', amount: 0 });
   if (shop) putObject(t, 'workbench', 6, 1);
   lay(t, goods);
   return t;
@@ -128,6 +128,24 @@ describe('two plans, and goods for one of them', () => {
   });
 });
 
+describe('a piece for stock whose parts the same bench makes', () => {
+  it('is made: what its otter brings together there is not carried away again', () => {
+    const t = house({ steel: TUBE.steel + TUBE.component * PER });
+    t.b.targets[PART]!.amount = TUBE.component;
+    t.until(() => have(t, PART) === TUBE.component, 12 * HOUR);
+    t.b.targets.mortar!.amount = 1;
+    t.until(() => have(t, 'mortar') === 1, 12 * HOUR);
+    expect([have(t, PART), have(t, 'steel')]).toEqual([0, 0]);
+  });
+
+  it('and so it is when both are asked for from the start', () => {
+    const t = house({ steel: TUBE.steel + 2 * TUBE.component * PER });
+    t.b.targets[PART]!.amount = TUBE.component;
+    t.b.targets.mortar!.amount = 1;
+    t.until(() => have(t, 'mortar') === 1, 24 * HOUR);
+  });
+});
+
 describe('the line', () => {
   const SMALL = recipes!.turret!.takes.steel!;
 
@@ -160,6 +178,58 @@ describe('the line', () => {
     plan(t, 'refinery', 'wall');
     t.until(() => job(t, 'wall') === undefined, 2 * HOUR);
     expect(job(t, 'refinery')).toBeDefined();
+  });
+
+  describe('with a plan at its head that cannot be worked on where the machine is', () => {
+    const STONE = B.day.module.cost.stone ?? 0;
+    const BED = B.objects.bed!.cost.stone!;
+    const module = (t: Bench): Job => t.b.jobs.find((j) => j.layer === 'deck')!;
+    const gets = (t: Bench, j: Job): number => amountOf(turnsOf(board(t)).gets.get(j.id), 'stone');
+    const order = (t: Bench, x: number): GameCommand => ({ type: 'build.place', def: 'bed', tile: t.at(x, 1), turned: false });
+    const stands = (t: Bench, x: number): boolean => t.b.objects.some((o) => o.tile === t.at(x, 1));
+    /** A module ordered first and a bed behind it, with two stones more than the module takes. */
+    function both(): { t: Bench; takes: number } {
+      const t = house({ shale: 100 }, COLUMNS, 1, false);
+      t.step({ type: 'module.place', tile: t.at(0, -9) }, order(t, 6));
+      const takes = module(t).cost.stone!;
+      expect(takes).toBeGreaterThan(STONE);
+      lay(t, { stone: takes + 2 });
+      return { t, takes };
+    }
+
+    it('lends its goods while the machine drives, and has its old place again at anchor', () => {
+      const { t, takes } = both();
+      expect([gets(t, module(t)), gets(t, job(t, 'bed'))]).toEqual([takes, 2]);
+      t.step({ type: 'travel.set', moving: true });
+      t.until(() => stands(t, 6), 4 * HOUR);
+      expect([t.b.travel.phase, jobWaits(board(t), module(t), t.world.clock)]).toEqual(['moving', 'notAnchored']);
+      t.step({ type: 'travel.set', moving: false });
+      t.until(() => t.b.travel.phase === 'anchored', HOUR);
+      t.step(order(t, 7));
+      expect([gets(t, module(t)), gets(t, job(t, 'bed'))]).toEqual([takes + 2 - BED, 0]);
+    });
+
+    it('keeps what was brought to its place before, and has nothing made for it meanwhile', () => {
+      const { t } = both();
+      const had = 100;
+      module(t).got.stone = had;
+      t.b.made.stone = (t.b.made.stone ?? 0) + had;
+      t.step({ type: 'travel.set', moving: true });
+      t.until(() => stands(t, 6), 4 * HOUR);
+      expect(module(t).got.stone).toBe(had);
+      expect(turnsOf(board(t))).toMatchObject({ toMake: {}, products: [] });
+    });
+
+    it('lends them as well while a rock stands where it is to be, until that is cleared', () => {
+      const { t, takes } = both();
+      const { d } = board(t);
+      const rock = t.at(4, -5);
+      d.land[rock] = 1 + Object.keys(B.terrain).findIndex((id) => B.terrain[id]!.blocksMove);
+      expect(jobWaits(board(t), module(t), t.world.clock)).toBe('rock');
+      expect(gets(t, job(t, 'bed'))).toBe(BED);
+      d.land[rock] = 0;
+      expect([gets(t, module(t)), gets(t, job(t, 'bed'))]).toEqual([takes, 2]);
+    });
   });
 
   it('hands the goods on at once when the first plan is called off', () => {
@@ -213,7 +283,7 @@ describe('a machine without which a plan could never be finished goes right befo
   const cost = (def: string): Record<string, number> => B.objects[def]!.cost;
 
   it('the workbench for the components, though the plan has first claim to all the steel', () => {
-    const t = house({ steel: cost('workbench').steel! + REFINERY.steel + REFINERY.component * PER, stone: cost('workbench').stone! }, COLUMNS, 1, {}, false);
+    const t = house({ steel: cost('workbench').steel! + REFINERY.steel + REFINERY.component * PER, stone: cost('workbench').stone! }, COLUMNS, 1, false);
     plan(t, 'refinery', 'fuelTank', 'workbench');
     const { place: spots } = turnsOf(board(t));
     expect(['workbench', 'refinery', 'fuelTank'].map((def) => spots.get(job(t, def).id))).toEqual([1, 2, 3]);
@@ -222,11 +292,9 @@ describe('a machine without which a plan could never be finished goes right befo
   });
 
   it('the refinery for the refined fuel, and the workbench before that', () => {
-    const FUEL = 10;
-    const flame = { takes: { steel: 30, chemfuel: FUEL }, seconds: 10 };
-    const objects = { ...B.objects, workbench: { ...B.objects.workbench!, device: { ...B.objects.workbench!.device!, recipes: { ...recipes!, flame }, parts: { [PART]: 6, chemfuel: FUEL } } } };
-    const per = B.objects.refinery!.device!.recipes!.chemfuel!.takes.shale!;
-    const t = house({ steel: cost('workbench').steel! + REFINERY.steel + REFINERY.component * PER + flame.takes.steel, stone: cost('workbench').stone!, shale: B.fuel.capacity + FUEL * per }, COLUMNS, 1, { objects }, false);
+    const takes = recipes!.flame!.takes;
+    const { shale } = B.objects.refinery!.device!.recipes!.chemfuel!.takes;
+    const t = house({ steel: cost('workbench').steel! + REFINERY.steel + (REFINERY.component + takes.component!) * PER + takes.steel!, stone: cost('workbench').stone!, shale: B.fuel.capacity + takes.chemfuel! * shale! }, COLUMNS, 1, false);
     plan(t, 'flame', 'refinery', 'workbench');
     const { place: spots } = turnsOf(board(t));
     expect(['workbench', 'refinery', 'flame'].map((def) => spots.get(job(t, def).id))).toEqual([1, 2, 3]);
@@ -237,7 +305,7 @@ describe('a machine without which a plan could never be finished goes right befo
     const { takes } = B.objects.smelter!.device!;
     const t = house({ stone: cost('smelter').stone!, ore: cost('smelter').ore! + recipes!.turret!.takes.steel! * takes!.per });
     plan(t, 'turret');
-    t.step({ ...place('smelter'), tile: t.at(1, 5) });
+    t.step({ ...place('smelter'), tile: t.at(2, 3) });
     t.until(() => t.b.jobs.length === 0, 20 * HOUR);
   });
 
@@ -267,10 +335,19 @@ describe('a machine without which a plan could never be finished goes right befo
   });
 });
 
+it('a piece that lacks something new after all, in a save from when it took less, does not stop the others', () => {
+  const { steel, component } = recipes!.flame!.takes;
+  const t = house({ steel: component! * PER + recipes!.turret!.takes.steel!, chemfuel: recipes!.flame!.takes.chemfuel! });
+  plan(t, 'turret', 'flame');
+  Object.assign(shopOf(t), { makes: 'flame', progress: 1000, holds: { steel } });
+  t.b.made.steel = (t.b.made.steel ?? 0) + steel!;
+  t.until(() => t.b.jobs.length === 0, 20 * HOUR);
+});
+
 describe('the work it takes', () => {
   it('the line is gone through a few times a tick at most, however many plans there are', () => {
     const t = house({ steel: 200, stone: 60, ore: 40 });
-    putObject(t, 'smelter', 6, 6);
+    putObject(t, 'smelter', 7, 6);
     plan(t, 'refinery', 'mortar', 'turret');
     // One stroke of turrets, wherever they fit.
     let more = false;
@@ -323,5 +400,5 @@ describe('several plans at once', () => {
       finished += eventsOf(events, 'job.done').length;
     }
     expect(finished).toBeGreaterThan(10);
-  }, 120_000);
+  });
 });
