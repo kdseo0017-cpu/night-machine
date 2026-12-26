@@ -111,7 +111,7 @@ class Low(Shot):
         H.put(1, 'stalk', (0.15, -7.7), up + 0.24, 1.02, front=True, seed=8)
         H.put(3, 'wait', (-1.70, -5.2), up + 0.05, 1.0, look=(0.75, 2.45), seed=5)
         H.put(2, 'stalk', (-2.75, -2.5), up - 0.35, 1.05, seed=12)
-        H.put(4, 'rear', (1.35, -3.6), up + 0.15, 1.05, seed=21)
+        H.put(4, 'rear', (2.55, -2.3), up + 0.15, 1.1, seed=21)
         H.put(0, 'wait', (3.9, -4.4), up + 0.45, 1.0, look=(-1, 2.2), seed=31)
         H.put(1, 'stalk', (-5.0, -1.9), up - 0.2, 0.95, seed=17)
         H.put(3, 'rear', (-1.0, -1.55), up, 0.95, seed=44)
