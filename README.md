@@ -14,14 +14,18 @@ The delivery before it: `clip-salvo-final.mp4`, `salvo-final-stills.jpg`, `launc
 
 Earlier rounds, kept to compare: `salvo-round*`, `salvo-test-*`, `pot-round2-stills.jpg`, `clips.html`, `clip-rockets-*`, `clip-thermobaric-*`, `moments-*`, `sheet-*`.
 
-`baked/fire/` holds the simulated fires. The launcher needs only `slant`, `slantb`, `slantc`, `plate`, `mouth`, `mouthb` and `dustfront`: copy
+`baked/fire/` holds the simulated fires. The launcher needs only `slant`, `slantb`, `trio`, `plate`, `mouth` and `mouthb`: copy
 these to `tools/range/baked/fire/` before building the page. All others belong to the earlier rounds and to the thermobaric
 gun, and would only make the page larger. How each was made stands at the top of `tools/range/bake-*.cpp`.
 
+## Round 10: the whole salvo (2026-12-26)
+
+`rockets-10-night-far-true-1226-1605.mp4`, `rockets-10-day-far-true-1226-1605.mp4` (distance of the game, true speed), `rockets-10-night-near-quarter-1226-1605.mp4` (near, quarter speed), `rockets-10-night-far-light-quality-1226-1605.mp4` (light quality). Twelve rockets: three into the thick mass, computed in one gas; nine where the most monsters are left. `range-fire.html` is the range page of this round: a click on the ground sets the place of the thick mass for the next salvo. Code: claude/weapons-fire, fbb30b2.
+
 ## Round 9: the fire itself shoves the smoke (2026-12-26)
 
-`rockets-09-{night,day}-near-{quarter,true}-1226-1433.mp4`: the same three rockets, 0.6 s apart. Left: round 8. Right: new (bake `trio`, computed anew). Nothing moves before a strike; the fire grows inside the older smoke and shoves it; both touch. `rockets-09-night-third-strike-1226-1433.jpg`: the new one, 20 stills 0.06 s apart, from 0.15 s before the third strike on. The range page here is still the one of round 7.
+`rockets-09-{night,day}-near-{quarter,true}-1226-1433.mp4`: the same three rockets, 0.6 s apart. Left: round 8. Right: new (bake `trio`, computed anew). Nothing moves before a strike; the fire grows inside the older smoke and shoves it; both touch. `rockets-09-night-third-strike-1226-1433.jpg`: the new one, 20 stills 0.06 s apart, from 0.15 s before the third strike on. 
 
 ## Round 8, rough test: blows that disturb each other (2026-12-26)
 
-`rockets-08-night-near-quarter-1226-1235.mp4` (quarter speed) and `rockets-08-night-near-true-1226-1235.mp4` (true speed): three rockets, 0.6 s apart, same places. Left: as now, each strike a picture of its own. Right: all three computed in one gas (bake `trio`). The range page here is still the one of the round before.
+`rockets-08-night-near-quarter-1226-1235.mp4` (quarter speed) and `rockets-08-night-near-true-1226-1235.mp4` (true speed): three rockets, 0.6 s apart, same places. Left: as now, each strike a picture of its own. Right: all three computed in one gas (bake `trio`).
