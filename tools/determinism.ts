@@ -19,7 +19,7 @@
  * turrets than the power is enough for. The check fails when no run went through a power shortage, a chase, a grace
  * in the dark and the light after it, or when a command was never accepted.
  * Then a save in the middle of a day, with mixed racks switched off, goes on beside the game it was made from; so do a
- * base that grows, an otter that is carried to bed, a sick room, otters that are wounded, the rescue of the fourth otter, plans that wait for each other and goods that are carried out of the way of plans; and walls are raised and
+ * base that grows, a machine that stands in the dark twice and drives off in time, an otter that is carried to bed, a sick room, otters that are wounded, the rescue of the fourth otter, plans that wait for each other and goods that are carried out of the way of plans; and walls are raised and
  * the shockwave launcher is fired and loaded again in one raid after the other.
  * Exits 1 on any mismatch or broken invariant.
  */
@@ -525,6 +525,63 @@ function mined(seed: number): boolean {
     }
   }
   return fail(`${leftInLode(numbers, world.state.battle as BattleState, lode)} pieces are still in it`);
+}
+
+/**
+ * The dark finds the machine standing: it drives off while there is time, stands once more, drives off again and comes out into
+ * the light. Whether a run above ever stands in the dark is luck. The game is saved and loaded every second, in the grace, too.
+ */
+function standing(seed: number): boolean {
+  const base = QUICK[1] as GameConfig;
+  const battle = createGameSim({ ...base, battle: { ...base.battle, raids: { ...base.battle.raids, on: false } } });
+  const { tickRate, version, battle: numbers } = battle.config;
+  const { era, travel, time } = numbers;
+  const world = battle.createWorld(seed);
+  let copy = loadWorld(saveWorld(world), version);
+  const known = nothingKnown();
+  const drive = (moving: boolean): GameCommand => ({ type: 'travel.set', moving });
+  // It waits for a third of the grace, and drives as long as that takes in between.
+  const wait = Math.round((era.graceSeconds * tickRate) / 3);
+  const went = { loaded: 0, stood: 0, dark: false, light: false };
+  let since = 0;
+  const fail = (why: string): boolean => {
+    console.log(`FAIL standing in the dark, seed ${seed}: ${why}`);
+    return false;
+  };
+  for (let i = 0; i < 3 * time.hoursPerDay * time.hourSeconds * tickRate; i++) {
+    const b = world.state.battle as BattleState;
+    const { phase } = b.travel;
+    since++;
+    const commands: GameCommand[] = [];
+    if (b.era.dark && since > wait) {
+      if (phase === 'anchored' && !b.travel.leaving) commands.push(drive(true));
+      else if (phase === 'moving' && went.stood === 1 && since > wait + travel.foldSeconds * tickRate) commands.push(drive(false));
+    }
+    const mark = markBattle(b, world, battle.config);
+    const { rejected, events } = battle.step(world, commands);
+    battle.step(copy, commands);
+    if (rejected.length > 0) return fail(`the order is refused: ${rejected[0]?.reason}`);
+    for (const c of commands) accepted.add(c.type);
+    if (commands.length > 0) since = 0;
+    for (const e of events) {
+      if (e.type === 'era.dark') went.dark = true;
+      else if (e.type === 'era.light') went.light = true;
+      else if (e.type === 'era.grace') [went.stood, since] = [went.stood + 1, 0];
+    }
+    const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkFaults(events)];
+    if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
+    if (world.over) return fail(`over: ${world.over.reason}`);
+    if (i % tickRate !== 0) continue;
+    if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+    if (b.era.grace >= 0) went.loaded++;
+    copy = loadWorld(saveWorld(copy), version);
+    if (!went.light) continue;
+    if (went.stood < 2 || went.loaded < 2 || !went.dark) return fail(`stood ${went.stood} times, loaded ${went.loaded} times meanwhile`);
+    Object.assign(seen, { grace: true, dark: true, light: true });
+    console.log(`ok   standing in the dark, seed ${seed}: ${went.stood} times, loaded ${went.loaded} times meanwhile, in the light after ${i / tickRate} s, game and loaded copy agree`);
+    return true;
+  }
+  return fail('the light never came');
 }
 
 /** One that is down and carried to a bed on order until it is up again: in the runs above whoever falls in a raid seldom gets up. */
@@ -1243,6 +1300,7 @@ const checks: Check[] = [
   ...times(battleSeeds, 'mixedRacks', 1, 3000, mixedRacks),
   ...times(2, 'growing', 75, 4000, growing),
   ...times(2, 'mined', 1, 5000, mined),
+  ...times(2, 'standing', 5, 5000, standing),
   ...times(2, 'rescued', 4, 5000, rescued),
   ...times(2, 'growth', 45, 6000, growth),
   ...times(3, 'fire', 5, 7000, fire),
