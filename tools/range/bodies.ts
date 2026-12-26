@@ -1,12 +1,11 @@
 /**
  * The bodies of the great guns side by side, at rest, in the game's own light: to compare them, never to play. The thermite gun
- * stands there three times: as it is, with and without windows in its tanks, and the launcher it was. `node tools/range/bodies.mjs`
+ * stands there twice: as it is, and the body before it. `node tools/range/bodies.mjs`
  */
 import * as THREE from 'three';
 import type { Guest } from '../../src/ui/look/fx';
 import * as autocannon from '../../src/ui/look/models/kit/autocannon.js';
 import { flame } from '../../src/ui/look/models/index.js';
-import * as rockets from '../../src/ui/look/models/kit/rockets.js';
 import * as thermite from '../../src/ui/look/models/kit/thermite.js';
 import { LookPainter } from '../../src/ui/look/painter';
 import { buildModel, litRig } from '../../src/ui/look/stamp';
@@ -14,8 +13,9 @@ import { WALL_H } from '../../src/ui/look/dims';
 import { Show } from '../../src/ui/show';
 import { NO_SIGNS } from '../../src/ui/signs';
 import { Arena } from './arena';
-import * as first from './thermite-1';
-import { buildGun, poseGun } from './rail/guns';
+import { buildGun, poseGun } from './rail-3';
+import * as rockets from './rockets-3';
+import * as third from './thermite-3';
 
 type At = { x: number; y: number; z: number; yaw: number };
 /** What the thermite gun does just now: the state of its pose, for the new one. */
@@ -26,10 +26,11 @@ let flames = false;
 const FLAMES = { glass: [6.5, 0.5], blind: [9.5, 0.5] } as const;
 let turned = 0;
 let hour = 12;
+const dark = (): number => (hour > 6 && hour < 19 ? 0 : 1);
 const N = -Math.PI / 2;
 const WARM = new THREE.Color(1, 0.8, 0.5);
-const GUNS = ['autocannon', 'thermite', 'plain', 'first', 'rockets', 'rail'] as const;
-const PLACES: Record<(typeof GUNS)[number], readonly [number, number]> = { autocannon: [2, 1], thermite: [5, 1], plain: [8, 1], first: [11, 1], rockets: [13, 1], rail: [16, 1] };
+const GUNS = ['autocannon', 'thermite', 'third', 'rockets', 'rail'] as const;
+const PLACES: Record<(typeof GUNS)[number], readonly [number, number]> = { autocannon: [2, 1], thermite: [5, 1], third: [8, 1], rockets: [12, 1], rail: [16, 1] };
 
 const view = document.getElementById('view') as HTMLElement;
 const show = new Show(() => {}, () => {});
@@ -38,7 +39,7 @@ const paint = new LookPainter(view, show, quality, () => location.reload());
 show.cues = paint.cues;
 const block: [number, number][] = [];
 for (const [x, y] of Object.values(PLACES)) for (const dx of [-1, 0]) for (const dy of [-1, 0]) block.push([x + dx, y + dy]);
-for (const dx of [-1, 0]) block.push([PLACES.rail[0] + dx, 2]);
+for (const id of ['rockets', 'rail'] as const) for (const dx of [-1, 0]) block.push([PLACES[id][0] + dx, 2]);
 const arena = new Arena({
   modules: [{ x: 9, y: 0, closed: true }], blocks: block, quiet: true, turrets: [], lamps: [], mortars: [], flames: [], shells: 0, steps: [], waves: 0, crowd: 0, from: ['n'],
   room: [{ def: 'heart', x: 3, y: 4, turned: false }, { def: 'smelter', x: 6, y: 3, turned: false }, { def: 'refinery', x: 8, y: 3, turned: false }, { def: 'materialRack', x: 7, y: 7, turned: false }, { def: 'materialRack', x: 11, y: 6, turned: false }, { def: 'materialRack', x: 11, y: 4, turned: false }], otters: [[5, 8]],
@@ -49,7 +50,7 @@ const { deck } = arena.session.board().b;
 let made: Record<string, number> = {};
 paint.invite((stage): Guest => {
   const edge = (rig: Parameters<typeof litRig>[0]) => litRig(rig, { edge: true });
-  const sets = { autocannon: buildModel(() => autocannon.build({ cap: 1 }), edge), rockets: buildModel(() => rockets.build({ cap: 1 }), edge), thermite: buildModel(() => thermite.build({ cap: 1 }), (rig) => litRig(rig, {})), plain: buildModel(() => thermite.build({ cap: 1, windows: false }), (rig) => litRig(rig, {})), first: buildModel(() => first.build({ cap: 1 }), (rig) => litRig(rig, {})) };
+  const sets = { autocannon: buildModel(() => autocannon.build({ cap: 1 }), edge), rockets: buildModel(() => rockets.build({ cap: 1 }), (rig) => litRig(rig, {})), thermite: buildModel(() => thermite.build({ cap: 1 }), (rig) => litRig(rig, {})), third: buildModel(() => third.build({ cap: 1 }), (rig) => litRig(rig, {})) };
   const small = { glass: buildModel(() => (flame.build as (o: { cap: number; window?: boolean }) => ReturnType<typeof flame.build>)({ cap: 1, window: true })), blind: buildModel(() => flame.build({ cap: 1 })) };
   for (const set of Object.values(small)) stage.scene.add(set);
   const rail = buildModel(() => buildGun());
@@ -59,31 +60,30 @@ paint.invite((stage): Guest => {
   }
   stage.scene.add(rail);
   const gun = (set: { rigs?: Record<string, { tri: number }> }): number => Object.values(set.rigs ?? {})[0]?.tri ?? 0;
-  made = { thermite: gun(sets.thermite as never), first: gun(sets.first as never), autocannon: gun(sets.autocannon as never), rockets: gun(sets.rockets as never), rail: (rail as unknown as { tri: number }).tri };
+  made = { thermite: gun(sets.thermite as never), third: gun(sets.third as never), autocannon: gun(sets.autocannon as never), rockets: gun(sets.rockets as never), rail: (rail as unknown as { tri: number }).tri };
   return {
     update: () => {},
     // As fx/thermite.ts lights it: the lid while the charge burns, the open throat, the lip.
     light(rig) {
       const { since, cools, load } = state;
       const [spot, k, reach] = since >= 0 && since < 0.4 ? [thermite.PLAN.mouth, 15 * Math.exp(-since / 0.16), 5] : since < 0 && thermite.burning(load) > 0 ? [thermite.PLAN.lid, 3 * thermite.burning(load) ** 1.6, 2.8] : [thermite.PLAN.lip, cools < 7 ? 0.6 * Math.exp(-cools / 4) : 0, 1.6];
-      if (k > 0.01) for (const [i, id] of (['thermite', 'plain'] as const).entries()) rig.flash(deck.x + PLACES[id][0] + Math.sin(turned) * spot[0], WALL_H + spot[1] + 0.5, deck.y + PLACES[id][1] - Math.cos(turned) * spot[0], reach, WARM, k, 810 + i);
+      if (k > 0.01) for (const [i, id] of (['thermite', 'third'] as const).entries()) rig.flash(deck.x + PLACES[id][0] + Math.sin(turned) * spot[0], WALL_H + spot[1] + 0.5, deck.y + PLACES[id][1] - Math.cos(turned) * spot[0], reach, WARM, k, 810 + i);
     },
     over: () => false, dispose: () => {}, ready: true,
     draw() {
       const at = (id: keyof typeof PLACES): At => ({ x: deck.x + PLACES[id][0], y: WALL_H, z: deck.y + PLACES[id][1], yaw: -N });
       for (const set of Object.values(sets)) set.begin();
       autocannon.pose(sets.autocannon, { ...at('autocannon'), y: WALL_H + 0.01, out: N, aim: N + turned, wake: 1, lit: 0.6, spin: 0, kick: 0, fed: 0, heat: 0 }, 0);
-      rockets.pose(sets.rockets, { ...at('rockets'), aim: -turned, up: 1, kick: 0 });
-      thermite.pose(sets.thermite, { ...at('thermite'), aim: -turned, ...state });
-      thermite.pose(sets.plain, { ...at('plain'), aim: -turned, ...state });
-      first.pose(sets.first, { ...at('first'), aim: -turned, load: 0.82, since: -1 });
+      rockets.pose(sets.rockets, { ...at('rockets'), aim: -turned, up: 1, kick: 0, dark: dark() });
+      thermite.pose(sets.thermite, { ...at('thermite'), aim: -turned, dark: dark(), ...state });
+      third.pose(sets.third, { ...at('third'), aim: -turned, ...state });
       for (const set of Object.values(sets)) set.end();
       for (const [id, set] of Object.entries(small) as [keyof typeof FLAMES, typeof small.glass][]) {
         set.begin();
         if (flames) flame.pose(set, { x: deck.x + FLAMES[id][0], y: WALL_H, z: deck.y + FLAMES[id][1], aim: N + turned, wake: 1, fuel: state.fuel } as never, 0);
         set.end();
       }
-      poseGun(rail, { ...at('rail'), turn: -turned, charge: 0, since: -1 });
+      poseGun(rail, { ...at('rail'), turn: -turned, charge: 0, since: -1, dark: dark() });
     },
   };
 });

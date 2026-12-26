@@ -296,6 +296,8 @@ export class Thermite implements Guest {
   private thrown = 0;
   private owed = 0;
   private readonly shade = new THREE.Color();
+  /** 0 = day .. 1 = night. */
+  private black = 0;
   private readonly spot: V3 = [0, 0, 0];
   private readonly tip: V3 = [0, 0, 0];
 
@@ -513,7 +515,7 @@ export class Thermite implements Guest {
   }
 
   private stand(g: Gun): Parameters<typeof pose>[1] {
-    return { x: g.x, y: WALL_H, z: g.y, yaw: -g.angle, aim: -g.aim, load: g.since >= 0 ? 0 : Math.min(1, g.clock / LOAD), since: g.since, now: this.now, cools: g.cools, fuel: this.fuel(g), slag: g.slag };
+    return { x: g.x, y: WALL_H, z: g.y, yaw: -g.angle, aim: -g.aim, load: g.since >= 0 ? 0 : Math.min(1, g.clock / LOAD), since: g.since, now: this.now, cools: g.cools, fuel: this.fuel(g), slag: g.slag, dark: this.black };
   }
   /** 0..1, how full its tanks are: a charge less with each throw, as it runs into the crucible. */
   private fuel(g: Gun): number {
@@ -1000,6 +1002,7 @@ export class Thermite implements Guest {
 
   draw(s: Strokes, { calm, rig, sun }: { ground: number; sun: number; calm: boolean; rig: LightRig }): void {
     const { models, soaks, veils } = this;
+    this.black = 1 - Math.min(1, sun);
     models.begin();
     for (const g of this.guns) pose(models, this.stand(g));
     s.from(false);

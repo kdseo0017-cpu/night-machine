@@ -3,7 +3,7 @@
  *   node tools/build.mjs bodies
  *   node tools/range/bodies.mjs look <out.png> [--hour=12] [--turned=0] [--view=6,5,1] [--size=900x700] [--load=0.5] [--since=-1] [--cools=99] [--fuel=1] [--slag=0] [--now=0] [--light]
  *   node tools/range/bodies.mjs flame <folder>   -> the flame turret with and without a window in its bottle, beside the thermite gun
- *   node tools/range/bodies.mjs sheet <folder> [--label="테르밋포 몸체 3"]   -> <label> · <Korean time>.jpg: the moments of a shot, with and without windows, beside the others
+ *   node tools/range/bodies.mjs sheet <folder> [--label="테르밋포 몸체 4"]   -> <label> · <Korean time>.jpg: the moments of a shot, beside the others
  */
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -46,21 +46,22 @@ const shot = async (page, o, v, clip) => {
 const figure = (src, text, width) => `<figure><img src="${src}"${width ? ` width="${width}"` : ''}>${text ? `<figcaption>${text}</figcaption>` : ''}</figure>`;
 const part = async (title, list) => { const all = []; for (const f of list) all.push(await f()); return `<h2>${title}</h2><div class="g">${all.join('')}</div>`; };
 const both = (f) => [day, night].flatMap((hour) => f(hour, hour === day ? '낮' : '밤'));
-/** One shot of the thermite gun in five moments, by day and night, level and turned; its tanks with and without windows; the great guns; what it must not be taken for; its size in play. */
+/** One shot of the thermite gun in five moments, by day and night, level and turned; the body before it; the great guns; what it must not be taken for; its size in play. */
 async function sheet(folder) {
-  const label = stamped('테르밋포 몸체 3'), ONE = 392, wide = 18.6, over = 0.785;
-  const NAMES = { autocannon: '기관포', thermite: '테르밋포 몸체 3', plain: '몸체 3, 창 없음', first: '몸체 1', rockets: '다연장 로켓', rail: '레일건' };
+  const label = stamped('테르밋포 몸체 4'), ONE = 392, wide = 18.6, over = 0.785;
+  const NAMES = { autocannon: '기관포', thermite: '테르밋포 몸체 4', third: '몸체 3', rockets: '다연장 로켓 몸체 3', rail: '레일건 몸체 3' };
   const MOMENTS = [
     ['쉬는 모습, 탱크 가득', { load: 0.5 }], ['탱크가 반쯤 빈 모습', { load: 0.5, fuel: 0.5, slag: 3 }], ['불이 붙음, 발사 0.2초 전', { load: 0.978, fuel: 0.5, slag: 3, now: 2 }],
     ['덮개가 열린 순간', { load: 0, since: 0.02, cools: 0.02, fuel: 0.5, slag: 4 }], ['발사 2초 뒤', { load: 0, cools: 2, fuel: 0.5, slag: 4 }],
   ];
   const [one, big, row, near, play] = [await open(ONE, ONE), await open(780, 640), await open(W, 620), await open(W, 900), await open(838, 870)];
   const parts = [];
-  for (const turned of [0, over]) parts.push(await part(turned ? '한 발의 다섯 순간, 45도 돌린 모습' : '한 발의 다섯 순간', both((hour, n) => MOMENTS.map(([text, o]) => async () => figure(await shot(one, { ...o, hour, turned }, [2.7, 5, 0.75]), `${n}, ${text}`)))));
-  parts.push(await part('연료 창: 왼쪽은 있음, 오른쪽은 없음', both((hour, n) => [async () => figure(await shot(big, { hour, fuel: 0.67, slag: 2 }, [4.7, 6.5, 0.9]), n, (W - 10) / 2)])));
+  for (const turned of [0, over]) parts.push(await part(turned ? '한 발의 다섯 순간, 45도 돌린 모습' : '한 발의 다섯 순간', both((hour, n) => MOMENTS.map(([text, o]) => async () => figure(await shot(one, { ...o, hour, turned }, turned ? [3.1, 5.25, 0.6] : [3.1, 5, 0.5]), `${n}, ${text}`)))));
+  parts.push(await part('왼쪽은 몸체 4, 오른쪽은 몸체 3', both((hour, n) => [async () => figure(await shot(big, { hour, fuel: 0.67, slag: 2 }, [4.7, 6.5, 0.5]), n, (W - 10) / 2)])));
   const at = await row.evaluate((w) => Object.fromEntries(Object.entries(bodies.places).map(([id, [x]]) => [id, (x - 9.2) / w + 0.5])), wide);
   const names = `<div class="n">${Object.entries(NAMES).map(([id, n]) => `<b class="${id}" style="left:${at[id] * 100}%">${n}</b>`).join('')}</div>`;
   parts.push(`<h2>다른 큰 무기들 옆에서, 같은 축척</h2>${names}${(await part('', both((hour, n) => [async () => figure(await shot(row, { hour, slag: 2 }, [(wide * 620) / W, 9.2, 0.2]), n)]))).replace('<h2></h2>', '')}`);
+  parts.push(await part('같은 줄, 45도 돌린 모습', [async () => figure(await shot(row, { hour: day, slag: 2, turned: over }, [(wide * 620) / W, 9.2, 0.2]), '낮')]));
   parts.push(await part('헷갈리면 안 되는 것들 옆에서: 발전기, 용광로, 정제기', both((hour, n) => [async () => figure(await shot(near, { hour, slag: 2 }, [6.4, 7.4, 3]), n, (W - 10) / 2)])));
   parts.push(await part('게임에서 보이는 크기 (838 x 870 창)', both((hour, n) => [async () => figure(await shot(play, { hour, slag: 2 }, [24, 8.8, 2], { x: 0, y: 200, width: 838, height: 300 }), n, (W - 10) / 2)])));
   await print(folder, label, W, '게임에서처럼 거의 바로 위에서 본 모습입니다. 날아가는 쇳물과 연기는 이 그림에 없고, 움직이는 영상에 나옵니다.', parts);

@@ -1,30 +1,31 @@
 // The thermite gun, on trial (tools/range/packs/thermite.ts), 2 x 2 tiles on a block of wall. Forward is +x.
 // It throws what it is fed, no shell. High-grade fuel, a gel with metal in it, lies in two low tanks at its sides; copper pipes
-// take a charge of it to the crucible in the middle, thick ceramic held by a steel frame, as in thermite welding: lit there, it
-// is liquid iron a second later. Pressed gas throws it out of a broad rectangular throat, which leans up and forward and is shut
-// by two leaves. Its mouth is cut so that whoever looks from above looks into the iron. No barrel, nothing round, nothing packed.
+// take a charge of it to the crucible in the middle, as in thermite welding: lit there, it is liquid iron a second later.
+// One thick lid on a hinge lies on the crucible, and what has boiled over hangs down its side. Pressed gas throws the iron
+// out over the wall through a spout like that of a ladle: short, broad, with heavy walls, open at the top, shut by two leaves.
+// So whoever looks from above looks into the iron. No barrel, nothing round, nothing packed.
 //   state: { x, y, z, yaw, aim: turn against yaw, load: 0..1, since: seconds since it threw or -1, cools: seconds since it last
-//            threw, fuel: 0..1 in the tanks, slag: crusts on its lip, now: seconds, for the boiling }
-import { clamp01, lerp, Mesher, own, Rig, RigSet, slots, smooth, tone } from './kit.js';
+//            threw, fuel: 0..1 in the tanks, slag: crusts on its lip, now: seconds, for the boiling, dark: 0 day .. 1 night }
+import { clamp01, lerp, Mesher, mixPaint, own, Rig, RigSet, slots, smooth, tone } from './kit.js';
 
 const DOWN = -1.0;
 /** Half of the turntable from its middle to each flat side, and the height of its top. */
-const TABLE = { half: 0.8, top: 0.3 };
-/** The crucible: its middle, half its width and that of its wall and of its lid, the height of its rim. */
-const POT = { x: -0.09, half: 0.375, in: 0.245, top: 1.04 };
-/** The throat from the side: the rear and the front edge of its mouth; half its width inside and outside; how deep the iron stands in it. */
-const MOUTH = { rear: [0.45, 1.2], front: [1.02, 0.97], in: 0.22, out: 0.305, deep: 0.1 };
+const TABLE = { half: 0.82, top: 0.28 };
+/** The crucible: its middle, half its width at the foot and at the rim, the height of its rim; the lid: half its width, how far up its two steps go. */
+const POT = { x: -0.13, foot: 0.5, half: 0.47, in: 0.425, top: 1.2, lid: 0.385, steps: [1.33, 1.43] };
+/** The spout from the side: the rear and the front end of its open top, which leans forward; half its width inside and outside; how deep the iron lies in it. */
+const MOUTH = { rear: [0.62, 1.4], front: [1.58, 1.1], in: 0.31, wall: 0.375, out: 0.47, deep: 0.17 };
 const SLOPE = Math.atan2(MOUTH.rear[1] - MOUTH.front[1], MOUTH.front[0] - MOUTH.rear[0]), LONG = Math.hypot(MOUTH.rear[1] - MOUTH.front[1], MOUTH.front[0] - MOUTH.rear[0]);
+/** The leaves of the shutter, along the spout: they leave the lip bare. */
+const LEAF = LONG * 0.63, CRUSTS = 6;
 /** A tank, on the right (z > 0): its ends along x, its sides, its top; the window in it. */
-const TANK = { from: -0.62, to: 0.35, in: 0.475, out: 0.8, top: 0.64, window: { from: -0.38, to: 0.27, z: 0.637, half: 0.06, y: 0.56 } };
-/** The leaves of the shutter, along the throat: they leave the lip bare. */
-const LEAF = LONG * 0.8, CRUSTS = 6;
+const TANK = { from: -0.6, to: 0.42, in: 0.56, out: 0.86, top: 0.62, window: { from: -0.36, to: 0.33, z: 0.71, half: 0.06, y: 0.545 } };
 /** What the effects know, in tiles from the middle of the gun before it aims, ahead, up and aside: where the lump leaves, the lid of the crucible, the lip, where pressed gas gets out. */
-export const PLAN = { mouth: [0.76, 1.08, 0], lid: [POT.x, POT.top, 0], lip: [1.0, 0.99, 0], vent: [-0.7, 0.42, 0.3], crusts: CRUSTS };
+export const PLAN = { mouth: [1.15, 1.2, 0], lid: [POT.x, POT.steps[1], 0], lip: [1.5, 1.04, 0], vent: [-0.75, 0.42, 0.3], crusts: CRUSTS };
 /** One shot, in shares of the loading: the level sinks and the pipes jerk, the charge is lit, the shutter opens; and in seconds after it: the shutter falls shut. */
 export const SHOT = { sinks: [0.815, 0.85], lit: 0.865, opens: 0.993, shuts: [0.26, 0.36] };
-/** Channels of light and colour: the seams of the lid, the iron in the throat and its walls, the lip. */
-const SEAMS = 5, IRON = 6, WALLS = 7, LIP = 8, FUEL = 9;
+/** Channels of light and colour: the gap round the lid and its cracks, the iron in the spout and its walls, the lip; then colours alone: the fuel, and the rubbed edges, which give a little more back by night. */
+const SEAMS = 5, IRON = 6, WALLS = 7, LIP = 8, FUEL = 9, EDGE = 10;
 const hot = (ch, k = 1) => ({ c: [k, k, k], r: 0.55, m: 0, g: ch, t: ch });
 
 /** The colours in which iron cools, as on the ground (fx/iron.ts): 1 = white-hot, below 0.12 dark. */
@@ -32,206 +33,250 @@ export function iron(h) {
   const s = (a, b) => smooth(clamp01((h - a) / (b - a)));
   // Its last glow is a dull orange, never red: red belongs to the eyes of the monsters.
   const red = 3.35 * s(0.12, 0.62) * (0.3 + 0.7 * s(0.38, 0.85));
-  return [red, Math.max(0.27 * red, 2.8 * s(0.24, 0.92) ** 1.85), 1.6 * s(0.4, 0.98) ** 1.9];
+  return [red, Math.max(0.33 * red, 2.8 * s(0.24, 0.92) ** 1.85), 1.6 * s(0.4, 0.98) ** 1.9];
 }
 
 function colours() {
   const C = slots('thermobaric');
   return {
-    bed: tone(C.frame, 0.85), bedTop: tone(C.metal, 0.4), hole: tone(C.dark, 0.05), shade: tone(C.dark, 0.3), ring: own('#2c3135', 0.6, 0.35),
-    // Dark steel, of one family with the railgun.
-    hull: own('#454d54', 0.72, 0.16), roof: own('#525b62', 0.68, 0.16), low: own('#343b41', 0.74, 0.16), worn: own('#929a9f', 0.48, 0.38), edge: own('#7a838a', 0.55, 0.3),
-    frame: own('#2a2f34', 0.6, 0.35), frameTop: own('#474f56', 0.55, 0.35), fin: own('#565e64', 0.5, 0.4),
-    // Fired clay, pale and worn; darker where the heat comes through.
-    clay: own('#857c70', 0.93, 0), clayTop: own('#978d7f', 0.92, 0), stain: own('#6f665b', 0.94, 0), lid: own('#5f574d', 0.95, 0), lidTop: own('#81776a', 0.94, 0), burnt: own('#3b352f', 0.95, 0),
-    copper: own('#6e4c39', 0.5, 0.5), copperDark: own('#4b382d', 0.6, 0.45), cap: own('#8d8677', 0.5, 0.4), slag: own('#1d1a18', 0.9, 0.05),
+    bed: tone(C.frame, 0.85), bedTop: tone(C.metal, 0.4), hole: tone(C.dark, 0.05), ring: own('#2c3135', 0.6, 0.35),
+    // Dark gunmetal, of one family with the railgun.
+    hull: own('#4a5259', 0.84, 0.12), roof: own('#5f676e', 0.82, 0.12), low: own('#32383d', 0.85, 0.12), worn: { ...own('#98a1a6', 0.5, 0.25), t: EDGE }, dull: { ...own('#3a4149', 0.74, 0.2), t: EDGE },
+    frame: own('#262b30', 0.7, 0.25), frameTop: own('#3d454c', 0.7, 0.22),
+    // Fired clay, grey-brown and worn, blackened by the heat; and iron that ran over and set.
+    clay: own('#6f675c', 0.93, 0), clayTop: own('#7d7468', 0.92, 0), burnt: own('#37322d', 0.94, 0), lid: own('#443f39', 0.93, 0.02), lidTop: own('#565049', 0.92, 0.02), slag: own('#17161a', 0.42, 0.35),
+    copper: own('#6e4c39', 0.5, 0.5), copperDark: own('#4b382d', 0.6, 0.45), cap: own('#7d776a', 0.5, 0.4),
   };
 }
-const eight = (a, b, k, x = 0) => [[x + a, -b + k], [x + a, b - k], [x + a - k, b], [x - a + k, b], [x - a, b - k], [x - a, -b + k], [x - a + k, -b], [x + a - k, -b]];
-const side = (s, line) => line.map(([x, z]) => [x, z * s]);
-/** A body with sloping sides between two outlines of as many corners, [x, z] each; the edges between its plates are worn. `y1` = one height, or one for each upper corner. */
-function hood(m, low, high, y0, y1, P, top, C, thick = 0.01) {
-  const n = low.length, area = low.reduce((q, [x, z], i) => { const [u, v] = low[(i + 1) % n]; return q + x * v - u * z; }, 0), roof = high.map(([x, z], i) => [x, Array.isArray(y1) ? y1[i] : y1, z]);
-  for (let i = 0; i < n; i++) {
-    const e = (i + 1) % n, A = [low[i][0], y0, low[i][1]], B = [low[e][0], y0, low[e][1]], D = roof[i], E = roof[e];
-    m.fan(area < 0 ? [A, B, E, D] : [B, A, D, E], P);
-    if (C) m.tube([[...D, thick], [...E, thick]], 4, C, { cap: false });
+const noise = (i, k = 0) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
+/** Smooth noise in space, 0..1. */
+function cloud(x, y, z) {
+  const [i, j, k] = [x, y, z].map(Math.floor), [u, v, w] = [x - i, y - j, z - k].map(smooth), at = (a, b, c) => noise((i + a) * 7 + (j + b) * 131 + (k + c) * 17.3, 1);
+  return lerp(lerp(lerp(at(0, 0, 0), at(1, 0, 0), u), lerp(at(0, 1, 0), at(1, 1, 0), u), v), lerp(lerp(at(0, 0, 1), at(1, 0, 1), u), lerp(at(0, 1, 1), at(1, 1, 1), u), v), w);
+}
+/** What use has done to a spot: clouds of wear, and soot that thickens toward the lip and round the lid. */
+function used(P, [x, y, z]) {
+  const a = cloud(x * 2.1, y * 2.1 + 9, z * 2.1), b = cloud(x * 6.3 + 5, y * 6.3, z * 6.3), soot = smooth(clamp01((x - 1.0 + 0.5 * (b - 0.5)) / 0.55)) * (Math.abs(z) < 0.5 ? 1 : 0);
+  const k = (1 + 0.55 * (a - 0.5) + 0.3 * (b - 0.5)) * (1 - 0.62 * soot);
+  return { ...P, c: [P.c[0] * k * (1 + 0.1 * soot), P.c[1] * k, P.c[2] * k * (1 - 0.1 * soot)] };
+}
+/** A flat plate that looks toward `out`, whichever way its corners run, cut small enough that wear lies on it. */
+function plate(m, pts, P, out, fine = 0.3) {
+  const [a, b, c] = pts, u = b.map((v, i) => v - a[i]), v = c.map((w, i) => w - a[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const way = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0 ? pts.slice().reverse() : pts, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), mid = (p, q) => p.map((w, i) => (w + q[i]) / 2);
+  // What glows is hotter here and cooler there, without an edge between.
+  if (P.g) { const at = (q) => ({ ...P, c: P.c.map((v) => v * (0.62 + 0.76 * cloud(q[0] * 7 + 3, q[1] * 7, q[2] * 7 + 7))) }); for (let i = 1; i + 1 < way.length; i++) m.tri(way[0], way[i], way[i + 1], at(way[0]), at(way[i]), at(way[i + 1])); return; }
+  const cutUp = (p, q, r) => {
+    const [pq, qr, rp] = [far(p, q), far(q, r), far(r, p)], most = Math.max(pq, qr, rp);
+    if (most < fine) return void m.tri(p, q, r, used(P, p), used(P, q), used(P, r));
+    if (most === pq) { const d = mid(p, q); cutUp(p, d, r); cutUp(d, q, r); } else if (most === qr) { const d = mid(q, r); cutUp(p, q, d); cutUp(p, d, r); } else { const d = mid(r, p); cutUp(p, q, d); cutUp(d, q, r); }
+  };
+  for (let i = 1; i + 1 < way.length; i++) cutUp(way[0], way[i], way[i + 1]);
+}
+/** An edge between two plates: rubbed bare here, still dark there, never one even line. `r` = how thick at most. */
+function rubbed(m, C, a, b, r = 0.011) {
+  const n = Math.max(2, Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 0.16)), bare = [], pts = [];
+  for (let i = 0; i <= n; i++) {
+    const p = a.map((v, k) => lerp(v, b[k], i / n)), w = smooth(clamp01((0.6 * cloud(p[0] * 2.6 + 3, p[1] * 2.6, p[2] * 2.6 + 11) + 0.4 * cloud(p[0] * 9, p[1] * 9, p[2] * 9 + 5) - 0.36) * 3.4));
+    bare.push(mixPaint(C.dull, C.worn, w));
+    pts.push([...p, r * (0.55 + 0.45 * w)]);
   }
-  if (top) m.fan(area > 0 ? roof.slice().reverse() : roof, top);
+  m.tube(pts, 4, C.worn, { cap: false, paintFn: (i) => bare[i] });
 }
-/** A flat face of four corners that looks along `n`, whichever way its corners run. */
-function face(m, [a, b, c, d], n, P) {
-  const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), way = (u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2];
-  if (way > 0) m.quad(a, b, c, d, n, P); else m.quad(d, c, b, a, n, P);
+const eight = (a, b, k, x = 0) => [[x + a, -b + k], [x + a, b - k], [x + a - k, b], [x - a + k, b], [x - a, b - k], [x - a, -b + k], [x - a + k, -b], [x + a - k, -b]];
+const even = (h, x = POT.x) => eight(h, h, h * 0.586, x);
+const side = (s, line) => line.map(([x, z]) => [x, z * s]);
+/** A body with sloping sides between two outlines of as many corners, [x, z] each; its upper edges are rubbed, `r` thick. `y1` = one height, or one for each upper corner. */
+function hood(m, C, low, high, y0, y1, P, top, r = 0.011) {
+  const n = low.length, cx = low.reduce((q, p) => q + p[0], 0) / n, cz = low.reduce((q, p) => q + p[1], 0) / n, roof = high.map(([x, z], i) => [x, Array.isArray(y1) ? y1[i] : y1, z]);
+  for (let i = 0; i < n; i++) {
+    const e = (i + 1) % n, A = [low[i][0], y0, low[i][1]], B = [low[e][0], y0, low[e][1]];
+    plate(m, [A, B, roof[e], roof[i]], P, [(A[0] + B[0]) / 2 - cx, 0.02, (A[2] + B[2]) / 2 - cz]);
+    if (r) rubbed(m, C, roof[i], roof[e], r);
+  }
+  if (top) plate(m, roof, top, [0, 1, 0]);
 }
-/** A flat ring between two outlines at one height, facing up. */
-function rim(m, out, inn, y, P) {
-  for (let i = 0; i < out.length; i++) { const e = (i + 1) % out.length; face(m, [out[i], out[e], inn[e], inn[i]].map(([x, z]) => [x, y, z]), [0, 1, 0], P); }
-}
-/** The inner faces of a well, looking inward. */
+/** A flat ring between two outlines at one height, facing up; and the inner faces of a well. */
+function rim(m, out, inn, y, P) { for (let i = 0; i < out.length; i++) { const e = (i + 1) % out.length; plate(m, [out[i], out[e], inn[e], inn[i]].map(([x, z]) => [x, y, z]), P, [0, 1, 0]); } }
 function well(m, line, y0, y1, P) {
   const n = line.length, [cx, cz] = [line.reduce((q, p) => q + p[0], 0) / n, line.reduce((q, p) => q + p[1], 0) / n];
-  for (let i = 0; i < n; i++) { const [a, b] = [line[i], line[(i + 1) % n]]; face(m, [[a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]]], [cx - (a[0] + b[0]) / 2, 0.2, cz - (a[1] + b[1]) / 2], P); }
+  for (let i = 0; i < n; i++) { const [a, b] = [line[i], line[(i + 1) % n]]; plate(m, [[a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]]], P, [cx - (a[0] + b[0]) / 2, 0, cz - (a[1] + b[1]) / 2]); }
 }
-/** A plate that stands along x: an outline [x, y], from z0 to z1; `top` = the paint of what faces up. */
+/** A plate that stands along x: a convex outline [x, y], from z0 to z1; `top` = the paint of what faces up. */
 function slab(m, line, z0, z1, P, top = P) {
-  const n = line.length, area = line.reduce((q, [x, y], i) => { const [u, v] = line[(i + 1) % n]; return q + x * v - u * y; }, 0), pts = area > 0 ? line : line.slice().reverse();
-  m.fan(pts.map(([x, y]) => [x, y, z1]), P);
-  m.fan(pts.map(([x, y]) => [x, y, z0]).reverse(), P);
-  for (let i = 0; i < n; i++) { const [a, b] = [pts[i], pts[(i + 1) % n]], ny = a[0] - b[0]; m.fan([[a[0], a[1], z1], [a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1]], ny > 0.02 ? top : P); }
+  const n = line.length, cx = line.reduce((q, p) => q + p[0], 0) / n, cy = line.reduce((q, p) => q + p[1], 0) / n;
+  plate(m, line.map(([x, y]) => [x, y, z1]), P, [0, 0, 1]);
+  plate(m, line.map(([x, y]) => [x, y, z0]), P, [0, 0, -1]);
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [line[i], line[(i + 1) % n]], out = [(b[1] - a[1]), -(b[0] - a[0])], way = out[0] * ((a[0] + b[0]) / 2 - cx) + out[1] * ((a[1] + b[1]) / 2 - cy) < 0 ? -1 : 1, up = (out[1] * way) / (Math.hypot(...out) || 1);
+    plate(m, [[...a, z1], [...a, z0], [...b, z0], [...b, z1]], up > 0.4 ? top : P, [out[0] * way, out[1] * way, 0]);
+  }
 }
 
 function tank(m, C, s, windows) {
-  const { from, to, in: a, out: b, top, window: w } = TANK, line = side(s, [[from, a], [to, a], [to, b], [from + 0.17, b], [from, b - 0.17]]), mid = top - 0.1;
+  const { from, to, in: a, out: b, top, window: w } = TANK, line = side(s, [[from, a], [to, a], [to, b - 0.13], [to - 0.13, b], [from + 0.2, b], [from, b - 0.2]]), mid = top - 0.1, k = 0.03;
   // It stands on the table with a dark joint under it.
-  m.prism(side(s, [[from - 0.02, a - 0.02], [to + 0.02, a - 0.02], [to + 0.02, b + 0.005], [from + 0.16, b + 0.005], [from - 0.02, b - 0.17]]), TABLE.top - 0.01, TABLE.top + 0.012, C.hole, { bevel: 0 });
+  m.prism(line.map(([x, z]) => [x * 1.015, z * 1.015]), TABLE.top - 0.01, TABLE.top + 0.012, C.hole, { bevel: 0 });
   m.prism(line, TABLE.top, mid, C.low, { bevel: 0.02, top: C.hole });
-  const { z, half, y } = w, inn = z - half, out = z + half, k = 0.035;
-  const bar = (x0, x1, z0, z1) => hood(m, side(s, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]), side(s, [[x0 + (x0 === from ? k : 0), z0 + (z0 === a ? k : 0)], [x1 - (x1 === to ? k : 0), z0 + (z0 === a ? k : 0)], [x1 - (x1 === to ? k : 0), z1 - (z1 === b ? k : 0)], [x0 + (x0 === from ? k : 0), z1 - (z1 === b ? k : 0)]]), mid - 0.06, top, C.hull, C.roof, C.worn, 0.007);
+  const { z, half, y } = w, inn = z - half, out = z + half;
+  const bar = (low, high) => hood(m, C, side(s, low), side(s, high), mid - 0.06, top, C.hull, C.roof, 0.008);
+  const front = [[w.to, a], [to, a], [to, b - 0.13], [to - 0.13, b], [w.to, b]].filter((p, i) => i !== 3 || to - 0.13 > w.to), frontIn = [[w.to, a + k], [to - k, a + k], [to - k, b - 0.14], [to - 0.14, b - k], [w.to, b - k]].filter((p, i) => i !== 3 || to - 0.13 > w.to);
+  const rear = [[from, a], [w.from, a], [w.from, b], [from + 0.2, b], [from, b - 0.2]], rearIn = [[from + k, a + k], [w.from, a + k], [w.from, b - k], [from + 0.21, b - k], [from + k, b - 0.21]];
   if (windows) {
     // The roof is a frame about a narrow sunk window: thick glass, and behind it the fuel.
-    bar(w.from, w.to, a, inn);
-    bar(w.from, w.to, out, b);
-    bar(w.to, to, a, b);
+    bar([[w.from, a], [w.to, a], [w.to, inn], [w.from, inn]], [[w.from, a + k], [w.to, a + k], [w.to, inn], [w.from, inn]]);
+    bar([[w.from, out], [w.to, out], [w.to, b], [w.from, b]], [[w.from, out], [w.to, out], [w.to, b - k], [w.from, b - k]]);
+    bar(front, frontIn);
+    bar(rear, rearIn);
     m.box((w.from + w.to) / 2, y - 0.014, z * s, w.to - w.from, 0.02, 2 * half, C.hole, { bevel: 0 });
     m.part(s < 0 ? 'fuel0' : 'fuel1', w.from, y, z * s, () => {
       const n = 9;
       for (let i = 0; i < n; i++) {
-        const [x0, x1] = [lerp(w.from, w.to, i / n), lerp(w.from, w.to, (i + 1) / n)], u = 0.88 + 0.2 * Math.abs(Math.sin(i * 12.99 + s) * 43758.5 % 1), P = { c: [0.27 * u, 0.2 * u, 0.105 * u ** 1.3], r: 0.3, m: 0.12, g: 0, t: FUEL };
-        face(m, [[x0, y, z * s + half - 0.012], [x1, y, z * s + half - 0.012], [x1, y, z * s - half + 0.012], [x0, y, z * s - half + 0.012]], [0, 1, 0], P);
+        const [x0, x1] = [lerp(w.from, w.to, i / n), lerp(w.from, w.to, (i + 1) / n)], u = 0.88 + 0.2 * noise(i, s + 2);
+        m.plane((x0 + x1) / 2, y, z * s, x1 - x0, 2 * half - 0.024, { c: [0.27 * u, 0.2 * u, 0.105 * u ** 1.3], r: 0.3, m: 0.12, g: 0, t: FUEL });
       }
     }, 'table');
-    // A bar holds the glass.
     m.box(lerp(w.from, w.to, 0.4), y + 0.022, z * s, 0.03, 0.03, 2 * half, C.frameTop, { bevel: 0.006 });
   } else {
     // The same tank with a plain lid: one long hatch in a groove.
-    bar(w.from, to, a, b);
-    m.box((w.from + to) / 2, top + 0.001, z * s, to - w.from - 0.12, 0.01, 0.2, C.hole, { bevel: 0 });
-    m.box((w.from + to) / 2, top + 0.008, z * s, to - w.from - 0.15, 0.024, 0.17, C.hull, { bevel: 0.01, top: C.roof });
+    bar(line.map(([x, z2]) => [x, z2 * s]), [[from + k, a + k], [to - k, a + k], [to - k, b - 0.14], [to - 0.14, b - k], [from + 0.21, b - k], [from + k, b - 0.21]]);
+    m.box((w.from + w.to) / 2, top + 0.001, z * s, w.to - w.from, 0.01, 0.17, C.hole, { bevel: 0 });
+    m.box((w.from + w.to) / 2, top + 0.008, z * s, w.to - w.from - 0.03, 0.024, 0.14, C.hull, { bevel: 0.01, top: C.roof });
   }
-  // The rear end, with the cap where an otter pours it in.
-  hood(m, side(s, [[from, a], [w.from, a], [w.from, b], [from + 0.17, b], [from, b - 0.17]]), side(s, [[from + k, a + k], [w.from, a + k], [w.from, b - k], [from + 0.18, b - k], [from + k, b - 0.18]]), mid - 0.06, top, C.hull, C.roof, C.worn, 0.007);
-  m.cyl(-0.505, top + 0.012, 0.6 * s, 0.083, 0.03, 8, C.hole, { bevel: 0.004, turn: 0.39 });
-  m.cyl(-0.505, top + 0.035, 0.6 * s, 0.068, 0.05, 8, C.cap, { bevel: 0.014, turn: 0.39 });
-  m.box(-0.505, top + 0.07, 0.6 * s, 0.105, 0.025, 0.03, C.frameTop, { bevel: 0.008 });
+  // The cap at its rear, where an otter pours it in.
+  m.cyl(-0.475, top + 0.012, 0.67 * s, 0.078, 0.03, 8, C.hole, { bevel: 0.004, turn: 0.39 });
+  m.cyl(-0.475, top + 0.035, 0.67 * s, 0.062, 0.05, 8, C.cap, { bevel: 0.014, turn: 0.39 });
+}
+/** Iron that boiled over and set: from the gap over the rim and down the wall, thick and thin, none like another. `a` = where round the crucible, `down` = how far it ran. */
+function run(m, C, a, wide, down, k) {
+  const R = (h) => { const q = ((a % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4), t = q > Math.PI / 8 ? q - Math.PI / 4 : q; return h / Math.cos(t); }, c = Math.cos(a), d = Math.sin(a), { x, half, in: inn, top } = POT, pts = [], n = 4 + Math.round(down * 9);
+  const spot = (r, y, q, j) => { const bend = 0.05 * (noise(k, j) - 0.5) * j; pts.push([x + c * r - d * bend, y, d * r + c * bend, wide * q]); };
+  spot(R(inn) - 0.02, top - 0.03, 0.8, 0);
+  spot(R((inn + half) / 2), top + 0.012, 1.15, 1);
+  spot(R(half) + 0.03, top - 0.03, 1.0, 1.4);
+  for (let j = 0; j <= n; j++) { const u = j / n; spot(R(lerp(half, POT.foot, u * down)) + 0.045, top - 0.08 - down * u, (0.8 + 0.25 * noise(k, j + 9)) * (1 - 0.35 * u) + (j === n ? 0.35 : 0), 2 + j * 0.3); }
+  m.tube(pts, 7, C.slag, { flatY: 0.9 });
 }
 function crucible(m, C) {
-  const { x, half, in: r, top } = POT, k = (h) => h * 0.586, line = (h) => eight(h, h, k(h), x), floor = TABLE.top;
-  m.prism(line(half + 0.085), floor - 0.01, floor + 0.012, C.hole, { bevel: 0 });
-  // The foot and the collar of the frame, dark steel; between them the clay wall, a little narrower toward the top.
-  hood(m, line(half + 0.06), line(half + 0.035), floor, floor + 0.14, C.frame, C.frameTop, C.edge, 0.007);
-  hood(m, line(half + 0.01), line(half - 0.015), floor + 0.14, top - 0.03, C.clay, null, null);
-  const collar = [line(half + 0.045), line(half + 0.03), line(half - 0.035)];
-  hood(m, line(half + 0.035), collar[0], top - 0.17, top - 0.05, C.frame, null, null);
-  hood(m, collar[0], collar[1], top - 0.05, top - 0.02, C.frameTop, null, C.edge, 0.008);
-  rim(m, collar[1], collar[2], top - 0.02, C.frameTop);
-  // The clay stands out of the frame, thick; its inner edge is burnt.
-  hood(m, collar[2], line(half - 0.055), top - 0.02, top + 0.02, C.clay, null, null);
-  rim(m, line(half - 0.055), line(r + 0.03), top + 0.02, C.clayTop);
-  rim(m, line(r + 0.03), line(r), top + 0.02, C.burnt);
-  well(m, line(r), top - 0.08, top + 0.02, C.burnt);
-  // Eight posts tie foot and collar together.
-  for (const [px, pz] of line(half + 0.03)) { const a = Math.atan2(pz, px - x); m.at(px, 0, pz, -a, () => m.box(0, (floor + top) / 2 - 0.03, 0, 0.05, top - floor - 0.06, 0.055, C.frame, { bevel: 0.012, top: C.frameTop })); }
-  // The lid: thick slabs of clay laid side by side, no two alike. What leaks between them and past them is the only sign of the fire inside.
-  const gap = line(r - 0.002);
-  for (let i = 0; i < 8; i++) { const e = (i + 1) % 8; m.tri([x, top - 0.062, 0], [gap[e][0], top - 0.062, gap[e][1]], [gap[i][0], top - 0.062, gap[i][1]], hot(1 + (i * 3) % SEAMS, 0.8)); }
-  const g = 0.011, R = r - 0.018, c = R - k(R), w = (z) => Math.min(R, R - Math.abs(z) + c);
-  const tile = (z0, z1, u0, u1, y) => {
-    // Cut to the octagon where it reaches the wall of the crucible.
-    const e = (z, u, s) => (Math.abs(u) > R - 0.001 ? s * w(z) : u), zs = [z0, ...[-c, c].filter((z) => z > z0 + 0.01 && z < z1 - 0.01), z1];
-    m.prism([...zs.map((z) => [x + e(z, u1, 1), z]), ...zs.slice().reverse().map((z) => [x + e(z, u0, -1), z])], top - 0.075, top + y, C.lid, { bevel: 0.016, top: C.lidTop });
-  };
-  tile(-R, -0.075 - g, -R, -0.055 - g, -0.022);
-  tile(-R, -0.075 - g, -0.055 + g, R, -0.01);
-  tile(-0.075 + g, 0.085 - g, -R, R, -0.004);
-  tile(0.085 + g, R, -R, R, -0.018);
-  // A bar of the frame holds it down.
-  m.box(x + 0.035, top + 0.012, 0, 0.05, 0.034, 2 * half - 0.02, C.frame, { bevel: 0.012, top: C.frameTop });
-  for (const s of [-1, 1]) m.box(x + 0.035, top + 0.018, s * (half - 0.03), 0.1, 0.05, 0.07, C.frame, { bevel: 0.014, top: C.frameTop });
-  // Fins at its back carry the heat off.
-  for (let i = -2; i <= 2; i++) m.box(x - half - 0.1, 0.62, i * 0.075, 0.16, 0.5, 0.022, C.frame, { bevel: 0, top: C.fin });
+  const { x, foot, half, in: r, top, lid, steps } = POT, floor = TABLE.top;
+  m.prism(even(foot + 0.05), floor - 0.01, floor + 0.012, C.hole, { bevel: 0 });
+  // The foot of the frame, the thick clay wall in it, and the collar that holds it; heavy steel, few parts.
+  hood(m, C, even(foot + 0.03), even(foot + 0.01), floor, floor + 0.2, C.low, C.hull, 0.01);
+  hood(m, C, even(foot - 0.02), even(half - 0.01), floor + 0.2, top - 0.2, C.clay, null, 0);
+  hood(m, C, even(half + 0.035), even(half + 0.03), top - 0.3, top - 0.03, C.hull, null, 0.012);
+  hood(m, C, even(half + 0.03), even(half), top - 0.03, top, C.roof, null, 0);
+  rim(m, even(half), even(r + 0.018), top, C.burnt);
+  rim(m, even(r + 0.018), even(r), top, C.hole);
+  well(m, even(r), top - 0.1, top, C.burnt);
+  // In the gap round the lid one sees the fire, here more and there less.
+  const gap = even(r - 0.001), under = even(lid - 0.03);
+  for (let i = 0; i < 8; i++) { const e = (i + 1) % 8; plate(m, [gap[i], gap[e], under[e], under[i]].map(([u, z]) => [u, top - 0.05, z]), hot(1 + (i * 3) % SEAMS, 0.55 + 0.4 * noise(i, 5)), [0, 1, 0]); }
+  // The lid, one thick piece in two steps: steel below, blackened clay above.
+  hood(m, C, even(lid), even(lid - 0.012), top - 0.06, steps[0] - 0.03, C.low, null, 0.012);
+  hood(m, C, even(lid - 0.012), even(lid - 0.05), steps[0] - 0.03, steps[0], C.frameTop, C.frame, 0);
+  hood(m, C, even(lid - 0.085), even(lid - 0.15), steps[0], steps[1], C.lid, C.lidTop, 0);
+  // Its hinge at the back: two thick knuckles on the frame, and an arm that holds the lid in its middle.
+  const back = x - half;
+  m.box(back - 0.055, top - 0.1, 0, 0.16, 0.34, 0.48, C.low, { bevel: 0.03, top: C.hull });
+  m.cyl(back - 0.05, top + 0.09, 0, 0.066, 0.42, 10, C.frame, { axis: 'z', bevel: 0.012, capStart: true, top: C.worn });
+  // Along x: height of its top, half its width, and how thick it is: broad at the hinge, narrower toward its end, over the whole lid.
+  const arm = [[back - 0.05, top + 0.165, 0.15, 0.12], [back + 0.15, steps[1] + 0.05, 0.135, 0.12], [x + 0.17, steps[1] + 0.05, 0.095, 0.08], [x + 0.3, steps[0] + 0.045, 0.085, 0.09], [x + lid - 0.01, steps[0] + 0.03, 0.08, 0.1]];
+  for (let i = 0; i + 1 < arm.length; i++) {
+    const [[x0, y0, w0, t0], [x1, y1, w1, t1]] = [arm[i], arm[i + 1]];
+    plate(m, [[x0, y0, -w0], [x0, y0, w0], [x1, y1, w1], [x1, y1, -w1]], C.hull, [0, 1, 0]);
+    for (const s of [-1, 1]) { plate(m, [[x0, y0, s * w0], [x1, y1, s * w1], [x1, y1 - t1, s * w1], [x0, y0 - t0, s * w0]], C.low, [0, 0, s]); rubbed(m, C, [x0, y0, s * w0], [x1, y1, s * w1], 0.01); }
+  }
+  const [ex, ey, ew, et] = arm[arm.length - 1];
+  plate(m, [[ex, ey, -ew], [ex, ey, ew], [ex, ey - et, ew], [ex, ey - et, -ew]], C.low, [1, 0, 0]);
+  // Two cracks in the clay of the lid.
+  const crack = (pts, ch) => pts.slice(1).forEach(([u1, z1, w1], i) => {
+    const [u0, z0, w0] = pts[i], l = Math.hypot(u1 - u0, z1 - z0), nx = -(z1 - z0) / l, nz = (u1 - u0) / l, y = steps[1] + 0.003;
+    plate(m, [[x + u0 + nx * w0, y, z0 + nz * w0], [x + u1 + nx * w1, y, z1 + nz * w1], [x + u1 - nx * w1, y, z1 - nz * w1], [x + u0 - nx * w0, y, z0 - nz * w0]], hot(ch, 0.8), [0, 1, 0]);
+  });
+  crack([[0.12, 0.09, 0.005], [0.15, 0.125, 0.009], [0.08, 0.15, 0.007], [0.05, 0.19, 0.008], [-0.02, 0.215, 0.004]], 2);
+  crack([[-0.1, -0.13, 0.003], [-0.04, -0.15, 0.007], [-0.03, -0.19, 0.006], [0.03, -0.22, 0.003]], 4);
+  // What boiled over: a crust on part of the rim, and runs down its right side and two on the left.
+  const crust = (from, to, k) => { const n = 14, pts = []; for (let i = 0; i <= n; i++) { const a = lerp(from, to, i / n), q = ((a % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4), t = q > Math.PI / 8 ? q - Math.PI / 4 : q; pts.push([x + (Math.cos(a) * (half - 0.018 + 0.022 * noise(i, k))) / Math.cos(t), top + 0.004, (Math.sin(a) * (half - 0.018 + 0.022 * noise(i, k))) / Math.cos(t), (0.036 + 0.02 * noise(i, k + 1)) * (i && i < n ? 1 : 0.6)]); } m.tube(pts, 7, C.slag, { flatY: 0.55 }); };
+  crust(0.62, 1.95, 3);
+  crust(-2.2, -1.55, 8);
+  for (const [i, [a, wide, down]] of [[0.72, 0.04, 0.2], [0.95, 0.055, 0.5], [1.2, 0.036, 0.3], [1.5, 0.062, 0.62], [1.78, 0.04, 0.24], [-1.7, 0.045, 0.34], [-2.05, 0.034, 0.16]].entries()) run(m, C, a, wide, down, i + 1);
 }
-function throat(m, C) {
-  const { rear: [rx, ry], front: [fx, fy], in: a, out: b, deep } = MOUTH;
+function spout(m, C) {
+  const { rear: [rx, ry], front: [fx, fy], in: a, wall: b, out: c, deep } = MOUTH, end = LEAF / LONG;
   const at = (u, d = 0) => [lerp(rx, fx, u) - d * Math.sin(SLOPE), lerp(ry, fy, u) - d * Math.cos(SLOPE)];
   for (const s of [-1, 1]) {
-    const [z0, z1] = s < 0 ? [-b, -a] : [a, b];
-    slab(m, [[0.24, 0.4], [0.98, 0.84], [fx + 0.02, fy - 0.03], [fx, fy], [rx, ry], [0.24, 1.06]], z0, z1, C.clay, C.clayTop);
-    // Its cradle: a cheek of steel on each side, cut low enough to leave the clay in sight.
-    slab(m, [[0.3, TABLE.top], [0.72, TABLE.top], [0.95, 0.79], [0.9, 0.92], [0.5, 1.07], [0.3, 0.98]], s < 0 ? -b - 0.045 : b, s < 0 ? -b : b + 0.045, C.frame, C.frameTop);
+    const z = (p, q) => (s < 0 ? [-q, -p] : [p, q]);
+    // The lining of clay, and round it thick steel, a little lower; toward the lip the steel ends and the bare clay goes on.
+    slab(m, [[rx, 0.68], [0.9, 0.74], [fx - 0.04, fy - 0.2], [fx + 0.02, fy - 0.07], [fx, fy], [rx, ry - 0.003]], ...z(a, b), C.clay, C.clayTop);
+    const steel = [[0.24, 0.5], [0.86, 0.7], [1.36, 0.86], at(0.9, 0.05), at(0.84, 0.012), [rx + 0.02, ry - 0.03], [0.24, ry - 0.12]];
+    slab(m, steel, ...z(b, c), C.hull, C.roof);
+    rubbed(m, C, [...steel[4], s * c], [...steel[5], s * c], 0.013);
+    rubbed(m, C, [...steel[5], s * c], [...steel[6], s * c], 0.011);
+    rubbed(m, C, [...steel[4], s * c], [...steel[3], s * c], 0.011);
+    // One strong arm carries it from the table.
+    slab(m, [[0.42, TABLE.top], [0.78, TABLE.top], [1.0, 0.78], [0.96, 0.94], [0.7, 0.98], [0.5, 0.8]], ...z(c, c + 0.07), C.low, C.hull);
     // Inside, over the iron, the wall takes its heat.
-    face(m, [at(0.02, deep), at(0.98, deep), at(0.98, 0.004), at(0.02, 0.004)].map(([x, y]) => [x, y, s * (a - 0.002)]), [0, 0, -s], hot(WALLS));
-    // The hinge.
-    m.at(rx, ry, 0, 0, () => { for (const u of [0.18, 0.62]) m.box(LONG * u, 0.005, s * (b - 0.02), 0.11, 0.05, 0.05, C.frame, { bevel: 0.012, top: C.frameTop }); }, 0, -SLOPE);
+    plate(m, [at(0.02, deep), at(end, deep), at(end, 0.004), at(0.02, 0.004)].map(([x, y]) => [x, y, s * (a - 0.002)]), hot(WALLS), [0, 0, -s]);
+    plate(m, [at(end, deep), at(1, deep - 0.05), at(1, 0.03), at(end, 0.05)].map(([x, y]) => [x, y, s * (a - 0.002)]), hot(LIP, 0.6), [0, 0, -s]);
   }
-  slab(m, [[0.24, 0.6], [rx + 0.02, 0.8], at(0.03, 0), [rx, ry], [0.24, 1.06]], -a, a, C.clay, C.clayTop);
-  // Soot where the leaves meet the clay, and a clamp of steel that holds the throat to the crucible.
-  const back = (u, lift) => [lerp(0.24, rx, u), lerp(1.06, ry, u) + lift];
-  m.quad([...back(0.66, 0.002), a], [...back(1, 0.002), a], [...back(1, 0.002), -a], [...back(0.66, 0.002), -a], [-0.55, 0.83, 0], C.stain);
-  slab(m, [back(0.18, -0.02), back(0.18, 0.026), back(0.56, 0.026), back(0.56, -0.02)], -b - 0.03, b + 0.03, C.frame, C.frameTop);
-  for (const s of [-1, 1]) m.at(lerp(0.24, rx, 0.37), lerp(1.06, ry, 0.37) + 0.03, s * (b - 0.07), 0, () => m.cyl(0, 0.008, 0, 0.03, 0.025, 6, C.fin, { bevel: 0.006 }), 0, 0.59);
-  slab(m, [[0.6, 0.55], [0.98, 0.84], [fx + 0.02, fy - 0.03], [fx, fy], at(0.94, 0), at(0.94, deep + 0.05)], -a, a, C.clay, C.clay);
-  // The lip, burnt black by what runs over it; it glows for a while after each throw.
-  slab(m, [at(0.8, 0.05), at(0.8, -0.004), at(0.84, -0.022), at(0.99, -0.018), [fx + 0.036, fy - 0.03], [fx + 0.014, fy - 0.085], at(0.97, 0.05)], -a - 0.045, a + 0.045, hot(LIP));
+  // Roof and floor.
+  slab(m, [[0.24, 0.8], [rx + 0.02, 1.0], at(0.03, 0), [rx, ry], [0.24, ry - 0.02]], -c, c, C.hull, C.roof);
+  rubbed(m, C, [rx, ry, -c], [rx, ry, c], 0.013);
+  // A heavy strap over its root, bolted down.
+  slab(m, [[0.36, ry - 0.03], [0.36, ry + 0.022], [0.375, ry + 0.034], [0.505, ry + 0.034], [0.52, ry + 0.022], [0.52, ry - 0.03]], -c - 0.035, c + 0.035, C.low, C.hull);
+  for (const e of [0.37, 0.51]) rubbed(m, C, [e, ry + 0.03, -c - 0.03], [e, ry + 0.03, c + 0.03], 0.009);
+  for (const s of [-1, 1]) m.cyl(0.44, ry + 0.045, s * (c - 0.06), 0.036, 0.03, 6, C.dull, { bevel: 0.008 });
+  slab(m, [[0.6, 0.58], [0.9, 0.7], [fx - 0.06, fy - 0.24], at(0.97, deep + 0.02), [0.6, 0.85]], -b, b, C.low, C.clay);
+  // The lip: the bare floor of the spout in front of the leaves, bent down over its end, scorched black; it glows for a while after each throw.
+  const lip = [at(end - 0.02, deep - 0.03), at(0.8, deep - 0.045), at(0.95, deep - 0.05), [fx + 0.05, fy - 0.15], [fx + 0.055, fy - 0.22]];
+  for (let i = 0; i + 1 < lip.length; i++) for (let j = 0; j < 4; j++) { const [z0, z1] = [-a + (a * j) / 2, -a + (a * (j + 1)) / 2]; plate(m, [[...lip[i], z0], [...lip[i + 1], z0], [...lip[i + 1], z1], [...lip[i], z1]], hot(LIP), [0.5, 1, 0]); }
+  // Old slag along its end, thick and thin.
+  m.tube(Array.from({ length: 15 }, (_, i) => [fx + 0.035 + 0.02 * noise(i, 41), fy - 0.18 + 0.012 * noise(i, 42), lerp(-b + 0.03, b - 0.03, i / 14), 0.026 + 0.022 * noise(i, 43)]), 7, C.slag, { flatY: 0.8 });
   // The iron, white, and uneven: brighter where it wells up, with no pattern in it.
-  const n = 5, k = 4, jog = (i, j, q) => (Math.abs(Math.sin(i * 12.99 + j * 78.2 + q) * 43758.5) % 1) - 0.5;
-  const spot = (i, j) => {
-    const [x, y] = at(0.02 + (0.9 * (i + (i % n ? jog(i, j, 1) * 0.9 : 0))) / n, deep);
-    return [x, y, -a + (2 * a * (j + (j % k ? jog(i, j, 2) * 0.9 : 0))) / k];
-  };
-  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) face(m, [spot(i, j), spot(i + 1, j), spot(i + 1, j + 1), spot(i, j + 1)], [Math.sin(SLOPE), Math.cos(SLOPE), 0], hot(IRON, 0.85 + 0.5 * jog(i, j, 3)));
+  const n = 5, k = 4, jog = (i, j, q) => noise(i * 7 + j * 3, q + 20) - 0.5;
+  const spot = (i, j) => [...at(0.02 + ((end - 0.02) * (i + (i % n ? jog(i, j, 1) * 0.9 : 0))) / n, deep), -a + (2 * a * (j + (j % k ? jog(i, j, 2) * 0.9 : 0))) / k];
+  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) plate(m, [spot(i, j), spot(i + 1, j), spot(i + 1, j + 1), spot(i, j + 1)], hot(IRON), [0, 1, 0]);
 }
 
 function gun(cap, windows) {
   const m = new Mesher(), C = colours();
   // The base on the wall, and between it and the turntable a dark gap.
   m.prism(eight(0.955, 0.955, 0.3), DOWN, 0.07, C.bed, { bevel: 0.05, top: C.bedTop });
-  m.lathe(0, 0, 0, [[0.945, 0.065, 1], [0.945, 0.12, 1], [0.925, 0.14, 1], [0.875, 0.14, 1], [0.86, 0.12, 1], [0.86, 0.03, 1], [0.5, 0.03]], 48, C.ring, { paintFn: (i) => (i < 1 ? C.ring : i < 3 ? C.frameTop : i < 4 ? C.ring : C.hole) });
+  m.lathe(0, 0, 0, [[0.945, 0.065, 1], [0.945, 0.12, 1], [0.925, 0.14, 1], [0.895, 0.14, 1], [0.88, 0.12, 1], [0.88, 0.03, 1], [0.5, 0.03]], 48, C.ring, { paintFn: (i) => (i < 1 ? C.ring : i < 3 ? C.frameTop : i < 4 ? C.ring : C.hole) });
   m.part('table', 0, 0, 0, () => {
-    const h = TABLE.half, cut = 0.35;
+    const h = TABLE.half, cut = 0.36;
     m.prism(eight(h - 0.06, h - 0.06, cut), 0.05, 0.17, C.hole, { bevel: 0 });
-    m.prism(eight(h, h, cut), 0.16, 0.24, C.low, { bevel: 0.02, top: C.hull });
-    m.prism(eight(h - 0.035, h - 0.035, cut - 0.01), 0.23, TABLE.top, C.hole, { bevel: 0.02, top: C.low });
-    // Two sloping shields at the front corners, each a heavy plate on a lower one, a deep groove between them.
-    for (const s of [-1, 1]) {
-      hood(m, side(s, [[0.4, 0.4], [0.76, 0.4], [0.78, 0.48], [0.47, 0.79], [0.4, 0.79]]), side(s, [[0.41, 0.4], [0.7, 0.4], [0.71, 0.45], [0.45, 0.71], [0.41, 0.71]]), 0.24, [0.62, 0.42, 0.42, 0.5, 0.5], C.low, C.hole, C.edge, 0.007);
-      hood(m, side(s, [[0.42, 0.42], [0.66, 0.42], [0.66, 0.455], [0.45, 0.665], [0.42, 0.665]]), side(s, [[0.43, 0.43], [0.62, 0.43], [0.625, 0.445], [0.445, 0.63], [0.43, 0.63]]), 0.4, [0.74, 0.56, 0.555, 0.64, 0.65], C.hull, C.roof, C.worn, 0.009);
-      tank(m, C, s, windows);
-    }
-    // The receiver of the pressed gas across the back, low, with the slots where it blows off.
-    hood(m, [[-0.77, -0.4], [-0.62, -0.42], [-0.62, 0.42], [-0.77, 0.4]], [[-0.745, -0.36], [-0.64, -0.38], [-0.64, 0.38], [-0.745, 0.36]], 0.26, 0.5, C.low, C.hull, C.edge, 0.008);
-    for (const s of [-1, 1]) for (const x of [-0.72, -0.685]) m.box(x, 0.502, s * 0.21, 0.014, 0.008, 0.22, C.hole, { bevel: 0 });
-    m.box(-0.69, 0.51, 0, 0.09, 0.03, 0.09, C.frame, { bevel: 0.012, top: C.frameTop });
+    hood(m, C, eight(h, h, cut), eight(h - 0.03, h - 0.03, cut - 0.01), 0.16, TABLE.top, C.low, C.low, 0.009);
+    for (const s of [-1, 1]) tank(m, C, s, windows);
+    // The receiver of the pressed gas across the back, low and plain.
+    hood(m, C, [[-0.8, -0.38], [-0.62, -0.42], [-0.62, 0.42], [-0.8, 0.38]], [[-0.765, -0.33], [-0.62, -0.38], [-0.62, 0.38], [-0.765, 0.33]], 0.24, [0.5, 0.62, 0.62, 0.5], C.hull, C.roof, 0.01);
     crucible(m, C);
-    throat(m, C);
+    spout(m, C);
     // Crusts of slag, frozen on the lip and on what lies under it: one more with each throw.
-    const spots = [[1.0, 1.0, 0.14, 0.045], [0.955, 1.03, -0.18, 0.038], [1.045, 0.95, -0.04, 0.042], [0.86, 0.985, 0.335, 0.036], [0.64, 0.58, -0.47, 0.04], [0.57, 0.62, 0.5, 0.033]];
+    const spots = [[1.5, 0.985, 0.2, 0.085], [1.38, 1.02, -0.24, 0.075], [1.6, 0.94, -0.08, 0.075], [1.3, 1.185, 0.4, 0.06], [1.54, 1.1, -0.36, 0.06], [1.4, 1.0, 0.05, 0.07]];
     spots.forEach(([x, y, z, r], i) => m.part(`crust${i}`, x, y, z, () => {
-      m.ball(x, y, z, r * 1.25, r * 0.5, r, C.slag, { seg: 6, rings: 4 });
-      m.ball(x + r * 0.9, y - r * 0.25, z + r * 0.7, r * 0.5, r * 0.32, r * 0.5, C.slag, { seg: 5, rings: 3 });
+      for (let k = 0; k < 3; k++) m.ball(x + r * 1.1 * (noise(i, k + 50) - 0.5), y - 0.004 * k, z + r * 1.8 * (noise(i, k + 60) - 0.5), r * (0.6 + 0.5 * noise(i, k + 70)), r * (0.24 + 0.16 * noise(i, k + 80)), r * (0.55 + 0.6 * noise(i, k + 90)), C.slag, { seg: 7, rings: 4 });
     }, 'table'));
   });
   // The pipes: straight from each tank into the wall of the crucible.
   m.part('pipes', 0, 0, 0, () => {
     for (const s of [-1, 1]) {
-      const way = [[-0.36, 0.6, 0.53], [-0.36, 0.76, 0.52], [-0.36, 0.83, 0.48], [-0.33, 0.84, 0.4], [-0.27, 0.84, 0.25]];
-      m.tube(way.map(([x, y, z]) => [x, y, z * s, 0.05]), 10, C.copper);
-      m.cyl(-0.36, 0.655, 0.527 * s, 0.076, 0.035, 8, C.copperDark, { bevel: 0.01, turn: 0.39 });
-      m.at(-0.335, 0.84, 0.41 * s, 0, () => m.cyl(0, 0, 0, 0.074, 0.035, 8, C.copperDark, { axis: 'z', bevel: 0.01, capStart: true, turn: 0.39 }), 0, 0);
+      const way = [[-0.46, 0.4, 0.6], [-0.44, 0.7, 0.58], [-0.43, 0.79, 0.55], [-0.41, 0.82, 0.48], [-0.34, 0.82, 0.3]];
+      m.tube(way.map(([x, y, z]) => [x, y, z * s, 0.055]), 10, C.copper);
+      m.cyl(-0.45, 0.63, 0.585 * s, 0.078, 0.035, 8, C.copperDark, { bevel: 0.01, turn: 0.39 });
     }
   }, 'table');
-  // The shutter lies on the mouth. It is made level here; the pose lays it down.
-  const [rx, ry] = MOUTH.rear;
+  // The shutter lies on the spout. It is made level here; the pose lays it down.
+  const [rx, ry] = MOUTH.rear, wide = MOUTH.wall - 0.012;
   m.part('mouth', rx, ry, 0, () => {}, 'table');
-  for (const s of [-1, 1]) m.part(s < 0 ? 'leaf0' : 'leaf1', rx, ry + 0.02, s * (MOUTH.out - 0.03), () => {
-    const wide = MOUTH.out - 0.035, x = rx + LEAF / 2 - 0.015, z = s * (wide / 2 + 0.004);
-    m.box(x, ry + 0.022, z, LEAF, 0.034, wide, C.low, { bevel: 0.01, bottom: true, top: C.hull });
-    m.box(x, ry + 0.045, s * (wide / 2 + 0.012), LEAF - 0.1, 0.024, wide - 0.1, C.hull, { bevel: 0.012, top: C.roof });
-    m.box(x, ry + 0.041, s * 0.016, LEAF, 0.012, 0.02, C.worn, { bevel: 0.004 });
-    // Clay lines it on the inside.
-    m.box(x, ry + 0.002, z, LEAF - 0.05, 0.012, wide - 0.06, hot(WALLS, 0.35), { bevel: 0, bottom: true });
+  for (const s of [-1, 1]) m.part(s < 0 ? 'leaf0' : 'leaf1', rx, ry + 0.02, s * wide, () => {
+    const x0 = rx + 0.025, x1 = rx + LEAF, z = (q) => s * q, line = (e, i) => [[x0 + e, z(0.006 + i)], [x1 - e, z(0.006 + i)], [x1 - e, z(wide - e)], [x0 + e, z(wide - e)]];
+    // Thick, in two steps; where the leaves meet it is rubbed bright, and clay lines them on the inside.
+    hood(m, C, line(0, 0), line(0.01, 0), ry - 0.004, ry + 0.04, C.low, C.low, 0.009);
+    hood(m, C, line(0.045, 0.03), line(0.075, 0.05), ry + 0.04, ry + 0.075, C.hull, C.roof, 0.009);
+    m.box((x0 + x1) / 2, ry - 0.006, z(wide / 2), LEAF - 0.06, 0.012, wide - 0.06, hot(WALLS, 0.35), { bevel: 0, bottom: true });
   }, 'mouth');
-  return new Rig('thermiteGun', m, { cap, glows: LIP, tints: FUEL + 1 });
+  return new Rig('thermiteGun', m, { cap, glows: LIP, tints: EDGE + 1 });
 }
 /** The lump in the air: liquid iron of no even shape, with a skin that sets on it in patches: there it is orange, and dark in their middle. */
 function lump(cap) {
@@ -262,7 +307,7 @@ const boils = (i, t) => 0.5 + 0.28 * Math.sin(t * (7.1 + 1.7 * i) + i * 2.4) + 0
 /** 0..1: how far the charge has burnt up: slowly at first, then all of it. */
 export const burning = (load) => clamp01((load - SHOT.lit) / (1 - SHOT.lit));
 export function pose(o, s) {
-  const r = o.put('gun', s), { load, since, now = 0, cools = 99, fuel = 1, slag = 0 } = s, aim = s.aim || 0, gone = since >= 0;
+  const r = o.put('gun', s), { load, since, now = 0, cools = 99, fuel = 1, slag = 0, dark = 0 } = s, aim = s.aim || 0, gone = since >= 0;
   const j = gone ? jarred(since) : 0, lit = gone ? 0 : burning(load);
   // While it boils the whole machine trembles a little; then the blow.
   const shake = 0.0035 * lit ** 2;
@@ -283,7 +328,9 @@ export function pose(o, s) {
   }
   const full = gone ? Math.exp(-Math.max(0, since - 0.05) / 0.5) : lit;
   r.glow(IRON, 0.8).tint(IRON, ...iron(full)).glow(WALLS, 0.4).tint(WALLS, ...iron(Math.max(0.86 * full, 0.8 * Math.exp(-cools / 2))));
-  r.glow(LIP, 0.95).tint(LIP, ...iron(Math.max(0.94 * Math.exp(-cools / 5.4), 0.3 * lit ** 3)));
+  r.glow(LIP, 0.95).tint(LIP, ...iron(Math.max(0.94 * Math.exp(-cools / 5.4), 0.2 * lit ** 3)));
+  // At rest by night a faint cold light is left on the rubbed edges.
+  r.tint(EDGE, 1 + 0.6 * dark, 1 + 0.85 * dark, 1 + 1.2 * dark);
   return r.done();
 }
 /** `heat` 0..1; `long` = how far it is drawn out along its way. */
