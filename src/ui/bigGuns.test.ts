@@ -91,13 +91,17 @@ describe('a gun that takes several tiles', () => {
     d.objectsRev++;
     s.map.rev++;
     s.session.paused = false;
+    s.send({ type: 'target.set', item: 'component', way: 'count', amount: 0 }); // nobody has ordered any, as in a new game
     s.send({ type: 'target.set', item: GUN, way: 'count', amount: 1 });
     s.click(s.at(5, 5));
     expect(s.card()).toContain(`90/${takes}<`);
-    // It lacks steel, but it does not say that there is none; the components first, or it would speak of them.
-    shop.holds = { steel: 90, component: battleConfig.battle.objects.workbench!.device!.recipes![GUN]!.takes.component! };
+    // It names all that it lacks and how much is there, not only the first of it.
+    const parts = battleConfig.battle.objects.workbench!.device!.recipes![GUN]!.takes.component!;
+    const steel = `${t('item.steel')} 90/${takes}`;
+    expect(s.card()).toContain(t('device.fewInput', { list: `${steel}, ${t('item.component')} 0/${parts}` }));
+    shop.holds = { steel: 90, component: parts };
     s.send();
-    expect(s.card()).toContain(t('device.fewInput', { item: t('item.steel'), have: 90, per: takes }));
+    expect(s.card()).toContain(t('device.fewInput', { list: steel }));
     shop.holds = { steel: 90 };
     s.send({ type: 'target.set', item: GUN, way: 'count', amount: 0 });
     expect(s.card()).toContain('90/90<');
