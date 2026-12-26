@@ -454,7 +454,7 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 .opens { cursor: pointer; border-radius: 5px; padding: 5px; }
 .opens:hover { background: var(--over); }
 /* In a low window the folded list goes in three columns: the card below it needs the height. */
-@media (max-height: 660px) { #stock.folded #goods { grid-template-columns: repeat(3, auto); } }
+@media (max-height: 660px), (max-height: 780px) and (min-width: 1200px) { #stock.folded #goods { grid-template-columns: repeat(3, auto); } }
 .sign20 { width: 18px; height: 18px; flex: none; vertical-align: -4px; margin-right: 4px; }
 .good .sign20 { margin: 0; }
 .toTable { flex: none; margin-left: 8px; padding: 3px 9px; font-size: 12.5px; border-color: var(--orange); }

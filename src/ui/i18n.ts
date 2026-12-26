@@ -29,7 +29,7 @@ const EN = {
   'item.chemfuel': 'Refined fuel',
   'item.component': 'Components',
   'item.steelRound': 'Steel rounds',
-  'item.explosiveShell': 'High-explosive shells',
+  'item.explosiveShell': 'High\u2011explosive shells',
   'item.turret': 'Turret',
   'item.mortar': 'Mortar',
   'item.flame': 'Flame turret',
