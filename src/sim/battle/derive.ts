@@ -121,6 +121,8 @@ export interface BattleDerived {
   rocks: Int32Array;
   /** The tiles of the outer wall that such a gun looks over, by viewer, as of the `hullStamp` they were worked out at. */
   lines: Map<TileIndex, { stamp: number; tiles: Set<TileIndex> }>;
+  /** What a shell on each tile would hit, for the mortars that aim in one tick (`countHits` in ./guns.ts). */
+  aim: { of: readonly Monster[] | null; blast: number; hits: Int32Array; shelled: Int32Array };
   /** The floor that hangs together with the generator (`mainDeck` in ./ways.ts); null = to be looked at anew. */
   main: { floor: ReadonlySet<TileIndex>; whole: boolean } | null;
   /** The same as far as locked doors let one go. */
@@ -329,6 +331,7 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     sightShape: '',
     sightStale: true,
     rocks: new Int32Array((width + 1) * (height + 1)),
+    aim: { of: null, blast: 0, hits: new Int32Array(0), shelled: new Int32Array(0) },
     main: null,
     free: null,
   };

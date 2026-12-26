@@ -502,6 +502,28 @@ describe('turrets and power', () => {
     });
   });
 
+  it('mortars that aim in one tick count the crowd once for all, and each still finds its own best place', () => {
+    const t = bench(1, { ...BARE });
+    disarm(t);
+    const [near, far] = [put(t, 'mortar', 4, 8), put(t, 'mortar', 0, 8)];
+    const { mortar: M } = B.weapons;
+    // Two crowds: the larger one is out of reach of the second mortar.
+    const large: [number, number][] = [[18, 10], [18, 11], [19, 10], [19, 11]];
+    const small: [number, number][] = [[-3, 14], [-3, 15]];
+    expect(large.every(([x, y]) => x - M!.blast > M!.range && (x - 4) ** 2 + (y - 8) ** 2 < M!.range ** 2)).toBe(true);
+    for (const m of stageRaid(t, [...large, ...small], 1e6)) m.wake = 1e9;
+    t.step({ type: 'crew.stance', stance: 'inside' }, { type: 'lever.set', down: true });
+    const shells = eventsOf(t.run(t.seconds(M!.shotSeconds + 1)), 'shell.fired');
+    const hit = (tile: string, crowd: [number, number][]): boolean => {
+      const s = shells.find((e) => e.tile === Number(tile))!;
+      return crowd.every(([x, y]) => Math.abs(x + t.b.deck.x - s.x) <= M!.blast && Math.abs(y + t.b.deck.y - s.y) <= M!.blast);
+    };
+    expect([hit(near, large), hit(far, small)]).toEqual([true, true]);
+    // What was counted is for the list of those who were seen in that tick, and there is one such list for all.
+    const { aim } = t.sim.derived(t.world).battle!;
+    expect(aim.hits.reduce((sum, n) => sum + n, 0)).toBe(aim.of!.length * (2 * M!.blast + 1) ** 2);
+  });
+
   it('a basic turret fires only at what it sees itself; the mortar at what anyone sees', () => {
     const t = bench(1, { ...BARE });
     disarm(t);

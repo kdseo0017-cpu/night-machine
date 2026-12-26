@@ -180,41 +180,57 @@ function spotted(g: Battle): Monster[] {
  */
 function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number, seenNow: () => readonly Monster[]): { x: number; y: number } | null {
   const inRange = (d2: number): boolean => d2 >= weapon.minRange * weapon.minRange && d2 <= weapon.range * weapon.range;
-  const around = (m: Monster, visit: (cx: number, cy: number, tile: TileIndex) => void): void => {
-    for (let cy = m.y - weapon.blast; cy <= m.y + weapon.blast; cy++) {
-      for (let cx = m.x - weapon.blast; cx <= m.x + weapon.blast; cx++) visit(cx, cy, cy * g.d.width + cx);
-    }
-  };
   const reached = (m: Monster): boolean => inRange(squared(m.x, m.y, x, y));
   // Who is seen is dear to find out, most of all in the first tick of a raid, when nobody is near yet.
   if (!g.b.monsters.some(reached)) return null;
   const targets = seenNow();
   const near = targets.filter(reached);
   if (near.length === 0) return null;
-  /** Monsters a shell on a tile would hit. */
-  const hits = new Map<TileIndex, number>();
-  /** Those of them with a shell that stand on it. */
-  const shelled = new Map<TileIndex, number>();
-  for (const m of targets) {
-    around(m, (_x, _y, tile) => hits.set(tile, (hits.get(tile) ?? 0) + 1));
-    if (monsterDef(g.cfg, m).shell > 0) shelled.set(at(g, m), (shelled.get(at(g, m)) ?? 0) + 1);
-  }
+  const { hits, shelled, first } = countHits(g, weapon.blast, targets);
   // Doubled coordinates of the middle, so that it stays a whole number for any deck size.
   const midX = 2 * g.d.box.x + g.d.box.w - 1;
   const midY = 2 * g.d.box.y + g.d.box.h - 1;
   let best: { x: number; y: number; hits: number; shelled: number; middle: number; tile: TileIndex } | null = null;
   for (const m of near) {
-    around(m, (cx, cy, tile) => {
-      const n = hits.get(tile) ?? 0;
-      if ((best && n < best.hits) || !inRange(squared(cx, cy, x, y))) return;
-      const hard = shelled.get(tile) ?? 0;
-      const middle = squared(2 * cx, 2 * cy, midX, midY);
-      // The first in which the two differ decides.
-      const better = !best ? 1 : n - best.hits || hard - best.shelled || best.middle - middle || best.tile - tile;
-      if (better > 0) best = { x: cx, y: cy, hits: n, shelled: hard, middle, tile };
-    });
+    for (let cy = m.y - weapon.blast; cy <= m.y + weapon.blast; cy++) {
+      for (let cx = m.x - weapon.blast; cx <= m.x + weapon.blast; cx++) {
+        const tile = cy * g.d.width + cx;
+        const n = hits[first + tile] as number;
+        if ((best && n < best.hits) || !inRange(squared(cx, cy, x, y))) continue;
+        const hard = shelled[first + tile] as number;
+        const middle = squared(2 * cx, 2 * cy, midX, midY);
+        // The first in which the two differ decides.
+        const better = !best ? 1 : n - best.hits || hard - best.shelled || best.middle - middle || best.tile - tile;
+        if (better > 0) best = { x: cx, y: cy, hits: n, shelled: hard, middle, tile };
+      }
+    }
   }
   return best;
+}
+
+/**
+ * How many of these monsters a shell on each tile would hit, and how many with a shell stand right there. It is the same for
+ * every mortar that asks with the same list, so it is counted once for all. Tile t is at `first` + t: a blast may reach past the edge of the map.
+ */
+function countHits(g: Battle, blast: number, targets: readonly Monster[]): { hits: Int32Array; shelled: Int32Array; first: number } {
+  const { aim, width, height } = g.d;
+  const first = blast * (width + 1);
+  if (aim.of === targets && aim.blast === blast) return { ...aim, first };
+  const size = width * height + 2 * first;
+  if (aim.hits.length === size) {
+    aim.hits.fill(0);
+    aim.shelled.fill(0);
+  } else {
+    aim.hits = new Int32Array(size);
+    aim.shelled = new Int32Array(size);
+  }
+  aim.of = targets;
+  aim.blast = blast;
+  for (const m of targets) {
+    for (let cy = m.y - blast; cy <= m.y + blast; cy++) for (let cx = m.x - blast; cx <= m.x + blast; cx++) (aim.hits[first + cy * width + cx] as number)++;
+    if (monsterDef(g.cfg, m).shell > 0) (aim.shelled[first + at(g, m)] as number)++;
+  }
+  return { ...aim, first };
 }
 
 /** The ground that a shell sweeps which lands on `spot`: what the screen shows. */
