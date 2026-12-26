@@ -4,7 +4,7 @@
  */
 import type { Object3D } from 'three';
 import type { Board } from '../../../src/sim/battle/battle';
-import type { Guest, Stage } from '../../../src/ui/look/fx';
+import type { Dying, Guest, Stage } from '../../../src/ui/look/fx';
 import { PULSE, Pulse, WIDEST, type Size } from '../../../src/ui/look/fx/pulse';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Strokes } from '../../../src/ui/look/strokes';
@@ -96,6 +96,9 @@ class PulseTrial implements Trial, Guest {
   }
   draw(brush: Strokes, where: { ground: number; sun: number; calm: boolean }): void {
     this.pulse.draw(brush, where);
+  }
+  halts(g: Dying): number {
+    return this.pulse.halts(g);
   }
   over(): boolean {
     return this.pulse.over();
