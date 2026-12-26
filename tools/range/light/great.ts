@@ -344,6 +344,7 @@ export class Great {
     const left = -off, { blow, on: still } = this.heavy ? HEAVY : QUAKE;
     let beat = 0;
     for (const [at, k] of BEATS) if (on > at) beat = Math.max(beat, k * Math.exp(-(on - at) * 5));
+    if (this.heavy && this.soft) return 0;
     if (this.heavy) {
       // Calm enough between the pushes that each of them is felt; still while it draws breath; and from the third on it only grows.
       const [, two, three] = SWELLS, held = 1 - drawn(on - two, this.lead) - drawn(on - three, this.lead), after = (at: number): number => (on < at ? 0 : Math.exp(-(on - at) * 3.2));
@@ -492,7 +493,7 @@ export class Great {
       }
     }
     // Each later push is felt as one low blow of the camera.
-    if (this.heavy) for (let i = 1; i < SWELLS.length; i++) if (was - this.charge < (SWELLS[i] as number) && on >= (SWELLS[i] as number)) range.shove(i === SWELLS.length - 1 ? 'wall' : 'strike', this.deck.x + 4.5 - spot.x, this.deck.y + 4.5 - spot.y);
+    if (this.heavy && !this.soft) for (let i = 1; i < SWELLS.length; i++) if (was - this.charge < (SWELLS[i] as number) && on >= (SWELLS[i] as number)) range.shove(i === SWELLS.length - 1 ? 'wall' : 'strike', this.deck.x + 4.5 - spot.x, this.deck.y + 4.5 - spot.y);
     // They turn their backs to the light and cower as long as it stands.
     if (on > 0.5 && end < 0.4) for (const o of board.b.otters) {
       const v = show.otters.get(o.id);
