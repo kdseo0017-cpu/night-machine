@@ -20,8 +20,8 @@ static std::map<std::string, float> P = {
 };
 static float p(const char *k) { return P.at(k); }
 
-// The blows: seconds after the strike, and how hard. The same table stands in tools/range/light/great.ts.
-static const float BEAT[][2] = {{0.f, 1.f}, {0.44f, 0.2f}, {0.8f, 0.27f}, {1.24f, 0.18f}, {1.6f, 1.0f}, {2.04f, 0.2f}, {2.4f, 0.25f}, {2.78f, 0.18f}, {3.22f, 1.1f}, {3.58f, 0.22f}, {4.0f, 0.27f}, {4.36f, 0.3f}, {4.66f, 0.37f}};
+// The blow, and after it only an uneven stirring: seconds after the strike, and how hard. When the light surges is drawn by lot for every shot, so it must not be seen here. The same table stands in tools/range/light/great.ts.
+static const float BEAT[][2] = {{0.f, 1.f}, {0.37f, 0.14f}, {0.71f, 0.2f}, {1.13f, 0.11f}, {1.42f, 0.17f}, {1.87f, 0.15f}, {2.05f, 0.1f}, {2.49f, 0.2f}, {2.9f, 0.13f}, {3.3f, 0.17f}, {3.52f, 0.11f}, {4.f, 0.19f}, {4.31f, 0.13f}, {4.7f, 0.18f}};
 static const int BEATS = sizeof BEAT / sizeof BEAT[0];
 /** Tiles from the middle to the front of a blow after s seconds. */
 static float frontOf(float s) { return 2.f + 13.f * (1 - expf(-2.6f * s)); }

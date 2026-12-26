@@ -142,7 +142,7 @@ export function poseTower(o, s) {
   const r = o.put({ x: s.x, y: s.y, z: s.z }), a = unit(s.come), b = unit(s.go), w = smooth(s.wake);
   // glass that bends light stands across the middle between the way it comes and the way it goes
   const n = unit([a[0] + b[0], a[1] + b[1], a[2] + b[2]]), yaw = -Math.atan2(n[2], n[0]), pitch = Math.asin(n[1]);
-  if (s.design === 0) r.turn('head', 0, yaw + (s.jerk || 0) * 0.6, s.jerk || 0);
+  if (s.design === 0) r.turn('head', 0, yaw);
   else if (s.design === 1) r.turn('head', 0, yaw).turn('tip', 0, 0, lerp(Math.PI / 2, pitch, w));
   else if (s.design === 2) r.turn('left', 0, 0, 1.75 * w).turn('right', 0, 0, -1.75 * w);
   else r.turn('head', 0, yaw).turn('roll', 0, 0, lerp(Math.PI, pitch, w));

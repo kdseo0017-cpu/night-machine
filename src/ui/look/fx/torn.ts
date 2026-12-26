@@ -19,8 +19,7 @@ import { SCAR } from './scar';
 const REACH = 2.1, FAR = 3.3;
 /** The white core: half as wide as the place and a little more. Its share of the radius. [Claude, for testing] */
 export const CORE = 0.6;
-/** The swells of dust: seconds after the blow; tiles they run at the most. [Claude, for testing] */
-export const SWELLS = [0, 1.6, 3.22] as const;
+/** Tiles the swells of dust run at the most: that of the blow, and those a surge of the light drives out. [Claude, for testing] */
 const RUN = 12.5;
 
 const VERT = /* glsl */ `
@@ -32,7 +31,7 @@ const VERT = /* glsl */ `
   }`;
 
 const FRAG = /* glsl */ `
-  uniform vec4 uAt; uniform float uCore; uniform vec2 uStrain; uniform float uOn; uniform float uOff; uniform float uLeft; uniform vec2 uGone; uniform float uTime; uniform vec3 uAmbient; uniform vec3 uSunCol;
+  uniform vec4 uAt; uniform float uCore; uniform float uReach; uniform vec2 uFoot; uniform vec4 uWaves; uniform float uOn; uniform float uOff; uniform float uLeft; uniform vec2 uGone; uniform float uTime; uniform vec3 uAmbient; uniform vec3 uSunCol;
   varying vec2 vP; varying vec2 vW;
   ${RELIEF_PARS}
   ${HEAT}
@@ -77,7 +76,9 @@ const FRAG = /* glsl */ `
   }
   vec4 dust(vec2 at) {
     vec4 all = vec4(0.0);
-    ${SWELLS.map((s, i) => `if (uOn > ${s.toFixed(2)} && uOn < ${(s + 1.75).toFixed(2)}) { vec4 s = swell(at, uOn - ${s.toFixed(2)}, ${(i * 13.7 + 3).toFixed(1)}); all = s + all * (1.0 - s.a); }`).join('\n    ')}
+    if (uOn < 1.75) all = swell(at, uOn, 3.0);
+    if (uWaves.y > 0.0 && uOn > uWaves.x && uOn < uWaves.x + 1.75) { vec4 s = swell(at, uOn - uWaves.x, 16.7 + uWaves.x) * uWaves.y; all = s + all * (1.0 - s.a); }
+    if (uWaves.w > 0.0 && uOn > uWaves.z && uOn < uWaves.z + 1.75) { vec4 s = swell(at, uOn - uWaves.z, 30.4 + uWaves.z) * uWaves.w; all = s + all * (1.0 - s.a); }
     return all;
   }
   void main() {
@@ -101,6 +102,9 @@ const FRAG = /* glsl */ `
     float own = smoothstep(0.47, 0.34, low) * smoothstep(1.45, 0.9, rough - 0.25 * grow);
     float large = smoothstep(0.02 + 0.34 * wide * mid, 0.0, joint(bent * 0.42)), small = smoothstep(0.01 + 0.15 * wide * fine, 0.0, joint(bent * 1.15 + 9.0)) * smoothstep(1.15, 0.6, rough);
     float broken = smoothstep(0.38, 0.6, fb(at * 0.6 + 61.0)); // here and there it is closed
+    // Thick where they leave the core, a hair farther out, and about half of them stay shut there: the same ones while it burns and after.
+    float kept = max(smoothstep(1.05, 0.8, q), smoothstep(0.47, 0.6, fb(at * 0.42 + 23.0))) * smoothstep(1.9, 1.35, q);
+    own *= kept; large *= kept * smoothstep(1.35, 0.95, q); small *= kept * smoothstep(1.1, 0.85, q);
     float melt = max(max(own, large) * (0.35 + 0.65 * broken), small * broken);
     // where it was hit hardest it is a shallow lake with a ragged shore, longer than wide, and no middle of its own
     vec2 off = at / uAt.z - vec2(0.1, -0.06); float shore = length(off * mat2(0.94, 0.34, -0.5, 1.25)) + (fb(at * 0.55 + 80.0) - 0.5) * 0.95 + (fine - 0.5) * 0.22;
@@ -123,39 +127,43 @@ const FRAG = /* glsl */ `
     glow *= (0.3 + 0.9 * max(lake, smoothstep(0.95, 0.1, rough))) * 1.0;
     // while it burns the cracks run outward, one after the other, lit from below: white-hot, and yellow only where they end
     if (uOff < 0.12) {
-      float turn = fb(at / max(length(at), 0.3) * 1.9 + 47.0), starts = 0.35 + 2.3 * max(0.0, q - 0.5) + 2.8 * max(0.0, turn - 0.3), age = uStrain.y - starts, runs = smoothstep(0.0, 0.5, age);
-      float joints = max(max(own, large) * (0.3 + 0.7 * broken), small * broken * 0.8) * smoothstep(1.95, 1.3, q), hot = (uCore > 0.0 ? 1.15 * pow(joints, 4.5) : joints * joints) * runs * (0.85 + 0.5 * exp(-max(age, 0.0) * 2.0) + 0.75 * smoothstep(2.6, 4.8, uOn));
-      vec3 white = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.95, 0.88), smoothstep(0.25, 0.9, hot)) * hot * 4.2;
-      float still = smoothstep(0.0, 0.12, uOff); glow = mix(white, glow, still); cover = max(cover, min(1.0, joints * runs) * (0.4 + 0.6 * max(burnt, smoothstep(0.0, 1.0, hot))));
+      float turn = fb(at / max(length(at), 0.3) * 1.9 + 47.0), starts = 0.35 + 2.3 * max(0.0, q - 0.5) + 2.8 * max(0.0, turn - 0.3), age = uOn - starts, runs = smoothstep(0.0, 0.5, age);
+      float far = smoothstep(0.62, 1.35, q), seam = max(max(own, large) * (0.3 + 0.7 * broken), small * broken * 0.25);
+      float hot = (uCore > 0.0 ? 1.25 * pow(seam, mix(3.4, 5.5, far)) * mix(0.9, 0.6, far) : seam * seam) * runs * (0.85 + 0.5 * exp(-max(age, 0.0) * 2.0) + 0.75 * smoothstep(2.6, 4.8, uOn));
+      vec3 white = mix(mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.95, 0.88), smoothstep(0.25, 0.9, hot)), vec3(1.0, 0.34, 0.09), smoothstep(0.1, 0.6, far)) * hot * mix(4.2, 1.1, far);
+      // they lie deep: a dark lip runs along them
+      float lip = smoothstep(0.03, 0.4, seam) * runs; c *= 1.0 - 0.75 * lip;
+      float still = smoothstep(0.0, 0.05, uOff); glow = mix(white, glow, still); cover = max(cover, max(lip * 0.85, min(1.0, seam * runs) * (0.4 + 0.6 * max(burnt, smoothstep(0.0, 1.0, hot)))));
     }
     // while it burns the ground boils in a ragged ring round its foot: broad blisters that swell and burst, no veins
-    if (uOff < 0.35 && uCore <= 0.0) { float w = length(at) + (fb(at * 0.7 + 33.0) - 0.5) * 3.4, some = smoothstep(0.44, 0.6, fb(at * 0.5 + 51.0 + 0.12 * uTime)), ring = smoothstep(1.7, 2.5, w) * smoothstep(3.9, 2.9, w) * some, blister = fb(at * 1.7 + vec2(0.7, -0.5) * uTime) * 0.6 + fb(at * 4.1 - vec2(0.9, 0.6) * uTime) * 0.4; float b = ring * smoothstep(0.43, 0.6, blister) * smoothstep(0.35, 1.3, uOn) * smoothstep(0.35, 0.0, uOff); vec3 boil = nmHeat(0.5 + 0.45 * smoothstep(0.42, 0.72, blister)); boil = mix(vec3(1.0, 0.95, 0.88) * dot(boil, vec3(0.3, 0.59, 0.11)), boil, smoothstep(0.0, 0.12, uOff)); glow += boil * b * (0.6 + 2.2 * smoothstep(0.45, 0.7, blister)); cover = max(cover, b); }
+    if (uOff < 0.35 && uReach <= 0.0) { float w = length(at) + (fb(at * 0.7 + 33.0) - 0.5) * 3.4, some = smoothstep(0.44, 0.6, fb(at * 0.5 + 51.0 + 0.12 * uTime)), ring = smoothstep(1.7, 2.5, w) * smoothstep(3.9, 2.9, w) * some, blister = fb(at * 1.7 + vec2(0.7, -0.5) * uTime) * 0.6 + fb(at * 4.1 - vec2(0.9, 0.6) * uTime) * 0.4; float b = ring * smoothstep(0.43, 0.6, blister) * smoothstep(0.35, 1.3, uOn) * smoothstep(0.35, 0.0, uOff); vec3 boil = nmHeat(0.5 + 0.45 * smoothstep(0.42, 0.72, blister)); boil = mix(vec3(1.0, 0.95, 0.88) * dot(boil, vec3(0.3, 0.59, 0.11)), boil, smoothstep(0.0, 0.12, uOff)); glow += boil * b * (0.6 + 2.2 * smoothstep(0.45, 0.7, blister)); cover = max(cover, b); }
     cover = max(cover, melt);
     if (uCore > 0.0) {
       // The core: whole plates of the ground are white-hot, and it ends where the last of them ends. It takes one more of them now and then.
-      float rim = ${CORE.toFixed(2)} * uAt.z, r = length(at); 
+      float r = length(at), under = cover, stays = uOff < 0.0 ? 1.0 : uCore; vec3 bed = c, molten = glow; // what comes to light when it goes out
       // plates of very unequal size, or they would be a pattern
       vec2 bend = (at + 2.6 * (vec2(fb(at * 0.42 + 2.0), fb(at * 0.42 + 42.0)) - 0.5) + 0.3 * (vec2(n2(at * 2.3), n2(at * 2.3 + 33.0)) - 0.5)) * 1.3;
-      vec4 pl = plate(bend); vec2 mid2 = at + (pl.zw - bend) / 1.3;
-      float reach = uStrain.x, inside = reach - length(mid2) - 0.4 * (pl.y - 0.5) - 0.9 * (fb(mid2 * 0.6 + 13.0) - 0.5);
+      // broad ones that held, and between them such as broke into pieces
+      vec4 pl = plate(bend * 0.6); float fell = step(0.58, pl.y), of = 0.6; pl.x /= 0.6;
+      if (fell > 0.5) { vec4 bit = plate(bend * 1.2 + 5.0); bit.x = min(bit.x / 1.2, pl.x); pl = bit; pl.zw -= 5.0; of = 1.2; }
+      vec2 mid2 = at + (pl.zw / of - bend) / 1.3;
+      float reach = uReach, inside = reach - length(mid2) - 0.4 * (pl.y - 0.5) - 0.9 * (fb(mid2 * 0.6 + 13.0) - 0.5);
       float white = smoothstep(0.0, 0.16, inside), line = smoothstep(0.13, 0.02, pl.x), hair = smoothstep(0.075, 0.02, pl.x);
-      // Two tones: the hottest place, where the light comes down, and round it a white a little lower, on which the dark
-      // seams of what melts are drawn inward and grow finer, till they are eaten up.
-      float draw = 0.45 * exp(0.21 * uOn); vec2 q2 = at * draw + 1.2 * (vec2(fb(at * draw * 0.7 + 3.0), fb(at * draw * 0.7 + 63.0)) - 0.5) + 0.22 * (vec2(n2(at * draw * 3.0), n2(at * draw * 3.0 + 33.0)) - 0.5) + 17.0;
-      vec4 raft = plate(q2); float hub = smoothstep(0.75, 1.5, r + 0.7 * (fb(at * 1.3 - 0.4 * uOn + 7.0) - 0.5));
-      // here a seam gapes, there it is a hair, there it is closed
-      float gape = smoothstep(0.3, 0.6, fb(at * draw * 0.9 + 29.0)), seam = smoothstep(0.05 + 0.24 * gape, 0.03, raft.x) * smoothstep(0.02, 0.3, gape) * hub;
-      float crust = smoothstep(0.59, 0.64, fb(q2 * 1.1 + 27.0)) * smoothstep(0.5, 0.9, r / rim) * hub;
-      float tone = mix(2.3, 1.45, hub); tone = mix(tone, 0.08 + 0.25 * fine, max(seam, crust * 0.85));
-      vec3 burn = vec3(0.97, 0.99, 1.0) * mix(tone, 1.9, line * 0.8 * (1.0 - hub));
-      // the plates next to it stand black in glowing joints, the nearer the wider; some already glow through
-      float next = max(smoothstep(-0.35 - 3.4 * max(0.0, fb(mid2 * 0.42 + 60.0) - 0.3) * smoothstep(0.0, 1.2, uOn), -0.03, inside), 0.9 * smoothstep(2.75, 2.45, pow(dot(mid2 * mid2, mid2 * mid2), 0.25) + 0.9 * (pl.y - 0.5) + 1.6 * (fb(mid2 * 0.5 + 8.0) - 0.5))) * (1.0 - white), gap = smoothstep(0.02 + 0.11 * next, 0.0, pl.x) * next, through = smoothstep(0.55, 0.8, pl.y) * smoothstep(0.35, 0.75, fb(at * 2.4 - 1.1 * uTime)) * next;
+      // near its rim it is seen what burns: crusts of unequal size drift on the white and are eaten up
+      float crust = smoothstep(0.47, 0.52, fb(at * 1.7 + at / max(r, 0.4) * 0.8 * uOn + 27.0)) * smoothstep(0.42, 0.72, length(at - uFoot) / reach) * (1.0 - line);
+      vec3 burn = vec3(0.97, 0.99, 1.0) * mix(2.3, 0.1 + 0.4 * fine, crust * 0.95);
+      // the plates next to it stand black in glowing joints, the nearer the wider, and where one would be a mere hair there is none; some already glow through
+      float next = smoothstep(-0.35 - 3.4 * max(0.0, fb(mid2 * 0.42 + 60.0) - 0.3) * smoothstep(0.0, 1.2, uOn), -0.03, inside) * (1.0 - white), gapes = 0.2 * next * smoothstep(0.38, 0.66, fb(at * 0.9 + 14.0)), gap = smoothstep(gapes + 0.01, 0.0, pl.x) * smoothstep(0.045, 0.1, gapes) * next * smoothstep(0.3, 0.5, fb(at * 0.7 + 34.0)), through = smoothstep(0.55, 0.8, pl.y) * smoothstep(0.35, 0.75, fb(at * 2.4 - 1.1 * uTime)) * next;
       vec3 beside = vec3(1.0, 0.93, 0.84) * (2.6 * gap * (0.35 + 0.65 * smoothstep(0.3, 0.6, fb(at * 1.2 + 0.9 * uTime))) + 0.5 * through);
       glow = mix(glow * mix(1.0, 0.3, next), burn, white) + beside; float black = next * max(smoothstep(0.7, 0.2, -inside), smoothstep(0.42, 0.58, fb(mid2 * 1.3 + 21.0))); c *= 1.0 - 0.7 * black; // some lie bare in their glowing joints
+      // some have tipped: one side catches the light; some are gone, and the hole is black
+      float lean2 = fract(pl.y * 7.3) * 6.283, tips = step(0.45, fract(pl.y * 13.7)), hole = step(0.8, fract(pl.y * 23.1)) * next;
+      c += vec3(0.16, 0.12, 0.085) * tips * next * (1.0 - hole) * smoothstep(-0.1, 0.55, dot(at - mid2, vec2(cos(lean2), sin(lean2)))); c *= 1.0 - 0.85 * hole;
       // a trace of the colours of a prism, only on its edge and only here and there
       float some = smoothstep(0.42, 0.62, fb(at * 0.7 + 0.25 * uTime + 81.0)), rimmed = smoothstep(0.75, 0.0, abs(inside));
-      glow += some * rimmed * (white * smoothstep(0.11, 0.03, pl.x) * smoothstep(1.2, 1.8, burn.g) * vec3(-1.5, -0.8, 0.0) + (1.0 - white) * smoothstep(0.24, 0.05, pl.x) * vec3(0.75, 0.16, 0.0));
-      glow = max(glow, 0.0) * uCore; cover = max(cover, max(white, max(smoothstep(0.0, 0.4, black) * 0.94, gap)));
+      glow += some * rimmed * (white * smoothstep(0.11, 0.03, pl.x) * smoothstep(1.2, 1.8, burn.g) * vec3(-1.5, -0.8, 0.0) + (1.0 - white) * smoothstep(0.13, 0.03, pl.x) * smoothstep(0.045, 0.1, gapes) * vec3(0.3, 0.07, 0.0));
+      glow = max(glow, 0.0) * (uOff < 0.0 ? uCore : 1.0); cover = max(cover, max(white, max(smoothstep(0.0, 0.4, black) * 0.94, gap)));
+      glow = mix(molten, glow, stays); cover = mix(under, cover, stays); c = mix(bed, c, stays);
     }
     // what came later lies over it, once it is cold (fx/soil.ts); the dust in the air does not care
     float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q) * uLeft * (1.0 - nmGives(vW, uSoilAt.z - uOn, exp(-max(uOff, 0.0) / 9.0)));
@@ -175,6 +183,15 @@ export interface Standing {
   off: number;
 }
 
+/** How the light bears on the place while it stands there. */
+export interface Strain {
+  /** How far the core reaches from the middle, in tiles (0 = there is none: the light is drawn elsewhere), and where in it the light stands. */
+  reach: number;
+  foot: { x: number; y: number };
+  /** Two more swells of dust: the second in which each begins, and how strong it is, 0 = none. */
+  waves: readonly [number, number, number, number];
+}
+
 /** So many places may lie there at once: the oldest makes room. Seconds until one begins to fade, and until it is gone (as the strips of melt.ts). [Claude, for testing] */
 const ROOM = 4;
 const LASTS = { from: 180, gone: 300, hurried: 3 };
@@ -183,7 +200,7 @@ interface Place {
   readonly at: THREE.Vector4;
   readonly gone: THREE.Vector2;
   readonly was: { x: number; y: number };
-  readonly how: { on: { value: number }; off: { value: number }; left: { value: number }; core: { value: number }; strain: { value: THREE.Vector2 } };
+  readonly how: { on: { value: number }; off: { value: number }; left: { value: number }; core: { value: number }; reach: { value: number }; foot: { value: THREE.Vector2 }; waves: { value: THREE.Vector4 } };
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   used: boolean;
 }
@@ -208,8 +225,8 @@ export class Torn {
 
   private make(): Place {
     const [at, gone] = [new THREE.Vector4(), new THREE.Vector2()];
-    const how = { on: { value: -1 }, off: { value: -1 }, left: { value: 1 }, core: { value: 0 }, strain: { value: new THREE.Vector2() } };
-    const uniforms = { ...this.soil.uniforms, ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: { value: at }, uGone: { value: gone }, uOn: how.on, uOff: how.off, uLeft: how.left, uCore: how.core, uStrain: how.strain };
+    const how = { on: { value: -1 }, off: { value: -1 }, left: { value: 1 }, core: { value: 0 }, reach: { value: 0 }, foot: { value: new THREE.Vector2() }, waves: { value: new THREE.Vector4() } };
+    const uniforms = { ...this.soil.uniforms, ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: { value: at }, uGone: { value: gone }, uOn: how.on, uOff: how.off, uLeft: how.left, uCore: how.core, uReach: how.reach, uFoot: how.foot, uWaves: how.waves };
     const mesh = new THREE.Mesh(this.plane, new THREE.ShaderMaterial({ name: 'torn', uniforms, vertexShader: VERT, fragmentShader: FRAG, ...OVER, ...(style.lean ? {} : SEEN), side: THREE.DoubleSide }));
     mesh.name = 'torn';
     mesh.frustumCulled = false;
@@ -221,8 +238,8 @@ export class Torn {
     return place;
   }
 
-  /** `gone` = how far the ground has moved past the machine so far, `dt` = seconds since the last time; `core` = 0-1 how brightly the light itself stands in it, 0 = it is drawn elsewhere; `strain`: how far the core reaches, in tiles, and the seconds its cracks have had to run. To be called for every picture. */
-  set(s: Standing, gone: { x: number; y: number }, dt: number, core = 0, strain = { reach: CORE * s.radius, clock: s.on }): void {
+  /** `gone` = how far the ground has moved past the machine so far, `dt` = seconds since the last time; `core` = 0-1 how brightly the light itself stands in it, 0 = it is drawn elsewhere; `strain`: how the light that stands in it bears on it. To be called for every picture. */
+  set(s: Standing, gone: { x: number; y: number }, dt: number, core = 0, strain: Strain = { reach: core > 0 ? CORE * s.radius : 0, foot: { x: 0, y: 0 }, waves: [0, 0, 0, 0] }): void {
     if (this.era !== this.soil.era) {
       this.era = this.soil.era;
       this.hide();
@@ -243,7 +260,9 @@ export class Torn {
       this.now.how.on.value = s.on;
       this.now.how.off.value = s.off;
       this.now.how.core.value = core;
-      this.now.how.strain.value.set(strain.reach, strain.clock);
+      this.now.how.reach.value = strain.reach;
+      this.now.how.foot.value.set(strain.foot.x, strain.foot.y);
+      this.now.how.waves.value.fromArray(strain.waves);
     }
     for (const p of this.places) {
       const { on, off, left } = p.how;

@@ -22,7 +22,7 @@ export const LINE = {
   swell: 5,
 } as const;
 
-/** Tiles that a swelling line reaches past the place it strikes; half its width there. Give it a width of at least three times that. [Claude, for testing] */
+/** Tiles that a swelling line reaches past the place it strikes; half its width there. How thick it is at its two ends, 1 = as drawn, are the numbers for the darkness (there) and for the far end (here). Give it a width of at least four times that. [Claude, for testing] */
 export const SWELL = { on: 0.9, half: 0.85 };
 
 /** The width at which a razor line is as thick as it was drawn. */
@@ -80,13 +80,13 @@ const FRAG = /* glsl */ `
       c += vCol.rgb * exp(-w * w * 40.0) * 0.12 * fade * (1.0 - age);
       dark = exp(-w * w * 8.0) * fade * 0.5;
     } else if (vD.x > 4.5) {
-      float u = clamp(s / (vLen - ${SWELL.on.toFixed(1)}), 0.0, 1.0), hold = 0.12 + ${(SWELL.half - 0.12).toFixed(2)} * pow(u, 0.5) * vCol.a, aw = abs(w);
+      float u = clamp(s / (vLen - ${SWELL.on.toFixed(1)}), 0.0, 1.0), full = mix(vD.w, vCol.a, u), hold = 0.12 + ${(SWELL.half - 0.12).toFixed(2)} * pow(u, 0.5) * full, aw = abs(w);
       // its end is round, for it stands in what it burns
       float past = max(0.0, s - vLen + ${(SWELL.on * 1.5).toFixed(2)}) / ${(SWELL.on * 1.5).toFixed(2)}; hold *= sqrt(max(0.0, 1.0 - past * past));
       // threads race along its edge toward the place
       float run = s * 1.1 - uTime * 26.0, side = step(0.0, w) * 40.0, border = hold * (1.0 + 0.05 * (n1(s * 2.1 - uTime * 21.0 + side) - 0.5)) + 0.05 * (n1(s * 6.0 - uTime * 34.0 + side) - 0.5);
       float soft = 0.05 + 0.03 * hold, core = smoothstep(border + soft, border - soft, aw), out1 = max(0.0, aw - border);
-      float thread = n2(vec2(run * 0.35, w * 9.0 + 5.0)) * 0.6 + n2(vec2(run, w * 21.0)) * 0.4, veil = exp(-out1 * 3.4) * (0.05 + 0.32 * thread * thread * thread) * (1.0 - past);
+      float thread = n2(vec2(run * 0.35, w * 9.0 + 5.0)) * 0.6 + n2(vec2(run, w * 21.0)) * 0.4, veil = exp(-out1 * 3.4) * (0.05 + 0.32 * thread * thread * thread) * (1.0 - past) * max(0.4, 1.0 + 1.5 * (full - 1.0));
       // by a hair it is split where it leaves the air: red without, blue within
       float some = smoothstep(0.45, 0.7, n1(s * 0.7 - uTime * 2.0 + side)) * smoothstep(0.35, 0.8, u), red = exp(-pow((aw - border - 0.07) / 0.045, 2.0)) * some, blue = exp(-pow((aw - border + 0.1) / 0.06, 2.0)) * some;
       float from = smoothstep(0.0, 0.1, s);
