@@ -120,7 +120,8 @@ class Part {
     const { width } = state.map;
     const kinds = new Map();
     const add = (kind, tile) => kinds.has(kind) || (only && !only.test(kind)) || kinds.set(kind, Number(tile));
-    for (const o of b.objects) add(o.def, o.tile);
+    // The generator in its middle, where nobody ever stands.
+    for (const o of b.objects) add(o.def, o.def === 'heart' ? o.tile + width + 1 : o.tile);
     for (const [tile, m] of Object.entries(state.map.mount)) add(m.wrecked ? `wreck of ${m.def}` : m.def, tile);
     for (const [tile, w] of Object.entries(state.map.base)) if (!state.map.mount[tile]) add(w.wrecked ? `wreck of ${w.def}` : w.def, tile);
     for (const [tile, c] of Object.entries(b.crops)) add(`crop ${c.def}`, tile);
