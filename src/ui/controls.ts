@@ -23,7 +23,7 @@ import type { Job } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
 import { gunAim, letThemAim, turretAim, type Aim } from './aim';
 import { ottersAt } from './panels';
-import { hasTurret, hasWallUnder, planHere, planOfPart, turretHome } from './parts';
+import { carriesTurret, hasTurret, hasWallUnder, planHere, planOfPart, turretHome } from './parts';
 import { bunkerAt, callOf } from './rescueCall';
 import type { Layer } from './layers';
 import type { Session, Spot } from './session';
@@ -134,7 +134,7 @@ export class Controls {
   /** `remark` = says why not right beside the mouse, instead of at the top of the screen. */
   constructor(
     private readonly refuse: (reason: string) => void,
-    private readonly clicked: () => void,
+    private readonly clicked: (what?: 'place' | 'cancel') => void,
     private readonly remark: (reason: string) => void = refuse,
   ) {}
 
@@ -410,7 +410,8 @@ export class Controls {
 
   /**
    * Where a building of several tiles goes with the mouse on one of them: its top-left tile where it can stand, so that any
-   * tile of a block of walls will do. Over its own place it stays there; where it can stand nowhere, the tile under the mouse.
+   * tile of a block of walls will do. Over its own place it stays there. Where it can stand nowhere it shows the place that
+   * lacks the fewest walls, and none that reaches out over the hull while another does not.
    */
   private onBlock(board: Board, def: string, problemAt: (tile: number) => string | null): number {
     const { hover } = this;
@@ -420,7 +421,13 @@ export class Controls {
       .filter(([dx, dy]) => (hover % board.d.width) >= dx && Math.floor(hover / board.d.width) >= dy)
       .map(([dx, dy]) => hover - dy * board.d.width - dx);
     const problems = all.map(problemAt);
-    return all[problems.indexOf('unchanged')] ?? all[problems.indexOf(null)] ?? hover;
+    const fits = all[problems.indexOf('unchanged')] ?? all[problems.indexOf(null)];
+    if (fits !== undefined) return fits;
+    const walls = (tile: number): number => {
+      const span = spanOf(board.map, board.config, def, tile);
+      return span.length > 0 && span.every((t) => board.d.deck[t] === 1) ? span.filter((t) => carriesTurret(board, t)).length : -1;
+    };
+    return all.reduce((best, tile) => (walls(tile) > walls(best) ? tile : best), hover);
   }
 
   /** Where a firing step goes while the mouse is on the outer wall itself: the floor right behind it. */
@@ -644,7 +651,7 @@ export class Controls {
       if (typeof target === 'string' || target.layer !== wiping.layer || target.def !== wiping.def || target.wrecked !== wiping.wrecked) continue;
       once(`thing ${target.tile}`, { type: 'demolish.order', tile: target.tile, more: this.stroke });
     }
-    if (taken) this.clicked();
+    if (taken) this.clicked('cancel');
   }
 
   /**
@@ -684,7 +691,7 @@ export class Controls {
     const { tool, hover } = this;
     const send = (command: GameCommand): void => {
       session.send(command);
-      this.clicked();
+      this.clicked(command.type === 'build.place' ? 'place' : undefined);
     };
     if (hover < 0) {
       if (tool.kind === 'hand' && this.sends(board)) this.close();
@@ -900,7 +907,7 @@ export class Controls {
     const plan = this.sends(board) ? undefined : this.planAt(board, this.hover);
     if (!plan) return false;
     session.send({ type: 'job.cancel', job: plan.id });
-    this.clicked();
+    this.clicked('cancel');
     return true;
   }
 }

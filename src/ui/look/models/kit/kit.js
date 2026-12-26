@@ -7,7 +7,7 @@ import { glowPaint, lin, paint } from './geo.js';
 import { BODY, BODY_ELSE, LIVING, MORE, SLOTS } from './palette.js';
 
 // ---- shapes
-export { BEVEL, bevelOf, Mesher, mixPaint, shardFaces, addFaces, tintPaint, tone } from './geo.js';
+export { BEVEL, bevelOf, glowPaint, Mesher, mixPaint, shardFaces, addFaces, tintPaint, tone } from './geo.js';
 export { Rig, RigSet } from './rig.js';
 export { blot, clamp01, crack, frac, lerp, shard, smooth, TAU } from './common.js';
 export { rng } from '../core/rng.js';

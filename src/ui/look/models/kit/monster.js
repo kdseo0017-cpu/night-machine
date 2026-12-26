@@ -184,12 +184,16 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
       else claw(r, V, i, j(40 + i) > 0.3 ? 0.4 * Math.sin(e * Math.PI) : 0, j(50 + i) * 0.4, 0);
     }
   }
-  if (more) more(r, V, seed, dying ? a : -1, hitK);
+  if (more) more(r, V, seed, dying ? a : -1, hitK, s.worn ?? 0);
+  // Steady fire knocks it to pieces: claws and all slabs but the one that carries its eyes, one after the other.
+  else if (!dying && s.worn > 0) for (let i = 0, all = wearing(V), lost = Math.floor(s.worn * (all.length + 1)); i < Math.min(lost, all.length); i++) r.hide(all[(i + (seed | 0)) % all.length]);
   // Fire blackens its stone; the glow itself is in the light of the surface (view/lit.js, HOT).
   const char = clamp01(((s.heat ?? 0) - 0.12) / 0.4), fl = (1 + hitK * 3.2 * loose) * (1 - 0.6 * char), dark = dying ? 1 - 0.55 * clamp01(a / 0.8) : 1;
   r.tint(0, fl * dark, fl * dark * (1 - hitK * 0.08), fl * dark * (1 - hitK * 0.2)).glow(1, dying ? Math.max(0, 1 - a * 14) : stun ? 0.4 : act === 'strike' ? 1 + wind * 0.6 : 0.9 + 0.2 * h(n, seed, 60)).glow(2, s.heat ?? 0);
   r.done();
 }
+/** What can be shot off this body. A claw goes with its blade: the blade alone would hang in the air. */
+const wearing = (V) => [...V.slabs.slice(1).map((_, i) => SLAB[i + 1]), ...V.claws.map((_, i) => UPPER[i])];
 /** It holds for a blink, then the pieces drop out of each other, tumble, and sink into ash. */
 function crumble(r, V, seed, a) {
   const b = Math.max(0, a - 0.05), out = 1 - Math.exp(-b * 5), fall = 1 - smooth((a - 0.55) / (GONE - 0.65));

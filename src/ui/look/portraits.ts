@@ -76,7 +76,7 @@ export async function portraits(renderer: THREE.WebGLRenderer, things: readonly 
     // What hangs on the hull takes no tile of its own.
     const reach = 'reaches' in kit ? (kit.reaches ?? 0) : 0;
     stamper.begin();
-    stamper.put(kit, { w, h, stage: 0, variant: 0 }, -reach / 2, 0, 0, gun ? AIM : 0, state, 0, undefined, kit.times);
+    stamper.put(kit, { w, h, stage: 0, variant: 0 }, -reach / 2, 0, 0, gun ? AIM : 0, state, 0);
     stamper.end();
     const half = Math.max(w, h, reach) / 2 + (gun ? ROOM.gun : ROOM.edge);
     Object.assign(camera, { left: -half, right: half, top: half, bottom: -half });

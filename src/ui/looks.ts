@@ -17,6 +17,8 @@ export interface Look {
   sheds?: boolean;
   /** Monsters: bullets glance off its shell while that is cold. */
   shell?: boolean;
+  /** Guns: they fire a stream of rounds that are seen on their way, not single shots. */
+  stream?: boolean;
   /** Walls and doors: bound with iron bands, or cast in one piece with bars inside; none = plain stone. */
   finish?: 'bound' | 'cast';
 }
@@ -30,7 +32,7 @@ const LOOKS: Record<string, Look> = {
   concreteDoor: { shape: 'door', face: '#dcc095', light: '#f4e2c2', dark: '#82705a', accent: '#a58f70', finish: 'cast' },
   turret: { shape: 'gun', face: '#d9dee1', light: '#ffffff', dark: '#4b545b', accent: '#ff9a2e' },
   mortar: { shape: 'tube', face: '#b9c2a5', light: '#e6edd2', dark: '#444b38', accent: '#ff7a2e' },
-  autocannon: { shape: 'gun', face: '#cbd2d6', light: '#f4f6f7', dark: '#41494f', accent: '#ff9a2e' },
+  autocannon: { shape: 'gun', face: '#cbd2d6', light: '#f4f6f7', dark: '#41494f', accent: '#ff9a2e', stream: true },
   flame: { shape: 'jet', face: '#a9b0b4', light: '#dfe5e8', dark: '#3f464c', accent: '#ff9a2e' },
   firingStep: { shape: 'step', face: '#e0b04a', light: '#ffdf8d', dark: '#7a5c1f', accent: '#5a4418' },
   gearRack: { shape: 'rack', face: '#6f7f93', light: '#a9bace', dark: '#35404d', accent: '#ff9a2e' },

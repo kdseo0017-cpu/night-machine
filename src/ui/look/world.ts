@@ -17,12 +17,12 @@ import type { DeckObject, Job, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
 import { FUR_COLORS } from '../coats';
 import { OTTER_SCARVES } from '../looks';
-import { turretSpot } from '../parts';
+import { turretSpot, turretTiles } from '../parts';
 import type { Lids } from '../racks';
 import type { Session } from '../session';
 import { isFitted } from '../signs';
 import { bedUnder } from '../panels';
-import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show } from '../show';
+import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, quarter, shelfPlaces, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
 import { BUNKER, CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
@@ -225,9 +225,14 @@ export class World {
       if (!mount) continue;
       const tile = Number(key);
       const { x, y, size } = turretSpot(board, tile);
-      const high = map.base[key]?.wrecked ? RUBBLE_H : WALL_H + 0.01;
+      const { high, fallen } = this.bed(board, tile, x, y);
       const v = show.mountView(tile);
       rest(state);
+      state.out = quarter(awayFrom(board, x, y));
+      state.fallen = fallen;
+      state.spin = v.spin;
+      state.rise = v.rise;
+      state.dark = 1 - show.daylight;
       state.awake = v.awake;
       state.fired = v.fired;
       state.shots = v.shots;
@@ -236,9 +241,19 @@ export class World {
       state.busy = v.busy;
       state.off = !mount.wrecked && show.off.has(tile);
       state.lamp = light.lamps.get(tile)?.angle ?? NaN;
-      const kit = kitOf(mount.def);
-      stamper.put(kit, this.shape(size, size, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now, undefined, kit.times);
+      stamper.put(kitOf(mount.def), this.shape(size, size, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now);
     }
+  }
+
+  /** On what a turret stands: how high that is, and which way it leans where some of its walls have fallen and others stand. */
+  private bed(board: Board, tile: number, x: number, y: number): { high: number; fallen: number } {
+    const { map, d } = board;
+    const under = turretTiles(board, tile);
+    const gone = under.filter((t) => map.base[String(t)]?.wrecked);
+    const some = gone.length > 0 && gone.length < under.length;
+    const sum = (of: (t: number) => number): number => gone.reduce((n, t) => n + of(t), 0);
+    const [dx, dy] = [sum((t) => (t % d.width) + 0.5 - x), sum((t) => Math.floor(t / d.width) + 0.5 - y)];
+    return { high: gone.length === under.length ? RUBBLE_H : WALL_H + 0.01, fallen: some && Math.hypot(dx, dy) > 0.1 ? Math.atan2(dy, dx) : NaN };
   }
 
   private readonly slides = new Map<number, number>();
@@ -338,19 +353,21 @@ export class World {
     this.stacks.clear();
     for (const key of Object.keys(b.stock)) if (!rackAt(board, Number(key))) this.pile(board, Number(key), b.stock[key], now);
     for (const j of b.jobs) {
-      if (isFitted(j)) this.fitted(board, j, now);
+      if (isFitted(j)) this.fitted(board, j, now, 1 - show.daylight);
       // What the generator is made larger with is seen in it as the work goes on.
       else if (j.kind !== 'upgrade') this.pile(board, jobTiles(board, j)[0] ?? j.tile, j.got, now);
     }
   }
 
   /** The finished gun that an otter is fixing on its wall: it stands there without power and settles as the work goes on. */
-  private fitted(board: Board, j: Job, now: number): void {
+  private fitted(board: Board, j: Job, now: number, dark: number): void {
     const { x, y } = turretSpot(board, j.tile, j.def);
-    const kit = kitOf(j.def);
     const state = rest(this.state);
+    const out = awayFrom(board, x, y);
     state.off = true;
-    this.stamper.put(kit, ONE, x, WALL_H + 0.01 + FITTED.above * (1 - j.done / Math.max(1, j.needed)), y, awayFrom(board, x, y), state, now, undefined, kit.times);
+    state.out = quarter(out);
+    state.dark = dark;
+    this.stamper.put(kitOf(j.def), ONE, x, WALL_H + 0.01 + FITTED.above * (1 - j.done / Math.max(1, j.needed)), y, out, state, now);
   }
 
   /** On which sides, seen from the thing itself, one of its kind stands. It takes up one tile. */
@@ -743,6 +760,7 @@ export class World {
       state.struck = v.flash > 0 && v.tossed > 0.15 ? ((1 - v.flash) / 9) * (light.calm ? 2 : 1) + (light.calm ? 0.12 : 0) : 1000;
       state.eyes = v.blink < 0 ? 0 : light.eyes;
       state.heat = v.heat;
+      state.worn = v.worn;
       this.faces.set(m.id, v.want);
       // The model throws itself into the strike; the show has done so for the plain picture.
       const x = v.x - v.thrown[0];
@@ -756,7 +774,10 @@ export class World {
       rest(state);
       state.seed = g.id;
       state.motion = 'die';
-      if (g.age < 0) state.motion = 'idle';
+      if (g.age < 0) {
+        state.motion = 'idle';
+        state.worn = g.worn;
+      }
       state.since = Math.max(0, g.age);
       state.eyes = light.eyes;
       // Its pieces cool as they lie there.

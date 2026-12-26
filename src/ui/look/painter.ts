@@ -525,7 +525,7 @@ export class LookPainter implements Painter {
       const level = smoothstep(0.3, 1, v.awake) * (SWING.day + (1 - SWING.day) * beam);
       if (level <= 0 || Number.isNaN(v.angle)) continue;
       const { x: cx, y: cy } = turretSpot(board, tile);
-      const { times = 1 } = kitOf(mount.def);
+      const { lamp: at = LAMP_AT } = kitOf(mount.def);
       const ca = Math.cos(v.angle);
       const sa = Math.sin(v.angle);
       const { search } = LAMPS;
@@ -545,10 +545,10 @@ export class LookPainter implements Painter {
       const aim = { x: cx + Math.cos(lamp.angle) * lamp.reach, y: cy + Math.sin(lamp.angle) * lamp.reach };
       // The lamp sits beside the barrel; its light starts beyond the hull, so that it never lies on the walls.
       const out = Math.min(SWING.out, leaves(this.hull, (p) => p.closed, cx, cy, Math.cos(lamp.angle), Math.sin(lamp.angle))) * lamp.out;
-      const [ahead, left] = [LAMP_AT.ahead * times * (1 - lamp.out), LAMP_AT.left * times];
+      const [ahead, left] = [at.ahead * (1 - lamp.out), at.left];
       const x = cx + ca * ahead + Math.cos(lamp.angle) * out + sa * left;
       const y = cy + sa * ahead + Math.sin(lamp.angle) * out - ca * left;
-      rig.cone(tile, x, WALL_H + LAMP_AT.up * times, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
+      rig.cone(tile, x, WALL_H + at.up + v.rise, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
     }
   }
 

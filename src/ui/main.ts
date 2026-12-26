@@ -68,7 +68,7 @@ const chosen = (): PainterKind => (givenUp ? 'plain' : options.painter);
 /** Keeps how the game runs, for the record file; a release build only in the developer mode. */
 const ran = document.documentElement.dataset.release === undefined || DEV ? new Gatherer() : null;
 let painter: Painter = makePainter();
-const controls = new Controls(refuse, () => sound.play('click'), (reason) => {
+const controls = new Controls(refuse, (what) => sound.play(what ?? 'click'), (reason) => {
   hud.beside(why(reason));
   sound.play('refuse');
 });
@@ -460,6 +460,7 @@ const drive = (): void => {
   else controls.take({ kind: 'drive' });
 };
 const togglePause = (): void => {
+  if (!held && !session.world.over) sound.play('pause');
   // Whoever lets the game go on is done with the options.
   if (!byId('menu').hidden) {
     closeMenu();
@@ -522,7 +523,7 @@ on('showGuide', () => {
 on('era', () => (hud.eraOpen = !hud.eraOpen));
 on('introLanguage', switchLanguage);
 on('language', switchLanguage);
-on('pause', togglePause);
+byId('pause').addEventListener('click', togglePause); // It has a sound of its own.
 on('options', () => (byId('menu').hidden ? openMenu() : closeMenu()));
 on('mute', () => {
   options.muted = !options.muted;
@@ -584,7 +585,7 @@ on('post', () => session.send({ type: 'crew.stance', stance: 'post' }));
 for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
   e.addEventListener('click', () => {
     setSpeed(Number(e.dataset.speed));
-    sound.play('click');
+    sound.play('speed');
   });
 }
 
@@ -624,6 +625,7 @@ addEventListener('keydown', (e) => {
     case 'Digit3':
     case 'Digit4':
       setSpeed(SPEEDS[Number(e.code.slice(5)) - 1] ?? 1);
+      sound.play('speed');
       break;
     case 'KeyL':
       pullLever();
@@ -949,13 +951,15 @@ function step(real: number, now: number, unseen = false): void {
     looked = now;
     hud.update(session, mouse);
   }
-  sound.ear = { x: show.camera.x, half: show.camera.width / show.camera.scale / 2 };
+  const { camera } = show;
+  sound.ear = { x: camera.x, y: camera.y, half: camera.width / camera.scale / 2, high: camera.view / 2 };
+  sound.speed = session.speed;
   // The alarm wails for a raid until the lever is down, and before the dark until the machine leaves.
   const { sky } = session;
   const leaving = b.travel.phase === 'moving' || b.travel.phase === 'folding';
   const warned = !sky.dark && sky.toDark <= session.sim.config.battle.era.warningHours * session.hourTicks && !leaving;
   sound.follow(Math.max(show.scene.combat, leaving ? 0.45 : 0), (b.raid !== null && !b.leverDown) || (b.raid === null && warned), session.paused || !started, started);
-  sound.burn(show.jets, session.paused || !started);
+  sound.run(show.running);
   accompany(events, real);
 }
 
@@ -1011,6 +1015,8 @@ requestAnimationFrame(frame);
   },
   /** What the music follows and which of its layers run; `audio` = what the browser says of the sound as a whole. */
   music: () => ({ situation: sound.music.follower.situation, hold: sound.music.follower.hold, ready: sound.music.ready, layers: sound.music.sounding(), audio: sound.state }),
+  /** What the effects are made of and what was heard of them so far. */
+  effects: () => ({ ready: sound.store.ready, bytes: sound.store.bytes, made: Object.fromEntries(sound.store.made), heard: Object.fromEntries(sound.heard), voices: sound.voices, runs: sound.sawing() }),
   /** Is the view still on its way to a place it was sent to? */
   gliding: () => show.motion.gliding,
   // Debug commands work only in the developer mode.
