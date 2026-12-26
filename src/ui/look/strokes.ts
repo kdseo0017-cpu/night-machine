@@ -159,13 +159,13 @@ export class Strokes {
     this.fragments.put(_m, _c.setRGB(o.color[0] * k, o.color[1] * k, o.color[2] * k));
   }
 
-  /** An empty casing: thrown out sideways, one small hop on the wall, and it is gone. `turn` = which way it flies. */
-  casing(x: number, y: number, z: number, floor: number, turn: number, seed: number, age: number, life: number, size: number): void {
+  /** An empty casing: thrown out sideways, one small hop on the wall, and it is gone. `turn` = which way it flies, `far` = how much faster than the basic turret throws its own. */
+  casing(x: number, y: number, z: number, floor: number, turn: number, seed: number, age: number, life: number, size: number, far = 1): void {
     const left = Math.min(1, (life - age) / 0.2);
     if (left <= 0 || age < 0 || this.casings.count >= CASINGS) return;
     const h = (k: number): number => hash2(k, seed, 93);
     const a = turn + (h(1) - 0.5) * 0.7;
-    const v = 0.8 + h(2) * 0.5;
+    const v = (0.8 + h(2) * 0.5) * far;
     const up = 1.5 + h(3) * 0.7;
     const g = 11;
     const land = (up + Math.sqrt(up * up + 2 * g * Math.max(0, y - floor))) / g;
