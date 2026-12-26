@@ -4,7 +4,6 @@ import { objectDef } from '../sim/battle/derive';
 import { heartOf, homePower, paceHere, trayVolume } from '../sim/battle/devices';
 import { strengthOf } from '../sim/battle/gate';
 import { kindsIn, rackAt, volumeOf } from '../sim/battle/goods';
-import { errandProblem } from '../sim/battle/errands';
 import { demolishGives, needsRepair } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
 import { isWaiting } from '../sim/battle/waiting';
@@ -34,9 +33,9 @@ export function thingCard(session: Session, board: Board, tile: number, alone = 
 }
 
 /** The card and its buttons in one. */
-export function panelHtml(session: Session, board: Board, tile: number, movable: boolean, asker = -1): string {
+export function panelHtml(session: Session, board: Board, tile: number, movable: boolean): string {
   const card = thingCard(session, board, tile);
-  return card && card + thingGizmos(board, tile, movable, asker).map(gizmoHtml).join('');
+  return card && card + thingGizmos(board, tile, movable).map(gizmoHtml).join('');
 }
 
 function thingHtml(session: Session, board: Board, tile: number, alone: boolean, together: number): string {
@@ -120,12 +119,10 @@ function whyStays(board: Board, tile: number): string {
 }
 
 /** What can be done with the thing on a tile: switch it, move it, take it down, repair it, build another, or call off what is planned for it. */
-export function thingGizmos(board: Board, tile: number, movable: boolean, asker = -1): Gizmo[] {
+export function thingGizmos(board: Board, tile: number, movable: boolean): Gizmo[] {
   const { b, cfg, d, map } = board;
   const out: Gizmo[] = [];
   const plan = planFor(board, tile);
-  const otter = b.otters.find((o) => o.id === asker);
-  if (otter && errandProblem(board, asker, tile) === null) out.push({ sign: 'first', name: t('otter.first', { name: t(otter.name) }), send: { type: 'otter.do', otter: asker, tile } });
   const o = b.objects.find((x) => x.id === d.objectOn[tile]) ?? hungBefore(board, tile);
   const mount = map.mount[String(tile)];
   const base = map.base[String(tile)];

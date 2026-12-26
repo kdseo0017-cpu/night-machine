@@ -1219,7 +1219,7 @@ if (await page.isVisible('#work')) await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
 await wait(150);
 expect(!(await page.isVisible('#info')), 'and Esc lets go of it');
-// The window of a machine has the same as a button, for the otter that was selected.
+// A left click on a machine means the machine alone, whoever was selected; a right click sends the otter to it.
 await debug({ type: 'debug.goods', item: 'mushroom', amount: 5 });
 // No target is set when a game begins, and without one there is nothing to cook.
 await debug({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 5 });
@@ -1231,18 +1231,16 @@ await wait(150);
 await pickOtter(1);
 await clickTile(stove.x, stove.y);
 await wait(150);
-const send = '#gizmos [data-send*="otter.do"]';
-expect((await page.locator(send).count()) === 1 && (await text(send)).includes('먼저 시키기'), 'the window of the stove offers to send the otter');
-await wordsWhole('the window with an order');
-await panelWhole('the window with an order');
-await shot('52-order-in-the-window');
-await bothLanguages('order in the window');
-await press(send);
-await wait(150);
-expect((await battle()).otters[1].errand?.id === stove.id, 'and sends it');
+expect((await page.locator('#crew .mate.picked').count()) === 0 && (await page.locator('#gizmos [data-send*="otter.do"]').count()) === 0, 'a left click on the stove lets go of the otter, and its window is about the stove alone');
+await wordsWhole('the window of the stove');
+await panelWhole('the window of the stove');
+await shot('52-stove-after-an-otter');
+await bothLanguages('window of the stove');
 await page.keyboard.press('Escape');
-await clickTile(stove.x, stove.y);
-expect((await page.locator(send).count()) === 0, 'without an otter there is no such button');
+await pickOtter(1);
+await page.mouse.click((await at(stove.x, stove.y)).x, (await at(stove.x, stove.y)).y, { button: 'right' });
+await wait(150);
+expect((await battle()).otters[1].errand?.id === stove.id, 'a right click on it sends the otter there');
 await page.keyboard.press('Escape');
 await press('#pause');
 await playOn('the otter has built its step', (x) => !x.state.battle.jobs.some((j) => j.id === last.id), 60);

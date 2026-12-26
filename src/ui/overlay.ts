@@ -2,7 +2,7 @@
 import type { Board } from '../sim/battle/battle';
 import { footprint, modulesOf, objectDef } from '../sim/battle/derive';
 import { heartOf } from '../sim/battle/devices';
-import { coverage, jobTiles } from '../sim/battle/placement';
+import { jobTiles } from '../sim/battle/placement';
 import { hangsAt, outward, overField } from '../sim/battle/rig';
 import { goalOf } from '../sim/battle/travel';
 import type { Job } from '../sim/battle/types';
@@ -17,7 +17,7 @@ import type { Session } from './session';
 import type { Painter } from './painter';
 import { LayerPainter, type Layer } from './layers';
 import type { Show } from './show';
-import { borderOf, deviceLamp, planShare, standSign, type Signs, type StandSign } from './signs';
+import { borderOf, deviceLamp, fieldTiles, planShare, standSign, type Signs, type StandSign } from './signs';
 
 const TAU = 2 * Math.PI;
 /** Milliseconds for which the ring on the tile an otter was sent to is seen. */
@@ -32,14 +32,12 @@ const LAMPS = { works: GOOD, needs: '#ffd23e', rests: '#77848e' } as const;
 interface Field {
   key: string;
   seen: Path2D;
-  hidden: Path2D;
   edge: Path2D;
 }
 
 export class Overlay {
   private field: Field | null = null;
   private fieldAge = 0;
-  private hatch: CanvasPattern | null = null;
   private readonly layers = new LayerPainter();
   private readonly start = performance.now();
   private readonly breach = new Breach();
@@ -458,20 +456,13 @@ export class Overlay {
     const key = `${def} ${guns.join()} ${d.mapRev} ${d.objectsRev}`;
     // Shared sight follows the otters, so it is worked out again now and then.
     if (this.field?.key !== key || performance.now() - this.fieldAge > 700) {
-      this.field = outline(board, def, guns, key);
+      this.field = outline(fieldTiles(board, def, guns), d.width, key);
       this.fieldAge = performance.now();
     }
-    if (!this.hatch) this.hatch = hatching(ctx);
-    const { seen, hidden, edge } = this.field;
+    const { seen, edge } = this.field;
     ctx.globalAlpha = 0.17;
     ctx.fillStyle = '#dff1ff';
     ctx.fill(seen);
-    ctx.globalAlpha = 0.55;
-    if (this.hatch) {
-      this.hatch.setTransform(new DOMMatrix().scale(px * 1.2));
-      ctx.fillStyle = this.hatch;
-      ctx.fill(hidden);
-    }
     // A white edge that fades toward the inside.
     ctx.save();
     ctx.clip(seen);
@@ -500,7 +491,7 @@ export class Overlay {
       const x = (bed ? bed.tile % d.width : at.x) + 0.5;
       const y = (bed ? Math.floor(bed.tile / d.width) : at.y) + 0.5;
       const color = OTTER_SCARVES[i % OTTER_SCARVES.length] as string;
-      const selected = controls.selected === o.id || controls.asker === o.id;
+      const selected = controls.selected === o.id;
       if (selected) {
         ctx.strokeStyle = color;
         ctx.lineWidth = 2.5 * px;
@@ -779,44 +770,19 @@ function bar(ctx: Ctx, x: number, y: number, w: number, share: number, color: st
   ctx.fillRect(x, y, w * Math.max(0, Math.min(1, share)), 0.1);
 }
 
-function hatching(ctx: Ctx): CanvasPattern | null {
-  const c = document.createElement('canvas');
-  c.width = c.height = 12;
-  const g = c.getContext('2d');
-  if (!g) return null;
-  g.strokeStyle = 'rgba(255,255,255,0.55)';
-  g.lineWidth = 1.6;
-  g.beginPath();
-  for (const o of [-12, 0, 12]) {
-    g.moveTo(o, 12);
-    g.lineTo(o + 12, 0);
-  }
-  g.stroke();
-  return ctx.createPattern(c, 'repeat');
-}
-
-function outline(board: Board, def: string, guns: readonly number[], key: string): Field {
-  const { width } = board.d;
-  const tiles = guns.flatMap((tile) => coverage(board, def, tile));
+function outline(tiles: ReadonlySet<number>, width: number, key: string): Field {
   const seen = new Path2D();
-  const hidden = new Path2D();
   const edge = new Path2D();
-  const open = new Set(tiles.filter((c) => c.visible).map((c) => c.tile));
-  const done = new Set<number>();
-  for (const c of tiles) {
-    // Several fields are one: what one of the guns sees is seen.
-    if (done.has(c.tile) || (!c.visible && open.has(c.tile))) continue;
-    done.add(c.tile);
-    const x = c.tile % width;
-    const y = Math.floor(c.tile / width);
-    (c.visible ? seen : hidden).rect(x, y, 1, 1);
-    if (!c.visible) continue;
-    if (!open.has(c.tile - width)) edge.rect(x, y, 1, 0);
-    if (!open.has(c.tile + width)) edge.rect(x, y + 1, 1, 0);
-    if (!open.has(c.tile - 1)) edge.rect(x, y, 0, 1);
-    if (!open.has(c.tile + 1)) edge.rect(x + 1, y, 0, 1);
+  for (const tile of tiles) {
+    const x = tile % width;
+    const y = Math.floor(tile / width);
+    seen.rect(x, y, 1, 1);
+    if (!tiles.has(tile - width)) edge.rect(x, y, 1, 0);
+    if (!tiles.has(tile + width)) edge.rect(x, y + 1, 1, 0);
+    if (!tiles.has(tile - 1)) edge.rect(x, y, 0, 1);
+    if (!tiles.has(tile + 1)) edge.rect(x + 1, y, 0, 1);
   }
-  return { key, seen, hidden, edge };
+  return { key, seen, edge };
 }
 
 /** Tiles with a firing step, planned ones too. */
