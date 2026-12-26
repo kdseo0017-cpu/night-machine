@@ -23,7 +23,8 @@ mkdirSync(join(root, 'dist'), { recursive: true });
 
 /** One self-contained page: script, style and baked pictures go into the html. */
 async function buildPage(o) {
-  const text = (await pageOf(o)).replace('<!--__BAKED__-->', bakedTexts);
+  const extra = o.battles ? await battleTexts() : '';
+  const text = (await pageOf(o)).replace('<!--__BAKED__-->', () => `${bakedTexts()}\n${extra}`);
   writeFileSync(join(root, 'dist', o.out), text);
   console.log(`built dist/${o.out} ${(text.length / 1024).toFixed(0)} KB`);
 }
@@ -33,6 +34,16 @@ function bakedTexts() {
   const dir = join(root, 'src', 'ui', 'look', 'baked');
   const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).sort();
   return baked.map((f) => `<script type="text/plain" id="bake:${f}">${readFileSync(join(dir, f)).toString(f.endsWith('.json') ? 'utf8' : 'base64')}</script>`).join('\n');
+}
+
+/** The great battles that "Measure speed" plays (src/ui/measure.ts), worked out by the rules of this very build. */
+const BATTLES = ['great-four-500-driving', 'great-nine-500-driving'];
+async function battleTexts() {
+  const dir = join(root, 'dist', 'battles');
+  const outfile = join(dir, 'scenes.mjs');
+  await build({ entryPoints: [join(root, 'tools', 'look-scenes.ts')], bundle: true, format: 'esm', platform: 'node', target: 'node22', outfile, logLevel: 'warning' });
+  execFileSync('node', [outfile, dir, ...BATTLES]);
+  return BATTLES.map((name) => `<script type="text/plain" id="battle:${name}">${readFileSync(join(dir, `${name}.json`), 'utf8').replaceAll('<', '\\u003c')}</script>`).join('\n');
 }
 
 /** The page without its baked pictures. */
@@ -62,7 +73,7 @@ async function buildGame(more = {}) {
   for (const f of ['index.html', 'style.css', 'main.ts']) {
     if (!existsSync(join(ui, f))) throw new Error(`build game: missing src/ui/${f}`);
   }
-  await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: ['style.css', 'startScreen.css'].map((f) => readFileSync(join(ui, f), 'utf8')).join(''), out: 'night-machine.html', ...more });
+  await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: ['style.css', 'startScreen.css'].map((f) => readFileSync(join(ui, f), 'utf8')).join(''), out: 'night-machine.html', battles: true, ...more });
 }
 
 /** The commit whose look the firing range shows as "before": the last one before the guns were worked on. */
