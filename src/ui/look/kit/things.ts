@@ -55,6 +55,8 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   else w.beam = s.lamp;
 };
 export const turret: KitThing = { height: 0.55, model: turretModel, painted: true, ruins: RUINS, edge: true, say: gun };
+/** The regular turret of the demo has no body of its own yet: a large turret on its four walls holds its place. */
+export const autocannon: KitThing = { ...turret, height: 1, times: 1.8 };
 /** Where the turret's searchlight sits, from its middle. */
 export const LAMP_AT = { ahead: turretModel.PLAN.lamp.ahead, left: -turretModel.PLAN.lamp.side, up: turretModel.PLAN.lamp.up };
 /** It leans to where it aims and never turns. */

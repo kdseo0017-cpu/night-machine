@@ -524,9 +524,11 @@ export function drawRubble(ctx: Ctx, x: number, y: number, seed: number, look: L
 }
 
 /** A gun or mortar on its wall. `raise` 0-1: folded down to fully awake. `kick` 0-1: recoil. */
-export function drawMount(ctx: Ctx, x: number, y: number, look: Look, angle: number, raise: number, kick: number): void {
+/** `x`, `y` = its middle, `size` = how many tiles it is wide. */
+export function drawMount(ctx: Ctx, x: number, y: number, size: number, look: Look, angle: number, raise: number, kick: number): void {
   ctx.save();
-  ctx.translate(x + 0.5, y + 0.5);
+  ctx.translate(x, y);
+  ctx.scale(size, size);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   disc(ctx, 0.05, 0.08, 0.42);
   ctx.fill();
@@ -936,7 +938,7 @@ export function drawGoods(ctx: Ctx, x: number, y: number, item: string, amount: 
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(0.62, 0.62);
-    drawMount(ctx, -0.5, -0.5, thing, -0.6, 0, 0);
+    drawMount(ctx, 0, 0, 1, thing, -0.6, 0, 0);
     ctx.restore();
     return;
   }
@@ -1392,7 +1394,7 @@ export function drawIcon(canvas: HTMLCanvasElement, def: string, w: number, h: n
   if (itemLook(def).canister) drawCanister(ctx, 0.5, 0.5, itemLook(def), 0.9);
   else if (look.shape === 'wall') drawWall(ctx, 0, 0, look, 1, 0);
   else if (look.shape === 'door') drawDoor(ctx, 0, 0, look, 1, 0, false, false, false);
-  else if (look.shape === 'gun' || look.shape === 'tube' || look.shape === 'jet') drawMount(ctx, 0, 0, look, -0.6, 1, 0);
+  else if (look.shape === 'gun' || look.shape === 'tube' || look.shape === 'jet') drawMount(ctx, w / 2, h / 2, Math.min(w, h), look, -0.6, 1, 0);
   else if (look.shape === 'derrick') drawDerrick(ctx, 0, 0, [1, 0], 1, 0.5, look);
   else if (look.shape === 'crop') drawCrop(ctx, 0, 0, 3, 1, itemLook(def));
   else drawObject(ctx, 0, 0, w, h, look, { filled: ['ore', 'stone', 'steel', 'shale'], tray: 0.6, level: 0.7, item: 'steel' });

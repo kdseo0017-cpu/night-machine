@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { MARKINGS, PATCHES, START_CONFIGS } from '../../config';
+import { battleConfig, MARKINGS, PATCHES, START_CONFIGS } from '../../config';
 import { footprint, frontOf, objectDef } from '../../sim/battle/derive';
 import { swapSpots } from '../../sim/battle/placement';
 import { Camera } from '../camera';
@@ -28,7 +28,7 @@ const cfg = START_CONFIGS.lastDay.battle;
 
 describe('the kit', () => {
   // What the rules do not know yet, and the rig, which takes no tile.
-  const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])), rig: { w: 4, h: 2 } };
+  const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])), ...Object.fromEntries(Object.entries(battleConfig.buildings).map(([id, { w, h }]) => [id, { w, h }])), rig: { w: 4, h: 2 } };
   const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ...HEARTS.map((x, i): [string, KitModule] => [`heart of tier ${i + 1}`, x.kit]), ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ['piece flame', gunKit('flame')], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
 
   it('has a model for everything the game can put on the map', () => {
@@ -57,7 +57,7 @@ describe('the kit', () => {
   const measure = (kit: KitModule, o: KitOptions, state: KitState): THREE.Box3 => {
     if (!('model' in kit)) return new THREE.Box3().setFromObject(kit.build(o));
     const object = kit.model.build({ cap: 1 });
-    const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim: 0 };
+    const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim: 0, scale: kit.times ?? 1 };
     kit.say(state, words, o);
     kit.model.pose(object, words, 1.7);
     const rig = object instanceof RigSet ? (Object.values(object.rigs).find((r) => r.count > 0) as Rig) : object;

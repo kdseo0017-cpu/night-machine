@@ -2,6 +2,7 @@
  * The lever scene: which room lamp burns warm or cold, how far the current has run along each power line, and
  * how awake each turret is. Looks only: the simulation gives turrets their power the instant the lever moves.
  */
+import { turretSpot } from './parts';
 import type { Board } from '../sim/battle/battle';
 import { eachDeckTile, FOUR, footprint, objectDef } from '../sim/battle/derive';
 import { lightRound, type Grid } from './rays';
@@ -109,16 +110,14 @@ export class LeverScene {
     this.lines = Object.keys(map.mount)
       .filter((key) => map.mount[key]?.wrecked === false && config.buildings[map.mount[key]?.def ?? '']?.layer === 'mount')
       .map(Number)
-      .map((tile) => this.lay(tile, width, covered));
+      .map((tile) => this.lay(tile, turretSpot(board, tile), width, covered));
     this.lines.sort((p, q) => p.points.length - q.points.length || p.tile - q.tile);
     this.lines.forEach((l, i) => (l.arrive += i * 0.13));
   }
 
   /** From the generator straight out, then on the diagonal into the turret's tile. */
-  private lay(tile: number, width: number, covered: Set<number>): PowerLine {
+  private lay(tile: number, { x: tx, y: ty, size }: { x: number; y: number; size: number }, width: number, covered: Set<number>): PowerLine {
     const { x: hx, y: hy } = this.heart;
-    const tx = (tile % width) + 0.5;
-    const ty = Math.floor(tile / width) + 0.5;
     const dx = tx - hx;
     const dy = ty - hy;
     const straight = Math.abs(Math.abs(dx) - Math.abs(dy));
@@ -138,7 +137,7 @@ export class LeverScene {
         const y = ay + ((by - ay) * i) / pieces;
         points.push(x, y);
         // It ends at the foot of the turret, not on top of it.
-        hidden.push(covered.has(Math.floor(y) * width + Math.floor(x)) || Math.hypot(tx - x, ty - y) < 0.4 ? 1 : 0);
+        hidden.push(covered.has(Math.floor(y) * width + Math.floor(x)) || Math.hypot(tx - x, ty - y) < 0.4 * size ? 1 : 0);
       }
       length += long;
     }

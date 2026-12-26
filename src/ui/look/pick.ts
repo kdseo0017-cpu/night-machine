@@ -2,6 +2,8 @@
  * What is under a pixel of the leaning picture. Every thing is a box as high as its shape; the line of sight comes down
  * over the ground from the lower edge of the screen, and what it meets first is what is seen there.
  */
+import { mountAt } from '../../sim/battle/mounts';
+import { turretSpot } from '../parts';
 import { objectDef } from '../../sim/battle/derive';
 import type { Board } from '../../sim/battle/battle';
 import { hangsAt, hungOn } from '../../sim/battle/rig';
@@ -38,7 +40,7 @@ export function meets(b: Box, x: number, ground: number, slope: number): number 
 }
 
 /** The highest thing there is, for how far the line of sight has to be followed. */
-const TOP = 1.8;
+const TOP = 2;
 
 /** How high things stand on a tile of the map, from its floor up. */
 export function boxesOn(board: Board, x: number, y: number): Box[] {
@@ -57,8 +59,13 @@ export function boxesOn(board: Board, x: number, y: number): Box[] {
     add(0.5, 0, high);
     floor = high;
   }
-  const mount = map.mount[key];
-  if (mount) add(MOUNT_HALF, floor, floor + (mount.wrecked ? 0.25 : kitOf(mount.def).height));
+  const mount = mountAt(board, tile);
+  if (mount) {
+    const { x: mx, y: my, size } = turretSpot(board, mount.tile);
+    const half = size / 2 - (0.5 - MOUNT_HALF);
+    // Only its share of this tile: the others are looked at by themselves.
+    out.push({ x0: Math.max(x, mx - half), x1: Math.min(x + 1, mx + half), z0: Math.max(y, my - half), z1: Math.min(y + 1, my + half), bottom: floor, top: floor + (mount.wrecked ? 0.25 : kitOf(mount.def).height) });
+  }
   const object = d.objectOn[tile] ?? -1;
   if (object >= 0) {
     const o = b.objects.find((q) => q.id === object);

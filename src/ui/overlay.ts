@@ -1,4 +1,5 @@
 /** Marks drawn over the lit picture: previews, plans, the field of fire, otter signs and the alarm's arrow. */
+import { turretSpot, turretTiles } from './parts';
 import type { Board } from '../sim/battle/battle';
 import { footprint, modulesOf, objectDef } from '../sim/battle/derive';
 import { heartOf } from '../sim/battle/devices';
@@ -72,7 +73,7 @@ export class Overlay {
     if (flat) {
       const { fire } = signs;
       if (fire) this.fieldOfFire(ctx, board, fire.def, [fire.tile, ...(fire.more ?? [])], px);
-      for (const tile of fire?.more ?? []) this.edge(ctx, [tile], d.width, '#ffffff', 2 * px);
+      for (const tile of fire?.more ?? []) this.edge(ctx, turretTiles(board, tile), d.width, '#ffffff', 2 * px);
       this.stands(ctx, board, signs, px);
       this.opened(ctx, board, signs, px);
       const { call } = signs;
@@ -104,13 +105,15 @@ export class Overlay {
     painter.tiles();
     this.layers.draw(ctx, board, layer, controls.tool, px * show.camera.dots);
     if (flat) this.placing(ctx, board, signs, px);
+    // One of them may be the turret in hand, which stands nowhere yet.
+    const spotOf = (tile: number): ReturnType<typeof turretSpot> => turretSpot(board, tile, board.map.mount[String(tile)]?.def ?? signs.preview?.def);
     for (const c of signs.power?.claims ?? []) {
       painter.tiles(painter.heightAt(session, c.tile));
-      this.powerSign(ctx, (c.tile % d.width) + 0.5, Math.floor(c.tile / d.width) + 0.5, c.on, px);
+      this.powerSign(ctx, spotOf(c.tile), c.on, px);
     }
     for (const c of signs.facing?.claims ?? []) {
       painter.tiles(painter.heightAt(session, c.tile));
-      this.facingSign(ctx, (c.tile % d.width) + 0.5, Math.floor(c.tile / d.width) + 0.5, c.on, px);
+      this.facingSign(ctx, turretSpot(board, c.tile), c.on, px);
     }
     painter.tiles();
     this.courseSigns(ctx, session, board, controls, px);
@@ -289,7 +292,8 @@ export class Overlay {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2 * px;
     ctx.beginPath();
-    ctx.arc((only % width) + 0.5, Math.floor(only / width) + 0.5, 0.52, 0, TAU);
+    const { x, y, size } = turretSpot(board, only);
+    ctx.arc(x, y, 0.02 + 0.5 * size, 0, TAU);
     ctx.stroke();
   }
 
@@ -374,27 +378,28 @@ export class Overlay {
   }
 
   /** A turret that would fire lights up; one the power does not reach gets a red light, brighter and with a bar across. */
-  private powerSign(ctx: Ctx, x: number, y: number, on: boolean, px: number): void {
+  private powerSign(ctx: Ctx, { x, y, size }: { x: number; y: number; size: number }, on: boolean, px: number): void {
     const color = on ? '#ffb04a' : '#ff2a1c';
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
     ctx.globalAlpha = on ? 0.28 : 0.42;
-    disc(ctx, x, y, 0.54);
+    disc(ctx, x, y, 0.04 + 0.5 * size);
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.lineWidth = 3 * px;
-    disc(ctx, x, y, 0.54);
+    disc(ctx, x, y, 0.04 + 0.5 * size);
     ctx.stroke();
     if (on) return;
     ctx.beginPath();
-    ctx.moveTo(x - 0.38, y + 0.38);
-    ctx.lineTo(x + 0.38, y - 0.38);
+    const far = 0.38 * size;
+    ctx.moveTo(x - far, y + far);
+    ctx.lineTo(x + far, y - far);
     ctx.stroke();
   }
 
   /** With a raid before the wall under the mouse: a turret that would fire is lit blue, one that would get no power has a red rim. */
-  private facingSign(ctx: Ctx, x: number, y: number, on: boolean, px: number): void {
-    disc(ctx, x, y, 0.54);
+  private facingSign(ctx: Ctx, { x, y, size }: { x: number; y: number; size: number }, on: boolean, px: number): void {
+    disc(ctx, x, y, 0.04 + 0.5 * size);
     if (on) {
       ctx.fillStyle = '#3fb4ff';
       ctx.globalAlpha = 0.45;
@@ -411,10 +416,11 @@ export class Overlay {
   private ghost(ctx: Ctx, board: Board, def: string, x: number, y: number, turned: boolean, from: number): void {
     const look = lookOf(def);
     const object = board.cfg.objects[def];
+    const spot = turretSpot(board, y * board.d.width + x, def);
     if (object?.onHull) return drawDerrick(ctx, x, y, outward(board, from) ?? [1, 0], 1, 0, look);
     if (board.cfg.day.crops[def]) drawCrop(ctx, x, y, 1, -1, itemLook(def));
     else if (object) drawObject(ctx, x, y, turned ? object.h : object.w, turned ? object.w : object.h, look, object.firingStep ? { joined: sidesIn(stepsOf(board), y * board.d.width + x, board.d.width) } : {});
-    else if (board.config.buildings[def]?.layer === 'mount') drawMount(ctx, x, y, look, -Math.PI / 2, 1, 0);
+    else if (board.config.buildings[def]?.layer === 'mount') drawMount(ctx, spot.x, spot.y, spot.size, look, -Math.PI / 2, 1, 0);
     else if (board.config.buildings[def]?.door) drawDoor(ctx, x, y, look, 1, 0, false, runsUp(board, y * board.d.width + x), false);
     else drawWall(ctx, x, y, look, 1, 0, runsUp(board, y * board.d.width + x));
   }
@@ -444,7 +450,8 @@ export class Overlay {
       ctx.lineWidth = 2 * px;
       ctx.setLineDash([5 * px, 5 * px]);
       ctx.beginPath();
-      ctx.moveTo((from % width) + 0.5, Math.floor(from / width) + 0.5);
+      const start = j.layer === 'mount' ? turretSpot(board, from) : { x: (from % width) + 0.5, y: Math.floor(from / width) + 0.5 };
+      ctx.moveTo(start.x, start.y);
       ctx.lineTo(x + w / 2, y + h / 2);
       ctx.stroke();
       ctx.setLineDash([]);

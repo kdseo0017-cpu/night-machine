@@ -5,6 +5,7 @@
  *
  * The blast is round 7's baked fire at a quarter of its size (gl/clouds.ts); without the bake it is painted with puffs.
  */
+import { turretSpot } from '../parts';
 import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
 import { itemLook, lookOf } from '../looks';
@@ -573,7 +574,8 @@ export class LookFx {
       const tile = Number(key);
       const v = show.mountView(tile);
       if (Number.isNaN(v.angle)) continue;
-      this.flames.pilot(s, (tile % board.d.width) + 0.5, Math.floor(tile / board.d.width) + 0.5, v.angle, kit.pilot, smoothstep(0.5, 1, v.awake) * (1 - v.slack));
+      const { x, y } = turretSpot(board, tile);
+      this.flames.pilot(s, x, y, v.angle, kit.pilot, smoothstep(0.5, 1, v.awake) * (1 - v.slack));
     }
   }
 

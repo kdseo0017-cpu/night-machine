@@ -3,6 +3,8 @@
  * painter and never changes it. Everything that moves is stamped into batches (world.ts), what is built is made again
  * only when the map changes (deck.ts, lightmap.ts), light comes from lights.ts, and what happens in a fight from fx.ts.
  */
+import { mountAt } from '../../sim/battle/mounts';
+import { turretSpot } from '../parts';
 import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
@@ -488,8 +490,8 @@ export class LookPainter implements Painter {
       // It comes up with the gun that wakes, without a flicker: twelve of them would be twelve flashes.
       const level = smoothstep(0.3, 1, v.awake) * (SWING.day + (1 - SWING.day) * beam);
       if (level <= 0 || Number.isNaN(v.angle)) continue;
-      const cx = (tile % d.width) + 0.5;
-      const cy = Math.floor(tile / d.width) + 0.5;
+      const { x: cx, y: cy } = turretSpot(board, tile);
+      const { times = 1 } = kitOf(mount.def);
       const ca = Math.cos(v.angle);
       const sa = Math.sin(v.angle);
       const { search } = LAMPS;
@@ -509,9 +511,10 @@ export class LookPainter implements Painter {
       const aim = { x: cx + Math.cos(lamp.angle) * lamp.reach, y: cy + Math.sin(lamp.angle) * lamp.reach };
       // The lamp sits beside the barrel; its light starts beyond the hull, so that it never lies on the walls.
       const out = Math.min(SWING.out, leaves(this.hull, (p) => p.closed, cx, cy, Math.cos(lamp.angle), Math.sin(lamp.angle))) * lamp.out;
-      const x = cx + ca * LAMP_AT.ahead * (1 - lamp.out) + Math.cos(lamp.angle) * out + sa * LAMP_AT.left;
-      const y = cy + sa * LAMP_AT.ahead * (1 - lamp.out) + Math.sin(lamp.angle) * out - ca * LAMP_AT.left;
-      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
+      const [ahead, left] = [LAMP_AT.ahead * times * (1 - lamp.out), LAMP_AT.left * times];
+      const x = cx + ca * ahead + Math.cos(lamp.angle) * out + sa * left;
+      const y = cy + sa * ahead + Math.sin(lamp.angle) * out - ca * left;
+      rig.cone(tile, x, WALL_H + LAMP_AT.up * times, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
     }
   }
 
@@ -547,7 +550,8 @@ export class LookPainter implements Painter {
     }
     for (const tile of show.off) {
       if (map.mount[String(tile)]?.wrecked !== false) continue;
-      rig.flash((tile % d.width) + 0.5, WALL_H + 0.7, Math.floor(tile / d.width) + 0.5, 1.4, OFF, 1.1 + 0.35 * sun);
+      const { x, y, size } = turretSpot(board, tile);
+      rig.flash(x, WALL_H + 0.7 * size, y, 1.4 * size, OFF, 1.1 + 0.35 * sun);
     }
   }
 
@@ -572,7 +576,7 @@ export class LookPainter implements Painter {
   heightAt(session: Session, tile: number): number {
     const board = session.board();
     const { d, map, b, cfg } = board;
-    const mount = map.mount[String(tile)];
+    const mount = mountAt(board, tile);
     const base = map.base[String(tile)];
     const floor = base ? (base.wrecked ? RUBBLE_H : kitOf(base.def).height) : 0;
     if (mount) return floor + (mount.wrecked ? 0.2 : kitOf(mount.def).height * 0.6);
