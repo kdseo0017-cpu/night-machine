@@ -297,7 +297,7 @@ describe('a session', () => {
       throw new Error('it never came');
     };
     const b = session.world.state.battle!;
-    session.send({ type: 'debug.raid', count: 1 });
+    session.send({ type: 'debug.raid', count: 6 });
     expect(slowed(() => (b.records[0]?.contactTick ?? -1) >= 0)).toBe(true);
     b.monsters.length = 0;
     session.send({ type: 'travel.set', moving: true });

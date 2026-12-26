@@ -9,10 +9,11 @@ import type { GameEvent, TurretPower } from '../types';
 import { eachBunkerTile } from './bunker';
 import { inBounds, mountOn, spanOf } from '../map/tiles';
 import { crowdTiles, enclosedBy, footprint, frontOf, isEdgeTile, isInside, isOuterTile, modulesOf, objectDef, onDeck } from './derive';
-import { inputsOf } from './devices';
+import { batchOf, inputsOf } from './devices';
 import { supplied, trayRoom } from './goods';
 import { shellNow } from './heat';
 import { checkCrops, checkHospital, checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
+import { ammoUsed, checkAmmo, checkAmmoStep, markAmmo, type AmmoMark } from './invariants.ammo';
 import { RescueWatch, checkRescue } from './invariants.rescue';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import type { Board } from './battle';
@@ -21,6 +22,7 @@ import { jobOpen } from './jobs';
 import { flood, jobTiles } from './placement';
 import { sideOf } from './raid';
 import { opens } from './research';
+import { inMagazines } from './rounds';
 import { crush, eachTooNear, fieldKey, fieldOfSquare, groundKey, leftInField, nothingKnown, standingAt, tileOfGround, type Known } from './terrain';
 import { moduleCap, outputOf, tierOf } from './tier';
 import { anchorMoves, awaitsFuel, isBound } from './travel';
@@ -38,7 +40,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
   const b = state.battle;
   if (!b) return [];
   const out = [...checkSkills(world, config), ...checkCrops(world, config), ...checkHospital(world, config)];
-  out.push(...checkRescue(world, config));
+  out.push(...checkRescue(world, config), ...checkAmmo(world, config));
   const { map } = state;
   const cfg = config.battle;
   const width = map.width;
@@ -304,13 +306,13 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
     if (o.job >= 0 && o.outfit !== 'work' && !(mends && o.swapping > 0)) out.push(`otter ${o.id} works in combat gear`);
     if (o.errand) {
       const { at, id } = o.errand;
-      if (at === 'dig' ? !b.land.marked[groundKey(b, id, width)] : !(at === 'job' ? b.jobs : b.objects).some((x) => x.id === id)) out.push(`otter ${o.id} is to do ${at} ${id}, which is gone`);
+      if (at === 'dig' ? !b.land.marked[groundKey(b, id, width)] : at === 'mount' ? !b.magazines[String(id)] : !(at === 'job' ? b.jobs : b.objects).some((x) => x.id === id)) out.push(`otter ${o.id} is to do ${at} ${id}, which is gone`);
       if (b.otters.some((x) => x !== o && x.errand?.at === at && x.errand.id === id)) out.push(`two otters are to do ${at} ${id}`);
-      if (o.down || o.armed || b.leverDown || o.activity === 'cure') out.push(`otter ${o.id} is to do ${at} ${id} and cannot`);
+      if (o.down || ((o.armed || b.leverDown) && at !== 'mount') || o.activity === 'cure') out.push(`otter ${o.id} is to do ${at} ${id} and cannot`);
     }
     if (o.device >= 0 && (b.leverDown || o.outfit !== 'work')) out.push(`otter ${o.id} works a machine in combat gear`);
     // One that was released and is sent for urgent fuel takes its gear off first, where it stands.
-    if (o.haul && (b.leverDown || (o.outfit !== 'work' && !(((cfg.items[o.haul.item]?.fuel ?? 0) > 0 || mends) && o.swapping > 0)))) out.push(`otter ${o.id} carries goods in combat gear`);
+    if (o.haul && o.haul.to.at !== 'mount' && (b.leverDown || (o.outfit !== 'work' && !(((cfg.items[o.haul.item]?.fuel ?? 0) > 0 || mends) && o.swapping > 0)))) out.push(`otter ${o.id} carries goods in combat gear`);
     if ([o.job >= 0, o.dig !== null, o.haul !== null || o.device >= 0, o.plot >= 0, o.meal !== null && !o.care, o.care !== null, o.asleep].filter(Boolean).length > 1) out.push(`otter ${o.id} does two things at once`);
     if (o.job >= 0 && o.haul) out.push(`otter ${o.id} works and carries`);
     if (o.idle) {
@@ -441,6 +443,7 @@ function checkGoods(world: World, config: GameConfig): string[] {
   const holders = (): Goods[] => [
     ...Object.values(b.stock),
     ...b.objects.map((o) => o.holds),
+    ...Object.values(b.magazines).map((m) => m.holds),
     ...b.jobs.map((j) => j.got),
     ...b.otters.flatMap((o) => (o.carry ? [{ [o.carry.item]: o.carry.amount }] : [])),
     ...b.otters.flatMap((o) => (o.meal && o.meal.from < 0 ? [{ [o.meal.item]: 1 }] : [])),
@@ -732,9 +735,9 @@ function leftOutside(b: BattleState): Goods {
   return out;
 }
 
-/** Pieces of a product, finished and begun, without what lies at plans. */
-function inStock(b: BattleState, item: string): number {
-  return b.objects.filter((o) => o.makes === item && o.progress > 0).length + (b.made[item] ?? 0) - (b.used[item] ?? 0) - b.jobs.reduce((sum, j) => sum + (j.got[item] ?? 0), 0);
+/** Pieces of a product, finished and begun, without what lies at plans and in turrets. */
+function inStock(b: BattleState, cfg: BattleConfig, item: string): number {
+  return batchOf(cfg, item) * b.objects.filter((o) => o.makes === item && o.progress > 0).length - inMagazines(b, item) + (b.made[item] ?? 0) - (b.used[item] ?? 0) - b.jobs.reduce((sum, j) => sum + (j.got[item] ?? 0), 0);
 }
 
 /** What is on the walls, by its kind, wrecks as well. */
@@ -780,7 +783,8 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
     if (e.type !== 'device.made') continue;
     const def = b.objects.find((o) => o.id === e.object)?.def ?? '';
     const device = cfg.objects[def]?.device;
-    for (const input of device ? inputsOf(device, e.item) : []) spent[input.item] = (spent[input.item] ?? 0) + input.per;
+    const other = e.second ? device?.recipes?.[e.item]?.or : undefined;
+    for (const input of other ? Object.entries(other).map(([item, per]) => ({ item, per })) : device ? inputsOf(device, e.item) : []) spent[input.item] = (spent[input.item] ?? 0) + input.per;
   }
   // What stays behind on the ground is out of the books, and in them again when the machine comes back to it.
   const heaps = leftOutside(b);
@@ -799,17 +803,18 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
       continue;
     }
     const running = b.objects.filter((x) => x.makes === o.makes && x.progress > 0);
+    const gives = batchOf(cfg, o.makes);
     const stuck = running.filter((x) => !x.on || b.jobs.some((j) => j.layer === 'object' && j.tile === x.tile)).length;
     if (target.way === 'count') {
       // Those that plans need and that do not lie there already are made beside the order.
-      const free = inStock(b, o.makes) - running.length;
+      const free = inStock(b, cfg, o.makes) - running.length * gives;
       const beside = Math.max(0, forPlans - free);
-      if (running.length - stuck > beside && running.length > target.count + beside) out.push(`${running.length} ${o.makes} begun of an order for ${target.count}, with ${free} aboard and ${forPlans} for plans`);
+      if ((running.length - stuck) * gives > beside && (running.length - 1) * gives >= target.count + beside) out.push(`${running.length} ${o.makes} begun of an order for ${target.count}, with ${free} aboard and ${forPlans} for plans`);
       continue;
     }
-    if (inStock(b, o.makes) <= target.amount) continue;
-    if (inStock(b, o.makes) - stuck <= forPlans) continue;
-    out.push(`a ${o.makes} is begun with ${inStock(b, o.makes)} aboard or begun and a target of ${target.amount}`);
+    const aboard = inStock(b, cfg, o.makes);
+    if (aboard < target.amount + gives || aboard - stuck * gives < forPlans + gives) continue;
+    out.push(`a ${o.makes} is begun with ${aboard} aboard or begun and a target of ${target.amount}`);
   }
   // A turret goes up only for a finished part that leaves the books with it.
   const mounts = mountsOf(world.state.map.mount);
@@ -819,17 +824,25 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
   }
   // What the fire took is on it, but for what burnt in this tick: all that a running generator takes, and the engine's while the machine drives.
   const hourly = cfg.time.hourSeconds * config.tickRate;
-  const taken = Object.keys(cfg.items).reduce((sum, item) => sum + (gone(item) - (spent[item] ?? 0)) * (cfg.items[item]?.fuel ?? 0), 0);
-  const burnt = before.fire + taken * hourly - b.fuel.fire;
+  // Refined fuel that turrets burn, or that is lost with them, is not on it.
+  const { sure, maybe } = ammoUsed(before.ammo.stores, events, cfg, b);
+  const worthOf = (goods: Goods): number => Object.keys(goods).reduce((sum, item) => sum + (goods[item] ?? 0) * (cfg.items[item]?.fuel ?? 0), 0);
+  const all = Object.keys(cfg.items).reduce((sum, item) => sum + (gone(item) - (spent[item] ?? 0)) * (cfg.items[item]?.fuel ?? 0), 0) - worthOf(sure);
   const ran = before.burns > 0 || b.fuel.running || events.some((e) => e.type === 'generator.started');
   const most = (ran ? tierOf({ b, cfg }).burns : 0) + (rolls(b) || before.rolls ? cfg.fuel.perHour + cfg.fuel.perModule * Math.max(0, b.joined.length - cfg.start.modules.length) : 0);
-  if (burnt < (b.fuel.running ? before.burns : 0) || burnt > most) out.push(`${taken} worth of fuel went on the fire, which went from ${before.fire} to ${b.fuel.fire}`);
+  const fits = (taken: number): boolean => {
+    const burnt = before.fire + taken * hourly - b.fuel.fire;
+    return burnt >= (b.fuel.running ? before.burns : 0) && burnt <= most;
+  };
+  if (!fits(all) && !fits(all - worthOf(maybe))) out.push(`${all} worth of fuel went on the fire, which went from ${before.fire} to ${b.fuel.fire}`);
   if (studied(b, config) < before.studied || before.found.some((id, i) => b.research.done[i] !== id)) out.push('research went back');
-  out.push(...checkDefenceStep(before.defence, events, world, config));
+  out.push(...checkDefenceStep(before.defence, events, world, config), ...checkAmmoStep(before.ammo, events, world, config));
   return out;
 }
 
 export interface BattleMark {
+  /** Shots left in the store of each turret. */
+  ammo: AmmoMark;
   used: Goods;
   heaps: Goods;
   /** The devices with a piece begun. */
@@ -979,6 +992,7 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
   return {
     ...step,
     skills: markSkills(b),
+    ammo: markAmmo(b, world, config),
     used: { ...b.used },
     heaps: leftOutside(b),
     begun: b.objects.flatMap((o) => (o.progress > 0 ? [o.id] : [])),
@@ -1155,9 +1169,9 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   // The watch is kept by one that is up, and by nobody who is too tired for it.
   const keeper = b.otters.find((o) => o.id === b.era.keeper);
   if (b.era.keeper >= 0 && !(keeper && b.era.dark && !keeper.down && keeper.rest >= config.battle.era.watch.keep - 1)) out.push(`otter ${b.era.keeper} keeps the watch and should not: rest ${keeper?.rest}, down ${keeper?.down}`);
-  // The evening is free: only urgent fuel, care, what a raid has damaged and an order by hand begin something then.
+  // The evening is free: only urgent fuel, care, what a raid has damaged, rounds for a turret in a raid and an order by hand begin something then.
   for (const o of b.otters) {
-    if (!before.resting.includes(o.id) || !after.offDuty.includes(o.id) || !atWork(o) || o.care || o.errand) continue;
+    if (!before.resting.includes(o.id) || !after.offDuty.includes(o.id) || !atWork(o) || o.care || o.errand || (b.raid && o.haul?.to.at === 'mount')) continue;
     const id = o.job >= 0 ? o.job : o.haul?.to.at === 'job' ? o.haul.to.id : -1;
     const job = b.jobs.find((j) => j.id === id);
     const mends = job && job.kind === 'repair' && (job.layer === 'mount' || isOuterTile(b, world.state.map.width, job.tile));

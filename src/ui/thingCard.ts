@@ -12,6 +12,7 @@ import { isSwap, isWaiting } from '../sim/battle/waiting';
 import { hasSpot, leftIn, patchOf } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import { digOrders, toolFor } from './controls';
+import { silentText, storeHtml, storeOf } from './ammo';
 import { t, why } from './i18n';
 import { useless } from './fuelRoom';
 import { heartCard } from './heart';
@@ -26,27 +27,27 @@ import { gizmoHtml, type Gizmo } from './gizmos';
 import type { Session } from './session';
 import { accuracyLine, betters, deviceLine, digLine, groundLine, planFor, planKey, planText, whoUses, whyOff, wordOf } from './stateLines';
 
-/** The card of the thing that was clicked: what it is, how it is doing, and what it is set to. `alone` = a rack is set by itself, `under` = the wall below a turret. */
-export function thingCard(session: Session, board: Board, tile: number, alone = false, together = 1, under = false): string {
+/** The card of the thing that was clicked: what it is, how it is doing, and what it is set to. `alone` = a rack is set by itself, `guns` = the turrets that are picked together, `under` = the wall below a turret. */
+export function thingCard(session: Session, board: Board, tile: number, alone = false, guns: readonly number[] = [], under = false): string {
   const plan = planFor(board, tile, under);
   // What is to stand here comes before what stands here now.
   const coming = plan && !betters(board, plan) && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
-  const about = (coming ? `<b class="title">${escape(t(planKey(plan)))}</b>` : thingHtml(session, board, tile, alone, together, under)) + (plan ? planText(session, board, plan, tile, true) : '')
+  const about = (coming ? `<b class="title">${escape(t(planKey(plan)))}</b>` : thingHtml(session, board, tile, alone, guns, under)) + (plan ? planText(session, board, plan, tile, true) : '')
     // A machine or rack is used until its place is taken, so what can be set at it stays within reach.
-    + (coming && (((board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan)) || isSwap(board, plan)) ? thingHtml(session, board, tile, alone, together, under) : '');
+    + (coming && (((board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan)) || isSwap(board, plan)) ? thingHtml(session, board, tile, alone, guns, under) : '');
   return about && about + whyStays(board, tile, under);
 }
 
 /** The card and its buttons in one. */
 export function panelHtml(session: Session, board: Board, tile: number, movable: boolean, under = false): string {
-  const card = thingCard(session, board, tile, false, 1, under);
+  const card = thingCard(session, board, tile, false, [], under);
   return card && card + thingGizmos(board, tile, movable, under).map(gizmoHtml).join('');
 }
 
 /** The size of the block of walls that a turret stands on, for the words about it. */
 export const sizeOf = ({ config }: { config: GameConfig }, def: string): { w: number; h: number } => ({ w: config.buildings[def]?.w ?? 1, h: config.buildings[def]?.h ?? 1 });
 
-function thingHtml(session: Session, board: Board, tile: number, alone: boolean, together: number, under: boolean): string {
+function thingHtml(session: Session, board: Board, tile: number, alone: boolean, guns: readonly number[], under: boolean): string {
   const { b, cfg, d, map } = board;
   const key = String(tile);
   const mount = under ? undefined : mountAt(board, tile);
@@ -55,12 +56,15 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
   const title = (def: string): string => `<b class="title">${escape(t(`thing.${def}`))}</b>`;
   if (mount) {
     const weapon = cfg.weapons[mount.def];
+    const picked = guns.length > 1 ? guns : [mount.tile];
+    const store = storeOf(board, picked);
+    const silent = store ? silentText(store) : '';
     const off = (b.aiming[String(mount.tile)]?.onSince ?? 0) < 0 ? whyOff(board, mount.def) + whoUses(board) : '';
-    const state = mount.wrecked ? `<div class="bad">${escape(t('thing.wrecked'))}</div>` : off || `<div class="dim">${escape(t(!canFire(board) ? 'turret.silent' : b.raid ? 'turret.awake' : 'turret.asleep'))}</div>`;
+    const state = mount.wrecked ? `<div class="bad">${escape(t('thing.wrecked'))}</div>` : silent ? `<div class="bad">${escape(silent)}</div>` : off || `<div class="dim">${escape(t(!canFire(board) ? 'turret.silent' : b.raid ? 'turret.awake' : 'turret.asleep'))}</div>`;
     const aim = !mount.wrecked && weapon?.fire === 'line' ? accuracyLine(board) : '';
-    const many = together > 1 ? `<b class="title">${escape(t('turret.many', { name: t(`thing.${mount.def}`), n: together }))}</b>` : title(mount.def);
+    const many = guns.length > 1 ? `<b class="title">${escape(t('turret.many', { name: t(`thing.${mount.def}`), n: guns.length }))}</b>` : title(mount.def);
     const hand = weapon?.byHand && !mount.wrecked ? `<div class="dim">${escape(t(weapon.fire === 'flame' ? 'turret.byPlace' : 'turret.byHand'))}</div>` : '';
-    return `${many}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, heat: weapon?.heatRange ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0, ...sizeOf(board, mount.def) }))}</p>${state}${aim}${hand}`;
+    return `${many}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, heat: weapon?.heatRange ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0, ...sizeOf(board, mount.def) }))}</p>${state}${store ? storeHtml(store) : ''}${aim}${hand}`;
   }
   if (o) {
     const def = objectDef(cfg, o);

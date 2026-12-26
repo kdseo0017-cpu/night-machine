@@ -13,6 +13,7 @@ const BOWL = paint('#8a5a34', 0.7), PLATE = paint('#f2efe6', 0.35), TRAY = paint
 const STEW = paint('#a86a35', 0.5), GREEN = paint('#5fae3c', 0.6), CARROT = paint('#ee7d28', 0.5), MEAT = paint('#a44a34', 0.55), BERRY = paint('#c9324a', 0.4), RICE = paint('#f7efd2', 0.7);
 const TIN = paint('#c4ccd2', 0.25, 0.7), LABEL = paint('#7a8c69', 0.6), CAN = paint('#556372', 0.6, 0.15), CAN_L = paint('#c3cdd6', 0.55, 0.2), SPOUT = paint('#e08f22', 0.6), POLY = paint('#9a6be0', 0.32), POLY_D = paint('#6a43b0', 0.36);
 const COG = paint('#97a4af', 0.6, 0.25), BUSH = paint('#b9753c', 0.55, 0.3), HOLE = paint('#12151a', 0.9);
+const BOX = paint('#66755a', 0.7, 0.1), BRASS = paint('#e0a63c', 0.45, 0.25), POINT = paint('#b9c6d1', 0.35, 0.4), LINK = paint('#2b343d', 0.6, 0.2), HE = paint('#7f8f63', 0.55, 0.1), RING = paint('#ffd23e', 0.55), COPPER = paint('#d07a3a', 0.45, 0.4);
 const CORAL = paint('#d2553a', 0.55), RIM = paint('#f3e3c4', 0.75), FOOT = paint('#f7f0de', 0.8);
 
 /** One mushroom: a round coral cap with a pale rim and pale dots, on a stout stem. */
@@ -70,6 +71,32 @@ export function can(m, long, P = CAN) {
   for (const x of [-0.31, 0.05]) m.box(x * long, d, -0.29 * long, 0.12 * long, deep * 0.6, 0.22 * long, CAN_L, { bevel: 0.012 });
   m.box(-0.13 * long, d, -0.44 * long, 0.48 * long, deep * 0.6, 0.12 * long, CAN_L, { bevel: 0.014 });
   m.at(0.27 * long, d, -0.11 * long, -0.74, () => m.box(0, 0, -0.14 * long, 0.21 * long, deep * 0.72, 0.36 * long, SPOUT, { bevel: 0.016 }));
+}
+
+/** An open box of cartridges, `long` along x: from above one sees the belt that lies folded in it, brass beside brass with the points one way. (0, 0, 0) = its middle, on what it lies on. */
+export function rounds(m, long, P = BOX) {
+  const deep = 0.7 * long, high = 0.36 * long, edge = 0.05 * long, wide = (long - 2 * edge) / 5;
+  m.box(0, high * 0.3, 0, long, high * 0.6, deep, tone(P, 0.6), { bevel: 0.004 });
+  for (const s of [-1, 1]) {
+    m.box(0, high * 0.45, s * (deep - edge) / 2, long, high * 0.9, edge, P, { bevel: 0.005 });
+    m.box(s * (long - edge) / 2, high * 0.45, 0, edge, high * 0.9, deep, P, { bevel: 0.005 });
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = (i - 2) * wide, r = wide * 0.47, y = high * 0.6 + r;
+    m.cyl(x, y, deep * 0.12, r, deep * 0.56, 8, BRASS, { axis: 'z', bevel: 0, capStart: true });
+    m.cyl(x, y, -deep * 0.28, r * 0.25, deep * 0.24, 8, POINT, { axis: 'z', r2: r * 0.86, bevel: 0 });
+  }
+  m.box(0, high * 0.6 + wide * 0.86, deep * 0.12, long - 2 * edge, wide * 0.24, deep * 0.1, LINK, { bevel: 0 });
+}
+/** A stubby shell on its side, `long` along z with its point at +z: a wide body, a yellow ring, a copper band. (x, z) = its middle, y = what it lies on. */
+export function shell(m, x, y, z, long, P = HE) {
+  const r = 0.27 * long, tube = (at, h, wide, paintOf, to = wide, seg = 11) => m.cyl(x, y + r, z + at * long, wide * r, h * long, seg, paintOf, { axis: 'z', r2: to * r, bevel: 0, capStart: true });
+  tube(-0.25, 0.5, 0.96, P);
+  tube(-0.36, 0.09, 1.02, COPPER);
+  tube(0.03, 0.06, 1, RING);
+  tube(0.17, 0.24, 0.96, P, 0.68);
+  tube(0.38, 0.18, 0.68, tone(P, 1.15), 0.34);
+  tube(0.48, 0.06, 0.4, TIN, 0.2, 8);
 }
 
 const M = {
@@ -136,6 +163,13 @@ const M = {
   },
   chemfuel(m) { // one fuel can, on its broad side
     m.at(0, 0, 0, 0.12, () => can(m, 0.42));
+  },
+  steelRound(m) { // an open box of cartridges
+    m.at(0, 0, 0, 0.1, () => rounds(m, 0.4));
+  },
+  explosiveShell(m) { // three stubby shells
+    for (const x of [-0.095, 0.095]) shell(m, x, 0, 0, 0.34);
+    m.at(0, 0.145, 0, 0.12, () => shell(m, 0, 0, 0, 0.34, tone(HE, 1.12)));
   },
   polymer(m) { // violet spools
     for (const s of [-1, 1]) {

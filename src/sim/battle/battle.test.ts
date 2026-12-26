@@ -19,7 +19,7 @@ import { jobTiles } from './placement';
 import { getsThrough } from './heat';
 import { pushMultiplier } from './monsters';
 import { givePower, powerUse, turretDraw, type PowerClaim } from './power';
-import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putBuilding, putObject, spent, stageRaid, supplies, type Bench, fell, BARE, fromSide, giving } from './testHelpers';
+import { CORNERS, HOUSE, NO_RACKS, arm, bench, disarm, eventsOf, have, putBuilding, putObject, spent, stageRaid, supplies, type Bench, fell, BARE, fromSide, giving } from './testHelpers';
 import type { Monster } from './types';
 
 const B = battleConfig.battle;
@@ -286,6 +286,7 @@ describe('turrets and power', () => {
   const put = (t: Bench, def: string, x: number, y: number): string => {
     const key = String(t.at(x, y));
     t.world.state.map.mount[key] = { def, wrecked: false, door: null };
+    arm(t);
     t.world.state.map.rev++;
     return key;
   };
@@ -625,7 +626,9 @@ describe('work between raids', () => {
     expect(map.mount[String(tile)]!.wrecked).toBe(true);
     t.until(() => !map.mount[String(tile)]!.wrecked, t.seconds(20));
     expect(t.b.jobs).toEqual([]);
-    expect(spent(t)).toEqual({ stone: price('wall', 'stone'), steel: price('turret', 'steel') });
+    // The rounds in it are gone with the turret.
+    const { item, holds } = B.weapons.turret!.ammo!;
+    expect(spent(t)).toEqual({ stone: price('wall', 'stone'), steel: price('turret', 'steel'), [item]: holds });
   });
 
   it('nothing is repaired or built while the lever is down; the work goes on afterwards', () => {

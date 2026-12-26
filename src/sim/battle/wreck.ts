@@ -4,9 +4,10 @@ import type { EditResult, TileIndex } from '../map/types';
 import { edited, record, ticks, touches, type Battle } from './battle';
 import { forgetTurret } from './byHand';
 import { opensWayIn, rollForHole } from './breach';
-import { dropJobsAt } from './jobs';
+import { dropJobsAt, recheckHauls } from './jobs';
 import { mountAt } from './mounts';
 import { releasePlaces } from './monsters';
+import { loseMagazine } from './rounds';
 
 /** Wrecks the wall or door on a tile; the turret on it falls with it, a large one with any tile of its block. */
 export function wreck(g: Battle, tile: TileIndex): EditResult {
@@ -21,9 +22,11 @@ export function wreck(g: Battle, tile: TileIndex): EditResult {
     delete b.aiming[String(mount.tile)];
     if (b.fires) delete b.fires[String(mount.tile)];
     forgetTurret(g, mount.tile);
+    loseMagazine(g, mount.tile);
   }
   delete b.doors[key];
   dropJobsAt(g, tile);
+  if (lostTurret) recheckHauls(g);
   edited(g);
   const r = record(g);
   if (r) {

@@ -84,6 +84,8 @@ export interface KitState {
   slack: number;
   /** Guns: do they fire, or only wait for a target? 0-1. */
   busy: number;
+  /** Guns with a magazine: how much of it is left, 0-1. */
+  full: number;
   /** Guns on a base that stands still: which way is out, as an angle, and how often the barrels have gone round. */
   out: number;
   spin: number;
@@ -222,7 +224,7 @@ export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = s.taken = 0;
   s.heat = s.slack = s.busy = s.warm = s.wither = s.worn = s.out = s.spin = s.rise = s.dark = 0;
   s.opened = s.fitted = -1;
-  s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
+  s.awake = s.full = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
   s.works = s.off = s.used = s.geared = s.bandaged = s.slung = s.digs = false;
   s.fired = s.struck = s.left = 1000;
   s.motion = s.before = 'idle';

@@ -8,7 +8,7 @@ import { deviceStatus } from './devices';
 import { owed } from './food';
 import { amountOf, fuelWorth, room as fitsAt, trayRoom } from './goods';
 import { jobWaits, shortGoods } from './jobs';
-import { BARE, bench, eventsOf, give, have, HOUSE, putBuilding, putObject, setAll, stageRaid, type Bench } from './testHelpers';
+import { BARE, arm, bench, eventsOf, give, have, HOUSE, putBuilding, putObject, setAll, stageRaid, type Bench } from './testHelpers';
 import type { DeckObject } from './types';
 import type { GameEvent } from '../types';
 
@@ -608,6 +608,7 @@ describe('a turret that stands', () => {
     for (const [def, whole] of [[GUN, recipes![GUN]!.takes], [TUBE, recipes![TUBE]!.takes]] as const) {
       const t = house(['construction', 'hauling'], { shop: false, turrets: [{ def, x: 4, y: 0 }] });
       t.world.state.map.mount[String(t.at(4, 0))]!.wrecked = true;
+      arm(t);
       t.step({ type: 'repair.order', tile: t.at(4, 0) });
       const job = t.b.jobs.find((j) => j.kind === 'repair')!;
       expect(job.cost).toEqual(Object.fromEntries(Object.entries(whole).map(([item, n]) => [item, Math.ceil(n * B.work.wreckRepairShare)])));
@@ -616,6 +617,7 @@ describe('a turret that stands', () => {
       gone.b.rebuild = false;
       const { mount } = gone.world.state.map;
       mount[String(gone.at(4, 0))]!.wrecked = true;
+      arm(gone);
       gone.step({ type: 'demolish.order', tile: gone.at(4, 0) });
       gone.until(() => mount[String(gone.at(4, 0))] === undefined, 2 * HOUR);
       expect([have(gone, def), ...Object.keys(whole).map((item) => have(gone, item))]).toEqual([0, ...Object.values(whole).map((n) => Math.floor(n * B.work.rubbleRefund))]);

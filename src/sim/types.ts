@@ -154,7 +154,11 @@ export type GameCommand =
   /** Rejects: noOtter, needsResearch. */
   | { type: 'otter.diet'; otter: number; diet: Diet }
   | { type: 'otter.activity'; otter: number; activity: Activity }
-  /** This otter does what is on the tile first: a plan, a repair, a stint at a machine. */
+  /**
+   * This otter does what is on the tile first: a plan, a repair, a stint at a machine, or it loads the turret there. That last one also in
+   * a raid when it is called to fight; it goes back to its place afterwards. Rejects for a turret: noOtter, otterDown, otterRests, turretFull, noAmmo
+   * (none within reach), unreachable, unchanged.
+   */
   | { type: 'otter.do'; otter: number; tile: number }
   /** Send an otter to help another, past doors and monsters: it stops its bleeding, or, when there is none, carries one that is down to a bed. Rejects: noOtter (also itself), otterDown, notDown, inBed, noBed, unreachable. */
   | { type: 'otter.help'; otter: number; patient: number }
@@ -254,6 +258,10 @@ export type GameEventBody =
   | { type: 'turrets.power'; turrets: TurretPower[] }
   /** `ground`: it stays with the ground, which passes while the machine drives. */
   | { type: 'shell.fired'; tile: TileIndex; x: number; y: number; land: number; ground: boolean }
+  /** A turret has fired its last shot: from now on it is silent. */
+  | { type: 'turret.empty'; tile: TileIndex }
+  /** An otter has put ammunition into a turret. */
+  | { type: 'turret.loaded'; tile: TileIndex; otter: number; item: string; amount: number }
   | { type: 'shell.landed'; x: number; y: number; hits: number }
   | { type: 'monster.died'; id: number; x: number; y: number; weapon: string }
   | { type: 'wall.struck'; tile: TileIndex; from: TileIndex; crowd: number; damage: number }
@@ -289,8 +297,8 @@ export type GameEventBody =
   | { type: 'module.closed'; index: number }
   | { type: 'otter.geared'; otter: number; outfit: 'work' | 'gear' }
   | { type: 'job.done'; kind: JobKind; tile: TileIndex }
-  /** A device finished a piece. */
-  | { type: 'device.made'; object: number; item: string }
+  /** A device finished a piece, or a batch. `second` = made in the other of the two ways of its recipe. */
+  | { type: 'device.made'; object: number; item: string; amount: number; second?: true }
   /** A research project is finished; `next` = the one that is worked at now, '' = none. */
   | { type: 'research.done'; project: string; next: string }
   /** An otter picked up (`put` false) or put down goods. `tile` = the rack or floor tile, -1 for a tray, a store or a plan. */

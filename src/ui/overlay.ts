@@ -7,6 +7,7 @@ import { jobTiles } from '../sim/battle/placement';
 import { hangsAt, outward, overField } from '../sim/battle/rig';
 import { goalOf } from '../sim/battle/travel';
 import type { Job } from '../sim/battle/types';
+import { empties } from './ammo';
 import { disc, drawCrop, drawDerrick, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
 import { Breach, edgeSigns, type Free, type Hurt } from './breach';
 import { outOfSight, type Camera } from './camera';
@@ -108,6 +109,10 @@ export class Overlay {
       this.deviceSign(ctx, (at % d.width) + 0.14, Math.floor(at / d.width) + 0.14, LAMPS[deviceLamp(board, o)], px);
       const why = standSign(board, o);
       if (why) this.standSign(ctx, (at % d.width) + (def.onHull ? 1 : o.turned ? def.h : def.w) / 2, Math.floor(at / d.width) + (def.onHull ? 1 : o.turned ? def.w : def.h) / 2, why);
+    }
+    for (const { tile, silent } of empties(board)) {
+      painter.tiles(painter.heightAt(session, tile));
+      this.emptySign(ctx, turretSpot(board, tile), silent !== 'unloaded', b.raid !== null, px);
     }
     painter.tiles();
     this.layers.draw(ctx, board, layer, controls.tool, px * show.camera.dots);
@@ -367,6 +372,47 @@ export class Overlay {
         ctx.lineTo(0.06, -0.02);
         ctx.stroke();
       }
+    }
+    ctx.restore();
+  }
+
+  /**
+   * A turret without rounds: a square plate with the outline of a cartridge on it, so that by its shape alone it is not one without
+   * power, which has a red light. A bar across = nobody will load it as things are: none are aboard, or there
+   * is no way to it. In a raid it keeps a size that is seen from far.
+   */
+  private emptySign(ctx: Ctx, { x, y }: { x: number; y: number }, none: boolean, raid: boolean, px: number): void {
+    const color = none ? BAD : LAMPS.needs;
+    ctx.save();
+    ctx.translate(x, y);
+    const half = Math.max(raid ? 0.36 : 0.27, (raid ? 13 : 9) * px);
+    ctx.scale(half, half);
+    ctx.fillStyle = 'rgba(12,15,18,0.92)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.17;
+    ctx.beginPath();
+    ctx.roundRect(-1, -1, 2, 2, 0.3);
+    ctx.fill();
+    ctx.stroke();
+    // Only its outline: there is none in it.
+    ctx.lineWidth = 0.15;
+    ctx.beginPath();
+    ctx.moveTo(-0.3, 0.45);
+    ctx.lineTo(-0.3, -0.18);
+    ctx.quadraticCurveTo(-0.27, -0.56, 0, -0.74);
+    ctx.quadraticCurveTo(0.27, -0.56, 0.3, -0.18);
+    ctx.lineTo(0.3, 0.45);
+    ctx.moveTo(-0.3, -0.14);
+    ctx.lineTo(0.3, -0.14);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillRect(-0.45, 0.45, 0.9, 0.2);
+    ctx.lineWidth = 0.17;
+    if (none) {
+      ctx.beginPath();
+      ctx.moveTo(-0.72, 0.72);
+      ctx.lineTo(0.72, -0.72);
+      ctx.stroke();
     }
     ctx.restore();
   }

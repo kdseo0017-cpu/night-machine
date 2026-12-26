@@ -6,7 +6,8 @@
  *   2 called to fight           7 critical meal                 12 ordinary meal
  *   3 an order of the player    8 forced sleep                  13 ordinary sleep, rest cure
  *   4 urgent bleeding (care.ts)
- *   5 urgent fuel               9 warning meal                  14 the table (./work.ts)
+ *   5 urgent fuel; rounds       9 warning meal                  14 the table (./work.ts)
+ *     for a turret in a raid
  *                                                         15 passing the time (./pastime.ts)
  *                                                         (before 14: a crop to be harvested now)
  *                              10 an order by hand, then outer walls in a raid, and the damage once it is over
@@ -22,10 +23,12 @@ import { fuelAtHand, fuelUrgent, heldFuel } from './devices';
 import { chooseFood, mealDue } from './food';
 import { amountOf, haulStands, lay, leaveMeal, room } from './goods';
 import { isAftermath, leaveWork, onHull } from './jobs';
+import { callingTurrets, loadsTurret, sharedTrip } from './loading';
 import { dutyNow, wake } from './needs';
 import { digAt, homeSpot, isOutside, laySpot, wayBack } from './outside';
 import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
 import { jobTiles, otterFloor } from './placement';
+import { isFight } from './rounds';
 import type { Otter } from './types';
 import { isStoker, letsOthers, passTime, restsEarly } from './pastime';
 import { awaitsFuel } from './travel';
@@ -113,7 +116,7 @@ const errand = (g: Battle, o: Otter): boolean => {
     if (o.carry && canGoOut(g)) return false;
   }
   const coming = (x: Otter): boolean => to.at === 'job' && (x.haul?.clears === to.id || (x.haul?.to.at === 'job' && x.haul.to.id === to.id));
-  if (coming(o) || (to.at === 'job' ? o.job : to.at === 'object' ? o.device : -1) === to.id) return true;
+  if (coming(o) || (to.at === 'job' ? o.job : to.at === 'object' ? o.device : to.at === 'mount' && loadsTurret(o) ? (o.haul?.to.id ?? -1) : -1) === to.id) return true;
   const take = findErrand(g, o, to);
   if (take) {
     drop(g, o);
@@ -342,11 +345,13 @@ export function decide(g: Battle, o: Otter): void {
   // Line 2: one that carries a patient lays it down first; feeding is broken off.
   if (isCalled(g, o)) {
     if (o.care?.kind === 'feed') endCare(g, o);
+    toTurret(g, o);
     return;
   }
   if (o.swapping > 0 || o.order >= 0) return;
   if (o.haul && !haulStands(g, o.haul)) {
     leaveWork(g, o);
+    if (o.outfit === 'gear') putDownLoad(g, o);
     o.lookAt = g.tick;
   }
   // In a raid whoever is on the open part goes inside [10.9].
@@ -358,7 +363,7 @@ export function decide(g: Battle, o: Otter): void {
   // Before the machine leaves whoever would be cut off comes in.
   if (g.b.travel.leaving && !o.care && comesAboard(g, o)) return;
   // A trip for fuel, care and a meal are never cut by a need.
-  if (o.care || o.meal || fuelTrip(g, o)) return;
+  if (o.care || o.meal || fuelTrip(g, o) || (g.b.raid && loadsTurret(o))) return;
   if (g.tick < o.lookAt) return;
   o.lookAt = g.tick + g.cfg.otter.thinkTicks;
   // What the player's plans will close is no place to go on working at; to pick up or put down there takes only a moment.
@@ -477,11 +482,67 @@ export function assignFuel(g: Battle): void {
   for (const o of able.filter((x) => resting(x) && !x.care).sort((p, q) => last(p) - last(q) || q.rest - p.rest)) if (send([o])) return;
 }
 
+// ------------------------------------------------------------------------------------------------
+// Ammunition in a raid
+// ------------------------------------------------------------------------------------------------
+
+/** One that is called to fight, and that the player has sent to load a turret, or that is at it: it gives that up when it makes no sense any more. */
+function toTurret(g: Battle, o: Otter): void {
+  if (o.haul && !haulStands(g, o.haul)) {
+    leaveWork(g, o);
+    putDownLoad(g, o);
+  }
+  if (o.errand?.at !== 'mount' || (loadsTurret(o) && o.haul?.to.id === o.errand.id) || o.care || o.swapping > 0) return;
+  const take = findErrand(g, o, o.errand);
+  if (!take) {
+    o.errand = null;
+    return;
+  }
+  leaveWork(g, o);
+  putDownLoad(g, o);
+  take();
+}
+
+/**
+ * The turrets that run low in a raid, the emptiest first: for each the nearest that is free leaves the wall, fetches rounds,
+ * loads it and goes back [ops 2026-12-26, for testing]. No more than a share of those on their feet are away for that at a
+ * time, but always one. Whoever bleeds or helps, brings the generator its fuel, or was sent to a tile by the player is not free;
+ * nor is whoever mends a wall; whoever is at other work or shoots at a monster of the player's choice goes only if nobody else
+ * can. From the alarm until the fight begins or the lever goes down everybody goes who is up and may haul, and fills what is
+ * not full; nobody is woken for it [ops 2026-12-26, for testing].
+ */
+function assignLoading(g: Battle): void {
+  const { b } = g;
+  if (!b.raid && !b.leverDown) return;
+  const calls = callingTurrets(g);
+  if (calls.length === 0) return;
+  const up = b.otters.filter((o) => !o.down);
+  const fight = isFight(b);
+  let left = fight ? Math.max(1, Math.floor(up.length * g.cfg.ammo.crewShare + 1e-9)) - up.filter(loadsTurret).length : up.length;
+  const free = (o: Otter): boolean =>
+    !(o.care || o.asleep || o.meal || fuelTrip(g, o) || loadsTurret(o)) && o.bleeding === 0 && o.stopping === 0 && o.swapping === 0 && o.order < 0 && o.errand === null && o.activity !== 'cure' && !isOutside(g, o) && (b.leverDown || o.marks.hauling !== 'never') && !(fight && mends(o));
+  const mends = (o: Otter): boolean => b.jobs.some((j) => j.kind === 'repair' && j.layer === 'base' && (j.id === o.job || (o.haul?.to.at === 'job' && o.haul.to.id === j.id)));
+  const tied = (o: Otter): boolean => o.job >= 0 || o.haul !== null || o.sentAt >= 0;
+  for (const turret of calls) {
+    if (left <= 0) return;
+    const ways = up.flatMap((o) => {
+      const trip = free(o) ? sharedTrip(g, o, turret) : null;
+      return trip ? [{ o, trip, last: tied(o) ? 1 : 0 }] : [];
+    });
+    const [best] = ways.sort((p, q) => p.last - q.last || p.trip.spot.cost - q.trip.spot.cost || p.o.id - q.o.id);
+    if (!best) continue;
+    drop(g, best.o);
+    takeTrip(best.o, best.trip);
+    left--;
+  }
+}
+
 /** Lines 5 and 6 look around as often as an otter does. */
 export function assignHelp(g: Battle): void {
   if (g.tick % g.cfg.otter.thinkTicks !== 0) return;
   assignTrips(g);
   assignCare(g);
+  assignLoading(g);
 }
 
 /** Lines 4 and 5: urgent bleeding before fuel, except in the last seconds of the dark with nothing left to burn (docs/design/body-rooms-care.md, 3.4). */

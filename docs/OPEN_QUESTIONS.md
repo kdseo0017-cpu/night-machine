@@ -1278,7 +1278,7 @@ Ordered by the director on 2026-12-26: the seat for the music, the quiet after a
 - **MU-R2 "Before a raid"** runs from the alarm to the first shot of either side, or until the monsters touch the hull. The same piece sounds from the alarm before the dark, two hours ahead, until the dark.
 - **MU-R3 What does not wait for the 20 seconds:** an alarm, the fight, the dark, the end of a fight, the title. Only the return to the quiet piece waits.
 - **MU-R4 The time after a battle** lasts 50 real seconds after the two of quiet, the return of the light 60. Then the quiet day.
-- **MU-R5 The quiet after a battle.** The three rising notes that said "raid over" are gone, because only cooling steel, the last case and embers are to be heard. The generator's hum sinks to under a third for these two seconds. Embers are heard when a flame turret burned in that raid; there is no thermite yet. Sounds of things that really happen meanwhile are still heard.
+- **MU-R5 The quiet after a battle.** The three rising notes that said "raid over" are gone, because hardly anything is to be heard: three or four dry ticks of cooling steel and faint embers, all noise without a pitch. (The rolling case is gone since 2026-12-26: its row of pure tones sounded like a modem [director].) The generator's hum sinks to under a third for these two seconds. Embers are heard when a flame turret burned in that raid; there is no thermite yet. Sounds of things that really happen meanwhile are still heard.
 - **MU-R6 A long pause** is one of more than 20 seconds: the music goes down to a quarter of itself within six.
 - **MU-R7 The title** has music from the first click or key anywhere on the page. The generator's hum is not heard there.
 - **MU-R8 Volumes.** "Volume" stays and governs all of it. Below it are music (70 at first) and effects (100). With music at 0, or with the sound off, no layer runs.
@@ -1287,6 +1287,7 @@ Ordered by the director on 2026-12-26: the seat for the music, the quiet after a
 
 - **MU-R11 The music makes way** [ops: the siren stays in front, and nothing may hide what the player needs to hear]. Under the siren it is at two fifths and rises within a second and a half when the siren ends. When a structure falls, the hull is breached or an otter goes down it is at under a half for about a second.
 - **MU-R12 Files later.** A layer is a voice made in code or a file. Two versions of one piece run in step if they are equally long, and a file is fetched by its address, so it can lie beside the page or inside it. A page opened straight from the disk may not fetch a file beside it: there it has to be built in. A stereo track of three minutes takes about 66 MB of memory once it is unpacked. What is used is listed in `docs/design/audio-sources.md`.
+- **MU-R13 Small loudspeakers.** On the director's computer the game was silent though the browser played it: nearly all of the music lay below what its loudspeakers give back, and the default was very soft. The director compared three versions there and chose the middle one ("소리 확인 2", B) [director 2026-12-26]. Since then the deep of music and effects gets overtones between 240 and 1700 Hz, the music's middle is raised, every piece has a loudness of its own, and quiet effects (not the work of the day) are nearer to the loud ones. For testing, by Claude: under shots the music goes down to two fifths and comes back within a second and a half; a lone shot is a quarter louder than its recording and gives way as more sounds at once; the sliders are straight up to 70 and rise gently beyond, so that a setting turned up in an older file does not blare.
 
 ### Found while building
 
@@ -1305,7 +1306,7 @@ Ordered for the morning file: rough allowed, the director tunes the weapons by e
 - **SF-R6 Fast time.** From speed 6 shots come at a third of their density and softer; hits, building, mending, digging and machines are silent. Between 1 and 6 they thin a little.
 - **SF-R7 Zoom.** Work is heard in full up to 18 tiles from top to bottom and not at all from 34; the hum grows a little with height.
 - **SF-R8 A pause** also stops what is still ringing of shots and work. Clicks and signals go on.
-- **SF-R9 No compressor any more** for the effects: it pumped and lifted the quiet. Only the soft ceiling is left. The hum is as loud as before.
+- **SF-R9 No compressor any more** for the effects: it pumped and lifted the quiet. Only the soft ceiling is left. The hum keeps its place beside the other effects.
 - **SF-R10 The rig** sounds like a piece of rock that breaks out; mending is a file and a wrench, taking down like building.
 
 ## Power while placing and in a raid (2026-12-25)
@@ -1367,6 +1368,39 @@ Its price and its research are decided for testing (addendum 50). Mending a wrec
 ### Found while building
 
 - **LG-F1 *(mended 2026-12-26, `booth.test.ts`)* An otter that is walled in** on all four sides, by walls or furniture, cannot be got at by monsters, for they have no free tile to strike it from. A raid with nobody else left stands still then and ends by the net for stuck raids, with a fault in the log. That is older than the large guns, but a block of walls beside a firing step in a corner makes it easier to come by. It was seen in the lab only, which no longer builds such a base.
+
+## Ammunition for the turrets (2026-12-26)
+
+Decided in `docs/DECISIONS.md`, addenda 46 to 48 and 56: power is the condition to fire and ammunition is how long one can fire; one shot is one round; every turret holds a store of its own (basic turret 150, autocannon 450); otters load by hand, by themselves in a fight too; steel rounds feed basic turrets and autocannons, high-explosive shells (2 steel and fuel worth 6 a batch) feed mortars, flame turrets burn refined fuel; a batch of rounds takes ten minutes of the clock at most; a turret that has just been built is empty, the one the game starts with is full. The state and the reading for the screen are in `src/sim/battle/rounds.ts`, who loads in `loading.ts`, `mind.ts` and `work.ts`, all numbers in the config.
+
+### For testing [ops, 2026-12-26]
+
+- **AM-R1 The otters' guns need no ammunition** in this file. That is also the floor under everything: a base without steel can still defend itself a little.
+- **AM-R2 Batches.** 2 steel make 100 rounds in 10 minutes, and that from the start of the game; 2 steel and 6 raw fuel, or 2 refined when there is not enough raw fuel aboard, make 5 shells in 20 minutes, with the mortar's research.
+- **AM-R3 Stores.** 12 shells in a mortar; in a flame turret refined fuel for 60 seconds of burning.
+- **AM-R4 One raised again from its wreck is empty too** (`ammo.newIsFull` turns that round for both). 200 rounds lie among the goods of the first morning.
+- **AM-R5 Between raids** every turret that is not full calls for an otter: first of all hauling after the generator's fuel. *Ops asked for a bound of two thirds; measured on 45 raids saved at the alarm, each played four times, 80% were held with it, 93% with full stores and 95% without ammunition at all, for turrets that go into a raid with 100 rounds run dry [Claude, for testing].*
+- **AM-R6 In a fight**, from the first monster that a turret has in reach or that goes for a wall, or once the lever is down, it calls under one third. The nearest otter that is free goes, one to a turret, and at most a third of those on their feet at a time, but always one. Nobody is taken from mending a wall for it *[ops, for testing]*.
+- **AM-R19 Too little for all.** An empty turret comes before a half-full one. A third of a store is held back for every other turret that stands empty, and between raids for every one that is planned or waits to be raised; so what is too little for all is shared out. An otter sent by the player brings all it can.
+- **AM-R7 Loading** takes some seconds, from inside, on the floor beside the wall. The turret fires on meanwhile.
+- **AM-R8 Without a round** a turret does not aim, draws no power and is silent.
+
+### Claude's readings (built this way, not approved yet)
+
+- **AM-R9 Three seconds** of loading; the rounds go in all at once at the end.
+- **AM-R10 Who is not free in a raid**: whoever bleeds, helps, eats, sleeps, brings the generator its fuel, does something by the player's order, or was sent to a tile by the player. Whoever mends a wall or shoots at a monster of the player's choice goes only if nobody else can.
+- **AM-R11 The right click** on a turret sends the otter to load it, in combat gear too, however little is missing; afterwards it goes back to its place. A plan on that tile comes before it, dents in the wall come after it.
+- **AM-R17 The lever.** Whoever is loading when the lever moves or a raid begins or ends finishes that first. An order by the player breaks it off.
+- **AM-R18 Where to put a turret.** What the screen says about who would fire before a wall takes every turret for loaded.
+- **AM-R12 The way of the rounds.** A turret that is moved keeps them, one that is taken down gives them back, one whose wall falls loses them. One that is to be taken down gets no more.
+- **AM-R13 Stock.** What is in the turrets counts for no stock target and not for the fuel of the generator.
+- **AM-R14 Pieces.** Eight rounds take the room of one steel, a shell that of two. A piece of refined fuel gives a flame turret 6 seconds of burning; a piece that is begun is off the books.
+- **AM-R20 First at the bench.** While a turret has a third of its store or less and too little is aboard for it, what it fires is made before all that plans and other orders want, and its steel is kept for it; only what is being mended comes before that, and a piece that is begun is finished first. Only what is ordered is made, and an order that is laid aside is not. At the same mark in the work table the bench comes before research, as before *[ops, for testing; 24 games each with the bounds zero and any, 18 with a half, told no difference that is more than chance]*.
+- **AM-R21 Little left.** Between raids a turret under a third of its store, with something aboard for it, is loaded before all other work but what stands at the highest mark, by any otter that may haul. From the alarm until the fight begins or the lever goes down everybody goes who is up and may haul, and fills what is not full; nobody is woken for it. *(Until then it went on with the lever up while the turrets fired: every shot called an otter, and more than half of the crew's time went into loading.)* While the lever stays down after a raid, loading goes on as in the raid *[ops, for testing]*.
+- **AM-R22 One turret, one otter.** A turret that an otter was told to load is left to it, also while it still eats or changes its clothes. When the turret falls or goes, the order is forgotten and what was brought is put down.
+- **AM-R23 Without an order** nothing is made: of 36 games in which nobody ordered rounds none reached day 13, and a third were lost in the second raid. So a notice says it as soon as none are aboard, none are ordered and a turret has less than two thirds left *[ops, for testing]*.
+- **AM-R15 The presets** start with 400 rounds and some shells beside their full turrets.
+- **AM-R16 The bots** that plan a base keep half of what their turrets hold in stock, once they have a bench. They count planned turrets too, so shells are ordered together with the mortar, and their smith makes rounds before it does research while the stores lack more than lies aboard.
 
 ## Small windows (2026-12-25)
 

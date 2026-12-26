@@ -10,6 +10,7 @@ import { isMarked } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import type { Controls } from './controls';
 import { lastsText } from './heart';
+import { silentText, storeOf } from './ammo';
 import { t, why } from './i18n';
 import { partDef } from './parts';
 import { LEFT_BUTTON, RIGHT_BUTTON, escape, goodsText } from './bits';
@@ -46,7 +47,8 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   const plan = controls.planAt(board, hover);
   if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover, controls.ground) : `${tool.kind === 'dig' ? spotHtml(board, hover) : ''}<span class="dim">${escape(t('tool.cancel'))}</span>`;
   const chosen = b.otters.find((o) => o.id === controls.sent(board));
-  if (chosen) {
+  const loads = controls.loads(board);
+  if (chosen && !loads) {
     const problem = controls.sendProblem(board);
     return problem ? `<span class="bad">${escape(why(problem))}</span>` : `${RIGHT_BUTTON}${escape(t('otter.sendTo', { name: t(chosen.name) }))}`;
   }
@@ -67,12 +69,18 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   const { left, whole } = base && !base.wrecked ? strengthOf(board, hover) : { left: Math.ceil(hp - (b.damage[key] ?? 0)), whole: hp };
   const lines: string[] = [];
   if (base?.wrecked || mount?.wrecked) lines.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
-  if (mount && (b.aiming[String(mount.tile)]?.onSince ?? 0) < 0) lines.push(whyOff(board, mount.def));
+  const store = mount ? storeOf(board, [mount.tile]) : null;
+  if (store) lines.push(store.silent ? `<div class="bad">${escape(silentText(store))}</div>` : `<div>${escape(t(`item.${store.item}`))} ${store.held} / ${store.most}</div>`);
+  if (mount && !store?.silent && (b.aiming[String(mount.tile)]?.onSince ?? 0) < 0) lines.push(whyOff(board, mount.def));
   if (object && objectDef(cfg, object).device) lines.push(deviceLine(board, object));
   if (object && objectDef(cfg, object).rackVolume > 0) lines.push(`<div>${escape(goods || t('rack.empty'))}</div><span class="dim">${escape(t('rack.click'))}</span>`);
   if (object && objectDef(cfg, object).tankVolume > 0) lines.push(`<div>${volumeOf(cfg, object.holds)} / ${objectDef(cfg, object).tankVolume}</div>`);
   if (object && objectDef(cfg, object).fuelStore) lines.push(b.fuel.running ? `<div>${escape(lastsText(readGenerator(board)))}</div>` : `<div class="bad">${escape(t('chip.stopped'))}</div>`);
   if (whole > 0) lines.push(`<span class="dim">${left} / ${whole}</span>`);
+  // That it is full stands there in figures.
+  const loader = loads && loads.problem !== 'turretFull' ? b.otters.find((o) => o.id === loads.otter) : undefined;
+  if (loader && loads?.problem === 'unchanged') lines.push(`<div class="fine">${escape(t('otter.loadsIt', { name: t(loader.name) }))}</div>`);
+  else if (loader) lines.push(loads?.problem ? `<div class="bad">${escape(why(loads.problem))}</div>` : `<div>${RIGHT_BUTTON}${escape(t('otter.loadIt', { name: t(loader.name) }))}</div>`);
   return `<b>${escape(names.join(' · '))}</b>${lines.join('')}`;
 }
 

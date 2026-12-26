@@ -4,7 +4,7 @@ import { battleConfig } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core';
 import { readBattle } from './battle';
 import { costAt } from './field';
-import { bench, NO_RACKS, stageRaid, type Bench, BARE, HOUSE } from './testHelpers';
+import { bench, disarm, NO_RACKS, stageRaid, type Bench, BARE, HOUSE } from './testHelpers';
 import { HOLE_SECONDS } from './invariants';
 import type { Monster, StrikePlace } from './types';
 
@@ -16,7 +16,7 @@ const FULL = 1 + rows.reduce((sum, n) => sum + n, 0);
 /** A full crowd before the north wall that nothing kills but the test, with `more` monsters waiting behind it. */
 function crowded(more = 0): { t: Bench; place: StrikePlace; row: (m: Monster) => number; pushers: () => Monster[] } {
   const t = bench(5, { ...BARE });
-  for (const key of Object.keys(t.world.state.map.mount)) delete t.world.state.map.mount[key];
+  disarm(t);
   const spots: [number, number][] = [[4, -1], [3, -2], [4, -2], [5, -2], [2, -3], [3, -3], [4, -3], [5, -3], [6, -3]];
   for (let k = 0; k < more; k++) spots.push([4, -6 - k]);
   stageRaid(t, spots, 1e6);
@@ -182,7 +182,7 @@ describe('a crowd closes up', () => {
 
   it('in a corner of two walls, whoever has stepped up takes the place at both: a game that was just loaded goes on the same', () => {
     const t = bench(5, { ...NO_RACKS, ...BARE });
-    for (const key of Object.keys(t.world.state.map.mount)) delete t.world.state.map.mount[key];
+    disarm(t);
     const { map } = t.world.state;
     const { size } = t.b.deck;
     // An open module at the east side, with a wall on it that makes a corner with the hull.

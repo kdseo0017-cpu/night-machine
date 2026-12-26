@@ -16,6 +16,7 @@ import { fuelPlan } from '../sim/battle/era';
 import { isThere } from '../sim/battle/pastime';
 import { isBound } from '../sim/battle/travel';
 import { stepOf } from '../sim/battle/raise';
+import { readAmmo } from '../sim/battle/rounds';
 import type { BattleState, Otter, StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { Camera, outOfSight } from './camera';
@@ -157,6 +158,8 @@ export interface MountView {
   slack: number;
   /** 0-1: whether it draws the current of a gun that fires or only that of one that waits. */
   busy: number;
+  /** How much of its magazine is left, 0-1; 1 also for a turret that needs no ammunition. */
+  full: number;
   /** Barrels that turn: how often they have gone round, and the share of their full speed. */
   spin: number;
   whirl: number;
@@ -832,7 +835,7 @@ export class Show {
   mountView(tile: number): MountView {
     let v = this.mounts.get(tile);
     if (!v) {
-      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, burner: '', target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0, spin: 0, whirl: 0, rise: 0 };
+      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, burner: '', target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0, full: 1, spin: 0, whirl: 0, rise: 0 };
       this.mounts.set(tile, v);
     }
     return v;
@@ -1119,6 +1122,7 @@ export class Show {
       v.at = { x, y };
       const out = awayFrom(board, x, y);
       if (Number.isNaN(v.angle)) v.angle = out;
+      v.full = readAmmo(board, tile)?.share ?? 1;
       v.fired += dt;
       v.kick = Math.max(0, v.kick - dt * (arc ? 2.5 : 9));
       v.held -= dt;

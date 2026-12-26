@@ -275,9 +275,10 @@ if (document.getElementById('groups')) {
 }
 
 /** For tools/sound-measure.mjs: a fight, or one sound after another, written down as the player would hear it. */
-async function render(kind: Fight['kind'], speed: number, seconds: number, how: { volumes?: Partial<Volumes>; press?: readonly [number, EffectId][]; weapon?: WeaponId; which?: 0 | 1 | 2; hum?: boolean } = {}): Promise<{ left: Float32Array; right: Float32Array; most: number; work: number; whole: number }> {
+async function render(kind: Fight['kind'], speed: number, seconds: number, how: { volumes?: Partial<Volumes>; middle?: number; press?: readonly [number, EffectId][]; weapon?: WeaponId; which?: 0 | 1 | 2; hum?: boolean } = {}): Promise<{ left: Float32Array; right: Float32Array; most: number; work: number; whole: number }> {
   const audio = new OfflineAudioContext(2, Math.round(seconds * 48_000), 48_000);
   const own = new Desk();
+  own.sound.middle = how.middle ?? 1;
   own.sound.setVolume({ volume: 0.7, music: 0, effects: 1, muted: false, ...how.volumes });
   own.sound.open(audio);
   own.humming = how.hum ?? false;
