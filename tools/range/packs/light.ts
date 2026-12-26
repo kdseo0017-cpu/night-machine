@@ -12,6 +12,7 @@ import { loadBake, type Bake } from '../../../src/ui/look/gl/baked';
 import { Bleach } from '../../../src/ui/look/fx/bleach';
 import { Glare } from '../../../src/ui/look/fx/glare';
 import { Cloud } from '../../../src/ui/look/gl/clouds';
+import type { Cool } from '../../../src/ui/look/gl/post';
 import { Melt } from '../../../src/ui/look/fx/melt';
 import { Shaft } from '../../../src/ui/look/fx/shaft';
 import { RAIL, RailShots, type RailForm } from '../../../src/ui/look/fx/rail';
@@ -26,6 +27,8 @@ import type { Tier } from '../../../src/ui/look/tiers';
 import { buildTower, type Design } from '../light/towers';
 import { Great, OTHERS, PLANS, SIZES, TOWER, type Plan } from '../light/great';
 import * as guns from '../light/guns';
+import { buildGate } from '../light/gates';
+import { Trial } from '../light/trial';
 
 style.lines = true; // the weapons on trial shine as lines, too (gl/lit.ts)
 
@@ -169,6 +172,20 @@ export class LightGuest implements Guest {
     this.live.add(rig);
     this.models[5] = rig;
     this.great.tower = { design, head };
+  }
+
+  /** Another body for the great gun, with a prism tower of its own: one of `GATES` (light/gates.js), or null = the first one. It can only be seen with the gun on the floor and a tower. */
+  body(kind: number | null): void {
+    const { design, head } = this.great.tower;
+    const gun = (): Rig => (kind === null ? guns.buildGreat() : buildGate(kind)[0]), tower = (): Rig => (kind === null ? buildTower(design, head - WALL_H) : buildGate(kind)[1]);
+    for (const [i, build] of [[3, gun], [5, tower]] as const) {
+      const old = this.models[i] as Rig, rig = buildModel(build);
+      this.live.remove(old);
+      old.dispose();
+      this.live.add(rig);
+      this.models[i] = rig;
+    }
+    this.great.trial = kind === null ? null : new Trial(kind);
   }
 
   /** The great beam strikes there next, in tiles from the corner of the base. */
@@ -354,7 +371,7 @@ export class LightGuest implements Guest {
       this.laid = this.great.matter(this.cloud, this.bake, where.calm) || path.used;
       const lost = on < 0 ? 0 : this.great.pale * smooth(on / 0.08) * (1 - smooth(off / 0.25));
       if (this.bleach.show(x, y, lost, this.great.fronts(where.calm), this.great.dusk, this.great.spread)) this.laid = true;
-      if (this.glare.show(this.great.lenses)) this.laid = true;
+      if (this.glare.show(this.great.lenses, this.great.trial?.way)) this.laid = true;
       const up = this.great.rising;
       if (!up) this.shaft.hide();
       else if (this.shaft.show(up.x, up.h, up.y, up.k * (where.calm ? 0.55 : 1), up.age)) this.laid = true;
@@ -371,6 +388,10 @@ export class LightGuest implements Guest {
   }
   get dim(): number {
     return this.weapon === 1 ? this.great.dim : 0;
+  }
+  /** Round a body on trial the air stands still. */
+  cool(): Cool | null {
+    return (this.weapon === 1 && this.great.trial?.cool) || null;
   }
   get heat(): number {
     return this.weapon === 1 ? this.great.shimmer : 0;

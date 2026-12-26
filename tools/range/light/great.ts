@@ -22,6 +22,7 @@ import type { Burst, Strokes } from '../../../src/ui/look/strokes';
 import type { Range } from '../packs/light';
 import { output, stray, surges, type Surge } from './output';
 import { poseTower, type Design } from './towers';
+import type { Trial } from './trial';
 import * as guns from './guns';
 
 /** Seconds. `hush` = the breath of silence at the end of the charge; `groan` = how long it dies away. */
@@ -160,6 +161,8 @@ export class Great {
   plan: Plan = PLANS[0] as Plan;
   /** Which tower carries the light, and how high over the deck the middle of its glass is. */
   tower: { design: Design; head: number } = { design: TOWER.design, head: TOWER.head };
+  /** Another body for the gun and its tower, to look at (trial.ts). */
+  trial: Trial | null = null;
   /** The round place it has chosen. */
   readonly place = { x: 0, y: 0 };
   size: number = SIZES[0];
@@ -452,13 +455,18 @@ export class Great {
     this.turned = mix(straight, toward, ready);
     // In the leap the one lamp with shadows stands in the glass itself: there its own iron would throw black wedges over the base.
     glass.castShadow = out <= 0 || on >= 0;
-    let before: readonly [number, number, number] = [this.x, WALL_H + guns.GREAT.up, this.y];
+    const { trial } = this;
+    trial?.see(this.x, this.y, first && { x: deck.x + first.x, y: deck.y + first.y }, this.tower.head);
+    const from = trial?.mouth;
+    let before: readonly [number, number, number] = from ? [from.x, from.h, from.y] : [this.x, WALL_H + guns.GREAT.up, this.y];
     for (let i = 0; i < prisms.length; i++) {
       const p = prisms[i] as { x: number; y: number }, next = prisms[i + 1], { design, head } = this.tower;
       const here = [deck.x + p.x, head, deck.y + p.y] as const, then = next ? [deck.x + next.x, head, deck.y + next.y] as const : this.plan.sky ? [here[0], 99, here[2]] as const : [spot.x + this.sway.x, 0, spot.y + this.sway.y] as const;
-      poseTower(glass, {
+      const wake = smooth((u - 0.45) / 0.3) * (1 - smooth((end - 2.4) / 3.4)), full = t < this.shot ? load * (1 - hush) : 0, through = this.lenses[i] ? out * Math.min(1, 4 * (this.lenses[i] as { k: number }).k) : 0;
+      if (trial) trial.posePrism(glass, here, before, then, { open: wake, load: full, out: through });
+      else poseTower(glass, {
         design, x: here[0], y: WALL_H, z: here[2], come: here.map((v, j) => v - (before[j] as number)), go: then.map((v, j) => v - (here[j] as number)),
-        wake: smooth((u - 0.45) / 0.3) * (1 - smooth((end - 2.4) / 3.4)), load: t < this.shot ? load * (1 - hush) : 0, out: this.lenses[i] ? out * Math.min(1, 4 * (this.lenses[i] as { k: number }).k) : 0,
+        wake, load: full, out: through,
       });
       before = here;
     }
@@ -472,7 +480,8 @@ export class Great {
     const which = this.plan.body;
     // Its barrel rises while it charges, until the light can leave straight along it for the glass of the first tower.
     const [reach, rise] = guns.greatMouth(0.75, 0), tip = first && which === 0 ? ready * Math.atan2(this.tower.head - WALL_H - rise, Math.hypot(first.x - at.x, first.y - at.y) - reach) : 0;
-    if (which === 3) guns.poseSky(bodies[3], { x: this.x, y: WALL_H, z: this.y, open, heat, kick: 2 * kick + 6 * shake, live, out });
+    if (trial && which === 0) trial.pose(bodies[0], { open, up: t < shot ? smooth((u - 0.18) / 0.6) : 1 - smooth((end - 2.4) / 3.6), load: heat, out, chips: [this.chip(0), this.chip(1), this.chip(2)], time: now });
+    else if (which === 3) guns.poseSky(bodies[3], { x: this.x, y: WALL_H, z: this.y, open, heat, kick: 2 * kick + 6 * shake, live, out });
     else if (which > 0) {
       const at = { x: this.x, y: WALL_H, z: this.y, aim: this.aim, fill: t < this.charge ? load : heat, live, out, scale: GROWN };
       if (which === 1) guns.posePot(bodies[1], at);
@@ -501,6 +510,7 @@ export class Great {
       this.mouth.x = ray.x = this.x + Math.cos(this.aim) * far;
       this.mouth.y = ray.y = this.y + Math.sin(this.aim) * far;
       this.mouth.h = ray.h = WALL_H + high;
+      if (from) Object.assign(this.mouth, from);
       if (prism) {
         [ray.x, ray.y] = [this.from.x, this.from.y];
         ray.h = this.tower.head;
@@ -642,6 +652,7 @@ export class Great {
       // The eye opens again, and the hanging smoke stands out from the night.
       rig.flash(standing.x - R * 4.5, 16, standing.y + R * 2, R * 10, WHITE, 380 * smooth((off - 0.5) / 1.5) * Math.exp(-off * 0.05));
     }
+    this.trial?.light(rig, soft, this.plan.prisms.map((p, i) => ({ x: this.deck.x + p.x, y: this.deck.y + p.y, k: Math.min(1, 4 * (this.lenses[i]?.k ?? 0)) })));
     // The mouth lights the whole base while it burns.
     if (out > 0 && this.plan.body !== 3) {
       const { prisms } = this.plan, { deck } = this;
@@ -749,6 +760,7 @@ export class Great {
         [ax, ay, ah] = [bx, by, bh];
       }
     }
+    this.trial?.slot(ribbons, calm, HIGH);
     const down = out * (calm ? 0.6 : 1) * (1 - 0.9 * smooth((since - 0.2) / 0.7)); // then what wells up has swallowed it
     // Out of the sky it comes as thin as it left: down the picture, and into what wells up to meet it.
     if (sky && since >= -FALL && out > 0) ribbons.put(LINE.razor, this.spot.x, 0.4, this.spot.y - 26, this.spot.x, 0.4, this.spot.y - 26 * (1 - clamp01((since + FALL) / FALL)), 0.36, 0.36, down, down, down, 0.3, 0, 38, 0);
@@ -758,6 +770,11 @@ export class Great {
       for (let i = 0; i < prisms.length; i++) {
         const p = prisms[i] as { x: number; y: number }, px = ox + p.x, py = oy + p.y, h = this.tower.head;
         // High over the heads of everyone, from the gun to the lens and on to the next.
+        if (this.trial && i === 0) {
+          // it comes out from under the mirror
+          const e = 0.4 / Math.hypot(px - ax, h - ah, py - ay);
+          [ax, ay, ah] = [mix(ax, px, e), mix(ay, py, e), mix(ah, h, e)];
+        }
         const u = this.way(i);
         const w0 = this.thick(LEAP * i, calm), w1 = this.thick(LEAP * (i + 1), calm);
         if (out > 0 && u > 0) ribbons.put(LINE.razor, ax + jit(i), ah, ay + jit(i + 5), mix(ax, px, u) + jit(i + 1) * u, mix(ah, h, u), mix(ay, py, u) + jit(i + 6) * u, RAZOR * w0, RAZOR * w1, k, k, k, 0.3, ah / HIGH, 40 + i, mix(ah, h, u) / HIGH);
@@ -767,10 +784,11 @@ export class Great {
       if (out > 0 && !sky && u > 0) {
         // The last stretch swells from the glass to the place, and there it is the column itself.
         const long = Math.hypot(ray.tx - ax, 0.4 - ah, ray.ty - ay), v = u * (1 + SWELL.on / long), w0 = this.thick(LEAP * prisms.length, calm), w1 = this.thick(LEAP * (prisms.length + 1), calm), first = 0.55 + 0.45 * smooth((since + 0.02) / 0.25);
+        this.trial?.root(ribbons, [ax, ah, ay], [ray.tx, 0.4, ray.ty], k);
         if (prisms.length > 0) ribbons.put(LINE.swell, ax, ah, ay, mix(ax, ray.tx, v), mix(ah, 0.4, v), mix(ay, ray.ty, v), 3.8 * SWELL.half, 3.8 * SWELL.half, k, k, k, first * w1, 0, 39, first * w0);
         else ribbons.put(LINE.razor, ax + jit(0), ah, ay + jit(5), mix(ax, ray.tx, u), mix(ah, 0.4, u), mix(ay, ray.ty, u), 0.36, 0.36, k, k, k, 0.3, ah / HIGH, 39, mix(ah, 0.4, u) / HIGH);
       }
-      b.disc(this.mouth.x, this.mouth.h, this.mouth.y, 1.2, 1.7 * k, 1.7 * k, 1.66 * k);
+      if (!this.trial) b.disc(this.mouth.x, this.mouth.h, this.mouth.y, 1.2, 1.7 * k, 1.7 * k, 1.66 * k);
     }
     if (t < this.shot) {
       const pull = load * (1 - hush);
