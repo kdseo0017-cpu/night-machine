@@ -2159,7 +2159,7 @@ await wait(150);
 // Read at one moment: under way the shale grows less.
 const [above, told] = await page.evaluate(() => ['eraFuel', 'eraBox'].map((id) => document.getElementById(id).innerText));
 const [, strip] = /\/ (\d+)시간/.exec(above);
-const [, aboard, needed] = /(\d+) \/ (\d+)/.exec(told);
+const [, needed, aboard] = /필요\s(\d+)\s·\s지금\s(\d+)/.exec(told);
 expect(Math.ceil(needed / 10) === Number(strip) && told.includes(`${needed - aboard}개`) && told.includes(`셰일 ${needed}개`), `the line and its window agree (${strip} hours, ${aboard} / ${needed})`);
 expect(await page.evaluate(() => document.getElementById('eraBox').getBoundingClientRect().top >= document.getElementById('banner').getBoundingClientRect().bottom), 'and the window leaves the line free');
 await shot('26-anchor-and-dig');

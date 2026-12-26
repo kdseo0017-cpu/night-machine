@@ -11,6 +11,7 @@ import { leftIn, patchOf } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import { digOrders, toolFor } from './controls';
 import { t, why } from './i18n';
+import { useless } from './fuelRoom';
 import { heartCard } from './heart';
 import { canFire } from './shares';
 import { timesBed } from './layers';
@@ -68,7 +69,7 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
       const input = device.takes ? `<span class="held" data-ask="held.input:${device.takes.item}">${swatch(device.takes.item)}${o.holds[device.takes.item] ?? 0}/${device.takes.room}</span>` : '';
       const ready = !device.researches && !device.picks && trayVolume(cfg, device, o) > 0 ? `<span class="held" data-ask="held.tray:${o.makes}">▸${swatch(o.makes)}${trayVolume(cfg, device, o)}</span>` : '';
       const draw = device.draw > 0 ? `<span class="held" data-ask="power">⚡${escape(kw(device.draw))}</span>` : '';
-      parts.push(`<div class="state"><b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>${input}${ready}${draw}</div><div class="state">${deviceLine(board, o, true)}</div>`, groundLine(board, o));
+      parts.push(`<div class="state"><b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>${input}${ready}${draw}</div><div class="state">${deviceLine(board, o, true)}</div>`, groundLine(board, o), useless(board, o.makes) ? `<div class="dim">${escape(t('device.cannotBurn', { n: b.tier }))}</div>` : '');
       if (device.makes.length > 1 && !device.picks) {
         parts.push(`<div class="label">${escape(t('device.makes'))}</div><div class="row">${device.makes.map((item) => sender({ type: 'device.make', object: o.id, item }, `${swatch(item)}${escape(t(`item.${item}`))}`, o.makes === item)).join('')}</div>`);
       }
