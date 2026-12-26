@@ -138,6 +138,20 @@ export const flame: Model & {
   /** Where the fire leaves it, from its middle and over the wall; and its pilot flame. */
   PLAN: { nozzle: { ahead: number; up: number }; pilot: { ahead: number; side: number; up: number } };
 };
+/** What the motion and the effects know of the body of a gun that fires a stream of rounds: tiles from its middle, heights over the wall. */
+export interface StreamPlan {
+  /** The mouth of its bundle, how high the bundle lies, from its axis to each barrel; the middle of the clamp at its mouth, and half the thickness of that. */
+  mouth: number;
+  up: number;
+  ring: number;
+  barrels: number;
+  clamp: number;
+  wide: number;
+  lamp: { ahead: number; side: number; up: number };
+  /** Where the empty cases fall out. */
+  port: { ahead: number; side: number; up: number };
+}
+export const autocannon: Model & { PLAN: StreamPlan };
 export const otter: Model & {
   LOOKS: { scarf: readonly number[]; fur: readonly number[]; feature: string }[];
   /** Parts of the coat of a drawn otter (`Words.coat`). */

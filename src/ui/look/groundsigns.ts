@@ -17,7 +17,7 @@ import { facing } from './facing';
 import { runsUp } from '../doorway';
 import { jobTiles } from '../../sim/battle/placement';
 import { wallToCome } from '../../sim/battle/waiting';
-import { awayFrom, type Show } from '../show';
+import { awayFrom, quarter, type Show } from '../show';
 import { fieldTiles, isFitted, lookTiles, type Signs } from '../signs';
 import { GROUND_Y, RUBBLE_H, SHELL_PEAK, STEP_H, WALL_H } from './dims';
 import { RIG_MOVE, RIG_NORMAL, RIG_PARS, sharedUniforms } from './gl/lit';
@@ -348,6 +348,7 @@ export class GroundSigns {
       }
       const mount = onWall(def);
       const out = awayFrom(board, x, y);
+      state.out = quarter(out);
       const kit = kitOf(def);
       const along = config.buildings[def]?.door === true && runsUp(board, tiles[0] as number) ? Math.PI / 2 : 0;
       this.ghosts.put(kit, { w: o?.w ?? 1, h: o?.h ?? 1, stage: 0, variant: 0 }, x, mount ? this.top(board, tiles[0] as number, true) + 0.02 : 0.02, y, mount ? out : o ? facing(o, { tile: tiles[0] as number, turned, flipped }, kit, width) : along, state, now, _c.copy(color).multiplyScalar(k));

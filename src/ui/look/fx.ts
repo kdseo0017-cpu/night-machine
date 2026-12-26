@@ -15,6 +15,7 @@ import { flight, type Show, waveFront } from '../show';
 import { mortar, turret } from './models';
 import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
 import { Flames } from './flames';
+import { Streams } from './fx/stream';
 import { kitOf } from './kit';
 import { loadBake, type Bake } from './gl/baked';
 import { Bend } from './gl/bend';
@@ -222,6 +223,8 @@ export interface Dying {
   thrown: Throw;
   /** 0-1. */
   heat: number;
+  /** 0-1: how much of it was knocked off before it died. */
+  worn: number;
 }
 /** How far a shell throws a dead one, how high (tiles), and for how many seconds. [Claude, for testing] */
 const FLING = { far: 1.5, up: 0.8, seconds: 0.45 };
@@ -258,6 +261,7 @@ export class LookFx {
   private readonly s: Strokes;
   private readonly motes: Motes;
   readonly flames: Flames;
+  private readonly streams = new Streams(kitOf, (x, y) => this.aboard(x, y));
   private readonly over = new THREE.Scene();
   private clouds_: Cloud[] = [];
   private bake: Bake | null = null;
@@ -311,6 +315,7 @@ export class LookFx {
         this.add('lever', heart, 0, 1);
       },
       shot: (from, to, byHand, hit, glances) => this.shoot(from, to, byHand, hit, glances),
+      streamed: (round) => this.streams.fired(round, this.rush),
       flamed: (tile, from, angle, range, holds) => this.flames.burns(tile, from, angle, range, holds),
       waved: (from, angle, reach, wide) => {
         const [x, y] = [from.x + Math.cos(angle) * 0.75, from.y + Math.sin(angle) * 0.75];
@@ -329,9 +334,9 @@ export class LookFx {
         if (this.blasts.length > 12) this.blasts.shift();
         this.knock('blast', at);
       },
-      monsterDied: (id, def, at, angle, { after, thrown, heat }) => {
+      monsterDied: (id, def, at, angle, { after, thrown, heat, worn }) => {
         this.add('death', at, angle, thrown, -after, undefined, { heat, heavy: lookOf(def).shell === true });
-        this.dying.push({ id, def, x: at.x, y: at.y, age: -after, heat, thrown: { angle, k: thrown * (kitOf(def).light?.(id) ?? 1) } });
+        this.dying.push({ id, def, x: at.x, y: at.y, age: -after, heat, worn, thrown: { angle, k: thrown * (kitOf(def).light?.(id) ?? 1) } });
       },
       wallStruck: (at, dx, dy, crowd) => this.add('strike', at, Math.atan2(-dy, -dx), crowd),
       wrecked: (at) => {
@@ -440,6 +445,7 @@ export class LookFx {
     this.waves = [];
     this.blasts = [];
     this.flames.clear();
+    this.streams.clear();
     this.jolt.rest();
     this.pace = { x: 0, y: 0, speed: 0 };
   }
@@ -459,6 +465,7 @@ export class LookFx {
     this.blasts = this.blasts.filter((p) => p.age < 40);
     for (let i = 0; i < this.blasts.length - KEPT; i++) (this.blasts[i] as Blast).worn += dt * 1.5;
     this.flames.update(show, dt);
+    this.streams.update(board, show, dt, this.rush, this.dying);
     // The ground takes along what lies on it.
     const { passed, pace } = { passed: show.passed, pace: this.pace };
     if (passed.gone !== 0) {
@@ -466,6 +473,7 @@ export class LookFx {
         p.x -= passed.x;
         p.y -= passed.y;
       };
+      this.streams.slide(passed);
       for (const p of this.happenings) if (p.outside) slide(p);
       for (const p of this.dying) if (!this.aboard(p.x, p.y)) slide(p);
       for (const p of this.blasts) if (p.outside) slide(p);
@@ -493,6 +501,7 @@ export class LookFx {
       if (p.age < flame.life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, lamp.reach, FLASH.muzzle, lamp.k * p.light * (1 - smoothstep(0.35, 1, p.age / flame.life)) * (calm ? 0.5 : 1));
     }
     this.flames.light(rig, calm);
+    this.streams.light(rig, show, calm);
     for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * MOUTH.ahead, WALL_H + MOUTH.up + 0.1, p.y + Math.sin(p.angle) * MOUTH.ahead, 4, FLASH.muzzle, 11 * p.k * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
       if (p.age > 2) continue;
@@ -531,6 +540,7 @@ export class LookFx {
     const sun = Math.min(1, tier.sun.r / DAY.sun.r);
     this.breath = [0, 1, 2].map((i) => (SOOT[i] as number) + ((SMOKE[i] as number) - (SOOT[i] as number)) * sun) as [number, number, number];
     for (const p of this.shots) this.drawShot(p, ground);
+    this.streams.draw(s, show, ground, sun, this.calm);
     for (const p of this.thumps) this.drawThump(p);
     for (const shell of show.shells) {
       const u = flown(shell, tick);

@@ -19,6 +19,11 @@ export interface Cues {
   leverPulled(down: boolean, heart: Spot): void;
   /** A straight shot, by an otter or a turret. `glances` = 0-1: how much of it a hard shell turns aside. */
   shot(from: Spot, to: Spot, byHand: boolean, hit: boolean, glances: number): void;
+  /**
+   * One round of the stream that the gun on tile `gun` fires: it leaves the mouth now, is there after `flight` seconds, and
+   * ends on the monster `target` or, a miss, in the ground beside it. A painter without it is told of a shot.
+   */
+  streamed?(round: { gun: number; weapon: string; from: Spot; to: Spot; angle: number; target: number; hit: boolean; glances: number; flight: number }): void;
   /** A wave of air leaves the muzzle in front of `from` as a cone: tiles it reaches from there, and how wide it is at its end. */
   waved?(from: Spot, angle: number, reach: number, wide: number): void;
   /** The projector on this tile sends its jet of fire this way, for so many seconds more; said again and again for as long as it burns. */
@@ -29,7 +34,7 @@ export interface Cues {
    * `angle` = which way the last hit drove it, `after` = seconds until the bullet that kills it is there in the picture,
    * `thrown` = 0-1, how strongly a shell throws it, `heat` = 0-1, how hot it is.
    */
-  monsterDied(id: number, def: string, at: Spot, angle: number, how: { after: number; thrown: number; heat: number }): void;
+  monsterDied(id: number, def: string, at: Spot, angle: number, how: { after: number; thrown: number; heat: number; worn: number }): void;
   /** Struck at `at`, toward (dx, dy). `crowd` = how many strike and push. */
   wallStruck(at: Spot, dx: number, dy: number, crowd: number): void;
   wrecked(at: Spot, def: string): void;

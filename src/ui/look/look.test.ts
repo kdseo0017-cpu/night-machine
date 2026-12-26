@@ -16,7 +16,7 @@ import { Jolt, JOLT } from './jolt';
 import { CREW, goodsOf, KIT, kitOf, stackOf } from './kit';
 import { LightRig } from './lights';
 import { LAMPS, tierAt } from './tiers';
-import { follow, Show, wakes, waveFront } from '../show';
+import { follow, Show, STREAM_FIRE, wakes, waveFront } from '../show';
 import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
 import { APART, gunKit, handdrill, HEARTS, type HeartLook } from './kit/things';
@@ -29,7 +29,7 @@ const cfg = START_CONFIGS.lastDay.battle;
 describe('the kit', () => {
   // What the rules do not know yet, and the rig, which takes no tile.
   const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])), ...Object.fromEntries(Object.entries(battleConfig.buildings).map(([id, { w, h }]) => [id, { w, h }])), rig: { w: 4, h: 2 } };
-  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ...HEARTS.map((x, i): [string, KitModule] => [`heart of tier ${i + 1}`, x.kit]), ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ['piece flame', gunKit('flame')], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
+  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ...HEARTS.map((x, i): [string, KitModule] => [`heart of tier ${i + 1}`, x.kit]), ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ['piece flame', gunKit('flame')], ['piece autocannon', gunKit('autocannon', 0.6)], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
 
   it('has a model for everything the game can put on the map', () => {
     const ids = [...Object.keys(cfg.structures), ...Object.keys(cfg.objects), ...Object.keys(cfg.monsters), ...Object.keys(cfg.terrain)];
@@ -37,7 +37,7 @@ describe('the kit', () => {
   });
 
   /** The box round everything a copy shows, its parts moved to where the pose has put them. */
-  const boxOf = (rig: Rig): THREE.Box3 => {
+  const boxOf = (rig: Rig, but: readonly string[] = []): THREE.Box3 => {
     const box = new THREE.Box3();
     const at = rig.geometry.getAttribute('position');
     const bone = rig.geometry.getAttribute('aBone');
@@ -46,6 +46,7 @@ describe('the kit', () => {
     const p = new THREE.Vector3();
     for (let i = 0; i < at.count; i++) {
       const m = rig.mat.subarray(bone.getX(i) * 12, bone.getX(i) * 12 + 12) as unknown as number[];
+      if (but.includes(rig.bones[bone.getX(i)]?.name ?? '')) continue;
       // Hidden parts are shrunk to nothing.
       if (m.slice(0, 3).every((v) => v === 0)) continue;
       const row = (k: number): number => (m[k] as number) * at.getX(i) + (m[k + 1] as number) * at.getY(i) + (m[k + 2] as number) * at.getZ(i) + (m[k + 3] as number);
@@ -57,7 +58,7 @@ describe('the kit', () => {
   const measure = (kit: KitModule, o: KitOptions, state: KitState): THREE.Box3 => {
     if (!('model' in kit)) return new THREE.Box3().setFromObject(kit.build(o));
     const object = kit.model.build({ cap: 1 });
-    const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim: 0, scale: kit.times ?? 1 };
+    const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim: 0, scale: 1 };
     kit.say(state, words, o);
     kit.model.pose(object, words, 1.7);
     const rig = object instanceof RigSet ? (Object.values(object.rigs).find((r) => r.count > 0) as Rig) : object;
@@ -72,13 +73,37 @@ describe('the kit', () => {
     for (let variant = 0; variant < variants; variant++) for (const stage of [0, 1, 2, 3, 4, 5]) {
       const box = measure(kit, { w, h, stage, variant }, restState());
       // A little more for a barrel and doors that hang in their hinges; the stained earth round a great lode runs out further.
-      const more = id === cfg.land.lodes.def ? 0.75 : 0.42;
+      // The long barrels of a gun that fires over the outer wall reach a hand's breadth beyond that (see the next test).
+      const more = id === cfg.land.lodes.def ? 0.75 : kit.stream && stage < 5 ? kit.stream.mouth - w / 2 + 0.01 : 0.42;
       expect(Math.max(-box.min.x, box.max.x), 'x').toBeLessThan(w / 2 + more);
       expect(Math.max(-box.min.z, box.max.z), 'z').toBeLessThan(h / 2 + more);
       if (stage < 5) expect(Math.abs(box.max.y - kit.height), `height ${box.max.y}`).toBeLessThan(0.16);
     }
     expect(complain.mock.calls).toEqual([]);
     complain.mockRestore();
+  });
+
+  it('a gun with long barrels keeps all but these inside its block, wherever it aims and whichever way is out', () => {
+    const guns = all.filter(([, kit]) => kit.stream);
+    expect(guns.length).toBeGreaterThan(0);
+    for (const [id, kit] of guns) {
+      if (!('model' in kit)) throw new Error('no model');
+      const { w } = sizes[id]!;
+      const object = kit.model.build({ cap: 1 });
+      for (let out = 0; out < 4; out++) for (let i = 0; i < 16; i++) for (const rise of [0, STREAM_FIRE.rise]) {
+        const aim = (i / 16) * Math.PI * 2;
+        const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim, scale: 1 };
+        kit.say({ ...restState(), out: (out * Math.PI) / 2, rise }, words, { w, h: w, stage: 0, variant: 0 });
+        kit.model.pose(object, words, 0);
+        const rig = object instanceof RigSet ? (Object.values(object.rigs).find((r) => r.count > 0) as Rig) : object;
+        const box = boxOf(rig, ['spin']);
+        expect(Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z), `out ${out}, aim ${i}`).toBeLessThanOrEqual(w / 2);
+        // And the barrels look where it aims.
+        const whole = boxOf(rig);
+        const on = (c: number, low: number, high: number): number => Math.max(c * low, c * high);
+        expect(on(Math.cos(aim), whole.min.x, whole.max.x) + on(Math.sin(aim), whole.min.z, whole.max.z), `out ${out}, aim ${i}`).toBeGreaterThan((kit.stream?.mouth ?? 0) - 0.1);
+      }
+    }
   });
 
   it('the generator keeps to its tiles while its next tier is fitted, and loses and gains parts as the work goes on', () => {

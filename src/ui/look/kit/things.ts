@@ -1,13 +1,13 @@
 /** How the game's things read in the words of the models: one entry per thing. */
 import * as THREE from 'three';
 import {
-  bed as bedModel, combatRack, door as doorModel, ladder, stepDoors, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, heart2 as heart2Model, hospital as hospitalModel, lever as leverModel,
+  autocannon as autocannonModel, bed as bedModel, combatRack, door as doorModel, ladder, stepDoors, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, heart2 as heart2Model, hospital as hospitalModel, lever as leverModel,
   flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel, lode as lodeModel, bunker as bunkerModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
 import { scheme } from '../scheme';
-import type { KitState, KitThing } from './types';
+import type { KitState, KitThing, Lamp } from './types';
 
 const nothing = (): void => {};
 const _v = new THREE.Vector3();
@@ -55,10 +55,26 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   else w.beam = s.lamp;
 };
 export const turret: KitThing = { height: 0.55, model: turretModel, painted: true, ruins: RUINS, edge: true, say: gun };
-/** The regular turret of the demo has no body of its own yet: a large turret on its four walls holds its place. */
-export const autocannon: KitThing = { ...turret, height: 1, times: 1.8 };
+const lampOf = ({ lamp }: { lamp: { ahead: number; side: number; up: number } }): Lamp => ({ ahead: lamp.ahead, left: -lamp.side, up: lamp.up });
 /** Where the turret's searchlight sits, from its middle. */
-export const LAMP_AT = { ahead: turretModel.PLAN.lamp.ahead, left: -turretModel.PLAN.lamp.side, up: turretModel.PLAN.lamp.up };
+export const LAMP_AT = lampOf(turretModel.PLAN);
+/** The regular turret of the demo: a rotary gun on four walls. Its steel is matt, so its edges take no cold light [director 2026-12-26]. */
+export const autocannon: KitThing = {
+  height: 1.3,
+  model: autocannonModel,
+  painted: true,
+  ruins: RUINS,
+  lamp: lampOf(autocannonModel.PLAN),
+  stream: autocannonModel.PLAN,
+  say(s, w, o) {
+    gun(s, w, o);
+    w.out = s.out;
+    w.spin = s.spin;
+    w.fallen = s.fallen;
+    w.rise = s.rise;
+    w.dark = s.dark;
+  },
+};
 /** It leans to where it aims and never turns. */
 export const mortar: KitThing = {
   height: 0.62,
@@ -356,8 +372,8 @@ export const goodsKit = (kind: string, height = 0.3): KitThing => ({
 });
 
 /** A gun before it stands on its wall; `amount` = how far it is put together. */
-export const gunKit = (kind: string): KitThing => ({
-  height: 0.4,
+export const gunKit = (kind: string, height = 0.4): KitThing => ({
+  height,
   model: piece,
   painted: true,
   large: true,
@@ -420,6 +436,7 @@ const stony = (kinds: number) => (s: KitState, w: Words): void => {
   w.since = s.motion === 'strike' ? (((WINDUP - s.left) % s.every) + s.every) % s.every : s.since;
   w.hit = s.struck;
   w.heat = s.heat;
+  w.worn = s.worn;
 };
 export const monster: KitThing = {
   height: 0.55,

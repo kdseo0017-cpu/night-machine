@@ -12,6 +12,7 @@ export type SoundName =
   | 'lampOn'
   | 'wake'
   | 'turret'
+  | 'stream'
   | 'otterGun'
   | 'mortar'
   | 'fall'
@@ -61,6 +62,7 @@ const HUSH = 0.3;
 /** Shortest time between two sounds of a kind, in seconds, so that a crowd does not turn into a roar. */
 const GAP: Partial<Record<SoundName, number>> = {
   turret: 0.05,
+  stream: 0.03,
   otterGun: 0.06,
   mortar: 0.09,
   fall: 0.3,
@@ -84,7 +86,7 @@ const GAP: Partial<Record<SoundName, number>> = {
  * Guns: how many may sound within half a second. Each one more is softer than the one before, so that twelve of them are
  * a rhythm and not a rattle. [Claude, for testing]
  */
-const CHOIR: Partial<Record<SoundName, number>> = { turret: 6, otterGun: 4, hit: 5, glance: 4, ignite: 3, dies: 2, death: 5 };
+const CHOIR: Partial<Record<SoundName, number>> = { turret: 6, stream: 12, otterGun: 4, hit: 5, glance: 4, ignite: 3, dies: 2, death: 5 };
 
 /** The roar of a jet: how loud, how much less each further one adds, and the bands of noise it is made of. [Claude, for testing] */
 const ROAR = {
@@ -407,6 +409,12 @@ export class Sound {
         this.tone(out, now, 'triangle', 150 * f, 46, 0.12, 0.66);
         break;
       }
+      case 'stream':
+        // Twelve of these a second run into one another: short, dry, with little iron in it.
+        this.tone(out, now, 'sine', 128, 58, 0.085, 0.4);
+        this.burst(out, now, 0.075, 0.3, 'lowpass', 2200 * wild(0.1), 0.8, 420);
+        this.burst(out, now, 0.03, 0.16, 'bandpass', 2000, 1.1);
+        break;
       case 'otterGun':
         // A small crack, thin beside a turret.
         this.burst(out, now, 0.022, 0.42, 'highpass', 2400 * wild(0.2), 0.8);

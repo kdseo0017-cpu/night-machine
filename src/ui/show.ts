@@ -51,6 +51,14 @@ export const GUN = {
   /** Seconds it takes to wake, and at most this share of what a gun aims before its first shot: none fires in its sleep. */
   wake: 0.4, early: 0.8,
 };
+/**
+ * A gun that fires a stream of rounds (`Look.stream`): tiles a second a round flies, so slow that the eye follows it; how
+ * quickly the gun turns, and beyond which angle it hurries, since the simulation fires at the next one at once; the heat of
+ * one shot; turns of the barrels: seconds to come up to speed and to run down, and how long it holds its speed after a shot;
+ * how a hit is seen in whom it strikes: flash, push in tiles, push aside; `near` = guns closer together than this could cross
+ * their barrels, so that every other one stands `rise` tiles higher. [Claude, for testing]
+ */
+export const STREAM_FIRE = { speed: 23, quick: 0.75, far: 0.5, hurry: 1.8, heat: 0.026, barrels: 6, up: 0.25, down: 0.5, stays: 0.4, flash: 0.42, push: 0.13, aside: 0.2, near: 3.3, rise: 0.3 };
 /** How a shell throws those it does not kill: how high in tiles, for how many seconds, and how far. [Claude, for testing] */
 const TOSS = { up: 0.55, seconds: 0.42, far: 0.75, reach: 2.4 };
 /** Seconds this gun takes to wake. */
@@ -112,6 +120,9 @@ export interface MonsterView {
   tossed: number;
   toss: number;
   up: number;
+  /** 0-1: how much of it a stream of rounds has knocked off; `struck` = one of them has hit it. */
+  worn: number;
+  struck: boolean;
 }
 
 export interface MountView {
@@ -141,6 +152,11 @@ export interface MountView {
   slack: number;
   /** 0-1: whether it draws the current of a gun that fires or only that of one that waits. */
   busy: number;
+  /** Barrels that turn: how often they have gone round, and the share of their full speed. */
+  spin: number;
+  whirl: number;
+  /** Tiles it stands higher than usual: every other one of guns whose long barrels could cross. */
+  rise: number;
 }
 
 export interface OtterView {
@@ -321,7 +337,7 @@ export class Show {
   private wokenBefore = new Set<number>();
   private lampsChanged = 0;
   /** Bullets on their way to someone who will live. */
-  private bullets: { left: number; id: number; angle: number; far: number; glances: number }[] = [];
+  private bullets: { left: number; id: number; angle: number; far: number; aside: number; flash: number; glances: number; wears: boolean }[] = [];
 
   constructor(
     private readonly play: Play,
@@ -502,6 +518,7 @@ export class Show {
           const to = target ? { x: target.x, y: target.y } : { x: e.x + 0.5, y: e.y + 0.5 };
           const byHand = e.weapon === cfg.otter.weapon;
           const angle = Math.atan2(to.y - from.y, to.x - from.x);
+          const stream = lookOf(e.weapon).stream === true;
           if (byHand) {
             const o = this.otterView(e.shooter);
             o.kick = 1;
@@ -510,23 +527,36 @@ export class Show {
             o.aimed = 1.4;
           } else {
             const m = this.mountView(e.shooter);
-            m.angle = angle;
+            // One that fires all the time follows its target; a single shot has to come from where the barrel points.
+            if (!stream || Number.isNaN(m.angle)) {
+              m.angle = angle;
+              m.turning = 0;
+            }
             m.kick = 1;
             m.fired = 0;
-            m.turning = 0;
             m.shots++;
-            m.heat = Math.min(1, m.heat + GUN.heat);
+            m.heat = Math.min(1, m.heat + (stream ? STREAM_FIRE.heat : GUN.heat));
             m.target = e.target;
             m.aim = to;
             m.held = 0.8;
           }
           const glances = target ? glancing(target) : 0;
+          if (stream) {
+            const speed = Math.max(1, session.speed);
+            const left = Math.hypot(to.x - from.x, to.y - from.y) / STREAM_FIRE.speed / speed;
+            if (this.cues?.streamed) this.cues.streamed({ gun: e.shooter, weapon: e.weapon, from, to, angle: this.mountView(e.shooter).angle, target: target ? e.target : -1, hit: e.hit, glances, flight: left });
+            else this.cues?.shot(from, to, false, e.hit, glances);
+            this.play('stream', from);
+            if (e.hit && target) this.bullets.push({ left, id: e.target, angle, far: STREAM_FIRE.push * (1 - 0.65 * glances), aside: STREAM_FIRE.aside * (1 - 0.65 * glances), flash: STREAM_FIRE.flash * (1 - 0.65 * glances), glances, wears: true });
+            break;
+          }
           this.cues?.shot(from, to, byHand, e.hit, glances);
           this.play(byHand ? 'otterGun' : 'turret', from);
           this.play('caseFalls', from);
           if (e.hit && target) {
             target.driven = angle;
-            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: (byHand ? 0.1 : 0.3) * (1 - 0.75 * glances), glances });
+            const far = (byHand ? 0.1 : 0.3) * (1 - 0.75 * glances);
+            this.bullets.push({ left: flight(from, to), id: e.target, angle, far, aside: far, flash: 1 - 0.7 * glances, glances, wears: false });
           }
           break;
         }
@@ -596,7 +626,7 @@ export class Show {
           // It stands until the bullet is there.
           const wait = Math.max(0, ...this.bullets.filter((q) => q.id === e.id).map((q) => q.left));
           this.bullets = this.bullets.filter((q) => q.id !== e.id);
-          this.cues?.monsterDied(e.id, m?.def || cfg.raids.monster, at, m?.driven ?? 0, { after: wait, thrown: m && m.tossed === 0 ? m.toss : 0, heat: m?.heat ?? 0 });
+          this.cues?.monsterDied(e.id, m?.def || cfg.raids.monster, at, m?.driven ?? 0, { after: wait, thrown: m && m.tossed === 0 ? m.toss : 0, heat: m?.heat ?? 0, worn: m?.worn ?? 0 });
           this.monsters.delete(e.id);
           this.play('death', at);
           break;
@@ -774,7 +804,7 @@ export class Show {
   private monsterView(id: number, at: Spot): MonsterView {
     let v = this.monsters.get(id);
     if (!v) {
-      v = { def: '', heat: 0, x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0 };
+      v = { def: '', heat: 0, x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0, worn: 0, struck: false };
       this.monsters.set(id, v);
     }
     return v;
@@ -783,7 +813,7 @@ export class Show {
   mountView(tile: number): MountView {
     let v = this.mounts.get(tile);
     if (!v) {
-      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0 };
+      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0, spin: 0, whirl: 0, rise: 0 };
       this.mounts.set(tile, v);
     }
     return v;
@@ -853,11 +883,15 @@ export class Show {
       q.left -= still ? 0 : real;
       const m = q.left <= 0 ? this.monsters.get(q.id) : undefined;
       if (!m) continue;
-      m.flash = 1 - 0.7 * q.glances;
+      m.flash = q.wears ? Math.max(m.flash, q.flash) : q.flash;
       // Driven back, and jerked aside.
-      const jerk = (Math.random() - 0.5) * q.far;
+      const jerk = (Math.random() - 0.5) * q.aside;
       m.kx += Math.cos(q.angle) * q.far - Math.sin(q.angle) * jerk;
       m.ky += Math.sin(q.angle) * q.far + Math.cos(q.angle) * jerk;
+      if (q.wears) {
+        m.driven = q.angle;
+        m.struck = true;
+      }
       this.play(q.glances > 0.5 ? 'glance' : 'hit', m);
     }
     this.bullets = this.bullets.filter((q) => q.left > 0);
@@ -872,6 +906,8 @@ export class Show {
       const def = cfg.monsters[m.def];
       v.def = m.def;
       v.heat += (heatOf(m) - v.heat) * Math.min(1, dt * 8);
+      // What it has lost is what is gone of its health, seen a moment later, as the rounds arrive.
+      if (v.struck && def) v.worn += (Math.max(0, 1 - m.hp / def.hp) - v.worn) * Math.min(1, dt * 6);
       let ox = 0;
       let oy = 0;
       let want = v.angle;
@@ -1016,6 +1052,7 @@ export class Show {
 
   private aimMounts(board: Board, dt: number, real: number): void {
     const { b, d, map, cfg } = board;
+    const long: { at: Spot; high: boolean }[] = [];
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
       if (!mount || mount.wrecked) continue;
@@ -1032,6 +1069,17 @@ export class Show {
       v.held -= dt;
       v.look -= dt;
       v.heat *= Math.exp(-dt / GUN.cool);
+      const stream = lookOf(mount.def).stream === true;
+      if (stream && weapon) {
+        const runs = v.fired < STREAM_FIRE.stays || (b.aiming[key]?.onSince ?? -1) >= 0;
+        v.whirl = runs ? Math.min(1, v.whirl + real / STREAM_FIRE.up) : v.whirl * Math.exp(-real / STREAM_FIRE.down);
+        // One barrel passes for each shot; in a fast game no faster than the eye can tell.
+        const near = long.filter((o) => Math.hypot(o.at.x - x, o.at.y - y) < STREAM_FIRE.near);
+        const high = near.length > 0 && 2 * near.filter((o) => !o.high).length >= near.length;
+        long.push({ at: v.at, high });
+        v.rise = toward(v.rise, high ? STREAM_FIRE.rise : 0, real);
+        v.spin += (v.whirl * real) / weapon.shotSeconds / STREAM_FIRE.barrels;
+      }
       const burnt = v.burns > 0;
       v.burns = Math.max(0, v.burns - dt);
       if (burnt && v.burns === 0) this.play('dies', { x, y });
@@ -1056,6 +1104,14 @@ export class Show {
         v.turning = 0;
         continue;
       }
+      const goal = stream ? this.monsters.get(v.target) : undefined;
+      if (stream && v.fired < GUN.hold) {
+        if (goal) v.aim = { x: goal.x, y: goal.y };
+        if (!v.aim) continue;
+        const want = Math.atan2(v.aim.y - y, v.aim.x - x);
+        this.swing(v, want, dt, Math.abs(wrap(want - v.angle)) > STREAM_FIRE.far ? STREAM_FIRE.hurry : STREAM_FIRE.quick);
+        continue;
+      }
       if (v.fired < GUN.hold) continue;
       if (fed && weapon) {
         // It looks at whom it will fire at next: while it aims before its first shot, and when the last one has fallen.
@@ -1076,7 +1132,7 @@ export class Show {
         if (target) {
           v.aim = { x: target.x, y: target.y };
           v.held = 0.8;
-          this.swing(v, Math.atan2(target.y - y, target.x - x), dt, arc ? GUN.heavy : 1);
+          this.swing(v, Math.atan2(target.y - y, target.x - x), dt, arc ? GUN.heavy : stream ? STREAM_FIRE.quick : 1);
           continue;
         }
       }
@@ -1223,6 +1279,9 @@ export function awayFrom({ b }: Board, x: number, y: number): number {
   const m = modulesOf(b).find((q) => x >= q.x && y >= q.y && x < q.x + size && y < q.y + size) ?? b.deck;
   return Math.atan2(y - m.y - size / 2, x - m.x - size / 2);
 }
+
+/** The nearest of the four turns: what stands still on a block of walls lies along the tiles. */
+export const quarter = (angle: number): number => (Math.round(angle / (TAU / 4)) * TAU) / 4;
 
 export function wrap(a: number): number {
   return a - TAU * Math.round(a / TAU);

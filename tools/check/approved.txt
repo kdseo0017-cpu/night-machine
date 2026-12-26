@@ -10,9 +10,9 @@ concreteDoor        9a82bcd3  e6d1cf54  2423465c  5fb6f3f9  b158c033
 turret              710136f8  5d0ab8b1  bae6fb91  9c02242e  fa0f4a9b
 mortar              416c04e9  9c14550d  b5475355  c3134c21  507a8e4f
 flame               6ba8a546  2e6f22fd  7976fdaa  15b92325  7abd5234
-turret as a piece   6bf27c84  70212d79  61f65336  8e36c201  bb0c11af
-mortar as a piece   6bf27c84  70212d79  af9b7a4f  8e36c201  bb0c11af
-flame as a piece    6bf27c84  70212d79  9cc76ca3  8e36c201  bb0c11af
+turret as a piece   79d32f54  645f1449  bba72ce2  803685ba  e4bcf0ea
+mortar as a piece   79d32f54  645f1449  b048257e  803685ba  e4bcf0ea
+flame as a piece    79d32f54  645f1449  f9070e5d  803685ba  e4bcf0ea
 materialRack        e2d448f7  92308fe3  9ba6d8fe  2b6b0e83  3f0909e4
 freezerRack         e93a3bda  65d30f39  354ab243  85c2d9ad  c420e788
 gearRack            c4b1603a  74c12c69  07442814  0380e48f  59b94500
