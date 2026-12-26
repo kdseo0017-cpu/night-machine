@@ -4,7 +4,8 @@ Pictures only: nothing here is a rule of the game, and every number is a number 
 
 | File | What it is |
 | --- | --- |
-| `guns.js` | the body: a turning turret with two rails on a high neck, and a low fixed deck with its charge; 2 x 3 tiles |
+| `guns.js` | the body: a turning house of sloping plates with two free rails, and a low fixed deck with its charge; 2 x 3 tiles. Its steel in one table (`STEEL`); `buildGun(cap, { rounds: true })` = the trial with six rounds |
+| `slot.ts` | the light that burns between the rails |
 | `shot.ts` | loading, the shot, what it does to crowd, target, ground and base |
 | `wake.ts` | the shader that lights the computed dust, vapour and torn air |
 | `bow.ts` | the shock wave: a V that runs outward from the tip of the slug. The air it bends, the sand it throws up; `bowMeets` says when it reaches a place, `bowPushes` gives it as a list of pushes along the line, in the form of the rocket launcher's `fx/push.ts` |
