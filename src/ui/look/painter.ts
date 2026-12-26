@@ -362,6 +362,7 @@ export class LookPainter implements Painter {
     this.card.before();
     this.veil?.draw(this.renderer, this.camera, this.renderer.domElement.width, this.renderer.domElement.height);
     this.uploads.look();
+    this.post.guard.held = this.fx.reserved;
     this.post.render(tier, clouds, fresh);
     this.card.after();
     this.uploads.teach(this.renderer);

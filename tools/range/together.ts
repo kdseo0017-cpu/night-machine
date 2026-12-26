@@ -286,7 +286,7 @@ const worst = (all: readonly number[]): number => sorted(all)[Math.max(0, Math.c
 const picture = (): Promise<number> => new Promise((done) => requestAnimationFrame(done));
 const QUALITIES = { high: '높음', low: '보통', light: '가볍게' } as const;
 const say = (text: string): void => {
-  byId('now').textContent = text;
+  byId('what').textContent = text;
   byId('now').hidden = text === '';
 };
 /** One scene at real speed, in lines for a person. */
@@ -326,7 +326,9 @@ async function measure(): Promise<void> {
   const stop = (e: Event): void => {
     if (e.type === 'visibilitychange' ? document.hidden : (e as KeyboardEvent).key === 'Escape') why ||= document.hidden ? '창이 가려져서 멈췄습니다. 처음부터 다시 재 주세요.' : '멈췄습니다.';
   };
+  const halt = (): void => void (why ||= '멈췄습니다.');
   addEventListener('keydown', stop);
+  byId('stop').addEventListener('click', halt);
   document.addEventListener('visibilitychange', stop);
   byId('panel').hidden = true;
   byId('result').hidden = true;
@@ -339,12 +341,13 @@ async function measure(): Promise<void> {
   const layers = EVEN_OF.value;
   for (const [i, [quality, id, name, n]] of jobs.entries()) {
     EVEN_OF.value = n;
-    say(`${i + 1} / ${jobs.length} · 화질 ${QUALITIES[quality]} · ${SCENES[id]?.name} · 그만두려면 Esc`);
+    say(`${i + 1} / ${jobs.length} · 화질 ${QUALITIES[quality]} · ${SCENES[id]?.name} · 멈추려면 Esc`);
     const row = await run(quality, id, name, () => why !== '');
     if (row === null) break;
     rows.push(row);
   }
   removeEventListener('keydown', stop);
+  byId('stop').removeEventListener('click', halt);
   document.removeEventListener('visibilitychange', stop);
   say('');
   EVEN_OF.value = layers;
@@ -375,7 +378,19 @@ byId('copy').addEventListener('click', () => {
 arm();
 begin();
 centre();
-if (!FILM) requestAnimationFrame(frame);
+// It flashes: nothing moves before the one who sits there has read so and chosen.
+byId('start').hidden = FILM;
+byId('panel').hidden = !FILM;
+byId('go').addEventListener('click', () => {
+  byId('start').hidden = true;
+  void measure();
+});
+byId('watch').addEventListener('click', () => {
+  byId('start').hidden = true;
+  byId('panel').hidden = false;
+  last = performance.now();
+  requestAnimationFrame(frame);
+});
 
 /** For the tools. */
 (globalThis as Record<string, unknown>).range = {
