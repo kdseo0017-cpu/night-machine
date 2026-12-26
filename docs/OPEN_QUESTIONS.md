@@ -1268,6 +1268,31 @@ The rules are the director's (`docs/DECISIONS.md`, addendum 46). What stands her
 - *Fuel* burns all through the fight. With the lever down nobody can refill.
 - *The calendar:* dawn, its save, the warning, the notices and the dark itself can come in a raid. A call for help can run out in one. The base's signal goes on. The next raid is still counted from the end of the last.
 
+## Music and sound (2026-12-26)
+
+Ordered by the director on 2026-12-26: the seat for the music, the quiet after a battle, volumes apart, stand-ins made in code. Nothing in the simulation changes. Nobody who built it could hear it: levels, bands, peaks and seams are measured, how it sounds is open.
+
+### Claude's choices (built this way, not approved yet)
+
+- **MU-R1 All stand-ins are for testing:** thirteen layers made in code, their levels and fades, the root (47 Hz, the generator's own hum) and the beat (100 a minute). They are to be replaced or tuned once the director has heard them.
+- **MU-R2 "Before a raid"** runs from the alarm to the first shot of either side, or until the monsters touch the hull. The same piece sounds from the alarm before the dark, two hours ahead, until the dark.
+- **MU-R3 What does not wait for the 20 seconds:** an alarm, the fight, the dark, the end of a fight, the title. Only the return to the quiet piece waits.
+- **MU-R4 The time after a battle** lasts 50 real seconds after the two of quiet, the return of the light 60. Then the quiet day.
+- **MU-R5 The quiet after a battle.** The three rising notes that said "raid over" are gone, because only cooling steel, the last case and embers are to be heard. The generator's hum sinks to under a third for these two seconds. Embers are heard when a flame turret burned in that raid; there is no thermite yet. Sounds of things that really happen meanwhile are still heard.
+- **MU-R6 A long pause** is one of more than 20 seconds: the music goes down to a quarter of itself within six.
+- **MU-R7 The title** has music from the first click or key anywhere on the page. The generator's hum is not heard there.
+- **MU-R8 Volumes.** "Volume" stays and governs all of it. Below it are music (70 at first) and effects (100, which is as loud as before). With music at 0, or with the sound off, no layer runs.
+- **MU-R9 When a run ends,** lost or won, the piece after a battle plays.
+- **MU-R10 Places for sounds to come,** silent now: last rounds of a magazine, empty breech, reloading, a case that falls, a case trodden on. Every shot already asks for the falling case; the others wait for a rule that knows of magazines or of cases on the floor.
+
+- **MU-R11 The music makes way** [ops: the siren stays in front, and nothing may hide what the player needs to hear]. Under the siren it is at two fifths and rises within a second and a half when the siren ends. When a structure falls, the hull is breached or an otter goes down it is at under a half for about a second.
+- **MU-R12 Files later.** A layer is a voice made in code or a file. Two versions of one piece run in step if they are equally long, and a file is fetched by its address, so it can lie beside the page or inside it. A page opened straight from the disk may not fetch a file beside it: there it has to be built in. A stereo track of three minutes takes about 66 MB of memory once it is unpacked. What is used is listed in `docs/design/audio-sources.md`.
+
+### Found while building
+
+- The effects alone went past the limit when many guns and blasts sounded together: well past it with "volume" at 100, as before the music, and just barely at the 70 it starts with. Mended with a soft ceiling at the very end [ops]: what is louder than 0.8 of the limit is bent and stays below 0.98 of it; everything quieter passes unchanged.
+- The short melodies that are left (the light returns, the run is lost, power comes on) are in another key than the music. Whether they stay is for the director.
+
 ## Power while placing and in a raid (2026-12-25)
 
 *(Since 2026-12-26 turrets draw nothing on standby and also fire with the lever up; see "Fuel makes the power, and one clock".)*

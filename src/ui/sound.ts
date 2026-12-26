@@ -1,4 +1,7 @@
-/** Every sound is made here from noise and oscillators; there are no sound files. */
+/** Every effect is made here from noise and oscillators; there are no sound files. The music is in ./music. */
+import { ceiling } from './ceiling';
+import { ease, Music } from './music/player';
+import { TIMES, type Facts } from './music/situation';
 import type { Spot } from './session';
 
 export type SoundName =
@@ -29,11 +32,31 @@ export type SoundName =
   | 'power'
   | 'raised'
   | 'breaker'
-  | 'cleared'
   | 'win'
   | 'lose'
   | 'click'
-  | 'refuse';
+  | 'refuse'
+  | SilentName;
+
+/**
+ * Places kept for sounds that are not made yet: they may be asked for and are not heard. The game has no magazines and
+ * no cases that lie about so far; a shot already asks for the case that falls.
+ */
+export type SilentName = 'lastRounds' | 'emptyBreech' | 'reload' | 'caseFalls' | 'caseTrod';
+const SILENT: ReadonlySet<SoundName> = new Set<SilentName>(['lastRounds', 'emptyBreech', 'reload', 'caseFalls', 'caseTrod']);
+
+/** How loud: all of it, the music and the effects, 0 to 1 each. */
+export interface Volumes {
+  volume: number;
+  music: number;
+  effects: number;
+  muted: boolean;
+}
+
+/** The music at its loudest, before the player's volumes. [Claude, for testing] */
+const TUNES = 0.8;
+/** While the music holds back after a battle the hum sinks to this much of itself. [Claude, for testing] */
+const HUSH = 0.3;
 
 /** Shortest time between two sounds of a kind, in seconds, so that a crowd does not turn into a roar. */
 const GAP: Partial<Record<SoundName, number>> = {
@@ -78,7 +101,15 @@ const ROAR = {
 const WAILS = 12;
 
 export class Sound {
-  private audio: AudioContext | null = null;
+  readonly music = new Music();
+  private audio: BaseAudioContext | null = null;
+  private live: AudioContext | null = null;
+  /** There is no sound on this computer. */
+  private dumb = false;
+  /** The music's own way out: the effects' squeezing does not reach it. */
+  private tunes: GainNode | null = null;
+  /** What is heard in the quiet after a battle, until something else happens. */
+  private embers: GainNode | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private hum: { gain: GainNode; filter: BiquadFilterNode } | null = null;
@@ -88,44 +119,72 @@ export class Sound {
   private alarm: { gate: GainNode; left: number; next: number; open: boolean } | null = null;
   /** The lever scene's strength the hum was last set for. */
   private humAt = 0;
+  private humShare = 0;
   private readonly last = new Map<SoundName, number>();
   private readonly choir = new Map<SoundName, number[]>();
-  private volume = 0.7;
-  private muted = false;
+  private volumes: Volumes = { volume: 0.7, music: 0, effects: 1, muted: false };
   /** How fast the time runs that is seen: in slow motion a sound that has to end with the picture lasts longer. */
   pace = 1;
   /** Middle of the screen and half its width in tiles, for left and right. */
   ear = { x: 0, half: 20 };
 
-  /** Browsers allow sound only after the player's first click or key. */
+  /** Browsers allow sound only after the player's first click or key: before it nothing is asked of them, or they would complain. */
   start(): void {
-    if (this.audio) {
-      void this.audio.resume();
+    if (this.dumb) return;
+    if (this.live) {
+      if (!document.hidden && this.live.state !== 'running') this.wake(true);
       return;
     }
-    if (typeof AudioContext === 'undefined') return;
-    const audio = new AudioContext();
+    if (navigator.userActivation?.isActive === false) return;
+    try {
+      this.live = new AudioContext();
+      this.open(this.live);
+    } catch (e) {
+      // A computer or a browser without sound: the game goes on without it, and does not try again.
+      this.dumb = true;
+      this.live = this.audio = null;
+      console.info('no sound:', e);
+    }
+  }
+
+  private wake(on: boolean): void {
+    // It may be refused, for want of a device or of a click: the next click asks again.
+    (on ? this.live?.resume() : this.live?.suspend())?.catch(() => {});
+  }
+
+  /** What the browser says of it; nothing before the first click. */
+  get state(): AudioContextState | null {
+    return this.live?.state ?? null;
+  }
+
+  /** Everything is set up in `audio`; the checks hand in one that writes down instead of sounding. */
+  open(audio: BaseAudioContext): void {
     const master = audio.createGain();
     const squeeze = audio.createDynamicsCompressor();
     squeeze.threshold.value = -16;
     squeeze.ratio.value = 5;
     squeeze.attack.value = 0.003;
     squeeze.release.value = 0.16;
-    master.connect(squeeze).connect(audio.destination);
+    const end = ceiling(audio, audio.destination);
+    master.connect(squeeze).connect(end);
     const noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     this.audio = audio;
     this.master = master;
     this.noise = noise;
-    this.setVolume(this.volume, this.muted);
+    this.tunes = audio.createGain();
+    this.tunes.connect(end);
+    for (const g of [master, this.tunes]) g.gain.value = 0;
+    this.setVolume(this.volumes);
+    this.music.start(audio, this.tunes);
 
     // The generator's hum never stops; it deepens with the lever down.
     const gain = audio.createGain();
     const filter = audio.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = 130;
-    gain.gain.value = 0.05;
+    gain.gain.value = 0;
     for (const [type, f] of [['sawtooth', 47], ['sawtooth', 47.6], ['sine', 94]] as const) {
       const o = audio.createOscillator();
       o.type = type;
@@ -138,20 +197,64 @@ export class Sound {
     this.fire = this.furnace(audio, master, noise);
   }
 
-  setVolume(volume: number, muted: boolean): void {
-    this.volume = volume;
-    this.muted = muted;
-    if (this.audio && this.master) this.master.gain.setTargetAtTime(muted ? 0 : volume * volume * 1.1, this.audio.currentTime, 0.03);
+  setVolume(v: Volumes): void {
+    this.volumes = { ...v };
+    this.music.off = v.muted || v.volume === 0 || v.music === 0;
+    const { audio } = this;
+    if (!audio || !this.master || !this.tunes) return;
+    const all = v.muted ? 0 : v.volume * v.volume;
+    this.master.gain.setTargetAtTime(all * v.effects * v.effects * 1.1, audio.currentTime, 0.03);
+    this.tunes.gain.setTargetAtTime(all * v.music * v.music * TUNES, audio.currentTime, 0.03);
+  }
+
+  /** The music goes with what the game shows. `real` = seconds since the last picture; `burnt` = fuel burned in the battle that is over. */
+  accompany(facts: Facts, driving: boolean, paused: boolean, burnt: boolean, real: number): void {
+    const { follower } = this.music;
+    const before = follower.hold;
+    this.music.siren = this.alarm !== null && this.alarm.open && this.alarm.left > 0;
+    this.music.follow(facts, driving, paused, real);
+    if (follower.hold > before) this.quiet(burnt);
+    // Something happens before it is over.
+    else if (this.embers && follower.hold === 0) {
+      if (before > real + 0.05 && this.audio) ease(this.embers.gain, 0, this.audio.currentTime, 0.1);
+      this.embers = null;
+    }
+  }
+
+  /** After the last monster: steel that cools and ticks, one last case that rolls, and embers where fuel burned [director 2026-12-26]. */
+  private quiet(burnt: boolean): void {
+    const { audio, master } = this;
+    if (!audio || !master) return;
+    const now = audio.currentTime;
+    const out = audio.createGain();
+    out.connect(master);
+    this.embers = out;
+    // Cooling steel ticks fast at first and then ever more slowly.
+    for (let t = 0.12, wait = 0.1; t < TIMES.hold - 0.1; t += wait * (0.6 + Math.random() * 0.8), wait *= 1.28) {
+      const f = 1500 + Math.random() * 1700;
+      this.ring(out, now + t, [f, f * 1.83], 0.035, 0.05 + Math.random() * 0.05);
+      this.burst(out, now + t, 0.006, 0.09, 'bandpass', f * 1.4, 3);
+    }
+    // The case: it lands, hops twice and rolls out, a rattle that slows down.
+    const brass = 2350 + Math.random() * 350;
+    for (const [t, k] of [[0.42, 1], [0.6, 0.5], [0.7, 0.28]] as const) this.ring(out, now + t, [brass, brass * 1.62, brass * 2.41], 0.14 * k + 0.04, 0.1 * k);
+    for (let t = 0.76, wait = 0.036, k = 0.05; t < 1.55; t += wait, wait *= 1.09, k *= 0.86) this.ring(out, now + t, [brass * (0.92 + Math.random() * 0.05)], 0.03, k);
+    if (!burnt) return;
+    // Embers: small dry cracks over a breath of heat, which dies away as the music comes back.
+    for (let i = 0; i < 16; i++) this.burst(out, now + Math.random() * TIMES.hold, 0.004 + Math.random() * 0.01, 0.06 + Math.random() * 0.16, 'bandpass', 900 + Math.random() * 2600, 1.2);
+    this.burst(out, now, TIMES.hold + 1, 0.12, 'lowpass', 420, 0.6, 160);
   }
 
   /** Follows the state: the hum with the lever, and the alarm until the lever is down; a pause only holds it. */
-  follow(combat: number, alarmOn: boolean, paused: boolean): void {
+  follow(combat: number, alarmOn: boolean, paused: boolean, running = true): void {
     const { audio, hum } = this;
     if (!audio || !hum) return;
-    // Called on every frame: only real changes reach the audio graph.
-    if (Math.abs(combat - this.humAt) > 0.01) {
+    // Called on every frame: only real changes reach the audio graph. Over the title there is no machine to be heard.
+    const share = !running ? 0 : this.music.follower.hold > 0 ? HUSH : 1;
+    if (Math.abs(combat - this.humAt) > 0.01 || share !== this.humShare) {
       this.humAt = combat;
-      hum.gain.gain.setTargetAtTime(0.045 + 0.07 * combat, audio.currentTime, 0.4);
+      this.humShare = share;
+      hum.gain.gain.setTargetAtTime((0.045 + 0.07 * combat) * share, audio.currentTime, share === HUSH ? 0.12 : 0.4);
       hum.filter.frequency.setTargetAtTime(120 + 260 * combat, audio.currentTime, 0.6);
     }
     const { alarm } = this;
@@ -198,7 +301,7 @@ export class Sound {
   }
 
   /** Burning gas: a deep rumble, a body that heaves slowly, and a little of the hiss at the nozzle. */
-  private furnace(audio: AudioContext, master: GainNode, noise: AudioBuffer): NonNullable<Sound['fire']> {
+  private furnace(audio: BaseAudioContext, master: GainNode, noise: AudioBuffer): NonNullable<Sound['fire']> {
     const gain = audio.createGain();
     gain.gain.value = 0;
     const pan = audio.createStereoPanner();
@@ -235,14 +338,13 @@ export class Sound {
 
   /** Nothing sounds while the page is out of sight. */
   sleep(asleep: boolean): void {
-    if (asleep) void this.audio?.suspend();
-    else void this.audio?.resume();
+    this.wake(!asleep);
   }
 
   /** `seconds` = how long it lasts, for a sound that has to end with what is seen. */
   play(name: SoundName, at?: Spot, power = 1, seconds = 0.5): void {
     const { audio } = this;
-    if (!audio || !this.master || audio.state !== 'running') return;
+    if (!audio || !this.master || (this.live && this.live.state !== 'running') || SILENT.has(name)) return;
     const now = audio.currentTime;
     if (now - (this.last.get(name) ?? -1) < (GAP[name] ?? 0.02)) return;
     const most = CHOIR[name];
@@ -396,9 +498,6 @@ export class Sound {
         // One deep note, as its light comes up again.
         this.tone(out, now + 1, 'sine', 55, 55, 2.6, 0.5);
         this.tone(out, now + 1, 'triangle', 110, 110, 1.8, 0.12);
-        break;
-      case 'cleared':
-        [294, 370, 440].forEach((f, i) => this.tone(out, now + i * 0.13, 'triangle', f, f, 0.6, 0.15));
         break;
       case 'win':
         [294, 370, 440, 587].forEach((f, i) => this.tone(out, now + 0.3 + i * 0.17, 'triangle', f, f, 1.3, 0.17));

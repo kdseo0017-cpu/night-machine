@@ -62,7 +62,14 @@ function settle(): void {
   show.settle(arena.session);
   paint.settle(arena.session);
   arena.launching = side === now;
-  for (const s of [now, then]) s.sound.setVolume(0.7, !loud || s !== side);
+  volumes();
+}
+
+/** Only the look that is shown is heard. The range has no music. */
+function volumes(): void {
+  now.sound.setVolume({ volume: 0.7, music: 0, effects: 1, muted: !loud || side !== now });
+  // The older look brings its own sound, from before music and effects had volumes of their own.
+  (then.sound as unknown as { setVolume(volume: number, muted: boolean): void }).setVolume(0.7, !loud || side !== then);
 }
 
 function centre(): void {
@@ -127,7 +134,7 @@ byId('sound').addEventListener('click', () => {
   loud = !loud;
   now.sound.start();
   then.sound.start();
-  for (const s of [now, then]) s.sound.setVolume(0.7, !loud || s !== side);
+  volumes();
   mark();
 });
 addEventListener('pointerup', () => (document.activeElement as HTMLElement | null)?.blur?.());
