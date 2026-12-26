@@ -145,7 +145,7 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
   }
   const box = boxOf(base);
   // Firing steps all along the inside of the outer wall, but not in the way of a door or of what stands there.
-  const steps: [number, number][] = [...base.steps].map(([x, y]) => [x, y]);
+  const steps: [number, number][] = [...draft ? [] : base.steps].map(([x, y]) => [x, y]);
   if (draft) {
     const covered = new Set(room.flatMap((o) => { const [w, h] = DIMS[o.def] ?? [1, 1], [a, c] = o.turned ? [h, w] : [w, h]; return Array.from({ length: a * c }, (_, i) => key(o.x + (i % a), o.y + Math.floor(i / a))); }));
     for (const c of [...crops, ...(draft.bare ?? []).map(([x, y]) => ({ x, y }))]) covered.add(key(c.x, c.y));

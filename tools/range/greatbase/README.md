@@ -36,7 +36,7 @@ the edge, and the seam with the rest is one line or one step: floor and walls ca
 
     node tools/range/greatbase/hulls.mjs <file.json> [drawn]           # outlines to choose from (hulls.ts), and whether they can be armed (arm.ts)
     node tools/range/greatbase/plan.mjs --bow [--out=file.json]        # works the places out (design.ts, place.ts); written into plans.ts by hand
-    node tools/range/greatbase/cover.mjs <file.json> [before.json]     # what every kind of gun reaches (cover.ts)
+    node tools/range/greatbase/covered.mjs <file.json> [before.json]     # what every kind of gun reaches (cover.ts)
     python3 tools/range/greatbase/sheet_cover.py <file.json> <out.png> <title> <before> <after>
 
 The director's rules for it (2026-12-26): guns of one kind share the round and overlap as little as they can, different kinds may

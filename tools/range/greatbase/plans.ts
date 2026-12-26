@@ -164,7 +164,7 @@ const lastShip: Base = {
 function from(b: Base, ox: number, oy: number): Base {
   const s = ([x, y]: Spot): Spot => [x - ox, y - oy], g = (a: Place): Place => ({ ...a, x: a.x - ox, y: a.y - oy }), l = ([x, y, w, h]: Line): Line => [x - ox, y - oy, w, h], d = b.draft!;
   return {
-    ...b, near: [b.near[0], b.near[1], b.near[2]], modules: b.modules.map((m) => ({ ...m, at: s(m.at) })), doors: b.doors.map(s), rockets: b.rockets.map(g), thermite: b.thermite.map(g), autocannon: b.autocannon.map(g), pulse: b.pulse.map(g),
+    ...b, near: [b.near[0] - ox, b.near[1] - oy, b.near[2]], modules: b.modules.map((m) => ({ ...m, at: s(m.at) })), doors: b.doors.map(s), rockets: b.rockets.map(g), thermite: b.thermite.map(g), autocannon: b.autocannon.map(g), pulse: b.pulse.map(g),
     rails: b.rails.map((r) => ({ of: s(r.of), guns: r.guns.map(g) })), beam: { at: s(b.beam.at), prisms: b.beam.prisms.map(s), spare: (b.beam.spare ?? []).map(s), mark: s(b.beam.mark) }, mortars: b.mortars.map(s), flames: b.flames.map(s),
     turrets: (b.turrets ?? []).map(s), steps: b.steps.map(s), otters: b.otters.map(s), thick: b.thick.map(([x, y, r, k]) => [x - ox, y - oy, r, k] as const),
     draft: { heavy: d.heavy.map(l), walls: d.walls.map(l), doors: d.doors.map(s), things: d.things.map(([k, x, y, t]) => [k, x - ox, y - oy, t] as const), crops: d.crops.map(([k, x, y, w, h]) => [k, x - ox, y - oy, w, h] as const), rigs: d.rigs.map(s), stock: d.stock.map(([k, n, at]) => [k, n, at.map(s)] as const), names: d.names.map(([k, x, y]) => [k, x - ox, y - oy] as const), bare: (d.bare ?? []).map(s) },
@@ -176,7 +176,7 @@ const many = (def: string, spots: readonly Spot[], turned = false): (readonly [s
  * bedrooms behind it, work at the stern, food toward the bow, great guns that fire straight in the second row of the corners. Tiles of the outline.
  */
 const battleship: Base = from({
-  id: 'battleship', name: '전함 3', wide: 45, eye: [1, -1], near: [38, -4, 28],
+  id: 'battleship', name: '전함 3', wide: 45, eye: [1, -1], near: [43, -5, 25],
   modules: [
     { at: [18, -8], room: 'generator', heavy: true }, { at: [9, -7], room: 'bunks' }, { at: [18, 1], room: 'fuel' }, { at: [18, -17], room: 'beam' }, { at: [9, -16], room: 'ward' }, { at: [9, 2], room: 'workshop' }, { at: [27, -11], room: 'mess' }, { at: [27, -2], room: 'crops' },
     { at: [0, -9], room: 'bunks' }, { at: [0, 0], room: 'smelting' }, { at: [36, -7], room: 'racks' }, { at: [45, -6], room: 'racks' }, { at: [-9, 0], room: 'cargo' },
@@ -191,7 +191,7 @@ const battleship: Base = from({
   flames: [[9, -16], [44, -7], [-1, 8], [-9, 5], [53, -5], [0, -8], [35, 6], [26, -17], [17, 10], [51, 2]],
   turrets: [[53, -6], [9, 10], [45, 2], [18, -17], [53, 2], [34, 6], [35, -11], [-9, 0], [-9, 8], [26, 9], [43, -7], [0, -9], [0, 8], [11, -16]],
   beam: { at: [22.5, -10.5], prisms: [[35.5, -6.5]], spare: [[9.5, -4.5]], mark: [60, -18] },
-  steps: [], otters: [[20, -4], [8, -4], [7, 5], [14, 4], [30, -5], [31, 1], [11, -10], [40, -3]],
+  steps: [[47, -5], [40, -6], [31, -10], [22, -16], [1, -5], [-8, 4], [13, 9], [29, 5]], otters: [[22, -6], [8, -4], [7, 5], [14, 4], [30, -5], [31, 1], [12, -11], [40, -3]],
   thick: [[60, -12, 8, 1], [61, 1, 8, 1.1], [46, 8, 9, 1.1], [31, 13, 9, 1], [14, 17, 9, 1.1], [-2, 14, 8, 1], [-16, 4, 8, 1.1], [-5, -7, 8, 1.1], [7, -20, 9, 1], [24, -23, 9, 1], [38, -16, 9, 1.1]],
   draft: {
     heavy: [[18, -8, 9, 1], [18, 0, 9, 1], [18, -8, 1, 9], [26, -8, 1, 9], [35, -7, 1, 9], [45, -6, 1, 8], [0, 0, 1, 9]],

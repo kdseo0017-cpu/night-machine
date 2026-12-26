@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 import { writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-const contents = "export * from './measure'; export { BASES } from './plans'; export { legal } from './legal'; export { greatGuns, planOf } from './build'; export { coverOf, siteOf } from './cover'; export { battleConfig } from '../../../src/config';";
+const contents = "export * from './walks'; export { BASES } from './plans'; export { legal } from './legal'; export { greatGuns, planOf } from './build'; export { coverOf, siteOf } from './cover'; export { battleConfig } from '../../../src/config';";
 const { outputFiles } = await build({ stdin: { contents, resolveDir: dirname(fileURLToPath(import.meta.url)), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', write: false, logLevel: 'error' });
 const { BASES, walks, hold, legal, greatGuns, coverOf, siteOf, battleConfig } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
 const [now, was] = ['battleship', 'battleship-2'].map((id) => BASES.find((b) => b.id === id)), out = {};

@@ -1,4 +1,4 @@
-/** Measures what the guns reach before and after (cover.ts) and writes it down for sheet_cover.py: node tools/range/greatbase/cover.mjs <file.json> [outline of hulls.ts, or a base as plan.mjs writes it: what it is compared with] */
+/** Measures what the guns reach before and after (cover.ts) and writes it down for sheet_cover.py: node tools/range/greatbase/covered.mjs <file.json> [outline of hulls.ts, or a base as plan.mjs writes it: what it is compared with] */
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';

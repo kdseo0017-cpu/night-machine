@@ -1,6 +1,7 @@
 /** Every shape of the great base is one a player could build, by the game's own rules (docs/DECISIONS.md, 2026-12-26, addenda 49 and 53). */
 import { describe, expect, it } from 'vitest';
 import { legal } from './legal';
+import { walks } from './walks';
 import { BASES, type Base } from './plans';
 
 const ship = BASES.find((b) => b.id === 'ship') as Base;
@@ -13,7 +14,20 @@ describe('the great base', () => {
     const { yes, problems } = legal(base);
     expect(problems).toEqual([]);
     expect(yes).toBe(true);
-    expect(base.modules).toHaveLength(base.id === 'battleship' ? 13 : 9);
+    expect(base.modules).toHaveLength(base.id.startsWith('battleship') ? 13 : 9);
+  });
+
+  it('lets nobody step over furniture on the way from door to door in the battleship, and leaves nothing out', () => {
+    expect(walks(BASES[0]!).stuck).toEqual([]);
+    expect(legal(BASES[0]!).left).toEqual([]);
+  });
+
+  it('keeps large straight guns of the battleship in the second row', () => {
+    const [ship3] = BASES as [Base];
+    const [x, y] = ship3.doors[0]!;
+    const problems = (at: readonly [number, number]): string => legal({ ...ship3, autocannon: [...ship3.autocannon.slice(1), { x: at[0], y: at[1], angle: 0 }] }).problems.join('; ');
+    expect(problems([x - 2, y + 1])).toContain('on the outer wall itself');
+    expect(problems([x - 2, y + 4])).toContain('no outer wall touches its block');
   });
 
   it('says what cannot be built', () => {

@@ -218,7 +218,11 @@ function begin(): void {
   scheme.light.keep.light = KEPT_AS * set.keep;
   const base = here(), day = set.sky === 'day', rest = set.sky !== 'night', { plan, ...told } = legal(base, set.crowd, rest);
   verdict = told;
-  arena = new Arena(plan, () => (day ? 12 : 22));
+  // A firing step stands wherever one could be needed; the arena would put an otter on each. A crew of eight mans a few in a fight and none at rest.
+  const manned = new Set(rest ? [] : base.steps.map(String)), crew = base.draft
+    ? { ...plan, steps: plan.steps.filter((s) => manned.has(String(s))), otters: rest ? plan.otters! : [], room: [...plan.room!, ...plan.steps.filter((s) => !manned.has(String(s))).map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))] }
+    : plan;
+  arena = new Arena(crew, () => (day ? 12 : 22));
   arena.launching = false;
   const { b, d, cfg } = arena.session.board(), { deck } = b;
   for (const [k, goods] of plan.stock) {
