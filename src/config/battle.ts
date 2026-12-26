@@ -78,9 +78,9 @@ export interface DeviceDef {
   column: Column | '';
   /** A piece past half is finished before the place is given up to somebody else. */
   keepsHalf: boolean;
-  /** What it uses up: `per` pieces of `item` for each piece made; it holds up to `room` pieces, or as many as what it makes, or a plan waits for, takes when that is more. Null = nothing. */
+  /** What it uses up: `per` pieces of `item` for each piece made; it holds up to `room` pieces, or as many as a piece takes that it makes, that a plan waits for or that is ordered, when that is more. Null = nothing. */
   takes: { item: string; per: number; room: number } | null;
-  /** Further kinds that its recipes take, and how many pieces of each it holds, or as many as what it makes, or a plan waits for, takes when that is more. */
+  /** Further kinds that its recipes take, and how many pieces of each it holds, or as many as a piece takes that it makes, that a plan waits for or that is ordered, when that is more. */
   parts: Goods;
   /** Room for what it has made; it stops when the next piece does not fit. */
   outVolume: number;

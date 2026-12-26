@@ -1297,8 +1297,8 @@ Its price and its research are decided for testing (addendum 50). Mending a wrec
 - **LG-R8 The bots.** `cannoneer` plays like `grower`, finds out about the autocannon right after tier 2 and plans it before more modules and rigs. The other bots do not build it.
 - **LG-R9 A gun that is longer than wide** (2 by 3) needs a way to be turned, which is not built.
 - **LG-R10 Reaching over a block.** Whoever stands beside the block of a large gun, standing or fallen, reaches the walls right behind it. Without that the corner of the hull could never be mended or raised behind a gun in the corner, for every place within two tiles of it is wall.
-- **LG-R11 The tray of the workbench** holds 80 steel and 6 components as before, and as much as an autocannon takes while one is planned or being made there.
-- **LG-R12 A store that is too full.** A bench is fed once all that a piece takes is aboard. When the racks have no room for what is still to come, otters who haul bring what is there into the tray already. Before, a full base never got 160 steel together: the first of it lay in the way of the rest, and the smelter stood still. It goes for everything a plan waits for, so for mortars too.
+- **LG-R11 The tray of the workbench** holds 80 steel and 6 components as before, and as much as an autocannon takes while one is planned, ordered or being made there.
+- **LG-R12 A store that is too full.** A bench is fed once all that a piece takes is aboard. When the racks have no room for what is still to come, otters who haul bring what is there into the tray already. Before, a full base never got 160 steel together: the first of it lay in the way of the rest, and the smelter stood still. It goes for everything that a plan waits for or that is ordered at a bench, so for mortars too, but not for refined fuel, which has tanks of its own.
 - **LG-R13 Volume.** An autocannon off its wall has volume 25, as the other turrets: one trip of an otter, one floor tile.
 
 ### Found while building

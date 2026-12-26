@@ -265,6 +265,12 @@ function chargeRoom(g: Board, except?: Haul): number {
   return Math.max(0, left);
 }
 
+/** Does a plan wait for this product, or has the player ordered any of it? */
+function asksFor({ b }: Board, product: string): boolean {
+  const target = b.targets[product];
+  return b.jobs.some((j) => missing(j, product) > 0) || (target !== undefined && (target.way === 'endless' || target.amount > 0 || target.count > 0));
+}
+
 /** Pieces of an item that can still be promised to a place. */
 export function room(g: Board, place: Place, item: string, except?: Haul): number {
   const volume = g.cfg.items[item]?.volume;
@@ -294,7 +300,7 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     return worth > 0 ? Math.max(0, Math.floor((g.cfg.fuel.capacity - fuelWorth(g.cfg, o.holds) - onTheWay) / worth)) : 0;
   }
   if (def.gearRack) return item === g.cfg.shock.charge && !objectBusy(g, o) ? chargeRoom(g, except) : 0;
-  const most = objectBusy(g, o) ? 0 : trayRoom(def.device, item, (x) => x === o.makes || g.b.jobs.some((j) => missing(j, x) > 0));
+  const most = objectBusy(g, o) ? 0 : trayRoom(def.device, item, (x) => x === o.makes || asksFor(g, x));
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 

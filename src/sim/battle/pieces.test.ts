@@ -264,23 +264,81 @@ describe('a gun that takes more than the bench has room for otherwise', () => {
     expect([stands(t), ...['steel', PART, LARGE].map((x) => books(t, x))]).toEqual([true, 0, 0, 0]);
   });
 
-  it('comes to be from a smelter that stands still once the tiles beside it are full, however much floor is free elsewhere', () => {
-    const t = ready(0);
+  /** A smelter whose tiles are all full of stone but one, and steel that it makes one by one. */
+  const smelts = (t: Bench): (() => void) => {
     const smelter = putObject(t, 'smelter', 6, 6);
-    // Stone lies on all the tiles beside it but one.
     for (const [x, y] of [[5, 7], [6, 5], [7, 5]] as const) give(t, { tile: t.at(x, y) }, 'stone', B.goods.floorVolume);
-    const { outVolume } = B.objects.smelter!.device!;
-    order(t);
     let brought = 0;
-    for (let i = 0; i < 72 * HOUR && !stands(t); i++) {
-      const { holds } = byId(t, smelter);
-      if (i % 100 === 0 && brought < LARGE_STEEL && amountOf(holds, 'steel') < outVolume) {
-        give(t, { object: smelter }, 'steel', 1);
-        brought++;
-      }
+    return () => {
+      if (t.world.clock.tick % 100 !== 0 || brought >= LARGE_STEEL || amountOf(byId(t, smelter).holds, 'steel') >= B.objects.smelter!.device!.outVolume) return;
+      give(t, { object: smelter }, 'steel', 1);
+      brought++;
+    };
+  };
+  const made = (t: Bench, smelt: () => void, done: () => boolean): void => {
+    for (let i = 0; i < 72 * HOUR && !done(); i++) {
+      smelt();
       t.run(1);
     }
-    expect([stands(t), ...['steel', PART, LARGE].map((x) => books(t, x))]).toEqual([true, 0, 0, 0]);
+    expect([done(), ...['steel', PART].map((x) => books(t, x))]).toEqual([true, 0, 0]);
+  };
+
+  it('comes to be from a smelter that stands still once the tiles beside it are full, however much floor is free elsewhere', () => {
+    const t = ready(0);
+    const smelt = smelts(t);
+    order(t);
+    made(t, smelt, () => stands(t));
+  });
+
+  it('and when it is ordered at the bench, without a plan', () => {
+    const t = ready(0);
+    const smelt = smelts(t);
+    // Components for an order are ordered as well: only for plans they are made unasked.
+    t.step({ type: 'target.set', item: PART, way: 'count', amount: LARGE_TAKES.component }, { type: 'target.set', item: LARGE, way: 'count', amount: 1 });
+    made(t, smelt, () => have(t, LARGE) === 1);
+  });
+
+  it('and with a bench before the other that nobody gets to', () => {
+    const t = ready(0);
+    // A room of its own around the first bench, with a locked door.
+    for (const [x, y] of [[5, 1], [5, 2], [7, 3]] as const) putBuilding(t, 'wall', x, y);
+    putBuilding(t, 'door', 6, 3);
+    t.step({ type: 'door.lock', tile: t.at(6, 3), locked: true });
+    const smelt = smelts(t);
+    putObject(t, 'workbench', 1, 7);
+    order(t);
+    made(t, smelt, () => stands(t));
+    expect(byId(t, t.shop).holds).toEqual({});
+  });
+
+  it('is made at a bench whose tray is full of steel for something else', () => {
+    const t = ready(LARGE_TAKES.steel);
+    byId(t, t.shop).makes = TUBE;
+    give(t, { object: t.shop }, 'steel', takes!.room);
+    give(t, { object: t.shop }, PART, parts[PART]!);
+    give(t, { tile: t.at(6, 6) }, PART, LARGE_TAKES.component);
+    t.step({ type: 'target.set', item: LARGE, way: 'count', amount: 1 });
+    t.until(() => have(t, LARGE) === 1, 30 * HOUR);
+  });
+
+  it('leaves its steel on the racks until all of it is there, as long as they have room', () => {
+    const t = ready(0);
+    for (const x of [6, 7]) putObject(t, 'materialRack', x, 7);
+    give(t, { tile: t.at(6, 7) }, 'steel', 60);
+    give(t, { tile: t.at(6, 6) }, PART, LARGE_TAKES.component);
+    order(t);
+    t.run(12 * HOUR);
+    expect([byId(t, t.shop).holds, have(t, 'steel')]).toEqual([{}, 60]);
+  });
+
+  it('refined fuel for a flame turret stays in its tank until there is enough', () => {
+    const t = ready(50);
+    const tank = putObject(t, 'fuelTank', 6, 6);
+    const some = Math.floor(recipes![FLAME]!.takes.chemfuel! / 2);
+    give(t, { object: tank }, 'chemfuel', some);
+    plan(t, FLAME, 5, 0);
+    t.run(12 * HOUR);
+    expect(amountOf(byId(t, tank).holds, 'chemfuel')).toBe(some);
   });
 
   it('comes to be beside racks that are nearly full, and nobody carries its components to and fro (`StuckWatch` looks on)', () => {

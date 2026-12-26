@@ -56,7 +56,6 @@ const ICON = 80;
 /** What the build panel offers, drawer by drawer. */
 function drawers(config: GameConfig): { id: string; things: string[] }[] {
   const { structures, objects, day } = config.battle;
-  // What nobody can order yet stands in no drawer.
   const all = [...Object.keys(structures), ...Object.keys(objects).filter((id) => objects[id]?.buildable), ...Object.keys(day.crops), 'module'];
   const placed = DRAWERS.map(({ id, things }) => ({ id, things: things.filter((x) => all.includes(x)) }));
   placed[placed.length - 1]?.things.push(...all.filter((x) => !DRAWERS.some((g) => g.things.includes(x))));

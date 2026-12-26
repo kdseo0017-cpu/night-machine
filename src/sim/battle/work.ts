@@ -11,7 +11,7 @@ import { objectDef } from './derive';
 import { broughtFuels, choose, crewOf, deviceStatus, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, matchedBy, nextPiece, pieceTicks, placeOffered, readiness, roomFor, stockFor } from './devices';
 import { buildsOn, clearingTrip, isFetched, littered } from './clearing';
 import { cropCalls } from './crops';
-import { moreWanted, owed, shareOf, underWay } from './food';
+import { inOrder, moreWanted, owed, shareOf, underWay, wanted } from './food';
 import { amountOf, available, freshAt, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, objectBusy, promised, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { cropLeaves, isAftermath, jobOpen, jobTakes, leaveWork, onHull, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
@@ -335,29 +335,33 @@ function tidy(g: Battle, reach: Reach, later: (from: Place, item: string) => boo
 
 /**
  * A bench is fed once all that a piece takes is aboard. When the racks have no room for what is still to come, what is there
- * for a plan's piece goes into the tray already, or it would lie in the way of the rest for ever [Claude, for testing]. Bare
- * floor does not count: nobody carries anything there, and a smelter stops once the tiles beside it are full.
+ * for a piece that a plan waits for or that is ordered goes into the tray already, or it would lie in the way of the rest for
+ * ever [Claude, for testing]. Bare floor does not count: nobody carries anything there, and a smelter stops once the tiles
+ * beside it are full.
  */
 function collecting(g: Board, reach: Reach): Trip | null {
-  if (g.b.jobs.length === 0) return null;
-  const shelves = (item: string): number => g.b.objects.reduce((n, o) => n + (o.accepts.includes(item) ? room(g, { at: 'tile', id: o.tile }, item) : 0), 0);
-  for (const makes of turnsOf(g).products) {
-    if (!isOpen(g, makes)) continue;
-    for (const o of g.b.objects) {
-      const { device } = objectDef(g.cfg, o);
-      if (!o.on || !device?.picks || device.dishes || !device.recipes?.[makes] || offLimits(g, o.tile) || objectBusy(g, o)) continue;
-      const place: Place = { at: 'object', id: o.id };
-      for (const input of inputsOf(device, makes)) {
-        // What benches make themselves they would only put out again.
-        if (device.makes.includes(input.item)) continue;
-        const short = input.per - stockFor(g, o, input.item);
-        if (short <= 0 || shelves(input.item) >= short) continue;
-        const due = Math.min(input.per, leftFor(g, o, input, makes)) - inside(g, o, input.item);
-        const trip = due > 0 ? fetch(g, reach, place, input.item, due, false, false, (from) => !samePlace(from, place) && !inTray(g, from, input.item)) : null;
-        if (trip) return trip;
-      }
-      // One bench is enough: a second would only take it from the first.
-      break;
+  const within = (o: DeckObject): boolean => !offLimits(g, o.tile) && approach(g, reach, placeTiles(g, { at: 'object', id: o.id }), anywhere) !== null;
+  const shelves = (item: string): number => g.b.objects.reduce((n, o) => n + (o.accepts.includes(item) && within(o) ? room(g, { at: 'tile', id: o.tile }, item) : 0), 0);
+  const benches = g.b.objects.filter((o) => {
+    const { device } = objectDef(g.cfg, o);
+    return o.on && device?.picks && !device.dishes && device.recipes && !objectBusy(g, o) && within(o);
+  });
+  const plans = turnsOf(g).products;
+  const products = [...new Set(benches.flatMap((o) => objectDef(g.cfg, o).device?.makes ?? []))].filter((x) => !plans.includes(x) && wanted(g, x));
+  for (const makes of [...plans, ...inOrder(g, products)]) {
+    // One bench is enough: a second would only take it from the first.
+    const o = benches.find((x) => objectDef(g.cfg, x).device?.recipes?.[makes] && roomFor(g, x, makes));
+    const device = o && objectDef(g.cfg, o).device;
+    if (!device || !isOpen(g, makes)) continue;
+    const place: Place = { at: 'object', id: o.id };
+    for (const input of inputsOf(device, makes)) {
+      // What benches make themselves they would only put out again, and fuel has tanks of its own.
+      if (device.makes.includes(input.item) || isProvision(g, input.item)) continue;
+      const short = input.per - stockFor(g, o, input.item);
+      if (short <= 0 || shelves(input.item) >= short) continue;
+      const due = Math.min(input.per, leftFor(g, o, input, makes)) - inside(g, o, input.item);
+      const trip = due > 0 ? fetch(g, reach, place, input.item, due, false, false, (from) => !samePlace(from, place) && !inTray(g, from, input.item)) : null;
+      if (trip) return trip;
     }
   }
   return null;
