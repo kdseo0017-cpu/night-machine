@@ -33,6 +33,8 @@ export interface PlumeLook {
   late?: { from: number; to: number; ember: number; grey: number };
   /** How much of its stored speed carries it from one picture to the next; 1 if absent. Very fast jets need less, or pieces of them land far away. */
   carried?: number;
+  /** Several blows burn in it one after the other: its light may swell again. */
+  several?: boolean;
 }
 
 export interface Plume {
@@ -177,7 +179,7 @@ export class Plumes {
     let low = Infinity;
     this.peak = Math.max(1e-6, S[peak] as number);
     this.even = S.map((v, i) => {
-      if (i < peak || v <= 0) return 1;
+      if (i < peak || v <= 0 || look.several) return 1;
       low = Math.min(low, v);
       return low / v;
     });

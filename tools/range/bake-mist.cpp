@@ -24,6 +24,11 @@
 //   mist <raw2> B seed=11 spray=13 ahead=1.35 back=0.2 breeze=0.9
 //   mist <raw3> B seed=23 spray=12 ahead=1.15 back=0.4 breeze=-0.5
 //   and for each: thin.py <raw> few 0.88 5.7 and pack.py few <name> --pic=256 --aux=64 --q=54
+//   the bake `trio` (rough test): three rockets that strike 0.6 s apart in ONE gas, so that the later ones tear open and shove the smoke of the
+//   earlier ones. First each alone up to its ignition, with  A = B but cell=0.2 frames=14 keep=0.89 :
+//   mist o1 A seed=12 spray=14 breeze=0.6      mist o2 A seed=11 spray=13 ahead=1.35 back=0.2 breeze=0.9
+//   then, with C = B but cell=0.2 pic=640 every=1 end=6.9 seed=12 breeze=0.5 clear=0.98 soot=1 slowSoot=1 heavy=8 sigmaLate=2.2 thinLate=0.08 heavyFrom=1.4 heavyOver=1.6 :
+//   mist trio C blow=o1/s013.bin,-3,-5,0,0 blow=o2/s013.bin,2,5,1.18,0 blow=o1/s013.bin,1,-1,2.46,1 dies=0.4 bang=2 bangR=5.8 bangUp=0.12 leap=3 drag=1 early=0.18
 #include "light.h"
 
 #include <map>
@@ -31,7 +36,7 @@
 #include <sys/stat.h>
 
 static std::map<std::string, float> P = {
-  {"form", 0}, {"earth", 11}, {"falls", 0}, {"tear", 0}, {"earthV", 42}, {"ahead", 1.25f}, {"back", 0.3f}, {"long", 9}, {"cans", 3.6f}, {"rim", 4}, {"cell", 0.08f}, {"nx", 0}, {"end", 8.2f}, {"pic", 512}, {"seed", 1}, {"cycles", 5},
+  {"form", 0}, {"sx", 44.8f}, {"sz", 38.4f}, {"midX", 0}, {"clear", 0.75f}, {"bang", 0}, {"early", 0.14f}, {"leap", 0}, {"lean", COS_T / SIN_T}, {"heavy", 13}, {"bangR", 4.5f}, {"bangUp", 0.45f}, {"dies", 0.5f}, {"earth", 11}, {"falls", 0}, {"tear", 0}, {"earthV", 42}, {"ahead", 1.25f}, {"back", 0.3f}, {"long", 9}, {"cans", 3.6f}, {"rim", 4}, {"cell", 0.08f}, {"nx", 0}, {"end", 8.2f}, {"pic", 512}, {"seed", 1}, {"cycles", 5},
   {"spray", 17}, {"sprayT", 0.24f}, {"sprayDiv", 9}, {"mistR", 0.8f}, {"jet0", 1.0f}, {"jet1", 1.0f},
   {"ignite", 0.9f}, {"front", 42}, {"fast", 0.62f}, {"burn", 16}, {"expand", 3.1f}, {"heat", 2.0f}, {"slow", 1.05f}, {"slowHeat", 1.9f}, {"slowExpand", 0.55f},
   {"rich", 1.0f}, {"soot", 1.5f}, {"slowSoot", 1.6f},
@@ -45,7 +50,7 @@ static float p(const char *k) { return P.at(k); }
 static float middle(const Gas &g, int x, int y, int z) {
   const float X = (g.X(x)) / 1.2f, Z = g.Z(z), Y = g.Y(y) / 1.6f, r = sqrtf(X * X + Y * Y + Z * Z); return r > 5 ? 0 : p("middle") * smooth01((5 - r) / 2.5f);
 }
-const float HEAVY = 13.f; // extinction per tile and unit of soot, once it is heavy and black
+static float HEAVY = 13.f; // extinction per tile and unit of soot, once it is heavy and black
 static float heavySoot(float soot, float thinSigma, float w) { return soot * (thinSigma + (HEAVY * smooth01((soot - 0.01f) / 0.07f) - thinSigma) * w); }
 /** 1 inside, 0 near the sides of the box, along a round and lumpy edge. */
 static float rim(const Gas &g, int x, int y, int z, int seed) {
@@ -54,13 +59,21 @@ static float rim(const Gas &g, int x, int y, int z, int seed) {
   return smooth01((a + 0.5f - 2.4f * n) / 1.6f);
 }
 
+/** Several rockets that strike one after the other in ONE gas: each comes in as the moment of its ignition, computed alone (`form=3 keep=`). */
+struct Blow { std::string from; float x, z, t; bool flip, in, out; };
+
 int main(int argc, char **argv) {
-  std::string out = argv[1];
-  for (int i = 2; i < argc; i++) { std::string s = argv[i]; size_t e = s.find('='); if (e == std::string::npos || !P.count(s.substr(0, e))) { fprintf(stderr, "unknown value %s\n", argv[i]); return 1; } P[s.substr(0, e)] = atof(s.c_str() + e + 1); }
-  mkdir(out.c_str(), 0755);
-  const float cell = p("cell"), SX = 25.6f, SY = 15.8f, SZ = 25.6f;
+  std::string out = argv[1]; std::vector<Blow> blows;
+  // blow=<state file>,x,z,seconds after the first,1 = mirrored
+  for (int i = 2; i < argc; i++) if (!strncmp(argv[i], "blow=", 5)) {
+    std::string s = argv[i] + 5; const size_t e = s.find(','); Blow b; b.from = s.substr(0, e); int f = 0; sscanf(s.c_str() + e, ",%f,%f,%f,%d", &b.x, &b.z, &b.t, &f); b.flip = f; b.in = b.out = false; blows.push_back(b); argv[i] = nullptr;
+  }
+  for (int i = 2; i < argc; i++) { if (!argv[i]) continue; std::string s = argv[i]; size_t e = s.find('='); if (e == std::string::npos || !P.count(s.substr(0, e))) { fprintf(stderr, "unknown value %s\n", argv[i]); return 1; } P[s.substr(0, e)] = atof(s.c_str() + e + 1); }
+  mkdir(out.c_str(), 0755); HEAVY = p("heavy");
+  const bool group = !blows.empty();
+  const float cell = p("cell"), SX = group ? p("sx") : 25.6f, SY = 15.8f, SZ = group ? p("sz") : 25.6f;
   auto cells = [&](float s) { int n = (int)lroundf(s / cell); return (n + 15) / 16 * 16; };
-  Gas g(cells(SX), cells(SY), cells(SZ), cell, -SX / 2, -SZ / 2);
+  Gas g(cells(SX), cells(SY), cells(SZ), cell, -SX / 2 + p("midX"), -SZ / 2);
   const Dim &d = g.d;
   g.solid.assign(d.n, 0); g.mg.setMask(g.solid);
   Field T(d.n), S(d.n), F(d.n), G(d.n), D(d.n), E(d.n), ext(d.n), hot(d.n), pale(d.n), open(d.n);
@@ -71,7 +84,8 @@ int main(int argc, char **argv) {
   // ---- when pictures are taken: dense while things are fast, thinner later
   std::vector<float> at;
   for (int i = 1; i <= 14; i++) at.push_back(IGN * powf(i / 14.f, 1.25f));
-  { float s = 1 / 60.f, step = 1 / 60.f; while (IGN + s < p("end")) { at.push_back(IGN + s); step = s < 0.13f ? 1 / 60.f : std::min(0.2f, step * 1.085f); s += step; } }
+  if (group) { at.clear(); at.push_back(IGN); }
+  { float s = 1 / 60.f, step = 1 / 60.f; while (IGN + s < p("end")) { at.push_back(IGN + s); if (group) { float since = 9; for (const Blow &b : blows) if (s >= b.t - 0.02f) since = std::min(since, std::max(0.f, s - b.t)); step = since < 0.13f ? 1 / 45.f : std::min(0.2f, 0.022f + 0.11f * since); } else step = s < 0.13f ? 1 / 60.f : std::min(0.2f, step * 1.085f); s += step; } }
   { std::vector<float> k; for (size_t i = at.size() % (size_t)p("every"); i < at.size(); i += (size_t)p("every")) k.push_back(at[i]); at = k; }
   while (p("skip") > 0 && at.size() > 1 && at[0] < p("skip")) at.erase(at.begin());
   if (p("frames") > 0) at.resize(std::min(at.size(), (size_t)p("frames")));
@@ -79,7 +93,35 @@ int main(int argc, char **argv) {
 
   Lighter L(g);
   FILE *meta = fopen((out + "/meta.jsonl").c_str(), "w");
-  float t = 0; size_t shot = 0; double t0 = omp_get_wtime(); int steps = 0;
+  // when the gas at each place was born, carried along with it: young fire and old smoke hang side by side
+  Field born(group ? d.n : 0);
+  auto own = [&](float s, size_t c) { return group ? std::max(0.f, s - born[c]) : s; };
+  auto beside = [&](int x, int z) { if (!group) return sqrtf(g.X(x) * g.X(x) + g.Z(z) * g.Z(z)); float q = 1e9f; for (const Blow &b : blows) if (b.in) q = std::min(q, hypotf(g.X(x) - b.x, g.Z(z) - b.z)); return q; };
+  auto shock = [&](Blow &b) {
+    // The blast runs ahead of the fire: a ball of air that grows at once. What hangs there is thrown aside and torn open, up to the top, along the line of sight, or the camera would not see into it
+    g.each([&](int x, int y, int z, size_t c) {
+      const float R = p("bangR"), lz = g.Z(z) - b.z - g.Y(y) * p("lean"), Y = std::max(0.f, g.Y(y) - 1) * p("bangUp"), rr = sqrtf((g.X(x) - b.x) * (g.X(x) - b.x) + lz * lz + Y * Y) / (R * (0.35f + 1.3f * fbm(g.X(x) * 0.42f, g.Y(y) * 0.2f, g.Z(z) * 0.42f, seed + 91 + (int)(b.t * 10), 2)));
+      if (rr < 1) E[c] += p("bang") * smooth01((1 - rr) / 0.6f);
+    });
+    b.out = true;
+  };
+  auto enter = [&](Blow &b) {
+    const int n1 = cells(25.6f), n2 = cells(15.8f); const Dim q(n1, n2, n1); std::vector<std::vector<float>> in(8, std::vector<float>(q.n)); // S D T G F u v w
+    FILE *f = fopen(b.from.c_str(), "rb"); if (!f) { fprintf(stderr, "no %s\n", b.from.c_str()); exit(1); }
+    for (auto &v : in) if (fread(v.data(), 4, q.n, f) != q.n) { fprintf(stderr, "%s has another size\n", b.from.c_str()); exit(1); } fclose(f);
+    const int ox = (int)lroundf((b.x - 12.8f - g.ox) / cell), oz = (int)lroundf((b.z - 12.8f - g.oz) / cell);
+#pragma omp parallel for schedule(static)
+    for (int y = 1; y <= std::min(d.ny, n2); y++) for (int z = 1; z <= n1; z++) for (int x = 1; x <= n1; x++) {
+      const int X = x + ox, Z = (b.flip ? n1 + 1 - z : z) + oz; if (X < 1 || Z < 1 || X > d.nx || Z > d.nz) continue;
+      const size_t a = q.id(x, y, z), c = d.id(X, y, Z); const float F1 = in[4][a], w = std::min(1.f, F1 * 1.6f), side = b.flip ? -1.f : 1.f;
+      // its gas takes the place of what hangs there, most of which it carries along
+      const float hung = std::min(1.f, 8 * (S[c] + T[c] + D[c])); born[c] += std::max(std::min(1.f, F1 * 12), (1 - hung) * smooth01((10 - hypotf(g.X(X) - b.x, g.Z(Z) - b.z)) / 3)) * (b.t - born[c]);
+      const float keep = 1 - p("clear") * w; for (Field *h : {&S, &D, &G, &T}) (*h)[c] *= keep;
+      F[c] = std::max(F[c], F1); g.u[c] += w * in[5][a]; g.v[c] += w * (in[6][a] + (b.t > 0 ? p("leap") : 0.f)); g.w[c] += w * side * in[7][a];
+    }
+    b.in = true;
+  };
+  float t = group ? IGN : 0; size_t shot = 0; double t0 = omp_get_wtime(); int steps = 0;
   const bool again = p("again") > 0; Field *whole[] = {&S, &D, &T, &G, &F, &g.u, &g.v, &g.w};
   auto state = [&](const char *mode) {
     char n[64]; snprintf(n, sizeof n, "/s%03zu.bin", shot); FILE *f = fopen((out + n).c_str(), mode); if (!f) return false;
@@ -88,6 +130,8 @@ int main(int argc, char **argv) {
   };
   while (shot < at.size()) {
     if (again) { if (!state("rb")) { shot++; continue; } t = at[shot]; } else {
+    for (Blow &b : blows) if (!b.out && b.t > 0 && t - IGN + 1e-4f >= b.t - p("early")) shock(b);
+    for (Blow &b : blows) if (!b.in && t - IGN + 1e-4f >= b.t) enter(b);
     const float dt = std::min(std::min(1 / 40.f, 2.6f * cell / std::max(1.f, g.maxv)), at[shot] - t + 1e-6f), s = t - IGN;
     // ---- sources and chemistry
     const float R0 = p("mistR"), V0 = p("spray");
@@ -95,7 +139,7 @@ int main(int argc, char **argv) {
     const int form = (int)p("form");
     // where cans burst: place, seconds, size
     static std::vector<std::array<float, 4>> cans;
-    if (cans.empty()) {
+    if (cans.empty() && !group) {
       if (form == 0) cans.push_back({0, 0, 0, 1});
       if (form == 3) cans.push_back({-1.2f, 0, 0, 1});
       if (form == 1) for (int i = 0; i < 9; i++) cans.push_back({(i / 8.f - 0.5f) * p("long"), 0.5f * (hash3(i, 3, 1, seed) - 0.5f), 0.028f * i, 0.62f + 0.24f * hash3(i, 5, 1, seed) + 0.2f * (i > 3)});
@@ -128,7 +172,7 @@ int main(int argc, char **argv) {
       else if (ct < p("leak")) g.each([&](int x, int y, int z, size_t c) { float X = g.X(x) - q0[0], Y = g.Y(y), Z = g.Z(z) - q0[1]; if (X * X + Y * Y + Z * Z > 0.8f * z1 * z1) return; F[c] = std::max(F[c], 0.8f); g.div[c] = 14 * (1 - ct / p("leak")); });
     }
     // the earth it tears out: narrow jets, dark and cold, faster than the fire
-    if (form == 3 && s > -0.02f && s < 0.16f) {
+    if (form == 3 && !group && s > -0.02f && s < 0.16f) {
       const int n = (int)p("earth"); const float fall = 1 - 0.55f * std::max(0.f, s) / 0.16f;
       for (int i = 0; i < n; i++) {
         const float a = (i + 0.7f * (hash3(i, 21, 3, seed) - 0.5f)) * 6.2832f / n, fw = 0.5f + 0.5f * cosf(a), up = 0.3f + 0.5f * hash3(i, 22, 3, seed), V = p("earthV") * (0.45f + 0.55f * fw) * (0.6f + 0.6f * hash3(i, 23, 3, seed)) * fall, rad = (0.2f + 0.16f * hash3(i, 24, 3, seed)) * (0.7f + 0.6f * vnoise(t * 40, i * 3.1f, 0.5f, seed + 31)), ch = cosf(up), sh = sinf(up);
@@ -150,7 +194,9 @@ int main(int argc, char **argv) {
         size_t c = d.id(x, y, z);
         float f = F[c], gs = G[c]; if (f < 1e-4f && gs < 1e-4f) continue;
         float X = g.X(x), Z = g.Z(z), rr = sqrtf((X - p("offX")) * (X - p("offX")) + (Z - p("offZ")) * (Z - p("offZ")));
+        if (group) { rr = 1e9f; for (const Blow &b : blows) if (b.in) rr = std::min(rr, std::max(0.f, hypotf(X - b.x, Z - b.z) - (s - b.t) * p("front")) + front); }
         bool lit = rr < front * (0.55f + 0.9f * fbm(X * 0.8f, Z * 0.8f, 3, seed + 9, 3)) || T[c] > 0.3f;
+        if (group) lit = rr < front + 0.5f + 1.5f * vnoise(X * 0.8f, Z * 0.8f, 3, seed + 9) || T[c] > 0.3f;
         if (lit && f > 1e-4f) {
           // most of the mist goes at once; the rich part turns into slow-burning gas
           float b = std::min(f, (0.25f + f) * kb * dt), q = p("fast") * (1 + p("patchy") * 2 * (fbm(X * p("wide"), g.Y(y) * p("wide"), Z * p("wide"), seed + 55, 3) - 0.5f));
@@ -165,7 +211,8 @@ int main(int argc, char **argv) {
       }
     }
     // the hot gas pushes outward for a moment longer than it burns: fast at first, then slower and slower
-    if (s > 0) { const float rl = p("release"), out = 1 - expf(-rl * dt); g.each([&](int, int, int, size_t c) { float e = E[c]; if (e < 1e-5f) return; g.div[c] += e * out / dt; E[c] = e * (1 - out); }); }
+    auto b_old = [&](size_t c) { return own(s, c) > 0.35f; };
+    if (s > 0) { const float rl = p("release"), out = 1 - expf(-rl * dt); g.each([&](int, int, int, size_t c) { float e = E[c]; if (e < 1e-5f) return; g.div[c] += e * out / dt; E[c] = e * (1 - out); if (group && b_old(c)) { const float k = expf(-e * out); S[c] *= k; D[c] *= k; T[c] *= k; G[c] *= k; } }); }
     // ---- heat: the skin of the ball sees the night and cools; the inside does not
     {
       const int q = 2; static Dim cd(d.nx / q, d.ny / q, d.nz / q); static Field ce(cd.n), o(cd.n);
@@ -185,11 +232,12 @@ int main(int argc, char **argv) {
 #pragma omp parallel for schedule(static)
           for (int y = 1; y <= cd.ny; y++) for (int z = 1; z <= cd.nz; z++) for (int x = 1; x <= cd.nx; x++) { size_t c = cd.id(x, y, z); auto P = [&](int a, int b, int e) { return o[cd.id(std::min(std::max(x + a, 1), cd.nx), std::min(std::max(y + b, 1), cd.ny), std::min(std::max(z + e, 1), cd.nz))]; }; tmp[c] = 0.25f * o[c] + 0.125f * (P(1, 0, 0) + P(-1, 0, 0) + P(0, 1, 0) + P(0, -1, 0) + P(0, 0, 1) + P(0, 0, -1)); }
           o.swap(tmp); } }
-      const float cs = std::max(0.f, s) / p("coolT"), cool = (p("coolLate") + (p("cool") - p("coolLate")) * expf(-cs * cs)) * (0.25f + 0.75f * smooth01((s - 0.08f) / p("hold"))), mix = p("mix"), thin = p("thin") + p("thinLate") * std::max(0.f, s - 2);
+      const float mix = p("mix"), thin = p("thin") + p("thinLate") * std::max(0.f, s - 2);
       g.each([&](int x, int y, int z, size_t c) {
+        const float so = own(s, c), cs = std::max(0.f, so) / p("coolT"), cool = (p("coolLate") + (p("cool") - p("coolLate")) * expf(-cs * cs)) * (0.25f + 0.75f * smooth01((so - 0.08f) / p("hold")));
         float see = 0.2f * o[cd.id((x + 1) / q, (y + 1) / q, (z + 1) / q)], h = T[c];
         T[c] = h / powf(1 + 3 * (cool * see) * h * h * h * dt, 1 / 3.f) * (1 - mix * dt);
-        S[c] *= 1 - thin * dt; D[c] *= 1 - (1.4f * thin + (p("falls") > 0 ? 0.9f : 0.f)) * dt; if (s > 0.3f) F[c] *= 1 - 3 * dt;
+        S[c] *= 1 - thin * dt; D[c] *= 1 - (1.4f * thin + (p("falls") > 0 ? 0.9f : 0.f)) * dt; if (so > 0.3f) F[c] *= 1 - 3 * dt;
       });
     }
     // ---- forces: hot gas rises, soot weighs a little, the air drags; the ground sheds dust where the wind is strong
@@ -212,7 +260,7 @@ int main(int argc, char **argv) {
       for (int z = 1; z <= d.nz; z++) for (int x = 1; x <= d.nx; x++) {
         size_t c = d.id(x, 1, z); if (g.solid[c]) continue;
         size_t e = d.id(x, 3, z); float U = g.u[e], W = g.w[e], q = sqrtf(U * U + W * W);
-        float k = std::max(0.f, q - 2.5f) * lift * dt * 0.35f * (1 - smooth01((s - 1.f) / 0.8f)) * (1 - smooth01((sqrtf(g.X(x) * g.X(x) + g.Z(z) * g.Z(z)) - 5.f) / 3.5f)) * (0.4f + 1.2f * vnoise(g.X(x) * 1.4f, g.Z(z) * 1.4f, 0.5f, seed + 77));
+        float k = std::max(0.f, q - 2.5f) * lift * dt * 0.35f * (1 - smooth01((own(s, c) - 1.f) / 0.8f)) * (1 - smooth01((beside(x, z) - 5.f) / 3.5f)) * (0.4f + 1.2f * vnoise(g.X(x) * 1.4f, g.Z(z) * 1.4f, 0.5f, seed + 77));
         D[c] = std::min(1.6f, D[c] + k); D[c + d.sy] = std::min(1.6f, D[c + d.sy] + k * 0.6f);
       }
       // stirring: a noise force where there is gas; the pressure solve keeps only its rolling part
@@ -237,6 +285,7 @@ int main(int argc, char **argv) {
       const float corr = 1 - (1 - p("soft")) * smooth01((s - 0.9f) / 1.6f);
       for (Field *f : all) g.advect(*f, 0, f == &T || f == &G ? 1.f : corr);
     }
+    if (group) g.advect(born, 0, 0.f);
     // the three velocity parts move together: keep the old ones until all are done (advect swaps in place, the path is fixed)
     g.advect(g.u, 1); g.advect(g.v, 2); g.advect(g.w, 3);
     t += dt; steps++;
@@ -249,7 +298,7 @@ int main(int argc, char **argv) {
     const float s = at[shot] - IGN;
     g.walls();
     // while the fire burns inside, stirred smoke covers less and lets its light out; when the fire is gone it hangs there heavy and black
-    const float sg = p("sigma") + (p("sigmaLate") - p("sigma")) * smooth01((s - 1.f) / 2.2f), hv = smooth01((s - p("heavyFrom")) / p("heavyOver")), ms = p("mistSigma"), ds = p("dustSigma");
+    const float ms = p("mistSigma"), ds = p("dustSigma");
     // at the end the smoke blurs, as much as it will be blurred on the coarser grid of the late front that takes it over: seen at once, it would jump
     const float blur = smooth01((s - p("blurFrom")) / p("blurOver")); Field soft;
     if (blur > 0) {
@@ -257,20 +306,23 @@ int main(int argc, char **argv) {
       for (int i = 0; i < 6; i++) for (int o : {1, d.sz, d.sy}) { g.each([&](int, int, int, size_t c) { next[c] = soft[c] + 0.25f * blur * (soft[c - o] - 2 * soft[c] + soft[c + o]); }); soft.swap(next); }
     }
     const Field &so_ = blur > 0 ? soft : S;
-    g.each([&](int x, int y, int z, size_t c) { float k = rim(g, x, y, z, seed), so = k * heavySoot(so_[c] + hv * middle(g, x, y, z), sg, hv), a = k * ms * F[c], b = k * ds * D[c]; hot[c] = so + k * 0.6f * G[c] * T[c]; pale[c] = a + b; ext[c] = so + a + b + k * 0.2f * G[c]; });
+    g.each([&](int x, int y, int z, size_t c) { const float s1 = own(s, c), hv = smooth01((s1 - p("heavyFrom")) / p("heavyOver")), sg = p("sigma") + (p("sigmaLate") - p("sigma")) * smooth01((s1 - 1.f) / 2.2f);
+      float k = rim(g, x, y, z, seed), so = k * heavySoot(so_[c] + (group ? 0.f : hv * middle(g, x, y, z)), sg, hv), a = k * ms * F[c], b = k * ds * D[c]; hot[c] = so + k * 0.6f * G[c] * T[c]; pale[c] = a + b; ext[c] = so + a + b + k * 0.2f * G[c]; });
     const bool fire = s > 0;
-    L.prepare(ext, fire ? &T : nullptr, &hot, p("fire"), p("albedo"));
+    Field shine(group ? d.n : 0); if (group) g.each([&](int, int, int, size_t c) { shine[c] = T[c] * (1 - p("dies") * smooth01((own(s, c) - 0.9f) / 1.7f)); });
+    const Field &heat = group ? shine : T;
+    L.prepare(ext, fire ? &heat : nullptr, &hot, p("fire"), p("albedo"));
     // the window: just big enough for what there is, so small moments get all the pixels
     float x0 = 1e9f, x1 = -1e9f, v0 = 1e9f, v1 = -1e9f;
     for (int y = 1; y <= d.ny; y += 2) for (int z = 1; z <= d.nz; z += 2) for (int x = 1; x <= d.nx; x += 2) if (ext[d.id(x, y, z)] > 0.06f) { float V = g.Z(z) * SIN_T - g.Y(y) * COS_T; x0 = std::min(x0, g.X(x)); x1 = std::max(x1, g.X(x)); v0 = std::min(v0, V); v1 = std::max(v1, V); }
     if (x1 < x0) { x0 = v0 = -1; x1 = v1 = 1; }
     float size = std::max(std::max(x1 - x0, v1 - v0) + 0.8f, 3.f), cx = (x0 + x1) / 2, cv = (v0 + v1) / 2;
     const int N = (int)p("pic"); Shot pic(N, N);
-    L.shoot(pic, cx, cv, size, size, ext, fire ? &T : nullptr, &pale, p("albedo"));
+    L.shoot(pic, cx, cv, size, size, ext, fire ? &heat : nullptr, &pale, p("albedo"));
     char name[64]; snprintf(name, sizeof name, "/f%03zu.raw", shot); FILE *f = fopen((out + name).c_str(), "wb");
     for (auto &q : pic.c) fwrite(q.data(), 4, q.size(), f);
     fclose(f);
-    Glow G1 = fire ? glowSum(L, T) : Glow{};
+    Glow G1 = fire ? glowSum(L, heat) : Glow{};
     auto B = balls(g, ext, 10);
     fprintf(meta, "{\"i\":%zu,\"t\":%.4f,\"n\":%d,\"cx\":%.4f,\"cv\":%.4f,\"size\":%.4f,\"power\":[%.3f,%.3f,%.3f,%.3f,%.3f,%.3f],\"at\":[%.3f,%.3f,%.3f],\"heat\":%.4f,\"balls\":[", shot, at[shot], N, cx, cv, size, G1.power[0], G1.power[1], G1.power[2], G1.power[3], G1.power[4], G1.power[5], G1.x, G1.y, G1.z, G1.heat);
     for (size_t i = 0; i < B.size(); i++) fprintf(meta, "%s[%.2f,%.2f,%.2f,%.3f,%.4f]", i ? "," : "", B[i].x, B[i].y, B[i].z, B[i].r, B[i].k);
