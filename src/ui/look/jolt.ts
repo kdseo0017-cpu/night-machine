@@ -1,11 +1,12 @@
 /**
  * How the camera is knocked: one heavy push, back past the middle once, at rest after about a second, with a short
- * tremble on top. It hangs on one spring. A new blow only makes up what the spring still lacks of that blow's own
- * push, so that ten blasts at once push no further than the strongest of them.
+ * tremble on top. It hangs on one spring. Of several blows at once the strongest counts whole and the others for a
+ * quarter (limits.ts), and in all it never goes further than `JOLT.most`.
  *
  * It is slow on purpose. The base is bright and full of edges: a shake of more than three swings a second counts as
  * flashing (tools/flash-check.mjs).
  */
+import { shaken } from './limits';
 
 /** Tiles; seconds; radians a second. [Claude, for testing] */
 export const JOLT = {
@@ -37,8 +38,11 @@ export class Jolt {
   /** The strength and age of the last blow, for its tremble. */
   private last = 0;
   private age = 10;
-  /** How hard the ground goes on shaking, as long as somebody says so: 1 = heavy. Unlike a blow it comes back to nothing at once. */
-  quake = 0;
+  private readonly quakes: number[] = [];
+  /** How hard the ground goes on shaking for `who`, as long as they say so: 1 = heavy. Unlike a blow it comes back to nothing at once. */
+  tremor(who: number, k: number): void {
+    this.quakes[who] = k;
+  }
   private felt = 0;
   private clock = 0;
 
@@ -50,7 +54,7 @@ export class Jolt {
     const uy = long > 0.01 ? dy / long : 1;
     // How far the spring would still go by itself.
     const has = Math.hypot(this.x, this.y) + Math.hypot(this.vx, this.vy) / KICK;
-    const more = Math.max(0, far - has) * KICK;
+    const more = (shaken([has, far]) - has) * KICK;
     this.vx += ux * more;
     this.vy += uy * more;
     if (more > 0) {
@@ -63,7 +67,7 @@ export class Jolt {
     if (dt <= 0) return;
     this.age += dt;
     this.clock += dt;
-    this.felt += (this.quake - this.felt) * (1 - Math.exp(-dt * JOLT.follow));
+    this.felt += (shaken(Object.values(this.quakes)) - this.felt) * (1 - Math.exp(-dt * JOLT.follow));
     const e = Math.exp(-z * w * dt);
     const c = Math.cos(wd * dt);
     const s = Math.sin(wd * dt) / wd;
@@ -84,6 +88,7 @@ export class Jolt {
   }
 
   rest(): void {
-    this.x = this.y = this.vx = this.vy = this.last = this.quake = this.felt = 0;
+    this.x = this.y = this.vx = this.vy = this.last = this.felt = 0;
+    this.quakes.length = 0;
   }
 }

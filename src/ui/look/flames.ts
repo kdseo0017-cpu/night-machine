@@ -22,6 +22,12 @@ const AGAIN = 0.35;
 /** How fast the bakes are played: a little slower than life they weigh more, and the eyes have less to follow. [Claude, for testing] */
 const PACE = { jet: 0.74, fire: 0.8, spread: 0.12 };
 /**
+ * Seen from near, a jet fills so much of the picture that its flicker is more than three flashes a second. So near (tiles
+ * from top to bottom of the picture) it burns evenly, and from the second number on just as it was baked; `from` = the
+ * moments of the bake in which that sets in, when it has grown. With reduced flashing it always does, and slower. [Claude, for testing]
+ */
+const EVEN = { near: [14, 20], from: [24, 34], pace: 0.5 } as const;
+/**
  * How far from its turret the bake is seen to burn at its own size, in tiles, measured on pictures: it is drawn as much longer or
  * shorter, with its lamps and its fires on the ground, as the picture has to end where the heat ends.
  */
@@ -102,6 +108,7 @@ export class Flames {
   private seeds = 1;
   private now = 0;
   private gone = false;
+  private calm = false;
   bakedMB = 0;
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality) {
@@ -219,6 +226,7 @@ export class Flames {
   }
 
   light(rig: LightRig, calm: boolean): void {
+    this.calm = calm;
     for (const j of this.all) {
       const k = this.shine(j) * (calm ? 0.7 : 1);
       LAMPS.forEach((l, i) => {
@@ -260,12 +268,15 @@ export class Flames {
       jets.begin();
       const { fps, loop, dies, long, x0 } = jets.steady;
       const last = loop[1];
+      const near = this.calm ? 1 : 1 - smoothstep(EVEN.near[0], EVEN.near[1], show.camera.view);
       const moment = (age: number, pace: number): Between => {
         const at = age * fps * pace;
         return at < last ? [Math.floor(at), Math.floor(at) + 1 < last ? Math.floor(at) + 1 : loop[0], at % 1] : looped(loop, at - last);
       };
       for (const j of this.all) {
-        const now = moment(j.shut < 0 ? j.age : j.last + j.shut, PACE.jet * (1 + PACE.spread * (hash2(j.seed, 10, 7) - 0.5)));
+        const age = j.shut < 0 ? j.age : j.last + j.shut;
+        const pace = PACE.jet * (this.calm ? EVEN.pace : 1) * (1 + PACE.spread * (hash2(j.seed, 10, 7) - 0.5));
+        const now = moment(age, pace);
         const e = dies + j.ending * fps;
         // One that was cut short before it had grown has no such end: it only fades.
         const short = j.shut >= 0 && j.last < 0.5;
@@ -276,6 +287,7 @@ export class Flames {
           now, then: [Math.min(Math.floor(e), this.final), Math.min(Math.floor(e) + 1, this.final), e % 1],
           mixed: smoothstep(0, 1, j.ends),
           mirrored: hash2(j.seed, 5, 7) > 0.5, long: j.long, bright: short ? 1 - smoothstep(0, 0.3, j.shut) : 1,
+          even: near * smoothstep(EVEN.from[0], EVEN.from[1], age * fps * pace),
         });
       }
       jets.end();

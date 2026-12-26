@@ -138,3 +138,22 @@ It works for a base of any shape. The shimmer over the whole picture in `gl/post
 **Lamps of the base** (`Guest.dim`, `Guest.sag`): of several weapons that dim them the darkest wish wins.
 
 Numbers to judge by eye, all [Claude, for testing]: `VEIL.thick`, `HOT`, `GREAT.falls`, `GREAT.sides`, `GREAT.thin`, the rim of the hole.
+
+## Five scenes, counted, and the limits for the whole picture
+
+```bash
+node tools/build.mjs together
+node tools/range/five.mjs [--against=<older page>]      # sheets of the five scenes, by night and by day, in a few minutes
+node tools/range/count.mjs [--open] [--calm]            # flashes, brightness, white, the monsters' eyes; --open = without the guard
+node tools/range/cost-together.mjs --scenes=a,b,c,d,e   # script time, draw calls, memory
+node tools/range/clip.mjs --scenes=c,d --against=<page> # clips side by side (ffmpeg)
+```
+`dist/together.html` is one file: it opens by a double click, plays the scenes and measures the speed on that computer.
+
+- **Weapons on trial live only in pictures that are drawn.** Whoever skips pictures (`film(dt, true)`, `bench.dry = true`) sees them wrong;
+  `bench.dry = 'picture'` leaves out only what goes to the window.
+- **Flashes** (`src/ui/look/gl/guard.ts`, numbers in `src/ui/look/limits.ts`): the guard looks at the finished picture, whatever fires. A first
+  flash and a blow pass whole; what flashes again in the same area within a second follows only slowly. A weapon need not do
+  anything for it. It cannot help against edges that jump because the camera shakes.
+- **Shaking** (`jolt.ts`): the strongest whole, a quarter of the rest, never beyond `JOLT.most`. A weapon says `quake(k)` for itself only.
+- **Particles**: the common pools (`gl/crowding.ts`).

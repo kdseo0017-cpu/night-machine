@@ -171,6 +171,7 @@ export class LookPainter implements Painter {
   options(o: PainterOptions): void {
     this.calm = o.calmFlash;
     this.fx.calm = o.calmFlash;
+    this.post.guard.calm = o.calmFlash;
     this.fx.noShake = o.noShake;
     this.world.joinSteps = o.joinSteps;
   }
