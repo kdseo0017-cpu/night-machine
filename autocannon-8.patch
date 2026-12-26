@@ -1,4 +1,4 @@
-From d4850272595cfbe2f1da7071aa0fbd4be21e3c76 Mon Sep 17 00:00:00 2001
+From a2e3bbdcccc7a70e06f72ee9c56e5179663b1ab0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 26 Dec 2026 19:08:34 +0000
 Subject: [PATCH] Autocannon, round 8: one sees the rounds fly again
@@ -6,7 +6,7 @@ Subject: [PATCH] Autocannon, round 8: one sees the rounds fly again
 The steady light of round 7 stays, with the trunk's softer flame at the mouth; the thin tracers are gone. A gun alone shows two
 rounds for every shot, short, thick and bright with a glowing tail, one after another in even spacing with gaps. Under them
 lies the dim steady stream. Guns that stand together share as many rounds among them. In a close view the rounds shrink
-and every other one goes; the flame at the mouth comes back in part there once a gun has stood still on its target. The rounds that are
+and of one gun alone every other one goes; the flame at the mouth comes back in part there once a gun has stood still on its target. The rounds that are
 not shown are seen by what they strike, as before.
 
 Two rounds for every shot of every gun counted 5 and 6 large flashes a second on the raids of day 27
@@ -16,9 +16,9 @@ fewer in all eight cases. Picture only: no rule, no state, no hash. The numbers 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01NHTeVs5ZufWb5hbJBT5HXX
 ---
- src/ui/look/fx/stream.test.ts | 39 +++++++++++++++--
- src/ui/look/fx/stream.ts      | 81 +++++++++++++++++++++++------------
- 2 files changed, 89 insertions(+), 31 deletions(-)
+ src/ui/look/fx/stream.test.ts | 39 ++++++++++++++--
+ src/ui/look/fx/stream.ts      | 83 +++++++++++++++++++++++------------
+ 2 files changed, 91 insertions(+), 31 deletions(-)
 
 diff --git a/src/ui/look/fx/stream.test.ts b/src/ui/look/fx/stream.test.ts
 index 981eff55..2fd45334 100644
@@ -94,7 +94,7 @@ index 981eff55..2fd45334 100644
      const jets: number[] = [];
      for (let i = 0; i < 240; i++) {
 diff --git a/src/ui/look/fx/stream.ts b/src/ui/look/fx/stream.ts
-index 1bf3769e..fa3e6e66 100644
+index 1bf3769e..cba969e1 100644
 --- a/src/ui/look/fx/stream.ts
 +++ b/src/ui/look/fx/stream.ts
 @@ -22,21 +22,27 @@ import type { Burst, Strokes } from '../strokes';
@@ -117,7 +117,7 @@ index 1bf3769e..fa3e6e66 100644
 + * The rounds one sees: short, thick and bright, one after another in even spacing, with gaps: of one gun alone two for every
 + * shot; guns that stand within `near` tiles of one another share as many among them, for what makes a place blink is how
 + * much of it the rounds fill at once. That is also why they are short, and why they shrink in a close view toward `closest` of
-+ * their size, where every other one goes. Under them lies the body of the stream, dim and steady. Lengths and width in tiles;
++ * their size, where of one gun alone every other one goes. Under them lies the body of the stream, dim and steady. Lengths and width in tiles;
 + * `calm` = what is left of their light with flashes reduced. [for testing: measured with tools/flash-check.mjs]
 + */
 +const SHELL = { near: 8, long: 0.34, wide: 0.24, tail: 0.8, closest: 0.5, calm: 0.3, core: [5.2, 3.5, 1.35] as Vec3, ember: [1.5, 0.62, 0.11] as Vec3 };
@@ -142,18 +142,20 @@ index 1bf3769e..fa3e6e66 100644
  /** Hot barrels smoke: from this heat on, how long after the last shot, seconds between two wisps and how long each lives. */
  const HEAT = { from: 0.2, after: 0.2, until: 3.5, every: 0.08, life: 2.4, firing: 0.12 };
  /**
-@@ -133,7 +139,9 @@ interface Round {
+@@ -133,7 +139,11 @@ interface Round {
    /** 0 = the shot itself, that counts; the others are only seen. */
    part: number;
    gun: number;
 -  /** Is it seen as a tracer of its own? */
 +  /** Its number among the rounds one sees of its gun; -1 = it is not seen on its way. */
 +  turn: number;
++  /** Does its gun share them with others? */
++  shares: boolean;
 +  /** Is it seen on its way? */
    shown: boolean;
    /** Every other one of many guns gives no smoke and no haze. */
    smokes: boolean;
-@@ -158,6 +166,10 @@ interface Gun {
+@@ -158,6 +168,10 @@ interface Gun {
    end: { far: number; h: number };
    /** The way its light stands before it: it follows the barrel slowly. */
    way: Spot;
@@ -164,7 +166,7 @@ index 1bf3769e..fa3e6e66 100644
    jet: number;
    holds: number;
  }
-@@ -196,12 +208,15 @@ export class Streams {
+@@ -196,12 +210,15 @@ export class Streams {
      this.cases = [];
    }
  
@@ -181,7 +183,7 @@ index 1bf3769e..fa3e6e66 100644
      const { rise } = this.show?.mounts.get(w.gun) ?? { rise: 0 };
      const parts = rush <= MOST.all ? ROUND.parts : rush <= MOST.rush ? 2 : 1;
      const seed = this.seeds;
-@@ -221,7 +236,9 @@ export class Streams {
+@@ -221,7 +238,9 @@ export class Streams {
      g.to = { x: w.to.x - Math.cos(a) * short, y: w.to.y - Math.sin(a) * short, h: (outside ? GROUND_Y : 0) + 0.35 };
      if (g.jet < 0.02) [g.end, g.holds] = [{ far: Math.hypot(g.to.x - from.x, g.to.y - from.y), h: g.to.h }, 0];
      const smokes = this.guns.size <= CASE.many || g.shots % 2 === 0;
@@ -192,19 +194,19 @@ index 1bf3769e..fa3e6e66 100644
      for (let i = 0; i < parts; i++) {
        const end = i === 0 ? { ...to, target: w.target, off, hit: w.hit, skips: w.glances > 0.5 } : this.other(from, to, a, w, seed + i, under, short);
        const lands = i === 0 ? outside : !this.aboard(end.x, end.y);
-@@ -230,10 +247,9 @@ export class Streams {
+@@ -230,10 +249,9 @@ export class Streams {
        const wide = i > 0 ? (hash2(seed + i, 5, 43) * 2 - 1) * ROUND.apart : 0;
        this.rounds.push({
          x0: from.x - s * wide, y0: from.y + c * wide, h0: WALL_H + plan.up + rise, x1: end.x, y1: end.y, h1: (lands ? GROUND_Y : 0) + (end.hit ? 0.3 + 0.16 * hash2(seed + i, 4, 11) : 0.02),
 -        angle: under ? a : Math.atan2(end.y - from.y, end.x - from.x), bore: w.angle, age: -wait, flight: Math.max(0.03, w.flight), seed: seed + i, target: end.target, off: end.off, hit: end.hit, near: w.near, part: i, gun: w.gun, shown: rush <= MOST.all || (i === 0 && g.shots % Math.ceil(rush) === 0), smokes,
-+        angle: under ? a : Math.atan2(end.y - from.y, end.x - from.x), bore: w.angle, age: i < 2 ? 0 : -between, flight: Math.max(0.03, w.flight), seed: seed + i, target: end.target, off: end.off, hit: end.hit, near: w.near, part: i, gun: w.gun, turn: i % 2 === 0 && (2 * g.shots + i / 2) % together === 0 ? (2 * g.shots + i / 2) / together : -1, shown: rush <= MOST.all || (i === 0 && g.shots % Math.ceil(rush) === 0), smokes,
++        angle: under ? a : Math.atan2(end.y - from.y, end.x - from.x), bore: w.angle, age: i < 2 ? 0 : -between, flight: Math.max(0.03, w.flight), seed: seed + i, target: end.target, off: end.off, hit: end.hit, near: w.near, part: i, gun: w.gun, turn: i % 2 === 0 && (2 * g.shots + i / 2) % together === 0 ? (2 * g.shots + i / 2) / together : -1, shares: together > 1, shown: rush <= MOST.all || (i === 0 && g.shots % Math.ceil(rush) === 0), smokes,
          skips: end.skips, kills: false, there: false, outside: lands, plan,
        });
 -      wait += (ROUND.gap[0] + (ROUND.gap[1] - ROUND.gap[0]) * hash2(seed + i, 12, 11)) / Math.max(1, rush);
      }
      if (this.rounds.length > MOST.rounds) this.rounds.splice(0, this.rounds.length - MOST.rounds);
      // The cases: none in a fast game, where they would be a cloud.
-@@ -320,6 +336,7 @@ export class Streams {
+@@ -320,6 +338,7 @@ export class Streams {
    /** `dt` = seconds of the picture's time; `doomed` = who is dead in the world, but not yet in the picture. */
    update(board: Board, show: Show, dt: number, rush: number, doomed: Doomed[]): void {
      this.show = show;
@@ -212,7 +214,7 @@ index 1bf3769e..fa3e6e66 100644
      this.now += dt;
      for (const r of this.rounds) {
        r.age += dt;
-@@ -377,6 +394,8 @@ export class Streams {
+@@ -377,6 +396,8 @@ export class Streams {
        const off = Math.acos(Math.max(-1, Math.min(1, (dx * Math.cos(v.angle) + dy * Math.sin(v.angle)) / (Math.hypot(dx, dy) || 1))));
        const holds = 1 / (1 + (off / BODY.swings) ** 2);
        g.holds += (holds - g.holds) * (1 - Math.exp(-dt / (holds < g.holds ? 0.03 : BODY.back)));
@@ -221,7 +223,7 @@ index 1bf3769e..fa3e6e66 100644
        g.end.far += (Math.hypot(g.to.x - p.x, g.to.y - p.y) - g.end.far) * on;
        g.end.h += (g.to.h - g.end.h) * on;
        const slow = 1 - Math.exp(-dt / GLOW.turns);
-@@ -409,10 +428,10 @@ export class Streams {
+@@ -409,10 +430,10 @@ export class Streams {
    }
  
    /** The guns that glow now, and where. */
@@ -235,7 +237,7 @@ index 1bf3769e..fa3e6e66 100644
      });
    }
  
-@@ -447,13 +466,14 @@ export class Streams {
+@@ -447,13 +468,14 @@ export class Streams {
      // The closer the view, the more of the screen each spark and each tracer lights up: then the body of the stream carries the fire.
      const far = smoothstep(CLOSE[0], CLOSE[1], show.camera.view);
      // The fire at the mouth: less of it while the barrel swings, and in a close view.
@@ -253,7 +255,7 @@ index 1bf3769e..fa3e6e66 100644
        this.flies(s, r, calm, far);
        if (r.there) this.arrives(s, r, r.age - r.flight, r.outside ? ground : 0, sun, lit);
      }
-@@ -463,7 +483,7 @@ export class Streams {
+@@ -463,7 +485,7 @@ export class Streams {
        if (v && g.jet > 0.01) this.body(s, g, v, (calm ? BODY.calm : 1) * (BODY.closest + (1 - BODY.closest) * far));
      }
      for (const g of this.lit(show)) {
@@ -262,7 +264,7 @@ index 1bf3769e..fa3e6e66 100644
        const p = reached(g.v, g.plan.mouth + 0.12, 0);
        const { size, core } = GLOW.halo;
        const dim = 1 - NEAR.dim * g.dims;
-@@ -564,21 +584,26 @@ export class Streams {
+@@ -564,21 +586,26 @@ export class Streams {
      for (let i = 0; i < BODY.strands; i++) line(this.now * BODY.turns + (i * TAU) / BODY.strands + v.at.x, BODY.apart * (1 - g.dims), BODY.strand * (1 + BODY.thick * g.dims), BODY.bright);
    }
  
@@ -280,8 +282,8 @@ index 1bf3769e..fa3e6e66 100644
 -    const m = (0.75 + 0.45 * h(1)) * (calm ? 0.3 : 1) * (1 - NEAR.dull * r.near) * (r.part === 0 ? ROUND.closest + (1 - ROUND.closest) * far : ROUND.others * far);
 -    if (m < 0.02 || now - head > way) return;
 -    const [a, b] = [Math.max(0, now - head) / way, Math.min(way, now) / way];
-+    // In a close view every other one goes.
-+    const share = r.turn % 2 === 0 ? 1 : smoothstep(0.3, 0.8, far);
++    // Of one gun alone every other one goes in a close view; those that share show fewer already.
++    const share = r.turn % 2 === 0 || r.shares ? 1 : smoothstep(0.3, 0.8, far);
 +    if (r.turn < 0 || share < 0.02) return;
 +    const size = SHELL.closest + (1 - SHELL.closest) * far;
 +    const k = (0.9 + 0.2 * h(1)) * (calm ? SHELL.calm : 1) * (1 - NEAR.dull * r.near) * share;
