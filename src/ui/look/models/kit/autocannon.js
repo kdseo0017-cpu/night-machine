@@ -7,7 +7,7 @@
 // searchlight, one status light. Brass is seen only where the rounds run. The barrels glow dully after long fire, nothing else.
 // In the inner corner of its block of wall, beside the neck, stands the hopper by which an otter loads it.
 //   state: { x, y: the wall top, z, out: outward, aim, wake: 0 asleep .. 1 ready, beam: where its searchlight looks, lit: 0..1 the lamp, spin: turns of the
-//            barrels, kick: 0..1 how far the gun is pushed back, fed: rounds fed so far, heat: 0..1, dark: 0 by day .. 1 by night }
+//            barrels, kick: 0..1 how far the gun is pushed back, back, aside, nod: how the house moves on its ring, fed: rounds fed so far, heat: 0..1, dark: 0 by day .. 1 by night }
 import { clamp01, glowPaint, Mesher, own, Rig, RigSet, slots, smooth, statusLight, TAU, tone } from './kit.js';
 
 /** Matt: rough steel that throws back no light of the sky. */
@@ -24,8 +24,8 @@ function colours() {
   };
 }
 
-/** Steel after long fire: a dull red, dark while it is cold; the same as on the basic turret (turret.js). */
-const hot = (k) => ({ c: [k, 0.14 * k, 0.02 * k], r: 0.5, m: 0, g: 3, t: 0 });
+/** Steel after long fire: orange, and yellow where it is hottest, never the red of the eyes; dark while it is cold. */
+const hot = (k, yellow = 0.4) => ({ c: [k, yellow * k, 0.16 * yellow * k], r: 0.5, m: 0, g: 3, t: 0 });
 
 // ---- shapes
 
@@ -197,20 +197,35 @@ export function build({ cap = 8 } = {}) {
       for (const [f, paint, up] of [[1.28, C.rim, 0], [1, C.hole, 0.002]]) for (const c of [[p(-h * f, -k * f), p(-h * f, k * f), p(h * f, k * f), p(h * f, -k * f)], [p(-h * f, k * f), p(-k * f, h * f), p(k * f, h * f), p(h * f, k * f)], [p(-h * f, -k * f), p(-k * f, -h * f), p(k * f, -h * f), p(h * f, -k * f)]]) flat(m, c.map((v) => [v[0], v[1] + o[1] * up, v[2] + o[2] * up]), [x, Y, 0], paint);
     }
   }, 'slide');
+  // The heat creeps back from the clamp over the front half of the barrels: a skin on each that grows out from there.
+  m.part('hot', from(0.26), Y, 0, () => {
+    const steps = 6, back = 0.84;
+    for (let i = 0; i < N; i++) {
+      const a = ((i + 0.5) / N) * TAU, y = Y + Math.cos(a) * RING, z = Math.sin(a) * RING;
+      for (let k = 0; k < steps; k++) {
+        const x0 = back - ((back - 0.26) * k) / steps, x1 = back - ((back - 0.26) * (k + 1)) / steps, f = (k + 0.6) / steps;
+        pipe(m, from(x0), from(x1), y, z, 0.0605 * B, hot(0.05 + 0.33 * f ** 1.1, 0.27 + 0.17 * f), { seg: 10 });
+      }
+    }
+  }, 'spin');
   m.part('lamp', ...LAMP, () => m.at(...LAMP, 0, () => lamp(m, C, 0.95)), 'head');
   return new RigSet('autocannon', { whole: new Rig('autocannon', m, { cap, glows: 3, tints: 3 }) });
 }
 
 export function pose(o, s, t) {
   const r = o.put('whole', { x: s.x, y: s.y + LIFT, z: s.z, yaw: 0, scale: SIZE }), w = clamp01(s.wake), asleep = 1 - smooth(w);
-  r.turn('head', 0, -s.aim).turn('hopper', 0, -s.out);
+  // Its fire pushes the house back on its ring, and it trembles.
+  const back = (s.back ?? 0) * L, off = (s.aside ?? 0) * L, c = Math.cos(s.aim), n = Math.sin(s.aim);
+  r.turn('head', 0, -s.aim, 0.35 * (s.nod ?? 0)).move('head', -c * back - n * off, 0, -n * back + c * off).turn('hopper', 0, -s.out);
   // Asleep it lets its barrels hang a little, and the bundle is drawn in.
   r.turn('gun', 0, 0, 0.012 * s.kick - 0.07 * asleep);
   r.move('slide', -0.05 * s.kick - 0.16 * asleep);
   r.turn('spin', s.spin * TAU);
   r.move('feed', PITCH * (s.fed % 1));
+  const hot = clamp01((s.heat - 0.16) / 0.6);
+  r.size('hot', 0.001 + 0.999 * smooth(hot), hot > 0 ? 1 : 0, hot > 0 ? 1 : 0);
   r.turn('lamp', 0, s.beam === undefined ? 0 : s.aim - s.beam, 0);
   statusLight(r, { wake: w, lit: s.lit, mode: 'on' }, t);
   const worn = 1 + 0.7 * (s.dark ?? 0);
-  return r.tint(2, worn, worn, worn).glow(2, 0.03 + 0.97 * s.lit).glow(3, 3.4 * smooth((s.heat - 0.3) / 0.65)).done();
+  return r.tint(2, worn, worn, worn).glow(2, 0.03 + 0.97 * s.lit).glow(3, 7.5 * hot ** 1.4).done();
 }
