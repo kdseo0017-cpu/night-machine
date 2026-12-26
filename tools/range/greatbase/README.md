@@ -70,8 +70,11 @@ They are unpacked by drawing them once: with `bench.dry` on before `range.ready(
 up to 5-1 lack it for this reason.
 
     node tools/range/greatbase/film.mjs <out.mp4> --to=10 --label="..."                      # the whole ship, 30 pictures a second, no sound
-    node tools/range/greatbase/film.mjs <out.mp4> --mid=31,2 --view=17 --from=4 --to=10      # the bow
+    node tools/range/greatbase/film.mjs <out.mp4> --mid=28,0 --view=26 --from=4 --to=10     # the bow
     ... --small=1                                                                          # first: a quarter as wide, and the count of great flashes
+
+From nearer than about 26 tiles the great flashes come to more than the 3 a second that are allowed (17 tiles: 5 to 6), the guard
+notwithstanding; so count every new cut, and once more at full size.
 
 A wall that falls while the picture runs leaves its place and its dust black: the stronger lights of the fight take all places
 for light. In `breach` the wall is therefore down from the start.
