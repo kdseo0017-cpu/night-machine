@@ -46,7 +46,7 @@ const GAS = { life: 0.7, size: 0.24, alpha: 0.13 };
  * The light on wall and ground: one glow for guns that stand together. It comes up with the first shots, only wavers softly
  * with the later ones, and sinks slowly, so that a change of target does not show in it.
  */
-const GLOW = { near: 4.2, up: 0.3, down: 0.75, reach: 6, k: 6.5, more: 0.3, waver: 0.06, ahead: -0.4, over: 0.6, color: new THREE.Color('#ffd9a0') };
+const GLOW = { near: 4.2, up: 0.3, down: 0.75, reach: 6, k: 5.5, more: 0.3, waver: 0.06, ahead: -0.4, over: 1.3, color: new THREE.Color('#ffd9a0') };
 /** How hot the barrels get with each shot and how fast they cool: seen by the smoke, and by a dull glow after long fire. Wisps: seconds between two and how long each lives. */
 const HEAT = { shot: 0.026, cools: 6, from: 0.2, after: 0.2, until: 1.5, every: 0.09, life: 2.2, firing: 0.2 };
 /**

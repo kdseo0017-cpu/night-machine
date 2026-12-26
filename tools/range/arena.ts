@@ -34,6 +34,8 @@ export interface Plan {
   flames: readonly Spot[];
   /** Flame turrets that only stand there, to compare. */
   idle?: readonly Spot[];
+  /** The mortars hold their fire as well. */
+  still?: boolean;
   /** Every so many-th monster has a shell; 0 = none. */
   shells: number;
   /** Firing steps with an otter each; the first `waves` of them hold a launcher instead of a rifle. */
@@ -227,7 +229,7 @@ export class Arena {
     const { deck } = b;
     const { d } = session.board();
     if (!this.launching) Object.assign(d, { rock: d.land.map((kind) => (kind > 0 ? 1 : 0)) });
-    for (const [x, y] of [...this.plan.lamps, ...(this.plan.idle ?? [])]) {
+    for (const [x, y] of [...this.plan.lamps, ...(this.plan.idle ?? []), ...(this.plan.still ? this.plan.mortars : [])]) {
       const aim = b.aiming[String((deck.y + y) * d.width + deck.x + x)];
       if (aim) aim.reload = 1000;
     }
