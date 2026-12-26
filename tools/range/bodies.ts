@@ -1,6 +1,6 @@
 /**
  * The bodies of the great guns side by side, at rest, in the game's own light: to compare them, never to play. The thermite gun
- * stands there twice, as it is and as it was. `node tools/range/bodies.mjs`
+ * stands there three times: as it is, its first launcher, and the mortar it was. `node tools/range/bodies.mjs`
  */
 import type { Guest } from '../../src/ui/look/fx';
 import * as autocannon from '../../src/ui/look/models/kit/autocannon.js';
@@ -13,6 +13,7 @@ import { Show } from '../../src/ui/show';
 import { NO_SIGNS } from '../../src/ui/signs';
 import { Arena } from './arena';
 import * as before from './old-thermite';
+import * as first from './thermite-1';
 import { buildGun, poseGun } from './rail/guns';
 
 type At = { x: number; y: number; z: number; yaw: number };
@@ -21,8 +22,8 @@ let state: { load: number; since: number } = { load: 0.82, since: -1 };
 let turned = 0;
 let hour = 12;
 const N = -Math.PI / 2;
-const GUNS = ['autocannon', 'thermite', 'before', 'rockets', 'rail'] as const;
-const PLACES: Record<(typeof GUNS)[number], readonly [number, number]> = { autocannon: [2, 1], thermite: [5, 1], before: [8, 1], rockets: [11, 1], rail: [15, 1] };
+const GUNS = ['autocannon', 'thermite', 'first', 'before', 'rockets', 'rail'] as const;
+const PLACES: Record<(typeof GUNS)[number], readonly [number, number]> = { autocannon: [2, 1], thermite: [5, 1], first: [8, 1], before: [11, 1], rockets: [13, 1], rail: [16, 1] };
 
 const view = document.getElementById('view') as HTMLElement;
 const show = new Show(() => {}, () => {});
@@ -42,7 +43,7 @@ const { deck } = arena.session.board().b;
 let made: Record<string, number> = {};
 paint.invite((stage): Guest => {
   const edge = (rig: Parameters<typeof litRig>[0]) => litRig(rig, { edge: true });
-  const sets = { autocannon: buildModel(() => autocannon.build({ cap: 1 }), edge), rockets: buildModel(() => rockets.build({ cap: 1 }), edge), before: buildModel(() => before.build({ cap: 1 }), edge), thermite: buildModel(() => thermite.build({ cap: 1 }), (rig) => litRig(rig, {})) };
+  const sets = { autocannon: buildModel(() => autocannon.build({ cap: 1 }), edge), rockets: buildModel(() => rockets.build({ cap: 1 }), edge), before: buildModel(() => before.build({ cap: 1 }), edge), thermite: buildModel(() => thermite.build({ cap: 1 }), (rig) => litRig(rig, {})), first: buildModel(() => first.build({ cap: 1 }), (rig) => litRig(rig, {})) };
   const rail = buildModel(() => buildGun());
   for (const [name, set] of Object.entries(sets)) {
     set.name = name;
@@ -50,7 +51,7 @@ paint.invite((stage): Guest => {
   }
   stage.scene.add(rail);
   const gun = (set: { rigs?: Record<string, { tri: number }> }): number => Object.values(set.rigs ?? {})[0]?.tri ?? 0;
-  made = { thermite: gun(sets.thermite as never), before: gun(sets.before as never), autocannon: gun(sets.autocannon as never), rockets: gun(sets.rockets as never), rail: (rail as unknown as { tri: number }).tri };
+  made = { thermite: gun(sets.thermite as never), first: gun(sets.first as never), before: gun(sets.before as never), autocannon: gun(sets.autocannon as never), rockets: gun(sets.rockets as never), rail: (rail as unknown as { tri: number }).tri };
   return {
     update: () => {}, light: () => {}, over: () => false, dispose: () => {}, ready: true,
     draw() {
@@ -60,6 +61,7 @@ paint.invite((stage): Guest => {
       rockets.pose(sets.rockets, { ...at('rockets'), aim: -turned, up: 1, kick: 0 });
       before.pose(sets.before, { ...at('before'), aim: -turned, load: 1, since: -1, next: 0, gone: [] });
       thermite.pose(sets.thermite, { ...at('thermite'), aim: -turned, ...state });
+      first.pose(sets.first, { ...at('first'), aim: -turned, ...state });
       for (const set of Object.values(sets)) set.end();
       poseGun(rail, { ...at('rail'), turn: -turned, charge: 0, since: -1 });
     },

@@ -2,7 +2,7 @@
  * Pictures of the great guns' bodies side by side (bodies.ts), at rest and at one scale.
  *   node tools/build.mjs bodies
  *   node tools/range/bodies.mjs look <out.png> [--hour=12] [--turned=0] [--view=6,5,1] [--size=900x700] [--load=0.82] [--since=-1] [--light]
- *   node tools/range/bodies.mjs sheet <folder> [--label="테르밋포 몸체 1"]   -> <label> · <Korean time>.jpg: day over night, at rest and turned, one larger view
+ *   node tools/range/bodies.mjs sheet <folder> [--label="테르밋포 몸체 2"]   -> <label> · <Korean time>.jpg: day over night, at rest and turned, one larger view
  */
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -35,8 +35,8 @@ if (what === 'look') {
 }
 /** Day over night at one scale, then the thermite gun alone, then the size it has in play. */
 async function sheet(folder) {
-  const now = new Date(Date.now() + 9 * 3600_000).toISOString(), when = `${now.slice(5, 10)} ${now.slice(11, 16)}`, label = `${flag('label', '테르밋포 몸체 1')} · ${when}`;
-  const W = 1640, ROW = 640, BIG = 540, wide = 18.6, NAMES = { autocannon: '기관포', thermite: '테르밋포 (새 몸체)', before: '테르밋포 (지금까지)', rockets: '다연장 로켓', rail: '레일건' };
+  const now = new Date(Date.now() + 9 * 3600_000).toISOString(), when = `${now.slice(5, 10)} ${now.slice(11, 16)}`, label = `${flag('label', '테르밋포 몸체 2')} · ${when}`;
+  const W = 1640, ROW = 640, BIG = 540, wide = 18.6, NAMES = { autocannon: '기관포', thermite: '테르밋포 몸체 2', first: '몸체 1', before: '예전 몸체', rockets: '다연장 로켓', rail: '레일건' };
   const row = await open(W, ROW), big = await open(BIG, BIG), play = await open(838, 870);
   const shot = async (page, o, v, clip) => {
     await page.evaluate(([a, b]) => bodies.draw(a, ...b, 5), [{ load: 0.82, since: -1, ...o }, v]);
@@ -53,7 +53,7 @@ async function sheet(folder) {
   await paper.setContent(`<meta charset="utf-8"><style>body{margin:0;padding:20px;background:#17191c;color:#e6e8ea;font:500 20px NanumGothic,'Noto Sans CJK KR',sans-serif;width:${W}px}h1{font-size:30px;margin:0 0 4px}p{margin:4px 0 12px;color:#aab1b7}
     .n{position:relative;height:34px}.n b{position:absolute;transform:translateX(-50%);white-space:nowrap}.n .thermite{color:#f2dc94}figure{margin:0 0 10px;position:relative}img{display:block}figcaption{position:absolute;left:12px;bottom:10px;text-shadow:0 0 4px #000,0 0 4px #000}h2{font-size:22px;margin:18px 0 8px}.g{display:flex;gap:10px;flex-wrap:wrap}</style>
     <h1>${label}</h1><p>모두 같은 축척, 게임에서처럼 거의 바로 위에서 본 모습입니다. 바닥 한 칸이 게임의 한 칸입니다.</p>${names}${rows.map(([n, src]) => `<figure><img src="${src}"><figcaption>${n}</figcaption></figure>`).join('')}
-    <h2>새 몸체 가까이</h2><div class="g">${bigs.slice(0, 2).map((src) => `<img src="${src}">`).join('')}${`<img src="${bigs[2]}">`}</div>
+    <h2>몸체 2 가까이</h2><div class="g">${bigs.slice(0, 2).map((src) => `<img src="${src}">`).join('')}${`<img src="${bigs[2]}">`}</div>
     <h2>게임에서 보이는 크기 (838 x 870 창)</h2><div class="g">${plays.map((src) => `<img src="${src}" width="${(W - 10) / 2}">`).join('')}</div>`);
   const file = join(resolve(folder), `${label.replace(':', '-')}.jpg`);
   await paper.screenshot({ path: file, fullPage: true, type: 'jpeg', quality: 92 });
