@@ -65,6 +65,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 /* A tall card needs the whole height: the first steps make way for it. */
 #hud:has(#info:not([hidden]) :is(.page, .shares, .start)) #guide { display: none; }
 @media (max-height: 620px) { #hud:has(#stock:not(.folded)) #guide { display: none; } }
+/* In a low window the kinds of food make way for the drawers of the build window. */
+@media (max-height: 660px) { #hud:has(#work:not([hidden])) #foods { display: none; } }
 .good { display: flex; align-items: center; gap: 6px; min-height: 28px; }
 .good b { margin-left: auto; font-variant-numeric: tabular-nums; }
 #stock.folded .good b { margin-left: 0; }
