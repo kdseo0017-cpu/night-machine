@@ -18,6 +18,10 @@ Earlier rounds, kept to compare: `salvo-round*`, `salvo-test-*`, `pot-round2-sti
 these to `tools/range/baked/fire/` before building the page. All others belong to the earlier rounds and to the thermobaric
 gun, and would only make the page larger. How each was made stands at the top of `tools/range/bake-*.cpp`.
 
+## Round 9: the fire itself shoves the smoke (2026-12-26)
+
+`rockets-09-{night,day}-near-{quarter,true}-1226-1433.mp4`: the same three rockets, 0.6 s apart. Left: round 8. Right: new (bake `trio`, computed anew). Nothing moves before a strike; the fire grows inside the older smoke and shoves it; both touch. `rockets-09-night-third-strike-1226-1433.jpg`: the new one, 20 stills 0.06 s apart, from 0.15 s before the third strike on. The range page here is still the one of round 7.
+
 ## Round 8, rough test: blows that disturb each other (2026-12-26)
 
 `rockets-08-night-near-quarter-1226-1235.mp4` (quarter speed) and `rockets-08-night-near-true-1226-1235.mp4` (true speed): three rockets, 0.6 s apart, same places. Left: as now, each strike a picture of its own. Right: all three computed in one gas (bake `trio`). The range page here is still the one of the round before.
