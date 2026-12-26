@@ -18,6 +18,6 @@ Earlier rounds, kept to compare: `salvo-round*`, `salvo-test-*`, `pot-round2-sti
 these to `tools/range/baked/fire/` before building the page. All others belong to the earlier rounds and to the thermobaric
 gun, and would only make the page larger. How each was made stands at the top of `tools/range/bake-*.cpp`.
 
-## Rough test: blows that disturb each other (2026-12-26)
+## Round 8, rough test: blows that disturb each other (2026-12-26)
 
-`trio-quarter.mp4` (quarter speed) and `trio-true.mp4` (true speed): three rockets, 0.6 s apart, same places. Left: as now, each strike a picture of its own. Right: all three computed in one gas (bake `trio`). The range page here is still the one of the round before.
+`rockets-08-night-near-quarter-1226-1235.mp4` (quarter speed) and `rockets-08-night-near-true-1226-1235.mp4` (true speed): three rockets, 0.6 s apart, same places. Left: as now, each strike a picture of its own. Right: all three computed in one gas (bake `trio`). The range page here is still the one of the round before.
