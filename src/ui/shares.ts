@@ -146,8 +146,9 @@ type Mounts = Readonly<Record<string, Building>>;
 function turretShares(config: GameConfig, output: number, mounts: Mounts, stateOf: (key: string) => 'fires' | 'noPower' | 'idle' | ''): Shares {
   const kinds = new Map<string, Kind>();
   const add = adder(kinds);
-  // Kind by kind, as the config lists them.
-  const order = Object.keys(config.battle.weapons);
+  // Kind by kind, those that draw the most first.
+  const { weapons } = config.battle;
+  const order = Object.keys(weapons).sort((p, q) => (weapons[q]?.draw ?? 0) - (weapons[p]?.draw ?? 0));
   const all = Object.entries(mounts).filter(([, m]) => !m.wrecked).sort(([p, a], [q, c]) => order.indexOf(a.def) - order.indexOf(c.def) || Number(p) - Number(q));
   for (const [key, { def }] of all) {
     const { standby, firing } = turretDraw(config, def);

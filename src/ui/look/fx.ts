@@ -239,39 +239,65 @@ export interface Rig {
   airs: World['airs'];
 }
 
-/** What a guest is given to build with. `over` = what is laid over the finished picture (clouds, bent air). */
-export interface Stage {
-  scene: THREE.Scene;
-  over: THREE.Scene;
-  renderer: THREE.WebGLRenderer;
-  quality: Quality;
-  /** Knocks the camera. */
-  shove(blow: Blow, dx: number, dy: number): void;
-  /** The camera goes on trembling as hard as this until something else is said: 1 = heavy. */
-  quake(k: number): void;
-}
-/** Something that happens in the picture and is not of the game (tools/range): lit and painted with all else. The game invites nobody. */
+/**
+ * Somebody who is looked at before they belong to the game: a weapon on trial (tools/range) that brings its own models and
+ * effects, and is lit and painted with all else. The game itself invites nobody. The two families of weapons ask for a few
+ * things in words of their own; both are understood here, so that a weapon's own files come in as they are.
+ */
 export interface Guest {
+  /** `dt` = seconds of the picture's time, 0 while paused. */
   update(dt: number, board: Board, show: Show): void;
   light(rig: LightRig, calm: boolean): void;
-  draw(brush: Strokes, where: { ground: number; sun: number; calm: boolean }): void;
-  /** Whether anything of it is laid over the finished picture now. */
+  /** `sun` = how much of the day's light there is, 0-1. */
+  draw(s: Strokes, at: { ground: number; sun: number; calm: boolean; rig: LightRig }): void;
+  /** Whether its baked pictures are there, so that all its shaders can be built. */
+  readonly ready?: boolean | (() => boolean);
+  /** Whether something of it is laid over the picture now (`Stage.over`). */
   over(): boolean;
   /** Changes the light of the hour: an eye that is dazzled sees the rest darker. */
   adapt?(tier: Tier): void;
-  /** 0-1, how hot the air is. */
-  readonly heat?: number;
+  /** Where the searchlight of the gun at (x, y) looks now instead of at its target, and how strong it is. */
+  sweep?(x: number, y: number): { x: number; y: number; k: number } | null;
+  /** How strongly the air over it wavers, 0-1. (The beam and its kin say it with a number named `heat`.) */
+  hotAir?(): number;
   /** 0-1, how far the lamps of the base sink for it. */
   readonly dim?: number;
   /** The same, and the searchlights of its guns sink as well. */
   readonly sag?: number;
   dispose(): void;
 }
+/** Where a guest works: in the picture, over the finished picture (gl/post.ts), and at the camera. */
+export interface Stage {
+  scene: THREE.Scene;
+  over: THREE.Scene;
+  renderer: THREE.WebGLRenderer;
+  quality: Quality;
+  jolt: Jolt;
+  /** Whether another flash may light a large part of the screen now: all share one budget. */
+  flash(): 'new' | 'same' | 'none';
+  /** Those who burn in a way of the guest's own: the game's flames leave them alone. */
+  spared: Set<number>;
+  /** Knocks the camera. */
+  shove(blow: Blow, dx: number, dy: number): void;
+  /** The camera goes on trembling as hard as this until something else is said: 1 = heavy. */
+  quake(k: number): void;
+  /** For so many seconds all great flashes are this guest's own: the others are held down meanwhile. */
+  hold(seconds: number): void;
+}
+
+function heatOf(g: Guest): number {
+  const { heat } = g as { heat?: unknown };
+  return g.hotAir?.() ?? (typeof heat === 'number' ? heat : 0);
+}
 
 export class LookFx {
   readonly guests: Guest[] = [];
   calm = false;
   noShake = false;
+  /** How strongly the air wavers over fire, 0-1. */
+  get hotAir(): number {
+    return Math.max(this.quality === 'light' ? 0 : this.flames.heat, ...this.guests.map(heatOf));
+  }
   get bakedMB(): number {
     return (this.bake?.bytes ?? 0) / 1048576 + this.flames.bakedMB;
   }
@@ -296,7 +322,11 @@ export class LookFx {
   private seeds = 1;
   private readonly jolt = new Jolt();
   private now = 0;
+  /** Seconds since the last picture. */
+  private passed = 0;
   private bigFlashes: number[] = [];
+  /** Somebody has all great flashes to itself for a while (`Stage.hold`). */
+  private held = { by: 0, until: -1 };
   /** Tiles per second the machine drives, smoothed: across, down, and in all. The air stays behind with the ground. */
   private pace = { x: 0, y: 0, speed: 0 };
   /** How many times its normal speed the game runs at. What would flash far more often then flashes less. */
@@ -306,7 +336,7 @@ export class LookFx {
   constructor(
     scene: THREE.Scene,
     renderer: THREE.WebGLRenderer,
-    quality: Quality,
+    private readonly quality: Quality,
     /** Height of what stands on the map there. */
     private readonly floorAt: (x: number, y: number) => number,
     /** Seconds of the picture's time. */
@@ -389,8 +419,9 @@ export class LookFx {
 
   /** Hands over what is drawn after everything else, to have its shaders built. False = the baked clouds are not there yet. */
   prepare(build: (scene: THREE.Scene) => void): boolean {
-    if (this.clouds_.length > 0) build(this.over);
-    return this.clouds_.length > 0;
+    const there = this.clouds_.length > 0 && this.guests.every((g) => (typeof g.ready === 'function' ? g.ready() : g.ready !== false));
+    if (there) build(this.over);
+    return there;
   }
 
   // ---- what happens
@@ -427,20 +458,20 @@ export class LookFx {
   }
 
   /** Whether another flash may light a large part of the screen now. */
+  /** How full the shared pools are (strokes.ts), for the tools. */
+  get full(): Strokes['full'] {
+    return this.s.full;
+  }
+
   private bigFlash(): 'new' | 'same' | 'none' {
     const now = this.time();
+    if (now < this.held.until) return 'none';
     // What goes off in the same moment is one flash.
     if (this.rush <= 6 && this.bigFlashes.some((at) => now - at < 0.05)) return 'same';
     this.bigFlashes = this.bigFlashes.filter((at) => now - at < 1);
     if (this.bigFlashes.length >= (this.rush > 6 ? 0 : this.rush > 3 ? 1 : BIG_FLASHES)) return 'none';
     this.bigFlashes.push(now);
     return 'new';
-  }
-
-  invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
-    const guest = make({ scene, over: this.over, renderer, quality, shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => (this.jolt.quake = k) });
-    this.guests.push(guest);
-    return guest;
   }
 
   /** Pushes the camera away from where it happened. */
@@ -470,7 +501,9 @@ export class LookFx {
   update(board: Board, show: Show, dt: number): void {
     this.board = board;
     this.now += dt;
+    this.passed = dt;
     this.jolt.update(dt);
+    for (const g of this.guests) g.update(dt, board, show);
     if (dt <= 0) return;
     for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.waves, this.blasts] as const) for (const p of list) p.age += dt;
     this.happenings = this.happenings.filter((p) => p.age < LIFE[p.kind]);
@@ -481,7 +514,6 @@ export class LookFx {
     this.blasts = this.blasts.filter((p) => p.age < 40);
     for (let i = 0; i < this.blasts.length - KEPT; i++) (this.blasts[i] as Blast).worn += dt * 1.5;
     this.flames.update(show, dt);
-    for (const g of this.guests) g.update(dt, board, show);
     // The ground takes along what lies on it.
     const { passed, pace } = { passed: show.passed, pace: this.pace };
     if (passed.gone !== 0) {
@@ -516,7 +548,11 @@ export class LookFx {
       if (p.age < flame.life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, lamp.reach, FLASH.muzzle, lamp.k * p.light * (1 - smoothstep(0.35, 1, p.age / flame.life)) * (calm ? 0.5 : 1));
     }
     this.flames.light(rig, calm);
-    for (const g of this.guests) g.light(rig, calm);
+    this.guests.forEach((g, i) => {
+      rig.owner = i + 1;
+      g.light(rig, calm);
+    });
+    rig.owner = 0;
     for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * MOUTH.ahead, WALL_H + MOUTH.up + 0.1, p.y + Math.sin(p.angle) * MOUTH.ahead, 4, FLASH.muzzle, 11 * p.k * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
       if (p.age > 2) continue;
@@ -544,6 +580,10 @@ export class LookFx {
       // Only its hot tail shines, while it rises. A shell that is over in a blink would throw a flash along its way.
       if (u < SHELL.cold) rig.flash(x, y, z, 3, FLASH.shell, (3 * (1 - u / SHELL.cold)) / this.rush ** 2);
     }
+    if (this.guests.length > 0) {
+      rig.sharing.first = this.time() < this.held.until ? this.held.by : 0;
+      rig.share(this.passed, () => this.bigFlash());
+    }
   }
 
   // ---- the picture of it
@@ -551,7 +591,7 @@ export class LookFx {
   draw(show: Show, tick: number, tier: Tier, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number, machine: Rig, rig: LightRig): void {
     const { s } = this;
     const ground = GROUND_Y - sunk;
-    s.begin();
+    s.begin(this.passed);
     const sun = Math.min(1, tier.sun.r / DAY.sun.r);
     this.breath = [0, 1, 2].map((i) => (SOOT[i] as number) + ((SMOKE[i] as number) - (SOOT[i] as number)) * sun) as [number, number, number];
     for (const p of this.shots) this.drawShot(p, ground);
@@ -578,22 +618,21 @@ export class LookFx {
     for (const p of this.waves) this.drawWave(p, ground, sun);
     for (const p of this.happenings) this.drawHappening(p, ground);
     this.flames.draw(show, s, ground, machine.aboard, this.dying);
-    for (const g of this.guests) g.draw(s, { ground, sun, calm: this.calm });
     this.pilots(show);
     this.swarmDust(show, ground);
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
     this.machineDust(machine, ground);
+    for (const g of this.guests) g.draw(s, { ground, sun, calm: this.calm, rig });
     s.end();
     this.motes.update(view, show.ground, tier.beam * (shared.uConeN.value + shared.uFlashN.value > 0 ? 1 : 0));
 
-    this.anySeen = false;
+    this.anySeen = this.guests.some((g) => g.over());
     this.clouds_.forEach((c) => c.hide());
     this.bends.forEach((c, i) => {
       const p = this.waves[this.waves.length - 1 - i];
       if (p && c.show(p.x, 0.5, p.y, p.angle, waveFront(p.age, p.reach), p.reach, p.half)) this.anySeen = true;
       else c.hide();
     });
-    for (const g of this.guests) if (g.over()) this.anySeen = true;
     if (!this.bake) return;
     // The latest blasts get the clouds; an older one has thinned out by then.
     this.blasts.slice(-CLOUDS).forEach((p, i) => {
@@ -1006,6 +1045,16 @@ export class LookFx {
         if (i % 2 === 0) s.smoke(p.x + ux * bow - uy * j * 1.3, ground + 0.2 + k * 0.5, p.z + uy * bow + ux * j * 1.3, (0.55 + k * 1.9) * 0.7, DUST, 1, 0.3 * thin * Math.min(1, k * 19) * (1 - k), seed + 5, seed + 5, 0.4);
       }
     });
+  }
+
+  invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
+    const guest = make({
+      scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared,
+      shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => (this.jolt.quake = k),
+      hold: (seconds) => (this.held = { by: this.guests.indexOf(guest) + 1, until: this.time() + seconds }),
+    });
+    this.guests.push(guest);
+    return guest;
   }
 
   /** What is laid over the finished picture, or null. */

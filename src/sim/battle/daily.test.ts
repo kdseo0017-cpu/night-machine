@@ -53,7 +53,7 @@ describe('devices', () => {
   it('says why it stands still', () => {
     const t = bench(1, LIGHT);
     const mill = objectOf(t, 'mill');
-    const smelter = putObject(t, 'smelter', 6, 2);
+    const smelter = putObject(t, 'smelter', 5, 6, true);
     t.step();
     expect(statusOf(t, mill.id)).toBe('noOtter');
     expect(statusOf(t, smelter)).toBe('noInput');
@@ -69,7 +69,7 @@ describe('devices', () => {
 
   it('says one thing at a time, what is missing before the limit, the room, the crew and the power', () => {
     const t = bench(1, LIGHT);
-    const smelter = putObject(t, 'smelter', 6, 2);
+    const smelter = putObject(t, 'smelter', 5, 6, true);
     const o = t.b.objects.find((x) => x.id === smelter)!;
     const no = (column: 'crafting' | 'hauling'): void => t.b.otters.forEach((x) => (x.marks[column] = 'never'));
     const steel = t.b.targets.steel!;
@@ -94,7 +94,7 @@ describe('devices', () => {
 
   it('the smelter turns ore into steel by itself once an otter has loaded it', () => {
     const t = bench(1, LIGHT);
-    putObject(t, 'smelter', 6, 2);
+    putObject(t, 'smelter', 5, 6, true);
     t.step({ type: 'debug.goods', item: 'ore', amount: 40 });
     const steel = have(t, 'steel');
     const events = t.until(() => have(t, 'ore') === 0, 9 * HOUR);
@@ -179,7 +179,7 @@ describe('devices', () => {
 
   it('the engine is served first', () => {
     const t = bench(1, { ...LIGHT, growth: giving(B.travel.engineDraw + smelterDef.draw / 4) });
-    putObject(t, 'smelter', 6, 2);
+    putObject(t, 'smelter', 5, 6, true);
     t.step({ type: 'debug.goods', item: 'ore', amount: 20 });
     t.step({ type: 'travel.set', moving: true });
     t.until(() => t.b.travel.phase === 'moving', t.seconds(6));
@@ -484,14 +484,14 @@ describe('building and repair', () => {
     const t = bench(1, NO_RACKS);
     supplies(t);
     give(t, { tile: t.at(6, 6) }, 'ore', B.objects.smelter!.cost.ore!);
-    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 5), turned: false });
+    t.step({ type: 'build.place', def: 'smelter', tile: t.at(1, 6), turned: true, flipped: true });
     const o = t.b.otters[0]!;
     t.until(() => {
       const j = t.b.jobs[0];
-      if (j && j.otter >= 0 && j.otter !== o.id && j.done > 0) Object.assign(o, { job: -1, haul: null, device: -1, post: -1, x: t.b.deck.x + 1, y: t.b.deck.y + 5, toX: t.b.deck.x + 1, toY: t.b.deck.y + 5, cost: 0, progress: 0 });
+      if (j && j.otter >= 0 && j.otter !== o.id && j.done > 0) Object.assign(o, { job: -1, haul: null, device: -1, post: -1, x: t.b.deck.x + 1, y: t.b.deck.y + 6, toX: t.b.deck.x + 1, toY: t.b.deck.y + 6, cost: 0, progress: 0 });
       return !j;
     }, t.seconds(60));
-    expect([o.x - t.b.deck.x, o.y - t.b.deck.y]).not.toEqual([1, 5]);
+    expect([o.x - t.b.deck.x, o.y - t.b.deck.y]).not.toEqual([1, 6]);
   });
 });
 

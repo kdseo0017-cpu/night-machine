@@ -98,18 +98,18 @@ export function build({ cap = 1 } = {}) {
   const cut = 1.0;
   m.prism([[-1.46, -cut], [-cut, -1.46], [cut, -1.46], [1.46, -cut], [1.46, cut], [cut, 1.46], [-cut, 1.46], [-1.46, cut]], 0, 0.1, C.dark, { bevel: 0.03 });
   for (const s of [-1, 1]) {
-    // The bunker: one worn, bright plate that falls towards the fire, and a low wall to tip the baskets over.
+    // The bunker: a dark hollow whose floor falls towards the fire, and a low wall to tip the baskets over.
     // The plate is shaded as if it lay flat, so that a lamp on one side does not make the two look different.
-    sheet(m, 1, 1, (u, v) => { const x = lerp(-0.98, 0.98, u); return [x, plateAt(x), s * (v ? 0.9 : 1.41), 0, 1, 0]; }, tone(C.light, 0.9));
+    sheet(m, 1, 1, (u, v) => { const x = lerp(-0.98, 0.98, u); return [x, plateAt(x), s * (v ? 0.9 : 1.41), 0, 1, 0]; }, C.hollow);
     m.box(0, 0.28, s * 1.425, 1.96, 0.48, 0.07, C.metal, { top: C.light, bevel: 0.02 });
   }
 
   // ---- the shale: dark and oily
-  const shale = { ...tone(C.shale, 0.5), r: 0.65 };
+  const shale = { ...tone(C.shale, 0.6), r: 0.65 };
   for (let i = 0; i < STEPS; i++) {
     const s = i % 2 ? 1 : -1, x = lerp(NEAR, FAR, Math.floor(i / 2) / (STEPS / 2 - 1)), y = plateAt(x);
     m.part(`shale${i}`, 0, 0, 0, () => {
-      m.box(x, y + 0.04, s * 1.12, 0.25, 0.14, 0.46, tone(shale, 0.5), { bevel: 0.04 });
+      m.box(x, y + 0.04, s * 1.12, 0.25, 0.14, 0.46, tone(shale, 0.42), { bevel: 0.04 });
       const lumps = i % 4 < 2 ? [[-0.04, 1.0, 0.14], [0.03, 1.23, 0.155]] : [[0.02, 1.24, 0.13], [-0.03, 1.03, 0.16]];
       // Beside the boiler the heap reaches in under its flange.
       if (x < 0.05) lumps.push([0.02, Math.abs(x - BOILER) < 0.3 ? 0.9 : 0.8, 0.13]);

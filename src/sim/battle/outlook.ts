@@ -68,7 +68,7 @@ function before(g: Board, wall: TileIndex): Monster[] {
 export function firingBefore(g: Board, state: GameState, mount: Mounts, wall: TileIndex): Outlook {
   const map = { ...g.map, mount };
   // What the turrets have done and whom they were sent to stays with those of now.
-  const { fires: _fires, byHand: _byHand, ...rest } = g.b;
+  const { fires: _fires, byHand: _byHand, byPlace: _byPlace, ...rest } = g.b;
   const b = { ...rest, monsters: before(g, wall), aiming: {}, shells: [], leverDown: true, travel: { ...g.b.travel, phase: 'anchored' as const } };
   const then: GameState = { ...state, map, battle: b };
   // In the first tick with a target every turret still aims: nothing is fired and no chance is asked for.

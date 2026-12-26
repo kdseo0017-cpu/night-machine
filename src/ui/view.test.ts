@@ -1,7 +1,7 @@
 /** Where the view stays while the machine drives. */
 import { describe, expect, it } from 'vitest';
+import { outOfSight } from './camera';
 import { Controls } from './controls';
-import { outOfSight } from './overlay';
 import { Session } from './session';
 import { Show } from './show';
 
@@ -87,6 +87,24 @@ describe('the view while the machine drives', () => {
     const home = seen().machine;
     for (let i = 0; i < 60; i++) frame();
     expect(seen().machine).toEqual(home);
+  });
+
+  it('goes back to the machine when the dark begins and it is off the screen, and only then', () => {
+    for (const away of [40, 3]) {
+      const { s, show, camera, until, travel } = setup(40, 4);
+      until(() => travel().phase === 'moving');
+      camera.x += away;
+      expect(outOfSight(camera, s.board().d)).toBe(away === 40);
+      const { x, y, view } = camera;
+      s.world.state.battle!.startTick += s.sky.toDark;
+      const events = s.frame(TICK);
+      expect(events.some((e) => e.type === 'era.dark')).toBe(true);
+      show.handle(events, s);
+      show.update(s, TICK);
+      expect(outOfSight(camera, s.board().d)).toBe(false);
+      // A view that has the machine in it is the player's own, and stays.
+      if (away === 3) expect([camera.x, camera.y, camera.view]).toEqual([x, y, view]);
+    }
   });
 
   it('stops at the edge of the map; what the view really moved is what a stroke under way is told', () => {

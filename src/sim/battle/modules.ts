@@ -7,6 +7,7 @@ import { placeBuilding, setBuildable } from '../map/edit';
 import { inBounds } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import { edited, type Battle, type Board } from './battle';
+import { reachesGuards } from './bunker';
 import { FOUR, enclosedBy, footprint, isOuterTile, objectDef } from './derive';
 import { fuelTicks, readFuel } from './devices';
 import type { Joined } from './types';
@@ -14,7 +15,7 @@ import { lift, putDown } from './goods';
 import { hangAgain, hungOn } from './rig';
 import { leaveWork, lookAgain, orderModule } from './jobs';
 import { leaveEnclosed, unmarkUnder } from './outside';
-import { flood, moduleTiles, moduleWalls, otterFloor, replacedBy, rockNear } from './placement';
+import { flood, moduleTiles, moduleWalls, otterFloor, replacedBy, inWay } from './placement';
 import { capReason, moduleCap } from './tier';
 
 /** Why no module can be joined with its top-left tile here, or null. */
@@ -31,7 +32,8 @@ export function moduleProblem(g: Board, tile: TileIndex): string | null {
   const tiles = moduleTiles(g, tile);
   if (!tiles.some((t) => FOUR.some(([dx, dy]) => d.deck[t + dy * d.width + dx] === 1))) return 'noJoint';
   if (tiles.some((t) => d.deck[t] === 1)) return 'overlap';
-  return rockNear(g, tile) ? 'rock' : null;
+  if (reachesGuards(g, tile)) return 'guards';
+  return inWay(g, tile);
 }
 
 export function placeModule(g: Battle, tile: TileIndex): CommandResult {

@@ -19,12 +19,15 @@ import { Ribbons } from '../../../src/ui/look/fx/ribbon';
 import type { Strokes } from '../../../src/ui/look/strokes';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Rig } from '../../../src/ui/look/models';
+import { style } from '../../../src/ui/look/gl/lit';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
 import { buildModel } from '../../../src/ui/look/stamp';
 import type { Tier } from '../../../src/ui/look/tiers';
 import { buildTower, type Design } from '../light/towers';
 import { Great, OTHERS, PLANS, SIZES, TOWER, type Plan } from '../light/great';
 import * as guns from '../light/guns';
+
+style.lines = true; // the weapons on trial shine as lines, too (gl/lit.ts)
 
 /** Where a gun stands: its middle on the map, in tiles from the corner of the base, and which way is out. */
 export interface Place {

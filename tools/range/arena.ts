@@ -3,6 +3,7 @@
  * own numbers for every gun; only what would end the show is changed: the walls hold, no other raid comes, the
  * generator gives what is asked of it. The shockwave launcher has no rules yet, so its push is made here.
  */
+import { style } from '../../src/ui/look/gl/lit';
 import { battleConfig, type GameConfig, type StartId } from '../../src/config';
 import type { ShockWave } from '../../src/ui/show';
 import { SIMS, Session } from '../../src/ui/session';
@@ -12,6 +13,8 @@ import { makeMonster } from '../../src/sim/battle/monsters';
 import type { Monster } from '../../src/sim/battle/types';
 import type { GameEvent } from '../../src/sim/types';
 import type { Sim } from '../../src/core/types';
+
+style.lines = true; // the weapons on trial shine as lines, too (gl/lit.ts)
 
 export type Weapon = 'turret' | 'mortar' | 'rifle' | 'wave' | 'flame' | 'all';
 export interface Order {
@@ -23,7 +26,7 @@ type Spot = readonly [number, number];
 export interface Plan {
   turrets: readonly Spot[];
   /** Objects of the room that stand in the way of what is looked at. */
-  without?: (thing: { x: number; y: number }) => boolean;
+  without?: (thing: { def: string; x: number; y: number }) => boolean;
   /** Tiles inside the wall that are wall as well: a heavy gun stands on a block of it. */
   blocks?: readonly Spot[];
   /** Turrets that only shine: in a real raid no weapon stands in the dark by itself. */
@@ -41,6 +44,19 @@ export interface Plan {
   first?: Spot;
   later?: Spot;
   wide?: number;
+  /** The crowd comes in heaps, not in an even stream: middle of each in tiles of the base, how wide, and its share. Later ones come from further out toward the same heap. */
+  heaps?: readonly { x: number; y: number; r: number; share: number }[];
+  /** Tiles of wall inside the base, for a gun that stands behind the outer wall. */
+  walls?: readonly Spot[];
+  /** Another room than the usual one, and where its otters stand. */
+  room?: readonly { def: string; x: number; y: number; turned: boolean }[];
+  otters?: readonly Spot[];
+  /** No weapon of the game fires: one wants to see the one on trial. */
+  quiet?: boolean;
+  /** Closed modules beside the first one, by their corners. */
+  modules?: readonly { x: number; y: number; closed: boolean }[];
+  /** Seconds in which the ring of a great blast runs out, if not `SHOVE`. */
+  shove?: number;
   /** One much larger than the rest, slow, that comes from there (tiles from the corner of the base). The game has none yet. */
   giant?: Spot;
 }
@@ -127,15 +143,15 @@ export class Arena {
         start: {
           ...battle.start,
           // One closed module.
-          modules: [],
+          modules: [...(plan.modules ?? [])],
           gaps: [],
           wrecks: [],
           doors: [{ def: 'door', x: 6, y: 8 }],
           crops: [],
           piles: [],
-          turrets: [...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y })), ...plan.flames.map(([x, y]) => ({ def: 'flame', x, y }))],
-          objects: [...ROOM.filter((o) => !plan.without?.(o)), ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
-          otters: (plan.steps.length > 0 ? plan.steps : ([[2, 4], [6, 3], [4, 6]] as const)).map(([x, y], i) => ({ name: `otter.name.${i}`, x, y })),
+          turrets: [...(plan.walls ?? []).map(([x, y]) => ({ def: battle.start.outerWall, x, y })), ...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y })), ...plan.flames.map(([x, y]) => ({ def: 'flame', x, y }))],
+          objects: [...(plan.room ?? ROOM).filter((o) => !plan.without?.(o)), ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
+          otters: (plan.steps.length > 0 ? plan.steps : plan.otters ?? ([[2, 4], [6, 3], [4, 6]] as const)).map(([x, y], i) => ({ name: `otter.name.${i}`, x, y })),
           goods: { stone: 60, steel: 90, ore: 20 },
           fuel: 200,
         },
@@ -171,7 +187,7 @@ export class Arena {
     // The first ones are close enough not to be waited for, and far enough for the guns to be seen waking.
     const [near, far] = plan.first ?? [11, 17];
     if (plan.giant) this.giant();
-    for (let i = 0; i < plan.crowd; i++) this.spawn(near + this.chance() * (far - near));
+    for (let i = 0; i < plan.crowd; i++) if (plan.heaps) this.heap(true); else this.spawn(near + this.chance() * (far - near));
   }
 
   private giant(): void {
@@ -184,6 +200,40 @@ export class Arena {
   private chance(): number {
     this.random = (Math.imul(this.random, 1664525) + 1013904223) >>> 0;
     return this.random / 2 ** 32;
+  }
+
+  /** One more for the heap that has the fewest of its share. */
+  private heap(first: boolean): void {
+    const { b, d } = this.session.board();
+    const heaps = this.plan.heaps ?? [];
+    let k = 0;
+    heaps.forEach((h, i) => {
+      if ((this.heaped[i] ?? 0) / h.share < (this.heaped[k] ?? 0) / (heaps[k]?.share ?? 1)) k = i;
+    });
+    const h = heaps[k];
+    if (!h) return;
+    this.heaped[k] = (this.heaped[k] ?? 0) + 1;
+    const mid = (b.deck.size - 1) / 2;
+    const out = first ? 1 : 20 / Math.max(1, Math.hypot(h.x - mid, h.y - mid));
+    for (let i = 0; i < 40; i++) {
+      const a = this.chance() * Math.PI * 2;
+      const r = h.r * Math.sqrt(this.chance()) * (1 + i / 40);
+      const x = Math.round(b.deck.x + mid + (h.x - mid) * out + Math.cos(a) * r);
+      const y = Math.round(b.deck.y + mid + (h.y - mid) * out + Math.sin(a) * r);
+      const tile = y * d.width + x;
+      if (x < 0 || y < 0 || x >= d.width || b.monsters.some((m) => m.x === x && m.y === y) || d.land[tile] !== 0 || d.deck[tile] === 1) continue;
+      this.add(x, y);
+      return;
+    }
+  }
+  private readonly heaped: number[] = [];
+
+  private add(x: number, y: number): void {
+    const { b } = this.session.board();
+    this.spawned++;
+    const m = makeMonster(this.config, b.nextId++, this.plan.shells > 0 && this.spawned % this.plan.shells === 0 ? 'shelled' : this.config.battle.raids.monster, x, y);
+    m.pace = Math.round(m.pace * (0.85 + this.chance() * 0.15));
+    b.monsters.push(m);
   }
 
   private spawn(far: number): void {
@@ -199,10 +249,7 @@ export class Arena {
       const tile = y * d.width + x;
       if (this.plan.first && b.monsters.some((m) => m.x === x && m.y === y)) continue;
       if (d.land[tile] !== 0 || d.deck[tile] === 1) continue;
-      this.spawned++;
-      const m = makeMonster(this.config, b.nextId++, this.plan.shells > 0 && this.spawned % this.plan.shells === 0 ? 'shelled' : this.config.battle.raids.monster, x, y);
-      m.pace = Math.round(m.pace * (0.85 + this.chance() * 0.15));
-      b.monsters.push(m);
+      this.add(x, y);
       return;
     }
   }
@@ -227,7 +274,7 @@ export class Arena {
     const { session } = this;
     const { b } = session.board();
     const [near, far] = this.plan.later ?? [11, 15];
-    for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) this.spawn(near + this.chance() * (far - near));
+    for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) if (this.plan.heaps) this.heap(false); else this.spawn(near + this.chance() * (far - near));
     // Nobody tires of it.
     for (const o of b.otters) {
       Object.assign(o, { hp: this.config.battle.otter.hp, hunger: 100, rest: 100, mood: 50 });
@@ -240,6 +287,7 @@ export class Arena {
       const aim = b.aiming[String((deck.y + y) * d.width + deck.x + x)];
       if (aim) aim.reload = 1000;
     }
+    if (this.plan.quiet) for (const aim of Object.values(b.aiming)) aim.reload = 1000;
     this.holdStill(seconds * session.speed);
     const events = session.frame(seconds).filter((e) => e.type !== 'raid.alarm');
     this.waves = [];
@@ -318,7 +366,7 @@ export class Arena {
       const [x, y] = to(far);
       m.x = m.toX = x;
       m.y = m.toY = y;
-      const after = (away / reach) ** 1.3 * SHOVE;
+      const after = (away / reach) ** 1.3 * (this.plan.shove ?? SHOVE);
       m.wake = this.session.world.clock.tick + Math.round((still + after) * this.config.tickRate);
       met.push({ id: m.id, angle: Math.atan2(dy, dx), after });
     }

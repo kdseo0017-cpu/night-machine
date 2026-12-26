@@ -7,7 +7,7 @@ import { hashWorld, replay } from '../core';
 import { battleBot } from '../../tools/bots/battlebots';
 import { Gatherer } from './howItRan';
 import { QUALITIES } from './painter';
-import { setLang, t, TEXTS } from './i18n';
+import { setLang, t, TEXTS, why } from './i18n';
 import { itemLook, itemSign, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
 import type { Board } from '../sim/battle/battle';
@@ -21,7 +21,7 @@ import { Controls } from './controls';
 import { signsOf } from './signs';
 import { otterHtml } from './otterCard';
 import { panelHtml } from './thingCard';
-import { adviceText, graceText } from './timeWords';
+import { adviceText, against, graceText } from './timeWords';
 import { EARLIER, parseRecord, parseSlot, Session, type SlotFile } from './session';
 import './testHouse';
 
@@ -54,6 +54,8 @@ describe('texts', () => {
     const { battle, buildings } = battleConfig;
     for (const o of battle.start.otters) expect(o.name in TEXTS.en).toBe(true);
     for (const id of [...Object.keys(buildings), ...Object.keys(battle.objects)]) expect([id, `thing.${id}` in TEXTS.en]).toEqual([id, true]);
+    // The short names in the examples of what fires together.
+    for (const id of Object.keys(battle.weapons).filter((x) => x in buildings)) expect([id, `gun.${id}` in TEXTS.en]).toEqual([id, true]);
     const plain = lookOf('nothing');
     for (const id of [...Object.keys(buildings), ...Object.keys(battle.objects), ...Object.keys(battle.terrain), ...Object.keys(battle.monsters)]) expect([id, lookOf(id) === plain]).toEqual([id, false]);
     for (const id of Object.keys(battle.items)) expect([id, itemLook(id) === itemLook('nothing'), itemSign(id) === '', `item.${id}` in TEXTS.en, `item.${id}.about` in TEXTS.en]).toEqual([id, false, false, true, true]);
@@ -65,16 +67,17 @@ describe('texts', () => {
     const words = (file: string, after: string): string[] => {
       const text = readFileSync(file, 'utf8');
       const from = text.indexOf(after);
-      return [...text.slice(from + after.length, text.indexOf('\n', from)).matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1] as string);
+      return [...text.slice(from + after.length, text.indexOf('\n', from + after.length)).matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1] as string);
     };
     const statuses = words('src/sim/battle/devices.ts', 'export type DeviceStatus =');
     const waits = words('src/sim/battle/jobs.ts', 'export function jobWaits');
-    const phases = words('src/sim/battle/types.ts', '  phase:');
+    const phases = words('src/sim/battle/types.ts', 'export interface Travel {\n  phase:');
     const lacks = words('src/sim/battle/care.ts', 'export type CareLack =');
     const causes = words('src/sim/types.ts', "type: 'otter.down'; otter: number; cause:");
-    expect([lacks.length, causes.length]).toEqual([9, 3]);
-    for (const key of [...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
-    expect([statuses.length, waits.length, phases.length]).toEqual([15, 15, 4]);
+    expect([lacks.length, causes.length]).toEqual([11, 3]);
+    const wounds = Object.entries(battleConfig.battle.wounds.injuries).flatMap(([id, x]) => [`injury.${id}`, `injury.${id}.about`, ...(x.mood !== 0 ? [`mood.${id}`] : [])]);
+    for (const key of [...wounds, ...['stop', 'carry', 'feed'].flatMap((x) => [`patient.${x}`, `otter.care.${x}`]), ...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([16, 17, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 
@@ -85,6 +88,7 @@ describe('texts', () => {
     expect(t('bar.day', { n: 3 })).toBe('3일째');
     // The particle follows the word before it.
     expect([t('device.noRoom.full', { filler: '돌' }), t('device.noRoom.full', { filler: '셰일' }), t('device.noRoom.full', { filler: '원광' }), t('device.noRoom.full', { filler: '간편식' }), t('device.noRoom.full', { filler: '나사' })].map((x) => x.match(/(으로|로) 가득/)?.[1])).toEqual(['로', '로', '으로', '으로', '로']);
+    expect(['stands:materialRack', 'stands:freezerRack', 'stands:stove', 'fixed:heart', 'occupied'].map(why)).toEqual(['자재 랙이 있습니다. 먼저 철거하세요', '냉동 랙이 있습니다. 먼저 철거하세요', `${t('thing.stove')}가 있습니다. 먼저 철거하세요`, '심장 발전기가 있습니다', '이미 다른 것이 있습니다']);
     expect(t('no.such.key')).toBe('no.such.key');
     expect(t('about.demolish', { share: 50, rubble: 25 })).not.toMatch(/%[가-힣]/);
   });
@@ -214,22 +218,41 @@ describe('a session', () => {
     expect(line(graceSeconds)).toBe(t('banner.noFuel', { n: graceSeconds }));
   });
 
+  it('what suffices never looks short for the rounding, and what does not always does', () => {
+    expect(against(96.4, 96.2)).toEqual({ have: 96, need: 96 });
+    expect(against(96.9, 90.2)).toEqual({ have: 96, need: 91 });
+    expect(against(96, 96)).toEqual({ have: 96, need: 96 });
+    expect(against(96.2, 96.4)).toEqual({ have: 96, need: 97 });
+    expect(against(95.9999999, 96.4)).toEqual({ have: 96, need: 97 });
+    for (let have = 0; have < 6; have += 0.07) for (let need = 0; need < 6; need += 0.07) {
+      const said = against(have, need);
+      expect(said.have < said.need).toBe(have < need);
+      expect(said.have).toBeLessThanOrEqual(have + 1e-6);
+      expect(Math.abs(said.need - need)).toBeLessThan(1 + 1e-6);
+    }
+  });
+
   it('says when to leave for the dark, and never to leave while that wastes fuel', () => {
     setLang('en');
     const board = new Session(start).board();
     const rate = board.config.tickRate;
-    const line = (advice: FuelPlan['advice'], ticks: number, raid = false, leverDown = false): string => {
+    const line = (advice: FuelPlan['advice'], ticks: number, raid = false, leverDown = false, from = 0): string => {
       board.b.raid = raid ? ({} as typeof board.b.raid) : null;
       board.b.leverDown = leverDown;
-      return adviceText(board, { have: 45, need: 48.2, needFor: 'last', advice, ticks }, 60);
+      return adviceText(board, { have: 45, need: 48.2, needFor: 'last', advice, ticks, from }, 60);
     };
     expect(line('leave', 55 * rate)).toBe(t('banner.warning', { n: 55 }));
     expect(line('leave', 0)).toBe(t('banner.warningLast'));
     expect(line('leave', 55 * rate, true)).toBe(t('banner.warningRaid', { n: 60 }));
     expect(line('leave', 55 * rate, true)).not.toMatch(/lever/i);
     // The lever stops the clock: no hurry while it is down in a raid.
-    for (const advice of ['leave', 'wait', 'short'] as const) expect(line(advice, 55 * rate, true, true)).toBe('');
+    for (const advice of ['leave', 'wait', 'tight', 'short'] as const) expect(line(advice, 55 * rate, true, true)).toBe('');
     expect(line('wait', 27 * rate)).toBe(t('banner.wait', { n: 27 }));
+    // It only just suffices: both ends of the time are said, one when they are the same, and only the end once it has begun.
+    expect(line('tight', 55 * rate, false, false, 20 * rate)).toBe(t('banner.tight', { from: 20, n: 55 }));
+    expect(line('tight', 55 * rate, false, false, 54.5 * rate)).toBe(t('banner.tightAt', { n: 55 }));
+    expect(line('tight', 55 * rate)).toBe(t('banner.tightNow', { n: 55 }));
+    expect(line('tight', 55 * rate, true)).toBe(t('banner.warningRaid', { n: 60 }));
     expect(line('short', 50 * rate)).toBe(t('banner.digOn', { h: 4, n: 50 }));
     expect(line('anchor', 0)).toBe(t('banner.anchor'));
     expect(line('anchorDig', 0)).toBe(t('banner.anchorDig'));
@@ -375,7 +398,7 @@ describe('the mouse', () => {
       controls.follow(session.board());
     };
     const free = (): [number, number] => {
-      for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) if (board.d.objectOn[tile(x, y)] === -1 && !board.b.crops[String(tile(x, y))] && !board.b.otters.some((o) => Math.hypot(o.x - board.b.deck.x - x, o.y - board.b.deck.y - y) < 2)) return [x, y];
+      for (let y = 1; y < 8; y++) for (let x = 1; x < 8; x++) if (board.d.objectOn[tile(x, y)] === -1 && buildProblem(board, 'wall', tile(x, y), false) === null && !board.b.crops[String(tile(x, y))] && !board.b.otters.some((o) => Math.hypot(o.x - board.b.deck.x - x, o.y - board.b.deck.y - y) < 2)) return [x, y];
       throw new Error('no free tile');
     };
     return { session, controls, refused, board, tile, click, free };
@@ -424,18 +447,15 @@ describe('the mouse', () => {
     // On a wall that is whole there is nothing to do: it says so, and the otter stays chosen.
     controls.hover = tile(0, 2);
     expect([controls.order(session), controls.selected, refused]).toEqual([true, o.id, ['noGoods', 'notFloor']]);
-    // The window of the plan offers the same to another otter that was selected, and nobody else.
-    const other = board.b.otters[1]!;
-    controls.choose(session, other.id);
-    const name = t('otter.first', { name: t(other.name) });
-    const html = (): string => panelHtml(session, session.board(), controls.inspected, false, controls.asker);
-    click(...to);
-    expect(controls.asker).toBe(other.id);
-    expect(html()).toContain(name);
+    // The window of the plan is the same whoever was selected before, and lets go of them.
     controls.closePanel();
+    controls.reset();
     click(...to);
-    expect(controls.asker).toBe(-1);
-    expect(html()).not.toContain('otter.do');
+    const alone = panelHtml(session, session.board(), controls.inspected, false);
+    controls.choose(session, board.b.otters[1]!.id);
+    click(...to);
+    expect([controls.selected, panelHtml(session, session.board(), controls.inspected, false)]).toEqual([-1, alone]);
+    expect(alone).not.toContain('otter.do');
   });
 
   it('a turret is planned on a planned wall with the mouse; its panel says what it waits for, as no fault', () => {

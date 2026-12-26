@@ -6,13 +6,14 @@ import { deviceStatus, inputsOf, lackOf, nextPiece, paceHere, tanksOf } from '..
 import { kindsIn, missing, rackLack } from '../sim/battle/goods';
 import { builders, jobWaits } from '../sim/battle/jobs';
 import { jobTiles } from '../sim/battle/placement';
-import { isWaiting, planOnTile } from '../sim/battle/waiting';
+import { isSwap, isWaiting, planOnTile } from '../sim/battle/waiting';
 import { isRaise, sameKind } from '../sim/battle/raise';
 import { powerUse, turretDraw } from '../sim/battle/power';
 import { turnsOf } from '../sim/battle/turns';
 import type { DeckObject, Job } from '../sim/battle/types';
 import { overField } from '../sim/battle/rig';
 import { t } from './i18n';
+import { hasTurret, planOfPart } from './parts';
 import { raisePlan } from './raising';
 import { restText } from './research';
 import { escape, toTable } from './bits';
@@ -48,6 +49,8 @@ export function planText(session: Session, board: Board, j: Job, tile: number, b
     .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
     .join(', ');
   const parts = [t(jobTiles(board, j).includes(tile) ? `plan.${wordOf(board, j)}` : 'plan.away')];
+  const old = isSwap(board, j) ? board.b.crops[String(j.tile)] : undefined;
+  if (old) parts.push(escape(t('plan.instead', { name: t(`thing.${old.def}`) })));
   // When work starts, or its turn comes, is no fault, only something to know.
   if (wait === 'noGoods') {
     if (short) parts.push(`<span class="bad">${escape(t('wait.noGoods', { goods: short }))}</span>`);
@@ -60,8 +63,9 @@ export function planText(session: Session, board: Board, j: Job, tile: number, b
   return parts.map((p) => `<div>${p}</div>`).join('');
 }
 
-/** What is planned for a tile, or for the object on it. */
-export function planFor(board: Board, tile: number): Job | undefined {
+/** What is planned for a tile, or for the object on it; for a turret only its own plans, and with `under` those of its wall. */
+export function planFor(board: Board, tile: number, under = false): Job | undefined {
+  if (hasTurret(board, tile)) return planOfPart(board, tile, under);
   const object = board.d.objectOn[tile] ?? -1;
   // The plan to raise a wall comes before that to mend it.
   return raisePlan(board, tile) ?? planOnTile(board, tile) ?? board.b.jobs.find((j) => j.from >= 0 && j.from === (j.layer === 'object' ? object : tile));

@@ -20,8 +20,11 @@ import type { Strokes } from './strokes';
 const AGAIN = 0.35;
 /** How fast the bakes are played: a little slower than life they weigh more, and the eyes have less to follow. [Claude, for testing] */
 const PACE = { jet: 0.74, fire: 0.8, spread: 0.12 };
-/** The range in tiles that the bake, its lamps and its fires on the ground are made for; for another they are drawn longer or shorter. */
-const MADE_FOR = 4;
+/**
+ * How far from its turret the bake is seen to burn at its own size, in tiles, measured on pictures: it is drawn as much longer or
+ * shorter, with its lamps and its fires on the ground, as the picture has to end where the heat ends.
+ */
+const SEEN = 5.2;
 /** Tiles that fuel flies in a second, for how a swinging jet bends. [Claude, for testing] */
 const FLIES = 15;
 /** The most a jet turns from one of its `BENDS` to the next, in radians: a little more than the nozzle's own speed makes. */
@@ -91,6 +94,8 @@ export class Flames {
   private standing: Standing | null = null;
   private readonly burning = new Map<number, Burning>();
   /** Those that burn out while a new one leaves the same nozzle. */
+  /** Who never stands in these flames, by id (fx.ts, `Stage`). */
+  readonly spared = new Set<number>();
   private dying: Burning[] = [];
   private left: Left[] = [];
   private seeds = 1;
@@ -116,8 +121,8 @@ export class Flames {
   /** The last moment of the jet's bake. */
   private final = 0;
 
-  /** A jet burns out of the projector on this tile, for so many seconds more unless it is called for again. */
-  burns(tile: number, from: Spot, angle: number, range: number, holds: number): void {
+  /** A jet burns out of the projector on this tile, as far as `reach`, for so many seconds more unless it is called for again. */
+  burns(tile: number, from: Spot, angle: number, reach: number, holds: number): void {
     const jet = this.burning.get(tile);
     if (jet && jet.shut < AGAIN) {
       if (jet.shut >= 0) jet.age = jet.last + jet.shut;
@@ -128,7 +133,7 @@ export class Flames {
     }
     // The last of the fuel burns out while the new catches fire.
     if (jet) this.dying.push(jet);
-    this.burning.set(tile, { tile, x: from.x, y: from.y, long: range / MADE_FOR, age: 0, heard: 0, holds, shut: -1, looks: Array<number>(LOOK.kept).fill(angle), since: 0, seed: this.seeds++, drops: 0, last: 0, ends: 0, ending: 0, glows: 0 });
+    this.burning.set(tile, { tile, x: from.x, y: from.y, long: reach / SEEN, age: 0, heard: 0, holds, shut: -1, looks: Array<number>(LOOK.kept).fill(angle), since: 0, seed: this.seeds++, drops: 0, last: 0, ends: 0, ending: 0, glows: 0 });
   }
 
   /** 0-1: how hot the air is where a jet burns. */
@@ -286,7 +291,7 @@ export class Flames {
         // On a shell the fire only licks: its glow is what one reads.
         const { size, bright } = lookOf(def).shell ? ALIGHT.shell : { size: 1, bright: 1 };
         const k = smoothstep(ALIGHT.from, ALIGHT.full, heat);
-        if (k <= 0.02) return;
+        if (k <= 0.02 || this.spared.has(id)) return;
         const seed = hash2(id, 8, 7);
         standing.put(x, up, y + ALIGHT.front * size, ALIGHT.size * size * (0.75 + 0.35 * k), this.now * PACE.fire * (1 + PACE.spread * seed) + seed * 9, seed > 0.5, bright * (0.35 + 0.65 * k), ALIGHT.smoke * k, out);
       };

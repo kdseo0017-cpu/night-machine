@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   bed as bedModel, combatRack, door as doorModel, ladder, stepDoors, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, heart2 as heart2Model, hospital as hospitalModel, lever as leverModel,
-  flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel, lode as lodeModel,
+  flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel, lode as lodeModel, bunker as bunkerModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
@@ -332,6 +332,18 @@ export const field = lies('shale', 0.05);
 /** One tile of a great lode: also where it is dug out, as a trench. */
 export const richVein: KitThing = { ...oreVein, height: 0.2, model: lodeModel };
 
+/** The old bunker on the waste (docs/design/raids-screen.md, 6), 5 wide and 4 deep. Its door stands in front. */
+export const bunker: KitThing = {
+  height: 1.7,
+  model: bunkerModel,
+  painted: true,
+  rock: 'rock',
+  say(s, w) {
+    w.open = s.open;
+    w.yaw = 0;
+  },
+};
+
 // ---- goods
 
 export const goodsKit = (kind: string, height = 0.3): KitThing => ({
@@ -389,6 +401,7 @@ export const otter: KitThing = {
     w.mix = s.mix;
     w.step = s.walked;
     w.outfit = s.geared ? 'combat' : 'work';
+    w.bandaged = s.bandaged;
     w.launcher = s.launcher;
     w.k = s.done;
     // The kick of the rifle, or how long ago it was struck.

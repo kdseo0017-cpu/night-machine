@@ -3,3 +3,6 @@ dist/
 shots/
 *.log
 .DS_Store
+
+# Baked fires of the weapons on trial: kept on the branch with the files (claude/weapons-fire-files) until one is chosen
+tools/range/baked/

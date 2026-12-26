@@ -5,13 +5,14 @@
 import type { GameConfig } from '../../config';
 import type { World } from '../../core/types';
 import type { GameEvent } from '../types';
+import { NOBODY } from './byHand';
 import { isInside } from './derive';
 import type { BattleState } from './types';
 
 export interface DefenceMark {
   tick: number;
-  /** What stands or lies in each base tile. */
-  base: Record<string, { def: string; wrecked: boolean }>;
+  /** What stands in each base tile. */
+  base: readonly (readonly [tile: string, def: string])[];
   /** Where each monster is that a shockwave holds, and how far on its step. */
   held: Record<string, { x: number; y: number; progress: number }>;
   /** What each otter had in its launcher. */
@@ -23,7 +24,7 @@ export function markDefence(b: BattleState, world: World): DefenceMark {
   const { tick } = world.clock;
   return {
     tick,
-    base: Object.fromEntries(Object.entries(base).map(([key, x]) => [key, { def: x.def, wrecked: x.wrecked }])),
+    base: Object.entries(base).flatMap(([key, x]): [string, string][] => (x.wrecked ? [] : [[key, x.def]])),
     held: Object.fromEntries(b.monsters.filter((m) => m.stunnedUntil > tick).map((m) => [String(m.id), { x: m.x, y: m.y, progress: m.progress }])),
     charges: Object.fromEntries(b.otters.map((o) => [String(o.id), o.charge])),
   };
@@ -54,6 +55,8 @@ export function checkDefence(world: World, config: GameConfig, ticked = true): s
   for (const o of b.otters) {
     if (o.charge !== '' && o.charge !== charge) out.push(`otter ${o.id} has loaded ${o.charge}`);
     if (o.fires >= 0 && (ticked || o.charge === '')) out.push(`otter ${o.id} is to let off its launcher and does not`);
+    if (o.sentAt !== NOBODY && !b.monsters.some((m) => m.id === o.sentAt)) out.push(`otter ${o.id} is to shoot at ${o.sentAt}, which does not live`);
+    if (o.sentAt !== NOBODY && (o.down || o.outfit !== 'gear' || !(b.leverDown || o.armed))) out.push(`otter ${o.id} is to shoot at a monster and cannot`);
     if (o.charge !== '' && o.outfit !== 'gear') out.push(`otter ${o.id} has a charge and no combat gear`);
     if (o.refill >= 0 && (o.down || o.outfit !== 'gear' || o.charge !== '' || !(b.leverDown || o.armed))) out.push(`otter ${o.id} goes for a charge and cannot`);
   }
@@ -70,11 +73,11 @@ export function checkDefenceStep(before: DefenceMark, events: readonly GameEvent
   const out: string[] = [];
   const step = (def: string): number => cfg.walls.steps.findIndex((s) => s.wall === def || s.door === def);
   // A standing wall becomes another one only by a finished job, never a lesser one, and falls as what it was.
-  for (const key of Object.keys(before.base)) {
-    const [was, is] = [before.base[key], base[key]];
-    if (!was || was.wrecked || !is || is.def === was.def) continue;
-    const raised = events.some((e) => e.type === 'wall.raised' && String(e.tile) === key && e.from === was.def && e.def === is.def);
-    if (!raised || is.wrecked || step(is.def) < step(was.def)) out.push(`${was.def} at ${key} became ${is.wrecked ? 'a wreck of ' : ''}${is.def}`);
+  for (const [key, was] of before.base) {
+    const is = base[key];
+    if (!is || is.def === was) continue;
+    const raised = events.some((e) => e.type === 'wall.raised' && String(e.tile) === key && e.from === was && e.def === is.def);
+    if (!raised || is.wrecked || step(is.def) < step(was)) out.push(`${was} at ${key} became ${is.wrecked ? 'a wreck of ' : ''}${is.def}`);
   }
   const shocks = events.flatMap((e) => (e.type === 'shock' ? [e] : []));
   for (const e of shocks) {

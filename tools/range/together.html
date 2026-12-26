@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나이트머신 무기 여섯, 한 사격장</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #05060a; }
+body { color: #e8edf0; font: 14px/1.45 Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; word-break: keep-all; user-select: none; -webkit-user-select: none; }
+[hidden] { display: none !important; }
+.view { position: fixed; inset: 0; touch-action: none; }
+.view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#panel { position: fixed; left: 12px; top: 12px; width: 268px; max-height: calc(100vh - 24px); overflow: auto; background: rgba(15, 19, 24, 0.9); border: 1px solid #323c45; border-radius: 10px; }
+#fold { width: 100%; text-align: left; border: 0; background: none; padding: 10px 12px; font-weight: 600; }
+#fold::after { content: '접기'; float: right; font-weight: 400; color: #98a5ae; }
+.folded #fold::after { content: '펴기'; }
+.folded #body { display: none; }
+#body { padding: 0 12px 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.row button { flex: 1 0 auto; }
+button { font: inherit; color: inherit; background: #232b33; border: 1px solid #323c45; border-radius: 6px; padding: 6px 8px; cursor: pointer; }
+button:hover { background: #313c47; }
+button:focus-visible { outline: 2px solid #ff9a2e; outline-offset: 1px; }
+button.on { border-color: #ff9a2e; color: #ffd9a8; background: #3a2c1b; }
+#measure { background: #4a2f16; border-color: #a8641f; }
+p { margin: 8px 0 0; color: #98a5ae; font-size: 13px; }
+#speed { color: #e8edf0; font-variant-numeric: tabular-nums; }
+#result { position: fixed; inset: 0; margin: auto; width: min(880px, calc(100vw - 32px)); height: min(640px, calc(100vh - 32px)); overflow: auto; background: #12171c; border: 1px solid #323c45; border-radius: 10px; padding: 16px; box-sizing: border-box; user-select: text; -webkit-user-select: text; }
+#result table { width: 100%; border-collapse: collapse; margin-top: 12px; font-variant-numeric: tabular-nums; }
+#result th, #result td { text-align: right; padding: 5px 8px; border-bottom: 1px solid #28313a; }
+#result th:first-child, #result td:first-child { text-align: left; }
+</style>
+</head>
+<body>
+<div class="view" id="view"></div>
+<div id="panel">
+  <button id="fold">무기 여섯, 한 사격장</button>
+  <div id="body">
+    <div class="row" id="scenes"></div>
+    <div class="row"><button data-set="sky" data-to="night">밤</button><button data-set="sky" data-to="day">낮</button></div>
+    <div class="row"><button data-set="quality" data-to="light">가볍게</button><button data-set="quality" data-to="low">보통</button><button data-set="quality" data-to="high">높음</button></div>
+    <div class="row"><button id="calm">번쩍임 줄이기</button><button id="again">처음부터</button></div>
+    <p id="speed"></p>
+    <div class="row"><button id="measure">속도 재기 (약 3분)</button></div>
+    <p>끌면 화면이 움직이고, 휠로 가까이 봅니다.</p>
+  </div>
+</div>
+<div id="result" hidden></div>
+<!--__BAKED__-->
+<script>/*__JS__*/</script>
+</body>
+</html>

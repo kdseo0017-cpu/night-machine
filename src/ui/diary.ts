@@ -9,6 +9,8 @@ import type { RaidRecord } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { escape } from './bits';
 import { t, TEXTS } from './i18n';
+import { tapeHtml } from './rescueCall';
+import { joinedText } from './skills';
 
 /** [raids-screen 1.8.8] */
 const KEPT_HOURS = 24;
@@ -82,6 +84,18 @@ export function write(diary: Entry[], e: GameEvent, board: Board, now: number, s
     case 'era.light':
       add('say.light');
       break;
+    case 'rescue.called':
+    case 'rescue.missed':
+    case 'rescue.opened':
+      add(`say.${e.type.slice(7)}`);
+      break;
+    case 'rescue.joined': {
+      const otter = board.b.otters.find((o) => o.id === e.otter);
+      if (!otter) break;
+      const { key, values } = joinedText(otter);
+      add(key, values);
+      break;
+    }
     default:
       return;
   }
@@ -109,7 +123,7 @@ function raidText(board: Board, raid: number): string {
   return t('log.raid', { count: r.count, killed: killsOf(r), walls: r.wallsWrecked, turrets: r.turretsWrecked, down: r.downed.length });
 }
 
-/** The window with all of it, the newest first. */
+/** The window with all of it, the newest first; over it what stays readable for good: the recorder. */
 export function diaryHtml(board: Board, diary: readonly Entry[], now: number, clock: (hour: number) => string): string {
   const rows = diary
     .filter((e) => now - e.at < KEPT_HOURS * hourTicks(board.config))
@@ -118,5 +132,5 @@ export function diaryHtml(board: Board, diary: readonly Entry[], now: number, cl
       const values = Object.fromEntries(Object.entries(e.values).map(([k, v]) => [k, typeof v === 'string' ? t(v) : v]));
       return `<tr><td class="dim">${escape(`${t('bar.day', { n: e.day })} ${clock(e.hour)}`)}</td><td class="${COLOURS[e.key] ?? ''}">${escape(e.raid >= 0 ? raidText(board, e.raid) : t(e.key, values))}</td></tr>`;
     });
-  return `<b class="title">${escape(t('log.title'))}</b><div class="log">${rows.length > 0 ? `<table>${rows.join('')}</table>` : `<p>${escape(t('log.empty'))}</p>`}</div>`;
+  return `${tapeHtml(board)}<b class="title">${escape(t('log.title'))}</b><div class="log">${rows.length > 0 ? `<table>${rows.join('')}</table>` : `<p>${escape(t('log.empty'))}</p>`}</div>`;
 }

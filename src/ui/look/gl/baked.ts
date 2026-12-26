@@ -88,6 +88,8 @@ export const FIRE: Layout = [
   ['a', [0, 1, 2], false],
   ['aux', [8, 9, 10, 11], true],
 ];
+/** Dust alone: nothing in it burns. */
+export const DUST: Layout = STACKS.filter(([stack]) => stack !== 'heat');
 const SMALL_COLS = 8;
 
 const text = (id: string): string | null => document.getElementById(id)?.textContent ?? null;

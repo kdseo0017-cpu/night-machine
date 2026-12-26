@@ -84,6 +84,7 @@ function spots(): Place[] {
 
 /** What fires beside the one on trial in a melee; a weapon of one tile in the middle of the wall leaves these free. */
 const MELEE = { turrets: [[0, 0], [2, 0], [6, 0], [8, 0]], mortars: [[7, 0]], flames: [[1, 0]] } as const;
+const HEAPS = [{ x: 5.5, y: -9.5, r: 4.1, share: 60 }, { x: -5.5, y: -6.5, r: 2.4, share: 21 }, { x: 14, y: -6, r: 2.2, share: 19 }, { x: -3.5, y: -12.5, r: 2.2, share: 17 }, { x: 13.5, y: -12.5, r: 2.4, share: 21 }];
 
 function open(): Arena {
   const at = spots();
@@ -95,10 +96,12 @@ function open(): Arena {
   // Two by two tiles stand wholly on wall (director, 2026-12-25).
   const blocks = Array.from({ length: 81 }, (_, i): [number, number] => [i % 9, Math.floor(i / 9)]).filter(([x, y]) => wide * deep > 1 && taken(x, y));
   const row = chosen().weapon.row === true;
+  // For one launcher: a thick mass before it and four smaller heaps around, out of which its rockets choose.
+  const heaps = set.weapon === 'rockets' && set.count === 1 && set.crowd > 100 ? HEAPS : undefined;
   const plan: Plan = {
-    blocks,
-    giant: [set.count === 1 ? 5 : 3, -7],
-    turrets: set.melee ? MELEE.turrets : set.beside ? [[wide > 1 ? 2 : 3, 0]] : [], lamps: row || set.melee ? [] : [[0, 0], [8, 0]], mortars: set.melee ? MELEE.mortars : set.beside ? [[5, 0]] : [], flames: set.melee ? MELEE.flames : [], shells: row ? 6 : 0, steps: [], waves: 0,
+    ...(heaps ? { heaps } : {}), blocks,
+    ...(set.weapon === 'pulse' ? { giant: [set.count === 1 ? 5 : 3, -7] as const } : {}),
+    turrets: set.melee ? MELEE.turrets : set.beside ? [[wide > 1 ? 2 : 3, 0]] : [], lamps: row || set.melee ? [] : [[0, 0], [8, 0]], mortars: set.melee ? MELEE.mortars : set.beside ? [[5, 0]] : [], flames: set.melee ? MELEE.flames : [], shells: row ? 6 : chosen().weapon.shells ?? 0, steps: [], waves: 0,
     crowd: set.crowd, from: set.count === 8 ? ['n', 'e', 'n', 'w'] : row || set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
     first: row || set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: row || set.count === 1 ? 8 : 4,
     without: (o) => [0, 1].some((dx) => [0, 1].some((dy) => taken(o.x + dx, o.y + dy))),
@@ -134,16 +137,17 @@ const field: Field = {
   },
   stun: (who) => arena.stun(who),
   kind: (id) => show.monsters.get(id)?.def,
+  warm(id, degrees) {
+    const m = arena.session.board().b.monsters.find((x) => x.id === id);
+    if (m) m.heat = Math.round(degrees);
+  },
   play: (sound, at, power = 1) => mixer.play(sound, at, power),
 };
 
 /** The weapon that is chosen comes into the picture. */
 function arm(): void {
   const { pack } = chosen();
-  // The painter keeps every guest it had: the last one goes home first.
-  const { guests } = paint.fx;
-  for (const g of guests) g.dispose();
-  guests.length = 0;
+  paint.dismiss();
   paint.invite((stage) => (trial = pack.make(stage, field)));
   aim();
 }
@@ -273,6 +277,7 @@ view.addEventListener('pointerup', (e) => {
   if (dragged > 6) return;
   const { camera } = show, x = camera.tileX(e.clientX * ratio()), y = camera.tileY(e.clientY * ratio());
   if (trial.place) return trial.place({ x, y });
+  trial.aimFor?.(x, y);
   let id = -1, best = 1.4;
   for (const [one, v] of show.monsters) {
     const far = Math.hypot(v.x - x, v.y - y);

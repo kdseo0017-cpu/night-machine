@@ -9,6 +9,7 @@
 //                                             by hand: needs the git history and the scenes of dist/tools/look-scenes.mjs)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 //   node tools/build.mjs forms [pack ...]  -> dist/forms.html (weapons on trial, tools/range/packs; with names only those: dist/forms-<name>.html)
+//   node tools/build.mjs together         -> dist/together.html (all of them on one base; tools/range/TOGETHER.md)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,14 +22,14 @@ mkdirSync(join(root, 'dist'), { recursive: true });
 
 /** One self-contained page: script, style and baked pictures go into the html. */
 async function buildPage(o) {
-  const text = (await pageOf(o)).replace('<!--__BAKED__-->', () => [bakedTexts(), ...(o.baked ?? []).map(bakedTexts)].join('\n'));
+  const text = (await pageOf(o)).replace('<!--__BAKED__-->', () => [bakedTexts(), ...(o.baked ?? []).map((b) => (Array.isArray(b) ? bakedTexts(...b) : bakedTexts(b)))].join('\n'));
   writeFileSync(join(root, 'dist', o.out), text);
   console.log(`built dist/${o.out} ${(text.length / 1024).toFixed(0)} KB`);
 }
 
 /** Baked pictures travel inside the page as text; src/ui/look/gl/baked.ts unpacks them. */
-function bakedTexts(dir = join(root, 'src', 'ui', 'look', 'baked')) {
-  const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).sort();
+function bakedTexts(dir = join(root, 'src', 'ui', 'look', 'baked'), only = /./) {
+  const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f) && only.test(f)).sort();
   return baked.map((f) => `<script type="text/plain" id="bake:${f}">${readFileSync(join(dir, f)).toString(f.endsWith('.json') ? 'utf8' : 'base64')}</script>`).join('\n');
 }
 
@@ -92,6 +93,16 @@ async function buildForms(packs) {
   await buildPage({ entry: join(range, 'forms.ts'), page: join(range, 'forms.html'), out: `forms${packs.length > 0 ? `-${packs.join('-')}` : ''}.html`, plugins, baked });
 }
 
+/** All weapons on trial on one base: tools/range/TOGETHER.md. */
+async function buildTogether() {
+  const range = join(root, 'tools', 'range');
+  // The launcher's folder holds the sheets of older rounds too.
+  const only = (name) => name !== 'fire' ? undefined : /^(slant|slantb|trio|plate|mouth|mouthb)[.-]/;
+  const baked = ['fire', 'light', 'rail', 'thermite'].map((name) => [join(range, 'baked', name), only(name)]);
+  for (const [dir] of baked) if (!existsSync(dir)) throw new Error(`no ${dir}: see tools/range/TOGETHER.md`);
+  await buildPage({ entry: join(range, 'together.ts'), page: join(range, 'together.html'), out: 'together.html', baked });
+}
+
 /** The trunk before the look was made cheaper. */
 const SLOW = '0b289d6';
 
@@ -141,6 +152,7 @@ else if (target === 'light') await buildGame({ out: 'night-machine-light.html', 
 else if (target === 'release') await buildGame({ out: 'night-machine-release.html', release: true });
 else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false });
 else if (target === 'range') await buildRange();
+else if (target === 'together') await buildTogether();
 else if (target === 'forms') await buildForms(process.argv.slice(3));
 else if (target === 'look-compare') await buildCompare(process.argv[3]);
 else if (target === 'all') {
