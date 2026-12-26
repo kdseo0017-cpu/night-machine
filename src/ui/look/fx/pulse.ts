@@ -1,6 +1,7 @@
 /**
- * The pulse emitter at work: the post swings to the one monster that was pointed at, the honeycomb lights up from its middle, waves of
- * pressed air run there one behind the other, and round that one the pulse bursts: a ring of bent air that beats dust, grit and grass
+ * The pulse emitter at work. While it waits its searchlight throws a thin cold cone into the dark. The turret whips round to the one
+ * monster that was pointed at, the light catches that one, the mesh of both wings lights up from its middle, waves of
+ * pressed air run along the light one behind the other, and round that one the pulse bursts: a ring of bent air that beats dust, grit and grass
  * off the ground, and a net of small discharges that leaps from monster to monster. Whoever was caught stands stunned while arcs crawl
  * over them. For looking only (tools/range/packs/pulse.ts): the game has no rule for it yet.
  */
@@ -17,9 +18,10 @@ import type { Rig } from '../models';
 import { hash2, smoothstep } from '../noise';
 import { buildModel } from '../stamp';
 import type { Burst, Strokes } from '../strokes';
-import { C, LAMPS } from '../tiers';
+import { C, type LampDef } from '../tiers';
 import { Arcs } from './arcs';
 import { Press, PRESS, ringAt, ringWhen } from './press';
+import { LINE, Ribbons } from './ribbon';
 
 const TAU = Math.PI * 2;
 /** Seconds of its course, tiles of its reach, and for how long a monster stands stunned. [Claude, for testing] */
@@ -36,8 +38,19 @@ const HIT = PULSE.waves + PRESS.flight;
 const NEIGHBOUR = 0.6;
 const VIOLET = C('#a99aff'), PALE = C('#d5d4ff');
 const DUST = { night: [0.2, 0.17, 0.14] as Vec3, day: [0.52, 0.42, 0.31] as Vec3, seen: [0.11, 0.1, 0.12] as Vec3 };
-const GRIT: Burst = { out: [0.3, 1.5], up: [1.3, 3.6], size: [0.07, 0.2], life: 1.7, hot: 0, color: [0.25, 0.175, 0.115], tone: [0.5, 1.25], from: 0.1 };
-const GRASS: Burst = { out: [0.3, 1.3], up: [1.2, 2.8], size: [0.08, 0.18], life: 1.4, hot: 0, color: [0.11, 0.125, 0.06], tone: [0.7, 1.2], from: 0.12 };
+const GRIT: Burst = { out: [0.3, 1.5], up: [1.3, 3.6], size: [0.09, 0.25], life: 1.7, hot: 0, color: [0.25, 0.175, 0.115], tone: [0.5, 1.25], from: 0.1 };
+const GRASS: Burst = { out: [0.3, 1.3], up: [1.2, 2.8], size: [0.1, 0.22], life: 1.4, hot: 0, color: [0.11, 0.125, 0.06], tone: [0.7, 1.2], from: 0.12 };
+
+/**
+ * Its searchlight: cold white, thinner and crisper than the lamps of the base. While it waits it is a drawn shaft of lit air and one of the
+ * short line lights (gl/lit.ts), which lies on ground and bodies and throws no shadow; only for the lock it is a searchlight like theirs.
+ * [Claude, for testing]
+ */
+const COLD = C('#d3e2ff');
+const LOCK: LampDef = { color: COLD, intensity: 380, angle: 0.125, penumbra: 0.5, range: 16, focus: 1.2, air: 0.004 };
+const IDLE = { far: 6.2, high: 1.5, spot: 1.95, k: 80 };
+/** After the burst the surge takes the lamp down once: when it begins, how long it sinks and how long it comes back, how far. */
+const SURGE = { from: 0.18, down: 0.25, up: 0.5, by: 0.72 };
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const near = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -94,17 +107,22 @@ interface Gun extends Stand {
   /** Seconds since it was told to fire. */
   t: number;
   loaded: number;
+  /** Where its light lies, and how much of it is the lock, 0-1. */
+  look: { x: number; y: number };
+  lock: number;
 }
 
 export class Pulse {
   private readonly model: Rig;
   private readonly press: Press;
   private readonly arcs: Arcs;
+  private readonly rays: Ribbons;
   private guns: Gun[] = [];
   private shots: Shot[] = [];
   private seeds = 1;
   private now = 0;
   private last = -9;
+  private sun = 0;
   private show: Show | null = null;
   private board: Board | null = null;
 
@@ -113,10 +131,11 @@ export class Pulse {
     stage.scene.add(this.model);
     this.press = new Press(stage.over);
     this.arcs = new Arcs(stage.scene);
+    this.rays = new Ribbons(stage.scene, 8);
   }
 
   set(stands: readonly Stand[]): void {
-    this.guns = stands.map((p, i) => ({ ...p, i, aim: p.angle, from: p.angle, t: 99, loaded: 1 }));
+    this.guns = stands.map((p, i) => ({ ...p, i, aim: p.angle, from: p.angle, t: 99, loaded: 1, lock: 0, look: { x: p.x + Math.cos(p.angle) * IDLE.far, y: p.y + Math.sin(p.angle) * IDLE.far } }));
     this.shots = [];
     this.last = -9;
   }
@@ -151,12 +170,17 @@ export class Pulse {
     for (const g of this.guns) {
       const was = g.t;
       if (g.t >= 0) g.t += dt;
-      const shot = this.shots.find((s) => s.gun === g && s.t < HIT);
+      const own = this.shots.find((s) => s.gun === g), shot = own && own.t < HIT ? own : undefined;
       if (shot) {
         // It overshoots by a hair and stands.
         const u = clamp01(g.t / PULSE.swing), k = 1 - (1 - u) ** 3 + 0.12 * Math.sin(u * Math.PI) * u;
         g.aim = g.from + near(g.from, Math.atan2(shot.y - g.y, shot.x - g.x)) * k;
-      } else if (g.t > 2) g.aim += near(g.aim, g.angle) * (1 - Math.exp(-dt * 2.4));
+      } else if (g.t > 2.2) g.aim += near(g.aim, g.angle) * (1 - Math.exp(-dt * 2.4));
+      // The light holds that one as long as it stands stunned, then goes back to its watch.
+      const held = own !== undefined && own.t < 2.1, ease = 1 - Math.exp(-dt * (held ? 26 : 2.4));
+      const far = held ? Math.hypot(own.x - g.x, own.y - g.y) : IDLE.far, was2 = Math.hypot(g.look.x - g.x, g.look.y - g.y), now = was2 + (far - was2) * ease;
+      g.look = { x: g.x + Math.cos(g.aim) * now, y: g.y + Math.sin(g.aim) * now };
+      g.lock += ((held ? 1 : 0) - g.lock) * ease;
       if (g.t >= 0) g.loaded = Math.max(g.loaded, clamp01((g.t - PULSE.chip) / PULSE.push));
       if (was < PULSE.chip + PULSE.push && g.t >= PULSE.chip + PULSE.push && was >= 0) this.hold.play('click', g);
     }
@@ -220,6 +244,8 @@ export class Pulse {
         if (d < best) [to, best] = [j, d];
       }
       const p = nodes[to];
+      // Where they stand shoulder to shoulder not every one hangs on its neighbour: that would be a tangle.
+      if (p?.c && n.c && best < 1.4 && h(i, 8) < 0.5) return;
       if (!p || s.links.length >= 60) return;
       s.links.push({ a: p.c, b: n.c, ax: p.x, ay: p.y, bx: n.x, by: n.y, from: ringWhen(Math.max(p.far, n.far * 0.8) / PULSE.radius) * PULSE.ring, seconds: 0.16 + (PULSE.net - 0.2) * h(i, 6) ** 1.7, seed: Math.floor(h(i, 7) * 900) });
     });
@@ -229,17 +255,33 @@ export class Pulse {
     const d = this.board?.d;
     return d !== undefined && d.deck[Math.floor(y) * d.width + Math.floor(x)] === 1;
   }
+  /** 0-1: how much power is left for its lamp. It sinks once after the burst, softly, and comes back. */
+  private power(g: Gun): number {
+    const t = g.t < 0 ? 99 : g.t - HIT - SURGE.from;
+    return 1 - SURGE.by * smoothstep(0, SURGE.down, t) * (1 - smoothstep(SURGE.down, SURGE.down + SURGE.up, t));
+  }
+  private glass(g: Gun): [number, number, number] {
+    const { ahead, side, up } = PLAN.lamp, [c, s] = [Math.cos(g.aim), Math.sin(g.aim)];
+    return [g.x + c * ahead - s * side, WALL_H + up, g.y + s * ahead + c * side];
+  }
   private mouth(g: Gun): [number, number, number] {
     return [g.x + Math.cos(g.aim) * (PLAN.ahead + 0.12), WALL_H + PLAN.up, g.y + Math.sin(g.aim) * (PLAN.ahead + 0.12)];
   }
 
   light(rig: LightRig, calm: boolean): void {
-    const soft = calm ? 0.35 : 1;
+    const soft = calm ? 0.35 : 1, dark = 1 - this.sun;
+    for (const g of this.guns) {
+      const k = this.power(g) * dark, [x, h, y] = this.glass(g), { look, lock } = g;
+      if (k < 0.02) continue;
+      // It weighs more than the lamps of the base only while it holds somebody: then it throws a shadow.
+      rig.cone(9000 + g.i, x + Math.cos(g.aim) * 0.5, h, y + Math.sin(g.aim) * 0.5, look.x, GROUND_Y + 0.35, look.y, LOCK, k * lock, 3);
+      const idle = k * (1 - lock), [c, s] = [Math.cos(g.aim) * 0.45, Math.sin(g.aim) * 0.45];
+      if (idle > 0.02) rig.line(look.x - c, GROUND_Y + IDLE.high, look.y - s, look.x + c, GROUND_Y + IDLE.high, look.y + s, IDLE.spot, COLD, IDLE.k * idle);
+      // What the lens scatters lies on its own wings.
+      rig.flash(x + Math.cos(g.aim) * 0.12, h + 0.42, y + Math.sin(g.aim) * 0.12, 1.1, COLD, 0.85 * k);
+    }
     for (const s of this.shots) {
       const { gun: g, t } = s, [x, h, y] = this.mouth(g), a = t - HIT;
-      // Its lamp shows whom it means, a blink before.
-      const lamp = smoothstep(0, 0.1, t) * (1 - smoothstep(1.5, 2.1, t));
-      if (lamp > 0.01) rig.cone(9000 + g.i, g.x, WALL_H + 0.75, g.y, s.x, GROUND_Y + 0.3, s.y, LAMPS.search, lamp * 0.8, 2);
       const face = smoothstep(0.03, 0.17, t) * (1 - smoothstep(0.3, 0.5, t));
       rig.flash(x + Math.cos(g.aim) * 0.5, h + 0.3, y + Math.sin(g.aim) * 0.5, 4.2, PALE, 5 * face * mix(0.4, 1, s.light) * soft);
       if (a < 0) continue;
@@ -249,8 +291,10 @@ export class Pulse {
   }
 
   draw(brush: Strokes, { ground, sun, calm }: { ground: number; sun: number; calm: boolean }): void {
-    const { model, press, arcs } = this;
+    const { model, press, arcs, rays } = this;
+    this.sun = sun;
     model.begin();
+    rays.begin();
     for (const g of this.guns) {
       const t = g.t < 0 ? 99 : g.t, breath = 0.62 + 0.38 * Math.sin(this.now * 1.5 + g.i);
       const lit = [0, 1, 2].map((i) => smoothstep(0.02 + i * 0.04, 0.07 + i * 0.045, t) * (1 - smoothstep(0.34, 0.46 + i * 0.03, t)));
@@ -260,12 +304,18 @@ export class Pulse {
         // The chip gives all it has and is burnt; it lies there dark until another one is pushed in.
         chip: g.t < 0 ? 0 : t < PULSE.chip - 0.4 ? 1 : t < PULSE.chip ? 1 - smoothstep(PULSE.chip - 0.4, PULSE.chip - 0.1, t) : g.loaded,
         charge: g.t < 0 ? 0 : t < PULSE.chip - 0.4 ? 2.2 * (1 - smoothstep(0.1, 0.5, t)) : g.loaded >= 1 ? breath : 0.4 * g.loaded,
-        kick, lamp: smoothstep(0, 0.1, t) * (1 - smoothstep(1.5, 2.1, t)),
+        kick, lamp: this.power(g) * (0.72 + 0.28 * g.lock),
       });
+      // The thin shaft of its light in the air, by night only.
+      const beam = (1 - sun) * this.power(g) * (1 - 0.55 * g.lock) * 0.17, [x, h, y] = this.glass(g), wide = mix(0.95, 1.5, g.lock);
+      if (beam > 0.004) rays.put(LINE.shaft, x, h, y, g.look.x, ground + 0.15, g.look.y, 0.13, wide, COLD.r * beam, COLD.g * beam, COLD.b * beam, 0, 0, g.i, 0.2);
+      const halo = this.power(g) * mix(0.16, 0.06, sun);
+      brush.disc(x, h + 0.02, y, 0.62, COLD.r * halo, COLD.g * halo, COLD.b * halo);
       // The faint light of the chip on the iron round it.
-      if (g.loaded >= 1) brush.disc(g.x - Math.cos(g.angle) * PLAN.socket.back, WALL_H + PLAN.socket.up + 0.08, g.y - Math.sin(g.angle) * PLAN.socket.back, 0.62, 0.055 * breath, 0.034 * breath, 0.16 * breath);
+      if (g.loaded >= 1) brush.disc(g.x - Math.cos(g.aim) * PLAN.socket.back, WALL_H + PLAN.socket.up + 0.08, g.y - Math.sin(g.aim) * PLAN.socket.back, 0.62, 0.055 * breath, 0.034 * breath, 0.16 * breath);
     }
     model.end();
+    rays.end();
     press.begin();
     arcs.begin(sun);
     for (const s of this.shots) this.drawShot(s, brush, ground, sun, calm);
@@ -286,7 +336,7 @@ export class Pulse {
       if (sun < 0.9) brush.fire(x, up, y, size, DUST.seen[0] * (1 - sun), DUST.seen[1] * (1 - sun), DUST.seen[2] * (1 - sun), alpha, turn, seed);
     };
     const run = t - PULSE.waves;
-    press.cone(x0, h0, y0, way, long, ground + 0.45, half, run, s.seed * 3.7, 1, 0.3 * glint);
+    press.cone(x0, h0, y0, way, long, ground + 0.45, half, run, s.seed * 3.7, 1, mix(0.16, 0.3, sun) * glint);
     // What it blows off the top of its own wall.
     if (run > 0 && run < 0.7) {
       brush.from(false);
@@ -311,16 +361,16 @@ export class Pulse {
     const a = t - HIT;
     if (a < 0) return;
     const u = a / PULSE.ring;
-    if (u < 1) press.ring(s.x, ground + 0.3, s.y, PULSE.radius, ringAt(u), s.seed * 5.3, smoothstep(0, 0.1, u) * (1 - smoothstep(0.68, 1, u)), 0.2 * glint);
+    if (u < 1) press.ring(s.x, ground + 0.3, s.y, PULSE.radius, ringAt(u), s.seed * 5.3, smoothstep(0, 0.1, u) * (1 - smoothstep(0.68, 1, u)), mix(0.09, 0.2, sun) * glint);
     // The ring beats the dust up: broken arcs, thick here and missing there, that stand a moment and thin.
-    if (a < 1.5) for (let i = 0; i < 88; i++) {
-      const w = (i / 88) * TAU + h(i, 21) * 0.16, whole = 0.5 + 0.5 * Math.sin(w * 3 + s.seed * 2.1) * Math.sin(w * 5.3 + s.seed);
-      if (whole < 0.3) continue;
+    if (a < 1.5) for (let i = 0; i < 120; i++) {
+      const w = (i / 120) * TAU + h(i, 21) * 0.16, whole = 0.5 + 0.5 * Math.sin(w * 3 + s.seed * 2.1) * Math.sin(w * 5.3 + s.seed);
+      if (whole < 0.4) continue;
       const stop = PULSE.radius * (0.45 + 0.5 * h(i, 22)), born = ringWhen(stop / PULSE.radius) * PULSE.ring;
       const front = Math.min(stop, PULSE.radius * ringAt(u)), over = Math.max(0, a - born), k = over / 0.9;
       if (k >= 1) continue;
       const d = front * (0.8 + 0.2 * h(i, 23)) + 0.55 * (1 - Math.exp(-over * 5));
-      puff(s.x + Math.cos(w) * d, ground + 0.14 + 0.45 * k, s.y + Math.sin(w) * d, (0.2 + 0.42 * h(i, 24) ** 2) * (1 + 0.6 * Math.min(1, u)) + 0.75 * k, (0.3 + 0.42 * h(i, 25)) * whole * smoothstep(0.05, 0.3, u) * (1 - k) ** 1.8, w + a, i + s.seed);
+      puff(s.x + Math.cos(w) * d, ground + 0.14 + 0.45 * k, s.y + Math.sin(w) * d, (0.15 + 0.32 * h(i, 24) ** 2) * (1 + 0.6 * Math.min(1, u)) + 0.55 * k, (0.4 + 0.45 * h(i, 25)) * whole * smoothstep(0.05, 0.3, u) * (1 - k) ** 1.8, w + a, i + s.seed);
     }
     // Small stones and tufts of grass jump where it passes.
     for (let i = 0; i < 64; i++) {
@@ -359,7 +409,7 @@ export class Pulse {
   }
 
   meshes(): THREE.Object3D[] {
-    return [this.model, this.press.mesh, this.arcs.mesh];
+    return [this.model, this.press.mesh, this.arcs.mesh, this.rays.mesh];
   }
   over(): boolean {
     return this.press.used;
@@ -369,5 +419,6 @@ export class Pulse {
     this.model.dispose();
     this.press.dispose();
     this.arcs.dispose();
+    this.rays.dispose();
   }
 }

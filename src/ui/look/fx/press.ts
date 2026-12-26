@@ -60,13 +60,15 @@ const FRAG = /* glsl */ `
         float up = sqrt(1.0 - c * c);
         // its middle runs ahead, its edges hang back; no two are bent alike
         float mid = f - 0.55 * r * (1.0 - up) + 0.3 * r * (nz(vec2(vP.y * 1.7 / r + n * 3.7, seed + n)) - 0.5);
+        // close to the gun it is still two waves, one of each panel, that run into one
+        mid -= 0.32 * (1.0 - smoothstep(0.3, 1.5, f)) * (1.0 - abs(sin(3.1416 * c)));
         float open = max(0.13, abs(vNorth)) * r * up, thick = 0.085 + 0.12 * f / len;
         float a = (vP.x - mid - open) / thick, b = (vP.x - mid + open) / thick, A = exp(-a * a), B = exp(-b * b) * 0.7;
         float torn = 0.25 + 1.0 * smoothstep(0.25, 0.7, nz(vec2(vP.y * 2.6 + n * 11.0, seed * 3.0 + n * 2.0)));
         float k = smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.8, 1.0, u)) * (1.0 - 0.1 * n) * smoothstep(1.0, 0.86, abs(c)) * torn;
         push.x += (a * A + b * B) * k; push.y += c * 0.35 * (A + B) * k;
         dense += (A + B) * k;
-        rim += (exp(-a * a * 11.0) + 0.6 * exp(-b * b * 11.0)) * k * k * smoothstep(0.35, 0.8, nz(vec2(vP.y * 5.0 + n * 17.0, seed + n * 9.0)));
+        rim += (exp(-a * a * 11.0) + 0.6 * exp(-b * b * 11.0)) * k * k * smoothstep(0.5, 0.9, nz(vec2(vP.y * 3.1 + n * 17.0, seed + n * 9.0)) * 0.8 + 0.3 * nz(vec2(vP.y * 14.0, n + seed)));
       }
       // it begins at the panels, on their own tile of wall, and leaves the rest of the base alone
       float k = vC.z * max(smoothstep(0.0, 0.4, nmBeside(vAt)), smoothstep(1.3, 0.7, length(vP)));
