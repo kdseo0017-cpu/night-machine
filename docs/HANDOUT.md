@@ -63,6 +63,7 @@ Compared with the last one, `3306320`. Its saves do not open (save version 44 in
 - **The guard of a bunker rests 6 hours,** not 2, after an ordinary raid that ended beside it.
 - **The red arrow of a raid** stands outside the whole base. When a raid came from the left it lay on the second module.
 - **A base of four modules joined out of line** keeps its light in the dark; one whole room could stay black.
+- **Flame turrets seen from close up** burn more evenly and flash about half as often. With four of them at the nearest zoom it is still above the limit of 3 flashes a second; with "reduced flashes" in the options it is not. From the usual height nothing changes.
 - **The first moment of a raid** asks less of the computer.
 - The fuel in the window of the tank is a step brighter and more amber by day.
 
