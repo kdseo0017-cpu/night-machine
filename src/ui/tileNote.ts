@@ -10,7 +10,7 @@ import { isMarked } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import type { Controls } from './controls';
 import { lastsText } from './heart';
-import { silentText, storeOf } from './ammo';
+import { silentHtml, storeOf } from './ammo';
 import { t, why } from './i18n';
 import { partDef } from './parts';
 import { LEFT_BUTTON, RIGHT_BUTTON, escape, goodsText } from './bits';
@@ -70,7 +70,7 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   const lines: string[] = [];
   if (base?.wrecked || mount?.wrecked) lines.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
   const store = mount ? storeOf(board, [mount.tile]) : null;
-  if (store) lines.push(store.silent ? `<div class="bad">${escape(silentText(store))}</div>` : `<div>${escape(t(`item.${store.item}`))} ${store.held} / ${store.most}</div>`);
+  if (store) lines.push(store.silent ? silentHtml(store) : `<div>${escape(t(`item.${store.item}`))} ${store.held} / ${store.most}</div>`);
   if (mount && !store?.silent && (b.aiming[String(mount.tile)]?.onSince ?? 0) < 0) lines.push(whyOff(board, mount.def));
   if (object && objectDef(cfg, object).device) lines.push(deviceLine(board, object));
   if (object && objectDef(cfg, object).rackVolume > 0) lines.push(`<div>${escape(goods || t('rack.empty'))}</div><span class="dim">${escape(t('rack.click'))}</span>`);

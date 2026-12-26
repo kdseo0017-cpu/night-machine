@@ -116,7 +116,7 @@ export function deviceLine(board: Board, o: DeckObject, button = false): string 
   const short = status === 'noInput' && device?.picks && !device.dishes ? inputsNow(board, o, makes).map((x) => ({ ...x, have: stockFor(board, o, x.item) })).filter((x) => x.have < x.per) : [];
   const few = short.length > 1 || short.some((x) => x.have > 0);
   const list = short.map((x) => `${t(`item.${x.item}`)} ${x.have}/${x.per}`).join(', ');
-  const kind = status === 'working' ? 'fine' : ['enough', 'plansFirst', 'noProject'].includes(status) ? 'dim' : 'bad';
+  const kind = status === 'working' ? 'fine' : ['enough', 'plansFirst', 'noProject', 'noOtter'].includes(status) ? 'dim' : 'bad';
   const text = status === 'noRoom' ? noRoomText(board, makes) : status === 'noProject' ? restText(board, o) : status === 'working' && device?.picks && !device.dishes ? t('device.making', { item: t(`item.${makes}`) }) : t(status === 'enough' && (values.n === 0 || (device?.picks && !device.dishes)) ? 'device.nothing' : few ? 'device.fewInput' : `device.${status}`, { ...values, list });
   const table = button && (status === 'nobody' || (status === 'noRoom' && !cfg.items[makes]?.fuel && !rackLack(board, makes) && nobodyMay(board, 'hauling')));
   // One line of state, but that nobody may do the work is told as well: goods alone would not get it going.

@@ -74,9 +74,11 @@ export function storeOf(board: Board, guns: readonly number[]): Store | null {
   };
 }
 
-/** Why it is silent for want of rounds, in words; '' = it is not. Want of power is told in other words. */
-export function silentText({ item, silent }: Store): string {
-  return silent === null ? '' : t(`ammo.${silent}`, { item: nameOf(item) });
+/** Why it is silent for want of rounds, as a line; '' = it is not. Want of power is told in other words. */
+export function silentHtml({ item, coming, silent }: Store): string {
+  if (silent === null) return '';
+  const soon = silent === 'unloaded' && coming > 0;
+  return `<div class="${soon ? 'dim' : 'bad'}">${escape(t(soon ? 'ammo.loading' : `ammo.${silent}`, { item: nameOf(item) }))}</div>`;
 }
 
 /** The store of these turrets on their card: the bar with its number, how much lies aboard, and what is being brought. */
@@ -119,7 +121,7 @@ function runningOut(board: Board): Map<string, number> {
 }
 
 /** Where an item is made: the kind of machine, and one of them that stands. */
-function makerOf({ b, cfg }: Board, item: string): { def: string; stands: DeckObject | undefined } {
+export function makerOf({ b, cfg }: Board, item: string): { def: string; stands: DeckObject | undefined } {
   const def = Object.keys(cfg.objects).find((id) => cfg.objects[id]?.device?.makes.includes(item)) ?? '';
   return { def, stands: b.objects.find((o) => o.def === def) };
 }

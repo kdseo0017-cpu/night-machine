@@ -75,6 +75,20 @@ describe('the store of a turret', () => {
     }
   });
 
+  it('empty, with an otter on its way to load it, says that and no fault', () => {
+    const { session, b, guns, look, fill, lay } = setup();
+    fill(guns[0]!, 0);
+    lay(FULL);
+    const coming = { item: ROUND, amount: 50, from: { at: 'stock', id: 0 }, to: { at: 'mount', id: guns[0]! }, held: true, picks: [] };
+    b.otters[0]!.haul = coming as unknown as (typeof b.otters)[number]['haul'];
+    const store = storeOf(look(), [guns[0]!])!;
+    expect(store).toMatchObject({ silent: 'unloaded', coming: 50 });
+    const card = thingCard(session, look(), guns[0]!);
+    expect(card).toContain(t('ammo.loading'));
+    expect(card).not.toContain(t('ammo.unloaded'));
+    expect(card).not.toContain('class="bad"');
+  });
+
   it('that no otter can get to says so, on the card, under the mouse and in a notice', () => {
     const { session, board, b, map, guns, look, fill, lay, chips } = setup();
     const { width } = board.d;

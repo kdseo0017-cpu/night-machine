@@ -15,7 +15,8 @@ Compared with the last one, `b59760c4`. Its saves do not open (save version 47 i
 - **Great battles run more smoothly.** With hundreds of monsters the screen, the walls and the guns are worked out with less effort; no rule differs. The page of "Measure speed" plays a great battle too.
 - **A base of up to sixteen modules** is lit rightly however its modules lie, with the ground beside it and the blur of the drive. Before, it was four parts at most.
 - **Bare ground is dug last:** otters do all other work of the same mark first, and one that digs there comes in after the piece it is at when other work waits, also when a turret has less than a third of its ammunition. A fuel field keeps its place, and so does a spot you sent an otter to by hand. On trial.
-- **The first steps** in the guide name only what is still missing for food.
+- **The first steps** in the guide name only what is still missing for food, and the one about turrets asks for an order of steel rounds as well.
+- **No workbench yet?** The notice about rounds and the turret's card in the build drawer say that it has to be built first. A turret that is just being loaded, and a bench that an otter has yet to come to, are no longer told of as faults.
 - **The pickaxe over what is to be dug** keeps its dark edge from far away.
 - **At more than three times the speed** a shell's burst lights its surroundings less than half as strongly, on trial.
 

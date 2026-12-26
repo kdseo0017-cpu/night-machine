@@ -3,6 +3,7 @@ import type { Board } from '../sim/battle/battle';
 import { hourTicks, type Sky } from '../sim/battle/calendar';
 import { asksNothing, isDish } from '../sim/battle/food';
 import { markedTiles } from '../sim/battle/outside';
+import { ammoOf } from '../sim/battle/rounds';
 
 export interface GuideLine {
   text: string;
@@ -53,11 +54,12 @@ export function guideLines(board: Board, built: boolean, sky: Pick<Sky, 'dark' |
   const parts = Object.entries(food).flatMap(([text, seen]) => (seen ? [] : [text]));
   const meals = line('guide.food', parts.length === 0);
   if (!meals.done && parts.length < Object.keys(food).length) meals.left = parts;
+  const ordered = (item: string | undefined): boolean => item === undefined || !asksNothing(board, item) || b.targets[item]?.paused === true;
   const first = [
     line('guide.walls', raided || d.rooms.length > 0),
     line('guide.beds', count((x) => x.bed && !x.forPatients) >= b.otters.length),
     line('guide.gear', count((x) => x.gearRack) > 0),
-    line('guide.turret', Object.keys(map.mount).length >= 2 && count((x) => x.firingStep) > 0),
+    line('guide.turret', Object.keys(map.mount).length >= 2 && count((x) => x.firingStep) > 0 && (raided || Object.values(map.mount).every((x) => ordered(ammoOf(cfg, x.def)?.item)))),
     meals,
     line('guide.rack', count((x) => x.rackVolume > 0) > 0),
     line('guide.ore', (b.dug.ore ?? 0) > 0 || markedTiles(board).some((tile) => (board.d.land[tile] ?? 0) !== 0)),
