@@ -13,9 +13,11 @@ const STEEL = own('#64655f', 0.75, 0.08), DARK = own('#33363a', 0.75, 0.1), CRAD
 /**
  * The fuel, deep at the rims and clearer towards the middle, the gleam of the glass over it, and the edge where it ends.
  * All of it has a trace of light of its own, far below that of a lamp: at night, on a deck without a light, it is still
- * amber and not black, and by day it keeps its depth.
+ * amber and not black, and by day it keeps its depth. It is dull, not smooth as lamps are: a tank stands under the lamp of
+ * its room, which a smooth face would mirror, and then the fuel is white.
  */
-const FUEL = glowPaint('#b8821e', 1, 1), DEEP = glowPaint('#452a09', 1, 1), GLEAM = glowPaint('#d09a4a', 1, 1), EDGE = glowPaint('#e0ad58', 1, 1), DIM = 0.155;
+const thick = (hex) => ({ ...glowPaint(hex, 1, 1), r: 0.95 });
+const FUEL = thick('#b8821e'), DEEP = thick('#452a09'), GLEAM = thick('#d09a4a'), EDGE = thick('#e0ad58'), DIM = 0.155;
 /** What ran out: the same, spread thin over the floor and dirty. */
 const GRAIN = own('#3d3019', 0.85);
 

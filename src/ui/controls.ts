@@ -15,7 +15,7 @@ import { moduleProblem } from '../sim/battle/modules';
 import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, otterFloor, staysDoor, yields } from '../sim/battle/placement';
 import { planOnTile } from '../sim/battle/waiting';
 import { firingBefore, plannedMounts, standing, type Outlook } from '../sim/battle/outlook';
-import { atOnce, readPower } from '../sim/battle/power';
+import { readPower } from '../sim/battle/power';
 import { goalBefore, goalProblem } from '../sim/battle/travel';
 import { isOpen } from '../sim/battle/research';
 import { shockProblem } from '../sim/battle/shock';
@@ -25,7 +25,9 @@ import { gunAim, launcherAim, letThemAim, turretAim, type Aim } from './aim';
 import { ottersAt } from './panels';
 import { hasTurret, hasWallUnder, planHere, planOfPart } from './parts';
 import { bunkerAt, callOf } from './rescueCall';
+import type { Layer } from './layers';
 import type { Session } from './session';
+import { together, type Span } from './together';
 
 /** Milliseconds within which a second click belongs to the first one. */
 const TWICE = 350;
@@ -58,7 +60,7 @@ export interface Gauge extends Outlook {
   /** Does it push a turret out, itself or another? */
   breaks: boolean;
   /** How many can fire at once, before it stands there and after. */
-  atOnce: [before: number, after: number];
+  atOnce: [before: Span, after: Span];
 }
 
 export interface Preview {
@@ -102,7 +104,7 @@ export class Controls {
   every = false;
   /** The last left click, and the last order for a turret, for the second one of a double click. */
   private last = { tile: -1, at: -Infinity };
-  private aimedLast = { monster: -1, by: '', at: -Infinity };
+  private aimedLast = { target: -1, by: '', at: -Infinity };
   /** Has something been placed since the button went down? */
   private stroke = false;
   /** Where the stroke under way has put something last, or -1. */
@@ -177,7 +179,7 @@ export class Controls {
   /** How the launcher in hand or the picked turrets are aimed, or null. */
   aimed(board: Board): Aim | null {
     if (this.tool.kind === 'shock') return launcherAim(board, this.tool.otter, this.hover);
-    const turrets = turretAim(board, this.guns(board), this.monster);
+    const turrets = turretAim(board, this.guns(board), this.monster, this.hover);
     return turrets ?? (this.tool.kind === 'hand' ? gunAim(board, [this.sent(board)], this.meant(board)) : null);
   }
 
@@ -411,12 +413,31 @@ export class Controls {
     const { state } = session.world;
     // Without it: a plan that makes room for it is gone too, and one that is carried stands nowhere.
     const without = plannedMounts(board, (j) => j.tile === tile || (carried && j.from === tool.from));
-    const before = atOnce(board.config, readPower(state, board.config).output, without).can;
+    const before = together(board.config, readPower(state, board.config).output, without);
     if (carried) delete without[String(tool.from)];
     const off = (o: Outlook): number => o.claims.filter((c) => !c.on).length;
     const mounts = { ...without, [tile]: standing(tool.def) };
     const outlook = firingBefore(board, state, mounts, tile);
-    return { ...outlook, tile, mounts, breaks: off(outlook) > off(firingBefore(board, state, without, tile)), atOnce: [before, atOnce(board.config, outlook.output, mounts).can] };
+    return { ...outlook, tile, mounts, breaks: off(outlook) > off(firingBefore(board, state, without, tile)), atOnce: [before, together(board.config, outlook.output, mounts)] };
+  }
+
+  /** Who would fire before the outer wall under the mouse, and for which wall, which turrets and which tick that is so. */
+  private before: { of: readonly unknown[]; outlook: Outlook } | null = null;
+
+  /**
+   * Who would fire if a raid stood before the outer wall under the mouse (director, 2026-12-26), with nothing in hand and
+   * the generator's card open, or the `layer` of the power on. The turrets' own rule answers it, as for a turret in hand.
+   */
+  facing(session: Session, layer: Layer | null): Outlook | null {
+    const { hover, inspected } = this;
+    const board = session.board();
+    const { b, cfg, d, map } = board;
+    if (this.tool.kind !== 'hand' || d.outer[hover] !== 1) return null;
+    const open = inspected >= 0 && !this.floor ? d.objects.get(d.objectOn[inspected] ?? -1) : undefined;
+    if (layer !== 'power' && !(open && objectDef(cfg, open).fuelStore)) return null;
+    const of = [hover, session.world.clock.tick, b, d.mapRev, d.objectsRev, b.tier];
+    if (this.before?.of.every((x, i) => x === of[i]) !== true) this.before = { of, outlook: firingBefore(board, session.world.state, map.mount, hover) };
+    return this.before.outlook;
   }
 
   /** Where the machine would go with a click at the mouse: how many tiles from where it is, and why it cannot. Null without the tool for it. */
@@ -777,10 +798,20 @@ export class Controls {
     return true;
   }
 
-  /** Whoever hammers on a monster means it, and does not take the order back with every other click. */
-  private sendOnce(session: Session, order: GameCommand, monster: number, when: number): void {
-    const again = this.aimedLast.monster === monster && this.aimedLast.by === order.type && when - this.aimedLast.at < TWICE;
-    this.aimedLast = { monster, by: order.type, at: when };
+  /** The picked flame turrets are pointed at the ground under the mouse, or left to themselves if they are already. False = none of them can be. */
+  private holdGuns(session: Session, board: Board, when = performance.now()): boolean {
+    const aim = this.monster < 0 ? turretAim(board, this.guns(board), -1, this.hover) : null;
+    if (!aim?.order) return false;
+    this.sendOnce(session, aim.order, this.hover, when);
+    return true;
+  }
+
+  /** Whoever hammers on a monster or a place means it, and does not take the order back with every other click. */
+  private sendOnce(session: Session, order: GameCommand, target: number, when: number): void {
+    // A second click would take the order back, which is an order of another type: what counts is who is ordered about.
+    const by = 'otters' in order ? 'otters' : 'turrets';
+    const again = this.aimedLast.target === target && this.aimedLast.by === by && when - this.aimedLast.at < TWICE;
+    this.aimedLast = { target, by, at: when };
     if (again) return;
     session.send(order);
     this.clicked();
@@ -822,7 +853,7 @@ export class Controls {
   order(session: Session): boolean {
     if (this.send(session) || this.fetching(session)) return true;
     const board = session.board();
-    if (this.letGuns(session, board)) return true;
+    if (this.holdGuns(session, board) || this.letGuns(session, board)) return true;
     if (this.selected < 0) return false;
     if (!this.orders(board)) {
       const why = this.sendProblem(board);

@@ -1,4 +1,4 @@
-// Aims the flame turrets by hand in a real browser with the real mouse: pick one, send it, take it back, pick all with a double click.
+// Aims the flame turrets by hand in a real browser with the real mouse: pick one, send it, point it at the ground, take it back, pick all with a double click.
 // Then a basic turret, a mortar, and an otter in combat gear.
 //   npm run build && node tools/aim-check.mjs [size=838x870] [painter=plain|look|light] [outDir=dist/aim] [page=dist/night-machine.html] [parts=turrets,otter]
 // Needs Playwright with a Chromium on the machine, like tools/browser-check.mjs. Exits 1 on anything that is not so.
@@ -38,8 +38,8 @@ await wait(500);
 const read = () =>
   page.evaluate(() => {
     const { state } = globalThis.nightMachine.world();
-    const { byHand, monsters, leverDown, raid, deck, otters, objects } = state.battle;
-    return { byHand: byHand ?? {}, monsters: monsters.map(({ id, x, y, def, heat }) => ({ id, x, y, def, heat })), leverDown, raid: raid !== null, deck, width: state.map.width, mount: state.map.mount, steps: objects.filter((o) => o.def === 'firingStep').map((o) => o.tile), otters: otters.map(({ id, x, y, cost, outfit, down, order, sentAt }) => ({ id, x, y, cost, outfit, down, order, sentAt })) };
+    const { byHand, byPlace, monsters, leverDown, raid, deck, otters, objects } = state.battle;
+    return { byHand: byHand ?? {}, byPlace: byPlace ?? {}, monsters: monsters.map(({ id, x, y, def, heat }) => ({ id, x, y, def, heat })), leverDown, raid: raid !== null, deck, width: state.map.width, mount: state.map.mount, steps: objects.filter((o) => o.def === 'firingStep').map((o) => o.tile), otters: otters.map(({ id, x, y, cost, outfit, down, order, sentAt }) => ({ id, x, y, cost, outfit, down, order, sentAt })) };
   });
 /** Where a monster is seen now: it glides between its tiles. */
 const body = async (id) => {
@@ -137,9 +137,26 @@ const ground = async () => {
   return null;
 };
 const empty = await ground();
-if (empty && Object.keys(now.byHand).length > 0) {
+expect(empty !== null, 'bare ground outside is on the screen');
+if (empty) {
+  await page.mouse.move(empty.x, empty.y);
+  await wait(300);
+  await film();
+  expect(/Hold this direction/.test(await page.textContent('#tip')), `the note says what a right click on the ground does (${await page.textContent('#tip')})`);
+  await picture('3-over-the-ground');
   await press(empty, 'right');
-  expect(Object.keys((await read()).byHand).length === 0 && (await page.isVisible('#info')), 'a right click on bare ground takes the order back, and the window stays');
+  now = await read();
+  expect(Object.keys(now.byHand).length === 0 && Object.keys(now.byPlace).join() === String(flame) && (await page.isVisible('#info')), `it holds the direction instead, and the window stays (${JSON.stringify(now.byPlace)})`);
+  expect(/aim by itself/.test(await page.textContent('#tip')), 'the same place again would take it back');
+  await page.mouse.move(12, height / 2);
+  await picture('3-holds-a-direction');
+  await page.click('#pause');
+  await film(50);
+  expect(Object.keys((await read()).byPlace).length === 1, 'it holds as time passes');
+  await picture('3-burns-that-way');
+  await page.click('#pause');
+  await press(empty, 'right');
+  expect(Object.keys((await read()).byPlace).length === 0, 'and the click takes it back');
 }
 await wait(500);
 await page.mouse.move(gun.x, gun.y);

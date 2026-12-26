@@ -21,7 +21,7 @@ import { Controls } from './controls';
 import { signsOf } from './signs';
 import { otterHtml } from './otterCard';
 import { panelHtml } from './thingCard';
-import { adviceText, graceText } from './timeWords';
+import { adviceText, against, graceText } from './timeWords';
 import { EARLIER, parseRecord, parseSlot, Session, type SlotFile } from './session';
 import './testHouse';
 
@@ -54,6 +54,8 @@ describe('texts', () => {
     const { battle, buildings } = battleConfig;
     for (const o of battle.start.otters) expect(o.name in TEXTS.en).toBe(true);
     for (const id of [...Object.keys(buildings), ...Object.keys(battle.objects)]) expect([id, `thing.${id}` in TEXTS.en]).toEqual([id, true]);
+    // The short names in the examples of what fires together.
+    for (const id of Object.keys(battle.weapons).filter((x) => x in buildings)) expect([id, `gun.${id}` in TEXTS.en]).toEqual([id, true]);
     const plain = lookOf('nothing');
     for (const id of [...Object.keys(buildings), ...Object.keys(battle.objects), ...Object.keys(battle.terrain), ...Object.keys(battle.monsters)]) expect([id, lookOf(id) === plain]).toEqual([id, false]);
     for (const id of Object.keys(battle.items)) expect([id, itemLook(id) === itemLook('nothing'), itemSign(id) === '', `item.${id}` in TEXTS.en, `item.${id}.about` in TEXTS.en]).toEqual([id, false, false, true, true]);
@@ -216,22 +218,41 @@ describe('a session', () => {
     expect(line(graceSeconds)).toBe(t('banner.noFuel', { n: graceSeconds }));
   });
 
+  it('what suffices never looks short for the rounding, and what does not always does', () => {
+    expect(against(96.4, 96.2)).toEqual({ have: 96, need: 96 });
+    expect(against(96.9, 90.2)).toEqual({ have: 96, need: 91 });
+    expect(against(96, 96)).toEqual({ have: 96, need: 96 });
+    expect(against(96.2, 96.4)).toEqual({ have: 96, need: 97 });
+    expect(against(95.9999999, 96.4)).toEqual({ have: 96, need: 97 });
+    for (let have = 0; have < 6; have += 0.07) for (let need = 0; need < 6; need += 0.07) {
+      const said = against(have, need);
+      expect(said.have < said.need).toBe(have < need);
+      expect(said.have).toBeLessThanOrEqual(have + 1e-6);
+      expect(Math.abs(said.need - need)).toBeLessThan(1 + 1e-6);
+    }
+  });
+
   it('says when to leave for the dark, and never to leave while that wastes fuel', () => {
     setLang('en');
     const board = new Session(start).board();
     const rate = board.config.tickRate;
-    const line = (advice: FuelPlan['advice'], ticks: number, raid = false, leverDown = false): string => {
+    const line = (advice: FuelPlan['advice'], ticks: number, raid = false, leverDown = false, from = 0): string => {
       board.b.raid = raid ? ({} as typeof board.b.raid) : null;
       board.b.leverDown = leverDown;
-      return adviceText(board, { have: 45, need: 48.2, needFor: 'last', advice, ticks }, 60);
+      return adviceText(board, { have: 45, need: 48.2, needFor: 'last', advice, ticks, from }, 60);
     };
     expect(line('leave', 55 * rate)).toBe(t('banner.warning', { n: 55 }));
     expect(line('leave', 0)).toBe(t('banner.warningLast'));
     expect(line('leave', 55 * rate, true)).toBe(t('banner.warningRaid', { n: 60 }));
     expect(line('leave', 55 * rate, true)).not.toMatch(/lever/i);
     // The lever stops the clock: no hurry while it is down in a raid.
-    for (const advice of ['leave', 'wait', 'short'] as const) expect(line(advice, 55 * rate, true, true)).toBe('');
+    for (const advice of ['leave', 'wait', 'tight', 'short'] as const) expect(line(advice, 55 * rate, true, true)).toBe('');
     expect(line('wait', 27 * rate)).toBe(t('banner.wait', { n: 27 }));
+    // It only just suffices: both ends of the time are said, one when they are the same, and only the end once it has begun.
+    expect(line('tight', 55 * rate, false, false, 20 * rate)).toBe(t('banner.tight', { from: 20, n: 55 }));
+    expect(line('tight', 55 * rate, false, false, 54.5 * rate)).toBe(t('banner.tightAt', { n: 55 }));
+    expect(line('tight', 55 * rate)).toBe(t('banner.tightNow', { n: 55 }));
+    expect(line('tight', 55 * rate, true)).toBe(t('banner.warningRaid', { n: 60 }));
     expect(line('short', 50 * rate)).toBe(t('banner.digOn', { h: 4, n: 50 }));
     expect(line('anchor', 0)).toBe(t('banner.anchor'));
     expect(line('anchorDig', 0)).toBe(t('banner.anchorDig'));

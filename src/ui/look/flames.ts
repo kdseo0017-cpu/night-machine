@@ -20,8 +20,11 @@ import type { Strokes } from './strokes';
 const AGAIN = 0.35;
 /** How fast the bakes are played: a little slower than life they weigh more, and the eyes have less to follow. [Claude, for testing] */
 const PACE = { jet: 0.74, fire: 0.8, spread: 0.12 };
-/** The range in tiles that the bake, its lamps and its fires on the ground are made for; for another they are drawn longer or shorter. */
-const MADE_FOR = 4;
+/**
+ * How far from its turret the bake is seen to burn at its own size, in tiles, measured on pictures: it is drawn as much longer or
+ * shorter, with its lamps and its fires on the ground, as the picture has to end where the heat ends.
+ */
+const SEEN = 5.2;
 /** Tiles that fuel flies in a second, for how a swinging jet bends. [Claude, for testing] */
 const FLIES = 15;
 /** The most a jet turns from one of its `BENDS` to the next, in radians: a little more than the nozzle's own speed makes. */
@@ -116,8 +119,8 @@ export class Flames {
   /** The last moment of the jet's bake. */
   private final = 0;
 
-  /** A jet burns out of the projector on this tile, for so many seconds more unless it is called for again. */
-  burns(tile: number, from: Spot, angle: number, range: number, holds: number): void {
+  /** A jet burns out of the projector on this tile, as far as `reach`, for so many seconds more unless it is called for again. */
+  burns(tile: number, from: Spot, angle: number, reach: number, holds: number): void {
     const jet = this.burning.get(tile);
     if (jet && jet.shut < AGAIN) {
       if (jet.shut >= 0) jet.age = jet.last + jet.shut;
@@ -128,7 +131,7 @@ export class Flames {
     }
     // The last of the fuel burns out while the new catches fire.
     if (jet) this.dying.push(jet);
-    this.burning.set(tile, { tile, x: from.x, y: from.y, long: range / MADE_FOR, age: 0, heard: 0, holds, shut: -1, looks: Array<number>(LOOK.kept).fill(angle), since: 0, seed: this.seeds++, drops: 0, last: 0, ends: 0, ending: 0, glows: 0 });
+    this.burning.set(tile, { tile, x: from.x, y: from.y, long: reach / SEEN, age: 0, heard: 0, holds, shut: -1, looks: Array<number>(LOOK.kept).fill(angle), since: 0, seed: this.seeds++, drops: 0, last: 0, ends: 0, ending: 0, glows: 0 });
   }
 
   /** 0-1: how hot the air is where a jet burns. */

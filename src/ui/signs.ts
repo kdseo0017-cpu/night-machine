@@ -6,6 +6,7 @@ import { footprint, objectDef, roomAt, type Box } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { rackAt, rackGroup } from '../sim/battle/goods';
 import { patchOf } from '../sim/battle/outside';
+import { reachOf } from '../sim/battle/byHand';
 import { buildProblem, coverage, fronts, jobTiles, otterFloor, servedFrom } from '../sim/battle/placement';
 import { hangsAt, hungBefore, outward, overField } from '../sim/battle/rig';
 import type { Job } from '../sim/battle/types';
@@ -44,6 +45,8 @@ export interface Signs {
   fire: { def: string; tile: number; /** Others of its kind that are picked with it: their fields are one. */ more?: readonly number[] } | null;
   /** Who would fire, and who would lack the power, with the turret in hand where it is held (`Controls.gauge`). */
   power?: Outlook | null;
+  /** The same before the outer wall under the mouse, with the generator's card open (`Controls.facing`). */
+  facing?: Outlook | null;
   hover: { tile: number; refused: boolean } | null;
   /** The tiles of the thing or of the plan whose panel is open; racks that touch are open as one. */
   frame: readonly number[];
@@ -84,6 +87,13 @@ export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: 
  */
 export function fieldTiles(board: Board, def: string, guns: readonly number[]): ReadonlySet<number> {
   return new Set(guns.flatMap((tile) => coverage(board, def, tile)));
+}
+
+/** The part of it in which they look for targets by themselves, for guns that reach further than that; else null. */
+export function lookTiles(board: Board, def: string, guns: readonly number[]): ReadonlySet<number> | null {
+  const weapon = board.cfg.weapons[def];
+  if (!weapon || reachOf(weapon) <= weapon.range) return null;
+  return new Set(guns.flatMap((tile) => coverage(board, def, tile, weapon.range)));
 }
 
 /** `watching` = a record is played: nothing can be ordered. */

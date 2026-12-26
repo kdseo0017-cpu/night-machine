@@ -6,6 +6,7 @@ import type { DeckObjectDef } from '../../config';
 import type { PathMode, TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
+import { reachOf } from './byHand';
 import { FOUR, eachDeckTile, eyes, footprint, frontOf, isEdgeTile, isOuterTile, landAt, objectDef, outerNeighbours, seen } from './derive';
 import { isRaise, raisedTo, raiseProblem, sameKind } from './raise';
 import { isOpen } from './research';
@@ -657,9 +658,10 @@ export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | stri
 
 /**
  * What a turret kind on this wall, or an otter on a firing step here, could shoot at: every tile in range and in sight
- * (for arc fire: of anyone on the machine's side) where a monster can stand.
+ * (for arc fire: of anyone on the machine's side) where a monster can stand. For a flame all that it can heat; `within` = only
+ * so many tiles away.
  */
-export function coverage(g: Board, def: string, tile: TileIndex): TileIndex[] {
+export function coverage(g: Board, def: string, tile: TileIndex, within = Infinity): TileIndex[] {
   const step = own(g.cfg.objects, def)?.firingStep === true;
   const weapon = own(g.cfg.weapons, step ? g.cfg.otter.weapon : def);
   if (!weapon || !inBounds(g.map, tile)) return [];
@@ -669,12 +671,13 @@ export function coverage(g: Board, def: string, tile: TileIndex): TileIndex[] {
   const x = tile % d.width;
   const y = Math.floor(tile / d.width);
   const out: TileIndex[] = [];
-  const reach = Math.floor(weapon.range);
+  const far = Math.min(reachOf(weapon), within);
+  const reach = Math.floor(far);
   for (let ty = Math.max(0, y - reach); ty <= Math.min(d.height - 1, y + reach); ty++) {
     for (let tx = Math.max(0, x - reach); tx <= Math.min(d.width - 1, x + reach); tx++) {
       const d2 = (tx - x) * (tx - x) + (ty - y) * (ty - y);
       const t = ty * d.width + tx;
-      if (d2 > weapon.range * weapon.range || d2 < weapon.minRange * weapon.minRange || d.ground[t] !== 1) continue;
+      if (d2 > far * far || d2 < weapon.minRange * weapon.minRange || d.ground[t] !== 1) continue;
       if (from.some((v) => seen(d, v, t))) out.push(t);
     }
   }
