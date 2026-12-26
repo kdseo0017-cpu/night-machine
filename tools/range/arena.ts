@@ -399,9 +399,33 @@ export class Arena {
         if (h.slow) [m.cost, m.progress] = [m.cost * STILL, m.progress * STILL];
       }
       h.left -= seconds;
+      this.block(m);
       if (h.left <= 0 && h.slow) [m.cost, m.progress] = [Math.round(m.cost / STILL), Math.floor(m.progress / STILL)];
     }
     this.held = this.held.filter((h) => h.left > 0);
+    this.unblock();
+  }
+
+  /** Tiles on which one stands still: the others walk round them. The game's own crowd walks through one another. */
+  private readonly shut = new Set<number>();
+  private readonly shutNow = new Set<number>();
+  private block(m: Monster): void {
+    const { d } = this.session.board();
+    for (const t of [m.y * d.width + m.x, m.toY * d.width + m.toX]) if (this.shut.has(t) || d.outWalk[t] === 1) this.shutNow.add(t);
+  }
+  private unblock(): void {
+    const { d } = this.session.board();
+    for (const t of this.shut) if (!this.shutNow.has(t)) {
+      d.outWalk[t] = 1;
+      d.outStale = true;
+    }
+    for (const t of this.shutNow) if (d.outWalk[t] === 1) {
+      d.outWalk[t] = 0;
+      d.outStale = true;
+    }
+    this.shut.clear();
+    for (const t of this.shutNow) this.shut.add(t);
+    this.shutNow.clear();
   }
 
   /** Takes these off the map: what killed them has no rules yet. */
