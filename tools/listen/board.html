@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소리 듣기 1</title>
+<style>
+html { background: #0a0d11; }
+body { margin: 0 auto; max-width: 780px; padding: 24px 16px 48px; box-sizing: border-box; color: #e8edf0; font: 15px/1.5 Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; word-break: keep-all; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 28px 0 8px; color: #c4ced5; }
+p { margin: 0 0 8px; color: #98a5ae; font-size: 14px; }
+#state { min-height: 21px; margin-top: 8px; color: #ffd9a8; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+button { font: inherit; color: inherit; background: #1b2229; border: 1px solid #323c45; border-radius: 6px; padding: 10px 12px; cursor: pointer; text-align: left; }
+button:hover { background: #28323b; }
+button:focus-visible, input:focus-visible { outline: 2px solid #ff9a2e; outline-offset: 2px; }
+button.on { border-color: #ff9a2e; color: #ffd9a8; background: #3a2c1b; }
+button b { display: inline-block; width: 1.5em; color: #98a5ae; font-weight: 500; }
+label { display: grid; grid-template-columns: 90px 1fr 36px; align-items: center; gap: 12px; padding: 4px 0; }
+label output { text-align: right; font-variant-numeric: tabular-nums; color: #98a5ae; }
+input[type=range] { width: 100%; accent-color: #ff9a2e; }
+#layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 20px; }
+.layer { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 10px; color: #6d7a83; font-size: 14px; }
+.layer.on { color: #e8edf0; }
+.layer i { height: 4px; background: #1b2229; border-radius: 2px; overflow: hidden; }
+.layer u { display: block; height: 100%; width: 0; background: #ff9a2e; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+h3 { font-size: 14px; margin: 16px 0 6px; font-weight: 600; }
+button b { width: auto; color: inherit; }
+button small { display: block; font-size: 13px; color: #98a5ae; }
+.bar { position: sticky; bottom: 0; background: #0a0d11; border-top: 1px solid #323c45; padding: 10px 0; margin-top: 28px; display: grid; grid-template-columns: auto auto 1fr; gap: 8px; align-items: center; }
+@media (max-width: 560px) { .three { grid-template-columns: 1fr; } .bar { grid-template-columns: 1fr 1fr; } .bar div { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<h1>소리 듣기 1 · <!--__STAMP__--></h1>
+<p>게임에서 나는 효과음 전부입니다. 모두 첫 판이고, 귀로 듣고 고칠 차례입니다. 헤드폰이나 큰 스피커로 들으면 낮은 소리까지 들립니다.</p>
+<p id="state"></p>
+<h2>무기 다섯 가지, 셋 중 고르기</h2>
+<p>가 · 나 · 다는 성격이 서로 다릅니다. 누르면 그 소리가 나고, 아래 싸움에도 고른 소리가 쓰입니다.</p>
+<div id="weapons"></div>
+<h2>싸움으로 듣기</h2>
+<p>한 번 더 누르면 멈춥니다. 6배속에서는 작은 소리를 많이 덜어 냅니다.</p>
+<div class="three">
+<button data-mix="small" data-speed="1"><b>작은 싸움</b><small>1배속</small></button>
+<button data-mix="big" data-speed="1"><b>큰 싸움</b><small>1배속</small></button>
+<button data-mix="guns" data-speed="1"><b>기관포 두 문과 함께</b><small>1배속</small></button>
+<button data-mix="small" data-speed="6"><b>작은 싸움</b><small>6배속</small></button>
+<button data-mix="big" data-speed="6"><b>큰 싸움</b><small>6배속</small></button>
+<button data-mix="guns" data-speed="6"><b>기관포 두 문과 함께</b><small>6배속</small></button>
+</div>
+<div id="groups"></div>
+<div class="bar">
+<button id="stop"><b>모두 멈춤</b></button>
+<button id="withMusic"><b>음악 깔기</b></button>
+<div>
+<label>전체<input id="volume" type="range" min="0" max="100" value="70"><output id="volumeNow"></output></label>
+<label>효과음<input id="effects" type="range" min="0" max="100" value="100"><output id="effectsNow"></output></label>
+</div>
+</div>
+<script>/*__JS__*/</script>
+<!--__BAKED__-->
+</body>
+</html>

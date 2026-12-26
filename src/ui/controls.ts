@@ -134,7 +134,7 @@ export class Controls {
   /** `remark` = says why not right beside the mouse, instead of at the top of the screen. */
   constructor(
     private readonly refuse: (reason: string) => void,
-    private readonly clicked: () => void,
+    private readonly clicked: (what?: 'place' | 'cancel') => void,
     private readonly remark: (reason: string) => void = refuse,
   ) {}
 
@@ -644,7 +644,7 @@ export class Controls {
       if (typeof target === 'string' || target.layer !== wiping.layer || target.def !== wiping.def || target.wrecked !== wiping.wrecked) continue;
       once(`thing ${target.tile}`, { type: 'demolish.order', tile: target.tile, more: this.stroke });
     }
-    if (taken) this.clicked();
+    if (taken) this.clicked('cancel');
   }
 
   /**
@@ -684,7 +684,7 @@ export class Controls {
     const { tool, hover } = this;
     const send = (command: GameCommand): void => {
       session.send(command);
-      this.clicked();
+      this.clicked(command.type === 'build.place' ? 'place' : undefined);
     };
     if (hover < 0) {
       if (tool.kind === 'hand' && this.sends(board)) this.close();
@@ -900,7 +900,7 @@ export class Controls {
     const plan = this.sends(board) ? undefined : this.planAt(board, this.hover);
     if (!plan) return false;
     session.send({ type: 'job.cancel', job: plan.id });
-    this.clicked();
+    this.clicked('cancel');
     return true;
   }
 }

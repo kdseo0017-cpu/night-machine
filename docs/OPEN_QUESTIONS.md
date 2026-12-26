@@ -1281,7 +1281,7 @@ Ordered by the director on 2026-12-26: the seat for the music, the quiet after a
 - **MU-R5 The quiet after a battle.** The three rising notes that said "raid over" are gone, because only cooling steel, the last case and embers are to be heard. The generator's hum sinks to under a third for these two seconds. Embers are heard when a flame turret burned in that raid; there is no thermite yet. Sounds of things that really happen meanwhile are still heard.
 - **MU-R6 A long pause** is one of more than 20 seconds: the music goes down to a quarter of itself within six.
 - **MU-R7 The title** has music from the first click or key anywhere on the page. The generator's hum is not heard there.
-- **MU-R8 Volumes.** "Volume" stays and governs all of it. Below it are music (70 at first) and effects (100, which is as loud as before). With music at 0, or with the sound off, no layer runs.
+- **MU-R8 Volumes.** "Volume" stays and governs all of it. Below it are music (70 at first) and effects (100). With music at 0, or with the sound off, no layer runs.
 - **MU-R9 When a run ends,** lost or won, the piece after a battle plays.
 - **MU-R10 Places for sounds to come,** silent now: last rounds of a magazine, empty breech, reloading, a case that falls, a case trodden on. Every shot already asks for the falling case; the others wait for a rule that knows of magazines or of cases on the floor.
 
@@ -1291,7 +1291,22 @@ Ordered by the director on 2026-12-26: the seat for the music, the quiet after a
 ### Found while building
 
 - The effects alone went past the limit when many guns and blasts sounded together: well past it with "volume" at 100, as before the music, and just barely at the 70 it starts with. Mended with a soft ceiling at the very end [ops]: what is louder than 0.8 of the limit is bent and stays below 0.98 of it; everything quieter passes unchanged.
-- The short melodies that are left (the light returns, the run is lost, power comes on) are in another key than the music. Whether they stay is for the director.
+- The short melodies that were left (the light returns, the run is lost, power comes on) are gone [ops 2026-12-26]: they are now air and steel like the rest.
+
+### The first full set of effects (2026-12-26)
+
+Ordered for the morning file: rough allowed, the director tunes the weapons by ear afterwards. All is made in code. Nobody who built it could hear it.
+
+- **SF-R1 All voices, loudness, gaps and pitches** are for testing (`src/ui/sfx/table.ts`, `voices.ts`). For each weapon two other ways lie on the listening board; the game plays the first.
+- **SF-R2 The order when much sounds at once** is ops': otter down, wall breaks, alarm, the player's click, weapons, work. Whatever is further back steps back for a moment, to between a third and three quarters. In a fight the click is up to twice as loud as in the quiet.
+- **SF-R3 The horn** blows three times for a raid, 2.5 seconds apart, and then is silent although the lever is still up; before, a siren wailed for up to 12 seconds. The warning of the dark is the same horn from far off, twice.
+- **SF-R4 The lever:** the hum falls away with the lamps for about two seconds and comes back about a fourth deeper for the fight.
+- **SF-R5 One dry stroke** stands for a finished research, the notice before the dark, the light that is near, a call for rescue and an era that falls short.
+- **SF-R6 Fast time.** From speed 6 shots come at a third of their density and softer; hits, building, mending, digging and machines are silent. Between 1 and 6 they thin a little.
+- **SF-R7 Zoom.** Work is heard in full up to 18 tiles from top to bottom and not at all from 34; the hum grows a little with height.
+- **SF-R8 A pause** also stops what is still ringing of shots and work. Clicks and signals go on.
+- **SF-R9 No compressor any more** for the effects: it pumped and lifted the quiet. Only the soft ceiling is left. The hum is as loud as before.
+- **SF-R10 The rig** sounds like a piece of rock that breaks out; mending is a file and a wrench, taking down like building.
 
 ## Power while placing and in a raid (2026-12-25)
 

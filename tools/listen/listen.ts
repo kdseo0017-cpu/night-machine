@@ -162,7 +162,7 @@ async function render(parts: readonly [Situation, number][], skip: number, how: 
   own.sound.setVolume({ ...volumes, volume: 1, music: 1, ...how.volumes });
   own.sound.open(audio);
   if (parts[0]) own.show(parts[0][0]);
-  while (!own.sound.music.ready) {
+  while (!own.sound.music.ready || !own.sound.store.ready) {
     own.step(0);
     await new Promise((r) => setTimeout(r, 20));
   }
