@@ -1,98 +1,145 @@
 // The thermite gun, on trial (tools/range/packs/thermite.ts), 2 x 2 tiles on a block of wall. Forward is +x.
-// A low-pressure mortar on an armoured turntable: a barrel half as long as a cannon's and far thicker, ribbed because it
-// throws what burns, two recoil cylinders beside it, and behind it an open rack with three canisters.
-//   state: { x, y, z, yaw, load: 0..1, since: seconds since it fired, aim: turn against yaw, next: which canister, 0..2 }
-import { clamp01, lerp, Mesher, own, Rig, RigSet, slots, smooth, TAU, tone } from './kit.js';
+// An open launcher: pressed gas drives a twin ram, and the ram throws one thick canister off an inclined rail. No barrel and no
+// mouth. On both sides of the rail lies a pressure vessel with the launching gas; copper pipes take it to the ram. The thermite
+// needs no gas and no second fuel: it is finished in its canister, and since it is hard to light, a clamp about the canister's
+// foot heats it before it goes. The slit of that clamp is the only light. The next canister comes up through the rail's floor.
+//   state: { x, y, z, yaw, load: 0..1, since: seconds since it fired, aim: turn against yaw }
+import { clamp01, glowPaint, lerp, Mesher, own, Rig, RigSet, slots, smooth, TAU, tone } from './kit.js';
 
 const DOWN = -1.0;
-/** The barrel: where it hangs, how steeply it stands, its length from there to the mouth, its bore; how far it slides back. */
-export const TUBE = { at: [-0.02, 0.52, 0], lean: 0.88, mouth: 0.98, bore: 0.245, recoil: 0.42 };
-/** The rack: where the middle canister lies, how far apart they lie, and how the tray slopes toward the breech. */
-const RACK = { x: -0.965, y: 0.47, apart: 0.42, lean: -0.1 };
-const CAN = { r: 0.192, long: 0.64 };
+const CAN = { r: 0.32, long: 1.36 };
+/** Tiles by which the ram pushes the canister until it flies by itself. */
+const STROKE = 1.3;
+/** The rail: where the foot of the canister lies on it (its axis), how steeply it stands, and how far up from there the middle of the canister is let go. */
+export const TUBE = { at: [-0.44, 0.52, 0], lean: 0.6, mouth: CAN.long / 2 + STROKE };
+/** Along the rail and across it, from the foot of the canister: the rail's walls, the vessels, the ram's cylinders, the clamp. */
+const RAIL = { from: -0.04, to: 1.54, half: 0.365, low: -0.38, high: -0.05 };
+const VESSEL = { r: 0.16, from: -0.26, to: 1.12, up: -0.13, side: 0.572 };
+const RAM = { r: 0.12, from: -0.56, to: -0.1, side: 0.15, up: 0, stages: 3 };
+const CLAMP = { from: 0.05, slit: [0.15, 0.172], to: 0.27, in: 0.332, out: 0.392 };
 
 function colours() {
   const C = slots('thermobaric');
   return {
-    bed: tone(C.frame, 0.95), bedTop: tone(C.metal, 0.46), plate: tone(C.frame, 1.12), plateTop: tone(C.metal, 0.62), edge: tone(C.metal, 0.86), dark: tone(C.dark, 0.6), hole: tone(C.dark, 0.1),
-    iron: tone(C.metal, 0.5), rib: tone(C.metal, 0.66), light: tone(C.metal, 0.84), rod: tone(C.light, 1.15),
-    // Fired clay, and the iron next to it: tarnished by heat, copper into grey.
-    clay: own('#d2c9b8', 0.82, 0), clayIn: own('#4a3b32', 0.9, 0), tarnish: own('#5d4c44', 0.62, 0.4), blued: own('#4f4e54', 0.5, 0.5),
-    can: own('#4a4e53', 0.5, 0.4), canEnd: own('#80858a', 0.42, 0.5), ring: own('#e8dc98', 0.6, 0), cap: own('#212326', 0.6, 0.35),
+    bed: tone(C.frame, 0.95), bedTop: tone(C.metal, 0.46), ring: tone(C.metal, 0.86), dark: tone(C.dark, 0.6), hole: tone(C.dark, 0.06),
+    // The grey steel of the autocannon and the railgun, a step lighter, and bare where its edges are worn.
+    skin: own('#737c85', 0.62, 0.2), roof: own('#818a93', 0.58, 0.22), low: own('#454b52', 0.7, 0.22), worn: own('#b6bcc0', 0.42, 0.45),
+    rail: own('#43474b', 0.5, 0.45), lip: own('#a4a8aa', 0.36, 0.6), floor: own('#2d3033', 0.6, 0.35),
+    vessel: own('#5c6167', 0.44, 0.45), rib: own('#636970', 0.44, 0.45), copper: own('#8a5a3c', 0.42, 0.6), copperDark: own('#5f4231', 0.52, 0.5),
+    ram: own('#53585d', 0.42, 0.5), rod: own('#b9bdbe', 0.24, 0.7), jaw: own('#33363a', 0.5, 0.45), clamp: own('#6b6f73', 0.44, 0.5),
+    slit: glowPaint('#fff0c8', 2.2, 1),
+    can: own('#4a4e53', 0.5, 0.35), canEnd: own('#666b70', 0.46, 0.45), band: own('#e8dc98', 0.6, 0),
   };
 }
 const eight = (a, b, k) => [[a, -b + k], [a, b - k], [a - k, b], [-a + k, b], [-a, b - k], [-a, -b + k], [-a + k, -b], [a - k, -b]];
+/** Something turned about the axis +x: a lathe stands up, laid on its side it points forward. */
+const lying = (m, x, y, z, profile, seg, P, o) => m.at(x, y, z, 0, () => m.lathe(0, 0, 0, profile, seg, P, o), 0, -TAU / 4);
 
 /** One canister lying along +x, its foot at the origin. */
 function canister(m, C) {
-  const R = CAN.r, L = CAN.long;
-  m.at(0, 0, 0, 0, () => m.lathe(0, 0, 0, [
-    [0, 0, 1], [R * 0.55, 0, 1], [R * 0.6, 0.02, 1], [R * 0.92, 0.02, 1], [R, 0.05, 1], [R, 0.13, 1], [R + 0.004, 0.13, 1], [R + 0.004, 0.17, 1], [R, 0.17, 1],
-    [R, L - 0.2, 1], [R + 0.004, L - 0.2, 1], [R + 0.004, L - 0.16, 1], [R, L - 0.16, 1], [R, L - 0.05, 1], [R * 0.86, L - 0.015, 1], [R * 0.5, L - 0.01, 1], [R * 0.45, L + 0.02, 1], [0, L + 0.02],
-  ], 26, C.can, { paintFn: (i) => (i < 4 ? C.canEnd : i === 6 || i === 10 || i === 5 || i === 9 ? (i === 6 || i === 10 ? C.ring : C.can) : i >= 14 ? C.cap : i === 13 ? C.canEnd : C.can) }), 0, -TAU / 4);
+  const R = CAN.r, L = CAN.long, band = (x) => [[R, x, 1], [R + 0.005, x, 1], [R + 0.005, x + 0.062, 1], [R, x + 0.062, 1]];
+  const line = [[0, 0, 1], [R * 0.6, 0, 1], [R * 0.64, 0.02, 1], [R * 0.93, 0.02, 1], [R, 0.05, 1], ...band(0.36), ...band(1.06), [R, L - 0.17, 1], [R * 0.985, L - 0.165, 1], [R * 0.93, L - 0.1], [R * 0.78, L - 0.04], [R * 0.5, L - 0.01], [0, L]];
+  lying(m, 0, 0, 0, line, 30, C.can, { paintFn: (i) => (i < 4 ? C.canEnd : i > 4 && i < 8 || i > 8 && i < 12 ? C.band : i > 13 ? C.canEnd : C.can) });
+}
+/** A body with sloping sides between two outlines of as many corners, [x, z] each; `y1` = the height of each upper corner. The edges between its plates are worn. */
+function hood(m, low, high, y0, y1, C) {
+  const n = low.length, area = low.reduce((q, [x, z], i) => { const [u, v] = low[(i + 1) % n]; return q + x * v - u * z; }, 0), roof = high.map(([x, z], i) => [x, y1[i], z]);
+  for (let i = 0; i < n; i++) {
+    const e = (i + 1) % n, A = [low[i][0], y0, low[i][1]], B = [low[e][0], y0, low[e][1]], D = roof[i], E = roof[e];
+    m.fan(area < 0 ? [A, B, E, D] : [B, A, D, E], C.skin);
+    m.tube([[...D, 0.011], [...E, 0.011]], 4, C.worn, { cap: false });
+  }
+  m.fan(area > 0 ? roof.slice().reverse() : roof, C.roof);
+}
+/** Part of a ring about the axis +x, from angle a to b (0 = up, + = to the right). */
+function arc(m, x0, x1, r0, r1, a, b, n, P, side = P) {
+  const at = (x, r, t) => [x, Math.cos(t) * r, Math.sin(t) * r], row = (x) => Array.from({ length: n + 1 }, (_, i) => { const t = lerp(a, b, i / n); return m.v(...at(x, r1, t), 0, Math.cos(t), Math.sin(t), P); }), [A, B] = [row(x0), row(x1)];
+  for (let i = 0; i < n; i++) {
+    m.q(A[i], A[i + 1], B[i + 1], B[i]);
+    const [t, u] = [lerp(a, b, i / n), lerp(a, b, (i + 1) / n)];
+    m.quad(at(x1, r0, t), at(x1, r1, t), at(x1, r1, u), at(x1, r0, u), [1, 0, 0], side);
+    m.quad(at(x0, r0, u), at(x0, r1, u), at(x0, r1, t), at(x0, r0, t), [-1, 0, 0], side);
+  }
+  for (const [t, s] of [[a, -1], [b, 1]]) { const q = [at(x0, r0, t), at(x1, r0, t), at(x1, r1, t), at(x0, r1, t)]; m.quad(...(s > 0 ? q.reverse() : q), [0, -Math.sin(t) * s, Math.cos(t) * s], side); }
 }
 
 function gun(cap) {
-  const m = new Mesher(), C = colours(), [tx, ty] = TUBE.at;
+  const m = new Mesher(), C = colours(), [fx, fy] = TUBE.at, tilt = [Math.cos(TUBE.lean), Math.sin(TUBE.lean)];
+  /** Where a point of the rail (along, across, aside) is on the table. */
+  const on = (s, v, z) => [fx + s * tilt[0] - v * tilt[1], fy + s * tilt[1] + v * tilt[0], z];
   m.prism(eight(0.955, 0.955, 0.3), DOWN, 0.1, C.bed, { bevel: 0.05, top: C.bedTop });
   // The ring it turns on.
-  m.lathe(0, 0, 0, [[0.93, 0.09, 1], [0.93, 0.15, 1], [0.89, 0.18, 1], [0.8, 0.18, 1]], 40, C.edge);
+  m.lathe(0, 0, 0, [[0.93, 0.09, 1], [0.93, 0.15, 1], [0.89, 0.18, 1], [0.8, 0.18, 1]], 40, C.ring);
   m.part('table', 0, 0, 0, () => {
-    // An angular plate, cut to a blunt wedge in front, open behind where the rack is.
-    m.prism([[0.86, -0.34], [0.86, 0.34], [0.5, 0.8], [-0.5, 0.86], [-0.9, 0.6], [-0.9, -0.6], [-0.5, -0.86], [0.5, -0.8]], 0.16, 0.3, C.plate, { bevel: 0.04, top: C.plateTop });
+    m.prism([[0.88, -0.38], [0.88, 0.38], [0.5, 0.82], [-0.5, 0.74], [-0.86, 0.4], [-0.86, -0.4], [-0.5, -0.74], [0.5, -0.82]], 0.15, 0.25, C.low, { bevel: 0.035, top: C.skin });
+    // The armour on either side: it climbs with the rail, and the vessel lies in its roof up to the middle.
     for (const s of [-1, 1]) {
-      // Two cheeks of thick plate, sloped fore and aft, that carry the trunnions.
-      m.at(0, 0, s * 0.6, 0, () => {
-        const side = [[-0.42, 0.29], [-0.28, 0.62], [0.1, 0.76], [0.3, 0.68], [0.62, 0.29]], w = 0.075;
-        for (const z of [-w, w]) { const pts = side.map(([x, y]) => [x, y, z]); m.fan(z > 0 ? pts.slice().reverse() : pts, C.plate); }
-        for (let i = 0; i < side.length - 1; i++) { const [a, b] = [side[i], side[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); m.quad([a[0], a[1], w], [b[0], b[1], w], [b[0], b[1], -w], [a[0], a[1], -w], [-(b[1] - a[1]) / l, (b[0] - a[0]) / l, 0], C.light); }
-      });
-      m.cyl(tx, ty, s * 0.7, 0.13, 0.12, 16, C.edge, { axis: 'z', bevel: 0.025, capStart: true });
-      for (const [x, z] of [[0.66, 0.44], [-0.62, 0.72]]) m.cyl(x, 0.31, s * z, 0.045, 0.04, 8, C.dark, { bevel: 0.01 });
+      const low = [[0.92, 0.36], [0.86, 0.5], [0.42, 0.9], [-0.42, 0.9], [-0.74, 0.6], [-0.74, 0.36]], high = [[0.62, 0.36], [0.62, 0.63], [0.36, 0.76], [-0.4, 0.76], [-0.56, 0.6], [-0.56, 0.36]];
+      const y = (x) => on(0, VESSEL.up, 0)[1] + (x - on(0, VESSEL.up, 0)[0]) * Math.tan(TUBE.lean) - 0.02;
+      hood(m, low.map(([x, z]) => [x, z * s]), high.map(([x, z]) => [x, z * s]), 0.2, high.map(([x]) => y(x)), C);
     }
-    // The rack: a tray of rails, open to the sky, with a stop at its end.
-    m.at(RACK.x, RACK.y, 0, 0, () => {
-      for (const k of [-1.5, -0.5, 0.5, 1.5]) m.box(0.28, -0.13, k * RACK.apart, 0.62, 0.13, 0.05, C.light, { bevel: 0.012, bottom: true });
-      m.box(-0.045, -0.06, 0, 0.06, 0.24, 3 * RACK.apart + 0.06, C.edge, { bevel: 0.015, bottom: true });
-      m.box(0.28, -0.21, 0, 0.5, 0.05, 3 * RACK.apart, C.hole, { bevel: 0.01, bottom: true });
-    }, 0, RACK.lean);
-    for (const s of [-1, 1]) m.box(-0.74, 0.33, s * 0.42, 0.34, 0.16, 0.08, C.dark, { bevel: 0.015 });
+    // What carries the rail in front, under it.
+    const side = [[-0.3, 0.2], [0.9, 0.2], on(1.36, RAIL.low, 0), on(0.2, RAIL.low, 0)];
+    m.quad([side[1][0], side[1][1], 0.36], [side[1][0], side[1][1], -0.36], [side[2][0], side[2][1], -0.36], [side[2][0], side[2][1], 0.36], [0.98, -0.1, 0], C.low);
+    // The block that takes the blow of the ram.
+    m.box(on(RAM.from, 0, 0)[0] - 0.01, 0.3, 0, 0.13, 0.2, 0.62, C.low, { bevel: 0.03, top: C.skin });
   });
-  m.part('cradle', tx, ty, 0, () => m.at(tx, ty, 0, 0, () => {
-    // The sleeve the barrel slides in, and beside it the two great recoil cylinders.
-    m.box(0.02, 0, 0, 0.3, 0.46, 0.98, C.dark, { bevel: 0.05, bottom: true });
+  // Everything that lies along the rail is made level here; the pose tilts it.
+  const lane = (name, fn, parent = 'lane', x = 0, y = 0, z = 0) => m.part(name, fx + x, fy + y, z, () => m.at(fx, fy, 0, 0, fn), parent);
+  lane('lane', () => {
+    const { from, to, half, low, high } = RAIL, mid = (from + to) / 2;
+    // The well under the floor, black: what comes up comes out of the dark.
+    m.box(mid - 0.05, low - 0.02, 0, to - from - 0.1, 0.02, 2 * half, C.hole, { bevel: 0 });
     for (const s of [-1, 1]) {
-      m.cyl(0.08, 0.03, s * 0.455, 0.092, 0.74, 16, C.light, { axis: 'x', bevel: 0.025, capStart: true });
-      for (const x of [-0.24, 0.1, 0.4]) m.cyl(x, 0.03, s * 0.455, 0.106, 0.05, 16, C.iron, { axis: 'x', bevel: 0.01, capStart: true });
+      // A wall of the U, cut off steeply in front, with a bright lip where the canisters have rubbed.
+      const w = 0.03, z = s * half, out = [[from, low], [to - 0.16, low], [to, high], [from, high]];
+      for (const d of [-1, 1]) { const pts = out.map(([x, y]) => [x, y, z + d * w]); m.fan(d > 0 ? pts : pts.reverse(), C.rail); }
+      m.quad([from, high, z + w], [to, high, z + w], [to, high, z - w], [from, high, z - w], [0, 1, 0], C.lip);
+      m.quad([to - 0.16, low, z + w], [to - 0.16, low, z - w], [to, high, z - w], [to, high, z + w], [0.89, -0.45, 0], C.lip);
+      // Two bearers on which it slides.
+      m.box(0.69, low + 0.045, s * 0.2, 1.4, 0.05, 0.05, C.rail, { bevel: 0.012, top: C.ram });
+      // The vessel: a thick bottle with round ends, ribbed over its middle, a collar and a valve at its foot.
+      const { r, up, side } = VESSEL, long = VESSEL.to - VESSEL.from, round = [0, 1, 2, 3, 4].map((i) => (i / 4) * (TAU / 4));
+      const line = [...round.map((a) => [r * Math.sin(a), r * (1 - Math.cos(a))]), [r, 0.34, 1]];
+      for (let i = 0; i < 5; i++) { const x = 0.36 + i * 0.125; line.push([r, x, 1], [r + 0.015, x + 0.012, 1], [r + 0.015, x + 0.058, 1], [r, x + 0.07, 1]); }
+      const ribs = line.length;
+      line.push([r, long - r], ...round.slice(0, 4).reverse().map((a) => [r * Math.sin(a), long - r * (1 - Math.cos(a))]));
+      lying(m, VESSEL.from, up, s * side, line, 22, C.vessel, { paintFn: (i) => (i > 5 && i < ribs && (i - 6) % 4 === 1 ? C.rib : C.vessel) });
+      m.cyl(VESSEL.from + 0.13, up + r * 0.92, s * side, 0.062, 0.07, 10, C.copperDark, { bevel: 0.015 });
+      // The ram's cylinder.
+      m.cyl((RAM.from + RAM.to) / 2, RAM.up, s * RAM.side, RAM.r, RAM.to - RAM.from, 18, C.ram, { axis: 'x', bevel: 0.02, capStart: true });
+      for (const x of [RAM.from + 0.05, RAM.to - 0.04]) m.cyl(x, RAM.up, s * RAM.side, RAM.r + 0.018, 0.07, 18, C.jaw, { axis: 'x', bevel: 0.014, capStart: true });
     }
-  }, 0, TUBE.lean), 'table');
-  m.part('barrel', tx, ty, 0, () => m.at(tx, ty, 0, 0, () => {
-    const M = TUBE.mouth, B = TUBE.bore, lines = [[0.2, -0.42, 1], [0.31, -0.42, 1], [0.345, -0.38, 1], [0.345, -0.14, 1], [0.31, -0.1, 1]];
-    // Thick ribs carry the heat off.
-    const ribs = 6, from = 0.17, step = 0.096;
-    lines.push([0.31, from - 0.02, 1]);
-    for (let i = 0; i < ribs; i++) { const y = from + i * step; lines.push([0.312, y, 1], [0.402 - i * 0.004, y + 0.006, 1], [0.402 - i * 0.004, y + 0.05, 1], [0.312, y + 0.056, 1]); }
-    lines.push([0.315, M - 0.2, 1], [0.352, M - 0.19, 1], [0.356, M - 0.1, 1]);
-    m.at(0, 0, 0, 0, () => {
-      const n = lines.length;
-      m.lathe(0, 0, 0, lines, 34, C.iron, { paintFn: (i) => (i >= n - 2 ? C.tarnish : i >= n - 3 ? C.blued : i >= 6 && (i - 6) % 4 === 1 ? C.rib : C.iron) });
-      // The mouth: a ring of fired clay in a collar of tarnished iron.
-      m.lathe(0, 0, 0, [[0.356, M - 0.1, 1], [0.35, M - 0.03, 1], [0.325, M - 0.02, 1], [0.32, M, 1], [B + 0.012, M, 1], [B, M - 0.03, 1], [B, M - 0.12, 1]], 34, C.clay, { paintFn: (i) => (i < 2 ? C.tarnish : i < 5 ? C.clay : C.clayIn) });
-      m.lathe(0, 0, 0, [[B, M - 0.12, 1], [B, 0.1, 1], [0, 0.1]], 28, C.hole);
-      m.fan(Array.from({ length: 18 }, (_, i) => [Math.cos((i / 18) * TAU) * 0.205, -0.421, Math.sin((i / 18) * TAU) * 0.205]), C.hole);
-    }, 0, -TAU / 4);
-    // The yoke at the mouth's end that the pistons pull at.
+    // Ahead of the leaves the floor stands still.
+    m.box(1.41, low + 0.01, 0, 0.1, 0.03, 2 * half - 0.05, C.rail, { bevel: 0.008 });
+    // The shoe that holds both walls in front, under the canister.
+    m.box(to - 0.24, low - 0.03, 0, 0.16, 0.08, 2 * half + 0.1, C.rail, { bevel: 0.02, bottom: true });
+  }, 'table');
+  // The pipes: out of the foot of each vessel, over its end and down into the head of its cylinder.
+  lane('pipes', () => {
     for (const s of [-1, 1]) {
-      m.box(0.66, 0.03, s * 0.42, 0.09, 0.16, 0.24, C.edge, { bevel: 0.025, bottom: true });
-      m.cyl(0.5, 0.03, s * 0.455, 0.046, 0.36, 12, C.rod, { axis: 'x', bevel: 0.008, capStart: true });
+      const y = VESSEL.up + VESSEL.r, way = [[VESSEL.from + 0.13, y + 0.02, 0.56], [VESSEL.from + 0.1, y + 0.1, 0.54], [VESSEL.from + 0.02, y + 0.13, 0.49], [VESSEL.from - 0.09, y + 0.14, 0.41], [VESSEL.from - 0.17, y + 0.14, 0.31], [RAM.from + 0.11, y + 0.13, 0.22], [RAM.from + 0.11, y + 0.09, 0.17], [RAM.from + 0.11, RAM.up + 0.08, RAM.side]];
+      m.tube(way.map(([x, u, z]) => [x, u, z * s, 0.047]), 10, C.copper);
+      m.cyl(RAM.from + 0.11, RAM.up + RAM.r + 0.015, s * RAM.side, 0.066, 0.05, 10, C.copperDark, { bevel: 0.012 });
     }
-  }, 0, TUBE.lean), 'cradle');
-  // The breech block swings down for the canister.
-  m.part('block', tx, ty, 0, () => m.at(tx, ty, 0, 0, () => {
-    m.box(-0.47, 0, 0, 0.1, 0.42, 0.5, C.light, { bevel: 0.03, bottom: true });
-    m.box(-0.52, 0, 0, 0.05, 0.1, 0.62, C.edge, { bevel: 0.015, bottom: true });
-  }, 0, TUBE.lean), 'barrel');
-  for (const i of [0, 1, 2]) m.part(`can${i}`, RACK.x, RACK.y, (i - 1) * RACK.apart, () => m.at(RACK.x, RACK.y, (i - 1) * RACK.apart, 0, () => canister(m, C), 0, RACK.lean), 'table');
+  });
+  // The floor of the rail: two leaves that slide aside under the vessels.
+  for (const s of [-1, 1]) lane(s < 0 ? 'leaf0' : 'leaf1', () => m.box(0.68, RAIL.low + 0.008, s * 0.168, 1.36, 0.02, 0.33, C.floor, { bevel: 0.006 }));
+  // The rods, one in the other, and the head that pushes.
+  for (let k = 1; k <= RAM.stages; k++) lane(`rod${k}`, () => { for (const s of [-1, 1]) m.cyl((RAM.from + RAM.to) / 2 + 0.02, RAM.up, s * RAM.side, RAM.r - 0.022 * k, RAM.to - RAM.from + 0.02, 14, k === RAM.stages ? C.rod : C.lip, { axis: 'x', bevel: 0.008 }); });
+  lane('head', () => {
+    m.box(-0.055, RAM.up, 0, 0.075, 0.24, 0.52, C.lip, { bevel: 0.022, bottom: true });
+    m.box(-0.012, RAM.up, 0, 0.02, 0.16, 0.36, C.jaw, { bevel: 0.006, bottom: true });
+  });
+  lane('can', () => canister(m, C));
+  // The clamp: two jaws hinged on the walls. Between their two cheeks the heat shows.
+  for (const s of [-1, 1]) lane(s < 0 ? 'jaw0' : 'jaw1', () => {
+    const { from, to, slit } = CLAMP, a = s > 0 ? 0.05 : -1.72, b = s > 0 ? 1.72 : -0.05;
+    arc(m, from, slit[0], CLAMP.in, CLAMP.out, a, b, 9, C.clamp);
+    arc(m, slit[1], to, CLAMP.in, CLAMP.out, a, b, 9, C.clamp);
+    arc(m, slit[0], slit[1], CLAMP.in, CLAMP.out - 0.018, a, b, 9, C.slit);
+    m.box((from + to) / 2, -0.04, s * 0.405, to - from + 0.06, 0.1, 0.06, C.rail, { bevel: 0.018 });
+  }, 'lane', 0.16, -0.06, s * 0.4);
   return new Rig('thermiteGun', m, { cap });
 }
 function flying(cap) {
@@ -118,26 +165,11 @@ export function build({ cap = 4 } = {}) {
   return new RigSet('thermite', { gun: gun(cap), can: flying(cap * 2), shard: shard(cap * 8) });
 }
 
-/** Slammed back, a moment of rest, and the two cylinders let it forward slowly. */
-const back = (since) => (since < 0 ? 0 : since < 0.045 ? clamp01(since / 0.045 + 0.35) : 1 - smooth(clamp01((since - 0.2) / 1.35)));
-/** What the table takes of it: it is pressed down and back, swings once, and stands. */
-const jarred = (since) => (since < 0 ? 0 : Math.exp(-since * 7) * Math.cos(since * 21));
 export function pose(o, s) {
-  const r = o.put('gun', s), { load, since } = s, part = (a, b) => smooth(clamp01((load - a) / (b - a)));
-  const j = jarred(since), aim = s.aim || 0;
-  r.turn('table', 0, aim, 0.05 * j).move('table', -0.075 * j * Math.cos(aim), -0.03 * Math.max(0, j), 0.075 * j * Math.sin(aim));
-  const k = back(since) * TUBE.recoil;
-  r.move('barrel', -k * Math.cos(TUBE.lean), -k * Math.sin(TUBE.lean), 0);
-  // The block drops, the canister slides over, tips up into the breech, and the block shuts behind it.
-  const open = part(0.04, 0.16) * (1 - part(0.74, 0.86)), over = part(0.16, 0.38), tip = part(0.36, 0.52), ram = part(0.5, 0.72);
-  r.move('block', 0.1 * open, -0.34 * open, 0);
-  for (const i of [0, 1, 2]) {
-    if (i !== s.next) { r.show(`can${i}`, !(s.gone || []).includes(i)); continue; }
-    const d = TUBE.lean - RACK.lean;
-    r.move(`can${i}`, 0.32 * tip + 0.52 * ram * Math.cos(TUBE.lean), lerp(0, -0.12, tip) + 0.52 * ram * Math.sin(TUBE.lean), -(i - 1) * RACK.apart * over);
-    r.turn(`can${i}`, 0, 0, d * tip).show(`can${i}`, since < 0 && load < 0.73);
-  }
-  return r.done();
+  const r = o.put('gun', s), { load, since } = s, aim = s.aim || 0;
+  void load; void since;
+  r.turn('table', 0, aim, 0).turn('lane', 0, 0, TUBE.lean);
+  return r.glow(1, 0.35).done();
 }
 export const poseFlying = (o, s) => o.put('can', s).done();
 export const poseShard = (o, s) => o.put('shard', s).done();
