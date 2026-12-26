@@ -611,7 +611,7 @@ export class Great {
   light(rig: LightRig, calm: boolean): void {
     const { t, out } = this, soft = calm ? 0.45 : 1;
     const k = t < this.shot ? this.load ** 2 * (1 - 0.8 * this.hush) : Math.exp(-Math.max(0, t - this.charge - COURSE.sweep) * 0.9);
-    rig.flash(this.x, WALL_H + 1.7, this.y, 5.5, out > 0 ? WHITE : HOT, (out > 0 ? 3.5 * out : 7 * k) * soft);
+    rig.flash(this.x, WALL_H + 1.7, this.y, 5.5, out > 0 ? WHITE : HOT, (out > 0 ? 3.5 * out : this.trial && t < this.shot ? 0 : 7 * k) * soft);
     const { standing } = this, R = standing.radius, on = standing.on, off = standing.off;
     // The picture of the first touch is already lit: the matter is drawn after the lamps.
     const power = on >= 0 && on < 0.1 ? 1 : this.power;
@@ -824,7 +824,7 @@ export class Great {
         if (stir > 0.2) b.smoke(px, floor + 0.08 + age * 0.2, py, 0.16 + 0.4 * Math.min(1, age), DUST, 1, 0.22 * stir * (1 - hush) * Math.max(0, 1 - age / beat), i, i * 2, 0.3);
       }
       const c = load ** 4 * (1 - 0.85 * hush);
-      b.disc(x, WALL_H + 0.9, y, 2.2, 0.5 * c, 0.2 * c, 0.07 * c);
+      if (!this.trial) b.disc(x, WALL_H + 0.9, y, 2.2, 0.5 * c, 0.2 * c, 0.07 * c);
     } else {
       // Dust shaken from the walls and the roof beams by the blow; and after it the hot body smokes.
       const on = t - this.charge, lit = t - this.shot;

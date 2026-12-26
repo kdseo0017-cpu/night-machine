@@ -94,8 +94,8 @@ function mirror(m, C, x, y, parent, upright = false) {
     m.box(0.03, 0, 0, 0.08, 2 * GLASS.y - 0.2, 2 * GLASS.z - 0.2, C.iron, { bevel: 0.02 });
     for (let i = -2; i <= 2; i++) m.box(0.09, 0, i * 0.135, 0.06, 2 * GLASS.y - (Math.abs(i) === 2 ? 0.46 : 0.34), 0.06, C.roof, { bevel: 0.012 });
   }), 'hoop');
-  // only the spot where the ray strikes burns; the glass round it stays cold
-  m.part('shine', x, y, 0, () => m.at(x, y, 0, 0, () => face(m, Array.from({ length: 16 }, (_, i) => [-0.075, 0.3 * Math.cos((i / 16) * TAU), 0.25 * Math.sin((i / 16) * TAU)]), [-1, 0, 0], glass(MIRROR))), 'mirror');
+  // the light of the slot stands in the glass as a narrow streak, from the edge it comes in by to where the ray strikes; the rest stays cold
+  m.part('shine', x, y, 0, () => m.at(x, y, 0, 0, () => face(m, [[-0.42, 0.15], [-0.42, -0.15], [0.15, -0.13], [0.19, -0.09], [0.19, 0.09], [0.15, 0.13]].map(([a, b]) => [-0.075, far * a, b]), [-1, 0, 0], glass(MIRROR))), 'mirror');
 }
 /**
  * The light that stands in the slot, one tile long along x or y; the pose gives it its size. It is dim where it begins and
@@ -398,7 +398,7 @@ export function poseGate(f, o, s) {
   // calm, but never quite still
   const t = s.time ?? 0, alive = 1 + 0.07 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.1 + 1);
   for (let i = 0; i < 3; i++) r.glow(CHIP + i, 0.1 + 1.5 * fed[i] * (s.chips?.[i] ?? 1));
-  r.glow(LIGHT, (1.2 + 1.6 * all + 5 * s.out) * alive).size('shine', all * turned + s.out > 0.05 ? 0.5 + 0.5 * Math.max(all * 0.6, s.out) : 0.001).glow(MIRROR, 0.1 + 0.8 * all * turned + 6 * s.out).glow(LINING, 0.35 * all + 0.6 * s.out);
+  r.glow(LIGHT, (1.2 + 1.6 * all + 5 * s.out) * alive).size('shine', ...(all * turned + s.out > 0.05 ? [1, 1, 0.45 + 0.55 * Math.max(all * 0.75, s.out)] : [0.001, 0.001, 0.001])).glow(MIRROR, 0.1 + 0.8 * all * turned + 6 * s.out).glow(LINING, 0.35 * all + 0.6 * s.out);
   // at rest hardly more than a hair of light; the first chip already makes it bright
   r.glow(LINE, lerp(0.5 + 4 * Math.min(1, s.load * 3), 0, smooth(parted * 1.5 - 0.4))).done();
 }
