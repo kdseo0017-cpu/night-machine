@@ -72,6 +72,8 @@ The baked sheets of the weapons (`tools/range/baked/`, git-ignored) come from th
 `--scene=before|breach|dark|drive|start` gives the stills for the trailer: eyes all round and no shot yet, the wall broken at the
 growing room, the stern without light, the ship under way (`--skies=day --warm=7 --rest=6`), the start of the game among wrecks
 (`start.ts`; `--skies=calm`).
+In `breach` the monsters on the deck and the four who give way are put there by hand (`enter`, `giveWay`): `--mid=4.5,14.1 --view=13 --at=3.8`.
+`--mid=0,4.5 --view=30` is the frame of `start`: the same picture before and after.
 
 ## What is arranged for the picture
 

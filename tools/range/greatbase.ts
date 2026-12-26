@@ -36,7 +36,7 @@ document.getElementById('panel')?.remove();
 const view = document.getElementById('view') as HTMLElement;
 
 const set = { base: 'battleship', /** `calm`: a night without monsters, every gun at rest. */
-  sky: 'night' as 'day' | 'calm' | 'night', crowd: 500, /** `breach`: the wall of the growing room is broken; `dark`: the stern has lost its light and its guns are silent; `start`: the game's own start among wrecks; `drive`: it is under way; `before`: eyes all round, and no shot yet. */ scene: '' as '' | 'breach' | 'dark' | 'start' | 'drive' | 'before', rooms: 1.7, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
+  sky: 'night' as 'day' | 'calm' | 'night', crowd: 500, /** `breach`: the wall of the growing room is broken; `dark`: the stern has lost its light and its guns are silent; `start`: the game's own start among wrecks; `drive`: it is under way; `before`: eyes all round, and no shot yet. */ scene: '' as '' | 'breach' | 'dark' | 'start' | 'drive' | 'before', /** Middle of the picture in tiles of the base; null = as its plan says. */ mid: null as readonly [number, number] | null, rooms: 1.7, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
 /** Seconds after which each kind fires first; two of a kind follow one another as their own files say. */
 let at: Record<string, number> = { rockets: 0.6, autocannon: 0.2, thermite: 0.7, pulse: 3.1, rail: 3.5, light: 3 };
 /** How much of the beam's darkening of the base is left: here all of it is to be seen. */
@@ -181,6 +181,7 @@ const walls = {
       v.x += Math.cos(a) * r;
       v.y += Math.sin(a) * r;
       if (m.role === 'push' && some(m.id, 3) < 0.35) v.up += 0.3 + 0.35 * some(m.id, 4);
+      if (b.crops[String(m.y * d.width + m.x)]) v.up += 0.45; // on the plants, not under their leaves
       if (!aboard(v.x, v.y)) continue;
       let k = 1;
       while (k > 0 && aboard(ox + (v.x - ox) * k, oy + (v.y - oy) * k)) k = Math.max(0, k - 0.1);
@@ -233,7 +234,7 @@ function begin(): void {
     : plan;
   if (set.scene === 'breach') {
     const { crowdAt } = crew;
-    crew.crowdAt = (chance, first) => (chance() < 0.25 ? [1 + chance() * 7, 18 + chance() * 4] : crowdAt!(chance, first));
+    crew.crowdAt = (chance, first) => (chance() < 0.5 ? [chance() * 8, 18 + chance() ** 1.5 * 6] : crowdAt!(chance, first));
   }
   if (set.scene === 'start') return begun();
   if (set.scene === 'before') {
@@ -313,23 +314,34 @@ function begun(): void {
 function look(near = false, across = 0): void {
   if (set.scene === 'start') return;
   const { deck } = arena.session.board().b, base = here(), box = boxOf(base), [ex, ey] = base.eye ?? [0, 0], [nx, ny, few] = base.near;
+  if (set.mid) { Object.assign(show.camera, { view: across || few, x: deck.x + set.mid[0], y: deck.y + set.mid[1] }); return; }
   Object.assign(show.camera, { view: across || (near ? few : base.wide), x: deck.x + (near ? nx : box.x + box.w / 2 + ex), y: deck.y + (near ? ny : box.y + box.h / 2 + ey) });
 }
 
 /** Seconds since the scene began, and the one at which the first come through the broken wall. */
 let passed = 0;
-const COMES = 9.2;
-/** The arena puts nobody on the deck: these come in through the hole. */
-function flood(): void {
+const COMES = 9.7;
+/** The arena puts nobody on the deck: these come in through the hole, and more behind them as long as it lasts. */
+function enter(first: boolean): void {
   const { b, d, config } = arena.session.board();
-  for (let i = 0, put = 0; i < 160 && put < 34; i++) {
-    // Thick at the hole, thin where they have got to.
-    const deep = ((i * 0.618) % 1) ** 1.5 * 6, x = Math.round(b.deck.x + 3.5 + (((i * 0.381) % 1) - 0.5) * (4 + deep * 0.5)), y = Math.round(b.deck.y + 17 - deep), t = y * d.width + x;
-    if (d.deck[t] !== 1 || b.monsters.some((m) => m.x === x && m.y === y)) continue;
-    b.monsters.push(makeMonster(config, b.nextId++, config.battle.raids.monster, x, y));
-    put++;
-  }
+  const put = (x: number, y: number): void => {
+    const t = y * d.width + x;
+    if (d.deck[t] === 1 && !b.monsters.some((m) => m.x === x && m.y === y)) b.monsters.push(makeMonster(config, b.nextId++, config.battle.raids.monster, x, y));
+  };
+  for (let i = 2; i <= 5; i++) for (const y of first ? [17, 16, 15] : [17]) put(b.deck.x + i, b.deck.y + y);
 }
+function giveWay(): void {
+  const { b, d } = arena.session.board();
+  // Four of the crew were at the wall that broke. They give way toward the two doors and fire as they go; one holds till the others are out.
+  RETREAT.forEach(([n, x, y, to, up]) => {
+    const o = b.otters[n];
+    if (!o) return;
+    Object.assign(o, { x: b.deck.x + x, y: b.deck.y + y });
+    o.order = o.post = (b.deck.y + up) * d.width + b.deck.x + to;
+  });
+}
+/** Which of the crew, where it stands when they come in, and where it goes. */
+const RETREAT = [[0, 4, 11, 4, 11], [1, 4, 12, 4, 9], [2, 6, 12, 9, 12], [3, 2, 12, -2, 12]] as const;
 
 let unseen = 0;
 function step(real: number, blind = false): void {
@@ -337,7 +349,11 @@ function step(real: number, blind = false): void {
   show.camera.width = innerWidth;
   show.camera.height = innerHeight;
   paintr.resize(innerWidth, innerHeight);
-  if (set.scene === 'breach' && passed < COMES && passed + real >= COMES) flood();
+  if (set.scene === 'breach' && passed + real >= COMES) {
+    const first = passed < COMES;
+    if (first || Math.floor(passed / 0.3) !== Math.floor((passed + real) / 0.3)) enter(first);
+    if (first) giveWay();
+  }
   passed += real;
   const events = real > 0 ? arena.frame(real) : [];
   show.handle(events as GameEvent[], session);
