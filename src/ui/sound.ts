@@ -104,6 +104,8 @@ export class Sound {
   readonly music = new Music();
   private audio: BaseAudioContext | null = null;
   private live: AudioContext | null = null;
+  /** There is no sound on this computer. */
+  private dumb = false;
   /** The music's own way out: the effects' squeezing does not reach it. */
   private tunes: GainNode | null = null;
   /** What is heard in the quiet after a battle, until something else happens. */
@@ -126,15 +128,28 @@ export class Sound {
   /** Middle of the screen and half its width in tiles, for left and right. */
   ear = { x: 0, half: 20 };
 
-  /** Browsers allow sound only after the player's first click or key. */
+  /** Browsers allow sound only after the player's first click or key: before it nothing is asked of them, or they would complain. */
   start(): void {
+    if (this.dumb) return;
     if (this.live) {
-      if (!document.hidden && this.live.state !== 'running') void this.live.resume();
+      if (!document.hidden && this.live.state !== 'running') this.wake(true);
       return;
     }
-    if (typeof AudioContext === 'undefined') return;
-    this.live = new AudioContext();
-    this.open(this.live);
+    if (navigator.userActivation?.isActive === false) return;
+    try {
+      this.live = new AudioContext();
+      this.open(this.live);
+    } catch (e) {
+      // A computer or a browser without sound: the game goes on without it, and does not try again.
+      this.dumb = true;
+      this.live = this.audio = null;
+      console.info('no sound:', e);
+    }
+  }
+
+  private wake(on: boolean): void {
+    // It may be refused, for want of a device or of a click: the next click asks again.
+    (on ? this.live?.resume() : this.live?.suspend())?.catch(() => {});
   }
 
   /** What the browser says of it; nothing before the first click. */
@@ -323,8 +338,7 @@ export class Sound {
 
   /** Nothing sounds while the page is out of sight. */
   sleep(asleep: boolean): void {
-    if (asleep) void this.live?.suspend();
-    else void this.live?.resume();
+    this.wake(!asleep);
   }
 
   /** `seconds` = how long it lasts, for a sound that has to end with what is seen. */

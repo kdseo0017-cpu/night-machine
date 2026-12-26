@@ -15,11 +15,12 @@ const expect = (ok, what) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
 };
 const chrome = await browser();
-async function open(width, height, lang, hash) {
+async function open(width, height, lang, hash, before) {
   const context = await chrome.newContext({ viewport: { width, height }, deviceScaleFactor: out ? 2 : 1 });
   await context.addInitScript((l) => location.protocol === 'file:' && !localStorage.getItem('night-machine-options') && localStorage.setItem('night-machine-options', JSON.stringify({ painter: 'plain', lang: l })), lang);
+  if (before) await context.addInitScript(before);
   const page = await context.newPage();
-  page.on('console', (m) => m.type() === 'error' && expect(false, `console: ${m.text()}`));
+  page.on('console', (m) => (m.type() === 'error' || (m.type() === 'warning' && /audio/i.test(m.text()))) && expect(false, `console: ${m.text()}`));
   page.on('pageerror', (e) => expect(false, `page: ${e.message}`));
   await page.goto(`file://${PAGE}${hash}`);
   await page.waitForTimeout(300);
@@ -119,6 +120,23 @@ const has = (m, ...ids) => ids.every((id) => (m.layers[id] ?? 0) > 0.02);
   await page.waitForTimeout(2300);
   const m = await music();
   expect(m.situation === 'dark' && !m.layers.wind && !m.layers.floor && has(m, 'rumble', 'engine'), `nothing from outside in it (${m.situation}: ${Object.keys(m.layers).join(', ')})`);
+  await context.close();
+}
+// A computer without sound: none at all, one that refuses, and one whose sound never wakes.
+for (const [what, before] of [
+  ['no sound in the browser', () => { delete globalThis.AudioContext; }],
+  ['a sound device that refuses', () => { globalThis.AudioContext = class { constructor() { throw new DOMException('no device', 'NotSupportedError'); } }; }],
+  ['a sound that never wakes', () => { AudioContext.prototype.resume = () => Promise.reject(new DOMException('no device', 'InvalidStateError')); Object.defineProperty(AudioContext.prototype, 'state', { get: () => 'suspended' }); }],
+]) {
+  const { page, send, context } = await open(1280, 720, 'ko', '#dev&seed=8', before);
+  await page.keyboard.press('Escape');
+  await page.click(AT.start);
+  await page.click(AT.begin);
+  await send({ type: 'debug.raid', count: 3 });
+  await page.keyboard.press('KeyL');
+  const from = await page.evaluate(() => globalThis.nightMachine.world().clock.tick);
+  await page.waitForTimeout(3000);
+  expect((await page.evaluate(() => globalThis.nightMachine.world().clock.tick)) > from, `the game runs with ${what}`);
   await context.close();
 }
 await chrome.close();
