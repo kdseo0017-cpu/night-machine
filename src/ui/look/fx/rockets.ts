@@ -79,11 +79,13 @@ const PUFF: PlumeLook = { carried: 0.6, ignite: 0, burn: [0.12, 0.4], thin: [50,
  * Each strikes like the great fire of the thermobaric gun, less than half as wide, but at a slant: `slant` and
  * `slantb` are two computations of it, in which the fire goes ahead and aside in uneven tongues. Seconds here are those of the bake; its smoke thins in real seconds (`STRIKES.clears`), so `thin` never comes.
  */
-const STRIKE: PlumeLook = { ignite: 0.9, burn: [1.1, 3], thin: [50, 60], fire: 0.36, toe: [15, 46], even: [0.8, 2.2], inner: 0.13, calm: { fire: 0.17, shift: 0.14 }, soot: [0.05, 0.045, 0.041], pale: [0.17, 0.125, 0.085], shift: -0.1, late: { from: 1.9, to: 3.4, ember: 0.12, grey: 1.3 }, leaves: { over: [[0, 0]], wide: 8, lean: [0.24, -0.11] } };
+const STRIKE: PlumeLook = { ignite: 0.9, burn: [1.1, 3], thin: [50, 60], fire: 0.36, toe: [15, 46], even: [0.8, 2.2], inner: 0.13, calm: { fire: 0.17, shift: 0.14 }, soot: [0.05, 0.045, 0.041], pale: [0.17, 0.125, 0.085], shift: -0.1, late: { from: 1.9, to: 3.4, ember: 0.12, grey: 1.3 }, leaves: { over: [[0, 0]], wide: 8, lean: [0.24, -0.11] }, ragged: 3 };
 const STRIKES = { bakes: ['slant', 'slantb'], scale: [0.2, 0.27], peak: 1.2, first: 5, sooner: 0.27, pace: 1.3, rush: 0.4, clears: [0.9, 5.1], stands: [3, 7.5], kill: 2.3, shove: 4.6, atNight: 3.6, askew: 0.45 } as const;
 /** Three blows, 0.6 s apart, computed in ONE gas: the fires of the later ones grow into the smoke of the earlier ones and shove it. Where they fall (tiles of the bake, along the flight and across it), seconds of the bake between them. */
-const TRIO: PlumeLook = { ...STRIKE, soot: [0.032, 0.028, 0.025], burn: [4.2, 6], toe: [15, 34], even: [1, 4], late: { from: 3.6, to: 5.4, ember: 0.12, grey: 1.3 }, several: true, leaves: { over: [[-3.4, -6.5], [2, 6]], wide: 5.6, lean: [0.24, -0.11] }, box: [21.5, 17, 7] };
+const TRIO: PlumeLook = { ...STRIKE, soot: [0.032, 0.028, 0.025], burn: [4.2, 6], toe: [15, 34], even: [1, 4], late: { from: 3.6, to: 5.4, ember: 0.12, grey: 1.3 }, several: true, ragged: 5, leaves: { over: [[-3.4, -6.5], [2, 6]], wide: 5.6, lean: [0.24, -0.11] }, box: [21.5, 17, 7] };
 const GROUP = { bake: 'trio', at: [[-3, -5.5], [1.5, 5], [0.5, -0.5]], apart: 0.6, scale: 0.34, clears: [3.6, 7.6] } as const;
+/** Every other salvo the three lie the other way round, so that no two great clouds after each other have one outline. */
+const flipped = (salvo: number): 1 | -1 => (salvo % 2 === 0 ? -1 : 1);
 /** The smoke runs fast after each blow and calms down again. */
 const together = (age: number): number => { let t = age; for (let i = 0; i < 3; i++) t += STRIKES.rush * (1 - Math.exp(-Math.max(0, age - i * GROUP.apart) / STRIKES.rush)); return STRIKES.pace * t; };
 /**
@@ -404,7 +406,7 @@ export class Rockets implements Guest {
     while (mass.length < TOGETHER.length) mass.push(others.pop() as (typeof picked)[number]);
     if (!g.wish) mid = { x: mass.reduce((n, p) => n + p.x, 0) / mass.length, y: mass.reduce((n, p) => n + p.y, 0) / mass.length };
     const turned = Math.atan2(mid.y - g.y, mid.x - g.x);
-    const at = GROUP.at.map(([u, v]) => ({ x: mid.x + (Math.cos(turned) * u - Math.sin(turned) * v) * GROUP.scale, y: mid.y + (Math.sin(turned) * u + Math.cos(turned) * v) * GROUP.scale }));
+    const at = GROUP.at.map(([u, w]) => [u, w * flipped(this.salvos + 1)] as const).map(([u, v]) => ({ x: mid.x + (Math.cos(turned) * u - Math.sin(turned) * v) * GROUP.scale, y: mid.y + (Math.sin(turned) * u + Math.cos(turned) * v) * GROUP.scale }));
     // The rest of those for the mass: the ones furthest from the three.
     const apart = (p: { x: number; y: number }): number => Math.min(...at.map((q) => Math.hypot(p.x - q.x, p.y - q.y)));
     const more = mass.sort((a, b) => apart(b) - apart(a)).slice(0, mass.length - TOGETHER.length);
@@ -824,11 +826,13 @@ export class Rockets implements Guest {
       for (const b of this.fallen) {
         if (b.shot !== TOGETHER[0]) continue;
         const a = b.turned;
-        const [u, v] = GROUP.at[0];
+        const side = flipped(b.salvo);
+        const [u, w] = GROUP.at[0];
+        const v = w * side;
         const x = b.x - (Math.cos(a) * u - Math.sin(a) * v) * GROUP.scale;
         const y = b.y - (Math.sin(a) * u + Math.cos(a) * v) * GROUP.scale;
         const leave = this.leaves(b);
-        Object.assign(put, { x: x + WIND.x * drift(b.age), y: GROUND_Y + LEAVE.rises * leave, z: y + WIND.y * drift(b.age), outside: 2, leave, scale: GROUP.scale * (1 + LEAVE.widens * leave), turn: a, mirrored: false, t: TRIO.ignite + together(b.age), fade: smoothstep(0, 0.07, b.age) * (1 - smoothstep(GROUP.clears[0], GROUP.clears[1], b.age)), bright: smoothstep(0, 0.14, b.age), own: -1, calm, age: b.age, of: b.salvo });
+        Object.assign(put, { x: x + WIND.x * drift(b.age), y: GROUND_Y + LEAVE.rises * leave, z: y + WIND.y * drift(b.age), outside: 2, leave, scale: GROUP.scale * (1 + LEAVE.widens * leave), turn: a, mirrored: side < 0, t: TRIO.ignite + together(b.age), fade: smoothstep(0, 0.07, b.age) * (1 - smoothstep(GROUP.clears[0], GROUP.clears[1], b.age)), bright: smoothstep(0, 0.14, b.age), own: -1, calm, age: b.age, of: b.salvo });
         this.trio.put(put);
       }
       any = this.trio.end() || any;

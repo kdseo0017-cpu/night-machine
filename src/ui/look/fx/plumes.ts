@@ -39,6 +39,8 @@ export interface PlumeLook {
   box?: readonly [number, number, number];
   /** How it goes (Plume.leave): one or two places (tiles of the bake) over which it stands longest, as a column, half the width of such a column, and by how many tiles a tile of its height leans with the wind, on the map. */
   leaves?: { over: readonly (readonly [number, number])[]; wide: number; lean: readonly [number, number] };
+  /** By how many tiles of the bake its outline is torn out and in, at most about 0.8 of it each way; no two clouds alike. Its middle and young fire are hardly bent. Without it the outline is that of the bake. */
+  ragged?: number;
   /** Several blows burn in it one after the other: its light may swell again. */
   several?: boolean;
 }
@@ -126,6 +128,14 @@ function fragment(): string {
       if (thick < 0.004) discard;
       p = vec2((on.x * vTurn.x + on.y * vTurn.y) * uScale.y, on.y * vTurn.x - on.x * vTurn.y);
     }
+    if (uRagged > 0.0) {
+      // a gas that was computed has long smooth flanks; beside another smoke they look cut. Its turn is what tells one cloud from the next.
+      // It is bent towards its rim, softly enough that nothing folds over; its middle and young fire hardly.
+      vec4 win = mix(uWinA, uWinB, uMix.x); float rim = smoothstep(0.25, 0.85, length((p - win.xy) / (win.z * vec2(0.5, 0.5 * uAspect))));
+      vec2 n = mat2(0.8, 0.6, -0.6, 0.8) * p * 0.24 + fract(vMore.w * 7.31) * 61.0;
+      vec2 big = vec2(nmSoft(n), nmSoft(n + 17.3)) - 0.5, small = vec2(nmSoft(n * 2.9 + big * 1.5), nmSoft(n * 2.9 + big * 1.5 + 41.7)) - 0.5, fine = vec2(nmSoft(n.yx * 7.3 + small), nmSoft(n.yx * 7.3 + small + 23.9)) - 0.5;
+      p += (big + small * 0.42 + fine * 0.17) * uRagged * mix(0.12, 1.0, vGone.y) * mix(0.15, 1.0, rim);
+    }
     if (vGone.x > 0.0) {
       vec2 to = uLeaves.yz * vec2(1.0, SN) * vGone.x * 16.0 * texture(tAux, vec3((p - uWinB.xy) / (uWinB.z * vec2(1.0, uAspect)) + 0.5, uWinB.w)).z;
       p -= vec2((to.x * vTurn.x + to.y * vTurn.y) * uScale.y, to.y * vTurn.x - to.x * vTurn.y);
@@ -133,7 +143,8 @@ function fragment(): string {
   // What still glows in it cools from orange to a dull brown. A real body would turn deep red: that belongs to the eyes.
   f = swap(f, 'c += nmHeat(clamp(heat + uMix.w + clamp(0.05 * log2((fire + 0.02) / 4.0), -0.2, 0.06), 0.0, 1.05))', 'c += nmCooled(nmHeat(clamp(heat + uMix.w + clamp(0.05 * log2((fire + 0.02) / 4.0), -0.2, 0.06), 0.45 * vGone.y, 1.05)))');
   f = swap(f, 'c += nmHeat(clamp(heat * 0.92 + uMix.w, 0.3, 0.8))', 'c += nmCooled(nmHeat(clamp(heat * 0.92 + uMix.w, 0.3 + 0.18 * vGone.y, 0.8)))');
-  f = swap(f, 'gl_FragColor = vec4(c * k, al * k);', `if (vGone.x > 0.0) {
+  f = swap(f, 'gl_FragColor = vec4(c * k, al * k);', `if (uRagged > 0.0 && vGone.y > 0.0) k *= mix(1.0, smoothstep(0.0, 0.3, al - 0.75 * nmBillow(p * 0.55 + fract(vMore.w * 7.31) * 37.0)), vGone.y * (1.0 - smoothstep(0.7, 0.97, al))); // where it is thin it hangs in shreds
+    if (vGone.x > 0.0) {
       // what lies low around the blows goes first, on the lee side in shreds
       vec2 foot = vec2(p.x, (p.y + X.z * 16.0 * CS) / SN), one = (foot - uOver.xy) / uLeaves.x, two = (foot - uOver.zw) / uLeaves.x;
       float column = max(exp(-dot(one, one)), exp(-dot(two, two))), lee = dot(P.xz - uOrigin.xz, normalize(uLeaves.yz + 1e-5)) / (2.0 * uLeaves.x * uScale.x), torn = nmBillow(P.xz * 1.15 + uOrigin.zx * 0.6) - 0.5;
@@ -165,7 +176,7 @@ function fragment(): string {
   vec3 nmCooled(vec3 c) { return mix(c, dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.62, 0.42, 0.25), vGone.y); }
   ${PUSH_BACK}
   void main() {`);
-  return `flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vLate; flat varying vec2 vTurn; flat varying float vPush; flat varying vec2 vGone; uniform vec3 uLeaves; uniform vec4 uOver;\n${f}`;
+  return `flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vLate; flat varying vec2 vTurn; flat varying float vPush; flat varying vec2 vGone; uniform vec3 uLeaves; uniform vec4 uOver; uniform float uRagged;\n${f}`;
 }
 
 /** A bake of dust alone has no fire, and says nothing of it. */
@@ -199,7 +210,7 @@ export class Plumes {
         ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull'),
         ...CLOUD_FRAME, ...PUSH_UNIFORMS,
         tA: own(stacks.a), tB: own(stacks.b), tAux: own(stacks.aux), tHeat: own((stacks.heat as THREE.Texture | undefined) ?? stacks.b), uAspect: own(bake.aspect), uBoxed: own(new THREE.Vector3(...(look.box ?? [1e6, 1e6, 1]))),
-        uLeaves: own(new THREE.Vector3(look.leaves?.wide ?? 1, ...(look.leaves?.lean ?? [0, 0]))), uOver: own(new THREE.Vector4(...(look.leaves?.over[0] ?? [0, 0]), ...(look.leaves?.over.at(-1) ?? [0, 0]))), uSoot: own(new THREE.Vector3(...look.soot)), uPale: own(new THREE.Vector3(...look.pale)),
+        uRagged: own(look.ragged ?? 0), uLeaves: own(new THREE.Vector3(look.leaves?.wide ?? 1, ...(look.leaves?.lean ?? [0, 0]))), uOver: own(new THREE.Vector4(...(look.leaves?.over[0] ?? [0, 0]), ...(look.leaves?.over.at(-1) ?? [0, 0]))), uSoot: own(new THREE.Vector3(...look.soot)), uPale: own(new THREE.Vector3(...look.pale)),
       },
       vertexShader: VERT, fragmentShader: fragment(),
       transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -271,7 +282,7 @@ export class Plumes {
     const { push } = this;
     reached(p.x, p.z, (Math.max(a.size, b.size) / 2) * p.scale, p.age ?? -1, p.of, push);
     const gone = look.leaves ? Math.max(0, Math.min(1, p.leave ?? 0)) : 0;
-    const more = push.wider / p.scale + (look.leaves ? 16 * gone * Math.hypot(...look.leaves.lean) : 0);
+    const more = push.wider / p.scale + 0.8 * (look.ragged ?? 0) + (look.leaves ? 16 * gone * Math.hypot(...look.leaves.lean) : 0);
     const x0 = Math.min(a.cx - a.size / 2, b.cx - b.size / 2) - more;
     const x1 = Math.max(a.cx + a.size / 2, b.cx + b.size / 2) + more;
     const y0 = Math.min(a.cv - a.size * q, b.cv - b.size * q) - more;
