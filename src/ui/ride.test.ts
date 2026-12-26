@@ -1,5 +1,6 @@
 /** What the screen says while the machine fights on the move (docs/design/raids-screen.md, 1.5.8). */
 import { describe, expect, it } from 'vitest';
+import { callsOff } from './drive';
 import { t } from './i18n';
 import { heartCard } from './heart';
 import { otterHtml } from './otterCard';
@@ -44,7 +45,48 @@ describe('the cards on the road', () => {
   });
 });
 
+describe('fuel that is back in a raid', () => {
+  it('is said once, and the button at the generator offers to depart instead of calling the way off', () => {
+    const { session, board, run } = fight();
+    session.send({ type: 'travel.go', x: 10, y: 0 });
+    run(() => board().b.travel.x > 1);
+    const { b } = board();
+    const heart = b.objects.find((o) => o.def === 'heart')!;
+    for (const [item, n] of Object.entries(heart.holds)) b.used[item] = (b.used[item] ?? 0) + n!;
+    heart.holds = {};
+    b.fuel.fire = 1;
+    run(() => board().b.travel.phase === 'anchored');
+    expect(board().b.travel.way).not.toBe(null);
+    expect([callsOff(session), heartCard(session, board()).includes(t('drive.thirsty'))]).toEqual([true, true]);
+    heart.holds = { shale: 60 };
+    b.made.shale = (b.made.shale ?? 0) + 60;
+    run(() => board().b.travel.fueled === true, 5);
+    expect([callsOff(session), heartCard(session, board()).includes(t('drive.thirsty'))]).toEqual([false, false]);
+    expect(heartCard(session, board())).toContain(t('drive.go'));
+  });
+});
+
 describe('a shell in the picture', () => {
+  it('that belongs to the ground is aimed at, flies to and lands at the monster on whose tile it was fired, between whole tiles too', () => {
+    const { session, board, run } = fight();
+    session.send({ type: 'travel.steer', dx: 1, dy: 0 });
+    const show = new Show(() => undefined, () => undefined);
+    show.settle(session);
+    run(() => board().b.travel.phase === 'moving' && board().b.travel.step.done > 400 && board().b.travel.step.done < 600);
+    show.update(session, 0);
+    const { b } = board();
+    const { tick } = session.world.clock;
+    const tile = Number(Object.keys(board().map.mount)[0]);
+    const landed: { x: number; y: number }[] = [];
+    show.cues = { shellFired: () => undefined, shellLanded: (at: { x: number; y: number }) => void landed.push(at) } as unknown as typeof show.cues;
+    show.handle([{ type: 'shell.fired', tick, tile, x: 20, y: 9, land: tick + 1, ground: true }], session);
+    const part = session.ground.x - b.travel.x;
+    expect(part).toBeGreaterThan(0.2);
+    expect(show.shells.at(-1)!.x).toBeCloseTo(20.5 - part, 6);
+    show.handle([{ type: 'shell.landed', tick: tick + 1, x: 20, y: 9, hits: 1 }], session);
+    expect(landed[0]!.x).toBeCloseTo(20.5 - part, 6);
+  });
+
   it('falls behind with the ground when it belongs to it, and stays beside the hull when it does not', () => {
     const { session, board, run } = fight();
     session.send({ type: 'travel.steer', dx: 1, dy: 0 });

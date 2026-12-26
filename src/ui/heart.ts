@@ -69,8 +69,9 @@ function choiceHtml({ choice }: GeneratorReading): string {
 function stateOf(session: Session, board: Board, home: Shares, can: Span): [string, boolean] {
   const { b } = board;
   if (!b.fuel.running) return [t(hasFuel(board) ? 'fuel.ready' : 'fuel.stopped'), true];
+  if (b.raid && anchorMoves(b.travel)) return [t('turret.silent'), true];
   if (b.raid && !b.leverDown) return [t('heart.unarmed'), true];
-  if (b.leverDown) return anchorMoves(b.travel) ? [t('turret.silent'), true] : b.raid ? [t('heart.fight'), false] : [t('heart.after'), true];
+  if (b.leverDown) return b.raid ? [t('heart.fight'), false] : [t('heart.after'), true];
   const { share } = homeLine(board);
   if (share < 1) return [t('heart.short', { n: Math.floor(100 * share) }), true];
   if (home.kinds.some((k) => k.ones.some((x) => isBad(x.state)))) return [t('heart.lacks'), true];
@@ -155,10 +156,10 @@ function leverHtml(session: Session, board: Board): string {
 function driveHtml(session: Session, board: Board): string {
   const { b, cfg, config } = board;
   const { phase, left, leaving: called } = b.travel;
-  const flees = fleesNow(session);
+  const flees = fleesNow(session) || b.travel.fueled;
   const leaving = called || phase === 'moving' || phase === 'folding' || callsOff(session);
   const urgent = !leaving && (leavesNow(fuelPlan(board, session.sky)) || session.sky.dark);
-  const hint = t(called ? 'drive.leaving' : awaitsFuel(b.travel) ? 'drive.thirsty' : `drive.${phase}`, { n: Math.ceil(left / config.tickRate), fold: cfg.travel.foldSeconds, lower: cfg.travel.lowerSeconds });
+  const hint = t(called ? 'drive.leaving' : awaitsFuel(b.travel) && !b.travel.fueled ? 'drive.thirsty' : `drive.${phase}`, { n: Math.ceil(left / config.tickRate), fold: cfg.travel.foldSeconds, lower: cfg.travel.lowerSeconds });
   const state = [urgent ? 'urgent' : '', leaving ? 'moving' : ''].filter(Boolean).join(' ');
   // In the dark every second counts: one press, and it is off. Else the player points at a place.
   return `<button id="drive" class="${state}" data-does="drive"><b>${escape(t(leaving ? 'drive.anchor' : flees ? 'drive.go' : 'tool.drive'))}${leaving ? '' : ' (M)'}</b><span id="driveHint">${escape(hint)}</span></button>`;

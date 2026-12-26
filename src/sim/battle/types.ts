@@ -474,6 +474,8 @@ export interface Travel {
   way: { x: number; y: number; dx: number; dy: number; made: number; on: boolean } | null;
   /** The player has pressed depart, and somebody is still outside: the anchors fold once the last one is aboard. */
   leaving: boolean;
+  /** It waits with a way still to go, the fuel for it is aboard again, and the player has been told: in a raid the machine goes on only at their order. Left out otherwise. */
+  fueled?: true;
   /** The way it last had: "depart" without a goal goes on along it. */
   course: { dx: number; dy: number };
 }
@@ -596,6 +598,8 @@ export interface BattleState {
   shells: Shell[];
   /** The turrets that have a target, by tile. Empty between raids, and while the anchor folds or is lowered. */
   aiming: Record<string, TurretAim>;
+  /** Ticks each turret still has to reload, by tile, while the anchor folds or is lowered in a raid: they fire at once when it is over. Left out otherwise. */
+  loading?: Record<string, number>;
   /** The flame turrets that have burned within their rest time, by tile. Left out when there is none. */
   fires?: Record<string, Fire>;
   /** Turrets that the player has sent to a monster, by tile: its id. Only in a raid. Left out when there is none. */

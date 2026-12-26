@@ -261,20 +261,36 @@ function toWalls(g: Board, x: number, y: number): number {
   return best;
 }
 
+/** The seconds in which the anchor folds or is lowered: every working turret reloads, with a target or without, unless the generator stands still [ops, for testing]. */
+function reload({ b, cfg, config, map }: Battle): void {
+  const loading: Record<string, number> = {};
+  if (b.raid) {
+    for (const [key, mount] of Object.entries(map.mount)) {
+      const weapon = mount.wrecked ? undefined : cfg.weapons[mount.def];
+      if (!weapon) continue;
+      const left = b.loading?.[key] ?? b.aiming[key]?.reload ?? ticks(config, weapon.shotSeconds);
+      loading[key] = Math.max(1, left - (b.fuel.running ? 1 : 0));
+    }
+    b.loading = loading;
+  }
+  b.aiming = {};
+}
+
 /**
  * Every working turret, at the anchor and on the road: each looks for a target, the power that they may have goes to the most
  * urgent ones, whatever the lever (power.ts), and those that are on aim and fire, in tile order. A turret that had no target aims for its whole
  * reload time first; losing all targets starts that over. A flame turret that rests keeps its aim and its power, so that
  * nothing else flickers on and off with it [ops, for testing]. While the anchor folds or is lowered none of them aims, fires
- * or draws power.
+ * or draws power, but all reload, and fire at once when it is over.
  */
 export function runTurrets(g: Battle): void {
   const { b, cfg, ctx, map } = g;
   coolDown(g);
   forgetFar(g);
-  const silent = anchorMoves(b.travel);
-  if (silent) b.aiming = {};
-  if (b.monsters.length === 0 || silent) return;
+  if (anchorMoves(b.travel)) return reload(g);
+  const { loading = {} } = b;
+  delete b.loading;
+  if (b.monsters.length === 0) return;
   let common: Monster[] | null = null;
   /** The monster it was sent to if it sees it, or the place it was pointed at if it heats somebody there, else the nearest one it sees; for a mortar the tile where that one stands, or the one it finds best. */
   const look = (weapon: WeaponDef, tile: TileIndex): Monster | { x: number; y: number } | null => {
@@ -319,7 +335,7 @@ export function runTurrets(g: Battle): void {
   const report = claims.map(({ tile, held, away, worth }): TurretPower => {
     const key = String(tile);
     const full = ticks(g.config, cfg.weapons[map.mount[key]?.def ?? '']?.shotSeconds ?? 0);
-    const aim = (b.aiming[key] ??= { reload: full, onSince: -1 });
+    const aim = (b.aiming[key] ??= { reload: loading[key] ?? full, onSince: -1 });
     const was = aim.onSince >= 0;
     const is = on.has(tile);
     if (was !== is) {

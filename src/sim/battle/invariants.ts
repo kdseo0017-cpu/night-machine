@@ -23,10 +23,10 @@ import { sideOf } from './raid';
 import { opens } from './research';
 import { crush, eachTooNear, fieldKey, fieldOfSquare, groundKey, leftInField, nothingKnown, standingAt, tileOfGround, type Known } from './terrain';
 import { moduleCap, outputOf, tierOf } from './tier';
-import { anchorMoves, isBound } from './travel';
+import { anchorMoves, awaitsFuel, isBound } from './travel';
 import { FAR, canGoOut, reachOf } from './ways';
 import { checkDefence, checkDefenceStep, markDefence, type DefenceMark } from './defenceRules';
-import type { BattleState, DeckObject, Goods, Job, Place, Repair, Stride, Fire, TurretAim, Otter } from './types';
+import type { BattleState, DeckObject, Goods, Job, Place, Repair, Shell, Stride, Fire, TurretAim, Otter } from './types';
 
 /**
  * `ticked` = right after a step. After an order without a tick the crew has not looked round yet for what else is broken.
@@ -132,6 +132,10 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
   // Power and lever. The turrets together never get more than the generator gives, and a stopped one gives nothing.
   const given = outputOf({ b, cfg });
   let firing = 0;
+  if (b.loading && !b.raid) out.push('turrets reload without a raid');
+  if (ticked && b.loading && !anchorMoves(b.travel)) out.push(`turrets reload apart from aiming while the machine is ${b.travel.phase}`);
+  for (const [key, left] of Object.entries(b.loading ?? {})) if (!(left >= 1)) out.push(`turret ${key} has ${left} ticks to its shot`);
+  if (ticked && b.travel.fueled && !awaitsFuel(b.travel)) out.push('the machine has fuel to go on, and does not wait');
   for (const key of Object.keys(b.aiming)) {
     const aim = b.aiming[key] as TurretAim;
     const mount = map.mount[key];
@@ -845,6 +849,10 @@ export interface BattleMark {
   mountWrecks: string[];
   buildings: string;
   aiming: Record<string, TurretAim>;
+  loading: Record<string, number>;
+  shells: Shell[];
+  /** Where the machine is. */
+  place: { x: number; y: number };
   /** Fuel in the generator and pieces dug, both of which only change on certain ticks. */
   phase: BattleState['travel']['phase'];
   records: number;
@@ -974,6 +982,9 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     mounts: mountsOf(mount),
     closed: b.joined.map((m) => m.closed),
     aiming: Object.fromEntries(Object.entries(b.aiming).map(([k, v]) => [k, { ...v }])),
+    loading: { ...b.loading },
+    shells: b.shells.map((s) => ({ ...s })),
+    place: { x: b.travel.x, y: b.travel.y },
     records: b.records.length,
     loads: tileLoads(b, config.battle),
     planned: b.jobs.map((j) => j.tile),
@@ -1165,9 +1176,21 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
     const is = b.aiming[key];
     if (is && was.onSince >= 0 && tick - was.onSince < hold && is.onSince < 0 && is.reload === was.reload) out.push(`turret ${key} lost its power after ${tick - was.onSince} ticks`);
   }
+  // A shell in the air stays with the hull, or with the ground, which passes by what is driven.
+  const [east, south] = [b.travel.x - before.place.x, b.travel.y - before.place.y];
+  const flying = before.shells.filter((s) => s.land > tick);
+  for (const [i, s] of flying.entries()) {
+    const now = b.shells[i];
+    const [x, y] = s.ground ? [s.x - east, s.y - south] : [s.x, s.y];
+    if (b.raid && !(now && now.land === s.land && now.ground === s.ground && now.x === x && now.y === y)) out.push(`a shell for ${x},${y} is ${now ? `on its way to ${now.x},${now.y}` : 'gone'}`);
+  }
+  for (const [key, left] of Object.entries(b.loading ?? {})) {
+    const full = Math.round((weapons[world.state.map.mount[key]?.def ?? '']?.shotSeconds ?? 0) * config.tickRate);
+    if (left < (before.loading[key] ?? before.aiming[key]?.reload ?? full) - 1) out.push(`turret ${key} reloads faster than time passes`);
+  }
   for (const key of Object.keys(b.aiming)) {
     const full = Math.round((weapons[world.state.map.mount[key]?.def ?? '']?.shotSeconds ?? 0) * config.tickRate);
-    if (!before.aiming[key] && (b.aiming[key] as TurretAim).reload < full) out.push(`turret ${key} had no target and is half ready to fire`);
+    if (!before.aiming[key] && (b.aiming[key] as TurretAim).reload < (before.loading[key] ?? full)) out.push(`turret ${key} had no target and is half ready to fire`);
   }
   if (before.records < b.records.length && era.on) {
     const hour = time.hourSeconds * config.tickRate;

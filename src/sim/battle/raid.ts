@@ -320,6 +320,7 @@ export function endRaid(g: Battle, killed: boolean): void {
   b.places = [];
   b.shells = [];
   b.aiming = {};
+  delete b.loading;
   forgetOrders(b);
   b.stance = 'post';
   releasePosts(g);

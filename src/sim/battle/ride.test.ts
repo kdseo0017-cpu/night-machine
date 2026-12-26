@@ -10,6 +10,7 @@ import { fallsBehind, otterHit } from './guns';
 import { checkBattle, checkHeat, checkPower, markBattle } from './invariants';
 import { readPower } from './power';
 import { BARE, bench, CORNERS, eventsOf, HOUSE, objectOf, rolling, setAll, setHour, stageRaid, type Bench } from './testHelpers';
+import { goalOf } from './travel';
 import type { Monster, Travel } from './types';
 
 const B = battleConfig.battle;
@@ -109,6 +110,7 @@ describe('turrets', () => {
         said[phase].turrets += fired(events).length;
         said[phase].otters += eventsOf(events, 'shot').filter((e) => e.weapon === B.otter.weapon).length;
         if (phase === 'folding' || phase === 'lowering') expect(t.b.aiming).toEqual({});
+        else expect(t.b.loading).toBe(undefined);
       }
     };
     t.step(depart);
@@ -124,6 +126,34 @@ describe('turrets', () => {
     watch(() => ++ticks > t.seconds(3));
     expect([said.folding.turrets, said.lowering.turrets]).toEqual([0, 0]);
     expect(Math.min(said.folding.otters, said.lowering.otters, said.moving.turrets, said.anchored.turrets)).toBeGreaterThan(0);
+  });
+
+  it('reload meanwhile and fire at once when it is over: a mortar is not silent for longer than the anchor takes', () => {
+    const t = bench(1, { ...ROAD, start: { ...CORNERS, ...FULL, turrets: [{ def: 'mortar', x: 0, y: 8 }, { def: 'turret', x: 8, y: 8 }] } });
+    for (const m of stageRaid(t, [[4, 14], [5, 14]], 1e6)) m.wake = FAR_OFF;
+    t.step({ type: 'lever.set', down: true });
+    t.run(t.seconds(6));
+    t.step(depart);
+    t.until(() => t.b.travel.phase === 'moving', t.seconds(foldSeconds));
+    const out = [...t.step(), ...t.step()];
+    expect([eventsOf(out, 'shell.fired').length, eventsOf(out, 'shot').filter((e) => e.weapon === 'turret').length]).toEqual([1, 1]);
+  });
+
+  it('that are silent for a moment only have reloaded by that moment, and nothing without the generator', () => {
+    for (const runs of [true, false]) {
+      const t = bench(1, { ...ROAD, start: { ...CORNERS, ...FULL, turrets: [{ def: 'mortar', x: 0, y: 8 }] } });
+      for (const m of stageRaid(t, [[4, 14], [5, 14]], 1e6)) m.wake = FAR_OFF;
+      const key = String(t.at(0, 8));
+      t.step({ type: 'lever.set', down: true });
+      t.until(() => t.b.aiming[key]?.reload === 100, t.seconds(12));
+      t.b.fuel.running = runs;
+      t.step(depart);
+      t.run(9);
+      t.step(stop);
+      t.until(() => t.b.travel.phase === 'anchored', t.seconds(2));
+      // Ten ticks one way and as many back, the last of which is over when it stands.
+      expect(runs ? Math.abs(t.b.aiming[key]!.reload - 80) <= 1 : t.b.loading?.[key] ?? t.b.aiming[key]?.reload).toBe(runs ? true : 100);
+    }
   });
 
   it('go on with what they were told: an order at a monster and a direction outlast the folding, the road and the anchor', () => {
@@ -299,6 +329,53 @@ describe('fuel that runs out in a raid on the road', () => {
     expect(fired(t.run(t.seconds(3)))).toEqual([]);
     t.step({ type: 'generator.start' });
     expect(fired(t.run(t.seconds(3))).length).toBeGreaterThan(0);
+  });
+
+  /** A machine that ran dry on its way to a goal, in a raid that goes on; then there is fuel again. */
+  const refuelled = (): { t: Bench; out: GameEvent[] } => {
+    const { t } = range(basic, [[4, -3]]);
+    t.step({ type: 'travel.go', x: 30, y: 12 });
+    t.until(() => t.b.travel.x > 1, t.seconds(20));
+    const heart = objectOf(t, 'heart');
+    t.b.used.shale = (t.b.used.shale ?? 0) + (heart.holds.shale ?? 0);
+    heart.holds = {};
+    t.b.fuel.fire = 1;
+    t.until(() => t.b.travel.phase === 'anchored', t.seconds(lowerSeconds + 2));
+    expect([t.b.raid !== null, goalOf(t.b.travel), t.b.travel.fueled]).toEqual([true, { x: 30, y: 12 }, undefined]);
+    heart.holds = { shale: 100 };
+    t.b.made.shale = (t.b.made.shale ?? 0) + 100;
+    return { t, out: t.run(t.seconds(20)) };
+  };
+
+  it('keeps its goal and says once that there is fuel again, but does not set off by itself while the raid goes on', () => {
+    const { t, out } = refuelled();
+    expect([eventsOf(out, 'travel.fueled').length, phases(out)]).toEqual([1, []]);
+    expect([t.b.travel.phase, t.b.travel.fueled, goalOf(t.b.travel)]).toEqual(['anchored', true, { x: 30, y: 12 }]);
+    expect(checkBattle(t.world, t.sim.config, true)).toEqual([]);
+  });
+
+  it('goes on to its goal at the order to depart or to go to the same place, and by itself once the raid is over', () => {
+    const ways: ((t: Bench) => void)[] = [
+      (t) => void t.step({ type: 'travel.set', moving: true }),
+      (t) => void t.step({ type: 'travel.go', x: 30, y: 12 }),
+      (t) => {
+        for (const m of t.b.monsters) m.hp = 0;
+        t.b.monsters = [];
+        t.run(2);
+        expect(t.b.raid).toBe(null);
+      },
+    ];
+    for (const go of ways) {
+      const { t } = refuelled();
+      go(t);
+      expect([t.b.travel.phase, goalOf(t.b.travel), t.b.travel.fueled]).toEqual(['folding', { x: 30, y: 12 }, undefined]);
+    }
+  });
+
+  it('can be told to stay', () => {
+    const { t } = refuelled();
+    t.step({ type: 'travel.set', moving: false });
+    expect([t.b.travel.way, t.b.travel.fueled]).toEqual([null, undefined]);
   });
 });
 

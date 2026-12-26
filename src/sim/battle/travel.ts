@@ -57,6 +57,11 @@ export function awaitsFuel(travel: Travel): boolean {
   return travel.way !== null && !isBound(travel, true);
 }
 
+/** In a raid a machine that ran dry goes on only at the player's order: folding costs seconds in which no turret fires [ops 2026-12-26, for testing]. */
+function awaitsOrder(g: Board): boolean {
+  return g.b.raid !== null && awaitsFuel(g.b.travel);
+}
+
 /** Does the anchor fold or go down? In these seconds no turret fires; otters do [director 2026-12-26]. */
 export function anchorMoves({ phase }: Travel): boolean {
   return phase === 'folding' || phase === 'lowering';
@@ -200,7 +205,7 @@ export function goalProblem(g: Board, sky: Sky, toX: number, toY: number): strin
   const { travel } = g.b;
   const { x, y } = goalBefore(g, sky, toX, toY);
   const goal = goalOf(travel);
-  if (goal?.x === x && goal.y === y) return 'unchanged';
+  if (goal?.x === x && goal.y === y && !awaitsOrder(g)) return 'unchanged';
   // Pointing at the machine itself means to stop there. In the dark it does not stop.
   if (isHere(travel, x, y)) return travel.way && !noRest(g, sky) ? null : 'unchanged';
   return startProblem(g) ?? (!noRest(g, sky) && !reaches(g, x, y) ? 'fuelShort' : null);
@@ -228,12 +233,16 @@ export function orderProblem(g: Battle, order: { x: number; y: number } | { dx: 
   if ('x' in order) return goalProblem(g, skyNow(g), order.x, order.y);
   if ('moving' in order) return isBound(travel, order.moving) && !(awaitsFuel(travel) && !order.moving) ? 'unchanged' : order.moving ? startProblem(g) : null;
   const { way } = travel;
-  return way?.on && way.dx === order.dx && way.dy === order.dy ? 'unchanged' : startProblem(g);
+  return way?.on && way.dx === order.dx && way.dy === order.dy && !awaitsOrder(g) ? 'unchanged' : startProblem(g);
 }
 
-/** The player departs in the direction the machine last had, or anchors. */
+/** The player departs in the direction the machine last had, or has it go on with the way it kept when the fuel ran out in a raid, or anchors. */
 export function setTravel(g: Battle, moving: boolean): CommandResult {
   const { dx, dy } = g.b.travel.course;
+  if (moving && awaitsOrder(g)) {
+    setOut(g);
+    return OK;
+  }
   if (moving) return take(g, dx, dy, true);
   anchorNow(g);
   return OK;
@@ -274,7 +283,17 @@ function goesOn(g: Battle): boolean {
 /** One tick of folding, driving or lowering, on the real clock. */
 export function runTravel(g: Battle): void {
   const { travel } = g.b;
-  if (awaitsFuel(travel) && goesOn(g)) return setOut(g);
+  if (!awaitsFuel(travel)) delete travel.fueled;
+  else if (goesOn(g)) {
+    if (!g.b.raid) {
+      delete travel.fueled;
+      return setOut(g);
+    }
+    if (!travel.fueled) {
+      travel.fueled = true;
+      g.ctx.emit({ type: 'travel.fueled' });
+    }
+  }
   if (travel.phase === 'anchored') {
     if (!travel.leaving || outsiders(g).length > 0) return;
     setLeaving(g, false);

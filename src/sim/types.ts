@@ -61,15 +61,14 @@ export type GameCommand =
   /** The otters the run begins with, one for each of the fixed ones, before anything else has happened. Rejects: begun (time has passed, or they are chosen already). */
   | { type: 'crew.choose'; crew: Newcomer[] }
   /**
-   * Pull the lever. Down is possible only while a raid is active; while the machine moves it anchors first, and the
-   * turrets come on once the anchor holds. Rejects: leverLocked, unchanged.
+   * Pull the lever. Down is possible only while a raid is active; it changes nothing about the way of the machine. Rejects: leverLocked, unchanged.
    */
   | { type: 'lever.set'; down: boolean }
   /**
    * Depart (fold the anchor, then drive) or anchor. Changing one's mind half way takes back only the time already
-   * spent. With somebody outside the anchors wait for the last one to be aboard. Rejects: unchanged, leverDown, noFuel.
+   * spent. With somebody outside the anchors wait for the last one to be aboard. Rejects: unchanged, noFuel.
    */
-  /** Off in the direction it last had, or to a stop. */
+  /** Off in the direction it last had, or on along the way it kept when the fuel ran out in a raid; or to a stop. */
   | { type: 'travel.set'; moving: boolean }
   /** To a place, in tiles east and south of where the run began, and to a stop there; or as near to it as the monsters around a bunker let it (./battle/bunker.ts, `goalBefore`). */
   | { type: 'travel.go'; x: number; y: number }
@@ -87,13 +86,13 @@ export type GameCommand =
   /**
    * Turrets that can be aimed by hand are sent to one monster, by its id, until it is dead or out of their range; a flame turret
    * that is too far from it is pointed at the place where it stands (`turret.hold`); -1 = they aim by themselves again. All of the named ones that can take the order do. Rejects only when none can, with the reason of the
-   * first: noRaid, notAnchored, noMount, wrecked, notByHand, noMonster, outOfRange, noFire; and unchanged.
+   * first: noRaid, noMount, wrecked, notByHand, noMonster, outOfRange, noFire; and unchanged.
    */
   | { type: 'turret.aim'; tiles: TileIndex[]; monster: number }
   /**
    * Flame turrets are pointed at a place on the ground outside, however far away, and burn that way whenever a monster stands
    * in the cone, until they get another order or `turret.aim` with -1. All of the named ones that can take the order do. Rejects
-   * only when none can, with the reason of the first: noRaid, notAnchored, noMount, wrecked, notByHand, monstersOnly, notGround, noFire
+   * only when none can, with the reason of the first: noRaid, noMount, wrecked, notByHand, monstersOnly, notGround, noFire
    * (it can heat no ground that way); and unchanged.
    */
   | { type: 'turret.hold'; tiles: TileIndex[]; place: TileIndex }
@@ -304,6 +303,8 @@ export type GameEventBody =
   /** An otter picked up (`put` false) or put down goods. `tile` = the rack or floor tile, -1 for a tray, a store or a plan. */
   | { type: 'goods.moved'; otter: number; item: string; amount: number; put: boolean; tile: TileIndex }
   | { type: 'travel.changed'; phase: Travel['phase'] }
+  /** In a raid: a machine that ran dry has the fuel to go on, and waits for the player's word. Said once each time. */
+  | { type: 'travel.fueled' }
   /** Depart was pressed with somebody outside: everybody is called in, and the anchors wait; or that is over. */
   | { type: 'travel.leaving'; on: boolean }
   /** A rock or vein has been dug out. */

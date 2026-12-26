@@ -66,6 +66,9 @@ export function write(diary: Entry[], e: GameEvent, board: Board, now: number, s
     case 'travel.changed':
       if (e.phase === 'moving' || e.phase === 'anchored') add(`say.${e.phase}`);
       break;
+    case 'travel.fueled':
+      add('say.fueled');
+      break;
     case 'fuel.empty':
       add('say.fuelEmpty');
       break;

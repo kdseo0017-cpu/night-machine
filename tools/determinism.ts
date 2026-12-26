@@ -804,10 +804,15 @@ function riding(seed: number): boolean {
   let copy = loadWorld(saveWorld(world), version);
   const again = battle.createWorld(seed);
   const known = nothingKnown();
-  const went = { down: 0, up: 0, flames: 0, otters: 0, quiet: 0, hull: 0, ground: 0, dry: 0, started: 0, sent: 0, loaded: 0 };
+  const went = { down: 0, up: 0, flames: 0, otters: 0, quiet: 0, hull: 0, ground: 0, dry: 0, fueled: 0, loading: 0, started: 0, sent: 0, loaded: 0 };
   const fail = (why: string): boolean => {
     console.log(`FAIL riding, seed ${seed}: ${why}`);
     return false;
+  };
+  /** The monster farthest from the machine that a mortar still reaches: around it most are on the ground. */
+  const far = ({ deck, monsters: all }: BattleState): number => {
+    const away = (m: { x: number; y: number }): number => Math.hypot(m.x - deck.x - deck.size / 2, m.y - deck.y - deck.size / 2);
+    return all.filter((m) => away(m) < (numbers.weapons.mortar?.range ?? 0)).sort((p, q) => away(q) - away(p))[0]?.id ?? NOBODY;
   };
   for (let i = 0; i < 300 * tickRate && !world.over; i++) {
     const b = world.state.battle as BattleState;
@@ -818,9 +823,11 @@ function riding(seed: number): boolean {
     if (i % tickRate === 3 && b.raid) {
       if (second % 40 === 10) commands.push({ type: 'lever.set', down: true });
       if (second % 40 === 34) commands.push({ type: 'lever.set', down: false });
-      if (second % 25 === 2) commands.push({ type: 'travel.steer', dx: (second % 3) - 1, dy: 1 });
-      if (second % 25 === 20) commands.push({ type: 'travel.set', moving: false });
-      if (second % 4 === 1 && b.monsters.length > 0) commands.push({ type: 'turret.aim', tiles: guns, monster: second % 8 === 1 ? NOBODY : (b.monsters[(second * 7) % b.monsters.length]?.id ?? NOBODY) });
+      // To the farthest place that the fuel would reach without the generator: so it runs out on the way, the goal is kept, and the machine goes on at a word.
+      if (second % 25 === 2) commands.push(...(went.dry > 0 ? [{ type: 'travel.steer', dx: (second % 3) - 1, dy: 1 } as const] : [10, 20, 30, 40, 50, 60].map((far) => ({ type: 'travel.go', x: b.travel.x + far, y: b.travel.y + 5 }) as const)));
+      if (b.travel.fueled) commands.push({ type: 'travel.set', moving: true });
+      if (second % 25 === 20 && went.dry > 0 && b.travel.phase === 'moving') commands.push({ type: 'travel.set', moving: false });
+      if (second % 4 === 1 && b.monsters.length > 0) commands.push({ type: 'turret.aim', tiles: guns, monster: second % 8 === 1 ? NOBODY : far(b) });
       // Whoever is to bring the fuel has to have the lever up; the player tries every second whether there is any.
       if (!b.fuel.running) commands.push(...(b.leverDown ? [{ type: 'lever.set', down: false } as const] : []), { type: 'generator.start' });
       if (!b.fuel.running && total(b, numbers.fuel.item) < 10) commands.push({ type: 'debug.goods', item: numbers.fuel.item, amount: 40 });
@@ -841,6 +848,7 @@ function riding(seed: number): boolean {
       else if (e.type === 'flame' && road) went.flames++;
       else if (e.type === 'shell.fired' && road) went[e.ground ? 'ground' : 'hull']++;
       else if (e.type === 'fuel.empty' && b.raid) went.dry++;
+      else if (e.type === 'travel.fueled') went.fueled++;
       else if (e.type === 'generator.started') went.started++;
     }
     const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkPower(events, world, battle.config), ...checkFaults(events)];
@@ -848,6 +856,7 @@ function riding(seed: number): boolean {
     if (i % tickRate === 0) {
       if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
       if (b.shells.length > 0) went.loaded++;
+      if (b.loading) went.loading++;
       copy = loadWorld(saveWorld(copy), version);
     }
     if (b.records.length > 0 && !b.raid) break;
