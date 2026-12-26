@@ -15,6 +15,7 @@ import { hash2, smoothstep } from '../../../src/ui/look/noise';
 import { buildModel } from '../../../src/ui/look/stamp';
 import type { Burst, Strokes } from '../../../src/ui/look/strokes';
 import { Bend } from '../../../src/ui/look/gl/bend';
+import { GLAZED } from '../../../src/ui/look/fx/scars';
 import { buildGun, front, GUN, poseGun } from './guns';
 import { buildHulk, LINES, poseHulk } from './hulk';
 import { Rings } from './rings';
@@ -457,6 +458,8 @@ export class RailTrial implements Guest {
         const off = (h(S + i, 3) - 0.5) * 0.35;
         s.mark(x - way.z * off, ground, z + way.x * off, 0.35 + 0.55 * h(S + i, 4), 0.42 * smoothstep(0, 0.1, age) * (1 - smoothstep(3, 4, age)), h(S + i, 5));
       }
+      // And where it came low its bed is glass: that stays.
+      if (age > 0.02) this.stage.scars.put(shot, age, from.x + way.x * long * 0.55, from.z + way.z * long * 0.55, long * 0.45, 0.5, angle, 0.95, GLAZED, h(S, 6));
       s.mark(to.x + way.x * 0.7, ground, to.z + way.z * 0.7, 2.2, 0.85 * (1 - smoothstep(3.2, 4, age)), seed);
 
       if (shot.hit > 0) {

@@ -299,8 +299,6 @@ export class LookFx {
   /** Only where weapons on trial stand: the game's own marks do without. */
   private soil: Soil | null = null;
   private scars: Scars | null = null;
-  /** Seconds since the last picture that was drawn. */
-  private passedNow = 0;
   calm = false;
   noShake = false;
   /** How strongly the air wavers over fire: 1 = over burning oil, and no more than that when flashes are reduced. */
@@ -513,9 +511,8 @@ export class LookFx {
     this.board = board;
     this.now += dt;
     this.passed = dt;
-    this.passedNow += dt;
     this.jolt.update(dt);
-    this.soil?.update(dt, show.ground, show.passed);
+    this.soil?.update(dt, show.ground, show.passed, show.scene.heart);
     for (const g of this.guests) g.update(dt, board, show);
     if (dt <= 0) return;
     for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.waves, this.blasts] as const) for (const p of list) p.age += dt;
@@ -631,14 +628,13 @@ export class LookFx {
     for (const p of this.blasts) this.drawBlast(p, ground);
     for (const p of this.waves) this.drawWave(p, ground, sun);
     for (const p of this.happenings) this.drawHappening(p, ground);
-    this.flames.draw(show, s, ground, machine.aboard, this.dying);
+    this.flames.draw(show, s, ground, machine.aboard, this.dying, this.scars);
     this.pilots(show);
     this.swarmDust(show, ground);
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
     this.machineDust(machine, ground);
     for (const g of this.guests) g.draw(s, { ground, sun, calm: this.calm, rig });
-    this.scars?.end(this.passedNow);
-    this.passedNow = 0;
+    this.scars?.end();
     this.soil?.write();
     s.end();
     this.motes.update(view, show.ground, tier.beam * (shared.uConeN.value + shared.uFlashN.value > 0 ? 1 : 0));
@@ -1068,7 +1064,7 @@ export class LookFx {
   }
 
   invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
-    this.soil ??= new Soil(renderer, quality);
+    this.soil ??= new Soil(scene, renderer, quality);
     this.scars ??= new Scars(scene, this.soil);
     // Each has scenes of its own within the two: so everybody can tell whose a thing is (gl/veil.ts).
     const nest = (outer: THREE.Scene): THREE.Scene => {

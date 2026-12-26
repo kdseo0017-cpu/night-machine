@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { Board } from '../../../sim/battle/battle';
 import type { MonsterView, Show } from '../../show';
+import { PLOUGHED } from './scars';
 import { GROUND_Y, WALL_H } from '../dims';
 import type { Guest, Stage } from '../fx';
 import type { Vec3 } from '../gl/geo';
@@ -131,7 +132,7 @@ export class Autocannon implements Guest {
   /** For tools/range/cost.mjs. */
   readonly on: { models: RigSet; bakes: readonly { bytes: number }[] };
 
-  constructor(stage: Stage, posts: readonly Post[], private readonly harm: Harm) {
+  constructor(private readonly stage: Stage, posts: readonly Post[], private readonly harm: Harm) {
     this.models = buildModel(() => build({ cap: 8 }), (rig) => litRig(rig, { edge: true }));
     this.models.name = 'autocannon';
     this.models.begin();
@@ -433,6 +434,7 @@ export class Autocannon implements Guest {
     const n = Math.sin(r.angle);
     s.from(true);
     if (r.outcome === 'missed') {
+      this.stage.scars.put(r, b, x + c * 0.25, z + n * 0.25, 0.34 + 0.3 * h(21), 0.24 + 0.12 * h(22), r.angle + (h(23) - 0.5) * 0.3, 0.95 * smoothstep(0, 0.08, b), PLOUGHED, r.seed % 1);
       // Earth leaps up, leaning on along the way of the round.
       if (b < 0.75) for (let i = 0; i < 3; i++) {
         const k = b / 0.75;

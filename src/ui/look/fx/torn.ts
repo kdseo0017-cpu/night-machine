@@ -8,6 +8,7 @@ import { HEAT } from '../gl/clouds';
 import { sharedUniforms } from '../gl/lit';
 import { RELIEF_PARS } from '../gl/relief';
 import { OVER } from './ribbon';
+import { LAND_FRAG, LAND_VERT } from './land';
 import { SOIL_PARS, type Soil } from './soil';
 
 /** How far it reaches, in radii of the place. [Claude, for testing] */
@@ -15,18 +16,28 @@ const REACH = 2.1;
 
 const VERT = /* glsl */ `
   uniform vec4 uAt; uniform vec2 uGone;
+  #ifdef PRINT
+  ${LAND_VERT}
+  #endif
   varying vec2 vP; varying vec2 vW;
   void main() {
     vP = position.xy * ${REACH.toFixed(2)}; vW = uAt.xy + vP * uAt.z + uGone;
+    #ifdef PRINT
+    gl_Position = nmOnLand(vW);
+    #else
     gl_Position = projectionMatrix * viewMatrix * vec4(vW.x, ${(GROUND_Y + 0.04).toFixed(3)}, vW.y, 1.0);
+    #endif
   }`;
 
 const FRAG = /* glsl */ `
-  uniform vec4 uAt; uniform float uOn; uniform float uOff; uniform float uLeft; uniform vec2 uGone; uniform float uTime; uniform vec3 uAmbient; uniform vec3 uSunCol;
+  uniform vec4 uAt; uniform float uOn; uniform float uOff; uniform float uLeft; uniform float uBody; uniform vec2 uGone; uniform float uTime; uniform vec3 uAmbient; uniform vec3 uSunCol;
   varying vec2 vP; varying vec2 vW;
   ${RELIEF_PARS}
   ${HEAT}
   ${SOIL_PARS}
+  #ifdef PRINT
+  ${LAND_FRAG}
+  #endif
   float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
   float fb(vec2 p) { return n2(p) * 0.5 + n2(p * 2.1 + 7.0) * 0.3 + n2(p * 4.3 + 19.0) * 0.2; }
@@ -43,7 +54,12 @@ const FRAG = /* glsl */ `
     float rough = q * 0.72 + (big - 0.5) * 0.9 + (mid - 0.5) * 0.35, grow = smoothstep(0.0, 4.6, uOn);
     // char: thick in the middle, blown out in tongues
     float tongue = fb(at / max(length(at), 0.3) * 3.4 + 23.0), burnt = smoothstep(1.55 + 0.9 * (tongue - 0.4), 0.75, rough) * smoothstep(0.05, 0.9, uOn);
-    vec3 day = uAmbient + uSunCol * 0.6, c = vec3(0.022, 0.02, 0.019) * day * (0.5 + fine) + vec3(0.2, 0.19, 0.18) * day * smoothstep(0.62, 0.8, mid) * 0.4;
+    #ifdef PRINT
+    vec3 day = vec3(1.0);
+    #else
+    vec3 day = uAmbient + uSunCol * 0.6;
+    #endif
+    vec3 c = vec3(0.022, 0.02, 0.019) * day * (0.5 + fine) + vec3(0.2, 0.19, 0.18) * day * smoothstep(0.62, 0.8, mid) * 0.4;
     float cover = burnt * (0.72 + 0.2 * fine);
     // the joints of the ground itself, and where it is hit hardest new ones between them
     vec2 bent = at + vec2(fb(at * 0.8), fb(at * 0.8 + 40.0)) * 1.6;
@@ -83,8 +99,12 @@ const FRAG = /* glsl */ `
     cover = max(cover, melt);
     float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
     if (cover * edge < 0.004) discard;
+    #ifdef PRINT
+    nmPrint(c, vec3(0.0, 1.0, 0.0), 0.0, cover * edge);
+    #else
     edge *= uLeft * (1.0 - 0.7 * nmGives(vW, uSoilAt.z - uOn, exp(-max(uOff, 0.0) / 9.0)));
-    gl_FragColor = vec4((c * cover + glow) * edge, cover * edge);
+    gl_FragColor = vec4((c * cover * uBody + glow) * edge, cover * edge * uBody); // its body lies on the land already
+    #endif
   }`;
 
 /** What stands on the round place now. */
@@ -98,15 +118,15 @@ export interface Standing {
   off: number;
 }
 
-/** So many places may lie there at once: the oldest makes room. Seconds until one begins to fade, and until it is gone (as the strips of melt.ts). [Claude, for testing] */
+/** So many places may glow at once: the oldest makes room. Seconds after the light until its body lies on the land for good (land.ts), and until the last glow of it goes out. [Claude, for testing] */
 const ROOM = 4;
-const LASTS = { from: 180, gone: 300, hurried: 3 };
+const LASTS = { print: 1, from: 60, gone: 90, hurried: 3 };
 
 interface Place {
   readonly at: THREE.Vector4;
   readonly gone: THREE.Vector2;
   readonly was: { x: number; y: number };
-  readonly how: { on: { value: number }; off: { value: number }; left: { value: number } };
+  readonly how: { on: { value: number }; off: { value: number }; left: { value: number }; body: { value: number } };
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   used: boolean;
 }
@@ -117,19 +137,21 @@ export class Torn {
   private now: Place | null = null;
   private era = 0;
   private readonly plane = new THREE.BufferGeometry();
+  private readonly prints: THREE.ShaderMaterial;
 
   constructor(private readonly scene: THREE.Scene, private readonly soil: Soil) {
     this.plane.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     this.plane.setIndex([0, 1, 2, 0, 2, 3]);
     // The first one is there from the start: its shader is built with all others.
-    this.make();
+    const first = this.make();
+    this.prints = soil.land.material('tornPrint', VERT, FRAG, { ...first.mesh.material.uniforms });
     this.era = soil.era;
   }
 
   private make(): Place {
     const [at, gone] = [new THREE.Vector4(), new THREE.Vector2()];
-    const how = { on: { value: -1 }, off: { value: -1 }, left: { value: 1 } };
-    const uniforms = { ...this.soil.uniforms, ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: { value: at }, uGone: { value: gone }, uOn: how.on, uOff: how.off, uLeft: how.left };
+    const how = { on: { value: -1 }, off: { value: -1 }, left: { value: 1 }, body: { value: 1 } };
+    const uniforms = { ...this.soil.uniforms, ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: { value: at }, uGone: { value: gone }, uOn: how.on, uOff: how.off, uLeft: how.left, uBody: how.body };
     const mesh = new THREE.Mesh(this.plane, new THREE.ShaderMaterial({ name: 'torn', uniforms, vertexShader: VERT, fragmentShader: FRAG, ...OVER, side: THREE.DoubleSide }));
     mesh.name = 'torn';
     mesh.frustumCulled = false;
@@ -153,7 +175,7 @@ export class Torn {
         this.now = this.places.find((p) => !p.used) ?? (this.places.length < ROOM ? this.make() : this.places.reduce((a, b) => (b.how.on.value > a.how.on.value ? b : a)));
         Object.assign(this.now.was, { x: gone.x, y: gone.y });
         Object.assign(this.now, { used: true });
-        this.now.how.left.value = 1;
+        this.now.how.left.value = this.now.how.body.value = 1;
         this.now.at.set(s.x, s.y, s.radius, 0);
         this.soil.struck({ x: s.x, y: s.y, wide: s.radius * 1.25, deep: 1, throws: 0, core: 0.42, seed: s.radius });
         // The one that would have to make room for the next begins to fade now.
@@ -174,6 +196,14 @@ export class Torn {
       if (left.value <= 0) p.used = false;
       p.mesh.visible = p.used;
       p.gone.set(p.was.x - gone.x, p.was.y - gone.y);
+      if (p.used && p.how.body.value > 0 && off.value >= LASTS.print) {
+        Object.assign(this.prints.uniforms, { uAt: { value: p.at }, uGone: { value: p.gone }, uOn: on, uOff: off, uLeft: left, uBody: p.how.body });
+        const { material } = p.mesh;
+        p.mesh.material = this.prints;
+        this.soil.land.print(p.mesh, { x: p.at.x + p.gone.x, y: p.at.y + p.gone.y, reach: p.at.z * REACH });
+        p.mesh.material = material;
+        p.how.body.value = 0;
+      }
       if (p.used) this.soil.glows(p.at.x + p.gone.x, p.at.y + p.gone.y, p.at.x + p.gone.x, p.at.y + p.gone.y, p.at.z * 1.05, Math.exp(-Math.max(off.value, 0) / 9), on.value, true);
     }
   }
@@ -187,5 +217,6 @@ export class Torn {
       p.mesh.material.dispose();
     }
     this.plane.dispose();
+    this.prints.dispose();
   }
 }
