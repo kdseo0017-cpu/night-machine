@@ -14,7 +14,7 @@ const torn = (k, hot) => ({ c: [2.2 * hot, 0.52 * hot, 0.09 * hot], r: 0.8, m: 0
 /** Where the two slugs go through it, across; and how high. */
 export const LINES = [0.46, -0.2];
 export const HIGH = 0.95;
-const HALF = [0.17, 0.21];
+const HALF = [0.2, 0.25];
 
 //  x, z, half length, half width, corners, height, thickness, tilt (x, z), turn; from the lowest to the uppermost
 const PLATES = [
@@ -123,6 +123,6 @@ export function poseHulk(o, s) {
     }
   });
   r.glow(1, dead < 0 ? 1 : Math.max(0, 1 - dead / 0.25));
-  hits.forEach((h, k) => r.glow(2 + k, h < 0 ? 0 : 1.1 * Math.exp(-h / 0.09) + 0.025 * Math.exp(-h / 1.1)));
+  hits.forEach((h, k) => r.glow(2 + k, h < 0 ? 0 : 1.8 * Math.exp(-h / 0.12) + 0.55 * Math.exp(-h / 0.7)));
   return r.done();
 }

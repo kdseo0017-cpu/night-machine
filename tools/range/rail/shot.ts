@@ -17,13 +17,17 @@ import type { Burst, Strokes } from '../../../src/ui/look/strokes';
 import { Bend } from '../../../src/ui/look/gl/bend';
 import { buildGun, front, GUN, poseGun } from './guns';
 import { buildHulk, LINES, poseHulk } from './hulk';
-import { Rings } from './rings';
+import { Lenses } from './lenses';
 import { LAYOUT, Wake, type WakeKind } from './wake';
 
 /** Seconds: of loading, between a shot and the next loading; tiles a second: of the slug, and of what the ground sees of it. */
-export const PACE = { charge: 1.1, rest: 2.4, slug: 170, dust: 58 };
+export const PACE = { charge: 1.1, rest: 2.4, slug: 170, dust: 420, bodies: 62 };
 const BLUE = new THREE.Color('#2a8cff');
+/** The light of the needle itself. */
+const HARD = new THREE.Color('#6ea8ff');
 const PALE = new THREE.Color('#9cc4ff');
+/** What glows in a body that was torn open. */
+const WOUND = new THREE.Color('#ffb27a');
 const SPARK = new THREE.Color('#ffd2a0');
 /** Dust under the line takes a paler light than the air itself has: else it looks dyed. */
 const ONDUST = new THREE.Color('#a3bbf2');
@@ -31,26 +35,28 @@ const ONDUST = new THREE.Color('#a3bbf2');
 const EARTH = new THREE.Color('#a9c6ff');
 /** Whoever stands this close to the line dies; further out they are only thrown aside, up to `gust`. */
 const NEAR = { dies: 0.62, gust: 2.1 };
-const HULK = { from: 15.4, stop: 13.7, pace: 0.42, falls: 6.5, behind: 5.2 };
+const HULK = { from: 15.4, stop: 13.7, pace: 0.42, falls: 6.5, behind: 6.9 };
 
-const DUST = [0.3, 0.255, 0.205] as const;
+const DUST = [0.175, 0.148, 0.118] as const;
 const KINDS: Record<'furrow' | 'torn' | 'muzzle' | 'earth' | 'shell', { bake: string; order: number; kind: WakeKind }> = {
-  furrow: { bake: 'furrow', order: 4, kind: { size: 0.86, repeat: true, torn: false, warp: 2.2, thin: [0.9, 2.6], dust: DUST, smoke: DUST, gain: 0, lift: 0, outside: true } },
-  earth: { bake: 'earth', order: 5, kind: { size: 1.12, repeat: false, torn: false, warp: 2, thin: [1.1, 3], dust: [0.2, 0.165, 0.13], smoke: DUST, gain: 0, lift: 0, outside: true } },
-  shell: { bake: 'earth', order: 6, kind: { size: 0.8, repeat: false, torn: false, warp: 2, thin: [0.7, 2.1], dust: [0.2, 0.2, 0.205], smoke: DUST, gain: 0, lift: 0, outside: true } },
-  muzzle: { bake: 'muzzle', order: 7, kind: { size: 0.72, repeat: false, torn: false, warp: 2.2, thin: [0.1, 0.55], dust: DUST, smoke: [0.3, 0.33, 0.38], gain: 0.55, lift: 1.25, outside: false } },
+  furrow: { bake: 'furrow', order: 4, kind: { size: 0.7, repeat: true, torn: false, warp: 2.2, thin: [0.45, 1.7], dust: DUST, smoke: DUST, gain: 0, lift: 0, outside: true } },
+  earth: { bake: 'earth', order: 5, kind: { size: 1.05, repeat: false, torn: false, warp: 2, thin: [0.8, 2.4], dust: [0.13, 0.108, 0.086], smoke: DUST, gain: 0, lift: 0, outside: true } },
+  shell: { bake: 'earth', order: 6, kind: { size: 0.66, repeat: false, torn: false, warp: 2, thin: [0.35, 1.3], dust: [0.11, 0.11, 0.115], smoke: DUST, gain: 0, lift: 0, outside: true } },
+  muzzle: { bake: 'muzzle', order: 7, kind: { size: 0.5, repeat: false, torn: false, warp: 3, thin: [0.02, 0.2], dust: DUST, smoke: [0.3, 0.33, 0.38], gain: 0.55, lift: 1.25, outside: false } },
   torn: { bake: 'torn', order: 8, kind: { size: 0.34, repeat: true, torn: true, slow: 0.36, warp: 1.8, thin: [1.5, 2.3], dust: DUST, smoke: DUST, gain: 0.85, lift: 0, outside: false } },
 };
 type Part = keyof typeof KINDS;
 
-const SPLINTERS: Burst = { out: [5, 19], up: [1, 8.5], size: [0.04, 0.22], life: 2.6, hot: 0.13, glow: 0.45, color: [0.17, 0.175, 0.185], tone: [0.6, 1.5], from: 0.3 };
+const SPLINTERS: Burst = { out: [7, 32], up: [1, 8], size: [0.05, 0.27], life: 2.6, hot: 0.13, glow: 0.45, color: [0.17, 0.175, 0.185], tone: [0.6, 1.5], from: 0.3 };
 const CLODS: Burst = { out: [2, 11], up: [3, 11], size: [0.05, 0.24], life: 2.8, hot: 0, color: [0.13, 0.1, 0.075], tone: [0.5, 1.3], from: 0.5 };
 const CHIPS: Burst = { out: [0.4, 3], up: [2, 6], size: [0.03, 0.13], life: 1.7, hot: 0.12, color: [0.17, 0.175, 0.185], tone: [0.6, 1.4], from: 0.4 };
 /** What comes out of the back of the small ones: dark fluid and pieces of their shell. */
-const FLUID: Burst = { out: [3, 13], up: [0.5, 4], size: [0.03, 0.13], life: 1.6, hot: 0, color: [0.035, 0.012, 0.014], tone: [0.6, 1.5], from: 0.35 };
-const SHARDS: Burst = { out: [4, 16], up: [1, 6], size: [0.03, 0.14], life: 2, hot: 0, color: [0.1, 0.1, 0.11], tone: [0.6, 1.4], from: 0.35 };
-/** Where the rings of vapour hang, in tiles from the mouth, and half their width; the last stands behind the target. */
-const RINGS = [[1.15, 0.56], [2.5, 0.72], [4.6, 0.6], [6.1, 0.8], [16.2, 0.72]] as const;
+const FLUID: Burst = { out: [3, 15], up: [0.5, 4.5], size: [0.05, 0.2], life: 1.8, hot: 0, color: [0.035, 0.012, 0.014], tone: [0.6, 1.5], from: 0.35 };
+/** The big pieces of a small monster. */
+const HALVES: Burst = { out: [4, 8], up: [3, 5.5], size: [0.24, 0.46], life: 2.4, hot: 0.2, glow: 0.2, color: [0.085, 0.09, 0.105], tone: [0.7, 1.4], from: 0.2 };
+const SHARDS: Burst = { out: [4, 19], up: [1.5, 7], size: [0.06, 0.26], life: 2, hot: 0, color: [0.1, 0.1, 0.11], tone: [0.6, 1.4], from: 0.35 };
+/** Where the lenses of vapour stand for a quarter of a second, in tiles from the mouth, and half their width; the last stands behind the target. */
+const LENSES = [[1.3, 0.5], [2.9, 0.72], [5.2, 0.6], [16.2, 0.8]] as const;
 const GRIT: Burst = { out: [0.1, 0.9], up: [0, 0.9], size: [0.02, 0.06], life: 1.6, hot: 0, color: [0.2, 0.19, 0.175], tone: [0.6, 1.2], from: 0.12 };
 
 /** Where a gun stands: the middle of its block, in tiles from the corner of the base, and which way is out. */
@@ -87,7 +93,7 @@ interface Shot {
   through: { x: number; z: number; at: number; id: number }[];
 }
 export interface Field {
-  strike(who: { id: number; angle: number; thrown: number; heat: number }[]): void;
+  strike(who: { id: number; angle: number; after: number; thrown: number; heat: number }[]): void;
   shove(from: { x: number; y: number }, reach: number, far: number, seconds: number): void;
 }
 
@@ -101,7 +107,7 @@ export class RailTrial implements Guest {
   private guns: Gun[] = [];
   private shots: Shot[] = [];
   private readonly wakes: Record<Part, Wake[]> = { furrow: [], torn: [], muzzle: [], earth: [], shell: [] };
-  private readonly rings: Rings;
+  private readonly lenses: Lenses;
   private readonly bends: Bend[];
   private loaded = false;
   private gone = false;
@@ -118,7 +124,7 @@ export class RailTrial implements Guest {
   dim = 0;
 
   constructor(private readonly stage: Stage, private readonly field: Field) {
-    this.rings = new Rings(stage.over, SLOTS * RINGS.length);
+    this.lenses = new Lenses(stage.over, SLOTS * LENSES.length);
     this.bends = Array.from({ length: SLOTS }, () => new Bend(stage.over));
     this.hulk = buildModel(() => buildHulk());
     stage.scene.add(this.hulk);
@@ -196,9 +202,9 @@ export class RailTrial implements Guest {
         g.charge += dt / PACE.charge;
         if (g.charge >= 1) this.fire(g, show);
       }
-      draw = Math.max(draw, g.since >= 0 ? 0.62 * Math.exp(-g.since / 0.35) : 0.5 * smoothstep(0.1, 1, g.charge));
+      draw = Math.max(draw, g.since >= 0 ? Math.min(0.92, 1.1 * Math.exp(-g.since / 0.22)) : 0.5 * smoothstep(0.1, 1, g.charge));
     }
-    this.dim += (draw - this.dim) * (1 - Math.exp(-dt * 14));
+    this.dim += (draw - this.dim) * (1 - Math.exp(-dt * (draw > this.dim ? 40 : 14)));
     this.stage.quake(this.hold ? 0 : Math.max(...this.guns.map((g) => (g.since < 0 ? 0.16 * g.charge ** 3 : 0))));
 
     this.rig.begin();
@@ -253,7 +259,7 @@ export class RailTrial implements Guest {
     }
     this.stage.shove('wall', -Math.cos(angle), -Math.sin(angle));
     // ---- the crowd along the line
-    const die: { id: number; angle: number; thrown: number; heat: number }[] = [];
+    const die: { id: number; angle: number; after: number; thrown: number; heat: number }[] = [];
     for (const [id, m] of show.monsters) {
       const dx = m.x - from.x;
       const dy = m.y - from.z;
@@ -262,7 +268,7 @@ export class RailTrial implements Guest {
       if (along < -0.5 || along > far + 0.8 || Math.abs(beside) > NEAR.dies) continue;
       // Along with the slug, and out to the side it was struck on.
       through.push({ x: m.x, z: m.y, at: along, id });
-      die.push({ id, angle: angle + Math.sign(beside) * (0.35 + 0.9 * Math.abs(beside)), thrown: 1.5 - 0.9 * Math.abs(beside) + 0.5 * hash2(id, 4, 4), heat: 0 });
+      die.push({ id, after: Math.max(0, along) / PACE.bodies, angle: angle + (beside < 0 ? -1 : 1) * (0.55 + 0.6 * hash2(id, 5, 4)), thrown: 1.9 - 0.7 * Math.abs(beside) + 0.6 * hash2(id, 4, 4), heat: 0 });
     }
     this.field.strike(die);
     for (let s = 0.8; s < far; s += 1.6) this.field.shove({ x: from.x + Math.cos(angle) * s, y: from.z + Math.sin(angle) * s }, NEAR.gust, 1.3, 0.7);
@@ -275,32 +281,48 @@ export class RailTrial implements Guest {
       const [px, pz] = this.point(i ? 0.5 : -0.5, 0.4 - i);
       rig.cone(990001 + i, this.deck.x + 8.5, WALL_H + 0.9, this.deck.y + y, px, 0.4, pz, SEARCH, (1 - this.dim) * 1.15, 5);
     }
+    if (this.night) for (const g of this.guns) {
+      // The chips behind it and the lamps on the wall before it: just enough for the upper edges of the rails.
+      const c = Math.cos(g.place.angle);
+      const d = Math.sin(g.place.angle);
+      rig.flash(g.x - c * 2.3, WALL_H + 1.5, g.z - d * 2.3, 4.6, BLUE, 1.5 * (1 - 0.5 * this.dim));
+      rig.flash(g.x + c * 2.6 - d * 1.2, WALL_H + 2.1, g.z + d * 2.6 + c * 1.2, 4.4, LAMPS.search.color, 1.5 * (1 - this.dim));
+    }
     for (const g of this.guns) {
       // What shines in the slot lies cold on the edges of the turret, on the deck and on the floor of the base beside it.
       const cold = g.since >= 0 ? 0.9 * Math.exp(-g.since / 0.3) : g.charge > 0.02 ? 0.1 + 0.9 * g.charge ** 1.7 : 0;
       if (cold < 0.01) continue;
       const far = g.since >= 0 ? 0.6 : front(Math.min(1, g.charge));
       const at = GUN.from + (GUN.mouth - GUN.from) * far * 0.6;
-      rig.flash(g.x + Math.cos(g.aim) * at, WALL_H + GUN.up + 0.45, g.z + Math.sin(g.aim) * at, 2.6, BLUE, 2.6 * cold * soft);
+      rig.flash(g.x + Math.cos(g.aim) * at, WALL_H + GUN.up + 0.45, g.z + Math.sin(g.aim) * at, 2.8, BLUE, 3.6 * cold * soft);
       rig.flash(g.x - Math.cos(g.aim) * 0.35, WALL_H + GUN.up + 0.8, g.z - Math.sin(g.aim) * 0.35, 4.2, BLUE, 2.5 * cold * soft);
     }
     for (const s of this.shots) {
       const { from, to, age } = s;
       const long = _a.copy(to).sub(from).length();
       const way = _a.normalize();
-      const glow = age < 0.6 ? 14 * Math.exp(-age / 0.045) + 1.5 * Math.exp(-age / 0.16) : 0;
-      if (glow > 0.02) rig.line(from.x, from.y, from.z, to.x, to.y + 0.3, to.z, 4.6, BLUE, glow * soft);
+      const glow = age < 0.6 ? (age < 0.075 ? 24 : 24 * Math.exp(-(age - 0.075) / 0.018)) + 1.6 * Math.exp(-age / 0.12) : 0;
+      if (glow > 0.02) rig.line(from.x, from.y, from.z, to.x, to.y + 0.3, to.z, 6.2, HARD, glow * soft);
       if (age < 0.5) rig.flash(from.x + way.x * 0.5, from.y + 0.35, from.z + way.z * 0.5, 5.5, PALE, 11 * Math.exp(-age / 0.055) * soft);
       // One lamp with a shadow runs out along the line and is gone: every shadow beside it turns once.
-      const run = Math.min(1, age / 0.13);
-      if (age < 0.34) {
-        const at = (0.12 + 0.88 * run) * long * 0.8;
-        rig.blast(from.x + way.x * at, Math.max(1.0, from.y + way.y * at + 0.5), from.z + way.z * at, 7.5, PALE, 15 * (1 - smoothstep(0.08, 0.3, age)) * soft);
+      const run = Math.min(1, age / 0.1);
+      if (age < 0.16) {
+        const at = (0.1 + 0.62 * run) * long;
+        rig.blast(from.x + way.x * at, Math.max(0.7, from.y + way.y * at), from.z + way.z * at, 11, HARD, 34 * (1 - smoothstep(0.075, 0.13, age)) * soft);
       }
       if (s.hit > 0) {
         const q = s.age;
         rig.flash(from.x + way.x * s.hit, 1.1, from.z + way.z * s.hit, 3.6, SPARK, 9 * Math.exp(-q / 0.09) * soft);
-        rig.flash(from.x + way.x * (s.out + 0.3), 0.8, from.z + way.z * (s.out + 0.3), 4.6, SPARK, 7 * Math.exp(-q / 0.12) * soft);
+        rig.flash(from.x + way.x * (s.out + 0.3), 0.8, from.z + way.z * (s.out + 0.3), 5, HARD, 15 * Math.exp(-q / 0.07) * soft);
+        // The hole goes on glowing, and its light falls out behind.
+        rig.flash(from.x + way.x * (s.out - 0.1), 1.0, from.z + way.z * (s.out - 0.1), 2.6, SPARK, 3.2 * Math.exp(-q / 0.6) * soft);
+      }
+      // Each body that it tore open burns inside for a moment: that is what one sees them fly apart by.
+      for (const v of s.through.slice(0, 6)) {
+        const q = age - Math.max(0, v.at) / PACE.bodies;
+        if (q <= 0 || q > 0.9) continue;
+        const off = 0.5 + 1.6 * Math.min(1, q / 0.4);
+        rig.flash(v.x + way.x * off, 0.9, v.z + way.z * off, 3.2, q < 0.14 ? PALE : WOUND, 6.5 * Math.min(1, q / 0.05) * Math.exp(-q / 0.28) * soft);
       }
       if (age > 0.1) rig.flash(to.x, 0.7, to.z, 4.6, EARTH, 6 * Math.exp(-(age - 0.1) / 0.12) * soft);
     }
@@ -394,7 +416,7 @@ export class RailTrial implements Guest {
       this.arcs(s, g, calm ? 0.5 : 1);
       this.hiss(s, g, sun);
     }
-    this.rings.begin();
+    this.lenses.begin();
     for (const b of this.bends) b.hide();
     for (const w of Object.values(this.wakes).flat()) w.hide();
     const soft = calm ? 0.45 : 1;
@@ -409,30 +431,38 @@ export class RailTrial implements Guest {
         this.bends[slot]?.show(from.x - way.x * 0.6, from.y, from.z - way.z * 0.6, angle, 7.5 * (1 - Math.exp(-age * 6)), 7, 0.62);
         const g0 = new THREE.Vector3(from.x, ground + 0.02, from.z);
         const g1 = new THREE.Vector3(to.x, ground + 0.02, to.z);
-        this.wakes.furrow[slot]?.show(g0, g1, age, PACE.dust, seed, 0.8, ONDUST, 0.12, 1.7 * soft);
+        this.wakes.furrow[slot]?.show(g0, g1, age, PACE.dust, seed, 0.85, ONDUST, 0.07, 1.5 * soft);
         this.wakes.torn[slot]?.show(from, _b.set(...at(long - 0.2)), age, PACE.slug, seed, 1, BLUE, 1, soft);
-        this.wakes.muzzle[slot]?.show(from, to, age, 1e6, 0, 1, PALE, 0.1, 2.4 * soft);
+        this.wakes.muzzle[slot]?.show(from, to, age, 1e6, 0, 1, PALE, 0.05, 1.5 * soft);
         const e = long / PACE.slug + 0.02;
-        this.wakes.earth[slot]?.show(g1, _b.copy(g1).multiplyScalar(2).sub(g0), age - e, 1e6, 0, 1, EARTH, 0.14, 2.0 * soft);
+        this.wakes.earth[slot]?.show(g1, _b.copy(g1).multiplyScalar(2).sub(g0), age - e, 1e6, 0, 0.6, EARTH, 0.1, 2.0 * soft);
         if (shot.hit > 0) {
           const back = new THREE.Vector3(from.x + way.x * (shot.out - 0.5), ground + 0.05, from.z + way.z * (shot.out - 0.5));
-          this.wakes.shell[slot]?.show(back, g1, age - 0.06, 1e6, 0, 0.85, PALE, 0.14, 1.8 * soft);
+          this.wakes.shell[slot]?.show(back, g1, age - 0.06, 1e6, 0, 0.5, PALE, 0.1, 2.0 * soft);
         }
       }
       // The way of the slug: for two pictures a needle, thinner than anything else here, from the mouth to the end.
-      if (age < 0.085) {
-        const k = (age < 0.05 ? 1 : 1 - (age - 0.05) / 0.035) * soft;
+      if (age < 0.08) {
+        const k = (age < 0.06 ? 1 : 0.35) * soft;
         const [ex, ey, ez] = at(long);
-        s.streak(from.x, from.y, from.z, ex, ey, ez, 0.034, 5 * k, 7 * k, 9.5 * k);
+        // The core is thin and blinding; round it the air itself burns blue, uneven, a hand wide.
+        s.streak(from.x, from.y, from.z, ex, ey, ez, 0.06, 11 * k, 14 * k, 18 * k);
+        const pieces = Math.ceil(long / 0.9);
+        for (let i = 0; i < pieces; i++) {
+          const [ax, ay, az] = at((i - 0.25) * 0.9);
+          const [bx, by, bz] = at(Math.min(long, (i + 1.35) * 0.9));
+          const w = (0.35 + 1.1 * h(S + i, 91)) * k;
+          s.streak(ax, ay, az, bx, by, bz, 0.13 + 0.17 * h(S + i, 92), 0.35 * w, 1.1 * w, 3.4 * w);
+        }
       }
-      RINGS.forEach(([d, size], i) => {
-        const far = i === RINGS.length - 1 && shot.hit > 0 ? shot.out + 1.3 : d;
+      LENSES.forEach(([d, size], i) => {
+        const far = i === LENSES.length - 1 && shot.hit > 0 ? shot.out + 1.3 : d;
         if (far > long - 1.5 || (shot.hit > 0 && far > shot.hit - 0.8 && far < shot.out + 0.4)) return;
         const [x, y, z] = at(far + (h(S, 60 + i) - 0.5) * 0.8);
         // Askew, each its own way, so that from above one looks a little into it.
         const lean = _b.set(way.x - way.z * (h(S, 70 + i) - 0.5) * 0.3, way.y + (h(S, 80 + i) < 0.5 ? -1 : 1) * (0.2 + 0.2 * h(S, 85 + i)), way.z + way.x * (h(S, 70 + i) - 0.5) * 0.3);
         const q = Math.max(0, age - far / PACE.slug);
-        this.rings.put(new THREE.Vector3(x + way.x * 0.5 * (1 - Math.exp(-q * 3)) + 0.22 * q, y + 0.05 * q, z + way.z * 0.5 * (1 - Math.exp(-q * 3)) - 0.16 * q), lean, size * (0.85 + 0.3 * h(S, 90 + i)), q, 1.75 + 0.45 * h(S, 95 + i), h(S, 65 + i), PALE, soft * (0.5 * Math.exp(-q / 0.07) + 0.075 * Math.exp(-q / 0.7)));
+        this.lenses.put(new THREE.Vector3(x + way.x * 0.5 * (1 - Math.exp(-q * 3)) + 0.22 * q, y + 0.05 * q, z + way.z * 0.5 * (1 - Math.exp(-q * 3)) - 0.16 * q), lean, size * (0.85 + 0.3 * h(S, 90 + i)), q, 0.2 + 0.09 * h(S, 95 + i), h(S, 65 + i), PALE, soft * (0.55 * Math.exp(-q / 0.05) + 0.12));
       });
       // At the mouth: a burst of plasma, short and hard, no ball of fire.
       if (age < 0.1) {
@@ -450,12 +480,11 @@ export class RailTrial implements Guest {
       }
       // The ground under the line stays torn: a row of dark scars, none like another.
       s.from(true);
-      const n = Math.floor(long / 0.75);
+      const n = Math.floor(long / 0.3);
       for (let i = 1; i < n; i++) {
-        if (h(S + i, 1) < 0.35) continue;
-        const [x, , z] = at((i + h(S + i, 2)) * 0.75);
-        const off = (h(S + i, 3) - 0.5) * 0.35;
-        s.mark(x - way.z * off, ground, z + way.x * off, 0.35 + 0.55 * h(S + i, 4), 0.42 * smoothstep(0, 0.1, age) * (1 - smoothstep(3, 4, age)), h(S + i, 5));
+        const [x, , z] = at((i + 0.15 * h(S + i, 2)) * 0.3);
+        const off = (h(S + i, 3) - 0.5) * 0.06;
+        s.mark(x - way.z * off, ground, z + way.x * off, 0.5 + 0.08 * h(S + i, 4), 0.5 * smoothstep(0, 0.1, age) * (1 - smoothstep(3, 4, age)), h(S + i, 5));
       }
       s.mark(to.x + way.x * 0.7, ground, to.z + way.z * 0.7, 2.2, 0.85 * (1 - smoothstep(3.2, 4, age)), seed);
 
@@ -463,7 +492,18 @@ export class RailTrial implements Guest {
         const [ix, iy, iz] = at(shot.hit);
         const [ox, oy, oz] = at(shot.out);
         // Out behind it flies what the slug has pushed out of it: narrow, fast, far; in front only a few chips come back.
-        for (let i = 0; i < 74; i++) s.fragment(ox, oy, oz, ground, S + 1, i, age, SPLINTERS, { angle, spread: i < 44 ? 0.42 : 1.25 });
+        for (let i = 0; i < 120; i++) s.fragment(ox, oy, oz, ground, S + 1, i, age, SPLINTERS, { angle, spread: i < 80 ? 0.5 : 1.5 });
+        // Light stands out of the hole like through a keyhole: a few unequal shafts, gone in a sixth of a second; then the
+        // hole itself glows on, front and back.
+        if (age < 0.17) for (let i = 0; i < 7; i++) {
+          const a = angle + (h(S + i, 97) - 0.5) * 0.7;
+          const far = (1.2 + 3.4 * h(S + i, 98)) * (0.5 + age * 4);
+          const b = (1 - age / 0.17) ** 1.5 * (0.5 + h(S + i, 99)) * soft;
+          s.streak(ox - way.x * 0.3, oy, oz - way.z * 0.3, ox + Math.cos(a) * far, Math.max(ground + 0.1, oy - 0.3), oz + Math.sin(a) * far, 0.1 + 0.16 * h(S + i, 96), 1.3 * b, 1.9 * b, 3.1 * b);
+        }
+        const ember = (1.5 * Math.exp(-age / 0.5) + 2.5 * Math.exp(-age / 0.1)) * soft;
+        s.disc(ix + way.x * 0.1, iy + 0.1, iz + way.z * 0.1, 0.34, 2.2 * ember, 0.8 * ember, 0.2 * ember);
+        s.disc(ox - way.x * 0.15, oy + 0.1, oz - way.z * 0.15, 0.5, 2.4 * ember, 0.85 * ember, 0.2 * ember);
         for (let i = 0; i < 20; i++) s.fragment(ix, iy + 0.2, iz, ground, S + 2, i, age, CHIPS, { angle: angle + Math.PI, spread: 2.6 });
         for (let i = 0; i < 46; i++) {
           const q = h(S + i, 11);
@@ -473,13 +513,16 @@ export class RailTrial implements Guest {
       }
       // Through the small ones as if they were not there: what they were made of leaves them at the back.
       for (const [n1, v] of shot.through.slice(0, 9).entries()) {
-        const q = age - Math.max(0, v.at) / PACE.slug;
+        const q = age - Math.max(0, v.at) / PACE.bodies;
         if (q <= 0) continue;
         const y = Math.min(from.y + way.y * Math.max(0, v.at), ground + 0.55);
         const V = S + 40 + n1 * 17;
-        for (let i = 0; i < 9; i++) s.fragment(v.x, y, v.z, ground, V, i, q, FLUID, { angle, spread: 0.5 });
-        for (let i = 0; i < 6; i++) s.fragment(v.x, y, v.z, ground, V + 1, i, q, SHARDS, { angle, spread: 0.7 });
-        for (let i = 0; i < 9; i++) {
+        for (let i = 0; i < 16; i++) s.fragment(v.x, y, v.z, ground, V, i, q, FLUID, { angle, spread: i < 9 ? 0.45 : 1.5 });
+        for (let i = 0; i < 14; i++) s.fragment(v.x, y, v.z, ground, V + 1, i, q, SHARDS, { angle, spread: i < 6 ? 0.6 : 2.4 });
+        // Two halves of its shell are thrown to the left and the right of the line.
+        for (const side of [-1, 1]) for (let i = 0; i < 2; i++) s.fragment(v.x, y, v.z, ground, V + 5 + side, i, q, HALVES, { angle: angle + side * (0.75 + 0.3 * i), spread: 0.4 });
+        if (q < 0.09) s.disc(v.x + way.x * 0.25, y, v.z + way.z * 0.25, 0.55, 1.6 * (1 - q / 0.09) * soft, 2.3 * (1 - q / 0.09) * soft, 3.6 * (1 - q / 0.09) * soft);
+        for (let i = 0; i < 18; i++) {
           const w = h(V + i, 14) ** 1.5; // from blue-white to orange
           s.spark(v.x, y, v.z, angle + (h(V + i, 12) - 0.5) * 0.55, 7 + 16 * h(V + i, 13), 0.5 + 3 * h(V + i, 15), q, 0.16 + 0.34 * h(V + i, 16), ground, 0.024, (2.4 + 1.4 * w) * soft, (3.2 - 1.2 * w) * soft, (4.6 - 3.9 * w) * soft);
         }
@@ -492,7 +535,7 @@ export class RailTrial implements Guest {
       for (let i = 0; i < 16; i++) s.spark(from.x, from.y, from.z, angle + (h(S + i, 21) - 0.5) * 0.9, 5 + 12 * h(S + i, 22), 0.5 + 2.5 * h(S + i, 23), age, 0.14 + 0.35 * h(S + i, 24), ground, 0.026, 3.4 * soft, 2.0 * soft, 1.1 * soft);
       this.shaken(s, shot, ground, sun, h, S);
     }
-    this.rings.end();
+    this.lenses.end();
   }
 
   /** The blow goes through the block into the walls: what lay on them and in their joints comes down. */
@@ -520,15 +563,15 @@ export class RailTrial implements Guest {
       const y = Math.max(floor + 0.12, WALL_H - 0.6 * q - 2.4 * q * q);
       const out = (inside ? -1 : 1) * (0.05 + 0.4 * q * h(S + i, 44));
       s.from(!inside);
-      s.smoke(x + ux * out, y, z + uz * out, 0.16 + 0.5 * q * (0.6 + h(S + i, 45)), [0.36, 0.33, 0.29], lit, 0.3 * smoothstep(0, 0.08, q) * (1 - smoothstep(0.35, 1.5, q)), h(S + i, 46) * 6, h(S + i, 47), 0);
+      s.smoke(x + ux * out, y, z + uz * out, 0.16 + 0.5 * q * (0.6 + h(S + i, 45)), [0.36, 0.33, 0.29], lit, 0.5 * smoothstep(0, 0.05, q) * (1 - smoothstep(0.35, 1.5, q)), h(S + i, 46) * 6, h(S + i, 47), 0);
       if (i % 2 === 0) s.fragment(x, WALL_H, z, floor, S + 5, i, q, GRIT, { angle: angle + (inside ? Math.PI : 0), spread: 1.6 });
     }
     // Round the block itself the dust jumps off the wall.
     s.from(false);
-    for (let i = 0; i < 12; i++) {
-      const t = ((i + h(S + i, 51)) / 12) * Math.PI * 2;
-      const r = 1.05 + 0.6 * (1 - Math.exp(-age * 4)) * h(S + i, 52);
-      s.smoke(gun.x + Math.cos(t) * r, WALL_H + 0.08, gun.z + Math.sin(t) * r, 0.25 + 0.4 * age, [0.36, 0.34, 0.31], lit, 0.2 * smoothstep(0, 0.05, age) * (1 - smoothstep(0.15, 0.9, age)), t, h(S + i, 53), 0);
+    for (let i = 0; i < 26; i++) {
+      const t = ((i + h(S + i, 51)) / 26) * Math.PI * 2;
+      const r = 1.05 + 0.95 * (1 - Math.exp(-age * 4)) * h(S + i, 52);
+      s.smoke(gun.x + Math.cos(t) * r, WALL_H + 0.08, gun.z + Math.sin(t) * r, 0.3 + 0.7 * age, [0.36, 0.34, 0.31], lit, 0.38 * smoothstep(0, 0.05, age) * (1 - smoothstep(0.15, 0.9, age)), t, h(S + i, 53), 0);
     }
   }
 
@@ -539,7 +582,7 @@ export class RailTrial implements Guest {
     this.gone = true;
     for (const w of Object.values(this.wakes).flat()) w.dispose();
     for (const b of this.bends) b.dispose();
-    this.rings.dispose();
+    this.lenses.dispose();
     this.hulk.removeFromParent();
     this.hulk.dispose();
     this.rig?.removeFromParent();

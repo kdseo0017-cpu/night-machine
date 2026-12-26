@@ -12,8 +12,9 @@ import { clamp01, lerp, Mesher, own, Rig, slots, smooth, tone } from '../../../s
 /** Tiles: from the middle of the ring to the mouth, its height over the wall, how far the rails slide back, half the slot. */
 export const GUN = { mouth: 3.7, up: 1.12, back: 0.5, gap: 0.25, from: 0.62, ribs: 22 };
 const N = GUN.ribs, PITCH = (GUN.mouth - 0.22 - GUN.from) / N;
-/** Every groove between two ribs has a light and a colour of its own; the last two channels are the breech and the chips. */
-const BREECH = N + 1, CHIPS = N + 2;
+const noise = (i, k = 0) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
+/** Every groove of each rail has a light and a colour of its own; the last two channels are the breech and the chips. */
+const BREECH = 2 * N + 1, CHIPS = 2 * N + 2;
 const groove = (i, k = 1) => ({ c: [k, k, k], r: 0.5, m: 0, g: i + 1, t: i + 1 });
 const breech = { c: [1, 1, 1], r: 0.4, m: 0, g: BREECH, t: BREECH };
 const chip = (k) => ({ c: [0.012 * k, 0.15 * k, 0.85 * k], r: 0.4, m: 0, g: CHIPS, t: 0 });
@@ -95,6 +96,8 @@ function model() {
       // A rail: one long deep beam, heavier over its rear half, plain toward the mouth.
       m.box(mid, Y, z, x1 - x0, T, W, C.gun, { bevel: 0.045, top: C.gunTop, bottom: true });
       hood(m, [[-0.5, z - 0.12], [2.05, z - 0.12], [2.3, z - 0.06], [2.3, z + 0.06], [2.05, z + 0.12], [-0.5, z + 0.12]], [[-0.44, z - 0.085], [2.02, z - 0.085], [2.18, z - 0.04], [2.18, z + 0.04], [2.02, z + 0.085], [-0.44, z + 0.085]], top - 0.005, top + 0.055, C.cap, C.cap);
+      // Edges rubbed bright: at night they are what one sees of the rails.
+      for (const e of [-1, 1]) m.tube([[-0.5, top - 0.008, z + e * (W / 2 - 0.012), 0.013], [3.4, top - 0.008, z + e * (W / 2 - 0.012), 0.013]], 5, C.worn, { cap: false });
       m.box(3.0, top + 0.012, z + s * 0.03, 0.7, 0.03, 0.12, C.cap, { bevel: 0.01 });
       // The head at the mouth: a cast shoe, cut off aslant, with one lug.
       m.prism([[3.36, s * G], [x1, s * G], [x1 - 0.12, s * (G + W + 0.05)], [3.36, s * (G + W + 0.05)]], Y - T / 2 - 0.02, top + 0.04, C.iron, { bevel: 0.03, top: C.steel });
@@ -103,12 +106,14 @@ function model() {
       for (let i = 0; i < N; i++) {
         const x = GUN.from + i * PITCH;
         m.box(x, Y - 0.01, s * (G - 0.045), 0.07, 0.36, 0.09, i % 3 === 2 ? C.steel : C.copper, { bevel: 0.008 });
-        m.box(x + PITCH / 2, Y - 0.05, s * (G - 0.03), PITCH - 0.066, 0.3, 0.05, groove(i), { bevel: 0 });
+        // No groove is as wide or as deep as the next: the current has eaten at them.
+        const q = noise(i, s + 2), w = (PITCH - 0.066) * (0.35 + 0.65 * q);
+        m.box(x + PITCH / 2 + (q - 0.5) * 0.02, Y - 0.04 - 0.1 * noise(i, s + 5), s * (G - 0.02 - 0.03 * noise(i, s + 9)), w, 0.3, 0.05, groove(i + (s > 0 ? N : 0)), { bevel: 0 });
       }
     }
     // The bottom of the slot: dark metal that takes a little of the light above it.
     m.box(mid + 0.2, Y - 0.25, 0, x1 - x0 - 0.5, 0.03, 2 * G, C.hole, { bevel: 0 });
-    for (let i = 0; i < N; i++) m.box(GUN.from + (i + 0.25) * PITCH, Y - 0.23, 0, PITCH, 0.01, 2 * G - 0.16, groove(i, 0.3), { bevel: 0 });
+    for (let i = 0; i < N; i++) for (const s of [-1, 1]) m.box(GUN.from + (i + 0.25) * PITCH, Y - 0.23, s * (G - 0.11) * 0.62, PITCH, 0.01, 0.1 + 0.06 * noise(i, s + 3), groove(i + (s > 0 ? N : 0), 0.16), { bevel: 0 });
     // Two yokes under the rails keep them apart.
     for (const [x, w] of [[1.35, 0.26], [2.75, 0.18]]) m.box(x, Y - 0.3, 0, w, 0.12, 1.12, C.iron, { bevel: 0.03, bottom: true });
     // The breech.
@@ -142,19 +147,22 @@ export const front = (charge) => 0.02 + 1.03 * charge ** 2.1;
 export function poseGun(o, s) {
   const r = o.put(s), { charge = 0, since = -1, turn = 0, store = 1 } = s, j = jarred(since), c = Math.cos(turn), d = Math.sin(turn), far = front(charge);
   // The block gives a little toward where it was pushed; the turret a little more.
-  r.move('base', -0.02 * j * c, 0, 0.02 * j * d);
-  r.turn('table', 0, turn, 0).move('table', -0.05 * j * c, -0.012 * Math.max(0, j), 0.05 * j * d);
+  r.move('base', -0.055 * j * c, 0, 0.055 * j * d);
+  r.turn('table', 0, turn, 0).move('table', -0.1 * j * c, -0.02 * Math.max(0, j), 0.1 * j * d);
   r.move('gun', -GUN.back * thrown(since), 0, 0);
-  const loud = since < 0 && charge > 0;
-  for (let i = 0; i < N; i++) {
-    const at = (i + 0.5) / N; let q = [0, 0, 0];
-    if (since >= 0) { const w = 0.75 + 0.5 * (Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % 1), k = cooling(since * (0.85 + 0.5 * at)); q = k.map((v) => v * w); }
+  const loud = since < 0 && charge > 0, clock = charge * 1.1;
+  for (let n = 0; n < 2 * N; n++) {
+    const i = n % N, side = n < N ? 0 : 1, at = (i + 0.5) / N; let q = [0, 0, 0];
+    if (since >= 0) { const w = 0.35 + 1.0 * noise(i, side + 11), k = cooling(since * (0.8 + 0.6 * noise(i, side + 4))); q = k.map((v) => v * w * (0.45 + 0.55 * at)); }
     else if (loud) {
-      // The rib that has just been reached is the brightest; all behind it stay lit and grow whiter with the charge.
-      const on = smooth(clamp01((far - at) * N * 0.8 + 0.4)), fresh = on * Math.exp(-Math.max(0, far - at) * 7), white = clamp01(charge ** 6 * 0.55 + fresh * 0.28 * charge), k = on * (0.3 + 0.75 * charge ** 4 + 0.55 * fresh);
-      q = BLUE.map((v, n) => k * lerp(v, WHITE[n], white));
+      // Waves run through it toward the mouth, faster with the charge; each groove takes them in its own way, and all
+      // are brighter the nearer they are to the mouth. Behind a wave it is nearly dark again.
+      const on = smooth(clamp01((far - at) * N * 0.8 + 0.4)), fresh = on * Math.exp(-Math.max(0, far - at) * 9);
+      const run = 0.5 + 0.5 * Math.sin((at * 2.3 - clock * (2.2 + 2.2 * charge)) * 6.283 + side * 1.1 + noise(i, side) * 1.6), own = 0.4 + 0.75 * noise(i, side + 7) ** 1.5;
+      const k = on * (0.3 + 0.85 * at ** 1.3) * own * (0.25 + 1.5 * run * run) * (1.1 + 2 * charge ** 3) + 0.8 * fresh, white = clamp01(fresh * 0.35 + (k - 1.3) * 0.3);
+      q = BLUE.map((v, z) => k * lerp(v, WHITE[z], white));
     }
-    r.glow(i + 1, 1).tint(i + 1, ...q);
+    r.glow(n + 1, 1).tint(n + 1, ...q);
   }
   const b = since >= 0 ? 3 * Math.exp(-since / 0.1) : loud ? 0.4 + 2.4 * charge : 0;
   r.glow(BREECH, 1).tint(BREECH, b * lerp(BLUE[0], WHITE[0], charge), b * lerp(BLUE[1], WHITE[1], charge), b);

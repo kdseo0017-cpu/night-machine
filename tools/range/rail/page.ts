@@ -75,18 +75,21 @@ function open(): Arena {
   };
   const made = new Arena(plan, () => (set.sky === 'day' ? 12 : 22));
   made.launching = false;
+  // Six of them come one behind the other, right in the line: one wants to see what a file of them takes.
+  const { b } = made.session.board();
+  b.monsters.slice(0, posing ? 0 : 6).forEach((m, i) => Object.assign(m, { x: b.deck.x + ([11, 12, 13, 15, 16, 17][i] as number), y: b.deck.y + top }));
   return made;
 }
 const field: Field = {
   strike(who) {
     const { b } = arena.session.board();
     const ids = new Set<number>();
-    for (const { id, angle, thrown, heat } of who) {
+    for (const { id, angle, after, thrown, heat } of who) {
       const m = b.monsters.find((x) => x.id === id);
       const v = show.monsters.get(id);
       if (!m || !v) continue;
       ids.add(id);
-      show.cues?.monsterDied(id, m.def, { x: v.x, y: v.y }, angle, { after: 0, thrown, heat });
+      show.cues?.monsterDied(id, m.def, { x: v.x, y: v.y }, angle, { after, thrown, heat });
       show.monsters.delete(id);
     }
     if (ids.size > 0) arena.strike(ids);

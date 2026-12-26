@@ -1,9 +1,7 @@
 /**
- * Rings of condensed vapour that stand square across the way of the slug: a body went through here, faster than sound.
- *
- * Not drawn as circles. Each is a small body of fog in space, a torn wreath, and what one sees is added up along the line
- * of sight: from above, where one looks along its plane, it is a thin upright cloud, dense at both ends. It takes the
- * light that is there, and it grows, loosens and drifts apart.
+ * Lenses of condensed vapour, seen from their edge: for a quarter of a second the air behind the slug is so thin that its
+ * water falls out as fog. Each is a thin torn disc in space, square across the way; what one sees is added up along the
+ * line of sight, so from above it is a short, ragged stroke of fog, never a loop.
  */
 import * as THREE from 'three';
 import { LIGHT_PARS, MAX_CONE, MAX_FLASH, HULL_PARS, sharedUniforms } from '../../../src/ui/look/gl/lit';
@@ -40,11 +38,10 @@ const FRAG = /* glsl */ `
       vec3 p = vW + uCamFwd * t - uAt;
       // The air that still turns pulls the wreath out of its plane, here more and there less.
       vec3 w = vec3(n3(p * 1.6 + uSeed * 31.0), n3(p * 1.6 + uSeed * 57.0 + 9.0), n3(p * 1.6 + uSeed * 83.0 + 4.0)) - 0.5;
-      p += w * (0.16 + 0.75 * uTorn);
+      p += w * (0.12 + 0.55 * uTorn);
       float a = dot(p, uAxis), r = length(p - uAxis * a);
-      // Drawn out a little against the flight: the inner edge lags behind.
-      float x = a / uThick, y = (r - uR) / (uThick * 1.25);
-      float d = exp(-(x * x + y * y));
+      // Hollow like a lens: its rim lags behind the slug.
+      float x = (a + 0.22 * r * r) / uThick, d = exp(-x * x) * smoothstep(uR, uR * 0.35, r);
       if (d < 0.01) continue;
       float n = 0.62 * n3(p * 3.4 + uSeed * 19.0 - uAxis * uAge * 0.5) + 0.38 * n3(p * 8.5 + uSeed * 7.0);
       sum += d * smoothstep(0.33 + 0.1 * uTorn, 0.72 + 0.12 * uTorn, n) * (0.25 + 1.3 * smoothstep(0.25, 0.75, n3(normalize(p - uAxis * a + 1e-4) * 1.5 + uSeed * 41.0))) * step_;
@@ -58,7 +55,7 @@ const FRAG = /* glsl */ `
     gl_FragColor = vec4(c * al, al * 0.92);
   }`;
 
-class Ring {
+class Lens {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   readonly U = {
     ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamFwd', 'uHull'),
@@ -66,7 +63,7 @@ class Ring {
     uAt: { value: new THREE.Vector3() }, uAxis: { value: new THREE.Vector3(1, 0, 0) }, uSize: { value: 1 }, uR: { value: 0.5 }, uThick: { value: 0.1 }, uAge: { value: 0 }, uSeed: { value: 0 }, uK: { value: 0 }, uTorn: { value: 0 }, uOwn: { value: new THREE.Vector3() },
   };
   constructor(scene: THREE.Scene) {
-    const material = new THREE.ShaderMaterial({ name: 'vapour ring', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    const material = new THREE.ShaderMaterial({ name: 'vapour lens', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 9;
@@ -75,37 +72,37 @@ class Ring {
   }
 }
 
-export class Rings {
-  private readonly all: Ring[] = [];
+export class Lenses {
+  private readonly all: Lens[] = [];
   private n = 0;
   constructor(scene: THREE.Scene, most: number) {
-    for (let i = 0; i < most; i++) this.all.push(new Ring(scene));
+    for (let i = 0; i < most; i++) this.all.push(new Lens(scene));
   }
   begin(): void {
     this.n = 0;
   }
   /** `axis` = the way of the slug, a little askew; `size` = half its width when it is grown; `life` = seconds it hangs there. */
   put(at: THREE.Vector3, axis: THREE.Vector3, size: number, age: number, life: number, seed: number, own: THREE.Color, glow: number): void {
-    const ring = this.all[this.n];
-    if (!ring || age <= 0 || age > life) return;
+    const lens = this.all[this.n];
+    if (!lens || age <= 0 || age > life) return;
     this.n++;
-    const { U, mesh } = ring;
+    const { U, mesh } = lens;
     const q = age / life;
-    // It springs open and then hardly grows.
-    U.uR.value = size * (0.42 + 0.58 * (1 - Math.exp(-age * 9)) + 0.16 * q);
-    U.uThick.value = 0.026 + 0.02 * (1 - Math.exp(-age * 6)) + 0.13 * q;
+    // It springs open and is gone.
+    U.uR.value = size * (0.35 + 0.65 * (1 - Math.exp(-age * 16)));
+    U.uThick.value = 0.03 + 0.07 * q;
     U.uSize.value = U.uR.value + U.uThick.value * 2.2 + 0.1 + 0.4 * q;
     U.uAge.value = age;
     U.uSeed.value = seed;
     U.uTorn.value = q ** 1.2;
-    U.uK.value = 15 * Math.min(1, age / 0.04) * Math.min(1, (1 - q) * 1.7) / (1 + 1.6 * q);
+    U.uK.value = 7 * Math.min(1, age / 0.02) * (1 - q) ** 1.2;
     U.uAt.value.copy(at);
     U.uAxis.value.copy(axis).normalize();
     U.uOwn.value.set(own.r, own.g, own.b).multiplyScalar(glow);
     mesh.visible = true;
   }
   end(): void {
-    for (let i = this.n; i < this.all.length; i++) (this.all[i] as Ring).mesh.visible = false;
+    for (let i = this.n; i < this.all.length; i++) (this.all[i] as Lens).mesh.visible = false;
   }
   dispose(): void {
     for (const { mesh } of this.all) {
