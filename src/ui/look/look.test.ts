@@ -143,6 +143,9 @@ describe('the kit', () => {
     // Never the red of the eyes: at least a third as much green as red.
     for (const [r, g, b] of fuel) expect([r > 0.05, g > r / 3, g > 3 * b]).toEqual([true, true, true]);
     for (const paint of glass) expect(Math.max(...paint)).toBeLessThan(0.05);
+    // It is dull: a smooth one mirrors the lamp of the room, and the fuel is white.
+    const rough = geometry.getAttribute('aMat') as THREE.BufferAttribute;
+    for (const i of top.filter((n) => ['level', 'edge'].includes(bones[of!.getX(n)]?.name ?? ''))) expect(rough.getX(i)).toBeGreaterThan(0.75);
     // Nothing runs along the window, or the fuel is a plank: at one place across it has one colour from end to end.
     const across = new Map<string, Set<string>>();
     for (const i of top.filter((n) => bones[of!.getX(n)]?.name === 'level')) {
