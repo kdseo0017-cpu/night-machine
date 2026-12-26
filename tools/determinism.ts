@@ -1154,9 +1154,10 @@ function wounded(seed: number): boolean {
 function fourth(seed: number): boolean {
   const base = quick(battleConfig, { lightDays: 8 });
   const { battle: b0 } = base;
+  // Fewer guards than in the game: this is about the call, the way and the way aboard, and the fight between is to be won.
   const battle = createGameSim({
     ...base,
-    battle: { ...b0, raids: { ...b0.raids, on: false }, rescue: { ...b0.rescue, afterRaid: 0, waitHours: { from: 2, to: 4 }, guards: { ...b0.rescue.guards, size: { from: 0.4, to: 0.5 } } } },
+    battle: { ...b0, raids: { ...b0.raids, on: false }, rescue: { ...b0.rescue, afterRaid: 0, waitHours: { from: 2, to: 4 }, guards: { ...b0.rescue.guards, size: { from: 0.3, to: 0.4 } } } },
   });
   const { tickRate, version, battle: numbers } = battle.config;
   const world = battle.createWorld(seed);

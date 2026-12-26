@@ -292,8 +292,9 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
    *Changed from the old game: 2 points a level around level 5, which hardly told a shooter from any other otter.*
 2. *(director, 2026-12-26, for testing)* From level 7 on each level lets the otter fire 5% faster: 1.05 times the rate at 7, 1.30 times at 12. The time between two shots is divided by 1 + 0.05 × (level − 6), together with mood and injury. The general table of work speed by skill does not apply to shooting.
    *Changed from the old game: there the skill never changed the fire rate; here all shots hit from level 6 on, so more levels would give nothing.*
-3. *(old)* Hit chance = (base of the gun + skill + mood + injury) × 0.5 if rule 1.4.5 applies, cut to 0 to 1 at the end. With the gun's 0.8: 0.70 at level 0, 0.80 at 2, 0.90 at 4, 1 from 6 on; half of the sum against monsters that slip past. What a level above 6 adds makes up for a low mood, hurt eyes or the running machine; against a target that is hit anyway it gives nothing but the faster fire of rule 2.
-4. *(old)* Only the otters' guns. Turrets have no skill. Whether skill changes the launcher's push is open (decided: it may change nothing else); until then it changes nothing.
+3. *(old)* Hit chance = (base of the gun + skill + mood + injury) × the step of rule 1.4.5 on the road, cut to 0 to 1 at the end. With the gun's 0.8: 0.70 at level 0, 0.80 at 2, 0.90 at 4, 1 from 6 on; on the road 0.9 of the sum against monsters that come along and half of it against those on the ground. What a level above 6 adds makes up for a low mood, hurt eyes or the running machine; against a target that is hit anyway it gives nothing but the faster fire of rule 2.
+4. *(director, 2026-12-26, for testing)* The gun fires the bullet of a basic turret, as far, but once in 0.625 s instead of 0.5: four fifths of its worth. With the skill an otter at level 6 is level with a basic turret, and above it passes it.
+5. *(old)* Only the otters' guns. Turrets have no skill. Whether skill changes the launcher's push is open (decided: it may change nothing else); until then it changes nothing.
 
 ### 3.2 Learning to shoot
 

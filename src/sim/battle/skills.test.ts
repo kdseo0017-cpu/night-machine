@@ -288,10 +288,17 @@ describe('experience', () => {
 });
 
 describe('shooting', () => {
-  it('is done with a gun that is a basic turret in the hand', () => {
+  it('is done with a gun that is four fifths of a basic turret by its slower rate, and level with one in the hands of a good shot', () => {
     // Decided by the director 2026-12-26; pinned here and nowhere else.
     const { fire, damage, penetration, shotSeconds, hitChance, range } = B.weapons.turret!;
-    expect(B.weapons[B.otter.weapon]).toMatchObject({ fire, damage, penetration, shotSeconds, hitChance, range });
+    const gun = B.weapons[B.otter.weapon]!;
+    expect(gun).toMatchObject({ fire, damage, penetration, hitChance, range });
+    expect(shotSeconds / gun.shotSeconds).toBeCloseTo(0.8);
+    const { zero, perLevel, fastFrom, faster } = S.shooting;
+    const worth = (level: number): number => (Math.min(1, hitChance + (level - zero) * perLevel) * (1 + faster * Math.max(0, level - fastFrom))) / gun.shotSeconds;
+    expect(worth(6)).toBeCloseTo(hitChance / shotSeconds);
+    expect(worth(5)).toBeLessThan(hitChance / shotSeconds);
+    expect(worth(7)).toBeGreaterThan(hitChance / shotSeconds);
   });
 
   it('hits as often as it should in the long run, and the runs of misses stay short', () => {
