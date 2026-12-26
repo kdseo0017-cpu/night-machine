@@ -12,7 +12,7 @@ import { batchesFor, broughtFuels, choose, crewOf, deviceStatus, fuelUrgent, hea
 import { buildsOn, clearingTrip, isFetched, littered } from './clearing';
 import { cropCalls } from './crops';
 import { inOrder, moreWanted, owed, shareOf, underWay, wanted } from './food';
-import { amountOf, available, freshAt, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, objectBusy, promised, rackAt, rankOf, room, samePlace, supplied } from './goods';
+import { ammoInside, amountOf, available, freshAt, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, objectBusy, promised, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { cropLeaves, isAftermath, jobOpen, jobTakes, leaveWork, onHull, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
 import { findLoading, loadTrip } from './loading';
@@ -226,7 +226,7 @@ export function fetchFor(g: Battle, o: Otter, device: DeckObject): boolean {
 
 /** How good a rack or a tank is for an item, and what place it is. */
 function shelfFor(g: Board, o: DeckObject, item: string): { rank: number; place: Place } {
-  if (objectDef(g.cfg, o).tankVolume > 0) return { rank: g.cfg.items[item]?.fuel ? 1 : 0, place: { at: 'object', id: o.id } };
+  if (objectDef(g.cfg, o).tankVolume > 0) return { rank: !g.cfg.items[item]?.fuel ? 0 : ammoInside(g, o.tile, item) ? 2 : 1, place: { at: 'object', id: o.id } };
   return { rank: rankOf(g, o.tile, item), place: { at: 'tile', id: o.tile } };
 }
 

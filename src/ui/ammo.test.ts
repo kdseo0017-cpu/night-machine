@@ -130,7 +130,11 @@ describe('the store of a turret', () => {
     lay(part);
     expect(card()).not.toContain(t('ammo.kept'));
     const wall = Number(Object.keys(map.base).find((x) => !map.mount[x] && !map.base[x]!.door && !map.base[x]!.wrecked)!);
-    b.jobs.push({ id: 99998, kind: 'build', layer: 'mount', def: 'turret', tile: wall, cost: {}, got: {} } as unknown as (typeof b.jobs)[number]);
+    const plan = { id: 99998, kind: 'build', layer: 'mount', def: 'turret', tile: wall, otter: -1, done: 0, cost: { turret: 1 }, got: {} } as unknown as (typeof b.jobs)[number];
+    b.jobs.push(plan);
+    // A mere plan keeps nothing.
+    expect(card()).not.toContain(t('ammo.kept'));
+    plan.got = { turret: 1 };
     expect(card()).toContain(t('ammo.kept'));
     // More than that one is to have, or a store that has less than its part: somebody comes.
     lay(part + 1);
