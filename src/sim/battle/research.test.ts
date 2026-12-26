@@ -4,7 +4,7 @@ import { battleConfig, COLUMNS, START_CONFIGS, type ProjectDef } from '../../con
 import { loadWorld, saveWorld } from '../../core/serialize';
 import { readBattle, type Board } from './battle';
 import { deviceStatus } from './devices';
-import { hoursDone, offered, opens, projectNow } from './research';
+import { hoursDone, offered, projectNow } from './research';
 import { BARE, bench, eventsOf, HOUSE, objectOf, give, putObject, setHour, setAll, stageRaid, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;

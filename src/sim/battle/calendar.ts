@@ -36,7 +36,7 @@ export interface Sky {
 }
 
 export function skyAt(config: GameConfig, tick: number): Sky {
-  const { era, time, raids } = config.battle;
+  const { era, raids } = config.battle;
   const hour = hourTicks(config);
   const perDay = dayTicks(config);
   const out: Sky = {

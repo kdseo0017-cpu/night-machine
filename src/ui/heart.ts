@@ -202,7 +202,7 @@ function courseHtml(session: Session, board: Board): string {
 }
 
 /** What a row or a block of the two bars speaks of: `share.<side>.<kind>`, and for a block the first tiles of its things. */
-function askedOf(session: Session, board: Board, ask: string): { kind: Kind; ones: One[]; share: number } | null {
+function askedOf(board: Board, ask: string): { kind: Kind; ones: One[]; share: number } | null {
   const [what, side, id, tiles] = ask.split('.');
   if (what !== 'share') return null;
   const { kinds, share } = side === 'home' ? homeShares(board) : fightShares(board);
@@ -213,8 +213,8 @@ function askedOf(session: Session, board: Board, ask: string): { kind: Kind; one
 }
 
 /** Those things on the base: the ones with power or at rest, and the ones that lack it. */
-export function tilesOfShare(session: Session, board: Board, ask: string): { fed: number[]; without: number[] } | null {
-  const asked = askedOf(session, board, ask);
+export function tilesOfShare(board: Board, ask: string): { fed: number[]; without: number[] } | null {
+  const asked = askedOf(board, ask);
   if (!asked) return null;
   const lacks = (x: One): boolean => x.draw > 0 && !x.fed;
   // Of a turret that takes several tiles the list knows only the one it goes by.
@@ -223,8 +223,8 @@ export function tilesOfShare(session: Session, board: Board, ask: string): { fed
 }
 
 /** All states of a row, when there is more to say than fits into it. */
-export function shareTip(session: Session, board: Board, ask: string): string {
-  const asked = askedOf(session, board, ask);
+export function shareTip(board: Board, ask: string): string {
+  const asked = askedOf(board, ask);
   if (!asked) return '';
   const states = statesOf({ ...asked.kind, ones: asked.ones });
   return states.length < 2 ? '' : `<b>${escape(nameOf(asked.kind.id))}</b>${states.map(([state, n]) => stateText(state, n, Infinity, asked.share)).join(' · ')}`;

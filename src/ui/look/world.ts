@@ -30,7 +30,7 @@ import { BUNKER, CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, SPENT_CASES, stackOf 
 import { facing } from './facing';
 import { heartOf, HEARTS, ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
-import { goods, LIE, monster, otter, stack as stacked, walkway, type Rig, type Words } from './models';
+import { goods, LIE, otter, stack as stacked, walkway, type Rig, type Words } from './models';
 import { hash2 } from './noise';
 import { digsFrom, flushAt, joinsOf, Outside, steady } from './outside';
 import { heightOf, seenAs, speaks, throwAt } from './pastimes';
@@ -67,7 +67,6 @@ const HEAP = 5;
 const TOP: readonly [number, number, number, number] = [0, 0.2, 0, 0.5];
 /** How deep a monster digs into what it climbs over, in tiles. */
 const CLAWS = 0.12;
-const _c = new THREE.Color();
 
 export interface WorldLight {
   /** How much the eyes of monsters glow. */

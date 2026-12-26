@@ -477,7 +477,7 @@ export class Stage implements Painter {
   private beams: Beam[] = [];
 
   private searchlights(board: Board): Beam[] {
-    const { map, d, cfg, b } = board;
+    const { map, cfg, b } = board;
     const { off, scene, grid } = this.show;
     const out: Beam[] = [];
     if (!b.leverDown && !b.raid) return out;
@@ -515,7 +515,7 @@ export class Stage implements Painter {
   private shine(session: Session, board: Board): void {
     const { ctx, fx } = this;
     const { scene, now, working, off, monsters } = this.show;
-    const { b, map, d, cfg } = board;
+    const { b, map, cfg } = board;
     // Beams hang in the dusty air.
     for (const s of this.beams) {
       ctx.globalAlpha = 1;

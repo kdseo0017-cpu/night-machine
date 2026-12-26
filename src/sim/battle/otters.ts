@@ -11,12 +11,12 @@ import { advance, at, counting, halt, paceOf, ticks, type Battle, type Board } f
 import { openHoles } from './breach';
 import { keepTarget, NOBODY } from './byHand';
 import { calendarTick, hourTicks, skyAt } from './calendar';
-import { bedTile, carryAlong, endCare, fuelTrip, isCalled, runCare, tendsItself } from './care';
-import { eachDeckTile, isOuterTile, objectDef } from './derive';
+import { bedTile, carryAlong, endCare, isCalled, runCare, tendsItself } from './care';
+import { eachDeckTile, objectDef } from './derive';
 import { homePower, nextPiece, readiness } from './devices';
 import { tendCrop } from './crops';
 import { eat } from './food';
-import { addTo, available, change, freshAt, goodsAt, kindsIn, lay, leaveMeal, putDown, room, takeFrom } from './goods';
+import { addTo, available, change, freshAt, goodsAt, lay, leaveMeal, putDown, room, takeFrom } from './goods';
 import { fireOtterGun } from './guns';
 import { leaveWork, workable, workOn } from './jobs';
 import { loadsTurret } from './loading';

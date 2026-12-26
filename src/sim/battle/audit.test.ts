@@ -6,7 +6,7 @@ import { openHoles } from './breach';
 import { homeLine, deviceStatus, readFuel } from './devices';
 import { skyAt } from './calendar';
 import { fuelPlan } from './era';
-import { DRIVING, bench, CORNERS, disarm, fell, free, give, objectOf, putBuilding, setAll, setHour, stageRaid, type Bench, MILL, giving } from './testHelpers';
+import { DRIVING, bench, CORNERS, disarm, fell, free, give, objectOf, setAll, setHour, stageRaid, type Bench, MILL, giving } from './testHelpers';
 import type { Monster, Otter } from './types';
 
 const B = battleConfig.battle;

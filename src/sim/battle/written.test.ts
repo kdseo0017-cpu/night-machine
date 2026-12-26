@@ -7,7 +7,7 @@ import { careLacks, recovery } from './care';
 import { deviceStatus, fuelNobody } from './devices';
 import { room } from './goods';
 import { jobWaits } from './jobs';
-import { bench, CORNERS, eventsOf, fell, free, give, have, objectOf, putBuilding, setAll, setHour, supplies, type Bench, rolling } from './testHelpers';
+import { bench, CORNERS, eventsOf, fell, free, give, objectOf, putBuilding, setAll, setHour, supplies, type Bench, rolling } from './testHelpers';
 import type { Otter } from './types';
 
 const B = battleConfig.battle;

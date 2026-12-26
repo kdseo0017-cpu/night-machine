@@ -24,10 +24,6 @@ export const frac = (v) => v - Math.floor(v);
  * The status lamp every device carries: glow channel 1, colour in tint 1. It says the same thing on every device:
  *   green steady = working, warm dim = idle, red slow pulse = no power, amber blink = damaged
  */
-export function lampOn(m, x, y, z, r = 0.085) {
-  m.cyl(x, y + 0.012, z, r + 0.03, 0.03, 10, P.black);
-  m.ball(x, y + 0.026, z, r, r * 0.8, r, { c: [1, 1, 1], r: 0.3, m: 0, g: 1, t: 1 }, { seg: 10, rings: 3, half: true });
-}
 export function setLamp(r, s, t) {
   const mode = s.mode || 'idle', id = (s.x || 0) * 0.37 + (s.z || 0) * 0.61;
   if (mode === 'nopower') { const k = 0.55 + 0.45 * Math.sin(t * 3 + id); r.tint(1, 1, 0.025, 0.015).glow(1, 1.9 * k); }
@@ -57,14 +53,4 @@ export function crack(m, pts, w, y, p = P.dark) {
 export function shard(m, x, y, z, s, seed, p, flat = 0.6) {
   const r = rng(seed), f = shardFaces(r, s, s * flat, s * (0.7 + r() * 0.4), 5, { depth: [0.45, 0.9] });
   m.at(x, y + s * flat * 0.55, z, r() * TAU, () => addFaces(m, f, tone(p, 0.8 + r() * 0.4)), (r() - 0.5) * 0.5, (r() - 0.5) * 0.5);
-}
-
-/** Smoke and sparks of a damaged thing: x, y, z = where it comes out. */
-export function hurtAir(fx, x, y, z, t, seed = 0, k = 1) {
-  for (let i = 0; i < 5; i++) {
-    const life = 2.2, u = t / life + i / 5 + seed * 0.37, age = frac(u) * life, a = age / life, n = Math.floor(u) + i * 7;
-    fx.smoke(x + Math.sin(n * 2.1) * 0.12 + a * 0.25, y + a * 1.1, z + Math.cos(n * 1.7) * 0.12 - a * 0.1, (0.22 + a * 0.75) * k, [0.1, 0.098, 0.095], 1, 0.62 * Math.min(1, age / 0.2) * (1 - a) ** 1.3, n, n, 0.6);
-  }
-  const p = 1.7, u = t / p + seed * 0.61, age = frac(u) * p;
-  if (age < 0.5) fx.sparks(x, y + 0.05, z, Math.floor(u) * 13 + seed * 7, age, 6, undefined, k);
 }

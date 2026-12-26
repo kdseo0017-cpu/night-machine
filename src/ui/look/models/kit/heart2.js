@@ -1,6 +1,7 @@
-// What the four designs for the generator's second tier share (heart-2a.js to heart-2d.js): the block with its bunkers,
-// the shale in them, the eye with its two lids, the clamps, and the ways to draw cast iron and wound copper. None of it is
-// used by the game yet. The words of its state are those of heart.js: `fuel`, `burn`, `light`.
+// What the generator's second tier (heart-2c.js), the design beside it that goes into the third (heart-2a.js) and the
+// third (heart-3.js) share [director 2026-12-25]: the block with its bunkers, the shale in them, the eye with its two lids,
+// the clamps, and the ways to draw cast iron and wound copper. The words of its state are those of heart.js: `fuel`,
+// `burn`, `light`.
 import { addFaces, clamp01, lerp, mixPaint, rng, shardFaces, TAU, tone } from './kit.js';
 
 export const RAD = Math.PI / 180;
@@ -88,12 +89,6 @@ export function oblong(long, wide, c, most = 0.14, corner = 5) {
   for (let i = 1, n = Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / most); i < n; i++) path.push([lerp(q[0], p[0], i / n), lerp(q[1], p[1], i / n)]);
   path.push(p);
   return path;
-}
-/** A ring of round bar, lying flat. */
-export function hoop(m, x, y, z, R, r, P, { n = 48, sides = 8, from = 0, to = 360 } = {}) {
-  const points = [];
-  for (let i = 0; i <= n; i++) { const a = lerp(from, to, i / n) * RAD; points.push([x + Math.cos(a) * R, y, z + Math.sin(a) * R, r]); }
-  bar(m, points, sides, P, { closed: to - from >= 360 });
 }
 export const nut = (m, x, y, z, r, h, P, top = P) => m.cyl(x, y + h / 2, z, r, h, 6, P, { top, bevel: r * 0.22 });
 

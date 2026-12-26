@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { lookOf } from '../looks';
 import type { Quality } from '../painter';
 import type { Spot } from '../session';
-import { FLAME, type Show } from '../show';
+import type { Show } from '../show';
 import { GROUND_Y, WALL_H } from './dims';
 import { FIRE, loadBake, type Bake } from './gl/baked';
 import { BENDS, Jets, looped, Standing, type Between } from './gl/fire';

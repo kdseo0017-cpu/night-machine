@@ -8,7 +8,7 @@ import { lengthOf } from '../sim/battle/travel';
 import { tilesOf, wayOut } from './wayOut';
 import { objectDef } from '../sim/battle/derive';
 import { readGenerator } from '../sim/battle/generator';
-import { readPower, turretDraw } from '../sim/battle/power';
+import { turretDraw } from '../sim/battle/power';
 import { outputOf } from '../sim/battle/tier';
 import { kw } from './bits';
 import { fightHtml, heartCard, homeHtml, lastsText, tilesOfShare } from './heart';
@@ -100,7 +100,7 @@ describe('the power at home', () => {
 
 describe('the power in a fight', () => {
   it('in peace it is what all turrets would take at once', () => {
-    const { session, board } = game();
+    const { board } = game();
     const { config, map } = board();
     const fight = fightShares(board());
     const all = Object.values(map.mount).filter((m) => !m.wrecked).reduce((n, m) => n + (config.battle.weapons[m.def]?.draw ?? 0), 0);
@@ -135,7 +135,7 @@ describe('one form for both', () => {
   const shares: Shares = { output: 100, share: 1, asked: 155, kinds: [{ id: 'smelter', each: 50, ones: [one(50), one(50), one(50, false)] }, { id: 'freezerRack', each: 1, ones: [one(1), one(1), one(1), one(2)] }] };
 
   it('home and fight are put together from the same parts', () => {
-    const { session, board } = game();
+    const { board } = game();
     const g = board();
     const fight = fightShares(g);
     const parts = (html: string): string[] => ['class="state"', 'class="bar', 'class="kinds"'].filter((x) => html.includes(x));
@@ -437,9 +437,9 @@ describe('the card', () => {
     expect(asks.length).toBeGreaterThan(3);
     // The engine is no thing on the deck.
     for (const ask of new Set(asks.filter(() => true))) {
-      const { fed, without } = tilesOfShare(session, board(), ask)!;
+      const { fed, without } = tilesOfShare(board(), ask)!;
       expect(fed.length + without.length, ask).toBeGreaterThan(0);
     }
-    expect(tilesOfShare(session, board(), 'power')).toBeNull();
+    expect(tilesOfShare(board(), 'power')).toBeNull();
   });
 });

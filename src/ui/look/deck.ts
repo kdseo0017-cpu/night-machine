@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { LeverScene } from '../lamps';
 import { GROUND_Y, POD, WALL_H } from './dims';
 import { glow, Mesher, paint, tone, type Paint, type Vec3 } from './gl/geo';
-import { sharedUniforms, ZONES } from './gl/lit';
+import { ZONES } from './gl/lit';
 import { materials } from './gl/materials';
 import { bare, SIDES, type Hull, type Part } from './hull';
 import { P } from './kit/parts';

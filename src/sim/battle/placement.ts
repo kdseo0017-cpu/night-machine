@@ -13,7 +13,7 @@ import { isRaise, raisedTo, raiseProblem, sameKind } from './raise';
 import { isOpen } from './research';
 import { beforeHull, hangProblem, hangsOn, hungBefore, isHung } from './rig';
 import { allEyes } from './eyes';
-import type { DeckObject, Goods, Job, Otter } from './types';
+import type { DeckObject, Goods, Job } from './types';
 import { allAfter, allBefore, goes, mountLeaves, objectLeaves, raisedAnyway, waitsFor, waitsInVain, wallToCome } from './waiting';
 import { covers, walkBox } from './ways';
 
@@ -582,7 +582,6 @@ export function buildProblem(now: Board, def: string, tile: TileIndex, turned: b
   const object = own(now.cfg.objects, def);
   if (!object && !(building && own(now.cfg.structures, def))) return 'unknownDef';
   const tiles = object ? footprint(object, tile, turned, now.d.width) : [tile];
-  const structure = own(now.cfg.structures, def);
   const { then: g, gone, same } = replacing(now, building?.layer ?? 'object', def, tile, turned, flipped);
   if (same) return 'unchanged';
   if (object && !object.buildable) return 'notBuildable';

@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
 import { SUN_DIR } from '../tiers';
-import { bakeOnce, HEIGHT, RELIEF_SPAN, VS } from './relief';
+import { bakeOnce, HEIGHT, RELIEF_SPAN } from './relief';
 import { ROCK_PARS, SLABS_LEAN } from './rock';
 
 /** Rock units one copy of its picture covers, and the most of the shared flashes that light a surface. [Claude, for testing] */

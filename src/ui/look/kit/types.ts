@@ -6,7 +6,6 @@
  * model from ../models, which draws all its copies at once and has words of its own for its state.
  */
 import type * as THREE from 'three';
-import type { Vec3 } from '../gl/geo';
 import type { Air, Model, Rig, StreamPlan, Words } from '../models';
 
 /** What a body does. Otters and monsters share the list; each knows the part that is its own. */

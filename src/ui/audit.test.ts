@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
 import { atHand } from '../sim/battle/goods';
 import { firingBefore, standing } from '../sim/battle/outlook';
-import { turretDraw } from '../sim/battle/power';
 import { atOnceHtml } from './heart';
 import { together } from './together';
 import { placeBuilding } from '../sim/map/edit';
@@ -241,7 +240,7 @@ describe('the power bar while a turret is in hand', () => {
   });
 
   it('names the one in hand among those with a target, and says when one is pushed out', () => {
-    const { b, session, over } = holding();
+    const { b, over } = holding();
     const first = over(wall)!;
     expect(first.claims.map((c) => c.tile)).toContain(first.tile);
     const fits = (g: typeof first): boolean => g.claims.every((c) => c.on);

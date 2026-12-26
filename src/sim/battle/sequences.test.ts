@@ -9,7 +9,7 @@ import { readBattle } from './battle';
 import { pieceTicks } from './devices';
 import { roomAt } from './derive';
 import { moodReasons } from './needs';
-import { bench, CORNERS, disarm, eventsOf, fell, give, have, objectOf, putBuilding, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
+import { bench, CORNERS, disarm, eventsOf, fell, give, have, objectOf, putBuilding, setAll, stageRaid, store, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
 const D = B.day;

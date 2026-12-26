@@ -21,7 +21,6 @@ import { canFollow } from './ways';
 import { cancelProblem, demolishTarget, otterFloor } from './placement';
 import { callRaid, orderTravel, setLever } from './raid';
 import { callRescue } from './rescue';
-import { steer } from './travel';
 import { fuelAtHand, full, heartOf } from './devices';
 import { chooseFuel, startGenerator } from './generator';
 import { change, putDown, rackAt, rackGroup } from './goods';

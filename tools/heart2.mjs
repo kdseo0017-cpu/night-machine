@@ -1,10 +1,9 @@
-// The four designs for the generator's second tier, as pictures of the game's own base.
+// The generator's tiers as pictures of the game's own base: today's, A and C, and the third. The page on which C was
+// chosen from four designs is docs/art/heart2-four-designs.html; B and D are only in the history.
 //   node tools/heart2.mjs build                       -> dist/heart2.html (the stage)
-//   node tools/heart2.mjs look a,b day,raid 5 [out]   -> quick pictures to look at, one sheet
+//   node tools/heart2.mjs look a,c day,raid 5 [out]   -> quick pictures to look at, one sheet
 //                                                      a design with `+light` after it in the light picture
 //   node tools/heart2.mjs game 0.2,0.5,1,2.6 5 [out]  -> the game as it is while its otters fit the next tier: shares of the work, from 1 on seconds after it (share - 1)
-//   node tools/heart2.mjs shoot [a,b]                 -> dist/heart2/*.webp, all that the page shows
-//   node tools/heart2.mjs page                        -> docs/art/heart2-four-designs.html and .png from them
 //   node tools/heart2.mjs tiers                       -> docs/art/heart-three-tiers.png: today, C and what is to come after it
 // The game's build never comes here. Needs Playwright with a Chromium on the machine, like tools/browser-check.mjs.
 import { build } from 'esbuild';
@@ -18,7 +17,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const kit = join(root, 'src/ui/look/models/kit');
 const page = join(root, 'dist/heart2.html');
 const gamePage = join(root, 'dist/heart2-game.html');
-const DESIGNS = ['now', 'a', 'b', 'c', 'd'];
+const DESIGNS = ['now', 'a', 'c'];
 
 /** The game's picture with tools/heart2/pick.js in the place of the generator's model. */
 async function buildStage(to = page, plugins = null) {
@@ -62,57 +61,6 @@ async function open(browser, design, width, height) {
   };
 }
 
-/** Pixels of a picture on the page, and the tiles from its top to its bottom: at `far` a tile is as large as in the game on a full HD screen. */
-const SHOT = { w: 720, h: 620, near: 4.3, far: 620 / 54 };
-const shots = join(root, 'dist/heart2');
-const SCENES = ['day', 'night', 'raid', 'drive'];
-
-async function shoot(browser, design) {
-  const s = await open(browser, design, SHOT.w, SHOT.h);
-  const paper = await (await browser.newContext()).newPage();
-  const keep = async (name, set) => {
-    for (const at of ['near', 'far']) {
-      const png = await s.shoot(set, SHOT[at]);
-      const url = await paper.evaluate(async (data) => {
-        const img = new Image();
-        img.src = data;
-        await img.decode();
-        const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
-        c.getContext('2d').drawImage(img, 0, 0);
-        return c.toDataURL('image/webp', 0.84);
-      }, `data:image/png;base64,${png.toString('base64')}`);
-      writeFileSync(join(shots, `${design}-${name}-${at}.webp`), Buffer.from(url.split(',')[1], 'base64'));
-    }
-  };
-  for (const scene of SCENES) {
-    await s.scene(scene);
-    await keep(`${scene}-idle`, { full: false });
-    await keep(`${scene}-full`, { full: true });
-    if (scene !== 'day') continue;
-    await keep('low', { full: false, fuel: 0.12 });
-    if (design !== 'now') await keep('fit', { full: false, fitting: true });
-  }
-  writeFileSync(join(shots, `${design}.json`), JSON.stringify(await s.counts()));
-  await s.close();
-}
-
-async function writePage(browser) {
-  const out = join(root, 'docs/art');
-  const files = readdirSync(shots).filter((f) => f.endsWith('.webp'));
-  const url = (f) => `data:image/webp;base64,${readFileSync(join(shots, f)).toString('base64')}`;
-  const pictures = Object.fromEntries(files.map((f) => [f.slice(0, -5), url(f)]));
-  const html = readFileSync(join(root, 'tools/heart2/page.html'), 'utf8').replace('/*__PICTURES__*/', () => JSON.stringify(pictures));
-  writeFileSync(join(out, 'heart2-four-designs.html'), html);
-  // The sheet: today and the four designs next to each other, above by day, below in a night raid.
-  const [w, h] = [330, 330];
-  const cell = (d, scene) => `<div class="c" style="background-image:url(${pictures[`${d}-${scene}-far`]})"></div>`;
-  const row = (scene) => DESIGNS.map((d) => cell(d, scene)).join('');
-  const p = await (await browser.newContext({ viewport: { width: w * 5 + 24, height: h * 2 + 64 } })).newPage();
-  await p.setContent(`<style>body{margin:0;background:#14171b;color:#e8edf0;font:600 20px NanumGothic,'Noto Sans KR',sans-serif;display:grid;grid-template-columns:repeat(5,${w}px);gap:4px;padding:4px}p{margin:0;text-align:center;line-height:44px}.c{width:${w}px;height:${h}px;background-position:center;background-size:${SHOT.w}px}</style>${['지금', 'A', 'B', 'C', 'D'].map((x) => `<p>${x}</p>`).join('')}${row('day-idle')}${row('raid-full')}`);
-  await p.waitForTimeout(500);
-  await p.screenshot({ path: join(out, 'heart2-four-designs.png') });
-}
-
 /** Three tiers beside each other: by day, at night and in a night raid, from near and as far as the game looks at first. */
 async function tiers(browser) {
   const [w, h, small] = [420, 370, 262];
@@ -142,7 +90,7 @@ async function tiers(browser) {
 
 const [, , what = 'build', ...rest] = process.argv;
 if (what === 'game') await buildStage(gamePage, []);
-else if (what !== 'page') await buildStage();
+else await buildStage();
 if (what !== 'build') {
   const { chromium } = createRequire(import.meta.url)('playwright');
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -181,11 +129,6 @@ if (what !== 'build') {
     await sheet.setContent(`<style>body{margin:0;background:#000;font-size:0;line-height:0}</style>${cells.map((c) => `<img src="data:image/png;base64,${c.toString('base64')}">`).join('')}`);
     await sheet.screenshot({ path: resolve(root, out) });
   }
-  if (what === 'shoot') {
-    mkdirSync(shots, { recursive: true });
-    await Promise.all((rest[0]?.split(',') ?? DESIGNS).map((d) => shoot(browser, d)));
-  }
   if (what === 'tiers') await tiers(browser);
-  if (what === 'page') await writePage(browser);
   await browser.close();
 }

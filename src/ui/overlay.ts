@@ -10,7 +10,7 @@ import type { Job } from '../sim/battle/types';
 import { empties } from './ammo';
 import { disc, drawCrop, drawDerrick, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
 import { Breach, edgeSigns, type Free, type Hurt } from './breach';
-import { outOfSight, type Camera } from './camera';
+import { outOfSight } from './camera';
 import type { Controls } from './controls';
 import { runsUp } from './doorway';
 import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';

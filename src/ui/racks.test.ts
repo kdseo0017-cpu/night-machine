@@ -51,7 +51,7 @@ describe('racks with a lid', () => {
   });
 
   it('an otter opens the one rack it uses, before it is there, and it shuts again', () => {
-    const { board, racks, lids, run, open } = start();
+    const { board, racks, run, open } = start();
     const [rack] = racks;
     const [o] = board.b.otters;
     if (!rack || !o) throw new Error('no rack or no otter');

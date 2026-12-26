@@ -5,7 +5,6 @@
  */
 import type { TileIndex } from '../map/types';
 import type { Board } from './battle';
-import { objectDef } from './derive';
 import { amountOf, available, kindsIn, objectAt, rackAt, room, spread, volumeOf } from './goods';
 import { newAccepts } from './jobs';
 import { fronts, jobTiles } from './placement';

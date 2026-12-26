@@ -378,7 +378,7 @@ describe('the order', () => {
 });
 
 describe('sent there by hand', () => {
-  const send = (t: Bench, o: Otter, tile: TileIndex) => ({ type: 'otter.do', otter: o.id, tile }) as const;
+  const send = (o: Otter, tile: TileIndex) => ({ type: 'otter.do', otter: o.id, tile }) as const;
   /** Nobody digs by itself. */
   const idle = (t: Bench): Otter => {
     const o = digger(t);
@@ -392,12 +392,12 @@ describe('sent there by hand', () => {
     const rock = [...g.d.land.keys()].filter((x) => landAt(g.d, g.cfg, x) && inDigReach(g, x))[0]!;
     for (const [t, tile] of [[plain(), plain().at(4, -2)], [onField(), onField().at(4, -2)], [rocky, rock]] as const) {
       const o = idle(t);
-      expect(t.reason(send(t, o, tile))).toBe('empty');
+      expect(t.reason(send(o, tile))).toBe('empty');
       mark(t, [tile]);
       t.run(HOUR);
       expect(o.dig).toBeNull();
-      t.step(send(t, o, tile));
-      expect(t.reason(send(t, o, tile))).toBe('unchanged');
+      t.step(send(o, tile));
+      expect(t.reason(send(o, tile))).toBe('unchanged');
       t.until(digs(t, o), 2 * HOUR);
       expect([o.dig?.tile, o.errand]).toEqual([tile, { at: 'dig', id: tile }]);
     }
@@ -411,7 +411,7 @@ describe('sent there by hand', () => {
     const ground = t.at(6, 10);
     mark(t, [rock, ground]);
     t.until(() => o.dig?.tile === rock, HOUR);
-    t.step(send(t, o, ground));
+    t.step(send(o, ground));
     t.until(digs(t, o), 2 * HOUR);
     let loads = 0;
     let had = 0;
@@ -431,7 +431,7 @@ describe('sent there by hand', () => {
     const t = plain();
     const o = idle(t);
     mark(t, [t.at(4, -2)]);
-    t.step(send(t, o, t.at(4, -2)));
+    t.step(send(o, t.at(4, -2)));
     t.until(() => o.carry !== null, 3 * HOUR);
     o.hunger = B.day.hunger.low - 1;
     t.until(() => o.meal !== null, 2 * HOUR);
@@ -444,7 +444,7 @@ describe('sent there by hand', () => {
     const g = board(r);
     const rock = [...g.d.land.keys()].filter((x) => landAt(g.d, g.cfg, x) && inDigReach(g, x))[0]!;
     mark(r, [rock]);
-    r.step(send(r, p, rock));
+    r.step(send(p, rock));
     r.until(() => p.carry !== null, 3 * HOUR);
     p.hunger = B.day.hunger.low - 1;
     r.until(() => p.meal !== null, 2 * HOUR);
@@ -460,7 +460,7 @@ describe('sent there by hand', () => {
     const tile = t.at(4, -2);
     mark(t, [tile]);
     t.until(digs(t, a), 2 * HOUR);
-    t.step(send(t, b, tile));
+    t.step(send(b, tile));
     t.until(digs(t, b), 2 * HOUR);
     for (let i = 0; i < 6 * HOUR; i++) {
       t.step();
@@ -468,7 +468,7 @@ describe('sent there by hand', () => {
     }
     expect(b.errand).not.toBeNull();
     // The last one sent counts.
-    t.step(send(t, a, tile));
+    t.step(send(a, tile));
     expect([a.errand, b.errand]).toEqual([{ at: 'dig', id: tile }, null]);
     t.until(digs(t, a), 2 * HOUR);
   });
@@ -484,7 +484,7 @@ describe('sent there by hand', () => {
       const t = plain();
       const o = digger(t);
       mark(t, [t.at(4, -2)]);
-      t.step(send(t, o, t.at(4, -2)));
+      t.step(send(o, t.at(4, -2)));
       t.until(digs(t, o), 2 * HOUR);
       end(t, o, t.at(4, -2));
       t.until(() => o.errand === null && o.dig === null && !isOutside(board(t), o), t.seconds(60));

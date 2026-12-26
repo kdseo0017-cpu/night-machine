@@ -13,7 +13,7 @@ import type { TileIndex } from '../map/types';
 import { counted, type Board } from './battle';
 import { objectDef } from './derive';
 import { batchesFor, batchOf, inputsNow } from './devices';
-import { amountOf, available, change, inside, kindsIn, missing, objectBusy, promised, recipeOf, rooted, total, trayRoom } from './goods';
+import { amountOf, available, change, inside, kindsIn, missing, objectBusy, promised, recipeOf, rooted, trayRoom } from './goods';
 import { jobShut, jobTakes, rankOfJob } from './jobs';
 import { isOpen } from './research';
 import { readAmmo } from './rounds';
@@ -291,14 +291,6 @@ function take(goods: Goods, item: string, amount: number): number {
 export function dueOf(g: Board, j: Job, item: string, turns = turnsOf(g)): number {
   const gets = turns.gets.get(j.id);
   return gets ? Math.max(0, amountOf(gets, item) - amountOf(j.got, item) - promised(g, { at: 'job', id: j.id }, item, 'in')) : 0;
-}
-
-/** Is everything that a plan takes finished, aboard and not kept for a plan further ahead? */
-export function hasAll(g: Board, j: Job): boolean {
-  // The line is the dear question, and most plans that wait lack more than there is in any case.
-  if (Object.keys(j.cost).some((item) => total(g.b, item) < amountOf(j.cost, item))) return false;
-  const gets = turnsOf(g).gets.get(j.id);
-  return !gets || Object.keys(j.cost).every((item) => amountOf(gets, item) >= amountOf(j.cost, item));
 }
 
 /** Pieces that a plan has got but has to hand on, because one further ahead lacks them and there are no others. */

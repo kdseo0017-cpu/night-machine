@@ -66,7 +66,6 @@ describe('the work table', () => {
   it('nobody hauls: floor and tray fill and the mill stops, but urgent fuel is still carried', () => {
     const t = bench(1, withStart({ hour: 7, fuel: B.fuel.capacity, goods: { shale: 150 } }));
     // The floor beside the mill is taken.
-    const mill = objectOf(t, 'mill');
     for (const [x, y] of [[6, 3], [6, 5]] as const) give(t, { tile: t.at(x, y) }, 'shale', B.goods.floorVolume);
     for (const o of t.b.otters) t.step({ type: 'otter.mark', otter: o.id, column: 'hauling', mark: 'never' });
     t.until(() => statusOf(t, objectOf(t, 'mill').id) === 'noRoom', 24 * HOUR);

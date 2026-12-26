@@ -158,7 +158,6 @@ describe('ordering to dig', () => {
     controls.follow(board());
     expect([marked(), controls.inspected]).toEqual([[], -1]);
     // One frame may go over all the ground there is.
-    const inside = (b.deck.y + 4) * width + b.deck.x + 4;
     b.land.left = Object.fromEntries(rocks().map((x) => [`${(x % width) + b.travel.x},${Math.floor(x / width) + b.travel.y}`, 0]));
     session.sim.dropDerived(session.world);
     step();

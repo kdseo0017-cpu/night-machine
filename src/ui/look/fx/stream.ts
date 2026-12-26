@@ -453,7 +453,7 @@ export class Streams {
     };
     const lit = (0.22 + 0.78 * far) * (calm ? 0.5 : 1);
     for (const r of this.rounds) {
-      if (r.part === 0) this.leaves(s, r, sun, calm, show.mounts.get(r.gun), muzzle(this.guns.get(r.gun)?.holds ?? 0));
+      if (r.part === 0) this.leaves(s, r, calm, show.mounts.get(r.gun), muzzle(this.guns.get(r.gun)?.holds ?? 0));
       this.flies(s, r, calm, far);
       if (r.there) this.arrives(s, r, r.age - r.flight, r.outside ? ground : 0, sun, lit);
     }
@@ -484,7 +484,7 @@ export class Streams {
   }
 
   /** At the gun: the flame, a breath of gas. */
-  private leaves(s: Strokes, r: Round, sun: number, calm: boolean, v: MountView | undefined, bright: number): void {
+  private leaves(s: Strokes, r: Round, calm: boolean, v: MountView | undefined, bright: number): void {
     const a = r.age;
     // The flame sits on the mouth and turns with the barrel; its smoke stays where it was.
     const bore = v ? v.angle : r.bore;

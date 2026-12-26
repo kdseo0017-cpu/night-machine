@@ -149,7 +149,7 @@ const one = (n: number): number => Math.round(10 * n) / 10;
 
 /** The page of its wounds: how well it is, how fast it bleeds or heals, and what an injury does to it. */
 export function woundsHtml(board: Board, o: Otter): string {
-  const { cfg, b } = board;
+  const { cfg } = board;
   const { wounds, day } = cfg;
   const { color } = healthBar(board, o);
   const rows: string[] = [];

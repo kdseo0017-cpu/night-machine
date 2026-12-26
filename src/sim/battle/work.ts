@@ -23,7 +23,7 @@ import { putDownLoad } from './otters';
 import { isStoker } from './pastime';
 import { awaited, dueOf, turnsOf, type Turns } from './turns';
 import { awaitsFuel } from './travel';
-import type { DeckObject, Errand, Haul, Job, Load, Otter, Pick, Place } from './types';
+import type { DeckObject, Errand, Haul, Job, Otter, Pick, Place } from './types';
 import { FAR, approach, bringsOver, claimed, closest, closingTiles, isProvision, mainDeck, offLimits, onTheRoad, placeTiles, reachOf, seatsOf, type Reach, type Spot } from './ways';
 
 // ------------------------------------------------------------------------------------------------

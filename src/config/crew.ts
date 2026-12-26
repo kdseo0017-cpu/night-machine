@@ -67,7 +67,6 @@ export const OTTER_NAMES = [
   'ginger', 'icicle', 'jujube', 'kelp', 'lilypad', 'maple', 'millet', 'noodle', 'oats', 'pinecone',
   'plum', 'puddle', 'quartz', 'snowflake', 'spud', 'toast', 'turnip', 'urchin', 'walnut', 'willow',
 ] as const;
-export type OtterName = (typeof OTTER_NAMES)[number];
 
 /** Furs by how they look from afar. The three of one draw always have three different shades. Colours: src/ui/coats.ts. */
 export const FURS = {

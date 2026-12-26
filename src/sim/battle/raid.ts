@@ -7,7 +7,7 @@ import type { Rng } from '../../core/rng';
 import type { CommandResult } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import { STRAIGHT_STEP, DIAGONAL_STEP } from '../pathfinding/types';
-import { at, halt, monsterDef, paceOf, record, ticks, type Battle } from './battle';
+import { at, monsterDef, paceOf, record, ticks, type Battle } from './battle';
 import { openHoles } from './breach';
 import { isCalled } from './care';
 import { forgetOrders, NOBODY } from './byHand';

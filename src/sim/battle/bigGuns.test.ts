@@ -5,7 +5,6 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, type BattleConfig, type StartDef } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core';
-import { spanOf } from '../map/tiles';
 import type { GameCommand } from '../types';
 import { readBattle, type Board } from './battle';
 import { gunEye, seen } from './derive';

@@ -1528,7 +1528,6 @@ export class StuckWatch {
     const { width } = world.state.map;
     const shut = closedTiles(world, this.config);
     // Outside there is a way for a helper as well, as long as there is no raid.
-    const { map } = world.state;
     const reach = this.config.battle.land.digTiles;
     const ground = (t: TileIndex): boolean => {
       const x = t % width;

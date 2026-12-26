@@ -5,8 +5,7 @@ import { readBattle, type Battle } from './battle';
 import { findBed } from './care';
 import { objectDef, roomAt } from './derive';
 import { moodReasons } from './needs';
-import { bench, fell, HOUSE, putBuilding, putObject, setAll, type Bench } from './testHelpers';
-import type { Otter } from './types';
+import { bench, HOUSE, putBuilding, putObject, setAll, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
 const D = B.day;

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, type BattleConfig } from '../../config';
 import { calendarTick, ownHour } from './calendar';
-import { CORNERS, bench, supplies, type Bench } from './testHelpers';
+import { CORNERS, bench, supplies } from './testHelpers';
 import type { Otter } from './types';
 
 const B = battleConfig.battle;

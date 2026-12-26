@@ -198,6 +198,3 @@ export class RigSet extends THREE.Group {
   }
   dispose() { for (const k in this.rigs) this.rigs[k].dispose(); }
 }
-
-/** Triangles of one copy (of the heaviest kind in a set). */
-export const trianglesOf = (o) => (o instanceof RigSet ? Math.max(...Object.values(o.rigs).map((r) => r.tri)) : o.tri || 0);

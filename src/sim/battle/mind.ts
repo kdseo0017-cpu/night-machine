@@ -430,7 +430,7 @@ function tilesWhere(g: Battle, good: (t: TileIndex) => boolean): TileIndex[] {
  * first group that has anybody (3.5). Nobody is woken unless nobody else can go and the machine needs it (3.6).
  */
 export function assignFuel(g: Battle): void {
-  const { b, cfg } = g;
+  const { b } = g;
   if (!fuelUrgent(g)) return;
   const able = b.otters.filter((o) => !o.down && !isCalled(g, o) && o.order < 0 && o.swapping === 0 && !fuelTrip(g, o));
   // One on rest cure is as good as asleep, even on its way to a meal (docs/design/body-rooms-care.md, 7.3).

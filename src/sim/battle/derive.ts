@@ -370,7 +370,7 @@ function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
 }
 
 /** Where walls can be struck from: outside the hull, and around every wall on the open part. */
-function layPlaces(d: BattleDerived, map: MapState, b: BattleState, config: GameConfig): void {
+function layPlaces(d: BattleDerived, map: MapState, config: GameConfig): void {
   d.outerPlaces = [];
   d.placeBy.clear();
   d.placesAt.clear();
@@ -604,7 +604,7 @@ export function refresh(d: BattleDerived, map: MapState, b: BattleState, config:
   const open = b.joined.some((m) => !m.closed);
   if (open) eachDeckTile(d, (t) => (d.outWalk[t] = d.inside[t] === 1 ? 0 : (d.ground[t] as number)));
   if (open) d.hull = null;
-  if (reshaped || open) layPlaces(d, map, b, config);
+  if (reshaped || open) layPlaces(d, map, config);
   layRooms(d, map, b, config);
 }
 

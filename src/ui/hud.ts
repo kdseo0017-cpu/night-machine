@@ -308,7 +308,7 @@ export class Hud {
   /** What on the base is outlined: the things the row under the mouse speaks of. */
   lit(session: Session): Signs['lit'] {
     const ask = this.asked?.isConnected ? this.asked.dataset.ask : undefined;
-    return ask?.startsWith('share.') ? tilesOfShare(session, session.board(), ask) : null;
+    return ask?.startsWith('share.') ? tilesOfShare(session.board(), ask) : null;
   }
 
   private get stockFolded(): boolean {
@@ -628,7 +628,7 @@ export class Hud {
 
     this.barUpdate(session, board);
     this.eraUpdate(session, board, fuelPlan(board, session.sky));
-    this.crewUpdate(session, board);
+    this.crewUpdate(board);
     this.chipsUpdate(session, board, watching || over);
     const table = byId('table');
     show(table, this.window !== '' && !watching);
@@ -914,8 +914,8 @@ export class Hud {
 
   // ---- the otters
 
-  private crewUpdate(session: Session, board: Board): void {
-    const { b, cfg } = board;
+  private crewUpdate(board: Board): void {
+    const { b } = board;
     const cards = b.otters.map((o, i) => {
       const step = moodStep(board, o.mood);
       const { share, color } = healthBar(board, o);
@@ -1006,7 +1006,7 @@ export class Hud {
     }
     if (what.startsWith('gives.')) return escape(givesText(board, Number(what.slice(6))));
     if (what === 'raid') return raidHtml(session, board);
-    if (what.startsWith('share.')) return shareTip(session, board, what);
+    if (what.startsWith('share.')) return shareTip(board, what);
     if (what === 'lever') {
       if (b.leverDown) return '';
       // What pulling it costs, before the click (docs/design/raids-screen.md, 1.9.3).

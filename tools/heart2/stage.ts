@@ -1,6 +1,6 @@
 /**
  * A standing picture of the game's own base with one of the generator's designs in it. tools/heart2.mjs opens it, sets it
- * and takes the pictures for docs/art/heart2-four-designs. A page for looking, not a part of the game.
+ * and takes its pictures. A page for looking, not a part of the game.
  */
 import { battleConfig, type GameConfig, type StartId } from '../../src/config';
 import { lastDay } from '../../src/config/battle';

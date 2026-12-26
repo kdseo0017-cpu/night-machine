@@ -5,12 +5,10 @@ import { Mesher, Rig } from '../../src/ui/look/models/kit/kit.js';
 import { RigSet } from '../../src/ui/look/models/kit/rig.js';
 import * as now from '../../src/ui/look/models/kit/heart.js?real';
 import * as a from '../../src/ui/look/models/kit/heart-2a.js';
-import * as b from '../../src/ui/look/models/kit/heart-2b.js';
 import * as c from '../../src/ui/look/models/kit/heart-2c.js';
-import * as d from '../../src/ui/look/models/kit/heart-2d.js';
 import * as three from '../../src/ui/look/models/kit/heart-3.js';
 
-const all = { now, a, b, c, d, three };
+const all = { now, a, c, three };
 const [, design = 'now'] = /[#&]design=(\w+)/.exec(globalThis.location?.hash ?? '') ?? [];
 const model = all[design];
 const stage = (globalThis.heart2 = { design, fitting: false, fitted: 1, hurt: false, burn: 0.7, fuel: 1, triangles: {}, reach: {} });

@@ -14,7 +14,7 @@ import { monsterAt, ON_BODY } from '../aim';
 import type { Ctx } from '../art';
 import { lookOf } from '../looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Portrayed, Quality, Seen } from '../painter';
-import type { Session, Spot } from '../session';
+import type { Session } from '../session';
 import { anchorShare, turn, type Show } from '../show';
 import type { Signs } from '../signs';
 import { Beams } from './beams';
@@ -515,7 +515,7 @@ export class LookPainter implements Painter {
   private readonly lamps = new Map<number, { angle: number; reach: number; level: number; power: number; out: number }>();
 
   private searchlights(board: Board, dt: number, speed: number, beam: number): void {
-    const { map, d, cfg, b } = board;
+    const { map, cfg, b } = board;
     const { show, rig } = this;
     const { off } = show;
     // With the lever up a gun that has power for a target is awake too.

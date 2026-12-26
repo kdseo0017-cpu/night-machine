@@ -9,7 +9,7 @@ import { at, type Battle, type Board } from './battle';
 import { bunkerBox, hullGap2, isGuarded } from './bunker';
 import { hourTicks } from './calendar';
 import { eachDeckTile, footprint, landAt, layGround, modulesOf, objectDef } from './derive';
-import { addAll, addTo, change, fits, kindsIn, lay, lift, objectAt, rankOf, room, total, type Pile } from './goods';
+import { addAll, addTo, change, fits, kindsIn, lay, lift, objectAt, room, type Pile } from './goods';
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor, swapSpots } from './placement';

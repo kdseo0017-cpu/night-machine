@@ -6,7 +6,6 @@ import type { TileIndex } from '../map/types';
 import { readBattle, type Board } from './battle';
 import { enclosedBy, landAt, modulesOf } from './derive';
 import { checkBattle } from './invariants';
-import { jobWaits } from './jobs';
 import { moduleDoor, wayOutWith } from './modules';
 import { inDigReach, isMarked } from './outside';
 import { buildProblem } from './placement';
@@ -26,7 +25,6 @@ describe('ground that is closed in, on paper', () => {
   const WIDTH = 100;
   const MID = 45;
   const apart = ([x, y]: Spot, [u, v]: Spot): boolean => Math.abs(x - u) >= size || Math.abs(y - v) >= size;
-  const joint = ([x, y]: Spot, [u, v]: Spot): boolean => (Math.abs(x - u) === size && Math.abs(y - v) < size) || (Math.abs(y - v) === size && Math.abs(x - u) < size);
   /** Every place where one more can be joined. */
   const places = (all: readonly Spot[]): Spot[] => {
     const seen = new Map<string, Spot>();
