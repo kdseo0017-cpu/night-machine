@@ -2,14 +2,17 @@
 
 For looking only. No rule of the game is in it and none was changed; nothing here is in the game. Taken from the trunk
 `claude/build-3-play-notes` (3364de0), with rockets fbb30b2, autocannon 32bbbd8, thermite ae452bd, beam a4d81fa, railgun
-2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26): rockets round 11 (5ac5231), autocannon 3
-(75e18dd), thermite 9 with round 3 of the common ground (a26e58c), beam 5 (b8161d8, sheets `baked/light/`), railgun 3 (44116aa),
-pulse 5 (256b267).
+2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26, picture 3): rockets round 12 with body 5 (a4c2a4d, two by three
+tiles), autocannon 6 (7e91b9f), thermite with body 4-1 (a9b5170, confirmed by the director) on round 3 of the common ground, beam 7
+(5bf1c01, sheets `baked/light-07/` of its files branch, put into `baked/light/`), railgun 3 (44116aa), pulse 5 (256b267).
 
-**Before a later round of the beam or the pulse is merged:** rounds 6 of both were in this branch for a short time and were taken out
+Of the autocannon only its own commits were taken: its branch also holds file 14 of the game, which is not in the trunk yet, and the
+new strike of the game's ordinary turrets (9f4ce7a), which would be seen in the game.
+
+**Before a later round of the pulse is merged:** rounds 6 of beam and pulse were in this branch for a short time and were taken out
 again by hand (the director had turned them down). Git counts them as merged and as undone here, so what a later round still shares
 with round 6 would be missing without a conflict. Take the weapon's own files (table below) whole from its branch, then add the lines
-of the joining (`smokes`, `lies`), and compare the weapon alone.
+of the joining (`smokes`, `lies`, `shaft`), and compare the weapon alone. Beam 7 has come in that way.
 
 ## Which version of each shared file
 
@@ -37,7 +40,7 @@ Replace its own files and its sheets; nothing else.
 |---|---|
 | Rockets | `fx/rockets.ts`, `models/kit/rockets.*`, `packs/fire.ts`, sheets `baked/fire/` |
 | Autocannon | `fx/autocannon.ts`, `models/kit/autocannon.*`, `packs/autocannon.ts` |
-| Thermite | `fx/thermite.ts`, `iron.ts`, `roots.ts`, `soaks.ts`, `embers.ts`, its model, `packs/thermite.ts`, sheets `baked/thermite/` |
+| Thermite | (its body in the moments of a shot, and beside the other great guns: `tools/range/bodies.mjs`) `fx/thermite.ts`, `iron.ts`, `roots.ts`, `soaks.ts`, `embers.ts`, its model, `packs/thermite.ts`, sheets `baked/thermite/` |
 | Beam | `light/*`, `packs/light.ts`, `fx/bleach.ts`, `glare.ts`, `shaft.ts`, `melt.ts`, `gl/whiteCloud.ts`, sheets `baked/light/` |
 | Railgun | `rail/*`, sheets `baked/rail/` |
 | Pulse | `fx/pulse.ts`, `fx/press.ts`, `fx/sand.ts`, `models/kit/pulse.*`, `packs/pulse.ts`; who stands still is told by `held` in `show.ts` and drawn by `models/kit/monster.js` |
@@ -62,12 +65,13 @@ held (`tools/look-rig.mjs`): 200 monsters, high, 960x600, day and night, two to 
 | Beam | 0.096 | where a few of the driven monsters and scraps lie |
 | Thermite (round 8) | 0.288 | the floor of the range under the gun is wall now, so an otter stands one tile aside and the lamp falls differently; the weapon itself does not differ |
 
-Again after the rounds named at the top, with everything below in place, by night and by day, one to three moments each; worst moment
-by night / by day: rockets 0.12 / 0.12, autocannon 0.09 / 0.09, pulse 0.07 / 0.07, beam 0.37 / 0.35 (single scraps and monsters),
-railgun 0.29 / 0.49 (the trail of the slug lies a little under its own dust), thermite 0.61 / 0.29 (its flash smoke meets the
-ceiling). A part of it is, in most, the fuel window of the stove, which the trunk has made dull since those branches left it. In the
-joined range the front of the slug only makes the crowd stagger; the railgun's own range also throws them over. Wait until all sheets
-are unpacked before the first picture: a missing fireball was taken for a difference once.
+Again after the rounds named at the top, with everything below in place, one to three moments each; worst moment by night / by day:
+rockets 0.21 / 0.22, autocannon 0.00 / 0.00, pulse 0.07 / 0.07, beam 0.04 / 0.03, railgun 0.29 / 0.49 (the trail of the slug lies a
+little under its own dust), thermite 0.29 / 0.18 (its flash smoke meets the ceiling). A part of it is, for rockets, pulse and
+railgun, the fuel window of the stove, which the trunk has made dull since those branches left it. In the joined range the front of
+the slug only makes the crowd stagger; the railgun's own range also throws them over. Wait until all sheets are unpacked before the
+first picture (`bakedMB` does not count those of the weapons): a missing fireball was taken for a difference twice.
+
 
 ## What is shared among weapons that fire together
 
@@ -114,6 +118,7 @@ stands above it. `quiet` in `smokes` is for smoke that should give way to the cl
 **Ground**: `stage.soil` (`fx/soil.ts`, by the thermite session). Craters, melted lines and burnt places are written into it by
 whoever makes them; whatever lies there gives way to what came later.
 `pictures/six-together-2.jpg`: number 1 beside number 2: railgun 3, round 3 of the ground, sparks through smoke, light that falls off sooner.
+`pictures/six-together-3.jpg`: number 2 beside number 3: beam 7, rockets 12 with body 5, autocannon 6, thermite body 4-1.
 
 **Lamps of the base** (`Guest.dim`, `Guest.sag`): of several weapons that dim them the darkest wish wins.
 

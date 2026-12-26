@@ -58,7 +58,7 @@ const CHARGE = 6;
 const QUIET = { before: 0.2, after: 0.8 };
 
 export const MOUNTS: readonly Mount[] = [
-  ofPack('rockets', '로켓', [2, 2], fire.make, 'tubes'),
+  ofPack('rockets', '로켓', [2, 3], fire.make, 'tubes'),
   ofPack('autocannon', '기관포', [2, 2], autocannon.make, 'rotary'),
   ofPack('thermite', '테르밋포', [2, 2], thermite.make, 'rain'),
   ofPack('pulse', '펄스', [1, 1], pulse.make, 'three'),
