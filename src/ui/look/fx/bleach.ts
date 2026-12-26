@@ -4,6 +4,7 @@
  * little beside its place. Nothing here shines. One flat piece, laid over the finished picture before the smoke.
  */
 import * as THREE from 'three';
+import { firm } from '../gl/firm';
 import { HULL_PARS, sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
 
@@ -91,6 +92,7 @@ export class Bleach {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ name: 'bleach', uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -2;
+    firm(this.mesh.material);
     this.mesh.visible = false;
     scene.add(this.mesh);
   }
