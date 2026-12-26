@@ -483,7 +483,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R40 A stove without a target rests** ("nothing to make now"), also when it has no mushrooms: lacking something is only said of a machine that is to make something.
 - **B3-R41 The step "food" in the list of first things** is done when there are a stove, a mushroom rack and a target for some dish. Its line now also asks for the target.
 - **B3-R42 Signs of materials.** All goods in the top bar open their description, food included; a price in a card does the same and leaves the card alone. For steel, components, refined fuel and meals the block of the target stands under it, as it did for steel before.
-- **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile stay there.
+- **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile are carried away first (B3-R57).
 
 ### Fronts of machines (addendum 34; built this way, not approved yet, all [Claude, for testing])
 
@@ -493,6 +493,18 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R54 What is shown.** Two feet in a dashed frame. With something in hand that takes floor, the places of all machines standing and planned show in blue; of the combat rack's eight, those in a wall are left out and those under furniture are faint.
 - **B3-R55 Turning a machine on its place** is an order to move it, as it was with a bed.
 - **B3-R56 Fronts and plans that wait or take the place of others** (design 8.22 and 8.23). Building takes down what stands on the new thing's own tiles, and never what stands on the place before a machine: there the machine is refused, so that nothing goes that the player did not point at. What the player has ordered away counts as gone, and the machine waits for it. The other way round, something may be planned before a machine that is to leave, and waits until it has. When the order to leave is called off, what waited for it goes as well.
+
+### Goods that lie in the way of building (director, 2026-12-26; the rule is the director's, the edges [Claude, for testing])
+
+The rule is in `docs/design/work-goods-building.md`, 8.24. What the director has not said:
+
+- **B3-R57 When they are carried away.** Once the plan has all that it takes, not before: while it waits for goods they stay where they are, unless a rack has room for them anyway. Whoever hauls clears the way for a plan too, after everything else there is to haul.
+- **B3-R58 Floor behind the hull first.** What finds no rack goes to the nearest free floor inside, and onto the open part of the deck only when there is none. In small lots it is split up only when no tile takes a full one.
+- **B3-R59 A rack on its own goods.** They stay when there is no room elsewhere for a lot of 25, or for all of a kind. What the rack does not take, or what is more than it holds, has to go first, or it waits. Once work on it has begun, nothing more is carried away. The combat rack is no store here: charges on its place are carried away like everything else.
+- **B3-R60 A rack or a tank that is moved** follows the same rule, with the room that its own load leaves.
+- **B3-R61 The harvest lies beside its rack.** Until now it fell onto the mushroom rack itself, and goods could be laid there like on bare floor. Both have ended, so a base with many mushroom racks needs floor or a rack beside them; a ripe crop waits for it, as before.
+- **B3-R62 A machine without any bare floor.** What has to be put down then falls on the ground beside it, and stays behind when it drives. Before, it was laid on a piece of furniture.
+- **B3-R63 Taking something down** is no building: what lies in a rack that goes still drops around it at once, by rule 5.8.
 
 **Measured after addendum 34** (60 games each, seeds 1 to 60, to the end of the second raid; raid sizes untouched)
 

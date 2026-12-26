@@ -15,6 +15,7 @@ import { checkCrops, checkHospital, checkSkillStep, checkSkills, markSkills, typ
 import { RescueWatch, checkRescue } from './invariants.rescue';
 import { calendarTick, dutyOf, takesWork } from './calendar';
 import type { Board } from './battle';
+import { noPlaceFor } from './clearing';
 import { jobOpen } from './jobs';
 import { flood, jobTiles } from './placement';
 import { sideOf } from './raid';
@@ -443,6 +444,8 @@ function checkGoods(world: World, config: GameConfig): string[] {
   }
 
   const racks = rackVolumes(b, cfg);
+  const built = new Set(b.objects.flatMap((o) => (racks.get(o.tile) ? [] : footprint(objectDef(cfg, o), o.tile, o.turned, width))));
+  for (const o of b.otters) if (o.haul?.clears !== undefined && !b.jobs.some((j) => j.id === o.haul?.clears)) out.push(`otter ${o.id} clears the place of a plan that is gone`);
   const trips = b.otters.flatMap((o) => (o.haul ? [o.haul] : []));
   const under = new Map<string, number>();
   for (const { to, item, amount } of trips) under.set(`${to.at} ${to.id} ${item}`, (under.get(`${to.at} ${to.id} ${item}`) ?? 0) + amount);
@@ -453,6 +456,8 @@ function checkGoods(world: World, config: GameConfig): string[] {
     const ground = !onDeck(b, width, tile);
     if (ground && b.travel.phase === 'moving') out.push(`goods lie outside at ${key} while the machine drives`);
     if (!ground && (!isFloor(b, width, tile) || world.state.map.base[key])) out.push(`goods lie at ${key}, which is no floor`);
+    // Never goods and a building on the same tile, but for what is a store [director 2026-12-26].
+    if (!ground && b.stock[key] && (b.crops[key] || built.has(tile))) out.push(`goods lie at ${key}, where something stands that is no store`);
     // A rack never holds more than fits; the floor only in need (`checkBattleStep`).
     const most = racks.get(tile) || 0;
     if (most > 0 && sum(b.stock[key]) > most) out.push(`the rack at ${key} holds ${sum(b.stock[key])} of ${most}`);
@@ -569,7 +574,7 @@ function checkHeaps(before: Loads, planned: readonly TileIndex[], picked: Record
           if (!isFloor(b, width, t) || planned.includes(t) || taken(String(t))) continue;
           const rack = b.objects.find((o) => o.tile === t && (racks.get(t) ?? 0) > 0);
           const covered = b.objects.some((o) => o !== rack && footprint(objectDef(cfg, o), o.tile, o.turned, width).includes(t));
-          if (base[String(t)] || covered || b.jobs.some((j) => j.tile === t || j.layer === 'object') || (rack && !rack.accepts.includes(item))) continue;
+          if (base[String(t)] || b.crops[String(t)] || covered || b.jobs.some((j) => j.tile === t || j.layer === 'object') || (rack && !rack.accepts.includes(item))) continue;
           if (fullest(String(t)) + (cfg.items[item]?.volume ?? 0) <= most(String(t))) return true;
         }
       }
@@ -1232,10 +1237,10 @@ export class IdleWatch {
     const out: string[] = [];
     const idle = b.raid || b.leverDown ? [] : b.otters.filter((o) => o.idle && !o.down && !o.asleep && o.outfit === 'work' && takesWork(config, b, clock, o) && o.exhaustion < cfg.day.exhaustion.wornOutFrom);
     const works = idle.some((o) => o.marks.construction !== 'never' && o.marks.crafting !== 'never');
-    const open = (j: BattleState['jobs'][number]): boolean => j.otter < 0 && j.layer !== 'deck' && j.kind === 'build' && jobOpen(g, j);
+    const open = (j: BattleState['jobs'][number]): boolean => j.otter < 0 && j.layer !== 'deck' && j.kind === 'build' && jobOpen(g, j) && !noPlaceFor(g, j);
     const waits = works ? this.next(g).filter((j) => open(j) && couldStand(b, cfg, config, j.cost)) : [];
     const benches = b.objects.filter((o) => cfg.objects[o.def]?.device?.recipes);
-    const mark = JSON.stringify([b.jobs.map((j) => [j.id, j.got, j.done]), benches.map((o) => [o.holds, o.progress]), b.otters.map((o) => (o.haul?.to.at === 'job' || o.device >= 0 ? [o.x, o.y, o.carry] : 0))]);
+    const mark = JSON.stringify([b.jobs.map((j) => [j.id, j.got, j.done]), benches.map((o) => [o.holds, o.progress]), b.otters.map((o) => (o.haul?.to.at === 'job' || o.haul?.clears !== undefined || o.device >= 0 ? [o.x, o.y, o.carry] : 0))]);
     if (waits.length === 0 || mark !== this.plans.mark) this.plans = { tick: now, mark };
     else if (now - this.plans.tick > long) out.push(`nothing gets on although there is enough for ${waits.map((j) => `${j.def} ${j.id}`).join(', ')} and ${idle.map((o) => o.id).join(', ')} stand about`);
 
@@ -1275,7 +1280,7 @@ export class IdleWatch {
     const { width } = g.d;
     const taken = new Set(b.objects.flatMap((o) => footprint(objectDef(cfg, o), o.tile, o.turned, width)));
     let sum = 0;
-    for (let tile = 0; tile < g.d.deck.length; tile++) if (g.d.deck[tile] === 1 && isFloor(b, width, tile) && !taken.has(tile) && !g.map.base[String(tile)] && !b.stock[String(tile)] && !b.jobs.some((j) => j.layer !== 'deck' && jobTiles(g, j).includes(tile))) sum += cfg.goods.floorVolume;
+    for (let tile = 0; tile < g.d.deck.length; tile++) if (g.d.deck[tile] === 1 && isFloor(b, width, tile) && !taken.has(tile) && !g.map.base[String(tile)] && !b.crops[String(tile)] && !b.stock[String(tile)] && !b.jobs.some((j) => j.layer !== 'deck' && jobTiles(g, j).includes(tile))) sum += cfg.goods.floorVolume;
     return sum;
   }
 }

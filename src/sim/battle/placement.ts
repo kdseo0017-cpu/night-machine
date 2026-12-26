@@ -497,7 +497,7 @@ function onEdge(g: Board, tile: TileIndex): boolean {
   return g.d.outer[tile] === 1 || g.d.edge[tile] === 1;
 }
 
-/** Why a rack for a crop cannot stand on a tile. Goods may lie on it. */
+/** Why a rack for a crop cannot stand on a tile. */
 export function cropProblem(g: Board, def: string, tile: TileIndex): string | null {
   const { then, gone, stands, problem } = takeover(g, 'crop', def, tile);
   if (problem || stands) return problem;

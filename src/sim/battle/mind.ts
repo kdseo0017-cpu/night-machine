@@ -100,7 +100,7 @@ const warningMeal = (g: Battle, o: Otter): boolean => o.hunger < g.cfg.day.hunge
 const errand = (g: Battle, o: Otter): boolean => {
   const to = o.errand;
   if (!to || o.outfit !== 'work') return false;
-  const coming = (x: Otter): boolean => to.at === 'job' && x.haul?.to.at === 'job' && x.haul.to.id === to.id;
+  const coming = (x: Otter): boolean => to.at === 'job' && (x.haul?.clears === to.id || (x.haul?.to.at === 'job' && x.haul.to.id === to.id));
   if (coming(o) || (to.at === 'job' ? o.job : o.device) === to.id) return true;
   const take = findErrand(g, o, to);
   if (take) {
