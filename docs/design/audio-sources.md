@@ -1,6 +1,6 @@
 # Sounds and music from others
 
-Every sound or piece of music that somebody else made is listed here before it is used. Nothing is listed so far: all sounds and all music are made in code (`src/ui/sound.ts`, `src/ui/music/`).
+Every sound or piece of music that somebody else made is listed here before it is used. Nothing is listed so far: all sounds and all music are made in code (`src/ui/sfx/`, `src/ui/music/`).
 
 ## What may be used (ops, 2026-12-26)
 

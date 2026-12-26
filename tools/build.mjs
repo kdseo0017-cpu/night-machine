@@ -9,6 +9,7 @@
 //                                             by hand: needs the git history and the scenes of dist/tools/look-scenes.mjs)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 //   node tools/build.mjs listen   -> dist/listening-page.html (the music by situation, to be heard; by hand)
+//   node tools/build.mjs board [stamp] -> dist/sound-board.html (every effect, to be heard and chosen; by hand)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -131,6 +132,13 @@ else if (target === 'listen') {
   const text = (await pageOf({ entry: join(listen, 'listen.ts'), page: join(listen, 'listen.html') })).replace('<!--__BAKED__-->', '');
   writeFileSync(join(root, 'dist', 'listening-page.html'), text);
   console.log(`built dist/listening-page.html ${(text.length / 1024).toFixed(0)} KB`);
+}
+else if (target === 'board') {
+  const listen = join(root, 'tools', 'listen');
+  const stamp = process.argv[3] ?? new Date().toISOString().slice(5, 16).replace('T', ' ');
+  const text = (await pageOf({ entry: join(listen, 'board.ts'), page: join(listen, 'board.html') })).replace('<!--__BAKED__-->', '').replace('<!--__STAMP__-->', stamp);
+  writeFileSync(join(root, 'dist', 'sound-board.html'), text);
+  console.log(`built dist/sound-board.html ${(text.length / 1024).toFixed(0)} KB`);
 }
 else if (target === 'look-compare') await buildCompare(process.argv[3]);
 else if (target === 'all') {

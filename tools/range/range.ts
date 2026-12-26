@@ -189,9 +189,10 @@ function step(real: number, blind = false): void {
     unseen = 0;
   }
   if (side === now) now.sound.pace = set.slow;
-  sound.ear = { x: show.camera.x, half: show.camera.width / show.camera.scale / 2 };
+  sound.ear = { x: show.camera.x, y: show.camera.y, half: show.camera.width / show.camera.scale / 2, high: show.camera.view / 2 };
+  now.sound.speed = speed;
   sound.follow(show.scene.combat, false, false);
-  if (side === now) now.sound.burn(now.show.jets, false);
+  if (side === now) now.sound.run(now.show.running);
 }
 
 let last = performance.now();

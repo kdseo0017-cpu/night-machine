@@ -27,6 +27,7 @@ import { bedUnder, faceOf } from './panels';
 import { Lids } from './racks';
 import type { Grid } from './rays';
 import type { Driven, Session, Spot } from './session';
+import { gunSound, workSound, type RunningId } from './sfx/table';
 import type { SoundName } from './sound';
 
 const TAU = 2 * Math.PI;
@@ -213,6 +214,9 @@ export const GHOST_SECONDS = 3;
 export const STROKES = 0.12;
 
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
+/** Seconds without a shot after which a gun that fires like a saw is thought to have stopped. [Claude, for testing] */
+const STOPS = 0.3;
+
 export type Play = (sound: SoundName, at?: Spot, power?: number, seconds?: number) => void;
 
 /** Pixels that the panels take at the left and, with one open, at the right. */
@@ -337,6 +341,7 @@ export class Show {
     this.cues?.clear();
     this.monsters.clear();
     this.mounts.clear();
+    this.firing.clear();
     this.otters.clear();
     this.wallHits.clear();
     this.raisedWalls.clear();
@@ -522,7 +527,7 @@ export class Show {
           }
           const glances = target ? glancing(target) : 0;
           this.cues?.shot(from, to, byHand, e.hit, glances);
-          this.play(byHand ? 'otterGun' : 'turret', from);
+          this.fires(e.weapon, e.shooter, from);
           this.play('caseFalls', from);
           if (e.hit && target) {
             target.driven = angle;
@@ -539,7 +544,7 @@ export class Show {
             m.angle = Math.atan2(to.y - from.y, to.x - from.x);
             m.turning = 0;
             m.shots++;
-            this.play('ignite', from);
+            this.fires(e.weapon, e.shooter, from);
           }
           // No further word comes while it rests: the jet ends with its last burst.
           const holds = e.last ? (cfg.weapons[e.weapon]?.shotSeconds ?? 0) : FLAME.holds;
@@ -564,7 +569,7 @@ export class Show {
           m.aim = to;
           this.shells.push({ x0: from.x, y0: from.y, x: to.x, y: to.y, start: e.tick, land: e.land, ground: e.ground, falls: false });
           this.cues?.shellFired(from, to);
-          this.play('mortar', from);
+          this.fires(board.map.mount[String(e.tile)]?.def ?? '', e.tile, from);
           break;
         }
         case 'shell.landed': {
@@ -647,12 +652,12 @@ export class Show {
           this.play('gear');
           break;
         case 'land.crushed':
-          this.play('collapse', middle(e.tile));
+          this.play('crush', middle(e.tile));
           this.cues?.crushed(middle(e.tile));
           break;
         case 'land.dug':
           this.cues?.dugOut(middle(e.tile), e.item);
-          this.play('collapse', middle(e.tile));
+          this.play('dug', middle(e.tile));
           break;
         case 'wall.raised':
           // The blow at the end of it is all that is heard and seen of the work.
@@ -681,37 +686,41 @@ export class Show {
           if (!o || !device?.crewed || session.speed > 3 || paceHere(board, device, o.makes, o) > STREAM) break;
           const at = middle(o.tile);
           if (lookOf(o.def).sheds) this.cues?.made(at);
-          this.play('work', at);
+          this.play(workSound(o.def), at);
           break;
         }
         case 'travel.changed':
           this.say(`say.${e.phase}`);
           if (e.phase === 'moving') this.cues?.drivesOff();
-          if (e.phase === 'moving' || e.phase === 'folding') this.play(e.phase === 'moving' ? 'power' : 'leverUp');
-          else this.play(e.phase === 'anchored' ? 'leverDown' : 'leverUp');
+          // The arms take as long as the state says; in fast time the sound is only the end of itself.
+          if (e.phase === 'folding' || e.phase === 'lowering') this.play(e.phase === 'folding' ? 'anchorUp' : 'anchorDown', undefined, 1, (e.phase === 'folding' ? cfg.travel.foldSeconds : cfg.travel.lowerSeconds) / Math.max(1, session.speed));
+          else this.play(e.phase === 'moving' ? 'driveOff' : 'anchorHome');
           if (e.phase === 'anchored') this.cues?.anchored([d.box.x - 0.8, d.box.x + d.box.w + 0.8].flatMap((x) => [d.box.y - 0.8, d.box.y + d.box.h + 0.8].map((y) => ({ x, y }))));
           break;
         case 'travel.fueled':
           this.say('say.fueled');
           break;
         case 'fuel.empty':
-          this.play('refuse');
+          this.play('powerOff');
           this.say('say.fuelEmpty', {}, true);
           break;
         case 'generator.stopped':
-          this.play('refuse');
+          this.play('powerOff');
           this.say('say.generatorStopped', {}, true);
           break;
         case 'generator.started':
-          this.play('power');
+          this.play('powerOn');
           this.say('say.generatorStarted');
           break;
         case 'era.notice':
-          this.play('gear');
+          this.play('notice');
           this.say('say.notice');
           break;
+        case 'research.done':
+          this.play('notice');
+          break;
         case 'era.warning':
-          this.play('alarm');
+          this.play('warning');
           // A standing machine has the banner, which is more urgent and says what to do.
           if (isBound(b.travel, true) && fuelPlan(board, session.sky).advice === null) this.say('say.warning', { hours: cfg.era.warningHours }, true);
           break;
@@ -720,37 +729,37 @@ export class Show {
           // In the light the machine may have driven out of the picture; in the dark nothing else is left to see [ops 2026-12-26].
           if (outOfSight(this.camera, session.board().d)) this.back(session);
           this.say(e.swallowed.length > 0 ? 'say.darkTakes' : 'say.dark', {}, true);
-          this.play('collapse');
+          this.play('darkFalls');
           break;
         case 'food.short':
           // Quiet the day before, when only the chip comes up; in the dark the game slows down for it.
           if (e.dark) this.say('say.foodShort', {}, true);
           break;
         case 'era.short':
-          this.play('refuse');
+          this.play('notice');
           this.say('say.short', {}, true);
           break;
         case 'era.lightSoon':
-          this.play('gear');
+          this.play('notice');
           this.say('say.lightSoon', { hours: cfg.era.warningHours });
           break;
         case 'era.light':
-          this.play('win');
+          this.play('lightReturns');
           this.say('say.light');
           break;
         case 'rescue.called':
-          this.play('gear');
+          this.play('notice');
           this.say('say.called');
           break;
         case 'rescue.missed':
           this.say('say.missed');
           break;
         case 'rescue.opened':
-          this.play('leverDown');
+          this.play('opened');
           this.say('say.opened');
           break;
         case 'run.over':
-          this.play(e.result);
+          this.play(e.result === 'win' ? 'lightReturns' : 'lost');
           break;
         default:
           break;
@@ -861,6 +870,12 @@ export class Show {
       this.play(q.glances > 0.5 ? 'glance' : 'hit', m);
     }
     this.bullets = this.bullets.filter((q) => q.left > 0);
+    for (const [shooter, f] of this.firing) {
+      f.left -= still ? 0 : real;
+      if (f.left > 0) continue;
+      this.firing.delete(shooter);
+      this.falls(f.weapon, f.at);
+    }
 
     const places = new Map<string, StrikePlace>(b.places.map((p) => [p.id, p]));
     const alive = new Set<number>();
@@ -981,12 +996,15 @@ export class Show {
         if (j && dt > 0 && !b.leverDown && Math.random() < dt * 5) {
           const site = { x: (j.tile % d.width) + 0.5, y: Math.floor(j.tile / d.width) + 0.5 };
           this.cues?.worked(site, { x: o.x + 0.5, y: o.y + 0.5 });
-          this.play('work', site);
+          this.play(j.kind === 'repair' ? 'mend' : 'build', site);
         }
       } else if (o.dig && o.cost === 0) {
         const rock = { x: (o.dig.tile % d.width) + 0.5, y: Math.floor(o.dig.tile / d.width) + 0.5 };
         want = Math.atan2(rock.y - o.y - 0.5, rock.x - o.x - 0.5);
-        if (Math.random() < dt * 5) this.cues?.digs(rock, { x: o.x + 0.5, y: o.y + 0.5 });
+        if (Math.random() < dt * 5) {
+          this.cues?.digs(rock, { x: o.x + 0.5, y: o.y + 0.5 });
+          this.play('dig', rock);
+        }
       } else if (v.aimed > 0) want = v.aim;
       else if (o.idle && o.idle.face >= 0) want = Math.atan2(Math.floor(o.idle.face / d.width) - o.y, (o.idle.face % d.width) - o.x);
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
@@ -1009,7 +1027,29 @@ export class Show {
     }
   }
 
-  /** Where jets of fire burn now, for the ear. */
+  /** Weapons with one voice for as long as they fire: where they stand, and the seconds until they are thought to have stopped. */
+  private readonly firing = new Map<number, { weapon: string; at: Spot; left: number }>();
+
+  /** A weapon fires: a shot is heard, or the beginning of what goes on until it stops. */
+  private fires(weapon: string, shooter: number, at: Spot): void {
+    const sound = gunSound(weapon);
+    if ('shot' in sound) return this.play(sound.shot, at);
+    // The jet of a flame turret has a length of its own (`burns`), which also ends it.
+    const jet = sound.runs === 'flame';
+    if (jet || !this.firing.has(shooter)) this.play(sound.begins, at);
+    if (!jet) this.firing.set(shooter, { weapon, at, left: STOPS });
+  }
+  private falls(weapon: string, at: Spot): void {
+    const sound = gunSound(weapon);
+    if ('runs' in sound) this.play(sound.ends, at);
+  }
+
+  /** Where the weapons fire that sound as one, for the ear. */
+  get running(): Record<RunningId, readonly Spot[]> {
+    return { flame: this.jets, guns: [...this.firing.values()].map((f) => f.at) };
+  }
+
+  /** Where jets of fire burn now. */
   get jets(): Spot[] {
     return [...this.mounts.values()].flatMap((v) => (v.burns > 0 ? [v.at] : []));
   }
@@ -1034,7 +1074,7 @@ export class Show {
       v.heat *= Math.exp(-dt / GUN.cool);
       const burnt = v.burns > 0;
       v.burns = Math.max(0, v.burns - dt);
-      if (burnt && v.burns === 0) this.play('dies', { x, y });
+      if (burnt && v.burns === 0) this.falls(mount.def, { x, y });
       if (v.burns > 0 && v.aim) {
         v.heat = Math.min(1, v.heat + dt * FLAME.heats);
         this.swing(v, Math.atan2(v.aim.y - y, v.aim.x - x), dt, FLAME.heavy, FLAME.turns);
