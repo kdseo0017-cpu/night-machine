@@ -79,7 +79,8 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   if (whole > 0) lines.push(`<span class="dim">${left} / ${whole}</span>`);
   // That it is full stands there in figures.
   const loader = loads && loads.problem !== 'turretFull' ? b.otters.find((o) => o.id === loads.otter) : undefined;
-  if (loader) lines.push(loads?.problem ? `<div class="bad">${escape(why(loads.problem))}</div>` : `<div>${RIGHT_BUTTON}${escape(t('otter.loadIt', { name: t(loader.name) }))}</div>`);
+  if (loader && loads?.problem === 'unchanged') lines.push(`<div class="fine">${escape(t('otter.loadsIt', { name: t(loader.name) }))}</div>`);
+  else if (loader) lines.push(loads?.problem ? `<div class="bad">${escape(why(loads.problem))}</div>` : `<div>${RIGHT_BUTTON}${escape(t('otter.loadIt', { name: t(loader.name) }))}</div>`);
   return `<b>${escape(names.join(' · '))}</b>${lines.join('')}`;
 }
 

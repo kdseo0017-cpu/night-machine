@@ -211,11 +211,12 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .gizmo svg { width: 22px; height: 22px; }
 .gizmo b { font-size: 12.5px; }
 .accepts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
-.accepts button { display: flex; align-items: center; text-align: left; padding: 1px 6px; min-height: 28px; white-space: normal; line-height: 1.1; }
+.accepts button { display: flex; align-items: center; text-align: left; padding: 1px 4px; min-height: 28px; font-size: 12.5px; white-space: normal; line-height: 1.1; }
+.accepts .sign20 { width: 16px; height: 16px; margin-right: 2px; }
 .accepts button b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .accepts button.on { background: var(--button); border-color: var(--line); color: var(--ink); }
 .accepts button:not(.on) { color: var(--soft); }
-.accepts .tick { flex: none; width: 15px; height: 15px; margin-right: 6px; border: 1px solid #77848e; border-radius: 3px; font-style: normal; font-size: 12px; line-height: 13px; text-align: center; color: var(--orange); }
+.accepts .tick { flex: none; width: 15px; height: 15px; margin-right: 3px; border: 1px solid #77848e; border-radius: 3px; font-style: normal; font-size: 12px; line-height: 13px; text-align: center; color: var(--orange); }
 .every { display: flex; gap: 4px; }
 .every button { padding: 2px 10px; min-height: 28px; }
 .which button { padding: 2px 4px; }
@@ -448,6 +449,8 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 /* ---- the otters' day */
 .opens { cursor: pointer; border-radius: 5px; padding: 5px; }
 .opens:hover { background: var(--over); }
+/* In a low window the folded list goes in three columns: the card below it needs the height. */
+@media (max-height: 660px) { #stock.folded #goods { grid-template-columns: repeat(3, auto); } }
 .sign20 { width: 18px; height: 18px; flex: none; vertical-align: -4px; margin-right: 4px; }
 .good .sign20 { margin: 0; }
 .toTable { flex: none; margin-left: 8px; padding: 3px 9px; font-size: 12.5px; border-color: var(--orange); }
