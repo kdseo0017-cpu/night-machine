@@ -13,23 +13,23 @@
 import { glowPaint, Mesher, mixPaint, own, Rig, RigSet, slots, TAU, tone } from './kit.js';
 
 /**
- * The steel of the family (the same as on the autocannon): grey cast armour, dark steel for what carries, worn edges. Matt:
+ * The steel of the family: the autocannon's, a shade cooler; `pale` is a light plate of its own for the large forms. Matt:
  * a smooth one catches the night sky in a cold blue rim and looks like glass. The worn edges give a little more light back by night.
  */
-export const STEEL = { skin: ['#8b8b80', 0.95, 0.02], pale: ['#aeaea2', 0.93, 0.03], shade: ['#73746b', 0.95, 0.02], low: ['#5a5b54', 0.95, 0.02], worn: ['#c3c3b9', 0.6, 0.3], rod: ['#c8cbc9', 0.3, 0.5], soot: ['#262421', 0.95, 0.0] };
+export const STEEL = { skin: ['#8d908e', 0.95, 0.02], pale: ['#cdd3d6', 0.9, 0.03], shade: ['#757876', 0.95, 0.02], low: ['#5b5e5c', 0.95, 0.02], worn: ['#c4c7c4', 0.6, 0.3], rod: ['#eef1f1', 0.35, 0.3], soot: ['#262421', 0.95, 0.0] };
 function colours() {
   const C = slots('rockets'), steel = Object.fromEntries(Object.entries(STEEL).map(([k, v]) => [k, own(...v)]));
   return {
-    ...steel, worn: { ...steel.worn, t: 1 }, tube: own('#7b7f78', 0.88, 0.08), tubeLow: own('#666962', 0.9, 0.06), lip: own('#a5a598', 0.8, 0.1), hole: tone(C.dark, 0.1), dark: tone(C.dark, 0.6), rubber: own('#1b1c1c', 0.85, 0),
+    ...steel, worn: { ...steel.worn, t: 1 }, rod: { ...steel.rod, t: 1 }, tube: own('#50534f', 0.88, 0.08), tubeLow: own('#454844', 0.9, 0.06), lip: own('#a9adad', 0.8, 0.1), hole: tone(C.dark, 0.1), dark: tone(C.dark, 0.6), rubber: own('#1b1c1c', 0.85, 0),
     amber: glowPaint('#ffa630', 2.6, 1),
     // The one colour: the paint of the warheads.
-    head: own('#c59c4c', 0.52, 0.05), body: own('#8d9080', 0.52, 0.2), fin: own('#5b5f58', 0.55, 0.25), tail: own('#1c1c1d', 0.7, 0.2), tip: own('#d9d3c0', 0.4, 0.3),
+    head: own('#d2a740', 0.52, 0.05), body: own('#8d9080', 0.52, 0.2), fin: own('#5b5f58', 0.55, 0.25), tail: own('#1c1c1d', 0.7, 0.2), tip: own('#d9d3c0', 0.4, 0.3),
   };
 }
 const eight = (x0, x1, b, k) => [[x1, -b + k], [x1, b - k], [x1 - k, b], [x0 + k, b], [x0, b - k], [x0, -b + k], [x0 + k, -b], [x1 - k, -b]];
 
 /** Tiles: a tube's radius, how far apart they lie, how long the top row is and how much each lower one reaches out, how far each mouth is cut back at its upper lip; where the bundle swings, and how far (radians); how far it slides out to be loaded; the rocket's size as it is seen in flight. */
-export const TUBES = { r: 0.152, bore: 0.126, across: 0.338, rows: 0.3, long: 1.6, step: 0.2, cut: 0.2, pivot: [-0.46, 0.74, 0], raise: 0.68, flown: 0.88, calibre: 0.108, slide: 0.7 };
+export const TUBES = { r: 0.168, bore: 0.14, across: 0.37, rows: 0.32, long: 1.6, step: 0.2, cut: 0.2, pivot: [-0.46, 0.88, 0], raise: 0.68, flown: 0.8, calibre: 0.119, slide: 0.7 };
 const T = TUBES, [PX, PY] = T.pivot, BACK = PX - 0.18;
 const COLS = [-1.5, -0.5, 0.5, 1.5].map((k) => k * T.across), ROWS = [0, 1, 2].map((r) => PY + 0.03 + r * T.rows), REACH = [2, 1, 0].map((k) => T.long + k * T.step);
 /** How far a rocket's tip lies behind the lower lip of its mouth, and its length against that of a short one. */
@@ -38,7 +38,7 @@ const HID = 0.03, FAT = T.calibre / 0.1;
 export const LONG = 0.98;
 const REST = 0.05, STRETCH = (T.long - HID - REST) / (LONG * FAT);
 /** The rams that raise it: where they stand on the turntable, where they hold the bundle (level), and the length of their sleeves. */
-const RAM = { x: -0.42, y: 0.52, z: 0.86, grip: [0.76, 0.68], sleeve: 0.82 };
+const RAM = { x: -0.44, y: 0.6, z: 0.885, grip: [0.8, 0.84], sleeve: 0.8 };
 
 /** A body with sloping sides: `low` and `high` are outlines with as many corners, [x, z] each, both the same way round; its upper edges are worn. */
 function hood(m, low, high, y0, y1, P, top, C) {
@@ -112,23 +112,24 @@ function launcher(cap) {
   deck(m, C);
   m.part('table', 0, 0.3, 0, () => {
     m.prism([[0.94, -0.42], [0.94, 0.42], [0.42, 0.97], [-0.66, 0.97], [-0.96, 0.68], [-0.96, -0.68], [-0.66, -0.97], [0.42, -0.97]], 0.3, 0.42, C.low, { bevel: 0.03, top: C.shade });
-    // The bed under the bundle is dark, but no hole.
-    m.box(0.16, 0.424, 0, 1.4, 0.012, 1.3, tone(C.low, 0.55), { bevel: 0 });
+    // The floor under the bundle, and on it the two rails on which it slides out; the rockets come up on both sides of them.
+    m.box(0.14, 0.424, 0, 1.44, 0.012, 1.4, C.low, { bevel: 0 });
+    for (const s of [-1, 1]) m.box(0.05, 0.455, s * T.across, 1.66, 0.05, 0.07, C.shade, { bevel: 0.012, top: C.skin });
     for (const s of [-1, 1]) {
       // The posts in which it swings, their pins, and the feet of the rams.
-      hood(m, [[PX - 0.24, s * 0.7], [PX + 0.3, s * 0.7], [PX + 0.3, s * 0.8], [PX - 0.24, s * 0.8]], [[PX - 0.12, s * 0.71], [PX + 0.12, s * 0.71], [PX + 0.12, s * 0.78], [PX - 0.12, s * 0.78]], 0.42, PY + 0.12, C.skin, C.skin, C.worn);
+      hood(m, [[PX - 0.24, s * 0.78], [PX + 0.3, s * 0.78], [PX + 0.3, s * 0.87], [PX - 0.24, s * 0.87]], [[PX - 0.12, s * 0.79], [PX + 0.12, s * 0.79], [PX + 0.12, s * 0.86], [PX - 0.12, s * 0.86]], 0.42, PY + 0.12, C.skin, C.skin, C.worn);
       m.box(RAM.x, RAM.y - 0.04, s * RAM.z, 0.24, 0.16, 0.2, C.low, { bevel: 0.03, top: C.skin });
     }
     // The hatch through which the rockets come up, with its frame.
-    m.box(-0.42, 0.428, 0, 0.5, 0.012, 1.26, C.hole, { bevel: 0 });
-    for (const s of [-1, 1]) m.box(-0.42 + s * 0.27, 0.43, 0, 0.05, 0.04, 1.3, C.shade, { bevel: 0.012 });
+    m.box(-0.42, 0.428, 0, 0.42, 0.012, 1.34, tone(C.low, 0.6), { bevel: 0 });
+    for (const s of [-1, 1]) m.box(-0.42 + s * 0.23, 0.43, 0, 0.05, 0.04, 1.4, C.skin, { bevel: 0.012 });
   });
   // The rams: thick sleeves that turn in their feet, and bright rods that slide in them.
   m.part('ram', RAM.x, RAM.y, 0, () => { for (const s of [-1, 1]) {
-    m.cyl(RAM.x + RAM.sleeve / 2, RAM.y, s * RAM.z, 0.098, RAM.sleeve, 14, C.skin, { axis: 'x', bevel: 0.015, capStart: true });
-    for (const x of [0.06, RAM.sleeve - 0.05]) m.cyl(RAM.x + x, RAM.y, s * RAM.z, 0.112, 0.09, 14, C.low, { axis: 'x', bevel: 0.015, capStart: true });
+    m.cyl(RAM.x + RAM.sleeve / 2, RAM.y, s * RAM.z, 0.115, RAM.sleeve, 14, C.shade, { axis: 'x', bevel: 0.015, capStart: true });
+    for (const x of [0.06, RAM.sleeve - 0.05]) m.cyl(RAM.x + x, RAM.y, s * RAM.z, 0.13, 0.1, 14, C.low, { axis: 'x', bevel: 0.015, capStart: true });
   } }, 'table');
-  m.part('rod', RAM.x, RAM.y, 0, () => { for (const s of [-1, 1]) m.cyl(RAM.x + RAM.sleeve / 2 + 0.02, RAM.y, s * RAM.z, 0.06, RAM.sleeve - 0.04, 12, C.rod, { axis: 'x', bevel: 0 }); }, 'ram');
+  m.part('rod', RAM.x, RAM.y, 0, () => { for (const s of [-1, 1]) m.cyl(RAM.x + RAM.sleeve / 2 + 0.02, RAM.y, s * RAM.z, 0.078, RAM.sleeve - 0.04, 12, C.rod, { axis: 'x', bevel: 0 }); }, 'ram');
   m.part('bundle', PX, PY, 0, () => {
     for (const [r, y] of ROWS.entries()) for (const z of COLS) {
       const L = REACH[r], end = BACK + L, paint = r === 2 ? C.tube : C.tubeLow, bare = L - T.cut - 0.08;
@@ -141,19 +142,19 @@ function launcher(cap) {
       mouth(m, end, y, z, [[T.r + 0.012, ring(0) - 0.03], [T.r + 0.012, 0], [T.bore, 0], [T.bore, 0.5, true]], 16, [C.lip, C.worn, C.hole]);
       m.cyl(BACK + 0.45, y, z, T.bore, 0.02, 12, C.hole, { axis: 'x', bevel: 0 });
       // The nozzle's end.
-      m.cyl(BACK - 0.02, y, z, 0.12, 0.05, 12, C.soot, { axis: 'x', r2: 0.1, bevel: 0, capStart: true });
+      m.cyl(BACK - 0.02, y, z, 0.135, 0.05, 12, C.soot, { axis: 'x', r2: 0.11, bevel: 0, capStart: true });
     }
     // The frames: heavy slabs with cut corners, through which the tubes run; behind all is sooty.
     const o = 0.075, edge = (g) => [[TOP + g, -HALF + 0.12], [TOP + g, HALF - 0.12], [TOP - 0.16, HALF + g], [LOW + 0.12, HALF + g], [LOW - g * 0.6, HALF - 0.1], [LOW - g * 0.6, -HALF + 0.1], [LOW + 0.12, -HALF - g], [TOP - 0.16, -HALF - g]];
-    frame(m, BACK + 0.04, BACK + 0.34, edge(o), C.low, C.shade, C.skin);
+    frame(m, BACK + 0.04, BACK + 0.34, edge(o), C.shade, C.skin, C.worn);
     frame(m, BACK + 0.66, BACK + 0.8, edge(0.04), C.low, C.skin, C.worn);
-    frame(m, BACK + 1.04, BACK + 1.33, edge(o + 0.01), C.shade, C.pale, C.worn);
+    frame(m, BACK + 1.0, BACK + 1.36, edge(o + 0.045), C.skin, C.pale, C.worn);
     // The cheeks: one long sloping plate on each side, from frame to frame, lower toward the mouths.
-    const a = BACK + 0.2, b = BACK + 1.37;
+    const a = BACK + 0.2, b = BACK + 1.02;
     for (const s of [-1, 1]) {
-      hood(m, [[a, s * (HALF - 0.12)], [b, s * (HALF - 0.12)], [b - 0.06, s * (HALF + 0.1)], [a + 0.08, s * (HALF + 0.1)]], [[a + 0.04, s * (HALF - 0.1)], [b - 0.1, s * (HALF - 0.1)], [b - 0.2, s * (HALF + 0.05)], [a + 0.14, s * (HALF + 0.05)]], LOW + 0.16, [TOP + 0.1, TOP + 0.05, TOP - 0.03, TOP + 0.03], C.skin, C.pale, C.worn);
+      hood(m, [[a, s * (HALF - 0.12)], [b, s * (HALF - 0.12)], [b, s * (HALF + 0.1)], [a + 0.08, s * (HALF + 0.1)]], [[a + 0.04, s * (HALF - 0.1)], [b, s * (HALF - 0.1)], [b, s * (HALF + 0.05)], [a + 0.14, s * (HALF + 0.05)]], LOW + 0.16, [TOP + 0.1, TOP + 0.09, TOP + 0.01, TOP + 0.03], C.skin, C.pale, C.worn);
       // Lugs for the rams.
-      m.box(RAM.grip[0], RAM.grip[1], s * (RAM.z - 0.03), 0.17, 0.15, 0.24, C.low, { bevel: 0.03, bottom: true, top: C.skin });
+      m.box(RAM.grip[0], RAM.grip[1], s * (RAM.z - 0.03), 0.2, 0.18, 0.24, C.low, { bevel: 0.03, bottom: true, top: C.pale });
     }
     // The one flat box of its sensors, and the amber lamp that says ready.
     m.box(BACK + 0.5, TOP + 0.055, -HALF + 0.24, 0.24, 0.07, 0.2, C.shade, { bevel: 0.018, top: C.skin });
