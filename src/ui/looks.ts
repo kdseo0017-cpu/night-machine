@@ -93,6 +93,7 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   turret: { face: '#a3aeb8', light: '#c9d3dc', dark: '#4b545d' },
   mortar: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   flame: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
+  autocannon: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   mushroom: { face: '#df6a4f', light: '#fbe9d0', dark: '#7d3022' },
   potato: { face: '#c79a58', light: '#5f4120', dark: '#a0763c' },
   luxuryMeal: { face: '#f0b64a', light: '#f4f8fa', dark: '#d8402e' },
@@ -188,6 +189,16 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
       ['#15181c', 'M6 2.7l4.2-.8.2 1.2-4.2.8z'],
       ['#7e8a95', 'M2 10h14v3H2z'],
       ['#59636d', 'M2 14h14v2.5H2z'],
+    ),
+  // Two long barrels out of a broad housing.
+  autocannon: ({ face, light, dark }) =>
+    flat(
+      [dark, 'M0 7h9v10H0z'],
+      [face, 'M1 8h7v5H1z'],
+      [light, 'M1 8h7v1.5H1z'],
+      [dark, 'M9 7.5h9v3H9zM9 11.5h9v3H9z'],
+      [light, 'M9 8h8v1.2H9zM9 12h8v1.2H9z'],
+      ['#59636d', 'M1 14h7v2.5H1z'],
     ),
   // The low wide housing, its short thick nozzle, and the fire that says what it is for.
   flame: ({ face, light, dark }) =>

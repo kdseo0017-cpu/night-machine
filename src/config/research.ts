@@ -20,4 +20,6 @@ export const projects: Record<string, ProjectDef> = {
   hospitalBed: { hours: 12, after: [] },
   shockwave: { hours: 24, after: ['refinery'] },
   generator2: { hours: 48, after: [] },
+  // It fires with 40 kW, and a first generator gives 50 [director 2026-12-26, for testing].
+  autocannon: { hours: 24, after: ['generator2'] },
 };

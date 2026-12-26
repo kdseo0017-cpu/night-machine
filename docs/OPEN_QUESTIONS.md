@@ -1283,7 +1283,7 @@ Decided in `docs/DECISIONS.md`, addenda 46 and 47; the rules as they are built s
 
 Decided in `docs/DECISIONS.md`, addendum 49; the rules as they are built stand in `docs/design/raids-screen.md`, 1.4.10 to 1.4.12.
 
-**Open, for the director:** the price of the autocannon, its research, and when it opens. Its record says `undecided`: no button and no plan until then, only the lab, tests and `debug.build` place it. With no price a repair of it costs time and no goods. Its building time (6 s, as the mortar's) is *[Claude, for testing]* and counts only for repairs and moves today.
+Its price and its research are decided for testing (addendum 50). Mending a wreck of it and clearing one away go by the same shares of its material as with every turret.
 
 ### Claude's readings (built this way, not approved yet)
 
@@ -1294,9 +1294,12 @@ Decided in `docs/DECISIONS.md`, addendum 49; the rules as they are built stand i
 - **LG-R5 Eyes.** What a large gun sees, mortars may fire at, as with what any turret sees.
 - **LG-R6 Shifting.** A gun may be moved by less than its own size onto a block that overlaps the old one.
 - **LG-R7 With the mouse** on any tile of a block the gun in hand goes onto that block. A stroke with the button held down draws no large guns.
-- **LG-R8 The bots** that play sensibly do not build it until it has a price.
+- **LG-R8 The bots.** `cannoneer` plays like `grower`, finds out about the autocannon right after tier 2 and plans it before more modules and rigs. The other bots do not build it.
 - **LG-R9 A gun that is longer than wide** (2 by 3) needs a way to be turned, which is not built.
 - **LG-R10 Reaching over a block.** Whoever stands beside the block of a large gun, standing or fallen, reaches the walls right behind it. Without that the corner of the hull could never be mended or raised behind a gun in the corner, for every place within two tiles of it is wall.
+- **LG-R11 The tray of the workbench** holds 80 steel and 6 components as before, and as much as an autocannon takes while one is planned or being made there.
+- **LG-R12 A store that is too full.** A bench is fed once all that a piece takes is aboard. When the racks have no room for what is still to come, otters who haul bring what is there into the tray already. Before, a full base never got 160 steel together: the first of it lay in the way of the rest, and the smelter stood still. It goes for everything a plan waits for, so for mortars too.
+- **LG-R13 Volume.** An autocannon off its wall has volume 25, as the other turrets: one trip of an otter, one floor tile.
 
 ### Found while building
 

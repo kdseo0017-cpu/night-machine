@@ -38,6 +38,7 @@ describe('the projects', () => {
       ['hospitalBed', 12, []],
       ['shockwave', 24, ['refinery']],
       ['generator2', 48, []],
+      ['autocannon', 24, ['generator2']],
     ]);
     expect(B.objects[DESK]!.device!.draw).toBe(5);
     expect([B.objects[DESK]!.needs, B.objects.workbench!.needs]).toEqual(['', '']);

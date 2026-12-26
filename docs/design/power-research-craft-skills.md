@@ -194,6 +194,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Basic turret *(made here since 2026-12-24, addendum 30)* | 40 steel *(decided 2026-12-24)* | 60 s | – | 25 *([Claude, for testing]; 20 before)* |
 | Mortar *(made here since 2026-12-24, addendum 30)* | 80 steel, 6 components *(decided 2026-12-24)* | 120 s | Mortar | 25 *([Claude, for testing]; 46 before)* |
 | Flame turret *(made here since 2026-12-24, addendum 33)* | 30 steel, 1 component, 20 chemfuel *(director 2026-12-25)* | 90 s | Refinery | 25 |
+| Autocannon *(2026-12-26, addendum 50)* | 160 steel, 12 components *(director 2026-12-26)* | 240 s | Autocannon | 25 *[Claude, for testing]* |
 | Launcher charge | 5 chemfuel | 30 s | Shockwave launcher | 1 |
 
 `[gap]` The launcher itself is not made: from the end of its research on it belongs to every set of combat gear. Charges are hauled to the combat rack; how many wait there is in raids and screen 3.4.10.
@@ -243,6 +244,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Medical bed | 12 | – | medical bed, sick room bonus *(offered from build 3, stage 4: director, 2026-12-25)* |
 | Shockwave launcher | 24 | Refinery | launcher charges |
 | Generator tier 2 | 48 | – | the upgrade of section 9 |
+| Autocannon | 24 | Generator tier 2 | autocannon *(director 2026-12-26, addendum 50)* |
 
 `[gap]` A project is offered only from the build in which what it opens can be used. Otherwise it would be a trap: the old game listed several things that were never made.
 

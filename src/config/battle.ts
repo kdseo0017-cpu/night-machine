@@ -78,9 +78,9 @@ export interface DeviceDef {
   column: Column | '';
   /** A piece past half is finished before the place is given up to somebody else. */
   keepsHalf: boolean;
-  /** What it uses up: `per` pieces of `item` for each piece made; it holds up to `room` pieces. Null = nothing. */
+  /** What it uses up: `per` pieces of `item` for each piece made; it holds up to `room` pieces, or as many as what it makes, or a plan waits for, takes when that is more. Null = nothing. */
   takes: { item: string; per: number; room: number } | null;
-  /** Further kinds that its recipes take, and how many pieces of each it holds. */
+  /** Further kinds that its recipes take, and how many pieces of each it holds, or as many as what it makes, or a plan waits for, takes when that is more. */
   parts: Goods;
   /** Room for what it has made; it stops when the next piece does not fit. */
   outVolume: number;
@@ -103,11 +103,6 @@ export interface StructureDef {
    * named here. Of a wreck comes `work.rubbleRefund`, and never more than this.
    */
   back?: Record<string, number>;
-  /**
-   * What it costs, the research it needs and when it opens are not decided: the player cannot order it, and `cost` and `needs`
-   * stand empty. The lab, tests and the debug commands place it.
-   */
-  undecided?: true;
 }
 
 /** A gun. Turret kinds are keyed by their building id; the otters' gun by `BattleConfig.otter.weapon`. */
@@ -792,6 +787,7 @@ export const battleNumbers: BattleConfig = {
     turret: { volume: 25, fuel: 0, piece: true },
     mortar: { volume: 25, fuel: 0, piece: true },
     flame: { volume: 25, fuel: 0, piece: true },
+    autocannon: { volume: 25, fuel: 0, piece: true },
     luxuryMeal: { volume: 10, fuel: 0, piece: false },
     fineMeal: { volume: 10, fuel: 0, piece: false },
     simpleMeal: { volume: 10, fuel: 0, piece: false },
@@ -816,8 +812,8 @@ export const battleNumbers: BattleConfig = {
     turret: { hp: 0, cost: { turret: 1 }, buildSeconds: 4, needs: '' },
     mortar: { hp: 0, cost: { mortar: 1 }, buildSeconds: 6, needs: 'mortar' },
     flame: { hp: 0, cost: { flame: 1 }, buildSeconds: 4, needs: 'refinery' }, // [director 2026-12-25]
-    // Price, research and when it opens: the director is asked (docs/OPEN_QUESTIONS.md). The time counts for repairs and moves [Claude, for testing].
-    autocannon: { hp: 0, cost: {}, buildSeconds: 6, needs: '', undecided: true },
+    // Its block of walls is built and paid for by itself [director 2026-12-26]; 20 minutes to mount [ops, for testing].
+    autocannon: { hp: 0, cost: { autocannon: 1 }, buildSeconds: 10, needs: 'autocannon' },
   },
   weapons: {
     // Lab BASIC3 [test].
@@ -922,7 +918,7 @@ export const battleNumbers: BattleConfig = {
         column: 'crafting',
         keepsHalf: true,
         draw: 5,
-        makes: ['turret', 'mortar', 'flame', 'charge', 'component'],
+        makes: ['turret', 'mortar', 'flame', 'autocannon', 'charge', 'component'],
         picks: true,
         dishes: false,
         researches: false,
@@ -934,6 +930,7 @@ export const battleNumbers: BattleConfig = {
           mortar: { takes: { steel: 80, component: 6 }, seconds: 120 },
           // Cheap, so that one stands beside every two basic turrets; as a building it needs the refinery's research [director 2026-12-25].
           flame: { takes: { steel: 30, component: 1, chemfuel: 20 }, seconds: 90 }, // the time [for testing]
+          autocannon: { takes: { steel: 160, component: 12 }, seconds: 240 }, // [director 2026-12-26, for testing]; the time, a working day [ops, for testing]
           charge: { takes: { chemfuel: 5 }, seconds: 30, needs: 'shockwave' }, // docs/design/raids-screen.md, 3.4 [for testing]
           component: { takes: { steel: 3 /* [director] */ }, seconds: 30 },
         },

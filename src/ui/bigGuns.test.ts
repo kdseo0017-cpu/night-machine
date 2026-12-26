@@ -5,7 +5,8 @@ import { createGameSim } from '../sim';
 import { configWith, HOUSE } from '../sim/battle/testHelpers';
 import type { GameCommand, GameEvent } from '../sim/types';
 import { Controls, toolFor } from './controls';
-import { setLang, t } from './i18n';
+import { setLang, t, TEXTS } from './i18n';
+import { lockText, researchHtml } from './research';
 import { boxesOn } from './look/pick';
 import { Notes } from './notes';
 import { turretHome, turretSpot, turretTiles } from './parts';
@@ -16,14 +17,10 @@ import { tileHtml } from './tileNote';
 
 const GUN = 'autocannon';
 const { w: WIDE, h: HIGH } = battleConfig.buildings[GUN]!;
-const { undecided: _open, ...ORDERABLE } = battleConfig.battle.structures[GUN]!;
 
 beforeAll(() => {
   setLang('en');
-  const config = configWith(HOUSE);
-  // As if its price were decided: how it is ordered is looked at here.
-  const battle = { ...config.battle, structures: { ...config.battle.structures, [GUN]: ORDERABLE } };
-  SIMS.beginning = createGameSim({ ...config, battle });
+  SIMS.beginning = createGameSim(configWith(HOUSE));
 });
 
 /** The outer wall is the row y = 0 of the deck; the block stands in the two rows below it at its west end, or further east. */
@@ -69,11 +66,17 @@ function setup(block: [number, number][] = [[1, 1]]) {
 }
 
 describe('a gun that takes several tiles', () => {
-  it('is in no drawer and in no hand until its price is decided', () => {
-    const real = { ...setup().board(), cfg: battleConfig.battle, config: battleConfig };
-    expect(battleConfig.battle.structures[GUN]!.undecided).toBe(true);
-    expect(toolFor(real, GUN)).toBeNull();
-    expect(toolFor(real, 'turret')).not.toBeNull();
+  it('is on the build panel and in the window of the research bench, which name what it waits for', () => {
+    const s = setup();
+    const { needs } = battleConfig.battle.structures[GUN]!;
+    const [first] = battleConfig.battle.research[needs]!.after;
+    s.board().b.research.done = [];
+    expect(lockText(s.board(), GUN)).toBe(t('about.needs', { project: t(`project.${needs}`) }));
+    expect(researchHtml(s.board())).toContain(t('about.needs', { project: t(`project.${first}`) }));
+    expect(researchHtml(s.board())).toContain(t(`project.${needs}`));
+    s.board().b.research.done = [first!, needs];
+    expect([lockText(s.board(), GUN), toolFor(s.board(), GUN)]).toEqual(['', { kind: 'build', def: GUN, turned: false }]);
+    for (const lang of ['en', 'ko'] as const) for (const key of [`item.${GUN}`, `project.${needs}`, `item.${GUN}.about`]) expect([lang, key, key in TEXTS[lang]]).toEqual([lang, key, true]);
   });
 
   it('is chosen on any of its tiles, then the wall below that very tile, then the gun again', () => {

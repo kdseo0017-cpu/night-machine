@@ -932,7 +932,7 @@ function clearable(plan: Job, target: ReturnType<typeof demolishTarget>): boolea
 export function toolFor({ cfg }: Board, def: string): Tool | null {
   if (def === 'module') return { kind: 'module' };
   if (cfg.day.crops[def]) return { kind: 'crop', def };
-  return (cfg.structures[def] && !cfg.structures[def].undecided) || cfg.objects[def]?.buildable ? { kind: 'build', def, turned: false } : null;
+  return cfg.structures[def] || cfg.objects[def]?.buildable ? { kind: 'build', def, turned: false } : null;
 }
 
 /** Every tile a straight line runs through after the one it starts on. Each touches the one before with a whole side. */

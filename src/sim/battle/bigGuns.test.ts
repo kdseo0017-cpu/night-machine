@@ -22,9 +22,8 @@ const GUN = 'autocannon';
 const WEAPON = B.weapons[GUN]!;
 const BASIC = B.weapons.turret!;
 const TICKS = battleConfig.tickRate;
-/** With a gun that can be ordered: that it cannot be yet is a matter of its price (`undecided`), not of these rules. */
-const { undecided: _open, ...ORDERABLE } = B.structures[GUN]!;
-const OPEN: Partial<BattleConfig> = { ...BARE, structures: { ...B.structures, [GUN]: ORDERABLE } };
+/** What it is made of and where is told in pieces.test.ts; here it costs nothing, so that only the walls and the gun count. */
+const OPEN: Partial<BattleConfig> = { ...BARE, structures: { ...B.structures, [GUN]: { ...B.structures[GUN]!, cost: {}, needs: '' } } };
 /** Nothing on the deck but the generator, in the corner where no test puts a gun, and what a base cannot do without. */
 const BASE: StartDef = {
   ...HOUSE,
@@ -77,13 +76,6 @@ describe('the autocannon (the one place its numbers are pinned)', () => {
     expect([w, h, WEAPON.overLine, WEAPON.byHand]).toEqual([2, 2, true, true]);
   });
 
-  it('cannot be ordered while its price and its research are not decided', () => {
-    const t = make(BASE, { structures: B.structures });
-    supplies(t);
-    for (const tile of spanOf(t.world.state.map, t.config, GUN, t.at(3, 1))) t.step(place('wall', tile));
-    expect(B.structures[GUN]).toMatchObject({ undecided: true, cost: {}, needs: '' });
-    expect(t.reason(place(GUN, t.at(3, 1)))).toBe('notBuildable');
-  });
 });
 
 describe('what a gun behind the outer wall sees', () => {

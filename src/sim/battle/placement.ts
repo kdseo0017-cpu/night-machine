@@ -580,7 +580,7 @@ export function buildProblem(now: Board, def: string, tile: TileIndex, turned: b
   const structure = own(now.cfg.structures, def);
   const { then: g, gone, same } = replacing(now, building?.layer ?? 'object', def, tile, turned, flipped);
   if (same) return 'unchanged';
-  if ((object && !object.buildable) || structure?.undecided) return 'notBuildable';
+  if (object && !object.buildable) return 'notBuildable';
   // Before its place is looked at (docs/design/work-goods-building.md, 8.3). Research is asked for only here: what stands goes on.
   if (!isOpen(g, def) && !raisesWreck(g, def, tile)) return 'needsResearch';
   if (raisesWreck(g, def, tile)) {

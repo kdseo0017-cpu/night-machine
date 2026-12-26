@@ -167,9 +167,14 @@ export function materials(cfg: BattleConfig, goods: Goods): Goods {
   return out;
 }
 
-/** Pieces of an item that a device holds to make something out of them. */
-export function trayRoom(device: DeviceDef | null | undefined, item: string): number {
-  return device?.takes?.item === item ? device.takes.room : (device?.parts[item] ?? 0);
+/**
+ * Pieces of an item that a device holds to make something out of them: at least as many as a piece takes of those products
+ * that count, which are all of them when nothing is said.
+ */
+export function trayRoom(device: DeviceDef | null | undefined, item: string, counts: (product: string) => boolean = () => true): number {
+  if (!device) return 0;
+  const room = device.takes?.item === item ? device.takes.room : (device.parts[item] ?? 0);
+  return device.makes.reduce((most, x) => Math.max(most, counts(x) ? (device.recipes?.[x]?.takes[item] ?? 0) : 0), room);
 }
 
 /** A stove or a bench that is switched off: what lies in it may be taken out again, but for what a begun dish needs. */
@@ -289,7 +294,7 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     return worth > 0 ? Math.max(0, Math.floor((g.cfg.fuel.capacity - fuelWorth(g.cfg, o.holds) - onTheWay) / worth)) : 0;
   }
   if (def.gearRack) return item === g.cfg.shock.charge && !objectBusy(g, o) ? chargeRoom(g, except) : 0;
-  const most = objectBusy(g, o) ? 0 : trayRoom(def.device, item);
+  const most = objectBusy(g, o) ? 0 : trayRoom(def.device, item, (x) => x === o.makes || g.b.jobs.some((j) => missing(j, x) > 0));
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 

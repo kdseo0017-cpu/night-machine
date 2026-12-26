@@ -8,11 +8,11 @@ import type { TileIndex } from '../map/types';
 import { counting, ticks, type Battle, type Board } from './battle';
 import { hourTicks, takesWork } from './calendar';
 import { objectDef } from './derive';
-import { broughtFuels, choose, crewOf, deviceStatus, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, matchedBy, nextPiece, pieceTicks, placeOffered, readiness, roomFor } from './devices';
+import { broughtFuels, choose, crewOf, deviceStatus, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, matchedBy, nextPiece, pieceTicks, placeOffered, readiness, roomFor, stockFor } from './devices';
 import { buildsOn, clearingTrip, isFetched, littered } from './clearing';
 import { cropCalls } from './crops';
 import { moreWanted, owed, shareOf, underWay } from './food';
-import { amountOf, available, freshAt, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, promised, rackAt, rankOf, room, samePlace, supplied } from './goods';
+import { amountOf, available, freshAt, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, objectBusy, promised, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { cropLeaves, isAftermath, jobOpen, jobTakes, leaveWork, onHull, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
 import { isOpen } from './research';
@@ -333,6 +333,36 @@ function tidy(g: Battle, reach: Reach, later: (from: Place, item: string) => boo
   return best;
 }
 
+/**
+ * A bench is fed once all that a piece takes is aboard. When the racks have no room for what is still to come, what is there
+ * for a plan's piece goes into the tray already, or it would lie in the way of the rest for ever [Claude, for testing]. Bare
+ * floor does not count: nobody carries anything there, and a smelter stops once the tiles beside it are full.
+ */
+function collecting(g: Board, reach: Reach): Trip | null {
+  if (g.b.jobs.length === 0) return null;
+  const shelves = (item: string): number => g.b.objects.reduce((n, o) => n + (o.accepts.includes(item) ? room(g, { at: 'tile', id: o.tile }, item) : 0), 0);
+  for (const makes of turnsOf(g).products) {
+    if (!isOpen(g, makes)) continue;
+    for (const o of g.b.objects) {
+      const { device } = objectDef(g.cfg, o);
+      if (!o.on || !device?.picks || device.dishes || !device.recipes?.[makes] || offLimits(g, o.tile) || objectBusy(g, o)) continue;
+      const place: Place = { at: 'object', id: o.id };
+      for (const input of inputsOf(device, makes)) {
+        // What benches make themselves they would only put out again.
+        if (device.makes.includes(input.item)) continue;
+        const short = input.per - stockFor(g, o, input.item);
+        if (short <= 0 || shelves(input.item) >= short) continue;
+        const due = Math.min(input.per, leftFor(g, o, input, makes)) - inside(g, o, input.item);
+        const trip = due > 0 ? fetch(g, reach, place, input.item, due, false, false, (from) => !samePlace(from, place) && !inTray(g, from, input.item)) : null;
+        if (trip) return trip;
+      }
+      // One bench is enough: a second would only take it from the first.
+      break;
+    }
+  }
+  return null;
+}
+
 /** What a job is still waiting for, from the nearest place that has it. */
 function supply(g: Board, reach: Reach, j: Job, turns: Turns): Trip | null {
   let best: Trip | null = null;
@@ -559,7 +589,7 @@ function hauling(look: Look): Take | null {
   const fuel = g.b.fuel.ordered || (g.b.fuel.filling && !stoker) ? findFuelTrip(g, o) : null;
   // One whose building comes first anyway has found nothing there.
   const builds = !fuel && look.mark !== 'first' && o.marks.construction !== 'never' && MARKS.indexOf(o.marks.construction) > MARKS.indexOf(o.marks.hauling) && construction(look) !== null;
-  const trip = fuel ?? tidy(g, reach, (from, item) => builds && from.at === 'tile' && !g.cfg.items[item]?.fuel && keepsFor(g.cfg, item) === null) ?? clearing(look);
+  const trip = fuel ?? tidy(g, reach, (from, item) => builds && from.at === 'tile' && !g.cfg.items[item]?.fuel && keepsFor(g.cfg, item) === null) ?? collecting(g, reach) ?? clearing(look);
   return trip && ((): void => {
     const first = trip.haul.picks[0]?.from;
     if (first?.at === 'tile' && rackAt(g, first.id) && trip.haul.to.at === 'tile') {
