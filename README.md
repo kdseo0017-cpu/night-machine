@@ -14,3 +14,4 @@ Files for the branch `claude/weapons-thermite`; no code here.
   `third-near.mp4`, `third-near-quarter-speed.mp4`, `third-game-distance-light.mp4` (838 x 870, light quality), `third-20-moments.jpg`: the burst tears open instead of opening like a firework.
   `fourth-near.mp4`, `fourth-near-quarter-speed.mp4`, `fourth-game-distance-light.mp4`, `fourth-game-distance-light-day.mp4`, `fourth-20-moments.jpg`: the fall is short and visible, the lumps are hard metal and strike in turn.
   `fifth-*.mp4`: thinner grey smoke by day, earth thrown up by the great blows, four guns by night and day, the calm option.
+  `sixth-rough-*.mp4`, `sixth-cover-1.5s.png`: the whole range burns; the map beside it shows iron (pale), glowing ground (orange) and bare ground (grey) inside the oval, 1.5 s after the burst.
