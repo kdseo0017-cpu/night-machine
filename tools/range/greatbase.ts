@@ -191,8 +191,8 @@ const walls = {
 } satisfies Guest;
 
 /**
- * Pulse, railgun and heat bend the picture behind them, floors and walls as well. A base does not bend: every shader that looks at
- * the picture beneath it from aside gets a map of the deck, and does not do so there. The weapons' files stay as they are.
+ * A base does not bend. The waves of the weapons see to that themselves (`firm` in src/ui/look/gl/firm.ts); smoke, dust and the
+ * shimmer of heat still show the picture beneath them from aside, floors and walls as well. For this page they get a map of the deck too.
  */
 const still = { uDeckMap: { value: null as THREE.DataTexture | null }, uDeckAt: { value: new THREE.Vector4() }, uDeckTop: { value: 0 } };
 const STILL = /* glsl */ `
@@ -220,6 +220,7 @@ function stiffen(): void {
       if (!last.test(m.fragmentShader)) throw new Error('greatbase: the beam bleaches in another way');
       m.fragmentShader = m.fragmentShader.replace(last, `float own = smoothstep(0.0, 0.12, k + abs(push) + dust + ash), dim = $1 * smoothstep(43.0, 30.0, r), all = 1.0 - (1.0 - own) * (1.0 - dim);
         gl_FragColor = vec4(bare * own * (1.0 - dim) / max(all, 1e-3), all);`);
+      m.needsUpdate = true;
     }
     if (/texture2D\(tUnder, /.test(m.fragmentShader)) m.fragmentShader = STILL + m.fragmentShader.replace(/texture2D\(tUnder, /g, 'unbent(tUnder, ');
     else if (m.fragmentShader.includes('return vUv + k * ')) m.fragmentShader = STILL + m.fragmentShader.replace('return vUv + k * ', 'return vUv + k * (1.0 - deckAt(vUv)) * ');

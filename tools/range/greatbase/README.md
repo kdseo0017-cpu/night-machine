@@ -80,7 +80,7 @@ growing room, the stern without light, the ship under way (`--skies=day --warm=7
 - The beam lays an earlier copy of the picture over a square of 88 tiles, which takes away what other weapons light there. Here it
   only darkens where it does nothing else (`bleach` in `greatbase.ts`).
 - Every monster stands a little aside from its tile (`walls`), or a crowd at a wall looks like a grid.
-- What bends the picture (pulse, railgun, heat) leaves the deck as it is (`stiffen`).
+- What still bends the picture over the deck (smoke, dust, heat) leaves it as it is (`stiffen`); the weapons' waves do so by themselves.
 - The weapons fire at set moments so that one still shows several at once.
 - The railguns aim at a wreck put there for them; the beam's strike place is fixed.
 - The crowd is placed round the base and then walks and fights for a few seconds.
