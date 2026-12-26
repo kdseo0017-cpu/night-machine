@@ -5,7 +5,7 @@ import { lit, shared, style } from './gl/lit';
 import { Still } from './gl/still';
 import { Uploads } from './gl/uploads';
 import { LightRig } from './lights';
-import { FIGHT_SHADE, shadeAt } from './tiers';
+import { FIGHT_SHADE, shadeAt, tierAt } from './tiers';
 
 describe('what the light picture leaves out', () => {
   /** A flat sheet of `n` x `n` tiles, two triangles each. */
@@ -49,6 +49,33 @@ describe('what the light picture leaves out', () => {
     const rig = new LightRig(new THREE.Scene(), 'light', { initRenderTarget: (target) => void ready.push(target as THREE.WebGLRenderTarget) });
     expect(ready.map((target) => target.depthTexture)).toEqual([shared.uSunMap.value]);
     expect(shared.uSunMap.value).toBeInstanceOf(THREE.DepthTexture);
+    rig.dispose();
+  });
+
+  it('draws the shadow of the sun with every picture while the machine drives, and its raster rests with the ground', () => {
+    const scene = new THREE.Scene();
+    const rig = new LightRig(scene, 'light');
+    const sun = scene.children.find((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight) as THREE.DirectionalLight;
+    /** One picture: is the shadow drawn anew, and where on the ground is the middle of its raster? */
+    const picture = (view: { x: number; y: number }, driven: { x: number; y: number }, rest: { x: number; y: number }) => {
+      sun.shadow.needsUpdate = false;
+      rig.begin();
+      rig.apply(tierAt(1, 0), view, { x: 20, y: 10 }, [], 1, 1, 0, driven, rest);
+      return { anew: sun.shadow.needsUpdate, x: sun.target.position.x + driven.x, y: sun.target.position.z + driven.y };
+    };
+    const stands = Array.from({ length: 6 }, () => picture({ x: 50, y: 40 }, { x: 0, y: 0 }, { x: 0, y: 0 }).anew);
+    expect(stands).toEqual([true, false, true, false, true, false]);
+    // By day: the view goes with the ground, in uneven steps.
+    let far = 0;
+    const from = picture({ x: 50, y: 40 }, { x: 0, y: 0 }, { x: 0, y: 0 });
+    for (let i = 0; i < 40; i++) {
+      const went = 0.013 + 0.017 * (i % 3);
+      far += went;
+      const { anew, x, y } = picture({ x: 50 - far, y: 40 - far / 2 }, { x: far, y: far / 2 }, { x: -went, y: -went / 2 });
+      expect(anew).toBe(true);
+      expect(x).toBeCloseTo(from.x, 9);
+      expect(y).toBeCloseTo(from.y, 9);
+    }
     rig.dispose();
   });
 

@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { outOfSight } from './camera';
 import { Controls } from './controls';
+import { onScreen } from './fieldSign';
+import { Flow } from './look/flow';
 import { Session } from './session';
 import { Show } from './show';
 
@@ -136,5 +138,92 @@ describe('the view while the machine drives', () => {
     c.slide(-5, 0);
     c.paint(s, deck.x + 2.5, deck.y + 6.5);
     expect(sent).toEqual([]);
+  });
+
+  it('a sign on the ground rests with it, and does not jump from tile to tile', () => {
+    const { s, show, frame, until, travel } = setup(9, 4);
+    until(() => travel().phase === 'moving');
+    const from = onScreen(show.camera, show.ground)(140, 60);
+    until(() => travel().phase === 'anchored', () => {
+      const now = onScreen(show.camera, show.ground)(140, 60);
+      expect(now.x).toBeCloseTo(from.x, 4);
+      expect(now.y).toBeCloseTo(from.y, 4);
+    });
+    frame();
+    expect(s.ground.gone).toBeGreaterThan(9);
+  });
+});
+
+describe('what the last pictures of a fast game are laid by', () => {
+  /** Drives at 12 times the speed, in uneven pictures. `each` is told how far the ground went, and what the blend says. */
+  const drive = (setUp: ReturnType<typeof setup>, flow: Flow, pictures: number, each: (went: { x: number; y: number }, rests: { x: number; y: number }) => void, before = () => {}): void => {
+    const { s, show, frame } = setUp;
+    for (let i = 0; i < pictures; i++) {
+      s.speed = 12;
+      before();
+      const was = show.ground;
+      frame([0.033, 0.05, 0.04, 0.067][i % 4]);
+      const rests = flow.rests(show);
+      each({ x: was.x - show.ground.x, y: was.y - show.ground.y }, rests);
+    }
+  };
+  const begin = () => {
+    const it = setup(300, 40);
+    it.until(() => it.travel().phase === 'moving');
+    const flow = new Flow();
+    flow.rests(it.show);
+    return { it, flow };
+  };
+
+  it('is the ground by day, by all that it went; the player who drags the view changes nothing', () => {
+    const { it, flow } = begin();
+    let far = 0;
+    drive(it, flow, 40, (went, rests) => {
+      far += Math.hypot(went.x, went.y);
+      expect(rests.x).toBeCloseTo(went.x, 9);
+      expect(rests.y).toBeCloseTo(went.y, 9);
+    }, () => it.camera.pan(-30, 10));
+    expect(far).toBeGreaterThan(20);
+  });
+
+  it('is the machine once the view goes along with it, in the dark, and at the edge of the map', () => {
+    const still = (_: unknown, rests: { x: number; y: number }): void => expect(rests).toEqual({ x: 0, y: 0 });
+    const along = begin();
+    along.it.show.back(along.it.s);
+    drive(along.it, along.flow, 20, still);
+    const edge = begin();
+    edge.it.camera.x = 0;
+    edge.it.camera.keepOn(edge.it.s.world.state.map.width, edge.it.s.world.state.map.height);
+    // Only across is the view held there; the little that it still goes down with the ground is not what counts.
+    drive(edge.it, edge.flow, 20, still);
+    const dark = begin();
+    dark.it.s.world.state.battle!.startTick += dark.it.s.sky.toDark;
+    dark.it.frame();
+    dark.flow.rests(dark.it.show);
+    expect(dark.it.s.world.state.battle!.era.dark).toBe(true);
+    drive(dark.it, dark.flow, 20, still);
+  });
+
+  it('is the one that moves less while the view goes over from the ground to the machine, and it changes once', () => {
+    const flow = new Flow();
+    let x = 0;
+    flow.rests({ ground: { x, y: 0, gone: 0 }, passed: { x: 0, y: 0, gone: 0 }, slid: { x: 0, y: 0 } });
+    const of = Array.from({ length: 21 }, (_, i) => {
+      const went = 0.3 + 0.2 * (i % 3);
+      x += went;
+      // `share` of the ground's way is still carried on.
+      const share = 1 - i / 20;
+      const rests = flow.rests({ ground: { x, y: 0, gone: x }, passed: { x: went, y: 0, gone: went }, slid: { x: -went * share, y: 0 } });
+      if (rests.x !== 0) expect(rests.x).toBeCloseTo(-went, 9);
+      return rests.x !== 0;
+    });
+    expect(of).toEqual(of.map((_, i) => i < 10));
+  });
+
+  it('is nothing that lies before a loaded game', () => {
+    const { it, flow } = begin();
+    drive(it, flow, 5, () => {});
+    flow.forget();
+    expect(flow.rests({ ...it.show, ground: { x: 500, y: 500, gone: 900 } })).toEqual({ x: 0, y: 0 });
   });
 });

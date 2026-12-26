@@ -277,7 +277,7 @@ export class Show {
   ground: Driven = STILL;
   /** What it has driven since the last frame: the ground went by the other way. */
   passed: Driven = STILL;
-  /** How far the view went along with the ground since the last frame, in tiles of the map. */
+  /** How far the view was carried since the last frame, in tiles of the map: all that moves it but the player's hand. The picture is blended by it (look/flow.ts). */
   slid: Spot = { x: 0, y: 0 };
   /** C was pressed on the way: the view goes along with the machine until the player drags it or the machine has arrived. */
   along = false;
