@@ -22,6 +22,8 @@ Compared with the last one, `3306320`. Its saves do not open (save version 42 in
 - **An otter can be sent to dig:** with an otter chosen, a right click on a marked rock, vein or piece of ground. It goes there before all other marks. On bare ground it digs on until it gets another order, is starving or worn out, or a raid, the dark or the departure ends it.
 - **The otters' shockwave launcher is out of the game,** with its charges and its research.
 - **No raid starts in the last 6 hours before the dark.**
+- **The generator's card is new:** first whether it runs, then what the home and the turrets take, what is not used, and how many days and hours the fuel lasts, by what is in it and by all that is aboard. It says so when the turrets are silent because the anchor moves.
+- **The window before the dark** says how much fuel there is room for, and how many more tanks are needed. **The refinery** says that a generator of tier 1 does not burn refined fuel.
 - **A stopped generator no longer glows:** its fire, its light on the floor and the current in the lines to the turrets die down in about a second, and come back when it runs.
 - **The ground no longer trembles** when the base drives by day at a fast speed: the ground, the shadows of the rocks and the signs on it go by evenly.
 - **Fighting on the move.** Turrets fire while the machine drives, with the lever up or down, and departing is free in a raid. While the anchor folds or is lowered, 5 s each, all turrets are silent and reload; the otters go on shooting.

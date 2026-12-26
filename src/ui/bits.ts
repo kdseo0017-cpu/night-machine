@@ -87,6 +87,9 @@ const ROOM = 1.6;
 /** The bar of the turrets where it stands alone: beside a turret in hand, and by the clock in a raid. */
 export const loneBar = (fight: Shares, width: number): string => powerBar('fight', fight, Math.max(ROOM * fight.output, fight.asked), width);
 
+/** A number of power, the same wherever one stands. */
+export const kw = (n: number): string => t('power.kw', { n });
+
 /** A bar with its number. `unit` = the number stands alone with this sign, for a share of a whole. */
 export function meter(name: string, is: number, most: number, color: string, unit = ''): string {
   return `<div class="meter"><span>${escape(name)}</span><em>${unit === '' ? `${is} / ${most}` : `${is}${unit}`}</em><div><u style="width:${Math.min(100, Math.round((100 * is) / Math.max(1, most)))}%;background:${color}"></u></div></div>`;
