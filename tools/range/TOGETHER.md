@@ -5,7 +5,7 @@ For looking only. No rule of the game is in it and none was changed; nothing her
 2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26, picture 7): rockets round 12 with the final body 5-3 (c2a2bfb, two by
 three tiles), autocannon 6 (7e91b9f), thermite with body 4-1 (a9b5170, confirmed by the director) on round 6 of the common ground
 (05a65a3), beam 7 (5bf1c01 and its mend bb5b638, sheets `baked/light-07/` of its files branch, put into `baked/light/`), railgun 3 (44116aa), pulse 7-1 (eee97ad, it acts on
-monsters and the air only; not yet confirmed by the director). With the checks (2b06c96) and the wind
+monsters and the air only; not yet confirmed by the director). With the checks (61a9292) and the wind
 (9627c67).
 
 Of the autocannon only its own commits were taken: its branch also holds file 14 of the game, which is not in the trunk yet, and the
@@ -194,7 +194,7 @@ node tools/range/clip.mjs --scenes=c,d --against=<page> # clips side by side (ff
   only what is drawn, so draw the last 1.2 seconds before a still (every second or third step is enough).
 - **Flashes** (`src/ui/look/gl/guard.ts`, numbers in `src/ui/look/limits.ts`): the guard looks at the finished picture, whatever fires. A first
   flash and a blow pass whole; what flashes again in the same area within a second follows only slowly. A weapon need not do
-  anything for it. Light that comes and stays is no flash and may grow quickly, and whoever calls `stage.hold` may strike once whatever was there
+  anything for it. Whoever calls `stage.hold` (0.2 s before the strike) may strike once whatever was there
   before. It cannot help against edges that jump because the camera shakes.
 - **Shaking** (`jolt.ts`): the strongest whole, a quarter of the rest, never beyond `JOLT.most`. A weapon says `quake(k)` for itself only.
 - **Particles**: the common pools (`gl/crowding.ts`).
