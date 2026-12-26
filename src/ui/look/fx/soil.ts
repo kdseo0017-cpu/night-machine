@@ -38,8 +38,6 @@ export interface Blow {
   covers?: number;
   /** 0-1: how much of what was molten there flies to the rim; the rest is gone. */
   throws?: number;
-  /** It only pushes the ground down: nothing older is covered, nothing is torn open; what is molten there sinks, and what lands later runs in. */
-  presses?: boolean;
   /** 0-1 of `wide`: nothing that lay within it is left; beyond it older marks stay, half molten. */
   core?: number;
   seed: number;
@@ -162,7 +160,7 @@ export class Soil {
   /** Something struck the ground there, just now. */
   struck(blow: Blow): void {
     this.recent.push({ ...blow, age: 0 });
-    if (!blow.presses) this.put(this.blows, blow.x, blow.y, blow.to?.x ?? blow.x, blow.to?.y ?? blow.y, blow.wide, blow.covers ?? 1, blow.core ? 0.2 * blow.deep : Math.max(blow.deep, 0.6 * (blow.covers ?? 1)), blow.core ?? 0);
+    this.put(this.blows, blow.x, blow.y, blow.to?.x ?? blow.x, blow.to?.y ?? blow.y, blow.wide, blow.covers ?? 1, blow.core ? 0.2 * blow.deep : Math.max(blow.deep, 0.6 * (blow.covers ?? 1)), blow.core ?? 0);
     for (const hears of this.heard) hears(blow);
   }
   /** Something burns on it, so wide: what lies under it is old when it comes out again. `much` adds up to 1. */

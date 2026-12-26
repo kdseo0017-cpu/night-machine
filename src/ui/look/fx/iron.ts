@@ -644,11 +644,6 @@ export class Melts {
     const to = b.to ?? b;
     const reach = b.wide * 2.4;
     if (Math.max(b.x, to.x) + reach < f.box.x || Math.min(b.x, to.x) - reach > f.box.x + f.box.z || Math.max(b.y, to.y) + reach < f.box.y || Math.min(b.y, to.y) - reach > f.box.y + f.box.z) return;
-    if (b.presses) {
-      this.dent(f, b);
-      if (f.dents.length > 0) this.splat('feed', f.bed, f.box, f.dents);
-      return;
-    }
     const set = { uFrom4: new THREE.Vector4(b.x, b.y, to.x, to.y), uHow: new THREE.Vector4(b.wide * (b.throws ? HOLE : b.core ? 1 : BURNS), Math.max(b.deep, 0.5 * (b.covers ?? 1)), b.throws ?? 0, b.seed), uCore: b.core ?? 0 };
     if (b.deep >= 0.3) {
       // It smoulders on in some places of the rim: heat is fed to them, and shows only where iron lies.

@@ -410,7 +410,7 @@ export class Thermite implements Guest {
   }
   /** Something strikes into the field: pieces of its crust fly. */
   private torn(b: Struck): void {
-    if (b.presses || b.deep < 0.3 || !b.throws || b.to) return;
+    if (b.deep < 0.3 || !b.throws || b.to) return;
     const l = this.nearest(b.x, b.y, b.wide + 0.9);
     if (l) this.crusts.fling(b.x, b.y, b.wide, b.throws * (1 - smoothstep(4, 9, l.age - l.falls)), b.seed, b.deep > 0.7 ? 2 : 1);
   }
