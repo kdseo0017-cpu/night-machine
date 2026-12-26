@@ -9,7 +9,7 @@ import { hash2, rng } from './noise';
 const TAU = 2 * Math.PI;
 const FRAGMENTS = 1024;
 const MARKS = 96;
-const CASINGS = 96;
+const CASINGS = 384;
 const SHELLS = 16;
 
 /** How a burst of fragments flies: speeds outward and upward (tiles/s), sizes, seconds, share of hot ones, colour, tones. */

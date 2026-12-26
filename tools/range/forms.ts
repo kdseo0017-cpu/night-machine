@@ -23,7 +23,7 @@ interface Settings {
   sky: Sky;
   quality: Quality;
   slow: number;
-  /** A basic turret and a mortar of the game beside it, to compare. */
+  /** A mortar of the game beside it, to compare. */
   beside: boolean;
 }
 
@@ -36,8 +36,14 @@ const form = (): Pack['weapons'][number]['forms'][number] => {
   return forms.find((f) => f.id === set.form) ?? forms[0]!;
 };
 
-/** Regular turrets of two by two tiles in a row on the north wall, by how many there are; of eight, two stand on either side. */
-const ROW = { 1: [3], 2: [2, 5], 4: [0, 2, 5, 7], 8: [0, 2, 5, 7] } as const;
+/**
+ * Regular turrets of two by two tiles in a second row, right behind the outer wall with its small turrets (director,
+ * 2026-12-26). There is place for three side by side; of four, one stands behind the west wall. Eight do not fit so: they
+ * stand on the outer wall itself, two on either side, only to see what so many cost.
+ */
+const ROW = { 1: [3], 2: [2, 5], 4: [1, 3, 6], 8: [0, 2, 5, 7] } as const;
+/** The small turrets on the outer wall in front of them: basic ones that only shine, and a flame turret that rests. */
+const FRONT = { basic: [[1, 0], [3, 0], [6, 0]], flame: [[5, 0]] } as const;
 
 let calm = false;
 let loud = false;
@@ -59,7 +65,8 @@ function spots(): Place[] {
   const [wide, deep] = form().tiles;
   const beside = (from: number): number => from + wide / 2;
   const n = (from: number): Place => ({ x: beside(from), y: deep / 2, angle: -Math.PI / 2 });
-  if (chosen().weapon.row) return [...ROW[set.count].map(n), ...(set.count === 8 ? [2, 5].flatMap((y): Place[] => [{ x: 9 - deep / 2, y: beside(y), angle: 0 }, { x: deep / 2, y: beside(y), angle: Math.PI }]) : [])];
+  if (chosen().weapon.row && set.count < 8) return [...ROW[set.count].map((x) => ({ ...n(x), y: deep / 2 + 1 })), ...(set.count === 4 ? [{ x: deep / 2 + 1, y: beside(4), angle: Math.PI }] : [])];
+  if (chosen().weapon.row) return [...ROW[8].map(n), ...[2, 5].flatMap((y): Place[] => [{ x: 9 - deep / 2, y: beside(y), angle: 0 }, { x: deep / 2, y: beside(y), angle: Math.PI }])];
   if (set.count === 1) return [n(wide > 1 ? 3 : 4)];
   return [n(wide > 1 ? 1 : 2), n(6), { x: 9 - deep / 2, y: beside(4), angle: 0 }, { x: deep / 2, y: beside(4), angle: Math.PI }];
 }
@@ -74,9 +81,10 @@ function open(): Arena {
   // Two by two tiles stand wholly on wall (director, 2026-12-25).
   const blocks = Array.from({ length: 81 }, (_, i): [number, number] => [i % 9, Math.floor(i / 9)]).filter(([x, y]) => wide * deep > 1 && taken(x, y));
   const row = chosen().weapon.row === true;
+  const behind = row && set.count < 8;
   const plan: Plan = {
     blocks,
-    turrets: set.beside ? [[2, 0]] : [], lamps: row ? [] : [[0, 0], [8, 0]], mortars: set.beside ? [[5, 0]] : [], flames: [], shells: row ? 6 : 0, steps: [], waves: 0,
+    turrets: [], lamps: behind ? FRONT.basic : row ? [] : [[0, 0], [8, 0]], mortars: set.beside ? [[7, 0]] : [], flames: [], idle: behind ? FRONT.flame : [], racks: behind ? [[4, 7], [5, 7]] : [], shells: row ? 6 : 0, steps: [], waves: 0,
     crowd: set.crowd, from: set.count === 8 ? ['n', 'e', 'n', 'w'] : row || set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
     first: row || set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: row || set.count === 1 ? 8 : 4,
     without: (o) => [0, 1].some((dx) => [0, 1].some((dy) => taken(o.x + dx, o.y + dy))),
