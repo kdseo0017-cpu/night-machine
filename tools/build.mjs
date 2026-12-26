@@ -104,14 +104,14 @@ async function buildTogether() {
   await buildPage({ entry: join(range, 'together.ts'), page: join(range, 'together.html'), out: 'together.html', minify: false, baked });
 }
 
-/** Bodies the thermite gun has had: the mortar, and the first launcher. */
-const BODIES = { './old-thermite': '414b982', './thermite-1': '1e45087' };
+/** The launcher the thermite gun was before it threw the bare iron. */
+const BODIES = { './thermite-1': '1e45087' };
 
 /** The bodies of the great guns side by side: tools/range/bodies.mjs. */
 async function buildBodies() {
   const range = join(root, 'tools', 'range'), kit = join(root, 'src', 'ui', 'look', 'models', 'kit');
   const plugins = [{ name: 'bodies', setup(b) {
-    b.onResolve({ filter: /^\.\/(old-thermite|thermite-1)$/ }, ({ path }) => ({ path, namespace: 'bodies' }));
+    b.onResolve({ filter: /^\.\/thermite-1$/ }, ({ path }) => ({ path, namespace: 'bodies' }));
     b.onLoad({ filter: /.*/, namespace: 'bodies' }, ({ path }) => ({ contents: execFileSync('git', ['show', `${BODIES[path]}:src/ui/look/models/kit/thermite.js`], { cwd: root, encoding: 'utf8' }), loader: 'js', resolveDir: kit }));
   } }];
   await buildPage({ entry: join(range, 'bodies.ts'), page: join(root, 'tools', 'heart2', 'stage.html'), out: 'bodies.html', plugins });

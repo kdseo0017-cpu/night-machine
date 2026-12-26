@@ -1,13 +1,18 @@
 import type { Rig, RigSet } from '../index.js';
 import type { Stand } from './rockets.js';
 
-export const TUBE: { at: readonly [number, number, number]; lean: number; mouth: number };
 type Spot = readonly [number, number, number];
-/** Ahead, up and aside of the gun's middle, before it aims; `drive` = the last share of the loading, in which the ram pushes. */
-export const LAUNCH: { slit: Spot; vent: Spot; rail: readonly [Spot, Spot]; drive: number };
-export function build(options?: { cap?: number }): RigSet;
-/** `load` 0..1; `since` = seconds since the canister left the rail, or -1. */
-export function pose(o: RigSet, s: Stand & { load: number; since: number; aim: number }): Rig;
-type Tumbling = Stand & { roll: number; pitch?: number; scale: number };
-export function poseFlying(o: RigSet, s: Tumbling): Rig;
-export function poseShard(o: RigSet, s: Tumbling): Rig;
+/** Ahead, up and aside of the gun's middle, before it aims. `crusts` = the most slag its lip keeps. */
+export const PLAN: { mouth: Spot; lid: Spot; lip: Spot; vent: Spot; crusts: number };
+/** Shares of the loading: the level sinks, the charge is lit, the shutter opens; and seconds after the throw: it falls shut. */
+export const SHOT: { sinks: readonly [number, number]; lit: number; opens: number; shuts: readonly [number, number] };
+/** 0..1, how far the charge has burnt up at this share of the loading. */
+export function burning(load: number): number;
+/** The colour of iron so hot, 0..1, as light. */
+export function iron(heat: number): [number, number, number];
+/** `windows` = whether the tanks show the fuel in them. */
+export function build(options?: { cap?: number; windows?: boolean }): RigSet;
+/** `load` 0..1; `since` = seconds since it threw, or -1; `cools` = seconds since it last threw; `fuel` 0..1; `slag` = crusts on its lip; `now` = seconds, for the boiling. */
+export function pose(o: RigSet, s: Stand & { load: number; since: number; aim: number; now?: number; cools?: number; fuel?: number; slag?: number }): Rig;
+/** `long` = how far it is drawn out along its way. */
+export function poseLump(o: RigSet, s: Stand & { roll: number; pitch?: number; scale: number; heat: number; long: number; spin: number }): Rig;
