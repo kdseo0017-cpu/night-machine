@@ -120,6 +120,21 @@ function driving(): Run {
   return r;
 }
 
+/** Driving with a third module below the core: a base like an L, with a corner that lies outside. */
+function corner(): Run {
+  const r = settled();
+  r.knows('generator2');
+  r.goods(['component', 60], ['steel', 900], ['stone', 900], ['shale', 150]);
+  r.send({ type: 'generator.upgrade' });
+  r.until('the generator is upgraded', () => r.b.tier === 2);
+  r.send({ type: 'module.place', tile: r.tile(0, 9) });
+  r.until('the module is joined', () => r.b.joined.length === 2);
+  r.untilHour(11);
+  r.send({ type: 'travel.steer', dx: 1, dy: 0 });
+  r.until('the machine moves', () => r.b.travel.phase === 'moving');
+  return r;
+}
+
 /** Two hours before the dark, with fuel enough: the moment that says to leave. */
 function dusk(): Run {
   const r = new Run('lastDay');
@@ -214,7 +229,7 @@ function four(): Run {
 }
 
 /** Every save by name. */
-const SCENES: Record<string, () => Run> = { calls, four, settled, benches, tier2, driving, dusk, dark, light, raid, morning };
+const SCENES: Record<string, () => Run> = { calls, four, settled, benches, tier2, driving, corner, dusk, dark, light, raid, morning };
 
 const out = process.argv[2] ?? 'dist/scenes';
 const names = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : Object.keys(SCENES);
