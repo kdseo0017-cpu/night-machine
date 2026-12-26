@@ -753,7 +753,7 @@ export class Hud {
     const { have: aboard, need: needed } = against(have * perHour, need * perHour);
     const pieces = Math.max(0, needed - aboard);
     // Room runs out before the pumping does.
-    const { room, tanks } = fuelRoom(board, needed, aboard);
+    const { room, tanks, planned } = fuelRoom(board, needed, aboard);
     const gap = foodGap(board, session.sky);
     const { days } = gathering(board, needFor, pieces);
     const late = pieces > 0 && (session.sky.dark || days === null || days * time.hoursPerDay * session.hourTicks > session.sky.toDark);
@@ -764,7 +764,7 @@ export class Hud {
     });
     const rows: [string, string, boolean | null][] = [
       [t('eraBox.fuel'), t('eraBox.fuelLine', { need: needed, have: aboard, room }), pieces > 0],
-      ...(tanks > 0 ? [[t('eraBox.room'), t('eraBox.tanks', { n: tanks }), true] as [string, string, boolean]] : []),
+      ...(tanks > 0 ? [[t('eraBox.room'), t(planned > 0 ? 'eraBox.tanksPlanned' : 'eraBox.tanks', { n: tanks, planned }), planned < tanks ? true : null] as [string, string, boolean | null]] : []),
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
       [t('eraBox.when'), gatherText(board, needFor, pieces, session.sky.dark), late],
       [t('eraBox.food'), t('eraBox.days', { have: foodDays(board, true).toFixed(1), need: gap.days.toFixed(1) }), gap.missing > 0],
