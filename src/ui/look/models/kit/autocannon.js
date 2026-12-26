@@ -13,7 +13,7 @@ function colours() {
   const C = slots('turret');
   return {
     // The same iron as the dome of the basic turret, its worn edges, and what lies in shade.
-    skin: own('#6f706b', 0.62, 0.25), edge: tone(C.metal, 1.2), low: own('#454744', 0.68, 0.25), drum: own('#878b84', 0.42, 0.45), metal: C.metal, dark: C.dark, hole: tone(C.dark, 0.25), plate: tone(C.frame, 0.72),
+    skin: own('#8b8b80', 0.66, 0.15), edge: tone(C.metal, 1.75), low: own('#5a5b54', 0.68, 0.2), drum: own('#878b84', 0.42, 0.45), metal: C.metal, dark: C.dark, hole: tone(C.dark, 0.25), plate: tone(C.frame, 0.72),
     steel: tone(C.metal, 1.3), pale: C.light, rod: own('#b4b8b8', 0.22, 0.75), sooty: own('#2c2b29', 0.7, 0.3),
     amber: glowPaint('#ffa630', 3, 2), brass: own('#96713a', 0.38, 0.55), tip: own('#5c5f60', 0.35, 0.6), lens: C.lens, status: C.status,
   };
@@ -42,7 +42,7 @@ function casting(m, C, rings, roof) {
   for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < n; i++) {
     flat(m, [at(r, i), at(r, i + 1), at(r + 1, i + 1), at(r + 1, i)], mid, rings[r][2] ?? C.skin);
     // The ridge, as a narrow facet that looks out between its two slopes.
-    const a = at(r, i), b = at(r + 1, i), along = (p, q, k) => { const d = sub(q, p), l = Math.hypot(...d); return p.map((v, j) => v + (d[j] / l) * k); }, w = 0.016, o = 0.002;
+    const a = at(r, i), b = at(r + 1, i), along = (p, q, k) => { const d = sub(q, p), l = Math.hypot(...d); return p.map((v, j) => v + (d[j] / l) * k); }, w = 0.024, o = 0.002;
     const lift = (p) => p.map((v, j) => v + (j === 1 ? 0 : (v - mid[j]) * 0.006) + (j === 1 ? o : 0));
     if (!rings[r][2]) flat(m, [along(a, at(r, i + n - 1), w), along(a, at(r, i + 1), w), along(b, at(r + 1, i + 1), w), along(b, at(r + 1, i + n - 1), w)].map(lift), mid, C.edge);
   }
