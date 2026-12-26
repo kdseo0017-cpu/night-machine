@@ -2,6 +2,7 @@
  * The generator's card (docs/DECISIONS.md, 2026-12-25, addendum 40): what decides over the whole base is done at the
  * generator. How it stands, how its power is shared out, its fuel, the lever and the way to drive, its next tier.
  */
+import { turretTiles } from './parts';
 import type { Board } from '../sim/battle/battle';
 import { fuelRate, full, hasFuel, heldFuel, homeLine } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
@@ -77,6 +78,7 @@ const startsNow = (session: Session, board: Board): boolean => anyWillDo(session
 /** How a generator stands that has stopped: whether the fuel aboard takes the machine to the nearest field. */
 function stoppedText(session: Session, board: Board, { startable }: GeneratorReading): string {
   const { have, need, enough } = wayOut(board);
+  if (board.b.raid && !startable) return t('fuel.stoppedRaid');
   if (anyWillDo(session, board) || need === 0) return t(startable ? 'fuel.ready' : 'fuel.stopped');
   if (need === null) return t('fuel.noField', { have });
   return enough ? t(startable ? 'fuel.leave' : 'fuel.stopped') : t('fuel.way', { have, need });
@@ -208,7 +210,9 @@ export function tilesOfShare(session: Session, board: Board, ask: string): { fed
   const asked = askedOf(session, board, ask);
   if (!asked) return null;
   const lacks = (x: One): boolean => x.draw > 0 && !x.fed;
-  return { fed: asked.ones.filter((x) => !lacks(x)).flatMap((x) => x.tiles), without: asked.ones.filter(lacks).flatMap((x) => x.tiles) };
+  // Of a turret that takes several tiles the list knows only the one it goes by.
+  const tiles = (ones: One[]): number[] => ones.flatMap((x) => (board.map.mount[String(x.tiles[0])]?.def === asked.kind.id ? turretTiles(board, x.tiles[0] as number) : x.tiles));
+  return { fed: tiles(asked.ones.filter((x) => !lacks(x))), without: tiles(asked.ones.filter(lacks)) };
 }
 
 /** All states of a row, when there is more to say than fits into it. */

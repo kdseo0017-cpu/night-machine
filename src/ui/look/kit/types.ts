@@ -130,6 +130,8 @@ export interface KitState {
 interface Kit {
   /** How high it stands over what it stands on: the mouse hits it up to there. */
   readonly height: number;
+  /** It borrows the model of a smaller thing until it has one of its own, and is drawn so many times as large. */
+  readonly times?: number;
   /** Where goods lie in it, from its middle: x, y, z, yaw. */
   readonly shelves?: readonly (readonly [number, number, number, number])[];
   /** Where a large piece lies on it while it is made, from its middle: x, y, z, yaw. */

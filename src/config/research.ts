@@ -19,4 +19,6 @@ export const projects: Record<string, ProjectDef> = {
   growLights: { hours: 16, after: [] },
   hospitalBed: { hours: 12, after: [] },
   generator2: { hours: 48, after: [] },
+  // It fires with 40 kW, and a first generator gives 50 [director 2026-12-26, for testing].
+  autocannon: { hours: 24, after: ['generator2'] },
 };

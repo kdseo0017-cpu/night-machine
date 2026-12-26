@@ -47,7 +47,7 @@ export function print(books: readonly Book[]): void {
   console.log('\nResearch finished');
   console.log(table(['', ...books.map((b) => b.name)], projects.map((p) => [p, ...books.map((b) => { const r = b.research.find((x) => x.project === p); return r ? clock(r.hour) : '-'; })]), 1 + books.length));
 
-  const spots = (b: Book): string => b.built.filter((x) => ['turret', 'mortar', 'flame'].includes(x.def) && x.kind !== 'demolish' && x.kind !== 'repair').map((x) => `${x.def}${x.kind === 'move' ? ' moved to' : ''} ${x.x},${x.y} ${clock(x.hour)}`).join('; ') || '-';
+  const spots = (b: Book): string => b.built.filter((x) => ['turret', 'mortar', 'flame', 'autocannon'].includes(x.def) && x.kind !== 'demolish' && x.kind !== 'repair').map((x) => `${x.def}${x.kind === 'move' ? ' moved to' : ''} ${x.x},${x.y} ${clock(x.hour)}`).join('; ') || '-';
   const all = (b: Book, of: (type: string) => boolean): Counts => b.days.reduce<Counts>((out, d) => { for (const [k, n] of Object.entries(d.orders)) if (of(k)) out[k] = (out[k] ?? 0) + n; return out; }, {});
   const work = (b: Book): Counts => b.built.reduce<Counts>((out, x) => { out[x.kind] = (out[x.kind] ?? 0) + 1; return out; }, {});
   console.log('\nThe whole game');

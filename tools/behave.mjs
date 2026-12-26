@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { built, PAGE, root, sideBySide, tidy, use } from './check/kit.mjs';
 
 /** The parts, and about how many seconds each takes: the longest begin first. */
-const PARTS = { growth: 100, dark: 95, still: 85, first: 65, fight: 55, raid: 50, outside: 40, day: 30, table: 30, base: 28, chase: 28, dawn: 14, hand: 13, lost: 13 };
+const PARTS = { growth: 100, dark: 95, still: 85, first: 65, fight: 55, raid: 50, outside: 40, day: 30, table: 30, gun: 30, base: 28, chase: 28, dawn: 14, hand: 13, lost: 13 };
 
 const wanted = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : Object.keys(PARTS);
 const [width, height] = (process.argv[3] ?? '1280x720').split('x');

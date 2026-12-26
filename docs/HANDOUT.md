@@ -10,7 +10,12 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `3306320`. Its saves do not open (save version 43 instead of 38: the generator can stop, there is one clock, and shells may stay with the ground).
+Compared with the last one, `3306320`. Its saves do not open (save version 44 instead of 38: the generator can stop, there is one clock, shells may stay with the ground, and guns may take several tiles). The 14th file, `6f7e017`, is kept as the one to fall back on.
+
+- **The autocannon, a new large turret.** It stands on a block of 2 by 2 walls and fires over the outer wall that its block touches, doors in it too; in a corner over both. It has eight times a basic turret's damage a second, a range of 15, and draws 40 kW while it fires, so it is found out after the generator's upgrade (24 hours of research). The workbench makes it from 160 steel and 12 components in 240 s. It can be aimed by hand like every turret. All of it is on trial.
+- **The first dark era comes on day 29** instead of 25, on trial. It lasts four days as before, and one raid more comes before it.
+- **An otter walled in on all sides can be got at:** monsters inside break what stands round it. Before, they stood still and the raid ended by itself.
+- **A bench holds in its tray all that a planned or ordered piece takes,** and otters bring it there already when the racks are too full for the rest. Before, a full base never got 160 steel together. It goes for the mortar too.
 
 - **Power is written in kW,** a tenth of the old numbers: the generator gives 50, later 90.
 - **The generator always burns fuel:** 2 an hour, 3 after its upgrade, whatever is used. The engine burns its own on top while driving and takes no power any more.
@@ -27,14 +32,14 @@ Compared with the last one, `3306320`. Its saves do not open (save version 43 in
 - **A base that ran dry** is told in the generator's card how much raw fuel is aboard and how much the drive to the nearest fuel field takes, with 5 hours of standing on top. The button to start again is quiet until that is enough: started with the first piece, the generator burns what the otters dig. In a raid it calls with any fuel at all, for without power the turrets are silent.
 - **With the lever down nobody brings fuel;** the card and its button say so when the generator has run empty.
 - **A turret's bullet ends on the body it hits,** with a spark, splinters and a jerk, and no longer flies on through the monsters. A miss strikes the ground close by.
-- **The window before the dark** says how much fuel there is room for, and how many more tanks are needed. The days until all is gathered take off what the generator burns meanwhile, and it says so plainly when it never comes together. **The refinery** says that a generator of tier 1 does not burn refined fuel.
+- **The window before the dark** says how much fuel there is room for, and how many more tanks are needed. The days until all is gathered take off what the generator burns meanwhile, and it says so plainly when it never comes together. Tanks that are only planned are told apart, and tanks that nobody can reach on the road do not count as room. The window scrolls inside when there is little room, so its close button is always in reach. **The refinery** says that a generator of tier 1 does not burn refined fuel.
 - **A stopped generator no longer glows:** its fire, its light on the floor and the current in the lines to the turrets die down in about a second, and come back when it runs.
 - **"Harvest now" goes before other work** of an otter that may grow crops, on trial; before, the order could wait for hours. When there is no room for the harvest, the card of the rack says so.
 - **A machine turned with `R`** no longer shows red tiles where it can be built.
 - **The view glides.** In a fight on the road it goes along with the base, and rests on the ground again when the raid is over. `C` and the jumps to an otter or a place glide for half a second; a way of more than two screens is a cut. A base that you have dragged out of the picture is not followed. After a click on the alarm it goes along at every zoom, also when the machine is larger than the window.
 - **On the road a bunker, a rock or a vein answers to the mouse where it is seen;** before, up to a tile beside it.
 - **Ore veins or rocks no longer stay unseen,** or lie over the picture as a black wedge, when their number grew in the first moments after a start or a change of quality.
-- **The ground no longer trembles** when the base drives by day at a fast speed: the ground, the shadows of the rocks and the signs on it go by evenly.
+- **The ground no longer trembles** when the base drives by day at a fast speed: the ground, the shadows of the rocks and the signs on it go by evenly. At high speed the ground stays sharp too; the machine alone is blurred along its way.
 - **Fighting on the move.** Turrets fire while the machine drives, with the lever up or down, and departing is free in a raid. While the anchor folds or is lowered, 5 s each, all turrets are silent and reload; the otters go on shooting.
 - **Shooting from the running machine hits less often:** turrets and otters have 0.9 of their chance at monsters that hold on to the machine or are inside, half of it at those on the ground. A mortar shell lands where it was aimed on the machine; when most of the monsters in its blast stand on the ground it stays with the ground. Flame turrets are as at the anchor. The card of a turret or an armed otter says so while the machine drives.
 - **Orders by hand** at a monster or a direction hold while the machine drives off, drives and anchors.
@@ -49,7 +54,10 @@ Compared with the last one, `3306320`. Its saves do not open (save version 43 in
 | The base grows, 13th file | 14 | 21 (3) | 33 (4) | 45 (6) | 58 (7) | 71 (9) | 80 (10) |
 | now | 13 | 19 (3) | 29 (4) | 42 (5) | 52 (7) | 66 (8) | 74 (9) |
 
-- **One line of notice** when the fuel lasts for less than a day.
+- **One line of notice** when the fuel lasts for less than a day; on the road the engine's share is counted too.
+- **A rig on a fuel field brings 8 an hour** instead of 6, on trial. A field still holds 480, and bare ground still gives 1.
+- **The guard of a bunker rests 6 hours,** not 2, after an ordinary raid that ended beside it.
+- **The first moment of a raid** asks less of the computer.
 - The fuel in the window of the tank is a step brighter and more amber by day.
 
 ## Handed out

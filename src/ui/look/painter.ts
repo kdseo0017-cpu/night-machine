@@ -3,6 +3,8 @@
  * painter and never changes it. Everything that moves is stamped into batches (world.ts), what is built is made again
  * only when the map changes (deck.ts, lightmap.ts), light comes from lights.ts, and what happens in a fight from fx.ts.
  */
+import { mountAt } from '../../sim/battle/mounts';
+import { turretSpot } from '../parts';
 import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
@@ -17,7 +19,7 @@ import { anchorShare, turn, type Show } from '../show';
 import type { Signs } from '../signs';
 import { Beams } from './beams';
 import { Deck, HEAD, HEADLAMPS, leading, TAIL, type DeckPlan, type Headlamp } from './deck';
-import { GROUND_Y, MONSTER_MIDDLE, RUBBLE_H, TILT, WALL_H } from './dims';
+import { GROUND_Y, MONSTER_MIDDLE, POD, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
 import { LookFx } from './fx';
 import { unpacking } from './gl/baked';
@@ -32,7 +34,7 @@ import { Still } from './gl/still';
 import { Uploads } from './gl/uploads';
 import { Gaze, type Pace } from './gaze';
 import { Ground } from './ground';
-import { hullOf, leaves, makeHull, rectsOf, type Hull } from './hull';
+import { hullOf, leaves, makeHull, rectsOf, type Hull, type Rect } from './hull';
 import { kitOf } from './kit';
 import { heartOf, LAMP_AT } from './kit/things';
 import { LightMaps, rooms, type LightPlan } from './lightmap';
@@ -44,7 +46,7 @@ import { portraits } from './portraits';
 import { Ruts } from './ruts';
 import { heartShare, scheme } from './scheme';
 import { GroundSigns } from './groundsigns';
-import { GRAPHITE, GUN_EDGE, HEART, KEEP, LAMPS, SHARD, SWING, shadeAt, tierAt, type LampDef } from './tiers';
+import { GRAPHITE, GUN_EDGE, HEART, KEEP, LAMPS, SHARD, SUN_DIR, SWING, shadeAt, tierAt, type LampDef } from './tiers';
 import { World } from './world';
 
 /** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
@@ -240,7 +242,7 @@ export class LookPainter implements Painter {
 
     // Light: asked for by everything that shines, then written down.
     const { rig, deck: base } = this;
-    const rest = this.flow.rests(show);
+    const rest = this.flow.rests(show, board.b.raid !== null);
     rig.begin();
     this.searchlights(board, dt, session.speed, tier.beam);
     this.headlights(board, tier.beam);
@@ -310,7 +312,7 @@ export class LookPainter implements Painter {
     rig.glowOnly(show.scene.heart.x + eye, 1, show.scene.heart.y, 3.2, HEART.color, 1.6 * heart);
     this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, burning: show.burning, eye, aboard: this.world.aboard, airs: this.world.airs }, rig);
 
-    if (!this.blind) this.render(tier, session, real, now, rest);
+    if (!this.blind) this.render(tier, session, real, now, course);
     this.marks.setTransform(1, 0, 0, 1, 0, 0);
     this.marks.globalCompositeOperation = 'source-over';
     this.marks.globalAlpha = 1;
@@ -318,7 +320,7 @@ export class LookPainter implements Painter {
   }
 
   /** The picture itself: all that the graphics card does. */
-  private render(tier: ReturnType<typeof tierAt>, session: Session, real: number, now: number, rest?: Spot): void {
+  private render(tier: ReturnType<typeof tierAt>, session: Session, real: number, now: number, course: { dx: number; dy: number }): void {
     if (!this.relief) this.carve();
     if (!this.sized) this.pixels();
     this.renderer.info.reset();
@@ -339,12 +341,43 @@ export class LookPainter implements Painter {
     this.resting = false;
     this.card.before();
     this.uploads.look();
-    this.post.render(tier, clouds, fresh, rest);
+    if (fresh < 1) this.outline(tier.sun.r > 0.01, course, real);
+    this.post.render(tier, clouds, fresh, this.flow.went);
     this.card.after();
     this.uploads.teach(this.renderer);
     this.frame.calls = this.renderer.info.render.calls;
     this.frame.triangles = this.renderer.info.render.triangles;
     this.prepare();
+  }
+
+  /**
+   * Tells the last pass of a fast game where the machine is in the picture while it goes another way than the ground, and
+   * how it is blurred. What it casts over the ground goes along with it and counts as close to it: its shadow, and the
+   * light of its headlights on the way ahead.
+   */
+  private outline(shadow: boolean, { dx, dy }: { dx: number; dy: number }, real: number): void {
+    const { flow, post, show } = this;
+    const { on, around, body } = post;
+    const blur = flow.blur(show.slid, real, this.calm);
+    post.blurs.set(blur.x, 0, blur.y);
+    post.parts = flow.went.x !== 0 || flow.went.y !== 0 ? this.rects.length : 0;
+    if (post.parts === 0) return;
+    const put = (to: THREE.Vector4, x0: number, y0: number, x1: number, y1: number): void => {
+      _p.set(x0, GROUND_Y, y1).project(this.camera);
+      to.set((_p.x + 1) / 2, (_p.y + 1) / 2, 0, 0);
+      _p.set(x1, WALL_H, y0).project(this.camera);
+      to.z = (_p.x + 1) / 2;
+      to.w = (_p.y + 1) / 2;
+    };
+    const falls = shadow ? (WALL_H - GROUND_Y) / SUN_DIR.y : 0;
+    const by = POD.side + 0.3;
+    const lit = this.headLevel > 0.01 ? head.range : 0;
+    const past = (d: number, more = 0): number => Math.max(by, d * lit, more);
+    this.rects.forEach(({ x, y, w, h }, i) => {
+      put(on[i] as THREE.Vector4, x, y, x + w, y + h);
+      put(body[i] as THREE.Vector4, x - POD.side, y - POD.side, x + w + POD.side, y + h + POD.side);
+      put(around[i] as THREE.Vector4, x - past(-dx), y - past(-dy), x + w + past(dx, -SUN_DIR.x * falls + 0.1), y + h + past(dy, -SUN_DIR.z * falls + 0.1));
+    });
   }
 
   /** The last picture was not drawn: it would have come out as the one before. */
@@ -420,13 +453,14 @@ export class LookPainter implements Painter {
     if (shape !== this.shape) this.goOn(true);
     this.shape = shape;
     this.pods.layout(hull);
-    const rects = rectsOf(hull, MAX_HULL);
+    const rects = (this.rects = rectsOf(hull, MAX_HULL));
     shared.uHull.value.forEach((v, i) => {
       const r = rects[Math.min(i, rects.length - 1)];
       if (r) v.set(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2);
     });
   }
 
+  private rects: readonly Rect[] = [];
   private shape = '';
   /** The plan of the light, wanted as soon as the deck under way is ready: that one knows where the lamps are. */
   private lights: (() => LightPlan) | null = null;
@@ -490,8 +524,8 @@ export class LookPainter implements Painter {
       // It comes up with the gun that wakes, without a flicker: twelve of them would be twelve flashes.
       const level = smoothstep(0.3, 1, v.awake) * (SWING.day + (1 - SWING.day) * beam);
       if (level <= 0 || Number.isNaN(v.angle)) continue;
-      const cx = (tile % d.width) + 0.5;
-      const cy = Math.floor(tile / d.width) + 0.5;
+      const { x: cx, y: cy } = turretSpot(board, tile);
+      const { times = 1 } = kitOf(mount.def);
       const ca = Math.cos(v.angle);
       const sa = Math.sin(v.angle);
       const { search } = LAMPS;
@@ -511,9 +545,10 @@ export class LookPainter implements Painter {
       const aim = { x: cx + Math.cos(lamp.angle) * lamp.reach, y: cy + Math.sin(lamp.angle) * lamp.reach };
       // The lamp sits beside the barrel; its light starts beyond the hull, so that it never lies on the walls.
       const out = Math.min(SWING.out, leaves(this.hull, (p) => p.closed, cx, cy, Math.cos(lamp.angle), Math.sin(lamp.angle))) * lamp.out;
-      const x = cx + ca * LAMP_AT.ahead * (1 - lamp.out) + Math.cos(lamp.angle) * out + sa * LAMP_AT.left;
-      const y = cy + sa * LAMP_AT.ahead * (1 - lamp.out) + Math.sin(lamp.angle) * out - ca * LAMP_AT.left;
-      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
+      const [ahead, left] = [LAMP_AT.ahead * times * (1 - lamp.out), LAMP_AT.left * times];
+      const x = cx + ca * ahead + Math.cos(lamp.angle) * out + sa * left;
+      const y = cy + sa * ahead + Math.sin(lamp.angle) * out - ca * left;
+      rig.cone(tile, x, WALL_H + LAMP_AT.up * times, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
     }
   }
 
@@ -549,7 +584,8 @@ export class LookPainter implements Painter {
     }
     for (const tile of show.off) {
       if (map.mount[String(tile)]?.wrecked !== false) continue;
-      rig.flash((tile % d.width) + 0.5, WALL_H + 0.7, Math.floor(tile / d.width) + 0.5, 1.4, OFF, 1.1 + 0.35 * sun);
+      const { x, y, size } = turretSpot(board, tile);
+      rig.flash(x, WALL_H + 0.7 * size, y, 1.4 * size, OFF, 1.1 + 0.35 * sun);
     }
   }
 
@@ -574,7 +610,7 @@ export class LookPainter implements Painter {
   heightAt(session: Session, tile: number): number {
     const board = session.board();
     const { d, map, b, cfg } = board;
-    const mount = map.mount[String(tile)];
+    const mount = mountAt(board, tile);
     const base = map.base[String(tile)];
     const floor = base ? (base.wrecked ? RUBBLE_H : kitOf(base.def).height) : 0;
     if (mount) return floor + (mount.wrecked ? 0.2 : kitOf(mount.def).height * 0.6);
@@ -617,4 +653,5 @@ export class LookPainter implements Painter {
   }
 }
 const _c = new THREE.Color();
+const _p = new THREE.Vector3();
 const OFF = new THREE.Color('#ff2418');

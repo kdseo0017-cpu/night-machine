@@ -25,6 +25,27 @@ export function isBuildable(map: MapState, tile: TileIndex): boolean {
   return inBounds(map, tile) && map.buildable[tile] === 1;
 }
 
+/** The tiles that a building of this kind takes, from its top-left one, row by row; none of them where it would stick out of the map. */
+export function spanOf(map: Pick<MapState, 'width' | 'height'>, config: GameConfig, def: string, tile: TileIndex): TileIndex[] {
+  const { w = 1, h = 1 } = config.buildings[def] ?? {};
+  if ((tile % map.width) + w > map.width || Math.floor(tile / map.width) + h > map.height) return [];
+  return Array.from({ length: w * h }, (_, i) => tile + Math.floor(i / w) * map.width + (i % w));
+}
+
+/** The top-left tile of the turret (or its wreck) that takes this tile, which is also its key in `map.mount`; -1 = none does. */
+export function mountOn(map: MapState, config: GameConfig, tile: TileIndex): TileIndex {
+  if (map.mount[String(tile)] !== undefined) return tile;
+  for (const key of Object.keys(map.mount)) {
+    const def = config.buildings[map.mount[key]?.def ?? ''];
+    if (!def || def.w * def.h === 1) continue;
+    const from = Number(key);
+    const x = (tile % map.width) - (from % map.width);
+    const y = Math.floor(tile / map.width) - Math.floor(from / map.width);
+    if (x >= 0 && y >= 0 && x < def.w && y < def.h) return from;
+  }
+  return -1;
+}
+
 /** Calls `visit` for each intact building on the tile (base, then mount) with a known record; stops on true. */
 function someIntact(
   map: MapState,

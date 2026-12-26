@@ -151,18 +151,32 @@ export function checkMapState(map: MapState, config: GameConfig): string[] {
       }
     }
   }
+  // Which turret takes a tile: never two of them, wrecks included.
+  const taken = new Map<TileIndex, string>();
   for (const [key, m] of Object.entries(map.mount)) {
-    const base = map.base[key];
-    const baseDef = base ? config.buildings[base.def] : undefined;
-    if (!base || !baseDef) {
-      broken.push(`mount "${m.def}" at ${key} has no base building`);
-      continue;
+    const def = config.buildings[m.def];
+    if (!def || !inRange(map, Number(key))) continue;
+    for (let i = 0; i < def.w * def.h; i++) {
+      const [x, y] = [(Number(key) % map.width) + (i % def.w), Math.floor(Number(key) / map.width) + Math.floor(i / def.w)];
+      const tile = y * map.width + x;
+      if (x >= map.width || y >= map.height) {
+        broken.push(`mount "${m.def}" at ${key} sticks out of the map`);
+        break;
+      }
+      if (taken.has(tile)) broken.push(`mounts at ${taken.get(tile)} and ${key} share tile ${tile}`);
+      taken.set(tile, key);
+      const base = map.base[String(tile)];
+      const baseDef = base ? config.buildings[base.def] : undefined;
+      if (!base || !baseDef) {
+        broken.push(`mount "${m.def}" at ${key} has no base building on ${tile}`);
+        continue;
+      }
+      if (!baseDef.mountable) broken.push(`mount "${m.def}" at ${key} sits on "${base.def}", which is not mountable`);
+      // Director decision 2026-12-19: doors and turrets cannot share a tile.
+      if (baseDef.door) broken.push(`door and mount "${m.def}" share tile ${tile}`);
+      // Director decision 2026-12-19: when a wall falls, the turret on it drops and is wrecked in place; so does a gun when any tile of its block falls (2026-12-26).
+      if (base.wrecked && !m.wrecked) broken.push(`mount "${m.def}" at ${key} is intact on a wrecked base`);
     }
-    if (!baseDef.mountable) broken.push(`mount "${m.def}" at ${key} sits on "${base.def}", which is not mountable`);
-    // Director decision 2026-12-19: doors and turrets cannot share a tile.
-    if (baseDef.door) broken.push(`door and mount "${m.def}" share tile ${key}`);
-    // Director decision 2026-12-19: when a wall falls, the turret on it drops and is wrecked in place.
-    if (base.wrecked && !m.wrecked) broken.push(`mount "${m.def}" at ${key} is intact on a wrecked base`);
   }
   return broken;
 }

@@ -77,7 +77,7 @@ describe('derived data invariant', () => {
     const map = mapFrom(['.....', '.###.', '.#.#.', '.###.', '.....']);
     const derived = buildMapDerived(map, cfg);
     expect(checkMapDerived(map, cfg, derived)).toEqual([]);
-    expect(wreckTile(map, derived, 7)).toEqual({ ok: true });
+    expect(wreckTile(map, cfg, derived, 7)).toEqual({ ok: true });
     expect(checkMapDerived(map, cfg, derived)).toEqual([]);
   });
 

@@ -4,6 +4,8 @@
  * messages and plays the sounds, so that both painters look and sound like the same game. It reads the world and never
  * changes it.
  */
+import { gunPlace } from '../sim/battle/mounts';
+import { turretHome, turretSpot, turretTiles } from './parts';
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { aimedAt, placeOf } from '../sim/battle/byHand';
@@ -113,6 +115,8 @@ export interface MonsterView {
 }
 
 export interface MountView {
+  /** Its middle. */
+  at: Spot;
   angle: number;
   kick: number;
   /** Seconds since it fired. */
@@ -206,7 +210,7 @@ export interface Ghost {
 }
 export const GHOST_SECONDS = 3;
 /** Strokes of a rig's beam in a second of slow pumping; over a field it is as many times faster as it brings up more. [Claude, for testing] */
-export const STROKES = 0.15;
+export const STROKES = 0.12;
 
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
 export type Play = (sound: SoundName, at?: Spot, power?: number, seconds?: number) => void;
@@ -547,7 +551,7 @@ export class Show {
           break;
         }
         case 'shell.fired': {
-          const from = middle(e.tile);
+          const from = turretSpot(board, e.tile);
           // The ground lies in the picture where it has passed to so far, between whole tiles.
           const off = e.ground ? { x: b.travel.x - this.ground.x, y: b.travel.y - this.ground.y } : { x: 0, y: 0 };
           const to = { x: e.x + 0.5 + off.x, y: e.y + 0.5 + off.y };
@@ -611,8 +615,10 @@ export class Show {
         case 'structure.wrecked': {
           const at = middle(e.tile);
           this.wallHits.delete(e.tile);
-          this.mounts.delete(e.tile);
-          this.cues?.wrecked(at, board.map.mount[String(e.tile)]?.def ?? board.map.base[String(e.tile)]?.def ?? '');
+          // A large gun falls with any wall of its block.
+          const home = turretHome(board, e.tile);
+          this.mounts.delete(home);
+          this.cues?.wrecked(at, board.map.mount[String(home)]?.def ?? board.map.base[String(e.tile)]?.def ?? '');
           this.play('collapse', at);
           break;
         }
@@ -777,7 +783,7 @@ export class Show {
   mountView(tile: number): MountView {
     let v = this.mounts.get(tile);
     if (!v) {
-      v = { angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0 };
+      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0 };
       this.mounts.set(tile, v);
     }
     return v;
@@ -1005,8 +1011,7 @@ export class Show {
 
   /** Where jets of fire burn now, for the ear. */
   get jets(): Spot[] {
-    const { width } = this.grid ?? { width: 1 };
-    return [...this.mounts].flatMap(([tile, v]) => (v.burns > 0 ? [{ x: (tile % width) + 0.5, y: Math.floor(tile / width) + 0.5 }] : []));
+    return [...this.mounts.values()].flatMap((v) => (v.burns > 0 ? [v.at] : []));
   }
 
   private aimMounts(board: Board, dt: number, real: number): void {
@@ -1018,8 +1023,8 @@ export class Show {
       const v = this.mountView(tile);
       const weapon = cfg.weapons[mount.def];
       const arc = weapon?.fire === 'arc';
-      const x = (tile % d.width) + 0.5;
-      const y = Math.floor(tile / d.width) + 0.5;
+      const { x, y } = turretSpot(board, tile);
+      v.at = { x, y };
       const out = awayFrom(board, x, y);
       if (Number.isNaN(v.angle)) v.angle = out;
       v.fired += dt;
@@ -1087,7 +1092,8 @@ export class Show {
         // No target: it sweeps toward the raid's side, but never back over the base.
         const side = Math.atan2(b.raid.dirY, b.raid.dirX);
         // On a corner of the deck two sides are open.
-        const corner = FOUR.filter(([dx, dy]) => d.deck[tile + dy * d.width + dx] !== 1).length > 1;
+        const own = turretTiles(board, tile);
+        const corner = FOUR.filter(([dx, dy]) => own.some((t) => d.deck[t + dy * d.width + dx] !== 1)).length > 1;
         const reach = corner ? 1.7 : 0.9;
         const off = Math.max(-reach, Math.min(reach, wrap(side - out)));
         v.angle = turn(v.angle, out + off + 0.42 * Math.sin(this.now * 0.55 + tile), dt * 2.4);
@@ -1113,12 +1119,14 @@ export class Show {
   }
 
   /** The monster a turret will take next: the rule of the simulation, read only (src/sim/battle/guns.ts). */
-  private nearest({ b, d }: Board, tile: number, range: number): number {
+  private nearest(g: Board, tile: number, range: number): number {
+    const { b, d } = g;
+    const from = gunPlace(g, tile);
     let best = -1;
     let bestD = range * range + 1e-6;
     for (const m of b.monsters) {
-      const d2 = (m.x - (tile % d.width)) ** 2 + (m.y - Math.floor(tile / d.width)) ** 2;
-      if (d2 >= bestD || !seen(d, tile, m.y * d.width + m.x)) continue;
+      const d2 = (m.x - from.x) ** 2 + (m.y - from.y) ** 2;
+      if (d2 >= bestD || !seen(d, from.eye, m.y * d.width + m.x)) continue;
       best = m.id;
       bestD = d2;
     }

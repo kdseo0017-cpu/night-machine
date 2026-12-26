@@ -35,7 +35,7 @@ import type { Edges } from './show';
 import { escape, kw, loneBar, otterFace, swatch } from './bits';
 import { doing, otterGizmos, otterHtml } from './otterCard';
 import { raidHtml, raidResultHtml } from './raidNotes';
-import { givesText, thingCard, thingGizmos } from './thingCard';
+import { givesText, thingCard, thingGizmos, sizeOf } from './thingCard';
 import { tileHtml } from './tileNote';
 import { adviceText, against, clockText, graceText, spanText } from './timeWords';
 
@@ -259,9 +259,9 @@ export class Hud {
       });
     }
     this.tableHandling();
-    // The corner and the portraits change their size with a raid, the crew and the window.
+    // The corner, the portraits and the news change their size with a raid, the crew and the window.
     const watch = new ResizeObserver(() => this.edges());
-    for (const id of ['crew', 'banner', 'tabs', 'corner', 'stock']) watch.observe(byId(id));
+    for (const id of ['crew', 'banner', 'tabs', 'corner', 'stock', 'raidResult', 'letters', 'chips']) watch.observe(byId(id));
     // The sign of a material in the price of a card tells about the material, and the card stays where it is.
     let onSign = false;
     this.work.addEventListener('pointerdown', (e) => {
@@ -440,6 +440,7 @@ export class Hud {
     // In the panels' own pixels, which grow with the window.
     style.setProperty('--corner', `${Math.round((innerHeight - box('corner').top) / k)}px`);
     style.setProperty('--stock', `${Math.round(box('stock').bottom / k)}px`);
+    style.setProperty('--lines', `${Math.round(Math.max(this.linesEnd, box('raidResult').bottom, box('letters').bottom, box('chips').bottom) / k)}px`);
     style.setProperty('--beside', `${Math.ceil(box('stock').right / k) + 4}px`);
     this.covered = { left: 8, right: 8, top: Math.round(box('crew').bottom) + 8, bottom: Math.round(innerHeight - box('tabs').top) };
   }
@@ -547,7 +548,7 @@ export class Hud {
       for (const def of things) {
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = ICON;
-        const { w = 1, h = 1 } = config.battle.objects[def] ?? {};
+        const { w = 1, h = 1 } = config.battle.objects[def] ?? config.buildings[def] ?? {};
         this.icons.set(def, { canvas, thing: { def, w, h, gun: config.buildings[def]?.layer === 'mount' } });
         const tool: Tool = def === 'module' ? { kind: 'module' } : config.battle.day.crops[def] ? { kind: 'crop', def } : { kind: 'build', def, turned: false };
         add(shelf, def, t(`thing.${def}`), canvas, () => {
@@ -753,7 +754,7 @@ export class Hud {
     const { have: aboard, need: needed } = against(have * perHour, need * perHour);
     const pieces = Math.max(0, needed - aboard);
     // Room runs out before the pumping does.
-    const { room, tanks } = fuelRoom(board, needed, aboard);
+    const { room, tanks, planned } = fuelRoom(board, needed, aboard);
     const gap = foodGap(board, session.sky);
     const { days } = gathering(board, needFor, pieces);
     const late = pieces > 0 && (session.sky.dark || days === null || days * time.hoursPerDay * session.hourTicks > session.sky.toDark);
@@ -764,7 +765,7 @@ export class Hud {
     });
     const rows: [string, string, boolean | null][] = [
       [t('eraBox.fuel'), t('eraBox.fuelLine', { need: needed, have: aboard, room }), pieces > 0],
-      ...(tanks > 0 ? [[t('eraBox.room'), t('eraBox.tanks', { n: tanks }), true] as [string, string, boolean]] : []),
+      ...(tanks > 0 ? [[t('eraBox.room'), t(planned > 0 ? 'eraBox.tanksPlanned' : 'eraBox.tanks', { n: tanks, planned }), planned < tanks ? true : null] as [string, string, boolean | null]] : []),
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
       [t('eraBox.when'), gatherText(board, needFor, pieces, session.sky.dark), late],
       [t('eraBox.food'), t('eraBox.days', { have: foodDays(board, true).toFixed(1), need: gap.days.toFixed(1) }), gap.missing > 0],
@@ -879,7 +880,7 @@ export class Hud {
           return lock === '' ? text : `${text} ${lock}`;
         }
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 }) + (device?.makes.some((item) => useless(board, item)) ? ` ${t('device.cannotBurn', { n: board.b.tier })}` : '');
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds, ...sizeOf(board, id) } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 }) + (device?.makes.some((item) => useless(board, item)) ? ` ${t('device.cannotBurn', { n: board.b.tier })}` : '');
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
         return `${text} ${lacksText(board, this.cost(board, id))}`.trim();

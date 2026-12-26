@@ -63,10 +63,11 @@ export function chooseFuel(g: Battle, choice: FuelChoice): CommandResult {
 
 /**
  * Is there less fuel than the notice wants, in the generator and wherever it can be brought from? `told` = there was when
- * last looked at: then it takes some hours more.
+ * last looked at: then it takes some hours more. `driving` = at what an hour on the road burns, engine and generator
+ * together [director 2026-12-26]; else at what the generator burns alone.
  */
-export function fuelLow(g: Board, told: boolean): boolean {
-  return hoursOf(g, standingRate(g)).aboard < g.cfg.fuel.noticeHours + (told ? g.cfg.era.shortAgainHours : 0);
+export function fuelLow(g: Board, told: boolean, driving = false): boolean {
+  return hoursOf(g, driving ? fuelRate(g) : standingRate(g)).aboard < g.cfg.fuel.noticeHours + (told ? g.cfg.era.shortAgainHours : 0);
 }
 
 /** Hours that the fuel lasts when so much burns in an hour. */
