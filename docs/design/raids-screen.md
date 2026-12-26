@@ -1,6 +1,6 @@
 # Raids, battle and the screen: old rules fitted to the new game
 
-This document carries old rules over by the director's order of 2026-12-22: the old rules were tuned with care and are used almost as they are; trouble they would cause here is graded, medium and weak trouble is tuned without asking, and only fatal trouble goes to the director. It covers raid pacing and the end of a raid, what is left of the old enemies' behaviour, who shoots at whom and how well, mood in battle, the otters' shockwave launcher, alarms, automatic slowdown, information on screen, guidance, saves and automatic long runs.
+This document carries old rules over by the director's order of 2026-12-22: the old rules were tuned with care and are used almost as they are; trouble they would cause here is graded, medium and weak trouble is tuned without asking, and only fatal trouble goes to the director. It covers raid pacing and the end of a raid, what is left of the old enemies' behaviour, who shoots at whom and how well, mood in battle, alarms, automatic slowdown, information on screen, guidance, saves and automatic long runs.
 
 Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the rules of rescues, which the director keeps open.
 
@@ -295,7 +295,7 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
    *Changed from the old game: there the skill never changed the fire rate; here all shots hit from level 6 on, so more levels would give nothing.*
 3. *(old)* Hit chance = (base of the gun + skill + mood + injury) × the step of rule 1.4.5 on the road, cut to 0 to 1 at the end. With the gun's 0.8: 0.70 at level 0, 0.80 at 2, 0.90 at 4, 1 from 6 on; on the road 0.9 of the sum against monsters that come along and half of it against those on the ground. What a level above 6 adds makes up for a low mood, hurt eyes or the running machine; against a target that is hit anyway it gives nothing but the faster fire of rule 2.
 4. *(director, 2026-12-26, for testing)* The gun fires the bullet of a basic turret, as far, but once in 0.625 s instead of 0.5: four fifths of its worth. With the skill an otter at level 6 is level with a basic turret, and above it passes it.
-5. *(old)* Only the otters' guns. Turrets have no skill. Whether skill changes the launcher's push is open (decided: it may change nothing else); until then it changes nothing.
+5. *(old)* Only the otters' guns. Turrets have no skill.
 
 ### 3.2 Learning to shoot
 
@@ -310,23 +310,7 @@ How much a shot teaches stands in the power document (10.9): 16 points a second 
 
 ### 3.4 The shockwave launcher
 
-It takes over the role of the old rampart pulse; its edge rules come from there.
-
-1. *(decided)* An otter uses it only from a firing step. The player aims, also while paused; otters never use it by themselves; it goes exactly where the player aims. One charge comes with putting on combat gear.
-2. *(old)* **Aiming** pauses the game and gives speed and pause back afterwards. ESC or a right click calls it off and costs nothing. The place aimed at is part of the order, so a replay does the same.
-3. *(added)* The player picks one of the outer wall tiles the step lets the otter see over. The shock goes straight out from it: 1 tile in the first row, 3 in the second, 5 in the third *[for testing]*, exactly the ground on which a full crowd pushes. While aiming, the tiles and the monsters on them light up.
-4. *(old)* Checked in this order, and the first that fails says why and costs nothing: on its feet, in combat gear and not changing; on a step; a charge in hand; a wall tile it can reach.
-5. *(tuned)* **Push:** every monster on those tiles is pushed 2 tiles straight away from that wall *[for testing]*, those farthest out first, so that the crowd moves as one. 1 damage *[for testing]*. Monsters inside are not touched.
-   *Changed from the old game: there each enemy was pushed away from the nearest rampart tile of a chosen stretch; because here one wall tile is aimed at, so "away" has one direction for all.*
-6. *(old)* A monster stops in front of what blocks it: a rock, a standing monster, the edge of the map. It is never put behind it, and being stopped does no damage.
-7. *(old)* Then it stands still for 2 s, and after that walks 30% slower for 3.5 s *[for testing]*. The slow part is counted from the end of the stand.
-8. *(old)* A second shock does not add up. For each of the two, the later end counts.
-9. *(old)* Only a monster whose tile really changed loses its strike place, its place in the crowd, its path and its half step. Without this it jumps back to its old tile when the stand is over. One that could not move keeps its place and strikes on after the stand.
-10. *(tuned)* **No waiting time.** What limits it is the stock: a combat rack keeps up to 2 charges for each otter that has gear in it *[for testing]*. Charges are made at the workbench (power document, section 6) and hauled to the rack while the lever is up. From the end of its research on, every set of combat gear has a launcher. During a fight the player may send an otter back for one; it changes at the rack for 4 s and returns to its step if that is still free.
-    *Changed from the old game: 45 s of waiting for the whole base and a battery that was soon empty; because the decided launcher counts charges. Without a limit in the rack, three otters in turn would give a shock every 2.2 s, while one shock holds a crowd off the wall for 3.25 s: one side would never be struck again, for about 135 chemfuel a minute.*
-11. *(added)* A charge not used goes back into the rack with the gear.
-
-Calculated: one shock takes 3.25 s of striking from everyone it moves, for a full crowd about 98 damage to a wall of 500. From the running machine, monsters thrown off need about 7.4 s to catch up again.
+Taken out of the game on 2026-12-26 by the director. Crowds will be stopped by a turret that comes later, the pulse emitter (`docs/DECISIONS.md`, addenda 48 and 49).
 
 ### 3.5 Alarms and windows added in build 3
 
@@ -387,13 +371,13 @@ Calculated: one shock takes 3.25 s of striking from everyone it moves, for a ful
 Whatever of this appears in an earlier build keeps to the same limits.
 
 1. *(old)* Shake = 7 pixels × impact², impact from 0 to 1, falling by 1.8 a second. A new impact never adds; only the larger one stays.
-2. *(tuned)* Impact: shots of turrets and guns **0**; mortar shell landing 0.45; launcher 0.85; wall or door falling 0.9; the largest weapons after the MVP 1.
+2. *(tuned)* Impact: shots of turrets and guns **0**; mortar shell landing 0.45; wall or door falling 0.9; the largest weapons after the MVP 1.
    *Changed from the old game: every shot counted 0.45; because eight turrets fire 16 times a second here, and the picture would tremble through the whole fight.*
-3. *(tuned)* Short stops: wall falling 80 ms, launcher 90 ms, never more than 150 ms together, at most one a second *[for testing]*, and none above 1×. The time is dropped, not caught up on. An ordinary kill never stops or shakes anything.
+3. *(tuned)* Short stops: wall falling 80 ms, never more than 150 ms together, at most one a second *[for testing]*, and none above 1×. The time is dropped, not caught up on. An ordinary kill never stops or shakes anything.
    *Changed from the old game: it had no limit per second; because a late raid can take six walls in a few seconds.*
 4. *(old)* At most 160 effects at once; the oldest go first.
-5. *(old)* Shortest time between two of the same sound: gunshot 45 ms, impact 35, kill 80, wall falling 150, launcher 200, raid alarm 1000, victory 1000. One frame plays each sound once.
-6. *(tuned)* At most 10 sounds at once. When all are taken, a more important one pushes out the least important: alarm and victory > wall falling > launcher and mortar > kill > shot > impact.
+5. *(old)* Shortest time between two of the same sound: gunshot 45 ms, impact 35, kill 80, wall falling 150, raid alarm 1000, victory 1000. One frame plays each sound once.
+6. *(tuned)* At most 10 sounds at once. When all are taken, a more important one pushes out the least important: alarm and victory > wall falling > mortar > kill > shot > impact.
    *Changed from the old game: a new sound was dropped when all ten were taken; because with 200 monsters the alarm or a falling wall would be lost under the guns.*
 7. *(old)* The victory sound plays at the end of every raid. The alarm has its sound; the first strike has none of its own.
 8. *(decided)* Nothing large flashes more than three times a second.
@@ -457,7 +441,7 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 7. **Nobody digs** within reach of the monsters, and no module is added that would come too near to them.
 8. **The way in** *(asked for)*. The otter comes in as any otter from outside does, through doors that let it and over parts of the deck that are still open. Where no way in is open it climbs over the wall. It comes out only while the machine stands in the light with more than an hour to the dark; if the machine has left, it comes from the side of the bunker once the machine stands again. When the dark falls it jumps on if the machine would run over its bunker. As long as it waits in the open bunker, a notice says so.
 9. **A fight without an end.** If the dark or the net for stuck raids ends the fight, the door opens as well.
-10. **Combat gear** is not counted in this game: every otter has a set in the combat rack. So the set it brings changes no number; the rack keeps room for one charge more, as for every otter.
+10. **Combat gear** is not counted in this game: every otter has a set in the combat rack. So the set it brings changes no number.
 11. **Marks** on the work table: the first two of its three skills that are work, the first of them first, the other as a second skill has it at the start. Shooting is not on the table, so a shooter who mines starts with mining *(ops, 2026-12-26)*. It is not given a bed: the player builds one.
 
 ### 6.4 Measured (2026-12-25, one bot that always drives to the call, 20 grounds, to day 20)
@@ -487,7 +471,7 @@ Rules to take out again when the thing itself is decided.
 - Loot from the dead: otters do not go outside, and each material has its own source. A held raid is worth the victory mood.
 - Cover, hiding on walls, walking on ramparts, smoke, kinds of ammunition, siege rams, commanders: not in the MVP or gone.
 - The combat preparation window, the commander's chosen formation, evacuation: replaced by the lever, the firing steps and "fall back inside".
-- The three pulses as they were, their battery and waiting times: the launcher and the shelf rules take their place.
+- The three pulses as they were, their battery and waiting times: the shelf rules take their place.
 - Views for power lines and temperature, the outdoor temperature, the climate mark: nothing of the kind exists here.
 - Phone things: portrait row, long press, swiping chips away, throwing the map, vibration, the notice to turn the phone.
 
@@ -504,7 +488,6 @@ Rules to take out again when the thing itself is decided.
 | Door locked at bedtime, alarm at night | one otter stays unarmed, nobody notices | chip (1.8) |
 | Chase of many hours with the lever up | crew starves beside full racks | meals go on, only bedtime waits (2.2.2) |
 | Mushrooms ripen in the dark | "food will not last" every time | ripening tiles count (otters' day 15.4) |
-| Three otters with launchers on one side | that side is never struck again | two charges per otter in the rack (3.4.10) |
 | Midnight before the dark, automatic save | slot holds a lost machine | saved at dawn and at the warning (5.1) |
 
 ## Where build 1 differed from this on 2026-12-22

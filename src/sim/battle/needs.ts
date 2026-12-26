@@ -12,7 +12,7 @@ import { objectDef, roomAt } from './derive';
 import { leaveMeal } from './goods';
 import { leaveWork } from './jobs';
 import { letGoOf } from './monsters';
-import { endRefill, putDownLoad } from './otters';
+import { putDownLoad } from './otters';
 import { isOutside, layLoad } from './outside';
 import { skillSpeed } from './skills';
 import type { Otter } from './types';
@@ -182,7 +182,6 @@ export function goDown(g: Battle, o: Otter): void {
   o.order = -1;
   o.post = -1;
   o.swapping = 0;
-  endRefill(o);
   o.stopping = 0;
   o.sentAt = NOBODY;
   o.sleepCut = false;

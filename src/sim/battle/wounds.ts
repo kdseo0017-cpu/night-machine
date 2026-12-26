@@ -8,7 +8,6 @@ import { hourTicks } from './calendar';
 import { careLevel, forPatients, helperOf, sickRoom } from './care';
 import { objectDef } from './derive';
 import { getUp, goDown, wake } from './needs';
-import { giveBackCharge } from './otters';
 import { learn } from './skills';
 import type { Otter } from './types';
 
@@ -132,7 +131,6 @@ export function runWounds(g: Battle): void {
     // Its gear is back in the rack at once, wherever it lies (docs/design/body-rooms-care.md, 10.3).
     if (o.outfit === 'gear' && !g.b.leverDown) {
       o.outfit = 'work';
-      giveBackCharge(g, o);
       g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
     }
     if (mayGetUp(g, o)) getUp(g, o);

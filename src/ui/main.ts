@@ -222,7 +222,6 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
   due = null;
   hud.window = '';
   held = null;
-  aiming = null;
   controls.reset();
   show.settle(session);
   painter.settle(session);
@@ -243,27 +242,6 @@ function hold(): void {
 function letGo(): void {
   if (held) session.paused = held.paused;
   held = null;
-}
-
-/** While the shockwave launcher is aimed the clock stands (docs/design/raids-screen.md, 3.4.2); speed and pause come back afterwards. */
-let aiming: { paused: boolean; speed: number } | null = null;
-
-function aimHolds(): void {
-  const board = session.board();
-  const aim = controls.aimed(board);
-  if (aim && 'otter' in aim.by) {
-    if (!aiming) {
-      aiming = { paused: session.paused, speed: session.speed };
-      session.paused = true;
-    }
-    show.hold(aim.by.otter, aim.by.angle);
-  } else if (aiming) {
-    // A window that has opened in the meantime holds the clock itself, and gives it back.
-    if (held) held.paused = aiming.paused;
-    else session.paused = aiming.paused;
-    session.speed = aiming.speed;
-    aiming = null;
-  }
 }
 
 function openWindow(name: WindowId): void {
@@ -482,11 +460,10 @@ const togglePause = (): void => {
   // Whoever lets the game go on is done with the options.
   if (!byId('menu').hidden) {
     closeMenu();
-    if (!aiming) session.paused = false;
+    session.paused = false;
     return;
   }
-  // The clock stands for as long as the launcher is aimed.
-  if (aiming || held || session.world.over) return;
+  if (held || session.world.over) return;
   session.paused = !session.paused;
 };
 const setSpeed = (speed: number): void => {
@@ -495,7 +472,6 @@ const setSpeed = (speed: number): void => {
   ran?.picked();
   // A pause stays a pause (docs/design/raids-screen.md, 1.7.1).
   session.speed = speed;
-  if (aiming) aiming.speed = speed;
 };
 
 on('start', () => startNew('beginning'));
@@ -935,7 +911,6 @@ function step(real: number, now: number, unseen = false): void {
   show.empty = startScreen.isOpen;
   show.camera.keepOn(session.world.state.map.width, session.world.state.map.height);
   controls.follow(session.board());
-  aimHolds();
   show.lids.clicked = rackShown(session.board(), controls.inspected, controls.floor);
   show.update(session, real);
   controls.slide(show.slid.x, show.slid.y);

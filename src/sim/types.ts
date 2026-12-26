@@ -79,11 +79,6 @@ export type GameCommand =
   /** Combat gear for one otter whatever the lever; it does no other work. Rejects: noOtter, otterDown, unchanged. */
   | { type: 'otter.arm'; otter: number; on: boolean }
   /**
-   * A shockwave from the firing step the otter stands on, straight out from this outer wall tile (docs/design/raids-screen.md,
-   * 3.4), let off as soon as time passes: ordered in a pause it moves nobody yet. Rejects, in this order and at no cost: noOtter, otterDown, notGeared (also while it changes), stopping (its own bleeding), noStep, noCharge, noWall.
-   */
-  | { type: 'otter.shock'; otter: number; wall: TileIndex }
-  /**
    * Turrets that can be aimed by hand are sent to one monster, by its id, until it is dead or out of their range; a flame turret
    * that is too far from it is pointed at the place where it stands (`turret.hold`); -1 = they aim by themselves again. All of the named ones that can take the order do. Rejects only when none can, with the reason of the
    * first: noRaid, noMount, wrecked, notByHand, noMonster, outOfRange, noFire; and unchanged.
@@ -102,8 +97,6 @@ export type GameCommand =
    * none can, with the reason of the first: noOtter, otterDown, notGeared, leverUp, noMonster, outOfRange, noSight; and unchanged.
    */
   | { type: 'otter.aim'; otters: number[]; monster: number }
-  /** Back to a combat rack for another charge, and to its place again. Rejects: noOtter, otterDown, notGeared, hasCharge, noCharge (in no rack), unreachable. */
-  | { type: 'otter.charge'; otter: number }
   /** All otters: 'inside' = fall back from the walls, 'post' = back to the firing steps. Clears every order. */
   | { type: 'crew.stance'; stance: 'post' | 'inside' }
   /**
@@ -266,8 +259,6 @@ export type GameEventBody =
   | { type: 'structure.wrecked'; tile: TileIndex; mount: string }
   /** A standing wall or door was raised to a better one, or a door was cut into it. */
   | { type: 'wall.raised'; tile: TileIndex; from: string; def: string }
-  /** A shockwave straight out (dx, dy) from a wall tile: everyone it caught, from where to where. */
-  | { type: 'shock'; otter: number; wall: TileIndex; dx: number; dy: number; caught: { id: number; fromX: number; fromY: number; x: number; y: number }[] }
   /** A wall fell and opened a way in; `entered` of the `outside` monsters go for it. */
   | { type: 'breach'; tile: TileIndex; entered: number; outside: number }
   | { type: 'otter.struck'; otter: number; damage: number }

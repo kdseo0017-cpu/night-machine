@@ -13,7 +13,6 @@ import { dayNumbers, type Column, type DayConfig } from './day';
 import { growthNumbers, type GrowthConfig } from './growth';
 import { rescueNumbers, type RescueConfig } from './rescue';
 import { projects, type ProjectDef } from './research';
-import { shock, type ShockConfig } from './shock';
 import { walls, wallStructures, type WallsConfig } from './walls';
 import { skillNumbers, type SkillsConfig } from './skills';
 import { woundNumbers, type WoundsConfig } from './wounds';
@@ -400,7 +399,6 @@ export interface BattleConfig {
   };
   /** The steps of walls and doors; their records in `structures` are worked out from it. */
   walls: WallsConfig;
-  shock: ShockConfig;
   structures: Record<string, StructureDef>;
   weapons: Record<string, WeaponDef>;
   objects: Record<string, DeckObjectDef>;
@@ -777,7 +775,6 @@ export const battleNumbers: BattleConfig = {
     stone: { volume: 1, fuel: 0, piece: false },
     steel: { volume: 1, fuel: 0, piece: false },
     component: { volume: 1, fuel: 0, piece: false },
-    charge: { volume: 1, fuel: 0, piece: false },
     // One fills a tile of floor, four a rack [Claude, for testing].
     turret: { volume: 25, fuel: 0, piece: true },
     mortar: { volume: 25, fuel: 0, piece: true },
@@ -799,7 +796,6 @@ export const battleNumbers: BattleConfig = {
   fuel: { item: 'shale', capacity: 300, perHour: 10, perModule: 5 /* for each one beyond those of the start [director] */, refillBelow: 0.5, urgentHours: 5, noticeHours: 24 /* [director 2026-12-26, for testing] */ }, // [approved, for testing]
   travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */, accuracy: { anchored: 1, held: 0.9, ground: 0.5 } /* the three steps [director 2026-12-26], the numbers [ops, for testing] */ },
   walls,
-  shock,
   structures: {
     ...wallStructures,
     // Made at a workbench and only mounted here [director 2026-12-24]; what they are made of stands there.
@@ -908,7 +904,7 @@ export const battleNumbers: BattleConfig = {
         column: 'crafting',
         keepsHalf: true,
         draw: 5,
-        makes: ['turret', 'mortar', 'flame', 'charge', 'component'],
+        makes: ['turret', 'mortar', 'flame', 'component'],
         picks: true,
         dishes: false,
         researches: false,
@@ -920,7 +916,6 @@ export const battleNumbers: BattleConfig = {
           mortar: { takes: { steel: 80, component: 6 }, seconds: 120 },
           // Cheap, so that one stands beside every two basic turrets; as a building it needs the refinery's research [director 2026-12-25].
           flame: { takes: { steel: 30, component: 1, chemfuel: 20 }, seconds: 90 }, // the time [for testing]
-          charge: { takes: { chemfuel: 5 }, seconds: 30, needs: 'shockwave' }, // docs/design/raids-screen.md, 3.4 [for testing]
           component: { takes: { steel: 3 /* [director] */ }, seconds: 30 },
         },
         takes: { item: 'steel', per: 3, room: 80 },

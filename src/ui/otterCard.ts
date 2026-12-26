@@ -85,7 +85,5 @@ export function otterGizmos(session: Session, board: Board, o: Otter): Gizmo[] {
   // First of all: it cannot wait (docs/design/body-rooms-care.md, 12.4).
   if (!o.down && o.bleeding > 0) out.push({ sign: 'bandage', name: t('otter.stop'), on: o.stopping > 0, off: o.stopping > 0, ask: `stop:${Math.round((10 * stopTicks(board, o)) / board.config.tickRate) / 10}`, send: { type: 'otter.stop', otter: o.id } });
   if (!o.down) out.push({ sign: 'arm', name: t('otter.arm'), on: o.armed, ask: 'arm', send: { type: 'otter.arm', otter: o.id, on: !o.armed } });
-  // Its shockwave launcher, to be aimed. For another charge it is sent to the rack with the other mouse button.
-  if (!o.down && o.outfit === 'gear' && o.charge !== '') out.push({ sign: 'shock', name: t('otter.shock'), does: { aim: o.id } });
   return [...out, ...switches(board, o)];
 }

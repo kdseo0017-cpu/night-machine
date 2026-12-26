@@ -17,11 +17,9 @@ import { isSwap, planOnTile } from '../sim/battle/waiting';
 import { firingBefore, plannedMounts, standing, type Outlook } from '../sim/battle/outlook';
 import { outputOf } from '../sim/battle/tier';
 import { goalBefore, goalProblem } from '../sim/battle/travel';
-import { isOpen } from '../sim/battle/research';
-import { shockProblem } from '../sim/battle/shock';
-import type { Job, Otter } from '../sim/battle/types';
+import type { Job } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
-import { gunAim, launcherAim, letThemAim, turretAim, type Aim } from './aim';
+import { gunAim, letThemAim, turretAim, type Aim } from './aim';
 import { ottersAt } from './panels';
 import { hasTurret, hasWallUnder, planHere, planOfPart } from './parts';
 import { bunkerAt, callOf } from './rescueCall';
@@ -43,8 +41,6 @@ export type Tool =
   | { kind: 'drive' }
   /** Racks for a crop, tile by tile. */
   | { kind: 'crop'; def: string }
-  /** Aiming the shockwave launcher of an otter. The clock stands meanwhile (main.ts). */
-  | { kind: 'shock'; otter: number }
   /** Choosing where the next module goes. */
   | { kind: 'module' }
   /** Carrying a turret (`from` = its tile) or furniture (`from` = its id) to a new place. */
@@ -163,17 +159,6 @@ export class Controls {
     this.close();
   }
 
-  /** Takes the launcher of an otter in hand, or puts it away again. The otter stays selected. */
-  aim(board: Board, otter: number): void {
-    if (this.tool.kind === 'shock') return void this.putAway();
-    const problem = shockProblem(board, board.b.otters.find((o) => o.id === otter));
-    if (problem) return this.refuse(problem);
-    this.reset();
-    this.tool = { kind: 'shock', otter };
-    this.selected = otter;
-    this.clicked();
-  }
-
   /** The turrets that are picked and can be aimed by hand, by tile. */
   guns(board: Board): readonly number[] {
     const { inspected } = this;
@@ -181,21 +166,19 @@ export class Controls {
     return this.every ? sameKind(board, inspected) : handWeapon(board, inspected) ? [inspected] : [];
   }
 
-  /** How the launcher in hand or the picked turrets are aimed, or null. */
+  /** How the picked turrets or the chosen otter are aimed, or null. */
   aimed(board: Board): Aim | null {
-    if (this.tool.kind === 'shock') return launcherAim(board, this.tool.otter, this.hover);
     const turrets = turretAim(board, this.guns(board), this.monster, this.hover);
     return turrets ?? (this.tool.kind === 'hand' ? gunAim(board, [this.sent(board)], this.meant(board)) : null);
   }
 
   /**
-   * The monster that a right click means for the chosen otter, or -1. Where it could be sent, or fetch a charge, the mouse has
-   * to be on the monster itself; everywhere else one beside the mouse is meant as well, as with turrets.
+   * The monster that a right click means for the chosen otter, or -1. Where it could be sent the mouse has to be on
+   * the monster itself; everywhere else one beside the mouse is meant as well, as with turrets.
    */
   private meant(board: Board): number {
-    const otter = board.b.otters.find((o) => o.id === this.sent(board));
-    if (!otter) return -1;
-    return this.sendProblem(board) === null || this.fetches(board, otter) ? this.body : this.monster;
+    if (this.sent(board) < 0) return -1;
+    return this.sendProblem(board) === null ? this.body : this.monster;
   }
 
   /** Puts away the tool in hand, or what is being carried. False when there was nothing. */
@@ -248,8 +231,6 @@ export class Controls {
     const otter = board.b.otters.find((o) => o.id === this.selected);
     if (!otter) this.selected = -1;
     if (this.call && !callOf(board)) this.call = false;
-    const { tool } = this;
-    if (tool.kind === 'shock' && shockProblem(board, board.b.otters.find((o) => o.id === tool.otter))) this.tool = HAND;
     // The panel of a thing closes with the thing; bare floor has the panel of its room.
     if (this.inspected >= 0 && !(this.floor ? tellsOfRoom(board, this.inspected) : occupied(board, this.inspected))) this.closePanel();
     // A turret that is gone does not turn into its wall.
@@ -710,13 +691,6 @@ export class Controls {
       case 'repair':
         if (!needsRepair(board, hover)) return this.refuse('notDamaged');
         return send({ type: 'repair.order', tile: hover });
-      case 'shock': {
-        const aim = this.aimed(board);
-        if (!aim?.order) return this.refuse(aim?.why ?? 'noWall');
-        send(aim.order);
-        this.tool = HAND;
-        return;
-      }
       case 'dig':
         // It drives.
         return this.refuse('notAnchored');
@@ -766,13 +740,7 @@ export class Controls {
   /** Would the other mouse button send the selected otter to do what is under the mouse? */
   orders(board: Board): boolean {
     const otter = board.b.otters.find((o) => o.id === this.selected);
-    return otter !== undefined && this.hover >= 0 && (this.fetches(board, otter) || takesErrand(board, otter, this.hover));
-  }
-
-  /** Is that an otter in combat gear, and the rack under the mouse one that keeps charges for its launcher? */
-  private fetches(board: Board, otter: Otter): boolean {
-    const rack = board.b.objects.find((o) => o.id === board.d.objectOn[this.hover]);
-    return rack !== undefined && objectDef(board.cfg, rack).gearRack && otter.outfit === 'gear' && isOpen(board, board.cfg.shock.charge);
+    return otter !== undefined && this.hover >= 0 && takesErrand(board, otter, this.hover);
   }
 
   /**
@@ -785,7 +753,7 @@ export class Controls {
     if (this.sendGuns(session, board, when)) return true;
     const otter = this.sent(board);
     if (otter < 0 || this.tool.kind !== 'hand') return false;
-    if (this.shoots(session, board, when) || this.fetching(session)) return true;
+    if (this.shoots(session, board, when)) return true;
     const problem = this.sendProblem(board);
     if (problem) this.refuse(problem);
     else {
@@ -852,22 +820,12 @@ export class Controls {
     return true;
   }
 
-  /** Sends the chosen otter for charges, if that is what the rack under the mouse is for. */
-  private fetching(session: Session): boolean {
-    const board = session.board();
-    const otter = board.b.otters.find((o) => o.id === this.selected);
-    if (!otter || !this.fetches(board, otter)) return false;
-    session.send({ type: 'otter.charge', otter: otter.id });
-    this.clicked();
-    return true;
-  }
-
   /**
    * A right click with an otter chosen is always an order: it does this one thing first. Where there is nothing to do it
    * says why it does not go there. False = no otter is chosen.
    */
   order(session: Session): boolean {
-    if (this.send(session) || this.fetching(session)) return true;
+    if (this.send(session)) return true;
     const board = session.board();
     if (this.holdGuns(session, board) || this.letGuns(session, board)) return true;
     if (this.selected < 0) return false;

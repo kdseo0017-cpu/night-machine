@@ -205,9 +205,6 @@ export interface Monster extends Stride {
   did: number;
   /** Has not yet rolled for the holes that were already open when its raid started. */
   rollOnArrival: boolean;
-  /** After a shockwave: ticks at which it does something again, and at which it walks at its own pace again. */
-  stunnedUntil: number;
-  slowUntil: number;
 }
 
 /** A tile from which a wall or door is being struck, with its crowd. Exists only while a striker holds it. */
@@ -310,12 +307,6 @@ export interface Otter extends Stride {
   armed: boolean;
   /** Ticks until its gun is ready. */
   reload: number;
-  /** What its launcher is loaded with, an item; '' = nothing. Only in combat gear. */
-  charge: string;
-  /** It is on its way to a combat rack for a charge, or loading there: the tile it goes back to; -1 = it is not. */
-  refill: TileIndex;
-  /** The outer wall tile over which it lets off its launcher as soon as time passes; -1 = none. */
-  fires: TileIndex;
   /** Id of the monster the player has it shoot at; -1 = it aims by itself. Only in combat gear, on its feet and called to fight. */
   sentAt: number;
   // Skills and food
