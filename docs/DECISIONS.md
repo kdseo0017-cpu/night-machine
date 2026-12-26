@@ -2305,7 +2305,7 @@ The director worked out this baseline with an outside assistant and passed it on
 - *Ops' measurement — the stalled turret plan is common:* 19 of 60 games to day 16, 13 to 34 hours of work each, on days 4 to 7 as well as later; the components need not be at their target. Mended first after the file of 13:00 UTC.
 - **Decided — a save need not open in a later file.** The director starts anew with every big change and paces that alone; no work carries the condition that old saves go on. A game saved and loaded within one file still goes on exactly. (director)
 - *Session's measurement — the checks:* the whole check on one machine of four cores 19.6 to 7.6 minutes, on GitHub 9.6 to 13.5 to 3.3. Nothing asked less often: 797,000 questions compared with the old invariants, not one answer different; three planted faults were caught. This replaces the times above.
-- **Decided — how hard the working sessions think (director):** the hardest work that leads code at high effort, ordinary work that leads code at medium effort (sessions opened from now on), explorer and implementers as set in their files. Above high only later, for a large review or advice, or where a large direction is chosen.
+- **Decided — how hard the working sessions think (director):** the hardest work that leads code at high effort, ordinary work that leads code at medium effort (sessions opened from now on), explorer and implementers as set in their files. Above high only later, for a large review or advice, or where a large direction is chosen. *(Changed 2026-12-26: made plainer in addendum 52.)*
 - **The staging of the late weapons went on at 12:47 UTC (director's word);** both sessions had been stopped by a usage limit before anything was made.
 - *Fault made and mended the same day:* in a merge the light quality lost two names of its shader, and the whole base was black in the dark while every test was green. Ops saw it on a picture before the file went out. Since then a message of WebGL, also a warning, fails the walks, a test reads every shader, and ops opens each file in light, medium and high, by day, in a raid at night and in the dark era.
 - **The 11th file of build 3 (f392dfe, save version 27) went to the director at 12:56 UTC:** the new screen with the generator's card, three otters chosen at the start, wounds and care, three ways to order, goods for one rack, flame turrets aimed by hand, a base that goes dim in a raid. Full check green (1,551 tests). Beside the 10th a tick takes 1 to 4% more, 8% in the director's own busiest hour. Not in it: the fourth otter, the pull to the gate, basic turret and mortar by hand, the front tile of machines, the smelter's pace, the new dark era, the commander, the late weapons.
@@ -2698,3 +2698,29 @@ From three long exchanges with the director on fuel, power and logistics, with a
 ### Looks
 - **Decided — the thermite gun is final with round 9 (director).**
 - **Decided — the rocket launcher is still a little short of it (director);** the beam's direction is right, but where it lands it looks like cotton wool or steam: less haze, a sharper core (director, agreeing with an outside assistant).
+
+## 2026-12-26 (addendum 52) — six weapons on one range, and the next round of railgun and autocannon
+
+### Weapons that fire together
+- **Decided — the plan for six weapons that disturb each other in the picture is started (director).** No exceptions for pairs of weapons: every weapon writes to and reads from shared parts.
+- **Decided — more working sessions are welcome where that is faster (director).** *Ops' split:* one session joins the weapons (order by height, light, wind, a ceiling for smoke), one has the ground (heat, soot, craters), one the test scenes, the limits and a speed test for the director's own computer.
+- *Measurement:* all six stand on one base (`claude/build-3-fast-look`, 414b982); each looks as it did alone. Effects take 1.7 ms in the middle and 9.6 ms at worst with all six firing (aim: 3 and 6), without a graphics card.
+- **Decided — four additions to the rocket launcher (director):** smoke throws a shadow by day, the rockets' trails, craters, and earth that leaps up before the fire.
+
+### Railgun, round 3
+- **Decided — the shot is too weak (director):** the round is so fast and hot that it reads as a very long thin blue ellipse or a line; the gun is brighter when it fires after charging; the sonic boom is driven as far as it goes. Whether the boom also knocks monsters over is open.
+- **Decided — the body is tuned too (director; its direction stays):** two separate rails that get very slightly thinner toward the end, coils that spread less toward the end, blue light inside. This takes back the word of ops that the body was final.
+
+### Autocannon, round 4
+- **Decided — the shape is right, but it is too big (director).** Only what turns gets smaller, by 20 to 25 %; the barrels keep their length, so that it is plain to see that it fires over a wall of one tile.
+- **Decided — a round that hits a monster ends there, with a visible strike (director);** the same goes for the basic turret.
+
+### Shapes of the weapons
+- **Decided — after seeing the weapons side by side, some of them are tuned a little, in shape only (director).** Which ones and how is open.
+
+### Smaller things
+- *[for testing]* (ops, told to the director) "Harvest now" goes before ordinary work.
+- *Ops' note:* the independent review of file 13-1 found nothing fatal; one middling and four small faults went to the session for faults.
+
+### How the work runs
+- **Decided — ordinary work that leads code runs at medium effort, but hard work that would be costly to do over runs at high (director).** For now the working sessions stay at high.
