@@ -1279,6 +1279,24 @@ Decided in `docs/DECISIONS.md`, addenda 46 and 47; the rules as they are built s
 - **RD-R8 On the screen.** The line on the steps stands in a turret's or an otter's card only while the machine drives, not for mortars and flame turrets, and for otters only in combat gear. During the silent seconds the turret's card and the lever say "Silent while the anchor moves". The button to depart is no longer dimmed in a fight.
 - **RD-R9 The bots** still have the machine stand for a fight: with the lever they give the order to anchor.
 
+## Large guns: the autocannon (2026-12-26)
+
+Decided in `docs/DECISIONS.md`, addendum 49; the rules as they are built stand in `docs/design/raids-screen.md`, 1.4.10 to 1.4.12.
+
+**Open, for the director:** the price of the autocannon, its research, and when it opens. Its record says `undecided`: no button and no plan until then, only the lab, tests and `debug.build` place it. With no price a repair of it costs time and no goods. Its building time (6 s, as the mortar's) is *[Claude, for testing]* and counts only for repairs and moves today.
+
+### Claude's readings (built this way, not approved yet)
+
+- **LG-R1 The middle.** Range is counted from the middle of the block, and shots leave from there.
+- **LG-R2 A block in the hull.** Tiles of the block may themselves be tiles of the outer wall; then the gun fires over that line as well.
+- **LG-R3 Corners.** The tile where two outer walls meet, at an outer or an inner corner, belongs to both lines, so a block that touches or takes that tile fires over both.
+- **LG-R4 Beyond the end of a line** the gun also sees the ground that lies straight on from it.
+- **LG-R5 Eyes.** What a large gun sees, mortars may fire at, as with what any turret sees.
+- **LG-R6 Shifting.** A gun may be moved by less than its own size onto a block that overlaps the old one.
+- **LG-R7 With the mouse** on any tile of a block the gun in hand goes onto that block. A stroke with the button held down draws no large guns.
+- **LG-R8 The bots** that play sensibly do not build it until it has a price.
+- **LG-R9 A gun that is longer than wide** (2 by 3) needs a way to be turned, which is not built.
+
 ## Small windows (2026-12-25)
 
 The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.

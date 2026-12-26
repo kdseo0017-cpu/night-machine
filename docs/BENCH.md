@@ -20,7 +20,7 @@ otherwise.
 |---|---|
 | `modules`, `tier` | 1 to 4 closed modules; tier of the generator |
 | `walls`, `doors`, `inner` | step 1 to 3 for all sides, or `walls.north=2`; doors in the hull; walls between modules |
-| `turrets`, `place` | `turret:6,mortar:1,flame:2`, spread `even`ly or `corners` first; or exact tiles in a file |
+| `turrets`, `place` | `turret:6,mortar:1,flame:2`, spread `even`ly or `corners` first; or exact tiles in a file. A gun that takes a block of walls stands right behind the hull, by its top-left tile, and its walls come with it |
 | `furniture` | `typical` (what the bots have in their first two modules) or `none`; or a list in a file |
 | `steps`, `otters` | firing steps; `otters.count`, `otters.arms` (`steps`, `rack`, `none`), `otters.shooting`, `otters.mood` |
 | `monsters`, `side` | `shard:24,shelled:4`; `east`, `south`, `west`, `north`, or `all` = in turn |
