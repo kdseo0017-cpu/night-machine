@@ -22,6 +22,8 @@ export interface Mounted {
   set(places: readonly Place[], deck: Deck): void;
   /** The first one fires after so many seconds. */
   wind(seconds: number): void;
+  /** Its next shot is meant for that place, in tiles from the corner of the base, if it can be told. */
+  aimFor?(x: number, y: number, deck: Deck): void;
   ready(): boolean;
 }
 export interface Mount {
@@ -40,6 +42,7 @@ const ofPack = (id: Id, name: string, tiles: readonly [number, number], made: (s
       guest: trial,
       set: (places, deck) => trial.set(id, form, places.map((p) => ({ ...p, x: deck.x + p.x, y: deck.y + p.y }))),
       wind: (seconds) => trial.wind?.(seconds),
+      aimFor: (x, y, deck) => trial.aimFor?.(deck.x + x, deck.y + y),
       ready: () => trial.ready(),
     };
   },
@@ -111,7 +114,9 @@ export const MOUNTS: readonly Mount[] = [
           guest.set(1, 1, 3);
           late = Math.max(0, seconds - CHARGE);
           age = 0;
+          guest.aimFor(null);
         },
+        aimFor: (x, y) => guest.aimFor({ x, y }),
         ready: () => guest.ready,
       };
     },

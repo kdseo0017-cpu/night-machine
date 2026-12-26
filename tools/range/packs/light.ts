@@ -187,6 +187,11 @@ export class LightGuest implements Guest {
     this.dazzle = 0;
   }
 
+  /** The beam burns this place, in tiles from the corner of the base, wherever the crowd is; null = where it is thickest. */
+  aimFor(place: { x: number; y: number } | null): void {
+    this.great.mark = place;
+  }
+
   /** They fire as soon as they can, or the beam is two seconds before it. */
   fire(): void {
     if (this.weapon === 1) this.great.fire();

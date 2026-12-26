@@ -100,9 +100,11 @@ export class Soaks {
     this.mesh.visible = false;
     scene.add(this.mesh);
     // The same once more over the smoke, half as strong: what is this hot is seen through it.
+    const { uniforms } = material;
+    material.uniforms = {}; // both share them; textures of render targets cannot be cloned
     const light = material.clone();
     light.defines = { THROUGH: 1 };
-    light.uniforms = material.uniforms;
+    light.uniforms = material.uniforms = uniforms;
     this.through = new THREE.Mesh(g, light);
     Object.assign(this.through, { name: 'soaks', frustumCulled: false, renderOrder: through, visible: false });
     scene.add(this.through);

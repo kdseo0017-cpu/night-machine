@@ -10,6 +10,7 @@ import type { Quality } from '../../src/ui/painter';
 import { NO_SIGNS } from '../../src/ui/signs';
 import { Show } from '../../src/ui/show';
 import { Arena, type Plan } from './arena';
+import { FIVE, type Scene } from './five';
 import { ASH, mountOf, MOUNTS, type Id, type Mounted } from './mounts';
 import type { Field, Place } from './pack';
 
@@ -26,15 +27,9 @@ const PLACES: Record<Id, readonly Place[]> = {
   rail: [{ x: 16, y: 4, angle: 0 }],
   light: [{ x: 1.5, y: 6.5, angle: N }],
 };
-/** Which weapons, how many of each, and after how many seconds the first shot of each falls. */
-interface Scene {
-  name: string;
-  weapons: Partial<Record<Id, { count?: number; at: number }>>;
-  /** Seconds until all of it has been seen once. */
-  long: number;
-}
 const late = { autocannon: { count: 2, at: 1 }, thermite: { at: 2 }, rockets: { at: 2.4 }, rail: { at: 3 }, pulse: { at: 3.6 } };
 export const SCENES: Record<string, Scene> = {
+  ...FIVE,
   none: { name: '무기 없음', weapons: {}, long: 6 },
   ...Object.fromEntries(MOUNTS.map((m) => [m.id, { name: m.name, weapons: { [m.id]: { at: m.id === 'light' ? 6 : 1 } }, long: m.id === 'light' ? 13 : 9 }])),
   two: { name: '로켓 2대', weapons: { rockets: { count: 2, at: 1 } }, long: 9 },
@@ -57,7 +52,8 @@ let age = 0;
 const show = new Show(() => {}, () => {});
 const view = byId('view');
 const scene = (): Scene => SCENES[set.scene] ?? (SCENES.late as Scene);
-const here = (): [Id, { count?: number; at: number }][] => Object.entries(scene().weapons) as [Id, { count?: number; at: number }][];
+type Armed = NonNullable<Scene['weapons'][Id]>;
+const here = (): [Id, Armed][] => Object.entries(scene().weapons) as [Id, Armed][];
 let paint = brush();
 let mounted: { id: Id; at: number; it: Mounted }[] = [];
 let arena = open();
@@ -67,21 +63,21 @@ function brush(): LookPainter {
   show.cues = made.cues;
   return made;
 }
-function spots(id: Id, count = 1): readonly Place[] {
-  return PLACES[id].slice(0, count);
+function spots(id: Id, { count = 1, places = PLACES[id] }: Partial<Armed> = {}): readonly Place[] {
+  return places.slice(0, count);
 }
 
 function open(): Arena {
   const block: [number, number][] = [];
-  for (const [id, { count }] of here()) for (const p of spots(id, count)) {
+  for (const [id, armed] of here()) for (const p of spots(id, armed)) {
     if (id === 'rail') for (const dx of [-2, -1, 0]) for (const dy of [-1, 0]) block.push([p.x + dx, p.y + dy]);
     else if (mountOf(id).tiles[0] === 2) for (const dx of [-1, 0]) for (const dy of [-1, 0]) block.push([p.x + dx, p.y + dy]);
   }
   const plan: Plan = {
-    modules: [{ x: 9, y: 0, closed: true }], blocks: block, quiet: true, shove: 1,
-    turrets: [], lamps: [[0, 0], [8, 0], [17, 0], [17, 8]], mortars: [], flames: [], shells: 5, steps: [], waves: 0,
+    modules: [{ x: 9, y: 0, closed: true }], blocks: block, quiet: !scene().guns, shove: 1,
+    turrets: [], lamps: scene().guns ? [] : [[0, 0], [8, 0], [17, 0], [17, 8]], mortars: [], flames: [], ...scene().guns, shells: 5, steps: [], waves: 0,
     crowd: set.crowd, from: ['n'],
-    heaps: [{ x: 4.5, y: -9, r: 4.5, share: 60 }, { x: 14, y: -9.5, r: 4.5, share: 60 }, { x: 27, y: 4, r: 4, share: 45 }, { x: -5, y: -7, r: 2.5, share: 18 }, { x: 22, y: -7, r: 2.5, share: 17 }],
+    heaps: scene().heaps ?? [{ x: 4.5, y: -9, r: 4.5, share: 60 }, { x: 14, y: -9.5, r: 4.5, share: 60 }, { x: 27, y: 4, r: 4, share: 45 }, { x: -5, y: -7, r: 2.5, share: 18 }, { x: 22, y: -7, r: 2.5, share: 17 }],
     room: [{ def: 'heart', x: 3, y: 3, turned: false }, { def: 'fuelTank', x: 6, y: 4, turned: true }, { def: 'smelter', x: 6, y: 6, turned: false }, { def: 'materialRack', x: 10, y: 6, turned: false }, { def: 'materialRack', x: 12, y: 6, turned: false }, { def: 'bed', x: 11, y: 3, turned: false }],
     otters: [[4, 7], [10, 4], [13, 7]],
   };
@@ -144,8 +140,10 @@ function begin(): void {
   paint.settle(arena.session);
   const { deck } = arena.session.board().b;
   for (const { id, at, it } of mounted) {
-    it.set(spots(id, scene().weapons[id]?.count), deck);
+    const armed = scene().weapons[id];
+    it.set(spots(id, armed), deck);
     it.wind(at);
+    if (armed?.aim) it.aimFor?.(...armed.aim, deck);
   }
   arena.pull(true);
   mark();
@@ -156,7 +154,10 @@ function look(across: number, x: number, y: number): void {
 }
 function centre(): void {
   show.centre(arena.session);
-  look(25 * Math.max(1, innerWidth / Math.max(1, innerHeight)), 10, -2);
+  const across = innerWidth / Math.max(1, innerHeight);
+  // As much is seen up and down in a narrow window as in a wide one.
+  const [wide, x, y] = scene().look ?? [40, 10, -2];
+  look(wide * Math.max(0.625, across / 1.6), x, y);
 }
 
 function change(to: Partial<Settings>): void {
@@ -169,6 +170,7 @@ function change(to: Partial<Settings>): void {
   }
   if (other || set.scene !== was.scene) arm();
   begin();
+  if (set.scene !== was.scene) centre();
 }
 
 let unseen = 0;
@@ -319,12 +321,17 @@ if (!FILM) requestAnimationFrame(frame);
 /** For the tools. */
 (globalThis as Record<string, unknown>).range = {
   scenes: Object.fromEntries(Object.entries(SCENES).map(([id, s]) => [id, s.long])),
+  five: FIVE,
   set: (to: Partial<Settings> & { calm?: boolean }) => {
     const { calm: on, ...rest } = to;
     if (on !== undefined) quiet(on);
     change(rest);
   },
   scene: () => set.scene,
+  /** The same moment under another sky; nothing starts again. */
+  under: (sky: Settings['sky']) => {
+    set.sky = sky;
+  },
   start: begin,
   ready,
   centre,
