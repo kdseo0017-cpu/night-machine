@@ -86,7 +86,7 @@ first picture (`bakedMB` does not count those of the weapons): a missing firebal
 
 ## Weapons that act on each other (order of ops, 2026-12-26)
 
-No code for pairs of weapons: each writes into a few common parts and reads from them. Order: height (done), light (done), wind.
+No code for pairs of weapons: each writes into a few common parts and reads from them. Order: height, light, wind (all done).
 The ground is the thermite session's, scenes and limits are the checks session's.
 
 **Height and thickness: one map of the smoke** (`src/ui/look/gl/veil.ts`). Sorting draw calls cannot do it: a cloud is one
@@ -122,4 +122,35 @@ whoever makes them; whatever lies there gives way to what came later.
 
 **Lamps of the base** (`Guest.dim`, `Guest.sag`): of several weapons that dim them the darkest wish wins.
 
-Numbers to judge by eye, all [Claude, for testing]: `VEIL.thick`, `HOT`, `GREAT.falls`, `GREAT.sides`, `GREAT.thin`, the rim of the hole.
+**Wind: every great blow shoves the smoke, dust and sparks of all others** (`src/ui/look/gl/wind.ts`). A weapon writes its blows in
+`light()`, as with `shaft`; whatever floats reads them. Nobody knows whose smoke it moves or whose blow moved it. Four kinds:
+
+| call | who | what the smoke of others does |
+|---|---|---|
+| `wind.burst(owner, x, z, wide, age)` | rockets, mortar, the beam at its landing and with each surge of its light, the burst of the thermite gun (weak) | gives way outward, a little late farther off, swings a little too far, turns in eddies, comes back within 1 to 6.5 s |
+| `wind.blows(...)` | the autocannon while it fires | a gentle push before the mouth, without a front |
+| `wind.slit(owner, from, to, half, age, speed)` | railgun | a clean cut that runs along with the slug and closes unevenly within 0.3 to 2.7 s |
+| `wind.press(owner, x, z, radius, pull, flat)` | pulse, from its own times | is drawn in, then lies flat until it ends; it is never pushed away |
+
+  - a cloud keeps its volume: what lay r tiles off lies at the root of r2 + a2 afterwards. Nothing is deleted, only a cut is empty
+  - a weapon's own smoke never feels its own blows, for its maker has drawn them. So `fx/push.ts` stays, for the rockets' own smoke only
+  - a baked cloud looks back where its smoke came from (`WIND_BACK`, `windBox`), and so do the smoke over burning iron, the railgun's trail
+    and the dust of its bow wave; puffs, trails, veils, sparks and embers are moved in the vertex shader (`WIND_ON`); the rockets' haze gets a jolt in its map of the air. New smoke: `feels(mesh)` once, and one of the two
+  - a cloud is stretched, never folded over itself (that looks like stirred paint): unevenness stays small beside its own length
+  - a cloud's rectangle grows only towards where it is shoved (`windBox`). To grow it on all sides doubled the cost of drawing it
+  - not moved: marks on the ground, monsters, the base, lights, muzzle fire, ribbons of light, the dust motes in the lamps, the shadows that
+    smoke throws, and the root of a flame (only what streams off it)
+  - at most 20 blows at once, 4 for one cloud; the weakest fade first. Light quality: 8 and 2, without eddies
+  - the game itself carries none of it: without weapons on trial no shader is changed
+Cost, all six, 1680x1050, four runs in turn with the state before (2f5f3a3) on one computer: high 2.3 to 2.6 ms in the middle and 5.8 to 6.9
+at the worst hundredth, before 2.3 and 5.8 to 6.8; light quality 2.1 to 2.6 and 4.5 to 5.7, before 2.2 to 2.3 and 4.3 to 4.9. So the worst
+hundredth stands at the limit of 6 ms with the wind and without; asking the wind takes less than 0.1 ms of a picture (40 questions at most).
+No shader is built in play. Drawing without a graphics card, at its dearest of three moments: 1.77 s instead of 1.35, light quality 0.54
+instead of 0.44; what a player's card needs for it is not measured.
+Proof as above, day and night, mean difference of 255 at the worst of three or four moments: autocannon 0.001, thermite 0.021, pulse 0.023,
+rail 0.003, beam 0.010, rockets 0.13. What differs is the dust round the monsters' feet: it is nobody's own, so every blow moves it.
+Mind with the rockets: which of their sheets of smoke lies on top follows from which was loaded first, so two loads of the same page can
+differ by 0.24. It was so before the wind; compare only pairs with the same order.
+
+Numbers to judge by eye, all [Claude, for testing]: `VEIL.thick`, `HOT`, `GREAT.falls`, `GREAT.sides`, `GREAT.thin`, the rim of the hole;
+`WIND`, and beside each weapon how far it shoves: `AIR.shoves`, `MORTAR_AIR`, `THRUSTS`, `SLIT`, `BREATH`, `BURST.shoves`, `AFTER`.

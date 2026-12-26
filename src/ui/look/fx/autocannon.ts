@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { Board } from '../../../sim/battle/battle';
 import type { MonsterView, Show } from '../../show';
 import { GROUND_Y, WALL_H } from '../dims';
+import { wind } from '../gl/wind';
 import type { Guest, Stage } from '../fx';
 import type { Vec3 } from '../gl/geo';
 import { SHAPE } from '../gl/sprites';
@@ -102,6 +103,8 @@ const SHAKE = { back: 0.055, tremble: 0.022 };
 /** Seconds a round is kept after it has struck; the shot itself until its smoke is gone. */
 const LIFE = 1.4;
 const LASTS = GAS.life;
+/** Tiles before the mouth and tiles wide that its gas pushes the smoke of others, and seconds after the last shot when that is over. [Claude, for testing] */
+const BREATH = { ahead: 0.7, wide: 0.42, over: 0.7 } as const;
 
 /** What becomes of a round that strikes: the firing range says so, by the game's numbers. */
 export type Outcome = 'bites' | 'skips' | 'kills' | 'gone';
@@ -481,6 +484,11 @@ export class Autocannon implements Guest {
   }
 
   light(rig: LightRig, calm: boolean): void {
+    // The gas from the mouth pushes the air there a very little, for as long as it fires.
+    for (const g of this.guns) if (g.since < BREATH.over) {
+      const p = this.place(g, BODY.mouth + BREATH.ahead, 0);
+      wind.blows(rig.owner, p.x, p.y, BREATH.wide * (1 - smoothstep(0.08, BREATH.over, g.since)), WALL_H + BODY.up);
+    }
     // Guns that stand together light the ground together: one lamp for all of them, in their middle.
     const left = this.guns.filter((g) => g.glow > 0.01);
     while (left.length > 0) {

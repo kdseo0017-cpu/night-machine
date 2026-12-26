@@ -16,6 +16,7 @@ import { CORE, Torn, type Standing, type Strain } from '../../../src/ui/look/fx/
 import { Scorch } from '../../../src/ui/look/fx/scorch';
 import { LINE, RAZOR, SWELL, type Ribbons } from '../../../src/ui/look/fx/ribbon';
 import type { LightRig } from '../../../src/ui/look/lights';
+import { wind } from '../../../src/ui/look/gl/wind';
 import type { Vec3 } from '../../../src/ui/look/gl/geo';
 import type { Rig } from '../../../src/ui/look/models';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
@@ -43,6 +44,8 @@ export const BEATS: readonly (readonly [number, number])[] = [[0, 1], [0.37, 0.1
 const GROWS = { from: 4.3, to: 6.1, by: 4.5 };
 /** Seconds after the shot at which the three chips of the gun go dark, one by one; up to so much sooner or later. They follow no beat of the light. [Claude, for testing] */
 const CHIPS = { at: [0.9, 2.5, 4.1], off: 0.4 };
+/** At its landing, and with each surge of the light that is drawn for the shot, it drives the smoke of all others away: how far (of its radius). [Claude, for testing] */
+const THRUSTS = { lands: 1.15, surges: 0.85 };
 /** The first front runs about 14 tiles, the later ones a little less. */
 const frontOf = (i: number, s: number): number => (i === 0 ? 1.5 + 14 * (1 - Math.exp(-2.6 * s)) : 2 + 13 * (1 - Math.exp(-2.6 * s)));
 /** How hard it shakes: at the blow, all the while, and at the very end (director, 2026-12-26: 1.25 in the last 0.4 seconds). */
@@ -629,6 +632,12 @@ export class Great {
     // The smoke that hangs there opens where the light goes through it, and closes slowly.
     const through = on < 0 ? 0 : off < 0 ? smooth(on / 0.12) : 1 - smooth(off / 0.9);
     if (through > 0) shaft(this.spot.x, this.spot.y, this.size * 0.5, through);
+    // Where it comes down, and each time it surges, it drives the smoke of others outward; that comes back once the light is gone.
+    const thrust = (at: number, much: number): void => {
+      if (on > at) wind.burst(rig.owner, standing.x, standing.y, much * R * (1 - Math.exp(-(on - at) / 0.12)), on - at, { back: [COURSE.sweep + 0.4 - at, COURSE.sweep + 7 - at] });
+    };
+    thrust(0, THRUSTS.lands);
+    for (const { at } of this.surges) thrust(at, THRUSTS.surges);
     if (on >= 0 && off < 0) {
       // One lamp throws the shadows; it is as strong as the light that can be seen.
       const k = 1.8 * power * steady(on) * this.waver * (calm ? gentle(on) : 1) * (this.heavy ? FOOT.world : 1);

@@ -17,7 +17,8 @@ import { buildModel, litRig } from '../stamp';
 import type { Burst, Strokes } from '../strokes';
 import { FLASH, type Tier } from '../tiers';
 import { Plumes, type Plume, type PlumeLook } from './plumes';
-import { PUSHES, setPushes } from './push';
+import { PUSHES, setPushes, type Push } from './push';
+import { wind } from '../gl/wind';
 import { SmokeShade } from './shade';
 import { Spikes } from './spikes';
 import { along, Trails, type P3, type Way } from './trails';
@@ -116,9 +117,9 @@ const flipped = (salvo: number): 1 | -1 => (salvo % 2 === 0 ? -1 : 1);
 const together = (age: number): number => { let t = age; for (let i = 0; i < 3; i++) t += STRIKES.rush * (1 - Math.exp(-Math.max(0, age - i * GROUP.apart) / STRIKES.rush)); return STRIKES.pace * t; };
 /**
  * Each blow shoves aside what hangs around it (push.ts), and what shoves is its fire: which part of the fire's half width the hole is, always less than the fire
- * itself, so that both touch and no bare ground shows between them; how far ahead of the strike its middle lies (tiles of the bake); the seconds in which it opens; from when to when the rising heat draws the smoke in again, and by how much; and after which nothing is left that it moved.
+ * itself, so that both touch and no bare ground shows between them; how far ahead of the strike its middle lies (tiles of the bake); the seconds in which it opens; from when to when the rising heat draws the smoke in again, and by how much; and after which nothing is left that it moved. The smoke of other weapons (gl/wind.ts) gives way to the whole fire: so many times as far.
  */
-const AIR = { part: 0.5, ahead: 0.6, opens: 0.09, back: [0.6, 2.8, 0.5], over: 7 } as const;
+const AIR = { part: 0.5, ahead: 0.6, opens: 0.09, back: [0.6, 2.8, 0.5], over: 7, shoves: 3 } as const;
 /** Of a rocket that flies through smoke: half the width of what it tears open, the seconds between the spots that push, and after which second of its flight; fires younger than so many seconds stay whole. */
 const TEAR = { wide: 0.45, apart: 0.05, from: 0.12, fire: 1 } as const;
 /**
@@ -596,7 +597,13 @@ export class Rockets implements Guest {
     return null;
   }
 
+  /** What its strikes do to the smoke that hangs there: to its own (push.ts), and to that of others (gl/wind.ts). */
+  private pushes(): Push[] {
+    return this.fallen.filter((b) => b.age < AIR.over).sort((a, b) => a.age - b.age).map((b) => ({ x: b.x + Math.cos(b.turn) * AIR.ahead * scaleOf(b), y: b.y + Math.sin(b.turn) * AIR.ahead * scaleOf(b), wide: (1 - AIR.back[2] * smoothstep(AIR.back[0], AIR.back[1], b.age)) * AIR.part * (this.strikes[b.seed % this.strikes.length]?.half(STRIKE.ignite + elapsed(b)) ?? 0) * scaleOf(b) * (1 - Math.exp(-b.age / AIR.opens)), age: b.age, of: group(b.shot) ? b.salvo : -1 }));
+  }
+
   light(rig: LightRig, calm: boolean): void {
+    for (const p of this.pushes()) wind.burst(rig.owner, p.x, p.y, AIR.shoves * p.wide, p.age);
     const { lamp } = JETS;
     const dim = calm ? 0.35 : 1;
     for (const [i, g] of this.guns.entries()) {
@@ -824,7 +831,7 @@ export class Rockets implements Guest {
   private clouds(calm: boolean, rig: LightRig): void {
     const { put } = this;
     let any = false;
-    const blows = this.fallen.filter((b) => b.age < AIR.over).sort((a, b) => a.age - b.age).map((b) => ({ x: b.x + Math.cos(b.turn) * AIR.ahead * scaleOf(b), y: b.y + Math.sin(b.turn) * AIR.ahead * scaleOf(b), wide: (1 - AIR.back[2] * smoothstep(AIR.back[0], AIR.back[1], b.age)) * AIR.part * (this.strikes[b.seed % this.strikes.length]?.half(STRIKE.ignite + elapsed(b)) ?? 0) * scaleOf(b) * (1 - Math.exp(-b.age / AIR.opens)), age: b.age, of: group(b.shot) ? b.salvo : -1 }));
+    const blows = this.pushes();
     // A rocket that flies through older smoke tears it open; it closes again behind.
     for (const f of this.flights) {
       for (let k = 0; k < 3; k++) {
