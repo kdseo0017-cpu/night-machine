@@ -4,8 +4,8 @@ import { battleConfig, COLUMNS, type BattleConfig, type StartDef } from '../../c
 import { hashWorld, loadWorld, saveWorld } from '../../core';
 import type { GameCommand, GameEvent } from '../types';
 import { readBattle, type Board } from './battle';
-import { fuelWorth, total } from './goods';
-import { callingTurrets } from './loading';
+import { ammoLiesWhere, fuelWorth, total } from './goods';
+import { callingTurrets, heldBack } from './loading';
 import { inMagazines, readAmmo } from './rounds';
 import { BARE, HOUSE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setAmmo, stageRaid, type Bench } from './testHelpers';
 import type { Otter } from './types';
@@ -368,6 +368,25 @@ describe('who loads it', () => {
     expect(mended({}, Math.floor(FULL / 5))).toBeLessThanOrEqual(plain * 1.5);
   });
 
+  it('is loaded by one who mends a wall when nobody else can, and by one only', () => {
+    const t = make({}, { turrets: [[8, 0], [0, 0], [0, 8]].map(([x, y]) => ({ def: GUN, x: x!, y: y! })) });
+    give(t, { tile: t.at(5, 5) }, ROUND, 400);
+    setAll(t, { armed: false });
+    siege(t, [[12, -3], [-4, 4]]);
+    const mending = (): number => t.b.otters.filter((o) => t.b.jobs.some((j) => j.kind === 'repair' && j.id === o.job)).length;
+    for (const [x, y] of [[1, 0], [3, 0], [5, 0], [0, 2], [0, 5]]) t.b.damage[String(t.at(x!, y!))] = B.structures.wall!.hp - 1;
+    t.until(() => mending() === t.b.otters.length, t.seconds(60));
+    for (const key of Object.keys(t.b.magazines)) setAmmo(t, Number(key), 0);
+    t.run(2 * B.otter.thinkTicks);
+    expect([loaders(t).length, mending()]).toEqual([1, t.b.otters.length - 1]);
+    let most = 0;
+    t.until(() => {
+      most = Math.max(most, loaders(t).length);
+      return Object.keys(t.b.magazines).every((key) => left(t, Number(key)) > 0);
+    }, t.seconds(120));
+    expect(most).toBe(1);
+  });
+
   it('is loaded in turn after a raid too, as long as the lever is down', () => {
     const t = make();
     give(t, { tile: t.at(5, 5) }, ROUND, 200);
@@ -382,16 +401,77 @@ describe('who loads it', () => {
   });
 
   it('shares out what is too little for all while a turret stands empty, and brings a whole store otherwise', () => {
-    const first = (stock: number, empty: number, planned = false): number => {
+    const first = (stock: number, empty: number, planned = false, begun = false): number => {
       const t = make({}, { turrets: [[8, 0], [0, 0], [0, 8]].map(([x, y]) => ({ def: GUN, x: x!, y: y! })) });
-      Object.keys(t.b.magazines).slice(0, empty).forEach((key) => setAmmo(t, Number(key), 0));
+      const guns = Object.keys(t.b.magazines);
       give(t, { tile: t.at(5, 5) }, ROUND, stock);
-      // Nothing is there to build it of, so it stays a plan.
+      // Nothing is there to build it of, so it stays a plan, unless it has been brought already.
       if (planned) t.step({ type: 'build.place', def: GUN, tile: t.at(8, 8), turned: false });
+      const plan = t.b.jobs.find((j) => j.layer === 'mount');
+      if (plan && begun) {
+        const [item] = Object.keys(plan.cost);
+        plan.got = { [item!]: 1 };
+        t.b.made[item!] = (t.b.made[item!] ?? 0) + 1;
+      }
+      guns.slice(0, empty).forEach((key) => setAmmo(t, Number(key), 0));
       return eventsOf(t.until(() => Object.values(t.b.magazines).every((m) => (m.holds[ROUND] ?? 0) > 0), t.seconds(120)), 'turret.loaded')[0]!.amount;
     };
     const part = Math.ceil(FULL * B.ammo.scarceShare);
-    expect([first(3 * part, 3), first(3 * FULL, 3), first(FULL, 1), first(FULL, 1, true)]).toEqual([part, FULL, FULL, FULL - part]);
+    expect([first(3 * part, 3), first(3 * FULL, 3), first(FULL, 1), first(FULL, 1, true), first(FULL, 1, true, true)]).toEqual([part, FULL, FULL, FULL, FULL - part]);
+  });
+
+  it('has rounds held back while its own goods are aboard and only wait to be brought, and not while steel lacks', () => {
+    const held = (steel: number): number => {
+      const t = make({}, { objects: [...BASE.objects, { def: 'workbench', x: 5, y: 6, turned: false }] });
+      if (steel > 0) give(t, { tile: t.at(5, 4) }, 'steel', steel);
+      t.step({ type: 'build.place', def: GUN, tile: t.at(8, 8), turned: false });
+      return heldBack(board(t), readAmmo(board(t), corner(t))!);
+    };
+    const price = RECIPES[GUN]!.takes.steel!;
+    expect([held(0), held(price - 1), held(price)]).toEqual([0, 0, Math.ceil(FULL * B.ammo.scarceShare)]);
+  });
+
+  it('has its rounds behind the walls where a rack there has room, and they stay there', () => {
+    // An open module with a rack on it beside the walled house.
+    const N = B.deck.size;
+    const inHouse = (t: Bench, item: string): number => Object.entries(t.b.stock).reduce((n, [key, goods]) => n + (board(t).d.inside[Number(key)] === 1 ? (goods[item] ?? 0) : 0), 0);
+    const base = (over: Partial<StartDef> = {}): Bench => {
+      const t = make({}, { modules: [{ x: -N, y: 0, closed: false }], doors: [{ def: 'door', x: 0, y: 4 }], ...over });
+      putObject(t, 'materialRack', -3, 3);
+      putObject(t, 'materialRack', 6, 6);
+      return t;
+    };
+    const t = base();
+    give(t, { tile: t.at(-3, 3) }, ROUND, 200);
+    give(t, { tile: t.at(-3, 3) }, 'stone', 20);
+    expect(inHouse(t, ROUND)).toBe(0);
+    expect([ammoLiesWhere(board(t), ROUND), ammoLiesWhere(board(t), SHELL)]).toEqual(['outside', 'none']);
+    t.until(() => inHouse(t, ROUND) === 200, t.seconds(4 * HOUR));
+    // What no turret fires stays where it is, and nothing goes back.
+    t.run(t.seconds(4 * HOUR));
+    expect([inHouse(t, ROUND), inHouse(t, 'stone')]).toEqual([200, 0]);
+    expect(ammoLiesWhere(board(t), ROUND)).toBe('inside');
+    // The player may keep rounds out of a rack.
+    for (const o of t.b.objects) o.accepts = o.accepts.filter((x) => x !== ROUND);
+    const [key] = Object.entries(t.b.stock).find(([, goods]) => goods[ROUND])!;
+    t.b.stock[String(t.at(-3, 3))] = { ...t.b.stock[String(t.at(-3, 3))], [ROUND]: t.b.stock[key]![ROUND]! };
+    delete t.b.stock[key];
+    expect(ammoLiesWhere(board(t), ROUND)).toBe('noRack');
+
+    // The racks inside are full, or no turret here fires them.
+    const full = base();
+    for (const rack of full.b.objects.filter((o) => o.accepts.includes('stone') && board(full).d.inside[o.tile] === 1)) give(full, { tile: rack.tile }, 'stone', B.objects[rack.def]!.rackVolume / B.items.stone!.volume);
+    const none = base({ turrets: [{ def: MORTAR, x: 8, y: 0 }] });
+    for (const u of [full, none]) give(u, { tile: u.at(-3, 3) }, ROUND, 200);
+    // Nobody is kept busy for nothing either.
+    let carried = 0;
+    for (let i = 0; i < full.seconds(4 * HOUR); i++) {
+      full.step();
+      if (full.b.otters.some((o) => o.haul?.item === ROUND)) carried++;
+    }
+    expect(carried).toBe(0);
+    none.run(none.seconds(4 * HOUR));
+    expect([inHouse(full, ROUND), inHouse(none, ROUND)]).toEqual([0, 0]);
   });
 
   it('is told why it cannot', () => {

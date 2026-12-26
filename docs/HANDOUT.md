@@ -10,11 +10,14 @@ Kept with every merge into `claude/build-3-pause`, the trunk, where work is join
 
 ## Next file
 
-Compared with the last one, `b59760c4`. Its saves do not open (save version 47 instead of 46: whoever digs bare ground is called in by other work).
+Compared with the last one, `b59760c4`. Its saves do not open (save version 48 instead of 46: other work calls in whoever digs bare ground, and rounds are stored and held back differently).
 
 - **Great battles run more smoothly.** With hundreds of monsters the screen, the walls and the guns are worked out with less effort; no rule differs. The page of "Measure speed" plays a great battle too.
 - **A base of up to sixteen modules** is lit rightly however its modules lie, with the ground beside it and the blur of the drive. Before, it was four parts at most.
 - **Bare ground is dug last:** otters do all other work of the same mark first, and one that digs there comes in after the piece it is at when other work waits, also when a turret has less than a third of its ammunition. A fuel field keeps its place, and so does a spot you sent an otter to by hand. On trial.
+- **Rounds go behind the walls:** a rack inside comes first for what your turrets fire, and between raids otters carry in what lies in racks outside, since nobody goes to the open deck in a raid. Refined fuel for flame turrets counts as well. On trial.
+- **Rounds are held back** only for a turret that is being built or that has all its goods aboard, no longer for a plan that lacks something. On trial.
+- **In a fight** one otter goes to load even when all are mending walls, but only one. On trial.
 - **The first steps** in the guide name only what is still missing for food, and the one about turrets asks for an order of steel rounds as well.
 - **No workbench yet?** The notice about rounds and the turret's card in the build drawer say that it has to be built first. A turret that is just being loaded, and a bench that an otter has yet to come to, are no longer told of as faults; only a bench that has waited more than two working hours is, in yellow.
 - **The pickaxe over what is to be dug** keeps its dark edge from far away.

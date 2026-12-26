@@ -28,7 +28,7 @@ import { dutyNow, wake } from './needs';
 import { digAt, homeSpot, isOutside, laySpot, wayBack } from './outside';
 import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
 import { jobTiles, otterFloor } from './placement';
-import { isFight } from './rounds';
+import { isFight, type AmmoReading } from './rounds';
 import type { Otter } from './types';
 import { isStoker, letsOthers, passTime, restsEarly } from './pastime';
 import { awaitsFuel } from './travel';
@@ -507,8 +507,8 @@ function toTurret(g: Battle, o: Otter): void {
  * The turrets that run low in a raid, the emptiest first: for each the nearest that is free leaves the wall, fetches rounds,
  * loads it and goes back [ops 2026-12-26, for testing]. No more than a share of those on their feet are away for that at a
  * time, but always one. Whoever bleeds or helps, brings the generator its fuel, or was sent to a tile by the player is not free;
- * nor is whoever mends a wall; whoever is at other work or shoots at a monster of the player's choice goes only if nobody else
- * can. From the alarm until the fight begins or the lever goes down everybody goes who is up and may haul, and fills what is
+ * whoever is at other work or shoots at a monster of the player's choice goes only if nobody else can, and whoever mends a wall
+ * only if else nobody at all would load. From the alarm until the fight begins or the lever goes down everybody goes who is up and may haul, and fills what is
  * not full; nobody is woken for it [ops 2026-12-26, for testing].
  */
 function assignLoading(g: Battle): void {
@@ -518,23 +518,25 @@ function assignLoading(g: Battle): void {
   if (calls.length === 0) return;
   const up = b.otters.filter((o) => !o.down);
   const fight = isFight(b);
-  let left = fight ? Math.max(1, Math.floor(up.length * g.cfg.ammo.crewShare + 1e-9)) - up.filter(loadsTurret).length : up.length;
+  let away = up.filter(loadsTurret).length;
+  const most = fight ? Math.max(1, Math.floor(up.length * g.cfg.ammo.crewShare + 1e-9)) : up.length;
   const free = (o: Otter): boolean =>
-    !(o.care || o.asleep || o.meal || fuelTrip(g, o) || loadsTurret(o)) && o.bleeding === 0 && o.stopping === 0 && o.swapping === 0 && o.order < 0 && o.errand === null && o.activity !== 'cure' && !isOutside(g, o) && (b.leverDown || o.marks.hauling !== 'never') && !(fight && mends(o));
+    !(o.care || o.asleep || o.meal || fuelTrip(g, o) || loadsTurret(o)) && o.bleeding === 0 && o.stopping === 0 && o.swapping === 0 && o.order < 0 && o.errand === null && o.activity !== 'cure' && !isOutside(g, o) && (b.leverDown || o.marks.hauling !== 'never');
   const mends = (o: Otter): boolean => b.jobs.some((j) => j.kind === 'repair' && j.layer === 'base' && (j.id === o.job || (o.haul?.to.at === 'job' && o.haul.to.id === j.id)));
   const tied = (o: Otter): boolean => o.job >= 0 || o.haul !== null || o.sentAt >= 0;
-  for (const turret of calls) {
-    if (left <= 0) return;
+  const send = (turret: AmmoReading, menders: boolean): void => {
     const ways = up.flatMap((o) => {
-      const trip = free(o) ? sharedTrip(g, o, turret) : null;
+      const trip = free(o) && (!fight || mends(o) === menders) ? sharedTrip(g, o, turret) : null;
       return trip ? [{ o, trip, last: tied(o) ? 1 : 0 }] : [];
     });
     const [best] = ways.sort((p, q) => p.last - q.last || p.trip.spot.cost - q.trip.spot.cost || p.o.id - q.o.id);
-    if (!best) continue;
+    if (!best) return;
     drop(g, best.o);
     takeTrip(best.o, best.trip);
-    left--;
-  }
+    away++;
+  };
+  for (const turret of calls) if (away < most) send(turret, false);
+  if (fight) for (const turret of calls) if (away === 0) send(turret, true);
 }
 
 /** Lines 5 and 6 look around as often as an otter does. */
