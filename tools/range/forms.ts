@@ -80,7 +80,7 @@ function open(): Arena {
   const heaps = set.weapon === 'rockets' && set.count === 1 && set.crowd > 100 ? HEAPS : undefined;
   const plan: Plan = {
     ...(heaps ? { heaps } : {}), blocks,
-    turrets: set.beside ? [[2, 0]] : [], lamps: row ? [] : [[0, 0], [8, 0]], mortars: set.beside ? [[5, 0]] : [], flames: [], shells: row ? 6 : 0, steps: [], waves: 0,
+    turrets: set.beside ? [[2, 0]] : [], lamps: row ? [] : [[0, 0], [8, 0]], mortars: set.beside ? [[5, 0]] : [], flames: [], shells: row ? 6 : chosen().weapon.shells ?? 0, steps: [], waves: 0,
     crowd: set.crowd, from: row || set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
     first: row || set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: row || set.count === 1 ? 8 : 4,
     without: (o) => [0, 1].some((dx) => [0, 1].some((dy) => taken(o.x + dx, o.y + dy))),
@@ -115,6 +115,10 @@ const field: Field = {
     }
   },
   kind: (id) => show.monsters.get(id)?.def,
+  warm(id, degrees) {
+    const m = arena.session.board().b.monsters.find((x) => x.id === id);
+    if (m) m.heat = Math.round(degrees);
+  },
   play: (sound, at, power = 1) => mixer.play(sound, at, power),
 };
 

@@ -248,7 +248,9 @@ export interface Guest {
   update(dt: number, board: Board, show: Show): void;
   light(rig: LightRig, calm: boolean): void;
   /** `sun` = how much of the day's light there is, 0-1. */
-  draw(s: Strokes, at: { ground: number; sun: number; calm: boolean; rig: LightRig }): void;
+/** How strongly the air over it wavers, 0-1. */
+  hotAir?(): number;
+    draw(s: Strokes, at: { ground: number; sun: number; calm: boolean; rig: LightRig }): void;
   /** Whether its baked pictures are there, so that all its shaders can be built. */
   ready(): boolean;
   /** Whether something of it is laid over the picture now (`Stage.over`). */
@@ -268,12 +270,18 @@ export interface Stage {
   jolt: Jolt;
   /** Whether another flash may light a large part of the screen now: all share one budget. */
   flash(): 'new' | 'same' | 'none';
+  /** Those who burn in a way of the guest's own: the game's flames leave them alone. */
+  spared: Set<number>;
 }
 
 export class LookFx {
   readonly guests: Guest[] = [];
   calm = false;
   noShake = false;
+  /** How strongly the air wavers over fire, 0-1. */
+  get hotAir(): number {
+    return Math.max(this.quality === 'light' ? 0 : this.flames.heat, ...this.guests.map((g) => g.hotAir?.() ?? 0));
+  }
   get bakedMB(): number {
     return (this.bake?.bytes ?? 0) / 1048576 + this.flames.bakedMB;
   }
@@ -308,7 +316,7 @@ export class LookFx {
   constructor(
     scene: THREE.Scene,
     renderer: THREE.WebGLRenderer,
-    quality: Quality,
+    private readonly quality: Quality,
     /** Height of what stands on the map there. */
     private readonly floorAt: (x: number, y: number) => number,
     /** Seconds of the picture's time. */
@@ -1005,7 +1013,7 @@ export class LookFx {
   }
 
   invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): void {
-    this.guests.push(make({ scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash() }));
+    this.guests.push(make({ scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared }));
   }
 
   /** What is laid over the finished picture, or null. */

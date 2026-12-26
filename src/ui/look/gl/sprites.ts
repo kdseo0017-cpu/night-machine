@@ -139,8 +139,8 @@ export function puffMaterial(): THREE.ShaderMaterial {
   });
 }
 
-/** Shapes of a glow. */
-export const SHAPE = { disc: 0, streak: 1, flame: 2 } as const;
+/** Shapes of a glow. `molten` + a seed from 0 to 0.99: a hard, uneven lump of burning metal; the seed may run on, then it tumbles. */
+export const SHAPE = { disc: 0, streak: 1, flame: 2, molten: 3 } as const;
 
 export function glowMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -148,7 +148,7 @@ export function glowMaterial(): THREE.ShaderMaterial {
     uniforms: sharedUniforms('uCamRight', 'uCamUp', 'uCamFwd'),
     vertexShader: /* glsl */ `
       attribute vec4 iA; // centre, length (or size)
-      attribute vec4 iB; // colour, shape: 0 soft disc, 1 streak, 2 muzzle flame
+      attribute vec4 iB; // colour, shape: 0 soft disc, 1 streak, 2 muzzle flame, 3 to 4 molten lump
       attribute vec4 iC; // axis (streak, flame), width
       uniform vec3 uCamRight; uniform vec3 uCamUp; uniform vec3 uCamFwd;
       varying vec2 vUv; varying vec4 vCol;
@@ -169,7 +169,14 @@ export function glowMaterial(): THREE.ShaderMaterial {
         float s = vCol.a, k;
         if (s < 0.5) { float d = dot(vUv, vUv); k = exp(-d * 4.5) * (1.0 - smoothstep(0.7, 1.0, d)); }
         else if (s < 1.5) { float y = 1.0 - abs(vUv.y); k = y * y * y * smoothstep(-1.0, 0.2, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x)); }
-        else {
+        else if (s > 2.5) {
+          // never round: a jagged outline, an orange skin, and white-hot metal within that is torn too
+          float a = atan(vUv.y, vUv.x), r = length(vUv), q = (s - 3.0) * 6.2832;
+          float e = 0.6 + 0.15 * sin(a * 2.0 + q) + 0.1 * sin(a * 3.0 - q * 2.0 + 1.0) + 0.06 * sin(a * 7.0 + q * 3.0) - r;
+          float body = smoothstep(0.0, 0.07, e), core = smoothstep(0.1, 0.26, e + 0.12 * sin(vUv.x * 8.0 + q * 2.0) * cos(vUv.y * 7.0 - q));
+          gl_FragColor = vec4(vCol.rgb * body * mix(vec3(0.42, 0.13, 0.025), vec3(1.0), core), 1.0);
+          return;
+        } else {
           // muzzle flame: a drop of fire that runs out into a point, two stubs of side jets, a hot root; it reddens outward
           float x = vUv.x * 0.5 + 0.5, y = abs(vUv.y), w = 1.05 * sqrt(x) * (1.0 - x) + 0.01;
           float tongue = smoothstep(w, w * 0.25, y) * smoothstep(0.0, 0.05, x);

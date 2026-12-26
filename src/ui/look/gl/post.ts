@@ -13,7 +13,7 @@
  * would blink otherwise. The last pass then keeps its picture in linear light, and one more pass shows it.
  *
  * The light version does less at full size: the contact shadow is found at a quarter of the size and travels with the
- * glow, fire and smoke are drawn at half the size and laid over the picture by the last pass, and there is no shimmer.
+ * glow, fire and smoke are drawn at half the size and laid over the picture by the last pass, and the air shimmers only over the largest fires.
  */
 import * as THREE from 'three';
 import type { Tier } from '../tiers';
@@ -102,6 +102,16 @@ ${spiral(taps).map(([x, y]) => `      v = viewPos(vUv + vec2(${x}, ${y}) / uHalf
 /** How far hot air bends the picture, in tiles. [Claude, for testing] */
 const SHIMMER = 0.007;
 
+const BENT = /* glsl */ `  // Hot air bends what is seen through it, by a pixel or two. Where it is hot the glow of the fire tells.
+  vec2 bent(float glow) {
+    float k = uShimmer.x * smoothstep(0.02, 0.5, glow);
+    if (k <= 0.0) return vUv;
+    vec2 q = (vUv * 2.0 - 1.0) * uHalf * 7.0;
+    float t = uShimmer.y;
+    return vUv + k * ${SHIMMER.toFixed(4)} * vec2(sin(q.y * 1.7 + q.x * 0.6 + t * 9.0) + sin(q.y * 3.1 - q.x * 1.1 + t * 13.0), 0.6 * sin(q.x * 2.3 - q.y * 0.8 + t * 7.0)) / uHalf;
+  }
+`;
+
 const finish = (taps: number): string => /* glsl */ `
   uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDepth;
   uniform vec2 uTexel; uniform vec2 uHalf; uniform float uNear; uniform float uFar; uniform vec2 uShimmer;
@@ -115,15 +125,7 @@ const finish = (taps: number): string => /* glsl */ `
     return vec3((uv * 2.0 - 1.0) * uHalf, -(uNear + textureLod(tDepth, uv, 0.0).r * (uFar - uNear)));
   }
 ${TONE}
-  // Hot air bends what is seen through it, by a pixel or two. Where it is hot the glow of the fire tells.
-  vec2 bent(float glow) {
-    float k = uShimmer.x * smoothstep(0.02, 0.5, glow);
-    if (k <= 0.0) return vUv;
-    vec2 q = (vUv * 2.0 - 1.0) * uHalf * 7.0;
-    float t = uShimmer.y;
-    return vUv + k * ${SHIMMER.toFixed(4)} * vec2(sin(q.y * 1.7 + q.x * 0.6 + t * 9.0) + sin(q.y * 3.1 - q.x * 1.1 + t * 13.0), 0.6 * sin(q.x * 2.3 - q.y * 0.8 + t * 7.0)) / uHalf;
-  }
-  void main() {
+${BENT}  void main() {
     vec3 glow = texture2D(tBloom, vUv).rgb;
     vec2 at = bent(glow.r);
 ${CONTACT(taps, `max(max(c.r + glow.r * uBloom, c.g + glow.g * uBloom), c.b + glow.b * uBloom) * uExposure > ${BLACK}`, 'at')}    c += glow * uBloom;
@@ -165,19 +167,20 @@ const BRIGHT_LEAN = (taps: number): string => /* glsl */ `
   }`;
 
 const FINISH_LEAN = /* glsl */ `
-  uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tSmoke; uniform float uSmoke;
+  uniform vec2 uHalf; uniform vec2 uShimmer; uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tSmoke; uniform float uSmoke;
   uniform float uBloom; uniform float uVignette; uniform float uExposure; uniform vec3 uFloor;
 #ifdef FLOW
   uniform sampler2D tLast; uniform vec4 uWas; uniform float uFresh;
 #endif
   varying vec2 vUv;
 ${TONE}
-  void main() {
+${BENT}  void main() {
     vec4 glow = texture2D(tBloom, vUv);
-    vec3 c = max(texture2D(tScene, vUv).rgb, 0.0);
+    vec2 at = bent(glow.r);
+    vec3 c = max(texture2D(tScene, at).rgb, 0.0);
     // emitters are not shadowed
     c *= mix(glow.a, 1.0, smoothstep(0.9, 2.5, dot(c, vec3(0.2126, 0.7152, 0.0722))));
-    if (uSmoke > 0.5) { vec4 s = texture2D(tSmoke, vUv); c = c * (1.0 - s.a) + s.rgb; }
+    if (uSmoke > 0.5) { vec4 s = texture2D(tSmoke, at); c = c * (1.0 - s.a) + s.rgb; }
     c += glow.rgb * uBloom;
 ${FINAL}  }`;
 

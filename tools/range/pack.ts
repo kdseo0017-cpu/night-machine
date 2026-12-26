@@ -22,6 +22,8 @@ export interface Form {
 export interface Weapon {
   id: string;
   name: string;
+  /** Every so many-th of the crowd has a heavy shell; none if it is left out. */
+  shells?: number;
   forms: readonly Form[];
   /** A regular turret that stands on the wall in numbers and has a searchlight of its own; the page offers 1, 2, 4 and 8 of them, and every sixth monster has a shell. */
   row?: boolean;
@@ -42,6 +44,8 @@ export interface Field {
   shove(from: { x: number; y: number }, reach: number, far: number, seconds: number): void;
   /** What kind of monster that one is, as the game's config names it. */
   kind(id: number): string | undefined;
+  /** So hot is this one from now on, in degrees; it cools by the rules of the game. */
+  warm(id: number, degrees: number): void;
   /** One of the pack's own sounds, at a place on the map. */
   play(sound: string, at: { x: number; y: number }, power?: number): void;
 }

@@ -37,6 +37,7 @@ const r = await page.evaluate(async (o) => {
     script = 0;
     range.film(1 / 30);
     const ms = script;
+    const passes = guest.on.melts?.passes ?? 0;
     const { drawCalls, triangles } = range.painter();
     // The same moment without them: what of theirs is instanced goes to nothing with an empty round.
     guests.length = 0;

@@ -70,15 +70,15 @@ export class Bend {
     this.mesh.visible = false;
   }
 
-  /** `far` = tiles the front has come of `reach`; `half` = half the angle of the cone. */
-  show(x: number, height: number, y: number, angle: number, far: number, reach: number, half: number): boolean {
+  /** `far` = tiles the front has come of `reach`; `half` = half the angle of the cone; `force` = 1 for a common gun. */
+  show(x: number, height: number, y: number, angle: number, far: number, reach: number, half: number, force = 1): boolean {
     const k = smoothstep(0.1, 0.8, far) * (1 - smoothstep(0.82, 1, far / reach));
     this.mesh.visible = k > 0.01;
     this.U.uFrom.value.set(x, height, y, angle);
     this.U.uSize.value = reach + 1;
     this.U.uFar.value = far;
     this.U.uHalf.value = half;
-    this.U.uK.value = k;
+    this.U.uK.value = k * force;
     return this.mesh.visible;
   }
 
