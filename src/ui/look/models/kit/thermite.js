@@ -5,7 +5,7 @@
 // out over the wall through a spout like that of a ladle: short, broad, with heavy walls, open at the top, shut by two leaves.
 // So whoever looks from above looks into the iron. No barrel, nothing round, nothing packed.
 //   state: { x, y, z, yaw, aim: turn against yaw, load: 0..1, since: seconds since it threw or -1, cools: seconds since it last
-//            threw, fuel: 0..1 in the tanks, slag: crusts on its lip, now: seconds, for the boiling, dark: 0 day .. 1 night }
+//            threw, fuel: 0..1 in the tanks, slag: crusts on its lip, now: seconds, for the boiling, dark: 0 day .. 1 night, power: 1, or 0 = dead }
 import { clamp01, lerp, Mesher, mixPaint, own, Rig, RigSet, slots, smooth, tone } from './kit.js';
 
 const DOWN = -1.0;
@@ -19,13 +19,23 @@ const SLOPE = Math.atan2(MOUTH.rear[1] - MOUTH.front[1], MOUTH.front[0] - MOUTH.
 /** The leaves of the shutter, along the spout: they leave the lip bare. */
 const LEAF = LONG * 0.63, CRUSTS = 6;
 /** A tank, on the right (z > 0): its ends along x, its sides, its top; the window in it. */
-const TANK = { from: -0.6, to: 0.42, in: 0.56, out: 0.86, top: 0.62, window: { from: -0.36, to: 0.33, z: 0.71, half: 0.06, y: 0.545 } };
+const TANK = { from: -0.6, to: 0.42, in: 0.56, out: 0.86, top: 0.62, window: { from: -0.36, to: 0.33, z: 0.71, half: 0.09, y: 0.555 } };
 /** What the effects know, in tiles from the middle of the gun before it aims, ahead, up and aside: where the lump leaves, the lid of the crucible, the lip, where pressed gas gets out. */
+/** Where the throat hangs in its frame, and how it rises, in radians, when the gun looks so far aside that the throat hangs over a neighbour: from where on, where all the way, how much. */
+const RISE = { x: 0.3, y: 1.38, from: 0.66, full: 0.9, most: 0.8 };
+export const rises = (aim) => RISE.most * smooth(clamp01((Math.abs(Math.atan2(Math.sin(aim), Math.cos(aim))) - RISE.from) / (RISE.full - RISE.from)));
+/** Where a spot of the throat is when the gun looks that far aside. */
+export function raised([x, y, z], aim) {
+  const a = rises(aim), [c, n] = [Math.cos(a), Math.sin(a)], [u, v] = [x - RISE.x, y - RISE.y];
+  return [RISE.x + u * c - v * n, RISE.y + u * n + v * c, z];
+}
 export const PLAN = { mouth: [1.15, 1.2, 0], lid: [POT.x, POT.steps[1], 0], lip: [1.5, 1.04, 0], vent: [-0.75, 0.42, 0.3], crusts: CRUSTS };
 /** One shot, in shares of the loading: the level sinks and the pipes jerk, the charge is lit, the shutter opens; and in seconds after it: the shutter falls shut. */
 export const SHOT = { sinks: [0.815, 0.85], lit: 0.865, opens: 0.993, shuts: [0.26, 0.36] };
-/** Channels of light and colour: the gap round the lid and its cracks, the iron in the spout and its walls, the lip; then colours alone: the fuel, and the rubbed edges, which give a little more back by night. */
+/** Channels of light and colour: the gap round the lid and its cracks, the iron in the spout and its walls, the lip; the fuel, faintly lit from behind; then a colour alone: the rubbed edges, which give a little more back by night. */
 const SEAMS = 5, IRON = 6, WALLS = 7, LIP = 8, FUEL = 9, EDGE = 10;
+/** At rest, with power: what is left of the last charge glows on in the gap and the cracks, a deep amber, far below the light of a charge that burns. */
+const EMBERS = [0.2, 0.082, 0.01];
 const hot = (ch, k = 1) => ({ c: [k, k, k], r: 0.55, m: 0, g: ch, t: ch });
 
 /** The colours in which iron cools, as on the ground (fx/iron.ts): 1 = white-hot, below 0.12 dark. */
@@ -41,11 +51,11 @@ function colours() {
   return {
     bed: tone(C.frame, 0.85), bedTop: tone(C.metal, 0.4), hole: tone(C.dark, 0.05), ring: own('#2c3135', 0.6, 0.35),
     // Dark gunmetal, of one family with the railgun.
-    hull: own('#4a5259', 0.84, 0.12), roof: own('#5f676e', 0.82, 0.12), low: own('#32383d', 0.85, 0.12), worn: { ...own('#98a1a6', 0.5, 0.25), t: EDGE }, dull: { ...own('#3a4149', 0.74, 0.2), t: EDGE },
+    hull: own('#3e454b', 0.84, 0.12), roof: own('#464d54', 0.82, 0.12), low: own('#32383d', 0.85, 0.12), worn: { ...own('#98a1a6', 0.5, 0.25), t: EDGE }, dull: { ...own('#3a4149', 0.74, 0.2), t: EDGE },
     frame: own('#262b30', 0.7, 0.25), frameTop: own('#3d454c', 0.7, 0.22),
     // Fired clay, grey-brown and worn, blackened by the heat; and iron that ran over and set.
     clay: own('#6f675c', 0.93, 0), clayTop: own('#7d7468', 0.92, 0), burnt: own('#37322d', 0.94, 0), lid: own('#443f39', 0.93, 0.02), lidTop: own('#565049', 0.92, 0.02), slag: own('#17161a', 0.42, 0.35),
-    copper: own('#6e4c39', 0.5, 0.5), copperDark: own('#4b382d', 0.6, 0.45), cap: own('#7d776a', 0.5, 0.4),
+    copper: own('#96694a', 0.36, 0.66), copperDark: own('#594232', 0.48, 0.55), cap: own('#7d776a', 0.5, 0.4),
   };
 }
 const noise = (i, k = 0) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
@@ -133,7 +143,7 @@ function tank(m, C, s, windows) {
       const n = 9;
       for (let i = 0; i < n; i++) {
         const [x0, x1] = [lerp(w.from, w.to, i / n), lerp(w.from, w.to, (i + 1) / n)], u = 0.88 + 0.2 * noise(i, s + 2);
-        m.plane((x0 + x1) / 2, y, z * s, x1 - x0, 2 * half - 0.024, { c: [0.27 * u, 0.2 * u, 0.105 * u ** 1.3], r: 0.3, m: 0.12, g: 0, t: FUEL });
+        m.plane((x0 + x1) / 2, y, z * s, x1 - x0, 2 * half - 0.024, { c: [u, 0.5 * u, 0.075 * u ** 1.3], r: 0.3, m: 0.12, g: FUEL, t: FUEL });
       }
     }, 'table');
     m.box(lerp(w.from, w.to, 0.4), y + 0.022, z * s, 0.03, 0.03, 2 * half, C.frameTop, { bevel: 0.006 });
@@ -213,8 +223,6 @@ function spout(m, C) {
     rubbed(m, C, [...steel[4], s * c], [...steel[5], s * c], 0.013);
     rubbed(m, C, [...steel[5], s * c], [...steel[6], s * c], 0.011);
     rubbed(m, C, [...steel[4], s * c], [...steel[3], s * c], 0.011);
-    // One strong arm carries it from the table.
-    slab(m, [[0.42, TABLE.top], [0.78, TABLE.top], [1.0, 0.78], [0.96, 0.94], [0.7, 0.98], [0.5, 0.8]], ...z(c, c + 0.07), C.low, C.hull);
     // Inside, over the iron, the wall takes its heat.
     plate(m, [at(0.02, deep), at(end, deep), at(end, 0.004), at(0.02, 0.004)].map(([x, y]) => [x, y, s * (a - 0.002)]), hot(WALLS), [0, 0, -s]);
     plate(m, [at(end, deep), at(1, deep - 0.05), at(1, 0.03), at(end, 0.05)].map(([x, y]) => [x, y, s * (a - 0.002)]), hot(LIP, 0.6), [0, 0, -s]);
@@ -251,13 +259,19 @@ function gun(cap, windows) {
     // The receiver of the pressed gas across the back, low and plain.
     hood(m, C, [[-0.8, -0.38], [-0.62, -0.42], [-0.62, 0.42], [-0.8, 0.38]], [[-0.765, -0.33], [-0.62, -0.38], [-0.62, 0.38], [-0.765, 0.33]], 0.24, [0.5, 0.62, 0.62, 0.5], C.hull, C.roof, 0.01);
     crucible(m, C);
+    // One strong arm at each side carries the throat, and goes up with it.
+    m.part('arms', 0.5, TABLE.top, 0, () => {
+      for (const s of [-1, 1]) slab(m, [[0.42, TABLE.top], [0.78, TABLE.top], [1.0, 0.78], [0.96, 0.94], [0.7, 0.98], [0.5, 0.8]], ...(s < 0 ? [-MOUTH.out - 0.07, -MOUTH.out] : [MOUTH.out, MOUTH.out + 0.07]), C.low, C.hull);
+    }, 'table');
+  });
+  m.part('throat', RISE.x, RISE.y, 0, () => {
     spout(m, C);
     // Crusts of slag, frozen on the lip and on what lies under it: one more with each throw.
     const spots = [[1.5, 0.985, 0.2, 0.085], [1.38, 1.02, -0.24, 0.075], [1.6, 0.94, -0.08, 0.075], [1.3, 1.185, 0.4, 0.06], [1.54, 1.1, -0.36, 0.06], [1.4, 1.0, 0.05, 0.07]];
     spots.forEach(([x, y, z, r], i) => m.part(`crust${i}`, x, y, z, () => {
       for (let k = 0; k < 3; k++) m.ball(x + r * 1.1 * (noise(i, k + 50) - 0.5), y - 0.004 * k, z + r * 1.8 * (noise(i, k + 60) - 0.5), r * (0.6 + 0.5 * noise(i, k + 70)), r * (0.24 + 0.16 * noise(i, k + 80)), r * (0.55 + 0.6 * noise(i, k + 90)), C.slag, { seg: 7, rings: 4 });
-    }, 'table'));
-  });
+    }, 'throat'));
+  }, 'table');
   // The pipes: straight from each tank into the wall of the crucible.
   m.part('pipes', 0, 0, 0, () => {
     for (const s of [-1, 1]) {
@@ -268,7 +282,7 @@ function gun(cap, windows) {
   }, 'table');
   // The shutter lies on the spout. It is made level here; the pose lays it down.
   const [rx, ry] = MOUTH.rear, wide = MOUTH.wall - 0.012;
-  m.part('mouth', rx, ry, 0, () => {}, 'table');
+  m.part('mouth', rx, ry, 0, () => {}, 'throat');
   for (const s of [-1, 1]) m.part(s < 0 ? 'leaf0' : 'leaf1', rx, ry + 0.02, s * wide, () => {
     const x0 = rx + 0.025, x1 = rx + LEAF, z = (q) => s * q, line = (e, i) => [[x0 + e, z(0.006 + i)], [x1 - e, z(0.006 + i)], [x1 - e, z(wide - e)], [x0 + e, z(wide - e)]];
     // Thick, in two steps; where the leaves meet it is rubbed bright, and clay lines them on the inside.
@@ -276,7 +290,7 @@ function gun(cap, windows) {
     hood(m, C, line(0.045, 0.03), line(0.075, 0.05), ry + 0.04, ry + 0.075, C.hull, C.roof, 0.009);
     m.box((x0 + x1) / 2, ry - 0.006, z(wide / 2), LEAF - 0.06, 0.012, wide - 0.06, hot(WALLS, 0.35), { bevel: 0, bottom: true });
   }, 'mouth');
-  return new Rig('thermiteGun', m, { cap, glows: LIP, tints: EDGE + 1 });
+  return new Rig('thermiteGun', m, { cap, glows: FUEL, tints: EDGE + 1 });
 }
 /** The lump in the air: liquid iron of no even shape, with a skin that sets on it in patches: there it is orange, and dark in their middle. */
 function lump(cap) {
@@ -307,11 +321,12 @@ const boils = (i, t) => 0.5 + 0.28 * Math.sin(t * (7.1 + 1.7 * i) + i * 2.4) + 0
 /** 0..1: how far the charge has burnt up: slowly at first, then all of it. */
 export const burning = (load) => clamp01((load - SHOT.lit) / (1 - SHOT.lit));
 export function pose(o, s) {
-  const r = o.put('gun', s), { load, since, now = 0, cools = 99, fuel = 1, slag = 0, dark = 0 } = s, aim = s.aim || 0, gone = since >= 0;
+  const r = o.put('gun', s), { load, since, now = 0, cools = 99, fuel = 1, slag = 0, dark = 0, power = 1 } = s, aim = s.aim || 0, gone = since >= 0;
   const j = gone ? jarred(since) : 0, lit = gone ? 0 : burning(load);
   // While it boils the whole machine trembles a little; then the blow.
   const shake = 0.0035 * lit ** 2;
   r.turn('table', 0, aim, 0.04 * j).move('table', -0.075 * j * Math.cos(aim) + shake * Math.sin(now * 83), -0.022 * Math.max(0, j), 0.075 * j * Math.sin(aim) + shake * Math.sin(now * 97 + 1));
+  r.turn('throat', 0, 0, rises(aim)).turn('arms', 0, 0, 0.8 * rises(aim));
   // One jerk as the charge runs through them.
   const [a, b] = SHOT.sinks, jerk = gone ? 0 : clamp01((load - a) / 0.006) * Math.exp(-Math.max(0, load - a) * 95) * Math.cos(Math.max(0, load - a) * 330);
   r.move('pipes', 0, 0.035 * jerk, 0);
@@ -324,11 +339,14 @@ export function pose(o, s) {
   // Heat, each in the colours of cooling iron: what leaks from the lid, the iron, the walls of the throat, the lip.
   for (let i = 1; i <= SEAMS; i++) {
     const h = lit > 0 ? 0.24 + 0.76 * lit ** 0.8 * (0.72 + 0.28 * lit) - 0.3 * (1 - boils(i, now)) * (1 - 0.6 * lit) - 0.03 * i * (1 - lit) : 0;
-    r.glow(i, 1).tint(i, ...iron(Math.max(h, 0.9 * Math.exp(-cools / 1.1))));
+    const hotter = iron(Math.max(h, 0.9 * Math.exp(-cools / 1.1)));
+    r.glow(i, 1).tint(i, ...EMBERS.map((v, k) => Math.max(v * power * (0.9 + 0.2 * boils(i, now * 0.12)), hotter[k])));
   }
   const full = gone ? Math.exp(-Math.max(0, since - 0.05) / 0.5) : lit;
   r.glow(IRON, 0.8).tint(IRON, ...iron(full)).glow(WALLS, 0.4).tint(WALLS, ...iron(Math.max(0.86 * full, 0.8 * Math.exp(-cools / 2))));
   r.glow(LIP, 0.95).tint(LIP, ...iron(Math.max(0.94 * Math.exp(-cools / 5.4), 0.2 * lit ** 3)));
+  // By day the sun is on it, by night a weak light behind the glass is enough.
+  r.glow(FUEL, 1).tint(FUEL, ...Array(3).fill(0.5 * lerp(1, 0.4, dark) * lerp(0.35, 1, power)));
   // At rest by night a faint cold light is left on the rubbed edges.
   r.tint(EDGE, 1 + 0.6 * dark, 1 + 0.85 * dark, 1 + 1.2 * dark);
   return r.done();

@@ -17,8 +17,9 @@
  */
 import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
+import { GROUND_MARK } from '../ground';
 import { DAY } from '../tiers';
-import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
+import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms, style } from '../gl/lit';
 import { SOIL_NOISE, type Blow } from './soil';
 
 /** Tiles until it repeats, and its size in dots for each quality: two pictures of four bytes a dot, 50, 18 and 8 MB. */
@@ -104,6 +105,9 @@ export interface Prints {
   print(mesh: THREE.Mesh, box: { x: number; y: number; reach: number }): void;
 }
 
+/** It lies on whatever is seen of the ground, so also on the grass that stands a little higher: nothing stays green in it. The ground marks where that is (ground.ts), but not in the light picture. */
+export const SEEN = { depthTest: false, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: GROUND_MARK } as const;
+
 export class Land implements Prints {
   /** Draws it took for the last picture. */
   passes = 0;
@@ -132,6 +136,7 @@ export class Land implements Prints {
       uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uHull'), tSkin: { value: tSkin }, tShape: { value: tShape }, uMid: { value: this.mid }, uLand: this.at },
       transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      ...(style.lean ? {} : SEEN),
     }));
     this.mesh.name = 'land';
     this.mesh.frustumCulled = false;

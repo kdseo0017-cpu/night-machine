@@ -11,16 +11,17 @@ import type { Show } from '../../../src/ui/show';
 import { GROUND_Y, WALL_H } from '../../../src/ui/look/dims';
 import type { Bake, Moment } from '../../../src/ui/look/gl/baked';
 import { type Cloud } from '../../../src/ui/look/gl/clouds';
-import { CORE, SWELLS, Torn, type Standing } from '../../../src/ui/look/fx/torn';
+import { shaft } from '../../../src/ui/look/gl/veil';
+import { CORE, Torn, type Standing, type Strain } from '../../../src/ui/look/fx/torn';
 import { Scorch } from '../../../src/ui/look/fx/scorch';
-import { LINE, SWELL, type Ribbons } from '../../../src/ui/look/fx/ribbon';
+import { LINE, RAZOR, SWELL, type Ribbons } from '../../../src/ui/look/fx/ribbon';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Vec3 } from '../../../src/ui/look/gl/geo';
 import type { Rig } from '../../../src/ui/look/models';
-import { shaft } from '../../../src/ui/look/gl/veil';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
 import type { Burst, Strokes } from '../../../src/ui/look/strokes';
 import type { Range } from '../packs/light';
+import { output, stray, surges, type Surge } from './output';
 import { poseTower, type Design } from './towers';
 import * as guns from './guns';
 
@@ -33,16 +34,21 @@ const LEAP = 0.05;
 /** Seconds it takes to fall out of the sky: two or three pictures. [Claude, for testing] */
 const FALL = 0.075;
 /**
- * The blows: seconds after the strike, and how hard. Fronts of air, not flashes: the light does not beat with them. The
- * same table stands in tools/range/bake/surge.cpp, whose dust and vapour are driven by them. [Claude, for testing]
+ * The blow, and after it only an uneven stirring of the ground: seconds after the strike, and how hard. Fronts of air, not
+ * flashes. The same table stands in tools/range/bake/surge.cpp, whose dust and vapour are driven by it. When the light
+ * itself surges is drawn by lot for every shot (output.ts), so nothing here may be heard as a beat. [Claude, for testing]
  */
-export const BEATS: readonly (readonly [number, number])[] = [[0, 1], [0.44, 0.6], [0.8, 0.8], [1.24, 0.55], [1.6, 0.85], [2.04, 0.65], [2.4, 0.75], [2.78, 0.55], [3.22, 0.9], [3.58, 0.65], [4.0, 0.8], [4.36, 0.9], [4.66, 1.1]];
+export const BEATS: readonly (readonly [number, number])[] = [[0, 1], [0.37, 0.14], [0.71, 0.2], [1.13, 0.11], [1.42, 0.17], [1.87, 0.15], [2.05, 0.1], [2.49, 0.2], [2.9, 0.13], [3.3, 0.17], [3.52, 0.11], [4, 0.19], [4.31, 0.13], [4.7, 0.18]];
+/** Tiles across of the core, as the plates are asked: at the blow, and at the most, which it has after `by` seconds; it eats its way out without a step. [Claude, for testing] */
+const GROWS = { from: 4.3, to: 6.1, by: 4.5 };
+/** Seconds after the shot at which the three chips of the gun go dark, one by one; up to so much sooner or later. They follow no beat of the light. [Claude, for testing] */
+const CHIPS = { at: [0.9, 2.5, 4.1], off: 0.4 };
 /** The first front runs about 14 tiles, the later ones a little less. */
 const frontOf = (i: number, s: number): number => (i === 0 ? 1.5 + 14 * (1 - Math.exp(-2.6 * s)) : 2 + 13 * (1 - Math.exp(-2.6 * s)));
 /** How hard it shakes: at the blow, all the while, and at the very end (director, 2026-12-26: 1.25 in the last 0.4 seconds). */
 const QUAKE = { blow: 0.85, on: 0.6, end: 1.25, last: 0.4 };
 /** Under a light from a tower no column stands in the picture: there the blow and the ground have to say how heavy it is. `earth`: how much more of it flies. [Claude, for testing] */
-const HEAVY = { blow: 1.2, on: 0.75, earth: 1.8 };
+const HEAVY = { blow: 1.2, on: 0.6, earth: 1.8 };
 type Spot = readonly [number, number];
 type Spot2 = { x: number; y: number };
 /** Tiles across of the round place it burns: three sizes to compare. */
@@ -114,15 +120,19 @@ const HIGH = 12;
 /** The light that a stretch of the way sheds on what lies under it: how far, how strong, and from what share of its
  * height, or the band on the ground would be too wide to be seen as one. [Claude, for testing] */
 const SHED = { reach: 7, k: 17, low: 0.26 };
-const SPIT: Burst = { out: [2, 8], up: [2.2, 6.5], size: [0.05, 0.17], life: 1.3, hot: 1, glow: 1.2, color: [0.06, 0.05, 0.045], tone: [0.7, 1.4], from: 0.35 };
+const SPIT: Burst = { out: [2, 8], up: [2.2, 6.5], size: [0.05, 0.17], life: 1.3, hot: 1, glow: 0.62, color: [0.06, 0.05, 0.045], tone: [0.7, 1.4], from: 0.35 };
 const SPLASH: Burst = { out: [5, 15], up: [4, 10], size: [0.08, 0.2], life: 2.4, hot: 1, glow: 1.3, color: [0.07, 0.055, 0.05], tone: [0.7, 1.4], from: 0.4 };
 const LIFT: Burst = { out: [0.3, 2.6], up: [3.5, 7.5], size: [0.14, 0.42], life: 1.6, hot: 0.55, glow: 0.7, color: [0.2, 0.15, 0.11], tone: [0.5, 1.3], from: 0.3 };
 /** The same at the edge of a core: dark against the white, only some of them glowing. */
-const CHIP: Burst = { ...LIFT, out: [1, 6.5], up: [2.5, 7], hot: 0.2, color: [0.05, 0.045, 0.04] };
+const CHIP: Burst = { ...LIFT, out: [1, 6.5], up: [2.5, 7], hot: 0, color: [0.05, 0.045, 0.04] };
 /** Seconds before the blow from which on the place is lit from above. [Claude, for testing] */
 const PILOT = 2.6;
 /** Torn out of the ground at the foot and swept away low over it, as long as it burns. */
+/** What the later pushes sweep along: clods of the same ground. */
+const CLODS: Burst = { out: [11, 24], up: [0.5, 3], size: [0.05, 0.2], life: 0.85, hot: 0, color: [0.13, 0.095, 0.065], tone: [0.5, 1.3], from: 0.4 };
 const SWEEP: Burst = { out: [13, 28], up: [0.5, 2.8], size: [0.06, 0.27], life: 0.85, hot: 0, color: [0.3, 0.29, 0.28], tone: [0.15, 1.4], from: 0.4 };
+/** How much sand the wave of a surge carries, 1 = as much as that of the blow. [Claude, for testing] */
+const WAVE = 1;
 /** Seconds until the blow reaches somebody so far from the rim. */
 const reached = (rim: number): number => (rim <= 0 ? 0 : -Math.log(Math.max(0.02, 1 - rim / 17)) / 2.3);
 const HOT = new THREE.Color(1, 0.36, 0.1);
@@ -195,7 +205,7 @@ export class Great {
     cloud.breath = this.breath * (this.heavy ? (calm ? 0 : 0.4) : calm ? 0.5 : 1); // so broad a bank must not go to and fro: it would flash
     // Under a light that comes from a tower the core burns in the ground (fx/torn.ts), and the vapour is only a veil round it.
     const foot = this.heavy ? FOOT.veil * (1 - 0.3 * this.day) : 0;
-    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), (R / STRIKE.radius) * (foot ? FOOT.wide : 1), STRIKE.fire * (1 - (foot ? 0.1 : 0.48) * smooth((on - 0.8) / 2.6)) * (calm ? 0.45 : 1), STRIKE.inner * (on < COURSE.sweep ? 1 : Math.exp(-(on - COURSE.sweep) * 9)), (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * steady(on) * (1 + 0.8 * Math.exp(-on * 2.4)) * (calm ? (foot ? 0.85 : 1.3) * gentle(on) : 1) * (foot ? FOOT.self : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), foot);
+    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), (R / STRIKE.radius) * (foot ? FOOT.wide : 1), STRIKE.fire * (1 - (foot ? 0.1 : 0.48) * smooth((on - 0.8) / 2.6)) * (calm ? 0.45 : 1), STRIKE.inner * (on < COURSE.sweep ? 1 : Math.exp(-(on - COURSE.sweep) * 9)), (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * steady(on) * this.waver * (1 + 0.8 * Math.exp(-on * 2.4)) * (calm ? (foot ? 0.85 : 1.3) * gentle(on) : 1) * (foot ? FOOT.self : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), foot);
     const { deck } = this, beside = Math.abs(x - deck.x - deck.w / 2) - deck.w / 2, below = y - deck.y - deck.h;
     cloud.room = below > 0 && beside < 1.5 * R ? Math.max(3, below - 1.5) : 1e3;
     this.power = on >= 0 && on < last ? 1 : 0;
@@ -230,6 +240,33 @@ export class Great {
   private way(i: number): number {
     return clamp01((this.t - this.shot) / LEAP - i);
   }
+  /** The number of the shot: what is drawn by lot for it follows from this (output.ts). */
+  nth = 0;
+  private lots = { nth: -1, surges: [] as Surge[] };
+  private get surges(): readonly Surge[] {
+    if (this.lots.nth !== this.nth) this.lots = { nth: this.nth, surges: surges(this.nth) };
+    return this.lots.surges;
+  }
+  /** How thick the light is where it needs `late` seconds from the gun, 1 = its base: what the gun gives runs along the whole way. */
+  private thick(late: number, calm = this.soft): number {
+    if (!this.heavy) return 1;
+    return 1 + (calm ? 0.5 : 1) * (output(this.nth, Math.max(0, this.t - this.shot - late), this.surges) - 1);
+  }
+  private readonly sway = { x: 0, y: 0 };
+  /** How the light on the world goes with it: a trace only, or it would flicker. */
+  private get waver(): number {
+    return 1 + 0.35 * (this.thick(this.lead) - 1.09);
+  }
+  /** What the ground is told: how far the core reaches (tiles from its middle), where in it the light stands, and the waves of sand that its surges drive out. */
+  private get strain(): Strain {
+    const on = Math.max(0, Math.min(COURSE.sweep, this.standing.on)), [a, b] = this.surges;
+    return { reach: this.heavy ? mix(GROWS.from, GROWS.to, smooth(on / GROWS.by)) / 2 : 0, foot: this.sway, waves: [a?.at ?? -9, a ? WAVE : 0, b?.at ?? -9, b ? WAVE : 0] };
+  }
+  /** How many of the three chips of its shot are still full (docs/DECISIONS.md: a beam takes three): one after the other goes dark. */
+  private chip(i: number): number {
+    const at = this.shot + (CHIPS.at[i] as number) + CHIPS.off * (2 * hash2(i, 9, this.nth + 401) - 1);
+    return this.t < at ? 0.35 + 0.65 * clamp01(this.t / 1.5) : this.t > this.charge + COURSE.sweep + 12 ? 0 : Math.exp(-(this.t - at) * 5);
+  }
   /** Every lens in its light: over-bright as it is reached, and shining on as long as the light goes through it. */
   readonly lenses: { x: number; h: number; y: number; k: number }[] = [];
   private see(calm: boolean): void {
@@ -248,7 +285,7 @@ export class Great {
     let n = 0;
     for (let i = BEATS.length - 1; i >= 0 && n < rings.length; i--) {
       const [at, k] = BEATS[i] as readonly [number, number], s = on - at;
-      if (s <= 0 || s > 1.2 || (this.heavy && !SWELLS.some((x) => x === at))) continue; // from a tower: only with the swells of dust
+      if (s <= 0 || s > 1.2 || (this.heavy && i > 0)) continue; // from a tower: only the blow itself
       const r = rings[n++] as { far: number; push: number; seed: number };
       [r.far, r.seed] = [frontOf(i, s), i * 3.7 + 9];
       r.push = (i === 0 ? 2.4 : 2.3 * k) * smooth(s / 0.06) * (1 - smooth((s - 0.35) / 0.8)) * (calm ? 0.6 : 1) * (this.heavy ? 0.6 : 1);
@@ -273,6 +310,7 @@ export class Great {
     const { on, off } = this.standing;
     let much = 0;
     if (off < 0) for (const [at, k] of BEATS) if (on > at && at > 0) much += k * smooth((on - at) / 0.09) * Math.exp(-(on - at) * 5.5);
+    if (off < 0 && this.heavy) for (const { at, k } of this.surges) if (on > at) much += 3 * k * smooth((on - at) / 0.15) * Math.exp(-(on - at) * 3);
     return Math.min(1.2, much * 1.3);
   }
   /** 0-1: how far the picture round the light has sunk: slowly down, slowly back, and never with the blows. */
@@ -288,6 +326,11 @@ export class Great {
     const left = -off, { blow, on: still } = this.heavy ? HEAVY : QUAKE;
     let beat = 0;
     for (const [at, k] of BEATS) if (on > at) beat = Math.max(beat, k * Math.exp(-(on - at) * 5));
+    if (this.heavy && this.soft) return 0;
+    if (this.heavy) {
+      // It never rests and never beats: it goes with what the light gives.
+      return Math.max(still + 1.1 * (this.thick(this.lead) - 1.09), mix(still, blow, Math.exp(-on * 2)), mix(still, QUAKE.end, smooth((QUAKE.last - left) / (QUAKE.last * 0.6))));
+    }
     return Math.max(still + 0.2 * beat, mix(still, blow, Math.exp(-on * 2)), mix(still, QUAKE.end, smooth((QUAKE.last - left) / (QUAKE.last * 0.6))));
   }
   /** The light that goes up from the gun, for the shaft that is laid over the picture; null = it aims at the ground itself. */
@@ -381,6 +424,7 @@ export class Great {
     if (this.t >= this.course) {
       this.t -= this.course;
       this.look = 0;
+      this.nth++;
     }
     const { t, load, hush, out } = this;
     const on = t - this.charge, end = on - COURSE.sweep;
@@ -388,7 +432,15 @@ export class Great {
     if (t > this.look && t / this.charge > 0.5 && t < this.charge - Math.min(AIMS.last, this.charge * 0.25)) this.choose(board, show);
     // It turns to where it begins while it still charges, slowly, and holds still.
     if (this.look === 0) [this.place.x, this.place.y] = [this.from.x, board.d.box.y - PLACE.clear - this.size / 2 - 1.5];
+    // From the blow on it holds on to the place in the ground that it has struck, also when the machine drives.
+    if (on >= 0) {
+      this.place.x -= show.passed.x;
+      this.place.y -= show.passed.y;
+    }
+    this.scorch.pass(show.passed.x, show.passed.y);
     [spot.x, spot.y] = [this.place.x, this.place.y];
+    if (this.heavy && on >= 0 && on < COURSE.sweep) stray(this.nth, on, this.sway);
+    else if (on < 0) this.sway.x = this.sway.y = 0;
     const straight = -Math.PI / 2;
     const aimed = Math.atan2(spot.y - this.from.y, spot.x - this.from.x);
     // Heavy: it swings over to a new aim, and follows the light exactly once it burns.
@@ -404,7 +456,7 @@ export class Great {
     let before: readonly [number, number, number] = [this.x, WALL_H + guns.GREAT.up, this.y];
     for (let i = 0; i < prisms.length; i++) {
       const p = prisms[i] as { x: number; y: number }, next = prisms[i + 1], { design, head } = this.tower;
-      const here = [deck.x + p.x, head, deck.y + p.y] as const, then = next ? [deck.x + next.x, head, deck.y + next.y] as const : this.plan.sky ? [here[0], 99, here[2]] as const : [spot.x, 0, spot.y] as const;
+      const here = [deck.x + p.x, head, deck.y + p.y] as const, then = next ? [deck.x + next.x, head, deck.y + next.y] as const : this.plan.sky ? [here[0], 99, here[2]] as const : [spot.x + this.sway.x, 0, spot.y + this.sway.y] as const;
       poseTower(glass, {
         design, x: here[0], y: WALL_H, z: here[2], come: here.map((v, j) => v - (before[j] as number)), go: then.map((v, j) => v - (here[j] as number)),
         wake: smooth((u - 0.45) / 0.3) * (1 - smooth((end - 2.4) / 3.4)), load: t < this.shot ? load * (1 - hush) : 0, out: this.lenses[i] ? out * Math.min(1, 4 * (this.lenses[i] as { k: number }).k) : 0,
@@ -426,7 +478,7 @@ export class Great {
       const at = { x: this.x, y: WALL_H, z: this.y, aim: this.aim, fill: t < this.charge ? load : heat, live, out, scale: GROWN };
       if (which === 1) guns.posePot(bodies[1], at);
       else guns.poseDish(bodies[2], at);
-    } else guns.poseGreat(bodies[0], { x: this.x, y: WALL_H, z: this.y, aim: this.aim, open, heat, kick: kick + shake, live, out, tip });
+    } else guns.poseGreat(bodies[0], { x: this.x, y: WALL_H, z: this.y, aim: this.aim, open, heat, kick: kick + shake, live, out, tip, chips: [this.chip(0), this.chip(1), this.chip(2)] });
 
     if (this.plan.sky && was < shot && t >= shot) range.shove('blast', 0, 1);
     if (was < this.charge && t >= this.charge) {
@@ -454,8 +506,8 @@ export class Great {
         [ray.x, ray.y] = [this.from.x, this.from.y];
         ray.h = this.tower.head;
       }
-      ray.tx = spot.x;
-      ray.ty = spot.y;
+      ray.tx = spot.x + this.sway.x;
+      ray.ty = spot.y + this.sway.y;
     }
   }
 
@@ -463,7 +515,7 @@ export class Great {
     const { standing: s, spot } = this;
     [s.x, s.y, s.radius, s.on, s.off] = [spot.x, spot.y, this.size / 2, on, on - COURSE.sweep];
     // With flashes reduced the core comes up slowly.
-    this.torn.set(s, show.ground, this.heavy && on >= 0 ? (s.off < 0 ? 1 : 1 - smooth(s.off / FADE)) * (this.soft ? 0.3 + 0.7 * smooth(on / 0.9) : 1) : 0);
+    this.torn.set(s, show.ground, this.heavy && on >= 0 ? (s.off < 0 ? 1 : 1 - smooth(s.off / FADE)) * (this.soft ? 0.3 + 0.7 * smooth(on / 0.9) : 1) : 0, this.strain);
   }
   /** What stands in it is a black outline and gone; round it they burn, layer by layer; farther off they are pushed back. */
   private burn(board: Board, show: Show, now: number): void {
@@ -579,10 +631,11 @@ export class Great {
     if (through > 0) shaft(this.spot.x, this.spot.y, this.size * 0.5, through);
     if (on >= 0 && off < 0) {
       // One lamp throws the shadows; it is as strong as the light that can be seen.
-      const k = 1.8 * power * steady(on) * (calm ? gentle(on) : 1) * (this.heavy ? FOOT.world : 1);
+      const k = 1.8 * power * steady(on) * this.waver * (calm ? gentle(on) : 1) * (this.heavy ? FOOT.world : 1);
       // It dies away slowly to about twenty tiles: beyond that it is still night, and the long shadows run out into it.
-      rig.blast(standing.x, 3.2, standing.y, 30, WHITE, 78 * k, 1.455);
-      rig.flash(standing.x, 0.7, standing.y, 5.5, WHITE, 70 * k);
+      const fx = standing.x + this.sway.x, fy = standing.y + this.sway.y;
+      rig.blast(fx, 3.2, fy, 30, WHITE, 78 * k, 1.455);
+      rig.flash(fx, 0.7, fy, 5.5, WHITE, 70 * k);
       // What lights the dust: from the middle outward, and a little from above, or its billows would have no shape.
       rig.flash(standing.x, 3.5, standing.y, R * 5, WHITE, (this.heavy ? 12 : 24) * k);
       rig.flash(standing.x - R * 0.7, 11, standing.y - R * 1.2, 21, WHITE, 5 * k);
@@ -604,7 +657,7 @@ export class Great {
       for (let i = 0; i <= prisms.length; i++) {
         const p = prisms[i], last = !p, u = this.way(i);
         if (u <= 0 || (last && this.plan.sky)) break;
-        const [bx, by, bh] = p ? [deck.x + p.x, deck.y + p.y, head] : [this.spot.x, this.spot.y, 0.4];
+        const [bx, by, bh] = p ? [deck.x + p.x, deck.y + p.y, head] : [this.spot.x + this.sway.x, this.spot.y + this.sway.y, 0.4];
         const low = (h: number): number => 0.4 + h * SHED.low;
         rig.line(ax, low(ah), ay, mix(ax, bx, u), low(mix(ah, bh, u)), mix(ay, by, u), SHED.reach, WHITE, SHED.k * strong);
         if (p) {
@@ -650,10 +703,10 @@ export class Great {
       for (let n = 0; n < BEATS.length; n++) {
         const [at, k] = BEATS[n] as readonly [number, number], age = on - at;
         if (age < 0 || age > SWEEP.life) continue;
-        const many = !this.heavy ? (n === 0 ? 150 : 90 * k) : SWELLS.some((s) => s === at) ? 300 : 24;
+        const many = !this.heavy ? (n === 0 ? 150 : 90 * k) : n === 0 ? 300 : 24;
         for (let i = 0; i < many; i++) {
           const bundle = hash2(i % 17, n, 93) * Math.PI * 2, a = bundle + (hash2(i, n, 94) - 0.5) * 0.5, d = 2 + 1.2 * hash2(i, n, 95) + (this.heavy ? 0.8 : 0);
-          b.fragment(x + Math.cos(a) * d, y0 + 0.1, y + Math.sin(a) * d, y0, 17 + n, i, age - 0.08 * hash2(i, n, 96), SWEEP, { angle: a, spread: 0.12 });
+          b.fragment(x + Math.cos(a) * d, y0 + 0.1, y + Math.sin(a) * d, y0, 17 + n, i, age - 0.08 * hash2(i, n, 96), this.heavy && n > 0 ? CLODS : SWEEP, { angle: a, spread: 0.12 });
         }
       }
     }
@@ -667,9 +720,10 @@ export class Great {
       b.streak(...p, ...q, 0.05 + 0.07 * hash2(i, 3, 101) ** 2, c, c * (0.95 - 0.3 * t), c * (0.88 - 0.6 * t));
     }
     // A narrow stream of embers rises over the hot middle.
+    const lit = 1 - 0.45 * this.day; // in the sun a spark that is as bright as by night is a white speck
     if (off > 0.2) for (let i = 0; i < 46 * Math.exp(-off * 0.12); i++) {
       const life = 1.8 + 1.8 * hash2(i, 1, 95), t = (now / life + hash2(i, 2, 95)) % 1, a = hash2(i, 3, 95) * Math.PI * 2, d = R * 0.45 * hash2(i, 4, 95) ** 0.6, c = (calm ? 0.8 : 1.2) * (1 - t) * Math.min(1, t * 8);
-      b.disc(x + Math.cos(a) * d + Math.sin(now * 1.7 + i) * 0.3 * t + 1.6 * t * t, y0 + 0.2 + 6 * t, y + Math.sin(a) * d - 0.8 * t, 0.09 + 0.06 * hash2(i, 5, 95), c * 4, c * 1.25, c * 0.22);
+      b.disc(x + Math.cos(a) * d + Math.sin(now * 1.7 + i) * 0.3 * t + 1.6 * t * t, y0 + 0.2 + 6 * t, y + Math.sin(a) * d - 0.8 * t, (0.09 + 0.06 * hash2(i, 5, 95)) * lit, c * 4 * lit, c * 1.25 * lit * lit, c * 0.22 * lit * lit);
     }
     if (off > 0.6) for (let i = 0; i < 4; i++) {
       const every = 1.7, n = Math.floor(off / every + i / 4), age = (off / every + i / 4 - n) * every, a = hash2(n, i, 61) * Math.PI * 2, d = R * 0.55 * hash2(n, i, 62) ** 0.6;
@@ -709,14 +763,15 @@ export class Great {
         const p = prisms[i] as { x: number; y: number }, px = ox + p.x, py = oy + p.y, h = this.tower.head;
         // High over the heads of everyone, from the gun to the lens and on to the next.
         const u = this.way(i);
-        if (out > 0 && u > 0) ribbons.put(LINE.razor, ax + jit(i), ah, ay + jit(i + 5), mix(ax, px, u) + jit(i + 1) * u, mix(ah, h, u), mix(ay, py, u) + jit(i + 6) * u, 0.36, 0.36, k, k, k, 0.3, ah / HIGH, 40 + i, mix(ah, h, u) / HIGH);
+        const w0 = this.thick(LEAP * i, calm), w1 = this.thick(LEAP * (i + 1), calm);
+        if (out > 0 && u > 0) ribbons.put(LINE.razor, ax + jit(i), ah, ay + jit(i + 5), mix(ax, px, u) + jit(i + 1) * u, mix(ah, h, u), mix(ay, py, u) + jit(i + 6) * u, RAZOR * w0, RAZOR * w1, k, k, k, 0.3, ah / HIGH, 40 + i, mix(ah, h, u) / HIGH);
         [ax, ay, ah] = [px, py, h];
       }
       const u = this.way(prisms.length);
       if (out > 0 && !sky && u > 0) {
         // The last stretch swells from the glass to the place, and there it is the column itself.
-        const long = Math.hypot(ray.tx - ax, 0.4 - ah, ray.ty - ay), v = u * (1 + SWELL.on / long), thick = 0.55 + 0.45 * smooth((since + 0.02) / 0.25);
-        if (prisms.length > 0) ribbons.put(LINE.swell, ax, ah, ay, mix(ax, ray.tx, v), mix(ah, 0.4, v), mix(ay, ray.ty, v), 3 * SWELL.half, 3 * SWELL.half, k, k, k, thick, 0, 39);
+        const long = Math.hypot(ray.tx - ax, 0.4 - ah, ray.ty - ay), v = u * (1 + SWELL.on / long), w0 = this.thick(LEAP * prisms.length, calm), w1 = this.thick(LEAP * (prisms.length + 1), calm), first = 0.55 + 0.45 * smooth((since + 0.02) / 0.25);
+        if (prisms.length > 0) ribbons.put(LINE.swell, ax, ah, ay, mix(ax, ray.tx, v), mix(ah, 0.4, v), mix(ay, ray.ty, v), 3.8 * SWELL.half, 3.8 * SWELL.half, k, k, k, first * w1, 0, 39, first * w0);
         else ribbons.put(LINE.razor, ax + jit(0), ah, ay + jit(5), mix(ax, ray.tx, u), mix(ah, 0.4, u), mix(ay, ray.ty, u), 0.36, 0.36, k, k, k, 0.3, ah / HIGH, 39, mix(ah, 0.4, u) / HIGH);
       }
       b.disc(this.mouth.x, this.mouth.h, this.mouth.y, 1.2, 1.7 * k, 1.7 * k, 1.66 * k);

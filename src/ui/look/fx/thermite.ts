@@ -11,7 +11,7 @@ import type { Guest, Stage } from '../fx';
 import { FIRE, loadBake, type Bake } from '../gl/baked';
 import type { LightRig } from '../lights';
 import type { RigSet } from '../models';
-import { build, burning, iron, PLAN, pose, poseLump, SHOT as TURN } from '../models/kit/thermite.js';
+import { build, burning, iron, PLAN, pose, poseLump, raised, SHOT as TURN } from '../models/kit/thermite.js';
 import { hash2, smoothstep } from '../noise';
 import { buildModel, litRig } from '../stamp';
 import type { Strokes } from '../strokes';
@@ -311,7 +311,7 @@ export class Thermite implements Guest {
 
   constructor(private readonly stage: Stage, posts: readonly Post[], private readonly harm: Heat) {
     const { quality } = stage;
-    this.models = buildModel(() => build({ cap: 4 }), (rig) => litRig(rig));
+    this.models = buildModel(() => build({ cap: 4 }), (rig) => litRig(rig, { edge: true }));
     this.models.begin();
     this.models.end();
     stage.scene.add(this.models);
@@ -518,7 +518,7 @@ export class Thermite implements Guest {
     if (g.since < 0.14 || g.since > TURN.shuts[1] + 0.12) return;
     for (this.owed += 55 * dt; this.owed >= 1; this.owed--) {
       this.thrown++;
-      const [x, y, z] = this.on(g, [PLAN.lip[0] + 0.04, PLAN.lip[1] - 0.04, (this.scatter(1) - 0.5) * 0.36]);
+      const [x, y, z] = this.out(g, [PLAN.lip[0] + 0.04, PLAN.lip[1] - 0.04, (this.scatter(1) - 0.5) * 0.36]);
       const angle = g.angle + g.aim + (this.scatter(2) - 0.5) * 0.9;
       const v = 0.3 + 0.7 * this.scatter(3);
       this.beads.add(this.now, x, y, z, Math.cos(angle) * v, -0.2 * this.scatter(4), Math.sin(angle) * v, 0.4 + 0.5 * this.scatter(5), 0.85, 0.014 + 0.014 * this.scatter(6), -0.3);
@@ -584,7 +584,7 @@ export class Thermite implements Guest {
     const angle = g.angle + g.aim;
     const c = Math.cos(angle);
     const s = Math.sin(angle);
-    const from = this.on(g, PLAN.mouth);
+    const from = this.out(g, PLAN.mouth);
     // The field lies where the throat points: seen from above, gun, burst and field stand on one line.
     const ahead = (g.target.x - g.x) * c + (g.target.y - g.y) * s;
     Object.assign(g, { target: { x: g.x + c * ahead, y: g.y + s * ahead } });
@@ -705,7 +705,14 @@ export class Thermite implements Guest {
         const p = place(0.98 * Math.sqrt(this.chance()));
         // A gap at the rim is open to one side and counts a little more. What would be moved out of the way of the base closes no gap.
         if ((p.x - r.gun.x) * Math.cos(r.gun.angle) + (p.y - r.gun.y) * Math.sin(r.gun.angle) < CLEAR.lands + 0.3) continue;
-        const n = Math.min(...aims.map((o) => near(p)(o) - 0.25 * o.size)) * (1 + 0.25 * smoothstep(0.7, 0.95, inside(p.x, p.y)));
+        // Asked thousands of times in the one picture of the burst: no lists, and no further than it can still win.
+        const rim = 1 + 0.25 * smoothstep(0.7, 0.95, inside(p.x, p.y));
+        let gap = Infinity;
+        for (let i = 0; i < aims.length && gap * rim > most; i++) {
+          const o = aims[i] as Aim;
+          gap = Math.min(gap, Math.sqrt((o.x - p.x) ** 2 + (o.y - p.y) ** 2) - 0.25 * o.size);
+        }
+        const n = gap * rim;
         if (n > most) [most, best] = [n, p];
       }
       return best;
@@ -721,7 +728,9 @@ export class Thermite implements Guest {
       if (i < FIELD.loose) for (let k = 0; k < 12 && (k === 0 || hearts.some((h) => near(h)(best) < FIELD.apart * 1.3)); k++) best = place(0.65 * Math.sqrt(this.chance()));
       else for (const m of [...under, ...Array.from({ length: 6 }, () => place(Math.sqrt(this.chance())))]) {
         if (hearts.some((h) => near(h)(m) < FIELD.apart)) continue;
-        const n = under.reduce((sum, o) => sum + (near(m)(o) < 1.2 ? (o.heavy ? 3 : 1) : 0), 0) + 4 * this.chance();
+        let n = 0;
+        for (const o of under) if ((o.x - m.x) ** 2 + (o.y - m.y) ** 2 < 1.44) n += o.heavy ? 3 : 1;
+        n += 4 * this.chance();
         if (n > most) [most, best] = [n, m];
       }
       const heart = { x: best.x + (this.chance() - 0.5) * 0.5, y: best.y + (this.chance() - 0.5) * 0.5 };
@@ -1007,13 +1016,13 @@ export class Thermite implements Guest {
       const lit = g.since >= 0 ? 0 : burning(g.clock / LOAD);
       const open = this.opened(g);
       if (open > 0) {
-        const [x, y, z] = this.on(g, PLAN.mouth);
+        const [x, y, z] = this.out(g, PLAN.mouth);
         rig.flash(x, y + 0.55, z, 5, HOT, 15 * open * g.bright * dim, 810 + i);
       } else if (lit > 0) {
         const [x, y, z] = this.on(g, PLAN.lid);
         rig.flash(x, y + 0.5, z, 2.8, PALE, 3 * lit ** 1.6 * (calm ? 0.7 : 0.82 + 0.18 * Math.sin(this.now * 17 + i) * Math.sin(this.now * 6.1)), 810 + i);
       } else if (g.cools < 7) {
-        const [x, y, z] = this.on(g, [PLAN.lip[0] + 0.3, PLAN.lip[1], 0]);
+        const [x, y, z] = this.out(g, [PLAN.lip[0] + 0.3, PLAN.lip[1], 0]);
         const [cr, cg, cb] = iron(0.94 * Math.exp(-g.cools / 5.4));
         this.shade.setRGB(cr / 3.35, cg / 3.35, cb / 3.35);
         rig.flash(x, y, z, 1.6, this.shade, 1.1 * dim, 810 + i);
@@ -1162,6 +1171,10 @@ export class Thermite implements Guest {
     const [c, n] = [Math.cos(angle), Math.sin(angle)];
     return [g.x + c * ahead - n * aside, WALL_H + up, g.y + n * ahead + c * aside];
   }
+  /** The same of a place on the throat, which rises when the gun looks far aside. */
+  private out(g: Gun, spot: Readonly<V3>): V3 {
+    return this.on(g, raised(spot, g.aim));
+  }
   /** 0..1, the light of the open throat: all at once, and it falls off as the iron leaves. */
   private opened(g: Gun): number {
     const { opens } = TURN;
@@ -1175,7 +1188,7 @@ export class Thermite implements Guest {
       const k = this.opened(g) * g.bright * (calm ? 0.4 : 1);
       if (k <= 0.01) continue;
       const [ahead, up] = PLAN.mouth;
-      const [a, b] = [this.on(g, [ahead, up + 0.1, -0.55]), this.on(g, [ahead, up + 0.1, 0.55])];
+      const [a, b] = [this.out(g, [ahead, up + 0.1, -0.55]), this.out(g, [ahead, up + 0.1, 0.55])];
       s.streak(...a, ...b, 0, 0.9 * k, 0.62 * k, 0.28 * k, SHAPE.disc);
     }
   }
@@ -1366,7 +1379,7 @@ const x = b.x + Math.cos(a) * run + wind[0] * 0.5 * b.age;
         const age = t - THROW.smokes[0] - (THROW.smokes[1] - THROW.smokes[0]) * ((k + 0.6 * h(71)) / THROW.wisps) ** 1.4;
         const u = age / (1 + 0.5 * h(72));
         if (u <= 0 || u >= 1) continue;
-        const [x, y, z] = this.on(g, [PLAN.lip[0] - 0.12 * h(73), PLAN.lip[1] + 0.05, (h(74) - 0.5) * 0.34]);
+        const [x, y, z] = this.out(g, [PLAN.lip[0] - 0.12 * h(73), PLAN.lip[1] + 0.05, (h(74) - 0.5) * 0.34]);
         Object.assign(put, {
           x: x + wind[0] * 0.6 * age, y: y + 0.45 * age, z: z + wind[1] * 0.6 * age, outside: false, scale: 0.1 + 0.05 * h(75) + 0.2 * u, turn: WIND.angle + h(76) - 0.5, mirrored: h(77) > 0.5,
           t: 0.5 + 0.3 * h(78) + 0.9 * age, fade: (0.5 - 0.035 * k) * smoothstep(0, 0.2, u) * (1 - smoothstep(0.35, 1, u)), own: -1, calm,

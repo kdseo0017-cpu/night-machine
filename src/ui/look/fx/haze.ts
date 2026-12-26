@@ -136,8 +136,9 @@ const SEEN_F = /* glsl */ `
     // dense air: what lies behind the front of a wave is seen beside its place
     if (uBend > 0.0) {
       float s = 0.3 / uBox.z; vec2 g = vec2(texture2D(tAir, at + vec2(s, 0.0)).b - texture2D(tAir, at - vec2(s, 0.0)).b, texture2D(tAir, at + vec2(0.0, s)).b - texture2D(tAir, at - vec2(0.0, s)).b) / 60.0;
-      // where it strikes the air is all fire; the wave is seen once it has left that, broken and weaker here than there
-      float k = length(g), on = smoothstep(0.1, 0.5, k) * smoothstep(0.4, 1.5, beside); g *= (0.35 + 1.1 * n2(vP.xz * 0.7 + 7.0)) * min(1.0, 0.75 / max(k, 1e-3)) * smoothstep(3.0, 1.2, k);
+      // where it strikes the air is all fire; the wave is seen once it has left that, broken and weaker here than there;
+      // near the wall it is not seen at all: it is thrown back there, and would show what reaches out over the wall twice
+      float k = length(g), on = smoothstep(0.1, 0.5, k) * smoothstep(2.2, 4.5, beside); g *= (0.35 + 1.1 * n2(vP.xz * 0.7 + 7.0)) * min(1.0, 0.75 / max(k, 1e-3)) * smoothstep(3.0, 1.2, k);
       if (on > 0.01) { vec3 bent = texture2D(tUnder, su + (vX * g.x + vZ * g.y) * 0.55 * uBend).rgb; o = vec4(o.rgb + bent * on * (1.0 - o.a), 1.0 - (1.0 - o.a) * (1.0 - on)); }
     }
     if (o.a < 0.003) discard;

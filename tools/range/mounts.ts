@@ -9,13 +9,15 @@ import { pack as fire } from './packs/fire';
 import { LightGuest } from './packs/light';
 import { pack as pulse } from './packs/pulse';
 import { pack as thermite } from './packs/thermite';
-import { RailTrial } from './rail/shot';
+import { RailTrial, type Field as RailField } from './rail/shot';
 
 export type Id = 'rockets' | 'autocannon' | 'thermite' | 'rail' | 'pulse' | 'light';
 export interface Deck {
   x: number;
   y: number;
 }
+/** What a weapon does to the crowd, in the words of all of them. */
+export type Ground = Field & RailField;
 export interface Mounted {
   guest: Guest;
   /** Where they stand, in tiles from the corner of the base. */
@@ -31,7 +33,7 @@ export interface Mount {
   name: string;
   /** Tiles it takes, across and deep. */
   tiles: readonly [number, number];
-  make(stage: Stage, field: Field): Mounted;
+  make(stage: Stage, field: Ground): Mounted;
 }
 
 const ofPack = (id: Id, name: string, tiles: readonly [number, number], made: (stage: Stage, field: Field) => Trial, form: string): Mount => ({
@@ -55,14 +57,15 @@ const CHARGE = 6;
 const QUIET = { before: 0.2, after: 0.8 };
 
 export const MOUNTS: readonly Mount[] = [
-  ofPack('rockets', '로켓', [2, 2], fire.make, 'tubes'),
+  ofPack('rockets', '로켓', [2, 3], fire.make, 'tubes'),
   ofPack('autocannon', '기관포', [2, 2], autocannon.make, 'rotary'),
   ofPack('thermite', '테르밋포', [2, 2], thermite.make, 'rain'),
-  ofPack('pulse', '펄스', [1, 1], pulse.make, 'twin'),
+  ofPack('pulse', '펄스', [1, 1], pulse.make, 'three'),
   {
     id: 'rail', name: '레일건', tiles: [2, 3],
     make(stage, field) {
       const trial = new RailTrial(stage, field);
+      trial.first = true; // the giant stands in its lane, and one shot is all one sees of it here
       return {
         guest: trial,
         // It knows one module, at whose eastern wall it stands.
