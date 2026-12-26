@@ -22,7 +22,8 @@ import type { Rig } from '../../../src/ui/look/models';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
 import { buildModel } from '../../../src/ui/look/stamp';
 import type { Tier } from '../../../src/ui/look/tiers';
-import { Great, OTHERS, PLANS, SIZES, type Plan } from '../light/great';
+import { buildTower, type Design } from '../light/towers';
+import { Great, OTHERS, PLANS, SIZES, TOWER, type Plan } from '../light/great';
 import * as guns from '../light/guns';
 
 /** Where a gun stands: its middle on the map, in tiles from the corner of the base, and which way is out. */
@@ -141,7 +142,7 @@ export class LightGuest implements Guest {
     this.ribbons = new Ribbons(range.scene);
     this.path = new Ribbons(range.over, 21);
     this.melt = new Melt(range.scene);
-    this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildGreat, guns.buildFeed, guns.buildPrism, guns.buildPot, guns.buildDish, guns.buildSky].map((build) => buildModel(build));
+    this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildGreat, guns.buildFeed, () => buildTower(TOWER.design, TOWER.head - WALL_H), guns.buildPot, guns.buildDish, guns.buildSky].map((build) => buildModel(build));
     this.lines = PLANS.map(({ runs }) => buildModel(() => guns.buildLines(runs)));
     this.live.add(...this.models, ...this.lines);
     range.scene.add(this.live);
@@ -155,6 +156,16 @@ export class LightGuest implements Guest {
     this.bleach = new Bleach(range.over);
     this.shaft = new Shaft(range.over);
     this.glare = new Glare(range.over);
+  }
+
+  /** Another tower: one of the four, so many tiles high. */
+  raise(design: Design, head: number): void {
+    const old = this.models[5] as Rig, rig = buildModel(() => buildTower(design, head - WALL_H));
+    this.live.remove(old);
+    old.dispose();
+    this.live.add(rig);
+    this.models[5] = rig;
+    this.great.tower = { design, head };
   }
 
   /** How long one whole course lasts. */

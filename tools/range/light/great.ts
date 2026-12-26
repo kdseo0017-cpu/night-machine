@@ -17,6 +17,7 @@ import type { Rig } from '../../../src/ui/look/models';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
 import type { Burst, Strokes } from '../../../src/ui/look/strokes';
 import type { Range } from '../packs/light';
+import { poseTower, type Design } from './towers';
 import * as guns from './guns';
 
 /** Seconds. `hush` = the breath of silence at the end of the charge; `groan` = how long it dies away. */
@@ -74,7 +75,7 @@ export const PLANS: readonly Plan[] = [
   },
   {
     // A large base, three by three modules: the outer wall lies farther off than one stretch of the beam may be long.
-    at: { x: 1.5, y: 6.5 }, prisms: [{ x: 4.5, y: -8.5 }, { x: -4.5, y: -17.5 }],
+    at: { x: 1.5, y: 6.5 }, prisms: [{ x: 4.5, y: -0.5 }, { x: -0.5, y: -17.5 }],
     runs: [[[3.6, 6.05], [3.6, 6.4], [3.0, 6.4]], [[4.1, 7.35], [3.0, 7.35]]], bank: { x: 5.0, y: 7.45, yaw: 0 }, body: 0,
   },
   {
@@ -91,9 +92,16 @@ export const PLANS: readonly Plan[] = [
 const HERE = PLANS[0] as Plan;
 /** Two more bodies, to be seen as pictures. */
 export const OTHERS: readonly Plan[] = [{ ...HERE, body: 1 }, { ...HERE, body: 2 }];
+/** The towers: which of the four, and tiles from the deck to the middle of the glass. [Claude, for testing] */
+export const TOWER: { design: Design; head: number } = { design: 0, head: 9 };
 /** They were drawn for two by two tiles. */
 const GROWN = 1.5;
 const EARTH: Burst = { out: [4, 13], up: [2.5, 8.5], size: [0.06, 0.24], life: 2.4, hot: 0.05, glow: 0.3, color: [0.3, 0.22, 0.15], tone: [0.5, 1.2], from: 0.5 };
+/** Tiles over the deck at which a beam counts as all the way up: there it glows least and is drawn a little wider. */
+const HIGH = 12;
+/** The light that a stretch of the way sheds on what lies under it: how far, how strong, and from what share of its
+ * height, or the band on the ground would be too wide to be seen as one. [Claude, for testing] */
+const SHED = { reach: 7, k: 17, low: 0.26 };
 const SPIT: Burst = { out: [2, 8], up: [2.2, 6.5], size: [0.05, 0.17], life: 1.3, hot: 1, glow: 1.2, color: [0.06, 0.05, 0.045], tone: [0.7, 1.4], from: 0.35 };
 const SPLASH: Burst = { out: [5, 15], up: [4, 10], size: [0.08, 0.2], life: 2.4, hot: 1, glow: 1.3, color: [0.07, 0.055, 0.05], tone: [0.7, 1.4], from: 0.4 };
 const LIFT: Burst = { out: [0.3, 2.6], up: [3.5, 7.5], size: [0.14, 0.42], life: 1.6, hot: 0.55, glow: 0.7, color: [0.2, 0.15, 0.11], tone: [0.5, 1.3], from: 0.3 };
@@ -127,6 +135,8 @@ export class Great {
   private turned = 0;
   private day = 0;
   plan: Plan = PLANS[0] as Plan;
+  /** Which tower carries the light, and how high over the deck the middle of its glass is. */
+  tower: { design: Design; head: number } = { design: TOWER.design, head: TOWER.head };
   /** The round place it has chosen. */
   readonly place = { x: 0, y: 0 };
   size: number = SIZES[0];
@@ -207,7 +217,7 @@ export class Great {
     this.lenses.length = prisms.length;
     for (let i = 0; i < prisms.length; i++) {
       const p = prisms[i] as { x: number; y: number }, since = this.t - this.shot - LEAP * (i + 1), l = (this.lenses[i] ??= { x: 0, h: 0, y: 0, k: 0 });
-      [l.x, l.h, l.y] = [this.deck.x + p.x, WALL_H + guns.PRISM.up, this.deck.y + p.y];
+      [l.x, l.h, l.y] = [this.deck.x + p.x, this.tower.head, this.deck.y + p.y];
       l.k = since < 0 ? 0 : this.out * (0.22 + 1.2 * Math.exp(-Math.max(0, since - 0.1) * 4.5)) * (calm ? 0.35 : 1);
     }
   }
@@ -251,7 +261,7 @@ export class Great {
   /** The light that goes up from the gun, for the shaft that is laid over the picture; null = it aims at the ground itself. */
   get rising(): { x: number; h: number; y: number; k: number; age: number } | null {
     if (!this.plan.sky) return null;
-    return { x: this.from.x, h: WALL_H + (this.plan.body === 3 ? guns.SKY.up : guns.PRISM.up + 0.3), y: this.from.y, k: this.out * (this.t < this.charge ? 1 : 0.5 + 0.5 * Math.exp(-(this.t - this.charge) * 6)), age: Math.max(0, this.t - this.shot) };
+    return { x: this.from.x, h: this.plan.body === 3 ? WALL_H + guns.SKY.up : this.tower.head + 0.3, y: this.from.y, k: this.out * (this.t < this.charge ? 1 : 0.5 + 0.5 * Math.exp(-(this.t - this.charge) * 6)), age: Math.max(0, this.t - this.shot) };
   }
   /** Seconds until the light strikes, while the place already shows it; below 0 = it has. */
   get before(): number {
@@ -350,9 +360,17 @@ export class Great {
     const ready = smooth((u - 0.57) / 0.33) * (1 - smooth((end - 2.4) / 3.4));
     this.aim = mix(straight, look, ready);
     this.turned = mix(straight, toward, ready);
+    // In the leap the one lamp with shadows stands in the glass itself: there its own iron would throw black wedges over the base.
+    glass.castShadow = out <= 0 || on >= 0;
+    let before: readonly [number, number, number] = [this.x, WALL_H + guns.GREAT.up, this.y];
     for (let i = 0; i < prisms.length; i++) {
-      const p = prisms[i] as { x: number; y: number }, next = prisms[i + 1];
-      guns.posePrism(glass, { x: deck.x + p.x, y: WALL_H, z: deck.y + p.y, aim: next ? Math.atan2(next.y - p.y, next.x - p.x) : this.turned, out });
+      const p = prisms[i] as { x: number; y: number }, next = prisms[i + 1], { design, head } = this.tower;
+      const here = [deck.x + p.x, head, deck.y + p.y] as const, then = next ? [deck.x + next.x, head, deck.y + next.y] as const : this.plan.sky ? [here[0], 99, here[2]] as const : [spot.x, 0, spot.y] as const;
+      poseTower(glass, {
+        design, x: here[0], y: WALL_H, z: here[2], come: here.map((v, j) => v - (before[j] as number)), go: then.map((v, j) => v - (here[j] as number)),
+        wake: smooth((u - 0.45) / 0.3) * (1 - smooth((end - 2.4) / 3.4)), load: t < this.shot ? load * (1 - hush) : 0, out: this.lenses[i] ? out * Math.min(1, 4 * (this.lenses[i] as { k: number }).k) : 0,
+      });
+      before = here;
     }
     const { shot } = this, lit = t - shot;
     const shake = out > 0 ? 0.014 * Math.sin(now * 71) : load > 0.5 && t < shot ? 0.006 * (load - 0.5) * 2 * (1 - hush) * Math.sin(now * 67) : 0;
@@ -391,9 +409,8 @@ export class Great {
       this.mouth.y = ray.y = this.y + Math.sin(this.aim) * front;
       this.mouth.h = ray.h = WALL_H + own.up * grown;
       if (prism) {
-        ray.x = this.from.x + Math.cos(this.turned) * guns.PRISM.front;
-        ray.y = this.from.y + Math.sin(this.turned) * guns.PRISM.front;
-        ray.h = WALL_H + guns.PRISM.up;
+        [ray.x, ray.y] = [this.from.x, this.from.y];
+        ray.h = this.tower.head;
       }
       ray.tx = spot.x;
       ray.ty = spot.y;
@@ -486,8 +503,8 @@ export class Great {
       } else if (out > 0) {
         // The light leaps: from wherever it is now it throws hard shadows through the rooms.
         // The last lens stands on the wall: it stays weaker, for what it lights outside is dark again a moment later.
-        const at = this.lenses.reduce<{ x: number; y: number }>((p, l) => (l.k > 0 ? l : p), this.mouth), last = at === this.lenses[this.lenses.length - 1];
-        rig.blast(at.x, WALL_H + 2, at.y, 30, WHITE, (at === this.mouth ? 90 : last ? 66 : 190) * soft, 1.37);
+        const at = this.lenses.reduce<{ x: number; y: number; h: number }>((p, l) => (l.k > 0 ? l : p), this.mouth), last = at === this.lenses[this.lenses.length - 1];
+        rig.blast(at.x, at === this.mouth ? WALL_H + 2 : at.h, at.y, 30, WHITE, (at === this.mouth ? 90 : last ? 66 : 130) * soft, 1.37);
       } else rig.blast(this.spot.x - 1, 4.5, this.spot.y + 1, 18, WHITE, 32 * k, 1.5);
       rig.flash(this.spot.x, 1.2, this.spot.y, 7, WHITE, 22 * k);
     }
@@ -515,14 +532,24 @@ export class Great {
     if (out > 0 && this.plan.body !== 3) {
       const { prisms } = this.plan, { deck } = this;
       rig.flash(this.mouth.x, WALL_H + 3, this.mouth.y + (prisms.length > 0 ? 0 : 1.5), 13, WHITE, 13 * out * soft);
-      let ax = this.mouth.x, ay = this.mouth.y;
-      for (const p of prisms) {
-        const [px, py] = [deck.x + p.x, deck.y + p.y];
-        rig.flash((ax + px) / 2, WALL_H + 2.2, (ay + py) / 2, 8, WHITE, 10 * out * soft * this.way(prisms.indexOf(p)));
-        // The one on the wall shines on the field as well: it is lit there once, by the strike, and must not sink again after it.
-        const l = this.lenses[prisms.indexOf(p)], k = l?.k ?? 0;
-        rig.flash(px, WALL_H + 1.8, py, 11, WHITE, p === prisms[prisms.length - 1] ? 14 * Math.min(1, 4 * k) * out : 62 * k);
-        [ax, ay] = [px, py];
+      // What the light sheds on its way lies under its true place on the map: wide and faint under the high stretches, narrow
+      // and bright where it leaves and where it comes down.
+      let ax = this.mouth.x, ay = this.mouth.y, ah = this.mouth.h;
+      const { head } = this.tower, strong = out * soft;
+      for (let i = 0; i <= prisms.length; i++) {
+        const p = prisms[i], last = !p, u = this.way(i);
+        if (u <= 0 || (last && this.plan.sky)) break;
+        const [bx, by, bh] = p ? [deck.x + p.x, deck.y + p.y, head] : [this.spot.x, this.spot.y, 0.4];
+        const low = (h: number): number => 0.4 + h * SHED.low;
+        rig.line(ax, low(ah), ay, mix(ax, bx, u), low(mix(ah, bh, u)), mix(ay, by, u), SHED.reach, WHITE, SHED.k * strong);
+        if (p) {
+          const k = this.lenses[i]?.k ?? 0;
+          // Its shaft stands in the light of its own glass, from the head down to the foot.
+          rig.flash(bx, WALL_H + (head - WALL_H) * 0.6, by + 2.4, 5.5, WHITE, 4 * Math.min(1, 4 * k) * strong);
+          // The one on the outer wall shines on the field as well: it is lit there once, by the strike, and must not sink again after it.
+          rig.flash(bx, bh, by, head + 7, WHITE, i === prisms.length - 1 ? 5 * Math.min(1, 4 * k) * out : 26 * k);
+        }
+        [ax, ay, ah] = [bx, by, bh];
       }
     }
   }
@@ -599,19 +626,19 @@ export class Great {
     }
     const down = out * (calm ? 0.6 : 1) * (1 - 0.9 * smooth((since - 0.2) / 0.7)); // then what wells up has swallowed it
     // Out of the sky it comes as thin as it left: down the picture, and into what wells up to meet it.
-    if (sky && since >= -FALL && out > 0) ribbons.put(LINE.razor, this.spot.x, 0.4, this.spot.y - 26, this.spot.x, 0.4, this.spot.y - 26 * (1 - clamp01((since + FALL) / FALL)), 0.36, 0.36, down, down, down, 0.3, 0, 38);
+    if (sky && since >= -FALL && out > 0) ribbons.put(LINE.razor, this.spot.x, 0.4, this.spot.y - 26, this.spot.x, 0.4, this.spot.y - 26 * (1 - clamp01((since + FALL) / FALL)), 0.36, 0.36, down, down, down, 0.3, 0, 38, 0);
     if (this.plan.body !== 3 && out > 0) {
       const k = out * (calm ? 0.6 : 1);
       let ax = this.mouth.x, ay = this.mouth.y, ah = this.mouth.h;
       for (let i = 0; i < prisms.length; i++) {
-        const p = prisms[i] as { x: number; y: number }, px = ox + p.x, py = oy + p.y, h = WALL_H + guns.PRISM.up;
+        const p = prisms[i] as { x: number; y: number }, px = ox + p.x, py = oy + p.y, h = this.tower.head;
         // High over the heads of everyone, from the gun to the lens and on to the next.
         const u = this.way(i);
-        if (out > 0 && u > 0) ribbons.put(LINE.razor, ax + jit(i), ah, ay + jit(i + 5), mix(ax, px, u) + jit(i + 1) * u, mix(ah, h, u), mix(ay, py, u) + jit(i + 6) * u, 0.36, 0.36, k, k, k, 0.3, 0, 40 + i);
+        if (out > 0 && u > 0) ribbons.put(LINE.razor, ax + jit(i), ah, ay + jit(i + 5), mix(ax, px, u) + jit(i + 1) * u, mix(ah, h, u), mix(ay, py, u) + jit(i + 6) * u, 0.36, 0.36, k, k, k, 0.3, ah / HIGH, 40 + i, mix(ah, h, u) / HIGH);
         [ax, ay, ah] = [px, py, h];
       }
       const u = this.way(prisms.length);
-      if (out > 0 && !sky && u > 0) ribbons.put(LINE.razor, ax + jit(prisms.length), ah, ay + jit(prisms.length + 5), mix(ax, ray.tx, u), mix(ah, 0.4, u), mix(ay, ray.ty, u), 0.36, 0.36, k, k, k, 0.3, 0, 39);
+      if (out > 0 && !sky && u > 0) ribbons.put(LINE.razor, ax + jit(prisms.length), ah, ay + jit(prisms.length + 5), mix(ax, ray.tx, u), mix(ah, 0.4, u), mix(ay, ray.ty, u), 0.36, 0.36, k, k, k, 0.3, ah / HIGH, 39, mix(ah, 0.4, u) / HIGH);
       b.disc(this.mouth.x, this.mouth.h, this.mouth.y, 1.2, 1.7 * k, 1.7 * k, 1.66 * k);
     }
     if (t < this.shot) {

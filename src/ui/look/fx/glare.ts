@@ -25,13 +25,13 @@ const FRAG = /* glsl */ `
   varying vec2 vP; varying float vK; varying vec3 vW; varying float vH;
   void main() {
     float r = length(vP); if (r > ${SIZE.far.toFixed(1)}) discard;
-    // how high whatever is seen here stands: the wall and the post hide the light from us
+    // how high whatever is seen here stands: the shaft and the iron of the head hide the light from us, the walls far below do not
     float scene = uNear + texture2D(uDepth, gl_FragCoord.xy / uScreen).r * (uFar - uNear), h = vW.y + uCamFwd.y * (scene - dot(vW - uCamPos, uCamFwd));
-    float solid = smoothstep(0.35, 0.85, h) * smoothstep(3.4, 0.5, r), strong = min(vK, 1.0);
+    float solid = smoothstep(1.7, 2.4, h) * smoothstep(3.4, 1.7, r), strong = min(vK, 1.0);
     vec3 q = r * vec3(0.94, 1.0, 1.07), white = smoothstep(vec3(${(SIZE.white * 1.5).toFixed(3)}), vec3(${(SIZE.white * 0.75).toFixed(3)}), q / (0.5 + 0.35 * strong + 0.75 * max(0.0, vK - 0.5)));
     vec3 air = (0.1 + 0.25 * max(0.0, vK - 0.5)) / (0.1 + q * q) * smoothstep(${SIZE.far.toFixed(1)}, 1.5, r);
     vec3 c = white * 2.6 + air * 1.5 * (1.0 - 0.9 * solid * (1.0 - white.g));
-    gl_FragColor = vec4(c * vK, clamp(0.88 * solid * strong * (1.0 - white.g), 0.0, 1.0));
+    gl_FragColor = vec4(c * vK, clamp(0.88 * solid * min(vK * 4.0, 1.0) * (1.0 - white.g), 0.0, 1.0));
   }`;
 
 export class Glare {

@@ -46,7 +46,7 @@ const FRAG = /* glsl */ `
   float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = i.x + i.y * 57.0; return mix(mix(h1(a), h1(a + 1.0), f.x), mix(h1(a + 57.0), h1(a + 58.0), f.x), f.y); }
   void main() {
     float s = vUv.x * vLen, y = vUv.y, w = y * vWide * 0.5, age = vD.y, seed = vD.z;
-    float ends = smoothstep(0.0, 0.25, s) * smoothstep(0.0, 0.5, vLen - s), far = mix(1.0, vD.w, vUv.x);
+    float ends = smoothstep(0.0, 0.25, s) * smoothstep(0.0, 0.5, vLen - s), far = vD.x > 3.5 ? 1.0 : mix(1.0, vD.w, vUv.x);
     vec3 c = vec3(0.0); float dark = 0.0;
     if (vD.x < 0.5) {
       // the middle stays thin and white, the glow round it is the colour
@@ -72,12 +72,14 @@ const FRAG = /* glsl */ `
       c += vCol.rgb * exp(-w * w * 40.0) * 0.12 * fade * (1.0 - age);
       dark = exp(-w * w * 8.0) * fade * 0.5;
     } else if (vD.x > 3.5) {
-      float aw = abs(w), edge = 0.5 * vWide;
+      // Its second and its last number are here how high it goes at either end, 0-1: nearer to us it is a little wider, and
+      // the air round it glows less, for its glow lies on the ground far below it.
+      float high = clamp(mix(vD.y, vD.w, vUv.x), 0.0, 1.0), aw = abs(w) / (1.0 + 0.45 * high), edge = 0.5 * vWide / (1.0 + 0.45 * high);
       // threads that race along it, and a border that trembles
       float thread = n2(vec2(s * 1.3 - uTime * 31.0, w * 26.0 + seed)) * 0.6 + n2(vec2(s * 4.1 - uTime * 47.0, w * 60.0)) * 0.4;
       float border = edge * (0.72 + 0.28 * n1(s * 2.3 - uTime * 23.0 + step(0.0, w) * 40.0));
       float sheath = smoothstep(border, border * 0.55, aw) * (0.025 + 0.24 * thread * thread * thread);
-      float core = smoothstep(0.062, 0.04, aw) * 5.5 + exp(-aw * 34.0) * 0.5;
+      float core = smoothstep(0.062, 0.04, aw) * mix(5.5, 3.0, high) + exp(-aw * 34.0) * mix(0.5, 0.25, high);
       c = vCol.rgb * (core + sheath);
       dark = max(smoothstep(border * 1.25, border * 0.5, aw) * 0.8, smoothstep(0.2, 0.05, aw));
     } else {

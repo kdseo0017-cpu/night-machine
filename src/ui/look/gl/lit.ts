@@ -358,8 +358,8 @@ vec3 nmSheen = vec3( 0.0 );
 #endif
 ${LIGHT_PARS}
 ${LINE_PARS}
-// a wall keeps what lies low behind it from a light outside
-float nmBehind() { return mix( 1.0, 0.16, nmAboard() * ( 1.0 - smoothstep( 0.4, 0.95, vNmW.y ) ) ); }
+// a wall keeps what lies low behind it from a light outside, unless that goes high over it
+float nmBehind( int i ) { return mix( 1.0, 0.16, nmAboard() * ( 1.0 - smoothstep( 0.4, 0.95, vNmW.y ) ) * ( 1.0 - smoothstep( 1.6, 2.4, max( uLineA[ i ].y, uLineB[ i ].y ) ) ) ); }
 `;
 const FRAG_MAT = /* glsl */ `
 #if NM_VMAT == 1
@@ -483,7 +483,7 @@ const FRAG_LIGHT = /* glsl */ `
     float nmAtt = nmLineAtt( vNmW, i, nmToL );
     if ( nmAtt <= 0.0 ) continue;
     nmL.direction = normalize( ( viewMatrix * vec4( nmToL, 0.0 ) ).xyz );
-    nmL.color = uLineCol[ i ] * ( nmAtt * nmBehind() );
+    nmL.color = uLineCol[ i ] * ( nmAtt * nmBehind( i ) );
     nmAdd( nmL );
   }
   for ( int i = 0; i < ${MAX_CONE}; i ++ ) {

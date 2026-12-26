@@ -157,7 +157,7 @@ for ( int i = 0; i < MAX_LINES; i ++ ) {
   if ( i >= uLineN ) break;
   vec3 toL;
   float att = nmLineAtt( vNmW, i, toL );
-  if ( att > 0.0 ) NM_ADD( toL, uLineCol[ i ] * ( att * nmBehind() ) )
+  if ( att > 0.0 ) NM_ADD( toL, uLineCol[ i ] * ( att * nmBehind( i ) ) )
 }
 for ( int i = 0; i < MAX_CONES; i ++ ) {
   if ( i >= uConeN ) break;
