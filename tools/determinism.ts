@@ -39,7 +39,7 @@ import { hourTicks } from '../src/sim/battle/calendar';
 import { total } from '../src/sim/battle/goods';
 import { raisedTo } from '../src/sim/battle/raise';
 import { checkBattle, checkBattleOrder, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
-import { checkHome } from '../src/sim/battle/invariants.skills';
+import { checkHome, checkShares, homeInRaid } from '../src/sim/battle/invariants.skills';
 import { waitsFor } from '../src/sim/battle/waiting';
 import { littered } from '../src/sim/battle/clearing';
 import { jobWaits } from '../src/sim/battle/jobs';
@@ -247,6 +247,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
     if (!b) throw new Error('no battle');
     const before = { ...world.clock };
     const mark = markBattle(b, world, battle.config);
+    const home = homeInRaid(readBattle(battle, world));
     const commands = monkey(world, battle.config, seed);
     const { rejected, events } = battle.step(world, commands);
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
@@ -277,6 +278,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       ...checkStrikes(events, battle.config),
       ...checkPower(events, world, battle.config),
       ...checkHome(mark, readBattle(battle, world) as Board),
+      ...checkShares(home, readBattle(battle, world)),
     ];
     if (world.clock.tick % 900 === 0) {
       const { map } = world.state;
@@ -626,8 +628,7 @@ function growth(seed: number): boolean {
       raids: { ...base.battle.raids, on: false },
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...base.battle.time, hourSeconds: 8 },
-      // The workbench takes the place of a fuel tank; this run begins with little fuel anyway.
-      start: { ...start, objects: [...start.objects.filter((o) => o.x !== -6 || o.y !== 3), { def: 'workbench', x: -5, y: 3, turned: false }, { def: 'researchBench', x: -5, y: 5, turned: false }], goods: { ...start.goods, shale: 60, steel: 160 }, fuel: 40 },
+      start: { ...start, objects: [...start.objects, { def: 'workbench', x: -5, y: 3, turned: false }, { def: 'researchBench', x: -5, y: 5, turned: false }], goods: { ...start.goods, shale: 60, steel: 160 }, fuel: 40 },
     },
   });
   const { tickRate, version, battle: numbers } = battle.config;

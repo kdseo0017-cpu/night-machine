@@ -50,7 +50,7 @@ function leads(field: FlowField, tile: TileIndex): boolean {
   return costAt(field, tile) < UNREACHABLE;
 }
 
-/** On the colony clock: the machine that stands near enough wakes the monsters, a call goes out, the next one comes. */
+/** The machine that stands near enough wakes the monsters, a call goes out, the next one comes. */
 export function runRescue(g: Battle): void {
   const { b, cfg } = g;
   const { rescue } = b;
@@ -116,7 +116,7 @@ function call(g: Battle, sky: Sky): void {
     ...groundOf(g, place),
     phase: 'calls',
     calm: 0,
-    until: Math.min(nowOf(g) + lastsHours * hour, nowOf(g) + sky.toDark - cfg.era.warningHours * hour),
+    until: Math.min(nowOf(g) + lastsHours * hour, nowOf(g) + sky.toDark - cfg.raids.quietBeforeHours * hour),
     guards: kinds.map((def, i) => ({ def, ...groundOf(g, spots[i % spots.length] as TileIndex) })),
   };
   layGround(g.d, b, config);
@@ -213,7 +213,7 @@ function startFight(g: Battle, signal: Signal): void {
   });
 }
 
-/** On the real clock, at the end of every tick: the monsters wake, the door opens, and the otter comes aboard. */
+/** At the end of every tick: the monsters wake, the door opens, and the otter comes aboard. */
 export function runBunker(g: Battle): void {
   const { b, d } = g;
   const { signal } = b.rescue;

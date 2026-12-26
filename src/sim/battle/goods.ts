@@ -138,11 +138,6 @@ export function promised(g: Board, place: Place, item: string, way: 'out' | 'in'
   return sum;
 }
 
-/** The kinds that burn, in the order of the config. */
-export function fuelKinds(cfg: BattleConfig): string[] {
-  return Object.keys(cfg.items).filter((item) => (cfg.items[item]?.fuel ?? 0) > 0);
-}
-
 /** How far goods drive the machine, counted in pieces of shale. */
 export function fuelWorth(cfg: BattleConfig, goods: Goods | undefined): number {
   return kindsIn(cfg, goods).reduce((sum, item) => sum + amountOf(goods, item) * (cfg.items[item]?.fuel ?? 0), 0);

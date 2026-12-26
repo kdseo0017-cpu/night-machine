@@ -126,7 +126,7 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   if (!b.raid && !b.leverDown && !sky.quiet && rng.chance(b.travel.phase === 'moving' ? 0.03 : 0.0006)) out.push({ type: 'debug.raid', count: rng.pick([0, 10, 40]) });
   if (b.raid && !b.leverDown && rng.chance(0.02)) out.push({ type: 'lever.set', down: true });
   // In two of three games somebody calls for help now and then, and mostly it goes there, straight at the bunker. That is one
-  // more fight, in which the colony's clock stands: the third game is left the time to come to the dark and out of it.
+  // more fight: the third game is left the time to come to the dark and out of it.
   const { signal } = b.rescue;
   const calls = seed % 3 !== 1;
   if (calls && b.otters.length < config.battle.rescue.crewMost && !signal && b.rescue.comes < 0 && !b.raid && b.travel.phase === 'anchored' && !sky.quiet && rng.chance(0.002)) out.push({ type: 'debug.rescue' });

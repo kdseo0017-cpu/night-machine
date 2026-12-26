@@ -1,6 +1,6 @@
 /**
  * Health: hits, bleeding, injuries, healing, going down of it and getting up again (docs/design/body-rooms-care.md, 1, 2,
- * 11, 12.4, 14 and 15). Who helps whom stands in ./care.ts. A bleeding runs on the real clock, healing on the colony's.
+ * 11, 12.4, 14 and 15). Who helps whom stands in ./care.ts. A bleeding goes by seconds, healing by game hours.
  */
 import type { InjuryDef } from '../../config';
 import { ticks, type Battle, type Board } from './battle';

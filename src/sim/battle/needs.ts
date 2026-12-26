@@ -1,7 +1,7 @@
 /**
  * The otters' gauges: hunger and malnutrition, rest and exhaustion, mood with its memories, and what follows from them:
  * how fast they work and shoot, going down and getting up (docs/design/otters-day.md, 1 to 6 and 13;
- * docs/design/body-rooms-care.md, 1 and 2). Everything here runs on the colony clock, except what happens at once.
+ * docs/design/body-rooms-care.md, 1 and 2). Everything here goes by game hours, except what happens at once.
  */
 import type { Effort, MoodStep, Skill } from '../../config';
 import { at, halt, record, standingOtters, type Battle, type Board } from './battle';
@@ -224,7 +224,7 @@ function rests(g: Battle, o: Otter): boolean {
   return o.job < 0 && o.device < 0 && o.plot < 0 && !o.dig && !o.haul && !o.carry && !o.care && !o.errand && !isOutside(g, o);
 }
 
-/** One tick of the colony clock for every gauge. Every check uses the values from the start of the tick. */
+/** One tick for every gauge. Every check uses the values from the start of the tick. */
 export function runNeeds(g: Battle): void {
   const { b, cfg, config } = g;
   const { day } = cfg;
