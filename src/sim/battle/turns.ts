@@ -5,7 +5,7 @@
  * need, kind by kind. The otters work along the same line. There is one exception: when nothing can make what a plan
  * lacks and the machine for it is planned too, that machine goes right before it, or both would wait forever. For the
  * same reason what a plan waits for in its place (./waiting.ts), such as the wall under a turret, comes before it.
- * Before the whole line stands what a turret with an empty store is to fire, as far as it is ordered [ops 2026-12-26, for
+ * Before the whole line stands what a turret with little or nothing in its store is to fire, as far as it is ordered [ops 2026-12-26, for
  * testing]: without it the plans and the parts would keep the turret silent for days.
  */
 import type { BattleConfig } from '../../config';
@@ -35,7 +35,7 @@ export interface Turns {
   /** Pieces that the plans wait for and that nobody has begun, and those that lie begun in a machine. */
   toMake: Goods;
   begun: Goods;
-  /** Pieces that turrets with an empty store wait for and that nobody has begun: they are made before all others. */
+  /** Pieces that turrets with little or nothing left wait for and that nobody has begun: they are made before all others. */
   urgent: Goods;
   /** What is kept to make each product of. */
   parts: Readonly<Record<string, Goods>>;
@@ -110,7 +110,7 @@ function outOfReach(g: Board, j: Job): boolean {
   return shut === 'notAnchored' || shut === 'rock' || shut === 'bunker' || shut === 'guards';
 }
 
-/** What turrets lack whose stores are as good as empty, as far as it is ordered; they themselves come first in this. */
+/** What turrets lack that have little or nothing left (`AmmoConfig.firstBelow`), as far as it is ordered. */
 function silentNeeds(g: Board): Goods {
   const out: Goods = {};
   for (const key of Object.keys(g.b.magazines)) {
@@ -262,13 +262,15 @@ function lineUp(g: Board, ahead: number): Turns {
     for (const item of wants) if (!first.has(item)) first.set(item, { id: j.id, stroke });
   };
   const needs = silentNeeds(g);
+  /** What is being mended keeps its goods all the same. */
+  const mends = (item: string): number => b.jobs.reduce((sum, j) => sum + (j.kind === 'repair' ? missing(j, item) : 0), 0);
   for (const item of Object.keys(needs).sort()) {
     const recipe = b.objects.map((o) => objectDef(cfg, o).device?.recipes?.[item]).find((x) => x);
     const more = amountOf(needs, item) - amountOf(left, item) - amountOf(soon, item);
     if (!recipe || more <= 0) continue;
     const pays = (way: Goods): boolean => Object.keys(way).every((x) => amountOf(left, x) >= amountOf(way, x));
     const way = recipe.or && !pays(recipe.takes) && pays(recipe.or) ? recipe.or : recipe.takes;
-    for (const x of Object.keys(way)) change((parts[item] ??= {}), x, take(left, x, batchesFor(cfg, item, more) * amountOf(way, x)));
+    for (const x of Object.keys(way)) change((parts[item] ??= {}), x, take(left, x, Math.min(batchesFor(cfg, item, more) * amountOf(way, x), Math.max(0, amountOf(left, x) - mends(x)))));
     urgent[item] = more;
     products.push(item);
   }

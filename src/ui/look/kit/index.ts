@@ -3,7 +3,7 @@
  * knows how a thing is built. Its flat likeness for the plain painter is in ../../looks.ts.
  */
 import {
-  autocannon, bunker, boundDoor, boundWall, concreteDoor, concreteWall, bed, door, fiberwood, field, firingStep, freezerRack, fuelTank, gearRack, goodsKit, gunKit, flame, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, pebble, pebbleBoard, potato, refinery, research, richVein, rig, rock, shelled, smelter, stackKit, stove, turret, wall, workbench,
+  autocannon, bunker, boundDoor, boundWall, concreteDoor, concreteWall, bed, door, fiberwood, field, firingStep, freezerRack, fuelTank, gearRack, goodsKit, gunKit, flame, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, pebble, pebbleBoard, potato, refinery, research, richVein, rig, rock, shelled, smelter, spent, stackKit, stove, turret, wall, workbench,
 } from './things';
 import { stack } from '../models';
 import type { KitModule, KitThing } from './types';
@@ -32,6 +32,8 @@ export const stackOf = (item: string): KitThing | null => STACKS[item] ?? null;
 /** Everyone aboard, and the stone some of them toss. */
 export const CREW: KitThing = otter;
 export const PEBBLE: KitThing = pebble;
+/** Empty cases that lie about. */
+export const SPENT_CASES: KitThing = spent;
 /** Where the fourth otter waits. */
 export const BUNKER: KitThing = bunker;
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { battleConfig } from '../../../config';
 import type { Board } from '../../../sim/battle/battle';
 import type { Show } from '../../show';
 import { kitOf } from '../kit';
@@ -82,5 +83,26 @@ describe('a stream of rounds', () => {
     expect(count(1)).toBeGreaterThan(count(3));
     expect(count(3)).toBeGreaterThan(count(12));
     expect(count(12)).toBe(1);
+  });
+
+  it('its body stands as long as the gun fires and does not blink with the rounds', () => {
+    // More than three large flashes a second are not allowed, and it fires twelve rounds in one.
+    const mount = { at: { x: 1, y: 1 }, angle: 0, fired: 0, rise: 0, heat: 0 };
+    const show = { monsters: new Map([[1, { id: 1, x: 8, y: 1, def: 'shard', kx: 0, ky: 0 }]]), mounts: new Map([[0, mount]]) } as unknown as Show;
+    const board = { map: { mount: { 0: { def: DEF, wrecked: false } }, base: { 0: { wrecked: false } }, width: 9 }, d: { width: 9 }, config: battleConfig } as unknown as Board;
+    const streams = new Streams(kitOf, () => false);
+    const jets: number[] = [];
+    for (let i = 0; i < 240; i++) {
+      if (i % 5 === 0) {
+        mount.fired = 0;
+        streams.fired({ gun: 0, weapon: DEF, from: { x: 1, y: 1 }, to: { x: 8, y: 1 }, angle: 0, target: 1, hit: true, glances: 0, flight: 0.2, near: 0 }, 1);
+      }
+      streams.update(board, show, 1 / 60, 1, []);
+      mount.fired += 1 / 60;
+      const [g] = (streams as unknown as { guns: Map<number, { jet: number; holds: number }> }).guns.values();
+      jets.push(g!.jet * g!.holds);
+    }
+    for (let i = 1; i < jets.length; i++) expect(jets[i]!).toBeGreaterThanOrEqual(jets[i - 1]!);
+    expect(jets.at(-1)!).toBeGreaterThan(0.95);
   });
 });

@@ -25,7 +25,8 @@ import { bedUnder } from '../panels';
 import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, quarter, shelfPlaces, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
-import { BUNKER, CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
+import { Spent } from './spent';
+import { BUNKER, CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, SPENT_CASES, stackOf } from './kit';
 import { facing } from './facing';
 import { heartOf, HEARTS, ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
@@ -113,6 +114,7 @@ export class World {
   readonly airs: { of: KitModule; words: Words }[] = [];
   readonly outside: Outside;
   readonly walls: Walls;
+  readonly spent = new Spent();
   /** Firing steps side by side are one layer instead of a piece each. */
   joinSteps = false;
   private readonly state = restState();
@@ -121,7 +123,7 @@ export class World {
 
   constructor(private readonly scene: THREE.Scene) {
     this.stamper = new Stamper(scene);
-    this.stamper.prepare([CREW, PEBBLE, BUNKER, ...Object.values(KIT), ...HEARTS.flatMap((x) => (x.parts ? [x.kit, x.parts] : [x.kit])), ...ITEMS]);
+    this.stamper.prepare([CREW, PEBBLE, SPENT_CASES, BUNKER, ...Object.values(KIT), ...HEARTS.flatMap((x) => (x.parts ? [x.kit, x.parts] : [x.kit])), ...ITEMS]);
     this.walls = new Walls(scene);
     this.outside = new Outside(scene, this.stamper, this.airs);
   }
@@ -176,6 +178,7 @@ export class World {
     this.eyes = light.eyes;
     this.bunkers(board, show, view, sunk);
     this.heaps(board, show);
+    this.cases(session, board, show);
     this.rigs(board, show);
     this.crew(session, board, show, sunk);
     this.outside.end();
@@ -193,6 +196,19 @@ export class World {
       tiles.add(Math.floor(at.y + 0.5 + Math.sin(angle) * AHEAD) * d.width + Math.floor(at.x + 0.5 + Math.cos(angle) * AHEAD));
     }
     return tiles;
+  }
+
+  /** The empty cases that have piled up by the guns. Turned, shifted and sized by their place: no two tiles look alike. */
+  private cases(session: Session, board: Board, show: Show): void {
+    const { tick } = session.world.clock;
+    this.spent.update(board, show, tick);
+    for (const { tile, amount, wall } of this.spent.lying(board, tick, session.hourTicks)) {
+      const h = (k: number): number => hash2(tile, k, 57);
+      const [x, y] = [(tile % board.d.width) + 0.5, Math.floor(tile / board.d.width) + 0.5];
+      const state = rest(this.state);
+      state.amount = amount;
+      this.stamper.put(SPENT_CASES, ONE, x + (h(1) - 0.5) * 0.2, wall ? WALL_H + 0.012 : 0.006, y + (h(2) - 0.5) * 0.2, h(3) * Math.PI * 2, state, show.now, undefined, 0.9 + 0.2 * h(4));
+    }
   }
 
   private structures(session: Session, board: Board, show: Show, light: WorldLight): void {
@@ -239,6 +255,7 @@ export class World {
       state.heat = v.heat;
       state.slack = v.slack;
       state.busy = v.busy;
+      state.full = v.full;
       state.off = !mount.wrecked && show.off.has(tile);
       state.lamp = light.lamps.get(tile)?.angle ?? NaN;
       stamper.put(kitOf(mount.def), this.shape(size, size, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now);

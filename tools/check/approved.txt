@@ -7,7 +7,7 @@ concreteWall        e266b9bd  e9c4f0f7  5a2fcf2f  73043993  35c0d31f
 door                6b838fa8  7211b9e8  1c3c007c  a7a057c3  d0d0f455
 boundDoor           3f86c7ef  fe7487a1  783910e6  125e3cf1  acd9e63e
 concreteDoor        9a82bcd3  e6d1cf54  2423465c  5fb6f3f9  b158c033
-turret              710136f8  5d0ab8b1  bae6fb91  9c02242e  fa0f4a9b
+turret              6a4d3f6c  ff4189cf  affbb0ae  9c02242e  fa0f4a9b
 mortar              416c04e9  9c14550d  b5475355  c3134c21  507a8e4f
 flame               6ba8a546  2e6f22fd  7976fdaa  15b92325  7abd5234
 turret as a piece   79d32f54  8db0aad6  bba72ce2  803685ba  e4bcf0ea

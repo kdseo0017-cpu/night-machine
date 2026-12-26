@@ -4,12 +4,12 @@
 // in an iron ring and rolls in it like an eye: asleep only its closed dark back is seen.
 //   state: { x, z, y (default: the wall top), aim, wake: 0..1, mode: 'on' | 'nopower', since: seconds since its last shot
 //            (< 0 = none), hurt: 0 | 1 | 'wreck', heat: 0..1 how hot the barrel is,
-//            slack: 0..1 how far it hangs its gun without power }
+//            slack: 0..1 how far it hangs its gun without power, full: 0..1 how much of its magazine is left; none given = full }
 // beam (optional): where its searchlight looks, else it looks where the gun does. Turn it slowly and keep it lit from
 // one target to the next: beams that jump with every new target flicker over the crowd (measured: 8 large flashes a second).
 // aim is an angle on the map: 0 = +x (right), a quarter turn = +z (down the picture). wake 0 = asleep: rolled shut, the
 // barrel drawn in, the lamp dark; 1 = ready.
-import { Mesher, Rig, RigSet, clamp01, shard, slots, smooth, statusLight, tone } from './kit.js';
+import { Mesher, own, Rig, RigSet, clamp01, shard, slots, smooth, statusLight, tone } from './kit.js';
 import { WALL_H } from '../view/dims.js';
 
 const SIZE = 0.86; // of the whole gun on its tile: between two of them the top of the wall is seen
@@ -153,6 +153,22 @@ const drum = (m, C) => {
   m.ball(0.045, 0, 0, 0.03, 0.1, 0.1, C.lens, { seg: 16, rings: 6 });
 };
 
+/** The feed: a slot let into the back behind the gun, in line with it, in which the next rounds lie across. */
+const FEED = { z: [0.085, 0.17, 0.255], deg: [28, 45, 60, 78], rounds: 5, last: 2 };
+const feedAt = (i) => 71 - i * 9;
+const feed = (m, C, P) => {
+  const [z0, , z1] = FEED.z, a = FEED.deg[0], b = FEED.deg[3], w = 0.016, d = 3;
+  const strip = (y0, y1, p, q, off, paint) => four(m, [on(y0, p, off), on(y1, p, off), on(y1, q, off), on(y0, q, off)], [away(y0, p), away(y1, p), away(y1, q), away(y0, q)], paint);
+  run(FEED.deg, (p, q) => { run(FEED.z, (y0, y1) => strip(y0, y1, p, q, 0.006, tone(C.dark, 0.5))); strip(z0 - w, z0, p, q, 0.009, P.lip); strip(z1, z1 + w, p, q, 0.009, P.lip); });
+  for (const [p, q] of [[a - d, a], [b, b + d]]) run([z0 - w, FEED.z[1], z1 + w], (y0, y1) => strip(y0, y1, p, q, 0.009, P.lip));
+};
+/** One round of it: its case, and its tip to the left. The last ones of a magazine have pale green cases. */
+const fed = (m, i, paint = own('#96713a', 0.38, 0.55)) => {
+  const [x, y] = on(0.17, feedAt(i), 0.006);
+  m.cyl(x, y, 0.19, 0.021, 0.1, 8, paint, { axis: 'z', bevel: 0, capStart: true });
+  m.cyl(x, y, 0.117, 0.008, 0.046, 8, own('#5c5f60', 0.35, 0.6), { axis: 'z', r2: 0.017, bevel: 0, capStart: true });
+};
+
 const paints = (C) => ({ skin: tone(C.frame, 1.85), edge: tone(C.frame, 2.5), lip: C.metal, step: tone(C.metal, 0.75), port: C.dark });
 const inDome = (m, fn) => m.at(...D, 0, fn);
 
@@ -172,7 +188,10 @@ export function build({ cap = 12 } = {}) {
     rightSide(m, P);
     rib(m, P);
     m.at(0, 0, 0, 0, () => m.box(0, R + RIB, 0.0075, 0.1, 0.04, 0.055, C.status, { bevel: 0.015 }), 0, SEEN);
+    feed(m, C, P);
   }), 'gun');
+  for (let i = 0; i < FEED.rounds; i++) m.part('round' + i, ...D, () => inDome(m, () => fed(m, i)), 'dome');
+  for (let i = 0; i < FEED.last; i++) m.part('last' + i, ...D, () => inDome(m, () => fed(m, i, own('#a3b88c', 0.5, 0.2))), 'dome');
   m.part('barrel', D[0] + 0.2, D[1] + GUN[1], D[2] + GUN[2], () => inDome(m, () => barrel(m, C)), 'gun');
   m.part('lamp', ...lampAt, () => m.at(...lampAt, 0, () => {
     m.cyl(-0.01, -0.09, 0, 0.045, 0.07, 8, C.metal, { bevel: 0 });
@@ -269,6 +288,10 @@ export function pose(o, s, t) {
   // The lamp stands in the step and rolls with the dome, but hangs on the head: it must be free to turn by itself.
   const a = bow + roll, c = Math.cos(a), k = Math.sin(a);
   r.move('lamp', LAMP[0] * (c - 1) - LAMP[1] * k, LAMP[0] * k + LAMP[1] * (c - 1)).turn('lamp', 0, s.beam === undefined ? 0 : aim - s.beam, a);
+  // The next round is the one at the gun: the row grows shorter from behind.
+  const left = Math.ceil(clamp01(s.full ?? 1) * FEED.rounds);
+  for (let i = 0; i < FEED.rounds; i++) r.show('round' + i, i < left && left > FEED.last);
+  for (let i = 0; i < FEED.last; i++) r.show('last' + i, i < left && left <= FEED.last);
   statusLight(r, s, t);
   r.glow(2, off ? 0 : 0.05 + 0.95 * w * w * (s.lit ?? 1)).glow(3, 0.35 * (s.heat || 0) ** 2);
   r.show('hurt', !!s.hurt).done();
