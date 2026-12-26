@@ -7,11 +7,11 @@
  */
 import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
-import { GROUND_MARK } from '../ground';
 import { HEAT } from '../gl/clouds';
 import { sharedUniforms, style } from '../gl/lit';
 import { RELIEF_PARS } from '../gl/relief';
 import { OVER } from './ribbon';
+import { LAND_FRAG, LAND_VERT, SEEN } from './land';
 import { SOIL_PARS, type Soil } from './soil';
 import { SCAR } from './scar';
 
@@ -24,18 +24,28 @@ const RUN = 12.5;
 
 const VERT = /* glsl */ `
   uniform vec4 uAt; uniform vec2 uGone;
+  #ifdef PRINT
+  ${LAND_VERT}
+  #endif
   varying vec2 vP; varying vec2 vW;
   void main() {
     vP = position.xy * ${FAR.toFixed(2)}; vW = uAt.xy + vP * uAt.z + uGone;
+    #ifdef PRINT
+    gl_Position = nmOnLand(vW);
+    #else
     gl_Position = projectionMatrix * viewMatrix * vec4(vW.x, ${(GROUND_Y + 0.04).toFixed(3)}, vW.y, 1.0);
+    #endif
   }`;
 
 const FRAG = /* glsl */ `
-  uniform vec4 uAt; uniform float uCore; uniform float uReach; uniform vec2 uFoot; uniform vec4 uWaves; uniform float uOn; uniform float uOff; uniform float uLeft; uniform vec2 uGone; uniform float uTime; uniform vec3 uAmbient; uniform vec3 uSunCol;
+  uniform vec4 uAt; uniform float uCore; uniform float uReach; uniform vec2 uFoot; uniform vec4 uWaves; uniform float uOn; uniform float uOff; uniform float uLeft; uniform float uBody; uniform vec2 uGone; uniform float uTime; uniform vec3 uAmbient; uniform vec3 uSunCol;
   varying vec2 vP; varying vec2 vW;
   ${RELIEF_PARS}
   ${HEAT}
   ${SOIL_PARS}
+  #ifdef PRINT
+  ${LAND_FRAG}
+  #endif
   float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
   float fb(vec2 p) { return n2(p) * 0.5 + n2(p * 2.1 + 7.0) * 0.3 + n2(p * 4.3 + 19.0) * 0.2; }
@@ -51,6 +61,10 @@ const FRAG = /* glsl */ `
     return vec4(sqrt(b) - sqrt(a), n, at);
   }
   ${SCAR}
+  #ifdef PRINT
+  // the same joints once more, for the way their lips lean
+  float cracks(vec2 at) { vec2 bent = at + vec2(fb(at * 0.8), fb(at * 0.8 + 40.0)) * 1.6; return max(smoothstep(0.16, 0.0, joint(bent * 0.42)), 0.7 * smoothstep(0.2, 0.0, joint(bent * 1.15 + 9.0))); }
+  #endif
   // Sand and dust that race away low over the ground: a front, open and torn, with streaks of finite length behind it. Premultiplied.
   vec4 swell(vec2 at, float age, float seed) {
     float r = length(at); vec2 way = at / max(r, 0.3);
@@ -83,8 +97,12 @@ const FRAG = /* glsl */ `
   }
   void main() {
     float q = length(vP); if (uOn < 0.0 || q > ${FAR.toFixed(2)}) discard;
+    #ifdef PRINT
+    if (q > ${REACH.toFixed(2)}) discard;
+    #else
     vec4 blown = dust(vW - uAt.xy - uGone) * smoothstep(${FAR.toFixed(2)}, ${(FAR - 0.6).toFixed(2)}, q);
     if (q > ${REACH.toFixed(2)}) { if (blown.a < 0.004) discard; gl_FragColor = blown; return; }
+    #endif
     vec2 g = vW + uReliefK.xy, at = vW - uAt.xy - uGone;
     nmRl = log2(max(1.0, float(textureSize(uRelief, 0).x) * length(dFdx(vW))));
     float low = nmField(g).a, big = fb(at * 0.33 + 3.0), mid = fb(at * 0.9 + 11.0), fine = fb(at * 3.1 + 5.0);
@@ -92,7 +110,12 @@ const FRAG = /* glsl */ `
     // char: thick in the middle, blown out in tongues
     float lod = nmRl; nmRl += 3.0; float deep = smoothstep(0.52, 0.36, nmField(g).a); nmRl = lod; // the same ground, blurred: near a crack
     float burnt = scar(at, g, q, deep, smoothstep(0.05, 2.4, uOn));
-    vec3 day = uAmbient + uSunCol * 0.6, c = mix(vec3(0.05, 0.034, 0.023), vec3(0.021, 0.019, 0.018), smoothstep(0.35, 0.95, burnt)) * day * (0.45 + 1.1 * fine);
+    #ifdef PRINT
+    vec3 day = vec3(1.0);
+    #else
+    vec3 day = uAmbient + uSunCol * 0.6;
+    #endif
+    vec3 c = mix(vec3(0.05, 0.034, 0.023), vec3(0.021, 0.019, 0.018), smoothstep(0.35, 0.95, burnt)) * day * (0.45 + 1.1 * fine);
     float cover = burnt * (0.62 + 0.3 * fine + 0.12 * mid) * mix(1.0, 0.8, smoothstep(0.5, 1.5, q));
     // where it burnt longest nothing of what grew there shows through: it is ash
     float ashes = smoothstep(0.7, 0.97, burnt) * smoothstep(1.35, 0.75, q) * smoothstep(0.3, 1.5, uOn); c += vec3(0.055, 0.037, 0.023) * (1.0 - cover) * ashes * day; cover = mix(cover, 1.0, 0.7 * ashes);
@@ -100,7 +123,12 @@ const FRAG = /* glsl */ `
     vec2 bent = at + vec2(fb(at * 0.8), fb(at * 0.8 + 40.0)) * 1.6;
     float wide = max(0.0, 1.25 - rough) * (0.25 + 0.75 * grow);
     float own = smoothstep(0.47, 0.34, low) * smoothstep(1.45, 0.9, rough - 0.25 * grow);
-    float large = smoothstep(0.02 + 0.34 * wide * mid, 0.0, joint(bent * 0.42)), small = smoothstep(0.01 + 0.15 * wide * fine, 0.0, joint(bent * 1.15 + 9.0)) * smoothstep(1.15, 0.6, rough);
+    #ifdef PRINT
+    const vec2 hair = vec2(0.05, 0.1); // thinner than a dot of the land it would fall apart into points
+    #else
+    const vec2 hair = vec2(0.02, 0.01);
+    #endif
+    float large = smoothstep(hair.x + 0.34 * wide * mid, 0.0, joint(bent * 0.42)), small = smoothstep(hair.y + 0.15 * wide * fine, 0.0, joint(bent * 1.15 + 9.0)) * smoothstep(1.15, 0.6, rough);
     float broken = smoothstep(0.38, 0.6, fb(at * 0.6 + 61.0)); // here and there it is closed
     // On about half of the sides they stay shut; on the others they run far out, thick at the root and with forks: the same ones while it burns and after.
     float kept = max(smoothstep(1.0, 0.75, q), smoothstep(0.44, 0.52, fb(at / max(length(at), 0.3) * 1.5 + at * 0.09 + 23.0))) * smoothstep(2.05, 1.65, q);
@@ -167,11 +195,22 @@ const FRAG = /* glsl */ `
       glow = max(glow, 0.0) * (uOff < 0.0 ? uCore : 1.0); cover = max(cover, max(white, max(smoothstep(0.0, 0.75, black) * 0.94, gap)));
       glow = mix(molten, glow, stays); cover = mix(under, cover, stays); c = mix(bed, c, stays);
     }
+    float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
+    #ifdef PRINT
+    if (cover * edge < 0.004) discard;
+    // the cracks have closed: a dark seam in each, a swollen lip of slag beside it, and glass here and there
+    float shut = clamp(max(max(own, large) * (0.45 + 0.55 * broken), small * broken * 0.7), 0.0, 1.0), seam2 = smoothstep(0.45, 0.85, shut), lip2 = smoothstep(0.08, 0.35, shut) * (1.0 - seam2);
+    vec2 slope = vec2(cracks(at + vec2(0.05, 0.0)) - cracks(at - vec2(0.05, 0.0)), cracks(at + vec2(0.0, 0.05)) - cracks(at - vec2(0.0, 0.05))) * 10.0, leans = clamp(slope * 0.12 * (seam2 - lip2), -0.75, 0.75) + (vec2(n2(at * 5.0), n2(at * 5.0 + 23.0)) - 0.5) * 0.5 * burnt;
+    c = mix(c, vec3(0.036, 0.0305, 0.026) * (0.6 + 0.8 * fine), lip2 * 0.7); c = mix(c, vec3(0.012, 0.011, 0.011), seam2); cover = max(cover, max(0.95 * seam2, 0.75 * lip2));
+    nmPrint(c, normalize(vec3(leans.x, 1.0, leans.y)), 0.02 * lip2 * mid, cover * edge);
+    #else
     // what came later lies over it, once it is cold (fx/soil.ts); the dust in the air does not care
-    float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q) * uLeft * (1.0 - 0.7 * nmGives(vW, uSoilAt.z - uOn, exp(-max(uOff, 0.0) / 9.0)));
-    vec4 all = vec4((c * cover + glow) * edge, cover * edge); all = blown + all * (1.0 - blown.a);
-    if (all.a < 0.004) discard;
+    edge *= uLeft * (1.0 - 0.7 * nmGives(vW, uSoilAt.z - uOn, exp(-max(uOff, 0.0) / 9.0)));
+    // when it has cooled a little, its body lies on the land already
+    vec4 all = vec4((c * cover * uBody + glow) * edge, cover * edge * uBody); all = blown + all * (1.0 - blown.a);
+    if (max(max(all.r, all.g), all.a) < 0.004) discard;
     gl_FragColor = all;
+    #endif
   }`;
 
 /** What stands on the round place now. */
@@ -194,41 +233,42 @@ export interface Strain {
   waves: readonly [number, number, number, number];
 }
 
-/** So many places may lie there at once: the oldest makes room. Seconds until one begins to fade, and until it is gone (as the strips of melt.ts). [Claude, for testing] */
+/** So many places may glow at once: the oldest makes room. Seconds after the light until its body lies on the land for good (land.ts), and until the last glow of it goes out. [Claude, for testing] */
 const ROOM = 4;
-const LASTS = { from: 180, gone: 300, hurried: 3 };
+const LASTS = { print: 1, from: 60, gone: 90, hurried: 3 };
 
 interface Place {
   readonly at: THREE.Vector4;
   readonly gone: THREE.Vector2;
   readonly was: { x: number; y: number };
-  readonly how: { on: { value: number }; off: { value: number }; left: { value: number }; core: { value: number }; reach: { value: number }; foot: { value: THREE.Vector2 }; waves: { value: THREE.Vector4 } };
+  readonly how: { on: { value: number }; off: { value: number }; left: { value: number }; body: { value: number }; core: { value: number }; reach: { value: number }; foot: { value: THREE.Vector2 }; waves: { value: THREE.Vector4 } };
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   used: boolean;
 }
-
-/** It lies on whatever is seen of the ground, so also on the grass that stands a little higher: nothing stays green in it. The ground marks where that is (ground.ts), but not in the light picture. */
-const SEEN = { depthTest: false, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: GROUND_MARK } as const;
 
 export class Torn {
   private readonly places: Place[] = [];
   /** On which the light stands, or stood last. */
   private now: Place | null = null;
   private era = 0;
+  private last = 0;
   private readonly plane = new THREE.BufferGeometry();
+  private readonly prints: THREE.ShaderMaterial;
 
   constructor(private readonly scene: THREE.Scene, private readonly soil: Soil) {
     this.plane.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     this.plane.setIndex([0, 1, 2, 0, 2, 3]);
     // The first one is there from the start: its shader is built with all others.
-    this.make();
+    const first = this.make();
+    this.prints = soil.land.material('tornPrint', VERT, FRAG, { ...first.mesh.material.uniforms });
+    soil.land.warm(first.mesh, this.prints);
     this.era = soil.era;
   }
 
   private make(): Place {
     const [at, gone] = [new THREE.Vector4(), new THREE.Vector2()];
-    const how = { on: { value: -1 }, off: { value: -1 }, left: { value: 1 }, core: { value: 0 }, reach: { value: 0 }, foot: { value: new THREE.Vector2() }, waves: { value: new THREE.Vector4() } };
-    const uniforms = { ...this.soil.uniforms, ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: { value: at }, uGone: { value: gone }, uOn: how.on, uOff: how.off, uLeft: how.left, uCore: how.core, uReach: how.reach, uFoot: how.foot, uWaves: how.waves };
+    const how = { on: { value: -1 }, off: { value: -1 }, left: { value: 1 }, body: { value: 1 }, core: { value: 0 }, reach: { value: 0 }, foot: { value: new THREE.Vector2() }, waves: { value: new THREE.Vector4() } };
+    const uniforms = { ...this.soil.uniforms, ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: { value: at }, uGone: { value: gone }, uOn: how.on, uOff: how.off, uLeft: how.left, uBody: how.body, uCore: how.core, uReach: how.reach, uFoot: how.foot, uWaves: how.waves };
     const mesh = new THREE.Mesh(this.plane, new THREE.ShaderMaterial({ name: 'torn', uniforms, vertexShader: VERT, fragmentShader: FRAG, ...OVER, ...(style.lean ? {} : SEEN), side: THREE.DoubleSide }));
     mesh.name = 'torn';
     mesh.frustumCulled = false;
@@ -240,8 +280,11 @@ export class Torn {
     return place;
   }
 
-  /** `gone` = how far the ground has moved past the machine so far, `dt` = seconds since the last time; `core` = 0-1 how brightly the light itself stands in it, 0 = it is drawn elsewhere; `strain`: how the light that stands in it bears on it. To be called for every picture. */
-  set(s: Standing, gone: { x: number; y: number }, dt: number, core = 0, strain: Strain = { reach: core > 0 ? CORE * s.radius : 0, foot: { x: 0, y: 0 }, waves: [0, 0, 0, 0] }): void {
+  /** `gone` = how far the ground has moved past the machine so far; `core` = 0-1 how brightly the light itself stands in it, 0 = it is drawn elsewhere; `strain`: how the light that stands in it bears on it. To be called for every picture. */
+  set(s: Standing, gone: { x: number; y: number }, core = 0, strain: Strain = { reach: core > 0 ? CORE * s.radius : 0, foot: { x: 0, y: 0 }, waves: [0, 0, 0, 0] }): void {
+    // By the clock of the ground: it cools on while its weapon stands still.
+    const dt = Math.max(0, this.soil.now - this.last);
+    this.last = this.soil.now;
     if (this.era !== this.soil.era) {
       this.era = this.soil.era;
       this.hide();
@@ -252,9 +295,9 @@ export class Torn {
         this.now = this.places.find((p) => !p.used) ?? (this.places.length < ROOM ? this.make() : this.places.reduce((a, b) => (b.how.on.value > a.how.on.value ? b : a)));
         Object.assign(this.now.was, { x: gone.x, y: gone.y });
         Object.assign(this.now, { used: true });
-        this.now.how.left.value = 1;
+        this.now.how.left.value = this.now.how.body.value = 1;
         this.now.at.set(s.x, s.y, s.radius, 0);
-        this.soil.struck({ x: s.x, y: s.y, wide: s.radius * 1.25, deep: 1, throws: 0, core: 0.42, seed: s.radius });
+        this.soil.struck({ x: s.x, y: s.y, wide: s.radius * 1.25, deep: 1, throws: 0, core: CORE / 1.25, seed: s.radius });
         // The one that would have to make room for the next begins to fade now.
         const all = this.places.filter((p) => p.used && p !== this.now);
         if (all.length >= ROOM - 1) all.reduce((a, b) => (b.how.on.value > a.how.on.value ? b : a)).how.left.value = 0.999;
@@ -269,6 +312,7 @@ export class Torn {
     for (const p of this.places) {
       const { on, off, left } = p.how;
       if (p.used && p !== this.now) {
+        p.how.core.value = 0;
         on.value += dt;
         off.value = Math.max(0, off.value) + dt;
         p.how.core.value = 0;
@@ -278,6 +322,14 @@ export class Torn {
       if (left.value <= 0) p.used = false;
       p.mesh.visible = p.used;
       p.gone.set(p.was.x - gone.x, p.was.y - gone.y);
+      if (p.used && p.how.body.value > 0 && off.value >= LASTS.print) {
+        Object.assign(this.prints.uniforms, { uAt: { value: p.at }, uGone: { value: p.gone }, uOn: on, uOff: off, uLeft: left, uBody: p.how.body, uCore: p.how.core });
+        const { material } = p.mesh;
+        p.mesh.material = this.prints;
+        this.soil.land.print(p.mesh, { x: p.at.x + p.gone.x, y: p.at.y + p.gone.y, reach: p.at.z * REACH });
+        p.mesh.material = material;
+        p.how.body.value = 0;
+      }
       if (p.used) this.soil.glows(p.at.x + p.gone.x, p.at.y + p.gone.y, p.at.x + p.gone.x, p.at.y + p.gone.y, p.at.z * 1.05, Math.exp(-Math.max(off.value, 0) / 9), on.value, true);
     }
   }
@@ -291,5 +343,6 @@ export class Torn {
       p.mesh.material.dispose();
     }
     this.plane.dispose();
+    this.prints.dispose();
   }
 }

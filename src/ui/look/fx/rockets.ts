@@ -155,7 +155,7 @@ const RUNS = { tongues: 12, gaps: 0.42, far: [3.2, 6.8], seconds: 0.95, color: [
 const LEAPS = { seconds: 0.15, small: 0.42 } as const;
 /** Smoke of single rockets: more than so many hang there only until they have burnt out (seconds), and then thin out in so many seconds. A second launcher so adds less than twice as many. */
 const CROWDED = { most: 9, burnt: 1.1, thins: 0.7 } as const;
-/** More strikes than this are not kept; long before that the oldest marks have faded (scars.ts). */
+/** More strikes than this are not kept; long before that their marks lie on the land (scars.ts). */
 const MANY = 120;
 /** Tiles from the middle to the edge, the smallest and the greatest; how much narrower across the flight; seconds. */
 const CRATER = { size: [1.15, 2.9], slim: 0.55, from: 24, gone: 32 } as const;
@@ -736,13 +736,13 @@ export class Rockets implements Guest {
         if (o.gun !== b.gun || o.salvo !== b.salvo || away > SCORCH.near) continue;
         joined++;
         // It lies under all craters of its salvo.
-        this.stage.scars.put(b, b.age + 2 * SALVO, (b.x + o.x) / 2, (b.y + o.y) / 2, away / 2 + SCORCH.over, SCORCH.wide * (0.55 + 0.9 * hash2(k, b.seed, 95)), Math.atan2(o.y - b.y, o.x - b.x), SCORCH.dark * smoothstep(0.05, 0.6, b.age) * (1 - smoothstep(CRATER.from, CRATER.gone, o.age)), -SCORCH.dug, hash2(k, b.seed, 96));
+        this.stage.scars.put(b, b.age + 2 * SALVO, (b.x + o.x) / 2, (b.y + o.y) / 2, away / 2 + SCORCH.over, SCORCH.wide * (0.55 + 0.9 * hash2(k, b.seed, 95)), Math.atan2(o.y - b.y, o.x - b.x), SCORCH.dark * smoothstep(0.05, 0.6, b.age), -SCORCH.dug, hash2(k, b.seed, 96));
       }
     }
     for (const b of this.fallen) {
       const h = (i: number, k: number): number => hash2(i, b.seed, k);
       const size = b.great * (CRATER.size[0] + (CRATER.size[1] - CRATER.size[0]) * h(3, 1) ** 1.5);
-      this.stage.scars.put(b, b.age, b.x, b.y, size, size * (CRATER.slim + (1 - CRATER.slim) * h(4, 1)), b.turn + (h(5, 1) - 0.5) * 1.2, 0.94 * smoothstep(0.03, 0.2, b.age) * (1 - smoothstep(CRATER.from, CRATER.gone, b.age)), -1, h(6, 1));
+      this.stage.scars.put(b, b.age, b.x, b.y, size, size * (CRATER.slim + (1 - CRATER.slim) * h(4, 1)), b.turn + (h(5, 1) - 0.5) * 1.2, 0.94 * smoothstep(0.03, 0.2, b.age), -1, h(6, 1));
       for (let i = 0; i < 20; i++) s.fragment(b.x, GROUND_Y, b.y, GROUND_Y, b.seed, i, b.age, CLODS);
       for (let i = 0; i < 6; i++) s.fragment(b.x, GROUND_Y, b.y, GROUND_Y, b.seed + 31, i, b.age, LUMPS);
       if (b.age < 0.7) for (let i = 0; i < 5; i++) s.spark(b.x, 0, b.y, h(i, 11) * TAU, 4 + 5 * h(i, 12), 3 + 4 * h(i, 13), b.age, 0.35 + 0.35 * h(i, 14), GROUND_Y, 0.05, 3, 1.5, 0.4);
