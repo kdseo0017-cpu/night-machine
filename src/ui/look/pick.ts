@@ -77,13 +77,13 @@ export interface OtterBox {
   lying: boolean;
 }
 
-export function pick(board: Board, camera: Camera, px: number, py: number, otters: readonly OtterBox[]): Omit<Seen, 'monster'> {
+export function pick(board: Board, camera: Camera, px: number, py: number, otters: readonly OtterBox[]): Omit<Seen, 'monster' | 'body'> {
   const x = camera.tileX(px);
   const ground = camera.tileY(py);
   const slope = camera.lift / camera.flat;
   const tx = Math.floor(x);
   let best = -Infinity;
-  let seen: Omit<Seen, 'monster'> = { x, y: ground, otters: [] };
+  let seen: Omit<Seen, 'monster' | 'body'> = { x, y: ground, otters: [] };
   for (let ty = Math.floor(ground + slope * TOP); ty >= Math.floor(ground + slope * GROUND_Y); ty--) {
     for (const box of boxesOn(board, tx, ty)) {
       const at = meets(box, x, ground, slope);

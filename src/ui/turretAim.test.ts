@@ -1,14 +1,16 @@
-/** Turrets aimed by hand, as the mouse does it [director 2026-12-25]: whom a click picks, whom it orders, and who else could be meant. */
+/** Turrets and otters aimed by hand, as the mouse does it [director 2026-12-25 and 2026-12-26]: whom a click picks, whom it orders, and who else could be meant. */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sameKind } from '../sim/battle/byHand';
-import { otterFloor } from '../sim/battle/placement';
+import { sameKind, shootProblem } from '../sim/battle/byHand';
+import { maySend } from '../sim/battle/commands';
+import { objectDef } from '../sim/battle/derive';
+import { coverage, otterFloor } from '../sim/battle/placement';
 import { removeBuilding } from '../sim/map/edit';
-import type { Monster } from '../sim/battle/types';
+import type { Monster, Otter } from '../sim/battle/types';
 import { monsterAt } from './aim';
 import { Controls } from './controls';
 import { setLang, t } from './i18n';
 import { Session } from './session';
-import { signsOf } from './signs';
+import { fieldTiles, signsOf } from './signs';
 import { thingCard } from './thingCard';
 import { tileHtml } from './tileNote';
 import './testHouse';
@@ -52,7 +54,7 @@ function setup(lever = true) {
   step();
   const middle = (tile: number): [number, number] => [(tile % d.width) + 0.5, Math.floor(tile / d.width) + 0.5];
   const over = (what: Monster | number): number => {
-    controls.monster = typeof what === 'number' ? -1 : what.id;
+    controls.monster = controls.body = typeof what === 'number' ? -1 : what.id;
     return (controls.hover = typeof what === 'number' ? what : what.y * d.width + what.x);
   };
   const left = (tile: number, after = 1000): void => {
@@ -173,35 +175,157 @@ describe('a double click', () => {
   });
 });
 
-describe('an armed otter beside the turret', () => {
-  it('goes where it can, the monster is for the turret, and ground where it cannot stand takes the order back', () => {
-    const { session, controls, board, step, left, right, flame, far, at, orders, refused } = setup();
+describe('an armed otter that was chosen before the turret', () => {
+  it('has nothing to do with it any more: the right button is for the turret alone', () => {
+    const { session, controls, board, left, right, flame, far, at, orders, refused } = setup();
     const o = board.b.otters.find((x) => !x.down)!;
     controls.choose(session, o.id);
     left(flame);
-    expect([controls.sent(board), controls.guns(board)]).toEqual([o.id, [flame]]);
+    expect([controls.selected, controls.sent(board), controls.guns(board)]).toEqual([-1, -1, [flame]]);
     expect(right(far)).toBe('sent');
     expect([orders(), o.order]).toEqual([{ [flame]: far.id }, -1]);
     const floor = [...board.d.deck.keys()].find((x) => otterFloor(board, x, 'ordered') && board.d.objectOn[x] === -1 && !board.map.base[String(x)])!;
-    expect(right(floor)).toBe('sent');
+    expect(right(floor)).toBe('order');
+    expect([orders(), o.order]).toEqual([{}, -1]);
+    expect(right(at(-6, 4))).toBe('back');
+    expect(refused).toEqual([]);
+  });
+});
+
+describe('an armed otter alone', () => {
+  /** One of the crew in its gear on a firing step, chosen by its card, and a monster that it can hit from there. */
+  function armed(lever = true) {
+    const all = setup(lever);
+    const { session, controls, board, step } = all;
+    const { b, d, cfg } = board;
+    const steps = b.objects.filter((o) => cfg.objects[o.def]!.firingStep).map((o) => o.tile);
+    const [o, second] = b.otters as [Otter, Otter];
+    const stand = (who: Otter, tile: number): void => void Object.assign(who, { x: tile % d.width, y: Math.floor(tile / d.width), toX: tile % d.width, toY: Math.floor(tile / d.width), cost: 0, progress: 0, order: tile, post: -1, outfit: 'gear', swapping: 0, refill: -1, armed: !lever });
+    // The first step from which it hits one.
+    let can: Monster[] = [];
+    let spot = -1;
+    for (const tile of steps) {
+      if (can.length > 0) break;
+      stand(o, tile);
+      spot = tile;
+      can = [all.near, all.far].filter((m) => shootProblem(board, o.id, m.id) === null);
+    }
     step();
-    expect([orders(), o.order]).toEqual([{ [flame]: far.id }, floor]);
-    expect(right(at(-6, 4))).toBe('sent');
-    expect([orders(), o.order, refused]).toEqual([{}, floor, []]);
-    // With nothing left to take back the ground is refused as before.
-    right(at(-6, 4));
-    expect(refused).toEqual(['notFloor']);
+    controls.choose(session, o.id);
+    return { ...all, o, second, spot, steps, stand, can };
+  }
+
+  it('shoots at the monster under a right click from where it stands, and the same click later lets it go', () => {
+    const { o, spot, right, near, far, can, refused, board } = armed();
+    const target = [near, far].find((m) => can.includes(m))!;
+    expect(right(target)).toBe('sent');
+    expect([o.sentAt, o.order, board.b.byHand]).toEqual([target.id, spot, undefined]);
+    // Clicks that hammer on it are one order.
+    for (let i = 0; i < 3; i++) right(target, 150);
+    expect(o.sentAt).toBe(target.id);
+    right(target);
+    expect([o.sentAt, refused]).toEqual([-1, []]);
   });
 
-  it('alone, a right click on a monster means what it meant', () => {
-    const { session, controls, board, right, far, orders, refused } = setup();
-    controls.choose(session, board.b.otters.find((x) => !x.down)!.id);
-    expect(right(far)).toBe('sent');
-    expect([orders(), refused]).toEqual([{}, ['notFloor']]);
+  it('takes the order while the game is paused', () => {
+    const { session, o, right, can } = armed();
+    session.paused = true;
+    right(can[0]!);
+    expect(o.sentAt).toBe(can[0]!.id);
+  });
+
+  it('works with the lever up for one that wears its gear', () => {
+    const { o, right, can } = armed(false);
+    right(can[0]!);
+    expect(o.sentAt).toBe(can[0]!.id);
+  });
+
+  it('says why not, in the words of the turrets', () => {
+    const { o, right, away, refused, board, controls, session, over } = armed();
+    over(away);
+    expect(tileHtml(session, board, controls)).toContain(t(`reason.${shootProblem(board, o.id, away.id)!}`));
+    right(away);
+    expect([refused, o.sentAt]).toEqual([[shootProblem(board, o.id, away.id)], -1]);
+  });
+
+  it('on a place where it can go only the body of a monster is a shot, elsewhere one beside the mouse too; the tip says which', () => {
+    const { session, controls, board, step, o, steps, spot, can, at } = armed();
+    const free = steps.find((tile) => tile !== spot && maySend(board, o.id, tile).ok)!;
+    const tip = (): string => tileHtml(session, board, controls);
+    const shot = t('otter.shootAt', { name: t(o.name) });
+    const sending = t('otter.sendTo', { name: t(o.name) });
+    // A monster close by the step, as in a crowd at the wall.
+    Object.assign(controls, { hover: free, monster: can[0]!.id, body: -1 });
+    expect([tip().includes(sending), signsOf(board, controls).aim!.rings, signsOf(board, controls).hover?.tile]).toEqual([true, [], free]);
+    expect(controls.send(session)).toBe(true);
+    step();
+    expect([o.order, o.sentAt]).toEqual([free, -1]);
+    // Back at its step the same mouse on the body of one is a shot, and nobody is sent to the tile.
+    session.send({ type: 'otter.move', otter: o.id, tile: spot });
+    step();
+    controls.body = can[0]!.id;
+    expect([tip().includes(shot), signsOf(board, controls).hover]).toEqual([true, null]);
+    now += 1000;
+    controls.send(session);
+    step();
+    expect([o.order, o.sentAt]).toEqual([spot, can[0]!.id]);
+    expect(tip()).toContain(t('otter.letAim', { name: t(o.name) }));
+    // Out there it can go nowhere: one beside the mouse is enough.
+    Object.assign(controls, { hover: at(-6, 4), body: -1 });
+    expect(tip()).toContain(t('otter.letAim', { name: t(o.name) }));
+  });
+
+  it('marks its target as a turret does, for as long as it is chosen', () => {
+    const { controls, board, right, over, can, at, o } = armed();
+    over(can[0]!);
+    expect(signsOf(board, controls).aim!.rings).toEqual([{ monster: can[0]!.id, sent: false }]);
+    right(can[0]!);
+    over(at(-6, 4));
+    expect(signsOf(board, controls).aim!.rings).toEqual([{ monster: can[0]!.id, sent: true }]);
+    controls.leave();
+    expect([signsOf(board, controls).aim, o.sentAt]).toEqual([null, can[0]!.id]);
+  });
+
+  it('is let go by a click on a turret: then the monster is the turret\'s, and the otter keeps the target it had', () => {
+    const { o, can, right, left, flame, far, orders } = armed();
+    right(can[0]!);
+    left(flame);
+    right(far);
+    expect([orders(), o.sentAt]).toEqual([{ [flame]: far.id }, can[0]!.id]);
+  });
+
+  it('one that has no gun in its paws yet is only sent about', () => {
+    const { o, right, can, refused } = armed();
+    o.outfit = 'work';
+    right(can[0]!);
+    expect([o.sentAt, refused]).toEqual([-1, ['notFloor']]);
   });
 });
 
 describe('what is drawn and said', () => {
+  it('the field is only what can be fired at, without lone tiles, however inner walls cut it up', () => {
+    const { session } = setup();
+    const { map, d, b } = session.board();
+    const wall = map.base[Object.keys(map.base).find((key) => !map.base[key]!.door && !map.base[key]!.wrecked)!]!;
+    for (const [tile, on] of d.deck.entries()) {
+      const [x, y] = [(tile % d.width) - b.deck.x, Math.floor(tile / d.width) - b.deck.y];
+      if (on === 1 && !map.base[String(tile)] && d.objectOn[tile] === -1 && (x % 3 === 2 || y % 4 === 3) && (x + y) % 5 !== 0) map.base[String(tile)] = structuredClone(wall);
+    }
+    map.rev++;
+    const board = session.board();
+    const beside = (tile: number): number[] => [1, -1, d.width, -d.width].map((by) => tile + by);
+    let lone = 0;
+    const guns = [...Object.entries(map.mount).map(([key, m]): [string, number] => [m.def, Number(key)]), ...b.objects.filter((o) => objectDef(board.cfg, o).firingStep).map((o): [string, number] => [o.def, o.tile])];
+    for (const [def, gun] of guns) {
+      const own = new Set(coverage(board, def, gun));
+      const field = fieldTiles(board, def, [gun]);
+      for (const tile of field) expect(own.has(tile)).toBe(true);
+      for (const tile of own) expect(field.has(tile), `${def} ${tile}`).toBe(beside(tile).some((x) => own.has(x)));
+      lone += own.size - field.size;
+    }
+    expect(lone).toBeGreaterThan(0);
+  });
+
   it('the cone lies toward the monster under the mouse, else toward the one it is sent to, and nowhere without either', () => {
     const { controls, board, left, right, over, flame, near, far, at } = setup();
     left(flame);

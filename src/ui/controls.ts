@@ -21,7 +21,7 @@ import { isOpen } from '../sim/battle/research';
 import { shockProblem } from '../sim/battle/shock';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
-import { launcherAim, letThemAim, turretAim, type Aim } from './aim';
+import { gunAim, launcherAim, letThemAim, turretAim, type Aim } from './aim';
 import { ottersAt } from './panels';
 import { bunkerAt, callOf } from './rescueCall';
 import type { Session } from './session';
@@ -90,19 +90,18 @@ export class Controls {
   tool: Tool = HAND;
   /** Tile under the mouse, or -1. */
   hover = -1;
-  /** Id of the monster under the mouse, or -1. */
+  /** Id of the monster under the mouse or right beside it, or -1; `body` = only when the mouse is on its body. */
   monster = -1;
+  body = -1;
   /** Id of the selected otter, or -1. */
   selected = -1;
-  /** Tile of the thing whose panel is open, or -1. A turret or a firing step also shows its field of fire. */
+  /** Tile of the thing whose panel is open, or -1. A turret also shows its field of fire. */
   inspected = -1;
   /** With the panel of a turret open that can be aimed by hand: all of its kind are picked with it. */
   every = false;
   /** The last left click, and the last order for a turret, for the second one of a double click. */
   private last = { tile: -1, at: -Infinity };
-  private aimedLast = { monster: -1, at: -Infinity };
-  /** The otter that was selected when the panel was opened, or -1: the panel offers to send it there. */
-  asker = -1;
+  private aimedLast = { monster: -1, by: '', at: -Infinity };
   /** Has something been placed since the button went down? */
   private stroke = false;
   /** Where the stroke under way has put something last, or -1. */
@@ -178,7 +177,19 @@ export class Controls {
 
   /** How the launcher in hand or the picked turrets are aimed, or null. */
   aimed(board: Board): Aim | null {
-    return this.tool.kind === 'shock' ? launcherAim(board, this.tool.otter, this.hover) : turretAim(board, this.guns(board), this.monster);
+    if (this.tool.kind === 'shock') return launcherAim(board, this.tool.otter, this.hover);
+    const turrets = turretAim(board, this.guns(board), this.monster);
+    return turrets ?? (this.tool.kind === 'hand' ? gunAim(board, [this.sent(board)], this.meant(board)) : null);
+  }
+
+  /**
+   * The monster that a right click means for the chosen otter, or -1. Where it could be sent, or fetch a charge, the mouse has
+   * to be on the monster itself; everywhere else one beside the mouse is meant as well, as with turrets.
+   */
+  private meant(board: Board): number {
+    const otter = board.b.otters.find((o) => o.id === this.sent(board));
+    if (!otter) return -1;
+    return this.sendProblem(board) === null || this.fetches(board, otter) ? this.body : this.monster;
   }
 
   /** Puts away the tool in hand, or what is being carried. False when there was nothing. */
@@ -199,19 +210,11 @@ export class Controls {
   }
 
   closePanel(): void {
-    this.asker = -1;
     this.inspected = -1;
     this.every = false;
     this.floor = false;
     this.product = '';
     this.call = false;
-  }
-
-  /** Closes the window that is open. An otter that is sent about from beside it stays chosen. */
-  back(board: Board): void {
-    const sent = this.selected < 0 ? this.sent(board) : -1;
-    this.closePanel();
-    if (sent >= 0) this.selected = sent;
   }
 
   /** Lets go of the selected otter. False when there was none. */
@@ -235,11 +238,8 @@ export class Controls {
     if (this.call && !callOf(board)) this.call = false;
     const { tool } = this;
     if (tool.kind === 'shock' && shockProblem(board, board.b.otters.find((o) => o.id === tool.otter))) this.tool = HAND;
-    if (this.inspected < 0) this.asker = -1;
     // The panel of a thing closes with the thing; bare floor has the panel of its room.
-    if (this.inspected >= 0 && !(this.floor ? tellsOfRoom(board, this.inspected) : occupied(board, this.inspected))) {
-      this.back(board);
-    }
+    if (this.inspected >= 0 && !(this.floor ? tellsOfRoom(board, this.inspected) : occupied(board, this.inspected))) this.closePanel();
   }
 
   /** Picks an otter by its card: its panel opens. */
@@ -252,14 +252,10 @@ export class Controls {
     this.clicked();
   }
 
-  /**
-   * The otter that the right button sends to a tile, or -1: the chosen one, also while the window of a thing is open
-   * that was clicked after it. Only one that is called to fight [director].
-   */
+  /** The otter that the right button sends to a tile, or -1: the chosen one, if it is called to fight [director]. */
   sent(board: Board): number {
-    const id = this.selected >= 0 ? this.selected : this.asker;
-    const otter = board.b.otters.find((o) => o.id === id);
-    return otter !== undefined && commandable(board, otter) ? id : -1;
+    const otter = board.b.otters.find((o) => o.id === this.selected);
+    return otter !== undefined && commandable(board, otter) ? otter.id : -1;
   }
 
   sends(board: Board): boolean {
@@ -276,7 +272,7 @@ export class Controls {
 
   /** Why the chosen otter cannot be sent to the tile under the mouse, or null. */
   sendProblem(board: Board): string | null {
-    const may = maySend(board, this.selected >= 0 ? this.selected : this.asker, this.hover);
+    const may = maySend(board, this.selected, this.hover);
     return may.ok ? null : may.reason;
   }
 
@@ -682,27 +678,22 @@ export class Controls {
     this.last = { tile: hover, at: when };
     if (twice && otters.length === 0 && handWeapon(board, hover)) {
       // The first click has picked this turret, or let go of it.
-      const beside = this.selected >= 0 ? this.selected : this.asker;
       this.close();
-      Object.assign(this, { inspected: hover, asker: beside, every: true });
+      Object.assign(this, { inspected: hover, every: true });
       return this.clicked();
     }
-    // One that is called to fight stays chosen: things can be looked at beside it, bare floor means nothing, and only a
-    // click off the machine lets go of it.
+    // A click on a thing means that thing, whoever was chosen before [director 2026-12-26]. Only bare floor means nothing
+    // while an otter is chosen that is called to fight: that one stays chosen.
     const sent = this.sent(board);
     const pile = this.pile(session, otters).filter((p) => sent < 0 || p.kind !== 'floor');
-    if (sent >= 0 && pile[0]?.kind !== 'otter') {
-      if (board.d.deck[hover] !== 1 && !hungBefore(board, hover)) return this.close();
-      if (pile.length === 0) return;
-    }
+    if (pile.length === 0 && sent >= 0 && board.d.deck[hover] === 1) return;
     // Another click on the same place goes one further down, and from the floor back to the top.
     const on = pile.findIndex((p) => this.picked(board, p));
     const next = on === 0 && pile.length === 1 ? undefined : pile[(on + 1) % pile.length];
-    // From one thing to the next it stays the same otter that is meant.
-    const asker = this.selected >= 0 ? this.selected : this.asker;
     this.close();
     if (!next) {
-      this.selected = sent;
+      // A click on the chosen one itself, with nothing under it.
+      if (on === 0 && pile[0]?.kind === 'otter') this.selected = sent;
       return;
     }
     if (next.kind === 'otter') this.selected = next.id;
@@ -710,7 +701,6 @@ export class Controls {
     else {
       this.inspected = hover;
       this.floor = next.kind === 'floor';
-      this.asker = asker;
     }
     this.clicked();
   }
@@ -737,7 +727,7 @@ export class Controls {
     if (this.sendGuns(session, board, when)) return true;
     const otter = this.sent(board);
     if (otter < 0 || this.tool.kind !== 'hand') return false;
-    if (this.fetching(session)) return true;
+    if (this.shoots(session, board, when) || this.fetching(session)) return true;
     const problem = this.sendProblem(board);
     if (problem) this.refuse(problem);
     else {
@@ -748,27 +738,37 @@ export class Controls {
     return true;
   }
 
-  /**
-   * The picked turrets are sent to the monster under the mouse. Beside an armed otter: the turrets were clicked last, so a
-   * monster is theirs, and the ground is the otter's as far as it can go there.
-   */
+  /** The picked turrets are sent to the monster under the mouse. */
   private sendGuns(session: Session, board: Board, when: number): boolean {
     const guns = this.guns(board);
     if (guns.length === 0) return false;
-    const otter = this.sent(board);
-    if (this.monster < 0) return otter >= 0 && this.sendProblem(board) !== null && this.letGuns(session, board);
+    if (this.monster < 0) return false;
     const aim = turretAim(board, guns, this.monster);
-    if (!aim || (otter >= 0 && aim.why === 'leverUp')) return false;
+    if (!aim) return false;
     if (!aim.order) {
       this.refuse(aim.why ?? 'noMonster');
       return true;
     }
-    // Whoever hammers on a monster means it, and does not take the order back with every other click.
-    const again = this.aimedLast.monster === this.monster && when - this.aimedLast.at < TWICE;
-    this.aimedLast = { monster: this.monster, at: when };
-    if (again) return true;
-    session.send(aim.order);
+    this.sendOnce(session, aim.order, this.monster, when);
+    return true;
+  }
+
+  /** Whoever hammers on a monster means it, and does not take the order back with every other click. */
+  private sendOnce(session: Session, order: GameCommand, monster: number, when: number): void {
+    const again = this.aimedLast.monster === monster && this.aimedLast.by === order.type && when - this.aimedLast.at < TWICE;
+    this.aimedLast = { monster, by: order.type, at: when };
+    if (again) return;
+    session.send(order);
     this.clicked();
+  }
+
+  /** The chosen otter shoots at the monster that is meant, from where it stands. False = none is meant, or it has no gun in its paws yet. */
+  private shoots(session: Session, board: Board, when: number): boolean {
+    const monster = this.meant(board);
+    const aim = monster < 0 ? null : gunAim(board, [this.sent(board)], monster);
+    if (!aim) return false;
+    if (aim.order) this.sendOnce(session, aim.order, monster, when);
+    else this.refuse(aim.why ?? 'noMonster');
     return true;
   }
 

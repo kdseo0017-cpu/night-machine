@@ -11,9 +11,10 @@ import type { BattleConfig } from '../../config';
 import { counting, edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from './battle';
 import { reachesGuards } from './bunker';
 import { takesWork } from './calendar';
+import { isClear, littered, noPlaceFor } from './clearing';
 import { newCrop } from './crops';
 import { FOUR, objectDef } from './derive';
-import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lift, materials, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
+import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lay, lift, materials, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
 import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, replacedBy, takeover, type DemolishTarget, inWay, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { enclosedWith, joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
@@ -77,6 +78,12 @@ function removeJob(g: Battle, j: Job): void {
   if (o) leaveWork(g, o);
   for (const x of g.b.otters) if (x.errand?.at === 'job' && x.errand.id === j.id) x.errand = null;
   g.b.jobs.splice(g.b.jobs.indexOf(j), 1);
+  // Nothing is in its way any more: what still lies there stays, and what is in somebody's paws gets to its place.
+  for (const x of g.b.otters) {
+    if (x.haul?.clears !== j.id) continue;
+    if (x.carry) delete x.haul.clears;
+    else leaveWork(g, x);
+  }
   recheckHauls(g);
 }
 
@@ -431,7 +438,7 @@ export function rankOfJob(g: Board, j: Job): number {
 }
 
 /** Why nobody works on a job yet; null = somebody does, or could any moment. */
-export function jobWaits(g: Board, j: Job, clock: Clock): 'kept' | 'raid' | 'baseWrecked' | 'place' | 'notAnchored' | 'rock' | 'bunker' | 'guards' | 'inUse' | 'nobody' | 'noGoods' | 'noBench' | 'bench' | 'noWay' | 'sealsWay' | 'hours' | 'lever' | null {
+export function jobWaits(g: Board, j: Job, clock: Clock): 'kept' | 'raid' | 'baseWrecked' | 'place' | 'notAnchored' | 'rock' | 'bunker' | 'guards' | 'inUse' | 'nobody' | 'noGoods' | 'noBench' | 'bench' | 'noWay' | 'noRoom' | 'sealsWay' | 'hours' | 'lever' | null {
   if (j.otter >= 0) return null;
   // With the lever down nobody builds.
   const shut = jobShut(g, j);
@@ -446,6 +453,7 @@ export function jobWaits(g: Board, j: Job, clock: Clock): 'kept' | 'raid' | 'bas
   if (shortGoods(g, j).length > 0) return 'noGoods';
   if (short.length > 0) return 'bench';
   if (!g.b.otters.some((o) => !o.down && approach(g, reachOf(g, o), siteTiles(g, j), () => true))) return 'noWay';
+  if (noPlaceFor(g, j)) return 'noRoom';
   // What is lacking comes first: that the player can do something about.
   return builders(g).some((o) => takesWork(g.config, g.b, clock, o) || (o.haul?.to.at === 'job' && o.haul.to.id === j.id)) ? null : 'hours';
 }
@@ -524,12 +532,12 @@ export function sideToClose(g: Board, j: Job): ((t: TileIndex) => boolean) | nul
   return lost.size === 0 ? null : (t) => !lost.has(t) && !own.includes(t);
 }
 
-/** Can somebody work on it now? Everything it needs has been brought. */
+/** Can somebody work on it now? Everything it needs has been brought, and nothing lies in its way. */
 export function workable(g: Board, j: Job): boolean {
-  return jobOpen(g, j) && supplied(j) && !waitsOpen(g, j);
+  return jobOpen(g, j) && supplied(j) && isClear(g, j) && !waitsOpen(g, j);
 }
 
-/** Goods that finishing the job leaves without a place: what lies where something goes up, what comes free when something goes. */
+/** Goods that finishing the job leaves without a place: what comes free when something goes. Where something goes up on the deck nothing lies any more (./clearing.ts). */
 function displaced(g: Board, j: Job): Pile {
   const out: Pile = { goods: {}, fresh: {} };
   const back = (goods: Goods, fresh: Record<string, number> = {}): void => {
@@ -547,12 +555,10 @@ function displaced(g: Board, j: Job): Pile {
     if (o && objectDef(g.cfg, o).rackVolume > 0) lying(j.tile);
   } else if (j.kind !== 'repair' && j.layer === 'mount') {
     for (const x of rubbleUnder(g, j.layer, [j.tile])) back(refund(g, x.def, true));
-    // Goods stay lying between the mushrooms.
   } else if (j.kind !== 'repair' && j.layer !== 'deck' && j.layer !== 'crop') {
     for (const x of rubbleUnder(g, j.layer, jobTiles(g, j))) back(refund(g, x.def, true));
-    const moved = j.kind === 'move' ? g.d.objects.get(j.from) : undefined;
-    const kept = moved && objectDef(g.cfg, moved).rackVolume > 0 ? moved.tile : -1;
-    for (const t of jobTiles(g, j)) if (t !== kept) lying(t);
+    // What lies on the ground where something is hung on the hull comes aboard.
+    if (isHung(g, j)) for (const t of jobTiles(g, j)) lying(t);
   }
   return out;
 }
@@ -727,24 +733,36 @@ export function lookAgain(g: Battle, o: DeckObject): void {
   }
 }
 
-/** The goods that lie around are off the tiles already (`displaced`). */
+/** What a new rack accepts: like the one of its kind that it touches, else what is usual. */
+export function newAccepts(g: Board, j: Job): string[] {
+  const beside = FOUR.map(([dx, dy]) => rackAt(g, j.tile + dy * g.d.width + dx)).find((o) => o?.def === j.def);
+  return beside ? [...beside.accepts] : usualAccepts(g.cfg, j.def);
+}
+
+/** What lay in the way is gone already; what a rack or a tank holds itself from now on lies in it (./clearing.ts). */
 function changeObjects(g: Battle, j: Job): void {
   const { b, cfg } = g;
   const def = cfg.objects[j.def];
+  const fill = (o: DeckObject): void => {
+    if (!def?.tankVolume) return;
+    for (const t of littered(g, j)) {
+      const pile = lift(g, t);
+      for (const item of kindsIn(cfg, pile.goods)) change(o.holds, item, pile.goods[item] ?? 0);
+    }
+  };
   if (j.kind === 'build') {
     const made = makeObject(cfg, b.nextId++, j.def, j.tile, j.turned, j.flipped);
-    const beside = def?.rackVolume ? FOUR.map(([dx, dy]) => rackAt(g, j.tile + dy * g.d.width + dx)).find((o) => o?.def === j.def) : undefined;
-    // A new rack is set like the one it touches.
-    if (beside) made.accepts = [...beside.accepts];
+    if (def?.rackVolume) made.accepts = newAccepts(g, j);
+    fill(made);
     b.objects.push(made);
   } else if (j.kind === 'move') {
     const o = b.objects.find((x) => x.id === j.from);
     if (!o) return;
     if (def?.rackVolume && o.tile !== j.tile) {
       const cargo = lift(g, o.tile);
-      if (Object.keys(cargo.goods).length > 0) b.stock[String(j.tile)] = cargo.goods;
-      if (Object.keys(cargo.fresh).length > 0) b.fresh[String(j.tile)] = cargo.fresh;
+      for (const item of kindsIn(cfg, cargo.goods)) lay(g, j.tile, item, cargo.goods[item] ?? 0, cargo.fresh[item] ?? 1);
     }
+    fill(o);
     lookAgain(g, o);
     o.tile = j.tile;
     o.turned = j.turned;
@@ -760,9 +778,14 @@ function changeObjects(g: Battle, j: Job): void {
   b.objectsRev++;
 }
 
-/** A deck object as it is when it is new. Racks take no fuel, and freezer racks only what spoils. */
+/** Racks take no fuel, and freezer racks only what spoils. */
+function usualAccepts(cfg: BattleConfig, def: string): string[] {
+  const what = cfg.objects[def];
+  return what?.rackVolume ? Object.keys(cfg.items).filter((item) => !cfg.items[item]?.fuel && (what.coolDraw === 0 || keepsFor(cfg, item) !== null)) : [];
+}
+
+/** A deck object as it is when it is new. */
 export function makeObject(cfg: BattleConfig, id: number, def: string, tile: TileIndex, turned: boolean, flipped = false): DeckObject {
   const what = cfg.objects[def];
-  const accepts = what?.rackVolume ? Object.keys(cfg.items).filter((item) => !cfg.items[item]?.fuel && (what.coolDraw === 0 || keepsFor(cfg, item) !== null)) : [];
-  return { id, def, tile, turned, flipped, accepts, makes: what?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
+  return { id, def, tile, turned, flipped, accepts: usualAccepts(cfg, def), makes: what?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 };
 }

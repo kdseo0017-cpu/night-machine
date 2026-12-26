@@ -10,6 +10,7 @@ import type { CommandResult } from '../../core/types';
 import type { PathMode, TileIndex } from '../map/types';
 import { advance, at, counting, halt, paceOf, ticks, type Battle, type Board } from './battle';
 import { openHoles } from './breach';
+import { keepTarget, NOBODY } from './byHand';
 import { calendarTick, hourTicks, skyAt } from './calendar';
 import { bedTile, carryAlong, endCare, fuelTrip, isCalled, runCare, tendsItself } from './care';
 import { eachDeckTile, isOuterTile, objectDef } from './derive';
@@ -262,6 +263,7 @@ export function putDownLoad(g: Battle, o: Otter): void {
 export function interrupt(g: Battle, o: Otter): void {
   const called = isCalled(g, o);
   endRefill(o);
+  if (!called) o.sentAt = NOBODY;
   if (called) o.errand = null;
   // A change of clothes that has begun is finished, unless the other clothes are wanted now (docs/design/work-goods-building.md, 13.7).
   if (o.outfit === outfitFor(o, g.b.leverDown)) o.swapping = 0;
@@ -490,5 +492,10 @@ function doHaul(g: Battle, o: Otter, h: Haul): void {
 }
 
 export function runOtters(g: Battle): void {
-  for (const o of g.b.otters) if (!o.down) runOtter(g, o);
+  for (const o of g.b.otters) {
+    if (o.down) continue;
+    const walked = o.cost > 0;
+    runOtter(g, o);
+    keepTarget(g, o, walked);
+  }
 }

@@ -7,6 +7,7 @@ import type { CommandResult } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { Battle, Board } from './battle';
 import { isCalled } from './care';
+import { noPlaceFor } from './clearing';
 import { objectDef } from './derive';
 import { nextPiece, placeOffered } from './devices';
 import { atHand, lacking, leaveMeal, objectAt, objectBusy } from './goods';
@@ -72,7 +73,7 @@ export function errandProblem(g: Board, id: number, tile: TileIndex): string | n
   if (shut) return shut === 'raid' ? 'raidActive' : shut;
   if (!approach(g, reach, job ? siteTiles(g, job) : [tile], anywhere)) return 'unreachable';
   // Told so, it comes before all other plans.
-  if (job) return lacking(g, job, turnsOf(g, job.id)).length > 0 ? 'noGoods' : null;
+  if (job) return lacking(g, job, turnsOf(g, job.id)).length > 0 ? 'noGoods' : noPlaceFor(g, job) ? 'noRoom' : null;
   const wreck = [g.map.base, g.map.mount].map((layer) => layer[String(tile)]).find((x) => x?.wrecked);
   const price = wreck ? wreckPrice(g, wreck.def) : {};
   return Object.keys(price).some((item) => atHand(g, item) < (price[item] ?? 0)) ? 'noGoods' : null;

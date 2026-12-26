@@ -6,7 +6,7 @@ import { footprint, objectDef, roomAt, type Box } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { rackAt, rackGroup } from '../sim/battle/goods';
 import { patchOf } from '../sim/battle/outside';
-import { buildProblem, fronts, jobTiles, otterFloor, servedFrom } from '../sim/battle/placement';
+import { buildProblem, coverage, fronts, jobTiles, otterFloor, servedFrom } from '../sim/battle/placement';
 import { hangsAt, hungBefore, outward, overField } from '../sim/battle/rig';
 import type { Job } from '../sim/battle/types';
 import type { Aim } from './aim';
@@ -39,7 +39,7 @@ export interface Stand {
 
 export interface Signs {
   preview: Preview | null;
-  /** The field of fire of this weapon or step, as if it stood on `tile`. */
+  /** The field of fire of this weapon, or of an otter on this step, as if it stood on `tile`. */
   fire: { def: string; tile: number; /** Others of its kind that are picked with it: their fields are one. */ more?: readonly number[] } | null;
   /** Who would fire, and who would lack the power, with the turret in hand where it is held (`Controls.gauge`). */
   power?: Outlook | null;
@@ -77,6 +77,17 @@ export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === '
 
 export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], uses: [], well: null, fields: false, call: null, plans: [], going: [], leaving: [], stands: [] };
 
+/**
+ * The ground that these guns can fire at from where they stand: only what is really in reach and in sight. A lone tile that
+ * is seen through some gap and touches no other of the field with a side is left out: it would only be a speck that comes
+ * and goes.
+ */
+export function fieldTiles(board: Board, def: string, guns: readonly number[]): ReadonlySet<number> {
+  const { width } = board.d;
+  const all = new Set(guns.flatMap((tile) => coverage(board, def, tile)));
+  return new Set([...all].filter((t) => all.has(t - width) || all.has(t + width) || all.has(t - 1) || all.has(t + 1)));
+}
+
 /** `watching` = a record is played: nothing can be ordered. */
 export function signsOf(board: Board, controls: Controls, watching = false): Signs {
   const { b, d, cfg, map } = board;
@@ -92,11 +103,13 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     if (cfg.weapons[preview.def] || cfg.objects[preview.def]?.firingStep) fire = { def: preview.def, tile: preview.tile };
   } else if (inspected >= 0 && !controls.floor) {
     const mount = map.mount[String(inspected)];
-    fire = mount && !mount.wrecked ? { def: mount.def, tile: inspected, ...(controls.every ? { more: controls.guns(board).filter((t) => t !== inspected) } : {}) } : stepOn(inspected);
-  } else if (controls.selected >= 0 && at >= 0) fire = stepOn(at);
+    fire = mount && !mount.wrecked ? { def: mount.def, tile: inspected, ...(controls.every ? { more: controls.guns(board).filter((t) => t !== inspected) } : {}) } : null;
+  } else if (at >= 0 && controls.sends(board)) fire = stepOn(at); // a help for the order that sends an otter there
 
   const aim = watching ? null : controls.aimed(board);
-  const hovers = !preview && !(aim && 'otter' in aim.by) && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
+  // A click that is a shot sends nobody to the tile.
+  const shoots = aim !== null && 'guns' in aim.by && (aim.order !== null || aim.why !== null);
+  const hovers = !preview && !shoots && !(aim && 'otter' in aim.by) && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
   const hover = hovers ? { tile: at, refused: controls.tool.kind === 'demolish' || (controls.sends(board) && controls.sendProblem(board) !== null) } : null;
 
   let frame: readonly number[] = [];

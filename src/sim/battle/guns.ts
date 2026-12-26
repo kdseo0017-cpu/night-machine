@@ -3,7 +3,7 @@
  *
  * Line fire needs the shooter's own line of sight and takes the nearest monster in range. Arc fire takes what
  * any turret or otter sees, aims where a shell hits the most seen monsters, and never hurts the machine. Whom the player has
- * sent a turret to goes before all that (byHand.ts). A flame burns at
+ * sent a turret or an otter to goes before all that (byHand.ts). A flame burns at
  * the nearest monster in range and heats all it sees in a cone around it (heat.ts); it touches nothing else, and rests
  * after some seconds.
  */
@@ -11,7 +11,7 @@ import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
 import { at, monsterDef, record, ticks, type Battle, type Board } from './battle';
-import { aimedAt, forgetFar } from './byHand';
+import { aimedAt, forgetFar, inRange } from './byHand';
 import { modulesOf, seen } from './derive';
 import { getsThrough, shellNow, warm } from './heat';
 import { removeMonster } from './monsters';
@@ -329,12 +329,14 @@ export function runTurrets(g: Battle): void {
   }
 }
 
-/** An otter in combat gear, standing still, with its gun ready. */
+/** An otter in combat gear, standing still, with its gun ready: at the monster it was told to shoot at if it can hit it now, else at the nearest. */
 export function fireOtterGun(g: Battle, o: Otter): void {
   const id = g.cfg.otter.weapon;
   const weapon = g.cfg.weapons[id];
   if (!weapon || g.b.monsters.length === 0) return;
-  const target = nearestTarget(g, o.x, o.y, weapon, otterEyes(g, o));
+  const from = otterEyes(g, o);
+  const sent = g.d.byId.get(o.sentAt);
+  const target = sent && inRange(g, weapon, at(g, o), sent) && from.some((t) => seen(g.d, t, at(g, sent))) ? sent : nearestTarget(g, o.x, o.y, weapon, from);
   if (!target) return;
   const { fireRate, hit } = moodStep(g, o);
   const injury = injuryOf(g, o);

@@ -26,6 +26,7 @@ export const PRESSED = [
   'otter.shock',
   'otter.charge',
   'turret.aim',
+  'otter.aim',
   'build.place',
   'mount.move',
   'object.move',
@@ -273,6 +274,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
       const guns = Object.keys(map.mount).map(Number);
       return { type: 'turret.aim', tiles: guns.length > 0 ? guns : [tile()], monster: b.monsters.length > 0 && rng.chance(0.8) ? rng.pick(b.monsters).id : -1 };
     },
+    () => ({ type: 'otter.aim', otters: rng.chance(0.5) ? b.otters.map((o) => o.id) : [someone()], monster: b.monsters.length > 0 && rng.chance(0.8) ? rng.pick(b.monsters).id : -1 }),
   ];
   return rng.pick(make)();
 }

@@ -7,10 +7,10 @@ import type { GameCommand, GameEvent } from '../types';
 import { IdleWatch, StuckWatch, checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
 import { checkHome } from './invariants.skills';
-import { readBattle, type Board } from './battle';
+import { readBattle, type Battle, type Board } from './battle';
 import { newCrop } from './crops';
 import { footprint, frontOf, objectDef } from './derive';
-import { amountOf, change, lay, total } from './goods';
+import { amountOf, change, lay, lift, objectAt, putDown, rackAt, total } from './goods';
 import { placeBuilding } from '../map/edit';
 import type { TileIndex } from '../map/types';
 import { makeMonster } from './monsters';
@@ -274,9 +274,13 @@ export function rolling(t: Bench): void {
   Object.assign(travel, { phase: 'moving', left: 0, leaving: false, way: { x: travel.x, y: travel.y, dx: 1, dy: 0, made: 0, on: true } });
 }
 
-/** Puts goods straight into a place of the state (a deck tile, or an object), and into the books. */
+/** Puts goods straight into a place of the state (a deck tile, or beside what is built there, or an object), and into the books. */
 export function give(t: Bench, where: { tile: number } | { object: number }, item: string, amount: number): void {
-  if ('tile' in where) lay(readBattle(t.sim, t.world)!, where.tile, item, amount, 1);
+  if ('tile' in where) {
+    const g = readBattle(t.sim, t.world)!;
+    lay(g, where.tile, item, amount, 1);
+    if (g.b.crops[String(where.tile)] || objectAt(g, where.tile)) aside(t, [where.tile]);
+  }
   else change(t.b.objects.find((o) => o.id === where.object)!.holds, item, amount);
   change(t.b.made, item, amount);
 }
@@ -291,11 +295,22 @@ export function have(t: Bench, item: string): number {
   return total(t.b, item);
 }
 
+/** Goods that lie where a test puts something are out of the way: a tile holds goods or a building, never both. */
+function aside(t: Bench, tiles: readonly TileIndex[]): void {
+  t.sim.dropDerived(t.world);
+  const g = readBattle(t.sim, t.world) as Battle;
+  for (const tile of tiles) {
+    if (!t.b.stock[String(tile)] || rackAt(g, tile)) continue;
+    const pile = lift(g, tile);
+    putDown(g, tile, pile.goods, pile.fresh);
+  }
+}
+
 /** Puts a finished wall, door or turret on the deck. */
 export function putBuilding(t: Bench, def: string, x: number, y: number): void {
   const r = placeBuilding(t.world.state.map, t.config, null, t.at(x, y), def);
   if (!r.ok) throw new Error(`no ${def} at ${x}, ${y}: ${r.reason}`);
-  t.sim.dropDerived(t.world);
+  aside(t, [t.at(x, y)]);
 }
 
 /** Puts a finished object on the deck, turned round when its front would not be free. */
@@ -309,6 +324,7 @@ export function putObject(t: Bench, def: string, x: number, y: number, turned = 
   const flipped = round ?? (before !== null && (taken.has(before.tile) || own.includes(before.tile) || map.base[String(before.tile)] !== undefined || t.b.crops[String(before.tile)] !== undefined || d.deck[before.tile] !== 1));
   t.b.objects.push(makeObject(t.config.battle, id, def, t.at(x, y), turned, flipped));
   t.b.objectsRev++;
+  aside(t, own);
   // Whoever passes its time just there makes room.
   for (const o of t.b.otters) {
     if (!o.idle || !(own.includes(o.y * width + o.x) || own.includes(o.toY * width + o.toX))) continue;
@@ -325,6 +341,7 @@ export function setCrop(t: Bench, tile: number, def: string | null): void {
   if (def) t.b.crops[String(tile)] = newCrop(def);
   else delete t.b.crops[String(tile)];
   t.b.objectsRev++;
+  aside(t, [tile]);
 }
 
 export function objectOf(t: Bench, def: string): DeckObject {

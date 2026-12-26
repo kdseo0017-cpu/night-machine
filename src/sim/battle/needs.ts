@@ -5,6 +5,7 @@
  */
 import type { Effort, MoodStep, Skill } from '../../config';
 import { at, halt, record, standingOtters, type Battle, type Board } from './battle';
+import { NOBODY } from './byHand';
 import { calendarTick, dutyOf, hourTicks, onVigil, type Duty } from './calendar';
 import { endCare, findBed, inHospital, sickRoom } from './care';
 import { objectDef, roomAt } from './derive';
@@ -183,6 +184,7 @@ export function goDown(g: Battle, o: Otter): void {
   o.swapping = 0;
   endRefill(o);
   o.stopping = 0;
+  o.sentAt = NOBODY;
   o.sleepCut = false;
   halt(o);
   record(g)?.downed.push(o.id);
