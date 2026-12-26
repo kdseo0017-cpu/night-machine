@@ -79,7 +79,6 @@ describe('the watch for work that gets nowhere', () => {
       const cook = t.b.otters[who];
       if (cook) cook.device = stove.id;
       stove.progress = 10;
-      t.world.clock.tick += 400;
       t.world.clock.tick += 40;
       out.push(...watch.check(t.world));
       if (cook && finish) stove.progress = 0;

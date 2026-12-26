@@ -33,7 +33,7 @@ import { isOuterTile } from '../src/sim/battle/derive';
 import { stepOf } from '../src/sim/battle/raise';
 import { calendarTick, dutyOf, hourTicks, skyAt } from '../src/sim/battle/calendar';
 import { readBattle } from '../src/sim/battle/battle';
-import { beyond, deviceStatus, readFuel, tankLevel, tanksOf } from '../src/sim/battle/devices';
+import { beyond, deviceStatus, engineRate, readFuel, standingRate, tankLevel, tanksOf } from '../src/sim/battle/devices';
 import { foodDays } from '../src/sim/battle/food';
 import { IdleWatch, StuckWatch, checkFaults } from '../src/sim/battle/invariants';
 import { total, volumeOf } from '../src/sim/battle/goods';
@@ -213,6 +213,8 @@ interface Game {
   guns: Record<number, number>;
   firstPart: number;
   held: number;
+  /** Raw pieces that the generator and the engine burnt by the end of each day, hours that the machine stood at a fuel field and hours without power by then, and how often the generator stopped. */
+  power: { days: Record<number, { generator: number; engine: number; field: number; dead: number }>; stops: number };
   /** What the checks of every run found. */
   faults: string[];
   seconds: number;
@@ -248,7 +250,6 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     return { hours: fuel ? fuel.store + fuel.elsewhere : 0, food: g ? foodDays(g) : 0 };
   };
   const day = config.battle.time.hoursPerDay * hourTicks(config);
-  // Raids stop the calendar, so the real clock may take a little longer.
   const limit = Math.max(config.battle.era.lightDays + config.battle.era.darkDays + 2, 1.5 * LAST_DAY) * day;
   const over = (): boolean => (LAST_RAID > 0 && b.records.length >= LAST_RAID && !b.raid ? true : LAST_DAY > 0 ? calendarTick(b, world.clock) >= LAST_DAY * day : b.era.survived > 0);
   const watch = new StuckWatch(config);
@@ -381,6 +382,8 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     }
     return out;
   };
+  const power: Game['power'] = { days: {}, stops: 0 };
+  const burnt = { generator: 0, engine: 0, field: 0, dead: 0 };
   while (!world.over && !over() && world.clock.tick < limit) {
     const commands = act(world);
     // What the plans on walls had cost, before one of them is finished and off the list.
@@ -401,9 +404,18 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
         if (step === walls.steps.length - 1) defence.top = true;
       }
     }
+    const g = readBattle(sim, world);
+    if (g) {
+      burnt.generator += (b.fuel.running ? standingRate(g) : 0) / hourTicks(config);
+      burnt.engine += (b.travel.phase === 'moving' ? engineRate(g) : 0) / hourTicks(config);
+      burnt.field += (b.travel.phase === 'anchored' && onField(g) ? 1 : 0) / hourTicks(config);
+      burnt.dead += (b.fuel.running ? 0 : 1) / hourTicks(config);
+    }
+    power.stops += events.filter((e) => e.type === 'generator.stopped').length;
     if (world.clock.tick % every === 0) {
       look();
       const today = skyAt(config, calendarTick(b, world.clock)).day;
+      power.days[today] = { ...burnt };
       parts[today] = b.made.component ?? 0;
       steel[today] = total(b, 'steel');
       guns[today] = Object.values(world.state.map.mount).filter((m) => !m.wrecked).length;
@@ -508,6 +520,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     guns,
     firstPart,
     held: b.records.length - (b.raid || world.over ? 1 : 0),
+    power,
     faults: [...faults],
     seconds: (performance.now() - from) / 1000,
   };
@@ -602,6 +615,12 @@ function report(bot: BotName, games: Game[], config: GameConfig): void {
     console.log(`  at the warning     ${w.length} games: shale ${spread(w.map((x) => x.shale))} = ${spread(w.map((x) => x.hours))} hours, food for ${mean(w.map((x) => x.food)).toFixed(1)} days (least ${Math.min(...w.map((x) => x.food)).toFixed(1)}), steel ${spread(w.map((x) => x.steel))}, turrets ${mean(w.map((x) => x.turrets)).toFixed(1)}, mortars ${mean(w.map((x) => x.mortars)).toFixed(1)}, broken walls ${mean(w.map((x) => x.wrecks)).toFixed(1)}; shale out of reach on the road ${spread(w.map((x) => x.cut))}, the day before ${spread(w.map((x) => x.cutMost))}`);
   }
   if (lived.length > 0) console.log(`  fuel at the light  ${spread(lived.map((g) => g.fuelLeft))} hours`);
+  const byDay = (day: number): string => {
+    const at = games.flatMap((g) => g.power.days[day] ?? []);
+    return `day ${day} (${at.length} games): generator ${spread(at.map((x) => x.generator))}, driving ${spread(at.map((x) => x.engine))}, hours at a field ${spread(at.map((x) => x.field))}, without power ${mean(at.map((x) => x.dead)).toFixed(1)} h`;
+  };
+  for (const day of [8, 16, 24, 25, 28, 29]) if (games.some((g) => g.power.days[day])) console.log(`  fuel burnt by      ${byDay(day)}`);
+  console.log(`  generator stopped  ${mean(games.map((g) => g.power.stops)).toFixed(1)} times a game, in ${games.filter((g) => g.power.stops > 0).length} of ${games.length} games`);
   console.log(`  dug                shale ${mean(games.map((g) => g.dug.shale ?? 0)).toFixed(0)}, ore ${mean(games.map((g) => g.dug.ore ?? 0)).toFixed(0)}; steel used ${mean(games.map((g) => g.spentSteel)).toFixed(0)}`);
   const sum = (of: (x: Life) => number): number => games.reduce((n, g) => n + of(g.life), 0);
   const share = (of: (x: Life) => number, all: (x: Life) => number = (x) => x.looks): string => `${((100 * sum(of)) / Math.max(1, sum(all))).toFixed(1)}%`;

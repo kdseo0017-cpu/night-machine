@@ -39,7 +39,7 @@ describe('the projects', () => {
       ['shockwave', 24, ['refinery']],
       ['generator2', 48, []],
     ]);
-    expect(B.objects[DESK]!.device!.draw).toBe(50);
+    expect(B.objects[DESK]!.device!.draw).toBe(5);
     expect([B.objects[DESK]!.needs, B.objects.workbench!.needs]).toEqual(['', '']);
   });
 

@@ -4,7 +4,7 @@ import { battleConfig, type BattleConfig } from '../config';
 import { readBattle } from '../sim/battle/battle';
 import { calendarTick, hourTicks, skyAt } from '../sim/battle/calendar';
 import { fuelFallsShort, fuelPlan, type FuelPlan } from '../sim/battle/era';
-import { bench, CORNERS, eventsOf, setHour, type Bench } from '../sim/battle/testHelpers';
+import { bench, CORNERS, DRIVING, eventsOf, setHour, type Bench } from '../sim/battle/testHelpers';
 import { setLang } from './i18n';
 import { against, leavesNow } from './timeWords';
 
@@ -19,7 +19,7 @@ const plan = (t: Bench): FuelPlan => fuelPlan(readBattle(t.sim, t.world)!, skyAt
 
 /** A machine at the first warning, with so many hours of fuel, that nobody adds to. */
 const atWarning = (hours: number): Bench => {
-  const pieces = Math.round(hours * B.fuel.perHour);
+  const pieces = Math.round(hours * DRIVING);
   const store = Math.min(B.fuel.capacity, pieces);
   const start = { ...CORNERS, objects: CORNERS.objects.filter((o) => o.def !== 'mill'), fuel: store, goods: { shale: pieces - store, preservedMeal: 40 } };
   const t = bench(5, { era, start });
@@ -53,14 +53,16 @@ const leave = (t: Bench): { short: number; told: number; least: number } => {
 describe('the advice before the dark, followed', () => {
   const fold = B.travel.foldSeconds / B.time.hourSeconds;
   const spare = era.spareHours;
+  /** What it takes to stand until the last moment and be off: folding, and what the generator burns until then. */
+  const last = fold + ((era.warningHours - fold) * B.growth.tiers[0]!.burns) / DRIVING;
   // Hours over the drive itself, and what is said at the first warning.
   const cases: [name: string, over: number, first: FuelPlan['advice'], at: 'first' | 'last'][] = [
     ['leave, at once', era.warningHours + spare + 0.1, 'leave', 'first'],
     ['leave, at the last moment', era.warningHours + spare + 0.1, 'leave', 'last'],
-    ['wait, then leave at once', spare + fold + 0.3, 'wait', 'first'],
-    ['only just, as soon as it may', fold + 0.3, 'tight', 'first'],
-    ['only just, at the last moment', fold + 0.3, 'tight', 'last'],
-    ['only just, with the least there can be', Math.ceil(fold * B.fuel.perHour) / B.fuel.perHour, 'tight', 'first'],
+    ['wait, then leave at once', spare + last + 0.3, 'wait', 'first'],
+    ['only just, as soon as it may', last + 0.3, 'tight', 'first'],
+    ['only just, at the last moment', last + 0.3, 'tight', 'last'],
+    ['only just, with the least there can be', Math.ceil(last * DRIVING) / DRIVING, 'tight', 'first'],
   ];
   it.each(cases)('%s', (_, over, first, at) => {
     const t = atWarning(DRIVE + over);

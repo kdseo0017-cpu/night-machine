@@ -16,6 +16,7 @@ import { aboard, faceOf } from './panels';
 import { Session } from './session';
 import { doing } from './otterCard';
 import './testHouse';
+import { DRIVING } from '../sim/battle/testHelpers';
 
 const B = battleConfig.battle;
 
@@ -61,15 +62,17 @@ describe('the fuel for the dark', () => {
       b.startTick = Math.round((B.era.lightDays * 24 - left) * session.hourTicks) - session.world.clock.tick;
       for (const goods of Object.values(b.stock)) delete goods[B.fuel.item];
       for (const o of b.objects) delete o.holds[B.fuel.item];
-      b.objects.find((o) => B.objects[o.def]?.fuelStore)!.holds[B.fuel.item] = Math.round(hours * B.fuel.perHour);
+      b.objects.find((o) => B.objects[o.def]?.fuelStore)!.holds[B.fuel.item] = Math.round(hours * DRIVING);
       expect(notes.chips(session, session.board()).some((c) => c.id === 'fuel')).toBe(false);
       return notes.fuelShort(session, session.board());
     };
+    // The generator burns until then too, in hours of driving.
+    const until = (20 * (DRIVING - B.fuel.perHour)) / DRIVING;
     expect(short(need - 10, 30)).toBe(false);
-    expect(short(need - 1, 20)).toBe(true);
-    expect(short(need + B.era.shortAgainHours - 1, 20)).toBe(true);
-    expect(short(need + B.era.shortAgainHours, 20)).toBe(false);
-    expect(short(need + 1, 20)).toBe(false);
+    expect(short(need + until - 1, 20)).toBe(true);
+    expect(short(need + until + B.era.shortAgainHours - 1, 20)).toBe(true);
+    expect(short(need + until + B.era.shortAgainHours + 0.1, 20)).toBe(false);
+    expect(short(need + until + 1, 20)).toBe(false);
     b.travel.phase = 'moving';
     expect(short(need - 1, 20)).toBe(true);
   });
