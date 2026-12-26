@@ -84,7 +84,9 @@ const SPOUT = { life: 0.95, high: [0.5, 1.05] as const };
 const HAZE = { life: 1.9, size: [0.6, 1.7] as const, alpha: 0.13, high: 0.22 };
 /** How the gun takes it: tiles it is pushed back on its ring, and how far it trembles. */
 const SHAKE = { back: 0.055, tremble: 0.022 };
+/** Seconds a round is kept after it has struck; the shot itself until its smoke is gone. */
 const LIFE = 1.4;
+const LASTS = GAS.life;
 
 /** What becomes of a round that strikes: the firing range says so, by the game's numbers. */
 export type Outcome = 'bites' | 'skips' | 'kills' | 'gone';
@@ -202,7 +204,7 @@ export class Autocannon implements Guest {
       r.age += dt;
       if (r.outcome === null && r.age >= r.flight) this.land(r, show);
     }
-    this.rounds = this.rounds.filter((r) => r.age - r.flight < LIFE);
+    this.rounds = this.rounds.filter((r) => r.age - r.flight < (r.part === 0 ? LASTS : LIFE));
     // After the rounds that are under way, so that a new one is as old as its shot and its flame takes over in time.
     for (const g of this.guns) this.serve(g, dt, board.b.leverDown, show);
     for (const c of this.cases) c.age += dt;
