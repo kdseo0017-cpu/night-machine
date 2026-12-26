@@ -90,7 +90,6 @@ function open(): Arena {
   return made;
 }
 
-let held: { id: number; after: number; seconds: number }[] = [];
 const field: Field = {
   strike(who) {
     const { b } = arena.session.board();
@@ -114,10 +113,7 @@ const field: Field = {
       v.driven = p.angle;
     }
   },
-  stun(who) {
-    arena.stun(who);
-    for (const s of who) held.push({ ...s });
-  },
+  stun: (who) => arena.stun(who),
   kind: (id) => show.monsters.get(id)?.def,
   warm(id, degrees) {
     const m = arena.session.board().b.monsters.find((x) => x.id === id);
@@ -136,7 +132,6 @@ function arm(): void {
   });
 }
 function begin(): void {
-  held = [];
   age = 0;
   arena = open();
   paint.options({ calmFlash: calm, noShake: false, quality: set.quality, joinSteps: false });
@@ -186,14 +181,6 @@ function step(real: number, blind = false): void {
   show.handle(events as GameEvent[], session);
   const { width, height } = session.board().d;
   show.camera.keepOn(width, height);
-  for (const h of held) {
-    h.after -= real;
-    const v = show.monsters.get(h.id);
-    if (h.after > 0 || !v) continue;
-    v.stun = Math.max(v.stun, h.seconds);
-    h.seconds = 0;
-  }
-  held = held.filter((h) => h.seconds > 0);
   show.update(session, real);
   unseen += real;
   if (blind) return;

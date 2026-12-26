@@ -54,20 +54,29 @@ class PulseTrial implements Trial, Guest {
   place(at: Spot): void {
     this.pulse.fire(at, this.size);
   }
-  /** Nobody points: each takes the thick of the crowd round the largest one it reaches, no two the same place. */
-  fire(only: readonly number[] = this.places.map((_, i) => i)): void {
+  /** The thickest of the crowd that a gun reaches, away from the places that others have; a big body counts for a few. */
+  private thickest(p: Place, taken: readonly Spot[]): Spot | null {
     const { board, show, size: { radius } } = this;
-    if (!board || !show) return;
-    const all = [...show.monsters].map(([, v]) => ({ x: v.x, y: v.y, size: board.cfg.monsters[v.def]?.size ?? 1 }));
+    if (this.spot || !board || !show) return this.spot;
+    const all = [...show.monsters.values()].map((v) => ({ x: v.x, y: v.y, worth: (board.cfg.monsters[v.def]?.size ?? 1) >= 3 ? 3 : 1 }));
+    let best: Spot | null = null, most = 0;
+    for (const m of all) {
+      const far = Math.hypot(m.x - p.x, m.y - p.y), ahead = (m.x - p.x) * Math.cos(p.angle) + (m.y - p.y) * Math.sin(p.angle);
+      if (far > PULSE.reach || far < 2.5 || ahead < far * 0.8 || taken.some((t) => Math.hypot(t.x - m.x, t.y - m.y) < radius + 1)) continue;
+      const worth = all.reduce((n, o) => (Math.hypot(o.x - m.x, o.y - m.y) < radius * 0.95 ? n + o.worth : n), 0) - far * 0.1 + 2;
+      if (worth > most) [best, most] = [{ x: m.x, y: m.y }, worth];
+    }
+    return best;
+  }
+  thick(): Spot | null {
+    const [p] = this.places;
+    return p ? this.thickest(p, []) : null;
+  }
+  /** Nobody points: each takes the thick of the crowd, no two the same place. */
+  fire(only: readonly number[] = this.places.map((_, i) => i)): void {
     const taken: Spot[] = [];
     this.places.forEach((p, i) => {
-      let best: Spot | null = this.spot, most = 0;
-      if (!best) for (const m of all) {
-        const far = Math.hypot(m.x - p.x, m.y - p.y), ahead = (m.x - p.x) * Math.cos(p.angle) + (m.y - p.y) * Math.sin(p.angle);
-        if (far > PULSE.reach || far < 2.5 || ahead < 1.5 || taken.some((t) => Math.hypot(t.x - m.x, t.y - m.y) < radius + 1)) continue;
-        const worth = (m.size >= 3 ? 1000 : 0) + all.filter((o) => Math.hypot(o.x - m.x, o.y - m.y) < radius).length - far * 0.2 + 5;
-        if (worth > most) [best, most] = [{ x: m.x, y: m.y }, worth];
-      }
+      const best = this.thickest(p, taken);
       if (!best) return;
       taken.push(best);
       if (only.includes(i)) this.pulse.fire(best, this.size, i);

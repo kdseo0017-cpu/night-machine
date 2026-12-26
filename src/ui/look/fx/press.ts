@@ -3,9 +3,11 @@
  * own but the faint pale violet of air under high voltage. Four kinds: the tremble inside the beam while it takes hold, the pulse that is
  * poured along it in swells, the short drawing in at its end, and the volume of heavy air that stands over the place as long as the field
  * lasts. The swells run on through it, away from the gun, so they are never rings. It ends where the field ends: outside nothing bends,
- * and that is all there is of an edge. All of them are one draw call.
+ * and that is all there is of an edge. Only the ground bends: what stands on it is told by its depth and stays as it is, for the ones that
+ * are held must be the stillest thing in the picture. All of them are one draw call.
  */
 import * as THREE from 'three';
+import { GROUND_Y } from '../dims';
 import { HULL_PARS, sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
 import { Sprites } from '../gl/sprites';
@@ -26,10 +28,11 @@ export function crestAt(along: number, across: number, seconds: number): number 
 const SHIFT = { crest: 0.1, slow: 0.17, draw: 0.13, shade: 0.42 };
 
 const VERT = /* glsl */ `
+  uniform float uGround;
   attribute vec4 iA; // where it begins: x, height, z; which way
   attribute vec4 iB; // length or radius, height at its end, half its width there, kind (KIND)
   attribute vec4 iC; // seconds or how far it has come, seed, strength, how much the air glows
-  varying vec2 vP; varying vec2 vS; varying vec2 vW; varying vec4 vB; varying vec4 vC; varying vec2 vAt;
+  varying vec2 vP; varying vec2 vS; varying vec2 vW; varying vec4 vB; varying vec4 vC; varying vec2 vAt; varying vec2 vDeep;
   vec4 seen(vec3 p) { return projectionMatrix * viewMatrix * vec4(p, 1.0); }
   void main() {
     float round = iB.w, wide = iB.z * 1.35 + 0.4;
@@ -39,6 +42,8 @@ const VERT = /* glsl */ `
     gl_Position = seen(at);
     vS = (seen(at + vec3(d.x, 0.0, d.y)) - gl_Position).xy * 0.5;
     vW = (seen(at + vec3(-d.y, 0.0, d.x)) - gl_Position).xy * 0.5;
+    // how deep this flat piece lies, and how high over the ground
+    vDeep = vec2(gl_Position.z * 0.5 + 0.5, at.y - uGround);
     gl_Position.z = 0.0;
     vB = iB; vC = iC; vAt = at.xz;
   }`;
@@ -51,9 +56,11 @@ const LEAN = /* glsl */ `
   float nz(vec2 p) { return 0.5 + 0.24 * (sin(p.x * 2.3 + 1.7 * sin(p.y * 1.1)) + sin(p.y * 2.7 + 1.3 * p.x)); }`;
 
 const FRAG = (lean: boolean): string => /* glsl */ `
-  uniform sampler2D tUnder; uniform vec2 uScreen;
+  uniform sampler2D tUnder; uniform vec2 uScreen; uniform sampler2D uDepth; uniform float uNear; uniform float uFar;
   ${HULL_PARS}
-  varying vec2 vP; varying vec2 vS; varying vec2 vW; varying vec4 vB; varying vec4 vC; varying vec2 vAt;
+  varying vec2 vP; varying vec2 vS; varying vec2 vW; varying vec4 vB; varying vec4 vC; varying vec2 vAt; varying vec2 vDeep;
+  // 1 where something stands on the ground, by how high over it the picture is there
+  float stands(vec2 at) { return smoothstep(0.05, 0.1, vDeep.y + (vDeep.x - textureLod(uDepth, at, 0.0).r) * (uFar - uNear) * 0.985); }
   ${lean ? LEAN : FULL}
   // two slow noises, read as a slope: what glass of uneven thickness does
   vec2 slope(vec2 p) { return vec2(nz(p) - 0.5, nz(p + vec2(37.2, 17.7)) - 0.5) * 2.0; }
@@ -109,7 +116,11 @@ const FRAG = (lean: boolean): string => /* glsl */ `
     float k = vC.z * dense;
     if (k < 0.012) discard;
     push *= k;
-    vec3 c = texture2D(tUnder, gl_FragCoord.xy / uScreen - vS * push.x - vW * push.y).rgb;
+    vec2 here = gl_FragCoord.xy / uScreen, from = here - vS * push.x - vW * push.y;
+    float still = stands(here);
+    if (still > 0.5 || stands(from) > 0.5) from = here;
+    shade *= 1.0 - still; glow *= 1.0 - still;
+    vec3 c = texture2D(tUnder, from).rgb;
     c = c * (1.0 + clamp(shade * k, -1.0, 1.0) * ${SHIFT.shade.toFixed(2)}) + vec3(0.62, 0.55, 1.0) * glow * k * uGlow;
     gl_FragColor = vec4(c, smoothstep(0.012, 0.2, k));
   }`;
@@ -121,7 +132,7 @@ export class Press {
   /** `over` = what is laid over the finished picture (`Stage.over`). */
   constructor(over: THREE.Scene, lean: boolean) {
     const material = new THREE.ShaderMaterial({
-      name: 'press', uniforms: { ...sharedUniforms('uHull'), tUnder: CLOUD_FRAME.tUnder, uScreen: CLOUD_FRAME.uScreen, uGlow: this.glow },
+      name: 'press', uniforms: { ...sharedUniforms('uHull'), tUnder: CLOUD_FRAME.tUnder, uScreen: CLOUD_FRAME.uScreen, uDepth: CLOUD_FRAME.uDepth, uNear: CLOUD_FRAME.uNear, uFar: CLOUD_FRAME.uFar, uGround: { value: GROUND_Y }, uGlow: this.glow },
       vertexShader: VERT,
       // The fourth number of a field is the way of the shot: its edge is told by the angle on the map.
       fragmentShader: `uniform float uGlow;\n${FRAG(lean)}`,
