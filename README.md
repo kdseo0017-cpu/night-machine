@@ -31,3 +31,9 @@ The ground when several weapons strike one place. Upper row before (the six weap
 seconds stand on each picture. `iron-then-rockets`: thermite at 1 s, twelve rockets from 5 s. `rockets-then-iron`: rockets
 at 1 s, thermite at 6 s. `beam-over-both`: thermite 1 s, rockets 4 s, the white beam at about 9 s. `bare` = the same moments
 with all smoke, fire and dust left out, to judge the ground alone.
+
+## ground03 (2026-12-26)
+
+Upper row = Ground 2, lower row = now; all without smoke and fire, to judge the ground alone. `beam-then-rockets` is new:
+craters struck into glowing ground. `thermite-alone` is with smoke, and its upper row is the approved round: only the colour in which
+the iron cools has changed, orange over a dull dark orange to brown-black, no red.
