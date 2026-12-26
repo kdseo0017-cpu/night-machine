@@ -29,6 +29,11 @@ export interface Volumes {
 
 /** The music at its loudest, before the player's volumes. [Claude, for testing] */
 const TUNES = 1.2;
+/**
+ * What a slider at 0-1 lets through. It is straight as far as the loudness the director chose (0.7) and rises gently
+ * beyond, so that a setting that was turned up in an older file, when all was far softer, does not blare.
+ */
+export const slide = (x: number): number => (x <= 0.7 ? x : 0.7 + (x - 0.7) * 0.47);
 /** What the music gets for small loudspeakers: the middle raised, and overtones of the deep: how hard they are made and how loud. */
 export const LIFT = { f: 700, q: 0.4, db: 4, drive: 3, over: 1 };
 /** While the music holds back after a battle the hum sinks to this much of itself. [Claude, for testing] */
@@ -37,13 +42,15 @@ const HUSH = 0.3;
  * The generator's hum: how loud, how much of that with the lever up and down, how far it sinks with the lever (hundredths
  * of a half tone), and how it falls away for a moment as the lamps go out. [Claude, for testing]
  */
-const HUM = { loud: 1.2, up: 0.045, down: 0.105, sinks: -500, dip: { to: 0.2, at: 0.25, back: 2.1 } };
+const HUM = { loud: 1.2, up: 0.045, down: 0.105, sinks: -500, over: 0.1, dip: { to: 0.2, at: 0.25, back: 2.1 } };
 /** Fast time: from this game speed on whatever is marked in the table thins out or falls silent; before it, time beyond the first speed thins a little. */
 const FAST = { from: 6, gap: 3, k: 0.6, some: 1.6 };
 /** Zoom, in tiles from top to bottom: closer than the first everything near is heard, beyond the second nothing of it. */
 const NEAR = { from: 18, to: 34 };
 /** The most recordings that play at once; beyond it no shot and no work is added. */
 const CROWD = 28;
+/** A lone shot is this much louder than its recording, and each gives way as more sound at once: many do not add up to a wall. */
+const LONE = { more: 1.25, per: 14 };
 /** Seconds after which a sound that could not be played at once is not worth it any more. */
 const LATE: Record<Rank, number> = { down: 0.6, break: 0.6, signal: 0.6, hand: 0.6, weapon: 0, work: 0 };
 /** The horn: which one, how often, and the seconds from one blast to the next. */
@@ -178,6 +185,7 @@ export class Sound {
     filter.type = 'lowpass';
     filter.frequency.value = 130;
     filter.connect(level);
+    if (this.middle > 0) overtones(audio, level, gain(HUM.over * this.middle, dip), 8);
     const parts = ([['sawtooth', 47], ['sawtooth', 47.6], ['sine', 94]] as const).map(([type, f]) => {
       const o = audio.createOscillator();
       o.type = type;
@@ -219,9 +227,9 @@ export class Sound {
     const { audio } = this;
     if (!audio || !this.master || !this.tunes) return;
     const old = this.middle === 0;
-    const level = (x: number): number => (old ? x * x : x);
+    const level = (x: number): number => (old ? x * x : slide(x));
     const all = v.muted ? 0 : level(v.volume);
-    this.master.gain.setTargetAtTime(all * level(v.effects), audio.currentTime, 0.03);
+    this.master.gain.setTargetAtTime((all * level(v.effects)) / level(1), audio.currentTime, 0.03);
     this.tunes.gain.setTargetAtTime(all * level(v.music) * (old ? 0.8 : TUNES), audio.currentTime, 0.03);
   }
 
@@ -367,6 +375,7 @@ export class Sound {
         run.level = level;
         run.ends = level > 0 ? Number.POSITIVE_INFINITY : now + 8 * def.down;
       }
+      if (sum > 0) this.music.underFire();
       if (sum > 0) run.pan.pan.setTargetAtTime(Math.max(-0.6, Math.min(0.6, (side / sum) * 0.7)), now, 0.2);
       def.layers.forEach((l, i) => {
         const want = i === 0 ? 1 : l.k * within(sum - i);
@@ -470,6 +479,7 @@ export class Sound {
     const { k, side } = this.from(at, e.reach);
     if (k < 0.02) return;
     this.times.set(id, [...times, now]);
+    if (e.rank === 'weapon') this.music.underFire();
 
     const way = this.ways.get(e.rank)?.gain ?? this.master;
     const pan = audio.createStereoPanner();
@@ -477,7 +487,8 @@ export class Sound {
     pan.connect(way);
     const out = audio.createGain();
     // In a loud fight the player's own click has to come through.
-    const loud = e.rank === 'hand' ? 1 + 0.8 * this.humAt : fast ? FAST.k : 1;
+    const room = e.rank === 'weapon' && this.middle > 0 ? LONE.more / Math.sqrt(1 + this.playing.size / LONE.per) : 1;
+    const loud = e.rank === 'hand' ? 1 + 0.8 * this.humAt : (fast ? FAST.k : 1) * room;
     out.gain.value = ((k * (0.35 + 0.65 * within(power))) / (1 + 0.3 * others)) * loud;
     out.connect(pan);
     // Never the same recording twice in a row.

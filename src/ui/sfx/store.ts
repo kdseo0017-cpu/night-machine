@@ -110,13 +110,15 @@ export class Store {
       const { voice, seconds, loud } = RUNNING[id as RunningId];
       return [round(this.level(await this.take(voice, 0, seconds + SEAM), loud), seconds)];
     }
-    const { from, seconds, loud } = EFFECTS[id as EffectId] as Effect;
+    const { from, seconds, loud: asked, rank } = EFFECTS[id as EffectId] as Effect;
+    // The work of a quiet day stays in the background.
+    const loud = this.middle > 0 && rank !== 'work' ? EVEN.top * (asked / EVEN.top) ** (1 - EVEN.by * this.middle) : asked;
     if ('file' in from) {
       const bytes = await (await fetch(from.file)).arrayBuffer();
       return [this.level(await audio.decodeAudioData(bytes), loud)];
     }
     const out: AudioBuffer[] = [];
-    for (let i = 0; i < from.takes; i++) out.push(this.level(await this.take(from.voice, i, seconds), this.middle > 0 ? EVEN.top * (loud / EVEN.top) ** (1 - EVEN.by * this.middle) : loud));
+    for (let i = 0; i < from.takes; i++) out.push(this.level(await this.take(from.voice, i, seconds), loud));
     return out;
   }
 

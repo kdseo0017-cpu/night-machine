@@ -9,7 +9,7 @@ import { weave } from './voices';
 /** A long pause: after so many real seconds the music goes down to this much of itself, in so many seconds [Claude, for testing]. */
 export const REST = { after: 20, to: 0.25, in: 6 };
 /** The music steps back: how far under the siren, and for how long and how far when something is heard that the player needs. [Claude, for testing] */
-export const YIELD = { siren: 0.4, cue: 0.45, seconds: 0.9, down: 0.12, up: 1.5 };
+export const YIELD = { siren: 0.4, cue: 0.45, seconds: 0.9, down: 0.12, up: 1.5, fire: { to: 0.4, seconds: 0.7, down: 0.5 } };
 /** Nothing above this passes of what is made in code: loops of few samples leave a trace of themselves up there, and the music stays dark. */
 const TOP = 5200;
 /** How far to the side the two of a wide layer sound. */
@@ -46,6 +46,7 @@ export class Music {
   private back = 1;
   /** Seconds for which it still makes way, and whether the siren sounds. */
   private way = 0;
+  private fire = 0;
   siren = false;
   private epoch = 0;
   private readonly buffers = new Map<SourceId, AudioBuffer>();
@@ -79,6 +80,11 @@ export class Music {
   /** A wall falls, an otter goes down: nothing in the music may hide it [ops 2026-12-26]. */
   makeWay(): void {
     this.way = YIELD.seconds;
+  }
+
+  /** Shots are heard: the music goes under them for as long as they last. */
+  underFire(): void {
+    this.fire = YIELD.fire.seconds;
   }
 
   /** Makes the layers one after another, those of the moment first and then those that must not be late. */
@@ -117,6 +123,7 @@ export class Music {
     this.driving = driving;
     this.still = paused && facts.started ? this.still + real : 0;
     this.way = Math.max(0, this.way - real);
+    this.fire = Math.max(0, this.fire - real);
     if (!audio || !bus || !front) return;
     if (!this.making && !this.off) {
       this.making = true;
@@ -128,9 +135,9 @@ export class Music {
       this.resting = resting;
       ease(bus.gain, resting ? REST.to : 1, now, resting ? REST.in : 1.5);
     }
-    const back = Math.min(this.siren ? YIELD.siren : 1, this.way > 0 ? YIELD.cue : 1);
+    const back = Math.min(this.siren ? YIELD.siren : 1, this.way > 0 ? YIELD.cue : 1, this.fire > 0 && !this.plain ? YIELD.fire.to : 1);
     if (back !== this.back) {
-      ease(front.gain, back, now, back < this.back ? YIELD.down : YIELD.up);
+      ease(front.gain, back, now, back > this.back ? YIELD.up : back === YIELD.fire.to ? YIELD.fire.down : YIELD.down);
       this.back = back;
     }
     const holding = follower.hold > 0;
