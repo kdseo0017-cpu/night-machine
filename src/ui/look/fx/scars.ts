@@ -300,6 +300,13 @@ export class Scars {
       const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
       mesh.material = this.prints[kind ? 0 : 1];
       this.soil.land.print(mesh, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, reach: Math.max(x1 - x0, y1 - y0) / 2 + reach });
+      // What struck nothing in the soil says itself when it was made.
+      const lines = some.filter((r) => r[5] === GLAZED).map((r) => {
+        const [x, y, long, wide, turn] = [r[0], r[1], r[2], r[3], r[7]] as [number, number, number, number, number];
+        const [c, n] = [Math.cos(turn) * long, Math.sin(turn) * long];
+        return { x: x - c, y: y - n, to: { x: x + c, y: y + n }, wide };
+      });
+      if (lines.length > 0) this.soil.land.made(lines);
       i = k;
     }
     mesh.material = material;

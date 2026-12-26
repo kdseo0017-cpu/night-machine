@@ -114,6 +114,7 @@ export class Soil {
   readonly land: Land;
   private readonly heard: ((blow: Blow) => void)[] = [];
   private readonly gone = new THREE.Vector2();
+  private lain: { x: number; y: number; wide: number; covers: number }[] = [];
   private blows: Row[] = [];
   private hot: Row[] = [];
   private warm = false;
@@ -169,6 +170,7 @@ export class Soil {
   /** Something is spread over it, so wide, and covers what still glows below: `much` adds up to 1. */
   lies(x: number, y: number, wide: number, much: number): void {
     this.put(this.blows, x, y, x, y, wide, much, -1, 0);
+    this.lain.push({ x, y, wide, covers: Math.min(1, much * 2) });
   }
   /** Something glows there in this picture, from a to b, so wide to either side and so hot, 0-1; `torn` = whole only in its core, in patches farther out; `age` = its seconds. */
   glows(ax: number, ay: number, bx: number, by: number, wide: number, heat: number, age: number, torn = false): void {
@@ -189,10 +191,10 @@ export class Soil {
     }
   }
 
-  /** `ground` = how far the ground has moved past the machine so far, `passed` = since the last picture, `mid` = the middle of the base. */
-  update(dt: number, ground: { x: number; y: number }, passed: { x: number; y: number }, mid: { x: number; y: number }): void {
+  /** `ground` = how far the ground has moved past the machine so far, `passed` = since the last picture, `mid` = the middle of the base, `hour` = hours of the game, counted on from day to day. */
+  update(dt: number, ground: { x: number; y: number }, passed: { x: number; y: number }, mid: { x: number; y: number }, hour: number): void {
     this.now += dt;
-    this.land.update(ground, mid);
+    this.land.update(ground, mid, hour);
     this.gone.set(ground.x, ground.y);
     for (const b of this.recent) {
       b.age += dt;
@@ -221,6 +223,8 @@ export class Soil {
     }
     // Older marks are on the land by now: what they threw goes over those.
     this.land.struck(this.fell);
+    if (this.lain.length > 0) this.land.made(this.lain);
+    this.lain = [];
     this.fell = [];
     this.blows = [];
     this.hot = [];

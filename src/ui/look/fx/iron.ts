@@ -465,7 +465,9 @@ const GROUND_F = /* glsl */ `
       c = mix(c, glows, mine); cover = max(cover, mine * 0.93);
       c = mix(c, set, mine * (1.0 - smoothstep(0.08, mix(0.3, 0.42, torn), h))); c *= 1.0 - burnt; cover = max(cover, burnt);
       #ifdef PRINT
-      shine = 0.03 * mine;
+      // once it lies there for good it is no longer fresh: dull, grey-brown where dust has settled, darker in its folds
+      float dusty = n2(W * 1.7 + 31.0) * 0.5 + n2(W * 6.3 + 3.0) * 0.3 + n2(W * 19.0) * 0.2; c = mix(c, mix(vec3(0.027, 0.0245, 0.023), vec3(0.066, 0.053, 0.041), smoothstep(0.3, 0.7, dusty)) * mix(0.55, 1.1, smoothstep(0.45, 0.95, lean.y)) * ${LEVEL}, mine);
+      shine = 0.022 * mine;
       #endif
     }
     #ifdef PRINT

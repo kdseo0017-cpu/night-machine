@@ -11,6 +11,7 @@
  *   soot       lies on soot without getting darker than the darkest of it
  *   a blow     throws earth over part of what is older: so a place that is struck again and again does not end all black
  *   great heat leaves nothing of what lay in its core
+ *   wind       after some hours dust lies on it and blown sand in its hollows: it breaks up, but it does not go
  *
  * The picture repeats every SPAN tiles like the map of the soil (soil.ts); land that comes in while the machine drives is wiped.
  * [All numbers: Claude, for testing]
@@ -25,6 +26,10 @@ import { SOIL_NOISE, type Blow } from './soil';
 /** Tiles until it repeats, and its size in dots for each quality: two pictures of four bytes a dot, 50, 18 and 8 MB. */
 const SPAN = 64;
 const SIZE = { high: 2560, low: 1536, light: 1024 } as const;
+/** A second, coarse one says when each place was last struck, in hours of the game: 2, 1 and 0.5 MB at the most. */
+const WHEN = { high: 512, low: 384, light: 256 } as const;
+/** Hours after which sand begins to gather in the hollows, and until they hold all they can. */
+const SAND = { from: 1.5, full: 20 } as const;
 /** Tiles over which it fades out at its border, far beyond the field. */
 const RIM = 3;
 /** Blows whose thrown earth is laid in one picture; more wait for the next one. */
@@ -75,6 +80,21 @@ const OVER_F = /* glsl */ `
     nmSkin = vec4(0.0, 0.0, 0.0, a); nmShape = vec4(0.0, 0.0, 0.0, a);
   }`;
 
+/** The hour times how surely something lies there, and that. */
+const WHEN_F = /* glsl */ `
+  varying vec2 vG; flat varying vec4 vFrom; flat varying vec4 vWhat; uniform float uHour;
+  ${SOIL_NOISE}
+  void main() {
+    vec2 ab = vFrom.zw - vFrom.xy, v = vG - vFrom.xy;
+    float r = length(v - ab * clamp(dot(v, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0)) / vWhat.x, c = smoothstep(1.35, 0.65, r + (soN(vG * 1.1) - 0.5) * 0.5) * vWhat.y;
+    if (c < 0.002) discard;
+    gl_FragColor = vec4(uHour * c, c, 0.0, c);
+  }`;
+/** For a shader that asks: x = 0-1 how surely something struck there, y = how many hours ago. */
+export const WHEN_PARS = /* glsl */ `
+  uniform sampler2D uWhen; uniform vec4 uLand; uniform float uHour;
+  vec2 nmWhen(vec2 p) { vec2 t = textureLod(uWhen, (p + uLand.xy) * ${(1 / SPAN).toFixed(6)}, 0.0).rg; return vec2(t.g, t.g > 0.01 ? max(uHour - t.r / t.g, 0.0) : 0.0); }`;
+
 /** What shines is iron: grey by day, not as warm as the sun. */
 const GREY = `vec3(${[DAY.sun.r, DAY.sun.g, DAY.sun.b].map((v) => (DAY.sun.g / v).toFixed(4)).join(', ')})`;
 
@@ -82,8 +102,10 @@ const VERT = /* glsl */ `
   uniform vec4 uMid; varying vec3 vW;
   void main() { vW = vec3(uMid.x + position.x * ${(SPAN / 2).toFixed(1)}, ${(GROUND_Y + 0.015).toFixed(3)}, uMid.y + position.z * ${(SPAN / 2).toFixed(1)}); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`;
 const FRAG = /* glsl */ `
-  uniform sampler2D tSkin; uniform sampler2D tShape; uniform vec4 uMid; uniform vec4 uLand; uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol;
+  uniform sampler2D tSkin; uniform sampler2D tShape; uniform vec4 uMid; uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol;
   varying vec3 vW;
+  ${WHEN_PARS}
+  ${SOIL_NOISE}
   ${HULL_PARS}
   ${LIGHT_PARS}
   void main() {
@@ -93,16 +115,31 @@ const FRAG = /* glsl */ `
     if (a < 0.004) discard;
     vec4 b = textureLod(tShape, uv, 0.0); vec3 c = s.rgb / s.a; c = c * c / 3.0;
     vec2 lean = b.a > 0.004 ? (b.xy / b.a * 2.0 - 1.0) * min(1.0, b.a / s.a) : vec2(0.0); float shine = b.z / s.a / 8.0;
-    vec3 N = vec3(lean.x, sqrt(max(0.05, 1.0 - dot(lean, lean))), lean.y);
+    // the wind: dust on all of it, and sand where it lies flat or behind something. What lies steep stays bare.
+    float old = smoothstep(${SAND.from.toFixed(1)}, ${SAND.full.toFixed(1)}, nmWhen(vW.xz).y);
+    if (old > 0.0) {
+      vec2 g = vW.xz + uLand.xy; float low = soN(g * 0.45 + 7.0) * 0.4 + soN(g * 1.5 + 3.0) * 0.32 + soN(g * 5.2) * 0.16 + soN(g * 14.0) * 0.06 - 0.3 * smoothstep(0.1, 0.7, length(lean)) - 0.16 * dot(lean, vec2(0.86, -0.51));
+      float lies = smoothstep(-0.05, 0.1, low - mix(0.78, 0.46, old)); // never more than about a third of it
+      c = mix(c, vec3(0.16, 0.104, 0.06), 0.22 * old * (1.0 - length(lean) * 0.6)); shine *= 1.0 - 0.7 * old; lean *= 1.0 - 0.5 * lies; a *= 1.0 - 0.85 * lies;
+    }
+    // lamps and flashes stand low and are seen from close by: they show more of its relief than the sun
+    vec3 N = vec3(lean.x, sqrt(max(0.05, 1.0 - dot(lean, lean))), lean.y), M = normalize(vec3(lean.x * 1.7, N.y, lean.y * 1.7));
     float d0 = dot(N, uSunDir); vec3 lit = uAmbient * 0.7 + uSunCol * max(d0, 0.0), glint = uSunCol * smoothstep(0.18, 0.98, d0);
-    for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uFlashN) break; vec3 v = uFlashPos[i].xyz - vW; float d = max(length(v), 0.35); if (d > uFlashPos[i].w) continue; vec3 k = uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w); d = dot(N, v / d); lit += k * max(d, 0.0); glint += k * smoothstep(0.18, 0.98, d); }
-    for (int i = 0; i < ${MAX_CONE}; i++) { if (i >= uConeN) break; vec3 l; vec3 k = uConeCol[i].rgb * nmConeAtt(vW, i, l); float d = dot(N, l); lit += k * max(d, 0.0); glint += k * smoothstep(0.18, 0.98, d); }
+    for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uFlashN) break; vec3 v = uFlashPos[i].xyz - vW; float d = max(length(v), 0.35); if (d > uFlashPos[i].w) continue; vec3 k = uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w); d = dot(M, v / d); lit += k * max(d, 0.0); glint += k * smoothstep(0.18, 0.98, d); }
+    for (int i = 0; i < ${MAX_CONE}; i++) { if (i >= uConeN) break; vec3 l; vec3 k = uConeCol[i].rgb * nmConeAtt(vW, i, l); float d = dot(M, l); lit += k * max(d, 0.0); glint += k * smoothstep(0.18, 0.98, d); }
     gl_FragColor = vec4((c * lit + shine * glint * ${GREY}) * a, a);
   }`;
 
+/** A square in the picture, in tiles. */
+interface Box {
+  x: number;
+  y: number;
+  reach: number;
+}
+
 export interface Prints {
   /** Draws that mesh into the land, once, as it lies in the picture now. Its material is made for it (LAND_VERT, LAND_FRAG). */
-  print(mesh: THREE.Mesh, box: { x: number; y: number; reach: number }): void;
+  print(mesh: THREE.Mesh, box: Box): void;
 }
 
 /** It lies on whatever is seen of the ground, so also on the grass that stands a little higher: nothing stays green in it. The ground marks where that is (ground.ts), but not in the light picture. */
@@ -114,7 +151,13 @@ export class Land implements Prints {
   /** Where the picture lies on the map: every printing material shares it. */
   readonly at = { value: new THREE.Vector4() };
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** For whoever asks what struck there, and when (WHEN_PARS). */
+  readonly uniforms: { uWhen: THREE.IUniform<THREE.Texture>; uLand: { value: THREE.Vector4 }; uHour: { value: number } };
   private readonly map: THREE.WebGLRenderTarget;
+  private readonly when: THREE.WebGLRenderTarget;
+  private readonly whenBy: THREE.ShaderMaterial;
+  /** The hour at which the machine came here: the picture counts from there. */
+  private came: number | null = null;
   private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly mid = new THREE.Vector4();
   private readonly gone = { x: 0, y: 0 };
@@ -128,12 +171,14 @@ export class Land implements Prints {
     const size = SIZE[quality];
     this.map = new THREE.WebGLRenderTarget(size, size, { count: 2, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     const [tSkin, tShape] = this.map.textures;
+    this.when = new THREE.WebGLRenderTarget(WHEN[quality], WHEN[quality], { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+    this.uniforms = { uWhen: { value: this.when.texture }, uLand: this.at, uHour: { value: 0 } };
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
     g.setIndex([0, 2, 1, 0, 3, 2]);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       name: 'land', vertexShader: VERT, fragmentShader: FRAG,
-      uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uHull'), tSkin: { value: tSkin }, tShape: { value: tShape }, uMid: { value: this.mid }, uLand: this.at },
+      uniforms: { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uHull'), tSkin: { value: tSkin }, tShape: { value: tShape }, uMid: { value: this.mid }, ...this.uniforms },
       transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       ...(style.lean ? {} : SEEN),
@@ -153,11 +198,14 @@ export class Land implements Prints {
       return a;
     }) as [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute];
     this.spots = new THREE.Mesh(s, new THREE.ShaderMaterial({ name: 'landOver', vertexShader: OVER_V, fragmentShader: OVER_F, uniforms: { uLand: this.at }, ...FLAT, blendSrc: THREE.ZeroFactor }));
+    this.whenBy = new THREE.ShaderMaterial({ name: 'landWhen', vertexShader: OVER_V, fragmentShader: WHEN_F, uniforms: { uLand: this.at, uHour: this.uniforms.uHour }, ...FLAT, glslVersion: null });
     this.spots.frustumCulled = false;
     this.clear();
     // Its shader is built now, not at the first blow.
     s.instanceCount = 1;
     this.warm(this.spots, this.spots.material);
+    this.lay(this.when, this.whenBy, { x: 0, y: 0, reach: 1 });
+    this.clear();
   }
 
   /** Builds the shader of a print now, not at the first blow. It must leave nothing. */
@@ -175,9 +223,16 @@ export class Land implements Prints {
     return new THREE.ShaderMaterial({ name, vertexShader, fragmentShader, uniforms: { ...uniforms, uLand: this.at }, defines: { ...defines, PRINT: 1 }, ...FLAT, ...(soot ? { blendEquation: THREE.AddEquation, blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor } : {}) });
   }
 
-  /** `ground` = how far the ground has moved past the machine so far; `mid` = the middle of the base. To be called before anything is printed. */
-  update(ground: { x: number; y: number }, mid: { x: number; y: number }): void {
+  /** Nothing of it is drawn any more, for measuring what it costs. */
+  hide(on: boolean): void {
+    this.mesh.material.visible = !on;
+  }
+
+  /** `ground` = how far the ground has moved past the machine so far; `mid` = the middle of the base; `hour` = hours of the game, counted on from day to day. To be called before anything is printed. */
+  update(ground: { x: number; y: number }, mid: { x: number; y: number }, hour: number): void {
     this.passes = 0;
+    this.came ??= hour;
+    this.uniforms.uHour.value = Math.max(0, hour - this.came);
     this.gone.x = ground.x;
     this.gone.y = ground.y;
     this.mid.set(mid.x, mid.y, 0, 0);
@@ -185,7 +240,7 @@ export class Land implements Prints {
     const now = { x: Math.floor(ground.x + mid.x) - SPAN / 2, y: Math.floor(ground.y + mid.y) - SPAN / 2 };
     const was = this.from;
     this.from = now;
-    if (!was || !this.mesh.visible) return;
+    if (!was) return;
     // What comes in at one side lies where the other one went out.
     for (const k of ['x', 'y'] as const) {
       const by = now[k] - was[k];
@@ -197,38 +252,59 @@ export class Land implements Prints {
   }
 
   private wipe(k: 'x' | 'y', tile: number): void {
-    const dots = this.map.width / SPAN;
     this.work(() => {
-      if (k === 'x') this.map.scissor.set(tile * dots, 0, dots, this.map.height);
-      else this.map.scissor.set(0, tile * dots, this.map.width, dots);
-      this.map.scissorTest = true;
-      this.renderer.setRenderTarget(this.map);
-      this.renderer.clear(true, false, false);
-      this.map.scissorTest = false;
+      for (const map of [this.map, this.when]) {
+        const dots = map.width / SPAN;
+        if (k === 'x') map.scissor.set(tile * dots, 0, dots, map.height);
+        else map.scissor.set(0, tile * dots, map.width, dots);
+        map.scissorTest = true;
+        this.renderer.setRenderTarget(map);
+        this.renderer.clear(true, false, false);
+        map.scissorTest = false;
+      }
     });
   }
 
   /** Something strikes there: a part of what is older goes under. */
   struck(blows: readonly Blow[]): void {
-    if (!this.mesh.visible) return;
+    if (this.mesh.visible) this.spread(blows, (b) => 0.75 * Math.min(1, b.deep), (box) => this.print(this.spots, box));
+    this.made(blows);
+  }
+  /** Something lies there from now on, `covers` = how surely. */
+  made(marks: readonly Pick<Blow, 'x' | 'y' | 'to' | 'wide' | 'covers'>[]): void {
+    this.spread(marks, (b) => b.covers ?? 1, (box) => this.lay(this.when, this.whenBy, box));
+  }
+
+  private spread<T extends Pick<Blow, 'x' | 'y' | 'to' | 'wide' | 'core'>>(blows: readonly T[], much: (b: T) => number, draw: (box: Box) => void): void {
     for (let k = 0; k < blows.length; k += ROOM) {
       const some = blows.slice(k, k + ROOM);
       let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
       some.forEach((b, i) => {
         const to = b.to ?? b;
         this.rows[0].setXYZW(i, b.x, b.y, to.x, to.y);
-        this.rows[1].setXYZW(i, b.wide, 0.75 * Math.min(1, b.deep), b.core ?? 0, 0);
+        this.rows[1].setXYZW(i, b.wide, much(b), b.core ?? 0, 0);
         const r = b.wide * 1.7;
         x0 = Math.min(x0, b.x - r, to.x - r); x1 = Math.max(x1, b.x + r, to.x + r);
         y0 = Math.min(y0, b.y - r, to.y - r); y1 = Math.max(y1, b.y + r, to.y + r);
       });
       for (const a of this.rows) a.needsUpdate = true;
       this.spots.geometry.instanceCount = some.length;
-      this.print(this.spots, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, reach: Math.max(x1 - x0, y1 - y0) / 2 });
+      draw({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, reach: Math.max(x1 - x0, y1 - y0) / 2 });
     }
   }
 
-  print(mesh: THREE.Mesh, box: { x: number; y: number; reach: number }): void {
+  print(mesh: THREE.Mesh, box: Box): void {
+    this.draw(this.map, mesh, box);
+    this.mesh.visible = true;
+  }
+  private lay(to: THREE.WebGLRenderTarget, by: THREE.ShaderMaterial, box: Box): void {
+    const { material } = this.spots;
+    this.spots.material = by;
+    this.draw(to, this.spots, box);
+    this.spots.material = material;
+  }
+
+  private draw(to: THREE.WebGLRenderTarget, mesh: THREE.Mesh, box: Box): void {
     const { gone, at } = this;
     // It repeats: what lies over its edge is drawn at the other one, too.
     const span = (v: number): number[] => {
@@ -237,7 +313,7 @@ export class Land implements Prints {
       return out;
     };
     this.work(() => {
-      this.renderer.setRenderTarget(this.map);
+      this.renderer.setRenderTarget(to);
       for (const x of span(box.x + gone.x)) for (const y of span(box.y + gone.y)) {
         at.value.set(gone.x + x, gone.y + y, 0, 0);
         const { visible } = mesh;
@@ -248,7 +324,6 @@ export class Land implements Prints {
       }
       at.value.set(gone.x, gone.y, 0, 0);
     });
-    this.mesh.visible = true;
   }
 
   private work(what: () => void): void {
@@ -268,15 +343,20 @@ export class Land implements Prints {
   /** Another place: nothing has happened there yet. */
   clear(): void {
     this.mesh.visible = false;
+    this.came = null;
     this.work(() => {
-      this.renderer.setRenderTarget(this.map);
-      this.renderer.clear(true, false, false);
+      for (const map of [this.map, this.when]) {
+        this.renderer.setRenderTarget(map);
+        this.renderer.clear(true, false, false);
+      }
     });
   }
 
   dispose(): void {
     this.mesh.removeFromParent();
     this.map.dispose();
+    this.when.dispose();
+    this.whenBy.dispose();
     for (const m of [this.mesh, this.spots]) {
       m.geometry.dispose();
       m.material.dispose();
