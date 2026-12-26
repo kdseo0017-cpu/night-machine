@@ -361,7 +361,6 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info > :not(.shares) { flex: none; }
 #info > .shares { flex: 0 1 auto; }
 .kind { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto minmax(26px, auto); align-items: center; gap: 5px; height: 19px; padding-left: 5px; border-left: 3px solid var(--tone); font-variant-numeric: tabular-nums; }
-@media (max-height: 780px) { .kind { height: 18px; } }
 .kind:hover { background: var(--over); }
 .kind > svg, .kind > img, .kind > i:first-child { width: 16px; height: 16px; }
 .kind > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -370,22 +369,29 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .kind > em .bad { color: var(--red); }
 .kind > b { white-space: nowrap; text-align: right; font-weight: 500; }
 .kind.still > * { opacity: 0.5; }
-/* The turrets: what they draw standing by is a quiet grey-blue, and each stands in its row as a block as wide as in the bar. */
-.fight { --quiet: #6d8295; --lit: #ffb45c; }
-.fight.waits { --quiet: #4b5b69; }
+/* The turrets: what they draw standing by is a paler shade of their colour, and under its row each is a block as wide as in the bar. */
+.fight { --quiet: #e3bd8d; --lit: #ffa93f; }
+.fight.waits { --quiet: #b3946f; }
 .bar .standby { --tone: var(--quiet); }
 .bar .fires { --tone: var(--lit); }
 .fight:not(.waits) .bar .left { --tone: #6d4a26; }
-.split, .examples { flex: none; font-size: 12.5px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.split, .examples { flex: none; font-size: 12.5px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .examples > span { white-space: nowrap; }
-.gun { border-left: 3px solid var(--tone); padding-bottom: 3px; }
-.gun .kind { grid-template-columns: 16px minmax(0, 1fr) auto; border-left: 0; }
-.blocks { display: flex; flex-wrap: wrap; gap: 2px 0; }
-.blocks i { flex: none; height: 9px; box-sizing: border-box; border-right: 2px solid transparent; background: linear-gradient(90deg, var(--quiet) var(--standby), var(--tone) 0) padding-box; }
+.gun { border-left: 3px solid var(--tone); padding-bottom: 2px; }
+.gun .kind { border-left: 0; }
+.blocks { display: flex; flex-wrap: wrap; gap: 1px 0; }
+.blocks i { flex: none; height: 5px; box-sizing: border-box; border-right: 2px solid transparent; background: linear-gradient(90deg, var(--quiet) var(--standby), var(--tone) 0) padding-box; }
 .blocks i:hover { filter: brightness(1.35); }
 .blocks .fires { --tone: var(--lit); }
 .blocks .lacks { --tone: var(--red); --quiet: var(--red); }
 .blocks .rests { opacity: 0.4; }
+/* In a low window the card is packed closer, so that its rows are seen as long as they can be. */
+@media (max-height: 780px) {
+  .kind { height: 18px; }
+  .gun { padding-bottom: 1px; }
+  .blocks i { height: 4px; }
+  #info:has(> .shares) { gap: 3px; padding-block: 5px; }
+}
 #load .bar { height: 10px; }
 #load .bar i { background-size: max(1.5px, calc(100% - var(--gap))) calc(100% - 4px); }
 #banner { cursor: pointer; }

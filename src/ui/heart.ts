@@ -92,7 +92,7 @@ export function fightHtml(board: Board, shares: Shares, can: Together, scale: nu
   const rows = shares.kinds.map((k) => {
     const { standby, firing } = turretDraw(config, k.id);
     const blocks = k.ones.map((x) => `<i class="${fought ? BLOCK[x.state] ?? 'rests' : ''}" style="width:calc(var(--unit) * ${standby + firing});--standby:${(100 * standby) / Math.max(1, standby + firing)}%" data-ask="share.fight.${k.id}.${x.tiles[0]}"></i>`);
-    return `<div class="gun" data-ask="share.fight.${k.id}"><div class="kind">${signOf(k.id)}<span>${escape(t(`thing.${k.id}`))} <b>${k.ones.length}</b></span><i>${escape(t('shares.draws', { standby, firing }))}</i></div><div class="blocks">${blocks.join('')}</div></div>`;
+    return `<div class="gun">${columns('fight', k, '', t('shares.draws', { standby, firing }))}<div class="blocks">${blocks.join('')}</div></div>`;
   });
   return `<div class="shares fight${board.b.leverDown ? '' : ' waits'}" style="--unit:${(BAR_WIDTH / Math.max(1, scale)).toFixed(4)}px"><div class="state"><b>${escape(t('shares.fight'))}</b>${all}</div><div class="split">${escape(t('shares.split', { standby: can.standby, spare: can.spare }))}</div>${fightBar(shares.output, can.standby, on, scale)}${note}<div class="kinds" data-keep="fight">${rows.join('')}</div></div>`;
 }
@@ -113,8 +113,13 @@ const signOf = (id: string): string => (id === 'engine' ? `<svg viewBox="0 0 20 
 function rowHtml(k: Kind, share: number): string {
   // There is room for the most pressing state. The others are told when the row is pointed at.
   const told = statesOf(k).slice(0, 1);
+  return columns('home', k, told.map(([state, n]) => `<span class="${isBad(state) ? 'bad' : ''}">${stateText(state, n, k.ones.length, share)}</span>`).join(' '), t('shares.each', { n: k.each }));
+}
+
+/** A row, for home and fight alike: the kind and its number, a state, what one draws, what all draw. */
+function columns(side: 'home' | 'fight', k: Kind, state: string, each: string): string {
   const draw = drawOf(k);
-  return `<div class="kind${draw === 0 ? ' still' : ''}" data-ask="share.home.${k.id}">${signOf(k.id)}<span>${escape(nameOf(k.id))} <b>${k.ones.length}</b></span><em>${told.map(([state, n]) => `<span class="${isBad(state) ? 'bad' : ''}">${stateText(state, n, k.ones.length, share)}</span>`).join(' ')}</em><i>${escape(t('shares.each', { n: k.each }))}</i><b>${draw}</b></div>`;
+  return `<div class="kind${draw === 0 ? ' still' : ''}" data-ask="share.${side}.${k.id}">${signOf(k.id)}<span>${escape(nameOf(k.id))} <b>${k.ones.length}</b></span><em>${state}</em><i>${escape(each)}</i><b>${draw}</b></div>`;
 }
 
 function leverHtml(session: Session, board: Board): string {

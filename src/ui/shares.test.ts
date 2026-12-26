@@ -186,6 +186,15 @@ describe('the turrets in the card', () => {
     expect(blocks(html)).toEqual(mixed.map(() => ''));
   });
 
+  it('has the rows of home: the same columns, with what one draws where home says so, and what all draw at the end', () => {
+    const html = armed(...mixed).card();
+    const rows = (side: string) => html.split('<div class="kind').slice(1).filter((x) => x.includes(`data-ask="share.${side}.`));
+    const columns = (row: string): string[] => [...row.matchAll(/<(span|em|i|b)>/g)].map((m) => m[1]!).slice(0, 5);
+    expect(rows('fight').length).toBe(new Set(mixed).size);
+    const form = columns(rows('home')[0]!.replace(/<em>.*?<\/em>/, '<em></em>'));
+    for (const row of rows('fight')) expect(columns(row)).toEqual(form);
+  });
+
   it('says so when all can fire together, without examples', () => {
     const html = armed('turret', 'mortar', 'flame').card();
     expect(html).toContain(t('shares.together'));
