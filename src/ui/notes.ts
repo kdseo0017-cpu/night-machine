@@ -2,9 +2,9 @@
 import type { Column } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { FOUR, footprint, objectDef } from '../sim/battle/derive';
-import { beyond, deviceStatus, heartOf, homeLine, homePower, lackOf, readFuel, tanksOf } from '../sim/battle/devices';
+import { beyond, deviceStatus, heartOf, homeLine, homePower, lackOf, tanksOf } from '../sim/battle/devices';
 import { fuelFallsShort } from '../sim/battle/era';
-import { fuelLow } from '../sim/battle/generator';
+import { fuelLow, readGenerator } from '../sim/battle/generator';
 import { asksNothing, foodDays, foodGap, stockOf } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
 import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
@@ -50,7 +50,7 @@ const NEARLY_EMPTY = { on: 5, off: 6 };
 /** Working hours a machine for heavy work stands without room before a word about it. */
 const STUCK_HOURS = 1;
 /** While the lever is down in a raid only these stand (docs/design/raids-screen.md, 1.8.7). */
-const IN_BATTLE = /^(light|raid|down\..*|bleeds\..*|rack\..*|wall|turret)$/;
+const IN_BATTLE = /^(light|raid|stopped|down\..*|bleeds\..*|rack\..*|wall|turret)$/;
 const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 
 interface Note extends Chip {
@@ -248,8 +248,10 @@ export class Notes {
     }
     // A stopped generator says all there is to say about its fuel.
     this.few = fuelLow(board, this.few);
+    // The hours that the card tells too.
+    const left = readGenerator(board).hours.store;
     if (!b.fuel.running) add('stopped', 'red', t('chip.stopped'), { tile: heart, urgent: true });
-    else if (this.nearlyEmpty(board, readFuel(board).store, sky.dark ? 0 : sky.toDark, hour)) add('low', 'yellow', t('chip.low', { n: Math.floor(readFuel(board).store) }), { tile: heart });
+    else if (this.nearlyEmpty(board, left, sky.dark ? 0 : sky.toDark, hour)) add('low', 'yellow', t('chip.low', { n: Math.floor(left) }), { tile: heart });
     else if (this.few) add('fuelLow', 'yellow', t('chip.fuelLow'), { tile: heart });
     if (b.foodTold.crisis) add('crisis', 'red', t('chip.crisis', { n: Math.floor(10 * foodDays(board)) / 10 }), { product: cfg.day.food.plain });
     if (b.foodTold.short) {

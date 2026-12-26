@@ -10,6 +10,7 @@ import { buildProblem, coverage } from '../sim/battle/placement';
 import { isOpen } from '../sim/battle/research';
 import type { Ctx } from './art';
 import type { Tool } from './controls';
+import { kw } from './bits';
 import { t } from './i18n';
 import { borderOf } from './signs';
 
@@ -180,7 +181,7 @@ export class LayerPainter {
       ctx.strokeStyle = color;
       ctx.lineWidth = 2.5 * px;
       ctx.strokeRect(x + px, y + px, w - 2 * px, h - 2 * px);
-      words(ctx, x + w / 2, y + h / 2, [`⚡${draw}`], px, color);
+      words(ctx, x + w / 2, y + h / 2, [`⚡${kw(draw)}`], px, color);
     }
   }
 

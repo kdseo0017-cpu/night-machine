@@ -30,7 +30,7 @@ import { callHtml } from './rescueCall';
 import { known, lockText, researchHtml, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
-import { escape, loneBar, otterFace, swatch } from './bits';
+import { escape, kw, loneBar, otterFace, swatch } from './bits';
 import { doing, otterGizmos, otterHtml } from './otterCard';
 import { raidHtml, raidResultHtml } from './raidNotes';
 import { givesText, thingCard, thingGizmos } from './thingCard';
@@ -1001,7 +1001,7 @@ export class Hud {
     if (what === 'power') {
       const { cooling, growing } = homePower(board);
       const { share, draw } = homeLine(board);
-      const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${n}</td></tr>`;
+      const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${escape(kw(n))}</td></tr>`;
       return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', outputOf(board))}${row('power.cooling', cooling)}${cropDraw(board) > 0 ? row('power.growing', growing) : ''}${row('power.devices', draw)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
     }
     if (what === 'food') {

@@ -1,6 +1,7 @@
 /** The screen in a raid and around it: alarms, the log, planning, and what panels say before a click (docs/design/raids-screen.md, section 1). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
+import { fuelRate } from '../sim/battle/devices';
 import { objectAt, room, total } from '../sim/battle/goods';
 import { inDigReach } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
@@ -173,7 +174,7 @@ describe('alarms of a raid', () => {
     const notes = new Notes();
     const low = (): boolean => notes.chips(session, board).some((c) => c.id === 'low');
     const heart = board.b.objects.find((o) => o.def === 'heart')!;
-    const hours = (n: number): void => void (heart.holds.shale = n * B.fuel.perHour);
+    const hours = (n: number): void => void (heart.holds.shale = n * fuelRate(board));
     board.b.travel.phase = 'moving';
     hours(5);
     expect(low()).toBe(false);
