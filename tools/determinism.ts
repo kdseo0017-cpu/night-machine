@@ -52,6 +52,7 @@ import { crush, fieldsOnMap, leftInLode, nearestLode, nothingKnown } from '../sr
 import type { BattleState } from '../src/sim/battle/types';
 import type { GameCommand } from '../src/sim/types';
 import { monkey, PRESSED } from './bots/monkey';
+import { largeGun } from './bots/grow';
 
 const given = process.argv.slice(2).filter((x) => !x.startsWith('--'));
 const option = (name: string): string | undefined => process.argv.find((x) => x.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -612,8 +613,11 @@ function rescued(seed: number): boolean {
   return false;
 }
 
+/** The gun that takes a block of walls. */
+const LARGE = 'autocannon';
+
 /**
- * From a workbench and a research bench to a turret, a mortar and a flame turret on the wall and a machine that drives on refined fuel: what the runs above are too rough and
+ * From a workbench and a research bench to a turret, a mortar, a flame turret and an autocannon on the wall and a machine that drives on refined fuel: what the runs above are too rough and
  * too short for. Between the few orders that lead there it gets the random ones that belong to it. The game is saved and
  * loaded every second, and compared with one that is not.
  */
@@ -627,7 +631,7 @@ function growth(seed: number): boolean {
       raids: { ...base.battle.raids, on: false },
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...base.battle.time, hourSeconds: 8 },
-      start: { ...start, objects: [...start.objects, { def: 'workbench', x: -4, y: 3, turned: false }, { def: 'researchBench', x: -5, y: 5, turned: false }], goods: { ...start.goods, shale: 60, steel: 160 }, fuel: 40 },
+      start: { ...start, research: [...start.research, LARGE], objects: [...start.objects, { def: 'workbench', x: -4, y: 3, turned: false }, { def: 'researchBench', x: -5, y: 5, turned: false }], goods: { ...start.goods, shale: 60, steel: 160 }, fuel: 40 },
     },
   });
   const { tickRate, version, battle: numbers } = battle.config;
@@ -638,7 +642,7 @@ function growth(seed: number): boolean {
     return false;
   };
   const mine = new Set<GameCommand['type']>(['research.choose', 'research.line', 'target.set', 'device.power', 'otter.mark', 'otter.do', 'object.move']);
-  const went = { found: false, refined: false, parts: false, pieces: false, mixed: false };
+  const went = { found: false, refined: false, parts: false, pieces: false, large: false, mixed: false };
   /** Has the flame turret had its fuel since the last time that it was looked at? */
   let paid = false;
   const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
@@ -657,8 +661,12 @@ function growth(seed: number): boolean {
       if (!b.research.done.includes('refinery')) commands.push({ type: 'research.choose', project: 'refinery' });
       else if (![...b.objects, ...b.jobs].some((o) => o.def === 'refinery')) commands.push({ type: 'debug.goods', item: 'steel', amount: 60 }, ...[at(-2, 5), at(-8, 2), at(6, 3)].map((tile): GameCommand => ({ type: 'build.place', def: 'refinery', tile, turned: false })));
       // One turret of each kind, from the plan to the wall; what they are made of falls from the sky.
-      for (const [def, x] of [['turret', 5], ['mortar', 6], ['flame', 7]] as const) if (!world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
+      for (const [def, x] of [['turret', 5], ['mortar', 6], ['flame', 7]] as const) if (!went.pieces && !world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
       commands.push({ type: 'target.set', item: 'chemfuel', way: 'stock', amount: 60 }, { type: 'target.set', item: 'component', way: 'stock', amount: 6 }, { type: 'target.set', item: 'turret', way: 'count', amount: 2 });
+      // And the large gun on walls of its own, with more steel as long as the bench waits for it.
+      const large = Object.values(world.state.map.mount).some((m) => m.def === LARGE);
+      if (went.pieces && !large && total(b, 'steel') < (numbers.objects.workbench?.device?.recipes?.[LARGE]?.takes.steel ?? 0)) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 });
+      if (went.pieces && !large && !b.jobs.some((j) => j.def === LARGE)) commands.push({ type: 'debug.goods', item: 'stone', amount: 20 }, ...largeGun(world, battle.config, LARGE));
       // Plain ground gives too little shale for a flame turret in this time.
       if (!went.pieces && !Object.values(b.stock).some((x) => (x.shale ?? 0) > 0)) commands.push({ type: 'debug.goods', item: 'shale', amount: 25 });
       // The generator takes all shale before the refinery gets any more: what the flame turret lacks falls from the sky too.
@@ -683,6 +691,7 @@ function growth(seed: number): boolean {
     if (events.some((e) => e.type === 'device.made' && e.item === 'component')) went.parts = true;
     if (events.some((e) => e.type === 'device.made' && e.item === 'chemfuel')) went.refined = true;
     went.pieces ||= [5, 6, 7].every((x) => world.state.map.mount[String(at(x, 0))]);
+    went.large ||= Object.values(world.state.map.mount).some((m) => m.def === LARGE);
     if (b.fuel.fire > hourTicks(battle.config)) went.mixed = true;
     const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
@@ -695,7 +704,7 @@ function growth(seed: number): boolean {
       continue;
     }
     Object.assign(seen, went);
-    console.log(`ok   growth, seed ${seed}: turret, mortar and flame turret mounted, drives on refined fuel after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
+    console.log(`ok   growth, seed ${seed}: turret, mortar, flame turret and autocannon mounted, drives on refined fuel after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
     return true;
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
@@ -1295,7 +1304,7 @@ function waiting(seed: number): boolean {
 /**
  * A gun that takes a block of walls, from the first plan to the last bolt (docs/DECISIONS.md, 2026-12-26, addendum 49): planned
  * on planned walls, shifted by less than its own size, its wall raised under it, in a raid sent by hand and thrown down with one of
- * its walls, mended and taken away. Saved and loaded every second. The price of the gun is not decided, so this run makes one up.
+ * its walls, mended and taken away. Saved and loaded every second. It costs a little steel here, so that the run is short: the way from the bench is the `growth` run's.
  */
 function blocks(seed: number): boolean {
   const base = QUICK[1] as GameConfig;
@@ -1303,7 +1312,6 @@ function blocks(seed: number): boolean {
   const large = (id: string): boolean => base.buildings[id]?.layer === 'mount' && (base.buildings[id]?.w ?? 1) * (base.buildings[id]?.h ?? 1) > 1;
   const gun = Object.keys(base.buildings).find(large) as string;
   const { w = 1, h = 1 } = base.buildings[gun] ?? {};
-  const { undecided: _none, ...known } = structures[gun] as (typeof structures)[string];
   const battle = createGameSim({
     ...base,
     battle: {
@@ -1311,7 +1319,7 @@ function blocks(seed: number): boolean {
       raids: { ...base.battle.raids, on: false },
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...time, hourSeconds: 8 },
-      structures: { ...structures, [gun]: { ...known, hp: 1, cost: { steel: 5 } } },
+      structures: { ...structures, [gun]: { ...(structures[gun] as (typeof structures)[string]), cost: { steel: 5 } } },
       start: { ...start, gaps: [], hour: 8, turrets: ([[0, 8], [8, 8], [8, 0]] as const).map(([x, y]) => ({ def: 'turret', x, y })), objects: ([['heart', 3, 3], ['gearRack', 1, 7], ['materialRack', 7, 5], ['materialRack', 7, 6]] as const).map(([def, x, y]) => ({ def, x, y, turned: false })), crops: [], goods: { preservedMeal: 20, stone: 40, steel: 30 }, targets: {}, fuel: 100, research: Object.keys(base.battle.research) },
     },
   });

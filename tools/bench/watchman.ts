@@ -43,7 +43,7 @@ function thingsOf({ battle }: GameConfig): Thing[] {
   const found = (needs: string | undefined) => (b: BattleState): boolean => !needs || b.research.done.includes(needs);
   const planned = (id: string) => (b: BattleState): boolean => b.jobs.some((j) => j.def === id);
   return [
-    ...Object.entries(battle.structures).filter(([, x]) => !x.undecided).map(([id, x]): Thing => ({ id, cost: materials(battle, x.cost), open: found(x.needs), has: planned(id) })),
+    ...Object.entries(battle.structures).map(([id, x]): Thing => ({ id, cost: materials(battle, x.cost), open: found(x.needs), has: planned(id) })),
     ...Object.entries(battle.objects).filter(([, x]) => x.buildable).map(([id, x]): Thing => ({ id, cost: materials(battle, x.cost), open: found(x.needs), has: (b) => planned(id)(b) || b.objects.some((o) => o.def === id) })),
     ...Object.entries(battle.day.crops).map(([id, x]): Thing => ({ id, cost: x.cost, open: found(x.needs), has: (b) => planned(id)(b) || Object.values(b.crops).some((c) => c.def === id) })),
     { id: 'module', cost: battle.day.module.cost, open: (b) => battle.growth !== undefined && 1 + b.joined.length < moduleCap({ b, cfg: battle }), has: (b) => b.joined.length > battle.start.modules.length || b.jobs.some((j) => j.layer === 'deck') },
