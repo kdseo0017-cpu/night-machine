@@ -244,7 +244,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .order + .order { border-top: 1px solid var(--line); }
 .order > div { display: flex; align-items: center; gap: 3px; }
 .order > div > span:not(.ways) { flex: 1; min-width: 0; }
-.order > div > span:not(.ways), .more button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.order > div > span:not(.ways) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .order em { font-style: normal; font-size: 12.5px; color: var(--soft); font-variant-numeric: tabular-nums; margin-right: 3px; white-space: nowrap; }
 .order > div > b { flex: none; width: 36px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
 #info .order button { flex: none; width: 28px; height: 28px; padding: 0; line-height: 1; font-size: 13px; }
@@ -256,11 +256,15 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info .ways button.on { position: relative; cursor: default; }
 #info .ways button:not(.on) { color: var(--soft); }
 .order.paused > div:first-child > span, .order.paused em, .order.paused > div:last-of-type { opacity: 0.45; }
-.mores { display: grid; gap: 3px; }
-.more { display: grid; grid-template-columns: 1fr auto minmax(62px, auto); gap: 8px; align-items: center; }
-.more button { display: flex; align-items: center; padding: 1px 7px; min-height: 28px; }
-.more i { font-style: normal; color: var(--green); margin-right: 5px; }
+.mores { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+/* What the notice that was clicked is about. */
+.sought { outline: 1px solid var(--orange); outline-offset: 3px; border-radius: 3px; }
+.more { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(50px, auto); gap: 8px; align-items: center; }
+.more button { display: flex; align-items: center; padding: 1px 5px; min-height: 28px; }
+.more i { font-style: normal; color: var(--green); margin-right: 4px; }
 .more em { font-style: normal; color: var(--soft); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.more button span { text-align: left; line-height: 1.1; white-space: normal; }
+.more .price { white-space: nowrap; }
 .more .price .sign20 { width: 15px; height: 15px; margin-right: 2px; vertical-align: -3px; }
 
 #menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 300px; max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px; display: grid; gap: 8px; z-index: 8; background: rgba(15, 19, 24, 0.97); }

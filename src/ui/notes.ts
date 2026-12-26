@@ -22,7 +22,7 @@ import type { Session } from './session';
 import { joinedText } from './skills';
 import { spanText } from './timeWords';
 import { turretHome } from './parts';
-import { emptyChip } from './ammo';
+import { emptyChips } from './ammo';
 
 type Colour = 'red' | 'yellow' | 'green';
 
@@ -34,6 +34,8 @@ export interface Chip {
   otter?: number;
   tile?: number;
   product?: string;
+  /** The product that a machine's card is opened at. */
+  item?: string;
   /** What it explains under the mouse. */
   ask?: string;
   /** A place that is no tile of the base, in tiles. */
@@ -242,8 +244,7 @@ export class Notes {
       // The lever is at the generator. One that has stopped leaves nothing over; its own line tells that.
       add('raid', 'red', b.leverDown || !b.fuel.running ? text : `${text}\n${t('chip.unarmed')}`, { tile: heart, urgent: !b.leverDown, ...(b.leverDown ? { ask: 'raid' } : {}) });
     }
-    const empty = emptyChip(board);
-    if (empty) add('ammo', b.raid ? 'red' : 'yellow', empty.text, { tile: empty.tile });
+    for (const { id, text, ...at } of emptyChips(board)) add(id, b.raid ? 'red' : 'yellow', text, at);
     for (const o of b.otters) if (o.down) add(`down.${o.id}`, 'red', t(o.bleeding > 0 ? 'chip.downBleeds' : 'chip.down', { name: t(o.name) }), { otter: o.id });
     for (const o of b.otters) if (!o.down && o.bleeding > 0) add(`bleeds.${o.id}`, 'red', t('chip.bleeds', { name: t(o.name) }), { otter: o.id });
 

@@ -1,7 +1,7 @@
 /** What the screen says of ammunition: the store on the card, which turret is silent for want of it, and the one notice. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
-import { emptyChip, empties, storeOf } from './ammo';
+import { empties, needsText, storeOf } from './ammo';
 import { Controls } from './controls';
 import { setLang, t } from './i18n';
 import { Notes } from './notes';
@@ -32,7 +32,7 @@ const setup = () => {
     for (const goods of [...Object.values(b.stock), ...b.objects.map((o) => o.holds)]) delete goods[ROUND];
     if (n > 0) b.stock[String(b.objects[0]!.tile)] = { [ROUND]: n };
   };
-  const chips = () => new Notes().chips(session, look()).filter((c) => c.id === 'ammo');
+  const chips = () => new Notes().chips(session, look()).filter((c) => c.id.startsWith('ammo'));
   return { session, board, b, map, guns, look, fill, lay, chips };
 };
 
@@ -87,6 +87,12 @@ describe('the store of a turret', () => {
 describe('the notice', () => {
   beforeEach(() => setLang('en'));
 
+  /** A bench that stands, at a tile of its own. */
+  const build = (b: ReturnType<typeof setup>['b']): number => {
+    b.objects.push({ ...structuredClone(b.objects[0]!), id: 99999, def: 'workbench', tile: 4321, holds: {} });
+    return 4321;
+  };
+
   it('is one for all turrets, and only when there is nothing to load', () => {
     const { guns, look, fill, lay, chips, b } = setup();
     expect(chips()).toEqual([]);
@@ -94,16 +100,53 @@ describe('the notice', () => {
     lay(80);
     expect([chips(), empties(look()).length]).toEqual([[], guns.length]);
     lay(0);
-    expect(emptyChip(look())!.text).toContain(String(guns.length));
-    expect(chips()).toMatchObject([{ colour: 'yellow', tile: Math.min(...guns) }]);
-    // A click on it leads to where they are made, once there is such a place.
-    const bench = structuredClone(b.objects[0]!);
-    b.objects.push({ ...bench, id: 99999, def: 'workbench', tile: 4321, holds: {} });
-    expect(chips()).toMatchObject([{ tile: 4321 }]);
-    b.objects.pop();
-    // With the lever down it stands as well.
+    const item = t(`item.${ROUND}`);
+    const who = t('ammo.several', { name: t('thing.turret'), n: guns.length });
+    // Without a bench nothing can be ordered.
+    expect(chips()).toMatchObject([{ colour: 'yellow', tile: Math.min(...guns), text: t('chip.ammoBuild', { who, items: item, place: t('thing.workbench') }) }]);
+    // With one it leads there, to the very product.
+    const bench = build(b);
+    expect(chips()).toMatchObject([{ tile: bench, item: ROUND, text: t('chip.ammoOrder', { who, items: item, place: t('thing.workbench') }) }]);
+    // On order it only says how things are; laid aside it is as good as not ordered.
+    b.targets[ROUND]!.amount = 100;
+    expect(chips()).toMatchObject([{ id: 'ammo', tile: bench, text: t('chip.ammo', { who, items: item }) }]);
+    b.targets[ROUND]!.paused = true;
+    expect(chips()).toMatchObject([{ text: t('chip.ammoOrder', { who, items: item, place: t('thing.workbench') }) }]);
+  });
+
+  it('is a notice of its own for each kind that nobody has ordered, and a single one in a raid', () => {
+    const { guns, map, fill, lay, chips, b, session } = setup();
+    map.mount[String(guns[0])]!.def = 'mortar';
+    const shell = B.weapons.mortar!.ammo!.item;
+    b.magazines[String(guns[0])] = { holds: {}, begun: 0 };
+    fill(guns[1]!, 0);
+    lay(0);
+    // As long as there is no bench, that is all there is to say.
+    expect(chips().map((c) => c.id)).toEqual(['ammo.workbench']);
+    build(b);
+    expect(chips().map((c) => c.id).sort()).toEqual([`ammo.${shell}`, `ammo.${ROUND}`].sort());
+    b.targets[ROUND]!.amount = 100;
+    expect(chips().map((c) => c.id).sort()).toEqual(['ammo', `ammo.${shell}`]);
+    session.send({ type: 'debug.raid', count: 5 });
+    session.frame(1 / 30);
+    expect(b.raid).not.toBeNull();
+    expect(chips()).toMatchObject([{ id: 'ammo', colour: 'red' }]);
     b.leverDown = true;
     expect(chips()).toHaveLength(1);
+  });
+
+  it('comes before the turret does: its card says what has to be made for it, and where', () => {
+    const { b, look } = setup();
+    const line = (def: string, place: string): string => t('ammo.needs', { item: t(`item.${B.weapons[def]!.ammo!.item}`), place: t(`thing.${place}`) });
+    expect(needsText(look(), 'mortar')).toBe(line('mortar', 'workbench'));
+    expect(needsText(look(), 'flame')).toBe(line('flame', 'refinery'));
+    expect(needsText(look(), 'wall')).toBe('');
+    // Ordered at a bench that stands: it comes.
+    build(b);
+    b.targets[B.weapons.mortar!.ammo!.item]!.amount = 5;
+    expect(needsText(look(), 'mortar')).toBe('');
+    b.stock[String(b.objects[0]!.tile)] = { [B.weapons.flame!.ammo!.item]: 1 };
+    expect(needsText(look(), 'flame')).toBe('');
   });
 });
 
