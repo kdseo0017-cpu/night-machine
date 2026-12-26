@@ -25,7 +25,7 @@
  *                        1, 4 or 12 of them; --before = the look from before
  *        --forms=rockets/box4  the range of the weapons on trial (node tools/build.mjs forms): weapon/form and 1 or 4 of them;
  *                        the first one fires after a second
- *        --rail=ship1    the range of the railgun (node tools/range/rail/build.mjs): body and 1 or 2 guns; one browser only
+ *        --rail=1        the range of the railgun (node tools/range/rail/build.mjs): 1 or 2 guns; one browser only
  *        --jobs=3        browsers side by side: the time is cut into parts that overlap by a second
  */
 import { readFileSync } from 'node:fs';
@@ -47,7 +47,7 @@ const LOOK = flag('look', 'pale');
 const QUALITY = flag('quality', 'high');
 const RANGE = /^([a-z]+?)(\d+)$/.exec(flag('range', ''));
 const FORMS = /^(\w+)\/(\w+?)(\d)$/.exec(flag('forms', ''));
-const RAIL = /^(\w+?)(\d)$/.exec(flag('rail', ''));
+const RAIL = /^()([12])$/.exec(flag('rail', ''));
 const PAGE = resolve(root, flag('page', RAIL ? 'dist/rail.html' : FORMS ? 'dist/forms.html' : RANGE ? 'dist/firing-range.html' : 'dist/night-machine.html'));
 const FPS = 30, FPS_B = 60;
 const W = 480, H = 270, CELL = 10, CW = W / CELL, CH = H / CELL; // 48 x 27 cells
@@ -267,7 +267,7 @@ async function open(browser, slot) {
     range.look(23, 16.4, 4.4);
     range.wind(0.5);
     globalThis.nightMachine = { film: range.film, painter: range.painter };
-  }, { form: RAIL[1], count: +RAIL[2], sky: HOUR === 12 ? 'day' : 'night', quality: QUALITY, calm: CALM });
+  }, { count: +RAIL[2], sky: HOUR === 12 ? 'day' : 'night', quality: QUALITY, calm: CALM });
   return page;
 }
 

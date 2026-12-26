@@ -9,12 +9,12 @@ import { LookPainter } from '../../../src/ui/look/painter';
 import { hash2 } from '../../../src/ui/look/noise';
 import { Show } from '../../../src/ui/show';
 import { Arena, type Plan } from '../arena';
-import type { FormId } from './guns';
 import { RailTrial, type Field, type Place } from './shot';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 interface Settings {
-  form: FormId;
+  /** It fires at what comes; or it only stands there, pointing out, along the wall, or back over its own deck. */
+  pose: 'fire' | 'out' | 'side' | 'back';
   count: 1 | 2;
   sky: 'day' | 'night';
   quality: Quality;
@@ -22,13 +22,7 @@ interface Settings {
   crowd: number;
   target: boolean;
 }
-const FORMS: { id: FormId; name: string; idea: string }[] = [
-  { id: 'ship', name: '가', idea: '전함 포탑: 각진 회색 포탑이 가운데에서 갈라지고, 그 사이로 길고 두꺼운 레일 두 짝이 벌어져 나옵니다. 차오르는 빛은 레일 사이 안쪽에만 있습니다.' },
-  { id: 'jaws', name: '나', idea: '두 개의 턱: 검은 틀 위에 길이가 다른 모래색 장갑 두 짝. 벌어진 틈에 쇳덩이 탄이 그대로 보이고, 쏘면 포 전체가 뒤로 밀려납니다.' },
-  { id: 'blade', name: '다', idea: '칼날: 등에 홈이 파인 길고 납작한 쇠판 하나. 뒤에는 둥근 기계와, 벽을 넘어 기지로 내려가는 다리만큼 굵은 전선.' },
-  { id: 'disc', name: '라', idea: '쇠 원판: 짧은 포신 뒤에 누운 무거운 쇠 원판이 점점 빨리 돕니다. 구리 집게가 테두리를 무는 순간 그 힘이 한 번에 나갑니다.' },
-];
-const set: Settings = { form: 'ship', count: 1, sky: 'night', quality: 'high', slow: 1, crowd: 150, target: true };
+const set: Settings = { pose: 'fire', count: 1, sky: 'night', quality: 'high', slow: 1, crowd: 150, target: true };
 
 let calm = false;
 const show = new Show(() => {}, () => {});
@@ -42,17 +36,42 @@ function brush(): LookPainter {
   show.cues = made.cues;
   return made;
 }
-/** On the east side: so the line has the long way of the picture. */
+/**
+ * Its place: right behind the outer wall, which stays one tile thick in front of it. The ring stands on the two tiles next
+ * to that wall, the deck on the third, toward the room.
+ */
+const AIM = { out: 0, side: -Math.PI / 2, back: Math.PI } as const;
 function spots(): Place[] {
-  return set.count === 1 ? [{ x: 8, y: 4, angle: 0 }] : [{ x: 8, y: 3, angle: 0 }, { x: 8, y: 6, angle: 0 }];
+  const aim = set.pose === 'fire' ? {} : { aim: AIM[set.pose] };
+  return set.count === 1 ? [{ x: 7, y: 4, angle: 0, ...aim }] : [{ x: 7, y: 3, angle: 0, ...aim }, { x: 7, y: 6, angle: 0, ...aim }];
 }
 function open(): Arena {
   const at = spots();
-  const taken = (x: number, y: number): boolean => at.some((p) => Math.abs(x + 0.5 - p.x) < 1 && Math.abs(y + 0.5 - p.y) < 1);
+  const block = at.flatMap(({ x, y }) => [-2, -1, 0].flatMap((dx) => [-1, 0].map((dy) => [x + dx, y + dy] as const)));
+  const top = (at[0] as Place).y - 1;
+  const posing = set.pose !== 'fire';
   const plan: Plan = {
-    turrets: [], lamps: [[8, 0], [8, 8]], mortars: [], flames: [], shells: 6, steps: [], waves: 0,
-    crowd: set.crowd, from: ['e'], first: [7, 23], later: [19, 25], wide: 3,
-    without: (o) => [0, 1].some((dx) => [0, 1].some((dy) => taken(o.x + dx, o.y + dy))),
+    // A turret and a flame turret on the wall before it. Where it only poses, a stub of wall beside it carries a turret
+    // and a mortar as well: they stand right under the rails when it is turned.
+    turrets: posing ? [[7, top - 1]] : [],
+    lamps: [[8, 0], [8, 8], [8, top]],
+    mortars: posing ? [[6, top - 1]] : [],
+    flames: [[8, top + 1]],
+    walls: posing ? [...block, [7, top - 1], [6, top - 1]] : block,
+    quiet: true,
+    room: [
+      { def: 'heart', x: 1, y: 3, turned: false },
+      { def: 'gearRack', x: 1, y: 7, turned: false },
+      { def: 'bed', x: 1, y: 1, turned: false },
+      { def: 'bed', x: 2, y: 1, turned: false },
+      { def: 'fuelTank', x: 3, y: 1, turned: false },
+      { def: 'materialRack', x: 5, y: 7, turned: false },
+      { def: 'materialRack', x: 6, y: 7, turned: false },
+      { def: 'materialRack', x: 7, y: 7, turned: false },
+    ],
+    otters: [[4, top], [4, top + 2], [3, 2]],
+    shells: 6, steps: [], waves: 0, crowd: posing ? 0 : set.crowd, from: ['e'], first: [7, 23], later: [19, 25], wide: 3,
+    without: (o) => o.def !== 'heart' && block.some(([x, y]) => x === o.x && y === o.y),
   };
   const made = new Arena(plan, () => (set.sky === 'day' ? 12 : 22));
   made.launching = false;
@@ -92,9 +111,9 @@ function arm(): void {
   aim();
 }
 function aim(): void {
-  trial.empty = !set.target;
+  trial.empty = !set.target || set.pose !== 'fire';
   trial.night = set.sky === 'night';
-  trial.set(set.form, spots(), arena.session.board().b.deck);
+  trial.set(spots(), arena.session.board().b.deck);
 }
 function settle(): void {
   paint.options({ calmFlash: calm, noShake: false, quality: set.quality, joinSteps: false });
@@ -116,14 +135,7 @@ function start(): void {
 }
 function mark(): void {
   for (const e of document.querySelectorAll<HTMLButtonElement>('[data-set]')) e.classList.toggle('on', String(set[e.dataset.set as keyof Settings]) === e.dataset.to);
-  byId('idea').textContent = FORMS.find((f) => f.id === set.form)?.idea ?? '';
   byId('calm').classList.toggle('on', calm);
-}
-for (const f of FORMS) {
-  const e = document.createElement('button');
-  Object.assign(e.dataset, { set: 'form', to: f.id });
-  e.textContent = f.name;
-  byId('forms').append(e);
 }
 function change(to: Partial<Settings>): void {
   const was = { ...set };
@@ -134,7 +146,7 @@ function change(to: Partial<Settings>): void {
     settle();
     arm();
   }
-  if ((['form', 'count', 'crowd', 'quality', 'target'] as const).some((k) => set[k] !== was[k])) start();
+  if ((['pose', 'count', 'crowd', 'quality', 'target'] as const).some((k) => set[k] !== was[k])) start();
   trial.night = set.sky === 'night';
   mark();
 }
@@ -219,7 +231,6 @@ if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
 
 /** For the tools that film the page picture by picture. */
 (globalThis as Record<string, unknown>).range = {
-  forms: FORMS,
   set: (to: Partial<Settings> & { calm?: boolean }) => {
     const { calm: quiet, ...rest } = to;
     change(rest);
@@ -229,6 +240,7 @@ if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
   wind: (seconds: number) => trial.wind(seconds),
   hold: (to: RailTrial['hold']) => (trial.hold = to),
   ready: () => trial.ready(),
+  fired: () => trial.fired,
   film: (real: number, blind = false) => {
     filming = true;
     step(real, blind);

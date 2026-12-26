@@ -4,12 +4,13 @@ Pictures only: nothing here is a rule of the game, and every number is a number 
 
 | File | What it is |
 | --- | --- |
-| `guns.js` | four bodies to choose from: `ship`, `jaws`, `blade`, `disc` |
+| `guns.js` | the body: a turning turret with two rails on a high neck, and a low fixed deck with its charge; 2 x 3 tiles |
 | `shot.ts` | loading, the shot, what it does to crowd, target, ground and base |
 | `wake.ts` | the shader that lights the computed dust, vapour and torn air |
+| `rings.ts` | the rings of vapour that stand across the way of the slug |
 | `hulk.js` | the large target with the thick shell; no monster of the game |
 | `page.ts`, `page.html`, `build.mjs` | the page `dist/rail.html` |
-| `film.mjs`, `sheet.mjs`, `sound.py` | clips and stills at true speed, the sheet of the bodies, the computed sound of a clip |
+| `film.mjs`, `sheet.mjs`, `sound.py` | clips and stills at true speed, the sheet of moments and directions, the computed sound of a clip |
 | `../bake/rail.cpp` | the four small gas simulations behind it |
 
 The baked simulations are not in this branch. They lie on `claude/weapons-rail-files` under `baked/rail/`:
@@ -23,4 +24,4 @@ node tools/range/rail/build.mjs
 To compute them again: build `tools/range/bake/rail.cpp` (the command is in its head), run it for `furrow`, `torn`, `muzzle`
 and `earth`, and pack each with `tools/range/bake/pack.py`.
 
-Flashes: `node tools/flash-check.mjs 60 5 --rail=ship1` (one gun) and `--rail=ship2` (two guns).
+Flashes: `node tools/flash-check.mjs 60 5 --rail=1` (one gun) and `--rail=2` (two guns).

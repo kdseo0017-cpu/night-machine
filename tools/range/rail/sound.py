@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The sound of a filmed clip, computed: loading, the crack, the blow through the wall, the strike far off, what falls down.
 
-usage: sound.py <clip.mp4> <out.mp4> <seconds of the shots, with commas>    (loading begins 1.5 s before each)
+usage: sound.py <clip.mp4> <out.mp4> <seconds of the shots, with commas>    (loading begins 1.1 s before each)
 """
 import subprocess, sys, tempfile, os, wave
 import numpy as np
@@ -26,13 +26,13 @@ def t(s): return np.arange(int(s * R)) / R
 
 for n, s in enumerate(shots):
     # Loading: transformers that take the load, a low hum with its overtones, slowly tighter; dry snaps between the rails.
-    q = t(1.5); u = q / 1.5
+    q = t(1.1); u = q / 1.1
     f = 50 + 46 * u ** 2; ph = 2 * np.pi * np.cumsum(f) / R
     hum = sum(np.sin(ph * h + h) / h ** 0.8 for h in (1, 2, 3, 4, 6, 8)) * (0.15 + 0.85 * u ** 2)
-    hiss = band(noise(1.5), 1800, 5200) * u ** 3 * (0.6 + 0.4 * np.sin(ph * 2))
-    put((hum * 0.05 + hiss * 0.05) * np.minimum(1, q / 0.15) * np.minimum(1, (1.5 - q) / 0.01), s - 1.5, 1, -0.25)
+    hiss = band(noise(1.1), 1800, 5200) * u ** 3 * (0.6 + 0.4 * np.sin(ph * 2))
+    put((hum * 0.05 + hiss * 0.05) * np.minimum(1, q / 0.15) * np.minimum(1, (1.1 - q) / 0.01), s - 1.1, 1, -0.25)
     for _ in range(9):
-        a = s - 1.5 + 1.45 * rng.random() ** 0.6; e = t(0.03)
+        a = s - 0.4 + 0.39 * rng.random(); e = t(0.03)
         put(band(noise(0.03), 2500, 9000) * np.exp(-e / 0.004), a, 0.10 * (0.4 + rng.random()), -0.25)
     # The shot: air torn open (a crack with almost no tone), and at once the blow of the gun into the wall.
     e = t(1.6)
@@ -52,6 +52,8 @@ for n, s in enumerate(shots):
     for _ in range(70 + 50 * n):
         a = 0.35 + rng.gamma(2.2, 0.28); d = 0.012 + 0.03 * rng.random(); e2 = t(0.12); lo = 300 + 1500 * rng.random()
         put(band(noise(0.12), lo, lo * 2.4) * np.exp(-e2 / d), s + a, 0.16 * rng.random() ** 2, 0.2 + 0.6 * rng.random())
+    # The heat hisses out of the slot and the fins, and dies away.
+    v = t(2.2); put(band(noise(2.2), 2600, 11000) * np.minimum(1, v / 0.15) * np.exp(-v / 0.6), s + 0.15, 0.16, -0.3)
     # The rails ring, briefly and out of tune.
     g = t(1.0); put(sum(np.sin(2 * np.pi * f0 * g) * np.exp(-g / d) for f0, d in ((311, 0.2), (497, 0.14), (1187, 0.07))), s + 0.01, 0.05, -0.3)
 # The blow of the falling roof of stone.
