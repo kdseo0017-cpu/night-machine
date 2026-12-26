@@ -6,7 +6,7 @@
 import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef } from '../sim/battle/derive';
 import { deviceStatus, homePower } from '../sim/battle/devices';
-import { buildProblem, coverage } from '../sim/battle/placement';
+import { buildProblem, coverage, objectMoveProblem } from '../sim/battle/placement';
 import { isOpen } from '../sim/battle/research';
 import type { Ctx } from './art';
 import type { Tool } from './controls';
@@ -90,19 +90,22 @@ export function shutTiles(board: Board, tool: Tool): number[] {
   if (!def || !object) return [];
   // With both, for a machine is worked at from its front: where that is free hangs on the way it looks.
   const [turned, flipped] = tool.kind === 'build' || tool.kind === 'carry' ? [tool.turned, tool.flipped === true] : [false, false];
+  // A thing that is carried does not stand in its own way.
+  const problem = (tile: number): string | null =>
+    tool.kind === 'carry' && inHand ? objectMoveProblem(board, tool.from, tile, turned, flipped) : buildProblem(board, def, tile, turned, flipped);
   const open = new Set<number>();
   const aboard: number[] = [];
   for (let tile = 0; tile < d.deck.length; tile++) {
     if (d.deck[tile] !== 1) continue;
     aboard.push(tile);
-    if (buildProblem(board, def, tile, turned, flipped) === null) for (const x of footprint(object, tile, turned, d.width)) open.add(x);
+    if (problem(tile) === null) for (const x of footprint(object, tile, turned, d.width)) open.add(x);
   }
   return aboard.filter((tile) => !open.has(tile));
 }
 
 /** What the closed tiles hang on: while it stays the same they are not worked out again. */
 export function shutKey({ b, d }: Board, tool: Tool): string {
-  const inHand = tool.kind === 'build' || tool.kind === 'carry' ? `${tool.def} ${tool.turned} ${tool.flipped === true}` : 'def' in tool ? tool.def : '';
+  const inHand = tool.kind === 'build' || tool.kind === 'carry' ? `${tool.def} ${tool.turned} ${tool.flipped === true} ${tool.kind === 'carry' ? tool.from : ''}` : 'def' in tool ? tool.def : '';
   return `${inHand} ${d.mapRev} ${d.objectsRev} ${b.jobs.map((j) => j.id).join()} ${b.travel.x} ${b.travel.y}`;
 }
 

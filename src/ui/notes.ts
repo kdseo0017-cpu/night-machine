@@ -24,6 +24,8 @@ import { joinedText } from './skills';
 import { spanText } from './timeWords';
 import { turretHome } from './parts';
 import { emptyChips } from './ammo';
+import { countWaits } from './waits';
+import { firstChip } from './bench';
 
 type Colour = 'red' | 'yellow' | 'green';
 
@@ -264,6 +266,7 @@ export class Notes {
   private states(session: Session, board: Board): Chip[] {
     const { b, cfg, config } = board;
     const { sky, hourTicks: hour } = session;
+    countWaits(session, board);
     const heart = heartTile(board);
     const out: Chip[] = [];
     const add = (id: string, colour: Colour, text: string, where: Omit<Chip, 'id' | 'colour' | 'text' | 'closable'> = {}): void => void out.push({ id, colour, text, closable: false, ...where });
@@ -277,6 +280,9 @@ export class Notes {
       add('raid', 'red', b.leverDown || !b.fuel.running ? text : `${text}\n${t('chip.unarmed')}`, { tile: heart, urgent: !b.leverDown, ...(b.leverDown ? { ask: 'raid' } : {}) });
     }
     for (const { id, text, ...at } of emptyChips(board, this.nobodyMakes(session, board))) add(id, b.raid ? 'red' : 'yellow', text, at);
+    const first = firstChip(board, session.world.clock);
+    // Where the ammunition waits for the same machine, its own notice says so already.
+    if (first && !out.some((x) => x.id === `ammo.${first.def}`)) add('first', 'yellow', first.text, { tile: first.tile });
     for (const o of b.otters) if (o.down) add(`down.${o.id}`, 'red', t(o.bleeding > 0 ? 'chip.downBleeds' : 'chip.down', { name: t(o.name) }), { otter: o.id });
     for (const o of b.otters) if (!o.down && o.bleeding > 0) add(`bleeds.${o.id}`, 'red', t('chip.bleeds', { name: t(o.name) }), { otter: o.id });
 

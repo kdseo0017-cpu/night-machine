@@ -7,6 +7,7 @@ import { undoable } from '../sim/battle/commands';
 import { cropDraw } from '../sim/battle/crops';
 import { engineRate, fuelNobody, fuelRate, hasFuel, homeLine, homePower, paceHere, readFuel, standingRate } from '../sim/battle/devices';
 import { needsText } from './ammo';
+import { firstText } from './bench';
 import { capReason, moduleCap, outputOf, tierOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
@@ -137,6 +138,8 @@ export interface HudActions {
 }
 
 export class Hud {
+  /** How wide the bar of the turrets' power is drawn; 0 while it is hidden. */
+  private loadWidth = 0;
   private readonly work = byId('work');
   private readonly crew = byId('crew');
   private readonly tip = byId('tip');
@@ -262,6 +265,8 @@ export class Hud {
     this.tableHandling();
     // The corner, the portraits and the news change their size with a raid, the crew and the window.
     const watch = new ResizeObserver(() => this.edges());
+    // Asked for in the middle of an update it would have the whole page laid out twice.
+    new ResizeObserver(() => (this.loadWidth = byId('load').clientWidth)).observe(byId('load'));
     for (const id of ['crew', 'banner', 'tabs', 'corner', 'stock', 'raidResult', 'letters', 'chips']) watch.observe(byId(id));
     // The sign of a material in the price of a card tells about the material, and the card stays where it is.
     let onSign = false;
@@ -656,7 +661,7 @@ export class Hud {
     const fought = raided && isFought(board);
     show(byId('load'), fought);
     if (fought) {
-      fill(byId('load'), loneBar(fightShares(board), byId('load').clientWidth || 200));
+      fill(byId('load'), loneBar(fightShares(board), this.loadWidth || byId('load').clientWidth || 200));
     }
     // The otter or the thing that was clicked.
     const info = byId('info');
@@ -814,7 +819,7 @@ export class Hud {
     fill(
       guide,
       `<button class="close" data-close="guide">✕</button><b>${escape(t('guide.title'))}</b><ol>${lines
-        .map(({ text, done }, i) => `<li class="${done ? 'done' : i === next ? 'next' : ''}">${escape(t(text, values))}</li>`)
+        .map(({ text, done, left = [text] }, i) => `<li class="${done ? 'done' : i === next ? 'next' : ''}">${escape(left.map((x) => t(x, values)).join(' '))}</li>`)
         .join('')}</ol>`,
     );
     flag(guide, 'whole', this.guideWhole);
@@ -902,7 +907,7 @@ export class Hud {
         const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds, ...sizeOf(board, id) } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 }) + (device?.makes.some((item) => useless(board, item)) ? ` ${t('device.cannotBurn', { n: board.b.tier })}` : '');
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
-        return [text, lacksText(board, this.cost(board, id)), needsText(board, id)].filter((x) => x !== '').join(' ');
+        return [text, firstText(board, this.cost(board, id)), lacksText(board, this.cost(board, id)), needsText(board, id)].filter((x) => x !== '').join(' ');
       }
     }
   }

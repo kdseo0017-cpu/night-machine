@@ -21,6 +21,7 @@ import { raisePlan } from './raising';
 import { restText } from './research';
 import { escape, toTable } from './bits';
 import type { Session } from './session';
+import { LONG_WAIT, waitsLong } from './waits';
 
 /** Does this plan make a better wall of a wall, or a better door of a door? */
 export const betters = (board: Board, j: Job): boolean => isRaise(board.map, j) && sameKind(board.cfg, board.map.base[String(j.tile)]?.def ?? '', j.def);
@@ -105,7 +106,7 @@ function noRoomText(board: Board, item: string): string {
 }
 
 /** How a device is doing. `button` = with the way to the table of work, when that is where it is mended. */
-export function deviceLine(board: Board, o: DeckObject, button = false): string {
+export function deviceLine(session: Session, board: Board, o: DeckObject, button = false): string {
   const status = deviceStatus(board, o);
   const { cfg } = board;
   const { device } = objectDef(cfg, o);
@@ -116,8 +117,9 @@ export function deviceLine(board: Board, o: DeckObject, button = false): string 
   const short = status === 'noInput' && device?.picks && !device.dishes ? inputsNow(board, o, makes).map((x) => ({ ...x, have: stockFor(board, o, x.item) })).filter((x) => x.have < x.per) : [];
   const few = short.length > 1 || short.some((x) => x.have > 0);
   const list = short.map((x) => `${t(`item.${x.item}`)} ${x.have}/${x.per}`).join(', ');
-  const kind = status === 'working' ? 'fine' : ['enough', 'plansFirst', 'noProject'].includes(status) ? 'dim' : 'bad';
-  const text = status === 'noRoom' ? noRoomText(board, makes) : status === 'noProject' ? restText(board, o) : status === 'working' && device?.picks && !device.dishes ? t('device.making', { item: t(`item.${makes}`) }) : t(status === 'enough' && (values.n === 0 || (device?.picks && !device.dishes)) ? 'device.nothing' : few ? 'device.fewInput' : `device.${status}`, { ...values, list });
+  const long = status === 'noOtter' && waitsLong(session, o);
+  const kind = status === 'working' ? 'fine' : long ? 'warn' : ['enough', 'plansFirst', 'noProject', 'noOtter'].includes(status) ? 'dim' : 'bad';
+  const text = status === 'noRoom' ? noRoomText(board, makes) : status === 'noProject' ? restText(board, o) : status === 'working' && device?.picks && !device.dishes ? t('device.making', { item: t(`item.${makes}`) }) : t(status === 'enough' && (values.n === 0 || (device?.picks && !device.dishes)) ? 'device.nothing' : few ? 'device.fewInput' : long ? 'device.noOtterLong' : `device.${status}`, { ...values, list, h: LONG_WAIT });
   const table = button && (status === 'nobody' || (status === 'noRoom' && !cfg.items[makes]?.fuel && !rackLack(board, makes) && nobodyMay(board, 'hauling')));
   // One line of state, but that nobody may do the work is told as well: goods alone would not get it going.
   const also = device && device.column !== '' && !['nobody', 'working', 'leverDown', 'off'].includes(status) && nobodyMay(board, device.column);

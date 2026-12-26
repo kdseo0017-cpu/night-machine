@@ -21,7 +21,7 @@ import { digsFrom, joinsOf, steady } from './outside';
 import { boxesOn, pick, type OtterBox } from './pick';
 import { APART, gunKit, handdrill, HEARTS, type HeartLook } from './kit/things';
 import { restState, type KitModule, type KitOptions, type KitState, type KitThing, type Motion } from './kit/types';
-import { combatRack, modelDims, otter as otterModel, RigSet, type Model, type Rig, type Words } from './models';
+import { combatRack, modelDims, monster, otter as otterModel, RigSet, type Model, type Rig, type Words } from './models';
 import { boxBefore } from './world';
 
 const cfg = START_CONFIGS.lastDay.battle;
@@ -65,6 +65,64 @@ describe('the kit', () => {
     kit.posed?.(rig, state);
     return boxOf(rig);
   };
+
+  it('puts every part where its own turn and the parts it hangs on bring it', () => {
+    const rig = (monster.build({ cap: 1 }) as RigSet).rigs[0]!.put({ x: 0, y: 0, z: 0 });
+    const own = rig.bones.map((_, i) => ({ turn: i % 3 === 0 ? [0, 0, 0] : [0.3 * i, -0.7 + 0.2 * i, 0.11 * i], move: [0.02 * i, -0.01 * i, 0.03], size: 1 + 0.1 * (i % 4) }));
+    own.forEach(({ turn: [x, y, z], move: [mx, my, mz], size }, i) => void rig.turn(rig.bones[i]!.name, x!, y, z).move(rig.bones[i]!.name, mx!, my, mz).size(rig.bones[i]!.name, size));
+    rig.done();
+    const placed: THREE.Matrix4[] = [];
+    rig.bones.forEach(({ x, y, z, parent }, i) => {
+      const { turn: [rx, ry, rz], move: [mx, my, mz], size } = own[i]!;
+      const about = new THREE.Matrix4().makeTranslation(x + mx!, y + my!, z + mz!).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')));
+      const at = about.scale(new THREE.Vector3(size, size, size)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
+      placed[i] = parent < 0 ? at : placed[parent]!.clone().multiply(at);
+      // Columns there, rows here.
+      const rows = placed[i]!.clone().transpose().elements.slice(0, 12);
+      rows.forEach((n, k) => expect(rig.mat[i * 12 + k]).toBeCloseTo(n, 4));
+      expect(rig.data[i * 12 + 3]).toBe(rig.mat[i * 12 + 3]);
+    });
+  });
+
+  it('looks the parts of a monster up by name only once, however many there are of it', () => {
+    const set = monster.build({ cap: 4 }) as RigSet;
+    const words = (seed: number): Words => ({ x: 0, y: 0, z: 0, yaw: 0, face: 0, aim: 0, scale: 1, kind: 0, act: 'walk', seed });
+    monster.pose(set, words(1), 0.4);
+    const asked = vi.spyOn(set.rigs[0]!.index, 'get');
+    for (let i = 0; i < 20; i++) monster.pose(set, words(i), 0.4 + i);
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('works out a rock, a vein and a great lode only once while they lie there, and anew when some of it is dug or its neighbour goes', () => {
+    for (const thing of [KIT.tallRock!, KIT.oreVein!, KIT.field!, KIT.richVein!] as KitThing[]) {
+      const object = thing.model.build({ cap: 2 });
+      const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
+      const done = rigs.map((r) => vi.spyOn(r, 'done'));
+      const joins = { left: true, right: false, front: false, back: false };
+      const draw = (x: number, amount: number, left = true, seed = 0.37): number[] => {
+        const words: Words = { x, y: 0, z: 0, yaw: 0, face: 0, aim: 0, scale: 1 };
+        thing.say({ ...restState(), seed, amount, joins: { ...joins, left } }, words, { w: 1, h: 1, stage: 0, variant: 0 });
+        object.begin();
+        thing.model.pose(object, words, 0);
+        object.end();
+        const rig = rigs.find((r) => r.count > 0)!;
+        expect(rig.instanceMatrix.array[12]).toBeCloseTo(x, 5);
+        return [...rig.data.subarray(0, rig.width * 4)];
+      };
+      const times = (): number => done.reduce((n, d) => n + d.mock.calls.length, 0);
+      const first = draw(0, 1);
+      const dug = draw(0.1, 0.4);
+      const alone = draw(0.2, 1, false);
+      expect(times()).toBe(3);
+      expect(dug).not.toEqual(first);
+      expect(alone).not.toEqual(first);
+      for (let i = 0; i < 5; i++) expect(draw(0.2 + i / 10, 1, false)).toEqual(alone);
+      expect(times()).toBe(3);
+      expect(draw(1, 1)).toEqual(first);
+      // Another one is another one, though everything else about it is the same.
+      expect(draw(1, 1, true, 0.62)).not.toEqual(first);
+    }
+  });
 
   it.each(all)('%s keeps to its tiles and to the height the mouse goes by', (id, kit) => {
     const complain = vi.spyOn(console, 'error');

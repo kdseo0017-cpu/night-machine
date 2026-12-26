@@ -1,6 +1,6 @@
 /** Raw fuel dug by hand out of the bare ground, anywhere outside (docs/DECISIONS.md, 2026-12-26, addenda 46 and 47). */
 import { describe, expect, it } from 'vitest';
-import { battleConfig, type BattleConfig, type StartDef } from '../../config';
+import { battleConfig, COLUMNS, type BattleConfig, type Mark, type StartDef } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core/serialize';
 import type { TileIndex } from '../map/types';
 import { at, readBattle, type Board } from './battle';
@@ -9,7 +9,8 @@ import { errandProblem } from './errands';
 import { readFuel } from './devices';
 import { digAt, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
 import { fieldKey, fieldOfSquare, inField, leftInField } from './terrain';
-import { BARE, bench, setAll, stageRaid, type Bench, HOUSE } from './testHelpers';
+import { readAmmo } from './rounds';
+import { BARE, bench, give, objectOf, setAll, setAmmo, stageRaid, type Bench, HOUSE } from './testHelpers';
 import type { Otter } from './types';
 
 const B = battleConfig.battle;
@@ -26,8 +27,8 @@ const start = (over: Partial<StartDef> = {}): StartDef => ({ ...HOUSE, hour: B.t
 const plain = (over: Partial<StartDef> = {}): Bench => bench(1, { ...BARE, ...STILL, skills: B.skills, start: start(over) });
 
 /** The same with a field under what lies north of the machine: its middle is `off` tiles from the hull. */
-function onField(off = 6): Bench {
-  const t = plain();
+function onField(off = 6, over: Partial<StartDef> = {}): Bench {
+  const t = plain(over);
   const f = fieldOfSquare(t.config.battle, t.world.meta.seed, 2, 2)!;
   t.b.travel.x = Math.floor(f.midX / 2) - t.b.deck.x - 4;
   t.b.travel.y = Math.floor(f.midY / 2) - t.b.deck.y + off;
@@ -185,6 +186,121 @@ describe('the ground', () => {
     t.until(() => o.dig?.tile === rock, (B.otter.stintHours + 1.5) * HOUR);
     t.until(() => leftIn(board(t), rock) === 0, 4 * HOUR);
     t.until(() => o.dig?.tile === t.at(6, 10), 2 * HOUR);
+  });
+});
+
+describe('among the other work of the table', () => {
+  /** Three rested otters with the same mark in every column, a workbench and a desk, steel for two turrets, and three marked tiles. */
+  const works = (t: Bench, mining: Mark = 'normal'): TileIndex[] => {
+    setAll(t, { hunger: 100, rest: 100, mood: 50 });
+    for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = c === 'mining' ? mining : 'normal';
+    return [t.at(3, -2), t.at(4, -2), t.at(5, -2)];
+  };
+  const shop = (): Partial<StartDef> => ({
+    research: [],
+    targets: {},
+    doors: [{ def: 'door', x: 4, y: 0 }],
+    objects: [
+      ...HOUSE.objects.filter((o) => ['heart', 'gearRack', 'bed', 'fuelTank'].includes(o.def)),
+      { def: 'materialRack', x: 1, y: 4, turned: false },
+      { def: 'workbench', x: 6, y: 1, turned: false },
+      { def: 'researchBench', x: 5, y: 6, turned: false },
+    ],
+    goods: { steel: 80 },
+  });
+  const order = (t: Bench, tiles: TileIndex[]): void => void t.step({ type: 'dig.mark', tiles, on: true }, { type: 'target.set', item: 'turret', way: 'count', amount: 2 }, { type: 'research.choose', project: 'refinery' });
+
+  it('bare ground comes last: turrets and research go on, and only one that finds nothing else goes out', () => {
+    const t = plain(shop());
+    order(t, works(t));
+    const [smithy, desk] = [objectOf(t, 'workbench').id, objectOf(t, 'researchBench').id];
+    const at = (id: number): boolean => t.b.otters.some((o) => o.device === id || (o.haul?.to.at === 'object' && o.haul.to.id === id));
+    const made = (): number => t.b.made.turret ?? 0;
+    let went = 0;
+    let had = new Set<number>();
+    for (let i = 0; i < 8 * HOUR && made() < 2; i++) {
+      t.step();
+      const out = new Set(t.b.otters.filter((o) => o.dig).map((o) => o.id));
+      for (const id of out) {
+        if (had.has(id)) continue;
+        went++;
+        expect([at(smithy), at(desk)]).toEqual([true, true]);
+      }
+      had = out;
+    }
+    expect(made()).toBe(2);
+    expect(t.b.research.progress.refinery ?? 0).toBeGreaterThan(0);
+    expect(went).toBeGreaterThan(0);
+  });
+
+  it('work that comes up calls one of them in after the piece it is at, with all that it has dug', () => {
+    const t = plain(shop());
+    t.step({ type: 'dig.mark', tiles: works(t), on: true });
+    t.until(() => t.b.otters.every((o) => o.dig && o.carry), 3 * HOUR);
+    const smithy = objectOf(t, 'workbench').id;
+    t.step({ type: 'target.set', item: 'turret', way: 'count', amount: 1 });
+    // The slowest needs an hour for a piece.
+    const came = new Set<number>();
+    const aboard = (): number => t.b.dug[FUEL]! - t.b.otters.reduce((n, o) => n + (o.carry?.item === FUEL ? o.carry.amount : 0), 0);
+    t.until(() => {
+      for (const o of t.b.otters) if (!o.dig) came.add(o.id);
+      return t.b.otters.some((o) => o.device === smithy);
+    }, 1.6 * HOUR);
+    expect(came.size).toBe(1);
+    // What it had dug is on the machine.
+    expect(aboard()).toBeGreaterThan(0);
+    // The others go on, although the bench is taken: nothing waits any more.
+    t.run(HOUR / 4);
+    expect(t.b.otters.filter((o) => o.dig)).toHaveLength(2);
+  });
+
+  it('a turret with little left calls one in as well, for it comes before all other work', () => {
+    const t = plain({ ...shop(), turrets: [{ def: 'turret', x: 2, y: 0 }] });
+    const { item, holds } = B.weapons.turret!.ammo!;
+    const tile = t.at(2, 0);
+    t.step({ type: 'dig.mark', tiles: works(t), on: true });
+    t.until(() => t.b.otters.every((o) => o.dig && o.carry), 3 * HOUR);
+    give(t, { tile: t.at(3, 3) }, item, holds);
+    setAmmo(t, tile, Math.floor(holds * B.ammo.raidCallBelow) - 1);
+    // The slowest needs an hour for a piece; the stint, which begins anew here, would last for two.
+    for (const o of t.b.otters) o.stint = Math.round(B.otter.stintHours * HOUR);
+    t.until(() => readAmmo(board(t), tile)!.pieces === holds, 1.6 * HOUR);
+    expect(t.b.otters.filter((o) => o.dig).length).toBeGreaterThan(0);
+  });
+
+  it('one that was sent there by hand stays for its two hours', () => {
+    const t = plain(shop());
+    const tiles = works(t);
+    const [o] = t.b.otters;
+    t.step({ type: 'dig.mark', tiles, on: true }, { type: 'otter.do', otter: o!.id, tile: tiles[0]! }, { type: 'target.set', item: 'turret', way: 'count', amount: 1 });
+    t.until(() => o!.dig !== null && o!.carry !== null, 3 * HOUR);
+    t.run(HOUR / 2);
+    expect(o!.dig?.tile).toBe(tiles[0]);
+  });
+
+  it('whoever has a higher mark for digging goes there first', () => {
+    const t = plain(shop());
+    order(t, works(t, 'first'));
+    t.until(() => t.b.otters.every((o) => o.dig), HOUR);
+  });
+
+  it('a field keeps its place before crafting and research, as rocks and veins do', () => {
+    const t = onField(6, shop());
+    order(t, works(t));
+    t.until(() => t.b.otters.every((o) => o.dig), HOUR);
+  });
+
+  it('of a field and bare ground the field comes first, although the other is nearer', () => {
+    const t = onField();
+    const o = digger(t);
+    const g = board(t);
+    const near = (rich: boolean): TileIndex[] => [...g.d.ground.keys()].filter((x) => inDigReach(g, x) && digAt(g, x)?.rich === rich).sort((p, q) => far(p) - far(q));
+    const far = (x: TileIndex): number => Math.hypot((x % g.d.width) - o.x, Math.floor(x / g.d.width) - o.y);
+    const [ground, field] = [near(false)[0]!, near(true).at(-1)!];
+    expect(far(field)).toBeGreaterThan(far(ground));
+    mark(t, [ground, field]);
+    t.until(() => o.dig !== null, HOUR);
+    expect(o.dig!.tile).toBe(field);
   });
 });
 

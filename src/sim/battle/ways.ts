@@ -98,12 +98,17 @@ function strays(g: Board, o: Otter): boolean {
   return g.d.inside[at(g, o)] !== 1 || isCutOff(g, at(g, o));
 }
 
+/** In a raid whoever is behind the hull goes nowhere else of itself. */
+function keptIn(g: Board, o: Otter, mode: PathMode): boolean {
+  return g.b.raid !== null && mode === 'auto' && isInside(g.b, g.d.width, at(g, o));
+}
+
 /**
  * May this otter step on the tile? Standing monsters are in the way. `out` = the ground outside counts too. A locked
  * door does not shut anybody out: whoever is outside, on the open part or cut off from the generator passes it.
  */
 function passes(g: Board, o: Otter, mode: PathMode, out: boolean): (tile: TileIndex) => boolean {
-  const kept = g.b.raid !== null && mode === 'auto' && isInside(g.b, g.d.width, at(g, o));
+  const kept = keptIn(g, o, mode);
   const doors = strays(g, o) ? 'ordered' : mode;
   return (t) => (g.d.deck[t] === 1 ? otterFloor(g, t, doors) : out && g.d.ground[t] === 1) && (g.d.standing[t] as number) < 0 && !(kept && offLimits(g, t));
 }
@@ -145,8 +150,15 @@ function toMap(g: Board, { x, y, w }: Box, local: number): TileIndex {
 export function route(g: Board, o: Otter, goals: readonly TileIndex[], mode: PathMode, avoid?: ReadonlySet<TileIndex>): TileIndex[] | null {
   if (goals.includes(at(g, o))) return [];
   const on = goals.filter((t) => !offDeck(g, t));
-  const out = offDeck(g, at(g, o)) || on.length === 0;
-  return wayTo(g, o, goals, on, mode, out, avoid) ?? (!out && mayCross(g, o) ? wayTo(g, o, goals, on, mode, true, avoid) : null);
+  if (offDeck(g, at(g, o)) || on.length === 0) return wayTo(g, o, goals, on, mode, true, avoid);
+  // One that is cut off from all of them need not search the deck, and one that is kept in finds outside only what it found inside.
+  const overDeck = cutFrom(g, o, on) ? null : wayTo(g, o, goals, on, mode, false, avoid);
+  return overDeck ?? (mayCross(g, o) && !keptIn(g, o, mode) ? wayTo(g, o, goals, on, mode, true, avoid) : null);
+}
+
+/** Is there no way over the deck to any of them, not even through locked doors, because all are where the generator is and it is not? */
+function cutFrom(g: Board, o: Otter, goals: readonly TileIndex[]): boolean {
+  return isCutOff(g, at(g, o)) && goals.every((t) => mainDeck(g).floor.has(t));
 }
 
 /** The same with the ground outside or without it; `on` = the goals that are on the deck. */
@@ -183,6 +195,21 @@ export function nearest(g: Board, o: Otter, goals: readonly TileIndex[]): TileIn
   const path = goals.length === 0 ? null : route(g, o, goals, 'auto');
   if (path === null) return -1;
   return path.length === 0 ? at(g, o) : (path[path.length - 1] as TileIndex);
+}
+
+/**
+ * The first of these deck tiles, in their order, that `route` finds a way to, or -1. Mostly that is the very first; when it
+ * is not, one look at everything the otter can reach answers for all others: one that is shut in asks this in every tick.
+ */
+export function firstInReach(g: Board, o: Otter, tiles: readonly TileIndex[]): TileIndex {
+  const [best, ...others] = tiles;
+  if (best === undefined) return -1;
+  if (route(g, o, [best], 'auto') !== null) return best;
+  if (others.length === 0) return -1;
+  const out = offDeck(g, at(g, o));
+  const near = costsFrom(g, o, 'auto', out);
+  const far = !out && mayCross(g, o) ? costsFrom(g, o, 'auto', true) : null;
+  return others.find((t) => near.of(t) < FAR || (far !== null && far.of(t) < FAR)) ?? -1;
 }
 
 /** Sets out for the next tile on the way to `goal`; stands still when there is none. */

@@ -52,7 +52,7 @@ const FRAG = /* glsl */ `
 export class Bend {
   private readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly U = {
-    ...sharedUniforms('uHull'),
+    ...sharedUniforms('uHull', 'uHullN'),
     uFrom: { value: new THREE.Vector4() }, uSize: { value: 1 }, uFar: { value: 0 }, uHalf: { value: 0.7 }, uK: { value: 0 },
     tUnder: CLOUD_FRAME.tUnder, uScreen: CLOUD_FRAME.uScreen,
   };

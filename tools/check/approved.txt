@@ -1,26 +1,26 @@
 Marks of the approved looks (tools/check/approved.test.ts). A mark that differs = the look has changed.
 
                     form      paint     pose      high      light
-wall                be00d33b  853be5ae  7a6bcdaf  73043993  35c0d31f
-boundWall           69adf0df  b6690733  f0ca5a49  73043993  35c0d31f
-concreteWall        e266b9bd  e9c4f0f7  5a2fcf2f  73043993  35c0d31f
-door                6b838fa8  7211b9e8  1c3c007c  a7a057c3  d0d0f455
-boundDoor           3f86c7ef  fe7487a1  783910e6  125e3cf1  acd9e63e
-concreteDoor        9a82bcd3  e6d1cf54  2423465c  5fb6f3f9  b158c033
-turret              6a4d3f6c  ff4189cf  affbb0ae  9c02242e  fa0f4a9b
-mortar              416c04e9  9c14550d  b5475355  c3134c21  507a8e4f
-flame               6ba8a546  2e6f22fd  7976fdaa  15b92325  7abd5234
-turret as a piece   79d32f54  8db0aad6  bba72ce2  803685ba  e4bcf0ea
-mortar as a piece   79d32f54  8db0aad6  b048257e  803685ba  e4bcf0ea
-flame as a piece    79d32f54  8db0aad6  f9070e5d  803685ba  e4bcf0ea
-materialRack        e2d448f7  92308fe3  9ba6d8fe  2b6b0e83  3f0909e4
-freezerRack         e93a3bda  65d30f39  354ab243  85c2d9ad  c420e788
-gearRack            c4b1603a  74c12c69  07442814  0380e48f  59b94500
-bed                 3768f5b1  a020a9d4  57da37b0  c282a07c  30049fd8
-generator 1         73d4420d  6d1de19b  337611a4  63e603ba  d9b0a5ed
-generator 2         ebbdf3ee  32f2f64b  cca3ea05  63e603ba  d9b0a5ed
-rig                 76996e79  c5ce987d  f40636b3  afd4bea3  9c154dc9
-smelter             25569561  a1bee6c2  b9ce055f  f6e6e63f  7145095f
-shard               5378a09a  1851d257  812ca1a3  ab8d41c0  c45a7562
-shelled             a08f9744  eae1aa8d  daf0ad4b  43a6a90f  d3a95d90
-otter               9536d290  a033700f  a8b78934  67e582b3  431405fb
+wall                be00d33b  853be5ae  7a6bcdaf  78b9a41d  36b01af0
+boundWall           69adf0df  b6690733  f0ca5a49  78b9a41d  36b01af0
+concreteWall        e266b9bd  e9c4f0f7  5a2fcf2f  78b9a41d  36b01af0
+door                6b838fa8  7211b9e8  1c3c007c  78c4d3c9  089aa8e5
+boundDoor           3f86c7ef  fe7487a1  783910e6  47621229  2ca16b28
+concreteDoor        9a82bcd3  e6d1cf54  2423465c  e5f5bbd8  0d5cd99d
+turret              6a4d3f6c  ff4189cf  affbb0ae  434a4bdc  da0ff398
+mortar              416c04e9  9c14550d  b5475355  4e57fed5  c7fce7fb
+flame               6ba8a546  2e6f22fd  7976fdaa  b20100f1  28e51522
+turret as a piece   79d32f54  8db0aad6  bba72ce2  9d20032b  b98be719
+mortar as a piece   79d32f54  8db0aad6  b048257e  9d20032b  b98be719
+flame as a piece    79d32f54  8db0aad6  f9070e5d  9d20032b  b98be719
+materialRack        e2d448f7  92308fe3  9ba6d8fe  9415b7e2  78bd7878
+freezerRack         e93a3bda  65d30f39  354ab243  c4c9fe0d  01981999
+gearRack            c4b1603a  74c12c69  07442814  8676eaa9  8aaed4df
+bed                 3768f5b1  a020a9d4  57da37b0  6c843658  6444a2b0
+generator 1         73d4420d  6d1de19b  337611a4  287e6552  1dfeeda6
+generator 2         ebbdf3ee  32f2f64b  cca3ea05  287e6552  1dfeeda6
+rig                 76996e79  c5ce987d  f40636b3  367c17aa  06dcdf96
+smelter             25569561  a1bee6c2  b9ce055f  951b20ac  881445cf
+shard               5378a09a  1851d257  812ca1a3  a152e17e  d04bda67
+shelled             a08f9744  eae1aa8d  daf0ad4b  e3b8ba61  ffc88cda
+otter               9536d290  a033700f  a8b78934  d01568fb  7b664082

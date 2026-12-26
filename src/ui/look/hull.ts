@@ -63,6 +63,16 @@ export function bare({ size, has }: Hull, p: Part, [dx, dy]: Side): { from: numb
 /** The deck as a few rectangles that overlap at the joints, so that nothing shows between two parts; at most `most`: every part comes before what only closes a joint. */
 export function rectsOf({ parts, size }: Hull, most: number): Rect[] {
   const all: Rect[] = parts.map((p) => ({ x: p.x, y: p.y, w: size, h: size }));
+  // A row of three or more that lie flush is one.
+  const at = (x: number, y: number): boolean => parts.some((p) => p.x === x && p.y === y);
+  for (const { x, y } of parts) {
+    for (const [dx, dy] of [[size, 0], [0, size]] as const) {
+      if (at(x - dx, y - dy)) continue;
+      let n = 1;
+      while (at(x + n * dx, y + n * dy)) n++;
+      if (n > 2) all.push({ x, y, w: size + (n - 1) * dx, h: size + (n - 1) * dy });
+    }
+  }
   parts.forEach((p, i) => {
     for (const q of parts.slice(i + 1)) {
       const x = Math.max(p.x, q.x);

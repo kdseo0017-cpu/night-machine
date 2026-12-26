@@ -14,6 +14,7 @@ import { build } from 'esbuild';
 import { browser, built, PAGE, root, saves, sideBySide, tidy, use } from './check/kit.mjs';
 import { PICTURES, take, taken } from './check/still.mjs';
 import { compare, sheet } from './check/sheet.mjs';
+import { lend } from './older.mjs';
 
 /** What a file can touch. The first line that fits counts; a file that fits none touches every scene. */
 const FIGHT = ['raid', 'raidLight', 'driving', 'drivingLight', 'dark', 'darkLight', 'standRaid'];
@@ -66,6 +67,7 @@ async function pageOf(name) {
     rmSync(work, { recursive: true, force: true });
   }
   use(at);
+  lend(root, at, 'bench', 'big');
   for (const maker of ['scenes', 'look-scenes']) {
     const own = `${maker}-${process.pid}`;
     const place = join(at, 'tools', `${own}.ts`);
