@@ -113,7 +113,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — a simple dark era in the MVP.**
   - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over. *(Refined later the same day: the dark era lasts 2 days to start with, and standing still at any point starts a 15-s grace before the machine is swallowed. See "2026-12-19 (later) — lever and dark era".)* *(Changed 2026-12-24: rarer and longer, numbers open. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
   - A warning comes first. If the machine is anchored when the dark era starts, there is a grace period to fold the anchor. *(Refined later the same day: the warning lasts 2 game hours and the grace is 15 s. See the later 2026-12-19 entries.)* *(Changed 2026-12-22: one dark era now has 30 s of standing in all, at most 15 s at a stretch. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
-  - No raids come during the dark era.
+  - No raids come during the dark era. *(Changed 2026-12-26: the great battles of the demo happen inside the first dark era. See addendum 55.)*
 
 ### Checks, language, tools
 - **Decided — invariant gates at two levels, both with raids and the dark era off.** Combat is checked separately by scenario tests.
@@ -1424,10 +1424,10 @@ The director asked for the old game's way of starting, which ops had first descr
 Numbers marked *[for testing]* are starting values to tune by play.
 
 ### A time for housework
-- **Decided — in the MVP the dark era brings no new events; it is the time for housework (ops' option (a), director).** Outside, the crew piles up ore and food; in the dark it turns them into research, smelted goods, crafted goods, buildings and healed otters.
+- **Decided — in the MVP the dark era brings no new events; it is the time for housework (ops' option (a), director).** Outside, the crew piles up ore and food; in the dark it turns them into research, smelted goods, crafted goods, buildings and healed otters. *(Changed 2026-12-26: the great battles of the demo happen inside the first dark era. See addendum 55.)*
   - Put off: breakdowns or choices that come up during the run (option (b)). They are added only if play shows that the two days are dull.
 - *Ops' count — what today's rules already do in those two days:*
-  - The drill stands still and no raid comes, so the otters' hands are free. The collector brings in 480 stone. *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-24: the collector goes. See "2026-12-24 (addendum 19) — the first dark era played in the new look: fuel tank, the crew's life, moving anywhere".)*
+  - The drill stands still and no raid comes, so the otters' hands are free. The collector brings in 480 stone. *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-24: the collector goes. See "2026-12-24 (addendum 19) — the first dark era played in the new look: fuel tank, the crew's life, moving anywhere".)* *(Changed 2026-12-26: the great battles of the demo happen inside the first dark era. See addendum 55.)*
   - At generator tier 1 the engine takes 300 of 500. With five freezer racks and six tiles of potato, 90 are left, less than a research bench and a smelter need together. What to run becomes the choice. *(Changed 2026-12-26: from the 14th file the engine burns fuel directly and takes no power. See addendum 46.)*
   - Generator tier 2, 48 hours of research, takes two level 5 otters at two benches exactly two days of 12 working hours.
 
@@ -1884,7 +1884,7 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 - **Decided — the game starts with one rig, and a second one is an option of early growth (director).**
 - **Decided — a further rig is dear (ops' option (a), director):** steel and components, and stone as well (director). *For testing:* 60 steel, 6 components, 80 stone. The first rig can always be rebuilt without components *(ops)*.
 - **Decided — no cap for several rigs on plain ground (director):** that all of them together pump no more than one would be too artificial. This withdraws *Claude's reading* in addendum 20. Each rig still counts by itself whether it stands on a field.
-- **Decided — plain ground gives half as much (ops' proposal, approved):** 1 shale an hour instead of 2 *[for testing]*. A field stays at 6.
+- **Decided — plain ground gives half as much (ops' proposal, approved):** 1 shale an hour instead of 2 *[for testing]*. A field stays at 6. *(Changed 2026-12-26, for testing: 8. See addendum 55.)*
   - *Ops' count,* days on a field needed in eight light days, raw shale: two modules with one rig 2.4, with two 0.4; four modules with two rigs 2.4, with three 1.1; six modules with three rigs 2.4, with four 1.4.
 - **Decided — a shale field runs dry as it is pumped (ops' proposal, approved),** like an ore vein, and is plain ground afterwards. This changes "the drill mines endlessly while anchored (no depletion)" of 2026-12-19. Reason: now that the machine can drive anywhere, a base that sits on one field through all light days has no more worries about fuel (independent review of build 2, stage 2).
   - *For testing:* one field holds about 480, enough for one dark era with two modules. The black ground grows paler as it empties; no number and no text are added to the screen.
@@ -2770,3 +2770,39 @@ From three long exchanges with the director on fuel, power and logistics, with a
 
 ### Faults, for the file after the 14th (ops)
 - Monsters shall attack an otter who is walled in without a free tile beside it by breaking what surrounds it; today they stop and the raid ends for nothing.
+
+## 2026-12-26 (addendum 55) — how far the demo goes, battles inside the first dark era, a turret cooler, traces of a battle, sound
+
+### The demo
+- **Decided — the demo planned for February goes as far as the autocannon; the great weapons are not in its regular game (director).** The rocket launcher, thermite gun, railgun and beam are a hook for the tutorial and the trailer, to show that the game really plays like that. Up to the autocannon and the long great battles of the first dark era it should take a skilled player a little over two hours.
+  - *Proposed (ops), set aside for the full game:* the order of research, prices and ammunition of the great weapons.
+  - *Ops' measurement (the 12th game, days 6 to 15):* a quiet day took the director 80 to 125 real seconds, a day with a raid 160 to 290; the end of the first dark era would then be reached after about 75 to 90 minutes.
+- **Decided — the great battles at the end of the demo happen inside the first dark era, while the machine drives (director).** This takes back "the dark era brings no new events" of addendum 6.
+  - *Trial (ops' proposal; the director ordered that bots try it):* the first day quiet; one chase in the second night, as large as the last raid before the dark; 1.2 times that in the third night; 1.5 to 2 times that in the last hours of the fourth day, until the light returns. Two and three days of dark are measured beside four.
+- **Decided — the length and the time of the dark era and the whole tempo of the game are open to change at this early stage (director).**
+
+### File 14: fourteen readings by Claude, looked at by the director
+- **Decided — two of them change:** monsters rest 6 hours beside the bunker after an ordinary raid that ended there, not 2; the notice of low fuel counts the engine's share while the machine drives.
+- **Approved — the other twelve stay as built (director: "as recommended").**
+- *Ops, for testing, in the file after the 14th:* a derrick on a fuel field gives 8 an hour, not 6. *Measurement (200 games, two modules):* nobody was swallowed and no generator stopped; the share of time that has to be spent on fields falls from 55 to 59% to 39 to 42%.
+
+### The turret cooler (after the 15th file)
+- **Decided — one common part, the turret cooler, for the turrets that fire fast: railgun, autocannon, basic turret (director).** It raises the limit of the rate of fire. Without it nothing overheats and nothing is punished: a turret's own cooling and the air carry its ordinary rate, and its barrel glows. The player is expected to fit it to a railgun first, then an autocannon, then a basic turret.
+- **Decided — research after refinery and autocannon (director, on ops' proposal);** *for testing:* 24 hours.
+- **Agreed (director), for testing — price: 40 steel, 4 components, 10 refined fuel.** *Ops' reason:* a third more fire is worth about 69 steel on an autocannon and 14 on a basic turret, so the price itself makes the order above.
+- **Open — how much it gives.** The director asks whether 35% is right and would move price and gain together. *Trial:* 35% at that price against 50% at 60 steel, 6 components and 15 refined fuel. *Ops, for testing:* one number for all three turrets; the extra draw is a fixed 4 kW, because a draw in proportion would eat the gain whenever power is short.
+- *From an outside draft, for testing:* it can be taken off and fitted elsewhere; it looks like a closed oil cooler with copper fins.
+
+### Traces and details of battle
+- **Decided — what is left in a weapon can be seen on the weapon itself (director),** together with the trial of ammunition. *Ops' change to an outside draft:* the last rounds are not red, because red belongs to the monsters' eyes; pale green is proposed.
+- **Decided — the base's lights sag when a railgun fires (director).** *Ops:* one soft dip of about half a second, shared by all railguns that fire together; it does not count as one more flash.
+- **Decided — the traces of a battle stay (director):** on the ground *(ops:)* as long as the machine stands there, since raids come by day too; soot on a wall until it is repaired.
+- **Decided — empty cases are gathered in a light way (director).** They fall inside the base and pile up *(from an outside draft)*; gathering comes with the carrying robot and gives 10 to 15% of the steel, for testing. Nothing is lost by leaving them. *Ops' count:* an early raid would give back 1 to 3 steel, so it is a picture and not an income.
+- **Dropped (director) — cooling that depends on the weather.** No weather is planned.
+- **Decided — turrets get no health of their own (the director sees no use for it; the wall under them is what falls).** *Claude's reading:* the sparks at the foot of a turret on a weak wall go as well, since the weakest walls already show a bar.
+- *On hold:* a rack of ready ammunition behind a turret that can blow up; looked at again once ammunition has been played.
+
+### Sound
+- **Decided — sound and music are not urgent, but are prepared now (director).** Music may be made in code or come from open sources that fully allow commercial use.
+- **Decided — after a battle the music holds back for a moment (director);** *for testing:* two real seconds with cooling metal, a last case, embers.
+- *Ops:* the music follows the situation and not day or night, since a quiet day lasts a minute at the highest speed. Raw music files in this public repository only under CC0.
