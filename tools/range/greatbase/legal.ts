@@ -74,7 +74,23 @@ export function joined(modules: readonly (readonly [number, number])[]): { probl
   return { problems: [], order: stand };
 }
 
-export function legal(base: Base, crowd = 0, peace = true): Verdict {
+/** What stops the shot of a great gun that fires straight: walls, but not its block nor the outer walls that touch it, along the whole straight line of each. */
+export function overWalls(g: Board, block: readonly number[]): (tx: number, ty: number) => boolean {
+  const { width } = g.d, over = new Set(block);
+  for (const t of [...over]) for (const [dx, dy] of [[0, 0], ...FOUR] as const) {
+    const n = t + dy * width + dx;
+    if (g.d.outer[n] !== 1) continue;
+    over.add(n);
+    for (const [ax, ay] of FOUR) for (const side of [ax * width + ay, -ax * width - ay]) {
+      // The line goes on as long as there is outer wall with open ground on the same side.
+      for (let m = n; g.d.outer[m] === 1 && g.d.deck[m + side] !== 1; m += ay * width + ax) over.add(m);
+    }
+  }
+  return (tx, ty) => g.d.sight[ty * width + tx] === 1 && !over.has(ty * width + tx);
+}
+
+/** `look` is shown the world with everything built in it. */
+export function legal(base: Base, crowd = 0, peace = true, look?: (g: Board) => void): Verdict {
   const problems: string[] = [], fields: Verdict['fields'] = [], left: string[] = [], plan = planOf(base, crowd, peace);
   problems.push(...joined(base.modules.map((m) => m.at)).problems);
   if (problems.length > 0) return { yes: false, problems, fields, left, plan };
@@ -177,18 +193,7 @@ export function legal(base: Base, crowd = 0, peace = true): Verdict {
   // The guns that fire straight look over the outer walls that touch their block, along the whole straight line of each.
   for (const { id, x, y, w, h, angle, cx, cy } of guns) {
     if (id !== 'autocannon' && id !== 'rail') continue;
-    const over = new Set<number>();
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) over.add(at(x + i, y + j));
-    for (const t of [...over]) for (const [dx, dy] of [[0, 0], ...FOUR] as const) {
-      const n = t + dy * width + dx;
-      if (g.d.outer[n] !== 1) continue;
-      over.add(n);
-      for (const [ax, ay] of FOUR) for (const side of [ax * width + ay, -ax * width - ay]) {
-        // The line goes on as long as there is outer wall with open ground on the same side.
-        for (let m = n; g.d.outer[m] === 1 && g.d.deck[m + side] !== 1; m += ay * width + ax) over.add(m);
-      }
-    }
-    const blocks = (tx: number, ty: number): boolean => g.d.sight[ty * width + tx] === 1 && !over.has(ty * width + tx);
+    const blocks = overWalls(g, Array.from({ length: w * h }, (_, i) => at(x + (i % w), y + Math.floor(i / w))));
     let all = 0, hit = 0;
     const [mx, my] = [b.deck.x + cx - 0.5, b.deck.y + cy - 0.5], own = [Math.floor(mx), Math.ceil(mx)].flatMap((ex) => [Math.floor(my), Math.ceil(my)].map((ey) => [ex, ey] as const));
     for (let ty = Math.floor(my - FIELD); ty <= my + FIELD; ty++) for (let tx = Math.floor(mx - FIELD); tx <= mx + FIELD; tx++) {
@@ -203,8 +208,9 @@ export function legal(base: Base, crowd = 0, peace = true): Verdict {
   }
   // Small turrets: the game's own preview of what they reach. A mortar fires over walls.
   for (const [def, list] of Object.entries({ turret: plan.turrets, mortar: plan.mortars, flame: plan.flames })) for (const [x, y] of list) if (coverage(g, def, at(x, y)).filter((t) => g.d.deck[t] !== 1).length < 20) problems.push(`${def} at ${x},${y}: next to nothing to fire at`);
-  const chain = [base.beam.at, ...base.beam.prisms];
-  if (base.beam.prisms.length > 2) problems.push('more than two prisms in a row');
-  chain.slice(1).forEach(([x, y], i) => { const [px, py] = chain[i]!, far = Math.hypot(x - px, y - py); if (far > LEAP) problems.push(`prism ${i + 1}: ${far.toFixed(1)} tiles from the one before`); });
+  // The light goes from the gun to any prism, and on from that to one more.
+  const [bx, by] = base.beam.at, towers = [...base.beam.prisms, ...base.beam.spare ?? []], first = towers.filter(([x, y]) => Math.hypot(x - bx, y - by) <= LEAP);
+  for (const [x, y] of towers) if (!first.some(([px, py]) => Math.hypot(x - px, y - py) <= LEAP)) problems.push(`prism at ${x},${y}: more than ${LEAP} tiles from the gun and from every prism the gun reaches`);
+  look?.(g);
   return { yes: problems.length === 0, problems, fields, left, plan: { ...plan, room, steps, crops, stock } };
 }

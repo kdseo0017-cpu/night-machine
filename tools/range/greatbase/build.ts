@@ -46,7 +46,7 @@ export function greatGuns(base: Base): Great[] {
   for (const g of base.autocannon) add('autocannon', g, false);
   for (const { guns } of base.rails) for (const g of guns) add('rail', g, true);
   for (const g of base.pulse) out.push({ id: 'pulse', x: Math.floor(g.x), y: Math.floor(g.y), w: 1, h: 1, on: 'wall', angle: g.angle, cx: g.x, cy: g.y });
-  for (const [x, y] of base.beam.prisms) out.push({ id: 'prism', x: Math.floor(x), y: Math.floor(y), w: 1, h: 1, on: 'wall', angle: 0, cx: x, cy: y });
+  for (const [x, y] of [...base.beam.prisms, ...base.beam.spare ?? []]) out.push({ id: 'prism', x: Math.floor(x), y: Math.floor(y), w: 1, h: 1, on: 'wall', angle: 0, cx: x, cy: y });
   const [x, y] = base.beam.at;
   out.push({ id: 'light', x: x - 1.5, y: y - 1.5, w: 3, h: 3, on: 'floor', angle: 0, cx: x, cy: y });
   return out;
@@ -104,10 +104,10 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
   const isDoor = (x: number, y: number): boolean => /door/i.test(built.get(key(x, y))?.def ?? '');
 
   // Turrets where nothing greater stands, not quite evenly.
-  const turrets: [number, number][] = [];
+  const turrets: [number, number][] = [...base.turrets ?? []].map(([x, y]) => [x, y]);
   const far = (list: readonly (readonly [number, number])[], x: number, y: number, d: number): boolean => list.every(([a, b]) => Math.hypot(a - x, b - y) > d);
   const heavy = [...taken].map((k) => k.split(',').map(Number) as [number, number]);
-  for (const [i, [x, y]] of rim.entries()) if (!taken.has(key(x, y)) && far(heavy, x, y, 1.5) && far(turrets, x, y, (base.basic ?? 3.2) + ((i * 7) % 3) * 0.6)) turrets.push([x, y]);
+  if (!base.turrets) for (const [i, [x, y]] of rim.entries()) if (!taken.has(key(x, y)) && far(heavy, x, y, 1.5) && far(turrets, x, y, (base.basic ?? 3.2) + ((i * 7) % 3) * 0.6)) turrets.push([x, y]);
 
   const free = (x: number, y: number, w: number, h: number): boolean => {
     for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (owner(x + i, y + j) < 0 || built.has(key(x + i, y + j)) || [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx = 0, dy = 0]) => isDoor(x + i + dx, y + j + dy))) return false;

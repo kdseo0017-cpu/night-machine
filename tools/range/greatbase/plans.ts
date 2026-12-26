@@ -29,11 +29,13 @@ export interface Base {
   pulse: readonly Place[];
   /** Each entry fires at a target of its own, before the middle of the side of the module at `of`. */
   rails: readonly { of: Spot; guns: readonly Place[] }[];
-  beam: { at: Spot; prisms: readonly Spot[]; mark: Spot };
+  beam: { at: Spot; prisms: readonly Spot[]; /** Towers the light does not go over in the picture. */ spare?: readonly Spot[]; mark: Spot };
   mortars: readonly Spot[];
   flames: readonly Spot[];
   /** Tiles between two basic turrets; without it they stand close. */
   basic?: number;
+  /** Where the basic turrets stand; without it they are put along the wall. */
+  turrets?: readonly (readonly [number, number])[];
   steps: readonly Spot[];
   otters: readonly Spot[];
   /** Where the crowd is thick: x, y, radius, how thick. */
@@ -113,34 +115,33 @@ const grown: Base = {
 };
 
 /**
- * The battleship of 13 modules, outline 1 of hulls.ts (72 by 27 tiles). A little unlike on its two flanks: the superstructure stands
- * out to port, starboard is nearly smooth, the stern has a step. Railguns at the bow; rocket launchers amidships, thermite guns and
- * autocannons along both flanks; the beam gun in the one room that lies wholly inside, its light forward over two prisms.
+ * The battleship of 13 modules the director chose (outline 3 of "전함 윤곽 2": 63 by 28 tiles): a thick superstructure, short and heavy.
+ * A little unlike on its two flanks, the stern has a step. Where its guns stand is worked out with cover.ts.
  */
-const port = (x: number): Place => p(x, [-9, -10, -17, -11, -7, -6, -5][Math.floor(x / 9)]! + 1, N);
-const starboard = (x: number): Place => p(x, [8, 7, 9, 6, 1, 2, 3][Math.floor(x / 9)]!, S);
+const TOPS = [-9, -16, -17, -11, -7, -6], ENDS = [8, 10, 9, 6, 1, 2];
+const port = (x: number): Place => p(x, TOPS[Math.floor((x - 0.5) / 9)]! + 1, N);
+const starboard = (x: number): Place => p(x, ENDS[Math.floor((x - 0.5) / 9)] ?? 8, S);
 const battleship: Base = {
-  id: 'battleship', name: '전함 3', wide: 47, eye: [1, -1], near: [43, -4, 28],
+  id: 'battleship', name: '전함 3', wide: 45, eye: [1, -1], near: [38, -4, 28],
   modules: [
-    { at: [0, 0], room: 'generator' }, { at: [-9, 0], room: 'cargo' }, { at: [0, -9], room: 'smelting' }, { at: [9, -1], room: 'fuel' }, { at: [9, -10], room: 'workshop' },
-    { at: [18, -8], room: 'beam', heavy: true }, { at: [18, 1], room: 'mess' }, { at: [18, -17], room: 'bunks' }, { at: [27, -2], room: 'workshop' }, { at: [27, -11], room: 'ward' },
-    { at: [36, -7], room: 'crops' }, { at: [45, -6], room: 'racks' }, { at: [54, -5], room: 'racks' },
+    { at: [0, 0], room: 'generator' }, { at: [-9, 0], room: 'cargo' }, { at: [0, -9], room: 'smelting' }, { at: [9, 2], room: 'fuel' }, { at: [9, -7], room: 'workshop' },
+    { at: [18, -8], room: 'beam', heavy: true }, { at: [9, -16], room: 'bunks' }, { at: [18, 1], room: 'mess' }, { at: [18, -17], room: 'ward' }, { at: [27, -2], room: 'crops' },
+    { at: [27, -11], room: 'workshop' }, { at: [36, -7], room: 'racks' }, { at: [45, -6], room: 'racks' },
   ],
-  solid: [[0, -9, 9, 2], [0, -9, 2, 9], [9, -10, 9, 2], [18, -17, 9, 2], [27, -11, 9, 2], [36, -7, 9, 2], [45, -6, 9, 2], [54, -5, 9, 2],
-    [9, 6, 5, 2], [18, 8, 9, 2], [27, 5, 9, 2], [36, 0, 9, 2], [45, 1, 9, 2], [54, 2, 9, 2], [60, -5, 3, 9], [-9, 0, 2, 9],
-    [35, -4, 1, 1], [53, -4, 1, 1]],
-  doors: [[4, 8], [16, 7]],
-  rockets: [port(20), port(25), starboard(20), starboard(25)],
-  thermite: [port(6), port(31), port(41), starboard(12), starboard(39), starboard(49)],
-  autocannon: [port(13), port(49), starboard(31), p(1, -5, W)],
-  pulse: [p(57.5, -4.5, N), p(9.5, 7.5, S)],
-  rails: [{ of: [54, -5], guns: [p(62, -3, E), p(62, 2, E)] }],
-  beam: { at: [22.5, -3.5], prisms: [[35.5, -3.5], [53.5, -3.5]], mark: [67, -16] },
+  solid: [[35, -4, 1, 1]],
+  doors: [[4, 8], [16, 10]],
+  rockets: [p(53, -3, E), port(21), starboard(26), p(1, -1, W)],
+  thermite: [starboard(48), port(16), starboard(10), port(35), port(1), starboard(30)],
+  autocannon: [starboard(-7), starboard(35), port(44), p(10, -13, W)],
+  pulse: [p(53.5, -5.5, N), p(9.5, -15.5, N)],
+  rails: [{ of: [45, -6], guns: [p(53, 2, E)] }, { of: [18, -17], guns: [port(26)] }],
+  // Two ways for the light: forward, where it goes in the picture, or over the tower aft; between them they reach all round.
+  beam: { at: [22.5, -3.5], prisms: [[35.5, -3.5]], spare: [[5.5, 0.5]], mark: [60, -18] },
   mortars: [[18, -8], [26, -8], [18, 0], [26, 0]],
-  flames: [[1, -9], [34, -11], [-3, 8], [35, 6]],
-  basic: 9.5,
+  flames: [[-9, 0], [45, 2], [0, 8], [18, -17], [42, -7], [17, 10], [5, -9], [53, -2], [31, 6]],
+  turrets: [[22, -17], [14, 10], [11, 10], [53, 0], [14, -16], [0, -7], [26, -14], [0, -4], [53, -5], [50, 2], [32, -11], [19, 9], [11, -16]],
   steps: [],
-  otters: [[6, 6], [-5, 4], [22, 5], [12, -5], [31, 1], [29, -6], [40, -4], [23, -12]],
-  thick: [[66, -14, 9, 1.1], [71, 0, 8, 1], [50, 9, 10, 0.9], [44, -14, 10, 1], [33, 13, 10, 0.8], [22, -23, 10, 1], [13, 14, 9, 0.8], [8, -16, 9, 0.9], [-16, -3, 9, 1]],
+  otters: [[6, 6], [-5, 4], [22, 5], [12, -3], [31, 1], [29, -6], [40, -4], [23, -12]],
+  thick: [[60, -14, 9, 1.1], [62, 0, 8, 1], [45, 10, 10, 0.9], [38, -15, 10, 1], [28, 14, 10, 0.8], [18, -24, 10, 1], [12, 18, 9, 0.8], [2, -17, 9, 0.9], [-16, 2, 9, 1]],
 };
 export const BASES: readonly Base[] = [battleship, ship, star, grown];
