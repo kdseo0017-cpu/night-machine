@@ -37,7 +37,11 @@ interface Cone {
 
 /** Seconds in which a searchlight goes down, or comes up, when the places are not enough for all. [Claude, for testing] */
 const PLACE_SECONDS = 0.5;
-/** In the light version the sun's shadow is drawn anew with every so many pictures; one that is a picture old is not seen. [Claude, for testing] */
+/**
+ * In the light version the sun's shadow is drawn anew with every so many pictures; one that is a picture old is not seen.
+ * While the machine drives it is: rocks and machine go different ways, and an old shadow lies beside the one or the other.
+ * Then it is drawn with every picture. [Claude, for testing]
+ */
 const SHADOW_EVERY = 2;
 
 export class LightRig {
@@ -63,6 +67,10 @@ export class LightRig {
   /** Only the sun is a lamp of three.js; everything else comes from the shared arrays, without a shadow. */
   private readonly lean: boolean;
   private pictures = 0;
+  /** Where the machine had driven to when the sun's shadow was drawn last. */
+  private readonly drawnAt = { x: 0, y: 0 };
+  /** The place that the texels of the sun's shadow are counted from. */
+  private readonly from = { x: 0, y: 0 };
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -185,9 +193,10 @@ export class LightRig {
 
   /**
    * `glow` = warm and cold light of each zone, `home` = share of the power the home gets, `drive` = how hard the heart
-   * burns. The zones' light is dimmed to a floor and sinks to a deeper amber when home is short of power.
+   * burns. The zones' light is dimmed to a floor and sinks to a deeper amber when home is short of power. `driven` = where
+   * the machine has driven to, `rest` = how far what rests on the screen has gone since the last picture (flow.ts).
    */
-  apply(tier: Tier, camera: { x: number; y: number }, half: { x: number; y: number }, glow: readonly { warm: number; cold: number }[], home: number, heart: number, time: number): void {
+  apply(tier: Tier, camera: { x: number; y: number }, half: { x: number; y: number }, glow: readonly { warm: number; cold: number }[], home: number, heart: number, time: number, driven = { x: 0, y: 0 }, rest = { x: 0, y: 0 }): void {
     const { hemi, sun } = this;
     hemi.color.copy(tier.hemiSky);
     hemi.groundColor.copy(tier.hemiGround);
@@ -204,15 +213,24 @@ export class LightRig {
         Object.assign(sun.shadow.camera, { left: -w, right: w, top: w * 0.8, bottom: -w * 0.8, near: 1, far: 70 + w * 2 });
         sun.shadow.camera.updateProjectionMatrix();
       }
-      // Whole texels only: otherwise the edges of the shadows crawl while the camera moves.
+      // Whole texels only, counted from a place that goes with what rests on the screen: otherwise the edges of the
+      // shadows crawl while the camera or the machine moves.
       const grid = (2 * this.sunHalf) / 1024;
-      const cx = Math.round(camera.x / grid) * grid;
-      const cz = Math.round(camera.y / grid) * grid;
+      const { from } = this;
+      from.x += rest.x;
+      from.y += rest.y;
+      const cx = from.x + Math.round((camera.x - from.x) / grid) * grid;
+      const cz = from.y + Math.round((camera.y - from.y) / grid) * grid;
       const d = 40 + this.sunHalf;
       sun.target.position.set(cx, 0, cz);
       sun.position.set(cx + SUN_DIR.x * d, SUN_DIR.y * d, cz + SUN_DIR.z * d);
       sun.target.updateMatrixWorld();
-      if (this.lean && this.pictures++ % SHADOW_EVERY === 0) sun.shadow.needsUpdate = true;
+      const { drawnAt } = this;
+      if (this.lean && (this.pictures++ % SHADOW_EVERY === 0 || driven.x !== drawnAt.x || driven.y !== drawnAt.y)) {
+        sun.shadow.needsUpdate = true;
+        drawnAt.x = driven.x;
+        drawnAt.y = driven.y;
+      }
     }
     shared.uSunDir.value.copy(SUN_DIR);
     shared.uSunCol.value.set(tier.sun.r, tier.sun.g, tier.sun.b);

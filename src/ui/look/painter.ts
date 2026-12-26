@@ -266,7 +266,7 @@ export class LookPainter implements Painter {
     const { share: home, cooled } = homePower(board);
     this.home += (home - this.home) * Math.min(1, real * 3);
     const heart = lerp(HEART.glowRun, HEART.glowCombat, combat) * heartShare(deck.size).light * show.surge;
-    rig.apply(tier, look, half, this.zones, combat > 0.5 ? 1 : this.home, heart, now);
+    rig.apply(tier, look, half, this.zones, combat > 0.5 ? 1 : this.home, heart, now, show.ground, rest);
     rig.strips.forEach((c, i) => (base.chan[i] as THREE.Vector3).set(c.r, c.g, c.b));
     // Only the lenses that look ahead burn.
     const burning = new Set(leading(board.b.travel.course, base.headlamps).map((l) => l.lamp));
