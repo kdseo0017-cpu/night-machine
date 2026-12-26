@@ -15,6 +15,7 @@ import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
 import { atOnceHtml, shareTip, tilesOfShare } from './heart';
 import { fightShares, isFought, outlookShares } from './shares';
+import { fuelRoom, useless } from './fuelRoom';
 import type { Signs } from './signs';
 import { toolFor, type Controls, type Tool } from './controls';
 import { diaryHtml, killsOf } from './diary';
@@ -30,7 +31,7 @@ import { callHtml } from './rescueCall';
 import { known, lockText, researchHtml, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
-import { escape, loneBar, otterFace, swatch } from './bits';
+import { escape, kw, loneBar, otterFace, swatch } from './bits';
 import { doing, otterGizmos, otterHtml } from './otterCard';
 import { raidHtml, raidResultHtml } from './raidNotes';
 import { givesText, thingCard, thingGizmos } from './thingCard';
@@ -751,6 +752,8 @@ export class Hud {
     // Whole pieces, as the bar counts them.
     const { have: aboard, need: needed } = against(have * perHour, need * perHour);
     const pieces = Math.max(0, needed - aboard);
+    // Room runs out before the pumping does.
+    const { room, tanks } = fuelRoom(board, needed, aboard);
     const gap = foodGap(board, session.sky);
     const pumping = b.objects.filter((o) => o.on && o.makes === fuel.item);
     const aDay = pumping.reduce((sum, o) => {
@@ -763,7 +766,8 @@ export class Hud {
       return [t('eraBox.raw', { item: t(`item.${item}`) }), days === null ? t('eraBox.pieces', { n }) : t('eraBox.rawDays', { n, days: days.toFixed(1), dark: era.darkDays }), days !== null && days >= era.darkDays ? false : null];
     });
     const rows: [string, string, boolean | null][] = [
-      [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],
+      [t('eraBox.fuel'), t('eraBox.fuelLine', { need: needed, have: aboard, room }), pieces > 0],
+      ...(tanks > 0 ? [[t('eraBox.room'), t('eraBox.tanks', { n: tanks }), true] as [string, string, boolean]] : []),
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
       [t('eraBox.when'), pieces === 0 ? '–' : aDay > 0 && !session.sky.dark ? t('eraBox.inDays', { n: Math.max(0.1, pieces / aDay).toFixed(1) }) : t('eraBox.notPumping'), pieces > 0 && (aDay <= 0 || (pieces / aDay) * time.hoursPerDay * session.hourTicks > session.sky.toDark)],
       [t('eraBox.food'), t('eraBox.days', { have: foodDays(board, true).toFixed(1), need: gap.days.toFixed(1) }), gap.missing > 0],
@@ -878,7 +882,7 @@ export class Hud {
           return lock === '' ? text : `${text} ${lock}`;
         }
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 }) + (device?.makes.some((item) => useless(board, item)) ? ` ${t('device.cannotBurn', { n: board.b.tier })}` : '');
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
         return `${text} ${lacksText(board, this.cost(board, id))}`.trim();
@@ -1001,7 +1005,7 @@ export class Hud {
     if (what === 'power') {
       const { cooling, growing } = homePower(board);
       const { share, draw } = homeLine(board);
-      const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${n}</td></tr>`;
+      const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${escape(kw(n))}</td></tr>`;
       return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', outputOf(board))}${row('power.cooling', cooling)}${cropDraw(board) > 0 ? row('power.growing', growing) : ''}${row('power.devices', draw)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
     }
     if (what === 'food') {

@@ -4,19 +4,17 @@ A colony survival game about a small crew living aboard a huge tracked machine t
 endless night toward a destination. The machine's generator feeds three things at once — the engine,
 the home, and the defenses — and when the alarm sounds, someone has to pull the lever.
 
-**Status:** pre-production. Build 1 is playable: dig shale and ore, make steel, build turrets, hold out against raids
-that a growing signal calls in, and drive through the dark era on the fuel you put by. There are two starts, from the
-beginning and one day before the dark. Food, rooms and the otters' daily life come in later builds; the rules for them
-are in `docs/design/`.
+**Status:** in active development; playable builds are made on the branch `claude/build-3-play-notes`.
+The branch `main` has the newest documents but old code.
 
 ## Layout
 ```
 src/core/     deterministic engine: ticks, clocks, RNG streams, commands, events, save/load, replay
-src/sim/      game state and rules: the base grid, pathfinding, and build 1 (src/sim/battle)
+src/sim/      game state and rules: the base grid, pathfinding, and the game itself (src/sim/battle)
 src/config/   every balance number
 src/ui/       the browser game: picture, light, sound, panels, mouse; it only sends commands
 tools/        build script and command-line tools (determinism check, self-play bots, replay, browser check)
-docs/         decisions log, open questions, architecture, design documents
+docs/         decisions log, architecture, design documents, art direction, open questions, branch list
 ```
 
 ## Develop

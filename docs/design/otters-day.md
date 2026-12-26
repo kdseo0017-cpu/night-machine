@@ -410,7 +410,7 @@ Both stand in the work document: the stroll to an ordinary meal or to bed (12.3)
 
 15.2 Green from 3 days, yellow below 3, red below 1. (old)
 
-  *Known and left as it is: the default stock (9 meals, 24 mushrooms) swings around 3 days, so with six tiles the number is yellow on about half of the nights. Whoever wants more raises the targets. If yellow stops meaning anything in play, 2 days, the length of the dark era, is the next value to try.*
+  *Known and left as it is: the default stock (9 meals, 24 mushrooms) swings around 3 days, so with six tiles the number is yellow on about half of the nights. Whoever wants more raises the targets. If yellow stops meaning anything in play, 2 days, the length of the dark era, is the next value to try.* *(Changed 2026-12-25: there is no default stock of meals. See DECISIONS "2026-12-25 (addendum 34) — build 3 with shelled monsters played: corner turrets, no stock targets, fronts of machines, a light version".)*
 
 15.3 The food crisis notice comes when the food lasts less than 1 day (exact value) and goes at 1.2 days. (tuned)
 

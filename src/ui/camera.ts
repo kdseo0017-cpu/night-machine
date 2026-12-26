@@ -71,6 +71,21 @@ export class Camera {
     this.y += y - this.tileY(py);
   }
 
+  /** Is anything of this rectangle of tiles on the screen, or all of it? */
+  sees(box: { x: number; y: number; w: number; h: number }, whole = false): boolean {
+    const [left, right, top, bottom] = [this.screenX(box.x), this.screenX(box.x + box.w), this.screenY(box.y), this.screenY(box.y + box.h)];
+    return whole ? left >= 0 && right <= this.width && top >= 0 && bottom <= this.height : right > 0 && left < this.width && bottom > 0 && top < this.height;
+  }
+
+  /** How many tiles the view can still move each way before it is stopped. */
+  room(width: number, height: number): Record<'x' | 'y', { before: number; behind: number }> {
+    const [w, h] = [this.width / this.scale, this.view / this.flat];
+    return {
+      x: { before: this.x - held(-Infinity, w, width), behind: held(Infinity, w, width) - this.x },
+      y: { before: this.y - held(-Infinity, h, height), behind: held(Infinity, h, height) - this.y },
+    };
+  }
+
   /** Stops the view a little beyond the edge of the map; a map smaller than the screen stands in the middle. */
   keepOn(width: number, height: number): void {
     this.x = held(this.x, this.width / this.scale, width);
@@ -80,5 +95,5 @@ export class Camera {
 
 /** Is nothing of the whole machine left on the screen? */
 export function outOfSight(camera: Camera, { box }: Board['d']): boolean {
-  return camera.screenX(box.x + box.w) <= 0 || camera.screenX(box.x) >= camera.width || camera.screenY(box.y + box.h) <= 0 || camera.screenY(box.y) >= camera.height;
+  return !camera.sees(box);
 }
