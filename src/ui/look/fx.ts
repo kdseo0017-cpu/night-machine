@@ -1072,7 +1072,7 @@ export class LookFx {
   invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
     this.soil ??= new Soil(scene, renderer, quality);
     this.scars ??= new Scars(scene, this.soil);
-    this.soot ??= new Soot();
+    this.soot ??= new Soot(scene);
     // Each has scenes of its own within the two: so everybody can tell whose a thing is (gl/veil.ts).
     const nest = (outer: THREE.Scene): THREE.Scene => {
       // Those of guests that have left are empty.

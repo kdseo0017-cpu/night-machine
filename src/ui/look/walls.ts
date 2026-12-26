@@ -8,7 +8,6 @@ import type { Board } from '../../sim/battle/battle';
 import { crackStage } from '../art';
 import { onDeck } from '../../sim/battle/derive';
 import { stepOf } from '../../sim/battle/raise';
-import { SOOT, SOOT_PARS } from './fx/soot';
 import { lit } from './gl/lit';
 import { materials } from './gl/materials';
 import { HURT, RUINS } from './kit/things';
@@ -177,9 +176,7 @@ export class Walls {
       light(sh, renderer);
       sh.uniforms.uBlows = this.blows;
       sh.uniforms.uDamp = this.damp;
-      Object.assign(sh.uniforms, SOOT);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uDamp[${POURS}];\n${SOOT_PARS}`).replace('#include <color_fragment>', `#include <color_fragment>
-      diffuseColor.rgb *= 1.0 - 0.86 * nmSootAt( vRock );
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uDamp[${POURS}];`).replace('#include <color_fragment>', `#include <color_fragment>
       if ( vNmMat.x > 0.92 && vNmMat.x < 0.96 ) for ( int i = 0; i < ${POURS}; i ++ ) {
         vec2 q = abs( vRock.xz - uDamp[ i ].xy );
         diffuseColor.rgb *= 1.0 - 0.8 * uDamp[ i ].z * ( 1.0 - smoothstep( 0.47, 0.56, max( q.x, q.y ) ) );

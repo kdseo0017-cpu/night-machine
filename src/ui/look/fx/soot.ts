@@ -1,6 +1,7 @@
 /**
  * Soot on the walls of the base, from what struck the ground before them. It stays until somebody repairs that wall, and
- * goes with the repair, as much of it as of the damage. One number for every tile; the wall's own shader reads it (walls.ts).
+ * goes with the repair, as much of it as of the damage. One number for every tile. The wall of the
+ * game knows nothing of it: whoever makes a Soot lays it over that wall's shader.
  * For looking only: nothing of it is saved. [All numbers: Claude, for testing]
  */
 import * as THREE from 'three';
@@ -13,9 +14,7 @@ const REACH = { full: 1.1, none: 3.2, one: 0.55 } as const;
 
 const none = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat);
 none.needsUpdate = true;
-/** Shared with the wall: the map, and one over its size; 0 = no wall has any. */
-export const SOOT = { uSoot: { value: none as THREE.Texture }, uSootOf: { value: new THREE.Vector2() } };
-export const SOOT_PARS = /* glsl */ `
+const SOOT_PARS = /* glsl */ `
   uniform sampler2D uSoot; uniform vec2 uSootOf;
   ${SOIL_NOISE}
   // how black the wall is there: in tongues that climb it, never the same twice
@@ -23,7 +22,7 @@ export const SOOT_PARS = /* glsl */ `
     if (uSootOf.x <= 0.0) return 0.0;
     float s = textureLod(uSoot, p.xz * uSootOf, 0.0).r; if (s < 0.01) return 0.0;
     vec2 q = p.xz + p.y * vec2(0.37, 0.23);
-    return smoothstep(0.0, 0.5, s * 1.35 - soN(q * 1.3) * 0.4 - soN(q * 4.1) * 0.25 - soN(q * 11.0) * 0.12) * min(1.0, 0.45 + s);
+    return smoothstep(0.0, 0.5, s * 1.2 + 0.12 - soN(q * 1.3) * 0.4 - soN(q * 4.1) * 0.25 - soN(q * 11.0) * 0.12) * min(1.0, 0.45 + s);
   }`;
 
 export class Soot {
@@ -32,6 +31,32 @@ export class Soot {
   /** How damaged those tiles were when last looked at. */
   private readonly was = new Map<number, number>();
   private map: THREE.DataTexture | null = null;
+  /** The map, and one over its size; 0 = no wall has any. */
+  private readonly uniforms = { uSoot: { value: none as THREE.Texture }, uSootOf: { value: new THREE.Vector2() } };
+  private readonly undo: (() => void)[] = [];
+
+  /** `scene` = where the walls are. */
+  constructor(scene?: THREE.Scene) {
+    scene?.traverse((o) => {
+      const { material } = o as THREE.Mesh;
+      if (material instanceof THREE.Material && material.name === 'wall') this.over(material);
+    });
+  }
+  private over(material: THREE.Material): void {
+    const { onBeforeCompile, customProgramCacheKey } = material;
+    const key = customProgramCacheKey.call(material);
+    material.onBeforeCompile = (sh, renderer) => {
+      onBeforeCompile.call(material, sh, renderer);
+      Object.assign(sh.uniforms, this.uniforms);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${SOOT_PARS}`).replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 1.0 - 0.86 * nmSootAt( vRock );');
+    };
+    material.customProgramCacheKey = () => `${key} soot`;
+    material.needsUpdate = true;
+    this.undo.push(() => {
+      Object.assign(material, { onBeforeCompile, customProgramCacheKey });
+      material.needsUpdate = true;
+    });
+  }
 
   /** `blows` = what struck the ground since the last time. */
   update({ b, d, map, cfg }: Board, blows: readonly Blow[]): void {
@@ -83,8 +108,8 @@ export class Soot {
     data.fill(0);
     for (const [tile, much] of this.on) data[tile] = Math.round(255 * much);
     this.map.needsUpdate = true;
-    SOOT.uSoot.value = this.map;
-    SOOT.uSootOf.value.set(this.on.size > 0 ? 1 / w : 0, 1 / h);
+    this.uniforms.uSoot.value = this.map;
+    this.uniforms.uSootOf.value.set(this.on.size > 0 ? 1 / w : 0, 1 / h);
   }
 
   /** 0-1: how black that tile is. */
@@ -95,11 +120,12 @@ export class Soot {
   clear(): void {
     this.on.clear();
     this.was.clear();
-    SOOT.uSootOf.value.set(0, 0);
+    this.uniforms.uSootOf.value.set(0, 0);
   }
   dispose(): void {
     this.clear();
-    SOOT.uSoot.value = none;
+    for (const back of this.undo) back();
+    this.uniforms.uSoot.value = none;
     this.map?.dispose();
   }
 }
