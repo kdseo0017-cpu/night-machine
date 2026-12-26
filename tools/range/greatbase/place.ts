@@ -14,7 +14,7 @@ export const deckOf = (base: Base) => (x: number, y: number): boolean => base.mo
 const FOUR = [[0, -1], [0, 1], [-1, 0], [1, 0]] as const;
 const key = (x: number, y: number): string => `${x},${y}`;
 /** Two great guns keep this many tiles between their middles: each is to be seen by itself. */
-const APART = 4.6;
+const APART = 4;
 
 /** The walls of the empty base: outer ones, and those between two rooms. */
 export function wallsOf(base: Base): { outer: Set<string>; inner: Set<string> } {
@@ -123,7 +123,7 @@ export function depth(site: Site, s: Place): number {
 /** The same place with the deck on another side, so that the launcher looks to where most of what it reaches lies. */
 export function turned(site: Site, all: readonly Slot[], set: readonly Slot[], stands: readonly Slot[], weigh: (t: number) => number): Slot[] {
   const out = [...set];
-  const worth = (s: Slot): number => { const { d, b } = site.g; let v = 0; for (const t of s.reach) { const [x, y] = [(t % d.width) - b.deck.x + 0.5 - s.x, Math.floor(t / d.width) - b.deck.y + 0.5 - s.y]; if (x * Math.cos(s.angle) + y * Math.sin(s.angle) > 0.5 * Math.hypot(x, y)) v += weigh(t); } return v; };
+  const worth = (s: Slot): number => { const { d, b } = site.g; let v = 0; for (const t of s.reach) { const [x, y] = [(t % d.width) - b.deck.x + 0.5 - s.x, Math.floor(t / d.width) - b.deck.y + 0.5 - s.y]; if (x * Math.cos(s.angle) + y * Math.sin(s.angle) > 0.8 * Math.hypot(x, y)) v += weigh(t); } return v; };
   set.forEach((s, i) => { out[i] = all.filter((q) => q.x === s.x && q.y === s.y && ![...stands, ...out.filter((_, k) => k !== i)].some((o) => clash(o, q))).sort((a, b) => worth(b) - worth(a))[0] ?? s; });
   return out;
 }

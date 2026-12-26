@@ -138,6 +138,8 @@ export function legal(base: Base, crowd = 0, peace = true, look?: (g: Board) => 
     used.add(t);
   }
   const beam = guns.filter((x) => x.on === 'floor').flatMap(({ x, y, w, h }) => Array.from({ length: w * h }, (_, i) => at(x + (i % w), y + Math.floor(i / w))));
+  // The launcher's pods reach a tile out over the floor: nothing is put under their mouths.
+  const mouths = guns.filter((x) => x.id === 'rockets').flatMap(({ cx, cy, angle }) => { const [c, d] = [Math.round(Math.cos(angle)), Math.round(Math.sin(angle))]; return [-1, 0].map((n) => at(cx + (c > 0 ? 1 : c < 0 ? -2 : n), cy + (d > 0 ? 1 : d < 0 ? -2 : n))); });
   /** The tiles beside a block of wall, or beside the beam gun, from which an otter could load the gun on it. */
   const beside = ({ x, y, w, h }: (typeof guns)[number]): number[] => [
     ...Array.from({ length: w }, (_, i) => [at(x + i, y - 1), at(x + i, y + h)]), ...Array.from({ length: h }, (_, j) => [at(x - 1, y + j), at(x + w, y + j)]),
@@ -151,7 +153,7 @@ export function legal(base: Base, crowd = 0, peace = true, look?: (g: Board) => 
     const o = makeObject(g.cfg, b.nextId++, def, at(x, y), turned, flipped);
     b.objects.push(o);
     anew();
-    if (beam.some((t) => g.d.objectOn[t] === o.id || g.d.fronts.some((f) => f.id === o.id && f.tile === t)) || !loaded()) {
+    if (mouths.some((t) => g.d.objectOn[t] === o.id) || beam.some((t) => g.d.objectOn[t] === o.id || g.d.fronts.some((f) => f.id === o.id && f.tile === t)) || !loaded()) {
       b.objects.pop();
       anew();
       return false;
@@ -163,7 +165,7 @@ export function legal(base: Base, crowd = 0, peace = true, look?: (g: Board) => 
   for (const [x, y] of plan.steps) if (!fits('firingStep', x, y, false)) left.push(`firingStep ${x},${y}`);
   for (const { def, x, y, turned } of plan.room!) if (def !== 'heart' && def !== 'rig' && !fits(def, x, y, turned)) left.push(`${def} ${x},${y}`);
   for (const { def, x, y } of plan.crops!) {
-    if (beam.includes(at(x, y)) || cropProblem(g, def, at(x, y))) { left.push(`${def} ${x},${y}`); continue; }
+    if (beam.includes(at(x, y)) || mouths.includes(at(x, y)) || cropProblem(g, def, at(x, y))) { left.push(`${def} ${x},${y}`); continue; }
     b.crops[String(at(x, y))] = newCrop(def);
     crops.push({ def, x, y });
     anew();

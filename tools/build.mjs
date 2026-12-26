@@ -11,7 +11,7 @@
 //   node tools/build.mjs forms [pack ...]  -> dist/forms.html (weapons on trial, tools/range/packs; with names only those: dist/forms-<name>.html)
 //   node tools/build.mjs bodies           -> dist/bodies.html (the great guns side by side; tools/range/bodies.mjs)
 //   node tools/build.mjs together         -> dist/together.html (all of them on one base; tools/range/TOGETHER.md)
-//   node tools/build.mjs greatbase        -> dist/greatbase.html (three shapes of a base of nine modules; tools/range/greatbase.mjs takes their pictures)
+//   node tools/build.mjs greatbase        -> dist/greatbase.html (the battleship and three smaller bases; tools/range/greatbase.mjs takes their pictures)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -102,7 +102,15 @@ async function buildTogether(entry = 'together') {
   const only = (name) => name !== 'fire' ? undefined : /^(slant|slantb|trio|plate|mouth|mouthb)[.-]/;
   const baked = ['fire', 'light', 'rail', 'thermite'].map((name) => [join(range, 'baked', name), only(name)]);
   for (const [dir] of baked) if (!existsSync(dir)) throw new Error(`no ${dir}: see tools/range/TOGETHER.md`);
-  await buildPage({ entry: join(range, `${entry}.ts`), page: join(range, 'together.html'), out: `${entry}.html`, minify: false, baked });
+  // The look knows the hull as four rectangles at most; ground beside a part it does not know goes dark as if it lay far off. A large base has more.
+  const plugins = entry !== 'greatbase' ? [] : [{ name: 'hull', setup(b) {
+    b.onLoad({ filter: /look[\\/]gl[\\/]lit\.ts$/ }, ({ path }) => {
+      const text = readFileSync(path, 'utf8'), more = text.replace('MAX_HULL = 4;', 'MAX_HULL = 12;');
+      if (more === text) throw new Error('build greatbase: MAX_HULL is set in another way');
+      return { contents: more, loader: 'ts' };
+    });
+  } }];
+  await buildPage({ entry: join(range, `${entry}.ts`), page: join(range, 'together.html'), out: `${entry}.html`, plugins, minify: false, baked });
 }
 
 /** Bodies out of the history: the thermite gun before its lid and spout; the rocket launcher and the railgun as they stand on their own branches (git fetch origin claude/weapons-fire claude/weapons-rail). */

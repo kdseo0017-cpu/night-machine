@@ -1,5 +1,5 @@
 /**
- * The great base, three shapes of it, by day and in a battle at night (tools/range/greatbase/README.md): the look of the game and
+ * The great base: a battleship and three smaller shapes, by day, in a calm night and in a battle at night (tools/range/greatbase/README.md): the look of the game and
  * the weapons on trial as they are (mounts.ts). Pictures only. `node tools/build.mjs greatbase`, then `node tools/range/greatbase.mjs`
  */
 import * as THREE from 'three';
@@ -32,7 +32,8 @@ SUN_DIR.set(-0.66, 0.44, -0.6).normalize();
 document.getElementById('panel')?.remove();
 const view = document.getElementById('view') as HTMLElement;
 
-const set = { base: 'battleship', sky: 'night' as 'day' | 'night', crowd: 500, rooms: 1.7, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
+const set = { base: 'battleship', /** `calm`: a night without monsters, every gun at rest. */
+  sky: 'night' as 'day' | 'calm' | 'night', crowd: 500, rooms: 1.7, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
 /** Seconds after which each kind fires first; two of a kind follow one another as their own files say. */
 let at: Record<string, number> = { rockets: 0.6, autocannon: 0.2, thermite: 0.7, pulse: 3.1, rail: 3.5, light: 3 };
 /** How much of the beam's darkening of the base is left: here all of it is to be seen. */
@@ -134,12 +135,12 @@ function beam(stage: Stage): { guest: Guest; it: LightGuest } {
   it.set(1, 2, 3);
   (it as unknown as { great: { mark: { x: number; y: number } } }).great.mark = { x: mark[0], y: mark[1] };
   // It charges for six seconds; here it is well on its way when the picture begins.
-  (it as unknown as { great: { t: number } }).great.t = set.sky === 'day' ? 0 : Math.max(0, 6 - (at.light as number));
+  (it as unknown as { great: { t: number } }).great.t = set.sky !== 'night' ? 0 : Math.max(0, 6 - (at.light as number));
   let late = Math.max(0, (at.light as number) - 6);
   const guest: Guest = {
     update(dt, board, s) {
       late -= dt;
-      it.update(late > 0 || set.sky === 'day' ? 0 : dt, board, s);
+      it.update(late > 0 || set.sky !== 'night' ? 0 : dt, board, s);
     },
     light: (rig, calm) => it.light(rig, calm), draw: (s, where) => it.draw(s, where), over: () => it.over(), adapt: (tier) => it.adapt(tier), hotAir: () => it.heat,
     get ready() { return it.ready; }, get dim() { return it.dim * DIMS; }, dispose: () => it.dispose(),
@@ -195,6 +196,14 @@ function stiffen(): void {
   const mend = (m: unknown): void => {
     if (!(m instanceof THREE.ShaderMaterial) || done.has(m)) return;
     done.add(m);
+    if (m.name === 'bleach') {
+      // The beam lays an earlier copy of the picture over a square of 88 tiles, and what the other weapons have lit since then
+      // is gone in it, up to a hard edge. Here it only darkens where it does nothing else.
+      const last = /gl_FragColor = vec4\(bare \* \(1\.0 - ([^;]+)\), 1\.0\);/;
+      if (!last.test(m.fragmentShader)) throw new Error('greatbase: the beam bleaches in another way');
+      m.fragmentShader = m.fragmentShader.replace(last, `float own = smoothstep(0.0, 0.12, k + abs(push) + dust + ash), dim = $1 * smoothstep(43.0, 30.0, r), all = 1.0 - (1.0 - own) * (1.0 - dim);
+        gl_FragColor = vec4(bare * own * (1.0 - dim) / max(all, 1e-3), all);`);
+    }
     if (/texture2D\(tUnder, /.test(m.fragmentShader)) m.fragmentShader = STILL + m.fragmentShader.replace(/texture2D\(tUnder, /g, 'unbent(tUnder, ');
     else if (m.fragmentShader.includes('return vUv + k * ')) m.fragmentShader = STILL + m.fragmentShader.replace('return vUv + k * ', 'return vUv + k * (1.0 - deckAt(vUv)) * ');
     else return;
@@ -207,7 +216,7 @@ function stiffen(): void {
 
 function begin(): void {
   scheme.light.keep.light = KEPT_AS * set.keep;
-  const base = here(), day = set.sky === 'day', { plan, ...told } = legal(base, set.crowd, day);
+  const base = here(), day = set.sky === 'day', rest = set.sky !== 'night', { plan, ...told } = legal(base, set.crowd, rest);
   verdict = told;
   arena = new Arena(plan, () => (day ? 12 : 22));
   arena.launching = false;
@@ -225,15 +234,15 @@ function begin(): void {
   for (const id of ['rockets', 'autocannon', 'thermite', 'pulse'] as const satisfies readonly Id[]) paintr.invite((stage) => {
     const it = mountOf(id).make(stage, field);
     it.set(base[id], deck);
-    it.wind(day ? 1e6 : at[id] as number);
+    it.wind(rest ? 1e6 : at[id] as number);
     mounted.push(it);
     return it.guest;
   });
   base.rails.forEach(({ of, guns }, n) => paintr.invite((stage) => {
     const it = new RailTrial(stage, field);
-    it.empty = day;
-    it.set(guns.map((g) => ({ x: g.x - of[0], y: g.y - of[1], angle: g.angle, ...(day ? { aim: g.angle } : {}) })), { x: deck.x + of[0], y: deck.y + of[1], size: 9 });
-    it.wind(day ? 1e6 : (at.rail as number) - 1.1 + n * 0.12);
+    it.empty = rest;
+    it.set(guns.map((g) => ({ x: g.x - of[0], y: g.y - of[1], angle: g.angle, ...(rest ? { aim: g.angle } : {}) })), { x: deck.x + of[0], y: deck.y + of[1], size: 9 });
+    it.wind(rest ? 1e6 : (at.rail as number) - 1.1 + n * 0.12);
     mounted.push(it);
     return it;
   }));
@@ -243,7 +252,7 @@ function begin(): void {
     return guest;
   });
   paintr.invite(() => walls);
-  if (!day) arena.pull(true);
+  if (!rest) arena.pull(true);
   look();
 }
 /** The whole base, or its best corner from near; `across` = other tiles from top to bottom than its plan says. */

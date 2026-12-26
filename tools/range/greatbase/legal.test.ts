@@ -13,7 +13,7 @@ describe('the great base', () => {
     const { yes, problems } = legal(base);
     expect(problems).toEqual([]);
     expect(yes).toBe(true);
-    expect(base.modules).toHaveLength(9);
+    expect(base.modules).toHaveLength(base.id === 'battleship' ? 13 : 9);
   });
 
   it('says what cannot be built', () => {
@@ -23,6 +23,6 @@ describe('the great base', () => {
     // A straight gun in the middle of a room fires at its own walls.
     expect(why({ autocannon: [{ x: 14, y: -4, angle: 0 }] })).toContain('it sees');
     expect(why({ mortars: [[12, 2]] })).toContain('noMountBase');
-    expect(why({ beam: { ...ship.beam, prisms: [[44.5, 7.5]] } })).toContain('tiles from the one before');
+    expect(why({ beam: { ...ship.beam, prisms: [[44.5, 7.5]] } })).toContain('tiles from the gun');
   });
 });

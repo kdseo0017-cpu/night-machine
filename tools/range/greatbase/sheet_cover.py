@@ -1,4 +1,4 @@
-"""Weak spots before and after, and how each kind of great gun shares the round: python3 tools/range/greatbase/sheet_cover.py <cover.json> <out.png> <title>"""
+"""Weak spots before and after, and how each kind of great gun shares the round: python3 tools/range/greatbase/sheet_cover.py <cover.json> <out.png> <title> <name of the layout before> <name of the one after>"""
 import json, os, sys, time
 from PIL import Image, ImageDraw, ImageFont
 
@@ -47,7 +47,7 @@ for key, name, colour, r in GUNS:
     x += 2 * q + 6 + d.textlength(name, font=font(19 * S)) / S + 24
 RED = lambda n: (196, 24, 20, 235) if n == 0 else (226, 74, 52, 200) if n == 1 else None
 ALL = [g[0] for g in GUNS]
-for i, (key, name) in enumerate((('before', '전: 포 배치 1'), ('after', '후: 포 배치 2'))):
+for i, (key, name) in enumerate((('before', f'전: {sys.argv[4]}'), ('after', f'후: {sys.argv[5]}'))):
     m, ox = data[key], PAD + i * (w * BIG + PAD)
     n = m['report']['1-2']
     text(ox, 100, name, 25)
@@ -72,7 +72,7 @@ for i, (kind, dots, name, when) in enumerate(KINDS):
     ship(ox, oy + 34, small, data[when], list(cells.items()), [dots] + (['beam'] if kind == 'prism' else []), 1.7)
     text(ox, oy + 40 + LINE(small), f"벽 앞 2칸 {k['rings'][0]}% · 3~6칸 {k['rings'][1]}% · 7~12칸 {k['rings'][2]}%", 18)
 y += 2 * (LINE(small) + 100) + 4
-NOTES = [['빨강 = 약한 곳: 벽에서 6칸 안, 작은 포가 하나만 닿거나(연함) 하나도 닿지 않는 땅(진함).', '아래 지도: 포 한 문마다 다른 색, 같은 종류끼리 겹치면 어두운 갈색. 기관포 한 문은 기본 포탑 둘로 셈했다.', '로켓은 벽에서 4칸 넘게, 테르밋포는 3칸 넘게 들여 안쪽 벽과 거기 붙인 벽 위에 세웠다. 5칸 넘게 들이면 벽 앞이 오히려 덜 닿는다.'],
+NOTES = [['빨강 = 약한 곳: 벽에서 6칸 안, 작은 포가 하나만 닿거나(연함) 하나도 닿지 않는 땅(진함).', '아래 지도: 포 한 문마다 다른 색, 같은 종류끼리 겹치면 어두운 갈색. 기관포 한 문은 기본 포탑 둘로 셈했다.', '로켓은 벽에서 4칸 넘게 들여 세웠고, 테르밋포는 바깥벽 바로 뒤에 세워 서로의 안 닿는 자리를 메운다.'],
          ['기본 포탑·화염·박격포의 사거리는 게임의 값. 큰 포의 사거리는 아직 정해지지 않아 어림한 값:', '레일건 24, 로켓 5~15, 테르밋 4~12, 기관포 15, 펄스 16, 빛줄기는 거울탑에서 30칸.', '레일건·기관포·펄스는 벽에 막힌다. 로켓·테르밋·박격포는 넘겨 쏜다.']]
 for c, lines in enumerate(NOTES):
     for n, line in enumerate(lines): text(PAD + c * (W - 2 * PAD) * .545, y + n * 28, line, 17)
