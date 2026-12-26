@@ -13,7 +13,17 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 Compared with the last one, `c69cc1e`. Its saves do not open (save version 38 instead of 30: where each monster means to strike follows a new rule, every otter remembers whom it was told to shoot at, goods never lie on what is built, and a crop can be ordered to be harvested at once).
 
 - **Shooting skill counts for more:** each level is worth 5 points of hit chance instead of 2, counted from level 2 instead of 5. With the gun's 80 % that is 70 % at level 0, 90 % at level 4 and every shot from level 6 on. From level 7 on each level also fires 5 % faster; the window of the otter says so.
-- **The otters' gun is a basic turret in the hand:** a shot every 0.5 s instead of every second, and 10 tiles of range instead of 8. How often it hits is still a matter of the skill. NOT READY FOR A FILE YET: the raids are too easy with it until the lab's sizes are in.
+- **The otters' gun is a basic turret in the hand:** a shot every 0.5 s instead of every second, and 10 tiles of range instead of 8. How often it hits is still a matter of the skill.
+- **From the third raid on more monsters come,** because the otters shoot so much better; the first keeps its size, and the second nearly does (24 instead of 21 in games played by bots). How many more is the lab's number, on trial. In whole games to day 24 the bots do a little better than before the new gun: the standard one held 202 of 206 raids (184 of 194 before), the weak novice 64 of 75 (57 of 73). Without luck and without the hidden help:
+
+| Monsters in a raid, in brackets those with a shell | day 2 | day 6 | day 11 | day 15 | day 19 | day 24 | day 28 |
+|---|---|---|---|---|---|---|---|
+| The base stays as it is, before | 14 | 21 (2) | 27 (3) | 33 (4) | 37 (5) | 42 (5) | 45 (6) |
+| now | 14 | 21 (3) | 33 (4) | 41 (5) | 47 (6) | 53 (7) | 58 (7) |
+| The base grows, before | 14 | 21 (2) | 27 (3) | 36 (5) | 48 (6) | 59 (7) | 68 (8) |
+| now | 14 | 21 (3) | 33 (4) | 45 (6) | 58 (7) | 71 (9) | 80 (10) |
+
+- The third start, a big raid at once, has 48 monsters instead of 40. The lever alone holds it 137 times in 200; with the new gun and 40 it was 198 times, with the old gun 127.
 - **The fourth otter is a special one.** It has three talents, or a genius and one talent (half the time each), at levels 5, 4 and 3, in what the crew has nobody for: first shooting, crafting, building, research and mining, then care, cooking and growing, and else where many hands help. The green notice and the log say what it is good at when it joins.
 - **The advice about fuel before the dark wants an hour to spare.** "Depart now" and "depart in so many seconds" are said only with that much left over. When the fuel only just lasts the line says so, and between which two moments to depart. Hours of fuel that suffice never look short for the rounding any more (96 / 97 all through the dark).
 - **The flame turret heats 10 tiles far** instead of 7, and its jet is seen to end where the heat ends. By itself it still fires only at what comes within 7 tiles. **It can be pointed at the ground:** in a raid a right click on the ground outside with flame turrets selected has them hold that direction; they burn that way whenever a monster stands there and aim by themselves while none does. The same place again takes it back. Where its fire could reach nothing, as on the far side of the machine, the click is refused and says why.
