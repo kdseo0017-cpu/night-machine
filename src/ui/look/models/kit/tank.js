@@ -1,6 +1,6 @@
 // The fuel tank, 2 x 1, its long side along x [director 2026-12-24]: a cylinder of plain steel that lies in two cradles,
-// and along its back one long, broad window. Empty it is a black hollow; the fuel in it is amber, thick and uneven like
-// crude oil, and rises from the end with the outlet [director 2026-12-26: colour where there is fuel, black where there is
+// and along its back one long, broad window. Empty it is a black hollow; the fuel in it is dark amber, thick, deeper
+// towards the rims, and rises from the end with the outlet [director 2026-12-26: colour where there is fuel, black where there is
 // none]. No scale, no hand: how full it is one sees by how much of the window has colour.
 //   state: { x, z, yaw, fill: 0..1, hurt }
 import { addFaces, blot, clamp01, Mesher, mixPaint, own, Rig, rng, shardFaces, TAU, tone } from './kit.js';
@@ -10,9 +10,12 @@ const R = 0.42, Y = 0.45, TOP = Y + R, FLAT = { bevel: 0 };
 /** The window: half its length, and its width. A turned tank has the end at -x below, so that the level rises up the picture. */
 const GLASS = { long: 0.72, wide: 0.27 };
 const STEEL = own('#64655f', 0.75, 0.08), DARK = own('#33363a', 0.75, 0.1), CRADLE = own('#3b3f43', 0.75, 0.1), FRAME = own('#1d1f21', 0.8), EMPTY = own('#08090a', 0.9), SHEEN = own('#2b3034', 0.8), BLACK = own('#1c1d1e', 0.9);
-const FUEL = own('#a8772a', 0.8), DEEP = tone(FUEL, 0.6), THIN = tone(FUEL, 1.15), EDGE = own('#d8ab5c', 0.8);
-/** Here and there it has a trace of light of its own, far below that of a lamp: at night, on a deck without a light, it is still amber and not black. */
-const TRACE = glowPaint('#c8922e', 1, 1), DIM = 0.13;
+/**
+ * The fuel, deep at the rims and clearer towards the middle, the gleam of the glass over it, and the edge where it ends.
+ * All of it has a trace of light of its own, far below that of a lamp: at night, on a deck without a light, it is still
+ * amber and not black, and by day it keeps its depth.
+ */
+const FUEL = glowPaint('#b8821e', 1, 1), DEEP = glowPaint('#452a09', 1, 1), GLEAM = glowPaint('#d09a4a', 1, 1), EDGE = glowPaint('#e0ad58', 1, 1), DIM = 0.155;
 /** What ran out: the same, spread thin over the floor and dirty. */
 const GRAIN = own('#3d3019', 0.85);
 
@@ -26,21 +29,19 @@ export function build({ cap = 1 } = {}) {
     m.box(0, TOP - 0.02, 0, 2 * long + 0.075, 0.08, wide + 0.075, FRAME, { bevel: 0.012 });
     m.plane(0, TOP + 0.022, 0, 2 * long, wide, EMPTY);
     // One faint gleam along it, so that it is glass and no hole.
-    m.plane(0, TOP + 0.024, -0.3 * wide, 1.84 * long, 0.022, SHEEN);
+    m.plane(0, TOP + 0.024, -0.3 * wide, 2 * long, 0.022, SHEEN);
     // The outlet, where the cans are filled.
     m.cyl(-0.91, Y - 0.12, 0, 0.055, 0.12, 9, DARK, { axis: 'x', bevel: 0.01 });
     m.box(-0.92, Y - 0.02, 0, 0.05, 0.05, 0.26, DARK, { bevel: 0.012 });
   });
   m.part('level', -long, TOP + 0.026, 0, () => {
-    // One skin whose colour changes from corner to corner: darker along the rims, and in long, slow drifts between them.
-    const r = rng(12), nx = 16, nz = 6, at = [];
-    for (let k = 0; k <= nx; k++) for (let j = 0; j <= nz; j++) {
-      const drift = 0.62 + 0.26 * Math.sin(k * 0.55 + j * 1.9) + 0.2 * (r() - 0.5);
-      at.push(m.v((k / nx - 0.5) * 2 * long, TOP + 0.026, (0.5 - j / nz) * wide, 0, 1, 0, j % nz === 0 ? TRACE : mixPaint(DEEP, THIN, clamp01(drift))));
-    }
-    for (let k = 0; k < nx; k++) for (let j = 0; j < nz; j++) { const a = k * (nz + 1) + j; m.q(at[a], at[a + nz + 1], at[a + nz + 2], at[a + 1]); }
+    // One skin whose colour changes only across the window. Nothing runs along it, or it would be wood.
+    const nz = 10, at = [-long, long].map((x) => [...Array(nz + 1).keys()].map((j) => m.v(x, TOP + 0.026, (0.5 - j / nz) * wide, 0, 1, 0, mixPaint(DEEP, FUEL, Math.sin((Math.PI * j) / nz)))));
+    for (let j = 0; j < nz; j++) m.q(at[0][j], at[1][j], at[1][j + 1], at[0][j + 1]);
+    // The gleam of the glass runs on over it.
+    m.plane(0, TOP + 0.028, -0.3 * wide, 2 * long, 0.022, GLEAM);
   }, 'tank');
-  m.part('edge', -long, TOP + 0.03, 0, () => m.plane(-long, TOP + 0.03, 0, 0.034, wide, EDGE), 'tank');
+  m.part('edge', -long, TOP + 0.032, 0, () => m.plane(-long, TOP + 0.032, 0, 0.034, wide, EDGE), 'tank');
   // Burst: a hole torn into its back, plates bent out of it, and what ran out.
   m.part('hurt', 0, 0, 0, () => {
     blot(m, 0.2, TOP + 0.03, 0.02, 0.36, 0.3, 4, BLACK);
