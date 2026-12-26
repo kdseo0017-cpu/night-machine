@@ -279,6 +279,8 @@ export interface Stage {
   shove(blow: Blow, dx: number, dy: number): void;
   /** The camera goes on trembling as hard as this until something else is said: 1 = heavy. */
   quake(k: number): void;
+  /** For so many seconds all great flashes are this guest's own: the others are held down meanwhile. */
+  hold(seconds: number): void;
 }
 
 function heatOf(g: Guest): number {
@@ -318,7 +320,11 @@ export class LookFx {
   private seeds = 1;
   private readonly jolt = new Jolt();
   private now = 0;
+  /** Seconds since the last picture. */
+  private passed = 0;
   private bigFlashes: number[] = [];
+  /** Somebody has all great flashes to itself for a while (`Stage.hold`). */
+  private held = { by: 0, until: -1 };
   /** Tiles per second the machine drives, smoothed: across, down, and in all. The air stays behind with the ground. */
   private pace = { x: 0, y: 0, speed: 0 };
   /** How many times its normal speed the game runs at. What would flash far more often then flashes less. */
@@ -452,6 +458,7 @@ export class LookFx {
   /** Whether another flash may light a large part of the screen now. */
   private bigFlash(): 'new' | 'same' | 'none' {
     const now = this.time();
+    if (now < this.held.until) return 'none';
     // What goes off in the same moment is one flash.
     if (this.rush <= 6 && this.bigFlashes.some((at) => now - at < 0.05)) return 'same';
     this.bigFlashes = this.bigFlashes.filter((at) => now - at < 1);
@@ -487,6 +494,7 @@ export class LookFx {
   update(board: Board, show: Show, dt: number): void {
     this.board = board;
     this.now += dt;
+    this.passed = dt;
     this.jolt.update(dt);
     for (const g of this.guests) g.update(dt, board, show);
     if (dt <= 0) return;
@@ -533,7 +541,11 @@ export class LookFx {
       if (p.age < flame.life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, lamp.reach, FLASH.muzzle, lamp.k * p.light * (1 - smoothstep(0.35, 1, p.age / flame.life)) * (calm ? 0.5 : 1));
     }
     this.flames.light(rig, calm);
-    for (const g of this.guests) g.light(rig, calm);
+    this.guests.forEach((g, i) => {
+      rig.owner = i + 1;
+      g.light(rig, calm);
+    });
+    rig.owner = 0;
     for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * MOUTH.ahead, WALL_H + MOUTH.up + 0.1, p.y + Math.sin(p.angle) * MOUTH.ahead, 4, FLASH.muzzle, 11 * p.k * (1 - p.age / 0.16) * spike);
     for (const p of this.blasts) {
       if (p.age > 2) continue;
@@ -560,6 +572,10 @@ export class LookFx {
       const [x, y, z] = shellAt(s, u);
       // Only its hot tail shines, while it rises. A shell that is over in a blink would throw a flash along its way.
       if (u < SHELL.cold) rig.flash(x, y, z, 3, FLASH.shell, (3 * (1 - u / SHELL.cold)) / this.rush ** 2);
+    }
+    if (this.guests.length > 0) {
+      rig.sharing.first = this.time() < this.held.until ? this.held.by : 0;
+      rig.share(this.passed, () => this.bigFlash());
     }
   }
 
@@ -1028,6 +1044,7 @@ export class LookFx {
     const guest = make({
       scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared,
       shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => (this.jolt.quake = k),
+      hold: (seconds) => (this.held = { by: this.guests.indexOf(guest) + 1, until: this.time() + seconds }),
     });
     this.guests.push(guest);
     return guest;

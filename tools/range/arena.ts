@@ -50,6 +50,8 @@ export interface Plan {
   otters?: readonly Spot[];
   /** No weapon of the game fires: one wants to see the one on trial. */
   quiet?: boolean;
+  /** Closed modules beside the first one, by their corners. */
+  modules?: readonly { x: number; y: number; closed: boolean }[];
   /** Seconds in which the ring of a great blast runs out, if not `SHOVE`. */
   shove?: number;
   /** One much larger than the rest, slow, that comes from there (tiles from the corner of the base). The game has none yet. */
@@ -138,7 +140,7 @@ export class Arena {
         start: {
           ...battle.start,
           // One closed module.
-          modules: [],
+          modules: [...(plan.modules ?? [])],
           gaps: [],
           wrecks: [],
           doors: [{ def: 'door', x: 6, y: 8 }],
