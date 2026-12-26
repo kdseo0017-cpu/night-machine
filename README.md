@@ -17,3 +17,4 @@ Files for the branch `claude/weapons-thermite`; no code here.
   `sixth-rough-*.mp4`, `sixth-cover-1.5s.png`: the whole range burns; the map beside it shows iron (pale), glowing ground (orange) and bare ground (grey) inside the oval, 1.5 s after the burst.
   From here on every round has a number and its time (Korean) in the name and in the picture. The sixth clips are number 6.
   `thermite-07-*-1226-1256`: great blows lead, pale iron on black slag with thin cracks, a torn rim with stragglers, scorched sand, air drawn in, an unbroken line of flight; four guns on one wall a third of a second apart, side by side and all on one place (these two carry no label in the picture).
+  `thermite-08-*-1226-1531`: the last round of the look: one gun by night, near; four guns by day in light quality at the distance of the game; the course in twelve moments, in seconds after the shot. Code: commit 540e392.
