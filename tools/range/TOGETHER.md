@@ -5,7 +5,7 @@ For looking only. No rule of the game is in it and none was changed; nothing her
 2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26, picture 7): rockets round 12 with the final body 5-3 (c2a2bfb, two by
 three tiles), autocannon 6 (7e91b9f), thermite with body 4-1 (a9b5170, confirmed by the director) on round 6 of the common ground
 (05a65a3), beam 7 (5bf1c01 and its mend bb5b638, sheets `baked/light-07/` of its files branch, put into `baked/light/`), railgun 3 (44116aa), pulse 7-1 (eee97ad, it acts on
-monsters and the air only; not yet confirmed by the director). With the checks (2b06c96) and the wind
+monsters and the air only; not yet confirmed by the director). With the checks (61a9292) and the wind
 (9627c67).
 
 Of the autocannon only its own commits were taken: its branch also holds file 14 of the game, which is not in the trunk yet, and the
