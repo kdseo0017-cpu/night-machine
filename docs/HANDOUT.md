@@ -1,6 +1,6 @@
 # What the next file for the director holds
 
-Kept with every merge into `claude/build-3-pause`, where the next file is joined before it goes into the trunk, `claude/build-3-play-notes` (`docs/BRANCHES.md`). Every file for the director is built from it: `npm run build` → `dist/night-machine.html`. When a file has gone out, its part moves down under "Handed out".
+Kept with every merge into `claude/build-3-pause`, the trunk, where work is joined; `claude/build-3-play-notes` always points at the last file given to the director (`docs/BRANCHES.md`). Every file for the director is built from the trunk: `npm run build` → `dist/night-machine.html`. When a file has gone out, its part moves down under "Handed out".
 
 ## Not in it yet, though the director asked for it
 

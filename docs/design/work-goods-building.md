@@ -351,7 +351,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
    | 1 | down: nothing else counts | body 1 |
    | 2 | lever down, or its own combat stance | body 10.1 for what is finished first |
    | 3 | order of the player | 13.1–13.6 |
-   | 4 | urgent bleeding (build 4) | body 3, 4.3 |
+   | 4 | urgent bleeding (build 4) *(open, for the director, addendum 57: whether an otter on a platform loads a turret before it helps a bleeding comrade; today it does)* | body 3, 4.3 |
    | 5 | urgent fuel | 3.5–3.7 |
    | 6 | carry, feed, (build 4) treat | body 3, 4.2 |
    | 7 | critical meal: hunger 0, or malnutrition 40 % and hunger below 15 | otters' day 4 |
@@ -363,6 +363,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
    | 13 | ordinary meal | otters' day 7 |
    | 14 | ordinary sleep, rest cure | otters' day 5.6, 6.8 |
    | 14a | a crop that the player wants harvested now ([ops 2026-12-26, for testing]) | otters' day 12.5a |
+   | – | loading turrets: when it calls and who goes, in peace, from the alarm on and in a fight (addenda 56 to 58, for testing) | raids and screen 3.6 |
    | 15 | the table; since build 3 the workbench and the refinery are in its crafting column, the research bench in its research column | 1, 2 |
    | 16 | going to bed early for the watch of a dark night | otters' day 5.15 |
    | 17 | passing the time, posts on the road (decided 2026-12-24) | 12.8, 12.9 |

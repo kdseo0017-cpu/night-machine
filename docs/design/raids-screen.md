@@ -326,6 +326,55 @@ Taken out of the game on 2026-12-26 by the director. Crowds will be stopped by a
 3. *(old)* Things still locked stay visible in the building list and name the research they need.
 4. *(added)* Before a generator tier or a further module is ordered, the panel shows output and fuel hours before and after. It says that the base signal will grow, but not by how much (decided: no gain or loss is shown).
 
+### 3.6 Ammunition
+
+*(Added 2026-12-26 from DECISIONS, addenda 46 to 48 and 56 to 58. In the file for the morning of 27 December. "Decided" is the director's; "trial" was set by ops for testing.)*
+
+**What it is**
+1. *(decided, addendum 46)* Power is the condition to fire, ammunition is the time one can fire. Every turret has a store of its own; otters carry and load by hand.
+2. *(decided, addendum 48)* One shot uses one round, in every gun.
+3. *(decided, addendum 56)* It holds for four turrets now: basic turret, autocannon, mortar and flame turret. The otters' own guns stay without in this file *(Claude's reading, addendum 56)*; that they get it later is decided (addendum 47).
+
+**Amounts**
+
+| Turret | Takes *(decided, addendum 47)* | Holds |
+|---|---|---|
+| Basic turret | steel rounds | 150 *(decided, addendum 48)* |
+| Autocannon | steel rounds | 400 to 450 *(decided, addendum 48)*; 450 *(trial, addendum 48)* |
+| Mortar | high-explosive shells | 12 *(trial, addendum 56)* |
+| Flame turret | refined fuel | 10, for 60 seconds of fire *(trial, addendum 56)* |
+
+4. *(decided, addendum 56)* A turret that has just been built is empty and has to be loaded. The turret the game starts with is full. *(trial, addendum 56)* 200 rounds lie at the start.
+5. *(trial, addendum 56)* An empty turret does not aim, is silent and draws no power.
+
+**At the workbench**
+
+6. Steel rounds: 100 for 2 steel in 10 minutes of game time *(trial, addendum 56; decided is only that a batch takes no more than 10 minutes, addendum 48)*.
+7. Shells: a batch takes 2 steel and fuel worth 6, that is 6 raw or 2 refined *(decided, addendum 48; the count of the fuel, addendum 47)*; it gives 5 shells in 20 minutes *(trial, addendum 56)*.
+8. *(trial, addenda 56 and 57)* Nothing is ever ordered by itself, and no stock is set at the start.
+9. *(trial, addendum 57)* Ordered rounds for a turret under a third are made before components and turrets, and their steel is set aside. Repairs of walls come before rounds.
+
+**Loading**
+
+10. *(trial, addendum 57)* **In peace,** between raids, every turret that is not full is filled, as a carrying job, one otter to a turret. Empty turrets share what there is first. A turret under a third is filled before other ordinary carrying.
+11. *(trial, addenda 57 and 58)* **From the alarm** until the fight begins every otter that is awake and can carry fills turrets that are not full. Sleepers are not woken.
+12. *(trial, addendum 58)* **The fight begins** when a turret has a target in reach, a monster goes for a wall, or the lever goes down. From then on, lever up or down, only a turret under a third calls. At most a third of the crew is away for it, one otter to a turret, and nobody is taken from mending a wall. So an empty turret waits while every otter mends walls; the player can send one by hand.
+13. *(trial, addendum 57)* A right click on a turret sends the chosen otter to load it.
+14. *(open, for the director, addendum 57)* Whether an otter on a platform leaves to load a turret before it helps a bleeding comrade. Today it does.
+15. *(trial, addendum 57)* Rounds are held back for turrets that are only planned. *(Changed for the next file, addendum 58, trial: only for one that is being built or whose material has begun to arrive.)*
+
+**Moving, taking down, a lost wall**
+
+16. *(trial, addendum 56)* A turret that is moved keeps its rounds; one that is taken down gives them back.
+17. *(trial, addendum 56; open for the director, addendum 57)* One whose wall falls loses them.
+
+**Notices** *(trial)*
+
+18. A kind has no stock and no order (addendum 57).
+19. Ordered rounds have not been made for six working hours (addendum 57).
+20. The early one about steel rounds: the turrets, planned ones too, lack more than lies aboard and nothing is on order (addendum 58). It stays until rounds are ordered or a raid begins (addendum 57).
+21. A turret that nobody can reach, such as one on the outer corner of a solid 3 × 3 block of wall, says so (addendum 57).
+
 ---
 
 ## Build 4: people

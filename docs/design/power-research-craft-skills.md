@@ -196,7 +196,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Flame turret *(made here since 2026-12-24, addendum 33)* | 30 steel, 1 component, 20 chemfuel *(director 2026-12-25)* | 90 s | Refinery | 25 |
 | Autocannon *(2026-12-26, addendum 50)* | 160 steel, 12 components *(director 2026-12-26)* | 240 s | Autocannon | 25 *[Claude, for testing]* |
 
-*(Steel rounds and mortar shells are made here too since the file of 27 December; their amounts and the rules of loading stand in DECISIONS, addenda 56 to 58, for testing.)*
+*(Steel rounds and mortar shells are made here too since the file of 27 December; their amounts and the rules of loading stand in raids and screen 3.6.)*
 
 *(The charge of the otters' shockwave launcher stood here until the director took the weapon out on 2026-12-26; raids and screen 3.4.)*
 
@@ -245,6 +245,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Medical bed | 12 | – | medical bed, sick room bonus *(offered from build 3, stage 4: director, 2026-12-25)* |
 | Generator tier 2 | 48 | – | the upgrade of section 9 |
 | Autocannon | 24 | Generator tier 2 | autocannon *(director 2026-12-26, addendum 50)* |
+| Turret cooler *(not built; after the 15th file)* | 24 *(for testing)* | Refinery and autocannon | a part for railgun, autocannon and basic turret: 40 steel, 4 components, 10 refined fuel; 30% more shots for 20% more power; it can be taken off and fitted elsewhere *(director 2026-12-26, addenda 55 and 56; the numbers for testing)* |
 
 *(The shockwave launcher, 24 hours after the refinery, was taken out on 2026-12-26 by the director; raids and screen 3.4.)*
 
@@ -275,7 +276,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 15. `[tuned]` Price 20 stone and 10 steel, 30 s, 2 × 1 tiles *[for testing]*.
     *Changed from the old game: 40 wood and 10 steel. With 20 stone, one workbench and one research bench fit into the 60 stone at the start; stone comes in only while running.*
 
-*Count: all seven take 148 hours, 118.4 in a laboratory.*
+*Count: the seven that are built take 148 hours, 118.4 in a laboratory; the turret cooler is not counted.*
 
 ---
 

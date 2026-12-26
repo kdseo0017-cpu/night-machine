@@ -4,8 +4,8 @@ A colony survival game about a small crew living aboard a huge tracked machine t
 endless night toward a destination. The machine's generator feeds three things at once — the engine,
 the home, and the defenses — and when the alarm sounds, someone has to pull the lever.
 
-**Status:** in active development; the trunk is the branch `claude/build-3-play-notes`, and the next playable
-build is joined on `claude/build-3-pause`.
+**Status:** in active development; the trunk is the branch `claude/build-3-pause`, where work is joined;
+`claude/build-3-play-notes` always points at the last file given to the director.
 The branch `main` has the newest documents but old code.
 
 ## Layout

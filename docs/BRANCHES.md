@@ -3,16 +3,18 @@
 Nothing is deleted. Whoever opens or ends a branch changes its line here.
 `main` holds the documents and is not listed.
 
-State of 2026-12-26, 23:20 UTC, against the trunk at `b59760c4`. **alive**: worked on that afternoon or evening, or waiting for a next step. **resting**: quiet, and not known to be over. **finished**: a study that is closed, or work that is wholly in the trunk. "Not in the trunk" counts commits; 0 means that the trunk contains the branch, "own root" that it shares no history with the trunk (picture files). A commit that is not in the trunk may still have come in as another patch.
+The trunk is `claude/build-3-pause`: work is joined there. `claude/build-3-play-notes` always points at the last file given to the director.
+
+State of 2026-12-26, 23:30 UTC, against the trunk at `c422c665`. **alive**: worked on that afternoon or evening, or waiting for a next step. **resting**: quiet, and not known to be over. **finished**: a study that is closed, or work that is wholly in the trunk. "Not in the trunk" counts commits; 0 means that the trunk contains the branch, "own root" that it shares no history with the trunk (picture files). A commit that is not in the trunk may still have come in as another patch.
 
 | Branch | State | What it is | Last commit (UTC) | Not in the trunk |
 |---|---|---|---|---|
-| `claude/build-3-play-notes` | alive | the trunk; it holds the file for the morning of 27 December, with ammunition (`b59760c4`) | 12-26 21:33 | 0 |
-| `claude/build-3-pause` | alive | where the next file is joined; contains the whole trunk and runs ahead of it. The 14th file was joined here | 12-26 22:51 | 41 |
-| `claude/build-4-rescue` | alive | ammunition rules; earlier the autocannon's rules and the rescue of the fourth otter | 12-26 23:10 | 3 |
-| `claude/file14-card` | alive | notices and cards of the bench and the first steps; earlier the generator's card (14th file). Its last two commits are in `claude/build-3-pause` | 12-26 22:20 | 2 |
-| `claude/bugs` | alive | faults found in play; all of it is in `claude/build-3-pause` | 12-26 14:35 | 13 |
-| `claude/build-3-defence` | alive | great battles that run smoothly, and a page that measures speed; earlier fighting on the move and the smooth view. The battles are in `claude/build-3-pause`, 38 commits are not | 12-26 15:35 | 59 |
+| `claude/build-3-pause` | alive | the trunk; work is joined here | 12-26 22:51 | 0 |
+| `claude/build-3-play-notes` | alive | always points at the last file given to the director, now the one for the morning of 27 December, with ammunition (`b59760c4`); in the trunk | 12-26 21:33 | 0 |
+| `claude/build-4-rescue` | alive | ammunition rules; earlier the autocannon's rules and the rescue of the fourth otter | 12-26 23:19 | 4 |
+| `claude/file14-card` | alive | notices and cards of the bench and the first steps; earlier the generator's card (14th file); in the trunk | 12-26 22:20 | 0 |
+| `claude/bugs` | alive | faults found in play; in the trunk | 12-26 14:35 | 0 |
+| `claude/build-3-defence` | alive | great battles that run smoothly, and a page that measures speed; earlier fighting on the move and the smooth view. The battles are in the trunk, 38 commits are not | 12-26 15:35 | 38 |
 | `claude/build-3-lab` | alive | measuring only; never merged | 12-26 21:40 | 40 |
 | `claude/build-3-checks` | alive | the guard against flashes and test scenes of the weapons together | 12-26 22:43 | 258 |
 | `claude/build-3-fast-look` | alive | the weapon looks brought together on one range | 12-26 19:20 | 250 |
@@ -21,7 +23,7 @@ State of 2026-12-26, 23:20 UTC, against the trunk at `b59760c4`. **alive**: work
 | `claude/great-base-files` | alive | sheets, pictures and films of the great base | 12-26 20:36 | own root |
 | `claude/trailer-3d` | alive | trial of a photorealistic shot for the trailer | 12-26 20:52 | 168 |
 | `claude/weapons-light` | alive | looks of the beam and of the Bifrost Tower's body; the body is not chosen yet | 12-26 17:38 | 126 |
-| `claude/weapons-light-files` | alive | clips and pages of the beam and the tower | 12-26 23:14 | own root |
+| `claude/weapons-light-files` | alive | clips and pages of the beam and the tower | 12-26 23:26 | own root |
 | `claude/weapons-autocannon-files` | alive | clips and sheets of the autocannon; rounds 6, 7 and 8 wait for the director's choice | 12-26 19:48 | own root |
 | `claude/docs-tidy` | alive | upkeep of the documents; joined to the trunk by its keeper | - | documents only |
 | `claude/build-4-start` | resting | start screen, music and sound; in the trunk | 12-26 14:27 | 0 |
