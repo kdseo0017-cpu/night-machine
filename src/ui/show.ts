@@ -170,7 +170,7 @@ export interface Raised {
 
 /**
  * A wave of air that pushes monsters back. No weapon of the game sends one since the launcher was taken out [director 2026-12-26]; its
- * picture is kept for the turret that is to push crowds, and the firing range (tools/range) shows it.
+ * picture is kept for the pulse emitter, and the firing range (tools/range) shows it.
  */
 export interface ShockWave {
   from: Spot;

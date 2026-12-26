@@ -298,7 +298,7 @@ How much a shot teaches stands in the power document (10.9): 16 points a second 
 
 ### 3.4 The shockwave launcher
 
-Taken out of the game on 2026-12-26 by the director: pushing and stopping crowds will belong to a turret that comes later, the pulse emitter.
+Taken out of the game on 2026-12-26 by the director. Crowds will be stopped by a turret that comes later, the pulse emitter (`docs/DECISIONS.md`, addenda 48 and 49).
 
 ### 3.5 Alarms and windows added in build 3
 
