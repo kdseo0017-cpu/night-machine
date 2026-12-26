@@ -20,7 +20,6 @@ export const at = (list: readonly number[], share: number): number => {
   const sorted = [...list].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))] ?? 0;
 };
-export const median = (list: readonly number[]): number => at(list, 0.5);
 const mean = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
 
 /** `beat` = milliseconds between two pictures of the screen: whatever stays half a beat longer has missed one. */

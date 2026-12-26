@@ -40,12 +40,13 @@ function bakedTexts() {
 
 /** The great battles that "Measure speed" plays (src/ui/measure.ts), worked out by the rules of this very build. */
 const BATTLES = ['great-four-500-driving', 'great-nine-500-driving'];
+/** Their fourth otter is only counted in the bench; here it is seen, so it has a name of the game. */
 async function battleTexts() {
   const dir = join(root, 'dist', 'battles');
   const outfile = join(dir, 'scenes.mjs');
   await build({ entryPoints: [join(root, 'tools', 'look-scenes.ts')], bundle: true, format: 'esm', platform: 'node', target: 'node22', outfile, logLevel: 'warning' });
   execFileSync('node', [outfile, dir, ...BATTLES]);
-  return BATTLES.map((name) => `<script type="text/plain" id="battle:${name}">${readFileSync(join(dir, `${name}.json`), 'utf8').replaceAll('<', '\\u003c')}</script>`).join('\n');
+  return BATTLES.map((name) => `<script type="text/plain" id="battle:${name}">${readFileSync(join(dir, `${name}.json`), 'utf8').replaceAll('<', '\\u003c').replaceAll('otter.name.3', 'otter.name.willow')}</script>`).join('\n');
 }
 
 /** The page without its baked pictures. */
