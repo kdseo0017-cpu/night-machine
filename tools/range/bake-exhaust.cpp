@@ -21,7 +21,7 @@
 //   ./exhaust ahead form=4 cool=9 mix=0.8 sigma=2.2 thin=0.9 fire=6 swell=5 fuel=0.9 burn=9 soot=0.12 expand=0.6 turb=34
 //   ./exhaust shield form=5 cell=0.13 pic=300 mix=1 fire=12 soot=0.03 expand=0.9 end=5 speed=25 mouth=0 at=0.4 side=0.32 cool=8 burn=7 heat=3.5 sigma=2.5 thin=1.0 dust=0.2
 //   sed 's/TILT = 80.f/TILT = 89.9f/' light.h > flat/light.h   (fluid.h beside it), g++ -Iflat ... -DFLAT -o exhaust-flat
-//   ./exhaust-flat plate form=6 cell=0.07 pic=288 apart=0.15 at=-0.66 steep=82 far=1.7 high=4.2 mix=0.6 fire=12 end=2.6 thin=1.6 dust=0 speed=21 cool=4.5 expand=0.5 burn=5 heat=3.8 sigma=2.6 smoke=0.5 soot=0.08 buoy=3 turb=30 spin=0.6
+//   ./exhaust-flat plate form=6 cell=0.07 pic=288 apart=0.15 at=-0.66 steep=82 far=1.7 high=4.2 fire=12 end=2.6 thin=1.6 dust=0 expand=0.5 burn=5 sigma=2.6 smoke=0.5 buoy=3 spin=0.6 mix=0.4 speed=22 cool=3 heat=4 soot=0.05 turb=24 steady=1 fuel=1.3 drag=1.6
 //   ./exhaust-flat mouth form=7 cell=0.06 pic=256 fire=10 dust=0 end=1.3 buoy=2 swell=0 fuel=0.6 mix=0.9 cool=7 burn=9 heat=2.5 expand=0.05 sigma=2.8 wide=0.15 thin=0.6 soot=0.05 speed=46 side=0.3 turb=60 smoke=1.4 drag=2.4 spin=0.7
 //   ... mouthb: the same with seed=5 speed=52 side=0.5 turb=70 drag=2.8
 //   python3 thin.py shield few 0 5 0.03 0.25 && python3 pack.py few shield --pic=256 --aux=64 --q=58 --out=tools/range/baked/fire
@@ -37,7 +37,7 @@
 #include <sys/stat.h>
 static std::map<std::string, float> P = {
   {"mouth", 0.5f}, {"at", -0.5f}, {"side", 0.62f}, {"form", 0}, {"cell", 0.09f}, {"pic", 384}, {"seed", 1}, {"end", 5}, {"speed", 27}, {"turb", 16}, {"buoy", 5}, {"cool", 30}, {"mix", 0.55f}, {"thin", 0.55f},
-  {"sigma", 2.6f}, {"fire", 7}, {"spin", 0.4f}, {"drag", 0.9f}, {"dust", 0.5f}, {"albedo", 0.6f}, {"swell", 5}, {"soot", 0.12f}, {"burn", 9}, {"heat", 3}, {"expand", 1.2f}, {"fuel", 1}, {"every", 1}, {"apart", 0.2f}, {"steep", 75}, {"smoke", 0.85f}, {"wide", 0.2f}, {"high", 4.5f}, {"far", 2.3f},
+  {"sigma", 2.6f}, {"fire", 7}, {"spin", 0.4f}, {"drag", 0.9f}, {"dust", 0.5f}, {"albedo", 0.6f}, {"swell", 5}, {"soot", 0.12f}, {"burn", 9}, {"heat", 3}, {"expand", 1.2f}, {"fuel", 1}, {"every", 1}, {"apart", 0.2f}, {"steep", 75}, {"smoke", 0.85f}, {"steady", 0.55f}, {"wide", 0.2f}, {"high", 4.5f}, {"far", 2.3f},
 };
 static float p(const char *k) { return P.at(k); }
 int main(int argc, char **argv) {
@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
         static const float COL[12] = {-1.5f, 1.5f, -0.5f, 0.5f, 1.5f, -1.5f, 0.5f, -0.5f, 1.5f, -1.5f, 0.5f, -0.5f};
         const float z = COL[(int)n] * 0.3f, e = p("steep") * 0.0174533f, c = cosf(e), h = sinf(e);
         j[nj++] = {p("at"), 0.7f, z, 0.2f, 0.26f, -c, h, 0.12f * COL[(int)n], 1.1f};
-        j[nj++] = {p("at") - 0.04f, 0.75f, 0, 0.16f, 0.58f, -c, h, 0, 0.55f};
+        j[nj++] = {p("at") - 0.04f, 0.75f, 0, 0.16f, 0.58f, -c, h, 0, p("steady")};
       }
       g.each([&](int x, int y, int z, size_t c) {
         const float X = g.X(x), Y = g.Y(y), Z = g.Z(z);

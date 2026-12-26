@@ -67,16 +67,16 @@ function strikes(i: number, seed: number): readonly [number, number] {
   const r = 0.58 + 0.42 * hash2(i, seed, 3);
   return [Math.cos(a) * r * COURSE.field[0], Math.sin(a) * r * COURSE.field[1]];
 }
-/** The steel plate behind the tubes throws their fire back and steeply up: it stands over the launcher, and nowhere further in over the wall than `over` tiles. One lamp for the whole salvo, over the plate or, without it, before the tubes. */
-const JETS = { bake: 'plate', over: -3.6, gone: 2.4, lamp: { back: -0.5, front: 1.5, up: 2.7, reach: 9.5, k: 20 } };
-/** What each shot drives out of its tube: a short white-yellow jet, then smoke. Tiles that it may lie in over the wall, how much each differs in size and way, seconds. */
-const MOUTH = { bakes: ['mouth', 'mouthb'], over: -1.2, scale: [0.85, 1.35], askew: 0.4, lasts: 1.1, clears: [0.3, 1.1], thick: 0.8 } as const;
+/** The steel plate behind the tubes throws their fire back and steeply up: it stands over the launcher, and nowhere further in over the wall than `over` tiles. It burns as one body and swells a little with each shot. One lamp for the whole salvo, over the plate or, without it, before the tubes. */
+const JETS = { bake: 'plate', over: -3.6, gone: 2.4, swell: 0.15, lamp: { back: -0.5, front: 1.5, up: 2.7, reach: 9.5, k: 20 } };
+/** What each shot drives out of its tube: a short white-yellow jet, then smoke. Tiles that it may lie in over the wall, how much each differs in size and way, seconds; by day it is so much thinner after half a second, or it would hide who comes at the wall. */
+const MOUTH = { bakes: ['mouth', 'mouthb'], over: -1.2, scale: [0.85, 1.35], askew: 0.4, lasts: 1.1, clears: [0.3, 1.1], thick: 0.8, byDay: 0.33 } as const;
 /** Seconds a rim glows after its shot. */
 const RIM = 0.45;
 /** The pressure waves of the last three: tiles, seconds, half the angle in which they run back toward the base. */
 const WAVE = { reach: 13, seconds: 0.5, half: 1.5 };
 
-const EXHAUST: PlumeLook = { carried: 0.6, ignite: 0, burn: [1.75, 2.15], thin: [1.75, 2.35], fire: 0.2, toe: [8, 5], inner: 0.4, calm: { fire: 0.4, shift: 0.1 }, soot: [0.085, 0.079, 0.071], pale: [0.2, 0.16, 0.12] };
+const EXHAUST: PlumeLook = { carried: 0.6, ignite: 0, burn: [1.75, 2.15], thin: [1.75, 2.35], fire: 0.09, toe: [30, 30], inner: 0.4, calm: { fire: 0.4, shift: 0.1 }, soot: [0.085, 0.079, 0.071], pale: [0.2, 0.16, 0.12], shift: -0.1 };
 const PUFF: PlumeLook = { carried: 0.6, ignite: 0, burn: [0.12, 0.4], thin: [50, 60], fire: 0.2, toe: [3, 3], inner: 0.3, calm: { fire: 0.4, shift: 0.1 }, soot: [0.1, 0.092, 0.08], pale: [0.4, 0.34, 0.27] };
 /**
  * Each strikes like the great fire of the thermobaric gun, less than half as wide, but at a slant: `slant`, `slantb` and
@@ -657,7 +657,7 @@ export class Rockets implements Guest {
       this.exhaust.begin();
       for (const [i, g] of this.guns.entries()) {
         if (!g.plate || g.blown > JETS.gone) continue;
-        Object.assign(put, { x: g.x, y: WALL_H + 0.2, z: g.y, outside: JETS.over, scale: 1, turn: g.angle + g.aim, mirrored: false, t: g.blown, bright: 0.5 + 0.5 * smoothstep(0.2, 0.8, g.blown), own: rig.place(700 + i), calm, fade: 0.95 });
+        Object.assign(put, { x: g.x, y: WALL_H + 0.2, z: g.y, outside: JETS.over, scale: 1, turn: g.angle + g.aim, mirrored: false, t: g.blown, bright: (0.5 + 0.5 * smoothstep(0.2, 0.8, g.blown)) * (1 + JETS.swell * Math.exp(-(g.blown % APART) / 0.06) * (g.blown < SALVO ? 1 : 0)), own: rig.place(700 + i), calm, fade: 0.95 });
         this.exhaust.put(put);
       }
       any = this.exhaust.end() || any;
@@ -674,7 +674,7 @@ export class Rockets implements Guest {
         const ahead = 0.55;
         Object.assign(put, {
           x: g.x + Math.cos(a) * ahead - Math.sin(a) * mz, y: WALL_H + my + 0.75, z: g.y + Math.sin(a) * ahead + Math.cos(a) * mz, outside: MOUTH.over,
-          scale: MOUTH.scale[0] + (MOUTH.scale[1] - MOUTH.scale[0]) * h(1), turn: a + (h(2) - 0.5) * 2 * MOUTH.askew + mz * 0.25, mirrored: h(3) > 0.5, t: f.age, bright: 1, own: -1, calm, fade: MOUTH.thick * (1 - smoothstep(MOUTH.clears[0], MOUTH.clears[1], f.age)),
+          scale: MOUTH.scale[0] + (MOUTH.scale[1] - MOUTH.scale[0]) * h(1), turn: a + (h(2) - 0.5) * 2 * MOUTH.askew + mz * 0.25, mirrored: h(3) > 0.5, t: f.age, bright: 1, own: -1, calm, fade: MOUTH.thick * (1 - MOUTH.byDay * (1 - this.black) * smoothstep(0.35, 0.5, f.age)) * (1 - smoothstep(MOUTH.clears[0], MOUTH.clears[1], f.age)),
         });
         puffs.put(put);
       }
