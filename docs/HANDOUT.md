@@ -6,6 +6,7 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 | What | Where it stands |
 |---|---|
+| Turrets use ammunition, which otters make and load | written and green, in a file of its own that is being tested; not in this one |
 | Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
 
 ## Next file
