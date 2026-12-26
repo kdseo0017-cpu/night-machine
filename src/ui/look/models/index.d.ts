@@ -14,7 +14,8 @@ export interface RigUniforms {
 }
 /** One thing: all its copies are one instanced draw call, each with a row of part matrices, glow levels and colours. */
 export class Rig extends THREE.InstancedMesh {
-  readonly bones: readonly { name: string }[];
+  /** Its parts: the point each turns about, and the part it hangs on. */
+  readonly bones: readonly { name: string; x: number; y: number; z: number; parent: number }[];
   readonly uniforms: RigUniforms;
   readonly tints: number;
   /** Texels per row. */
@@ -31,6 +32,8 @@ export class Rig extends THREE.InstancedMesh {
   readonly index: ReadonlyMap<string, number>;
   /** Of the copy that was posed last: makes a part longer or shorter, writes the copy down, and where a point of a part is on the map. */
   size(part: string, x: number, y?: number, z?: number): this;
+  turn(part: string, x: number, y?: number, z?: number): this;
+  move(part: string, x: number, y?: number, z?: number): this;
   done(): this;
   spot(out: [number, number, number], part: string, x: number, y: number, z: number): [number, number, number];
 }
