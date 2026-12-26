@@ -21,6 +21,8 @@ import { CLOUD_FRAME } from '../gl/post';
 import { RELIEF_PARS, VS } from '../gl/relief';
 import { GROUND_Y } from '../dims';
 import { DAY, SUN_DIR } from '../tiers';
+import { hash2, smoothstep } from '../noise';
+import { SOIL_PARS, type Blow, type Soil } from './soil';
 
 /** Tiles each map covers, and its size in pixels for each quality. */
 const METAL = { span: 15, size: { high: 512, low: 384, light: 256 } } as const;
@@ -34,6 +36,11 @@ const MOST = 18;
 const ROWS = 1200;
 /** Seconds a map is kept after the shot: until the last black iron has faded out. */
 const LASTS = 17;
+/** How deep a crater lies for iron that runs, in tiles of the bed; and how much of a blow's reach is laid bare. */
+const DENT = 0.16;
+const HOLE = 0.62;
+/** Where iron that was torn open smoulders on: so many places round a hole, tiles, seconds, and how strongly. */
+const RIM = { places: 7, wide: [0.25, 0.6], lasts: [4, 8.5], fire: 4 } as const;
 
 const NOISE = /* glsl */ `
   float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -80,6 +87,30 @@ const FLOW = /* glsl */ `
     T -= uT.y * (0.24 + 0.4 * own * (0.4 + 0.006 / (q.r + 0.012))) * (0.25 + 0.75 * clamp(T, 0.0, 1.0));
     T = clamp(T, 0.0, 1.06);
     gl_FragColor = vec4(q.r, q.r * T, me.b * (1.0 - uT.y * 7.0), max(me.a - uT.y * 0.02, smoothstep(0.001, 0.009, q.r)));
+  }`;
+
+// Something strikes into it: a hole is torn, its floor is bare, and what lay in it flies outward in tongues, broken open and hot
+// again if it was not yet cold. The same for the map of the baked ground, where nothing flies: there only the floor is laid bare.
+const BURST = /* glsl */ `
+  uniform sampler2D tM; uniform vec3 uBox; uniform vec4 uFrom4; uniform vec4 uHow; varying vec2 vUv; // both ends; how wide, how deep, how much flies, seed
+  ${NOISE}
+  void main() {
+    vec4 m = texture2D(tM, vUv); vec2 p = uBox.xy + vUv * uBox.z, ab = uFrom4.zw - uFrom4.xy, on = uFrom4.xy + ab * clamp(dot(p - uFrom4.xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0), v = p - on;
+    float far = length(v), a = uHow.x, r = far / a + (n2(p * 1.6 + uHow.w) * 0.55 + n2(p * 4.3 + uHow.w) * 0.45 - 0.5) * 0.85, bare = smoothstep(1.02, 0.8, r) * uHow.y;
+    #ifdef METAL
+    float T = m.g / max(m.r, 1e-5), u = (far / a - 0.85) / 1.5; m *= 1.0 - bare;
+    // the rim: it cracks, and shows its heat once more
+    float rim = smoothstep(0.8, 1.05, r) * (1.0 - smoothstep(1.1, 1.75, r)); m.g = m.r * min(T + 0.4 * uHow.z * rim * smoothstep(0.12, 0.4, T), 1.0);
+    if (u > 0.0 && u < 1.0 && uHow.z > 0.0) {
+      vec2 way = v / max(far, 1e-3); float turn = atan(way.y, way.x), tongue = smoothstep(0.5, 0.74, n2(vec2(turn * 3.1 + 40.0, uHow.w)) * 0.7 + n2(vec2(turn * 8.0 + 90.0, uHow.w + 3.0)) * 0.3 + 0.16 * (1.0 - u)), drops = smoothstep(0.35 + 0.35 * u, 0.7 + 0.2 * u, n2(p * 5.5 + uHow.w));
+      vec4 s = texture2D(tM, (on + way * a * mix(0.85, 0.1, u) - uBox.xy) / uBox.z); float hot = s.g / max(s.r, 1e-5), add = min(s.r, 0.05) * uHow.z * tongue * drops * (1.0 - u) * 1.5;
+      m.r += add; m.g += add * min(hot + 0.5 * smoothstep(0.12, 0.4, hot), 1.0);
+    }
+    #else
+    // the sand it digs up is scorched already; round the hole the ground is as hot again as it was in it
+    float rim = smoothstep(0.85, 1.1, r) * (1.0 - smoothstep(1.2, 1.9, r)) * uHow.z; m.b = max(m.b, 0.95 * rim * smoothstep(0.2, 0.5, m.b)); m.ba *= 1.0 - bare * vec2(1.0, 0.3);
+    #endif
+    gl_FragColor = m;
   }`;
 
 const FEED_V = /* glsl */ `
@@ -207,6 +238,7 @@ const GROUND_F = /* glsl */ `
   ${SEEN}
   ${IRON}
   ${RELIEF_PARS}
+  ${SOIL_PARS}
   uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir;
   ${LIGHT_PARS}
   // The light that really falls there, 1 = as on a clear day: all of it, and what glances off a slope. Slag and cold iron have none of their own.
@@ -218,7 +250,7 @@ const GROUND_F = /* glsl */ `
       vec3 k = uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w); v /= d; even += k * max(v.y, 0.0); slant += k * smoothstep(0.18, 0.98, dot(n, v));
     }
     for (int i = 0; i < ${MAX_CONE}; i++) {
-      if (i >= uConeN) break; if (nmConeMiss(p, i)) continue;
+      if (i >= uConeN) break;
       vec3 v; vec3 k = uConeCol[i].rgb * nmConeAtt(p, i, v); even += k * max(v.y, 0.0); slant += k * smoothstep(0.18, 0.98, dot(n, v));
     }
     even /= ${NOON}; slant /= ${SUN};
@@ -326,6 +358,8 @@ const GROUND_F = /* glsl */ `
       c = mix(c, iron(h), mine); cover = max(cover, mine * 0.93);
       c = mix(c, set, mine * (1.0 - smoothstep(0.08, 0.3, h))); c *= 1.0 - burnt; cover = max(cover, burnt);
     }
+    // what is cold here lets through what still glows below it (soil.ts)
+    float lets = beside > -0.02 ? nmGives(P.xz, 1e6, 0.0) * (1.0 - smoothstep(0.12, 0.6, c.r)) : 0.0; c *= 1.0 - lets; cover *= 1.0 - lets;
     c *= 1.0 - 0.75 * eaten;
     if (max(max(c.r, c.g), cover) < 0.0008) discard;
     gl_FragColor = vec4(c, cover * (1.0 - 0.8 * eaten));
@@ -392,6 +426,8 @@ interface Field {
   feeds: Row[];
   gusts: Row[];
   lamps: Row[];
+  dents: Row[];
+  rims: { x: number; y: number; wide: number; k: number; age: number; lasts: number; seed: number }[];
 }
 
 export class Melts {
@@ -402,14 +438,17 @@ export class Melts {
   private readonly spots: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly rows: [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute];
   private readonly ranges = [0, 1].map(() => ({ start: 0, count: 0 })) as [{ start: number; count: number }, { start: number; count: number }];
-  private readonly mats: Record<'bed' | 'flow' | 'shine' | 'spread' | 'gather' | 'blow' | 'feed' | 'lamp', THREE.ShaderMaterial>;
+  private readonly mats: Record<'bed' | 'flow' | 'shine' | 'spread' | 'gather' | 'blow' | 'burst' | 'bare' | 'feed' | 'lamp', THREE.ShaderMaterial>;
   private readonly soft: THREE.WebGLRenderTarget[];
   private readonly clears = new THREE.Color();
   private now = 0;
+  /** What struck the ground since the last picture. */
+  private blows: Blow[] = [];
+  private readonly deaf: () => void;
   /** Draws the computing took for the last picture. */
   passes = 0;
 
-  constructor(private readonly scene: THREE.Scene, private readonly renderer: THREE.WebGLRenderer, private readonly quality: 'high' | 'low' | 'light', private readonly room: number, private readonly wind: readonly [number, number]) {
+  constructor(private readonly scene: THREE.Scene, private readonly renderer: THREE.WebGLRenderer, private readonly quality: 'high' | 'low' | 'light', private readonly room: number, private readonly wind: readonly [number, number], private readonly soil: Soil) {
     const make = (fragmentShader: string, uniforms: Record<string, THREE.IUniform> = {}, vertexShader = VS, adds = false): THREE.ShaderMaterial => new THREE.ShaderMaterial({
       vertexShader, fragmentShader, depthTest: false, depthWrite: false, uniforms: { tM: { value: null }, tB: { value: null }, tC: { value: null }, uBox: { value: new THREE.Vector3() }, uFrom: { value: new THREE.Vector3() }, uT: { value: new THREE.Vector2() }, ...uniforms },
       ...(adds ? { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor } : { blending: THREE.NoBlending }),
@@ -418,6 +457,7 @@ export class Melts {
       bed: make(BED, { ...sharedUniforms('uRelief', 'uReliefK'), uFine: { value: METAL.span / METAL.size[quality] } }),
       flow: make(FLOW), shine: make(SHINE, { uDot: { value: AIR.span / AIR.light[quality] / METAL.span } }), spread: make(SPREAD), gather: make(GATHER),
       blow: make(BLOW, { ...sharedUniforms('uHull'), uWind: { value: new THREE.Vector2(...wind) }, uNow: { value: 0 } }),
+      burst: make(`#define METAL\n${BURST}`, { uFrom4: { value: new THREE.Vector4() }, uHow: { value: new THREE.Vector4() } }), bare: make(BURST, { uFrom4: { value: new THREE.Vector4() }, uHow: { value: new THREE.Vector4() } }),
       feed: make(FEED, {}, FEED_V, true), lamp: make(LAMP, {}, FEED_V, true),
     };
     this.quad = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(this.plane, this.mats.flow);
@@ -435,10 +475,12 @@ export class Melts {
     this.spots.frustumCulled = false;
     this.mats.feed.side = this.mats.lamp.side = THREE.DoubleSide;
     this.soft = [0, 1, 2, 3].map(() => this.target(AIR.light[quality]));
+    this.deaf = soil.onStruck((b) => void this.blows.push(b));
     // Once through all of it now: the card builds its shaders at their first use, and that would be felt at the first shot.
     const first = this.open(0, 0);
     this.pour(first, 0, 0, 1, 0, 0, 0, 0);
     this.lamp(first, 0, 0, 1, 0, 0, 0);
+    this.blows.push({ x: 0, y: 0, wide: 1, deep: 1, seed: 0 });
     this.update(STEP * 2);
     this.light();
     for (const f of this.fields) {
@@ -458,6 +500,7 @@ export class Melts {
     if (i < 0) i = this.fields.reduce((best, f, k) => (f.age > (this.fields[best] as Field).age ? k : best), 0);
     const f = this.fields[i] as Field;
     f.age = f.owed = 0;
+    f.rims = [];
     f.box.set(x - METAL.span / 2, y - METAL.span / 2, METAL.span);
     // More room where the wind takes the smoke.
     f.air.set(x - AIR.span / 2 + this.wind[0] * 1.4, y - AIR.span / 2 + this.wind[1] * 1.4, AIR.span);
@@ -473,6 +516,9 @@ export class Melts {
       }
       renderer.setClearColor(this.clears, alpha);
       this.pass('bed', f.bed, { uBox: f.box });
+      // The holes that are there already: the iron will run into them.
+      for (const b of this.soil.recent) this.dent(f, b);
+      this.splat('feed', f.bed, f.box, f.dents);
     });
     return i;
   }
@@ -498,8 +544,8 @@ export class Melts {
       return mesh;
     };
     return {
-      metal, smoke, bed: this.target(METAL.size[q]), light, box, air, age: LASTS, owed: 0, feeds: [], gusts: [], lamps: [],
-      ground: seen(GROUND_V, GROUND_F, 'melt', -3, sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uRelief', 'uReliefK')),
+      metal, smoke, bed: this.target(METAL.size[q]), light, box, air, age: LASTS, owed: 0, feeds: [], gusts: [], lamps: [], dents: [], rims: [],
+      ground: seen(GROUND_V, GROUND_F, 'melt', -3, { ...this.soil.uniforms, ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uRelief', 'uReliefK') }),
       veil: seen(VEIL_V, VEIL_F, 'veil', 2, { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uEatCol'), uWind: { value: new THREE.Vector2(...this.wind) } }),
     };
   }
@@ -516,6 +562,34 @@ export class Melts {
   lamp(i: number, x: number, y: number, high: number, r: number, g: number, b: number): void {
     const reach = Math.min(8, 2.6 + 2.1 * high);
     this.fields[i]?.lamps.push([x, y, reach, reach, r, g, b, high]);
+  }
+
+  private dent(f: Field, b: Blow): void {
+    if (b.deep < 0.3) return;
+    const n = b.to ? 3 : 1;
+    for (let i = 0; i < n; i++) f.dents.push([b.x + ((b.to?.x ?? b.x) - b.x) * (i / Math.max(1, n - 1)), b.y + ((b.to?.y ?? b.y) - b.y) * (i / Math.max(1, n - 1)), b.wide * 0.8, b.seed, -DENT * b.deep, 0, 0, 0]);
+  }
+  /** A blow falls into iron that lies there: it is torn open, and what was in the hole flies to the rim. */
+  private burst(f: Field, b: Blow): void {
+    const to = b.to ?? b;
+    const reach = b.wide * 2.4;
+    if (Math.max(b.x, to.x) + reach < f.box.x || Math.min(b.x, to.x) - reach > f.box.x + f.box.z || Math.max(b.y, to.y) + reach < f.box.y || Math.min(b.y, to.y) - reach > f.box.y + f.box.z) return;
+    const set = { uFrom4: new THREE.Vector4(b.x, b.y, to.x, to.y), uHow: new THREE.Vector4(b.wide * HOLE, Math.max(b.deep, 0.5 * (b.covers ?? 1)), b.throws ?? 0, b.seed) };
+    if (b.deep >= 0.3) {
+      // It smoulders on in some places of the rim: heat is fed to them, and shows only where iron lies.
+      const warm = (b.throws ?? 0) * (1 - smoothstep(6, 11, f.age));
+      if (warm > 0) for (let i = 0; i < RIM.places; i++) {
+        const a = ((i + 0.8 * hash2(i, b.seed, 201)) / RIM.places) * Math.PI * 2;
+        const far = b.wide * (0.62 + 0.55 * hash2(i, b.seed, 202));
+        f.rims.push({ x: b.x + Math.cos(a) * far, y: b.y + Math.sin(a) * far, wide: RIM.wide[0] + (RIM.wide[1] - RIM.wide[0]) * hash2(i, b.seed, 203), k: warm, age: 0, lasts: RIM.lasts[0] + (RIM.lasts[1] - RIM.lasts[0]) * hash2(i, b.seed, 204), seed: hash2(i, b.seed, 205) });
+      }
+      this.pass('burst', f.metal[1], { tM: f.metal[0].texture, uBox: f.box, ...set });
+      f.metal.reverse();
+      this.dent(f, b);
+      this.splat('feed', f.bed, f.box, f.dents);
+    }
+    this.pass('bare', f.smoke[1], { tM: f.smoke[0].texture, uBox: f.air, ...set });
+    f.smoke.reverse();
   }
 
   private work(what: () => void): void {
@@ -565,6 +639,12 @@ export class Melts {
           continue;
         }
         f.age += dt;
+        for (const b of this.blows) this.burst(f, b);
+        for (const e of f.rims) {
+          e.age += dt;
+          f.feeds.push([e.x, e.y, e.wide, e.seed, 0, 0, dt * RIM.fire * e.k * (1 - e.age / e.lasts), 0]);
+        }
+        f.rims = f.rims.filter((e) => e.age < e.lasts);
         this.splat('feed', f.metal[0], f.box, f.feeds);
         const steps = Math.min(MOST, Math.floor((f.owed += dt / STEP)));
         f.owed = Math.min(1, f.owed - steps);
@@ -577,6 +657,7 @@ export class Melts {
         f.smoke.reverse();
       }
     });
+    this.blows = [];
   }
 
   /** What the metal shines, spread out; then the two draws are ready to be seen. */
@@ -615,6 +696,7 @@ export class Melts {
   }
 
   dispose(): void {
+    this.deaf();
     for (const f of this.fields) {
       for (const t of [...f.metal, ...f.smoke, f.bed, f.light]) t.dispose();
       for (const m of [f.ground, f.veil]) {

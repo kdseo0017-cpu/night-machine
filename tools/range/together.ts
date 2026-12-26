@@ -325,6 +325,12 @@ if (!FILM) requestAnimationFrame(frame);
     change(rest);
   },
   scene: () => set.scene,
+  /** A scene of one's own: which weapons, and when each fires first. */
+  plan: (weapons: Scene['weapons'], long = 30) => {
+    SCENES.own = { name: '', weapons, long };
+    set.scene = 'none';
+    change({ scene: 'own' });
+  },
   start: begin,
   ready,
   centre,

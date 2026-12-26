@@ -24,6 +24,7 @@ import { Motes, SHAPE } from './gl/sprites';
 import { shellAt } from './groundsigns';
 import { Jolt, type Blow } from './jolt';
 import type { LightRig } from './lights';
+import { Soil } from './fx/soil';
 import { hash2, smoothstep } from './noise';
 import { Strokes, type Burst } from './strokes';
 import { DAY, FLASH, HEART, type Tier } from './tiers';
@@ -279,6 +280,8 @@ export interface Stage {
   shove(blow: Blow, dx: number, dy: number): void;
   /** The camera goes on trembling as hard as this until something else is said: 1 = heavy. */
   quake(k: number): void;
+  /** What the ground remembers: every blow that marks it is told there (`struck`), and what lies glowing on it (`glows`). */
+  soil: Soil;
   /** For so many seconds all great flashes are this guest's own: the others are held down meanwhile. */
   hold(seconds: number): void;
 }
@@ -290,6 +293,8 @@ function heatOf(g: Guest): number {
 
 export class LookFx {
   readonly guests: Guest[] = [];
+  /** Only where weapons on trial stand: the game's own marks do without. */
+  private soil: Soil | null = null;
   calm = false;
   noShake = false;
   /** How strongly the air wavers over fire: 1 = over burning oil, and no more than that when flashes are reduced. */
@@ -491,6 +496,7 @@ export class LookFx {
     this.waves = [];
     this.blasts = [];
     this.flames.clear();
+    this.soil?.clear();
     this.jolt.rest();
     this.pace = { x: 0, y: 0, speed: 0 };
   }
@@ -501,6 +507,7 @@ export class LookFx {
     this.now += dt;
     this.passed = dt;
     this.jolt.update(dt);
+    this.soil?.update(dt, show.ground, show.passed);
     for (const g of this.guests) g.update(dt, board, show);
     if (dt <= 0) return;
     for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.waves, this.blasts] as const) for (const p of list) p.age += dt;
@@ -621,6 +628,7 @@ export class LookFx {
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
     this.machineDust(machine, ground);
     for (const g of this.guests) g.draw(s, { ground, sun, calm: this.calm, rig });
+    this.soil?.write();
     s.end();
     this.motes.update(view, show.ground, tier.beam * (shared.uConeN.value + shared.uFlashN.value > 0 ? 1 : 0));
 
@@ -1046,8 +1054,9 @@ export class LookFx {
   }
 
   invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
+    this.soil ??= new Soil(renderer, quality);
     const guest = make({
-      scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared,
+      soil: this.soil, scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared,
       shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => (this.jolt.quake = k),
       hold: (seconds) => (this.held = { by: this.guests.indexOf(guest) + 1, until: this.time() + seconds }),
     });
@@ -1063,6 +1072,7 @@ export class LookFx {
   dispose(): void {
     this.gone = true;
     for (const g of this.guests) g.dispose();
+    this.soil?.dispose();
     this.s.dispose();
     this.motes.dispose();
     for (const c of this.clouds_) c.dispose();

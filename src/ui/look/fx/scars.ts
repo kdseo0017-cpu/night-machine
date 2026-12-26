@@ -7,6 +7,7 @@ import { GROUND_Y } from '../dims';
 import { uploadRange } from '../gl/batch';
 import { HEAT } from '../gl/clouds';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
+import { SOIL_PARS, type Soil } from './soil';
 
 const ROOM = 140;
 /** How bright the cracks are at first; tiles of one slab; how steep the slabs lie. [Claude, for testing] */
@@ -19,7 +20,7 @@ export class Scars {
   private readonly how = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4);
   private readonly ranges = [0, 1].map(() => ({ start: 0, count: 0 }));
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, soil: Soil) {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
     g.setIndex([0, 2, 1, 0, 3, 2]);
@@ -28,12 +29,13 @@ export class Scars {
     g.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
       name: 'scars',
-      uniforms: sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uHull', 'uTime'),
+      uniforms: { ...soil.uniforms, ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uHull', 'uTime') },
       vertexShader: /* glsl */ `
         attribute vec4 iAt; // x, z, how far it reaches along and across
         attribute vec4 iHow; // how dark, how hot, seed, turn
         varying vec2 vP; varying vec3 vW; flat varying vec4 vHow; flat varying vec2 vSize;
         void main() {
+
           vP = position.xz * iAt.zw * 1.25;
           float c = cos(iHow.w), s = sin(iHow.w);
           vW = vec3(iAt.x + c * vP.x - s * vP.y, ${(GROUND_Y + 0.02).toFixed(3)}, iAt.y + s * vP.x + c * vP.y);
@@ -45,6 +47,7 @@ export class Scars {
         ${HULL_PARS}
         ${LIGHT_PARS}
         ${HEAT}
+        ${SOIL_PARS}
         varying vec2 vP; varying vec3 vW; flat varying vec4 vHow; flat varying vec2 vSize;
         float h1(vec2 p) { p = fract(p * vec2(0.1031, 0.1030) + 0.137); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
         vec2 h2(vec2 p) { return vec2(h1(p), h1(p + 57.31)); }
@@ -89,7 +92,7 @@ export class Scars {
           vec3 g = nmHeat(0.2 + 0.42 * k) * k * k * seen * ${LOOK.glow.toFixed(2)};
           g.g = max(g.g, g.r * 0.47 * smoothstep(0.12, 0.25, g.r)); // redder and as bright as this, the smoke would take it for eyes and let it through (gl/clouds.ts)
           c += g;
-          float a = burnt * mix(0.9, 1.0, gap) * smoothstep(0.0, 0.2, nmBeside(vW.xz));
+          float a = burnt * mix(0.9, 1.0, gap) * smoothstep(0.0, 0.2, nmBeside(vW.xz)) * (1.0 - nmGives(vW.xz, 1e6, heat)); // among themselves the later ones lie on top already
           gl_FragColor = vec4(c * a, a);
         }`,
       transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
@@ -106,7 +109,7 @@ export class Scars {
   begin(): void {
     this.count = 0;
   }
-  /** `long`, `wide` = tiles from its middle; `dark` and `hot` 0-1; `hot` below 0 = a crater, so deep. */
+  /** `long`, `wide` = tiles from its middle; `dark` and `hot` 0-1; `hot` below 0 = a crater, so deep. What came later is put later. */
   put(x: number, y: number, long: number, wide: number, turn: number, dark: number, hot: number, seed: number): void {
     if (dark < 0.01 || this.count >= ROOM) return;
     const i = this.count++ * 4;
