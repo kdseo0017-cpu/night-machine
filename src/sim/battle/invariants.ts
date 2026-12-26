@@ -7,6 +7,7 @@ import type { World } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { GameEvent, TurretPower } from '../types';
 import { eachBunkerTile } from './bunker';
+import { inBounds } from '../map/tiles';
 import { crowdTiles, enclosedBy, footprint, frontOf, isEdgeTile, isInside, isOuterTile, modulesOf, objectDef, onDeck } from './derive';
 import { inputsOf } from './devices';
 import { trayRoom } from './goods';
@@ -160,6 +161,17 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
         const far2 = (m.x - (Number(key) % map.width)) ** 2 + (m.y - Math.floor(Number(key) / map.width)) ** 2;
         if (far2 > weapon.range ** 2 || far2 < weapon.minRange ** 2) out.push(`turret ${key} is sent to ${id} out of its range`);
       }
+    }
+  }
+  // And at places: only for flame turrets, on the ground outside, and never beside an order at a monster.
+  if (b.byPlace) {
+    if (!state.combat || Object.keys(b.byPlace).length === 0) out.push('turrets pointed at places outside combat, or none at all');
+    for (const [key, place] of Object.entries(b.byPlace)) {
+      const mount = map.mount[key];
+      const weapon = mount && !mount.wrecked ? cfg.weapons[mount.def] : undefined;
+      if (!weapon?.byHand || weapon.fire !== 'flame') out.push(`tile ${key} is pointed at a place and cannot be`);
+      if (b.byHand?.[key] !== undefined) out.push(`turret ${key} is sent to a monster and pointed at a place`);
+      if (!inBounds(map, place) || onDeck(b, map.width, place)) out.push(`turret ${key} is pointed at ${place}, which is no ground outside`);
     }
   }
   if (firing > 0 && standby + firing > given + 1e-6) out.push(`turrets get ${standby + firing} of ${given}`);
@@ -1024,7 +1036,8 @@ export function checkHeat(before: BattleMark, events: readonly GameEvent[], worl
     const weapon = weapons[e.weapon];
     const mount = world.state.map.mount[String(e.shooter)];
     if (!b.leverDown || weapon?.fire !== 'flame' || mount?.def !== e.weapon || mount.wrecked) out.push(`a flame from tile ${e.shooter} that cannot burn`);
-    else if ((e.x - e.fromX) ** 2 + (e.y - e.fromY) ** 2 > weapon.range ** 2) out.push(`the flame on tile ${e.shooter} aims too far`);
+    // By itself it looks for nobody beyond its range; pointed at a place it may heat further, and the place may be anywhere.
+    else if (b.raid && b.byPlace?.[String(e.shooter)] !== e.y * world.state.map.width + e.x && (e.x - e.fromX) ** 2 + (e.y - e.fromY) ** 2 > weapon.range ** 2) out.push(`the flame on tile ${e.shooter} aims too far`);
     if (!weapon) continue;
     const { tickRate } = config;
     const [was, is] = [before.fires[String(e.shooter)], b.fires?.[String(e.shooter)]];
@@ -1033,7 +1046,7 @@ export function checkHeat(before: BattleMark, events: readonly GameEvent[], worl
     if (was && was.burnt > (weapon.burnSeconds - weapon.shotSeconds) * tickRate && world.clock.tick - 1 - was.last < weapon.restSeconds * tickRate) out.push(`the flame on tile ${e.shooter} burns in its rest`);
   }
   for (const m of b.monsters) {
-    if (m.heat > (before.heat[String(m.id)] ?? 0) && !flames.some((e) => (m.x - e.fromX) ** 2 + (m.y - e.fromY) ** 2 <= (weapons[e.weapon]?.range ?? 0) ** 2)) out.push(`monster ${m.id} got hotter without a flame`);
+    if (m.heat > (before.heat[String(m.id)] ?? 0) && !flames.some((e) => (m.x - e.fromX) ** 2 + (m.y - e.fromY) ** 2 <= (weapons[e.weapon]?.heatRange ?? 0) ** 2)) out.push(`monster ${m.id} got hotter without a flame`);
   }
   return out;
 }

@@ -26,9 +26,10 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   const { hover, tool } = controls;
   if (hover < 0 || session.playback) return '';
   const { b, cfg, d, map } = board;
-  const aim = controls.monster >= 0 ? controls.aimed(board) : null;
+  const aim = controls.monster >= 0 || controls.guns(board).length > 0 ? controls.aimed(board) : null;
   if (aim && 'turrets' in aim.by) {
     const { order, why: no } = aim;
+    if (order?.type === 'turret.hold') return `${RIGHT_BUTTON}${escape(t('turret.hold'))}`;
     if (order?.type === 'turret.aim') return `${RIGHT_BUTTON}${escape(t(order.monster < 0 ? 'turret.let' : 'turret.send'))}`;
     if (no) return `<span class="bad">${escape(why(no))}</span>`;
   }

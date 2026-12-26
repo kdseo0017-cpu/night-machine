@@ -17,7 +17,7 @@ import { runsUp } from '../doorway';
 import { jobTiles } from '../../sim/battle/placement';
 import { wallToCome } from '../../sim/battle/waiting';
 import { awayFrom, type Show } from '../show';
-import { fieldTiles, isFitted, type Signs } from '../signs';
+import { fieldTiles, isFitted, lookTiles, type Signs } from '../signs';
 import { GROUND_Y, RUBBLE_H, SHELL_PEAK, STEP_H, WALL_H } from './dims';
 import { RIG_MOVE, RIG_NORMAL, RIG_PARS, sharedUniforms } from './gl/lit';
 import { kitOf } from './kit';
@@ -92,7 +92,8 @@ function cellMaterial(): THREE.ShaderMaterial {
           if (vC.z > 0.5) d = min(d, length(vUv - vec2(-0.5, 0.5)));
           if (vC.w > 0.5) d = min(d, length(vUv - vec2(-0.5, -0.5)));
           float line = 1.0 - smoothstep(0.04, 0.09, d);
-          if (vK < 0.5) col = vCol * (0.035 + line + 0.32 * exp(-d * 2.6));
+          if (vK < 0.5 && vD.z > 0.5) col = vCol * 0.5 * (1.0 - smoothstep(0.02, 0.05, d));
+          else if (vK < 0.5) col = vCol * (0.035 + line + 0.32 * exp(-d * 2.6));
           else if (vK < 7.5) col = vCol * (0.16 + 0.7 * line);
           else col = vCol * line * (vK > 8.5 ? 1.0 : 0.8 + 0.2 * sin(uTime * 4.0));
         } else {
@@ -206,6 +207,8 @@ interface Field {
   key: string;
   at: number;
   tiles: ReadonlySet<number>;
+  /** Within them, those from which a gun fires by itself, if that is fewer. */
+  look: ReadonlySet<number> | null;
 }
 
 /** How much of the red a plan takes on that is about to be wiped away. */
@@ -438,9 +441,11 @@ export class GroundSigns {
     const key = `${def} ${guns.join()} ${d.mapRev} ${d.objectsRev}`;
     let f = this.field;
     if (!f || f.key !== key || Math.abs(now - f.at) > FIELD_AGE) {
-      f = this.field = { key, at: now, tiles: fieldTiles(board, def, guns) };
+      f = this.field = { key, at: now, tiles: fieldTiles(board, def, guns), look: lookTiles(board, def, guns) };
     }
     this.area(K.range, f.tiles, d.width, GROUND_Y);
+    // From where it fires by itself: a thin line inside, only where its field goes on beyond.
+    if (f.look) this.area(K.range, f.look, d.width, GROUND_Y, f.tiles);
   }
 
   /** Where the fields of shale end. */
@@ -455,9 +460,9 @@ export class GroundSigns {
     }
   }
 
-  /** Tiles as one area with a line along its outline. */
-  private area(kind: number, tiles: ReadonlySet<number>, width: number, level: number): void {
-    const has = (x: number, y: number): boolean => tiles.has(y * width + x);
+  /** Tiles as one area with a line along its outline; with `inside` only a thin line, where that larger area goes on beyond it. */
+  private area(kind: number, tiles: ReadonlySet<number>, width: number, level: number, inside?: ReadonlySet<number>): void {
+    const has = (x: number, y: number): boolean => tiles.has(y * width + x) || (inside !== undefined && !inside.has(y * width + x));
     for (const t of tiles) {
       const x = t % width;
       const y = Math.floor(t / width);
@@ -467,7 +472,8 @@ export class GroundSigns {
       const w = has(x - 1, y) ? 0 : 1;
       // An inner corner: both neighbours are seen, the tile across the corner is not.
       const c = [!n && !e && !has(x + 1, y - 1) ? 1 : 0, !e && !s && !has(x + 1, y + 1) ? 1 : 0, !s && !w && !has(x - 1, y + 1) ? 1 : 0, !w && !n && !has(x - 1, y - 1) ? 1 : 0];
-      this.cell(kind, x + 0.5, level, y + 0.5, 0.5, 0.5, [n, e, s, w], c);
+      if (inside && ![n, e, s, w, ...c].includes(1)) continue;
+      this.cell(kind, x + 0.5, level, y + 0.5, 0.5, 0.5, [n, e, s, w], c, inside ? 1 : 0);
     }
   }
 
