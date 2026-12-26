@@ -63,7 +63,7 @@ const FRAG = /* glsl */ `
   ${SCAR}
   #ifdef PRINT
   // the same joints once more, for the way their lips lean
-  float cracks(vec2 at) { vec2 bent = at + vec2(fb(at * 0.8), fb(at * 0.8 + 40.0)) * 1.6; return max(smoothstep(0.16, 0.0, joint(bent * 0.42)), 0.7 * smoothstep(0.2, 0.0, joint(bent * 1.15 + 9.0))); }
+  float cracks(vec2 at) { vec2 bent = at + vec2(fb(at * 0.8), fb(at * 0.8 + 40.0)) * 1.6; return smoothstep(0.16, 0.0, joint(bent * 0.42)); }
   #endif
   // Sand and dust that race away low over the ground: a front, open and torn, with streaks of finite length behind it. Premultiplied.
   vec4 swell(vec2 at, float age, float seed) {
@@ -198,11 +198,15 @@ const FRAG = /* glsl */ `
     float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
     #ifdef PRINT
     if (cover * edge < 0.004) discard;
-    // the cracks have closed: a dark seam in each, a swollen lip of slag beside it, and glass here and there
-    float shut = clamp(max(max(own, large) * (0.45 + 0.55 * broken), small * broken * 0.7), 0.0, 1.0), seam2 = smoothstep(0.45, 0.85, shut), lip2 = smoothstep(0.08, 0.35, shut) * (1.0 - seam2);
-    vec2 slope = vec2(cracks(at + vec2(0.05, 0.0)) - cracks(at - vec2(0.05, 0.0)), cracks(at + vec2(0.0, 0.05)) - cracks(at - vec2(0.0, 0.05))) * 10.0, leans = clamp(slope * 0.12 * (seam2 - lip2), -0.75, 0.75) + (vec2(n2(at * 5.0), n2(at * 5.0 + 23.0)) - 0.5) * 0.5 * burnt;
-    c = mix(c, vec3(0.036, 0.0305, 0.026) * (0.6 + 0.8 * fine), lip2 * 0.7); c = mix(c, vec3(0.012, 0.011, 0.011), seam2); cover = max(cover, max(0.95 * seam2, 0.75 * lip2));
-    nmPrint(c, normalize(vec3(leans.x, 1.0, leans.y)), 0.02 * lip2 * mid, cover * edge);
+    // what is left are the joints between broken plates, as in dry earth: only the great ones, sharp and dark, and here and there closed
+    float opens = smoothstep(0.36, 0.44, fb(at * 0.95 + 131.0)) * smoothstep(0.05, 0.3, large), chips = (n2(at * 4.7 + 9.0) - 0.5) * 0.05 + (n2(at * 11.0) - 0.5) * 0.03;
+    float gapes = joint(bent * 0.42) + chips, broad = 0.022 + 0.05 * wide * mid, seam2 = max(smoothstep(broad + 0.02, broad, gapes) * opens, smoothstep(0.55, 0.8, own)), lip2 = smoothstep(broad + 0.11, broad + 0.02, gapes) * opens * (1.0 - seam2);
+    // every plate has sunk a little its own way, and its edge has crumbled toward the joint
+    vec4 slab = plate(bent * 0.42); float held = smoothstep(0.25, 0.7, burnt);
+    vec2 slope = vec2(cracks(at + vec2(0.05, 0.0)) - cracks(at - vec2(0.05, 0.0)), cracks(at + vec2(0.0, 0.05)) - cracks(at - vec2(0.0, 0.05))) * 10.0;
+    vec2 leans = clamp(slope * 0.13 * lip2, -0.6, 0.6) + (vec2(slab.y, fract(slab.y * 7.7)) - 0.5) * 0.36 * held + (vec2(n2(at * 5.0), n2(at * 5.0 + 23.0)) - 0.5) * 0.4 * burnt;
+    c *= mix(1.0, 0.82 + 0.36 * fract(slab.y * 3.3), held); c = mix(c, vec3(0.01, 0.009, 0.009), seam2); cover = max(cover, 0.95 * seam2);
+    nmPrint(c, normalize(vec3(leans.x, 1.0, leans.y)), 0.0, cover * edge);
     #else
     // what came later lies over it, once it is cold (fx/soil.ts); the dust in the air does not care
     edge *= uLeft * (1.0 - 0.7 * nmGives(vW, uSoilAt.z - uOn, exp(-max(uOff, 0.0) / 9.0)));

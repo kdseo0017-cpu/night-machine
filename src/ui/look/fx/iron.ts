@@ -370,7 +370,7 @@ const GROUND_F = /* glsl */ `
       float wide = 0.2 * smoothstep(0.03, 0.4, by), burns = min(baked2.y, 1.0) * 0.75 + tongue * 0.62 - 0.12;
       #ifdef PRINT
       // what stays is no outline: it thins out in blotches and grains
-      wide = 0.27; burns += (n2(W * 1.3 + 17.0) - 0.5) * 0.36 + (n2(W * 3.7 + 5.0) - 0.5) * 0.26 + (n2(W * 13.0) - 0.5) * 0.22 - 0.05;
+      wide = 0.27; burns += (n2(W * 1.3 + 17.0) - 0.5) * 0.36 + (n2(W * 3.7 + 5.0) - 0.5) * 0.26 + (n2(W * 8.0) - 0.5) * 0.18 - 0.05;
       #endif
       float black = smoothstep(0.47 - wide, 0.63 + wide, burns) * smoothstep(0.02, 0.2, baked2.y) * (1.0 - smoothstep(0.06, 0.2, high)) * uFade * 0.66;
       c *= 1.0 - black; cover = black;
