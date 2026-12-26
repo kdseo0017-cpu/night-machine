@@ -102,7 +102,7 @@ const BURST = /* glsl */ `
     #ifdef METAL
     float T = m.g / max(m.r, 1e-5), u = (far / a - 0.85) / 1.5, was = 0.0;
     for (int i = 0; i < 5; i++) { float t = float(i) * 1.2566; was = max(was, texture2D(tM, (p + vec2(cos(t), sin(t)) * a * 0.7 - uBox.xy) / uBox.z).a); }
-    float torn = max(m.a, 1.0), inside = 1.0 - smoothstep(0.0, 2.0, r); m *= 1.0 - bare;
+    float torn = m.a, inside = uHow.z > 0.0 ? smoothstep(1.7, 0.4, r) : 0.0; m *= 1.0 - bare;
     // its lip: the crust is pushed up there, thick and broken
     m.r += uHow.y * 0.03 * smoothstep(0.004, 0.02, m.r) * smoothstep(0.9, 1.05, r) * (1.0 - smoothstep(1.1, 1.5, r)) * smoothstep(0.35, 0.65, n2(p * 4.0 + uHow.w));
     m.g = m.r * T;
@@ -113,7 +113,8 @@ const BURST = /* glsl */ `
       vec4 s = texture2D(tM, (on + way * a * mix(0.85, 0.1, u) - uBox.xy) / uBox.z); float hot = s.g / max(s.r, 1e-5), add = min(s.r, 0.05) * uHow.z * tongue * drops * (1.0 - u) * 1.5;
       m.r += add; m.g += add * min(hot + 0.5 * smoothstep(0.12, 0.4, hot), 1.0);
     }
-    if (inside > 0.0 && was > 0.05) m.a = max(m.a, max(torn, 1.0 + inside * smoothstep(0.05, 0.4, was) * smoothstep(0.2, 0.6, uHow.y)));
+    // (no step at its edge: it goes from clean over burnt to torn)
+    if (inside > 0.0) m.a = max(m.a, max(torn * step(0.001, inside), 2.0 * inside * smoothstep(0.05, 0.4, was) * smoothstep(0.2, 0.6, uHow.y)));
     if (r < 3.4 && uHow.z > 0.0) { float k = smoothstep(3.4, 2.4, r) * smoothstep(0.3, 0.6, max(was, m.a)); if (k > 0.0) m.a = max(m.a, 1.0 + 0.05 * k); }
     #else
     // the sand it digs up is scorched already; round the hole the ground is as hot again as it was in it
@@ -250,6 +251,8 @@ const GROUND_F = /* glsl */ `
   ${SOIL_PARS}
   uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir;
   ${LIGHT_PARS}
+  // Beside, behind and beyond a searchlight it gives exactly nothing: out before the dear part begins.
+  bool nmConeMiss(vec3 p, int i) { vec3 v = p - uConeApex[i].xyz; float ahead = dot(v, uConeAxis[i].xyz); return ahead < -1.5 || ahead > uConeApex[i].w + 1.5 || (uConeLow[i] < 0.5 && (ahead <= 0.0 || ahead * ahead < uConeAxis[i].w * uConeAxis[i].w * dot(v, v))); }
   // The light that really falls there, 1 = as on a clear day: all of it, and what glances off a slope. Slag and cold iron have none of their own.
   void falls(vec3 p, vec3 n, out vec3 even, out vec3 slant) {
     even = uAmbient + uSunCol * max(uSunDir.y, 0.0); slant = uSunCol * smoothstep(0.18, 0.98, dot(n, uSunDir));
@@ -259,7 +262,7 @@ const GROUND_F = /* glsl */ `
       vec3 k = uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w); v /= d; even += k * max(v.y, 0.0); slant += k * smoothstep(0.18, 0.98, dot(n, v));
     }
     for (int i = 0; i < ${MAX_CONE}; i++) {
-      if (i >= uConeN) break;
+      if (i >= uConeN) break; if (nmConeMiss(p, i)) continue;
       vec3 v; vec3 k = uConeCol[i].rgb * nmConeAtt(p, i, v); even += k * max(v.y, 0.0); slant += k * smoothstep(0.18, 0.98, dot(n, v));
     }
     even /= ${NOON}; slant /= ${SUN};

@@ -628,7 +628,7 @@ export class Thermite implements Guest {
       const w = Math.sin(a) * far * wide;
       return { x: at.x + Math.cos(slant) * u - Math.sin(slant) * w, y: at.y + Math.sin(slant) * u + Math.cos(slant) * w };
     };
-    const near = (o: { x: number; y: number }) => (p: { x: number; y: number }): number => Math.hypot(p.x - o.x, p.y - o.y);
+    const near = (o: { x: number; y: number }) => (p: { x: number; y: number }): number => Math.sqrt((p.x - o.x) ** 2 + (p.y - o.y) ** 2);
     const under = this.soon(show, 0.7).filter((m) => inside(m.x, m.y) < 1.05 && (m.x - r.gun.x) * Math.cos(r.gun.angle) + (m.y - r.gun.y) * Math.sin(r.gun.angle) > CLEAR.lands);
     const free = new Set(under);
     const take = (from: Walker[]): Walker | undefined => {
