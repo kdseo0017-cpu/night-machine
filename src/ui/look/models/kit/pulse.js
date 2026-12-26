@@ -6,13 +6,13 @@
 //            chip: 0 none .. 1 pushed home, charge: 0..1 its light, kick: 0..1 how far the panels are thrown back, lamp: 0..1 }
 import { clamp01, Mesher, own, Rig, slots, tone } from './kit.js';
 
-const LEAN = (33 * Math.PI) / 180; // of the panels, back from upright
-const AT = [0.045, 0.365, 0.312]; // the middle of a panel's face
-const HALF = [0.335, 0.163]; // of a panel: along its slope, across
-const CUT = 0.088; // its cut corners
+const LEAN = (35 * Math.PI) / 180; // of the panels, back from upright
+const AT = [0.03, 0.385, 0.322]; // the middle of a panel's face
+const HALF = [0.415, 0.17]; // of a panel: along its slope, across
+const CUT = 0.098; // its cut corners
 const RIM = 0.032;
 const HOLE = 0.0205, PITCH = [0.046, 0.05]; // of the mesh: a hole, from one to the next across and along
-const LAMP = { x: 0.015, y: 0.605, z: -0.032, r: 0.112, up: 0.62 }; // `up` = how far it looks up
+const LAMP = { x: 0.02, y: 0.6, z: -0.028, r: 0.122, up: 0.86 }; // `up` = how far it looks up
 const SOCKET = { x: -0.255, y: 0.2 };
 /** What the effects know of the body, in tiles from the middle of the tile and over the wall: the middle between both faces, the socket behind the pillar, the glass of the lamp. */
 export const PLAN = { ahead: AT[0] + 0.04, up: AT[1] + 0.04, side: AT[2], socket: { back: -SOCKET.x, up: SOCKET.y }, lamp: { ahead: LAMP.x + 0.07, side: LAMP.z, up: LAMP.y + 0.06 } };
@@ -20,8 +20,8 @@ export const PLAN = { ahead: AT[0] + 0.04, up: AT[1] + 0.04, side: AT[2], socket
 function colours() {
   const C = slots('turret');
   return {
-    skin: own('#3d4145', 0.74, 0.25), edge: own('#5f6468', 0.55, 0.35), low: own('#282b2e', 0.8, 0.2), dark: tone(C.dark, 0.5), metal: tone(C.metal, 0.8),
-    mesh: own('#96613a', 0.45, 0.55), hole: own('#2c1a10', 0.7, 0.3), plate: own('#4d4a5c', 0.5, 0.2), yellow: own('#c9a227', 0.7), black: own('#15161a', 0.8),
+    skin: own('#5d6367', 0.72, 0.2), edge: own('#8f9599', 0.55, 0.3), low: own('#3a3e42', 0.8, 0.2), dark: tone(C.dark, 0.5), metal: tone(C.metal, 0.8),
+    mesh: own('#a86c40', 0.45, 0.55), hole: own('#2c1a10', 0.7, 0.3), plate: own('#4d4a5c', 0.5, 0.2), yellow: own('#c9a227', 0.7), black: own('#15161a', 0.8),
   };
 }
 /** What shines: channel 1 the chip, 2 to 4 the mesh from the middle outward, 5 the lamp. Each but the lamp has its own colour. */
@@ -101,12 +101,12 @@ export function build({ cap = 4 } = {}) {
     for (const side of [-1, 1]) m.box(x, y - 0.002, side * 0.142, 0.16, 0.07, 0.036, C.edge, { bevel: 0.012 });
     m.box(x + 0.072, y, 0, 0.03, 0.074, 0.25, C.low, { bevel: 0.01 });
     m.plane(x - 0.01, y - 0.028, 0, 0.14, 0.24, C.dark);
-    for (const side of [-1, 1]) sign(m, C, -0.145, 0.122, side * 0.205);
+    for (const side of [-1, 1]) sign(m, C, -0.2, 0.122, side * 0.198);
     // The camera: a small dark barrel beside the lamp, a hood over its glass.
-    m.at(-0.005, 0.62, 0.132, 0, () => {
-      m.cyl(-0.01, 0, 0, 0.038, 0.15, 12, C.metal, { axis: 'x', bevel: 0.006, top: C.black, capStart: true });
-      m.cyl(0.05, 0, 0, 0.044, 0.045, 12, C.edge, { axis: 'x', bevel: 0.006, top: C.black, capStart: true });
-      m.box(-0.02, -0.045, 0, 0.05, 0.04, 0.03, C.metal, { bevel: 0.005 });
+    m.at(0.0, 0.665, 0.128, 0, () => {
+      m.cyl(-0.02, 0, 0, 0.041, 0.19, 12, C.edge, { axis: 'x', bevel: 0.006, top: C.black, capStart: true });
+      m.cyl(0.065, 0, 0, 0.047, 0.05, 12, C.low, { axis: 'x', bevel: 0.006, top: C.black, capStart: true });
+      m.box(-0.02, -0.07, 0, 0.05, 0.09, 0.03, C.metal, { bevel: 0.005 });
     }, 0, 0.3);
     // The stand of the lamp.
     m.box(LAMP.x - 0.02, 0.55, LAMP.z, 0.07, 0.06, 0.12, C.metal, { bevel: 0.01 });
@@ -122,7 +122,9 @@ export function build({ cap = 4 } = {}) {
     const { r } = LAMP;
     m.cyl(-0.035, 0, 0, r * 0.72, 0.09, 18, C.low, { axis: 'x', r2: r, bevel: 0, cap: false, capStart: true });
     m.cyl(0.025, 0, 0, r, 0.05, 18, C.edge, { axis: 'x', bevel: 0.012, top: C.dark });
-    m.ball(0.046, 0, 0, 0.016, r * 0.8, r * 0.8, { c: [4.1, 4.7, 5.6], r: 0.25, m: 0, g: 5, t: 0 }, { seg: 18, rings: 6 });
+    // The glass: a pale field, in it the round heart that dazzles.
+    m.ball(0.046, 0, 0, 0.012, r * 0.82, r * 0.82, { c: [0.42, 0.52, 0.68], r: 0.25, m: 0, g: 5, t: 0 }, { seg: 20, rings: 6 });
+    m.ball(0.056, 0, 0, 0.012, r * 0.5, r * 0.5, { c: [4.1, 4.7, 5.6], r: 0.25, m: 0, g: 5, t: 0 }, { seg: 16, rings: 5 });
   }, 0, LAMP.up), 'head');
   return new Rig('pulse', m, { cap, glows: 5, tints: 5 });
 }
