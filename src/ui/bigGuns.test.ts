@@ -79,6 +79,26 @@ describe('a gun that takes several tiles', () => {
     for (const lang of ['en', 'ko'] as const) for (const key of [`item.${GUN}`, `project.${needs}`, `item.${GUN}.about`]) expect([lang, key, key in TEXTS[lang]]).toEqual([lang, key, true]);
   });
 
+  it('is told on the card of the workbench: so much steel of what it takes, and never more than there is room for', () => {
+    const s = setup();
+    const { device } = battleConfig.battle.objects.workbench!;
+    const takes = device!.recipes![GUN]!.takes.steel!;
+    const { b, d } = s.board();
+    const shop = { ...b.objects[0]!, id: 90_000, def: 'workbench', tile: s.at(5, 5), turned: false, flipped: false, accepts: [], makes: 'component', progress: 0, holds: { steel: 90 }, fresh: {}, on: true };
+    b.objects.push(shop);
+    d.objectsRev++;
+    s.map.rev++;
+    s.session.paused = false;
+    s.send({ type: 'target.set', item: GUN, way: 'count', amount: 1 });
+    s.click(s.at(5, 5));
+    expect(s.card()).toContain(`90/${takes}<`);
+    s.send({ type: 'target.set', item: GUN, way: 'count', amount: 0 });
+    expect(s.card()).toContain('90/90<');
+    shop.holds = { steel: 10 };
+    s.send();
+    expect(s.card()).toContain(`10/${device!.takes!.room}<`);
+  });
+
   it('is chosen on any of its tiles, then the wall below that very tile, then the gun again', () => {
     for (const wrecked of [false, true]) {
       const s = setup();

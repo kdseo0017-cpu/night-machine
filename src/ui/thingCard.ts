@@ -4,7 +4,7 @@ import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { heartOf, homePower, paceHere, trayVolume } from '../sim/battle/devices';
 import { strengthOf } from '../sim/battle/gate';
-import { kindsIn, rackAt, volumeOf } from '../sim/battle/goods';
+import { amountOf, kindsIn, rackAt, trayNow, volumeOf } from '../sim/battle/goods';
 import { demolishGives, needsRepair } from '../sim/battle/jobs';
 import { mountAt } from '../sim/battle/mounts';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
@@ -72,7 +72,7 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
     const parts: string[] = [];
     if (device) {
       // What waits in it and what it has ready stand beside its name, and what it draws.
-      const input = device.takes ? `<span class="held" data-ask="held.input:${device.takes.item}">${swatch(device.takes.item)}${o.holds[device.takes.item] ?? 0}/${device.takes.room}</span>` : '';
+      const input = device.takes ? `<span class="held" data-ask="held.input:${device.takes.item}">${swatch(device.takes.item)}${amountOf(o.holds, device.takes.item)}/${Math.max(amountOf(o.holds, device.takes.item), trayNow(board, o, device.takes.item))}</span>` : '';
       const ready = !device.researches && !device.picks && trayVolume(cfg, device, o) > 0 ? `<span class="held" data-ask="held.tray:${o.makes}">▸${swatch(o.makes)}${trayVolume(cfg, device, o)}</span>` : '';
       const draw = device.draw > 0 ? `<span class="held" data-ask="power">⚡${escape(kw(device.draw))}</span>` : '';
       parts.push(`<div class="state"><b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>${input}${ready}${draw}</div><div class="state">${deviceLine(board, o, true)}</div>`, groundLine(board, o), useless(board, o.makes) ? `<div class="dim">${escape(t('device.cannotBurn', { n: b.tier }))}</div>` : '');

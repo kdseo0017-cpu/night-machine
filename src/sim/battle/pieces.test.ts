@@ -387,6 +387,85 @@ describe('a gun that takes more than the bench has room for otherwise', () => {
     }
   });
 
+  describe('while its steel gathers in the tray', () => {
+    const DOOR = 'door';
+    const price = B.structures[DOOR]!.cost.steel!;
+    const some = Math.floor(LARGE_TAKES.steel * 0.7);
+    const inTray = (t: Bench & { shop: number }): number => amountOf(byId(t, t.shop)?.holds ?? {}, 'steel');
+    /** All the steel there is lies in the tray, more than fits otherwise, and more is needed. */
+    const gathering = (ask: (t: Bench) => void): Bench & { shop: number } => {
+      const t = ready(some);
+      give(t, { tile: t.at(6, 6) }, PART, LARGE_TAKES.component);
+      ask(t);
+      t.until(() => inTray(t) === some, 24 * HOUR);
+      expect(some).toBeGreaterThan(takes!.room);
+      return t;
+    };
+    const atBench = (t: Bench, amount: number): void => void t.step({ type: 'target.set', item: LARGE, way: 'count', amount });
+    const doors = (t: Bench): number => Object.values(t.world.state.map.base).filter((x) => x.def === DOOR && !x.wrecked).length;
+
+    it('none of it is lost when the bench is taken down', () => {
+      const t = gathering(order);
+      t.step({ type: 'demolish.order', tile: byId(t, t.shop).tile });
+      t.until(() => byId(t, t.shop) === undefined, 24 * HOUR);
+      expect([have(t, 'steel') >= some, have(t, PART)]).toEqual([true, LARGE_TAKES.component]);
+      const lies = Object.values(t.b.stock).reduce((n, x) => n + amountOf(x, 'steel'), 0) + t.b.otters.reduce((n, o) => n + (o.carry?.item === 'steel' ? o.carry.amount : 0), 0);
+      expect(lies).toBeGreaterThanOrEqual(some);
+    });
+
+    it('a door is built of it once the gun is called off, planned or ordered at the bench', () => {
+      for (const [ask, stop] of [[order, (t: Bench) => void t.step({ type: 'job.cancel', job: t.b.jobs[0]!.id })], [(t: Bench) => atBench(t, 1), (t: Bench) => atBench(t, 0)]] as const) {
+        const t = gathering(ask);
+        const before = doors(t);
+        stop(t);
+        give(t, { tile: t.at(6, 6) }, 'stone', B.structures[DOOR]!.cost.stone!);
+        plan(t, DOOR, 6, 4);
+        t.until(() => doors(t) === before + 1, 12 * HOUR);
+        expect(have(t, 'steel')).toBe(some - price);
+      }
+    });
+
+    it('a door that fell is raised with it first, and one that was planned before the gun is built first', () => {
+      const t = gathering(order);
+      const standing = doors(t);
+      const [tile, door] = Object.entries(t.world.state.map.base).find(([, x]) => x.def === DOOR) ?? [];
+      expect(door).toBeDefined();
+      door!.wrecked = true;
+      give(t, { tile: t.at(6, 6) }, 'stone', 25);
+      t.step({ type: 'repair.order', tile: Number(tile) });
+      t.until(() => doors(t) === standing, 24 * HOUR);
+      expect(stands(t)).toBe(false);
+
+      const u = ready(price);
+      const before = doors(u);
+      plan(u, DOOR, 6, 4);
+      order(u);
+      u.run(6 * HOUR);
+      expect(inTray(u)).toBe(0);
+      give(u, { tile: u.at(6, 6) }, 'stone', B.structures[DOOR]!.cost.stone!);
+      u.until(() => doors(u) === before + 1, 12 * HOUR);
+    });
+
+    it('the bench makes a small turret of it that is planned, when the large one is only ordered', () => {
+      const t = gathering((x) => atBench(x, 1));
+      plan(t, GUN, 5, 0);
+      t.until(() => mounted(t) === 1, 24 * HOUR);
+      expect(have(t, 'steel')).toBe(some - STEEL);
+      give(t, { tile: t.at(7, 7) }, 'steel', 25);
+      give(t, { tile: t.at(7, 6) }, 'steel', 25);
+      give(t, { tile: t.at(7, 5) }, 'steel', 25);
+      give(t, { tile: t.at(6, 7) }, 'steel', 25);
+      t.until(() => have(t, LARGE) === 1, 24 * HOUR);
+    });
+
+    it('a small turret planned after it waits its turn, and the bench says that it lacks steel', () => {
+      const t = gathering(order);
+      plan(t, GUN, 5, 0);
+      t.run(6 * HOUR);
+      expect([mounted(t), inTray(t), deviceStatus(board(t), byId(t, t.shop))]).toEqual([0, some, 'noInput']);
+    });
+  });
+
   it('waits for the rest of its steel without keeping it from a small plan that was there first', () => {
     const t = ready(LARGE_STEEL - 1);
     plan(t, GUN, 5, 0);
