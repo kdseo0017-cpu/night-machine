@@ -60,7 +60,7 @@ export function bare({ size, has }: Hull, p: Part, [dx, dy]: Side): { from: numb
   return out;
 }
 
-/** The deck as a few rectangles that overlap at the joints, so that nothing shows between two parts; at most `most`. */
+/** The deck as a few rectangles that overlap at the joints, so that nothing shows between two parts; at most `most`: every part comes before what only closes a joint. */
 export function rectsOf({ parts, size }: Hull, most: number): Rect[] {
   const all: Rect[] = parts.map((p) => ({ x: p.x, y: p.y, w: size, h: size }));
   parts.forEach((p, i) => {
@@ -74,7 +74,18 @@ export function rectsOf({ parts, size }: Hull, most: number): Rect[] {
     }
   });
   const holds = (a: Rect, c: Rect): boolean => a.x <= c.x && a.y <= c.y && a.x + a.w >= c.x + c.w && a.y + a.h >= c.y + c.h;
-  return all.filter((c, i) => !all.some((a, j) => i !== j && holds(a, c) && (j > i || !holds(c, a)))).slice(0, most);
+  const rest = all.filter((c, i) => !all.some((a, j) => i !== j && holds(a, c) && (j > i || !holds(c, a))));
+  if (rest.length <= most) return rest;
+  // Again and again the one that holds most of the parts that are still missing.
+  const out: Rect[] = [];
+  let missing = all.slice(0, parts.length);
+  while (out.length < most && missing.length > 0) {
+    const held = rest.map((a) => missing.filter((p) => holds(a, p)).length);
+    const [best] = rest.splice(held.indexOf(Math.max(...held)), 1) as [Rect];
+    out.push(best);
+    missing = missing.filter((p) => !holds(best, p));
+  }
+  return [...out, ...rest].slice(0, most);
 }
 
 /** How far it is from a place on the parts that `count` to where they end, that way. */
