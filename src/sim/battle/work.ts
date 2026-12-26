@@ -534,7 +534,7 @@ function atDevice(column: Column, only?: number): (look: Look) => Take | null {
       if (!spot) continue;
       const { item } = nextPiece(g, device);
       // What a plan waits for counts even while another piece is begun: whoever finishes that goes on with it.
-      const pressing = def.picks && def.makes.some((x) => awaited(g, x) > 0);
+      const pressing = def.picks && def.makes.some((x) => awaited(g, x) > 0 || amountOf(turnsOf(g).urgent, x) > 0);
       const score = [sitter ? 1 : 0, def.dishes || def.researches || pressing ? 0 : shareOf(g, item), spot.cost, device.tile];
       // What lies behind a locked door makes no work: the otter goes on to its other columns.
       if ((!best || before(score, best.score)) && fedWithin(g, reach, device, item)) best = { score, device, tile: spot.tile, sitter };

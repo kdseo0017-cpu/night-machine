@@ -321,8 +321,6 @@ const REFUSED = 12;
 const TANK_SPARE = 25;
 /** Rocks or veins it keeps marked. */
 const MARKED = 4;
-/** Hours before the dark from which on it does not drive to another place any more; */
-const LATE = 8;
 /** Refined fuel it keeps while its generator takes none: as much as a flame turret needs. */
 const FLAME_FUEL = 20;
 
@@ -331,7 +329,8 @@ function ammoToOrder(world: World, { battle }: GameConfig): GameCommand | null {
   const b = world.state.battle;
   if (!b) return null;
   const holds: Record<string, number> = {};
-  for (const { def } of Object.values(world.state.map.mount)) {
+  // Those that are planned count too, so that shells are ordered together with the mortar.
+  for (const { def } of [...Object.values(world.state.map.mount), ...b.jobs.filter((j) => j.kind === 'build')]) {
     const ammo = battle.weapons[def]?.ammo;
     if (ammo) holds[ammo.item] = (holds[ammo.item] ?? 0) + ammo.holds;
   }
@@ -344,6 +343,22 @@ function ammoToOrder(world: World, { battle }: GameConfig): GameCommand | null {
   }
   return null;
 }
+
+/** Is less aboard of something a bench makes for the turrets than their stores have room for? */
+function ammoShort(world: World, { battle }: GameConfig): boolean {
+  const b = world.state.battle;
+  if (!b) return false;
+  const lack: Record<string, number> = {};
+  for (const [key, { def, wrecked }] of Object.entries(world.state.map.mount)) {
+    const ammo = battle.weapons[def]?.ammo;
+    if (ammo && !wrecked && b.targets[ammo.item]?.resting === false) lack[ammo.item] = (lack[ammo.item] ?? 0) + ammo.holds - (b.magazines[key]?.holds[ammo.item] ?? 0);
+  }
+  const made = b.objects.flatMap((o) => Object.keys(battle.objects[o.def]?.device?.recipes ?? {}));
+  return Object.keys(lack).some((item) => made.includes(item) && (lack[item] ?? 0) > Object.values(b.stock).reduce((sum, x) => sum + (x[item] ?? 0), 0));
+}
+
+/** Hours before the dark from which on it does not drive to another place any more; */
+const LATE = 8;
 /** and shale it must have to drive in the light, for the way to the next field and back. */
 const ROAM_FUEL = 60;
 /** The directions it takes in the dark, one after the other. */
@@ -488,8 +503,10 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     if (b.objects.some((o) => battle.objects[o.def]?.device?.researches)) {
       if (next && b.research.line[0] !== next) return [{ type: 'research.choose', project: next }];
       const smith = b.otters[1];
-      if (plan.table !== false && smith && smith.marks.research !== (next ? 'first' : 'helping')) return [{ type: 'otter.mark', otter: smith.id, column: 'research', mark: next ? 'first' : 'helping' }];
-      if (plan.table !== false && smith && smith.marks.crafting !== (next ? 'normal' : 'first')) return [{ type: 'otter.mark', otter: smith.id, column: 'crafting', mark: next ? 'normal' : 'first' }];
+      // Rounds for the turrets go before research.
+      const [research, crafting] = !next ? (['helping', 'first'] as const) : ammoShort(world, config) ? (['normal', 'first'] as const) : (['first', 'normal'] as const);
+      if (plan.table !== false && smith && smith.marks.research !== research) return [{ type: 'otter.mark', otter: smith.id, column: 'research', mark: research }];
+      if (plan.table !== false && smith && smith.marks.crafting !== crafting) return [{ type: 'otter.mark', otter: smith.id, column: 'crafting', mark: crafting }];
     }
     // With each module that was bought the same drive takes half as much again.
     const added = b.joined.length - battle.start.modules.length;

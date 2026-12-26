@@ -163,6 +163,8 @@ export interface AmmoConfig {
   raidCallBelow: number;
   /** This share of a store is held back for every other turret that stands empty, or that is planned and will come empty. */
   scarceShare: number;
+  /** What a turret fires is made before all that plans and other orders want while its store is no fuller than this share, and none is aboard for it. */
+  firstBelow: number;
   /** In a raid no more than this share of the otters on their feet are away for it at a time, but always one. */
   crewShare: number;
   /** Seconds an otter stands at the turret until what it has brought is in. */
@@ -859,7 +861,8 @@ export const battleNumbers: BattleConfig = {
     flame: { fire: 'flame', byHand: true /* [director 2026-12-25] */, overLine: false, shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, heatRange: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 5, ammo: { item: 'chemfuel', holds: 10, shots: 24 } /* a store burns for 60 seconds [ops, for testing] */ },
   },
   // [ops 2026-12-26, for testing]; the seconds [Claude, for testing].
-  ammo: { callBelow: 2 / 3, raidCallBelow: 1 / 3, scarceShare: 1 / 3 /* [ops 2026-12-26, for testing] */, crewShare: 1 / 3, loadSeconds: 3, newIsFull: false /* [director 2026-12-26] */ },
+  // Between raids every turret that is not full is loaded: with two thirds as the bound 80 of 100 raids were held, with full stores 93 [Claude, for testing].
+  ammo: { callBelow: 1, raidCallBelow: 1 / 3, scarceShare: 1 / 3 /* [ops 2026-12-26, for testing] */, firstBelow: 0 /* [ops 2026-12-26, for testing] */, crewShare: 1 / 3, loadSeconds: 3, newIsFull: false /* [director 2026-12-26] */ },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
     firingStep: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 2, firingStep: true }, // price [Claude, for testing]

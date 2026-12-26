@@ -79,7 +79,8 @@ export function seat(world: World, b: BattleState, how: 'spread' | 'bunched', we
   const away = (tile: number): number => Math.min(...taken.map((t) => Math.hypot((t % width) - (tile % width), Math.floor(t / width) - Math.floor(tile / width))));
   const free = ringOf(b, width).filter((tile) => {
     const stands = base[String(tile)];
-    return stands && !stands.wrecked && !stands.door && !taken.includes(tile) && !b.jobs.some((j) => j.tile === tile);
+    // A thing that stands on the hull itself, such as a rig, leaves no room for one.
+    return stands && !stands.wrecked && !stands.door && !taken.includes(tile) && !b.jobs.some((j) => j.tile === tile) && !b.objects.some((o) => o.tile === tile);
   });
   // `ringOf` begins with the corners, and the sort is stable.
   return free.sort((p, q) => (how === 'spread' ? away(q) - away(p) : away(p) - away(q)))[0] ?? null;
