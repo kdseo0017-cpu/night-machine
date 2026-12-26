@@ -6,7 +6,7 @@ import { openHoles } from './breach';
 import { homeLine, deviceStatus, readFuel } from './devices';
 import { skyAt } from './calendar';
 import { fuelPlan } from './era';
-import { bench, CORNERS, disarm, fell, free, give, objectOf, putBuilding, setAll, setHour, stageRaid, type Bench, MILL, giving } from './testHelpers';
+import { DRIVING, bench, CORNERS, disarm, fell, free, give, objectOf, putBuilding, setAll, setHour, stageRaid, type Bench, MILL, giving } from './testHelpers';
 import type { Monster, Otter } from './types';
 
 const B = battleConfig.battle;
@@ -213,8 +213,8 @@ describe('what the machine says', () => {
     const [before, planned] = [readFuel(board(t)), have()];
     give(t, { object: objectOf(t, 'mill').id }, B.fuel.item, 20);
     give(t, { tile: t.at(6, 6) }, B.fuel.item, 20);
-    expect(readFuel(board(t))).toEqual({ store: before.store, elsewhere: expect.closeTo(before.elsewhere + 40 / B.fuel.perHour) });
-    expect(have()).toBeCloseTo(planned + 40 / B.fuel.perHour);
+    expect(readFuel(board(t))).toEqual({ store: before.store, elsewhere: expect.closeTo(before.elsewhere + 40 / DRIVING) });
+    expect(have()).toBeCloseTo(planned + 40 / DRIVING);
   });
 
   it('while driving, otters fill the generator from the tray of a mill, to the last piece', () => {

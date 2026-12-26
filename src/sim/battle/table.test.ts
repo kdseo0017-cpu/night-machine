@@ -8,7 +8,7 @@ import { deviceStatus, homePower, readFuel } from './devices';
 import { foodDays, plainOnly, restartAt, stockOf } from './food';
 import { checkBattle } from './invariants';
 import { jobWaits } from './jobs';
-import { bench, CORNERS, disarm, eventsOf, fell, free, give, have, NO_RACKS, objectOf, putBuilding, putObject, setAll, setCrop, stageRaid, store, type Bench, BARE, HOUSE, MILL, giving } from './testHelpers';
+import { DRIVING, bench, CORNERS, disarm, eventsOf, fell, free, give, have, NO_RACKS, objectOf, putBuilding, putObject, setAll, setCrop, stageRaid, store, type Bench, BARE, HOUSE, MILL, giving } from './testHelpers';
 import type { Otter } from './types';
 
 const B = battleConfig.battle;
@@ -552,7 +552,7 @@ describe('the second module', () => {
     expect(eventsOf(events, 'module.joined')).toEqual([expect.objectContaining({ before: expect.any(Number), after: expect.any(Number) })]);
     const { before: was, after } = eventsOf(events, 'module.joined')[0]!;
     expect(was).toBeLessThanOrEqual(before);
-    expect(after / was).toBeCloseTo(B.fuel.perHour / (B.fuel.perHour + B.fuel.perModule));
+    expect(after / was).toBeCloseTo(DRIVING / (DRIVING + B.fuel.perModule));
     // Closed at once; the walls of the old part stand until the player opens them.
     expect(t.b.joined[0]!.closed).toBe(true);
     expect(walls.every((x) => stands(t, x))).toBe(true);

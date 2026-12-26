@@ -626,7 +626,8 @@ function growth(seed: number): boolean {
       raids: { ...base.battle.raids, on: false },
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...base.battle.time, hourSeconds: 8 },
-      start: { ...start, objects: [...start.objects, { def: 'workbench', x: -5, y: 3, turned: false }, { def: 'researchBench', x: -5, y: 5, turned: false }], goods: { ...start.goods, shale: 60, steel: 160 }, fuel: 40 },
+      // The workbench takes the place of a fuel tank; this run begins with little fuel anyway.
+      start: { ...start, objects: [...start.objects.filter((o) => o.x !== -6 || o.y !== 3), { def: 'workbench', x: -5, y: 3, turned: false }, { def: 'researchBench', x: -5, y: 5, turned: false }], goods: { ...start.goods, shale: 60, steel: 160 }, fuel: 40 },
     },
   });
   const { tickRate, version, battle: numbers } = battle.config;
@@ -1016,7 +1017,8 @@ function wounded(seed: number): boolean {
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...time, hourSeconds: 6 },
       otter: battleConfig.battle.otter,
-      day: battleConfig.battle.day,
+      // An hour is short here, and a fight lasts most of a day: only wounds are to bring one down, not hunger or want of sleep.
+      day: { ...battleConfig.battle.day, malnutrition: { ...battleConfig.battle.day.malnutrition, fillHours: 1e6 }, exhaustion: { ...battleConfig.battle.day.exhaustion, fillHours: 1e6 } },
       start: { ...start, hour: 8, otters, objects: things.map(([def, x, y]) => ({ def, x, y, turned: false })), crops: [], goods: { preservedMeal: 20, stone: 50 }, targets: {}, fuel: 200 },
     },
   });
@@ -1079,7 +1081,8 @@ function fourth(seed: number): boolean {
   const { battle: b0 } = base;
   const battle = createGameSim({
     ...base,
-    battle: { ...b0, raids: { ...b0.raids, on: false }, rescue: { ...b0.rescue, afterRaid: 0, waitHours: { from: 2, to: 4 }, guards: { ...b0.rescue.guards, size: { from: 0.4, to: 0.5 } } } },
+    // They get hungry and tired at the real pace: the clock goes on in the fight, and collapsing is for the runs above.
+    battle: { ...b0, day: battleConfig.battle.day, raids: { ...b0.raids, on: false }, rescue: { ...b0.rescue, afterRaid: 0, waitHours: { from: 2, to: 4 }, guards: { ...b0.rescue.guards, size: { from: 0.4, to: 0.5 } } } },
   });
   const { tickRate, version, battle: numbers } = battle.config;
   const world = battle.createWorld(seed);

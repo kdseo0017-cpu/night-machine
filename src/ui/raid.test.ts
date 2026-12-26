@@ -16,6 +16,7 @@ import { parseSlot, Session } from './session';
 import { raidHtml, raidResultHtml } from './raidNotes';
 import { givesText, panelHtml } from './thingCard';
 import './testHouse';
+import { DRIVING } from '../sim/battle/testHelpers';
 
 const B = battleConfig.battle;
 
@@ -67,6 +68,10 @@ describe('alarms of a raid', () => {
     for (const id of ['raid', `down.${o!.id}`, `starving.${p!.id}`, 'wall', 'spoiled']) expect(calm).toContain(id);
     board.b.leverDown = true;
     expect(ids()).toEqual(['raid', `down.${o!.id}`, 'wall']);
+    // Without the generator no turret fires.
+    board.b.fuel.running = false;
+    expect(ids()).toEqual(['raid', `down.${o!.id}`, 'stopped', 'wall']);
+    board.b.fuel.running = true;
     board.b.leverDown = false;
     expect(ids()).toEqual(calm);
   });
@@ -173,7 +178,7 @@ describe('alarms of a raid', () => {
     const notes = new Notes();
     const low = (): boolean => notes.chips(session, board).some((c) => c.id === 'low');
     const heart = board.b.objects.find((o) => o.def === 'heart')!;
-    const hours = (n: number): void => void (heart.holds.shale = n * B.fuel.perHour);
+    const hours = (n: number): void => void (heart.holds.shale = n * DRIVING);
     board.b.travel.phase = 'moving';
     hours(5);
     expect(low()).toBe(false);
