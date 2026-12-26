@@ -50,7 +50,7 @@ held (`tools/look-rig.mjs`): 200 monsters, high, 960x600, day and night, two to 
 
 | Weapon | Mean, worst moment | What differs |
 |---|---|---|
-| Rockets, autocannon, pulse | 0.000 | nothing (one pixel in a million by 1 to 3) |
+| Rockets, autocannon, pulse (rounds of 414b982) | 0.000 | nothing (one pixel in a million by 1 to 3) |
 | Railgun | 0.034 | single scraps of stone |
 | Beam | 0.096 | where a few of the driven monsters and scraps lie |
 | Thermite | 0.288 | the floor of the range under the gun is wall now, so an otter stands one tile aside and the lamp falls differently; the weapon itself does not differ |
@@ -65,3 +65,23 @@ Whether a new round of one weapon leaves the others alone: build this page befor
   0.8 s after) the budget is the beam's alone.
 - **Light of two weapons at one place** adds like the sides of a right angle, not like a sum. One weapon alone is untouched.
 - **Lines of light**: the strongest eight. **Lamp with shadows**: stays with one weapon and does not jump.
+- **Smoke, sparks and scraps** of `strokes.ts`: when their pool is tight, the small and faint go first, softly (`gl/crowding.ts`).
+
+`pictures/six-together-0.jpg`: all six, by night and by day, before the weapons act on each other (thermite round 9, pulse round 3).
+
+## Next: weapons that act on each other (order of ops, 2026-12-26)
+
+No code for pairs of weapons: each writes into a few common parts and reads from them. Order: height, light, wind, ceiling for smoke.
+The ground is the thermite session's, scenes and limits are the checks session's.
+
+**Height and thickness: one map of the smoke** (`gl/veil.ts`). Sorting draw calls cannot do it: a cloud is one draw call
+of many pieces, and its foot lies below what its head hides. So before the picture is drawn, all that smokes is drawn once
+into a small map (a quarter of the size) that keeps, for each place of the picture, how thick the smoke is in all and at
+which height its middle lies. It takes no new shaders: the same ones write thickness instead of colour when `uVeil` is on.
+Whoever is drawn later asks the map with its own height: `nmOver(height)` = what is left of a light that has to come up
+through the smoke above it.
+  - sparks, glows, embers, tracers: dimmed by the smoke above them, untouched above it
+  - fire inside smoke: seen through what lies over it, and it lights the smoke by its lamp as before
+  - a light from the sky (`uBeam`: foot, radius, strength): smoke within it thins out to a hole with a bright rim
+  - ceiling: where all smoke together is thicker than the ceiling, each cloud gives up its share, and eyes shine through
+A picture without smoke skips the map. In light quality the map is an eighth of the size.

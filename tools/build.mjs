@@ -101,7 +101,7 @@ async function buildTogether() {
   const only = (name) => name !== 'fire' ? undefined : /^(slant|slantb|trio|plate|mouth|mouthb)[.-]/;
   const baked = ['fire', 'light', 'rail', 'thermite'].map((name) => [join(range, 'baked', name), only(name)]);
   for (const [dir] of baked) if (!existsSync(dir)) throw new Error(`no ${dir}: see tools/range/TOGETHER.md`);
-  await buildPage({ entry: join(range, 'together.ts'), page: join(range, 'together.html'), out: 'together.html', baked });
+  await buildPage({ entry: join(range, 'together.ts'), page: join(range, 'together.html'), out: 'together.html', minify: false, baked });
 }
 
 /** Bodies the thermite gun has had: the mortar, and the first launcher. */

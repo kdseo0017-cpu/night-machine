@@ -5,6 +5,7 @@
 import type { GameEvent } from '../../src/sim/types';
 import { KIT } from '../../src/ui/look/kit';
 import { shelled } from '../../src/ui/look/kit/things';
+import { unpacked } from '../../src/ui/look/gl/baked';
 import { LookPainter } from '../../src/ui/look/painter';
 import type { Quality } from '../../src/ui/painter';
 import { NO_SIGNS } from '../../src/ui/signs';
@@ -325,6 +326,8 @@ if (!FILM) requestAnimationFrame(frame);
     change(rest);
   },
   scene: () => set.scene,
+  /** Megabytes of every sheet on the graphics card. */
+  sheets: () => [...unpacked].filter(([, n]) => n > 0).map(([name, n]) => [name, n / 1048576]),
   start: begin,
   ready,
   centre,
