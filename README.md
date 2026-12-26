@@ -2,15 +2,18 @@
 
 The source is on the branch `claude/weapons-fire`.
 
-The final delivery of the rocket launcher:
+The delivery of the launch-and-flight round (2026-12-26):
 
-- `range-fire.html`: the firing range with the launcher (`node tools/build.mjs forms fire`)
-- `clip-salvo-final.mp4`: one salvo by night, 10 seconds, no sound
-- `salvo-final-stills.jpg`: 2.3, 4.2 and 6.2 seconds, by night, by day and in the dark era
-- `launcher-body-stills.jpg`: the launcher close up, loading and firing (taken in round 3; since then its hot collars became a darker red)
+- `range-fire.html`: the firing range with the launcher (`node tools/build.mjs forms fire`), with the switch "backblast to the rear / front only"
+- `salvo2-night.mp4`, `salvo2-day.mp4`: one salvo at game distance, 9 seconds, 60 pictures a second, no sound
+- `salvo2-near-night.mp4`, `salvo2-near-day.mp4`: the same from near, with the backblast; `salvo2-front-night.mp4`, `salvo2-front-day.mp4`: without it
+- `salvo2-stills.jpg`: 1.35 to 8 seconds of the first two clips
+- `salvo-speed-rough.mp4`: the rough clip of this round, before the backblast and the front smoke
+
+The delivery before it: `clip-salvo-final.mp4`, `salvo-final-stills.jpg`, `launcher-body-stills.jpg`.
 
 Earlier rounds, kept to compare: `salvo-round*`, `salvo-test-*`, `pot-round2-stills.jpg`, `clips.html`, `clip-rockets-*`, `clip-thermobaric-*`, `moments-*`, `sheet-*`.
 
-`baked/fire/` holds the simulated fires. The launcher needs only `slant`, `slantb`, `slantc`, `shield` and `dustfront`: copy
+`baked/fire/` holds the simulated fires. The launcher needs only `slant`, `slantb`, `slantc`, `plate`, `mouth`, `mouthb` and `dustfront`: copy
 these to `tools/range/baked/fire/` before building the page. All others belong to the earlier rounds and to the thermobaric
 gun, and would only make the page larger. How each was made stands at the top of `tools/range/bake-*.cpp`.
