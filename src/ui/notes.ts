@@ -2,9 +2,9 @@
 import type { Column } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { FOUR, footprint, objectDef } from '../sim/battle/derive';
-import { beyond, deviceStatus, heartOf, homeLine, homePower, readFuel, tanksOf } from '../sim/battle/devices';
+import { beyond, deviceStatus, heartOf, homeLine, homePower, lackOf, readFuel, tanksOf } from '../sim/battle/devices';
 import { fuelFallsShort } from '../sim/battle/era';
-import { foodDays, foodGap } from '../sim/battle/food';
+import { asksNothing, foodDays, foodGap, stockOf } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
 import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
 import { digStop, homeSpot, inDigReach, isOutside, markedTiles, wayBack } from '../sim/battle/outside';
@@ -245,6 +245,8 @@ export class Notes {
       // It stands until there are some hours of food more than needed, so it does not come and go at the limit.
       add('short', 'red', missing > 0 ? t('chip.short', { n: Math.ceil(10 * missing) / 10 }) : t('chip.shortNearly'), { product: cfg.day.food.plain });
     }
+    const idle = idleStove(board);
+    if (idle >= 0) add('cook', 'yellow', t('chip.cook'), { tile: idle });
     if (warm.length > 0) {
       const rack = warm.reduce((p, q) => (q.cold < p.cold ? q : p));
       add('warm', 'red', rack.cold > 0 ? t('chip.warm', { n: (rack.cold * cfg.day.freezer.warmHours).toFixed(1) }) : t('chip.warmNow'), { tile: rack.tile });
@@ -287,6 +289,22 @@ function nextProject(board: Board): { tile: number; last: string } | null {
   const bench = board.b.objects.find((o) => objectDef(board.cfg, o).device?.researches);
   const last = board.b.research.done.at(-1);
   return bench && last !== undefined && projectNow(board) === '' && !allFound(board) ? { tile: bench.tile, last } : null;
+}
+
+/**
+ * The stove when nobody has told it to cook although there is something to cook (director, 2026-12-26), or -1. A dish that
+ * is laid aside and a stove that is switched off are the player's own choice; preserved meals are not cooked and do not count.
+ */
+function idleStove(board: Board): number {
+  const { b, cfg } = board;
+  if (b.raid || b.leverDown) return -1;
+  for (const o of b.objects) {
+    const { device } = objectDef(cfg, o);
+    if (!device?.dishes || !o.on) continue;
+    if (device.makes.some((dish) => !asksNothing(board, dish) || b.targets[dish]?.paused || stockOf(board, dish) > 0)) return -1;
+    if (lackOf(board, o, cfg.day.food.plain) === '') return o.tile;
+  }
+  return -1;
 }
 
 /** The generator, where the lever and all power come from. */
