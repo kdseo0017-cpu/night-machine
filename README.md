@@ -24,3 +24,10 @@ Files for the branch `claude/weapons-thermite`; no code here.
 
 The ground when two weapons strike one place: thermite, then twelve rockets. Left before, right after; 8.2, 12 and 14.5 s
 (thermite fired at 1 s, rockets from 5 s). `bare` = the same moments with all smoke, fire and dust left out, to judge the ground alone.
+
+## ground02 (2026-12-26)
+
+The ground when several weapons strike one place. Upper row before (the six weapons joined, 60ffc17), lower row after;
+seconds stand on each picture. `iron-then-rockets`: thermite at 1 s, twelve rockets from 5 s. `rockets-then-iron`: rockets
+at 1 s, thermite at 6 s. `beam-over-both`: thermite 1 s, rockets 4 s, the white beam at about 9 s. `bare` = the same moments
+with all smoke, fire and dust left out, to judge the ground alone.
