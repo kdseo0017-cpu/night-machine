@@ -64,15 +64,6 @@ const context = await browser.newContext({ viewport: { width, height }, deviceSc
 const page = await context.newPage();
 page.on('console', (m) => (m.type() === 'error' || /INVALID_|program not valid|shader error/i.test(m.text())) && fail(`console: ${m.text()}`));
 page.on('pageerror', (e) => fail(`page: ${e.message}`));
-// Counts the wails of the alarm: the only sounds with an oscillator detuned by 9.
-await page.addInitScript(() => {
-  globalThis.wails = 0;
-  const start = OscillatorNode.prototype.start;
-  OscillatorNode.prototype.start = function (...args) {
-    if (this.detune.value === 9) globalThis.wails++;
-    return start.apply(this, args);
-  };
-});
 context.on('request', (r) => !/^(file|blob|data):/.test(r.url()) && fail(`outside request: ${r.url()}`));
 
 /** Lets the look draw every picture for a while, or only now and then. */
@@ -111,7 +102,7 @@ const toMachine = async () => {
 const settled = async (ms = 120) => {
   if (blind) return page.evaluate((n) => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), n))), Math.max(90, ms - 60));
   await pause(ms);
-  if (look || blind) await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 90))));
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 90))));
 };
 /** The waits of a blink are there for the panels; the others are for the clock. */
 const wait = (ms) => (ms >= 150 && ms <= 300 ? settled(ms) : pause(ms));
@@ -1737,14 +1728,15 @@ expect(/^습격: . 쪽에서\n포탑이 남는 전력만 씀: 레버를 내리�
 await press('#pause');
 await shot('06-alarm');
 await wait(300);
-const before = await page.evaluate(() => globalThis.wails);
+const blasts = () => page.evaluate(() => globalThis.nightMachine.effects()?.heard.alarm ?? 0);
+const before = await blasts();
 await wait(13000);
-const during = await page.evaluate(() => globalThis.wails);
+const during = await blasts();
 await press('#pause');
 await wait(1500);
-for (let i = 0; look && i < 20 && (await page.evaluate(() => globalThis.wails)) <= during; i++) await wait(500);
-const after = await page.evaluate(() => globalThis.wails);
-expect(before > 0 && during === before && after > during, `a long pause holds the alarm and does not kill it (${before}, ${during}, ${after} wails)`);
+for (let i = 0; look && i < 20 && (await blasts()) <= during; i++) await wait(500);
+const after = await blasts();
+expect(before > 0 && during === before && after > during, `a long pause holds the alarm and does not kill it (${before}, ${during}, ${after} blasts of the horn)`);
 await press('[data-chip="raid"]');
 expect(await page.isVisible('#lever'), 'the alarm leads to the generator, where the lever is');
 await press('#lever');
