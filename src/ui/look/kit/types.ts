@@ -105,6 +105,8 @@ export interface KitState {
   mix: number;
   /** Seconds since a blow or a bullet struck it. */
   struck: number;
+  /** Monsters: 0-1, how much of it steady fire has knocked off. */
+  worn: number;
   /** Tiles it has walked; tiles a second. */
   walked: number;
   speed: number;
@@ -200,7 +202,7 @@ export type KitModule = KitShape | KitThing;
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = s.taken = 0;
-  s.heat = s.pressed = s.sheen = s.slack = s.busy = s.warm = s.wither = 0;
+  s.heat = s.pressed = s.sheen = s.slack = s.busy = s.warm = s.wither = s.worn = 0;
   s.opened = s.fitted = -1;
   s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
   s.works = s.off = s.used = s.geared = s.bandaged = s.slung = s.digs = false;

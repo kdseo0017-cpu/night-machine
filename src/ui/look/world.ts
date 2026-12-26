@@ -743,6 +743,7 @@ export class World {
       state.pressed = v.held?.press ?? 0;
       state.sheen = v.held?.sheen ?? 0;
       state.heat = v.heat;
+      state.worn = v.worn ?? 0;
       this.faces.set(m.id, v.want);
       // The model throws itself into the strike; the show has done so for the plain picture.
       const x = v.x - v.thrown[0];

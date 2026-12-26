@@ -173,7 +173,7 @@ export function windOn(owner: number, x: number, z: number, half: number, since:
     }
     strong[at] = k;
     which[at] = i;
-    widens[at] = slit ? wide + 0.3 : press ? 0.2 * wide : Math.hypot(away, wide * 1.35) - away + (WIND.over * wide + WIND.curl * Math.sqrt(wide)) * Math.exp(-away / (1.5 * wide + 0.1));
+    widens[at] = slit ? wide + 0.3 : press ? 0.2 * wide : Math.hypot(away, wide * 1.45) - away + (WIND.over * wide + WIND.curl * Math.sqrt(wide)) * Math.exp(-away / (1.5 * wide + 0.1));
     n = Math.min(most, n + 1);
   }
   found = n;
@@ -217,7 +217,7 @@ export function windBox(owner: number, x: number, z: number, scale: number, turn
     // How far the edge stands off the blow (below 0: the blow lies beyond it and shoves the other way), and how far aside of it.
     const edge = [px - x0, x1 - px, py - y0, y1 - py], aside = [near(py, y0, y1), near(py, y0, y1), near(px, x0, x1), near(px, x0, x1)];
     for (let k = 0; k < 4; k++) {
-      const out = (edge[k] as number) * scale, r = Math.hypot(out, (aside[k] as number) * scale), a = wide * 1.35;
+      const out = (edge[k] as number) * scale, r = Math.hypot(out, (aside[k] as number) * scale), a = wide * 1.45;
       const t = Math.max(0, b.age - Math.max(0, r - a) / WIND.sound), swing = t / WIND.swings;
       const thrown = b.more * WIND.over * 1.6 * wide * (swing < 1.5 ? 1 : swing * Math.exp(1 - swing)) * Math.exp(-Math.max(0, r - a) / (1.5 * wide + 0.1));
       const shoved = Math.sqrt(r * r + a * a * Math.exp(-(r * r) / (wide * wide * WIND.far))) - r + thrown;
@@ -293,11 +293,11 @@ export const WIND_BACK = /* glsl */ `${PARS('uWind')}
       }
       float z = b.z, r2 = r * r; if (r > z * ${WIND.ends.toFixed(2)} + 0.5) continue;
       if (gusts && e.w > 0.0) left = exp(-max(b.w - 0.25, 0.0) / GUST); if (left < 0.01) continue;
-      float tongue = 0.84 + 0.17 * sin(dot(to, vec2(2.9, 1.7)) + b.x * 3.1) + 0.14 * sin(dot(to, vec2(-3.7, 5.3)) + b.y * 5.7) + 0.07 * sin(dot(to, vec2(9.1, -6.7)) + b.x * 7.3) + 0.4 * (ragged - 0.5) * min(1.0, 1.0 / z), a = z * tongue * left;
+      float tongue = 0.8 + 0.29 * sin(dot(to, vec2(2.3, 1.5)) + b.x * 3.1) + 0.19 * sin(dot(to, vec2(-2.7, 3.7)) + b.y * 5.7) + 0.07 * sin(dot(to, vec2(9.1, -6.7)) + b.x * 7.3) + 0.4 * (ragged - 0.5) * min(1.0, 1.0 / z), a = z * tongue * left;
       vec3 g = nmWindAt(b.w - max(r - a, 0.0) / ${WIND.sound.toFixed(1)});
       a *= g.x; float a2 = a * a, fall = exp(-r2 / (z * z * ${WIND.far.toFixed(2)})), from = r2 - a2 * fall;
       // what lay close to the blow is drawn out thin along the rim: there it is torn to tufts, or one would see a smooth ring
-      float tuft = 0.68 * nmWindSoft(w * 0.9 + b.yx) + 0.32 * nmWindSoft(w * 2.4 + 17.0), hole = 1.0 - smoothstep(-0.1, 0.62, from / max(a2, 1e-4) - 1.3 * max(tuft - 0.25, 0.0)), rolls = smoothstep(0.7, 4.2, b.w);
+      float tuft = 0.7 * nmWindSoft(w * 0.62 + b.yx) + 0.3 * nmWindSoft(w * 1.9 + 17.0), hole = 1.0 - smoothstep(-0.1, 0.75, from / max(a2, 1e-4) - 3.0 * max(tuft - 0.33, 0.0)), rolls = smoothstep(0.7, 4.2, b.w);
       // as it cannot be pressed together it hardly thickens; only in the front, and unevenly
       thick *= mix(1.0 - hole, 1.0, 0.85 * rolls) * (1.0 + 0.9 * g.y * e.w * (tongue - 0.6) * exp(-max(r - a, 0.0) / (0.8 * z + 0.1)) * step(a2, r2));
       float s = sqrt(max(from, 0.0)) - ${WIND.over.toFixed(2)} * e.w * z * g.y * (2.0 * tongue - 1.0) * exp(-max(r - a, 0.0) / (1.5 * z + 0.1));

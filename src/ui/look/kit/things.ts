@@ -420,6 +420,7 @@ const stony = (kinds: number) => (s: KitState, w: Words): void => {
   w.heat = s.heat;
   w.pressed = s.pressed;
   w.sheen = s.sheen;
+  w.worn = s.worn;
 };
 export const monster: KitThing = {
   height: 0.55,
