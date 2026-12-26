@@ -1,0 +1,65 @@
+From b1b6dc602da02a653388b64f58c5ed497a8e953e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 12:49:01 +0000
+Subject: [PATCH] Trial, not to be merged: the mortar shows how many bombs are
+ left
+
+Four bombs stand in the corners of the platform that the tube leaves free, and go one by one.
+Only the picture knows `full` so far: nothing in the game sets it, and without it the gun looks full. The marks of its approved look differ; they are not written anew before the director has chosen.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01NHTeVs5ZufWb5hbJBT5HXX
+---
+ src/ui/look/models/kit/mortar.js | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/src/ui/look/models/kit/mortar.js b/src/ui/look/models/kit/mortar.js
+index 9d8f3e41..8f48d64a 100644
+--- a/src/ui/look/models/kit/mortar.js
++++ b/src/ui/look/models/kit/mortar.js
+@@ -2,8 +2,8 @@
+ // lifts a short tube with an octagonal collar. It leans toward its target without turning, and a shot throws the whole
+ // lift down the shaft, from which it is pushed up again.
+ //   state: { x, y, z, aim, wake: 0 = shut .. 1 = up, slack: 0..1 = how far it has sunk for want of power, since = seconds
+-//   since the last shot, mode: 'on' | 'nopower', hurt: 0 | 1 | 'wreck' }
+-import { blot, clamp01, crack, lerp, Mesher, Rig, RigSet, shard, slots, smooth, statusLight, tone } from './kit.js';
++//   since the last shot, mode: 'on' | 'nopower', hurt: 0 | 1 | 'wreck', full: 0..1 how many of its bombs are left; none given = all }
++import { blot, clamp01, crack, lerp, Mesher, own, Rig, RigSet, shard, slots, smooth, statusLight, tone } from './kit.js';
+ 
+ const HALF = 0.48; // the box, from the middle to its side
+ const HOLE = 0.312, DEEP = 0.355; // half of the shaft: left and right, up and down
+@@ -74,6 +74,14 @@ function tube(m, C) {
+   m.lathe(0, 0, 0, [[r, LONG, 1], [BORE, LONG - 0.016, 1], [BORE, 0.1, 1], [0, 0.1]], 24, C.hole);
+ }
+ 
++/** The next bombs stand ready on the platform, one in each corner that the tube leaves free, their noses up. */
++const READY = [[1, 1], [-1, 1], [-1, -1], [1, -1]], CORNER = 0.192;
++function bomb(m, [x, z]) {
++  const shell = own('#5d6148', 0.7, 0.15), nose = own('#96713a', 0.38, 0.55);
++  m.lathe(x * CORNER, 0, z * CORNER, [[0.03, DECK], [0.046, DECK + 0.05], [0.046, DECK + 0.1], [0.022, DECK + 0.165]], 10, { ...shell, t: 2 });
++  m.lathe(x * CORNER, 0, z * CORNER, [[0.024, DECK + 0.163], [0.018, DECK + 0.185], [0, DECK + 0.192]], 8, { ...nose, t: 2 });
++}
++
+ export function build({ cap = 1 } = {}) {
+   const C = colours(), L = { ...C, ...lifted(C) };
+   const m = new Mesher();
+@@ -84,6 +92,7 @@ export function build({ cap = 1 } = {}) {
+     octagon(m, [[0.205, DECK - 0.01], [0.205, DECK + 0.045], [0.19, DECK + 0.06], [NECK - 0.02, DECK + 0.06]], [L.mount, L.mount, L.mount]);
+   });
+   m.part('barrel', 0, FOOT, 0, () => m.at(0, FOOT, 0, 0, () => tube(m, L)), 'lift');
++  READY.forEach((at, i) => m.part('bomb' + i, 0, DECK, 0, () => bomb(m, at), 'lift'));
+   m.part('left', -LEAF / 2, HIGH[1], 0, () => leaf(m, C, -1));
+   m.part('right', LEAF / 2, LOW[1], 0, () => leaf(m, C, 1));
+   m.part('hurt', LEAF / 2, LOW[1], 0, () => {
+@@ -133,6 +142,8 @@ export function pose(o, s, t) {
+   const down = since < 0 ? 0 : since < 0.03 ? since / 0.03 : 1 - smooth(clamp01((since - 0.12) / 0.75));
+   r.show('lift', wake > 0.02).move('lift', 0, lerp(-0.62, 0, rise) - DROP * down);
+   r.size('lift', lerp(0.9, 1, rise) * (1 - 0.1 * down));
++  const left = Math.ceil(clamp01(s.full ?? 1) * READY.length);
++  READY.forEach((_, i) => r.show('bomb' + i, i < left && wake > 0.02));
+   const deep = 1 - 0.5 * Math.max(down, 1 - rise);
+   r.tint(2, deep, deep, deep);
+   r.turn('barrel', LEAN * rise * Math.sin(aim), 0, -LEAN * rise * Math.cos(aim));
+-- 
+2.43.0
+
