@@ -17,6 +17,7 @@ import { LINE, SWELL, type Ribbons } from '../../../src/ui/look/fx/ribbon';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Vec3 } from '../../../src/ui/look/gl/geo';
 import type { Rig } from '../../../src/ui/look/models';
+import { shaft } from '../../../src/ui/look/gl/veil';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
 import type { Burst, Strokes } from '../../../src/ui/look/strokes';
 import type { Range } from '../packs/light';
@@ -537,6 +538,9 @@ export class Great {
       rig.flash(this.from.x, WALL_H + 2.6, this.from.y, 15, WHITE, (on < 0 ? 9 : 20) * out * soft);
       rig.flash(this.from.x, WALL_H + 0.8, this.from.y, 4, WHITE, 14 * out * soft);
     }
+    // The smoke that hangs there opens where the light goes through it, and closes slowly.
+    const through = on < 0 ? 0 : off < 0 ? smooth(on / 0.12) : 1 - smooth(off / 0.9);
+    if (through > 0) shaft(this.spot.x, this.spot.y, this.size * 0.5, through);
     if (on >= 0 && off < 0) {
       // One lamp throws the shadows; it is as strong as the light that can be seen.
       const k = 1.8 * power * steady(on) * (calm ? gentle(on) : 1);

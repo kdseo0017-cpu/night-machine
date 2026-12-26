@@ -7,6 +7,7 @@
  * Between two baked moments every pixel is carried along by the baked motion from both sides and then mixed.
  */
 import * as THREE from 'three';
+import { smokes } from './veil';
 import { TILT } from '../dims';
 import { smoothstep } from '../noise';
 import { moment, type At, type Bake, type Moment } from './baked';
@@ -172,6 +173,7 @@ export class Cloud {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    smokes(this.mesh, { at: 'P', own: white });
   }
 
   hide(): void {

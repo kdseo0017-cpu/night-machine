@@ -5,6 +5,7 @@ import { addFaces, Mesher, paint, shardFaces, type Vec3 } from './gl/geo';
 import { lit } from './gl/lit';
 import { Crowding } from './gl/crowding';
 import { glowMaterial, puffMaterial, scorchMaterial, SHAPE, Sprites } from './gl/sprites';
+import { smokes } from './gl/veil';
 import { hash2, rng } from './noise';
 
 const TAU = 2 * Math.PI;
@@ -49,6 +50,7 @@ export class Strokes {
 
   constructor(scene: THREE.Scene) {
     this.puffs = new Sprites(scene, 'puffs', puffMaterial(), PUFFS, 8);
+    smokes(this.puffs.mesh, { at: 'vec3(vAt.x, nmY, vAt.y)', y: 'wp.y', low: true });
     this.glows = new Sprites(scene, 'glows', glowMaterial(), GLOWS, 10);
     const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const dark = scorchMaterial();

@@ -30,6 +30,7 @@ import { Post } from './gl/post';
 import { makeRelief } from './gl/relief';
 import { Still } from './gl/still';
 import { Uploads } from './gl/uploads';
+import { Veil } from './gl/veil';
 import { Gaze, type Pace } from './gaze';
 import { Ground } from './ground';
 import { hullOf, leaves, makeHull, rectsOf, type Hull } from './hull';
@@ -109,6 +110,7 @@ export class LookPainter implements Painter {
     this.marks = marks;
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas: this.glCanvas, context: gl, antialias: false, depth: false, stencil: false }));
     this.card = new CardClock(gl);
+    this.veil = new Veil(quality);
     renderer.setPixelRatio(1);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -172,6 +174,7 @@ export class LookPainter implements Painter {
     this.world.joinSteps = o.joinSteps;
   }
 
+  private readonly veil: Veil;
   private size = { w: 0, h: 0 };
   resize(width: number, height: number): void {
     if (this.size.w === width && this.size.h === height) return;
@@ -351,6 +354,7 @@ export class LookPainter implements Painter {
     } else this.still.forget();
     this.resting = false;
     this.card.before();
+    if (this.fx.guests.length > 0) this.veil.draw(this.renderer, this.camera, this.renderer.domElement.width, this.renderer.domElement.height);
     this.uploads.look();
     this.post.render(tier, clouds, fresh);
     this.card.after();
@@ -621,7 +625,7 @@ export class LookPainter implements Painter {
   private gone = false;
   dispose(): void {
     this.gone = true;
-    for (const part of [this.ground, this.deck, this.maps, this.pods, this.ruts, this.world, this.rig, this.beams, this.signs, this.fx, this.post]) part.dispose();
+    for (const part of [this.ground, this.deck, this.maps, this.pods, this.ruts, this.world, this.rig, this.beams, this.signs, this.fx, this.post, this.veil]) part.dispose();
     this.relief?.dispose();
     this.rock?.dispose();
     dropMaterials();

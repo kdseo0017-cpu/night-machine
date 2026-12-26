@@ -7,6 +7,7 @@
  * itself, whose light was sent through the dust in the simulation.
  */
 import * as THREE from 'three';
+import { smokes } from '../../../src/ui/look/gl/veil';
 import type { Bake } from '../../../src/ui/look/gl/baked';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../../../src/ui/look/gl/lit';
 import { CLOUD_FRAME } from '../../../src/ui/look/gl/post';
@@ -171,6 +172,7 @@ export class Wake {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    smokes(this.mesh, { at: 'vW + vec3(0.0, 0.4, 0.0)', late: true });
   }
 
   /**

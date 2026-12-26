@@ -4,6 +4,7 @@
  * bake that was computed along +x serves every direction; the light of every side is turned back into the bake.
  */
 import * as THREE from 'three';
+import { smokes } from '../gl/veil';
 import { smoothstep } from '../noise';
 import { uploadRange } from '../gl/batch';
 import { moment, type At, type Bake, type Moment } from '../gl/baked';
@@ -187,6 +188,7 @@ export class Plumes {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    smokes(this.mesh, { at: 'P' });
     // One flash, not two: from its peak on the fire may only lose brightness.
     const S = bake.frames.map(sides);
     let peak = 0;

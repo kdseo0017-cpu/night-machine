@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import type { Quality } from '../painter';
 import { LEAN_FLASH } from './gl/lean';
 import { MAX_CONE, MAX_FLASH, MAX_LINE, shared, ZONES } from './gl/lit';
+import { noShaft } from './gl/veil';
 import { scheme } from './scheme';
 import { SHARING, Sharing, type Budget } from './sharing';
 import { HEART, LAMPS, ROOM, SUN_DIR, type LampDef, type Tier } from './tiers';
@@ -136,6 +137,7 @@ export class LightRig {
   // ---- asking for light, between begin and apply
 
   begin(): void {
+    noShaft();
     shared.uLineN.value = 0;
     this.lineN = 0;
     this.owner = 0;
