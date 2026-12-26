@@ -12,7 +12,7 @@ import { SOIL_PARS, type Soil } from './soil';
 
 /** Draws there is room for; so many marks may lie there at once, whoever made them: then the oldest and smallest fade, in so many seconds. */
 const ROOM = 280;
-const MOST = 72;
+export const MOST = 72;
 const FADES = 3;
 /** How bright the cracks are at first; tiles of one slab; how steep the slabs lie. [Claude, for testing] */
 const LOOK = { glow: 2.6, slab: 1.15, askew: 0.75 };
@@ -22,7 +22,7 @@ export const SPOT = -9;
 
 export class Scars {
   count = 0;
-  private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly at = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4);
   private readonly how = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4);
   private readonly ranges = [0, 1].map(() => ({ start: 0, count: 0 }));
