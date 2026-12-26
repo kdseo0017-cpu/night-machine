@@ -1,10 +1,10 @@
 /** The call for help on the screen: the notice, the window about the place, where the way ends, and the recorder in the log. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { battleConfig } from '../config';
+import { battleConfig, crewNumbers, type Skill } from '../config';
 import { bunkerBox, guardBox, hullGap2 } from '../sim/battle/bunker';
 import type { GameCommand } from '../sim/types';
 import { Controls } from './controls';
-import { diaryHtml } from './diary';
+import { diaryHtml, write, type Entry } from './diary';
 import { setLang, t, TEXTS } from './i18n';
 import { Notes } from './notes';
 import { bunkerAt, callFacts, callHtml, callSpot, RECORDED, tapeHtml } from './rescueCall';
@@ -120,6 +120,37 @@ describe('the call for help on the screen', () => {
     const gap = Math.sqrt(hullGap2(b, guardBox(cfg, b.rescue.signal!), { x: b.travel.x + to.dx, y: b.travel.y + to.dy }));
     expect(gap).toBeGreaterThanOrEqual(R.guards.near);
     expect(gap).toBeLessThanOrEqual(R.guards.far);
+  });
+
+  it('the notice and the log say in the same words what the otter that has joined is good at', () => {
+    const { usual, best } = crewNumbers.talents;
+    const said = (lang: 'en' | 'ko', talents: Partial<Record<Skill, string>>, levels: Partial<Record<Skill, number>>): string => {
+      const { board, session } = setup(false);
+      const o = board().b.otters[0]!;
+      o.talents = talents;
+      for (const [s, level] of Object.entries(levels)) o.skills[s as Skill].level = level;
+      const e = { type: 'rescue.joined', otter: o.id, tick: 0 } as const;
+      const notes = new Notes();
+      const diary: Entry[] = [];
+      setLang(lang);
+      try {
+        notes.hear(e, board());
+        write(diary, e, board(), 0, session.sky);
+        const [joined, gifts, tape] = notes.chips(session, board()).find((n) => n.id === 'crew')!.text.split('\n');
+        const line = `${joined}\n${gifts}`;
+        expect(tape).toBe(t('note.tape'));
+        expect(diaryHtml(board(), diary, 0, String)).toContain(`<td class="">${line}</td>`);
+        return line.replace(t(o.name), 'X');
+      } finally {
+        setLang('en');
+      }
+    };
+    const genius = [{ mining: usual, shooting: best }, { shooting: 5, mining: 4 }] as const;
+    expect(said('en', ...genius)).toBe('X has joined.\nGenius: Shooting. Talent: Mining');
+    expect(said('ko', ...genius)).toBe('X: 합류했습니다.\n사격 천재이고 채굴에도 재능이 있습니다');
+    const three = [{ shooting: usual, crafting: usual, mining: usual }, { shooting: 5, mining: 4, crafting: 3 }] as const;
+    expect(said('en', ...three)).toBe('X has joined.\nTalents: Shooting, Mining, Crafting');
+    expect(said('ko', ...three)).toBe('X: 합류했습니다.\n사격, 채굴, 제작에 재능이 있습니다');
   });
 
   it('the recorder is read in the log from the day the otter has joined, and for good', () => {
