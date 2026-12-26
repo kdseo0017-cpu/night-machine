@@ -258,7 +258,7 @@ export interface Guest {
   adapt?(tier: Tier): void;
   /** Where the searchlight of the gun at (x, y) looks now instead of at its target, and how strong it is. */
   sweep?(x: number, y: number): { x: number; y: number; k: number } | null;
-  /** How strongly the air over it wavers, 0-1. (The beam and its kin say it with a number named `heat`.) */
+  /** How strongly the air over it wavers: 1 = as over burning oil. (The beam and its kin say it with a number named `heat`.) */
   hotAir?(): number;
   /** 0-1, how far the lamps of the base sink for it. */
   readonly dim?: number;
@@ -292,9 +292,9 @@ export class LookFx {
   readonly guests: Guest[] = [];
   calm = false;
   noShake = false;
-  /** How strongly the air wavers over fire, 0-1. */
+  /** How strongly the air wavers over fire: 1 = over burning oil, and no more than that when flashes are reduced. */
   get hotAir(): number {
-    return Math.max(this.quality === 'light' ? 0 : this.flames.heat, ...this.guests.map(heatOf));
+    return Math.max(this.quality === 'light' ? 0 : this.flames.heat, ...this.guests.map((g) => Math.min(heatOf(g), this.calm ? 1 : Infinity)));
   }
   get bakedMB(): number {
     return (this.bake?.bytes ?? 0) / 1048576 + this.flames.bakedMB;

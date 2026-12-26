@@ -104,9 +104,10 @@ const SHIMMER = 0.007;
 
 const BENT = /* glsl */ `  // Hot air bends what is seen through it, by a pixel or two. Where it is hot the glow of the fire tells.
   vec2 bent(float glow) {
-    float k = uShimmer.x * smoothstep(0.02, 0.5, glow);
+    // the larger the fire, the wider around it, and in longer waves: what is straight in it stays straight
+    float k = uShimmer.x * smoothstep(0.02 / max(uShimmer.x, 1.0), 0.5 / max(uShimmer.x, 1.0), glow);
     if (k <= 0.0) return vUv;
-    vec2 q = (vUv * 2.0 - 1.0) * uHalf * 7.0;
+    vec2 q = (vUv * 2.0 - 1.0) * uHalf * 7.0 / max(uShimmer.x * 0.85, 1.0);
     float t = uShimmer.y;
     return vUv + k * ${SHIMMER.toFixed(4)} * vec2(sin(q.y * 1.7 + q.x * 0.6 + t * 9.0) + sin(q.y * 3.1 - q.x * 1.1 + t * 13.0), 0.6 * sin(q.x * 2.3 - q.y * 0.8 + t * 7.0)) / uHalf;
   }
@@ -376,7 +377,7 @@ export class Post {
     return comp;
   }
 
-  /** How strongly the air shimmers over fire, 0-1, and the time it moves by. */
+  /** How strongly the air shimmers over fire (1 = over burning oil), and the time it moves by. */
   readonly shimmer = new THREE.Vector2();
 
   /** The next picture starts anew: the last one shows another place. */
@@ -434,6 +435,8 @@ export class Post {
     this.soften(a, b);
     (F.tScene as THREE.IUniform).value = picture.texture;
     this.tone(F, tier, a);
+    (F.uHalf as THREE.IUniform<THREE.Vector2>).value.set((this.camera.right - this.camera.left) / 2, (this.camera.top - this.camera.bottom) / 2);
+    (F.uShimmer as THREE.IUniform<THREE.Vector2>).value.copy(this.shimmer);
     this.put(F, tier, fresh);
   }
 

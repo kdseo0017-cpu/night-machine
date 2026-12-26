@@ -81,6 +81,9 @@ class Rain implements Trial {
   ready(): boolean {
     return this.on?.ready() ?? true;
   }
+  hotAir(): number {
+    return this.on?.hotAir() ?? 0;
+  }
   over(): boolean {
     return this.on?.over() ?? false;
   }
