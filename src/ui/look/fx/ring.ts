@@ -20,7 +20,8 @@ export class Rings {
   private readonly how = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4);
   private readonly ranges = [0, 1].map(() => ({ start: 0, count: 0 }));
 
-  constructor(scene: THREE.Scene) {
+  /** `order`: what is laid over the picture after it (a lower number is earlier) lies on top of the bent air. */
+  constructor(scene: THREE.Scene, order = -2) {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -69,7 +70,7 @@ export class Rings {
     this.mesh = new THREE.Mesh(g, material);
     this.mesh.name = 'rings';
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -2;
+    this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
   }

@@ -29,8 +29,8 @@ export function fallen(out: V3, from: Readonly<V3>, v: Readonly<V3>, wind: reado
 export const FLUNG = 5.5;
 /** How much of it is behind a lump `t` seconds after it came free. */
 export const flung = (t: number): number => 1 - Math.exp(-FLUNG * t);
-/** Seconds after which a lump that came free catches fire: until then it flies unseen, and no star of light stands in the sky. */
-export const catches = (seed: number): number => 0.06 + 0.36 * seed;
+/** Seconds after which a lump that came free burns: it leaves the light of the burst already white. */
+export const catches = (seed: number): number => 0.05 * seed;
 /** Seconds until it is down at `floor`. */
 export function landing(y: number, vy: number, f: Fall, floor: number): number {
   let lo = 0;
@@ -235,7 +235,7 @@ export class Veils {
           for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uGlowN) break; float d = max(distance(uFlashPos[i].xyz, p), 0.8); L += uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w) * 0.9; }
           // the lump lights the smoke it has just left
           vLight = L + vec3(1.0, 0.83, 0.58) * (iFrom.w < iWay.w ? 0.27 + 0.17 * iHow.x / (0.3 + near * near) : 0.27 * exp(-(iFrom.w - iWay.w) * 1.4));
-          float a = exp(-since / 1.9) * smoothstep(0.0, 0.03, since) * smoothstep(0.0, 0.12, s - (0.06 + 0.36 * iHow.y)) * smoothstep(0.0, 0.35, position.x) * (0.4 + 0.6 / (1.0 + 4.0 * grown));
+          float a = exp(-since / 1.9) * smoothstep(0.0, 0.03, since) * smoothstep(0.0, 0.12, s - (0.16 + 0.36 * iHow.y)) * smoothstep(0.0, 0.35, position.x) * (0.4 + 0.6 / (1.0 + 4.0 * grown));
           vSmoke = vec4(a, grown, iHow.y, since);
           gl_Position = iFrom.w - iWay.w > 8.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
