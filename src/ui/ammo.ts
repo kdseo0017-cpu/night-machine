@@ -2,7 +2,7 @@
 import { counted, type Board } from '../sim/battle/battle';
 import { asksNothing } from '../sim/battle/food';
 import { atHand } from '../sim/battle/goods';
-import { ammoLies } from '../sim/battle/loading';
+import { ammoLies, heldBack } from '../sim/battle/loading';
 import { ammoOf, readAmmo } from '../sim/battle/rounds';
 import type { DeckObject } from '../sim/battle/types';
 import { approach, mayLoad, placeTiles, reachOf } from '../sim/battle/ways';
@@ -32,6 +32,8 @@ export interface Store {
   coming: number;
   /** One of them is not full, and no otter can get to it now. */
   cutOff: boolean;
+  /** One of them is not full, and what lies aboard is kept for a turret that is still to be built. */
+  kept: boolean;
   /** null = it can fire, as far as this goes. */
   silent: Silent | null;
 }
@@ -55,6 +57,9 @@ export function storeOf(board: Board, guns: readonly number[]): Store | null {
   const coming = sum((x) => x.coming);
   const pieces = (x: (typeof all)[number]): number => Math.min(x.holds, Math.ceil((x.shots * x.holds) / x.most));
   const cut = all.filter((x) => x.shots < x.most && x.coming === 0 && isCutOff(board, x.tile));
+  // As `sharedTrip` in ../sim/battle/loading.ts has it: an otter brings it no more than its part, and that it has.
+  const planned = stock > 0 && !board.b.raid && board.b.jobs.some((j) => j.layer === 'mount' && ammoOf(board.cfg, j.def)?.item === first.item);
+  const kept = planned && all.some((x) => x.shots < x.most && x.coming === 0 && x.pieces >= Math.ceil(x.holds * board.cfg.ammo.scarceShare) && heldBack(board, x) >= stock);
   const why = (): Silent => (cut.some((x) => x.shots === 0) ? 'cutOff' : coming > 0 || ammoLies(board, first.item) ? 'unloaded' : 'none');
   return {
     item: first.item,
@@ -64,6 +69,7 @@ export function storeOf(board: Board, guns: readonly number[]): Store | null {
     stock,
     coming,
     cutOff: cut.length > 0,
+    kept,
     silent: all.some((x) => x.shots === 0) ? why() : null,
   };
 }
@@ -74,10 +80,10 @@ export function silentText({ item, silent }: Store): string {
 }
 
 /** The store of these turrets on their card: the bar with its number, how much lies aboard, and what is being brought. */
-export function storeHtml({ item, held, most, share, stock, coming, cutOff, silent }: Store): string {
+export function storeHtml({ item, held, most, share, stock, coming, cutOff, kept, silent }: Store): string {
   const color = share < FEW ? COLORS.few : COLORS.fine;
   const bar = `<div class="meter"><span>${swatch(item)}${escape(nameOf(item))}</span><em>${held} / ${most}</em><div><u style="width:${(100 * share).toFixed(1)}%;background:${color}"></u></div></div>`;
-  const brought = coming > 0 ? `<div class="fine">${escape(t('ammo.coming', { n: coming }))}</div>` : silent === 'unloaded' ? `<div class="dim">${escape(t('ammo.how'))}</div>` : cutOff && silent === null ? `<div class="warn">${escape(t('ammo.noWay'))}</div>` : '';
+  const brought = coming > 0 ? `<div class="fine">${escape(t('ammo.coming', { n: coming }))}</div>` : silent === 'unloaded' ? `<div class="dim">${escape(t('ammo.how'))}</div>` : cutOff && silent === null ? `<div class="warn">${escape(t('ammo.noWay'))}</div>` : kept ? `<div class="dim">${escape(t('ammo.kept'))}</div>` : '';
   return `<div class="ammo" data-ask="item.${item}">${bar}<div class="${stock > 0 ? 'dim' : 'warn'}">${escape(t('ammo.stock', { n: stock }))}</div></div>${brought}`;
 }
 
@@ -96,14 +102,20 @@ export function empties(board: Board): Empty[] {
   });
 }
 
-/** One turret for each kind of ammunition that runs out: its store is no longer near full, and none lies aboard to fill it up. */
+/**
+ * One turret for each kind of ammunition that runs out: its store is no longer near full, and less lies aboard than the
+ * turrets lack [ops 2026-12-26, for testing]. What is kept for one that is planned would else hide it.
+ */
 function runningOut(board: Board): Map<string, number> {
-  const out = new Map<string, number>();
+  const low = new Map<string, number>();
+  const lacking = new Map<string, number>();
   for (const tile of Object.keys(board.map.mount).map(Number)) {
     const x = readAmmo(board, tile);
-    if (x && x.share < RUNS_OUT && !out.has(x.item) && !ammoLies(board, x.item) && !isCutOff(board, tile)) out.set(x.item, tile);
+    if (!x || x.shots >= x.most || isCutOff(board, tile)) continue;
+    lacking.set(x.item, (lacking.get(x.item) ?? 0) + Math.max(0, x.holds - x.pieces - x.coming));
+    if (x.share < RUNS_OUT && !low.has(x.item)) low.set(x.item, tile);
   }
-  return out;
+  return new Map([...low].filter(([item]) => !ammoLies(board, item) || atHand(board, item) < (lacking.get(item) ?? 0)));
 }
 
 /** Where an item is made: the kind of machine, and one of them that stands. */
@@ -167,7 +179,9 @@ export function emptyChips(board: Board, unmade: readonly string[] = []): EmptyC
     const place = t(`thing.${def}`);
     // As long as the turrets still have some of it, it is the goods that are told of and not the turrets.
     const none = items.every((item) => list.some((x) => x.item === item));
-    const text = none ? said(list, stands ? 'chip.ammoOrder' : 'chip.ammoBuild', { place }) : t(stands ? 'chip.ammoLow' : 'chip.ammoLowBuild', { items: items.map(nameOf).join(', '), place });
+    const some = items.some((item) => ammoLies(board, item));
+    const words = some ? (stands ? 'chip.ammoFew' : 'chip.ammoFewBuild') : stands ? 'chip.ammoLow' : 'chip.ammoLowBuild';
+    const text = none ? said(list, stands ? 'chip.ammoOrder' : 'chip.ammoBuild', { place }) : t(words, { items: items.map(nameOf).join(', '), place });
     return { id: `ammo.${key}`, text, tile: stands?.tile ?? (low.get(items[0] as string) as number), ...(stands ? { item: key } : {}) };
   });
   const cut = late ? [] : silent.filter((x) => x.silent === 'cutOff');

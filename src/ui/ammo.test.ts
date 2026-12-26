@@ -108,6 +108,24 @@ describe('the store of a turret', () => {
     expect(empties(look()).every((e) => e.silent === 'unloaded')).toBe(true);
   });
 
+  it('says when what lies aboard is kept for a turret that is still to be built', () => {
+    const { session, b, map, guns, look, fill, lay } = setup();
+    const part = Math.ceil(FULL * B.ammo.scarceShare);
+    const card = (): string => thingCard(session, look(), guns[0]!);
+    for (const tile of guns) fill(tile, part);
+    lay(part);
+    expect(card()).not.toContain(t('ammo.kept'));
+    const wall = Number(Object.keys(map.base).find((x) => !map.mount[x] && !map.base[x]!.door && !map.base[x]!.wrecked)!);
+    b.jobs.push({ id: 99998, kind: 'build', layer: 'mount', def: 'turret', tile: wall, cost: {}, got: {} } as unknown as (typeof b.jobs)[number]);
+    expect(card()).toContain(t('ammo.kept'));
+    // More than that one is to have, or a store that has less than its part: somebody comes.
+    lay(part + 1);
+    expect(card()).not.toContain(t('ammo.kept'));
+    lay(part);
+    fill(guns[0]!, part - 1);
+    expect(card()).not.toContain(t('ammo.kept'));
+  });
+
   it('is not told of a wreck', () => {
     const { guns, map, look, fill } = setup();
     fill(guns[0]!, 0);
@@ -130,7 +148,7 @@ describe('the notice', () => {
     const { guns, look, fill, lay, chips, b } = setup();
     expect(chips()).toEqual([]);
     for (const gun of guns) fill(gun, 0);
-    lay(80);
+    lay(guns.length * FULL);
     expect([chips(), empties(look()).length]).toEqual([[], guns.length]);
     lay(0);
     const item = t(`item.${ROUND}`);
@@ -179,8 +197,11 @@ describe('the notice', () => {
     fill(guns[1]!, Math.floor((FULL * 2) / 3) - 1);
     const values = { items: t(`item.${ROUND}`), place: t('thing.workbench') };
     expect(chips()).toMatchObject([{ id: `ammo.${ROUND}`, colour: 'yellow', tile: bench, item: ROUND, text: t('chip.ammoLow', values) }]);
-    // Some aboard, or on order: nothing to say. Laid aside is not on order.
-    lay(1);
+    // Fewer aboard than the turrets lack: other words. Enough, or on order: nothing to say. Laid aside is not on order.
+    const lack = FULL - Math.floor((FULL * 2) / 3) + 1;
+    lay(lack - 1);
+    expect(chips()).toMatchObject([{ id: `ammo.${ROUND}`, text: t('chip.ammoFew', values) }]);
+    lay(lack);
     expect(chips()).toEqual([]);
     lay(0);
     b.targets[ROUND]!.amount = 100;

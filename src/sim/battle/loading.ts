@@ -42,7 +42,7 @@ export function loadTrip(g: Board, o: Otter, { tile, item }: AmmoReading, reach:
  * Rounds that are held back for the other turrets that have nothing: a part of a store for each that stands empty with nobody on
  * the way, and between raids for each that is planned or waits to be raised, since it will come empty [ops 2026-12-26, for testing].
  */
-function heldBack(g: Board, { tile, item }: AmmoReading): number {
+export function heldBack(g: Board, { tile, item }: AmmoReading): number {
   const part = (def: string): number => {
     const ammo = ammoOf(g.cfg, def);
     return ammo?.item === item ? Math.ceil(ammo.holds * g.cfg.ammo.scarceShare) : 0;
