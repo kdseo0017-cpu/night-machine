@@ -23,7 +23,7 @@ import { fuelAtHand, fuelUrgent, heldFuel } from './devices';
 import { chooseFood, mealDue } from './food';
 import { amountOf, haulStands, lay, leaveMeal, room } from './goods';
 import { isAftermath, leaveWork, onHull } from './jobs';
-import { callingTurrets, loadsTurret, loadTrip } from './loading';
+import { callingTurrets, loadsTurret, sharedTrip } from './loading';
 import { dutyNow, wake } from './needs';
 import { digAt, homeSpot, isOutside, laySpot, wayBack } from './outside';
 import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
@@ -347,11 +347,10 @@ export function decide(g: Battle, o: Otter): void {
     toTurret(g, o);
     return;
   }
-  // Nobody hauls in combat gear: what is left of the rounds for a turret stays where it is put down.
-  if (o.outfit === 'gear' && o.carry && !o.haul) putDownLoad(g, o);
   if (o.swapping > 0 || o.order >= 0) return;
   if (o.haul && !haulStands(g, o.haul)) {
     leaveWork(g, o);
+    if (o.outfit === 'gear') putDownLoad(g, o);
     o.lookAt = g.tick;
   }
   // In a raid whoever is on the open part goes inside [10.9].
@@ -519,7 +518,7 @@ function assignLoading(g: Battle): void {
   for (const turret of calls) {
     if (left <= 0) return;
     const ways = up.flatMap((o) => {
-      const trip = free(o) ? loadTrip(g, o, turret) : null;
+      const trip = free(o) ? sharedTrip(g, o, turret) : null;
       return trip ? [{ o, trip, last: tied(o) ? 1 : 0 }] : [];
     });
     const [best] = ways.sort((p, q) => p.last - q.last || p.trip.spot.cost - q.trip.spot.cost || p.o.id - q.o.id);

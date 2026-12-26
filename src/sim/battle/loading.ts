@@ -5,8 +5,8 @@
  */
 import type { TileIndex } from '../map/types';
 import type { Board } from './battle';
-import { available, room } from './goods';
-import { readAmmo, type AmmoReading } from './rounds';
+import { atHand, room } from './goods';
+import { ammoOf, readAmmo, type AmmoReading } from './rounds';
 import type { Otter, Place } from './types';
 import { approach, mayLoad, placeTiles, reachOf, type Reach } from './ways';
 import { gather, load, type Trip } from './work';
@@ -26,19 +26,44 @@ export function callingTurrets(g: Board): AmmoReading[] {
     .sort((p, q) => p.share - q.share || p.tile - q.tile);
 }
 
-/** The trip that brings this turret all it has room for, as far as it lies within reach and one can carry it. */
-export function loadTrip(g: Board, o: Otter, { tile, item }: AmmoReading, reach: Reach = reachOf(g, o)): Trip | null {
+/** The trip that brings this turret all it has room for, as far as it lies within reach and one can carry it; no more than `most`. */
+export function loadTrip(g: Board, o: Otter, { tile, item }: AmmoReading, reach: Reach = reachOf(g, o), most = Infinity): Trip | null {
   const to = storeOf(tile);
   // It is loaded from inside: the way there has to be open too.
   if (!approach(g, reach, placeTiles(g, to), (t) => mayLoad(g, t))) return null;
-  return gather(g, reach, to, item, Math.min(room(g, to, item), load(g, item)), () => true);
+  return gather(g, reach, to, item, Math.min(most, room(g, to, item), load(g, item)), () => true);
+}
+
+/**
+ * Rounds that are held back for the other turrets that have nothing: a part of a store for each that stands empty with nobody on
+ * the way, and between raids for each that is planned or waits to be raised, since it will come empty [ops 2026-12-26, for testing].
+ */
+function heldBack(g: Board, { tile, item }: AmmoReading): number {
+  const part = (def: string): number => {
+    const ammo = ammoOf(g.cfg, def);
+    return ammo?.item === item ? Math.ceil(ammo.holds * g.cfg.ammo.scarceShare) : 0;
+  };
+  let sum = 0;
+  for (const key of Object.keys(g.b.magazines)) {
+    const x = Number(key) === tile ? null : readAmmo(g, Number(key));
+    if (x && x.shots === 0 && x.coming === 0) sum += part(g.map.mount[key]?.def ?? '');
+  }
+  if (!g.b.raid) for (const j of g.b.jobs) if (j.layer === 'mount' && (j.kind === 'build' || j.kind === 'repair')) sum += part(j.def);
+  return sum;
+}
+
+/** The trip that an otter makes unasked: all that fits, but where there is too little for all, a part of a store before the others have theirs. */
+export function sharedTrip(g: Board, o: Otter, turret: AmmoReading, reach: Reach = reachOf(g, o)): Trip | null {
+  const { item, pieces, holds } = turret;
+  const part = Math.ceil(holds * g.cfg.ammo.scarceShare) - pieces;
+  return loadTrip(g, o, turret, reach, Math.max(part, atHand(g, item) - heldBack(g, turret)));
 }
 
 /** The nearest trip to one of the turrets that wait; an empty one goes first. */
 export function findLoading(g: Board, o: Otter, reach: Reach): Trip | null {
   let best: { trip: Trip; empty: boolean } | null = null;
   for (const turret of callingTurrets(g)) {
-    const trip = loadTrip(g, o, turret, reach);
+    const trip = sharedTrip(g, o, turret, reach);
     const empty = turret.shots === 0;
     if (trip && (!best || (empty && !best.empty) || (empty === best.empty && trip.spot.cost < best.trip.spot.cost))) best = { trip, empty };
   }
@@ -47,5 +72,5 @@ export function findLoading(g: Board, o: Otter, reach: Reach): Trip | null {
 
 /** Is there any of what this turret fires that an otter could fetch? For the notice; whether the way is open is asked when somebody goes. */
 export function ammoLies(g: Board, item: string): boolean {
-  return Object.keys(g.b.stock).some((t) => available(g, { at: 'tile', id: Number(t) }, item) > 0) || g.b.objects.some((o) => available(g, { at: 'object', id: o.id }, item) > 0);
+  return atHand(g, item) > 0;
 }

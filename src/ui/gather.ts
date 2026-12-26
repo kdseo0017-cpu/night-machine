@@ -1,6 +1,6 @@
 /** How long it takes to gather the fuel for the dark at the present rate, for the window about it. */
 import type { Board } from '../sim/battle/battle';
-import { broughtFuels, homePower, inputsOf, paceHere, standingRate } from '../sim/battle/devices';
+import { batchesFor, broughtFuels, homePower, inputsNow, paceHere, standingRate } from '../sim/battle/devices';
 import { objectDef } from '../sim/battle/derive';
 import { moreWanted } from '../sim/battle/food';
 import { onField } from '../sim/battle/rig';
@@ -30,11 +30,11 @@ export function madeInto(board: Board): number {
   for (const o of b.objects) {
     const { device } = objectDef(cfg, o);
     if (!device || !o.on || (device.crewed && !b.otters.some((x) => x.marks[device.column as keyof typeof x.marks] !== 'never'))) continue;
-    const taken = inputsOf(device, o.makes).find((input) => input.item === raw)?.per ?? 0;
+    const taken = inputsNow(board, o, o.makes).find((input) => input.item === raw)?.per ?? 0;
     if (taken * worth(raw) > worth(o.makes)) per.set(o.makes, taken);
   }
   let sum = 0;
-  for (const [item, taken] of per) sum += moreWanted(board, item) * taken;
+  for (const [item, taken] of per) sum += batchesFor(cfg, item, moreWanted(board, item)) * taken;
   return sum;
 }
 

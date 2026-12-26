@@ -206,6 +206,48 @@ describe('who loads it', () => {
     expect(o.errand).toBeNull();
   });
 
+  it('finishes when the lever moves, and puts the rounds down when the turret falls or the player sends it elsewhere', () => {
+    const begun = () => {
+      const t = make();
+      give(t, { tile: t.at(5, 5) }, ROUND, 200);
+      siege(t);
+      t.step({ type: 'lever.set', down: true });
+      t.until(() => t.b.otters.every((o) => o.outfit === 'gear'), t.seconds(60));
+      setAmmo(t, corner(t), 20);
+      t.until(() => loaders(t).some((o) => o.carry), t.seconds(60));
+      return { t, o: loaders(t)[0]! };
+    };
+    const { t, o } = begun();
+    const { amount } = o.carry!;
+    t.step({ type: 'lever.set', down: false });
+    expect(loaders(t).map((x) => x.id)).toEqual([o.id]);
+    expect(eventsOf(t.until(() => loaders(t).length === 0, t.seconds(60)), 'turret.loaded')).toMatchObject([{ otter: o.id, amount }]);
+
+    // Nobody hauls in combat gear, which every step is checked for: the rounds stay where the otter hears of it.
+    const w = begun();
+    w.t.step({ type: 'lever.set', down: false });
+    w.t.step({ type: 'debug.wreck', tile: corner(w.t) });
+    w.t.until(() => loaders(w.t).length === 0, w.t.seconds(3));
+    expect(w.o.carry).toBeNull();
+
+    const u = begun();
+    u.t.step({ type: 'otter.move', otter: u.o.id, tile: u.t.at(5, 6) });
+    expect([loaders(u.t).includes(u.o), u.o.carry]).toEqual([false, null]);
+  });
+
+  it('shares out what is too little for all while a turret stands empty, and brings a whole store otherwise', () => {
+    const first = (stock: number, empty: number, planned = false): number => {
+      const t = make({}, { turrets: [[8, 0], [0, 0], [0, 8]].map(([x, y]) => ({ def: GUN, x: x!, y: y! })) });
+      Object.keys(t.b.magazines).slice(0, empty).forEach((key) => setAmmo(t, Number(key), 0));
+      give(t, { tile: t.at(5, 5) }, ROUND, stock);
+      // Nothing is there to build it of, so it stays a plan.
+      if (planned) t.step({ type: 'build.place', def: GUN, tile: t.at(8, 8), turned: false });
+      return eventsOf(t.until(() => Object.values(t.b.magazines).every((m) => (m.holds[ROUND] ?? 0) > 0), t.seconds(120)), 'turret.loaded')[0]!.amount;
+    };
+    const part = Math.ceil(FULL * B.ammo.scarceShare);
+    expect([first(3 * part, 3), first(3 * FULL, 3), first(FULL, 1), first(FULL, 1, true)]).toEqual([part, FULL, FULL, FULL - part]);
+  });
+
   it('is told why it cannot', () => {
     const t = make();
     const o = t.b.otters[0]!;
