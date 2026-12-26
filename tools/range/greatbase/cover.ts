@@ -14,6 +14,7 @@ import { legal, overWalls } from './legal';
 export const REACH = {
   rail: { near: 0, far: 24, straight: true }, rockets: { near: 5, far: 15, straight: false }, thermite: { near: 4, far: 12, straight: false },
   autocannon: { near: 0, far: 15, straight: true }, pulse: { near: 0, far: 16, straight: true }, prism: { near: 3, far: 30, straight: false },
+  mortar: { near: battleConfig.battle.weapons.mortar!.minRange, far: battleConfig.battle.weapons.mortar!.range, straight: false },
 } as const;
 export type Kind = keyof typeof REACH;
 export type Small = 'turret' | 'flame' | 'mortar';
@@ -70,4 +71,3 @@ export function times(sets: readonly Ground[]): Map<number, number> {
   for (const s of sets) for (const t of s) out.set(t, (out.get(t) ?? 0) + 1);
   return out;
 }
-export const TURRET = battleConfig.battle.weapons.turret;

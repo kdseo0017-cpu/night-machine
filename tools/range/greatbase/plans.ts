@@ -118,9 +118,6 @@ const grown: Base = {
  * The battleship of 13 modules the director chose (outline 3 of "전함 윤곽 2": 63 by 28 tiles): a thick superstructure, short and heavy.
  * A little unlike on its two flanks, the stern has a step. Where its guns stand is worked out with cover.ts.
  */
-const TOPS = [-9, -16, -17, -11, -7, -6], ENDS = [8, 10, 9, 6, 1, 2];
-const port = (x: number): Place => p(x, TOPS[Math.floor((x - 0.5) / 9)]! + 1, N);
-const starboard = (x: number): Place => p(x, ENDS[Math.floor((x - 0.5) / 9)] ?? 8, S);
 const battleship: Base = {
   id: 'battleship', name: '전함 3', wide: 45, eye: [1, -1], near: [38, -4, 28],
   modules: [
@@ -130,16 +127,16 @@ const battleship: Base = {
   ],
   solid: [[35, -4, 1, 1]],
   doors: [[4, 8], [16, 10]],
-  rockets: [p(53, -3, E), port(21), starboard(26), p(1, -1, W)],
-  thermite: [starboard(48), port(16), starboard(10), port(35), port(1), starboard(30)],
-  autocannon: [starboard(-7), starboard(35), port(44), p(10, -13, W)],
-  pulse: [p(53.5, -5.5, N), p(9.5, -15.5, N)],
-  rails: [{ of: [45, -6], guns: [p(53, 2, E)] }, { of: [18, -17], guns: [port(26)] }],
+  rockets: [p(4, -1, W), p(47, -2, E), p(20, 5, E), p(20, -12, E)],
+  thermite: [p(7, -6, W), p(37, -2, S), p(10, 6, S), p(25, -9, N), p(25, 5, S), p(16, -9, N)],
+  autocannon: [p(2, -8, N), p(26, -16, N), p(35, 6, S), p(-7, 8, S)],
+  pulse: [p(25.5, 9.5, S), p(52.5, 2.5, S), p(-8.5, 1.5, W), p(35.5, -10.5, N), p(12.5, -15.5, N), p(8.5, 8.5, S)],
+  rails: [{ of: [45, -6], guns: [p(53, -3, E), p(53, 0, E)] }, { of: [9, -16], guns: [p(10, -15, N)] }],
   // Two ways for the light: forward, where it goes in the picture, or over the tower aft; between them they reach all round.
   beam: { at: [22.5, -3.5], prisms: [[35.5, -3.5]], spare: [[5.5, 0.5]], mark: [60, -18] },
-  mortars: [[18, -8], [26, -8], [18, 0], [26, 0]],
-  flames: [[-9, 0], [45, 2], [0, 8], [18, -17], [42, -7], [17, 10], [5, -9], [53, -2], [31, 6]],
-  turrets: [[22, -17], [14, 10], [11, 10], [53, 0], [14, -16], [0, -7], [26, -14], [0, -4], [53, -5], [50, 2], [32, -11], [19, 9], [11, -16]],
+  mortars: [[0, 4], [44, -4], [17, -14], [17, 8]],
+  flames: [[0, -9], [53, -6], [-9, 8], [26, 9], [45, 2], [18, -17], [9, 10], [30, -11], [44, -7], [-9, 0]],
+  turrets: [[53, 2], [50, -6], [53, -2], [14, 10], [17, 10], [47, -6], [50, 2], [35, -10], [41, -7], [2, 8]],
   steps: [],
   otters: [[6, 6], [-5, 4], [22, 5], [12, -3], [31, 1], [29, -6], [40, -4], [23, -12]],
   thick: [[60, -14, 9, 1.1], [62, 0, 8, 1], [45, 10, 10, 0.9], [38, -15, 10, 1], [28, 14, 10, 0.8], [18, -24, 10, 1], [12, 18, 9, 0.8], [2, -17, 9, 0.9], [-16, 2, 9, 1]],

@@ -1,44 +1,25 @@
-/** Works out where the guns of the battleship stand (place.ts) and prints them for plans.ts: node tools/range/greatbase/plan.mjs [bow] (bow = both railguns at the bow) */
+/**
+ * Arms the battleship (design.ts) and, if asked, tries hulls a little beside it. Prints what comes out; the chosen one is written into plans.ts by hand.
+ *   node tools/range/greatbase/plan.mjs [--tops=-9,-16,-17,-11,-7,-6] [--counts=2,3,3,2,1,1] [--stern=0] [--flames=10] [--turrets=14] [--pulse=6] [--deep=4,3 (launchers, thermite guns: tiles from open ground at least)] [--pair (great guns on the stern pair too)] [--out=file.json]
+ */
 import { build } from 'esbuild';
+import { writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-const contents = "export * from './cover'; export * from './place'; export { BASES } from './plans'; export { legal } from './legal';";
+const contents = "export * from './design'; export { BASES } from './plans'; export { drawn } from './hulls'; export { legal } from './legal';";
 const { outputFiles } = await build({ stdin: { contents, resolveDir: dirname(fileURLToPath(import.meta.url)), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', write: false, logLevel: 'error' });
-const { BASES, REACH, siteOf, slots, spread, rim, close, smallReach } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
-const base = { ...BASES[0], rockets: [], thermite: [], autocannon: [], pulse: [], rails: [], mortars: [], flames: [], basic: 99 };
-const site = siteOf(base), bow = process.argv.includes('bow'), east = Math.max(...base.modules.map((m) => m.at[0])) + 8;
-const total = (sets) => { const m = new Map(); for (const s of sets) for (const t of s.reach) m.set(t, (m.get(t) ?? 0) + 1); const ring = [...site.away.keys()]; const f = (k) => Math.round((100 * ring.filter((t) => (m.get(t) ?? 0) >= k).length) / ring.length); return `reaches ${f(1)} % of the 12 tiles round the ship, twice ${f(2)} %`; };
-const say = (name, list) => console.log(`${name}: ${list.map((s) => `[${s.x}, ${s.y}, ${({ '-90': 'N', 90: 'S', 0: 'E', 180: 'W' })[Math.round((s.angle * 180) / Math.PI)]}]`).join(' ')}  ${total(list)}`);
-const near = (t) => (site.away.has(t) ? 1 : 0.35);
-// The generator and the stern are torn off later: `pair` = no great gun on them.
-const aboard = (s) => !(s.y >= 0 && s.x <= 9) || !process.argv.includes('pair');
-const stands = [];
-const { away } = site, W = site.g.d.width, near6 = (t) => ((away.get(t) ?? 99) <= 6 ? 1 : away.has(t) ? 0.25 : 0);
-const got = {}, num = (n, d) => +(process.argv.find((a) => a.startsWith(`${n}=`)) ?? `=${d}`).split('=')[1];
-for (const [kind, n, must, weigh] of [['rail', 2, (s, i) => (bow || i === 0 ? s.angle === 0 && s.x === east : aboard(s))], ['rockets', 4, aboard], ['thermite', 6, aboard], ['pulse', 2, aboard], ['autocannon', 4, (s) => true, near6]]) {
-  got[kind] = spread(slots(site, base, kind), n, stands, weigh ?? near, 0.7, must);
-  stands.push(...got[kind]);
-  say(kind, got[kind]);
-}
-const armed = { ...base, rockets: got.rockets, thermite: got.thermite, autocannon: got.autocannon, pulse: got.pulse, rails: [{ guns: got.rail }] };
-const spots = rim(armed), key = ([x, y]) => `${x},${y}`;
-// A notch: ground with the hull on two sides within three tiles. There, and before the doors, monsters stand thickest and the fewest guns see them.
-const deck = (t) => site.g.d.deck[t] === 1, some = (t, step) => [1, 2, 3].some((k) => deck(t + step * k));
-const doors = base.doors.map(([x, y]) => site.tile(x, y)), door = (t) => doors.some((q) => Math.hypot((q % W) - (t % W), Math.floor(q / W) - Math.floor(t / W)) < 3.5);
-const notch = (t) => (some(t, 1) || some(t, -1)) && (some(t, W) || some(t, -W));
-const line = new Map(); for (const s of got.autocannon) for (const t of s.reach) line.set(t, (line.get(t) ?? 0) + 2);
-const flames = close(site, 'flame', spots, new Map(), (t) => ((away.get(t) ?? 99) <= 4 ? 1 : 0) * (notch(t) || door(t) ? 2 : 1), num('flames', 9), 12, 3);
-const turrets = close(site, 'turret', spots.filter((p) => !flames.some((q) => key(q) === key(p))), line, (t) => ((away.get(t) ?? 99) <= 6 ? 2 : 0), num('turrets', 16), 8, 2.5, flames);
-const share = (list, def, k, far, plus) => { const m = new Map(plus); for (const [x, y] of list) for (const t of smallReach(site, def, x, y)) m.set(t, (m.get(t) ?? 0) + 1); const ring = [...away].filter(([, a]) => a <= far).map(([t]) => t); return Math.round((100 * ring.filter((t) => (m.get(t) ?? 0) >= k).length) / ring.length); };
-console.log(`flames ${flames.length}: ${JSON.stringify(flames)}  at least one within 4 tiles of the wall ${share(flames, 'flame', 1, 4)} %`);
-console.log(`turrets ${turrets.length}: ${JSON.stringify(turrets)}  fire of 2 within 6 tiles ${share(turrets, 'turret', 2, 6, line)} %, of 3 ${share(turrets, 'turret', 3, 6, line)} %`);
-
-// The prisms: from the gun straight to either of them, or over the first to the second; every wall may carry one.
-const [gx, gy] = base.beam.at, walls = [];
-for (const k of Object.keys(site.g.map.base)) { const d = site.g.map.base[k]; if (/door/i.test(d.def)) continue; const x = (+k % W) - site.g.b.deck.x, y = Math.floor(+k / W) - site.g.b.deck.y; if (!stands.some((s) => s.tiles.has(`${x},${y}`))) walls.push([x + 0.5, y + 0.5]); }
-const ring = [...away.keys()].map((t) => [(t % W) - site.g.b.deck.x + 0.5, Math.floor(t / W) - site.g.b.deck.y + 0.5]);
-let best = [], most = 0;
-const sees = (p) => ring.map(([x, y]) => Math.hypot(x - p[0], y - p[1]) <= REACH.prism.far && Math.hypot(x - p[0], y - p[1]) >= REACH.prism.near), all = walls.filter((p) => Math.hypot(p[0] - gx, p[1] - gy) <= 18).map((p) => ({ p, s: sees(p) }));
-for (const a of all) for (const b of all) { let n = 0; for (let i = 0; i < ring.length; i++) if (a.s[i] || b.s[i]) n++; n -= Math.abs(a.p[1] - gy) * 2 + Math.abs(b.p[1] - gy) * 2; if (n > most && a.p[0] > b.p[0]) [most, best] = [n, [a.p, b.p]]; }
-const seen = best.map(sees), both = ring.filter((_, i) => seen.some((s) => s[i])).length;
-console.log(`prisms: ${JSON.stringify(best)}  reach ${Math.round((100 * both) / ring.length)} % of the 12 tiles`);
+const { BASES, design, judge, legal, drawn } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
+const flag = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`)) ?? `--${name}=${fallback}`).slice(name.length + 3), list = (name, fallback) => flag(name, fallback).split(',').map(Number);
+const counts = list('counts', '2,3,3,2,1,1'), tops = list('tops', '-9,-16,-17,-11,-7,-6'), ship = BASES[0];
+const rooms = new Map(ship.modules.map((m, i) => [i, m])), { modules } = drawn('x', '', [1, ...counts], [+flag('stern', 0), ...tops]);
+// The rooms go along with their places: the same column, the same row in it.
+const row = (all, [x, y]) => `${x} ${all.filter(([a, b]) => a === x && b < y).length}`, was = [...rooms.values()].map((m) => [row(ship.modules.map((q) => q.at), m.at), m]);
+const moved = modules.map((at) => ({ ...(was.find(([k]) => k === row(modules, at))?.[1] ?? { room: 'cargo' }), at }));
+const heavy = moved.find((m) => m.room === 'beam').at, bottom = (x) => { const c = moved.filter((m) => x >= m.at[0] && x < m.at[0] + 9).map((m) => m.at[1]); return Math.max(...c) + 8; };
+const bare = { ...ship, modules: moved, doors: [[4, 8], [15, bottom(15)]], beam: { ...ship.beam, at: [heavy[0] + 4.5, heavy[1] + 4.5], prisms: [], spare: [] }, solid: [], rockets: [], thermite: [], autocannon: [], pulse: [], rails: [], mortars: [], flames: [], turrets: [] };
+const armed = design(bare, { flames: +flag('flames', 10), turrets: +flag('turrets', 14), pulse: +flag('pulse', 6), pair: process.argv.includes('--pair'), twice: +flag('twice', 0.2), least: +flag('least', 0), wall: +flag('wall', 8), deep: list('deep', '0,0') });
+const verdict = legal(armed), j = judge(armed), mean = (t, w = [3, 2, 1]) => (w[0] * t[0] + w[1] * t[1] + w[2] * t[2]) / (w[0] + w[1] + w[2]);
+// One number to compare hulls by: the great guns that fire in an arc, the straight ones doubled up, the flames at the wall.
+const score = (mean(j.rockets.reach) + mean(j.thermite.reach) + mean(j.straight.twice, [3, 2, 0]) + mean(j.flame.reach, [3, 1, 0]) + mean(j.pulse.reach, [1, 1, 0]) + j.rail.reach[3]) / 6;
+console.log(`tops ${tops} counts ${counts}: ${score.toFixed(1)}  ${Object.entries(j).map(([k, v]) => `${k} ${v.reach.map(Math.round).join('/')} (2: ${v.twice.map(Math.round).join('/')})`).join('  ')}  flames ${armed.flames.length} turrets ${armed.turrets.length} pulse ${armed.pulse.length}  ${verdict.yes ? 'legal' : `NOT: ${verdict.problems.join('; ')}`}`);
+if (flag('out', '')) writeFileSync(flag('out', ''), JSON.stringify(armed));

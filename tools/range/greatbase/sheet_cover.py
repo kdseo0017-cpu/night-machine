@@ -12,9 +12,9 @@ x0, y0 = min(x for x, _ in mods) - EDGE, min(y for _, y in mods) - EDGE
 w, h = max(x for x, _ in mods) + 9 + EDGE - x0, max(y for _, y in mods) + 9 + EDGE - y0
 BIG = 11
 W = PAD * 3 + 2 * w * BIG
-small = (W - PAD * 4) / 3 / w
+small = (W - PAD * 5) / 4 / w
 LINE = lambda k: int(h * k)
-H = 150 + LINE(BIG) + 100 + 2 * (LINE(small) + 92) - 60
+H = 150 + LINE(BIG) + 100 + 2 * (LINE(small) + 100) + 70
 im = Image.new('RGB', (W * S, H * S), (232, 218, 194))
 d = ImageDraw.Draw(im, 'RGBA')
 text = lambda x, y, s, size, fill=INK: d.text((x * S, y * S), s, font=font(size * S), fill=fill)
@@ -47,32 +47,34 @@ for key, name, colour, r in GUNS:
     x += 2 * q + 6 + d.textlength(name, font=font(19 * S)) / S + 24
 RED = lambda n: (196, 24, 20, 235) if n == 0 else (226, 74, 52, 200) if n == 1 else None
 ALL = [g[0] for g in GUNS]
-for i, (key, name) in enumerate((('before', '전: 외곽선 시트의 어림 배치'), ('after', '후: 약한 곳을 메운 배치'))):
+for i, (key, name) in enumerate((('before', '전: 포 배치 1'), ('after', '후: 포 배치 2'))):
     m, ox = data[key], PAD + i * (w * BIG + PAD)
     n = m['report']['1-2']
     text(ox, 100, name, 25)
     ship(ox, 138, BIG, m, [((a, b), RED(s)) for a, b, s in m['weak'] if RED(s)], ALL)
     y = 138 + LINE(BIG) + 10
-    text(ox, y, f"벽 바로 앞에서 기본 포탑·기관포가 겹쳐 지키는 땅 {n['guns2']}%  ·  불길이 닿는 땅 {n['flame']}%", 21)
-    text(ox, y + 28, f"기본 포탑 {len(m['dots']['turrets'])}  ·  화염 {len(m['dots']['flames'])}  ·  기관포 {len(m['dots']['autocannon'])}", 21)
+    text(ox, y, f"벽 앞 2칸: 기본 포탑·기관포가 겹쳐 지키는 땅 {n['guns2']}%  ·  불길이 닿는 땅 {n['flame']}%", 21)
+    text(ox, y + 28, f"기본 포탑 {len(m['dots']['turrets'])}  ·  화염 {len(m['dots']['flames'])}  ·  기관포 {len(m['dots']['autocannon'])}  ·  펄스 {len(m['dots']['pulse'])}  ·  레일건 {len(m['dots']['rails'])}", 21)
 y = 138 + LINE(BIG) + 76
 SHADES = [(64, 134, 214), (222, 122, 40), (86, 158, 84), (170, 84, 176), (206, 178, 44), (70, 170, 178)]
-KINDS = [('rail', 'rails', '레일건 2'), ('rockets', 'rockets', '로켓 4'), ('thermite', 'thermite', '테르밋포 6'), ('pulse', 'pulse', '펄스 2'), ('prism', 'prisms', '빛줄기 (거울탑 2)')]
-for i, (kind, dots, name) in enumerate(KINDS):
-    ox, oy = PAD + (i % 3) * (w * small + PAD), y + (i // 3) * (LINE(small) + 92)
-    k = data['after']['kinds'][kind]
+KINDS = [('rockets', 'rockets', '로켓 4 · 전', 'before'), ('rockets', 'rockets', '로켓 4 · 후', 'after'), ('thermite', 'thermite', '테르밋포 6 · 전', 'before'), ('thermite', 'thermite', '테르밋포 6 · 후', 'after'),
+         ('rail', 'rails', '레일건 3', 'after'), ('pulse', 'pulse', '펄스 6', 'after'), ('autocannon', 'autocannon', '기관포 4', 'after'), ('prism', 'prisms', '빛줄기 (거울탑 2)', 'after')]
+for i, (kind, dots, name, when) in enumerate(KINDS):
+    ox, oy = PAD + (i % 4) * (w * small + PAD), y + (i // 4) * (LINE(small) + 100)
+    k = data[when]['kinds'][kind]
     count, cells = {}, {}
     for n, s in enumerate(k['sets']):
         for a, b in s:
             count[(a, b)] = count.get((a, b), 0) + 1
             cells[(a, b)] = SHADES[n % len(SHADES)] + (190,)
-    if kind == 'prism': cells = {c: (250, 246, 236, 210) for c in cells}
-    else: cells = {c: (70, 24, 20, 225) if count[c] > 1 else v for c, v in cells.items()}
-    text(ox, oy, name, 24)
-    note = f"둘레 {k['reach']}%에 닿음" + ('' if kind == 'prism' else f" · 겹침 {k['twice']}% (전: {data['before']['kinds'][kind]['reach']}% · {data['before']['kinds'][kind]['twice']}%)")
-    text(ox + d.textlength(name, font=font(24 * S)) / S + 14, oy + 5, note, 18)
-    ship(ox, oy + 36, small, data['after'], list(cells.items()), [dots] + (['beam'] if kind == 'prism' else []), 1.5)
-ox, oy = PAD + 2 * (w * small + PAD), y + LINE(small) + 92
-for n, line in enumerate(['빨강 = 약한 곳: 벽에서 6칸 안, 작은 포가 하나만 닿거나(연함)', '하나도 닿지 않는 땅(진함).', '아래 지도: 포 한 문마다 다른 색, 같은 종류끼리 겹치면 어두운 갈색.', '기관포 한 문은 기본 포탑 둘로 셈했다.', '레일건 둘을 모두 뱃머리에 두면: 둘레 37%, 겹침 16%.', '', '기본 포탑·화염·박격포의 사거리는 게임의 값.', '큰 포의 사거리는 아직 정해지지 않아 지도를 위해 어림한 값:', '레일건 24, 로켓 5~15, 테르밋 4~12, 기관포 15,', '펄스 16, 빛줄기 거울탑에서 30칸.', '레일건·기관포·펄스는 벽에 막힌다. 로켓·테르밋은 넘겨 쏜다.', '둘레 % = 배에서 12칸 안의 땅.']): text(ox, oy + 40 + n * 27, line, 18)
+    cells = {c: (250, 246, 236, 210) for c in cells} if kind == 'prism' else {c: (70, 24, 20, 225) if count[c] > 1 else v for c, v in cells.items()}
+    text(ox, oy, name, 23)
+    ship(ox, oy + 34, small, data[when], list(cells.items()), [dots] + (['beam'] if kind == 'prism' else []), 1.7)
+    text(ox, oy + 40 + LINE(small), f"벽 앞 2칸 {k['rings'][0]}% · 3~6칸 {k['rings'][1]}% · 7~12칸 {k['rings'][2]}%", 18)
+y += 2 * (LINE(small) + 100) + 4
+NOTES = [['빨강 = 약한 곳: 벽에서 6칸 안, 작은 포가 하나만 닿거나(연함) 하나도 닿지 않는 땅(진함).', '아래 지도: 포 한 문마다 다른 색, 같은 종류끼리 겹치면 어두운 갈색. 기관포 한 문은 기본 포탑 둘로 셈했다.', '로켓은 벽에서 4칸 넘게, 테르밋포는 3칸 넘게 들여 안쪽 벽과 거기 붙인 벽 위에 세웠다. 5칸 넘게 들이면 벽 앞이 오히려 덜 닿는다.'],
+         ['기본 포탑·화염·박격포의 사거리는 게임의 값. 큰 포의 사거리는 아직 정해지지 않아 어림한 값:', '레일건 24, 로켓 5~15, 테르밋 4~12, 기관포 15, 펄스 16, 빛줄기는 거울탑에서 30칸.', '레일건·기관포·펄스는 벽에 막힌다. 로켓·테르밋·박격포는 넘겨 쏜다.']]
+for c, lines in enumerate(NOTES):
+    for n, line in enumerate(lines): text(PAD + c * (W - 2 * PAD) * .545, y + n * 28, line, 17)
 im.resize((W, H), Image.LANCZOS).save(out)
 print(W, H)
