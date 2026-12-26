@@ -461,93 +461,224 @@ class S8(Scene):
         return (1.7, -9.6, 0.55), (-0.2, 0, 3.25), 21, 5, 9
 
 
-class S9(S7):
-    """The last picture: the starting base of the game (`beginning` in the battle config) at first light. Two modules side by side,
-    nine tiles each; the right one walled on three sides, the seam between them torn; the left one bare, with its stacks."""
-    fog = (0.010, 0.011, 0.014)
-    wind = (0.0012, 2.5, 0.8, 5.0, 40, 0.9, 0.25)
-    exposure, sky = 1.9, ((0.34, 0.18, 0.10), (0.0, 0.01, 0.10))
+def ashlar(size, seed, mat, at, turn=(0, 0, 0), rough=0.055, parent=None):
+    """One dressed block of granite: its edges are worked straight, within them the face is left as the wedge broke it."""
+    L, D, H = size
+    rng, V, F, n = np.random.default_rng(seed), [], [], 0
+    for axis in range(3):
+        for s in (-1, 1):
+            a, b = [k for k in range(3) if k != axis]
+            ha, hb = size[a] / 2, size[b] / 2
+            fine = 0.055 if axis != 2 or s > 0 else 0.3
+            ua, ub = (np.linspace(-h, h, max(3, int(2 * h / fine) + 1)) for h in (ha, hb))
+            A, B = np.meshgrid(ua, ub)
+            p = np.zeros((*A.shape, 3))
+            p[..., a], p[..., b], p[..., axis] = A, B, s * size[axis] / 2
+            q = p + rng.uniform(0, 1) * 0 + seed * 3.7
+            rim = np.minimum(ha - np.abs(A), hb - np.abs(B))
+            k = np.clip((rim - 0.035) / 0.09, 0, 1)
+            k = k * k * (3 - 2 * k)
+            broken = np.round(fbm(q * 1.5, 3, 11) * 7) / 7 * 0.6 + fbm(q * 2.6, 4, 12, 0.55, True) * 0.4
+            p[..., axis] += s * k * (rough if axis != 2 else 0.012) * (0.35 + 1.3 * broken - 0.45)
+            chip = np.clip((fbm(q * 3.1, 3, 13) - 0.56) * 6, 0, 1) * np.clip(1 - rim / 0.05, 0, 1)
+            p *= 1 - (0.018 + 0.05 * chip)[..., None] * np.array([0.6 / L, 0.6 / D, 0.6 / H]) * (rim < 0.05)[..., None]
+            f = grid(len(ua), len(ub)) + n
+            if s * (1 if axis != 1 else -1) < 0:
+                f = f[:, ::-1]
+            V.append(p.reshape(-1, 3)), F.append(f)
+            n += p.shape[0] * p.shape[1]
+    o = mesh('ashlar', np.concatenate(V), np.concatenate(F), mat, False, parent)
+    from kit import soften
+    soften(o, 32)
+    o.location, o.rotation_euler = at, turn
+    return o
+
+
+def course(a, b, z, seed, mat, along, high, thick, parent=None, rough=0.055):
+    """A run of blocks of uneven length from a to b (points of the middle line)."""
+    rng = np.random.default_rng(seed)
+    a, b = np.array(a, float), np.array(b, float)
+    L = np.linalg.norm(b - a)
+    n = max(1, round(L / 1.95))
+    cuts = np.cumsum(rng.uniform(0.72, 1.28, n))
+    cuts = np.concatenate([[0], cuts / cuts[-1] * L])
+    d = (b - a) / L
+    for i in range(n):
+        m = a + d * (cuts[i] + cuts[i + 1]) / 2
+        ashlar((cuts[i + 1] - cuts[i] - 0.014, thick, high - 0.012), seed * 50 + i, mat, (m[0] + rng.normal(0, .006), m[1] + rng.normal(0, .006), z), (0, 0, along + rng.normal(0, .004)), rough, parent)
+
+
+def thing(folder, name, at, face=0.0, mat=None, parent=None, scale=1.0, fire=None):
+    """A model of the game (export-base.mjs), its triangles welded into plates."""
+    import bmesh
+    from kit import soften
+    t = json.load(open(f'{folder}/{name}.json'))
+    p, c, glow = to_blender(np.array(t['position']).reshape(-1, 3)), np.array(t['color']).reshape(-1, 3), np.array(t['glow'])
+    o = mesh(name, p, np.arange(len(p)).reshape(-1, 3), mat, False, parent)
+    o.data.color_attributes.new('paint', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', np.concatenate([c, np.ones((len(c), 1))], 1).astype(np.float32).ravel())
+    if fire:
+        o.data.materials.append(fire)
+        o.data.polygons.foreach_set('material_index', (glow > 0).astype(np.int32))
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0008)
+    bm.to_mesh(o.data)
+    bm.free()
+    soften(o, 34)
+    o.location, o.rotation_euler, o.scale = at, (0, 0, face), (scale,) * 3
+    return o
+
+
+def torn(rng, y, wide, way, mat, parent=None, z=0.0, x=0.0):
+    """The rest of a deck plate where the hull was ripped apart: it bends away and ends in rags."""
+    nu, nv = 26, 30
+    U, W = np.meshgrid(np.linspace(0, 1, nu), np.linspace(-0.5, 0.5, nv))
+    q = np.stack([U * 0, W * 5 + y * 3, U * 0], -1)
+    long = 0.35 + 2.3 * fbm(q, 4, 61, 0.7) ** 1.7
+    bend = rng.uniform(-1.1, 1.7) + 1.4 * (fbm(q * 0.3, 2, 62) - 0.5)
+    a = U ** 1.4 * bend
+    P = np.stack([x + way * U * long * np.cos(a * 0.7), y + W * wide, z + U * long * np.sin(a) * 0.8 + 0.05 * (fbm(np.stack([U * 4, W * 6 + y, U * 0], -1), 3, 63) - 0.5)], -1)
+    o = mesh('rag', P.reshape(-1, 3), grid(nu, nv), mat, True, parent)
+    m = o.modifiers.new('thick', 'SOLIDIFY')
+    m.thickness = 0.035
+    return o
+
+
+class Base(Scene):
+    """The starting base of the game (`beginning` in the battle config): two modules side by side, nine tiles each; the right one
+    walled on three sides, the seam between them torn; the left one bare, with its stacks. The generator, the lever, the doors,
+    the steps, the turret, the goods and the otters are the game's models; hull, tracks, deck and the stones are not."""
+    FLOOR = 1.75
+
+    def spot(self, x, y, z=0.0):  # middle of a tile of the game
+        return x * TILE, -y * TILE, self.FLOOR + z
+
+    def looks(self):
+        self.granite = place.stone_look('granite', (0.085, 0.084, 0.082), (0.235, 0.228, 0.215), 0.45)
+        self.hull, self.deck = steel('hull', linear('#3c4144'), worn=0.6, dust=0.9), plain('deck', (0.085, 0.086, 0.088), 0.55, 0.4, 30, 0.004, 0.8)
+        self.game, self.dark = steel('game-steel', worn=0.35, dust=0.45), bpy.data.materials['gun-dark']
+        s = Shader('goods')
+        c = s.node('Attribute', attribute_name='paint').outputs['Color']
+        grey = s.node('RGBToBW', {0: c}).outputs[0]
+        c = s.mix(0.72, c, s.scale((1.0, 0.93, 0.84), grey))  # weathered: the game's colours are made for a view from above
+        self.goods = s.out(s.scale(c, s.ramp(s.noise(s.at(), 5, 6, 0.6), 0.25, 0.75, 0.30, 0.62)), 0.85, 0, s.bump(s.noise(s.at(), 40, 5, 0.6), 0.004), 0.3)
+
+    def module(self, x0, parent=None):
+        h, d, m = Solids(), Solids(), Solids()
+        c = ((x0 + 4) * TILE, -4 * TILE)
+        h.box((*c, self.FLOOR - 0.45), (9 * TILE - 0.12, 9 * TILE, 0.8), None, 0.05)
+        for k in range(9):
+            h.box((c[0] + (k - 4) * TILE, c[1] - 4.5 * TILE - 0.03, self.FLOOR - 0.45), (0.14, 0.09, 0.84), None, 0.02)
+            for j in range(9):
+                d.box((*self.spot(x0 + k, j)[:2], self.FLOOR - 0.03), (TILE - 0.02, TILE - 0.02, 0.06), None, 0.01)
+        for tx in (1.2, 6.8):  # STAND-IN: tracks
+            for a in np.arange(-8.4, 8.5, 0.42):
+                m.box(((x0 + tx) * TILE, c[1] + a, 0.12), (2.1, 0.36, 0.14), None, 0.02)
+            m.box(((x0 + tx) * TILE, c[1], 0.62), (1.7, 16.4, 0.9), None, 0.2)
+        d.done('deck', self.deck, parent), h.done('hull', self.hull, parent), m.done('tracks', self.dark, parent)
+
+    def walls(self, north=True, south=True, east=True):
+        Q, H, F = TILE, 2.5, self.FLOOR
+        for c in range(3):
+            z, own = F + H / 3 * (c + 0.5), c % 2 == 0
+            end, start = 8.5 if own else 7.5, -0.5 if c == 0 else (0.35 if c == 1 else 1.1)
+            for row, there in ((0, north), (8, south)):
+                if there:
+                    course((start * Q, -row * Q), (end * Q, -row * Q), z, 10 * c + row + 1, self.granite, 0.0, H / 3, Q - 0.04)
+            if east:
+                for a, b in ((0.5 if own else -0.5, 3.5), (4.5, 7.5 if own else 8.5)):
+                    course((8 * Q, -a * Q), (8 * Q, -b * Q), z, 10 * c + int(a * 2) + 5, self.granite, -math.pi / 2, H / 3, Q - 0.04)
+        if east:
+            thing(self.models, 'door', self.spot(8, 4), math.pi / 2, self.goods, scale=1.12)
+
+    def heart(self, power=520, over=0.12):
+        fire = shine('fire', (1.0, 0.36, 0.08), 26)
+        fire.cycles.emission_sampling = 'NONE'
+        self.made = thing(self.models, 'heart', self.spot(4, 4), 0.0, self.game, fire=fire)
+        self.eye = np.array(self.spot(4 - 0.5, 4, 1.02 * TILE))
+        self.lit(self.eye + [0, 0, over], (1.0, 0.42, 0.12), power, 7, 0.16, 4.5, 0.4)
+
+
+class S9(Base):
+    """The last picture, at first light."""
+    FLOOR = 1.12  # it has sunk into the sand
+    fog = (0.120, 0.086, 0.068)
+    wind = (0.0034, 3.0, 1.0, 1.8, 40, 0.9, 0.25)
+    exposure, sky = 1.35, ((0.38, 0.23, 0.15), (0.010, 0.030, 0.075))
 
     def build(self):
-        Q, dark = TILE, bpy.data.materials['gun-dark']
-        eye = (-33, -28)
+        self.looks()
+        eye, rng = (-24, -29), np.random.default_rng(6)
         land(eye)
-        place.stones(eye, 2600)
-        P = lambda x, y, z=0.0: (x * Q, -y * Q, FLOOR + z)  # middle of a tile of the game
-        FLOOR, rng = 1.75, np.random.default_rng(6)
-        granite, hull, deck = place.stone_look('granite', (0.075, 0.074, 0.072), (0.20, 0.195, 0.185), 0.5), steel('hull', linear('#3c4144'), worn=0.6, dust=0.9), plain('deck', (0.10, 0.10, 0.10), 0.6, 0.3, 30, 0.004, 0.9)
-        h, d, g, m = Solids(), Solids(), Solids(), Solids()
-        for x0 in (-9, 0):  # STAND-IN: hull and tracks
-            c = ((x0 + 4) * Q, -4 * Q)
-            h.box((*c, FLOOR - 0.45), (9 * Q - 0.12, 9 * Q, 0.8), None, 0.05)
-            for k in range(9):
-                for j in range(9):
-                    d.box((*P(x0 + k, j)[:2], FLOOR - 0.03), (Q - 0.03, Q - 0.03, 0.06), None, 0.01)
-            for tx in (1.2, 6.8):
-                for a in np.arange(-8.4, 8.5, 0.42):
-                    m.box(((x0 + tx) * Q, c[1] + a, 0.12), (2.1, 0.36, 0.14), None, 0.02)
-                m.box(((x0 + tx) * Q, c[1], 0.62), (1.7, 16.4, 0.9), None, 0.2)
-        for y in range(9):  # the torn seam: bent plates and beams
-            for k in range(5):
-                p = np.array(P(-0.5, y + rng.uniform(-.5, .5), -0.25))
-                v = np.array([rng.normal(0, .35), rng.normal(0, .25), rng.uniform(0, 1.0)])
-                m.tube([p, p + v * .6, p + v * [1.4, 1, 1.1]], 0.035 if k > 1 else 0.10, 6)
-        d.done('deck', deck), h.done('hull', hull), m.done('metal', dark)
-
-        def block(x, y, top=1.0, lean=0.0):
-            for k, z in enumerate((0.42, 1.26, 2.08)):
-                if z < 2.5 * top:
-                    o = Solids()
-                    o.box((0, 0, 0), (Q - 0.03, Q - 0.03, 0.80), None, 0.07)
-                    o = o.done('granite', granite)
-                    o.location, o.rotation_euler = P(x, y, z), (rng.normal(0, .006 + lean), rng.normal(0, .006 + lean), rng.normal(0, .008 + lean))
-        for k in range(9):
-            block(k, 0, 0.5 if k == 0 else 1, 0.05 if k == 0 else 0)
-            block(k, 8, 0.4 if k == 0 else 1, 0.05 if k == 0 else 0)
-            if k not in (0, 4, 8):
-                block(8, k)
-        for x, y in ((8, 4), (0, 4)):
-            q = Solids()
-            q.box(P(x, y, 1.15), (0.22, Q - 0.1, 2.3), None, 0.03)
-            q.box(P(x, y, 1.15), (0.30, 0.12, 2.3), None, 0.02)
-            q.done('door', hull)
-        for name, at, face in (('turret', P(8, 0, 2.5), 0.6),):
-            t = json.load(open(f'{self.models}/{name}.json'))
-            p = to_blender(np.array(t['position']).reshape(-1, 3))
-            o = mesh(name, p, np.arange(len(p)).reshape(-1, 3), hull)
-            o.location = at
-            o.rotation_euler = (0, 0, face)
-        heart = Solids()  # STAND-IN: the generator, its fire behind the bars
-        heart.box(P(4, 4, 0.9), (4.2, 4.2, 1.8), None, 0.15)
-        heart.lathe(P(4, 4, 1.8), (0, 0, 1), [(1.3, 0), (1.3, .5), (.8, .8), (.45, .9), (.45, 1.5)], 24)
-        heart.done('heart', hull)
-        o = Solids()
-        for j in range(5):
-            o.box((P(4, 4)[0] - 2.13, P(4, 4)[1] - .9 + .45 * j, FLOOR + .9), (.05, .22, .8), None, .01)
-        o.done('fire', shine('fire', AMBER, 30)).visible_shadow = False
-        self.lit((P(4, 4)[0] - 3.0, P(4, 4)[1], FLOOR + 1.0), AMBER, 520, 9, .3, 5, .4)
-        st, sl, bx = Solids(), Solids(), Solids()
-        for i in range(4):  # 400 of stone, 300 of steel, 29 meals, where the game puts them
-            for j in range(26):
-                st.box(P(-4 + i + rng.uniform(-.28, .28), 1 + rng.uniform(-.28, .28), .16 + .30 * (j // 8)), (.5, .42, .30), None, .05)
-        for i in range(3):
-            for j in range(7):
-                for k in range(2):
-                    sl.box(P(-8 + i + .22 * (2 * k - 1), 1 + rng.uniform(-.03, .03), .07 + .13 * j), (.62, 1.5, .11), None, .015)
-        for i in range(3):
-            for j in range(3 if i < 2 else 2):
-                bx.box(P(-8 + i, 6 + rng.uniform(-.04, .04), .24 + .46 * j), (1.1, .8, .44), None, .02)
-        st.done('stone', granite), sl.done('steel', dark), bx.done('meals', plain('crate', (.16, .12, .075), .8))
-        self.sun((-0.75, -0.75, -0.16), 3.2, (1.0, .62, .36), 0.03)
+        place.stones(eye, 3000)
+        self.module(0)
+        left = empty('left', None, (0, 0, 0))  # the bare half has sunk a little and stands off
+        left.rotation_euler, left.location = (0.006, 0.020, 0.012), (-0.45, 0.1, 0.02)
+        self.module(-9, left)
+        for y in range(9):
+            for half, way, parent in ((-0.5, -1, None), (-0.5, 1, left)):
+                torn(rng, -(y + rng.uniform(-.1, .1)) * TILE, TILE * rng.uniform(.7, 1.05), way, self.hull, parent, self.FLOOR - rng.uniform(-0.05, 0.4), half * TILE + 0.02 * way)
+        ribs = Solids()
+        for y in range(18):
+            p = np.array(self.spot(-0.5, y / 2 - 0.25 + rng.uniform(-.1, .1), -rng.uniform(.15, .75)))
+            v = np.array([rng.normal(0, .30), rng.normal(0, .15), rng.normal(0, .25)])
+            ribs.tube([p, p + v * .6, p + v * [1.3, 1, 1.5]], rng.choice([0.02, 0.03, 0.05]), 7)
+        ribs.done('ribs', self.dark)
+        self.walls()
+        for k, (x, y, z, a) in enumerate(((-0.1, 0.75, .40, .5), (0.55, 7.0, .42, -.7), (-0.15, 6.3, .36, 1.1))):  # fallen out of the torn ends
+            ashlar((1.35 - .2 * k, 1.1, .8), 900 + k, self.granite, self.spot(x, y, z), (0.09 * (k - 1), .06, a))
+        self.heart(420)
+        lever, step = (6.4, 6.0), ((1, 1), (7, 1), (1, 7), (7, 7))
+        thing(self.models, 'lever', self.spot(*lever), 0, self.game)
+        for x, y in step:
+            thing(self.models, 'step', self.spot(x, y), {1: 0, 7: math.pi}[y], self.game)
+        t = json.load(open(f'{self.models}/turret.json'))
+        p = to_blender(np.array(t['position']).reshape(-1, 3))
+        o = mesh('turret', p, np.arange(len(p)).reshape(-1, 3), self.hull)
+        o.location, o.rotation_euler = self.spot(8, 0, 2.5), (0, 0, 0.6)
+        for kind, x0, y0, wide, high in (('stone', -4, 1, 4, 1), ('steel', -8, 1, 3, 1), ('preservedMeal', -8, 6, 3, 1)):
+            for i in range(wide):
+                thing(self.models, f'{kind}{i % 3}', self.spot(x0 + i, y0), rng.integers(4) * math.pi / 2, self.goods, left)
+        fur = plain('fur', (0.030, 0.022, 0.016), 0.9, 0, 80, 0.002, 0.2)
+        for i, (x, y, face) in enumerate(((2, 2, 2.6), (1, 4, 3.0), (2, 6, 2.2))):
+            thing(self.models, 'otter-idle', self.spot(x, y), face, fur, scale=0.85)
+        self.sun((-0.80, 0.55, -0.125), 8.5, (1.0, .62, .36), 0.012)
 
     def camera(self, t):
-        return (-33, -27.5, 7.4), (-0.5, -7.6, 2.7), 29, 8, 36
-
-    def over(self, img):
-        return img
+        return (-18.5, -33.0, 7.2), (-3.3, -8.6, 2.5), 26, 8, 34
 
 
-shots.SHOTS.update({f's{i}': c for i, c in enumerate((S1, S2, S3, S4, S5, S6, S7, S8, S9), 1)})
+class S10(Base):
+    """The generator by its own fire, at night; one otter before it, only an outline."""
+    fog = (0.0010, 0.0012, 0.0018)
+    wind = (0.020, 2.0, 1.4, 4.0, 40, 0.4, 0.2)
+    haze, exposure, sky = 0.17, 1.9, ((0.0011, 0.0016, 0.0027), (0.0003, 0.0005, 0.0010))
+
+    def build(self):
+        self.looks()
+        self.module(0)
+        self.walls(south=False)
+        self.heart(900, 0.75)
+        thing(self.models, 'lever', self.spot(6.6, 5.4), 0.3, self.game)
+        thing(self.models, 'step', self.spot(7, 1), 0, self.game)
+        for i, (k, x, y) in enumerate((('steel0', 1.2, 1.1), ('steel1', 2.2, 1.0), ('stone1', 6.9, 2.6), ('stone2', 7.0, 6.6))):
+            thing(self.models, k, self.spot(x, y), i * 1.57, self.goods)
+        fur = plain('fur', (0.012, 0.010, 0.008), 0.95, 0, 80, 0.003, 0.1)
+        x, y = 1.05, 5.25
+        thing(self.models, 'otter-idle', self.spot(x, y), math.atan2(-(4 - y), 3.4 - x) + 0.12, fur, scale=0.78)
+        self.moon(0.16, turn=(-48, -28, 0))
+        # Cables along the floor and up the wall
+        s = Solids()
+        for k in range(3):
+            a, b = np.array(self.spot(5.4, 3.0 - .1 * k, .05)), np.array(self.spot(7.35, 1.6 - .12 * k, .05))
+            s.tube([*np.array([a + (b - a) * t + [0, .18 * math.sin(t * 5 + k), 0] for t in np.linspace(0, 1, 20)]), b + [.12, 0, .3], b + [.13, 0, 2.2]], 0.045, 10)
+        s.done('cables', plain('rubber', (0.016, 0.0155, 0.015), 0.7))
+
+    def camera(self, t):
+        return (-1.3 * TILE, -7.7 * TILE, self.FLOOR + 2.0), (3.6 * TILE, -3.2 * TILE, self.FLOOR + 1.75), 30, 2.4, 9.0
+
+
+shots.SHOTS.update({f's{i}': c for i, c in enumerate((S1, S2, S3, S4, S5, S6, S7, S8, S9, S10), 1)})
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()

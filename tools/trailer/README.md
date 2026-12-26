@@ -37,12 +37,15 @@ they are slabs on claws, which reads as rock from a man's height); everything on
 
 ## Quick stills to choose scenes by
 
-`export-otter.mjs` and `scenes.py` make nine rough stills at 960x540 (`--shot s1` to `s9`; pictures in `pictures/scenes-1/`).
+`export-otter.mjs` and `scenes.py` make rough stills at 960x540 (`--shot s1` to `s10`; pictures in `pictures/scenes-1/`).
 They serve to judge composition, light and mood. The railgun, the monsters and the otter's shape come from the game's models (the
 monsters as reworked in `beast.py`); the far base, the hull and tracks, the torn plates, the pieces of the wreck, the painted
 smoke and the white beam with the gun it leaves are stand-ins, not designs.
-The ninth is the starting base of the game, laid out after `beginning` in `src/config/battle.ts` on `claude/build-3-pause`; only its
-turret is the game's model, its walls, hull, tracks, generator, doors and goods are stand-ins.
+The ninth and tenth were made again after the first round. The ninth is the starting base of the game, laid out after `beginning` in
+`src/config/battle.ts` on `claude/build-3-pause`; the tenth the generator of that base by its own fire at night, with one otter as an
+outline. `export-base.mjs` writes the game's models for both: generator, lever, door, steps, goods, otters; the turret comes from
+`export-otter.mjs`. Stand-ins are the hull, deck, tracks and torn edge. The blocks of the wall, 1.4 to 2.5 m long in three courses,
+are Claude's reading of "large dressed stone"; so are the haze, the sinking into the sand and the paler colours of the goods.
 
 ## What it costs
 
