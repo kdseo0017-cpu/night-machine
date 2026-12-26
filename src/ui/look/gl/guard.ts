@@ -96,9 +96,10 @@ const weigh = /* glsl */ `
     float free = was.b + (goal - was.b) * (1.0 - exp(-uDt / (goal < was.b ? ${f(flash.shuts)} : ${f(flash.opens)})));
     if (free > 0.995) free = 1.0;
     float most = ${f(flash.follows)} * uDt;
-    // Light that came and stays is one half of a flash: it need not creep.
+    // The reserved strike: light that came and stays is one half of a flash, it need not creep. (A fireball stays that long, too: its
+    // next one shall not.)
     vec4 when = texelFetch(tWhen, cell, 0);
-    float more = uCalm < 0.5 && when.w > 0.0 && when.x > ${f(flash.stays[0])} ? ${f(flash.stays[1])} * uDt : most;
+    float more = uCalm < 0.5 && uHeld < 9.0 && when.w > 0.0 && when.x > ${f(flash.stays[0])} ? ${f(flash.stays[1])} * uDt : most;
     float shown = mix(was.g + clamp(Y - was.g, -most, more), Y, free);
     // A hit must hit: a blow is let through whole, if the area has had none for a second. Unlike flicker it lifts many cells at
     // once far over what they were.
@@ -174,6 +175,8 @@ export class Guard {
 
   /** Looks at a picture `dt` seconds after the last one; what comes back tells in its red how much of each place is let through. */
   look(seen: Seen, dt: number): THREE.Texture {
+    // What strikes while the others fall silent is not the one who asked for it.
+    const struck = this.held !== null && this.held >= flash.lead ? this.held - flash.lead : 9;
     const { was, now, letWas, letNow } = this;
     if (!was || !now || !letWas || !letNow) throw new Error('the guard has no size yet');
     const set = (of: THREE.ShaderMaterial, values: Record<string, unknown>): void => {
@@ -184,7 +187,7 @@ export class Guard {
       tWhen: was.textures[0], tLight: was.textures[1], uDt: dt, uNew: this.fresh ? 1 : 0,
     });
     this.draw(this.watching, now);
-    set(this.weighing, { tWhen: now.textures[0], tLight: now.textures[1], tLet: letWas.texture, uCalm: this.calm ? 1 : 0, uHeld: this.held ?? 9 });
+    set(this.weighing, { tWhen: now.textures[0], tLight: now.textures[1], tLet: letWas.texture, uCalm: this.calm ? 1 : 0, uHeld: struck });
     this.draw(this.weighing, letNow);
     this.was = now;
     this.now = was;

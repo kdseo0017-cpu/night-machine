@@ -157,7 +157,7 @@ node tools/range/clip.mjs --scenes=c,d --against=<page> # clips side by side (ff
   only what is drawn, so draw the last 1.2 seconds before a still (every second or third step is enough).
 - **Flashes** (`src/ui/look/gl/guard.ts`, numbers in `src/ui/look/limits.ts`): the guard looks at the finished picture, whatever fires. A first
   flash and a blow pass whole; what flashes again in the same area within a second follows only slowly. A weapon need not do
-  anything for it. Light that comes and stays is no flash and may grow quickly, and whoever calls `stage.hold` may strike once whatever was there
+  anything for it. Whoever calls `stage.hold` (0.2 s before the strike) may strike once whatever was there
   before. It cannot help against edges that jump because the camera shakes.
 - **Shaking** (`jolt.ts`): the strongest whole, a quarter of the rest, never beyond `JOLT.most`. A weapon says `quake(k)` for itself only.
 - **Particles**: the common pools (`gl/crowding.ts`).

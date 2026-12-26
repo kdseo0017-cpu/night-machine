@@ -20,11 +20,13 @@ export const LIMITS = {
      * How fast an area that is shut may grow brighter or darker, in a second: at four flashes in a second it then swings by less than
      * `step`. And how much brighter than drawn it may be. [Claude, for testing]
      */
-    follows: 0.4, lifts: 2,
+    follows: 0.25, lifts: 2,
     /** A blow is shown whole, if its area has had none for `window` seconds: so much brighter than the mean of the last `mean` seconds, for so many seconds, in so many of the 48 cells looked at. [Claude, for testing] */
     blow: [0.3, 0.2, 16], mean: 0.35,
-    /** Light that has come and stayed for so many seconds is half a flash, no series: it may then grow by so much in a second. [Claude, for testing] */
-    stays: [0.25, 4],
+    /** While a weapon has all great flashes to itself (`Stage.hold`): light that has come and stayed for so many seconds is half a flash, no series, and may grow by so much in a second. [Claude, for testing] */
+    stays: [0.05, 8],
+    /** `Stage.hold` is called so many seconds before the strike, a picture less. */
+    lead: 0.18,
   },
   /** The strongest shaking counts whole, the others for this share. */
   shake: { rest: 0.25 },
