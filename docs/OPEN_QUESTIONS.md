@@ -1108,6 +1108,12 @@ The director decided: turrets do too much by themselves. The flame turret aims a
 - **For bots:** `{ type: 'turret.aim', tiles, monster }`, at most when something changes, not every tick. `sameKind(board, tile)` gives the turrets, `aimProblem(board, tile, id)` is null when one can take the order, `sentTo(board, tile)` is whom it has now (all in `src/sim/battle/byHand.ts`). An order that changes nothing is refused as `unchanged`.
 - `tools/aim-check.mjs` plays it with a real mouse and takes the pictures.
 
+## The field of fire without hatching (2026-12-26)
+
+The director decided: only what can be fired at is painted, with the white edge that fades inward; for what a wall hides nothing is drawn. This replaces the hatching of 2026-12-19, in both painters and wherever a field is shown.
+
+- **FF-R1 Lone tiles [Claude's choice, not approved yet].** Between inner walls a gun sometimes sees one tile through a gap that touches no other tile of its field with a side. It is left out of the picture, since it would be a speck that comes and goes when otters move. The turret still fires at a monster there. Two tiles and more are always shown.
+
 ## The view rests while the machine drives (2026-12-25)
 
 The director decided: in the light the picture rests on the ground and the machine rolls across it; in the dark, where the way has no end, the view goes along as before.

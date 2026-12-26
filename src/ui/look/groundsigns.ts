@@ -14,10 +14,10 @@ import { hungBefore, outward } from '../../sim/battle/rig';
 import { objectDef } from '../../sim/battle/derive';
 import { facing } from './facing';
 import { runsUp } from '../doorway';
-import { coverage, jobTiles } from '../../sim/battle/placement';
+import { jobTiles } from '../../sim/battle/placement';
 import { wallToCome } from '../../sim/battle/waiting';
 import { awayFrom, type Show } from '../show';
-import { isFitted, type Signs } from '../signs';
+import { fieldTiles, isFitted, type Signs } from '../signs';
 import { GROUND_Y, RUBBLE_H, SHELL_PEAK, STEP_H, WALL_H } from './dims';
 import { RIG_MOVE, RIG_NORMAL, RIG_PARS, sharedUniforms } from './gl/lit';
 import { kitOf } from './kit';
@@ -30,7 +30,7 @@ const ROOM = 2048;
 const ARCS = 8;
 const DOTS = 72;
 /** Kinds of cells. */
-const K = { range: 0, hidden: 1, ok: 2, blocked: 3, hover: 4, plan: 5, repair: 6, land: 7, room: 8, group: 9, field: 10, uses: 11, well: 12, bare: 13, stand: 14 } as const;
+const K = { range: 0, ok: 1, blocked: 2, hover: 3, plan: 4, repair: 5, land: 6, room: 7, group: 8, field: 9, uses: 10, well: 11, bare: 12, stand: 13 } as const;
 /** What a place to stand at borrows its colour from. */
 const STANDS = { plan: K.plan, ok: K.ok, blocked: K.blocked, open: K.hover } as const;
 /** Seconds after which a field of fire is worked out again: the ground may have moved. */
@@ -50,20 +50,20 @@ function cellMaterial(): THREE.ShaderMaterial {
     uniforms: {
       ...sharedUniforms('uTime'),
       uSignK: { value: 1 },
-      uCol: { value: [SIGN.range, SIGN.hidden, SIGN.ok, SIGN.blocked, SIGN.hover, SIGN.plan, SIGN.repair, SIGN.arc, SIGN.room, SIGN.hover, SIGN.field, SIGN.uses, SIGN.well, SIGN.bare] },
+      uCol: { value: [SIGN.range, SIGN.ok, SIGN.blocked, SIGN.hover, SIGN.plan, SIGN.repair, SIGN.arc, SIGN.room, SIGN.hover, SIGN.field, SIGN.uses, SIGN.well, SIGN.bare] },
     },
     vertexShader: /* glsl */ `
       attribute vec4 iA; // middle (x, height, z), kind
       attribute vec4 iB; // is there an outline on the north, east, south, west side?
       attribute vec4 iC; // inner corners: NE, SE, SW, NW
       attribute vec4 iD; // half size x, z; how far along; how red, or -1 = a plan without its fill, or the kind whose colour a place to stand at has
-      uniform vec3 uCol[14];
+      uniform vec3 uCol[13];
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
-        float grow = iA.w > 3.5 && iA.w < 7.5 ? 0.1 : 0.0;
+        float grow = iA.w > 2.5 && iA.w < 6.5 ? 0.1 : 0.0;
         vec2 h = iD.xy + grow;
         vec3 wp = vec3(iA.x + position.x * 2.0 * h.x, iA.y, iA.z + position.z * 2.0 * h.y);
-        vUv = position.xz * 2.0 * h; vW = wp.xz; vE = iB; vC = iC; vK = iA.w; vD = iD; vCol = iA.w > 13.5 ? uCol[int(iD.w + 0.5)] : mix(uCol[int(iA.w + 0.5)], uCol[3], max(iD.w, 0.0));
+        vUv = position.xz * 2.0 * h; vW = wp.xz; vE = iB; vC = iC; vK = iA.w; vD = iD; vCol = iA.w > 12.5 ? uCol[int(iD.w + 0.5)] : mix(uCol[int(iA.w + 0.5)], uCol[2], max(iD.w, 0.0));
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -72,14 +72,14 @@ function cellMaterial(): THREE.ShaderMaterial {
       varying vec2 vUv; varying vec2 vW; varying vec4 vE; varying vec4 vC; varying float vK; varying vec4 vD; varying vec3 vCol;
       void main() {
         vec3 col;
-        if (vK > 13.5) {
+        if (vK > 12.5) {
           // here an otter stands to use a thing: a dashed square and two feet in it, unless somebody is on it
           vec2 q = abs(vUv) - vD.xy + 0.06;
           float r = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.06;
           float dash = smoothstep(0.3, 0.45, abs(fract((vUv.x + vUv.y) * 3.0) - 0.5) * 2.0);
           float feet = 1.0 - smoothstep(0.85, 1.15, length(vec2(abs(vUv.x) - 0.12, vUv.y) / vec2(0.075, 0.13)));
           col = vCol * ((1.0 - smoothstep(0.012, 0.045, abs(r + 0.03))) * dash + feet * (1.0 - vE.x)) * vD.z;
-        } else if (vK < 0.5 || (vK > 7.5 && vK < 11.5)) {
+        } else if (vK < 0.5 || (vK > 6.5 && vK < 10.5)) {
           // what can be shot at: a white edge along the outline, fading to nothing inward; a room the same with a tint,
           // things that are open as one only the edge
           float d = 9.0;
@@ -93,26 +93,22 @@ function cellMaterial(): THREE.ShaderMaterial {
           if (vC.w > 0.5) d = min(d, length(vUv - vec2(-0.5, -0.5)));
           float line = 1.0 - smoothstep(0.04, 0.09, d);
           if (vK < 0.5) col = vCol * (0.035 + line + 0.32 * exp(-d * 2.6));
-          else if (vK < 8.5) col = vCol * (0.16 + 0.7 * line);
-          else col = vCol * line * (vK > 9.5 ? 1.0 : 0.8 + 0.2 * sin(uTime * 4.0));
-        } else if (vK < 1.5) {
-          // in range but out of sight: thin hatching
-          float h = abs(fract((vW.x + vW.y) * 2.5) - 0.5) * 2.0;
-          col = vCol * (1.0 - smoothstep(0.16, 0.3, h));
+          else if (vK < 7.5) col = vCol * (0.16 + 0.7 * line);
+          else col = vCol * line * (vK > 8.5 ? 1.0 : 0.8 + 0.2 * sin(uTime * 4.0));
         } else {
           // distance to the edge of the rounded rectangle, inside below 0
           vec2 q = abs(vUv) - vD.xy + 0.08;
           float r = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.08;
           float rim = 1.0 - smoothstep(0.02, 0.06, abs(r + 0.05));
-          if (vK < 3.5) {
-            float cross = vK > 2.5 ? 1.0 - smoothstep(0.03, 0.08, min(abs(vUv.x - vUv.y), abs(vUv.x + vUv.y)) * 0.707) : 0.0;
+          if (vK < 2.5) {
+            float cross = vK > 1.5 ? 1.0 - smoothstep(0.03, 0.08, min(abs(vUv.x - vUv.y), abs(vUv.x + vUv.y)) * 0.707) : 0.0;
             col = vCol * (0.13 * step(r, 0.0) + rim + cross * step(r, -0.1) * 0.8);
-          } else if (vK < 4.5) {
+          } else if (vK < 3.5) {
             col = vCol * ((1.0 - smoothstep(0.0, 0.035, abs(r))) + 0.3 * exp(-abs(r) * 14.0)) * (0.8 + 0.2 * sin(uTime * 4.0));
-          } else if (vK > 11.5) {
+          } else if (vK > 10.5) {
             // the tile a rig pumps from: filled where shale lies, only a frame on bare ground
-            col = vCol * ((vK < 12.5 ? 0.42 * step(r, 0.0) : 0.0) + rim);
-          } else if (vK < 6.5) {
+            col = vCol * ((vK < 11.5 ? 0.42 * step(r, 0.0) : 0.0) + rim);
+          } else if (vK < 5.5) {
             // a plan: a dashed outline and a faint fill
             float dash = smoothstep(0.35, 0.5, abs(fract((vW.x + vW.y) * 2.0) - 0.5) * 2.0);
             col = vCol * (0.13 * step(r, 0.0) * step(-0.5, vD.w) + rim * dash);
@@ -209,8 +205,7 @@ function ghostMaterial(rig?: RigUniforms): THREE.ShaderMaterial {
 interface Field {
   key: string;
   at: number;
-  seen: Set<number>;
-  hidden: number[];
+  tiles: ReadonlySet<number>;
 }
 
 /** How much of the red a plan takes on that is about to be wiped away. */
@@ -442,13 +437,9 @@ export class GroundSigns {
     const key = `${def} ${guns.join()} ${d.mapRev} ${d.objectsRev}`;
     let f = this.field;
     if (!f || f.key !== key || Math.abs(now - f.at) > FIELD_AGE) {
-      const all = guns.flatMap((tile) => coverage(board, def, tile));
-      const seen = new Set(all.filter((c) => c.visible).map((c) => c.tile));
-      f = this.field = { key, at: now, seen, hidden: [...new Set(all.map((c) => c.tile))].filter((t) => !seen.has(t)) };
+      f = this.field = { key, at: now, tiles: fieldTiles(board, def, guns) };
     }
-    const { width } = d;
-    this.area(K.range, f.seen, width, GROUND_Y);
-    for (const t of f.hidden) this.cell(K.hidden, (t % width) + 0.5, GROUND_Y, Math.floor(t / width) + 0.5, 0.5, 0.5);
+    this.area(K.range, f.tiles, d.width, GROUND_Y);
   }
 
   /** Where the fields of shale end. */

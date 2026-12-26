@@ -1,14 +1,15 @@
 /** Turrets aimed by hand, as the mouse does it [director 2026-12-25]: whom a click picks, whom it orders, and who else could be meant. */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sameKind } from '../sim/battle/byHand';
-import { otterFloor } from '../sim/battle/placement';
+import { objectDef } from '../sim/battle/derive';
+import { coverage, otterFloor } from '../sim/battle/placement';
 import { removeBuilding } from '../sim/map/edit';
 import type { Monster } from '../sim/battle/types';
 import { monsterAt } from './aim';
 import { Controls } from './controls';
 import { setLang, t } from './i18n';
 import { Session } from './session';
-import { signsOf } from './signs';
+import { fieldTiles, signsOf } from './signs';
 import { thingCard } from './thingCard';
 import { tileHtml } from './tileNote';
 import './testHouse';
@@ -202,6 +203,29 @@ describe('an armed otter beside the turret', () => {
 });
 
 describe('what is drawn and said', () => {
+  it('the field is only what can be fired at, without lone tiles, however inner walls cut it up', () => {
+    const { session } = setup();
+    const { map, d, b } = session.board();
+    const wall = map.base[Object.keys(map.base).find((key) => !map.base[key]!.door && !map.base[key]!.wrecked)!]!;
+    for (const [tile, on] of d.deck.entries()) {
+      const [x, y] = [(tile % d.width) - b.deck.x, Math.floor(tile / d.width) - b.deck.y];
+      if (on === 1 && !map.base[String(tile)] && d.objectOn[tile] === -1 && (x % 3 === 2 || y % 4 === 3) && (x + y) % 5 !== 0) map.base[String(tile)] = structuredClone(wall);
+    }
+    map.rev++;
+    const board = session.board();
+    const beside = (tile: number): number[] => [1, -1, d.width, -d.width].map((by) => tile + by);
+    let lone = 0;
+    const guns = [...Object.entries(map.mount).map(([key, m]): [string, number] => [m.def, Number(key)]), ...b.objects.filter((o) => objectDef(board.cfg, o).firingStep).map((o): [string, number] => [o.def, o.tile])];
+    for (const [def, gun] of guns) {
+      const own = new Set(coverage(board, def, gun));
+      const field = fieldTiles(board, def, [gun]);
+      for (const tile of field) expect(own.has(tile)).toBe(true);
+      for (const tile of own) expect(field.has(tile), `${def} ${tile}`).toBe(beside(tile).some((x) => own.has(x)));
+      lone += own.size - field.size;
+    }
+    expect(lone).toBeGreaterThan(0);
+  });
+
   it('the cone lies toward the monster under the mouse, else toward the one it is sent to, and nowhere without either', () => {
     const { controls, board, left, right, over, flame, near, far, at } = setup();
     left(flame);

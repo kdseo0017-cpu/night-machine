@@ -6,7 +6,7 @@ import { footprint, objectDef, roomAt, type Box } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { rackAt, rackGroup } from '../sim/battle/goods';
 import { patchOf } from '../sim/battle/outside';
-import { buildProblem, fronts, jobTiles, otterFloor, servedFrom } from '../sim/battle/placement';
+import { buildProblem, coverage, fronts, jobTiles, otterFloor, servedFrom } from '../sim/battle/placement';
 import { hangsAt, hungBefore, outward, overField } from '../sim/battle/rig';
 import type { Job } from '../sim/battle/types';
 import type { Aim } from './aim';
@@ -39,7 +39,7 @@ export interface Stand {
 
 export interface Signs {
   preview: Preview | null;
-  /** The field of fire of this weapon or step, as if it stood on `tile`. */
+  /** The field of fire of this weapon, or of an otter on this step, as if it stood on `tile`. */
   fire: { def: string; tile: number; /** Others of its kind that are picked with it: their fields are one. */ more?: readonly number[] } | null;
   /** Who would fire, and who would lack the power, with the turret in hand where it is held (`Controls.gauge`). */
   power?: Outlook | null;
@@ -76,6 +76,17 @@ export interface Signs {
 export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === 'mount' && (j.got[j.def] ?? 0) > 0;
 
 export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], uses: [], well: null, fields: false, call: null, plans: [], going: [], leaving: [], stands: [] };
+
+/**
+ * The ground that these guns can fire at from where they stand: only what is really in reach and in sight. A lone tile that
+ * is seen through some gap and touches no other of the field with a side is left out: it would only be a speck that comes
+ * and goes.
+ */
+export function fieldTiles(board: Board, def: string, guns: readonly number[]): ReadonlySet<number> {
+  const { width } = board.d;
+  const all = new Set(guns.flatMap((tile) => coverage(board, def, tile)));
+  return new Set([...all].filter((t) => all.has(t - width) || all.has(t + width) || all.has(t - 1) || all.has(t + 1)));
+}
 
 /** `watching` = a record is played: nothing can be ordered. */
 export function signsOf(board: Board, controls: Controls, watching = false): Signs {
