@@ -372,6 +372,27 @@ describe('fuel that runs out in a raid on the road', () => {
     }
   });
 
+  it('goes on by itself once the dark has begun, for that ends the raid', () => {
+    const t = bench(1, { ...BARE, start: { ...CORNERS, fuel: 100 } });
+    stageRaid(t, [[4, 40]], 1e6)[0]!.wake = FAR_OFF;
+    setHour(t, DARK - 1);
+    t.step({ type: 'travel.go', x: 30, y: 12 });
+    t.until(() => t.b.travel.x > 0, t.seconds(20));
+    const heart = objectOf(t, 'heart');
+    const { holds } = heart;
+    for (const [item, n] of Object.entries(holds)) t.b.used[item] = (t.b.used[item] ?? 0) + n!;
+    heart.holds = {};
+    t.b.fuel.fire = 1;
+    t.until(() => t.b.travel.phase === 'anchored', t.seconds(lowerSeconds + 2));
+    heart.holds = { shale: 40 };
+    t.b.made.shale = (t.b.made.shale ?? 0) + 40;
+    t.step();
+    expect([t.b.raid !== null, t.b.era.dark, t.b.travel.fueled]).toEqual([true, false, true]);
+    t.until(() => t.b.era.dark, 2 * hourTicks(battleConfig));
+    t.run(2);
+    expect([t.b.raid, t.b.travel.phase]).toEqual([null, 'folding']);
+  });
+
   it('can be told to stay', () => {
     const { t } = refuelled();
     t.step({ type: 'travel.set', moving: false });

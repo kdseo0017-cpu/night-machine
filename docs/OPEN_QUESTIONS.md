@@ -1234,7 +1234,7 @@ Decided in `docs/DECISIONS.md`, addenda 46 and 47; the rules as they are built s
 ### Claude's choices (built this way, not approved yet)
 
 - **RD-R1 Depart and the lever.** During a raid departing leaves the lever where it is. When the raid is over and the lever is still down, departing raises it as before (1.5.4 there).
-- **RD-R2 A machine that ran dry in a raid** keeps its goal and says once that there is fuel again. It goes on at the player's order (the button to depart, or the same place again), or by itself once the raid is over; the 5 silent seconds are the player's to choose *[ops, for testing]*. This holds in the dark that comes in the raid as well *(Claude)*. Anchor calls the way off; the lever no longer does.
+- **RD-R2 A machine that ran dry in a raid** keeps its goal and says once that there is fuel again. It goes on at the player's order (the button to depart, or the same place again), or by itself once the raid is over; the 5 silent seconds are the player's to choose *[ops, for testing]*. Once the dark has begun it goes on by itself with the first piece, for the dark ends the raid. Anchor calls the way off; the lever no longer does.
 - **RD-R3 The generator and the engine** are two things. After running dry the machine can drive on as soon as fuel is in the store, while the generator, and with it every turret, waits for the player.
 - **RD-R4 Orders by hand** at monsters and directions of flame turrets hold through folding, the road and lowering, and can be given in all of them. Before, leaving the anchor wiped them. A direction goes with the hull.
 - **RD-R5 Most of the monsters in a blast** means more than half of all that are there, seen or not. Half and half: the shell belongs to the hull.
