@@ -2334,11 +2334,11 @@ The director worked out this baseline with an outside assistant and passed it on
   - *Ops' count, a late shell of 180, damage that passes cold / softened by 75%:* basic turret 10 / 23%, 30 mm 12 / 62%, railgun 31 / 95%.
 
 ### Rocket launcher
-- **Decided — look and staging (director's order, checked by ops):** an open bundle of twelve long tubes, 3 rows of 4, with thick collars, raised 35 to 45 degrees; not a box. Zigzag order; backblast, flight and twelve impacts overlap; one amber glow for the field; at the end the base's own searchlights come back. *Ops' changes:* the shield turns fire and smoke sideways along the wall, because the rear points at the rooms; the backblast is one continuous glow with no flash for each rocket; the last three rockets land almost together; craters are black, not glowing, since glow means "hot and soft" in this game. *(Changed 2026-12-26: the launcher grows to 2 by 3; the tubes stay to be seen, held in an armoured frame. See addendum 53.)*
+- **Decided — look and staging (director's order, checked by ops):** an open bundle of twelve long tubes, 3 rows of 4, with thick collars, raised 35 to 45 degrees; not a box. Zigzag order; backblast, flight and twelve impacts overlap; one amber glow for the field; at the end the base's own searchlights come back. *Ops' changes:* the shield turns fire and smoke sideways along the wall, because the rear points at the rooms; the backblast is one continuous glow with no flash for each rocket; the last three rockets land almost together; craters are black, not glowing, since glow means "hot and soft" in this game. *(Changed 2026-12-26: the launcher grows to 2 by 3; the tubes stay to be seen, held in an armoured frame. See addendum 53.)* *(Changed 2026-12-26: the twelve tubes now lie inside an armoured pod. See addendum 54.)*
 - *Made in the night, not in the game (`claude/weapons-fire`, clip on `claude/weapons-fire-files`):* 74.8 MB in high and 21.4 MB in light, at most one large flash a second also with four launchers. No speed is known on a real graphics card.
 
 ### Thermite gun
-- **Decided — the thermite gun, 테르밋포 (director).** A canister bursts in the air; burning lumps rain down, cling to shells and burn on, others lie as molten iron; no blast, no pressure, no shake. A short, very thick barrel on an armoured turntable, an open rack of three canisters, cooling ribs, two recoil cylinders. The director had the order strengthened: sputtering out of step, colours of cooling iron, smoke lit from below. *(Changed 2026-12-26: the thermite gun has an open inclined rail instead of a barrel, a rack of three and recoil cylinders. See addendum 53.)*
+- **Decided — the thermite gun, 테르밋포 (director).** A canister bursts in the air; burning lumps rain down, cling to shells and burn on, others lie as molten iron; no blast, no pressure, no shake. A short, very thick barrel on an armoured turntable, an open rack of three canisters, cooling ribs, two recoil cylinders. The director had the order strengthened: sputtering out of step, colours of cooling iron, smoke lit from below. *(Changed 2026-12-26: the thermite gun has an open inclined rail instead of a barrel, a rack of three and recoil cylinders. See addendum 53.)* *(Changed 2026-12-26: there is no canister any more; the gun throws one lump of liquid iron. See addendum 54.)*
   - *Ops' changes:* pools burn 4 to 6 s; shells glow orange to yellow and not red, since red belongs to the eyes; one light field instead of many lights; the canisters are a picture of the reload, because turrets have no ammunition. Metal powder and refined fuel are read as its building price *(Claude's reading)*.
   - *Open:* whether pools heat those who walk through them (ops recommends yes); what the gun costs. *(Changed 2026-12-26: pools of molten iron heat the monsters that walk through them; how much is open. See "2026-12-26 (addendum 42) — how hard the game is, and five answers".)*
 - *Made in the night, not in the game (`claude/weapons-thermite` c3a54b4, clips on `claude/weapons-thermite-files`):* the iron is computed as a liquid that runs over the relief and sets as a crust. Left out so far: shimmer over the pools, sparks that split. Weak: by day the smoke hides much of the iron. Four at once must be tried on a real graphics card.
@@ -2670,7 +2670,7 @@ From three long exchanges with the director on fuel, power and logistics, with a
 - A call for help ends 6 hours before the dark era.
 
 ### Looks
-- **Decided — the pulse emitter is less of a fantasy (director):** built on what a strong pulse that slows and confuses would really do, chiefly a strong shimmer of the air that lasts, with a little of a spell in it. The violet stays: it is no other weapon's colour.
+- **Decided — the pulse emitter is less of a fantasy (director):** built on what a strong pulse that slows and confuses would really do, chiefly a strong shimmer of the air that lasts, with a little of a spell in it. The violet stays: it is no other weapon's colour. *(Changed 2026-12-26: the pulse is to look more destructive, like a supernatural power; the violet stays. See addendum 54.)*
   - *Ops, for testing:* sand in the radius stands up in needles like iron filings, trembles, and falls when the stun ends; by night the red eyes in the radius go out together and come back one by one; pale thin discharges; air drawn in for 0.1 s before it bursts. "Confusion" is looks only, no rule. The mesh is dark bare steel at rest. *(Changed 2026-12-26: sand hangs knee-high in the air with ripples in it, red eyes go almost out, and the sand drops at the end. See addendum 51.)*
 - **Decided — the thermite gun's staging is good (director),** except for the cold ground by night, which looked like burnt bread. *Mended in round 9:* the cold iron and slag shone by themselves.
 
@@ -2692,7 +2692,7 @@ From three long exchanges with the director on fuel, power and logistics, with a
 ### The pulse emitter stops things
 - **Decided — the pulse emitter's skill becomes a field that stops everything in it (director):** the air shimmers while a huge pulse is poured over the place, and monsters stand still. No shaking on the spot: that looks cheap. It is made for combinations: pulse, then the beam or massed fire. This changes the single burst of addendum 49.
   - **Approved, for testing:** one skill without modes; 3 seconds and 3 tiles of radius, after its upgrade 5 seconds and 4.5 tiles; a big body wakes sooner, but what it was concentrating on breaks at once; one discharge chip, whether the upgrade takes 1 or 2 is measured. Its rules are built after the 14th file.
-  - **Approved, look:** sand hangs knee-high in the air; ripples in the sand, no rings of light; bodies slow within 0.2 s and stand pressed down; red eyes go almost out; the sand drops at the end.
+  - **Approved, look:** sand hangs knee-high in the air; ripples in the sand, no rings of light; bodies slow within 0.2 s and stand pressed down; red eyes go almost out; the sand drops at the end. *(Changed 2026-12-26: stones and small bodies hang in the air; the combed sand is removed. See addendum 54.)*
 - **Decided — a second electromagnetic weapon waits until there is a really good idea (director).**
 
 ### Looks
@@ -2727,11 +2727,46 @@ From three long exchanges with the director on fuel, power and logistics, with a
 
 ## 2026-12-26 (addendum 53) — new bodies for the rocket launcher and the thermite gun
 
-- **Decided — the order of rank that the bodies must show at a glance (director):** basic turret < mortar and flame turret < autocannon < thermite gun < rocket launcher and railgun. *Claude's reading:* the beam gun, 3 by 3, stays above them.
+- **Decided — the order of rank that the bodies must show at a glance (director):** basic turret < mortar and flame turret < autocannon < thermite gun < rocket launcher and railgun. *Claude's reading:* the beam gun, 3 by 3, stays above them. *(Changed 2026-12-26: the railgun ranks above the rocket launcher. See addendum 54.)*
 - **Decided — the rocket launcher grows to 2 by 3 tiles, as the railgun (director).** This replaces its 2 by 2 of addendum 49. *Claude's reading:* it stands on a wall block of 2 by 3; the bundle turns on the front 2 by 2, and a low fixed deck of 2 by 1 with spare rockets lies behind it.
-  - *Ops, for testing:* twelve tubes stay to be seen as tubes, held by an armoured frame, so that "an open bundle, not a box" still holds; tips of rockets show in the mouths, in ochre and not in red, since red belongs to the eyes; the blast plate turns with the bundle and is not fixed on the deck, since the launcher turns through the full circle.
+  - *Ops, for testing:* twelve tubes stay to be seen as tubes, held by an armoured frame, so that "an open bundle, not a box" still holds; tips of rockets show in the mouths, in ochre and not in red, since red belongs to the eyes; the blast plate turns with the bundle and is not fixed on the deck, since the launcher turns through the full circle. *(Changed 2026-12-26: the tubes lie inside an armoured pod. See addendum 54.)*
 - **Decided — the thermite gun must stop looking like a large mortar; its form follows how such a thing would really work (director).** It stays 2 by 2 and is the great relative of the flame turret.
-  - *From an outside draft sent on by the director, checked by ops, for testing:* no barrel; an open inclined rail with one canister in plain sight, pushed off by a ram, then the next one comes up. This replaces the short thick barrel, the rack of three and the recoil cylinders of 2026-12-26.
-  - *Ops' change:* the two vessels beside the rail hold pressed gas that drives the ram, not oxidiser and fuel: thermite carries its own oxygen. A clamp heats the canister before it goes, since thermite is hard to light.
+  - *From an outside draft sent on by the director, checked by ops, for testing:* no barrel; an open inclined rail with one canister in plain sight, pushed off by a ram, then the next one comes up. This replaces the short thick barrel, the rack of three and the recoil cylinders of 2026-12-26. *(Changed 2026-12-26: replaced by two side tanks, a crucible and a throat. See addendum 54.)*
+  - *Ops' change:* the two vessels beside the rail hold pressed gas that drives the ram, not oxidiser and fuel: thermite carries its own oxygen. A clamp heats the canister before it goes, since thermite is hard to light. *(Changed 2026-12-26: replaced by two side tanks, a crucible and a throat. See addendum 54.)*
 - The staging of both stays as approved, but for the flash and the gas at the barrel's mouth of the thermite gun, which has no mouth any more.
 - **Leaning — the railgun may be matched to them (director):** looked at again when both new bodies are there.
+
+## 2026-12-26 (addendum 54) — weapons that shoot the material itself, a beam that bears down, a stronger pulse
+
+### Thermite gun and flame turret
+- **Decided — both shoot the material they are loaded with, not a warhead (director):** nothing on the thermite gun may look packed.
+  - *From an outside draft sent on by the director, checked by ops, for testing:* two side tanks of high-grade fuel, a ceramic crucible in the middle where the charge is lit and boils, as in thermite welding, and a rectangular throat that throws one lump of liquid iron. The lump tears itself apart in the air; the approved rain of iron after that stays. This replaces the open rail, the ram and the canister of addendum 53.
+  - *Ops' change:* the throat leans about 35 degrees upward, so that the player, who looks from above, sees the white iron when it opens.
+- **Trial (director agrees) — from a turret's body one sees what it eats and about how much is left.** The director's condition: it must not make a design odd. *Ops:* only through parts the machine needs anyway, no gauges or numbers; each weapon is shown with and without it and the director picks one by one.
+
+### Beam
+- **Decided — the direction of beam 5 is approved with great praise, and the white core stays 5 tiles wide, the same as the place it hurts (director).**
+- **Decided — the beam bears down two or three times during its five seconds, each time with a shock wave; its damage stays even (director).**
+  - *Ops, for testing:* at 0, 1.6 and 3.22 seconds; calmer between them; the beam tightens for 0.15 s before each; the third does not ease off and ends when the light snaps off; the core grows from about 4 tiles to 4.5 and 5.
+
+### Pulse emitter
+- **Decided — the pulse is to look more destructive, like a supernatural power (director).** This is newer than "less of a fantasy" of addendum 50 and wins where they clash. The violet stays. It still does no damage *(Claude's reading: the director spoke of looks only)*.
+  - *From an outside draft, checked by ops, for testing:* everything is drawn in, then the ground is slammed down as by a fist; space bends in the field; stones and small bodies are lifted and hang still, big bodies are pressed flat; at the end all of it drops at once. The combed sand is removed. Left out by ops: stones that circle, concentric circles, a blue-white rim, splinters of glass.
+
+### Rocket launcher
+- **Decided — the staging is practically passed (director).** *Ops:* only the smoke of the last seconds is thinned so that monsters are seen.
+- **Decided — the railgun ranks above the rocket launcher (director):** it uses special rounds and discharge chips, the launcher only the mortar's shells. This settles the order of addendum 53, where both stood on one step.
+- **Decided — the direction of the new body is right, but it looks flat and awkward beside the railgun and is made again (director).**
+  - *From an outside draft, checked by ops, for testing:* the twelve tubes lie inside an armoured pod with sunk mouths; spare rockets under a half-closed hatch; dark steel and olive. This replaces "an open bundle, not a box" of addendum 41. *Ops' change:* deep slots in the roof, since a plain roof looks flat from above.
+
+### Autocannon
+- **Decided — rounds that end in the body are right, but the staging is still at the level of an ordinary turret (director).**
+  - *From an outside draft, checked by ops, for testing:* a dense spread curtain of fire, a much larger torn muzzle flame, ground ploughed up where it lands, barrels that glow after about 3 seconds. Rate and damage do not change. *Ops' changes:* no star or cross, a steady light instead of one that beats, no sparks behind the body.
+
+### File 14, numbers set by ops for testing
+- The second tier of the generator takes refined fuel first; a refinery keeps 20 refined fuel in store unless told otherwise.
+- The amount a base without fuel is told it needs to leave is the way to the field plus 5 hours of standing. *Measurement:* 5 of 8 dry bases reached a new field with 20 pieces, 8 of 8 with 30.
+- During a raid the button that starts an empty base's generator is red.
+
+### Faults, for the file after the 14th (ops)
+- Monsters shall attack an otter who is walled in without a free tile beside it by breaking what surrounds it; today they stop and the raid ends for nothing.
