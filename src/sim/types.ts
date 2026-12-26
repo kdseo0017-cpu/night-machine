@@ -101,7 +101,7 @@ export type GameCommand =
   | { type: 'crew.stance'; stance: 'post' | 'inside' }
   /**
    * Plan a building, a device, a rack or a firing step; otters carry what it costs to the site. Rejects:
-   * unknownDef, notBuildable, needsResearch, notDeck, occupied, noMountBase, baseWrecked, noOuterWall, sealsWay.
+   * unknownDef, notBuildable, needsResearch, notDeck, occupied, noMountBase, noBlock:<w>x<h>, baseWrecked, noOuterWall, sealsWay.
    * A better wall or door over a standing one raises it in place (./battle/raise.ts). Rejects as well: noBetter (it is as good
    * already), wreckFirst (the wreck of a lower step has to be raised or cleared first).
    */

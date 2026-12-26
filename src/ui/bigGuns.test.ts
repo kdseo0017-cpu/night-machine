@@ -5,7 +5,7 @@ import { createGameSim } from '../sim';
 import { configWith, HOUSE } from '../sim/battle/testHelpers';
 import type { GameCommand, GameEvent } from '../sim/types';
 import { Controls, toolFor } from './controls';
-import { setLang, t, TEXTS } from './i18n';
+import { setLang, t, TEXTS, why } from './i18n';
 import { lockText, researchHtml } from './research';
 import { boxesOn } from './look/pick';
 import { Notes } from './notes';
@@ -79,6 +79,37 @@ describe('a gun that takes several tiles', () => {
     for (const lang of ['en', 'ko'] as const) for (const key of [`item.${GUN}`, `project.${needs}`, `item.${GUN}.about`]) expect([lang, key, key in TEXTS[lang]]).toEqual([lang, key, true]);
   });
 
+  it('is told on the card of the workbench: so much steel of what it takes, and never more than there is room for', () => {
+    const s = setup();
+    const { device } = battleConfig.battle.objects.workbench!;
+    const takes = device!.recipes![GUN]!.takes.steel!;
+    const { b, d } = s.board();
+    const holds: Record<string, number> = { steel: 90 };
+    const shop = { ...b.objects[0]!, id: 90_000, def: 'workbench', tile: s.at(5, 5), turned: false, flipped: false, accepts: [], makes: 'component', progress: 0, holds, fresh: {}, on: true };
+    b.stock = {};
+    b.objects.push(shop);
+    d.objectsRev++;
+    s.map.rev++;
+    s.session.paused = false;
+    s.send({ type: 'target.set', item: 'component', way: 'count', amount: 0 }); // nobody has ordered any, as in a new game
+    s.send({ type: 'target.set', item: GUN, way: 'count', amount: 1 });
+    s.click(s.at(5, 5));
+    expect(s.card()).toContain(`90/${takes}<`);
+    // It names all that it lacks and how much is there, not only the first of it.
+    const parts = battleConfig.battle.objects.workbench!.device!.recipes![GUN]!.takes.component!;
+    const steel = `${t('item.steel')} 90/${takes}`;
+    expect(s.card()).toContain(t('device.fewInput', { list: `${steel}, ${t('item.component')} 0/${parts}` }));
+    shop.holds = { steel: 90, component: parts };
+    s.send();
+    expect(s.card()).toContain(t('device.fewInput', { list: steel }));
+    shop.holds = { steel: 90 };
+    s.send({ type: 'target.set', item: GUN, way: 'count', amount: 0 });
+    expect(s.card()).toContain('90/90<');
+    shop.holds = { steel: 10 };
+    s.send();
+    expect(s.card()).toContain(`10/${device!.takes!.room}<`);
+  });
+
   it('is chosen on any of its tiles, then the wall below that very tile, then the gun again', () => {
     for (const wrecked of [false, true]) {
       const s = setup();
@@ -129,7 +160,7 @@ describe('a gun that takes several tiles', () => {
       expect(s.controls.preview(s.board())).toMatchObject({ tile: s.at(1, 1), tiles: s.all(1, 1), problem: null, same: false });
     }
     s.controls.hover = s.at(5, 5);
-    expect(s.controls.preview(s.board())!.problem).toBe('noMountBase');
+    expect(s.controls.preview(s.board())!.problem).toBe(`noBlock:${WIDE}x${HIGH}`);
     s.click(s.all(1, 1).at(-1)!);
     expect([s.refused, s.board().b.jobs.map((j) => [j.def, j.tile])]).toEqual([[], [[GUN, s.at(1, 1)]]]);
     // The plan is chosen like the gun, and its frame is as large.
@@ -139,6 +170,37 @@ describe('a gun that takes several tiles', () => {
     s.click(tile, 10_000);
     expect([s.controls.inspected, [...signsOf(s.board(), s.controls).frame]]).toEqual([s.at(1, 1), s.all(1, 1)]);
     expect(s.buttons()).toContain(t('cancel.build'));
+  });
+
+  it('turns inward on every side and corner of the hull, and says how large a block of walls it needs', () => {
+    const s = setup([]);
+    const { size } = s.board().b.deck;
+    s.map.mount = {};
+    s.controls.take({ kind: 'build', def: GUN, turned: false });
+    const far = size - 1;
+    const middle = 2;
+    for (const [x, y] of [[0, 0], [middle, 0], [far, 0], [far, middle], [far, far], [middle, far], [0, far], [0, middle]] as const) {
+      s.controls.hover = s.at(x, y);
+      const { tile, tiles, problem } = s.controls.preview(s.board())!;
+      expect([x, y, problem, tiles.includes(s.at(x, y))]).toEqual([x, y, `noBlock:${WIDE}x${HIGH}`, true]);
+      expect([x, y, tiles.every((t) => s.board().d.deck[t] === 1)]).toEqual([x, y, true]);
+      // With the walls that it lacks planned it may go there, with the mouse where it was.
+      for (const t of tiles) if (!s.map.base[String(t)]) s.map.base[String(t)] = { def: 'wall', wrecked: false, door: null };
+      s.map.rev++;
+      expect([x, y, s.controls.preview(s.board())]).toEqual([x, y, expect.objectContaining({ tile, problem: null })]);
+    }
+    expect(why(`noBlock:${WIDE}x${HIGH}`)).toBe(t('reason.noBlock', { w: WIDE, h: HIGH }));
+  });
+
+  it('shows the place that has the most walls of its block', () => {
+    const s = setup([]);
+    for (const [x, y] of [[4, 4], [4, 5], [5, 5]] as const) s.map.base[String(s.at(x, y))] = { def: 'wall', wrecked: false, door: null };
+    s.map.rev++;
+    s.controls.take({ kind: 'build', def: GUN, turned: false });
+    for (const [x, y] of [[4, 4], [5, 5], [4, 5]] as const) {
+      s.controls.hover = s.at(x, y);
+      expect(s.controls.preview(s.board())!.tile).toBe(s.at(4, 4));
+    }
   });
 
   it('is carried by any tile to another block, or puts itself back', () => {

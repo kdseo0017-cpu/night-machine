@@ -455,7 +455,12 @@ export function behindHoles(g: Board): Set<TileIndex> {
 /** Why a turret of this kind cannot stand here, or null: every tile that it takes needs its wall. `from` = where the one stands that is brought here, else -1. */
 function mountProblem(g: Board, def: string, tile: TileIndex, from = -1): string | null {
   const tiles = inBounds(g.map, tile) ? mountTiles(g, def, tile) : [];
-  return tiles.length === 0 ? 'notDeck' : (tiles.map((t) => bearsProblem(g, t, from)).find((p) => p !== null) ?? null);
+  if (tiles.length === 0) return 'notDeck';
+  const problems = tiles.map((t) => bearsProblem(g, t, from));
+  const { w = 1, h = 1 } = g.config.buildings[def] ?? {};
+  // A large one stands on a block: that it needs a wall would be the wrong reason over a wall.
+  if (tiles.length > 1 && !problems.includes('notDeck') && problems.includes('noMountBase')) return `noBlock:${w}x${h}`;
+  return problems.find((p) => p !== null) ?? null;
 }
 
 /** Why a turret cannot stand on this tile's wall, on the one that is to come, or once the one there has left. */

@@ -33,6 +33,13 @@ export function turretSpot(board: Board, tile: number, def = board.map.mount[Str
 /** All tiles of the turret that a tile stands for; of a bare tile itself. */
 export const turretTiles = (board: Board, tile: number): number[] => mountTiles(board, board.map.mount[String(tile)]?.def ?? '', tile);
 
+/** Does a wall that carries turrets stand on this tile, or is one planned? */
+export function carriesTurret({ config, map, b }: Board, tile: number): boolean {
+  const carries = (def = ''): boolean => config.buildings[def]?.mountable === true;
+  const base = map.base[String(tile)];
+  return (carries(base?.def) && base?.wrecked === false) || b.jobs.some((j) => j.layer === 'base' && j.kind !== 'demolish' && j.tile === tile && carries(j.def));
+}
+
 /** Is there a wall or door under that turret, or one planned? */
 export const hasWallUnder = (board: Board, tile: number): boolean => hasTurret(board, tile) && (board.map.base[String(tile)] !== undefined || plansOf(board, tile, true).length > 0);
 

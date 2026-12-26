@@ -252,6 +252,11 @@ function asksFor({ b }: Board, product: string): boolean {
   return b.jobs.some((j) => missing(j, product) > 0) || (target !== undefined && (target.way === 'endless' || target.amount > 0 || target.count > 0));
 }
 
+/** How many pieces of an item a device holds to make something of them, as things stand: more while a piece that takes more is made, planned or ordered. */
+export function trayNow(g: Board, o: DeckObject, item: string): number {
+  return trayRoom(objectDef(g.cfg, o).device, item, (x) => x === o.makes || asksFor(g, x));
+}
+
 /** Pieces of an item that can still be promised to a place. */
 export function room(g: Board, place: Place, item: string, except?: Haul): number {
   const volume = g.cfg.items[item]?.volume;
@@ -280,7 +285,7 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     const onTheWay = hauls(g).reduce((sum, h) => sum + (h !== except && samePlace(h.to, place) ? h.amount * (g.cfg.items[h.item]?.fuel ?? 0) : 0), 0);
     return worth > 0 ? Math.max(0, Math.floor((g.cfg.fuel.capacity - fuelWorth(g.cfg, o.holds) - onTheWay) / worth)) : 0;
   }
-  const most = objectBusy(g, o) ? 0 : trayRoom(def.device, item, (x) => x === o.makes || asksFor(g, x));
+  const most = objectBusy(g, o) ? 0 : trayNow(g, o, item);
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 

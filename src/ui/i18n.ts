@@ -273,6 +273,7 @@ const EN = {
   'device.notAnchored': 'Stopped: works only while anchored',
   'device.beingMoved': 'Stopped: to be moved or taken down',
   'device.noInput': 'Stopped: no {item}',
+  'device.fewInput': 'Stopped: too little {list}',
   'device.busy': 'Stopped: all who may do this are at other work',
   'device.nobody': 'Stopped: nobody may do this work',
   'device.noWay': 'Stopped: no way to get there',
@@ -853,6 +854,7 @@ const EN = {
   'reason.jobHere': 'Something is already planned here',
   'reason.demolishOrdered': 'Already to be taken down',
   'reason.noMountBase': 'Turrets go on walls only',
+  'reason.noBlock': 'Needs a block of {w} by {h} walls',
   'reason.baseWrecked': 'The wall has to stand first',
   'reason.place': 'Its place is not free yet',
   'reason.noOuterWall': 'Only just inside an outer wall',
@@ -1268,6 +1270,7 @@ const KO: Record<TextKey, string> = {
   'device.notAnchored': '멈춤: 정박해야 일합니다',
   'device.beingMoved': '멈춤: 옮기거나 철거할 예정입니다',
   'device.noInput': '멈춤: {item} 없음',
+  'device.fewInput': '멈춤: {list} 부족',
   'device.busy': '멈춤: 이 일을 맡은 수달이 모두 다른 일을 하고 있습니다',
   'device.nobody': '멈춤: 이 일을 맡은 수달이 없습니다',
   'device.noWay': '멈춤: 갈 길이 없습니다',
@@ -1848,6 +1851,7 @@ const KO: Record<TextKey, string> = {
   'reason.jobHere': '여기에는 이미 예정된 일이 있습니다',
   'reason.demolishOrdered': '이미 철거할 예정입니다',
   'reason.noMountBase': '포탑은 벽 위에만 놓습니다',
+  'reason.noBlock': '벽 {w}×{h}칸이 필요합니다',
   'reason.baseWrecked': '벽이 먼저 서야 합니다',
   'reason.place': '아직 자리가 비지 않았습니다',
   'reason.noOuterWall': '바깥벽 바로 안쪽에만 놓습니다',
@@ -2023,5 +2027,9 @@ export function t(key: string, values: Record<string, string | number> = {}): st
 /** Why something is refused. After a colon stands which thing is meant. */
 export function why(reason: string): string {
   const [key = '', def] = reason.split(':');
+  if (key === 'noBlock') {
+    const [w = '', h = ''] = (def ?? '').split('x');
+    return t('reason.noBlock', { w, h });
+  }
   return t(`reason.${key}`, def === undefined ? {} : { name: t(`thing.${def}`) });
 }
