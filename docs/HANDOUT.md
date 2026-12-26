@@ -23,6 +23,7 @@ Compared with the last one, `3306320`. Its saves do not open (save version 43 in
 - **The otters' shockwave launcher is out of the game,** with its charges and its research.
 - **No raid starts in the last 6 hours before the dark.**
 - **The generator's card is new:** first whether it runs, then what the home and the turrets take, what is not used, and how many days and hours the fuel lasts, by what is in it and by all that is aboard. It says so when the turrets are silent because the anchor moves.
+- **A base that ran dry** is told in the generator's card how much raw fuel is aboard and how much the drive to the nearest fuel field takes. The button to start again is quiet until that is enough: started with the first piece, the generator burns what the otters dig.
 - **The window before the dark** says how much fuel there is room for, and how many more tanks are needed. **The refinery** says that a generator of tier 1 does not burn refined fuel.
 - **A stopped generator no longer glows:** its fire, its light on the floor and the current in the lines to the turrets die down in about a second, and come back when it runs.
 - **"Harvest now" goes before other work** of an otter that may grow crops, on trial; before, the order could wait for hours. When there is no room for the harvest, the card of the rack says so.
