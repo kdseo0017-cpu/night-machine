@@ -107,7 +107,9 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
   } else if (at >= 0 && controls.sends(board)) fire = stepOn(at); // a help for the order that sends an otter there
 
   const aim = watching ? null : controls.aimed(board);
-  const hovers = !preview && !(aim && 'otter' in aim.by) && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
+  // A click that is a shot sends nobody to the tile.
+  const shoots = aim !== null && 'guns' in aim.by && (aim.order !== null || aim.why !== null);
+  const hovers = !preview && !shoots && !(aim && 'otter' in aim.by) && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));
   const hover = hovers ? { tile: at, refused: controls.tool.kind === 'demolish' || (controls.sends(board) && controls.sendProblem(board) !== null) } : null;
 
   let frame: readonly number[] = [];

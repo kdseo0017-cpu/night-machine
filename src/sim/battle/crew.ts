@@ -238,6 +238,7 @@ export function newOtter(cfg: BattleConfig, id: number, name: string, { x, y }: 
     charge: '',
     refill: -1,
     fires: -1,
+    sentAt: -1,
     skills,
     misses: 0,
     x,

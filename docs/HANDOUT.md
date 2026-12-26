@@ -10,8 +10,9 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `c69cc1e`. Its saves do not open (save version 31 instead of 30: where each monster means to strike follows a new rule).
+Compared with the last one, `c69cc1e`. Its saves do not open (save version 32 instead of 30: where each monster means to strike follows a new rule, and every otter remembers whom it was told to shoot at).
 
+- **An otter in combat gear can be told whom to shoot at:** choose it, right click on a monster, and it fires at that one from where it stands until it is dead or out of range. The same click again lets it aim by itself. A right click on a place still sends it there; the words at the mouse say which it will be.
 - **A left click on a thing means that thing alone,** also while an armed otter is selected: its window opens and the otter is let go. Bare floor on the deck still changes nothing. The button "do this first" in the window of a thing is gone, since no otter stays selected beside it; the right click on the thing does the same.
 - **The field of fire shows only what can really be hit.** The hatching for what a wall hides is gone. A single lone tile seen through a gap is left out.
 - **Monsters gather, on trial.** On a side longer than one module they no longer strike wherever they come to the wall: most are drawn to the stretch across from the generator, and to gates. In whole games played by bots the 7 tiles there, of 18, get about half of the blows instead of about a quarter; it differs much from raid to raid. A side of a single module is as before. A gate in the outer wall holds 475 instead of 500, and its card says so. In games played by bots about as many are alive after two weeks as without it.
