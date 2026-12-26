@@ -42,7 +42,7 @@ describe('texts', () => {
       for (const found of readFileSync(file, 'utf8').matchAll(/(?:no|reject)\('([a-zA-Z]+)'\)|reason: '([a-zA-Z]+)'/g)) reasons.add((found[1] ?? found[2]) as string);
     }
     for (const found of ['placement', 'errands'].map((x) => readFileSync(`src/sim/battle/${x}.ts`, 'utf8')).join().matchAll(/(?:return|\?|:|[^=]=) '([a-z][a-zA-Z]+)'/g)) {
-      if (!['mount', 'base', 'object', 'crop', 'auto', 'ordered', 'job', 'repair', 'raid', 'build', 'move', 'demolish'].includes(found[1] as string)) reasons.add(found[1] as string);
+      if (!['mount', 'base', 'object', 'crop', 'auto', 'ordered', 'job', 'dig', 'repair', 'raid', 'build', 'move', 'demolish'].includes(found[1] as string)) reasons.add(found[1] as string);
     }
     expect(reasons.size).toBeGreaterThan(20);
     const foundation = ['badSize', 'mountAttached', 'alreadyWrecked', 'notWrecked'];

@@ -296,7 +296,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
     if (o.job >= 0 && o.outfit !== 'work' && !(mends && o.swapping > 0)) out.push(`otter ${o.id} works in combat gear`);
     if (o.errand) {
       const { at, id } = o.errand;
-      if (!(at === 'job' ? b.jobs : b.objects).some((x) => x.id === id)) out.push(`otter ${o.id} is to do ${at} ${id}, which is gone`);
+      if (at === 'dig' ? !b.land.marked[groundKey(b, id, width)] : !(at === 'job' ? b.jobs : b.objects).some((x) => x.id === id)) out.push(`otter ${o.id} is to do ${at} ${id}, which is gone`);
       if (b.otters.some((x) => x !== o && x.errand?.at === at && x.errand.id === id)) out.push(`two otters are to do ${at} ${id}`);
       if (o.down || o.armed || b.leverDown || o.activity === 'cure') out.push(`otter ${o.id} is to do ${at} ${id} and cannot`);
     }
@@ -1262,7 +1262,7 @@ export class IdleWatch {
       const reach = reachOf(g, o);
       return Object.keys(b.land.marked).some((key) => {
         const tile = tileOfGround(b, key, g.d.width, g.d.height);
-        if (b.otters.some((x) => x.dig?.tile === tile)) return false;
+        if (b.otters.some((x) => x.dig?.tile === tile || (x.errand?.at === 'dig' && x.errand.id === tile))) return false;
         return EIGHT.some(([dx, dy]) => !onDeck(b, g.d.width, tile + dy * g.d.width + dx) && reach.of(tile + dy * g.d.width + dx) < FAR) && this.roomFor(g) >= (1 + b.otters.filter((x) => x.dig || x.carry).length) * cfg.goods.carryVolume;
       });
     });
@@ -1496,7 +1496,7 @@ export class StuckWatch {
 
   /** An order by hand makes a new beginning for the one that gets it, and for the one that has to make room for it. */
   private ordered(b: BattleState): void {
-    const all = new Map(b.otters.map((o) => [o.id, o.errand ? `${o.errand.at === 'job' ? 'job' : 'device'} ${o.errand.id}` : '']));
+    const all = new Map(b.otters.map((o) => [o.id, o.errand ? `${o.errand.at === 'object' ? 'device' : o.errand.at} ${o.errand.id}` : '']));
     for (const o of b.otters) {
       const doing = this.habits.get(o.id)?.doing;
       const moved = [...all].some(([id, what]) => id !== o.id && what !== '' && what === doing);

@@ -20,9 +20,10 @@ export interface Place {
   id: number;
 }
 
-/** The one thing the player has told an otter to do first: a plan, or a machine to work at. */
+/** The one thing the player has told an otter to do first: a plan, a machine to work at, or a marked tile to dig. */
 export interface Errand {
-  at: 'job' | 'object';
+  at: 'job' | 'object' | 'dig';
+  /** Job id, object id or tile. */
   id: number;
 }
 

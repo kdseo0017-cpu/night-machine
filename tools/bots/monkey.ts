@@ -8,7 +8,7 @@ import type { GameConfig } from '../../src/config';
 import { COLUMNS, MARKS } from '../../src/config/day';
 import { calendarTick, skyAt, type Sky } from '../../src/sim/battle/calendar';
 import { drawAgain, firstDraw } from '../../src/sim/battle/crew';
-import { eachStanding } from '../../src/sim/battle/terrain';
+import { eachStanding, tileOfGround } from '../../src/sim/battle/terrain';
 import { total } from '../../src/sim/battle/goods';
 import type { CommandType, GameCommand } from '../../src/sim/types';
 
@@ -242,7 +242,7 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'otter.diet', otter: someone(), diet: rng.pick(['normal', 'sparing', 'luxury'] as const) }),
     () => ({ type: 'otter.activity', otter: someone(), activity: rng.pick(['normal', 'overwork', 'cure'] as const) }),
     () => {
-      const work = [...b.jobs.filter((j) => j.layer !== 'deck').map((j) => j.tile), ...devices.map((o) => o.tile), ...broken.map(Number)];
+      const work = [...b.jobs.filter((j) => j.layer !== 'deck').map((j) => j.tile), ...devices.map((o) => o.tile), ...broken.map(Number), ...Object.keys(b.land.marked).slice(0, 3).map((key) => tileOfGround(b, key, map.width, map.height))];
       return { type: 'otter.do', otter: rng.pick(b.otters).id, tile: work.length > 0 && rng.chance(0.9) ? rng.pick(work) : tile() };
     },
     () => ({ type: 'otter.help', otter: rng.pick(b.otters).id, patient: (b.otters.find((o) => o.down) ?? rng.pick(b.otters)).id }),

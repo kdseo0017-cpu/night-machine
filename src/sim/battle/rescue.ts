@@ -11,7 +11,7 @@ import { calendarTick, dayTicks, hourTicks, skyAt, type Sky } from './calendar';
 import { become, drawRescued, newOtter } from './crew';
 import { boxOf, eachDeckTile, hullField, layGround } from './derive';
 import { UNREACHABLE, costAt, type FlowField } from './field';
-import { homeSpot, inDigReach, isOutside, markedTiles } from './outside';
+import { dropOrders, homeSpot, inDigReach, isOutside, markedTiles } from './outside';
 import { otterFloor } from './placement';
 import { attack, lastRaid, makeUp, ordinaryRaids, sizeBySignal } from './raid';
 import { startSkills } from './skills';
@@ -122,6 +122,7 @@ function call(g: Battle, sky: Sky): void {
   layGround(g.d, b, config);
   // What was marked for digging there is no place to go to any more.
   for (const tile of markedTiles(g)) if (isGuarded(g, tile)) delete b.land.marked[groundKey(b, tile, g.d.width)];
+  dropOrders(g);
   g.ctx.emit({ type: 'rescue.called' });
 }
 

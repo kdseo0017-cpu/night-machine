@@ -134,12 +134,19 @@ export function markDig(g: Battle, tiles: readonly TileIndex[], on: boolean): Co
     if (on) marked[keyOf(g, t)] = true;
     else delete marked[keyOf(g, t)];
   }
+  dropOrders(g);
   return { ok: true };
+}
+
+/** An order to dig somewhere ends with the mark there. */
+export function dropOrders(g: Battle): void {
+  for (const o of g.b.otters) if (o.errand?.at === 'dig' && !isMarked(g, o.errand.id)) o.errand = null;
 }
 
 /** The machine rolls off: what lies outside stays behind at its place, and nothing is marked any more. */
 export function leaveBehind(g: Battle): void {
   g.b.land.marked = {};
+  dropOrders(g);
   for (const key of Object.keys(g.b.stock)) {
     if (!offDeck(g, Number(key))) continue;
     leaveHeap(g, Number(key));
@@ -207,6 +214,7 @@ export function crushRocks(g: Battle): void {
 /** Nobody digs under the machine, or in ground that it closes in. */
 export function unmarkUnder(g: Battle): void {
   for (const tile of markedTiles(g)) if (g.d.deck[tile] === 1 || g.d.enclosed[tile] === 1) delete g.b.land.marked[keyOf(g, tile)];
+  dropOrders(g);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -330,15 +338,19 @@ export function digStop(g: Board): 'noRoom' | 'noWay' | null {
 /**
  * The nearest marked place an otter can dig at, and where it stands for it. `item` = only what gives this. Rocks and veins
  * come before the bare ground: that never ends, and whatever else is marked would wait for ever [Claude, for testing].
+ * What another one was sent to is left to that one. `told` = this tile and no other: whoever digs there makes room.
  */
-export function findDig(g: Board, o: Otter, reach: Reach, item?: string): (Spot & { dig: TileIndex; ends: boolean }) | null {
+export function findDig(g: Board, o: Otter, reach: Reach, item?: string, told?: TileIndex): (Spot & { dig: TileIndex; ends: boolean }) | null {
   if (!canGoOut(g)) return null;
   const others = claimed(g, o);
+  const sitter = told === undefined ? undefined : g.b.otters.find((x) => x !== o && x.dig?.tile === told);
+  if (sitter) others.delete(sitter.post);
+  const taken = (dig: TileIndex): boolean => told === undefined && g.b.otters.some((x) => x !== o && (x.dig?.tile === dig || (x.errand?.at === 'dig' && x.errand.id === dig)));
   const places: Record<string, boolean> = {};
   let best: (Spot & { dig: TileIndex; ends: boolean }) | null = null;
-  for (const dig of markedTiles(g)) {
+  for (const dig of told === undefined ? markedTiles(g) : [told]) {
     const def = digAt(g, dig);
-    if (!def || (best?.ends && !def.ends) || (item !== undefined && def.item !== item) || g.b.otters.some((x) => x !== o && x.dig?.tile === dig)) continue;
+    if (!def || !isMarked(g, dig) || (best?.ends && !def.ends) || (item !== undefined && def.item !== item) || taken(dig)) continue;
     if (item === undefined && !(places[def.item] ??= hasPlace(g, def.item, o))) continue;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
@@ -383,6 +395,7 @@ export function digOn(g: Battle, o: Otter): void {
   b.land.left[key] = left;
   if (left === 0) {
     delete b.land.marked[key];
+    dropOrders(g);
     layGround(d, b, g.config);
     g.ctx.emit({ type: 'land.dug', tile: dig.tile, item: def.item });
   }
