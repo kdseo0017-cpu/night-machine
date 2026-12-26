@@ -35,7 +35,7 @@ import { doing, otterGizmos, otterHtml } from './otterCard';
 import { raidHtml, raidResultHtml } from './raidNotes';
 import { givesText, thingCard, thingGizmos } from './thingCard';
 import { tileHtml } from './tileNote';
-import { adviceText, clockText, graceText, spanText } from './timeWords';
+import { adviceText, against, clockText, graceText, spanText } from './timeWords';
 
 /**
  * Below this many pixels the panels take their small arrangement (`small` in style.css): the bar in two rows, everything
@@ -710,8 +710,7 @@ export class Hud {
     const { have, need } = plan;
     const strip = byId('era');
     put(byId('eraWhen'), sky.dark ? t('era.untilLight', { left: spanText(sky.toLight / perHour) }) : t('era.untilDark', { left: spanText(sky.toDark / perHour) }));
-    // Rounded so that what is there never looks like more than it is.
-    put(byId('eraFuel'), t('era.fuel', { have: Math.floor(have), need: Math.ceil(need) }));
+    put(byId('eraFuel'), t('era.fuel', against(have, need)));
     const stuck = fuelNobody(board);
     show(byId('eraParts'), stuck);
     if (stuck) put(byId('eraParts'), t('era.nobody'));
@@ -723,8 +722,9 @@ export class Hud {
     const short = have < need;
     flag(strip, 'short', short);
     flag(strip, 'dark', sky.dark);
-    // Red with the alarm about it, and with the line that says what to do about it.
-    flag(strip, 'soon', this.notes.fuelShort(session, board) || plan.advice === 'short' || plan.advice === 'anchor' || plan.advice === 'anchorDig');
+    // Red with the alarm about it, which lasts a little longer than the fuel is short, and with the line that says what to do about it.
+    const alarm = this.notes.fuelShort(session, board);
+    flag(strip, 'soon', (alarm && short) || plan.advice === 'short' || plan.advice === 'anchor' || plan.advice === 'anchorDig');
 
     const box = byId('eraBox');
     show(box, this.eraOpen);
@@ -746,9 +746,8 @@ export class Hud {
     const { b, cfg } = board;
     const { fuel, time, era } = cfg;
     const perHour = fuelRate(board);
-    // Whole pieces, as the bar counts them. The tiny slack takes back what dividing by the hour may have lost.
-    const aboard = Math.floor(have * perHour + 1e-6);
-    const needed = Math.ceil(need * perHour - 1e-6);
+    // Whole pieces, as the bar counts them.
+    const { have: aboard, need: needed } = against(have * perHour, need * perHour);
     const pieces = Math.max(0, needed - aboard);
     const gap = foodGap(board, session.sky);
     const pumping = b.objects.filter((o) => o.on && o.makes === fuel.item);
