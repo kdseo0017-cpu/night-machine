@@ -115,6 +115,8 @@ export interface Haul extends Load {
   /** Where the rest of it still has to be picked up, in this order; empty once the otter has everything. */
   picks: Pick[];
   to: Place;
+  /** The plan out of whose way it is carried (./clearing.ts). */
+  clears?: number;
 }
 
 export interface Pick {
