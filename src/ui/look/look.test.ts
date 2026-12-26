@@ -414,6 +414,25 @@ describe('the camera push', () => {
     j.update(0.15);
     expect(far(j, true)).toBeLessThan(0.03);
   });
+
+  it('goes on trembling as long as somebody says so, small with reduced flashing, and is still soon after', () => {
+    const j = new Jolt();
+    const most = (seconds: number, calm: boolean): number => {
+      let m = 0;
+      for (let i = 0; i < seconds * 60; i++) {
+        j.update(1 / 60);
+        m = Math.max(m, far(j, calm));
+      }
+      return m;
+    };
+    j.quake = 1;
+    most(1, false);
+    expect(most(2, false)).toBeGreaterThan(JOLT.quake * 0.6);
+    expect(most(2, true)).toBeLessThanOrEqual(JOLT.quake * 1.5 * JOLT.calm);
+    j.quake = 0;
+    most(0.25, false);
+    expect(most(1, false)).toBeLessThan(0.002);
+  });
 });
 
 describe('the searchlights', () => {

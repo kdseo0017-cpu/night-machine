@@ -77,7 +77,7 @@ const FRAG = /* glsl */ `
   ${HEAT}
   varying vec2 vP;
   const float SN = ${Math.sin(A).toFixed(6)};
-  uniform float uLean; uniform float uTall; uniform float uAge; uniform float uWhite; uniform float uSplit; uniform float uDrop;
+  uniform float uLean; uniform float uTall; uniform float uAge; uniform float uWhite; uniform float uSplit; uniform float uBreath;
   vec2 move(vec2 e) { vec2 v = e * 2.0 - 1.0; return v * abs(v) * 30.0; }
   void read(vec4 win, vec2 p, float dt, out vec4 a, out vec4 b, out vec4 x, out vec2 h) {
     vec2 sz = win.z * vec2(1.0, uAspect), uv = (p - win.xy) / sz + 0.5;
@@ -99,7 +99,9 @@ const FRAG = /* glsl */ `
   float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
   void main() {
     vec2 p = vP; float f = uMix.x;
-    if (uWhite > 0.0) p.x *= 1.0 + 0.09 * (nz(vec2(uAge * 7.0, 3.0 + p.y * 0.15 - uAge * 4.0)) - 0.5) * exp(-p.x * p.x / 7.0) * smoothstep(-1.0, -4.0, p.y);
+    if (uWhite > 0.0) p.x *= 1.0 + 0.07 * (nz(vec2(uAge * 7.0, 3.0 + p.y * 0.2 + uAge * 5.0)) - 0.5) * exp(-p.x * p.x / 9.0) * smoothstep(0.0, -3.0, p.y);
+    // every blow drives the vapour round the foot outward, and it falls back
+    if (uWhite > 0.0) { float r = length(p) * (1.0 + 0.3 * (nz(p * 0.6 + 7.0) - 0.5)); p *= 1.0 - 0.17 * uBreath * smoothstep(2.0, 4.0, r) * smoothstep(-6.0, -2.0, p.y); }
     vec4 a0, b0, x0, a1, b1, x1; vec2 h0, h1;
     read(uWinA, p, f * uMix.y + uAfter, a0, b0, x0, h0);
     read(uWinB, p, (f - 1.0) * uMix.y, a1, b1, x1, h1);
@@ -107,7 +109,6 @@ const FRAG = /* glsl */ `
     float fire0 = b0.w * (1.0 - f), fire1 = b1.w * f, fire = fire0 + fire1;
     float heat = (h0.x * fire0 + h1.x * fire1) / max(fire, 1e-5);
     float alpha = B.z, dusty = mix(x0.w * b0.z, x1.w * b1.z, f) / max(alpha, 1e-3);
-    if (uWhite > 0.0) { float down = smoothstep(uDrop + 0.6, uDrop - 1.2, p.y); fire *= down; alpha *= down; A *= down; B.xy *= down; }
     if (alpha < 0.002 && fire < 0.002) discard;
     // where this bit of smoke is
     float tall = X.z * uTall;
@@ -149,21 +150,23 @@ const FRAG = /* glsl */ `
       float side = p.x < 0.0 ? -w : w; vec3 f3 = fire * clamp(vec3(fireAt(p - vec2(side, 0.0)) + 0.4, mid, fireAt(p + vec2(side, 0.0)) + 0.4) / mid, 0.7, 1.35);
       // the first moment is a burst, torn into tongues
       if (uAge < 0.7) { float r = length(p), a = atan(p.y, p.x), n = nz(vec2(a * 1.6 + 20.0, r * 0.7 - uAge * 12.0)) * 0.45 + nz(p * 1.5 * (1.0 - 0.6 * uAge) + 40.0) * 0.35 + nz(p * 3.7 + 9.0 - uAge * 5.0) * 0.2; float torn = mix(1.0, smoothstep(0.2, 0.8, n + 0.4 * (1.2 - r)), smoothstep(0.7, 0.35, uAge) * smoothstep(-3.5, -1.0, p.y)); f3 *= torn; c *= 0.75 + 0.25 * torn; }
+      // when the light goes, all of it goes at once
+      float burns = smoothstep(5.04, 5.0, uAge); f3 *= burns;
       vec3 s3 = f3 * f3 / (f3 + uToe) * uMix.z;
-      // inside the core: torn strands of white in a greyer body, and knots, all racing down onto the ground
-      float up = max(0.0, -p.y), wide = 1.5 + 0.09 * up + 1.3 * smoothstep(-3.2, -0.4, p.y), core = smoothstep(wide + 0.9, wide - 0.3, abs(p.x)) * smoothstep(1.8, 0.4, p.y);
-      // long and nearly straight, torn off sideways only near the foot
-      float low = smoothstep(-3.5, 0.0, p.y), y = p.y - uAge * 26.0, x = p.x / (1.0 + 0.045 * up) + 0.05 * sin(p.y * 0.5 - uAge * 9.0) + low * 0.5 * (nz(vec2(p.x * 1.3, y * 0.22)) - 0.5);
-      float strand = nz(vec2(x * 1.7, y * 0.05)) * 0.45 + nz(vec2(x * 3.9 + 9.0, y * 0.1)) * 0.37 + nz(vec2(x * 9.0, y * 0.2)) * 0.18, knot = nz(vec2(x * 1.1 + 31.0, y * 0.3));
-      strand = smoothstep(0.3, 0.8, strand + 0.45 * (knot - 0.5) + 0.12 * low + 0.2 - 0.34 * min(1.0, abs(p.x) / wide));
-      strand = mix(strand, 0.8, 0.7 * low); // dense at the foot, where it would only flicker
-      float foot = smoothstep(-5.0, -0.5, p.y);
-      vec3 body = (1.0 - exp(-s3 * 1.6)) * (0.3 + 0.45 * foot) + s3 * strand * (0.85 + 0.75 * foot);
-      c = mix(c + s3 * 0.45, c * (1.0 - 0.6 * min(1.0, s3.g)) + body, core);
+      // It wells up out of the ground on a broad foot, narrows as it climbs, and is lost in the dark. Solid white only low down and in its heart;
+      // toward its edge it is torn into strands of unequal width with dark between them, which climb faster the higher they are.
+      float up = max(0.0, -p.y), late = smoothstep(1.0, 4.8, uAge), wide = mix(2.6, 1.45, smoothstep(0.0, 6.5, up)) * (1.0 - 0.2 * late), e0 = abs(p.x) / wide, core = smoothstep(1.4, 0.95, e0) * smoothstep(2.4, 0.9, p.y) * burns;
+      float y = 8.0 * log(1.0 + up / 4.0) - max(0.0, p.y) - uAge * 15.0, x = p.x / wide * 1.9 + 0.1 * sin(y * 0.5) + 0.55 * (nz(vec2(p.x * 0.8 + 3.0, y * 0.2)) - 0.5);
+      float broad = nz(vec2(x * 1.3 + 17.0, y * 0.09)), mid1 = nz(vec2(x * 3.4 + 9.0, y * 0.16)), thin1 = nz(vec2(x * 8.5, y * 0.3)), knot = nz(vec2(x * 1.1 + 31.0, y * 0.42));
+      float strand = broad * 0.45 + mid1 * 0.33 + thin1 * 0.22 + 0.3 * (knot - 0.5), high = smoothstep(0.5, 5.0, up), need = mix(0.3, 0.62, smoothstep(0.1, 1.05, e0)) * mix(0.45, 1.0, high);
+      float there = smoothstep(need - 0.07, need + 0.13, strand), foot = 1.0 - high;
+      vec3 body = (1.0 - exp(-s3 * 1.8)) * (0.1 + 0.75 * foot * smoothstep(1.1, 0.5, e0) + there * (0.6 + 0.35 * foot + (0.5 + 0.5 * late) * smoothstep(0.7, 0.0, e0)) * (0.7 + 0.6 * strand));
+      c *= 1.0 - 0.72 * smoothstep(1.0, 5.0, up) * (1.0 - core) * burns;
+      c = mix(c + min(s3, vec3(1.2)) * 0.3 * there, c * (1.0 - 0.8 * min(1.0, s3.g)) + body, core);
       // the prism: where the light runs out into the air it is split, red outside and blue within; and once more, in pieces, in the thin haze round the foot
       float l = dot(c, vec3(0.3, 0.59, 0.11)), e = s3.g, thin = 1.0 - smoothstep(0.75, 1.1, l);
       float red = smoothstep(0.015, 0.06, e) * smoothstep(0.24, 0.1, e), blue = smoothstep(0.14, 0.3, e) * smoothstep(0.85, 0.45, e);
-      float here = smoothstep(0.25, 0.65, nz(vec2(p.x * 0.8 + 3.0, p.y * 0.45 - uAge * 5.0))); red *= here; blue *= here; // now here, now there, never a drawn line
+      float here = smoothstep(0.25, 0.65, nz(vec2(p.x * 0.8 + 3.0, p.y * 0.45 + uAge * 6.0))); red *= here; blue *= here; // now here, now there, never a drawn line
       vec2 o = vec2(p.x, p.y + 0.6) * vec2(1.0, 1.08); float far = length(o) - 4.3 - 0.5 * (nz(o * 0.6 + uAge * 0.4) - 0.5), some = smoothstep(0.46, 0.74, nz(vec2(atan(o.y, o.x) * 1.9 + 5.0, uAge * 0.7))) * smoothstep(0.1, 0.4, alpha) * smoothstep(0.3, 1.0, uAge) * smoothstep(5.0, 4.9, uAge);
       red += some * exp(-pow((far - 0.13) / 0.09, 2.0)); blue += some * exp(-pow((far + 0.11) / 0.1, 2.0));
       c += l * thin * uSplit * (red * vec3(0.3, -0.05, -0.2) + blue * vec3(-0.2, 0.0, 0.3));
@@ -211,7 +214,7 @@ export class Cloud {
       tA: own(bake.stacks.a), tB: own(bake.stacks.b), tAux: own(bake.stacks.aux), tHeat: own(bake.stacks.heat),
       uAspect: own(bake.aspect), uWinA: own(new THREE.Vector4()), uWinB: own(new THREE.Vector4()), uMix: own(new THREE.Vector4()), uBox: own(new THREE.Vector4()),
       uOrigin: own(new THREE.Vector3()), uScale: own(new THREE.Vector2(1, 1)), uSoot: own(new THREE.Vector3(0.06, 0.056, 0.053)), uPale: own(new THREE.Vector3(0.29, 0.25, 0.2)),
-      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uTall: own(bake.tall ?? 16), uAge: own(0), uWhite: own(0), uSplit: own(0), uDrop: own(99), uSelf: own(0),
+      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uTall: own(bake.tall ?? 16), uAge: own(0), uWhite: own(0), uSplit: own(0), uBreath: own(0), uSelf: own(0),
     };
     const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(kind?.mesh.geometry ?? new THREE.PlaneGeometry(1, 1), material);
@@ -223,6 +226,10 @@ export class Cloud {
 
   hide(): void {
     this.mesh.visible = false;
+  }
+  /** 0-1: how far what surrounds the white light is driven outward just now. */
+  set breath(k: number) {
+    this.U.uBreath.value = k;
   }
 
   /** The blast as it is `age` seconds after it began. `own` = place of its lamp in the shared lights; `seed` turns and sizes it. */
@@ -240,13 +247,12 @@ export class Cloud {
     return true;
   }
 
-  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. `drop` = tiles down the picture from its place to which it has fallen so far. */
-  play(x: number, y: number, z: number, t: number, scale: number, fire: number, inner: number, split: number, self: number, fade: number, drop = 99): void {
+  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. */
+  play(x: number, y: number, z: number, t: number, scale: number, fire: number, inner: number, split: number, self: number, fade: number): void {
     this.mesh.visible = fade > 0.003;
     if (!this.mesh.visible) return;
     this.U.uToe.value = 9;
     this.U.uSplit.value = split;
-    this.U.uDrop.value = drop;
     this.U.uSelf.value = Math.max(self, 1e-4); // above 0: no searchlight is drawn in it
     this.U.uInner.value = inner;
     this.U.uWhite.value = 1;

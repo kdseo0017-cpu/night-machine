@@ -10,6 +10,7 @@ import { WALL_H } from '../../../src/ui/look/dims';
 import type { Guest, Stage } from '../../../src/ui/look/fx';
 import { loadBake, type Bake } from '../../../src/ui/look/gl/baked';
 import { Bleach } from '../../../src/ui/look/fx/bleach';
+import { Glare } from '../../../src/ui/look/fx/glare';
 import { Cloud } from '../../../src/ui/look/gl/clouds';
 import { Melt } from '../../../src/ui/look/fx/melt';
 import { Shaft } from '../../../src/ui/look/fx/shaft';
@@ -107,6 +108,8 @@ interface Gun extends Place {
 
 export class LightGuest implements Guest {
   private readonly ribbons: Ribbons;
+  /** The way of the light, laid over the vapour: it has to be seen how it enters it. */
+  private readonly path: Ribbons;
   private readonly melt: Melt;
   private readonly shots = new RailShots();
   private readonly models: Rig[];
@@ -117,6 +120,7 @@ export class LightGuest implements Guest {
   private cloud: Cloud | undefined;
   private readonly bleach: Bleach;
   private readonly shaft: Shaft;
+  private readonly glare: Glare;
   private gone = false;
   private laid = false;
   /** The baked smoke is there, or will never come. */
@@ -135,13 +139,14 @@ export class LightGuest implements Guest {
 
   constructor(private readonly range: Range) {
     this.ribbons = new Ribbons(range.scene);
+    this.path = new Ribbons(range.over, 21);
     this.melt = new Melt(range.scene);
     this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildGreat, guns.buildFeed, guns.buildPrism, guns.buildPot, guns.buildDish, guns.buildSky].map((build) => buildModel(build));
     this.lines = PLANS.map(({ runs }) => buildModel(() => guns.buildLines(runs)));
     this.live.add(...this.models, ...this.lines);
     range.scene.add(this.live);
     this.great = new Great(range);
-    void loadBake(range.renderer, 'strike', range.quality, () => this.gone).then((bake) => {
+    void loadBake(range.renderer, 'surge', range.quality, () => this.gone).then((bake) => {
       this.ready = true;
       if (this.gone) return bake?.dispose();
       this.bake = bake;
@@ -149,6 +154,7 @@ export class LightGuest implements Guest {
     });
     this.bleach = new Bleach(range.over);
     this.shaft = new Shaft(range.over);
+    this.glare = new Glare(range.over);
   }
 
   /** How long one whole course lasts. */
@@ -192,6 +198,7 @@ export class LightGuest implements Guest {
       guns.poseFeed(this.models[4] as Rig, { x: this.origin.x + bank.x, z: this.origin.y + bank.y, yaw: bank.yaw });
       guns.poseFeed(this.lines[Math.max(0, PLANS.indexOf(this.great.plan))] as Rig, { x: this.origin.x, z: this.origin.y, glow: this.great.foot, heat: this.great.wire });
     }
+    this.range.quake(this.weapon === 1 ? this.great.quake : 0);
     for (const m of this.models) m.end();
     for (const m of this.lines) m.end();
     // The eye closes a little before the light comes, and opens again slowly.
@@ -316,17 +323,20 @@ export class LightGuest implements Guest {
   }
 
   draw(brush: Strokes, where: { ground: number; sun: number; calm: boolean }): void {
-    const { ribbons } = this;
+    const { ribbons, path } = this;
     ribbons.begin();
+    path.begin();
     this.shots.draw(brush, ribbons, this.day);
-    if (this.weapon === 1) this.great.draw(brush, ribbons, where.calm);
+    if (this.weapon === 1) this.great.draw(brush, path, where.calm);
     ribbons.end();
+    path.end();
     this.laid = false;
     if (this.weapon === 1) {
       const { x, y, on, off } = this.great.standing;
-      this.laid = this.great.matter(this.cloud, this.bake, where.calm);
+      this.laid = this.great.matter(this.cloud, this.bake, where.calm) || path.used;
       const lost = on < 0 ? 0 : 0.92 * smooth(on / 0.08) * (1 - smooth(off / 0.25));
-      if (this.bleach.show(x, y, lost, 30 * (1 - Math.exp(-1.5 * Math.max(0, on))), on < 0 ? 0 : smooth(on / 0.08) * (1 - smooth((on - 0.7) / 0.8)))) this.laid = true;
+      if (this.bleach.show(x, y, lost, this.great.fronts(where.calm), this.great.dusk, smooth(on / 1.6))) this.laid = true;
+      if (this.glare.show(this.great.lenses)) this.laid = true;
       const up = this.great.rising;
       if (!up) this.shaft.hide();
       else if (this.shaft.show(up.x, up.h, up.y, up.k * (where.calm ? 0.55 : 1), up.age)) this.laid = true;
@@ -334,6 +344,7 @@ export class LightGuest implements Guest {
       this.cloud?.hide();
       this.bleach.hide();
       this.shaft.hide();
+      this.glare.hide();
     }
   }
 
@@ -357,8 +368,10 @@ export class LightGuest implements Guest {
     this.cloud?.dispose();
     this.bleach.dispose();
     this.shaft.dispose();
+    this.glare.dispose();
     this.bake?.dispose();
     this.ribbons.dispose();
+    this.path.dispose();
     this.melt.dispose();
     this.great.dispose();
     this.live.removeFromParent();

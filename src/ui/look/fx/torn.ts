@@ -68,9 +68,16 @@ const FRAG = /* glsl */ `
     glow += vec3(1.0, 0.23, 0.03) * 0.16 * smoothstep(1.35, 0.4, rough) * (0.4 + fine) * exp(-0.3 * t) * smoothstep(0.1, 1.2, uOn);
     float much = smoothstep(0.38, 0.66, fb(at * 0.36 + 71.0) + 0.1 * (1.0 - q)); glow *= mix(0.04 + 1.2 * much * much, 0.75, lake); // much here, hardly any there
     // deepest in the middle, where it runs together; outward the joints are thin and dim
-    glow *= (0.3 + 0.9 * max(lake, smoothstep(0.95, 0.1, rough))) * (uOff < 0.0 ? smoothstep(4.4, 5.0, uOn) * smoothstep(0.7, 0.3, q) : 1.0);
+    glow *= (0.3 + 0.9 * max(lake, smoothstep(0.95, 0.1, rough))) * 1.0;
+    // while it burns the cracks run outward, one after the other, lit from below: white-hot, and yellow only where they end
+    if (uOff < 0.12) {
+      float turn = fb(at / max(length(at), 0.3) * 1.9 + 47.0), starts = 0.35 + 2.3 * max(0.0, q - 0.45) + 3.4 * max(0.0, turn - 0.3), age = uOn - starts, runs = smoothstep(0.0, 0.5, age);
+      float joints = max(max(own, large) * (0.3 + 0.7 * broken), small * broken * 0.8) * smoothstep(1.75, 1.2, q), hot = joints * joints * runs * (0.7 + 0.5 * exp(-max(age, 0.0) * 2.0) + 0.5 * smoothstep(3.4, 5.0, uOn));
+      vec3 white = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.95, 0.88), smoothstep(0.25, 0.9, hot)) * hot * 4.2;
+      float still = smoothstep(0.0, 0.12, uOff); glow = mix(white, glow, still); cover = max(cover, min(1.0, joints * runs));
+    }
     // while it burns the ground boils in a ragged ring round its foot: broad blisters that swell and burst, no veins
-    if (uOff < 0.35) { float w = length(at) + (fb(at * 0.7 + 33.0) - 0.5) * 3.4, some = smoothstep(0.44, 0.6, fb(at * 0.5 + 51.0 + 0.12 * uTime)), ring = smoothstep(1.7, 2.5, w) * smoothstep(3.9, 2.9, w) * some, blister = fb(at * 1.7 + vec2(0.7, -0.5) * uTime) * 0.6 + fb(at * 4.1 - vec2(0.9, 0.6) * uTime) * 0.4; float b = ring * smoothstep(0.43, 0.6, blister) * smoothstep(0.35, 1.3, uOn) * smoothstep(0.35, 0.0, uOff); glow += nmHeat(0.5 + 0.45 * smoothstep(0.42, 0.72, blister)) * b * (0.6 + 2.2 * smoothstep(0.45, 0.7, blister)); cover = max(cover, b); }
+    if (uOff < 0.35) { float w = length(at) + (fb(at * 0.7 + 33.0) - 0.5) * 3.4, some = smoothstep(0.44, 0.6, fb(at * 0.5 + 51.0 + 0.12 * uTime)), ring = smoothstep(1.7, 2.5, w) * smoothstep(3.9, 2.9, w) * some, blister = fb(at * 1.7 + vec2(0.7, -0.5) * uTime) * 0.6 + fb(at * 4.1 - vec2(0.9, 0.6) * uTime) * 0.4; float b = ring * smoothstep(0.43, 0.6, blister) * smoothstep(0.35, 1.3, uOn) * smoothstep(0.35, 0.0, uOff); vec3 boil = nmHeat(0.5 + 0.45 * smoothstep(0.42, 0.72, blister)); boil = mix(vec3(1.0, 0.95, 0.88) * dot(boil, vec3(0.3, 0.59, 0.11)), boil, smoothstep(0.0, 0.12, uOff)); glow += boil * b * (0.6 + 2.2 * smoothstep(0.45, 0.7, blister)); cover = max(cover, b); }
     cover = max(cover, melt);
     float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
     if (cover * edge < 0.004) discard;

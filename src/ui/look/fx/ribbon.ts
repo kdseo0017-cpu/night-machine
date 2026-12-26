@@ -100,10 +100,10 @@ export class Ribbons {
   private readonly sprites: Sprites;
   private readonly extra = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4);
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, order = 9) {
     // Never hidden by a wall top or a monster: it is the brightest thing there is.
     const material = new THREE.ShaderMaterial({ name: 'ribbons', uniforms: sharedUniforms('uCamFwd', 'uCamRight', 'uTime'), vertexShader: VERT, fragmentShader: FRAG, ...OVER, depthTest: false });
-    this.sprites = new Sprites(scene, 'ribbons', material, ROOM, 9);
+    this.sprites = new Sprites(scene, 'ribbons', material, ROOM, order);
     this.extra.setUsage(THREE.DynamicDrawUsage);
     this.sprites.mesh.geometry.setAttribute('iD', this.extra);
   }
@@ -120,6 +120,9 @@ export class Ribbons {
   end(): void {
     this.sprites.end();
     if (this.sprites.count > 0) this.extra.needsUpdate = true;
+  }
+  get used(): boolean {
+    return this.sprites.count > 0;
   }
   dispose(): void {
     this.sprites.dispose();

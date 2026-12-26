@@ -247,6 +247,8 @@ export interface Stage {
   quality: Quality;
   /** Knocks the camera. */
   shove(blow: Blow, dx: number, dy: number): void;
+  /** The camera goes on trembling as hard as this until something else is said: 1 = heavy. */
+  quake(k: number): void;
 }
 /** Something that happens in the picture and is not of the game (tools/range): lit and painted with all else. The game invites nobody. */
 export interface Guest {
@@ -434,7 +436,7 @@ export class LookFx {
   }
 
   invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
-    const guest = make({ scene, over: this.over, renderer, quality, shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy) });
+    const guest = make({ scene, over: this.over, renderer, quality, shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => (this.jolt.quake = k) });
     this.guests.push(guest);
     return guest;
   }

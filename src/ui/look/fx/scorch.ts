@@ -10,6 +10,8 @@ import type { Burst, Strokes } from '../strokes';
 const SOOT: Vec3 = [0.05, 0.045, 0.042];
 const ASH: Vec3 = [0.2, 0.19, 0.185];
 const FLAKES: Burst = { out: [0.5, 3], up: [1.2, 4.2], size: [0.05, 0.14], life: 2.4, hot: 0.55, glow: 0.45, color: [0.05, 0.048, 0.046], tone: [0.6, 1.6], from: 0.3 };
+/** The same in the great light: the blast takes it with it, low and far; fine and thin, so that no dark cloud beats on the white ground. */
+const TORN: Burst = { out: [6, 17], up: [0.6, 3.2], size: [0.04, 0.12], life: 1.1, hot: 0, color: [0.028, 0.027, 0.026], tone: [0.6, 1.5], from: 0.35 };
 /** What is left where a monster stood. */
 const HEAP: Burst = { out: [0.02, 0.5], up: [0.1, 0.7], size: [0.1, 0.26], life: 400, hot: 0, color: [0.23, 0.22, 0.215], tone: [0.5, 1.3], from: 0.12 };
 const ROOM = { ash: 64, fires: 36 };
@@ -39,9 +41,9 @@ export class Scorch {
     this.set(this.fires[this.next.fires] as Mark, now, x, y, 0, k);
     this.next.fires = (this.next.fires + 1) % ROOM.fires;
   }
-  /** What stood here is ash; `angle` = which way it is blown. */
-  ash(now: number, x: number, y: number, angle: number): void {
-    this.set(this.ashes[this.next.ash] as Mark, now, x, y, angle);
+  /** What stood here is ash; `angle` = which way it is blown, `torn` = 1: by the blast itself. */
+  ash(now: number, x: number, y: number, angle: number, torn = 0): void {
+    this.set(this.ashes[this.next.ash] as Mark, now, x, y, angle, torn);
     this.next.ash = (this.next.ash + 1) % ROOM.ash;
   }
 
@@ -64,13 +66,13 @@ export class Scorch {
       if (age < 0 || age > 300) continue;
       for (let j = 0; j < 7; j++) b.fragment(m.x, y0 + 0.12, m.y, y0, i + 131, j, age, HEAP);
       if (age > LAST.ash) continue;
-      for (let j = 0; j < 12; j++) b.fragment(m.x, y0 + 0.45, m.y, y0, i + 7, j, age, FLAKES, { angle: m.angle, spread: 1.5 });
+      for (let j = 0; j < 12; j++) b.fragment(m.x, y0 + 0.45, m.y, y0, i + 7, j, age, m.k > 0 ? TORN : FLAKES, { angle: m.angle, spread: m.k > 0 ? 0.5 : 1.5 });
       for (let j = 0; j < 7; j++) {
         const h = (q: number): number => hash2(j * 9 + q, i, 61);
-        const t = age / (1.1 + 1.2 * h(1));
+        const t = age / (m.k > 0 ? 0.45 + 0.4 * h(1) : 1.1 + 1.2 * h(1));
         if (t >= 1) continue;
-        const d = (0.25 + 2.4 * h(2)) * (1 - Math.exp(-1.8 * age)), r = m.angle + (h(3) - 0.5) * 1.1;
-        b.smoke(m.x + Math.cos(r) * d + (h(4) - 0.5) * 0.4, y0 + 0.35 + h(5) * 0.4 + t * 0.5, m.y + Math.sin(r) * d + (h(6) - 0.5) * 0.4, 0.3 + 0.75 * t, j < 4 ? SOOT : ASH, 1, 0.85 * (1 - t) ** 1.3, h(7) * 6, h(8) * 80, 0.2);
+        const d = m.k > 0 ? (1.5 + 6 * h(2)) * (1 - Math.exp(-3.2 * age)) : (0.25 + 2.4 * h(2)) * (1 - Math.exp(-1.8 * age)), r = m.angle + (h(3) - 0.5) * (m.k > 0 ? 0.4 : 1.1);
+        b.smoke(m.x + Math.cos(r) * d + (h(4) - 0.5) * 0.4, y0 + 0.35 + h(5) * 0.4 + t * 0.5, m.y + Math.sin(r) * d + (h(6) - 0.5) * 0.4, 0.3 + 0.75 * t, j < 4 && m.k === 0 ? SOOT : ASH, 1, (m.k > 0 ? 0.3 : 0.85) * (1 - t) ** 1.3, h(7) * 6, h(8) * 80, 0.2);
       }
     }
     b.from(false);

@@ -14,9 +14,12 @@ export const JOLT = {
   /** How fast the big push swings, and how much of each swing is lost. */
   swing: 7.5, damping: 0.5,
   tremble: 0.022, trembleFall: 0.16,
+  /** A shaking that goes on (`quake`): how far it goes at 1, how fast its slow and its small part swing, and how soon it follows.
+   *  Both stay below three swings a second: a lit wall that shakes faster flashes at its edge. */
+  quake: 0.1, slow: 10.5, small: 16, follow: 26,
   /** What is left with "reduce flashing". */
   calm: 0.12,
-  push: { wall: 0.2, blast: 0.13, anchor: 0.1, lever: 0.08, wave: 0.09, start: 0.08, mortar: 0.035 },
+  push: { strike: 0.15, wall: 0.2, blast: 0.13, anchor: 0.1, lever: 0.08, wave: 0.09, start: 0.08, mortar: 0.035 },
 };
 export type Blow = keyof typeof JOLT.push;
 
@@ -34,6 +37,10 @@ export class Jolt {
   /** The strength and age of the last blow, for its tremble. */
   private last = 0;
   private age = 10;
+  /** How hard the ground goes on shaking, as long as somebody says so: 1 = heavy. Unlike a blow it comes back to nothing at once. */
+  quake = 0;
+  private felt = 0;
+  private clock = 0;
 
   /** `dx`, `dy` = which way it pushes. */
   hit(blow: Blow, dx: number, dy: number): void {
@@ -55,6 +62,8 @@ export class Jolt {
   update(dt: number): void {
     if (dt <= 0) return;
     this.age += dt;
+    this.clock += dt;
+    this.felt += (this.quake - this.felt) * (1 - Math.exp(-dt * JOLT.follow));
     const e = Math.exp(-z * w * dt);
     const c = Math.cos(wd * dt);
     const s = Math.sin(wd * dt) / wd;
@@ -67,13 +76,14 @@ export class Jolt {
   offset(calm: boolean): readonly [number, number] {
     const small = (JOLT.tremble * this.last) / JOLT.push.wall * Math.exp(-this.age / JOLT.trembleFall);
     const a = this.age;
-    const x = this.x + (calm ? 0 : Math.sin(a * 61) * small);
-    const y = this.y + (calm ? 0 : Math.sin(a * 53 + 1) * small);
+    const q = JOLT.quake * this.felt, c = this.clock;
+    const x = this.x + (calm ? 0 : Math.sin(a * 61) * small) + q * (0.75 * Math.sin(c * JOLT.slow) + 0.25 * Math.sin(c * JOLT.small + 1));
+    const y = this.y + (calm ? 0 : Math.sin(a * 53 + 1) * small) + q * (0.75 * Math.sin(c * JOLT.slow * 0.83 + 2) + 0.25 * Math.sin(c * JOLT.small * 1.13));
     const k = (calm ? JOLT.calm : 1) * Math.min(1, JOLT.most / Math.max(1e-6, Math.hypot(x, y)));
     return [x * k, y * k];
   }
 
   rest(): void {
-    this.x = this.y = this.vx = this.vy = this.last = 0;
+    this.x = this.y = this.vx = this.vy = this.last = this.quake = this.felt = 0;
   }
 }
