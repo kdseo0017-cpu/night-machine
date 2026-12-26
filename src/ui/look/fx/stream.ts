@@ -38,7 +38,7 @@ const ROUND = { parts: 4, gap: [0.012, 0.029] as const, cone: 0.061, apart: 0.17
  * wider it is close by, `calm` = what is left of it with flashes reduced. The tracers in it are thin and bright: seen one by
  * one, they light up too little to make a place blink. [for testing: measured with tools/flash-check.mjs]
  */
-const BODY = { up: 0.25, down: 0.25, follows: 0.45, swings: 0.08, back: 0.5, wide: 0.8, color: [0.44, 0.19, 0.034] as Vec3, strands: 3, strand: 0.22, bright: [0.96, 0.5, 0.13] as Vec3, turns: 2.2, apart: 0.32, thick: 0.25, closest: 0.25, calm: 0.7 };
+const BODY = { up: 0.25, down: 0.25, follows: 0.45, swings: 0.08, back: 0.5, wide: 0.8, color: [0.154, 0.067, 0.012] as Vec3, strands: 3, strand: 0.22, bright: [0.336, 0.175, 0.046] as Vec3, turns: 2.2, apart: 0.32, thick: 0.25, closest: 0.7, calm: 0.7 };
 /** Tiles from the top to the bottom of the picture between which a view is close. */
 const CLOSE = [11, 20] as const;
 /**
@@ -62,7 +62,7 @@ const GAS = { life: 2.7, out: [0.7, 1.7] as const, size: [0.4, 1.5] as const, al
  * over the desert. It comes up with the first shots and then stays; it breathes and does not blink; it sinks slowly, so that
  * a change of target does not show in it, and turns after the barrel in `turns` seconds. `halo` = the glow at the mouth itself.
  */
-const GLOW = { near: 4.2, up: 0.25, down: 0.75, reach: 15, k: 62, more: 0.2, breath: 0.1, ahead: 1.6, over: 2.4, turns: 0.6, swing: 0.14, closest: 0.1, color: new THREE.Color('#ffdfb4'), halo: { size: 2.4, core: 0.75 } };
+const GLOW = { near: 4.2, up: 0.25, down: 0.75, reach: 15, k: 25, more: 0.2, breath: 0.1, ahead: 1.6, over: 2.4, turns: 0.6, swing: 0.14, closest: 0.35, color: new THREE.Color('#ffdfb4'), halo: { size: 2.4, core: 0.75 } };
 /** Hot barrels smoke: from this heat on, how long after the last shot, seconds between two wisps and how long each lives. */
 const HEAT = { from: 0.2, after: 0.2, until: 3.5, every: 0.08, life: 2.4, firing: 0.12 };
 /**
