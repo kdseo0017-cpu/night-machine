@@ -14,7 +14,8 @@ export const kitMaterial = {
   make: (rig, room) => lit(new THREE.MeshStandardMaterial({ name: 'kit', vertexColors: true, roughness: 0.6, metalness: 0 }), { room, vmat: true, rig }),
 };
 
-const R = new Float64Array(9), L = new Float64Array(12), ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+/** So many copies that lie still are kept, more than ever lie in the picture. */
+const STILL = 1500;
 const _m = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
 function depthMaterial(uniforms) {
@@ -45,8 +46,9 @@ export class Rig extends THREE.InstancedMesh {
     this.glows = glows; this.tints = tints; this.width = width;
     this.cap = 0;
     this.loc = new Float32Array(nb * 9); // rotation xyz, offset xyz, scale xyz
-    this.mat = new Float32Array(nb * 12);
+    this.rest = Float32Array.from({ length: nb * 9 }, (_, i) => (i % 9 > 5 ? 1 : 0));
     this.row = new Float32Array(width * 4);
+    this.mat = this.row.subarray(0, nb * 12); // where every part is: the first part of the row
     this.tri = mesher.triangles;
     this.castShadow = cast;
     this.receiveShadow = receive;
@@ -90,13 +92,13 @@ export class Rig extends THREE.InstancedMesh {
     let same = true;
     for (let j = 0; j < 16; j++) { const v = Math.fround(e[j]); if (a[o + j] !== v) { a[o + j] = v; same = false; } }
     if (!same) this.instanceMatrix.needsUpdate = true;
-    this.loc.fill(0);
-    for (let b = 0; b < this.bones.length; b++) { this.loc[b * 9 + 6] = 1; this.loc[b * 9 + 7] = 1; this.loc[b * 9 + 8] = 1; }
+    this.loc.set(this.rest);
     this.row.fill(0, this.bones.length * 12);
     this.row.fill(1, this.uniforms.uRigAt.value.y * 4);
     return this;
   }
-  b(name) { const i = this.index.get(name); if (i === undefined) throw new Error(`${this.name} has no part ${name}`); return i * 9; }
+  /** Where the numbers of a part begin. Whoever poses hundreds in a picture asks once and gives the methods below the number instead of the name. */
+  b(name) { if (typeof name === 'number') return name; const i = this.index.get(name); if (i === undefined) throw new Error(`${this.name} has no part ${name}`); return i * 9; }
   has(name) { return this.index.has(name); }
   /** Turn a part about its pivot (radians; order y, x, z). Adds to an earlier turn. */
   turn(name, x = 0, y = 0, z = 0) { const o = this.b(name), l = this.loc; l[o] += x; l[o + 1] += y; l[o + 2] += z; return this; }
@@ -110,38 +112,58 @@ export class Rig extends THREE.InstancedMesh {
   tint(t, r, g, b) { const o = (this.uniforms.uRigAt.value.y + t) * 4, w = this.row; w[o] = r; w[o + 1] = g; w[o + 2] = b; return this; }
   tintA(t, c) { return this.tint(t, c[0], c[1], c[2]); }
 
-  /** Work out where every part is and store the copy. */
+  /**
+   * Work out where every part is and store the copy. A crowd comes here hundreds of times in every picture, so it is written
+   * out without loops: a part's own turn, size and place, and then all of it by the part it hangs on.
+   */
   done() {
-    const { bones, loc, mat, row } = this, nb = bones.length;
-    for (let i = 0; i < nb; i++) {
-      const b = bones[i], l = i * 9, o = i * 12, sx = loc[l + 6], sy = loc[l + 7], sz = loc[l + 8];
-      if (loc[l] || loc[l + 1] || loc[l + 2]) {
-        const a = Math.cos(loc[l]), B = Math.sin(loc[l]), c = Math.cos(loc[l + 1]), d = Math.sin(loc[l + 1]), e = Math.cos(loc[l + 2]), f = Math.sin(loc[l + 2]);
-        const ce = c * e, cf = c * f, de = d * e, df = d * f;
-        R[0] = ce + df * B; R[1] = de * B - cf; R[2] = a * d; R[3] = a * f; R[4] = a * e; R[5] = -B; R[6] = cf * B - de; R[7] = df + ce * B; R[8] = a * c;
-      } else R.set(ID);
-      for (let q = 0; q < 3; q++) {
-        const h = q * 4, g = q * 3;
-        L[h] = R[g] * sx; L[h + 1] = R[g + 1] * sy; L[h + 2] = R[g + 2] * sz;
-        L[h + 3] = (q === 0 ? b.x : q === 1 ? b.y : b.z) + loc[l + 3 + q] - (L[h] * b.x + L[h + 1] * b.y + L[h + 2] * b.z);
+    const { bones, loc, mat, row } = this, nb = bones.length, moves = this.baseMoves();
+    for (let i = 0, l = 0, o = 0; i < nb; i++, l += 9, o += 12) {
+      const { x, y, z, parent } = bones[i], sx = loc[l + 6], sy = loc[l + 7], sz = loc[l + 8], rx = loc[l], ry = loc[l + 1], rz = loc[l + 2];
+      let l0 = sx, l1 = 0, l2 = 0, l4 = 0, l5 = sy, l6 = 0, l8 = 0, l9 = 0, l10 = sz;
+      if (rx || ry || rz) {
+        const a = Math.cos(rx), B = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz), ce = c * e, cf = c * f, de = d * e, df = d * f;
+        l0 = (ce + df * B) * sx; l1 = (de * B - cf) * sy; l2 = a * d * sz;
+        l4 = a * f * sx; l5 = a * e * sy; l6 = -B * sz;
+        l8 = (cf * B - de) * sx; l9 = (df + ce * B) * sy; l10 = a * c * sz;
       }
-      const p = b.parent;
-      if (p <= 0 && !this.baseMoves()) { for (let q = 0; q < 12; q++) mat[o + q] = L[q]; continue; }
-      if (p < 0) { for (let q = 0; q < 12; q++) mat[o + q] = L[q]; continue; }
-      const w = p * 12;
-      for (let q = 0; q < 3; q++) {
-        const A = mat[w + q * 4], C = mat[w + q * 4 + 1], D = mat[w + q * 4 + 2], E = mat[w + q * 4 + 3];
-        mat[o + q * 4] = A * L[0] + C * L[4] + D * L[8];
-        mat[o + q * 4 + 1] = A * L[1] + C * L[5] + D * L[9];
-        mat[o + q * 4 + 2] = A * L[2] + C * L[6] + D * L[10];
-        mat[o + q * 4 + 3] = A * L[3] + C * L[7] + D * L[11] + E;
+      const l3 = x + loc[l + 3] - (l0 * x + l1 * y + l2 * z), l7 = y + loc[l + 4] - (l4 * x + l5 * y + l6 * z), l11 = z + loc[l + 5] - (l8 * x + l9 * y + l10 * z);
+      if (parent < 0 || (parent === 0 && !moves)) {
+        mat[o] = l0; mat[o + 1] = l1; mat[o + 2] = l2; mat[o + 3] = l3; mat[o + 4] = l4; mat[o + 5] = l5; mat[o + 6] = l6; mat[o + 7] = l7; mat[o + 8] = l8; mat[o + 9] = l9; mat[o + 10] = l10; mat[o + 11] = l11;
+        continue;
+      }
+      for (let w = parent * 12, r = o; r < o + 12; w += 4, r += 4) {
+        const A = mat[w], C = mat[w + 1], D = mat[w + 2];
+        mat[r] = A * l0 + C * l4 + D * l8;
+        mat[r + 1] = A * l1 + C * l5 + D * l9;
+        mat[r + 2] = A * l2 + C * l6 + D * l10;
+        mat[r + 3] = A * l3 + C * l7 + D * l11 + mat[w + 3];
       }
     }
-    row.set(mat, 0);
-    const D = this.data, at = this.at * this.width * 4;
-    let same = true;
-    for (let j = 0; j < row.length; j++) if (D[at + j] !== row[j]) { D[at + j] = row[j]; same = false; }
-    if (!same) this.tex.needsUpdate = true;
+    if (this.keep) { this.keep.row = row.slice(); this.keep = null; }
+    return this.store();
+  }
+  /**
+   * For what lies still and is asked for in every picture, right after put(): was the copy with this number in the same state
+   * before? Then it is taken from there, and nothing is worked out; else what done() makes of it is kept.
+   */
+  still(id, ...state) {
+    this.known ??= new Map();
+    const was = this.known.get(id);
+    if (was?.row && was.state.every((v, i) => v === state[i])) { this.row.set(was.row); this.store(); return true; }
+    if (this.known.size >= STILL) this.known.clear();
+    this.known.set(id, (this.keep = { state, row: null }));
+    return false;
+  }
+  /** Writes the row down. Only what is new goes to the card; from the first number that differs on all of it is written. */
+  store() {
+    const { row } = this, D = this.data, at = this.at * this.width * 4;
+    for (let j = 0; j < row.length; j++) {
+      if (D[at + j] === row[j]) continue;
+      D.set(row, at);
+      this.tex.needsUpdate = true;
+      break;
+    }
     return this;
   }
   /** The body that stands still may be moved too (a pod that folds, a thing that shakes). */

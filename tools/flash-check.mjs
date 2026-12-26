@@ -292,6 +292,8 @@ async function count(guns) {
     const from = FROM + each * k, n = Math.round((each + 1) * FPS_B);
     const page = await open(browser, slot);
     // a loaded game waits for the player: let it go on
+    // A save of another build is not opened, and the beginning would be measured in its place.
+    if (!RANGE && await page.evaluate(() => document.getElementById('goOn').offsetParent === null)) throw new Error('the page did not open the saved game: was it made by the same build?');
     if (!RANGE) await page.evaluate(() => { document.getElementById('goOn').click(); document.getElementById('pause').click(); nightMachine.film(0); });
     await page.waitForFunction(() => { nightMachine.film(0); return nightMachine.painter().bakedMB > 5; }, null, { timeout: 120000, polling: 300 });
     if (VIEW) await page.evaluate(([view, x, y]) => nightMachine.look(view, x, y), [VIEW, ...AT]);

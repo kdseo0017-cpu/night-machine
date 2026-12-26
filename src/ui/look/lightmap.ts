@@ -21,6 +21,9 @@ const DIR_PX = 8;
 /** The spill lights the ground, the ruts and the rocks beside the lit home; it is gone before the margin ends. */
 const SPILL = 1.2;
 const SPILL_REACH = 4.7;
+/** So far from a hole in the wall lies its pool of light, and so far from a strip its light. */
+const LEAK_REACH = 4.2;
+const STRIP_REACH = 7;
 const LAMP_REACH = 1.25;
 const LAMP_H = 0.85;
 /** Mean light on a floor, whatever the size of the rooms. */
@@ -190,13 +193,19 @@ export class LightMaps {
     const out = new Float32Array(W * H * ZONES);
     const dirs = new Float32Array(W * H * 2);
     const clear = (l: Strip, px: number, pz: number, d: number): boolean => castRay(grid, l.x, l.z, (px - l.x) / d, (pz - l.z) / d, d) >= d - 1e-6;
+    const [stripX, stripZ, zones] = [Float64Array.from(strips, (l) => l.x), Float64Array.from(strips, (l) => l.z), Uint8Array.from(strips, (l) => l.zone)];
+    const away = new Float64Array(strips.length);
     let sum = 0;
     let count = 0;
     for (let j = 0; j < H; j++) {
       yield;
+      const pz = z0 + (j + 0.5) / LAMP_PX;
+      // Only what can reach this row at all is asked in each of its places.
+      const litNear = lit.filter((t) => t.y - pz < SPILL_REACH && pz - t.y - 1 < SPILL_REACH);
+      const holesNear = holes.filter((t) => Math.abs(t.y + 0.5 - pz) < LEAK_REACH);
+      const stripsNear = strips.filter((l) => Math.abs(l.z - pz) <= STRIP_REACH);
       for (let i = 0; i < W; i++) {
         const px = x0 + (i + 0.5) / LAMP_PX;
-        const pz = z0 + (j + 0.5) / LAMP_PX;
         const tx = Math.floor(px);
         const tz = Math.floor(pz);
         const k = (j * W + i) * ZONES;
@@ -207,17 +216,27 @@ export class LightMaps {
         let dy = 0;
         let dz = 0;
         if (within < 1 && strips.length > 0) {
+          // Most of the map lies too far from any lit tile, and nobody asks there.
           let all = 0;
-          for (const l of strips) all += 1 / ((l.x - px) ** 2 + (l.z - pz) ** 2) ** 2;
-          const share = (l: Strip, e: number): number => e / ((l.x - px) ** 2 + (l.z - pz) ** 2) ** 2 / all;
-          if (deck) for (const l of strips) out[k + l.zone] = (out[k + l.zone] as number) + share(l, ROOM.faint * (1 - within));
+          /** Shares light out among the strips: the nearest give the most. */
+          const share = (e: number): void => {
+            if (all === 0) {
+              for (let n = 0; n < strips.length; n++) {
+                const [ax, az] = [stripX[n]! - px, stripZ[n]! - pz];
+                all += 1 / (away[n] = (ax * ax + az * az) ** 2);
+              }
+            }
+            for (let n = 0; n < strips.length; n++) out[k + zones[n]!] = out[k + zones[n]!]! + e / away[n]! / all;
+          };
+          if (deck) share(ROOM.faint * (1 - within));
           // A little of the rooms' light spills over the wall tops, in the colour of the strips behind that wall.
           let near = SPILL_REACH;
           let qx = px;
           let qz = pz;
-          for (const t of lit) {
+          for (const t of litNear) {
             const cx = Math.max(t.x, Math.min(px, t.x + 1));
             const cz = Math.max(t.y, Math.min(pz, t.y + 1));
+            if (Math.abs(cx - px) >= near || Math.abs(cz - pz) >= near) continue;
             const d = Math.hypot(cx - px, cz - pz);
             if (d < near) {
               near = d;
@@ -228,9 +247,12 @@ export class LightMaps {
           if (near < SPILL_REACH) {
             // A hole in the wall lets the light out at floor level: a pool of it lies on the ground before the hole.
             let leak = 0;
-            for (const t of holes) leak = Math.max(leak, t.k * (1 - Math.hypot(t.x + 0.5 - px, t.y + 0.5 - pz) / 4.2));
+            for (const t of holesNear) {
+              if (Math.abs(t.x + 0.5 - px) >= LEAK_REACH) continue;
+              leak = Math.max(leak, t.k * (1 - Math.hypot(t.x + 0.5 - px, t.y + 0.5 - pz) / LEAK_REACH));
+            }
             const e = SPILL * (1 - near / SPILL_REACH) ** 3 * (1 + 5 * leak * leak) * (1 - within);
-            for (const l of strips) out[k + l.zone] = (out[k + l.zone] as number) + share(l, e);
+            share(e);
             const l = near || 1;
             dx = ((qx - px) / l) * 0.75 * (1 - within);
             dz = ((qz - pz) / l) * 0.75 * (1 - within);
@@ -252,11 +274,13 @@ export class LightMaps {
           }
         }
         if (deck) {
-          for (const l of strips) {
+          const far = stands ? 2 : STRIP_REACH;
+          for (const l of stripsNear) {
             const ax = l.x - px;
             const az = l.z - pz;
+            if (Math.abs(ax) > far || Math.abs(az) > far) continue;
             const d = Math.hypot(ax, az);
-            if (d > (stands ? 2 : 7)) continue;
+            if (d > far) continue;
             let w = fall(d);
             // Wall tops catch a little from both sides; round a corner comes only bounced light.
             if (stands) w *= WALL_TOP;
@@ -311,6 +335,7 @@ export class LightMaps {
         // The heart: one strong light, low in the hall; the walls and its own pillars throw long shadows.
         const ax = h.x - px;
         const az = h.y - pz;
+        if (Math.abs(ax) >= HEART_HALF || Math.abs(az) >= HEART_HALF) continue;
         const d = Math.hypot(ax, az);
         if (d >= HEART_HALF) continue;
         let seen = 0;

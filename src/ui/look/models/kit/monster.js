@@ -130,8 +130,11 @@ const named = (letter) => Array.from({ length: 16 }, (_, i) => `${letter}${i}`),
 /** Lift claw i of body V by a (its point goes up), swing it by b (about the vertical), stretch its blade by c. */
 function claw(r, V, i, a, b, c) {
   const d = V.claws[i][2], x = Math.cos(d), z = Math.sin(d);
-  r.turn(UPPER[i], -z * a, b, x * a).turn(LOWER[i], -z * c, 0, x * c);
+  const at = placesOf(r);
+  r.turn(at.upper[i], -z * a, b, x * a).turn(at.lower[i], -z * c, 0, x * c);
 }
+/** Where the numbers of its parts begin, found once for each body: looked up by name it is thousands of times in every picture. */
+const placesOf = (r) => (r.places ??= { body: r.b('body'), slab: SLAB.filter((n) => r.has(n)).map((n) => r.b(n)), upper: UPPER.filter((n) => r.has(n)).map((n) => r.b(n)), lower: LOWER.filter((n) => r.has(n)).map((n) => r.b(n)) });
 const h = (n, seed, k) => hash2(n, seed, k) - 0.5, q = {};
 /** A dart: nothing, then nearly all of the way in a tenth of a second, then still. */
 const dart = (u, from = 0, len = 0.3) => { const k = clamp01((u - from) / len); return 1 - (1 - k) ** 3; };
@@ -170,10 +173,11 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
   const ca = Math.cos(f), sa = Math.sin(f);
   q.i = s.i; q.x = s.x + ca * fwd - sa * side; q.z = s.z + sa * fwd + ca * side; q.y = (s.y || 0) + up; q.yaw = -f - twist; q.roll = 0; q.pitch = 0; q.scale = grow;
   const r = o.put(kind, q);
-  r.turn('body', roll, 0, lean);
+  const { body: whole, slab } = placesOf(r);
+  r.turn(whole, roll, 0, lean);
   if (dying) crumble(r, V, seed, a);
   else {
-    for (let i = 1; i < V.slabs.length; i++) r.turn(SLAB[i], j(20 + i) * 0.22, j(23 + i) * 0.4, j(26 + i) * 0.22).move(SLAB[i], j(29 + i) * 0.05, 0, j(32 + i) * 0.05);
+    for (let i = 1; i < V.slabs.length; i++) r.turn(slab[i], j(20 + i) * 0.22, j(23 + i) * 0.4, j(26 + i) * 0.22).move(slab[i], j(29 + i) * 0.05, 0, j(32 + i) * 0.05);
     for (let i = 0; i < N; i++) {
       const d = V.claws[i][2], front = Math.cos(d) > 0.55, right = Math.sin(d) > 0 ? 1 : -1;
       if (act === 'walk') { const g = (i + n) % 2 ? 1 : -1, p = g * (1 - 2 * e), lift = g > 0 ? 0 : Math.sin(e * Math.PI) * 0.75; claw(r, V, i, lift + 0.05, p * 0.42 * right, -lift * 0.5); }
@@ -193,7 +197,7 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
   r.done();
 }
 /** What can be shot off this body. A claw goes with its blade: the blade alone would hang in the air. */
-const wearing = (V) => [...V.slabs.slice(1).map((_, i) => SLAB[i + 1]), ...V.claws.map((_, i) => UPPER[i])];
+const wearing = (V) => (V.wears ??= [...V.slabs.slice(1).map((_, i) => SLAB[i + 1]), ...V.claws.map((_, i) => UPPER[i])]);
 /** It holds for a blink, then the pieces drop out of each other, tumble, and sink into ash. */
 function crumble(r, V, seed, a) {
   const b = Math.max(0, a - 0.05), out = 1 - Math.exp(-b * 5), fall = 1 - smooth((a - 0.55) / (GONE - 0.65));

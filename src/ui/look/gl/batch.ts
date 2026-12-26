@@ -74,8 +74,16 @@ export class Batch {
   put(matrix: THREE.Matrix4, color: THREE.Color = WHITE): void {
     if (this.count >= this.room) this.grow();
     const { mesh, count } = this;
-    matrix.toArray(mesh.instanceMatrix.array, count * 16);
-    if (mesh.instanceColor) color.toArray(mesh.instanceColor.array, count * 3);
+    // Not by the methods of three: they take any sort of list, and that is slow for the thousands of copies in a picture.
+    const to = mesh.instanceMatrix.array as Float32Array;
+    const from = matrix.elements;
+    for (let i = 0, at = count * 16; i < 16; i++) to[at + i] = from[i] as number;
+    if (mesh.instanceColor) {
+      const colors = mesh.instanceColor.array as Float32Array;
+      colors[count * 3] = color.r;
+      colors[count * 3 + 1] = color.g;
+      colors[count * 3 + 2] = color.b;
+    }
     this.count++;
   }
 
