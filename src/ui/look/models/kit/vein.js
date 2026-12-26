@@ -135,12 +135,15 @@ export const held = (j, x, z, rad, out) => [
   Math.max(j.back ? rad - 0.76 : Math.min(0, rad - out[2]), Math.min(j.front ? 0.76 - rad : Math.max(0, out[3] - rad), z)),
 ];
 
+/** The sides on which more of the same lies, as one number. */
+export const joined = (j) => (j.left ? 1 : 0) + (j.right ? 2 : 0) + (j.front ? 4 : 0) + (j.back ? 8 : 0) + (j.leftBack ? 16 : 0) + (j.rightBack ? 32 : 0) + (j.leftFront ? 64 : 0) + (j.rightFront ? 128 : 0);
 export function pose(o, s) {
   const r = o.put(s.kind, s);
   const j = s.joins ?? NONE;
   const n = s.n ?? 0.5;
   const id = Math.floor(n * 9973);
   const left = s.amount ?? 1;
+  if (r.still(id, left, joined(j))) return;
   const by = (i, k) => hash(id + 13 * i, k, 7);
   const shale = s.kind === 'shale';
   const k0 = 0.95 + 0.1 * by(0, 1);

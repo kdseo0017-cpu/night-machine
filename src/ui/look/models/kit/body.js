@@ -60,24 +60,31 @@ export function lay(m, a, profile, { paintOf = (P) => P, front = null, lost = nu
   /** Rise per tile on a stretch, as it is after the outer side has been drawn out. */
   const rise = (set, i, out) => { const [p, q] = [set[i], set[i + 1]]; return q ? (q[1] - p[1]) / (q[0] - p[0] + (out ? push(p[0]) - push(q[0]) : 0)) : 0; };
   const away = (x, z) => (lost ? lost(x, z) : 0), E = 0.04;
-  const piece = (tri) => {
-    const cu = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cv = (tri[0][1] + tri[1][1] + tri[2][1]) / 3, { d, out } = near(cu, cv), set = sets[out ? 0 : 1], i = stretch(set, d), [p, q] = [set[i], set[i + 1]];
+  /** A point of the grid and all that is asked of it, worked out once: six triangles meet in it, and what is lost there is dear to find out. */
+  const point = (u, v) => {
+    const [x, z] = place(u, v);
+    return { u, v, x, z, d: near(u, v).d, g: away(x, z), hx: lost ? (away(x + E, z) - away(x - E, z)) / (2 * E) : 0, hz: lost ? (away(x, z + E) - away(x, z - E)) / (2 * E) : 0 };
+  };
+  const piece = (A, B, C) => {
+    const cu = (A.u + B.u + C.u) / 3, cv = (A.v + B.v + C.v) / 3, { d, out } = near(cu, cv), set = sets[out ? 0 : 1], i = stretch(set, d), [p, q] = [set[i], set[i + 1]];
     if (d < set[0][0] || d > q[0] || !p[2]) return;
     const [gu, gv] = [(near(cu + 1e-3, cv).d - near(cu - 1e-3, cv).d) / 2e-3, (near(cu, cv + 1e-3).d - near(cu, cv - 1e-3).d) / 2e-3], far0 = out && !a.inner, toward = [-Math.round(gu), -Math.round(gv), far0], own = rise(set, i, far0);
     // Round: at each end it leans as the mean of the two stretches that meet there.
     const lean = p[3] === 1 ? [i > 0 ? (rise(set, i - 1, far0) + own) / 2 : own, (rise(set, i + 1, far0) + own) / 2] : [own, own];
-    m.t(...tri.map(([u, v]) => {
-      const [x, z] = place(u, v), dd = near(u, v).d, t = Math.min(1, Math.max(0, (dd - p[0]) / (q[0] - p[0]))), k = lean[0] + (lean[1] - lean[0]) * t, g = away(x, z);
-      const [hx, hz] = lost ? [(away(x + E, z) - away(x - E, z)) / (2 * E), (away(x, z + E) - away(x, z - E)) / (2 * E)] : [0, 0];
+    const corner = ({ x, z, d: dd, g, hx, hz }) => {
+      const t = Math.min(1, Math.max(0, (dd - p[0]) / (q[0] - p[0]))), k = lean[0] + (lean[1] - lean[0]) * t;
       return m.v(x, between(p, q, dd) - g * WALL_H, z, -k * gu + hx, 1, -k * gv + hz, paintOf(p[2], x, z, g, toward));
-    }));
+    };
+    m.t(corner(A), corner(B), corner(C));
   };
+  const points = [];
+  const grid = (i, j) => (points[j * us.length + i] ??= point(us[i], vs[j]));
   for (let j = 0; j + 1 < vs.length; j++) for (let i = 0; i + 1 < us.length; i++) {
-    const [u0, u1, v0, v1] = [us[i], us[i + 1], vs[j], vs[j + 1]], [cu, cv] = [(u0 + u1) / 2, (v0 + v1) / 2];
+    const cu = (us[i] + us[i + 1]) / 2, cv = (vs[j] + vs[j + 1]) / 2;
     if (skip && skip(X + cu, Y + cv)) continue;
-    const [A, B, C, D] = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], mid = near(cu, cv).d;
+    const [A, B, C, D] = [grid(i, j + 1), grid(i + 1, j + 1), grid(i + 1, j), grid(i, j)], mid = near(cu, cv).d;
     // Cut it along the fold, if one runs through it.
-    if (Math.abs((near(...A).d + near(...C).d) / 2 - mid) <= Math.abs((near(...B).d + near(...D).d) / 2 - mid)) { piece([A, B, C]); piece([A, C, D]); } else { piece([A, B, D]); piece([B, C, D]); }
+    if (Math.abs((A.d + C.d) / 2 - mid) <= Math.abs((B.d + D.d) / 2 - mid)) { piece(A, B, C); piece(A, C, D); } else { piece(A, B, D); piece(B, C, D); }
   }
   /**
    * front({ X, Y, x0, x1, out, plank, rent }): rent([[x, s], ...], paint(i), lift) lays what hangs down from its top to s at each

@@ -4,11 +4,12 @@
 //   node tools/build.mjs light    -> dist/night-machine-light.html (the same game, starting in the light picture)
 //   node tools/build.mjs release  -> dist/night-machine-release.html (as players get it: debug tools only in the developer mode)
 //   node tools/build.mjs tools    -> dist/tools/<name>.mjs for every tools/<name>.ts CLI
-//   node tools/build.mjs bench [name.html]  -> dist/look-bench.html (the game with readable names, for tools/look-bench.mjs)
+//   node tools/build.mjs bench [name.html]  -> dist/look-bench.html (the game with readable names and clocks, for tools/look-bench.mjs)
 //   node tools/build.mjs look-compare [commit]  -> dist/look-compare.html (HIGH before and after, to be measured on a real graphics card;
 //                                             by hand: needs the git history and the scenes of dist/tools/look-scenes.mjs)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 //   node tools/build.mjs listen   -> dist/listening-page.html (the music by situation, to be heard; by hand)
+//   node tools/build.mjs speed [stamp] -> dist/speed-check.html (the great battles in every quality, measured on a real computer; touches no save; by hand)
 //   node tools/build.mjs hear [stamp] -> dist/sound-hear.html (says why a computer stays silent; by hand)
 //   node tools/build.mjs board [stamp] -> dist/sound-board.html (every effect, to be heard and chosen; by hand)
 import { build } from 'esbuild';
@@ -16,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pictureClocks } from './big/clocks.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const target = process.argv[2] ?? 'all';
@@ -23,7 +25,8 @@ mkdirSync(join(root, 'dist'), { recursive: true });
 
 /** One self-contained page: script, style and baked pictures go into the html. */
 async function buildPage(o) {
-  const text = (await pageOf(o)).replace('<!--__BAKED__-->', bakedTexts);
+  const extra = o.battles ? await battleTexts() : '';
+  const text = (await pageOf(o)).replace('<!--__BAKED__-->', () => `${bakedTexts()}\n${extra}`);
   writeFileSync(join(root, 'dist', o.out), text);
   console.log(`built dist/${o.out} ${(text.length / 1024).toFixed(0)} KB`);
 }
@@ -33,6 +36,17 @@ function bakedTexts() {
   const dir = join(root, 'src', 'ui', 'look', 'baked');
   const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).sort();
   return baked.map((f) => `<script type="text/plain" id="bake:${f}">${readFileSync(join(dir, f)).toString(f.endsWith('.json') ? 'utf8' : 'base64')}</script>`).join('\n');
+}
+
+/** The great battles that "Measure speed" plays (src/ui/measure.ts), worked out by the rules of this very build. */
+const BATTLES = ['great-four-500-driving', 'great-nine-500-driving'];
+/** Their fourth otter is only counted in the bench; here it is seen, so it has a name of the game. */
+async function battleTexts() {
+  const dir = join(root, 'dist', 'battles');
+  const outfile = join(dir, 'scenes.mjs');
+  await build({ entryPoints: [join(root, 'tools', 'look-scenes.ts')], bundle: true, format: 'esm', platform: 'node', target: 'node22', outfile, logLevel: 'warning' });
+  execFileSync('node', [outfile, dir, ...BATTLES]);
+  return BATTLES.map((name) => `<script type="text/plain" id="battle:${name}">${readFileSync(join(dir, `${name}.json`), 'utf8').replaceAll('<', '\\u003c').replaceAll('otter.name.3', 'otter.name.willow')}</script>`).join('\n');
 }
 
 /** The page without its baked pictures. */
@@ -62,7 +76,24 @@ async function buildGame(more = {}) {
   for (const f of ['index.html', 'style.css', 'main.ts']) {
     if (!existsSync(join(ui, f))) throw new Error(`build game: missing src/ui/${f}`);
   }
-  await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: ['style.css', 'startScreen.css'].map((f) => readFileSync(join(ui, f), 'utf8')).join(''), out: 'night-machine.html', ...more });
+  await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: ['style.css', 'startScreen.css'].map((f) => readFileSync(join(ui, f), 'utf8')).join(''), out: 'night-machine.html', battles: true, ...more });
+}
+
+// The director reads Korean time.
+const koreanTime = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(5, 16).replace('T', ' ');
+
+/** The whole game with tools/speed/measure.ts in the place of its own measurement. */
+async function buildSpeed(stamp = koreanTime()) {
+  const own = join(root, 'tools', 'speed');
+  const out = join(root, 'dist', 'speed-check.html');
+  let swapped = 0;
+  const plugins = [{ name: 'speed', setup: (b) => b.onResolve({ filter: /^\.\/measure$/ }, () => (swapped++, { path: join(own, 'measure.ts') })) }];
+  await buildGame({ out: 'speed-check.html', plugins });
+  if (swapped !== 1) throw new Error(`build speed: src/ui/main.ts asks for ./measure ${swapped} times`);
+  const text = readFileSync(out, 'utf8');
+  const head = `<title>속도 재기 1 · ${stamp}</title>\n<script>${readFileSync(join(own, 'storage.js'), 'utf8')}</script>\n<style>${readFileSync(join(own, 'speed.css'), 'utf8')}</style>`;
+  if (text.split('<title>Night Machine</title>').length !== 2) throw new Error('build speed: the page has another title');
+  writeFileSync(out, text.replace('<title>Night Machine</title>', () => head));
 }
 
 /** The commit whose look the firing range shows as "before": the last one before the guns were worked on. */
@@ -126,7 +157,8 @@ async function buildTools() {
 if (target === 'game') await buildGame();
 else if (target === 'light') await buildGame({ out: 'night-machine-light.html', quality: 'light' });
 else if (target === 'release') await buildGame({ out: 'night-machine-release.html', release: true });
-else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false });
+else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false, plugins: [pictureClocks()] });
+else if (target === 'speed') await buildSpeed(process.argv[3]);
 else if (target === 'range') await buildRange();
 else if (target === 'listen') {
   const listen = join(root, 'tools', 'listen');
@@ -136,8 +168,7 @@ else if (target === 'listen') {
 }
 else if (target === 'board' || target === 'hear') {
   const listen = join(root, 'tools', 'listen');
-  // The director reads Korean time.
-  const stamp = process.argv[3] ?? new Date(Date.now() + 9 * 3_600_000).toISOString().slice(5, 16).replace('T', ' ');
+  const stamp = process.argv[3] ?? koreanTime();
   const out = { board: 'sound-board.html', hear: 'sound-hear.html' }[target];
   const text = (await pageOf({ entry: join(listen, `${target}.ts`), page: join(listen, `${target}.html`) })).replace('<!--__BAKED__-->', '').replace('<!--__STAMP__-->', stamp);
   writeFileSync(join(root, 'dist', out), text);

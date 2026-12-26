@@ -459,6 +459,9 @@ const EN = {
   'measure.high': 'High quality, 60 monsters',
   'measure.far': 'High quality, seen from far',
   'measure.crowd': 'High quality, 200 monsters',
+  'measure.four': 'Great battle on the move: 4 modules, 500 monsters',
+  'measure.nine': 'Great battle on the move: 9 modules, 500 monsters',
+  'measure.fast': 'The same with 9 modules at 3x',
   'measure.fellBack': 'shown as the simple picture',
   'measure.close': 'Your game goes on where it was. Click to close.',
 
@@ -1486,6 +1489,9 @@ const KO: Record<TextKey, string> = {
   'measure.high': '높은 품질, 괴이 60',
   'measure.far': '높은 품질, 멀리서',
   'measure.crowd': '높은 품질, 괴이 200',
+  'measure.four': '달리는 큰 전투: 모듈 4, 괴이 500',
+  'measure.nine': '달리는 큰 전투: 모듈 9, 괴이 500',
+  'measure.fast': '달리는 큰 전투: 모듈 9, 3배속',
   'measure.fellBack': '단순한 화면으로 대신함',
   'measure.close': '하던 게임은 그대로 이어집니다. 누르면 닫힙니다.',
 

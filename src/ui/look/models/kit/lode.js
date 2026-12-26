@@ -5,7 +5,7 @@
 //   joins: { left, right, front, back, leftBack, rightBack, leftFront, rightFront } = where more of the lode lies, dug out or not }
 import { hash2 as hash } from '../../noise.ts';
 import { addFaces, clamp01, lerp, Mesher, mixPaint, Rig, rng, shardFaces, slots, smooth, TAU, tone } from './kit.js';
-import { bed, BED, held, layouts, open } from './vein.js';
+import { bed, BED, held, joined, layouts, open } from './vein.js';
 
 /** How large the blocks of a tile are (half their length), the largest first. */
 const BLOCKS = [0.27, 0.25, 0.23, 0.21, 0.19, 0.18, 0.16, 0.14, 0.13, 0.11, 0.1, 0.09];
@@ -61,6 +61,7 @@ export function pose(r, s) {
   const j = s.joins ?? NONE;
   const id = Math.floor((s.n ?? 0.5) * 9973);
   const left = s.amount ?? 1;
+  if (r.still(id, left, joined(j))) return;
   const by = (i, k) => hash(id + 17 * i, k, 9);
   const gone = 1 - left;
   const k0 = lerp(0.6, 1, left) * (0.94 + 0.12 * by(0, 1));

@@ -41,7 +41,7 @@ const ROOM = { v: 1.2, i: 3.5 };
  * Milliseconds of a picture for the wall: under heavy fire the last pieces follow a few pictures later. Where more
  * tiles than MANY change in one picture, as when a game is loaded, all are laid at once.
  */
-const LAY_MS = 2.5;
+const LAY_MS = 1.5;
 const MANY = 20;
 /** Seconds after which it is too late to show how a wall was raised. */
 const FRESH = 0.25;

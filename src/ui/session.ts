@@ -110,6 +110,9 @@ export class Session {
   private entry = 0;
   /** Ticks owed, as a fraction: also how far the picture is between the last two ticks. */
   private owed = 0;
+  /** How often the world was changed, and the board as it was read since. */
+  private steps = 0;
+  private known: { tick: number; steps: number; board: Board } | null = null;
   private readonly monsters = new Map<number, Track>();
   private readonly otters = new Map<number, Track>();
   /** Where the machine has driven to, at the last two ticks. */
@@ -198,11 +201,16 @@ export class Session {
     return this.world.over !== null || (this.playback !== null && this.world.clock.tick >= this.playback.endTick);
   }
 
+  /** Nothing changes between two ticks, so it is read once after each. */
   board(): Board {
+    const { state, clock } = this.world;
+    const { known } = this;
+    if (known && known.tick === clock.tick && known.steps === this.steps && known.board.d === this.sim.derived(this.world).battle && known.board.b === state.battle && known.board.map === state.map && known.board.d.mapRev === state.map.rev && known.board.d.objectsRev === state.battle?.objectsRev) return known.board;
     const board = readBattle(this.sim, this.world);
     if (!board) throw new Error('no battle');
-    // Nothing changes between two ticks, so whoever draws or writes something counts it once (../sim/battle/battle.ts, `counted`).
+    // Whoever draws or writes something counts it once, too (../sim/battle/battle.ts, `counted`).
     board.d.counts ??= new Map();
+    this.known = { tick: clock.tick, steps: this.steps, board };
     return board;
   }
 
@@ -257,6 +265,7 @@ export class Session {
       commands = entry && entry.tick === this.world.clock.tick ? entry.commands : [];
       if (commands.length > 0) this.entry++;
     }
+    this.steps++;
     const events = this.recorder.step(commands);
     this.track();
     this.note(events);
@@ -273,6 +282,7 @@ export class Session {
       this.entry += commands.length > 0 ? 1 : 0;
     }
     if (commands.length === 0) return [];
+    this.steps++;
     const events = this.recorder.order(commands);
     this.meet();
     this.note(events);

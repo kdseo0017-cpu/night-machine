@@ -9,7 +9,7 @@
  *                a second hides every difference above 60; this number does not.
  */
 import type { SlotFile } from './session';
-import { Session } from './session';
+import { parseSlot, Session } from './session';
 import { byId } from './hud';
 import { t } from './i18n';
 import type { Painter, PainterKind, Quality } from './painter';
@@ -21,6 +21,9 @@ interface Step {
   monsters: number;
   /** Tiles from the top to the bottom of the picture. */
   view: number;
+  /** A great battle that travels inside the page and is played in place of a raid of today (tools/build.mjs puts it there), and how fast. */
+  battle?: string;
+  speed?: number;
 }
 const STEPS: readonly Step[] = [
   { key: 'measure.light', painter: 'look', quality: 'light', monsters: 60, view: 20 },
@@ -29,6 +32,9 @@ const STEPS: readonly Step[] = [
   { key: 'measure.high', painter: 'look', quality: 'high', monsters: 60, view: 20 },
   { key: 'measure.far', painter: 'look', quality: 'high', monsters: 60, view: 36 },
   { key: 'measure.crowd', painter: 'look', quality: 'high', monsters: 200, view: 20 },
+  { key: 'measure.four', painter: 'look', quality: 'high', monsters: 500, view: 36, battle: 'great-four-500-driving', speed: 1 },
+  { key: 'measure.nine', painter: 'look', quality: 'high', monsters: 500, view: 36, battle: 'great-nine-500-driving', speed: 1 },
+  { key: 'measure.fast', painter: 'look', quality: 'high', monsters: 500, view: 36, battle: 'great-nine-500-driving', speed: 3 },
 ];
 /** Seconds measured, and seconds of running-in before them. */
 const SECONDS = 10;
@@ -70,15 +76,23 @@ export function busyNight(monsters: number, hour = 21, off = 0): SlotFile {
   return s.slot();
 }
 
+/** The great battle of that name, if this page carries it. */
+export function greatBattle(name: string): SlotFile | null {
+  return parseSlot(document.getElementById(`battle:${name}`)?.textContent ?? null);
+}
+
 export class Measure {
   on = false;
+  /** How fast the game under way has to run, whatever happens in it. */
+  speed = 1;
+  private steps: readonly Step[] = STEPS;
   private step = 0;
   private rows: Row[] = [];
   private began = 0;
   private from = 0;
   private frames: number[] = [];
   private script = 0;
-  private readonly slots = new Map<number, SlotFile>();
+  private readonly slots = new Map<number | string, SlotFile>();
 
   constructor(
     /** Puts a painter and a game on the screen. */
@@ -99,6 +113,7 @@ export class Measure {
 
   start(): void {
     this.on = true;
+    this.steps = STEPS.filter((s) => !s.battle || greatBattle(s.battle));
     this.step = 0;
     this.rows = [];
     byId('measure').hidden = false;
@@ -108,9 +123,11 @@ export class Measure {
 
   private painter: Painter | null = null;
   private next(): void {
-    const s = STEPS[this.step] as Step;
-    let slot = this.slots.get(s.monsters);
-    if (!slot) this.slots.set(s.monsters, (slot = busyNight(s.monsters)));
+    const s = this.steps[this.step] as Step;
+    const name = s.battle ?? s.monsters;
+    let slot = this.slots.get(name);
+    if (!slot) this.slots.set(name, (slot = (s.battle ? greatBattle(s.battle) : null) ?? busyNight(s.monsters)));
+    this.speed = s.speed ?? 1;
     this.painter = this.set(s.painter, s.quality, slot, s.view);
     this.began = this.from = 0;
     this.frames = [];
@@ -130,14 +147,14 @@ export class Measure {
     this.frames.push(now - last);
     this.script += script;
     const gone = (now - this.from) / 1000;
-    const s = STEPS[this.step] as Step;
-    this.say(t('measure.running', { n: this.step + 1, of: STEPS.length, what: t(s.key), left: Math.max(0, Math.ceil(SECONDS - gone)) }));
+    const s = this.steps[this.step] as Step;
+    this.say(t('measure.running', { n: this.step + 1, of: this.steps.length, what: t(s.key), left: Math.max(0, Math.ceil(SECONDS - gone)) }));
     if (gone < SECONDS) return;
     const slowest = this.frames.slice().sort((a, b) => b - a).slice(0, Math.max(1, Math.round(this.frames.length / 100)));
     const mean = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0) / list.length;
     this.rows.push({ key: s.key, kind: this.painter.kind, fps: 1000 / mean(this.frames), slow: 1000 / mean(slowest), script: this.script / this.frames.length, card: this.painter.counts().cardMs });
     this.painter.time(false);
-    if (++this.step < STEPS.length) this.next();
+    if (++this.step < this.steps.length) this.next();
     else this.finish();
   }
 

@@ -156,7 +156,6 @@ export class Deck {
     o.receiveShadow = true;
     o.matrixAutoUpdate = false;
     o.frustumCulled = false;
-    this.root.add(o);
     return o;
   }
 
@@ -201,15 +200,23 @@ export class Deck {
     this.torn(plan, solids);
     this.layStrips(plan, solids, glows);
     yield;
-    this.clear();
-    this.layLines(plan, solids);
+    const { mesh: current, lines } = this.layLines(plan, solids);
+    yield;
     // After what stands on it: a floor that is covered costs nothing then.
-    this.mesh(floor, materials().whole, 'floor', false).renderOrder = 1;
-    dye('deck', this.mesh(solids, materials().whole, 'deckParts', true).geometry);
+    const ground = this.mesh(floor, materials().whole, 'floor', false);
+    ground.renderOrder = 1;
+    yield;
+    const rest = this.mesh(solids, materials().whole, 'deckParts', true);
+    yield;
+    dye('deck', rest.geometry);
     const g = this.mesh(glows.m, this.glowMat, 'deckGlow', false);
     g.geometry.setAttribute('aChan', new THREE.Float32BufferAttribute(glows.chan, 1));
     g.receiveShadow = false;
     g.renderOrder = 3;
+    yield;
+    this.clear();
+    this.lines = lines;
+    this.root.add(current, ground, rest, g);
   }
 
   /** The floor of a room; `x`, `y` = the tile's place in the box, by which its little differences are drawn. */
@@ -460,11 +467,11 @@ export class Deck {
   }
 
   /** Power lines: a groove under cover plates on the floor, a tray over the walls. Dark copper without power. */
-  private layLines({ wall, scene }: DeckPlan, S: Mesher): void {
+  private layLines({ wall, scene }: DeckPlan, S: Mesher): { mesh: THREE.Mesh; lines: { tile: number; length: number }[] } {
     const pos: number[] = [];
     const at: number[] = [];
     const idx: number[] = [];
-    this.lines = scene.lines.slice(0, LINES).map((l) => ({ tile: l.tile, length: 0 }));
+    const lines = scene.lines.slice(0, LINES).map((l) => ({ tile: l.tile, length: 0 }));
     scene.lines.slice(0, LINES).forEach((line, n) => {
       const count = line.points.length / 2;
       const first = at.length;
@@ -497,7 +504,7 @@ export class Deck {
         idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
         d += long;
       }
-      (this.lines[n] as { length: number }).length = d;
+      (lines[n] as { length: number }).length = d;
       for (let i = first; i < at.length; i += 4) at[i + 3] = d - (at[i + 3] as number);
     });
     const g = new THREE.BufferGeometry();
@@ -508,7 +515,7 @@ export class Deck {
     o.name = 'powerLines';
     o.frustumCulled = false;
     o.renderOrder = 3;
-    this.root.add(o);
+    return { mesh: o, lines };
   }
 
   /**

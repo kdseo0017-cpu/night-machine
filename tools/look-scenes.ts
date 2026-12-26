@@ -9,13 +9,16 @@
  *   coming   the raid of 200 at the moment the first monster is on the map (for the stutter measurement)
  *   four     four modules full of things, with walls of all three steps, at noon
  *   drive    the base of the last day under way, in the afternoon
+ *   great-four-500-driving    the great battle at full number (tools/big/scene.ts): four or nine modules, 100 to 500 monsters, standing or driving
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { START_CONFIGS } from '../src/config';
+import { saveWorld } from '../src/core';
 import { createGameSim } from '../src/sim';
 import { fillStores } from '../src/sim/battle/rounds';
 import { Session, SIMS, type SlotFile } from '../src/ui/session';
+import { BASES, great, type Great } from './big/scene';
 
 const at = (s: Session, hour: number): boolean => s.sky.hour >= hour && s.sky.hour < hour + 1 && s.board().b.raid === null;
 
@@ -119,7 +122,21 @@ function drive(): Session {
   return s;
 }
 
-const SCENES: Record<string, () => Session> = { day: () => lastDay(12), night: () => lastDay(22), raid40: () => raid(40), raid200: () => raid(200, true), coming: () => raid(200, true, true), four, drive };
+/** Ticks after the lever: the crowd is at the walls and hardly any of it has fallen. */
+const THICK = 1350;
+
+/** The great battle opens as a save of the last day, for no menu has its start. */
+function greatBattle(what: Great): Session {
+  const { sim, world, orders } = great(what);
+  for (let i = 0; i < THICK; i++) sim.step(world, i === 0 ? orders : []);
+  const was = SIMS.lastDay;
+  const { log, diary, ...slot } = new Session({ seed: 8, start: 'lastDay' }).slot();
+  const text = saveWorld(world).replaceAll(sim.configHash, was.configHash);
+  return new Session({ ...slot, world: text, log: { ...log, endTick: world.clock.tick }, diary });
+}
+const GREAT = Object.fromEntries((Object.keys(BASES) as Great['base'][]).flatMap((base) => [100, 200, 500].flatMap((monsters) => [false, true].map((drives) => [`great-${base}-${monsters}-${drives ? 'driving' : 'standing'}`, () => greatBattle({ base, monsters, drives })] as const))));
+
+const SCENES: Record<string, () => Session> = { ...GREAT, day: () => lastDay(12), night: () => lastDay(22), raid40: () => raid(40), raid200: () => raid(200, true), coming: () => raid(200, true, true), four, drive };
 
 const [folder = 'dist/bench', ...names] = process.argv.slice(2);
 mkdirSync(folder, { recursive: true });

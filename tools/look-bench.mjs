@@ -11,6 +11,9 @@
  *   node tools/look-bench.mjs stutter [options]   a raid from the first monster on (--seconds=45, --at=12.3 names the functions of 6 pictures there): the pictures whose script takes
  *                                                 longest, and what is built and sent in them. It is played twice, and of
  *                                                 each picture the shorter time counts: what is slow by chance drops out
+ *   node tools/look-bench.mjs parts [options]     --seconds=10 of play: our own script's time in each part of a picture, the middle, the slowest of
+ *                                                 twenty and of a hundred. Played three times, the shortest time of each picture counts.
+ *                                                 --wreck: a wall falls every two thirds of a second; --slowest: the parts of the twelve slowest pictures
  *   node tools/look-bench.mjs diff <before> <after> [folder]   compares two such folders, pixel by pixel
  *
  *   --page=dist/look-bench.html  --scenes=day,night,...  --size=1680x900  --quality=high|low|light  --speed=1  --jobs=2
@@ -37,6 +40,7 @@ const QUALITY = flag('quality', 'high');
 const SPEED = +flag('speed', 1);
 const JOBS = +flag('jobs', 2);
 /** Tiles from top to bottom of the picture. */
+const viewOf = (scene) => VIEW[scene] ?? (scene.startsWith('great-nine') ? 45 : scene.startsWith('great') ? 30 : 20);
 const VIEW = { day: 20, night: 20, raid40: 20, raid200: 22, four: 26, drive: 20 };
 
 /** Megabytes of fire and smoke that are there once all of it is loaded, a little less. */
@@ -163,7 +167,7 @@ async function open(browser, scene, warm = 1.5, dry = false) {
       bench.dry = dry || (bench.quick && i < n - 2);
       (i < n - 6 ? bench.blind : bench.step)(1 / 30);
     }
-  }, [VIEW[scene] ?? 20, warm, SPEED, dry]);
+  }, [viewOf(scene), warm, SPEED, dry]);
   return page;
 }
 
@@ -214,7 +218,7 @@ async function count() {
       return { draws: T.draws / n, tris: T.tris / n, most, links: T.links, uniforms: T.uniforms / n, bufferKB: T.buffer / n / 1000, textureKB: T.texture / n / 1000, binds: T.binds / n, memory: bench.memory(), largest: bench.largest(), passes: first, painter: nightMachine.painter() };
     });
     // The script alone: nothing is drawn, so that the drawing does not take the processor from it.
-    const script = () => page.evaluate(() => { bench.dry = true; const t = []; for (let i = 0; i < 90; i++) { const a = bench.real(); bench.step(1 / 60); t.push(bench.real() - a); } bench.wait(); t.sort((a, b) => a - b); return { mid: t[45], p95: t[85], most: t[89] }; });
+    const script = () => page.evaluate(() => { bench.dry = true; const t = []; for (let i = 0; i < 180; i++) { const a = bench.real(); bench.step(1 / 60); t.push(bench.real() - a); } bench.wait(); t.sort((a, b) => a - b); const at = (k) => t[Math.min(t.length - 1, Math.floor(k * t.length))]; return { mid: at(0.5), p95: at(0.95), p99: at(0.99), most: at(1) }; });
     await script();
     const js = await script();
     await cdp.send('HeapProfiler.enable');
@@ -224,7 +228,7 @@ async function count() {
     let garbage = 0;
     const by = new Map();
     (function walk(node) { garbage += node.selfSize; const k = `${node.callFrame.functionName || '(anonymous)'}:${node.callFrame.lineNumber}`; by.set(k, (by.get(k) ?? 0) + node.selfSize); node.children.forEach(walk); })(profile.head);
-    let hot = [];
+    let hot = [], wholes = [];
     if (args.includes('--profile')) {
       await cdp.send('Profiler.enable');
       await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
@@ -233,19 +237,28 @@ async function count() {
       const { profile: p } = await cdp.send('Profiler.stop');
       const self = new Map(), dt = p.timeDeltas, idx = new Map(p.nodes.map((q) => [q.id, q]));
       p.samples.forEach((id, i) => { const { callFrame: c } = idx.get(id), k = `${c.functionName || '(anonymous)'}:${c.lineNumber}`; self.set(k, (self.get(k) ?? 0) + dt[i]); });
-      hot = [...self].sort((a, b) => b[1] - a[1]).slice(0, 28).map(([k, v]) => `${k} ${(v / 90 / 1000).toFixed(3)}`);
+      // Each function once per branch, so that one that calls itself is not counted twice.
+      const own = new Map(), whole = new Map();
+      p.samples.forEach((id, i) => own.set(id, (own.get(id) ?? 0) + dt[i]));
+      const walk = (q, above) => { const k = `${q.callFrame.functionName || '(anonymous)'}:${q.callFrame.lineNumber}`, inner = new Set(above).add(k); let t = own.get(q.id) ?? 0; for (const c of q.children ?? []) t += walk(idx.get(c), inner); if (!above.has(k)) whole.set(k, (whole.get(k) ?? 0) + t); return t; };
+      walk(p.nodes[0], new Set());
+      // --under=update:59000 or --under=hud: only what that function calls.
+      const under = flag('under', '');
+      if (under) { whole.clear(); const find = (q) => { const k = `${q.callFrame.functionName}:${q.callFrame.lineNumber}`; if (k === under || q.callFrame.functionName === under) walk(q, new Set()); else for (const c of q.children ?? []) find(idx.get(c)); }; find(p.nodes[0]); }
+      wholes = [...whole].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([k, v]) => `${k} ${(v / 180 / 1000).toFixed(3)}`);
+      hot = [...self].sort((a, b) => b[1] - a[1]).slice(0, 28).map(([k, v]) => `${k} ${(v / 180 / 1000).toFixed(3)}`);
     }
     await page.close();
-    return { ...card, js, garbageKB: garbage / 60 / 1000, garbageBy: [...by].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${k} ${(v / 60 / 1000).toFixed(1)}`), hot };
+    return { ...card, js, garbageKB: garbage / 60 / 1000, garbageBy: [...by].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${k} ${(v / 60 / 1000).toFixed(1)}`), hot, wholes };
   });
   for (const [scene, r] of rows) {
-    console.log(`\n${scene}  ${QUALITY} ${W}x${H}: ${r.draws.toFixed(0)} draws (most ${r.most.draws}), ${(r.tris / 1e3).toFixed(0)}k triangles, ${r.passes.length} passes, ${r.uniforms.toFixed(0)} uniforms, ${r.binds.toFixed(0)} target switches, upload ${r.bufferKB.toFixed(0)}+${r.textureKB.toFixed(0)} KB, memory ${r.memory.toFixed(0)} MB, ${r.links} shaders built, ${r.painter.programs} in all; script ${r.js.mid.toFixed(1)} ms (95%: ${r.js.p95.toFixed(1)}, most ${r.js.most.toFixed(1)}), garbage ${r.garbageKB.toFixed(0)} KB`);
+    console.log(`\n${scene}  ${QUALITY} ${W}x${H}: ${r.draws.toFixed(0)} draws (most ${r.most.draws}), ${(r.tris / 1e3).toFixed(0)}k triangles, ${r.passes.length} passes, ${r.uniforms.toFixed(0)} uniforms, ${r.binds.toFixed(0)} target switches, upload ${r.bufferKB.toFixed(0)}+${r.textureKB.toFixed(0)} KB, memory ${r.memory.toFixed(0)} MB, ${r.links} shaders built, ${r.painter.programs} in all; script ${r.js.mid.toFixed(1)} ms (95%: ${r.js.p95.toFixed(1)}, 99%: ${r.js.p99.toFixed(1)}, most ${r.js.most.toFixed(1)}), garbage ${r.garbageKB.toFixed(0)} KB`);
     if (args.includes('--long')) {
       console.log(`  passes: ${r.passes.map((p) => `${p.to} ${p.w}x${p.h} ${p.draws}d ${(p.tris / 1e3).toFixed(0)}k`).join(' | ')}`);
       console.log(`  largest MB: ${r.largest.join(', ')}`);
       console.log(`  garbage KB: ${r.garbageBy.join(', ')}`);
     }
-    if (r.hot.length > 0) console.log(`  script ms: ${r.hot.join(', ')}`);
+    if (r.hot.length > 0) console.log(`  script ms: ${r.hot.join(', ')}\n  with all they call: ${r.wholes.join(', ')}`);
   }
   const out = flag('out', '');
   if (out) writeFileSync(resolve(out), JSON.stringify(Object.fromEntries(rows)));
@@ -349,6 +362,43 @@ async function stutter() {
   console.log(`longest script:\n${ms.slice(0, 14).map(line).join('\n')}\nmost sent:\n${by('sent').slice(0, 8).map(line).join('\n')}\nmost buffers made:\n${by('made').slice(0, 5).map(line).join('\n')}`);
 }
 
+async function parts() {
+  const n = +flag('seconds', 10) * 60;
+  const rows = await all(async (browser, scene) => {
+    let best = null, hash = '';
+    for (let round = 0; round < 3; round++) {
+      const page = await open(browser, scene, 0.5, true);
+      const r = await page.evaluate(({ n, wreck }) => {
+        bench.dry = bench.live = true;
+        const { map } = nightMachine.world().state, walls = Object.keys(map.base).filter((k, i) => i % 7 === 0 && !map.base[k].wrecked);
+        const spent = {}, out = [];
+        globalThis.clocked = (name, run) => { const t = bench.real(); try { return run(); } finally { spent[name] = (spent[name] ?? 0) + bench.real() - t; } };
+        for (let i = 0; i < n; i++) {
+          for (const k of Object.keys(spent)) spent[k] = 0;
+          if (wreck && i % 40 === 0 && walls.length > 0) nightMachine.send({ type: 'debug.wreck', tile: Number(walls.shift()) });
+          const t = bench.real();
+          bench.step(1 / 60);
+          out.push({ ...spent, 'the whole picture': bench.real() - t });
+        }
+        return { out, hash: nightMachine.hash(), left: nightMachine.monsters().length };
+      }, { n, wreck: args.includes('--wreck') });
+      await page.close();
+      if (best && hash !== r.hash) console.log(`${scene}: the games differ: the times are not comparable`);
+      hash = r.hash;
+      best = best ? best.map((a, i) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(r.out[i])])].map((k) => [k, Math.min(a[k] ?? 0, r.out[i][k] ?? 0)]))) : r.out;
+      best.left = r.left;
+    }
+    return { best, hash, left: best.left };
+  });
+  for (const [scene, { best, hash, left }] of rows) {
+    console.log(`\n${scene}  ${QUALITY} ${W}x${H}, speed ${SPEED}, ${n / 60} s, ${left} monsters at the end, world ${hash}\n  ${''.padEnd(32)} middle  1 in 20 1 in 100  longest`);
+    const names = [...new Set(best.flatMap((x) => Object.keys(x)))];
+    const list = names.map((name) => { const t = best.map((x) => x[name] ?? 0).sort((a, b) => a - b), at = (k) => t[Math.min(t.length - 1, Math.floor(k * t.length))]; return [name, at(0.5), at(0.95), at(0.99), at(1)]; });
+    if (args.includes('--slowest')) for (const [i, x] of best.map((x, i) => [i, x]).sort((a, b) => b[1]['the whole picture'] - a[1]['the whole picture']).slice(0, 12)) console.log(`  picture ${i}: ${Object.entries(x).filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`);
+    for (const [name, ...t] of list.filter((x) => x[2] >= 0.05).sort((a, b) => b[2] - a[2])) console.log(`  ${name.padEnd(32)}${t.map((v) => v.toFixed(2).padStart(7)).join('  ')}`);
+  }
+}
+
 /** In a pause the card rests, but not one change may be missed: how many pictures are drawn while nothing, then something, changes? */
 async function pause() {
   await all(async (browser, scene) => {
@@ -400,6 +450,7 @@ if (what === 'count') await count();
 else if (what === 'time') await time();
 else if (what === 'shoot') await shoot(resolve(x));
 else if (what === 'pause') await pause();
+else if (what === 'parts') await parts();
 else if (what === 'stutter') await stutter();
 else if (what === 'diff') diff(resolve(x), resolve(y), z && resolve(z));
-else throw new Error(`count, time, shoot, pause, stutter or diff, not ${what}`);
+else throw new Error(`count, time, shoot, pause, stutter, parts or diff, not ${what}`);

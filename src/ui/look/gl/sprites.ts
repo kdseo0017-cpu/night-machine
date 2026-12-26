@@ -85,7 +85,7 @@ const READS = ['uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeAp
 export function puffMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'puffs',
-    uniforms: sharedUniforms(...READS, 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull', 'uEat', 'uEatBand', 'uEatCol'),
+    uniforms: sharedUniforms(...READS, 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull', 'uHullN', 'uEat', 'uEatBand', 'uEatCol'),
     vertexShader: /* glsl */ `
       attribute vec4 iA; // centre, size
       attribute vec4 iB; // colour, opacity

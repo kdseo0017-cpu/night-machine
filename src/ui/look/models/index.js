@@ -33,3 +33,4 @@ export * as otter from './kit/otter.js';
 export * as monster from './kit/monster.js';
 export * as shelled from './kit/shelled.js';
 export * as modelDims from './view/dims.js';
+export * as body from './kit/body.js';
