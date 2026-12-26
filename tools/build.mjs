@@ -9,6 +9,7 @@
 //                                             by hand: needs the git history and the scenes of dist/tools/look-scenes.mjs)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 //   node tools/build.mjs listen   -> dist/listening-page.html (the music by situation, to be heard; by hand)
+//   node tools/build.mjs speed [stamp] -> dist/speed-check.html (the great battles in every quality, measured on a real computer; touches no save; by hand)
 //   node tools/build.mjs board [stamp] -> dist/sound-board.html (every effect, to be heard and chosen; by hand)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
@@ -76,6 +77,23 @@ async function buildGame(more = {}) {
   await buildPage({ entry: join(ui, 'main.ts'), page: join(ui, 'index.html'), css: ['style.css', 'startScreen.css'].map((f) => readFileSync(join(ui, f), 'utf8')).join(''), out: 'night-machine.html', battles: true, ...more });
 }
 
+// The director reads Korean time.
+const koreanTime = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(5, 16).replace('T', ' ');
+
+/** The whole game with tools/speed/measure.ts in the place of its own measurement. */
+async function buildSpeed(stamp = koreanTime()) {
+  const own = join(root, 'tools', 'speed');
+  const out = join(root, 'dist', 'speed-check.html');
+  let swapped = 0;
+  const plugins = [{ name: 'speed', setup: (b) => b.onResolve({ filter: /^\.\/measure$/ }, () => (swapped++, { path: join(own, 'measure.ts') })) }];
+  await buildGame({ out: 'speed-check.html', plugins });
+  if (swapped !== 1) throw new Error(`build speed: src/ui/main.ts asks for ./measure ${swapped} times`);
+  const text = readFileSync(out, 'utf8');
+  const head = `<title>속도 재기 1 · ${stamp}</title>\n<script>${readFileSync(join(own, 'storage.js'), 'utf8')}</script>\n<style>${readFileSync(join(own, 'speed.css'), 'utf8')}</style>`;
+  if (text.split('<title>Night Machine</title>').length !== 2) throw new Error('build speed: the page has another title');
+  writeFileSync(out, text.replace('<title>Night Machine</title>', () => head));
+}
+
 /** The commit whose look the firing range shows as "before": the last one before the guns were worked on. */
 const BEFORE = 'e526ffd';
 
@@ -138,6 +156,7 @@ if (target === 'game') await buildGame();
 else if (target === 'light') await buildGame({ out: 'night-machine-light.html', quality: 'light' });
 else if (target === 'release') await buildGame({ out: 'night-machine-release.html', release: true });
 else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false, plugins: [pictureClocks()] });
+else if (target === 'speed') await buildSpeed(process.argv[3]);
 else if (target === 'range') await buildRange();
 else if (target === 'listen') {
   const listen = join(root, 'tools', 'listen');
@@ -147,8 +166,7 @@ else if (target === 'listen') {
 }
 else if (target === 'board') {
   const listen = join(root, 'tools', 'listen');
-  // The director reads Korean time.
-  const stamp = process.argv[3] ?? new Date(Date.now() + 9 * 3_600_000).toISOString().slice(5, 16).replace('T', ' ');
+  const stamp = process.argv[3] ?? koreanTime();
   const text = (await pageOf({ entry: join(listen, 'board.ts'), page: join(listen, 'board.html') })).replace('<!--__BAKED__-->', '').replace('<!--__STAMP__-->', stamp);
   writeFileSync(join(root, 'dist', 'sound-board.html'), text);
   console.log(`built dist/sound-board.html ${(text.length / 1024).toFixed(0)} KB`);
