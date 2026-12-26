@@ -206,7 +206,7 @@ describe('alarms', () => {
     o!.down = false;
     // Neither with their cause nor after days do they go.
     p!.told = [];
-    session.world.clock.colonyTick += 72 * session.hourTicks;
+    session.world.clock.tick += 72 * session.hourTicks;
     expect(letters()).toEqual([`overwork.${p!.id}`, `mood.${p!.id}`, 'spoiled']);
     notes.close('all');
     expect(notes.chips(session, board)).toEqual([]);
@@ -231,7 +231,7 @@ describe('alarms', () => {
     const next = ['next', t('chip.next', { project: t(`project.${first}`) }), false];
     expect(chips()).toEqual([next]);
     // Not gone after a day, nor with a new page.
-    session.world.clock.colonyTick += 48 * session.hourTicks;
+    session.world.clock.tick += 48 * session.hourTicks;
     expect(new Notes().chips(session, board).map((c) => c.id)).toEqual(['next']);
     b.research.line = [rest[0]!];
     expect(chips()).toEqual([]);

@@ -220,12 +220,14 @@ describe('the flame turret', () => {
     expect(eventsOf(events, 'shot')).toEqual([]);
   });
 
-  it('burns only with the lever down and a monster in reach', () => {
+  it('burns only at the anchor and with a monster in reach, whatever the lever', () => {
     const away = range(mine, [[4, -FLAME.range - 1]], 'shard', 1e6);
     expect(eventsOf(away.t.run(2 * TICKS), 'flame')).toEqual([]);
     const { t } = range(mine, [[4, -2]], 'shard', 1e6);
     t.run(TICKS);
     t.step({ type: 'lever.set', down: false });
+    expect(eventsOf(t.run(TICKS), 'flame').length).toBeGreaterThan(0);
+    t.step({ type: 'travel.set', moving: true });
     expect(eventsOf(t.run(TICKS), 'flame')).toEqual([]);
   });
 

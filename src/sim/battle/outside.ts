@@ -14,7 +14,7 @@ import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor, swapSpots } from './placement';
 import { practise } from './skills';
-import { crush, groundKey, tileOfGround } from './terrain';
+import { crush, fieldKey, groundKey, richAt, tileOfGround } from './terrain';
 import type { Otter } from './types';
 import { FAR, canGoOut, claimed, isCutOff, mainDeck, mayStay, nearest, offDeck, offLimits, reachOf, sidesOf, type Reach, type Spot } from './ways';
 
@@ -32,8 +32,35 @@ export function leftIn(g: Board, tile: TileIndex): number {
   return def ? (g.b.land.left[keyOf(g, tile)] ?? def.amount) : 0;
 }
 
+/** What digging at a tile brings. */
+export interface Ground {
+  item: string;
+  /** Pieces in a game hour, at the pace of the tables. */
+  perHour: number;
+  /** A rock or a vein is dug out one day; the bare ground never is. */
+  ends: boolean;
+  /** Bare ground on a field that still holds some. */
+  rich: boolean;
+}
+
+/** What can be dug at a tile, near or far: the rock or vein that stands there, else the bare ground itself, as under a rig. null = the machine or an old bunker stands there. */
+export function digAt(g: Board, tile: TileIndex): Ground | null {
+  const { d, cfg, b } = g;
+  const def = landAt(d, cfg, tile);
+  if (def) return { item: def.item, perHour: def.perHour, ends: true, rich: false };
+  if (!inBounds(g.map, tile) || d.deck[tile] === 1 || d.ground[tile] !== 1 || d.bunker.has(tile)) return null;
+  const { item, perHour, fieldPace } = cfg.land.bare;
+  const rich = richAt(cfg, d.seed, b, (tile % d.width) + b.travel.x, Math.floor(tile / d.width) + b.travel.y, d.known);
+  return { item, perHour: perHour * (rich ? fieldPace : 1), ends: false, rich };
+}
+
 export function isMarked(g: Board, tile: TileIndex): boolean {
   return g.b.land.marked[keyOf(g, tile)] === true;
+}
+
+/** Is this a place to dig that has a panel: a rock, a vein, or bare ground that is marked? */
+export function hasSpot(g: Board, tile: TileIndex): boolean {
+  return (g.d.land[tile] ?? 0) !== 0 || isMarked(g, tile);
 }
 
 /** Is the tile near enough to the machine to be dug at? */
@@ -46,10 +73,13 @@ export function inDigReach(g: Board, tile: TileIndex): boolean {
   return modulesOf(g.b).some((m) => by(x, m.x) ** 2 + by(y, m.y) ** 2 <= g.cfg.land.digTiles ** 2);
 }
 
-/** Everything that can be dug and hangs together with this tile, of one kind; a great lode is one thing even where a trench cuts it in two. A click marks all of it. */
+/**
+ * Everything that can be dug and hangs together with this tile, of one kind; a great lode is one thing even where a trench
+ * cuts it in two. A click marks all of it. Bare ground is one tile, or as much as is marked there on or off a field.
+ */
 export function patchOf(g: Board, tile: TileIndex): TileIndex[] {
   const kind = g.d.land[tile] ?? 0;
-  if (kind === 0) return [];
+  if (kind === 0) return spotOf(g, tile);
   const inLode = g.d.lode[tile] === 1;
   const out = [tile];
   for (const t of out) {
@@ -63,17 +93,35 @@ export function patchOf(g: Board, tile: TileIndex): TileIndex[] {
   return inLode ? out.filter((t) => g.d.land[t] === kind) : out;
 }
 
+function spotOf(g: Board, tile: TileIndex): TileIndex[] {
+  const here = digAt(g, tile);
+  if (!here) return [];
+  const out = new Set([tile]);
+  if (!isMarked(g, tile)) return [tile];
+  for (const t of out) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const n = t + dy * g.d.width + dx;
+        if (out.has(n) || !isMarked(g, n)) continue;
+        const there = digAt(g, n);
+        if (there && !there.ends && there.rich === here.rich) out.add(n);
+      }
+    }
+  }
+  return [...out];
+}
+
 /** Tiles that are marked, always in the same order. */
 export function markedTiles(g: Board): TileIndex[] {
   return Object.keys(g.b.land.marked).map((key) => tileOfGround(g.b, key, g.d.width, g.d.height)).sort((p, q) => p - q);
 }
 
-/** Marks rocks and veins for digging, or takes the marks off. Of many tiles those count that can be marked. */
+/** Marks rocks, veins and bare ground for digging, or takes the marks off. Of many tiles those count that can be marked. */
 export function markDig(g: Battle, tiles: readonly TileIndex[], on: boolean): CommandResult {
   const no = (reason: string): CommandResult => ({ ok: false, reason });
   const { marked } = g.b.land;
   if (on && g.b.travel.phase !== 'anchored' && g.b.travel.phase !== 'lowering') return no('notAnchored');
-  const there = tiles.filter((t) => inBounds(g.map, t) && g.d.land[t] !== 0);
+  const there = tiles.filter((t) => digAt(g, t) !== null);
   if (there.length === 0) return no('noRock');
   const near = on ? there.filter((t) => inDigReach(g, t)) : there;
   if (near.length === 0) return no('tooFar');
@@ -86,12 +134,19 @@ export function markDig(g: Battle, tiles: readonly TileIndex[], on: boolean): Co
     if (on) marked[keyOf(g, t)] = true;
     else delete marked[keyOf(g, t)];
   }
+  dropOrders(g);
   return { ok: true };
+}
+
+/** An order to dig somewhere ends with the mark there. */
+export function dropOrders(g: Battle): void {
+  for (const o of g.b.otters) if (o.errand?.at === 'dig' && !isMarked(g, o.errand.id)) o.errand = null;
 }
 
 /** The machine rolls off: what lies outside stays behind at its place, and nothing is marked any more. */
 export function leaveBehind(g: Battle): void {
   g.b.land.marked = {};
+  dropOrders(g);
   for (const key of Object.keys(g.b.stock)) {
     if (!offDeck(g, Number(key))) continue;
     leaveHeap(g, Number(key));
@@ -159,6 +214,7 @@ export function crushRocks(g: Battle): void {
 /** Nobody digs under the machine, or in ground that it closes in. */
 export function unmarkUnder(g: Battle): void {
   for (const tile of markedTiles(g)) if (g.d.deck[tile] === 1 || g.d.enclosed[tile] === 1) delete g.b.land.marked[keyOf(g, tile)];
+  dropOrders(g);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -274,58 +330,79 @@ export function digStop(g: Board): 'noRoom' | 'noWay' | null {
   const marked = markedTiles(g);
   const up = g.b.otters.filter((o) => !o.down);
   if (marked.length === 0 || up.length === 0 || !canGoOut(g) || loadsComing(g) > 0) return null;
-  const items = new Set(marked.flatMap((t) => landAt(g.d, g.cfg, t)?.item ?? []));
+  const items = new Set(marked.flatMap((t) => digAt(g, t)?.item ?? []));
   if (![...items].some((item) => hasPlace(g, item))) return 'noRoom';
   return up.some((o) => findDig(g, o, reachOf(g, o))) ? null : 'noWay';
 }
 
-/** The nearest marked rock or vein an otter can dig at, and where it stands for it. `item` = only what gives this. */
-export function findDig(g: Board, o: Otter, reach: Reach, item?: string): (Spot & { dig: TileIndex }) | null {
+/**
+ * The nearest marked place an otter can dig at, and where it stands for it. `item` = only what gives this. Rocks and veins
+ * come before the bare ground: that never ends, and whatever else is marked would wait for ever [Claude, for testing].
+ * What another one was sent to is left to that one. `told` = this tile and no other: whoever digs there makes room.
+ */
+export function findDig(g: Board, o: Otter, reach: Reach, item?: string, told?: TileIndex): (Spot & { dig: TileIndex; ends: boolean }) | null {
   if (!canGoOut(g)) return null;
   const others = claimed(g, o);
+  const sitter = told === undefined ? undefined : g.b.otters.find((x) => x !== o && x.dig?.tile === told);
+  if (sitter) others.delete(sitter.post);
+  const taken = (dig: TileIndex): boolean => told === undefined && g.b.otters.some((x) => x !== o && (x.dig?.tile === dig || (x.errand?.at === 'dig' && x.errand.id === dig)));
   const places: Record<string, boolean> = {};
-  let best: (Spot & { dig: TileIndex }) | null = null;
-  for (const dig of markedTiles(g)) {
-    const def = landAt(g.d, g.cfg, dig);
-    if (!def || (item !== undefined && def.item !== item) || g.b.otters.some((x) => x !== o && x.dig?.tile === dig)) continue;
+  let best: (Spot & { dig: TileIndex; ends: boolean }) | null = null;
+  for (const dig of told === undefined ? markedTiles(g) : [told]) {
+    const def = digAt(g, dig);
+    if (!def || !isMarked(g, dig) || (best?.ends && !def.ends) || (item !== undefined && def.item !== item) || taken(dig)) continue;
     if (item === undefined && !(places[def.item] ??= hasPlace(g, def.item, o))) continue;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const tile = dig + dy * g.d.width + dx;
         const cost = reach.of(tile);
-        if (cost < (best?.cost ?? FAR) && offDeck(g, tile) && !others.has(tile)) best = { tile, cost, dig };
+        if (cost < (!best || (def.ends && !best.ends) ? FAR : best.cost) && offDeck(g, tile) && !others.has(tile)) best = { tile, cost, dig, ends: def.ends };
       }
     }
   }
   return best;
 }
 
-/** One tick at a rock or vein. Piece by piece goes into the load; when that is full, or nothing marked is left, it lets go. */
+/**
+ * One tick at a rock, a vein or the bare ground. Piece by piece goes into the load; when that is full, or nothing marked is
+ * left, it lets go. Bare ground would hold it all day: there it brings in what it has after the hours of a stint, with the
+ * piece it is at, and looks again at what there is to do [Claude, for testing].
+ */
 export function digOn(g: Battle, o: Otter): void {
   const { dig } = o;
   const { b, d } = g;
-  const def = dig && landAt(d, g.cfg, dig.tile);
+  const def = dig && digAt(g, dig.tile);
   if (!dig || !def || !isMarked(g, dig.tile)) return moveOn(g, o);
   const { mining: skill } = g.cfg.skills.columns;
   practise(g, o, skill);
+  if (!def.ends) o.stint--;
   dig.progress += Math.round(1000 * workSpeed(g, o, skill));
   if (dig.progress < Math.round(hourTicks(g.config) / def.perHour) * 1000) return;
   dig.progress = 0;
-  const key = keyOf(g, dig.tile);
-  const left = leftIn(g, dig.tile) - 1;
-  b.land.left[key] = left;
   o.carry = { item: def.item, amount: (o.carry?.amount ?? 0) + 1, fresh: 1 };
   change(b.made, def.item, 1);
   change(b.dug, def.item, 1);
+  if (!def.ends) {
+    if (def.rich) change(b.land.pumped, fieldKey(g.cfg, (dig.tile % d.width) + b.travel.x, Math.floor(dig.tile / d.width) + b.travel.y), 1);
+    if (o.stint <= 0) {
+      leaveWork(g, o);
+      o.lookAt = g.tick;
+    } else if (spare(g, o, def.item) < 1) moveOn(g, o);
+    return;
+  }
+  const key = keyOf(g, dig.tile);
+  const left = leftIn(g, dig.tile) - 1;
+  b.land.left[key] = left;
   if (left === 0) {
     delete b.land.marked[key];
+    dropOrders(g);
     layGround(d, b, g.config);
     g.ctx.emit({ type: 'land.dug', tile: dig.tile, item: def.item });
   }
   if (spare(g, o, def.item) < 1 || left === 0) moveOn(g, o);
 }
 
-/** The next rock or vein with more of the same, while there is room in its load; else it is done outside. */
+/** The next place with more of the same, while there is room in its load; else it is done outside. */
 function moveOn(g: Battle, o: Otter): void {
   const item = o.carry?.item;
   const next = item !== undefined && spare(g, o, item) > 0 ? findDig(g, o, reachOf(g, o), item) : null;

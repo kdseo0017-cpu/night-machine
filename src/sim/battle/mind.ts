@@ -22,7 +22,7 @@ import { chooseFood, mealDue } from './food';
 import { amountOf, haulStands, lay, leaveMeal, room } from './goods';
 import { isAftermath, leaveWork, onHull } from './jobs';
 import { dutyNow, wake } from './needs';
-import { homeSpot, isOutside, laySpot, wayBack } from './outside';
+import { digAt, homeSpot, isOutside, laySpot, wayBack } from './outside';
 import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
 import { jobTiles, otterFloor } from './placement';
 import type { Otter } from './types';
@@ -71,10 +71,16 @@ function drop(g: Battle, o: Otter): void {
 // The lines. Each one says whether the otter is busy with it now, starting it if need be.
 // ------------------------------------------------------------------------------------------------
 
+/** An order to dig bare ground has no end of its own: the first need that comes before it ends it. */
+function leaveGround(g: Battle, o: Otter): void {
+  if (o.errand?.at === 'dig' && !digAt(g, o.errand.id)?.ends) o.errand = null;
+}
+
 function toTable(g: Battle, o: Otter): boolean {
   if (!mealDue(g, o)) return false;
   const food = chooseFood(g, o, o);
   if (!food) return false;
+  leaveGround(g, o);
   if (o.asleep) {
     const { forced } = o;
     wake(g, o, true);
@@ -100,8 +106,13 @@ const warningMeal = (g: Battle, o: Otter): boolean => o.hunger < g.cfg.day.hunge
 const errand = (g: Battle, o: Otter): boolean => {
   const to = o.errand;
   if (!to || o.outfit !== 'work') return false;
+  if (to.at === 'dig') {
+    if (o.dig?.tile === to.id) return true;
+    // What it carries is brought away first, its last load from there as well.
+    if (o.carry && canGoOut(g)) return false;
+  }
   const coming = (x: Otter): boolean => to.at === 'job' && (x.haul?.clears === to.id || (x.haul?.to.at === 'job' && x.haul.to.id === to.id));
-  if (coming(o) || (to.at === 'job' ? o.job : o.device) === to.id) return true;
+  if (coming(o) || (to.at === 'job' ? o.job : to.at === 'object' ? o.device : -1) === to.id) return true;
   const take = findErrand(g, o, to);
   if (take) {
     drop(g, o);
@@ -176,6 +187,7 @@ const ordinarySleep = (g: Battle, o: Otter): boolean => sleepy(g, o) && toBed(g,
 /** To bed, or down on the floor where it stands when there is none. */
 function toBed(g: Battle, o: Otter, forced: boolean): boolean {
   if (o.bed >= 0) return true;
+  leaveGround(g, o);
   drop(g, o);
   o.forced = forced;
   if (o.outfit === 'gear') {
@@ -256,7 +268,10 @@ const earlySleep = (g: Battle, o: Otter): boolean => !keepsAwake(g) && restsEarl
  * again at once.
  */
 function comesIn(g: Battle, o: Otter): boolean {
-  if (!canGoOut(g) || !mayWork(g, o) || o.errand || o.wornOut || (o.rest === 0 && o.activity !== 'overwork') || sleepy(g, o)) return true;
+  if (!canGoOut(g) || o.wornOut || (o.rest === 0 && o.activity !== 'overwork')) return true;
+  // Where it was sent, only what comes before an order brings it in.
+  if (o.errand?.at === 'dig' && o.errand.id === o.dig?.tile) return o.hunger < g.cfg.day.hunger.low && mealDue(g, o) && chooseFood(g, o, o) !== null;
+  if (!mayWork(g, o) || o.errand || sleepy(g, o)) return true;
   return mealDue(g, o) && chooseFood(g, o, o) !== null;
 }
 
@@ -394,7 +409,7 @@ function tilesWhere(g: Battle, good: (t: TileIndex) => boolean): TileIndex[] {
  */
 export function assignFuel(g: Battle): void {
   const { b, cfg } = g;
-  if (g.ctx.state.combat || !fuelUrgent(g)) return;
+  if (!fuelUrgent(g)) return;
   const able = b.otters.filter((o) => !o.down && !isCalled(g, o) && o.order < 0 && o.swapping === 0 && !fuelTrip(g, o));
   // One on rest cure is as good as asleep, even on its way to a meal (docs/design/body-rooms-care.md, 7.3).
   const resting = (o: Otter): boolean => o.asleep || o.activity === 'cure';
@@ -440,7 +455,7 @@ export function assignFuel(g: Battle): void {
     }
   }
   const soon = skyAt(g.config, calendarTick(b, g.ctx.world.clock)).toDark <= dayTicks(g.config);
-  if (!(b.fuel.ordered || b.travel.phase === 'moving' || awaitsFuel(b.travel) || soon) || b.otters.some((o) => fuelTrip(g, o))) return;
+  if (!(b.fuel.ordered || b.travel.phase === 'moving' || awaitsFuel(b.travel) || soon || !b.fuel.running) || b.otters.some((o) => fuelTrip(g, o))) return;
   const last = (o: Otter): number => (o.forced || o.wornOut || o.activity === 'cure' ? 1 : 0);
   for (const o of able.filter((x) => resting(x) && !x.care).sort((p, q) => last(p) - last(q) || q.rest - p.rest)) if (send([o])) return;
 }

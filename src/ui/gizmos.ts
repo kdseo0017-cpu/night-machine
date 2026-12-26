@@ -10,7 +10,6 @@ const LIGHT = '#dfe6ec';
 const STEEL = '#8b98a4';
 export const SIGNS = {
   arm: flat([STEEL, 'M0 5h11l1-2h2v2h4v3h-6l-1 3H8l-1 6H3l1-6-4 1z'], [LIGHT, 'M0 5h18v1.500H0z'], ['#4b545d', 'M4 11h4l-1 6H3z']),
-  shock: flat(['#7fd0ff', 'M2 6h4v6H2zM8 4c3 3 3 7 0 10l-1.500-1.500c2-2 2-5 0-7zM12 1c5 5 5 11 0 16l-1.500-1.500c4-4 4-9 0-13z']),
   activity: flat([LIGHT, 'M10 1a3 3 0 1 1-4 4zM6 8l5-1 3 4 3 1-1 2-4-1-2-3-2 3 3 3-3 3-1-2-3-3-3 1-2-2 4-1z']),
   diet: flat(['#c9a066', 'M1 9h16c0 5-3 8-8 8s-8-3-8-8z'], [LIGHT, 'M1 9h16v1.500H1z'], [STEEL, 'M5 2h1.500v5H5zM8.500 1H10v6H8.500zM12 2h1.500v5H12z']),
   day: flat(['#ffd23e', 'M9 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM8 0h2v3H8zM8 15h2v3H8zM0 8h3v2H0zM15 8h3v2h-3z']),

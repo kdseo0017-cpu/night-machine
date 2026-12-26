@@ -63,10 +63,18 @@ function claimsOf(g: Board, j: Job): TileIndex[] {
   return front < 0 ? jobTiles(g, j) : [...jobTiles(g, j), front];
 }
 
+/**
+ * A rack for a crop that is built in the place of one for another crop: the old one is taken down as a part of the work,
+ * and grows on until then [director 2026-12-26].
+ */
+export function isSwap(g: Board, j: Pick<Job, 'kind' | 'layer' | 'tile'>): boolean {
+  return j.kind === 'build' && j.layer === 'crop' && g.b.crops[String(j.tile)] !== undefined && !goes(g, 'crop', j.tile);
+}
+
 /** All that is not yet as a plan needs it. */
 function needsOf(g: Board, j: Job): Need[] {
-  // What is raised in place has its place.
-  if ((j.kind !== 'build' && j.kind !== 'move') || j.layer === 'deck' || isHung(g, j) || isRaise(g.map, j)) return [];
+  // What is raised or changed in place has its place.
+  if ((j.kind !== 'build' && j.kind !== 'move') || j.layer === 'deck' || isHung(g, j) || isRaise(g.map, j) || isSwap(g, j)) return [];
   const { map, b, d } = g;
   const out: Need[] = [];
   const until = (job: Job | null): void => {

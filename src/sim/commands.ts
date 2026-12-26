@@ -60,15 +60,6 @@ export const handlers: CommandHandlers = {
     if (!isNum(cmd.tile) || !isBool(cmd.locked)) return BAD_PAYLOAD;
     return setDoorLocked(ctx.state.map, ctx.derived.map, cmd.tile, cmd.locked);
   },
-  'debug.combat'(ctx, cmd) {
-    if (!isBool(cmd.on)) return BAD_PAYLOAD;
-    if (ctx.state.battle) return IN_BATTLE;
-    if (ctx.state.combat !== cmd.on) {
-      ctx.state.combat = cmd.on;
-      ctx.emit({ type: 'combat.changed', on: cmd.on });
-    }
-    return { ok: true };
-  },
   'debug.map'(ctx, cmd) {
     if (!isNum(cmd.width) || !isNum(cmd.height) || !isNumArray(cmd.buildable)) return BAD_PAYLOAD;
     const max = ctx.config.map.maxSide;

@@ -404,12 +404,6 @@ export class GroundSigns {
     const { marking, aim } = signs;
     // What the picked turrets burn, or would with a click: light on their field, in the colour of fire.
     if (aim && 'turrets' in aim.by) this.area(K.uses, new Set(aim.tiles), width, GROUND_Y + 0.01);
-    else if (aim) {
-      const at = (kind: number, t: number, high: number, half: number): void => this.cell(kind, (t % width) + 0.5, high, Math.floor(t / width) + 0.5, half, half);
-      for (const w of aim.walls) at(w === aim.wall ? K.ok : K.hover, w, this.top(board, w, false), 0.48);
-      for (const t of aim.tiles) at(K.ok, t, GROUND_Y, 0.48);
-      for (const m of board.b.monsters) if (aim.caught.includes(m.id)) at(K.hover, m.y * width + m.x, GROUND_Y, 0.42);
-    }
     if (marking) {
       for (const t of marking.tiles) this.cell(marking.on ? K.repair : K.blocked, (t % width) + 0.5, GROUND_Y + this.standing(board, t), Math.floor(t / width) + 0.5, 0.46, 0.46);
       const { box } = marking;

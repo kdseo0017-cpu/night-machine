@@ -42,7 +42,7 @@ describe('texts', () => {
       for (const found of readFileSync(file, 'utf8').matchAll(/(?:no|reject)\('([a-zA-Z]+)'\)|reason: '([a-zA-Z]+)'/g)) reasons.add((found[1] ?? found[2]) as string);
     }
     for (const found of ['placement', 'errands'].map((x) => readFileSync(`src/sim/battle/${x}.ts`, 'utf8')).join().matchAll(/(?:return|\?|:|[^=]=) '([a-z][a-zA-Z]+)'/g)) {
-      if (!['mount', 'base', 'object', 'crop', 'auto', 'ordered', 'job', 'repair', 'raid', 'build', 'move', 'demolish'].includes(found[1] as string)) reasons.add(found[1] as string);
+      if (!['mount', 'base', 'object', 'crop', 'auto', 'ordered', 'job', 'dig', 'repair', 'raid', 'build', 'move', 'demolish'].includes(found[1] as string)) reasons.add(found[1] as string);
     }
     expect(reasons.size).toBeGreaterThan(20);
     const foundation = ['badSize', 'mountAttached', 'alreadyWrecked', 'notWrecked'];
@@ -245,8 +245,11 @@ describe('a session', () => {
     expect(line('leave', 0)).toBe(t('banner.warningLast'));
     expect(line('leave', 55 * rate, true)).toBe(t('banner.warningRaid', { n: 60 }));
     expect(line('leave', 55 * rate, true)).not.toMatch(/lever/i);
-    // The lever stops the clock: no hurry while it is down in a raid.
-    for (const advice of ['leave', 'wait', 'tight', 'short'] as const) expect(line(advice, 55 * rate, true, true)).toBe('');
+    // The clock goes on in a fight: the lever changes nothing about the hurry.
+    for (const advice of ['leave', 'wait', 'tight', 'short'] as const) {
+      expect(line(advice, 55 * rate, true, true)).toBe(line(advice, 55 * rate, true));
+      expect(line(advice, 55 * rate, true, true)).not.toBe('');
+    }
     expect(line('wait', 27 * rate)).toBe(t('banner.wait', { n: 27 }));
     // It only just suffices: both ends of the time are said, one when they are the same, and only the end once it has begun.
     expect(line('tight', 55 * rate, false, false, 20 * rate)).toBe(t('banner.tight', { from: 20, n: 55 }));

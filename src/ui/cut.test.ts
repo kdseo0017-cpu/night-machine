@@ -27,7 +27,7 @@ const setup = () => {
     session.sim.dropDerived(session.world);
   };
   const setHour = (hour: number): void => {
-    board().b.startTick = Math.round(hour * session.hourTicks) - session.world.clock.colonyTick;
+    board().b.startTick = Math.round(hour * session.hourTicks) - session.world.clock.tick;
   };
   return { session, board, at, shut, setHour };
 };

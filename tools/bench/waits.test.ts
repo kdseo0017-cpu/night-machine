@@ -34,7 +34,7 @@ function wait(hours: number, set: (world: World) => void = () => {}): Wait[] {
   set(world);
   const waits = new Waits(sim);
   for (let h = 1; h <= hours; h++) {
-    world.clock.tick = world.clock.colonyTick = h * hourTicks(config);
+    world.clock.tick = world.clock.tick = h * hourTicks(config);
     waits.see(world);
   }
   return waits.list;

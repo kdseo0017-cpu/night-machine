@@ -480,7 +480,7 @@ export class Stage implements Painter {
     const { map, d, cfg, b } = board;
     const { off, scene, grid } = this.show;
     const out: Beam[] = [];
-    if (!b.leverDown) return out;
+    if (!b.leverDown && !b.raid) return out;
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
       // A gun that fires at what others see has no searchlight of its own.
@@ -488,6 +488,8 @@ export class Stage implements Painter {
       const tile = Number(key);
       if (off.has(tile)) continue;
       const v = this.show.mountView(tile);
+      // With the lever up only the guns that are awake have their light on.
+      if (!b.leverDown && v.awake <= 0) continue;
       const strike = v.kick > 0.6 && scene.beam(tile, true) < 1 ? 1 : scene.beam(tile, this.fx.calmFlash);
       if (strike <= 0 || Number.isNaN(v.angle)) continue;
       const cx = (tile % d.width) + 0.5;
@@ -605,7 +607,7 @@ export class Stage implements Painter {
     const { scene, off, now } = this.show;
     ctx.lineCap = 'butt';
     for (const line of scene.lines) {
-      // Only the standby trickle reaches a turret that is off.
+      // Hardly anything reaches a turret that is off.
       const bright = off.has(line.tile) ? 0.4 : 1;
       const filled = scene.current(line);
       if (filled <= 0) continue;

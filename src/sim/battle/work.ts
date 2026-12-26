@@ -8,11 +8,11 @@ import type { TileIndex } from '../map/types';
 import { counting, ticks, type Battle, type Board } from './battle';
 import { hourTicks, takesWork } from './calendar';
 import { objectDef } from './derive';
-import { choose, crewOf, deviceStatus, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, matchedBy, nextPiece, pieceTicks, placeOffered, readiness, roomFor } from './devices';
+import { broughtFuels, choose, crewOf, deviceStatus, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, matchedBy, nextPiece, pieceTicks, placeOffered, readiness, roomFor } from './devices';
 import { buildsOn, clearingTrip, isFetched, littered } from './clearing';
 import { cropCalls } from './crops';
 import { moreWanted, owed, shareOf, underWay } from './food';
-import { amountOf, available, freshAt, fuelKinds, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, promised, rackAt, rankOf, room, samePlace, supplied } from './goods';
+import { amountOf, available, freshAt, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, promised, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { cropLeaves, isAftermath, jobOpen, jobTakes, leaveWork, onHull, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
 import { isOpen } from './research';
@@ -118,8 +118,8 @@ function inRig(g: Board, from: Place): boolean {
 /**
  * A trip for fuel, or null when there is none to fetch or the store is full. It comes from the tanks and from stacks on
  * the floor; from the rig itself, or the tray of a refinery, only when there is none of that within reach [director 2026-12-24
- * for the rig]. One kind a trip: shale first, so that the better fuel, which takes less room, stays in the tanks. Nobody
- * runs for a few pieces but on the road, also while the machine waits there for fuel, in the dark, or when the player says so.
+ * for the rig]. One kind a trip, in the order that the player chose (`broughtFuels`). Nobody runs for a few pieces but on the
+ * road, also while the machine waits there for fuel, in the dark, while the generator is stopped, or when the player says so.
  */
 export function findFuelTrip(g: Board, o: Otter): Trip | null {
   const heart = heartOf(g);
@@ -128,10 +128,10 @@ export function findFuelTrip(g: Board, o: Otter): Trip | null {
 }
 
 function fuelTripTo(g: Board, o: Otter, heart: DeckObject): Trip | null {
-  const kinds = fuelKinds(g.cfg);
+  const kinds = broughtFuels(g);
   const to: Place = { at: 'object', id: heart.id };
   const reach = reachOf(g, o);
-  const any = g.b.fuel.ordered || (fuelUrgent(g) && (g.b.era.dark || g.b.travel.phase === 'moving' || awaitsFuel(g.b.travel)));
+  const any = g.b.fuel.ordered || !g.b.fuel.running || (fuelUrgent(g) && (g.b.era.dark || g.b.travel.phase === 'moving' || awaitsFuel(g.b.travel)));
   // Better fuel that goes into what plans wait for is left for that, unless the machine would soon stand still.
   const spare = (item: string): number => (any || item === g.cfg.fuel.item ? FAR : amountOf(turnsOf(g).left, item) - promised(g, to, item, 'in'));
   const trip = (crumbs: boolean, may: (from: Place, item: string) => boolean): Trip | null => {
@@ -221,10 +221,9 @@ export function fetchFor(g: Battle, o: Otter, device: DeckObject): boolean {
   return true;
 }
 
-/** How good a rack or a tank is for an item, and what place it is. Charges belong into the combat rack before any other. */
+/** How good a rack or a tank is for an item, and what place it is. */
 function shelfFor(g: Board, o: DeckObject, item: string): { rank: number; place: Place } {
   if (objectDef(g.cfg, o).tankVolume > 0) return { rank: g.cfg.items[item]?.fuel ? 1 : 0, place: { at: 'object', id: o.id } };
-  if (objectDef(g.cfg, o).gearRack) return { rank: item === g.cfg.shock.charge ? 2 : 0, place: { at: 'object', id: o.id } };
   return { rank: rankOf(g, o.tile, item), place: { at: 'tile', id: o.tile } };
 }
 
@@ -303,17 +302,14 @@ function tidy(g: Battle, reach: Reach, later: (from: Place, item: string) => boo
     const spot = approach(g, reach, tiles, anywhere);
     if (!spot || (best && spot.cost >= best.spot.cost)) continue;
     const shelf = fromRack(from);
-    const waits = shelf && g.tick - shifted.any < ticks(g.config, racks.waitSeconds);
+    if (shelf && g.tick - shifted.any < ticks(g.config, racks.waitSeconds)) continue;
     for (const item of kindsIn(g.cfg, goodsAt(g, from))) {
-      // Every single charge counts, so it waits for nothing.
-      const charge = item === g.cfg.shock.charge;
-      if (waits && !charge) continue;
       const there = available(g, from, item);
       if (there < 1 || !loose(from, item) || later(from, item)) continue;
-      if (shelf && !charge && g.tick - (shifted.items[item] ?? -1e9) < ticks(g.config, racks.sameSeconds)) continue;
+      if (shelf && g.tick - (shifted.items[item] ?? -1e9) < ticks(g.config, racks.sameSeconds)) continue;
       const rank = worth(g, from, item);
       // No crumbs: neither from rack to rack nor off a pile that a plan waits for, or they are carried back out to it.
-      const picky = !charge && (shelf || g.b.jobs.some((j) => missing(j, item) > 0 && jobTakes(g, j)));
+      const picky = shelf || g.b.jobs.some((j) => missing(j, item) > 0 && jobTakes(g, j));
       const enough = (fits: number): boolean => {
         const n = Math.min(fits, load(g, item), there);
         return !picky || n >= there || n * (g.cfg.items[item]?.volume ?? 1) >= racks.least;
@@ -528,10 +524,17 @@ function givesWay(g: Board, sitter: Otter, mark: Mark, device: DeckObject): bool
   return !def.keepsHalf || device.progress * 2 < pieceTicks(g, def, device.makes) * 1000;
 }
 
-/** Out to the nearest marked rock or vein. It digs until its load is full, whatever the two hours of other work. */
-function digging({ g, o, reach }: Look): Take | null {
-  const spot = findDig(g, o, reach);
+/** Out to the nearest marked place. At a rock or a vein it digs until its load is full, whatever the two hours of other work. */
+function digging({ g, o, reach }: Look, told?: TileIndex): Take | null {
+  const spot = findDig(g, o, reach, undefined, told);
   return spot && ((): void => {
+    const sitter = g.b.otters.find((x) => x !== o && x.dig?.tile === spot.dig);
+    // What it has dug it brings in.
+    if (sitter) {
+      leaveWork(g, sitter);
+      sitter.lookAt = g.tick;
+    }
+    if (!spot.ends) beginStint(g, o);
     o.dig = { tile: spot.dig, progress: 0 };
     o.post = spot.tile;
   });
@@ -614,6 +617,7 @@ export function findErrand(g: Battle, o: Otter, to: Errand): Take | null {
   return counting(g, () => {
     const look = lookFrom(g, o);
     if (to.at === 'job') return construction(look, (j) => j.id === to.id, true);
+    if (to.at === 'dig') return digging(look, to.id);
     const device = g.d.objects.get(to.id);
     const column = device && objectDef(g.cfg, device).device?.column;
     return column ? atDevice(column, to.id)(look) : null;
@@ -664,6 +668,7 @@ export function columnOf(g: Board, o: Otter): Column | null {
 export function columnOfErrand(g: Board, errand: Errand | null): Column | null {
   if (!errand) return null;
   if (errand.at === 'job') return 'construction';
+  if (errand.at === 'dig') return 'mining';
   const device = g.d.objects.get(errand.id);
   return (device && objectDef(g.cfg, device).device?.column) || null;
 }

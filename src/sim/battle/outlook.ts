@@ -3,7 +3,6 @@
  * with monsters before one stretch of wall while a turret is in hand. For reading only. The second case is worked out by
  * the turrets' own rule (guns.ts), run once on a copy of the board, so that the order of power is never written down twice.
  */
-import type { GameConfig } from '../../config';
 import type { StepContext } from '../../core/types';
 import type { Building, TileIndex } from '../map/types';
 import type { GameState } from '../types';
@@ -16,31 +15,29 @@ import type { Job, Monster, TurretAim } from './types';
 /** A turret with a target. */
 export interface Claimant {
   tile: TileIndex;
-  /** What it draws to fire, on top of its standby. */
-  firing: number;
+  /** What it draws while it is on. */
+  draw: number;
   /** False = the power does not reach it. */
   on: boolean;
 }
 
 export interface Outlook {
-  output: number;
-  /** What all turrets draw standing by. */
-  standby: number;
+  /** What they share: with the lever up only what the home leaves over. */
+  spare: number;
   /** Those that fire first, then those that would. */
   claims: Claimant[];
 }
 
 type Mounts = GameState['map']['mount'];
 
-function lay(state: GameState, config: GameConfig, aiming: Readonly<Record<string, TurretAim>>): Outlook {
-  const { output, standby } = readPower(state, config);
-  const claims = Object.entries(aiming).map(([key, aim]) => ({ tile: Number(key), firing: turretDraw(config, state.map.mount[key]?.def ?? '').firing, on: aim.onSince >= 0 }));
-  return { output, standby, claims: claims.sort((p, q) => Number(q.on) - Number(p.on) || p.tile - q.tile) };
+function lay(g: Board, aiming: Readonly<Record<string, TurretAim>>): Outlook {
+  const claims = Object.entries(aiming).map(([key, aim]) => ({ tile: Number(key), draw: turretDraw(g.config, g.map.mount[key]?.def ?? ''), on: aim.onSince >= 0 }));
+  return { spare: readPower(g).spare, claims: claims.sort((p, q) => Number(q.on) - Number(p.on) || p.tile - q.tile) };
 }
 
 /** As it is in this tick. */
-export function firingNow(g: Board, state: GameState): Outlook {
-  return lay(state, g.config, g.b.travel.phase === 'anchored' ? g.b.aiming : {});
+export function firingNow(g: Board): Outlook {
+  return lay(g, g.b.aiming);
 }
 
 /** A turret as it stands when it is done. */
@@ -68,7 +65,7 @@ function before(g: Board, wall: TileIndex): Monster[] {
 export function firingBefore(g: Board, state: GameState, mount: Mounts, wall: TileIndex): Outlook {
   const map = { ...g.map, mount };
   // What the turrets have done and whom they were sent to stays with those of now.
-  const { fires: _fires, byHand: _byHand, byPlace: _byPlace, ...rest } = g.b;
+  const { fires: _fires, byHand: _byHand, byPlace: _byPlace, loading: _loading, ...rest } = g.b;
   const b = { ...rest, monsters: before(g, wall), aiming: {}, shells: [], leverDown: true, travel: { ...g.b.travel, phase: 'anchored' as const } };
   const then: GameState = { ...state, map, battle: b };
   // In the first tick with a target every turret still aims: nothing is fired and no chance is asked for.
@@ -82,5 +79,5 @@ export function firingBefore(g: Board, state: GameState, mount: Mounts, wall: Ti
   } as unknown as StepContext;
   const ahead: Battle = { ...g, map, b, ctx, tick: g.clock.tick };
   runTurrets(ahead);
-  return lay(then, g.config, b.aiming);
+  return lay(ahead, b.aiming);
 }

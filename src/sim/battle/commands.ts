@@ -6,15 +6,14 @@ import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMount
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type MakeWay, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
 import { orderAim, orderPlace, orderShots } from './byHand';
-import { CROP_LIMIT, switchCrops } from './crops';
+import { CROP_LIMIT, orderHarvest, switchCrops } from './crops';
 import { enter, isCrew } from './crew';
 import { orderErrand } from './errands';
 import { asksNothing } from './food';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
 import { orderStop } from './wounds';
-import { endRefill, interrupt, outfitFor, putDownLoad, sendForCharge } from './otters';
-import { orderShock } from './shock';
+import { interrupt, outfitFor, putDownLoad } from './otters';
 import { markDig } from './outside';
 import { columnOf, columnOfErrand } from './work';
 import { canFollow } from './ways';
@@ -23,6 +22,7 @@ import { callRaid, orderTravel, setLever } from './raid';
 import { callRescue } from './rescue';
 import { steer } from './travel';
 import { fuelAtHand, full, heartOf } from './devices';
+import { chooseFuel, startGenerator } from './generator';
 import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
@@ -42,6 +42,8 @@ type BattleCommand = Extract<
   | 'device.make'
   | 'rack.accept'
   | 'fuel.fill'
+  | 'fuel.choose'
+  | 'generator.start'
   | 'debug.raid'
   | 'debug.goods'
   | 'debug.rescue'
@@ -71,9 +73,8 @@ type BattleCommand = Extract<
   | 'dig.mark'
   | 'crop.limit'
   | 'crop.power'
+  | 'crop.harvest'
   | 'module.place'
-  | 'otter.shock'
-  | 'otter.charge'
   | 'turret.aim'
   | 'turret.hold'
   | 'otter.aim'
@@ -217,7 +218,6 @@ function armOtter(g: Battle, id: number, on: boolean): CommandResult {
   if (o.down) return no('otterDown');
   if (o.armed === on) return no('unchanged');
   o.armed = on;
-  endRefill(o);
   // One that is released finishes the walk it was sent on, as when the lever goes up [director].
   if (on || o.order === at(g, o)) o.order = -1;
   // With the lever down it wears its gear anyway.
@@ -380,7 +380,9 @@ function setDiet(g: Battle, id: number, diet: Diet): CommandResult {
 const SHIFTS: readonly Shift[] = ['day', 'night'];
 const DIETS: readonly Diet[] = ['normal', 'sparing', 'luxury'];
 const ACTIVITIES: readonly Activity[] = ['normal', 'overwork', 'cure'];
-const tilesOk = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= 1000 && v.every(isInt);
+/** The most tiles one command may name: a guard like the next one, more than a frame over all the ground within reach. */
+const MOST_TILES = 20000;
+const tilesOk = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= MOST_TILES && v.every(isInt);
 
 /** The most monsters a debug raid may have: a guard against commands no machine could run. */
 const MOST_MONSTERS = 500;
@@ -397,6 +399,8 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'rack.accept': (ctx, cmd) =>
     !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on, cmd.alone === true)),
   'fuel.fill': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => fillUp(g, cmd.on))),
+  'fuel.choose': (ctx, cmd) => (cmd.choice !== 'refinedFirst' && cmd.choice !== 'rawOnly' ? BAD : inBattle(ctx, (g) => chooseFuel(g, cmd.choice))),
+  'generator.start': (ctx) => inBattle(ctx, startGenerator),
   'crew.choose': (ctx, cmd) =>
     inBattle(ctx, (g) => {
       const crew: unknown = cmd.crew;
@@ -406,8 +410,6 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
       return OK;
     }),
   'lever.set': (ctx, cmd) => (typeof cmd.down !== 'boolean' ? BAD : inBattle(ctx, (g) => setLever(g, cmd.down))),
-  'otter.shock': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.wall) ? BAD : inBattle(ctx, (g) => orderShock(g, cmd.otter, cmd.wall))),
-  'otter.charge': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => sendForCharge(g, cmd.otter))),
   'turret.aim': (ctx, cmd) => (!tilesOk(cmd.tiles) || !isInt(cmd.monster) ? BAD : inBattle(ctx, (g) => orderAim(g, cmd.tiles, cmd.monster))),
   'turret.hold': (ctx, cmd) => (!tilesOk(cmd.tiles) || !isInt(cmd.place) ? BAD : inBattle(ctx, (g) => orderPlace(g, cmd.tiles, cmd.place))),
   'otter.aim': (ctx, cmd) => (!tilesOk(cmd.otters) || !isInt(cmd.monster) ? BAD : inBattle(ctx, (g) => orderShots(g, cmd.otters, cmd.monster))),
@@ -417,7 +419,6 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     return inBattle(ctx, (g) => {
       g.b.stance = cmd.stance;
       for (const o of g.b.otters) {
-        endRefill(o);
         o.order = -1;
         // Whoever is changing clothes finishes that first.
         if (o.outfit === 'gear' && g.b.leverDown) o.post = -1;
@@ -461,8 +462,6 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
       ? BAD
       : inBattle(ctx, (g) => {
           const why = orderHelp(g, cmd.otter, cmd.patient);
-          const o = g.b.otters.find((x) => x.id === cmd.otter);
-          if (!why && o) endRefill(o);
           return why ? no(why) : OK;
         }),
   'crop.mark': (ctx, cmd) => 
@@ -470,6 +469,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'dig.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => markDig(g, cmd.tiles, cmd.on))),
   'crop.limit': (ctx, cmd) => (typeof cmd.def !== 'string' || !isInt(cmd.amount) || cmd.amount < CROP_LIMIT.endless ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.def, cmd.amount))),
   'crop.power': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => switchCrops(g, cmd.tiles, cmd.on))),
+  'crop.harvest': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => orderHarvest(g, cmd.tiles, cmd.on))),
   'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => placeModule(g, cmd.tile))),
   'generator.upgrade': (ctx) => placing(ctx, orderUpgrade),
   'order.undo': (ctx) => inBattle(ctx, undo),

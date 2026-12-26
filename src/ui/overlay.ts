@@ -8,7 +8,7 @@ import { goalOf } from '../sim/battle/travel';
 import type { Job } from '../sim/battle/types';
 import { disc, drawCrop, drawDerrick, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
 import { Breach, edgeSigns, type Free, type Hurt } from './breach';
-import type { Camera } from './camera';
+import { outOfSight, type Camera } from './camera';
 import type { Controls } from './controls';
 import { runsUp } from './doorway';
 import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
@@ -158,19 +158,6 @@ export class Overlay {
       ctx.fillStyle = 'rgba(255,196,120,0.2)';
       for (const t of aim.tiles) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
       this.edge(ctx, aim.tiles, d.width, 'rgba(255,196,120,0.7)', 1.5 * px);
-    } else if (aim) {
-      const lit = (t: number, color: string, fill: number): void => {
-        const [tx, ty] = [t % d.width, Math.floor(t / d.width)];
-        ctx.fillStyle = ctx.strokeStyle = color;
-        ctx.globalAlpha = fill;
-        ctx.fillRect(tx, ty, 1, 1);
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = 2 * px;
-        ctx.strokeRect(tx + px, ty + px, 1 - 2 * px, 1 - 2 * px);
-      };
-      for (const w of aim.walls) lit(w, w === aim.wall ? GOOD : '#ffffff', w === aim.wall ? 0.32 : 0);
-      for (const t of aim.tiles) lit(t, GOOD, 0.32);
-      for (const m of board.b.monsters) if (aim.caught.includes(m.id)) lit(m.y * d.width + m.x, '#ffffff', 0.25);
     }
     if (!marking) return;
     ctx.strokeStyle = '#ffd23e';
@@ -715,11 +702,6 @@ export class Overlay {
     }
     ctx.restore();
   }
-}
-
-/** Is nothing of the whole machine left on the screen? */
-export function outOfSight(camera: Camera, { box }: Board['d']): boolean {
-  return camera.screenX(box.x + box.w) <= 0 || camera.screenX(box.x) >= camera.width || camera.screenY(box.y + box.h) <= 0 || camera.screenY(box.y) >= camera.height;
 }
 
 /** The part of the canvas between the panels, where a sign at the edge can stand. */

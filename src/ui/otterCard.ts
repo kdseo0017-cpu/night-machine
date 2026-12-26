@@ -1,9 +1,10 @@
 /** An otter that is chosen: what it does, its card and what can be set for it. */
 import type { Board } from '../sim/battle/battle';
 import { calendarTick, dutyOf } from '../sim/battle/calendar';
-import { landAt, objectDef } from '../sim/battle/derive';
+import { objectDef } from '../sim/battle/derive';
 import { isCalled, recovery } from '../sim/battle/care';
 import { commandable } from '../sim/battle/commands';
+import { digAt } from '../sim/battle/outside';
 import { isThere } from '../sim/battle/pastime';
 import { projectNow } from '../sim/battle/research';
 import type { DeckObject, Otter } from '../sim/battle/types';
@@ -14,6 +15,7 @@ import { moodColor, moodStep, pageHtml, tabsHtml, healthHtml, patientHtml, type 
 import { escape, otterFace, swatch } from './bits';
 import type { Gizmo } from './gizmos';
 import type { Session } from './session';
+import { accuracyLine } from './stateLines';
 
 /** What an otter does right now. */
 export function doing(session: Session, board: Board, o: Otter): string {
@@ -52,7 +54,7 @@ export function doing(session: Session, board: Board, o: Otter): string {
     if (at && objectDef(board.cfg, at).device?.researches) return projectNow(board) ? t('otter.research', { project: t(`project.${projectNow(board)}`) }) : t('otter.nothing');
     return t(column === 'cooking' ? 'otter.cook' : column === 'crafting' ? (objectDef(board.cfg, at as DeckObject).device?.recipes ? 'otter.make' : 'otter.craft') : 'otter.dig', { item: t(`item.${at?.makes ?? ''}`) });
   }
-  if (o.dig) return t('otter.dig', { item: t(`item.${landAt(board.d, board.cfg, o.dig.tile)?.item ?? ''}`) });
+  if (o.dig) return t('otter.dig', { item: t(`item.${digAt(board, o.dig.tile)?.item ?? ''}`) });
   if (o.plot >= 0) return t(b.crops[String(o.plot)]?.sown ? 'otter.harvest' : 'otter.sow');
   if (o.carry) return t('otter.haul', { item: t(`item.${o.carry.item}`) });
   if (o.order >= 0) return ordered();
@@ -72,7 +74,7 @@ export function otterHtml(session: Session, board: Board, o: Otter, tab: OtterTa
   const scarf = OTTER_SCARVES[b.otters.indexOf(o) % OTTER_SCARVES.length] ?? OTTER_SCARVES[0];
   const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
   const bars = bar('otter.mood', o.mood, moodColor(board, o.mood), 'mood') + bar('otter.hunger', o.hunger, o.hunger < hunger.low ? '#ff5a4c' : '#9fc4d8') + bar('otter.rest', o.rest, o.rest < rest.low ? '#ff5a4c' : '#9fc4d8');
-  return `<div class="who">${otterFace(scarf, moodStep(board, o.mood), o.coat)}<div><b class="title">${escape(t(o.name))}</b><div class="doing">${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</div></div></div>
+  return `<div class="who">${otterFace(scarf, moodStep(board, o.mood), o.coat)}<div><b class="title">${escape(t(o.name))}</b><div class="doing">${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</div></div></div>${o.outfit === 'gear' && !o.down ? accuracyLine(board) : ''}
     ${tab === 'health' ? '' : healthHtml(board, o)}${patientHtml(board, o)}${hint}${tabsHtml(tab)}<div class="thins">${bars}</div>${pageHtml(session, board, o, tab)}`;
 }
 
@@ -83,7 +85,5 @@ export function otterGizmos(session: Session, board: Board, o: Otter): Gizmo[] {
   // First of all: it cannot wait (docs/design/body-rooms-care.md, 12.4).
   if (!o.down && o.bleeding > 0) out.push({ sign: 'bandage', name: t('otter.stop'), on: o.stopping > 0, off: o.stopping > 0, ask: `stop:${Math.round((10 * stopTicks(board, o)) / board.config.tickRate) / 10}`, send: { type: 'otter.stop', otter: o.id } });
   if (!o.down) out.push({ sign: 'arm', name: t('otter.arm'), on: o.armed, ask: 'arm', send: { type: 'otter.arm', otter: o.id, on: !o.armed } });
-  // Its shockwave launcher, to be aimed. For another charge it is sent to the rack with the other mouse button.
-  if (!o.down && o.outfit === 'gear' && o.charge !== '') out.push({ sign: 'shock', name: t('otter.shock'), does: { aim: o.id } });
   return [...out, ...switches(board, o)];
 }

@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
+import { digAt, inDigReach } from '../sim/battle/outside';
 import { fronts, otterFloor } from '../sim/battle/placement';
 import { Controls } from './controls';
 import { setLang, t, type Lang } from './i18n';
@@ -202,6 +203,20 @@ describe('an otter at work is chosen', () => {
     expect(controls.wipes(board, true)).toBe(null);
     expect(right(floors[0]!)).toBe('order');
     expect([o.errand, board.b.jobs.length]).toEqual([{ at: 'job', id: board.b.jobs[0]!.id }, 1]);
+  });
+
+  it('a right click on ground or a rock that is marked for digging sends it there', () => {
+    const { session, controls, board, o, right, step, refused, remarks } = setup(false);
+    const all = [...board.d.land.keys()].filter((x) => digAt(board, x) && inDigReach(board, x));
+    for (const tile of [all.find((x) => board.d.land[x] === 0)!, all.find((x) => board.d.land[x] !== 0)!]) {
+      expect(right(tile)).toBe('order');
+      expect([o.errand?.id === tile, remarks.length]).toEqual([false, 1]);
+      remarks.length = 0;
+      session.send({ type: 'dig.mark', tiles: [tile], on: true });
+      step();
+      expect(right(tile)).toBe('order');
+      expect([o.errand, controls.selected, refused, remarks]).toEqual([{ at: 'dig', id: tile }, o.id, [], []]);
+    }
   });
 });
 

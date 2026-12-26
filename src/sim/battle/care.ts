@@ -118,9 +118,7 @@ function danger(g: Board): Set<TileIndex> {
 export function holdsPost(g: Board, o: Otter): boolean {
   if (!g.b.raid || !isCalled(g, o) || o.down || o.outfit !== 'gear') return false;
   if (o.order >= 0) return true;
-  // One that fetches a charge comes back to its place.
-  const post = o.refill >= 0 ? o.refill : o.post;
-  return post >= 0 && (post !== at(g, o) || g.b.objects.some((x) => x.tile === post && objectDef(g.cfg, x).firingStep));
+  return o.post >= 0 && (o.post !== at(g, o) || g.b.objects.some((x) => x.tile === o.post && objectDef(g.cfg, x).firingStep));
 }
 
 /** Does it stand still for its own wound? One that is called, sent, helps or is outside walks on meanwhile. */
@@ -219,8 +217,6 @@ export function careLacks(g: Board, patient: Otter): CareLack[] {
     if (near.length === 0) return [locked()];
     return [near.every((o) => holdsPost(g, o)) ? 'posts' : 'nobody'];
   }
-  // Carrying and feeding wait for the end of the raid while the clock stands still.
-  if (g.clock.frozen) return [];
   const bed = patient.bed < 0;
   const food = patient.hunger < cfg.day.hunger.feedBelow;
   if ((!bed && !food) || helperOf(g, patient)) return [];
@@ -281,11 +277,11 @@ export function assignUrgent(g: Battle): void {
 
 /**
  * Sends a helper to everybody who needs one, in this order (3.1): those who are down and bleed, carrying, feeding, those
- * who stand and bleed. Within a step the patients come in crew order. While the clock stands still only bleeding is seen to.
+ * who stand and bleed. Within a step the patients come in crew order.
  */
 export function assignCare(g: Battle): void {
   assignUrgent(g);
-  if (!g.ctx.state.combat) assignBeds(g);
+  assignBeds(g);
   for (const patient of g.b.otters) {
     if (patient.down || patient.bleeding === 0 || patient.stopping > 0 || helperOf(g, patient) || holdsPost(g, patient)) continue;
     const helper = pickHelper(g, patient, 'stop');
@@ -522,7 +518,7 @@ export function runCare(g: Battle, o: Otter): void {
   if (meal.left === 0) meal.left = ticks(g.config, g.cfg.day.hunger.biteSeconds);
   meal.left--;
   if (meal.left > 0) return;
-  patient.lastMeal = g.ctx.world.clock.colonyTick + g.b.startTick;
+  patient.lastMeal = g.ctx.world.clock.tick + g.b.startTick;
   swallow(g, patient, meal.item);
   learn(g, o, g.cfg.skills.columns.care, g.cfg.skills.care.feed);
   o.meal = null;

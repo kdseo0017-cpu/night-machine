@@ -1,6 +1,6 @@
 /**
  * Health: hits, bleeding, injuries, healing, going down of it and getting up again (docs/design/body-rooms-care.md, 1, 2,
- * 11, 12.4, 14 and 15). Who helps whom stands in ./care.ts. A bleeding runs on the real clock, healing on the colony's.
+ * 11, 12.4, 14 and 15). Who helps whom stands in ./care.ts. A bleeding goes by seconds, healing by game hours.
  */
 import type { InjuryDef } from '../../config';
 import { ticks, type Battle, type Board } from './battle';
@@ -8,7 +8,6 @@ import { hourTicks } from './calendar';
 import { careLevel, forPatients, helperOf, sickRoom } from './care';
 import { objectDef } from './derive';
 import { getUp, goDown, wake } from './needs';
-import { giveBackCharge } from './otters';
 import { learn } from './skills';
 import type { Otter } from './types';
 
@@ -126,13 +125,12 @@ export function runWounds(g: Battle): void {
         goDown(g, o);
         if (g.ctx.world.over) return;
       }
-    } else if (!g.clock.frozen && o.hp < g.cfg.otter.hp) o.hp = settle(g, o.hp + healPerHour(g, o) / hourTicks(g.config));
+    } else if (o.hp < g.cfg.otter.hp) o.hp = settle(g, o.hp + healPerHour(g, o) / hourTicks(g.config));
     if (o.hp >= wounds.injuryOver) o.injury = '';
     if (!o.down) continue;
     // Its gear is back in the rack at once, wherever it lies (docs/design/body-rooms-care.md, 10.3).
     if (o.outfit === 'gear' && !g.b.leverDown) {
       o.outfit = 'work';
-      giveBackCharge(g, o);
       g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
     }
     if (mayGetUp(g, o)) getUp(g, o);

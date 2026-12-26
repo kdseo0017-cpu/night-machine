@@ -10,7 +10,7 @@ import { eachBunkerTile } from './bunker';
 import { inBounds } from '../map/tiles';
 import { crowdTiles, enclosedBy, footprint, frontOf, isEdgeTile, isInside, isOuterTile, modulesOf, objectDef, onDeck } from './derive';
 import { inputsOf } from './devices';
-import { trayRoom } from './goods';
+import { supplied, trayRoom } from './goods';
 import { shellNow } from './heat';
 import { checkCrops, checkHospital, checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
 import { RescueWatch, checkRescue } from './invariants.rescue';
@@ -22,11 +22,11 @@ import { flood, jobTiles } from './placement';
 import { sideOf } from './raid';
 import { opens } from './research';
 import { crush, eachTooNear, fieldKey, fieldOfSquare, groundKey, leftInField, nothingKnown, standingAt, tileOfGround, type Known } from './terrain';
-import { moduleCap, outputOf } from './tier';
-import { isBound } from './travel';
+import { moduleCap, outputOf, tierOf } from './tier';
+import { anchorMoves, awaitsFuel, isBound } from './travel';
 import { FAR, canGoOut, reachOf } from './ways';
 import { checkDefence, checkDefenceStep, markDefence, type DefenceMark } from './defenceRules';
-import type { BattleState, DeckObject, Goods, Job, Place, Repair, Stride, Fire, TurretAim, Otter } from './types';
+import type { BattleState, DeckObject, Goods, Job, Place, Repair, Shell, Stride, Fire, TurretAim, Otter } from './types';
 
 /**
  * `ticked` = right after a step. After an order without a tick the crew has not looked round yet for what else is broken.
@@ -129,11 +129,13 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
     if (crowd > crowdMax) out.push(`a crowd of ${crowd} at ${p.id}`);
   }
 
-  // Power and lever. The turrets together never get more than the generator gives, unless standing by alone
-  // takes more; then none of them fires.
+  // Power and lever. The turrets together never get more than the generator gives, and a stopped one gives nothing.
   const given = outputOf({ b, cfg });
-  const standby = Object.values(map.mount).reduce((sum, m) => sum + (m.wrecked ? 0 : (cfg.weapons[m.def]?.draw ?? 0) * cfg.power.standbyShare), 0);
   let firing = 0;
+  if (b.loading && !b.raid) out.push('turrets reload without a raid');
+  if (ticked && b.loading && !anchorMoves(b.travel)) out.push(`turrets reload apart from aiming while the machine is ${b.travel.phase}`);
+  for (const [key, left] of Object.entries(b.loading ?? {})) if (!(left >= 1)) out.push(`turret ${key} has ${left} ticks to its shot`);
+  if (ticked && b.travel.fueled && !awaitsFuel(b.travel)) out.push('the machine has fuel to go on, and does not wait');
   for (const key of Object.keys(b.aiming)) {
     const aim = b.aiming[key] as TurretAim;
     const mount = map.mount[key];
@@ -142,15 +144,16 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
       out.push(`tile ${key} aims without a working turret`);
       continue;
     }
-    if (!state.combat) out.push(`turret ${key} aims outside combat`);
-    if (b.travel.phase !== 'anchored') out.push(`turret ${key} aims while the machine is ${b.travel.phase}`);
+    if (!b.raid) out.push(`turret ${key} aims without a raid`);
+    // An order given while the game is paused is felt in the next tick.
+    if (ticked && anchorMoves(b.travel)) out.push(`turret ${key} aims while the anchor is ${b.travel.phase}`);
     if (!(aim.reload >= 1 && aim.reload <= weapon.shotSeconds * config.tickRate + 1)) out.push(`turret ${key} has ${aim.reload} ticks to its shot`);
     if (aim.onSince >= world.clock.tick) out.push(`turret ${key} is switched on in the future`);
-    if (aim.onSince >= 0) firing += weapon.draw * (1 - cfg.power.standbyShare);
+    if (aim.onSince >= 0) firing += weapon.draw;
   }
-  // Orders by hand: only in a fight, for a turret that takes them, and for a monster that lives and is in its range.
+  // Orders by hand: only in a raid, for a turret that takes them, and for a monster that lives and is in its range.
   if (b.byHand) {
-    if (!state.combat || Object.keys(b.byHand).length === 0) out.push('orders by hand outside combat, or none at all');
+    if (!b.raid || Object.keys(b.byHand).length === 0) out.push('orders by hand outside a raid, or none at all');
     for (const [key, id] of Object.entries(b.byHand)) {
       const mount = map.mount[key];
       const weapon = mount && !mount.wrecked ? cfg.weapons[mount.def] : undefined;
@@ -165,7 +168,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
   }
   // And at places: only for flame turrets, on the ground outside, and never beside an order at a monster.
   if (b.byPlace) {
-    if (!state.combat || Object.keys(b.byPlace).length === 0) out.push('turrets pointed at places outside combat, or none at all');
+    if (!b.raid || Object.keys(b.byPlace).length === 0) out.push('turrets pointed at places outside a raid, or none at all');
     for (const [key, place] of Object.entries(b.byPlace)) {
       const mount = map.mount[key];
       const weapon = mount && !mount.wrecked ? cfg.weapons[mount.def] : undefined;
@@ -174,8 +177,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
       if (!inBounds(map, place) || onDeck(b, map.width, place)) out.push(`turret ${key} is pointed at ${place}, which is no ground outside`);
     }
   }
-  if (firing > 0 && standby + firing > given + 1e-6) out.push(`turrets get ${standby + firing} of ${given}`);
-  if (state.combat !== (b.leverDown && b.raid !== null)) out.push(`combat is ${state.combat} with the lever ${b.leverDown ? 'down' : 'up'}`);
+  if (firing > given) out.push(`turrets get ${firing} of ${given}`);
   if (!b.raid && b.monsters.length > 0) out.push('monsters without a raid');
 
   // Work only with the lever up.
@@ -207,7 +209,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
     }
   }
 
-  out.push(...checkGoods(world, config), ...checkTravel(world, config), ...checkResearch(world, config), ...checkDefence(world, config, ticked));
+  out.push(...checkGoods(world, config), ...checkTravel(world, config), ...checkResearch(world, config), ...checkDefence(world, config));
 
   // A door that stands open is about to close.
   for (const [key, base] of walls) {
@@ -218,7 +220,6 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
   const mostThere = Math.max(...Object.values(cfg.terrain).map((x) => x.amount));
   for (const [key, n] of Object.entries(b.land.left)) {
     if (!Number.isInteger(n) || n < 0 || n >= mostThere) out.push(`${n} pieces are left in the ground at ${key}`);
-    if (n === 0 && b.land.marked[key]) out.push(`the ground at ${key} is marked and there is nothing left`);
   }
   if (b.travel.phase === 'anchored') {
     for (const key of Object.keys(b.land.heaps)) {
@@ -281,7 +282,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
     if (o.dig) {
       if (b.leverDown || o.outfit !== 'work' || o.down) out.push(`otter ${o.id} digs in combat gear`);
       if (b.otters.some((x) => x !== o && x.dig?.tile === o.dig?.tile)) out.push(`two otters dig at ${o.dig.tile}`);
-      if (o.carry && cfg.terrain[standingAt(cfg, world.meta.seed, b, o.dig.tile, width, known)]?.item !== o.carry.item && b.land.marked[groundKey(b, o.dig.tile, width)]) out.push(`otter ${o.id} digs for something else than it carries`);
+      if (o.carry && (cfg.terrain[standingAt(cfg, world.meta.seed, b, o.dig.tile, width, known)]?.item ?? cfg.land.bare.item) !== o.carry.item && b.land.marked[groundKey(b, o.dig.tile, width)]) out.push(`otter ${o.id} digs for something else than it carries`);
     }
     const { wounds } = cfg;
     if (!(o.hp >= wounds.least && o.hp <= cfg.otter.hp) || (o.hp <= 0 && !o.down)) out.push(`otter ${o.id} has ${o.hp} health, down ${o.down}`);
@@ -300,7 +301,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
     if (o.job >= 0 && o.outfit !== 'work' && !(mends && o.swapping > 0)) out.push(`otter ${o.id} works in combat gear`);
     if (o.errand) {
       const { at, id } = o.errand;
-      if (!(at === 'job' ? b.jobs : b.objects).some((x) => x.id === id)) out.push(`otter ${o.id} is to do ${at} ${id}, which is gone`);
+      if (at === 'dig' ? !b.land.marked[groundKey(b, id, width)] : !(at === 'job' ? b.jobs : b.objects).some((x) => x.id === id)) out.push(`otter ${o.id} is to do ${at} ${id}, which is gone`);
       if (b.otters.some((x) => x !== o && x.errand?.at === at && x.errand.id === id)) out.push(`two otters are to do ${at} ${id}`);
       if (o.down || o.armed || b.leverDown || o.activity === 'cure') out.push(`otter ${o.id} is to do ${at} ${id} and cannot`);
     }
@@ -383,7 +384,11 @@ function checkPlans(world: World, config: GameConfig): string[] {
         continue;
       }
       if (o && !(j.kind === 'move' && j.from === o.id)) awaits.push(leaves(o));
-      if (b.crops[String(t)]) awaits.push(goes('crop', t));
+      const crop = b.crops[String(t)];
+      // A rack for another crop is changed in place, but not before all is there.
+      const swap = crop !== undefined && j.layer === 'crop' && crop.def !== j.def && !goes('crop', t);
+      if (crop && !swap) awaits.push(goes('crop', t));
+      if (swap && j.done > 0 && !supplied(j)) out.push(`plan ${j.id} takes the crop on ${t} down before all it needs is there`);
       if (base && (goes('base', t) || j.layer === 'crop' || (j.layer === 'object' && !base.wrecked))) awaits.push(goes('base', t));
     }
     if (j.layer !== 'mount') {
@@ -426,7 +431,6 @@ function checkGoods(world: World, config: GameConfig): string[] {
     ...b.jobs.map((j) => j.got),
     ...b.otters.flatMap((o) => (o.carry ? [{ [o.carry.item]: o.carry.amount }] : [])),
     ...b.otters.flatMap((o) => (o.meal && o.meal.from < 0 ? [{ [o.meal.item]: 1 }] : [])),
-    ...b.otters.flatMap((o) => (o.charge !== '' ? [{ [o.charge]: 1 }] : [])),
   ];
   const seen: Goods = {};
   for (const goods of holders()) {
@@ -471,7 +475,7 @@ function checkGoods(world: World, config: GameConfig): string[] {
       const n = (o.holds[item] ?? 0) + coming('object', o.id, item);
       // There is room for nothing everywhere.
       if (n === 0) continue;
-      const most = def?.fuelStore ? (worth(item) > 0 ? cfg.fuel.capacity : 0) : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : def?.gearRack ? (item === cfg.shock.charge ? cfg.shock.perGear * b.otters.length : 0) : def?.device ? Math.max(trayRoom(def.device, item), def.device.makes.includes(item) && def.device.takes?.item !== item ? Math.floor(def.device.outVolume / volume(item)) : 0) : 0;
+      const most = def?.fuelStore ? (worth(item) > 0 ? cfg.fuel.capacity : 0) : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : def?.device ? Math.max(trayRoom(def.device, item), def.device.makes.includes(item) && def.device.takes?.item !== item ? Math.floor(def.device.outVolume / volume(item)) : 0) : 0;
       if (n > most) out.push(`object ${o.id} holds or expects ${n} ${item} of ${most}`);
     }
   }
@@ -594,15 +598,18 @@ function checkTravel(world: World, config: GameConfig): string[] {
   const { step, way } = b.travel;
   if (phase === 'anchored' && step.done !== 0) out.push('the machine stands on its anchors and is still on its way');
   // It keeps a way while it stands only to go on when somebody has brought fuel.
-  if (way && !isBound(b.travel, true) && (b.leverDown || (!way.on && way.made >= Math.max(Math.abs(way.dx), Math.abs(way.dy))))) out.push('the machine stands and still has a way');
+  if (way && !isBound(b.travel, true) && !way.on && way.made >= Math.max(Math.abs(way.dx), Math.abs(way.dy))) out.push('the machine stands and still has a way');
   if (Math.abs(step.dx) > 1 || Math.abs(step.dy) > 1 || (step.dx === 0 && step.dy === 0) || !(step.done >= 0)) out.push(`a step of ${step.dx}, ${step.dy} with ${step.done} done`);
   if (!way && (phase === 'moving' || phase === 'folding' || b.travel.leaving)) out.push(`the machine is ${phase} and has nowhere to go`);
-  if (b.leverDown && (phase === 'moving' || phase === 'folding')) out.push('the lever is down and the machine drives');
   if (b.travel.leaving && phase !== 'anchored') out.push(`everybody is called in while the machine is ${phase}`);
-  const perPiece = Math.round((cfg.time.hourSeconds * config.tickRate) / (cfg.fuel.perHour + cfg.fuel.perModule * Math.max(0, b.joined.length - cfg.start.modules.length)));
-  if (!(b.fuel.burnt >= 0 && b.fuel.burnt < perPiece)) out.push(`${b.fuel.burnt} ticks burnt on one piece`);
-  const { rest } = b.fuel;
-  if (!Number.isInteger(rest) || rest < 0 || rest >= Math.max(...Object.values(cfg.items).map((x) => x.fuel))) out.push(`${rest} parts of a piece still to burn`);
+  // The store never falls below nothing, and the generator stops in the tick in which the last of it is burnt.
+  const { fire, running, choice } = b.fuel;
+  if (!Number.isInteger(fire) || fire < 0 || fire >= Math.max(...Object.values(cfg.items).map((x) => x.fuel)) * cfg.time.hourSeconds * config.tickRate) out.push(`${fire} on the fire`);
+  const inside = b.objects.filter((o) => cfg.objects[o.def]?.fuelStore).reduce((sum, o) => sum + Object.values(o.holds).reduce((n, x) => n + x, 0), 0);
+  if (inside < 0) out.push(`the generator holds ${inside}`);
+  if (running && inside === 0 && fire === 0) out.push('the generator runs on nothing');
+  if (!running && outputOf({ b, cfg }) > 0) out.push('a stopped generator gives power');
+  if (tierOf({ b, cfg }).fuels.length < 2 && choice !== 'rawOnly') out.push(`a generator that takes one fuel is set to ${choice}`);
 
   // Modules: no more than the generator carries, side by side and never one on the other.
   if (1 + b.joined.length > moduleCap({ b, cfg })) out.push(`${1 + b.joined.length} modules`);
@@ -617,14 +624,14 @@ function checkTravel(world: World, config: GameConfig): string[] {
     const { most } = cfg.day.targets[item] ?? { most: 0 };
     if (!['count', 'stock', 'endless'].includes(way) || ![amount, count].every((n) => Number.isInteger(n) && n >= 0 && n <= most)) out.push(`${item} is ordered by ${way}, ${amount} aboard, ${count} to make`);
     if (!Number.isInteger(turn) || turn < 0) out.push(`the order of ${item} stands at ${turn}`);
-    if (resting && way !== 'stock' && world.clock.colonyTick === 0) out.push(`${item} rests without a target`);
+    if (resting && way !== 'stock' && world.clock.tick === 0) out.push(`${item} rests without a target`);
   }
 
   const hour = cfg.time.hourSeconds * config.tickRate;
   const cycle = (cfg.era.lightDays + cfg.era.darkDays) * cfg.time.hoursPerDay * hour;
-  const into = (b.startTick + world.clock.colonyTick - 1) % cycle;
+  const into = (b.startTick + world.clock.tick - 1) % cycle;
   const dark = cfg.era.on && into >= cfg.era.lightDays * cfg.time.hoursPerDay * hour;
-  if (world.clock.colonyTick > 0 && b.era.dark !== dark) out.push(`the dark era is ${b.era.dark ? 'on' : 'off'} at the wrong time`);
+  if (world.clock.tick > 0 && b.era.dark !== dark) out.push(`the dark era is ${b.era.dark ? 'on' : 'off'} at the wrong time`);
   if (b.era.dark && (b.raid || b.monsters.length > 0)) out.push('monsters in the dark era');
   if (b.era.grace >= 0 && !b.era.dark) out.push('a grace in the light');
   if ((b.era.grace === 0 || (b.era.dark && b.era.credit <= 0)) && !world.over) out.push('the grace is over and the machine still stands');
@@ -637,27 +644,30 @@ function checkTravel(world: World, config: GameConfig): string[] {
 }
 
 /**
- * What a tick did with the power, from its events: only a turret that is on fires, and none is freshly switched on
- * while one with a target nearer the walls stays off although its power was there when its turn came.
+ * What a tick did with the power, from its events: only a turret that is on fires, and never while the anchor folds or is
+ * lowered, when the otters alone go on [director 2026-12-26]; and none is freshly switched on while one with a target nearer
+ * the walls stays off although its power was there when its turn came.
  */
 export function checkPower(events: readonly GameEvent[], world: World, config: GameConfig): string[] {
   const b = world.state.battle;
   if (!b) return [];
   const { mount } = world.state.map;
-  const { weapons, power, otter } = config.battle;
+  const { weapons, otter } = config.battle;
   const out: string[] = [];
   const draw = (tile: TileIndex): number => weapons[mount[String(tile)]?.def ?? '']?.draw ?? 0;
   for (const e of events) {
-    const shooter = e.type === 'shot' && e.weapon !== otter.weapon ? e.shooter : e.type === 'shell.fired' ? e.tile : -1;
+    const shooter = (e.type === 'shot' && e.weapon !== otter.weapon) || e.type === 'flame' ? e.shooter : e.type === 'shell.fired' ? e.tile : -1;
+    if (shooter >= 0 && anchorMoves(b.travel)) out.push(`turret ${shooter} fired while the anchor is ${b.travel.phase}`);
+    if (shooter >= 0 && !b.fuel.running) out.push(`turret ${shooter} fired beside a stopped generator`);
     if (shooter >= 0 && (b.aiming[String(shooter)]?.onSince ?? 0) < 0) out.push(`turret ${shooter} fired without power`);
-    if (e.type !== 'turrets.power') continue;
-    const standby = Object.keys(mount).reduce((sum, key) => sum + (mount[key]?.wrecked ? 0 : draw(Number(key)) * power.standbyShare), 0);
+    // With the lever up they have what the home leaves over, which may have changed since.
+    if (e.type !== 'turrets.power' || !b.leverDown) continue;
     const more = (p: TurretPower, q: TurretPower): boolean => p.away < q.away || (p.away === q.away && (p.worth > q.worth || (p.worth === q.worth && p.tile < q.tile)));
-    const need = (list: TurretPower[]): number => list.reduce((sum, x) => sum + draw(x.tile) * (1 - power.standbyShare), 0);
+    const need = (list: TurretPower[]): number => list.reduce((sum, x) => sum + draw(x.tile), 0);
     for (const off of e.turrets.filter((x) => x.power === 'off')) {
       if (!e.turrets.some((x) => x.power === 'fresh' && more(off, x))) continue;
       const before = e.turrets.filter((x) => x.power === 'held' || (x.power !== 'off' && more(x, off)));
-      if (standby + need(before) + need([off]) <= outputOf({ b, cfg: config.battle }) + 1e-6) out.push(`turret ${off.tile} was passed over`);
+      if (need(before) + need([off]) <= outputOf({ b, cfg: config.battle }) + 1e-6) out.push(`turret ${off.tile} was passed over`);
     }
   }
   return out;
@@ -695,11 +705,6 @@ function studied(b: BattleState, config: GameConfig): number {
   const { time, research } = config.battle;
   const whole = b.research.done.reduce((sum, id) => sum + (research[id]?.hours ?? 0), 0) * time.hourSeconds * config.tickRate * 1000;
   return Object.values(b.research.progress).reduce((sum, n) => sum + n, whole);
-}
-
-/** Parts of fuel, each worth a piece of shale, that are on the fire: the one that burns now and what comes after it. */
-function onFire(b: BattleState): number {
-  return b.fuel.rest + (b.fuel.burnt > 0 ? 1 : 0);
 }
 
 /** The engine runs while the machine drives, and until it has finished its last step. */
@@ -799,10 +804,13 @@ export function checkMaking(before: BattleMark, events: readonly GameEvent[], wo
     const more = (mounts[item] ?? 0) - (before.mounts[item] ?? 0);
     if (cfg.structures[item]?.cost[item] && more > 0 && more > gone(item)) out.push(`${more} more ${item} on the walls, ${gone(item)} left the books`);
   }
-  // What the fire took is on it, but for the one part that may have burnt down in this tick.
+  // What the fire took is on it, but for what burnt in this tick: all that a running generator takes, and the engine's while the machine drives.
+  const hourly = cfg.time.hourSeconds * config.tickRate;
   const taken = Object.keys(cfg.items).reduce((sum, item) => sum + (gone(item) - (spent[item] ?? 0)) * (cfg.items[item]?.fuel ?? 0), 0);
-  const burnt = before.fire + taken - onFire(b);
-  if (burnt < 0 || burnt > 1 || (burnt === 1 && !rolls(b) && !before.rolls)) out.push(`${taken} worth of fuel went on the fire, which went from ${before.fire} to ${onFire(b)}`);
+  const burnt = before.fire + taken * hourly - b.fuel.fire;
+  const ran = before.burns > 0 || b.fuel.running || events.some((e) => e.type === 'generator.started');
+  const most = (ran ? tierOf({ b, cfg }).burns : 0) + (rolls(b) || before.rolls ? cfg.fuel.perHour + cfg.fuel.perModule * Math.max(0, b.joined.length - cfg.start.modules.length) : 0);
+  if (burnt < (b.fuel.running ? before.burns : 0) || burnt > most) out.push(`${taken} worth of fuel went on the fire, which went from ${before.fire} to ${b.fuel.fire}`);
   if (studied(b, config) < before.studied || before.found.some((id, i) => b.research.done[i] !== id)) out.push('research went back');
   out.push(...checkDefenceStep(before.defence, events, world, config));
   return out;
@@ -818,6 +826,8 @@ export interface BattleMark {
   /** Turrets of each kind on the walls, wrecks as well. */
   mounts: Goods;
   fire: number;
+  /** What the generator burns an hour, 0 while it is stopped. */
+  burns: number;
   rolls: boolean;
   studied: number;
   found: string[];
@@ -837,9 +847,12 @@ export interface BattleMark {
   mountWrecks: string[];
   buildings: string;
   aiming: Record<string, TurretAim>;
+  loading: Record<string, number>;
+  shells: Shell[];
+  /** Where the machine is. */
+  place: { x: number; y: number };
   /** Fuel in the generator and pieces dug, both of which only change on certain ticks. */
   phase: BattleState['travel']['phase'];
-  colonyTick: number;
   records: number;
   loads: Loads;
   /** Those that have the evening off, and those of them with nothing on their hands. */
@@ -860,6 +873,8 @@ export interface BattleMark {
   /** What was dug so far, and what each of those at a rock or vein has in its paws. */
   dug: Goods;
   digging: Record<string, Goods>;
+  /** Pieces left in what each of those is at, by ground; the last one has not been counted there before. */
+  seam: Record<string, number>;
   /** Tiles on which somebody builds or raises a wall. */
   walling: TileIndex[];
   /** Pieces otters were still to take from each tile. */
@@ -955,7 +970,8 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     heaps: leftOutside(b),
     begun: b.objects.flatMap((o) => (o.progress > 0 ? [o.id] : [])),
     owed: Object.fromEntries(Object.keys(b.targets).map((item) => [item, owed(item)])),
-    fire: onFire(b),
+    fire: b.fuel.fire,
+    burns: b.fuel.running ? tierOf({ b, cfg: config.battle }).burns : 0,
     rolls: rolls(b),
     studied: studied(b, config),
     found: [...b.research.done],
@@ -966,13 +982,19 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     mounts: mountsOf(mount),
     closed: b.joined.map((m) => m.closed),
     aiming: Object.fromEntries(Object.entries(b.aiming).map(([k, v]) => [k, { ...v }])),
-    colonyTick: world.clock.colonyTick,
+    loading: { ...b.loading },
+    shells: b.shells.map((s) => ({ ...s })),
+    place: { x: b.travel.x, y: b.travel.y },
     records: b.records.length,
     loads: tileLoads(b, config.battle),
     planned: b.jobs.map((j) => j.tile),
-    defence: markDefence(b, world),
+    defence: markDefence(world),
     dug: { ...b.dug },
     digging: Object.fromEntries(b.otters.filter((o) => o.dig).map((o) => [String(o.id), o.carry ? { [o.carry.item]: o.carry.amount } : {}])),
+    seam: Object.fromEntries(b.otters.flatMap((o) => {
+      const key = o.dig ? groundKey(b, o.dig.tile, width) : '';
+      return key in b.land.left ? [[key, b.land.left[key] as number]] : [];
+    })),
     walling: b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish' && config.buildings[j.def]?.blocksMove === true && (base[String(j.tile)]?.wrecked ?? true)).map((j) => j.tile),
     picked: pickedFrom(b),
     resting: b.otters.filter((o) => step.offDuty.includes(o.id) && !atWork(o)).map((o) => o.id),
@@ -1023,8 +1045,8 @@ function homeFloor(without: readonly TileIndex[], ground: boolean, world: World,
 
 /**
  * What a tick did to the monsters. Some of every hit gets through, so nothing is hurt less than that and nothing more than
- * by all that was fired; fire heats and never hurts at once; nothing gets hotter without a flame, which burns only while
- * the lever is down, never farther than it reaches, never longer than its time in one go, and never in its rest.
+ * by all that was fired; fire heats and never hurts at once; nothing gets hotter without a flame, which never burns while
+ * the anchor folds or is lowered, never farther than it reaches, never longer than its time in one go, and never in its rest.
  */
 export function checkHeat(before: BattleMark, events: readonly GameEvent[], world: World, config: GameConfig): string[] {
   const b = world.state.battle;
@@ -1035,7 +1057,7 @@ export function checkHeat(before: BattleMark, events: readonly GameEvent[], worl
   for (const e of flames) {
     const weapon = weapons[e.weapon];
     const mount = world.state.map.mount[String(e.shooter)];
-    if (!b.leverDown || weapon?.fire !== 'flame' || mount?.def !== e.weapon || mount.wrecked) out.push(`a flame from tile ${e.shooter} that cannot burn`);
+    if (anchorMoves(b.travel) || weapon?.fire !== 'flame' || mount?.def !== e.weapon || mount.wrecked) out.push(`a flame from tile ${e.shooter} that cannot burn`);
     // By itself it looks for nobody beyond its range; pointed at a place it may heat further, and the place may be anywhere.
     else if (b.raid && b.byPlace?.[String(e.shooter)] !== e.y * world.state.map.width + e.x && (e.x - e.fromX) ** 2 + (e.y - e.fromY) ** 2 > weapon.range ** 2) out.push(`the flame on tile ${e.shooter} aims too far`);
     if (!weapon) continue;
@@ -1080,16 +1102,18 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
       if (counted < (got[item] as number)) out.push(`${got[item]} ${item} dug, ${counted} counted`);
     }
   }
+  // What is dug out is marked no more: the bare ground under it is another order.
+  for (const [key, left] of Object.entries(before.seam)) if (left > 0 && b.land.left[key] === 0 && b.land.marked[key]) out.push(`the ground at ${key} is dug out and still marked`);
   // A field from which everything is pumped makes no rig faster.
   for (const [id, was] of Object.entries(before.plain)) {
     const now = after.plain[id];
     if (now !== undefined && now - was > PLAIN_PACE) out.push(`object ${id} pumps faster over a field that is dry`);
   }
-  // Health comes back only to one that lies and does not bleed, and only while the clock of the colony runs (docs/design/body-rooms-care.md, 19.2).
+  // Health comes back only to one that lies and does not bleed (docs/design/body-rooms-care.md, 19.2).
   for (const o of b.otters) {
     const was = before.health[String(o.id)];
     if (!was || o.hp <= was.hp) continue;
-    if (o.bleeding > 0 || !(was.lies || o.down || o.asleep) || world.clock.colonyTick === before.colonyTick) out.push(`otter ${o.id} gets better from ${was.hp} to ${o.hp}: bleeds ${o.bleeding}, lay ${was.lies}`);
+    if (o.bleeding > 0 || !(was.lies || o.down || o.asleep)) out.push(`otter ${o.id} gets better from ${was.hp} to ${o.hp}: bleeds ${o.bleeding}, lay ${was.lies}`);
   }
   // One that is down moves only in the arms of another.
   for (const o of b.otters) {
@@ -1099,7 +1123,7 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   // Nobody steps off the machine in a raid, when it is about to leave, nor from the last hours before the dark on; only for one that lies there.
   const hours = config.battle.time.hourSeconds * config.tickRate;
   const { lightDays, darkDays, warningHours } = config.battle.era;
-  const since = (b.startTick + before.colonyTick) % ((lightDays + darkDays) * config.battle.time.hoursPerDay * hours);
+  const since = (b.startTick + world.clock.tick - 1) % ((lightDays + darkDays) * config.battle.time.hoursPerDay * hours);
   const late = config.battle.era.on && since >= (lightDays * config.battle.time.hoursPerDay - warningHours) * hours;
   for (const o of b.otters) {
     if (!before.aboard.includes(o.id) || after.aboard.includes(o.id) || o.down) continue;
@@ -1149,23 +1173,37 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
   // One raid at a time, whatever it is about.
   if (before.raid && before.records < b.records.length) out.push('a raid came while another one was on');
   const { weapons, power, era, raids, time } = config.battle;
+  // The tick that this step was.
   const tick = world.clock.tick - 1;
   const hold = Math.round(power.holdSeconds * config.tickRate);
-  for (const key of Object.keys(before.aiming)) {
+  // What the home leaves over comes and goes, so this holds only while all of it is theirs.
+  for (const key of before.leverDown && b.leverDown && b.fuel.running ? Object.keys(before.aiming) : []) {
     const was = before.aiming[key] as TurretAim;
     const is = b.aiming[key];
     if (is && was.onSince >= 0 && tick - was.onSince < hold && is.onSince < 0 && is.reload === was.reload) out.push(`turret ${key} lost its power after ${tick - was.onSince} ticks`);
   }
+  // A shell in the air stays with the hull, or with the ground, which passes by what is driven.
+  const [east, south] = [b.travel.x - before.place.x, b.travel.y - before.place.y];
+  const flying = before.shells.filter((s) => s.land > tick);
+  for (const [i, s] of flying.entries()) {
+    const now = b.shells[i];
+    const [x, y] = s.ground ? [s.x - east, s.y - south] : [s.x, s.y];
+    if (b.raid && !(now && now.land === s.land && now.ground === s.ground && now.x === x && now.y === y)) out.push(`a shell for ${x},${y} is ${now ? `on its way to ${now.x},${now.y}` : 'gone'}`);
+  }
+  for (const [key, left] of Object.entries(b.loading ?? {})) {
+    const full = Math.round((weapons[world.state.map.mount[key]?.def ?? '']?.shotSeconds ?? 0) * config.tickRate);
+    if (left < (before.loading[key] ?? before.aiming[key]?.reload ?? full) - 1) out.push(`turret ${key} reloads faster than time passes`);
+  }
   for (const key of Object.keys(b.aiming)) {
     const full = Math.round((weapons[world.state.map.mount[key]?.def ?? '']?.shotSeconds ?? 0) * config.tickRate);
-    if (!before.aiming[key] && (b.aiming[key] as TurretAim).reload < full) out.push(`turret ${key} had no target and is half ready to fire`);
+    if (!before.aiming[key] && (b.aiming[key] as TurretAim).reload < (before.loading[key] ?? full)) out.push(`turret ${key} had no target and is half ready to fire`);
   }
   if (before.records < b.records.length && era.on) {
     const hour = time.hourSeconds * config.tickRate;
     const cycle = (era.lightDays + era.darkDays) * time.hoursPerDay * hour;
-    const now = b.startTick + before.colonyTick;
+    const now = b.startTick + tick;
     const into = now % cycle;
-    if (into >= era.lightDays * time.hoursPerDay * hour - era.warningHours * hour || (now >= cycle && into < raids.quietHours * hour)) out.push('a raid started in the quiet time');
+    if (into >= era.lightDays * time.hoursPerDay * hour - raids.quietBeforeHours * hour || (now >= cycle && into < raids.quietHours * hour)) out.push('a raid started in the quiet time');
   }
   if (!before.leverDown || !b.leverDown) return out;
   for (const key of Object.keys(before.damage)) {
@@ -1231,7 +1269,7 @@ export class IdleWatch {
 
   check(g: Board): string[] {
     const { b, cfg, config, clock } = g;
-    const now = clock.colonyTick;
+    const now = clock.tick;
     const long = IdleWatch.HOURS * cfg.time.hourSeconds * config.tickRate;
     const out: string[] = [];
     const idle = b.raid || b.leverDown ? [] : b.otters.filter((o) => o.idle && !o.down && !o.asleep && o.outfit === 'work' && takesWork(config, b, clock, o) && o.exhaustion < cfg.day.exhaustion.wornOutFrom);
@@ -1248,7 +1286,7 @@ export class IdleWatch {
       const reach = reachOf(g, o);
       return Object.keys(b.land.marked).some((key) => {
         const tile = tileOfGround(b, key, g.d.width, g.d.height);
-        if (b.otters.some((x) => x.dig?.tile === tile)) return false;
+        if (b.otters.some((x) => x.dig?.tile === tile || (x.errand?.at === 'dig' && x.errand.id === tile))) return false;
         return EIGHT.some(([dx, dy]) => !onDeck(b, g.d.width, tile + dy * g.d.width + dx) && reach.of(tile + dy * g.d.width + dx) < FAR) && this.roomFor(g) >= (1 + b.otters.filter((x) => x.dig || x.carry).length) * cfg.goods.carryVolume;
       });
     });
@@ -1304,7 +1342,7 @@ export class StuckWatch {
   private called: { tick: number; home: Set<number> } | null = null;
   /** Seconds an otter has been down although somebody could help it. */
   private readonly helpless = new Map<number, number>();
-  private colony = -1;
+  private last = -1;
   private readonly rescue: RescueWatch;
   /** The device each otter has its place at, and the places it took in the last hour without finishing anything. */
   private readonly seated = new Map<number, { device: number; lever: boolean; progress: number; made: boolean; vain: { device: number; tick: number }[] }>();
@@ -1353,8 +1391,7 @@ export class StuckWatch {
       for (const id of p.pushers) {
         const m = b.monsters.find((x) => x.id === id);
         const front = m ? m.y * width + m.x - back : -1;
-        // A shockwave holds it where it is.
-        if (m?.role !== 'push' || m.stunnedUntil > world.clock.tick) continue;
+        if (m?.role !== 'push') continue;
         // A free place at any wall within one step of a pusher outside.
         for (const [dx, dy] of isInside(b, width, m.y * width + m.x) ? [] : EIGHT) {
           const t = (m.y + dy) * width + m.x + dx;
@@ -1395,8 +1432,8 @@ export class StuckWatch {
         ? [o.x, o.y, o.job, o.device, o.haul?.item, o.haul?.picks.length, o.haul?.to.id, o.carry?.amount, j?.done, b.damage[String(j?.tile)], device && this.far(b, device), JSON.stringify(device?.holds), o.swapping, o.dig?.tile, o.dig?.progress, o.plot, b.crops[String(o.plot)]?.work, o.meal?.left, o.care?.patient, o.care?.holding, o.bed].join()
         : 'free';
       const last = this.since.get(o.id);
-      if (!last || last.mark !== mark || !busy) this.since.set(o.id, { tick: world.clock.colonyTick, mark });
-      else if (world.clock.colonyTick - last.tick > this.limit * this.config.tickRate) out.push(`otter ${o.id} is stuck: ${mark}`);
+      if (!last || last.mark !== mark || !busy) this.since.set(o.id, { tick: world.clock.tick, mark });
+      else if (world.clock.tick - last.tick > this.limit * this.config.tickRate) out.push(`otter ${o.id} is stuck: ${mark}`);
     }
     this.ordered(b);
     if (!b.leverDown) for (const o of b.otters) out.push(...this.flutter(o, world.clock.tick, b), ...this.toAndFro(o, world));
@@ -1426,7 +1463,7 @@ export class StuckWatch {
       return [];
     }
     const { width } = world.state.map;
-    const tick = world.clock.colonyTick;
+    const tick = world.clock.tick;
     const near = homeFloor([], false, world, this.config);
     const home = b.otters.filter((o) => o.cost === 0 && near(o)).map((o) => o.id);
     const { called } = this;
@@ -1482,7 +1519,7 @@ export class StuckWatch {
 
   /** An order by hand makes a new beginning for the one that gets it, and for the one that has to make room for it. */
   private ordered(b: BattleState): void {
-    const all = new Map(b.otters.map((o) => [o.id, o.errand ? `${o.errand.at === 'job' ? 'job' : 'device'} ${o.errand.id}` : '']));
+    const all = new Map(b.otters.map((o) => [o.id, o.errand ? `${o.errand.at === 'object' ? 'device' : o.errand.at} ${o.errand.id}` : '']));
     for (const o of b.otters) {
       const doing = this.habits.get(o.id)?.doing;
       const moved = [...all].some(([id, what]) => id !== o.id && what !== '' && what === doing);
@@ -1521,7 +1558,7 @@ export class StuckWatch {
   /**
    * The game does not switch a device on and off again and again (docs/design/raids-screen.md, 2.6.2). A change that comes
    * with one of the lever, the engine or the racks themselves is the player's; the rack feels it one tick of the
-   * colony clock later, which stands still in a raid.
+   * clock later.
    */
   private flicker(world: World): string[] {
     const b = world.state.battle as BattleState;
@@ -1529,17 +1566,17 @@ export class StuckWatch {
     const racks = b.objects.filter((o) => objectDef(battle, o).coolDraw > 0);
     const by = `${b.leverDown} ${b.travel.phase === 'moving'} ${racks.map((o) => `${o.id}@${o.tile}`).join()}`;
     const { clock } = world;
-    if (clock.colonyTick === this.colony) return [];
-    this.colony = clock.colonyTick;
+    if (clock.tick === this.last) return [];
+    this.last = clock.tick;
     const out: string[] = [];
     for (const o of racks) {
       const before = this.switched.get(o.id) ?? { on: false, by: '', was: '', cold: o.cold, ticks: [] };
       // A freezer rack shows it by getting colder.
       const on = o.cold >= before.cold && o.cold > 0;
-      const now = { on, by, was: before.by, cold: o.cold, ticks: before.ticks.filter((x) => x > clock.colonyTick - battle.time.hourSeconds * tickRate) };
+      const now = { on, by, was: before.by, cold: o.cold, ticks: before.ticks.filter((x) => x > clock.tick - battle.time.hourSeconds * tickRate) };
       this.switched.set(o.id, now);
       if (before.by !== by || before.was !== by || before.on === on) continue;
-      now.ticks.push(clock.colonyTick);
+      now.ticks.push(clock.tick);
       if (now.ticks.length >= battle.day.flutter.switches) out.push(`${o.def} ${o.id} was switched ${now.ticks.length} times in an hour`);
     }
     return out;
@@ -1552,7 +1589,7 @@ export class StuckWatch {
   private seats(world: World): string[] {
     const b = world.state.battle as BattleState;
     const { battle, tickRate } = this.config;
-    const now = world.clock.colonyTick;
+    const now = world.clock.tick;
     const out: string[] = [];
     for (const o of b.otters) {
       const seat = this.seated.get(o.id) ?? { device: -1, lever: b.leverDown, progress: 0, made: false, vain: [] };

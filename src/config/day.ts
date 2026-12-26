@@ -55,7 +55,7 @@ export interface CropDef {
   buildSeconds: number;
   sowSeconds: number;
   harvestSeconds: number;
-  /** Home power that a rack for it takes all the time. 0 = it grows without. */
+  /** Home power, in kW, that a rack for it takes all the time. 0 = it grows without. */
   draw: number;
   /** Without that power it withers, at this share of the speed at which it grows. */
   wither: number;
@@ -208,6 +208,8 @@ export interface DayConfig {
   };
   items: Record<string, FoodDef>;
   crops: Record<string, CropDef>;
+  /** Harvested before it is ripe, or taken down with its rack, a crop gives this share of what it has grown of its harvest. */
+  unripeShare: number;
   /** The most of a raw crop that the player can ask for. */
   cropMost: number;
   /** Raw food this fresh or less is eaten before raw food that is fresher. */
@@ -337,8 +339,10 @@ export const dayNumbers: DayConfig = {
     // [director]; the rack [director 2026-12-25, for testing]
     mushroom: { item: 'mushroom', hours: 72, yield: 6, cost: { stone: 5 }, buildSeconds: 4, sowSeconds: 10, harvestSeconds: 10, draw: 0, wither: 0, perOtter: 8, needs: '' },
     // Hours, yield, draw, withering and limit of the design [for testing]; the steel of the lamps and the seconds [Claude, for testing].
-    potato: { item: 'potato', hours: 96, yield: 5, cost: { stone: 5, steel: 5 }, buildSeconds: 4, sowSeconds: 10, harvestSeconds: 10, draw: 10, wither: 0.5, perOtter: 4, needs: 'growLights' },
+    potato: { item: 'potato', hours: 96, yield: 5, cost: { stone: 5, steel: 5 }, buildSeconds: 4, sowSeconds: 10, harvestSeconds: 10, draw: 1, wither: 0.5, perOtter: 4, needs: 'growLights' },
   },
+  // That it is less than has grown [director 2026-12-26]; how much [ops, for testing]: like what is taken down.
+  unripeShare: 0.5,
   cropMost: 200,
   oldRaw: 0.2,
   rooms: {
@@ -383,7 +387,6 @@ export const dayNumbers: DayConfig = {
     turret: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
     mortar: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
     flame: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
-    charge: { way: 'stock', amount: 0, most: 99, steps: [1, 5] }, // off [director 2026-12-24]
     chemfuel: { way: 'stock', amount: 200, most: 999, steps: [10, 50] }, // about two thirds of a dark era with two modules
     luxuryMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },
     fineMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },

@@ -45,9 +45,9 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 /*
  * ---- the frame (docs/DECISIONS.md, 2026-12-25, addendum 39): goods at the upper left, otters in the middle, news at the
  * upper right, day and clock in the lower right corner, four buttons at the bottom. The card of what is selected lies
- * over these at the left, its buttons at the right beside the corner. --corner and --stock are measured by hud.ts.
+ * over these at the left, its buttons at the right beside the corner. --corner, --stock and --beside are measured by hud.ts.
  */
-#hud { --edge: 8px; --bar: 38px; --card: 316px; --side: 260px; --corner: 180px; --stock: 120px; }
+#hud { --edge: 8px; --bar: 38px; --card: 316px; --side: 260px; --corner: 180px; --stock: 120px; --beside: 154px; }
 #left, #news, #top, #corner { position: absolute; pointer-events: none !important; }
 #left > *, #news > *, #top > *, #corner > * { pointer-events: auto; }
 #left { left: var(--edge); top: var(--edge); display: grid; justify-items: start; align-content: start; gap: 6px; }
@@ -137,6 +137,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #tabs.raided { max-width: 860px; }
 
 #corner { right: var(--edge); bottom: var(--edge); width: var(--side); display: grid; gap: 6px; }
+/* Lines come and go in it. The buttons are the lowest of it, so that none moves away under the mouse. */
 #time { padding: 6px; display: grid; gap: 5px; }
 #when { display: flex; align-items: baseline; gap: 5px; padding: 0 0 0 3px; font-size: 15px; font-variant-numeric: tabular-nums; }
 #when { align-items: center; }
@@ -166,7 +167,6 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #drive b { font-size: 14px; }
 #drive span { font-size: 12px; letter-spacing: -0.03em; line-height: 1.1; color: var(--soft); }
 #drive.moving { background: #2d2a22; border-color: #8b6a3a; }
-#drive.locked { opacity: 0.5; }
 #drive.urgent { background: #a5341f; border-color: #ffb0a0; animation: ready 0.9s infinite alternate; }
 #drive.urgent b { font-size: 17px; }
 #drive.urgent span { color: #ffe3de; }
@@ -265,6 +265,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #menu p { margin: 0; color: var(--soft); font-size: 12px; }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; }
+/* Buttons with long words go one under the other rather than out of the card. */
+.row.do { flex-wrap: wrap; }
 .check { display: flex; align-items: center; gap: 9px; text-align: left; }
 .check i { width: 15px; height: 15px; border: 1px solid #77848e; border-radius: 4px; }
 .check.on i { background: var(--orange); border-color: var(--orange); }
@@ -306,7 +308,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
   /* The picture shows whether it is day or night. */
   #skyName { visibility: hidden; font-size: 0 !important; }
   #hud { --side: 236px; }
-  #top { left: 154px; right: 186px; }
+  /* The goods are as wide as their longest number. */
+  #top { left: max(154px, var(--beside)); right: 186px; }
   #news { width: 172px; }
   .mate { width: 72px; }
   /* In a raid the bar holds the orders for all as well. */
@@ -369,10 +372,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .kind > em .bad { color: var(--red); }
 .kind > b { white-space: nowrap; text-align: right; font-weight: 500; }
 .kind.still > * { opacity: 0.5; }
-/* The turrets: what they draw standing by is a paler shade of their colour, and under its row each is a block as wide as in the bar. */
-.fight { --quiet: #e3bd8d; --lit: #ffa93f; }
-.fight.waits { --quiet: #b3946f; }
-.bar .standby { --tone: var(--quiet); }
+/* The turrets: under its row each is a block as wide as in the bar. */
+.fight { --lit: #ffa93f; }
 .bar .fires { --tone: var(--lit); }
 .fight:not(.waits) .bar .left { --tone: #6d4a26; }
 .split, .examples { flex: none; font-size: 12.5px; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -380,10 +381,10 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .gun { border-left: 3px solid var(--tone); padding-bottom: 2px; }
 .gun .kind { border-left: 0; }
 .blocks { display: flex; flex-wrap: wrap; gap: 1px 0; }
-.blocks i { flex: none; height: 5px; box-sizing: border-box; border-right: 2px solid transparent; background: linear-gradient(90deg, var(--quiet) var(--standby), var(--tone) 0) padding-box; }
+.blocks i { flex: none; height: 5px; box-sizing: border-box; border-right: 2px solid transparent; background: var(--tone) padding-box; }
 .blocks i:hover { filter: brightness(1.35); }
 .blocks .fires { --tone: var(--lit); }
-.blocks .lacks { --tone: var(--red); --quiet: var(--red); }
+.blocks .lacks { --tone: var(--red); }
 .blocks .rests { opacity: 0.4; }
 /* In a low window the card is packed closer, so that its rows are seen as long as they can be. */
 @media (max-height: 780px) {

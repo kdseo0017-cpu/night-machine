@@ -288,10 +288,17 @@ describe('experience', () => {
 });
 
 describe('shooting', () => {
-  it('is done with a gun that is a basic turret in the hand', () => {
+  it('is done with a gun that is four fifths of a basic turret by its slower rate, and level with one in the hands of a good shot', () => {
     // Decided by the director 2026-12-26; pinned here and nowhere else.
     const { fire, damage, penetration, shotSeconds, hitChance, range } = B.weapons.turret!;
-    expect(B.weapons[B.otter.weapon]).toMatchObject({ fire, damage, penetration, shotSeconds, hitChance, range });
+    const gun = B.weapons[B.otter.weapon]!;
+    expect(gun).toMatchObject({ fire, damage, penetration, hitChance, range });
+    expect(shotSeconds / gun.shotSeconds).toBeCloseTo(0.8);
+    const { zero, perLevel, fastFrom, faster } = S.shooting;
+    const worth = (level: number): number => (Math.min(1, hitChance + (level - zero) * perLevel) * (1 + faster * Math.max(0, level - fastFrom))) / gun.shotSeconds;
+    expect(worth(6)).toBeCloseTo(hitChance / shotSeconds);
+    expect(worth(5)).toBeLessThan(hitChance / shotSeconds);
+    expect(worth(7)).toBeGreaterThan(hitChance / shotSeconds);
   });
 
   it('hits as often as it should in the long run, and the runs of misses stay short', () => {
@@ -371,10 +378,10 @@ describe('shooting', () => {
     const sight = B.wounds.injuries.sight!.hit;
     expect(sight).toBeLessThan(0);
     expect(hits(zero, 'sight', low.from)).toBeCloseTo(sum(zero, sight + low.hit));
-    for (const level of [0, zero, top]) expect(hits(level, 'sight', calm.from, true)).toBeCloseTo(Math.min(1, sum(level, sight) * B.otter.movingHitShare));
+    for (const level of [0, zero, top]) expect(hits(level, 'sight', calm.from, true)).toBeCloseTo(Math.min(1, sum(level, sight) * B.travel.accuracy.ground));
     // What is over 1 is not lost to somebody who is hurt or on the way.
-    expect(hits(top, '', calm.from, true)).toBeCloseTo(Math.min(1, sum(top) * B.otter.movingHitShare));
-    expect(hits(top, '', calm.from, true)).toBeGreaterThan(B.otter.movingHitShare);
+    expect(hits(top, '', calm.from, true)).toBeCloseTo(Math.min(1, sum(top) * B.travel.accuracy.ground));
+    expect(hits(top, '', calm.from, true)).toBeGreaterThan(B.travel.accuracy.ground);
   });
 
   describe('from a high level on', () => {

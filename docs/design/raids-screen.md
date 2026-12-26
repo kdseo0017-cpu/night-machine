@@ -1,6 +1,6 @@
 # Raids, battle and the screen: old rules fitted to the new game
 
-This document carries old rules over by the director's order of 2026-12-22: the old rules were tuned with care and are used almost as they are; trouble they would cause here is graded, medium and weak trouble is tuned without asking, and only fatal trouble goes to the director. It covers raid pacing and the end of a raid, what is left of the old enemies' behaviour, who shoots at whom and how well, mood in battle, the otters' shockwave launcher, alarms, automatic slowdown, information on screen, guidance, saves and automatic long runs.
+This document carries old rules over by the director's order of 2026-12-22: the old rules were tuned with care and are used almost as they are; trouble they would cause here is graded, medium and weak trouble is tuned without asking, and only fatal trouble goes to the director. It covers raid pacing and the end of a raid, what is left of the old enemies' behaviour, who shoots at whom and how well, mood in battle, alarms, automatic slowdown, information on screen, guidance, saves and automatic long runs.
 
 Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the rules of rescues, which the director keeps open.
 
@@ -10,7 +10,7 @@ Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the
 - *(tuned)*: an old rule changed to fit. The italic line under it says what changed and why.
 - *(added)*: a small rule without which an old rule does not work here. All of them are for testing.
 - *[for testing]*: a number to try out. Numbers go into the config, never into the rules.
-- "Hour" and "day" are colony time: 30 s and 12 min at 1×. The colony clock stands still while the lever is down **and** a raid is on (decided 2026-12-19). "Seconds" are real seconds at 1×, whether the clock stands or not.
+- "Hour" and "day" are colony time: 30 s and 12 min at 1×. There is one clock: it runs on in a fight, whatever the lever *(Changed 2026-12-26, addendum 46)*; until then it stood still while the lever was down in a raid. "Seconds" are real seconds at 1×.
 - A raid is **on** from its alarm until its last monster is gone.
 - Neighbouring documents: *work, goods and building* (with the one list of who comes first, 13.8), *otters' day*, *body, care and rooms*, *power, research, crafting and skills*. Each owns its own rules; here they are only pointed to.
 
@@ -20,7 +20,7 @@ Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the
 
 ### 1.1 When raids come
 
-1. *(decided)* The first raid comes on day 2. Later ones come ~~1 to 3~~ 3 to 5 days apart, ~~two~~ four on average *(changed 2026-12-24, addendum 32, on trial)*. None starts in the two hours of warning, in the dark era or in the first 12 hours of light.
+1. *(decided)* The first raid comes on day 2. Later ones come ~~1 to 3~~ 3 to 5 days apart, ~~two~~ four on average *(changed 2026-12-24, addendum 32, on trial)*. None starts in the last 6 hours before the dark era *(two until 2026-12-26, addendum 46; the warning still comes 2 hours before it)*, in the dark era or in the first 12 hours of light.
 2. *(old)* The gap is counted from the tick in which the last raid **ended**, not from its alarm. It is drawn once, in that tick.
 3. *(old)* Every length between 3 and 5 days is equally likely *(1 and 3 until 2026-12-24)*. No other shape: a long tail would break the promise "at most five days".
 4. *(old)* There are never two raids at once.
@@ -62,7 +62,7 @@ What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 
 2. *(old)* One chance number per shot. A gun that cannot shoot uses none.
 3. *(old)* A shooter starts waiting for its next shot only after it has really fired. An otter whose gun is ready fires at once when a target appears. *(decided: a turret aims for its full reload time first.)*
 4. *(old)* Exactly at the edge of the range is still in range.
-5. *(decided)* From the running machine, shots at monsters that do not move along with it hit half as often.
+5. *(decided 2026-12-26)* From the running machine whatever fires straight, turrets and otters alike, hits less often: 0.9 of its chance at monsters that come along with it, 0.5 at those on the ground *[for testing]*. All of it: 1.5.8.
 
 **Shells, heat and fire** *(decided 2026-12-22, late night, and 2026-12-24, addendum 33; built 2026-12-24 on trial; all numbers [for testing])*
 
@@ -77,19 +77,30 @@ What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 
    *Changed from the old game: the nearest otter ran to the switchboard and pulled for one second while the others waited to change; because the alarm leaves only 30 s, a machine in the dark only 15 s, and in the old game a hungry puller and its meal could cancel each other for ever. An otter may be drawn hitting the lever if one stands beside it; nothing waits for that.*
 2. *(decided)* It is locked until an alarm sounds; after a raid the player raises it by hand.
 3. *(added)* When a raid is over and the lever is still down, a line stands on the screen until it is raised: "Raid beaten. The lever is still down: home devices are off", with a button **Raise**.
-4. *(tuned)* Pressing **Depart** while the lever is down and no raid is on raises the lever and starts folding the anchor, in one press. While a raid is on, Depart is refused with the reason "raise the lever first".
+   *(Since 2026-12-26, addendum 46: turrets also fire with the lever up, with the power that the home leaves over. The lever takes the home's power away, gives all of it to the turrets and arms the otters.)*
+4. *(tuned)* Pressing **Depart** while the lever is down and no raid is on raises the lever and starts folding the anchor, in one press. While a raid is on, Depart is free and the lever stays where it is (1.5.8).
    *Changed from the old game: there releasing the crew raised the lever by itself; because here the dark can take the monsters while the lever is down, and two presses would eat into the 15 s.*
 
 5. `[decided 2026-12-24]` **The machine drives anywhere.** With **Drive** in hand (button and M) the pointer carries the outline of the whole machine with its rig; the rig lights up where it would stand over a shale field. A click sends it there: everybody comes aboard, the anchors fold, it drives in a straight line at 1.5 tiles/s, and anchors by itself. It never turns: it goes from tile to tile, straight or slanting, and always stops on whole tiles. A short move is the same order. It can stop at any time, and take a new goal on the way. While it drives, a dashed line and outline show the goal.
    - Pointing at the machine itself means to stop where it is. In the dark, where it does not stop, that changes nothing.
-   - When the generator runs dry the machine anchors, but keeps its goal. It goes on by itself once fuel for the rest of the way is in the generator, or for 5 hours *[for testing]*. In the dark it goes on with the first piece. **Anchor** or the lever calls it off.
+   - When the generator runs dry the machine anchors, but keeps its goal. It goes on by itself once fuel for the rest of the way is in the generator, or for 5 hours *[for testing]*. In the dark it goes on with the first piece. In a raid it waits for the player's order (1.5.8). **Anchor** calls it off; the lever does not (1.5.8).
    - The word that the fuel will not last looks at the goal: a machine that will stand again in good time before the dark is not told to anchor *(Claude, for testing)*.
    - A goal farther than the fuel aboard reaches is red and refused in the light *(Claude, for testing)*.
    - From the departure warning on and in the dark there are eight arrows as well: a mere direction, without an end. **Depart** then drives off at once along the way it last had, slanting too. A machine that reaches its goal in the dark, or less than 10 s before it, goes on in the same direction *[for testing]*.
    - Once it is to leave, whoever is aboard stays there: no work, meal, bed or pastime leads over the ground any more, only somebody who is down is still fetched.
-   - Nothing holds it back in a raid but the lever (2026-12-19; confirmed on 2026-12-24).
+   - Nothing holds it back in a raid, not even the lever (changed on 2026-12-26, 1.5.8).
 6. `[decided 2026-12-24]` **The ground has no end in any direction.** Rocks where the machine comes, and within 3 tiles of it, are crushed for good and give nothing. Ore veins lie flush like shale fields: one walks, sees and drives over them, digs them from beside or on top, and not while the machine stands on them. What was dug or crushed stays so when one comes back. What lies loose on the ground stays there when the machine rolls off: it does not count as aboard, and is there again when one comes back *(Claude, for testing)*.
 7. `[decided 2026-12-24]` **Monsters and the way.** Those that hold on, push behind them or are inside come along in every direction. Those on their feet on the ground fall behind by what the machine drives; those before the bow are pushed along and unhurt. One that is left behind past the edge of the map comes on from there.
+8. `[decided 2026-12-26]` **Fighting on the move.** Turrets fire while the machine drives, with the lever down (all the power) or up (what the home leaves over). It drives, starts and anchors with the lever down, and pulling the lever does not touch the way.
+   - While the anchor folds and while it is lowered, 5 s each, all turrets are silent. They draw nothing, but reload, and fire at once when it is over *[ops, for testing]*. The otters go on shooting, as well as ever.
+   - Three steps of accuracy for basic turrets and otters' guns: at the anchor 1; on the road 0.9 at monsters that hold on, crowd behind those that do or are inside, 0.5 at monsters on the ground *[for testing]*.
+   - The mortar has no such step. Its shell belongs to the hull and lands where it was aimed, unless more than half of the monsters in its blast stand on the ground when it is fired: then it stays with the ground and falls behind by what the machine drives, 1 to 2 tiles. Half and half counts for the hull *(Claude, for testing)*.
+   - The flame turret is on the road as it is at the anchor *[for testing]*.
+   - Orders by hand hold on the road and through the silent seconds, and can be given in both. The direction a flame turret holds goes with the hull *(Claude, for testing)*.
+   - When the fuel runs out in a raid, the machine lowers its anchor in the usual 5 s. The generator has stopped as well, so no turret fires until there is fuel and the player starts it. The machine keeps its goal and says once that there is fuel again; while the raid goes on it sets out only at the player's order *[ops, for testing]*. The dark ends the raid, and from then on it goes by itself with the first piece.
+   - A machine on the road leaves the dark behind that comes in a raid, as without one; one that stands has its 15 s.
+   - Which turrets get the power is decided as at the anchor and does not look at the steps.
+   - The card of a turret that fires straight and of an otter in combat gear has one line on the steps while the machine drives. Nothing of it stands in the world.
 
 ### 1.6 Automatic slowdown
 
@@ -170,7 +181,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 4. *(old)* The screen never judges by itself. Whether a tile can be built on, whether a raid is on, whether fuel lasts: the screen asks the function the game itself uses. One question has one function, for every place that shows it.
 5. *(old)* A click picks the first of these on a tile: otter, turret, machine or furniture, goods on the floor or in a rack, wall or door, floor. A second click on the same thing, or a click on empty ground, closes the panel. *(Changed 2026-12-23, director:)* a second click on the same place goes on to what lies under it, and from the floor back to the top; an otter in a bed is picked anywhere on its body.
 6. *(old)* A panel shows only what can be done with that thing right now. If something is not possible, it says why.
-7. *(tuned)* A machine shows one line of state, the first that fits: wrecked, all power goes to the turrets, switched off, works only anchored (or only moving), about to be moved, material missing, limit reached, no room, no otter at it, no power, working.
+7. *(tuned)* A machine shows one line of state, the first that fits: wrecked, all power goes to the turrets, switched off, works only anchored (or only moving), about to be moved, material missing, limit reached, no room, no otter at it, no power, working. *(Since 2026-12-26, addendum 46: beside a stopped generator every machine that needs power says "no power", whatever else it lacks.)*
    *Changed from the old game: its list was broken, switched off, no fuel, short of power, working; because machines here can also wait for the anchor, for room and for an otter.*
 8. *(old)* The health of an otter is a bar over it, only when it is hurt or a raid is on: below 60% yellow, below 30% red. Negative health is never shown; a downed otter reads "down".
 
@@ -221,7 +232,7 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
 1. The steps, what each does to fire rate, hit chance and work, and every number of points stand in the otters' day document (section 13). Turrets do not care about mood.
 2. *(old)* Only the lowest and the highest step touch the hit chance.
 3. *(old)* Time between two shots = the gun's own time ÷ fire rate, rounded to ticks, at least one tick (1 s becomes 38, 33, 30, 28 and 26 ticks).
-4. *(old)* Battle events change the mood **now** as well as the level it drifts to, and are cut to 0 to 100. The drift (12 up, 8 down an hour) belongs to the colony clock and stands still in a fight; the events do not.
+4. *(old)* Battle events change the mood **now** as well as the level it drifts to, and are cut to 0 to 100. The drift (12 up, 8 down an hour) goes on in a fight as well *(Changed 2026-12-26, addendum 46)*.
 5. *(tuned)* **Kills:** +1 each time another fifth of the raid is dead, at most +5, whoever killed. It lasts 5 hours, or until the raid ends.
    *Changed from the old game: +1 for each of the first five kills; because with 20 to 200 monsters the five would be full in the first seconds and say nothing about the fight.*
 6. *(old)* **Victory** (otters' day 13.7, 13.8) comes when a raid ends, however it ends. It wipes the kill points, and the kill of that last tick does not count extra.
@@ -230,7 +241,7 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
 
 ### 2.2 Needs while a raid is on
 
-1. *(decided)* Lever down: the colony clock stands, nobody gets hungrier, sleepier or more exhausted, nothing spoils.
+1. *(decided)* Lever down: the clock runs on, so everybody gets hungrier and sleepier, and food in a rack that is no longer cold spoils *(Changed 2026-12-26, addendum 46)*. Armed otters still neither eat nor sleep by themselves.
 2. *(tuned)* Lever up: the clock runs and so do needs. Bedtime waits until the raid is over, meals do not; an ordinary meal comes after the outer walls (otters' day 5.10, work document 13.8). An otter that is called to fight answers no need (decided 2026-12-22). Without this a long chase starves a crew that has food aboard.
 3. *(decided)* The alarm wakes everyone. How released otters go back to their day: work document 13.7.
 
@@ -282,8 +293,9 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
    *Changed from the old game: 2 points a level around level 5, which hardly told a shooter from any other otter.*
 2. *(director, 2026-12-26, for testing)* From level 7 on each level lets the otter fire 5% faster: 1.05 times the rate at 7, 1.30 times at 12. The time between two shots is divided by 1 + 0.05 × (level − 6), together with mood and injury. The general table of work speed by skill does not apply to shooting.
    *Changed from the old game: there the skill never changed the fire rate; here all shots hit from level 6 on, so more levels would give nothing.*
-3. *(old)* Hit chance = (base of the gun + skill + mood + injury) × 0.5 if rule 1.4.5 applies, cut to 0 to 1 at the end. With the gun's 0.8: 0.70 at level 0, 0.80 at 2, 0.90 at 4, 1 from 6 on; half of the sum against monsters that slip past. What a level above 6 adds makes up for a low mood, hurt eyes or the running machine; against a target that is hit anyway it gives nothing but the faster fire of rule 2.
-4. *(old)* Only the otters' guns. Turrets have no skill. Whether skill changes the launcher's push is open (decided: it may change nothing else); until then it changes nothing.
+3. *(old)* Hit chance = (base of the gun + skill + mood + injury) × the step of rule 1.4.5 on the road, cut to 0 to 1 at the end. With the gun's 0.8: 0.70 at level 0, 0.80 at 2, 0.90 at 4, 1 from 6 on; on the road 0.9 of the sum against monsters that come along and half of it against those on the ground. What a level above 6 adds makes up for a low mood, hurt eyes or the running machine; against a target that is hit anyway it gives nothing but the faster fire of rule 2.
+4. *(director, 2026-12-26, for testing)* The gun fires the bullet of a basic turret, as far, but once in 0.625 s instead of 0.5: four fifths of its worth. With the skill an otter at level 6 is level with a basic turret, and above it passes it.
+5. *(old)* Only the otters' guns. Turrets have no skill.
 
 ### 3.2 Learning to shoot
 
@@ -298,23 +310,7 @@ How much a shot teaches stands in the power document (10.9): 16 points a second 
 
 ### 3.4 The shockwave launcher
 
-It takes over the role of the old rampart pulse; its edge rules come from there.
-
-1. *(decided)* An otter uses it only from a firing step. The player aims, also while paused; otters never use it by themselves; it goes exactly where the player aims. One charge comes with putting on combat gear.
-2. *(old)* **Aiming** pauses the game and gives speed and pause back afterwards. ESC or a right click calls it off and costs nothing. The place aimed at is part of the order, so a replay does the same.
-3. *(added)* The player picks one of the outer wall tiles the step lets the otter see over. The shock goes straight out from it: 1 tile in the first row, 3 in the second, 5 in the third *[for testing]*, exactly the ground on which a full crowd pushes. While aiming, the tiles and the monsters on them light up.
-4. *(old)* Checked in this order, and the first that fails says why and costs nothing: on its feet, in combat gear and not changing; on a step; a charge in hand; a wall tile it can reach.
-5. *(tuned)* **Push:** every monster on those tiles is pushed 2 tiles straight away from that wall *[for testing]*, those farthest out first, so that the crowd moves as one. 1 damage *[for testing]*. Monsters inside are not touched.
-   *Changed from the old game: there each enemy was pushed away from the nearest rampart tile of a chosen stretch; because here one wall tile is aimed at, so "away" has one direction for all.*
-6. *(old)* A monster stops in front of what blocks it: a rock, a standing monster, the edge of the map. It is never put behind it, and being stopped does no damage.
-7. *(old)* Then it stands still for 2 s, and after that walks 30% slower for 3.5 s *[for testing]*. The slow part is counted from the end of the stand.
-8. *(old)* A second shock does not add up. For each of the two, the later end counts.
-9. *(old)* Only a monster whose tile really changed loses its strike place, its place in the crowd, its path and its half step. Without this it jumps back to its old tile when the stand is over. One that could not move keeps its place and strikes on after the stand.
-10. *(tuned)* **No waiting time.** What limits it is the stock: a combat rack keeps up to 2 charges for each otter that has gear in it *[for testing]*. Charges are made at the workbench (power document, section 6) and hauled to the rack while the lever is up. From the end of its research on, every set of combat gear has a launcher. During a fight the player may send an otter back for one; it changes at the rack for 4 s and returns to its step if that is still free.
-    *Changed from the old game: 45 s of waiting for the whole base and a battery that was soon empty; because the decided launcher counts charges. Without a limit in the rack, three otters in turn would give a shock every 2.2 s, while one shock holds a crowd off the wall for 3.25 s: one side would never be struck again, for about 135 chemfuel a minute.*
-11. *(added)* A charge not used goes back into the rack with the gear.
-
-Calculated: one shock takes 3.25 s of striking from everyone it moves, for a full crowd about 98 damage to a wall of 500. From the running machine, monsters thrown off need about 7.4 s to catch up again.
+Taken out of the game on 2026-12-26 by the director. Crowds will be stopped by a turret that comes later, the pulse emitter (`docs/DECISIONS.md`, addenda 48 and 49).
 
 ### 3.5 Alarms and windows added in build 3
 
@@ -341,7 +337,7 @@ Calculated: one shock takes 3.25 s of striking from everyone it moves, for a ful
 
 ### 4.2 Wounds in a fight (the body document owns them)
 
-1. Bleeding and first aid go by **real seconds**, because the colony clock stands still. Numbers: body document 11.3.
+1. Bleeding and first aid go by **real seconds**, so that they can be followed in a fight. Numbers: body document 11.3.
 2. *(old)* Where wounds change shooting: an injured eye −15 percentage points (added in 3.1.3 before the half), an injured arm 12% fewer shots (multiplied with the mood's fire rate, rounded once).
 
 ### 4.3 Alarms and windows added in build 4
@@ -375,13 +371,13 @@ Calculated: one shock takes 3.25 s of striking from everyone it moves, for a ful
 Whatever of this appears in an earlier build keeps to the same limits.
 
 1. *(old)* Shake = 7 pixels × impact², impact from 0 to 1, falling by 1.8 a second. A new impact never adds; only the larger one stays.
-2. *(tuned)* Impact: shots of turrets and guns **0**; mortar shell landing 0.45; launcher 0.85; wall or door falling 0.9; the largest weapons after the MVP 1.
+2. *(tuned)* Impact: shots of turrets and guns **0**; mortar shell landing 0.45; wall or door falling 0.9; the largest weapons after the MVP 1.
    *Changed from the old game: every shot counted 0.45; because eight turrets fire 16 times a second here, and the picture would tremble through the whole fight.*
-3. *(tuned)* Short stops: wall falling 80 ms, launcher 90 ms, never more than 150 ms together, at most one a second *[for testing]*, and none above 1×. The time is dropped, not caught up on. An ordinary kill never stops or shakes anything.
+3. *(tuned)* Short stops: wall falling 80 ms, never more than 150 ms together, at most one a second *[for testing]*, and none above 1×. The time is dropped, not caught up on. An ordinary kill never stops or shakes anything.
    *Changed from the old game: it had no limit per second; because a late raid can take six walls in a few seconds.*
 4. *(old)* At most 160 effects at once; the oldest go first.
-5. *(old)* Shortest time between two of the same sound: gunshot 45 ms, impact 35, kill 80, wall falling 150, launcher 200, raid alarm 1000, victory 1000. One frame plays each sound once.
-6. *(tuned)* At most 10 sounds at once. When all are taken, a more important one pushes out the least important: alarm and victory > wall falling > launcher and mortar > kill > shot > impact.
+5. *(old)* Shortest time between two of the same sound: gunshot 45 ms, impact 35, kill 80, wall falling 150, raid alarm 1000, victory 1000. One frame plays each sound once.
+6. *(tuned)* At most 10 sounds at once. When all are taken, a more important one pushes out the least important: alarm and victory > wall falling > mortar > kill > shot > impact.
    *Changed from the old game: a new sound was dropped when all ten were taken; because with 200 monsters the alarm or a falling wall would be lost under the guns.*
 7. *(old)* The victory sound plays at the end of every raid. The alarm has its sound; the first strike has none of its own.
 8. *(decided)* Nothing large flashes more than three times a second.
@@ -439,13 +435,13 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 1. **Where the machine stops.** It stops by itself 10 tiles before the monsters, also when it only passes by. Whoever points at the bunker gets the fight at the shortest distance; whoever anchors between 10 and 15 gets it, too. In the dark nothing stops it. When an ordinary raid ends beside them, they leave the machine alone for 2 more hours: else one fight would follow the other with no time to mend anything.
 2. **The size of things.** The bunker is 5 x 4 tiles with one free tile around it; the monsters stand within 4 tiles of it. Both distances are measured from the hull to the ground on which they stand.
 3. **They come together.** They turn to the base so that they arrive after the 30 seconds of the alarm. A hit on one of them wakes all.
-4. **The call and the dark.** It goes out at the warning before the dark at the latest, even when its 3 days are not over.
+4. **The call and the dark.** It goes out 6 hours before the dark at the latest, when the time without raids begins *(at the warning until 2026-12-26)*, even when its 3 days are not over.
 5. **A missed bunker** stays where it is, open and empty; whoever called goes on and calls from elsewhere. Empty ones are crushed by the machine like rocks, one with an otter in it is not.
 6. **A full crew** hears no call. A call waits until the base stands still.
 7. **Nobody digs** within reach of the monsters, and no module is added that would come too near to them.
 8. **The way in** *(asked for)*. The otter comes in as any otter from outside does, through doors that let it and over parts of the deck that are still open. Where no way in is open it climbs over the wall. It comes out only while the machine stands in the light with more than an hour to the dark; if the machine has left, it comes from the side of the bunker once the machine stands again. When the dark falls it jumps on if the machine would run over its bunker. As long as it waits in the open bunker, a notice says so.
 9. **A fight without an end.** If the dark or the net for stuck raids ends the fight, the door opens as well.
-10. **Combat gear** is not counted in this game: every otter has a set in the combat rack. So the set it brings changes no number; the rack keeps room for one charge more, as for every otter.
+10. **Combat gear** is not counted in this game: every otter has a set in the combat rack. So the set it brings changes no number.
 11. **Marks** on the work table: the first two of its three skills that are work, the first of them first, the other as a second skill has it at the start. Shooting is not on the table, so a shooter who mines starts with mining *(ops, 2026-12-26)*. It is not given a bed: the player builds one.
 
 ### 6.4 Measured (2026-12-25, one bot that always drives to the call, 20 grounds, to day 20)
@@ -475,7 +471,7 @@ Rules to take out again when the thing itself is decided.
 - Loot from the dead: otters do not go outside, and each material has its own source. A held raid is worth the victory mood.
 - Cover, hiding on walls, walking on ramparts, smoke, kinds of ammunition, siege rams, commanders: not in the MVP or gone.
 - The combat preparation window, the commander's chosen formation, evacuation: replaced by the lever, the firing steps and "fall back inside".
-- The three pulses as they were, their battery and waiting times: the launcher and the shelf rules take their place.
+- The three pulses as they were, their battery and waiting times: the shelf rules take their place.
 - Views for power lines and temperature, the outdoor temperature, the climate mark: nothing of the kind exists here.
 - Phone things: portrait row, long press, swiping chips away, throwing the map, vibration, the notice to turn the phone.
 
@@ -484,15 +480,14 @@ Rules to take out again when the thing itself is decided.
 | Sequence | Without the rules above | With them |
 |---|---|---|
 | Alarm at 12× while everyone sleeps | 2.5 s until the first strike | 1×, 30 s to get up, change (4 s) and man a step (1.6) |
-| The dark takes a raid while the lever is down | machine locked, 15 s run, two presses needed | one press raises and folds; 10 s to decide (1.5.4, 1.6.6) |
+| The dark takes a raid while the lever is down | machine locked, 15 s run, two presses needed | a machine on the road drives on; one that stands needs one press, which raises and folds, and has 10 s to decide (1.5.4, 1.5.8, 1.6.6) |
 | Raid over, lever forgotten, 12× | drill, stove and cold racks off for hours | line until raised, red when food warms (1.5.3, 2.5) |
 | One monster kept alive to put off the next raid | no raid ever again | it breaks walls faster than one otter mends them, at any skill (1.2.2) |
-| A monster wedged somewhere while the lever is down | the clock stands for ever | chooses again after 6 s, stuck raid ended after 30 s (1.3) |
+| A monster wedged somewhere while the lever is down | the raid never ends | chooses again after 6 s, stuck raid ended after 30 s (1.3) |
 | Generator runs dry in the dark at 12× | 1.3 s until lost | 1× at once, and the screen says what is missing (1.6.3, 1.6.6) |
 | Door locked at bedtime, alarm at night | one otter stays unarmed, nobody notices | chip (1.8) |
 | Chase of many hours with the lever up | crew starves beside full racks | meals go on, only bedtime waits (2.2.2) |
 | Mushrooms ripen in the dark | "food will not last" every time | ripening tiles count (otters' day 15.4) |
-| Three otters with launchers on one side | that side is never struck again | two charges per otter in the rack (3.4.10) |
 | Midnight before the dark, automatic save | slot holds a lost machine | saved at dawn and at the warning (5.1) |
 
 ## Where build 1 differed from this on 2026-12-22

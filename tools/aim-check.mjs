@@ -129,15 +129,37 @@ expect(!now.monsters.some((m) => m.id === sent) || Object.values(now.byHand)[0] 
 await picture('3-burns-it');
 await page.click('#pause');
 now = await read();
+/** Would the turret heat somebody while it is pointed there? As the rules have it: within its cone and its heat, whatever hides them. */
+const inCone = (m, [x, y]) => {
+  const [dx, dy] = [m.x - at(flame)[0], m.y - at(flame)[1]];
+  const far = Math.hypot(dx, dy);
+  const to = Math.hypot(x - at(flame)[0], y - at(flame)[1]);
+  return far <= 10 && (dx * (x - at(flame)[0]) + dy * (y - at(flame)[1])) / (far * to) >= Math.cos((30 * Math.PI) / 180);
+};
+/** Bare ground on the side from which they come, with somebody in the cone and nobody under the mouse. */
+let that = null;
 const ground = async () => {
-  for (const [x, y] of [[-6, 4], [4, -8], [14, 4], [4, 14], [-7, -7], [15, 15]]) {
-    const p = await spot(now.deck.x + x, now.deck.y + y);
-    if (p.x > 0 && p.y > 0 && p.x < width && p.y < height && (await bare(p)) && now.monsters.every((m) => Math.hypot(m.x - now.deck.x - x, m.y - now.deck.y - y) > 2)) return p;
+  const some = [];
+  for (let x = -9; x < 27; x++) for (let y = -9; y < 27; y++) {
+    const place = [now.deck.x + x, now.deck.y + y];
+    const n = now.monsters.filter((m) => inCone(m, place)).length;
+    const from = Math.hypot(place[0] - at(flame)[0], place[1] - at(flame)[1]);
+    if (n > 0 && from > 3 && from < 16 && now.monsters.every((m) => Math.hypot(m.x - place[0], m.y - place[1]) > 2)) some.push({ place, n });
+  }
+  for (const { place } of some.sort((p, q) => q.n - p.n)) {
+    const p = await spot(...place);
+    if (!(p.x > 0 && p.y > 0 && p.x < width && p.y < height && (await bare(p)))) continue;
+    await page.mouse.move(p.x, p.y);
+    await wait(60);
+    await film();
+    if (!/Hold this direction/.test(await page.textContent('#tip'))) continue;
+    that = place;
+    return p;
   }
   return null;
 };
 const empty = await ground();
-expect(empty !== null, 'bare ground outside is on the screen');
+expect(empty !== null, `bare ground outside is on the screen, with monsters that way (${that ? [that[0] - now.deck.x, that[1] - now.deck.y] : '-'})`);
 if (empty) {
   await page.mouse.move(empty.x, empty.y);
   await wait(300);
@@ -148,15 +170,47 @@ if (empty) {
   now = await read();
   expect(Object.keys(now.byHand).length === 0 && Object.keys(now.byPlace).join() === String(flame) && (await page.isVisible('#info')), `it holds the direction instead, and the window stays (${JSON.stringify(now.byPlace)})`);
   expect(/aim by itself/.test(await page.textContent('#tip')), 'the same place again would take it back');
+  // Nobody has moved yet: later a monster may stand under the mouse, and the click would mean that one.
+  await wait(500);
+  await press(empty, 'right');
+  expect(Object.keys((await read()).byPlace).length === 0, 'and it does');
+  await wait(500);
+  await press(empty, 'right');
   await page.mouse.move(12, height / 2);
   await picture('3-holds-a-direction');
   await page.click('#pause');
-  await film(50);
+  // It burns at that very place while somebody is there: looked at until it has done so for a second.
+  const jets = await page.evaluate((tile) => {
+    const seen = [];
+    for (let i = 0; i < 300 && seen.length < 30; i++) {
+      globalThis.nightMachine.film(1 / 30);
+      const jet = globalThis.nightMachine.jetAt(tile);
+      if (jet) seen.push(jet);
+    }
+    return seen;
+  }, flame);
+  const there = jets.filter((j) => j.x === that[0] && j.y === that[1]).length;
+  // A jet of the time before the order may still be going out.
+  expect(jets.length > 0 && there >= jets.length - 10, `its jet goes there (${there} of ${jets.length} pictures)`);
   expect(Object.keys((await read()).byPlace).length === 1, 'it holds as time passes');
   await picture('3-burns-that-way');
   await page.click('#pause');
-  await press(empty, 'right');
-  expect(Object.keys((await read()).byPlace).length === 0, 'and the click takes it back');
+  // Behind the machine its fire reaches nothing.
+  now = await read();
+  let behind = null;
+  for (let x = -9; x < 27 && !behind; x++) for (let y = -9; y < 27 && !behind; y++) {
+    const p = await spot(now.deck.x + x, now.deck.y + y);
+    if (!(p.x > 0 && p.y > 0 && p.x < width && p.y < height && (await bare(p))) || now.monsters.some((m) => Math.hypot(m.x - now.deck.x - x, m.y - now.deck.y - y) < 2)) continue;
+    await page.mouse.move(p.x, p.y);
+    await film();
+    if (/reaches nothing/.test(await page.textContent('#tip'))) behind = p;
+  }
+  expect(behind !== null, 'over the ground behind the machine stands that its fire reaches nothing');
+  if (behind) {
+    await picture('3-behind-the-machine');
+    await press(behind, 'right');
+    expect((await read()).byPlace[flame] === now.byPlace[flame] && now.byPlace[flame] !== undefined, 'and a click there leaves it the order it has');
+  }
 }
 await wait(500);
 await page.mouse.move(gun.x, gun.y);

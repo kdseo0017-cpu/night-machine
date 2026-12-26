@@ -2,8 +2,12 @@
 
 /** One tier of the generator, and what it takes to get there from the one before. */
 export interface TierDef {
-  /** Generator output in the unit of `WeaponDef.draw`. */
+  /** What it gives while it runs, in kW. It always runs at full output; what nobody uses is lost [director 2026-12-26]. */
   output: number;
+  /** Fuel it burns an hour for that, in pieces of raw fuel, whatever is used. The engine burns its own besides (`BattleConfig.fuel`). */
+  burns: number;
+  /** The fuels it takes, by item. */
+  fuels: string[];
   /** Modules it can carry. */
   modules: number;
   /** Goods carried to it before the work starts, and seconds one otter works at it. */
@@ -22,9 +26,9 @@ export interface GrowthConfig {
 
 export const growthNumbers: GrowthConfig = {
   tiers: [
-    { output: 500 /* [director] */, modules: 2 /* [director] */, cost: {}, seconds: 0, needs: '' },
+    { output: 50 /* [director] */, burns: 2 /* [director] */, fuels: ['shale'] /* [director] */, modules: 2 /* [director] */, cost: {}, seconds: 0, needs: '' },
     // Output and modules [director]; the price [director, for testing]; the time [ops, for testing]: six hours of work.
-    { output: 900, modules: 4, cost: { steel: 60, component: 12 }, seconds: 180, needs: 'generator2' },
+    { output: 90, burns: 3 /* [director] */, fuels: ['shale', 'chemfuel'] /* [director] */, modules: 4, cost: { steel: 60, component: 12 }, seconds: 180, needs: 'generator2' },
   ],
   fieldHolds: 480, // [ops' proposal, approved, for testing]
 };

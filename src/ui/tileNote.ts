@@ -1,17 +1,20 @@
 /** The note about the tile under the mouse. */
 import type { Board } from '../sim/battle/battle';
+import { cropGives } from '../sim/battle/crops';
 import { objectDef } from '../sim/battle/derive';
-import { readFuel } from '../sim/battle/devices';
+import { readGenerator } from '../sim/battle/generator';
 import { strengthOf } from '../sim/battle/gate';
 import { volumeOf } from '../sim/battle/goods';
+import { isMarked } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import type { Controls } from './controls';
+import { lastsText } from './heart';
 import { t, why } from './i18n';
 import { partDef } from './parts';
 import { LEFT_BUTTON, RIGHT_BUTTON, escape, goodsText } from './bits';
 import { bunkerAt } from './rescueCall';
 import type { Session } from './session';
-import { deviceLine, groundLine, planKey, planText, whyOff } from './stateLines';
+import { deviceLine, digLine, groundLine, planKey, planText, whyOff } from './stateLines';
 
 /** The note about the tile under the mouse. Where a turret stands on a wall it ends with which of the two a click takes. */
 export function tileHtml(session: Session, board: Board, controls: Controls): string {
@@ -40,7 +43,7 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
     if (why) return `<span class="bad">${escape(t(`reason.${why}`))}</span>`;
   }
   const plan = controls.planAt(board, hover);
-  if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover) : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
+  if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover) : `${tool.kind === 'dig' ? spotHtml(board, hover) : ''}<span class="dim">${escape(t('tool.cancel'))}</span>`;
   const chosen = b.otters.find((o) => o.id === controls.sent(board));
   if (chosen) {
     const problem = controls.sendProblem(board);
@@ -56,20 +59,26 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   const crop = b.crops[key];
   if (names.length === 0) {
     const grown = cfg.day.crops[crop?.def ?? ''];
-    const about = crop && grown ? `<b>${escape(t(`thing.${crop.def}`))}</b><div>${escape(!crop.sown ? t('crop.bare') : crop.grown >= grown.hours ? t('crop.ripe', { n: grown.yield }) : t('crop.grows', { n: Math.ceil(grown.hours - crop.grown) }))}</div>` : '';
+    const about = crop && grown ? `<b>${escape(t(`thing.${crop.def}`))}</b><div>${escape(!crop.sown ? t('crop.bare') : crop.grown >= grown.hours ? t('crop.ripe', { n: grown.yield }) : t('crop.grows', { n: Math.ceil(grown.hours - crop.grown) }))}</div>${crop.now ? `<div class="dim">${escape(t('crop.ordered', { n: cropGives(cfg, crop) }))}</div>` : ''}` : '';
     return about + (goods ? `<b>${escape(t('thing.floor'))}</b>${escape(goods)}` : '');
   }
   const hp = object ? objectDef(cfg, object).hp : 0;
   const { left, whole } = base && !base.wrecked ? strengthOf(board, hover) : { left: Math.ceil(hp - (b.damage[key] ?? 0)), whole: hp };
   const lines: string[] = [];
   if (base?.wrecked || mount?.wrecked) lines.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
-  if (mount && (b.aiming[key]?.onSince ?? 0) < 0) lines.push(whyOff(session, board, mount.def));
+  if (mount && (b.aiming[key]?.onSince ?? 0) < 0) lines.push(whyOff(board, mount.def));
   if (object && objectDef(cfg, object).device) lines.push(deviceLine(board, object));
   if (object && objectDef(cfg, object).rackVolume > 0) lines.push(`<div>${escape(goods || t('rack.empty'))}</div><span class="dim">${escape(t('rack.click'))}</span>`);
   if (object && objectDef(cfg, object).tankVolume > 0) lines.push(`<div>${volumeOf(cfg, object.holds)} / ${objectDef(cfg, object).tankVolume}</div>`);
-  if (object && objectDef(cfg, object).fuelStore) lines.push(`<div>${escape(t('fuel.hours', { n: Math.floor(readFuel(board).store) }))}</div>`);
+  if (object && objectDef(cfg, object).fuelStore) lines.push(b.fuel.running ? `<div>${escape(lastsText(readGenerator(board)))}</div>` : `<div class="bad">${escape(t('chip.stopped'))}</div>`);
   if (whole > 0) lines.push(`<span class="dim">${left} / ${whole}</span>`);
   return `<b>${escape(names.join(' · '))}</b>${lines.join('')}`;
+}
+
+/** Bare ground as a place to dig: what is in it, and how fast it comes. */
+function spotHtml(board: Board, tile: number): string {
+  const line = digLine(board, tile);
+  return line && `<b>${escape(t(`item.${board.cfg.land.bare.item}`))}</b>${line}`;
 }
 
 /** The note about a tile before the hull: the rig, a rock or a vein, or goods that lie there. */
@@ -82,5 +91,6 @@ function outsideHtml(board: Board, tile: number): string {
   const kind = Object.keys(cfg.terrain)[(d.land[tile] ?? 0) - 1];
   if (kind !== undefined) return `<b>${escape(t(`thing.${kind}`))}</b>`;
   const goods = goodsText(b.stock[String(tile)]);
-  return goods && `<b>${escape(t('thing.floor'))}</b>${escape(goods)}`;
+  const spot = isMarked(board, tile) ? spotHtml(board, tile) : '';
+  return spot + (goods && `<b>${escape(t('thing.floor'))}</b>${escape(goods)}`);
 }

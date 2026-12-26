@@ -1,8 +1,6 @@
 /**
  * What is aimed by hand, all in one shape: who aims, what the mouse means, what is drawn on the ground, and which order goes out.
  *
- * - The shockwave launcher of an otter (docs/design/raids-screen.md, 3.4): a tool in hand. The clock stands while the player
- *   aims; main.ts gives speed and pause back afterwards. A left click fires.
  * - Turrets whose config allows it (src/sim/battle/byHand.ts) [director 2026-12-25]: picked by a left click, sent by a right one.
  *   The clock goes on. Flame turrets can be pointed at a place on the ground outside as well [director 2026-12-26].
  * - Otters in combat gear [director 2026-12-26]: a right click on a monster has the chosen one shoot at it from where it stands,
@@ -11,18 +9,13 @@
 import type { Board } from '../sim/battle/battle';
 import { aimedAt, aimProblem, handWeapon, hasOrder, NOBODY, orderFor, placeOf, placeProblem, sentTo, shootProblem } from '../sim/battle/byHand';
 import { blastTiles, coneTiles } from '../sim/battle/guns';
-import { shockCatch, shockTiles, stepWalls } from '../sim/battle/shock';
 import type { GameCommand } from '../sim/types';
 
 export interface Aim {
-  /** Who aims: an otter, and which way it holds its launcher, turrets by tile, or otters with their guns by id. */
-  by: { otter: number; angle: number } | { turrets: readonly number[] } | { guns: readonly number[] };
-  /** What it can be pointed at besides monsters: the outer walls that an otter can fire over, and the one the mouse means, or -1. */
-  walls: readonly number[];
-  wall: number;
-  /** The ground it would sweep or burn, and the ids of the monsters that would be caught. */
+  /** Who aims: turrets by tile, or otters with their guns by id. */
+  by: { turrets: readonly number[] } | { guns: readonly number[] };
+  /** The ground it would burn or strike. */
   tiles: readonly number[];
-  caught: readonly number[];
   /** Monsters with a ring: those the turrets or otters are sent to, and the one that the mouse means. */
   rings: readonly { monster: number; sent: boolean }[];
   /** The places on the ground that the turrets are pointed at, by tile. */
@@ -30,30 +23,6 @@ export interface Aim {
   /** What a click here orders; else why it orders nothing, or null when the mouse means nothing. */
   order: GameCommand | null;
   why: string | null;
-}
-
-/** The mouse means a wall when it is on it, or on the ground before it that its shock sweeps. */
-export function launcherAim(board: Board, otter: number, hover: number): Aim | null {
-  const o = board.b.otters.find((x) => x.id === otter);
-  if (!o) return null;
-  const { width } = board.d;
-  const from = o.y * width + o.x;
-  const walls = stepWalls(board, o);
-  // Before a corner two of them overlap: there the nearer wall counts.
-  const far = (wall: number): number => Math.hypot((wall % width) - (hover % width), Math.floor(wall / width) - Math.floor(hover / width));
-  const wall = walls.length === 0 || hover < 0 ? -1 : (walls.filter((w) => w === hover || shockTiles(board, from, w).includes(hover)).sort((p, q) => far(p) - far(q) || p - q)[0] ?? -1);
-  const to = wall >= 0 ? wall : (walls[0] ?? from);
-  return {
-    by: { otter, angle: Math.atan2(Math.floor(to / width) - o.y, (to % width) - o.x) },
-    walls,
-    wall,
-    tiles: wall < 0 ? [] : shockTiles(board, from, wall),
-    caught: wall < 0 ? [] : shockCatch(board, from, wall).map((m) => m.id),
-    rings: [],
-    places: [],
-    order: wall < 0 ? null : { type: 'otter.shock', otter, wall },
-    why: wall < 0 ? 'noWall' : null,
-  };
 }
 
 /**
@@ -82,14 +51,12 @@ export function turretAim(board: Board, turrets: readonly number[], monster: num
   const follows = able.some((t) => 'monster' in (orders.get(t) as object));
   return {
     by: { turrets },
-    walls: [],
-    wall: -1,
     tiles: [...new Set(swept)],
-    caught: [],
     rings: [...[...sent].map((id) => ({ monster: id, sent: true })), ...(follows && !sent.has(monster) ? [{ monster, sent: false }] : [])],
     places: [...new Set(turrets.flatMap((t) => board.b.byPlace?.[String(t)] ?? []))],
     order: able.length === 0 ? null : back ? { type: 'turret.aim', tiles: able, monster: NOBODY } : follows ? { type: 'turret.aim', tiles: able, monster } : { type: 'turret.hold', tiles: able, place: over ? over.y * width + over.x : tile },
-    why: over && able.length === 0 ? aimProblem(board, turrets[0] as number, monster) : null,
+    // Beside a monster only ground that no flame reaches is refused; anything else there means nothing.
+    why: able.length > 0 ? null : over ? aimProblem(board, turrets[0] as number, monster) : tile >= 0 && turrets.some((t) => placeProblem(board, t, tile) === 'noFire') ? 'noFire' : null,
   };
 }
 
@@ -106,10 +73,7 @@ export function gunAim(board: Board, otters: readonly number[], monster: number)
   const takers = back ? has : able;
   return {
     by: { guns: chosen.map((o) => o.id) },
-    walls: [],
-    wall: -1,
     tiles: [],
-    caught: [],
     rings: [...[...sent].map((id) => ({ monster: id, sent: true })), ...(able.length > 0 && !sent.has(monster) ? [{ monster, sent: false }] : [])],
     places: [],
     order: takers.length > 0 ? { type: 'otter.aim', otters: takers.map((o) => o.id), monster: back ? NOBODY : monster } : null,

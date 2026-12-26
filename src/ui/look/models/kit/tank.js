@@ -17,7 +17,7 @@ const STEEL = own('#64655f', 0.75, 0.08), DARK = own('#33363a', 0.75, 0.1), CRAD
  * its room, which a smooth face would mirror, and then the fuel is white.
  */
 const thick = (hex) => ({ ...glowPaint(hex, 1, 1), r: 0.95 });
-const FUEL = thick('#b8821e'), DEEP = thick('#452a09'), GLEAM = thick('#d09a4a'), EDGE = thick('#e0ad58'), DIM = 0.155;
+const FUEL = thick('#e09a10'), DEEP = thick('#5c3605'), GLEAM = thick('#eab04a'), EDGE = thick('#f2bd58'), DIM = 0.155;
 /** What ran out: the same, spread thin over the floor and dirty. */
 const GRAIN = own('#3d3019', 0.85);
 
