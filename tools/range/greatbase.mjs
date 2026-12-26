@@ -1,6 +1,6 @@
 /**
  * Pictures of the great base (tools/range/greatbase/README.md): node tools/build.mjs greatbase, then
- *   node tools/range/greatbase.mjs <folder> [--bases=battleship (,ship,star,grown)] [--skies=day,calm,night] [--at=3.6] [--size=1920x1080] [--dots=2] [--view=0 (0 = as its plan says)] [--near=1] [--when=rail:3.5,light:3] [--warm=7] [--rooms=1.8 --keep=1.7 --crowd=500]
+ *   node tools/range/greatbase.mjs <folder> [--bases=battleship (,ship,star,grown)] [--skies=day,calm,night] [--at=3.6] [--size=1920x1080] [--dots=2] [--view=0 (0 = as its plan says)] [--near=1] [--scene=breach|dark|start|drive|before] [--when=rail:3.5,light:3] [--warm=7] [--rooms=1.8 --keep=1.7 --crowd=500]
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,6 +16,7 @@ const [width, height] = flag('size', '1920x1080').split('x').map(Number), dots =
 const times = flag('at', '3.6').split(',').map(Number), view = +flag('view', 0), near = flag('near', 1) !== '0';
 const when = Object.fromEntries(flag('when', '').split(',').filter(Boolean).map((p) => p.split(':')).map(([k, v]) => [k, +v]));
 const more = Object.fromEntries(['rooms', 'keep', 'crowd'].filter((k) => flag(k, '')).map((k) => [k, +flag(k, '')]));
+if (flag('scene', '')) more.scene = flag('scene', '');
 mkdirSync(folder, { recursive: true });
 const jobs = flag('bases', 'battleship').split(',').flatMap((base) => flag('skies', 'day,calm,night').split(',').map((sky) => ({ base, sky })));
 
@@ -32,9 +33,9 @@ async function take({ base, sky }, open) {
   // The ground is carved with the first picture, so nothing may be left out there; the way to the moment is drawn small.
   await page.evaluate(({ base, sky, when, pixels, more }) => range.set({ base, sky, at: when, pixels, ...more }), { base, sky, when, pixels: small, more });
   await page.waitForFunction(() => { bench.dry = true; bench.step(0); return range.ready(); }, null, { timeout: 60000, polling: 200 });
-  await page.evaluate(({ view, warm }) => { range.look(false, view); for (let i = 0; i < warm * 20; i++) bench.blind(1 / 20); bench.dry = false; }, { view, warm: sky !== 'night' ? 0 : +flag('warm', 7) });
+  await page.evaluate(({ view, warm }) => { range.look(false, view); for (let i = 0; i < warm * 20; i++) bench.blind(1 / 20); bench.dry = false; }, { view, warm: +flag('warm', sky === 'night' ? 7 : 0) });
   let now = 0;
-  for (const at of sky !== 'night' ? [1] : times) {
+  for (const at of sky !== 'night' ? [+flag('rest', 1)] : times) {
     const n = Math.round((at - now) * 20);
     await page.evaluate((px) => range.pixels(px), small);
     for (let i = 0; i < n; i += 5) await page.evaluate((k) => { for (let i = 0; i < k; i++) bench.step(1 / 20); }, Math.min(5, n - i));

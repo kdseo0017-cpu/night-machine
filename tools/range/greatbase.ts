@@ -15,10 +15,13 @@ import { SUN_DIR } from '../../src/ui/look/tiers';
 import { LookPainter, PIXELS } from '../../src/ui/look/painter';
 import type { Quality } from '../../src/ui/painter';
 import { NO_SIGNS } from '../../src/ui/signs';
+import { makeMonster } from '../../src/sim/battle/monsters';
+import { wreckTile } from '../../src/sim/map/edit';
 import { Show } from '../../src/ui/show';
 import { Arena } from './arena';
-import { boxOf } from './greatbase/build';
+import { away, boxOf } from './greatbase/build';
 import { legal } from './greatbase/legal';
+import { BURNT, startPlan, tear } from './greatbase/start';
 import { BASES, type Base, type Room } from './greatbase/plans';
 import { PLANS, type Plan as BeamPlan } from './light/great';
 import { ASH, mountOf, type Ground, type Id } from './mounts';
@@ -33,7 +36,7 @@ document.getElementById('panel')?.remove();
 const view = document.getElementById('view') as HTMLElement;
 
 const set = { base: 'battleship', /** `calm`: a night without monsters, every gun at rest. */
-  sky: 'night' as 'day' | 'calm' | 'night', crowd: 500, rooms: 1.7, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
+  sky: 'night' as 'day' | 'calm' | 'night', crowd: 500, /** `breach`: the wall of the growing room is broken; `dark`: the stern has lost its light and its guns are silent; `start`: the game's own start among wrecks; `drive`: it is under way; `before`: eyes all round, and no shot yet. */ scene: '' as '' | 'breach' | 'dark' | 'start' | 'drive' | 'before', rooms: 1.7, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
 /** Seconds after which each kind fires first; two of a kind follow one another as their own files say. */
 let at: Record<string, number> = { rockets: 0.6, autocannon: 0.2, thermite: 0.7, pulse: 3.1, rail: 3.5, light: 3 };
 /** How much of the beam's darkening of the base is left: here all of it is to be seen. */
@@ -53,10 +56,14 @@ const roomAt = (l: { x: number; y: number }): Room => {
   const { deck } = arena.session.board().b, [x, y] = [l.x - deck.x, l.y - deck.y];
   return here().modules.find(({ at: [mx, my] }) => x >= mx && y >= my && x < mx + 9 && y < my + 9)?.room ?? 'cargo';
 };
+/** The dark end of the ship: tiles west of this one. */
+const DARK = -9;
+const isDark = (l: { x: number }): boolean => set.scene === 'dark' && l.x - arena.session.board().b.deck.x < DARK;
 const glow = show.scene.glow.bind(show.scene);
 show.scene.glow = (l, calm) => {
   const g = glow(l, calm);
   if (set.sky === 'day') return g;
+  if (isDark(l)) return { warm: 0, cold: 0 };
   const { warm, cold } = ROOMS[roomAt(l)];
   return { warm: warm * set.rooms, cold };
 };
@@ -69,7 +76,8 @@ Object.defineProperty(show.scene, 'lamps', {
   get: () => laid,
   set(list: Lamps) {
     lamps = list;
-    const each = CIRCUITS.map((rooms) => lamps.filter((l) => rooms.includes(roomAt(l))));
+    const lit = lamps.filter((l) => !isDark(l)), out = lamps.filter(isDark), all = out.length > 0 ? [...CIRCUITS.filter((c) => c[0] !== 'racks' && c[0] !== 'beam'), ['racks', 'beam'] as const] : CIRCUITS;
+    const each = [...all.map((rooms) => lit.filter((l) => rooms.includes(roomAt(l)))), ...(out.length > 0 ? [out] : [])];
     const most = Math.max(1, ...each.map((c) => c.length)), any = lamps[0];
     laid = any ? each.flatMap((c) => Array.from({ length: most }, (_, i) => c[i] ?? c[0] ?? any)) : [];
   },
@@ -222,6 +230,22 @@ function begin(): void {
   const manned = new Set(rest ? [] : base.steps.map(String)), crew = base.draft
     ? { ...plan, steps: plan.steps.filter((s) => manned.has(String(s))), otters: rest ? plan.otters! : [], room: [...plan.room!, ...plan.steps.filter((s) => !manned.has(String(s))).map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))] }
     : plan;
+  if (set.scene === 'breach') {
+    const { crowdAt } = crew;
+    crew.crowdAt = (chance, first) => (chance() < 0.25 ? [1 + chance() * 7, 18 + chance() * 4] : crowdAt!(chance, first));
+  }
+  if (set.scene === 'start') return begun();
+  if (set.scene === 'before') {
+    crew.quiet = true;
+    const box = boxOf(base);
+    crew.crowdAt = (chance) => {
+      for (;;) {
+        const x = box.x - 16 + chance() * (box.w + 32), y = box.y - 11 + chance() * (box.h + 22), d = away(base, x + 0.5, y + 0.5);
+        if (d > 3 && d < 12 && chance() < 1.15 - Math.abs(d - 6) / 7) return [x, y];
+      }
+    };
+  }
+  passed = 0;
   arena = new Arena(crew, () => (day ? 12 : 22));
   arena.launching = false;
   const { b, d, cfg } = arena.session.board(), { deck } = b;
@@ -229,24 +253,26 @@ function begin(): void {
     const [x, y] = k.split(',').map(Number) as [number, number];
     b.stock[String((deck.y + y) * d.width + deck.x + x)] = { ...goods };
   }
+  if (set.scene === 'breach') for (let x = 2; x <= 5; x++) wreckTile(arena.session.board().map, null, (deck.y + 17) * d.width + deck.x + x);
   let i = 0;
   for (const c of Object.values(b.crops)) Object.assign(c, { sown: true, grown: (cfg.day.crops[c.def]?.hours ?? 72) * (0.62 + 0.38 * ((i++ * 0.37) % 1)) });
   paintr.dismiss();
   mounted = [];
   show.settle(arena.session);
   paintr.settle(arena.session);
-  for (const id of ['rockets', 'autocannon', 'thermite', 'pulse'] as const satisfies readonly Id[]) paintr.invite((stage) => {
+  for (const id of ['rockets', 'autocannon', 'thermite', 'pulse'] as const satisfies readonly Id[]) for (const silent of set.scene === 'dark' ? [false, true] : [false]) paintr.invite((stage) => {
     const it = mountOf(id).make(stage, field);
-    it.set(base[id], deck);
-    it.wind(rest ? 1e6 : at[id] as number);
+    it.set(set.scene === 'dark' ? base[id].filter((g) => g.x < DARK === silent) : base[id], deck);
+    it.wind(rest || silent ? 1e6 : at[id] as number);
     mounted.push(it);
     return it.guest;
   });
   base.rails.forEach(({ of, guns }, n) => paintr.invite((stage) => {
     const it = new RailTrial(stage, field);
-    it.empty = rest;
-    it.set(guns.map((g) => ({ x: g.x - of[0], y: g.y - of[1], angle: g.angle, ...(rest ? { aim: g.angle } : {}) })), { x: deck.x + of[0], y: deck.y + of[1], size: 9 });
-    it.wind(rest ? 1e6 : (at.rail as number) - 1.1 + n * 0.12);
+    const still = rest || (set.scene === 'dark' && of[0] < DARK);
+    it.empty = still;
+    it.set(guns.map((g) => ({ x: g.x - of[0], y: g.y - of[1], angle: g.angle, ...(still ? { aim: g.angle } : {}) })), { x: deck.x + of[0], y: deck.y + of[1], size: 9 });
+    it.wind(still ? 1e6 : (at.rail as number) - 1.1 + n * 0.12);
     mounted.push(it);
     return it;
   }));
@@ -256,13 +282,51 @@ function begin(): void {
     return guest;
   });
   paintr.invite(() => walls);
-  if (!rest) arena.pull(true);
+  if (!rest && set.scene !== 'before') arena.pull(true);
+  if (set.scene === 'drive') arena.session.send({ type: 'travel.go', x: 200, y: 0 });
   look();
+}
+/** The start of the game, at first light. */
+function begun(): void {
+  const plan = startPlan();
+  arena = new Arena(plan, () => 6.4);
+  arena.launching = false;
+  const board = arena.session.board();
+  tear(board);
+  for (const [k, goods] of plan.stock) {
+    const [x, y] = k.split(',').map(Number) as [number, number];
+    board.b.stock[String((board.b.deck.y + y) * board.d.width + board.b.deck.x + x)] = { ...goods };
+  }
+  paintr.dismiss();
+  mounted = [];
+  show.settle(arena.session);
+  paintr.settle(arena.session);
+  paintr.invite((stage) => ({
+    update: () => {}, light: () => {}, over: () => false, dispose: () => {},
+    draw: () => BURNT.forEach((m, i) => stage.scars.put(m, i + 9, board.b.deck.x + m[0], board.b.deck.y + m[1], m[2], m[3], m[4], m[5], m[6], i * 7.3)),
+  }));
+  Object.assign(show.camera, { view: 30, x: board.b.deck.x, y: board.b.deck.y + 4.5 });
 }
 /** The whole base, or its best corner from near; `across` = other tiles from top to bottom than its plan says. */
 function look(near = false, across = 0): void {
+  if (set.scene === 'start') return;
   const { deck } = arena.session.board().b, base = here(), box = boxOf(base), [ex, ey] = base.eye ?? [0, 0], [nx, ny, few] = base.near;
   Object.assign(show.camera, { view: across || (near ? few : base.wide), x: deck.x + (near ? nx : box.x + box.w / 2 + ex), y: deck.y + (near ? ny : box.y + box.h / 2 + ey) });
+}
+
+/** Seconds since the scene began, and the one at which the first come through the broken wall. */
+let passed = 0;
+const COMES = 9.2;
+/** The arena puts nobody on the deck: these come in through the hole. */
+function flood(): void {
+  const { b, d, config } = arena.session.board();
+  for (let i = 0, put = 0; i < 160 && put < 34; i++) {
+    // Thick at the hole, thin where they have got to.
+    const deep = ((i * 0.618) % 1) ** 1.5 * 6, x = Math.round(b.deck.x + 3.5 + (((i * 0.381) % 1) - 0.5) * (4 + deep * 0.5)), y = Math.round(b.deck.y + 17 - deep), t = y * d.width + x;
+    if (d.deck[t] !== 1 || b.monsters.some((m) => m.x === x && m.y === y)) continue;
+    b.monsters.push(makeMonster(config, b.nextId++, config.battle.raids.monster, x, y));
+    put++;
+  }
 }
 
 let unseen = 0;
@@ -271,6 +335,8 @@ function step(real: number, blind = false): void {
   show.camera.width = innerWidth;
   show.camera.height = innerHeight;
   paintr.resize(innerWidth, innerHeight);
+  if (set.scene === 'breach' && passed < COMES && passed + real >= COMES) flood();
+  passed += real;
   const events = real > 0 ? arena.frame(real) : [];
   show.handle(events as GameEvent[], session);
   show.update(session, real);

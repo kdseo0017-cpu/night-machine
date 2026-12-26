@@ -19,7 +19,7 @@ import { greatGuns, planOf } from './build';
 import type { Base } from './plans';
 
 const B = battleConfig.battle;
-type Fitted = ReturnType<typeof planOf>;
+export type Fitted = ReturnType<typeof planOf>;
 const FOUR = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 /** Tiles between two prisms, or the gun and the first (DECISIONS, 2026-12-26: "about 18", for testing). */
 const LEAP = 18;
