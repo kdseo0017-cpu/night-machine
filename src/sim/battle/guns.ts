@@ -176,17 +176,21 @@ function spotted(g: Battle): Monster[] {
 }
 
 /**
- * Where a shell hits the most of `targets`. Among such tiles the one with a shelled monster on it goes first, since only a
+ * Where a shell hits the most of the monsters that are seen now. Among such tiles the one with a shelled monster on it goes first, since only a
  * direct hit breaks shells [director 2026-12-25], then the one nearest the middle of the machine.
  */
-function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number, targets: readonly Monster[]): { x: number; y: number } | null {
+function aimShell(g: Battle, weapon: WeaponDef, x: number, y: number, seenNow: () => readonly Monster[]): { x: number; y: number } | null {
   const inRange = (d2: number): boolean => d2 >= weapon.minRange * weapon.minRange && d2 <= weapon.range * weapon.range;
   const around = (m: Monster, visit: (cx: number, cy: number, tile: TileIndex) => void): void => {
     for (let cy = m.y - weapon.blast; cy <= m.y + weapon.blast; cy++) {
       for (let cx = m.x - weapon.blast; cx <= m.x + weapon.blast; cx++) visit(cx, cy, cy * g.d.width + cx);
     }
   };
-  const near = targets.filter((m) => inRange(squared(m.x, m.y, x, y)));
+  const reached = (m: Monster): boolean => inRange(squared(m.x, m.y, x, y));
+  // Who is seen is dear to find out, most of all in the first tick of a raid, when nobody is near yet.
+  if (!g.b.monsters.some(reached)) return null;
+  const targets = seenNow();
+  const near = targets.filter(reached);
   if (near.length === 0) return null;
   /** Monsters a shell on a tile would hit. */
   const hits = new Map<TileIndex, number>();
@@ -297,7 +301,7 @@ export function runTurrets(g: Battle): void {
     const x = tile % g.d.width;
     const y = Math.floor(tile / g.d.width);
     const sent = aimedAt(g, tile);
-    if (weapon.fire === 'arc') return sent ? { x: sent.x, y: sent.y } : aimShell(g, weapon, x, y, (common ??= spotted(g)));
+    if (weapon.fire === 'arc') return sent ? { x: sent.x, y: sent.y } : aimShell(g, weapon, x, y, () => (common ??= spotted(g)));
     return sent ?? heldAt(g, weapon, tile) ?? nearestTarget(g, x, y, weapon, [tile]);
   };
 
