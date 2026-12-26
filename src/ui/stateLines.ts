@@ -3,7 +3,7 @@ import { MARKS } from '../config';
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, workHour } from '../sim/battle/calendar';
 import { objectDef } from '../sim/battle/derive';
-import { deviceStatus, inputsOf, lackOf, nextPiece, paceHere, tanksOf } from '../sim/battle/devices';
+import { deviceStatus, inputsOf, lackOf, nextPiece, paceHere, stockFor, tanksOf } from '../sim/battle/devices';
 import { kindsIn, missing, rackLack } from '../sim/battle/goods';
 import { builders, jobWaits } from '../sim/battle/jobs';
 import { workSpeed } from '../sim/battle/needs';
@@ -112,8 +112,12 @@ export function deviceLine(board: Board, o: DeckObject, button = false): string 
   const makes = (device && !device.researches && nextPiece(board, o).for) || o.makes || (device?.makes[0] ?? '');
   const input = (makes && lackOf(board, o, makes)) || (device && inputsOf(device, makes)[0]?.item) || makes;
   const values = { item: input ? t(`item.${input}`) : '', n: board.b.targets[makes]?.way === 'stock' ? board.b.targets[makes].amount : 0 };
+  // Some of it is there: that there is none would be wrong beside the number in the tray.
+  const per = device ? (inputsOf(device, makes).find((x) => x.item === input)?.per ?? 0) : 0;
+  const have = status === 'noInput' ? stockFor(board, o, input) : 0;
+  const few = have > 0 && have < per;
   const kind = status === 'working' ? 'fine' : ['enough', 'plansFirst', 'noProject'].includes(status) ? 'dim' : 'bad';
-  const text = status === 'noRoom' ? noRoomText(board, makes) : status === 'noProject' ? restText(board, o) : status === 'working' && device?.picks && !device.dishes ? t('device.making', { item: t(`item.${makes}`) }) : t(status === 'enough' && (values.n === 0 || (device?.picks && !device.dishes)) ? 'device.nothing' : `device.${status}`, values);
+  const text = status === 'noRoom' ? noRoomText(board, makes) : status === 'noProject' ? restText(board, o) : status === 'working' && device?.picks && !device.dishes ? t('device.making', { item: t(`item.${makes}`) }) : t(status === 'enough' && (values.n === 0 || (device?.picks && !device.dishes)) ? 'device.nothing' : few ? 'device.fewInput' : `device.${status}`, { ...values, have, per });
   const table = button && (status === 'nobody' || (status === 'noRoom' && !cfg.items[makes]?.fuel && !rackLack(board, makes) && nobodyMay(board, 'hauling')));
   // One line of state, but that nobody may do the work is told as well: goods alone would not get it going.
   const also = device && device.column !== '' && !['nobody', 'working', 'leverDown', 'off'].includes(status) && nobodyMay(board, device.column);

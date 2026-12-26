@@ -84,7 +84,9 @@ describe('a gun that takes several tiles', () => {
     const { device } = battleConfig.battle.objects.workbench!;
     const takes = device!.recipes![GUN]!.takes.steel!;
     const { b, d } = s.board();
-    const shop = { ...b.objects[0]!, id: 90_000, def: 'workbench', tile: s.at(5, 5), turned: false, flipped: false, accepts: [], makes: 'component', progress: 0, holds: { steel: 90 }, fresh: {}, on: true };
+    const holds: Record<string, number> = { steel: 90 };
+    const shop = { ...b.objects[0]!, id: 90_000, def: 'workbench', tile: s.at(5, 5), turned: false, flipped: false, accepts: [], makes: 'component', progress: 0, holds, fresh: {}, on: true };
+    b.stock = {};
     b.objects.push(shop);
     d.objectsRev++;
     s.map.rev++;
@@ -92,6 +94,11 @@ describe('a gun that takes several tiles', () => {
     s.send({ type: 'target.set', item: GUN, way: 'count', amount: 1 });
     s.click(s.at(5, 5));
     expect(s.card()).toContain(`90/${takes}<`);
+    // It lacks steel, but it does not say that there is none; the components first, or it would speak of them.
+    shop.holds = { steel: 90, component: battleConfig.battle.objects.workbench!.device!.recipes![GUN]!.takes.component! };
+    s.send();
+    expect(s.card()).toContain(t('device.fewInput', { item: t('item.steel'), have: 90, per: takes }));
+    shop.holds = { steel: 90 };
     s.send({ type: 'target.set', item: GUN, way: 'count', amount: 0 });
     expect(s.card()).toContain('90/90<');
     shop.holds = { steel: 10 };
