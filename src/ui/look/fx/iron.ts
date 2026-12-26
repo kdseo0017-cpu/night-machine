@@ -323,6 +323,8 @@ const GROUND_F = /* glsl */ `
     // what was laid bare may reach over the edge of the map: there it runs out unevenly
     vec2 rest = min(mu, 1.0 - mu); m.a *= smoothstep(0.0, 0.1, min(rest.x, rest.y) - 0.05 * n2(W * 0.9 + 60.0));
     vec2 baked2 = texture2D(tS, at).ba; float G = baked2.x;
+    // and only where the iron has scorched the ground: beyond that the crater is another's to show (scars.ts)
+    m.a *= smoothstep(0.08, 0.4, baked2.y + 0.3 * (n2(W * 1.9 + 44.0) - 0.5));
     // its rim is torn: bays run in, tongues run out
     if (G > 0.004) { float bay = smoothstep(0.34, 0.7, n2(W * 1.15 + 31.0) * 0.62 + n2(W * 2.7 + 7.0) * 0.38) * (1.0 - smoothstep(0.6, 1.0, G)); G = max(G - 0.44 * bay, 0.0) / (1.0 - 0.44 * bay); }
     if (max(max(L.r, m.a), max(G, baked2.y)) < 0.004) discard;
@@ -365,7 +367,12 @@ const GROUND_F = /* glsl */ `
       float tongue = n2(vec2(a * 3.4 + 20.0, far * 0.35)) * 0.55 + n2(vec2(a * 9.0 + 60.0, far * 0.6)) * 0.3 + n2(W * 5.0) * 0.15;
       // its edge is sharp, and soft where a crater of others touches it
       vec2 so = (P.xz + uSoilAt.xy) * SOIL_TILE; float by = 0.0; for (int i = 0; i < 4; i++) { float t = float(i) * 1.5708 + 0.6; by = max(by, textureLod(uSoil, so + vec2(cos(t), sin(t)) * 0.9 * SOIL_TILE, 0.0).g); }
-      float wide = 0.2 * smoothstep(0.03, 0.4, by), black = smoothstep(0.47 - wide, 0.63 + wide, min(baked2.y, 1.0) * 0.75 + tongue * 0.62 - 0.12) * smoothstep(0.02, 0.2, baked2.y) * (1.0 - smoothstep(0.06, 0.2, high)) * uFade * 0.66;
+      float wide = 0.2 * smoothstep(0.03, 0.4, by), burns = min(baked2.y, 1.0) * 0.75 + tongue * 0.62 - 0.12;
+      #ifdef PRINT
+      // what stays is no outline: it thins out in blotches and grains
+      wide = 0.27; burns += (n2(W * 1.3 + 17.0) - 0.5) * 0.36 + (n2(W * 3.7 + 5.0) - 0.5) * 0.26 + (n2(W * 13.0) - 0.5) * 0.22 - 0.05;
+      #endif
+      float black = smoothstep(0.47 - wide, 0.63 + wide, burns) * smoothstep(0.02, 0.2, baked2.y) * (1.0 - smoothstep(0.06, 0.2, high)) * uFade * 0.66;
       c *= 1.0 - black; cover = black;
     }
     vec3 even = vec3(0.0), slant = vec3(0.0);

@@ -83,23 +83,38 @@ const FRAG = /* glsl */ `
   // loose earth: broken lumps of every size, with gaps between them
   float clod(vec2 p) { vec2 i = floor(p), f = fract(p); float top = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = h2(i + g), r = g + o - f; float k = h1(i + g + 23.0), t = k * 6.3; r = vec2(cos(t) * r.x - sin(t) * r.y, (sin(t) * r.x + cos(t) * r.y) * (1.0 + k)); top = max(top, k * (1.0 - max(abs(r.x) + 0.45 * abs(r.y), abs(r.y)) / (0.12 + 0.75 * k))); } return top; }
   float clods(vec2 p) { return max(clod(mat2(0.8, 0.6, -0.6, 0.8) * p * 7.5), 0.7 * clod(mat2(0.28, 0.96, -0.96, 0.28) * p * 15.0 + 3.0)) + 0.18 * vn(p * 11.0); }
-  void furrow(bool glazed) {
+  // Where rounds went into the earth. Its lumps belong to the place, not to the mark: many marks are one churned patch.
+  void ploughed() {
+    vec2 g = vW.xz + uSoilAt.xy; float big = vn(g * 1.1 + 3.0) * 0.5 + vn(g * 2.9 + 7.0) * 0.3 + vn(g * 7.0) * 0.2;
+    float far = length(vec2(max(abs(vP.x) - vSize.x * 0.45, 0.0) / vSize.x * 1.5, vP.y / vSize.y)), turned = smoothstep(1.0, 0.15, far + (big - 0.5) * 2.0) * smoothstep(1.25, 0.9, far);
+    float h = clods(g * 0.62), lump = smoothstep(0.0, 0.08, h - 0.95 + 0.75 * turned) * smoothstep(0.05, 0.3, turned);
+    float way = vP.y / vSize.y + (vn(vec2(vP.x * 3.0, vHow.z * 40.0)) - 0.5) * 0.8, bed = smoothstep(0.42, 0.1, abs(way)) * smoothstep(0.35, 0.8, turned) * smoothstep(0.3, 0.6, vn(g * 3.7 + 21.0));
+    float a = max(max(0.6 * turned, 0.9 * lump), 0.85 * bed) * vHow.x; if (a < 0.01) discard;
+    vec2 e = vec2(0.03, 0.0), n = -vec2(clods((g + e.xy) * 0.62) - h, clods((g + e.yx) * 0.62) - h) / e.x * 0.12 * lump + (vec2(vn(g * 6.0), vn(g * 6.0 + 17.0)) - 0.5) * 0.7;
+    vec3 N = normalize(vec3(n.x, 1.0, n.y)), col = mix(mix(vec3(0.088, 0.05, 0.027), vec3(0.15, 0.09, 0.05), lump * smoothstep(0.2, 0.7, h)), vec3(0.04, 0.023, 0.013), bed * (1.0 - lump));
+    #ifdef PRINT
+    nmPrint(col, N, 0.0, a);
+    #else
+    vec3 glint; a *= smoothstep(0.0, 0.2, nmBeside(vW.xz)) * (1.0 - nmGives(vW.xz, 1e6, 0.0)); gl_FragColor = vec4(col * lights(N, glint) * a, a);
+    #endif
+  }
+  void furrow() {
     float sd = vHow.z * 40.0, at = vP.x + sd * 7.0, rough = vn(vP * 5.0 + sd) * 0.6 + vn(vP * 13.0 + sd) * 0.4;
     // it wanders a little, widens and narrows, and runs out at both ends
     float l = vP.y / vSize.y + (vn(vec2(at * 0.7, sd)) - 0.5) * 0.7 + (vn(vec2(at * 2.6, sd + 9.0)) - 0.5) * 0.35;
     float ends = smoothstep(1.12, 0.5, abs(vP.x) / vSize.x + (vn(vP * 2.4 + sd) - 0.5) * 0.5), wide = (0.16 + 0.3 * vn(vec2(at * 1.1, sd + 3.0))) * (0.35 + 0.65 * ends);
     // glass only where the slug came low enough, in pieces
-    if (glazed) ends *= smoothstep(0.34, 0.5, vn(vec2(at * 0.55, sd + 21.0)) * 0.6 + vn(vec2(at * 2.1, sd + 27.0)) * 0.25 + rough * 0.2);
+    ends *= smoothstep(0.34, 0.5, vn(vec2(at * 0.55, sd + 21.0)) * 0.6 + vn(vec2(at * 2.1, sd + 27.0)) * 0.25 + rough * 0.2);
     float q = abs(l) / wide, bed = smoothstep(1.2, 0.6, q + (rough - 0.5) * 1.1) * ends;
     // what it threw out lies beside it in lumps, ever fewer of them
     vec2 e = vec2(0.025, 0.0), p = vP + sd + (vec2(vn(vP * 6.0 + sd), vn(vP * 6.0 + sd + 11.0)) - 0.5) * 0.14; float h = clods(p), far = q * 0.34 + (vn(vP * 2.1 + sd + 40.0) - 0.5) * 0.7;
     float thrown = smoothstep(0.0, 0.1, h - 0.12 - 0.6 * smoothstep(0.15, 1.0, far)) * smoothstep(1.3, 0.8, far) * smoothstep(0.0, 0.5, ends);
-    float a = max(bed * 0.92, thrown * (glazed ? 0.75 : 0.9)) * abs(vHow.x); if (a < 0.01) discard;
+    float a = max(bed * 0.92, thrown * 0.75) * abs(vHow.x); if (a < 0.01) discard;
     vec2 loose = -vec2(clods(p + e.xy) - h, clods(p + e.yx) - h) / e.x * 0.1;
-    vec2 n = vec2(0.0, -sign(l) * 0.75 * smoothstep(0.15, 0.6, q) * smoothstep(1.2, 0.8, q)) + loose * (glazed ? 1.0 - 0.85 * bed : 1.0) + (vec2(vn(vP * 9.0 + sd), vn(vP * 9.0 + sd + 17.0)) - 0.5) * 0.6;
+    vec2 n = vec2(0.0, -sign(l) * 0.75 * smoothstep(0.15, 0.6, q) * smoothstep(1.2, 0.8, q)) + loose * (1.0 - 0.85 * bed) + (vec2(vn(vP * 9.0 + sd), vn(vP * 9.0 + sd + 17.0)) - 0.5) * 0.6;
     float c = cos(vHow.w), s = sin(vHow.w); vec3 N = normalize(vec3(c * n.x - s * n.y, 1.0, s * n.x + c * n.y));
-    vec3 earth = mix(vec3(0.05, 0.029, 0.016), vec3(0.135, 0.08, 0.044), smoothstep(0.1, 0.6, h)), col = mix(earth, glazed ? vec3(0.02, 0.018, 0.02) * (0.6 + 0.9 * rough) : earth * 0.55, bed);
-    float shine = glazed ? 0.035 * bed * smoothstep(0.45, 0.7, vn(vP * 4.0 + sd + 60.0)) : 0.0;
+    vec3 earth = mix(vec3(0.05, 0.029, 0.016), vec3(0.135, 0.08, 0.044), smoothstep(0.1, 0.6, h)), col = mix(earth, vec3(0.02, 0.018, 0.02) * (0.6 + 0.9 * rough), bed);
+    float shine = 0.035 * bed * smoothstep(0.45, 0.7, vn(vP * 4.0 + sd + 60.0));
     #ifdef PRINT
     nmPrint(col, N, shine, a);
     #else
@@ -108,7 +123,7 @@ const FRAG = /* glsl */ `
     #endif
   }
   void main() {
-    if (vHow.y < -5.0 && vHow.y > -8.0) { furrow(vHow.y > -6.5); return; }
+    if (vHow.y < -5.0 && vHow.y > -8.0) { if (vHow.y > -6.5) furrow(); else ploughed(); return; }
     if (vHow.y < -5.0) {
       vec2 u = vP / vSize; float n = pn(u * 2.6 + vHow.z * 40.0) * 0.6 + pn(u * 6.5 + vHow.z * 11.0) * 0.4, ray = pn(vec2(atan(u.y, u.x) * 5.0, vHow.z * 7.0));
       float a = smoothstep(1.0, 0.15, length(u) + (n - 0.5) * 0.5 + (ray - 0.5) * 0.35) * vHow.x;
