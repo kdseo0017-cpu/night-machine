@@ -289,12 +289,14 @@ describe('the fuel in the card', () => {
     // Nothing in it: the line goes on counting, and the button says what is missing.
     expect(at(0)).toContain(t('fuel.way', { have: 0, need }));
     expect(at(0)).toContain(t('generator.noFuel'));
-    // It suffices: started and sent there, the machine arrives with the generator running.
+    // It suffices, also when the base stands for some hours before it goes: the machine arrives with the generator running.
     at(need);
     const field = nearestField(cfg, board().d.seed, b, board().d.box)!;
     const { x, y } = groundBefore(board(), hungOn(board())[0]!.o);
     const near = tilesOf(field).reduce((p, q) => (lengthOf(q.x - x, q.y - y) < lengthOf(p.x - x, p.y - y) ? q : p));
     session.send({ type: 'generator.start' });
+    const from = session.world.clock.tick;
+    run(() => session.world.clock.tick - from >= cfg.fuel.idleHours * cfg.time.hourSeconds * board().config.tickRate);
     session.send({ type: 'travel.go', x: b.travel.x + near.x - x, y: b.travel.y + near.y - y });
     run(() => board().b.travel.phase === 'moving');
     run(() => board().b.travel.phase === 'anchored');

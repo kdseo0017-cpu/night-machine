@@ -3,14 +3,14 @@
  * before there is fuel enough for it burns what the otters dig, and nothing is won.
  */
 import type { Board } from '../sim/battle/battle';
-import { fuelRate, readFuel } from '../sim/battle/devices';
+import { fuelRate, readFuel, standingRate } from '../sim/battle/devices';
 import { groundBefore, hungOn, onField } from '../sim/battle/rig';
 import { inField, nearestField, type Field } from '../sim/battle/terrain';
 import { lengthOf } from '../sim/battle/travel';
 import { against } from './timeWords';
 
 export interface WayOut {
-  /** Raw fuel aboard, in whole pieces, and what the drive takes, the generator included; null = no field is known. */
+  /** Raw fuel aboard, in whole pieces, and what the drive takes, the generator and some hours of standing included; null = no field is known. */
   have: number;
   need: number | null;
   /** It is time to start the generator again: the fuel suffices, or the rig hangs over a field already. */
@@ -25,7 +25,7 @@ export function tilesOf(f: Field): { x: number; y: number }[] {
   return out;
 }
 
-/** Counted like the fuel for the dark (`fuelPlan`): in hours of driving, with folding as if the engine burnt fuel, and with the same hours to spare, so that the rig has power where it arrives. */
+/** Counted like the fuel for the dark (`fuelPlan`): in hours of driving, with folding as if the engine burnt fuel, and with the same hours to spare, so that the rig has power where it arrives. On top come the hours that the base may stand before it leaves. */
 export function wayOut(board: Board): WayOut {
   const { b, cfg, d } = board;
   const rate = fuelRate(board);
@@ -38,6 +38,6 @@ export function wayOut(board: Board): WayOut {
   const at = rig ? groundBefore(board, rig.o) : { x: b.travel.x + d.box.x + Math.floor(d.box.w / 2), y: b.travel.y + d.box.y + Math.floor(d.box.h / 2) };
   // As far as the machine drives until its rig hangs over the field.
   const seconds = cfg.travel.foldSeconds + Math.min(...tilesOf(field).map((tile) => lengthOf(tile.x - at.x, tile.y - at.y))) / 1000 / cfg.travel.speed;
-  const { have, need } = against(aboard, (seconds / cfg.time.hourSeconds + cfg.era.spareHours) * rate);
+  const { have, need } = against(aboard, (seconds / cfg.time.hourSeconds + cfg.era.spareHours) * rate + cfg.fuel.idleHours * standingRate(board));
   return { have, need, enough: have >= need };
 }
