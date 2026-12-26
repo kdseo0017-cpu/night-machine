@@ -235,6 +235,19 @@ describe('who loads it', () => {
     expect([loaders(u.t).includes(u.o), u.o.carry]).toEqual([false, null]);
   });
 
+  it('shares out what is too little for all while a turret stands empty, and brings a whole store otherwise', () => {
+    const first = (stock: number, empty: number, planned = false): number => {
+      const t = make({}, { turrets: [[8, 0], [0, 0], [0, 8]].map(([x, y]) => ({ def: GUN, x: x!, y: y! })) });
+      Object.keys(t.b.magazines).slice(0, empty).forEach((key) => setAmmo(t, Number(key), 0));
+      give(t, { tile: t.at(5, 5) }, ROUND, stock);
+      // Nothing is there to build it of, so it stays a plan.
+      if (planned) t.step({ type: 'build.place', def: GUN, tile: t.at(8, 8), turned: false });
+      return eventsOf(t.until(() => Object.values(t.b.magazines).every((m) => (m.holds[ROUND] ?? 0) > 0), t.seconds(120)), 'turret.loaded')[0]!.amount;
+    };
+    const part = Math.ceil(FULL * B.ammo.scarceShare);
+    expect([first(3 * part, 3), first(3 * FULL, 3), first(FULL, 1), first(FULL, 1, true)]).toEqual([part, FULL, FULL, FULL - part]);
+  });
+
   it('is told why it cannot', () => {
     const t = make();
     const o = t.b.otters[0]!;

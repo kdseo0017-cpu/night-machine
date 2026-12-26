@@ -23,7 +23,7 @@ import { fuelAtHand, fuelUrgent, heldFuel } from './devices';
 import { chooseFood, mealDue } from './food';
 import { amountOf, haulStands, lay, leaveMeal, room } from './goods';
 import { isAftermath, leaveWork, onHull } from './jobs';
-import { callingTurrets, loadsTurret, loadTrip } from './loading';
+import { callingTurrets, loadsTurret, sharedTrip } from './loading';
 import { dutyNow, wake } from './needs';
 import { digAt, homeSpot, isOutside, laySpot, wayBack } from './outside';
 import { lieDown, pickSwapSpot, putDownLoad, startSwap } from './otters';
@@ -518,7 +518,7 @@ function assignLoading(g: Battle): void {
   for (const turret of calls) {
     if (left <= 0) return;
     const ways = up.flatMap((o) => {
-      const trip = free(o) ? loadTrip(g, o, turret) : null;
+      const trip = free(o) ? sharedTrip(g, o, turret) : null;
       return trip ? [{ o, trip, last: tied(o) ? 1 : 0 }] : [];
     });
     const [best] = ways.sort((p, q) => p.last - q.last || p.trip.spot.cost - q.trip.spot.cost || p.o.id - q.o.id);

@@ -1381,6 +1381,7 @@ Decided in `docs/DECISIONS.md`, addenda 46 to 48 and 56: power is the condition 
 - **AM-R4 One raised again from its wreck is empty too** (`ammo.newIsFull` turns that round for both). 200 rounds lie among the goods of the first morning.
 - **AM-R5 Between raids** a turret under two thirds of its store calls for an otter: first of all hauling after the generator's fuel.
 - **AM-R6 In a raid** it calls under one third. The nearest otter that is free goes, one to a turret, and at most a third of those on their feet at a time, but always one.
+- **AM-R19 Too little for all.** An empty turret comes before a half-full one. A third of a store is held back for every other turret that stands empty, and between raids for every one that is planned or waits to be raised; so what is too little for all is shared out. An otter sent by the player brings all it can.
 - **AM-R7 Loading** takes some seconds, from inside, on the floor beside the wall. The turret fires on meanwhile.
 - **AM-R8 Without a round** a turret does not aim, draws no power and is silent.
 
