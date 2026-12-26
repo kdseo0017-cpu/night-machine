@@ -62,10 +62,13 @@ export class Spikes {
           float u = vP.x, v = vP.y, seed = vHow.z * 57.0, gone = vHow.x;
           // a loose fan of soil: dense near the foot, then only clods of it, of every size
           float wide = mix(0.3, 0.95, sqrt(u));
-          vec2 q = vec2(u * vHow.w, v) + seed;
-          float big = n2(q * 1.1), mid = n2(q * 2.7 + 9.0), small = n2(q * 6.5 + 4.0), n = big * 0.45 + mid * 0.35 + small * 0.2;
-          float body = 1.05 - abs(v) / wide * 0.9 + (n - 0.5) * 3.6 - u * 0.95 - gone * 1.9;
-          float a = smoothstep(0.0, 0.3, body) * smoothstep(0.0, 0.08, u) * smoothstep(0.0, 0.3, nmBeside(vW.xz));
+          // drawn out along its way at the foot, round clods and crumbs at the tip
+          vec2 q = vec2(u * vHow.w * mix(0.55, 1.0, u), v * mix(1.5, 1.0, u)) + seed;
+          float big = n2(q * 1.3), mid = n2(q * 3.7 + 9.0), small = n2(q * 9.0 + 4.0), crumb = n2(q * 19.0 + 2.0), n = big * 0.34 + mid * 0.36 + small * 0.22 + crumb * 0.08;
+          float core = 1.05 - abs(v) / wide * 0.95 - u * 0.85 - gone * 1.7, body = core + (n - 0.5) * 4.2;
+          // between the clods hangs the dust of them
+          float veil = 0.5 * smoothstep(-0.35, 0.8, core + (big - 0.5) * 1.3) * (0.55 + 0.9 * mid);
+          float a = max(smoothstep(0.0, 0.55, body) * 0.95, min(veil, 0.7)) * smoothstep(0.0, 0.08, u) * smoothstep(0.0, 0.3, nmBeside(vW.xz));
           if (a < 0.01) discard;
           // round clods: the noise is their relief
           vec3 N = normalize(vSide * (v / wide + (mid - 0.5) * 1.6) - uCamFwd * 0.7 + vec3(small - 0.5, 0.0, big - 0.5));
@@ -73,7 +76,7 @@ export class Spikes {
           for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uFlashN) break; vec3 w = uFlashPos[i].xyz - vW; float d = sqrt(dot(w, w) + 1.6); lit += uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w) * 0.1 * max(dot(N, w / d) + 0.05, 0.0); }
           // earth stays earth, however near the fire is
           lit = uAmbient * 0.45 + uSunCol * 0.2 + lit / (1.0 + 0.55 * max(lit.r, lit.g));
-          vec3 c = vec3(0.12, 0.078, 0.046) * (0.35 + 1.1 * n) * lit;
+          vec3 c = mix(vec3(0.27, 0.172, 0.095), vec3(0.12, 0.072, 0.04), smoothstep(0.0, 0.6, body)) * (0.35 + 1.1 * n) * lit;
           // the fire it comes out of shines through its thin edges and at its foot
           c += vec3(1.2, 0.4, 0.07) * vHow.y * ((1.0 - smoothstep(0.0, 0.5, body)) * 0.35 + (1.0 - smoothstep(0.0, 0.3, u)) * 0.5);
           gl_FragColor = vec4(c * a, a);
