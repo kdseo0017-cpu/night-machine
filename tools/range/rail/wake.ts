@@ -76,7 +76,7 @@ const FRAG = /* glsl */ `
     // ---- the front of pressure: a trembling seam in the air that runs out to both sides, and is a cone because the slug is ahead of it
     if (uFront > 0.0 && age > 0.0 && age < 0.3) {
       float far = 9.0 * (1.0 - exp(-age * 5.0)), q = abs(wide) - far * (0.94 + 0.12 * nz(vec2(along * 1.3, wide > 0.0 ? 2.0 : 9.0)));
-      float w = smoothstep(-0.55, -0.05, q) * smoothstep(0.1, 0.0, q) * (1.0 - smoothstep(0.08, 0.3, age)) * uFront;
+      float w = smoothstep(-0.55, -0.05, q) * smoothstep(0.1, 0.0, q) * (1.0 - smoothstep(0.08, 0.3, age)) * uFront * smoothstep(0.1, 1.8, along) * smoothstep(0.0, 1.5, uBox.y - along) * smoothstep(1.0, 0.6, abs(wide) / uBox.z); // no edge of its own
       if (w > 0.01) {
         vec2 px = vec2(-uWay.z, -uWay.x) * sign(wide); // the way out, on the picture
         vec3 bent = max(texture2D(tUnder, su + px * w * 0.012 * vec2(uScreen.y / uScreen.x, 1.0)).rgb, 0.0);
