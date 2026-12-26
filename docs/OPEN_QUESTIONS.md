@@ -1126,7 +1126,7 @@ The director decided: turrets do too much by themselves. The flame turret aims a
 
 The director decided: only what can be fired at is painted, with the white edge that fades inward; for what a wall hides nothing is drawn. This replaces the hatching of 2026-12-19, in both painters and wherever a field is shown.
 
-- **FF-R1 Lone tiles [Claude's choice, not approved yet].** Between inner walls a gun sometimes sees one tile through a gap that touches no other tile of its field with a side. It is left out of the picture, since it would be a speck that comes and goes when otters move. The turret still fires at a monster there. Two tiles and more are always shown.
+- **FF-R1 Lone tiles.** *(Settled 2026-12-26 [ops]: a tile that a gun sees only through a gap is painted too. What is painted is exactly what can be fired at.)*
 
 ## The view rests while the machine drives (2026-12-25)
 

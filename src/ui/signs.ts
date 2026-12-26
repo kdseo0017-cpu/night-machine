@@ -79,14 +79,11 @@ export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === '
 export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], wall: false, room: [], patch: [], marking: null, aim: null, spots: [], uses: [], well: null, fields: false, call: null, plans: [], going: [], stands: [] };
 
 /**
- * The ground that these guns can fire at from where they stand: only what is really in reach and in sight. A lone tile that
- * is seen through some gap and touches no other of the field with a side is left out: it would only be a speck that comes
- * and goes.
+ * The ground that these guns can fire at from where they stand: all that is really in reach and in sight, and nothing else,
+ * also a lone tile that is seen through some gap.
  */
 export function fieldTiles(board: Board, def: string, guns: readonly number[]): ReadonlySet<number> {
-  const { width } = board.d;
-  const all = new Set(guns.flatMap((tile) => coverage(board, def, tile)));
-  return new Set([...all].filter((t) => all.has(t - width) || all.has(t + width) || all.has(t - 1) || all.has(t + 1)));
+  return new Set(guns.flatMap((tile) => coverage(board, def, tile)));
 }
 
 /** `watching` = a record is played: nothing can be ordered. */

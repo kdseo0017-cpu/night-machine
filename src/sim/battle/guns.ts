@@ -51,7 +51,7 @@ function cheer(g: Battle, r: RaidRecord): void {
 }
 
 /** The nearest monster in range that is seen from one of the given tiles; range counts from (x, y). */
-function nearestTarget(g: Battle, x: number, y: number, weapon: WeaponDef, from: readonly TileIndex[]): Monster | null {
+export function nearestTarget(g: Board, x: number, y: number, weapon: WeaponDef, from: readonly TileIndex[]): Monster | null {
   let best: Monster | null = null;
   let bestD = 0;
   for (const m of g.b.monsters) {
