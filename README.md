@@ -12,3 +12,4 @@ Files for the branch `claude/weapons-thermite`; no code here.
 - `round7/`: only the shot, 0 to 2.5 s. `rough-near.mp4` at true speed with sound (the shot comes at 0.8 s), `rough-near-quarter-speed.mp4` the same four times slower, `rough-20-moments.jpg` = its moments in seconds after the shot.
   `second-near.mp4`, `second-near-quarter-speed.mp4`, `second-20-moments.jpg`: the same after the first answer (streak of light, body of light at the burst, collar).
   `third-near.mp4`, `third-near-quarter-speed.mp4`, `third-game-distance-light.mp4` (838 x 870, light quality), `third-20-moments.jpg`: the burst tears open instead of opening like a firework.
+  `fourth-near.mp4`, `fourth-near-quarter-speed.mp4`, `fourth-game-distance-light.mp4`, `fourth-game-distance-light-day.mp4`, `fourth-20-moments.jpg`: the fall is short and visible, the lumps are hard metal and strike in turn.
