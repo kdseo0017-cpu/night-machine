@@ -1198,6 +1198,21 @@ The director decided: in the light the picture rests on the ground and the machi
 - **VW-R4 When the dark falls on the way** the view goes along from where it is just then; it does not jump to the machine.
 - **VW-R5 A mouse that stands still** points at whatever passes under it. With a tool held down nothing is drawn or wiped on what has merely passed.
 
+## The view goes along in a fight on the road, and always glides (2026-12-26)
+
+The director decided: in a fight on the road the view follows the base, provided that it does so smoothly, and it moves smoothly at all times. Ops gave the rules for the easing, for a machine out of the picture and for the player's pan. This changes VW-R1: a drag no longer ends the going along after C, only a machine out of the picture does. It is the picture alone; the rules and the hashes know nothing of it (`src/ui/viewMotion.ts`).
+
+### Claude's choices (built this way, not approved yet)
+
+- **VW-M1 Behind on the way.** While the view takes up speed the machine runs ahead of it, by a quarter of a tile at 1x and three tiles at 12x. It stays that far ahead and is made good when the machine stops, so it ends where it was before.
+- **VW-M2 Start, stop, a turn of the way and a change of the game's speed** are eased like the beginning and the end of a raid.
+- **VW-M3 The edge of the map.** The view brakes before it instead of hitting it, so it may come to rest up to half a tile short of it at 1x, and about five tiles at 12x.
+- **VW-M4 Pause.** The picture stands still at once and goes on at the same speed. A glide after C runs in the pause too.
+- **VW-M5 A machine that rolls into the picture by itself** in a raid is followed once it is whole in it; one that the player drags into it, or zooms out to, at once.
+- **VW-M6 C in a raid** centres the machine; the view still rests on the ground when the raid is over. C pressed before the raid holds until the machine arrives.
+- **VW-M7 The jumps to an otter, to the place of a chip and to the generator** glide like C.
+- **VW-M8 The glide** takes half a second. Dragging or zooming ends it where it is. The wheel itself still zooms in steps.
+
 ## Speed falls back only for the ticks (2026-12-25)
 
 On a slow computer 6x fell to 3x although the rules took less than a fifth of the time: slow pictures bring many ticks into one frame, and 8 ms for all of them were soon over.

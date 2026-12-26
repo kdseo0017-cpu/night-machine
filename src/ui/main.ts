@@ -87,10 +87,9 @@ const hud = new Hud(
     show: ({ otter, tile, spot }) => {
       const at = otter === undefined ? undefined : session.spot('otter', otter);
       const { width } = session.world.state.map;
-      const { camera } = show;
-      if (at) [camera.x, camera.y] = [at.x + 0.5, at.y + 0.5];
-      else if (spot) [camera.x, camera.y] = [spot.x, spot.y];
-      else if (tile !== undefined) [camera.x, camera.y] = [(tile % width) + 0.5, Math.floor(tile / width) + 0.5];
+      if (at) show.goTo(at.x + 0.5, at.y + 0.5, session);
+      else if (spot) show.goTo(spot.x, spot.y, session);
+      else if (tile !== undefined) show.goTo((tile % width) + 0.5, Math.floor(tile / width) + 0.5, session);
     },
     window: (name) => openWindow(name),
     closeMenu: () => closeMenu(),
@@ -749,8 +748,7 @@ view.addEventListener('pointermove', (e) => {
   // down on: things are moved from their panel only [director 2026-12-25].
   if (press.down && press.moved && !press.painting && !press.marking && !press.wipe && !press.sent && (press.pan || controls.tool.kind === 'hand')) {
     const k = pixelRatio();
-    show.along = false;
-    show.camera.pan((e.clientX - mouse.x) * k, (e.clientY - mouse.y) * k);
+    show.pan((e.clientX - mouse.x) * k, (e.clientY - mouse.y) * k);
   }
   const to = point(e);
   // While another button is down, for one that drags the view, a press comes as a move.
@@ -791,7 +789,7 @@ view.addEventListener(
     const k = pixelRatio();
     // A notch counts 100 here; a touchpad sends many small steps, which add up to the same.
     const notches = e.deltaMode === 0 ? Math.max(-1, Math.min(1, e.deltaY / 100)) : Math.sign(e.deltaY);
-    show.camera.zoom(ZOOM ** notches, e.clientX * k, e.clientY * k);
+    show.zoom(ZOOM ** notches, e.clientX * k, e.clientY * k);
   },
   { passive: false },
 );
@@ -917,7 +915,7 @@ function step(real: number, now: number, unseen = false): void {
   show.update(session, real);
   controls.slide(show.slid.x, show.slid.y);
   // Under a mouse that stands still the ground passes, and monsters run while turrets or an otter are to be sent at them.
-  if (mouse.over && (show.passed.gone !== 0 || controls.guns(session.board()).length > 0 || controls.sends(session.board()))) aim();
+  if (mouse.over && (show.passed.gone !== 0 || show.slid.x !== 0 || show.slid.y !== 0 || controls.guns(session.board()).length > 0 || controls.sends(session.board()))) aim();
   // The turret in hand pushes one out of the power: one click, and again only when there are more turrets or it was held where all fit.
   const gauge = controls.gauge(session);
   if (controls.tool.kind === 'hand' || gauge?.breaks === false) broke = -1;
@@ -982,6 +980,8 @@ requestAnimationFrame(frame);
     const { d, cfg } = session.board();
     return [...d.land.keys()].flatMap((tile) => (d.land[tile] === 0 ? [] : [{ x: tile % d.width, y: Math.floor(tile / d.width), item: landAt(d, cfg, tile)?.item ?? '' }]));
   },
+  /** Is the view still on its way to a place it was sent to? */
+  gliding: () => show.motion.gliding,
   // Debug commands work only in the developer mode.
   ...(DEV
     ? {
