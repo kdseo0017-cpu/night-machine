@@ -37,9 +37,9 @@ const LASTS = 17;
 const NOISE = /* glsl */ `
   float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }`;
-/** Iron from black over dark red, orange and gold to cream: never white. */
+/** Iron from black over a short red and orange to pale yellow: hot iron is nearly white, and orange is only its edge. */
 const IRON = /* glsl */ `
-  vec3 iron(float h) { return vec3(3.0, 2.05, 1.0) * vec3(smoothstep(0.1, 0.62, h) * (0.35 + 0.65 * smoothstep(0.4, 0.9, h)), pow(smoothstep(0.24, 0.95, h), 1.7), pow(smoothstep(0.42, 1.0, h), 2.2)); }`;
+  vec3 iron(float h) { return vec3(3.35, 2.8, 1.6) * vec3(smoothstep(0.12, 0.62, h) * (0.3 + 0.7 * smoothstep(0.38, 0.85, h)), pow(smoothstep(0.24, 0.92, h), 1.85), pow(smoothstep(0.4, 0.98, h), 1.9)); }`;
 
 const BED = /* glsl */ `
   uniform vec3 uBox; uniform float uFine; varying vec2 vUv;
@@ -212,6 +212,8 @@ const GROUND_F = /* glsl */ `
     vec2 mu = (P.xz - uBox.xy) / uBox.z; bool in3 = min(mu.x, mu.y) > 0.0 && max(mu.x, mu.y) < 1.0;
     vec4 m = in3 ? metal(mu) : vec4(0.0);
     vec2 baked2 = texture2D(tS, at).ba; float G = baked2.x;
+    // its rim is torn: bays run in, tongues run out
+    if (G > 0.004) { float bay = smoothstep(0.34, 0.7, n2(P.xz * 0.75 + 31.0) * 0.62 + n2(P.xz * 2.2 + 7.0) * 0.38) * (1.0 - smoothstep(0.6, 1.0, G)); G = max(G - 0.6 * bay, 0.0) / (1.0 - 0.6 * bay); }
     if (max(max(L.r, m.a), max(G, baked2.y)) < 0.004) discard;
     if (L.r > 0.004 && aboard > 0.0) {
       float r1 = deep(uv + vec2(tx.x, 0.0)), l1 = deep(uv - vec2(tx.x, 0.0)), t1 = deep(uv + vec2(0.0, tx.y)), b1 = deep(uv - vec2(0.0, tx.y));
@@ -252,17 +254,19 @@ const GROUND_F = /* glsl */ `
       c *= 1.0 - black; cover = black;
     }
     if (G > 0.01 && beside > -0.02) {
-      // the ground glows through: dark red-brown at the rim, orange toward the middle, torn like embers and never even
-      vec2 w = P.xz + (vec2(n2(P.xz * 1.7), n2(P.xz * 1.7 + 13.0)) - 0.5) * 0.9;
-      float grain = n2(w * 2.3) * 0.42 + n2(w * 5.9 + 4.0) * 0.34 + n2(P.xz * 15.0) * 0.24, k = clamp(G * (1.6 * grain + 0.1) - 0.08, 0.0, 1.0);
-      // It bakes to black plates soon, the rim first; what goes on glowing are the veins between them, and they crawl.
-      vec2 o = P.xz - uBox.xy - 0.5 * uBox.z, u2 = w * 1.9 + 0.35 * vec2(n2(P.xz * 1.3 + uNow * 0.22), n2(P.xz * 1.3 + 7.0 - uNow * 0.22));
-      float a1 = abs(n2(u2) - 0.5), a2 = abs(n2(u2 * 2.3 + 40.0) - 0.5), black = smoothstep(1.6, 3.0, uAge + 0.1 * length(o) + 1.6 * (n2(P.xz * 0.8 + 3.0) - 0.5));
-      float vein = max(1.0 - smoothstep(0.015, 0.06 + 0.05 * G, a1), 0.75 * (1.0 - smoothstep(0.01, 0.07, a2))) * (0.55 + 0.45 * n2(P.xz * 2.1 - uNow * 0.5));
-      k = max(k * mix(0.9, 0.3 * smoothstep(0.35, 0.7, grain) + 0.12, black), vein * smoothstep(0.12, 0.7, G) * mix(0.75, 1.0, black));
-      float low = 1.0 - smoothstep(0.06, 0.2, high), baked = low * smoothstep(0.03, 0.4, G) * uFade, red = 0.55 * k * sqrt(k);
-      vec3 ember = vec3(red, 0.25 * red + 0.045 * pow(smoothstep(0.5, 1.0, k), 1.6), 0.06 * red + 0.004 * smoothstep(0.7, 1.0, k));
-      c = mix(c, c * vec3(0.17, 0.12, 0.1) + vec3(0.012, 0.006, 0.004), baked) + ember * baked * (1.0 + 0.5 * black); cover = max(cover, baked * 0.9);
+      // burnt black, in plates; it glows only in the thin cracks between them, some alive and some out, and that wanders
+      vec2 w = P.xz * 1.25 + (vec2(n2(P.xz * 1.1 + 5.0), n2(P.xz * 1.1 + 23.0)) - 0.5) * 2.2 + (vec2(n2(P.xz * 3.7), n2(P.xz * 3.7 + 13.0)) - 0.5) * 0.7, i = floor(w), f = fract(w); float f1 = 9.0, f2 = 9.0;
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y); vec2 d = o + vec2(h2(i + o), h2(i + o + 41.0)) - f; float e = dot(d, d); if (e < f1) { f2 = f1; f1 = e; } else f2 = min(f2, e); }
+      float gap = (sqrt(f2) - sqrt(f1)) * 0.5, fine = abs(n2(P.xz * 4.6 + 40.0) - 0.5) * 0.22, dot1 = (STEPS > 0 ? 0.9 : 1.4) / uPx;
+      float alive = smoothstep(0.42, 0.68, n2(P.xz * 0.85 + vec2(uNow * 0.16, -uNow * 0.11)) * 0.6 + n2(P.xz * 2.6 - uNow * 0.3) * 0.4);
+      // never thinner than a dot of the picture: then dimmer instead
+      float wide = 0.008 + 0.026 * alive * G * n2(P.xz * 3.1 + 60.0) * 1.6, seen = max(wide, dot1), crack = (1.0 - smoothstep(seen * 0.4, seen * 1.5, gap)) * min(1.0, 0.35 + 0.65 * wide / seen);
+      crack = max(crack, 0.5 * (1.0 - smoothstep(0.004, 0.012 + dot1 * 0.5, fine)) * alive) * smoothstep(0.1, 0.65, G) * (0.16 + 0.94 * alive);
+      float low = 1.0 - smoothstep(0.06, 0.2, high), baked = low * smoothstep(0.03, 0.3, G) * uFade, k = clamp(crack, 0.0, 1.0);
+      vec3 ember = vec3(1.35, 0.36, 0.045) * k * sqrt(k) + vec3(0.7, 0.55, 0.2) * pow(k, 6.0);
+      // the plates themselves: soot and slag, a breath of dull red while they are fresh
+      vec3 slag = vec3(0.013, 0.0115, 0.011) * (0.6 + 1.1 * n2(P.xz * 9.0)) + vec3(0.03, 0.006, 0.002) * G * (1.0 - smoothstep(1.2, 3.0, uAge));
+      c = mix(c, c * vec3(0.1, 0.09, 0.09) + slag, baked) + ember * baked; cover = max(cover, baked * 0.92);
     }
     if (m.a > 0.004 && beside > -0.02) {
       float low = 1.0 - smoothstep(0.08, 0.24, high);
@@ -330,7 +334,7 @@ const VEIL_F = /* glsl */ `
     vec3 wide = (l.rgb * 2.0 + lx.rgb + l0.rgb + ly.rgb + l2.rgb) / 6.0; vec2 g = vec2(lx.g - l0.g, ly.g - l2.g) / max(wide.g, 0.01);
     float turn = clamp(-dot(vec2(r1.x + r1.y, r2.x + r2.y), g) * 6.0, -0.8, 1.0);
     // lit from below: warm where it is thin and near the metal, paler and colder higher up
-    vec3 under = l.rgb * vec3(1.0, 0.7, 0.46) * 0.5 * exp(-s.r * 0.55) * (1.0 + turn), over = wide * vec3(0.92, 0.88, 0.84) * 0.34 * exp(-(s.r + s.g) * 0.35) * (1.0 + turn);
+    vec3 under = l.rgb * vec3(1.0, 0.84, 0.66) * 0.42 * exp(-s.r * 0.55) * (1.0 + turn), over = wide * vec3(0.92, 0.88, 0.84) * 0.34 * exp(-(s.r + s.g) * 0.35) * (1.0 + turn);
     under /= 1.0 + 0.75 * under.r; over /= 1.0 + 0.75 * over.r;
     float a1 = 1.0 - exp(-s.r * 0.95), a2 = 1.0 - exp(-s.g * 0.85); a1 *= 0.72; a2 *= 0.66;
     vec3 body = mix(vec3(0.66, 0.66, 0.67), vec3(0.4, 0.39, 0.385), vDay), sky = vSky * (1.0 + 0.35 * turn);

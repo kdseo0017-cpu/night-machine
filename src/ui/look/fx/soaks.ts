@@ -86,7 +86,7 @@ export class Soaks {
           vec3 c = vec3(1.15, 0.76, 0.34) * vec3(smoothstep(0.03, 0.55, h), pow(smoothstep(0.05, 0.95, h), 1.4), pow(smoothstep(0.4, 1.05, h), 1.8)) * body * (1.0 - 0.3 * uEat);
           if (c.r < 0.002 && rim < 0.02) discard;
           #ifdef THROUGH
-          gl_FragColor = vec4(c * vec3(0.34, 0.24, 0.2), 0.0); return;
+          gl_FragColor = vec4(c * vec3(0.6, 0.52, 0.5), 0.6 * smoothstep(0.1, 0.5, h) * body); return;
           #endif
           // hot stone hides its own colour: the glow is no lamp on grey
           gl_FragColor = vec4(c, max(0.94 * smoothstep(0.03, 0.4, h), 0.85 * rim * smoothstep(0.1, 0.5, k * vHow.x)) * body);
@@ -99,7 +99,7 @@ export class Soaks {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
-    // The same once more over the smoke, as light only: what is this hot is seen through it.
+    // The same once more over the smoke, half as strong: what is this hot is seen through it.
     const light = material.clone();
     light.defines = { THROUGH: 1 };
     light.uniforms = material.uniforms;

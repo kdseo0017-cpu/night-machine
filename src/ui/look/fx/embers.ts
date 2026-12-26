@@ -111,7 +111,7 @@ export class Embers {
           vUv = vec2(position.x, position.y); vSoft = edge / px;
           // it cools as it flies: pale gold, gold, orange, and out
           float h = iHow.y * (1.0 - u * u) * mix(0.35 + 0.65 * exp(-t * 2.2), 0.8 + 0.2 * sin(t * 31.0 + iHow.z * 9000.0), max(bead, 0.75 * far));
-          vCol = vec3(3.6, 2.5, 1.25) * vec3(smoothstep(0.0, 0.45, h), pow(smoothstep(0.03, 0.85, h), 1.3), pow(smoothstep(0.22, 1.0, h), 1.7)) * thin * mix(1.0, 0.55, smoothstep(0.0, 9.0 * px, len));
+          vCol = vec3(4.0, 3.2, 1.95) * vec3(smoothstep(0.0, 0.45, h), pow(smoothstep(0.03, 0.78, h), 1.3), pow(smoothstep(0.2, 0.95, h), 1.6)) * thin * mix(1.0, 0.55, smoothstep(0.0, 9.0 * px, len));
           vCol *= smoothstep(-0.05, 0.1, nmBeside(p.xz) + step(1.4, p.y));
           vCol *= 1.0 - 0.75 * uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(p.xz));
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
