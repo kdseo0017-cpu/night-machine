@@ -25,7 +25,7 @@
  *                        1, 4 or 12 of them; --before = the look from before
  *        --forms=rockets/box4  the range of the weapons on trial (node tools/build.mjs forms): weapon/form and 1 or 4 of them;
  *                        the first one fires after a second
- *        --rail=1        the range of the railgun (node tools/range/rail/build.mjs): 1 or 2 guns; one browser only
+ *        --rail=1        the range of the railgun (node tools/range/rail/build.mjs): 1 or 2 guns; one browser only; --gap=0.2 seconds between them
  *        --apart=0.3   of several weapons on trial: seconds between two of them that fire
  *        --together=late  all weapons on trial on one base (node tools/build.mjs together): a scene of tools/range/together.ts
  *        --jobs=3        browsers side by side: the time is cut into parts that overlap by a second
@@ -278,7 +278,7 @@ async function open(browser, slot) {
     range.look(23, 16.4, 4.4);
     range.wind(0.5);
     globalThis.nightMachine = { film: range.film, painter: range.painter };
-  }, { count: +RAIL[2], sky: HOUR === 12 ? 'day' : 'night', quality: QUALITY, calm: CALM });
+  }, { count: +RAIL[2], gap: +flag('gap', 0.75), sky: HOUR === 12 ? 'day' : 'night', quality: QUALITY, calm: CALM });
   return page;
 }
 

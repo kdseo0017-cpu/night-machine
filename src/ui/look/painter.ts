@@ -241,8 +241,9 @@ export class LookPainter implements Painter {
     const tier = tierAt(show.daylight, show.gloom, scheme.light.tiers);
     let dim = 1, sag = 1;
     for (const g of this.fx.guests) {
-      dim *= 1 - (g.dim ?? 0);
-      sag *= 1 - (g.sag ?? 0);
+      // Of several that dim the lights the darkest wish wins (ops, 2026-12-26).
+      dim = Math.min(dim, 1 - (g.dim ?? 0));
+      sag = Math.min(sag, 1 - (g.sag ?? 0));
       g.adapt?.(tier);
     }
     this.aim(dt === 0 ? [0, 0] : this.fx.shakeOffset());
@@ -261,7 +262,7 @@ export class LookPainter implements Painter {
     const { rig, deck: base } = this;
     rig.begin();
     this.searchlights(board, dt, session.speed, tier.beam, sag);
-    dim *= sag;
+    dim = Math.min(dim, sag);
     this.headlights(board, tier.beam);
     this.deviceLight(board, now, tier.sun.r);
     this.fx.light(rig, show, tick);
