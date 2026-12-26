@@ -164,16 +164,27 @@ describe('two fuels', () => {
 
   it('the choice rules what is brought and what is burnt first', () => {
     const t = two();
-    expect(t.b.fuel.choice).toBe('rawOnly');
-    expect([broughtFuels(board(t)), burnOrder(board(t))]).toEqual([[RAW], [RAW, REFINED]]);
-    t.step({ type: 'fuel.choose', choice: 'refinedFirst' });
+    expect(t.b.fuel.choice).toBe('refinedFirst');
     expect([broughtFuels(board(t)), burnOrder(board(t))]).toEqual([[REFINED, RAW], [REFINED, RAW]]);
-    expect(t.reason({ type: 'fuel.choose', choice: 'refinedFirst' })).toBe('unchanged');
+    t.step({ type: 'fuel.choose', choice: 'rawOnly' });
+    expect([broughtFuels(board(t)), burnOrder(board(t))]).toEqual([[RAW], [RAW, REFINED]]);
+    expect(t.reason({ type: 'fuel.choose', choice: 'rawOnly' })).toBe('unchanged');
     expect(t.reason({ type: 'fuel.choose', choice: 'other' as never })).toBe('badPayload');
+  });
+
+  it('all fuel aboard keeps a generator of the second tier going without a word from the player [ops, for testing]', () => {
+    const t = two();
+    give(t, { tile: t.at(3, 6) }, REFINED, 5);
+    give(t, { object: objectOf(t, 'heart').id }, RAW, 1);
+    t.step({ type: 'generator.start' });
+    t.run(HOUR);
+    expect(t.b.fuel.running).toBe(true);
+    expect(holds(t)[REFINED] ?? 0).toBeGreaterThan(0);
   });
 
   it('with raw fuel only, refined fuel that is in there is burnt last, and the generator never stops while there is any', () => {
     const t = alone(two());
+    t.step({ type: 'fuel.choose', choice: 'rawOnly' });
     give(t, { object: objectOf(t, 'heart').id }, RAW, 2);
     give(t, { object: objectOf(t, 'heart').id }, REFINED, 1);
     t.step({ type: 'generator.start' });
@@ -187,6 +198,7 @@ describe('two fuels', () => {
 
   it('the card tells what there is of each', () => {
     const t = two();
+    t.step({ type: 'fuel.choose', choice: 'rawOnly' });
     give(t, { object: objectOf(t, 'heart').id }, RAW, 7);
     give(t, { tile: t.at(3, 6) }, REFINED, 5);
     const { fuels, choice } = readGenerator(board(t));

@@ -4,6 +4,7 @@
  * completely, and two that touch only at their corners leave no gap. The shooter's own tile never blocks it
  * (a turret stands on top of its wall), and whoever stands on a blocking tile looks out over the corner between its two
  * neighbours, so that a turret on a corner sees into the base as well (director 2026-12-25). There is no distance limit.
+ * Whoever takes several tiles looks from the centre and the corners of all of them together.
  *
  * Exact whole-number arithmetic: coordinates are doubled, so tile centres are even and corners odd, and every
  * machine agrees on lines that only graze a corner.
@@ -64,19 +65,25 @@ function lineClear(blocks: SightBlocks, px: number, py: number, qx: number, qy: 
   return true;
 }
 
-/** Does someone on tile (sx, sy) see the tile (tx, ty)? */
-export function seesTile(blocksAnywhere: SightBlocks, sx: number, sy: number, tx: number, ty: number): boolean {
-  if (sx === tx && sy === ty) return true;
-  const blocks: SightBlocks = (x, y) => !(x === sx && y === sy) && blocksAnywhere(x, y);
+/**
+ * Does someone on tile (sx, sy) see the tile (tx, ty)? `w` and `h` = the tiles it takes from there to the right and down.
+ * `onTop` = it stands on a wall and not on the floor.
+ */
+export function seesTile(blocksAnywhere: SightBlocks, sx: number, sy: number, tx: number, ty: number, w = 1, h = 1, onTop = blocksAnywhere(sx, sy)): boolean {
+  const own: SightBlocks = (x, y) => x >= sx && y >= sy && x < sx + w && y < sy + h;
+  if (own(tx, ty)) return true;
+  const blocks: SightBlocks = (x, y) => !own(x, y) && blocksAnywhere(x, y);
   const qx = 2 * tx;
   const qy = 2 * ty;
-  if (lineClear(blocks, 2 * sx, 2 * sy, qx, qy)) return true;
-  const onTop = blocksAnywhere(sx, sy);
+  if (lineClear(blocks, 2 * sx + w - 1, 2 * sy + h - 1, qx, qy)) return true;
   for (const [cx, cy] of CORNERS) {
-    const px = 2 * sx + cx;
-    const py = 2 * sy + cy;
+    // The outermost tile of its own at this corner.
+    const ox = cx < 0 ? sx : sx + w - 1;
+    const oy = cy < 0 ? sy : sy + h - 1;
+    const px = 2 * ox + cx;
+    const py = 2 * oy + cy;
     // Leaving the corner point straight into the diagonal tile, between two blocking tiles: no gap there either, for whoever stands on the floor.
-    if (!onTop && (qx - px) * cx > 0 && (qy - py) * cy > 0 && blocks(sx + cx, sy) && blocks(sx, sy + cy)) continue;
+    if (!onTop && (qx - px) * cx > 0 && (qy - py) * cy > 0 && blocks(ox + cx, oy) && blocks(ox, oy + cy)) continue;
     if (lineClear(blocks, px, py, qx, qy)) return true;
   }
   return false;

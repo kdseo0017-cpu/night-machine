@@ -73,8 +73,8 @@ describe('the nearest field', () => {
 });
 
 describe('a field of shale', () => {
-  it('holds what was decided, and a rig over it is six times as fast, pinned here and nowhere else', () => {
-    expect([HOLDS, RIG.perHour, RIG.perHour * RIG.fieldPace]).toEqual([480, 1, 6]);
+  it('holds what was decided, and a rig over it is eight times as fast, pinned here and nowhere else', () => {
+    expect([HOLDS, RIG.perHour, RIG.perHour * RIG.fieldPace]).toEqual([480, 1, 8]);
   });
 
   it('loses what the rig over it brings up; the pace shows it, and so does the share that is left', () => {

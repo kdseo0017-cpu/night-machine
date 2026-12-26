@@ -62,7 +62,14 @@ function settle(): void {
   show.settle(arena.session);
   paint.settle(arena.session);
   arena.launching = side === now;
-  for (const s of [now, then]) s.sound.setVolume(0.7, !loud || s !== side);
+  volumes();
+}
+
+/** Only the look that is shown is heard. The range has no music. */
+function volumes(): void {
+  now.sound.setVolume({ volume: 0.7, music: 0, effects: 1, muted: !loud || side !== now });
+  // The older look brings its own sound, from before music and effects had volumes of their own.
+  (then.sound as unknown as { setVolume(volume: number, muted: boolean): void }).setVolume(0.7, !loud || side !== then);
 }
 
 function centre(): void {
@@ -127,7 +134,7 @@ byId('sound').addEventListener('click', () => {
   loud = !loud;
   now.sound.start();
   then.sound.start();
-  for (const s of [now, then]) s.sound.setVolume(0.7, !loud || s !== side);
+  volumes();
   mark();
 });
 addEventListener('pointerup', () => (document.activeElement as HTMLElement | null)?.blur?.());
@@ -182,9 +189,10 @@ function step(real: number, blind = false): void {
     unseen = 0;
   }
   if (side === now) now.sound.pace = set.slow;
-  sound.ear = { x: show.camera.x, half: show.camera.width / show.camera.scale / 2 };
+  sound.ear = { x: show.camera.x, y: show.camera.y, half: show.camera.width / show.camera.scale / 2, high: show.camera.view / 2 };
+  now.sound.speed = speed;
   sound.follow(show.scene.combat, false, false);
-  if (side === now) now.sound.burn(now.show.jets, false);
+  if (side === now) now.sound.run(now.show.running);
 }
 
 let last = performance.now();

@@ -7,7 +7,7 @@
  */
 import type * as THREE from 'three';
 import type { Vec3 } from '../gl/geo';
-import type { Air, Model, Rig, Words } from '../models';
+import type { Air, Model, Rig, StreamPlan, Words } from '../models';
 
 /** What a body does. Otters and monsters share the list; each knows the part that is its own. */
 export type Motion =
@@ -84,6 +84,15 @@ export interface KitState {
   slack: number;
   /** Guns: do they fire, or only wait for a target? 0-1. */
   busy: number;
+  /** Guns on a base that stands still: which way is out, as an angle, and how often the barrels have gone round. */
+  out: number;
+  spin: number;
+  /** Tiles they stand higher than usual, clear of a neighbour whose barrels would cross theirs. */
+  rise: number;
+  /** Their wrecks: which way the walls under them have fallen; NaN = they all stand, or none does. */
+  fallen: number;
+  /** 0 by day, 1 by night. */
+  dark: number;
   /** The heart and the tanks: how full, 0-1. The heart: how hard it burns (0 = home, 1 = battle). */
   fuel: number;
   drive: number;
@@ -105,6 +114,8 @@ export interface KitState {
   mix: number;
   /** Seconds since a blow or a bullet struck it. */
   struck: number;
+  /** Monsters: 0-1, how much of it a stream of rounds has knocked off. */
+  worn: number;
   /** Tiles it has walked; tiles a second. */
   walked: number;
   speed: number;
@@ -125,6 +136,13 @@ export interface KitState {
   scarf: readonly number[] | null;
   /** How a drawn otter looks; null = as the fixed three. */
   coat: { fur: readonly number[]; patch: string; mark: string } | null;
+}
+
+/** Tiles from the middle of a gun that aims, over the wall. */
+export interface Lamp {
+  readonly ahead: number;
+  readonly left: number;
+  readonly up: number;
 }
 
 interface Kit {
@@ -151,6 +169,10 @@ interface Kit {
   readonly light?: (id: number) => number;
   /** Guns: where the small flame stands that waits to light their fuel, from the middle of the mount: ahead, to the side, above the wall. */
   readonly pilot?: { readonly ahead: number; readonly side: number; readonly up: number };
+  /** Guns: where the searchlight sits, if not where the basic turret has it. */
+  readonly lamp?: Lamp;
+  /** Guns that fire a stream of rounds: what the fire knows of the body (../fx/stream.ts). */
+  readonly stream?: StreamPlan;
   /** What rises from it: from a freezer whose lid has begun to lift, from a drill that bites. */
   readonly air?: (fx: Air, words: Words, time: number) => void;
 }
@@ -198,13 +220,13 @@ export type KitModule = KitShape | KitThing;
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = s.taken = 0;
-  s.heat = s.slack = s.busy = s.warm = s.wither = 0;
+  s.heat = s.slack = s.busy = s.warm = s.wither = s.worn = s.out = s.spin = s.rise = s.dark = 0;
   s.opened = s.fitted = -1;
   s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
   s.works = s.off = s.used = s.geared = s.bandaged = s.slung = s.digs = false;
   s.fired = s.struck = s.left = 1000;
   s.motion = s.before = 'idle';
-  s.lamp = NaN;
+  s.lamp = s.fallen = NaN;
   s.makes = s.mood = '';
   s.scarf = s.coat = s.boxes = s.joins = null;
   return s;

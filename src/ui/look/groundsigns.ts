@@ -7,6 +7,7 @@
  *   ghosts  things that are planned or carried, as holograms, from the same kit as the real ones
  *   arcs    the paths of the mortar shells: dots that run toward where they land
  */
+import { turretSpot, turretTiles } from '../parts';
 import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
 import { rackAt } from '../../sim/battle/goods';
@@ -16,7 +17,7 @@ import { facing } from './facing';
 import { runsUp } from '../doorway';
 import { jobTiles } from '../../sim/battle/placement';
 import { wallToCome } from '../../sim/battle/waiting';
-import { awayFrom, type Show } from '../show';
+import { awayFrom, quarter, type Show } from '../show';
 import { fieldTiles, isFitted, lookTiles, type Signs } from '../signs';
 import { GROUND_Y, RUBBLE_H, SHELL_PEAK, STEP_H, WALL_H } from './dims';
 import { RIG_MOVE, RIG_NORMAL, RIG_PARS, sharedUniforms } from './gl/lit';
@@ -347,6 +348,7 @@ export class GroundSigns {
       }
       const mount = onWall(def);
       const out = awayFrom(board, x, y);
+      state.out = quarter(out);
       const kit = kitOf(def);
       const along = config.buildings[def]?.door === true && runsUp(board, tiles[0] as number) ? Math.PI / 2 : 0;
       this.ghosts.put(kit, { w: o?.w ?? 1, h: o?.h ?? 1, stage: 0, variant: 0 }, x, mount ? this.top(board, tiles[0] as number, true) + 0.02 : 0.02, y, mount ? out : o ? facing(o, { tile: tiles[0] as number, turned, flipped }, kit, width) : along, state, now, _c.copy(color).multiplyScalar(k));
@@ -389,8 +391,11 @@ export class GroundSigns {
       // The wall under a turret is framed at its foot as well: the whole block is meant, not what stands on it.
       if (signs.wall) this.around(board, K.hover, signs.frame, GROUND_Y);
     }
-    for (const tile of together) this.around(board, K.hover, [tile], this.frameHeight(board, tile));
-    for (const tile of signs.uses) this.cell(K.uses, (tile % width) + 0.5, this.top(board, tile, true), Math.floor(tile / width) + 0.5, 0.5, 0.5, ALL);
+    for (const tile of together) this.around(board, K.hover, turretTiles(board, tile), this.frameHeight(board, tile));
+    for (const tile of signs.uses) {
+      const { x, y, size } = turretSpot(board, tile);
+      this.cell(K.uses, x, this.top(board, tile, true), y, size / 2, size / 2, ALL);
+    }
     for (const { tile, kind, faint, stood } of signs.stands) this.cell(K.stand, (tile % width) + 0.5, 0, Math.floor(tile / width) + 0.5, 0.42, 0.42, [stood ? 1 : 0, 0, 0, 0], NONE, faint ? 0.3 : 1, STANDS[kind]);
     const { preview, hover } = signs;
     if (preview) {

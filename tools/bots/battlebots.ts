@@ -53,11 +53,11 @@ import { moduleCap } from '../../src/sim/battle/tier';
 import type { Board } from '../../src/sim/battle/battle';
 import type { GameCommand } from '../../src/sim/types';
 import { defencePlans, withDefence, type DefenceBot } from './defence';
-import { boardOf, grow, growFinds, growOpening, makeWay, reserved, type Grows } from './grow';
+import { boardOf, grow, growFinds, growOpening, hasGun, largeGun, makeWay, reserved, type Grows } from './grow';
 import { peoplePlans, pullStanding, seat, withPeople, type Person } from './people';
 import { isCalled, lacksBed, toRescue } from './rescue';
 
-export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'gourmet' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'grower' | 'growerNoRoom' | 'digger' | 'idle' | DefenceBot | Person;
+export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'gourmet' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'grower' | 'growerNoRoom' | 'cannoneer' | 'digger' | 'idle' | DefenceBot | Person;
 
 export type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'flame' | 'module' | 'researchBench' | 'refinery' | 'bed';
 
@@ -135,6 +135,7 @@ const PLANS: Record<BotName, Plan | null> = {
   // Its bench is part of its opening, and modules are ordered by ./grow.ts.
   grower: { buys: SENSIBLE.filter((x) => x !== 'module' && x !== 'researchBench'), shale: 500, roams: true, grows: { room: true } },
   growerNoRoom: { buys: SENSIBLE.filter((x) => x !== 'module' && x !== 'researchBench'), shale: 500, roams: true, grows: { room: false } },
+  cannoneer: { buys: SENSIBLE.filter((x) => x !== 'module' && x !== 'researchBench'), shale: 500, roams: true, grows: { room: true, gun: 'autocannon' } },
   digger: { buys: [], shale: 500, roams: true },
   idle: null,
   ...defencePlans(SENSIBLE),
@@ -460,7 +461,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     if (!plan.noMeals && !plan.noTargets && b.targets.simpleMeal && b.targets.simpleMeal.amount < MEALS && b.objects.some((o) => battle.objects[o.def]?.device?.dishes)) return [{ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: MEALS }];
     if (!plan.noTargets && b.targets.component && (b.targets.component.way !== 'stock' || b.targets.component.amount < COMPONENTS) && b.objects.some((o) => battle.objects[o.def]?.device?.makes.includes('component'))) return [{ type: 'target.set', item: 'component', way: 'stock', amount: COMPONENTS }];
     // Research, once there is a bench: the smith does it before everything else, and goes back to its smelter afterwards.
-    const finds = plan.grows ? growFinds(b) : (plan.finds ?? FINDS);
+    const finds = plan.grows ? growFinds(b, plan.grows) : (plan.finds ?? FINDS);
     const next = finds.find((x) => !b.research.done.includes(x));
     if (b.objects.some((o) => battle.objects[o.def]?.device?.researches)) {
       if (next && b.research.line[0] !== next) return [{ type: 'research.choose', project: next }];
@@ -532,6 +533,18 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     if (tank) return [tank];
     const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? buyAt('materialRack') : null;
     if (rack) return [rack];
+    // The large gun is planned before more modules and rigs, and gets all steel from then on: racks that are full would never hold enough for it.
+    const gun = plan.grows?.gun;
+    if (gun && !owned.has(gun) && b.research.done.includes(battle.structures[gun]?.needs ?? '')) {
+      if (hasGun(world, gun)) owned.add(gun);
+      else if (b.travel.phase !== 'anchored') return [];
+      else return largeGun(world, config, gun);
+    }
+    // The turret that made room for it goes up again elsewhere.
+    if (gun && owned.has(gun) && total(b, 'turret') > b.jobs.filter((j) => (j.cost.turret ?? 0) > 0).length) {
+      const again = purchase(world, config, 'turret', plan.parts, [], plan.seats, true);
+      if (again) return [again];
+    }
     const grown = plan.grows ? grow(world, config, plan.grows, (item) => spare(b, config, item)) : null;
     if (grown?.command) return [...(grown.before ?? []), grown.command];
     // What research has opened comes before the list.
@@ -785,14 +798,14 @@ function drawOf(world: World, { battle }: GameConfig): number {
 }
 
 /** The order that builds it now, or null while the goods do not reach or there is no place left. */
-function purchase(world: World, config: GameConfig, buy: Buy, parts = false, kept: readonly number[] = [], seats?: Plan['seats']): GameCommand | null {
+function purchase(world: World, config: GameConfig, buy: Buy, parts = false, kept: readonly number[] = [], seats?: Plan['seats'], paid = false): GameCommand | null {
   const b = world.state.battle;
   if (!b) return null;
   const { objects } = config.battle;
   const cost = costOf(config, buy);
   // Components are made for a plan that waits for them, once there is a workbench.
   const made = b.objects.flatMap((o) => (objects[o.def]?.device?.dishes ? [] : Object.keys(objects[o.def]?.device?.recipes ?? {})));
-  if (Object.keys(cost).some((item) => !made.includes(item) && spare(b, config, item) < (cost[item] ?? 0))) return null;
+  if (!paid && Object.keys(cost).some((item) => !made.includes(item) && spare(b, config, item) < (cost[item] ?? 0))) return null;
   const seated = seats && config.battle.weapons[buy] ? seat(world, b, seats, config.battle.weapons) : null;
   if (seated !== null) return { type: 'build.place', def: buy, tile: seated, turned: false, flipped: false };
   const { map } = world.state;

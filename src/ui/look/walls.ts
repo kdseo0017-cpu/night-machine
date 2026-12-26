@@ -3,6 +3,7 @@
  * tile has a stretch of that mesh to itself, and a tile that is built, struck, breached or gets a gun is laid anew only
  * together with those around it.
  */
+import { spanOf } from '../../sim/map/tiles';
 import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
 import { crackStage } from '../art';
@@ -196,13 +197,14 @@ export class Walls {
     [this.laid, this.now] = [laid, now];
     now.clear();
     this.settled.length = 0;
+    const taken = new Set(Object.keys(map.mount).flatMap((key) => spanOf(map, config, map.mount[key]?.def ?? '', Number(key))));
     for (const key of Object.keys(map.base)) {
       const base = map.base[key];
       if (!base) continue;
       const strong = STRONG * Math.max(0, stepOf(cfg, base.def));
       if (config.buildings[base.def]?.door === true) now.set(Number(key), DOOR);
       else if (base.wrecked) now.set(Number(key), WRECK + strong);
-      else now.set(Number(key), WALL + HIT * (HURT[crackStage(b.damage[key] ?? 0, cfg.structures[base.def]?.hp ?? 0)] as number) + (map.mount[key] ? 1 : 0) + strong);
+      else now.set(Number(key), WALL + HIT * (HURT[crackStage(b.damage[key] ?? 0, cfg.structures[base.def]?.hp ?? 0)] as number) + (taken.has(Number(key)) ? 1 : 0) + strong);
     }
     this.out = (x, y) => !onDeck(b, d.width, y * d.width + x);
     this.pour(d.width, dt, raised);

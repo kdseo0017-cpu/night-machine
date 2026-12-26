@@ -5,6 +5,7 @@ import { objectDef } from '../sim/battle/derive';
 import { readGenerator } from '../sim/battle/generator';
 import { strengthOf } from '../sim/battle/gate';
 import { volumeOf } from '../sim/battle/goods';
+import { mountAt } from '../sim/battle/mounts';
 import { isMarked } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import type { Controls } from './controls';
@@ -43,7 +44,7 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
     if (why) return `<span class="bad">${escape(t(`reason.${why}`))}</span>`;
   }
   const plan = controls.planAt(board, hover);
-  if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover) : `${tool.kind === 'dig' ? spotHtml(board, hover) : ''}<span class="dim">${escape(t('tool.cancel'))}</span>`;
+  if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover, controls.ground) : `${tool.kind === 'dig' ? spotHtml(board, hover) : ''}<span class="dim">${escape(t('tool.cancel'))}</span>`;
   const chosen = b.otters.find((o) => o.id === controls.sent(board));
   if (chosen) {
     const problem = controls.sendProblem(board);
@@ -51,7 +52,7 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   }
   if (plan) return `<b>${escape(t(planKey(plan)))}</b>${planText(session, board, plan, hover)}${controls.orders(board) ? '' : `<span class="dim">${escape(t('plan.cancel'))}</span>`}`;
   const key = String(hover);
-  const mount = map.mount[key];
+  const mount = mountAt(board, hover);
   const base = map.base[key];
   const object = b.objects.find((o) => o.id === d.objectOn[hover]);
   const names = [mount?.def, object?.def, base?.def].filter((x): x is string => x !== undefined).map((x) => t(`thing.${x}`));
@@ -66,7 +67,7 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   const { left, whole } = base && !base.wrecked ? strengthOf(board, hover) : { left: Math.ceil(hp - (b.damage[key] ?? 0)), whole: hp };
   const lines: string[] = [];
   if (base?.wrecked || mount?.wrecked) lines.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
-  if (mount && (b.aiming[key]?.onSince ?? 0) < 0) lines.push(whyOff(board, mount.def));
+  if (mount && (b.aiming[String(mount.tile)]?.onSince ?? 0) < 0) lines.push(whyOff(board, mount.def));
   if (object && objectDef(cfg, object).device) lines.push(deviceLine(board, object));
   if (object && objectDef(cfg, object).rackVolume > 0) lines.push(`<div>${escape(goods || t('rack.empty'))}</div><span class="dim">${escape(t('rack.click'))}</span>`);
   if (object && objectDef(cfg, object).tankVolume > 0) lines.push(`<div>${volumeOf(cfg, object.holds)} / ${objectDef(cfg, object).tankVolume}</div>`);
@@ -81,16 +82,16 @@ function spotHtml(board: Board, tile: number): string {
   return line && `<b>${escape(t(`item.${board.cfg.land.bare.item}`))}</b>${line}`;
 }
 
-/** The note about a tile before the hull: the rig, a rock or a vein, or goods that lie there. */
-function outsideHtml(board: Board, tile: number): string {
+/** The note about a tile before the hull: the rig, a rock or a vein, or goods that lie there. `ground` = the tile of what belongs to the ground (`Controls.ground`). */
+function outsideHtml(board: Board, tile: number, ground: number): string {
   const { b, cfg, d } = board;
   const rig = hungBefore(board, tile);
   if (rig) return `<b>${escape(t(`thing.${rig.def}`))}</b>${deviceLine(board, rig)}${groundLine(board, rig)}`;
-  const old = bunkerAt(board, tile);
+  const old = bunkerAt(board, ground);
   if (old) return `<b>${escape(t('thing.bunker'))}</b>${escape(t(old === 'calls' ? 'call.title' : `bunker.${old}`))}`;
-  const kind = Object.keys(cfg.terrain)[(d.land[tile] ?? 0) - 1];
+  const kind = Object.keys(cfg.terrain)[(d.land[ground] ?? 0) - 1];
   if (kind !== undefined) return `<b>${escape(t(`thing.${kind}`))}</b>`;
   const goods = goodsText(b.stock[String(tile)]);
-  const spot = isMarked(board, tile) ? spotHtml(board, tile) : '';
+  const spot = isMarked(board, ground) ? spotHtml(board, ground) : '';
   return spot + (goods && `<b>${escape(t('thing.floor'))}</b>${escape(goods)}`);
 }

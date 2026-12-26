@@ -2,8 +2,9 @@
  * The generator's card (docs/DECISIONS.md, 2026-12-25, addendum 40): what decides over the whole base is done at the
  * generator. How it stands, how its power is shared out, its fuel, the lever and the way to drive, its next tier.
  */
+import { turretTiles } from './parts';
 import type { Board } from '../sim/battle/battle';
-import { fuelRate, full, heldFuel, homeLine } from '../sim/battle/devices';
+import { fuelRate, full, hasFuel, heldFuel, homeLine } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
 import { readGenerator, type GeneratorReading } from '../sim/battle/generator';
 import { anchorMoves, awaitsFuel } from '../sim/battle/travel';
@@ -16,6 +17,7 @@ import { upgradeHtml } from './generator';
 import { pictureOf } from './research';
 import type { Session } from './session';
 import { canFire, drawOf, fightShares, homeShares, isBad, isFought, statesOf, type Kind, type One, type Shares, type State } from './shares';
+import { wayOut } from './wayOut';
 import { examples, spanWords, together, type Span } from './together';
 
 /** The width of a bar in the card, in pixels (style.css: the card's width less its edges). */
@@ -27,13 +29,13 @@ export function heartCard(session: Session, board: Board): string {
   const now = readGenerator(board);
   const home = homeShares(board);
   const fight = fightShares(board);
-  const [text, bad] = stateOf(board, now, home);
+  const [text, bad] = now.running ? stateOf(board, home) : [stoppedText(session, board, now), true];
   const head = `<div class="state"><b class="title" data-ask="heart:${Math.round(cfg.fuel.capacity / fuelRate(board))}">${escape(t('thing.heart'))} <small>${escape(t('heart.tier', { n: b.tier }))}</small></b><span class="held" data-ask="signal">${escape(t('bar.signal'))} ${Math.round(b.signal)}</span></div><div class="${bad ? 'bad' : 'dim'}">${escape(text)}</div>`;
-  const pulls = `<div id="pulls">${driveHtml(session, board)}${leverHtml(session, board)}</div>${courseHtml(session, board)}`;
+  const pulls = `<div id="pulls">${driveHtml(session, board)}${leverHtml(session, board, now)}</div>${courseHtml(session, board)}`;
   const raise = upgradeHtml(board);
   const fuel = fuelHtml(board, now, cfg.fuel.capacity);
   // A stopped one gives nothing to share out: what matters is to get it going.
-  if (!now.running) return head + startHtml(now) + fuel + pulls + raise;
+  if (!now.running) return head + startHtml(now, startsNow(session, board), b.leverDown) + fuel + pulls + raise;
   // Both bars on one scale, so that what the generator gives is as long in the one as in the other.
   const scale = Math.max(now.full, home.asked);
   const power = homeHtml(home, scale, !b.leverDown, b.raid !== null, now) + fightHtml(board, fight, scale, now);
@@ -41,21 +43,28 @@ export function heartCard(session: Session, board: Board): string {
   return b.raid ? head + pulls + power + fuel + raise : head + power + fuel + pulls + raise;
 }
 
-/** The one thing to do with a generator that has stopped. Without fuel the button says what is missing. */
-function startHtml({ startable, fuels }: GeneratorReading): string {
-  const comes = fuels.some((x) => x.brought && x.elsewhere > 0);
-  return `<div class="start">${sender({ type: 'generator.start' }, escape(t(startable ? 'generator.start' : comes ? 'generator.awaits' : 'generator.noFuel')), false, { off: !startable })}</div>`;
+/** Is there fuel aboard that somebody would bring to it? */
+const canCome = ({ fuels }: GeneratorReading): boolean => fuels.some((x) => x.brought && x.elsewhere > 0);
+
+/** The one thing to do with a generator that has stopped. Without fuel the button says what is missing; it calls only when it is time to press it (`wayOut`). */
+function startHtml(now: GeneratorReading, calls: boolean, leverDown: boolean): string {
+  const { startable } = now;
+  const comes = canCome(now);
+  return `<div class="start${calls ? ' calls' : ''}">${sender({ type: 'generator.start' }, escape(t(startable ? 'generator.start' : comes ? (leverDown ? 'fuel.leverDown' : 'generator.awaits') : 'generator.noFuel')), false, { off: !startable })}</div>`;
 }
 
 /** Its store, how long that lasts, what burns in an hour (the generator, and apart from it the engine while the machine drives), and at a tier that takes both fuels how much there is of each and which burns first. */
 function fuelHtml(board: Board, now: GeneratorReading, capacity: number): string {
   const { fuels, choice } = now;
   const { ordered } = board.b.fuel;
+  const { leverDown } = board.b;
   const filled = full(board) && !ordered;
-  const fill = sender({ type: 'fuel.fill', on: !ordered }, escape(t(ordered ? 'fuel.filling' : filled ? 'fuel.full' : 'fuel.fill')), ordered, { ask: 'fuel', off: filled });
+  // With the lever down everybody is in the fight, and nobody brings any.
+  const waits = leverDown && !filled;
+  const fill = sender({ type: 'fuel.fill', on: !ordered }, escape(t(waits ? 'fuel.leverFirst' : ordered ? 'fuel.filling' : filled ? 'fuel.full' : 'fuel.fill')), ordered && !waits, { ask: 'fuel', off: filled || waits });
   const each = choice ? fuels.map(({ item, inside, elsewhere }) => `<div class="dim">${escape(t('fuel.held', { name: t(`item.${item}`), n: inside, more: elsewhere }))}</div>`).join('') : '';
   const choose = choice ? `<div class="either">${(['rawOnly', 'refinedFirst'] as const).map((x) => sender({ type: 'fuel.choose', choice: x }, escape(t(`fuel.choose.${x}`)), x === choice, { ask: 'fuelChoice' })).join('')}</div>` : '';
-  return `<div class="fuel"><div>${meter(t('fuel.store'), heldFuel(board), capacity, '#ff9a2e')}</div>${fill}</div><div class="fuelText">${now.running || now.startable ? `<div>${escape(lastsText(now))}</div>` : ''}${now.running || now.engine > 0 ? `<div class="dim">${escape(t(now.engine > 0 ? 'fuel.burnsBoth' : 'fuel.burns', { n: now.burns, engine: now.engine }))}</div>` : ''}${each}</div>${choose}`;
+  return `<div class="fuel"><div>${meter(t('fuel.store'), heldFuel(board), capacity, '#ff9a2e')}</div>${fill}</div><div class="fuelText">${now.running || now.startable ? `<div>${escape(lastsText(now))}</div>` : ''}${now.running || now.engine > 0 ? `<div class="dim">${escape(t(now.engine > 0 ? 'fuel.burnsBoth' : 'fuel.burns', { n: now.burns, engine: now.engine }))}</div>` : ''}${waits && (now.running || now.startable) ? `<div class="dim">${escape(t('fuel.leverDown'))}</div>` : ''}${each}</div>${choose}`;
 }
 
 /** How long the fuel lasts at what burns now, and with what else can be brought to it, where that is more. */
@@ -64,10 +73,24 @@ export function lastsText({ hours }: Pick<GeneratorReading, 'hours'>): string {
   return t(left === all ? 'fuel.lastsOnly' : 'fuel.lasts', { left, all });
 }
 
-/** How the generator stands, in one line, and whether that is bad. */
-function stateOf(board: Board, { running, startable }: GeneratorReading, home: Shares): [string, boolean] {
+/** Will any piece of fuel do? In the dark the machine sets off by itself, and in a raid the turrets are silent without power [ops 2026-12-26]. */
+const anyWillDo = (session: Session, board: Board): boolean => session.sky.dark || (board.b.raid !== null && hasFuel(board));
+
+/** Is it time to start the generator again? */
+const startsNow = (session: Session, board: Board): boolean => anyWillDo(session, board) || wayOut(board).enough;
+
+/** How a generator stands that has stopped: whether the fuel aboard takes the machine to the nearest field. */
+function stoppedText(session: Session, board: Board, { startable }: GeneratorReading): string {
+  const { have, need, enough } = wayOut(board);
+  if (board.b.raid && !startable) return t('fuel.stoppedRaid');
+  if (anyWillDo(session, board) || need === 0) return t(startable ? 'fuel.ready' : 'fuel.stopped');
+  if (need === null) return t('fuel.noField', { have });
+  return enough ? t(startable ? 'fuel.leave' : 'fuel.stopped') : t('fuel.way', { have, need });
+}
+
+/** How a generator stands that runs, in one line, and whether that is bad. */
+function stateOf(board: Board, home: Shares): [string, boolean] {
   const { b } = board;
-  if (!running) return [t(startable ? 'fuel.ready' : 'fuel.stopped'), true];
   if (b.raid && anchorMoves(b.travel)) return [t('turret.silent'), true];
   if (b.raid && !b.leverDown) return [t('heart.unarmed'), true];
   if (b.leverDown) return b.raid ? [t('heart.fight'), false] : [t('heart.after'), true];
@@ -143,12 +166,15 @@ function columns(side: 'home' | 'fight', k: Kind, state: string, each: string): 
   return `<div class="kind${draw === 0 ? ' still' : ''}" data-ask="share.${side}.${k.id}">${signOf(k.id)}<span>${escape(nameOf(k.id))} <b>${k.ones.length}</b></span><em>${state}</em><i>${escape(each)}</i><b>${escape(kw(draw))}</b></div>`;
 }
 
-function leverHtml(session: Session, board: Board): string {
+/** The lever, and what it asks for. Without power it does not ask to be pulled: down it gives the turrets nothing, and nobody brings fuel. */
+function leverHtml(session: Session, board: Board, now: GeneratorReading): string {
   const { b } = board;
   const over = session.ended;
   const locked = !b.raid && !b.leverDown;
-  const hint = t(locked ? 'lever.locked' : !b.leverDown ? 'lever.pull' : !canFire(board) ? 'turret.silent' : b.raid || over ? 'lever.on' : 'lever.raise');
-  const state = locked ? 'locked' : b.leverDown ? (!b.raid && !over ? 'down raise' : 'down') : over ? '' : 'ready';
+  const silent = b.raid !== null && !over && !now.running;
+  const upForFuel = silent && b.leverDown && !now.startable && canCome(now);
+  const hint = t(locked ? 'lever.locked' : upForFuel ? 'lever.raise' : silent ? 'lever.noPower' : !b.leverDown ? 'lever.pull' : !canFire(board) ? 'turret.silent' : b.raid || over ? 'lever.on' : 'lever.raise');
+  const state = locked ? 'locked' : b.leverDown ? (upForFuel || (!b.raid && !over) ? 'down raise' : 'down') : over || silent ? '' : 'ready';
   return `<button id="lever" class="${state}" data-does="lever" data-ask="lever" aria-pressed="${b.leverDown}"><span class="slot"><span class="handle"><i></i></span></span><span class="lamp"></span><span class="name">${escape(t('lever.name'))} (L)</span><span class="hint" id="leverHint">${escape(hint)}</span></button>`;
 }
 
@@ -191,7 +217,9 @@ export function tilesOfShare(session: Session, board: Board, ask: string): { fed
   const asked = askedOf(session, board, ask);
   if (!asked) return null;
   const lacks = (x: One): boolean => x.draw > 0 && !x.fed;
-  return { fed: asked.ones.filter((x) => !lacks(x)).flatMap((x) => x.tiles), without: asked.ones.filter(lacks).flatMap((x) => x.tiles) };
+  // Of a turret that takes several tiles the list knows only the one it goes by.
+  const tiles = (ones: One[]): number[] => ones.flatMap((x) => (board.map.mount[String(x.tiles[0])]?.def === asked.kind.id ? turretTiles(board, x.tiles[0] as number) : x.tiles));
+  return { fed: tiles(asked.ones.filter((x) => !lacks(x))), without: tiles(asked.ones.filter(lacks)) };
 }
 
 /** All states of a row, when there is more to say than fits into it. */

@@ -111,6 +111,26 @@ describe('the call for help on the screen', () => {
     expect(tileHtml(session, board(), controls)).toContain(t('bunker.empty'));
   });
 
+  it('is found where it is seen while the machine drives, all over and nowhere beside it', () => {
+    const { session, controls, board } = setup();
+    const { b, cfg, d } = board();
+    const box = bunkerBox(cfg, b.rescue.signal!);
+    const pointed = (x: number, y: number): boolean => {
+      controls.away();
+      // The rules are most of a tile ahead of the picture.
+      const shown = { x: b.travel.x - 0.8, y: b.travel.y + 0.6 };
+      controls.point({ x: x - shown.x, y: y - shown.y }, { x: b.travel.x - shown.x, y: b.travel.y - shown.y }, d);
+      const said = tileHtml(session, board(), controls).includes(t('thing.bunker'));
+      controls.call = false;
+      controls.use(session, x - shown.x, y - shown.y);
+      expect(controls.call).toBe(said);
+      return said;
+    };
+    const [x0, y0, x1, y1] = [box.x, box.y, box.x + box.w, box.y + box.h];
+    for (const [x, y] of [[x0 + 0.1, y0 + 0.1], [x1 - 0.1, y0 + 0.1], [x0 + 0.1, y1 - 0.1], [x1 - 0.1, y1 - 0.1]] as const) expect([x, y, pointed(x, y)]).toEqual([x, y, true]);
+    for (const [x, y] of [[x0 - 0.1, y0 + 0.5], [x1 + 0.1, y0 + 0.5], [x0 + 0.5, y0 - 0.1], [x0 + 0.5, y1 + 0.1]] as const) expect([x, y, pointed(x, y)]).toEqual([x, y, false]);
+  });
+
   it('with Drive on it the machine is shown where it will stop, before the monsters', () => {
     const { session, controls, board, middle } = setup();
     controls.take({ kind: 'drive' });

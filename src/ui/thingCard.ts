@@ -1,10 +1,12 @@
 /** The card of the thing that was clicked, and what can be done with it. */
+import type { GameConfig } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { heartOf, homePower, paceHere, trayVolume } from '../sim/battle/devices';
 import { strengthOf } from '../sim/battle/gate';
-import { kindsIn, rackAt, volumeOf } from '../sim/battle/goods';
+import { amountOf, kindsIn, rackAt, trayNow, volumeOf } from '../sim/battle/goods';
 import { demolishGives, needsRepair } from '../sim/battle/jobs';
+import { mountAt } from '../sim/battle/mounts';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
 import { isSwap, isWaiting } from '../sim/battle/waiting';
 import { hasSpot, leftIn, patchOf } from '../sim/battle/outside';
@@ -41,21 +43,24 @@ export function panelHtml(session: Session, board: Board, tile: number, movable:
   return card && card + thingGizmos(board, tile, movable, under).map(gizmoHtml).join('');
 }
 
+/** The size of the block of walls that a turret stands on, for the words about it. */
+export const sizeOf = ({ config }: { config: GameConfig }, def: string): { w: number; h: number } => ({ w: config.buildings[def]?.w ?? 1, h: config.buildings[def]?.h ?? 1 });
+
 function thingHtml(session: Session, board: Board, tile: number, alone: boolean, together: number, under: boolean): string {
   const { b, cfg, d, map } = board;
   const key = String(tile);
-  const mount = under ? undefined : map.mount[key];
+  const mount = under ? undefined : mountAt(board, tile);
   const base = map.base[key];
   const o = b.objects.find((x) => x.id === d.objectOn[tile]) ?? hungBefore(board, tile);
   const title = (def: string): string => `<b class="title">${escape(t(`thing.${def}`))}</b>`;
   if (mount) {
     const weapon = cfg.weapons[mount.def];
-    const off = (b.aiming[key]?.onSince ?? 0) < 0 ? whyOff(board, mount.def) + whoUses(board) : '';
+    const off = (b.aiming[String(mount.tile)]?.onSince ?? 0) < 0 ? whyOff(board, mount.def) + whoUses(board) : '';
     const state = mount.wrecked ? `<div class="bad">${escape(t('thing.wrecked'))}</div>` : off || `<div class="dim">${escape(t(!canFire(board) ? 'turret.silent' : b.raid ? 'turret.awake' : 'turret.asleep'))}</div>`;
     const aim = !mount.wrecked && weapon?.fire === 'line' ? accuracyLine(board) : '';
     const many = together > 1 ? `<b class="title">${escape(t('turret.many', { name: t(`thing.${mount.def}`), n: together }))}</b>` : title(mount.def);
     const hand = weapon?.byHand && !mount.wrecked ? `<div class="dim">${escape(t(weapon.fire === 'flame' ? 'turret.byPlace' : 'turret.byHand'))}</div>` : '';
-    return `${many}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, heat: weapon?.heatRange ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0 }))}</p>${state}${aim}${hand}`;
+    return `${many}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, heat: weapon?.heatRange ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0, ...sizeOf(board, mount.def) }))}</p>${state}${aim}${hand}`;
   }
   if (o) {
     const def = objectDef(cfg, o);
@@ -67,7 +72,7 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
     const parts: string[] = [];
     if (device) {
       // What waits in it and what it has ready stand beside its name, and what it draws.
-      const input = device.takes ? `<span class="held" data-ask="held.input:${device.takes.item}">${swatch(device.takes.item)}${o.holds[device.takes.item] ?? 0}/${device.takes.room}</span>` : '';
+      const input = device.takes ? `<span class="held" data-ask="held.input:${device.takes.item}">${swatch(device.takes.item)}${amountOf(o.holds, device.takes.item)}/${Math.max(amountOf(o.holds, device.takes.item), trayNow(board, o, device.takes.item))}</span>` : '';
       const ready = !device.researches && !device.picks && trayVolume(cfg, device, o) > 0 ? `<span class="held" data-ask="held.tray:${o.makes}">▸${swatch(o.makes)}${trayVolume(cfg, device, o)}</span>` : '';
       const draw = device.draw > 0 ? `<span class="held" data-ask="power">⚡${escape(kw(device.draw))}</span>` : '';
       parts.push(`<div class="state"><b class="title" data-ask="about.${o.def}">${escape(t(`thing.${o.def}`))}</b>${input}${ready}${draw}</div><div class="state">${deviceLine(board, o, true)}</div>`, groundLine(board, o), useless(board, o.makes) ? `<div class="dim">${escape(t('device.cannotBurn', { n: b.tier }))}</div>` : '');
@@ -119,7 +124,7 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
 function whyStays(board: Board, tile: number, under: boolean): string {
   // Nobody thinks of taking the generator down, and its card has enough to say.
   if (board.d.objectOn[tile] === heartOf(board)?.id) return '';
-  const turret = under && board.d.outer[tile] !== 1 ? board.map.mount[String(tile)] : undefined;
+  const turret = under && board.d.outer[tile] !== 1 ? mountAt(board, tile) : null;
   const target = planFor(board, tile, under) ? 'empty' : !under ? demolishTarget(board, tile) : turret ? `stands:${turret.def}` : board.d.outer[tile] === 1 ? 'outerWall' : 'jobHere';
   return typeof target === 'string' && target !== 'empty' ? `<p>${escape(why(target))}</p>` : '';
 }
@@ -131,7 +136,7 @@ export function thingGizmos(board: Board, tile: number, movable: boolean, under 
   const plan = planFor(board, tile, under);
   const turret = !under && hasTurret(board, tile);
   const o = b.objects.find((x) => x.id === d.objectOn[tile]) ?? hungBefore(board, tile);
-  const mount = turret ? map.mount[String(tile)] : undefined;
+  const mount = turret ? mountAt(board, tile) : null;
   const base = turret ? undefined : map.base[String(tile)];
   const def = mount ? undefined : o && objectDef(cfg, o);
   if (o && def?.device && def.device.draw > 0) out.push({ sign: 'power', name: t(o.on ? 'device.turnOff' : 'device.turnOn'), on: !o.on, send: { type: 'device.power', object: o.id, on: !o.on } });

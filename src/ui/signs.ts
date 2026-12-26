@@ -12,7 +12,7 @@ import { hangsAt, hungBefore, outward, overField } from '../sim/battle/rig';
 import type { Job } from '../sim/battle/types';
 import type { Aim } from './aim';
 import type { Controls, Preview } from './controls';
-import { hasTurret, planOfPart } from './parts';
+import { hasTurret, planOfPart, turretTiles } from './parts';
 import { callOf } from './rescueCall';
 
 /** Reasons to stand still that something can be done about. */
@@ -133,7 +133,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     const around = !controls.floor && (o || map.base[key] || b.crops[key]) ? undefined : roomAt(d, inspected);
     if (around) room = around.tiles;
     else if (rackAt(board, inspected)) frame = rackGroup(board, inspected).map((r) => r.tile);
-    else frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : [inspected];
+    else frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : under ? [inspected] : turretTiles(board, inspected);
   }
   const lacks = !plan && !controls.floor && !under && inspected >= 0 && (b.aiming[String(inspected)]?.onSince ?? 0) < 0;
   const uses = lacks ? Object.keys(b.aiming).filter((key) => (b.aiming[key]?.onSince ?? -1) >= 0).map(Number) : [];
@@ -146,7 +146,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
 /** What is planned for just the turret, or just the wall under it, at the place itself. */
 function partPlan(board: Board, tile: number, under: boolean): Job | undefined {
   const plan = hasTurret(board, tile) ? planOfPart(board, tile, under) : undefined;
-  return plan?.tile === tile ? plan : undefined;
+  return plan && jobTiles(board, plan).includes(tile) ? plan : undefined;
 }
 
 function standsOf(board: Board, controls: Controls, preview: Preview | null): Stand[] {

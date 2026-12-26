@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../src/config';
 import { Recorder, hashWorld, loadWorld, saveWorld } from '../../src/core';
 import { createGameSim } from '../../src/sim';
+import { readBattle } from '../../src/sim/battle/battle';
 import { checkBattle } from '../../src/sim/battle/invariants';
 import type { GameCommand } from '../../src/sim/types';
 import { battleBot } from '../bots/battlebots';
@@ -46,6 +47,40 @@ describe('the arena', () => {
       expect(on.length).toBeGreaterThanOrEqual(2);
     }
     expect(spotsFor([[0, 0]], 4, 'corners', () => false).map(String).sort()).toEqual(['0,0', '0,8', '8,0', '8,8']);
+  });
+
+  it('puts guns that take a block of walls right behind the hull, with their walls, and leaves the rest its room', () => {
+    const def = 'autocannon';
+    const { w, h } = battleConfig.buildings[def]!;
+    for (const place of ['even', 'corners'] as const) for (const modules of [1, 2, 4]) {
+      const layout = layoutFrom({ ...PLAIN, modules, tier: modules > 2 ? 2 : 1, turrets: { turret: 4, [def]: 2 }, place, otters: { ...PLAIN.otters, arms: 'rack' }, steps: [] });
+      const guns = layout.mount.filter((m) => m.def === def);
+      expect([guns.length, layoutProblem(layout)]).toEqual([2, null]);
+      const mods = [[0, 0] as const, ...layout.joined.map((m) => [m.x, m.y] as const)];
+      const hull = new Set(ringOf(mods).map((t) => `${t.x},${t.y}`));
+      for (const g of guns) {
+        const block = Array.from({ length: w * h }, (_, i) => [g.x + (i % w), g.y + Math.floor(i / w)] as const);
+        expect(block.every(([x, y]) => layout.base.some((b) => b.x === x && b.y === y) && !hull.has(`${x},${y}`))).toBe(true);
+        const touched = ringOf(mods).filter((t) => block.some(([x, y]) => Math.abs(t.x - x) + Math.abs(t.y - y) === 1));
+        expect(new Set(touched.map((t) => t.side)).size).toBeGreaterThanOrEqual(place === 'corners' ? 2 : 1);
+      }
+      const { sim, world } = stage(layout, { shard: 12 }, 'north', 3);
+      expect(checkBattle(world, sim.config, false)).toEqual([]);
+    }
+    // Nobody on a firing step is walled in: no monster could get at them, and the raid would stand still.
+    for (const count of [1, 2, 3]) {
+      const layout = layoutFrom({ ...PLAIN, modules: 2, turrets: { [def]: count } });
+      const { sim, world } = stage(layout, { shard: 1 }, 'north', 3);
+      const { d, b } = readBattle(sim, world)!;
+      const { width } = world.state.map;
+      const [first, ...others] = b.otters.map((o) => o.y * width + o.x) as [number, ...number[]];
+      const reached = [first];
+      for (const t of reached) for (const n of [t - 1, t + 1, t - width, t + width]) if ((d.ground[n] === 1 || world.state.map.base[String(n)]?.door) && !reached.includes(n)) reached.push(n);
+      expect([reached.length > size, others.filter((t) => !reached.includes(t))]).toEqual([true, []]);
+    }
+    // An exact place, and one that is not all on the deck.
+    expect(layoutFrom({ ...PLAIN, turrets: { [def]: [[3, 1]] } }).mount).toEqual([{ x: 3, y: 1, def, wrecked: false }]);
+    expect(() => layoutFrom({ ...PLAIN, turrets: { [def]: [[size - 1, 0]] } })).toThrow('not all on the deck');
   });
 
   it('puts up a base that keeps every rule of the game', () => {

@@ -35,7 +35,7 @@ function setup(lever = true) {
   const { b, d, map } = board;
   const at = (x: number, y: number): number => (b.deck.y + y) * d.width + b.deck.x + x;
   // However many the start has: here one stands on the corner at the top left and one across from it.
-  for (const key of Object.keys(map.mount)) if (map.mount[key]!.def === 'flame' && ![at(0, 0), at(8, 8)].includes(Number(key))) removeBuilding(map, null, Number(key), 'mount');
+  for (const key of Object.keys(map.mount)) if (map.mount[key]!.def === 'flame' && ![at(0, 0), at(8, 8)].includes(Number(key))) removeBuilding(map, board.config, null, Number(key), 'mount');
   for (let i = 0; i < 3000 && !b.raid; i++) session.frame(1 / 30);
   const step = (): void => {
     for (const e of session.frame(1 / 30)) if (e.type === 'command.rejected') refused.push(`sim: ${e.reason}`);

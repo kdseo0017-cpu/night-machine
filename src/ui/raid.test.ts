@@ -1,6 +1,7 @@
 /** The screen in a raid and around it: alarms, the log, planning, and what panels say before a click (docs/design/raids-screen.md, section 1). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
+import { fuelRate, standingRate } from '../sim/battle/devices';
 import { objectAt, room, total } from '../sim/battle/goods';
 import { inDigReach } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
@@ -92,6 +93,72 @@ describe('alarms of a raid', () => {
     expect(fuel()).toEqual([]);
     board.b.fuel.running = false;
     expect(fuel()).toEqual(['stopped']);
+  });
+
+  it('a generator that waits for raw fuel by choice says that refined fuel is aboard', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const { b } = board;
+    const told = () => notes.chips(session, session.board()).find((c) => c.id === 'stopped')?.text;
+    for (const o of b.objects) if ((o.holds[B.fuel.item] ?? 0) > 0) o.holds[B.fuel.item] = 0;
+    for (const x of Object.values(b.stock)) delete x[B.fuel.item];
+    b.fuel.fire = 0;
+    b.fuel.running = false;
+    const pile = Object.values(b.stock)[0]!;
+    pile.chemfuel = 7;
+    // A first generator takes no refined fuel: there is nothing to choose.
+    expect(told()).toBe(t('chip.stopped'));
+    b.tier = 2;
+    expect(told()).toBe(t('chip.stopped'));
+    b.fuel.choice = 'rawOnly';
+    expect(told()).toBe(t('chip.stoppedRaw', { n: 7 }));
+    pile[B.fuel.item] = 1;
+    expect(told()).toBe(t('chip.stopped'));
+  });
+
+  it('counts the engine too while the machine drives, and the generator alone once it stands', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const { b, cfg } = board;
+    const told = () => notes.chips(session, session.board()).filter((c) => c.id === 'fuelLow').map((c) => c.text);
+    const heart = b.objects.find((o) => o.def === 'heart')!;
+    for (const x of [...Object.values(b.stock), ...b.objects.map((o) => o.holds)]) delete (x as Record<string, number>)[cfg.fuel.item];
+    b.fuel.fire = 0;
+    /** So many hours of driving aboard. */
+    const fill = (hours: number): void => void (heart.holds[cfg.fuel.item] = Math.ceil(hours * fuelRate(session.board())));
+    const { noticeHours } = cfg.fuel;
+    const again = cfg.era.shortAgainHours;
+    fill(noticeHours - 1);
+    expect(told()).toEqual([]);
+    // Enough aboard: departing says nothing.
+    fill(noticeHours + 1);
+    b.travel.phase = 'moving';
+    expect(told()).toEqual([]);
+    fill(noticeHours - 1);
+    const words = [t('chip.fuelLowDriving')];
+    expect(told()).toEqual(words);
+    fill(noticeHours + again - 0.5);
+    expect(told()).toEqual(words);
+    fill(noticeHours + again + 0.5);
+    expect(told()).toEqual([]);
+    // It goes at a stop, and is there again when the machine drives on with as little.
+    fill(noticeHours - 1);
+    expect(told()).toEqual(words);
+    b.travel.phase = 'anchored';
+    expect(told()).toEqual([]);
+    b.travel.phase = 'moving';
+    expect(told()).toEqual(words);
+    // Too little for a day at anchor as well.
+    b.travel.phase = 'anchored';
+    heart.holds[cfg.fuel.item] = noticeHours * standingRate(session.board()) - 2;
+    expect(told()).toEqual([t('chip.fuelLow')]);
+    // In the dark the hours to the light count instead.
+    fill(noticeHours - 1);
+    b.travel.phase = 'moving';
+    expect(told()).toEqual(words);
+    b.startTick = Math.round((cfg.era.lightDays * cfg.time.hoursPerDay + 1) * session.hourTicks) - session.world.clock.tick;
+    expect(session.sky.dark).toBe(true);
+    expect(told()).toEqual([]);
   });
 
   it('stands in the fixed order, whatever came first', () => {

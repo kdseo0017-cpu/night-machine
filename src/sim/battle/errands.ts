@@ -12,6 +12,7 @@ import { objectDef } from './derive';
 import { nextPiece, placeOffered } from './devices';
 import { atHand, lacking, leaveMeal, objectAt, objectBusy } from './goods';
 import { jobShut, needsRepair, orderRepair, wreckPrice } from './jobs';
+import { mountAt } from './mounts';
 import { digAt, findDig, hasPlace, isMarked } from './outside';
 import { jobTiles, siteTiles } from './placement';
 import { isRaise } from './raise';
@@ -28,7 +29,10 @@ function errandAt(g: Board, tile: TileIndex): Target | null {
   if (!inBounds(g.map, tile)) return null;
   // Of two repairs the wall comes first: the turret waits for it. A plan that waits comes after what it waits for, and a raise that has to wait keeps nobody from the rest.
   const turn = (j: Job): number => (isWaiting(g, j) || (isRaise(g.map, j) && (jobShut(g, j) !== null || lacking(g, j).length > 0)) ? 2 : j.kind === 'repair' && j.layer === 'mount' ? 1 : 0);
-  const [job] = g.b.jobs.filter((j) => jobTiles(g, j).includes(tile)).sort((p, q) => turn(p) - turn(q));
+  const [first] = g.b.jobs.filter((j) => jobTiles(g, j).includes(tile)).sort((p, q) => turn(p) - turn(q));
+  // A large gun waits for every wall of its block: whoever is sent to it from another tile raises the fallen one first.
+  const below = first?.kind === 'repair' && first.layer === 'mount' ? jobTiles(g, first) : [];
+  const job = g.b.jobs.find((j) => j.kind === 'repair' && j.layer === 'base' && below.includes(j.tile) && g.map.base[String(j.tile)]?.wrecked) ?? first;
   const object = objectAt(g, tile);
   const device = object && objectDef(g.cfg, object).device;
   const machine: Target | null = object && device?.crewed && device.column !== '' ? { at: 'object', id: object.id } : null;
@@ -84,7 +88,7 @@ export function errandProblem(g: Board, id: number, tile: TileIndex): string | n
   if (!approach(g, reach, job ? siteTiles(g, job) : [tile], anywhere)) return 'unreachable';
   // Told so, it comes before all other plans.
   if (job) return lacking(g, job, turnsOf(g, job.id)).length > 0 ? 'noGoods' : noPlaceFor(g, job) ? 'noRoom' : null;
-  const wreck = [g.map.base, g.map.mount].map((layer) => layer[String(tile)]).find((x) => x?.wrecked);
+  const wreck = [g.map.base[String(tile)], mountAt(g, tile)].find((x) => x?.wrecked);
   const price = wreck ? wreckPrice(g, wreck.def) : {};
   return Object.keys(price).some((item) => atHand(g, item) < (price[item] ?? 0)) ? 'noGoods' : null;
 }

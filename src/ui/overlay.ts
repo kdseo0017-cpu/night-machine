@@ -1,4 +1,5 @@
 /** Marks drawn over the lit picture: previews, plans, the field of fire, otter signs and the alarm's arrow. */
+import { turretSpot, turretTiles } from './parts';
 import type { Board } from '../sim/battle/battle';
 import { footprint, modulesOf, objectDef } from '../sim/battle/derive';
 import { heartOf } from '../sim/battle/devices';
@@ -39,6 +40,13 @@ interface Field {
   look: Path2D | null;
 }
 
+/** How many tiles before the hull the arrow of a raid stands. */
+const BEFORE_HULL = 4.7;
+/** Tiles from the middle of the whole base to the arrow of a raid that comes from (dx, dy), a direction of length 1: outside the hull, however many modules there are. */
+export function arrowReach(box: { w: number; h: number }, dx: number, dy: number): number {
+  return Math.min(box.w / 2 / Math.max(Math.abs(dx), 1e-6), box.h / 2 / Math.max(Math.abs(dy), 1e-6)) + BEFORE_HULL;
+}
+
 export class Overlay {
   private field: Field | null = null;
   private fieldAge = 0;
@@ -72,7 +80,7 @@ export class Overlay {
     if (flat) {
       const { fire } = signs;
       if (fire) this.fieldOfFire(ctx, board, fire.def, [fire.tile, ...(fire.more ?? [])], px);
-      for (const tile of fire?.more ?? []) this.edge(ctx, [tile], d.width, '#ffffff', 2 * px);
+      for (const tile of fire?.more ?? []) this.edge(ctx, turretTiles(board, tile), d.width, '#ffffff', 2 * px);
       this.stands(ctx, board, signs, px);
       this.opened(ctx, board, signs, px);
       const { call } = signs;
@@ -104,13 +112,15 @@ export class Overlay {
     painter.tiles();
     this.layers.draw(ctx, board, layer, controls.tool, px * show.camera.dots);
     if (flat) this.placing(ctx, board, signs, px);
+    // One of them may be the turret in hand, which stands nowhere yet.
+    const spotOf = (tile: number): ReturnType<typeof turretSpot> => turretSpot(board, tile, board.map.mount[String(tile)]?.def ?? signs.preview?.def);
     for (const c of signs.power?.claims ?? []) {
       painter.tiles(painter.heightAt(session, c.tile));
-      this.powerSign(ctx, (c.tile % d.width) + 0.5, Math.floor(c.tile / d.width) + 0.5, c.on, px);
+      this.powerSign(ctx, spotOf(c.tile), c.on, px);
     }
     for (const c of signs.facing?.claims ?? []) {
       painter.tiles(painter.heightAt(session, c.tile));
-      this.facingSign(ctx, (c.tile % d.width) + 0.5, Math.floor(c.tile / d.width) + 0.5, c.on, px);
+      this.facingSign(ctx, turretSpot(board, c.tile), c.on, px);
     }
     painter.tiles();
     this.courseSigns(ctx, session, board, controls, px);
@@ -276,7 +286,8 @@ export class Overlay {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2 * px;
     ctx.beginPath();
-    ctx.arc((only % width) + 0.5, Math.floor(only / width) + 0.5, 0.52, 0, TAU);
+    const { x, y, size } = turretSpot(board, only);
+    ctx.arc(x, y, 0.02 + 0.5 * size, 0, TAU);
     ctx.stroke();
   }
 
@@ -361,27 +372,28 @@ export class Overlay {
   }
 
   /** A turret that would fire lights up; one the power does not reach gets a red light, brighter and with a bar across. */
-  private powerSign(ctx: Ctx, x: number, y: number, on: boolean, px: number): void {
+  private powerSign(ctx: Ctx, { x, y, size }: { x: number; y: number; size: number }, on: boolean, px: number): void {
     const color = on ? '#ffb04a' : '#ff2a1c';
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
     ctx.globalAlpha = on ? 0.28 : 0.42;
-    disc(ctx, x, y, 0.54);
+    disc(ctx, x, y, 0.04 + 0.5 * size);
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.lineWidth = 3 * px;
-    disc(ctx, x, y, 0.54);
+    disc(ctx, x, y, 0.04 + 0.5 * size);
     ctx.stroke();
     if (on) return;
     ctx.beginPath();
-    ctx.moveTo(x - 0.38, y + 0.38);
-    ctx.lineTo(x + 0.38, y - 0.38);
+    const far = 0.38 * size;
+    ctx.moveTo(x - far, y + far);
+    ctx.lineTo(x + far, y - far);
     ctx.stroke();
   }
 
   /** With a raid before the wall under the mouse: a turret that would fire is lit blue, one that would get no power has a red rim. */
-  private facingSign(ctx: Ctx, x: number, y: number, on: boolean, px: number): void {
-    disc(ctx, x, y, 0.54);
+  private facingSign(ctx: Ctx, { x, y, size }: { x: number; y: number; size: number }, on: boolean, px: number): void {
+    disc(ctx, x, y, 0.04 + 0.5 * size);
     if (on) {
       ctx.fillStyle = '#3fb4ff';
       ctx.globalAlpha = 0.45;
@@ -398,10 +410,11 @@ export class Overlay {
   private ghost(ctx: Ctx, board: Board, def: string, x: number, y: number, turned: boolean, from: number): void {
     const look = lookOf(def);
     const object = board.cfg.objects[def];
+    const spot = turretSpot(board, y * board.d.width + x, def);
     if (object?.onHull) return drawDerrick(ctx, x, y, outward(board, from) ?? [1, 0], 1, 0, look);
     if (board.cfg.day.crops[def]) drawCrop(ctx, x, y, 1, -1, itemLook(def));
     else if (object) drawObject(ctx, x, y, turned ? object.h : object.w, turned ? object.w : object.h, look, object.firingStep ? { joined: sidesIn(stepsOf(board), y * board.d.width + x, board.d.width) } : {});
-    else if (board.config.buildings[def]?.layer === 'mount') drawMount(ctx, x, y, look, -Math.PI / 2, 1, 0);
+    else if (board.config.buildings[def]?.layer === 'mount') drawMount(ctx, spot.x, spot.y, spot.size, look, -Math.PI / 2, 1, 0);
     else if (board.config.buildings[def]?.door) drawDoor(ctx, x, y, look, 1, 0, false, runsUp(board, y * board.d.width + x), false);
     else drawWall(ctx, x, y, look, 1, 0, runsUp(board, y * board.d.width + x));
   }
@@ -431,7 +444,8 @@ export class Overlay {
       ctx.lineWidth = 2 * px;
       ctx.setLineDash([5 * px, 5 * px]);
       ctx.beginPath();
-      ctx.moveTo((from % width) + 0.5, Math.floor(from / width) + 0.5);
+      const start = j.layer === 'mount' ? turretSpot(board, from) : { x: (from % width) + 0.5, y: Math.floor(from / width) + 0.5 };
+      ctx.moveTo(start.x, start.y);
       ctx.lineTo(x + w / 2, y + h / 2);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -634,7 +648,7 @@ export class Overlay {
   // ---- the alarm's arrow
 
   private arrow(ctx: Ctx, { camera, covered }: Show, session: Session, board: Board, beat: number, textBottom: number): void {
-    const { b } = board;
+    const { b, d } = board;
     if (!b.raid) return;
     // Its work is done once they are at the wall: it fades within a few seconds.
     const contact = b.records[b.raid.index]?.contactTick ?? -1;
@@ -643,13 +657,13 @@ export class Overlay {
     const long = Math.hypot(b.raid.dirX, b.raid.dirY) || 1;
     const dx = b.raid.dirX / long;
     const dy = b.raid.dirY / long;
-    const midX = camera.screenX(b.deck.x + b.deck.size / 2);
-    const midY = camera.screenY(b.deck.y + b.deck.size / 2);
+    const midX = camera.screenX(d.box.x + d.box.w / 2);
+    const midY = camera.screenY(d.box.y + d.box.h / 2);
     const unit = camera.height / 720;
     // From the base toward the raid's side, but inside the part of the screen that no panel covers.
     const { dots } = camera;
     const { left, right, top, bottom } = freeOf({ camera, covered }, textBottom);
-    let far = camera.scale * 9.2;
+    let far = camera.scale * arrowReach(d.box, dx, dy);
     if (dx > 0) far = Math.min(far, (right - midX) / dx);
     if (dx < 0) far = Math.min(far, (left - midX) / dx);
     if (dy > 0) far = Math.min(far, (bottom - midY) / dy);

@@ -68,7 +68,7 @@ const chosen = (): PainterKind => (givenUp ? 'plain' : options.painter);
 /** Keeps how the game runs, for the record file; a release build only in the developer mode. */
 const ran = document.documentElement.dataset.release === undefined || DEV ? new Gatherer() : null;
 let painter: Painter = makePainter();
-const controls = new Controls(refuse, () => sound.play('click'), (reason) => {
+const controls = new Controls(refuse, (what) => sound.play(what ?? 'click'), (reason) => {
   hud.beside(why(reason));
   sound.play('refuse');
 });
@@ -373,14 +373,16 @@ async function openRecord(file: File): Promise<void> {
 
 // ---- options and panels
 
+const VOLUMES = ['volume', 'music', 'effects'] as const;
+
 function applyOptions(): void {
   setLang(options.lang);
   hud.translate();
   painter.options(options);
-  sound.setVolume(options.volume, options.muted);
+  sound.setVolume(options);
   byId('calmFlash').classList.toggle('on', options.calmFlash);
   byId('noShake').classList.toggle('on', options.noShake);
-  byId<HTMLInputElement>('volume').value = String(Math.round(options.volume * 100));
+  for (const k of VOLUMES) byId<HTMLInputElement>(k).value = String(Math.round(options[k] * 100));
   byId('mute').classList.toggle('on', options.muted);
   byId('plain').classList.toggle('on', chosen() === 'plain');
   for (const b of byId('quality').children) b.classList.toggle('on', (b as HTMLElement).dataset.quality === options.quality);
@@ -458,6 +460,7 @@ const drive = (): void => {
   else controls.take({ kind: 'drive' });
 };
 const togglePause = (): void => {
+  if (!held && !session.world.over) sound.play('pause');
   // Whoever lets the game go on is done with the options.
   if (!byId('menu').hidden) {
     closeMenu();
@@ -520,7 +523,7 @@ on('showGuide', () => {
 on('era', () => (hud.eraOpen = !hud.eraOpen));
 on('introLanguage', switchLanguage);
 on('language', switchLanguage);
-on('pause', togglePause);
+byId('pause').addEventListener('click', togglePause); // It has a sound of its own.
 on('options', () => (byId('menu').hidden ? openMenu() : closeMenu()));
 on('mute', () => {
   options.muted = !options.muted;
@@ -556,11 +559,13 @@ on('noShake', () => {
   options.noShake = !options.noShake;
   applyOptions();
 });
-byId<HTMLInputElement>('volume').addEventListener('input', () => {
-  options.volume = Number(byId<HTMLInputElement>('volume').value) / 100;
-  options.muted = false;
-  applyOptions();
-});
+for (const k of VOLUMES) {
+  byId<HTMLInputElement>(k).addEventListener('input', () => {
+    options[k] = Number(byId<HTMLInputElement>(k).value) / 100;
+    options.muted = false;
+    applyOptions();
+  });
+}
 on('save', saveRecord);
 on('open', () => byId('file').click());
 byId<HTMLInputElement>('file').addEventListener('change', () => {
@@ -580,7 +585,7 @@ on('post', () => session.send({ type: 'crew.stance', stance: 'post' }));
 for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
   e.addEventListener('click', () => {
     setSpeed(Number(e.dataset.speed));
-    sound.play('click');
+    sound.play('speed');
   });
 }
 
@@ -620,6 +625,7 @@ addEventListener('keydown', (e) => {
     case 'Digit3':
     case 'Digit4':
       setSpeed(SPEEDS[Number(e.code.slice(5)) - 1] ?? 1);
+      sound.play('speed');
       break;
     case 'KeyL':
       pullLever();
@@ -709,11 +715,8 @@ function point(e: { clientX: number; clientY: number; altKey?: boolean }): Seen 
 function aim(): Seen {
   const k = pixelRatio();
   const seen = painter.see(session, mouse.x * k, mouse.y * k);
-  const { map: { width, height }, battle } = session.world.state;
-  // Where the machine is to go is a place on the ground, and between two tiles the ground is already on its way.
-  const ahead = controls.tool.kind === 'drive' && battle ? { x: battle.travel.x - session.ground.x, y: battle.travel.y - session.ground.y } : { x: 0, y: 0 };
-  const [x, y] = [Math.floor(seen.x - ahead.x), Math.floor(seen.y - ahead.y)];
-  controls.hover = x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1;
+  const { map, battle } = session.world.state;
+  controls.point(seen, battle ? { x: battle.travel.x - session.ground.x, y: battle.travel.y - session.ground.y } : { x: 0, y: 0 }, map);
   controls.monster = seen.monster;
   controls.body = seen.body;
   return seen;
@@ -778,7 +781,7 @@ view.addEventListener('pointercancel', () => {
 });
 view.addEventListener('pointerleave', () => {
   mouse.over = false;
-  if (!press.down) controls.hover = controls.monster = controls.body = -1;
+  if (!press.down) controls.away();
 });
 // The browser's own menu never opens, wherever the button is let go.
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -809,6 +812,8 @@ function fit(): void {
 
 /** The page was out of sight: the next gap between two pictures says nothing. */
 let away = false;
+// The title has music too: a click or key anywhere wakes the sound, as browsers want it.
+for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(type, () => sound.start(), { capture: true });
 document.addEventListener('visibilitychange', () => {
   sound.sleep(document.hidden);
   away = true;
@@ -860,6 +865,12 @@ function gather(gap: number): void {
   away = false;
   tickWas = started && !session.playback && !measure.on ? tick : -1;
 }
+
+/** With one of these a fight has begun. */
+const FIRED: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(['shot', 'flame', 'shell.fired', 'wall.struck', 'raid.contact']);
+
+/** What the player has to hear through the music. */
+const NEEDED: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(['structure.wrecked', 'breach', 'otter.down']);
 
 let last = performance.now();
 /** How many turrets there were when the breaker clicked last. */
@@ -940,13 +951,35 @@ function step(real: number, now: number, unseen = false): void {
     looked = now;
     hud.update(session, mouse);
   }
-  sound.ear = { x: show.camera.x, half: show.camera.width / show.camera.scale / 2 };
+  const { camera } = show;
+  sound.ear = { x: camera.x, y: camera.y, half: camera.width / camera.scale / 2, high: camera.view / 2 };
+  sound.speed = session.speed;
   // The alarm wails for a raid until the lever is down, and before the dark until the machine leaves.
   const { sky } = session;
   const leaving = b.travel.phase === 'moving' || b.travel.phase === 'folding';
   const warned = !sky.dark && sky.toDark <= session.sim.config.battle.era.warningHours * session.hourTicks && !leaving;
-  sound.follow(Math.max(show.scene.combat, leaving ? 0.45 : 0), (b.raid !== null && !b.leverDown) || (b.raid === null && warned), session.paused || !started);
-  sound.burn(show.jets, session.paused || !started);
+  sound.follow(Math.max(show.scene.combat, leaving ? 0.45 : 0), (b.raid !== null && !b.leverDown) || (b.raid === null && warned), session.paused || !started, started);
+  sound.run(show.running);
+  accompany(events, real);
+}
+
+/** What the music knows of the fight that is on: the run it belongs to, whether anybody has fired yet, and whether fuel burned in it. */
+const fight = { of: session, run: 0, fought: false, burnt: false };
+
+/** The music goes with what is shown. */
+function accompany(events: readonly GameEvent[], real: number): void {
+  const { b } = session.board();
+  if (fight.of !== session) Object.assign(fight, { of: session, run: fight.run + 1, fought: false, burnt: false });
+  if (events.some((e) => e.type === 'raid.alarm')) fight.fought = fight.burnt = false;
+  if (events.some((e) => e.type === 'flame')) fight.burnt = true;
+  // A game opened in the middle of a raid knows from its record that the monsters have arrived.
+  if (b.raid && ((b.records.at(-1)?.contactTick ?? -1) >= 0 || events.some((e) => FIRED.has(e.type)))) fight.fought = true;
+  if (events.some((e) => NEEDED.has(e.type))) sound.music.makeWay();
+  const { dark, toDark } = session.sky;
+  const warned = !dark && toDark <= session.sim.config.battle.era.warningHours * session.hourTicks;
+  const raid = b.raid !== null;
+  const driving = b.travel.phase === 'moving';
+  sound.accompany({ run: fight.run, started, ended: session.ended, dark, warned, raid, fought: raid && fight.fought }, driving, session.paused, fight.burnt, real);
 }
 
 fit();
@@ -980,6 +1013,10 @@ requestAnimationFrame(frame);
     const { d, cfg } = session.board();
     return [...d.land.keys()].flatMap((tile) => (d.land[tile] === 0 ? [] : [{ x: tile % d.width, y: Math.floor(tile / d.width), item: landAt(d, cfg, tile)?.item ?? '' }]));
   },
+  /** What the music follows and which of its layers run; `audio` = what the browser says of the sound as a whole. */
+  music: () => ({ situation: sound.music.follower.situation, hold: sound.music.follower.hold, ready: sound.music.ready, layers: sound.music.sounding(), audio: sound.state }),
+  /** What the effects are made of and what was heard of them so far. */
+  effects: () => ({ ready: sound.store.ready, bytes: sound.store.bytes, made: Object.fromEntries(sound.store.made), heard: Object.fromEntries(sound.heard), voices: sound.voices, runs: sound.sawing() }),
   /** Is the view still on its way to a place it was sent to? */
   gliding: () => show.motion.gliding,
   // Debug commands work only in the developer mode.

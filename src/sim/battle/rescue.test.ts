@@ -286,7 +286,7 @@ describe('the way there', () => {
     s.guards = [{ def: s.guards[0]!.def, x: s.x - 1, y: s.y }];
     clear(t);
     const from = now(t);
-    t.until(() => t.b.raid !== null, 6 * HOUR);
+    t.until(() => t.b.raid !== null, (R.restHours + 1) * HOUR);
     expect(t.b.raid!.rescue).toBe(true);
     expect(now(t) - from).toBeGreaterThan(R.restHours * HOUR - 5);
     expect(now(t) - from).toBeLessThan(R.restHours * HOUR + 5);
