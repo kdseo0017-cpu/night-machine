@@ -20,7 +20,7 @@ export const edgeAt = (angle: number, seed: number): number => 0.97 + 0.055 * Ma
 export const EDGE_GLSL = /* glsl */ `
   float edge(float a, float s) { return 0.97 + 0.055 * sin(a * 2.0 + s) + 0.05 * sin(a * 3.0 - s * 1.7) + 0.035 * sin(a * 7.0 + s * 2.3) + 0.02 * sin(a * 13.0 - s * 3.1); }`;
 /** Tiles by which it moves what lies behind it: at the edge of the lens, unevenly in its middle, in the shock, in drawing in. How wide the strong edge is. [Claude, for testing; the width is the order of 2026-12-26] */
-const SHIFT = { edge: 0.85, slow: 0.09, shock: 0.95, draw: 0.8, wide: 0.35 };
+const SHIFT = { edge: 0.85, slow: 0.02, shock: 0.95, draw: 0.8, wide: 0.35 };
 
 const VERT = /* glsl */ `
   uniform float uGround;
@@ -95,11 +95,11 @@ const FRAG = (lean: boolean): string => /* glsl */ `
       push = way * (${SHIFT.edge.toFixed(2)} * much + 0.045 * r) + slope(vP * 0.95 + seed) * ${SHIFT.slow.toFixed(2)} * smoothstep(0.0, 1.0, x);
       split = 0.05 * rim;
       float turned = dot(way, sky);
-      shade = rim * (0.6 * turned * (0.5 + own) - 0.08) + 0.5 * smoothstep(0.12, 0.02, x) * max(turned, 0.0) * fine + 0.16 * dot(slope(vP * 0.7 - seed), sky) * smoothstep(0.0, 0.7, x);
-      pale = mix(0.5, 0.2, uDay) * smoothstep(0.0, 0.9, x);
+      shade = rim * (0.6 * turned * (0.5 + own) - 0.08) + 0.5 * smoothstep(0.12, 0.02, x) * max(turned, 0.0) * fine + 0.03 * dot(slope(vP * 0.7 - seed), sky) * smoothstep(0.0, 0.7, x);
+      pale = mix(0.12, 0.2, uDay) * smoothstep(0.0, 0.9, x);
       // a cold violet catches in a few short folds of it, not along its outline
       float runs = smoothstep(0.6, 0.78, nz(vec2(a * 3.1 + seed, r * 2.2 + vC.w * 0.35))) * here1;
-      glow = vec3(0.46, 0.33, 1.0) * runs * smoothstep(0.03, 0.14, x) * smoothstep(0.42, 0.14, x) * mix(0.2, 0.13, uDay)${lean ? ' * 0.0' : ''};
+      glow = vec3(0.46, 0.33, 1.0) * runs * smoothstep(0.03, 0.14, x) * smoothstep(0.42, 0.14, x) * mix(0.2, 0.2, uDay)${lean ? ' * 0.0' : ''};
     }
     float k = vC.z * dense;
     if (k < 0.012) discard;
@@ -111,6 +111,8 @@ const FRAG = (lean: boolean): string => /* glsl */ `
     vec3 c = ${lean ? 'texture2D(tUnder, from).rgb' : 'split > 0.01 ? vec3(texture2D(tUnder, from + apart).r, texture2D(tUnder, from).g, texture2D(tUnder, from - apart).b) : texture2D(tUnder, from).rgb'};
     // colours go pale in it, those of the bodies as well
     float grey = dot(c, vec3(0.3, 0.5, 0.2)); c = mix(c, grey * mix(vec3(1.02, 0.98, 1.16), vec3(1.0, 0.985, 1.04), uDay), pale * k);
+    // by day a breath of violet lies on the ground of it, the more the nearer to the edge
+    if (kind > 2.5) c = mix(c, c * vec3(0.84, 0.86, 1.12) + vec3(0.002, 0.001, 0.014), uDay * (1.0 - still) * k * (0.45 + 0.55 * smoothstep(0.45, 0.95, r / vB.x)));
     c = c * max(1.0 + shade * k * (1.0 - 0.8 * still), 0.04) + glow * k * (1.0 - still);
     gl_FragColor = vec4(c, kind > 2.5 ? min(k * 1.05, 1.0) : smoothstep(0.012, 0.2, k));
   }`;

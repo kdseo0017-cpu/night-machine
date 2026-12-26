@@ -38,7 +38,7 @@ const FRAG = /* glsl */ `
     if (kind < 0.5) {
       // a shadow: the outline of a broken thing, soft all round
       float w = atan(vP.y, vP.x), rim = 0.74 + 0.1 * sin(w * 3.0 + seed) + 0.07 * sin(w * 5.0 - seed * 1.7);
-      a = smoothstep(rim + 0.12, rim - 0.2, length(vP)) * vC.a;
+      a = smoothstep(rim + 0.16, rim - 0.34, length(vP)) * vC.a; c = vec3(0.012, 0.007, 0.03) * a * uDay; // by day a breath of violet lies in it
     } else if (kind < 1.5) {
       // a ribbon of dust: a bent band, torn into strands along its length, that thins out at both ends
       float s = vP.x * vSize.x * 0.5, bow = 0.34 * sin(s * 1.1 + seed) + 0.5 * (nz(vec2(s * 0.7, seed)) - 0.5), y = vP.y - bow;
@@ -63,12 +63,12 @@ const FRAG = /* glsl */ `
       float core = smoothstep(1.0, 0.1, x), skirt = smoothstep(1.2, 0.85, x) * smoothstep(0.55, 0.95, x);
       c = (mix(vec3(0.62, 0.56, 0.95), vec3(1.0, 0.97, 1.0), core) * pow(core, 1.5) * grit * 1.15 + vec3(0.3, 0.2, 0.75) * 0.3 * skirt * grit) * vC.a;
     } else {
-      // the light of the field by night: it comes from below, through torn seams, and leaves it black between them; gone before the edge
+      // the light of the field by night: one even, dim violet that lies in the bowl, stronger toward its middle; gone before the edge
       vec2 p = vP * vSize.x * 0.5; float far = length(p) / vC.y / edge(atan(p.y, p.x) + vB.x, vC.x);
       if (far > 1.1) discard;
       float big = nz(p * 0.8 + seed), fine = nz(p * 2.3 + seed + big * 2.0), grit = nz(p * 7.0 + seed);
-      float seam = 1.0 - abs(2.0 * nz(p * 1.15 + seed * 1.3 + 0.5 * vec2(fine, big)) - 1.0), wisp = (0.75 * smoothstep(0.62, 0.98, seam) + 0.3 * smoothstep(0.5, 0.85, big)) * (0.6 + 0.8 * grit), there = smoothstep(1.04, 0.62, far + 0.3 * (fine - 0.5) + 0.1 * (grit - 0.5));
-      c = mix(vec3(0.120, 0.098, 0.150), vec3(0.190, 0.176, 0.270), wisp) * there * (0.03 + 1.35 * wisp) * mix(1.0, 0.45, smoothstep(0.35, 0.95, far)) * vC.a;
+      float there = smoothstep(1.04, 0.62, far + 0.3 * (fine - 0.5) + 0.1 * (grit - 0.5));
+      float x = min(far, 1.0); c = vec3(0.098, 0.058, 0.215) * (0.22 + 0.78 * (1.0 - x) * (1.0 - x) + 0.25 * (1.0 - x)) * (0.92 + 0.16 * big) * there * vC.a;
     }
     if (a + c.r < 0.006) discard;
     gl_FragColor = vec4(c, a);

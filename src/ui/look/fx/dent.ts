@@ -33,6 +33,8 @@ const FRAG = /* glsl */ `
   ${SOIL_PARS}
   ${SOIL_NOISE}
   varying vec2 vP; varying vec3 vW; flat varying vec4 vHow; flat varying vec2 vPlace;
+  // 0-1: swept clean and pressed even: all of a great blow but its rim
+  float swept(vec2 p) { float w = atan(p.y, p.x); return smoothstep(0.95, 1.25, vHow.y) * smoothstep(0.07, 0.2, vHow.w) * smoothstep(0.98, 0.72, length(p) / vHow.x + 0.22 * (soN(vec2(cos(w), sin(w)) * 2.4 + vHow.z) - 0.5) + 0.1 * (soN(p * 2.6 + vHow.z) - 0.5)); }
   // how high the ground lies there now
   float high(vec2 p) {
     float R = vHow.x, seed = vHow.z, w = atan(p.y, p.x), n = soN(p * 1.1 / max(R * 0.33, 0.5) + seed) - 0.5, r = length(p) / R + 0.42 * n;
@@ -40,6 +42,8 @@ const FRAG = /* glsl */ `
     float side = soN(vec2(cos(w), sin(w)) * 1.3 + seed * 1.7), foot = mix(0.35, 0.7, side), top = foot + mix(0.42, 0.16, soN(vec2(cos(w), sin(w)) * 2.1 - seed));
     float rim = smoothstep(top - 0.2, top, r) * smoothstep(top + 0.24, top + 0.03, r) * smoothstep(0.42, 0.75, soN(vec2(cos(w), sin(w)) * 3.2 + seed * 2.9));
     vec2 g = p + vPlace; float lumps = (soN(g * 2.3) - 0.5) * 0.07 + (soN(g * 7.3) - 0.5) * 0.012; // these belong to the place, not to the mark
+    // a great blow leaves a plain bowl: it falls evenly from its rim to its middle
+    float clean = swept(p), flatR = length(p) / R; if (clean > 0.0) { float bowl = -0.62 * (1.0 - smoothstep(0.1, 1.0, flatR)) + 0.03 * (soN(g * 1.1) - 0.5) + 0.008 * soN(g * 6.0); return mix(vHow.y * (-0.3 * (1.0 - smoothstep(foot, top, r)) + 0.2 * rim + lumps * smoothstep(top + 0.25, foot, r)), bowl, clean) * min(R, 2.0); }
     return vHow.y * (-0.3 * (1.0 - smoothstep(foot, top, r)) + 0.2 * rim + lumps * smoothstep(top + 0.25, foot, r)) * min(R, 2.0);
   }
   // the nearest of so many cracks: how dark it is there, and how much light its edge catches
@@ -75,9 +79,11 @@ const FRAG = /* glsl */ `
     float h = high(vP); vec3 N = normalize(vec3(h - high(vP + vec2(e, 0.0)), e * 0.8, h - high(vP + vec2(0.0, e))));
     vec3 flatly = lights(vec3(0.0, 1.0, 0.0)), lit = lights(N); float was = dot(flatly, vec3(0.34)) + 1e-4, is = dot(lit, vec3(0.34));
     vec2 wide = cracks(vP, 9.0, 0.16, 1.55, 0.03 + 0.02 * vHow.x, seed), fine = cracks(vP, 17.0, 0.5, 1.3, 0.018 + 0.008 * vHow.x, seed + 31.0);
-    float dark = clamp(1.0 - is / was, 0.0, 0.8), gap = max(wide.x, fine.x * 0.85), sunk = clamp(-h * 0.4, 0.0, 0.17);
+    float dark = clamp(1.0 - is / was, 0.0, 0.8), clean = swept(vP), gap = max(wide.x, fine.x * 0.85) * (1.0 - clean), sunk = clamp(-h * 0.4, 0.0, 0.17);
     dark = 1.0 - (1.0 - dark * 0.75) * (1.0 - sunk) * (1.0 - 0.9 * gap);
     vec3 pale = vec3(0.30, 0.23, 0.165) * (max(lit - flatly, vec3(0.0)) * 0.8 + flatly * 0.2 * max(wide.y, fine.y * 0.6)) * (1.0 - gap);
+    // the loose top is gone: what lay or was drawn there lies under one even skin of pressed sand
+    pale = mix(pale, vec3(0.112, 0.061, 0.029) * lit * (0.86 + 0.16 * soN((vP + vPlace) * 1.3) + 0.12 * soN((vP + vPlace) * 11.0)), clean * 0.88); dark = mix(dark, 0.88, clean);
     leave *= 1.0 - nmGives(vW.xz, uSoilAt.z - vHow.w, 0.0);
     gl_FragColor = vec4(pale * leave, dark * leave);
   }`;

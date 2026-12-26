@@ -35,11 +35,11 @@ export const PULSE = {
   chip: 1.3, push: 0.45,
 };
 /** They slow down in `slows` seconds and come to themselves within `wakes`, eyes first; a big body stands for this share of the time. [Claude, for testing] */
-export const HELD = { slows: 0.2, wakes: 0.3, big: 0.5, eyes: 0.07 };
-/** Tiles that a light body is lifted, seconds in which it and the stones shoot up and drop; how old a broken one gets before it hangs in pieces. [The first four: order of 2026-12-26; the last: Claude, for testing] */
-const LIFT = { low: 0.3, high: 0.4, rises: 0.25, drops: 0.12, breaks: 0.17 };
+export const HELD = { slows: 0.2, wakes: 0.3, big: 0.5, eyes: 0.22 };
+/** Tiles that a light body is lifted, and how far at most it drifts out of its rank (look only); seconds in which it and the stones shoot up and drop; how old a broken one gets before it hangs in pieces. [How far apart and the seconds: orders of 2026-12-26; the rest: Claude, for testing] */
+const LIFT = { low: 0.95, high: 1.35, apart: 0.25, rises: 0.25, drops: 0.12, breaks: 0.17 };
 /** The slam: seconds in which all bodies are driven down before they rise, seconds of its light, how bright that is by night and by day; tiles that the wall of earth is thrown out, and seconds it takes. [Claude, for testing; how far is the order of 2026-12-26] */
-const SLAM = { down: 0.1, light: 0.17, night: 1.15, day: 0.75, wall: 1.5, falls: 0.55, clods: 46 };
+const SLAM = { down: 0.1, light: 0.17, night: 1.15, day: 0.75, wall: 1.5, falls: 0.55, clods: 23 };
 /** Stones for the smallest and the widest field, how large and how high they hang, one in how many is a block; ribbons of dust. [Claude, for testing; how many is the order of 2026-12-26] */
 const STONES = { few: 17, many: 25, size: [0.18, 0.34] as const, block: [0.5, 0.78] as const, blocks: 5, high: [0.3, 0.8, 1.45] as const, ribbons: 5, turns: 0.07 };
 /** Tiles from which dust and loose stones are dragged in; how dark the place gets. [Claude, for testing; the reach is the order of 2026-12-26] */
@@ -71,6 +71,8 @@ const SURGE = { down: 0.08, stay: 0.08, up: 0.3, by: 0.55, apart: 1.1 };
 /** At the end its own light drops, stays down and comes back: seconds. */
 const DROP = { down: 0.05, stay: 0.3, up: 0.7 };
 
+/** What lies a tile higher is seen so many tiles farther up in the picture. */
+const ASLANT = Math.tan((10 * Math.PI) / 180);
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const near = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -101,6 +103,8 @@ interface Caught {
   wakes: number;
   /** When its eyes are back. */
   sees: number;
+  /** Where it drifts to while it hangs, in tiles from where it stood. */
+  drift: readonly [number, number];
 }
 interface Shot extends Size {
   gun: Gun;
@@ -271,7 +275,7 @@ export class Pulse {
     const place = (i: number, tries: number, size: number): Spot | null => {
       let best: Spot | null = null, most = -9;
       for (let j = 0; j < tries; j++) {
-        const a = h(i * 40 + j, 2) * TAU, far = this.edge(s, a) * (0.12 + 0.8 * Math.sqrt(h(i * 40 + j, 3))), x = s.x + Math.cos(a) * far, y = s.y + Math.sin(a) * far;
+        const a = h(i * 40 + j, 2) * TAU, far = this.edge(s, a) * (0.74 + 0.26 * h(i * 40 + j, 3)), x = s.x + Math.cos(a) * far, y = s.y + Math.sin(a) * far;
         if (this.aboard(x, y) || this.rock(Math.floor(x), Math.floor(y))) continue;
         const room = Math.min(1.2, ...bodies.map((b) => Math.hypot(b.x - x, b.y - y) - b.r - size * 0.5), ...s.stones.map((q) => Math.hypot(q.x - x, q.y - y) - (q.size + size) * 0.5));
         if (room > most) [best, most] = [{ x, y }, room];
@@ -282,9 +286,9 @@ export class Pulse {
       const block = i < Math.round(many / STONES.blocks), [low, high] = block ? STONES.block : STONES.size, size = mix(low, high, h(i, 5)), at = place(i, 14, size);
       if (at) s.stones.push({ ...at, h: (STONES.high[block ? i % 2 : i % 3] as number) + 0.1 * h(i, 4), size: size * (block ? 1 : 0.85 + 0.2 * (i % 3)), kind: Math.floor(h(i, 6) * SHAPES), turn: [h(i, 7) * TAU, h(i, 8) * TAU, h(i, 9) * TAU], spin: (h(i, 10) - 0.5) * 2 * STONES.turns });
     }
-    if (!this.lean) for (let i = 0; i < STONES.ribbons + (many > 20 ? 3 : 0); i++) {
+    if (!this.lean) for (let i = 0; i < STONES.ribbons - 2 + (many > 20 ? 2 : 0); i++) {
       const at = place(900 + i, 4, 0.5);
-      if (at) s.ribbons.push({ ...at, h: 0.35 + 0.4 * h(i, 41), long: s.radius * (0.55 + 0.45 * h(i, 42)), wide: 0.5 + 0.5 * h(i, 43), turn: Math.atan2(at.y - s.y, at.x - s.x) + 1.1 + (h(i, 44) - 0.5) * 1.6, seed: h(i, 45) });
+      if (at) s.ribbons.push({ ...at, h: 0.35 + 0.4 * h(i, 41), long: s.radius * (0.4 + 0.3 * h(i, 42)), wide: 0.5 + 0.5 * h(i, 43), turn: Math.atan2(at.y - s.y, at.x - s.x) + 1.55 + (h(i, 44) - 0.5) * 0.5, seed: h(i, 45) });
     }
   }
   private edge(s: Shot, angle: number): number {
@@ -301,12 +305,27 @@ export class Pulse {
       if (far > s.radius * 1.15 || far > this.edge(s, Math.atan2(dy, dx))) continue;
       const big = (board.cfg.monsters[m.def]?.size ?? 1) >= 3, until = big ? Math.min(s.end, s.t + s.seconds * HELD.big) : s.end, own = (k: number): number => hash2(m.id, s.seed, k);
       const sees = until + 0.03 + 0.12 * own(1), wakes = Math.max(sees + 0.06, until + HELD.wakes * (0.5 + 0.5 * own(2)));
-      s.caught.set(m.id, { id: m.id, big, from: s.t, until, sees, wakes });
+      s.caught.set(m.id, { id: m.id, big, from: s.t, until, sees, wakes, drift: this.drift(m.id, v, s, show, board) });
       // What is too heavy to be lifted is pressed into the ground.
       if (big && !this.aboard(v.x, v.y)) this.dents.press(v.x, v.y, 1.25, 0.9, m.id * 3.7 + s.seed, true);
       fresh.push({ id: m.id, after: HELD.slows, seconds: wakes - 0.1 - s.t - HELD.slows });
     }
     if (fresh.length > 0) this.hold.stun(fresh);
+  }
+
+  /** Away from those next to it, and a little anywhere: the ranks break up in the air. */
+  private drift(id: number, at: Spot, s: Shot, show: Show, board: Board): [number, number] {
+    let [x, y] = [(hash2(id, s.seed, 7) - 0.5) * 1.1, (hash2(id, s.seed, 8) - 0.5) * 1.1];
+    for (const [other, o] of show.monsters) {
+      const [dx, dy] = [at.x - o.x, at.y - o.y], far = Math.hypot(dx, dy), reach = (board.cfg.monsters[o.def]?.size ?? 1) >= 3 ? 2.2 : 1.3;
+      if (other === id || far > reach || far < 0.01) continue;
+      // Two that stand in one line slip past each other to either side.
+      const side = hash2(Math.min(id, other), Math.max(id, other), 9) > 0.5 ? 1 : -1;
+      x += ((dx - side * dy * 1.4) / far) * (reach - far);
+      y += ((dy + side * dx * 1.4) / far) * (reach - far);
+    }
+    const far = Math.max(1, Math.hypot(x, y));
+    return [(x / far) * LIFT.apart, (y / far) * LIFT.apart];
   }
 
   /** What the fields do to each of them now; where two hold the same one, the stronger has the word. */
@@ -325,11 +344,14 @@ export class Pulse {
       // Whoever stood there when it was slammed down is driven into the ground first, all in one moment, and only then lifted.
       const since = s.t - c.from, struck = c.from < OUT + 0.05, jolt = struck ? smoothstep(0, 0.025, since) * (1 - smoothstep(SLAM.down, SLAM.down + 0.12, since)) : 0, lift = press * (struck ? smoothstep(SLAM.down, SLAM.down + 0.15, since) : 1);
       const mine = {
-        pace: Math.max(slow, free), press: c.big ? Math.max(press, jolt) : 1.3 * jolt, lift: c.big ? 0 : lift, up: c.big ? 0 : mix(LIFT.low, LIFT.high, hash2(c.id, s.seed, 6)) * this.hangs(s, c.from + (struck ? SLAM.down : 0)),
+        pace: Math.max(slow, free), press: c.big ? Math.max(press, jolt) : 0.8 * jolt, lift: c.big ? 0 : lift, up: c.big ? 0.14 * press : mix(LIFT.low, LIFT.high, hash2(c.id, s.seed, 6)) * this.hangs(s, c.from + (struck ? SLAM.down : 0)),
         eyes: mix(mix(1, HELD.eyes, smoothstep(0, 0.12, s.t - c.from)), 1, smoothstep(c.sees - 0.03, c.sees, s.t)), sheen: 0.12 * press * (s.t < s.end ? 1 : 0),
+        dx: 0, dy: 0,
       };
+      // It hangs over its place as seen from the camera, which looks down a little aslant, and drifts out of its rank.
+      if (!c.big) Object.assign(mine, { dx: c.drift[0] * lift, dy: c.drift[1] * lift + mine.up * ASLANT });
       const other = first ? null : v.held;
-      v.held = other ? { pace: Math.min(other.pace, mine.pace), press: Math.max(other.press, mine.press), lift: Math.max(other.lift, mine.lift), up: Math.max(other.up, mine.up), eyes: Math.min(other.eyes, mine.eyes), sheen: Math.max(other.sheen, mine.sheen) } : mine;
+      v.held = other ? { pace: Math.min(other.pace, mine.pace), press: Math.max(other.press, mine.press), lift: Math.max(other.lift, mine.lift), up: Math.max(other.up, mine.up), eyes: Math.min(other.eyes, mine.eyes), sheen: Math.max(other.sheen, mine.sheen), dx: other.dx, dy: other.dy } : mine;
     }
   }
 
@@ -423,8 +445,8 @@ export class Pulse {
       const light = this.slam(s);
       if (light > 0.02) rig.flash(s.x, GROUND_Y + 1.1, s.y, s.radius * 2.6, STAY, (3 + 5 * dark) * s.radius * light);
       // Its air glows by night (hang.ts); a little of that lies on what stands round it, and the bodies in it stay dark before it.
-      const k = this.stands(s) * dark, [c, d] = [Math.cos(s.way + 0.9) * s.radius * 0.42, Math.sin(s.way + 0.9) * s.radius * 0.42];
-      if (k > 0.02) for (const side of [-1, 1]) rig.flash(s.x + c * side, GROUND_Y + 1.3, s.y + d * side, s.radius * 1.5, STAY, 0.7 * s.radius * k);
+      const k = this.stands(s) * dark;
+      if (k > 0.02) rig.flash(s.x, GROUND_Y + 0.45, s.y, s.radius * 1.5, VIOLET, 0.55 * s.radius * k);
     }
   }
 
@@ -509,11 +531,11 @@ export class Pulse {
       }
       for (const c of s.caught.values()) {
         const v = c.big ? undefined : this.show?.monsters.get(c.id);
-        if (v?.held && v.held.up > 0.02) hang.shade(v.x, v.held.up * 2.1, v.y, 0.62, 0.5, v.want, ground, dark * 1.15 * clamp01(v.held.up / 0.2), hash2(c.id, 1));
+        if (v?.held && v.held.up > 0.02) hang.shade(v.x + v.held.dx, v.held.up * 1.15, v.y + v.held.dy, 0.7, 0.55, v.want, ground, dark * sun * clamp01(v.held.up / 0.3), hash2(c.id, 1));
       }
       const still = smoothstep(0.02, 0.3, b) * (1 - smoothstep(0, LIFT.drops, f));
       for (const q of s.ribbons) hang.ribbon(q.x, ground + q.h * up, q.y, q.long, q.wide, q.turn, q.seed, air, mix(0.4, 0.5, sun) * still);
-      hang.air(s.x, ground + 0.05, s.y, s.radius, 0, seed, h(1, 2), 0.75 * (1 - sun) * smoothstep(0, 0.07, b) * (1 - smoothstep(0, PRESS.falls * 0.7, f)));
+      hang.air(s.x, ground + 0.05, s.y, s.radius, 0, seed, h(1, 2), (1 - sun) * smoothstep(0, 0.07, b) * (1 - smoothstep(0, PRESS.falls * 0.7, f)));
       if (!this.lean && f < 0) this.sparks(s, ground, b, sun);
     }
     // All of it strikes the ground at one moment: low dust under each, no two alike; nothing runs outward.
@@ -525,7 +547,7 @@ export class Pulse {
           if (k < 1) puff(x + Math.cos(w) * d, ground + 0.08 + 0.22 * k * h(i, 60), y + Math.sin(w) * d, wide * (0.75 + 1.3 * Math.sqrt(k)) * (0.6 + 0.8 * h(i, 65 + j)), 0.85 * smoothstep(0, 0.02, k) * (1 - k) ** 1.3, w + k * 0.4, i * 3 + j);
         }
         // Clods spring from under it, each its own way.
-        if (down < 0.32) for (let j = 0; j < (this.lean ? 1 : 3); j++) {
+        if (down < 0.32) for (let j = 0; j < (this.lean ? 1 : 1 + (i % 2)); j++) {
           const k = down / 0.32, w = h(i, 110 + j) * TAU, d = wide * 0.5 + 0.75 * (1 - (1 - k) ** 2) * h(i, 113 + j), long = 0.3 + 0.5 * h(i, 116 + j);
           hang.stone({ kind: j, x: x + Math.cos(w) * d, y: ground + 0.06 + 1.6 * k * (1 - k) * long, z: y + Math.sin(w) * d, yaw: k * 5 + i, pitch: k * 4 + j, roll: i, scale: 0.05 + 0.14 * long * h(i, 119 + j) }, ground, 0);
         }
