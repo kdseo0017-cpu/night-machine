@@ -987,6 +987,7 @@ requestAnimationFrame(frame);
     ? {
         send: (command: GameCommand) => session.send(command),
         look: (view: number, x: number, y: number) => {
+          show.motion.hold();
           Object.assign(show.camera, { view, x: session.board().b.deck.x + x, y: session.board().b.deck.y + y });
         },
         rare: (ms: number) => {

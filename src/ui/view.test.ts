@@ -104,7 +104,7 @@ describe('the view while the machine drives', () => {
 
   it('goes back to the machine when the dark begins and it is off the screen, and only then', () => {
     for (const away of [40, 3]) {
-      const { s, show, camera, until, travel } = setup(40, 4);
+      const { s, show, camera, frame, until, travel } = setup(40, 4);
       until(() => travel().phase === 'moving');
       camera.x += away;
       expect(outOfSight(camera, s.board().d)).toBe(away === 40);
@@ -113,11 +113,12 @@ describe('the view while the machine drives', () => {
       const events = s.frame(TICK);
       expect(events.some((e) => e.type === 'era.dark')).toBe(true);
       show.handle(events, s);
-      // It glides there, for half a second.
-      for (let i = 0; i < 30; i++) show.update(s, TICK);
+      show.update(s, TICK);
+      expect(show.motion.gliding).toBe(away === 40);
+      for (let i = 0; i < 40; i++) frame();
       expect(outOfSight(camera, s.board().d)).toBe(false);
-      // A view that has the machine in it is the player's own, and stays; the machine runs ahead a little while it takes up speed.
-      if (away === 3) expect([Math.hypot(camera.x - x, camera.y - y) < 0.5, camera.view]).toEqual([true, view]);
+      // A view that has the machine in it is the player's own, and stays, but for the little it is behind while it takes up speed.
+      if (away === 3) expect([Math.hypot(camera.x - x, camera.y - y) < 0.3, camera.view]).toEqual([true, view]);
     }
   });
 
@@ -201,24 +202,22 @@ describe('what the last pictures of a fast game are laid by', () => {
 
   it('is the machine once the view goes along with it, in the dark, and at the edge of the map', () => {
     const still = (_: unknown, rests: { x: number; y: number }): void => expect(rests).toEqual({ x: 0, y: 0 });
-    // The view takes up speed and brakes over half a second: until then it may be the ground.
-    const eased = ({ it, flow }: ReturnType<typeof begin>): void => drive(it, flow, 20, () => {});
     const along = begin();
     along.it.show.back(along.it.s);
-    eased(along);
+    // Once it has come there and taken up the speed.
+    drive(along.it, along.flow, 20, () => {});
     drive(along.it, along.flow, 20, still);
     const edge = begin();
     edge.it.camera.x = 0;
     edge.it.camera.keepOn(edge.it.s.world.state.map.width, edge.it.s.world.state.map.height);
     // Only across is the view held there; the little that it still goes down with the ground is not what counts.
-    eased(edge);
     drive(edge.it, edge.flow, 20, still);
     const dark = begin();
     dark.it.s.world.state.battle!.startTick += dark.it.s.sky.toDark;
     dark.it.frame();
     dark.flow.rests(dark.it.show);
+    drive(dark.it, dark.flow, 20, () => {});
     expect(dark.it.s.world.state.battle!.era.dark).toBe(true);
-    eased(dark);
     drive(dark.it, dark.flow, 20, still);
   });
 
@@ -296,6 +295,19 @@ describe('the view in a fight on the road', () => {
     const held = seen().machine;
     for (let i = 0; i < 60; i++) frame();
     expect(seen().machine[0]).toBeCloseTo(held[0], 1);
+  });
+
+  it('tells the blend of the picture all that carries the view: the way with the machine, the ground and the glide', () => {
+    const { s, show, camera, frame } = fight(12);
+    show.pan(-300, 60);
+    for (let i = 0; i < 40; i++) {
+      if (i === 10) show.back(s);
+      const { x, y } = camera;
+      s.speed = 12;
+      frame(uneven(i));
+      expect(show.slid).toEqual({ x: camera.x - x, y: camera.y - y });
+      if (i === 12) expect([show.motion.gliding, show.slid.x !== 0]).toEqual([true, true]);
+    }
   });
 
   it('C brings a lost one back, and the view goes along again', () => {

@@ -10,18 +10,18 @@ import { AT, browser, built, Game, PAGE, saves, sideBySide } from './check/kit.m
 /** Milliseconds from picture to picture. */
 const UNEVEN = [33, 50, 40, 67];
 const DRAWN = 5;
-/** Pictures before those that count: what the change of speed and of view has left is gone by then. */
+/** Pictures before those that count: what the change of speed has left is gone by then. */
 const BEFORE = 10;
 /** So much of 255 a pixel may change, and all of them in the mean. Lamps that come up slowly are in it. With the faults of 2026-12-26 it was 21 to 79, and 2.3 in the mean at 12x. */
 const MOST = 12;
 const MEAN = 0.2;
 
-/** `look` = tiles in the height of the picture and its middle, from the corner of the core; `rests` = the tiles that are looked at, else the whole picture. */
+/** `look` = tiles in the height of the picture and its middle, from the corner of the core; `rests` = the tiles that are looked at, else the whole picture. `before` = more pictures than BEFORE: the view takes up the machine's speed over half a second, and it needs as long again until nothing of it can be seen. */
 const VIEWS = {
   'the ground at 12x': { speed: 12, look: [14, 48, 4.5] },
   'the ground at 1x': { speed: 1, look: [14, 48, 4.5] },
   // The wall in the north: nobody walks on it, and no lamp of it blinks.
-  'the machine at 12x, the view going along': { speed: 12, look: [14, 4.5, 4.5], along: true, rests: [1, 0, 3, 0.8] },
+  'the machine at 12x, the view going along': { speed: 12, look: [14, 4.5, 4.5], along: true, before: 25, rests: [1, 0, 3, 0.8] },
 };
 
 /** Runs in the page. */
@@ -88,8 +88,8 @@ await sideBySide(jobs, async ({ quality, name, view }) => {
     const game = await Game.open(b, { width: 480, height: 270, quality, picture: 'look', file: PAGE });
     await game.page.evaluate((text) => localStorage.setItem('night-machine-save', text), driving);
     await game.visit();
-    const seen = await game.page.evaluate(film, { at: AT, ...view, uneven: UNEVEN, before: BEFORE, drawn: DRAWN });
-    const way = (view.speed * 1.5 * (BEFORE + DRAWN) * UNEVEN.reduce((p, q) => p + q)) / UNEVEN.length / 1000;
+    const seen = await game.page.evaluate(film, { at: AT, before: BEFORE, ...view, uneven: UNEVEN, drawn: DRAWN });
+    const way = (view.speed * 1.5 * ((view.before ?? BEFORE) + DRAWN) * UNEVEN.reduce((p, q) => p + q)) / UNEVEN.length / 1000;
     const wrong = [
       ...(seen.most > MOST || seen.mean > MEAN ? ['it trembles'] : []),
       ...(seen.phase !== 'moving' || !seen.speed || seen.gone < way / 2 ? [`the machine does not drive as it should (${seen.gone} tiles, ${seen.phase})`] : []),
