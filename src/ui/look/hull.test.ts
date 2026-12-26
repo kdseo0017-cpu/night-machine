@@ -38,6 +38,28 @@ describe('the shape of the deck', () => {
     expect(covers(19, 26)).toBe(true);
   });
 
+  it('is covered whole by four rectangles wherever four parts lie, joined flush or shifted', () => {
+    const near = [-8, -4, -1, 0, 1, 5, 8];
+    let bases = 0;
+    const grow = (parts: Part[]): void => {
+      if (parts.length === 4) {
+        const some = rectsOf(makeHull(9, parts), 4);
+        expect(some.length).toBeLessThanOrEqual(4);
+        if (!parts.every((p) => some.some((r) => r.x <= p.x && r.y <= p.y && r.x + r.w >= p.x + 9 && r.y + r.h >= p.y + 9))) throw new Error(`a part is missing: ${JSON.stringify(parts)}`);
+        bases++;
+        return;
+      }
+      const last = parts[parts.length - 1] as Part;
+      for (const from of new Set([parts[0] as Part, last])) for (const o of near) {
+        for (const [x, y] of [[from.x + 9, from.y + o], [from.x - 9, from.y + o], [from.x + o, from.y + 9], [from.x + o, from.y - 9]] as const) {
+          if (!parts.some((p) => Math.abs(p.x - x) < 9 && Math.abs(p.y - y) < 9)) grow([...parts, part(x, y)]);
+        }
+      }
+    };
+    grow([part(40, 40)]);
+    expect(bases).toBeGreaterThan(5000);
+  });
+
   it('is left at its edge, or where the parts that count end', () => {
     const all = (): boolean => true;
     expect(leaves(row, all, 12.5, 24.5, 1, 0)).toBeCloseTo(15.5);
