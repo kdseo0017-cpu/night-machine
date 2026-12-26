@@ -18,6 +18,10 @@ Earlier rounds, kept to compare: `salvo-round*`, `salvo-test-*`, `pot-round2-sti
 these to `tools/range/baked/fire/` before building the page. All others belong to the earlier rounds and to the thermobaric
 gun, and would only make the page larger. How each was made stands at the top of `tools/range/bake-*.cpp`.
 
+## New body, 1 (2026-12-26)
+
+`다연장 몸체 1 · 12-26 18-03.jpg`: the launcher on 2 x 3 tiles beside autocannon, thermite gun, its old body and the railgun; one scale from above, day over night, raised and level, turned by 45 degrees, half fired; below larger, and at the size of the game. Only the front 2 x 2 turns.
+
 ## Round 10: the whole salvo (2026-12-26)
 
 `rockets-10-night-far-true-1226-1605.mp4`, `rockets-10-day-far-true-1226-1605.mp4` (distance of the game, true speed), `rockets-10-night-near-quarter-1226-1605.mp4` (near, quarter speed), `rockets-10-night-far-light-quality-1226-1605.mp4` (light quality). Twelve rockets: three into the thick mass, computed in one gas; nine where the most monsters are left. `range-fire.html` is the range page of this round: a click on the ground sets the place of the thick mass for the next salvo. Code: claude/weapons-fire, fbb30b2.
