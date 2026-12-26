@@ -4,7 +4,7 @@ import { battleConfig, COLUMNS, type BattleConfig, type StartDef } from '../../c
 import { hashWorld, loadWorld, saveWorld } from '../../core';
 import type { GameCommand, GameEvent } from '../types';
 import { readBattle, type Board } from './battle';
-import { fuelWorth, total } from './goods';
+import { ammoLiesWhere, fuelWorth, total } from './goods';
 import { callingTurrets, heldBack } from './loading';
 import { inMagazines, readAmmo } from './rounds';
 import { BARE, HOUSE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setAmmo, stageRaid, type Bench } from './testHelpers';
@@ -445,17 +445,32 @@ describe('who loads it', () => {
     give(t, { tile: t.at(-3, 3) }, ROUND, 200);
     give(t, { tile: t.at(-3, 3) }, 'stone', 20);
     expect(inHouse(t, ROUND)).toBe(0);
+    expect([ammoLiesWhere(board(t), ROUND), ammoLiesWhere(board(t), SHELL)]).toEqual(['outside', 'none']);
     t.until(() => inHouse(t, ROUND) === 200, t.seconds(4 * HOUR));
     // What no turret fires stays where it is, and nothing goes back.
     t.run(t.seconds(4 * HOUR));
     expect([inHouse(t, ROUND), inHouse(t, 'stone')]).toEqual([200, 0]);
+    expect(ammoLiesWhere(board(t), ROUND)).toBe('inside');
+    // The player may keep rounds out of a rack.
+    for (const o of t.b.objects) o.accepts = o.accepts.filter((x) => x !== ROUND);
+    const [key] = Object.entries(t.b.stock).find(([, goods]) => goods[ROUND])!;
+    t.b.stock[String(t.at(-3, 3))] = { ...t.b.stock[String(t.at(-3, 3))], [ROUND]: t.b.stock[key]![ROUND]! };
+    delete t.b.stock[key];
+    expect(ammoLiesWhere(board(t), ROUND)).toBe('noRack');
 
     // The racks inside are full, or no turret here fires them.
     const full = base();
     for (const rack of full.b.objects.filter((o) => o.accepts.includes('stone') && board(full).d.inside[o.tile] === 1)) give(full, { tile: rack.tile }, 'stone', B.objects[rack.def]!.rackVolume / B.items.stone!.volume);
     const none = base({ turrets: [{ def: MORTAR, x: 8, y: 0 }] });
     for (const u of [full, none]) give(u, { tile: u.at(-3, 3) }, ROUND, 200);
-    for (const u of [full, none]) u.run(u.seconds(4 * HOUR));
+    // Nobody is kept busy for nothing either.
+    let carried = 0;
+    for (let i = 0; i < full.seconds(4 * HOUR); i++) {
+      full.step();
+      if (full.b.otters.some((o) => o.haul?.item === ROUND)) carried++;
+    }
+    expect(carried).toBe(0);
+    none.run(none.seconds(4 * HOUR));
     expect([inHouse(full, ROUND), inHouse(none, ROUND)]).toEqual([0, 0]);
   });
 
