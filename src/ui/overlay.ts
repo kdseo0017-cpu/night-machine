@@ -112,7 +112,7 @@ export class Overlay {
     }
     for (const { tile, silent } of empties(board)) {
       painter.tiles(painter.heightAt(session, tile));
-      this.emptySign(ctx, turretSpot(board, tile), silent === 'none', b.raid !== null, px);
+      this.emptySign(ctx, turretSpot(board, tile), silent !== 'unloaded', b.raid !== null, px);
     }
     painter.tiles();
     this.layers.draw(ctx, board, layer, controls.tool, px * show.camera.dots);
@@ -378,7 +378,8 @@ export class Overlay {
 
   /**
    * A turret without rounds: a square plate with the outline of a cartridge on it, so that by its shape alone it is not one without
-   * power, which has a red light. A bar across = none are aboard either. In a raid it keeps a size that is seen from far.
+   * power, which has a red light. A bar across = nobody will load it as things are: none are aboard, or there
+   * is no way to it. In a raid it keeps a size that is seen from far.
    */
   private emptySign(ctx: Ctx, { x, y }: { x: number; y: number }, none: boolean, raid: boolean, px: number): void {
     const color = none ? BAD : LAMPS.needs;
