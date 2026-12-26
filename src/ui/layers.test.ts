@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
 import { footprint, objectDef } from '../sim/battle/derive';
-import { buildProblem } from '../sim/battle/placement';
+import { buildProblem, objectMoveProblem } from '../sim/battle/placement';
 import type { Tool } from './controls';
 import { setLang, TEXTS } from './i18n';
 import { LAYERS, layerFor, LayerSwitch, roomGives, shutKey, shutTiles, sightOf } from './layers';
@@ -38,6 +38,25 @@ describe('overlays', () => {
     const plain = new Set(shutTiles(is, HAND));
     for (const o of is.b.objects) if (!objectDef(is.cfg, o).onHull) expect(plain.has(o.tile)).toBe(true);
     expect(is.d.deck.some((on, tile) => on === 1 && !plain.has(tile))).toBe(true);
+  });
+
+  it('a thing that is carried does not stand in its own way: closed is where it cannot be put down', () => {
+    const is = new Session({ seed: 1, start: 'bigRaid' }).board();
+    let own = 0;
+    for (const o of is.b.objects) {
+      const def = objectDef(is.cfg, o);
+      if (!def.movable || def.onHull) continue;
+      const carry: Tool = { kind: 'carry', what: 'object', from: o.id, def: o.def, turned: o.turned, flipped: o.flipped };
+      const shut = new Set(shutTiles(is, carry));
+      const free = [...is.d.deck.keys()].filter((tile) => is.d.deck[tile] === 1 && objectMoveProblem(is, o.id, tile, o.turned, o.flipped) === null);
+      const covered = new Set(free.flatMap((tile) => footprint(def, tile, o.turned, is.d.width)));
+      expect([...is.d.deck.keys()].filter((tile) => is.d.deck[tile] === 1 && !covered.has(tile))).toEqual([...shut]);
+      if (free.includes(o.tile)) for (const tile of footprint(def, o.tile, o.turned, is.d.width)) expect([o.def, shut.has(tile)]).toEqual([o.def, false]);
+      if (free.includes(o.tile)) own++;
+      // Two of a kind are closed off differently.
+      expect(shutKey(is, carry)).not.toBe(shutKey(is, { ...carry, from: -1 }));
+    }
+    expect(own).toBeGreaterThan(5);
   });
 
   it('goes by the way a machine looks: all four of them, one after the other', () => {
