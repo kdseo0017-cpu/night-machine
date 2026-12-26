@@ -438,6 +438,7 @@ export class Hud {
     // In the panels' own pixels, which grow with the window.
     style.setProperty('--corner', `${Math.round((innerHeight - box('corner').top) / k)}px`);
     style.setProperty('--stock', `${Math.round(box('stock').bottom / k)}px`);
+    style.setProperty('--beside', `${Math.ceil(box('stock').right / k) + 4}px`);
     this.covered = { left: 8, right: 8, top: Math.round(box('crew').bottom) + 8, bottom: Math.round(innerHeight - box('tabs').top) };
   }
 

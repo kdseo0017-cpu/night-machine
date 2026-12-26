@@ -1443,21 +1443,24 @@ await playOn('the mortar stands', (w) => Object.values(w.state.map.mount).some((
 await speed(1);
 const before = await battle();
 expect(aboard(before, 'chemfuel') > 0 && aboard(before, 'shale') > 0, `both kinds are aboard (${aboard(before, 'shale')} and ${aboard(before, 'chemfuel')})`);
-// Pulling the lever anchors the machine: after a raid on the way it sets off again.
-const both = (w) => (w.state.battle.objects.find((o) => o.def === 'heart').holds.chemfuel ?? 0) > 0 && w.state.battle.travel.phase === 'moving';
-let burnt = await world();
-for (let i = 0; i < 4 && !both(burnt); i++) {
-  await playOn('no raid any more', (w) => !w.state.battle.raid && !w.state.battle.leverDown, 100);
-  await go();
-  await until('the machine sets off', (w) => w.state.battle.travel.leaving || w.state.battle.travel.phase !== 'anchored', 12);
-  burnt = await playOn('the generator holds both kinds', (w) => both(w) || (w.state.battle.travel.phase === 'anchored' && !w.state.battle.travel.leaving && !w.state.battle.raid && !w.state.battle.leverDown), 400);
-}
+// A generator of tier 1 takes raw fuel only: it drives on that, and the refined fuel stays in the racks. Enough for the way.
+await debug({ type: 'debug.goods', item: 'shale', amount: 200 });
+const refined = aboard(before, 'chemfuel');
+await playOn('no raid any more', (w) => !w.state.battle.raid && !w.state.battle.leverDown, 100);
+await go();
+await until('the machine sets off', (w) => w.state.battle.travel.leaving || w.state.battle.travel.phase !== 'anchored', 12);
+const hourTicks = 30 * (await page.evaluate(() => globalThis.nightMachine.calendar())).time.hourSeconds;
+const under = await until('it drives', (w) => w.state.battle.travel.phase === 'moving', 30);
+await speed(12);
+const later = await until('some hours of driving', (w) => w.over || w.clock.tick > under.clock.tick + 3 * hourTicks, 60);
 await speed(1);
-expect(burnt.state.battle.travel.phase === 'moving', 'it drives on');
+const { holds } = later.state.battle.objects.find((o) => o.def === 'heart');
+expect((holds.shale ?? 0) > 0 && !holds.chemfuel && aboard(later.state.battle, 'chemfuel') >= refined, `a generator of tier 1 takes raw fuel only (${JSON.stringify(holds)}, ${aboard(later.state.battle, 'chemfuel')} refined aboard)`);
+expect(!later.over && later.state.battle.travel.phase === 'moving', 'it drives on');
 await generator();
-await panelWhole('the generator with both kinds');
-await shot('g7-mixed-fuel');
-await bothLanguages('mixed fuel');
+await panelWhole('the generator with refined fuel aboard');
+await shot('g7-raw-only');
+await bothLanguages('raw fuel only');
 }
 
 // ---------------------------------------------------------------- a base that grows: the generator, modules, rigs
@@ -1496,7 +1499,20 @@ await playOn('the generator is upgraded', (x) => x.state.battle.tier === 2, 240)
 await speed(1);
 await generator();
 const gives = await text('#info .shares.home .state span');
-expect(gives.endsWith('/ 900'), `the card of the generator shows what it gives now (${gives})`);
+const { output } = await page.evaluate(() => globalThis.nightMachine.calendar());
+expect(gives.endsWith(`/ ${output} kW`), `the card of the generator shows what it gives now (${gives})`);
+// Tier 2 burns both fuels, and the card has the choice which one first.
+await debug({ type: 'debug.goods', item: 'chemfuel', amount: 60 });
+await press('#info [data-ask="fuelChoice"]:not(.on)');
+expect((await battle()).fuel.choice === 'refinedFirst', 'a click chooses refined fuel first');
+const heart = (w) => w.state.battle.objects.find((o) => o.def === 'heart').holds;
+const mixed = await playOn('the generator holds both kinds', (w) => (heart(w).chemfuel ?? 0) > 0 && (heart(w).shale ?? 0) > 0, 60);
+await speed(1);
+expect(!mixed.over && mixed.state.battle.fuel.running, `a generator of tier 2 runs on both kinds (${JSON.stringify(heart(mixed))})`);
+await generator();
+await panelWhole('the generator with both kinds');
+await shot('b2-mixed-fuel');
+await bothLanguages('mixed fuel');
 
 // Another module: preview, plan, deck.
 await page.keyboard.press('Escape');
@@ -1706,7 +1722,7 @@ const RAID = 34;
 await debug({ type: 'debug.raid', count: RAID });
 await until('the alarm', (x) => x.state.battle.raid !== null, 3);
 await wait(400);
-expect(/^습격: . 쪽에서\n포탑 꺼짐: 레버를 내리세요$/.test(await text('[data-chip="raid"]')), `the alarm shows a direction and no number (${await text('[data-chip="raid"]')})`);
+expect(/^습격: . 쪽에서\n포탑이 남는 전력만 씀: 레버를 내리세요$/.test(await text('[data-chip="raid"]')), `the alarm shows a direction and no number (${await text('[data-chip="raid"]')})`);
 // Longer than the whole alarm: it must still go on afterwards. The picture comes after the pause: without a graphics
 // card it takes longer than the alarm.
 await press('#pause');
@@ -1727,7 +1743,9 @@ expect((await battle()).leverDown, 'the lever is down');
 await closeCard();
 await page.keyboard.press('c');
 await wait(2500);
-expect((await page.isVisible('#load .bar')) && (await page.locator('#load .bar i').count()) > 0 && (await text('#load')).trim() === '', 'a bar at the lever shows the power, without words');
+// A turret draws nothing until it has a target: the bar is empty before the first of them comes near.
+const aimed = Object.keys((await battle()).aiming).length;
+expect((await page.isVisible('#load .bar')) && (await page.locator('#load .bar i').count()) === aimed && (await text('#load')).trim() === '', `a bar at the lever shows the power of the turrets that have a target, without words (${aimed})`);
 await clear('during a raid');
 await wordsWhole('during a raid');
 // Plans can be made in the middle of it, and taken back by button or key.
@@ -1775,6 +1793,7 @@ await speed(3);
 await until('contact', (x) => (x.state.battle.records[0]?.contactTick ?? -1) >= 0 || x.over, 40);
 await speed(1);
 await wait(1500);
+expect((await page.isVisible('#load .bar')) && (await page.locator('#load .bar i').count()) > 0 && (await text('#load')).trim() === '', 'and once they fire it shows what they draw');
 await shot('07-raid');
 expect(new RegExp(`남은 적 \\d+ / ${RAID}$`).test(await text('[data-chip="raid"]')), `from the first strike it counts (${await text('[data-chip="raid"]')})`);
 await page.hover('[data-chip="raid"]');
@@ -1936,13 +1955,14 @@ expect((await battle()).leverDown, 'the machine anchors with the lever down');
 /** Is the line about leaving there? */
 const urgent = async () => ((await page.isVisible('#banner')) ? 1 : 0);
 /**
- * The dark era by the config: shale for so many hours more than it lasts with the modules there are, the seconds it takes
- * at the highest speed (12), the last day before it, and the hours of fuel to have.
+ * The dark era by the config: raw fuel for so many hours of driving more than it lasts, the generator's share included,
+ * the seconds it takes at the highest speed (12), the last day before it, the hours of fuel to have, what the generator
+ * burns until the warning if the machine stands, and what an hour of driving takes.
  */
 const theDark = async () => {
-  const { era, time, fuel } = await page.evaluate(() => globalThis.nightMachine.calendar());
+  const { era, time, standing, driving, toDark } = await page.evaluate(() => globalThis.nightMachine.calendar());
   const hours = era.darkDays * time.hoursPerDay;
-  return { driving: (more) => (hours + more) * fuel.perHour, inside: (hours * time.hourSeconds) / 12, last: era.lightDays, goal: hours + era.warningHours };
+  return { driving: (more) => (hours + more) * driving, inside: (hours * time.hourSeconds) / 12, last: era.lightDays, goal: hours + era.warningHours, burnt: Math.max(0, toDark - era.warningHours) * standing, perHour: driving };
 };
 const shaleAboard = async () => {
   const has = await battle();
@@ -1991,8 +2011,8 @@ expect(asItIs.burnt > 0, `fire alone killed ${asItIs.burnt} in them`);
 // ---------------------------------------------------------------- the dark era, with fuel enough this time
 if (plays('dark')) {
 await open('#startLast');
-const { driving, inside, goal } = await theDark();
-await debug({ type: 'debug.goods', item: 'shale', amount: Math.max(1, Math.round(driving(3)) - (await shaleAboard())) });
+const { driving, inside, goal, burnt } = await theDark();
+await debug({ type: 'debug.goods', item: 'shale', amount: Math.max(1, Math.round(driving(3) + burnt) - (await shaleAboard())) });
 await toWarning();
 expect((await text('#banner')).includes('지금 출발하세요') && !(await text('#say')).includes('암흑기입니다'), 'with fuel enough one line says to leave');
 await wait(500);
@@ -2097,10 +2117,11 @@ const ownSave = await kept();
 const leftSave = await kept('-left');
 const savedTick = JSON.parse(ownSave).log.endTick;
 // Enough for the dark, but not for leaving two hours before it.
-const { driving, inside, last } = await theDark();
+const { driving, inside, last, perHour } = await theDark();
 await debug({ type: 'device.power', object: (await find('rig')).id, on: false });
-await debug({ type: 'debug.goods', item: 'shale', amount: driving(1) - (await shaleAboard()) });
 await toWarning();
+// Measured out only now: the generator has burnt on until the warning.
+await debug({ type: 'debug.goods', item: 'shale', amount: driving(1) - (await shaleAboard()) });
 await generator();
 expect(/겨우 맞습니다.*\d+~\d+초 뒤에 출발하세요/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `with less than an hour to spare at best it says that the fuel only just lasts (${await text('#banner')})`);
 await shot('21-tight');
@@ -2162,7 +2183,7 @@ await debug({ type: 'device.power', object: (await find('rig')).id, on: false })
 await go();
 await until('the machine drives too early', (x) => x.state.battle.travel.phase === 'moving', 12);
 await wait(200);
-expect((await text('#banner')).includes('정박해서 셰일을 더 퍼 올리고'), `with far too little it says to anchor and pump (${await text('#banner')})`);
+expect((await text('#banner')).includes('정박해서 원료연료를 더 퍼 올리고'), `with far too little it says to anchor and pump (${await text('#banner')})`);
 expect((await page.locator('#era.soon').count()) === 1 && !(await page.locator('[data-chip="fuel"]').count()), 'the line at the top is red, and no alarm repeats it');
 await press('#era');
 await wait(150);
@@ -2170,7 +2191,7 @@ await wait(150);
 const [above, told] = await page.evaluate(() => ['eraFuel', 'eraBox'].map((id) => document.getElementById(id).innerText));
 const [, strip] = /\/ (\d+)시간/.exec(above);
 const [, aboard, needed] = /(\d+) \/ (\d+)/.exec(told);
-expect(Math.ceil(needed / 10) === Number(strip) && told.includes(`${needed - aboard}개`) && told.includes(`셰일 ${needed}개`), `the line and its window agree (${strip} hours, ${aboard} / ${needed})`);
+expect(Math.ceil(needed / perHour) === Number(strip) && told.includes(`${needed - aboard}개`) && told.includes(`원료연료 ${needed}개`), `the line and its window agree (${strip} hours, ${aboard} / ${needed})`);
 expect(await page.evaluate(() => document.getElementById('eraBox').getBoundingClientRect().top >= document.getElementById('banner').getBoundingClientRect().bottom), 'and the window leaves the line free');
 await shot('26-anchor-and-dig');
 await wordsWhole('anchor and dig');
