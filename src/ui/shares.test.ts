@@ -318,6 +318,29 @@ describe('the fuel in the card', () => {
     expect(heartCard(session, board())).toContain(t('fuel.stoppedRaid'));
   });
 
+  it('in a raid without power the lever asks to be raised while there is fuel to bring, and never to be pulled', () => {
+    const { session, board } = stopped(0, true);
+    const { b } = board();
+    b.leverDown = true;
+    b.raid = { dirX: 1, dirY: 0, index: 0 } as unknown as typeof b.raid;
+    const lever = (): [string, string] => {
+      const [, state, hint] = /<button id="lever" class="([^"]*)".*?id="leverHint">([^<]*)</.exec(heartCard(session, board()))!;
+      return [state!, hint!];
+    };
+    expect(readGenerator(board()).fuels.some((x) => x.elsewhere > 0)).toBe(true);
+    expect(lever()).toEqual(['down raise', t('lever.raise')]);
+    b.leverDown = false;
+    expect(lever()).toEqual(['', t('lever.noPower')]);
+    heartOf(board())!.holds = { shale: 1 };
+    expect(lever()).toEqual(['', t('lever.noPower')]);
+    b.leverDown = true;
+    expect(lever()).toEqual(['down', t('lever.noPower')]);
+    b.fuel.running = true;
+    expect(lever()).toEqual(['down', t('lever.on')]);
+    b.leverDown = false;
+    expect(lever()).toEqual(['ready', t('lever.pull')]);
+  });
+
   it('where no field is known it says how much there is, and that otters can dig', () => {
     const { session, board } = stopped(7, false);
     const { b } = board();

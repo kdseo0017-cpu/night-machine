@@ -443,6 +443,7 @@ const EN = {
   'lever.pull': 'Pull the lever!',
   'lever.on': 'All power to the turrets',
   'lever.raise': 'Raise the lever',
+  'lever.noPower': 'The generator is off: no power',
   'lever.about': 'Down, all power goes to the turrets and the otters put on combat gear. This stops: {things}. Up, the home takes what it needs first and the turrets fire with the rest.',
 
   'crew.inside': 'All inside',
@@ -1429,6 +1430,7 @@ const KO: Record<TextKey, string> = {
   'lever.pull': '레버를 내리세요!',
   'lever.on': '모든 전력이 포탑으로',
   'lever.raise': '레버를 올리세요',
+  'lever.noPower': '발전기가 꺼져 전력이 없습니다',
   'lever.about': '내리면 전력이 모두 포탑으로 가고 수달은 전투 장비로 갈아입습니다. 멈추는 것: {things}. 올리면 집이 먼저 쓰고, 포탑은 남는 전력으로 쏩니다.',
 
   'crew.inside': '모두 안으로',

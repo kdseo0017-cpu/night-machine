@@ -1248,7 +1248,7 @@ The rules are the director's (`docs/DECISIONS.md`, addendum 46). What stands her
 - **GP-R7 The lever in a raid.** Turrets take aims by hand whatever the lever, as long as the machine is anchored; raising the lever does not clear them, and neither does leaving the anchor (RD-R4).
 - **GP-R8 The dark during a raid** *(approved by the director, 2026-12-26)* still takes the monsters and ends the raid, as before. Addendum 46 says that nothing special happens then.
 - **GP-R9 Raids at a bunker** keep out of the last 6 hours like all others: a call for help goes out 6 hours before the dark at the latest, no longer 2.
-- **GP-R11 In a fight with the lever down** the screen shows only words about the fight; "the generator has stopped" is one of them now. The line at the top about leaving for the dark stands there too, for the clock runs on. Departing is free with the lever down (RD-R1).
+- **GP-R11 In a fight with the lever down** the screen shows only words about the fight; "the generator has stopped" is one of them now. The line at the top about leaving for the dark stands there too, for the clock runs on. Departing is free with the lever down (RD-R1). In a raid a stopped generator's lever does not call to be pulled *(Claude's reading, 2026-12-26)*: down, it asks to be raised while there is fuel aboard to bring; else it says that there is no power.
 - **GP-R10 Lights.** With the lever up a turret's searchlight and pilot flame are lit while it has power for a target.
 
 ### Found while building
