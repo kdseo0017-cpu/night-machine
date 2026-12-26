@@ -1,5 +1,6 @@
 /** What a turret has to fire: its store on the card, and which of them are silent because they have nothing. */
 import type { Board } from '../sim/battle/battle';
+import { objectDef } from '../sim/battle/derive';
 import { atHand } from '../sim/battle/goods';
 import { ammoLies } from '../sim/battle/loading';
 import { readAmmo } from '../sim/battle/rounds';
@@ -69,11 +70,17 @@ export function empties(board: Board): Empty[] {
   });
 }
 
-/** The one notice about them, however many they are: turrets have nothing to fire, and none is aboard. */
+/**
+ * The one notice about them, however many they are: turrets have nothing to fire, and none is aboard. Before a raid a click
+ * on it leads to where it is made, if there is such a place; in a raid to a turret.
+ */
 export function emptyChip(board: Board): { text: string; tile: number } | null {
+  const { b, cfg, map } = board;
   const all = empties(board).filter((x) => x.silent === 'none');
   const [first] = all;
   if (!first) return null;
-  const items = [...new Set(all.map((x) => x.item))].map(nameOf).join(', ');
-  return { text: t(all.length > 1 ? 'chip.ammos' : 'chip.ammo', { items, n: all.length, name: t(`thing.${board.map.mount[String(first.tile)]?.def ?? ''}`) }), tile: first.tile };
+  const items = [...new Set(all.map((x) => x.item))];
+  const maker = b.raid ? undefined : b.objects.find((o) => objectDef(cfg, o).device?.makes.some((item) => items.includes(item)));
+  const text = t(all.length > 1 ? 'chip.ammos' : 'chip.ammo', { items: items.map(nameOf).join(', '), n: all.length, name: t(`thing.${map.mount[String(first.tile)]?.def ?? ''}`) });
+  return { text, tile: maker?.tile ?? first.tile };
 }

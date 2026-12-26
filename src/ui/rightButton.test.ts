@@ -117,6 +117,7 @@ describe('an armed otter is chosen', () => {
     made(50);
     expect(note()).toContain(t('otter.loadIt', { name: t(o.name) }));
     expect([right(gun), refused.length, o.errand, controls.selected]).toEqual(['sent', 1, { at: 'mount', id: gun }, o.id]);
+    expect(note()).toContain(t('otter.loadsIt', { name: t(o.name) }));
   });
 
   it('goes to the very tile where another otter stands', () => {

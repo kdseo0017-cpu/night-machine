@@ -96,6 +96,11 @@ describe('the notice', () => {
     lay(0);
     expect(emptyChip(look())!.text).toContain(String(guns.length));
     expect(chips()).toMatchObject([{ colour: 'yellow', tile: Math.min(...guns) }]);
+    // A click on it leads to where they are made, once there is such a place.
+    const bench = structuredClone(b.objects[0]!);
+    b.objects.push({ ...bench, id: 99999, def: 'workbench', tile: 4321, holds: {} });
+    expect(chips()).toMatchObject([{ tile: 4321 }]);
+    b.objects.pop();
     // With the lever down it stands as well.
     b.leverDown = true;
     expect(chips()).toHaveLength(1);
