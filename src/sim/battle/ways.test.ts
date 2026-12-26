@@ -5,7 +5,7 @@ import { readBattle } from './battle';
 import { wayBack } from './outside';
 import { BARE, HOUSE, bench, free, putBuilding, stageRaid, type Bench } from './testHelpers';
 import type { Otter } from './types';
-import { isCutOff } from './ways';
+import { isCutOff, route } from './ways';
 
 const searches = vi.hoisted(() => ({ made: 0 }));
 vi.mock('../pathfinding/pathfinding', async (load) => {
@@ -35,6 +35,17 @@ describe('one that is cut off from the generator', () => {
     expect(isCutOff(g, o.y * g.d.width + o.x)).toBe(true);
     expect(wayBack(g, o)).toBeGreaterThanOrEqual(0);
     expect(searches.made).toBe(1);
+  });
+
+  it('still finds the way to what lies in its own part, whatever else is asked for', () => {
+    const { t, o } = parted();
+    // In a raid nobody goes round over the ground.
+    stageRaid(t, [[4, -6]], 1e6);
+    const g = readBattle(t.sim, t.world)!;
+    const here = o.y * g.d.width + o.x;
+    const there = t.at(2, 1);
+    expect(isCutOff(g, there)).toBe(false);
+    expect(route(g, o, [there, here + 1], 'auto')?.at(-1)).toBe(here + 1);
   });
 
   it('knows in a raid without a search that there is none', () => {

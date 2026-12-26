@@ -99,9 +99,9 @@ describe('the kit', () => {
       const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
       const done = rigs.map((r) => vi.spyOn(r, 'done'));
       const joins = { left: true, right: false, front: false, back: false };
-      const draw = (x: number, amount: number, left = true): number[] => {
+      const draw = (x: number, amount: number, left = true, seed = 0.37): number[] => {
         const words: Words = { x, y: 0, z: 0, yaw: 0, face: 0, aim: 0, scale: 1 };
-        thing.say({ ...restState(), seed: 0.37, amount, joins: { ...joins, left } }, words, { w: 1, h: 1, stage: 0, variant: 0 });
+        thing.say({ ...restState(), seed, amount, joins: { ...joins, left } }, words, { w: 1, h: 1, stage: 0, variant: 0 });
         object.begin();
         thing.model.pose(object, words, 0);
         object.end();
@@ -119,6 +119,8 @@ describe('the kit', () => {
       for (let i = 0; i < 5; i++) expect(draw(0.2 + i / 10, 1, false)).toEqual(alone);
       expect(times()).toBe(3);
       expect(draw(1, 1)).toEqual(first);
+      // Another one is another one, though everything else about it is the same.
+      expect(draw(1, 1, true, 0.62)).not.toEqual(first);
     }
   });
 
