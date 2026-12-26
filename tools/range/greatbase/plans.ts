@@ -1,5 +1,5 @@
 /**
- * Shapes of the great base, whole and fully armed (tools/range/greatbase/README.md): a battleship of 24 modules, and three of nine. Pictures only, but each
+ * Shapes of the great base, whole and fully armed (tools/range/greatbase/README.md): a battleship of 13 modules, and three of nine. Pictures only, but each
  * is one that a player could build: legal.ts asks the rules of the game. Tiles are counted from the corner of the module with
  * the generator; that one and the cargo deck to its left are the pair that is torn off later (src/config/battle.ts, `beginning`).
  * The modules stand in the order in which they can be joined.
@@ -32,6 +32,8 @@ export interface Base {
   beam: { at: Spot; prisms: readonly Spot[]; mark: Spot };
   mortars: readonly Spot[];
   flames: readonly Spot[];
+  /** Tiles between two basic turrets; without it they stand close. */
+  basic?: number;
   steps: readonly Spot[];
   otters: readonly Spot[];
   /** Where the crowd is thick: x, y, radius, how thick. */
@@ -111,38 +113,34 @@ const grown: Base = {
 };
 
 /**
- * The classic battleship, outline 2b of hulls.ts (24 modules, 90 by 27 tiles): a blunt stern, the widest part in the middle, a bow
- * in short even steps, and the barrels of the railguns as its point. Railguns at both ends, batteries along both flanks, the beam
- * gun as the mast; its light runs forward along the middle line. Both flanks are alike but for half a tile, for two modules side by
- * side have their middle between two tiles.
+ * The battleship of 13 modules, outline 1 of hulls.ts (72 by 27 tiles). A little unlike on its two flanks: the superstructure stands
+ * out to port, starboard is nearly smooth, the stern has a step. Railguns at the bow; rocket launchers amidships, thermite guns and
+ * autocannons along both flanks; the beam gun in the one room that lies wholly inside, its light forward over two prisms.
  */
-const both = (list: readonly (readonly [number, number])[]): Place[] => list.flatMap(([x, half]) => [p(x, 1 - half, N), p(x, half === WIDE ? half : half - 1, S)]);
-/** How far the flanks lie from the middle: three modules side by side, two. */
-const WIDE = 13, SLIM = 9;
+const port = (x: number): Place => p(x, [-9, -10, -17, -11, -7, -6, -5][Math.floor(x / 9)]! + 1, N);
+const starboard = (x: number): Place => p(x, [8, 7, 9, 6, 1, 2, 3][Math.floor(x / 9)]!, S);
 const battleship: Base = {
-  id: 'battleship', name: '전함 3', wide: 57, eye: [2, -1], near: [62, -3, 29],
+  id: 'battleship', name: '전함 3', wide: 47, eye: [1, -1], near: [43, -4, 28],
   modules: [
-    { at: [0, 0], room: 'generator' }, { at: [-9, 0], room: 'cargo' }, { at: [0, -9], room: 'fuel' }, { at: [-9, -9], room: 'smelting' },
-    { at: [9, -4], room: 'workshop' }, { at: [9, -13], room: 'racks' }, { at: [9, 5], room: 'fuel' },
-    { at: [18, -4], room: 'mess' }, { at: [18, -13], room: 'crops' }, { at: [18, 5], room: 'crops' },
-    { at: [27, -4], room: 'ward' }, { at: [27, -13], room: 'bunks' }, { at: [27, 5], room: 'bunks' },
-    { at: [36, -4], room: 'beam', heavy: true }, { at: [36, -13], room: 'racks' }, { at: [36, 5], room: 'racks' },
-    { at: [45, -4], room: 'living' }, { at: [45, -13], room: 'workshop' }, { at: [45, 5], room: 'smelting' },
-    { at: [54, -9], room: 'crops' }, { at: [54, 0], room: 'bunks' }, { at: [63, -9], room: 'racks' }, { at: [63, 0], room: 'fuel' },
-    { at: [72, -4], room: 'racks' },
+    { at: [0, 0], room: 'generator' }, { at: [-9, 0], room: 'cargo' }, { at: [0, -9], room: 'smelting' }, { at: [9, -1], room: 'fuel' }, { at: [9, -10], room: 'workshop' },
+    { at: [18, -8], room: 'beam', heavy: true }, { at: [18, 1], room: 'mess' }, { at: [18, -17], room: 'bunks' }, { at: [27, -2], room: 'workshop' }, { at: [27, -11], room: 'ward' },
+    { at: [36, -7], room: 'crops' }, { at: [45, -6], room: 'racks' }, { at: [54, -5], room: 'racks' },
   ],
-  solid: [[-9, -9, 2, 18], [9, -13, 45, 2], [9, 12, 45, 2], [54, -9, 18, 2], [54, 7, 18, 2], [72, -4, 9, 2], [72, 3, 9, 2], [78, -4, 3, 9],
-    [53, -1, 1, 1], [71, -1, 1, 1], [36, -4, 2, 2], [43, -4, 2, 2], [36, 3, 2, 2], [43, 3, 2, 2]],
-  doors: [[4, 8], [4, -9]],
-  rockets: both([[41, WIDE]]), thermite: both([[23, WIDE], [59, SLIM]]),
-  autocannon: both([[14, WIDE], [32, WIDE], [50, WIDE], [67, SLIM]]),
-  pulse: [p(18.5, -12.5, N), p(18.5, 13.5, S), p(75.5, -3.5, N), p(75.5, 4.5, S)],
-  rails: [{ of: [72, -4], guns: [p(80, -2, E), p(80, 3, E)] }, { of: [-9, -4], guns: [p(-8, -5, W), p(-8, 5, W)] }],
-  beam: { at: [40.5, 0.5], prisms: [[53.5, -0.5], [71.5, -0.5]], mark: [85, -16] },
-  mortars: [[36, -4], [44, -4], [36, 4], [44, 4], [10, -13], [10, 13], [56, -9], [56, 8]],
-  flames: [[27, -13], [27, 13], [46, -13], [46, 13], [64, -9], [64, 8], [-9, 0], [73, -4], [73, 4]],
-  steps: [[20, -10], [29, 10], [47, -10], [65, 5], [12, 10], [38, -10], [2, 6]],
-  otters: [[6, 6], [-6, 4], [22, 1], [24, -8], [31, 2], [13, 0], [49, 2], [57, -4], [66, -4], [58, 4], [-3, -4], [76, 1], [48, 8]],
-  thick: [[84, -14, 10, 1.1], [90, 1, 8, 1], [68, 13, 11, 0.9], [59, -17, 10, 1], [50, 21, 10, 0.8], [32, -20, 12, 1], [24, 21, 12, 1], [5, -17, 9, 0.8], [1, 16, 9, 0.8], [-17, 0, 8, 1]],
+  solid: [[0, -9, 9, 2], [0, -9, 2, 9], [9, -10, 9, 2], [18, -17, 9, 2], [27, -11, 9, 2], [36, -7, 9, 2], [45, -6, 9, 2], [54, -5, 9, 2],
+    [9, 6, 5, 2], [18, 8, 9, 2], [27, 5, 9, 2], [36, 0, 9, 2], [45, 1, 9, 2], [54, 2, 9, 2], [60, -5, 3, 9], [-9, 0, 2, 9],
+    [35, -4, 1, 1], [53, -4, 1, 1]],
+  doors: [[4, 8], [16, 7]],
+  rockets: [port(20), port(25), starboard(20), starboard(25)],
+  thermite: [port(6), port(31), port(41), starboard(12), starboard(39), starboard(49)],
+  autocannon: [port(13), port(49), starboard(31), p(1, -5, W)],
+  pulse: [p(57.5, -4.5, N), p(9.5, 7.5, S)],
+  rails: [{ of: [54, -5], guns: [p(62, -3, E), p(62, 2, E)] }],
+  beam: { at: [22.5, -3.5], prisms: [[35.5, -3.5], [53.5, -3.5]], mark: [67, -16] },
+  mortars: [[18, -8], [26, -8], [18, 0], [26, 0]],
+  flames: [[1, -9], [34, -11], [-3, 8], [35, 6]],
+  basic: 6.5,
+  steps: [],
+  otters: [[6, 6], [-5, 4], [22, 5], [12, -5], [31, 1], [29, -6], [40, -4], [23, -12]],
+  thick: [[66, -14, 9, 1.1], [71, 0, 8, 1], [50, 9, 10, 0.9], [44, -14, 10, 1], [33, 13, 10, 0.8], [22, -23, 10, 1], [13, 14, 9, 0.8], [8, -16, 9, 0.9], [-16, -3, 9, 1]],
 };
 export const BASES: readonly Base[] = [battleship, ship, star, grown];

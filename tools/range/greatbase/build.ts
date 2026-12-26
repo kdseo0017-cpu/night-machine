@@ -17,7 +17,7 @@ const ROOMS: Record<Room, { things: readonly Thing[]; crops?: readonly Thing[] }
   workshop: { things: [...row('workbench', 1, [1, 4]), ...row('researchBench', 7, [1, 4]), ['gearRack', 2, 4], ...[1, 2, 3, 5, 6].flatMap((y) => row('materialRack', y, [7]))] },
   crops: { things: [], crops: [...[1, 2, 6, 7].flatMap((y) => row(y < 4 ? 'mushroom' : 'potato', y, [1, 2, 3, 5, 6, 7])), ...row('mushroom', 4, [1, 2, 6, 7])] },
   living: { things: [...row('bed', 1, [1, 2, 4, 6, 7]), ...row('bed', 6, [1, 2]), ['stove', 7, 6], ['freezerRack', 6, 7], ['freezerRack', 5, 7], ['pebbleBoard', 4, 5]] },
-  bunks: { things: [...row('bed', 1, [1, 2, 4, 6, 7]), ...row('bed', 6, [1, 2, 4, 6, 7]), ['pebbleBoard', 4, 4]] },
+  bunks: { things: [...row('bed', 1, [1, 2, 6, 7]), ...row('bed', 6, [1, 2, 6, 7]), ['pebbleBoard', 4, 4]] },
   mess: { things: [['stove', 1, 1], ['stove', 1, 6], ...row('freezerRack', 1, [3, 4, 5]), ['pebbleBoard', 3, 4], ['pebbleBoard', 6, 4], ...row('freezerRack', 7, [4, 5, 6])] },
   ward: { things: [...row('hospital', 1, [1, 3, 5, 7]), ...row('hospital', 6, [1, 3]), ['freezerRack', 7, 7], ['researchBench', 5, 5]] },
   beam: { things: [...row('freezerRack', 7, [3, 5])] },
@@ -107,7 +107,7 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
   const turrets: [number, number][] = [];
   const far = (list: readonly (readonly [number, number])[], x: number, y: number, d: number): boolean => list.every(([a, b]) => Math.hypot(a - x, b - y) > d);
   const heavy = [...taken].map((k) => k.split(',').map(Number) as [number, number]);
-  for (const [i, [x, y]] of rim.entries()) if (!taken.has(key(x, y)) && far(heavy, x, y, 1.5) && far(turrets, x, y, 3.2 + ((i * 7) % 3) * 0.6)) turrets.push([x, y]);
+  for (const [i, [x, y]] of rim.entries()) if (!taken.has(key(x, y)) && far(heavy, x, y, 1.5) && far(turrets, x, y, (base.basic ?? 3.2) + ((i * 7) % 3) * 0.6)) turrets.push([x, y]);
 
   const free = (x: number, y: number, w: number, h: number): boolean => {
     for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (owner(x + i, y + j) < 0 || built.has(key(x + i, y + j)) || [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx = 0, dy = 0]) => isDoor(x + i + dx, y + j + dy))) return false;
