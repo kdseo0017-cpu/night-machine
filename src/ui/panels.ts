@@ -342,13 +342,25 @@ export function targetHtml(board: Board, item: string): string {
   return orderHtml(item, t(`item.${item}`), way === 'count' ? '' : t('target.stock', { n: stockOf(board, item) }), marks, wayButtons(item, target), orderNumber(target), [small, large], (by) => orderBy(board, item, target, by), line, paused);
 }
 
+/** The number a new order begins with. One up to a stock begins above what there is, or the click would order nothing. */
+function firstOrder(board: Board, item: string): number {
+  const def = board.cfg.day.targets[item];
+  if (!def) return 1;
+  const [step] = def.steps;
+  return def.amount || (def.way === 'stock' ? Math.min(def.most, step * (Math.floor(stockOf(board, item) / step) + 1)) : step);
+}
+
 /** The orders of a machine, two lines each, and below them what else it can make: a click orders it. */
 export function ordersHtml(board: Board, device: DeviceDef): string {
   const items = device.makes.filter((item) => board.b.targets[item] && board.cfg.day.targets[item] && isOpen(board, item));
   const more = items.filter((item) => !ordered(board, item)).map((item) => {
     const def = board.cfg.day.targets[item];
-    const needs = Object.fromEntries(inputsOf(device, item).map((x) => [x.item, x.per]));
-    return `<div class="more">${sender({ type: 'target.set', item, way: def?.way ?? 'count', amount: def?.amount || def?.steps[0] || 1 }, `<i>＋</i>${swatch(item)}<span>${escape(t(`item.${item}`))}</span>`)}<span class="price">${amounts(needs, lacks(board, needs))}</span><em>${escape(t('target.stock', { n: stockOf(board, item) }))}</em></div>`;
+    const recipe = device.recipes?.[item];
+    const first = Object.fromEntries(inputsOf(device, item).map((x) => [x.item, x.per]));
+    // The other fuel is told only where it is what would be used.
+    const needs = recipe?.or && lacks(board, first).missing.length > 0 && lacks(board, recipe.or).missing.length === 0 ? recipe.or : first;
+    const gives = (recipe?.gives ?? 1) > 1 ? ` → ${recipe?.gives}` : '';
+    return `<div class="more">${sender({ type: 'target.set', item, way: def?.way ?? 'count', amount: firstOrder(board, item) }, `<i>＋</i>${swatch(item)}<span>${escape(t(`item.${item}`))}</span>`)}<span class="price">${amounts(needs, lacks(board, needs))}${gives}</span><em>${escape(t('target.stock', { n: stockOf(board, item) }))}</em></div>`;
   });
   return `${items.filter((item) => ordered(board, item)).map((item) => targetHtml(board, item)).join('')}${more.length > 0 ? `<div class="mores"><div class="label">${escape(t('order.add'))}</div>${more.join('')}</div>` : ''}`;
 }

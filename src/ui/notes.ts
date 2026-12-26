@@ -22,6 +22,7 @@ import type { Session } from './session';
 import { joinedText } from './skills';
 import { spanText } from './timeWords';
 import { turretHome } from './parts';
+import { emptyChip } from './ammo';
 
 type Colour = 'red' | 'yellow' | 'green';
 
@@ -51,7 +52,7 @@ const NEARLY_EMPTY = { on: 5, off: 6 };
 /** Working hours a machine for heavy work stands without room before a word about it. */
 const STUCK_HOURS = 1;
 /** While the lever is down in a raid only these stand (docs/design/raids-screen.md, 1.8.7). */
-const IN_BATTLE = /^(light|raid|stopped|down\..*|bleeds\..*|rack\..*|wall|turret)$/;
+const IN_BATTLE = /^(light|raid|stopped|ammo|down\..*|bleeds\..*|rack\..*|wall|turret)$/;
 const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 
 interface Note extends Chip {
@@ -241,6 +242,8 @@ export class Notes {
       // The lever is at the generator. One that has stopped leaves nothing over; its own line tells that.
       add('raid', 'red', b.leverDown || !b.fuel.running ? text : `${text}\n${t('chip.unarmed')}`, { tile: heart, urgent: !b.leverDown, ...(b.leverDown ? { ask: 'raid' } : {}) });
     }
+    const empty = emptyChip(board);
+    if (empty) add('ammo', b.raid ? 'red' : 'yellow', empty.text, { tile: empty.tile });
     for (const o of b.otters) if (o.down) add(`down.${o.id}`, 'red', t(o.bleeding > 0 ? 'chip.downBleeds' : 'chip.down', { name: t(o.name) }), { otter: o.id });
     for (const o of b.otters) if (!o.down && o.bleeding > 0) add(`bleeds.${o.id}`, 'red', t('chip.bleeds', { name: t(o.name) }), { otter: o.id });
 

@@ -446,7 +446,7 @@ describe('what is drawn and said', () => {
     expect(tileHtml(session, board, controls)).toContain(t('reason.outOfRange'));
     over(at(-6, 4));
     expect(tileHtml(session, board, controls)).not.toContain(t('turret.hold'));
-    expect(thingCard(session, board, flame, false, 2)).toContain('×2');
+    expect(thingCard(session, board, flame, false, [flame, flame])).toContain('×2');
   });
 
   it('the mouse means the nearest monster, and none that is far from it', () => {
