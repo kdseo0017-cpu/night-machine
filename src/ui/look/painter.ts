@@ -76,7 +76,7 @@ export class LookPainter implements Painter {
   private readonly rig: LightRig;
   private readonly beams: Beams;
   private readonly signs: GroundSigns;
-  private readonly fx: LookFx;
+  readonly fx: LookFx;
   private readonly post: Post;
   private readonly flow = new Flow();
   private readonly still = new Still();
