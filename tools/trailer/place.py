@@ -222,13 +222,15 @@ def hide():
     p = s.at()
     big, mid, fine = s.noise(p, 2.2, 5), s.noise(p, 11, 9, 0.68), s.noise(p, 85, 5, 0.7)
     point = s.node('NewGeometry').outputs['Pointiness']
-    col = s.mix(s.ramp(s.add(s.mul(big, 0.5), s.mul(mid, 0.5)), 0.3, 0.7), (0.010, 0.009, 0.0088), (0.040, 0.036, 0.034))
+    col = s.mix(s.ramp(s.add(s.mul(big, 0.5), s.mul(mid, 0.5)), 0.3, 0.7), (0.005, 0.0046, 0.0045), (0.034, 0.030, 0.028))
     col = s.mix(s.mul(s.ramp(point, 0.53, 0.62), s.ramp(mid, 0.4, 0.6)), col, (0.050, 0.046, 0.043))
     lie = s.mul(s.ramp(s.up(), 0.35, 0.95), s.ramp(mid, 0.4, 0.62))
     col = s.mix(s.mul(lie, 0.3), col, (0.045, 0.032, 0.022))
     veins = s.ramp(s.cells(p, 7, 'DISTANCE_TO_EDGE'), 0.0, 0.035)
+    deep = s.mul(s.ramp(point, 0.40, 0.52, 0.12, 1.0), s.mul(s.ramp(mid, 0.34, 0.58, 0.25, 1.0), s.ramp(veins, 0, 1, 0.4, 1.0)))  # cracks and hollows hold no light
+    col = s.scale(col, deep)
     h = s.add(s.add(s.mul(mid, 0.8), s.mul(fine, 0.28)), s.mul(veins, 0.35))
-    return s.out(col, s.ramp(mid, 0.3, 0.7, 0.62, 0.9), 0, s.bump(h, 0.014, 1.0), 0.45)
+    return s.out(col, s.ramp(s.add(s.mul(mid, 0.5), s.mul(big, 0.5)), 0.35, 0.65, 0.42, 0.85), 0, s.bump(h, 0.014, 1.0), s.mul(deep, 0.30))
 
 
 class Horde:

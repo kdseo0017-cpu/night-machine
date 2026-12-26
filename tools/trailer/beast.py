@@ -196,10 +196,12 @@ class Beast(Horde):
             away = 1 if off > 0 else -1
             q = math.exp(-(off / 2.9) ** 2) * (1 if along > 0 else math.exp(-(along / 2.5) ** 2))
             v = max(0.0, since - 0.012 * abs(off))
-            for s, k in (('l', 1), ('r', -1)):  # it is torn off its limbs, or ducks
+            limp = min(1, max(0, (v - 0.22 - 0.25 * (h(0, 50) + 0.5)) / 0.75)) * min(1, 1.5 * q)
+            limp = limp * limp * (3 - 2 * limp)
+            for s, k in (('l', 1), ('r', -1)):  # it is torn off its limbs, or ducks; then the thrown limbs lose their strength and fold
                 w = (1 - math.exp(-9 * v)) * min(1, 1.5 * q + 0.25)
-                R['up' + s] = [R['up' + s][0] + k * 0.75 * w * (0.6 + h(0, 40 + k)), R['up' + s][1] + 0.9 * w * h(0, 43 + k), 0]
-                R['low' + s] = [0, R['low' + s][1] - 0.8 * w * (0.7 + h(0, 46 + k)), 0]
+                R['up' + s] = [R['up' + s][0] + k * 0.75 * w * (0.6 + h(0, 40 + k)) * (1 - 0.8 * limp), R['up' + s][1] + 0.9 * w * h(0, 43 + k) + 0.55 * limp, 0]
+                R['low' + s] = [0, R['low' + s][1] - 0.8 * w * (0.7 + h(0, 46 + k)) - 0.95 * limp, 0]
             R['head'] = [R['head'][0], R['head'][1] + 0.35 * w, R['head'][2] - 0.5 * w * h(0, 48)]
             up -= 0.16 * w * (1 - q)
             over = min(1.45, 2.3 * q) * (1 - math.exp(-(v / 0.24) ** 2)) + 0.05 * math.sin(v * 13) * math.exp(-3 * v) * q

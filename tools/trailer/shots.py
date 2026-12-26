@@ -241,7 +241,7 @@ class Fire(Low):
         self.line = s.done('line', m.mat)
         self.line.visible_shadow = self.line.visible_diffuse = False
         self.flash = []
-        for along, power, size in ((6.2, 11500, 0.04), (1.0, 1300, 0.10), (15.0, 8000, 0.3)):
+        for along, power, size in ((6.2, 8000, 0.04), (1.0, 900, 0.10), (15.0, 1500, 0.3)):
             o = lamp(self.mouth + self.way * along + np.array([0, 0, 0.0]), (0.24, 0.50, 1.0), 0, size)
             o.visible_camera = False
             self.flash.append((o, power))
@@ -306,7 +306,7 @@ class Fire(Low):
         self.at(t)
         s, f = t - self.SHOT, self.strike(t)
         kick = 0.0 if s < -0.01 else min(1.0, (s + 0.021) / 0.05) * (1 - smooth((s - 0.25) / 1.5))
-        self.gun.fire(self.turn, self.levels(t), math.exp(-s / 1.25) if s > 0.10 else 0.0, kick, t)
+        self.gun.fire(self.turn, self.levels(t), math.exp(-s / 0.85) if s > 0.10 else 0.0, kick, t)
         for one in self.pack.all:
             self.pack.move(one, t * 24)
         self.burn.outputs[0].default_value = f
@@ -347,7 +347,7 @@ class Fire(Low):
                 g.append([x, y - 0.7, z - 0.2, *(light * 0.20 * k), 0.5, 1.0, 3.4])
             g.append([*(self.mouth - self.way * 2.6 - np.array([0, 0, 1.5])), *(np.array((1.0, 0.32, 0.08)) * 9.0 * k * math.exp(-s / 0.8)), 0.8, 1.0, 3.2])
         at = np.array([o.matrix_world.translation for o, _ in self.gun.glow])
-        hot = math.exp(-s / 1.25) if heat else 0
+        hot = math.exp(-s / 0.85) if heat else 0
         tint, k = ((1.0, 0.20, 0.035), np.linspace(0.12, 0.45, len(at)) * hot ** 2) if heat else ((0.05, 0.30, 1.0), np.minimum(self.gun.now, 9) * self.blue)
         n, x = 30, np.arange(len(at))
         for i, u in enumerate(np.linspace(0, len(at) - 1, n)):

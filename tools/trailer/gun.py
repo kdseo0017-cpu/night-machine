@@ -78,10 +78,11 @@ def steel(name, tint=None, worn=0.5, dust=0.6, metal=0.0, fine=1.0, hot=False):
         heat = s.node('Value')
         heat.name = heat.label = 'heat'
         heat.outputs[0].default_value = 0.0
-        # Heat has no sharp edges: broad and soft, most of it toward the mouth.
-        spots = s.mul(s.ramp(s.noise(p, 1.5, 1.5, 0.4), 0.30, 0.72, 0.30, 1.0), s.ramp(s.node('SeparateXYZ', {0: p}).outputs[0], 0.7 * TILE, 3.6 * TILE, 0.06, 1.0))
+        # Iron shows its heat only where it is hottest: broad and soft, toward the mouth, and dark steel behind.
+        spots = s.mul(s.ramp(s.noise(p, 1.3, 1, 0.4), 0.30, 0.70, 0.45, 1.0), s.ramp(s.node('SeparateXYZ', {0: p}).outputs[0], 1.0 * TILE, 3.7 * TILE, 0.10, 1.0))
+        spots = s.mul(spots, s.mul(s.ramp(joint, 0, 1, 0.75, 1.0), s.ramp(mid, 0.3, 0.65, 0.80, 1.0)))
         k = s.mul(s.mul(s.ramp(y, (GAP + 0.05) * TILE, (GAP - 0.02) * TILE), spots), heat.outputs[0])
-        light, power = s.mix(s.ramp(k, 0.05, 0.9), (1.0, 0.16, 0.018), (1.0, 0.31, 0.055)), s.mul(s.mul(k, s.ramp(mid, 0.25, 0.7, 0.55, 1.05)), 0.30)
+        light, power = s.mix(s.ramp(k, 0.05, 0.9), (1.0, 0.16, 0.018), (1.0, 0.31, 0.055)), s.mul(s.math('POWER', k, 2.2), 0.42)
         s.mat.cycles.emission_sampling = 'NONE'
     return s.out(col, rough, s.lerp(s.mul(bare, s.inv(lie)), metal, 1.0), n, 0.45, light, power)
 
@@ -235,7 +236,7 @@ class Railgun:
         self.now = np.interp([u * 19 for _, u in self.glow], np.arange(20), levels)
         for (o, u), v in zip(self.glow, self.now):
             o.data.color = (1.0, 0.22, 0.04) if heat > 0 else (0.10, 0.36, 1.0)
-            o.data.energy = 3.0 * heat ** 2 * (0.3 + 0.7 * u) if heat > 0 else 30 * v * (1.35 - 0.8 * u)
+            o.data.energy = 0.55 * heat ** 2 * (0.2 + 0.8 * u) if heat > 0 else 30 * v * (1.35 - 0.8 * u)
 
     # ---- what a near view needs
 
