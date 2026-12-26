@@ -1,6 +1,7 @@
 /**
  * The ground a great fire has stood on: burnt black, broken into slabs that lie askew, and aglow in the cracks between
- * them until it has cooled. Or the crater of a blow: dug out black, with a rim of thrown earth, and nothing glows. One draw call for all; every place follows from its seed and its age. For looking only.
+ * them until it has cooled. Or the crater of a blow: dug out black, with a rim of thrown earth, and nothing glows. Or a shell's black
+ * spot. One pool and one draw call for all weapons; every place follows from its seed and its age. For looking only.
  */
 import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
@@ -9,13 +10,19 @@ import { HEAT } from '../gl/clouds';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
 import { SOIL_PARS, type Soil } from './soil';
 
-const ROOM = 140;
+/** Draws there is room for; so many marks may lie there at once, whoever made them: then the oldest and smallest fade, in so many seconds. */
+const ROOM = 280;
+export const MOST = 72;
+const FADES = 3;
 /** How bright the cracks are at first; tiles of one slab; how steep the slabs lie. [Claude, for testing] */
 const LOOK = { glow: 2.6, slab: 1.15, askew: 0.75 };
 
+/** `hot` of a shell's black spot. */
+export const SPOT = -9;
+
 export class Scars {
   count = 0;
-  private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly at = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4);
   private readonly how = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4);
   private readonly ranges = [0, 1].map(() => ({ start: 0, count: 0 }));
@@ -60,7 +67,15 @@ export class Scars {
           for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = mg + vec2(x, y), r = g + h2(i + g) * 0.9 + 0.05 - f, q = r - mr; if (dot(q, q) > 1e-4) md = min(md, dot(0.5 * (mr + r), normalize(q))); }
           return vec3(md, i + mg);
         }
+        // the spot of a shell, as the game paints it (gl/sprites.ts, scorch)
+        float ph(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float pn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ph(i), ph(i + vec2(1, 0)), f.x), mix(ph(i + vec2(0, 1)), ph(i + vec2(1, 1)), f.x), f.y); }
         void main() {
+          if (vHow.y < -5.0) {
+            vec2 u = vP / vSize; float n = pn(u * 2.6 + vHow.z * 40.0) * 0.6 + pn(u * 6.5 + vHow.z * 11.0) * 0.4, ray = pn(vec2(atan(u.y, u.x) * 5.0, vHow.z * 7.0));
+            float a = smoothstep(1.0, 0.15, length(u) + (n - 0.5) * 0.5 + (ray - 0.5) * 0.35) * vHow.x * (1.0 - nmGives(vW.xz, 1e6, 0.0)); if (a < 0.004) discard;
+            gl_FragColor = vec4(vec3(0.004) * a, a); return;
+          }
           float seed = vHow.z * 40.0, n = vn(vP * 0.55 + seed) * 0.6 + vn(vP * 1.7 + seed) * 0.4;
           float ray = vn(vec2(atan(vP.y, vP.x) * 4.0, seed));
           float dug = max(-vHow.y, 0.0);
@@ -114,17 +129,46 @@ export class Scars {
     scene.add(this.mesh);
   }
 
+  private readonly list: { of: object; age: number; row: readonly number[] }[] = [];
+  /** Those that have to go, and what is left of them, 1-0. */
+  private readonly going = new WeakMap<object, number>();
   begin(): void {
+    this.list.length = 0;
+  }
+  /**
+   * `of` = the mark it belongs to, always the same object: it comes and goes as a whole; `age` = its seconds: newer ones lie on top.
+   * `long`, `wide` = tiles from its middle; `dark` and `hot` 0-1; `hot` below 0 = a crater, so deep; SPOT = only black, as a shell leaves it.
+   */
+  put(of: object, age: number, x: number, y: number, long: number, wide: number, turn: number, dark: number, hot: number, seed: number): void {
+    if (dark >= 0.01) this.list.push({ of, age, row: [x, y, long, wide, dark, hot, seed, turn] });
+  }
+  /** `dt` = seconds since the last picture. */
+  end(dt: number): void {
+    const { list, going } = this;
+    const marks = new Map<object, { age: number; size: number }>();
+    for (const { of, age, row } of list) {
+      const m = marks.get(of);
+      if (!m) marks.set(of, { age, size: row[2] as number });
+      else m.size = Math.max(m.size, row[2] as number);
+    }
+    const stay = [...marks].filter(([of]) => !going.has(of));
+    if (stay.length > MOST) {
+      stay.sort(([, a], [, b]) => b.age / b.size - a.age / a.size);
+      for (const [of] of stay.slice(0, stay.length - MOST)) going.set(of, 1);
+    }
+    for (const of of marks.keys()) {
+      const left = going.get(of);
+      if (left !== undefined) going.set(of, Math.max(0, left - dt / FADES));
+    }
+    list.sort((a, b) => b.age - a.age);
     this.count = 0;
-  }
-  /** `long`, `wide` = tiles from its middle; `dark` and `hot` 0-1; `hot` below 0 = a crater, so deep. What came later is put later. */
-  put(x: number, y: number, long: number, wide: number, turn: number, dark: number, hot: number, seed: number): void {
-    if (dark < 0.01 || this.count >= ROOM) return;
-    const i = this.count++ * 4;
-    this.at.set([x, y, long, wide], i);
-    this.how.set([dark, hot, seed, turn], i);
-  }
-  end(): void {
+    for (const { of, row } of list.slice(-ROOM)) {
+      const dark = (row[4] as number) * (going.get(of) ?? 1);
+      if (dark < 0.01) continue;
+      const i = this.count++ * 4;
+      this.at.set(row.slice(0, 4), i);
+      this.how.set([dark, ...row.slice(5)], i);
+    }
     this.mesh.geometry.instanceCount = this.count;
     this.mesh.visible = this.count > 0;
     if (this.count > 0) [this.at, this.how].forEach((a, i) => uploadRange(a, this.ranges[i] as { start: number; count: number }, this.count * 4));
