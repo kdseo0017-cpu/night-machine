@@ -1,7 +1,7 @@
 /** Ammunition outside the walls: told on the card of a turret, and once between two raids. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
-import { liesOutside, shutOut } from './ammoPlace';
+import { shutOut } from './ammoPlace';
 import { setLang, t } from './i18n';
 import { Notes } from './notes';
 import { Session } from './session';
@@ -46,11 +46,15 @@ describe('ammunition outside the walls', () => {
     const help = t('ammo.outsideHelp', { place: t('thing.materialRack') });
     lay(at(-3, 4));
     expect(look().d.inside[at(-3, 4)]).toBe(0);
-    expect(liesOutside(look(), ROUND)).toBe(true);
     expect(card()).toContain(t('ammo.outside'));
     expect(card()).toContain(help);
+    // One that stands there but does not take it: that is told instead.
     rack(at(6, 5));
     expect(look().d.inside[at(6, 5)]).toBe(1);
+    const stands = b.objects.at(-1)!;
+    stands.accepts = [];
+    expect(card()).toContain(t('ammo.outsideTake', { place: t('thing.materialRack'), item: t(`item.${ROUND}`) }));
+    stands.accepts = [ROUND];
     expect(card()).toContain(t('ammo.outside'));
     expect(card()).not.toContain(help);
     // In the raid itself building helps no more.
@@ -67,7 +71,7 @@ describe('ammunition outside the walls', () => {
     expect(shutOut(look())).toEqual([ROUND]);
     expect(told()).toEqual([]);
     pass(8);
-    expect(told()).toMatchObject([{ colour: 'yellow', closable: true, tile: at(-3, 4), text: t('note.ammoOutside', { items: t(`item.${ROUND}`), place: t('thing.materialRack') }) }]);
+    expect(told()).toMatchObject([{ colour: 'yellow', closable: true, tile: at(-3, 4), text: t('note.ammoOutside', { items: t(`item.${ROUND}`), help: t('ammo.outsideHelp', { place: t('thing.materialRack') }) }) }]);
     notes.close('outside');
     pass(8);
     expect(told()).toEqual([]);
