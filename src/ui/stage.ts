@@ -3,6 +3,7 @@
  * lit world first, then the light map multiplied over it, then what shines by itself. It reads the world and never
  * changes it. Light changes no rule: what turrets see is decided in src/sim.
  */
+import { turretSpot, turretTiles } from './parts';
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { eachDeckTile, modulesOf, objectDef } from '../sim/battle/derive';
@@ -345,12 +346,11 @@ export class Stage implements Painter {
       const mount = map.mount[key];
       if (!mount) continue;
       const tile = Number(key);
-      const x = tile % d.width;
-      const y = Math.floor(tile / d.width);
-      if (mount.wrecked) drawRubble(ctx, x + 0.12, y + 0.1, tile * 3 + 7, lookOf(mount.def));
+      const { x, y, size } = turretSpot(board, tile);
+      if (mount.wrecked) for (const t of turretTiles(board, tile)) drawRubble(ctx, (t % d.width) + 0.12, Math.floor(t / d.width) + 0.1, t * 3 + 7, lookOf(mount.def));
       else {
         const v = show.mountView(tile);
-        drawMount(ctx, x, y, lookOf(mount.def), Number.isNaN(v.angle) ? 0 : v.angle, v.awake, v.kick);
+        drawMount(ctx, x, y, size, lookOf(mount.def), Number.isNaN(v.angle) ? 0 : v.angle, v.awake, v.kick);
       }
     }
     fx.drawLit(ctx);
@@ -492,10 +492,9 @@ export class Stage implements Painter {
       if (!b.leverDown && v.awake <= 0) continue;
       const strike = v.kick > 0.6 && scene.beam(tile, true) < 1 ? 1 : scene.beam(tile, this.fx.calmFlash);
       if (strike <= 0 || Number.isNaN(v.angle)) continue;
-      const cx = (tile % d.width) + 0.5;
-      const cy = Math.floor(tile / d.width) + 0.5;
+      const { x: cx, y: cy, size } = turretSpot(board, tile);
       const aim = v.aim ?? { x: cx + Math.cos(v.angle) * 8, y: cy + Math.sin(v.angle) * 8 };
-      const [x, y] = lampPoint(grid, tile, aim.x, aim.y);
+      const [x, y] = lampPoint(grid, tile, cx, cy, size, aim.x, aim.y);
       const far = Math.hypot(aim.x - x, aim.y - y);
       const angle = v.aim ? Math.atan2(aim.y - y, aim.x - x) : v.angle;
       const half = v.aim ? Math.max(0.17, Math.min(0.55, 1.15 / Math.max(0.5, far))) : 0.2;
@@ -567,8 +566,7 @@ export class Stage implements Painter {
       if (awake <= 0) continue;
       const dark = off.has(tile);
       const v = this.show.mountView(tile);
-      const x = (tile % d.width) + 0.5;
-      const y = Math.floor(tile / d.width) + 0.5;
+      const { x, y } = turretSpot(board, tile);
       // One that only waits for a target is dark.
       ctx.globalAlpha = awake * (dark ? 0.9 : 0.12 + 0.78 * v.busy);
       ctx.fillStyle = dark ? '#ff2a1c' : '#ff9a2e';

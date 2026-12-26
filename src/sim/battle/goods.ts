@@ -162,9 +162,14 @@ export function materials(cfg: BattleConfig, goods: Goods): Goods {
   return out;
 }
 
-/** Pieces of an item that a device holds to make something out of them. */
-export function trayRoom(device: DeviceDef | null | undefined, item: string): number {
-  return device?.takes?.item === item ? device.takes.room : (device?.parts[item] ?? 0);
+/**
+ * Pieces of an item that a device holds to make something out of them: at least as many as a piece takes of those products
+ * that count, which are all of them when nothing is said.
+ */
+export function trayRoom(device: DeviceDef | null | undefined, item: string, counts: (product: string) => boolean = () => true): number {
+  if (!device) return 0;
+  const room = device.takes?.item === item ? device.takes.room : (device.parts[item] ?? 0);
+  return device.makes.reduce((most, x) => Math.max(most, counts(x) ? (device.recipes?.[x]?.takes[item] ?? 0) : 0), room);
 }
 
 /** A stove or a bench that is switched off: what lies in it may be taken out again, but for what a begun dish needs. */
@@ -241,6 +246,12 @@ export function supplied(j: Job): boolean {
   return Object.keys(j.cost).every((item) => missing(j, item) <= 0);
 }
 
+/** Does a plan wait for this product, or has the player ordered any of it? */
+function asksFor({ b }: Board, product: string): boolean {
+  const target = b.targets[product];
+  return b.jobs.some((j) => missing(j, product) > 0) || (target !== undefined && (target.way === 'endless' || target.amount > 0 || target.count > 0));
+}
+
 /** Pieces of an item that can still be promised to a place. */
 export function room(g: Board, place: Place, item: string, except?: Haul): number {
   const volume = g.cfg.items[item]?.volume;
@@ -269,7 +280,7 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     const onTheWay = hauls(g).reduce((sum, h) => sum + (h !== except && samePlace(h.to, place) ? h.amount * (g.cfg.items[h.item]?.fuel ?? 0) : 0), 0);
     return worth > 0 ? Math.max(0, Math.floor((g.cfg.fuel.capacity - fuelWorth(g.cfg, o.holds) - onTheWay) / worth)) : 0;
   }
-  const most = objectBusy(g, o) ? 0 : trayRoom(def.device, item);
+  const most = objectBusy(g, o) ? 0 : trayRoom(def.device, item, (x) => x === o.makes || asksFor(g, x));
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 

@@ -206,6 +206,8 @@ interface Game {
   /** Turrets of any kind that stood at each alarm, and hours from the start until the first one was made; 0 = never. */
   armed: number[];
   firstGun: number;
+  /** Day on which the first of each kind of turret stood, by its id. */
+  stood: Record<string, number>;
   /** Turrets of any kind that stood at the end of each day, the day of the first component, and how many raids it has come through. */
   guns: Record<number, number>;
   firstPart: number;
@@ -355,6 +357,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
   let stops = 1;
   const armed: number[] = [];
   let firstGun = 0;
+  const stood: Record<string, number> = {};
   const guns: Record<number, number> = {};
   let firstPart = 0;
   const isOut = (id: number): boolean => {
@@ -424,6 +427,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
         stops = 0;
       } else if (e.type === 'travel.changed' && e.phase === 'anchored' && !b.era.dark) stops++;
       else if (e.type === 'device.made' && firstGun === 0 && config.battle.items[e.item]?.piece) firstGun = world.clock.tick / hourTicks(config);
+      if (e.type === 'job.done') for (const { def } of Object.values(world.state.map.mount)) stood[def] ??= dayNow();
       if (e.type === 'raid.alarm' && b.records.length === FLAME_AT) swapOne(world, b);
       if (e.type === 'raid.alarm') armed.push(Object.values(world.state.map.mount).filter((m) => !m.wrecked).length);
       if (e.type === 'raid.alarm') {
@@ -510,6 +514,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     raided: b.records.length > 1 || (b.records.length === 1 && b.raid === null && !world.over),
     armed,
     firstGun,
+    stood,
     guns,
     firstPart,
     held: b.records.length - (b.raid || world.over ? 1 : 0),
@@ -612,7 +617,7 @@ function report(bot: BotName, games: Game[], config: GameConfig): void {
     const at = games.flatMap((g) => g.power.days[day] ?? []);
     return `day ${day} (${at.length} games): generator ${spread(at.map((x) => x.generator))}, driving ${spread(at.map((x) => x.engine))}, hours at a field ${spread(at.map((x) => x.field))}, without power ${mean(at.map((x) => x.dead)).toFixed(1)} h`;
   };
-  for (const day of [8, 16, 24, 25, 28, 29]) if (games.some((g) => g.power.days[day])) console.log(`  fuel burnt by      ${byDay(day)}`);
+  for (const day of [8, 16, 24, 25, 28, 29, 32, 33]) if (games.some((g) => g.power.days[day])) console.log(`  fuel burnt by      ${byDay(day)}`);
   console.log(`  generator stopped  ${mean(games.map((g) => g.power.stops)).toFixed(1)} times a game, in ${games.filter((g) => g.power.stops > 0).length} of ${games.length} games`);
   console.log(`  dug                shale ${mean(games.map((g) => g.dug.shale ?? 0)).toFixed(0)}, ore ${mean(games.map((g) => g.dug.ore ?? 0)).toFixed(0)}; steel used ${mean(games.map((g) => g.spentSteel)).toFixed(0)}`);
   const sum = (of: (x: Life) => number): number => games.reduce((n, g) => n + of(g.life), 0);
@@ -678,6 +683,11 @@ function report(bot: BotName, games: Game[], config: GameConfig): void {
   console.log(`  lost a raid        walls ${each((r) => r.wallsWrecked)}, turrets ${each((r) => r.turretsWrecked)}, otters down ${each((r) => r.downed.length)} (${all.length} raids, ${(all.length / games.length).toFixed(1)} a game)`);
   const guns = games.filter((g) => g.firstGun > 0).map((g) => g.firstGun);
   if (guns.length > 0) console.log(`  first turret made  in ${guns.length} of ${games.length} games, after ${mean(guns).toFixed(1)} hours (${Math.min(...guns).toFixed(1)}-${Math.max(...guns).toFixed(1)})`);
+  for (const def of [...new Set(games.flatMap((g) => Object.keys(g.stood)))]) {
+    const days = games.flatMap((g) => g.stood[def] ?? []);
+    const after = games.flatMap((g) => g.records.filter((r) => r.day > (g.stood[def] ?? Infinity)));
+    console.log(`  first ${def}`.padEnd(21) + `stood in ${days.length} of ${games.length} games, on day ${mean(days).toFixed(1)} (${Math.min(...days).toFixed(1)}-${Math.max(...days).toFixed(1)}); of the kills after it ${percent(after.reduce((n, r) => n + (r.kills[def] ?? 0), 0) / Math.max(1, after.reduce((n, r) => n + Object.values(r.kills).reduce((x, y) => x + y, 0), 0)))}`);
+  }
   for (const n of Array.from({ length: TOLD }, (_, i) => i)) {
     const met = games.filter((g) => g.records[n]);
     if (met.length === 0) continue;

@@ -77,9 +77,9 @@ export interface DeviceDef {
   column: Column | '';
   /** A piece past half is finished before the place is given up to somebody else. */
   keepsHalf: boolean;
-  /** What it uses up: `per` pieces of `item` for each piece made; it holds up to `room` pieces. Null = nothing. */
+  /** What it uses up: `per` pieces of `item` for each piece made; it holds up to `room` pieces, or as many as a piece takes that it makes, that a plan waits for or that is ordered, when that is more. Null = nothing. */
   takes: { item: string; per: number; room: number } | null;
-  /** Further kinds that its recipes take, and how many pieces of each it holds. */
+  /** Further kinds that its recipes take, and how many pieces of each it holds, or as many as a piece takes that it makes, that a plan waits for or that is ordered, when that is more. */
   parts: Goods;
   /** Room for what it has made; it stops when the next piece does not fit. */
   outVolume: number;
@@ -114,7 +114,12 @@ export interface WeaponDef {
   fire: 'line' | 'arc' | 'flame';
   /** Can the player send this turret to a monster of their choice? It aims by itself all the same without such an order. */
   byHand: boolean;
-  /** From shot to shot; a flame is counted in bursts of this length. */
+  /**
+   * Line fire and flames only: it stands high enough to see and fire over the outer wall that its block touches, along the
+   * whole straight line of that wall, doors in it too. A gun in a corner touches two. Every other wall blocks it like everyone.
+   */
+  overLine: boolean;
+  /** From shot to shot; it need not be a whole number of ticks. A flame is counted in bursts of this length. */
   shotSeconds: number;
   /** Line fire only. */
   hitChance: number;
@@ -624,8 +629,8 @@ export const beginning: StartDef = {
   firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
 
-/** The first dark era comes at the end of this day [on trial, accepted by the director 2026-12-24]. */
-const LIGHT_DAYS = 24;
+/** The first dark era comes at the end of this day: later than on day 25 [director 2026-12-26], by one raid more [the day: ops, for testing]. */
+const LIGHT_DAYS = 28;
 /** When work begins on it. */
 const LAST_MORNING = 24 * (LIGHT_DAYS - 1) + 7;
 
@@ -694,6 +699,9 @@ export const lastDay: StartDef = {
   signal: 125, // a little below what the rule gives by then: the base has had its losses
   firstRaid: { from: LAST_MORNING + 3, to: LAST_MORNING + 11, monsters: null },
 };
+
+/** The same base a day earlier: a night in which raids still come. No menu has it; "Measure speed" plays it. */
+export const dayBefore: StartDef = { ...lastDay, hour: LAST_MORNING - 24 };
 
 /** A closed base with a big raid a minute away, to look at the fight at once. All of it is [Claude, for testing]. */
 export const bigRaid: StartDef = {
@@ -781,6 +789,7 @@ export const battleNumbers: BattleConfig = {
     turret: { volume: 25, fuel: 0, piece: true },
     mortar: { volume: 25, fuel: 0, piece: true },
     flame: { volume: 25, fuel: 0, piece: true },
+    autocannon: { volume: 25, fuel: 0, piece: true },
     luxuryMeal: { volume: 10, fuel: 0, piece: false },
     fineMeal: { volume: 10, fuel: 0, piece: false },
     simpleMeal: { volume: 10, fuel: 0, piece: false },
@@ -804,16 +813,20 @@ export const battleNumbers: BattleConfig = {
     turret: { hp: 0, cost: { turret: 1 }, buildSeconds: 4, needs: '' },
     mortar: { hp: 0, cost: { mortar: 1 }, buildSeconds: 6, needs: 'mortar' },
     flame: { hp: 0, cost: { flame: 1 }, buildSeconds: 4, needs: 'refinery' }, // [director 2026-12-25]
+    // Its block of walls is built and paid for by itself [director 2026-12-26]; 20 minutes to mount [ops, for testing].
+    autocannon: { hp: 0, cost: { autocannon: 1 }, buildSeconds: 10, needs: 'autocannon' },
   },
   weapons: {
     // Lab BASIC3 [test].
-    turret: { fire: 'line', byHand: true /* [ops, for testing] */, shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 10 },
+    turret: { fire: 'line', byHand: true /* [ops, for testing] */, overLine: false, shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 10 },
     // [director 2026-12-20]
-    mortar: { fire: 'arc', byHand: true /* [ops, for testing] */, shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, splinters: 20 /* [director 2026-12-25] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 20 },
+    mortar: { fire: 'arc', byHand: true /* [ops, for testing] */, overLine: false, shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, splinters: 20 /* [director 2026-12-25] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 20 },
+    // Eight times a basic turret's damage a second for four times its power [director 2026-12-22]; rate, damage of a shot (4/3 of a basic turret's), penetration and range [ops, for testing].
+    autocannon: { fire: 'line', byHand: true, overLine: true /* [director 2026-12-26] */, shotSeconds: 1 / 12, hitChance: 0.8, damage: 25 / 3, penetration: 50, splinters: 0, ...NO_FLAME, range: 15, minRange: 0, blast: 0, flightSeconds: 0, draw: 40 },
     // The bullet and reach of a basic turret at four fifths of its rate [director 2026-12-26, for testing]; skills.test.ts holds the two together. How well it is aimed is the skill's: an otter at level 6 is worth a basic turret.
-    otterGun: { fire: 'line', byHand: false, shotSeconds: 0.625, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
+    otterGun: { fire: 'line', byHand: false, overLine: false, shotSeconds: 0.625, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
     // Range and power [director 2026-12-25, for testing]; how far it heats [director 2026-12-26: 9 or 10; ops, for testing: from the middle of a side of 18 tiles 10 covers all of it]; heat and cone the best of those measured [Claude, for testing]: with `heat.cooling` a shell on a body of size 2 is soft after a second. Burning and resting [director 2026-12-25, for testing].
-    flame: { fire: 'flame', byHand: true /* [director 2026-12-25] */, shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, heatRange: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 5 },
+    flame: { fire: 'flame', byHand: true /* [director 2026-12-25] */, overLine: false, shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, heatRange: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 5 },
   },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
@@ -875,7 +888,7 @@ export const battleNumbers: BattleConfig = {
       buildSeconds: 30,
       needed: true,
       onHull: true,
-      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 15, makes: ['shale'], picks: false, dishes: false, researches: false, perHour: 1, pace: {}, takes: null, parts: {}, outVolume: 75, fieldPace: 6 }, // draw [approved, for testing]
+      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 15, makes: ['shale'], picks: false, dishes: false, researches: false, perHour: 1, pace: {}, takes: null, parts: {}, outVolume: 75, fieldPace: 8 /* [ops 2026-12-26, for testing: with 6 a base with one rig had to stand on fields for 57 % of days 1 to 24, with 8 for 40 %] */ }, // draw [approved, for testing]
     },
     smelter: {
       ...FURNITURE,
@@ -906,7 +919,7 @@ export const battleNumbers: BattleConfig = {
         column: 'crafting',
         keepsHalf: true,
         draw: 5,
-        makes: ['turret', 'mortar', 'flame', 'component'],
+        makes: ['turret', 'mortar', 'flame', 'autocannon', 'component'],
         picks: true,
         dishes: false,
         researches: false,
@@ -918,6 +931,7 @@ export const battleNumbers: BattleConfig = {
           mortar: { takes: { steel: 80, component: 6 }, seconds: 120 },
           // Cheap, so that one stands beside every two basic turrets; as a building it needs the refinery's research [director 2026-12-25].
           flame: { takes: { steel: 30, component: 1, chemfuel: 20 }, seconds: 90 }, // the time [for testing]
+          autocannon: { takes: { steel: 160, component: 12 }, seconds: 240 }, // [director 2026-12-26, for testing]; the time, a working day [ops, for testing]
           component: { takes: { steel: 3 /* [director] */ }, seconds: 30 },
         },
         takes: { item: 'steel', per: 3, room: 80 },

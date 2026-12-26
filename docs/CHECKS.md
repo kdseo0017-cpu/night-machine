@@ -47,7 +47,7 @@ The letters are not the player's. The page asks for Pretendard, then Malgun Goth
 
 ## `npm run behave -- [parts] [size] [painter]`
 
-The parts of `tools/browser-check.mjs`, each in a browser of its own, side by side: first, day, table, dawn, hand, growth, base, outside, raid, chase, fight, dark, still, lost. Real mouse, real keys. Only failures are printed; `VERBOSE=1` prints every question and its second. `CHECK_JOBS=2` when something else needs the machine.
+The parts of `tools/browser-check.mjs`, each in a browser of its own, side by side: first, day, table, dawn, hand, growth, base, gun, outside, raid, chase, fight, dark, still, lost. Real mouse, real keys. Only failures are printed; `VERBOSE=1` prints every question and its second. `CHECK_JOBS=2` when something else needs the machine.
 With `look` or `plain` as the third word it draws for real and leaves its pictures in `dist/shots`: 20 and 4 minutes for all parts. The hours nobody looks at fly by there too; `tools/browser-check.mjs` called by itself plays them out as before.
 A blind page still has its 3D painter, so what lies under the mouse is worked out as in the game. That costs little: with all 3D switched off in the browser the whole walk took 107 s instead of 112.
 Without a picture it cannot see that a thing is drawn wrongly or not at all, how long a picture takes, or a fault that needs the slowness of real drawing. The hours do not end at the same tick every time, so a fault that hangs on the hour is found in some runs only: the panel of research is a line too long when it says that nobody works there.
@@ -85,6 +85,7 @@ In `dist`, by themselves the last three of each: saves by rules (`scenes`), page
   | dawn | saves |
   | hand | steps laid in one drag, orders to an otter by right click and by button |
   | growth | workbench, turrets, research bench, projects, refinery, fuel |
+  | gun | autocannon: lock, block of walls, mounting, card, save and load, fire |
   | base | the generator's second tier, a second module, more rigs, the way to shale |
   | outside | selecting outside, digging, waiting, driving, arriving |
   | raid | alarm, planning in a raid, turrets off and on, the note after it, the log, repairs |

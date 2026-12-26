@@ -472,12 +472,11 @@ export class Effects {
  * The point of a turret's tile that its searchlight shines from: the middle, or the corner with a clear line to
  * the target, a hair outside the tile, as in the sight rule.
  */
-export function lampPoint(grid: Grid, tile: number, tx: number, ty: number): [number, number] {
-  const x = (tile % grid.width) + 0.5;
-  const y = Math.floor(tile / grid.width) + 0.5;
+export function lampPoint(grid: Grid, tile: number, x: number, y: number, size: number, tx: number, ty: number): [number, number] {
+  const edge = size / 2 + 0.01;
   let best: [number, number] = [x, y];
   let bestShort = Infinity;
-  for (const [cx, cy] of [[0, 0], [-0.51, -0.51], [0.51, -0.51], [-0.51, 0.51], [0.51, 0.51]] as const) {
+  for (const [cx, cy] of [[0, 0], [-edge, -edge], [edge, -edge], [-edge, edge], [edge, edge]] as const) {
     const px = x + cx;
     const py = y + cy;
     const far = Math.hypot(tx - px, ty - py) || 1;

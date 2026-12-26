@@ -43,7 +43,7 @@ export interface NewRun {
 }
 
 /** One simulation for each way to start: they differ only in their config. */
-export const SIMS: Record<StartId, Sim> = { beginning: createGameSim(START_CONFIGS.beginning), lastDay: createGameSim(START_CONFIGS.lastDay), bigRaid: createGameSim(START_CONFIGS.bigRaid) };
+export const SIMS: Record<StartId, Sim> = { beginning: createGameSim(START_CONFIGS.beginning), lastDay: createGameSim(START_CONFIGS.lastDay), bigRaid: createGameSim(START_CONFIGS.bigRaid), dayBefore: createGameSim(START_CONFIGS.dayBefore) };
 const START_IDS = Object.keys(SIMS) as StartId[];
 
 export function startOf(configHash: string): StartId | undefined {

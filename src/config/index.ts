@@ -10,7 +10,7 @@
  * health, costs and work amounts are not decided yet.
  */
 
-import { battleNumbers, bigRaid, lastDay, type BattleConfig } from './battle';
+import { battleNumbers, bigRaid, dayBefore, lastDay, type BattleConfig } from './battle';
 import { crewTables } from './crew';
 import { wallBuildings } from './walls';
 
@@ -44,6 +44,12 @@ export interface BuildingDef {
   door: boolean;
   /** A 'mount' building may be attached on top of it. */
   mountable: boolean;
+  /**
+   * Tiles it takes, from its top-left one to the right and down. Only a 'mount' may take more than one: it stands on a whole
+   * block of mountable buildings, and falls with any of them. A 'mount' itself blocks nothing, the walls under it do.
+   */
+  w: number;
+  h: number;
 }
 
 export interface GameConfig {
@@ -79,8 +85,8 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22. Build 4: chosen otters 26, wounds and care 27, the rescue of a fourth otter 28; where a monster strikes 29; the fronts of machines 30; monsters gather at a long side 31; otters told whom to shoot at 32; no goods on what is built 33; the otters' gun a basic turret's 34; the time to an otter's next shot has parts of a tick 35; nothing is taken down for a plan 36; flame turrets pointed at the ground 37; crops ordered to be harvested now, and a rack for a crop planned over another 38. The 14th file: fuel makes the power, a generator that can stop, one clock 39; fighting on the move, shells that stay with the ground 40; bare ground marked for digging 41; the otters' shockwave launcher taken out 42; a crop to be harvested now goes before other work 43.
-  version: 43,
+  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22. Build 4: chosen otters 26, wounds and care 27, the rescue of a fourth otter 28; where a monster strikes 29; the fronts of machines 30; monsters gather at a long side 31; otters told whom to shoot at 32; no goods on what is built 33; the otters' gun a basic turret's 34; the time to an otter's next shot has parts of a tick 35; nothing is taken down for a plan 36; flame turrets pointed at the ground 37; crops ordered to be harvested now, and a rack for a crop planned over another 38. The 14th file: fuel makes the power, a generator that can stop, one clock 39; fighting on the move, shells that stay with the ground 40; bare ground marked for digging 41; the otters' shockwave launcher taken out 42; a crop to be harvested now goes before other work 43. The 15th file: guns that stand on a block of walls, the autocannon 44.
+  version: 44,
   scenario: 'foundation',
   tickRate: 30,
   journey: {
@@ -92,10 +98,12 @@ export const defaultConfig: GameConfig = {
   buildings: {
     ...wallBuildings,
     // Sits on a wall; the wall under it already blocks movement and sight.
-    turret: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
+    turret: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false, w: 1, h: 1 },
     // Every turret kind stands on walls only (director 2026-12-20).
-    mortar: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
-    flame: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
+    mortar: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false, w: 1, h: 1 },
+    flame: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false, w: 1, h: 1 },
+    // On a block of 2 by 2 walls [director 2026-12-26].
+    autocannon: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false, w: 2, h: 2 },
   },
   battle: battleNumbers,
   crew: crewTables,
@@ -113,6 +121,7 @@ export const START_CONFIGS = {
   beginning: battleConfig,
   lastDay: { ...battleConfig, battle: { ...battleNumbers, start: lastDay } },
   bigRaid: { ...battleConfig, battle: { ...battleNumbers, start: bigRaid } },
+  dayBefore: { ...battleConfig, battle: { ...battleNumbers, start: dayBefore } },
 } satisfies Record<string, GameConfig>;
 
 export type StartId = keyof typeof START_CONFIGS;

@@ -71,9 +71,9 @@ export const wallStructures: Record<string, StructureDef> = Object.fromEntries(
 );
 
 // One wall type for rooms and defense lines alike. Turrets are built on top of walls.
-const WALL: BuildingDef = { layer: 'base', blocksMove: true, blocksSight: true, roomBoundary: true, door: false, mountable: true };
+const WALL: BuildingDef = { layer: 'base', blocksMove: true, blocksSight: true, roomBoundary: true, door: false, mountable: true, w: 1, h: 1 };
 // Otters pass a door they may open; closed doors block sight, open doors do not. Doors cannot hold a turret.
-const DOOR: BuildingDef = { layer: 'base', blocksMove: false, blocksSight: true, roomBoundary: true, door: true, mountable: false };
+const DOOR: BuildingDef = { layer: 'base', blocksMove: false, blocksSight: true, roomBoundary: true, door: true, mountable: false, w: 1, h: 1 };
 
 /** What all of them do: a better step is only harder to break. */
 export const wallBuildings: Record<string, BuildingDef> = Object.fromEntries(walls.steps.flatMap((step) => [[step.wall, WALL], [step.door, DOOR]]));

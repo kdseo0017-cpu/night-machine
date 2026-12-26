@@ -7,6 +7,7 @@
  *   ghosts  things that are planned or carried, as holograms, from the same kit as the real ones
  *   arcs    the paths of the mortar shells: dots that run toward where they land
  */
+import { turretSpot, turretTiles } from '../parts';
 import * as THREE from 'three';
 import type { Board } from '../../sim/battle/battle';
 import { rackAt } from '../../sim/battle/goods';
@@ -389,8 +390,11 @@ export class GroundSigns {
       // The wall under a turret is framed at its foot as well: the whole block is meant, not what stands on it.
       if (signs.wall) this.around(board, K.hover, signs.frame, GROUND_Y);
     }
-    for (const tile of together) this.around(board, K.hover, [tile], this.frameHeight(board, tile));
-    for (const tile of signs.uses) this.cell(K.uses, (tile % width) + 0.5, this.top(board, tile, true), Math.floor(tile / width) + 0.5, 0.5, 0.5, ALL);
+    for (const tile of together) this.around(board, K.hover, turretTiles(board, tile), this.frameHeight(board, tile));
+    for (const tile of signs.uses) {
+      const { x, y, size } = turretSpot(board, tile);
+      this.cell(K.uses, x, this.top(board, tile, true), y, size / 2, size / 2, ALL);
+    }
     for (const { tile, kind, faint, stood } of signs.stands) this.cell(K.stand, (tile % width) + 0.5, 0, Math.floor(tile / width) + 0.5, 0.42, 0.42, [stood ? 1 : 0, 0, 0, 0], NONE, faint ? 0.3 : 1, STANDS[kind]);
     const { preview, hover } = signs;
     if (preview) {
