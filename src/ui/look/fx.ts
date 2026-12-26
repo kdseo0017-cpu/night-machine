@@ -247,10 +247,10 @@ export interface Guest {
   /** `dt` = seconds of the picture's time, 0 while paused. */
   update(dt: number, board: Board, show: Show): void;
   light(rig: LightRig, calm: boolean): void;
-  /** `sun` = how much of the day's light there is, 0-1. */
-/** How strongly the air over it wavers, 0-1. */
+  /** How strongly the air wavers over it: 1 = as over burning oil. */
   hotAir?(): number;
-    draw(s: Strokes, at: { ground: number; sun: number; calm: boolean; rig: LightRig }): void;
+  /** `sun` = how much of the day's light there is, 0-1. */
+  draw(s: Strokes, at: { ground: number; sun: number; calm: boolean; rig: LightRig }): void;
   /** Whether its baked pictures are there, so that all its shaders can be built. */
   ready(): boolean;
   /** Whether something of it is laid over the picture now (`Stage.over`). */
@@ -274,9 +274,9 @@ export class LookFx {
   readonly guests: Guest[] = [];
   calm = false;
   noShake = false;
-  /** How strongly the air wavers over fire, 0-1. */
+  /** How strongly the air wavers over fire: 1 = over burning oil, and no more than that when flashes are reduced. */
   get hotAir(): number {
-    return Math.max(this.quality === 'light' ? 0 : this.flames.heat, ...this.guests.map((g) => g.hotAir?.() ?? 0));
+    return Math.max(this.quality === 'light' ? 0 : this.flames.heat, ...this.guests.map((g) => Math.min(g.hotAir?.() ?? 0, this.calm ? 1 : Infinity)));
   }
   get bakedMB(): number {
     return (this.bake?.bytes ?? 0) / 1048576 + this.flames.bakedMB;

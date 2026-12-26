@@ -213,7 +213,7 @@ const GROUND_F = /* glsl */ `
     vec4 m = in3 ? metal(mu) : vec4(0.0);
     vec2 baked2 = texture2D(tS, at).ba; float G = baked2.x;
     // its rim is torn: bays run in, tongues run out
-    if (G > 0.004) { float bay = smoothstep(0.34, 0.7, n2(P.xz * 0.75 + 31.0) * 0.62 + n2(P.xz * 2.2 + 7.0) * 0.38) * (1.0 - smoothstep(0.6, 1.0, G)); G = max(G - 0.6 * bay, 0.0) / (1.0 - 0.6 * bay); }
+    if (G > 0.004) { float bay = smoothstep(0.34, 0.7, n2(P.xz * 1.15 + 31.0) * 0.62 + n2(P.xz * 2.7 + 7.0) * 0.38) * (1.0 - smoothstep(0.6, 1.0, G)); G = max(G - 0.44 * bay, 0.0) / (1.0 - 0.44 * bay); }
     if (max(max(L.r, m.a), max(G, baked2.y)) < 0.004) discard;
     if (L.r > 0.004 && aboard > 0.0) {
       float r1 = deep(uv + vec2(tx.x, 0.0)), l1 = deep(uv - vec2(tx.x, 0.0)), t1 = deep(uv + vec2(0.0, tx.y)), b1 = deep(uv - vec2(0.0, tx.y));
