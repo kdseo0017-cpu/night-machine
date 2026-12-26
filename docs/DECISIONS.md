@@ -4,7 +4,7 @@ Newest last. Each entry: date, decision, and (where given) the reason. Claude re
 
 ## 2026-12-18 — concept
 - Target: PC first (Steam), English-speaking market.
-- The base is a moving machine (a tracked land vehicle). Its engine draws power. Generator at the heart; its output splits three ways: **engine / home / defense**. *(Refined 2026-12-21: the tracks are track pods at the machine's corners, not long side tracks. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)*
+- The base is a moving machine (a tracked land vehicle). Its engine draws power. Generator at the heart; its output splits three ways: **engine / home / defense**. *(Refined 2026-12-21: the tracks are track pods at the machine's corners, not long side tracks. See "2026-12-21 — modules and corner track pods; ground, room light strips, monster look; look-dev round 5".)* *(Changed 2026-12-26: from the 14th file the engine burns fuel directly and takes no power. See addendum 46.)*
 - Endless-night tone. Outside the machine is always dangerous. No scheduled day/night combat. *(2026-12-19: the moon still turns once every 24 hours, so there is a day, but it stays dim and overcast, in line with the director's 12-18 concept of darkness and a weak day. See the 2026-12-19 dark era lore.)*
 - Raids are random, in the style of a storyteller that alternates tension and rest. **Every raid is announced by an alarm before contact.** (Surprise contact is deferred to later events.)
 - Real time with pause and orders. No direct character control.
@@ -36,16 +36,16 @@ Newest last. Each entry: date, decision, and (where given) the reason. Claude re
 Status words: **Decided** (the director said so), **Leaning** (the director's current preference, not final), **Open** (not decided yet).
 
 ### Combat: what counts as combat
-- **Decided — combat means the lever is down.** The machine is anchored and its turrets are switched on, with home power moved into the defenses. Every "during combat" rule below applies only in this state. A machine that is moving while monsters chase and hit it is in *peacetime*.
-- **Decided — the machine has two states, anchored and moving.** While moving, turrets cannot fire (vibration and aiming), and otters cannot shoot either. Starting and anchoring both take a short delay; turrets cannot fire while the anchor is folding or deploying. *(Changed 2026-12-20: otters now shoot whatever the lever; while the machine moves, shots at outside targets that do not move with it lose a lot of accuracy. Turrets are unchanged. See "2026-12-20 — otter guns, combat gear, rack".)*
+- **Decided — combat means the lever is down.** The machine is anchored and its turrets are switched on, with home power moved into the defenses. Every "during combat" rule below applies only in this state. A machine that is moving while monsters chase and hit it is in *peacetime*. *(Changed 2026-12-26: from the 14th file turrets may fire and the lever may be down while the machine drives, with less accuracy. See addendum 46.)*
+- **Decided — the machine has two states, anchored and moving.** While moving, turrets cannot fire (vibration and aiming), and otters cannot shoot either. Starting and anchoring both take a short delay; turrets cannot fire while the anchor is folding or deploying. *(Changed 2026-12-20: otters now shoot whatever the lever; while the machine moves, shots at outside targets that do not move with it lose a lot of accuracy. Turrets are unchanged. See "2026-12-20 — otter guns, combat gear, rack".)* *(Changed 2026-12-26: from the 14th file turrets may fire and the lever may be down while the machine drives, with less accuracy. See addendum 46.)*
 - **Decided — raids cannot be skipped by running away.** This replaces the 12-18 wording "so running away is possible". There is no artificial engine lock. Instead: *(Confirmed 2026-12-24: this stands with free movement too. See "2026-12-24 (addendum 19) — the first dark era played in the new look: fuel tank, the crew's life, moving anywhere", "Correction".)*
   1. monsters are faster than the machine; *(Changed 2026-12-20: twice as fast. See "2026-12-20 — monster behavior, speed, alarm, gear swap".)*
-  2. turrets cannot fire while moving;
+  2. turrets cannot fire while moving; *(Changed 2026-12-26: from the 14th file turrets may fire and the lever may be down while the machine drives, with less accuracy. See addendum 46.)*
   3. monsters follow to the end.
 - **Decided — running to buy time while the outer walls hold is natural play.** An example is repairing the one thing that wins the fight. Because a chase is peacetime, work and repair go on during it. *(Confirmed 2026-12-24: this stands with free movement too. See "2026-12-24 (addendum 19) — the first dark era played in the new look: fuel tank, the crew's life, moving anywhere", "Correction".)*
 
 ### Combat: rules while the lever is down
-- **Decided — the colony clock freezes during combat.** *(Narrowed later the same day: the clock freezes only while the lever is down and a raid is active. See "2026-12-19 (later) — lever and dark era".)*
+- **Decided — the colony clock freezes during combat.** *(Narrowed later the same day: the clock freezes only while the lever is down and a raid is active. See "2026-12-19 (later) — lever and dark era".)* *(Changed 2026-12-26: from the 14th file the colony clock no longer stops in a fight. See addendum 46.)*
 - **Leaning — what pauses and what keeps running.** The director's split is not final.
   - Paused: physiology, routine and domestic work. That covers food spoilage, bed healing, routine mood changes, day and weather timers (the weather effects already in place stay), construction, hauling, cooking and research. Mood changes only from combat events.
   - Real time: first aid, door use, ammo and fuel resupply, carrying the wounded, and combat actions. *(Changed 2026-12-20: nothing uses ammo now — turrets run on power and otters' guns need none — so only fuel resupply is left here. See "2026-12-20 — walking directions, otter gun ammo, darkness".)* *(2026-12-20, Claude's reading: fuel now burns only on the colony clock, so nothing is refuelled while the clock is frozen, and fuel resupply drops out too. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)*
@@ -138,7 +138,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 ## 2026-12-19 (later) — lever and dark era
 
 ### Lever
-- **Decided — the colony clock freezes only while the lever is down and a raid is active.** A raid is active from its alarm until the last monster dies. Lowering the lever cannot buy free time.
+- **Decided — the colony clock freezes only while the lever is down and a raid is active.** A raid is active from its alarm until the last monster dies. Lowering the lever cannot buy free time. *(Changed 2026-12-26: from the 14th file the colony clock no longer stops in a fight. See addendum 46.)*
 - **Decided — the lever is locked until a raid's alarm sounds.** At the alarm it lights up and can be pulled.
 - **Decided — after the raid, the player raises the lever by hand.**
   - Until then the machine is still in combat: no repair or construction, and the rooms stay dark. The colony clock runs again, though. *(Changed 2026-12-20: the rooms stay on cold blue-grey emergency light, not dark. See "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 11) — the director's eye: too many colours aboard; who checks the pictures".)*
@@ -158,7 +158,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
   - This fits the 12-18 tone rule: an anomaly with one consistent rule, not a light mechanic.
 
 ### Dark era rules
-- **Decided — no new raids start during the dark era warning.**
+- **Decided — no new raids start during the dark era warning.** *(Changed 2026-12-26: from the 14th file no raid starts in the last 6 hours before the dark era. See addendum 46.)*
 - **Decided — monsters still present when the dark era begins are swallowed by the dark and vanish within 3 s.**
   - Presentation goal: a threatening enemy instantly overwhelmed by cosmic horror.
   - The MVP shows a simple version (darkness sweeps in, the monsters disappear). The full effect waits for the art overhaul.
@@ -166,11 +166,11 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — the run-and-hold escape is allowed.** The machine runs from a raid that began just before the warning, the walls hold, and the dark swallows the monsters.
   - It is an intended high-risk gamble and a signature horror moment.
   - It is possible only in the short window before each dark era, not as a standing way to skip raids.
-  - Turrets cannot fire while moving, so the walls take the damage, and wrecks cost 25% to fix.
+  - Turrets cannot fire while moving, so the walls take the damage, and wrecks cost 25% to fix. *(Changed 2026-12-26: from the 14th file turrets may fire and the lever may be down while the machine drives, with less accuracy. See addendum 46.)*
   - No slowdown rule is added.
 - **Decided — standing still during the dark era starts a 15-s grace.** This applies at the dark era's start or at any later point. If the machine is not moving when the grace ends, it is swallowed (game over). *(Refined 2026-12-22: if the machine still stands when the dark era begins, the game first pauses itself once. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)* *(Changed 2026-12-22: one dark era now has 30 s of standing in all, at most 15 s at a stretch. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
   - Reason: a misclick on "anchor" must not end the game at once.
-  - A machine that stalls for lack of fuel or power also gets a tense last chance to restart while the dark closes in. *(Changed 2026-12-20: the MVP has no restart tool, so a machine out of fuel in the dark era is swallowed when the grace ends; the grace still covers a misclick on "anchor". See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
+  - A machine that stalls for lack of fuel or power also gets a tense last chance to restart while the dark closes in. *(Changed 2026-12-20: the MVP has no restart tool, so a machine out of fuel in the dark era is swallowed when the grace ends; the grace still covers a misclick on "anchor". See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-26: from the 14th file a generator without fuel stops and the player starts it again by hand; otters can dig shale by hand. See addendum 46.)*
 - **Starting value — the dark era lasts 2 days in each 10-day cycle.** It is a config value inside the director's "2–3 days". *(2026-12-22: in the MVP they bring no new events and are the time for housework. See "2026-12-22 (addendum 6) — what happens during the dark era".)* *(Changed 2026-12-24: rarer and longer, numbers open. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
 
 ### Open
@@ -180,7 +180,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 
 ## 2026-12-19 (later) — dark era warning
 - **Decided — the dark era warning lasts 2 game hours (1 min at 1× speed).** It is a config value. *(Refined 2026-12-22: it is the second of three steps, and it sets the game speed back to 1×. See "2026-12-22 (addendum 5) — preparing for the dark era, warnings, departure".)*
-  - No new raids start during the warning, so the run-and-hold gamble must last at least 1 minute.
+  - No new raids start during the warning, so the run-and-hold gamble must last at least 1 minute. *(Changed 2026-12-26: from the 14th file no raid starts in the last 6 hours before the dark era. See addendum 46.)*
   - Reason: mood. The director had named 2 hours as the option "for atmosphere".
 
 ## 2026-12-19 (later) — armed otters, turrets on their own, working title
@@ -227,9 +227,9 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - The four states that follow. The combat-gear action list reuses the 12-19 "real time" leaning list, which is still leaning.
   - Peacetime, work clothes: the colony clock runs. All work (domestic, construction, repair, hauling, treatment). Unarmed.
   - Peacetime, combat gear (manual stance): the clock runs. Shooting, stopping bleeding, carrying the wounded, door use, resupply (whether otters resupply turrets is still open). No domestic work, construction or repair. *(Changed 2026-12-20: turrets have no ammo, so otters never resupply them. See "2026-12-20 — strike spots, firing steps, turret power, swarm".)*
-  - Wartime (lever down), combat gear: the clock is frozen while a raid is active, and runs after it ends until the lever is raised. The same actions, plus moving turrets (leaning). No repair or construction. *(Changed 2026-12-25: turrets are not moved during a raid. See "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)*
-  - Wartime, work clothes (forced only): the clock follows the lever. Stopping bleeding, carrying, resupply, door use. No shooting.
-  - The colony clock depends only on the lever and an active raid. Clothing and the manual stance never freeze it.
+  - Wartime (lever down), combat gear: the clock is frozen while a raid is active, and runs after it ends until the lever is raised. The same actions, plus moving turrets (leaning). No repair or construction. *(Changed 2026-12-25: turrets are not moved during a raid. See "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)* *(Changed 2026-12-26: from the 14th file the colony clock no longer stops in a fight. See addendum 46.)*
+  - Wartime, work clothes (forced only): the clock follows the lever. Stopping bleeding, carrying, resupply, door use. No shooting. *(Changed 2026-12-26: from the 14th file the colony clock no longer stops in a fight. See addendum 46.)*
+  - The colony clock depends only on the lever and an active raid. Clothing and the manual stance never freeze it. *(Changed 2026-12-26: from the 14th file the colony clock no longer stops in a fight. See addendum 46.)*
 - *Claude's reading (not stated by the director), edge handling:* taking gear off works anywhere. If the rack is wrecked or out of reach, the gear is left beside it and goes back in once the rack is repaired, so otters never get stuck unable to work. Putting gear on needs a working rack, so if the rack is wrecked when the alarm sounds, nobody can change and only the turrets fight.
 
 ### Combat rack
@@ -355,10 +355,10 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
   - Open: the step's materials and build time (with the build list); which otter goes to which step (system catalog question Q105: all automatic, a per-otter table, or automatic with per-otter overrides in the rack's Equipment window).
 
 ### Turret power
-- **Decided — turrets use power only, with no ammo, in the MVP and later.** Power is their ammo: lowering the lever moves home power into the defenses, and the turrets fire. *(Refined 2026-12-20: power caps turret fire; with too little power, every turret fires more slowly by the same ratio. See "2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement".)*
+- **Decided — turrets use power only, with no ammo, in the MVP and later.** Power is their ammo: lowering the lever moves home power into the defenses, and the turrets fire. *(Refined 2026-12-20: power caps turret fire; with too little power, every turret fires more slowly by the same ratio. See "2026-12-20 — breach entry values, mortar numbers, first strike kept; generator power and placement".)* *(Changed 2026-12-26: turrets get ammunition after all; it is tried in a test file first, after the 14th file. See addendum 46.)*
   - *Claude's reading:* "later" covers the mortar and sniper turrets still to come. Ops had proposed looking at ammo again for them; the director's answer settles that.
-  - So otters never refill turrets. Where turret items are stored stays open (heritage question 6).
-  - Rejected: a magazine in each turret, refilled by otters carrying ammo crates; automatic supply from a linked ammo store.
+  - So otters never refill turrets. Where turret items are stored stays open (heritage question 6). *(Changed 2026-12-26: turrets get ammunition after all; it is tried in a test file first, after the 14th file. See addendum 46.)*
+  - Rejected: a magazine in each turret, refilled by otters carrying ammo crates; automatic supply from a linked ammo store. *(Changed 2026-12-26: turrets get ammunition after all; it is tried in a test file first, after the 14th file. See addendum 46.)*
   - Reasons (from ops' proposal): power is the game's identity, and the lever rule stays one line; the crew is only 3 to 8 otters, so every ammo carrier would leave a firing step empty; and ammo storage need not be decided now.
   - Trade-off accepted: the MVP has no scenes of otters running with ammo crates. A combat choice that stays is, for example, "shoot from a step, or carry a wounded crewmate".
 
@@ -611,14 +611,14 @@ Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the g
   - *(2026-12-21: spells and the battery both come after the MVP. After the director's re-evaluation, the leaning is that a battery arrives with spells. See "2026-12-21 — tone of the game; battery and spells after the MVP; story parked; module overlap and size; look-dev rounds 5 and 6".)* *(Changed 2026-12-25: the leaning is now that what were to be spells become heavy guns on the base, aimed by hand. See "2026-12-25 (addendum 40) — the generator at the centre, one trunk, softening flames, the gate, wounds, the fourth otter".)*
 
 ### What the generator burns
-- **Decided — the heart generator burns fuel ore mined by the drill (ops' option (a)).** The machine mines while anchored and burns fuel while running, so storing enough to run through the dark era becomes the survival plan. *(Clarified 2026-12-20: fuel burns only while the machine runs, at a steady rate per second of running; power while anchored costs no fuel. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22: the fuel ore is now called shale. See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)* *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+- **Decided — the heart generator burns fuel ore mined by the drill (ops' option (a)).** The machine mines while anchored and burns fuel while running, so storing enough to run through the dark era becomes the survival plan. *(Clarified 2026-12-20: fuel burns only while the machine runs, at a steady rate per second of running; power while anchored costs no fuel. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-22: the fuel ore is now called shale. See "2026-12-22 (later) — storage racks, room bonuses, materials and devices, repair speed, feedback on the first playable".)* *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-26: from the 14th file the generator always runs at full output and burns a fixed amount of fuel by its tier. See addendum 46.)*
   - Reason (from ops' proposal): it ties the endless drill to the dark era that forces the machine to run, keeps "a machine that stalls for lack of fuel" possible, and leaves power growth to research and crafting upgrades, which are domestic work. The director sees room to grow the setting from it, and to tie it to domestic work. *(Changed 2026-12-23, the part about the endless drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
   - Rejected: (b) farmed crops as bio-fuel, where food and fuel would compete for the same fields and could shake the 7-day no-intervention gate; (c) a fuel-free core, which would drop "out of fuel" and leave the drill mining materials only.
-- **Decided — fuel burns only on the colony clock.** While a raid is active and the clock is frozen, the generator burns nothing, so fighting costs no fuel: fuel is the journey's resource, power the fight's.
+- **Decided — fuel burns only on the colony clock.** While a raid is active and the clock is frozen, the generator burns nothing, so fighting costs no fuel: fuel is the journey's resource, power the fight's. *(Changed 2026-12-26: from the 14th file the clock does not stop in a fight and the generator always burns a fixed amount of fuel. See addendum 46.)*
   - Rejected: burning fuel during a raid as the turrets draw power, which would let a long raid eat the fuel kept for the dark era.
 - *Claude's reading (not stated by the director):*
-  - Fuel resupply drops out of the real-time actions during combat, since nothing burns while the clock is frozen.
-  - A machine that runs out of fuel in the dark era cannot mine more, because standing still starts the 15-s grace, so a restart tool is needed. *(Changed 2026-12-20: the MVP has no restart tool; such a machine is lost. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
+  - Fuel resupply drops out of the real-time actions during combat, since nothing burns while the clock is frozen. *(Changed 2026-12-26: from the 14th file the clock does not stop in a fight and the generator always burns a fixed amount of fuel. See addendum 46.)*
+  - A machine that runs out of fuel in the dark era cannot mine more, because standing still starts the 15-s grace, so a restart tool is needed. *(Changed 2026-12-20: the MVP has no restart tool; such a machine is lost. See "2026-12-20 — fuel only while running; the drill; no restart tool".)* *(Changed 2026-12-26: from the 14th file a generator without fuel stops and the player starts it again by hand; otters can dig shale by hand. See addendum 46.)*
 - Next to ask: how the engine and home share power while the machine runs; how the drill splits its output between fuel ore and materials; the restart tool (the auxiliary generator is still open). *(The first was answered 2026-12-20: the engine first. See "2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks".)* *(The other two were answered later on 2026-12-20. See "2026-12-20 — fuel only while running; the drill; no restart tool".)*
 
 ## 2026-12-20 — engine-first power; look-dev round 3 result; art direction; night and dark-era looks
@@ -626,7 +626,7 @@ Answers to monster lab round 4 (`experiments/monster-lab`, round 4) and to the g
 Answers given after look-dev round 3 and question ⑥-6, and the director's art direction. `docs/ART_DIRECTION.md` (new, v0.1) holds the visual details; this entry records the decisions and what they change here.
 
 ### Power while the machine runs
-- **Decided — while the machine runs, the engine takes the power it needs first, and home gets the rest (ops' option (a)).**
+- **Decided — while the machine runs, the engine takes the power it needs first, and home gets the rest (ops' option (a)).** *(Changed 2026-12-26: from the 14th file the engine burns fuel directly and takes no power. See addendum 46.)*
   - Reason (director): survival in the dark era and chases depend on the machine's speed, so it must hold no matter what.
   - Rejected: (b) home first, the machine slowing; (c) both slowed by the same ratio, as turrets are.
   - Ops' note: home then needs its own "power %" display. Room lights show it too (see "Art direction" below).
@@ -687,9 +687,9 @@ Answers given after look-dev round 3 and question ⑥-6, and the director's art 
 Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MVP. The director wants the relation between the generator, fuel and power worked out in more detail later; the MVP goes with the rules below.
 
 ### Fuel while anchored
-- **Decided — fuel burns only while the machine runs, at a steady rate per second of running (ops' option (a)).** Power while anchored costs no fuel; the generator's output cap still holds. This settles how to read "the machine mines while anchored and burns fuel while running" in "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel".
+- **Decided — fuel burns only while the machine runs, at a steady rate per second of running (ops' option (a)).** Power while anchored costs no fuel; the generator's output cap still holds. This settles how to read "the machine mines while anchored and burns fuel while running" in "2026-12-20 — breach entry shape, mortar power and range; lever lighting, no battery, drill fuel". *(Changed 2026-12-26: from the 14th file the generator always runs at full output and burns a fixed amount of fuel by its tier. See addendum 46.)*
   - The fuel gauge then reads as how much farther the machine can run, and the fuel needed for the dark era is one number.
-  - The director's reading: while anchored, the heart generator idles and keeps supplying power even with no fuel.
+  - The director's reading: while anchored, the heart generator idles and keeps supplying power even with no fuel. *(Changed 2026-12-26: from the 14th file the generator stops when the fuel is gone and is started again by hand. See addendum 46.)*
   - Rejected: (b) fuel burns whenever the colony clock runs, by the power used, which would leave a base with no fuel dark even while anchored; (c) fuel burns only while running, but by the power the engine and home use.
 
 ### The drill: what it mines
@@ -718,7 +718,7 @@ Answers to questions ⑥-7 to ⑥-10, the last of the generator topic for the MV
 - How many drills. *(Decided 2026-12-22: several. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
 - Numbers: the generator's output, the engine's and the drill's draw, fuel per second of running, and what one otter mines per hour. *(Test values set 2026-12-22. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
 - Whether otters carry fuel ore to the heart, or the heart draws it from storage. *(Decided 2026-12-22: otters carry it to the generator's own fuel store. See "2026-12-22 (addendum 7) — the order in which the MVP is built, what goes into build 1, the generator's fuel store".)*
-- Running out of fuel while running in the light era: the machine stops, anchors and mines; whether the 5-s anchoring burns fuel.
+- Running out of fuel while running in the light era: the machine stops, anchors and mines; whether the 5-s anchoring burns fuel. *(Changed 2026-12-26: from the 14th file a generator without fuel stops and the player starts it again by hand; otters can dig shale by hand. See addendum 46.)*
 - What generator upgrades raise (output, fuel efficiency). *(Partly decided 2026-12-22: a higher tier allows more modules. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 - The "power %" figures on screen for home and the drill.
 
@@ -952,7 +952,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - *Claude's reading:* there is no penalty for not dividing rooms.
 
 ### No ammo, again
-- **Decided — turrets and guns stay without ammo (director).** A passing mention of ammo the same day is to be ignored.
+- **Decided — turrets and guns stay without ammo (director).** A passing mention of ammo the same day is to be ignored. *(Changed 2026-12-26: turrets get ammunition after all; it is tried in a test file first, after the 14th file. See addendum 46.)*
 
 ### Materials and devices (MVP: tiers 1 and 2)
 - **Decided — supply differs per material, so that running and anchoring alternate (director).** Stone comes only while running; shale and ore only while anchored; wood fibre is grown indoors. *(Changed 2026-12-23, as a trial: the drill digs stone too. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)* *(Changed 2026-12-23. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
@@ -978,7 +978,7 @@ The director's answers on storage, rooms, materials and devices, and repair, and
   - The MVP has one raw metal, ore; scrap comes later.
   - The collector works by itself, and the smelter runs by itself once loaded. *(Changed 2026-12-24: the collector goes. See "2026-12-24 (addendum 19) — the first dark era played in the new look: fuel tank, the crew's life, moving anywhere".)*
   - Stone looks like smooth matt pressed blocks, since rough texture is kept for the hostile world.
-  - Chemfuel and polymer are for longer running, combat gear, medicine and advanced turrets, not for ammo.
+  - Chemfuel and polymer are for longer running, combat gear, medicine and advanced turrets, not for ammo. *(Changed 2026-12-26: turrets get ammunition after all; it is tried in a test file first, after the 14th file. See addendum 46.)*
 - **Open:** the Korean and English names of wood fibre; the starting numbers of every material; what each building costs. *(Later the same day: test values for the numbers and several costs were recorded; the names stay open. See "2026-12-22 (evening) — shale for the first dark era, floor stacks, the otters' day, crops, wood fibre".)* *(The names were decided later the same day. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)*
 
 ### Repair
@@ -1051,7 +1051,7 @@ The director's answers on starting numbers, storage on the floor, and the otters
 ### Starting numbers for the materials
 Ops' proposals, recorded with the director's approval as test values; none of them is a rule. All *[for testing]*.
 - Volume: every material 1, ore 2.
-- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour. *(Changed later the same day: that is one module; every further module adds 5. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)* *(Changed 2026-12-23, as a trial: one otter on the drill digs 15 an hour, and smelting takes twice as long. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)* *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-23: the 5 are added from the third module on. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
+- Running burns 10 shale per game hour, so two days of the dark era take 480. One otter on the drill mines 10 per hour. *(Changed later the same day: that is one module; every further module adds 5. See "2026-12-22 (last) — generator tiers cap the modules, fuel by module count, second module, racks, crop names, sight, battery use".)* *(Changed 2026-12-23, as a trial: one otter on the drill digs 15 an hour, and smelting takes twice as long. See "2026-12-23 (addendum 14) — build 2 played, stone from the drill, first answers on objects".)* *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-23: the 5 are added from the third module on. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)* *(Changed 2026-12-26: from the 14th file the generator always runs at full output and burns a fixed amount of fuel by its tier. See addendum 46.)*
 - Running collects 10 stone per hour. One wall tile costs 10 stone. *(Changed 2026-12-24: 15 stone. See "2026-12-24 (addendum 22) — precious defences: dearer walls and turrets, reinforced concrete".)*
 - Smelting: 2 ore make 1 steel. Crafting: 3 steel make 1 component.
 - Refining: 2 shale make 1 chemfuel, which runs the machine as far as 3 shale; 3 shale make 1 polymer.
@@ -1118,7 +1118,7 @@ None of this is in the MVP. It sets the direction for the first steps after it. 
 - **Decided — it is an early-to-mid-game turret, and its range is never stretched to keep it useful later (the director's idea).** Later it keeps a few places where monsters gather, for example beside a wall that tends to break. *(Changed 2026-12-26: its heat reaches further than the range in which it picks a target, for the base of the early and middle game. See "2026-12-26 (addendum 45) — reach of the flame turret, crops, the power card, and fuel before the dark".)*
 - **Decided — range 4 tiles, and half the power of a basic turret** *[for testing]* (approved). *(Changed 2026-12-25: range 6. See "2026-12-25 (addendum 37) — notes of the director while playing build 3, light versions 3 to 7".)* *(Changed 2026-12-25: range 7. See "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)*
   - Reasons (ops): it covers the ground closer than the mortar's 3-tile minimum range, and monsters pushed back 2 tiles by the shockwave launcher are still within its reach. The generator's output is shared by every turret, so one facing away from the raid would otherwise cost too much.
-- **Decided — chemfuel is spent only to build it; firing uses power alone (approved).** This keeps "turrets and guns stay without ammo". *(Changed 2026-12-25: building it costs 30 steel and no refined fuel. See "2026-12-25 (addendum 37) — notes of the director while playing build 3, light versions 3 to 7".)* *(Changed 2026-12-25: the flame turret costs 30 steel, 1 component and 20 refined fuel. See "2026-12-25 (addendum 40) — the generator at the centre, one trunk, softening flames, the gate, wounds, the fourth otter".)*
+- **Decided — chemfuel is spent only to build it; firing uses power alone (approved).** This keeps "turrets and guns stay without ammo". *(Changed 2026-12-25: building it costs 30 steel and no refined fuel. See "2026-12-25 (addendum 37) — notes of the director while playing build 3, light versions 3 to 7".)* *(Changed 2026-12-25: the flame turret costs 30 steel, 1 component and 20 refined fuel. See "2026-12-25 (addendum 40) — the generator at the centre, one trunk, softening flames, the gate, wounds, the fourth otter".)* *(Changed 2026-12-26: turrets get ammunition after all; it is tried in a test file first, after the 14th file. See addendum 46.)*
 - *Ops' desk check:* two flame turrets on the side the raid came from cut the time to clear 50 bare and 8 shelled monsters from about 140 s to 48 s; on the far side they changed nothing. Moving them before a raid is the point of this turret.
 
 ### 30 mm autocannon
@@ -1163,7 +1163,7 @@ None of this is in the MVP. It sets the direction for the first steps after it. 
 - The director won both recorded games and found the second pass clearly tenser and more fun. It took 13 min 48 s, inside the 10 to 15 minutes aimed for; the last raid wrecked 6 walls and 2 turrets and downed no otter.
 
 ### Turret power
-- **Decided — every turret always draws 10% of its power as standby, and the other 90% only while it has a target (director).** A wrecked turret draws nothing. Until now every turret drew its full power whether or not it had a target.
+- **Decided — every turret always draws 10% of its power as standby, and the other 90% only while it has a target (director).** A wrecked turret draws nothing. Until now every turret drew its full power whether or not it had a target. *(Changed 2026-12-26: from the 14th file turrets draw nothing on standby. See addendum 46.)*
   - Reasons (director): with raids coming from one side, turrets facing away should not take firepower from the others; but with no standby at all, covering every wall with turrets would pay.
   - Ops' test in the game's own engine (generator output 5 basic turrets, one raid of 40, 24 to 40 games each, when overloaded turrets still slowed down): with no standby, 8 / 16 / 32 turrets took 37 / 29 / 26 s to clear the raid after contact, better without end. With 10%, 8 / 12 / 16 took 38 / 35 / 36 s and 32 won only 8 games of 24. With 15%, 16 turrets already did worse than 8. At output 13, 32 turrets still paid with 10%.
   - Rejected: slowing by the square of the ratio, with which one more firing turret weakens the whole defense; a minimum distance between turrets, and a cap per module or in total, which add rules to learn.
@@ -1203,14 +1203,14 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
 - **Decided — the second module becomes affordable around day 4–5 (director),** well before the first dark era, so that the refinery can still help to prepare for it. *(Changed 2026-12-23: the second module is there from the start; the day for a bought one is open. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
 
 ### Fuel while running
-- **Decided — fuel use follows the number of modules: the first module counts as heavy, because it carries the generator, and every further module adds half as much (director).** This replaces ops' proposal of 15% more per module. *(Changed 2026-12-23: the half counts from the third module on. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
-  - With today's test value for one module that is 10 shale per game hour for the first and 5 for each further one *[for testing]*. A dark era of two days then takes 480 shale with one module, 720 with two, 960 with three, 1200 with four and 1680 with six. *(Changed 2026-12-23: two modules burn 10; the 5 are added from the third on. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
+- **Decided — fuel use follows the number of modules: the first module counts as heavy, because it carries the generator, and every further module adds half as much (director).** This replaces ops' proposal of 15% more per module. *(Changed 2026-12-23: the half counts from the third module on. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)* *(Changed 2026-12-26: from the 14th file the generator always runs at full output and burns a fixed amount of fuel by its tier. See addendum 46.)*
+  - With today's test value for one module that is 10 shale per game hour for the first and 5 for each further one *[for testing]*. A dark era of two days then takes 480 shale with one module, 720 with two, 960 with three, 1200 with four and 1680 with six. *(Changed 2026-12-23: two modules burn 10; the 5 are added from the third on. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)* *(Changed 2026-12-26: from the 14th file the generator always runs at full output and burns a fixed amount of fuel by its tier. See addendum 46.)*
   - *Ops' count:* burned as chemfuel, those become 320, 480, 640, 800 and 1120 shale mined. A machine with two modules that refines everything needs as much shale as one with a single module that burns it raw. *(Changed 2026-12-23: two modules burn 10 and the 5 are added from the third on, so the counts for two modules and more are lower. See "2026-12-23 (addendum 18) — a new start: two modules torn off a big base".)*
   - Building material still has no effect on weight. The engine's power draw does not grow with the modules (approved).
 
 ### Battery (after the MVP)
 - **Decided — the battery stays where it was planned, after the MVP and together with spells (director).** For now it is the only auxiliary power device.
-- **Decided — turrets run on live power. Spells, and a few top-tier turrets that plainly need enormous power, also spend stored energy; such a turret uses live power plus a share of the battery with every shot (director).**
+- **Decided — turrets run on live power. Spells, and a few top-tier turrets that plainly need enormous power, also spend stored energy; such a turret uses live power plus a share of the battery with every shot (director).** *(Changed 2026-12-26: the big spell guns use power chips made from left-over power, carried and loaded like ammunition; a fixed capacitor is dropped. See addendum 46.)*
   - *Ops' note:* ordinary turrets never draw on the battery, so more batteries do not make them stronger.
 
 ### Racks
@@ -1247,10 +1247,10 @@ Numbers marked *[for testing]* are starting values to tune by play. "Approved" m
 - **Decided — power is counted in large whole numbers (director): a basic turret draws 100.** The old game had to multiply all its power numbers by 10 midway. Earlier entries that count in basic turrets are multiplied by 100.
 - All *[for testing]* (approved):
   - Generator output: 500 at tier 1, 900 at tier 2, 1300 at tier 3. If 1300 proves too little in play, it is raised.
-  - Engine 300 while running, whatever the number of modules. Drill 150. *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone; the rig that pumps shale keeps the 150 power [for testing] but needs no otter. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
+  - Engine 300 while running, whatever the number of modules. Drill 150. *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone; the rig that pumps shale keeps the 150 power [for testing] but needs no otter. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-26: from the 14th file the engine burns fuel directly and takes no power. See addendum 46.)*
   - Smelter and refinery 100 each; stove, workbench and research bench 50 each. These five draw only while they work.
   - Freezer rack 10; one tile of potato 10; both all the time.
-  - Turrets: flame 50, basic 100, mortar 200, 30 mm 400, of which 10% is standby.
+  - Turrets: flame 50, basic 100, mortar 200, 30 mm 400, of which 10% is standby. *(Changed 2026-12-26: from the 14th file turrets draw nothing on standby. See addendum 46.)*
 - **Decided — when home needs more than there is, freezer racks and potatoes get their power first, and only the drills and the working devices slow down (outside assistant, approved).** This changes "all of them slow by the same ratio". *(Changed 2026-12-23, the part about the drills: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)*
 
 ### The signal monster (after the MVP)
@@ -1272,7 +1272,7 @@ Numbers marked *[for testing]* are starting values to tune by play. The director
 - **Decided — the upgrade to tier 2 comes right after the first dark era, around days 11–13 (director).** It costs 12 components, 60 steel and 48 hours of research *[for testing]*. No date blocks it: a player who puts everything into research can have it earlier. *(Open again 2026-12-24. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)* *(See also "2026-12-24 (addendum 32) — first numbers for the new rhythm: a raid every four days, the first dark era around day 25 for four days".)*
 - **Proposed (ops, not answered one by one):**
   - One otter works on the generator for about 6 hours, and power keeps flowing meanwhile. A raid only pauses the work, as it pauses all domestic work.
-  - While running, power goes to the engine first, then to freezer racks and potatoes, then to everything else.
+  - While running, power goes to the engine first, then to freezer racks and potatoes, then to everything else. *(Changed 2026-12-26: from the 14th file the engine burns fuel directly and takes no power. See addendum 46.)*
 
 ### How the crew grows
 - **Decided — new otters are found through distress signals, and a battle must be won to bring them in (director),** in the manner of some quests in RimWorld.
@@ -1428,7 +1428,7 @@ Numbers marked *[for testing]* are starting values to tune by play.
   - Put off: breakdowns or choices that come up during the run (option (b)). They are added only if play shows that the two days are dull.
 - *Ops' count — what today's rules already do in those two days:*
   - The drill stands still and no raid comes, so the otters' hands are free. The collector brings in 480 stone. *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-24: the collector goes. See "2026-12-24 (addendum 19) — the first dark era played in the new look: fuel tank, the crew's life, moving anywhere".)*
-  - At generator tier 1 the engine takes 300 of 500. With five freezer racks and six tiles of potato, 90 are left, less than a research bench and a smelter need together. What to run becomes the choice.
+  - At generator tier 1 the engine takes 300 of 500. With five freezer racks and six tiles of potato, 90 are left, less than a research bench and a smelter need together. What to run becomes the choice. *(Changed 2026-12-26: from the 14th file the engine burns fuel directly and takes no power. See addendum 46.)*
   - Generator tier 2, 48 hours of research, takes two level 5 otters at two benches exactly two days of 12 working hours.
 
 ### Speed, and how it ends
@@ -1616,9 +1616,9 @@ The director looked at eight pictures without being told where they came from or
 
 ### The screen
 - **Decided — no text or figures are added to the screen to explain a rule (director).** The usual screen stays empty. A thing is shown where and when the player deals with it, and rather as a shape than as a sentence. Whoever proposes a line of text for the screen proposes the picture instead. *(This is about the usual screen of play, not about windows the player opens: 2026-12-25, addendum 35.)* *(Changed 2026-12-25: this covers only needless explanations of rules over the 3D world. See "2026-12-25 (addendum 39) — the baseline for the whole screen".)*
-- **Decided — standby power and the turrets that could fire are shown only while a turret is being placed (director).** This changes "what the screen shows" of 2026-12-22: the figure at the top during a raid goes. *(Changed 2026-12-25: a slim bar also stands at the lever during a raid. See "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)*
+- **Decided — standby power and the turrets that could fire are shown only while a turret is being placed (director).** This changes "what the screen shows" of 2026-12-22: the figure at the top during a raid goes. *(Changed 2026-12-25: a slim bar also stands at the lever during a raid. See "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)* *(Changed 2026-12-26: from the 14th file turrets draw nothing on standby. See addendum 46.)*
 - **The bar beside the cursor (outside assistant's design, brought by the director; ops judges it sound, for testing).** It replaces the line "Standby 140 → 150 of 500". *(Changed 2026-12-25: the bar counts what each turret draws in firing, and a slim one stands at the lever in a raid. See "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)*
-  - Its length is the output of the generator. From the left, hatched and dark: what all turrets draw standing by, planned ones included. The rest: blocks of what one basic turret needs to fire.
+  - Its length is the output of the generator. From the left, hatched and dark: what all turrets draw standing by, planned ones included. The rest: blocks of what one basic turret needs to fire. *(Changed 2026-12-26: from the 14th file turrets draw nothing on standby. See addendum 46.)*
   - When one more turret costs a block, that last block is shown breaking, and a short low click sounds once.
   - Stronger turrets later take several blocks of the same bar.
   - *Ops' count:* 14 basic turrets leave exactly 4 blocks, 15 leave 3.
@@ -2021,7 +2021,7 @@ The director's goal is a game that sells well on Steam. The points below come fr
 
 ### Tutorial and quests
 - **Decided — the tutorial is a strong hook (director):** the player sees, and partly plays, the battle and the housekeeping of a finished late-game base, as a reason to go on through the slower beginning. The story: a big base; the front gives way; some stay and resist, some detach two modules and flee; all are scattered; the game begins.
-  - The staging of great battles is one of the things the director cares about most: multiple rocket launchers, thermobaric guns, railguns, and beam spells that draw on the capacitors of the base. *(Changed 2026-12-26: the thermobaric gun is given up as a weapon; its blast becomes the impact of the rocket launcher. See "2026-12-25 and 26 (addendum 41) — the great weapons, the bunker, the first dark era on day 25, the 12th file".)*
+  - The staging of great battles is one of the things the director cares about most: multiple rocket launchers, thermobaric guns, railguns, and beam spells that draw on the capacitors of the base. *(Changed 2026-12-26: the thermobaric gun is given up as a weapon; its blast becomes the impact of the rocket launcher. See "2026-12-25 and 26 (addendum 41) — the great weapons, the bunker, the first dark era on day 25, the 12th file".)* *(Changed 2026-12-26: the big spell guns use power chips made from left-over power, carried and loaded like ammunition; a fixed capacitor is dropped. See addendum 46.)*
   - *Not said:* whether it moves from "after the MVP" (addendum 18) into the MVP.
 - **Leaning (director) — quests in the manner of a storyteller give the early game its goals.** The quest that brings the fourth otter is less random and largely fixed; something at that place, or left after the enemy is beaten, tells of the dark era and how to live through it. The otters under the player's command never speak to the player.
 
@@ -2260,7 +2260,7 @@ The director worked out this baseline with an outside assistant and passed it on
 - **Decided — the flame turret is aimed by hand by picking a monster (director).** Alone it aims at the nearest as now. Left click on the turret, right click on a monster: it burns that one until it is dead or out of range, then aims by itself again; also while paused. Build after the coming file. The outside assistant advised a direction instead, because single monsters get tiring with many turrets. *Ops, for testing:* a double click picks all flame turrets, so that one click sends them all. *(Changed 2026-12-26: it can also be sent at empty ground, to soften those at the end of its reach. See "2026-12-26 (addendum 45) — reach of the flame turret, crops, the power card, and fuel before the dark".)*
 - **Leaning (director) — what were to be spells become heavy guns that stand on the base and are aimed by hand.** "The most fun would be to click a strong one-shot turret late in the game and choose where it strikes"; spells never quite fitted the game. The player picks the gun and the point of impact.
   - *From the outside assistant, not decided:* three ways to handle weapons: wholly automatic (basic, mortar, later 30 mm), automatic with a hand on it (flame), by hand only (rocket battery, thermobaric gun, railgun, beam fed by the battery); no bar of skills at the bottom; aiming pauses the game as with the shockwave launcher; never firing by themselves; a glow and one sound when loaded; keys 1 to 3. *Ops' note:* 1 to 4 set the speed today, so other keys would be needed. *(Changed 2026-12-26: the thermobaric gun is given up as a weapon; its blast becomes the impact of the rocket launcher. See "2026-12-25 and 26 (addendum 41) — the great weapons, the bunker, the first dark era on day 25, the 12th file".)*
-  - *Fits:* top-tier turrets may already draw on the battery ("2026-12-22 (last)"). *Open:* what this leaves for the otters' one-off weapons (leaning of 2026-12-22), and whether heavy guns stand on walls or on the deck. Nothing is built for it now. *(Changed 2026-12-26: a gun of 2 by 2 tiles stands on a block of wall of 2 by 2 tiles; the beam gun is 3 by 3 tiles and stands on the base. See "2026-12-25 and 26 (addendum 41) — the great weapons, the bunker, the first dark era on day 25, the 12th file".)*
+  - *Fits:* top-tier turrets may already draw on the battery ("2026-12-22 (last)"). *Open:* what this leaves for the otters' one-off weapons (leaning of 2026-12-22), and whether heavy guns stand on walls or on the deck. Nothing is built for it now. *(Changed 2026-12-26: a gun of 2 by 2 tiles stands on a block of wall of 2 by 2 tiles; the beam gun is 3 by 3 tiles and stands on the base. See "2026-12-25 and 26 (addendum 41) — the great weapons, the bunker, the first dark era on day 25, the 12th file".)* *(Changed 2026-12-26: the big spell guns use power chips made from left-over power, carried and loaded like ammunition; a fixed capacitor is dropped. See addendum 46.)*
 - *Ops' measurement — why there is less steel than in build 7:* about 70% of the loss comes from the skills: at the start most work goes at 0.6 of the old speed. Prices did not change it. The rest is being looked for. One game with a smelter that runs by itself once loaded: 429 steel by day 8 instead of 284.
 - *Ops' measurement (arena; form with heat 900, cooling 0.45, before the last numbers and before the new mortar), real size:* day 15 every mixture holds 100; day 20 (36 monsters, 5 shelled) 16 basic turrets alone 53, 14 + 2 flames 90, 12 + 5 flames 93, 11 + 2 mortars 90. So from about day 20 basic turrets alone are not enough behind walls of step 1.
 - *Correction to the day 20 measurement above (lab):* the 53% of 16 basic turrets was a shortage of power, not of turrets: they ask for 1600 and the first generator gives 500. With 12 to 14 basic the first generator holds 95% at real size; with tier 2 every number from 10 up holds 100. On tier 1 more than about 14 turrets make a base weaker (standby power is the suspect, not proved).
@@ -2278,7 +2278,7 @@ The director worked out this baseline with an outside assistant and passed it on
 - *Ops' measurement — why the bots make less steel by day 8 than in the 7th file:* the skills (otters begin slower than before), all of it for one bot, 70 to 85% for another; for a bot that goes for tier 2 early also its 48 hours of research. Not the lodes, not the prices, not the starting marks. Ore is not short: about 270 lie unsmelted; the smelter lacks an otter's hours.
 - *Ops' measurement — standby (lab, day 10, 45 monsters, basic turrets only, first generator):* 4 turrets can fire at once with 8 to 14 on the walls, only 3 with 15 to 20. Held: 10 34%, 12 43%, 14 53%, 15 29%, 16 15%, 18 3%; without standby 74, 84, 94, 96, 99, 98. At real size (30 monsters) all hold 96 to 100. *Open, put to the director:* show how many can fire at once, or lower standby.
 - *Ops' measurement — raids 5, 6, 7 on tier 2, three modules, about 580 steel of turrets, walls of step 1 / 2:* 14 basic 100, 55, 33 / 100, 100, 70; 10 basic + 1 mortar + 3 flames 100, 98, 93 / all 100. 18 basic (720 steel) hold about as well as the mixes. Flames and mortars save steel and are no must.
-- **Decided — turrets keep their standby power, and the screen shows how many can fire at once (ops' recommendation, director):** in the generator's card and, before and after, while a turret is in hand. Rejected: no standby power.
+- **Decided — turrets keep their standby power, and the screen shows how many can fire at once (ops' recommendation, director):** in the generator's card and, before and after, while a turret is in hand. Rejected: no standby power. *(Changed 2026-12-26: from the 14th file turrets draw nothing on standby. See addendum 46.)*
 ### The fourth otter
 - **Decided — the fourth otter joins around days 11 to 13 of today's rhythm (director),** because three otters were felt to be too few just after the first dark era of the game as played. This replaces "the fourth otter on day 3" (2026-12-22, a leaning).
 - **Decided — some time after the third raid; the fight is 1.1 to 1.2 times the raid before it, of bare and shelled monsters; the monster after the shelled one is a commander, and it first appears in this fight (director).** *Claude's reading:* the commander comes as a second step. *(Noted 2026-12-26: the size of this fight has been measured and 0.9 to 1.0 times is proposed, not answered yet; the number in the file is still the director's. See "2026-12-25 and 26 (addendum 41) — the great weapons, the bunker, the first dark era on day 25, the 12th file".)* *(Changed 2026-12-26: 0.9 to 1.0 times is refused; the guard stays at 1.1 to 1.2 times the last raid. See "2026-12-26 (addendum 42) — how hard the game is, and five answers".)*
@@ -2344,14 +2344,14 @@ The director worked out this baseline with an outside assistant and passed it on
 - *Made in the night, not in the game (`claude/weapons-thermite` c3a54b4, clips on `claude/weapons-thermite-files`):* the iron is computed as a liquid that runs over the relief and sets as a crust. Left out so far: shimmer over the pools, sparks that split. Weak: by day the smoke hides much of the iron. Four at once must be tried on a real graphics card.
 
 ### Beam gun
-- **Decided — a spell-like turret (director).** It is 3 by 3 tiles, stands on the base and is joined to the generator and to the capacitors. Only the player fires it. The capacitors are a finite store, hoarded in quiet days and spent in a raid, so one shot has to turn the battle; that the battery does not refill quickly in battle is meant. In firing mode the game shows the place where it does the most; a click, or marking a monster, fires at once.
+- **Decided — a spell-like turret (director).** It is 3 by 3 tiles, stands on the base and is joined to the generator and to the capacitors. Only the player fires it. The capacitors are a finite store, hoarded in quiet days and spent in a raid, so one shot has to turn the battle; that the battery does not refill quickly in battle is meant. In firing mode the game shows the place where it does the most; a click, or marking a monster, fires at once. *(Changed 2026-12-26: the big spell guns use power chips made from left-over power, carried and loaded like ammunition; a fixed capacitor is dropped. See addendum 46.)*
 - **Decided — no travelling arc (director; the sweep and the arc planned earlier the same day are dropped).** The light plunges into one round place that stands still and for about 5 seconds, with shaking, sears and evaporates everything in it. Sizes of 5, 7 and 9 tiles were shown; none is chosen. What gives the rush (director): the charging, the shake at firing, and what the heat does around the place. *(Changed 2026-12-26: the beam sears a place 9 tiles across; 5 and 7 are dropped. See "2026-12-26 (addendum 42) — how hard the game is, and five answers".)*
 - **Decided — prisms (director).** The gun can fire directly: then walls block it and the range counts from the gun. Through a prism the range counts anew and the beam goes over the wall. A prism is a small building of one tile on any wall, outer or inner, and turns by itself. The beam may pass two prisms in a row, for bases of 10 to 15 modules and more. The stretch between them is limited; about 18 tiles *[ops, for testing]*.
   - Intent: in a late base the gun is hidden deep inside and prisms stand in a ring near the outer walls.
   - *Claude's reading:* two prisms are the most; the game chooses them; between them the beam runs above inner walls, furniture and otters.
 - **On trial — the sky version (director):** the gun shoots upward and the light, turned by a prism, falls out of the sky on the target; the version that aims goes on beside it. *Ops made the sky version the main one after the first pictures and told the director.*
   - *Open:* whether the prism is then something high above or still the building on the wall (ops recommends the building); the size; whether the first touch pushes or stuns, and what the halo around the circle does; whether the gun may stand on the floor; whether a light this great drives the darkness back in the dark era. *(Changed 2026-12-26: the prism is a building on the wall, also when the light falls out of the sky; the place it sears is 9 tiles across. See "2026-12-26 (addendum 42) — how hard the game is, and five answers".)*
-- *Proposed (ops, not answered yet):* exactly one supreme attack spell, and the pulse battery drawing on the same store; a gun on the floor fires only through a prism.
+- *Proposed (ops, not answered yet):* exactly one supreme attack spell, and the pulse battery drawing on the same store; a gun on the floor fires only through a prism. *(Changed 2026-12-26: the big spell guns use power chips made from left-over power, carried and loaded like ammunition; a fixed capacitor is dropped. See addendum 46.)*
 
 ### The fourth otter and the bunker
 - **Decided — the bunker is the last module of an older machine (number 2 of three pictures) (director).**
@@ -2481,7 +2481,7 @@ From the director's play of the 12th file, days 18 to 24.
   - *Claude's reading:* a ripe crop whose rack is taken down gives its whole harvest; until now it was lost. A button "harvest now" gives the early harvest without taking the rack down and says what waiting would give.
 
 ### Power in battle
-- *The director found the generator's card not intuitive in battle:* the draw on standby and while firing was not shown for each kind of turret, nor which turrets can fire together. *Ops' order, after the outside assistant's advice, for testing:* the bar keeps the form it shares with the home block (addendum 40), and only a paler shade of its colour sets standby apart from firing; for each kind its standby and its firing draw; "3 to 5 at once" with examples; in battle the rows show live who fires and who goes without; with the mouse on an outer wall the map shows which turrets would get power if the raid came there, by the game's own rule. *Left out:* a calculator to click together, because the same squares would mean a trial in peace and real fire in battle.
+- *The director found the generator's card not intuitive in battle:* the draw on standby and while firing was not shown for each kind of turret, nor which turrets can fire together. *Ops' order, after the outside assistant's advice, for testing:* the bar keeps the form it shares with the home block (addendum 40), and only a paler shade of its colour sets standby apart from firing; for each kind its standby and its firing draw; "3 to 5 at once" with examples; in battle the rows show live who fires and who goes without; with the mouse on an outer wall the map shows which turrets would get power if the raid came there, by the game's own rule. *Left out:* a calculator to click together, because the same squares would mean a trial in peace and real fire in battle. *(Changed 2026-12-26: from the 14th file turrets draw nothing on standby. See addendum 46.)*
 - *Asked by the director, measured by ops:* 2 mortars + 4 basic + 2 flames on the first generator were no bad choice. Turrets use power in steps of 45, so any total from 510 to 950 leaves the same 405 for firing; without one flame or one basic turret nothing more could fire. Of 60 raids of 45 monsters they held 95%, without one of them 90%, without both 72%.
 - *Asked by the director, measured by ops:* two mortars that fire by turns get nothing for free. A turret reloads only while it has power; in 72 raids no mortar fired more shells than its time with power allows.
 
@@ -2493,3 +2493,67 @@ From the director's play of the 12th file, days 18 to 24.
 - **The window of the fuel tank (addendum 43):** without a grain that looked like wood. *Ops:* the empty floor of the generator's bin is dark too, by the same rule.
 - *Ops, for testing:* the notice about the fourth otter says what it has a genius and talents for.
 - *Measured:* in 48 bot games the special otter was best in shooting 23 times, in building 11, crafting 9, mining 4 and research 1 time; of 26 crews without a talent for shooting 23 got a shooter.
+
+## 2026-12-26 (addendum 46) — fuel makes the power, one clock, fighting on the move, ammunition after all, and the weapons' looks
+
+From three long exchanges with the director on fuel, power and logistics, with an outside assistant's drafts, and from new pictures of the three big weapons. What this addendum changes in the rules is meant for the 14th file and later; the 13th file keeps the old rules.
+
+### Fuel, power and the generator (14th file)
+- *Claude's reading of how these were decided:* the director sent the outside assistant's draft as their answer, after ops had checked and corrected it. Points marked (director) are also in the director's own words.
+- **Decided — ordinary turrets use only the power the generator makes at that moment (director).** No store of power feeds them.
+- **Decided — power is written in kW, a tenth of the old numbers.** The first generator gives 50, the second 90. Nothing in the balance changes by that.
+- **Decided — the generator always runs at full output and burns a fixed amount of fuel:** 2 an hour for the first tier, 3 for the second. What is not used is lost. This replaces "fuel is burnt only while driving".
+- **Decided — the engine burns fuel directly and takes no power.** The draw of 300 while driving goes.
+- **Decided — turrets draw nothing on standby.** This replaces the tenth of 2026-12-22. *Ops' note:* in an earlier trial more turrets were always better when their material was left out of the count, so this is measured again.
+- **Decided — turrets also fire in peacetime with the power that is left over.** The lever takes the home's power away and gives it to the turrets, and arms the otters.
+- **Decided — when the fuel is gone the generator stops, and the player starts it again by hand.** There is no switch to turn it off in ordinary times, so that nobody saves fuel by switching.
+- *Ops' measurement (the director's 12th game, days 1 to 15):* the home used 11 to 25 kW of 50 on average, 40 at most. Fuel in proportion to use would be about 23 a day, no more than one derrick on bare ground gives; the fixed amount is 48 a day.
+- *Ops' calculation:* the four dark days need about 1,150 fuel with two modules instead of 960. The fuel up to day 25 is adjusted in the 14th file.
+
+### One clock (14th file)
+- **Decided — the colony clock no longer stops in a fight.** It replaces the decision that it freezes while the lever is down and a raid is active. *Ops' measurement:* a raid takes 60 to 110 seconds standing, 2 to 4 hours of game time; the cold rack's five hours without power, already decided, get their meaning from this.
+- **Decided — no raid starts in the last 6 hours before the dark era;** it was 2.
+- No new rule keeps otters awake in a fight: armed otters already neither eat nor sleep by themselves.
+
+### Fighting on the move (14th file)
+- **Decided — turrets may fire and the lever may be down while the machine drives.** This replaces "combat means a machine at anchor".
+- **Decided — three steps of accuracy (director):** at anchor; driving, at monsters that hold on to the wall, a little less, because the hull shakes; driving, at monsters on the ground, much less. The director starts a balance test of it. *For testing:* 1.0, 0.8 and 0.5, for otters and for turrets that fire straight.
+- **Decided — the same three steps for the mortar:** shells at monsters on the wall land where they are aimed, shells at monsters on the ground fall behind.
+  - *Ops' correction:* ops had proposed that every shell falls to the ground it was aimed at. Then a mortar hits hardly anything that clings to the wall, against the director's own principle that it makes no sense to miss what is beating on the wall.
+  - *Ops' measurement (55 monsters, 60 raids, 4 basic + 2 mortars + 2 flames), raids lost:* standing 12, every shell to the ground 44, three steps 9. Turrets massed at the rear: standing 9, three steps 0. Five basic turrets against 28 monsters, 100 raids: standing 12, driving 25.
+- **Decided — it is no fault if driving is a little better, as long as the difference is not large (director):** the fuel is the price.
+- The flame turret keeps its reach while driving; a shorter one changed nothing in the trial.
+
+### Digging shale by hand (14th file)
+- **Decided — no emergency pumping; otters dig shale by hand (director).** Shale, ore and stone stand on the same lowest step; the derrick is the efficient machine one is given at the start.
+- **Decided — shale is dug on bare ground anywhere, as the derrick does. No lumps of shale lie about (director).** Ops had proposed such lumps; rejected.
+- *Pace, for testing:* 1.5 to 2 an hour; the director asked whether the derrick's own pace of 1 would do. *Ops' proposal, not answered yet:* 2 an hour at mining level 5, which makes an unskilled otter exactly as fast as a derrick on bare ground.
+
+### Ammunition, chips and robots (after the 14th file)
+- **Decided — turrets get ammunition after all (director).** This takes back "turrets use power only, with no ammo, in the MVP and later" (2026-12-20). The director's reason: at the start there was too much to put in at once; now there is room for it. It is tried in a test file first.
+  - **Power is the condition to fire, ammunition is the time one can fire (director, on ops' wording).**
+  - Each family has its own: rounds, fuel, power chips. They are carried and loaded by hand; a turret holds a store of its own, so that in early raids an otter loads once or not at all (director).
+  - *Ops' warning, taken up in the draft:* rounds must be very cheap in steel, or a lost raid makes the next one harder.
+  - *Ops' measurement (the 12th game):* a basic turret fired 30 to 80 shots in most raids, 137 at most.
+- **Decided — the big spell guns use power chips that are made from the power left over, carried and loaded like other ammunition (director).** A fixed capacitor is dropped. A beam cannot be fired in a row because its cooldown is long and it uses many chips (director). *For testing:* one shot is worth about one day of left-over power; the charger works to a target number.
+- **Decided — carrying robots come first, mining robots later (director):** it is also more believable, since a carrier looks simpler to build. They are plain machines on tracks or wheels, never humanoid. Carriers come at a fairly low technology.
+- **Decided — mining robots dig the stone and ore that lie on the land and never shale on bare ground (director).**
+- *Order (roadmap):* 15th file: the smelter that runs by itself and the carrier; then the trial of ammunition and chips; then the mining robot. *Ops' proposal:* the floor their chargers take limits the number of robots, with no fixed cap.
+- **Decided — no trials with a hundred robots now (director).** Their cost is measured when they are built.
+- *Ops' measurement (the 12th game, three otters):* of their working time carrying took 14 to 46%, the smelter 11 to 29%, digging 2 to 7%.
+- **Open — the curve of growth.** The director does not want exponential growth, rather something near a straight line, and puts the question aside for now. *Ops' research:* other games bind growth by resources that run out, upkeep, room and population.
+- *Noted for later, not designed:* a giant that lets others climb the wall, as a siege monster.
+
+### The weapons' looks
+- **Decided — every new picture or clip of a weapon carries a number or a time (director),** so that rounds can be told apart.
+- **Beamfrost:**
+  - **Decided — the prism towers stand much higher in 3D, and the beam goes gun, tower, tower, enemy in straight pieces (director):** up, level over the base, steeply down. The towers get a design of their own.
+  - *Shown in round 3, not chosen yet:* four towers (lighthouse, lattice mast, needle, two posts) and heights of 6, 9 and 12 tiles. *Ops' recommendation:* the lighthouse at 9.
+- **Rocket launcher:**
+  - **Decided — smoke must be moved as physics would have it (director):** a passing warhead hardly touches the smoke, and clouds do not part like two equal magnetic poles. *Claude's reading:* a blast shoves the smoke that already hangs there; clouds pile up and mix, and no empty gap opens between them. The director may bring finer notes.
+- **Thermite:** from outside advice the director passed on, after ops' check: much less orange, more pale yellow and white, black slag with thin cracks, a ragged rim with a few stragglers.
+
+### Smaller points
+- *How the flame turret was built (session's readings, for testing):* a click at ground or at a monster where no fire can reach from that turret is refused with one line at the mouse, and the turret keeps its order; when several were chosen, those that can take the order.
+- *How the growing racks were built (session's readings, for testing):* the old rack goes when the whole material for the new one has come to it; choosing the old crop again takes the plan back; "harvest now" waits until there is room for the goods; one more button harvests every rack of the same crop, since racks cannot be chosen together.
+- *Ops' measurement:* the early defeats of one kind of test bot came from its floor plan and not from the rule about the fronts of machines.
