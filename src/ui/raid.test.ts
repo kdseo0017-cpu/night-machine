@@ -1,7 +1,7 @@
 /** The screen in a raid and around it: alarms, the log, planning, and what panels say before a click (docs/design/raids-screen.md, section 1). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
-import { fuelRate } from '../sim/battle/devices';
+import { fuelRate, standingRate } from '../sim/battle/devices';
 import { objectAt, room, total } from '../sim/battle/goods';
 import { inDigReach } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
@@ -116,7 +116,7 @@ describe('alarms of a raid', () => {
     expect(told()).toBe(t('chip.stopped'));
   });
 
-  it('counts the engine too while the machine drives, says it once, and does not come and go with every stop', () => {
+  it('counts the engine too while the machine drives, and the generator alone once it stands', () => {
     const { session, board } = game();
     const notes = new Notes();
     const { b, cfg } = board;
@@ -137,16 +137,27 @@ describe('alarms of a raid', () => {
     fill(noticeHours - 1);
     const words = [t('chip.fuelLowDriving')];
     expect(told()).toEqual(words);
-    for (const phase of ['anchored', 'moving', 'anchored'] as const) {
-      b.travel.phase = phase;
-      expect(told()).toEqual(words);
-    }
     fill(noticeHours + again - 0.5);
     expect(told()).toEqual(words);
     fill(noticeHours + again + 0.5);
     expect(told()).toEqual([]);
-    // What was not said on the road is not said at anchor either.
+    // It goes at a stop, and is there again when the machine drives on with as little.
     fill(noticeHours - 1);
+    expect(told()).toEqual(words);
+    b.travel.phase = 'anchored';
+    expect(told()).toEqual([]);
+    b.travel.phase = 'moving';
+    expect(told()).toEqual(words);
+    // Too little for a day at anchor as well.
+    b.travel.phase = 'anchored';
+    heart.holds[cfg.fuel.item] = noticeHours * standingRate(session.board()) - 2;
+    expect(told()).toEqual([t('chip.fuelLow')]);
+    // In the dark the hours to the light count instead.
+    fill(noticeHours - 1);
+    b.travel.phase = 'moving';
+    expect(told()).toEqual(words);
+    b.startTick = Math.round((cfg.era.lightDays * cfg.time.hoursPerDay + 1) * session.hourTicks) - session.world.clock.tick;
+    expect(session.sky.dark).toBe(true);
     expect(told()).toEqual([]);
   });
 

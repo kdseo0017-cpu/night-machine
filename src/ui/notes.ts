@@ -182,7 +182,7 @@ export class Notes {
 
   /** Is there fuel for less than a day of running, as of the last look? */
   private few = false;
-  /** And for less than a day of driving, as of the last look on the road? */
+  /** And does it drive on fuel for less than a day of driving, as of the last look? */
   private fewToDrive = false;
 
   /** Will the fuel not last until the light? The line at the top of the screen asks here too. */
@@ -253,9 +253,9 @@ export class Notes {
     }
     // A stopped generator says all there is to say about its fuel.
     this.few = fuelLow(board, this.few);
-    // What was said on the road stays while the machine stands, until there is clearly more: it would come and go with every
-    // stop. In the dark the count of the hours to the light speaks instead.
-    this.fewToDrive = !sky.dark && (this.fewToDrive || engineRuns(board)) && fuelLow(board, this.fewToDrive, true);
+    // On the road the engine burns as well; at a stop that word goes, for a base that stands and pumps lacks nothing [ops
+    // 2026-12-26]. In the dark the count of the hours to the light speaks instead.
+    this.fewToDrive = !sky.dark && engineRuns(board) && fuelLow(board, this.fewToDrive, true);
     // The hours that the card tells too.
     const left = readGenerator(board).hours.store;
     if (!b.fuel.running) add('stopped', 'red', stoppedText(board), { tile: heart, urgent: true });
