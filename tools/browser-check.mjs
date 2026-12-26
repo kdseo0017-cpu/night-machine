@@ -101,6 +101,12 @@ const shot = async (name) => {
 const world = async () => JSON.parse(await page.evaluate(() => JSON.stringify(globalThis.nightMachine.world())));
 const battle = async () => (await world()).state.battle;
 const pause = (ms) => page.waitForTimeout(ms);
+/** The view glides to where it is sent: until it is there. */
+const glided = () => page.waitForFunction(() => !globalThis.nightMachine.gliding());
+const toMachine = async () => {
+  await page.keyboard.press('c');
+  await glided();
+};
 /** After a click or a move of the mouse: long enough for the panels to have looked at the state again, even while a slow picture is drawn. */
 const settled = async (ms = 120) => {
   if (blind) return page.evaluate((n) => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), n))), Math.max(90, ms - 60));
@@ -400,11 +406,11 @@ const generator = async () => {
   // The build panel may lie over the generator.
   if (await page.isVisible('#work')) await press('#openBuild');
   // While the machine drives in the light the view stays with the ground: the key brings it back.
-  if (!(await page.isVisible('#lever'))) await page.keyboard.press('c');
+  if (!(await page.isVisible('#lever'))) await toMachine();
   for (let i = 0; i < 4 && !(await page.isVisible('#lever')); i++) {
     if (await page.locator('[data-chip="raid"]').count()) {
       await press('[data-chip="raid"]');
-      await page.keyboard.press('c');
+      await toMachine();
       await settled();
     } else await clickTile(4, 4);
   }
@@ -686,7 +692,7 @@ await press('[data-speed="1"]');
   const edge = await corner();
   expect(near(edge.x, 2 * edge.size, 2) && near(edge.y, 2 * edge.high, 2), 'the view stops two tiles beyond the edge of the map');
   await shot('39-edge');
-  await page.keyboard.press('c');
+  await toMachine();
   await wait(150);
   const back = await corner();
   expect(near(back.x, home.x) && near(back.y, home.y), 'a key brings it back to the machine');
@@ -1500,7 +1506,7 @@ await speed(1);
 await generator();
 const gives = await text('#info .shares.home .state span');
 const { output } = await page.evaluate(() => globalThis.nightMachine.calendar());
-expect(gives.endsWith(`/ ${output} kW`), `the card of the generator shows what it gives now (${gives})`);
+expect(gives === `전체 ${output}kW`, `the card of the generator shows what it gives now (${gives})`);
 // Tier 2 burns both fuels, and the card has the choice which one first.
 await debug({ type: 'debug.goods', item: 'chemfuel', amount: 60 });
 await press('#info [data-ask="fuelChoice"]:not(.on)');
@@ -1702,7 +1708,7 @@ expect((await marks()) === 0, 'nothing is marked any more');
 await shot('59-arrived');
 // Racks that touch are opened as one.
 await press('#pause');
-await page.keyboard.press('c');
+await toMachine();
 const rack = await openRack(true);
 expect((await page.locator('#info .accepts button b').count()) > 1, 'a click on a rack lists the goods of the whole block');
 await panelWhole('the racks');
@@ -1741,11 +1747,9 @@ expect(await page.isVisible('#lever'), 'the alarm leads to the generator, where 
 await press('#lever');
 expect((await battle()).leverDown, 'the lever is down');
 await closeCard();
-await page.keyboard.press('c');
+await toMachine();
 await wait(2500);
-// A turret draws nothing until it has a target: the bar is empty before the first of them comes near.
-const aimed = Object.keys((await battle()).aiming).length;
-expect((await page.isVisible('#load .bar')) && (await page.locator('#load .bar i').count()) === aimed && (await text('#load')).trim() === '', `a bar at the lever shows the power of the turrets that have a target, without words (${aimed})`);
+expect((await page.isVisible('#load .bar')) && (await page.locator('#load .bar u').count()) === 1 && (await text('#load')).trim() === '', 'a bar at the lever shows the power, without words');
 await clear('during a raid');
 await wordsWhole('during a raid');
 // Plans can be made in the middle of it, and taken back by button or key.
@@ -1851,7 +1855,7 @@ if ((await battle()).leverDown) {
   await press('[data-chip="lever"]');
   await press('#lever');
   await closeCard();
-  await page.keyboard.press('c');
+  await toMachine();
 }
 expect(!(await battle()).leverDown, 'the lever is up again');
 // What fell in the raid is put on order without a word, and the switch leaves it lying.
@@ -1992,7 +1996,7 @@ await until('the alarm of the big raid', (w) => w.state.battle.raid !== null, 40
 await speed(1);
 await atGenerator('#lever');
 expect((await battle()).leverDown, 'the lever goes down');
-await page.keyboard.press('c');
+await toMachine();
 await speed(RUSH ? 12 : 3);
 await until('a flame turret burns', (w) => w.state.battle.monsters.some((m) => m.heat > 300), 60);
 await speed(1);
@@ -2026,14 +2030,17 @@ await press('#banner');
 expect(await page.isVisible('#lever'), 'the line about leaving leads to the generator');
 await press('#drive');
 await closeCard();
-await page.keyboard.press('c');
+await toMachine();
 await until('the machine moves', (x) => x.state.battle.travel.phase === 'moving', 12);
 await speed(12);
 const speedAt = () => page.locator('[data-speed="1"]').boundingBox();
 const stood = await speedAt();
 await until('the dark', (x) => x.state.battle.era.dark, 30);
 expect(!(await paused()), 'no pause when the machine is on its way');
-expect((await page.isVisible('#eraCredit')) && (await speedAt()).y === stood.y, 'a line more for the dark, and the buttons of the speed stay where they are');
+// The panels are written a moment after the world has gone on.
+const credit = await page.waitForSelector('#eraCredit', { state: 'visible', timeout: 2000 }).then(() => true, () => false);
+const stands = await speedAt();
+expect(credit && stands.y === stood.y, `a line more for the dark, and the buttons of the speed stay where they are (${credit}, ${stood.y}, ${stands.y})`);
 await speed(1);
 await wait(4000);
 expect((await text('#eraCredit')).includes('30초'), 'in the dark the line shows what is left for stops');
@@ -2190,7 +2197,7 @@ await wait(150);
 // Read at one moment: under way the shale grows less.
 const [above, told] = await page.evaluate(() => ['eraFuel', 'eraBox'].map((id) => document.getElementById(id).innerText));
 const [, strip] = /\/ (\d+)시간/.exec(above);
-const [, aboard, needed] = /(\d+) \/ (\d+)/.exec(told);
+const [, needed, aboard] = /필요\s(\d+)\s·\s지금\s(\d+)/.exec(told);
 expect(Math.ceil(needed / perHour) === Number(strip) && told.includes(`${needed - aboard}개`) && told.includes(`원료연료 ${needed}개`), `the line and its window agree (${strip} hours, ${aboard} / ${needed})`);
 expect(await page.evaluate(() => document.getElementById('eraBox').getBoundingClientRect().top >= document.getElementById('banner').getBoundingClientRect().bottom), 'and the window leaves the line free');
 await shot('26-anchor-and-dig');

@@ -136,8 +136,11 @@ export function homeShares(board: Board): Shares {
   return sharesOf(outputOf(g), kinds, share);
 }
 
-/** Is it fought, so that the bar of the turrets shows what happens and not what could? */
-export const isFought = ({ b }: Board): boolean => b.raid !== null && !anchorMoves(b.travel);
+/** May turrets fire now: at the anchor and on the road, but not while the anchor folds or is lowered? (`runTurrets`) */
+export const canFire = ({ b }: Board): boolean => !anchorMoves(b.travel);
+
+/** Is there anything to shoot at, in a raid or in peace, so that the bar of the turrets shows what happens and not what could? */
+export const isFought = (g: Board): boolean => canFire(g) && (g.b.raid !== null || Object.keys(g.b.aiming).length > 0);
 
 type Mounts = Readonly<Record<string, Building>>;
 
@@ -157,7 +160,7 @@ function turretShares(config: GameConfig, output: number, mounts: Mounts, stateO
   return sharesOf(output, kinds, 1);
 }
 
-/** The power of the turrets: in a raid as it is in this tick, with the lever up out of what the home leaves over; else as if all fired at once with the lever down. */
+/** The power of the turrets: with something to shoot at as it is in this tick, with the lever up out of what the home leaves over; else as if all fired at once with the lever down. */
 export function fightShares(g: Board): Shares {
   return isFought(g) ? outlookShares(g.config, firingNow(g), g.map.mount) : turretShares(g.config, outputOf(g), g.map.mount, () => '');
 }

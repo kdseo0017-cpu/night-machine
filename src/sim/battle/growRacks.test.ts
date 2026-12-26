@@ -165,6 +165,47 @@ describe('harvesting by force', () => {
     expect(checkBattle(t.world, t.config)).toEqual([]);
   });
 
+  /** A crew that has other work marked higher and is at it: stone to be carried into a rack, tile after tile. */
+  const busy = (): Bench => {
+    const t = house(['hauling', 'mining', 'crafting', 'construction'], { stone: 200, steel: 40 });
+    for (const o of t.b.otters) o.marks.growing = 'helping';
+    for (let x = 2; x < 6; x++) t.step({ type: 'build.place', def: 'materialRack', tile: t.at(x, 6), turned: false });
+    grow(t, at(t), 'mushroom', hourOf('mushroom', 2));
+    t.until(() => t.b.otters.every((o) => o.job >= 0 || o.haul !== null), HOUR);
+    return t;
+  };
+
+  it('goes before other work, also of one that is at it already', () => {
+    const t = busy();
+    t.step(harvest([at(t)]));
+    // As soon as the load in its paws is down; the other two go on.
+    t.until(() => t.b.otters.some((o) => o.plot === at(t)), HOUR / 4);
+    expect(t.b.otters.filter((o) => o.plot >= 0)).toHaveLength(1);
+    t.until(() => have(t, 'mushroom') === 2, HOUR);
+    expect([t.b.jobs.length > 0, crop(t, at(t)).now]).toEqual([true, undefined]);
+    // Sowing it again is ordinary work, and waits for its turn.
+    expect(t.b.otters.every((o) => o.plot < 0)).toBe(true);
+  });
+
+  it('never goes before needs, a fight or an order by hand, and only to those who grow', () => {
+    const idle = (set: (t: Bench) => void): boolean => {
+      const t = busy();
+      set(t);
+      t.step(harvest([at(t)]));
+      let came = false;
+      for (let i = 0; i < HOUR / 4; i++) {
+        t.step();
+        came ||= t.b.otters.some((o) => o.plot >= 0);
+      }
+      return !came;
+    };
+    expect(idle(() => undefined)).toBe(false);
+    expect(idle((t) => t.b.otters.forEach((o) => (o.marks.growing = 'never')))).toBe(true);
+    expect(idle((t) => t.b.otters.forEach((o) => Object.assign(o, { rest: 0 })))).toBe(true);
+    expect(idle((t) => t.step({ type: 'debug.raid', count: 3 }, { type: 'lever.set', down: true }))).toBe(true);
+    expect(idle((t) => t.b.otters.forEach((o, i) => t.step({ type: 'otter.do', otter: o.id, tile: t.at(2 + i, 6) })))).toBe(true);
+  });
+
   it('is taken back, and whoever is at it stops', () => {
     const t = house(['growing']);
     grow(t, at(t), 'mushroom', hourOf('mushroom', 2));

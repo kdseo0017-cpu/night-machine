@@ -1,11 +1,11 @@
 /** The three overlays and their switch (docs/DECISIONS.md, 2026-12-25, addendum 39). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
-import { objectDef } from '../sim/battle/derive';
+import { footprint, objectDef } from '../sim/battle/derive';
 import { buildProblem } from '../sim/battle/placement';
 import type { Tool } from './controls';
 import { setLang, TEXTS } from './i18n';
-import { LAYERS, layerFor, LayerSwitch, roomGives, shutTiles, sightOf } from './layers';
+import { LAYERS, layerFor, LayerSwitch, roomGives, shutKey, shutTiles, sightOf } from './layers';
 import { Session } from './session';
 import './testHouse';
 
@@ -38,6 +38,28 @@ describe('overlays', () => {
     const plain = new Set(shutTiles(is, HAND));
     for (const o of is.b.objects) if (!objectDef(is.cfg, o).onHull) expect(plain.has(o.tile)).toBe(true);
     expect(is.d.deck.some((on, tile) => on === 1 && !plain.has(tile))).toBe(true);
+  });
+
+  it('goes by the way a machine looks: all four of them, one after the other', () => {
+    setLang('en');
+    const is = new Session({ seed: 1, start: 'beginning' }).board();
+    const machines = Object.keys(is.cfg.objects).filter((id) => is.cfg.objects[id]!.front && is.cfg.objects[id]!.buildable);
+    expect(machines).toContain('workbench');
+    for (const def of machines) {
+      const object = is.cfg.objects[def]!;
+      const ways = [false, true].flatMap((turned) => [false, true].map((flipped): Tool => ({ kind: 'build', def, turned, flipped })));
+      for (const way of ways) {
+        if (way.kind !== 'build') continue;
+        const shut = new Set(shutTiles(is, way));
+        const open = [...is.d.deck.keys()].filter((tile) => is.d.deck[tile] === 1 && buildProblem(is, def, tile, way.turned, way.flipped) === null);
+        const covered = new Set(open.flatMap((tile) => footprint(object, tile, way.turned, is.d.width)));
+        is.d.deck.forEach((on, tile) => on === 1 && expect([def, way.turned, way.flipped, tile, shut.has(tile)]).toEqual([def, way.turned, way.flipped, tile, !covered.has(tile)]));
+      }
+      expect(new Set(ways.map((way) => shutKey(is, way))).size).toBe(ways.length);
+    }
+    // It does make a difference, or this would show nothing.
+    const bench = [false, true].map((flipped) => shutTiles(is, { kind: 'build', def: 'workbench', turned: false, flipped }).join());
+    expect(bench[0]).not.toBe(bench[1]);
   });
 
   it('counts the turrets that see a place outside, without those that only shoot at what others see', () => {
