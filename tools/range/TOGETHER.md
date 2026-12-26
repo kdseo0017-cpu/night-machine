@@ -2,10 +2,10 @@
 
 For looking only. No rule of the game is in it and none was changed; nothing here is in the game. Taken from the trunk
 `claude/build-3-play-notes` (3364de0), with rockets fbb30b2, autocannon 32bbbd8, thermite ae452bd, beam a4d81fa, railgun
-2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26, picture 4): rockets round 12 with the final body 5-3 (c2a2bfb, two by
-three tiles), autocannon 6 (7e91b9f), thermite with body 4-1 (a9b5170, confirmed by the director) on round 3 of the common ground, beam 7
-(5bf1c01, sheets `baked/light-07/` of its files branch, put into `baked/light/`), railgun 3 (44116aa), pulse 7-1 (eee97ad, it acts on
-monsters and the air only; not yet confirmed by the director).
+2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26, picture 5): rockets round 12 with the final body 5-3 (c2a2bfb, two by
+three tiles), autocannon 6 (7e91b9f), thermite with body 4-1 (a9b5170, confirmed by the director) on round 6 of the common ground
+(05a65a3), beam 7 (5bf1c01 and its mend bb5b638, sheets `baked/light-07/` of its files branch, put into `baked/light/`), railgun 3 (44116aa), pulse 7-1 (eee97ad, it acts on
+monsters and the air only; not yet confirmed by the director). With the checks (5a4979d).
 
 Of the autocannon only its own commits were taken: its branch also holds file 14 of the game, which is not in the trunk yet, and the
 new strike of the game's ordinary turrets (9f4ce7a), which would be seen in the game.
@@ -128,6 +128,8 @@ whoever makes them; whatever lies there gives way to what came later.
 `pictures/six-together-3.jpg`: number 2 beside number 3: beam 7, rockets 12 with body 5, autocannon 6, thermite body 4-1.
 `pictures/six-together-4.jpg`: number 3 beside number 4: rockets with body 5-3, which is lifted before it fires and so fires 0.75 s
 later, pulse 7-1, a firm base.
+`pictures/six-together-5.jpg`: number 4 beside number 5: ground 5, the beam's mend, the guard against flashes. Known fault: with all
+six the guard holds the beam's first second down to a grey (`gl/guard.ts`; alone the beam is white).
 `pictures/lineup-1.jpg`: all guns but the beam in one row, at rest and awake, at the game's size and blurred (`tools/range/lineup.mjs`).
 
 **A base does not bend** (`src/ui/look/gl/firm.ts`, order of ops). Whoever shows the picture beneath it a little beside its place
@@ -157,3 +159,10 @@ node tools/range/clip.mjs --scenes=c,d --against=<page> # clips side by side (ff
   anything for it. It cannot help against edges that jump because the camera shakes.
 - **Shaking** (`jolt.ts`): the strongest whole, a quarter of the rest, never beyond `JOLT.most`. A weapon says `quake(k)` for itself only.
 - **Particles**: the common pools (`gl/crowding.ts`).
+
+## For later
+
+- The first picture with all weapons takes about 290 ms (measured by the great-base session): `fx.prepare` builds the shaders of all
+  weapons in one go. When the great weapons go into the game, build a few in each picture, or while the start screen stands.
+- Cost with old marks on the ground (`cost-together.mjs --scenes=all --after=26`, no graphics card, our script alone, high, middle /
+  99 % / worst): 2.6 / 3.8 / 5.8 ms with ground 6 and the guard, 2.6 / 4.1 / 5.8 before them. Without old marks 2.7 / 6.5 / 8.3.
