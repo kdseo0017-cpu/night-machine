@@ -56,8 +56,10 @@ const FIELD = {
   heaps: 9, loose: 3, each: 2, apart: 2, heap: [0.85, 0.85],
   middle: 13, hit: 8, size: [0.45, 0.2],
   small: 41, struck: 12, bit: [0.2, 0.14],
+  /** The last so many of the small ones close the widest gaps that are left. */
+  fills: 14,
   /** The share of the middle and small ones in the light quality: there the hot ground covers more. */
-  light: 0.62,
+  light: 0.68,
   /** The outer ones (from this share of the way out on) lie up to so much further in or out: no neat oval. */
   outer: 0.76, ragged: 0.2,
   /** Stragglers beyond the rim, most of them down the wind: tiles from it. Small, soon cold, and they heat nobody. */
@@ -70,7 +72,7 @@ const EASE = { from: { high: 150, low: 150, light: 110 }, least: 0.35 } as const
  * bakes, for a great, a middle and a small one; seconds until it is hot; how much wider in the light quality; tiles further that the sand is scorched. And splashes of
  * iron it throws around itself, and how far.
  */
-const BAKE = { great: 2.1, middle: 1.55, small: 1.3, runs: 0.4, heat: 0.75, light: 1.42, chars: 2 } as const;
+const BAKE = { great: 2.1, middle: 1.55, small: 1.34, runs: 0.4, heat: 0.75, light: 1.46, chars: 2 } as const;
 const SPLASH = { great: 15, middle: 9, small: 5, far: [0.3, 1.15] } as const;
 /** Heaves: seconds between two of the great heaps and between two of one lump; sparks; tiles a second. */
 const HEAVE = { great: [0.32, 0.8], own: [0.5, 1.9], sparks: [60, 16], speed: [6.2, 8.4], lasts: 0.42 } as const;
@@ -97,6 +99,11 @@ const LIGHT = { falls: 1.8, clings: 0.5, heaves: 1.1 };
 const WARMS = { clings: 330, ground: 430, field: 130, cools: 60, most: 420, light: 300 };
 /** The shot: tiles its air is pressed out and in how many seconds, puffs of its collar, push of the camera in tiles. */
 const SHOT = { ring: 1.9, runs: 0.17, collar: 9, sparks: 15, jolt: 0.08, flash: 0.1 } as const;
+/**
+ * Several guns at once: the first shot and its burst are bright, those of the others in the seconds after it so much of that.
+ * It leaves room for the flashes of other weapons: no more than three large ones a second.
+ */
+const AFTER = { seconds: 2.5, bright: 0.16 } as const;
 /** The burst: tiles of its tear in the air, and in how many seconds; seconds of its light, tiles of its body, pieces of the case. */
 const BURST = { ring: 2.6, runs: 0.12, flash: 0.1, wide: 0.8, shards: 6, scraps: 30, flames: 9, tears: 0.3 } as const;
 /** Behind the canister: tiles of its streak of light; rags of haze, how bright, and seconds until they are gone. */
@@ -115,8 +122,10 @@ const FALLS = {
 const BULK = { great: 2.9, middle: 0.9, small: 0.42 } as const;
 /** The blow of a great lump: seconds its dust stands, puffs, tiles it is kicked, sparks and heavy drops that splash out. */
 const BLOW = { lasts: 0.7, puffs: 13, jets: 9, far: 1.15, sparks: 46, drops: 16 } as const;
+/** How strongly the air wavers over the field, against burning oil: this is a far larger fire. */
+const WAVERS = 2.6;
 /** Dust that the heat draws in: seconds after the burst, how long until the last begins, how long each runs, how many. */
-const DRAWN = { from: 0.75, over: 1.1, lasts: 1.1, many: 22 } as const;
+const DRAWN = { from: 0.75, over: 1.1, lasts: 1.2, many: 30 } as const;
 /** The air its burst drives outward (ring.ts): thinner and darker than a great blast's, with some mist. */
 const FRONT = { thick: 0.62, shift: 0.62, shade: 0.42, mist: 0.2, home: 0.35 };
 /** Cold gas: at the mouth, and where the canister comes apart. */
@@ -145,6 +154,8 @@ interface Round {
   age: number;
   angle: number;
   seed: number;
+  /** The first of several guns: only its flashes are bright. */
+  first: boolean;
 }
 interface Aim {
   x: number;
@@ -263,6 +274,8 @@ export class Thermite implements Guest {
   private readonly was = new Map<number, { x: number; y: number; vx: number; vy: number }>();
   private seeds = 1;
   private heaves = 0;
+  /** When the last bright shot went off. */
+  private flared = -9;
   private now = 0;
   private gone = false;
   private loading = 0;
@@ -442,7 +455,7 @@ export class Thermite implements Guest {
 
   /** The air wavers over the burning field, less and less until it has cooled. */
   hotAir(): number {
-    return Math.max(0, ...this.grounds.map((f) => smoothstep(0.7, 1.5, f.age) * (1 - smoothstep(5, 8, f.age))));
+    return WAVERS * Math.max(0, ...this.grounds.map((f) => smoothstep(0.7, 1.5, f.age) * (1 - smoothstep(5, 8, f.age))));
   }
 
   private stand(g: Gun): Parameters<typeof pose>[1] {
@@ -465,9 +478,11 @@ export class Thermite implements Guest {
     Object.assign(g, { target: { x: g.x + c * ahead, y: g.y + s * ahead } });
     const far = ahead - COURSE.short;
     const to: P3 = [g.x + c * far, GROUND_Y + COURSE.high, g.y + s * far];
-    this.rounds.push({ gun: g, way: { a: from, b: along3(from, to, 1 / 3, 0.38), c: along3(from, to, 2 / 3, 0.74), d: to, seconds: COURSE.flight, ease: 0.94 }, age: 0, angle, seed: this.seeds++ });
+    const first = this.now - this.flared > AFTER.seconds;
+    if (first) this.flared = this.now;
+    this.rounds.push({ gun: g, way: { a: from, b: along3(from, to, 1 / 3, 0.38), c: along3(from, to, 2 / 3, 0.74), d: to, seconds: COURSE.flight, ease: 0.94 }, age: 0, angle, seed: this.seeds++, first });
     this.harm.play('throw', g);
-    g.bright = this.stage.flash() === 'new' ? 1 : 0.35;
+    g.bright = first ? this.flare() : AFTER.bright;
     this.stage.jolt.hit(SHOT.jolt, -c, -s);
     // Sparks torn along with the gas, in a narrow cone about the barrel.
     for (let i = 0; i < SHOT.sparks; i++) {
@@ -479,10 +494,15 @@ export class Thermite implements Guest {
     }
   }
 
+  /** How bright a large flash may be now: all weapons share one budget. */
+  private flare(): number {
+    return this.stage.flash() === 'new' ? 1 : 0.35;
+  }
+
   /** The canister comes apart. */
   private open(r: Round, show: Show): void {
     const [bx, by, bz] = r.way.d;
-    this.bursts.push({ x: bx, y: by, z: bz, age: 0, bright: this.stage.flash() === 'new' ? 1 : 0.35, angle: r.angle, seed: r.seed });
+    this.bursts.push({ x: bx, y: by, z: bz, age: 0, bright: r.first ? this.flare() : AFTER.bright, angle: r.angle, seed: r.seed });
     this.harm.play('crack', { x: bx, y: bz });
     const c = Math.cos(r.angle);
     const s = Math.sin(r.angle);
@@ -566,12 +586,14 @@ export class Thermite implements Guest {
       return m;
     };
     // As far as possible from all the others: no gap stays open.
-    const even = (): { x: number; y: number } => {
+    const even = (tries = 14): { x: number; y: number } => {
       let best = place(Math.sqrt(this.chance()));
       let most = -1;
-      for (let k = 0; k < 14; k++) {
+      for (let k = 0; k < tries; k++) {
         const p = place(0.98 * Math.sqrt(this.chance()));
-        const n = Math.min(...aims.map((o) => near(p)(o) - 0.25 * o.size));
+        // A gap at the rim is open to one side and counts a little more. What would be moved out of the way of the base closes no gap.
+        if ((p.x - r.gun.x) * Math.cos(r.gun.angle) + (p.y - r.gun.y) * Math.sin(r.gun.angle) < CLEAR.lands + 0.3) continue;
+        const n = Math.min(...aims.map((o) => near(p)(o) - 0.25 * o.size)) * (1 + 0.25 * smoothstep(0.7, 0.95, inside(p.x, p.y)));
         if (n > most) [most, best] = [n, p];
       }
       return best;
@@ -599,11 +621,12 @@ export class Thermite implements Guest {
         aims.push({ x: on?.x ?? heart.x + Math.cos(a) * off, y: on?.y ?? heart.y + Math.sin(a) * off, size: size(FIELD.heap), bulk: k === 1 ? BULK.great : BULK.small, great: !on, on });
       }
     }
-    for (const [many, hit, sizes] of [[FIELD.middle, FIELD.hit, FIELD.size], [FIELD.small, FIELD.struck, FIELD.bit]] as const) for (let i = 0; i < Math.round(many * (this.stage.quality === 'light' ? FIELD.light : 1)); i++) {
+    for (const [part, hit, sizes] of [[FIELD.middle, FIELD.hit, FIELD.size], [FIELD.small, FIELD.struck, FIELD.bit]] as const) for (let i = 0, many = Math.round(part * (this.stage.quality === 'light' ? FIELD.light : 1)); i < many; i++) {
+      const fills = sizes === FIELD.bit && i >= many - FIELD.fills;
       const on = i < hit ? take([...free]) : undefined;
-      let { x, y } = on ?? even();
+      let { x, y } = on ?? even(fills ? 90 : 14);
       const out = inside(x, y);
-      if (!on && out > FIELD.outer) {
+      if (!on && !fills && out > FIELD.outer) {
         const k = 1 + FIELD.ragged * (2 * this.chance() - 1);
         [x, y] = [at.x + (x - at.x) * k, at.y + (y - at.y) * k];
       }
@@ -974,8 +997,8 @@ export class Thermite implements Guest {
       const x = f.x + Math.cos(f.slant) * p - Math.sin(f.slant) * q;
       const z = f.y + Math.sin(f.slant) * p + Math.cos(f.slant) * q;
       this.roots?.put({
-        x, y: GROUND_Y + 0.05, z, size: 0.55 + 0.4 * h(114), t: h(115) * 40 + since * 1.6, mirrored: h(116) > 0.5,
-        turn: Math.atan2(z - f.y, x - f.x) - WIND.angle + (h(117) - 0.5) * 0.5, heat: 0.02, smoke: 0.75 * smoothstep(0, 0.3, u) * (1 - smoothstep(0.55, 1, u)), earth: 0.75,
+        x, y: GROUND_Y + 0.05, z, size: 0.65 + 0.5 * h(114), t: h(115) * 40 + since * 1.6, mirrored: h(116) > 0.5,
+        turn: Math.atan2(z - f.y, x - f.x) - WIND.angle + (h(117) - 0.5) * 0.5, heat: 0.02, smoke: 1.25 * smoothstep(0, 0.3, u) * (1 - smoothstep(0.55, 1, u)), earth: 0.75,
       });
     }
   }
