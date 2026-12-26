@@ -15,4 +15,5 @@ Files for the branch `claude/weapons-thermite`; no code here.
   `fourth-near.mp4`, `fourth-near-quarter-speed.mp4`, `fourth-game-distance-light.mp4`, `fourth-game-distance-light-day.mp4`, `fourth-20-moments.jpg`: the fall is short and visible, the lumps are hard metal and strike in turn.
   `fifth-*.mp4`: thinner grey smoke by day, earth thrown up by the great blows, four guns by night and day, the calm option.
   `sixth-rough-*.mp4`, `sixth-cover-1.5s.png`: the whole range burns; the map beside it shows iron (pale), glowing ground (orange) and bare ground (grey) inside the oval, 1.5 s after the burst.
-  `seventh-*.mp4`: scorched sand beyond the rim, air drawn in, an unbroken line of flight, shells that glow through the smoke.
+  From here on every round has a number and its time (Korean) in the name and in the picture. The sixth clips are number 6.
+  `thermite-07-*-1226-1256`: great blows lead, pale iron on black slag with thin cracks, a torn rim with stragglers, scorched sand, air drawn in, an unbroken line of flight; four guns on one wall a third of a second apart, side by side and all on one place (these two carry no label in the picture).
