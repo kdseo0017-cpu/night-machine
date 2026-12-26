@@ -17,8 +17,8 @@ materialRack        e2d448f7  92308fe3  9ba6d8fe  2b6b0e83  3f0909e4
 freezerRack         e93a3bda  65d30f39  354ab243  85c2d9ad  c420e788
 gearRack            f56096d1  aa3905a7  42f6f1fc  0380e48f  59b94500
 bed                 3768f5b1  a020a9d4  57da37b0  c282a07c  30049fd8
-generator 1         73d4420d  1cd0ba9f  337611a4  63e603ba  d9b0a5ed
-generator 2         ebbdf3ee  ccf106ad  cca3ea05  63e603ba  d9b0a5ed
+generator 1         73d4420d  6d1de19b  337611a4  63e603ba  d9b0a5ed
+generator 2         ebbdf3ee  32f2f64b  cca3ea05  63e603ba  d9b0a5ed
 rig                 76996e79  c5ce987d  f40636b3  afd4bea3  9c154dc9
 smelter             25569561  a1bee6c2  b9ce055f  f6e6e63f  7145095f
 shard               5378a09a  1851d257  812ca1a3  ab8d41c0  c45a7562

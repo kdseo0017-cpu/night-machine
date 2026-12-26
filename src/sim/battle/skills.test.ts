@@ -288,6 +288,12 @@ describe('experience', () => {
 });
 
 describe('shooting', () => {
+  it('is done with a gun that is a basic turret in the hand', () => {
+    // Decided by the director 2026-12-26; pinned here and nowhere else.
+    const { fire, damage, penetration, shotSeconds, hitChance, range } = B.weapons.turret!;
+    expect(B.weapons[B.otter.weapon]).toMatchObject({ fire, damage, penetration, shotSeconds, hitChance, range });
+  });
+
   it('hits as often as it should in the long run, and the runs of misses stay short', () => {
     const rng = bindRng({}, 7, 'test');
     for (const hit of [0.35, 0.4, 0.72, 0.8, 0.94]) {

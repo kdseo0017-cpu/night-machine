@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS, MARKS, SKILLS } from '../config';
 import { materials } from '../sim/battle/goods';
+import { inputsOf } from '../sim/battle/devices';
 import { priceOf } from '../sim/battle/placement';
 import { offered } from '../sim/battle/research';
 import type { GameEvent } from '../sim/types';
@@ -238,6 +239,81 @@ describe('alarms', () => {
     for (const id of rest) done(id);
     expect(chips().some(([id]) => id === 'next')).toBe(false);
     expect(chips().map(([id]) => id)).toContain(`found.${rest.at(-1)}`);
+  });
+
+  /** A stove, raw food for one plain dish, no dish aboard and none ordered. */
+  const kitchen = () => {
+    const session = game();
+    const { b } = session.board();
+    const { plain } = B.day.food;
+    const [def, { device }] = Object.entries(B.objects).find(([, x]) => x.device?.dishes) as [string, (typeof B.objects)[string] & { device: NonNullable<(typeof B.objects)[string]['device']> }];
+    const dishes = device.makes;
+    b.objects = b.objects.filter((o) => o.def !== def);
+    const base = b.objects[0]!;
+    const stove = { ...base, id: 999, def, holds: {}, makes: '', progress: 0, on: true, tile: (b.deck.y + 4) * session.world.state.map.width + b.deck.x + 1 };
+    b.objects.push(stove);
+    for (const goods of [...Object.values(b.stock), ...b.objects.map((o) => o.holds)]) for (const item of Object.keys(goods)) if (B.day.items[item]) delete goods[item];
+    for (const dish of dishes) Object.assign(b.targets[dish]!, { way: 'stock', amount: 0, count: 0 });
+    const floor = String(stove.tile + 3);
+    const put = (goods: Record<string, number>): void => {
+      b.stock[floor] = { ...goods };
+      session.sim.dropDerived(session.world);
+    };
+    const raw = Object.fromEntries(inputsOf(device, plain).map(({ item, per }) => [item, per]));
+    put(raw);
+    const notes = new Notes();
+    const stands = (): boolean => {
+      session.sim.dropDerived(session.world);
+      return notes.chips(session, session.board()).some((c) => c.id === 'cook');
+    };
+    return { session, b, notes, stove, dishes, plain, raw, put, stands };
+  };
+
+  it('a stove that nobody told to cook says so, and a click goes to it', () => {
+    const { session, notes, stove, stands } = kitchen();
+    expect(stands()).toBe(true);
+    expect(notes.chips(session, session.board()).find((c) => c.id === 'cook')).toEqual({ id: 'cook', colour: 'yellow', text: t('chip.cook'), closable: false, tile: stove.tile });
+  });
+
+  it('it says so only while all of it holds: a stove that is on, raw food, no dish aboard, no raid, the lever up', () => {
+    const { session, b, stove, dishes, raw, put, stands } = kitchen();
+    const off = (change: () => void, back: () => void): void => {
+      change();
+      expect(stands()).toBe(false);
+      back();
+      expect(stands()).toBe(true);
+    };
+    off(() => b.objects.splice(b.objects.indexOf(stove), 1), () => b.objects.push(stove));
+    off(() => (stove.on = false), () => (stove.on = true));
+    off(() => put({}), () => put(raw));
+    for (const [item, per] of Object.entries(raw)) off(() => put({ ...raw, [item]: per - 1 }), () => put(raw));
+    for (const dish of dishes) off(() => put({ ...raw, [dish]: 1 }), () => put(raw));
+    off(() => (b.leverDown = true), () => (b.leverDown = false));
+    off(() => (b.raid = { dirX: 1, dirY: 0, index: 0 } as unknown as typeof b.raid), () => (b.raid = null));
+    // Preserved meals are none that a stove makes.
+    const kept = Object.keys(B.day.items).find((item) => !dishes.includes(item) && !(item in raw) && item.endsWith('Meal'))!;
+    put({ ...raw, [kept]: 5 });
+    expect(stands()).toBe(true);
+    expect(session.world.over).toBeNull();
+  });
+
+  it('it goes the moment a dish is ordered in any way, or laid aside, and does not come back while the order stands', () => {
+    for (const item of kitchen().dishes) {
+      for (const [way, amount] of [['count', 2], ['stock', 5], ['endless', 0]] as const) {
+        const { session, raw, put, stands } = kitchen();
+        expect(stands()).toBe(true);
+        session.send({ type: 'target.set', item, way, amount });
+        session.frame(1 / 30);
+        // Dishes come and go.
+        for (const there of [0, 1, 0]) {
+          put(there > 0 ? { ...raw, [item]: there } : raw);
+          expect([item, way, there, stands()]).toEqual([item, way, there, false]);
+        }
+      }
+      const { b, stands } = kitchen();
+      b.targets[item]!.paused = true;
+      expect(stands()).toBe(false);
+    }
   });
 
   it('the word that a module is walled in takes the place of the one that it was joined', () => {

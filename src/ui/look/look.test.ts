@@ -131,6 +131,43 @@ describe('the kit', () => {
     expect(full.turned).toBeLessThan(half.turned);
   });
 
+  it('its window is amber where there is fuel and black where there is none', () => {
+    const tank = kitOf('fuelTank');
+    if (!('model' in tank)) throw new Error('no model');
+    const { geometry, bones } = tank.model.build({ cap: 1 }) as Rig;
+    const [at, of, color] = ['position', 'aBone', 'color'].map((name) => geometry.getAttribute(name) as THREE.BufferAttribute);
+    const top = [...Array(at!.count).keys()].filter((i) => at!.getY(i) > 0.88 && Math.abs(at!.getX(i)) < 0.73 && Math.abs(at!.getZ(i)) < 0.14);
+    const paints = (name: string) => top.filter((i) => bones[of!.getX(i)]?.name === name).map((i) => [color!.getX(i), color!.getY(i), color!.getZ(i)] as const);
+    const [fuel, glass] = [paints('level'), paints('tank')];
+    expect(Math.min(fuel.length, glass.length)).toBeGreaterThan(3);
+    // Never the red of the eyes: at least a third as much green as red.
+    for (const [r, g, b] of fuel) expect([r > 0.05, g > r / 3, g > 3 * b]).toEqual([true, true, true]);
+    for (const paint of glass) expect(Math.max(...paint)).toBeLessThan(0.05);
+    // Nothing runs along the window, or the fuel is a plank: at one place across it has one colour from end to end.
+    const across = new Map<string, Set<string>>();
+    for (const i of top.filter((n) => bones[of!.getX(n)]?.name === 'level')) {
+      const at0 = `${at!.getY(i).toFixed(4)} ${at!.getZ(i).toFixed(4)}`;
+      across.set(at0, (across.get(at0) ?? new Set()).add([color!.getX(i), color!.getY(i), color!.getZ(i)].map((x) => x.toFixed(4)).join(' ')));
+    }
+    expect([...across.values()].every((all) => all.size === 1)).toBe(true);
+  });
+
+  it('the floor of the bunkers is far darker than the shale that lies in them, at every tier', async () => {
+    // @ts-expect-error The models are plain JavaScript; only what the game takes from them has types.
+    const { slots } = await import('./models/kit/kit.js');
+    const light = (p: { c: number[] }): number => Math.max(...p.c);
+    const { hollow, shale } = slots('heart') as Record<string, { c: number[] }>;
+    expect(6 * light(hollow!)).toBeLessThan(0.6 * light(shale!));
+    for (const { kit } of HEARTS) {
+      const { geometry, bones } = kit.model.build({ cap: 1 }) as Rig;
+      const [of, color] = ['aBone', 'color'].map((name) => geometry.getAttribute(name) as THREE.BufferAttribute);
+      const floor = [...Array(of!.count).keys()].filter((i) => hollow!.c.every((x, k) => Math.abs(color!.getComponent(i, k) - x) < 1e-6));
+      expect(floor.length).toBeGreaterThan(3);
+      // It is no part of what goes with the fuel.
+      expect(floor.some((i) => bones[of!.getX(i)]?.name.startsWith('shale'))).toBe(false);
+    }
+  });
+
   it('and it follows what is in the tank without a jump, up and down', () => {
     expect(follow(undefined, 0.7, 0.1)).toBe(0.7);
     for (const [from, to] of [[0.2, 0.9], [0.9, 0.2]] as const) {
