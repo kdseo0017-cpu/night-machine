@@ -344,7 +344,7 @@ export class LookFx {
   private passed = 0;
   private bigFlashes: number[] = [];
   /** Somebody has all great flashes to itself for a while (`Stage.hold`). */
-  private held = { by: 0, until: -1 };
+  private held = { by: 0, from: 0, until: -1 };
   /** Tiles per second the machine drives, smoothed: across, down, and in all. The air stays behind with the ground. */
   private pace = { x: 0, y: 0, speed: 0 };
   /** How many times its normal speed the game runs at. What would flash far more often then flashes less. */
@@ -1077,6 +1077,12 @@ export class LookFx {
     });
   }
 
+  /** Seconds since somebody was given all great flashes; null = nobody has them now. */
+  get reserved(): number | null {
+    const now = this.time();
+    return now < this.held.until ? now - this.held.from : null;
+  }
+
   invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
     this.soil ??= new Soil(renderer, quality);
     this.scars ??= new Scars(scene, this.soil);
@@ -1092,7 +1098,10 @@ export class LookFx {
     const guest = make({
       soil: this.soil, scars: this.scars, scene: nest(scene), over: nest(this.over), renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared,
       shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => this.jolt.tremor(this.guests.indexOf(guest) + 1, k),
-      hold: (seconds) => (this.held = { by: this.guests.indexOf(guest) + 1, until: this.time() + seconds }),
+      hold: (seconds) => {
+        const now = this.time(), by = this.guests.indexOf(guest) + 1, still = this.held.by === by && now < this.held.until;
+        this.held = { by, from: still ? this.held.from : now, until: now + seconds };
+      },
     });
     this.guests.push(guest);
     return guest;

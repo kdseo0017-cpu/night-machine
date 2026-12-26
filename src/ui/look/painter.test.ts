@@ -13,7 +13,7 @@ function bare(): { painter: { paced(seconds: number, script: number): void; rend
     sized: false,
     budget: { share: 1, frame: () => true },
     renderer: { setSize: () => done.push('size'), info: { reset() {}, render: { calls: 0, triangles: 0 } } },
-    post: { resize() {}, shimmer: { set() {} }, render: () => done.push('picture') },
+    post: { guard: {}, resize() {}, shimmer: { set() {} }, render: () => done.push('picture') },
     relief: {},
     card: { before() {}, after() {} },
     fx: { flames: { heat: 0 }, clouds: () => null },
