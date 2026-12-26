@@ -323,11 +323,18 @@ export class Great {
       [place.x, place.y] = [this.deck.x + mark.x, this.deck.y + mark.y];
       return;
     }
+    // Where all of them stand is asked once, not for every place it tries.
+    const xs: number[] = [], ys: number[] = [];
+    for (const m of board.b.monsters) {
+      const v = show.monsters.get(m.id);
+      xs.push(v ? v.x : m.x + 0.5);
+      ys.push(v ? v.y : m.y + 0.5);
+    }
     const count = (x: number, y: number): number => {
       let n = 0;
-      for (const m of board.b.monsters) {
-        const v = show.monsters.get(m.id), mx = v ? v.x : m.x + 0.5, my = v ? v.y : m.y + 0.5;
-        if (Math.hypot(mx - x, my - y) < R) n += box.y - my < PRESS.within ? 1 : PRESS.others;
+      for (let i = 0; i < xs.length; i++) {
+        const dx = (xs[i] as number) - x, dy = (ys[i] as number) - y;
+        if (dx * dx + dy * dy < R * R) n += box.y - (ys[i] as number) < PRESS.within ? 1 : PRESS.others;
       }
       return n;
     };

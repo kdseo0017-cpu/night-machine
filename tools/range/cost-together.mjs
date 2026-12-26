@@ -31,6 +31,7 @@ async function open(scene, quality, size) {
     bench.dry = true;
     document.getElementById('panel').hidden = true;
     range.set(o);
+    range.start(); // it takes its sheets anew, so before they are waited for
   }, { scene, quality, sky: SKY, crowd: 200 });
   // Every sheet is unpacked and every shader built before the first shot.
   await page.waitForFunction(() => { bench.step(0); return range.ready(); }, null, { timeout: 180000, polling: 100 });
@@ -41,12 +42,13 @@ async function open(scene, quality, size) {
     links = now;
   }
   await page.evaluate(() => {
-    range.start();
     range.centre();
     globalThis.spent = 0;
-    for (const g of range.paint().fx.guests) for (const k of ['update', 'light', 'draw', 'adapt']) {
+    globalThis.whose = {};
+    const names = range.mounted().map((m) => m.id);
+    for (const [i, g] of range.paint().fx.guests.entries()) for (const k of ['update', 'light', 'draw', 'adapt']) {
       const f = g[k];
-      if (f) g[k] = function (...a) { const t = bench.real(); f.apply(this, a); spent += bench.real() - t; };
+      if (f) g[k] = function (...a) { const t = bench.real(); f.apply(this, a); const ms = bench.real() - t; spent += ms; const n = `${names[i]}.${k}`; whose[n] = (whose[n] ?? 0) + ms; };
     }
     bench.live = true;
   });
@@ -75,14 +77,16 @@ async function play(scene, quality, size) {
     gc();
     for (let i = 0; i < n; i++) {
       const links = T.links, draws = T.draws;
+      if (i === 0) bench.programs.length = 0;
       spent = 0;
+      whose = {};
       const t = bench.real();
       bench.step(1 / 60);
-      out.push([bench.real() - t, spent, T.draws - draws, T.links - links]);
+      out.push([bench.real() - t, spent, T.draws - draws, T.links - links, whose]);
       for (const [k, v] of Object.entries(range.paint().fx.full)) full[k] = Math.max(full[k] ?? 0, v);
     }
     const { bakedMB } = range.painter();
-    return { out, full, bakedMB, memory: bench.memory() };
+    return { out, full, late: bench.programs, sheets: range.sheets(), bakedMB, memory: bench.memory() };
   });
   await browser.close();
   return got;
@@ -96,9 +100,13 @@ await Promise.all(Array.from({ length: +flag('jobs', 1) }, async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {
     const [a, b] = [await play(...job), AT >= 0 ? null : await play(...job)];
     if (!a || !b) continue;
-    const both = a.out.map((p, i) => p.map((v, k) => (k < 2 ? Math.min(v, b.out[i][k]) : v)));
+    const both = a.out.map((p, i) => p.map((v, k) => (k < 2 ? Math.min(v, b.out[i][k]) : k === 4 && b.out[i][1] < p[1] ? b.out[i][4] : v)));
     const [ms, own, draws, links] = [0, 1, 2, 3].map((k) => both.map((p) => p[k]));
+    ms.fill(0, 0, 2); // the crowd is set down in the first picture: not the weapons' doing
     const worst = Math.max(...ms), f = (v) => v.toFixed(1).padStart(5);
     console.log(`${job.join(' ').padEnd(34)} ${f(at(own, 0.5))} ${f(at(own, 0.99))} ${f(Math.max(...own))} | ${f(at(ms, 0.5))} ${f(at(ms, 0.99))} ${f(worst)} (${(ms.indexOf(worst) / 60).toFixed(1)}) | ${at(draws, 0.5)} ${Math.max(...draws)} | ${links.reduce((p, q) => p + q, 0)} | ${a.bakedMB.toFixed(1)}, ${a.memory.toFixed(0)} | fullest ${Object.entries(a.full).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(', ')}`);
+    const dear = own.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0]).slice(0, 5).map(([v, i]) => `${v.toFixed(1)} at ${(i / 60).toFixed(2)} (${Object.entries(both[i][4]).sort((p, q) => q[1] - p[1]).slice(0, 2).map(([k, t]) => `${k} ${t.toFixed(1)}`).join(', ')})`);
+    console.log(`   dearest: ${dear.join('; ')}`);
+    console.log(`   sheets: ${a.sheets.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}${a.late.length ? `; built in play: ${a.late.join(', ')}` : ''}`);
   }
 }));

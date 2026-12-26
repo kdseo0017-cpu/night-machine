@@ -15,6 +15,8 @@ export function rig() {
   const T = { draws: 0, tris: 0, passes: [], links: 0, uniforms: 0, buffer: 0, texture: 0, binds: 0, made: 0 };
   const B = (globalThis.bench = { real, T, dry: false, quick: true, live: false, step: (dt) => { next(dt); (globalThis.nightMachine ?? range).film(dt); }, blind: (dt) => { next(dt); (globalThis.nightMachine ?? range).film(dt, true); } });
   const wrap = (name, before) => { const f = (own[name] = P[name]); P[name] = function (...a) { return before.call(this, a) === false ? undefined : f.apply(this, a); }; };
+  const names = new Map(), of = new Map();
+  B.programs = [];
   let to = 'page', view = [0, 0, 0, 0], ids = new WeakMap(), n = 0;
   const pass = (tris) => {
     let p = T.passes[T.passes.length - 1];
@@ -29,12 +31,12 @@ export function rig() {
   wrap('blitFramebuffer', function (a) { T.passes.push({ to: 'resolve', w: a[2], h: a[3], draws: 0, tris: 0 }); return !B.dry; });
   wrap('bindFramebuffer', ([, f]) => { T.binds++; if (!f) to = 'page'; else { if (!ids.has(f)) ids.set(f, `target ${++n}`); to = ids.get(f); } });
   wrap('viewport', (a) => { view = a; });
-  wrap('linkProgram', () => { T.links++; });
+  wrap('linkProgram', ([p]) => { T.links++; B.programs.push(of.get(p)); });
   for (const k of ['1f', '1i', '1fv', '1iv', '2f', '2fv', '3f', '3fv', '4f', '4fv', 'Matrix3fv', 'Matrix4fv']) wrap(`uniform${k}`, () => { T.uniforms++; });
   wrap('bufferData', ([, d]) => { T.buffer += typeof d === 'number' ? 0 : d?.byteLength ?? 0; T.made++; });
   wrap('bufferSubData', ([, , d, , len]) => { T.buffer += len ? len * d.BYTES_PER_ELEMENT : d.byteLength; });
   // ---- the time of each draw call: after it one pixel is read back, which only works once it is done
-  const names = new Map(), of = new Map(); let program = null;
+  let program = null;
   wrap('shaderSource', ([sh, src]) => { names.set(sh, `${/SHADER_TYPE (\w+)/.exec(src)?.[1] ?? '?'} ${/SHADER_NAME (\w+)/.exec(src)?.[1] ?? ''}`); });
   wrap('attachShader', ([p, sh]) => { of.set(p, names.get(sh)); });
   wrap('useProgram', ([p]) => { program = p; });
@@ -73,6 +75,7 @@ export function rig() {
   wrap('texStorage2D', ([k, levels, f, w, h]) => note(k, w, h, 1, f, levels));
   wrap('texStorage3D', ([k, levels, f, w, h, d]) => note(k, w, h, d, f, levels));
   wrap('texImage2D', (a) => { if (a.length >= 9 && a[1] === 0) note(a[0], a[3], a[4], 1, a[2], 1); if (a[8]?.byteLength) T.texture += a[8].byteLength; });
+  wrap('texImage3D', ([k, level, f, w, h, d]) => { if (level === 0) note(k, w, h, d, f, 1); });
   wrap('texSubImage2D', (a) => { T.texture += a.length >= 9 ? a[8]?.byteLength ?? a[4] * a[5] * 4 : 0; });
   wrap('deleteTexture', ([t]) => { kept.delete(t); });
   wrap('bindRenderbuffer', ([, r]) => { rb = r; });
@@ -81,7 +84,6 @@ export function rig() {
   wrap('deleteRenderbuffer', ([r]) => { kept.delete(r); });
   B.memory = () => [...kept.values()].reduce((a, b) => a + b, 0) / 1e6;
   B.largest = () => [...kept.entries()].map(([k, v]) => `${k instanceof WebGLTexture ? 'texture' : 'buffer'} ${(v / 1e6).toFixed(1)}`).sort((a, b) => b.split(' ')[1] - a.split(' ')[1]).slice(0, 12);
-  B.programs = [];
   B.reset = () => Object.assign(T, { draws: 0, tris: 0, passes: [], links: 0, uniforms: 0, buffer: 0, texture: 0, binds: 0, made: 0 });
   B.gl = () => (B.gl_ ??= [...document.querySelectorAll('canvas')].find((c) => c.getContext('webgl2')).getContext('webgl2'));
   B.wait = () => { const gl = B.gl(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); };
