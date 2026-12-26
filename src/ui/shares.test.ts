@@ -301,6 +301,32 @@ describe('the fuel in the card', () => {
     expect([onField(board()), board().b.fuel.running]).toEqual([true, true]);
   });
 
+  it('in a raid it calls with any fuel at all, for the turrets are silent without it', () => {
+    const { session, board } = stopped(1, false);
+    const { b } = board();
+    while (onField(board())) b.travel.x++;
+    const calls = (): boolean => heartCard(session, board()).includes('class="start calls"');
+    expect([wayOut(board()).enough, calls()]).toEqual([false, false]);
+    b.raid = { dirX: 1, dirY: 0, index: 0 } as unknown as typeof b.raid;
+    expect(calls()).toBe(true);
+    expect(heartCard(session, board())).toContain(t('fuel.ready'));
+    heartOf(board())!.holds = {};
+    expect(calls()).toBe(false);
+    expect(button(heartCard(session, board()))).toContain('disabled');
+  });
+
+  it('where no field is known it says how much there is, and that otters can dig', () => {
+    const { session, board } = stopped(7, false);
+    const { b } = board();
+    while (onField(board())) b.travel.x++;
+    const g = board();
+    const bare: Board = { ...g, cfg: { ...g.cfg, growth: { ...g.cfg.growth, fieldHolds: 0 } } };
+    expect(wayOut(bare)).toEqual({ have: 7, need: null, enough: false });
+    const html = heartCard(session, bare);
+    expect(html).toContain(t('fuel.noField', { have: 7 }));
+    expect(html).not.toContain('class="start calls"');
+  });
+
   it('the notice about fuel for less than a day stands once, leads there, and goes with more fuel', () => {
     const { session, board } = stopped(0, false);
     const { b, cfg } = board();

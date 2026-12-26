@@ -3,7 +3,7 @@
  * generator. How it stands, how its power is shared out, its fuel, the lever and the way to drive, its next tier.
  */
 import type { Board } from '../sim/battle/battle';
-import { fuelRate, full, heldFuel, homeLine } from '../sim/battle/devices';
+import { fuelRate, full, hasFuel, heldFuel, homeLine } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
 import { readGenerator, type GeneratorReading } from '../sim/battle/generator';
 import { anchorMoves, awaitsFuel } from '../sim/battle/travel';
@@ -65,13 +65,16 @@ export function lastsText({ hours }: Pick<GeneratorReading, 'hours'>): string {
   return t(left === all ? 'fuel.lastsOnly' : 'fuel.lasts', { left, all });
 }
 
-/** Is it time to start the generator again? In the dark any piece will do: the machine sets off by itself. */
-const startsNow = (session: Session, board: Board): boolean => session.sky.dark || wayOut(board).enough;
+/** Will any piece of fuel do? In the dark the machine sets off by itself, and in a raid the turrets are silent without power [ops 2026-12-26]. */
+const anyWillDo = (session: Session, board: Board): boolean => session.sky.dark || (board.b.raid !== null && hasFuel(board));
+
+/** Is it time to start the generator again? */
+const startsNow = (session: Session, board: Board): boolean => anyWillDo(session, board) || wayOut(board).enough;
 
 /** How a generator stands that has stopped: whether the fuel aboard takes the machine to the nearest field. */
 function stoppedText(session: Session, board: Board, { startable }: GeneratorReading): string {
   const { have, need, enough } = wayOut(board);
-  if (session.sky.dark || need === 0) return t(startable ? 'fuel.ready' : 'fuel.stopped');
+  if (anyWillDo(session, board) || need === 0) return t(startable ? 'fuel.ready' : 'fuel.stopped');
   if (need === null) return t('fuel.noField', { have });
   return enough ? t(startable ? 'fuel.leave' : 'fuel.stopped') : t('fuel.way', { have, need });
 }
