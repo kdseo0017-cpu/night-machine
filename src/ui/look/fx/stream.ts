@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import type { Board } from '../../../sim/battle/battle';
 import type { Cues } from '../../painter';
 import { turretSpot } from '../../parts';
-import { type MountView, type Show, STREAM_FIRE } from '../../show';
+import { lookOf } from '../../looks';
+import type { MountView, Show } from '../../show';
 import { GROUND_Y, WALL_H } from '../dims';
 import type { Vec3 } from '../gl/geo';
 import { SHAPE } from '../gl/sprites';
@@ -21,53 +22,71 @@ import type { Burst, Strokes } from '../strokes';
 
 const TAU = Math.PI * 2;
 /**
- * Each shot is seen as two streaks: a bright one with its tail,
- * and `gap` tiles behind it a thin one, a little beside it. What they flew through glows on for a moment, `trace` tiles
- * long, so that the eye sees one stream.
+ * A curtain of fire: every shot of the rule is seen as `parts` streaks, the first of them the one that counts, the others
+ * `gap` seconds behind one another (uneven) and spread over a cone of `cone` radians to either side. They
+ * leave `apart` tiles to either side of the axis (how fast they fly: ../../show.ts, STREAM_FIRE). Each is short and thick:
+ * a core nearly white, a tail of amber. Each ends in the first body on its way, or in the ground. [director 2026-12-26, from an outside draft; for testing]
  */
-const ROUND = { head: 0.7, tail: 1.9, wide: 0.13, gap: [0.75, 1.25] as const, aside: 0.07, trace: 6 };
+const ROUND = { parts: 4, gap: [0.012, 0.029] as const, cone: 0.061, apart: 0.17, head: [0.45, 0.85] as const, tail: [0.85, 1.5] as const, wide: [0.24, 0.36] as const };
 /**
  * A round that hits is gone: it ends on the near side of the body, `near` tiles before its middle. One that misses goes
  * into the ground beside its target, `aside` tiles from it and never more than `past` tiles on; a row of misses walks along
  * with the fire [director 2026-12-26]. It passes nobody: where another body (`body` = half its width) stands in its line, it
- * falls on the other side, or `short` tiles before that one.
+ * falls on the other side, or `short` tiles before that one. `loose` = the share of the added streaks that go wide between the
+ * bodies.
  */
-const ENDS = { near: 0.26, body: 0.3, aside: [0.56, 0.76] as const, past: 0.85, row: 6, short: 0.45, bounce: 0.14 };
+const ENDS = { near: 0.26, body: 0.3, aside: [0.56, 0.76] as const, past: 0.85, row: 6, short: 0.45, bounce: 0.14, loose: 0.22 };
 /**
- * The fire at the muzzle, ragged and small: each round leaves another barrel, with a few tongues of its own that differ in
- * length, side and heat, and a few more through the holes of the clamp, mostly on one side. Never the same twice, never a star.
+ * The fire at the muzzle: large and torn. Each shot throws one great tongue that leans to a side, a few shorter ones, burning
+ * gas along them, and jets through the holes of the clamp, mostly on one side. Never the same twice; never a star or a cross.
  */
-const FLAME = { life: 0.1, tongues: [2, 4] as const, long: [0.18, 0.95] as const, lean: 1, wide: [0.1, 0.24] as const, color: [3.6, 2.05, 0.7] as const, jets: [2, 4] as const, side: [0.14, 0.5] as const, steady: 0.6 };
-const GAS = { life: 0.7, size: 0.24, alpha: 0.13 };
+const FLAME = { life: 0.12, great: [1.5, 2.3] as const, lean: [0.04, 0.42] as const, broad: [0.55, 0.95] as const, tongues: [2, 4] as const, long: [0.6, 1.6] as const, fan: 1.6, wide: [0.22, 0.46] as const, color: [2.5, 1.12, 0.26] as const, jets: [2, 4] as const, side: [0.5, 1.25] as const, gas: 5, steady: 0.62 };
+/** Grey smoke of the powder, pressed out to both sides: it gathers over the first seconds of fire and drifts off. Thin enough that nobody is lost behind it. */
+const GAS = { life: 2.7, out: [0.7, 1.7] as const, size: [0.4, 1.5] as const, alpha: 0.26, wind: [0.24, -0.12] as const };
 /**
  * The light on wall, ground and monsters: one glow for guns that stand together, before their mouths, so that it reaches out
  * over the desert. It comes up with the first shots and then stays; it breathes and does not blink; it sinks slowly, so that
  * a change of target does not show in it. `halo` = the glow at the mouth itself.
  */
-const GLOW = { near: 4.2, up: 0.25, down: 0.75, reach: 11, k: 30, more: 0.25, breath: 0.14, ahead: 1.5, over: 1.8, color: new THREE.Color('#ffd9a0'), halo: { size: 1.9, core: 0.62 } };
+const GLOW = { near: 4.2, up: 0.25, down: 0.75, reach: 15, k: 62, more: 0.2, breath: 0.1, ahead: 1.6, over: 2.4, color: new THREE.Color('#ffdfb4'), halo: { size: 4, core: 0.75 } };
 /** Hot barrels smoke: from this heat on, how long after the last shot, seconds between two wisps and how long each lives. */
-const HEAT = { from: 0.2, after: 0.2, until: 1.5, every: 0.09, life: 2.2, firing: 0.2 };
+const HEAT = { from: 0.2, after: 0.2, until: 3.5, every: 0.08, life: 2.4, firing: 0.12 };
 /**
  * The empty cases stay for a while: some on the block of wall round the gun, the others on the deck at its foot. `near` and
- * `far` = how hard they are thrown for that. From five guns on every other one is enough: the whole base shares the pool.
+ * `far` = how hard they are thrown for that. Up to `few` guns pour out two with every shot, more than `many` one with every
+ * other: the whole base shares the pool.
  */
-const CASE = { size: 0.15, life: 5, floor: 0.02, many: 4, stays: 0.4, near: 0.55, far: 2.3, most: 330 };
+const CASE = { size: 0.17, life: 5, floor: 0.02, few: 2, many: 4, stays: 0.4, near: 0.55, far: 2.3, most: 330 };
 /** What a round knocks out of a black shell, and out of a bare body. */
 const CHIPS: Burst = { out: [1.2, 3.4], up: [1.4, 3.4], size: [0.06, 0.15], life: 1.1, hot: 0, color: [0.085, 0.085, 0.09], tone: [0.6, 1.6] };
 const HOT: Burst = { out: [2, 5], up: [1.6, 4], size: [0.035, 0.075], life: 0.8, hot: 1, glow: 0.75, color: [0.1, 0.095, 0.09], tone: [0.8, 1.2] };
 const PIECES: Burst = { out: [0.9, 3], up: [1.6, 3.6], size: [0.09, 0.22], life: 1.5, hot: 0, color: [0.1, 0.094, 0.088], tone: [0.7, 1.6] };
-const CLODS: Burst = { out: [0.6, 2.4], up: [1.6, 3.8], size: [0.05, 0.16], life: 1.3, hot: 0, color: [0.23, 0.15, 0.09], tone: [0.5, 1.2], from: 0.1 };
+const CLODS: Burst = { out: [0.6, 2.6], up: [2.4, 5], size: [0.06, 0.19], life: 1.4, hot: 0, color: [0.23, 0.15, 0.09], tone: [0.5, 1.2], from: 0.1 };
 const SOIL: Vec3 = [0.27, 0.195, 0.13];
 const ASH: Vec3 = [0.1, 0.096, 0.09];
 const SMOKE: Vec3 = [0.3, 0.29, 0.28];
 /** A round that glances off, in a short bright line: tiles a second, seconds, how long the streak is. */
 const SKIP = { speed: 17, life: 0.11, long: 0.7, up: 0.5 };
-/** The spark on whoever is struck: small, sharp, short. */
-const SPARK = { size: 0.46, life: 0.1 };
+/** The spark on whoever is struck: small, sharp, short; and the thick splinters that leave it to the sides and back toward the gun, never on past the body. */
+const SPARK = { size: 0.48, life: 0.09 };
+const SPLINTER = { n: [5, 8] as const, fan: 3.3, out: [4.5, 11] as const, up: [1.2, 3.8] as const, life: [0.14, 0.32] as const, wide: 0.17 };
+/**
+ * With the crowd at the wall (closer than `close` tiles to the mouth) the gun fires steeply down at the nearest. The first
+ * `over` of the added streaks of each shot then pass over the first rows and end `far` tiles out, in the crowd or in the
+ * ground, so that the stream is still seen; the fire sweeps slowly over the place (radians, pace). [for testing]
+ */
+const SWEEP = { close: 2.4, over: 2, far: [3, 5] as const, wide: 0.14, pace: 2.3 };
+/** Where the fire falls the ground is ploughed up: how high the spouts leap, in tiles, and the low haze that hangs over the place for a while, thin enough to see everyone in it. */
+const SPOUT = { life: 0.95, high: [0.5, 1.05] as const };
+const HAZE = { life: 1.9, size: [0.6, 1.7] as const, alpha: 0.13, high: 0.22 };
+/** How far the added streaks shake whom they strike, in tiles. */
+const JERK = { push: 0.05, aside: 0.1 };
+/** Seconds a round is kept after it has struck; the shot itself until its smoke is gone. */
 const LIFE = 1.4;
+const LASTS = GAS.life;
 
-/** Rounds that are kept, the wisps, and how many times its normal speed the game may run at before less is drawn. */
-const MOST = { rounds: 260, wisps: 160, rush: 3 };
+/** Rounds that are kept, the wisps, and how many times its normal speed the game may run at before less is drawn; up to `all` times every streak is. */
+const MOST = { rounds: 1000, wisps: 160, rush: 3, all: 1.5 };
 
 type Word = Parameters<NonNullable<Cues['streamed']>>[0];
 interface Round {
@@ -84,7 +103,12 @@ interface Round {
   /** Where it ends, seen from the middle of its target: that one walks on while the round is on its way. */
   off: { x: number; y: number };
   hit: boolean;
+  /** 0 = the shot itself, that counts; the others are only seen. */
+  part: number;
+  /** Every other one of many guns gives no smoke and no haze. */
+  smokes: boolean;
   skips: boolean;
+  kills: boolean;
   there: boolean;
   outside: boolean;
   plan: StreamPlan;
@@ -100,6 +124,8 @@ interface Wisp { x: number; y: number; h: number; age: number; seed: number; k: 
 /** One that stands until the round that kills it is there. */
 interface Doomed { id: number; x: number; y: number; age: number; worn: number }
 interface Spot { x: number; y: number }
+/** One in the way of a round, so many tiles on. */
+interface Met extends Spot { id: number; on: number; shell: boolean }
 
 const reached = (v: MountView, ahead: number, side: number): Spot => {
   const [c, s] = [Math.cos(v.angle), Math.sin(v.angle)];
@@ -135,7 +161,9 @@ export class Streams {
     let g = this.guns.get(w.gun);
     if (!g) this.guns.set(w.gun, (g = { plan, glow: 0, wisp: 0, shots: 0 }));
     const { rise } = this.show?.mounts.get(w.gun) ?? { rise: 0 };
-    const seed = this.seeds++;
+    const parts = rush <= MOST.all ? ROUND.parts : rush <= MOST.rush ? 2 : 1;
+    const seed = this.seeds;
+    this.seeds += ROUND.parts;
     const h = (k: number): number => hash2(seed, k, 11);
     const [c, s] = [Math.cos(w.angle), Math.sin(w.angle)];
     const at = (ahead: number, side: number): Spot => ({ x: w.from.x + c * ahead - s * side, y: w.from.y + s * ahead + c * side });
@@ -146,20 +174,79 @@ export class Streams {
     const off = w.hit ? turned(a, -ENDS.near, (h(1) - 0.5) * 0.3) : this.beside(from, w, a, h);
     const to = { x: w.to.x + off.x, y: w.to.y + off.y };
     const outside = !this.aboard(to.x, to.y);
-    const floor = outside ? GROUND_Y : 0;
-    this.rounds.push({
-      x0: from.x, y0: from.y, h0: WALL_H + plan.up + rise, x1: to.x, y1: to.y, h1: floor + (w.hit ? 0.3 + 0.16 * h(4) : 0.02), angle: under ? a : Math.atan2(to.y - from.y, to.x - from.x),
-      bore: w.angle, age: 0, flight: Math.max(0.02, w.flight), seed, target: w.target, off, hit: w.hit, skips: w.glances > 0.5, there: false, outside, plan,
-    });
-    if (this.rounds.length > MOST.rounds) this.rounds.shift();
-    // The cases: every one of a few guns, every other one of many, none in a fast game, where they would be a cloud.
-    if (rush <= MOST.rush && (this.guns.size <= CASE.many || g.shots % 2 === 0)) {
+    const smokes = this.guns.size <= CASE.many || g.shots % 2 === 0;
+    let wait = 0;
+    for (let i = 0; i < parts; i++) {
+      const end = i === 0 ? { ...to, target: w.target, off, hit: w.hit, skips: w.glances > 0.5 } : this.other(from, to, a, w, seed + i, under, i);
+      const lands = i === 0 ? outside : !this.aboard(end.x, end.y);
+      // None of the added ones falls into the base while the fire goes out over the wall.
+      if (outside && !lands) continue;
+      const wide = i > 0 ? (hash2(seed + i, 5, 43) * 2 - 1) * ROUND.apart : 0;
+      this.rounds.push({
+        x0: from.x - s * wide, y0: from.y + c * wide, h0: WALL_H + plan.up + rise, x1: end.x, y1: end.y, h1: (lands ? GROUND_Y : 0) + (end.hit ? 0.3 + 0.16 * hash2(seed + i, 4, 11) : 0.02),
+        angle: under && i === 0 ? a : Math.atan2(end.y - from.y, end.x - from.x), bore: w.angle, age: -wait, flight: Math.max(0.03, w.flight), seed: seed + i, target: end.target, off: end.off, hit: end.hit, part: i, smokes,
+        skips: end.skips, kills: false, there: false, outside: lands, plan,
+      });
+      wait += (ROUND.gap[0] + (ROUND.gap[1] - ROUND.gap[0]) * hash2(seed + i, 12, 11)) / Math.max(1, rush);
+    }
+    if (this.rounds.length > MOST.rounds) this.rounds.splice(0, this.rounds.length - MOST.rounds);
+    // The cases: none in a fast game, where they would be a cloud.
+    if (rush <= MOST.rush) for (let i = this.guns.size <= CASE.few ? 2 : smokes || this.guns.size <= CASE.many ? 1 : 0; i > 0; i--) {
       const out = at(plan.port.ahead, plan.port.side);
-      const stays = h(9) < CASE.stays;
-      this.cases.push({ x: out.x, y: out.y, h: WALL_H + plan.port.up + rise, turn: w.angle + Math.PI - 0.75, floor: stays ? WALL_H + 0.02 : CASE.floor, far: stays ? CASE.near : CASE.far, seed, age: -0.04 });
+      const stays = hash2(seed, 9 + 50 * i, 11) < CASE.stays;
+      this.cases.push({ x: out.x, y: out.y, h: WALL_H + plan.port.up + rise, turn: w.angle + Math.PI - 0.75, floor: stays ? WALL_H + 0.02 : CASE.floor, far: stays ? CASE.near : CASE.far, seed: seed + 70000 * i, age: -0.04 * i });
       if (this.cases.length > CASE.most) this.cases.shift();
     }
     g.shots++;
+  }
+
+  /**
+   * Where one of the added streaks ends: in the first body on its way or in the ground, spread round the shot that counts;
+   * some go wide between the bodies; and with the crowd at the wall, where the gun fires steeply down, some go over the first
+   * rows and end further back.
+   */
+  private other(from: Spot, to: Spot, a: number, w: Word, seed: number, under: boolean, part: number): { x: number; y: number; target: number; off: Spot; hit: boolean; skips: boolean } {
+    const u = (q: number): number => hash2(seed, q, 43);
+    const far = Math.hypot(to.x - from.x, to.y - from.y);
+    const close = under || far < SWEEP.close;
+    const over = close && part <= SWEEP.over;
+    const sweep = w.angle + SWEEP.wide * Math.sin(this.now * SWEEP.pace + w.gun) + (u(8) - 0.5) * 0.24;
+    const deep = SWEEP.far[0] + (SWEEP.far[1] - SWEEP.far[0]) * u(7);
+    const behind = { x: from.x + Math.cos(sweep) * deep, y: from.y + Math.sin(sweep) * deep };
+    const strikes = (m: Met): ReturnType<Streams['other']> => {
+      const off = turned(a, -ENDS.near, (u(13) - 0.5) * 0.3);
+      return { x: m.x + off.x, y: m.y + off.y, target: m.id, off, hit: true, skips: m.shell };
+    };
+    const ground = (p: Spot): ReturnType<Streams['other']> => ({ ...p, target: -1, off: { x: 0, y: 0 }, hit: false, skips: false });
+    if (!over && u(6) < ENDS.loose) {
+      const free = this.gap(from, close ? behind : to, a, close, u);
+      if (free) return ground(free);
+    }
+    if (over || under) {
+      const met = this.at(behind, 0.45);
+      return met ? strikes(met) : ground(behind);
+    }
+    const aside = (u(1) * 2 - 1) * ROUND.cone * (0.75 + 0.25 * u(2)) * (far + (this.kitOf(w.weapon).stream?.mouth ?? 0));
+    const p = turned(a, (u(3) - 0.25) * 0.9, aside);
+    const end = { x: to.x + p.x, y: to.y + p.y };
+    const met = this.inLine(from, end);
+    return met ? strikes(met) : ground(end);
+  }
+
+  /** Bare ground beside `to`, for a round that goes wide between the bodies: nobody stands there, or in the way to it. */
+  private gap(from: Spot, to: Spot, a: number, over: boolean, u: (q: number) => number): Spot | null {
+    for (let k = 0; k < 4; k++) {
+      const o = turned(a, 1.2 * u(20 + k) - 0.3, (k % 2 === (u(10) > 0.5 ? 1 : 0) ? 1 : -1) * (0.45 + 0.8 * u(11 + k)));
+      const p = { x: to.x + o.x, y: to.y + o.y };
+      if (!this.at(p, 0.42) && (over || !this.inLine(from, p))) return p;
+    }
+    return null;
+  }
+
+  /** Whoever stands there, or so close to it. */
+  private at(p: Spot, near: number): Met | null {
+    for (const [id, m] of this.show?.monsters ?? []) if (Math.hypot(m.x - p.x, m.y - p.y) < near) return { id, x: m.x, y: m.y, on: 0, shell: lookOf(m.def).shell === true };
+    return null;
   }
 
   /** Where one that misses goes, seen from its target: beside it, on one side for a while, each a little further on. */
@@ -172,20 +259,23 @@ export class Streams {
     for (const o of ways) if (this.inLine(from, { x: w.to.x + o.x, y: w.to.y + o.y }) === null) return o;
     const [first] = ways as [Spot];
     const far = Math.hypot(w.to.x + first.x - from.x, w.to.y + first.y - from.y) || 1;
-    const until = Math.max(0.3, (this.inLine(from, { x: w.to.x + first.x, y: w.to.y + first.y }) ?? far) - ENDS.short) / far;
+    const until = Math.max(0.3, (this.inLine(from, { x: w.to.x + first.x, y: w.to.y + first.y })?.on ?? far) - ENDS.short) / far;
     return { x: from.x + (w.to.x + first.x - from.x) * until - w.to.x, y: from.y + (w.to.y + first.y - from.y) * until - w.to.y };
   }
 
-  /** Tiles to the first body on that line; null = the way is free. */
-  private inLine(from: Spot, to: Spot): number | null {
+  /** The first body on that line; null = the way is free. */
+  private inLine(from: Spot, to: Spot): Met | null {
     const far = Math.hypot(to.x - from.x, to.y - from.y) || 1;
     const [c, n] = [(to.x - from.x) / far, (to.y - from.y) / far];
-    let first = Infinity;
-    for (const m of this.show?.monsters.values() ?? []) {
+    let first = far + ENDS.body;
+    let who: Met | null = null;
+    for (const [id, m] of this.show?.monsters ?? []) {
       const on = (m.x - from.x) * c + (m.y - from.y) * n;
-      if (on > 0 && on < Math.min(first, far + ENDS.body) && Math.abs((m.y - from.y) * c - (m.x - from.x) * n) < ENDS.body) first = on;
+      if (on <= 0 || on >= first || Math.abs((m.y - from.y) * c - (m.x - from.x) * n) >= ENDS.body) continue;
+      first = on;
+      who = { id, x: m.x, y: m.y, on, shell: lookOf(m.def).shell === true };
     }
-    return first === Infinity ? null : first;
+    return who;
   }
 
   /** `dt` = seconds of the picture's time; `doomed` = who is dead in the world, but not yet in the picture. */
@@ -202,14 +292,26 @@ export class Streams {
       }
       if (r.age < r.flight) continue;
       r.there = true;
-      // Those that live are jerked by the show (`Show.bullets`).
-      if (r.hit && m && 'age' in m && m.age < 0) {
-        m.x += Math.cos(r.angle) * 0.05;
-        m.y += Math.sin(r.angle) * 0.05;
+      if (!r.hit) continue;
+      if (!m) {
+        // It has fallen to pieces meanwhile: the ground takes the round.
+        r.hit = r.skips = false;
+        r.h1 = (r.outside ? GROUND_Y : 0) + 0.02;
+      } else if ('age' in m) {
+        r.kills = r.part === 0 && Math.abs(m.age) < 0.06;
+        if (m.age < 0) {
+          m.x += Math.cos(r.angle) * 0.05;
+          m.y += Math.sin(r.angle) * 0.05;
+        }
+      } else if (r.part > 0) {
+        // The shot that counts jerks its target by the word of the show (`Show.bullets`); the others only shake it.
+        const [push, jerk] = [JERK.push * (r.skips ? 0.4 : 1), (hash2(r.seed, 8, 11) - 0.5) * JERK.aside];
+        m.kx += Math.cos(r.angle) * push - Math.sin(r.angle) * jerk;
+        m.ky += Math.sin(r.angle) * push + Math.cos(r.angle) * jerk;
       }
     }
     const life = rush > MOST.rush ? LIFE / 3 : LIFE;
-    this.rounds = this.rounds.filter((r) => r.age - r.flight < life);
+    this.rounds = this.rounds.filter((r) => r.age - r.flight < (r.part === 0 ? LASTS / LIFE : 1) * life);
     for (const c of this.cases) c.age += dt;
     this.cases = this.cases.filter((c) => c.age < CASE.life);
     for (const w of this.wisps) w.age += dt;
@@ -284,7 +386,7 @@ export class Streams {
 
   draw(s: Strokes, show: Show, ground: number, sun: number, calm: boolean): void {
     for (const r of this.rounds) {
-      this.leaves(s, r, sun, calm);
+      if (r.part === 0) this.leaves(s, r, sun, calm);
       this.flies(s, r);
       if (r.there) this.arrives(s, r, r.age - r.flight, r.outside ? ground : 0, sun);
     }
@@ -293,8 +395,8 @@ export class Streams {
       const k = g.glow * this.breath(g.key, calm) * (calm ? 0.5 : 1);
       const p = reached(g.v, g.plan.mouth + 0.12, 0);
       const { size, core } = GLOW.halo;
-      s.disc(p.x, WALL_H + g.plan.up + g.v.rise + 0.05, p.y, size, 0.62 * k, 0.3 * k, 0.07 * k);
-      s.disc(p.x, WALL_H + g.plan.up + g.v.rise + 0.06, p.y, core, 1.9 * k, 1.05 * k, 0.32 * k);
+      s.disc(p.x, WALL_H + g.plan.up + g.v.rise + 0.05, p.y, size, 0.5 * k, 0.23 * k, 0.05 * k);
+      s.disc(p.x, WALL_H + g.plan.up + g.v.rise + 0.06, p.y, core, 2 * k, 1.2 * k, 0.4 * k);
     }
     for (const c of this.cases) s.casing(c.x, c.h, c.y, c.floor, c.turn, c.seed, c.age, CASE.life, CASE.size, c.far);
     for (const w of this.wisps) {
@@ -322,67 +424,70 @@ export class Streams {
       const k = (FLAME.steady + (1 - FLAME.steady) * (1 - age)) * (calm ? 0.45 : 1);
       const [red, green, blue] = FLAME.color;
       const some = (o: readonly [number, number], u: number): number => o[0] + (o[1] - o[0]) * u;
-      // The barrel that has just fired.
+      const g = (i: number, q: number): number => hash2(r.seed, q, 31 + 100 * i);
+      // The barrel that has just fired, and the side to which this one leans.
       const turn = h(1) * TAU;
       const [off, up] = [Math.sin(turn) * r.plan.ring, Math.cos(turn) * r.plan.ring];
-      const drift = (h(2) - 0.5) * 0.7;
+      const side = h(5) > 0.5 ? 1 : -1;
+      const [x, y] = [r.x0 - c * 0.05 - n * off, r.y0 - n * 0.05 + c * off];
+      const tongue = (w: number, far: number, rise: number, wide: number, m: number, green1: number): void =>
+        s.streak(x, r.h0 + up, y, x + Math.cos(w) * far, r.h0 + up + rise * far, y + Math.sin(w) * far, wide, red * m, green * m * green1, blue * m, SHAPE.flame);
+      const lean = r.bore + side * some(FLAME.lean, h(2));
+      const great = some(FLAME.great, h(9)) * (1 - 0.25 * age);
+      tongue(lean, great, 0.24 * (h(10) - 0.4), some(FLAME.broad, h(11)), k, 1);
       const tongues = Math.floor(some(FLAME.tongues, h(3)) + 0.5);
-      for (let i = 0; i < tongues; i++) {
-        const g = (q: number): number => hash2(r.seed, q, 31 + 100 * i);
-        const w = r.bore + drift + (g(1) - 0.5) * FLAME.lean;
-        // Most are short, now and then one licks out; each sinks back at its own pace.
-        const far = some(FLAME.long, g(2) ** 1.8) * (1 - (0.2 + 0.5 * g(3)) * age);
-        const [x, y] = [r.x0 - c * 0.03 - n * (off + (g(4) - 0.5) * 0.1), r.y0 - n * 0.03 + c * (off + (g(4) - 0.5) * 0.1)];
-        const m = k * (0.55 + 0.45 * g(5));
-        s.streak(x, r.h0 + up, y, x + Math.cos(w) * far, r.h0 + up + 0.2 * (g(6) - 0.4) * far, y + Math.sin(w) * far, some(FLAME.wide, g(7)), red * m, green * m * (0.7 + 0.3 * g(8)), blue * m, SHAPE.flame);
+      for (let i = 0; i < tongues; i++) tongue(r.bore + side * (g(i, 1) - 0.3) * FLAME.fan, some(FLAME.long, g(i, 2) ** 1.5) * (1 - (0.2 + 0.5 * g(i, 3)) * age), 0.5 * (g(i, 6) - 0.4), some(FLAME.wide, g(i, 7)), k * (0.5 + 0.4 * g(i, 5)), 0.7 + 0.3 * g(i, 8));
+      // Burning gas along the great one: its edge is torn.
+      for (let i = 0; i < FLAME.gas; i++) {
+        const d = great * (0.1 + 0.1 * i + 0.06 * g(i, 9)) * (1 + 0.2 * age);
+        const q = (g(i, 10) - 0.5) * 0.4;
+        const m = k * (1 - age) * (1 - 0.22 * i);
+        s.fire(x + Math.cos(lean) * d - n * q, r.h0 + up + 0.1 * i * g(i, 11), y + Math.sin(lean) * d + c * q, (0.56 + 0.3 * g(i, 12)) * (1 - 0.1 * i) * (1 + 0.35 * age), 3 * m, 1.15 * m, 0.2 * m, 0.9, g(i, 13) * TAU, r.seed + i);
       }
       const jets = Math.floor(some(FLAME.jets, h(4)) + 0.5);
       for (let i = 0; i < jets; i++) {
-        const g = (q: number): number => hash2(r.seed, q, 29 + 100 * i);
-        const side = (g(1) < 0.75 ? 1 : -1) * (h(5) > 0.5 ? 1 : -1);
-        const at = side * (0.35 + 0.65 * g(2));
-        const w = r.bore + side * (0.5 + 1 * g(7));
-        const far = some(FLAME.side, g(3) ** 1.6) * (1 - 0.4 * age);
-        const ahead = r.plan.clamp - r.plan.mouth + 0.14 * (g(4) - 0.5);
-        const [x, y] = [r.x0 + c * ahead - n * at * r.plan.wide, r.y0 + n * ahead + c * at * r.plan.wide];
-        const m = k * (0.3 + 0.35 * g(5));
-        s.streak(x, r.h0 + 0.12, y, x + Math.cos(w) * far, r.h0 + 0.12, y + Math.sin(w) * far, 0.07 + 0.08 * g(6), red * m, green * m * 0.8, blue * m * 0.6, SHAPE.flame);
+        const q = (o: number): number => hash2(r.seed, o, 29 + 100 * i);
+        const at = (q(1) < 0.8 ? 1 : -1) * side;
+        const w = r.bore + at * (0.6 + 0.8 * q(7));
+        const far = some(FLAME.side, q(3) ** 1.4) * (1 - 0.4 * age);
+        const ahead = r.plan.clamp - r.plan.mouth + 0.14 * (q(4) - 0.5);
+        const wide = at * (0.35 + 0.65 * q(2)) * r.plan.wide;
+        const [u, v] = [r.x0 + c * ahead - n * wide, r.y0 + n * ahead + c * wide];
+        const m = k * (0.4 + 0.4 * q(5));
+        s.streak(u, r.h0 + 0.12, v, u + Math.cos(w) * far, r.h0 + 0.12, v + Math.sin(w) * far, 0.12 + 0.12 * q(6), red * m, green * m * 0.8, blue * m * 0.6, SHAPE.flame);
       }
     }
-    if (a < GAS.life) {
+    // Smoke: more than a few guns give it with every other shot only.
+    if (a < GAS.life && r.smokes) {
       const k = a / GAS.life;
-      const w = r.bore + (h(6) - 0.5) * 1.5;
-      const d = 0.2 + 0.75 * (1 - (1 - k) ** 3);
-      s.smoke(r.x0 + Math.cos(w) * d, r.h0 + 0.04 + 0.35 * k, r.y0 + Math.sin(w) * d, GAS.size * (0.7 + 2.1 * k), SMOKE, 0.55 + 0.45 * sun, GAS.alpha * (1 - k) ** 1.6 * smoothstep(0, 0.05, a), h(8) * TAU, r.seed, 1);
+      const way = 1 - (1 - k) ** 3;
+      const w = r.bore + (h(12) > 0.5 ? 1 : -1) * (1.05 + 0.75 * h(6));
+      const d = 0.15 + (GAS.out[0] + (GAS.out[1] - GAS.out[0]) * h(13)) * way;
+      const ahead = -0.1 + 0.5 * h(14);
+      s.smoke(r.x0 + c * ahead + Math.cos(w) * d + GAS.wind[0] * a * k, r.h0 + 0.05 + 0.5 * k, r.y0 + n * ahead + Math.sin(w) * d + GAS.wind[1] * a * k, (GAS.size[0] + (GAS.size[1] - GAS.size[0]) * way) * (0.8 + 0.4 * h(7)), SMOKE, 1.25, GAS.alpha * (1 - k) ** 1.3 * smoothstep(0, 0.1, a), h(8) * TAU + a * (h(7) - 0.5) * 0.6, r.seed, 1);
     }
   }
 
-  /** On its way: a short bright head with its tail, a thin one close behind, and the air they went through. All of it ends where the round ends. */
+  /** On its way: a short thick core, nearly white, and a tail of amber. All of it ends where the round ends. */
   private flies(s: Strokes, r: Round): void {
-    const dx = r.x1 - r.x0;
-    const dy = r.h1 - r.h0;
-    const dz = r.y1 - r.y0;
+    if (r.age < 0) return;
+    const [dx, dy, dz] = [r.x1 - r.x0, r.h1 - r.h0, r.y1 - r.y0];
     const way = Math.hypot(dx, dy, dz) || 1;
     const h = (k: number): number => hash2(r.seed, k, 41);
+    const some = (o: readonly [number, number], u: number): number => o[0] + (o[1] - o[0]) * u;
     // Tiles from the muzzle.
-    const now = (way * r.age) / r.flight + 0.35;
-    if (now - ROUND.trace > way) return;
-    const line = (from: number, to: number, aside: number, wide: number, red: number, green: number, blue: number): void => {
+    const now = (way * r.age) / r.flight + 0.3;
+    const [head, tail] = [some(ROUND.head, h(2)), some(ROUND.tail, h(3))];
+    if (now - tail > way) return;
+    const line = (from: number, to: number, wide: number, red: number, green: number, blue: number): void => {
       const [a, b] = [Math.max(0, from) / way, Math.min(way, to) / way];
-      if (b <= a) return;
-      // Beside the first one at the muzzle, and at the same spot in the end.
-      const [p, q] = [aside * (1 - a), aside * (1 - b)];
-      s.streak(r.x0 + dx * a - (dz / way) * p, r.h0 + dy * a, r.y0 + dz * a + (dx / way) * p, r.x0 + dx * b - (dz / way) * q, r.h0 + dy * b, r.y0 + dz * b + (dx / way) * q, wide, red, green, blue);
+      if (b > a) s.streak(r.x0 + dx * a, r.h0 + dy * a, r.y0 + dz * a, r.x0 + dx * b, r.h0 + dy * b, r.y0 + dz * b, wide, red, green, blue);
     };
     s.from(true);
-    // The trace fades from its far end on.
-    for (const [k, share] of [[1, 0.5], [0.55, 0.8]] as const) line(now - ROUND.trace * k, now, 0, ROUND.wide * 0.75, 0.34 * share, 0.135 * share, 0.03 * share);
-    const m = 0.8 + 0.4 * h(1);
-    line(now - ROUND.tail, now, 0, ROUND.wide * 0.95, 1.6 * m, 0.76 * m, 0.2 * m);
-    line(now - ROUND.head, now, 0, ROUND.wide * 1.15, 4.8 * m, 3.35 * m, 1.45 * m);
-    const second = now - ROUND.gap[0] - (ROUND.gap[1] - ROUND.gap[0]) * h(2);
-    const n = 0.65 + 0.5 * h(3);
-    line(second - ROUND.tail * (0.5 + 0.4 * h(4)), second, (h(5) - 0.5) * 2 * ROUND.aside, ROUND.wide * 0.6, 2.3 * n, 1.2 * n, 0.32 * n);
+    const wide = some(ROUND.wide, h(4)) * (r.part === 0 ? 1.1 : 0.9);
+    const m = 0.75 + 0.45 * h(1);
+    line(now - tail, now, wide * 1.15, 2.3 * m, 1.02 * m, 0.2 * m);
+    line(now - head, now, wide, 5.6 * m, 4.3 * m, 2.2 * m);
   }
 
   private arrives(s: Strokes, r: Round, b: number, ground: number, sun: number): void {
@@ -391,42 +496,59 @@ export class Streams {
     const c = Math.cos(r.angle);
     const n = Math.sin(r.angle);
     s.from(true);
+    const main = r.part === 0;
+    // Whatever it strikes: low dust that hangs over the place and drifts.
+    if (main && b < HAZE.life && r.smokes) {
+      const k = b / HAZE.life;
+      const wide = HAZE.size[0] + (HAZE.size[1] - HAZE.size[0]) * (1 - (1 - k) ** 2);
+      s.smoke(x + (h(30) - 0.5) * 0.7 + GAS.wind[0] * b, ground + HAZE.high + 0.15 * k, z + (h(31) - 0.5) * 0.7 + GAS.wind[1] * b, wide, SOIL, 0.85 + 0.2 * h(32), HAZE.alpha * (1 - k) ** 1.2 * smoothstep(0, 0.15, b), h(33) * TAU, r.seed, 0.3);
+    }
     if (!r.hit) {
-      // Earth leaps up, leaning on along the way of the round.
-      if (b < 0.9) for (let i = 0; i < 3; i++) {
-        const k = b / 0.9;
-        const up = (0.32 + 0.24 * i) * (1 - (1 - k) ** 2.4);
-        s.smoke(x + c * up * 0.5 + (h(1, i) - 0.5) * 0.16, ground + 0.1 + up, z + n * up * 0.5 + (h(2, i) - 0.5) * 0.16, 0.2 + 0.09 * i + 0.36 * k, SOIL, 0.75 + 0.35 * h(3, i), 0.65 * (1 - k) ** 1.4 * smoothstep(0, 0.04, b), h(4, i) * TAU, r.seed + i, 0.3);
+      // Earth leaps up in a spout, leaning on along the way of the round.
+      const life = SPOUT.life * (main ? 1 : 0.7);
+      const high = (SPOUT.high[0] + (SPOUT.high[1] - SPOUT.high[0]) * h(21)) * (main ? 1 : 0.55);
+      const puffs = main ? 4 : 2;
+      if (b < life) for (let i = 0; i < puffs; i++) {
+        const k = b / life;
+        // Up fast, and sinking back.
+        const up = high * ((i + 1) / puffs) * (1 - (1 - Math.min(1, k * 1.8)) ** 2.4) * (1 - 0.35 * k * k);
+        s.smoke(x + c * up * 0.4 + (h(1, i) - 0.5) * 0.16, ground + 0.08 + up, z + n * up * 0.4 + (h(2, i) - 0.5) * 0.16, 0.26 - 0.025 * i + 0.3 * k, SOIL, 0.75 + 0.4 * h(3, i), 0.72 * (1 - k) ** 1.3 * smoothstep(0, 0.03, b), h(4, i) * TAU, r.seed + i, 0.3);
       }
-      for (let i = 0; i < 4; i++) s.fragment(x, ground + 0.05, z, ground, r.seed, i, b, CLODS, { angle: r.angle, spread: 2.2 });
+      for (let i = 0; i < (main ? 6 : 2); i++) s.fragment(x, ground + 0.05, z, ground, r.seed, i, b, CLODS, { angle: r.angle, spread: 2.2 });
       // Now and then one strikes a stone and jumps.
-      if (h(20) < ENDS.bounce) this.glances(s, r, x, ground + 0.08, z, b, 1.6);
+      if (main && h(20) < ENDS.bounce) this.glances(s, r, x, ground + 0.08, z, b, 1.6);
       return;
     }
     const y = r.h1 + 0.12;
     const back = r.angle + Math.PI;
+    const splinters = (many: number, white: number): void => {
+      for (let i = 0; i < many; i++) s.spark(x, y, z, back + (h(11, i) - 0.5) * SPLINTER.fan, SPLINTER.out[0] + (SPLINTER.out[1] - SPLINTER.out[0]) * h(12, i), SPLINTER.up[0] + (SPLINTER.up[1] - SPLINTER.up[0]) * h(13, i), b, SPLINTER.life[0] + (SPLINTER.life[1] - SPLINTER.life[0]) * h(14, i), ground, SPLINTER.wide * (0.7 + 0.5 * h(18, i)), 5.2, 3.5 + 0.6 * white, 1.3 + white);
+    };
+    const n1 = Math.round(SPLINTER.n[0] + (SPLINTER.n[1] - SPLINTER.n[0]) * h(19));
     if (r.skips) {
       this.glances(s, r, x, y, z, b, 1);
-      for (let i = 0; i < 3; i++) s.spark(x, y, z, back + (h(7, i) - 0.5) * 3.4, 2 + 3 * h(8, i), 1.4 + 1.6 * h(9, i), b, 0.1 + 0.12 * h(10, i), ground, 0.05, 4, 2.6, 1.1);
-      if (b < SPARK.life * 0.7) {
+      splinters(main ? n1 : 1, 1);
+      if (main && b < SPARK.life * 0.7) {
         const k = 1 - b / SPARK.life / 0.7;
         s.disc(x, y, z, SPARK.size * 0.8, 3 * k, 2.2 * k, 1.2 * k);
       }
       return;
     }
-    // A small sharp spark at the spot; splinters, still hot, back toward the gun and to the sides; dark pieces of the body.
+    splinters(main ? n1 : 2, 0);
+    s.fragment(x, y, z, ground, r.seed, 0, b, CHIPS, { angle: back, spread: 3.4 });
+    if (!main) return;
+    // A small sharp spark at the spot; pieces of the body, some still hot, to all sides; what goes on past it is dark.
     if (b < SPARK.life) {
       const k = (1 - b / SPARK.life) ** 1.4;
       s.disc(x, y, z, SPARK.size * (0.6 + 0.4 * k), 4.2 * k, 2.6 * k, 1 * k);
     }
-    for (let i = 0; i < 4; i++) s.spark(x, y, z, back + (h(11, i) - 0.5) * 3, 2.4 + 3.6 * h(12, i), 1.6 + 2 * h(13, i), b, 0.12 + 0.18 * h(14, i), ground, 0.055, 3.8, 2, 0.6);
-    for (let i = 0; i < 2; i++) s.fragment(x, y, z, ground, r.seed, i, b, CHIPS, { angle: back, spread: 3.4 });
+    s.fragment(x, y, z, ground, r.seed, 1, b, CHIPS, { angle: r.angle, spread: 1.6 });
     s.fragment(x, y, z, ground, r.seed + 700001, 0, b, HOT, { angle: back, spread: 2.8 });
-    // One larger piece with every round that bites.
-    s.fragment(x, y, z, ground, r.seed + 900001, 0, b, PIECES, { angle: back, spread: 3.6 });
-    if (b < 0.45) for (let i = 0; i < 2; i++) {
-      const k = b / 0.45;
-      s.smoke(x - c * b * 0.5 + (h(15, i) - 0.5) * 0.24, y + k * 0.3, z - n * b * 0.5 + (h(16, i) - 0.5) * 0.24, 0.2 + k * 0.4, ASH, 1 + 0.5 * sun, 0.45 * (1 - k), h(17, i) * TAU, r.seed + i, 0.5);
+    for (let i = 0; i < (r.kills ? 6 : 1); i++) s.fragment(x, y, z, ground, r.seed + 900001, i, b, PIECES, { angle: i % 2 ? r.angle : back, spread: 3.6 });
+    if (b < 0.5) for (let i = 0; i < 2; i++) {
+      const k = b / 0.5;
+      const on = i === 0 ? 0.6 : -0.5;
+      s.smoke(x + c * b * on + (h(15, i) - 0.5) * 0.24, y + k * 0.3, z + n * b * on + (h(16, i) - 0.5) * 0.24, 0.22 + k * 0.45, ASH, 1 + 0.5 * sun, 0.42 * (1 - k), h(17, i) * TAU, r.seed + i, 0.5);
     }
   }
 

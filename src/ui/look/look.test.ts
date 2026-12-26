@@ -96,7 +96,7 @@ describe('the kit', () => {
         kit.say({ ...restState(), out: (out * Math.PI) / 2, rise }, words, { w, h: w, stage: 0, variant: 0 });
         kit.model.pose(object, words, 0);
         const rig = object instanceof RigSet ? (Object.values(object.rigs).find((r) => r.count > 0) as Rig) : object;
-        const box = boxOf(rig, ['spin']);
+        const box = boxOf(rig, ['spin', 'hot']);
         expect(Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z), `out ${out}, aim ${i}`).toBeLessThanOrEqual(w / 2);
         // And the barrels look where it aims.
         const whole = boxOf(rig);

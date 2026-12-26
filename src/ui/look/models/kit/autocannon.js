@@ -3,8 +3,8 @@
 // A low bolted plate of the whole 2 x 2, a slim neck, and on it a small angular house: two housings of flat slopes, and the gun
 // hung between them: a long bundle with a pierced clamp at its mouth; behind, the big drum, out of which the rounds run through
 // an open trough over the top into the breech. The family is that of the basic turret: dark cast iron for what carries, machined
-// steel for what moves, one searchlight, one status light. Brass is seen only where the rounds run. The barrels glow dully after
-// long fire, nothing else. In the inner corner of its block, beside the neck, stands the hopper by which an otter loads it.
+// steel for what moves, one searchlight, one status light. Brass is seen only where the rounds run. After long fire the front
+// half of the barrels glows. In the inner corner of its block, beside the neck, stands the hopper by which an otter loads it.
 // Plate, neck and hopper stand still and look `out`; only the house turns.
 //   state: { x, y: the wall top, z, aim, out: outward from the block (both as angles from +x toward +z), wake: 0 asleep .. 1 ready,
 //            beam: where its searchlight looks, lit: 0..1 the lamp, spin: turns of the barrels so far, since: seconds since the last
@@ -26,8 +26,8 @@ function colours() {
   };
 }
 
-/** Steel after long fire: a dull red, dark while it is cold; the same as on the basic turret (turret.js). */
-const hot = (k) => ({ c: [k, 0.14 * k, 0.02 * k], r: 0.5, m: 0, g: 3, t: 0 });
+/** Steel after long fire: orange, and yellow where it is hottest, never the red of the eyes; dark while it is cold. */
+const hot = (k, yellow = 0.4) => ({ c: [k, yellow * k, 0.16 * yellow * k], r: 0.5, m: 0, g: 3, t: 0 });
 
 // ---- shapes
 
@@ -211,6 +211,17 @@ export function build({ cap = 8 } = {}) {
   m.part('slide', 0, Y, 0, () => {}, 'gun');
   m.part('spin', 0, Y, 0, () => bundle(m, C), 'slide');
   m.part('lamp', ...LAMP, () => m.at(...LAMP, 0, () => lamp(m, C, 0.95)), 'head');
+  // The heat creeps back from the clamp over the front half of the barrels: a skin on each that grows out from there.
+  m.part('hot', from(0.26), Y, 0, () => {
+    const steps = 6, back = 0.84;
+    for (let i = 0; i < N; i++) {
+      const a = ((i + 0.5) / N) * TAU, y = Y + Math.cos(a) * RING, z = Math.sin(a) * RING;
+      for (let k = 0; k < steps; k++) {
+        const x0 = back - ((back - 0.26) * k) / steps, x1 = back - ((back - 0.26) * (k + 1)) / steps, f = (k + 0.6) / steps;
+        pipe(m, from(x0), from(x1), y, z, 0.0605 * BUNDLE, hot(0.05 + 0.33 * f ** 1.1, 0.27 + 0.17 * f), { seg: 10 });
+      }
+    }
+  }, 'spin');
   return new RigSet('autocannon', { whole: new Rig('autocannon', m, { cap, glows: 3, tints: 3 }), wreck: new Rig('autocannonWreck', wreck(C), { cap: 2 }) });
 }
 
@@ -253,6 +264,8 @@ function wreck(C) {
 
 /** Seconds between two shots, for what moves with each: the rounds in the trough. */
 const EVERY = 1 / 12;
+/** How the gun takes its own fire: tiles it is pushed back on its ring, for how long after the last shot, and how far it trembles. */
+const SHAKE = { back: 0.055, tremble: 0.022, until: 0.7 };
 /** How a gun without power hangs its head, and how a wreck leans over a gap in its block (radians, tiles down). */
 const HANG = 0.13, LEANS = { by: 0.3, down: 0.22 };
 
@@ -264,16 +277,21 @@ export function pose(o, s, t) {
     return void o.put('wreck', { ...at, yaw: -out, y: at.y - (gap ? LEANS.down : 0), pitch: gap ? Math.sin(f - out) * LEANS.by : 0, roll: gap ? -Math.cos(f - out) * LEANS.by : 0 }).done();
   }
   const r = o.put('whole', { ...at, pitch: s.pitch, roll: s.roll }), off = s.mode === 'nopower', w = clamp01(s.wake ?? 1), asleep = 1 - smooth(w), since = s.since ?? 1000, slack = clamp01(s.slack ?? (off ? 1 : 0));
+  // Its fire pushes the house back on its ring for as long as it lasts, and it trembles.
+  const shake = (q) => (frac(Math.sin((s.shot ?? 0) * 78.233 + q * 37.719) * 43758.5453) - 0.5) * 2 * SHAKE.tremble * Math.exp(-since / 0.06);
+  const back = SHAKE.back * smooth(clamp01((SHAKE.until - since) / SHAKE.until)) * L, aside = shake(1) * L, c = Math.cos(aim), n = Math.sin(aim);
   const kick = Math.exp(-Math.max(0, since) / 0.05) * (0.7 + 0.6 * frac(Math.sin((s.shot ?? 0) * 12.9898) * 43758.5453));
-  r.turn('head', 0, -aim).move('head', 0, (s.rise ?? 0) * L).turn('hopper', 0, -out).turn('plate', 0, -out);
+  r.turn('head', 0, -aim, 0.35 * shake(3)).move('head', -c * back - n * aside, (s.rise ?? 0) * L, -n * back + c * aside).turn('hopper', 0, -out).turn('plate', 0, -out);
   // Asleep it lets its barrels hang a little, and the bundle is drawn in; without power they sink as far as the wall lets them.
   r.turn('gun', 0, 0, 0.012 * kick - Math.max(0.07 * asleep, HANG * slack));
   r.move('slide', -0.05 * kick - 0.16 * asleep);
   r.turn('spin', (s.spin ?? 0) * TAU);
   r.move('feed', PITCH * frac((s.shot ?? 0) + clamp01(since / EVERY)));
+  const glow = clamp01(((s.heat || 0) - 0.16) / 0.6);
+  r.size('hot', 0.001 + 0.999 * smooth(glow), glow > 0 ? 1 : 0, glow > 0 ? 1 : 0);
   r.turn('lamp', 0, s.beam === undefined ? 0 : aim - s.beam, 0);
   statusLight(r, s, t);
   const worn = 1 + 0.7 * (s.dark ?? 0);
-  r.tint(2, worn, worn, worn).glow(2, off ? 0 : 0.03 + 0.97 * w * w * (s.lit ?? 1)).glow(3, 3.4 * smooth(((s.heat || 0) - 0.3) / 0.65)).done();
+  r.tint(2, worn, worn, worn).glow(2, off ? 0 : 0.03 + 0.97 * w * w * (s.lit ?? 1)).glow(3, 7.5 * glow ** 1.4).done();
 }
 export const states = [{ wake: 0, aim: -1.2, out: -1.571 }, { wake: 1, aim: -1.2, out: -1.571 }, { wake: 1, aim: -0.6, out: -1.571, since: 0.03, heat: 1 }, { mode: 'nopower', aim: -1.2, out: -1.571 }, { hurt: 'wreck', out: -1.571 }, { hurt: 'wreck', out: -1.571, fallen: -0.785 }];

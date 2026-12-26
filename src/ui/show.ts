@@ -52,13 +52,13 @@ export const GUN = {
   wake: 0.4, early: 0.8,
 };
 /**
- * A gun that fires a stream of rounds (`Look.stream`): tiles a second a round flies, so slow that the eye follows it; how
+ * A gun that fires a stream of rounds (`Look.stream`): tiles a second a round flies, so slow that the eye follows it, but from afar it is there after `most` seconds; how
  * quickly the gun turns, and beyond which angle it hurries, since the simulation fires at the next one at once; the heat of
  * one shot; turns of the barrels: seconds to come up to speed and to run down, and how long it holds its speed after a shot;
  * how a hit is seen in whom it strikes: flash, push in tiles, push aside; `near` = guns closer together than this could cross
  * their barrels, so that every other one stands `rise` tiles higher. [Claude, for testing]
  */
-export const STREAM_FIRE = { speed: 23, quick: 0.75, far: 0.5, hurry: 1.8, heat: 0.026, barrels: 6, up: 0.25, down: 0.5, stays: 0.4, flash: 0.42, push: 0.13, aside: 0.2, near: 3.3, rise: 0.3 };
+export const STREAM_FIRE = { speed: 23, most: 0.3, quick: 0.75, far: 0.5, hurry: 1.8, heat: 0.034, barrels: 6, up: 0.25, down: 0.5, stays: 0.4, flash: 0.42, push: 0.16, aside: 0.34, near: 3.3, rise: 0.3 };
 /** How a shell throws those it does not kill: how high in tiles, for how many seconds, and how far. [Claude, for testing] */
 const TOSS = { up: 0.55, seconds: 0.42, far: 0.75, reach: 2.4 };
 /** Seconds this gun takes to wake. */
@@ -543,7 +543,7 @@ export class Show {
           const glances = target ? glancing(target) : 0;
           if (stream) {
             const speed = Math.max(1, session.speed);
-            const left = Math.hypot(to.x - from.x, to.y - from.y) / STREAM_FIRE.speed / speed;
+            const left = Math.min(STREAM_FIRE.most, Math.hypot(to.x - from.x, to.y - from.y) / STREAM_FIRE.speed) / speed;
             if (this.cues?.streamed) this.cues.streamed({ gun: e.shooter, weapon: e.weapon, from, to, angle: this.mountView(e.shooter).angle, target: target ? e.target : -1, hit: e.hit, glances, flight: left });
             else this.cues?.shot(from, to, false, e.hit, glances);
             this.play('stream', from);

@@ -410,10 +410,15 @@ export class Sound {
         break;
       }
       case 'stream':
-        // Twelve of these a second run into one another: short, dry, with little iron in it.
-        this.tone(out, now, 'sine', 128, 58, 0.085, 0.4);
-        this.burst(out, now, 0.075, 0.3, 'lowpass', 2200 * wild(0.1), 0.8, 420);
-        this.burst(out, now, 0.03, 0.16, 'bandpass', 2000, 1.1);
+        // A low tearing: every shot is torn into five beats, sixty a second, so that twelve shots run into one.
+        for (let i = 0; i < 5; i++) {
+          const at = now + i / 60 + 0.0016 * Math.random();
+          const k = i === 0 ? 1 : 0.64 + 0.2 * Math.random();
+          this.tone(out, at, 'triangle', 104, 52, 0.034, 0.24 * k);
+          this.burst(out, at, 0.024, 0.34 * k, 'lowpass', 1500, 0.8, 260);
+          this.burst(out, at, 0.018, 0.16 * k, 'bandpass', 720, 1.6, 420);
+        }
+        this.tone(out, now, 'sine', 62, 40, 0.13, 0.24);
         break;
       case 'otterGun':
         // A small crack, thin beside a turret.
