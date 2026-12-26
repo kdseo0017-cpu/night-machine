@@ -99,6 +99,13 @@ ${spiral(taps).map(([x, y]) => `      v = viewPos(vUv + vec2(${x}, ${y}) / uHalf
     }
 `;
 
+/** A place in the world, y up, where hot air does not bend the picture, and how far around it. */
+export interface Cool {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
 /** How far hot air bends the picture, in tiles. [Claude, for testing] */
 const SHIMMER = 0.007;
 
@@ -106,6 +113,7 @@ const BENT = /* glsl */ `  // Hot air bends what is seen through it, by a pixel 
   vec2 bent(float glow) {
     // the larger the fire, the wider around it, and in longer waves: what is straight in it stays straight
     float k = uShimmer.x * smoothstep(0.02 / max(uShimmer.x, 1.0), 0.5 / max(uShimmer.x, 1.0), glow);
+    if (uCool.z > 0.0) k *= smoothstep(uCool.z, uCool.z * 1.55, length((vUv * 2.0 - 1.0 - uCool.xy) * uHalf));
     if (k <= 0.0) return vUv;
     vec2 q = (vUv * 2.0 - 1.0) * uHalf * 7.0 / max(uShimmer.x * 0.85, 1.0);
     float t = uShimmer.y;
@@ -115,7 +123,7 @@ const BENT = /* glsl */ `  // Hot air bends what is seen through it, by a pixel 
 
 const finish = (taps: number): string => /* glsl */ `
   uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDepth;
-  uniform vec2 uTexel; uniform vec2 uHalf; uniform float uNear; uniform float uFar; uniform vec2 uShimmer;
+  uniform vec2 uTexel; uniform vec2 uHalf; uniform float uNear; uniform float uFar; uniform vec2 uShimmer; uniform vec3 uCool;
   uniform float uBloom; uniform float uAo; uniform float uVignette; uniform float uExposure; uniform vec3 uFloor;
 #ifdef FLOW
   uniform sampler2D tLast; uniform vec4 uWas; uniform float uFresh;
@@ -168,7 +176,7 @@ const BRIGHT_LEAN = (taps: number): string => /* glsl */ `
   }`;
 
 const FINISH_LEAN = /* glsl */ `
-  uniform vec2 uHalf; uniform vec2 uShimmer; uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tSmoke; uniform float uSmoke;
+  uniform vec2 uHalf; uniform vec2 uShimmer; uniform vec3 uCool; uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tSmoke; uniform float uSmoke;
   uniform float uBloom; uniform float uVignette; uniform float uExposure; uniform vec3 uFloor;
 #ifdef FLOW
   uniform sampler2D tLast; uniform vec4 uWas; uniform float uFresh;
@@ -262,7 +270,7 @@ export class Post {
     const smoke = (): Uniforms => (lean ? { tSmoke: { value: null }, uSmoke: { value: 0 } } : {});
     this.bright = lean ? mat(BRIGHT_LEAN(taps), { ...depth(), ...smoke() }) : mat(BRIGHT, { tScene: { value: null }, uTexel: { value: new THREE.Vector2() } });
     this.blur = mat(BLUR, { tIn: { value: null }, uStep: { value: new THREE.Vector2() } });
-    const end = (): Uniforms => ({ ...depth(), tBloom: { value: null }, uShimmer: { value: new THREE.Vector2() }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
+    const end = (): Uniforms => ({ ...depth(), tBloom: { value: null }, uShimmer: { value: new THREE.Vector2() }, uCool: { value: new THREE.Vector3() }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
     this.finish = lean ? mat(FINISH_LEAN, { ...end(), ...smoke() }) : mat(finish(taps), end());
     this.flowing = mat(lean ? FINISH_LEAN : finish(taps), { ...end(), ...smoke(), tLast: { value: null }, uWas: { value: new THREE.Vector4(1, 1, 0, 0) }, uFresh: { value: 1 } });
     this.flowing.defines = { FLOW: 1 };
@@ -379,6 +387,14 @@ export class Post {
 
   /** How strongly the air shimmers over fire (1 = over burning oil), and the time it moves by. */
   readonly shimmer = new THREE.Vector2();
+  /** Within `r` tiles of this place the air stands still: a great body of steel does not waver in its own glow. */
+  cool: Cool | null = null;
+  private waver(F: Uniforms): void {
+    (F.uShimmer as THREE.IUniform<THREE.Vector2>).value.copy(this.shimmer);
+    const at = (F.uCool as THREE.IUniform<THREE.Vector3>).value, { cool } = this;
+    if (cool) at.set(cool.x, cool.y, cool.z).project(this.camera).setZ(cool.r);
+    else at.setZ(0);
+  }
 
   /** The next picture starts anew: the last one shows another place. */
   forget(): void {
@@ -405,7 +421,7 @@ export class Post {
     const F = this.depthOf(flows ? this.flowing : this.finish, picture, ao);
     (F.tScene as THREE.IUniform).value = from.texture;
     this.tone(F, tier, a);
-    (F.uShimmer as THREE.IUniform<THREE.Vector2>).value.copy(this.shimmer);
+    this.waver(F);
     this.put(F, tier, fresh);
   }
 
@@ -436,7 +452,7 @@ export class Post {
     (F.tScene as THREE.IUniform).value = picture.texture;
     this.tone(F, tier, a);
     (F.uHalf as THREE.IUniform<THREE.Vector2>).value.set((this.camera.right - this.camera.left) / 2, (this.camera.top - this.camera.bottom) / 2);
-    (F.uShimmer as THREE.IUniform<THREE.Vector2>).value.copy(this.shimmer);
+    this.waver(F);
     this.put(F, tier, fresh);
   }
 

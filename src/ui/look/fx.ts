@@ -16,6 +16,7 @@ import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
 import { Flames } from './flames';
 import { kitOf } from './kit';
 import { loadBake, type Bake } from './gl/baked';
+import type { Cool } from './gl/post';
 import { Bend } from './gl/bend';
 import { Cloud, fireLight } from './gl/clouds';
 import { lin, type Vec3 } from './gl/geo';
@@ -262,6 +263,8 @@ export interface Guest {
   sweep?(x: number, y: number): { x: number; y: number; k: number } | null;
   /** How strongly the air over it wavers: 1 = as over burning oil. (The beam and its kin say it with a number named `heat`.) */
   hotAir?(): number;
+  /** Where the air stands still all the same (gl/post.ts). */
+  cool?(): Cool | null;
   /** 0-1, how far the lamps of the base sink for it. */
   readonly dim?: number;
   dispose(): void;
@@ -306,6 +309,13 @@ export class LookFx {
   /** How strongly the air wavers over fire: 1 = over burning oil, and no more than that when flashes are reduced. */
   get hotAir(): number {
     return Math.max(this.quality === 'light' ? 0 : this.flames.heat, ...this.guests.map((g) => Math.min(heatOf(g), this.calm ? 1 : Infinity)));
+  }
+  get cool(): Cool | null {
+    for (const g of this.guests) {
+      const c = g.cool?.();
+      if (c) return c;
+    }
+    return null;
   }
   get bakedMB(): number {
     return (this.bake?.bytes ?? 0) / 1048576 + this.flames.bakedMB;
