@@ -52,7 +52,16 @@ const ROOMS: Record<Room, { warm: number; cold: number }> = {
   workshop: { warm: 0.3, cold: 4.5 }, racks: { warm: 0.2, cold: 3.5 }, beam: { warm: 0.3, cold: 3 }, fuel: { warm: 0.7, cold: 0 }, cargo: { warm: 0.8, cold: 0 },
   bunks: { warm: 1, cold: 0 }, mess: { warm: 1.9, cold: 0 }, ward: { warm: 0.3, cold: 5 },
 };
+/** Worked out once for each lamp of a scene: every picture asks for all of them, several times. */
+const rooms = new Map<number, Room>();
 const roomAt = (l: { x: number; y: number }): Room => {
+  const key = l.y * 4096 + l.x, known = rooms.get(key);
+  if (known) return known;
+  const room = roomOf(l);
+  rooms.set(key, room);
+  return room;
+};
+const roomOf = (l: { x: number; y: number }): Room => {
   const { deck } = arena.session.board().b, [x, y] = [l.x - deck.x, l.y - deck.y];
   return here().modules.find(({ at: [mx, my] }) => x >= mx && y >= my && x < mx + 9 && y < my + 9)?.room ?? 'cargo';
 };
@@ -246,6 +255,7 @@ function begin(): void {
     };
   }
   passed = 0;
+  rooms.clear();
   arena = new Arena(crew, () => (day ? 12 : 22));
   arena.launching = false;
   const { b, d, cfg } = arena.session.board(), { deck } = b;

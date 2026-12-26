@@ -176,7 +176,7 @@ const many = (def: string, spots: readonly Spot[], turned = false): (readonly [s
  * bedrooms behind it, work at the stern, food toward the bow, great guns that fire straight in the second row of the corners. Tiles of the outline.
  */
 const battleship: Base = from({
-  id: 'battleship', name: '전함 3', wide: 45, eye: [1, -1], near: [43, -5, 25],
+  id: 'battleship', name: '전함 3', wide: 45, eye: [1, -1], near: [41, -4.5, 25],
   modules: [
     { at: [18, -7], room: 'generator', heavy: true }, { at: [9, -7], room: 'bunks' }, { at: [18, 2], room: 'fuel' }, { at: [18, -16], room: 'beam' }, { at: [9, -16], room: 'ward' }, { at: [9, 2], room: 'workshop' }, { at: [27, -11], room: 'mess' }, { at: [27, -2], room: 'crops' },
     { at: [0, -9], room: 'bunks' }, { at: [0, 0], room: 'smelting' }, { at: [36, -7], room: 'racks' }, { at: [45, -6], room: 'racks' }, { at: [-9, 0], room: 'cargo' },

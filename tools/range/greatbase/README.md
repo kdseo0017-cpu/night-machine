@@ -6,7 +6,8 @@ smaller outlines of nine modules from the rounds before. Drawn with the game's o
 
 | id | name | shape |
 | --- | --- | --- |
-| `battleship` | 전함 3 | the chosen one, thirteen modules: a thick superstructure, short and heavy, the flanks a little unlike, a narrow bow, the pair at the stern |
+| `battleship` | 전함 3 | the chosen one, thirteen modules: a thick superstructure, short and heavy, the flanks a little unlike, a narrow bow, the generator in the middle |
+| `battleship-2` | 전함 3 · 배치 2 | the same outline as the director sent it back (2026-12-26), kept to measure against |
 | `ship` | 전함 2 | long, stepped, narrow at both ends, the flanks unlike; railguns in the bow, the beam jumps forward along the hull |
 | `star` | 별 요새 2 | four bastions of different reach round a core; fire from two of them meets in the bay |
 | `grown` | 자라난 요새 | grown piece by piece, no symmetry; two arms close round a yard into which half the guns fire |
@@ -15,7 +16,7 @@ Bridges are out, and the convoy with them (director, 2026-12-26).
 
 ## A player can build it
 
-    node tools/range/greatbase/buildable.mjs [id ...] [--plan]     # "buildable: yes", or what stands in the way
+    node tools/range/greatbase/buildable.mjs [id ...] [--plan] [--order]     # "buildable: yes", or what stands in the way
     npx vitest run tools/range/greatbase                            # the same as a test
 
 `legal.ts` puts every module, wall, door, turret and piece of furniture through the game's own functions
@@ -28,9 +29,22 @@ Furniture that finds no place is left out of the picture and listed.
 
 ## The pair that is torn off later
 
-In every shape the generator module has its corner at tile (0, 0) and the cargo
-deck stands to its left at (-9, 0), as in `beginning` of `src/config/battle.ts`. Both lie at
-the edge, and the seam with the rest is one line or one step: floor and walls can split along it.
+In every shape the generator module has its corner at tile (0, 0) and the module that stays with it stands to its left at (-9, 0),
+as in `beginning` of `src/config/battle.ts`. In `battleship` both lie in the middle of the ship and the left one holds bedrooms,
+not an open deck: the start is recognised by its shape, the rest is the licence of a trailer (director, 2026-12-26).
+In the other shapes both lie at the edge.
+
+## How the battleship is laid out
+
+Its rooms, walls, doors and furniture are drawn by hand (`draft` in `plans.ts`), in tiles of the outline, and moved so that the generator's
+module is at (0, 0). Nothing stands there for its looks:
+
+    node tools/range/greatbase/measure.mjs [file.json]              # tiles walked by the game's own path finding, and what the guns hold; before = battleship-2
+    node tools/range/greatbase/guns.mjs --seed=1 --steps=150000 --fix=rail,autocannon,rockets,thermite   # all guns searched together (search.ts), and what is lost without each
+    python3 tools/range/greatbase/sheet_plan.py <file.json> <out.png> <title>
+
+`walks.ts` also asks whether one gets from door to door in every room without stepping over furniture or a field. Railguns and autocannons stand
+in the second row: their block touches the outer wall and is never part of it (`legal.ts`; decision 49).
 
 ## Where the guns of the battleship stand
 
@@ -39,9 +53,8 @@ the edge, and the seam with the rest is one line or one step: floor and walls ca
     node tools/range/greatbase/covered.mjs <file.json> [before.json]     # what every kind of gun reaches (cover.ts)
     python3 tools/range/greatbase/sheet_cover.py <file.json> <out.png> <title> <before> <after>
 
-The director's rules for it (2026-12-26): guns of one kind share the round and overlap as little as they can, different kinds may
-look at the same ground; launchers stand inward, thermite guns right behind the outer wall; twin railguns at the bow and one aft
-on the upper side; pulse emitters on every side; small guns close what is thin, first of all inner corners and doors.
+These worked out the places of `battleship-2`. The director's rules for it (2026-12-26): guns of one kind share the round and overlap as little as they can, different kinds may
+look at the same ground; pulse emitters on every side; small guns close what is thin, first of all inner corners and doors.
 Basic turret, flame turret and mortar are measured with the ranges of the config. The great guns have none yet: `REACH` in
 `cover.ts` is a thought for these maps. How many guns there are is a thought for the picture, no balance.
 
@@ -54,7 +67,11 @@ Basic turret, flame turret and mortar are measured with the ranges of the config
 The baked sheets of the weapons (`tools/range/baked/`, git-ignored) come from the
 `claude/weapons-*-files` branches. The sheet needs a Pretendard font in `~/.fonts`.
 
-    node tools/range/greatbase/cost.mjs        # milliseconds of our own script for one picture
+    node tools/range/greatbase/cost.mjs [--why]        # milliseconds of our own script for one picture
+
+`--scene=before|breach|dark|drive|start` gives the stills for the trailer: eyes all round and no shot yet, the wall broken at the
+growing room, the stern without light, the ship under way (`--skies=day --warm=7 --rest=6`), the start of the game among wrecks
+(`start.ts`; `--skies=calm`).
 
 ## What is arranged for the picture
 

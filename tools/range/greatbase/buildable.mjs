@@ -1,12 +1,12 @@
-/** Asks the rules of the game whether a player could build the shapes of plans.ts, and draws their plans: node tools/range/greatbase/buildable.mjs [id ...] [--plan] */
+/** Asks the rules of the game whether a player could build the shapes of plans.ts, and draws their plans: node tools/range/greatbase/buildable.mjs [id ...] [--plan] [--order = the modules in an order in which they can be joined] */
 import { build } from 'esbuild';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url)), ids = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const contents = "export { legal } from './legal'; export { BASES } from './plans'; export { greatGuns } from './build'; export { battleConfig } from '../../../src/config';";
+const contents = "export { joined, legal } from './legal'; export { BASES } from './plans'; export { greatGuns } from './build'; export { battleConfig } from '../../../src/config';";
 const { outputFiles } = await build({ stdin: { contents, resolveDir: here, loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', write: false, logLevel: 'error' });
-const { legal, BASES, greatGuns, battleConfig } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
+const { joined, legal, BASES, greatGuns, battleConfig } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
 const GUNS = { rockets: 'R', thermite: 'E', autocannon: 'A', rail: 'L', pulse: 'P', prism: '*', light: 'B' };
 
 /** # concrete, % a lower step, + door, T M F turrets, " crops, small letters furniture. */
@@ -35,5 +35,9 @@ for (const base of BASES) if (ids.length === 0 || ids.includes(base.id)) {
   console.log(`    sees of the ground before it: ${fields.map((f) => `${f.id} ${f.x},${f.y} ${Math.round(f.sees * 100)} %`).join(', ')}`);
   if (left.length > 0) console.log(`    no place for: ${left.join(', ')}`);
   if (process.argv.includes('--plan')) console.log(drawn(base, plan));
+  if (process.argv.includes('--order')) {
+    const { order } = joined(base.modules.map((m) => m.at)), named = (x, y) => base.draft?.names.filter(([, nx, ny]) => nx + 0.5 >= x && nx + 0.5 < x + 9 && ny + 0.5 >= y && ny + 0.5 < y + 9).map(([n]) => n).join(', ');
+    order.forEach(([x, y], i) => console.log(`    ${i + 1}. module at ${x},${y}  ${named(x, y) || base.modules.find((m) => m.at[0] === x && m.at[1] === y)?.room}`));
+  }
   if (!yes) process.exitCode = 1;
 }
