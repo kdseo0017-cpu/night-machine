@@ -11,6 +11,7 @@ import { commandable, maySend } from '../sim/battle/commands';
 import { FOUR, footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
 import { digAt, hasSpot, inDigReach, isMarked, patchOf } from '../sim/battle/outside';
 import { hungBefore, outward } from '../sim/battle/rig';
+import { readAmmo } from '../sim/battle/rounds';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
@@ -800,6 +801,12 @@ export class Controls {
     return otter !== undefined && this.hover >= 0 && takesErrand(board, otter, this.hover);
   }
 
+  /** The otter that the other mouse button sends to load the turret under the mouse, also one that is called to fight, and why it cannot; null = it is not about that. */
+  loads(board: Board): { otter: number; problem: string | null } | null {
+    if (this.selected < 0 || this.hover < 0 || !readAmmo(board, this.hover)) return null;
+    return { otter: this.selected, problem: errandProblem(board, this.selected, this.hover) };
+  }
+
   /**
    * The right button goes down with nothing in hand: the chosen otter that is called to fight goes to that tile, at the
    * press, so that a slip of the hand cannot lose the order. Picked turrets are sent to a monster just so, which will not
@@ -811,6 +818,11 @@ export class Controls {
     const otter = this.sent(board);
     if (otter < 0 || this.tool.kind !== 'hand') return false;
     if (this.shoots(session, board, when)) return true;
+    // No otter stands on a turret: there it is told to load it.
+    if (readAmmo(board, this.hover)) {
+      this.errand(session, board);
+      return true;
+    }
     const problem = this.sendProblem(board);
     if (problem) this.refuse(problem);
     else {
@@ -892,13 +904,16 @@ export class Controls {
       this.remark(why === 'notArmed' && !otterFloor(board, this.hover, 'ordered') ? 'notFloor' : (why ?? 'empty'));
       return true;
     }
-    const problem = errandProblem(board, this.selected, this.hover);
-    if (problem) this.refuse(problem);
-    else {
-      session.send({ type: 'otter.do', otter: this.selected, tile: this.hover });
-      this.clicked();
-    }
+    this.errand(session, board);
     return true;
+  }
+
+  /** The chosen otter does what is under the mouse first, or it is said why it cannot. */
+  private errand(session: Session, board: Board): void {
+    const problem = errandProblem(board, this.selected, this.hover);
+    if (problem) return this.refuse(problem);
+    session.send({ type: 'otter.do', otter: this.selected, tile: this.hover });
+    this.clicked();
   }
 
   /** The other mouse button on a plan calls it off, unless an otter is sent about. False when there was none. */

@@ -89,9 +89,8 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   ore: { face: '#ff8f38', light: '#ffd3a0', dark: '#6d483a' },
   stone: { face: '#939495', light: '#cfd0cf', dark: '#5a5c5f' },
   steel: { face: '#a3b4c1', light: '#e8f0f6', dark: '#5b6b79' },
-  // Plain ones for now; the card of the turrets has the last word on them.
-  steelRound: { face: '#a3aeb8', light: '#e8eef3', dark: '#5b6b79' },
-  explosiveShell: { face: '#7f8b96', light: '#dfe6ec', dark: '#414950' },
+  steelRound: { face: '#d9a441', light: '#f6dc94', dark: '#7d5519' },
+  explosiveShell: { face: '#7f8f63', light: '#b9c795', dark: '#414b33' },
   turret: { face: '#a3aeb8', light: '#c9d3dc', dark: '#4b545d' },
   mortar: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   flame: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
@@ -166,20 +165,26 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
       ['#8793a0', 'M4 8.5L5.5 7 8.5 10l3-3L13 8.5 10 11.5l3 3L11.5 16l-3-3-3 3L4 14.5l3-3z'],
       [face, 'M11 5l2-3 4 3-2 3z'],
     ),
-  // Three slim rounds side by side.
+  // A piece of a belt: three brass cartridges with steel points, held by one dark link.
   steelRound: ({ face, light, dark }) =>
     flat(
-      [face, 'M1 7l2-5 2 5v9H1zM7 7l2-5 2 5v9H7zM13 7l2-5 2 5v9h-4z'],
-      [light, 'M1 7l2-5v14H1zM7 7l2-5v14H7zM13 7l2-5v14h-2z'],
-      [dark, 'M1 14h4v2H1zM7 14h4v2H7zM13 14h4v2h-4z'],
+      [dark, 'M1 6h4v11H1zM7 6h4v11H7zM13 6h4v11h-4z'],
+      ['#b9c6d1', 'M1 6c0-2 1-4 2-5 1 1 2 3 2 5zM7 6c0-2 1-4 2-5 1 1 2 3 2 5zM13 6c0-2 1-4 2-5 1 1 2 3 2 5z'],
+      [face, 'M1 7h4v8H1zM7 7h4v8H7zM13 7h4v8h-4z'],
+      [light, 'M1 7h1.500v8H1zM7 7h1.500v8H7zM13 7h1.500v8H13z'],
+      ['#2f3a45', 'M0 10h18v3H0z'],
+      ['#6f7f8d', 'M0 10h18v1H0z'],
     ),
-  // One thick shell with fins.
+  // One stubby shell on its base: a wide body that runs into a point, the fuse at its tip, a yellow ring and a copper band.
   explosiveShell: ({ face, light, dark }) =>
     flat(
-      [dark, 'M4 17l2-5h6l2 5h-3l-1-2H8l-1 2z'],
-      [face, 'M5 6l4-5 4 5v5l-2 2H7l-2-2z'],
-      [light, 'M5 6l4-5v12H7l-2-2z'],
-      [dark, 'M5 7h8v1.5H5z'],
+      [dark, 'M9 0c3 2 6 6 6 10v8H3v-8c0-4 3-8 6-10z'],
+      [face, 'M9 1.500c2.500 2 5 5 5 8.500v2H4v-2c0-3.500 2.500-6.500 5-8.500z'],
+      [light, 'M9 1.500c-1 2.500-2 5-2 8.500v2H4v-2c0-3.500 2.500-6.500 5-8.500z'],
+      ['#dfe6ec', 'M9 0c1.200.8 2.300 2 3.200 3.500H5.800C6.700 2 7.800.8 9 0z'],
+      ['#ffd23e', 'M4 9h10v1.500H4z'],
+      ['#d07a3a', 'M3 13h12v2H3z'],
+      [face, 'M4 15.500h10v1.500H4z'],
     ),
   // The guns as goods: the iron dome on its ring with the thick barrel, the steel box with the tube that leans out of it.
   turret: ({ face, light, dark }) =>

@@ -256,7 +256,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info .ways button:not(.on) { color: var(--soft); }
 .order.paused > div:first-child > span, .order.paused em, .order.paused > div:last-of-type { opacity: 0.45; }
 .mores { display: grid; gap: 3px; }
-.more { display: grid; grid-template-columns: 1fr auto 62px; gap: 8px; align-items: center; }
+.more { display: grid; grid-template-columns: 1fr auto minmax(62px, auto); gap: 8px; align-items: center; }
 .more button { display: flex; align-items: center; padding: 1px 7px; min-height: 28px; }
 .more i { font-style: normal; color: var(--green); margin-right: 5px; }
 .more em { font-style: normal; color: var(--soft); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
