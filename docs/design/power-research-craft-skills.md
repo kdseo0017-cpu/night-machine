@@ -11,7 +11,7 @@ What the director decided for the new game stands above everything here (decisio
 - `[old]` — carried over unchanged. `[tuned]` — carried over and changed; the italic line says what and why. `[gap]` — the old game had no answer and the new game needs one; kept as small as possible. `[decided]` — already decided for the new game.
 - Numbers marked *[for testing]* are starting values.
 - A *game hour* is 30 s at 1×. *Work* is given in game hours or seconds at **speed 1.0** (skill level 5). All of it is counted per tick, so every game speed gives the same result.
-- *Marks* are ★ ○ ▽ ✕ of the work table. *Clock* means the colony clock. It stands still only while a raid is active and the lever is down.
+- *Marks* are ★ ○ ▽ ✕ of the work table. *Clock* means the colony clock. It never stands still *(Changed 2026-12-26, addendum 46)*.
 - Volumes: ore 2, every other material 1. A trip is 75 volume, a rack tile 100, a floor tile 25, a lot 25.
 
 | Build | From this document |
@@ -54,16 +54,24 @@ Holds for the drill, smelter, refinery, workbench and research bench. The stove 
 
 ## 2. Home power
 
+*(Changed 2026-12-26, addendum 46.)* Power is written in kW, a tenth of the numbers used before. The sections below are brought in line with these rules:
+
+- **The generator always runs at full output:** 50 kW at tier 1, 90 at tier 2. What nobody uses is lost; nothing stores power for ordinary turrets.
+- **It burns a fixed amount of fuel for that:** 2 an hour at tier 1, 3 at tier 2, whatever is used.
+- **The engine burns fuel directly** (section 4) and takes no power.
+- **Turrets draw nothing on standby.** With the lever up they fire with what the home leaves over; with the lever down they get everything.
+- **When its fuel is gone the generator stops:** no power for home or turrets. It does not start by itself. The player starts it again as soon as there is fuel in it. There is no switch to turn it off.
+
 ### Build 2
 
-1. `[decided]` Generator 500 at tier 1, 900 at tier 2 (1300 at tier 3, after the MVP). Engine 300 while running. Drill 150, smelter 100, refinery 100, stove 50, workbench 50, research bench 50. Freezer rack 10 and potato tile 10, all the time. All *[for testing]*.
+1. `[decided]` Generator 50 kW at tier 1, 90 at tier 2 (130 at tier 3, after the MVP). Drill 15, smelter 10, refinery 10, stove 5, workbench 5, research bench 5. Freezer rack 1 and potato tile 1, all the time. All *[for testing]*.
 2. `[tuned]` With the lever up, power is dealt out anew every tick in this order:
-   1. the engine, only while the machine is moving;
-   2. the freezer racks;
-   3. the potato tiles that are switched on;
-   4. all working devices together, from what is left.
+   1. the freezer racks;
+   2. the potato tiles that are switched on;
+   3. all working devices together, from what is left;
+   4. the turrets that have a target, from what is left then, in the same order as with the lever down.
    *Changed from the old game: it shut devices off one by one along a list of six grades. The director decided that freezer racks and potatoes come first and that working devices slow down together.*
-3. `[tuned]` A device is *working* only in a tick in which an otter stands at it and it has power, material and room. Walking there and fetching draw nothing. A workbench draws 50 whether one or two otters work at it.
+3. `[tuned]` A device is *working* only in a tick in which an otter stands at it and it has power, material and room. Walking there and fetching draw nothing. A workbench draws 5 whether one or two otters work at it.
    *Changed from the old game: most devices drew all the time, even without anybody at them.*
 4. `[decided]` Share = what is left ÷ the sum of the draws of the working devices, never more than 1. The progress of that tick is multiplied by the share. `[old]` If need and supply are exactly equal, everything runs at full speed.
 5. `[tuned]` **Below 25 %** *[for testing]* a device counts as having no power:
@@ -71,31 +79,29 @@ Holds for the drill, smelter, refinery, workbench and research bench. The stove 
    - when the share of the working devices falls below 25 %, the one that began last stops first (on a tie the higher number), one after another, until the share is 25 % or more or none is left. Its otter gets up and looks for other work.
    *Changed from the old game: a device without power was switched off whole and its otter got up. With slowing instead of switching off, otters would stand for hours at a device that hardly moves. Taking away the newest one at a time keeps them from all getting up and sitting down again in turns.*
 6. `[gap]` A stove without power in the sense of rule 5 does not count as "somebody is cooking". So the rule that nobody eats raw food while somebody cooks cannot starve anyone in a power shortage. The ingredients stay in the stove.
-7. `[tuned]` If freezer racks and potatoes alone need more than there is after the engine, single tiles go without power until the rest fits: **first potato tiles, then freezer racks; within a kind the tile farthest from the generator first** (columns plus rows from the generator's middle tile), on a tie the higher tile number. Exactly equal means nothing goes without.
-   *Changed from the old game: same order, but no hour of waiting before a tile gets power again. That hour was against flickering, and here supply changes only when the machine starts, stops or is upgraded or the lever moves. It also closes an old hole: switching a device or the lever cleared the wait.*
+7. `[tuned]` If freezer racks and potatoes alone need more than there is, single tiles go without power until the rest fits: **first potato tiles, then freezer racks; within a kind the tile farthest from the generator first** (columns plus rows from the generator's middle tile), on a tie the higher tile number. Exactly equal means nothing goes without.
+   *Changed from the old game: same order, but no hour of waiting before a tile gets power again. That hour was against flickering, and here supply changes only when the generator stops, is started or upgraded, or the lever moves. It also closes an old hole: switching a device or the lever cleared the wait.*
 8. `[old]` A freezer rack stays cold for 5 game hours without power and is fully cold again after 1 hour with power; in between it gains or loses in proportion.
-9. `[old]` Lever down: every home device is off at once, otters at devices get up, progress and trays stay. Lever up: everything that was switched on is on again. The switches of section 3 are not touched.
+9. `[old]` Lever down, or the generator stopped: every home device is off at once, otters at devices get up, progress and trays stay. Lever up: everything that was switched on is on again. The switches of section 3 are not touched.
 10. `[tuned]` **Room lights draw nothing** and are never counted. They only look dimmer when home power is short, down to the floor already decided.
-    *Changed from the old game: lights drew 4 for every 25 tiles at night and went off first, and work in the dark was slower. The director decided that darkness changes no rule, so 4 to 8 out of 500 would only blur the numbers. This closes the open question whether lighting draws power.*
+    *Changed from the old game: lights drew 4 for every 25 tiles at night and went off first, and work in the dark was slower. The director decided that darkness changes no rule, so 0.4 to 0.8 out of 50 would only blur the numbers. This closes the open question whether lighting draws power.*
 
 ### What the player sees (build 2)
 
 11. `[tuned]` One calculation feeds both the rules and the screen.
     *Changed from the old game: its screen forgot the racks, so a failed freezer went unnoticed.*
-12. `[gap]` A line "home power n %" appears only while the share is below 100 % (rounded down), yellow; red while a freezer rack with food has no power. Opening it lists: output, engine, freezer racks, potatoes, working devices, and **what will be left for devices once the machine runs**. Devices that are off by the lever or by hand are not counted as short.
+12. `[gap]` A line "home power n %" appears only while the share is below 100 % (rounded down), yellow; red while a freezer rack with food has no power. Opening it lists: output, freezer racks, potatoes, working devices, and what is left over for turrets. Devices that are off by the lever or by hand are not counted as short.
 13. `[tuned]` A freezer rack that holds food and gets no power shows an alarm that stands as long as it is true (raids and screen 2.5). Potato tiles only show it on the tile.
     *Changed from the old game: large devices gave one notice when they went off and one when they came back, racks gave none, although spoiled food is the worst that a shortage does.*
 
-*Counts at tier 1 with 5 freezer racks and 6 potato tiles (110):*
+*Counts at tier 1 with 5 freezer racks and 6 potato tiles (11 kW). Driving takes no power, so on the way only the drill is missing:*
 
 | Situation | Left | Wanted | Share |
 |---|---|---|---|
-| Anchored: drill, smelter, research bench | 390 | 300 | 100 % |
-| Anchored: 2 drills, smelter, research bench, stove | 390 | 500 | 78 % |
-| Anchored: 2 drills and every other device | 390 | 650 | 60 % |
-| Running: smelter and research bench | 90 | 150 | 60 % |
-| Running: every device but the drill | 90 | 350 | 25 % |
-| Running at tier 2: every device but the drill | 490 | 350 | 100 % |
+| Anchored: drill, smelter, research bench | 39 | 30 | 100 % |
+| Anchored: 2 drills, smelter, research bench, stove | 39 | 50 | 78 % |
+| Anchored: 2 drills and every other device | 39 | 65 | 60 % |
+| Running: every device but the drill | 39 | 35 | 100 % |
 
 ---
 
@@ -116,20 +122,23 @@ Holds for the drill, smelter, refinery, workbench and research bench. The stove 
 
 ## 4. The generator's fuel store
 
+*(Changed 2026-12-26, addendum 46.)* The generator and the engine burn from this one store. On the screen the two fuels are called raw fuel (shale) and refined fuel (chemfuel). A tier 1 generator takes raw fuel only. Tier 2 takes both, shows both amounts, and the player chooses "refined first" or "raw only". The choice rules which is brought and burnt first; with "raw only" nobody brings refined fuel, and what is in there already is burnt last. The generator never stops while any fuel is in it. While it stands still otters may bring fuel, and the machine can drive on it.
+
 When refilling starts, who goes, who is woken and "fill up now" stand in the work document (section 3). Here: how much the machine burns, what goes in, and the switch.
 
 ### Build 2 (second module)
 
-1. `[decided]` Running burns 10 per game hour with one module and 5 more for each further one. *(Since the start with two modules, 2026-12-23: 10 with these two, 5 more for each that is bought. The examples below still count in the old way.)*
+1. `[decided]` The generator burns 2 per game hour (3 at tier 2) all the time *(Changed 2026-12-26, addendum 46)*. Driving burns 10 on top with one module and 5 more for each further one. *(Since the start with two modules, 2026-12-23: 10 with these two, 5 more for each that is bought. The examples below still count in the old way.)*
 2. `[gap]` All limits given in hours are worked out from that rate at every moment: "below 5 hours" is below 50 with one module and below 75 with two. "Half" stays 150. The hours shown drop the moment the second module is attached.
 
 ### Build 3 (chemfuel, automatic refilling)
 
-3. `[tuned]` **The store holds one number, counted in shale.** Capacity 300. One shale adds 1, one chemfuel adds 3. So it holds 30 hours with one module and 20 with two, whatever it was filled with, and there is no order in which the two burn.
+3. `[tuned]` **The store holds one number, counted in shale.** Capacity 300. One shale adds 1, one chemfuel adds 3. *(Changed 2026-12-26, addendum 46: the order in which the two burn is the player's choice, see above; a full store runs the tier 1 generator for 150 hours at anchor and 25 while driving with the two modules of the start.)*
    *Changed from the old game: it burned one fuel only, but its store too was one number worth 30 hours. If chemfuel counted by piece, a full store would last 90 hours and one filling would cover a dark era. The gain of chemfuel is less digging, a third of the rack space and a third of the trips.*
-4. `[tuned]` An otter takes the nearest shale; only if no shale can be reached does it take chemfuel. One trip carries one kind. The amount is the smallest of: 75 volume, what can be reached and is not reserved, and the room left in the store after counting fuel on its way, divided by what one piece adds and rounded down. Refilling is finished when not even one piece fits.
-   *Changed from the old game: it had one fuel. Chemfuel goes last because the workbench needs it too; it does go in, so a refinery that ate all the shale never stops the machine.*
-   *(Build 3, stage 1 [Claude, for testing]: also in the store shale burns first. Crumbs of less than a load are left until there is nothing better, of either kind. Chemfuel that a planned flame turret waits for is left alone, unless the machine would soon stand still or the player orders filling.)*
+4. `[tuned]` An otter takes the nearest fuel of the kind that is chosen first; with "refined first" it takes shale only if no chemfuel can be reached *(Changed 2026-12-26, addendum 46)*. One trip carries one kind. The amount is the smallest of: 75 volume, what can be reached and is not reserved, and the room left in the store after counting fuel on its way, divided by what one piece adds and rounded down. Refilling is finished when not even one piece fits.
+   *Changed from the old game: it had one fuel. Chemfuel goes last because the workbench needs it too; until 2026-12-26 it went in when no shale was left.*
+   *(Build 3, stage 1 [Claude, for testing]: also in the store shale burns first *(until 2026-12-26)*. Crumbs of less than a load are left until there is nothing better, of either kind. Chemfuel that a planned flame turret waits for is left alone, unless the machine would soon stand still or the player orders filling.)*
+   *(Added 2026-12-26 [approved, for testing]: one line of notice when the fuel in the generator and the tanks lasts for less than one day of running.)*
 5. *(Not built in build 3, stage 1.)* `[tuned]` **Automatic refilling can be switched off** at the generator (default on). Off means that no new refuelling job starts *while the machine is anchored*, urgent ones included; otters already on their way finish. The switch turns itself on again at the alarm two hours before the dark era and whenever the anchor starts to fold. "Fill up now" works regardless.
    *Changed from the old game: the switch held always. Here a forgotten switch would mean standing still in the dark era. It is needed because the store would otherwise swallow up to 300 shale that the player wants to refine first.*
 6. `[decided]` The fuel line adds shale and chemfuel in hours, generator and the rest apart. *(Changed 2026-12-23, director:)* everything aboard counts, also what lies in the tray of a drill; otters fill the generator from there too, while driving as well.
@@ -185,9 +194,8 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Basic turret *(made here since 2026-12-24, addendum 30)* | 40 steel *(decided 2026-12-24)* | 60 s | – | 25 *([Claude, for testing]; 20 before)* |
 | Mortar *(made here since 2026-12-24, addendum 30)* | 80 steel, 6 components *(decided 2026-12-24)* | 120 s | Mortar | 25 *([Claude, for testing]; 46 before)* |
 | Flame turret *(made here since 2026-12-24, addendum 33)* | 30 steel, 1 component, 20 chemfuel *(director 2026-12-25)* | 90 s | Refinery | 25 |
-| Launcher charge | 5 chemfuel | 30 s | Shockwave launcher | 1 |
 
-`[gap]` The launcher itself is not made: from the end of its research on it belongs to every set of combat gear. Charges are hauled to the combat rack; how many wait there is in raids and screen 3.4.10.
+*(The charge of the otters' shockwave launcher stood here until the director took the weapon out on 2026-12-26; raids and screen 3.4.)*
 
 13. `[tuned]` Component crafting needs no research.
     *Changed from the old game: it cost 8 hours of research there. The director's list of six projects does not contain it, and components are needed for the second generator tier.*
@@ -211,7 +219,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
    - chemfuel: 20 shale → 10 chemfuel, 15 s at speed 1.0 (20 per game hour);
    - polymer: 15 shale → 5 polymer, 15 s (10 per game hour).
    Input tray 75 shale; the worker brings a full trip, but not more than the order needs.
-4. `[gap]` The order window says what the order does to the running time: a piece of chemfuel adds 10 shale's worth (one hour with one module), a piece of polymer takes 15 away. If the order would bring generator and racks below what the next dark era needs, the number is red. It is not refused.
+4. `[gap]` The order window says what the order does to the running time: a batch of chemfuel adds 10 shale's worth, a piece of polymer takes 15 away. If the order would bring generator and racks below what the next dark era needs, the number is red. It is not refused.
 5. Nothing in builds 3 to 5 needs polymer yet; the window says so. (Its first decided use is the third generator tier, after the MVP.)
 6. Price 40 steel and 2 components, 1 × 2 tiles, 30 s *[for testing]*.
 
@@ -232,8 +240,9 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Concrete | 16 | – | reinforced concrete walls *(added with the order for build 3; offered from stage 3)* |
 | Grow lights | 16 | – | potatoes, and with them luxury meals |
 | Medical bed | 12 | – | medical bed, sick room bonus *(offered from build 3, stage 4: director, 2026-12-25)* |
-| Shockwave launcher | 24 | Refinery | launcher charges |
 | Generator tier 2 | 48 | – | the upgrade of section 9 |
+
+*(The shockwave launcher, 24 hours after the refinery, was taken out on 2026-12-26 by the director; raids and screen 3.4.)*
 
 `[gap]` A project is offered only from the build in which what it opens can be used. Otherwise it would be a trap: the old game listed several things that were never made.
 
@@ -270,7 +279,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 
 ### Build 3
 
-1. `[decided]` 12 components, 60 steel, after its research. Output 900, up to four modules. No date blocks it.
+1. `[decided]` 12 components, 60 steel, after its research. Output 90 kW, up to four modules; it burns 3 an hour instead of 2 and takes refined fuel too *(Changed 2026-12-26, addendum 46)*. No date blocks it.
 2. `[old]` The upgrade is ordered at the generator, which stays where it is. It can be ordered without having the material yet. `[gap]` Refusals in this order: already the highest tier → already ordered → not researched.
 3. `[old]` First the material is carried to it, in as many trips as needed, as for any building (column construction). Then one otter fits it: **180 s at speed 1.0 (6 game hours), construction** *[for testing]*. Material and progress stay in the generator; any otter may go on. The 2 hours hold here too.
 4. `[old]` **The generator works on at tier 1 all the while.** The new output and the higher module cap hold from the tick the work is done. There is no moment without power.
@@ -278,7 +287,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 6. `[tuned]` Like all building it rests while the lever is down and goes on afterwards, also in a raid with the lever up (work document 8.16). It is allowed while the machine runs and in the dark era.
    *Changed from the ops' proposal "a raid only pauses the work": the pause is the lever's, as for all work.*
 7. `[gap]` Refuelling goes on during the work; both reach the generator from any free tile beside it.
-8. `[gap]` The order window says that a stronger generator draws larger raids. *(With build 1's numbers, 400 more output are 16 more signal, ~~4 to 5~~ 3 to 4 more monsters per raid.)* *(Recounted: signal ÷ 3.5 is replaced by signal ÷ 5 [for testing], DECISIONS 2026-12-22, addendum 10.)*
+8. `[gap]` The order window says that a stronger generator draws larger raids. *(With build 1's numbers, 40 kW more output are 16 more signal, ~~4 to 5~~ 3 to 4 more monsters per raid.)* *(Recounted: signal ÷ 3.5 is replaced by signal ÷ 5 [for testing], DECISIONS 2026-12-22, addendum 10.)*
 
 *Count at speed 1.0, all with one otter each: 19 hours of digging, 10 of smelting, 12 of crafting, 48 of research, 6 of fitting: 95 hours. With a researcher of level 3 the research alone takes 60 hours, in a laboratory 48. At 11 working hours a day that fits days 11–13 if this project starts by about day 6.*
 
@@ -302,8 +311,8 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 6. `[old]` Needed for the next level, 0→1 to 11→12: 680, 1768, 3536, 5984, 8840, 10880, 12920, 14960, 18360, 22440, 31280, 46240. Surplus carries over, and one gain may bring several levels.
 7. `[old]` At the highest level of a talent experience is kept only up to what the last step had cost: 10,880, 18,360 or 46,240.
 8. `[old]` Skills never fade.
-9. `[tuned]` **Shooting:** 16 × the gun's normal time between shots in seconds, for each shot fired, hit or miss: 8 for the otter gun, which fires twice a second since 2026-12-26 (16 and once a second before), so a second of shooting teaches as much as it did. Mood and injuries do not change it. The launcher gives nothing.
-   *Changed from the old game: same amount per real second. It hangs on the shot and not on game hours, because the clock stands still in a raid. It cannot be farmed, since a raid has a fixed number of monsters. At about 23 shots a raid that is about 370 a raid and 4,400 in 30 days, before talent; the old game gave about 3,600.*
+9. `[tuned]` **Shooting:** 16 × the gun's normal time between shots in seconds, for each shot fired, hit or miss: 8 for the otter gun, which fires twice a second since 2026-12-26 (16 and once a second before), so a second of shooting teaches as much as it did. Mood and injuries do not change it.
+   *Changed from the old game: same amount per real second. It hangs on the shot and not on game hours, because raids are short. It cannot be farmed, since a raid has a fixed number of monsters. At about 23 shots a raid that is about 370 a raid and 4,400 in 30 days, before talent; the old game gave about 3,600.*
 10. `[old]` **Medicine,** in one sum when done: stopping one's own bleeding 300, somebody else's 400, carrying somebody to a bed 150, feeding 100. Carrying and feeding count from build 3, bleeding from build 4.
 
 **Until the start screen exists (build 3 only)**
@@ -395,7 +404,7 @@ Decided is only that new otters come through distress signals and a battle fough
 ## 15. Not carried over
 
 - **No place in the new game:** power lines and separate grids, shelter battery, solar, wind, wood generator, breakdowns and repair with components, climate control and its 2 hours of waiting, tiers of the combat rack, old-world relay, radar, EMP rounds, first-aid kit (it had no use even in the old game), the penalty for work in the dark.
-- **Overdrive** (× 1.4 output, × 2 fuel, heat): left out. Its heat ran on game hours, and with the clock standing still in a raid it would be free power. If it is ever wanted, the heat must run on real seconds.
+- **Overdrive** (× 1.4 output, × 2 fuel, heat): left out. Its heat ran on game hours, and the clock stood still in a raid then, so it would have been free power.
 - **Dropped in the old game already and not brought back:** order lists with ~~"keep n in stock" or "without end"~~ *(Replaced 2026-12-22, DECISIONS addendum 10: the whole base has one stock target per product, shared by every machine that makes it; work starts again at 80% of the target [for testing]; a "no limit" switch stands beside the number.)* *(2026-12-25, director, addendum 37: three ways instead, so many, until there are so many, or without end; see `otters-day.md`, 12.10.)*, skills fading, penalties for dirty, dark or cold laboratories.
 
 ## 16. Awkward sequences, followed to the end
@@ -404,13 +413,13 @@ Good cases for tests.
 
 1. *Lever down while a crafter carries steel:* he puts it down where he stands and changes into combat gear; the slot keeps its order and tray; after the raid the steel is hauled or fetched again.
 2. *Raid over, lever still down:* the clock runs, but no device works, freezer racks live on their 5 hours of cold, potatoes wither. The screen says so and offers to raise the lever.
-3. *The machine starts with 200 left, 5 freezer racks and 16 potato tiles (210):* one potato tile, the farthest, goes without; then need and supply are equal and nothing else does. Nothing is left for the stove; its cook gets up, and otters may eat raw food. The home power list had shown "0 left" before the start.
+3. *Freezer racks and potato tiles together want 51 kW of 50:* one potato tile, the farthest, goes without; then need and supply are equal and nothing else does. Nothing is left for the stove; its cook gets up, and otters may eat raw food. Nothing is left for the turrets either, until the lever goes down.
 4. *A drill is switched off by hand while a trip of ore is on its way to the smelter:* nothing changes for the smelter; what lies in the drill is put out as the miner gets up.
 5. *Two otters take the last 3 steel for a component and for a wall:* the first to choose reserves it; the other job is not offered.
 6. *A ▽ crafter at 49 % of a mortar, a ★ crafter comes free, the second slot is empty but has no order:* the ▽ gives way. At 50 % he finishes.
 7. *The number of an order is set to 0 while a piece is at 90 %:* its material comes out in full, the progress is lost. Lowering 5 to 1 instead keeps it and ends after this piece.
-8. *All shale has gone into the refinery and the store falls below half:* chemfuel goes in, three for one.
-9. *The tier 2 work is at half when the lever goes down:* it rests with material and progress in the generator; output stays 500 for the fight.
+8. *All shale has gone into the refinery and the store falls below half:* at tier 2 with "refined first" chemfuel goes in, three for one. Otherwise the generator burns what it has and stops; the notice comes a day before *(Changed 2026-12-26, addendum 46)*.
+9. *The tier 2 work is at half when the lever goes down:* it rests with material and progress in the generator; output stays 50 kW for the fight.
 10. *Everybody has ★ on mining and there are as many drills as otters:* nobody crafts or researches, by the player's choice; the bench says why.
 
 ## 17. Open for the director

@@ -77,7 +77,8 @@ describe('goods where something is to be built', () => {
       const [cost, tiles] = [plan(t).cost[item] ?? 0, jobTiles(board(t), plan(t))];
       built(t);
       for (const x of tiles) expect([def, lies(t, x)]).toEqual([def, {}]);
-      expect([def, have(t, item)]).toEqual([def, before + 7 - cost]);
+      const burnt = item === B.fuel.item ? (t.b.used[item] ?? 0) : 0;
+      expect([def, have(t, item) + burnt]).toEqual([def, before + 7 - cost]);
     }
   });
 

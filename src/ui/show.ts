@@ -91,7 +91,7 @@ export interface MonsterView {
   beat: number;
   /** Seconds it has been on its way: turns its steps. */
   walked: number;
-  /** A shockwave throws it from here to where the world has it. */
+  /** A wave of air throws it from here to where the world has it. */
   shove: { x: number; y: number; age: number } | null;
   /** Seconds for which it is still dazed by it. */
   stun: number;
@@ -172,9 +172,11 @@ export interface Raised {
   blow: number;
 }
 
-/** One wave of the shockwave launcher. The firing range (tools/range) sends some too, to show its picture. */
+/**
+ * A wave of air that pushes monsters back. No weapon of the game sends one since the launcher was taken out [director 2026-12-26]; its
+ * picture is kept for the pulse emitter, and the firing range (tools/range) shows it.
+ */
 export interface ShockWave {
-  otter: number;
   from: Spot;
   angle: number;
   /** Tiles it reaches from the muzzle, and how wide it is there. */
@@ -190,9 +192,6 @@ const STILL: Driven = { x: 0, y: 0, gone: 0 };
 
 /** How a shockwave runs: seconds until it is over, how it slows down, and seconds that those it strikes slide. [Claude, for testing] */
 const BLOW = { seconds: 0.42, slows: 2.2, slide: 0.42 };
-/** Tiles from the muzzle to the end of the last row beyond it; seconds an otter still holds its launcher up. */
-const PAST_ROWS = 1.5;
-const HELD = 1.2;
 /** Tiles the front has come after `age` seconds. */
 export const waveFront = (age: number, reach: number): number => reach * (1 - (1 - Math.min(1, age / BLOW.seconds)) ** BLOW.slows);
 /** Seconds until it is `far` tiles away. */
@@ -331,8 +330,6 @@ export class Show {
     this.otters.clear();
     this.wallHits.clear();
     this.raisedWalls.clear();
-    this.launchers.clear();
-    this.lowers.clear();
     this.lids.settle();
     this.levels.clear();
     this.raised = Infinity;
@@ -603,15 +600,6 @@ export class Show {
           // The blow at the end of it is all that is heard and seen of the work.
           this.raisedWalls.set(e.tile, { age: 0, blow: config.buildings[e.def]?.door === true ? 0 : (SETS[stepOf(cfg, e.def)] ?? 0) });
           break;
-        case 'shock': {
-          const [o, last] = [b.otters.find((x) => x.id === e.otter), cfg.shock.rows.at(-1) ?? 1];
-          if (!o) break;
-          this.wave({
-            otter: e.otter, from: { x: o.x + 0.5, y: o.y + 0.5 }, angle: Math.atan2(e.dy, e.dx), reach: cfg.shock.rows.length + PAST_ROWS, wide: last, still: cfg.shock.standSeconds,
-            pushed: e.caught.map((c) => ({ id: c.id, dx: c.x - c.fromX, dy: c.y - c.fromY })),
-          });
-          break;
-        }
         case 'generator.upgraded':
           this.raised = 0;
           this.play('raised', this.scene.heart);
@@ -648,6 +636,14 @@ export class Show {
         case 'fuel.empty':
           this.play('refuse');
           this.say('say.fuelEmpty', {}, true);
+          break;
+        case 'generator.stopped':
+          this.play('refuse');
+          this.say('say.generatorStopped', {}, true);
+          break;
+        case 'generator.started':
+          this.play('power');
+          this.say('say.generatorStarted');
           break;
         case 'era.notice':
           this.play('gear');
@@ -701,23 +697,8 @@ export class Show {
     }
   }
 
-  /** Who holds the shockwave launcher, and which way it is held. */
-  readonly launchers = new Map<number, number>();
-  /** Seconds until each of them takes up its rifle again. */
-  private readonly lowers = new Map<number, number>();
-  /** It holds its launcher that way, for so many seconds: while the player aims it, and a moment after. */
-  hold(otter: number, angle: number, seconds = 0.1): void {
-    this.launchers.set(otter, angle);
-    this.lowers.set(otter, seconds);
-  }
-
-  /** The shockwave launcher is let off. */
+  /** A wave of air leaves `from`. */
   wave(w: ShockWave): void {
-    const o = this.otterView(w.otter);
-    o.fired = 0;
-    o.aim = o.angle = w.angle;
-    o.aimed = HELD;
-    this.hold(w.otter, w.angle, HELD);
     for (const p of w.pushed) {
       const v = this.monsters.get(p.id);
       if (!v) continue;
@@ -783,13 +764,6 @@ export class Show {
       if (r.age < r.blow) continue;
       this.raisedWalls.delete(tile);
       this.play('built', { x: (tile % d.width) + 0.5, y: Math.floor(tile / d.width) + 0.5 });
-    }
-    for (const [id, left] of this.lowers) {
-      if (left > 0) this.lowers.set(id, left - real);
-      else {
-        this.lowers.delete(id);
-        this.launchers.delete(id);
-      }
     }
     const { aiming } = b;
     this.off = new Set(Object.keys(aiming).filter((key) => (aiming[key]?.onSince ?? 0) < 0).map(Number));
@@ -955,7 +929,6 @@ export class Show {
         if (Math.random() < dt * 5) this.cues?.digs(rock, { x: o.x + 0.5, y: o.y + 0.5 });
       } else if (v.aimed > 0) want = v.aim;
       else if (o.idle && o.idle.face >= 0) want = Math.atan2(Math.floor(o.idle.face / d.width) - o.y, (o.idle.face % d.width) - o.x);
-      else if (this.launchers.has(o.id) && (b.raid || this.lowers.has(o.id))) want = this.launchers.get(o.id) as number;
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
       // One that is seen for the first time, in a save just opened, has long turned.
       if (want !== null && !o.down) v.angle = isNew ? want : turn(v.angle, want, dt * 12);
@@ -1013,10 +986,10 @@ export class Show {
         continue;
       }
       // It has an entry while it has a target; no tick of power in it means that others got the power.
-      const claim = b.leverDown ? b.aiming[key] : undefined;
+      const claim = b.aiming[key];
       const fed = claim !== undefined && claim.onSince >= 0;
       // The current wakes it when it arrives. With a target in sight the simulation has it aim at once, so it wakes at once.
-      v.awake = b.leverDown ? (fed || this.scene.awake(tile) > 0 ? Math.min(1, v.awake + real / wakes(weapon)) : v.awake) : Math.min(v.awake, this.scene.awake(tile));
+      v.awake = b.leverDown || fed ? (fed || this.scene.awake(tile) > 0 ? Math.min(1, v.awake + real / wakes(weapon)) : v.awake) : Math.min(v.awake, this.scene.awake(tile));
       v.slack = toward(v.slack, claim !== undefined && !fed ? 1 : 0, dt * GUN.slack);
       v.busy = toward(v.busy, fed ? 1 : 0, dt * GUN.busy);
       if (claim !== undefined && !fed) {
@@ -1050,7 +1023,7 @@ export class Show {
       }
       v.target = -1;
       if (v.held < 0) v.aim = null;
-      if (b.leverDown && b.raid && v.held < 0) {
+      if (b.raid && v.held < 0) {
         const place = placeOf(board, tile);
         if (place) {
           v.angle = turn(v.angle, Math.atan2(place.y + 0.5 - y, place.x + 0.5 - x), dt * 2.4);

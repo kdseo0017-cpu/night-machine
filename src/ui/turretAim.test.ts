@@ -116,7 +116,7 @@ describe('a flame turret is picked', () => {
     expect(orders()).toEqual({ [flame]: far.id });
   });
 
-  it('says why not, in the line of the screen: out of range, or the lever is up', () => {
+  it('says why not, in the line of the screen; with the lever up it takes the order all the same', () => {
     const a = setup();
     a.left(a.gun);
     expect(a.right(a.away)).toBe('sent');
@@ -124,7 +124,7 @@ describe('a flame turret is picked', () => {
     const b = setup(false);
     b.left(b.flame);
     b.right(b.near);
-    expect([b.refused, b.controls.inspected]).toEqual([['leverUp'], b.flame]);
+    expect([b.refused, b.orders()]).toEqual([[], { [b.flame]: b.near.id }]);
   });
 
   it('a turret that the config does not allow orders nothing', () => {
@@ -192,10 +192,10 @@ describe('a flame turret and the ground outside', () => {
     expect([controls.send(session), board.b.byPlace]).toEqual([false, undefined]);
   });
 
-  it('means nothing with the lever up, nor for the other turrets', () => {
+  it('is an order with the lever up too, and means nothing for the other turrets', () => {
     const a = setup(false);
     a.left(a.flame);
-    expect([a.right(a.at(-6, -6)), a.board.b.byPlace, a.refused]).toEqual(['back', undefined, []]);
+    expect([a.right(a.at(-6, -6)), a.board.b.byPlace, a.refused]).toEqual(['order', { [a.flame]: a.at(-6, -6) }, []]);
     const b = setup();
     b.left(b.gun);
     expect([b.right(b.at(-6, -6)), b.board.b.byPlace, b.refused]).toEqual(['back', undefined, []]);
@@ -259,7 +259,7 @@ describe('an armed otter alone', () => {
     const { b, d, cfg } = board;
     const steps = b.objects.filter((o) => cfg.objects[o.def]!.firingStep).map((o) => o.tile);
     const [o, second] = b.otters as [Otter, Otter];
-    const stand = (who: Otter, tile: number): void => void Object.assign(who, { x: tile % d.width, y: Math.floor(tile / d.width), toX: tile % d.width, toY: Math.floor(tile / d.width), cost: 0, progress: 0, order: tile, post: -1, outfit: 'gear', swapping: 0, refill: -1, armed: !lever });
+    const stand = (who: Otter, tile: number): void => void Object.assign(who, { x: tile % d.width, y: Math.floor(tile / d.width), toX: tile % d.width, toY: Math.floor(tile / d.width), cost: 0, progress: 0, order: tile, post: -1, outfit: 'gear', swapping: 0, armed: !lever });
     // The first step from which it hits one.
     let can: Monster[] = [];
     let spot = -1;

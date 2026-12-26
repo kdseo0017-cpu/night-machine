@@ -19,8 +19,8 @@
  * turrets than the power is enough for. The check fails when no run went through a power shortage, a chase, a grace
  * in the dark and the light after it, or when a command was never accepted.
  * Then a save in the middle of a day, with mixed racks switched off, goes on beside the game it was made from; so do a
- * base that grows, a machine that stands in the dark twice and drives off in time, an otter that is carried to bed, a sick room, otters that are wounded, the rescue of the fourth otter, plans that wait for each other and goods that are carried out of the way of plans; and walls are raised and
- * the shockwave launcher is fired and loaded again in one raid after the other.
+ * base that grows, a machine that stands in the dark twice and drives off in time, an otter that is carried to bed, a sick room, otters that are wounded, the rescue of the fourth otter, plans that wait for each other and goods that are carried out of the way of plans; and walls are
+ * raised, and stormed in raids.
  * Exits 1 on any mismatch or broken invariant.
  */
 import { fork } from 'node:child_process';
@@ -35,11 +35,11 @@ import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
 import { NOBODY, shootProblem } from '../src/sim/battle/byHand';
 import { readBattle, type Board } from '../src/sim/battle/battle';
+import { hourTicks } from '../src/sim/battle/calendar';
 import { total } from '../src/sim/battle/goods';
 import { raisedTo } from '../src/sim/battle/raise';
-import { shockProblem, stepWalls } from '../src/sim/battle/shock';
 import { checkBattle, checkBattleOrder, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, StuckWatch } from '../src/sim/battle/invariants';
-import { checkHome } from '../src/sim/battle/invariants.skills';
+import { checkHome, checkShares, homeInRaid } from '../src/sim/battle/invariants.skills';
 import { waitsFor } from '../src/sim/battle/waiting';
 import { littered } from '../src/sim/battle/clearing';
 import { jobWaits } from '../src/sim/battle/jobs';
@@ -129,7 +129,6 @@ function script(seed: number, tick: number): GameCommand[] {
   if (phase === 250) out.push({ type: 'debug.wreck', tile: m.turret }, { type: 'debug.wreck', tile: m.door });
   if (phase === 330 || phase === 340) out.push({ type: 'debug.repair', tile: m.turret });
   if (phase === 360) out.push({ type: 'debug.repair', tile: m.door }, { type: 'door.lock', tile: m.door, locked: false });
-  if (phase === 400) out.push({ type: 'debug.combat', on: true });
   if (phase === 450) {
     out.push(
       { type: 'debug.remove', tile: m.turret, layer: 'base' }, // rejected: the turret is still attached
@@ -138,7 +137,7 @@ function script(seed: number, tick: number): GameCommand[] {
     );
   }
   if (phase === 480) out.push({ type: 'debug.build', tile: m.turret, def: 'turret' });
-  if (phase === 520) out.push({ type: 'debug.combat', on: false }, { type: 'drive', mode: 'stop' });
+  if (phase === 520) out.push({ type: 'drive', mode: 'stop' });
   if (phase === 560) out.push({ type: 'debug.build', tile: m.inside, def: 'door' });
   if (phase === 600) out.push({ type: 'debug.build', tile: m.split, def: 'wall' }, { type: 'debug.buildable', tiles: [m.hole], on: false });
   if (phase === 601) out.push({ type: 'debug.wreck', tile: m.split }, { type: 'door.lock', tile: m.door, locked: true });
@@ -233,7 +232,7 @@ function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): G
     },
   };
 }
-// The clock of the colony stands still in every raid: after a dark era of a whole day hardly a run would come out into the light. In the longer one an otter goes down.
+// In the longer one an otter goes down.
 const QUICK = [quick(battleConfig, { lightDays: 1, darkDays: 0.5 }), quick(START_CONFIGS.lastDay, { darkDays: 0.25 })];
 const battleSeeds = Math.max(2, Math.ceil(seeds * 0.75));
 const battleTicks = Math.round((ticks * 5) / 3);
@@ -248,6 +247,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
     if (!b) throw new Error('no battle');
     const before = { ...world.clock };
     const mark = markBattle(b, world, battle.config);
+    const home = homeInRaid(readBattle(battle, world));
     const commands = monkey(world, battle.config, seed);
     const { rejected, events } = battle.step(world, commands);
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
@@ -265,7 +265,8 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       else if (e.type === 'otter.up') seen.up = true;
     }
     if (b.travel.phase === 'moving' && b.monsters.length > 0) seen.chase = true;
-    if (b.fuel.rest > 0) seen.mixed = true;
+    // A piece on the fire that is worth more than one of raw fuel.
+    if (b.fuel.fire > hourTicks(battle.config)) seen.mixed = true;
     const broken = [
       ...checkClockStep(before, world.clock, battle.config.tickRate),
       ...checkBattle(world, battle.config, true, watch.known),
@@ -277,6 +278,7 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       ...checkStrikes(events, battle.config),
       ...checkPower(events, world, battle.config),
       ...checkHome(mark, readBattle(battle, world) as Board),
+      ...checkShares(home, readBattle(battle, world)),
     ];
     if (world.clock.tick % 900 === 0) {
       const { map } = world.state;
@@ -667,6 +669,10 @@ function growth(seed: number): boolean {
       if (!went.refined && b.objects.some((o) => o.def === 'refinery') && total(b, 'shale') < 160) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
       // The flame turret has taken its refined fuel: more shale for what the machine is to drive on, unless some is aboard. Raw shale burns first.
       if (went.pieces && !paid && inside === 0) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
+      // Only a generator of the second tier burns refined fuel, and only when it is told to bring it.
+      if (went.pieces && b.tier === 1 && !b.jobs.some((j) => j.kind === 'upgrade')) commands.push(...Object.entries(numbers.growth.tiers[1]?.cost ?? {}).map(([item, amount]): GameCommand => ({ type: 'debug.goods', item, amount })), { type: 'generator.upgrade' });
+      if (b.tier > 1 && b.fuel.choice === 'rawOnly') commands.push({ type: 'debug.goods', item: 'chemfuel', amount: 20 }, { type: 'fuel.choose', choice: 'refinedFirst' });
+      if (!b.fuel.running) commands.push({ type: 'generator.start' });
       paid = went.pieces;
       if (went.refined && went.pieces && b.travel.phase === 'anchored') commands.push({ type: 'travel.steer', dx: 1, dy: 0 });
     }
@@ -678,7 +684,7 @@ function growth(seed: number): boolean {
     if (events.some((e) => e.type === 'device.made' && e.item === 'component')) went.parts = true;
     if (events.some((e) => e.type === 'device.made' && e.item === 'chemfuel')) went.refined = true;
     went.pieces ||= [5, 6, 7].every((x) => world.state.map.mount[String(at(x, 0))]);
-    if (b.fuel.rest > 0) went.mixed = true;
+    if (b.fuel.fire > hourTicks(battle.config)) went.mixed = true;
     const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (i % tickRate === 0) {
@@ -784,13 +790,12 @@ function fire(seed: number): boolean {
 }
 
 /**
- * The walls and the launcher, for certain: standing walls are drawn over with better ones, charges go to the rack, and in
- * one raid after the other otters fire from their steps and go back for more. The game is saved and loaded every second,
- * and compared with one that is not.
+ * The walls, for certain: standing walls are drawn over with better ones, and hold in a raid with the otters sent to their steps.
+ * The game is saved and loaded every second, and compared with one that is not.
  */
 function defence(seed: number): boolean {
   const base = QUICK[1] as GameConfig;
-  const { start, shock, walls } = base.battle;
+  const { start, walls } = base.battle;
   const battle = createGameSim({
     ...base,
     battle: {
@@ -798,7 +803,7 @@ function defence(seed: number): boolean {
       raids: { ...base.battle.raids, on: false },
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...base.battle.time, hourSeconds: 8 },
-      start: { ...start, research: [...start.research, ...walls.steps.map((s) => s.needs).filter((id) => id !== ''), 'shockwave'] },
+      start: { ...start, research: [...start.research, ...walls.steps.map((s) => s.needs).filter((id) => id !== '')] },
     },
   });
   const { tickRate, version, battle: numbers } = battle.config;
@@ -808,7 +813,7 @@ function defence(seed: number): boolean {
     console.log(`FAIL defence, seed ${seed}: ${why}`);
     return false;
   };
-  const went = { raised: false, fired: false, refilled: false };
+  const went = { raised: false, struck: false, cleared: false };
   const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
   let calm = 0;
   const known = nothingKnown();
@@ -823,27 +828,22 @@ function defence(seed: number): boolean {
     if (!b.raid) {
       if (b.leverDown) commands.push({ type: 'lever.set', down: false });
       if (i % (20 * tickRate) === 0) {
-        commands.push({ type: 'debug.goods', item: shock.charge, amount: shock.perGear * b.otters.length }, { type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'debug.goods', item: 'stone', amount: 75 });
+        commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'debug.goods', item: 'stone', amount: 75 });
         const standing = Object.keys(world.state.map.base).map(Number).filter((t) => world.state.map.base[String(t)]?.wrecked === false && g.d.outer[t] === 1);
         for (const [n, step] of walls.steps.slice(1).entries()) {
           const tile = standing.filter((t) => raisedTo(numbers, world.state.map.base[String(t)]?.def ?? '', step.wall) !== '')[n];
           if (tile !== undefined) commands.push({ type: 'build.place', def: step.wall, tile, turned: false });
         }
       }
-      // Time for the charges to be carried to the rack, one more than there are otters, and for some building.
-      const kept = b.objects.reduce((sum, o) => sum + (numbers.objects[o.def]?.gearRack ? (o.holds[shock.charge] ?? 0) : 0), 0);
-      if (kept > b.otters.length && calm > 30 * tickRate && !b.leverDown) commands.push({ type: 'debug.raid', count: 30 });
+      // Time for some building.
+      if (went.raised && calm > 30 * tickRate && !b.leverDown) commands.push({ type: 'debug.raid', count: 30 });
     } else if (!b.leverDown) {
       commands.push({ type: 'lever.set', down: true });
     } else if (i % tickRate === 0) {
       const steps = b.objects.filter((o) => numbers.objects[o.def]?.firingStep);
       for (const [n, o] of b.otters.entries()) {
-        const problem = shockProblem(g, o);
-        const wall = stepWalls(g, o)[0];
         const step = steps[n % Math.max(1, steps.length)];
-        if (problem === null && wall !== undefined) commands.push({ type: 'otter.shock', otter: o.id, wall });
-        else if (problem === 'noStep' && step) commands.push({ type: 'otter.move', otter: o.id, tile: step.tile });
-        if (!o.down && o.outfit === 'gear' && o.charge === '' && o.refill < 0) commands.push({ type: 'otter.charge', otter: o.id });
+        if (step && !o.down && o.outfit === 'gear' && o.order !== step.tile) commands.push({ type: 'otter.move', otter: o.id, tile: step.tile });
       }
     }
     const mark = markBattle(b, world, battle.config);
@@ -852,10 +852,10 @@ function defence(seed: number): boolean {
     for (const c of commands) {
       if (rejected.some((r) => r.command === c)) continue;
       accepted.add(c.type);
-      if (c.type === 'otter.shock') went.fired = true;
-      if (c.type === 'otter.charge') went.refilled = true;
     }
     if (events.some((e) => e.type === 'wall.raised')) went.raised = true;
+    if (events.some((e) => e.type === 'wall.struck')) went.struck = true;
+    if (events.some((e) => e.type === 'raid.cleared')) went.cleared = true;
     const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (i % tickRate === 0) {
@@ -864,7 +864,7 @@ function defence(seed: number): boolean {
     }
     if (world.over) return fail(`over: ${world.over.reason}`);
     if (!Object.values(went).every(Boolean)) continue;
-    console.log(`ok   defence, seed ${seed}: walls raised, shockwaves fired and loaded again after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
+    console.log(`ok   defence, seed ${seed}: walls raised, struck and held in a raid after ${Math.round(i / tickRate)} s, game and loaded copy agree`);
     return true;
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);
@@ -1018,7 +1018,8 @@ function wounded(seed: number): boolean {
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...time, hourSeconds: 6 },
       otter: battleConfig.battle.otter,
-      day: battleConfig.battle.day,
+      // An hour is short here, and a fight lasts most of a day: only wounds are to bring one down, not hunger or want of sleep.
+      day: { ...battleConfig.battle.day, malnutrition: { ...battleConfig.battle.day.malnutrition, fillHours: 1e6 }, exhaustion: { ...battleConfig.battle.day.exhaustion, fillHours: 1e6 } },
       start: { ...start, hour: 8, otters, objects: things.map(([def, x, y]) => ({ def, x, y, turned: false })), crops: [], goods: { preservedMeal: 20, stone: 50 }, targets: {}, fuel: 200 },
     },
   });
@@ -1081,7 +1082,8 @@ function fourth(seed: number): boolean {
   const { battle: b0 } = base;
   const battle = createGameSim({
     ...base,
-    battle: { ...b0, raids: { ...b0.raids, on: false }, rescue: { ...b0.rescue, afterRaid: 0, waitHours: { from: 2, to: 4 }, guards: { ...b0.rescue.guards, size: { from: 0.4, to: 0.5 } } } },
+    // They get hungry and tired at the real pace: the clock goes on in the fight, and collapsing is for the runs above.
+    battle: { ...b0, day: battleConfig.battle.day, raids: { ...b0.raids, on: false }, rescue: { ...b0.rescue, afterRaid: 0, waitHours: { from: 2, to: 4 }, guards: { ...b0.rescue.guards, size: { from: 0.4, to: 0.5 } } } },
   });
   const { tickRate, version, battle: numbers } = battle.config;
   const world = battle.createWorld(seed);

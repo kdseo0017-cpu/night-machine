@@ -76,7 +76,7 @@ function open(): Arena {
       { def: 'materialRack', x: 7, y: 7, turned: false },
     ],
     otters: [[4, top], [4, top + 2], [3, 2]],
-    shells: 6, steps: [], waves: 0, crowd: posing ? 0 : set.crowd, from: ['e'], first: [7, 31], later: [19, 25], wide: 3,
+    shells: 6, steps: [], waves: [], crowd: posing ? 0 : set.crowd, from: ['e'], first: [7, 31], later: [19, 25], wide: 3,
     without: (o) => o.def !== 'heart' && block.some(([x, y]) => x === o.x && y === o.y),
   };
   const made = new Arena(plan, () => (set.sky === 'day' ? 12 : 22));

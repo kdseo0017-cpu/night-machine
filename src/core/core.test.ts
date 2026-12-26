@@ -68,7 +68,7 @@ describe('rng streams', () => {
 
 describe('engine determinism', () => {
   const script = (tick: number): GameCommand[] =>
-    tick === 30 ? [{ type: 'drive', mode: 'flank' }] : tick === 300 ? [{ type: 'debug.combat', on: true }] : [];
+    tick === 30 ? [{ type: 'drive', mode: 'flank' }] : tick === 300 ? [{ type: 'drive', mode: 'stop' }] : [];
 
   it('same seed + same commands = same world, bit for bit', () => {
     const a = run(1234, 900, script);
@@ -95,7 +95,7 @@ describe('engine determinism', () => {
   });
 
   it('orders without a tick move no clock, and leave the world that one step with all of them leaves', () => {
-    const orders: GameCommand[] = [{ type: 'drive', mode: 'flank' }, { type: 'door.lock', tile: -1, locked: true }, { type: 'debug.combat', on: true }];
+    const orders: GameCommand[] = [{ type: 'drive', mode: 'flank' }, { type: 'door.lock', tile: -1, locked: true }, { type: 'drive', mode: 'stop' }];
     const together = sim.createWorld(7);
     const paused = sim.createWorld(7);
     const rec = new Recorder(sim, paused);
@@ -127,27 +127,16 @@ describe('engine determinism', () => {
   });
 });
 
-describe('clock freeze (director decision 2026-12-18)', () => {
-  it('stops colony systems and the colony clock during combat; real systems keep running', () => {
-    let colonyRuns = 0;
-    let realRuns = 0;
-    const colonySpy: System = { id: 'colony-spy', clock: 'colony', update: () => void colonyRuns++ };
-    const realSpy: System = { id: 'real-spy', clock: 'real', update: () => void realRuns++ };
-    const s = createSim({ config: defaultConfig, systems: [...SYSTEMS, colonySpy, realSpy], handlers, initialState, derive: deriveGame });
+describe('one clock (director decision 2026-12-26)', () => {
+  it('every system runs in every tick, and the clock goes with it', () => {
+    let runs = 0;
+    const spy: System = { id: 'spy', update: () => void runs++ };
+    const s = createSim({ config: defaultConfig, systems: [...SYSTEMS, spy], handlers, initialState, derive: deriveGame });
     const world = s.createWorld(1);
-    for (let i = 0; i < 10; i++) s.step(world);
-    s.step(world, [{ type: 'debug.combat', on: true }]);
-    for (let i = 0; i < 9; i++) s.step(world);
-    expect(realRuns).toBe(20);
-    expect(colonyRuns).toBe(10);
-    expect(world.clock.tick).toBe(20);
-    expect(world.clock.colonyTick).toBe(10);
+    for (let i = 0; i < 20; i++) s.step(world);
+    expect([runs, world.clock.tick]).toEqual([20, 20]);
     expect(world.clock.time).toBeCloseTo(20 / TICKS_PER_SECOND, 10);
-    expect(world.clock.colonyTime).toBeCloseTo(10 / TICKS_PER_SECOND, 10);
-    // The machine keeps moving during the fight (journey runs on the real clock).
-    const before = world.state.journey.distance;
-    s.step(world);
-    expect(world.state.journey.distance).toBeGreaterThan(before);
+    expect(Object.keys(world.clock).sort()).toEqual(['tick', 'time']);
   });
 });
 
@@ -156,7 +145,7 @@ describe('derived data slot (outside the world: never saved, never hashed)', () 
   function countingSim() {
     const calls = { derive: 0 };
     const seen: unknown[] = [];
-    const reader: System = { id: 'derived-reader', clock: 'real', update: (ctx) => void seen.push(ctx.derived) };
+    const reader: System = { id: 'derived-reader', update: (ctx) => void seen.push(ctx.derived) };
     const s = createSim({
       config: defaultConfig,
       systems: [...SYSTEMS, reader],
@@ -311,21 +300,15 @@ describe('determinism hygiene', () => {
 });
 
 describe('engine invariants', () => {
-  it('hold on every step of a run that enters and leaves combat', () => {
+  it('hold on every step of a run, and report a clock that skips', () => {
     const world = sim.createWorld(77);
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 100; i++) {
       const before = { ...world.clock };
-      const t = world.clock.tick;
-      sim.step(world, t === 100 ? [{ type: 'debug.combat', on: true }] : t === 250 ? [{ type: 'debug.combat', on: false }] : []);
+      sim.step(world);
       expect(checkClockStep(before, world.clock, defaultConfig.tickRate)).toEqual([]);
     }
-    expect(world.clock.colonyTick).toBe(400 - 150);
-  });
-
-  it('report a colony tick that slipped through a freeze', () => {
-    const before = { tick: 10, time: 10 / TICKS_PER_SECOND, colonyTick: 5, colonyTime: 5 / TICKS_PER_SECOND, frozen: true };
-    const after = { tick: 11, time: 11 / TICKS_PER_SECOND, colonyTick: 6, colonyTime: 6 / TICKS_PER_SECOND, frozen: true };
-    expect(checkClockStep(before, after, TICKS_PER_SECOND)).toHaveLength(1);
-    expect(checkClockStep(before, { ...after, colonyTick: 5, colonyTime: 5 / TICKS_PER_SECOND }, TICKS_PER_SECOND)).toEqual([]);
+    const at = (tick: number) => ({ tick, time: tick / TICKS_PER_SECOND });
+    expect(checkClockStep(at(10), at(12), TICKS_PER_SECOND)).toHaveLength(1);
+    expect(checkClockStep(at(10), { ...at(11), time: 10 / TICKS_PER_SECOND }, TICKS_PER_SECOND)).toHaveLength(1);
   });
 });

@@ -72,18 +72,18 @@ export function planFor(board: Board, tile: number, under = false): Job | undefi
 }
 
 /** Why a turret that has a target is off: what it would take, and what is left. */
-export function whyOff(session: Session, board: Board, def: string): string {
-  return `<div class="bad">${escape(t('off.lacks', { need: turretDraw(board.config, def).firing, left: powerUse(session.world.state, board.config).left }))}</div>`;
+export function whyOff(board: Board, def: string): string {
+  return `<div class="bad">${escape(t('off.lacks', { need: turretDraw(board.config, def), left: powerUse(board).left }))}</div>`;
 }
 
-/** Where the power goes meanwhile: the turrets that are on, by kind, and what all of them draw while they wait. */
-export function whoUses(session: Session, board: Board): string {
-  const { on, standby } = powerUse(session.world.state, board.config);
+/** Where the power goes meanwhile: the home, which comes first while the lever is up, and the turrets that are on, by kind. */
+export function whoUses(board: Board): string {
+  const { on, home } = powerUse(board);
   const kinds = Object.keys(board.cfg.weapons).flatMap((def) => {
     const those = on.filter((x) => x.def === def);
-    return those.length > 0 ? [t('off.kind', { name: t(`thing.${def}`), n: those.length, power: those.reduce((sum, x) => sum + x.firing, 0) })] : [];
+    return those.length > 0 ? [t('off.kind', { name: t(`thing.${def}`), n: those.length, power: those.reduce((sum, x) => sum + x.draw, 0) })] : [];
   });
-  return `<div class="dim">${escape(t('off.uses', { list: [...kinds, t('off.standby', { power: standby })].join(' · ') }))}</div>`;
+  return `<div class="dim">${escape(t('off.uses', { list: [...(home > 0 ? [t('off.home', { power: home })] : []), ...kinds].join(' · ') }))}</div>`;
 }
 
 /** Why nothing more goes into a device or beside it: what fills the racks, or that nobody carries (docs/design/work-goods-building.md, 18.3). */

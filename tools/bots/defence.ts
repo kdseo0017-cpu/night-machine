@@ -1,5 +1,5 @@
 /**
- * The bots of the defence (walls and the shockwave launcher). Each is a plan of ./battlebots.ts, so it digs, builds and
+ * The bots of the defence (walls). Each is a plan of ./battlebots.ts, so it digs, builds and
  * fights as the sensible one does, and gives a few orders of its own on top:
  * - banded: once a smelter stands, the whole outer ring is drawn over with the wall of step 2 as soon as the steel reaches,
  *   before anything else takes it; the sensible list goes on with what is left.
@@ -8,24 +8,18 @@
  * - wallsOnly: it plans no turret. It bands the ring, has concrete researched and raises the ring to it.
  * - bound: it plans no turret and has nothing of concrete: only the ring of step 2.
  * - twoGuns, threeGuns: they add so many turrets to the one of the start, and draw over no wall.
- * - shocks: the sensible one with the refinery and then the shockwave researched. It keeps as many charges as the rules
- *   allow, and in a raid an otter on a firing step fires when six or more monsters that are not held already stand
- *   before a wall of its step. It never sends an otter back for a second charge.
  *
  * This file takes no value from ./battlebots.ts while it is loaded: that one calls `defencePlans` while it is.
  */
 import type { World } from '../../src/core';
 import type { GameConfig } from '../../src/config';
-import { createGameSim } from '../../src/sim';
-import { at, readBattle } from '../../src/sim/battle/battle';
 import { isOuterTile } from '../../src/sim/battle/derive';
 import { raisePrice, raisedTo } from '../../src/sim/battle/raise';
-import { shockCatch, shockProblem, stepWalls } from '../../src/sim/battle/shock';
 import type { BattleState } from '../../src/sim/battle/types';
 import type { GameCommand } from '../../src/sim/types';
 import { spare, type Buy, type Plan } from './battlebots';
 
-export type DefenceBot = 'banded' | 'concrete' | 'wallsOnly' | 'bound' | 'twoGuns' | 'threeGuns' | 'shocks';
+export type DefenceBot = 'banded' | 'concrete' | 'wallsOnly' | 'bound' | 'twoGuns' | 'threeGuns';
 
 export function defencePlans(sensible: readonly Buy[]): Record<DefenceBot, Plan> {
   const base = { buys: sensible, shale: 500, roams: true };
@@ -38,16 +32,13 @@ export function defencePlans(sensible: readonly Buy[]): Record<DefenceBot, Plan>
     // Two turrets are part of what every bot builds first.
     twoGuns: { ...base, buys: unarmed, finds: ['refinery'] },
     threeGuns: { ...base, buys: ['turret', ...unarmed], finds: ['refinery'] },
-    shocks: { ...base, finds: ['refinery', 'shockwave', 'mortar'] },
   };
 }
 
 /** The steps of the config's list each bot draws over the outer walls, in this order: 1 = bound stone, 2 = concrete. */
-const DRAWS: Record<DefenceBot, readonly number[]> = { banded: [1], concrete: [2], wallsOnly: [1, 2], bound: [1], twoGuns: [], threeGuns: [], shocks: [] };
+const DRAWS: Record<DefenceBot, readonly number[]> = { banded: [1], concrete: [2], wallsOnly: [1, 2], bound: [1], twoGuns: [], threeGuns: [] };
 /** Seconds before it draws on the same tile again, when the order came to nothing. */
 const AGAIN = 30;
-/** Monsters before a wall that are worth a charge. */
-const CROWD = 6;
 
 /** The outer wall tiles of all closed parts: corners first, then by the way to the nearest corner. */
 export function ringOf(b: BattleState, width: number): number[] {
@@ -101,41 +92,15 @@ export function draw(world: World, config: GameConfig, steps: readonly number[],
   return null;
 }
 
-/** The charge target, and in a raid the shot of an otter that has enough before one of its walls. */
-function shocks(world: World, config: GameConfig, read: () => ReturnType<typeof readBattle>): GameCommand | null {
-  const b = world.state.battle;
-  if (!b) return null;
-  const { charge, perGear } = config.battle.shock;
-  if (!b.raid) {
-    const target = b.targets[charge];
-    const amount = perGear * b.otters.length;
-    const needs = config.battle.objects.workbench?.device?.recipes?.[charge]?.needs ?? '';
-    return world.clock.tick % 30 === 15 && target && target.amount !== amount && b.research.done.includes(needs) ? { type: 'target.set', item: charge, way: 'stock', amount } : null;
-  }
-  if (b.monsters.length < CROWD || !b.otters.some((o) => o.charge !== '')) return null;
-  const g = read();
-  if (!g) return null;
-  for (const o of b.otters) {
-    if (shockProblem(g, o)) continue;
-    const [best] = stepWalls(g, o)
-      .map((wall) => ({ wall, n: shockCatch(g, at(g, o), wall).filter((m) => m.stunnedUntil <= world.clock.tick).length }))
-      .sort((p, q) => q.n - p.n || p.wall - q.wall);
-    if (best && best.n >= CROWD) return { type: 'otter.shock', otter: o.id, wall: best.wall };
-  }
-  return null;
-}
-
 /** The bot with its orders for the defence on top; any other bot comes back as it is. */
 export function withDefence(name: string, config: GameConfig, inner: (world: World) => GameCommand[]): (world: World) => GameCommand[] {
   if (!Object.prototype.hasOwnProperty.call(DRAWS, name)) return inner;
   const steps = DRAWS[name as DefenceBot];
   const asked = new Map<number, number>();
-  // For reading only: its own derived data of the world, which the game never sees.
-  const sim = name === 'shocks' ? createGameSim(config) : null;
   return (world) => {
     const own = inner(world);
     // Halfway between two orders of the plan, so that the same goods are not promised twice.
-    const more = sim ? shocks(world, config, () => readBattle(sim, world)) : world.clock.tick % 30 === 15 ? draw(world, config, steps, asked) : null;
+    const more = world.clock.tick % 30 === 15 ? draw(world, config, steps, asked) : null;
     return more ? [...own, more] : own;
   };
 }

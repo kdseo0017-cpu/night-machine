@@ -17,7 +17,7 @@ function watch(hours: number, steel: number, orders: (h: number) => GameCommand[
   const watchman = new Watchman(config, leaves);
   const heap = Object.values(world.state.battle!.stock)[0]!;
   for (let h = 1; h <= hours; h++) {
-    world.clock.tick = world.clock.colonyTick = h * hour;
+    world.clock.tick = h * hour;
     heap.steel = (heap.steel ?? 0) + steel;
     watchman.see(world, orders(h), []);
   }

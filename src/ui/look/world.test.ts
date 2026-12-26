@@ -110,7 +110,7 @@ describe('how otters pass their time', () => {
   /** Puts the first otters where they do something, at an hour of work or of leisure. */
   const at = (hour: number, acts: (tile: number, ids: number[]) => NonNullable<Otter['idle']>[]) => (s: Session): void => {
     const { b, d } = s.board();
-    b.startTick = Math.round(hour * s.hourTicks) - s.world.clock.colonyTick;
+    b.startTick = Math.round(hour * s.hourTicks) - s.world.clock.tick;
     const spot = b.otters[0]!.y * d.width + b.otters[0]!.x;
     acts(spot, b.otters.map((o) => o.id)).forEach((idle, i) => {
       const o = b.otters[i]!;

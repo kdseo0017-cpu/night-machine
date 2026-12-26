@@ -81,7 +81,7 @@ function open(): Arena {
   }
   const plan: Plan = {
     modules: [{ x: 9, y: 0, closed: true }], blocks: block, quiet: true, shove: 1,
-    turrets: [], lamps: [[0, 0], [8, 0], [17, 0], [17, 8]], mortars: [], flames: [], shells: 5, steps: [], waves: 0,
+    turrets: [], lamps: [[0, 0], [8, 0], [17, 0], [17, 8]], mortars: [], flames: [], shells: 5, steps: [], waves: [],
     crowd: set.crowd, from: ['n'],
     heaps: [{ x: 4.5, y: -9, r: 4.5, share: 60 }, { x: 14, y: -9.5, r: 4.5, share: 60 }, { x: 27, y: 4, r: 4, share: 45 }, { x: -5, y: -7, r: 2.5, share: 18 }, { x: 22, y: -7, r: 2.5, share: 17 }],
     room: [{ def: 'heart', x: 3, y: 3, turned: false }, { def: 'fuelTank', x: 6, y: 4, turned: true }, { def: 'smelter', x: 6, y: 6, turned: false }, { def: 'materialRack', x: 10, y: 6, turned: false }, { def: 'materialRack', x: 12, y: 6, turned: false }, { def: 'bed', x: 11, y: 3, turned: false }],

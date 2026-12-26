@@ -5,7 +5,7 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { runsUp } from '../doorway';
 import { calendarTick, dutyOf } from '../../sim/battle/calendar';
-import { deviceStatus, homePower, pieceTicks, readFuel, trayVolume } from '../../sim/battle/devices';
+import { deviceStatus, homePower, pieceTicks, heldFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
 import { bunkersOf } from '../../sim/battle/bunker';
 import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
@@ -284,7 +284,7 @@ export class World {
         state.makes = o.makes;
       }
       if (def.fuelStore) {
-        state.fuel = Math.min(1, (readFuel(board).store * cfg.fuel.perHour) / cfg.fuel.capacity);
+        state.fuel = Math.min(1, heldFuel(board) / cfg.fuel.capacity);
         state.drive = light.combat;
         state.share = heartShare(b.deck.size).glow * show.surge;
         state.fitted = fitted;
@@ -296,7 +296,6 @@ export class World {
       }
       if (def.gearRack) {
         state.boxes = this.boxes(board, o, show.dt);
-        state.charges = o.holds[cfg.shock.charge] ?? 0;
       }
       if (kit.lidded) {
         const lid = show.lids.of(o.id);
@@ -640,7 +639,6 @@ export class World {
       state.seed = i;
       state.geared = p.gear;
       state.bandaged = o.bleeding === 0 && o.hp < cfg.wounds.injuryOver;
-      state.launcher = show.launchers.has(o.id);
       state.walked = v.walked * STRIDE;
       state.fired = v.fired;
       state.struck = v.hurt > 0 ? (1 - v.hurt) / 4 : 1000;

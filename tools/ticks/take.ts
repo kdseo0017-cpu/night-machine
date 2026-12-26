@@ -40,7 +40,7 @@ const warm = sim.createWorld(log.seed);
 for (let tick = 0; tick < Math.min(3 * hour, until); tick++) sim.step(warm, orders.get(tick) ?? []);
 while (world.clock.tick < until && !world.over) {
   const b = world.state.battle;
-  const now = b ? Math.floor((b.startTick + world.clock.colonyTick) / hour) : 0;
+  const now = b ? Math.floor((b.startTick + world.clock.tick) / hour) : 0;
   let here = hours.get(now);
   if (!here) hours.set(now, (here = { layout: null, ms: [] }));
   // A raid is another matter, and has scenes of its own.

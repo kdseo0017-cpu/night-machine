@@ -110,7 +110,7 @@ function open(): Arena {
     ...(heaps ? { heaps } : {}), blocks, ...(row ? { still: true } : {}),
     ...(set.weapon === 'pulse' ? { giant: [set.count === 1 ? 5 : 3, -7] as const } : {}),
     turrets: set.melee ? MELEE.turrets : set.beside && !row ? [[wide > 1 ? 2 : 3, 0]] : [], lamps: behind ? FRONT.basic : row || set.melee ? [] : [[0, 0], [8, 0]], mortars: set.melee ? MELEE.mortars : set.beside ? [[row ? 7 : 5, 0]] : [],
-    flames: set.melee ? MELEE.flames : [], idle: behind ? FRONT.flame : [], racks: behind ? [[4, 7], [5, 7]] : [], shells: row ? 6 : chosen().weapon.shells ?? 0, steps: [], waves: 0,
+    flames: set.melee ? MELEE.flames : [], idle: behind ? FRONT.flame : [], racks: behind ? [[4, 7], [5, 7]] : [], shells: row ? 6 : chosen().weapon.shells ?? 0, steps: [], waves: [],
     crowd: set.crowd, from: set.count === 8 ? ['n', 'e', 'n', 'w'] : row || set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
     first: row || set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: row || set.count === 1 ? 8 : 4,
     without: (o) => [0, 1].some((dx) => [0, 1].some((dy) => taken(o.x + dx, o.y + dy))),

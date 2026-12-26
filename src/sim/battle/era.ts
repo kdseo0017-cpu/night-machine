@@ -5,12 +5,12 @@
 import type { Battle, Board } from './battle';
 import { ticks } from './battle';
 import { calendarTick, hourTicks, skyAt, type Sky } from './calendar';
-import { readFuel } from './devices';
+import { readFuel, standingShare } from './devices';
 import { tellAboutFood } from './food';
 import { endRaid } from './raid';
 import { foldTicks, goalOf, isBound, ticksToGoal } from './travel';
 
-/** Everything that hangs on the time of day. Runs on the colony clock, which gives every moment exactly once. */
+/** Everything that hangs on the time of day. Every moment comes exactly once. */
 export function runEra(g: Battle): void {
   const { b, cfg, config, ctx } = g;
   const now = calendarTick(b, ctx.world.clock);
@@ -23,7 +23,9 @@ export function runEra(g: Battle): void {
   if (!cfg.era.on) return;
   tellAboutFood(g, sky);
   const { store, elsewhere } = readFuel(g);
-  if (sky.toDark === cfg.era.noticeHours * hour && store + elsewhere < fuelGoal(cfg)) ctx.emit({ type: 'era.notice' });
+  // Until the warning the generator burns on.
+  const goal = fuelGoal(cfg) + standingShare(g) * (cfg.era.noticeHours - cfg.era.warningHours);
+  if (sky.toDark === cfg.era.noticeHours * hour && store + elsewhere < goal) ctx.emit({ type: 'era.notice' });
   if (sky.toDark === cfg.era.warningHours * hour) ctx.emit({ type: 'era.warning' });
   if (sky.dark && !b.era.dark) startDark(g);
   else if (!sky.dark && b.era.dark) startLight(g);
@@ -80,14 +82,14 @@ export function fuelGoal({ era, time }: Board['cfg']): number {
 
 /**
  * Will the fuel aboard not last until the light (docs/design/raids-screen.md, 1.8)? Looked at in the dark, and from a day
- * before it, whether the machine drives or stands. `told` = it did not when last looked at: then it takes some hours more.
+ * before it, whether the machine drives or stands; what the generator burns until then is counted. `told` = it did not when last looked at: then it takes some hours more.
  */
 export function fuelFallsShort(g: Board, sky: Sky, told: boolean): boolean {
   const { era, time } = g.cfg;
   if (sky.dark) return g.b.era.short;
   if (!era.on || sky.toDark > era.noticeHours * hourTicks(g.config)) return false;
   const { store, elsewhere } = readFuel(g);
-  return store + elsewhere < era.darkDays * time.hoursPerDay + (told ? era.shortAgainHours : 0);
+  return store + elsewhere < era.darkDays * time.hoursPerDay + (standingShare(g) * sky.toDark) / hourTicks(g.config) + (told ? era.shortAgainHours : 0);
 }
 
 export interface FuelPlan {
@@ -113,8 +115,8 @@ export interface FuelPlan {
 }
 
 /**
- * Fuel against the way to the light. Driving burns it now, standing does not, so a machine that leaves early needs
- * more. Folding is counted as if it burnt fuel: a few seconds to spare. Before a machine leaves it is to have more to spare
+ * Fuel against the way to the light. Driving burns much more of it than standing, so a machine that leaves early needs
+ * more. Folding is counted as if the engine burnt fuel: a few seconds to spare. Before a machine leaves it is to have more to spare
  * than that (`era.spareHours`); one that is on its way is measured without it.
  */
 export function fuelPlan(g: Board, sky: Sky): FuelPlan {
@@ -126,10 +128,13 @@ export function fuelPlan(g: Board, sky: Sky): FuelPlan {
   if (sky.dark) return { have, need: sky.toLight / hour, needFor: 'light', advice: null, ticks: 0, from: 0 };
   const fold = ticks(config, travel.foldSeconds);
   const dark = era.darkDays * cfg.time.hoursPerDay;
-  const now = dark + sky.toDark / hour;
-  const last = dark + fold / hour;
+  const share = standingShare(g);
+  /** Hours of driving that it takes with so many ticks of driving before the dark, if it stands until then. */
+  const needs = (ticks: number): number => dark + (ticks + share * Math.max(0, sky.toDark - ticks)) / hour;
+  const now = needs(sky.toDark);
+  const last = needs(fold);
   if (isBound(b.travel, true)) {
-    // Until it rolls it burns nothing.
+    // Until it rolls the engine burns nothing.
     const still = b.travel.phase === 'moving' ? 0 : b.travel.phase === 'folding' ? b.travel.left : fold;
     // Far from the dark nobody means to drive all the way there.
     if (sky.toDark > era.noticeHours * hour) return { have, need: fuelGoal(cfg), needFor: 'goal', advice: null, ticks: 0, from: 0 };
@@ -137,15 +142,15 @@ export function fuelPlan(g: Board, sky: Sky): FuelPlan {
     const trip = goalOf(b.travel) ? ticksToGoal(g) + still : Infinity;
     const stands = sky.toDark - trip;
     if (stands > era.warningHours * hour) return { have, need: fuelGoal(cfg), needFor: 'goal', advice: null, ticks: 0, from: 0 };
-    const total = stands > fold + ticks(config, travel.lowerSeconds) ? last + ticksToGoal(g) / hour : now;
+    const total = stands > fold + ticks(config, travel.lowerSeconds) ? needs(fold + ticksToGoal(g)) : now;
     // Later than this there is no time to stop and be rolling again. It is also later than the last call to leave.
     const worth = sky.toDark > fold + Math.max(ticks(config, travel.lowerSeconds), ticks(config, era.lastCallSeconds));
-    return { have, need: total, needFor: 'driving', advice: !worth || have + still / hour >= total ? null : have >= last ? 'anchor' : 'anchorDig', ticks: 0, from: 0 };
+    return { have, need: total, needFor: 'driving', advice: !worth || have + ((1 - share) * still) / hour >= total ? null : have >= last ? 'anchor' : 'anchorDig', ticks: 0, from: 0 };
   }
   if (sky.toDark > era.warningHours * hour) return { have, need: fuelGoal(cfg), needFor: 'goal', advice: null, ticks: 0, from: 0 };
   const left = Math.max(0, sky.toDark - fold);
-  // The slack keeps the count from stumbling over what dividing may have lost.
-  const until = (hours: number): number => Math.max(0, Math.ceil((hours - have) * hour - 1e-6));
+  // Each hour that it stands spares what the engine would have burnt. The slack keeps the count from stumbling over what dividing may have lost.
+  const until = (hours: number): number => Math.max(0, Math.ceil(((hours - have) / (1 - share)) * hour - 1e-6));
   if (have >= now + era.spareHours || left === 0) return { have, need: last, needFor: 'last', advice: 'leave', ticks: left, from: 0 };
   if (have >= last + era.spareHours) return { have, need: last, needFor: 'last', advice: 'wait', ticks: until(now + era.spareHours), from: 0 };
   if (have >= last) return { have, need: last, needFor: 'last', advice: 'tight', ticks: left, from: until(now) };

@@ -492,7 +492,8 @@ export class LookPainter implements Painter {
     const { map, d, cfg, b } = board;
     const { show, rig } = this;
     const { off } = show;
-    if (!b.leverDown) {
+    // With the lever up a gun that has power for a target is awake too.
+    if (!b.leverDown && !b.raid) {
       this.lamps.clear();
       return;
     }

@@ -37,7 +37,7 @@
  * - digger: has everything dug that it can, and builds nothing.
  * - idle: gives no order but the lever, repairs and the departure (for reference).
  * All that roam answer a call for help (./rescue.ts).
- * - banded, concrete, wallsOnly, bound, twoGuns, threeGuns, shocks: the bots of the defence, described in ./defence.ts.
+ * - banded, concrete, wallsOnly, bound, twoGuns, threeGuns: the bots of the defence, described in ./defence.ts.
  * - novice, standard, standardTurrets, standardWalls, exploiter: people with their habits, described in ./people.ts.
  */
 import type { World } from '../../src/core';
@@ -322,6 +322,8 @@ const TANK_SPARE = 25;
 const MARKED = 4;
 /** Hours before the dark from which on it does not drive to another place any more; */
 const LATE = 8;
+/** Refined fuel it keeps while its generator takes none: as much as a flame turret needs. */
+const FLAME_FUEL = 20;
 /** and shale it must have to drive in the light, for the way to the next field and back. */
 const ROAM_FUEL = 60;
 /** The directions it takes in the dark, one after the other. */
@@ -337,8 +339,26 @@ const COURSES = [
 ] as const;
 
 export function battleBot(name: BotName, config: GameConfig): (world: World) => GameCommand[] {
-  return withPeople(name, config, withDefence(name, config, planBot(name, config)));
+  return withPower(config, withPeople(name, config, withDefence(name, config, planBot(name, config))));
 }
+
+/** Every bot starts a generator that has stopped as soon as there is fuel in it, and has the better fuel burnt once it can be. */
+function withPower({ battle }: GameConfig, act: (world: World) => GameCommand[]): (world: World) => GameCommand[] {
+  return (world) => {
+    const commands = act(world);
+    const b = world.state.battle;
+    if (!b || world.over) return commands;
+    const inside = b.objects.find((o) => battle.objects[o.def]?.fuelStore)?.holds ?? {};
+    const out: GameCommand[] = [];
+    if (!b.fuel.running && (b.fuel.fire > 0 || Object.values(inside).some((n) => n > 0))) out.push({ type: 'generator.start' });
+    if (fuelsOf(b, battle).length > 1 && b.fuel.choice === 'rawOnly') out.push({ type: 'fuel.choose', choice: 'refinedFirst' });
+    return out.length > 0 ? [...out, ...commands] : commands;
+  };
+}
+
+/** The fuels that its generator takes, and what that burns in an hour. */
+const fuelsOf = (b: BattleState, { growth }: GameConfig['battle']): readonly string[] => growth.tiers[b.tier - 1]?.fuels ?? [];
+const burnsOf = (b: BattleState, { growth }: GameConfig['battle']): number => growth.tiers[b.tier - 1]?.burns ?? 0;
 
 function planBot(name: BotName, config: GameConfig): (world: World) => GameCommand[] {
   const { battle } = config;
@@ -450,8 +470,10 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     }
     // With each module that was bought the same drive takes half as much again.
     const added = b.joined.length - battle.start.modules.length;
-    const wanted = plan.shale * (1 + added / 2);
-    const refined = Math.ceil(wanted / (battle.items.chemfuel?.fuel ?? 1));
+    // The generator burns its share through the dark as well.
+    const wanted = plan.shale > 0 ? plan.shale * (1 + added / 2) + burnsOf(b, battle) * battle.era.darkDays * battle.time.hoursPerDay : 0;
+    // A generator that does not take the better fuel leaves it to the flame turrets.
+    const refined = fuelsOf(b, battle).includes('chemfuel') ? Math.ceil(wanted / (battle.items.chemfuel?.fuel ?? 1)) : plan.shale > 0 ? FLAME_FUEL : 0;
     if (!plan.noTargets && b.targets.chemfuel && b.targets.chemfuel.amount !== refined && refined > 0) return [{ type: 'target.set', item: 'chemfuel', way: 'stock', amount: refined }];
     const first = opening[opened];
     if (first && drive === 'anchored') {
@@ -491,7 +513,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       if (clear.length > 0) return [{ type: 'dig.mark', tiles: clear, on: false }];
       if (mark.length > 0) return [{ type: 'dig.mark', tiles: mark, on: true }];
       const hoursLeft = sky.toDark / hourTicks(config);
-      const pace = rigs.length * (battle.objects[rig?.def ?? '']?.device?.perHour ?? 0);
+      const pace = rigs.length * (battle.objects[rig?.def ?? '']?.device?.perHour ?? 0) - burnsOf(b, battle);
       const dry = lacking > 0 && plan.shale > 0 && lacking > 0.8 * pace * hoursLeft && !onField(looking(world, config));
       const may = plan.roams && !sky.dark && hoursLeft > LATE && fuelAboard(b, config) >= ROAM_FUEL && !b.jobs.some((j) => j.layer === 'deck');
       const help = plan.roams ? toRescue(world, config, fuelAboard(b, config), ROAM_FUEL) : null;
@@ -738,9 +760,9 @@ function racksFull(world: World, config: GameConfig): boolean {
   return free < goods.carryVolume;
 }
 
-/** All fuel aboard, in pieces of shale. */
+/** All fuel aboard that its generator takes, in pieces of shale. */
 function fuelAboard(b: BattleState, { battle }: GameConfig): number {
-  return Object.keys(battle.items).reduce((sum, item) => sum + total(b, item) * (battle.items[item]?.fuel ?? 0), 0);
+  return fuelsOf(b, battle).reduce((sum, item) => sum + total(b, item) * (battle.items[item]?.fuel ?? 0), 0);
 }
 
 /** What a building takes, a turret what its finished part is made of. */

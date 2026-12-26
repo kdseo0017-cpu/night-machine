@@ -59,8 +59,6 @@ function settle(): void {
   Object.assign(side.show.camera, { x: camera.x, y: camera.y, view: camera.view });
   const { paint, show } = side;
   paint.options({ calmFlash: calm, noShake: false, quality: 'high', joinSteps: false });
-  now.show.launchers.clear();
-  for (const [id, angle] of arena.holds()) now.show.launchers.set(id, angle);
   show.settle(arena.session);
   paint.settle(arena.session);
   arena.launching = side === now;

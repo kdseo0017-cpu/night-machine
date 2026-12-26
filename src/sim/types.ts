@@ -6,14 +6,14 @@
  *   Saves, hashes and replays depend on it.
  * - Add the smallest state a rule needs, when the rule is added. Do not pre-build big entities.
  *
- * FOUNDATION STATE (2026-12-18): a demo journey and the combat flag that drives the clock freeze.
+ * FOUNDATION STATE (2026-12-18): a demo journey.
  * 2026-12-19: the base grid (src/sim/map): tiles, walls, doors, turrets, wrecks; path grids and rooms
  * are derived data.
  * 2026-12-22: build 1 (src/sim/battle): goods and devices, raids by the base signal, driving, the dark era.
  */
 import type { BattleDerived } from './battle/derive';
 import type { Newcomer } from './battle/crew';
-import type { BattleState, JobKind, MonsterRole, Travel } from './battle/types';
+import type { BattleState, FuelChoice, JobKind, MonsterRole, Travel } from './battle/types';
 import type { Activity, Column, Diet, MakeWay, Mark, Shift } from '../config';
 import type { BuildingLayer, MapDerived, MapState, TileIndex } from './map/types';
 
@@ -27,12 +27,6 @@ export interface GameState {
     /** 0-based zone index. */
     zone: number;
   };
-  /**
-   * True while a fight is on. While true, the colony clock is frozen: systems on the 'colony' clock
-   * (hunger, crops, research, journey days...) do not run. Systems on the 'real' clock (combat,
-   * movement, power, bleeding) keep running. Director decision 2026-12-18.
-   */
-  combat: boolean;
   /** The base grid. Empty (0 x 0) until a map is made. */
   map: MapState;
   /** Build 1's base, raids and journey through the dark; null in the 'foundation' scenario. */
@@ -86,20 +80,15 @@ export type GameCommand =
   /** Combat gear for one otter whatever the lever; it does no other work. Rejects: noOtter, otterDown, unchanged. */
   | { type: 'otter.arm'; otter: number; on: boolean }
   /**
-   * A shockwave from the firing step the otter stands on, straight out from this outer wall tile (docs/design/raids-screen.md,
-   * 3.4), let off as soon as time passes: ordered in a pause it moves nobody yet. Rejects, in this order and at no cost: noOtter, otterDown, notGeared (also while it changes), stopping (its own bleeding), noStep, noCharge, noWall.
-   */
-  | { type: 'otter.shock'; otter: number; wall: TileIndex }
-  /**
    * Turrets that can be aimed by hand are sent to one monster, by its id, until it is dead or out of their range; a flame turret
    * that is too far from it is pointed at the place where it stands (`turret.hold`); -1 = they aim by themselves again. All of the named ones that can take the order do. Rejects only when none can, with the reason of the
-   * first: leverUp, noMount, wrecked, notByHand, noMonster, outOfRange, noFire; and unchanged.
+   * first: noRaid, notAnchored, noMount, wrecked, notByHand, noMonster, outOfRange, noFire; and unchanged.
    */
   | { type: 'turret.aim'; tiles: TileIndex[]; monster: number }
   /**
    * Flame turrets are pointed at a place on the ground outside, however far away, and burn that way whenever a monster stands
    * in the cone, until they get another order or `turret.aim` with -1. All of the named ones that can take the order do. Rejects
-   * only when none can, with the reason of the first: leverUp, noMount, wrecked, notByHand, monstersOnly, notGround, noFire
+   * only when none can, with the reason of the first: noRaid, notAnchored, noMount, wrecked, notByHand, monstersOnly, notGround, noFire
    * (it can heat no ground that way); and unchanged.
    */
   | { type: 'turret.hold'; tiles: TileIndex[]; place: TileIndex }
@@ -109,8 +98,6 @@ export type GameCommand =
    * none can, with the reason of the first: noOtter, otterDown, notGeared, leverUp, noMonster, outOfRange, noSight; and unchanged.
    */
   | { type: 'otter.aim'; otters: number[]; monster: number }
-  /** Back to a combat rack for another charge, and to its place again. Rejects: noOtter, otterDown, notGeared, hasCharge, noCharge (in no rack), unreachable. */
-  | { type: 'otter.charge'; otter: number }
   /** All otters: 'inside' = fall back from the walls, 'post' = back to the firing steps. Clears every order. */
   | { type: 'crew.stance'; stance: 'post' | 'inside' }
   /**
@@ -196,14 +183,19 @@ export type GameCommand =
   | { type: 'rack.accept'; tile: TileIndex; item: string; on: boolean; /** Only this one rack, not those that touch it. */ alone?: boolean }
   /** Fill the generator's store now, before any other work, or stop doing so. Rejects: unchanged, storeFull. */
   | { type: 'fuel.fill'; on: boolean }
+  /**
+   * Which fuel the otters bring to a generator that takes both, and which it burns first. Rejects: oneFuel (at its tier it
+   * takes raw fuel only), unchanged.
+   */
+  | { type: 'fuel.choose'; choice: FuelChoice }
+  /** Start the generator again after it ran out of fuel. Nothing else starts it, and nothing turns it off. Rejects: unchanged (it runs), noFuel (there is none in it). */
+  | { type: 'generator.start' }
   /** Debug only: a raid now, with `count` monsters (0 = as many as the signal calls for). Rejects: raidActive, leverDown, quietTime. */
   | { type: 'debug.raid'; count: number }
   /** Debug only: somebody calls for help now. Rejects: crewFull, unchanged (one is called for or on its way already), raidActive, notAnchored, quietTime. */
   | { type: 'debug.rescue' }
   /** Debug only: put goods into the racks. Rejects: unknownItem. */
   | { type: 'debug.goods'; item: string; amount: number }
-  /** Debug only: force the combat flag (used by tests). */
-  | { type: 'debug.combat'; on: boolean }
   /**
    * Debug only: replace the map with an empty width x height grid whose buildable tiles are `buildable`
    * (the general input that stands in for an expansion method). Rejects: badSize (also width or height
@@ -241,7 +233,6 @@ export type GameEventBody =
    */
   | { type: 'command.rejected'; command: string; reason: string }
   | { type: 'journey.zone'; zone: number }
-  | { type: 'combat.changed'; on: boolean }
   | { type: 'raid.alarm'; raid: number; dirX: number; dirY: number }
   /** The first monster reached a wall. */
   | { type: 'raid.contact'; raid: number }
@@ -267,8 +258,6 @@ export type GameEventBody =
   | { type: 'structure.wrecked'; tile: TileIndex; mount: string }
   /** A standing wall or door was raised to a better one, or a door was cut into it. */
   | { type: 'wall.raised'; tile: TileIndex; from: string; def: string }
-  /** A shockwave straight out (dx, dy) from a wall tile: everyone it caught, from where to where. */
-  | { type: 'shock'; otter: number; wall: TileIndex; dx: number; dy: number; caught: { id: number; fromX: number; fromY: number; x: number; y: number }[] }
   /** A wall fell and opened a way in; `entered` of the `outside` monsters go for it. */
   | { type: 'breach'; tile: TileIndex; entered: number; outside: number }
   | { type: 'otter.struck'; otter: number; damage: number }
@@ -289,6 +278,9 @@ export type GameEventBody =
   | { type: 'crop.done'; tile: TileIndex; def: string; harvested: boolean }
   /** A module was joined; hours of running on the fuel in the generator before and after. */
   | { type: 'module.joined'; before: number; after: number }
+  /** The last fuel in the generator is burnt: no power for anybody until the player starts it again. */
+  | { type: 'generator.stopped' }
+  | { type: 'generator.started' }
   /** The generator is at this tier from now on. */
   | { type: 'generator.upgraded'; tier: number }
   /** Walls and doors have closed it. */

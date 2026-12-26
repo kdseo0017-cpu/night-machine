@@ -19,7 +19,6 @@ export type * from './day';
 export type * from './growth';
 export type * from './rescue';
 export type * from './research';
-export type * from './shock';
 export type * from './walls';
 export type * from './wounds';
 export { SKILLS } from './skills';
@@ -77,8 +76,8 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22. Build 4: chosen otters 26, wounds and care 27, the rescue of a fourth otter 28; where a monster strikes 29; the fronts of machines 30; monsters gather at a long side 31; otters told whom to shoot at 32; no goods on what is built 33; the otters' gun a basic turret's 34; the time to an otter's next shot has parts of a tick 35; nothing is taken down for a plan 36; flame turrets pointed at the ground 37; crops ordered to be harvested now, and a rack for a crop planned over another 38.
-  version: 38,
+  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22. Build 4: chosen otters 26, wounds and care 27, the rescue of a fourth otter 28; where a monster strikes 29; the fronts of machines 30; monsters gather at a long side 31; otters told whom to shoot at 32; no goods on what is built 33; the otters' gun a basic turret's 34; the time to an otter's next shot has parts of a tick 35; nothing is taken down for a plan 36; flame turrets pointed at the ground 37; crops ordered to be harvested now, and a rack for a crop planned over another 38. The 14th file: fuel makes the power, a generator that can stop, one clock 39; the otters' shockwave launcher taken out 40.
+  version: 40,
   scenario: 'foundation',
   tickRate: 30,
   journey: {

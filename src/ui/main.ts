@@ -17,6 +17,8 @@ import type { GameCommand, GameEvent } from '../sim/types';
 import { landAt } from '../sim/battle/derive';
 import { isBound } from '../sim/battle/travel';
 import { calendarTick, type Sky } from '../sim/battle/calendar';
+import { fuelRate, standingRate } from '../sim/battle/devices';
+import { outputOf } from '../sim/battle/tier';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Show } from './show';
 import { rackShown } from './racks';
@@ -222,7 +224,6 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
   due = null;
   hud.window = '';
   held = null;
-  aiming = null;
   controls.reset();
   show.settle(session);
   painter.settle(session);
@@ -243,27 +244,6 @@ function hold(): void {
 function letGo(): void {
   if (held) session.paused = held.paused;
   held = null;
-}
-
-/** While the shockwave launcher is aimed the clock stands (docs/design/raids-screen.md, 3.4.2); speed and pause come back afterwards. */
-let aiming: { paused: boolean; speed: number } | null = null;
-
-function aimHolds(): void {
-  const board = session.board();
-  const aim = controls.aimed(board);
-  if (aim && 'otter' in aim.by) {
-    if (!aiming) {
-      aiming = { paused: session.paused, speed: session.speed };
-      session.paused = true;
-    }
-    show.hold(aim.by.otter, aim.by.angle);
-  } else if (aiming) {
-    // A window that has opened in the meantime holds the clock itself, and gives it back.
-    if (held) held.paused = aiming.paused;
-    else session.paused = aiming.paused;
-    session.speed = aiming.speed;
-    aiming = null;
-  }
 }
 
 function openWindow(name: WindowId): void {
@@ -482,11 +462,10 @@ const togglePause = (): void => {
   // Whoever lets the game go on is done with the options.
   if (!byId('menu').hidden) {
     closeMenu();
-    if (!aiming) session.paused = false;
+    session.paused = false;
     return;
   }
-  // The clock stands for as long as the launcher is aimed.
-  if (aiming || held || session.world.over) return;
+  if (held || session.world.over) return;
   session.paused = !session.paused;
 };
 const setSpeed = (speed: number): void => {
@@ -495,7 +474,6 @@ const setSpeed = (speed: number): void => {
   ran?.picked();
   // A pause stays a pause (docs/design/raids-screen.md, 1.7.1).
   session.speed = speed;
-  if (aiming) aiming.speed = speed;
 };
 
 on('start', () => startNew('beginning'));
@@ -886,7 +864,7 @@ function gather(gap: number): void {
 }
 
 let last = performance.now();
-/** The standby draw at which the breaker clicked last. */
+/** How many turrets there were when the breaker clicked last. */
 let broke = -1;
 let looked = 0;
 /** The test tools film the game picture by picture instead of letting it run. */
@@ -935,17 +913,16 @@ function step(real: number, now: number, unseen = false): void {
   show.empty = startScreen.isOpen;
   show.camera.keepOn(session.world.state.map.width, session.world.state.map.height);
   controls.follow(session.board());
-  aimHolds();
   show.lids.clicked = rackShown(session.board(), controls.inspected, controls.floor);
   show.update(session, real);
   controls.slide(show.slid.x, show.slid.y);
   // Under a mouse that stands still the ground passes, and monsters run while turrets or an otter are to be sent at them.
   if (mouse.over && (show.passed.gone !== 0 || controls.guns(session.board()).length > 0 || controls.sends(session.board()))) aim();
-  // The turret in hand pushes one out of the power: one click, and again only when the standby has changed or it was held where all fit.
+  // The turret in hand pushes one out of the power: one click, and again only when there are more turrets or it was held where all fit.
   const gauge = controls.gauge(session);
   if (controls.tool.kind === 'hand' || gauge?.breaks === false) broke = -1;
-  else if (gauge?.breaks && gauge.standby !== broke && session.board().d.deck[controls.hover] === 1) {
-    broke = gauge.standby;
+  else if (gauge?.breaks && Object.keys(gauge.mounts).length !== broke && session.board().d.deck[controls.hover] === 1) {
+    broke = Object.keys(gauge.mounts).length;
     sound.play('breaker');
   }
   drawn.unseen += real;
@@ -991,10 +968,11 @@ requestAnimationFrame(frame);
   /** The rectangle around the whole machine. */
   box: () => ({ ...session.board().d.box }),
   hash: () => hashWorld(session.world),
-  /** The numbers of the calendar and of the drive, so that a check need not know them. */
+  /** The numbers of the calendar, of the fuel that an hour takes and of the power, so that a check need not know them. */
   calendar: () => {
-    const { era, time, fuel } = session.board().cfg;
-    return structuredClone({ era, time, fuel });
+    const board = session.board();
+    const { era, time } = board.cfg;
+    return structuredClone({ era, time, standing: standingRate(board), driving: fuelRate(board), output: outputOf(board), toDark: session.sky.toDark / session.hourTicks });
   },
   /** Where the monsters are seen, by id: they glide between their tiles. */
   monsters: () => [...show.monsters].map(([id, { x, y }]) => ({ id, x, y })),

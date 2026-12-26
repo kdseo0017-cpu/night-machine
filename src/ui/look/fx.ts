@@ -669,7 +669,7 @@ export class LookFx {
   /** The small flames that stand ready at the projectors that have power. */
   private pilots(show: Show): void {
     const { board, s } = this;
-    if (!board?.b.leverDown) return;
+    if (!board || (!board.b.leverDown && !board.b.raid)) return;
     s.from(false);
     for (const [key, mount] of Object.entries(board.map.mount)) {
       const kit = mount && !mount.wrecked ? kitOf(mount.def) : null;
