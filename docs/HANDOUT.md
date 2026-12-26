@@ -25,7 +25,9 @@ Compared with the last one, `3306320`. Its saves do not open (save version 43 in
 - **No raid starts in the last 6 hours before the dark.**
 - **The generator's card is new:** first whether it runs, then what the home and the turrets take, what is not used, and how many days and hours the fuel lasts, by what is in it and by all that is aboard. It says so when the turrets are silent because the anchor moves.
 - **A base that ran dry** is told in the generator's card how much raw fuel is aboard and how much the drive to the nearest fuel field takes, with 5 hours of standing on top. The button to start again is quiet until that is enough: started with the first piece, the generator burns what the otters dig. In a raid it calls with any fuel at all, for without power the turrets are silent.
-- **The window before the dark** says how much fuel there is room for, and how many more tanks are needed. **The refinery** says that a generator of tier 1 does not burn refined fuel.
+- **With the lever down nobody brings fuel;** the card and its button say so when the generator has run empty.
+- **A turret's bullet ends on the body it hits,** with a spark, splinters and a jerk, and no longer flies on through the monsters. A miss strikes the ground close by.
+- **The window before the dark** says how much fuel there is room for, and how many more tanks are needed. The days until all is gathered take off what the generator burns meanwhile, and it says so plainly when it never comes together. **The refinery** says that a generator of tier 1 does not burn refined fuel.
 - **A stopped generator no longer glows:** its fire, its light on the floor and the current in the lines to the turrets die down in about a second, and come back when it runs.
 - **"Harvest now" goes before other work** of an otter that may grow crops, on trial; before, the order could wait for hours. When there is no room for the harvest, the card of the rack says so.
 - **A machine turned with `R`** no longer shows red tiles where it can be built.
