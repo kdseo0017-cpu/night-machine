@@ -140,9 +140,9 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 5. `[old]` Goods move only to a strictly higher rank, never between equal ones.
 6. `[old]` The rank does not follow the power. A freezer rack without power stays at 2.
 7. `[old]` Goods never vanish, and materials on the floor lose nothing. Food put together takes the average freshness, weighted by pieces and not rounded.
-8. `[build 1]` **Putting down.** On the tile where the otter stands or the thing stood; what does not fit goes to the nearest tiles that can be walked to, racks included. Only when the whole machine is full does one tile take more than its limit. Never on doors, beds, firing steps, the combat rack or tiles with a plan.
-9. `[build 1]` **Too full.** A device whose products find no room stops and says so. A crop is harvested only if its yield finds room; ripe crops wait.
-10. `[old]` Floor goods never stop anybody from walking or building there.
+8. `[build 1]` **Putting down.** On the tile where the otter stands or the thing stood; what does not fit goes to the nearest tiles that can be walked to, racks included. Only when the whole machine is full does one tile take more than its limit. Never on doors, beds, firing steps, the combat rack or tiles with a plan. `[decided 2026-12-26]` Nor on racks for a crop, nor on anything else that is built and is no store. *[Claude, for testing]* When there is no other bare floor they lie where something is only planned; when every tile is built over, they fall on the ground beside the machine.
+9. `[build 1]` **Too full.** A device whose products find no room stops and says so. A crop is harvested only if its yield finds room; ripe crops wait. The yield lies around the rack, never on it (rule 8).
+10. `[old]` Floor goods never stop anybody from walking there, or from planning something there. `[decided 2026-12-26]` Before it is built they are carried away (8.24).
 11. `[tuned]` **Changing what a rack accepts** ends every trip bringing the forbidden thing there, in the same tick; goods already in hand follow rule 4.10. What lies in the rack is carried out as soon as another rack has room, never onto the floor.
     *Changed from the old game: its last version had no filters. The version before had them, together with the rule that such trips are cancelled at once; the two belong together.*
 12. `[old]` A rack that is taken down leaves its goods on the floor by rule 8; one that is moved takes them along.
@@ -228,7 +228,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 ### Finishing
 
-18. `[tuned]` **What closes a tile is finished only when the tile is empty.** Otters on it step to the nearest free tile, goods go by rule 5.8, monsters are waited for. If finishing would shut an otter away from the rest of the deck, it waits. The same holds for a wreck that is raised.
+18. `[tuned]` **What closes a tile is finished only when the tile is empty.** Otters on it step to the nearest free tile, goods have been carried away before (rule 24), monsters are waited for. If finishing would shut an otter away from the rest of the deck, it waits. The same holds for a wreck that is raised.
     *Changed from the old game: it pushed only to the four sides, and with none free somebody was walled in for good. On a crowded deck that would happen.*
 19. `[old]` Whoever was going to fetch goods that are pushed aside chooses again.
 20. `[old]` What can be walked over (doors, racks, beds, steps) pushes nobody.
@@ -253,6 +253,18 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
     - A thing that is only planned gives way to the newer plan (rule 1), as before.
     - What the player has ordered down may be planned over: the new plan waits for its place by rule 22. When the order to take it down is called off, the plan goes with it; when the plan is called off, the order stays.
     - The very same thing in the very same place changes nothing. Moving something onto what stands is refused in the same words.
+
+### Goods that lie in the way
+
+24. `[decided 2026-12-26]` **Goods that lie where something is to be built are carried away first**, by the otters and by themselves; a tile never shows goods and a building at once *[what the director has not said is Claude's reading, for testing]*.
+    - It is a part of the building: once the plan has all that it takes, the otter that comes to build does this first. One that hauls may do it too. It takes the ordinary time of carrying, and work begins when the place is clear. Until then the goods are seen as they lie.
+    - They go to a rack or a tank that takes them and has room, else to the nearest free floor, 25 a tile: never onto a tile with a plan, before a machine, or into a doorway.
+    - What the plan needs itself is taken from there first.
+    - Goods that somebody is on the way to fetch are left to that otter.
+    - A rack or a tank that will take the goods itself is built over them when there is no other room, as far as they fit into it; then they lie in it. The same holds for one that is moved there, with what it brings along.
+    - When there is no place at all, the plan waits and says so.
+    - When the plan is called off, what still lies there stays, and what is in somebody's paws gets to its place.
+    - It holds for everything built on the deck: furniture, machines, firing steps, racks for a crop, walls and doors. A module and what hangs on the hull stand over the ground outside; what lay there comes aboard, as before.
 
 ## 9. Taking down and moving
 

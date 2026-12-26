@@ -77,8 +77,8 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22. Build 4: chosen otters 26, wounds and care 27, the rescue of a fourth otter 28; where a monster strikes 29; the fronts of machines 30; monsters gather at a long side 31.
-  version: 31,
+  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22. Build 4: chosen otters 26, wounds and care 27, the rescue of a fourth otter 28; where a monster strikes 29; the fronts of machines 30; monsters gather at a long side 31; otters told whom to shoot at 32; no goods on what is built 33.
+  version: 33,
   scenario: 'foundation',
   tickRate: 30,
   journey: {

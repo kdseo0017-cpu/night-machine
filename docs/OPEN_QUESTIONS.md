@@ -483,7 +483,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R40 A stove without a target rests** ("nothing to make now"), also when it has no mushrooms: lacking something is only said of a machine that is to make something.
 - **B3-R41 The step "food" in the list of first things** is done when there are a stove, a mushroom rack and a target for some dish. Its line now also asks for the target.
 - **B3-R42 Signs of materials.** All goods in the top bar open their description, food included; a price in a card does the same and leaves the card alone. For steel, components, refined fuel and meals the block of the target stands under it, as it did for steel before.
-- **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile stay there.
+- **B3-R43 Mushroom racks** are planned, supplied, built and taken down like other racks. Two stone come back of five. A rack that is to be taken down is no longer sown or harvested, and its crop is lost with it. Goods that lay on the tile are carried away first (B3-R57).
 
 ### Fronts of machines (addendum 34; built this way, not approved yet, all [Claude, for testing])
 
@@ -493,6 +493,18 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R54 What is shown.** Two feet in a dashed frame. With something in hand that takes floor, the places of all machines standing and planned show in blue; of the combat rack's eight, those in a wall are left out and those under furniture are faint.
 - **B3-R55 Turning a machine on its place** is an order to move it, as it was with a bed.
 - **B3-R56 Fronts and plans that wait or take the place of others** (design 8.22 and 8.23). A machine is refused where something stands on its place in front, as on its own tiles *(since 2026-12-26 building takes nothing down)*. What the player has ordered away counts as gone, and the machine waits for it. The other way round, something may be planned before a machine that is to leave, and waits until it has. When the order to leave is called off, what waited for it goes as well.
+
+### Goods that lie in the way of building (director, 2026-12-26; the rule is the director's, the edges [Claude, for testing])
+
+The rule is in `docs/design/work-goods-building.md`, 8.24. What the director has not said:
+
+- **B3-R57 When they are carried away.** Once the plan has all that it takes, not before: while it waits for goods they stay where they are, unless a rack has room for them anyway. Whoever hauls clears the way for a plan too, after everything else there is to haul.
+- **B3-R58 Floor behind the hull first.** What finds no rack goes to the nearest free floor inside, and onto the open part of the deck only when there is none. In small lots it is split up only when no tile takes a full one.
+- **B3-R59 A rack on its own goods.** They stay when there is no room elsewhere for a lot of 25, or for all of a kind. What the rack does not take, or what is more than it holds, has to go first, or it waits. Once work on it has begun, nothing more is carried away. The combat rack is no store here: charges on its place are carried away like everything else.
+- **B3-R60 A rack or a tank that is moved** follows the same rule, with the room that its own load leaves.
+- **B3-R61 The harvest lies beside its rack.** Until now it fell onto the mushroom rack itself, and goods could be laid there like on bare floor. Both have ended, so a base with many mushroom racks needs floor or a rack beside them; a ripe crop waits for it, as before.
+- **B3-R62 A machine without any bare floor.** What has to be put down then falls on the ground beside it, and stays behind when it drives. Before, it was laid on a piece of furniture.
+- **B3-R63 Taking something down** is no building: what lies in a rack that goes still drops around it at once, by rule 5.8.
 
 **Measured after addendum 34** (60 games each, seeds 1 to 60, to the end of the second raid; raid sizes untouched)
 
@@ -644,6 +656,7 @@ Screen:
 - **B2-R25 Products on the floor [Claude, for testing].** "Beside the machine" are the tiles that touch it with a whole side; diagonal ones do not count. Only bare floor takes products: no racks, no place an otter needs to reach a machine, a bed or a gear rack, no tile that a plan will close. A lot of 25 lies on one tile. The tray fills only when no tile has room for a whole lot. When the otter leaves or the machine stops, what is left is put down as well.
 - **B2-R26 Alarms [Claude, for testing].** A nearly empty generator: below 5 hours, until there are 6. After a raid the lasting word about broken outer walls takes the place of the notice that they fell. "Locked in" is told when locked doors alone keep an otter from every bed, from all food, or from all the work it may do; it takes the place of the word about the gear rack. For work the machines, plans, crop tiles and, for carriers, racks count. Fuel that will not last until the light is told by the red line at the top, not by an alarm: below 48 hours within a day of the dark, until there are 50.
 - **B2-R27 Log [Claude, for testing].** Opened with J or its button; it stops the clock like every window. Spoiled food of the same hour is one line. It is written by the screen, so it is no part of the world or of a record.
+- **B2-R27a The stove has no meal to make** [director, 2026-12-26: a yellow word while nobody has told a stove to cook although there is raw food for a plain meal and no cooked one aboard; not in a raid and not with the lever down]. *Claude's reading:* preserved meals are not cooked and do not keep it away, so it is seen before they are eaten up; a meal just being made counts as one; a stove that is switched off is the player's choice, like an order laid aside, and asks for nothing.
 - **B2-R28 Keys and mouse [Claude, for testing].** C brings the view back to the machine. The space bar pauses when it is let go, unless the view was dragged with it.
 - **B2-R30 An open outer door [Claude, for testing].** Each time it opens in a raid, every monster outside rolls once whether it goes for it, with the chances of a fallen wall. When it shuts, those that are not through turn back to the walls. It is not told as a breach, and otters that take shelter pay no heed to it.
 - **B2-R31 Orders in combat gear [Claude, for testing].** Where an otter was sent it stays, also when an alarm comes. At the end of the raid, or when the lever goes up, whoever has arrived is free again; one still on its way goes on.
@@ -1122,6 +1135,17 @@ The director decided: turrets do too much by themselves. The flame turret aims a
 - **For bots:** `{ type: 'turret.aim', tiles, monster }`, at most when something changes, not every tick. `sameKind(board, tile)` gives the turrets, `aimProblem(board, tile, id)` is null when one can take the order, `sentTo(board, tile)` is whom it has now (all in `src/sim/battle/byHand.ts`). An order that changes nothing is refused as `unchanged`.
 - `tools/aim-check.mjs` plays it with a real mouse and takes the pictures.
 
+### Otters too (2026-12-26)
+
+The director decided: the player must be able to let at least the otters attack the enemy that he or she wants. An otter in combat gear is chosen, and a right click on a monster has it shoot at that one from where it stands, as with a turret; a right click on a place still sends it there. Claude's choices, not approved yet:
+
+- **HA-R9 A shot or a walk.** Where the otter could be sent, or fetch a charge, the mouse has to be on the body of the monster (within 0.55 tiles). Everywhere else, on walls and on the ground outside, one within 0.95 tiles is meant, as with turrets. The note at the mouse says which it will be.
+- **HA-R10 Out of sight is refused** ("It cannot be seen from there"), other than with turrets (HA-R1): an otter behind a wall would never see its target. This is the one new reason; all others are the turrets'. Once ordered, the target is kept through a loss of sight, and the otter takes others meanwhile.
+- **HA-R11 On its way.** An otter that walks to a place is asked about that place: in a pause it can be sent to a step and told whom to shoot at from there. When it arrives and cannot hit its target, it aims by itself.
+- **HA-R12 Letting go.** Another right click on the same monster lets it go, as with a turret. A right click on ground where it cannot stand is refused as before and takes nothing back.
+- **HA-R13 With the lever up** it works for an otter that keeps its combat gear on. A left click on a turret lets go of the otter (RB-R6), which keeps its target; the next right click on a monster is the turret's.
+- **One otter at a time:** the screen can choose only one. The command takes several: `{ type: 'otter.aim', otters, monster }`; `shootProblem(board, id, monster)` is null when one can take it.
+
 ## The field of fire without hatching (2026-12-26)
 
 The director decided: only what can be fired at is painted, with the white edge that fades inward; for what a wall hides nothing is drawn. This replaces the hatching of 2026-12-19, in both painters and wherever a field is shown.
@@ -1272,5 +1296,6 @@ Speed:
 - **LK-R66 The light picture** (director, 2026-12-25: the visuals may be cut, the way it plays may not) is the same picture with less work for every point of it. Gone are: the shadows of searchlights and blasts, the shimmer of hot air, two thirds of the motes. Simpler are: the gloss of metal, the contact shadow, the edges of fire and smoke. The sun's shadow is drawn with every second picture. Everything that tells the player something stays.
 - **LK-R67 Its size follows the computer.** When fewer than 45 pictures a second come for a second and a half, the 3D picture loses a fifth of its points, three times at most, down to half; it grows back after 20 good seconds, and later each time that was too much. Panels, marks and text keep their size. If the script is what takes the time, nothing changes. *[Claude, for testing]*
 - **LK-R68 A page for weak computers** (`node tools/build.mjs light`) starts in the light picture whatever another page has stored, and keeps its own choice of picture.
+- **LK-R69 The fuel tank's window** [director, 2026-12-26: colour where there is fuel, black where there is none; it was the other way round]. Empty it is a black hollow with one faint gleam. The fuel is amber, the family of the bar in the tank's card, darker along the rims, with a brighter edge where it ends. *Claude's choices:* the hue leans to yellow, because the warm light of the night pulls it to red; and the rims have a trace of light of their own, so that a tank on a deck without a lamp is told from an empty one. The plain drawing had it the right way round already, and so has the refinery. The generator's bunkers are still black shale on a pale plate; that waits for ops.
 - **LK-R20 A lost graphics card.** After the second loss within five minutes the plain drawing takes over and says so. The player's choice in the options stays; one click there, or the next start, brings the full picture back.
 - **LK-R14 Measure speed** plays ten seconds six times: light, the plain drawing, low, high, high from far away (60 monsters each), and high with 200.

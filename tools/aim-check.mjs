@@ -1,5 +1,6 @@
 // Aims the flame turrets by hand in a real browser with the real mouse: pick one, send it, take it back, pick all with a double click.
-//   npm run build && node tools/aim-check.mjs [size=838x870] [painter=plain] [outDir=dist/aim] [page=dist/night-machine.html]
+// Then a basic turret, a mortar, and an otter in combat gear.
+//   npm run build && node tools/aim-check.mjs [size=838x870] [painter=plain|look|light] [outDir=dist/aim] [page=dist/night-machine.html] [parts=turrets,otter]
 // Needs Playwright with a Chromium on the machine, like tools/browser-check.mjs. Exits 1 on anything that is not so.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,7 +10,10 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const [width, height] = (process.argv[2] ?? '838x870').split('x').map(Number);
-const painter = process.argv[3] ?? 'plain';
+/** `light` = the look as weak computers have it. */
+const quality = process.argv[3] === 'light' ? 'light' : 'high';
+const painter = process.argv[3] === 'light' ? 'look' : (process.argv[3] ?? 'plain');
+const parts = (process.argv[6] ?? 'turrets,otter').split(',');
 const out = resolve(process.argv[4] ?? join(root, 'dist', 'aim'));
 const file = resolve(process.argv[5] ?? join(root, 'dist', 'night-machine.html'));
 mkdirSync(out, { recursive: true });
@@ -24,7 +28,7 @@ page.on('console', (m) => (m.type() === 'error' || /INVALID_|program not valid|s
 page.on('pageerror', (e) => expect(false, `page: ${e.message}`));
 const wait = (ms) => page.waitForTimeout(ms);
 await page.goto(`file://${file}#seed=8&dev`);
-await page.evaluate((p) => localStorage.setItem('night-machine-options', JSON.stringify({ painter: p, lang: 'en' })), painter);
+await page.evaluate((o) => localStorage.setItem('night-machine-options', JSON.stringify(o)), { painter, quality, lang: 'en' });
 await page.reload();
 // Without a graphics card the look takes a second for a picture: it draws now and then.
 if (painter === 'look') await page.evaluate(() => globalThis.nightMachine.rare(1500));
@@ -34,8 +38,8 @@ await wait(500);
 const read = () =>
   page.evaluate(() => {
     const { state } = globalThis.nightMachine.world();
-    const { byHand, monsters, leverDown, raid, deck } = state.battle;
-    return { byHand: byHand ?? {}, monsters: monsters.map(({ id, x, y, def, heat }) => ({ id, x, y, def, heat })), leverDown, raid: raid !== null, deck, width: state.map.width, mount: state.map.mount };
+    const { byHand, monsters, leverDown, raid, deck, otters, objects } = state.battle;
+    return { byHand: byHand ?? {}, monsters: monsters.map(({ id, x, y, def, heat }) => ({ id, x, y, def, heat })), leverDown, raid: raid !== null, deck, width: state.map.width, mount: state.map.mount, steps: objects.filter((o) => o.def === 'firingStep').map((o) => o.tile), otters: otters.map(({ id, x, y, cost, outfit, down, order, sentAt }) => ({ id, x, y, cost, outfit, down, order, sentAt })) };
   });
 /** Where a monster is seen now: it glides between its tiles. */
 const body = async (id) => {
@@ -73,14 +77,16 @@ await page.evaluate(() => globalThis.nightMachine.send({ type: 'lever.set', down
 const tileOf = (s, x, y) => (s.deck.y + y) * s.width + s.deck.x + x;
 const flames = Object.keys(now.mount).filter((key) => now.mount[key].def === 'flame').map(Number);
 const at = (tile) => [tile % now.width, Math.floor(tile / now.width)];
+/** Where a picture is free of panels. */
+const bare = (p) => page.evaluate(([x, y]) => (document.elementFromPoint(x, y)?.closest('#view') ?? null) !== null, [p.x, p.y]);
 const reach = (s, tile) => s.monsters.filter((m) => Math.hypot(m.x - at(tile)[0], m.y - at(tile)[1]) <= 7);
+if (parts.includes('turrets')) {
 now = await until((s) => flames.some((f) => reach(s, f).length > 4 && reach(s, f).some((m) => m.def === 'shelled')), 60);
 const flame = [...flames].sort((p, q) => reach(now, q).length - reach(now, p).length)[0];
 // The clock stands: every order is taken all the same.
 if ((await page.locator('#pause.on').count()) === 0) await page.click('#pause');
 await film();
 now = await read();
-const bare = (p) => page.evaluate(([x, y]) => (document.elementFromPoint(x, y)?.closest('#view') ?? null) !== null, [p.x, p.y]);
 const wants = [...reach(now, flame).filter((m) => m.def === 'shelled'), ...reach(now, flame)];
 let target;
 for (const m of wants) if (!target && (await bare(await body(m.id)))) target = m;
@@ -225,6 +231,95 @@ for (const [def, range, least] of [['turret', 10, 0], ['mortar', 16, 3]]) {
   expect((await read()).byHand[pick.tile] === undefined, `${def}: the same click takes the order back`);
   await page.keyboard.press('Escape');
   await wait(400);
+}
+}
+
+// ---- an otter in combat gear, in the big raid
+if (parts.includes('otter')) {
+  await page.reload();
+  if (painter === 'look') await page.evaluate(() => globalThis.nightMachine.rare(1500));
+  await page.click('#startRaid');
+  if (await page.isVisible('#fresh')) await page.click('#freshYes');
+  await wait(500);
+  await page.keyboard.press('c');
+  await until((s) => s.raid, 60);
+  await page.evaluate(() => globalThis.nightMachine.send({ type: 'lever.set', down: true }));
+  const tile = (s, o) => o.y * s.width + o.x;
+  const range = 8;
+  const near = (s, o) => s.monsters.filter((m) => Math.hypot(m.x - o.x, m.y - o.y) <= range);
+  const ready = (s) => s.otters.filter((o) => !o.down && o.outfit === 'gear' && o.cost === 0 && s.steps.includes(tile(s, o)) && near(s, o).length > 5);
+  now = await until((s) => ready(s).length > 0, 90);
+  if ((await page.locator('#pause.on').count()) === 0) await page.click('#pause');
+  await film();
+  now = await read();
+  const otter = ready(now)[0];
+  expect(otter !== undefined, 'an otter stands in its gear on a firing step with monsters in reach');
+  if (otter) {
+    const mine = async () => (await read()).otters.find((o) => o.id === otter.id);
+    await page.click(`[data-otter="${otter.id}"]`);
+    await film();
+    const tip = async (p) => {
+      await page.mouse.move(p.x, p.y);
+      await wait(300);
+      await film();
+      return (await page.isVisible('#tip')) ? page.textContent('#tip') : '';
+    };
+    // The farthest one that it can be told to shoot at: that is never whom it would take by itself.
+    let victim;
+    const far = (m) => Math.hypot(m.x - otter.x, m.y - otter.y);
+    for (const m of near(now, otter).sort((p, q) => far(q) - far(p))) {
+      const p = await body(m.id);
+      if (!(await bare(p)) || !/shoot this one/.test(await tip(p))) continue;
+      victim = m;
+      break;
+    }
+    expect(victim !== undefined, `beside a monster in reach stands that the click is a shot (${victim ? far(victim).toFixed(1) : '-'} tiles away)`);
+    if (victim) {
+      await picture('6-otter-over-a-monster');
+      await press(await body(victim.id), 'right');
+      // Two monsters may stand over each other in the picture: whichever was nearest to the mouse is meant.
+      const sent = (await mine()).sentAt;
+      expect(sent >= 0, `a right click has it shoot at one, while the game is paused (${sent})`);
+      expect(tile(now, await mine()) === tile(now, otter), 'and it stays where it is');
+      await page.mouse.move(12, height / 2);
+      await picture('7-otter-sent');
+      const p = await body(sent);
+      expect(/aim by itself/.test(await tip(p)), 'on the same one the click would let it go');
+      await press(p, 'right');
+      expect((await mine()).sentAt === -1, 'and it does');
+      await wait(500);
+      await press(p, 'right');
+      expect((await mine()).sentAt === sent, 'and sends it again');
+      // A click meant for a firing step is no shot, however many are at the wall behind it.
+      const free = [];
+      for (const t of now.steps) if (!now.otters.some((o) => tile(now, o) === t) && (await bare(await spot(...at(t))))) free.push(t);
+      const crowd = (t) => Math.min(...now.monsters.map((m) => Math.hypot(m.x - at(t)[0], m.y - at(t)[1])));
+      const step = free.sort((a, b) => crowd(a) - crowd(b))[0];
+      if (step !== undefined) {
+        const q = await spot(...at(step));
+        expect(/Send/.test(await tip(q)), `over a free firing step stands that it goes there (the nearest monster is ${crowd(step).toFixed(1)} tiles away)`);
+        await picture('8-otter-over-a-step');
+        await press(q, 'right');
+        const o = await mine();
+        expect(o.order === step && o.sentAt === sent, 'the click sends it there, and it takes its target along');
+        await wait(500);
+        await press(await spot(otter.x, otter.y), 'right');
+      }
+      // Time goes by: every shot of it goes to that one, until it is dead or cannot be hit.
+      await page.mouse.move(12, height / 2);
+      await page.click('#pause');
+      let held = 0;
+      while (held < 3000 && (await mine()).sentAt === sent) {
+        await film(1);
+        held++;
+      }
+      const s = await read();
+      const last = s.monsters.find((m) => m.id === sent);
+      const o = s.otters.find((x) => x.id === otter.id);
+      const gone = last ? Math.hypot(last.x - o.x, last.y - o.y) : 0;
+      expect(held > 0 && o.sentAt === -1 && (o.down || !last || !s.raid || gone > range), `it keeps to it for ${held} pictures, until ${o.down ? 'it goes down itself' : last ? `that one is ${gone.toFixed(1)} tiles away` : 'that one is dead'}`);
+    }
+  }
 }
 await browser.close();
 console.log(failed === 0 ? `all of it is so; pictures in ${out}` : `${failed} things are not so`);

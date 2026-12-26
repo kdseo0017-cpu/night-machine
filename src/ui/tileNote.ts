@@ -32,6 +32,12 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
     if (order?.type === 'turret.aim') return `${RIGHT_BUTTON}${escape(t(order.monster < 0 ? 'turret.let' : 'turret.send'))}`;
     if (no) return `<span class="bad">${escape(why(no))}</span>`;
   }
+  if (aim && 'guns' in aim.by) {
+    const { by, order, why } = aim;
+    const name = t(b.otters.find((o) => o.id === by.guns[0])?.name ?? '');
+    if (order?.type === 'otter.aim') return `${RIGHT_BUTTON}${escape(t(order.monster < 0 ? 'otter.letAim' : 'otter.shootAt', { name }))}`;
+    if (why) return `<span class="bad">${escape(t(`reason.${why}`))}</span>`;
+  }
   const plan = controls.planAt(board, hover);
   if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover) : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
   const chosen = b.otters.find((o) => o.id === controls.sent(board));

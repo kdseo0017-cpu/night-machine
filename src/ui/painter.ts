@@ -60,8 +60,9 @@ export interface Seen {
   y: number;
   /** Ids of the otters seen there, the topmost first. */
   otters: readonly number[];
-  /** Id of the monster seen there or right beside it, or -1. */
+  /** Id of the monster seen there or right beside it, or -1; `body` = only of one that is seen right there. */
   monster: number;
+  body: number;
 }
 
 export interface PainterOptions {

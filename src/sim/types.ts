@@ -96,6 +96,12 @@ export type GameCommand =
    * first: leverUp, noMount, wrecked, notByHand, noMonster, outOfRange; and unchanged.
    */
   | { type: 'turret.aim'; tiles: TileIndex[]; monster: number }
+  /**
+   * Otters in combat gear shoot at one monster, by its id, from where they stand or are on their way to, until it is dead or
+   * out of their range; -1 = they aim by themselves again. All of the named ones that can take the order do. Rejects only when
+   * none can, with the reason of the first: noOtter, otterDown, notGeared, leverUp, noMonster, outOfRange, noSight; and unchanged.
+   */
+  | { type: 'otter.aim'; otters: number[]; monster: number }
   /** Back to a combat rack for another charge, and to its place again. Rejects: noOtter, otterDown, notGeared, hasCharge, noCharge (in no rack), unreachable. */
   | { type: 'otter.charge'; otter: number }
   /** All otters: 'inside' = fall back from the walls, 'post' = back to the firing steps. Clears every order. */

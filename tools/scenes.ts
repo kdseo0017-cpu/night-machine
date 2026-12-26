@@ -83,11 +83,12 @@ function settled(): Run {
 function benches(): Run {
   const r = settled();
   r.knows('refinery');
-  r.goods(['component', 30], ['steel', 300], ['stone', 150], ['turret', 2], ['chemfuel', 30], ['preservedMeal', 20]);
-  // What the smelter costs, and enough aboard for all that is said of ore.
-  r.goods(['ore', 120 + (battleConfig.battle.objects.smelter?.cost.ore ?? 0)]);
+  // On a floor that is full to the last tile nobody could clear their places: first what they cost, the rest when they stand.
+  r.goods(['component', 5], ['steel', 60], ['stone', 60], ['ore', battleConfig.battle.objects.smelter?.cost.ore ?? 0]);
   r.build(['workbench', 5, 7, false, true], ['researchBench', 3, 7, false, true], ['smelter', 7, 4]);
   r.until('the benches stand', () => r.b.objects.filter((o) => ['workbench', 'researchBench', 'smelter'].includes(o.def)).length === 3);
+  // Ore enough for all that is said of it.
+  r.goods(['component', 25], ['steel', 240], ['stone', 90], ['ore', 120], ['turret', 2], ['chemfuel', 30], ['preservedMeal', 20]);
   return r;
 }
 

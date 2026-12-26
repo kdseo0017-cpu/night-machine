@@ -9,6 +9,7 @@ import type { TileIndex } from '../map/types';
 import { STRAIGHT_STEP, DIAGONAL_STEP } from '../pathfinding/types';
 import { at, halt, monsterDef, paceOf, record, ticks, type Battle } from './battle';
 import { openHoles } from './breach';
+import { NOBODY } from './byHand';
 import { calendarTick, dayTicks, skyAt } from './calendar';
 import { addedModules, hullField } from './derive';
 import { covers, costAt } from './field';
@@ -263,7 +264,10 @@ export function setLever(g: Battle, down: boolean): CommandResult {
     delete b.byHand;
     releasePosts(g);
   }
-  for (const o of b.otters) if (!o.down && (down || !o.asleep)) interrupt(g, o);
+  for (const o of b.otters) {
+    if (!down && !o.armed) o.sentAt = NOBODY;
+    if (!o.down && (down || !o.asleep)) interrupt(g, o);
+  }
   g.ctx.emit({ type: 'lever.changed', down });
   updateCombat(g);
   // What the fight broke is planned with the order, while the game is paused too.

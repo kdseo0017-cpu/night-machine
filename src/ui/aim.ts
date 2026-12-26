@@ -5,23 +5,25 @@
  *   aims; main.ts gives speed and pause back afterwards. A left click fires.
  * - Turrets whose config allows it (src/sim/battle/byHand.ts) [director 2026-12-25]: picked by a left click, sent by a right one.
  *   The clock goes on.
+ * - Otters in combat gear [director 2026-12-26]: a right click on a monster has the chosen one shoot at it from where it stands,
+ *   marked and taken back as with a turret; on a place it sends it there, as ever.
  */
 import type { Board } from '../sim/battle/battle';
-import { aimedAt, aimProblem, handWeapon, NOBODY, sentTo } from '../sim/battle/byHand';
+import { aimedAt, aimProblem, handWeapon, NOBODY, sentTo, shootProblem } from '../sim/battle/byHand';
 import { blastTiles, coneTiles } from '../sim/battle/guns';
 import { shockCatch, shockTiles, stepWalls } from '../sim/battle/shock';
 import type { GameCommand } from '../sim/types';
 
 export interface Aim {
-  /** Who aims: an otter, and which way it holds its launcher, or turrets by tile. */
-  by: { otter: number; angle: number } | { turrets: readonly number[] };
+  /** Who aims: an otter, and which way it holds its launcher, turrets by tile, or otters with their guns by id. */
+  by: { otter: number; angle: number } | { turrets: readonly number[] } | { guns: readonly number[] };
   /** What it can be pointed at besides monsters: the outer walls that an otter can fire over, and the one the mouse means, or -1. */
   walls: readonly number[];
   wall: number;
   /** The ground it would sweep or burn, and the ids of the monsters that would be caught. */
   tiles: readonly number[];
   caught: readonly number[];
-  /** Monsters with a ring: those the turrets are sent to, and the one that the mouse means. */
+  /** Monsters with a ring: those the turrets or otters are sent to, and the one that the mouse means. */
   rings: readonly { monster: number; sent: boolean }[];
   /** What a click here orders; else why it orders nothing, or null when the mouse means nothing. */
   order: GameCommand | null;
@@ -76,6 +78,29 @@ export function turretAim(board: Board, turrets: readonly number[], monster: num
   };
 }
 
+/** Otters in combat gear that are chosen, with the mouse on a monster (its id) or on none (-1): the same as with turrets. */
+export function gunAim(board: Board, otters: readonly number[], monster: number): Aim | null {
+  const chosen = board.b.otters.filter((o) => otters.includes(o.id) && o.outfit === 'gear');
+  if (chosen.length === 0) return null;
+  const over = monster !== NOBODY && board.d.byId.has(monster);
+  const able = over ? chosen.filter((o) => shootProblem(board, o.id, monster) === null) : [];
+  // Whom one shoots at already can always be let go, also while it is hidden.
+  const has = over ? chosen.filter((o) => o.sentAt === monster) : [];
+  const back = has.length > 0 && able.every((o) => o.sentAt === monster);
+  const sent = new Set(chosen.map((o) => o.sentAt).filter((id) => id !== NOBODY));
+  const takers = back ? has : able;
+  return {
+    by: { guns: chosen.map((o) => o.id) },
+    walls: [],
+    wall: -1,
+    tiles: [],
+    caught: [],
+    rings: [...[...sent].map((id) => ({ monster: id, sent: true })), ...(able.length > 0 && !sent.has(monster) ? [{ monster, sent: false }] : [])],
+    order: takers.length > 0 ? { type: 'otter.aim', otters: takers.map((o) => o.id), monster: back ? NOBODY : monster } : null,
+    why: over && takers.length === 0 ? shootProblem(board, (chosen[0] as { id: number }).id, monster) : null,
+  };
+}
+
 /** The order that leaves these turrets to themselves again, or null when none of them has one. */
 export function letThemAim(board: Board, turrets: readonly number[]): GameCommand | null {
   const tiles = turrets.filter((t) => sentTo(board, t));
@@ -88,10 +113,13 @@ export function letThemAim(board: Board, turrets: readonly number[]): GameComman
  */
 const NEAR = 0.95;
 
+/** The same where the click could also send an otter to the tile: then the mouse has to be on the body. */
+export const ON_BODY = 0.55;
+
 /** The monster nearest to a place in the picture, or -1. */
-export function monsterAt(monsters: ReadonlyMap<number, { x: number; y: number }>, x: number, y: number): number {
+export function monsterAt(monsters: ReadonlyMap<number, { x: number; y: number }>, x: number, y: number, within = NEAR): number {
   let best = NOBODY;
-  let bestFar = NEAR;
+  let bestFar = within;
   for (const [id, m] of monsters) {
     const far = Math.hypot(m.x - x, m.y - y);
     if (far >= bestFar) continue;
