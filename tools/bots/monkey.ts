@@ -123,6 +123,15 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
     const short = Object.keys(deck.cost).find((item) => total(b, item) - (deck.got[item] ?? 0) < Math.min(75, (deck.cost[item] ?? 0) - (deck.got[item] ?? 0)));
     if (short && rng.chance(0.02)) out.push({ type: 'debug.goods', item: short, amount: 75 });
   }
+  // The turrets fire, are loaded by whoever is told to, and now and then the wall falls under one that is being loaded.
+  const guns = Object.keys(b.magazines).map(Number);
+  if (guns.length > 0) {
+    if (rng.chance(0.02)) out.push({ type: 'otter.do', otter: rng.pick(b.otters).id, tile: rng.pick(guns) });
+    const ammo = config.battle.weapons[world.state.map.mount[String(rng.pick(guns))]?.def ?? '']?.ammo;
+    if (ammo && total(b, ammo.item) === 0 && rng.chance(0.02)) out.push({ type: 'debug.goods', item: ammo.item, amount: ammo.holds });
+    const loaded = b.otters.find((o) => o.haul?.to.at === 'mount');
+    if (loaded?.haul && rng.chance(0.004)) out.push({ type: 'debug.wreck', tile: loaded.haul.to.id });
+  }
   const sky = skyAt(config, calendarTick(b, world.clock));
   // The backbone: big raids keep coming, the lever mostly follows them, and the machine mostly runs from the dark.
   if (!b.raid && b.leverDown && rng.chance(0.05)) out.push({ type: 'lever.set', down: false });

@@ -1,6 +1,7 @@
 /**
  * Who brings a turret its ammunition [ops 2026-12-26, for testing]. Between raids that is the first of all hauling after the
- * generator's fuel (./work.ts); in a raid one otter is sent for it at a time or a few of them (./mind.ts); and the player can
+ * generator's fuel, and for a turret with little left it comes before other work (./work.ts). From the alarm on everybody who
+ * is up and may haul goes for it, and once the lever is down one otter at a time or a few of them (./mind.ts). The player can
  * send any otter (./errands.ts). What is in the stores: ./rounds.ts.
  */
 import type { TileIndex } from '../map/types';
@@ -18,11 +19,14 @@ export function loadsTurret(o: Otter): boolean {
   return o.haul?.to.at === 'mount';
 }
 
-/** The turrets that wait for somebody, the emptiest first: too little is left, nobody is on the way, and something may go in. */
+/** Has the player told somebody to load it, who may still finish a bite or a change of clothes? */
+const toldTo = (g: Board, tile: TileIndex): boolean => g.b.otters.some((o) => !o.down && o.errand?.at === 'mount' && o.errand.id === tile);
+
+/** The turrets that wait for somebody, the emptiest first: too little is left, nobody is on the way or told to go, and something may go in. */
 export function callingTurrets(g: Board): AmmoReading[] {
   return Object.keys(g.b.magazines)
     .map((key) => readAmmo(g, Number(key)))
-    .filter((x): x is AmmoReading => x !== null && x.calls && x.coming === 0 && room(g, storeOf(x.tile), x.item) > 0)
+    .filter((x): x is AmmoReading => x !== null && x.calls && x.coming === 0 && !toldTo(g, x.tile) && room(g, storeOf(x.tile), x.item) > 0)
     .sort((p, q) => p.share - q.share || p.tile - q.tile);
 }
 
@@ -59,10 +63,11 @@ export function sharedTrip(g: Board, o: Otter, turret: AmmoReading, reach: Reach
   return loadTrip(g, o, turret, reach, Math.max(part, atHand(g, item) - heldBack(g, turret)));
 }
 
-/** The nearest trip to one of the turrets that wait; an empty one goes first. */
-export function findLoading(g: Board, o: Otter, reach: Reach): Trip | null {
+/** The nearest trip to one of the turrets that wait and have less than this share left; an empty one goes first. */
+export function findLoading(g: Board, o: Otter, reach: Reach, below = Infinity): Trip | null {
   let best: { trip: Trip; empty: boolean } | null = null;
   for (const turret of callingTurrets(g)) {
+    if (turret.share >= below) continue;
     const trip = sharedTrip(g, o, turret, reach);
     const empty = turret.shots === 0;
     if (trip && (!best || (empty && !best.empty) || (empty === best.empty && trip.spot.cost < best.trip.spot.cost))) best = { trip, empty };

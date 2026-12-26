@@ -1,10 +1,11 @@
 /** Ammunition for the turrets [director 2026-12-26] (docs/DECISIONS.md, addenda 46 to 48): what a store holds, who fills it, and what makes it. */
 import { describe, expect, it } from 'vitest';
-import { battleConfig, type BattleConfig, type StartDef } from '../../config';
+import { battleConfig, COLUMNS, type BattleConfig, type StartDef } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core';
 import type { GameCommand, GameEvent } from '../types';
 import { readBattle, type Board } from './battle';
 import { fuelWorth, total } from './goods';
+import { callingTurrets } from './loading';
 import { inMagazines, readAmmo } from './rounds';
 import { BARE, HOUSE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setAmmo, stageRaid, type Bench } from './testHelpers';
 import type { Otter } from './types';
@@ -233,6 +234,87 @@ describe('who loads it', () => {
     const u = begun();
     u.t.step({ type: 'otter.move', otter: u.o.id, tile: u.t.at(5, 6) });
     expect([loaders(u.t).includes(u.o), u.o.carry]).toEqual([false, null]);
+  });
+
+  it('puts the rounds down and forgets the order when the wall under the turret falls in the fight', () => {
+    const t = make();
+    give(t, { tile: t.at(5, 5) }, ROUND, 200);
+    siege(t);
+    t.step({ type: 'lever.set', down: true });
+    t.until(() => t.b.otters.every((o) => o.outfit === 'gear'), t.seconds(60));
+    setAmmo(t, corner(t), FULL - 10);
+    const o = t.b.otters[2]!;
+    t.step(load(t, o));
+    t.until(() => o.carry !== null, t.seconds(60));
+    t.step({ type: 'debug.wreck', tile: corner(t) });
+    expect([o.haul, o.carry, o.errand]).toEqual([null, null, null]);
+    expect(have(t, ROUND)).toBe(200);
+  });
+
+  it('is left to whoever was told to load it, even while that one still changes its clothes', () => {
+    const t = make();
+    give(t, { tile: t.at(5, 5) }, ROUND, 200);
+    setAll(t, { armed: false });
+    const [o] = t.b.otters;
+    o!.swapping = t.seconds(8);
+    setAmmo(t, corner(t), 20);
+    t.step(load(t, o!));
+    expect(callingTurrets(board(t))).toEqual([]);
+    const who = new Set<number>();
+    t.until(() => {
+      for (const x of loaders(t)) who.add(x.id);
+      return left(t) === FULL;
+    }, t.seconds(90));
+    expect([...who]).toEqual([o!.id]);
+  });
+
+  it('comes before other work when little is left, and is filled by whoever may haul between the alarm and the lever', () => {
+    // One otter works, building has the higher mark, and there is something to build.
+    const first = (store: number): string => {
+      const t = make();
+      give(t, { tile: t.at(5, 5) }, ROUND, 200);
+      give(t, { tile: t.at(5, 6) }, 'stone', 20);
+      for (const o of t.b.otters) for (const c of COLUMNS) o.marks[c] = 'never';
+      Object.assign(t.b.otters[0]!.marks, { construction: 'normal', hauling: 'helping' });
+      setAmmo(t, corner(t), store);
+      t.step({ type: 'build.place', def: 'materialRack', tile: t.at(2, 6), turned: false });
+      t.until(() => t.b.otters.some((o) => o.haul !== null), t.seconds(20));
+      return loaders(t).length > 0 ? 'turret' : 'plan';
+    };
+    const low = Math.ceil(FULL * B.ammo.raidCallBelow);
+    expect([first(low - 1), first(low)]).toEqual(['turret', 'plan']);
+
+    const t = make({}, { turrets: [[8, 0], [0, 0], [0, 8]].map(([x, y]) => ({ def: GUN, x: x!, y: y! })) });
+    give(t, { tile: t.at(5, 5) }, ROUND, 400);
+    for (const o of t.b.otters) o.marks.hauling = 'helping';
+    t.b.otters[0]!.marks.hauling = 'never';
+    siege(t);
+    for (const key of Object.keys(t.b.magazines)) setAmmo(t, Number(key), FULL - 20);
+    const seen = new Set<number>();
+    const loaded = new Set<number>();
+    let most = 0;
+    // They fire meanwhile.
+    for (let i = 0; i < t.seconds(60); i++) {
+      for (const e of eventsOf(t.run(1), 'turret.loaded')) loaded.add(e.tile);
+      for (const x of loaders(t)) seen.add(x.id);
+      most = Math.max(most, loaders(t).length);
+    }
+    expect(loaded.size).toBe(3);
+    expect(seen.has(t.b.otters[0]!.id)).toBe(false);
+    expect(most).toBe(t.b.otters.length - 1);
+  });
+
+  it('is loaded in turn after a raid too, as long as the lever is down', () => {
+    const t = make();
+    give(t, { tile: t.at(5, 5) }, ROUND, 200);
+    siege(t);
+    t.step({ type: 'lever.set', down: true });
+    t.until(() => t.b.otters.every((o) => o.outfit === 'gear'), t.seconds(60));
+    for (const m of t.b.monsters) m.hp = 1e-3;
+    t.until(() => t.b.raid === null, t.seconds(120));
+    expect(t.b.leverDown).toBe(true);
+    setAmmo(t, corner(t), Math.ceil(FULL * B.ammo.raidCallBelow) - 1);
+    t.until(() => left(t) === FULL, t.seconds(60));
   });
 
   it('shares out what is too little for all while a turret stands empty, and brings a whole store otherwise', () => {

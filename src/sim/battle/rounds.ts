@@ -50,7 +50,7 @@ export function readAmmo(g: Board, tile: TileIndex): AmmoReading | null {
   const most = ammo.holds * ammo.shots;
   const coming = g.b.otters.reduce((sum, { haul }) => sum + (haul?.to.at === 'mount' && haul.to.id === mount.tile ? haul.amount : 0), 0);
   const { callBelow, raidCallBelow } = g.cfg.ammo;
-  return { tile: mount.tile, item: ammo.item, pieces, holds: ammo.holds, shots, most, share: Math.min(1, shots / most), calls: pieces < ammo.holds * (g.b.raid ? raidCallBelow : callBelow), coming };
+  return { tile: mount.tile, item: ammo.item, pieces, holds: ammo.holds, shots, most, share: Math.min(1, shots / most), calls: pieces < ammo.holds * (g.b.leverDown ? raidCallBelow : callBelow), coming };
 }
 
 /** Pieces of an item in the stores of all turrets: they are spoken for and count for no stock. */

@@ -22,8 +22,9 @@ import { hangProblem, isHung } from './rig';
 import { leftBy, mountAt, mountTiles } from './mounts';
 import { isRaise, mendOf, raisedTo, raisePrice, raiseSeconds, stepOf } from './raise';
 import { wake } from './needs';
+import { putDownLoad } from './otters';
 import { isOpen } from './research';
-import { newMagazine } from './rounds';
+import { newMagazine, readAmmo } from './rounds';
 import { raiseTier } from './tier';
 import { turnsOf } from './turns';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
@@ -69,9 +70,15 @@ export function leaveWork(g: Battle, o: Otter): void {
   o.post = -1;
 }
 
-/** Calls off every trip that makes no sense any more, after an edit of racks, objects or jobs. */
+/** Calls off every trip that makes no sense any more, and every order to load a turret that is gone, after an edit of racks, objects or jobs. */
 export function recheckHauls(g: Battle): void {
-  for (const o of g.b.otters) if (o.haul && !haulStands(g, o.haul)) leaveWork(g, o);
+  for (const o of g.b.otters) {
+    if (o.errand?.at === 'mount' && !readAmmo(g, o.errand.id)) o.errand = null;
+    if (!o.haul || haulStands(g, o.haul)) continue;
+    leaveWork(g, o);
+    // Nobody hauls in combat gear.
+    if (o.outfit === 'gear') putDownLoad(g, o);
+  }
 }
 
 function removeJob(g: Battle, j: Job): void {

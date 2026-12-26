@@ -487,7 +487,10 @@ export function assignFuel(g: Battle): void {
 
 /** One that is called to fight, and that the player has sent to load a turret, or that is at it: it gives that up when it makes no sense any more. */
 function toTurret(g: Battle, o: Otter): void {
-  if (o.haul && !haulStands(g, o.haul)) leaveWork(g, o);
+  if (o.haul && !haulStands(g, o.haul)) {
+    leaveWork(g, o);
+    putDownLoad(g, o);
+  }
   if (o.errand?.at !== 'mount' || (loadsTurret(o) && o.haul?.to.id === o.errand.id) || o.care || o.swapping > 0) return;
   const take = findErrand(g, o, o.errand);
   if (!take) {
@@ -503,17 +506,18 @@ function toTurret(g: Battle, o: Otter): void {
  * The turrets that run low in a raid, the emptiest first: for each the nearest that is free leaves the wall, fetches rounds,
  * loads it and goes back [ops 2026-12-26, for testing]. No more than a share of those on their feet are away for that at a
  * time, but always one. Whoever bleeds or helps, brings the generator its fuel, or was sent to a tile by the player is not free;
- * whoever mends a wall or shoots at a monster of the player's choice goes only if nobody else can.
+ * whoever mends a wall or shoots at a monster of the player's choice goes only if nobody else can. Between the alarm and the
+ * lever everybody goes who is up and may haul, and fills what is not full; nobody is woken for it [ops 2026-12-26, for testing].
  */
 function assignLoading(g: Battle): void {
   const { b } = g;
-  if (!b.raid) return;
+  if (!b.raid && !b.leverDown) return;
   const calls = callingTurrets(g);
   if (calls.length === 0) return;
   const up = b.otters.filter((o) => !o.down);
-  let left = Math.max(1, Math.floor(up.length * g.cfg.ammo.crewShare + 1e-9)) - up.filter(loadsTurret).length;
+  let left = b.leverDown ? Math.max(1, Math.floor(up.length * g.cfg.ammo.crewShare + 1e-9)) - up.filter(loadsTurret).length : up.length;
   const free = (o: Otter): boolean =>
-    !(o.care || o.asleep || o.meal || fuelTrip(g, o) || loadsTurret(o)) && o.bleeding === 0 && o.stopping === 0 && o.swapping === 0 && o.order < 0 && o.errand === null && o.activity !== 'cure' && !isOutside(g, o);
+    !(o.care || o.asleep || o.meal || fuelTrip(g, o) || loadsTurret(o)) && o.bleeding === 0 && o.stopping === 0 && o.swapping === 0 && o.order < 0 && o.errand === null && o.activity !== 'cure' && !isOutside(g, o) && (b.leverDown || o.marks.hauling !== 'never');
   const tied = (o: Otter): boolean => o.job >= 0 || o.haul !== null || o.sentAt >= 0;
   for (const turret of calls) {
     if (left <= 0) return;

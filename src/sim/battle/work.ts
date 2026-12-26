@@ -599,7 +599,7 @@ function hauling(look: Look): Take | null {
   const stoker = g.b.otters.some((x) => x !== o && isStoker(g, x) && x.marks.hauling !== 'never' && takesWork(g.config, g.b, g.ctx.world.clock, x));
   const fuel = g.b.fuel.ordered || (g.b.fuel.filling && !stoker) ? findFuelTrip(g, o) : null;
   // Then the turrets, before all other goods. In a raid ./mind.ts sees to that.
-  const ammo = !fuel && !g.b.raid ? findLoading(g, o, reach) : null;
+  const ammo = !fuel && !g.b.raid && !g.b.leverDown ? findLoading(g, o, reach) : null;
   if (ammo) return () => takeTrip(o, ammo);
   // One whose building comes first anyway has found nothing there.
   const builds = !fuel && look.mark !== 'first' && o.marks.construction !== 'never' && MARKS.indexOf(o.marks.construction) > MARKS.indexOf(o.marks.hauling) && construction(look) !== null;
@@ -640,6 +640,9 @@ function fromTable(g: Battle, o: Otter): Take | null {
     // Before the dark what would stay behind a wall comes first, but for what the player has put above everything.
     const over = mark === 'normal' && o.marks.hauling !== 'never' ? bringOver(g, look.reach) : null;
     if (over) return () => takeTrip(o, over);
+    // So does a turret with little left [ops 2026-12-26, for testing].
+    const low = mark === 'normal' && o.marks.hauling !== 'never' && !g.b.raid && !g.b.leverDown ? findLoading(g, o, look.reach, g.cfg.ammo.raidCallBelow) : null;
+    if (low) return () => takeTrip(o, low);
     for (const column of COLUMNS) {
       if (o.marks[column] !== mark) continue;
       const take = FIND[column]({ ...look, mark });
