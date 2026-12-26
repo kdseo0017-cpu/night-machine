@@ -7,6 +7,7 @@ import { ease, Music } from './music/player';
 import { TIMES, type Facts } from './music/situation';
 import type { Spot } from './session';
 import { Store } from './sfx/store';
+import { overtones } from './sfx/middle';
 import { EFFECTS, RANKS, RUNNING, STEP_BACK, type Effect, type EffectId, type Rank, type Running, type RunningId } from './sfx/table';
 
 export type SoundName = EffectId | SilentName;
@@ -27,7 +28,9 @@ export interface Volumes {
 }
 
 /** The music at its loudest, before the player's volumes. [Claude, for testing] */
-const TUNES = 0.8;
+const TUNES = 1.2;
+/** What the music gets for small loudspeakers: the middle raised, and overtones of the deep: how hard they are made and how loud. */
+export const LIFT = { f: 700, q: 0.4, db: 4, drive: 3, over: 1 };
 /** While the music holds back after a battle the hum sinks to this much of itself. [Claude, for testing] */
 const HUSH = 0.3;
 /**
@@ -99,6 +102,8 @@ export class Sound {
   private volumes: Volumes = { volume: 0.7, music: 0, effects: 1, muted: false };
   /** How fast the time runs that is seen: in slow motion a sound that has to end with the picture lasts longer. */
   pace = 1;
+  /** How much of the middle is added for small loudspeakers: 0 = none, as it was; set before anything sounds. */
+  middle = 1;
   /** The game speed. */
   speed = 1;
   /** Middle of the screen and half its width and height in tiles. */
@@ -154,14 +159,17 @@ export class Sound {
     this.world = world;
     this.noise = noise;
     const tunes = gain(0, end);
+    const music = gain(1, this.middle === 0 ? tunes : this.lifted(audio, tunes));
+    this.store.middle = this.middle;
+    this.music.plain = this.middle === 0;
     this.tunes = tunes;
     this.setVolume(this.volumes);
     // The player's own clicks first, then the music and the rest side by side.
     void this.store.make(audio, () => {
-      if (!this.store.waits('hand')) this.music.start(audio, tunes);
+      if (!this.store.waits('hand')) this.music.start(audio, music);
     });
     // Whatever holds them up, the music does not wait for ever.
-    setTimeout(() => this.music.start(audio, tunes), 4000);
+    setTimeout(() => this.music.start(audio, music), 4000);
 
     // The generator's hum never stops; with the lever it sinks and grows heavier.
     const dip = gain(1, master);
@@ -188,14 +196,33 @@ export class Sound {
     this.hum = { gain: level, dip, filter, parts };
   }
 
+  /** The music's way out with its middle brought forward. */
+  private lifted(audio: BaseAudioContext, out: AudioNode): AudioNode {
+    const front = audio.createBiquadFilter();
+    front.type = 'peaking';
+    front.frequency.value = LIFT.f;
+    front.Q.value = LIFT.q;
+    front.gain.value = LIFT.db * this.middle;
+    front.connect(out);
+    const more = audio.createGain();
+    more.gain.value = LIFT.over * this.middle;
+    more.connect(out);
+    const all = audio.createGain();
+    all.connect(front);
+    overtones(audio, all, more, LIFT.drive);
+    return all;
+  }
+
   setVolume(v: Volumes): void {
     this.volumes = { ...v };
     this.music.off = v.muted || v.volume === 0 || v.music === 0;
     const { audio } = this;
     if (!audio || !this.master || !this.tunes) return;
-    const all = v.muted ? 0 : v.volume * v.volume;
-    this.master.gain.setTargetAtTime(all * v.effects * v.effects, audio.currentTime, 0.03);
-    this.tunes.gain.setTargetAtTime(all * v.music * v.music * TUNES, audio.currentTime, 0.03);
+    const old = this.middle === 0;
+    const level = (x: number): number => (old ? x * x : x);
+    const all = v.muted ? 0 : level(v.volume);
+    this.master.gain.setTargetAtTime(all * level(v.effects), audio.currentTime, 0.03);
+    this.tunes.gain.setTargetAtTime(all * level(v.music) * (old ? 0.8 : TUNES), audio.currentTime, 0.03);
   }
 
   /** The music goes with what the game shows. `real` = seconds since the last picture; `burnt` = fuel burned in the battle that is over. */

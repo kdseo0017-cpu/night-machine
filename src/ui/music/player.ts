@@ -16,9 +16,9 @@ const TOP = 5200;
 const SIDE = 0.65;
 
 /** How loud each source is to be, and how fast it changes. While the music holds back there is nothing. */
-export function mix(situation: Situation, holding: boolean, driving: boolean): Partial<Record<SourceId, number>> {
+export function mix(situation: Situation, holding: boolean, driving: boolean, plain = false): Partial<Record<SourceId, number>> {
   const out: Partial<Record<SourceId, number>> = {};
-  if (!holding) for (const l of PIECES[situation].layers) if (!l.drives || driving) out[l.source] = l.level;
+  if (!holding) for (const l of PIECES[situation].layers) if (!l.drives || driving) out[l.source] = l.level * (plain ? 1 : PIECES[situation].all);
   return out;
 }
 
@@ -59,6 +59,8 @@ export class Music {
   making = false;
   /** The player hears no music: nothing is made and nothing runs. */
   off = false;
+  /** Without what is done for small loudspeakers. */
+  plain = false;
 
   /** After the player's first click. */
   start(audio: BaseAudioContext, out: AudioNode): void {
@@ -143,7 +145,7 @@ export class Music {
   private turn(audio: BaseAudioContext, now: number, holding: boolean): void {
     const { situation } = this.follower;
     const piece = PIECES[situation];
-    const levels = this.off ? {} : mix(situation, holding, this.driving);
+    const levels = this.off ? {} : mix(situation, holding, this.driving, this.plain);
     for (const id of Object.keys(SOURCES) as SourceId[]) {
       const level = levels[id] ?? 0;
       const buffer = this.buffers.get(id);

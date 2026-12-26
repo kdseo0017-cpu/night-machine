@@ -52,6 +52,8 @@ export interface Layer {
 }
 
 export interface Piece {
+  /** All its layers together: on a small loudspeaker each piece is to be heard, and a battle over a quiet day. */
+  all: number;
   layers: Layer[];
   /** Real seconds in which its layers come, and those of the piece before go. */
   in: number;
@@ -62,13 +64,13 @@ export interface Piece {
 export const WIDE: ReadonlySet<SourceId> = new Set<SourceId>(['wind', 'metal', 'breath', 'warm', 'glass', 'rumble', 'tracks', 'strain', 'anvil']);
 
 export const PIECES: Record<Situation, Piece> = {
-  title: { in: 5, out: 4, layers: [{ source: 'floor', level: 0.7 }, { source: 'wind', level: 0.5 }, { source: 'breath', level: 0.55 }, { source: 'metal', level: 0.5 }, { source: 'glass', level: 0.2 }] },
-  quiet: { in: 9, out: 7, layers: [{ source: 'floor', level: 0.5 }, { source: 'wind', level: 0.34 }, { source: 'breath', level: 0.4 }, { source: 'metal', level: 0.3 }] },
-  before: { in: 1.6, out: 4, layers: [{ source: 'floor', level: 0.75 }, { source: 'wind', level: 0.25 }, { source: 'heart', level: 0.6 }, { source: 'strain', level: 0.28 }] },
-  raid: { in: 1.2, out: 3, layers: [{ source: 'floor', level: 0.8 }, { source: 'heart', level: 0.8 }, { source: 'drive', level: 0.65 }, { source: 'anvil', level: 0.32 }, { source: 'strain', level: 0.32 }] },
-  after: { in: 6, out: 0.35, layers: [{ source: 'floor', level: 0.45 }, { source: 'wind', level: 0.4 }, { source: 'warm', level: 0.45 }] },
+  title: { all: 0.7, in: 5, out: 4, layers: [{ source: 'floor', level: 0.7 }, { source: 'wind', level: 0.5 }, { source: 'breath', level: 0.55 }, { source: 'metal', level: 0.5 }, { source: 'glass', level: 0.2 }] },
+  quiet: { all: 0.72, in: 9, out: 7, layers: [{ source: 'floor', level: 0.5 }, { source: 'wind', level: 0.34 }, { source: 'breath', level: 0.4 }, { source: 'metal', level: 0.3 }] },
+  before: { all: 1.1, in: 1.6, out: 4, layers: [{ source: 'floor', level: 0.75 }, { source: 'wind', level: 0.25 }, { source: 'heart', level: 0.6 }, { source: 'strain', level: 0.28 }] },
+  raid: { all: 1.2, in: 1.2, out: 3, layers: [{ source: 'floor', level: 0.8 }, { source: 'heart', level: 0.8 }, { source: 'drive', level: 0.65 }, { source: 'anvil', level: 0.32 }, { source: 'strain', level: 0.32 }] },
+  after: { all: 0.63, in: 6, out: 0.35, layers: [{ source: 'floor', level: 0.45 }, { source: 'wind', level: 0.4 }, { source: 'warm', level: 0.45 }] },
   // The sounds from outside stop with the dark: engine, tracks and a deep rumble remain [director 2026-12-20].
-  dark: { in: 2.5, out: 0.6, layers: [{ source: 'rumble', level: 0.5 }, { source: 'engine', level: 0.45 }, { source: 'tracks', level: 0.26, drives: true }] },
-  chase: { in: 1.2, out: 2, layers: [{ source: 'rumble', level: 0.5 }, { source: 'engine', level: 0.5 }, { source: 'tracks', level: 0.32, drives: true }, { source: 'heart', level: 0.8 }, { source: 'drive', level: 0.55 }, { source: 'strain', level: 0.28 }] },
-  light: { in: 5, out: 5, layers: [{ source: 'floor', level: 0.5 }, { source: 'wind', level: 0.5 }, { source: 'warm', level: 0.7 }, { source: 'glass', level: 0.35 }] },
+  dark: { all: 1.3, in: 2.5, out: 0.6, layers: [{ source: 'rumble', level: 0.5 }, { source: 'engine', level: 0.45 }, { source: 'tracks', level: 0.26, drives: true }] },
+  chase: { all: 1.25, in: 1.2, out: 2, layers: [{ source: 'rumble', level: 0.5 }, { source: 'engine', level: 0.5 }, { source: 'tracks', level: 0.32, drives: true }, { source: 'heart', level: 0.8 }, { source: 'drive', level: 0.55 }, { source: 'strain', level: 0.28 }] },
+  light: { all: 0.56, in: 5, out: 5, layers: [{ source: 'floor', level: 0.5 }, { source: 'wind', level: 0.5 }, { source: 'warm', level: 0.7 }, { source: 'glass', level: 0.35 }] },
 };

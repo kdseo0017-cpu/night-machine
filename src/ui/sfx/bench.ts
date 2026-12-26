@@ -32,10 +32,10 @@ export class Bench {
   private readonly rooms = new Map<string, AudioNode>();
 
   /** `kit` = what all benches share: the air and the rooms are worked out once. */
-  constructor(readonly audio: OfflineAudioContext, seed: number, private readonly kit: Map<string, AudioBuffer> = new Map()) {
+  constructor(readonly audio: OfflineAudioContext, seed: number, private readonly kit: Map<string, AudioBuffer> = new Map(), to: AudioNode = audio.destination) {
     this.seed = 1;
     this.out = audio.createGain();
-    this.out.connect(this.filter('highpass', FLOOR, 0.7, audio.destination));
+    this.out.connect(this.filter('highpass', FLOOR, 0.7, to));
     this.air = this.kept('air', 1.7, () => this.chance() * 2 - 1);
     this.seed = seed;
   }
