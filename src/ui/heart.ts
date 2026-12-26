@@ -11,6 +11,7 @@ import { escape, meter, powerBar, sender } from './bits';
 import { SIGNS } from './gizmos';
 import { callsOff, fleesNow } from './drive';
 import { t } from './i18n';
+import { leavesNow } from './timeWords';
 import { itemSign } from './looks';
 import { upgradeHtml } from './generator';
 import { pictureOf } from './research';
@@ -93,7 +94,7 @@ function driveHtml(session: Session, board: Board): string {
   const flees = fleesNow(session);
   const leaving = called || phase === 'moving' || phase === 'folding' || callsOff(session);
   const fights = b.raid !== null && b.leverDown;
-  const urgent = !leaving && !fights && (fuelPlan(board, session.sky).advice === 'leave' || session.sky.dark);
+  const urgent = !leaving && !fights && (leavesNow(fuelPlan(board, session.sky)) || session.sky.dark);
   const hint = t(called ? 'drive.leaving' : awaitsFuel(b.travel) ? 'drive.thirsty' : `drive.${phase}`, { n: Math.ceil(left / config.tickRate), fold: cfg.travel.foldSeconds, lower: cfg.travel.lowerSeconds });
   const state = [urgent ? 'urgent' : '', leaving ? 'moving' : '', fights && !leaving ? 'locked' : ''].filter(Boolean).join(' ');
   // In the dark every second counts: one press, and it is off. Else the player points at a place.
