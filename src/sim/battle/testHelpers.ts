@@ -7,10 +7,10 @@ import type { GameCommand, GameEvent } from '../types';
 import { IdleWatch, StuckWatch, checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
 import { checkHome } from './invariants.skills';
-import { readBattle, type Board } from './battle';
+import { readBattle, type Battle, type Board } from './battle';
 import { newCrop } from './crops';
-import { footprint, objectDef } from './derive';
-import { amountOf, change, lay, total } from './goods';
+import { footprint, frontOf, objectDef } from './derive';
+import { amountOf, change, lay, lift, objectAt, putDown, rackAt, total } from './goods';
 import { placeBuilding } from '../map/edit';
 import type { TileIndex } from '../map/types';
 import { makeMonster } from './monsters';
@@ -129,6 +129,7 @@ const B = battleConfig.battle;
 export const MILL: DeckObjectDef = {
   ...B.objects.smelter!,
   h: 1,
+  front: null, // what all machines share is looked at from any side
   cost: { steel: 40 },
   roomTag: 'mill',
   device: { ...B.objects.smelter!.device!, runs: 'anchored', heavy: true, column: 'research', draw: 150, makes: ['shale', 'ore', 'stone'], perHour: 15, pace: { stone: 2 }, picks: false, takes: null, parts: {}, outVolume: 75 },
@@ -152,17 +153,34 @@ export function giving(output: number): GrowthConfig {
   return { ...B.growth, tiers: B.growth.tiers.map((x) => ({ ...x, output })) };
 }
 
+/** Turns every machine of a start round whose front would not be free, unless the start says how it stands. */
+function faced(start: StartDef, objects: Record<string, DeckObjectDef>, size: number): StartDef {
+  const wide = 1000; // tiles of a row in these sums: more than any deck has
+  const at = (x: number, y: number): number => (y + 100) * wide + x + 100;
+  const onDeck = [{ x: 0, y: 0 }, ...start.modules];
+  const taken = new Set([...start.crops.map((c) => at(c.x, c.y)), ...start.objects.flatMap((o) => footprint(objects[o.def]!, at(o.x, o.y), o.turned, wide))]);
+  const free = (t: number): boolean => !taken.has(t) && onDeck.some((m) => t % wide > m.x + 100 && t % wide < m.x + 99 + size && Math.floor(t / wide) > m.y + 100 && Math.floor(t / wide) < m.y + 99 + size);
+  return {
+    ...start,
+    objects: start.objects.map((o) => {
+      const front = o.flipped === undefined ? frontOf(objects[o.def]!, { tile: at(o.x, o.y), turned: o.turned, flipped: false }, wide) : null;
+      return front && !free(front.tile) ? { ...o, flipped: true } : o;
+    }),
+  };
+}
+
 /** The game with another start. */
 export function configWith(start: StartDef): GameConfig {
   return { ...battleConfig, battle: { ...B, start } };
 }
 
 /** Every skill works at the speed of the tables and shoots as the guns say, so that a test of something else can count on both. */
-export const EVEN: Pick<BattleConfig, 'skills'> = { skills: { ...B.skills, speed: B.skills.speed.map(() => 1), shooting: { ...B.skills.shooting, perLevel: 0 } } };
+export const EVEN: Pick<BattleConfig, 'skills'> = { skills: { ...B.skills, speed: B.skills.speed.map(() => 1), shooting: { ...B.skills.shooting, perLevel: 0, faster: 0 } } };
 
 export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
-  // Raids come only when a test calls them.
-  const all: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, ...EVEN, ...over };
+  // Raids come only when a test calls them, and nobody calls for help.
+  const plain: BattleConfig = { ...B, start: CORNERS, raids: { ...B.raids, on: false }, rescue: { ...B.rescue, on: false }, ...EVEN, ...over };
+  const all: BattleConfig = { ...plain, start: faced(plain.start, { mill: MILL, ...plain.objects }, plain.deck.size) };
   const config: GameConfig = { ...battleConfig, battle: { ...all, objects: { mill: MILL, ...all.objects } } };
   const sim = createGameSim(config);
   const world = sim.createWorld(seed);
@@ -175,7 +193,7 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   const idle = new IdleWatch();
   const guard = (mark: BattleMark, events: GameEvent[]): void => {
     const g = world.clock.tick % 30 === 0 ? readBattle(sim, world) : null;
-    const broken = [...stuck.check(world), ...(g ? idle.check(g) : []), ...checkBattle(world, config), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config), ...checkHome(mark, readBattle(sim, world) as Board)];
+    const broken = [...stuck.check(world), ...(g ? idle.check(g) : []), ...checkBattle(world, config, true, stuck.known), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config), ...checkHome(mark, readBattle(sim, world) as Board)];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {
@@ -256,9 +274,13 @@ export function rolling(t: Bench): void {
   Object.assign(travel, { phase: 'moving', left: 0, leaving: false, way: { x: travel.x, y: travel.y, dx: 1, dy: 0, made: 0, on: true } });
 }
 
-/** Puts goods straight into a place of the state (a deck tile, or an object), and into the books. */
+/** Puts goods straight into a place of the state (a deck tile, or beside what is built there, or an object), and into the books. */
 export function give(t: Bench, where: { tile: number } | { object: number }, item: string, amount: number): void {
-  if ('tile' in where) lay(readBattle(t.sim, t.world)!, where.tile, item, amount, 1);
+  if ('tile' in where) {
+    const g = readBattle(t.sim, t.world)!;
+    lay(g, where.tile, item, amount, 1);
+    if (g.b.crops[String(where.tile)] || objectAt(g, where.tile)) aside(t, [where.tile]);
+  }
   else change(t.b.objects.find((o) => o.id === where.object)!.holds, item, amount);
   change(t.b.made, item, amount);
 }
@@ -273,21 +295,36 @@ export function have(t: Bench, item: string): number {
   return total(t.b, item);
 }
 
+/** Goods that lie where a test puts something are out of the way: a tile holds goods or a building, never both. */
+function aside(t: Bench, tiles: readonly TileIndex[]): void {
+  t.sim.dropDerived(t.world);
+  const g = readBattle(t.sim, t.world) as Battle;
+  for (const tile of tiles) {
+    if (!t.b.stock[String(tile)] || rackAt(g, tile)) continue;
+    const pile = lift(g, tile);
+    putDown(g, tile, pile.goods, pile.fresh);
+  }
+}
+
 /** Puts a finished wall, door or turret on the deck. */
 export function putBuilding(t: Bench, def: string, x: number, y: number): void {
   const r = placeBuilding(t.world.state.map, t.config, null, t.at(x, y), def);
   if (!r.ok) throw new Error(`no ${def} at ${x}, ${y}: ${r.reason}`);
-  t.sim.dropDerived(t.world);
+  aside(t, [t.at(x, y)]);
 }
 
-/** Puts a finished object on the deck. */
-export function putObject(t: Bench, def: string, x: number, y: number, turned = false): number {
+/** Puts a finished object on the deck, turned round when its front would not be free. */
+export function putObject(t: Bench, def: string, x: number, y: number, turned = false, round?: boolean): number {
   const id = t.b.nextId++;
   const { width } = t.world.state.map;
   const taken = new Set(t.b.objects.flatMap((o) => footprint(objectDef(t.config.battle, o), o.tile, o.turned, width)));
   const own = footprint(t.config.battle.objects[def]!, t.at(x, y), turned, width);
-  t.b.objects.push(makeObject(t.config.battle, id, def, t.at(x, y), turned));
+  const { d, map } = readBattle(t.sim, t.world)!;
+  const before = frontOf(t.config.battle.objects[def]!, { tile: t.at(x, y), turned, flipped: false }, width);
+  const flipped = round ?? (before !== null && (taken.has(before.tile) || own.includes(before.tile) || map.base[String(before.tile)] !== undefined || t.b.crops[String(before.tile)] !== undefined || d.deck[before.tile] !== 1));
+  t.b.objects.push(makeObject(t.config.battle, id, def, t.at(x, y), turned, flipped));
   t.b.objectsRev++;
+  aside(t, own);
   // Whoever passes its time just there makes room.
   for (const o of t.b.otters) {
     if (!o.idle || !(own.includes(o.y * width + o.x) || own.includes(o.toY * width + o.toX))) continue;
@@ -304,6 +341,7 @@ export function setCrop(t: Bench, tile: number, def: string | null): void {
   if (def) t.b.crops[String(tile)] = newCrop(def);
   else delete t.b.crops[String(tile)];
   t.b.objectsRev++;
+  aside(t, [tile]);
 }
 
 export function objectOf(t: Bench, def: string): DeckObject {

@@ -11,10 +11,12 @@
 
 import { dayNumbers, type Column, type DayConfig } from './day';
 import { growthNumbers, type GrowthConfig } from './growth';
+import { rescueNumbers, type RescueConfig } from './rescue';
 import { projects, type ProjectDef } from './research';
 import { shock, type ShockConfig } from './shock';
 import { walls, wallStructures, type WallsConfig } from './walls';
 import { skillNumbers, type SkillsConfig } from './skills';
+import { woundNumbers, type WoundsConfig } from './wounds';
 
 /** Amounts of goods by item id. Only what is there: no zero entries in the state. */
 export type Goods = Record<string, number>;
@@ -129,8 +131,10 @@ export interface WeaponDef {
   /** Flame only: seconds it burns in one go, and seconds without fire after which it burns again. */
   burnSeconds: number;
   restSeconds: number;
-  /** Tiles. */
+  /** Tiles within which it looks for a target. */
   range: number;
+  /** Flame only: tiles as far as it heats what stands in its cone, whether it looked for it there or not. */
+  heatRange: number;
   minRange: number;
   /** Arc fire: every monster within this many tiles in x and in y of the landing tile is hit. */
   blast: number;
@@ -146,6 +150,11 @@ export interface DeckObjectDef {
   /** Footprint in tiles before turning. */
   w: number;
   h: number;
+  /**
+   * The one tile before it on which an otter stands to work [director 2026-12-25], counted from its top left tile before
+   * turning and just outside its footprint. It turns with the machine and stays free. null = it has no front, any side serves.
+   */
+  front: { x: number; y: number } | null;
   blocksMove: boolean;
   blocksSight: boolean;
   /** The player may move it between raids. */
@@ -164,8 +173,10 @@ export interface DeckObjectDef {
   gearRack: boolean;
   /** Otters sleep here, and wounded ones are brought here after a raid. */
   bed: boolean;
-  /** A bed for patients alone: they recover this much faster in it. 0 = an ordinary bed. */
-  patientPace: number;
+  /** Health an hour for whoever lies in it; 0 = it is no bed. */
+  healPerHour: number;
+  /** A bed for patients alone: the Medicine of whoever stopped their bleeding counts in it. */
+  forPatients: boolean;
   /** Goods it holds as a storage rack; 0 = it is no rack. */
   rackVolume: number;
   /** Fuel it holds as a tank, in volume; 0 = it is no tank. */
@@ -282,7 +293,8 @@ export interface StartDef {
   /** Outer wall tiles that hold a door instead. */
   doors: { def: string; x: number; y: number }[];
   turrets: { def: string; x: number; y: number }[];
-  objects: { def: string; x: number; y: number; turned: boolean }[];
+  /** `turned` and `flipped` as in `DeckObject`. */
+  objects: { def: string; x: number; y: number; turned: boolean; flipped?: boolean }[];
   otters: { name: string; x: number; y: number }[];
   /** Racks for a crop, still empty. */
   crops: { def: string; x: number; y: number }[];
@@ -313,6 +325,8 @@ export interface BattleConfig {
   day: DayConfig;
   /** Build 3: what the otters can do well, and what they learn. */
   skills: SkillsConfig;
+  /** Build 4: health, bleeding, wounds and pain. */
+  wounds: WoundsConfig;
   /** Build 3: the tiers of the generator. */
   growth: GrowthConfig;
   time: {
@@ -339,6 +353,8 @@ export interface BattleConfig {
     creditSeconds: number;
     /** With too little fuel whatever it does, the machine is told to leave this many seconds before the last moment. */
     lastCallSeconds: number;
+    /** Hours of fuel to spare with which the advice to leave is content. With less it says that the fuel only just suffices. */
+    spareHours: number;
     /** The warning that fuel will not last may come again only after there were this many hours more than needed. */
     shortAgainHours: number;
     /** The watch in its nights: from this hour on one otter goes to bed early for it, and nobody keeps it with less rest than `keep`. */
@@ -439,6 +455,8 @@ export interface BattleConfig {
     /** No monster has done anything for this long: the raid is stuck. It ends, and that is a fault. */
     stuckSeconds: number;
   };
+  /** The fourth otter calls for help (./rescue.ts). */
+  rescue: RescueConfig;
   alarm: {
     /** Walking time from the alarm to the first contact. */
     seconds: number;
@@ -446,6 +464,24 @@ export interface BattleConfig {
     halfArcCosSquared: number;
     /** Each monster sets off up to this much later. */
     startDelayMaxSeconds: number;
+  };
+  /** Where a raid strikes: each monster draws a place at the wall (gate.ts; docs/OPEN_QUESTIONS.md, B3-D17). */
+  gate: {
+    /** From so many tiles to each side of where it arrives; 0 = off, it takes the nearest place. */
+    window: number;
+    /** It draws when the hull is so near. */
+    nearTiles: number;
+    /** Tickets beyond the one that every place has: at the point across from the generator, falling off to none so many tiles from it; for a door; for a wall of a lower step than most on its stretch. */
+    axis: number;
+    axisTiles: number;
+    door: number;
+    lower: number;
+    /** A monster draws only on a straight stretch of hull with at least so many places; on a shorter one it takes the nearest. */
+    leastPlaces: number;
+    /** No place has more than this share of the tickets. */
+    cap: number;
+    /** Health of a door of the hull as a share of that of its wall: monsters outside do so much more damage to it. */
+    doorHealth: number;
   };
   push: {
     /** Tiles in each row behind a striker. */
@@ -481,8 +517,6 @@ export interface BattleConfig {
     stintHours: number;
     /** Changing into combat gear, or out of it. */
     swapSeconds: number;
-    /** Share of full health with which an otter that was down enters the next raid. */
-    recoveredShare: number;
   };
   work: {
     /** Repair speed while a raid is on, as a share of one monster's wall damage per second. */
@@ -508,6 +542,7 @@ export interface BattleConfig {
 }
 
 const FURNITURE = {
+  front: null,
   blocksMove: true,
   blocksSight: false,
   movable: true,
@@ -518,7 +553,8 @@ const FURNITURE = {
   firingStep: false,
   gearRack: false,
   bed: false,
-  patientPace: 0,
+  healPerHour: 0,
+  forPatients: false,
   hp: 0,
   rackVolume: 0,
   tankVolume: 0,
@@ -582,14 +618,19 @@ export const beginning: StartDef = {
   fuel: 300, // [director]
   targets: {},
   research: [],
-  signal: 48, // [director 2026-12-25, for testing], with `raids.signal`
+  signal: 40, // [lab, for testing], with `raids.signal`
   firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
+
+/** The first dark era comes at the end of this day [on trial, accepted by the director 2026-12-24]. */
+const LIGHT_DAYS = 24;
+/** When work begins on it. */
+const LAST_MORNING = 24 * (LIGHT_DAYS - 1) + 7;
 
 /** One day before the dark era: a base as it may look by then, both modules wrapped. All of it is [Claude, for testing]. */
 export const lastDay: StartDef = {
   ...beginning,
-  hour: 175, // day 8, when work begins
+  hour: LAST_MORNING,
   modules: [{ x: -9, y: 0, closed: true }],
   gaps: [],
   wrecks: [],
@@ -619,13 +660,15 @@ export const lastDay: StartDef = {
     { def: 'bed', x: -7, y: 1, turned: false },
     { def: 'bed', x: -6, y: 1, turned: false },
     { def: 'fuelTank', x: 1, y: 1, turned: false },
+    { def: 'fuelTank', x: -8, y: 3, turned: false },
+    { def: 'fuelTank', x: 3, y: 1, turned: false },
     { def: 'materialRack', x: 5, y: 1, turned: false },
     { def: 'materialRack', x: 6, y: 1, turned: false },
     { def: 'materialRack', x: 5, y: 7, turned: false },
     { def: 'materialRack', x: 6, y: 7, turned: false },
     { def: 'stove', x: -4, y: 1, turned: true },
     { def: 'freezerRack', x: -2, y: 1, turned: false },
-    { def: 'smelter', x: 1, y: 6, turned: true },
+    { def: 'smelter', x: 1, y: 6, turned: true, flipped: true }, // its front away from the wall
   ],
   otters: [
     { name: 'otter.name.0', x: 2, y: 2 },
@@ -640,13 +683,13 @@ export const lastDay: StartDef = {
     { def: 'mushroom', x: -7, y: 7 },
     { def: 'mushroom', x: -6, y: 7 },
   ],
-  goods: { shale: 180, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2 },
+  goods: { shale: 640 /* with the store a little short of four dark days: some hours of pumping on a field [ops, for testing] */, ore: 20, stone: 60, steel: 25, mushroom: 10, fineMeal: 3, simpleMeal: 2, preservedMeal: 4 },
   piles: [],
-  fuel: 200,
+  fuel: 300,
   targets: { simpleMeal: 6 }, // its kitchen has been at work for days [Claude, for testing]
   research: ['mortar'], // one stands there
   signal: 125, // a little below what the rule gives by then: the base has had its losses
-  firstRaid: { from: 178, to: 186, monsters: null },
+  firstRaid: { from: LAST_MORNING + 3, to: LAST_MORNING + 11, monsters: null },
 };
 
 /** A closed base with a big raid a minute away, to look at the fight at once. All of it is [Claude, for testing]. */
@@ -690,27 +733,36 @@ export const bigRaid: StartDef = {
   research: ['refinery', 'mortar'], // the flame turrets and the mortar need it
   signal: 125,
   // The alarm after half a minute, and half a minute of walking after that.
-  firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 34 } }, // [ops, for testing]
+  firstRaid: { from: 59, to: 59, monsters: { shelled: 7, shard: 41 } }, // [ops, for testing]
 };
 
-const NO_FLAME = { heat: 0, coneCosSquared: 1, burnSeconds: 0, restSeconds: 0 };
+const NO_FLAME = { heatRange: 0, heat: 0, coneCosSquared: 1, burnSeconds: 0, restSeconds: 0 };
+
+/**
+ * Monsters gather at the wall across from the generator and at gates: the numbers with which that was measured. The rule, about
+ * six of ten strikes in the best 7 tiles, and the door [director 2026-12-25, for testing]; the numbers that bring that about
+ * [Claude, for testing], as is that a side of one module, 9 places, is too short for it.
+ */
+export const gathering: BattleConfig['gate'] = { window: 17, nearTiles: 10, leastPlaces: 10, axis: 6, axisTiles: 5, door: 5, lower: 3, cap: 0.15, doorHealth: 0.95 };
 
 export const battleNumbers: BattleConfig = {
   deck: { size: 9 /* [director 2026-12-22] */, margin: 96 },
   start: beginning,
   day: dayNumbers,
   skills: skillNumbers,
+  wounds: woundNumbers,
   growth: growthNumbers,
   time: { hourSeconds: 30, hoursPerDay: 24, wake: 6, workFrom: 7, workTo: 19, bed: 22 }, // [approved, for testing]
   era: {
     on: true,
-    lightDays: 8, // [director]
-    darkDays: 2, // [director]
+    lightDays: LIGHT_DAYS,
+    darkDays: 4, // [on trial, accepted by the director 2026-12-24]
     noticeHours: 24, // [approved]
     warningHours: 2, // [director]
     graceSeconds: 15, // [director]
     creditSeconds: 30, // [director]
     lastCallSeconds: 5, // [Claude, for testing] pressing too late costs nothing: the dark stops the clock once
+    spareHours: 1, // [ops 2026-12-26, for testing]
     shortAgainHours: 2, // [Claude, for testing]
     watch: { early: 18, keep: 50 }, // [Claude, for testing]; what came of it: docs/OPEN_QUESTIONS.md, B2-R94
   },
@@ -754,13 +806,13 @@ export const battleNumbers: BattleConfig = {
   },
   weapons: {
     // Lab BASIC3 [test].
-    turret: { fire: 'line', byHand: false, shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 100 },
+    turret: { fire: 'line', byHand: true /* [ops, for testing] */, shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [director, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 100 },
     // [director 2026-12-20]
-    mortar: { fire: 'arc', byHand: false, shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, splinters: 20 /* [director 2026-12-25] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
-    // Lab OTTER_GUN [test].
-    otterGun: { fire: 'line', byHand: false, shotSeconds: 1, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 8, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
-    // Range and power [director 2026-12-25, for testing]; heat and cone the best of those measured [Claude, for testing]: with `heat.cooling` a shell on a body of size 2 is soft after a second. Burning and resting [director 2026-12-25, for testing].
-    flame: { fire: 'flame', byHand: true /* [director 2026-12-25] */, shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
+    mortar: { fire: 'arc', byHand: true /* [ops, for testing] */, shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, splinters: 20 /* [director 2026-12-25] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
+    // A basic turret in the hand [director 2026-12-26]: its rate, reach and hits [ops, for testing]; skills.test.ts holds the two together. How well it is aimed is the skill's.
+    otterGun: { fire: 'line', byHand: false, shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
+    // Range and power [director 2026-12-25, for testing]; how far it heats [director 2026-12-26: 9 or 10; ops, for testing: from the middle of a side of 18 tiles 10 covers all of it]; heat and cone the best of those measured [Claude, for testing]: with `heat.cooling` a shell on a body of size 2 is soft after a second. Burning and resting [director 2026-12-25, for testing].
+    flame: { fire: 'flame', byHand: true /* [director 2026-12-25] */, shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, heatRange: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
   },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
@@ -769,9 +821,9 @@ export const battleNumbers: BattleConfig = {
     // The gear for its places comes with it. Its price [ops, for testing].
     gearRack: { ...FURNITURE, w: 4, h: 1, blocksMove: false, buildable: true, cost: { steel: 25 }, buildSeconds: 6, gearRack: true, needed: true },
     // Price [director 2026-12-25; amount for testing].
-    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { stone: 20 }, buildSeconds: 20, bed: true, roomTag: 'bed' },
+    bed: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { stone: 20 }, buildSeconds: 20, bed: true, healPerHour: 8 /* [design, for testing] */, roomTag: 'bed' },
     // Pace [director 2026-12-25, for testing], in the proportions planned for wounds; price and time [Claude, for testing].
-    hospital: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 20, component: 2 }, buildSeconds: 20, needs: 'hospitalBed', bed: true, patientPace: 1.25, roomTag: 'hospital' },
+    hospital: { ...FURNITURE, w: 1, h: 2, blocksMove: false, buildable: true, cost: { steel: 20, component: 2 }, buildSeconds: 20, needs: 'hospitalBed', bed: true, healPerHour: 10 /* [design, for testing] */, forPatients: true, roomTag: 'hospital' },
     // Anyone walks over it. Price and volume [approved, for testing].
     materialRack: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 6, rackVolume: 100 }, // price [director 2026-12-25; amount for testing]
     // Price [director]; draw [director, for testing].
@@ -780,6 +832,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1,
       h: 2,
+      front: { x: 1, y: 0 },
       buildable: true,
       cost: { stone: 20, steel: 10 }, // [director 2026-12-25: far less steel; amounts for testing] and no component: it has to stand on the first day
       buildSeconds: 30,
@@ -827,6 +880,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1, // size and trays [Claude, for testing]
       h: 2,
+      front: { x: 0, y: 2 }, // at its narrow end, where the tray is [Claude, for testing]
       buildable: true,
       cost: { stone: 30, ore: 20 }, // [director 2026-12-25: stone and ore, never steel; amounts for testing]
       buildSeconds: 6,
@@ -839,6 +893,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 2,
       h: 1,
+      front: { x: 1, y: 1 },
       buildable: true,
       cost: { stone: 20, steel: 10 }, // never a component, since it is what makes them
       buildSeconds: 30,
@@ -875,6 +930,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 1,
       h: 2,
+      front: { x: 0, y: 2 }, // at its narrow end, where the tray is [Claude, for testing]
       buildable: true,
       cost: { steel: 40, component: 2 },
       buildSeconds: 30,
@@ -904,6 +960,7 @@ export const battleNumbers: BattleConfig = {
       ...FURNITURE,
       w: 2,
       h: 1,
+      front: { x: 1, y: 1 },
       buildable: true,
       cost: { stone: 20, steel: 10 },
       buildSeconds: 30,
@@ -950,14 +1007,16 @@ export const battleNumbers: BattleConfig = {
     mix: { monster: 'shelled', fromRaid: 2, share: 0.125, room: 3 }, // [Claude, for testing]
     gapDays: { from: 3, to: 5 }, // four on average [director, on trial]; the spread [approved, for testing]
     quietHours: 12, // [approved, for testing]
-    // They meet the numbers of monsters the director chose [director 2026-12-25, for testing] to within one; growth.test.ts holds them.
-    signal: { outputPer: 25, perModule: 3, perOtter: 2, pace: 0.55, fades: 0.04, perMonster: 5 },
+    // The director chose the numbers of monsters 2026-12-25 and, with otters that shoot like a basic turret, a few more 2026-12-26; how many more [lab, for testing]: as hard as before that. growth.test.ts holds them.
+    signal: { outputPer: 25, perModule: 3, perOtter: 5, pace: 0.55, fades: 0.04, perMonster: 5 },
     adjust: { stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 }, // [approved, for testing]
     chance: 0.15, // [approved, for testing]
     idleSeconds: 6, // [approved, for testing]
     stuckSeconds: 30, // [approved, for testing]
   },
+  rescue: rescueNumbers,
   alarm: { seconds: 30, halfArcCosSquared: 0.75 /* 30 degrees */, startDelayMaxSeconds: 8 },
+  gate: gathering, // on trial [director 2026-12-26]
   push: { rows: [3, 5], cap: 3, closeUpSeconds: 0.5 }, // cap [director], closeUp [test]
   breach: { certain: 2, zero: 10 }, // [director]
   power: {
@@ -973,7 +1032,6 @@ export const battleNumbers: BattleConfig = {
     thinkTicks: 10, // no rule, only how often an idle otter looks around
     stintHours: 2, // [Claude, for testing]
     swapSeconds: 4, // [director]
-    recoveredShare: 0.6, // [test]
   },
   work: {
     repairRatio: 0.75, // [director]

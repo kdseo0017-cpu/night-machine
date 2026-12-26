@@ -11,6 +11,7 @@ import { jobTakes } from './jobs';
 import { jobTiles, otterFloor } from './placement';
 import { givesUp } from './devices';
 import { dueOf, lent, trayShare, turnsOf } from './turns';
+import { fallsOff } from './outside';
 import { canGoOut } from './ways';
 import type { BattleState, DeckObject, Goods, Haul, Job, Otter, Place } from './types';
 
@@ -101,19 +102,19 @@ export function rackAt(g: Board, tile: TileIndex): DeckObject | undefined {
 }
 
 /**
- * Is this object given up already? One that is to be taken down is, unless it is kept until what takes its place can be built; everything else works at its old place until a move
+ * Is this object given up already? One that is to be taken down is; everything else works at its old place until a move
  * is done (docs/design/work-goods-building.md, 2.10 and 9.7).
  */
 export function objectBusy(g: Board, o: DeckObject): boolean {
-  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile && j.room !== 'kept');
+  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile);
 }
 
-/** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. */
+/** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. A rack for a crop is no store. */
 export function tileVolume(g: Board, tile: TileIndex): number {
   if (g.d.deck[tile] !== 1 || g.d.outer[tile] === 1 || g.d.edge[tile] === 1) return 0;
   const o = objectAt(g, tile);
   if (o) return objectDef(g.cfg, o).rackVolume;
-  if (g.map.base[String(tile)] || g.b.jobs.some((j) => j.layer !== 'deck' && jobTiles(g, j).includes(tile))) return 0;
+  if (g.map.base[String(tile)] || g.b.crops[String(tile)] || g.b.jobs.some((j) => j.layer !== 'deck' && jobTiles(g, j).includes(tile))) return 0;
   return g.cfg.goods.floorVolume;
 }
 
@@ -367,7 +368,8 @@ function innerTiles(g: Board, around: TileIndex): TileIndex[] {
 /**
  * Puts goods down around a tile. Goods never vanish: what one tile cannot take goes to the next, first where one can
  * walk, then anywhere on the machine. Only when every tile is full does the first bare floor tile take more than fits;
- * a rack never does. Without any bare floor the pile lies where a plan or a piece of furniture is, never on a ruin.
+ * a rack never does. Without any free floor the pile lies where a plan is, and is carried away before that is built
+ * (./clearing.ts). Never on anything that is built: when there is nothing else at all, it falls beside the machine.
  */
 export function putDown(g: Battle, around: TileIndex, goods: Goods, fresh: Record<string, number> = {}): void {
   const left: Goods = { ...goods };
@@ -384,8 +386,9 @@ export function putDown(g: Battle, around: TileIndex, goods: Goods, fresh: Recor
     for (const item of items()) put(tile, item, Math.min(left[item] ?? 0, room(g, { at: 'tile', id: tile }, item)));
     if (items().length === 0) return;
   }
-  const loose = tiles.filter((t) => !rackAt(g, t) && !g.map.base[String(t)]);
-  const heap = loose.find((t) => tileVolume(g, t) > 0) ?? loose.find((t) => !objectAt(g, t)) ?? loose[0] ?? around;
+  const bare = tiles.filter((t) => !objectAt(g, t) && !g.map.base[String(t)] && !g.b.crops[String(t)]);
+  const heap = bare.find((t) => tileVolume(g, t) > 0) ?? bare[0];
+  if (heap === undefined) return fallsOff(g, around, { goods: left, fresh });
   for (const item of items()) put(heap, item, left[item] ?? 0);
 }
 

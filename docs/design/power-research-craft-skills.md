@@ -295,14 +295,14 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
    - `[decided]` mining: the drill. Crafting: smelter, workbench, refinery. Construction: building, repair, generator upgrades. Farming, cooking, research: as named. Medicine: speed of stopping bleeding, healing in a medical bed.
    - `[old]` construction also: tearing down, clearing wrecks, fixing and taking off turrets, carrying material to a blueprint counts as its column but trains nothing.
    - `[old]` no skill: hauling, refuelling, walking, changing gear. 
-4. `[old]` **Shooting changes the hit chance, not the rate of fire;** the speed table does not apply to it. The numbers are in raids and screen 3.1.
+4. `[old]` **Shooting changes the hit chance, and from level 7 on the rate of fire (director, 2026-12-26);** the speed table does not apply to it. The numbers are in raids and screen 3.1.
 
 **Experience**
 5. `[old]` **100 per game hour of actual work, whatever the speed.** Only ticks in which the work moves on count. Walking, fetching, hauling, refuelling, changing gear, eating and sleeping give none.
 6. `[old]` Needed for the next level, 0→1 to 11→12: 680, 1768, 3536, 5984, 8840, 10880, 12920, 14960, 18360, 22440, 31280, 46240. Surplus carries over, and one gain may bring several levels.
 7. `[old]` At the highest level of a talent experience is kept only up to what the last step had cost: 10,880, 18,360 or 46,240.
 8. `[old]` Skills never fade.
-9. `[tuned]` **Shooting:** 16 × the gun's normal time between shots in seconds, for each shot fired, hit or miss: 16 for the otter gun. Mood and injuries do not change it. The launcher gives nothing.
+9. `[tuned]` **Shooting:** 16 × the gun's normal time between shots in seconds, for each shot fired, hit or miss: 8 for the otter gun, which fires twice a second since 2026-12-26 (16 and once a second before), so a second of shooting teaches as much as it did. Mood and injuries do not change it. The launcher gives nothing.
    *Changed from the old game: same amount per real second. It hangs on the shot and not on game hours, because the clock stands still in a raid. It cannot be farmed, since a raid has a fixed number of monsters. At about 23 shots a raid that is about 370 a raid and 4,400 in 30 days, before talent; the old game gave about 3,600.*
 10. `[old]` **Medicine,** in one sum when done: stopping one's own bleeding 300, somebody else's 400, carrying somebody to a bed 150, feeding 100. Carrying and feeding count from build 3, bleeding from build 4.
 

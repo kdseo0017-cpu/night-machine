@@ -4,7 +4,7 @@
 // is asked for. It is a switch of the developer mode (`#dev&blind` in the address), so no player meets it.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { cpus } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -62,26 +62,50 @@ export async function browser() {
 }
 
 /**
+ * Of what the checks keep in `dir`, only the last three used stay; what `group` gives the same word counts together, and
+ * what it gives nothing for is not theirs and stays. Another check may be at it: nothing goes within an hour of its last use.
+ */
+export function tidy(dir, group, now = Date.now()) {
+  const groups = new Map();
+  for (const name of existsSync(dir) ? readdirSync(dir) : []) {
+    const word = group(name);
+    if (word) groups.set(word, [...(groups.get(word) ?? []), { at: join(dir, name), used: statSync(join(dir, name)).mtimeMs }]);
+  }
+  const gone = [...groups.values()].flatMap((all) => all.sort((p, q) => q.used - p.used).slice(3)).filter(({ used }) => now - used > 3600e3);
+  for (const { at } of gone) rmSync(at, { recursive: true, force: true });
+  return gone.length;
+}
+/** Marks it as used just now. */
+export const use = (at) => utimesSync(at, new Date(), new Date());
+
+/** `bench-four` is the scene `four` of the bench of the look (tools/look-scenes.ts), so that there is one of each. */
+const BENCH = 'bench-';
+/**
  * The saves by name (tools/scenes.ts), made side by side. They are kept under a name that says which rules made them, so
  * the second run finds them ready.
  */
 export async function saves(names, tool = join(root, 'dist', 'tools', 'scenes.mjs'), dir = join(root, 'dist', 'scenes')) {
-  if (!existsSync(tool)) throw new Error(`${tool} is missing: npm run build`);
-  const kept = join(dir, createHash('sha1').update(readFileSync(tool)).digest('hex').slice(0, 12));
-  mkdirSync(kept, { recursive: true });
+  const from = (name) => join(dirname(tool), name.startsWith(BENCH) ? 'look-scenes.mjs' : 'scenes.mjs');
   const made = await Promise.all(
     [...new Set(names)].map(async (name) => {
+      const maker = from(name);
+      if (!existsSync(maker)) throw new Error(`${maker} is missing: npm run build`);
+      const kept = join(dir, createHash('sha1').update(readFileSync(maker)).digest('hex').slice(0, 12));
+      mkdirSync(kept, { recursive: true });
+      use(kept);
       const file = join(kept, `${name}.json`);
       if (!existsSync(file)) {
         // Another check may be making the same one: each writes into a place of its own, and the name is given at the end.
-        const own = join(kept, `${name}-${process.pid}`);
-        await run(process.execPath, [tool, own, name]);
-        renameSync(join(own, `${name}.json`), file);
+        const own = mkdtempSync(join(kept, `${name}-`));
+        const called = name.startsWith(BENCH) ? name.slice(BENCH.length) : name;
+        await run(process.execPath, [maker, own, called]);
+        renameSync(join(own, `${called}.json`), file);
         rmSync(own, { recursive: true, force: true });
       }
       return [name, readFileSync(file, 'utf8')];
     }),
   );
+  tidy(dir, (name) => /^[0-9a-f]{12}$/.test(name) && (readdirSync(join(dir, name)).some((x) => x.startsWith(BENCH)) ? 'bench' : 'scenes'));
   return Object.fromEntries(made);
 }
 
@@ -101,7 +125,7 @@ export class Game {
   constructor(page, { picture = 'blind', seed = 8, file = PAGE, quality = 'high' }) {
     Object.assign(this, { page, picture, seed, file, quality });
     this.trouble = [];
-    page.on('console', (m) => m.type() === 'error' && this.trouble.push(`console: ${m.text()}`));
+    page.on('console', (m) => (m.type() === 'error' || /INVALID_|program not valid|shader error/i.test(m.text())) && this.trouble.push(`console: ${m.text()}`));
     page.on('pageerror', (e) => this.trouble.push(`page: ${e.message}`));
     page.context().on('request', (r) => !/^(file|blob|data):/.test(r.url()) && this.trouble.push(`outside request: ${r.url()}`));
   }

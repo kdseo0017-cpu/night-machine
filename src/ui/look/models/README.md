@@ -11,7 +11,7 @@ The director chooses shapes on the picking page (branch `pick-stage`, `candidate
 in the game: wall, door, turret, mortar, heart (generator), combat rack, bed, hospital bed, stove, workbench, research bench,
 material and freezer rack, the three crops, fuel tank, smelter, refinery, lever, the rig, the pebble board, the hand drill, and
 what is dug outside (rock, ore, shale, the great iron lode in `lode.js`). What several of them share is a file of its own: `case.js` (racks), `growshelf.js`
-(potatoes and fiberwood), `bedparts.js` (beds), `cabinet.js` (smelter, refinery). For the next one:
+(potatoes and fiberwood), `bedparts.js` (beds), `cabinet.js` (smelter, refinery). `bunkerparts.js` holds the place, the door and the earth of the old bunker. For the next one:
 
 1. **The file.** Copy it over the model of today in `kit/`. Import from `./kit.js` instead of `../../kit.js`, drop `name`
    and `idea` (texts of the page), and give `build({ cap = 1 } = {})` its default. A `Rig` for ruins is named `<thing>Wreck`.
@@ -22,7 +22,8 @@ what is dug outside (rock, ore, shale, the great iron lode in `lode.js`). What s
    `tools/pick/stage.js` there: take over factors, such as the 1.3 on the heart's glow.
 4. **Places on its body** that something else uses. A number the file knows is exported by the file, not written twice:
    guns `PLAN` (flame, casings, searchlight, the mouth of the mortar); beds `LIE`; racks `shelves`; the heart `EYE_AT` (its four posts are in `HEARTS`, `../kit/things.ts`, one line for each tier; what of a tier lies on the one before while otters fit it is its `parts`, and `off` names what that one has lost by then).
-   A turned thing has its front to the right.
+   Every model has its front at +z. A turned thing has it to the right; a machine with a tile for its otter
+   (`DeckObjectDef.front`) looks at that tile in all four directions, see `../facing.ts` and the sheet `docs/art/fronts-four-ways.png`.
 5. **A word the game does not say yet**: a field in `KitState` with its rest in `rest()`, filled in `../world.ts` and eased
    there with `slide`, as the boxes of the combat rack are. Rules are never touched for it.
 6. **A thing without a model so far** also needs its export in `index.js`, its type in `index.d.ts` and its def id in

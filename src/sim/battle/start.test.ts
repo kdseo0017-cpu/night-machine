@@ -26,7 +26,7 @@ const begin = (over: Partial<BattleConfig> = {}, start: Partial<StartDef> = {}):
 const width = (t: Bench): number => t.world.state.map.width;
 /** Tiles of the hull that are open. */
 const gaps = (t: Bench): number[] => [...S.gaps, ...S.wrecks].map((p) => t.at(p.x, p.y));
-const place = (def: string, tile: number, turned = false): GameCommand => ({ type: 'build.place', def, tile, turned });
+const place = (def: string, tile: number, turned = false, flipped = false): GameCommand => ({ type: 'build.place', def, tile, turned, flipped });
 const closeCut = (t: Bench): GameCommand[] => S.gaps.map((p) => place('wall', t.at(p.x, p.y)));
 /** The rim of both modules where nothing stands yet, the wrecks aside. */
 const rim = (t: Bench): number[] => {
@@ -137,7 +137,7 @@ describe('the start', () => {
 
   it('everything a base needs can be built from the first moment', () => {
     const t = begin();
-    ([['bed', 1, 2], ['workbench', 5, 7], ['fuelTank', 3, 2], ['stove', 6, 2], ['smelter', 7, 3], ['materialRack', 6, 1], ['freezerRack', 2, 2]] as const).forEach(([def, x, y]) => expect([def, t.reason(place(def, t.at(x, y)))]).toEqual([def, null]));
+    ([['bed', 1, 2], ['workbench', 5, 7, true], ['fuelTank', 3, 2], ['stove', 6, 2], ['smelter', 7, 3], ['materialRack', 6, 1], ['freezerRack', 2, 2]] as [string, number, number, boolean?][]).forEach(([def, x, y, flipped]) => expect([def, t.reason(place(def, t.at(x, y), false, flipped))]).toEqual([def, null]));
   });
 
   it('two modules burn and call what one did; each one more adds to it', () => {
@@ -264,7 +264,7 @@ describe('no dead end', () => {
     t.until(() => t.b.objects.some((o) => o.def === 'smelter'), 12 * HOUR);
     expect(t.b.made.steel ?? 0).toBe(0);
     // No stock target is set: the plan that waits for steel is enough.
-    t.step(place('workbench', t.at(5, 7)));
+    t.step(place('workbench', t.at(5, 7), false, true));
     t.until(() => t.b.objects.some((o) => o.def === 'workbench'), 12 * HOUR);
     expect(t.b.made.steel).toBeGreaterThanOrEqual(B.objects.workbench!.cost.steel!);
   });
@@ -410,5 +410,14 @@ describe('the first raid', () => {
 
   it('may well be lost by whoever has built nothing', () => {
     expect(held(8, () => undefined)).toBeLessThan(8);
+  });
+
+  it('begins the last day short of fuel, and ten of its hours on a field are enough', () => {
+    const { start, era, fuel, objects, time } = START_CONFIGS.lastDay.battle;
+    const aboard = start.fuel + (start.goods.shale ?? 0);
+    const { perHour, fieldPace } = objects.rig!.device!;
+    const dark = era.darkDays * time.hoursPerDay * fuel.perHour;
+    expect(aboard).toBeLessThan(dark);
+    expect(aboard + 10 * perHour * fieldPace).toBeGreaterThanOrEqual(dark + era.warningHours * fuel.perHour);
   });
 });

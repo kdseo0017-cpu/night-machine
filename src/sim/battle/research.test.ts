@@ -228,7 +228,7 @@ describe('what needs research', () => {
     const refinery = { type: 'build.place', def: 'refinery', tile: t.at(3, 3), turned: false } as const;
     expect([t.reason(mortar), t.reason(refinery)]).toEqual(['needsResearch', 'needsResearch']);
     t.b.research.done.push('refinery');
-    expect([t.reason(mortar), t.reason(refinery)]).toEqual(['needsResearch', 'occupied']);
+    expect([t.reason(mortar), t.reason(refinery)]).toEqual(['needsResearch', 'fixed:heart']);
     t.b.research.done.push('mortar');
     expect(t.reason(mortar)).toBeNull();
   });

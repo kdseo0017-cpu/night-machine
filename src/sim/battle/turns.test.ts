@@ -23,7 +23,7 @@ const shopOf = (t: Bench): DeckObject => t.b.objects.find((o) => o.def === 'work
 const job = (t: Bench, def: string): Job => t.b.jobs.find((j) => j.def === def)!;
 const mortars = (t: Bench): number => Object.values(t.world.state.map.mount).filter((x) => x.def === 'mortar').length;
 const refineries = (t: Bench): number => t.b.objects.filter((o) => o.def === 'refinery').length;
-const PLACES: Record<string, [number, number]> = { mortar: [3, 0], refinery: [1, 5], smelter: [3, 6], workbench: [6, 1], flame: [3, 8], fuelTank: [6, 2], researchBench: [5, 6], turret: [0, 3], freezerRack: [5, 2], stove: [4, 1], wall: [1, 3] };
+const PLACES: Record<string, [number, number]> = { mortar: [3, 0], refinery: [2, 3], smelter: [7, 5], workbench: [6, 1], flame: [3, 8], fuelTank: [2, 6], researchBench: [5, 6], turret: [0, 3], freezerRack: [5, 2], stove: [4, 1], wall: [1, 3] };
 
 /** A house in the morning with a workbench and these goods, where everybody does everything and nothing is made for stock. */
 function house(goods: Record<string, number>, columns: readonly Column[] = COLUMNS, seed = 1, shop = true): Bench {
@@ -305,7 +305,7 @@ describe('a machine without which a plan could never be finished goes right befo
     const { takes } = B.objects.smelter!.device!;
     const t = house({ stone: cost('smelter').stone!, ore: cost('smelter').ore! + recipes!.turret!.takes.steel! * takes!.per });
     plan(t, 'turret');
-    t.step({ ...place('smelter'), tile: t.at(1, 5) });
+    t.step({ ...place('smelter'), tile: t.at(2, 3) });
     t.until(() => t.b.jobs.length === 0, 20 * HOUR);
   });
 
@@ -347,7 +347,7 @@ it('a piece that lacks something new after all, in a save from when it took less
 describe('the work it takes', () => {
   it('the line is gone through a few times a tick at most, however many plans there are', () => {
     const t = house({ steel: 200, stone: 60, ore: 40 });
-    putObject(t, 'smelter', 6, 6);
+    putObject(t, 'smelter', 7, 6);
     plan(t, 'refinery', 'mortar', 'turret');
     // One stroke of turrets, wherever they fit.
     let more = false;

@@ -48,6 +48,7 @@ describe('a base out of a record', () => {
     const known = new Set([
       ...Object.keys(buildings), ...Object.keys(battle.structures), ...Object.keys(b.objects), ...Object.keys(b.items), ...Object.keys(b.day.crops), ...Object.keys(b.research), ...COLUMNS, ...MARKS,
       '', 'day', 'night', 'normal', 'sparing', 'luxury', 'overwork', 'cure',
+      'count', 'stock', 'endless',
       'build', 'demolish', 'move', 'mountMove', 'crop', 'module', 'upgrade',
       'count', 'stock', 'endless',
     ]);

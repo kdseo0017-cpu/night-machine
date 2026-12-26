@@ -6,9 +6,10 @@ import type { TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { CommandResult } from '../../core/types';
 import { at, type Battle, type Board } from './battle';
+import { bunkerBox, hullGap2, isGuarded } from './bunker';
 import { hourTicks } from './calendar';
 import { eachDeckTile, footprint, landAt, layGround, modulesOf, objectDef } from './derive';
-import { addAll, addTo, change, fits, kindsIn, lay, lift, objectAt, rankOf, room, total } from './goods';
+import { addAll, addTo, change, fits, kindsIn, lay, lift, objectAt, rankOf, room, total, type Pile } from './goods';
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor, swapSpots } from './placement';
@@ -76,7 +77,10 @@ export function markDig(g: Battle, tiles: readonly TileIndex[], on: boolean): Co
   if (there.length === 0) return no('noRock');
   const near = on ? there.filter((t) => inDigReach(g, t)) : there;
   if (near.length === 0) return no('tooFar');
-  const changed = near.filter((t) => isMarked(g, t) !== on);
+  // Nobody goes near monsters that stand around a bunker.
+  const safe = on ? near.filter((t) => !isGuarded(g, t)) : near;
+  if (safe.length === 0) return no('guards');
+  const changed = safe.filter((t) => isMarked(g, t) !== on);
   if (changed.length === 0) return no('unchanged');
   for (const t of changed) {
     if (on) marked[keyOf(g, t)] = true;
@@ -102,6 +106,18 @@ function leaveHeap(g: Battle, tile: TileIndex): void {
   for (const item of kindsIn(g.cfg, pile.goods)) addTo(heap, g.cfg, item, pile.goods[item] ?? 0, pile.fresh[item] ?? 1);
 }
 
+/** Goods for which there is no bare floor at all on the machine: they fall on the ground beside it, and stay behind when it drives. */
+export function fallsOff(g: Battle, around: TileIndex, pile: Pile): void {
+  const { width, height, enclosed, bunker } = g.d;
+  const far = (t: TileIndex): number => ((t % width) - (around % width)) ** 2 + (Math.floor(t / width) - Math.floor(around / width)) ** 2;
+  let to = -1;
+  for (let t = 0; t < width * height; t++) {
+    if (offDeck(g, t) && enclosed[t] !== 1 && !bunker.has(t) && !landAt(g.d, g.cfg, t)?.blocksMove && (to < 0 || far(t) < far(to))) to = t;
+  }
+  for (const item of kindsIn(g.cfg, pile.goods)) lay(g, to, item, pile.goods[item] ?? 0, pile.fresh[item] ?? 1);
+  if (g.b.travel.phase === 'moving') leaveHeap(g, to);
+}
+
 /** Nobody gets to ground that the deck has closed in: what lies there is left behind until the machine has moved on. */
 export function leaveEnclosed(g: Battle): void {
   for (const key of Object.keys(g.b.stock)) if (g.d.enclosed[Number(key)] === 1) leaveHeap(g, Number(key));
@@ -122,8 +138,18 @@ export function findAgain(g: Battle): void {
   }
 }
 
-/** The machine crushes the rocks in its way. */
+/** The machine crushes the rocks and the empty bunkers in its way. */
 export function crushRocks(g: Battle): void {
+  const { b, cfg, d } = g;
+  b.rescue.empty = b.rescue.empty.filter((at) => {
+    const box = bunkerBox(cfg, at);
+    if (hullGap2(b, box) > cfg.land.clearance ** 2) return true;
+    for (let i = 0; i < box.w * box.h; i++) {
+      const tile = tileOfGround(b, `${box.x + (i % box.w)},${box.y + Math.floor(i / box.w)}`, d.width, d.height);
+      if (tile >= 0) g.ctx.emit({ type: 'land.crushed', tile });
+    }
+    return false;
+  });
   for (const tile of crush(g.cfg, g.d.seed, g.b, g.d.width, g.d.known)) {
     delete g.b.land.marked[keyOf(g, tile)];
     g.ctx.emit({ type: 'land.crushed', tile });
