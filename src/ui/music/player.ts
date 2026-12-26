@@ -8,7 +8,9 @@ import { weave } from './voices';
 
 /** A long pause: after so many real seconds the music goes down to this much of itself, in so many seconds [Claude, for testing]. */
 export const REST = { after: 20, to: 0.25, in: 6 };
-/** Nothing above this passes: loops of few samples leave a trace of themselves up there, and the music stays dark. */
+/** The music steps back: how far under the siren, and for how long and how far when something is heard that the player needs. [Claude, for testing] */
+export const YIELD = { siren: 0.4, cue: 0.45, seconds: 0.9, down: 0.12, up: 1.5 };
+/** Nothing above this passes of what is made in code: loops of few samples leave a trace of themselves up there, and the music stays dark. */
 const TOP = 5200;
 /** How far to the side the two of a wide layer sound. */
 const SIDE = 0.65;
@@ -37,6 +39,14 @@ export class Music {
   readonly made = new Map<SourceId, number>();
   private audio: BaseAudioContext | null = null;
   private bus: GainNode | null = null;
+  /** Before the bus: what the voices made in code pass through. A file goes straight to the bus, as it was made. */
+  private dull: BiquadFilterNode | null = null;
+  /** After the bus: how far the music steps back for what the player needs to hear. */
+  private front: GainNode | null = null;
+  private back = 1;
+  /** Seconds for which it still makes way, and whether the siren sounds. */
+  private way = 0;
+  siren = false;
   private epoch = 0;
   private readonly buffers = new Map<SourceId, AudioBuffer>();
   private readonly voices = new Map<SourceId, Voice>();
@@ -56,10 +66,17 @@ export class Music {
     this.audio = audio;
     this.epoch = audio.currentTime;
     this.bus = audio.createGain();
-    const top = audio.createBiquadFilter();
-    top.type = 'lowpass';
-    top.frequency.value = TOP;
-    this.bus.connect(top).connect(out);
+    this.front = audio.createGain();
+    this.bus.connect(this.front).connect(out);
+    this.dull = audio.createBiquadFilter();
+    this.dull.type = 'lowpass';
+    this.dull.frequency.value = TOP;
+    this.dull.connect(this.bus);
+  }
+
+  /** A wall falls, an otter goes down: nothing in the music may hide it [ops 2026-12-26]. */
+  makeWay(): void {
+    this.way = YIELD.seconds;
   }
 
   /** Makes the layers one after another, those of the moment first and then those that must not be late. */
@@ -92,12 +109,13 @@ export class Music {
 
   /** Called on every frame; `real` = seconds since the last one. */
   follow(facts: Facts, driving: boolean, paused: boolean, real: number): void {
-    const { follower, audio, bus } = this;
+    const { follower, audio, bus, front } = this;
     const was = follower.situation;
     follower.follow(facts, real);
     this.driving = driving;
     this.still = paused && facts.started ? this.still + real : 0;
-    if (!audio || !bus) return;
+    this.way = Math.max(0, this.way - real);
+    if (!audio || !bus || !front) return;
     if (!this.making && !this.off) {
       this.making = true;
       void this.make();
@@ -108,16 +126,21 @@ export class Music {
       this.resting = resting;
       ease(bus.gain, resting ? REST.to : 1, now, resting ? REST.in : 1.5);
     }
+    const back = Math.min(this.siren ? YIELD.siren : 1, this.way > 0 ? YIELD.cue : 1);
+    if (back !== this.back) {
+      ease(front.gain, back, now, back < this.back ? YIELD.down : YIELD.up);
+      this.back = back;
+    }
     const holding = follower.hold > 0;
     const set = `${follower.situation} ${holding} ${driving} ${this.off}`;
     if (set !== this.set || was !== follower.situation) {
       this.set = set;
-      this.turn(audio, bus, now, holding);
+      this.turn(audio, now, holding);
     }
     for (const v of this.voices.values()) if (v.playing.length > 0 && now > v.ends) this.stop(v);
   }
 
-  private turn(audio: BaseAudioContext, bus: GainNode, now: number, holding: boolean): void {
+  private turn(audio: BaseAudioContext, now: number, holding: boolean): void {
     const { situation } = this.follower;
     const piece = PIECES[situation];
     const levels = this.off ? {} : mix(situation, holding, this.driving);
@@ -131,7 +154,8 @@ export class Music {
       if (!v) {
         const gain = audio.createGain();
         gain.gain.value = 0;
-        gain.connect(bus);
+        const way = 'voice' in (SOURCES[id] as Source) ? this.dull : this.bus;
+        if (way) gain.connect(way);
         this.voices.set(id, (v = { gain, playing: [], level: 0, ends: 0 }));
       }
       if (level > 0 && v.playing.length === 0) this.run(audio, v, id, buffer, now);
@@ -143,7 +167,7 @@ export class Music {
   }
 
   private run(audio: BaseAudioContext, v: Voice, id: SourceId, buffer: AudioBuffer, now: number): void {
-    for (const side of WIDE.has(id) ? [-1, 1] : [0]) {
+    for (const side of WIDE.has(id) && 'voice' in (SOURCES[id] as Source) ? [-1, 1] : [0]) {
       const s = audio.createBufferSource();
       s.buffer = buffer;
       s.loop = true;

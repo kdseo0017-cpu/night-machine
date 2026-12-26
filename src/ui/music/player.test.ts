@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PIECES } from './pieces';
-import { mix, Music, REST } from './player';
+import { mix, Music, REST, YIELD } from './player';
 import { SITUATIONS, TIMES, type Facts } from './situation';
 
 /** As much of an audio context as the player needs, with the levels it is led to. */
@@ -69,6 +69,23 @@ describe('the player', () => {
     p.pass(0.3, { ...calm, run: 2 });
     p.pass(PIECES.dark.out * 3, { ...calm, run: 2, dark: true });
     expect(p.heard()).toEqual(layers('dark'));
+  });
+
+  it('steps back under the siren and for what the player needs to hear, and rises again', () => {
+    const p = player();
+    const [, front] = p.buses;
+    p.pass(1, calm);
+    p.music.siren = true;
+    p.pass(1, { ...calm, raid: true });
+    expect(front?.gain.to).toBe(YIELD.siren);
+    p.music.siren = false;
+    p.pass(0.1, { ...calm, raid: true });
+    expect(front?.gain.to).toBe(1);
+    p.music.makeWay();
+    p.pass(0.2, { ...calm, raid: true });
+    expect(front?.gain.to).toBe(YIELD.cue);
+    p.pass(YIELD.seconds, { ...calm, raid: true });
+    expect(front?.gain.to).toBe(1);
   });
 
   it('goes down in a long pause and comes back, and is not there for a player who has switched it off', () => {

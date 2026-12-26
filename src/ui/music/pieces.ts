@@ -16,7 +16,9 @@ export const BAR = 4 * BEAT;
 
 export type VoiceId = 'floor' | 'wind' | 'metal' | 'breath' | 'warm' | 'glass' | 'strain' | 'heart' | 'drive' | 'anvil' | 'engine' | 'tracks' | 'rumble';
 
-/** A voice made in code: seconds of its loop and the samples in each of them (deep ones need few). A file: its address, or a `data:` address in the single page. */
+/**
+ * Files that belong together, such as a calm and a wild version of one piece, run in step when they are equally long: all loops go by one clock.
+ * A voice made in code: seconds of its loop and the samples in each of them (deep ones need few). A file: its address, or a `data:` address in the single page. */
 export type Source = { voice: VoiceId; seconds: number; rate: number } | { file: string };
 
 export const SOURCES = {

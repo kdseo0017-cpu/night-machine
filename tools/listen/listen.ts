@@ -20,6 +20,8 @@ class Stage {
   burnt = true;
   guns = false;
   private shots = 0;
+  /** The siren sounds with the alarm until the first shot, as with the lever up. */
+  private alarm = false;
 
   show(to: Situation): void {
     const plain = { ...this.facts, started: to !== 'title', dark: false, warned: false, raid: false, fought: false };
@@ -44,15 +46,25 @@ class Stage {
     }
   }
 
+  /** A wall falls or an otter goes down: the music makes way. */
+  cue(name: 'collapse' | 'otterDown'): void {
+    this.sound.play(name);
+    this.sound.music.makeWay();
+  }
+
   step(real: number): void {
     const { sound, facts } = this;
     const { situation } = sound.music.follower;
     sound.accompany(facts, this.driving, this.paused, this.burnt, real);
     const fights = facts.raid && facts.fought;
-    sound.follow(fights ? 1 : facts.dark && this.driving ? 0.45 : 0, false, this.paused, facts.started);
+    const alarm = facts.raid && !facts.fought && !facts.dark;
+    if (alarm && !this.alarm) sound.play('alarm');
+    this.alarm = alarm;
+    sound.follow(fights ? 1 : facts.dark && this.driving ? 0.45 : 0, alarm, this.paused, facts.started);
     if (!this.guns || !fights || this.paused || situation !== 'raid') return;
     // About what a middling base fires.
     this.shots += real;
+    if (Math.random() < real / 6) this.cue(Math.random() < 0.6 ? 'collapse' : 'otterDown');
     while (this.shots > 0.11) {
       this.shots -= 0.11;
       const at = { x: Math.random() * 24 - 12, y: 0 };
@@ -105,6 +117,7 @@ if (document.getElementById('situations')) {
     });
   }
   for (const k of ['guns', 'driving', 'burnt', 'paused'] as const) byId(k).addEventListener('click', () => { stage[k] = !stage[k]; });
+  for (const k of ['collapse', 'otterDown'] as const) byId(k).addEventListener('click', () => { stage.sound.start(); stage.cue(k); });
   byId('mute').addEventListener('click', () => { volumes.muted = !volumes.muted; apply(); });
   document.addEventListener('visibilitychange', () => stage.sound.sleep(document.hidden));
   apply();

@@ -194,6 +194,7 @@ export class Sound {
   accompany(facts: Facts, driving: boolean, paused: boolean, burnt: boolean, real: number): void {
     const { follower } = this.music;
     const before = follower.hold;
+    this.music.siren = this.alarm !== null && this.alarm.open && this.alarm.left > 0;
     this.music.follow(facts, driving, paused, real);
     if (follower.hold > before) this.quiet(burnt);
     // Something happens before it is over.

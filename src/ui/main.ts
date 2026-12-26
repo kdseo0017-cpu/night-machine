@@ -867,6 +867,9 @@ function gather(gap: number): void {
 /** With one of these a fight has begun. */
 const FIRED: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(['shot', 'flame', 'shell.fired', 'wall.struck', 'raid.contact']);
 
+/** What the player has to hear through the music. */
+const NEEDED: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(['structure.wrecked', 'breach', 'otter.down']);
+
 let last = performance.now();
 /** How many turrets there were when the breaker clicked last. */
 let broke = -1;
@@ -967,6 +970,7 @@ function accompany(events: readonly GameEvent[], real: number): void {
   if (events.some((e) => e.type === 'flame')) fight.burnt = true;
   // A game opened in the middle of a raid knows from its record that the monsters have arrived.
   if (b.raid && ((b.records.at(-1)?.contactTick ?? -1) >= 0 || events.some((e) => FIRED.has(e.type)))) fight.fought = true;
+  if (events.some((e) => NEEDED.has(e.type))) sound.music.makeWay();
   const { dark, toDark } = session.sky;
   const warned = !dark && toDark <= session.sim.config.battle.era.warningHours * session.hourTicks;
   const raid = b.raid !== null;

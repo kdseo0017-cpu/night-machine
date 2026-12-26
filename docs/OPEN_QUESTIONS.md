@@ -1284,9 +1284,12 @@ Ordered by the director on 2026-12-26: the seat for the music, the quiet after a
 - **MU-R9 When a run ends,** lost or won, the piece after a battle plays.
 - **MU-R10 Places for sounds to come,** silent now: last rounds of a magazine, empty breech, reloading, a case that falls, a case trodden on. Every shot already asks for the falling case; the others wait for a rule that knows of magazines or of cases on the floor.
 
+- **MU-R11 The music makes way** [ops: the siren stays in front, and nothing may hide what the player needs to hear]. Under the siren it is at two fifths and rises within a second and a half when the siren ends. When a structure falls, the hull is breached or an otter goes down it is at under a half for about a second.
+- **MU-R12 Files later.** A layer is a voice made in code or a file. Two versions of one piece run in step if they are equally long, and a file is fetched by its address, so it can lie beside the page or inside it. A page opened straight from the disk may not fetch a file beside it: there it has to be built in. A stereo track of three minutes takes about 66 MB of memory once it is unpacked. What is used is listed in `docs/design/audio-sources.md`.
+
 ### Found while building
 
-- The effects alone go past the limit when "volume" stands at 100 and many guns and blasts sound together: it did so before the music. At the 70 it starts with, the fights that were tried ended 0.3 to 1.1 dB below it.
+- The effects alone go past the limit when many guns and blasts sound together: well past it with "volume" at 100, as before the music, and at the 70 it starts with just barely when a wall falls on top (0.1 dB in one fight tried, 0.3 to 1.1 dB below it in the others). Not mended; a soft ceiling at the very end would do it.
 - The short melodies that are left (the light returns, the run is lost, power comes on) are in another key than the music. Whether they stay is for the director.
 
 ## Power while placing and in a raid (2026-12-25)
