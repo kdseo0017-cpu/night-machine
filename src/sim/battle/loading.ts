@@ -1,7 +1,7 @@
 /**
  * Who brings a turret its ammunition [ops 2026-12-26, for testing]. Between raids that is the first of all hauling after the
  * generator's fuel, and for a turret with little left it comes before other work (./work.ts). From the alarm on everybody who
- * is up and may haul goes for it, and once the lever is down one otter at a time or a few of them (./mind.ts). The player can
+ * is up and may haul goes for it, and once the fight begins one otter at a time or a few of them (./mind.ts). The player can
  * send any otter (./errands.ts). What is in the stores: ./rounds.ts.
  */
 import type { TileIndex } from '../map/types';
