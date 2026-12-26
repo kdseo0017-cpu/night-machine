@@ -240,7 +240,7 @@ export class Rockets implements Guest {
   private readonly tip: [number, number, number] = [0, 0, 0];
 
   constructor(private readonly stage: Stage, posts: readonly Post[], private readonly harm: Harm) {
-    this.models = buildModel(() => build({ cap: 4 }), (rig) => litRig(rig)); // no lit rim: by night it makes steel look like glass
+    this.models = buildModel(() => build({ cap: 4 }), (rig) => litRig(rig, { edge: true }));
     this.models.begin();
     this.models.end();
     stage.scene.add(this.models);
