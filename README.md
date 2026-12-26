@@ -19,3 +19,8 @@ Files for the branch `claude/weapons-thermite`; no code here.
   `thermite-07-*-1226-1256`: great blows lead, pale iron on black slag with thin cracks, a torn rim with stragglers, scorched sand, air drawn in, an unbroken line of flight; four guns on one wall a third of a second apart, side by side and all on one place (these two carry no label in the picture).
   `thermite-08-*-1226-1531`: the last round of the look: one gun by night, near; four guns by day in light quality at the distance of the game; the course in twelve moments, in seconds after the shot. Code: commit 540e392.
 - `round9/`: round 9, for one thing alone: by night the cooled ground no longer shines by itself. One gun by night, four guns by day (light quality, distance of the game), the course in twelve moments, and round 8 and 9 side by side, night, cooled (8 s after the shot). Code: commit aa39ab0.
+
+## ground01 (2026-12-26)
+
+The ground when two weapons strike one place: thermite, then twelve rockets. Left before, right after; 8.2, 12 and 14.5 s
+(thermite fired at 1 s, rockets from 5 s). `bare` = the same moments with all smoke, fire and dust left out, to judge the ground alone.
