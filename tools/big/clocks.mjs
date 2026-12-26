@@ -16,6 +16,8 @@ const CALLS = {
     ['accompany(events, real)', 'music'],
   ],
   'src/ui/look/painter.ts': [
+    ['this.goOn(slow)', 'painter: the deck anew'],
+    ['this.rebuild(board)', 'painter: a wall is gone'],
     ['this.maps.go(slow ? Infinity : BAKE_MS)', 'painter: light of the rooms'],
     ['this.fx.update(board, show, dt)', 'painter: effects go on'],
     ['this.fx.light(rig, show, tick)', 'painter: light of the effects'],

@@ -132,9 +132,21 @@ describe('the light at the walls and on a bare deck', () => {
     deck.start(plan((x, y) => ring(x, y) && y !== 24));
     let pictures = 1;
     for (; !deck.go(); pictures++) expect(now()).toEqual(whole);
-    expect(pictures).toBeGreaterThan(2);
+    expect(pictures).toBeGreaterThan(5);
     expect(numbers()).toEqual(broken);
     deck.dispose();
+  });
+
+  it('a place asks only the lamps that can reach it', () => {
+    const grid = { width: 50, height: 50, blocks: new Uint8Array(2500) };
+    const place = { hull: row, grid, structure: () => null };
+    let asked = 0;
+    const lamp = (x: number, z: number) => ({ zone: 0, x, get z() { asked++; return z; } });
+    const far = Array.from({ length: 10 }, (_, i) => lamp(14.5, 400 + i));
+    new LightMaps().bake({ ...place, rooms: rooms(place), strips: far, edge: [], heart: { x: 14.5, y: 24.5 }, pillars: [] });
+    // Once for all, and once in every row, of which there are four to a tile.
+    expect(asked).toBeLessThan(far.length * (4 * 60 + 2));
+    expect(asked).toBeGreaterThan(0);
   });
 
   it('is worked out over several pictures, and the newest walls count in the end', () => {

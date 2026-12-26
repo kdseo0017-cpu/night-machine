@@ -12,7 +12,8 @@
  *                                                 longest, and what is built and sent in them. It is played twice, and of
  *                                                 each picture the shorter time counts: what is slow by chance drops out
  *   node tools/look-bench.mjs parts [options]     --seconds=10 of play: our own script's time in each part of a picture, the middle, the slowest of
- *                                                 twenty and of a hundred. Played three times, the shortest time of each picture counts
+ *                                                 twenty and of a hundred. Played three times, the shortest time of each picture counts.
+ *                                                 --wreck: a wall falls every two thirds of a second; --slowest: the parts of the twelve slowest pictures
  *   node tools/look-bench.mjs diff <before> <after> [folder]   compares two such folders, pixel by pixel
  *
  *   --page=dist/look-bench.html  --scenes=day,night,...  --size=1680x900  --quality=high|low|light  --speed=1  --jobs=2
@@ -367,18 +368,20 @@ async function parts() {
     let best = null, hash = '';
     for (let round = 0; round < 3; round++) {
       const page = await open(browser, scene, 0.5, true);
-      const r = await page.evaluate((n) => {
-        bench.dry = true;
+      const r = await page.evaluate(({ n, wreck }) => {
+        bench.dry = bench.live = true;
+        const { map } = nightMachine.world().state, walls = Object.keys(map.base).filter((k, i) => i % 7 === 0 && !map.base[k].wrecked);
         const spent = {}, out = [];
         globalThis.clocked = (name, run) => { const t = bench.real(); try { return run(); } finally { spent[name] = (spent[name] ?? 0) + bench.real() - t; } };
         for (let i = 0; i < n; i++) {
           for (const k of Object.keys(spent)) spent[k] = 0;
+          if (wreck && i % 40 === 0 && walls.length > 0) nightMachine.send({ type: 'debug.wreck', tile: Number(walls.shift()) });
           const t = bench.real();
           bench.step(1 / 60);
           out.push({ ...spent, 'the whole picture': bench.real() - t });
         }
         return { out, hash: nightMachine.hash(), left: nightMachine.monsters().length };
-      }, n);
+      }, { n, wreck: args.includes('--wreck') });
       await page.close();
       if (best && hash !== r.hash) console.log(`${scene}: the games differ: the times are not comparable`);
       hash = r.hash;
@@ -391,6 +394,7 @@ async function parts() {
     console.log(`\n${scene}  ${QUALITY} ${W}x${H}, speed ${SPEED}, ${n / 60} s, ${left} monsters at the end, world ${hash}\n  ${''.padEnd(32)} middle  1 in 20 1 in 100  longest`);
     const names = [...new Set(best.flatMap((x) => Object.keys(x)))];
     const list = names.map((name) => { const t = best.map((x) => x[name] ?? 0).sort((a, b) => a - b), at = (k) => t[Math.min(t.length - 1, Math.floor(k * t.length))]; return [name, at(0.5), at(0.95), at(0.99), at(1)]; });
+    if (args.includes('--slowest')) for (const [i, x] of best.map((x, i) => [i, x]).sort((a, b) => b[1]['the whole picture'] - a[1]['the whole picture']).slice(0, 12)) console.log(`  picture ${i}: ${Object.entries(x).filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`);
     for (const [name, ...t] of list.filter((x) => x[2] >= 0.05).sort((a, b) => b[2] - a[2])) console.log(`  ${name.padEnd(32)}${t.map((v) => v.toFixed(2).padStart(7)).join('  ')}`);
   }
 }

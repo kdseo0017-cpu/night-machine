@@ -53,7 +53,7 @@ import { World } from './world';
 const PIXELS: Record<Quality, number> = { high: 2_100_000, low: 1_100_000, light: 650_000 };
 const EYE = 80;
 /** Milliseconds of a picture for the light of the rooms, while a new wall changes it. */
-const BAKE_MS = 4;
+const BAKE_MS = 2.5;
 
 const { head: HEADS, keep: KEPT } = scheme.light;
 const head: LampDef = { ...HEADS.night, color: HEADS.night.color.clone() };
@@ -219,11 +219,15 @@ export class LookPainter implements Painter {
     const { deck } = board.b;
     const tick = session.tickNow;
     const { camera: look } = show;
-    if (this.mapRev !== board.d.mapRev || this.objectsRev !== board.d.objectsRev || this.tier !== board.b.tier) this.rebuild(board);
+    const changed = this.mapRev !== board.d.mapRev || this.objectsRev !== board.d.objectsRev || this.tier !== board.b.tier;
+    if (changed) this.rebuild(board);
     // Where pictures are slow anyway, one more slow one is better than old light for a second.
     const slow = real > 1 / 20;
-    this.goOn(slow);
-    this.maps.go(slow ? Infinity : BAKE_MS);
+    // The picture in which a wall falls has enough to do: the new deck and its light begin with the next one.
+    if (slow || !changed) {
+      this.goOn(slow);
+      this.maps.go(slow ? Infinity : BAKE_MS);
+    }
     const dt = session.paused ? 0 : real;
     this.fx.rush = session.speed;
     this.fx.update(board, show, dt);
@@ -446,11 +450,12 @@ export class LookPainter implements Painter {
       pillars: heart ? [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: at.x + sx * pillars.at, z: at.y + sz * pillars.at, half: pillars.half }))) : [],
     });
     const shape = JSON.stringify([hull.parts, b.tier]);
-    // A deck of another shape is there at once; so is the one under way before it is replaced by the next.
-    this.goOn(true);
-    this.deck.start(deck);
-    this.lights = next;
-    if (shape !== this.shape) this.goOn(true);
+    // A deck of another shape is there at once. Otherwise the one under way is brought to its end first, and of those that wait only the newest counts.
+    this.waiting = { deck, lights: next };
+    if (shape !== this.shape) {
+      this.lights = null;
+      this.goOn(true);
+    }
     this.shape = shape;
     this.pods.layout(hull);
     const rects = (this.rects = rectsOf(hull, MAX_HULL));
@@ -464,12 +469,20 @@ export class LookPainter implements Painter {
   private shape = '';
   /** The plan of the light, wanted as soon as the deck under way is ready: that one knows where the lamps are. */
   private lights: (() => LightPlan) | null = null;
-  /** Goes on with the deck under way, by one part or to its end. */
+  private waiting: { deck: DeckPlan; lights: () => LightPlan } | null = null;
+  /** Goes on with the deck under way, by one part, or to the end of all that wait. */
   private goOn(all: boolean): void {
-    if (!this.lights) return;
-    while (!this.deck.go()) if (!all) return;
-    this.maps.bake(this.lights());
-    this.lights = null;
+    do {
+      if (!this.lights) {
+        if (!this.waiting) return;
+        this.deck.start(this.waiting.deck);
+        this.lights = this.waiting.lights;
+        this.waiting = null;
+      }
+      if (!this.deck.go()) continue;
+      this.maps.bake(this.lights());
+      this.lights = null;
+    } while (all);
   }
 
   private aim([dx, dy]: readonly [number, number]): void {
