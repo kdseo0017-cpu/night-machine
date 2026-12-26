@@ -75,7 +75,7 @@ abstract class Fires {
       name,
       uniforms: {
         ...sharedUniforms('uHull', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uEat', 'uEatBand'),
-        tA: { value: bake.stacks.a }, tAux: { value: bake.stacks.aux }, uSoot: { value: new THREE.Vector3(...SMOKE.color) },
+        tA: { value: bake.stacks.a }, tAux: { value: bake.stacks.aux }, uSoot: { value: new THREE.Vector3(...SMOKE.color) }, uMoments: EVEN_OF,
       },
       vertexShader, fragmentShader,
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -117,6 +117,9 @@ abstract class Fires {
 /** Two moments of a bake and how far between them. */
 export type Between = readonly [number, number, number];
 
+/** Moments of the loop that lie over each other where a jet burns evenly; the tools compare it with fewer. */
+export const EVEN_OF = { value: 4 };
+
 export interface Jet {
   /** The nozzle: x, height, z. */
   at: readonly [number, number, number];
@@ -132,7 +135,7 @@ export interface Jet {
   /** Its length, 1 = as it was baked, and brightness. */
   long: number;
   bright: number;
-  /** 0-1: how evenly it burns. At 1 it is the mean of four moments of its loop: the same stream, but its tongues do not flicker. */
+  /** 0-1: how evenly it burns. At 1 it is the mean of `EVEN_OF` moments of its loop: the same stream, but its tongues do not flicker. */
   even: number;
 }
 /** Look numbers of the jet; `white` = how much brighter and hotter the thin stream is over its first `stream` tiles. [Claude, for testing] */
@@ -167,7 +170,7 @@ export class Jets extends Fires {
         vSky = ${SKY};
         gl_Position = projectionMatrix * viewMatrix * vec4(p.x, y, p.y, 1.0);
       }`, /* glsl */ `
-      uniform float uEat; uniform vec2 uEatBand;
+      uniform float uEat; uniform vec2 uEatBand; uniform float uMoments;
       varying vec2 vUv; varying vec2 vAt; flat varying vec3 vNow; flat varying vec4 vThen; flat varying vec3 vHow; varying vec3 vSky;
       ${READ}
       const vec2 SIZE = ${size};
@@ -178,11 +181,11 @@ export class Jets extends Fires {
           // Its tongues race through every place of the picture, several in a second. Other moments of the loop on top keep it steady.
           const vec2 LOOP = vec2(${s.loop[0].toFixed(1)}, ${(s.loop[1] - s.loop[0]).toFixed(1)});
           vec4 sum = vec4(q.xyz, q.w * q.z);
-          for (float i = 1.0; i < 4.0; i++) {
-            vec4 e = nmBetween(vUv, LOOP.x + mod(vNow.xy - LOOP.x + floor(LOOP.y * i / 4.0), LOOP.y), vNow.z, DT, SIZE);
+          for (float i = 1.0; i < uMoments; i++) {
+            vec4 e = nmBetween(vUv, LOOP.x + mod(vNow.xy - LOOP.x + floor(LOOP.y * i / uMoments), LOOP.y), vNow.z, DT, SIZE);
             sum += vHow.z * vec4(e.xyz, e.w * e.z);
           }
-          sum /= 1.0 + 3.0 * vHow.z;
+          sum /= 1.0 + (uMoments - 1.0) * vHow.z;
           q = vec4(sum.xyz, sum.w / max(sum.z, 1e-4));
         }
         if (vThen.w > 0.001) {

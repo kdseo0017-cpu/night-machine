@@ -12,6 +12,8 @@ export interface Scene {
   weapons: Partial<Record<Id, { count?: number; at: number; places?: readonly Place[]; aim?: Spot }>>;
   /** Seconds until all of it has been seen once. */
   long: number;
+  /** Seen from as near as the game allows. */
+  near?: boolean;
   /** The game's own guns; without them no weapon of the game fires. */
   guns?: { turrets: readonly Spot[]; mortars: readonly Spot[]; flames: readonly Spot[] };
   /** The crowd in heaps: middle, how wide, and its share. */

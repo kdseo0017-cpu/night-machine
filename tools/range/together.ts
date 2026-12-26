@@ -6,6 +6,7 @@ import type { GameEvent } from '../../src/sim/types';
 import { KIT } from '../../src/ui/look/kit';
 import { shelled } from '../../src/ui/look/kit/things';
 import { unpacked } from '../../src/ui/look/gl/baked';
+import { EVEN_OF } from '../../src/ui/look/gl/fire';
 import { LookPainter } from '../../src/ui/look/painter';
 import type { Quality } from '../../src/ui/painter';
 import { NO_SIGNS } from '../../src/ui/signs';
@@ -32,6 +33,7 @@ const PLACES: Record<Id, readonly Place[]> = {
 const late = { autocannon: { count: 2, at: 1 }, thermite: { at: 2 }, rockets: { at: 2.4 }, rail: { at: 3 }, pulse: { at: 3.6 } };
 export const SCENES: Record<string, Scene> = {
   ...FIVE,
+  near: { name: '불길, 가장 가까이', long: 8, near: true, look: [17.6, 8, -2.5], weapons: {}, guns: { turrets: [], mortars: [], flames: [[5, 0], [7, 0], [9, 0], [11, 0]] } },
   none: { name: '무기 없음', weapons: {}, long: 6 },
   ...Object.fromEntries(MOUNTS.map((m) => [m.id, { name: m.name, weapons: { [m.id]: { at: m.id === 'light' ? 6 : 1 } }, long: m.id === 'light' ? 13 : 9 }])),
   two: { name: '로켓 2대', weapons: { rockets: { count: 2, at: 1 } }, long: 9 },
@@ -169,6 +171,8 @@ function centre(): void {
   const across = innerWidth / Math.max(1, innerHeight);
   // As much is seen up and down in a narrow window as in a wide one.
   const [wide, x, y] = scene().look ?? [40, 10, -2];
+  // As near as the game lets one go.
+  if (scene().near) return look(11, x, y);
   look(wide * Math.max(0.625, across / 1.6), x, y);
 }
 
@@ -277,7 +281,7 @@ const say = (text: string): void => {
   byId('now').hidden = text === '';
 };
 /** One scene at real speed, in lines for a person. */
-async function run(quality: Quality, id: string, stopped: () => boolean): Promise<string | null> {
+async function run(quality: Quality, id: string, name: string, stopped: () => boolean): Promise<string | null> {
   change({ quality, scene: id, sky: 'night' });
   // Every start builds the weapons anew: their sheets have to be there, and every shader has to be built, before the clock runs.
   for (let i = 0; !ready() || i < 40; i++) {
@@ -304,7 +308,7 @@ async function run(quality: Quality, id: string, stopped: () => boolean): Promis
   const canvas = [...view.querySelectorAll('canvas')].find((c) => c.getContext('webgl2'));
   const whole = (v: number): string => v.toFixed(0), one = (v: number): string => v.toFixed(1);
   const mean = all.reduce((p, q) => p + q, 0) / all.length;
-  return `${QUALITIES[quality]} ${scene().name.slice(0, 1)}: 1초에 ${whole(1000 / mean)}장, 느린 1% ${whole(1000 / worst(all))}장, 가장 긴 장 ${whole(Math.max(...all))}ms, 계산 ${one(middle(script))}/${one(worst(script))}ms, 그래픽카드 ${cardMs === null ? '-' : `${one(cardMs)}ms`}, 그리기 ${drawCalls}번, 그림 ${canvas?.width}×${canvas?.height}`;
+  return `${QUALITIES[quality]} ${name}: 1초에 ${whole(1000 / mean)}장, 느린 1% ${whole(1000 / worst(all))}장, 가장 긴 장 ${whole(Math.max(...all))}ms, 계산 ${one(middle(script))}/${one(worst(script))}ms, 그래픽카드 ${cardMs === null ? '-' : `${one(cardMs)}ms`}, 그리기 ${drawCalls}번, 그림 ${canvas?.width}×${canvas?.height}`;
 }
 /** Plays the five scenes one after another in this window and says how fast they ran. */
 async function measure(): Promise<void> {
@@ -319,16 +323,22 @@ async function measure(): Promise<void> {
   byId('result').hidden = true;
   const was = { ...set };
   const rows: string[] = [];
-  const jobs = (Object.keys(QUALITIES) as Quality[]).flatMap((quality) => Object.keys(FIVE).map((id) => [quality, id] as const));
-  for (const [i, [quality, id]] of jobs.entries()) {
+  type Job = readonly [Quality, string, string, number];
+  const jobs: Job[] = (Object.keys(QUALITIES) as Quality[]).flatMap((quality) => Object.entries(FIVE).map(([id, s]): Job => [quality, id, s.name.slice(0, 1), 4]));
+  // What the calmer fire of the flame turrets costs where it costs most.
+  for (const n of [1, 2, 4]) jobs.push(['light', 'near', `불길 가까이 ${n}겹`, n]);
+  const layers = EVEN_OF.value;
+  for (const [i, [quality, id, name, n]] of jobs.entries()) {
+    EVEN_OF.value = n;
     say(`${i + 1} / ${jobs.length} · 화질 ${QUALITIES[quality]} · ${SCENES[id]?.name} · 그만두려면 Esc`);
-    const row = await run(quality, id, () => why !== '');
+    const row = await run(quality, id, name, () => why !== '');
     if (row === null) break;
     rows.push(row);
   }
   removeEventListener('keydown', stop);
   document.removeEventListener('visibilitychange', stop);
   say('');
+  EVEN_OF.value = layers;
   change(was);
   const gl = document.createElement('canvas').getContext('webgl2');
   const info = gl?.getExtension('WEBGL_debug_renderer_info');
@@ -368,6 +378,7 @@ if (!FILM) requestAnimationFrame(frame);
     change(rest);
   },
   scene: () => set.scene,
+  layers: (n: number) => (EVEN_OF.value = n),
   /** The same moment under another sky; nothing starts again. */
   under: (sky: Settings['sky']) => {
     set.sky = sky;
