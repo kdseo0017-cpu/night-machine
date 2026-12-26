@@ -572,7 +572,7 @@ export class Stage implements Painter {
       ctx.fill();
       if (dark) pool(ctx, null, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, 0.42, [255, 42, 28], 0.6);
       ctx.globalAlpha = 1;
-      if (v.burns > 0) drawJet(ctx, x, y, v.angle, now, cfg.weapons[mount.def]?.range ?? 0);
+      if (v.burns > 0) drawJet(ctx, x, y, v.angle, now, cfg.weapons[mount.def]?.heatRange ?? 0);
     }
 
     // What fire has heated glows, from orange to yellow, over the ground's own temperature first at a fifth of the most.

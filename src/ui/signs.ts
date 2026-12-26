@@ -6,6 +6,7 @@ import { footprint, objectDef, roomAt, type Box } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { rackAt, rackGroup } from '../sim/battle/goods';
 import { patchOf } from '../sim/battle/outside';
+import { reachOf } from '../sim/battle/byHand';
 import { buildProblem, coverage, fronts, jobTiles, otterFloor, servedFrom } from '../sim/battle/placement';
 import { hangsAt, hungBefore, outward, overField } from '../sim/battle/rig';
 import type { Job } from '../sim/battle/types';
@@ -86,6 +87,13 @@ export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: 
  */
 export function fieldTiles(board: Board, def: string, guns: readonly number[]): ReadonlySet<number> {
   return new Set(guns.flatMap((tile) => coverage(board, def, tile)));
+}
+
+/** The part of it in which they look for targets by themselves, for guns that reach further than that; else null. */
+export function lookTiles(board: Board, def: string, guns: readonly number[]): ReadonlySet<number> | null {
+  const weapon = board.cfg.weapons[def];
+  if (!weapon || reachOf(weapon) <= weapon.range) return null;
+  return new Set(guns.flatMap((tile) => coverage(board, def, tile, weapon.range)));
 }
 
 /** `watching` = a record is played: nothing can be ordered. */

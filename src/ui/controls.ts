@@ -104,7 +104,7 @@ export class Controls {
   every = false;
   /** The last left click, and the last order for a turret, for the second one of a double click. */
   private last = { tile: -1, at: -Infinity };
-  private aimedLast = { monster: -1, by: '', at: -Infinity };
+  private aimedLast = { target: -1, by: '', at: -Infinity };
   /** Has something been placed since the button went down? */
   private stroke = false;
   /** Where the stroke under way has put something last, or -1. */
@@ -179,7 +179,7 @@ export class Controls {
   /** How the launcher in hand or the picked turrets are aimed, or null. */
   aimed(board: Board): Aim | null {
     if (this.tool.kind === 'shock') return launcherAim(board, this.tool.otter, this.hover);
-    const turrets = turretAim(board, this.guns(board), this.monster);
+    const turrets = turretAim(board, this.guns(board), this.monster, this.hover);
     return turrets ?? (this.tool.kind === 'hand' ? gunAim(board, [this.sent(board)], this.meant(board)) : null);
   }
 
@@ -798,10 +798,20 @@ export class Controls {
     return true;
   }
 
-  /** Whoever hammers on a monster means it, and does not take the order back with every other click. */
-  private sendOnce(session: Session, order: GameCommand, monster: number, when: number): void {
-    const again = this.aimedLast.monster === monster && this.aimedLast.by === order.type && when - this.aimedLast.at < TWICE;
-    this.aimedLast = { monster, by: order.type, at: when };
+  /** The picked flame turrets are pointed at the ground under the mouse, or left to themselves if they are already. False = none of them can be. */
+  private holdGuns(session: Session, board: Board, when = performance.now()): boolean {
+    const aim = this.monster < 0 ? turretAim(board, this.guns(board), -1, this.hover) : null;
+    if (!aim?.order) return false;
+    this.sendOnce(session, aim.order, this.hover, when);
+    return true;
+  }
+
+  /** Whoever hammers on a monster or a place means it, and does not take the order back with every other click. */
+  private sendOnce(session: Session, order: GameCommand, target: number, when: number): void {
+    // A second click would take the order back, which is an order of another type: what counts is who is ordered about.
+    const by = 'otters' in order ? 'otters' : 'turrets';
+    const again = this.aimedLast.target === target && this.aimedLast.by === by && when - this.aimedLast.at < TWICE;
+    this.aimedLast = { target, by, at: when };
     if (again) return;
     session.send(order);
     this.clicked();
@@ -843,7 +853,7 @@ export class Controls {
   order(session: Session): boolean {
     if (this.send(session) || this.fetching(session)) return true;
     const board = session.board();
-    if (this.letGuns(session, board)) return true;
+    if (this.holdGuns(session, board) || this.letGuns(session, board)) return true;
     if (this.selected < 0) return false;
     if (!this.orders(board)) {
       const why = this.sendProblem(board);

@@ -4,12 +4,12 @@
  * - The shockwave launcher of an otter (docs/design/raids-screen.md, 3.4): a tool in hand. The clock stands while the player
  *   aims; main.ts gives speed and pause back afterwards. A left click fires.
  * - Turrets whose config allows it (src/sim/battle/byHand.ts) [director 2026-12-25]: picked by a left click, sent by a right one.
- *   The clock goes on.
+ *   The clock goes on. Flame turrets can be pointed at a place on the ground outside as well [director 2026-12-26].
  * - Otters in combat gear [director 2026-12-26]: a right click on a monster has the chosen one shoot at it from where it stands,
  *   marked and taken back as with a turret; on a place it sends it there, as ever.
  */
 import type { Board } from '../sim/battle/battle';
-import { aimedAt, aimProblem, handWeapon, NOBODY, sentTo, shootProblem } from '../sim/battle/byHand';
+import { aimedAt, aimProblem, handWeapon, hasOrder, NOBODY, orderFor, placeOf, placeProblem, sentTo, shootProblem } from '../sim/battle/byHand';
 import { blastTiles, coneTiles } from '../sim/battle/guns';
 import { shockCatch, shockTiles, stepWalls } from '../sim/battle/shock';
 import type { GameCommand } from '../sim/types';
@@ -25,6 +25,8 @@ export interface Aim {
   caught: readonly number[];
   /** Monsters with a ring: those the turrets or otters are sent to, and the one that the mouse means. */
   rings: readonly { monster: number; sent: boolean }[];
+  /** The places on the ground that the turrets are pointed at, by tile. */
+  places: readonly number[];
   /** What a click here orders; else why it orders nothing, or null when the mouse means nothing. */
   order: GameCommand | null;
   why: string | null;
@@ -48,32 +50,45 @@ export function launcherAim(board: Board, otter: number, hover: number): Aim | n
     tiles: wall < 0 ? [] : shockTiles(board, from, wall),
     caught: wall < 0 ? [] : shockCatch(board, from, wall).map((m) => m.id),
     rings: [],
+    places: [],
     order: wall < 0 ? null : { type: 'otter.shock', otter, wall },
     why: wall < 0 ? 'noWall' : null,
   };
 }
 
-/** Turrets that are picked, with the mouse over a monster (its id) or over none (-1). On the monster they are sent to already the click takes the order back. */
-export function turretAim(board: Board, turrets: readonly number[], monster: number): Aim | null {
+/**
+ * Turrets that are picked, with the mouse over a monster (its id) or over none (-1), and over a tile. On the monster they are
+ * sent to already, or the place they are pointed at, the click takes the order back.
+ */
+export function turretAim(board: Board, turrets: readonly number[], monster: number, tile = -1): Aim | null {
   if (turrets.length === 0) return null;
+  const { width } = board.d;
   const over = monster === NOBODY ? undefined : board.d.byId.get(monster);
-  const able = over ? turrets.filter((t) => aimProblem(board, t, monster) === null) : [];
-  const back = able.length > 0 && able.every((t) => sentTo(board, t)?.id === monster);
+  // What each of them would be told: who is too far from the monster burns at the place where it stands.
+  const orders = new Map(turrets.flatMap((t) => {
+    const order = over ? (aimProblem(board, t, monster) === null ? orderFor(board, t, over) : null) : tile >= 0 && placeProblem(board, t, tile) === null ? { place: tile } : null;
+    return order ? [[t, order] as const] : [];
+  }));
+  const able = [...orders.keys()];
+  const back = able.length > 0 && able.every((t) => hasOrder(board, t, orders.get(t) as { place: number }));
   const sent = new Set(turrets.flatMap((t) => sentTo(board, t)?.id ?? []));
   const swept = turrets.flatMap((t) => {
     const weapon = handWeapon(board, t);
-    const target = over && able.includes(t) ? over : aimedAt(board, t);
+    const order = orders.get(t);
+    const target = order && over ? over : order && 'place' in order ? { x: order.place % width, y: Math.floor(order.place / width) } : (aimedAt(board, t) ?? placeOf(board, t));
     if (!weapon || !target) return [];
     return weapon.fire === 'flame' ? coneTiles(board, weapon, t, target) : weapon.fire === 'arc' ? blastTiles(board, weapon, target) : [];
   });
+  const follows = able.some((t) => 'monster' in (orders.get(t) as object));
   return {
     by: { turrets },
     walls: [],
     wall: -1,
     tiles: [...new Set(swept)],
     caught: [],
-    rings: [...[...sent].map((id) => ({ monster: id, sent: true })), ...(able.length > 0 && !sent.has(monster) ? [{ monster, sent: false }] : [])],
-    order: able.length > 0 ? { type: 'turret.aim', tiles: [...able], monster: back ? NOBODY : monster } : null,
+    rings: [...[...sent].map((id) => ({ monster: id, sent: true })), ...(follows && !sent.has(monster) ? [{ monster, sent: false }] : [])],
+    places: [...new Set(turrets.flatMap((t) => board.b.byPlace?.[String(t)] ?? []))],
+    order: able.length === 0 ? null : back ? { type: 'turret.aim', tiles: able, monster: NOBODY } : follows ? { type: 'turret.aim', tiles: able, monster } : { type: 'turret.hold', tiles: able, place: over ? over.y * width + over.x : tile },
     why: over && able.length === 0 ? aimProblem(board, turrets[0] as number, monster) : null,
   };
 }
@@ -96,6 +111,7 @@ export function gunAim(board: Board, otters: readonly number[], monster: number)
     tiles: [],
     caught: [],
     rings: [...[...sent].map((id) => ({ monster: id, sent: true })), ...(able.length > 0 && !sent.has(monster) ? [{ monster, sent: false }] : [])],
+    places: [],
     order: takers.length > 0 ? { type: 'otter.aim', otters: takers.map((o) => o.id), monster: back ? NOBODY : monster } : null,
     why: over && takers.length === 0 ? shootProblem(board, (chosen[0] as { id: number }).id, monster) : null,
   };
@@ -103,7 +119,7 @@ export function gunAim(board: Board, otters: readonly number[], monster: number)
 
 /** The order that leaves these turrets to themselves again, or null when none of them has one. */
 export function letThemAim(board: Board, turrets: readonly number[]): GameCommand | null {
-  const tiles = turrets.filter((t) => sentTo(board, t));
+  const tiles = turrets.filter((t) => sentTo(board, t) || placeOf(board, t));
   return tiles.length > 0 ? { type: 'turret.aim', tiles, monster: NOBODY } : null;
 }
 

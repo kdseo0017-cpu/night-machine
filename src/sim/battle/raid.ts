@@ -9,7 +9,7 @@ import type { TileIndex } from '../map/types';
 import { STRAIGHT_STEP, DIAGONAL_STEP } from '../pathfinding/types';
 import { at, halt, monsterDef, paceOf, record, ticks, type Battle } from './battle';
 import { openHoles } from './breach';
-import { NOBODY } from './byHand';
+import { forgetOrders, NOBODY } from './byHand';
 import { calendarTick, dayTicks, skyAt } from './calendar';
 import { addedModules, hullField } from './derive';
 import { covers, costAt } from './field';
@@ -261,7 +261,7 @@ export function setLever(g: Battle, down: boolean): CommandResult {
   if (down) anchorNow(g);
   if (!down) {
     b.aiming = {};
-    delete b.byHand;
+    forgetOrders(b);
     releasePosts(g);
   }
   for (const o of b.otters) {
@@ -335,7 +335,7 @@ export function endRaid(g: Battle, killed: boolean): void {
   b.places = [];
   b.shells = [];
   b.aiming = {};
-  delete b.byHand;
+  forgetOrders(b);
   b.stance = 'post';
   releasePosts(g);
   for (const o of b.otters) {

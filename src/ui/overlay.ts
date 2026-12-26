@@ -17,13 +17,15 @@ import type { Session } from './session';
 import type { Painter } from './painter';
 import { LayerPainter, type Layer } from './layers';
 import type { Show } from './show';
-import { borderOf, deviceLamp, fieldTiles, planShare, standSign, type Signs, type StandSign } from './signs';
+import { borderOf, deviceLamp, fieldTiles, lookTiles, planShare, standSign, type Signs, type StandSign } from './signs';
 
 const TAU = 2 * Math.PI;
 /** Milliseconds for which the ring on the tile an otter was sent to is seen. */
 const RING = 450;
 /** How wide the ring is round a monster that turrets are sent to, in tiles from its middle: the largest just fits in. */
 const TARGET = 0.7;
+/** The same round a place on the ground that flame turrets are pointed at. */
+const PLACE = 0.35;
 const GOOD = '#5dff9a';
 const BAD = '#ff5a4c';
 const PLAN = '#7fd0ff';
@@ -33,6 +35,8 @@ interface Field {
   key: string;
   seen: Path2D;
   edge: Path2D;
+  /** Within it, from where a gun fires by itself. */
+  look: Path2D | null;
 }
 
 export class Overlay {
@@ -113,7 +117,7 @@ export class Overlay {
 
     this.otterSigns(ctx, session, board, controls, px);
     this.ring(ctx, d.width, controls, px);
-    this.targets(ctx, show, signs, px);
+    this.targets(ctx, show, signs, board.d.width, px);
     this.arrowBelowText = false;
     this.wallSigns(ctx, painter, show, session, board, px, textBottom);
     if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
@@ -474,10 +478,12 @@ export class Overlay {
     const key = `${def} ${guns.join()} ${d.mapRev} ${d.objectsRev}`;
     // Shared sight follows the otters, so it is worked out again now and then.
     if (this.field?.key !== key || performance.now() - this.fieldAge > 700) {
-      this.field = outline(fieldTiles(board, def, guns), d.width, key);
+      const tiles = fieldTiles(board, def, guns);
+      const look = lookTiles(board, def, guns);
+      this.field = { ...outline(tiles, d.width, key), look: look && outline(look, d.width, key, tiles).edge };
       this.fieldAge = performance.now();
     }
-    const { seen, edge } = this.field;
+    const { seen, edge, look } = this.field;
     ctx.globalAlpha = 0.17;
     ctx.fillStyle = '#dff1ff';
     ctx.fill(seen);
@@ -491,6 +497,11 @@ export class Overlay {
       ctx.stroke(edge);
     }
     ctx.restore();
+    if (look) {
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 1.2 * px;
+      ctx.stroke(look);
+    }
     ctx.globalAlpha = 0.9;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.5 * px;
@@ -609,7 +620,7 @@ export class Overlay {
   }
 
   /** Whom the picked turrets are sent to, each in one quiet thin ring; a fainter one for whom a click would send them to. */
-  private targets(ctx: Ctx, show: Show, { aim }: Signs, px: number): void {
+  private targets(ctx: Ctx, show: Show, { aim }: Signs, width: number, px: number): void {
     ctx.strokeStyle = '#ffe3b0';
     for (const { monster, sent } of aim?.rings ?? []) {
       const m = show.monsters.get(monster);
@@ -618,6 +629,17 @@ export class Overlay {
       ctx.lineWidth = 1.5 * px;
       disc(ctx, m.x, m.y, TARGET);
       ctx.stroke();
+    }
+    // The places that flame turrets are pointed at, in the same style: smaller, and with a dot in the middle.
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = '#ffe3b0';
+    for (const tile of aim?.places ?? []) {
+      const [x, y] = [(tile % width) + 0.5, Math.floor(tile / width) + 0.5];
+      ctx.lineWidth = 1.5 * px;
+      disc(ctx, x, y, PLACE);
+      ctx.stroke();
+      disc(ctx, x, y, 2 * px);
+      ctx.fill();
     }
     ctx.globalAlpha = 1;
   }
@@ -788,19 +810,21 @@ function bar(ctx: Ctx, x: number, y: number, w: number, share: number, color: st
   ctx.fillRect(x, y, w * Math.max(0, Math.min(1, share)), 0.1);
 }
 
-function outline(tiles: ReadonlySet<number>, width: number, key: string): Field {
+/** The outline of an area; of one inside another only the part beyond which that one goes on. */
+function outline(tiles: ReadonlySet<number>, width: number, key: string, inside?: ReadonlySet<number>): Field {
   const seen = new Path2D();
   const edge = new Path2D();
+  const ends = (t: number): boolean => !tiles.has(t) && (inside?.has(t) ?? true);
   for (const tile of tiles) {
     const x = tile % width;
     const y = Math.floor(tile / width);
     seen.rect(x, y, 1, 1);
-    if (!tiles.has(tile - width)) edge.rect(x, y, 1, 0);
-    if (!tiles.has(tile + width)) edge.rect(x, y + 1, 1, 0);
-    if (!tiles.has(tile - 1)) edge.rect(x, y, 0, 1);
-    if (!tiles.has(tile + 1)) edge.rect(x + 1, y, 0, 1);
+    if (ends(tile - width)) edge.rect(x, y, 1, 0);
+    if (ends(tile + width)) edge.rect(x, y + 1, 1, 0);
+    if (ends(tile - 1)) edge.rect(x, y, 0, 1);
+    if (ends(tile + 1)) edge.rect(x + 1, y, 0, 1);
   }
-  return { key, seen, edge };
+  return { key, seen, edge, look: null };
 }
 
 /** Tiles with a firing step, planned ones too. */

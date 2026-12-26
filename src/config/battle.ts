@@ -131,8 +131,10 @@ export interface WeaponDef {
   /** Flame only: seconds it burns in one go, and seconds without fire after which it burns again. */
   burnSeconds: number;
   restSeconds: number;
-  /** Tiles. */
+  /** Tiles within which it looks for a target. */
   range: number;
+  /** Flame only: tiles as far as it heats what stands in its cone, whether it looked for it there or not. */
+  heatRange: number;
   minRange: number;
   /** Arc fire: every monster within this many tiles in x and in y of the landing tile is hit. */
   blast: number;
@@ -351,6 +353,8 @@ export interface BattleConfig {
     creditSeconds: number;
     /** With too little fuel whatever it does, the machine is told to leave this many seconds before the last moment. */
     lastCallSeconds: number;
+    /** Hours of fuel to spare with which the advice to leave is content. With less it says that the fuel only just suffices. */
+    spareHours: number;
     /** The warning that fuel will not last may come again only after there were this many hours more than needed. */
     shortAgainHours: number;
     /** The watch in its nights: from this hour on one otter goes to bed early for it, and nobody keeps it with less rest than `keep`. */
@@ -732,7 +736,7 @@ export const bigRaid: StartDef = {
   firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 34 } }, // [ops, for testing]
 };
 
-const NO_FLAME = { heat: 0, coneCosSquared: 1, burnSeconds: 0, restSeconds: 0 };
+const NO_FLAME = { heatRange: 0, heat: 0, coneCosSquared: 1, burnSeconds: 0, restSeconds: 0 };
 
 /**
  * Monsters gather at the wall across from the generator and at gates: the numbers with which that was measured. The rule, about
@@ -758,6 +762,7 @@ export const battleNumbers: BattleConfig = {
     graceSeconds: 15, // [director]
     creditSeconds: 30, // [director]
     lastCallSeconds: 5, // [Claude, for testing] pressing too late costs nothing: the dark stops the clock once
+    spareHours: 1, // [ops 2026-12-26, for testing]
     shortAgainHours: 2, // [Claude, for testing]
     watch: { early: 18, keep: 50 }, // [Claude, for testing]; what came of it: docs/OPEN_QUESTIONS.md, B2-R94
   },
@@ -806,8 +811,8 @@ export const battleNumbers: BattleConfig = {
     mortar: { fire: 'arc', byHand: true /* [ops, for testing] */, shotSeconds: 4, hitChance: 1, damage: 15, penetration: 40 /* [Claude, for testing] */, splinters: 20 /* [director 2026-12-25] */, ...NO_FLAME, range: 16, minRange: 3, blast: 1, flightSeconds: 1, draw: 200 },
     // A basic turret in the hand [director 2026-12-26]: its rate, reach and hits [ops, for testing]; skills.test.ts holds the two together. How well it is aimed is the skill's.
     otterGun: { fire: 'line', byHand: false, shotSeconds: 0.5, hitChance: 0.8, damage: 6.25, penetration: 25 /* [Claude, for testing] */, splinters: 0, ...NO_FLAME, range: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 0 },
-    // Range and power [director 2026-12-25, for testing]; heat and cone the best of those measured [Claude, for testing]: with `heat.cooling` a shell on a body of size 2 is soft after a second. Burning and resting [director 2026-12-25, for testing].
-    flame: { fire: 'flame', byHand: true /* [director 2026-12-25] */, shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
+    // Range and power [director 2026-12-25, for testing]; how far it heats [director 2026-12-26: 9 or 10; ops, for testing: from the middle of a side of 18 tiles 10 covers all of it]; heat and cone the best of those measured [Claude, for testing]: with `heat.cooling` a shell on a body of size 2 is soft after a second. Burning and resting [director 2026-12-25, for testing].
+    flame: { fire: 'flame', byHand: true /* [director 2026-12-25] */, shotSeconds: 0.25, hitChance: 1, damage: 0, penetration: 0, splinters: 0, heat: 1800, coneCosSquared: 0.671 /* 35 degrees */, burnSeconds: 3, restSeconds: 3, range: 7, heatRange: 10, minRange: 0, blast: 0, flightSeconds: 0, draw: 50 },
   },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },

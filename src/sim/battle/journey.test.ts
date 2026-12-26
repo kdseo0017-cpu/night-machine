@@ -8,7 +8,7 @@ import { departLeft, fuelGoal, fuelPlan, standLeft, type FuelPlan } from './era'
 import { breakCost } from './monsters';
 import { STRAIGHT_STEP } from '../pathfinding/types';
 import { nextAlarm, signalGain } from './raid';
-import { CORNERS, bench, disarm, eventsOf, setHour, stageRaid, store, type Bench, BARE, rolling } from './testHelpers';
+import { CORNERS, bench, disarm, eventsOf, give, setHour, stageRaid, store, type Bench, BARE, rolling } from './testHelpers';
 import { onGround } from './travel';
 
 const B = battleConfig.battle;
@@ -505,7 +505,7 @@ describe('the dark era', () => {
     });
 
     it('never says to leave when that uses up what is needed later: it counts to the moment that is early enough', () => {
-      const t = withFuel(DRIVE + 1.1, DARK - B.era.warningHours);
+      const t = withFuel(DRIVE + B.era.spareHours + 0.6, DARK - B.era.warningHours);
       t.step();
       const first = plan(t);
       expect(first.advice).toBe('wait');
@@ -519,7 +519,7 @@ describe('the dark era', () => {
       expect(t.world.over).toBeNull();
     });
 
-    it('leaving at the first warning with the same fuel is what loses the run', () => {
+    it('leaving at the first warning with little fuel is what loses the run', () => {
       const t = withFuel(DRIVE + 1.1, DARK - B.era.warningHours);
       t.step({ type: 'travel.set', moving: true });
       expect(plan(t).need).toBeCloseTo(DRIVE + B.era.warningHours, 1);
@@ -555,6 +555,40 @@ describe('the dark era', () => {
       expect(t.world.over).toBeNull();
     });
 
+    it('that only just suffices is said with both ends of the time, and more fuel moves it up', () => {
+      const t = withFuel(DRIVE + 0.6, DARK - B.era.warningHours);
+      t.step();
+      const first = plan(t);
+      expect(first).toMatchObject({ advice: 'tight', needFor: 'last' });
+      expect(first.ticks).toBe(B.era.warningHours * HOUR - t.seconds(B.travel.foldSeconds) - 1);
+      expect(first.from).toBeGreaterThan(0);
+      expect(first.from).toBeLessThan(first.ticks);
+      // From one tick to the next it counts down, and never says anything else.
+      for (let i = 1; i <= first.ticks; i++) {
+        t.step();
+        expect(plan(t)).toMatchObject(i < first.ticks ? { advice: 'tight', from: Math.max(0, first.from - i), ticks: first.ticks - i } : { advice: 'leave', ticks: 0 });
+      }
+      const more = withFuel(DRIVE + 0.6, DARK - B.era.warningHours);
+      more.step();
+      give(more, { tile: more.at(6, 6) }, B.fuel.item, B.era.spareHours * B.fuel.perHour);
+      expect(plan(more).advice).toBe('wait');
+      give(more, { tile: more.at(6, 6) }, B.fuel.item, 2 * B.era.spareHours * B.fuel.perHour);
+      expect(plan(more).advice).toBe('leave');
+    });
+
+    it('nobody who follows the advice is told to anchor, not even one who is a little early', () => {
+      for (const early of [0, B.travel.foldSeconds - 1]) {
+        const t = withFuel(DRIVE + 0.6, DARK - B.era.warningHours);
+        t.step();
+        t.run(plan(t).from - t.seconds(early));
+        t.step({ type: 'travel.set', moving: true });
+        while (!t.b.era.dark) {
+          expect(plan(t).advice).toBeNull();
+          t.step();
+        }
+      }
+    });
+
     it('after the last call it does not send the machine back to its anchor', () => {
       const t = withFuel(DRIVE - 5, DARK - 0.7);
       t.until(() => plan(t).advice === 'leave', HOUR);
@@ -566,7 +600,7 @@ describe('the dark era', () => {
     });
 
     it('with enough aboard it says to leave at once; with too little, to dig until shortly before', () => {
-      const full = withFuel(fuelGoal(B) + 0.2, DARK - B.era.warningHours);
+      const full = withFuel(fuelGoal(B) + B.era.spareHours + 0.2, DARK - B.era.warningHours);
       full.step();
       expect(plan(full)).toMatchObject({ advice: 'leave', ticks: B.era.warningHours * HOUR - full.seconds(B.travel.foldSeconds) - 1 });
       const poor = withFuel(DRIVE - 5, DARK - B.era.warningHours);

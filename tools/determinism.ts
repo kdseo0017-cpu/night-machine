@@ -698,7 +698,8 @@ function growth(seed: number): boolean {
 
 /**
  * The big raid of the third start against flame turrets: shells, heat and fire, saved and loaded every second. Now and then the
- * turrets and the otters are sent to one monster by hand, together or one alone, and left to themselves again; a second run gets the same orders.
+ * turrets and the otters are sent to one monster by hand, together or one alone, and left to themselves again, and the flame
+ * turrets are pointed at the ground where one stands; a second run gets the same orders.
  */
 function fire(seed: number): boolean {
   const battle = createGameSim(START_CONFIGS.bigRaid);
@@ -713,6 +714,7 @@ function fire(seed: number): boolean {
   const known = nothingKnown();
   let sent = 0;
   let shots = 0;
+  let held = 0;
   for (let i = 0; i < 180 * tickRate && !world.over; i++) {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = b.raid && !b.leverDown ? [{ type: 'lever.set', down: true }] : [];
@@ -721,6 +723,10 @@ function fire(seed: number): boolean {
     if (i % tickRate === 7 && guns.length > 0 && b.monsters.length > 0) {
       const turn = Math.floor(i / tickRate);
       commands.push({ type: 'turret.aim', tiles: turn % 3 === 0 ? guns.slice(0, 1) : guns, monster: turn % 5 === 4 ? NOBODY : (b.monsters[(turn * 7) % b.monsters.length]?.id ?? NOBODY) });
+    }
+    if (i % (3 * tickRate) === 17 && guns.length > 0 && b.monsters.length > 0) {
+      const at = b.monsters[(Math.floor(i / tickRate) * 5) % b.monsters.length] as BattleState['monsters'][number];
+      commands.push({ type: 'turret.hold', tiles: guns, place: at.y * world.state.map.width + at.x });
     }
     // The otters too, all of them or the first alone, at one of those that can be hit.
     if (i % tickRate === 11 && b.monsters.length > 0) {
@@ -738,6 +744,10 @@ function fire(seed: number): boolean {
     if (commands.some((c) => c.type === 'turret.aim') && !rejected.some((r) => r.command.type === 'turret.aim')) {
       accepted.add('turret.aim');
       sent++;
+    }
+    if (commands.some((c) => c.type === 'turret.hold') && !rejected.some((r) => r.command.type === 'turret.hold')) {
+      accepted.add('turret.hold');
+      held++;
     }
     if (commands.some((c) => c.type === 'otter.aim') && !rejected.some((r) => r.command.type === 'otter.aim')) {
       accepted.add('otter.aim');
@@ -768,7 +778,7 @@ function fire(seed: number): boolean {
     return false;
   }
   // Burning is a trickle [director 2026-12-25] that need not kill anybody in these raids; that it can is tested in heat.test.ts.
-  const met = scorched > 0 && rests > 0 && hot > Math.max(softens.to, burns.from) && sent > 0 && shots > 0;
+  const met = scorched > 0 && rests > 0 && hot > Math.max(softens.to, burns.from) && sent > 0 && shots > 0 && held > 0;
   console.log(`${met ? 'ok  ' : 'FAIL'} fire, seed ${seed}: up to ${Math.round(hot)} degrees, ${rests} rests, ${sent} orders by hand and ${shots} for otters, burning alone hurt in ${scorched} cases, kills by ${[...kills].sort().join(', ')}, game and loaded copy agree`);
   return met;
 }
