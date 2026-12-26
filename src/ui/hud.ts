@@ -444,7 +444,7 @@ export class Hud {
     const scale = Math.max(1, Math.min(2, Math.min(innerHeight / 800, innerWidth / 1300)));
     if (scale === this.scale) return;
     this.scale = scale;
-    for (const id of ['hud', 'intro', 'result', 'fresh']) byId(id).style.zoom = String(scale);
+    for (const id of ['hud', 'intro', 'result', 'fresh', 'fault']) byId(id).style.zoom = String(scale);
   }
 
   private fitted = { w: 0, h: 0 };

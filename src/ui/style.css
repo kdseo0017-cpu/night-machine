@@ -432,6 +432,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .starts button:not(:has(span)) { align-content: center; }
 .starts b { font-size: 17px; }
 #result .starts { margin-top: 18px; }
+#faultLine { display: block; margin-top: 14px; color: var(--soft); overflow-wrap: anywhere; }
 .starts span { font-size: 12.5px; font-weight: 400; color: var(--soft); }
 .starts .go span { color: #f0c9c1; }
 .row.small > * { flex: 0 0 auto; }

@@ -4,6 +4,7 @@ import { WaySigns } from './fieldSign';
 import { callsOff, fleesNow } from './drive';
 import { byId, Hud, type SaveId, type WindowId } from './hud';
 import { lang, setLang, t, why } from './i18n';
+import { faults } from './faults';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
 import { ASKED, Gatherer } from './howItRan';
@@ -43,6 +44,8 @@ const PANELS = 0.08;
 /** What happens all the time in a fight: the panels do not have to follow it at once. */
 const STEADY: ReadonlySet<string> = new Set(['shot', 'shell.fired', 'shell.landed', 'flame', 'wall.struck', 'monster.died', 'turrets.power', 'otter.notice']);
 
+// What nobody catches, from here on.
+faults.listen(window);
 const options = loadOptions();
 const sound = new Sound();
 const view = byId('view');
@@ -120,6 +123,7 @@ const mouse = { x: 0, y: 0, over: false };
 /** While the start page is up the base is only looked at. */
 let started = false;
 let session = new Session({ seed: seedFromAddress() ?? newSeed(), start: 'beginning' });
+faults.now = () => ({ seed: session.seed, tick: session.world.clock.tick });
 
 function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
@@ -173,7 +177,6 @@ const measure = new Measure(
   (kind, quality, from, tiles) => {
     const { camera } = show;
     aside ??= { session, paused: session.paused, started, guide: hud.guideOpen, due, view: camera.view, x: camera.x, y: camera.y };
-    open();
     begin(from);
     session.paused = false;
     hud.guideOpen = false;
@@ -209,10 +212,19 @@ function seedFromAddress(): number | null {
 }
 
 function begin(from: NewRun | RecordFile | SlotFile): void {
+  // Made first: if we fail, the run on the screen and the title stay as they are.
+  const next = faults.during('opening', () => new Session(from));
+  if (!next) {
+    say('say.openFault', {}, true);
+    if (!started) showTitle();
+    return;
+  }
+  open();
   closeMenu();
-  ran?.close();
+  faults.during('page', () => ran?.close());
   tickWas = -1;
-  session = new Session(from);
+  session = next;
+  byId('fault').hidden = true;
   // A saved game waits until the player has seen where it stands.
   session.paused = 'log' in from;
   hud.survived = false;
@@ -300,7 +312,6 @@ byId('loadList').addEventListener('click', (e) => {
   if (!kept?.file) return;
   sound.play('click');
   byId('loads').hidden = true;
-  open();
   begin(kept.file);
 });
 
@@ -351,11 +362,35 @@ function showTitle(): void {
   byId('hud').inert = true;
 }
 
+// ---- a fault in the rules: the run is over here, and nothing of it is saved
+
+/** The save that the window of the fault opens: the last one of this run. */
+let lastSave: SlotFile | null = null;
+
+/** In place of a picture, once the rules have broken off: what stands on the screen stays, for the world may be half changed. */
+function standStill(real: number): void {
+  faults.during('sound', () => {
+    sound.follow(0, false, true, started);
+    if (tune) sound.accompany(tune, false, true, false, real);
+  });
+  // The measurement has a run of its own; the player's waits beside it.
+  if (!started || measure.on || !byId('fault').hidden) return;
+  const kept = faults.during('page', () => ownSaves()[0]);
+  lastSave = kept?.file ?? null;
+  byId('faultLoad').hidden = !kept;
+  byId('faultTitle').hidden = kept !== undefined;
+  byId('faultAbout').textContent = kept ? t('intro.goOnAbout', { day: kept.sky.day, clock: clockText(kept.sky.hour) }) : '';
+  byId('faultLine').textContent = t('fault.line', { what: session.broken?.text.split('\n')[0] ?? '', tick: session.broken?.tick ?? 0 });
+  byId('fault').hidden = false;
+  byId('hud').inert = true;
+}
+
 // ---- records
 
 function saveRecord(): void {
-  ran?.close();
-  const record = session.record(session.ran.length > 0 ? cardName() : '');
+  // It has to be had whatever else is at fault.
+  faults.during('page', () => ran?.close());
+  const record = session.record(faults.during('page', () => (session.ran.length > 0 ? cardName() : '')));
   const link = document.createElement('a');
   const url = URL.createObjectURL(new Blob([JSON.stringify(record)], { type: 'application/json' }));
   link.href = url;
@@ -367,7 +402,6 @@ function saveRecord(): void {
 async function openRecord(file: File): Promise<void> {
   const record = parseRecord(await file.text());
   if (!record) return say('say.badRecord', {}, true);
-  open();
   begin(record);
 }
 
@@ -422,10 +456,7 @@ function closeMenu(): void {
 }
 /** The first otters of a new game are chosen before anything of it is there; until then the run under the screen stays as it is. */
 const startScreen = new StartScreen(START_CONFIGS.beginning.battle, {
-  begin: (seed, crew) => {
-    open();
-    begin({ seed, start: 'beginning', crew });
-  },
+  begin: (seed, crew) => begin({ seed, start: 'beginning', crew }),
   back: () => {
     startScreen.close();
     letGo();
@@ -443,7 +474,6 @@ const startNew = (start: StartId): void =>
   askFirst(() => {
     const seed = seedFromAddress() ?? newSeed();
     if (start === 'beginning') return choose(seed);
-    open();
     begin({ seed, start });
   });
 const pullLever = (): void => {
@@ -488,9 +518,7 @@ on('freshYes', () => {
   fresh = null;
 });
 on('goOn', () => {
-  if (!slot) return;
-  open();
-  begin(slot);
+  if (slot) begin(slot);
 });
 on('saveNow', () => say(session.ended || session.playback ? 'say.notSaved' : write('own') ? 'say.saved' : 'say.notSaved'));
 on('openLoads', showLoads);
@@ -574,6 +602,14 @@ byId<HTMLInputElement>('file').addEventListener('change', () => {
   input.value = '';
   if (file) void openRecord(file);
 });
+on('faultRecord', saveRecord);
+on('faultLoad', () => lastSave && begin(lastSave));
+on('faultTitle', () => {
+  byId('fault').hidden = true;
+  // The title looks at a base that is whole.
+  begin({ seed: newSeed(), start: 'beginning' });
+  showTitle();
+});
 on('leaveReplay', () => showTitle());
 on('nextRaid', () => {
   session.skipToNextRaid();
@@ -590,7 +626,7 @@ for (const e of document.querySelectorAll<HTMLElement>('[data-speed]')) {
 }
 
 addEventListener('keydown', (e) => {
-  if (measure.on) return;
+  if (measure.on || !byId('fault').hidden) return;
   if (startScreen.isOpen) {
     if (e.code === 'Escape' && !e.repeat) startScreen.back();
     return;
@@ -886,42 +922,80 @@ let drawn = { count: 0, at: -1e9, unseen: 0 };
 
 function frame(now: number): void {
   if (filming) return;
+  // Asked for first: whatever goes wrong in this one, there is a next one.
+  requestAnimationFrame(frame);
   const before = last;
   const real = Math.min(0.1, Math.max(0, (now - before) / 1000));
   last = now;
-  gather(now - before);
-  guard(now - before);
+  if (!session.broken) {
+    faults.during('page', () => {
+      gather(now - before);
+      guard(now - before);
+    });
+  }
   const began = performance.now();
-  while (started && !session.paused && session.speed === SPEEDS.at(-1) && performance.now() - began < hurry) step(0.1, now, true);
+  while (started && !session.paused && !session.broken && session.speed === SPEEDS.at(-1) && performance.now() - began < hurry) step(0.1, now, true);
   step(real, now);
   const script = (scripted = performance.now() - began);
   // The speed measurement compares pictures of one size.
-  if (measure.on) {
-    measure.frame(now, before, script);
-    // After the last picture it is the player's own game again.
-    if (measure.on) session.speed = measure.speed;
-  } else painter.paced?.((now - before) / 1000, script / 1000);
-  requestAnimationFrame(frame);
+  faults.during('page', () => {
+    if (measure.on) {
+      measure.frame(now, before, script);
+      // After the last picture it is the player's own game again.
+      if (measure.on) session.speed = measure.speed;
+    } else painter.paced?.((now - before) / 1000, script / 1000);
+  });
 }
 
-/** One picture, `real` seconds after the last one. `unseen` = the game goes on, but nothing is drawn. */
+/**
+ * One picture, `real` seconds after the last one. `unseen` = the game goes on, but nothing is drawn. Each part stands for
+ * itself: when one fails, it is written down (./faults.ts) and the others go on.
+ */
 function step(real: number, now: number, unseen = false): void {
-  fit();
-  hud.fit();
-  show.cover(hud.covered, session);
+  if (session.broken) return standStill(real);
+  faults.during('panels', () => {
+    fit();
+    hud.fit();
+    show.cover(hud.covered, session);
+  });
   const before = performance.now();
   const events = started ? session.frame(real) : [];
   // Hours that a test hurries through are no measure of this computer.
   if (!unseen) ticked = performance.now() - before;
-  show.handle(events, session);
+  // It broke in this very moment.
+  if (session.broken) return standStill(real);
+  faults.during('picture', () => show.handle(events, session));
   for (const e of events) {
-    if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
-    if (e.type === 'raid.stuck') console.error(`raid ${e.raid} got stuck and was ended`, JSON.stringify(e.monsters));
-    if (!session.playback) notes.hear(e, session.board());
+    faults.during('panels', () => {
+      if (e.type === 'command.rejected' && !session.playback) refuse(e.reason);
+      if (e.type === 'raid.stuck') console.error(`raid ${e.raid} got stuck and was ended`, JSON.stringify(e.monsters));
+      if (!session.playback) notes.hear(e, session.board());
+    });
     react(e.type, e.type === 'era.light' ? e.survived : 0);
   }
-  if (started && !session.playback && !measure.on) saveDue();
-  const { b } = session.board();
+  if (started && !session.playback && !measure.on) faults.during('saving', saveDue);
+  const gauge = faults.during('picture', () => follow(real)) ?? null;
+  drawn.unseen += real;
+  painted = 0;
+  if (unseen) return;
+  if (now - drawn.at >= rare) {
+    const from = performance.now();
+    faults.during('picture', () => draw(gauge));
+    drawn = { count: drawn.count + 1, at: now, unseen: 0 };
+    painted = performance.now() - from;
+  }
+  if (now - looked >= 1000 * PANELS || events.some((e) => !STEADY.has(e.type))) {
+    looked = now;
+    faults.during('panels', () => hud.update(session, mouse));
+  }
+  faults.during('sound', () => {
+    hear();
+    accompany(events, real);
+  });
+}
+
+/** What is in the picture and under the mouse, moved on by `real` seconds. Gives what the thing in hand does to the power. */
+function follow(real: number): ReturnType<Controls['gauge']> {
   show.empty = startScreen.isOpen;
   show.camera.keepOn(session.world.state.map.width, session.world.state.map.height);
   controls.follow(session.board());
@@ -937,23 +1011,20 @@ function step(real: number, now: number, unseen = false): void {
     broke = Object.keys(gauge.mounts).length;
     sound.play('breaker');
   }
-  drawn.unseen += real;
-  painted = 0;
-  if (unseen) return;
-  if (now - drawn.at >= rare) {
-    const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge, facing: mouse.over ? controls.facing(session, hud.layers.shown(session.board(), controls.tool)) : null, lit: hud.lit(session) };
-    const from = performance.now();
-    painter.draw(session, signs, drawn.unseen);
-    if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));
-    hud.single(overlay.arrowBelowText);
-    waySigns.update(session.board(), session.world.clock.tick, show, started, controls.tool.kind === 'drive');
-    drawn = { count: drawn.count + 1, at: now, unseen: 0 };
-    painted = performance.now() - from;
-  }
-  if (now - looked >= 1000 * PANELS || events.some((e) => !STEADY.has(e.type))) {
-    looked = now;
-    hud.update(session, mouse);
-  }
+  return gauge;
+}
+
+/** The picture, and the marks over it. */
+function draw(gauge: ReturnType<Controls['gauge']>): void {
+  const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge, facing: mouse.over ? controls.facing(session, hud.layers.shown(session.board(), controls.tool)) : null, lit: hud.lit(session) };
+  painter.draw(session, signs, drawn.unseen);
+  if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));
+  hud.single(overlay.arrowBelowText);
+  waySigns.update(session.board(), session.world.clock.tick, show, started, controls.tool.kind === 'drive');
+}
+
+function hear(): void {
+  const { b } = session.board();
   const { camera } = show;
   sound.ear = { x: camera.x, y: camera.y, half: camera.width / camera.scale / 2, high: camera.view / 2 };
   sound.speed = session.speed;
@@ -963,12 +1034,13 @@ function step(real: number, now: number, unseen = false): void {
   const warned = !sky.dark && sky.toDark <= session.sim.config.battle.era.warningHours * session.hourTicks && !leaving;
   sound.follow(Math.max(show.scene.combat, leaving ? 0.45 : 0), (b.raid !== null && !b.leverDown) || (b.raid === null && warned), session.paused || !started, started);
   sound.run(show.running);
-  accompany(events, real);
 }
 
 /** What the music knows of the fight that is on: the run it belongs to, whether anybody has fired yet, and whether fuel burned in it. */
 const fight = { of: session, run: 0, fought: false, burnt: false };
 
+/** What the music was told last. */
+let tune: Parameters<Sound['accompany']>[0] | null = null;
 /** The music goes with what is shown. */
 function accompany(events: readonly GameEvent[], real: number): void {
   const { b } = session.board();
@@ -982,7 +1054,8 @@ function accompany(events: readonly GameEvent[], real: number): void {
   const warned = !dark && toDark <= session.sim.config.battle.era.warningHours * session.hourTicks;
   const raid = b.raid !== null;
   const driving = b.travel.phase === 'moving';
-  sound.accompany({ run: fight.run, started, ended: session.ended, dark, warned, raid, fought: raid && fight.fought }, driving, session.paused, fight.burnt, real);
+  tune = { run: fight.run, started, ended: session.ended, dark, warned, raid, fought: raid && fight.fought };
+  sound.accompany(tune, driving, session.paused, fight.burnt, real);
 }
 
 fit();
@@ -1049,6 +1122,22 @@ requestAnimationFrame(frame);
           hurry = ms;
         },
         busyNight,
+        /**
+         * Throws on purpose so many times: the rules after a tick that the log knows nothing of, the panels, or the
+         * painter (tools/fault-check.mjs).
+         */
+        fail: (place: 'rules' | 'panels' | 'picture', times: number) => {
+          const [thing, name] = ({ rules: [session.sim, 'step'], panels: [hud, 'update'], picture: [painter, 'draw'] } as const)[place];
+          const own = thing as unknown as Record<string, (...args: unknown[]) => unknown>;
+          const real = own[name] as (...args: unknown[]) => unknown;
+          let left = times;
+          own[name] = (...args) => {
+            if (left-- <= 0) return real.apply(thing, args);
+            if (place === 'rules') real.apply(thing, args);
+            throw new Error(`on purpose, ${left} left`);
+          };
+        },
+        faults: () => structuredClone(faults.list),
         film: (real: number, unseen = false) => {
           filming = true;
           step(real, performance.now(), unseen);

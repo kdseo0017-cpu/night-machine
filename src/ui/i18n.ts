@@ -1,4 +1,5 @@
 /** Every text the player reads. English is the source; Korean is the first language of the screen. */
+import { FAULT_EN, FAULT_KO } from './faultTexts';
 import { RESCUE_EN, RESCUE_KO } from './rescueTexts';
 import { START_EN, START_KO } from './startTexts';
 
@@ -430,7 +431,7 @@ const EN = {
   'menu.music': 'Music',
   'menu.effects': 'Effects',
   'menu.open': 'Open record',
-  'menu.recordAbout': 'A record holds the seed and your commands, nothing about you. Opening one ends this battle and shows that one again.',
+  'menu.recordAbout': 'A record holds the seed, your commands, how the game ran and its faults, nothing about you. Opening one ends this battle and shows that one again.',
   'menu.saveNow': 'Save',
   'menu.title': 'To the title',
   'menu.load': 'Load',
@@ -1035,6 +1036,7 @@ const EN = {
   'rack.alone': 'Only this one',
   'skill.limit': 'up to {n}',
   ...START_EN,
+  ...FAULT_EN,
 } as const;
 
 export type TextKey = keyof typeof EN;
@@ -1467,7 +1469,7 @@ const KO: Record<TextKey, string> = {
   'menu.music': '음악',
   'menu.effects': '효과음',
   'menu.open': '기록 열기',
-  'menu.recordAbout': '기록에는 게임 번호와 누른 명령만 들어가고 개인 정보는 없습니다. 열면 지금 게임을 접고 그 전투를 다시 봅니다.',
+  'menu.recordAbout': '기록에는 게임 번호와 누른 명령, 게임이 돌아간 상태와 오류가 들어가고 개인 정보는 없습니다. 열면 지금 게임을 접고 그 전투를 다시 봅니다.',
   'menu.saveNow': '저장',
   'menu.title': '제목으로',
   'menu.load': '불러오기',
@@ -2072,6 +2074,7 @@ const KO: Record<TextKey, string> = {
   'rack.alone': '이것만',
   'skill.limit': '최대 {n}',
   ...START_KO,
+  ...FAULT_KO,
 };
 
 export const TEXTS = { en: EN, ko: KO } as const;

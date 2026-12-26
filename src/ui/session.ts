@@ -3,6 +3,7 @@
  * a record back. The only place in the UI that steps the world; nothing in the UI writes to it.
  */
 import { readDiary, write, type Entry } from './diary';
+import { faults, type Fault } from './faults';
 import type { HowItRan, Stretch } from './howItRan';
 import { START_CONFIGS, type StartId } from '../config';
 import { Recorder, hashWorld, loadWorld, saveWorld, type CommandLog } from '../core';
@@ -16,11 +17,16 @@ import type { BattleState, Monster, Stride } from '../sim/battle/types';
 import type { Newcomer } from '../sim/battle/crew';
 import type { GameCommand, GameEvent } from '../sim/types';
 
-/** A record file: the command log, and the hash of the world it ends in, to prove that a replay matches. */
+/**
+ * A record file: the command log, and the hash of the world it ends in, to prove that a replay matches. The hash is empty
+ * when a fault broke the run off: its world was left in the middle of a tick.
+ */
 export interface RecordFile extends CommandLog {
   endHash: string;
   /** How it ran on the player's computer. A replay does not look at it. */
   ran?: HowItRan;
+  /** Faults of the game since the page was opened (./faults.ts). A replay does not look at them either. */
+  faults?: Fault[];
 }
 
 /** The save slot: the world, and the record that led to it, so that a loaded run can still be saved as a record. */
@@ -98,6 +104,8 @@ export class Session {
   readonly playback: RecordFile | null;
   speed = 1;
   paused = false;
+  /** A fault broke the rules off in the middle, so the world may be half changed: nothing goes on from it, and nothing saves it. */
+  broken: Fault | null = null;
   /** What has happened in the last day. */
   readonly diary: Entry[];
   /** How it ran on this page. The page fills it in; nothing in the run looks at it, and no save keeps it. */
@@ -218,15 +226,16 @@ export class Session {
 
   /** The player's order. While paused it takes effect at once, and no time passes (docs/design/raids-screen.md, 1.7.2). */
   send(command: GameCommand): void {
-    if (this.playback || this.ended) return;
+    if (this.playback || this.ended || this.broken) return;
     this.queue.push(command);
   }
 
   /** Advances by `seconds` of real time and returns what happened. */
   frame(seconds: number): GameEvent[] {
     const events: GameEvent[] = [];
+    if (this.broken) return events;
     if (!this.paused) this.owed += Math.min(seconds, MAX_FRAME) * this.speed * this.sim.config.tickRate;
-    while (this.owed >= 1 && !this.ended) {
+    while (this.owed >= 1 && !this.ended && !this.broken) {
       this.owed -= 1;
       const now = this.tick();
       events.push(...now);
@@ -238,7 +247,7 @@ export class Session {
         this.owed = 0;
       }
     }
-    if (this.paused || this.playback) {
+    if ((this.paused || this.playback) && !this.broken) {
       const now = this.order();
       events.push(...now);
       if (!this.playback) this.slow(now);
@@ -268,10 +277,23 @@ export class Session {
       if (commands.length > 0) this.entry++;
     }
     this.steps++;
-    const events = this.recorder.step(commands);
-    this.track();
+    const events = this.rules(() => this.recorder.step(commands));
+    if (this.broken) return [];
+    faults.during('picture', () => this.track());
     this.note(events);
     return events;
+  }
+
+  /** The only door to the rules. What they throw ends the run here; the page then says so. */
+  private rules(act: () => GameEvent[]): GameEvent[] {
+    try {
+      return act();
+    } catch (e) {
+      this.broken = faults.note('rules', e, { seed: this.seed, tick: this.world.clock.tick });
+      this.paused = true;
+      this.owed = 0;
+      return [];
+    }
   }
 
   /** What is ordered while the clock stands still, and at the end of a record what was ordered then: carried out without a tick. */
@@ -285,16 +307,17 @@ export class Session {
     }
     if (commands.length === 0) return [];
     this.steps++;
-    const events = this.recorder.order(commands);
-    this.meet();
+    const events = this.rules(() => this.recorder.order(commands));
+    if (this.broken) return [];
+    faults.during('picture', () => this.meet());
     this.note(events);
     return events;
   }
 
   private note(events: readonly GameEvent[]): void {
     if (events.length === 0) return;
-    const board = this.board();
-    for (const e of events) write(this.diary, e, board, this.world.clock.tick, this.sky);
+    // A line of the diary that fails costs that line, not the run.
+    for (const e of events) faults.during('panels', () => write(this.diary, e, this.board(), this.world.clock.tick, this.sky));
   }
 
   /** Watching a record: skips to the next alarm. */
@@ -303,8 +326,8 @@ export class Session {
     // Raids come by themselves, so the way there is to play on without a picture.
     const raids = this.battle.records.length;
     const first = this.world.clock.tick;
-    while (!this.ended && (this.battle.records.length === raids || this.world.clock.tick === first)) this.tick();
-    this.order();
+    while (!this.ended && !this.broken && (this.battle.records.length === raids || this.world.clock.tick === first)) this.tick();
+    if (!this.broken) this.order();
   }
 
   /** The game's clock as the picture sees it, between the last two ticks. */
@@ -321,7 +344,10 @@ export class Session {
 
   /** `card` = the name of the graphics card, where it is known. */
   record(card = ''): RecordFile {
-    return this.playback ?? { ...this.log(), endHash: hashWorld(this.world), ...(this.ran.length > 0 ? { ran: { card, stretches: structuredClone(this.ran) } } : {}) };
+    // It has to be had in any state: of a world that cannot be hashed the orders still tell the way there.
+    const endHash = (): string => (this.broken ? '' : (faults.during('saving', () => hashWorld(this.world)) ?? ''));
+    const file: RecordFile = this.playback ?? { ...this.log(), endHash: endHash(), ...(this.ran.length > 0 ? { ran: { card, stretches: structuredClone(this.ran) } } : {}) };
+    return faults.list.length > 0 ? { ...file, faults: [...(this.playback?.faults ?? []), ...structuredClone(faults.list)] } : file;
   }
 
   /** Where a monster or an otter is drawn: between its places of the last two ticks. */
@@ -416,21 +442,47 @@ export function parseRecord(text: string): RecordFile | null {
   }
 }
 
-/** Reads the save slot. Null when there is none, or none this version can go on with. */
-export function parseSlot(text: string | null): SlotFile | null {
+/** `old` = whole, but made by another version; `fault` = whole and of this version, but our own code fails on it. */
+export type SlotState = 'damaged' | 'old' | 'fault' | 'good';
+
+/** What a save slot holds. `file` and `sky` only when it is good; `number` also when the save is whole and we fail. */
+export interface ReadSlot {
+  state: SlotState;
+  file: SlotFile | null;
+  sky: Sky | null;
+  number: number;
+}
+
+export function readSlot(text: string): ReadSlot {
+  const not = (state: SlotState, number = -1): ReadSlot => ({ state, file: null, sky: null, number });
+  let slot: SlotFile;
   try {
-    const data = JSON.parse(text ?? 'null') as Partial<SlotFile> | null;
-    if (data?.format !== 'night-machine-slot' || typeof data.world !== 'string') return null;
+    const data = JSON.parse(text) as Partial<SlotFile> | null;
+    if (data?.format !== 'night-machine-slot' || typeof data.world !== 'string') return not('damaged');
+    if (!opens(data.log)) return not('old');
     const log = readLog(data.log);
-    if (!log || !opens(log)) return null;
+    if (!log) return not('damaged');
     const { endHash: _, ...rest } = log;
-    const slot: SlotFile = { format: data.format, number: typeof data.number === 'number' ? data.number : 0, world: data.world, log: rest, diary: readDiary(data.diary) };
-    // It must open: a slot that is damaged is no slot.
-    new Session(slot).board();
-    return slot;
+    slot = { format: data.format, number: typeof data.number === 'number' ? data.number : 0, world: data.world, log: rest, diary: readDiary(data.diary) };
+    const { meta, clock, state } = loadWorld(slot.world, log.version);
+    if (meta.seed !== log.seed || meta.configHash !== lastConfig(log) || clock.tick !== log.endTick || !state.battle || !state.map) return not('damaged');
   } catch {
-    return null;
+    return not('damaged');
   }
+  // It is whole, and its parts belong together: whatever fails from here on is our own doing, and the save is kept.
+  try {
+    const session = new Session(slot);
+    session.board();
+    return { state: 'good', file: slot, sky: session.sky, number: slot.number };
+  } catch (e) {
+    faults.note('opening', e, { seed: slot.log.seed, tick: slot.log.endTick });
+    return not('fault', slot.number);
+  }
+}
+
+/** The save in a slot. Null when there is none, or none this version can go on with. */
+export function parseSlot(text: string | null): SlotFile | null {
+  return text === null ? null : readSlot(text).file;
 }
 
 /** Can a run with this log be gone on with here: was it written under these rules, and under these numbers or others that are known? */

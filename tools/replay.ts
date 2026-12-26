@@ -2,20 +2,23 @@
  * Plays a record saved in the game ("Save record") back without a screen:
  *   node dist/tools/replay.mjs <record.json> [untilTick]
  * Prints each raid as it went and says whether the replay ends in the very same world as the recorded battle.
- * Exits 1 when it does not. To watch the battle, open the file in the game ("Open record").
+ * A record that a fault broke off (src/ui/faults.ts) names its faults, and is played one tick further: does it come again?
+ * Exits 1 when the replay ends in another world. To watch the battle, open the file in the game ("Open record").
  */
 import { readFileSync } from 'node:fs';
 import { START_CONFIGS } from '../src/config';
 import { hashWorld, replay, type CommandLog } from '../src/core';
 import { createGameSim } from '../src/sim';
 import { total } from '../src/sim/battle/goods';
+import type { RecordFile } from '../src/ui/session';
 
 const file = process.argv[2];
 if (!file) {
   console.error('usage: node dist/tools/replay.mjs <record.json> [untilTick]');
   process.exit(2);
 }
-const log = JSON.parse(readFileSync(file, 'utf8')) as CommandLog & { endHash?: string };
+const log = JSON.parse(readFileSync(file, 'utf8')) as CommandLog & Pick<RecordFile, 'faults'> & { endHash?: string };
+for (const f of log.faults ?? []) console.log(`fault in the ${f.place}, seed ${f.seed}, tick ${f.tick}, ${f.count} times: ${f.text}`);
 const until = process.argv[3] === undefined ? log.endTick : Number(process.argv[3]);
 const sims = Object.values(START_CONFIGS).map(createGameSim);
 const sim = sims.find((s) => s.configHash === log.configHash);
@@ -38,6 +41,14 @@ for (const [i, r] of (b?.records ?? []).entries()) {
 }
 if (b) console.log(`dug ${JSON.stringify(b.dug)}; aboard ${Object.keys(sim.config.battle.items).map((i) => `${i} ${total(b, i)}`).join(', ')}; dark eras survived ${b.era.survived}`);
 const hash = hashWorld(world);
+if (until === log.endTick && log.faults?.some((f) => f.place === 'rules' && f.seed === log.seed && f.tick === until)) {
+  try {
+    sim.step(structuredClone(world));
+    console.log('the tick after it goes through here: the fault does not come again');
+  } catch (e) {
+    console.log(`the fault comes again: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+  }
+}
 if (until !== log.endTick || !log.endHash) console.log(`world ${hash}`);
 else if (hash === log.endHash) console.log(`world ${hash}: same as recorded`);
 else {
