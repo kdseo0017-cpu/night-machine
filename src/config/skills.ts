@@ -57,7 +57,7 @@ export const skillNumbers: SkillsConfig = {
   perHour: 100,
   perShotSecond: 16,
   care: { carry: 150, feed: 100, own: 300, other: 400, perLevel: 0.03 },
-  shooting: { zero: 5, perLevel: 0.02 },
+  shooting: { zero: 2 /* [ops, for testing] */, perLevel: 0.05 /* [director 2026-12-26, for testing] */ },
   columns: { care: 'medicine', cooking: 'cooking', construction: 'construction', growing: 'farming', mining: 'mining', crafting: 'crafting', hauling: '', research: 'research' },
   // Nobody starts below 2 in construction, or the first day takes far longer [ops 2026-12-25, for testing].
   crew: [

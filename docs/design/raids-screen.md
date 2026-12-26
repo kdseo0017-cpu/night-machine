@@ -278,9 +278,10 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
 
 ### 3.1 Shooting skill
 
-1. *(old)* Level 5 is the zero line. Each level above or below is worth 2 percentage points of hit chance: level 0 −10, level 12 +14.
+1. Each level is worth 5 percentage points of hit chance *(director, 2026-12-26, for testing)*, and level 2 is the zero line *(ops, for testing)*: level 0 −10, level 6 +20.
+   *Changed from the old game: 2 points a level around level 5, which hardly told a shooter from any other otter.*
 2. *(old)* The skill never changes the fire rate. The general table of work speed by skill does not apply to shooting.
-3. *(old)* Hit chance = (base of the gun + skill + mood) × 0.5 if rule 1.4.5 applies, cut to 0 to 1 at the end. With the gun's 0.8: 0.70 at level 0, 0.80 at 5, 0.94 at 12; half of that against monsters that slip past.
+3. *(old)* Hit chance = (base of the gun + skill + mood + injury) × 0.5 if rule 1.4.5 applies, cut to 0 to 1 at the end. With the gun's 0.8: 0.70 at level 0, 0.80 at 2, 0.90 at 4, 1 from 6 on; half of the sum against monsters that slip past. What a level above 6 adds makes up for a low mood, hurt eyes or the running machine; against a target that is hit anyway it gives nothing. What it should give there is open.
 4. *(old)* Only the otters' guns. Turrets have no skill. Whether skill changes the launcher's push is open (decided: it may change nothing else); until then it changes nothing.
 
 ### 3.2 Learning to shoot
