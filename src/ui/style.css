@@ -45,9 +45,9 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 /*
  * ---- the frame (docs/DECISIONS.md, 2026-12-25, addendum 39): goods at the upper left, otters in the middle, news at the
  * upper right, day and clock in the lower right corner, four buttons at the bottom. The card of what is selected lies
- * over these at the left, its buttons at the right beside the corner. --corner, --stock and --beside are measured by hud.ts.
+ * over these at the left, its buttons at the right beside the corner. --corner, --stock, --beside and --lines (where the lines at the top end) are measured by hud.ts.
  */
-#hud { --edge: 8px; --bar: 38px; --card: 316px; --side: 260px; --corner: 180px; --stock: 120px; --beside: 154px; }
+#hud { --edge: 8px; --bar: 38px; --card: 316px; --side: 260px; --corner: 180px; --stock: 120px; --beside: 154px; --lines: 80px; }
 #left, #news, #top, #corner { position: absolute; pointer-events: none !important; }
 #left > *, #news > *, #top > *, #corner > * { pointer-events: auto; }
 #left { left: var(--edge); top: var(--edge); display: grid; justify-items: start; align-content: start; gap: 6px; }
@@ -153,7 +153,9 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #era.soon #eraFuel { color: var(--red); }
 #era.soon { border-color: var(--red); }
 #era.dark { background: #1b1e23; border-color: #59616b; }
-#eraBox { position: absolute; right: var(--edge); bottom: calc(var(--corner) + 8px); width: 400px; max-width: calc(100% - 16px); padding: 12px 16px; z-index: 6; background: rgba(15, 19, 24, 0.97); }
+#eraBox { position: absolute; right: var(--edge); bottom: calc(var(--corner) + 8px); width: 400px; max-width: calc(100% - 16px); max-height: max(180px, calc(100% - var(--corner) - var(--lines) - 16px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px 16px; z-index: 6; background: rgba(15, 19, 24, 0.97); }
+/* It stays in reach while the rest is scrolled. */
+#eraBox .close { position: sticky; float: right; top: -8px; right: 0; margin: -8px -12px 0 0; background: rgba(15, 19, 24, 0.97); }
 #eraBox p { margin: 9px 0 0; color: var(--soft); font-size: 13px; }
 #eraBox table { margin-top: 6px; }
 #eraBox td { padding: 5px 0; white-space: normal; }

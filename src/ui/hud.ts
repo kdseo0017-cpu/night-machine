@@ -259,9 +259,9 @@ export class Hud {
       });
     }
     this.tableHandling();
-    // The corner and the portraits change their size with a raid, the crew and the window.
+    // The corner, the portraits and the news change their size with a raid, the crew and the window.
     const watch = new ResizeObserver(() => this.edges());
-    for (const id of ['crew', 'banner', 'tabs', 'corner', 'stock']) watch.observe(byId(id));
+    for (const id of ['crew', 'banner', 'tabs', 'corner', 'stock', 'raidResult', 'letters', 'chips']) watch.observe(byId(id));
     // The sign of a material in the price of a card tells about the material, and the card stays where it is.
     let onSign = false;
     this.work.addEventListener('pointerdown', (e) => {
@@ -440,6 +440,7 @@ export class Hud {
     // In the panels' own pixels, which grow with the window.
     style.setProperty('--corner', `${Math.round((innerHeight - box('corner').top) / k)}px`);
     style.setProperty('--stock', `${Math.round(box('stock').bottom / k)}px`);
+    style.setProperty('--lines', `${Math.round(Math.max(this.linesEnd, box('raidResult').bottom, box('letters').bottom, box('chips').bottom) / k)}px`);
     style.setProperty('--beside', `${Math.ceil(box('stock').right / k) + 4}px`);
     this.covered = { left: 8, right: 8, top: Math.round(box('crew').bottom) + 8, bottom: Math.round(innerHeight - box('tabs').top) };
   }
@@ -753,7 +754,7 @@ export class Hud {
     const { have: aboard, need: needed } = against(have * perHour, need * perHour);
     const pieces = Math.max(0, needed - aboard);
     // Room runs out before the pumping does.
-    const { room, tanks } = fuelRoom(board, needed, aboard);
+    const { room, tanks, planned } = fuelRoom(board, needed, aboard);
     const gap = foodGap(board, session.sky);
     const { days } = gathering(board, needFor, pieces);
     const late = pieces > 0 && (session.sky.dark || days === null || days * time.hoursPerDay * session.hourTicks > session.sky.toDark);
@@ -764,7 +765,7 @@ export class Hud {
     });
     const rows: [string, string, boolean | null][] = [
       [t('eraBox.fuel'), t('eraBox.fuelLine', { need: needed, have: aboard, room }), pieces > 0],
-      ...(tanks > 0 ? [[t('eraBox.room'), t('eraBox.tanks', { n: tanks }), true] as [string, string, boolean]] : []),
+      ...(tanks > 0 ? [[t('eraBox.room'), t(planned > 0 ? 'eraBox.tanksPlanned' : 'eraBox.tanks', { n: tanks, planned }), planned < tanks ? true : null] as [string, string, boolean | null]] : []),
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
       [t('eraBox.when'), gatherText(board, needFor, pieces, session.sky.dark), late],
       [t('eraBox.food'), t('eraBox.days', { have: foodDays(board, true).toFixed(1), need: gap.days.toFixed(1) }), gap.missing > 0],

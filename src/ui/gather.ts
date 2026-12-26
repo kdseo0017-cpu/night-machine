@@ -1,7 +1,8 @@
 /** How long it takes to gather the fuel for the dark at the present rate, for the window about it. */
 import type { Board } from '../sim/battle/battle';
-import { homePower, paceHere, standingRate } from '../sim/battle/devices';
+import { broughtFuels, homePower, inputsOf, paceHere, standingRate } from '../sim/battle/devices';
 import { objectDef } from '../sim/battle/derive';
+import { moreWanted } from '../sim/battle/food';
 import { onField } from '../sim/battle/rig';
 import type { FuelPlan } from '../sim/battle/era';
 import { t } from './i18n';
@@ -15,6 +16,26 @@ export function pumpedADay(board: Board): number {
     return sum + (device && o.on && o.makes === fuel.item ? paceHere(board, device, o.makes, o) * (device.crewed ? time.workTo - time.workFrom : time.hoursPerDay) : 0);
   }, 0);
   return aDay * homePower(board).share;
+}
+
+/**
+ * Raw fuel that will still be made into something that is not burnt: into refined fuel, for a generator that is not given any.
+ * As much as is asked for, not as fast as it goes; without an end where the order has none.
+ */
+export function madeInto(board: Board): number {
+  const { b, cfg } = board;
+  const raw = cfg.fuel.item;
+  const worth = (item: string): number => (broughtFuels(board).includes(item) ? (cfg.items[item]?.fuel ?? 0) : 0);
+  const per = new Map<string, number>();
+  for (const o of b.objects) {
+    const { device } = objectDef(cfg, o);
+    if (!device || !o.on || (device.crewed && !b.otters.some((x) => x.marks[device.column as keyof typeof x.marks] !== 'never'))) continue;
+    const taken = inputsOf(device, o.makes).find((input) => input.item === raw)?.per ?? 0;
+    if (taken * worth(raw) > worth(o.makes)) per.set(o.makes, taken);
+  }
+  let sum = 0;
+  for (const [item, taken] of per) sum += moreWanted(board, item) * taken;
+  return sum;
 }
 
 export interface Gathering {
@@ -33,13 +54,15 @@ export interface Gathering {
 export function gathering(board: Board, needFor: FuelPlan['needFor'], pieces: number): Gathering {
   const burnt = needFor === 'goal' && board.b.fuel.running ? standingRate(board) * board.cfg.time.hoursPerDay : 0;
   const gain = pumpedADay(board) - burnt;
-  return { gain, days: gain > 0 ? pieces / gain : null, elsewhere: !onField(board) };
+  const days = gain > 0 ? (pieces + madeInto(board)) / gain : Infinity;
+  return { gain, days: Number.isFinite(days) ? days : null, elsewhere: !onField(board) };
 }
 
 /** The same in words. In the dark the rig rests. */
 export function gatherText(board: Board, needFor: FuelPlan['needFor'], pieces: number, dark: boolean): string {
   if (pieces === 0) return '–';
   if (dark || pumpedADay(board) <= 0) return t('eraBox.notPumping');
-  const { days, elsewhere } = gathering(board, needFor, pieces);
+  const { gain, days, elsewhere } = gathering(board, needFor, pieces);
+  if (days === null && gain > 0) return t('eraBox.neverRefined');
   return days === null ? t(elsewhere ? 'eraBox.neverHere' : 'eraBox.never') : t('eraBox.inDays', { n: Math.max(0.1, days).toFixed(1) });
 }

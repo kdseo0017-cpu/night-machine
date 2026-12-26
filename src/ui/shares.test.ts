@@ -315,6 +315,7 @@ describe('the fuel in the card', () => {
     heartOf(board())!.holds = {};
     expect(calls()).toBe(false);
     expect(button(heartCard(session, board()))).toContain('disabled');
+    expect(heartCard(session, board())).toContain(t('fuel.stoppedRaid'));
   });
 
   it('where no field is known it says how much there is, and that otters can dig', () => {

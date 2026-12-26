@@ -27,7 +27,7 @@ Compared with the last one, `3306320`. Its saves do not open (save version 43 in
 - **A base that ran dry** is told in the generator's card how much raw fuel is aboard and how much the drive to the nearest fuel field takes, with 5 hours of standing on top. The button to start again is quiet until that is enough: started with the first piece, the generator burns what the otters dig. In a raid it calls with any fuel at all, for without power the turrets are silent.
 - **With the lever down nobody brings fuel;** the card and its button say so when the generator has run empty.
 - **A turret's bullet ends on the body it hits,** with a spark, splinters and a jerk, and no longer flies on through the monsters. A miss strikes the ground close by.
-- **The window before the dark** says how much fuel there is room for, and how many more tanks are needed. The days until all is gathered take off what the generator burns meanwhile, and it says so plainly when it never comes together. **The refinery** says that a generator of tier 1 does not burn refined fuel.
+- **The window before the dark** says how much fuel there is room for, and how many more tanks are needed. The days until all is gathered take off what the generator burns meanwhile, and it says so plainly when it never comes together. Tanks that are only planned are told apart, and tanks that nobody can reach on the road do not count as room. The window scrolls inside when there is little room, so its close button is always in reach. **The refinery** says that a generator of tier 1 does not burn refined fuel.
 - **A stopped generator no longer glows:** its fire, its light on the floor and the current in the lines to the turrets die down in about a second, and come back when it runs.
 - **"Harvest now" goes before other work** of an otter that may grow crops, on trial; before, the order could wait for hours. When there is no room for the harvest, the card of the rack says so.
 - **A machine turned with `R`** no longer shows red tiles where it can be built.
@@ -49,7 +49,10 @@ Compared with the last one, `3306320`. Its saves do not open (save version 43 in
 | The base grows, 13th file | 14 | 21 (3) | 33 (4) | 45 (6) | 58 (7) | 71 (9) | 80 (10) |
 | now | 13 | 19 (3) | 29 (4) | 42 (5) | 52 (7) | 66 (8) | 74 (9) |
 
-- **One line of notice** when the fuel lasts for less than a day.
+- **One line of notice** when the fuel lasts for less than a day; on the road the engine's share is counted too.
+- **A rig on a fuel field brings 8 an hour** instead of 6, on trial. A field still holds 480, and bare ground still gives 1.
+- **The guard of a bunker rests 6 hours,** not 2, after an ordinary raid that ended beside it.
+- **The first moment of a raid** asks less of the computer.
 - The fuel in the window of the tank is a step brighter and more amber by day.
 
 ## Handed out

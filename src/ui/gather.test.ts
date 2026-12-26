@@ -5,7 +5,7 @@ import { readFuel, fuelRate, heartOf, standingRate } from '../sim/battle/devices
 import { fuelPlan } from '../sim/battle/era';
 import { groundBefore, hungOn, onField } from '../sim/battle/rig';
 import { nearestField } from '../sim/battle/terrain';
-import { gathering, gatherText, pumpedADay } from './gather';
+import { gathering, gatherText, madeInto, pumpedADay } from './gather';
 import { setLang, t } from './i18n';
 import { Session } from './session';
 import { against } from './timeWords';
@@ -74,5 +74,31 @@ describe('until the fuel for the dark is gathered', () => {
       expect(gatherText(board(), needFor, needed - aboard, true)).toBe(t('eraBox.notPumping'));
       expect(gatherText(board(), needFor, 0, false)).toBe('–');
     }
+  });
+
+  it('what a refinery still makes for a generator that does not burn it has to be gathered too', () => {
+    const { board } = base(true);
+    const { b, cfg } = board();
+    const { takes } = cfg.objects.refinery!.device!.recipes!.chemfuel!;
+    b.objects.push({ ...b.objects[0]!, id: 90_000, def: 'refinery', makes: 'chemfuel', on: true, holds: {} });
+    const order = (over: object): void => void (b.targets.chemfuel = { count: 0, turn: 0, way: 'stock', amount: 50, resting: false, ...over });
+    order({});
+    expect(madeInto(board())).toBe(50 * takes.shale!);
+    const { gain, days } = gathering(board(), 'goal', 100);
+    expect(days).toBeCloseTo((100 + 50 * takes.shale!) / gain);
+    order({ way: 'endless' });
+    expect(gatherText(board(), 'goal', 100, false)).toBe(t('eraBox.neverRefined'));
+    order({ paused: true });
+    expect(madeInto(board())).toBe(0);
+    order({});
+    b.objects.at(-1)!.on = false;
+    expect(madeInto(board())).toBe(0);
+    // Burnt first it is worth more than what it is made of, and takes nothing away.
+    b.objects.at(-1)!.on = true;
+    b.tier = 2;
+    b.fuel.choice = 'refinedFirst';
+    expect(madeInto(board())).toBe(0);
+    b.fuel.choice = 'rawOnly';
+    expect(madeInto(board())).toBe(50 * takes.shale!);
   });
 });

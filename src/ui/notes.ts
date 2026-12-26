@@ -2,7 +2,7 @@
 import type { Column } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { FOUR, footprint, objectDef } from '../sim/battle/derive';
-import { beyond, deviceStatus, heartOf, homeLine, homePower, lackOf, tanksOf } from '../sim/battle/devices';
+import { beyond, deviceStatus, engineRuns, heartOf, homeLine, homePower, lackOf, tanksOf } from '../sim/battle/devices';
 import { fuelFallsShort } from '../sim/battle/era';
 import { fuelLow, readGenerator } from '../sim/battle/generator';
 import { asksNothing, foodDays, foodGap, stockOf } from '../sim/battle/food';
@@ -89,6 +89,8 @@ export class Notes {
     this.events = [];
     this.fallen = { wall: [], turret: [] };
     this.low = false;
+    this.few = false;
+    this.fewToDrive = false;
     this.lacking = false;
     this.stuck.clear();
     this.digs = null;
@@ -179,6 +181,8 @@ export class Notes {
 
   /** Is there fuel for less than a day of running, as of the last look? */
   private few = false;
+  /** And for less than a day of driving, as of the last look on the road? */
+  private fewToDrive = false;
 
   /** Will the fuel not last until the light? The line at the top of the screen asks here too. */
   fuelShort(session: Session, board: Board): boolean {
@@ -248,11 +252,14 @@ export class Notes {
     }
     // A stopped generator says all there is to say about its fuel.
     this.few = fuelLow(board, this.few);
+    // What was said on the road stays while the machine stands, until there is clearly more: it would come and go with every
+    // stop. In the dark the count of the hours to the light speaks instead.
+    this.fewToDrive = !sky.dark && (this.fewToDrive || engineRuns(board)) && fuelLow(board, this.fewToDrive, true);
     // The hours that the card tells too.
     const left = readGenerator(board).hours.store;
     if (!b.fuel.running) add('stopped', 'red', stoppedText(board), { tile: heart, urgent: true });
     else if (this.nearlyEmpty(board, left, sky.dark ? 0 : sky.toDark, hour)) add('low', 'yellow', t('chip.low', { n: Math.floor(left) }), { tile: heart });
-    else if (this.few) add('fuelLow', 'yellow', t('chip.fuelLow'), { tile: heart });
+    else if (this.few || this.fewToDrive) add('fuelLow', 'yellow', t(this.few ? 'chip.fuelLow' : 'chip.fuelLowDriving'), { tile: heart });
     if (b.foodTold.crisis) add('crisis', 'red', t('chip.crisis', { n: Math.floor(10 * foodDays(board)) / 10 }), { product: cfg.day.food.plain });
     if (b.foodTold.short) {
       const { missing } = foodGap(board, sky);

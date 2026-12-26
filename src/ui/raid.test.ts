@@ -1,6 +1,7 @@
 /** The screen in a raid and around it: alarms, the log, planning, and what panels say before a click (docs/design/raids-screen.md, section 1). */
 import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
+import { fuelRate } from '../sim/battle/devices';
 import { objectAt, room, total } from '../sim/battle/goods';
 import { inDigReach } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
@@ -113,6 +114,40 @@ describe('alarms of a raid', () => {
     expect(told()).toBe(t('chip.stoppedRaw', { n: 7 }));
     pile[B.fuel.item] = 1;
     expect(told()).toBe(t('chip.stopped'));
+  });
+
+  it('counts the engine too while the machine drives, says it once, and does not come and go with every stop', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const { b, cfg } = board;
+    const told = () => notes.chips(session, session.board()).filter((c) => c.id === 'fuelLow').map((c) => c.text);
+    const heart = b.objects.find((o) => o.def === 'heart')!;
+    for (const x of [...Object.values(b.stock), ...b.objects.map((o) => o.holds)]) delete (x as Record<string, number>)[cfg.fuel.item];
+    b.fuel.fire = 0;
+    /** So many hours of driving aboard. */
+    const fill = (hours: number): void => void (heart.holds[cfg.fuel.item] = Math.ceil(hours * fuelRate(session.board())));
+    const { noticeHours } = cfg.fuel;
+    const again = cfg.era.shortAgainHours;
+    fill(noticeHours - 1);
+    expect(told()).toEqual([]);
+    // Enough aboard: departing says nothing.
+    fill(noticeHours + 1);
+    b.travel.phase = 'moving';
+    expect(told()).toEqual([]);
+    fill(noticeHours - 1);
+    const words = [t('chip.fuelLowDriving')];
+    expect(told()).toEqual(words);
+    for (const phase of ['anchored', 'moving', 'anchored'] as const) {
+      b.travel.phase = phase;
+      expect(told()).toEqual(words);
+    }
+    fill(noticeHours + again - 0.5);
+    expect(told()).toEqual(words);
+    fill(noticeHours + again + 0.5);
+    expect(told()).toEqual([]);
+    // What was not said on the road is not said at anchor either.
+    fill(noticeHours - 1);
+    expect(told()).toEqual([]);
   });
 
   it('stands in the fixed order, whatever came first', () => {
