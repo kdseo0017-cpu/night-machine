@@ -1,5 +1,8 @@
 # The bench
 
+*The results on this page are older than the rules of today: they were measured on 2026-12-25, before turrets fired on the road,
+before fuel made the power (DECISIONS, addendum 46) and before ammunition (addenda 56 to 58).*
+
 Tools that measure the game with the game itself. Every shot, step, wall and watt is computed by `src/sim`; the tools only
 choose the start and count. They change nothing in the game, and what they find is a finding, not a rule.
 
@@ -148,7 +151,8 @@ and the health at each alarm. `stops=50` presses "Stop bleeding" for the bots at
 
 ## Three people instead of thirty bots
 
-The settings are in `tools/bots/people.ts`. They have not been measured yet, so do not use them for a finding.
+The settings are in `tools/bots/people.ts`. They have been measured in whole games once, 20
+seeds each (`docs/OPEN_QUESTIONS.md`, "Build 4: the long rhythm"), before the rules of the 14th file.
 
 ## The watchman
 
