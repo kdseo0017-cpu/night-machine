@@ -100,7 +100,7 @@ class Range implements Trial, Harm {
     return 1 - hp / (monsters[this.field.kind?.(id) ?? '']?.hp ?? 50);
   }
   /** On average as much gets through as the rule says: a round either bites with all it has, or it skips off and only scratches. */
-  strikes(id: number, angle: number): Outcome {
+  strikes(id: number, angle: number, thrown: number): Outcome {
     const { hp, share } = this.kind(id);
     const bites = this.chance() < (share - rule.least) / (1 - rule.least);
     const left = hp - DAMAGE * (bites ? 1 : rule.least);
@@ -109,7 +109,7 @@ class Range implements Trial, Harm {
       return bites ? 'bites' : 'skips';
     }
     this.health.delete(id);
-    this.field.strike([{ id, angle, thrown: 0.12, heat: 0 }]);
+    this.field.strike([{ id, angle, thrown: 0.12 + thrown, heat: 0 }]);
     return 'kills';
   }
   play(sound: string, at: { x: number; y: number }, power?: number): void {
