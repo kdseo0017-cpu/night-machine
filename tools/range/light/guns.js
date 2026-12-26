@@ -370,7 +370,8 @@ export function poseFeed(o, s) {
 // ---- the great gun, three by three tiles. An arc column in coils lies between two half shells of thick iron. Charging, the shells
 // draw apart and the coils heat from the back to the front, dark red to white; the shot drives all of it back on its rails.
 
-export const GREAT = { front: 1.4, up: 0.66, coils: 8 };
+/** `hinge`: where the barrel turns up, and how far it is lifted out of its bed then; `ram`: where the rams stand, and where they push. */
+export const GREAT = { front: 1.4, up: 0.66, coils: 8, hinge: [-0.82, 0.42], lift: 0.3, ram: [0.5, 0.3, 0.95, -0.06] };
 /** Iron that heats: dark red, orange, white. */
 const heatTint = (r, k) => (k < 0.5 ? r.tint(1, 1, lerp(0.07, 0.3, k * 2), lerp(0.008, 0.05, k * 2)) : r.tint(1, 1, lerp(0.3, 0.93, k * 2 - 1), lerp(0.05, 0.84, k * 2 - 1)));
 export function buildGreat() {
@@ -388,8 +389,17 @@ export function buildGreat() {
     }
     m.box(-1.28, 0.36, 0, 0.16, 0.26, 1.9, C.skin, { bevel: 0.035, top: C.roof });
     m.box(1.0, 0.28, 0, 0.16, 0.12, 1.5, C.skin, { bevel: 0.03, top: C.roof });
+    // the cheeks that carry the barrel when it is raised
+    for (const s of [-1, 1]) {
+      m.box(GREAT.hinge[0], 0.5, s * 0.99, 0.5, 0.62, 0.13, C.skin, { bevel: 0.04, top: C.roof });
+      m.cyl(GREAT.hinge[0], 0.66, s * 1.07, 0.13, 0.08, 16, C.edge, { axis: 'z', bevel: 0.02, capStart: true });
+    }
   });
-  m.part('gun', 0, 0, 0, () => {
+  // two rams push it up; they lie under it while it rests
+  m.part('ram', GREAT.ram[0], GREAT.ram[1], 0, () => {
+    for (const s of [-1, 1]) m.tube([[GREAT.ram[0], GREAT.ram[1], s * 0.82, 0.075], [GREAT.ram[0] + 1, GREAT.ram[1], s * 0.82, 0.055]], 10, C.pale);
+  }, 'head');
+  m.part('gun', GREAT.hinge[0], GREAT.hinge[1], 0, () => {
     m.box(0, 0.4, 0, 1.96, 0.12, 1.24, C.skin, { bevel: 0.03, top: C.frame });
     for (const s of [-1, 1]) for (const x of [-0.72, 0.78]) m.box(x, 0.38, s * 0.8, 0.42, 0.14, 0.3, C.roof, { bevel: 0.03 });
     m.cyl(0, up, 0, 0.3, 1.95, 24, C.hole, { axis: 'x', bevel: 0 });
@@ -425,13 +435,23 @@ export function buildGreat() {
 /** open, heat, out = 0-1; kick = tiles it stands back; live = how it flickers, near 1. */
 export function poseGreat(o, s) {
   const r = o.put({ x: s.x, y: s.y, z: s.z });
-  r.turn('head', 0, -s.aim).move('gun', -s.kick).move('left', 0, 0, -0.4 * s.open).move('right', 0, 0, 0.4 * s.open);
+  // raised by `tip` radians it goes back along its own line, and less far
+  const tip = s.tip || 0, ct = Math.cos(tip), st = Math.sin(tip), up = GREAT.lift * smooth(tip / 0.5), back = s.kick * (1 - 0.6 * smooth(tip / 0.5));
+  const [hx, hy] = GREAT.hinge, [bx, by, along, under] = GREAT.ram, px = hx + along * ct - under * st - back * ct - bx, py = hy + up + along * st + under * ct - back * st - by;
+  r.turn('ram', 0, 0, Math.atan2(py, px)).size('ram', tip > 0.02 ? Math.hypot(px, py) : 0.2, 1, 1);
+  r.turn('head', 0, -s.aim).turn('gun', 0, 0, tip).move('gun', -back * ct, up - back * st).move('left', 0, 0, -0.4 * s.open).move('right', 0, 0, 0.4 * s.open);
   for (let i = 0; i < GREAT.coils; i++) {
     const k = clamp01(s.heat * 1.5 - (i / GREAT.coils) * 0.5);
     r.glow(3 + i, 0.01 + (0.6 * k ** 1.2 + 0.8 * k ** 7) * s.live + 0.9 * s.out);
   }
   heatTint(r, Math.max(s.heat ** 1.5, s.out));
   r.glow(11, 0.02 + 0.8 * s.heat ** 5 * s.live + 15 * s.out).glow(12, 0.3 * s.heat ** 1.5 * s.live + 0.7 * s.out).done();
+}
+
+/** Where its mouth is: tiles before its middle, and over the wall. */
+export function greatMouth(tip, kick) {
+  const [hx, hy] = GREAT.hinge, ct = Math.cos(tip), st = Math.sin(tip), far = GREAT.front - hx - kick * (1 - 0.6 * smooth(tip / 0.5)), high = GREAT.up - hy;
+  return [hx + far * ct - high * st, hy + GREAT.lift * smooth(tip / 0.5) + far * st + high * ct];
 }
 
 // ---- the sky gun, three by three tiles: a deep shaft that looks straight up, shut by two plates of heavy steel on rails, like

@@ -18,7 +18,12 @@ export const LINE = {
   torn: 3,
   /** So dense that it has an edge: a white core as thin as a blade in a colourless trembling of the air. */
   razor: 4,
+  /** It comes out of the glass thin, swells all the way and is a broad column where it strikes: solid white in the middle, torn into strands at its edge. It runs on for `SWELL.on` tiles past the place. */
+  swell: 5,
 } as const;
+
+/** Tiles that a swelling line reaches past the place it strikes; half its width there. Give it a width of at least three times that. [Claude, for testing] */
+export const SWELL = { on: 1.4, half: 2.4 };
 
 const VERT = /* glsl */ `
   attribute vec4 iA; // one end, width there
@@ -71,6 +76,15 @@ const FRAG = /* glsl */ `
       }
       c += vCol.rgb * exp(-w * w * 40.0) * 0.12 * fade * (1.0 - age);
       dark = exp(-w * w * 8.0) * fade * 0.5;
+    } else if (vD.x > 4.5) {
+      float u = clamp(s / (vLen - ${SWELL.on.toFixed(1)}), 0.0, 1.0), hold = 0.09 + ${(SWELL.half - 0.09).toFixed(2)} * pow(u, 1.4) * vCol.a, e0 = abs(w) / hold;
+      // what is torn off its edge races toward the place, the faster the farther
+      float y = s * 0.8 / (0.4 + 0.6 * u) - uTime * 15.0, x = w / hold * 1.9 + 0.1 * sin(y * 0.5) + 0.5 * (n2(vec2(w * 0.8 + 3.0, y * 0.2)) - 0.5);
+      float strand = n2(vec2(x * 1.3 + 17.0, y * 0.12)) * 0.45 + n2(vec2(x * 3.4 + 9.0, y * 0.2)) * 0.33 + n2(vec2(x * 8.5, y * 0.35)) * 0.22 + 0.3 * (n2(vec2(x * 1.1 + 31.0, y * 0.42)) - 0.5);
+      float need = mix(0.12, 0.62, smoothstep(0.35, 1.05, e0)) * mix(0.3, 1.0, smoothstep(0.25, 0.75, u)), there = smoothstep(need - 0.07, need + 0.13, strand);
+      float core = smoothstep(1.35, 0.8, e0), heart = smoothstep(0.7, 0.1, e0), run = smoothstep(vLen, vLen - ${(SWELL.on * 1.6).toFixed(2)}, s) * smoothstep(0.0, 0.1, s);
+      c = vCol.rgb * (core * (heart * 0.9 + there * (0.35 + 0.6 * strand)) * 2.4 + 0.12 * exp(-e0 * e0 * 0.5)) * run;
+      dark = core * max(heart, there * 0.85) * run * 0.9 / max(vCol.a, 0.01) * smoothstep(0.0, 0.5, vCol.g); // it hides nothing once it goes out
     } else if (vD.x > 3.5) {
       // Its second and its last number are here how high it goes at either end, 0-1: nearer to us it is a little wider, and
       // the air round it glows less, for its glow lies on the ground far below it.

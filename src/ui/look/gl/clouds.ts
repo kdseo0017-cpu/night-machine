@@ -77,7 +77,7 @@ const FRAG = /* glsl */ `
   ${HEAT}
   varying vec2 vP;
   const float SN = ${Math.sin(A).toFixed(6)};
-  uniform float uLean; uniform float uTall; uniform float uAge; uniform float uWhite; uniform float uSplit; uniform float uBreath;
+  uniform float uLean; uniform float uTall; uniform float uAge; uniform float uWhite; uniform float uSplit; uniform float uBreath; uniform float uFoot; uniform float uRoom;
   vec2 move(vec2 e) { vec2 v = e * 2.0 - 1.0; return v * abs(v) * 30.0; }
   void read(vec4 win, vec2 p, float dt, out vec4 a, out vec4 b, out vec4 x, out vec2 h) {
     vec2 sz = win.z * vec2(1.0, uAspect), uv = (p - win.xy) / sz + 0.5;
@@ -135,6 +135,11 @@ const FRAG = /* glsl */ `
     vec3 lit = nmE * A.x + nmW * A.y + nmS * A.z + nmN * A.w + nmA * B.x + nmB * B.y;
     // so much light finds its way through white vapour that its far side is a cold grey and never black
     lit += own * alpha * (0.45 + 0.55 * clamp(B.x + B.y, 0.0, 1.0)) * vec3(0.84, 0.93, 1.1);
+    if (uFoot > 0.0) {
+      // Once the light is gone it hangs there as grey vapour that the melt only tinges: strongly coloured plumes would be flames.
+      float gone = smoothstep(4.98, 5.06, uAge);
+      lit = mix(lit, vec3(dot(lit, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.95), 0.72 * gone);
+    }
     vec3 c = mix(uSoot, uPale, clamp(dusty, 0.0, 1.0)) * lit * 0.31831;
     float al = alpha, veil = smoothstep(0.004, 0.035, alpha);
     // white vapour: the thin parts let the ground through, the thick ones are the whiter for it
@@ -152,16 +157,18 @@ const FRAG = /* glsl */ `
       if (uAge < 0.7) { float r = length(p), a = atan(p.y, p.x), n = nz(vec2(a * 1.6 + 20.0, r * 0.7 - uAge * 12.0)) * 0.45 + nz(p * 1.5 * (1.0 - 0.6 * uAge) + 40.0) * 0.35 + nz(p * 3.7 + 9.0 - uAge * 5.0) * 0.2; float torn = mix(1.0, smoothstep(0.2, 0.8, n + 0.4 * (1.2 - r)), smoothstep(0.7, 0.35, uAge) * smoothstep(-3.5, -1.0, p.y)); f3 *= torn; c *= 0.75 + 0.25 * torn; }
       // when the light goes, all of it goes at once
       float burns = smoothstep(5.04, 5.0, uAge); f3 *= burns;
+      // the light comes slantwise from somewhere else: only its foot burns here, a ragged white mound, and nothing climbs
+      float low = 1.0; if (uFoot > 0.0) { low = smoothstep(-3.6, -1.2, p.y + 1.6 * (nz(p * 0.9 + vec2(0.0, uAge * 3.0)) - 0.5)) * smoothstep(3.3, 1.2, length(p) / uFoot + 1.0 * (nz(p * 1.3 + uAge * 2.0) - 0.5)); f3 *= low; }
       vec3 s3 = f3 * f3 / (f3 + uToe) * uMix.z;
       // It wells up out of the ground on a broad foot, narrows as it climbs, and is lost in the dark. Solid white only low down and in its heart;
       // toward its edge it is torn into strands of unequal width with dark between them, which climb faster the higher they are.
-      float up = max(0.0, -p.y), late = smoothstep(1.0, 4.8, uAge), wide = mix(2.6, 1.45, smoothstep(0.0, 6.5, up)) * (1.0 - 0.2 * late), e0 = abs(p.x) / wide, core = smoothstep(1.4, 0.95, e0) * smoothstep(2.4, 0.9, p.y) * burns;
+      float up = max(0.0, -p.y), late = smoothstep(1.0, 4.8, uAge), wide = mix(2.6, 1.45, smoothstep(0.0, 6.5, up)) * (1.0 - 0.2 * late), e0 = mix(abs(p.x), length(vec2(p.x, min(p.y, 0.0) * 0.8)) + 0.9 * (nz(p * 0.8 + vec2(11.0, uAge * 2.0)) - 0.5), step(1e-3, uFoot)) / wide, core = smoothstep(1.4, 0.95, e0) * smoothstep(2.4, 0.9, p.y) * burns * low;
       float y = 8.0 * log(1.0 + up / 4.0) - max(0.0, p.y) - uAge * 15.0, x = p.x / wide * 1.9 + 0.1 * sin(y * 0.5) + 0.55 * (nz(vec2(p.x * 0.8 + 3.0, y * 0.2)) - 0.5);
       float broad = nz(vec2(x * 1.3 + 17.0, y * 0.09)), mid1 = nz(vec2(x * 3.4 + 9.0, y * 0.16)), thin1 = nz(vec2(x * 8.5, y * 0.3)), knot = nz(vec2(x * 1.1 + 31.0, y * 0.42));
       float strand = broad * 0.45 + mid1 * 0.33 + thin1 * 0.22 + 0.3 * (knot - 0.5), high = smoothstep(0.5, 5.0, up), need = mix(0.3, 0.62, smoothstep(0.1, 1.05, e0)) * mix(0.45, 1.0, high);
       float there = smoothstep(need - 0.07, need + 0.13, strand), foot = 1.0 - high;
       vec3 body = (1.0 - exp(-s3 * 1.8)) * (0.1 + 0.75 * foot * smoothstep(1.1, 0.5, e0) + there * (0.6 + 0.35 * foot + (0.5 + 0.5 * late) * smoothstep(0.7, 0.0, e0)) * (0.7 + 0.6 * strand));
-      c *= 1.0 - 0.72 * smoothstep(1.0, 5.0, up) * (1.0 - core) * burns;
+      if (uFoot <= 0.0) c *= 1.0 - 0.72 * smoothstep(1.0, 5.0, up) * (1.0 - core) * burns;
       c = mix(c + min(s3, vec3(1.2)) * 0.3 * there, c * (1.0 - 0.8 * min(1.0, s3.g)) + body, core);
       // the prism: where the light runs out into the air it is split, red outside and blue within; and once more, in pieces, in the thin haze round the foot
       float l = dot(c, vec3(0.3, 0.59, 0.11)), e = s3.g, thin = 1.0 - smoothstep(0.75, 1.1, l);
@@ -174,7 +181,12 @@ const FRAG = /* glsl */ `
     // the smoke lit from within: what the soot let through
     c += (uWhite > 0.0 ? vec3(1.0) : nmHeat(clamp(heat * 0.92 + uMix.w, 0.3, 0.8))) * mix(h0.y, h1.y, f) * uInner * uMix.z * al * (0.25 + 1.5 * B.y / max(alpha, 0.05));
     // nothing from outside hangs over the base
-    float k = seen * uFade * mix(1.0, smoothstep(-0.05, 0.3, nmBeside(P.xz)), uOutside);
+    float beside = smoothstep(-0.05, 0.3, nmBeside(P.xz));
+    // So much vapour stands so high that its true place says nothing: what counts is where it is seen. It runs out softly over the edge, the farther the higher it is.
+    if (uFoot > 0.0) beside = smoothstep(-0.05 - min(2.5, 0.35 * tall), 0.3, nmBeside(uOrigin.xz + vec2(p.x * uScale.y, p.y / SN) * uScale.x));
+    float k = seen * uFade * mix(1.0, beside, uOutside);
+    // where only its foot burns the vapour stays low, and climbs once the light is gone
+    if (uFoot > 0.0) k *= smoothstep(-1.75, 1.75, p.y + min(4.7 + 6.5 * max(0.0, uAge - 5.0), uRoom) + 1.6 * (nz(p * 0.6 + 4.0) - 0.5));
     // red eyes glow through it
     vec3 behind = texture2D(tUnder, su).rgb;
     k *= 1.0 - (1.0 - uWhite) * ${BLAST_EYES} * smoothstep(0.25, 1.0, behind.r) * smoothstep(0.45, 0.2, behind.g / max(behind.r, 1e-3));
@@ -214,7 +226,7 @@ export class Cloud {
       tA: own(bake.stacks.a), tB: own(bake.stacks.b), tAux: own(bake.stacks.aux), tHeat: own(bake.stacks.heat),
       uAspect: own(bake.aspect), uWinA: own(new THREE.Vector4()), uWinB: own(new THREE.Vector4()), uMix: own(new THREE.Vector4()), uBox: own(new THREE.Vector4()),
       uOrigin: own(new THREE.Vector3()), uScale: own(new THREE.Vector2(1, 1)), uSoot: own(new THREE.Vector3(0.06, 0.056, 0.053)), uPale: own(new THREE.Vector3(0.29, 0.25, 0.2)),
-      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uTall: own(bake.tall ?? 16), uAge: own(0), uWhite: own(0), uSplit: own(0), uBreath: own(0), uSelf: own(0),
+      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uTall: own(bake.tall ?? 16), uAge: own(0), uWhite: own(0), uSplit: own(0), uBreath: own(0), uSelf: own(0), uFoot: own(0), uRoom: own(1e3),
     };
     const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(kind?.mesh.geometry ?? new THREE.PlaneGeometry(1, 1), material);
@@ -232,6 +244,11 @@ export class Cloud {
     this.U.uBreath.value = k;
   }
 
+  /** Tiles up the picture that a low white cloud may climb: a base that lies there stays free. */
+  set room(tiles: number) {
+    this.U.uRoom.value = tiles / this.U.uScale.value.x;
+  }
+
   /** The blast as it is `age` seconds after it began. `own` = place of its lamp in the shared lights; `seed` turns and sizes it. */
   show(x: number, y: number, z: number, outside: boolean, age: number, seed: number, own: number, calm: boolean): boolean {
     const { U } = this;
@@ -247,10 +264,11 @@ export class Cloud {
     return true;
   }
 
-  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. */
-  play(x: number, y: number, z: number, t: number, scale: number, fire: number, inner: number, split: number, self: number, fade: number): void {
+  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. `foot` = 0: a column climbs out of it; else only its foot burns, so many times as broad. */
+  play(x: number, y: number, z: number, t: number, scale: number, fire: number, inner: number, split: number, self: number, fade: number, foot = 0): void {
     this.mesh.visible = fade > 0.003;
     if (!this.mesh.visible) return;
+    this.U.uFoot.value = foot;
     this.U.uToe.value = 9;
     this.U.uSplit.value = split;
     this.U.uSelf.value = Math.max(self, 1e-4); // above 0: no searchlight is drawn in it
