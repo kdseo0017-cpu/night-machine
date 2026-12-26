@@ -65,7 +65,7 @@ export function tendCrop(g: Battle, tile: TileIndex, speed: number): boolean {
   crop.sown = !harvested;
   crop.grown = crop.peak = 0;
   if (harvested) {
-    // On its own tile first, then where it fits, like everything that is put down.
+    // Around it where it fits, like everything that is put down; never on its own rack.
     putDown(g, tile, { [def.item]: def.yield });
     change(g.b.made, def.item, def.yield);
   }

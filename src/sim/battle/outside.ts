@@ -9,7 +9,7 @@ import { at, type Battle, type Board } from './battle';
 import { bunkerBox, hullGap2, isGuarded } from './bunker';
 import { hourTicks } from './calendar';
 import { eachDeckTile, footprint, landAt, layGround, modulesOf, objectDef } from './derive';
-import { addAll, addTo, change, fits, kindsIn, lay, lift, objectAt, rankOf, room, total } from './goods';
+import { addAll, addTo, change, fits, kindsIn, lay, lift, objectAt, rankOf, room, total, type Pile } from './goods';
 import { jobTakes, leaveWork } from './jobs';
 import { workSpeed } from './needs';
 import { otterFloor, swapSpots } from './placement';
@@ -104,6 +104,18 @@ function leaveHeap(g: Battle, tile: TileIndex): void {
   addAll(g.b.used, pile.goods);
   const heap = (g.b.land.heaps[keyOf(g, tile)] ??= { goods: {}, fresh: {} });
   for (const item of kindsIn(g.cfg, pile.goods)) addTo(heap, g.cfg, item, pile.goods[item] ?? 0, pile.fresh[item] ?? 1);
+}
+
+/** Goods for which there is no bare floor at all on the machine: they fall on the ground beside it, and stay behind when it drives. */
+export function fallsOff(g: Battle, around: TileIndex, pile: Pile): void {
+  const { width, height, enclosed, bunker } = g.d;
+  const far = (t: TileIndex): number => ((t % width) - (around % width)) ** 2 + (Math.floor(t / width) - Math.floor(around / width)) ** 2;
+  let to = -1;
+  for (let t = 0; t < width * height; t++) {
+    if (offDeck(g, t) && enclosed[t] !== 1 && !bunker.has(t) && !landAt(g.d, g.cfg, t)?.blocksMove && (to < 0 || far(t) < far(to))) to = t;
+  }
+  for (const item of kindsIn(g.cfg, pile.goods)) lay(g, to, item, pile.goods[item] ?? 0, pile.fresh[item] ?? 1);
+  if (g.b.travel.phase === 'moving') leaveHeap(g, to);
 }
 
 /** Nobody gets to ground that the deck has closed in: what lies there is left behind until the machine has moved on. */
