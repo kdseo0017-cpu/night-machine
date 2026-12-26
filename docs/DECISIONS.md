@@ -1083,7 +1083,7 @@ The director's answers on cooking and usable items, after a conversation with an
 
 ### Usable items for otters
 - **Decided — an otter's usable item is a single decisive act that would not work as a turret,** because of balance, plausibility or the way it is used (the director's idea; approved as a rule).
-- **Decided — the MVP's first item is a shockwave launcher (director).** An otter fires a cone-shaped shockwave that pushes the crowd off the wall. The model is the vortex ring gun the US Army researched.
+- **Decided — the MVP's first item is a shockwave launcher (director).** An otter fires a cone-shaped shockwave that pushes the crowd off the wall. The model is the vortex ring gun the US Army researched. *(Changed 2026-12-26: the otters' shockwave launcher and its charge go, for now. See addendum 48.)*
   - It takes over the role of the old game's rampart pulse, without a battery.
   - Rejected: an incendiary grenade (area fire is a flame turret's job); a "concussion charge" with no real root (director); a frag-free blast grenade, which was the other option; a flare that lights up the dark, because light changes no rule.
 - **Decided — it is used only from a firing step,** not through a wall (approved).
@@ -1101,7 +1101,7 @@ The director's answers on cooking and usable items, after a conversation with an
   1. MVP: the one monster and physical turrets only; damage types do nothing yet.
   2. Then thermal: a monster with a hard shell, and a flame turret that burns chemfuel. Heat softens the shell so that physical damage works, as in the old game. *(Corrected later the same day: the flame turret uses chemfuel only to build it; firing uses power alone. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
   3. Then electromagnetic, together with the battery: monsters bound together by a signal *[Claude's idea]*, and a pulse emitter. *(Decided later the same day: the signal monster. See "2026-12-22 (final entry) — drills and skills, power numbers in hundreds, the signal monster".)*
-- **Proposed (ops) — the pulse emitter** stands on a wall like a turret, draws on the battery, and is set off by the player as a cone in the direction it faces. It stops and disrupts; it does not push. It would replace the old game's free-aimed circular pulse.
+- **Proposed (ops) — the pulse emitter** stands on a wall like a turret, draws on the battery, and is set off by the player as a cone in the direction it faces. It stops and disrupts; it does not push. It would replace the old game's free-aimed circular pulse. *(Changed 2026-12-26: the pulse emitter is a turret of 1 by 1 with a design of its own; whether it pushes is open. See addendum 48.)*
 - *Ops' reading:* a railgun does physical damage, since it strikes with a metal slug.
 
 - Next: damage types and monster kinds, then the director's feedback on the second pass of the first playable *[ops' proposed order]*.
@@ -2328,7 +2328,7 @@ The director worked out this baseline with an outside assistant and passed it on
 - **Decided — the thermobaric gun is given up as a weapon (director).** Its blast, a little smaller and twelve times at 0.2 s, becomes the impact of the rocket launcher. This takes the place of "only the thermobaric round heats shells" (2026-12-22) and of every role written for that gun before. *(Changed 2026-12-26: 0.15 s between rockets, for testing; each rocket seeks its own best place. See "2026-12-26 (addendum 44) — the fourth otter, what shooting is worth, the early raids, and where rockets strike".)*
 - **Decided — the standard of "real" for every great weapon is that same blast (look-dev round 7) (director).** The first standing pillar of light was judged too artificial. *Ops' reading:* draw the matter the light falls on (dust, smoke, wall, ground, exposure), not the shape of the light.
 - **Decided — their colours never overlap (director).** Railgun: blue, electric. Beam: pure white with a fine trace of prism. *As it stands after the change of weapons:* rockets orange and red with black smoke; thermite pale cream-gold with grey-white smoke.
-- **Decided — a gun of 2 by 2 tiles stands on a block of wall of 2 by 2 tiles that is built first (director),** said of the thermobaric gun and the railgun. It is the rule "turrets only on walls" at a larger size. **For now (director):** if one of the four walls falls, the gun is out of action. *Claude's reading:* the rocket launcher and the thermite gun follow the same rule; the gun drops with the wall and must be repaired, as every turret does.
+- **Decided — a gun of 2 by 2 tiles stands on a block of wall of 2 by 2 tiles that is built first (director),** said of the thermobaric gun and the railgun. It is the rule "turrets only on walls" at a larger size. **For now (director):** if one of the four walls falls, the gun is out of action. *Claude's reading:* the rocket launcher and the thermite gun follow the same rule; the gun drops with the wall and must be repaired, as every turret does. *(Changed 2026-12-26: the railgun stands on 2 by 3 tiles; whether its deck stands on the floor or on a wall is proposed, not decided. See addendum 48.)*
 - **Decided — no highest temperature for each fire (director); ops' proposal of one is dropped.** That a flame turret cannot soften the late shells comes from the mechanism itself: 3 s of fire, 3 s of rest, and how much heat a big body swallows. Two turrets firing for more than a minute may do it.
   - *Ops' count with today's numbers:* a body of size 12 is fully soft after 13 s of one flame turret, so today's numbers alone do not give this. At size 120 one turret needs 134 s, two 60 s, four 28 s; such a body then stays partly soft for about 3 minutes.
   - *Ops' count, a late shell of 180, damage that passes cold / softened by 75%:* basic turret 10 / 23%, 30 mm 12 / 62%, railgun 31 / 95%.
@@ -2412,7 +2412,7 @@ The director worked out this baseline with an outside assistant and passed it on
   - *Claude, for testing:* clearing begins once the plan has all its material; to a free rack or tank, else to the nearest free floor behind the hull; with no room at all the plan waits and says so; a rack that will hold these very goods may be built over them when there is no other room, and takes them in; the harvest is laid beside its rack, no longer on it.
 
 ### The otters' guns
-- **Decided — at the start an otter is about as strong as a basic turret (director).** Later it becomes stronger than one through better weapons. Raids get somewhat more monsters for it (director).
+- **Decided — at the start an otter is about as strong as a basic turret (director).** Later it becomes stronger than one through better weapons. Raids get somewhat more monsters for it (director). *(Changed 2026-12-26: an otter's gun is worth 70 to 90% of a basic turret, 80% for testing, from the 14th file. See addendum 48.)*
   - *Ops, for testing:* 0.5 seconds between shots instead of 1, range 10 instead of 8, and no loss of aim at skill 0. Before, an otter did about 44% of a basic turret's damage.
   - *Ops' measurement (20 seeds, before raids were made larger):* the three otters make 47% of the kills of the first raid instead of 30%, and about 40% in the third and fourth instead of about 20%. The size of the raids is being measured.
 
@@ -2517,7 +2517,7 @@ From three long exchanges with the director on fuel, power and logistics, with a
 
 ### Fighting on the move (14th file)
 - **Decided — turrets may fire and the lever may be down while the machine drives.** This replaces "combat means a machine at anchor".
-- **Decided — three steps of accuracy (director):** at anchor; driving, at monsters that hold on to the wall, a little less, because the hull shakes; driving, at monsters on the ground, much less. The director starts a balance test of it. *For testing:* 1.0, 0.8 and 0.5, for otters and for turrets that fire straight.
+- **Decided — three steps of accuracy (director):** at anchor; driving, at monsters that hold on to the wall, a little less, because the hull shakes; driving, at monsters on the ground, much less. The director starts a balance test of it. *For testing:* 1.0, 0.8 and 0.5, for otters and for turrets that fire straight. *(Changed 2026-12-26: 0.9 on the wall instead of 0.8, for testing. See addendum 48.)*
 - **Decided — the same three steps for the mortar:** shells at monsters on the wall land where they are aimed, shells at monsters on the ground fall behind.
   - *Ops' correction:* ops had proposed that every shell falls to the ground it was aimed at. Then a mortar hits hardly anything that clings to the wall, against the director's own principle that it makes no sense to miss what is beating on the wall.
   - *Ops' measurement (55 monsters, 60 raids, 4 basic + 2 mortars + 2 flames), raids lost:* standing 12, every shell to the ground 44, three steps 9. Turrets massed at the rear: standing 9, three steps 0. Five basic turrets against 28 monsters, 100 raids: standing 12, driving 25.
@@ -2578,13 +2578,38 @@ From three long exchanges with the director on fuel, power and logistics, with a
 - **Decided — names "steel rounds" and "discharge chip" (director).** The autocannon loses its calibre in its name.
 - *Claude's reading:* with these names the director accepted ops' answers to the outside draft; numbers are for testing.
   - Better fuel does not make a stronger shell, only a cheaper one. Fuel counts by its heat, which the game already has: a batch of shells takes 2 steel and fuel worth 6, so 6 raw or 2 refined.
-  - One shot uses more than one unit in the stronger guns: basic turret 1, autocannon 3, railgun 20, a rocket 2 shells. Otherwise a railgun would kill a boss for almost no steel.
-  - Store in the gun: 200 rounds for a basic turret and an otter; the autocannon needs more.
+  - One shot uses more than one unit in the stronger guns: basic turret 1, autocannon 3, railgun 20, a rocket 2 shells. Otherwise a railgun would kill a boss for almost no steel. *(Changed 2026-12-26: one shot uses one round in every gun; the railgun takes slug cassettes, for testing. See addendum 48.)*
+  - Store in the gun: 200 rounds for a basic turret and an otter; the autocannon needs more. *(Changed 2026-12-26: a basic turret holds 150 rounds, the autocannon 400 to 450 (450 for testing). See addendum 48.)*
   - A batch takes no longer than 10 minutes of game time at the bench: an early raid uses 500 to 800 rounds, six to ten batches of 80 to 100 for 2 steel each.
   - A chip is a third of a day of left-over power; a pulse takes 1, a beam 3.
-- **On hold — the otters' shockwave launcher and its charge stay as they are (director);** they are tuned or dropped later.
+- **On hold — the otters' shockwave launcher and its charge stay as they are (director);** they are tuned or dropped later. *(Changed 2026-12-26: the launcher and its charge go, for now. See addendum 48.)*
 
 ### Looks
 - **Decided — three great weapons (thermite gun, beam, rocket launcher): the direction is good (director).** *Claude's reading, for testing:* the beam goes on with the lighthouse tower at 9 tiles and a last stretch that swells from the tower and is the column itself. *Ops, for testing:* the beam gun raises its barrel to fire.
 - **Decided — the autocannon is a rotary gun with six barrels in an angular armoured turret, tried first at 2 by 2 tiles (director, with references).** It belongs to the demo as a regular turret. This replaces "the small-calibre rotary gun comes later" for the look; its damage a second does not change by that. Short, stout bundle; pierced clamp at the muzzle; it spins up; 10 to 15 amber tracers a second; brass cases; barrels that glow dully after long fire; hits of sparks and earth, no explosions.
-- **Decided — the railgun is a low naval turret of 2 by 2 tiles with two long rails side by side (director, with references),** so that one looks into the slot between them from above. The ribs light up from breech to muzzle; the shot is a needle of blue-white for an instant, with rings of vapour that hang along its path; everything on the line is pierced.
+- **Decided — the railgun is a low naval turret of 2 by 2 tiles with two long rails side by side (director, with references),** so that one looks into the slot between them from above. The ribs light up from breech to muzzle; the shot is a needle of blue-white for an instant, with rings of vapour that hang along its path; everything on the line is pierced. *(Changed 2026-12-26: the railgun stands on 2 by 3 tiles and turns through 360 degrees. See addendum 48.)*
+
+## 2026-12-26 (addendum 48) — one shot is one round, the railgun's size and its ammunition, the otters' gun at 80%, the shockwave launcher goes
+
+### Ammunition (changes addendum 47)
+- **Decided — one shot uses one round, in every gun (director).** Ops had proposed 3 for the autocannon, 20 for the railgun and 2 shells for a rocket; rejected, because a railgun does not fire twenty bullets at once. *Claude's reading:* by the same principle one rocket uses one high-explosive shell.
+- **Decided — the autocannon is better by its rate of fire, its penetration and a round that hits as hard or a little harder (director).** *Ops, for testing:* 12 shots a second at a third more damage than a basic turret's shot, which is just the "eight times a basic turret" decided on 2026-12-22; penetration 50 as before.
+- **Decided — a basic turret holds 150 rounds (director);** in a fight otters load it again by themselves. The autocannon holds 400 to 450 (outside draft, accepted by the director); *ops, for testing:* 450, about 37 seconds of fire. This replaces ops' 200.
+- **Decided — accepted as proposed (director):** a batch of high-explosive shells is 2 steel and fuel worth 6; a discharge chip is a third of a day of left-over power, a pulse takes 1 and a beam 3; a batch of steel rounds takes no more than 10 minutes of game time.
+- **The railgun's ammunition was left to ops by the director,** who leaned to chip and steel rounds together, thought of a round of its own as well, and finds it odd that a basic turret's small bullet should fit a railgun.
+  - *Ops' choice, for testing:* **a slug cassette:** 6 heavy slugs with one discharge chip in it, made at the workbench from 10 steel and 1 chip. It is one thing to make, to carry and to push into the socket; the chip is visible in the gun and gives 6 shots, as the director described. It needs no second store in one turret.
+
+### Guns
+- **Decided — the railgun stands on 2 by 3 tiles and turns through 360 degrees (director),** since monsters end up at the wall, where a gun with a limited arc has no shot. Form (outside draft, accepted by the director): a turret on a high ring of 2 by 2, which alone turns, and behind it a low fixed deck of 2 by 1 with capacitors, cooling fins and the sockets for the chips; the rails pass above it. This replaces its size of 2 by 2.
+  - *Proposed (ops, being drawn):* the ring stands on a wall block of 2 by 2 and the deck on the floor inside, where otters load it. The other way is a wall block of 2 by 3.
+- **Decided — the autocannon is 2 by 2 (director),** so that already in the demo it feels like another class of turret.
+- **Decided — the pulse emitter is a turret of 1 by 1 and gets a design of its own (director).** *Leaning (outside draft):* it takes over pushing, stunning and stopping monsters that build a way up the wall. *Open:* whether it pushes; the earlier proposal was that it stops and does not push.
+- **Decided — the otters' shockwave launcher and its charge go, for now (director).** This replaces "on hold" in addendum 47 and "the MVP's first item is a shockwave launcher" (2026-12-22).
+- **Decided — an otter's gun is worth 70 to 90% of a plain basic turret (director);** the outside draft says 75 to 80. *Ops, for testing:* 80%, by a slower rate (0.625 s instead of 0.5 s) with the same bullet. With the rules of the shooting skill an otter draws level at level 6. From the 14th file on; the 13th still has 100%.
+
+### Fighting on the move
+- *Ops' measurement (about 8,000 raids, turrets silent while the anchor moves, nothing on standby):* at 0.8 against monsters on the wall driving lost 15 points more raids than standing on average, at 0.9 4 more, at 1.0 8 fewer. Small bases with basic turrets only do better standing; middle ones with mortars do a little better driving. Folding and lowering again and again, circling, and stopping at the first blow bring no gain.
+- *For testing (ops):* 0.9 on the wall instead of 0.8; on the ground 0.5 stays. The flame turret keeps its full effect. A mortar's shell stays with the hull unless most of the monsters it would hit are on the ground.
+
+### The 13th file's raids
+- *Ops' measurement, numbers for testing:* monsters in the ordinary raids for a standard player's bot, before and now: 14/14, 20/24, 28/34, 36/47, 39/51, 43/57; the bunker 32/39. It holds 98% of the ordinary raids, 95% before. With the first turret, otters and walls alone the first raid is always held, the second in 18 of 20 games with dressed walls and 9 of 20 with plain ones, the third seldom.
