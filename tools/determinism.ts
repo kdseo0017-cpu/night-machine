@@ -627,7 +627,7 @@ function growth(seed: number): boolean {
       raids: { ...base.battle.raids, on: false },
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...base.battle.time, hourSeconds: 8 },
-      start: { ...start, objects: [...start.objects, { def: 'workbench', x: -5, y: 3, turned: false }, { def: 'researchBench', x: -5, y: 5, turned: false }], goods: { ...start.goods, shale: 60, steel: 160 }, fuel: 40 },
+      start: { ...start, objects: [...start.objects, { def: 'workbench', x: -4, y: 3, turned: false }, { def: 'researchBench', x: -5, y: 5, turned: false }], goods: { ...start.goods, shale: 60, steel: 160 }, fuel: 40 },
     },
   });
   const { tickRate, version, battle: numbers } = battle.config;
