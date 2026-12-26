@@ -77,8 +77,12 @@ const SKIP = { speed: 17, life: 0.11, long: 0.7, up: 0.5 };
 /** The spark on whoever is struck: small, sharp, short; and the thick splinters that leave it to the sides and back toward the gun, never on past the body. */
 const SPARK = { size: 0.48, life: 0.09 };
 const SPLINTER = { n: [5, 8] as const, fan: 3.3, out: [4.5, 11] as const, up: [1.2, 3.8] as const, life: [0.14, 0.32] as const, wide: 0.17 };
-/** When the crowd stands so close, in tiles from the mouth: the share of the added streaks that fall further back, how far, and how the fire sweeps (radians, pace). [ops, for testing] */
-const SWEEP = { close: 2.4, share: 0.6, far: [1.1, 3.6] as const, wide: 0.4, pace: 2.3 };
+/**
+ * With the crowd at the wall (closer than `close` tiles to the mouth) the gun fires steeply down at the nearest. The first
+ * `over` of the added streaks of each shot then pass over the first rows and end `far` tiles out, in the crowd or in the
+ * ground, so that the stream is still seen; the fire sweeps slowly over the place (radians, pace). [for testing]
+ */
+const SWEEP = { close: 2.4, over: 2, far: [3, 5] as const, wide: 0.14, pace: 2.3 };
 /** Where the fire falls the ground is ploughed up: how high the spouts leap, in tiles, and the low haze that hangs over the place for a while, thin enough to see everyone in it. */
 const SPOUT = { life: 0.95, high: [0.5, 1.05] as const };
 const HAZE = { life: 1.9, size: [0.6, 1.7] as const, alpha: 0.13, high: 0.22 };
@@ -377,9 +381,9 @@ export class Autocannon implements Guest {
       const far = Math.hypot(to.x - from.x, to.y - from.y);
       // With the crowd at the wall it fires steeply down: some rounds go over the first heads and fall further back.
       const close = under || far < SWEEP.close;
-      const loose = i > 0 && u(6) < ENDS.loose ? this.gap(show, from, close ? this.behind(g, from, u(7), u(8)) : to, a, close, u) : null;
+      const loose = i > (close ? SWEEP.over : 0) && u(6) < ENDS.loose ? this.gap(show, from, close ? this.behind(g, from, u(7), u(8)) : to, a, close, u) : null;
       if (loose) [end, whom] = [loose, -1];
-      else if (i > 0 && close && u(9) < SWEEP.share) {
+      else if (i > 0 && close && (under || i <= SWEEP.over)) {
         end = this.behind(g, from, u(7), u(8));
         const met = this.at(show, end, 0.45);
         whom = met?.id ?? -1;
