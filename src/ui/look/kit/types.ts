@@ -121,6 +121,9 @@ export interface KitState {
   pressed: number;
   lifted: number;
   sheen: number;
+  /** How hard it is wrenched, 0-1, and which way on the map: its limbs trail behind. */
+  pull: number;
+  pullTo: number;
   /** Otters: how it bears itself for want of sleep or food, or ''. */
   mood: '' | 'tired' | 'hungry';
   /** Otters: in combat gear; the colour of the scarf. */
@@ -205,7 +208,7 @@ export type KitModule = KitShape | KitThing;
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = s.taken = 0;
-  s.heat = s.pressed = s.lifted = s.sheen = s.slack = s.busy = s.warm = s.wither = 0;
+  s.heat = s.pressed = s.lifted = s.sheen = s.pull = s.pullTo = s.slack = s.busy = s.warm = s.wither = 0;
   s.opened = s.fitted = -1;
   s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
   s.works = s.off = s.used = s.geared = s.bandaged = s.launcher = s.slung = s.digs = false;

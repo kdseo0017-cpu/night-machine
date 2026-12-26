@@ -147,13 +147,7 @@ const charge: Voice = (audio, out, at, power) => {
   tone(audio, out, at, 'triangle', 90, 420, 0.17, 0.16 * power, 0.1);
   tone(audio, out, at, 'sine', 180, 1260, 0.17, 0.05 * power, 0.12);
 };
-/** Dull and heavy: a great skin that is struck once, and the air after it. */
-const thump: Voice = (audio, out, at, power, noise) => {
-  tone(audio, out, at, 'sine', 92, 31, 0.55, 0.95 * power);
-  tone(audio, out, at, 'triangle', 148, 44, 0.2, 0.35 * power);
-  rush(audio, out, at, noise, 'lowpass', 900, 90, 0.42, 0.6 * power);
-};
-/** Sound and air drop towards the middle until it is slammed down. */
+/** All sound is sucked away into one place, and is gone: a blink of silence. */
 const draw: Voice = (audio, out, at, power, noise) => {
   const back = audio.createBufferSource(), low = audio.createBiquadFilter(), swell = audio.createGain();
   back.buffer = noise;
@@ -172,25 +166,24 @@ const swell: Voice = (audio, out, at, power, noise) => {
   for (const [type, pitch, loud] of [['sine', 46, 0.5], ['triangle', 92.5, 0.1], ['sine', 139, 0.035]] as const) tone(audio, out, at, type, pitch, pitch * 0.94, 0.85, loud * power, 0.28);
   rush(audio, out, at + 0.1, noise, 'lowpass', 260, 90, 0.6, 0.12 * power);
 };
-/** It is slammed down: a blow one feels more than hears, a dry crack of the ground on top. */
-const slam: Voice = (audio, out, at, power, noise) => {
-  tone(audio, out, at, 'sine', 74, 24, 0.8, 1.1 * power, 0.004);
-  tone(audio, out, at, 'triangle', 170, 38, 0.24, 0.45 * power, 0.003);
-  rush(audio, out, at, noise, 'bandpass', 1900, 320, 0.09, 0.5 * power, 1.1);
-  rush(audio, out, at + 0.02, noise, 'lowpass', 700, 70, 0.6, 0.55 * power);
+/** The grip closes: no blow, only a pressure that is there at once, as in the ears under water. */
+const seize: Voice = (audio, out, at, power, noise) => {
+  tone(audio, out, at + 0.03, 'sine', 38, 52, 0.9, 0.8 * power, 0.09);
+  tone(audio, out, at + 0.03, 'triangle', 76, 101, 0.6, 0.14 * power, 0.12);
+  rush(audio, out, at + 0.05, noise, 'lowpass', 120, 420, 0.4, 0.16 * power);
 };
-/** Something large tears itself out: a short rip that rises. */
-const rip: Voice = (audio, out, at, power, noise) => {
-  rush(audio, out, at, noise, 'bandpass', 500, 2600, 0.15, 0.4 * power, 1.6);
-  tone(audio, out, at + 0.12, 'sine', 82, 38, 0.3, 0.45 * power);
+/** All of them are wrenched at once: the hum bends, and dry limbs crack. */
+const wrench: Voice = (audio, out, at, power, noise) => {
+  tone(audio, out, at, 'sine', 64, 41, 0.42, 0.6 * power, 0.03);
+  for (let i = 0; i < 5; i++) rush(audio, out, at + 0.012 * i * (1 + (i % 2)), noise, 'bandpass', 900 + 340 * (i % 3), 500, 0.035, 0.12 * power, 3);
 };
-/** The hum breaks off with one crack, and all of it comes down at once: a heavy thud, gravel after it. */
+/** The hum breaks off; a breath later many bodies land, not one weight. */
 const fall: Voice = (audio, out, at, power, noise) => {
-  rush(audio, out, at, noise, 'bandpass', 2400, 900, 0.05, 0.6 * power, 1.8);
-  tone(audio, out, at + 0.12, 'sine', 66, 25, 0.5, 0.9 * power);
-  rush(audio, out, at + 0.12, noise, 'lowpass', 600, 80, 0.35, 0.5 * power);
-  rush(audio, out, at + 0.15, noise, 'highpass', 2600, 1400, 0.24, 0.2 * power);
-  rush(audio, out, at + 0.17, noise, 'bandpass', 900, 480, 0.16, 0.18 * power, 1.4);
+  for (let i = 0; i < 7; i++) {
+    const then = at + 0.125 + 0.011 * i * (1 + (i % 3) * 0.4);
+    tone(audio, out, then, 'sine', 105 + 13 * (i % 4), 48, 0.12, 0.2 * power, 0.004);
+    rush(audio, out, then, noise, 'lowpass', 900 - 70 * i, 160, 0.13, 0.16 * power);
+  }
 };
 const click: Voice = (audio, out, at, power, noise) => {
   rush(audio, out, at, noise, 'bandpass', 1500, 700, 0.05, 0.22 * power, 3);
@@ -201,10 +194,10 @@ export const pack: Pack = {
   weapons: [{
     id: 'pulse', name: '펄스 발사기',
     forms: [
-      { id: 'three', name: '3초 · 3칸', idea: '땅을 누르면 그 자리에 펄스가 쏟아지고, 안에 있는 괴물이 모두 멈춘다. 큰 괴물은 먼저 깨어난다.', tiles: [1, 1], numbers: SMALL },
+      { id: 'three', name: '3초 · 3칸', idea: '땅을 누르면 그 자리의 괴물이 모두 보이지 않는 힘에 붙잡혀 공중에 멈춘다. 큰 괴물은 먼저 풀려난다.', tiles: [1, 1], numbers: SMALL },
       { id: 'five', name: '5초 · 4.5칸', idea: '강화한 뒤: 더 넓고 더 오래 멈춘다.', tiles: [1, 1], numbers: LARGE },
     ],
   }],
-  sounds: { charge, thump, draw, swell, slam, rip, fall, click },
+  sounds: { charge, draw, seize, swell, wrench, fall, click },
   make: (stage, field) => new PulseTrial(stage, field),
 };

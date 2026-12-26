@@ -220,14 +220,16 @@ export interface Dying {
   /** One that broke while a field held it (`Guest.halts`): how high its pieces hang, in tiles, and how much farther apart they are, 0-1. */
   up?: number;
   loose?: number;
+  /** How far the field has wrenched them, in tiles. */
+  pulled?: readonly [number, number];
 }
 /** How far a shell throws a dead one, how high (tiles), and for how many seconds. [Claude, for testing] */
 const FLING = { far: 1.5, up: 0.8, seconds: 0.45 };
 /** Where a dying one is by now: along its throw, and how high. */
-export function flung({ x, y, age, thrown, up = 0 }: Dying): [number, number, number] {
+export function flung({ x, y, age, thrown, up = 0, pulled: [px, py] = [0, 0] }: Dying): [number, number, number] {
   const u = Math.max(0, Math.min(1, age / FLING.seconds));
   const d = thrown.k * FLING.far * (1 - (1 - u) ** 2);
-  return [x + Math.cos(thrown.angle) * d, y + Math.sin(thrown.angle) * d, thrown.k * FLING.up * 4 * u * (1 - u) + up];
+  return [x + px + Math.cos(thrown.angle) * d, y + py + Math.sin(thrown.angle) * d, thrown.k * FLING.up * 4 * u * (1 - u) + up];
 }
 
 /** What the effects need to know of the machine. */
@@ -1006,7 +1008,7 @@ export class LookFx {
         for (const side of [-0.075, 0.075]) s.disc(m.x + ca * 0.25 - sa * side, y, m.y + sa * 0.25 + ca * side, 0.14, 2.6, 0.4, 0.18);
         continue;
       }
-      if (eyes > 0) s.disc(m.x + Math.cos(m.want) * 0.2, ground + 0.45, m.y + Math.sin(m.want) * 0.2, 0.55, 0.036 * eyes, 0.005 * eyes, 0.0015 * eyes);
+      if (eyes > 0) s.disc(m.x + (m.held?.dx ?? 0) + Math.cos(m.want) * 0.2, ground + 0.45 + (m.held?.up ?? 0), m.y + (m.held?.dy ?? 0) + Math.sin(m.want) * 0.2, 0.55, 0.036 * eyes, 0.005 * eyes, 0.0015 * eyes);
     }
   }
 
