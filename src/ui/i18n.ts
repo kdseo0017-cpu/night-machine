@@ -846,6 +846,7 @@ const EN = {
   'reason.jobHere': 'Something is already planned here',
   'reason.demolishOrdered': 'Already to be taken down',
   'reason.noMountBase': 'Turrets go on walls only',
+  'reason.noBlock': 'Needs a block of {w} by {h} walls',
   'reason.baseWrecked': 'The wall has to stand first',
   'reason.place': 'Its place is not free yet',
   'reason.noOuterWall': 'Only just inside an outer wall',
@@ -1834,6 +1835,7 @@ const KO: Record<TextKey, string> = {
   'reason.jobHere': '여기에는 이미 예정된 일이 있습니다',
   'reason.demolishOrdered': '이미 철거할 예정입니다',
   'reason.noMountBase': '포탑은 벽 위에만 놓습니다',
+  'reason.noBlock': '벽 {w}×{h}칸이 필요합니다',
   'reason.baseWrecked': '벽이 먼저 서야 합니다',
   'reason.place': '아직 자리가 비지 않았습니다',
   'reason.noOuterWall': '바깥벽 바로 안쪽에만 놓습니다',
@@ -2009,5 +2011,9 @@ export function t(key: string, values: Record<string, string | number> = {}): st
 /** Why something is refused. After a colon stands which thing is meant. */
 export function why(reason: string): string {
   const [key = '', def] = reason.split(':');
+  if (key === 'noBlock') {
+    const [w = '', h = ''] = (def ?? '').split('x');
+    return t('reason.noBlock', { w, h });
+  }
   return t(`reason.${key}`, def === undefined ? {} : { name: t(`thing.${def}`) });
 }

@@ -217,7 +217,7 @@ describe('building, repairing and moving it', () => {
     const walls = spots.map(([x, y]) => t.at(MIDDLE + x, 1 + y));
     // Three are not enough.
     t.step(...walls.slice(1).map((x) => place('wall', x)));
-    expect(t.reason(place(GUN, tile))).toBe('noMountBase');
+    expect(t.reason(place(GUN, tile))).toBe(`noBlock:${battleConfig.buildings[GUN]!.w}x${battleConfig.buildings[GUN]!.h}`);
     t.step(place('wall', walls[0]!), place(GUN, tile));
     const gun = t.b.jobs.find((j) => j.def === GUN)!;
     expect(waitsFor(board(t), gun).map((j) => j.tile).sort((p, q) => p - q)).toEqual(walls);
