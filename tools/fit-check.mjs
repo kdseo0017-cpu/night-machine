@@ -241,6 +241,8 @@ const parts = {
       }
       await p.open('otter with an order', () => p.things(/^workbench$/), async () => {});
       await p.game.key('Escape');
+      // With nothing left to close the key opens the menu, which may lie over the cards of the otters.
+      if (await p.game.sees('#menu')) await p.game.key('Escape');
       await p.game.press(card);
     },
   },

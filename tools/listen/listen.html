@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나이트머신 음악 듣기</title>
+<style>
+html { background: #0a0d11; }
+body { margin: 0 auto; max-width: 780px; padding: 24px 16px 48px; box-sizing: border-box; color: #e8edf0; font: 15px/1.5 Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; word-break: keep-all; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 28px 0 8px; color: #c4ced5; }
+p { margin: 0; color: #98a5ae; font-size: 14px; }
+#state { min-height: 21px; margin-top: 8px; color: #ffd9a8; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+button { font: inherit; color: inherit; background: #1b2229; border: 1px solid #323c45; border-radius: 6px; padding: 10px 12px; cursor: pointer; text-align: left; }
+button:hover { background: #28323b; }
+button:focus-visible, input:focus-visible { outline: 2px solid #ff9a2e; outline-offset: 2px; }
+button.on { border-color: #ff9a2e; color: #ffd9a8; background: #3a2c1b; }
+button b { display: inline-block; width: 1.5em; color: #98a5ae; font-weight: 500; }
+label { display: grid; grid-template-columns: 90px 1fr 36px; align-items: center; gap: 12px; padding: 4px 0; }
+label output { text-align: right; font-variant-numeric: tabular-nums; color: #98a5ae; }
+input[type=range] { width: 100%; accent-color: #ff9a2e; }
+#layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 20px; }
+.layer { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 10px; color: #6d7a83; font-size: 14px; }
+.layer.on { color: #e8edf0; }
+.layer i { height: 4px; background: #1b2229; border-radius: 2px; overflow: hidden; }
+.layer u { display: block; height: 100%; width: 0; background: #ff9a2e; }
+</style>
+</head>
+<body>
+<h1>음악 듣기</h1>
+<p>게임에서 나는 소리와 같습니다. 상황을 누르면 그 상황의 음악으로 넘어갑니다. 헤드폰이나 큰 스피커로 들으면 낮은 소리까지 들립니다.</p>
+<p id="state"></p>
+<h2>상황</h2>
+<div class="grid" id="situations"></div>
+<h2>차례로 듣기</h2>
+<div class="grid"><button id="tour">첫 화면부터 끝까지, 약 3분 40초</button></div>
+<h2>음량</h2>
+<label>전체<input id="volume" type="range" min="0" max="100"><output id="volumeNow"></output></label>
+<label>음악<input id="music" type="range" min="0" max="100"><output id="musicNow"></output></label>
+<label>효과음<input id="effects" type="range" min="0" max="100"><output id="effectsNow"></output></label>
+<h2>함께 들어 볼 것</h2>
+<div class="grid">
+  <button id="guns">습격 때 총소리</button>
+  <button id="driving">암흑기에 달리는 중</button>
+  <button id="burnt">전투에서 불을 썼음</button>
+  <button id="paused">일시정지 (20초 뒤 작아짐)</button>
+  <button id="mute">소리 끄기</button>
+</div>
+<h2>지금 울리는 층</h2>
+<div id="layers"></div>
+<script>/*__JS__*/</script>
+<!--__BAKED__-->
+</body>
+</html>

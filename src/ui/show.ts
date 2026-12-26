@@ -519,6 +519,7 @@ export class Show {
           const glances = target ? glancing(target) : 0;
           this.cues?.shot(from, to, byHand, e.hit, glances);
           this.play(byHand ? 'otterGun' : 'turret', from);
+          this.play('caseFalls', from);
           if (e.hit && target) {
             target.driven = angle;
             this.bullets.push({ left: flight(from, to), id: e.target, angle, far: (byHand ? 0.1 : 0.3) * (1 - 0.75 * glances), glances });
@@ -665,7 +666,7 @@ export class Show {
         case 'raid.cleared':
           // The dark takes the monsters of a raid that is still on; its own message says so.
           if (b.era.dark) break;
-          this.play('cleared');
+          // No sound of its own: what follows is the quiet (`Sound.accompany`) [director 2026-12-26].
           this.say('say.cleared', { n: e.raid + 1 });
           break;
         case 'device.made': {

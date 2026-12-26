@@ -270,7 +270,9 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .check { display: flex; align-items: center; gap: 9px; text-align: left; }
 .check i { width: 15px; height: 15px; border: 1px solid #77848e; border-radius: 4px; }
 .check.on i { background: var(--orange); border-color: var(--orange); }
+.slides { display: grid; gap: 1px; }
 .slide { display: flex; align-items: center; gap: 12px; padding: 0 4px; }
+.slide span { min-width: 3.4em; }
 .slide input { flex: 1; accent-color: var(--orange); }
 
 /* Building: the drawers one under the other, their things beside them. */
