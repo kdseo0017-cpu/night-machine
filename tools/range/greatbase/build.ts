@@ -76,13 +76,16 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
     }
   });
   // A way through what is two tiles thick.
-  for (const [sx, sy, w, h] of base.solid ?? []) if (w > 6) for (const x of [sx + 5, sx + 13, sx + 22]) for (let j = 0; j < h; j++) if (!taken.has(key(x, sy + j))) put(x, sy + j, 'concreteDoor', true);
+  for (const [sx, sy, w, h] of base.solid ?? []) if (w > 6) for (const x of [sx + 5, sx + 13]) for (let j = 0; j < h; j++) if (x < sx + w && owner(x, sy - 1) >= 0 && owner(x, sy + h) >= 0 && !taken.has(key(x, sy + j))) put(x, sy + j, 'concreteDoor', true);
 
   // A door in a wall of two tiles goes through both.
   for (const [x, y] of base.doors) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
     const at = key(x + dx, y + dy), back = key(x + 2 * dx, y + 2 * dy);
     if (owner(x - dx, y - dy) < 0 && built.get(at)?.def === OUTER && !taken.has(at) && !built.has(back)) put(x + dx, y + dy, 'concreteDoor', true);
   }
+  // Those between two rooms.
+  for (const [x, y] of base.doors) if ([[1, 0], [0, 1]].some(([dx = 0, dy = 0]) => owner(x + dx, y + dy) >= 0 && owner(x - dx, y - dy) >= 0)) put(x, y, 'concreteDoor', true);
+  const isDoor = (x: number, y: number): boolean => /door/i.test(built.get(key(x, y))?.def ?? '');
 
   // Turrets where nothing greater stands, not quite evenly.
   const turrets: [number, number][] = [];
@@ -91,7 +94,7 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
   for (const [i, [x, y]] of rim.entries()) if (!taken.has(key(x, y)) && far(heavy, x, y, 1.5) && far(turrets, x, y, 3.2 + ((i * 7) % 3) * 0.6)) turrets.push([x, y]);
 
   const free = (x: number, y: number, w: number, h: number): boolean => {
-    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (built.has(key(x + i, y + j))) return false;
+    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (built.has(key(x + i, y + j)) || [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx = 0, dy = 0]) => isDoor(x + i + dx, y + j + dy))) return false;
     return true;
   };
   const DIMS: Record<string, [number, number]> = { heart: [3, 3], fuelTank: [2, 1], bed: [1, 2], smelter: [1, 2], refinery: [1, 2], stove: [1, 2], workbench: [2, 1], researchBench: [2, 1], gearRack: [4, 1] };
@@ -119,7 +122,7 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
     steps: base.steps.filter(([x, y]) => free(x, y, 1, 1)), otters: base.otters.filter(([x, y]) => free(x, y, 1, 1)), waves: 0,
     crowd: peace ? 0 : crowd, peace, from: ['n'], shove: 1,
     modules: base.modules.slice(1).map(({ at: [x, y], room: kind }) => ({ x, y, closed: kind !== 'cargo' })),
-    outer: OUTER, built: [...built.values()], doors: base.doors.map(([x, y]) => ({ def: 'concreteDoor', x, y })),
+    outer: OUTER, built: [...built.values()], doors: [...built.values()].filter(({ x, y }) => isDoor(x, y)).concat(base.doors.filter(([x, y]) => !isDoor(x, y)).map(([x, y]) => ({ def: 'concreteDoor', x, y }))),
     room: [...room, { def: 'rig', x: 8, y: 6, turned: false }], crops, stock,
     crowdAt(chance, first) {
       for (let i = 0; i < 400; i++) {

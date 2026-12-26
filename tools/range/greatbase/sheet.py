@@ -14,7 +14,8 @@ def outline(base, w=960, h=540, s=2):
     """Hull, gangways and track pods as seen from above, in the scale of the pictures."""
     im = Image.new('RGB', (w * s, h * s), SAND)
     d, k, b = ImageDraw.Draw(im), h * s / view, base['box']
-    ox, oy = w * s / 2 - (b['x'] + b['w'] / 2) * k, h * s / 2 - (b['y'] + b['h'] / 2) * k
+    ex, ey = base['eye']
+    ox, oy = w * s / 2 - (b['x'] + b['w'] / 2 + ex) * k, h * s / 2 - (b['y'] + b['h'] / 2 + ey) * k
     rect = lambda x, y, ww, hh: d.rectangle([ox + x * k, oy + y * k, ox + (x + ww) * k, oy + (y + hh) * k], fill=BLACK)
     has = lambda x, y: any(m['at'][0] <= x < m['at'][0] + 9 and m['at'][1] <= y < m['at'][1] + 9 for m in base['modules'])
     for m in base['modules']:

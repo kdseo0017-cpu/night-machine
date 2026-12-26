@@ -9,6 +9,8 @@ import { materials } from '../../src/ui/look/gl/materials';
 import { KIT } from '../../src/ui/look/kit';
 import { shelled } from '../../src/ui/look/kit/things';
 import type { Guest, Stage } from '../../src/ui/look/fx';
+import type { LightRig as Rig } from '../../src/ui/look/lights';
+import { scheme } from '../../src/ui/look/scheme';
 import { LookPainter, PIXELS } from '../../src/ui/look/painter';
 import type { Quality } from '../../src/ui/painter';
 import { NO_SIGNS } from '../../src/ui/signs';
@@ -26,15 +28,22 @@ KIT.giant = shelled;
 document.getElementById('panel')?.remove();
 const view = document.getElementById('view') as HTMLElement;
 
-const set = { base: 'keep', sky: 'night' as 'day' | 'night', crowd: 420, quality: 'high' as Quality, pixels: PIXELS.high };
+const set = { base: 'keep', sky: 'night' as 'day' | 'night', crowd: 500, rooms: 1.8, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
 /** Seconds after which each kind fires first; two of a kind follow one another as their own files say. */
 let at: Record<string, number> = { rockets: 0.6, autocannon: 0.2, thermite: 0.7, pulse: 3.1, rail: 3.5, light: 3 };
 /** How much of the beam's darkening of the base is left: here all of it is to be seen. */
-const DIMS = 0.45;
+const DIMS = 0.25;
 const show = new Show(() => {}, () => {});
 const here = (): Base => BASES.find((b) => b.id === set.base) as Base;
 // So many guns: their cables would lie across every room, and here across open ground between two arms.
 Object.defineProperty(show.scene, 'lines', { get: () => [], set: () => {} });
+// In a fight the rooms fall back to a faint cold light. Here a share of their own warm light stays, so that nine rooms can be told apart.
+const glow = show.scene.glow.bind(show.scene);
+show.scene.glow = (...of) => {
+  const g = glow(...of);
+  return set.sky === 'day' ? g : { warm: Math.max(g.warm, set.rooms), cold: g.cold * 0.4 };
+};
+const KEPT_AS = scheme.light.keep.light;
 let paintr: LookPainter;
 let arena: Arena;
 let mounted: { ready(): boolean }[] = [];
@@ -85,10 +94,12 @@ function bridges(stage: Stage, deck: { x: number; y: number }): Guest {
       for (let i = 0; i < long * 2; i++) m.box(-long / 2 + 0.25 + i * 0.5, -0.04, 0, 0.46, 0.07, wide - 0.5, tone(plate, 0.9 + ((i * 37) % 7) * 0.025));
     });
   }
+  // By night one plain lamp over each, or the blocks would look as if nothing joined them.
+  const lamps = set.sky === 'day' ? [] : (here().bridges ?? []).map((g) => [deck.x + g.x + g.w / 2, deck.y + g.y + g.h / 2] as const), warm = new THREE.Color('#ffc88a');
   const mesh = new THREE.Mesh(m.geometry(), materials().whole);
   mesh.castShadow = mesh.receiveShadow = true;
   stage.scene.add(mesh);
-  return { update() {}, light() {}, draw() {}, over: () => false, dispose() { mesh.removeFromParent(); mesh.geometry.dispose(); } } as unknown as Guest;
+  return { update() {}, light(rig: Rig) { for (const [x, z] of lamps) rig.flash(x, 1.6, z, 4, warm, 5); }, draw() {}, over: () => false, dispose() { mesh.removeFromParent(); mesh.geometry.dispose(); } } as unknown as Guest;
 }
 
 function beam(stage: Stage): { guest: Guest; it: LightGuest } {
@@ -113,6 +124,7 @@ function beam(stage: Stage): { guest: Guest; it: LightGuest } {
 }
 
 function begin(): void {
+  scheme.light.keep.light = KEPT_AS * set.keep;
   const base = here(), day = set.sky === 'day', plan = planOf(base, set.crowd, day);
   arena = new Arena(plan, () => (day ? 12 : 22));
   arena.launching = false;
@@ -153,8 +165,8 @@ function begin(): void {
   look();
 }
 function look(across = 50, x?: number, y?: number): void {
-  const { deck } = arena.session.board().b, box = boxOf(here());
-  Object.assign(show.camera, { view: across, x: deck.x + (x ?? box.x + box.w / 2), y: deck.y + (y ?? box.y + box.h / 2) });
+  const { deck } = arena.session.board().b, box = boxOf(here()), [ex, ey] = here().eye ?? [0, 0];
+  Object.assign(show.camera, { view: across, x: deck.x + (x ?? box.x + box.w / 2 + ex), y: deck.y + (y ?? box.y + box.h / 2 + ey) });
 }
 
 let unseen = 0;
@@ -196,5 +208,5 @@ function step(real: number, blind = false): void {
   painter: () => paintr.counts(),
   paint: () => paintr,
   board: () => arena.session.board(),
-  bases: BASES.map((b) => ({ id: b.id, name: b.name, modules: b.modules, bridges: b.bridges ?? [], box: boxOf(b) })),
+  bases: BASES.map((b) => ({ id: b.id, name: b.name, modules: b.modules, bridges: b.bridges ?? [], box: boxOf(b), eye: b.eye ?? [0, 0] })),
 };

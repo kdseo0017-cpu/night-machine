@@ -1,6 +1,6 @@
 /**
  * Pictures of the great base (tools/range/greatbase/README.md): node tools/build.mjs greatbase, then
- *   node tools/range/greatbase.mjs <folder> [--bases=keep,ship,star,convoy] [--skies=day,night] [--at=3.6] [--size=1920x1080] [--dots=2] [--view=54,x,y] [--when=rail:3.5,light:3] [--warm=7]
+ *   node tools/range/greatbase.mjs <folder> [--bases=keep,ship,star,convoy] [--skies=day,night] [--at=3.6] [--size=1920x1080] [--dots=2] [--view=54,x,y] [--when=rail:3.5,light:3] [--warm=7] [--rooms=1.8 --keep=1.7 --crowd=500]
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -15,6 +15,7 @@ const flag = (name, fallback) => (args.find((a) => a.startsWith(`--${name}=`)) ?
 const [width, height] = flag('size', '1920x1080').split('x').map(Number), dots = +flag('dots', 1);
 const times = flag('at', '3.6').split(',').map(Number), look = flag('view', '50').split(',').map(Number);
 const when = Object.fromEntries(flag('when', '').split(',').filter(Boolean).map((p) => p.split(':')).map(([k, v]) => [k, +v]));
+const more = Object.fromEntries(['rooms', 'keep', 'crowd'].filter((k) => flag(k, '')).map((k) => [k, +flag(k, '')]));
 mkdirSync(folder, { recursive: true });
 const jobs = flag('bases', 'keep,ship,star,convoy').split(',').flatMap((base) => flag('skies', 'day,night').split(',').map((sky) => ({ base, sky })));
 
@@ -29,7 +30,7 @@ async function take({ base, sky }, open) {
   await page.goto(`${pathToFileURL(join(root, 'dist', 'greatbase.html'))}`);
   const small = 320 * 180;
   // The ground is carved with the first picture, so nothing may be left out there; the way to the moment is drawn small.
-  await page.evaluate(({ base, sky, when, pixels }) => range.set({ base, sky, at: when, pixels }), { base, sky, when, pixels: small });
+  await page.evaluate(({ base, sky, when, pixels, more }) => range.set({ base, sky, at: when, pixels, ...more }), { base, sky, when, pixels: small, more });
   await page.waitForFunction(() => { bench.dry = true; bench.step(0); return range.ready(); }, null, { timeout: 60000, polling: 200 });
   await page.evaluate(({ look, warm }) => { range.look(...look); for (let i = 0; i < warm * 20; i++) bench.blind(1 / 20); bench.dry = false; }, { look, warm: sky === 'day' ? 0 : +flag('warm', 7) });
   let now = 0;

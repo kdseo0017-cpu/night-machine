@@ -329,7 +329,9 @@ export class Deck {
     const rears = parts.filter((p) => p.x === box.x).map((p) => p.y);
     const rear = { from: Math.min(...rears), to: Math.max(...rears) + size };
     for (const k of [-0.2, 0.2]) {
-      const z = (rear.from + rear.to) / 2 + k * size;
+      const middle = (rear.from + rear.to) / 2 + k * size;
+      // Two rear ends with open ground between them have one exhaust each.
+      const z = inside(box.x, Math.floor(middle)) ? middle : (k < 0 ? rear.from : rear.to) - Math.sign(k) * size / 2;
       const x = box.x - 0.24;
       S.cyl(x, 0.55, z, 0.17, 1.4, 12, P.iron, { top: P.black });
       S.cyl(x, 1.2, z, 0.2, 0.1, 12, P.orange, { cap: false });
