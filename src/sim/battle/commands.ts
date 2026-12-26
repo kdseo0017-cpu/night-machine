@@ -5,7 +5,7 @@ import { at, openBattle, type Battle, type Board } from './battle';
 import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMountMove, orderObjectMove, orderRepair, setRebuild } from './jobs';
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type MakeWay, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
-import { orderAim } from './byHand';
+import { orderAim, orderShots } from './byHand';
 import { CROP_LIMIT, switchCrops } from './crops';
 import { enter, isCrew } from './crew';
 import { orderErrand } from './errands';
@@ -75,6 +75,7 @@ type BattleCommand = Extract<
   | 'otter.shock'
   | 'otter.charge'
   | 'turret.aim'
+  | 'otter.aim'
   | 'generator.upgrade'
 >;
 
@@ -407,6 +408,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'otter.shock': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.wall) ? BAD : inBattle(ctx, (g) => orderShock(g, cmd.otter, cmd.wall))),
   'otter.charge': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => sendForCharge(g, cmd.otter))),
   'turret.aim': (ctx, cmd) => (!tilesOk(cmd.tiles) || !isInt(cmd.monster) ? BAD : inBattle(ctx, (g) => orderAim(g, cmd.tiles, cmd.monster))),
+  'otter.aim': (ctx, cmd) => (!tilesOk(cmd.otters) || !isInt(cmd.monster) ? BAD : inBattle(ctx, (g) => orderShots(g, cmd.otters, cmd.monster))),
   'otter.move': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.tile) ? BAD : inBattle(ctx, (g) => moveOtter(g, cmd.otter, cmd.tile))),
   'crew.stance'(ctx, cmd) {
     if (cmd.stance !== 'post' && cmd.stance !== 'inside') return BAD;

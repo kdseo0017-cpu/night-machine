@@ -312,6 +312,8 @@ export interface Otter extends Stride {
   refill: TileIndex;
   /** The outer wall tile over which it lets off its launcher as soon as time passes; -1 = none. */
   fires: TileIndex;
+  /** Id of the monster the player has it shoot at; -1 = it aims by itself. Only in combat gear, on its feet and called to fight. */
+  sentAt: number;
   // Skills and food
   /** Level of each skill, and experience since it was reached: points times the ticks of a game hour. */
   skills: Record<Skill, { level: number; xp: number }>;

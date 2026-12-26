@@ -1108,6 +1108,17 @@ The director decided: turrets do too much by themselves. The flame turret aims a
 - **For bots:** `{ type: 'turret.aim', tiles, monster }`, at most when something changes, not every tick. `sameKind(board, tile)` gives the turrets, `aimProblem(board, tile, id)` is null when one can take the order, `sentTo(board, tile)` is whom it has now (all in `src/sim/battle/byHand.ts`). An order that changes nothing is refused as `unchanged`.
 - `tools/aim-check.mjs` plays it with a real mouse and takes the pictures.
 
+### Otters too (2026-12-26)
+
+The director decided: the player must be able to let at least the otters attack the enemy that he or she wants. An otter in combat gear is chosen, and a right click on a monster has it shoot at that one from where it stands, as with a turret; a right click on a place still sends it there. Claude's choices, not approved yet:
+
+- **HA-R9 A shot or a walk.** Where the otter could be sent, or fetch a charge, the mouse has to be on the body of the monster (within 0.55 tiles). Everywhere else, on walls and on the ground outside, one within 0.95 tiles is meant, as with turrets. The note at the mouse says which it will be.
+- **HA-R10 Out of sight is refused** ("It cannot be seen from there"), other than with turrets (HA-R1): an otter behind a wall would never see its target. This is the one new reason; all others are the turrets'. Once ordered, the target is kept through a loss of sight, and the otter takes others meanwhile.
+- **HA-R11 On its way.** An otter that walks to a place is asked about that place: in a pause it can be sent to a step and told whom to shoot at from there. When it arrives and cannot hit its target, it aims by itself.
+- **HA-R12 Letting go.** Another right click on the same monster lets it go, as with a turret. A right click on ground where it cannot stand is refused as before and takes nothing back.
+- **HA-R13 With the lever up** it works for an otter that keeps its combat gear on. A turret that was clicked after the otter still gets the monster while the lever is down.
+- **One otter at a time:** the screen can choose only one. The command takes several: `{ type: 'otter.aim', otters, monster }`; `shootProblem(board, id, monster)` is null when one can take it.
+
 ## The view rests while the machine drives (2026-12-25)
 
 The director decided: in the light the picture rests on the ground and the machine rolls across it; in the dark, where the way has no end, the view goes along as before.

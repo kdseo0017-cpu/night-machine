@@ -1,9 +1,10 @@
-/** Turrets aimed by hand, as the mouse does it [director 2026-12-25]: whom a click picks, whom it orders, and who else could be meant. */
+/** Turrets and otters aimed by hand, as the mouse does it [director 2026-12-25 and 2026-12-26]: whom a click picks, whom it orders, and who else could be meant. */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sameKind } from '../sim/battle/byHand';
+import { sameKind, shootProblem } from '../sim/battle/byHand';
+import { maySend } from '../sim/battle/commands';
 import { otterFloor } from '../sim/battle/placement';
 import { removeBuilding } from '../sim/map/edit';
-import type { Monster } from '../sim/battle/types';
+import type { Monster, Otter } from '../sim/battle/types';
 import { monsterAt } from './aim';
 import { Controls } from './controls';
 import { setLang, t } from './i18n';
@@ -52,7 +53,7 @@ function setup(lever = true) {
   step();
   const middle = (tile: number): [number, number] => [(tile % d.width) + 0.5, Math.floor(tile / d.width) + 0.5];
   const over = (what: Monster | number): number => {
-    controls.monster = typeof what === 'number' ? -1 : what.id;
+    controls.monster = controls.body = typeof what === 'number' ? -1 : what.id;
     return (controls.hover = typeof what === 'number' ? what : what.y * d.width + what.x);
   };
   const left = (tile: number, after = 1000): void => {
@@ -192,12 +193,118 @@ describe('an armed otter beside the turret', () => {
     right(at(-6, 4));
     expect(refused).toEqual(['notFloor']);
   });
+});
 
-  it('alone, a right click on a monster means what it meant', () => {
-    const { session, controls, board, right, far, orders, refused } = setup();
-    controls.choose(session, board.b.otters.find((x) => !x.down)!.id);
-    expect(right(far)).toBe('sent');
-    expect([orders(), refused]).toEqual([{}, ['notFloor']]);
+describe('an armed otter alone', () => {
+  /** One of the crew in its gear on a firing step, chosen by its card, and a monster that it can hit from there. */
+  function armed(lever = true) {
+    const all = setup(lever);
+    const { session, controls, board, step } = all;
+    const { b, d, cfg } = board;
+    const steps = b.objects.filter((o) => cfg.objects[o.def]!.firingStep).map((o) => o.tile);
+    const [o, second] = b.otters as [Otter, Otter];
+    const stand = (who: Otter, tile: number): void => void Object.assign(who, { x: tile % d.width, y: Math.floor(tile / d.width), toX: tile % d.width, toY: Math.floor(tile / d.width), cost: 0, progress: 0, order: tile, post: -1, outfit: 'gear', swapping: 0, refill: -1, armed: !lever });
+    // The first step from which it hits one.
+    let can: Monster[] = [];
+    let spot = -1;
+    for (const tile of steps) {
+      if (can.length > 0) break;
+      stand(o, tile);
+      spot = tile;
+      can = [all.near, all.far].filter((m) => shootProblem(board, o.id, m.id) === null);
+    }
+    step();
+    controls.choose(session, o.id);
+    return { ...all, o, second, spot, steps, stand, can };
+  }
+
+  it('shoots at the monster under a right click from where it stands, and the same click later lets it go', () => {
+    const { o, spot, right, near, far, can, refused, board } = armed();
+    const target = [near, far].find((m) => can.includes(m))!;
+    expect(right(target)).toBe('sent');
+    expect([o.sentAt, o.order, board.b.byHand]).toEqual([target.id, spot, undefined]);
+    // Clicks that hammer on it are one order.
+    for (let i = 0; i < 3; i++) right(target, 150);
+    expect(o.sentAt).toBe(target.id);
+    right(target);
+    expect([o.sentAt, refused]).toEqual([-1, []]);
+  });
+
+  it('takes the order while the game is paused', () => {
+    const { session, o, right, can } = armed();
+    session.paused = true;
+    right(can[0]!);
+    expect(o.sentAt).toBe(can[0]!.id);
+  });
+
+  it('works with the lever up for one that wears its gear', () => {
+    const { o, right, can } = armed(false);
+    right(can[0]!);
+    expect(o.sentAt).toBe(can[0]!.id);
+  });
+
+  it('says why not, in the words of the turrets', () => {
+    const { o, right, away, refused, board, controls, session, over } = armed();
+    over(away);
+    expect(tileHtml(session, board, controls)).toContain(t(`reason.${shootProblem(board, o.id, away.id)!}`));
+    right(away);
+    expect([refused, o.sentAt]).toEqual([[shootProblem(board, o.id, away.id)], -1]);
+  });
+
+  it('on a place where it can go only the body of a monster is a shot, elsewhere one beside the mouse too; the tip says which', () => {
+    const { session, controls, board, step, o, steps, spot, can, at } = armed();
+    const free = steps.find((tile) => tile !== spot && maySend(board, o.id, tile).ok)!;
+    const tip = (): string => tileHtml(session, board, controls);
+    const shot = t('otter.shootAt', { name: t(o.name) });
+    const sending = t('otter.sendTo', { name: t(o.name) });
+    // A monster close by the step, as in a crowd at the wall.
+    Object.assign(controls, { hover: free, monster: can[0]!.id, body: -1 });
+    expect([tip().includes(sending), signsOf(board, controls).aim!.rings, signsOf(board, controls).hover?.tile]).toEqual([true, [], free]);
+    expect(controls.send(session)).toBe(true);
+    step();
+    expect([o.order, o.sentAt]).toEqual([free, -1]);
+    // Back at its step the same mouse on the body of one is a shot, and nobody is sent to the tile.
+    session.send({ type: 'otter.move', otter: o.id, tile: spot });
+    step();
+    controls.body = can[0]!.id;
+    expect([tip().includes(shot), signsOf(board, controls).hover]).toEqual([true, null]);
+    now += 1000;
+    controls.send(session);
+    step();
+    expect([o.order, o.sentAt]).toEqual([spot, can[0]!.id]);
+    expect(tip()).toContain(t('otter.letAim', { name: t(o.name) }));
+    // Out there it can go nowhere: one beside the mouse is enough.
+    Object.assign(controls, { hover: at(-6, 4), body: -1 });
+    expect(tip()).toContain(t('otter.letAim', { name: t(o.name) }));
+  });
+
+  it('marks its target as a turret does, for as long as it is chosen', () => {
+    const { controls, board, right, over, can, at, o } = armed();
+    over(can[0]!);
+    expect(signsOf(board, controls).aim!.rings).toEqual([{ monster: can[0]!.id, sent: false }]);
+    right(can[0]!);
+    over(at(-6, 4));
+    expect(signsOf(board, controls).aim!.rings).toEqual([{ monster: can[0]!.id, sent: true }]);
+    controls.leave();
+    expect([signsOf(board, controls).aim, o.sentAt]).toEqual([null, can[0]!.id]);
+  });
+
+  it('beside a turret that was clicked after it the monster is the turret\'s; with the lever up it is the otter\'s', () => {
+    const down = armed();
+    down.left(down.flame);
+    down.right(down.far);
+    expect([down.orders(), down.o.sentAt]).toEqual([{ [down.flame]: down.far.id }, -1]);
+    const up = armed(false);
+    up.left(up.flame);
+    up.right(up.can[0]!);
+    expect([up.orders(), up.o.sentAt, up.refused]).toEqual([{}, up.can[0]!.id, []]);
+  });
+
+  it('one that has no gun in its paws yet is only sent about', () => {
+    const { o, right, can, refused } = armed();
+    o.outfit = 'work';
+    right(can[0]!);
+    expect([o.sentAt, refused]).toEqual([-1, ['notFloor']]);
   });
 });
 

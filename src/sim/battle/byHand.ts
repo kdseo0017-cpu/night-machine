@@ -2,14 +2,18 @@
  * Turrets aimed by hand [director 2026-12-25]: the player sends a turret to one monster. It holds until that monster is dead
  * or out of the turret's range; whenever the turret does not see it, it aims by itself and comes back later. Which kinds of
  * turrets take such an order is a property of the weapon (`byHand`).
+ *
+ * Otters in combat gear take the same order [director 2026-12-26], and hold it in the same way from the place where they
+ * stand. They never leave it for this; one that is sent elsewhere takes its target along, if it can hit it from there.
  */
 import type { WeaponDef } from '../../config';
 import type { CommandResult } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
-import { seen } from './derive';
+import { isCalled } from './care';
+import { eyes, seen } from './derive';
 import { allEyes } from './eyes';
-import type { Monster } from './types';
+import type { Monster, Otter } from './types';
 
 /** In a command: no monster, the turrets aim by themselves again. */
 export const NOBODY = -1;
@@ -88,7 +92,10 @@ function drop({ b }: Battle, gone: (monster: number, tile: TileIndex) => boolean
 }
 
 /** A monster is gone, and with it every order for it. */
-export const forgetMonster = (g: Battle, id: number): void => drop(g, (monster) => monster === id);
+export function forgetMonster(g: Battle, id: number): void {
+  drop(g, (monster) => monster === id);
+  for (const o of g.b.otters) if (o.sentAt === id) o.sentAt = NOBODY;
+}
 
 /** A turret is gone, and its order with it. */
 export const forgetTurret = (g: Battle, tile: TileIndex): void => drop(g, (_, t) => t === tile);
@@ -100,4 +107,53 @@ export function forgetFar(g: Battle): void {
     const weapon = handWeapon(g, tile);
     return !m || !weapon || !inRange(g, weapon, tile, m);
   });
+}
+
+// ------------------------------------------------------------------------------------------------
+// Otters
+// ------------------------------------------------------------------------------------------------
+
+/** Where an otter in combat gear fights from: the place it is on its way to, else the one where it is. */
+function standOf(g: Board, o: Otter): TileIndex {
+  return o.order >= 0 ? o.order : o.refill >= 0 ? o.refill : o.post >= 0 ? o.post : at(g, o);
+}
+
+/** Why an otter's gun does not reach a monster from a tile, or null. */
+function shotProblem(g: Board, from: TileIndex, m: Monster): 'outOfRange' | 'noSight' | null {
+  const weapon = g.cfg.weapons[g.cfg.otter.weapon];
+  if (!weapon || !inRange(g, weapon, from, m)) return 'outOfRange';
+  return eyes(g.d, g.b, g.cfg, from).some((t) => seen(g.d, t, at(g, m))) ? null : 'noSight';
+}
+
+/** Why an otter cannot be told to shoot at a monster, or null. One that is on its way is asked about the place it goes to. */
+export function shootProblem(g: Board, id: number, monster: number): string | null {
+  const o = g.b.otters.find((x) => x.id === id);
+  if (!o) return 'noOtter';
+  if (o.down) return 'otterDown';
+  if (o.outfit !== 'gear') return 'notGeared';
+  if (!isCalled(g, o)) return 'leverUp';
+  if (monster === NOBODY) return null;
+  const m = g.d.byId.get(monster);
+  return m ? shotProblem(g, standOf(g, o), m) : 'noMonster';
+}
+
+/** Has every one of these otters that can shoot at a monster, or lets them aim by themselves. Refused only when none of them can. */
+export function orderShots(g: Battle, ids: readonly number[], monster: number): CommandResult {
+  const problems = ids.map((id) => shootProblem(g, id, monster));
+  const able = g.b.otters.filter((o) => ids.some((id, i) => id === o.id && problems[i] === null));
+  if (able.length === 0) return no(problems[0] ?? 'noOtter');
+  if (able.every((o) => o.sentAt === monster)) return no('unchanged');
+  for (const o of able) o.sentAt = monster;
+  return { ok: true };
+}
+
+/**
+ * After an otter's tick: its target is forgotten once it is out of range of the place where it stands. One that has just come
+ * to a place (`arrived`) keeps it only if it can hit it from there.
+ */
+export function keepTarget(g: Battle, o: Otter, arrived: boolean): void {
+  if (o.sentAt === NOBODY || o.cost > 0 || standOf(g, o) !== at(g, o)) return;
+  const m = g.d.byId.get(o.sentAt);
+  const problem = m ? shotProblem(g, at(g, o), m) : 'noMonster';
+  if (problem && (arrived || problem !== 'noSight')) o.sentAt = NOBODY;
 }

@@ -5,6 +5,7 @@
 import type { GameConfig } from '../../config';
 import type { World } from '../../core/types';
 import type { GameEvent } from '../types';
+import { NOBODY } from './byHand';
 import { isInside } from './derive';
 import type { BattleState } from './types';
 
@@ -54,6 +55,8 @@ export function checkDefence(world: World, config: GameConfig, ticked = true): s
   for (const o of b.otters) {
     if (o.charge !== '' && o.charge !== charge) out.push(`otter ${o.id} has loaded ${o.charge}`);
     if (o.fires >= 0 && (ticked || o.charge === '')) out.push(`otter ${o.id} is to let off its launcher and does not`);
+    if (o.sentAt !== NOBODY && !b.monsters.some((m) => m.id === o.sentAt)) out.push(`otter ${o.id} is to shoot at ${o.sentAt}, which does not live`);
+    if (o.sentAt !== NOBODY && (o.down || o.outfit !== 'gear' || !(b.leverDown || o.armed))) out.push(`otter ${o.id} is to shoot at a monster and cannot`);
     if (o.charge !== '' && o.outfit !== 'gear') out.push(`otter ${o.id} has a charge and no combat gear`);
     if (o.refill >= 0 && (o.down || o.outfit !== 'gear' || o.charge !== '' || !(b.leverDown || o.armed))) out.push(`otter ${o.id} goes for a charge and cannot`);
   }
