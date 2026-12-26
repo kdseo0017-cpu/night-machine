@@ -24,7 +24,7 @@ import { ottersAt } from './panels';
 import { hasTurret, hasWallUnder, planHere, planOfPart } from './parts';
 import { bunkerAt, callOf } from './rescueCall';
 import type { Layer } from './layers';
-import type { Session } from './session';
+import type { Session, Spot } from './session';
 import { together, type Span } from './together';
 
 /** Milliseconds within which a second click belongs to the first one. */
@@ -89,6 +89,8 @@ export class Controls {
   tool: Tool = HAND;
   /** Tile under the mouse, or -1. */
   hover = -1;
+  /** The same for what belongs to the ground, where the mouse has pointed (`point`); null = as `hover`. */
+  private land: number | null = null;
   /** Id of the monster under the mouse or right beside it, or -1; `body` = only when the mouse is on its body. */
   monster = -1;
   body = -1;
@@ -271,12 +273,34 @@ export class Controls {
     return may.ok ? null : may.reason;
   }
 
+  /**
+   * The mouse is at this place of the map. The machine keeps its tiles, but the ground is on its way from one to the next
+   * while it drives, and the rules count it in whole ones: `ahead` = how far they are ahead of what is seen.
+   */
+  point(at: Spot, ahead: Spot, { width, height }: { width: number; height: number }): void {
+    const tile = (x: number, y: number): number => (x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1);
+    this.land = tile(Math.floor(at.x - ahead.x), Math.floor(at.y - ahead.y));
+    // Where the machine is to go is a place on the ground.
+    this.hover = this.tool.kind === 'drive' ? this.land : tile(Math.floor(at.x), Math.floor(at.y));
+  }
+
+  /** The mouse is nowhere on the map. */
+  away(): void {
+    this.hover = this.monster = this.body = -1;
+    this.land = null;
+  }
+
+  /** The tile of the ground under the mouse, for a rock, a vein or a bunker. */
+  get ground(): number {
+    return this.land ?? this.hover;
+  }
+
   /** What lies one over the other at a place, from the top: otters, the thing on the tile under the mouse, the floor of its room. */
   private pile(session: Session, otters: readonly number[]): Pile[] {
     const board = session.board();
     const { hover } = this;
     const out: Pile[] = otters.map((id) => ({ kind: 'otter', id }));
-    if (bunkerAt(board, hover) === 'calls') out.push({ kind: 'call' });
+    if (bunkerAt(board, this.ground) === 'calls') out.push({ kind: 'call' });
     if (occupied(board, hover)) out.push({ kind: 'thing' });
     if (hasWallUnder(board, hover)) out.push({ kind: 'wall' });
     if (tellsOfRoom(board, hover)) out.push({ kind: 'floor' });

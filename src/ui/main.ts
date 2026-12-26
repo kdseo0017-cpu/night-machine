@@ -710,11 +710,8 @@ function point(e: { clientX: number; clientY: number; altKey?: boolean }): Seen 
 function aim(): Seen {
   const k = pixelRatio();
   const seen = painter.see(session, mouse.x * k, mouse.y * k);
-  const { map: { width, height }, battle } = session.world.state;
-  // Where the machine is to go is a place on the ground, and between two tiles the ground is already on its way.
-  const ahead = controls.tool.kind === 'drive' && battle ? { x: battle.travel.x - session.ground.x, y: battle.travel.y - session.ground.y } : { x: 0, y: 0 };
-  const [x, y] = [Math.floor(seen.x - ahead.x), Math.floor(seen.y - ahead.y)];
-  controls.hover = x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1;
+  const { map, battle } = session.world.state;
+  controls.point(seen, battle ? { x: battle.travel.x - session.ground.x, y: battle.travel.y - session.ground.y } : { x: 0, y: 0 }, map);
   controls.monster = seen.monster;
   controls.body = seen.body;
   return seen;
@@ -780,7 +777,7 @@ view.addEventListener('pointercancel', () => {
 });
 view.addEventListener('pointerleave', () => {
   mouse.over = false;
-  if (!press.down) controls.hover = controls.monster = controls.body = -1;
+  if (!press.down) controls.away();
 });
 // The browser's own menu never opens, wherever the button is let go.
 addEventListener('contextmenu', (e) => e.preventDefault());
