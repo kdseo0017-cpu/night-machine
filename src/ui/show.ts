@@ -56,9 +56,11 @@ export const GUN = {
  * quickly the gun turns, and beyond which angle it hurries, since the simulation fires at the next one at once; the heat of
  * one shot; turns of the barrels: seconds to come up to speed and to run down, and how long it holds its speed after a shot;
  * how a hit is seen in whom it strikes: flash, push in tiles, push aside; `near` = guns closer together than this could cross
- * their barrels, so that every other one stands `rise` tiles higher. [Claude, for testing]
+ * their barrels, so that every other one stands `rise` tiles higher. Whoever is `close` (tiles from its middle: right before
+ * the mouth, and where that begins to tell) is `drives` times as hard driven back, never more than `held` tiles, falls
+ * `thrown` along the shot, and only the places struck light up, not the whole of it. [Claude, for testing]
  */
-export const STREAM_FIRE = { speed: 23, most: 0.3, quick: 0.75, far: 0.5, hurry: 1.8, heat: 0.034, barrels: 6, up: 0.25, down: 0.5, stays: 0.4, flash: 0.42, push: 0.16, aside: 0.34, near: 3.3, rise: 0.3 };
+export const STREAM_FIRE = { speed: 23, most: 0.3, quick: 0.75, far: 0.5, hurry: 1.8, heat: 0.034, barrels: 6, up: 0.25, down: 0.5, stays: 0.4, flash: 0.42, push: 0.16, aside: 0.34, near: 3.3, rise: 0.3, close: [3.1, 7.1] as const, drives: 1.4, held: 0.42, thrown: 0.3 };
 /** How a shell throws those it does not kill: how high in tiles, for how many seconds, and how far. [Claude, for testing] */
 const TOSS = { up: 0.55, seconds: 0.42, far: 0.75, reach: 2.4 };
 /** Seconds this gun takes to wake. */
@@ -337,7 +339,7 @@ export class Show {
   private wokenBefore = new Set<number>();
   private lampsChanged = 0;
   /** Bullets on their way to someone who will live. */
-  private bullets: { left: number; id: number; angle: number; far: number; aside: number; flash: number; glances: number; wears: boolean }[] = [];
+  private bullets: { left: number; id: number; angle: number; far: number; aside: number; flash: number; glances: number; wears: boolean; near: number }[] = [];
 
   constructor(
     private readonly play: Play,
@@ -543,11 +545,14 @@ export class Show {
           const glances = target ? glancing(target) : 0;
           if (stream) {
             const speed = Math.max(1, session.speed);
-            const left = Math.min(STREAM_FIRE.most, Math.hypot(to.x - from.x, to.y - from.y) / STREAM_FIRE.speed) / speed;
-            if (this.cues?.streamed) this.cues.streamed({ gun: e.shooter, weapon: e.weapon, from, to, angle: this.mountView(e.shooter).angle, target: target ? e.target : -1, hit: e.hit, glances, flight: left });
+            const far = Math.hypot(to.x - from.x, to.y - from.y);
+            const left = Math.min(STREAM_FIRE.most, far / STREAM_FIRE.speed) / speed;
+            const u = Math.max(0, Math.min(1, (far - STREAM_FIRE.close[0]) / (STREAM_FIRE.close[1] - STREAM_FIRE.close[0])));
+            const near = 1 - u * u * (3 - 2 * u);
+            if (this.cues?.streamed) this.cues.streamed({ gun: e.shooter, weapon: e.weapon, from, to, angle: this.mountView(e.shooter).angle, target: target ? e.target : -1, hit: e.hit, glances, flight: left, near });
             else this.cues?.shot(from, to, false, e.hit, glances);
             this.play('stream', from);
-            if (e.hit && target) this.bullets.push({ left, id: e.target, angle, far: STREAM_FIRE.push * (1 - 0.65 * glances), aside: STREAM_FIRE.aside * (1 - 0.65 * glances), flash: STREAM_FIRE.flash * (1 - 0.65 * glances), glances, wears: true });
+            if (e.hit && target) this.bullets.push({ left, id: e.target, angle, far: STREAM_FIRE.push * (1 + (STREAM_FIRE.drives - 1) * near) * (1 - 0.65 * glances), aside: STREAM_FIRE.aside * (1 - 0.8 * near) * (1 - 0.65 * glances), flash: Math.random() < near ? 0 : STREAM_FIRE.flash * (1 - 0.65 * glances), glances, wears: true, near });
             break;
           }
           this.cues?.shot(from, to, byHand, e.hit, glances);
@@ -556,7 +561,7 @@ export class Show {
           if (e.hit && target) {
             target.driven = angle;
             const far = (byHand ? 0.1 : 0.3) * (1 - 0.75 * glances);
-            this.bullets.push({ left: flight(from, to), id: e.target, angle, far, aside: far, flash: 1 - 0.7 * glances, glances, wears: false });
+            this.bullets.push({ left: flight(from, to), id: e.target, angle, far, aside: far, flash: 1 - 0.7 * glances, glances, wears: false, near: 0 });
           }
           break;
         }
@@ -625,8 +630,10 @@ export class Show {
           const at = m ? { x: m.x, y: m.y } : { x: e.x + 0.5, y: e.y + 0.5 };
           // It stands until the bullet is there.
           const wait = Math.max(0, ...this.bullets.filter((q) => q.id === e.id).map((q) => q.left));
+          // A stream close by drives it to the ground along its way.
+          const last = this.bullets.find((q) => q.id === e.id && q.near > 0);
           this.bullets = this.bullets.filter((q) => q.id !== e.id);
-          this.cues?.monsterDied(e.id, m?.def || cfg.raids.monster, at, m?.driven ?? 0, { after: wait, thrown: m && m.tossed === 0 ? m.toss : 0, heat: m?.heat ?? 0, worn: m?.worn ?? 0 });
+          this.cues?.monsterDied(e.id, m?.def || cfg.raids.monster, at, last?.angle ?? m?.driven ?? 0, { after: wait, thrown: m && m.tossed === 0 ? m.toss : STREAM_FIRE.thrown * (last?.near ?? 0), heat: m?.heat ?? 0, worn: m?.worn ?? 0 });
           this.monsters.delete(e.id);
           this.play('death', at);
           break;
@@ -891,6 +898,11 @@ export class Show {
       if (q.wears) {
         m.driven = q.angle;
         m.struck = true;
+        const off = Math.hypot(m.kx, m.ky);
+        if (off > STREAM_FIRE.held) {
+          m.kx *= STREAM_FIRE.held / off;
+          m.ky *= STREAM_FIRE.held / off;
+        }
       }
       this.play(q.glances > 0.5 ? 'glance' : 'hit', m);
     }
