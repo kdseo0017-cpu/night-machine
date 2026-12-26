@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { outOfSight } from './camera';
 import { Controls } from './controls';
+import { onScreen } from './fieldSign';
 import { Flow } from './look/flow';
 import { Session } from './session';
 import { Show } from './show';
@@ -137,6 +138,19 @@ describe('the view while the machine drives', () => {
     c.slide(-5, 0);
     c.paint(s, deck.x + 2.5, deck.y + 6.5);
     expect(sent).toEqual([]);
+  });
+
+  it('a sign on the ground rests with it, and does not jump from tile to tile', () => {
+    const { s, show, frame, until, travel } = setup(9, 4);
+    until(() => travel().phase === 'moving');
+    const from = onScreen(show.camera, show.ground)(140, 60);
+    until(() => travel().phase === 'anchored', () => {
+      const now = onScreen(show.camera, show.ground)(140, 60);
+      expect(now.x).toBeCloseTo(from.x, 4);
+      expect(now.y).toBeCloseTo(from.y, 4);
+    });
+    frame();
+    expect(s.ground.gone).toBeGreaterThan(9);
   });
 });
 
