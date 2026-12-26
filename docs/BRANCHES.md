@@ -24,7 +24,7 @@ Nothing is deleted. Whoever opens or ends a branch changes its line here.
 | `claude/weapons-pulse-files` | alive | clips and sheets of the pulse emitter |
 | `claude/weapons-rail` | alive | railgun look, on trial |
 | `claude/weapons-rail-files` | alive | clips and sheets of the railgun |
-| `claude/weapons-thermite` | alive | thermite gun look, on trial |
+| `claude/weapons-thermite` | alive | thermite gun look, final with round 9; not in the game yet |
 | `claude/weapons-thermite-files` | alive | clips and sheets of the thermite gun |
 | `claude/build-2` | finished | rules of build 2; in the trunk |
 | `claude/build-2-look` | finished | new look of build 2; in the trunk |

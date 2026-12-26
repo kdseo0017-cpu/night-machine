@@ -2572,7 +2572,7 @@ From three long exchanges with the director on fuel, power and logistics, with a
 - **Decided — few kinds, one for each family of weapons (director):**
   - **steel rounds** (steel): otters' guns, basic turret, autocannon, railgun
   - **high-explosive shells** (steel and fuel): mortar, rocket launcher
-  - **refined fuel:** flame turret; whether it also takes high-grade fuel is settled when that fuel comes
+  - **refined fuel:** flame turret; whether it also takes high-grade fuel is settled when that fuel comes *(Changed 2026-12-26: the flame turret has an upgrade that burns high-grade fuel; the plain one goes on burning refined fuel. See addendum 51.)*
   - **high-grade fuel:** thermite gun
   - **discharge chips** (power left over): pulse emitter, beam and other spell guns. They are stored in the shape of chips.
 - **Decided — names "steel rounds" and "discharge chip" (director).** The autocannon loses its calibre in its name.
@@ -2632,8 +2632,8 @@ From three long exchanges with the director on fuel, power and logistics, with a
 
 ### The pulse emitter
 - **Decided — form (director, with references):** a stout pillar on a round base, two tall panels with cut corners and a fine metal mesh as wings, between them on top a round searchlight and a small camera. Matt gunmetal; small high-voltage stickers are the only accent. One open socket at the back holds the discharge chip and breathes violet while it is loaded.
-- **Decided — role (director):** it never fires by itself. The player points at one monster in range; around it a pulse bursts, 3 to 4 tiles in radius. Everything in it stands stunned, commanders stop strengthening others, a giant that others climb loses its hold. One discharge chip a shot. *Claude's reading:* it stuns and does not push, which closes that open question.
-- **Decided — staging (director):** waiting, the searchlight throws a thin beam into the dark; it catches the chosen monster; waves of pressed air run along that light as one cone; the pulse bursts at the target; the searchlight sinks softly once and comes back. No fire, no laser, no lightning in all directions.
+- **Decided — role (director):** it never fires by itself. The player points at one monster in range; around it a pulse bursts, 3 to 4 tiles in radius. Everything in it stands stunned, commanders stop strengthening others, a giant that others climb loses its hold. One discharge chip a shot. *Claude's reading:* it stuns and does not push, which closes that open question. *(Changed 2026-12-26: the skill is a field that stops everything in it for a time, not a single burst; 3 tiles of radius and 3 seconds, 4.5 and 5 after its upgrade. See addendum 51.)*
+- **Decided — staging (director):** waiting, the searchlight throws a thin beam into the dark; it catches the chosen monster; waves of pressed air run along that light as one cone; the pulse bursts at the target; the searchlight sinks softly once and comes back. No fire, no laser, no lightning in all directions. *(Changed 2026-12-26: a field stands over the place while the pulse is poured on it, instead of a single burst. See addendum 51.)*
   - *Ops, for testing:* the searchlight is cold white, since pale yellow belongs to the thermite gun; it is looks only and changes no rule of sight.
 
 ### Smaller points
@@ -2671,10 +2671,30 @@ From three long exchanges with the director on fuel, power and logistics, with a
 
 ### Looks
 - **Decided — the pulse emitter is less of a fantasy (director):** built on what a strong pulse that slows and confuses would really do, chiefly a strong shimmer of the air that lasts, with a little of a spell in it. The violet stays: it is no other weapon's colour.
-  - *Ops, for testing:* sand in the radius stands up in needles like iron filings, trembles, and falls when the stun ends; by night the red eyes in the radius go out together and come back one by one; pale thin discharges; air drawn in for 0.1 s before it bursts. "Confusion" is looks only, no rule. The mesh is dark bare steel at rest.
+  - *Ops, for testing:* sand in the radius stands up in needles like iron filings, trembles, and falls when the stun ends; by night the red eyes in the radius go out together and come back one by one; pale thin discharges; air drawn in for 0.1 s before it bursts. "Confusion" is looks only, no rule. The mesh is dark bare steel at rest. *(Changed 2026-12-26: sand hangs knee-high in the air with ripples in it, red eyes go almost out, and the sand drops at the end. See addendum 51.)*
 - **Decided — the thermite gun's staging is good (director),** except for the cold ground by night, which looked like burnt bread. *Mended in round 9:* the cold iron and slag shone by themselves.
 
 ### How the work runs
 - **Decided — faults found in play go to a session of their own at high effort; the ops session leads and stays free to talk (director).**
 - *Ops' rule, told to the director:* whatever changes game code, or goes back and forth, runs in a session of its own; what changes no code and ends in one go (records, research, reviews) runs in the background.
 - **Decided — old guidance is cleared up (director, after an audit):** the guides name the trunk, one clock and the present effort levels; old lines of this log get a note; a list says which branches live; nothing is deleted. The rule "nothing is built before the director approves it" stays as it is.
+
+## 2026-12-26 (addendum 51) — upgrades of turrets, a pulse that stops things, and where the looks stand
+
+### Upgrades of turrets
+- **Decided — upgrades of turrets matter much more than upgrades of the otters' weapons (director).**
+- **Decided — the flame turret has an upgrade that burns high-grade fuel (director);** the plain one goes on burning refined fuel. A late base then need not keep refined fuel aside for its flame turrets.
+  - It heats faster and so gets hotter bodies hotter; its flame rises from deep orange to bright gold, white only at the nozzle. It does NOT leave burning matter on what it hits: that is the thermite gun's.
+  - Research, materials and the change of form follow real flame-throwing technique.
+  - **Approved as ops' reading, for testing:** no highest temperature for each fire, as decided before, so the upgrade raises the speed of heating, and the common ceiling of 1,000 degrees is raised with it; reach as before; the rest between bursts 2 s instead of 3 is tried first; blue-white only in the small pilot flame, since it is the railgun's colour; the name "high-pressure flame gun" (고압 화염포), with a silver bottle of oxygen; it is changed on the spot, as walls are.
+  - **When (approved):** together with the thermite gun, high-grade fuel and monsters with thicker shells. *Ops' note:* today a shelled monster is as soft as it gets after about 1 second in the flame, so the upgrade would change nothing.
+
+### The pulse emitter stops things
+- **Decided — the pulse emitter's skill becomes a field that stops everything in it (director):** the air shimmers while a huge pulse is poured over the place, and monsters stand still. No shaking on the spot: that looks cheap. It is made for combinations: pulse, then the beam or massed fire. This changes the single burst of addendum 49.
+  - **Approved, for testing:** one skill without modes; 3 seconds and 3 tiles of radius, after its upgrade 5 seconds and 4.5 tiles; a big body wakes sooner, but what it was concentrating on breaks at once; one discharge chip, whether the upgrade takes 1 or 2 is measured. Its rules are built after the 14th file.
+  - **Approved, look:** sand hangs knee-high in the air; ripples in the sand, no rings of light; bodies slow within 0.2 s and stand pressed down; red eyes go almost out; the sand drops at the end.
+- **Decided — a second electromagnetic weapon waits until there is a really good idea (director).**
+
+### Looks
+- **Decided — the thermite gun is final with round 9 (director).**
+- **Decided — the rocket launcher is still a little short of it (director);** the beam's direction is right, but where it lands it looks like cotton wool or steam: less haze, a sharper core (director, agreeing with an outside assistant).
