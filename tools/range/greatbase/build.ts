@@ -17,6 +17,9 @@ const ROOMS: Record<Room, { things: readonly Thing[]; crops?: readonly Thing[] }
   workshop: { things: [...row('workbench', 1, [1, 4]), ...row('researchBench', 7, [1, 4]), ['gearRack', 2, 4], ...[1, 2, 3, 5, 6].flatMap((y) => row('materialRack', y, [7]))] },
   crops: { things: [], crops: [...[1, 2, 6, 7].flatMap((y) => row(y < 4 ? 'mushroom' : 'potato', y, [1, 2, 3, 5, 6, 7])), ...row('mushroom', 4, [1, 2, 6, 7])] },
   living: { things: [...row('bed', 1, [1, 2, 4, 6, 7]), ...row('bed', 6, [1, 2]), ['stove', 7, 6], ['freezerRack', 6, 7], ['freezerRack', 5, 7], ['pebbleBoard', 4, 5]] },
+  bunks: { things: [...row('bed', 1, [1, 2, 4, 6, 7]), ...row('bed', 6, [1, 2, 4, 6, 7]), ['pebbleBoard', 4, 4]] },
+  mess: { things: [['stove', 1, 1], ['stove', 1, 6], ...row('freezerRack', 1, [3, 4, 5]), ['pebbleBoard', 3, 4], ['pebbleBoard', 6, 4], ...row('freezerRack', 7, [4, 5, 6])] },
+  ward: { things: [...row('hospital', 1, [1, 3, 5, 7]), ...row('hospital', 6, [1, 3]), ['freezerRack', 7, 7], ['researchBench', 5, 5]] },
   beam: { things: [...row('freezerRack', 7, [3, 5])] },
 };
 const PILES: readonly [string, number, number, number, number][] = [['stone', 250, 1, 1, 3], ['steel', 200, 5, 1, 3], ['ore', 60, 1, 5, 3], ['steel', 100, 5, 6, 2]];
@@ -110,7 +113,7 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
     for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (owner(x + i, y + j) < 0 || built.has(key(x + i, y + j)) || [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx = 0, dy = 0]) => isDoor(x + i + dx, y + j + dy))) return false;
     return true;
   };
-  const DIMS: Record<string, [number, number]> = { heart: [3, 3], fuelTank: [2, 1], bed: [1, 2], smelter: [1, 2], refinery: [1, 2], stove: [1, 2], workbench: [2, 1], researchBench: [2, 1], gearRack: [4, 1] };
+  const DIMS: Record<string, [number, number]> = { heart: [3, 3], fuelTank: [2, 1], bed: [1, 2], smelter: [1, 2], refinery: [1, 2], stove: [1, 2], workbench: [2, 1], researchBench: [2, 1], hospital: [1, 2], gearRack: [4, 1] };
   const room: { def: string; x: number; y: number; turned: boolean }[] = [], crops: { def: string; x: number; y: number }[] = [];
   const stock = new Map<string, Record<string, number>>();
   const GOODS: readonly Record<string, number>[] = [{ stone: 100 }, { steel: 100 }, { ore: 50 }, { component: 60 }, { steel: 60 }, { stone: 70 }];

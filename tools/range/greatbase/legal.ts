@@ -38,7 +38,7 @@ export interface Verdict {
 }
 
 /** A world with these modules, outer walls of the first step and the generator, and nothing else. */
-function site(modules: Base['modules']): Board {
+function site(modules: readonly (readonly [number, number])[]): Board {
   const config: GameConfig = {
     ...battleConfig,
     battle: {
@@ -49,7 +49,7 @@ function site(modules: Base['modules']): Board {
       growth: { ...B.growth, tiers: [{ ...B.growth.tiers[0]!, modules: 99 }] },
       start: {
         ...B.start,
-        modules: modules.slice(1).map(({ at: [x, y] }) => ({ x: x - modules[0]!.at[0], y: y - modules[0]!.at[1], closed: true })),
+        modules: modules.slice(1).map(([x, y]) => ({ x: x - modules[0]![0], y: y - modules[0]![1], closed: true })),
         outerWall: 'wall', gaps: [], wrecks: [], doors: [], turrets: [], crops: [], piles: [], goods: {}, fuel: 0,
         objects: [{ def: 'heart', x: 3, y: 3, turned: false }],
         otters: [{ name: 'otter.name.0', x: 2, y: 2 }],
@@ -61,24 +61,25 @@ function site(modules: Base['modules']): Board {
   return readBattle(sim, sim.createWorld(8)) as Board;
 }
 
-export function legal(base: Base, crowd = 0, peace = true): Verdict {
-  const problems: string[] = [], fields: Verdict['fields'] = [], left: string[] = [], plan = planOf(base, crowd, peace);
-  // The modules, joined one after the other in the order of the list.
-  if (base.modules[0]?.at.join() !== '0,0') problems.push('the first module has to lie at 0,0');
-  // Any order will do, as long as there is one.
-  const stand = base.modules.slice(0, 1), wait = base.modules.slice(1);
+/** Can the modules be joined one after the other, in any order? `order` = the first one that works, trying them as they are listed. */
+export function joined(modules: readonly (readonly [number, number])[]): { problems: string[]; order: (readonly [number, number])[] } {
+  if (modules[0]?.join() !== '0,0') return { problems: ['the first module has to lie at 0,0'], order: [] };
+  const stand = modules.slice(0, 1), wait = modules.slice(1);
   while (wait.length > 0) {
-    const g = site(stand), why = wait.map(({ at: [x, y] }) => moduleProblem(g, (g.b.deck.y + y) * g.d.width + g.b.deck.x + x));
+    const g = site(stand), why = wait.map(([x, y]) => moduleProblem(g, (g.b.deck.y + y) * g.d.width + g.b.deck.x + x));
     const next = why.indexOf(null);
-    if (next < 0) {
-      wait.forEach(({ at: [x, y] }, i) => problems.push(`module at ${x},${y}: ${why[i]}`));
-      break;
-    }
+    if (next < 0) return { problems: wait.map(([x, y], i) => `module at ${x},${y}: ${why[i]}`), order: stand };
     stand.push(...wait.splice(next, 1));
   }
+  return { problems: [], order: stand };
+}
+
+export function legal(base: Base, crowd = 0, peace = true): Verdict {
+  const problems: string[] = [], fields: Verdict['fields'] = [], left: string[] = [], plan = planOf(base, crowd, peace);
+  problems.push(...joined(base.modules.map((m) => m.at)).problems);
   if (problems.length > 0) return { yes: false, problems, fields, left, plan };
 
-  const g = site(base.modules);
+  const g = site(base.modules.map((m) => m.at));
   const { map, b } = g, { width } = g.d;
   const at = (x: number, y: number): number => (b.deck.y + y) * width + b.deck.x + x;
   const ask = (what: string, x: number, y: number, why: string | null): boolean => {

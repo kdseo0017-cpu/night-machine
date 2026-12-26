@@ -2,12 +2,15 @@
  * The great base, three shapes of it, by day and in a battle at night (tools/range/greatbase/README.md): the look of the game and
  * the weapons on trial as they are (mounts.ts). Pictures only. `node tools/build.mjs greatbase`, then `node tools/range/greatbase.mjs`
  */
+import * as THREE from 'three';
 import type { Board } from '../../src/sim/battle/battle';
 import type { GameEvent } from '../../src/sim/types';
 import { KIT } from '../../src/ui/look/kit';
 import { shelled } from '../../src/ui/look/kit/things';
 import type { Guest, Stage } from '../../src/ui/look/fx';
 import { scheme } from '../../src/ui/look/scheme';
+import { WALL_H } from '../../src/ui/look/dims';
+import { CLOUD_FRAME } from '../../src/ui/look/gl/post';
 import { SUN_DIR } from '../../src/ui/look/tiers';
 import { LookPainter, PIXELS } from '../../src/ui/look/painter';
 import type { Quality } from '../../src/ui/painter';
@@ -29,7 +32,7 @@ SUN_DIR.set(-0.66, 0.44, -0.6).normalize();
 document.getElementById('panel')?.remove();
 const view = document.getElementById('view') as HTMLElement;
 
-const set = { base: 'ship', sky: 'night' as 'day' | 'night', crowd: 500, rooms: 1.7, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
+const set = { base: 'battleship', sky: 'night' as 'day' | 'night', crowd: 500, rooms: 1.7, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
 /** Seconds after which each kind fires first; two of a kind follow one another as their own files say. */
 let at: Record<string, number> = { rockets: 0.6, autocannon: 0.2, thermite: 0.7, pulse: 3.1, rail: 3.5, light: 3 };
 /** How much of the beam's darkening of the base is left: here all of it is to be seen. */
@@ -43,15 +46,33 @@ Object.defineProperty(show.scene, 'lines', { get: () => [], set: () => {} });
 const ROOMS: Record<Room, { warm: number; cold: number }> = {
   living: { warm: 1.7, cold: 0 }, generator: { warm: 1.5, cold: 0 }, smelting: { warm: 1.6, cold: 0 }, crops: { warm: 0.75, cold: 1.5 },
   workshop: { warm: 0.3, cold: 4.5 }, racks: { warm: 0.2, cold: 3.5 }, beam: { warm: 0.3, cold: 3 }, fuel: { warm: 0.7, cold: 0 }, cargo: { warm: 0.8, cold: 0 },
+  bunks: { warm: 1, cold: 0 }, mess: { warm: 1.9, cold: 0 }, ward: { warm: 0.3, cold: 5 },
+};
+const roomAt = (l: { x: number; y: number }): Room => {
+  const { deck } = arena.session.board().b, [x, y] = [l.x - deck.x, l.y - deck.y];
+  return here().modules.find(({ at: [mx, my] }) => x >= mx && y >= my && x < mx + 9 && y < my + 9)?.room ?? 'cargo';
 };
 const glow = show.scene.glow.bind(show.scene);
 show.scene.glow = (l, calm) => {
   const g = glow(l, calm);
   if (set.sky === 'day') return g;
-  const { deck } = arena.session.board().b, [x, y] = [l.x - deck.x, l.y - deck.y];
-  const { warm, cold } = ROOMS[here().modules.find(({ at: [mx, my] }) => x >= mx && y >= my && x < mx + 9 && y < my + 9)?.room ?? 'cargo'];
+  const { warm, cold } = ROOMS[roomAt(l)];
   return { warm: warm * set.rooms, cold };
 };
+// The look has eight circuits of light and gives them out by the place of a lamp in the list. So that rooms of one kind share
+// a circuit and no two kinds do, the list is laid out anew: eight stretches of the same length, the short ones filled up.
+const CIRCUITS: readonly (readonly Room[])[] = [['living', 'mess'], ['generator', 'smelting'], ['crops'], ['workshop', 'ward'], ['racks'], ['beam'], ['fuel', 'cargo'], ['bunks']];
+type Lamps = typeof show.scene.lamps;
+let lamps: Lamps = [], laid: Lamps = [];
+Object.defineProperty(show.scene, 'lamps', {
+  get: () => laid,
+  set(list: Lamps) {
+    lamps = list;
+    const each = CIRCUITS.map((rooms) => lamps.filter((l) => rooms.includes(roomAt(l))));
+    const most = Math.max(1, ...each.map((c) => c.length)), any = lamps[0];
+    laid = any ? each.flatMap((c) => Array.from({ length: most }, (_, i) => c[i] ?? c[0] ?? any)) : [];
+  },
+});
 const KEPT_AS = scheme.light.keep.light;
 /** Lamps of a deeper amber than the game's, or by night warm and cold rooms look the same. */
 scheme.light.warm.lerp(scheme.light.deep, 0.45);
@@ -126,13 +147,23 @@ function beam(stage: Stage): { guest: Guest; it: LightGuest } {
   return { guest, it };
 }
 
-/** The last guest. The blow of the beam gun pushes bodies back as if the base were one square: here nobody is pushed through a wall, whatever the shape. */
+/**
+ * The last guest. A crowd at a wall stands tile beside tile, which from so high up looks like a grid: here each stands a little
+ * aside, and some of those behind climb onto the ones before them. The blow of the beam gun pushes bodies back as if the base
+ * were one square: here nobody is pushed through a wall, whatever the shape.
+ */
 const walls = {
   update(_dt: number, { b, d }: Board, s: Show) {
-    const aboard = (x: number, y: number): boolean => [-0.4, 0.4].some((i) => [-0.4, 0.4].some((j) => d.deck[Math.floor(y + j) * d.width + Math.floor(x + i)] === 1));
+    const aboard = (x: number, y: number): boolean => [-0.3, 0.3].some((i) => [-0.3, 0.3].some((j) => d.deck[Math.floor(y + j) * d.width + Math.floor(x + i)] === 1));
+    const some = (id: number, k: number): number => ((Math.imul(id * 7 + k, 2654435761) >>> 8) % 1000) / 1000;
     for (const m of b.monsters) {
       const v = s.monsters.get(m.id), [ox, oy] = [m.x + 0.5, m.y + 0.5];
-      if (!v || !aboard(v.x, v.y)) continue;
+      if (!v) continue;
+      const a = some(m.id, 1) * 2 * Math.PI, r = 0.62 * Math.sqrt(some(m.id, 2));
+      v.x += Math.cos(a) * r;
+      v.y += Math.sin(a) * r;
+      if (m.role === 'push' && some(m.id, 3) < 0.35) v.up += 0.3 + 0.35 * some(m.id, 4);
+      if (!aboard(v.x, v.y)) continue;
       let k = 1;
       while (k > 0 && aboard(ox + (v.x - ox) * k, oy + (v.y - oy) * k)) k = Math.max(0, k - 0.1);
       [v.x, v.y] = [ox + (v.x - ox) * k, oy + (v.y - oy) * k];
@@ -140,6 +171,39 @@ const walls = {
   },
   light: () => {}, draw: () => {}, over: () => false, dispose: () => {},
 } satisfies Guest;
+
+/**
+ * Pulse, railgun and heat bend the picture behind them, floors and walls as well. A base does not bend: every shader that looks at
+ * the picture beneath it from aside gets a map of the deck, and does not do so there. The weapons' files stay as they are.
+ */
+const still = { uDeckMap: { value: null as THREE.DataTexture | null }, uDeckAt: { value: new THREE.Vector4() }, uDeckTop: { value: 0 } };
+const STILL = /* glsl */ `
+  uniform sampler2D uDeckMap; uniform vec4 uDeckAt; uniform float uDeckTop; uniform vec2 uDeckWide;
+  float deckAt(vec2 uv) { vec2 m = uDeckAt.xy + vec2(uv.x, 1.0 - uv.y) * uDeckAt.zw; return max(texture2D(uDeckMap, m).r, texture2D(uDeckMap, m + vec2(0.0, uDeckTop)).r); }
+  vec4 unbent(sampler2D under, vec2 to) { vec2 from = gl_FragCoord.xy / uDeckWide; return texture2D(under, mix(to, from, smoothstep(0.05, 0.6, max(deckAt(from), deckAt(to))))); }
+`;
+const done = new WeakSet<THREE.Material>();
+function stiffen(): void {
+  const { d } = arena.session.board(), own = paintr as unknown as { fx: { over: THREE.Scene }; scene: THREE.Scene; post: Record<string, unknown> }, { camera } = show;
+  still.uDeckMap.value ??= new THREE.DataTexture(new Uint8Array(d.width * d.height), d.width, d.height, THREE.RedFormat);
+  const map = still.uDeckMap.value, data = map.image.data as Uint8Array;
+  for (let i = 0; i < data.length; i++) data[i] = d.deck[i] === 1 ? 255 : 0;
+  Object.assign(map, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
+  const [x0, x1, y0, y1, top] = [camera.tileX(0), camera.tileX(innerWidth), camera.tileY(0, 0), camera.tileY(innerHeight, 0), camera.tileY(0, WALL_H)];
+  still.uDeckAt.value.set(x0 / d.width, y0 / d.height, (x1 - x0) / d.width, (y1 - y0) / d.height);
+  still.uDeckTop.value = (top - y0) / d.height;
+  const mend = (m: unknown): void => {
+    if (!(m instanceof THREE.ShaderMaterial) || done.has(m)) return;
+    done.add(m);
+    if (/texture2D\(tUnder, /.test(m.fragmentShader)) m.fragmentShader = STILL + m.fragmentShader.replace(/texture2D\(tUnder, /g, 'unbent(tUnder, ');
+    else if (m.fragmentShader.includes('return vUv + k * ')) m.fragmentShader = STILL + m.fragmentShader.replace('return vUv + k * ', 'return vUv + k * (1.0 - deckAt(vUv)) * ');
+    else return;
+    Object.assign(m.uniforms, still, { uDeckWide: CLOUD_FRAME.uScreen });
+    m.needsUpdate = true;
+  };
+  for (const scene of [own.scene, own.fx.over]) scene.traverse((o) => { const { material } = o as THREE.Mesh; for (const m of Array.isArray(material) ? material : [material]) mend(m); });
+  for (const m of Object.values(own.post)) mend(m);
+}
 
 function begin(): void {
   scheme.light.keep.light = KEPT_AS * set.keep;
@@ -200,6 +264,7 @@ function step(real: number, blind = false): void {
   // The weapons on trial begin with the first picture that is drawn: until then the crowd comes up.
   if (blind) return;
   unseen += real;
+  stiffen();
   paintr.draw(session, NO_SIGNS, unseen);
   unseen = 0;
 }
