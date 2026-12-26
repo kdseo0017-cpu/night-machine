@@ -77,6 +77,11 @@ export class Camera {
     return whole ? left >= 0 && right <= this.width && top >= 0 && bottom <= this.height : right > 0 && left < this.width && bottom > 0 && top < this.height;
   }
 
+  /** Is the window large enough for a rectangle of tiles of this size? */
+  fits(box: { w: number; h: number }): boolean {
+    return box.w * this.scale <= this.width && box.h * this.flat * this.scale <= this.height;
+  }
+
   /** How many tiles the view can still move each way before it is stopped. */
   room(width: number, height: number): Record<'x' | 'y', { before: number; behind: number }> {
     const [w, h] = [this.width / this.scale, this.view / this.flat];

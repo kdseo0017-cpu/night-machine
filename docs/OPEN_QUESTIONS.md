@@ -1208,7 +1208,7 @@ The director decided: in a fight on the road the view follows the base, provided
 - **VW-M2 Start, stop, a turn of the way and a change of the game's speed** are eased like the beginning and the end of a raid.
 - **VW-M3 The edge of the map.** The view brakes before it instead of hitting it, so it may come to rest up to half a tile short of it at 1x, and about five tiles at 12x.
 - **VW-M4 Pause.** The picture stands still at once and goes on at the same speed. A glide after C runs in the pause too.
-- **VW-M5 A machine that rolls into the picture by itself** in a raid is followed once it is whole in it; one that the player drags into it, or zooms out to, at once.
+- **VW-M5 A machine that rolls into the picture by itself** in a raid is followed once it is whole in it, or its middle if it is too large for the window; one that the player drags into it, or zooms out to, at once.
 - **VW-M6 C in a raid** centres the machine; the view still rests on the ground when the raid is over. C pressed before the raid holds until the machine arrives.
 - **VW-M7 The jumps to an otter, to the place of a chip and to the generator** glide like C.
 - **VW-M8 The glide** takes half a second. Dragging or zooming ends it where it is. The wheel itself still zooms in steps.

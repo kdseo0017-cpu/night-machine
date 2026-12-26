@@ -1,17 +1,32 @@
 /** Where the view stays while the machine drives. */
 import { describe, expect, it } from 'vitest';
 import { Camera, outOfSight } from './camera';
+import { START_CONFIGS } from '../config';
+import { createGameSim } from '../sim';
 import { Controls } from './controls';
 import { onScreen } from './fieldSign';
 import { Flow } from './look/flow';
-import { Session } from './session';
+import { Session, SIMS } from './session';
 import { Show } from './show';
 import { ViewMotion } from './viewMotion';
 
 const TICK = 1.0001 / 30;
 
-const setup = (dx: number, dy: number) => {
-  const s = new Session({ seed: 8, start: 'beginning' });
+/** A run with this many modules, three in a row, around the first one. */
+const withModules = (count: number): Session => {
+  const was = SIMS.beginning;
+  const base = START_CONFIGS.beginning;
+  const { size } = new Session({ seed: 8, start: 'beginning' }).board().b.deck;
+  const around = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => ({ x: x! * size, y: y! * size, closed: false }));
+  SIMS.beginning = createGameSim({ ...base, battle: { ...base.battle, start: { ...base.battle.start, modules: around.slice(0, count - 1) } } });
+  try {
+    return new Session({ seed: 8, start: 'beginning' });
+  } finally {
+    SIMS.beginning = was;
+  }
+};
+
+const setup = (dx: number, dy: number, s = new Session({ seed: 8, start: 'beginning' })) => {
   s.paused = false;
   const show = new Show(() => {}, () => {});
   Object.assign(show.camera, { width: 1280, height: 720 });
@@ -250,8 +265,8 @@ const uneven = (i: number): number => [17, 50, 33, 67, 17, 17, 61, 25, 67, 42][i
 
 describe('the view in a fight on the road', () => {
   /** A raid before a machine that drives far; the lever is up, so nothing else is in the way of the clock. */
-  const fight = (speed: number) => {
-    const t = setup(80, 30);
+  const fight = (speed: number, s?: Session) => {
+    const t = setup(80, 30, s);
     t.until(() => t.travel().phase === 'moving' && t.s.ground.gone > 1);
     t.s.send({ type: 'debug.raid', count: 1 });
     t.until(() => t.s.board().b.raid !== null);
@@ -308,6 +323,55 @@ describe('the view in a fight on the road', () => {
       expect(show.slid).toEqual({ x: camera.x - x, y: camera.y - y });
       if (i === 12) expect([show.motion.gliding, show.slid.x !== 0]).toEqual([true, true]);
     }
+  });
+
+  /** The machine stays where it is in the picture, once the view has taken up its speed. */
+  const holds = ({ seen, frame }: Pick<ReturnType<typeof setup>, 'seen' | 'frame'>): boolean => {
+    for (let i = 0; i < 40; i++) frame();
+    const [x, y] = seen().machine;
+    for (let i = 0; i < 90; i++) frame();
+    const now = seen().machine;
+    return Math.hypot(now[0] - x, now[1] - y) < 1;
+  };
+
+  for (const modules of [1, 9])
+    for (const zoom of [11, 12, 20, 46])
+      it(`goes along after a click on the alarm that brings a lost one back: ${modules} module(s), zoom ${zoom}`, () => {
+        const t = fight(1, modules === 1 ? undefined : withModules(modules));
+        const { s, show, camera, frame } = t;
+        const { box } = s.board().d;
+        expect(s.board().b.joined.length).toBeGreaterThanOrEqual(modules - 1);
+        camera.view = zoom;
+        camera.x = box.x + box.w + camera.width / camera.scale / 2 + 3;
+        camera.y = box.y + box.h / 2;
+        for (let i = 0; i < 3; i++) frame();
+        expect(outOfSight(camera, s.board().d)).toBe(true);
+        const { deck } = s.board().b;
+        show.goTo(deck.x + deck.size / 2, deck.y + deck.size / 2, s);
+        expect(show.motion.gliding).toBe(true);
+        expect(holds(t)).toBe(true);
+        expect(outOfSight(camera, s.board().d)).toBe(false);
+        // Until the player looks elsewhere.
+        show.goTo(box.x + box.w + camera.width / camera.scale, camera.y, s);
+        expect(holds(t)).toBe(false);
+      });
+
+  it('goes along with one too large for the window that rolls into the picture by itself, once its middle is there', () => {
+    const t = fight(1, withModules(9));
+    const { s, camera, frame } = t;
+    const { box } = s.board().d;
+    camera.view = 11;
+    expect(camera.fits(box)).toBe(false);
+    camera.x = box.x + box.w + camera.width / camera.scale / 2 + 1;
+    camera.y = box.y + box.h / 2;
+    const middle = (): boolean => camera.sees({ x: box.x + box.w / 2, y: box.y + box.h / 2, w: 0, h: 0 }, true);
+    let into = 0;
+    for (let i = 0; i < 30 * 40 && !middle(); i++) {
+      frame();
+      if (!outOfSight(camera, s.board().d)) into++;
+    }
+    expect([middle(), into > 30]).toEqual([true, true]);
+    expect(holds(t)).toBe(true);
   });
 
   it('C brings a lost one back, and the view goes along again', () => {
