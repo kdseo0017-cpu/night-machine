@@ -32,12 +32,12 @@ const thick = (x: number, y: number): Scene['heaps'] => [{ x, y, r: 3.6, share: 
 export const FIVE: Record<string, Scene> = {
   a: {
     name: 'A 테르밋 뒤에 로켓 12발', long: 13, heaps: thick(...P), look: [28, 7, -3],
-    weapons: { thermite: { at: 1 }, rockets: { at: 5, aim: P } },
+    weapons: { thermite: { at: 1 }, rockets: { at: 4.25, aim: P } },
     moments: [[4.5, '테르밋이 탄다'], [6.6, '로켓이 떨어지기 시작한다'], [7.75, '마지막 세 발이 함께 터진다'], [10, '연기가 남는다']],
   },
   b: {
     name: 'B 로켓 연기를 뚫는 빛줄기', long: 13, heaps: thick(...P), look: [28, 7, -3],
-    weapons: { rockets: { at: 3, aim: P }, light: { at: 6, aim: P } },
+    weapons: { rockets: { at: 2.25, aim: P }, light: { at: 6, aim: P } },
     moments: [[5.7, '로켓이 떨어진다'], [6.1, '빛이 내리친다'], [8, '연기 속의 빛'], [11.6, '빛이 꺼진 뒤']],
   },
   c: {
@@ -47,7 +47,7 @@ export const FIVE: Record<string, Scene> = {
   },
   d: {
     name: 'D 여섯 모두', long: 13, look: [40, 10, -2],
-    weapons: { autocannon: { count: 2, at: 1 }, thermite: { at: 2 }, rockets: { at: 2.4 }, rail: { at: 3 }, pulse: { at: 3.6 }, light: { at: 6 } },
+    weapons: { autocannon: { count: 2, at: 1 }, thermite: { at: 2 }, rockets: { at: 1.65 }, rail: { at: 3 }, pulse: { at: 3.6 }, light: { at: 6 } },
     moments: [[3.9, '테르밋과 레일건'], [5.1, '로켓과 펄스'], [6.1, '빛이 내리친다'], [8, '모두 함께']],
   },
   e: {
