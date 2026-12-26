@@ -2334,11 +2334,11 @@ The director worked out this baseline with an outside assistant and passed it on
   - *Ops' count, a late shell of 180, damage that passes cold / softened by 75%:* basic turret 10 / 23%, 30 mm 12 / 62%, railgun 31 / 95%.
 
 ### Rocket launcher
-- **Decided — look and staging (director's order, checked by ops):** an open bundle of twelve long tubes, 3 rows of 4, with thick collars, raised 35 to 45 degrees; not a box. Zigzag order; backblast, flight and twelve impacts overlap; one amber glow for the field; at the end the base's own searchlights come back. *Ops' changes:* the shield turns fire and smoke sideways along the wall, because the rear points at the rooms; the backblast is one continuous glow with no flash for each rocket; the last three rockets land almost together; craters are black, not glowing, since glow means "hot and soft" in this game.
+- **Decided — look and staging (director's order, checked by ops):** an open bundle of twelve long tubes, 3 rows of 4, with thick collars, raised 35 to 45 degrees; not a box. Zigzag order; backblast, flight and twelve impacts overlap; one amber glow for the field; at the end the base's own searchlights come back. *Ops' changes:* the shield turns fire and smoke sideways along the wall, because the rear points at the rooms; the backblast is one continuous glow with no flash for each rocket; the last three rockets land almost together; craters are black, not glowing, since glow means "hot and soft" in this game. *(Changed 2026-12-26: the launcher grows to 2 by 3; the tubes stay to be seen, held in an armoured frame. See addendum 53.)*
 - *Made in the night, not in the game (`claude/weapons-fire`, clip on `claude/weapons-fire-files`):* 74.8 MB in high and 21.4 MB in light, at most one large flash a second also with four launchers. No speed is known on a real graphics card.
 
 ### Thermite gun
-- **Decided — the thermite gun, 테르밋포 (director).** A canister bursts in the air; burning lumps rain down, cling to shells and burn on, others lie as molten iron; no blast, no pressure, no shake. A short, very thick barrel on an armoured turntable, an open rack of three canisters, cooling ribs, two recoil cylinders. The director had the order strengthened: sputtering out of step, colours of cooling iron, smoke lit from below.
+- **Decided — the thermite gun, 테르밋포 (director).** A canister bursts in the air; burning lumps rain down, cling to shells and burn on, others lie as molten iron; no blast, no pressure, no shake. A short, very thick barrel on an armoured turntable, an open rack of three canisters, cooling ribs, two recoil cylinders. The director had the order strengthened: sputtering out of step, colours of cooling iron, smoke lit from below. *(Changed 2026-12-26: the thermite gun has an open inclined rail instead of a barrel, a rack of three and recoil cylinders. See addendum 53.)*
   - *Ops' changes:* pools burn 4 to 6 s; shells glow orange to yellow and not red, since red belongs to the eyes; one light field instead of many lights; the canisters are a picture of the reload, because turrets have no ammunition. Metal powder and refined fuel are read as its building price *(Claude's reading)*.
   - *Open:* whether pools heat those who walk through them (ops recommends yes); what the gun costs. *(Changed 2026-12-26: pools of molten iron heat the monsters that walk through them; how much is open. See "2026-12-26 (addendum 42) — how hard the game is, and five answers".)*
 - *Made in the night, not in the game (`claude/weapons-thermite` c3a54b4, clips on `claude/weapons-thermite-files`):* the iron is computed as a liquid that runs over the relief and sets as a crust. Left out so far: shimmer over the pools, sparks that split. Weak: by day the smoke hides much of the iron. Four at once must be tried on a real graphics card.
@@ -2619,7 +2619,7 @@ From three long exchanges with the director on fuel, power and logistics, with a
 ### Where guns stand
 - **Decided — every turret stands on walls, those that fire in an arc too (director).** One rule for all, with a single exception.
   - 1 by 1, on one wall tile: basic turret, flame turret, mortar, prism, pulse emitter.
-  - 2 by 2, on a block of wall of 2 by 2: thermite gun, rocket launcher, autocannon. The first two fire over walls and will mostly stand on inner walls.
+  - 2 by 2, on a block of wall of 2 by 2: thermite gun, rocket launcher, autocannon. The first two fire over walls and will mostly stand on inner walls. *(Changed 2026-12-26: the rocket launcher grows to 2 by 3. See addendum 53.)*
   - 2 by 3, on a block of wall of 2 by 3: railgun, its low deck included. This closes the open question of addendum 48 about the deck; ops' proposal to stand the deck on the floor is dropped.
   - The exception: the beam gun, 3 by 3, stands on the floor inside, like the generator, and fires through prisms.
   - *From the outside draft the director passed on:* otters and later carriers load a gun from a floor tile beside its wall block. A block walled in on all sides therefore cannot be loaded; one side stays open.
@@ -2724,3 +2724,14 @@ From three long exchanges with the director on fuel, power and logistics, with a
 
 ### How the work runs
 - **Decided — ordinary work that leads code runs at medium effort, but hard work that would be costly to do over runs at high (director).** For now the working sessions stay at high.
+
+## 2026-12-26 (addendum 53) — new bodies for the rocket launcher and the thermite gun
+
+- **Decided — the order of rank that the bodies must show at a glance (director):** basic turret < mortar and flame turret < autocannon < thermite gun < rocket launcher and railgun. *Claude's reading:* the beam gun, 3 by 3, stays above them.
+- **Decided — the rocket launcher grows to 2 by 3 tiles, as the railgun (director).** This replaces its 2 by 2 of addendum 49. *Claude's reading:* it stands on a wall block of 2 by 3; the bundle turns on the front 2 by 2, and a low fixed deck of 2 by 1 with spare rockets lies behind it.
+  - *Ops, for testing:* twelve tubes stay to be seen as tubes, held by an armoured frame, so that "an open bundle, not a box" still holds; tips of rockets show in the mouths, in ochre and not in red, since red belongs to the eyes; the blast plate turns with the bundle and is not fixed on the deck, since the launcher turns through the full circle.
+- **Decided — the thermite gun must stop looking like a large mortar; its form follows how such a thing would really work (director).** It stays 2 by 2 and is the great relative of the flame turret.
+  - *From an outside draft sent on by the director, checked by ops, for testing:* no barrel; an open inclined rail with one canister in plain sight, pushed off by a ram, then the next one comes up. This replaces the short thick barrel, the rack of three and the recoil cylinders of 2026-12-26.
+  - *Ops' change:* the two vessels beside the rail hold pressed gas that drives the ram, not oxidiser and fuel: thermite carries its own oxygen. A clamp heats the canister before it goes, since thermite is hard to light.
+- The staging of both stays as approved, but for the flash and the gas at the barrel's mouth of the thermite gun, which has no mouth any more.
+- **Leaning — the railgun may be matched to them (director):** looked at again when both new bodies are there.
