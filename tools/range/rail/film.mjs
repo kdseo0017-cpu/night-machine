@@ -6,7 +6,8 @@
  *          --lead=0.4   seconds before it begins to load     --seconds=8     length of the clip
  *          --at=1.9,2.0 only these seconds, as png into the folder
  *          --hold=0.6:-1,1:-1   charge:since of still poses instead; each gets a picture
- *          --size=960x720 --view=23,16.4,4.4 --notarget --crowd=150 --stamp=<text>
+ *          --size=960x720 --view=23,16.4,4.4 --notarget --crowd=230 --gap=0.75 --big (the first shot goes at the big one) --stamp=<text>
+ *          --slow=0.1 --skip=5   at a tenth of the speed, beginning after so many seconds
  */
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -41,7 +42,7 @@ await page.evaluate(async ([o, look, lead, stamp]) => {
   range.wind(lead + 0.3);
   // The lamps find their targets and the picture settles before the clip begins.
   for (let i = 0; i < 9; i++) range.film(1 / 30);
-}, [{ pose: poses[0], count: +flag('count', 1), sky: flag('sky', 'night'), quality: flag('quality', 'high'), crowd: +flag('crowd', 150), target: !args.includes('--notarget'), calm: args.includes('--calm') }, look, LEAD, flag('stamp', '')]);
+}, [{ pose: poses[0], count: +flag('count', 1), sky: flag('sky', 'night'), quality: flag('quality', 'high'), crowd: +flag('crowd', 230), gap: +flag('gap', 0.75), big: args.includes('--big'), target: !args.includes('--notarget'), calm: args.includes('--calm') }, look, LEAD, flag('stamp', '')]);
 const start = Date.now();
 if (holds.length > 0) {
   mkdirSync(out, { recursive: true });
@@ -60,10 +61,11 @@ if (holds.length > 0) {
   }
 } else {
   const pipe = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
-  const shots = [];
+  const shots = [], SLOW = +flag('slow', 1);
+  for (let i = 0; i < Math.round(+flag('skip', 0) * FPS); i++) await page.evaluate(() => range.film(1 / 30));
   let fired = await page.evaluate(() => range.fired());
   for (let i = 0; i < +flag('seconds', 8) * FPS; i++) {
-    const now = await page.evaluate(() => (range.film(1 / 30), range.fired()));
+    const now = await page.evaluate((dt) => (range.film(dt), range.fired()), SLOW / 30);
     if (now !== fired) shots.push((i / FPS).toFixed(2));
     fired = now;
     if (!pipe.stdin.write(await page.screenshot({ type: 'jpeg', quality: 96 }))) await once(pipe.stdin, 'drain');

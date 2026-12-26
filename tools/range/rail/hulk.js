@@ -88,7 +88,7 @@ function hulk() {
     const k = [0, 1].findIndex((q) => Math.abs(LINES[q] - z) < rz * 0.72);
     place(`p${i}`, o, 0);
     const parts = [];
-    if (k >= 0) for (const s of [1, -1]) { const h = half(o, LINES[k] - z, s, HALF[k] * (0.55 + 0.35 * (x < -0.6 ? 1.6 : 1)), r); if (h) { place(`p${i}${s > 0 ? 'a' : 'b'}`, h, k); parts.push([`p${i}${s > 0 ? 'a' : 'b'}`, s]); } }
+    if (k >= 0) for (const s of [1, -1]) { const h = half(o, LINES[k] - z, s, HALF[k] * (x > 0.8 ? 0.16 : x < -0.6 ? 1.35 : 0.5), r); if (h) { place(`p${i}${s > 0 ? 'a' : 'b'}`, h, k); parts.push([`p${i}${s > 0 ? 'a' : 'b'}`, s]); } }
     struck.push({ k, parts, x, z, y });
   });
   return { mesh: m, struck };
@@ -104,7 +104,7 @@ const rnd = (...k) => hash2(...k) - 0.5;
 export function poseHulk(o, s) {
   const r = o.put(s), { walk = 0, hits = [-1, -1], dead = -1 } = s, down = dead < 0 ? 0 : smooth(clamp01(dead / 0.75)), sink = dead < 0 ? 0 : 1 - (1 - clamp01(dead / 0.6)) ** 2;
   const knock = Math.max(...hits.map((h) => (h < 0 ? 0 : Math.exp(-h * 3.2) * Math.cos(h * 9))));
-  r.move('body', -0.16 * knock, 0.02 * Math.sin(walk * 5) * (1 - down) - 0.26 * sink, 0).turn('body', 0.05 * Math.sin(walk * 2.5) * (1 - down) + 0.1 * down, 0, 0.09 * knock - 0.05 * down);
+  r.move('body', -0.42 * knock, 0.02 * Math.sin(walk * 5) * (1 - down) - 0.26 * sink, 0).turn('body', 0.05 * Math.sin(walk * 2.5) * (1 - down) + 0.1 * down, 0, 0.15 * knock - 0.05 * down);
   LEGS.forEach(([x, z, a], i) => { const f = walk * 5 + (i % 2) * Math.PI + (i > 2 ? Math.PI : 0); r.turn(`leg${i}`, 0, 0.26 * Math.sin(f) * (1 - down) * (z > 0 ? 1 : -1), 0).move(`leg${i}`, 0.24 * down * Math.cos(a), 0.09 * Math.max(0, Math.cos(f)) * (1 - down) - 0.18 * down, 0.24 * down * Math.sin(a)); });
   struck.forEach(({ k, parts, x, z, y }, i) => {
     const open = k >= 0 && hits[k] >= 0 && parts.length > 0, t = open ? hits[k] : -1, d = Math.hypot(x, z) || 1;
@@ -113,7 +113,7 @@ export function poseHulk(o, s) {
     for (const [name, side] of parts) if (!open) r.show(name, false);
     for (const [name, side] of pieces) {
       // Flung up and apart by the blow, most where the slug came out; it falls back and does not close again.
-      if (t >= 0) { const g = smooth(clamp01(t / 0.12)), hop = Math.max(0, Math.sin(clamp01(t / 0.42) * Math.PI)), out = x < -0.6 ? 1.9 : x > 0.8 ? 0.7 : 1; r.move(name, -0.06 * out * g, 0.16 * out * hop + 0.02 * g, side * 0.055 * out * g).turn(name, side * (0.1 + 0.16 * hop) * out * g, rnd(i, side, 3) * 0.22 * out * g, rnd(i, 4) * 0.12 * g); }
+      if (t >= 0) { const g = smooth(clamp01(t / 0.12)), hop = Math.max(0, Math.sin(clamp01(t / 0.42) * Math.PI)), out = x < -0.6 ? 2.3 : x > 0.8 ? 0.25 : 0.9; r.move(name, -0.06 * out * g, 0.16 * out * hop + 0.02 * g, side * 0.055 * out * g).turn(name, side * (0.1 + 0.16 * hop) * out * g, rnd(i, side, 3) * 0.22 * out * g, rnd(i, 4) * 0.12 * g); }
       const near = Math.min(...hits.filter((h) => h >= 0), 9); if (near < 0.6 && !open) { const w = Math.exp(-near * 6) * Math.sin(near * 34 + i); r.move(name, 0, 0.035 * Math.abs(w), 0).turn(name, 0.06 * w, 0, 0.05 * w); }
       if (dead >= 0) {
         // The roof comes apart: the uppermost slide off first, over their outer edges.

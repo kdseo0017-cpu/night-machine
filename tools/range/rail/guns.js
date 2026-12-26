@@ -150,7 +150,7 @@ export function poseGun(o, s) {
   r.move('base', -0.055 * j * c, 0, 0.055 * j * d);
   r.turn('table', 0, turn, 0).move('table', -0.1 * j * c, -0.02 * Math.max(0, j), 0.1 * j * d);
   r.move('gun', -GUN.back * thrown(since), 0, 0);
-  const loud = since < 0 && charge > 0, clock = charge * 1.1;
+  const loud = since < 0 && charge > 0, clock = charge * 1.1, blaze = smooth(clamp01((charge - 0.636) / 0.364)) ** 1.4;
   for (let n = 0; n < 2 * N; n++) {
     const i = n % N, side = n < N ? 0 : 1, at = (i + 0.5) / N; let q = [0, 0, 0];
     if (since >= 0) { const w = 0.35 + 1.0 * noise(i, side + 11), k = cooling(since * (0.8 + 0.6 * noise(i, side + 4))); q = k.map((v) => v * w * (0.45 + 0.55 * at)); }
@@ -159,14 +159,14 @@ export function poseGun(o, s) {
       // are brighter the nearer they are to the mouth. Behind a wave it is nearly dark again.
       const on = smooth(clamp01((far - at) * N * 0.8 + 0.4)), fresh = on * Math.exp(-Math.max(0, far - at) * 9);
       const run = 0.5 + 0.5 * Math.sin((at * 2.3 - clock * (2.2 + 2.2 * charge)) * 6.283 + side * 1.1 + noise(i, side) * 1.6), own = 0.4 + 0.75 * noise(i, side + 7) ** 1.5;
-      const k = on * (0.3 + 0.85 * at ** 1.3) * own * (0.25 + 1.5 * run * run) * (1.1 + 2 * charge ** 3) + 0.8 * fresh, white = clamp01(fresh * 0.35 + (k - 1.3) * 0.3);
+      const k = on * (0.3 + 0.85 * at ** 1.3) * own * (0.25 + 1.5 * run * run) * (0.8 + 0.7 * charge ** 3 + 7.5 * blaze) + (0.5 + blaze) * fresh, white = clamp01(fresh * 0.35 + (k - 1.6) * 0.2 + 0.35 * blaze);
       q = BLUE.map((v, z) => k * lerp(v, WHITE[z], white));
     }
     r.glow(n + 1, 1).tint(n + 1, ...q);
   }
   const b = since >= 0 ? 3 * Math.exp(-since / 0.1) : loud ? 0.4 + 2.4 * charge : 0;
   r.glow(BREECH, 1).tint(BREECH, b * lerp(BLUE[0], WHITE[0], charge), b * lerp(BLUE[1], WHITE[1], charge), b);
-  r.glow(CHIPS, store * (0.9 - 0.55 * charge * (since < 0 ? 1 : 0)));
+  r.glow(CHIPS, store * (0.9 - 0.75 * (since < 0 ? smooth(charge) : Math.exp(-since / 0.6))));
   // The next slug is pushed in from the breech while the rails come home.
   const ready = since < 0 ? 1 : smooth(clamp01((since - 1.5) / 0.4));
   r.show('slug', ready > 0.02).move('slug', -0.5 * (1 - ready), 0, 0);

@@ -175,7 +175,7 @@ export function glowMaterial(): THREE.ShaderMaterial {
       void main() {
         float s = vCol.a, k;
         if (s < 0.5) { float d = dot(vUv, vUv); k = exp(-d * 4.5) * (1.0 - smoothstep(0.7, 1.0, d)); }
-        else if (s < 1.5) { float y = 1.0 - abs(vUv.y); k = y * y * y * smoothstep(-1.0, 0.2, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x)); }
+        else if (s < 1.5) { float y = max(0.0, 1.0 - abs(vUv.y)); k = y * y * y * smoothstep(-1.0, 0.2, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x)); }
         else {
           // muzzle flame: a drop of fire that runs out into a point, two stubs of side jets, a hot root; it reddens outward
           float x = vUv.x * 0.5 + 0.5, y = abs(vUv.y), w = 1.05 * sqrt(x) * (1.0 - x) + 0.01;

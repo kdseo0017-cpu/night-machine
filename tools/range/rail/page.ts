@@ -9,6 +9,8 @@ import { LookPainter } from '../../../src/ui/look/painter';
 import { hash2 } from '../../../src/ui/look/noise';
 import { Show } from '../../../src/ui/show';
 import { Arena, type Plan } from '../arena';
+import { lookOf } from '../../../src/ui/looks';
+import { bowMeets, BOW } from './bow';
 import { RailTrial, type Field, type Place } from './shot';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -21,8 +23,12 @@ interface Settings {
   slow: number;
   crowd: number;
   target: boolean;
+  /** Seconds between the shots of two guns. */
+  gap: number;
+  /** The first shot already goes at the big one. */
+  big: boolean;
 }
-const set: Settings = { pose: 'fire', count: 1, sky: 'night', quality: 'high', slow: 1, crowd: 150, target: true };
+const set: Settings = { pose: 'fire', count: 1, sky: 'night', quality: 'high', slow: 1, crowd: 230, target: true, gap: 0.75, big: false };
 
 let calm = false;
 const show = new Show(() => {}, () => {});
@@ -75,9 +81,6 @@ function open(): Arena {
   };
   const made = new Arena(plan, () => (set.sky === 'day' ? 12 : 22));
   made.launching = false;
-  // Six of them come one behind the other, right in the line: one wants to see what a file of them takes.
-  const { b } = made.session.board();
-  b.monsters.slice(0, posing ? 0 : 6).forEach((m, i) => Object.assign(m, { x: b.deck.x + ([11, 12, 13, 15, 16, 17][i] as number), y: b.deck.y + top }));
   return made;
 }
 const field: Field = {
@@ -94,28 +97,33 @@ const field: Field = {
     }
     if (ids.size > 0) arena.strike(ids);
   },
-  shove(from, reach, far, seconds) {
-    for (const p of arena.shove(from, reach, far, seconds)) {
-      const v = show.monsters.get(p.id);
-      if (!v || (v.shove && v.shove.age < 0.3)) continue;
-      const [x, y] = beside(p.id);
-      v.shove = { x: v.x - x, y: v.y - y, age: -p.after * 0.4 };
-      v.stun = Math.max(v.stun, p.after + seconds);
-      v.driven = p.angle;
+  sweep({ x, y, angle, long }) {
+    const c = Math.cos(angle);
+    const d = Math.sin(angle);
+    for (const [id, v] of show.monsters) {
+      const along = (v.x - x) * c + (v.y - y) * d;
+      const beside = -(v.x - x) * d + (v.y - y) * c;
+      const wait = along < -0.6 || along > long + 1 ? Infinity : bowMeets(along, beside);
+      if (!Number.isFinite(wait)) continue;
+      const near = 1 - Math.abs(beside) / BOW.reach;
+      const side = beside < 0 ? -1 : 1;
+      // The heavy ones only stagger; the small ones are thrown over, lie for a while and get up.
+      const heavy = lookOf(v.def).shell === true;
+      const far = (0.35 + 1.5 * near) * (heavy ? 0.3 : 1) * (0.75 + 0.5 * hash2(id, 6, 5));
+      const turn = 0.5 * hash2(id, 7, 5);
+      swept.set(id, { age: -wait, x: 0, y: 0, dx: (-d * side + c * turn) * far, dy: (c * side + d * turn) * far, up: heavy ? 0.04 : 0.2 + 0.5 * near, lies: heavy ? 0.35 : 0.55 + 0.7 * near + 0.35 * hash2(id, 8, 5) });
     }
   },
 };
 function arm(): void {
   paint.invite((stage) => (trial = new RailTrial(stage, field)));
-  trial.hide = (ids) => {
-    for (const id of ids) show.monsters.delete(id);
-    arena.strike(new Set(ids));
-  };
   aim();
 }
 function aim(): void {
   trial.empty = !set.target || set.pose !== 'fire';
   trial.night = set.sky === 'night';
+  trial.gap = set.gap;
+  trial.first = set.big;
   trial.set(spots(), arena.session.board().b.deck);
 }
 function settle(): void {
@@ -131,6 +139,7 @@ const centre = (): void => look(23 * Math.max(1, innerWidth / Math.max(1, innerH
 function start(): void {
   arena = open();
   aside.clear();
+  swept.clear();
   settle();
   aim();
   arena.pull(true);
@@ -149,7 +158,7 @@ function change(to: Partial<Settings>): void {
     settle();
     arm();
   }
-  if ((['pose', 'count', 'crowd', 'quality', 'target'] as const).some((k) => set[k] !== was[k])) start();
+  if ((['pose', 'count', 'crowd', 'quality', 'target', 'gap', 'big'] as const).some((k) => set[k] !== was[k])) start();
   trial.night = set.sky === 'night';
   mark();
 }
@@ -184,18 +193,52 @@ view.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 let unseen = 0;
+/** Whom the front knocked aside: where it stood, how far it is thrown, how long it lies. In the rules it walks on. */
+const swept = new Map<number, { age: number; x: number; y: number; dx: number; dy: number; up: number; lies: number }>();
+const THROWN = 0.32;
+const RISES = 0.9;
+/** Moves one that was knocked aside from where the rules have it to where one sees it. */
+function reel(id: number, m: { x: number; y: number; up: number; stun: number }, dt: number): void {
+  const w = swept.get(id);
+  if (!w) return;
+  if (w.age < 0 && w.age + dt >= 0) [w.x, w.y] = [m.x, m.y];
+  w.age += dt;
+  if (w.age < 0) return;
+  const t = Math.min(1, w.age / THROWN);
+  const out = 1 - (1 - t) ** 2.4;
+  // Then it gets up and catches up with its place.
+  const back = Math.max(0, Math.min(1, (w.age - w.lies) / RISES));
+  const e = back * back * (3 - 2 * back);
+  m.x = (w.x + w.dx * out) * (1 - e) + m.x * e;
+  m.y = (w.y + w.dy * out) * (1 - e) + m.y * e;
+  m.up += w.up * 4 * t * (1 - t) * 0.6;
+  if (w.age < w.lies) m.stun = Math.max(m.stun, 0.05);
+  if (back >= 1) swept.delete(id);
+}
 /** They walk from tile to tile; here each keeps a place of its own beside that, or they would come in rows. */
 const beside = (id: number): [number, number] => [0.45 * hash2(id, 1, 5), 0.9 * (hash2(id, 2, 5) - 0.5)];
-const aside = new Set<number>();
-function stray(way: 1 | -1): void {
-  if (way > 0) aside.clear();
-  for (const [id, m] of show.monsters) {
-    if (way < 0 && !aside.has(id)) continue;
-    if (way > 0) aside.add(id);
-    const [x, y] = beside(id);
-    m.x += x * way;
-    m.y += y * way;
+const aside = new Map<number, [number, number]>();
+function stray(way: 1 | -1, dt: number): void {
+  if (way < 0) {
+    for (const [id, [x, y]] of aside) {
+      const m = show.monsters.get(id);
+      if (m) [m.x, m.y] = [m.x - x, m.y - y];
+    }
+    aside.clear();
+    return;
   }
+  for (const [id, m] of show.monsters) {
+    const [x0, y0] = [m.x, m.y];
+    const [x, y] = beside(id);
+    m.x += x;
+    m.y += y;
+    const [rx, ry] = trial.round(m.x, m.y);
+    m.x += rx;
+    m.y += ry;
+    reel(id, m, dt);
+    aside.set(id, [m.x - x0, m.y - y0]);
+  }
+  for (const id of swept.keys()) if (!show.monsters.has(id)) swept.delete(id);
 }
 function step(real: number, blind = false): void {
   const { session } = arena;
@@ -209,9 +252,9 @@ function step(real: number, blind = false): void {
   show.handle(events as GameEvent[], session);
   const { width, height } = session.board().d;
   show.camera.keepOn(width, height);
-  stray(-1);
+  stray(-1, 0);
   show.update(session, passed);
-  stray(1);
+  stray(1, passed);
   unseen += passed;
   if (blind) return;
   paint.draw(session, NO_SIGNS, unseen);
