@@ -135,6 +135,39 @@ describe('the notice', () => {
     expect(chips()).toHaveLength(1);
   });
 
+  it('says after six working hours that nobody makes what was ordered, and leads to the table of work', () => {
+    const { guns, fill, lay, b, session, look, board } = setup();
+    for (const tile of guns) fill(tile, 0);
+    lay(0);
+    // On free deck beside the generator, where an otter gets to.
+    const bench = b.objects[0]!.tile - 2;
+    build(b);
+    b.objects.at(-1)!.tile = bench;
+    b.targets[ROUND]!.amount = 100;
+    b.stock[String(b.objects[0]!.tile)] = { steel: 100 };
+    const notes = new Notes();
+    const chips = () => notes.chips(session, look()).filter((c) => c.id.startsWith('ammo'));
+    const { clock } = session.world;
+    const { workFrom, workTo } = board.cfg.time;
+    const passes = (hours: number): void => void (clock.tick += hours * session.hourTicks);
+    // Two hours before the end of the working day: the night does not count.
+    passes((workTo - 2 - session.sky.hour + 24) % 24);
+    const general = [{ id: 'ammo', tile: bench }];
+    expect(chips()).toMatchObject(general);
+    passes(1.9);
+    expect(chips()).toMatchObject(general);
+    for (let h = 0; h < 24 - workTo + workFrom; h++) (passes(1), chips());
+    passes(3);
+    expect(chips()).toMatchObject(general);
+    passes(2);
+    expect(chips()).toMatchObject([{ id: `ammo.${ROUND}`, window: 'table', colour: 'yellow', text: t('chip.ammoUnmade', { item: t(`item.${ROUND}`) }) }]);
+    // Somebody goes there: it begins anew.
+    b.otters[0]!.device = b.objects.at(-1)!.id;
+    expect(chips()).toMatchObject(general);
+    b.otters[0]!.device = -1;
+    expect(chips()).toMatchObject(general);
+  });
+
   it('comes before the turret does: its card says what has to be made for it, and where', () => {
     const { b, look } = setup();
     const line = (def: string, place: string): string => t('ammo.needs', { item: t(`item.${B.weapons[def]!.ammo!.item}`), place: t(`thing.${place}`) });
