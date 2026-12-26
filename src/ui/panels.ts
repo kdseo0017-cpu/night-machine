@@ -360,7 +360,7 @@ export function ordersHtml(board: Board, device: DeviceDef): string {
     // The other fuel is told only where it is what would be used.
     const needs = recipe?.or && lacks(board, first).missing.length > 0 && lacks(board, recipe.or).missing.length === 0 ? recipe.or : first;
     const gives = (recipe?.gives ?? 1) > 1 ? ` → ${recipe?.gives}` : '';
-    return `<div class="more">${sender({ type: 'target.set', item, way: def?.way ?? 'count', amount: firstOrder(board, item) }, `<i>＋</i>${swatch(item)}<span>${escape(t(`item.${item}`))}</span>`)}<span class="price">${amounts(needs, lacks(board, needs))}${gives}</span><em>${escape(t('target.stock', { n: stockOf(board, item) }))}</em></div>`;
+    return `<div class="more" data-more="${item}">${sender({ type: 'target.set', item, way: def?.way ?? 'count', amount: firstOrder(board, item) }, `<i>＋</i>${swatch(item)}<span>${escape(t(`item.${item}`))}</span>`)}<span class="price">${amounts(needs, lacks(board, needs))}${gives}</span><em>${escape(t('target.stock', { n: stockOf(board, item) }))}</em></div>`;
   });
   return `${items.filter((item) => ordered(board, item)).map((item) => targetHtml(board, item)).join('')}${more.length > 0 ? `<div class="mores"><div class="label">${escape(t('order.add'))}</div>${more.join('')}</div>` : ''}`;
 }

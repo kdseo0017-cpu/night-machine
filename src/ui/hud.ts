@@ -6,6 +6,7 @@ import { objectDef } from '../sim/battle/derive';
 import { undoable } from '../sim/battle/commands';
 import { cropDraw } from '../sim/battle/crops';
 import { engineRate, fuelNobody, fuelRate, hasFuel, homeLine, homePower, paceHere, readFuel, standingRate } from '../sim/battle/devices';
+import { needsText } from './ammo';
 import { capReason, moduleCap, outputOf, tierOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
@@ -349,6 +350,19 @@ export class Hud {
     addEventListener('blur', () => figures(false));
   }
 
+  /** The product on the open card of a machine that an alarm was about. */
+  private sought: { tile: number; item: string; seen: boolean } | null = null;
+
+  /** Lights up the line of that product as long as its card is open, and brings it into sight once. */
+  private seek(info: HTMLElement): void {
+    if (this.sought && this.controls.inspected !== this.sought.tile) this.sought = null;
+    if (!this.sought) return;
+    const line = info.querySelector(`[data-target="${this.sought.item}"], [data-more="${this.sought.item}"]`);
+    line?.classList.add('sought');
+    if (line && !this.sought.seen) line.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    this.sought.seen = true;
+  }
+
   /** A click on an alarm shows the place and opens what it is about. */
   private follow(session: Session, id: string): void {
     const chip = this.notes.chips(session, session.board()).find((c) => c.id === id);
@@ -357,7 +371,10 @@ export class Hud {
     if (chip.urgent) this.actions.window('');
     this.controls.reset();
     if (chip.otter !== undefined) this.controls.selected = chip.otter;
-    else if (chip.tile !== undefined) this.controls.inspected = chip.tile;
+    else if (chip.tile !== undefined) {
+      this.controls.inspected = chip.tile;
+      this.sought = chip.item ? { tile: chip.tile, item: chip.item, seen: false } : null;
+    }
     else if (chip.product) this.controls.product = chip.product;
     else if (chip.call) this.controls.call = true;
     this.actions.show(chip);
@@ -661,6 +678,7 @@ export class Hud {
     if (inspected < 0) this.alone = false;
     show(info, html !== '');
     if (html !== '') fill(info, `<button class="close" data-close="info">✕</button>${html}`);
+    this.seek(info);
     show(byId('gizmos'), gizmos.length > 0);
     fill(byId('gizmos'), gizmos.map(gizmoHtml).join(''));
 
@@ -883,7 +901,7 @@ export class Hud {
         const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds, ...sizeOf(board, id) } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 }) + (device?.makes.some((item) => useless(board, item)) ? ` ${t('device.cannotBurn', { n: board.b.tier })}` : '');
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
-        return `${text} ${lacksText(board, this.cost(board, id))}`.trim();
+        return [text, lacksText(board, this.cost(board, id)), needsText(board, id)].filter((x) => x !== '').join(' ');
       }
     }
   }

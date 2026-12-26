@@ -1,9 +1,10 @@
 /** What a turret has to fire: its store on the card, and which of them are silent because they have nothing. */
 import type { Board } from '../sim/battle/battle';
-import { objectDef } from '../sim/battle/derive';
+import { asksNothing } from '../sim/battle/food';
 import { atHand } from '../sim/battle/goods';
 import { ammoLies } from '../sim/battle/loading';
-import { readAmmo } from '../sim/battle/rounds';
+import { ammoOf, readAmmo } from '../sim/battle/rounds';
+import type { DeckObject } from '../sim/battle/types';
 import { escape, swatch } from './bits';
 import { t } from './i18n';
 
@@ -70,17 +71,55 @@ export function empties(board: Board): Empty[] {
   });
 }
 
+/** Where an item is made: the kind of machine, and one of them that stands. */
+function makerOf({ b, cfg }: Board, item: string): { def: string; stands: DeckObject | undefined } {
+  const def = Object.keys(cfg.objects).find((id) => cfg.objects[id]?.device?.makes.includes(item)) ?? '';
+  return { def, stands: b.objects.find((o) => o.def === def) };
+}
+
+/** Will more of it be made without another word: is it on order, not laid aside, and does the machine for it stand? */
+function isComing(board: Board, item: string): boolean {
+  return !asksNothing(board, item) && board.b.targets[item]?.paused !== true && makerOf(board, item).stands !== undefined;
+}
+
+/** For the card of a turret in the build drawer: what it fires has yet to be made, and where. '' = there is some, or it comes. */
+export function needsText(board: Board, def: string): string {
+  const item = ammoOf(board.cfg, def)?.item;
+  if (item === undefined || ammoLies(board, item) || isComing(board, item)) return '';
+  return t('ammo.needs', { item: nameOf(item), place: t(`thing.${makerOf(board, item).def}`) });
+}
+
+export interface EmptyChip {
+  id: string;
+  text: string;
+  tile: number;
+  /** The product its machine is opened at. */
+  item?: string;
+}
+
 /**
- * The one notice about them, however many they are: turrets have nothing to fire, and none is aboard. Before a raid a click
- * on it leads to where it is made, if there is such a place; in a raid to a turret.
+ * The notices about them: turrets have nothing to fire, and none is aboard. What nobody has ordered has one of its own that
+ * says so, for each kind of ammunition; a click on it leads to where that is made. All the rest is one notice, and in a raid,
+ * when it is too late for an order, everything is.
  */
-export function emptyChip(board: Board): { text: string; tile: number } | null {
-  const { b, cfg, map } = board;
+export function emptyChips(board: Board): EmptyChip[] {
+  const { b, map } = board;
   const all = empties(board).filter((x) => x.silent === 'none');
-  const [first] = all;
-  if (!first) return null;
-  const items = [...new Set(all.map((x) => x.item))];
-  const maker = b.raid ? undefined : b.objects.find((o) => objectDef(cfg, o).device?.makes.some((item) => items.includes(item)));
-  const text = t(all.length > 1 ? 'chip.ammos' : 'chip.ammo', { items: items.map(nameOf).join(', '), n: all.length, name: t(`thing.${map.mount[String(first.tile)]?.def ?? ''}`) });
-  return { text, tile: maker?.tile ?? first.tile };
+  const said = (list: readonly Empty[], key: string, values: Record<string, string> = {}): string => {
+    const defs = new Set(list.map((x) => map.mount[String(x.tile)]?.def ?? ''));
+    const [def = ''] = defs;
+    const name = defs.size === 1 ? t(`thing.${def}`) : t('ammo.turrets');
+    return t(key, { ...values, who: list.length > 1 ? t('ammo.several', { name, n: list.length }) : name, items: [...new Set(list.map((x) => x.item))].map(nameOf).join(', ') });
+  };
+  const forgotten = b.raid ? [] : [...new Set(all.map((x) => x.item))].filter((item) => !isComing(board, item));
+  const own = forgotten.map((item) => {
+    const list = all.filter((x) => x.item === item);
+    const { def, stands } = makerOf(board, item);
+    return { id: `ammo.${item}`, text: said(list, stands ? 'chip.ammoOrder' : 'chip.ammoBuild', { place: t(`thing.${def}`) }), tile: stands?.tile ?? (list[0] as Empty).tile, ...(stands ? { item } : {}) };
+  });
+  const rest = all.filter((x) => !forgotten.includes(x.item));
+  const [first] = rest;
+  if (!first) return own;
+  const maker = b.raid ? undefined : makerOf(board, first.item).stands;
+  return [...own, { id: 'ammo', text: said(rest, 'chip.ammo'), tile: maker?.tile ?? first.tile, ...(maker ? { item: first.item } : {}) }];
 }
