@@ -1043,7 +1043,8 @@ export class Hud {
     const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
     // A stroke passes over what is as good already without a word; a single click still says why.
     const said = preview.problem === 'noBetter' ? null : preview.problem;
-    return (said ? `<span class="bad">${escape(why(said))}</span>` : '') + (gauge ? loneBar(outlookShares(board.config, gauge, gauge.mounts), GAUGE_WIDTH) + atOnceHtml(gauge.atOnce) : '') + turns;
+    const down = preview.down ? `<b>${escape(t('tool.instead', { name: t(`thing.${preview.down}`) }))}</b>${escape(givesText(board, preview.tile))}` : '';
+    return (said ? `<span class="bad">${escape(why(said))}</span>` : '') + down + (gauge ? loneBar(outlookShares(board.config, gauge, gauge.mounts), GAUGE_WIDTH) + atOnceHtml(gauge.atOnce) : '') + turns;
   }
 
   // ---- the end

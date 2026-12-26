@@ -887,7 +887,7 @@ function feast(seed: number): boolean {
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...base.battle.time, hourSeconds: 8 },
       day: { ...day, crops: Object.fromEntries(Object.entries(day.crops).map(([id, c]) => [id, { ...c, hours: c.hours / 8 }])) },
-      start: { ...start, gaps: [], hour: 8, research: [...(start.research ?? []), 'growLights'], objects: things.map(([def, x, y]) => ({ def, x, y, turned: false, flipped: def === 'stove' })), crops: crops.map(([def, x, y]) => ({ def, x, y })), goods: { mushroom: 10, potato: 2, preservedMeal: 20, stone: 60, steel: 10 }, targets: { luxuryMeal: 4 }, fuel: 100 },
+      start: { ...start, gaps: [], hour: 8, research: [...(start.research ?? []), 'growLights'], objects: things.map(([def, x, y]) => ({ def, x, y, turned: false, flipped: def === 'stove' })), crops: crops.map(([def, x, y]) => ({ def, x, y })), goods: { mushroom: 10, potato: 2, preservedMeal: 20, stone: 100, steel: 30 }, targets: { luxuryMeal: 4 }, fuel: 100 },
     },
   });
   const { tickRate, version, battle: numbers } = battle.config;
@@ -898,7 +898,7 @@ function feast(seed: number): boolean {
     return false;
   };
   const mine = new Set<GameCommand['type']>(['crop.power', 'crop.limit', 'otter.diet']);
-  const went = { withered: false, harvested: false, cooked: false, eaten: false };
+  const went = { withered: false, harvested: false, cooked: false, eaten: false, early: false, swapped: false };
   const known = nothingKnown();
   for (let i = 0; i < 5 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
     const b = world.state.battle as BattleState;
@@ -906,15 +906,22 @@ function feast(seed: number): boolean {
     if (i % (10 * tickRate) === 0) {
       const lamps = Object.keys(b.crops).filter((key) => b.crops[key]?.def === 'potato').map(Number);
       commands.push({ type: 'crop.power', tiles: lamps, on: (i / (10 * tickRate)) % 4 !== 3 }, { type: 'crop.limit', def: 'potato', amount: 30 }, { type: 'otter.diet', otter: -1, diet: 'luxury' });
+      // One rack is harvested before its time again and again, and another goes from crop to crop, whatever grows there.
+      const [young, other] = [[2, 7], [1, 7]].map(([x, y]) => (b.deck.y + (y as number)) * world.state.map.width + b.deck.x + (x as number)) as [number, number];
+      commands.push({ type: 'crop.harvest', tiles: [young], on: (i / (10 * tickRate)) % 5 !== 4 });
+      if (i > 0 && i % (60 * tickRate) === 0) commands.push({ type: 'crop.mark', tiles: [other], def: b.crops[String(other)]?.def === 'mushroom' ? 'potato' : 'mushroom' });
       // The corner of the stove is walled off: a kitchen.
       if (i === 0) for (const [def, x, y] of [['wall', 6, 5], ['wall', 7, 5], ['wall', 5, 6], ['door', 5, 7]] as const) commands.push({ type: 'build.place', def, tile: (b.deck.y + y) * world.state.map.width + b.deck.x + x, turned: false });
       if (i === 0) for (const o of b.otters) commands.push({ type: 'otter.mark', otter: o.id, column: 'growing', mark: 'first' }, { type: 'otter.mark', otter: o.id, column: 'construction', mark: 'first' }, { type: 'otter.mark', otter: o.id, column: 'cooking', mark: 'first' });
     }
     const mark = markBattle(b, world, battle.config);
     const grown = Object.fromEntries(Object.entries(b.crops).map(([key, c]) => [key, c.sown ? c.grown : 0]));
+    const early = Object.keys(b.crops).filter((key) => b.crops[key]?.now && b.crops[key].grown < (numbers.day.crops[b.crops[key].def]?.hours ?? 0)).map(Number);
     const { rejected, events } = battle.step(world, commands);
     battle.step(copy, commands);
     for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
+    if (events.some((e) => e.type === 'crop.done' && e.harvested && early.includes(e.tile))) went.early = true;
+    if (events.some((e) => e.type === 'job.done' && e.kind === 'build' && grown[String(e.tile)] !== undefined)) went.swapped = true;
     if (events.some((e) => e.type === 'crop.done' && e.def === 'potato' && e.harvested)) went.harvested = true;
     else if (Object.entries(b.crops).some(([key, c]) => c.sown && c.grown < (grown[key] ?? 0))) went.withered = true;
     if (events.some((e) => e.type === 'device.made' && e.item === 'luxuryMeal')) went.cooked = true;
@@ -926,7 +933,7 @@ function feast(seed: number): boolean {
     if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
     copy = loadWorld(saveWorld(copy), version);
     if (!Object.values(went).every(Boolean)) continue;
-    console.log(`ok   feast, seed ${seed}: potatoes withered and harvested, luxury meals cooked and eaten after ${i / tickRate} s, game and loaded copy agree`);
+    console.log(`ok   feast, seed ${seed}: potatoes withered and harvested, a crop harvested before its time, a rack changed for another, luxury meals cooked and eaten after ${i / tickRate} s, game and loaded copy agree`);
     return true;
   }
   return fail(`never went through ${Object.entries(went).flatMap(([what, was]) => (was ? [] : [what])).join(', ')}`);

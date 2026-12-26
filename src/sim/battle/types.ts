@@ -82,6 +82,8 @@ export interface Crop {
   peak: number;
   /** Are its lamps switched on? One without lamps is always on. */
   on: boolean;
+  /** The player wants it harvested as it is, ripe or not, wanted or not. */
+  now?: true;
 }
 
 /** How a product is ordered for the base, beside what plans wait for. Each way keeps its number while another one is set. */

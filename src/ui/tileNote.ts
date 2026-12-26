@@ -1,5 +1,6 @@
 /** The note about the tile under the mouse. */
 import type { Board } from '../sim/battle/battle';
+import { cropGives } from '../sim/battle/crops';
 import { objectDef } from '../sim/battle/derive';
 import { readFuel } from '../sim/battle/devices';
 import { strengthOf } from '../sim/battle/gate';
@@ -56,7 +57,7 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   const crop = b.crops[key];
   if (names.length === 0) {
     const grown = cfg.day.crops[crop?.def ?? ''];
-    const about = crop && grown ? `<b>${escape(t(`thing.${crop.def}`))}</b><div>${escape(!crop.sown ? t('crop.bare') : crop.grown >= grown.hours ? t('crop.ripe', { n: grown.yield }) : t('crop.grows', { n: Math.ceil(grown.hours - crop.grown) }))}</div>` : '';
+    const about = crop && grown ? `<b>${escape(t(`thing.${crop.def}`))}</b><div>${escape(!crop.sown ? t('crop.bare') : crop.grown >= grown.hours ? t('crop.ripe', { n: grown.yield }) : t('crop.grows', { n: Math.ceil(grown.hours - crop.grown) }))}</div>${crop.now ? `<div class="dim">${escape(t('crop.ordered', { n: cropGives(cfg, crop) }))}</div>` : ''}` : '';
     return about + (goods ? `<b>${escape(t('thing.floor'))}</b>${escape(goods)}` : '');
   }
   const hp = object ? objectDef(cfg, object).hp : 0;

@@ -1146,6 +1146,17 @@ The director decided: the player must be able to let at least the otters attack 
 - **HA-R13 With the lever up** it works for an otter that keeps its combat gear on. A left click on a turret lets go of the otter (RB-R6), which keeps its target; the next right click on a monster is the turret's.
 - **One otter at a time:** the screen can choose only one. The command takes several: `{ type: 'otter.aim', otters, monster }`; `shootProblem(board, id, monster)` is null when one can take it.
 
+### Growing racks: one for another, and crops that are not ripe (2026-12-26)
+
+The director decided: a mushroom rack turns into a potato rack by itself again, and what is not ripe gives something, in proportion to how far it has grown but clearly less than that. The share of one half is ops' number, for testing (`unripeShare` in `src/config/day.ts`). What Claude chose *[for testing]*:
+
+- **GR-R1 One job, not two.** The otter that builds the new rack takes the old one down as a part of the same work, as with a wall that is raised. The time is that of both. So the old rack stays in use a little longer than "until everything is aboard": until everything has been brought to it. From then on nobody sows or harvests it, but it goes on growing until it is gone, and whoever is at it finishes.
+- **GR-R2 The way back.** Ordering the crop that stands there while another is planned in its place calls the plan off.
+- **GR-R3 A stroke** that begins on bare floor passes racks over, and one that begins on a rack takes only racks of that kind down.
+- **GR-R4 Harvest now** waits for room like any harvest, and is over when a crop withers until it gives nothing. It cannot be ordered for a rack that is about to go: its crop comes with it.
+- **GR-R5 Several at once.** The game has no way to choose several racks. As with the lamps there is a second button for all racks of the same crop that give something now, with the pieces they give together.
+- **GR-R6 Where the pieces lie.** Beside the rack where another takes its place, and where the rack stood when it is taken down.
+
 ### A flame turret at a place on the ground (2026-12-26)
 
 The director decided: a flame turret picks its monster within 7 tiles as before, by itself or by hand, but heats further, 9 or 10 tiles, so that the player can send it at empty ground and soften those at the end of its reach. A right click on the ground outside points the picked flame turrets there. Settled by ops for testing: 10 tiles; while nobody stands in that cone the turret aims by itself; a place further than 10 only gives the direction; a right click on a monster beyond 7 is taken as the place where it stands; only the flame turret takes a place. Claude's choices, not approved yet:

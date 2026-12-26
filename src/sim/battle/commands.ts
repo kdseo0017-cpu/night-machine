@@ -6,7 +6,7 @@ import { cancelJob, leaveWork, orderBuild, orderCrops, orderDemolish, orderMount
 import { COLUMNS, MARKS, type Activity, type Column, type Diet, type MakeWay, type Mark, type Shift } from '../../config';
 import { fuelTrip, orderHelp } from './care';
 import { orderAim, orderPlace, orderShots } from './byHand';
-import { CROP_LIMIT, switchCrops } from './crops';
+import { CROP_LIMIT, orderHarvest, switchCrops } from './crops';
 import { enter, isCrew } from './crew';
 import { orderErrand } from './errands';
 import { asksNothing } from './food';
@@ -71,6 +71,7 @@ type BattleCommand = Extract<
   | 'dig.mark'
   | 'crop.limit'
   | 'crop.power'
+  | 'crop.harvest'
   | 'module.place'
   | 'otter.shock'
   | 'otter.charge'
@@ -470,6 +471,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'dig.mark': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => markDig(g, cmd.tiles, cmd.on))),
   'crop.limit': (ctx, cmd) => (typeof cmd.def !== 'string' || !isInt(cmd.amount) || cmd.amount < CROP_LIMIT.endless ? BAD : inBattle(ctx, (g) => setCropLimit(g, cmd.def, cmd.amount))),
   'crop.power': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => switchCrops(g, cmd.tiles, cmd.on))),
+  'crop.harvest': (ctx, cmd) => (!tilesOk(cmd.tiles) || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => orderHarvest(g, cmd.tiles, cmd.on))),
   'module.place': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => placeModule(g, cmd.tile))),
   'generator.upgrade': (ctx) => placing(ctx, orderUpgrade),
   'order.undo': (ctx) => inBattle(ctx, undo),

@@ -473,7 +473,10 @@ function onEdge(g: Board, tile: TileIndex): boolean {
 /** Why a rack for a crop cannot stand on a tile. */
 export function cropProblem(g: Board, def: string, tile: TileIndex): string | null {
   const { then, gone, same } = replacing(g, 'crop', def, tile);
-  if (same) return 'unchanged';
+  // Ordered where it stands, it calls off the other rack that was to come there.
+  if (same) return then === g ? 'unchanged' : null;
+  // Racks for crops take the place of each other, and of nothing else.
+  if (then.b.crops[String(tile)] && !goes(then, 'crop', tile)) return null;
   return floorProblem(then, tile) ?? (onEdge(g, tile) ? 'edge' : null) ?? (gone.length > 0 ? layoutProblem(then, plannedLayout(then), { before: plannedLayout(g) }) : null);
 }
 

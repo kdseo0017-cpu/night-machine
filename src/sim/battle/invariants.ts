@@ -10,7 +10,7 @@ import { eachBunkerTile } from './bunker';
 import { inBounds } from '../map/tiles';
 import { crowdTiles, enclosedBy, footprint, frontOf, isEdgeTile, isInside, isOuterTile, modulesOf, objectDef, onDeck } from './derive';
 import { inputsOf } from './devices';
-import { trayRoom } from './goods';
+import { supplied, trayRoom } from './goods';
 import { shellNow } from './heat';
 import { checkCrops, checkHospital, checkSkillStep, checkSkills, markSkills, type SkillMark } from './invariants.skills';
 import { RescueWatch, checkRescue } from './invariants.rescue';
@@ -383,7 +383,11 @@ function checkPlans(world: World, config: GameConfig): string[] {
         continue;
       }
       if (o && !(j.kind === 'move' && j.from === o.id)) awaits.push(leaves(o));
-      if (b.crops[String(t)]) awaits.push(goes('crop', t));
+      const crop = b.crops[String(t)];
+      // A rack for another crop is changed in place, but not before all is there.
+      const swap = crop !== undefined && j.layer === 'crop' && crop.def !== j.def && !goes('crop', t);
+      if (crop && !swap) awaits.push(goes('crop', t));
+      if (swap && j.done > 0 && !supplied(j)) out.push(`plan ${j.id} takes the crop on ${t} down before all it needs is there`);
       if (base && (goes('base', t) || j.layer === 'crop' || (j.layer === 'object' && !base.wrecked))) awaits.push(goes('base', t));
     }
     if (j.layer !== 'mount') {

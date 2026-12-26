@@ -55,6 +55,7 @@ export const PRESSED = [
   'dig.mark',
   'crop.limit',
   'crop.power',
+  'crop.harvest',
   'module.place',
   'generator.upgrade',
   'debug.raid',
@@ -246,7 +247,11 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'crop.limit', def: rng.pick(crops), amount: rng.int(-2, 60) }),
     () => {
       const lamps = Object.keys(b.crops).filter((key) => (day.crops[b.crops[key]?.def ?? '']?.draw ?? 0) > 0).map(Number);
-      return { type: 'crop.power', tiles: lamps.length > 0 && rng.chance(0.9) ? rng.chance(0.5) ? lamps : [rng.pick(lamps)] : [tile()], on: rng.chance(0.6) };
+      const tiles = lamps.length > 0 && rng.chance(0.9) ? (rng.chance(0.5) ? lamps : [rng.pick(lamps)]) : [tile()];
+      const on = rng.chance(0.6);
+      // Where there are no lamps the same draw harvests what grows there.
+      const racks = Object.keys(b.crops).map(Number);
+      return lamps.length === 0 && racks.length > 0 ? { type: 'crop.harvest', tiles: [racks[(tiles[0] as number) % racks.length] as number], on } : { type: 'crop.power', tiles, on };
     },
     () => ({ type: 'module.place', tile: tile() }),
     // Plans that wait for others: a turret on a planned wall, and something in the place of what is to go.

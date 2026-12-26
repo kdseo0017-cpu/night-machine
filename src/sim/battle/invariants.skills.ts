@@ -3,6 +3,7 @@ import { JOBS, SKILLS, type GameConfig, type Skill } from '../../config';
 import type { World } from '../../core/types';
 import type { GameEvent } from '../types';
 import { counting, type Board } from './battle';
+import { cropGives } from './crops';
 import { objectDef, roomAt } from './derive';
 import { homePower, inputsOf, litCrops, stockFor } from './devices';
 import { inside, rooted } from './goods';
@@ -75,6 +76,7 @@ export function checkCrops(world: World, config: GameConfig): string[] {
     const def = config.battle.day.crops[crop.def];
     if (!def) out.push(`nobody knows the crop ${crop.def} on ${tile}`);
     else if (!(crop.grown >= 0 && crop.grown <= def.hours && crop.peak >= 0 && crop.peak <= def.hours)) out.push(`the crop on ${tile} has grown ${crop.grown} of ${def.hours} hours, at most ${crop.peak}`);
+    if (crop.now && cropGives(config.battle, crop) === 0) out.push(`the crop on ${tile} is to be harvested, and gives nothing`);
     if (!crop.sown && (crop.grown !== 0 || crop.peak !== 0)) out.push(`what is not sown on ${tile} has grown`);
   }
   return out;

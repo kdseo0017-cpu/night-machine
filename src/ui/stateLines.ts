@@ -6,7 +6,7 @@ import { deviceStatus, inputsOf, lackOf, nextPiece, paceHere, tanksOf } from '..
 import { kindsIn, missing, rackLack } from '../sim/battle/goods';
 import { builders, jobWaits } from '../sim/battle/jobs';
 import { jobTiles } from '../sim/battle/placement';
-import { isWaiting, planOnTile } from '../sim/battle/waiting';
+import { isSwap, isWaiting, planOnTile } from '../sim/battle/waiting';
 import { isRaise, sameKind } from '../sim/battle/raise';
 import { powerUse, turretDraw } from '../sim/battle/power';
 import { turnsOf } from '../sim/battle/turns';
@@ -49,6 +49,8 @@ export function planText(session: Session, board: Board, j: Job, tile: number, b
     .map((item) => `${t(`item.${item}`)} ${j.got[item] ?? 0}/${j.cost[item]}`)
     .join(', ');
   const parts = [t(jobTiles(board, j).includes(tile) ? `plan.${wordOf(board, j)}` : 'plan.away')];
+  const old = isSwap(board, j) ? board.b.crops[String(j.tile)] : undefined;
+  if (old) parts.push(escape(t('plan.instead', { name: t(`thing.${old.def}`) })));
   // When work starts, or its turn comes, is no fault, only something to know.
   if (wait === 'noGoods') {
     if (short) parts.push(`<span class="bad">${escape(t('wait.noGoods', { goods: short }))}</span>`);

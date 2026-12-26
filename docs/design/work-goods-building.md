@@ -246,9 +246,10 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
     - The screen says nothing new: a waiting plan is drawn like any other, a turret on the ghost of its wall, and the line of a selected plan says what it waits for.
 23. `[decided 2026-12-26]` **Building where something stands is refused:** what stands is taken down by the player first. The tile is red, and the words name what is there: "Material rack in the way. Take it down first".
     *Changed from 2026-12-25, when the new thing took the place of the old one: that a refinery is torn down because something else is drawn over it makes no sense.*
-    - This holds for furniture, machines, racks, racks for a crop, firing steps, inner walls and turrets, whatever is built there: also a turret over another turret, a hospital bed over a bed, a rack over a rack, and a wall or door over any of these.
+    - This holds for furniture, machines, racks, racks for a crop, firing steps, inner walls and turrets, whatever else is built there: also a turret over another turret, a hospital bed over a bed, a rack over a rack, and a wall or door over any of these.
     - One tile that is taken is enough to refuse a long thing. A line drawn with the button held down passes it over.
-    - Only a wall or door gives way to a wall or door: it is raised in its place, and the old one stands until that is done.
+    - A rack for a crop gives way to a rack for another crop (director, 2026-12-26; `otters-day.md`, 12.5b).
+    - Otherwise only a wall or door gives way to a wall or door: it is raised in its place, and the old one stands until that is done.
     - What cannot be taken down either is only named: the generator, the last combat rack, an outer wall *[Claude's choice, for testing]*.
     - A thing that is only planned gives way to the newer plan (rule 1), as before.
     - What the player has ordered down may be planned over: the new plan waits for its place by rule 22. When the order to take it down is called off, the plan goes with it; when the plan is called off, the order stays.

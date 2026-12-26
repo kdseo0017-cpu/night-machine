@@ -265,6 +265,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #menu p { margin: 0; color: var(--soft); font-size: 12px; }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; }
+/* Buttons with long words go one under the other rather than out of the card. */
+.row.do { flex-wrap: wrap; }
 .check { display: flex; align-items: center; gap: 9px; text-align: left; }
 .check i { width: 15px; height: 15px; border: 1px solid #77848e; border-radius: 4px; }
 .check.on i { background: var(--orange); border-color: var(--orange); }

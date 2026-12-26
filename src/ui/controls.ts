@@ -13,7 +13,7 @@ import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
 import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, otterFloor, staysDoor, yields } from '../sim/battle/placement';
-import { planOnTile } from '../sim/battle/waiting';
+import { isSwap, planOnTile } from '../sim/battle/waiting';
 import { firingBefore, plannedMounts, standing, type Outlook } from '../sim/battle/outlook';
 import { atOnce, readPower } from '../sim/battle/power';
 import { goalBefore, goalProblem } from '../sim/battle/travel';
@@ -71,6 +71,8 @@ export interface Preview {
   problem: string | null;
   /** It is there or planned there already, just so: a click changes nothing. */
   same: boolean;
+  /** The rack for another crop that is taken down for it. */
+  down?: string;
 }
 
 /** What a wiping drag takes along: plans, or things that stand, all like the one it began on. */
@@ -109,6 +111,8 @@ export class Controls {
   private placed = -1;
   /** Tiles this stroke has taken already: the orders for them may still be on their way. */
   private readonly laid = new Set<number>();
+  /** The kind of rack that the first thing of this stroke takes the place of; '' = of none. The rest of the stroke takes down no other. */
+  private instead = '';
   /** Where the stroke has got to, in tiles. */
   private drawn = { x: 0, y: 0 };
   /** The wiping under way, and what it has taken along already; null = there is none. */
@@ -151,7 +155,8 @@ export class Controls {
   }
 
   take(tool: Tool): void {
-    const same = this.tool.kind === tool.kind && (tool.kind !== 'build' || (this.tool.kind === 'build' && this.tool.def === tool.def));
+    const what = (x: Tool): string => (x.kind === 'build' || x.kind === 'crop' ? x.def : '');
+    const same = this.tool.kind === tool.kind && what(this.tool) === what(tool);
     this.tool = same ? HAND : tool;
     this.close();
   }
@@ -362,7 +367,11 @@ export class Controls {
       const tiles = object ? footprint(object, tile, tool.turned, board.d.width) : [tile];
       return { def: tool.def, tile, tiles, turned: tool.turned, flipped: tool.flipped === true, ...verdict(buildProblem(board, tool.def, tile, tool.turned, tool.flipped)) };
     }
-    if (tool.kind === 'crop') return { def: tool.def, tile: hover, tiles: [hover], turned: false, flipped: false, ...verdict(cropProblem(board, tool.def, hover)) };
+    if (tool.kind === 'crop') {
+      const seen = verdict(cropProblem(board, tool.def, hover));
+      const stands = isSwap(board, { kind: 'build', layer: 'crop', tile: hover }) ? board.b.crops[String(hover)]?.def : undefined;
+      return { def: tool.def, tile: hover, tiles: [hover], turned: false, flipped: false, ...seen, ...(stands && stands !== tool.def && !seen.problem && !seen.same ? { down: stands } : {}) };
+    }
     if (tool.kind === 'module') {
       const tile = this.beside(board);
       return { def: 'module', tile, tiles: moduleTiles(board, tile), turned: false, flipped: false, ...verdict(moduleProblem(board, tile)) };
@@ -504,6 +513,7 @@ export class Controls {
   /** The button goes down: whatever is placed until it is let go is one stroke, and undone as one. */
   startStroke(x: number, y: number): void {
     this.stroke = false;
+    this.instead = '';
     this.laid.clear();
     this.placed = -1;
     this.drawn = { x, y };
@@ -601,6 +611,8 @@ export class Controls {
       if (tx < 0 || ty < 0 || tx >= width || ty >= height) continue;
       this.hover = ty * width + tx;
       const p = this.preview(board);
+      // It takes down only what its first tile did.
+      if (p?.down && p.down !== this.instead) continue;
       if (!p || p.problem || p.same || this.laid.has(p.tile) || (tool.kind === 'build' && staysDoor(board, tool.def, p.tile))) continue;
       if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [this.hover], def: tool.def, more: this.stroke });
       else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned, flipped: p.flipped, more: this.stroke });
@@ -656,6 +668,7 @@ export class Controls {
         if (p?.same) return;
         if (p?.problem) return this.refuse(p.problem);
         this.stroke = true;
+        this.instead = p?.down ?? '';
         return send({ type: 'crop.mark', tiles: [hover], def: tool.def });
       }
       case 'module': {
