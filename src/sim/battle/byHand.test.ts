@@ -79,9 +79,14 @@ describe('a turret that is sent to a monster', () => {
     expect(burned(t, ROUND, ms)).toEqual([0]);
   });
 
-  it('is free again with the lever up, when it is wrecked and when the raid is over', () => {
+  it('is free again when the machine leaves its anchor, when it is wrecked and when the raid is over; the lever changes nothing', () => {
     const ends: ((t: Bench, ms: Monster[]) => void)[] = [
-      (t) => t.step({ type: 'lever.set', down: false }),
+      (t) => {
+        t.step({ type: 'lever.set', down: false });
+        expect(t.b.byHand ?? t.b.byPlace).toBeDefined();
+        t.step({ type: 'travel.set', moving: true });
+        t.step();
+      },
       (t) => t.step({ type: 'debug.wreck', tile: t.at(4, 0) }),
       (t, ms) => {
         for (const m of ms) Object.assign(m, { hp: 0.001, heat: B.heat.most });
@@ -122,7 +127,8 @@ describe('a turret that is sent to a monster', () => {
     t.step({ type: 'debug.wreck', tile: t.at(4, 0) });
     expect(why(aim(t, ms[0]!))).toBe('wrecked');
     t.step({ type: 'lever.set', down: false });
-    expect(why(aim(t, ms[0]!, [6, 0]))).toBe('leverUp');
+    t.step({ type: 'travel.set', moving: true });
+    expect(why(aim(t, ms[0]!, [6, 0]))).toBe('notAnchored');
   });
 
   it('the invariants find an order for the dead, for a gun that takes none and with the lever up', () => {
@@ -222,9 +228,14 @@ describe('a flame turret that is pointed at a place', () => {
     expect(t.b.byPlace).toBeUndefined();
   });
 
-  it('outlasts its dead, and ends with the lever, with the turret and with the raid', () => {
+  it('outlasts its dead and the lever, and ends with the anchor, with the turret and with the raid', () => {
     const ends: ((t: Bench, ms: Monster[]) => void)[] = [
-      (t) => t.step({ type: 'lever.set', down: false }),
+      (t) => {
+        t.step({ type: 'lever.set', down: false });
+        expect(t.b.byHand ?? t.b.byPlace).toBeDefined();
+        t.step({ type: 'travel.set', moving: true });
+        t.step();
+      },
       (t) => t.step({ type: 'debug.wreck', tile: t.at(4, 0) }),
       (t, ms) => {
         for (const m of ms) Object.assign(m, { hp: 0.001, heat: B.heat.most });
@@ -257,7 +268,8 @@ describe('a flame turret that is pointed at a place', () => {
     t.step({ type: 'debug.wreck', tile: t.at(4, 0) });
     expect(why(hold(t, 4, -5))).toBe('wrecked');
     t.step({ type: 'lever.set', down: false });
-    expect(why(hold(t, 4, -5))).toBe('leverUp');
+    t.step({ type: 'travel.set', moving: true });
+    expect(why(hold(t, 4, -5))).toBe('notAnchored');
   });
 
   it('is refused toward ground that its fire never reaches, and keeps the order it has', () => {

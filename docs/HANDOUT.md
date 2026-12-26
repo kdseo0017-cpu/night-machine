@@ -8,6 +8,19 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 |---|---|
 | Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
 
+## The file after the next: fuel makes the power, and one clock (branch `claude/file14-power`)
+
+Its saves do not open in older files, nor theirs in it (config version 39).
+
+- **Power is written in kW,** a tenth of the old numbers: the generator gives 50, later 90.
+- **The generator always burns fuel:** 2 an hour, 3 after its upgrade, whatever is used. The engine burns its own on top while driving and takes no power any more.
+- **When the generator's fuel is gone it stops,** and home and turrets have no power. Bring fuel, then press "Start again" in its card.
+- **Two fuels:** raw fuel from the fuel fields, refined fuel from the refinery. After the upgrade the generator takes both, and its card asks which goes first.
+- **Turrets draw nothing while they wait,** and they fire with the lever up too, with what the home leaves over. The lever gives them everything and arms the otters.
+- **The clock runs on in a fight.** Hunger, crops, cold racks and the way to the dark do not wait.
+- **No raid starts in the last 6 hours before the dark.**
+- **One line of notice** when the fuel lasts for less than a day.
+
 ## Next file
 
 Compared with the last one, `c69cc1e`. Its saves do not open (save version 38 instead of 30: where each monster means to strike follows a new rule, every otter remembers whom it was told to shoot at, goods never lie on what is built, and a crop can be ordered to be harvested at once).

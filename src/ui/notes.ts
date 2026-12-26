@@ -50,7 +50,7 @@ const NEARLY_EMPTY = { on: 5, off: 6 };
 /** Working hours a machine for heavy work stands without room before a word about it. */
 const STUCK_HOURS = 1;
 /** While the lever is down in a raid only these stand (docs/design/raids-screen.md, 1.8.7). */
-const IN_BATTLE = /^(light|raid|down\..*|bleeds\..*|rack\..*|wall|turret)$/;
+const IN_BATTLE = /^(light|raid|stopped|down\..*|bleeds\..*|rack\..*|wall|turret)$/;
 const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 
 interface Note extends Chip {

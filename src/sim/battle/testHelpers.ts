@@ -370,6 +370,15 @@ export function store(t: Bench): number {
   return amountOf(t.b.objects.find((o) => t.config.battle.objects[o.def]!.fuelStore)!.holds, t.config.battle.fuel.item);
 }
 
+/** All that was used up, but for what the generator burnt: it burns all the time. */
+export function spent(t: Bench): Record<string, number> {
+  const { [B.fuel.item]: _burnt, ...rest } = t.b.used;
+  return rest;
+}
+
+/** Pieces of raw fuel that burn in an hour of driving with one module at the first tier: the engine's and the generator's. */
+export const DRIVING = B.fuel.perHour + B.growth.tiers[0]!.burns;
+
 /** Sets the calendar so that it is this hour now (0 = midnight before day 1). */
 export function setHour(t: Bench, hour: number): void {
   const perHour = t.config.battle.time.hourSeconds * t.config.tickRate;

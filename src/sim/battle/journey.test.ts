@@ -8,7 +8,7 @@ import { departLeft, fuelGoal, fuelPlan, standLeft, type FuelPlan } from './era'
 import { breakCost } from './monsters';
 import { STRAIGHT_STEP } from '../pathfinding/types';
 import { nextAlarm, signalGain } from './raid';
-import { CORNERS, bench, disarm, eventsOf, give, setHour, stageRaid, store, type Bench, BARE, rolling } from './testHelpers';
+import { DRIVING, CORNERS, bench, disarm, eventsOf, give, setHour, stageRaid, store, type Bench, BARE, rolling } from './testHelpers';
 import { onGround } from './travel';
 
 const B = battleConfig.battle;
@@ -19,7 +19,7 @@ const LIGHT = DARK + B.era.darkDays * B.time.hoursPerDay;
 const RAIDS: Partial<BattleConfig> = { raids: B.raids };
 
 /** One tank has room for the whole dark era: what these tests look at is the fuel, not where it lies. */
-const DEEP: Partial<BattleConfig> = { objects: { ...B.objects, fuelTank: { ...B.objects.fuelTank!, tankVolume: 2 * fuelGoal(B) * B.fuel.perHour } } };
+const DEEP: Partial<BattleConfig> = { objects: { ...B.objects, fuelTank: { ...B.objects.fuelTank!, tankVolume: 2 * fuelGoal(B) * DRIVING } } };
 
 const drive = (t: Bench): void => {
   t.step({ type: 'travel.set', moving: true });
@@ -36,7 +36,7 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
   it('are pinned here and nowhere else', () => {
     expect([B.travel.speed, B.travel.foldSeconds, B.travel.lowerSeconds, B.era.graceSeconds, B.era.creditSeconds]).toEqual([1.5, 5, 5, 15, 30]);
     expect([B.era.lightDays, B.era.darkDays, B.era.warningHours, B.era.noticeHours]).toEqual([24, 4, 2, 24]);
-    expect(B.raids).toMatchObject({ gapDays: { from: 3, to: 5 }, quietHours: 12, chance: 0.15, signal: { outputPer: 25, perModule: 3, perOtter: 2, pace: 0.55, fades: 0.04 } });
+    expect(B.raids).toMatchObject({ gapDays: { from: 3, to: 5 }, quietHours: 12, chance: 0.15, signal: { outputPer: 2.5, perModule: 3, perOtter: 2, pace: 0.55, fades: 0.04 } });
     expect(B.raids.adjust).toEqual({ stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 });
     expect(B.start.signal).toBe(48);
   });
@@ -208,9 +208,9 @@ describe('when raids come', () => {
     expect(mean).toBeLessThan(middle + 0.2);
   });
 
-  it('quiet time runs from the warning to twelve hours after the light, and not before the first dark era', () => {
+  it('quiet time runs from six hours before the dark to twelve hours after the light, and not before the first dark era', () => {
     const quiet = (hour: number): boolean => skyAt(battleConfig, hour * HOUR).quiet;
-    expect([quiet(1), quiet(DARK - B.era.warningHours - 0.1), quiet(DARK - B.era.warningHours)]).toEqual([false, false, true]);
+    expect([quiet(1), quiet(DARK - B.raids.quietBeforeHours - 0.1), quiet(DARK - B.raids.quietBeforeHours)]).toEqual([false, false, true]);
     expect([quiet(LIGHT - 1), quiet(LIGHT + B.raids.quietHours - 0.1), quiet(LIGHT + B.raids.quietHours)]).toEqual([true, true, false]);
     const t = at(DARK - 1);
     expect(t.reason({ type: 'debug.raid', count: 0 })).toBe('quietTime');
@@ -315,7 +315,7 @@ describe('the dark era', () => {
   it('warns two hours before, keeps everyone up and at work, and a day before if fuel is short', () => {
     const t = at(DARK - B.era.noticeHours);
     expect(eventsOf(t.step(), 'era.notice')).toHaveLength(1);
-    const rich = at(DARK - B.era.noticeHours, { ...DEEP, start: { ...CORNERS, fuel: B.fuel.capacity, goods: { shale: fuelGoal(B) * B.fuel.perHour - B.fuel.capacity } } });
+    const rich = at(DARK - B.era.noticeHours, { ...DEEP, start: { ...CORNERS, fuel: B.fuel.capacity, goods: { shale: (fuelGoal(B) + B.era.noticeHours) * DRIVING - B.fuel.capacity } } });
     expect(eventsOf(rich.step(), 'era.notice')).toHaveLength(0);
     setHour(t, DARK - B.era.warningHours);
     expect(eventsOf(t.step(), 'era.warning')).toHaveLength(1);
@@ -326,7 +326,7 @@ describe('the dark era', () => {
 
   it('takes every monster at once, inside too, and they do no more harm', () => {
     const t = at(DARK - 1);
-    setHour(t, DARK - 3);
+    setHour(t, DARK - B.raids.quietBeforeHours - 1);
     disarm(t);
     const [, inside] = stageRaid(t, [[4, -1], [4, 6]], 1e6);
     inside!.inside = true;
@@ -344,7 +344,7 @@ describe('the dark era', () => {
   it('taking a raid does not make the next one harder, but its losses still make it easier', () => {
     for (const spoil of [false, true]) {
       const t = at(DARK - 1);
-      setHour(t, DARK - 3);
+      setHour(t, DARK - B.raids.quietBeforeHours - 1);
       disarm(t);
       stageRaid(t, [[4, 40]], 1e6);
       if (spoil) t.b.records.at(-1)!.turretsWrecked = 1;
@@ -396,7 +396,7 @@ describe('the dark era', () => {
   });
 
   it('one press on depart raises the lever that a raid left down, and folds the anchor', () => {
-    const t = at(DARK - 3);
+    const t = at(DARK - B.raids.quietBeforeHours - 1);
     const all = stageRaid(t, [[4, 40]], 1e6);
     all[0]!.wake = 1e9;
     t.step({ type: 'lever.set', down: true });
@@ -479,7 +479,7 @@ describe('the dark era', () => {
     const fold = B.travel.foldSeconds / B.time.hourSeconds;
     /** A machine with so many hours of fuel, the store full and the rest in tanks, and nobody digging more. */
     const withFuel = (hours: number, hour: number, digs = false): Bench => {
-      const pieces = Math.round(hours * B.fuel.perHour);
+      const pieces = Math.round(hours * DRIVING);
       const store = Math.min(B.fuel.capacity, pieces);
       const objects = CORNERS.objects.filter((o) => digs || o.def !== 'mill');
       const extra = [[1, 5]].map(([x, y]) => ({ def: 'fuelTank', x: x!, y: y!, turned: false }));
@@ -499,7 +499,7 @@ describe('the dark era', () => {
       t.step();
       const first = plan(t);
       expect(first.advice).toBe('wait');
-      expect(first.need).toBeCloseTo(DRIVE + fold);
+      expect(first.need).toBeCloseTo(DRIVE + fold + ((B.era.warningHours - fold) * B.growth.tiers[0]!.burns) / DRIVING);
       t.run(first.ticks - 2);
       expect(plan(t).advice).toBe('wait');
       t.run(3);
@@ -560,9 +560,9 @@ describe('the dark era', () => {
       }
       const more = withFuel(DRIVE + 0.6, DARK - B.era.warningHours);
       more.step();
-      give(more, { tile: more.at(6, 6) }, B.fuel.item, B.era.spareHours * B.fuel.perHour);
+      give(more, { tile: more.at(6, 6) }, B.fuel.item, B.era.spareHours * DRIVING);
       expect(plan(more).advice).toBe('wait');
-      give(more, { tile: more.at(6, 6) }, B.fuel.item, 2 * B.era.spareHours * B.fuel.perHour);
+      give(more, { tile: more.at(6, 6) }, B.fuel.item, 2 * B.era.spareHours * DRIVING);
       expect(plan(more).advice).toBe('leave');
     });
 
@@ -623,7 +623,7 @@ describe('the dark era', () => {
       t.b.made.shale = (t.b.made.shale ?? 0) + pieces;
     };
     // Just enough, then one piece short again: no second word.
-    const need = (LIGHT - DARK - 1) * B.fuel.perHour;
+    const need = (LIGHT - DARK - 1) * DRIVING;
     heart.holds.shale = 200;
     t.b.used.shale = t.b.made.shale! - 200;
     t.b.stock = {};
@@ -632,14 +632,14 @@ describe('the dark era', () => {
     t.b.used.steel = t.b.made.steel!;
     for (const o of t.b.otters) Object.assign(o, { carry: null, haul: null });
     expect(said(5)).toBe(0);
-    t.config.battle.fuel.capacity = 1000;
+    t.config.battle.fuel.capacity = 2 * need;
     add(need - 200 + 5);
     expect(said(5)).toBe(0);
     add(-10);
     expect(said(5)).toBe(0);
-    add(10 + B.era.shortAgainHours * B.fuel.perHour);
+    add(10 + B.era.shortAgainHours * DRIVING);
     expect(said(5)).toBe(0);
-    add(-10 - B.era.shortAgainHours * B.fuel.perHour);
+    add(-10 - B.era.shortAgainHours * DRIVING);
     expect(said(5)).toBe(1);
   });
 

@@ -9,7 +9,7 @@ import { change, lay, total } from './goods';
 import { markedTiles } from './outside';
 import { groundBefore, onField } from './rig';
 import { crush, eachStanding, fieldsOnMap, groundKey, inField, standingAt, tileOfGround } from './terrain';
-import { BARE, HOUSE, bench, disarm, eventsOf, give, objectOf, rolling, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
+import { DRIVING, BARE, HOUSE, bench, disarm, eventsOf, give, objectOf, rolling, setAll, setHour, stageRaid, store, type Bench } from './testHelpers';
 import { fuelPlan } from './era';
 import { awaitsFuel, goalOf, goalProblem, isBound, lengthOf, onGround } from './travel';
 
@@ -94,7 +94,7 @@ describe('a goal', () => {
     const fuel = 5;
     const start = { ...FULL, fuel, goods: { preservedMeal: 15 } };
     const t = bench(1, { ...BARE, start });
-    const far = Math.floor((fuel / B.fuel.perHour) * B.time.hourSeconds * B.travel.speed);
+    const far = Math.floor((fuel / DRIVING) * B.time.hourSeconds * B.travel.speed);
     expect(t.reason({ type: 'travel.go', x: far + 2, y: 0 })).toBe('fuelShort');
     expect(t.reason({ type: 'travel.go', x: 0, y: -far + 2 })).toBe(null);
     const dark = bench(1, { ...BARE, start });
@@ -159,10 +159,10 @@ describe('a goal', () => {
   it('that is reached well before the dark brings no word about the fuel; one that is not, does as before', () => {
     const need = B.era.darkDays * B.time.hoursPerDay;
     const advice = (hours: number, spare: number, x: number): (string | null)[] => {
-      const objects = { ...B.objects, fuelTank: { ...B.objects.fuelTank!, tankVolume: 2 * need * B.fuel.perHour } };
+      const objects = { ...B.objects, fuelTank: { ...B.objects.fuelTank!, tankVolume: 2 * need * DRIVING } };
       const t = bench(1, { ...BARE, objects, start: FULL });
       setHour(t, DARK - hours);
-      give(t, { object: objectOf(t, 'fuelTank').id }, B.fuel.item, (need + spare) * B.fuel.perHour - B.fuel.capacity);
+      give(t, { object: objectOf(t, 'fuelTank').id }, B.fuel.item, (need + spare) * DRIVING - B.fuel.capacity);
       t.step({ type: 'travel.go', x, y: 0 });
       const out = new Set<string | null>();
       for (let k = 0; k < t.seconds(12) && isBound(t.b.travel, true); k++) {
