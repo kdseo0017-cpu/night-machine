@@ -376,7 +376,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 
 ## 13. New otters
 
-Decided is only that new otters come through distress signals and a battle fought from the base. **The director keeps all other rules of rescues open (2026-12-22),** so nothing in this section is settled: it is the draft that goes to the director together with the rescue rules, before build 4. The pace of rules 1 and 3 is the director's leaning ("the old intervals, fourth otter on day 3, sixth around day 15").
+Decided is only that new otters come through distress signals and a battle fought from the base. **The director keeps all other rules of rescues open (2026-12-22),** so nothing in this section is settled: it is the draft that goes to the director together with the rescue rules, before build 4. The pace of rules 1 and 3 is the director's leaning ("the old intervals, fourth otter on day 3, sixth around day 15"). *(Changed since: the fourth otter is settled in section 6 of `raids-screen.md`; it joins around days 11 to 13, so rules 1 and 2 no longer hold. From the fifth on otters are drawn at random and shown beforehand, and nothing is filled up for the player; not built. DECISIONS, addenda 40 and 44.)*
 
 ### Build 4
 
@@ -396,6 +396,8 @@ Decided is only that new otters come through distress signals and a battle fough
 ---
 
 ## 14. After the MVP: battery (reference, not to be built now)
+
+*(Changed 2026-12-26, addenda 46 and 47: there is no fixed store of power. The great spell guns use discharge chips that are made from the power left over, carried and loaded like other ammunition; decided, not built. What follows is kept for reference only.)*
 
 1. `[old]` 1200 stored per battery, no loss on charging or discharging, 2 % of the content leaks per game hour, also when switched off. Tearing it down loses the content. A warning when the charge falls to 20 %.
 2. `[old]` Spells may use only what lies above 20 % of the total capacity, all or nothing; exactly enough is enough.

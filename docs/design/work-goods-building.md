@@ -12,7 +12,7 @@ This document carries old rules over by the director's order of 2026-12-22: the 
 
 - `[old]`: an old rule carried over unchanged, apart from units and names. `[tuned]`: an old rule changed to fit; the italic line says what and why. `[gap]`: the old game had no answer and this one needs one; kept as small as possible. `[decided]`: a decision of the director for this game; it stands above everything else here. `[build 1]`: already made that way in build 1 and kept.
 - Numbers marked *[for testing]* are starting values. All numbers go into the config.
-- *Hours* are colony hours (30 s at 1×). They stand still only while a raid is on **and** the lever is down. *Seconds* are game seconds (30 ticks). Walking, building, repairing and carrying run on seconds, needs and spoiling on hours.
+- *Hours* are colony hours (30 s at 1×). They never stand still, in a raid neither *(Changed 2026-12-26, addendum 46)*. *Seconds* are game seconds (30 ticks). Walking, building, repairing and carrying run on seconds, needs and spoiling on hours.
 - A raid is *on* from its alarm until the last monster is gone.
 - *Marks*: ★ first, ○ normal, ▽ helping, ✕ never.
 - Volumes: ore 2, other materials 1, raw food 4, a cooked meal 10, a preserved meal 5 (rule 5.3). A trip carries 75, a rack tile holds 100, a floor tile 25.
@@ -84,14 +84,14 @@ This document carries old rules over by the director's order of 2026-12-22: the 
 
 The store itself (300, what shale and chemfuel add, the switch for automatic refilling) is in the power document. Here: who goes, when, and how.
 
-1. `[decided]` Fuel is **urgent** below 5 hours of running at the present size: below 50 with one module, below 75 with two. Fuel on its way counts as if it were there.
+1. `[decided]` Fuel is **urgent** below 5 hours of running at the present size: below 50 with one module, below 75 with two. Fuel on its way counts as if it were there. *(Since 2026-12-26, addendum 46, it is 5 hours of what burns at the moment: with the two modules of the start and the first generator below 10 at anchor and below 60 on the road; power document, section 4.)*
 2. `[tuned]` **When refuelling starts.**
    - While the machine stands and the dark is more than a day away: strictly below half (150).
    - While it runs, or with a day or less to the dark: as soon as a whole load of 75 fits.
    - Once started it goes on until not even one piece fits.
    - From build 3 on the switch for automatic refilling can hold it back while the machine stands (power 4.5).
 
-   *Changed from the old game: it filled below half, always in one trip, because the tank was smaller than a load. Here two modules burn 15 an hour: a store at 151 at 19:00 is urgent at midnight, and a sleeper would be pulled out of bed. Filled up as soon as a load fits, a machine with two modules comes to 5 a.m. in the worst case and through the whole night in the usual one. While the machine stands it burns nothing, and a store left at 160 by the last run would otherwise stay at 160 until departure.*
+   *Changed from the old game: it filled below half, always in one trip, because the tank was smaller than a load. Here two modules burnt 15 an hour when this was counted: a store at 151 at 19:00 is urgent at midnight, and a sleeper would be pulled out of bed. Filled up as soon as a load fits, a machine with two modules comes to 5 a.m. in the worst case and through the whole night in the usual one. A machine that stood burnt nothing then, and a store left at 160 by the last run would otherwise have stayed at 160 until departure. Since 2026-12-26 the generator burns 2 an hour (3 at tier 2) all the time, addendum 46.*
 3. `[build 1]` Several otters may carry at once. Each takes at most what still fits after counting what is on its way.
 4. `[tuned]` Ordinary refuelling is hauling work, but it comes before all other hauling.
    *Changed from the old game: there distance decided. Three devices put out goods without end, so the nearer tray would always win until fuel is urgent.*
@@ -105,7 +105,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
    An otter at hunger 0 or rest 0 goes only if nobody else in groups 1 to 3 can. Never: an otter under an order of the player, one that stops bleeding or carries or feeds a patient, one that is changing clothes, one that is called to fight (lever down, or its own stance). **One that has been released but still wears combat gear counts like any other: it takes the gear off where it stands (4 s) and goes.**
    *Changed from the old game: fuel had no priority at all. The groups follow its choice of a helper for the wounded, where ✕ also helps before anybody is woken. The sentence on released otters closes a hole that only showed when the documents were joined: a crew released at rest 0 would have slept in its gear, nobody in gear may carry fuel, and the machine would have stood still in the dark with 700 shale aboard (followed in a small model, section 18.17).*
 6. `[tuned]` **Waking a sleeper.** Only if nobody of groups 1 to 3 can go and nobody is already on the way; only while the machine runs, the dark is a day or less away, or the player pressed "fill up now"; and only if there is fuel that can be reached. The most rested one goes. An otter that fell asleep at rest 0 or lies on rest cure is taken only if there is nobody else. It makes one trip and goes back to bed; if fuel is still urgent, the choice is made again.
-   *Changed from build 1, which wakes the first sleeper in the list; the old game woke nobody. While the machine stands far from the dark, nothing burns and the night can pass.*
+   *Changed from build 1, which wakes the first sleeper in the list; the old game woke nobody. While the machine stands far from the dark, only the generator burns, 2 or 3 an hour (until 2026-12-26 nothing did), and the night can pass.*
 7. `[tuned]` A fuel trip under way is not broken off by hunger, tiredness or bedtime. Such a trip takes well under a minute.
    *Changed from the old game: its worker at the switchboard was missing from the list of those whom needs leave alone; a hungry one was sent to the switch and to the table in turns, every tick, and neither was ever done.*
 8. `[decided]` An otter that is called to fight does no hauling, fuel included. If every otter is called and fuel is urgent while the machine runs, the fuel line says "nobody can refuel: all in combat gear".
@@ -402,7 +402,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 - *(Since 2026-12-24, addendum 30:)* in the core the combat rack with the basic guns, a firing step in each of its four inside corners, and one basic turret on the outer corner of the wall that is away from the cut, on the side opposite the door `[place: Claude, for testing]`.
 - Nothing else. Beds (20 stone; until 2026-12-25 10 steel) and material racks (10 stone; until then 5 steel) are built like everything else `[for testing]`. *(Until 2026-12-24 the combat rack, 25 steel, had to be built too.)*
 
-The player closes the cut (9 tiles) and uses the cargo deck as an open one, or wraps both modules (25 tiles and the two wrecks). Two modules burn 10 an hour, each further one 5 more. The first raid comes on the evening of day 2.
+The player closes the cut (9 tiles) and uses the cargo deck as an open one, or wraps both modules (25 tiles and the two wrecks). Driving burns 10 an hour with these two modules and 5 more for each further one; the generator burns 2 an hour (3 at tier 2) on top, standing or driving *(Changed 2026-12-26, addendum 46)*. The first raid comes on the evening of day 2.
 
 *(Until 2026-12-23: the closed base of build 1 on one module, with stove, freezer rack, mushroom tiles and 15 preserved meals.)*
 
@@ -466,7 +466,7 @@ Good cases for tests.
 1. *18:50, a miner sits down at the drill; everybody else goes to bed at 22.* It stops at 19:00. What it dug is put out beside the drill; nobody hauls until 7.
 2. *Running at night, two modules, store 160, everybody asleep.* In the old rule: 10.7 hours to empty, urgent after 5.7: at 22:00 that means a sleeper is woken at 3:40. In the new one the store was topped up until 19 and held at least 226 then: urgent at 5 a.m. at the worst, usually not before 6.
 3. *Everybody has ✕ on hauling.* Trays fill, devices stop with "no room", the line says nobody may haul. Urgent fuel is still carried (3.5, third group). The machine never stands still because of a mark.
-4. *The cook has the last two mushrooms in hand, the lever goes down.* They go to the floor where it stands. The clock stands still, so they do not spoil. After the raid the cook picks up what lies nearest: those.
+4. *The cook has the last two mushrooms in hand, the lever goes down.* They go to the floor where it stands. The clock runs on, so they go on spoiling *(Changed 2026-12-26, addendum 46)*. After the raid the cook picks up what lies nearest: those.
 5. *A hungry otter carries 75 steel.* It brings them to the rack first, then eats. If hunger is critical it puts them down on three tiles and eats; the steel is hauled later.
 6. *A chase, lever up, hull struck at two places, fuel below 5 hours.* The nearest otter fetches fuel, the two others repair one tile each. None digs: the anchor is up. When fuel is in, all three repair.
 7. *One monster is left, the lever is raised, one otter repairs its wall to keep the raid alive.* It loses a quarter of the monster's damage each second; 200 s later the wall is down. Nothing is gained.
