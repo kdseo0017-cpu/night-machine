@@ -19,7 +19,7 @@ import { Beams } from './beams';
 import { Deck, HEAD, HEADLAMPS, leading, TAIL, type DeckPlan, type Headlamp } from './deck';
 import { GROUND_Y, MONSTER_MIDDLE, RUBBLE_H, TILT, WALL_H } from './dims';
 import { Flow } from './flow';
-import { type Guest, LookFx, type Stage } from './fx';
+import { LookFx, type Guest, type Stage } from './fx';
 import { unpacking } from './gl/baked';
 import { PixelBudget } from './gl/budget';
 import { CardClock } from './gl/clock';
@@ -76,7 +76,7 @@ export class LookPainter implements Painter {
   private readonly rig: LightRig;
   private readonly beams: Beams;
   private readonly signs: GroundSigns;
-  private readonly fx: LookFx;
+  readonly fx: LookFx;
   private readonly post: Post;
   private readonly flow = new Flow();
   private readonly still = new Still();
@@ -155,9 +155,14 @@ export class LookPainter implements Painter {
     shared.uRelief.value = this.relief.texture;
   }
 
-  /** Lets something into the picture that is not of the game (fx.ts, Guest). */
+  /** A weapon on trial comes into the picture beside those that are there (fx.ts, `Guest`); its shaders are built with the next pictures. */
   invite(make: (stage: Stage) => Guest): Guest {
+    this.readied = 0;
     return this.fx.invite(make, this.scene, this.renderer, this.quality);
+  }
+  /** All of them leave. */
+  dismiss(): void {
+    for (const g of this.fx.guests.splice(0)) g.dispose();
   }
 
   options(o: PainterOptions): void {
@@ -230,12 +235,10 @@ export class LookPainter implements Painter {
     this.fx.rush = session.speed;
     this.fx.update(board, show, dt);
     const tier = tierAt(show.daylight, show.gloom, scheme.light.tiers);
-    this.hot = 0;
     let dim = 1;
     for (const g of this.fx.guests) {
       dim *= 1 - (g.dim ?? 0);
       g.adapt?.(tier);
-      this.hot = Math.max(this.hot, g.heat ?? 0);
     }
     this.aim(dt === 0 ? [0, 0] : this.fx.shakeOffset());
     look.width = this.size.w;
@@ -332,7 +335,7 @@ export class LookPainter implements Painter {
     if (!this.relief) this.carve();
     if (!this.sized) this.pixels();
     this.renderer.info.reset();
-    this.post.shimmer.set(Math.max(this.hot, this.fx.flames.heat), now % 1000);
+    this.post.shimmer.set(this.fx.hotAir, now % 1000);
     const clouds = this.fx.clouds();
     const fresh = this.flow.share(session.speed, session.paused, real, this.calm);
     if (session.paused && fresh >= 1 && this.readied > this.rig.sets) {
@@ -374,8 +377,6 @@ export class LookPainter implements Painter {
     this.readied++;
   }
 
-  /** How hot the air of the guests is. */
-  private hot = 0;
   private home = 1;
   private anchor = 1;
   private hull: Hull = makeHull(1, [{ x: 0, y: 0, closed: true }]);
@@ -506,12 +507,15 @@ export class LookPainter implements Painter {
       const ca = Math.cos(v.angle);
       const sa = Math.sin(v.angle);
       const { search } = LAMPS;
-      const toward = v.aim ? Math.atan2(v.aim.y - cy, v.aim.x - cx) : v.angle;
-      const far = v.aim ? Math.min(search.range, Math.max(SWING.near, Math.hypot(v.aim.x - cx, v.aim.y - cy))) : SWING.idle;
+      let led: ReturnType<NonNullable<Guest['sweep']>> = null;
+      for (const g of this.fx.guests) led ??= g.sweep?.(cx, cy) ?? null;
+      const to = led ?? v.aim;
+      const toward = to ? Math.atan2(to.y - cy, to.x - cx) : v.angle;
+      const far = to ? Math.min(search.range, Math.max(SWING.near, Math.hypot(to.x - cx, to.y - cy))) : SWING.idle;
       // In the rooms there is light already: at full strength the lamp would only burn out what lies there.
-      const aboard = v.aim && this.hull.inside(Math.floor(v.aim.x), Math.floor(v.aim.y));
+      const aboard = to && this.hull.inside(Math.floor(to.x), Math.floor(to.y));
       // Without a target it is off: light lies only where a gun aims.
-      const bright = aboard ? SWING.aboard : v.aim ? 1 : 0;
+      const bright = aboard ? SWING.aboard : to ? led?.k ?? 1 : 0;
       if (!lamp) this.lamps.set(tile, (lamp = { angle: toward, reach: far, level: bright, power: 1, out: aboard ? 0 : 1 }));
       const fast = Math.min(speed, SWING.fast);
       const ease = Math.min(1, dt * SWING.ease * fast);

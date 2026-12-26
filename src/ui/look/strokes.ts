@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import { Batch, uploadRange } from './gl/batch';
 import { addFaces, Mesher, paint, shardFaces, type Vec3 } from './gl/geo';
 import { lit } from './gl/lit';
+import { Crowding } from './gl/crowding';
 import { glowMaterial, puffMaterial, scorchMaterial, SHAPE, Sprites } from './gl/sprites';
 import { hash2, rng } from './noise';
 
 const TAU = 2 * Math.PI;
-const FRAGMENTS = 1024;
+const PUFFS = 3072;
+const GLOWS = 1024;
+const FRAGMENTS = 2048;
 const MARKS = 96;
 const CASINGS = 96;
 const SHELLS = 16;
@@ -34,6 +37,10 @@ export class Strokes {
   private readonly fragments: Batch;
   private readonly casings: Batch;
   private readonly shells: Batch;
+  /** Puffs, lights and scraps have a fixed number of places; when they get tight, the small and faint go first. */
+  private readonly smokes = new Crowding(PUFFS);
+  private readonly sparks = new Crowding(GLOWS);
+  private readonly scraps = new Crowding(FRAGMENTS);
   private readonly heat = new THREE.InstancedBufferAttribute(new Float32Array(FRAGMENTS), 1);
   private readonly heatRange = { start: 0, count: 0 };
   private readonly own: { dispose(): void }[];
@@ -41,8 +48,8 @@ export class Strokes {
   private outside = 0;
 
   constructor(scene: THREE.Scene) {
-    this.puffs = new Sprites(scene, 'puffs', puffMaterial(), 3072, 8);
-    this.glows = new Sprites(scene, 'glows', glowMaterial(), 1024, 10);
+    this.puffs = new Sprites(scene, 'puffs', puffMaterial(), PUFFS, 8);
+    this.glows = new Sprites(scene, 'glows', glowMaterial(), GLOWS, 10);
     const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const dark = scorchMaterial();
     this.scorch = new Batch(scene, 'scorch', flat, dark, MARKS, { receive: false, order: 1 });
@@ -75,9 +82,18 @@ export class Strokes {
     this.own = [flat, dark, shard, stone, tube, brass, bomb, steel];
   }
 
-  begin(): void {
+  /** `dt` = seconds since the last picture. */
+  begin(dt = 0): void {
+    this.smokes.begin(dt);
+    this.sparks.begin(dt);
+    this.scraps.begin(dt);
     for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings, this.shells]) p.begin();
   }
+  /** How full the pools were in the last picture: 1 = no place left, above it = some had to go. */
+  get full(): { puffs: number; glows: number; fragments: number; marks: number; casings: number } {
+    return { puffs: this.smokes.wanted / PUFFS, glows: this.sparks.wanted / GLOWS, fragments: this.scraps.wanted / FRAGMENTS, marks: this.scorch.count / MARKS, casings: this.casings.count / CASINGS };
+  }
+
   end(): void {
     for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings, this.shells]) p.end();
     if (this.fragments.count > 0) uploadRange(this.heat, this.heatRange, this.fragments.count);
@@ -89,20 +105,25 @@ export class Strokes {
   }
 
   smoke(x: number, y: number, z: number, size: number, color: Vec3, k: number, alpha: number, turn: number, seed: number, through: number): void {
-    if (alpha > 0.004) this.puffs.put(x, y, z, size, color[0] * k, color[1] * k, color[2] * k, alpha, turn, 0, seed, through + this.outside);
+    if (alpha <= 0.004) return;
+    const left = this.smokes.share(size * alpha);
+    if (left > 0) this.puffs.put(x, y, z, size, color[0] * k, color[1] * k, color[2] * k, alpha * left, turn, 0, seed, through + this.outside);
   }
   fire(x: number, y: number, z: number, size: number, r: number, g: number, b: number, alpha: number, turn: number, seed: number): void {
-    this.puffs.put(x, y, z, size, r, g, b, alpha, turn, 1, seed, this.outside);
+    const left = this.smokes.share(size * alpha * Math.max(1, r));
+    if (left > 0) this.puffs.put(x, y, z, size, r, g, b, alpha * left, turn, 1, seed, this.outside);
   }
   disc(x: number, y: number, z: number, size: number, r: number, g: number, b: number): void {
-    this.glows.put(x, y, z, size, r, g, b, SHAPE.disc, 0, 0, 0, 0);
+    const k = this.sparks.share(size * size * Math.max(r, g, b));
+    if (k > 0) this.glows.put(x, y, z, size, r * k, g * k, b * k, SHAPE.disc, 0, 0, 0, 0);
   }
   streak(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, shape: number = SHAPE.streak): void {
     const dx = bx - ax;
     const dy = by - ay;
     const dz = bz - az;
     const len = Math.hypot(dx, dy, dz) || 1e-4;
-    this.glows.put((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, len, r, g, b, shape, dx / len, dy / len, dz / len, width);
+    const k = this.sparks.share(len * width * Math.max(r, g, b));
+    if (k > 0) this.glows.put((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, len, r * k, g * k, b * k, shape, dx / len, dy / len, dz / len, width);
   }
 
   mark(x: number, y: number, z: number, size: number, dark: number, seed: number): void {
@@ -124,7 +145,7 @@ export class Strokes {
 
   /** One fragment on its way: thrown, one bounce, then at rest until it is gone. All of it follows from seed and age. */
   fragment(x: number, y: number, z: number, floor: number, seed: number, i: number, age: number, o: Burst, toward?: { angle: number; spread: number }): void {
-    const left = Math.min(1, (o.life - age) / 0.7);
+    let left = Math.min(1, (o.life - age) / 0.7);
     if (left <= 0 || age < 0 || this.fragments.count >= FRAGMENTS) return;
     const h = (k: number): number => hash2(i * 13 + k, seed, 91);
     const a = toward ? toward.angle + (h(1) - 0.5) * toward.spread : h(1) * TAU;
@@ -132,6 +153,9 @@ export class Strokes {
     const up = o.up[0] + h(3) * (o.up[1] - o.up[0]);
     const g = 13;
     const size = o.size[0] + h(4) * h(4) * (o.size[1] - o.size[0]);
+    // The oldest go before the fresh ones of the same size.
+    left *= this.scraps.share(size * left * (1 - 0.7 * Math.min(1, age / o.life)));
+    if (left <= 0) return;
     const land = (up + Math.sqrt(up * up + 2 * g * Math.max(0, y - floor))) / g;
     let d: number;
     let py: number;
@@ -159,13 +183,13 @@ export class Strokes {
     this.fragments.put(_m, _c.setRGB(o.color[0] * k, o.color[1] * k, o.color[2] * k));
   }
 
-  /** An empty casing: thrown out sideways, one small hop on the wall, and it is gone. `turn` = which way it flies. */
-  casing(x: number, y: number, z: number, floor: number, turn: number, seed: number, age: number, life: number, size: number): void {
+  /** An empty casing: thrown out sideways, one small hop on the wall, and it is gone. `turn` = which way it flies, `far` = how much faster than the basic turret throws its own. */
+  casing(x: number, y: number, z: number, floor: number, turn: number, seed: number, age: number, life: number, size: number, far = 1): void {
     const left = Math.min(1, (life - age) / 0.2);
     if (left <= 0 || age < 0 || this.casings.count >= CASINGS) return;
     const h = (k: number): number => hash2(k, seed, 93);
     const a = turn + (h(1) - 0.5) * 0.7;
-    const v = 0.8 + h(2) * 0.5;
+    const v = (0.8 + h(2) * 0.5) * far;
     const up = 1.5 + h(3) * 0.7;
     const g = 11;
     const land = (up + Math.sqrt(up * up + 2 * g * Math.max(0, y - floor))) / g;

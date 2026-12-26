@@ -22,7 +22,13 @@ export const MAX_LINE = 8;
 /** Share of the night's light in a raid that the upright faces of walls and doors take on top. [Claude, for testing] */
 const UPRIGHT = 0.8;
 /** Set by the painter: surfaces take their light the cheap way (lean.ts). */
-export const style = { lean: false };
+export const style = {
+  lean: false,
+  /** Surfaces take light from lines, too. Only for the weapons on trial that have such a light (tools/range): the game has none yet and does not carry it. To be set before the painter is made. */
+  lines: false,
+};
+/** A shader without what stands between the marks of the lines of light, unless they are wanted. */
+export const withLines = (text: string): string => (style.lines ? text : text.replace(/\/\/ <lines>[\s\S]*?\/\/ <\/lines>/g, ''));
 /** Rectangles that make up the deck, for what must know where it ends (hull.ts). */
 export const MAX_HULL = 4;
 export const ZONES = 8;
@@ -349,9 +355,11 @@ uniform vec3 uGazeCol;
 vec3 nmSheen = vec3( 0.0 );
 #endif
 ${LIGHT_PARS}
+// <lines>
 ${LINE_PARS}
 // a wall keeps what lies low behind it from a light outside, unless that goes high over it
 float nmBehind( int i ) { return mix( 1.0, 0.16, nmAboard() * ( 1.0 - smoothstep( 0.4, 0.95, vNmW.y ) ) * ( 1.0 - smoothstep( 1.6, 2.4, max( uLineA[ i ].y, uLineB[ i ].y ) ) ) ); }
+// </lines>
 `;
 const FRAG_MAT = /* glsl */ `
 #if NM_VMAT == 1
@@ -468,6 +476,7 @@ const FRAG_LIGHT = /* glsl */ `
       nmAdd( nmL );
     }
   }
+  // <lines>
   for ( int i = 0; i < ${MAX_LINE}; i ++ ) {
     if ( i >= uLineN ) break;
     vec3 nmToL;
@@ -477,6 +486,7 @@ const FRAG_LIGHT = /* glsl */ `
     nmL.color = uLineCol[ i ] * ( nmAtt * nmBehind( i ) );
     nmAdd( nmL );
   }
+  // </lines>
   for ( int i = 0; i < ${MAX_CONE}; i ++ ) {
     if ( i < uConeFrom && uConeLow[ i ] < 0.5 ) continue;
     if ( i >= uConeN ) break;
@@ -628,7 +638,8 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_HEAT}`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${FRAG_LIGHT}`)
       .replace('#include <opaque_fragment>', `${FRAG_EAT}\n#include <opaque_fragment>`);
+    sh.fragmentShader = withLines(sh.fragmentShader);
   };
-  mat.customProgramCacheKey = () => `${style.lean ? 'lean' : 'nm'}:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(shard)}${bit(rig !== null)}${ground}${bit(edge)}${bit(hot)}`;
+  mat.customProgramCacheKey = () => `${style.lean ? 'lean' : 'nm'}${style.lines ? '+' : ''}:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(shard)}${bit(rig !== null)}${ground}${bit(edge)}${bit(hot)}`;
   return mat;
 }

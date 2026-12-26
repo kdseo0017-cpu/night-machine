@@ -19,12 +19,15 @@ import { Ribbons } from '../../../src/ui/look/fx/ribbon';
 import type { Strokes } from '../../../src/ui/look/strokes';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Rig } from '../../../src/ui/look/models';
+import { style } from '../../../src/ui/look/gl/lit';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
 import { buildModel } from '../../../src/ui/look/stamp';
 import type { Tier } from '../../../src/ui/look/tiers';
 import { buildTower, type Design } from '../light/towers';
 import { Great, OTHERS, PLANS, SIZES, TOWER, type Plan } from '../light/great';
 import * as guns from '../light/guns';
+
+style.lines = true; // the weapons on trial shine as lines, too (gl/lit.ts)
 
 /** Where a gun stands: its middle on the map, in tiles from the corner of the base, and which way is out. */
 export interface Place {
@@ -141,7 +144,7 @@ export class LightGuest implements Guest {
   constructor(private readonly range: Range) {
     this.ribbons = new Ribbons(range.scene);
     this.path = new Ribbons(range.over, 21);
-    this.melt = new Melt(range.scene);
+    this.melt = new Melt(range.scene, range.soil);
     this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildGreat, guns.buildFeed, () => buildTower(TOWER.design, TOWER.head - WALL_H), guns.buildPot, guns.buildDish, guns.buildSky].map((build) => buildModel(build));
     this.lines = PLANS.map(({ runs }) => buildModel(() => guns.buildLines(runs)));
     this.live.add(...this.models, ...this.lines);
@@ -168,6 +171,10 @@ export class LightGuest implements Guest {
     this.great.tower = { design, head };
   }
 
+  /** The great beam strikes there next, in tiles from the corner of the base. */
+  aimFor(x: number, y: number): void {
+    this.great.mark = { x, y };
+  }
   /** How long one whole course lasts. */
   get course(): number {
     return this.weapon === 0 ? (SHOT[this.form] as { every: number }).every : this.great.course;

@@ -7,28 +7,36 @@ import { GROUND_Y } from '../dims';
 import { HEAT } from '../gl/clouds';
 import { sharedUniforms } from '../gl/lit';
 import { OVER } from './ribbon';
+import { SOIL_PARS, type Soil } from './soil';
 
 const ROOM = 1024;
 /** Seconds: until the crust closes, and until nothing of it is left. [Claude, for testing] */
 export const COOL = { crust: 6.5, gone: 300 };
+
+/** How hot a piece is as a whole, for the others (soil.ts): the same sum here and in the shader. */
+const glowsStill = (age: number, hot: number): number => hot * Math.exp(-age / 14);
+const GLOWS = 'vHot * exp(-vAge / 14.0)';
 
 const VERT = /* glsl */ `
   attribute vec4 iA; // both ends (x, z)
   attribute vec4 iB; // the way across at both ends
   attribute vec4 iC; // when each end was laid, half its width, how hot
   attribute vec2 iD; // how far the ground had come then (x, z)
-  uniform float uNow; uniform vec2 uGone;
+  uniform float uNow; uniform vec2 uGone; uniform float uNext; varying vec2 vW; varying float vLeft;
   varying vec2 vAt; varying vec2 vR; varying float vV; varying float vAge; varying float vHot; varying float vHalf;
   void main() {
     float u = position.x + 0.5; vV = position.y * 2.0;
-    vec2 off = uGone - iD, p = mix(iA.xy, iA.zw, u) + mix(iB.xy, iB.zw, u) * vV * iC.z * 1.9;
-    vAt = p; vHalf = iC.z; vR = vec2(iC.w < 0.0 ? u : 0.0, vV); // the round end of a strip: hot below 0
+    vec2 off = iD - uGone, p = mix(iA.xy, iA.zw, u) + mix(iB.xy, iB.zw, u) * vV * iC.z * 1.9;
+    // the oldest pieces fade before the room is needed for new ones
+    vLeft = uNext < 0.0 ? 1.0 : smoothstep(0.0, ${(ROOM / 8).toFixed(1)}, mod(float(gl_InstanceID) - uNext + ${ROOM.toFixed(1)}, ${ROOM.toFixed(1)}));
+    vAt = p; vW = p + off; vHalf = iC.z; vR = vec2(iC.w < 0.0 ? u : 0.0, vV); // the round end of a strip: hot below 0
     vAge = uNow - mix(iC.x, iC.y, u); vHot = abs(iC.w);
     gl_Position = projectionMatrix * viewMatrix * vec4(p.x + off.x, ${(GROUND_Y + 0.035).toFixed(3)}, p.y + off.y, 1.0);
   }`;
 
 const FRAG = /* glsl */ `
-  uniform vec3 uAmbient; uniform vec3 uSunCol;
+  uniform vec3 uAmbient; uniform vec3 uSunCol; varying vec2 vW; varying float vLeft;
+  ${SOIL_PARS}
   varying vec2 vAt; varying vec2 vR; varying float vV; varying float vAge; varying float vHot; varying float vHalf;
   ${HEAT}
   vec2 h2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
@@ -63,6 +71,7 @@ const FRAG = /* glsl */ `
     glow += vec3(1.0, 0.16, 0.02) * smoothstep(1.35, 0.95, r) * (1.0 - pool) * heat * heat * 1.1;
     vec3 stone = vec3(0.028, 0.026, 0.027) * (uAmbient + uSunCol * 0.6) * mix(0.5, 1.5, plate.y) * (1.0 - 0.7 * crack) * closed * pool;
     float cover = max(pool * 0.97, burn * 0.86);
+    leave *= vLeft * (1.0 - nmGives(vW, uSoilAt.z - vAge, ${GLOWS}));
     gl_FragColor = vec4((glow + stone) * leave, cover * leave);
   }`;
 
@@ -72,10 +81,12 @@ export class Melt {
   private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly now = { value: 0 };
   private readonly gone = { value: new THREE.Vector2() };
+  /** Which piece is laid over next, once there is no room left. */
+  private readonly after = { value: -1 };
   private next = 0;
   private filled = 0;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, private readonly soil: Soil) {
     const g = this.geometry;
     g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -86,11 +97,11 @@ export class Melt {
       return a;
     });
     g.instanceCount = 0;
-    const material = new THREE.ShaderMaterial({ name: 'melt', uniforms: { ...sharedUniforms('uAmbient', 'uSunCol'), uNow: this.now, uGone: this.gone }, vertexShader: VERT, fragmentShader: FRAG, ...OVER, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const material = new THREE.ShaderMaterial({ name: 'melt', uniforms: { ...soil.uniforms, ...sharedUniforms('uAmbient', 'uSunCol'), uNow: this.now, uGone: this.gone, uNext: this.after }, vertexShader: VERT, fragmentShader: FRAG, ...OVER, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     this.mesh = new THREE.Mesh(g, material);
     this.mesh.name = 'melt';
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1;
+    this.mesh.renderOrder = 1.5; // over all that never glows (scars.ts): where it has gone cold it gives way by itself
     this.mesh.visible = false;
     scene.add(this.mesh);
   }
@@ -100,6 +111,12 @@ export class Melt {
     this.now.value = now;
     this.gone.value.set(gone.x, gone.y);
     this.mesh.visible = this.filled > 0;
+    const [A, , C, D] = this.attrs as [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute];
+    for (let i = 0; i < this.filled; i++) {
+      const [age, hot] = [now - C.getY(i), Math.abs(C.getW(i))];
+      const [x, y] = [D.getX(i) - gone.x, D.getY(i) - gone.y];
+      if (age >= 0 && glowsStill(age, hot) > 0.05) this.soil.glows(A.getX(i) + x, A.getY(i) + y, A.getZ(i) + x, A.getW(i) + y, C.getZ(i) * 1.3, glowsStill(age, hot));
+    }
   }
 
   /** One piece from a to b: the ways across at both ends (unit length), when each was laid, half the width, and 0-1 how hot. */
@@ -113,12 +130,15 @@ export class Melt {
     // Only now and then is anything laid: then the whole of it goes to the graphics card, 14 numbers a piece.
     for (const a of this.attrs) a.needsUpdate = true;
     this.next = (i + 1) % ROOM;
+    this.soil.struck({ x: ax, y: az, to: { x: bx, y: bz }, wide: half * 1.6, deep: 0.8, throws: 0, seed: i });
     this.filled = Math.min(ROOM, this.filled + 1);
+    this.after.value = this.filled < ROOM ? -1 : this.next;
     this.geometry.instanceCount = this.filled;
     this.mesh.visible = true;
   }
 
   clear(): void {
+    this.after.value = -1;
     this.next = this.filled = this.geometry.instanceCount = 0;
     this.mesh.visible = false;
   }

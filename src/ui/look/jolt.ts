@@ -42,9 +42,9 @@ export class Jolt {
   private felt = 0;
   private clock = 0;
 
-  /** `dx`, `dy` = which way it pushes. */
-  hit(blow: Blow, dx: number, dy: number): void {
-    const far = JOLT.push[blow];
+  /** `blow` = a known one, or how many tiles it pushes; `dx`, `dy` = which way. */
+  hit(blow: Blow | number, dx: number, dy: number): void {
+    const far = typeof blow === 'number' ? blow : JOLT.push[blow];
     const long = Math.hypot(dx, dy);
     const ux = long > 0.01 ? dx / long : 0;
     const uy = long > 0.01 ? dy / long : 1;

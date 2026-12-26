@@ -144,6 +144,9 @@ export class Ribbons {
     this.sprites.end();
     if (this.sprites.count > 0) this.extra.needsUpdate = true;
   }
+  get mesh(): THREE.Object3D {
+    return this.sprites.mesh;
+  }
   get used(): boolean {
     return this.sprites.count > 0;
   }

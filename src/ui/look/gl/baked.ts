@@ -88,6 +88,8 @@ export const FIRE: Layout = [
   ['a', [0, 1, 2], false],
   ['aux', [8, 9, 10, 11], true],
 ];
+/** Dust alone: nothing in it burns. */
+export const DUST: Layout = STACKS.filter(([stack]) => stack !== 'heat');
 const SMALL_COLS = 8;
 
 const text = (id: string): string | null => document.getElementById(id)?.textContent ?? null;
@@ -108,6 +110,9 @@ async function picture(file: string): Promise<THREE.Texture | null> {
   Object.assign(t, { format: THREE.RedFormat, internalFormat: 'R8', type: THREE.UnsignedByteType, flipY: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.NoColorSpace, unpackAlignment: 1, needsUpdate: true });
   return t;
 }
+
+/** Bytes on the graphics card of every bake that is unpacked now, by name; for the tools. */
+export const unpacked = new Map<string, number>();
 
 /** For the tests alone: a page that draws no picture unpacks nothing before its first one. */
 export const unpacking = { wait: Promise.resolve() };
@@ -180,7 +185,12 @@ export async function loadBake(renderer: THREE.WebGLRenderer, name: string, qual
     material.dispose();
     quad.geometry.dispose();
   }
-  return { frames: index.frames, aspect: index.h / index.w, lean: index.lean, tall: index.tall, stacks, steady: index.steady ?? null, bytes: size, dispose: drop };
+  unpacked.set(name, (unpacked.get(name) ?? 0) + size);
+  const dispose = (): void => {
+    drop();
+    unpacked.set(name, (unpacked.get(name) ?? size) - size);
+  };
+  return { frames: index.frames, aspect: index.h / index.w, lean: index.lean, tall: index.tall, stacks, steady: index.steady ?? null, bytes: size, dispose };
 }
 
 /** Which two moments surround time t, and how far between them. */

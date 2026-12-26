@@ -8,6 +8,8 @@
 //   node tools/build.mjs look-compare [commit]  -> dist/look-compare.html (HIGH before and after, to be measured on a real graphics card;
 //                                             by hand: needs the git history and the scenes of dist/tools/look-scenes.mjs)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
+//   node tools/build.mjs forms [pack ...]  -> dist/forms.html (weapons on trial, tools/range/packs; with names only those: dist/forms-<name>.html)
+//   node tools/build.mjs together         -> dist/together.html (all of them on one base; tools/range/TOGETHER.md)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,15 +22,14 @@ mkdirSync(join(root, 'dist'), { recursive: true });
 
 /** One self-contained page: script, style and baked pictures go into the html. */
 async function buildPage(o) {
-  const text = (await pageOf(o)).replace('<!--__BAKED__-->', bakedTexts);
+  const text = (await pageOf(o)).replace('<!--__BAKED__-->', () => [bakedTexts(), ...(o.baked ?? []).map((b) => (Array.isArray(b) ? bakedTexts(...b) : bakedTexts(b)))].join('\n'));
   writeFileSync(join(root, 'dist', o.out), text);
   console.log(`built dist/${o.out} ${(text.length / 1024).toFixed(0)} KB`);
 }
 
 /** Baked pictures travel inside the page as text; src/ui/look/gl/baked.ts unpacks them. */
-function bakedTexts() {
-  const dir = join(root, 'src', 'ui', 'look', 'baked');
-  const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f)).sort();
+function bakedTexts(dir = join(root, 'src', 'ui', 'look', 'baked'), only = /./) {
+  const baked = readdirSync(dir).filter((f) => /\.(avif|json)$/.test(f) && only.test(f)).sort();
   return baked.map((f) => `<script type="text/plain" id="bake:${f}">${readFileSync(join(dir, f)).toString(f.endsWith('.json') ? 'utf8' : 'base64')}</script>`).join('\n');
 }
 
@@ -76,6 +77,32 @@ async function buildRange() {
   await buildPage({ entry: join(range, 'range.ts'), page: join(range, 'range.html'), out: 'firing-range.html', plugins });
 }
 
+/** The firing range for weapons that the game does not have yet: `packs` = files of tools/range/packs, whose weapons the page offers. */
+async function buildForms(packs) {
+  const range = join(root, 'tools', 'range');
+  const all = readdirSync(join(range, 'packs')).filter((f) => f.endsWith('.ts') && /export const pack\b/.test(readFileSync(join(range, 'packs', f), 'utf8'))).map((f) => f.slice(0, -3)).sort();
+  const names = packs.length > 0 ? packs : all;
+  for (const name of names) if (!all.includes(name)) throw new Error(`build forms: no tools/range/packs/${name}.ts`);
+  const contents = `${names.map((name, i) => `import { pack as p${i} } from './packs/${name}';`).join('\n')}\nexport const packs = [${names.map((_, i) => `p${i}`).join(', ')}];`;
+  const plugins = [{ name: 'packs', setup(b) {
+    b.onResolve({ filter: /^packs$/ }, () => ({ path: 'packs', namespace: 'packs' }));
+    b.onLoad({ filter: /.*/, namespace: 'packs' }, () => ({ contents, loader: 'ts', resolveDir: range }));
+  } }];
+  // What only these weapons need lies beside their pack and never gets into the game's own page.
+  const baked = names.map((name) => join(range, 'baked', name)).filter(existsSync);
+  await buildPage({ entry: join(range, 'forms.ts'), page: join(range, 'forms.html'), out: `forms${packs.length > 0 ? `-${packs.join('-')}` : ''}.html`, plugins, baked });
+}
+
+/** All weapons on trial on one base: tools/range/TOGETHER.md. */
+async function buildTogether() {
+  const range = join(root, 'tools', 'range');
+  // The launcher's folder holds the sheets of older rounds too.
+  const only = (name) => name !== 'fire' ? undefined : /^(slant|slantb|trio|plate|mouth|mouthb)[.-]/;
+  const baked = ['fire', 'light', 'rail', 'thermite'].map((name) => [join(range, 'baked', name), only(name)]);
+  for (const [dir] of baked) if (!existsSync(dir)) throw new Error(`no ${dir}: see tools/range/TOGETHER.md`);
+  await buildPage({ entry: join(range, 'together.ts'), page: join(range, 'together.html'), out: 'together.html', minify: false, baked });
+}
+
 /** The trunk before the look was made cheaper. */
 const SLOW = '0b289d6';
 
@@ -98,7 +125,7 @@ async function buildCompare(commit = SLOW) {
     return text.replaceAll('.test(location.hash)', '.test("#dev")');
   };
   const parts = [part('before', await side(old)), part('after', await side(root)), part('inside', readFileSync(join(own, 'inside.js'), 'utf8')), ...scenes.map(([name, file]) => part(`scene:${name}`, readFileSync(file, 'utf8')))];
-  const text = readFileSync(join(own, 'compare.html'), 'utf8').replace('<!--__BAKED__-->', bakedTexts).replace('/*__PARTS__*/', () => parts.join('\n'));
+  const text = readFileSync(join(own, 'compare.html'), 'utf8').replace('<!--__BAKED__-->', () => bakedTexts()).replace('/*__PARTS__*/', () => parts.join('\n'));
   writeFileSync(join(root, 'dist', 'look-compare.html'), text);
   console.log(`built dist/look-compare.html ${(text.length / 1024).toFixed(0)} KB: ${commit} and this one`);
 }
@@ -125,6 +152,8 @@ else if (target === 'light') await buildGame({ out: 'night-machine-light.html', 
 else if (target === 'release') await buildGame({ out: 'night-machine-release.html', release: true });
 else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false });
 else if (target === 'range') await buildRange();
+else if (target === 'together') await buildTogether();
+else if (target === 'forms') await buildForms(process.argv.slice(3));
 else if (target === 'look-compare') await buildCompare(process.argv[3]);
 else if (target === 'all') {
   if (existsSync(join(root, 'src', 'ui', 'main.ts'))) await buildGame();

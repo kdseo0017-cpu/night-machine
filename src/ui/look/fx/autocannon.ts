@@ -1,0 +1,474 @@
+/**
+ * The autocannon, on trial: a rotary gun of six barrels (docs/DECISIONS.md, addendum 47). How it follows a target, spins up
+ * and settles, and what its fire does to the gun, the air and whoever is hit. For looking only (tools/range/packs/autocannon.ts):
+ * every number here is about the picture. It is a regular turret and stands on a wall in numbers: one instanced body,
+ * everything else out of the game's own pooled strokes. [All numbers but the shots a second: Claude, for testing]
+ */
+import * as THREE from 'three';
+import type { Board } from '../../../sim/battle/battle';
+import type { MonsterView, Show } from '../../show';
+import { GROUND_Y, WALL_H } from '../dims';
+import type { Guest, Stage } from '../fx';
+import type { Vec3 } from '../gl/geo';
+import { SHAPE } from '../gl/sprites';
+import type { LightRig } from '../lights';
+import type { RigSet } from '../models';
+import { BODY, build, pose } from '../models/kit/autocannon.js';
+import { hash2, smoothstep } from '../noise';
+import { buildModel, litRig } from '../stamp';
+import type { Burst, Strokes } from '../strokes';
+import { LAMPS, SWING, type Tier } from '../tiers';
+
+const TAU = Math.PI * 2;
+/** Seconds between two shots: twelve a second, and how far it reaches in tiles. [for testing] */
+export const EVERY = 1 / 12;
+const RANGE = 15;
+/** The spring it turns on: heavier than the basic turret's (show.ts, GUN). It fires only when it has settled this closely. */
+const AIM = { turn: 9.5, damp: 0.86, most: 3, settled: 0.1, still: 1.6, look: 0.1 };
+/** The bundle: seconds to come up to speed and to run down; it fires from `ready` of its full speed on. A barrel passes for each shot. */
+const SPIN = { up: 0.25, down: 0.5, ready: 0.99, stays: 0.4 };
+/** Half the cone in which the rounds leave, in radians. */
+const SPREAD = 0.022;
+const WAKES = 0.5;
+/** Tiles a second a round flies: fast, but a thing that flies. */
+const ROUND = { speed: 44, head: 0.4, tail: 2, wide: 0.125 };
+/**
+ * The fire at the muzzle: short sharp tongues, uneven and other ones with each round, never quite out while it fires, so
+ * that it trembles and does not blink. One leaves the mouth, `jets` more leave through the holes of the clamp.
+ */
+const FLAME = { life: 0.1, long: 0.62, wide: 0.34, color: [3.5, 2.05, 0.72] as const, jets: [3, 5] as const, side: [0.14, 0.46] as const, steady: 0.65 };
+const GAS = { life: 0.7, size: 0.24, alpha: 0.13 };
+/**
+ * The light on wall and ground: one glow for guns that stand together. It comes up with the first shots, only wavers softly
+ * with the later ones, and sinks slowly, so that a change of target does not show in it.
+ */
+const GLOW = { near: 4.2, up: 0.3, down: 0.75, reach: 5.6, k: 3.4, more: 0.3, waver: 0.06, ahead: 0.7, color: new THREE.Color('#ffd9a0') };
+/** How hot the barrels get with each shot and how fast they cool: seen by the smoke, and by a dull glow after long fire. Wisps: seconds between two and how long each lives. */
+const HEAT = { shot: 0.026, cools: 6, from: 0.2, after: 0.2, until: 1.5, every: 0.09, life: 1.5 };
+/** From five guns on, every other case is enough: the pool of cases is shared with the whole base. */
+const CASE = { size: 0.15, life: 1, floor: 0.02, many: 4 };
+/** What a round knocks out of a black shell, and out of a bare body. */
+const CHIPS: Burst = { out: [1.2, 3.4], up: [1.4, 3.4], size: [0.06, 0.15], life: 1.1, hot: 0, color: [0.085, 0.085, 0.09], tone: [0.6, 1.6] };
+const HOT: Burst = { out: [2, 5], up: [1.6, 4], size: [0.035, 0.075], life: 0.8, hot: 1, glow: 0.75, color: [0.1, 0.095, 0.09], tone: [0.8, 1.2] };
+const SPLINTERS: Burst = { out: [1.2, 3.6], up: [1.2, 3], size: [0.05, 0.14], life: 0.9, hot: 0, color: [0.1, 0.094, 0.088], tone: [0.7, 1.6] };
+const CLODS: Burst = { out: [0.6, 2.4], up: [1.6, 3.8], size: [0.05, 0.16], life: 1.3, hot: 0, color: [0.23, 0.15, 0.09], tone: [0.5, 1.2], from: 0.1 };
+const SOIL: Vec3 = [0.27, 0.195, 0.13];
+const ASH: Vec3 = [0.1, 0.096, 0.09];
+const SMOKE: Vec3 = [0.3, 0.29, 0.28];
+/** A round that skips off: tiles a second, seconds, how long the streak is. */
+const SKIP = { speed: 26, life: 0.24, long: 1.5, up: 0.32 };
+const LIFE = 1.4;
+
+/** What becomes of a round that strikes: the firing range says so, by the game's numbers. */
+export type Outcome = 'bites' | 'skips' | 'kills' | 'gone';
+export interface Harm {
+  /** Whether this round hits at all, asked when it leaves. */
+  hits(): boolean;
+  /** It is there: what it does to that one. */
+  strikes(id: number, angle: number): Outcome;
+  /** How many more rounds it takes, for whoever looks for the next target. */
+  left(id: number): number;
+  play(sound: string, at: { x: number; y: number }, power?: number): void;
+}
+export interface Post {
+  x: number;
+  y: number;
+  /** Outward. */
+  angle: number;
+}
+
+interface Gun extends Post {
+  key: number;
+  aim: number;
+  turning: number;
+  wake: number;
+  target: number;
+  look: number;
+  at: { x: number; y: number };
+  /** Seconds until the next beat: it fires on the beat or lets it pass, so that the hammering never stutters. */
+  beat: number;
+  /** Seconds since the last shot; the bundle: share of its full speed, and turns so far. */
+  since: number;
+  speed: number;
+  spin: number;
+  rest: number;
+  fed: number;
+  heat: number;
+  glow: number;
+  wisp: number;
+  beam: { angle: number; reach: number; level: number };
+  shots: number;
+}
+interface Round {
+  x0: number; y0: number; h0: number;
+  x1: number; y1: number; h1: number;
+  angle: number;
+  /** Where the barrel pointed: flame and gas leave along it. */
+  bore: number;
+  age: number;
+  flight: number;
+  seed: number;
+  target: number;
+  inward: number;
+  gun: number;
+  /** Where the empty case leaves the gun. */
+  port: readonly [number, number, number] | null;
+  outcome: Outcome | 'missed' | null;
+}
+interface Wisp { x: number; y: number; h: number; age: number; seed: number; k: number }
+
+const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+export class Autocannon implements Guest {
+  private readonly models: RigSet;
+  private guns: Gun[] = [];
+  private rounds: Round[] = [];
+  private wisps: Wisp[] = [];
+  private seeds = 1;
+  private now = 0;
+  private hold = 0;
+  private beam = 1;
+  /** For tools/range/cost.mjs. */
+  readonly on: { models: RigSet; bakes: readonly { bytes: number }[] };
+
+  constructor(stage: Stage, posts: readonly Post[], private readonly harm: Harm) {
+    this.models = buildModel(() => build({ cap: 8 }), (rig) => litRig(rig, { edge: true }));
+    this.models.name = 'autocannon';
+    this.models.begin();
+    this.models.end();
+    stage.scene.add(this.models);
+    this.on = { models: this.models, bakes: [] };
+    // Neighbours are out of step, as men and machines are.
+    this.guns = posts.map((p, i) => ({
+      ...p, key: 5000 + i, aim: p.angle, turning: 0, wake: 0, target: -1, look: 0, at: { x: p.x + Math.cos(p.angle) * 7, y: p.y + Math.sin(p.angle) * 7 },
+      beat: EVERY * hash2(i, 7, 3), since: 100, speed: 0, spin: 0, rest: 100, fed: 0, heat: 0, glow: 0, wisp: 0, beam: { angle: p.angle, reach: SWING.idle, level: 0 }, shots: 0,
+    }));
+  }
+
+  ready(): boolean {
+    return true;
+  }
+  over(): boolean {
+    return false;
+  }
+  fire(): void {
+    this.hold = 0;
+  }
+  /** They hold their fire for so many seconds. */
+  wind(seconds: number): void {
+    this.hold = seconds;
+  }
+  adapt(tier: Tier): void {
+    this.beam = tier.beam;
+  }
+
+  // ---- what happens
+
+  update(dt: number, board: Board, show: Show): void {
+    if (dt <= 0) return;
+    this.now += dt;
+    this.hold -= dt;
+    for (const r of this.rounds) {
+      r.age += dt;
+      if (r.outcome === null && r.age >= r.flight) this.land(r, show);
+    }
+    this.rounds = this.rounds.filter((r) => r.age < LIFE);
+    // After the rounds that are under way, so that a new one is as old as its shot and its flame takes over in time.
+    for (const g of this.guns) this.serve(g, dt, board.b.leverDown, show);
+    for (const w of this.wisps) w.age += dt;
+    this.wisps = this.wisps.filter((w) => w.age < HEAT.life);
+  }
+
+  /** Whom it takes next: the nearest, but rather one it need not turn far for, and not one that the others are done with. */
+  private choose(g: Gun, show: Show): number {
+    let best = -1;
+    let least = Infinity;
+    for (const [id, m] of show.monsters) {
+      const far = Math.hypot(m.x - g.x, m.y - g.y);
+      if (far > RANGE || far < 1) continue;
+      const a = Math.atan2(m.y - g.y, m.x - g.x);
+      if (Math.abs(turnTo(g.angle, a)) > 1.75) continue;
+      const others = this.guns.reduce((n, o) => n + (o !== g && o.target === id ? 1 : 0), 0) + this.rounds.reduce((n, r) => n + (r.target === id && r.outcome === null ? 1 : 0), 0);
+      const cost = far + 3.5 * Math.abs(turnTo(g.aim, a)) + (others >= this.harm.left(id) ? 30 : 2.5 * others) - (id === g.target ? 3 : 0);
+      if (cost < least) {
+        least = cost;
+        best = id;
+      }
+    }
+    return best;
+  }
+
+  private serve(g: Gun, dt: number, awake: boolean, show: Show): void {
+    g.wake = Math.max(0, Math.min(1, g.wake + (awake ? dt : -dt) / WAKES));
+    g.since += dt;
+    const last = g.since;
+    g.heat *= Math.exp(-dt / HEAT.cools);
+    g.look -= dt;
+    if (g.look <= 0 || !show.monsters.has(g.target)) {
+      g.look = AIM.look;
+      g.target = awake ? this.choose(g, show) : -1;
+    }
+    const m = show.monsters.get(g.target);
+    if (m) g.at = this.lead(g, m);
+    const want = m ? Math.atan2(g.at.y - g.y, g.at.x - g.x) : awake ? g.aim : g.angle;
+    const parts = Math.max(1, Math.ceil(dt * 120));
+    for (let i = 0; i < parts; i++) {
+      const h = dt / parts;
+      g.turning += (AIM.turn * AIM.turn * turnTo(g.aim, want) - 2 * AIM.damp * AIM.turn * g.turning) * h;
+      g.turning = Math.max(-AIM.most, Math.min(AIM.most, g.turning));
+      g.aim += g.turning * h;
+    }
+    // It keeps turning for a while between two targets.
+    g.rest = m && this.hold <= SPIN.up && g.wake >= 1 ? 0 : g.rest + dt;
+    if (g.rest < SPIN.stays) g.speed = Math.min(1, g.speed + dt / SPIN.up);
+    else g.speed *= Math.exp(-dt / SPIN.down);
+    g.spin += (g.speed * dt) / EVERY / BODY.barrels;
+    // The rounds in the trough run on as long as it fires.
+    if (last < EVERY * 1.5) g.fed += dt / EVERY;
+    g.beat -= dt;
+    while (g.beat <= 0) {
+      const late = -g.beat;
+      g.beat += EVERY;
+      const settled = Math.abs(turnTo(g.aim, want)) < AIM.settled && Math.abs(g.turning) < AIM.still;
+      if (m && g.wake >= 1 && this.hold <= 0 && settled && g.speed > SPIN.ready) this.shoot(g, Math.max(0, Math.min(dt, late)));
+    }
+    const fires = last < 0.4;
+    g.glow += ((fires ? 1 : 0) - g.glow) * (1 - Math.exp(-dt / (fires ? GLOW.up : GLOW.down)));
+    // A hot barrel smokes once it rests.
+    g.wisp -= dt;
+    if (last > HEAT.after && last < HEAT.until && g.heat > HEAT.from && g.wisp <= 0) {
+      g.wisp = HEAT.every;
+      this.wisps.push({ ...this.place(g, BODY.mouth - 0.05, 0), h: WALL_H + BODY.up + 0.1, age: 0, seed: this.seeds++, k: Math.min(1, g.heat * 1.5) * Math.exp(-(last - HEAT.after) / 1.6) });
+      if (this.wisps.length > 160) this.wisps.shift();
+    }
+    this.follow(g, m, dt);
+  }
+
+  private follow(g: Gun, m: MonsterView | undefined, dt: number): void {
+    const { beam } = g;
+    const ease = Math.min(1, dt * SWING.ease);
+    // The lamp sits on the turret and goes where the gun goes, a little behind it.
+    beam.angle += turnTo(beam.angle, g.aim) * (1 - Math.exp(-dt * 9));
+    beam.reach += ((m ? Math.max(SWING.near, Math.hypot(m.x - g.x, m.y - g.y)) : SWING.idle) - beam.reach) * ease;
+    beam.level += ((m ? 1 : 0) * g.wake - beam.level) * ease;
+  }
+
+  /** Where it will be when the round is there. */
+  private lead(g: Gun, m: MonsterView): { x: number; y: number } {
+    const t = Math.hypot(m.x - g.x, m.y - g.y) / ROUND.speed;
+    const v = m.act === 'walk' ? 2.4 : 0;
+    return { x: m.x + Math.cos(m.want) * v * t, y: m.y + Math.sin(m.want) * v * t };
+  }
+  /** A place on the gun, on the map. */
+  private place(g: Gun, ahead: number, side: number): { x: number; y: number } {
+    const c = Math.cos(g.aim);
+    const s = Math.sin(g.aim);
+    return { x: g.x + c * ahead - s * side, y: g.y + s * ahead + c * side };
+  }
+
+  private shoot(g: Gun, late: number): void {
+    const { mouth, up, port } = BODY;
+    const seed = this.seeds++;
+    const h = (k: number): number => hash2(seed, k, 11);
+    const hit = this.harm.hits();
+    const from = this.place(g, mouth, 0);
+    // A miss goes wide or short, and into the ground.
+    const wide = hit ? (h(1) - 0.5) * 0.22 : (h(1) > 0.5 ? 1 : -1) * (0.35 + 0.6 * h(2));
+    const deep = hit ? 0 : (h(3) - 0.35) * 2.2;
+    const a = Math.atan2(g.at.y - from.y, g.at.x - from.x);
+    const cone = (h(7) + h(8) - 1) * SPREAD * Math.hypot(g.at.x - from.x, g.at.y - from.y);
+    const to = { x: g.at.x + Math.cos(a) * deep - Math.sin(a) * (wide + cone), y: g.at.y + Math.sin(a) * deep + Math.cos(a) * (wide + cone) };
+    // Whoever stands under the muzzle is hit along the barrel: seen from the mouth it would be backwards, into the base.
+    const under = Math.hypot(g.at.x - g.x, g.at.y - g.y) < mouth + 0.7;
+    const out = this.place(g, port.ahead, port.side);
+    const falls = this.guns.length <= CASE.many || g.shots % 2 === 0;
+    this.rounds.push({
+      x0: from.x, y0: from.y, h0: WALL_H + up, x1: to.x, y1: to.y, h1: GROUND_Y + (hit ? 0.34 + 0.16 * h(4) : 0.02), angle: under ? g.aim : Math.atan2(to.y - from.y, to.x - from.x),
+      bore: g.aim, age: late, flight: Math.max(0.03, Math.hypot(to.x - from.x, to.y - from.y) / ROUND.speed), seed, target: hit ? g.target : -1, inward: g.angle + Math.PI - 0.75, gun: this.guns.indexOf(g), port: falls ? [out.x, out.y, WALL_H + port.up] : null, outcome: null,
+    });
+    if (this.rounds.length > 260) this.rounds.shift();
+    g.since = late;
+    g.shots++;
+    g.heat = Math.min(1, g.heat + HEAT.shot);
+    this.harm.play('burst', g, 0.8 + 0.2 * h(5));
+  }
+
+  private land(r: Round, show: Show): void {
+    if (r.target < 0) {
+      r.outcome = 'missed';
+      this.harm.play('earth', { x: r.x1, y: r.y1 }, 0.6);
+      return;
+    }
+    const m = show.monsters.get(r.target);
+    r.outcome = m ? this.harm.strikes(r.target, r.angle) : 'gone';
+    if (!m || r.outcome === 'gone') {
+      r.outcome = 'missed';
+      r.h1 = GROUND_Y + 0.02;
+      return;
+    }
+    r.x1 = m.x + (hash2(r.seed, 6, 11) - 0.5) * 0.2;
+    r.y1 = m.y + (hash2(r.seed, 7, 11) - 0.5) * 0.2;
+    // The blow is seen in whoever takes it.
+    const push = r.outcome === 'skips' ? 0.02 : r.outcome === 'bites' ? 0.055 : 0.22;
+    m.flash = r.outcome === 'skips' ? 0.12 : 0.28;
+    m.kx += Math.cos(r.angle) * push;
+    m.ky += Math.sin(r.angle) * push;
+    m.driven = r.angle;
+    this.harm.play(r.outcome === 'skips' ? 'skip' : 'bite', { x: r.x1, y: r.y1 }, 0.7);
+  }
+
+  // ---- its light
+
+  light(rig: LightRig, calm: boolean): void {
+    // Guns that stand together light the ground together: one lamp for all of them, in their middle.
+    const left = this.guns.filter((g) => g.glow > 0.01);
+    while (left.length > 0) {
+      const first = left.shift() as Gun;
+      const group = [first];
+      for (let i = left.length - 1; i >= 0; i--) if (Math.hypot((left[i] as Gun).x - first.x, (left[i] as Gun).y - first.y) < GLOW.near) group.push(...left.splice(i, 1));
+      let [sum, x, y] = [0, 0, 0];
+      for (const g of group) {
+        const p = this.place(g, BODY.mouth + GLOW.ahead, 0);
+        sum += g.glow;
+        x += p.x * g.glow;
+        y += p.y * g.glow;
+      }
+      const k = GLOW.k * Math.min(1, sum) * (1 + GLOW.more * (Math.max(1, sum) - 1));
+      // Slow and slight, and for one eye on the whole group.
+      const waver = calm ? 1 : 1 + GLOW.waver * Math.sin(this.now * 7) * Math.sin(this.now * 4.3 + first.key);
+      rig.flash(x / sum, WALL_H + 0.35, y / sum, GLOW.reach + 0.5 * (group.length - 1), GLOW.color, k * waver * (calm ? 0.7 : 1));
+    }
+    const { lamp } = BODY;
+    for (const g of this.guns) {
+      const { beam } = g;
+      const level = beam.level * (SWING.day + (1 - SWING.day) * this.beam);
+      if (level < 0.02) continue;
+      const at = this.place(g, lamp[0], lamp[2]);
+      const c = Math.cos(beam.angle);
+      const s = Math.sin(beam.angle);
+      rig.cone(g.key, at.x + c * SWING.out, WALL_H + lamp[1], at.y + s * SWING.out, g.x + c * beam.reach, GROUND_Y + 0.2, g.y + s * beam.reach, LAMPS.search, level, 2);
+    }
+  }
+
+  // ---- the picture of it
+
+  draw(s: Strokes, at: { ground: number; sun: number; calm: boolean; rig: LightRig }): void {
+    this.models.begin();
+    for (const g of this.guns) {
+      const kick = Math.exp(-g.since / 0.05) * (0.7 + 0.6 * hash2(g.shots, g.key, 5));
+      pose(this.models, { x: g.x, y: WALL_H + 0.01, z: g.y, out: g.angle, aim: g.aim, wake: g.wake, beam: g.beam.angle, lit: g.beam.level, spin: g.spin, kick, fed: g.fed, heat: g.heat }, this.now);
+    }
+    this.models.end();
+    for (const r of this.rounds) {
+      this.leaves(s, r, at.sun, at.calm);
+      if (r.outcome === null) this.flies(s, r);
+      else this.arrives(s, r, r.age - r.flight, at.ground, at.sun);
+    }
+    s.from(false);
+    for (const w of this.wisps) {
+      const k = w.age / HEAT.life;
+      const h = (n: number): number => hash2(w.seed, n, 17);
+      const curl = 0.05 * Math.sin(w.age * 4 + w.seed) * k;
+      // A thread that widens as it rises and goes with the wind.
+      const alpha = 0.3 * w.k * smoothstep(0, 0.08, k) * (1 - k) ** 1.5;
+      const [x, y, z, size] = [w.x + 0.42 * w.age * k + curl, w.h + 0.6 * w.age, w.y - 0.22 * w.age * k + curl * h(2), 0.09 + 0.42 * k];
+      s.smoke(x, y, z, size, SMOKE, 1, alpha, h(3) * TAU, w.seed, 0.8);
+      if (at.sun < 0.9) s.fire(x, y, z, size, 0.05 * (1 - at.sun), 0.047 * (1 - at.sun), 0.043 * (1 - at.sun), alpha, h(3) * TAU, w.seed);
+    }
+  }
+
+  /** At the gun: the flame, a breath of gas, the empty case. */
+  private leaves(s: Strokes, r: Round, sun: number, calm: boolean): void {
+    const a = r.age;
+    const c = Math.cos(r.bore);
+    const n = Math.sin(r.bore);
+    const h = (k: number): number => hash2(r.seed, k, 19);
+    s.from(false);
+    if (a < FLAME.life) {
+      // The next shot takes over before this one is out.
+      const k = (FLAME.steady + (1 - FLAME.steady) * (1 - a / FLAME.life)) * (calm ? 0.45 : 1);
+      const long = FLAME.long * (0.7 + 0.45 * h(2));
+      const [red, green, blue] = FLAME.color;
+      const lean = r.bore + (h(3) - 0.5) * 0.16;
+      s.streak(r.x0 - c * 0.04, r.h0, r.y0 - n * 0.04, r.x0 + Math.cos(lean) * long, r.h0, r.y0 + Math.sin(lean) * long, FLAME.wide, red * k, green * k, blue * k, SHAPE.flame);
+      const jets = FLAME.jets[0] + Math.floor(h(4) * (FLAME.jets[1] - FLAME.jets[0] + 1));
+      for (let i = 0; i < jets; i++) {
+        const g = (q: number): number => hash2(r.seed + i * 0.37, q, 29);
+        const off = 2 * g(1) - 1;
+        const w = r.bore + Math.sign(off) * (0.35 + 1.05 * g(2));
+        const far = FLAME.side[0] + (FLAME.side[1] - FLAME.side[0]) * g(3) ** 1.6;
+        const ahead = BODY.clamp - BODY.mouth + 0.14 * (g(4) - 0.5);
+        const [x, y] = [r.x0 + c * ahead - n * off * BODY.wide, r.y0 + n * ahead + c * off * BODY.wide];
+        const m = k * (0.3 + 0.35 * g(5));
+        s.streak(x, r.h0 + 0.12, y, x + Math.cos(w) * far, r.h0 + 0.12, y + Math.sin(w) * far, 0.1 + 0.1 * g(6), red * m, green * m * 0.8, blue * m * 0.6, SHAPE.flame);
+      }
+    }
+    if (a < GAS.life) {
+      const k = a / GAS.life;
+      const w = r.bore + (h(6) - 0.5) * 1.5;
+      const d = 0.2 + 0.75 * (1 - (1 - k) ** 3);
+      s.smoke(r.x0 + Math.cos(w) * d, r.h0 + 0.04 + 0.35 * k, r.y0 + Math.sin(w) * d, GAS.size * (0.7 + 2.1 * k), SMOKE, 0.55 + 0.45 * sun, GAS.alpha * (1 - k) ** 1.6 * smoothstep(0, 0.05, a), h(8) * TAU, r.seed, 1);
+    }
+    // It falls to the inside, down on the deck.
+    if (r.port) s.casing(r.port[0], r.port[2], r.port[1], CASE.floor, r.inward, r.seed, a - 0.04, CASE.life, CASE.size, 1.15);
+  }
+
+  /** On its way: a short bright head, and behind it a longer, darker tail that thins out. */
+  private flies(s: Strokes, r: Round): void {
+    const dx = r.x1 - r.x0;
+    const dy = r.h1 - r.h0;
+    const dz = r.y1 - r.y0;
+    const way = Math.hypot(dx, dy, dz) || 1;
+    const u = Math.min(1, r.age / r.flight + 0.35 / way);
+    const at = (v: number): [number, number, number] => [r.x0 + dx * v, r.h0 + dy * v, r.y0 + dz * v];
+    s.from(true);
+    s.streak(...at(Math.max(0, u - ROUND.tail / way)), ...at(u), ROUND.wide * 0.9, 1.5, 0.72, 0.2);
+    s.streak(...at(Math.max(0, u - ROUND.head / way)), ...at(u), ROUND.wide * 1.5, 4.6, 3.3, 1.55);
+  }
+
+  private arrives(s: Strokes, r: Round, b: number, ground: number, sun: number): void {
+    const h = (k: number, i = 0): number => hash2(r.seed + i * 0.37, k, 23);
+    const [x, z] = [r.x1, r.y1];
+    const c = Math.cos(r.angle);
+    const n = Math.sin(r.angle);
+    s.from(true);
+    if (r.outcome === 'missed') {
+      // Earth leaps up, leaning on along the way of the round.
+      if (b < 0.75) for (let i = 0; i < 3; i++) {
+        const k = b / 0.75;
+        const up = (0.35 + 0.28 * i) * (1 - (1 - k) ** 2.4);
+        s.smoke(x + c * up * 0.7 + (h(1, i) - 0.5) * 0.16, ground + 0.1 + up, z + n * up * 0.7 + (h(2, i) - 0.5) * 0.16, 0.2 + 0.1 * i + 0.4 * k, SOIL, 0.75 + 0.35 * h(3, i), 0.6 * (1 - k) ** 1.4 * smoothstep(0, 0.04, b), h(4, i) * TAU, r.seed + i, 0.3);
+      }
+      for (let i = 0; i < 3; i++) s.fragment(x, ground + 0.05, z, ground, r.seed, i, b, CLODS, { angle: r.angle, spread: 1.8 });
+      return;
+    }
+    const y = r.h1 + 0.12;
+    if (r.outcome === 'skips') {
+      // It glances off and flies on, up and aside: a line that one can follow.
+      const side = h(5) > 0.5 ? 1 : -1;
+      if (b < SKIP.life) {
+        const k = 1 - b / SKIP.life;
+        const a = r.angle + side * (0.35 + 0.55 * h(6));
+        const [from, to] = [Math.max(0, b * SKIP.speed - SKIP.long * (0.5 + 0.5 * k)), b * SKIP.speed + 0.1];
+        s.streak(x + Math.cos(a) * from, y + from * SKIP.up, z + Math.sin(a) * from, x + Math.cos(a) * to, y + to * SKIP.up, z + Math.sin(a) * to, 0.1, 3.6 * k, 2.1 * k, 0.75 * k);
+      }
+      for (let i = 0; i < 2; i++) s.spark(x, y, z, r.angle + side * (0.2 + 1.1 * h(7, i)), 3 + 4 * h(8, i), 1.4 + 1.6 * h(9, i), b, 0.16 + 0.16 * h(10, i), ground, 0.045, 3.4, 2, 0.8);
+      return;
+    }
+    if (r.outcome === 'bites') {
+      // Black pieces of the shell, and splinters of the round that are still hot, thrown back and to the sides.
+      for (let i = 0; i < 2; i++) s.fragment(x, y, z, ground, r.seed, i, b, CHIPS, { angle: r.angle + Math.PI, spread: 3.4 });
+      for (let i = 0; i < 2; i++) s.fragment(x, y, z, ground, r.seed + 0.5, i, b, HOT, { angle: r.angle + Math.PI, spread: 2.6 });
+      for (let i = 0; i < 4; i++) s.spark(x, y, z, r.angle + Math.PI + (h(11, i) - 0.5) * 2.6, 2.4 + 4 * h(12, i), 1.6 + 2 * h(13, i), b, 0.16 + 0.2 * h(14, i), ground, 0.05, 3.6, 1.8, 0.5);
+    } else for (let i = 0; i < 5; i++) s.fragment(x, y, z, ground, r.seed, i, b, SPLINTERS, { angle: r.angle, spread: 1.5 });
+    if (b < 0.45) for (let i = 0; i < 2; i++) {
+      const k = b / 0.45;
+      s.smoke(x + c * b * 0.9 + (h(15, i) - 0.5) * 0.24, y + k * 0.3, z + n * b * 0.9 + (h(16, i) - 0.5) * 0.24, 0.22 + k * 0.45, ASH, 1 + 0.5 * sun, 0.5 * (1 - k), h(17, i) * TAU, r.seed + i, 0.5);
+    }
+  }
+
+  dispose(): void {
+    this.models.removeFromParent();
+    this.models.dispose();
+  }
+}

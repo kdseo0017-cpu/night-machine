@@ -29,6 +29,15 @@ export class Scorch {
     for (const list of [this.ashes, this.fires]) for (const m of list) m.at = -1e9;
   }
 
+  /** The machine drives on: what lies on the ground stays behind. */
+  pass(x: number, y: number): void {
+    if (x === 0 && y === 0) return;
+    for (const list of [this.ashes, this.fires]) for (const m of list) {
+      m.x -= x;
+      m.y -= y;
+    }
+  }
+
   private set(m: Mark, now: number, x: number, y: number, angle = 0, k = 1): void {
     m.x = x;
     m.y = y;

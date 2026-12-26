@@ -144,6 +144,8 @@ const CHIP: Burst = { ...LIFT, out: [1, 6.5], up: [2.5, 7], hot: 0, color: [0.05
 /** Seconds before the blow from which on the place is lit from above. [Claude, for testing] */
 const PILOT = 2.6;
 /** Torn out of the ground at the foot and swept away low over it, as long as it burns. */
+/** What the later pushes sweep along: clods of the same ground. */
+const CLODS: Burst = { out: [11, 24], up: [0.5, 3], size: [0.05, 0.2], life: 0.85, hot: 0, color: [0.13, 0.095, 0.065], tone: [0.5, 1.3], from: 0.4 };
 const SWEEP: Burst = { out: [13, 28], up: [0.5, 2.8], size: [0.06, 0.27], life: 0.85, hot: 0, color: [0.3, 0.29, 0.28], tone: [0.15, 1.4], from: 0.4 };
 /** Seconds until the blow reaches somebody so far from the rim. */
 const reached = (rim: number): number => (rim <= 0 ? 0 : -Math.log(Math.max(0.02, 1 - rim / 17)) / 2.3);
@@ -189,7 +191,7 @@ export class Great {
   mark: { x: number; y: number } | null = null;
 
   constructor(private readonly range: Range) {
-    this.torn = new Torn(range.scene);
+    this.torn = new Torn(range.scene, range.soil);
   }
   /** 0-1: how much the eye closes: hard at the blow, less while it stands, and blind for a moment when it is gone. */
   get glare(): number {
@@ -234,8 +236,8 @@ export class Great {
     this.t = at;
     this.look = 0;
     this.scorch.clear();
+    // The places it has burnt stay: they go when the ground is another one (fx/torn.ts).
     this.standing.on = this.standing.off = -1;
-    this.torn.hide();
   }
   fire(): void {
     if (this.t > this.charge + COURSE.sweep || this.t < this.charge - 2) this.t = this.charge - 2;
@@ -402,11 +404,18 @@ export class Great {
       [place.x, place.y] = [this.deck.x + mark.x, this.deck.y + mark.y];
       return;
     }
+    // Where all of them stand is asked once, not for every place it tries.
+    const xs: number[] = [], ys: number[] = [];
+    for (const m of board.b.monsters) {
+      const v = show.monsters.get(m.id);
+      xs.push(v ? v.x : m.x + 0.5);
+      ys.push(v ? v.y : m.y + 0.5);
+    }
     const count = (x: number, y: number): number => {
       let n = 0;
-      for (const m of board.b.monsters) {
-        const v = show.monsters.get(m.id), mx = v ? v.x : m.x + 0.5, my = v ? v.y : m.y + 0.5;
-        if (Math.hypot(mx - x, my - y) < R) n += box.y - my < PRESS.within ? 1 : PRESS.others;
+      for (let i = 0; i < xs.length; i++) {
+        const dx = (xs[i] as number) - x, dy = (ys[i] as number) - y;
+        if (dx * dx + dy * dy < R * R) n += box.y - (ys[i] as number) < PRESS.within ? 1 : PRESS.others;
       }
       return n;
     };
@@ -443,6 +452,12 @@ export class Great {
     if (t > this.look && t / this.charge > 0.5 && t < this.charge - Math.min(AIMS.last, this.charge * 0.25)) this.choose(board, show);
     // It turns to where it begins while it still charges, slowly, and holds still.
     if (this.look === 0) [this.place.x, this.place.y] = [this.from.x, board.d.box.y - PLACE.clear - this.size / 2 - 1.5];
+    // From the blow on it holds on to the place in the ground that it has struck, also when the machine drives.
+    if (on >= 0) {
+      this.place.x -= show.passed.x;
+      this.place.y -= show.passed.y;
+    }
+    this.scorch.pass(show.passed.x, show.passed.y);
     [spot.x, spot.y] = [this.place.x, this.place.y];
     const straight = -Math.PI / 2;
     const aimed = Math.atan2(spot.y - this.from.y, spot.x - this.from.x);
@@ -499,7 +514,7 @@ export class Great {
       const v = show.otters.get(o.id);
       if (v) v.angle = Math.atan2(o.y + 0.5 - spot.y, o.x + 0.5 - spot.x);
     }
-    this.stand(on, show);
+    this.stand(on, show, dt);
     this.burn(board, show, now);
     if (which < 3) {
       const own = [guns.GREAT, guns.POT, guns.DISH][which] as { front: number; up: number }, grown = which ? GROWN : 1, front = own.front * grown - (which ? 0 : kick);
@@ -516,11 +531,11 @@ export class Great {
     }
   }
 
-  private stand(on: number, show: Show): void {
+  private stand(on: number, show: Show, dt: number): void {
     const { standing: s, spot } = this;
     [s.x, s.y, s.radius, s.on, s.off] = [spot.x, spot.y, this.size / 2, on, on - COURSE.sweep];
     // With flashes reduced the core comes up slowly.
-    this.torn.set(s, show.ground, this.heavy && on >= 0 ? (s.off < 0 ? 1 : 1 - smooth(s.off / FADE)) * (this.soft ? 0.3 + 0.7 * smooth(on / 0.9) : 1) : 0, this.strain);
+    this.torn.set(s, show.ground, dt, this.heavy && on >= 0 ? (s.off < 0 ? 1 : 1 - smooth(s.off / FADE)) * (this.soft ? 0.3 + 0.7 * smooth(on / 0.9) : 1) : 0, this.strain);
   }
   /** What stands in it is a black outline and gone; round it they burn, layer by layer; farther off they are pushed back. */
   private burn(board: Board, show: Show, now: number): void {
@@ -704,10 +719,10 @@ export class Great {
       for (let n = 0; n < BEATS.length; n++) {
         const [at, k] = BEATS[n] as readonly [number, number], age = on - at;
         if (age < 0 || age > SWEEP.life) continue;
-        const many = !this.heavy ? (n === 0 ? 150 : 90 * k) : SWELLS.some((s) => s === at) ? 300 : 24;
+        const many = !this.heavy ? (n === 0 ? 150 : 90 * k) : n === 0 ? 300 : SWELLS.some((s) => s === at) ? 90 : 24;
         for (let i = 0; i < many; i++) {
           const bundle = hash2(i % 17, n, 93) * Math.PI * 2, a = bundle + (hash2(i, n, 94) - 0.5) * 0.5, d = 2 + 1.2 * hash2(i, n, 95) + (this.heavy ? 0.8 : 0);
-          b.fragment(x + Math.cos(a) * d, y0 + 0.1, y + Math.sin(a) * d, y0, 17 + n, i, age - 0.08 * hash2(i, n, 96), SWEEP, { angle: a, spread: 0.12 });
+          b.fragment(x + Math.cos(a) * d, y0 + 0.1, y + Math.sin(a) * d, y0, 17 + n, i, age - 0.08 * hash2(i, n, 96), this.heavy && n > 0 ? CLODS : SWEEP, { angle: a, spread: 0.12 });
         }
       }
     }
