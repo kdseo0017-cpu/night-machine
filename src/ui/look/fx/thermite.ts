@@ -92,9 +92,9 @@ const LANCE = { long: 2.1, rags: 16, haze: 0.12, gone: 0.5 } as const;
  * the shot while they fall. The case throws them down as well as aside.
  */
 const FALLS = {
-  great: { first: 0.34, out: 0.4, by: 0.05, lean: [0.8, 0.2] },
-  middle: { first: 0.45, out: 0.36, by: 0.14, lean: [0.9, 0.3] },
-  small: { first: 0.5, out: 0.45, by: 0.2, lean: [1.2, 0.5] },
+  great: { first: 0.34, out: 0.36, by: 0.03, lean: [1.1, 0.2] },
+  middle: { first: 0.45, out: 0.36, by: 0.14, lean: [1.2, 0.4] },
+  small: { first: 0.5, out: 0.45, by: 0.2, lean: [1.6, 0.6] },
 } as const;
 /** Size of a lump in the air, against its size on the ground. */
 const BULK = { great: 2.3, middle: 1, small: 0.55 } as const;
@@ -440,11 +440,15 @@ export class Thermite implements Guest {
     const sheaves = [0, 0.75, 2.2, 4.1].map((a) => first + a + 0.3 * this.chance());
     const map = this.melts.open(at.x, at.y);
     const slant = Math.atan2(at.y - sky.y, at.x - sky.x);
-    for (const to of this.share(r, show, at, slant)) {
+    const rain = this.share(r, show, at, slant);
+    const away = (o: Aim): number => Math.hypot(o.x - at.x, o.y - at.y);
+    const great = rain.filter((o) => o.bulk > 1).sort((p, q) => away(p) - away(q));
+    for (const to of rain) {
       const kind = to.bulk > 1 ? FALLS.great : to.bulk < 1 ? FALLS.small : FALLS.middle;
       const free = 0.02 + (to.bulk > 1 ? 0.4 : 1) * COURSE.free * this.chance();
       const [x, y] = this.clear(r.gun, to.x, to.y, CLEAR.lands);
-      const outer = Math.min(1, Math.hypot(x - at.x, y - at.y) / COURSE.spread[0]);
+      // The great ones strike one by one, evenly enough to be felt as a drumming.
+      const outer = to.bulk > 1 ? great.indexOf(to) / Math.max(1, great.length - 1) : Math.min(1, away(to) / COURSE.spread[0]);
       const falls = kind.first + kind.out * outer + kind.by * this.chance() - free;
       const high = by + (this.chance() - 0.5) * 0.4;
       const e = (1 - Math.exp(-LUMP.drag * falls)) / LUMP.drag;
@@ -1001,7 +1005,7 @@ export class Thermite implements Guest {
       const a = b.way + ((i + h(91)) / BLOW.puffs - 0.5) * TAU;
       const run = BLOW.far * (0.35 + 0.65 * h(92)) * (1 + 0.45 * Math.cos(a - b.way)) * (1 - Math.exp(-b.age * 9));
       const left = smoothstep(0, 0.03, b.age) * (1 - smoothstep(0.25 + 0.3 * h(93), 0.6 + 0.4 * h(93), u));
-      s.smoke(b.x + Math.cos(a) * run + wind[0] * 0.5 * b.age, GROUND_Y + 0.18 + 0.5 * h(94) * u, b.z + Math.sin(a) * run + wind[1] * 0.5 * b.age, 0.35 + 0.4 * h(95) + 0.8 * u, [0.4, 0.29, 0.19], 1, 0.5 * left, h(96) * TAU, i + b.seed, 0.4);
+      s.smoke(b.x + Math.cos(a) * run + wind[0] * 0.5 * b.age, GROUND_Y + 0.18 + 0.5 * h(94) * u, b.z + Math.sin(a) * run + wind[1] * 0.5 * b.age, 0.35 + 0.4 * h(95) + 0.8 * u, [0.34, 0.235, 0.145], 1, 0.8 * left, h(96) * TAU, i + b.seed, 0.4);
     }
     s.from(false);
   }
@@ -1016,7 +1020,7 @@ export class Thermite implements Guest {
       if (burning < 0.02) return;
       const high = y - GROUND_Y;
       // Its light on the ground under it draws together and grows as it comes down, until both meet.
-      const pool = l.bulk > 1 ? 0.7 + 2.2 * (1 - smoothstep(0, 4.5, high)) : 0.7 + 0.6 * (1 - smoothstep(0, 4.5, high));
+      const pool = l.bulk > 1 ? 0.6 + 1.7 * (1 - smoothstep(0, 4.5, high)) : 0.6 + 0.4 * (1 - smoothstep(0, 4.5, high));
       this.shine(l, x, z, 0.3 + 0.75 * high, LIGHT.falls * size * burning * pool);
       // Hard metal, white within and orange at its jagged edge, drawn out along its way and tumbling. The higher, the nearer.
       const wide = l.bulk ** 0.7 * (0.86 + 0.42 * size) * (1 + (l.bulk > 1 ? 0.13 : 0.09) * high);
@@ -1029,7 +1033,7 @@ export class Thermite implements Guest {
       const drawn = Math.min(1, flat / 0.12);
       const long = wide * (0.13 + 0.1 * drawn);
       const thick = wide * 0.2;
-      s.streak(x - ax * long, y, z - az * long, x + ax * long, y, z + az * long, thick, 5 * burning, 3.9 * burning, 2.3 * burning, SHAPE.molten + (spin % 1) * 0.99);
+      s.streak(x - ax * long, y, z - az * long, x + ax * long, y, z + az * long, thick, 3.9 * burning, 2.7 * burning, 1.25 * burning, SHAPE.molten + (spin % 1) * 0.99);
       // Shreds of flame behind it, some of them missing.
       const back = Math.min(1, (0.2 * wide) / (Math.hypot(flat, y - py) || 1));
       const flick = Math.floor(this.now * 40);
