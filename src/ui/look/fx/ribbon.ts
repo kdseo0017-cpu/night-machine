@@ -22,8 +22,11 @@ export const LINE = {
   swell: 5,
 } as const;
 
-/** Tiles that a swelling line reaches past the place it strikes; half its width there. Give it a width of at least three times that. [Claude, for testing] */
+/** Tiles that a swelling line reaches past the place it strikes; half its width there. How thick it is at its two ends, 1 = as drawn, are the numbers for the darkness (there) and for the far end (here). Give it a width of at least four times that. [Claude, for testing] */
 export const SWELL = { on: 0.9, half: 0.85 };
+
+/** The width at which a razor line is as thick as it was drawn. */
+export const RAZOR = 0.36;
 
 const VERT = /* glsl */ `
   attribute vec4 iA; // one end, width there
@@ -77,13 +80,13 @@ const FRAG = /* glsl */ `
       c += vCol.rgb * exp(-w * w * 40.0) * 0.12 * fade * (1.0 - age);
       dark = exp(-w * w * 8.0) * fade * 0.5;
     } else if (vD.x > 4.5) {
-      float u = clamp(s / (vLen - ${SWELL.on.toFixed(1)}), 0.0, 1.0), hold = 0.12 + ${(SWELL.half - 0.12).toFixed(2)} * pow(u, 0.5) * vCol.a, aw = abs(w);
+      float u = clamp(s / (vLen - ${SWELL.on.toFixed(1)}), 0.0, 1.0), full = mix(vD.w, vCol.a, u), hold = 0.12 + ${(SWELL.half - 0.12).toFixed(2)} * pow(u, 0.5) * full, aw = abs(w);
       // its end is round, for it stands in what it burns
       float past = max(0.0, s - vLen + ${(SWELL.on * 1.5).toFixed(2)}) / ${(SWELL.on * 1.5).toFixed(2)}; hold *= sqrt(max(0.0, 1.0 - past * past));
       // threads race along its edge toward the place
       float run = s * 1.1 - uTime * 26.0, side = step(0.0, w) * 40.0, border = hold * (1.0 + 0.05 * (n1(s * 2.1 - uTime * 21.0 + side) - 0.5)) + 0.05 * (n1(s * 6.0 - uTime * 34.0 + side) - 0.5);
       float soft = 0.05 + 0.03 * hold, core = smoothstep(border + soft, border - soft, aw), out1 = max(0.0, aw - border);
-      float thread = n2(vec2(run * 0.35, w * 9.0 + 5.0)) * 0.6 + n2(vec2(run, w * 21.0)) * 0.4, veil = exp(-out1 * 3.4) * (0.05 + 0.32 * thread * thread * thread) * (1.0 - past);
+      float thread = n2(vec2(run * 0.35, w * 9.0 + 5.0)) * 0.6 + n2(vec2(run, w * 21.0)) * 0.4, veil = exp(-out1 * 3.4) * (0.05 + 0.32 * thread * thread * thread) * (1.0 - past) * max(0.4, 1.0 + 1.5 * (full - 1.0));
       // by a hair it is split where it leaves the air: red without, blue within
       float some = smoothstep(0.45, 0.7, n1(s * 0.7 - uTime * 2.0 + side)) * smoothstep(0.35, 0.8, u), red = exp(-pow((aw - border - 0.07) / 0.045, 2.0)) * some, blue = exp(-pow((aw - border + 0.1) / 0.06, 2.0)) * some;
       float from = smoothstep(0.0, 0.1, s);
@@ -97,9 +100,9 @@ const FRAG = /* glsl */ `
       float thread = n2(vec2(s * 1.3 - uTime * 31.0, w * 26.0 + seed)) * 0.6 + n2(vec2(s * 4.1 - uTime * 47.0, w * 60.0)) * 0.4;
       float border = edge * (0.72 + 0.28 * n1(s * 2.3 - uTime * 23.0 + step(0.0, w) * 40.0));
       float sheath = smoothstep(border, border * 0.55, aw) * (0.025 + 0.24 * thread * thread * thread);
-      float core = smoothstep(0.062, 0.04, aw) * mix(5.5, 3.0, high) + exp(-aw * 34.0) * mix(0.5, 0.25, high);
+      float full = vWide / ${RAZOR.toFixed(2)}, at = aw / full, core = smoothstep(0.062, 0.04, at) * mix(5.5, 3.0, high) + exp(-at * 34.0) * mix(0.5, 0.25, high); // a thicker body of light is thicker in its white too
       c = vCol.rgb * (core + sheath);
-      dark = max(smoothstep(border * 1.25, border * 0.5, aw) * 0.8, smoothstep(0.2, 0.05, aw));
+      dark = max(smoothstep(border * 1.25, border * 0.5, aw) * 0.8, smoothstep(0.2, 0.05, at));
     } else {
       float gap = (0.06 + 0.72 * sqrt(age)) * (0.75 + 0.5 * n1(s * 1.9 + seed * 13.0));
       float lip = (abs(y) - gap) / 0.13, thread = (y - (n1(s * 3.3 + seed * 7.0 + floor(uTime * 24.0) * 3.7) - 0.5) * 1.2 * gap) * vWide * 0.5 / 0.022;
