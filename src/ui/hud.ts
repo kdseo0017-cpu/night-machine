@@ -206,7 +206,7 @@ export class Hud {
         else if (chip) this.follow(this.current, chip);
         else if (product) this.controls.look(product);
         else if (close === 'info') {
-          if (this.controls.panel) this.controls.back(this.current.board());
+          if (this.controls.panel) this.controls.closePanel();
           else this.controls.reset();
         } else if (close === 'guide') this.guideOpen = false;
         else if (close === 'eraBox') this.eraOpen = false;
@@ -393,8 +393,7 @@ export class Hud {
         this.eraOpen = false;
         return true;
       case 'info':
-        if (this.current) this.controls.back(this.current.board());
-        else this.controls.closePanel();
+        this.controls.closePanel();
         return true;
       case 'build':
         this.building = false;
@@ -651,7 +650,7 @@ export class Hud {
     } else if (inspected >= 0) {
       html = (this.controls.floor && roomHtml(board, inspected)) || thingCard(session, board, inspected, this.alone, this.controls.guns(board).length);
       // Bare floor has nothing to be done with.
-      if (html !== '' && !(this.controls.floor && roomHtml(board, inspected))) gizmos = thingGizmos(board, inspected, this.controls.liftable(board, inspected) !== null, this.controls.asker);
+      if (html !== '' && !(this.controls.floor && roomHtml(board, inspected))) gizmos = thingGizmos(board, inspected, this.controls.liftable(board, inspected) !== null);
     }
     if (inspected < 0) this.alone = false;
     show(info, html !== '');

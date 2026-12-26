@@ -232,7 +232,7 @@ describe('the flame turret', () => {
   it('reaches just the tiles that the screen shows as its field while it is placed', () => {
     const [cx, cy] = [8, 0];
     const { t, ms: [m] } = range([{ def: 'flame', x: cx, y: cy }], [[cx, cy - 1]], 'shard', 1e6);
-    const field = new Map(coverage(readBattle(t.sim, t.world)!, 'flame', t.at(cx, cy)).map((c) => [c.tile, c.visible]));
+    const field = new Set(coverage(readBattle(t.sim, t.world)!, 'flame', t.at(cx, cy)));
     let shown = 0;
     for (let y = cy - FLAME.range - 1; y <= cy + FLAME.range + 1; y++) {
       for (let x = cx - FLAME.range - 1; x <= cx + FLAME.range + 1; x++) {
@@ -242,7 +242,7 @@ describe('the flame turret', () => {
         t.b.aiming = {};
         delete t.b.fires;
         t.run(Math.ceil(FLAME.shotSeconds * TICKS) + 2);
-        const sees = field.get(t.at(x, y)) === true;
+        const sees = field.has(t.at(x, y));
         expect(m!.heat > 0, `${x}, ${y}`).toBe(sees);
         if (sees) shown++;
       }

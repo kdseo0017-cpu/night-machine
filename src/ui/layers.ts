@@ -104,7 +104,7 @@ export function sightOf(board: Board): Map<number, number> {
   const out = new Map<number, number>();
   for (const [key, mount] of Object.entries(board.map.mount)) {
     if (mount.wrecked || board.cfg.weapons[mount.def]?.fire === 'arc') continue;
-    for (const c of coverage(board, mount.def, Number(key))) if (c.visible && board.d.deck[c.tile] !== 1) out.set(c.tile, (out.get(c.tile) ?? 0) + 1);
+    for (const tile of coverage(board, mount.def, Number(key))) if (board.d.deck[tile] !== 1) out.set(tile, (out.get(tile) ?? 0) + 1);
   }
   return out;
 }
