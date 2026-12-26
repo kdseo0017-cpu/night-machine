@@ -4,6 +4,7 @@ import { battleConfig, COLUMNS, SKILLS, type BattleConfig, type Skill, type Star
 import { bindRng, hashWorld, loadWorld, saveWorld } from '../../core';
 import { readBattle, type Battle } from './battle';
 import { landAt } from './derive';
+import { otterHit } from './guns';
 import { moodStep, workSpeed } from './needs';
 import { inDigReach } from './outside';
 import { evenChance, learn, marksFrom, mostLevel, startSkills, stepOf, toNext } from './skills';
@@ -35,7 +36,7 @@ describe('decided numbers of skills', () => {
     expect(S.speed).toEqual([0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.16, 1.32, 1.48, 1.64, 1.8, 1.96, 2.12]);
     expect(S.steps).toEqual([680, 1768, 3536, 5984, 8840, 10880, 12920, 14960, 18360, 22440, 31280, 46240]);
     expect([S.talents.none, S.talents.passion, S.talents.genius]).toEqual([{ pace: 1, most: 6 }, { pace: 2, most: 9 }, { pace: 4, most: 12 }]);
-    expect([S.leastSpeed, S.perHour, S.perShotSecond, S.care, S.shooting]).toEqual([0.1, 100, 16, { carry: 150, feed: 100, own: 300, other: 400, perLevel: 0.03 }, { zero: 5, perLevel: 0.02 }]);
+    expect([S.leastSpeed, S.perHour, S.perShotSecond, S.care, S.shooting]).toEqual([0.1, 100, 16, { carry: 150, feed: 100, own: 300, other: 400, perLevel: 0.03 }, { zero: 2, perLevel: 0.05, fastFrom: 6, faster: 0.05 }]);
     expect(S.steps).toHaveLength(S.speed.length - 1);
   });
 });
@@ -287,6 +288,12 @@ describe('experience', () => {
 });
 
 describe('shooting', () => {
+  it('is done with a gun that is a basic turret in the hand', () => {
+    // Decided by the director 2026-12-26; pinned here and nowhere else.
+    const { fire, damage, penetration, shotSeconds, hitChance, range } = B.weapons.turret!;
+    expect(B.weapons[B.otter.weapon]).toMatchObject({ fire, damage, penetration, shotSeconds, hitChance, range });
+  });
+
   it('hits as often as it should in the long run, and the runs of misses stay short', () => {
     const rng = bindRng({}, 7, 'test');
     for (const hit of [0.35, 0.4, 0.72, 0.8, 0.94]) {
@@ -335,6 +342,95 @@ describe('shooting', () => {
     // By plain chance three misses in a row would come up dozens of times in so many shots.
     expect(low.share).toBeLessThan(0.75);
     expect(low.longest).toBeLessThan(3);
+  });
+
+  it('skill, mood and injury are added up before the running machine takes its share, and only the end is cut to 1', () => {
+    const t = bench(3, { ...NO_RACKS, ...REAL });
+    stageRaid(t, [[7, 4]], 1e6);
+    const o = t.b.otters[0]!;
+    const [target] = t.b.monsters;
+    // On the ground beside the deck: what stands on the deck moves along.
+    target!.x = target!.toX = t.b.deck.x - 3;
+    const gun = B.weapons[B.otter.weapon]!;
+    const steps = B.day.mood.steps;
+    const hits = (level: number, injury: Otter['injury'], mood: number, moving = false): number => {
+      set(o, 'shooting', level);
+      Object.assign(o, { injury, mood });
+      t.b.travel.phase = moving ? 'moving' : 'anchored';
+      return otterHit(board(t), o, gun, target!);
+    };
+    const calm = steps.find((s) => s.name === 'calm')!;
+    const low = steps[0]!;
+    const { zero, perLevel } = S.shooting;
+    const sum = (level: number, more = 0): number => gun.hitChance + (level - zero) * perLevel + more;
+    const top = S.speed.length - 1;
+    expect(sum(top)).toBeGreaterThan(1);
+    expect(hits(zero, '', calm.from)).toBeCloseTo(gun.hitChance);
+    expect(hits(0, '', calm.from)).toBeCloseTo(sum(0));
+    expect(hits(top, '', calm.from)).toBe(1);
+    const sight = B.wounds.injuries.sight!.hit;
+    expect(sight).toBeLessThan(0);
+    expect(hits(zero, 'sight', low.from)).toBeCloseTo(sum(zero, sight + low.hit));
+    for (const level of [0, zero, top]) expect(hits(level, 'sight', calm.from, true)).toBeCloseTo(Math.min(1, sum(level, sight) * B.otter.movingHitShare));
+    // What is over 1 is not lost to somebody who is hurt or on the way.
+    expect(hits(top, '', calm.from, true)).toBeCloseTo(Math.min(1, sum(top) * B.otter.movingHitShare));
+    expect(hits(top, '', calm.from, true)).toBeGreaterThan(B.otter.movingHitShare);
+  });
+
+  describe('from a high level on', () => {
+    /** One otter at a crowd that stands still and does not die, for a minute. */
+    const minute = (level: number): { t: Bench; o: Otter; shots: () => number } => {
+      const weapons = { ...B.weapons, [B.otter.weapon]: { ...B.weapons[B.otter.weapon]!, damage: 0 } };
+      const t = bench(3, { ...NO_RACKS, ...REAL, weapons, monsters: STILL });
+      t.step(...t.b.otters.map((o) => ({ type: 'otter.arm' as const, otter: o.id, on: true })));
+      stageRaid(t, [[7, 4]], 1e6);
+      const o = t.b.otters[0]!;
+      const steady = (): void => {
+        Object.assign(o, { hunger: 100, rest: 100, mood: B.day.mood.start });
+        o.talents = { shooting: Object.keys(S.talents).at(-1)! };
+      };
+      expect(moodStep(board(t), o).fireRate).toBe(1);
+      steady();
+      set(o, 'shooting', level);
+      t.until(() => o.outfit === 'gear' && o.reload > 0, t.seconds(30));
+      set(o, 'shooting', level);
+      const shots = (): number => {
+        let n = 0;
+        for (let i = 0; i < t.seconds(60); i++) {
+          steady();
+          n += eventsOf(t.step(), 'shot').filter((e) => e.shooter === o.id).length;
+        }
+        return n;
+      };
+      return { t, o, shots };
+    };
+    const { fastFrom, faster } = S.shooting;
+    const plain = 60 / B.weapons[B.otter.weapon]!.shotSeconds;
+
+    it('it fires faster by the level, and learns no more by the hour for it', () => {
+      const learntAt = (level: number): number => {
+        const { o, shots } = minute(level);
+        const n = shots();
+        expect(o.skills.shooting.level).toBe(level);
+        expect(Math.abs(n - plain * (1 + faster * Math.max(0, level - fastFrom)))).toBeLessThanOrEqual(1);
+        return o.skills.shooting.xp;
+      };
+      const [usual, next, top] = [learntAt(fastFrom), learntAt(fastFrom + 1), learntAt(S.speed.length - 1)] as const;
+      expect(usual).toBeGreaterThan(0);
+      // Give or take a shot.
+      for (const xp of [next, top]) expect(Math.abs(xp / usual - 1)).toBeLessThan(1.5 / plain);
+    });
+
+    it('a save between two shots changes nothing', () => {
+      const { t, o } = minute(fastFrom + 1);
+      t.until(() => o.reload > 1 && !Number.isInteger(o.reload), t.seconds(10));
+      const copy = loadWorld(saveWorld(t.world), t.config.version);
+      for (let i = 0; i < 300; i++) {
+        t.sim.step(copy, []);
+        t.step();
+      }
+      expect(hashWorld(copy)).toBe(hashWorld(t.world));
+    });
   });
 
   it('counts the misses with the otter, over a save as well, and learns from every shot', () => {
