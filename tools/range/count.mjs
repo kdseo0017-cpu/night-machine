@@ -158,6 +158,7 @@ async function count(browser, scene, quality, size) {
 }
 
 const from = Date.now();
+for (const q of list('quality', 'high,low,light')) if (!['high', 'low', 'light'].includes(q)) throw new Error(`no quality ${q}: high, low (the medium one) or light`);
 const jobs = list('quality', 'high,low,light').flatMap((q) => list('size', '1680x1050,838x870').flatMap((size) => list('scenes', 'a,b,c,d,e').map((scene) => [scene, q, size])));
 const rows = [];
 const pc = (v) => `${(v * 100).toFixed(1)}%`.padStart(6);
