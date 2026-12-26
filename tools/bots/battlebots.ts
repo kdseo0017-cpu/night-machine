@@ -324,6 +324,9 @@ const MARKED = 4;
 /** Refined fuel it keeps while its generator takes none: as much as a flame turret needs. */
 const FLAME_FUEL = 20;
 
+/** This share of what the stores of the turrets hold lies ready beside them. */
+const READY = 1 / 2;
+
 /** The order for ammunition that a bench can make and that is not as it should be, or null. */
 function ammoToOrder(world: World, { battle }: GameConfig): GameCommand | null {
   const b = world.state.battle;
@@ -338,7 +341,7 @@ function ammoToOrder(world: World, { battle }: GameConfig): GameCommand | null {
   for (const item of Object.keys(holds).sort()) {
     const gives = bench?.[item]?.gives;
     const target = b.targets[item];
-    const amount = Math.min(battle.day.targets[item]?.most ?? 0, gives ? Math.ceil((holds[item] ?? 0) / 2 / gives) * gives : 0);
+    const amount = Math.min(battle.day.targets[item]?.most ?? 0, gives ? Math.ceil(((holds[item] ?? 0) * READY) / gives) * gives : 0);
     if (gives && target && b.research.done.includes(bench?.[item]?.needs ?? '') === (bench?.[item]?.needs !== undefined) && (target.way !== 'stock' || target.amount !== amount)) return { type: 'target.set', item, way: 'stock', amount };
   }
   return null;
@@ -494,7 +497,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     if (plan.buys.length > 0 && !plan.noTargets && b.targets.steel && b.targets.steel.way !== 'endless') return [{ type: 'target.set', item: 'steel', way: 'endless', amount: 0 }];
     if (!plan.noMeals && !plan.noTargets && b.targets.simpleMeal && b.targets.simpleMeal.amount < MEALS && b.objects.some((o) => battle.objects[o.def]?.device?.dishes)) return [{ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: MEALS }];
     if (!plan.noTargets && b.targets.component && (b.targets.component.way !== 'stock' || b.targets.component.amount < COMPONENTS) && b.objects.some((o) => battle.objects[o.def]?.device?.makes.includes('component'))) return [{ type: 'target.set', item: 'component', way: 'stock', amount: COMPONENTS }];
-    // Rounds and shells for the turrets that stand: half of what their stores hold lies ready beside what is in them.
+    // Rounds and shells for the turrets that stand: a share of what their stores hold lies ready beside what is in them.
     const ammo = plan.noTargets ? null : ammoToOrder(world, config);
     if (ammo) return [ammo];
     // Research, once there is a bench: the smith does it before everything else, and goes back to its smelter afterwards.

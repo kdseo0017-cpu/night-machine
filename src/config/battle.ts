@@ -862,7 +862,7 @@ export const battleNumbers: BattleConfig = {
   },
   // [ops 2026-12-26, for testing]; the seconds [Claude, for testing].
   // Between raids every turret that is not full is loaded: with two thirds as the bound 80 of 100 raids were held, with full stores 93 [Claude, for testing].
-  ammo: { callBelow: 1, raidCallBelow: 1 / 3, scarceShare: 1 / 3 /* [ops 2026-12-26, for testing] */, firstBelow: 0 /* [ops 2026-12-26, for testing] */, crewShare: 1 / 3, loadSeconds: 3, newIsFull: false /* [director 2026-12-26] */ },
+  ammo: { callBelow: 1, raidCallBelow: 1 / 3, scarceShare: 1 / 3 /* [ops 2026-12-26, for testing] */, firstBelow: 1 / 3 /* [ops 2026-12-26, for testing] */, crewShare: 1 / 3, loadSeconds: 3, newIsFull: false /* [director 2026-12-26] */ },
   objects: {
     heart: { ...FURNITURE, w: 3, h: 3, blocksSight: true, movable: false, fuelStore: true },
     firingStep: { ...FURNITURE, w: 1, h: 1, blocksMove: false, buildable: true, cost: { stone: 10 }, buildSeconds: 2, firingStep: true }, // price [Claude, for testing]

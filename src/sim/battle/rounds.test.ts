@@ -331,6 +331,18 @@ describe('making it', () => {
     }
   });
 
+  it('leaves the steel to what is being mended', () => {
+    const t = work({ steel: 2 * RECIPES[ROUND]!.takes.steel! });
+    putBuilding(t, GUN, 8, 0);
+    putBuilding(t, GUN, 0, 8);
+    setAmmo(t, corner(t), 0);
+    t.step({ type: 'debug.wreck', tile: t.at(0, 8) }, order(ROUND, 100));
+    // Raising it again takes more than there is.
+    const mend = t.b.jobs.find((j) => j.kind === 'repair' && j.layer === 'mount')!;
+    expect(mend.cost.steel).toBeGreaterThanOrEqual(2 * RECIPES[ROUND]!.takes.steel!);
+    expect(eventsOf(t.run(t.seconds(4 * HOUR)), 'device.made').filter((e) => e.item === ROUND)).toEqual([]);
+  });
+
   it('does not count what lies in the turrets as stock', () => {
     const t = make();
     expect(inMagazines(t.b, ROUND)).toBe(FULL);
