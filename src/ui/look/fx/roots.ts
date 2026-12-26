@@ -4,6 +4,7 @@
  * call, laid over the finished picture. Its fire is added; its smoke is lit by the sky, the lamps, and its own root.
  */
 import * as THREE from 'three';
+import { smokes } from '../gl/veil';
 import { uploadRange } from '../gl/batch';
 import type { Bake } from '../gl/baked';
 import { looped } from '../gl/fire';
@@ -114,6 +115,7 @@ export class Roots {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    smokes(this.mesh, { at: 'vP' });
   }
 
   begin(): void {

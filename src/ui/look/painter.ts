@@ -30,6 +30,7 @@ import { Post } from './gl/post';
 import { makeRelief } from './gl/relief';
 import { Still } from './gl/still';
 import { Uploads } from './gl/uploads';
+import { Veil } from './gl/veil';
 import { Gaze, type Pace } from './gaze';
 import { Ground } from './ground';
 import { hullOf, leaves, makeHull, rectsOf, type Hull } from './hull';
@@ -158,6 +159,7 @@ export class LookPainter implements Painter {
   /** A weapon on trial comes into the picture beside those that are there (fx.ts, `Guest`); its shaders are built with the next pictures. */
   invite(make: (stage: Stage) => Guest): Guest {
     this.readied = 0;
+    this.veil ??= new Veil(this.quality);
     return this.fx.invite(make, this.scene, this.renderer, this.quality);
   }
   /** All of them leave. */
@@ -173,6 +175,8 @@ export class LookPainter implements Painter {
     this.world.joinSteps = o.joinSteps;
   }
 
+  /** The map of all smoke: there is none as long as no weapon on trial is invited. */
+  private veil: Veil | null = null;
   private size = { w: 0, h: 0 };
   resize(width: number, height: number): void {
     if (this.size.w === width && this.size.h === height) return;
@@ -236,9 +240,11 @@ export class LookPainter implements Painter {
     this.fx.rush = session.speed;
     this.fx.update(board, show, dt);
     const tier = tierAt(show.daylight, show.gloom, scheme.light.tiers);
-    let dim = 1;
+    let dim = 1, sag = 1;
     for (const g of this.fx.guests) {
-      dim *= 1 - (g.dim ?? 0);
+      // Of several that dim the lights the darkest wish wins (ops, 2026-12-26).
+      dim = Math.min(dim, 1 - (g.dim ?? 0));
+      sag = Math.min(sag, 1 - (g.sag ?? 0));
       g.adapt?.(tier);
     }
     this.aim(dt === 0 ? [0, 0] : this.fx.shakeOffset());
@@ -256,7 +262,8 @@ export class LookPainter implements Painter {
     // Light: asked for by everything that shines, then written down.
     const { rig, deck: base } = this;
     rig.begin();
-    this.searchlights(board, dt, session.speed, tier.beam);
+    this.searchlights(board, dt, session.speed, tier.beam, sag);
+    dim = Math.min(dim, sag);
     this.headlights(board, tier.beam);
     this.deviceLight(board, now, tier.sun.r);
     this.fx.light(rig, show, tick);
@@ -352,6 +359,7 @@ export class LookPainter implements Painter {
     } else this.still.forget();
     this.resting = false;
     this.card.before();
+    this.veil?.draw(this.renderer, this.camera, this.renderer.domElement.width, this.renderer.domElement.height);
     this.uploads.look();
     this.post.render(tier, clouds, fresh);
     this.card.after();
@@ -481,7 +489,7 @@ export class LookPainter implements Painter {
    */
   private readonly lamps = new Map<number, { angle: number; reach: number; level: number; power: number; out: number }>();
 
-  private searchlights(board: Board, dt: number, speed: number, beam: number): void {
+  private searchlights(board: Board, dt: number, speed: number, beam: number, sag: number): void {
     const { map, d, cfg, b } = board;
     const { show, rig } = this;
     const { off } = show;
@@ -529,7 +537,7 @@ export class LookPainter implements Painter {
       const out = Math.min(SWING.out, leaves(this.hull, (p) => p.closed, cx, cy, Math.cos(lamp.angle), Math.sin(lamp.angle))) * lamp.out;
       const x = cx + ca * LAMP_AT.ahead * (1 - lamp.out) + Math.cos(lamp.angle) * out + sa * LAMP_AT.left;
       const y = cy + sa * LAMP_AT.ahead * (1 - lamp.out) + Math.sin(lamp.angle) * out - ca * LAMP_AT.left;
-      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
+      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power * sag, v.aim ? 2 + 0.4 * v.busy : 1);
     }
   }
 
@@ -623,6 +631,7 @@ export class LookPainter implements Painter {
   dispose(): void {
     this.gone = true;
     for (const part of [this.ground, this.deck, this.maps, this.pods, this.ruts, this.world, this.rig, this.beams, this.signs, this.fx, this.post]) part.dispose();
+    this.veil?.dispose();
     this.relief?.dispose();
     this.rock?.dispose();
     dropMaterials();

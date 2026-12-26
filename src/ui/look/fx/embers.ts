@@ -7,6 +7,7 @@
  *   veils    a ribbon along the whole way of a falling lump. The smoke hangs where the lump was, drifts, curls and frays.
  */
 import * as THREE from 'three';
+import { smokes, underSmoke } from '../gl/veil';
 import { uploadRange } from '../gl/batch';
 import { HULL_PARS, LIGHT_PARS, MAX_FLASH, sharedUniforms } from '../gl/lit';
 import { GROUND_Y } from '../dims';
@@ -130,6 +131,7 @@ export class Embers {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    underSmoke(material, 'p.y', 'vCol', 'b');
   }
 
   /** `at` = the moment it is born, on the clock of `show`. */
@@ -266,6 +268,7 @@ export class Veils {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    smokes(this.mesh, { at: 'vec3(vAt.x, nmY, vAt.y)', y: 'p.y', low: true });
   }
 
   begin(): void {

@@ -4,7 +4,8 @@
  * usage: node tools/build.mjs forms && node tools/range/film.mjs <weapon>/<form> <out.mp4>
  *          --lead=1.5    seconds of loading before the shot     --seconds=8   length of the clip
  *          --ahead=0.5   seconds the crowd walks before the clip begins
- *          --count=1 --crowd=200 --sky=night --quality=high --calm    as on the page
+ *          --count=1 --crowd=200 --sky=night --quality=high --calm --melee    as on the page
+ *          --at=4.5,-7   the place it is pointed at, in tiles of the base (a weapon that takes one)
  *          --fps=30      pictures a second
  *          --size=960x720 --view=26.7,4.5,-2   the picture; tiles across, and its middle in tiles of the base
  *          --page=dist/forms.html
@@ -40,17 +41,18 @@ await page.evaluate((text) => {
   line.textContent = text;
   line.style.cssText = 'position:fixed;left:10px;bottom:8px;z-index:9;font:500 13px Pretendard,sans-serif;color:#e8e4da;opacity:.85;text-shadow:0 0 3px #000,0 1px 2px #000';
 }, flag('label', ''));
-await page.evaluate(async ([o, look, lead, ahead]) => {
+await page.evaluate(async ([o, look, lead, ahead, at]) => {
   document.getElementById('panel').hidden = true;
   range.set(o);
   range.look(...look);
+  if (at) range.mark(...at);
   while (!range.ready()) await new Promise((done) => setTimeout(done, 50));
   // The crowd comes near unseen; the last second of it is drawn, so that the picture has settled.
   range.wind(1000);
   for (let i = 0; i < ahead * 30; i++) range.film(1 / 30, i < ahead * 30 - 4);
   range.wind(lead);
   range.hush();
-}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5), +flag('ahead', 0.5)]);
+}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm'), melee: args.includes('--melee') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5), +flag('ahead', 0.5), flag('at', '') ? flag('at', '').split(',').map(Number) : null]);
 
 const dir = mkdtempSync(join(tmpdir(), 'film-'));
 const silent = join(dir, 'silent.mp4');

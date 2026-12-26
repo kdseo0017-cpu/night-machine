@@ -7,6 +7,7 @@
  * Between two baked moments every pixel is carried along by the baked motion from both sides and then mixed.
  */
 import * as THREE from 'three';
+import { smokes } from './veil';
 import { TILT } from '../dims';
 import { smoothstep } from '../noise';
 import { moment, type At, type Bake, type Moment } from './baked';
@@ -172,6 +173,7 @@ export class Cloud {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    smokes(this.mesh, { at: 'P', own: white, sided: ['nmGather', 'nmAdd'] });
   }
 
   hide(): void {
@@ -202,7 +204,7 @@ export class Cloud {
     return true;
   }
 
-  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. `foot` = 0: a column climbs out of it; else only its foot burns, so many times as broad. */
+  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. `foot` = 0: a column climbs out of it; else the light burns in the ground, and of its vapour only this share is seen as long as it does. */
   play(x: number, y: number, z: number, t: number, scale: number, fire: number, inner: number, split: number, self: number, fade: number, foot = 0): void {
     this.mesh.visible = fade > 0.003;
     if (!this.mesh.visible) return;

@@ -2,7 +2,14 @@
 
 For looking only. No rule of the game is in it and none was changed; nothing here is in the game. Taken from the trunk
 `claude/build-3-play-notes` (3364de0), with rockets fbb30b2, autocannon 32bbbd8, thermite ae452bd, beam a4d81fa, railgun
-2cc0461 and pulse 6fa870c.
+2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26): rockets round 11 (5ac5231), autocannon 3
+(75e18dd), thermite 9 with round 3 of the common ground (a26e58c), beam 5 (b8161d8, sheets `baked/light/`), railgun 3 (44116aa),
+pulse 5 (256b267).
+
+**Before a later round of the beam or the pulse is merged:** rounds 6 of both were in this branch for a short time and were taken out
+again by hand (the director had turned them down). Git counts them as merged and as undone here, so what a later round still shares
+with round 6 would be missing without a conflict. Take the weapon's own files (table below) whole from its branch, then add the lines
+of the joining (`smokes`, `lies`), and compare the weapon alone.
 
 ## Which version of each shared file
 
@@ -33,7 +40,7 @@ Replace its own files and its sheets; nothing else.
 | Thermite | `fx/thermite.ts`, `iron.ts`, `roots.ts`, `soaks.ts`, `embers.ts`, its model, `packs/thermite.ts`, sheets `baked/thermite/` |
 | Beam | `light/*`, `packs/light.ts`, `fx/bleach.ts`, `glare.ts`, `shaft.ts`, `melt.ts`, `gl/whiteCloud.ts`, sheets `baked/light/` |
 | Railgun | `rail/*`, sheets `baked/rail/` |
-| Pulse | `fx/pulse.ts`, `models/kit/pulse.*`, `packs/pulse.ts` |
+| Pulse | `fx/pulse.ts`, `fx/press.ts`, `fx/sand.ts`, `models/kit/pulse.*`, `packs/pulse.ts`; who stands still is told by `held` in `show.ts` and drawn by `models/kit/monster.js` |
 
 The sheets lie on the branches `claude/weapons-*-files` and go to `tools/range/baked/`, which git ignores.
 
@@ -53,7 +60,14 @@ held (`tools/look-rig.mjs`): 200 monsters, high, 960x600, day and night, two to 
 | Rockets, autocannon, pulse (rounds of 414b982) | 0.000 | nothing (one pixel in a million by 1 to 3) |
 | Railgun | 0.034 | single scraps of stone |
 | Beam | 0.096 | where a few of the driven monsters and scraps lie |
-| Thermite | 0.288 | the floor of the range under the gun is wall now, so an otter stands one tile aside and the lamp falls differently; the weapon itself does not differ |
+| Thermite (round 8) | 0.288 | the floor of the range under the gun is wall now, so an otter stands one tile aside and the lamp falls differently; the weapon itself does not differ |
+
+Again after the rounds named at the top, with everything below in place, by night and by day, one to three moments each; worst moment
+by night / by day: rockets 0.12 / 0.12, autocannon 0.09 / 0.09, pulse 0.07 / 0.07, beam 0.37 / 0.35 (single scraps and monsters),
+railgun 0.29 / 0.49 (the trail of the slug lies a little under its own dust), thermite 0.61 / 0.29 (its flash smoke meets the
+ceiling). A part of it is, in most, the fuel window of the stove, which the trunk has made dull since those branches left it. In the
+joined range the front of the slug only makes the crowd stagger; the railgun's own range also throws them over. Wait until all sheets
+are unpacked before the first picture: a missing fireball was taken for a difference once.
 
 ## What is shared among weapons that fire together
 
@@ -66,19 +80,41 @@ held (`tools/look-rig.mjs`): 200 monsters, high, 960x600, day and night, two to 
 
 `pictures/six-together-0.jpg`: all six, by night and by day, before the weapons act on each other (thermite round 9, pulse round 3).
 
-## Next: weapons that act on each other (order of ops, 2026-12-26)
+## Weapons that act on each other (order of ops, 2026-12-26)
 
-No code for pairs of weapons: each writes into a few common parts and reads from them. Order: height, light, wind, ceiling for smoke.
+No code for pairs of weapons: each writes into a few common parts and reads from them. Order: height (done), light (done), wind.
 The ground is the thermite session's, scenes and limits are the checks session's.
 
-**Height and thickness: one map of the smoke** (`gl/veil.ts`). Sorting draw calls cannot do it: a cloud is one draw call
-of many pieces, and its foot lies below what its head hides. So before the picture is drawn, all that smokes is drawn once
-into a small map (a quarter of the size) that keeps, for each place of the picture, how thick the smoke is in all and at
-which height its middle lies. It takes no new shaders: the same ones write thickness instead of colour when `uVeil` is on.
-Whoever is drawn later asks the map with its own height: `nmOver(height)` = what is left of a light that has to come up
-through the smoke above it.
-  - sparks, glows, embers, tracers: dimmed by the smoke above them, untouched above it
-  - fire inside smoke: seen through what lies over it, and it lights the smoke by its lamp as before
-  - a light from the sky (`uBeam`: foot, radius, strength): smoke within it thins out to a hole with a bright rim
-  - ceiling: where all smoke together is thicker than the ceiling, each cloud gives up its share, and eyes shine through
-A picture without smoke skips the map. In light quality the map is an eighth of the size.
+**Height and thickness: one map of the smoke** (`src/ui/look/gl/veil.ts`). Sorting draw calls cannot do it: a cloud is one
+draw call of many pieces, and its foot lies below what its head hides. So before the picture is drawn, all that smokes is
+drawn once into a small map (a quarter of the size, an eighth in light quality): how thick the smoke is at each place, and
+how high its middle lies. The same shaders do it, with thickness instead of colour.
+  - what smokes: `smokes(mesh, { at, y, low, late, own })` after the mesh is made, once. No other change to its shader.
+  - what is white-hot and is drawn over the clouds: `underSmoke(material, height, light, middle)`; smoke of others above it dims and
+    reddens it, it glows a little wider there, and only a thick core (2.2 to 4) hides it
+  - a light from the sky: `shaft(x, z, radius, strength)` in `light()`; it tears a ragged hole with a bright rim into all smoke but its own
+  - ceiling: beyond a thickness of 3 (95 %) the lower clouds give way to the upper ones, and all together stay under 4.4
+Proof, each weapon alone, before and after, held clock, night: rockets, autocannon, pulse, rail and beam differ by 0.18 of 255
+in the middle at most; thermite by 0.36 at 2.4 s, where its own flash smoke is thicker than the ceiling. No difference to the eye.
+
+**Light: the strongest four of the moment light everybody's smoke** (`greats` in `gl/veil.ts`; two in light quality). Whoever
+asks the common lamps for a light (`rig.flash`, `rig.blast`, `rig.line`) takes part, without another call. Those of one weapon
+within 5 tiles count as one; those higher than 10 tiles are light of the sky and do not count. Its light falls off with
+the square of the distance, and after 6 tiles once more. Clouds take the light on the
+side that faces it, by their own baked shading; thin smoke takes it evenly. A weapon's own smoke is left out: its maker has
+lit it already. For that each weapon gets a scene of its own within `stage.scene` and `stage.over` (`fx.ts`, `invite`).
+Lights are counted after the limit for flashes, so a flash that was held back is held back here, too.
+Proof as above: a weapon alone gives the same numbers to the last digit, with this light and without.
+
+`pictures/six-together-1.jpg`: number 0 beside number 1 (the rounds named at the top, height, light, common ground), night and day.
+
+**What lies on the ground but is drawn over the picture** (molten iron): `lies(material)`. Low smoke that was drawn with the world
+stands above it. `quiet` in `smokes` is for smoke that should give way to the clouds of others but hides no sparks of its own weapon.
+
+**Ground**: `stage.soil` (`fx/soil.ts`, by the thermite session). Craters, melted lines and burnt places are written into it by
+whoever makes them; whatever lies there gives way to what came later.
+`pictures/six-together-2.jpg`: number 1 beside number 2: railgun 3, round 3 of the ground, sparks through smoke, light that falls off sooner.
+
+**Lamps of the base** (`Guest.dim`, `Guest.sag`): of several weapons that dim them the darkest wish wins.
+
+Numbers to judge by eye, all [Claude, for testing]: `VEIL.thick`, `HOT`, `GREAT.falls`, `GREAT.sides`, `GREAT.thin`, the rim of the hole.

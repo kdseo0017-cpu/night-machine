@@ -11,6 +11,7 @@
  * claude/weapons-thermite). [All numbers: Claude, for testing]
  */
 import * as THREE from 'three';
+import { smokes } from '../gl/veil';
 import { GROUND_Y } from '../dims';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
@@ -108,7 +109,7 @@ const SEEN_V = /* glsl */ `
     gl_Position = at; gl_Position.z = 0.0;
   }`;
 const SEEN_F = /* glsl */ `
-  uniform sampler2D tAir; uniform sampler2D tDust; uniform vec3 uBox; uniform float uNow; uniform vec2 uDrift; uniform sampler2D tUnder; uniform vec2 uScreen; uniform float uThick; uniform float uBend; uniform vec3 uPale;
+  uniform sampler2D tAir; uniform sampler2D tDust; uniform vec3 uBox; uniform float uNow; uniform vec2 uDrift; uniform sampler2D tUnder; uniform vec2 uScreen; uniform float uThick; uniform float uBend; uniform vec3 uPale; uniform float uDay;
   ${HULL_PARS}
   ${NOISE}
   varying vec3 vP; varying vec3 vSky; varying vec3 vGlow; varying vec2 vLean; varying vec2 vX; varying vec2 vZ;
@@ -128,6 +129,9 @@ const SEEN_F = /* glsl */ `
     // whoever walks in it is still seen by its eyes
     vec2 su = gl_FragCoord.xy / uScreen; vec3 under = texture2D(tUnder, su).rgb;
     a *= 1.0 - 0.8 * (1.0 - smoothstep(0.5, 0.85, a)) * smoothstep(0.25, 1.0, under.r) * smoothstep(0.45, 0.2, under.g / max(under.r, 1e-3));
+    // by day it lies low: dark bodies stand up out of it, above all where they press against the wall
+    a *= 1.0 - uDay * (1.0 - smoothstep(0.03, 0.2, dot(under, vec3(0.2126, 0.7152, 0.0722)))) * mix(0.85, 0.6, smoothstep(1.0, 5.0, beside));
+    a *= 1.0 - 0.45 * uDay * (1.0 - smoothstep(1.0, 4.0, beside));
     vec4 o = vec4(c * a, a);
     // dense air: what lies behind the front of a wave is seen beside its place
     if (uBend > 0.0) {
@@ -159,6 +163,9 @@ export class Haze {
   private readonly box = new THREE.Vector3();
   private readonly size;
   private owed = 0;
+  /** Seconds that the dust has not been carried yet. */
+  private waits = 0;
+  private other = false;
   private now = 0;
   /** Seconds since the last blow: after a while the maps are empty and nothing is computed. */
   private quiet = 1000;
@@ -175,6 +182,8 @@ export class Haze {
     this.mats = { wave: make(WAVE), carry: make(CARRY) };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mats.wave);
     this.quad.frustumCulled = false;
+    this.quad.matrixAutoUpdate = false;
+    this.cam.matrixAutoUpdate = false;
     const target = (size: number): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     this.air = [target(this.size.air), target(this.size.air)];
     this.dust = [target(this.size.dust), target(this.size.dust)];
@@ -184,7 +193,7 @@ export class Haze {
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       uniforms: {
         ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uHull'),
-        tUnder: CLOUD_FRAME.tUnder, uScreen: CLOUD_FRAME.uScreen, tAir: { value: null }, tDust: { value: null }, uBox: { value: this.box }, uNow: { value: 0 }, uDrift: wind, uThick: { value: 1 }, uBend: { value: quality === 'light' ? 0 : 1 }, uPale: { value: new THREE.Vector3(0.4, 0.27, 0.165) },
+        tUnder: CLOUD_FRAME.tUnder, uScreen: CLOUD_FRAME.uScreen, tAir: { value: null }, tDust: { value: null }, uBox: { value: this.box }, uNow: { value: 0 }, uDrift: wind, uThick: { value: 1 }, uBend: { value: quality === 'light' ? 0 : 1 }, uPale: { value: new THREE.Vector3(0.4, 0.27, 0.165) }, uDay: { value: 0 },
       },
     }));
     this.seen.name = 'haze';
@@ -192,6 +201,7 @@ export class Haze {
     this.seen.renderOrder = order;
     this.seen.visible = false;
     scene.add(this.seen);
+    smokes(this.seen, { at: 'vP' });
     // Its shaders are built now: at the first shot that would be felt.
     this.lay(0, 0, 40);
     this.step(1 / 60, []);
@@ -258,11 +268,16 @@ export class Haze {
     const n = this.quiet > 2.5 ? 0 : Math.min(4, Math.ceil(this.owed / most));
     for (let i = 0; i < n; i++) this.step(Math.min(most, this.owed / n), jolts);
     this.owed = 0;
-    this.carry(Math.min(dt, 0.05));
+    // Dust is slow: every other picture is enough for it, and saves a pass.
+    this.waits += dt;
+    this.other = !this.other;
+    if (this.other && this.waits < 0.03) return;
+    this.carry(Math.min(this.waits, 0.07));
+    this.waits = 0;
   }
 
-  /** `thick` = how much of it is seen; `pale` = the colour of its dust, by night lighter. */
-  show(thick: number, pale: number, bend: boolean): boolean {
+  /** `thick` = how much of it is seen; `pale` = the colour of its dust, by night lighter; `day` 0-1: it lies low, so that bodies are not paled by it. */
+  show(thick: number, pale: number, bend: boolean, day: number): boolean {
     const { uniforms } = this.seen.material;
     const set = (key: string, value: unknown): void => {
       (uniforms[key] as THREE.IUniform).value = value;
@@ -273,6 +288,7 @@ export class Haze {
     set('tDust', this.dust[0].texture);
     set('uNow', this.now);
     set('uThick', thick * fade);
+    set('uDay', day);
     (uniforms.uPale as { value: THREE.Vector3 }).value.set(0.4, 0.27, 0.165).multiplyScalar(pale);
     if (!bend) set('uBend', 0);
     return this.seen.visible;

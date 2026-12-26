@@ -19,7 +19,9 @@ import { C } from '../tiers';
 import { BEAD, catches, Embers, fallen, FLUNG, flung, landing, Veils, type Fall, type V3 } from './embers';
 import { Bend } from '../gl/bend';
 import { SHAPE } from '../gl/sprites';
+import { Crusts } from './crusts';
 import { Melts } from './iron';
+import type { Blow as Struck } from './soil';
 import { Plumes, type Plume, type PlumeLook } from './plumes';
 import type { Post } from './rockets';
 import { Roots } from './roots';
@@ -105,6 +107,8 @@ const SHOT = { ring: 1.9, runs: 0.17, collar: 9, sparks: 15, jolt: 0.08, flash: 
  */
 const AFTER = { seconds: 2.5, bright: 0.16 } as const;
 /** The burst: tiles of its tear in the air, and in how many seconds; seconds of its light, tiles of its body, pieces of the case. */
+/** Seconds until the marks under burning iron have become old ones. */
+const BURIES = 2;
 const BURST = { ring: 2.6, runs: 0.12, flash: 0.1, wide: 0.8, shards: 6, scraps: 30, flames: 9, tears: 0.3 } as const;
 /** Behind the canister: tiles of its streak of light; rags of haze, how bright, and seconds until they are gone. */
 const LANCE = { long: 2.1, rags: 16, haze: 0.12, gone: 0.5 } as const;
@@ -228,6 +232,7 @@ interface Ground {
   slant: number;
   age: number;
   ease: number;
+  seed: number;
 }
 /** A great lump that has just struck: the dust it kicks up, and which way. */
 interface Blow {
@@ -266,6 +271,9 @@ export class Thermite implements Guest {
   private threads: Round[] = [];
   private readonly rings: Rings;
   private readonly bends: Bend[];
+  /** Pieces of it that a blow tears out. */
+  private readonly crusts: Crusts;
+  private readonly deaf: () => void;
   private bursts: Burst[] = [];
   private blows: Blow[] = [];
   private grounds: Ground[] = [];
@@ -290,7 +298,7 @@ export class Thermite implements Guest {
     this.models.begin();
     this.models.end();
     stage.scene.add(this.models);
-    this.melts = new Melts(stage.over, stage.renderer, quality, posts.length + 1, wind);
+    this.melts = new Melts(stage.over, stage.renderer, quality, posts.length + 1, wind, stage.soil);
     this.soaks = new Soaks(stage.over, 100 + 60 * posts.length, -2, 2.5);
     // Sparks fly above the smoke. In the light quality what lies over the picture is drawn at half the size: too coarse for them.
     const above = quality === 'light' ? stage.scene : stage.over;
@@ -299,6 +307,8 @@ export class Thermite implements Guest {
     this.veils = new Veils(stage.scene, 80 + 90 * posts.length, 5, wind, [wind[0] * 0.5, wind[1] * 0.5], LUMP);
     this.rings = new Rings(stage.over, -30, FRONT);
     this.bends = posts.map(() => new Bend(stage.over));
+    this.crusts = new Crusts(stage.over, 9);
+    this.deaf = stage.soil.onStruck((b) => this.torn(b));
     this.guns = posts.map((p, i) => ({ ...p, clock: LOAD - 2 - i * 2.2, since: -1, aim: 0, next: 0, target: { x: p.x, y: p.y }, bright: 1 }));
     void this.unpack('root', FIRE).then((b) => (this.roots = b && new Roots(stage.over, 80 + 160 * posts.length, b, 1, WIND.angle)));
     void this.unpack('puff').then((b) => (this.gas = b && new Plumes(stage.over, b, GAS, 4 + posts.length * (SHOT.collar + 1), 3)));
@@ -342,6 +352,7 @@ export class Thermite implements Guest {
   update(dt: number, _board: unknown, show: Show): void {
     if (dt <= 0) return;
     this.now += dt;
+    if (show.passed.gone !== 0) this.slide(show.passed);
     this.watch(dt, show);
     for (const g of this.guns) this.serve(g, dt, show);
     for (const r of this.rounds) {
@@ -381,6 +392,50 @@ export class Thermite implements Guest {
     this.stir(dt);
     this.warm(dt, show);
     this.melts.update(dt);
+    this.crusts.update(dt, show.passed, (x, y, size, heat, seed) => {
+      const l = this.nearest(x, y, 6);
+      if (l) this.melts.pour(l.map, x, y, size * 0.9, seed, 0.05, heat, heat > 0.4 ? 1.5 : 0);
+    });
+  }
+
+  /** The lump of iron that lies nearest to a place, no farther than so many tiles. */
+  private nearest(x: number, y: number, far: number): Lump | undefined {
+    let best: Lump | undefined;
+    for (const l of this.lumps) {
+      if (!l.down || l.stray) continue;
+      const away = Math.hypot(l.hits[0] - x, l.hits[1] - y);
+      if (away < far) [best, far] = [l, away];
+    }
+    return best;
+  }
+  /** Something strikes into the field: pieces of its crust fly. */
+  private torn(b: Struck): void {
+    if (b.deep < 0.3 || !b.throws || b.to) return;
+    const l = this.nearest(b.x, b.y, b.wide + 0.9);
+    if (l) this.crusts.fling(b.x, b.y, b.wide, b.throws * (1 - smoothstep(4, 9, l.age - l.falls)), b.seed, b.deep > 0.7 ? 2 : 1);
+  }
+
+  /** The machine drives: what lies on the ground goes by with it. */
+  private slide({ x, y }: { x: number; y: number }): void {
+    this.melts.slide(x, y);
+    for (const l of this.lumps) {
+      if (l.on < 0) l.at = [l.at[0] - x, l.at[1], l.at[2] - y];
+      l.from = [l.from[0] - x, l.from[1], l.from[2] - y];
+      l.hits = [l.hits[0] - x, l.hits[1] - y];
+      for (const r of l.runs) {
+        r.x -= x;
+        r.y -= y;
+        r.past = r.past.map(([px, py, far]) => [px - x, py - y, far]);
+      }
+    }
+    for (const f of this.grounds) {
+      f.x -= x;
+      f.y -= y;
+    }
+    for (const b of this.blows) {
+      b.x -= x;
+      b.z -= y;
+    }
   }
 
   /** Somewhere one of the great heaps heaves; never two at once, never in step. */
@@ -521,7 +576,7 @@ export class Thermite implements Guest {
     const sheaves = [0, 0.75, 2.2, 4.1].map((a) => first + a + 0.3 * this.chance());
     const map = this.melts.open(at.x, at.y);
     const slant = Math.atan2(at.y - sky.y, at.x - sky.x);
-    const ground: Ground = { ...at, slant, age: 0, ease: 1 };
+    const ground: Ground = { ...at, slant, age: 0, ease: 1, seed: Math.floor(at.x * 97 + at.y * 13) };
     this.grounds.push(ground);
     const rain = this.share(r, show, at, slant);
     const away = (o: Aim): number => Math.hypot(o.x - at.x, o.y - at.y);
@@ -706,6 +761,8 @@ export class Thermite implements Guest {
     const light = this.stage.quality === 'light';
     const reach = (l.bulk > 1 ? BAKE.great : l.bulk < 0.6 ? BAKE.small : BAKE.middle) * (light ? BAKE.light : 1);
     if (!l.stray) {
+      // whatever lies under it is old when the iron is gone
+      if (since < BURIES) this.stage.soil.burns(l.hits[0], l.hits[1], reach + BAKE.chars, dt / BURIES);
       if (since < BAKE.runs) this.melts.gust(l.map, l.hits[0], l.hits[1], reach + BAKE.chars, l.seed + 23, 0, 0, 0, (0.55 * dt) / BAKE.runs);
       if (since < BAKE.runs) this.melts.gust(l.map, l.on < 0 ? x : l.hits[0], l.on < 0 ? z : l.hits[1], reach * (0.55 + (0.45 * since) / BAKE.runs), l.seed + 11, 0, 0, (BAKE.heat * dt) / BAKE.runs);
       else if (k > 0.2) this.melts.gust(l.map, l.hits[0], l.hits[1], reach * 0.8, l.seed + 11, 0, 0, dt * 0.07 * k);
@@ -977,6 +1034,7 @@ export class Thermite implements Guest {
     this.embers.show(this.now);
     this.beads.show(this.now);
     let any = this.melts.light();
+    any = this.crusts.draw() || any;
     any = soaks.end() || any;
     any = (this.roots?.end() ?? false) || any;
     any = this.puffs(rig, calm) || any;
@@ -987,7 +1045,7 @@ export class Thermite implements Guest {
   /** The heat pulls the air in: dust runs low over the ground from outside the rim toward the middle, for a moment, and is gone. */
   private drawn(f: Ground): void {
     for (let i = 0; i < DRAWN.many; i++) {
-      const h = (k: number): number => hash2(i, Math.floor(f.x * 97 + f.y * 13), k);
+      const h = (k: number): number => hash2(i, f.seed, k);
       const since = f.age - DRAWN.from - DRAWN.over * h(111);
       const u = since / DRAWN.lasts;
       if (u <= 0 || u >= 1) continue;
@@ -1287,6 +1345,8 @@ const x = b.x + Math.cos(a) * run + wind[0] * 0.5 * b.age;
     this.models.removeFromParent();
     this.models.dispose();
     this.melts.dispose();
+    this.crusts.dispose();
+    this.deaf();
     this.soaks.dispose();
     this.embers.dispose();
     this.beads.dispose();

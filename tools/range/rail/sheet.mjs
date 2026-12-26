@@ -27,7 +27,7 @@ async function work([sky]) {
   await page.goto(`${pathToFileURL(resolve('dist/rail.html'))}#film`);
   await page.evaluate(async ([sky, look, lead]) => {
     document.getElementById('panel').hidden = true;
-    range.set({ sky });
+    range.set({ sky, big: true });
     while (!range.ready()) { range.film(0); await new Promise((done) => setTimeout(done, 60)); }
     range.start(); range.look(...look); range.wind(lead + 0.3);
     for (let i = 0; i < 9; i++) range.film(1 / 30);
