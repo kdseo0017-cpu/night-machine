@@ -7,7 +7,8 @@
  *           neighbours, cools from the thin ends inward, and sets
  *   light   what the metal shines, spread over the ground around it, and the light of what still falls. One soft field in
  *           the shape of the iron, whatever the number of lumps
- *   smoke   two sheets, a low one and a high one, carried by a restless wind. At the wall it turns aside and runs along it
+ *   smoke   two sheets, a low one and a high one, carried by a restless wind. At the wall it turns aside and runs along it.
+ *           Its third channel stays where it is: how hot the ground itself has become, under the iron and between it
  *
  * Two draws lay it all over the finished picture (gl/post.ts): the ground with its iron, and the veil.
  * [All numbers: Claude, for testing]
@@ -28,7 +29,7 @@ const SHADE = { high: 7, low: 4, light: 0 } as const;
 const STEP = 1 / 160;
 const MOST = 18;
 /** Places that can be fed at once. */
-const ROWS = 640;
+const ROWS = 1200;
 /** Seconds a map is kept after the shot: until the last black iron has faded out. */
 const LASTS = 17;
 
@@ -161,9 +162,13 @@ const BLOW = /* glsl */ `
     l -= dt * (0.12 * l + 0.012 * torn); h -= dt * (0.05 * h + (0.25 * h + 0.02) * smoothstep(0.4, 0.8, torn));
     // thick smoke spreads: left alone it would lie there in flat sheets
     l -= dt * 4.0 * max(l - 0.75, 0.0); h -= dt * 4.0 * max(h - 0.6, 0.0);
+    // the ground: iron that lies on it heats it through, it creeps a little outward, and each place cools at its own pace
+    vec2 o = vec2(uT.x, 0.0); float G = texture2D(tM, vUv).b, round = 0.25 * (texture2D(tM, vUv + o.xy).b + texture2D(tM, vUv - o.xy).b + texture2D(tM, vUv + o.yx).b + texture2D(tM, vUv - o.yx).b);
+    G += (round - G) * min(0.5, dt * 2.2); G -= dt * (0.035 + 0.1 * n2(p * 0.9 + 7.0)) * (0.35 + 0.65 * G);
+    G = clamp(max(G, 0.72 * smoothstep(0.002, 0.012, m.r) * smoothstep(0.35, 0.85, T)), 0.0, 1.0);
     vec2 rim = smoothstep(vec2(0.0), vec2(0.06), vUv) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - vUv);
     float out1 = smoothstep(-0.1, 0.25, nmBeside(p)) * rim.x * rim.y;
-    gl_FragColor = vec4(max(vec2(l, h), 0.0) * out1, 0.0, 1.0);
+    gl_FragColor = vec4(max(vec2(l, h), 0.0) * out1, G * out1, 1.0);
   }`;
 
 /** Shared by the two that are seen. */
@@ -195,7 +200,8 @@ const GROUND_F = /* glsl */ `
     float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(P.xz)); vec3 c = vec3(0.0); float cover = 0.0;
     vec2 mu = (P.xz - uBox.xy) / uBox.z; bool in3 = min(mu.x, mu.y) > 0.0 && max(mu.x, mu.y) < 1.0;
     vec4 m = in3 ? textureLod(tM, mu, 0.0) : vec4(0.0);
-    if (max(L.r, m.a) < 0.004) discard;
+    float G = texture2D(tS, at).b;
+    if (max(max(L.r, m.a), G) < 0.004) discard;
     if (L.r > 0.004 && aboard > 0.0) {
       float r1 = deep(uv + vec2(tx.x, 0.0)), l1 = deep(uv - vec2(tx.x, 0.0)), t1 = deep(uv + vec2(0.0, tx.y)), b1 = deep(uv - vec2(0.0, tx.y));
       float gx = abs(r1 - d0) < abs(d0 - l1) ? r1 - d0 : d0 - l1, gy = abs(t1 - d0) < abs(d0 - b1) ? t1 - d0 : d0 - b1, px = tx.x / vStep.x;
@@ -226,6 +232,14 @@ const GROUND_F = /* glsl */ `
       #endif
       c = albedo * L.rgb * side * aboard; c /= 1.0 + 0.5 * max(c.r, max(c.g, c.b));
     }
+    if (G > 0.01 && beside > -0.02) {
+      // the ground glows through: dark red-brown at the rim, orange toward the middle, torn like embers and never even
+      vec2 w = P.xz + (vec2(n2(P.xz * 1.7), n2(P.xz * 1.7 + 13.0)) - 0.5) * 0.9;
+      float grain = n2(w * 2.3) * 0.42 + n2(w * 5.9 + 4.0) * 0.34 + n2(P.xz * 15.0) * 0.24, k = clamp(G * (1.6 * grain + 0.1) - 0.08, 0.0, 1.0);
+      float low = 1.0 - smoothstep(0.06, 0.2, high), baked = low * smoothstep(0.03, 0.4, G) * uFade, red = 0.55 * k * sqrt(k);
+      vec3 ember = vec3(red, 0.25 * red + 0.045 * pow(smoothstep(0.5, 1.0, k), 1.6), 0.06 * red + 0.004 * smoothstep(0.7, 1.0, k));
+      c = mix(c, c * vec3(0.17, 0.12, 0.1) + vec3(0.012, 0.006, 0.004), baked) + ember * baked; cover = baked * 0.9;
+    }
     if (m.a > 0.004 && beside > -0.02) {
       float low = 1.0 - smoothstep(0.08, 0.24, high);
       float T = m.g / max(m.r, 1e-5), on = smoothstep(0.0022, 0.0065, m.r + (n2(P.xz * 23.0) - 0.5) * 0.003);
@@ -243,7 +257,7 @@ const GROUND_F = /* glsl */ `
       vec2 s = vec2(textureLod(tM, mu + t.xy, 0.0).r - textureLod(tM, mu - t.xy, 0.0).r, textureLod(tM, mu + t.yx, 0.0).r - textureLod(tM, mu - t.yx, 0.0).r) * uBox.z / 0.12;
       vec3 set = vec3(0.012, 0.011, 0.011) + vec3(0.03, 0.03, 0.032) * smoothstep(0.1, 0.9, dot(normalize(vec3(-s.x, 1.0, -s.y)), normalize(vec3(0.5, 0.5, -0.6))));
       float mine = on * low * uFade, burnt = m.a * (1.0 - on) * 0.4 * low * uFade;
-      c = mix(c, iron(h), mine); cover = mine * 0.93;
+      c = mix(c, iron(h), mine); cover = max(cover, mine * 0.93);
       c = mix(c, set, mine * (1.0 - smoothstep(0.08, 0.3, h))); c *= 1.0 - burnt; cover = max(cover, burnt);
     }
     c *= 1.0 - 0.75 * eaten;
@@ -275,19 +289,19 @@ const VEIL_F = /* glsl */ `
     // torn open here and there, so that the dark ground looks through
     s *= mix(0.12, 1.15, smoothstep(0.36, 0.6, n2(q * 0.8 + 3.0) * 0.62 + n2(q * 1.9) * 0.38));
     s *= (0.35 + 1.5 * fine) * mix(0.45, 1.2, smoothstep(0.6, 3.6, nmBeside(vP.xz)));
-    // by day white smoke would hide the iron: at first it lies thin and in patches over the middle, and is thicker at the edge and high up
-    float early = vDay * (1.0 - smoothstep(2.6, 4.6, uAge)), mid = 1.0 - smoothstep(1.6, 4.6, length(vP.xz - uBox.xy - 0.5 * uBox.z) + 1.4 * (n2(q * 0.7 + 9.0) - 0.5));
-    s *= 1.0 - early * mid * vec2(0.92, 0.8) * mix(0.72, 1.0, smoothstep(0.3, 0.6, n2(q * 1.2 + 21.0)));
-    s.g *= 1.0 + 0.5 * early * (1.0 - mid);
+    // over the middle it lies thinner, so that the iron is seen; by day, when it is white, thinner still at first. It gathers at the rim and high up
+    float thin = max(0.52, vDay * (1.0 - smoothstep(2.6, 4.6, uAge))), mid = 1.0 - smoothstep(2.2, 5.6, length(vP.xz - uBox.xy - 0.5 * uBox.z) + 1.4 * (n2(q * 0.7 + 9.0) - 0.5));
+    s *= 1.0 - thin * mid * vec2(0.92, 0.85) * mix(0.8, 1.0, smoothstep(0.3, 0.6, n2(q * 1.2 + 21.0)));
+    s.g *= 1.0 + 0.5 * thin * (1.0 - mid);
     // what is hot under it burns its way through
     vec2 mu = (vP.xz - uBox.xy) / uBox.z; vec4 m = min(mu.x, mu.y) > 0.0 && max(mu.x, mu.y) < 1.0 ? texture2D(tM, mu) : vec4(0.0);
-    s *= 1.0 - 0.75 * smoothstep(0.003, 0.02, m.r) * smoothstep(0.45, 0.9, m.g / max(m.r, 1e-5));
+    s *= 1.0 - 0.9 * smoothstep(0.003, 0.02, m.r) * smoothstep(0.45, 0.9, m.g / max(m.r, 1e-5));
     float e = 0.013; vec2 r1 = texture2D(tS, at + vec2(e, 0.0)).rg - texture2D(tS, at - vec2(e, 0.0)).rg, r2 = texture2D(tS, at + vec2(0.0, e)).rg - texture2D(tS, at - vec2(0.0, e)).rg;
     float k = 0.022; vec4 l = texture2D(tL, at), lx = texture2D(tL, at + vec2(k, 0.0)), l0 = texture2D(tL, at - vec2(k, 0.0)), ly = texture2D(tL, at + vec2(0.0, k)), l2 = texture2D(tL, at - vec2(0.0, k));
     vec3 wide = (l.rgb * 2.0 + lx.rgb + l0.rgb + ly.rgb + l2.rgb) / 6.0; vec2 g = vec2(lx.g - l0.g, ly.g - l2.g) / max(wide.g, 0.01);
     float turn = clamp(-dot(vec2(r1.x + r1.y, r2.x + r2.y), g) * 6.0, -0.8, 1.0);
     // lit from below: warm where it is thin and near the metal, paler and colder higher up
-    vec3 under = l.rgb * vec3(1.0, 0.76, 0.55) * 0.62 * exp(-s.r * 0.55) * (1.0 + turn), over = wide * vec3(0.92, 0.88, 0.84) * 0.34 * exp(-(s.r + s.g) * 0.35) * (1.0 + turn);
+    vec3 under = l.rgb * vec3(1.0, 0.7, 0.46) * 0.5 * exp(-s.r * 0.55) * (1.0 + turn), over = wide * vec3(0.92, 0.88, 0.84) * 0.34 * exp(-(s.r + s.g) * 0.35) * (1.0 + turn);
     under /= 1.0 + 0.75 * under.r; over /= 1.0 + 0.75 * over.r;
     float a1 = 1.0 - exp(-s.r * 0.95), a2 = 1.0 - exp(-s.g * 0.85); a1 *= 0.72; a2 *= 0.66;
     vec3 body = mix(vec3(0.66, 0.66, 0.67), vec3(0.4, 0.39, 0.385), vDay), sky = vSky * (1.0 + 0.35 * turn);
@@ -428,9 +442,9 @@ export class Melts {
   pour(i: number, x: number, y: number, radius: number, seed: number, thick: number, hot: number, fire: number): void {
     this.fields[i]?.feeds.push([x, y, radius, seed, thick, thick * hot, fire, 0]);
   }
-  /** Smoke that is thrown up there, into the low sheet and the high one. */
-  gust(i: number, x: number, y: number, radius: number, seed: number, low: number, high: number): void {
-    this.fields[i]?.gusts.push([x, y, radius, seed, low, high, 0, 0]);
+  /** Smoke that is thrown up there, into the low sheet and the high one; `bakes` = heat it leaves in the ground there. */
+  gust(i: number, x: number, y: number, radius: number, seed: number, low: number, high: number, bakes = 0): void {
+    this.fields[i]?.gusts.push([x, y, radius, seed, low, high, bakes, 0]);
   }
   /** Something that shines, so high over the ground; only for this picture. */
   lamp(i: number, x: number, y: number, high: number, r: number, g: number, b: number): void {

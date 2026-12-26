@@ -238,7 +238,7 @@ export class Veils {
           float a = exp(-since / 1.9) * smoothstep(0.0, 0.03, since) * smoothstep(0.0, 0.12, s - (0.1 + 0.2 * iHow.y)) * smoothstep(0.0, 0.35, position.x) * (0.4 + 0.6 / (1.0 + 4.0 * grown));
           // by day it would be a white curtain before the iron: greyer and thinner
           float day = smoothstep(0.2, 1.0, uSunCol.g * max(uSunDir.y, 0.0));
-          vLight *= 1.0 - 0.35 * day; a *= 1.0 - 0.5 * day;
+          vLight *= 1.0 - 0.35 * day; a *= 0.7 - 0.2 * day;
           vSmoke = vec4(a, grown, iHow.y, since);
           gl_Position = iFrom.w - iWay.w > 8.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
