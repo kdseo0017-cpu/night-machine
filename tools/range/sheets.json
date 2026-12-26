@@ -1,0 +1,22 @@
+{
+  "fire": {
+    "from": "claude/weapons-fire-files:baked/fire",
+    "files": 130,
+    "sha256": "eb6384c7bca2da958c513a1cd78707ffefa4b17a9646a7fa66ffe0cbb8c9e199"
+  },
+  "light": {
+    "from": "claude/weapons-light-files:baked/light-07",
+    "files": 61,
+    "sha256": "2a06594f831810eb11323589bcc5d68f46eea24bea57e6432c6d76eb2a3d9e9b"
+  },
+  "rail": {
+    "from": "claude/weapons-rail-files:baked/rail",
+    "files": 132,
+    "sha256": "248a6990b5929aa00756510427e1bafa10e155cfc659ae25752cda89fdc73237"
+  },
+  "thermite": {
+    "from": "claude/weapons-thermite-files:baked/thermite",
+    "files": 40,
+    "sha256": "9f212353163a5f43964fde7cdff11dcd0947d234f122a86b583c8facf3dca86e"
+  }
+}

@@ -14,8 +14,9 @@
 //   node tools/build.mjs together         -> dist/together.html (all of them on one base; tools/range/TOGETHER.md)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -95,6 +96,31 @@ async function buildForms(packs) {
   await buildPage({ entry: join(range, 'forms.ts'), page: join(range, 'forms.html'), out: `forms${packs.length > 0 ? `-${packs.join('-')}` : ''}.html`, plugins, baked });
 }
 
+/** One number for all sheets of a folder that get into the page: their names and what is in them. */
+function sheetsOf(dir, only) {
+  const files = readdirSync(dir).filter((f) => !only || only.test(f)).sort(), sum = createHash('sha256');
+  for (const f of files) sum.update(`${f} ${createHash('sha256').update(readFileSync(join(dir, f))).digest('hex')}\n`);
+  return { files: files.length, sha256: sum.digest('hex') };
+}
+
+/**
+ * The sheets lie outside git, so an old round of them can stay in the folder unseen, and everything counted with it is wrong
+ * (it happened, 2026-12-26). tools/range/sheets.json says which ones belong to this state.
+ * After fetching a new round on purpose: node tools/build.mjs together --take-sheets, and commit the list.
+ */
+function checkSheets(baked) {
+  const list = join(root, 'tools', 'range', 'sheets.json'), known = JSON.parse(readFileSync(list, 'utf8'));
+  const take = process.argv.includes('--take-sheets'), wrong = [];
+  for (const [dir, only] of baked) {
+    const name = basename(dir), now = sheetsOf(dir, only), entry = known[name];
+    if (entry?.sha256 === now.sha256) continue;
+    if (take && entry) Object.assign(entry, now);
+    else wrong.push(`${name}: ${now.files} files, not the ${entry?.files ?? 0} of ${entry?.from ?? 'any branch'}`);
+  }
+  if (wrong.length > 0) throw new Error(`the baked sheets are not those of this state (tools/range/TOGETHER.md):\n  ${wrong.join('\n  ')}`);
+  if (take) writeFileSync(list, `${JSON.stringify(known, null, 2)}\n`);
+}
+
 /** All weapons on trial on one base: tools/range/TOGETHER.md. */
 async function buildTogether() {
   const range = join(root, 'tools', 'range');
@@ -102,6 +128,7 @@ async function buildTogether() {
   const only = (name) => name !== 'fire' ? undefined : /^(slant|slantb|trio|plate|mouth|mouthb)[.-]/;
   const baked = ['fire', 'light', 'rail', 'thermite'].map((name) => [join(range, 'baked', name), only(name)]);
   for (const [dir] of baked) if (!existsSync(dir)) throw new Error(`no ${dir}: see tools/range/TOGETHER.md`);
+  checkSheets(baked);
   await buildPage({ entry: join(range, 'together.ts'), page: join(range, 'together.html'), out: 'together.html', minify: false, baked });
 }
 

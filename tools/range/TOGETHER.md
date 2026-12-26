@@ -53,6 +53,8 @@ Replace its own files and its sheets; nothing else.
 | Pulse | `fx/pulse.ts`, `fx/press.ts`, `models/kit/pulse.*`, `packs/pulse.ts`; who stands still is told by `held` in `show.ts` and drawn by `models/kit/monster.js` |
 
 The sheets lie on the branches `claude/weapons-*-files` and go to `tools/range/baked/`, which git ignores.
+`tools/range/sheets.json` names the branch and folder of each and a number for its contents; the build stops when a folder holds other ones.
+After fetching a new round (empty the folder first): `node tools/build.mjs together --take-sheets`, and commit the list. Then count again.
 
 ## How a new round of a weapon comes in
 
