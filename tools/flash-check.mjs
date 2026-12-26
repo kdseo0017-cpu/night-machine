@@ -26,6 +26,7 @@
  *        --forms=rockets/box4  the range of the weapons on trial (node tools/build.mjs forms): weapon/form and 1 or 4 of them;
  *                        the first one fires after a second
  *        --rail=1        the range of the railgun (node tools/range/rail/build.mjs): 1 or 2 guns; one browser only
+ *        --apart=0.3   of several weapons on trial: seconds between two of them that fire
  *        --jobs=3        browsers side by side: the time is cut into parts that overlap by a second
  */
 import { readFileSync } from 'node:fs';
@@ -256,9 +257,9 @@ async function open(browser, slot) {
     document.getElementById('panel').hidden = true;
     range.set(o);
     while (!range.ready()) await new Promise((done) => setTimeout(done, 50));
-    range.wind(1);
+    range.wind(1, o.apart);
     globalThis.nightMachine = { film: range.film, painter: range.painter };
-  }, { weapon: FORMS[1], form: FORMS[2], count: +FORMS[3], crowd: 200, sky: HOUR === 12 ? 'day' : 'night', quality: QUALITY, calm: CALM });
+  }, { apart: +flag('apart', 0), weapon: FORMS[1], form: FORMS[2], count: +FORMS[3], crowd: 200, sky: HOUR === 12 ? 'day' : 'night', quality: QUALITY, calm: CALM });
   if (RAIL) await page.evaluate(async (o) => {
     document.getElementById('panel').hidden = true;
     range.set(o);

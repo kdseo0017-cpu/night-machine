@@ -79,7 +79,7 @@ async function buildRange() {
 /** The firing range for weapons that the game does not have yet: `packs` = files of tools/range/packs, whose weapons the page offers. */
 async function buildForms(packs) {
   const range = join(root, 'tools', 'range');
-  const all = readdirSync(join(range, 'packs')).filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3)).sort();
+  const all = readdirSync(join(range, 'packs')).filter((f) => f.endsWith('.ts') && /export const pack\b/.test(readFileSync(join(range, 'packs', f), 'utf8'))).map((f) => f.slice(0, -3)).sort();
   const names = packs.length > 0 ? packs : all;
   for (const name of names) if (!all.includes(name)) throw new Error(`build forms: no tools/range/packs/${name}.ts`);
   const contents = `${names.map((name, i) => `import { pack as p${i} } from './packs/${name}';`).join('\n')}\nexport const packs = [${names.map((_, i) => `p${i}`).join(', ')}];`;

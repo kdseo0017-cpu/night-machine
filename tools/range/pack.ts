@@ -2,6 +2,7 @@
  * What a session that puts weapons on trial hands to the firing range (forms.ts): their models, effects and sounds, some
  * forms of each to choose from. Pictures only: no rule, price or number of the game is in it, and the game never sees it.
  */
+import type { Object3D } from 'three';
 import type { Guest, Stage } from '../../src/ui/look/fx';
 
 /** Where a weapon stands: its middle on the map, in tiles, and which way is outward (0 = +x, a quarter turn = +y). */
@@ -42,6 +43,8 @@ export interface Field {
   strike(who: readonly Struck[]): void;
   /** A shockwave runs out from there: whoever it meets is pushed `far` tiles away, less the further off, and stands dazed. */
   shove(from: { x: number; y: number }, reach: number, far: number, seconds: number): void;
+  /** Each of them stands stunned where it is from `after` seconds on, for so many seconds. Nobody is pushed. */
+  stun(who: readonly { id: number; after: number; seconds: number }[]): void;
   /** What kind of monster that one is, as the game's config names it. */
   kind(id: number): string | undefined;
   /** So hot is this one from now on, in degrees; it cools by the rules of the game. */
@@ -59,8 +62,14 @@ export interface Trial extends Guest {
   set(weapon: string, form: string, places: readonly Place[]): void;
   /** Loaded or not, all of them fire now. */
   fire(): void;
-  /** The first of them fires by itself after so many seconds, the others in turn (for the tools that film). */
-  wind?(seconds: number): void;
+  /** All that it brings into the picture beside the game's own brush (for cost.mjs). */
+  meshes?(): Object3D[];
+  /** The visitor points at one monster: a weapon that is told whom to strike strikes that one. */
+  point?(id: number): void;
+  /** Takes out what it has loaded, or puts it in (for the tools that film). */
+  load?(on: boolean): void;
+  /** The first of them fires by itself after so many seconds, the others in turn (for the tools that film), `apart` seconds one after the other. */
+  wind?(seconds: number, apart?: number): void;
   /** The visitor has clicked on the ground there: the next shot is meant for that place. */
   aimFor?(x: number, y: number): void;
 }

@@ -52,6 +52,8 @@ export interface Plan {
   quiet?: boolean;
   /** Seconds in which the ring of a great blast runs out, if not `SHOVE`. */
   shove?: number;
+  /** One much larger than the rest, slow, that comes from there (tiles from the corner of the base). The game has none yet. */
+  giant?: Spot;
 }
 
 const GUNS: readonly Spot[] = [[4, 0], [0, 0], [8, 0], [8, 4], [2, 0], [6, 0], [0, 4], [8, 2], [0, 2], [8, 6], [0, 6], [8, 8]];
@@ -99,6 +101,8 @@ const WAVE_PAUSE = 6;
 /** What the look from before asks for, and the rules have since named another way: every stone outside was a rock. */
 const OLD_WORDS = { rocks: { def: 'rock' } };
 
+const STILL = 100_000;
+
 let made = 0;
 
 export class Arena {
@@ -125,6 +129,8 @@ export class Arena {
       battle: {
         ...battle,
         ...OLD_WORDS,
+        // [Claude, for testing]
+        monsters: { ...battle.monsters, giant: { ...battle.monsters.shelled!, size: 3, speed: 0.4 } },
         era: { ...battle.era, on: false },
         raids: { ...battle.raids, on: false, stuckSeconds: PLENTY },
         structures: { ...battle.structures, wall: { ...battle.structures.wall, hp: 1e9 }, door: { ...battle.structures.door, hp: 1e9 } } as typeof battle.structures,
@@ -175,7 +181,14 @@ export class Arena {
     this.ready = this.launchers.map((_, i) => 1.2 + i * (WAVE_PAUSE / Math.max(1, plan.waves)));
     // The first ones are close enough not to be waited for, and far enough for the guns to be seen waking.
     const [near, far] = plan.first ?? [11, 17];
+    if (plan.giant) this.giant();
     for (let i = 0; i < plan.crowd; i++) if (plan.heaps) this.heap(true); else this.spawn(near + this.chance() * (far - near));
+  }
+
+  private giant(): void {
+    const { b } = this.session.board();
+    const [x, y] = this.plan.giant!;
+    b.monsters.push(makeMonster(this.config, b.nextId++, 'giant', b.deck.x + x, b.deck.y + y));
   }
 
   /** Not `Math.random`: two measurements must see the same crowd. */
@@ -270,6 +283,7 @@ export class Arena {
       if (aim) aim.reload = 1000;
     }
     if (this.plan.quiet) for (const aim of Object.values(b.aiming)) aim.reload = 1000;
+    this.holdStill(seconds * session.speed);
     const events = session.frame(seconds).filter((e) => e.type !== 'raid.alarm');
     this.waves = [];
     if (b.leverDown) this.starting = false;
@@ -353,6 +367,36 @@ export class Arena {
     }
     d.outStale = true;
     return met;
+  }
+
+  private held: { id: number; after: number; left: number; slow: boolean }[] = [];
+  /** They stop where they are, each after its own time, and go on after so many seconds. */
+  stun(who: readonly { id: number; after: number; seconds: number }[]): void {
+    for (const { id, after, seconds } of who) {
+      const was = this.held.find((h) => h.id === id);
+      if (was && was.after <= 0) was.left = Math.max(was.left, after + seconds);
+      else if (!was) this.held.push({ id, after, left: seconds, slow: false });
+    }
+  }
+  private holdStill(seconds: number): void {
+    const { b } = this.session.board();
+    for (const h of this.held) {
+      const m = b.monsters.find((x) => x.id === h.id);
+      if (!m) h.left = 0;
+      const waits = h.after > 0;
+      h.after -= seconds;
+      if (!m || h.after > 0) continue;
+      if (waits) {
+        m.wake = this.session.world.clock.tick + Math.round(h.left * this.config.tickRate);
+        // In the middle of a step it stays there: the rest of the step takes for ever, until it is let go.
+        if (m.cost > 0) h.slow = true;
+        else this.free(m);
+        if (h.slow) [m.cost, m.progress] = [m.cost * STILL, m.progress * STILL];
+      }
+      h.left -= seconds;
+      if (h.left <= 0 && h.slow) [m.cost, m.progress] = [Math.round(m.cost / STILL), Math.floor(m.progress / STILL)];
+    }
+    this.held = this.held.filter((h) => h.left > 0);
   }
 
   /** Takes these off the map: what killed them has no rules yet. */

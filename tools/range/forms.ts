@@ -6,12 +6,24 @@
 import { packs } from 'packs';
 import type { GameEvent } from '../../src/sim/types';
 import type { Quality } from '../../src/ui/painter';
+import { KIT } from '../../src/ui/look/kit';
+import { shelled } from '../../src/ui/look/kit/things';
 import { NO_SIGNS } from '../../src/ui/signs';
 import { LookPainter } from '../../src/ui/look/painter';
 import { Show } from '../../src/ui/show';
 import { Arena, type Plan } from './arena';
 import { Mixer } from './mixer';
 import type { Field, Pack, Place, Trial } from './pack';
+
+/** How much larger than the shelled one the giant is drawn. The game has no such monster yet. [Claude, for testing] */
+const GIANT = 1.75;
+KIT.giant = {
+  ...shelled,
+  say(s, w, one) {
+    shelled.say(s, w, one);
+    w.scale = GIANT * (typeof w.scale === 'number' ? w.scale : 1);
+  },
+};
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 type Sky = 'day' | 'night' | 'dark';
@@ -29,7 +41,7 @@ interface Settings {
 
 const weapons = packs.flatMap((pack) => pack.weapons.map((weapon) => ({ pack, weapon })));
 const first = weapons[0]!;
-const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 200, sky: 'night', quality: 'high', slow: 1, beside: false };
+const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 40, sky: 'night', quality: 'high', slow: 1, beside: false };
 const chosen = (): { pack: Pack; weapon: Pack['weapons'][number] } => weapons.find((w) => w.weapon.id === set.weapon) ?? first;
 const form = (): Pack['weapons'][number]['forms'][number] => {
   const { forms } = chosen().weapon;
@@ -61,7 +73,8 @@ function spots(): Place[] {
   const n = (from: number): Place => ({ x: beside(from), y: deep / 2, angle: -Math.PI / 2 });
   if (chosen().weapon.row) return [...ROW[set.count].map(n), ...(set.count === 8 ? [2, 5].flatMap((y): Place[] => [{ x: 9 - deep / 2, y: beside(y), angle: 0 }, { x: deep / 2, y: beside(y), angle: Math.PI }]) : [])];
   if (set.count === 1) return [n(wide > 1 ? 3 : 4)];
-  return [n(wide > 1 ? 1 : 2), n(6), { x: 9 - deep / 2, y: beside(4), angle: 0 }, { x: deep / 2, y: beside(4), angle: Math.PI }];
+  const two = [n(wide > 1 ? 1 : 2), n(6)];
+  return set.count === 2 ? two : [...two, { x: 9 - deep / 2, y: beside(4), angle: 0 }, { x: deep / 2, y: beside(4), angle: Math.PI }];
 }
 
 const HEAPS = [{ x: 5.5, y: -9.5, r: 4.1, share: 60 }, { x: -5.5, y: -6.5, r: 2.4, share: 21 }, { x: 14, y: -6, r: 2.2, share: 19 }, { x: -3.5, y: -12.5, r: 2.2, share: 17 }, { x: 13.5, y: -12.5, r: 2.4, share: 21 }];
@@ -80,8 +93,9 @@ function open(): Arena {
   const heaps = set.weapon === 'rockets' && set.count === 1 && set.crowd > 100 ? HEAPS : undefined;
   const plan: Plan = {
     ...(heaps ? { heaps } : {}), blocks,
-    turrets: set.beside ? [[2, 0]] : [], lamps: row ? [] : [[0, 0], [8, 0]], mortars: set.beside ? [[5, 0]] : [], flames: [], shells: row ? 6 : chosen().weapon.shells ?? 0, steps: [], waves: 0,
-    crowd: set.crowd, from: row || set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
+    ...(set.weapon === 'pulse' ? { giant: [set.count === 1 ? 5 : 3, -7] as const } : {}),
+    turrets: set.beside ? [[wide > 1 ? 2 : 3, 0]] : [], lamps: row ? [] : [[0, 0], [8, 0]], mortars: set.beside ? [[5, 0]] : [], flames: [], shells: row ? 6 : chosen().weapon.shells ?? 0, steps: [], waves: 0,
+    crowd: set.crowd, from: set.count === 8 ? ['n', 'e', 'n', 'w'] : row || set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
     first: row || set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: row || set.count === 1 ? 8 : 4,
     without: (o) => [0, 1].some((dx) => [0, 1].some((dy) => taken(o.x + dx, o.y + dy))),
   };
@@ -90,6 +104,8 @@ function open(): Arena {
   return made;
 }
 
+/** Those that are to stand stunned, each from its own moment on. */
+let held: { id: number; after: number; seconds: number }[] = [];
 const field: Field = {
   strike(who) {
     const { b } = arena.session.board();
@@ -113,6 +129,10 @@ const field: Field = {
       v.stun = Math.max(v.stun, p.after + seconds);
       v.driven = p.angle;
     }
+  },
+  stun(who) {
+    arena.stun(who);
+    for (const s of who) held.push({ ...s });
   },
   kind: (id) => show.monsters.get(id)?.def,
   warm(id, degrees) {
@@ -150,6 +170,7 @@ function centre(): void {
 }
 
 function start(): void {
+  held = [];
   arena = open();
   settle();
   aim();
@@ -176,9 +197,8 @@ function offer(): void {
   for (const f of chosen().weapon.forms) button('forms', 'form', f.id, f.name);
   const { row } = chosen().weapon;
   byId('counts').replaceChildren();
-  for (const n of row ? [1, 2, 4, 8] : [1, 4]) button('counts', 'count', String(n), `${n}대`);
-  byId('compare').hidden = !row;
-  if (!row && set.count !== 4) set.count = 1;
+  for (const n of row ? [1, 2, 4, 8] : [1, 2, 4]) button('counts', 'count', String(n), `${n}대`);
+  if (!row && set.count === 8) set.count = 4;
 }
 for (const { weapon } of weapons) button('weapons', 'weapon', weapon.id, weapon.name);
 
@@ -232,16 +252,25 @@ byId('sound').addEventListener('click', () => {
 addEventListener('pointerup', () => (document.activeElement as HTMLElement | null)?.blur?.());
 
 const ratio = (): number => show.camera.width / Math.max(1, innerWidth);
-let pressed = { x: 0, y: 0 };
+let dragged = 0;
 view.addEventListener('pointerdown', (e) => {
+  dragged = 0;
   view.setPointerCapture(e.pointerId);
-  pressed = { x: e.clientX, y: e.clientY };
 });
-// A click on the ground, not a drag: the next shot is meant for that place.
+// Pointed at a monster: that one is meant.
 view.addEventListener('pointerup', (e) => {
-  if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 5) trial.aimFor?.(show.camera.tileX(e.clientX * ratio()), show.camera.tileY(e.clientY * ratio()));
+  if (dragged > 6) return;
+  const { camera } = show, x = camera.tileX(e.clientX * ratio()), y = camera.tileY(e.clientY * ratio());
+  trial.aimFor?.(x, y);
+  let id = -1, best = 1.4;
+  for (const [one, v] of show.monsters) {
+    const far = Math.hypot(v.x - x, v.y - y);
+    if (far < best) [id, best] = [one, far];
+  }
+  if (id >= 0) trial.point?.(id);
 });
 view.addEventListener('pointermove', (e) => {
+  dragged += Math.abs(e.movementX) + Math.abs(e.movementY);
   if (e.buttons > 0) show.camera.pan(e.movementX * ratio(), e.movementY * ratio());
 });
 view.addEventListener(
@@ -278,6 +307,14 @@ function step(real: number, blind = false): void {
   show.camera.keepOn(width, height);
   mixer.ear = { x: show.camera.x, half: show.camera.width / show.camera.scale / 2 };
   mixer.pass(passed, set.slow);
+  for (const h of held) {
+    h.after -= passed;
+    const v = show.monsters.get(h.id);
+    if (h.after > 0 || !v) continue;
+    v.stun = Math.max(v.stun, h.seconds);
+    h.seconds = 0;
+  }
+  held = held.filter((h) => h.seconds > 0);
   show.update(session, passed);
   unseen += passed;
   if (blind) return;
@@ -314,7 +351,8 @@ if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
   fire: () => trial.fire(),
   /** The lever: up = the guns go to sleep. */
   pull: (down: boolean) => arena.pull(down),
-  wind: (seconds: number) => trial.wind?.(seconds),
+  load: (on: boolean) => trial.load?.(on),
+  wind: (seconds: number, apart?: number) => trial.wind?.(seconds, apart),
   ready: () => trial.ready(),
   film: (real: number, blind = false) => {
     filming = true;
