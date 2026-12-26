@@ -202,6 +202,7 @@ export class Pulse {
     this.now += dt;
     this.dents.update(this.now, show.ground);
     for (const s of this.shots) {
+      for (const c of s.caught.values()) if (c.big && c.until < s.end && s.t < c.until && s.t + dt >= c.until && show.monsters.has(c.id)) this.hold.play('rip', { x: s.x, y: s.y });
       const was = s.t, passed = (at: number): boolean => was < at && s.t >= at;
       s.t += dt;
       if (passed(PULSE.waves)) this.hold.play('thump', s.gun);
@@ -213,7 +214,10 @@ export class Pulse {
       }
       if (s.t >= OUT && s.t < s.end) {
         this.take(s, board, show);
-        if (passed(OUT)) this.stand(s);
+        if (passed(OUT)) {
+          this.stand(s);
+          this.hold.play('slam', s);
+        }
         if (s.t >= OUT + s.hums * HUM && s.end - s.t > 0.2) {
           s.hums++;
           this.hold.play('swell', s);
@@ -488,7 +492,8 @@ export class Pulse {
       }
       const still = smoothstep(0.02, 0.3, b) * (1 - smoothstep(0, LIFT.drops, f));
       for (const q of s.ribbons) hang.ribbon(q.x, ground + q.h * up, q.y, q.long, q.wide, q.turn, q.seed, air, mix(0.4, 0.5, sun) * still);
-      hang.air(s.x, ground + 0.05, s.y, s.radius, 0, seed, h(1, 2), 0.6 * (1 - sun) * smoothstep(0.03, 0.3, b) * (1 - smoothstep(0, PRESS.falls * 0.7, f)));
+      // By night the slam itself is seen by what it throws up: for a blink the air is thicker.
+      hang.air(s.x, ground + 0.05, s.y, s.radius, 0, seed, h(1, 2), 0.6 * (1 - sun) * smoothstep(0, 0.07, b) * (1 + (this.calm ? 0 : 0.7) * Math.exp(-b * 7)) * (1 - smoothstep(0, PRESS.falls * 0.7, f)));
       if (!this.lean && f < 0) this.sparks(s, ground, b, sun);
     }
     // All of it strikes the ground at one moment: low dust under each, no two alike; nothing runs outward.
@@ -530,7 +535,7 @@ export class Pulse {
   /** It is slammed down: one front runs out, and what lay loose at the rim jumps. */
   private blow(s: Shot, brush: Strokes, ground: number, b: number, puff: (x: number, up: number, y: number, size: number, alpha: number, turn: number, seed: number) => void): void {
     const h = (i: number, k: number): number => hash2(i, s.seed, k), u = b / PRESS.shock;
-    if (u < 1) this.press.shock(s.x, ground + 0.45, s.y, s.radius * 2.1, s.radius * (0.35 + 1.6 * (1 - (1 - u) ** 1.7)), s.seed * 3.1, (1 - u) ** 0.7, 0.05 * (1 - this.sun));
+    if (u < 1) this.press.shock(s.x, ground + 0.45, s.y, s.radius * 2.1, s.radius * (0.35 + 1.6 * (1 - (1 - u) ** 1.7)), s.seed * 3.1, (1 - u) ** 0.7, 0.022 * (1 - this.sun));
     if (b < 0.8) for (let i = 0; i < (this.lean ? 12 : 34); i++) {
       const w = h(i, 71) * TAU, k = b / (0.4 + 0.4 * h(i, 72)), at = this.edge(s, w) * (0.55 + 0.45 * h(i, 73)) + 0.9 * (1 - (1 - Math.min(1, k)) ** 3) * h(i, 74), [x, y] = [s.x + Math.cos(w) * at, s.y + Math.sin(w) * at];
       if (k < 1 && !this.aboard(x, y)) puff(x, ground + 0.1 + 0.25 * k * h(i, 75), y, (0.25 + 0.7 * Math.sqrt(k)) * (0.5 + 0.9 * h(i, 76)), 0.5 * smoothstep(0, 0.06, k) * (1 - k) ** 1.5, w + k * 0.5, i + s.seed);
@@ -558,9 +563,9 @@ export class Pulse {
     if (!v || a < 0 || a > 0.7) return;
     const u = a / 0.15;
     if (u < 1) {
-      this.press.shock(v.x, ground + 0.45, v.y, 2.1, 0.5 + 1.1 * u, h(1, 1) * 40, 1 - 0.5 * u, 0.5);
-      for (let i = 0; i < 9; i++) {
-        const w = h(i, 2) * TAU, r = 0.6 + 0.7 * u * h(i, 3), long = 0.25 + 0.5 * h(i, 4), k = (1 - u) * mix(1.3, 2.2, sun), side = w + (h(i, 5) - 0.5) * 1.8;
+      this.press.shock(v.x, ground + 0.45, v.y, 2.1, 0.5 + 1.1 * u, h(1, 1) * 40, 0.8 - 0.5 * u, 0.03);
+      for (let i = 0; i < 16; i++) {
+        const w = (i + h(i, 2)) / 16 * TAU, r = 0.7 + 0.55 * u * h(i, 3), long = 0.2 + 0.65 * h(i, 4) ** 2, k = (1 - u) ** 0.6 * mix(1.5, 2.4, sun) * (0.5 + 0.5 * h(i, 9)), side = w + (h(i, 5) - 0.5) * 2.4;
         this.rays.put(LINE.rail, v.x + Math.cos(w) * r, ground + 0.5, v.y + Math.sin(w) * r, v.x + Math.cos(w) * r + Math.cos(side) * long, ground + 0.6, v.y + Math.sin(w) * r + Math.sin(side) * long, 0.5, 0.2, (VIOLET.r + 0.25) * k, (VIOLET.g + 0.25) * k, (VIOLET.b + 0.1) * k, 0.4 * sun, 0, h(i, 6));
       }
     }

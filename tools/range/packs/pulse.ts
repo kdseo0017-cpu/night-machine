@@ -167,9 +167,23 @@ const swell: Voice = (audio, out, at, power, noise) => {
   for (const [type, pitch, loud] of [['sine', 46, 0.5], ['triangle', 92.5, 0.1], ['sine', 139, 0.035]] as const) tone(audio, out, at, type, pitch, pitch * 0.94, 0.85, loud * power, 0.28);
   rush(audio, out, at + 0.1, noise, 'lowpass', 260, 90, 0.6, 0.12 * power);
 };
-/** The hum breaks off, and the sand falls: fine gravel, all at once. */
+/** It is slammed down: a blow one feels more than hears, a dry crack of the ground on top. */
+const slam: Voice = (audio, out, at, power, noise) => {
+  tone(audio, out, at, 'sine', 74, 24, 0.8, 1.1 * power, 0.004);
+  tone(audio, out, at, 'triangle', 170, 38, 0.24, 0.45 * power, 0.003);
+  rush(audio, out, at, noise, 'bandpass', 1900, 320, 0.09, 0.5 * power, 1.1);
+  rush(audio, out, at + 0.02, noise, 'lowpass', 700, 70, 0.6, 0.55 * power);
+};
+/** Something large tears itself out: a short rip that rises. */
+const rip: Voice = (audio, out, at, power, noise) => {
+  rush(audio, out, at, noise, 'bandpass', 500, 2600, 0.15, 0.4 * power, 1.6);
+  tone(audio, out, at + 0.12, 'sine', 82, 38, 0.3, 0.45 * power);
+};
+/** The hum breaks off with one crack, and all of it comes down at once: a heavy thud, gravel after it. */
 const fall: Voice = (audio, out, at, power, noise) => {
-  tone(audio, out, at, 'sine', 60, 27, 0.35, 0.5 * power);
+  rush(audio, out, at, noise, 'bandpass', 2400, 900, 0.05, 0.6 * power, 1.8);
+  tone(audio, out, at + 0.17, 'sine', 66, 25, 0.5, 0.9 * power);
+  rush(audio, out, at + 0.17, noise, 'lowpass', 600, 80, 0.35, 0.5 * power);
   rush(audio, out, at + 0.2, noise, 'highpass', 2600, 1400, 0.24, 0.2 * power);
   rush(audio, out, at + 0.22, noise, 'bandpass', 900, 480, 0.16, 0.18 * power, 1.4);
 };
@@ -186,6 +200,6 @@ export const pack: Pack = {
       { id: 'five', name: '5초 · 4.5칸', idea: '강화한 뒤: 더 넓고 더 오래 멈춘다.', tiles: [1, 1], numbers: LARGE },
     ],
   }],
-  sounds: { charge, thump, draw, swell, fall, click },
+  sounds: { charge, thump, draw, swell, slam, rip, fall, click },
   make: (stage, field) => new PulseTrial(stage, field),
 };

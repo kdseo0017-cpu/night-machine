@@ -403,6 +403,12 @@ if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
     const { deck } = arena.session.board().b;
     trial.mark?.(x === undefined || y === undefined ? null : { x: deck.x + x, y: deck.y + y });
   },
+  /** Breaks every `nth` that stands there, as a blast would: to see what becomes of them. */
+  smash: (x: number, y: number, reach: number, nth = 1) => {
+    const { b } = arena.session.board();
+    const at = [...show.monsters].filter(([, v]) => Math.hypot(v.x - b.deck.x - x, v.y - b.deck.y - y) < reach);
+    field.strike(at.filter((_, i) => i % nth === 0).map(([id, v]) => ({ id, angle: Math.atan2(v.y - b.deck.y - y, v.x - b.deck.x - x), thrown: 0.5, heat: 0 })));
+  },
   ready: () => trial.ready() && (mate?.ready() ?? true),
   film: (real: number, blind = false) => {
     filming = true;

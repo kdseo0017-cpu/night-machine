@@ -77,8 +77,8 @@ const FRAG = (lean: boolean): string => /* glsl */ `
       shade = -0.92 * smoothstep(0.0, 0.75, much) * vC.w; 
     } else if (kind < 2.5) {
       // one front that runs out: it lifts what it passes, pale before it and dark behind
-      float a = atan(vP.y, vP.x), own = nz(vec2(cos(a), sin(a)) * 1.9 + seed), at = r - vC.x * (0.88 + 0.24 * own), wide = 0.34 + 0.25 * own;
-      float front = smoothstep(wide, 0.0, at) * smoothstep(-wide * 2.4, 0.0, at);
+      float a = atan(vP.y, vP.x), own = nz(vec2(cos(a), sin(a)) * 1.9 + seed), at = r - vC.x * (0.88 + 0.24 * own), wide = (0.34 + 0.25 * own) * min(1.0, 0.2 + vB.x * 0.13);
+      float front = smoothstep(wide, 0.0, at) * smoothstep(-wide * 2.4, 0.0, at) * smoothstep(0.35, 0.8, r / max(vC.x, 0.1));
       dense = front * out1 * (0.45 + 0.8 * own) * smoothstep(1.13, 0.95, r / vB.x); free = 1.0;
       push = way * ${SHIFT.shock.toFixed(2)}; split = 0.03;
       shade = (at > 0.0 ? 0.5 : -0.5) * smoothstep(0.0, 0.12, abs(at)) * (0.6 + 0.6 * dot(way, sky));
