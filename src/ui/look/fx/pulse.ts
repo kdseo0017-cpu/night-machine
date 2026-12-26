@@ -56,6 +56,9 @@ const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const near = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
+/** Half the width of the cone where it ends, by its length. */
+const halfOf = (long: number): number => Math.min(2, 0.5 + PRESS.spread * long * 0.45);
+
 /** What the range does for it. */
 export interface Hold {
   /** They stand stunned: each from `after` seconds on, for so many seconds. */
@@ -99,6 +102,8 @@ interface Shot {
   struck: boolean;
   caught: Caught[];
   links: Link[];
+  /** Those that the waves have met on their way. */
+  met: Set<number>;
 }
 interface Gun extends Stand {
   i: number;
@@ -158,7 +163,7 @@ export class Pulse {
     g.loaded = 0;
     const light = this.now - this.last < NEIGHBOUR ? 0.15 : 1;
     if (light === 1) this.last = this.now;
-    this.shots.push({ gun: g, target: id, x: at.x, y: at.y, t: 0, seed: this.seeds++, light, struck: false, caught: [], links: [] });
+    this.shots.push({ gun: g, target: id, x: at.x, y: at.y, t: 0, seed: this.seeds++, light, struck: false, caught: [], links: [], met: new Set() });
     this.hold.play('charge', g);
     return true;
   }
@@ -196,6 +201,7 @@ export class Pulse {
         }
         if (s.t >= HIT) this.strike(s, board, show);
       }
+      if (s.t > PULSE.waves && was < HIT + 0.05) this.jolt(s, show);
       for (const c of s.caught) {
         const v = show.monsters.get(c.id);
         if (!v) continue;
@@ -210,6 +216,20 @@ export class Pulse {
       }
     }
     this.shots = this.shots.filter((s) => s.t < HIT + PULSE.ring + PULSE.stun[1] + 0.3);
+  }
+
+  /** Whoever stands in the way of the waves is knocked aside and forward a little when the first of them is there. */
+  private jolt(s: Shot, show: Show): void {
+    const { gun: g } = s, [dx, dy] = [s.x - g.x, s.y - g.y], long = Math.max(0.5, Math.hypot(dx, dy)), [c, d] = [dx / long, dy / long];
+    const front = long * clamp01((s.t - PULSE.waves) / PRESS.flight);
+    for (const [id, v] of show.monsters) {
+      const ahead = (v.x - g.x) * c + (v.y - g.y) * d, side = (v.y - g.y) * c - (v.x - g.x) * d;
+      if (ahead < 0.3 || ahead > front || Math.abs(side) > halfOf(long) * (0.35 + 0.65 * (ahead / long)) || s.met.has(id)) continue;
+      s.met.add(id);
+      const k = id === s.target ? 0.1 : 0.26, aside = Math.sign(side || 1) * 0.45;
+      v.kx += (c - d * aside) * k;
+      v.ky += (d + c * aside) * k;
+    }
   }
 
   private strike(s: Shot, board: Board, show: Show): void {
@@ -286,7 +306,7 @@ export class Pulse {
       rig.flash(x + Math.cos(g.aim) * 0.5, h + 0.3, y + Math.sin(g.aim) * 0.5, 4.2, PALE, 5 * face * mix(0.4, 1, s.light) * soft);
       if (a < 0) continue;
       const up = smoothstep(0, calm ? 0.2 : 0.04, a);
-      rig.flash(s.x, GROUND_Y + 1.7, s.y, PULSE.radius * 2.6, VIOLET, up * (42 * Math.exp(-a / 0.2) * s.light + 11 * (1 - smoothstep(0.15, 1.9, a))) * soft);
+      rig.flash(s.x, GROUND_Y + 1.7, s.y, mix(2.2, PULSE.radius * 2.6, ringAt(a / 0.3)), VIOLET, up * (mix(46, 24, this.sun) * Math.exp(-a / 0.2) * s.light + 11 * (1 - smoothstep(0.15, 1.9, a))) * soft);
     }
   }
 
@@ -308,8 +328,8 @@ export class Pulse {
       });
       // The thin shaft of its light in the air, by night only.
       const beam = (1 - sun) * this.power(g) * (1 - 0.55 * g.lock) * 0.17, [x, h, y] = this.glass(g), wide = mix(0.95, 1.5, g.lock);
-      if (beam > 0.004) rays.put(LINE.shaft, x, h, y, g.look.x, ground + 0.15, g.look.y, 0.13, wide, COLD.r * beam, COLD.g * beam, COLD.b * beam, 0, 0, g.i, 0.2);
-      const halo = this.power(g) * mix(0.16, 0.06, sun);
+      if (beam > 0.004) rays.put(LINE.shaft, x, h, y, g.look.x + Math.cos(g.aim) * 0.5 * (1 - g.lock), ground + 0.15, g.look.y + Math.sin(g.aim) * 0.5 * (1 - g.lock), 0.13, wide, COLD.r * beam, COLD.g * beam, COLD.b * beam, 0, 0, g.i, 0.2);
+      const halo = this.power(g) * mix(0.16, 0.05 + 0.16 * g.lock, sun);
       brush.disc(x, h + 0.02, y, 0.62, COLD.r * halo, COLD.g * halo, COLD.b * halo);
       // The faint light of the chip on the iron round it.
       if (g.loaded >= 1) brush.disc(g.x - Math.cos(g.aim) * PLAN.socket.back, WALL_H + PLAN.socket.up + 0.08, g.y - Math.sin(g.aim) * PLAN.socket.back, 0.62, 0.055 * breath, 0.034 * breath, 0.16 * breath);
@@ -328,7 +348,7 @@ export class Pulse {
     const { gun: g, t } = s;
     const h = (i: number, k: number): number => hash2(i, s.seed, k);
     const [x0, h0, y0] = this.mouth(g), long = Math.max(0.6, Math.hypot(s.x - x0, s.y - y0)), way = Math.atan2(s.y - y0, s.x - x0);
-    const [ca, sa] = [Math.cos(way), Math.sin(way)], half = Math.min(2, 0.5 + PRESS.spread * long * 0.45);
+    const [ca, sa] = [Math.cos(way), Math.sin(way)], half = halfOf(long);
     const dust = DUST.night.map((v, i) => mix(v, DUST.day[i] as number, sun)) as [number, number, number], glint = calm ? 0.5 : 1;
     const puff = (x: number, up: number, y: number, size: number, alpha: number, turn: number, seed: number): void => {
       brush.smoke(x, up, y, size, dust, 1.05, alpha, turn, seed, 0.6);
@@ -336,7 +356,7 @@ export class Pulse {
       if (sun < 0.9) brush.fire(x, up, y, size, DUST.seen[0] * (1 - sun), DUST.seen[1] * (1 - sun), DUST.seen[2] * (1 - sun), alpha, turn, seed);
     };
     const run = t - PULSE.waves;
-    press.cone(x0, h0, y0, way, long, ground + 0.45, half, run, s.seed * 3.7, 1, mix(0.16, 0.3, sun) * glint);
+    press.cone(x0, h0, y0, way, long, ground + 0.45, half, run, s.seed * 3.7, 1, 0.6 * glint);
     // What it blows off the top of its own wall.
     if (run > 0 && run < 0.7) {
       brush.from(false);
@@ -358,6 +378,15 @@ export class Pulse {
       if (far + d * 0 > long) continue;
       puff(x0 + ca * d - sa * side, ground + 0.14 + 0.3 * k, y0 + sa * d + ca * side, 0.26 + 0.6 * k, 0.8 * smoothstep(0, 0.05, b) * (1 - k) ** 1.7, i + b, i + s.seed);
     }
+    // Dust that the waves drag along through the light, low over the heads.
+    if (run > 0 && run < 0.75) for (let i = 0; i < 34; i++) {
+      const b = run - (i % PRESS.waves) * PRESS.apart - 0.03 * h(i, 61);
+      if (b < 0) continue;
+      const go = 1 - (1 - Math.min(1, b / (PRESS.flight * 1.5))) ** 1.8, far = Math.min(long, (0.25 + 0.95 * h(i, 62)) * long * go + 0.2), c = (h(i, 63) + h(i, 64) - 1) * 1.1;
+      const side = c * mix(PRESS.mouth, half, far / long), k = b / 0.7;
+      if (k >= 1) continue;
+      puff(x0 + ca * far - sa * side, ground + 0.5 + 0.25 * h(i, 65), y0 + sa * far + ca * side, 0.16 + 0.2 * h(i, 66) + 0.5 * k, 0.42 * smoothstep(0, 0.04, b) * (1 - k) ** 1.6, i + b * 2, i * 3 + s.seed);
+    }
     const a = t - HIT;
     if (a < 0) return;
     const u = a / PULSE.ring;
@@ -370,7 +399,7 @@ export class Pulse {
       const front = Math.min(stop, PULSE.radius * ringAt(u)), over = Math.max(0, a - born), k = over / 0.9;
       if (k >= 1) continue;
       const d = front * (0.8 + 0.2 * h(i, 23)) + 0.55 * (1 - Math.exp(-over * 5));
-      puff(s.x + Math.cos(w) * d, ground + 0.14 + 0.45 * k, s.y + Math.sin(w) * d, (0.15 + 0.32 * h(i, 24) ** 2) * (1 + 0.6 * Math.min(1, u)) + 0.55 * k, (0.4 + 0.45 * h(i, 25)) * whole * smoothstep(0.05, 0.3, u) * (1 - k) ** 1.8, w + a, i + s.seed);
+      puff(s.x + Math.cos(w) * d, ground + 0.14 + 0.45 * k, s.y + Math.sin(w) * d, (0.15 + 0.32 * h(i, 24) ** 2) * (1 + 0.6 * Math.min(1, u)) + 0.55 * k, (0.4 + 0.45 * h(i, 25)) * whole * smoothstep(0.22, 0.5, u) * (1 - k) ** 1.8, w + a, i + s.seed);
     }
     // Small stones and tufts of grass jump where it passes.
     for (let i = 0; i < 64; i++) {
@@ -395,13 +424,13 @@ export class Pulse {
   /** Over one that stands stunned: threads that run over its back and down its limbs into the ground, for as long as it lasts. */
   private crawl(c: Caught, age: number, ground: number, brush: Strokes, sun: number): void {
     if (age < 0 || age > c.seconds) return;
-    const end = smoothstep(c.seconds, c.seconds - 0.25, age), many = c.size > 1 ? 5 : 2, r = 0.36 * c.size;
+    const end = smoothstep(c.seconds, c.seconds - 0.25, age), many = c.size > 1 ? (age < 0.16 ? 9 : 5) : 2, r = 0.36 * c.size;
     for (let i = 0; i < many; i++) {
       const beat = Math.floor(age * (7.5 + ((c.seed + i * 3) % 4)) + i * 0.37), h = (k: number): number => hash2(beat * 7 + i, c.seed, k);
       const a = h(51) * TAU, b = a + 0.9 + h(52) * 1.1, foot = h(58) < 0.3;
       const [p, q] = [r * (0.55 + 0.5 * h(53)), r * (foot ? 1.75 : 0.6 + 0.6 * h(54))];
       const top = ground + 0.5 * c.size;
-      this.arcs.put(c.x + Math.cos(a) * p, top, c.y + Math.sin(a) * p, c.x + Math.cos(foot ? a + 0.4 : b) * q, foot ? ground + 0.04 : top, c.y + Math.sin(foot ? a + 0.4 : b) * q, 0.13 * c.size, (0.6 + 0.3 * h(55)) * end, h(56) * 9, 0.01 + 0.003 * c.size, foot ? 0 : 0.12, age < 0.1 ? 0.9 : 0.4 * h(57) ** 2);
+      this.arcs.put(c.x + Math.cos(a) * p, top, c.y + Math.sin(a) * p, c.x + Math.cos(foot ? a + 0.4 : b) * q, foot ? ground + 0.04 : top, c.y + Math.sin(foot ? a + 0.4 : b) * q, 0.13 * c.size, (0.6 + 0.3 * h(55)) * end, h(56) * 9, 0.01 + 0.003 * c.size, foot ? 0 : 0.12, age < (c.size > 1 ? 0.16 : 0.1) ? 1 : 0.4 * h(57) ** 2);
     }
     // What stays between the threads, so that no picture shows it without: a dim violet on the stone.
     const k = end * (1 - 0.45 * (age / c.seconds)) * mix(1, 0.6, sun);
