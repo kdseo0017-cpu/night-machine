@@ -28,7 +28,7 @@ export function poseFeed(o: Rig, s: { x: number; z: number; yaw?: number; glow?:
 export const GREAT: { front: number; up: number; coils: number; hinge: number[]; lift: number };
 export function greatMouth(tip: number, kick: number): [number, number];
 export function buildGreat(): Rig;
-export function poseGreat(o: Rig, s: { x: number; y: number; z: number; aim: number; tip?: number; open: number; heat: number; kick: number; live: number; out: number }): void;
+export function poseGreat(o: Rig, s: { x: number; y: number; z: number; aim: number; tip?: number; open: number; heat: number; kick: number; live: number; out: number; chips?: readonly number[] }): void;
 export const SKY: { up: number; vent: [number, number] };
 export function buildSky(): Rig;
 export function poseSky(o: Rig, s: { x: number; y: number; z: number; open: number; heat: number; kick: number; live: number; out: number }): void;

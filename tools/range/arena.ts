@@ -55,7 +55,7 @@ export interface Plan {
   /** Tiles of wall inside the base, for a gun that stands behind the outer wall. */
   walls?: readonly Spot[];
   /** Another room than the usual one, and where its otters stand. */
-  room?: readonly { def: string; x: number; y: number; turned: boolean }[];
+  room?: readonly { def: string; x: number; y: number; turned: boolean; flipped?: boolean }[];
   otters?: readonly Spot[];
   /** No weapon of the game fires: one wants to see the one on trial. */
   quiet?: boolean;
@@ -188,7 +188,9 @@ export class Arena {
     }
     for (const { x, y, def } of plan.built ?? []) {
       const tile = (home.y + y) * at.width + home.x + x;
-      if (!ground.base[String(tile)]) placeBuilding(ground, this.config, null, tile, def);
+      const there = ground.base[String(tile)];
+      if (there) there.def = def;
+      else placeBuilding(ground, this.config, null, tile, def);
     }
     // Here the walls under the guns stand only now.
     if (plan.built) for (const [def, list] of Object.entries({ turret: plan.turrets, mortar: plan.mortars, flame: plan.flames })) for (const [x, y] of list) placeBuilding(ground, this.config, null, (home.y + y) * at.width + home.x + x, def);

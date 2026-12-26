@@ -96,7 +96,7 @@ export interface MonsterView {
   /** Seconds for which it is still dazed by it. */
   stun: number;
   /** A field holds it: how fast its own time still runs, how far it is pressed down, how bright its eyes and its back are, all 0-1. Set by who draws the field. */
-  held: { pace: number; press: number; eyes: number; sheen: number } | null;
+  held: { pace: number; press: number; lift: number; up: number; eyes: number; sheen: number } | null;
   /** Seconds by which its own time is behind for it. */
   lag: number;
   act: 'stand' | 'walk' | 'strike' | 'push';

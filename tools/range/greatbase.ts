@@ -1,34 +1,31 @@
 /**
- * The great base, four shapes of it, by day and in a battle at night (tools/range/greatbase/README.md): the look of the game and
+ * The great base, three shapes of it, by day and in a battle at night (tools/range/greatbase/README.md): the look of the game and
  * the weapons on trial as they are (mounts.ts). Pictures only. `node tools/build.mjs greatbase`, then `node tools/range/greatbase.mjs`
  */
-import * as THREE from 'three';
 import type { GameEvent } from '../../src/sim/types';
-import { Mesher, paint, tone } from '../../src/ui/look/gl/geo';
-import { materials } from '../../src/ui/look/gl/materials';
 import { KIT } from '../../src/ui/look/kit';
 import { shelled } from '../../src/ui/look/kit/things';
 import type { Guest, Stage } from '../../src/ui/look/fx';
-import type { LightRig as Rig } from '../../src/ui/look/lights';
 import { scheme } from '../../src/ui/look/scheme';
 import { LookPainter, PIXELS } from '../../src/ui/look/painter';
 import type { Quality } from '../../src/ui/painter';
 import { NO_SIGNS } from '../../src/ui/signs';
 import { Show } from '../../src/ui/show';
 import { Arena } from './arena';
-import { boxOf, planOf } from './greatbase/build';
+import { boxOf } from './greatbase/build';
+import { legal } from './greatbase/legal';
 import { BASES, type Base } from './greatbase/plans';
 import { PLANS, type Plan as BeamPlan } from './light/great';
-import { ASH, mountOf, type Id } from './mounts';
-import type { Field } from './pack';
+import { ASH, mountOf, type Ground, type Id } from './mounts';
 import { LightGuest } from './packs/light';
+import { BOW, bowMeets } from './rail/bow';
 import { RailTrial } from './rail/shot';
 
 KIT.giant = shelled;
 document.getElementById('panel')?.remove();
 const view = document.getElementById('view') as HTMLElement;
 
-const set = { base: 'keep', sky: 'night' as 'day' | 'night', crowd: 500, rooms: 1.8, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
+const set = { base: 'ship', sky: 'night' as 'day' | 'night', crowd: 500, rooms: 1.8, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
 /** Seconds after which each kind fires first; two of a kind follow one another as their own files say. */
 let at: Record<string, number> = { rockets: 0.6, autocannon: 0.2, thermite: 0.7, pulse: 3.1, rail: 3.5, light: 3 };
 /** How much of the beam's darkening of the base is left: here all of it is to be seen. */
@@ -46,9 +43,10 @@ show.scene.glow = (...of) => {
 const KEPT_AS = scheme.light.keep.light;
 let paintr: LookPainter;
 let arena: Arena;
+let verdict: unknown;
 let mounted: { ready(): boolean }[] = [];
 
-const field: Field = {
+const field: Ground = {
   strike(who) {
     const { b } = arena.session.board(), ids = new Set<number>();
     for (const { id, angle, thrown, heat } of who) {
@@ -70,6 +68,21 @@ const field: Field = {
     }
   },
   stun: (who) => arena.stun(who),
+  // The front of the slug: here they only stagger where they stand (its own range also throws them over, for the look). [Claude, for testing]
+  sweep({ x, y, angle, long }) {
+    const [c, d] = [Math.cos(angle), Math.sin(angle)];
+    const met: { id: number; after: number; seconds: number }[] = [];
+    for (const [id, v] of show.monsters) {
+      const along = (v.x - x) * c + (v.y - y) * d, beside = -(v.x - x) * d + (v.y - y) * c;
+      const after = along < -0.6 || along > long + 1 ? Infinity : bowMeets(along, beside);
+      if (!Number.isFinite(after)) continue;
+      const seconds = 0.5 + 0.6 * (1 - Math.abs(beside) / BOW.reach);
+      met.push({ id, after, seconds });
+      v.stun = Math.max(v.stun, after + seconds);
+      v.driven = angle + (beside < 0 ? -1 : 1) * Math.PI / 2;
+    }
+    arena.stun(met);
+  },
   kind: (id) => show.monsters.get(id)?.def,
   warm(id, degrees) {
     const m = arena.session.board().b.monsters.find((x) => x.id === id);
@@ -77,30 +90,6 @@ const field: Field = {
   },
   play: () => {},
 };
-
-/** A gangway between two blocks: two girders, plates across them, and the coupling under it. */
-function bridges(stage: Stage, deck: { x: number; y: number }): Guest {
-  const m = new Mesher(), steel = paint('#5b6068', 0.5, 0.5), plate = paint('#6d7178', 0.5, 0.35), dark = paint('#2a2c30', 0.7, 0.3);
-  for (const { x, y, w, h } of here().bridges ?? []) {
-    // Its way is the one along which it has no walls: shorter names for both.
-    const flat = (here().modules.some(({ at: [mx, my] }) => mx + 9 === x && y >= my && y < my + 9));
-    const long = flat ? w : h, wide = flat ? h : w;
-    m.at(deck.x + x + w / 2, 0, deck.y + y + h / 2, flat ? 0 : Math.PI / 2, () => {
-      m.box(0, -0.22, 0, long + 0.3, 0.16, 0.5, dark);
-      for (const s of [-1, 1]) {
-        m.box(0, 0.06, s * (wide / 2 - 0.16), long + 0.5, 0.42, 0.24, steel);
-        for (const e of [-1, 1]) m.box(e * (long / 2 - 0.05), 0.1, s * (wide / 2 - 0.16), 0.5, 0.52, 0.4, tone(steel, 0.8));
-      }
-      for (let i = 0; i < long * 2; i++) m.box(-long / 2 + 0.25 + i * 0.5, -0.04, 0, 0.46, 0.07, wide - 0.5, tone(plate, 0.9 + ((i * 37) % 7) * 0.025));
-    });
-  }
-  // By night one plain lamp over each, or the blocks would look as if nothing joined them.
-  const lamps = set.sky === 'day' ? [] : (here().bridges ?? []).map((g) => [deck.x + g.x + g.w / 2, deck.y + g.y + g.h / 2] as const), warm = new THREE.Color('#ffc88a');
-  const mesh = new THREE.Mesh(m.geometry(), materials().whole);
-  mesh.castShadow = mesh.receiveShadow = true;
-  stage.scene.add(mesh);
-  return { update() {}, light(rig: Rig) { for (const [x, z] of lamps) rig.flash(x, 1.6, z, 4, warm, 5); }, draw() {}, over: () => false, dispose() { mesh.removeFromParent(); mesh.geometry.dispose(); } } as unknown as Guest;
-}
 
 function beam(stage: Stage): { guest: Guest; it: LightGuest } {
   const { at: [x, y], prisms, mark } = here().beam, was = PLANS[1] as BeamPlan, [dx, dy] = [x - was.at.x, y - was.at.y];
@@ -125,7 +114,8 @@ function beam(stage: Stage): { guest: Guest; it: LightGuest } {
 
 function begin(): void {
   scheme.light.keep.light = KEPT_AS * set.keep;
-  const base = here(), day = set.sky === 'day', plan = planOf(base, set.crowd, day);
+  const base = here(), day = set.sky === 'day', { plan, ...told } = legal(base, set.crowd, day);
+  verdict = told;
   arena = new Arena(plan, () => (day ? 12 : 22));
   arena.launching = false;
   const { b, d, cfg } = arena.session.board(), { deck } = b;
@@ -151,7 +141,6 @@ function begin(): void {
     it.empty = day;
     it.set(guns.map((g) => ({ x: g.x - of[0], y: g.y - of[1], angle: g.angle, ...(day ? { aim: g.angle } : {}) })), { x: deck.x + of[0], y: deck.y + of[1], size: 9 });
     it.wind(day ? 1e6 : (at.rail as number) - 1.1 + n * 0.12);
-    it.hide = (ids) => arena.strike(new Set(ids));
     mounted.push(it);
     return it;
   }));
@@ -160,7 +149,6 @@ function begin(): void {
     mounted.push({ ready: () => it.ready });
     return guest;
   });
-  if (base.bridges) paintr.invite((stage) => bridges(stage, deck));
   if (!day) arena.pull(true);
   look();
 }
@@ -207,6 +195,7 @@ function step(real: number, blind = false): void {
   film: step,
   painter: () => paintr.counts(),
   paint: () => paintr,
+  legal: () => verdict,
   board: () => arena.session.board(),
-  bases: BASES.map((b) => ({ id: b.id, name: b.name, modules: b.modules, bridges: b.bridges ?? [], box: boxOf(b), eye: b.eye ?? [0, 0] })),
+  bases: BASES.map((b) => ({ id: b.id, name: b.name, modules: b.modules, near: b.near, box: boxOf(b), eye: b.eye ?? [0, 0] })),
 };

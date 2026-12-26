@@ -1,6 +1,6 @@
 /**
  * Pictures of the great base (tools/range/greatbase/README.md): node tools/build.mjs greatbase, then
- *   node tools/range/greatbase.mjs <folder> [--bases=keep,ship,star,convoy] [--skies=day,night] [--at=3.6] [--size=1920x1080] [--dots=2] [--view=54,x,y] [--when=rail:3.5,light:3] [--warm=7] [--rooms=1.8 --keep=1.7 --crowd=500]
+ *   node tools/range/greatbase.mjs <folder> [--bases=ship,star,grown] [--skies=day,night] [--at=3.6] [--size=1920x1080] [--dots=2] [--view=54,x,y] [--when=rail:3.5,light:3] [--warm=7] [--rooms=1.8 --keep=1.7 --crowd=500]
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,7 +17,7 @@ const times = flag('at', '3.6').split(',').map(Number), look = flag('view', '50'
 const when = Object.fromEntries(flag('when', '').split(',').filter(Boolean).map((p) => p.split(':')).map(([k, v]) => [k, +v]));
 const more = Object.fromEntries(['rooms', 'keep', 'crowd'].filter((k) => flag(k, '')).map((k) => [k, +flag(k, '')]));
 mkdirSync(folder, { recursive: true });
-const jobs = flag('bases', 'keep,ship,star,convoy').split(',').flatMap((base) => flag('skies', 'day,night').split(',').map((sky) => ({ base, sky })));
+const jobs = flag('bases', 'ship,star,grown').split(',').flatMap((base) => flag('skies', 'day,night').split(',').map((sky) => ({ base, sky })));
 
 async function take({ base, sky }, open) {
   const t0 = Date.now();

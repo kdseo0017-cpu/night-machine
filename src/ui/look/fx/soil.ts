@@ -37,6 +37,8 @@ export interface Blow {
   covers?: number;
   /** 0-1: how much of what was molten there flies to the rim; the rest is gone. */
   throws?: number;
+  /** It only pushes the ground down: nothing older is covered, nothing is torn open; what is molten there sinks, and what lands later runs in. */
+  presses?: boolean;
   seed: number;
 }
 
@@ -47,8 +49,9 @@ export const SOIL_NOISE = /* glsl */ `
 /** For the shader of a mark: `nmGives(place in the picture, when it was made, how hot it is 0-1)` = how much of it gives way there to others. */
 export const SOIL_PARS = /* glsl */ `
   uniform sampler2D uSoil; uniform sampler2D uSoilHeat; uniform vec4 uSoilAt;
+  const float SOIL_TILE = ${(1 / SPAN).toFixed(6)};
   float nmGives(vec2 p, float born, float hot) {
-    vec2 uv = (p + uSoilAt.xy) * ${(1 / SPAN).toFixed(6)};
+    vec2 uv = (p + uSoilAt.xy) * SOIL_TILE;
     vec4 s = textureLod(uSoil, uv, 0.0); float heat = textureLod(uSoilHeat, uv, 0.0).r, gives = smoothstep(0.1, 0.35, heat - hot);
     if (s.a > 0.004) {
       float t = s.r / s.a, newer = smoothstep(0.35, 0.8, t - born) * smoothstep(0.0, 0.3, uSoilAt.z - t) * min(s.a, 1.0);
@@ -144,7 +147,7 @@ export class Soil {
   /** Something struck the ground there, just now. */
   struck(blow: Blow): void {
     this.recent.push({ ...blow, age: 0 });
-    this.put(this.blows, blow.x, blow.y, blow.to?.x ?? blow.x, blow.to?.y ?? blow.y, blow.wide, blow.covers ?? 1, blow.deep, blow.seed);
+    if (!blow.presses) this.put(this.blows, blow.x, blow.y, blow.to?.x ?? blow.x, blow.to?.y ?? blow.y, blow.wide, blow.covers ?? 1, blow.deep, blow.seed);
     for (const hears of this.heard) hears(blow);
   }
   /** Something glows there in this picture, from a to b, so wide to either side and so hot, 0-1. */
@@ -253,8 +256,11 @@ export class Soil {
       }
     });
   }
+  /** Counts the places it has been at: marks of an earlier one are gone. */
+  era = 0;
   /** Another place: nothing has struck there yet. */
   clear(): void {
+    this.era++;
     this.recent = [];
     this.blows = [];
     this.hot = [];

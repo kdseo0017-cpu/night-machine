@@ -241,7 +241,7 @@ export class LookPainter implements Painter {
     const tier = tierAt(show.daylight, show.gloom, scheme.light.tiers);
     let dim = 1, sag = 1;
     for (const g of this.fx.guests) {
-      dim *= 1 - (g.dim ?? 0);
+      dim = Math.min(dim, 1 - (g.dim ?? 0)); // the darkest wish wins (ops, 2026-12-26)
       sag *= 1 - (g.sag ?? 0);
       g.adapt?.(tier);
     }

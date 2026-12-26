@@ -25,7 +25,8 @@
  *                        1, 4 or 12 of them; --before = the look from before
  *        --forms=rockets/box4  the range of the weapons on trial (node tools/build.mjs forms): weapon/form and 1 or 4 of them;
  *                        the first one fires after a second
- *        --rail=1        the range of the railgun (node tools/range/rail/build.mjs): 1 or 2 guns; one browser only
+ *        --rail=1        the range of the railgun (node tools/range/rail/build.mjs): 1 or 2 guns; one browser only; --gap=0.2 seconds between them
+ *        --mate   --melee   with --forms=pulse/...: rockets strike into the held crowd; turrets, a mortar and a flamethrower fire too
  *        --apart=0.3   of several weapons on trial: seconds between two of them that fire
  *        --together=late  all weapons on trial on one base (node tools/build.mjs together): a scene of tools/range/together.ts
  *        --jobs=3        browsers side by side: the time is cut into parts that overlap by a second
@@ -261,7 +262,7 @@ async function open(browser, slot) {
     while (!range.ready()) await new Promise((done) => setTimeout(done, 50));
     range.wind(1, o.apart);
     globalThis.nightMachine = { film: range.film, painter: range.painter };
-  }, { apart: +flag('apart', 0), weapon: FORMS[1], form: FORMS[2], count: +FORMS[3], crowd: 200, sky: HOUR === 12 ? 'day' : 'night', quality: QUALITY, calm: CALM });
+  }, { apart: +flag('apart', 0), weapon: FORMS[1], form: FORMS[2], count: +FORMS[3], crowd: 200, sky: HOUR === 12 ? 'day' : 'night', quality: QUALITY, calm: CALM, mate: args.includes('--mate'), melee: args.includes('--melee') });
   if (TOGETHER) await page.evaluate(async (o) => {
     document.getElementById('panel').hidden = true;
     range.set(o);
@@ -278,7 +279,7 @@ async function open(browser, slot) {
     range.look(23, 16.4, 4.4);
     range.wind(0.5);
     globalThis.nightMachine = { film: range.film, painter: range.painter };
-  }, { count: +RAIL[2], sky: HOUR === 12 ? 'day' : 'night', quality: QUALITY, calm: CALM });
+  }, { count: +RAIL[2], gap: +flag('gap', 0.75), sky: HOUR === 12 ? 'day' : 'night', quality: QUALITY, calm: CALM });
   return page;
 }
 

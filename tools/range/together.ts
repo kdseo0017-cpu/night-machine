@@ -11,8 +11,9 @@ import type { Quality } from '../../src/ui/painter';
 import { NO_SIGNS } from '../../src/ui/signs';
 import { Show } from '../../src/ui/show';
 import { Arena, type Plan } from './arena';
-import { ASH, mountOf, MOUNTS, type Id, type Mounted } from './mounts';
-import type { Field, Place } from './pack';
+import { ASH, mountOf, MOUNTS, type Id, type Mounted, type Ground } from './mounts';
+import type { Place } from './pack';
+import { BOW, bowMeets } from './rail/bow';
 
 KIT.giant = shelled;
 const byId = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -91,8 +92,7 @@ function open(): Arena {
   return made;
 }
 
-let held: { id: number; after: number; seconds: number }[] = [];
-const field: Field = {
+const field: Ground = {
   strike(who) {
     const { b } = arena.session.board();
     const ids = new Set<number>();
@@ -115,9 +115,21 @@ const field: Field = {
       v.driven = p.angle;
     }
   },
-  stun(who) {
-    arena.stun(who);
-    for (const s of who) held.push({ ...s });
+  stun: (who) => arena.stun(who),
+  // The front of the slug: here they only stagger where they stand (its own range also throws them over, for the look). [Claude, for testing]
+  sweep({ x, y, angle, long }) {
+    const [c, d] = [Math.cos(angle), Math.sin(angle)];
+    const met: { id: number; after: number; seconds: number }[] = [];
+    for (const [id, v] of show.monsters) {
+      const along = (v.x - x) * c + (v.y - y) * d, beside = -(v.x - x) * d + (v.y - y) * c;
+      const after = along < -0.6 || along > long + 1 ? Infinity : bowMeets(along, beside);
+      if (!Number.isFinite(after)) continue;
+      const seconds = 0.5 + 0.6 * (1 - Math.abs(beside) / BOW.reach);
+      met.push({ id, after, seconds });
+      v.stun = Math.max(v.stun, after + seconds);
+      v.driven = angle + (beside < 0 ? -1 : 1) * Math.PI / 2;
+    }
+    arena.stun(met);
   },
   kind: (id) => show.monsters.get(id)?.def,
   warm(id, degrees) {
@@ -137,7 +149,6 @@ function arm(): void {
   });
 }
 function begin(): void {
-  held = [];
   age = 0;
   arena = open();
   paint.options({ calmFlash: calm, noShake: false, quality: set.quality, joinSteps: false });
@@ -187,14 +198,6 @@ function step(real: number, blind = false): void {
   show.handle(events as GameEvent[], session);
   const { width, height } = session.board().d;
   show.camera.keepOn(width, height);
-  for (const h of held) {
-    h.after -= real;
-    const v = show.monsters.get(h.id);
-    if (h.after > 0 || !v) continue;
-    v.stun = Math.max(v.stun, h.seconds);
-    h.seconds = 0;
-  }
-  held = held.filter((h) => h.seconds > 0);
   show.update(session, real);
   unseen += real;
   if (blind) return;

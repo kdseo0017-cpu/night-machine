@@ -4,7 +4,7 @@ import type { Base, Room } from './plans';
 
 export const SIZE = 9;
 /** The outer wall and the heavy core: reinforced concrete; between two rooms: stone. */
-const OUTER = 'concreteWall', INNER = 'wall';
+const OUTER = 'concreteWall', INNER = 'boundWall';
 type Thing = readonly [string, number, number, boolean?];
 
 const row = (def: string, y: number, xs: readonly number[], turned = false): Thing[] => xs.map((x) => [def, x, y, turned]);
@@ -30,6 +30,25 @@ export function boxOf({ modules }: Base): { x: number; y: number; w: number; h: 
   return { x, y, w: Math.max(...xs) + SIZE - x, h: Math.max(...ys) + SIZE - y };
 }
 
+export interface Great { id: 'rockets' | 'thermite' | 'autocannon' | 'rail' | 'pulse' | 'prism' | 'light'; x: number; y: number; w: number; h: number; on: 'wall' | 'floor'; angle: number; cx: number; cy: number }
+/** Every great gun with the tiles it takes: 2 by 2 around its middle, and behind it a deck of 2 by 1 for the railgun and the rocket launcher. */
+export function greatGuns(base: Base): Great[] {
+  const out: Great[] = [];
+  const add = (id: Great['id'], g: { x: number; y: number; angle: number }, deck: boolean): void => {
+    const [bx, by] = deck ? [-Math.round(Math.cos(g.angle)), -Math.round(Math.sin(g.angle))] : [0, 0];
+    out.push({ id, x: g.x - 1 + Math.min(0, bx), y: g.y - 1 + Math.min(0, by), w: 2 + Math.abs(bx), h: 2 + Math.abs(by), on: 'wall', angle: g.angle, cx: g.x, cy: g.y });
+  };
+  for (const g of base.rockets) add('rockets', g, true);
+  for (const g of base.thermite) add('thermite', g, false);
+  for (const g of base.autocannon) add('autocannon', g, false);
+  for (const { guns } of base.rails) for (const g of guns) add('rail', g, true);
+  for (const g of base.pulse) out.push({ id: 'pulse', x: Math.floor(g.x), y: Math.floor(g.y), w: 1, h: 1, on: 'wall', angle: g.angle, cx: g.x, cy: g.y });
+  for (const [x, y] of base.beam.prisms) out.push({ id: 'prism', x: Math.floor(x), y: Math.floor(y), w: 1, h: 1, on: 'wall', angle: 0, cx: x, cy: y });
+  const [x, y] = base.beam.at;
+  out.push({ id: 'light', x: x - 1.5, y: y - 1.5, w: 3, h: 3, on: 'floor', angle: 0, cx: x, cy: y });
+  return out;
+}
+
 export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stock: Map<string, Record<string, number>> } {
   const key = (x: number, y: number): string => `${x},${y}`;
   const owner = (x: number, y: number): number => base.modules.findIndex(({ at: [mx, my] }) => x >= mx && y >= my && x < mx + SIZE && y < my + SIZE);
@@ -45,46 +64,40 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
       if (gun) taken.add(key(x + i, y + j));
     }
   };
-  for (const g of [...base.rockets, ...base.thermite, ...base.autocannon]) block(g.x - 1, g.y - 1, 2, 2);
-  for (const { guns } of base.rails) for (const g of guns) block(Math.cos(g.angle) > 0 ? g.x - 2 : g.x - 1, g.y - 1, 3, 2);
+  for (const { x, y, w, h, on } of greatGuns(base)) if (on === 'wall') block(x, y, w, h);
   for (const s of base.solid ?? []) block(...s, false);
-  for (const g of base.pulse) taken.add(key(Math.floor(g.x), Math.floor(g.y)));
-  for (const [x, y] of base.beam.prisms) {
-    put(Math.floor(x), Math.floor(y), OUTER, true);
-    taken.add(key(Math.floor(x), Math.floor(y)));
-  }
   for (const [x, y] of [...base.mortars, ...base.flames, ...base.doors]) taken.add(key(x, y));
   // The outer walls, and one wall with a door between two rooms.
   const rim: [number, number][] = [];
-  base.modules.forEach(({ at: [mx, my], heavy }, n) => {
+  base.modules.forEach(({ at: [mx, my], heavy, wall = OUTER }, n) => {
     for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
       const [x, y] = [mx + i, my + j];
       const around = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
       const next = around.map(([dx, dy]) => owner(x + dx, y + dy));
       if (next.includes(-1)) {
-        put(x, y, OUTER);
+        put(x, y, wall);
         if (next.slice(0, 4).includes(-1)) rim.push([x, y]);
         continue;
       }
       const own = (k: number): boolean => k !== n && (heavy === true || (base.modules[k]?.heavy !== true && k > n));
       const to = next.slice(0, 4).map((k) => own(k));
-      const [across, down] = [to[0] || to[2], to[1] || to[3]];
-      if (!across && !down) continue;
-      const door = across && down ? false : across ? j === 4 : i === 4;
-      if (door && !built.has(key(x, y))) put(x, y, heavy ? 'concreteDoor' : 'door');
-      else put(x, y, heavy ? OUTER : INNER);
+      if (to.includes(true)) put(x, y, heavy ? OUTER : INNER);
     }
   });
-  // A way through what is two tiles thick.
-  for (const [sx, sy, w, h] of base.solid ?? []) if (w > 6) for (const x of [sx + 5, sx + 13]) for (let j = 0; j < h; j++) if (x < sx + w && owner(x, sy - 1) >= 0 && owner(x, sy + h) >= 0 && !taken.has(key(x, sy + j))) put(x, sy + j, 'concreteDoor', true);
-
-  // A door in a wall of two tiles goes through both.
-  for (const [x, y] of base.doors) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-    const at = key(x + dx, y + dy), back = key(x + 2 * dx, y + 2 * dy);
-    if (owner(x - dx, y - dy) < 0 && built.get(at)?.def === OUTER && !taken.has(at) && !built.has(back)) put(x + dx, y + dy, 'concreteDoor', true);
+  // Between two rooms one door, in the middle of what they share.
+  const floor = (x: number, y: number, n: number): boolean => owner(x, y) === n && !built.has(key(x, y));
+  const ways = new Map<string, [number, number][]>();
+  for (const { x, y, def } of built.values()) for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
+    const [one, two] = [owner(x - dx, y - dy), owner(x + dx, y + dy)];
+    if (/door/i.test(def) || taken.has(key(x, y)) || one < 0 || two < 0 || one === two || !floor(x - dx, y - dy, one) || !floor(x + dx, y + dy, two)) continue;
+    const both = `${Math.min(one, two)} ${Math.max(one, two)}`;
+    ways.set(both, [...ways.get(both) ?? [], [x, y]]);
   }
-  // Those between two rooms.
-  for (const [x, y] of base.doors) if ([[1, 0], [0, 1]].some(([dx = 0, dy = 0]) => owner(x + dx, y + dy) >= 0 && owner(x - dx, y - dy) >= 0)) put(x, y, 'concreteDoor', true);
+  for (const [both, list] of ways) {
+    const [x, y] = list.sort(([ax, ay], [bx, by]) => ax - bx || ay - by)[Math.floor(list.length / 2)] as [number, number];
+    put(x, y, both.split(' ').some((n) => base.modules[+n]?.heavy) ? 'concreteDoor' : 'boundDoor', true);
+  }
+  for (const [x, y] of base.doors) put(x, y, 'concreteDoor', true);
   const isDoor = (x: number, y: number): boolean => /door/i.test(built.get(key(x, y))?.def ?? '');
 
   // Turrets where nothing greater stands, not quite evenly.
@@ -122,7 +135,7 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
     steps: base.steps.filter(([x, y]) => free(x, y, 1, 1)), otters: base.otters.filter(([x, y]) => free(x, y, 1, 1)), waves: 0,
     crowd: peace ? 0 : crowd, peace, from: ['n'], shove: 1,
     modules: base.modules.slice(1).map(({ at: [x, y], room: kind }) => ({ x, y, closed: kind !== 'cargo' })),
-    outer: OUTER, built: [...built.values()], doors: [...built.values()].filter(({ x, y }) => isDoor(x, y)).concat(base.doors.filter(([x, y]) => !isDoor(x, y)).map(([x, y]) => ({ def: 'concreteDoor', x, y }))),
+    outer: OUTER, built: [...built.values()], doors: [...built.values()].filter(({ x, y }) => isDoor(x, y)),
     room: [...room, { def: 'rig', x: 8, y: 6, turned: false }], crops, stock,
     crowdAt(chance, first) {
       for (let i = 0; i < 400; i++) {
