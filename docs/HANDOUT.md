@@ -62,6 +62,7 @@ Compared with the last one, `3306320`. Its saves do not open (save version 44 in
 - **A rig on a fuel field brings 8 an hour** instead of 6, on trial. A field still holds 480, and bare ground still gives 1.
 - **The guard of a bunker rests 6 hours,** not 2, after an ordinary raid that ended beside it.
 - **The red arrow of a raid** stands outside the whole base. When a raid came from the left it lay on the second module.
+- **A base of four modules joined out of line** keeps its light in the dark; one whole room could stay black.
 - **The first moment of a raid** asks less of the computer.
 - The fuel in the window of the tank is a step brighter and more amber by day.
 
