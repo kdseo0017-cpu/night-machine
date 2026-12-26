@@ -418,6 +418,7 @@ const stony = (kinds: number) => (s: KitState, w: Words): void => {
   w.since = s.motion === 'strike' ? (((WINDUP - s.left) % s.every) + s.every) % s.every : s.since;
   w.hit = s.struck;
   w.heat = s.heat;
+  w.worn = s.worn;
 };
 export const monster: KitThing = {
   height: 0.55,

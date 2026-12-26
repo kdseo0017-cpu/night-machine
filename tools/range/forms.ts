@@ -84,7 +84,7 @@ function open(): Arena {
   const behind = row && set.count < 8;
   const plan: Plan = {
     blocks,
-    turrets: [], lamps: behind ? FRONT.basic : row ? [] : [[0, 0], [8, 0]], mortars: set.beside ? [[7, 0]] : [], still: true, flames: [], idle: behind ? FRONT.flame : [], racks: behind ? [[4, 7], [5, 7]] : [], shells: row ? 6 : 0, steps: [], waves: 0,
+    turrets: [], lamps: behind ? FRONT.basic : row ? [] : [[0, 0], [8, 0]], mortars: set.beside ? [[7, 0]] : [], still: true, flames: [], idle: behind ? FRONT.flame : [], racks: behind ? [[4, 7], [5, 7]] : [], shells: row ? 6 : 0, steps: [], waves: [],
     crowd: set.crowd, from: set.count === 8 ? ['n', 'e', 'n', 'w'] : row || set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
     first: row || set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: row || set.count === 1 ? 8 : 4,
     without: (o) => [0, 1].some((dx) => [0, 1].some((dy) => taken(o.x + dx, o.y + dy))),

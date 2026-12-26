@@ -743,6 +743,7 @@ export class World {
       state.struck = v.flash > 0 && v.tossed > 0.15 ? ((1 - v.flash) / 9) * (light.calm ? 2 : 1) + (light.calm ? 0.12 : 0) : 1000;
       state.eyes = v.blink < 0 ? 0 : light.eyes;
       state.heat = v.heat;
+      state.worn = v.worn ?? 0;
       this.faces.set(m.id, v.want);
       // The model throws itself into the strike; the show has done so for the plain picture.
       const x = v.x - v.thrown[0];

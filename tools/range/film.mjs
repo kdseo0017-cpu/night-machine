@@ -5,7 +5,7 @@
  *          --lead=1.5    seconds of loading before the shot     --seconds=8   length of the clip
  *          --ahead=0.5   seconds the crowd walks before the clip begins
  *          --count=1 --crowd=200 --sky=night --quality=high --calm    as on the page
- *          --fps=30      pictures a second
+ *          --fps=30      pictures a second           --slow=1   0.25 = at a quarter of the speed
  *          --size=960x720 --view=26.7,4.5,-2   the picture; tiles across, and its middle in tiles of the base
  *          --page=dist/forms.html
  *          --label="..."   a small line at the lower left of every picture
@@ -40,7 +40,7 @@ await page.evaluate((text) => {
   line.textContent = text;
   line.style.cssText = 'position:fixed;left:10px;bottom:8px;z-index:9;font:500 13px Pretendard,sans-serif;color:#e8e4da;opacity:.85;text-shadow:0 0 3px #000,0 1px 2px #000';
 }, flag('label', ''));
-await page.evaluate(async ([o, look, lead, ahead]) => {
+await page.evaluate(async ([o, look, lead, ahead, slow]) => {
   document.getElementById('panel').hidden = true;
   range.set(o);
   range.look(...look);
@@ -49,8 +49,9 @@ await page.evaluate(async ([o, look, lead, ahead]) => {
   range.wind(1000);
   for (let i = 0; i < ahead * 30; i++) range.film(1 / 30, i < ahead * 30 - 4);
   range.wind(lead);
+  range.set({ slow });
   range.hush();
-}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5), +flag('ahead', 0.5)]);
+}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5), +flag('ahead', 0.5), +flag('slow', 1)]);
 
 const dir = mkdtempSync(join(tmpdir(), 'film-'));
 const silent = join(dir, 'silent.mp4');

@@ -103,6 +103,8 @@ export interface MonsterView {
   /** Seconds until its blow lands, and between two blows; 0 between = it does not strike. */
   left: number;
   every: number;
+  /** 0-1: how much of it steady fire has knocked off; its pieces go one after the other. Nobody in the game sets it yet (fx/autocannon.ts, on trial). */
+  worn?: number;
   /** Which way the last blow drove it. */
   driven: number;
   /** Seconds since a shell threw it up, and how strongly (0-1). `up` = how high it is over its place now. */
