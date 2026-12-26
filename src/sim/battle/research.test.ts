@@ -39,7 +39,7 @@ describe('the projects', () => {
       ['shockwave', 24, ['refinery']],
       ['generator2', 48, []],
     ]);
-    expect(B.objects[DESK]!.device!.draw).toBe(50);
+    expect(B.objects[DESK]!.device!.draw).toBe(5);
     expect([B.objects[DESK]!.needs, B.objects.workbench!.needs]).toEqual(['', '']);
   });
 
@@ -129,10 +129,10 @@ describe('the bench', () => {
     t.until(() => (t.b.research.progress.one ?? 0) > 0, HOUR);
     const events = t.until(() => t.b.research.done.includes('one'), 2 * HOUR);
     expect(events.length).toBeGreaterThan(0);
-    const start = t.world.clock.colonyTick;
+    const start = t.world.clock.tick;
     t.step({ type: 'research.choose', project: 'two' });
     t.until(() => t.b.research.done.includes('two'), HOUR);
-    const took = t.world.clock.colonyTick - start;
+    const took = t.world.clock.tick - start;
     expect(took).toBeGreaterThanOrEqual(0.5 * HOUR);
     expect(took).toBeLessThan(0.5 * HOUR + t.seconds(8));
   });

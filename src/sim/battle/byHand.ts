@@ -74,7 +74,8 @@ export function placeOf(g: Board, tile: TileIndex): { x: number; y: number } | n
 
 /** Why the turret on a tile takes no orders at all, or null. */
 function deaf(g: Board, tile: TileIndex): string | null {
-  if (!g.b.leverDown || !g.b.raid) return 'leverUp';
+  if (!g.b.raid) return 'noRaid';
+  if (g.b.travel.phase !== 'anchored') return 'notAnchored';
   const mount = g.map.mount[String(tile)];
   if (!mount) return 'noMount';
   if (mount.wrecked) return 'wrecked';
@@ -165,7 +166,7 @@ export function forgetTurret(g: Battle, tile: TileIndex): void {
   if (Object.keys(byPlace).length === 0) delete g.b.byPlace;
 }
 
-/** The raid is over, or the lever goes up: nobody has an order any more. */
+/** The raid is over, or the machine leaves its anchors: no turret has an order any more. */
 export function forgetOrders(b: BattleState): void {
   delete b.byHand;
   delete b.byPlace;

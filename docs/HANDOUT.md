@@ -10,8 +10,16 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `3306320`.
+Compared with the last one, `3306320`. Its saves do not open (save version 39 instead of 38: the generator can stop, and there is one clock).
 
+- **Power is written in kW,** a tenth of the old numbers: the generator gives 50, later 90.
+- **The generator always burns fuel:** 2 an hour, 3 after its upgrade, whatever is used. The engine burns its own on top while driving and takes no power any more.
+- **When the generator's fuel is gone it stops,** and home and turrets have no power. Bring fuel, then press "Start again" in its card.
+- **Two fuels:** raw fuel from the fuel fields, refined fuel from the refinery. After the upgrade the generator takes both, and its card asks which goes first.
+- **Turrets draw nothing while they wait,** and they fire with the lever up too, with what the home leaves over. The lever gives them everything and arms the otters.
+- **The clock runs on in a fight.** Hunger, crops, cold racks and the way to the dark do not wait.
+- **No raid starts in the last 6 hours before the dark.**
+- **One line of notice** when the fuel lasts for less than a day.
 - The fuel in the window of the tank is a step brighter and more amber by day.
 
 ## Handed out

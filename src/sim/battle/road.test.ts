@@ -9,7 +9,7 @@ import { fuelPlan } from './era';
 import { foodDays, foodGap } from './food';
 import { jobWaits } from './jobs';
 import { isOutside } from './outside';
-import { BARE, HOLLOW, HOUSE, bench, free, give, have, objectOf, putBuilding, putObject, raised, rolling, setAll, setHour, supplies, type Bench } from './testHelpers';
+import { DRIVING, BARE, HOLLOW, HOUSE, bench, free, give, have, objectOf, putBuilding, putObject, raised, rolling, setAll, setHour, supplies, type Bench } from './testHelpers';
 import type { Job, Otter } from './types';
 import { FAR, isCutOff, reachOf } from './ways';
 
@@ -121,9 +121,10 @@ describe('fuel and food behind a wall', () => {
     const left = (item: string): number => beyond(board(t), item).amount * B.items[item]!.volume;
     t.until(() => t.world.clock.tick % 30 === 0 && ['shale', 'preservedMeal'].every((item) => left(item) < B.day.racks.least), 6 * HOUR);
     const g = board(t);
-    expect(have(t, 'shale')).toBeGreaterThanOrEqual(all);
+    // All but what the generator burnt.
+    expect(have(t, 'shale') + (t.b.used.shale ?? 0)).toBeGreaterThanOrEqual(all);
     // It drives through the dark on it, as the reading says.
-    expect(readFuel(g).store + readFuel(g).elsewhere).toBeGreaterThan(50);
+    expect(readFuel(g).store + readFuel(g).elsewhere).toBeGreaterThan(500 / DRIVING);
   });
 });
 

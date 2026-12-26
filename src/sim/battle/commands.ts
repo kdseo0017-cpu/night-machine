@@ -23,6 +23,7 @@ import { callRaid, orderTravel, setLever } from './raid';
 import { callRescue } from './rescue';
 import { steer } from './travel';
 import { fuelAtHand, full, heartOf } from './devices';
+import { chooseFuel, startGenerator } from './generator';
 import { change, putDown, rackAt, rackGroup } from './goods';
 import { objectDef } from './derive';
 import { recheckHauls } from './jobs';
@@ -42,6 +43,8 @@ type BattleCommand = Extract<
   | 'device.make'
   | 'rack.accept'
   | 'fuel.fill'
+  | 'fuel.choose'
+  | 'generator.start'
   | 'debug.raid'
   | 'debug.goods'
   | 'debug.rescue'
@@ -398,6 +401,8 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
   'rack.accept': (ctx, cmd) =>
     !isInt(cmd.tile) || typeof cmd.item !== 'string' || typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRacks(g, cmd.tile, cmd.item, cmd.on, cmd.alone === true)),
   'fuel.fill': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => fillUp(g, cmd.on))),
+  'fuel.choose': (ctx, cmd) => (cmd.choice !== 'refinedFirst' && cmd.choice !== 'rawOnly' ? BAD : inBattle(ctx, (g) => chooseFuel(g, cmd.choice))),
+  'generator.start': (ctx) => inBattle(ctx, startGenerator),
   'crew.choose': (ctx, cmd) =>
     inBattle(ctx, (g) => {
       const crew: unknown = cmd.crew;

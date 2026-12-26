@@ -2,11 +2,12 @@
 import type { Board } from '../sim/battle/battle';
 import { cropGives } from '../sim/battle/crops';
 import { objectDef } from '../sim/battle/derive';
-import { readFuel } from '../sim/battle/devices';
+import { readGenerator } from '../sim/battle/generator';
 import { strengthOf } from '../sim/battle/gate';
 import { volumeOf } from '../sim/battle/goods';
 import { hungBefore } from '../sim/battle/rig';
 import type { Controls } from './controls';
+import { lastsText } from './heart';
 import { t, why } from './i18n';
 import { partDef } from './parts';
 import { LEFT_BUTTON, RIGHT_BUTTON, escape, goodsText } from './bits';
@@ -64,11 +65,11 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   const { left, whole } = base && !base.wrecked ? strengthOf(board, hover) : { left: Math.ceil(hp - (b.damage[key] ?? 0)), whole: hp };
   const lines: string[] = [];
   if (base?.wrecked || mount?.wrecked) lines.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
-  if (mount && (b.aiming[key]?.onSince ?? 0) < 0) lines.push(whyOff(session, board, mount.def));
+  if (mount && (b.aiming[key]?.onSince ?? 0) < 0) lines.push(whyOff(board, mount.def));
   if (object && objectDef(cfg, object).device) lines.push(deviceLine(board, object));
   if (object && objectDef(cfg, object).rackVolume > 0) lines.push(`<div>${escape(goods || t('rack.empty'))}</div><span class="dim">${escape(t('rack.click'))}</span>`);
   if (object && objectDef(cfg, object).tankVolume > 0) lines.push(`<div>${volumeOf(cfg, object.holds)} / ${objectDef(cfg, object).tankVolume}</div>`);
-  if (object && objectDef(cfg, object).fuelStore) lines.push(`<div>${escape(t('fuel.hours', { n: Math.floor(readFuel(board).store) }))}</div>`);
+  if (object && objectDef(cfg, object).fuelStore) lines.push(b.fuel.running ? `<div>${escape(lastsText(readGenerator(board)))}</div>` : `<div class="bad">${escape(t('chip.stopped'))}</div>`);
   if (whole > 0) lines.push(`<span class="dim">${left} / ${whole}</span>`);
   return `<b>${escape(names.join(' · '))}</b>${lines.join('')}`;
 }

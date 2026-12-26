@@ -556,7 +556,7 @@ const settle = async (played = false) => {
   for (const [def, x, y, turned = false] of things) await debug({ type: 'build.place', def, tile: tile(x, y), turned });
   await debug({ type: 'crop.mark', tiles: [[1, 4], [2, 4], [1, 5], [2, 5], [1, 6], [2, 7]].map((p) => tile(...p)), def: 'mushroom', more: false });
   const w = await playOn('the base stands', (x) => x.state.battle.jobs.length === 0, 90);
-  expect(w.state.battle.objects.length >= 16 && Object.keys(w.state.map.mount).length === 2 && !Object.values(w.state.map.base).some((x) => x.wrecked), `a small base stands ${((w.clock.colonyTick / 900) || 0).toFixed(1)} hours after the start`);
+  expect(w.state.battle.objects.length >= 16 && Object.keys(w.state.map.mount).length === 2 && !Object.values(w.state.map.base).some((x) => x.wrecked), `a small base stands ${((w.clock.tick / 900) || 0).toFixed(1)} hours after the start`);
   await speed(1);
 };
 
@@ -1153,7 +1153,7 @@ if (alone('dawn')) {
 }
 // Dawn after dawn, three slots in turn.
 const slots = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('night-machine-dawn')).length);
-await playOn('the second morning', (x) => x.clock.colonyTick > 24 * 900 + 100, 90);
+await playOn('the second morning', (x) => x.clock.tick > 24 * 900 + 100, 90);
 await wait(300);
 expect((await slots()) >= 1, 'the game has saved itself at dawn');
 await press('#options');

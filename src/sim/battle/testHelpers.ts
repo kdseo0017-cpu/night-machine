@@ -132,7 +132,7 @@ export const MILL: DeckObjectDef = {
   front: null, // what all machines share is looked at from any side
   cost: { steel: 40 },
   roomTag: 'mill',
-  device: { ...B.objects.smelter!.device!, runs: 'anchored', heavy: true, column: 'research', draw: 150, makes: ['shale', 'ore', 'stone'], perHour: 15, pace: { stone: 2 }, picks: false, takes: null, parts: {}, outVolume: 75 },
+  device: { ...B.objects.smelter!.device!, runs: 'anchored', heavy: true, column: 'research', draw: 15, makes: ['shale', 'ore', 'stone'], perHour: 15, pace: { stone: 2 }, picks: false, takes: null, parts: {}, outVolume: 75 },
 };
 
 /** Steel for a turret that only the tests have: a plan on a wall that takes raw goods, for all that plans have in common. */
@@ -370,10 +370,19 @@ export function store(t: Bench): number {
   return amountOf(t.b.objects.find((o) => t.config.battle.objects[o.def]!.fuelStore)!.holds, t.config.battle.fuel.item);
 }
 
+/** All that was used up, but for what the generator burnt: it burns all the time. */
+export function spent(t: Bench): Record<string, number> {
+  const { [B.fuel.item]: _burnt, ...rest } = t.b.used;
+  return rest;
+}
+
+/** Pieces of raw fuel that burn in an hour of driving with one module at the first tier: the engine's and the generator's. */
+export const DRIVING = B.fuel.perHour + B.growth.tiers[0]!.burns;
+
 /** Sets the calendar so that it is this hour now (0 = midnight before day 1). */
 export function setHour(t: Bench, hour: number): void {
   const perHour = t.config.battle.time.hourSeconds * t.config.tickRate;
-  t.b.startTick = Math.round(hour * perHour) - t.world.clock.colonyTick;
+  t.b.startTick = Math.round(hour * perHour) - t.world.clock.tick;
 }
 
 /** Takes every turret and otter out of the fight, so monsters can work undisturbed. */

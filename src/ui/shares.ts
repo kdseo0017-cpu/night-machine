@@ -8,15 +8,14 @@ import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef } from '../sim/battle/derive';
 import { deviceStatus, homePower, unpowered, type DeviceStatus } from '../sim/battle/devices';
 import { firingNow, type Outlook } from '../sim/battle/outlook';
-import { readPower, turretDraw } from '../sim/battle/power';
+import { turretDraw } from '../sim/battle/power';
 import { hangsAt } from '../sim/battle/rig';
 import { outputOf } from '../sim/battle/tier';
 import type { DeckObject } from '../sim/battle/types';
 import type { Building } from '../sim/map/types';
-import type { GameState } from '../sim/types';
 
 /** What is to be said of a thing, '' = nothing: it runs. The first ones are bad, and come before all others in a row. */
-export type State = '' | 'noPower' | 'dark' | 'warm' | 'slow' | 'fires' | 'idle' | 'stands' | Exclude<DeviceStatus, 'working' | 'leverDown'>;
+export type State = '' | 'noPower' | 'dark' | 'warm' | 'slow' | 'fires' | 'idle' | Exclude<DeviceStatus, 'working' | 'leverDown'>;
 const BAD: readonly State[] = ['noPower', 'dark', 'warm', 'slow'];
 const ORDER: readonly State[] = [...BAD, 'fires', 'idle'];
 export const isBad = (state: State): boolean => BAD.includes(state);
@@ -33,7 +32,7 @@ export interface One {
 
 /** One row: all things of a kind. */
 export interface Kind {
-  /** The thing's id, or 'engine'. */
+  /** The thing's id. */
   id: string;
   /** What one of them draws at full work. */
   each: number;
@@ -72,7 +71,7 @@ export function statesOf(kind: Kind): [State, number][] {
 
 /**
  * The bar, for home and fight alike: kind by kind, and last those that get nothing. Those of a kind that would be
- * narrower than `least` (in units of power) stand together as one.
+ * narrower than `least` (in kW) stand together as one.
  */
 export function blocksOf({ kinds, output }: Shares, least = 0): Block[] {
   const out: Block[] = [];
@@ -110,12 +109,11 @@ export function homeShares(board: Board): Shares {
   // Another base than the one that is: nothing that was counted for that one holds here.
   const g: Board = board.b.leverDown ? { ...board, b: { ...board.b, leverDown: false }, d: { ...board.d, counts: new Map() } } : board;
   const { cfg, b, d } = g;
-  const { engine, cooled, lit, share, powered } = homePower(g);
+  const { cooled, lit, share, powered } = homePower(g);
   const kinds = new Map<string, Kind>();
   const add = adder(kinds);
   // What hangs on the hull is seen there.
   const tilesOf = (o: DeckObject): number[] => (objectDef(cfg, o).onHull ? [hangsAt(g, o)] : footprint(objectDef(cfg, o), o.tile, o.turned, d.width));
-  add('engine', cfg.travel.engineDraw, { draw: engine, fed: true, state: engine > 0 ? '' : 'stands', tiles: [] });
   for (const o of b.objects) {
     const { coolDraw } = objectDef(cfg, o);
     if (coolDraw > 0) add(o.def, coolDraw, { draw: coolDraw, fed: cooled.has(o.id), state: cooled.has(o.id) ? '' : 'warm', tiles: tilesOf(o) });
@@ -138,11 +136,11 @@ export function homeShares(board: Board): Shares {
 }
 
 /** Is it fought, so that the bar of the turrets shows what happens and not what could? */
-export const isFought = ({ b }: Board): boolean => b.raid !== null && b.leverDown;
+export const isFought = ({ b }: Board): boolean => b.raid !== null && b.travel.phase === 'anchored';
 
 type Mounts = Readonly<Record<string, Building>>;
 
-/** All turrets that stand, by kind. `state` = what each is at; '' = taken as firing. What one draws standing by is part of its own block. */
+/** All turrets that stand, by kind. `state` = what each is at; '' = taken as firing. One without a target draws nothing. */
 function turretShares(config: GameConfig, output: number, mounts: Mounts, stateOf: (key: string) => 'fires' | 'noPower' | 'idle' | ''): Shares {
   const kinds = new Map<string, Kind>();
   const add = adder(kinds);
@@ -151,21 +149,20 @@ function turretShares(config: GameConfig, output: number, mounts: Mounts, stateO
   const order = Object.keys(weapons).sort((p, q) => (weapons[q]?.draw ?? 0) - (weapons[p]?.draw ?? 0));
   const all = Object.entries(mounts).filter(([, m]) => !m.wrecked).sort(([p, a], [q, c]) => order.indexOf(a.def) - order.indexOf(c.def) || Number(p) - Number(q));
   for (const [key, { def }] of all) {
-    const { standby, firing } = turretDraw(config, def);
+    const draw = turretDraw(config, def);
     const state = stateOf(key);
-    add(def, standby + firing, { draw: state === 'idle' ? standby : standby + firing, fed: state !== 'noPower', state, tiles: [Number(key)] });
+    add(def, draw, { draw: state === 'idle' ? 0 : draw, fed: state !== 'noPower', state, tiles: [Number(key)] });
   }
   return sharesOf(output, kinds, 1);
 }
 
-/** The power of the turrets: in a fight as it is in this tick, else as if all fired at once. */
-export function fightShares(g: Board, state: GameState): Shares {
-  const { output } = readPower(state, g.config);
-  return isFought(g) ? outlookShares(g.config, firingNow(g, state), g.map.mount) : turretShares(g.config, output, g.map.mount, () => '');
+/** The power of the turrets: in a raid as it is in this tick, with the lever up out of what the home leaves over; else as if all fired at once with the lever down. */
+export function fightShares(g: Board): Shares {
+  return isFought(g) ? outlookShares(g.config, firingNow(g), g.map.mount) : turretShares(g.config, outputOf(g), g.map.mount, () => '');
 }
 
 /** The same for these turrets when some of them have a target. */
-export function outlookShares(config: GameConfig, { output, claims }: Outlook, mounts: Mounts): Shares {
+export function outlookShares(config: GameConfig, { spare, claims }: Outlook, mounts: Mounts): Shares {
   const on = new Map(claims.map((c) => [String(c.tile), c.on]));
-  return turretShares(config, output, mounts, (key) => (on.has(key) ? (on.get(key) ? 'fires' : 'noPower') : 'idle'));
+  return turretShares(config, spare, mounts, (key) => (on.has(key) ? (on.get(key) ? 'fires' : 'noPower') : 'idle'));
 }

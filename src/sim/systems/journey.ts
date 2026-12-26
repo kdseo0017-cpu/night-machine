@@ -3,11 +3,10 @@ import type { System } from '../../core/types';
 /**
  * FOUNDATION DEMO SYSTEM. The machine moves at the speed of its drive setting; crossing a zone
  * boundary emits an event; reaching the end wins. Replaced by the real engine/power rules in the
- * first content layer. Runs on the real clock: the machine keeps moving during a fight.
+ * first content layer.
  */
 export const journeySystem: System = {
   id: 'journey',
-  clock: 'real',
   update(ctx) {
     const { journey } = ctx.state;
     const cfg = ctx.config.journey;

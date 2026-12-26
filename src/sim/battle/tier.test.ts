@@ -29,7 +29,7 @@ const working = (t: Bench): number => {
 
 describe('the tiers', () => {
   it('are what was decided, pinned here and nowhere else', () => {
-    expect(tiers.map((x) => [x.output, x.modules])).toEqual([[500, 2], [900, 4]]);
+    expect(tiers.map((x) => [x.output, x.modules])).toEqual([[50, 2], [90, 4]]);
     expect([HIGH.cost, HIGH.seconds, HIGH.needs]).toEqual([{ steel: 60, component: 12 }, 180, 'generator2']);
     expect(B.research.generator2).toEqual({ hours: 48, after: [] });
   });
@@ -116,10 +116,11 @@ describe('the work on it', () => {
     t.step({ type: 'travel.set', moving: true });
     t.until(() => t.b.travel.phase === 'moving', t.seconds(20));
     const { done } = plan(t)!;
-    objectOf(t, 'heart').holds = { shale: 20 };
-    t.b.made.shale = (t.b.made.shale ?? 0) - 280;
+    const heart = objectOf(t, 'heart');
+    t.b.made.shale = (t.b.made.shale ?? 0) - ((heart.holds.shale ?? 0) - 20);
+    heart.holds = { shale: 20 };
     const tank = objectOf(t, 'fuelTank');
-    give(t, { object: tank.id }, 'shale', 40);
+    give(t, { object: tank.id }, 'shale', 80);
     t.until(() => t.b.tier === 2, 8 * HOUR);
     expect(done).toBeGreaterThan(0);
     expect(store(t)).toBeGreaterThan(0);

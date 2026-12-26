@@ -15,7 +15,7 @@ import { moduleProblem } from '../sim/battle/modules';
 import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, otterFloor, staysDoor, yields } from '../sim/battle/placement';
 import { isSwap, planOnTile } from '../sim/battle/waiting';
 import { firingBefore, plannedMounts, standing, type Outlook } from '../sim/battle/outlook';
-import { readPower } from '../sim/battle/power';
+import { outputOf } from '../sim/battle/tier';
 import { goalBefore, goalProblem } from '../sim/battle/travel';
 import { isOpen } from '../sim/battle/research';
 import { shockProblem } from '../sim/battle/shock';
@@ -422,12 +422,12 @@ export class Controls {
     const { state } = session.world;
     // Without it: a plan that makes room for it is gone too, and one that is carried stands nowhere.
     const without = plannedMounts(board, (j) => j.tile === tile || (carried && j.from === tool.from));
-    const before = together(board.config, readPower(state, board.config).output, without);
+    const before = together(board.config, outputOf(board), without);
     if (carried) delete without[String(tool.from)];
     const off = (o: Outlook): number => o.claims.filter((c) => !c.on).length;
     const mounts = { ...without, [tile]: standing(tool.def) };
     const outlook = firingBefore(board, state, mounts, tile);
-    return { ...outlook, tile, mounts, breaks: off(outlook) > off(firingBefore(board, state, without, tile)), atOnce: [before, together(board.config, outlook.output, mounts)] };
+    return { ...outlook, tile, mounts, breaks: off(outlook) > off(firingBefore(board, state, without, tile)), atOnce: [before, together(board.config, outlook.spare, mounts)] };
   }
 
   /** Who would fire before the outer wall under the mouse, and for which wall, which turrets and which tick that is so. */

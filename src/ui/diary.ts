@@ -28,7 +28,7 @@ export interface Entry {
   raid: number;
 }
 
-const COLOURS: Record<string, string> = { 'log.raid': 'bad', 'say.down.hurt': 'bad', 'say.down.starved': 'bad', 'say.down.collapsed': 'bad', 'say.fuelEmpty': 'bad', 'say.dark': 'bad', 'say.short': 'bad', 'say.foodShort': 'bad', 'say.light': 'fine', 'log.up': 'fine', 'say.warning': 'warn', 'say.notice': 'warn', 'note.mood': 'warn', 'note.overwork': 'warn', 'note.hungry': 'warn', 'note.tired': 'warn' };
+const COLOURS: Record<string, string> = { 'log.raid': 'bad', 'say.down.hurt': 'bad', 'say.down.starved': 'bad', 'say.down.collapsed': 'bad', 'say.fuelEmpty': 'bad', 'say.generatorStopped': 'bad', 'say.dark': 'bad', 'say.short': 'bad', 'say.foodShort': 'bad', 'say.light': 'fine', 'log.up': 'fine', 'say.warning': 'warn', 'say.notice': 'warn', 'note.mood': 'warn', 'note.overwork': 'warn', 'note.hungry': 'warn', 'note.tired': 'warn' };
 
 /** Takes in what happened at this tick of the colony clock. */
 export function write(diary: Entry[], e: GameEvent, board: Board, now: number, sky: Sky): void {
@@ -68,6 +68,10 @@ export function write(diary: Entry[], e: GameEvent, board: Board, now: number, s
       break;
     case 'fuel.empty':
       add('say.fuelEmpty');
+      break;
+    case 'generator.stopped':
+    case 'generator.started':
+      add(e.type === 'generator.stopped' ? 'say.generatorStopped' : 'say.generatorStarted');
       break;
     case 'era.notice':
       add('say.notice');

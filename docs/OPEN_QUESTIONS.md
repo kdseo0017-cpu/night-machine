@@ -673,7 +673,7 @@ Screen:
     | rule, damage 8.5 | 38 | 36 | 74 | 1.4 | 0.7 |
 
     Survival and walls lost cannot both come back with this one number: at equal survival a raid costs about a quarter fewer walls, because the damage is spread over more of them. Differences of a few games are chance.
-- **B2-R33 The power bar beside a turret in hand [director; its look Claude, for testing].** *(Changed 2026-12-25, see "Power while placing and in a raid".)* Hatched: what all turrets draw standing by, planned ones and the one in hand included. Blocks: one for each basic turret that could fire at once. A block that the turret costs is broken in two, with one low click. The top of the screen says nothing about turret power in a fight: neither the standby draw nor how many turrets are on. The bar is there only over a place that can take the turret. While the button that placed one is held it speaks of that one; then it is gone until the mouse is on the next such place.
+- **B2-R33 The power bar beside a turret in hand [director; its look Claude, for testing].** *(Standby is gone since 2026-12-26. Changed 2026-12-25, see "Power while placing and in a raid".)* Hatched: what all turrets draw standing by, planned ones and the one in hand included. Blocks: one for each basic turret that could fire at once. A block that the turret costs is broken in two, with one low click. The top of the screen says nothing about turret power in a fight: neither the standby draw nor how many turrets are on. The bar is there only over a place that can take the turret. While the button that placed one is held it speaks of that one; then it is gone until the mouse is on the next such place.
 - **B2-R34 The number of shale at the top [Claude, for testing]** counts racks, floor, paws and trays: what can still go into the generator. What is in the generator stands beside it, and the line about the dark names both in hours.
 - **B2-R35 Things that lie over each other [director; the order as in RimWorld].** An otter in a bed is clicked anywhere on the bed. Another click on the same place picks the next one below: otters, then the furniture, turret, wall, plan or crop, then the floor with its room, then the top again. *[Claude, for testing]:* so furniture in a room no longer closes with a second click; Esc, the right button and the cross close as before. Where only one thing is, a second click still closes it. ~~A bed with an otter in it is dragged only once the bed itself is picked.~~ *(Nothing is dragged any more, see B1-R30.)* An otter that is called to fight is still sent by a click wherever nobody is.
 - **B2-R36 The drill digs stone [trial, director 2026-12-23].** *(Over since 2026-12-23, see B2-R46.)* Ore, shale or stone, whichever the player chose, and nothing else until they choose again; stone comes twice as fast. *[Claude, for testing]:* stone has no stock target, like ore and shale, and the collector goes on stopping at its own limit of stone aboard, whoever dug it.
@@ -925,7 +925,7 @@ The director played the first version of build 1 with signal / 5, held all six r
   - enough only for leaving later: depart in so many seconds, counted down to the moment from which it is enough;
   - too little either way: dig on and depart before the last moment; in the last 5 s *[Claude, for testing; it was 10]* it says to depart now. Pressing later than that loses nothing: the game pauses itself once when the dark finds the machine standing.
   - Driving in the last day of light with too little: anchor, and depart again just before the dark. When even that is not enough: anchor, dig, and depart just before the dark. The line ends 10 s before the dark, when there is no time left to stop and be rolling again.
-  - In a raid with the lever down the clock stands still, so there is no line and no red button. With the lever up it says how long there is and to depart.
+  - *(Since 2026-12-26 the clock runs in a raid.)* In a raid with the lever down there is no line and no red button. With the lever up it says how long there is and to depart.
   - Folding burns no fuel but is counted as if it did, which leaves 5 s to spare. The alarm still sounds from the warning on, as decided (addendum 5), but the button turns red only when it is right to leave.
   - Followed to the letter over a grid of fuel, hour, digging or not, driving or not, with 1.5 s to react: a loss that leaving at the very last moment would have avoided remains only for a machine that ends up with 47.5 or 47.6 hours, one or two pieces of shale wide. It is swallowed as the light comes.
   - Not covered: a machine that drives its fuel away earlier than the last day of light gets no line before that day begins.
@@ -1018,7 +1018,7 @@ Third pass (2026-12-22):
 - **FP-R28 A shot at a dead target.** When another turret kills the target in the same tick, the turret takes the next one it sees at once; when there is none, its aiming starts over.
 - **FP-R29 A turret that is off.** Its searchlight goes out and its power line dims. Without a target it is not "off" and keeps its light.
 - **FP-R30 Standby when placing.** Turrets already planned count as built, so planning two in a row shows 40 → 50, then 50 → 60. Moving a turret changes nothing and shows nothing.
-- **FP-R31 The power bar.** *(Changed 2026-12-23, see B2-R33.)* The standby draw against the output shows all the time, "turrets on" only in a raid with the lever down.
+- **FP-R31 The power bar.** *(Changed 2026-12-23, see B2-R33; standby is gone since 2026-12-26.)* The standby draw against the output shows all the time, "turrets on" only in a raid with the lever down.
 - **FP-R32 Messages in a raid from the north.** While the arrow stands under the messages, only the newest one shows.
 - **FP-R33 Korean word for turret.** The screen now says 포탑 everywhere, as the director does; it said 터렛.
 
@@ -1211,7 +1211,43 @@ When the director says that it stutters, the file they send says why (ops). What
 - **HR-R5 Not counted:** the title page, the speed measurement, a record being watched, and time in which the page was out of sight.
 - **HR-R6 The test builds always keep it.** Only a release build asks for the developer mode, which today is `#dev` behind the address; the option in the menu is still to come.
 
+## Fuel makes the power, and one clock (14th file, 2026-12-26)
+
+The rules are the director's (`docs/DECISIONS.md`, addendum 46). What stands here was needed to build them.
+
+### Claude's readings (built this way, not approved yet)
+
+- **GP-R1 The fuel choice** stands at "raw only" until the player changes it. Refined fuel aboard that the generator does not take, at tier 1 or with "raw only", does not count in the hours of fuel; only what is in the generator already does.
+- **GP-R2 Hours of fuel** are counted as if the generator ran, also while it is stopped: the generator's own burn at anchor, that and the engine's while driving.
+- **GP-R3 Urgent fuel.** At anchor the few hours at which refuelling comes before all else are counted with the generator's burn alone. An otter may be woken for it when the generator has stopped.
+- **GP-R4 The notice** counts what is in the generator and what can be brought to it, at the generator's burn alone, driving or not. It comes again only after there were two hours more, like the other warnings.
+- **GP-R5 The fuel to have before the dark** is still counted for the dark days and the two hours of warning, now with the generator's burn on top of the engine's.
+- **GP-R6 A stopped generator** still counts with its full output for the size of raids, or stopping it would be a way to smaller ones.
+- **GP-R7 The lever in a raid.** Turrets take aims by hand whatever the lever, as long as the machine is anchored; raising the lever no longer clears them, leaving the anchor does. The lever must still go up before the machine departs, until firing on the move is built.
+- **GP-R8 The dark during a raid** still takes the monsters and ends the raid, as before. Addendum 46 says that nothing special happens then.
+- **GP-R9 Raids at a bunker** keep out of the last 6 hours like all others.
+- **GP-R11 In a fight with the lever down** the screen shows only words about the fight; "the generator has stopped" is one of them now. The lines about fuel and about departing before the dark still wait until the lever is up.
+- **GP-R10 Lights.** With the lever up a turret's searchlight and pilot flame are lit while it has power for a target.
+
+### Found while building
+
+- **GP-F1 Bare ground no longer carries the machine.** The rig brings up 1 raw fuel an hour there and a tier 1 generator burns 2, so a machine that stands off a field loses 1 an hour.
+- **GP-F2 One number is not whole:** the output per point of signal is 2.5 kW (25 before).
+- **GP-F4 The start one day before the dark** came 200 pieces short instead of 20, more than the rig brings up in a day. It has 192 pieces and a fuel tank more now, so it is as short as it was *[for testing]*.
+- **GP-F3 `CLAUDE.md` still speaks of two clocks** (real and colony). It is left as it is.
+
+### What relied on the clock standing still in a fight, and what happens now
+
+- *Needs:* armed otters get hungrier, more tired and exhausted, and may collapse in a long fight. Malnutrition of those who lie down goes on; with the lever down nobody is free to feed or carry them. Mood drifts and memories fade.
+- *Healing* goes on for whoever lies in a bed.
+- *Food:* crops grow, and wither while the lever holds their power; freezer racks warm up (5 hours); food spoils.
+- *Work:* research and machines still rest with the lever down, for want of power and hands, and go on with it up. Stock targets are looked at as always.
+- *Fuel* burns all through the fight. With the lever down nobody can refill.
+- *The calendar:* dawn, its save, the warning, the notices and the dark itself can come in a raid. A call for help can run out in one. The base's signal goes on. The next raid is still counted from the end of the last.
+
 ## Power while placing and in a raid (2026-12-25)
+
+*(Since 2026-12-26 turrets draw nothing on standby and also fire with the lever up; see "Fuel makes the power, and one clock".)*
 
 The director built turrets that could not fire and did not notice, and asked for a warning without words or numbers. With a turret in hand the turrets that would fire there light up, those left without power get a red light, and the bar beside the pointer shows it. In a raid with the lever down a slim bar at the lever shows the same of what really happens. This takes the place of "standby power is shown only while a turret is being placed" of 2026-12-23.
 
@@ -1222,8 +1258,8 @@ The director built turrets that could not fire and did not notice, and asked for
 - **PW-R3 The bar.** Its frame is the output. Those that fire come first, then in red those that do not; a red block begins where the last filled one ends, so that one sees how much is missing. With very many turrets the whole bar shrinks.
 - **PW-R4 A turret being moved** is shown like a new one, at its new place only. Plans count as if they stood; wrecks do not count.
 - **PW-R5 The low click** comes when the turret in hand leaves one more without power, itself or another. It sounds once, and again only after a place where all fit or after another turret was placed.
-- **PW-R6 At the lever** (a part of its own, `#load`, that can be moved elsewhere) the bar stands under the words, only in a raid with the lever down. While the machine still anchors it shows the standby alone.
-- **PW-R7 How many can fire together** [director, 2026-12-25 and 2026-12-26: a span with examples in the generator's card, and the span before and after while a turret is in hand] is counted as if every working turret had a target, the lever down (`src/ui/together.ts`). Who comes first depends in a raid on the targets. The least is what fires when those that need the most power are served first, the most when those that need the least are; both ends come from `givePower`. *The examples* [the rule is Claude's]: only sets to which no further turret could be added, so none is part of another; of each number of turrets the set that uses the most power; of more than three numbers the smallest, the middle and the largest. No examples when all can fire, when there is but one kind of turret, or in a fight, where the line says how many fire and how many wait for power. In the rows of the card the kinds that draw the most come first. The rows have the columns of home, the standby is a paler shade of the block's own colour; the one thing home has not is the line of blocks under a row, one for each turret. In hand, plans count as if they stood, as in the bar; the card counts what stands. A turret being moved is counted before and after, so the number stays.
+- **PW-R6 At the lever** (a part of its own, `#load`, that can be moved elsewhere) the bar stands under the words, only in a raid with the lever down. While the machine still anchors it is empty *(since 2026-12-26; turrets draw no standby any more)*.
+- **PW-R7 How many can fire together** [director, 2026-12-25 and 2026-12-26: a span with examples in the generator's card, and the span before and after while a turret is in hand] is counted as if every working turret had a target, the lever down (`src/ui/together.ts`). Who comes first depends in a raid on the targets. The least is what fires when those that need the most power are served first, the most when those that need the least are; both ends come from `givePower`. *The examples* [the rule is Claude's]: only sets to which no further turret could be added, so none is part of another; of each number of turrets the set that uses the most power; of more than three numbers the smallest, the middle and the largest. No examples when all can fire, when there is but one kind of turret, or in a fight, where the line says how many fire and how many wait for power. In the rows of the card the kinds that draw the most come first. The rows have the columns of home, the one thing home has not is the line of blocks under a row, one for each turret. In hand, plans count as if they stood, as in the bar; the card counts what stands. A turret being moved is counted before and after, so the number stays.
 - **PW-R7a Who would fire before this wall** [director, 2026-12-26]. With the generator's card or the power on the map open and nothing in hand, the outer wall under the mouse asks: the turrets that would fire are lit blue, those that reach it but get no power have a red rim, the others stay as they are. The turrets' own rule answers it, run once on a copy with ordinary monsters before that wall (`firingBefore`, as for a turret in hand). *Claude's reading:* it counts the turrets that stand, not the plans; it is the moment in which the fight begins, so nobody holds on to power yet; in a real raid it still speaks of that wall and not of the fight.
 - **PW-R7b The buttons by the clock keep their place** [Claude, 2026-12-26, to be confirmed]. A line that came at the start of the dark (how long one may stop), or the bar of the fight with the lever, pushed the speed buttons up by 15 to 17 pixels; a click on them at that moment met the line about the dark instead and opened its window, which in half a window lies over the generator. Now the lines stand above, then the date, and the speed buttons are the lowest row, as in RimWorld.
 - The number `power.block` of the config is no longer read by the game. It stays until the config changes anyway, for saves and records know their config.
