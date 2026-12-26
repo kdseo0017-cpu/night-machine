@@ -259,9 +259,9 @@ export class Hud {
       });
     }
     this.tableHandling();
-    // The corner and the portraits change their size with a raid, the crew and the window.
+    // The corner, the portraits and the news change their size with a raid, the crew and the window.
     const watch = new ResizeObserver(() => this.edges());
-    for (const id of ['crew', 'banner', 'tabs', 'corner', 'stock']) watch.observe(byId(id));
+    for (const id of ['crew', 'banner', 'tabs', 'corner', 'stock', 'raidResult', 'letters', 'chips']) watch.observe(byId(id));
     // The sign of a material in the price of a card tells about the material, and the card stays where it is.
     let onSign = false;
     this.work.addEventListener('pointerdown', (e) => {
@@ -440,6 +440,7 @@ export class Hud {
     // In the panels' own pixels, which grow with the window.
     style.setProperty('--corner', `${Math.round((innerHeight - box('corner').top) / k)}px`);
     style.setProperty('--stock', `${Math.round(box('stock').bottom / k)}px`);
+    style.setProperty('--lines', `${Math.round(Math.max(this.linesEnd, box('raidResult').bottom, box('letters').bottom, box('chips').bottom) / k)}px`);
     style.setProperty('--beside', `${Math.ceil(box('stock').right / k) + 4}px`);
     this.covered = { left: 8, right: 8, top: Math.round(box('crew').bottom) + 8, bottom: Math.round(innerHeight - box('tabs').top) };
   }
