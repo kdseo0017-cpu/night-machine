@@ -10,6 +10,7 @@
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 //   node tools/build.mjs listen   -> dist/listening-page.html (the music by situation, to be heard; by hand)
 //   node tools/build.mjs speed [stamp] -> dist/speed-check.html (the great battles in every quality, measured on a real computer; touches no save; by hand)
+//   node tools/build.mjs hear [stamp] -> dist/sound-hear.html (says why a computer stays silent; by hand)
 //   node tools/build.mjs board [stamp] -> dist/sound-board.html (every effect, to be heard and chosen; by hand)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
@@ -164,12 +165,13 @@ else if (target === 'listen') {
   writeFileSync(join(root, 'dist', 'listening-page.html'), text);
   console.log(`built dist/listening-page.html ${(text.length / 1024).toFixed(0)} KB`);
 }
-else if (target === 'board') {
+else if (target === 'board' || target === 'hear') {
   const listen = join(root, 'tools', 'listen');
   const stamp = process.argv[3] ?? koreanTime();
-  const text = (await pageOf({ entry: join(listen, 'board.ts'), page: join(listen, 'board.html') })).replace('<!--__BAKED__-->', '').replace('<!--__STAMP__-->', stamp);
-  writeFileSync(join(root, 'dist', 'sound-board.html'), text);
-  console.log(`built dist/sound-board.html ${(text.length / 1024).toFixed(0)} KB`);
+  const out = { board: 'sound-board.html', hear: 'sound-hear.html' }[target];
+  const text = (await pageOf({ entry: join(listen, `${target}.ts`), page: join(listen, `${target}.html`) })).replace('<!--__BAKED__-->', '').replace('<!--__STAMP__-->', stamp);
+  writeFileSync(join(root, 'dist', out), text);
+  console.log(`built dist/${out} ${(text.length / 1024).toFixed(0)} KB`);
 }
 else if (target === 'look-compare') await buildCompare(process.argv[3]);
 else if (target === 'all') {

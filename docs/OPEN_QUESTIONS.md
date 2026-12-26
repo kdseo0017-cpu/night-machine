@@ -1278,7 +1278,7 @@ Ordered by the director on 2026-12-26: the seat for the music, the quiet after a
 - **MU-R2 "Before a raid"** runs from the alarm to the first shot of either side, or until the monsters touch the hull. The same piece sounds from the alarm before the dark, two hours ahead, until the dark.
 - **MU-R3 What does not wait for the 20 seconds:** an alarm, the fight, the dark, the end of a fight, the title. Only the return to the quiet piece waits.
 - **MU-R4 The time after a battle** lasts 50 real seconds after the two of quiet, the return of the light 60. Then the quiet day.
-- **MU-R5 The quiet after a battle.** The three rising notes that said "raid over" are gone, because only cooling steel, the last case and embers are to be heard. The generator's hum sinks to under a third for these two seconds. Embers are heard when a flame turret burned in that raid; there is no thermite yet. Sounds of things that really happen meanwhile are still heard.
+- **MU-R5 The quiet after a battle.** The three rising notes that said "raid over" are gone, because hardly anything is to be heard: three or four dry ticks of cooling steel and faint embers, all noise without a pitch. (The rolling case is gone since 2026-12-26: its row of pure tones sounded like a modem [director].) The generator's hum sinks to under a third for these two seconds. Embers are heard when a flame turret burned in that raid; there is no thermite yet. Sounds of things that really happen meanwhile are still heard.
 - **MU-R6 A long pause** is one of more than 20 seconds: the music goes down to a quarter of itself within six.
 - **MU-R7 The title** has music from the first click or key anywhere on the page. The generator's hum is not heard there.
 - **MU-R8 Volumes.** "Volume" stays and governs all of it. Below it are music (70 at first) and effects (100). With music at 0, or with the sound off, no layer runs.
@@ -1287,6 +1287,7 @@ Ordered by the director on 2026-12-26: the seat for the music, the quiet after a
 
 - **MU-R11 The music makes way** [ops: the siren stays in front, and nothing may hide what the player needs to hear]. Under the siren it is at two fifths and rises within a second and a half when the siren ends. When a structure falls, the hull is breached or an otter goes down it is at under a half for about a second.
 - **MU-R12 Files later.** A layer is a voice made in code or a file. Two versions of one piece run in step if they are equally long, and a file is fetched by its address, so it can lie beside the page or inside it. A page opened straight from the disk may not fetch a file beside it: there it has to be built in. A stereo track of three minutes takes about 66 MB of memory once it is unpacked. What is used is listed in `docs/design/audio-sources.md`.
+- **MU-R13 Small loudspeakers.** On the director's computer the game was silent though the browser played it: nearly all of the music lay below what its loudspeakers give back, and the default was very soft. The director compared three versions there and chose the middle one ("소리 확인 2", B) [director 2026-12-26]. Since then the deep of music and effects gets overtones between 240 and 1700 Hz, the music's middle is raised, every piece has a loudness of its own, and quiet effects (not the work of the day) are nearer to the loud ones. For testing, by Claude: under shots the music goes down to two fifths and comes back within a second and a half; a lone shot is a quarter louder than its recording and gives way as more sounds at once; the sliders are straight up to 70 and rise gently beyond, so that a setting turned up in an older file does not blare.
 
 ### Found while building
 
@@ -1305,7 +1306,7 @@ Ordered for the morning file: rough allowed, the director tunes the weapons by e
 - **SF-R6 Fast time.** From speed 6 shots come at a third of their density and softer; hits, building, mending, digging and machines are silent. Between 1 and 6 they thin a little.
 - **SF-R7 Zoom.** Work is heard in full up to 18 tiles from top to bottom and not at all from 34; the hum grows a little with height.
 - **SF-R8 A pause** also stops what is still ringing of shots and work. Clicks and signals go on.
-- **SF-R9 No compressor any more** for the effects: it pumped and lifted the quiet. Only the soft ceiling is left. The hum is as loud as before.
+- **SF-R9 No compressor any more** for the effects: it pumped and lifted the quiet. Only the soft ceiling is left. The hum keeps its place beside the other effects.
 - **SF-R10 The rig** sounds like a piece of rock that breaks out; mending is a file and a wrench, taking down like building.
 
 ## Power while placing and in a raid (2026-12-25)

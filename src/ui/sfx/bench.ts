@@ -5,12 +5,11 @@
  * unevenly and shortly, and a low body under it.
  */
 
-/** Uneven tones of a thick plate, a hollow box, a bar, a brass case and a loose chain. */
+/** Uneven tones of a thick plate, a hollow box, a bar and a loose chain. */
 export const METAL = {
   plate: [1, 1.52, 2.13, 2.78, 3.61, 4.73],
   box: [1, 1.31, 1.79, 2.44, 2.97, 3.9],
   bar: [1, 2.71, 5.15, 8.43],
-  brass: [1, 1.58, 2.47, 3.35, 4.9],
   link: [1, 1.44, 2.2, 3.08, 4.4, 6.1],
 } as const;
 
@@ -33,10 +32,10 @@ export class Bench {
   private readonly rooms = new Map<string, AudioNode>();
 
   /** `kit` = what all benches share: the air and the rooms are worked out once. */
-  constructor(readonly audio: OfflineAudioContext, seed: number, private readonly kit: Map<string, AudioBuffer> = new Map()) {
+  constructor(readonly audio: OfflineAudioContext, seed: number, private readonly kit: Map<string, AudioBuffer> = new Map(), to: AudioNode = audio.destination) {
     this.seed = 1;
     this.out = audio.createGain();
-    this.out.connect(this.filter('highpass', FLOOR, 0.7, audio.destination));
+    this.out.connect(this.filter('highpass', FLOOR, 0.7, to));
     this.air = this.kept('air', 1.7, () => this.chance() * 2 - 1);
     this.seed = seed;
   }
@@ -180,6 +179,11 @@ export class Bench {
       const t = at + long * this.chance() ** 1.7;
       this.puff(t, 'bandpass', this.between(f[0], f[1]), 1.6, { k: k * this.between(0.25, 1), long: this.between(0.012, 0.05) }, to);
     }
+  }
+
+  /** Something small and hard, dry: steel that ticks, a case that lands, a pawl. Never a tone, least of all several in a row [director 2026-12-26: a modem]. */
+  tick(at: number, f: number, k: number, to: AudioNode = this.out): void {
+    this.puff(at, 'bandpass', f, 0.6, { k, long: this.between(0.004, 0.009), soft: 0.0004 }, to);
   }
 
   /** Overdriven: everything that goes in presses against everything else, as in the blow of a gun. */
