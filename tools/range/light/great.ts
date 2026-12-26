@@ -38,8 +38,8 @@ const FALL = 0.075;
  * itself surges is drawn by lot for every shot (output.ts), so nothing here may be heard as a beat. [Claude, for testing]
  */
 export const BEATS: readonly (readonly [number, number])[] = [[0, 1], [0.37, 0.14], [0.71, 0.2], [1.13, 0.11], [1.42, 0.17], [1.87, 0.15], [2.05, 0.1], [2.49, 0.2], [2.9, 0.13], [3.3, 0.17], [3.52, 0.11], [4, 0.19], [4.31, 0.13], [4.7, 0.18]];
-/** Tiles across of the core, as the plates are asked: at the blow and at the end; it eats its way out without a step. [Claude, for testing] */
-const GROWS = { from: 4.3, to: 5.2 };
+/** Tiles across of the core, as the plates are asked: at the blow, and at the most, which it has after `by` seconds; it eats its way out without a step. [Claude, for testing] */
+const GROWS = { from: 4.3, to: 6.1, by: 4.5 };
 /** Seconds after the shot at which the three chips of the gun go dark, one by one; up to so much sooner or later. They follow no beat of the light. [Claude, for testing] */
 const CHIPS = { at: [0.9, 2.5, 4.1], off: 0.4 };
 /** The first front runs about 14 tiles, the later ones a little less. */
@@ -259,7 +259,7 @@ export class Great {
   /** What the ground is told: how far the core reaches (tiles from its middle), where in it the light stands, and the waves of sand that its surges drive out. */
   private get strain(): Strain {
     const on = Math.max(0, Math.min(COURSE.sweep, this.standing.on)), [a, b] = this.surges;
-    return { reach: this.heavy ? mix(GROWS.from, GROWS.to, smooth(on / COURSE.sweep)) / 2 : 0, foot: this.sway, waves: [a?.at ?? -9, a ? WAVE : 0, b?.at ?? -9, b ? WAVE : 0] };
+    return { reach: this.heavy ? mix(GROWS.from, GROWS.to, smooth(on / GROWS.by)) / 2 : 0, foot: this.sway, waves: [a?.at ?? -9, a ? WAVE : 0, b?.at ?? -9, b ? WAVE : 0] };
   }
   /** How many of the three chips of its shot are still full (docs/DECISIONS.md: a beam takes three): one after the other goes dark. */
   private chip(i: number): number {

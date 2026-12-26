@@ -102,9 +102,9 @@ const FRAG = /* glsl */ `
     float own = smoothstep(0.47, 0.34, low) * smoothstep(1.45, 0.9, rough - 0.25 * grow);
     float large = smoothstep(0.02 + 0.34 * wide * mid, 0.0, joint(bent * 0.42)), small = smoothstep(0.01 + 0.15 * wide * fine, 0.0, joint(bent * 1.15 + 9.0)) * smoothstep(1.15, 0.6, rough);
     float broken = smoothstep(0.38, 0.6, fb(at * 0.6 + 61.0)); // here and there it is closed
-    // Thick where they leave the core, a hair farther out, and about half of them stay shut there: the same ones while it burns and after.
-    float kept = max(smoothstep(1.05, 0.8, q), smoothstep(0.47, 0.6, fb(at * 0.42 + 23.0))) * smoothstep(1.9, 1.35, q);
-    own *= kept; large *= kept * smoothstep(1.35, 0.95, q); small *= kept * smoothstep(1.1, 0.85, q);
+    // On about half of the sides they stay shut; on the others they run far out, thick at the root and with forks: the same ones while it burns and after.
+    float kept = max(smoothstep(1.0, 0.75, q), smoothstep(0.44, 0.52, fb(at / max(length(at), 0.3) * 1.5 + at * 0.09 + 23.0))) * smoothstep(2.05, 1.65, q);
+    own *= kept; large *= kept * smoothstep(1.75, 1.2, q); small *= kept * smoothstep(1.45, 1.0, q);
     float melt = max(max(own, large) * (0.35 + 0.65 * broken), small * broken);
     // where it was hit hardest it is a shallow lake with a ragged shore, longer than wide, and no middle of its own
     vec2 off = at / uAt.z - vec2(0.1, -0.06); float shore = length(off * mat2(0.94, 0.34, -0.5, 1.25)) + (fb(at * 0.55 + 80.0) - 0.5) * 0.95 + (fine - 0.5) * 0.22;
@@ -128,9 +128,9 @@ const FRAG = /* glsl */ `
     // while it burns the cracks run outward, one after the other, lit from below: white-hot, and yellow only where they end
     if (uOff < 0.12) {
       float turn = fb(at / max(length(at), 0.3) * 1.9 + 47.0), starts = 0.35 + 2.3 * max(0.0, q - 0.5) + 2.8 * max(0.0, turn - 0.3), age = uOn - starts, runs = smoothstep(0.0, 0.5, age);
-      float far = smoothstep(0.62, 1.35, q), seam = max(max(own, large) * (0.3 + 0.7 * broken), small * broken * 0.25);
-      float hot = (uCore > 0.0 ? 1.25 * pow(seam, mix(3.4, 5.5, far)) * mix(0.9, 0.6, far) : seam * seam) * runs * (0.85 + 0.5 * exp(-max(age, 0.0) * 2.0) + 0.75 * smoothstep(2.6, 4.8, uOn));
-      vec3 white = mix(mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.95, 0.88), smoothstep(0.25, 0.9, hot)), vec3(1.0, 0.34, 0.09), smoothstep(0.1, 0.6, far)) * hot * mix(4.2, 1.1, far);
+      float far = smoothstep(0.9, 1.9, q), seam = max(max(own, large) * (0.45 + 0.55 * broken), small * broken * 0.6);
+      float hot = (uCore > 0.0 ? 1.25 * pow(seam, mix(3.0, 4.2, far)) * mix(1.15, 1.05, far) : seam * seam) * runs * (0.85 + 0.5 * exp(-max(age, 0.0) * 2.0) + 0.75 * smoothstep(2.6, 4.8, uOn));
+      vec3 white = mix(mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.95, 0.88), smoothstep(0.25, 0.9, hot)), vec3(1.0, 0.34, 0.09), smoothstep(0.55, 1.0, far)) * hot * mix(4.2, 2.0, far);
       // they lie deep: a dark lip runs along them
       float lip = smoothstep(0.03, 0.4, seam) * runs; c *= 1.0 - 0.75 * lip;
       float still = smoothstep(0.0, 0.05, uOff); glow = mix(white, glow, still); cover = max(cover, max(lip * 0.85, min(1.0, seam * runs) * (0.4 + 0.6 * max(burnt, smoothstep(0.0, 1.0, hot)))));
@@ -155,14 +155,16 @@ const FRAG = /* glsl */ `
       // the plates next to it stand black in glowing joints, the nearer the wider, and where one would be a mere hair there is none; some already glow through
       float next = smoothstep(-0.35 - 3.4 * max(0.0, fb(mid2 * 0.42 + 60.0) - 0.3) * smoothstep(0.0, 1.2, uOn), -0.03, inside) * (1.0 - white), gapes = 0.2 * next * smoothstep(0.38, 0.66, fb(at * 0.9 + 14.0)), gap = smoothstep(gapes + 0.01, 0.0, pl.x) * smoothstep(0.045, 0.1, gapes) * next * smoothstep(0.3, 0.5, fb(at * 0.7 + 34.0)), through = smoothstep(0.55, 0.8, pl.y) * smoothstep(0.35, 0.75, fb(at * 2.4 - 1.1 * uTime)) * next;
       vec3 beside = vec3(1.0, 0.93, 0.84) * (2.6 * gap * (0.35 + 0.65 * smoothstep(0.3, 0.6, fb(at * 1.2 + 0.9 * uTime))) + 0.5 * through);
-      glow = mix(glow * mix(1.0, 0.3, next), burn, white) + beside; float black = next * max(smoothstep(0.7, 0.2, -inside), smoothstep(0.42, 0.58, fb(mid2 * 1.3 + 21.0))); c *= 1.0 - 0.7 * black; // some lie bare in their glowing joints
+      // their black thins out away from the core, as soot does, or a whole plate would lie there like a scrap of paper
+      float sooty = smoothstep(1.15, 0.15, r - reach + 1.7 * (fb(at * 0.95 + 5.0) - 0.45) + 0.5 * (fine - 0.5));
+      glow = mix(glow * mix(1.0, 0.3, next), burn, white) + beside; float black = next * sooty * max(smoothstep(0.7, 0.2, -inside), smoothstep(0.42, 0.58, fb(mid2 * 1.3 + 21.0))); c *= 1.0 - 0.7 * black; // some lie bare in their glowing joints
       // some have tipped: one side catches the light; some are gone, and the hole is black
-      float lean2 = fract(pl.y * 7.3) * 6.283, tips = step(0.45, fract(pl.y * 13.7)), hole = step(0.8, fract(pl.y * 23.1)) * next;
+      float lean2 = fract(pl.y * 7.3) * 6.283, tips = step(0.45, fract(pl.y * 13.7)), hole = step(0.8, fract(pl.y * 23.1)) * next * sooty;
       c += vec3(0.16, 0.12, 0.085) * tips * next * (1.0 - hole) * smoothstep(-0.1, 0.55, dot(at - mid2, vec2(cos(lean2), sin(lean2)))); c *= 1.0 - 0.85 * hole;
       // a trace of the colours of a prism, only on its edge and only here and there
       float some = smoothstep(0.42, 0.62, fb(at * 0.7 + 0.25 * uTime + 81.0)), rimmed = smoothstep(0.75, 0.0, abs(inside));
       glow += some * rimmed * (white * smoothstep(0.11, 0.03, pl.x) * smoothstep(1.2, 1.8, burn.g) * vec3(-1.5, -0.8, 0.0) + (1.0 - white) * smoothstep(0.13, 0.03, pl.x) * smoothstep(0.045, 0.1, gapes) * vec3(0.3, 0.07, 0.0));
-      glow = max(glow, 0.0) * (uOff < 0.0 ? uCore : 1.0); cover = max(cover, max(white, max(smoothstep(0.0, 0.4, black) * 0.94, gap)));
+      glow = max(glow, 0.0) * (uOff < 0.0 ? uCore : 1.0); cover = max(cover, max(white, max(smoothstep(0.0, 0.75, black) * 0.94, gap)));
       glow = mix(molten, glow, stays); cover = mix(under, cover, stays); c = mix(bed, c, stays);
     }
     // what came later lies over it, once it is cold (fx/soil.ts); the dust in the air does not care
