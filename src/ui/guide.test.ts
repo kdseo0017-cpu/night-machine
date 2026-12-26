@@ -30,6 +30,23 @@ describe('the first steps', () => {
     expect(done()).toBe(true);
   });
 
+  it('the line about food names only what is still missing, and the whole of it once it is done', () => {
+    const t = bench(1, { start: { ...HOUSE, targets: {} } });
+    const food = (): GuideLine => guideLines(readBattle(t.sim, t.world)!, false, skyAt(t.config, calendarTick(t.b, t.world.clock))).lines.find((x) => x.text === 'guide.food')!;
+    // The stove and the mushrooms stand.
+    expect(food().left).toEqual(['guide.food.meals']);
+    const { crops } = t.b;
+    t.b.crops = {};
+    expect(food().left).toEqual(['guide.food.meals', 'guide.food.crops']);
+    for (const text of food().left!) expect([text in TEXTS.en, text in TEXTS.ko]).toEqual([true, true]);
+    const { objects } = t.b;
+    t.b.objects = objects.filter((o) => o.def !== 'stove');
+    expect(food()).toEqual({ text: 'guide.food', done: false });
+    Object.assign(t.b, { crops, objects });
+    t.step({ type: 'target.set', item: 'simpleMeal', way: 'stock', amount: 1 });
+    expect(food()).toEqual({ text: 'guide.food', done: true });
+  });
+
   it('begin with walls, beds and what the first raid needs; shale comes only after it', () => {
     const t = bench(1, { start: battleConfig.battle.start });
     const read = (): ReturnType<typeof guideLines> => guideLines(readBattle(t.sim, t.world)!, false, skyAt(t.config, calendarTick(t.b, t.world.clock)));
