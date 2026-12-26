@@ -293,9 +293,11 @@ export class Show {
   }
   /** Seconds since the generator was raised a tier. */
   private raised = Infinity;
-  /** How hard the generator burns while it starts on its new tier, 1 at any other time. */
+  /** 0-1: does the generator run? Its fire dies down and comes up in about a second. [Claude, for testing] */
+  burning = 1;
+  /** How hard the generator burns: 1 while it runs, 0 once it has stopped, and up and down while it starts on a new tier. */
   get surge(): number {
-    return surge(this.raised);
+    return surge(this.raised) * this.burning;
   }
   /** The generator has its new tier, but its light is still sinking: the picture changes when that is done. */
   get changing(): boolean {
@@ -332,6 +334,7 @@ export class Show {
     this.lids.settle();
     this.levels.clear();
     this.raised = Infinity;
+    this.burning = this.scene.source = b.fuel.running ? 1 : 0;
     this.shells = [];
     this.bullets = [];
     this.ghosts = [];
@@ -768,6 +771,7 @@ export class Show {
     const dt = still ? 0 : real * session.speed;
     this.now += still ? 0 : real;
     this.raised += still ? 0 : real;
+    this.burning = Math.max(0, Math.min(1, this.burning + (still ? 0 : b.fuel.running ? real : -real)));
     this.grid = { width: d.width, height: d.height, blocks: d.sight };
     this.dt = dt;
     const { x, y, gone } = session.ground;
@@ -808,6 +812,7 @@ export class Show {
     for (const o of b.objects) if (objectDef(cfg, o).tankVolume > 0) this.levels.set(o.id, follow(this.levels.get(o.id), tankLevel(board, o), dt));
     this.lids.update(board, real);
     this.scene.refresh(board, this.grid);
+    this.scene.source = this.burning;
     this.scene.update(still ? 0 : real);
     this.leverSounds();
     for (const q of this.bullets) {
