@@ -187,9 +187,9 @@ export class Hud {
     // These panels are written anew while the mouse button is down, so they act on the press itself.
     for (const id of ['left', 'crew', 'news', 'info', 'gizmos', 'eraBox', 'table']) {
       byId(id).addEventListener('pointerdown', (e) => {
-        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-window], [data-otter], [data-close], [data-move], [data-build], [data-aim], [data-alone], [data-product], [data-chip], [data-does], [data-course]');
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-window], [data-otter], [data-close], [data-move], [data-build], [data-alone], [data-product], [data-chip], [data-does], [data-course]');
         if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
-        const { send, large, otter, close, move, build, aim, alone, product, chip, back } = button.dataset;
+        const { send, large, otter, close, move, build, alone, product, chip, back } = button.dataset;
         if (e.button === 2) {
           // A letter is put away with it too.
           const letter = button.closest('#letters') ? button.dataset.chip : undefined;
@@ -213,7 +213,6 @@ export class Hud {
         else if (close === 'eraBox') this.eraOpen = false;
         else if (close === 'table') this.actions.window('');
         else if (close === 'raidResult') this.notes.open = false;
-        else if (aim) this.controls.aim(this.current.board(), Number(aim));
         else if (move) this.controls.lift(this.current.board(), Number(move));
         else if (build) {
           const tool = toolFor(this.current.board(), build);
@@ -439,6 +438,7 @@ export class Hud {
     // In the panels' own pixels, which grow with the window.
     style.setProperty('--corner', `${Math.round((innerHeight - box('corner').top) / k)}px`);
     style.setProperty('--stock', `${Math.round(box('stock').bottom / k)}px`);
+    style.setProperty('--beside', `${Math.ceil(box('stock').right / k) + 4}px`);
     this.covered = { left: 8, right: 8, top: Math.round(box('crew').bottom) + 8, bottom: Math.round(innerHeight - box('tabs').top) };
   }
 
@@ -1028,8 +1028,6 @@ export class Hud {
     // The outline says it all, and nothing may lie over its rig; only a refusal needs words.
     const course = this.controls.course(session);
     if (course) return course.problem && course.problem !== 'unchanged' ? `<span class="bad">${escape(why(course.problem))}</span>` : '';
-    // The lit ground says it; nobody is being sent there.
-    if (tool.kind === 'shock') return '';
     if (tool.kind === 'demolish') {
       const target = hover < 0 || this.controls.planToGo(board, hover) ? 'empty' : demolishTarget(board, hover);
       if (target === 'empty') return null;

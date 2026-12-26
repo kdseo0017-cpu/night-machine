@@ -36,9 +36,9 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
   it('are pinned here and nowhere else', () => {
     expect([B.travel.speed, B.travel.foldSeconds, B.travel.lowerSeconds, B.era.graceSeconds, B.era.creditSeconds]).toEqual([1.5, 5, 5, 15, 30]);
     expect([B.era.lightDays, B.era.darkDays, B.era.warningHours, B.era.noticeHours]).toEqual([24, 4, 2, 24]);
-    expect(B.raids).toMatchObject({ gapDays: { from: 3, to: 5 }, quietHours: 12, chance: 0.15, signal: { outputPer: 2.5, perModule: 3, perOtter: 2, pace: 0.55, fades: 0.04 } });
+    expect(B.raids).toMatchObject({ gapDays: { from: 3, to: 5 }, quietHours: 12, chance: 0.15, signal: { outputPer: 2.5, perModule: 3, perOtter: 3.5, pace: 0.55, fades: 0.04 } });
     expect(B.raids.adjust).toEqual({ stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 });
-    expect(B.start.signal).toBe(48);
+    expect(B.start.signal).toBe(42);
   });
 });
 

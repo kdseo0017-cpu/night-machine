@@ -1,7 +1,8 @@
 /**
  * A base with the guns one wants to see and a crowd that never ends. The simulation is the game's own, with the game's
  * own numbers for every gun; only what would end the show is changed: the walls hold, no other raid comes, the
- * generator gives what is asked of it. The shockwave launcher has no rules yet, so its push is made here.
+ * generator gives what is asked of it. No weapon of the game sends a wave of air that
+ * pushes; the picture of one is shown here, going out over the walls, and its push is made here.
  */
 import { battleConfig, type GameConfig, type StartId } from '../../src/config';
 import type { ShockWave } from '../../src/ui/show';
@@ -27,9 +28,10 @@ interface Plan {
   flames: readonly Spot[];
   /** Every so many-th monster has a shell; 0 = none. */
   shells: number;
-  /** Firing steps with an otter each; the first `waves` of them hold a launcher instead of a rifle. */
+  /** Firing steps with an otter each. */
   steps: readonly Spot[];
-  waves: number;
+  /** Tiles from which waves of air go out over the nearest wall. */
+  waves: readonly Spot[];
   crowd: number;
   from: readonly Side[];
 }
@@ -43,14 +45,14 @@ const AT: readonly Spot[] = [[3, 0], [7, 0], [8, 5]];
 function planOf({ weapon, count }: Order): Plan {
   const from: readonly Side[] = count === 1 ? ['n'] : count === 4 ? ['n', 'n', 'e'] : ['n', 'n', 'e', 'w'];
   const crowd = { 1: 14, 4: 30, 12: 64 }[count];
-  const none = { turrets: [], lamps: LAMPS, mortars: [], flames: [], shells: 0, steps: [], waves: 0, from };
+  const none = { turrets: [], lamps: LAMPS, mortars: [], flames: [], shells: 0, steps: [], waves: [], from };
   if (weapon === 'turret') return { ...none, lamps: [], turrets: GUNS.slice(0, count), crowd };
   if (weapon === 'mortar') return { ...none, lamps: [[1, 0], [7, 0]], mortars: GUNS.slice(0, count), crowd: crowd + 10 };
   if (weapon === 'rifle') return { ...none, steps: STEPS.slice(0, count), crowd };
-  if (weapon === 'wave') return { ...none, steps: STEPS.slice(0, count), waves: count, crowd: crowd + 14 };
+  if (weapon === 'wave') return { ...none, waves: STEPS.slice(0, count), crowd: crowd + 14 };
   if (weapon === 'flame') return { ...none, lamps: [], flames: FIRES.slice(0, count === 12 ? 8 : count), turrets: count === 1 ? [[2, 0]] : [[2, 0], [6, 0], [8, 5]], shells: 2, crowd: { 1: 16, 4: 40, 12: 70 }[count] };
   const share = { 1: 1, 4: 2, 12: 3 }[count];
-  return { ...none, lamps: [], turrets: GUNS.slice(0, count), mortars: AT.slice(0, { 1: 1, 4: 1, 12: 3 }[count]), steps: STEPS.slice(0, share + 1), waves: 1, crowd: crowd + 6 };
+  return { ...none, lamps: [], turrets: GUNS.slice(0, count), mortars: AT.slice(0, { 1: 1, 4: 1, 12: 3 }[count]), steps: STEPS.slice(1, share + 1), waves: STEPS.slice(0, 1), crowd: crowd + 6 };
 }
 
 /** The room of the game's own late base, as far as the firing steps leave place for it. */
@@ -71,7 +73,7 @@ const PLENTY = 100_000;
 const SCARCE = 0.4;
 
 export const WAVE = { reach: 3, wide: 5, push: 2, still: 2 };
-/** Seconds between two waves of one launcher. In the game the charges set the pace; here one wants to see it again. */
+/** Seconds between two waves from one place. */
 const WAVE_PAUSE = 6;
 
 /** What the look from before asks for, and the rules have since named another way: every stone outside was a rock. */
@@ -83,13 +85,12 @@ export class Arena {
   readonly session: Session;
   /** Waves let off since the last frame. */
   waves: ShockWave[] = [];
-  /** Off in the picture from before: it has no launcher. */
+  /** Off in the picture from before: it has no waves. */
   launching = true;
   /** The lever is about to go down. */
   starting = false;
   private readonly plan: Plan;
   private readonly config: GameConfig;
-  private readonly launchers: number[];
   private readonly ready: number[];
   private short = false;
   private spawned = 0;
@@ -143,8 +144,7 @@ export class Arena {
       o.swapping = 0;
       o.order = o.post = o.y * d.width + o.x;
     });
-    this.launchers = b.otters.slice(0, plan.waves).map((o) => o.id);
-    this.ready = this.launchers.map((_, i) => 1.2 + i * (WAVE_PAUSE / Math.max(1, plan.waves)));
+    this.ready = plan.waves.map((_, i) => 1.2 + i * (WAVE_PAUSE / Math.max(1, plan.waves.length)));
     // The first ones are close enough not to be waited for, and far enough for the guns to be seen waking.
     for (let i = 0; i < plan.crowd; i++) this.spawn(11 + this.chance() * 6);
   }
@@ -196,10 +196,7 @@ export class Arena {
     const { b } = session.board();
     for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) this.spawn(11 + this.chance() * 4);
     // Nobody tires of it.
-    for (const o of b.otters) {
-      Object.assign(o, { hp: this.config.battle.otter.hp, hunger: 100, rest: 100, mood: 50 });
-      if (this.launchers.includes(o.id)) o.reload = 1000;
-    }
+    for (const o of b.otters) Object.assign(o, { hp: this.config.battle.otter.hp, hunger: 100, rest: 100, mood: 50 });
     const { deck } = b;
     const { d } = session.board();
     if (!this.launching) Object.assign(d, { rock: d.land.map((kind) => (kind > 0 ? 1 : 0)) });
@@ -210,10 +207,10 @@ export class Arena {
     const events = session.frame(seconds).filter((e) => e.type !== 'raid.alarm');
     this.waves = [];
     if (b.leverDown) this.starting = false;
-    if (b.leverDown && this.launching) this.launchers.forEach((id, i) => {
+    if (b.leverDown && this.launching) this.plan.waves.forEach((spot, i) => {
       this.ready[i] = (this.ready[i] as number) - seconds * session.speed;
       if ((this.ready[i] as number) > 0) return;
-      const wave = this.push(id);
+      const wave = this.push(spot);
       this.ready[i] = wave ? WAVE_PAUSE : 0.3;
       if (wave) this.waves.push(wave);
     });
@@ -230,20 +227,10 @@ export class Arena {
     return [dx, dy];
   }
 
-  /** Who holds a launcher, and which way. */
-  holds(): [number, number][] {
-    return this.session.board().b.otters.filter((o) => this.launchers.includes(o.id)).map((o) => {
-      const [dx, dy] = this.outward(o);
-      return [o.id, Math.atan2(dy, dx)];
-    });
-  }
-
-  /** The rule as it is decided (docs/DECISIONS.md): a cone; all in it go back together and stand still. */
-  private push(id: number): ShockWave | null {
-    const board = this.session.board();
-    const { b, d } = board;
-    const o = b.otters.find((x) => x.id === id);
-    if (!o || o.cost > 0) return null;
+  /** A cone; all in it go back together and stand still. */
+  private push([x, y]: Spot): ShockWave | null {
+    const { b, d } = this.session.board();
+    const o = { x: b.deck.x + x, y: b.deck.y + y };
     const [dx, dy] = this.outward(o);
     const from = { x: o.x + 0.5, y: o.y + 0.5 };
     const pushed: ShockWave['pushed'] = [];
@@ -263,7 +250,7 @@ export class Arena {
       pushed.push({ id: m.id, dx: dx * far, dy: dy * far });
     }
     d.outStale = true;
-    return { otter: id, from, angle: Math.atan2(dy, dx), reach: WAVE.reach + 1.5, wide: WAVE.wide, still: WAVE.still, pushed };
+    return { from, angle: Math.atan2(dy, dx), reach: WAVE.reach + 1.5, wide: WAVE.wide, still: WAVE.still, pushed };
   }
 
   /** Takes a monster out of the crowd at the wall. */

@@ -9,6 +9,7 @@ import { inField, nearestField, nearestLode, type Field } from '../sim/battle/te
 import { swatch } from './bits';
 import type { Camera } from './camera';
 import { CALL_SIGN, callOf } from './rescueCall';
+import type { Show } from './show';
 
 /** Part of the page, in its pixels. */
 export interface Box {
@@ -57,6 +58,12 @@ export function signSpot(width: number, height: number, panels: readonly Box[], 
 }
 
 type Screen = (x: number, y: number) => { x: number; y: number };
+
+/**
+ * Where the middle of a tile of the endless ground is seen, in pixels of the page. `ground` = where the machine has driven
+ * to in the picture (`Show.ground`): the rules count whole tiles, and a sign that did would jump from one to the next.
+ */
+export const onScreen = (camera: Camera, ground: { x: number; y: number }): Screen => (x, y) => ({ x: camera.screenX(x - ground.x + 0.5) / camera.dots, y: camera.screenY(y - ground.y + 0.5) / camera.dots });
 
 /** Is any of these tiles of ground on the screen, and not under a panel? */
 export function inView(tiles: readonly { x: number; y: number }[], width: number, height: number, panels: readonly Box[], screen: Screen): boolean {
@@ -174,18 +181,17 @@ export class WaySigns {
   }
 
   /** Once for each picture. `on` = a game is on the screen, `inHand` = Drive is what the player holds in it. */
-  update(board: Board, tick: number, camera: Camera, on: boolean, inHand: boolean): void {
+  update(board: Board, tick: number, { camera, ground }: Pick<Show, 'camera' | 'ground'>, on: boolean, inHand: boolean): void {
     const calls = callOf(board) !== null;
     const signs = on ? this.signs.filter((sign) => (sign.always ? calls : inHand)) : [];
     for (const sign of this.signs) if (!signs.includes(sign)) sign.hide();
     if (signs.length === 0) return;
-    const { b, d } = board;
-    const now = `${d.seed},${tick},${inHand}`;
+    const now = `${board.d.seed},${tick},${inHand}`;
     if (now !== this.of) for (const sign of signs) sign.look(board);
     this.of = now;
     const panels = [...document.querySelectorAll<HTMLElement>(COVERS)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
     const [width, height] = [camera.width / camera.dots, camera.height / camera.dots];
-    const screen: Screen = (x, y) => ({ x: camera.screenX(x - b.travel.x + 0.5) / camera.dots, y: camera.screenY(y - b.travel.y + 0.5) / camera.dots });
+    const screen = onScreen(camera, ground);
     // Where two point the same way, the later one stands beside the earlier, and never on another.
     const up: { x: number; y: number }[] = [];
     for (const sign of signs) {

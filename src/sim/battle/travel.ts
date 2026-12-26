@@ -280,7 +280,7 @@ function goesOn(g: Battle): boolean {
 // Rolling
 // ------------------------------------------------------------------------------------------------
 
-/** One tick of folding, driving or lowering, on the real clock. */
+/** One tick of folding, driving or lowering. */
 export function runTravel(g: Battle): void {
   const { travel } = g.b;
   if (!awaitsFuel(travel)) delete travel.fueled;

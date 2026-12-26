@@ -13,7 +13,7 @@
 import { Mesher, paint, tone, tintPaint, lin } from './geo.js';
 import { Rig } from './rig.js';
 import { P, clamp01, smooth, frac, lerp, TAU } from './common.js';
-import { ARMOR, ARMOR_D, HELMET, launcher, rifle } from './gear.js';
+import { ARMOR, ARMOR_D, HELMET, rifle } from './gear.js';
 
 export const ACTS = ['idle', 'walk', 'carry', 'dig', 'build', 'cook', 'plant', 'harvest', 'eat', 'sleep', 'ready', 'fire', 'hit', 'down', 'haul', 'carried', 'gear', 'relax', 'tired', 'hungry', 'study', 'craft', 'reach', 'lean', 'scan', 'patrol', 'warm', 'pat', 'talk', 'talkSat', 'sip', 'clean', 'doze', 'toss', 'watch', 'watchSat'];
 const FUR = tintPaint(2, 1, 0.85), FUR_L = tintPaint(2, 1.22, 0.85), FUR_D = tintPaint(2, 0.62, 0.85), CREAM = paint('#f0d9b4', 0.85), NOSE = paint('#1c1512', 0.4), EYE = paint('#120d0b', 0.2), SHINE = paint('#ffffff', 0.3);
@@ -123,7 +123,6 @@ function model() {
   m.part('gauzeTail', -0.28, 0.17, 0, () => { m.tube([[-0.25, 0.178, 0, 0.106], [-0.34, 0.158, 0, 0.1]], 8, GAUZE, { flatY: 0.82 }); }, 'tail');
   // ---- what it holds
   m.part('rifle', 0.1, 0.46, 0.1, () => m.at(0.2, 0.47, 0.1, 0, () => rifle(m)), 'body');
-  m.part('launcher', 0.1, 0.46, 0.1, () => m.at(0.2, 0.47, 0.1, 0, () => launcher(m)), 'body');
   const paw = [0.02, 0.19, 0.21];
   const tool = (name, fn) => m.part(name, paw[0], paw[1], paw[2], fn, 'armR');
   tool('hammer', () => { m.box(paw[0] + 0.1, paw[1], paw[2], 0.3, 0.045, 0.045, HANDLE, { bevel: 0.012, bottom: true }); m.box(paw[0] + 0.25, paw[1] - 0.02, paw[2], 0.13, 0.25, 0.14, P.steelL, { bevel: 0.025, bottom: true }); });
@@ -136,7 +135,7 @@ function model() {
   m.part('mug', paw[0], paw[1], paw[2], () => { m.cyl(paw[0] + 0.0, paw[1] - 0.05, paw[2] - 0.05, 0.07, 0.12, 10, P.white, { axis: 'x' }); m.cyl(paw[0] + 0.062, paw[1] - 0.05, paw[2] - 0.05, 0.05, 0.01, 10, paint('#6b3f22', 0.4), { axis: 'x', bevel: 0 }); }, 'armR');
   return m;
 }
-const HIDE = ['gauze', 'gauzeArm', 'gauzeHead', 'gauzeTail', 'work', 'combat', 'helmet', 'rifle', 'launcher', 'hammer', 'spoon', 'ladle', 'trowel', 'bowl', 'mug', 'rag', 'shut'];
+const HIDE = ['gauze', 'gauzeArm', 'gauzeHead', 'gauzeTail', 'work', 'combat', 'helmet', 'rifle', 'hammer', 'spoon', 'ladle', 'trowel', 'bowl', 'mug', 'rag', 'shut'];
 
 export function build({ cap = 12 } = {}) { return new Rig('otter', model(), { cap, glows: 1, tints: 3 }); }
 
@@ -170,9 +169,9 @@ const A = {
   sleep(p, t, n) { const b = Math.sin(t * 1.9 + n * 1.7); p.lie = 1; p.sq = b * 0.03; p.ls = p.rs = 1.25 + b * 0.05; p.li = -0.75; p.ri = 0.75; p.hp = 0.12; p.hy = 0.22 * Math.sin(n * 3); p.gl = p.gr = 0.2; p.shut = 1; },
   ready(p, t, n) { A.idle(p, t, n); p.rs = 0.9; p.ri = 0.55; p.ls = 1.15; p.li = -0.55; p.lean = -0.08; p.tool = 'rifle'; p.hy *= 0.6; },
   // Braced: the barrel over the edge of the wall, feet apart, the whole small body pressed into the stock. The kick turns the shoulder back and rocks it onto its
-  // back foot; then it settles and leans in again for the next shot. The launcher throws it back twice as far, and for longer.
+  // back foot; then it settles and leans in again for the next shot.
   fire(p, t, n, s) {
-    const a = s.since ?? 9, b = a - 0.03, big = s.launcher ? 1.8 : 1, k = a < 0 ? 0 : (b < 0 ? a / 0.03 : Math.exp((-b * 8) / big) * Math.cos((b * 7) / big)) * big, in_ = a < 0 ? 1 : smooth((a - 0.45) / 0.4);
+    const a = s.since ?? 9, b = a - 0.03, k = a < 0 ? 0 : b < 0 ? a / 0.03 : Math.exp(-b * 8) * Math.cos(b * 7), in_ = a < 0 ? 1 : smooth((a - 0.45) / 0.4);
     p.rs = 1.55; p.ri = 0.42; p.ro = 0.1; p.ls = 1.68; p.li = -0.6; p.lean = -0.16 - 0.1 * in_ + 0.24 * k; p.fwd = 0.03 * in_ - 0.07 * k; p.twist = 0.26 * k; p.hp = 0.06 + 0.05 * in_ - 0.16 * k; p.hr = 0.16; p.sq = -0.05 * in_ - 0.05 * k;
     p.gl = 0.55; p.gr = -0.65 - 0.12 * k; p.ty = 0.1 * Math.sin(t * 2 + n) + 0.35 * k; p.t2 = 0.35 * k; p.tz = 0.12 * in_; p.kick = k; p.tool = 'aim'; p.shut = 0;
   },
@@ -261,7 +260,7 @@ export function pose(o, s, t) {
   let vest = s.outfit === 'combat' ? 1 : 0, helm = vest, gun = vest && !['build', 'carry', 'haul', 'sleep'].includes(s.act) ? 1 : 0;
   if (p.gk >= 0) { vest = smooth(p.gk / 0.4); helm = smooth((p.gk - 0.45) / 0.25); gun = p.gk > 0.78 ? 1 : 0; }
   const band = s.bandaged ? 1 : 0;
-  const on = { gauze: band, gauzeArm: band, gauzeTail: band, gauzeHead: helm > 0.02 || (!s.coat && ['straw', 'cap', 'beanie'].includes(L.feature)) ? 0 : band, combat: vest, helmet: helm > 0.02 ? 1 : 0, work: vest < 1 ? 1 : 0, rifle: (gun && !s.launcher) || p.tool === 'rag' ? 1 : 0, launcher: gun && s.launcher ? 1 : 0, hammer: p.tool === 'hammer' ? 1 : 0, spoon: p.tool === 'eat' ? 1 : 0, bowl: p.tool === 'eat' ? 1 : 0, ladle: p.tool === 'ladle' ? 1 : 0, trowel: p.tool === 'trowel' ? 1 : 0, mug: p.tool === 'mug' ? 1 : 0, rag: p.tool === 'rag' ? 1 : 0, shut: p.shut > 0.5 ? 1 : 0 };
+  const on = { gauze: band, gauzeArm: band, gauzeTail: band, gauzeHead: helm > 0.02 || (!s.coat && ['straw', 'cap', 'beanie'].includes(L.feature)) ? 0 : band, combat: vest, helmet: helm > 0.02 ? 1 : 0, work: vest < 1 ? 1 : 0, rifle: gun || p.tool === 'rag' ? 1 : 0, hammer: p.tool === 'hammer' ? 1 : 0, spoon: p.tool === 'eat' ? 1 : 0, bowl: p.tool === 'eat' ? 1 : 0, ladle: p.tool === 'ladle' ? 1 : 0, trowel: p.tool === 'trowel' ? 1 : 0, mug: p.tool === 'mug' ? 1 : 0, rag: p.tool === 'rag' ? 1 : 0, shut: p.shut > 0.5 ? 1 : 0 };
   for (const n of HIDE) if (!on[n]) r.hide(n); else if (n === 'combat' && vest < 1) r.size(n, vest, vest, vest);
   if (p.shut > 0.5) r.hide('eyes');
   if (helm > 0.02 && helm < 1) r.move('helmet', 0, 0.55 * (1 - helm), 0);
@@ -269,10 +268,9 @@ export function pose(o, s, t) {
   for (const c of PATCHES) r.show(`c:${c}`, !!coat && coat.patch === c);
   for (const c of MARKS) r.show(`c:${c}`, !!coat && coat.mark === c && !(c === 'crown' && helm > 0.5));
   if (gun) {
-    const it = s.launcher ? 'launcher' : 'rifle';
-    if (p.tool === 'aim') r.move(it, -0.1 * p.kick, 0.24, -0.02).turn(it, 0, 0, -0.03 - p.lean + 0.05 * p.kick);
-    else if (p.side || p.lie || p.over) r.move(it, 0.1, -0.2, 0.2).turn(it, 0, 0.6, 0);
-    else r.move(it, -0.05, -0.06, -0.06).turn(it, 0, 0.75, 0.35);
+    if (p.tool === 'aim') r.move('rifle', -0.1 * p.kick, 0.24, -0.02).turn('rifle', 0, 0, -0.03 - p.lean + 0.05 * p.kick);
+    else if (p.side || p.lie || p.over) r.move('rifle', 0.1, -0.2, 0.2).turn('rifle', 0, 0.6, 0);
+    else r.move('rifle', -0.05, -0.06, -0.06).turn('rifle', 0, 0.75, 0.35);
   }
   // Across its lap.
   if (p.tool === 'rag') r.move('rifle', 0.24, -0.15, 0.08).turn('rifle', 0, Math.PI / 2, 0);

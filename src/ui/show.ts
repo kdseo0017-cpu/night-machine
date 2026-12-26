@@ -16,7 +16,7 @@ import { isBound } from '../sim/battle/travel';
 import { stepOf } from '../sim/battle/raise';
 import type { BattleState, Otter, StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
-import { Camera } from './camera';
+import { Camera, outOfSight } from './camera';
 import { ViewMotion } from './viewMotion';
 import { DIMMEST, LeverScene } from './lamps';
 import { lookOf } from './looks';
@@ -92,7 +92,7 @@ export interface MonsterView {
   beat: number;
   /** Seconds it has been on its way: turns its steps. */
   walked: number;
-  /** A shockwave throws it from here to where the world has it. */
+  /** A wave of air throws it from here to where the world has it. */
   shove: { x: number; y: number; age: number } | null;
   /** Seconds for which it is still dazed by it. */
   stun: number;
@@ -171,9 +171,11 @@ export interface Raised {
   blow: number;
 }
 
-/** One wave of the shockwave launcher. The firing range (tools/range) sends some too, to show its picture. */
+/**
+ * A wave of air that pushes monsters back. No weapon of the game sends one since the launcher was taken out [director 2026-12-26]; its
+ * picture is kept for the pulse emitter, and the firing range (tools/range) shows it.
+ */
 export interface ShockWave {
-  otter: number;
   from: Spot;
   angle: number;
   /** Tiles it reaches from the muzzle, and how wide it is there. */
@@ -189,9 +191,6 @@ const STILL: Driven = { x: 0, y: 0, gone: 0 };
 
 /** How a shockwave runs: seconds until it is over, how it slows down, and seconds that those it strikes slide. [Claude, for testing] */
 const BLOW = { seconds: 0.42, slows: 2.2, slide: 0.42 };
-/** Tiles from the muzzle to the end of the last row beyond it; seconds an otter still holds its launcher up. */
-const PAST_ROWS = 1.5;
-const HELD = 1.2;
 /** Tiles the front has come after `age` seconds. */
 export const waveFront = (age: number, reach: number): number => reach * (1 - (1 - Math.min(1, age / BLOW.seconds)) ** BLOW.slows);
 /** Seconds until it is `far` tiles away. */
@@ -280,7 +279,7 @@ export class Show {
   ground: Driven = STILL;
   /** What it has driven since the last frame: the ground went by the other way. */
   passed: Driven = STILL;
-  /** How far the view moved by itself since the last frame, in tiles of the map. */
+  /** How far the view was carried since the last frame, in tiles of the map: all that moves it but the player's hand. The picture is blended by it (look/flow.ts). */
   slid: Spot = { x: 0, y: 0 };
   /** C was pressed on the way: the view goes along with the machine until that is out of the picture or has arrived. */
   along = false;
@@ -301,9 +300,11 @@ export class Show {
   }
   /** Seconds since the generator was raised a tier. */
   private raised = Infinity;
-  /** How hard the generator burns while it starts on its new tier, 1 at any other time. */
+  /** 0-1: does the generator run? Its fire dies down and comes up in about a second. [Claude, for testing] */
+  burning = 1;
+  /** How hard the generator burns: 1 while it runs, 0 once it has stopped, and up and down while it starts on a new tier. */
   get surge(): number {
-    return surge(this.raised);
+    return surge(this.raised) * this.burning;
   }
   /** The generator has its new tier, but its light is still sinking: the picture changes when that is done. */
   get changing(): boolean {
@@ -335,11 +336,10 @@ export class Show {
     this.otters.clear();
     this.wallHits.clear();
     this.raisedWalls.clear();
-    this.launchers.clear();
-    this.lowers.clear();
     this.lids.settle();
     this.levels.clear();
     this.raised = Infinity;
+    this.burning = this.scene.source = b.fuel.running ? 1 : 0;
     this.shells = [];
     this.bullets = [];
     this.ghosts = [];
@@ -646,15 +646,6 @@ export class Show {
           // The blow at the end of it is all that is heard and seen of the work.
           this.raisedWalls.set(e.tile, { age: 0, blow: config.buildings[e.def]?.door === true ? 0 : (SETS[stepOf(cfg, e.def)] ?? 0) });
           break;
-        case 'shock': {
-          const [o, last] = [b.otters.find((x) => x.id === e.otter), cfg.shock.rows.at(-1) ?? 1];
-          if (!o) break;
-          this.wave({
-            otter: e.otter, from: { x: o.x + 0.5, y: o.y + 0.5 }, angle: Math.atan2(e.dy, e.dx), reach: cfg.shock.rows.length + PAST_ROWS, wide: last, still: cfg.shock.standSeconds,
-            pushed: e.caught.map((c) => ({ id: c.id, dx: c.x - c.fromX, dy: c.y - c.fromY })),
-          });
-          break;
-        }
         case 'generator.upgraded':
           this.raised = 0;
           this.play('raised', this.scene.heart);
@@ -714,6 +705,8 @@ export class Show {
           break;
         case 'era.dark':
           this.ghosts = e.swallowed.map((at, i) => ({ x: at.x + 0.5, y: at.y + 0.5, id: i, angle: i * 2.4, age: 0 }));
+          // In the light the machine may have driven out of the picture; in the dark nothing else is left to see [ops 2026-12-26].
+          if (outOfSight(this.camera, session.board().d)) this.back(session);
           this.say(e.swallowed.length > 0 ? 'say.darkTakes' : 'say.dark', {}, true);
           this.play('collapse');
           break;
@@ -753,23 +746,8 @@ export class Show {
     }
   }
 
-  /** Who holds the shockwave launcher, and which way it is held. */
-  readonly launchers = new Map<number, number>();
-  /** Seconds until each of them takes up its rifle again. */
-  private readonly lowers = new Map<number, number>();
-  /** It holds its launcher that way, for so many seconds: while the player aims it, and a moment after. */
-  hold(otter: number, angle: number, seconds = 0.1): void {
-    this.launchers.set(otter, angle);
-    this.lowers.set(otter, seconds);
-  }
-
-  /** The shockwave launcher is let off. */
+  /** A wave of air leaves `from`. */
   wave(w: ShockWave): void {
-    const o = this.otterView(w.otter);
-    o.fired = 0;
-    o.aim = o.angle = w.angle;
-    o.aimed = HELD;
-    this.hold(w.otter, w.angle, HELD);
     for (const p of w.pushed) {
       const v = this.monsters.get(p.id);
       if (!v) continue;
@@ -818,6 +796,7 @@ export class Show {
     const dt = still ? 0 : real * session.speed;
     this.now += still ? 0 : real;
     this.raised += still ? 0 : real;
+    this.burning = Math.max(0, Math.min(1, this.burning + (still ? 0 : b.fuel.running ? real : -real)));
     this.grid = { width: d.width, height: d.height, blocks: d.sight };
     this.dt = dt;
     const { x, y, gone } = session.ground;
@@ -835,13 +814,6 @@ export class Show {
       if (r.age < r.blow) continue;
       this.raisedWalls.delete(tile);
       this.play('built', { x: (tile % d.width) + 0.5, y: Math.floor(tile / d.width) + 0.5 });
-    }
-    for (const [id, left] of this.lowers) {
-      if (left > 0) this.lowers.set(id, left - real);
-      else {
-        this.lowers.delete(id);
-        this.launchers.delete(id);
-      }
     }
     const { aiming } = b;
     this.off = new Set(Object.keys(aiming).filter((key) => (aiming[key]?.onSince ?? 0) < 0).map(Number));
@@ -862,6 +834,7 @@ export class Show {
     for (const o of b.objects) if (objectDef(cfg, o).tankVolume > 0) this.levels.set(o.id, follow(this.levels.get(o.id), tankLevel(board, o), dt));
     this.lids.update(board, real);
     this.scene.refresh(board, this.grid);
+    this.scene.source = this.burning;
     this.scene.update(still ? 0 : real);
     this.leverSounds();
     for (const q of this.bullets) {
@@ -1002,7 +975,6 @@ export class Show {
         if (Math.random() < dt * 5) this.cues?.digs(rock, { x: o.x + 0.5, y: o.y + 0.5 });
       } else if (v.aimed > 0) want = v.aim;
       else if (o.idle && o.idle.face >= 0) want = Math.atan2(Math.floor(o.idle.face / d.width) - o.y, (o.idle.face % d.width) - o.x);
-      else if (this.launchers.has(o.id) && (b.raid || this.lowers.has(o.id))) want = this.launchers.get(o.id) as number;
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
       // One that is seen for the first time, in a save just opened, has long turned.
       if (want !== null && !o.down) v.angle = isNew ? want : turn(v.angle, want, dt * 12);

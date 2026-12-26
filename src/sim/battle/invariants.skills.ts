@@ -8,6 +8,7 @@ import { objectDef, roomAt } from './derive';
 import { homePower, inputsOf, litCrops, stockFor } from './devices';
 import { inside, rooted } from './goods';
 import type { BattleMark } from './invariants';
+import { powerUse, readPower } from './power';
 import { outputOf } from './tier';
 import { leastShare, shareFor } from './turns';
 import type { BattleState } from './types';
@@ -80,6 +81,20 @@ export function checkCrops(world: World, config: GameConfig): string[] {
     if (!crop.sown && (crop.grown !== 0 || crop.peak !== 0)) out.push(`what is not sown on ${tile} has grown`);
   }
   return out;
+}
+
+/** What the home takes while the turrets live on what it leaves over; null = they do not. */
+export function homeInRaid(g: Board | null): number | null {
+  return g && g.b.raid && !g.b.leverDown && g.b.fuel.running ? readPower(g).home : null;
+}
+
+/** Home first: with the lever up the turrets that are on have at most what it left over. `before` = what it took a tick ago; it may have begun or ended something since. */
+export function checkShares(before: number | null, g: Board | null): string[] {
+  const now = homeInRaid(g);
+  if (!g || before === null || now === null) return [];
+  const { output, on } = powerUse(g);
+  const firing = on.reduce((sum, x) => sum + x.draw, 0);
+  return firing > output - Math.min(before, now) + 1e-6 ? [`turrets have ${firing} of ${output} beside a home that takes ${before}, then ${now}`] : [];
 }
 
 /**

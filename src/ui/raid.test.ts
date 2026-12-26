@@ -76,6 +76,24 @@ describe('alarms of a raid', () => {
     expect(ids()).toEqual(calm);
   });
 
+  it('says once when the fuel lasts for less than a day, and only that it has stopped once it has', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const fuel = () => notes.chips(session, session.board()).map((c) => c.id).filter((id) => ['fuelLow', 'low', 'stopped'].includes(id));
+    const heart = board.b.objects.find((o) => o.def === 'heart')!;
+    const less = B.fuel.noticeHours * B.growth.tiers[0]!.burns - 1 - total(board.b, B.fuel.item) + (heart.holds[B.fuel.item] ?? 0);
+    expect(fuel()).toEqual([]);
+    heart.holds[B.fuel.item] = less;
+    board.b.fuel.fire = 0;
+    expect(fuel()).toEqual(['fuelLow']);
+    heart.holds[B.fuel.item] = less + 2;
+    expect(fuel()).toEqual(['fuelLow']);
+    heart.holds[B.fuel.item] = less + 60;
+    expect(fuel()).toEqual([]);
+    board.b.fuel.running = false;
+    expect(fuel()).toEqual(['stopped']);
+  });
+
   it('stands in the fixed order, whatever came first', () => {
     const { session, board, at, send } = game();
     const notes = new Notes();

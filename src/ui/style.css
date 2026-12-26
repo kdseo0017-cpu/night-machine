@@ -45,9 +45,9 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 /*
  * ---- the frame (docs/DECISIONS.md, 2026-12-25, addendum 39): goods at the upper left, otters in the middle, news at the
  * upper right, day and clock in the lower right corner, four buttons at the bottom. The card of what is selected lies
- * over these at the left, its buttons at the right beside the corner. --corner and --stock are measured by hud.ts.
+ * over these at the left, its buttons at the right beside the corner. --corner, --stock and --beside are measured by hud.ts.
  */
-#hud { --edge: 8px; --bar: 38px; --card: 316px; --side: 260px; --corner: 180px; --stock: 120px; }
+#hud { --edge: 8px; --bar: 38px; --card: 316px; --side: 260px; --corner: 180px; --stock: 120px; --beside: 154px; }
 #left, #news, #top, #corner { position: absolute; pointer-events: none !important; }
 #left > *, #news > *, #top > *, #corner > * { pointer-events: auto; }
 #left { left: var(--edge); top: var(--edge); display: grid; justify-items: start; align-content: start; gap: 6px; }
@@ -137,6 +137,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #tabs.raided { max-width: 860px; }
 
 #corner { right: var(--edge); bottom: var(--edge); width: var(--side); display: grid; gap: 6px; }
+/* Lines come and go in it. The buttons are the lowest of it, so that none moves away under the mouse. */
 #time { padding: 6px; display: grid; gap: 5px; }
 #when { display: flex; align-items: baseline; gap: 5px; padding: 0 0 0 3px; font-size: 15px; font-variant-numeric: tabular-nums; }
 #when { align-items: center; }
@@ -307,7 +308,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
   /* The picture shows whether it is day or night. */
   #skyName { visibility: hidden; font-size: 0 !important; }
   #hud { --side: 236px; }
-  #top { left: 154px; right: 186px; }
+  /* The goods are as wide as their longest number. */
+  #top { left: max(154px, var(--beside)); right: 186px; }
   #news { width: 172px; }
   .mate { width: 72px; }
   /* In a raid the bar holds the orders for all as well. */

@@ -9,7 +9,7 @@ import { firingBefore, firingNow, plannedMounts, standing, type Outlook } from '
 import { atOnce, turretDraw } from './power';
 import { BARE, bench, disarm, putBuilding, stageRaid, type Bench } from './testHelpers';
 
-const { block } = battleConfig.battle.power;
+const block = 'turret';
 const { output } = battleConfig.battle.growth.tiers[0]!;
 const BASIC = turretDraw(battleConfig, block);
 

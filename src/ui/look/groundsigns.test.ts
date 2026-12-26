@@ -30,3 +30,30 @@ it('the plan on the generator loses its fill when the work on it begins, and kee
   expect(bare({ kind: 'upgrade', done: 1 }, { kind: 'repair', done: 1 })).toEqual([-1, 0]);
   signs.dispose();
 });
+
+it('the border of a field goes by with the ground, not from tile to tile', () => {
+  const session = new Session({ seed: 8, start: 'beginning' });
+  session.paused = false;
+  const show = new Show(() => {}, () => {});
+  show.settle(session);
+  const { travel } = session.board().b;
+  session.send({ type: 'travel.go', x: travel.x + 9, y: travel.y + 4 });
+  const scene = new THREE.Scene();
+  const signs = new GroundSigns(scene);
+  let between = 0;
+  for (let i = 0; i < 600; i++) {
+    session.frame(1.0001 / 30);
+    show.update(session, 1 / 30);
+    const board = session.board();
+    signs.update(board, show, { ...NO_SIGNS, fields: true }, 0, 0);
+    const { geometry } = scene.getObjectByName('signCells') as THREE.Mesh<THREE.InstancedBufferGeometry>;
+    expect(geometry.instanceCount).toBeGreaterThan(0);
+    const at = geometry.getAttribute('iA');
+    // Counted on the ground, every piece of it lies in the middle of a tile.
+    const place = at.getX(0) + show.ground.x - 0.5;
+    expect(place).toBeCloseTo(Math.round(place), 3);
+    if (Math.abs(show.ground.x - Math.round(show.ground.x)) > 0.1) between++;
+  }
+  expect(between).toBeGreaterThan(20);
+  signs.dispose();
+});

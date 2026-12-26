@@ -1,4 +1,4 @@
-// Proves the checks: builds the game with eleven faults put in on purpose, one page each, and asks whether the check that is
+// Proves the checks: builds the game with thirteen faults put in on purpose, one page each, and asks whether the check that is
 // there for it finds it, and does not find it in the page as it is.
 //   npm run build && node tools/check/faults.mjs [names=all]
 // Nothing under src/ is touched: each page is built from a copy in dist/faults. Exits 1 when a fault stays unseen.
@@ -63,6 +63,16 @@ const FAULTS = {
     fault: 'the racks for materials never come into the picture',
     file: 'src/ui/look/stamp.ts', old: '    this.scene.add(object);\n    object.begin();', put: '    if (!thing.lidded) this.scene.add(object);\n    object.begin();',
     check: ['tools/look.mjs', 'base', '--out=missingModel'], says: /FAIL base: something is missing/,
+  },
+  trembling: {
+    fault: 'a fast game lays its last picture by what moves, not by what rests',
+    file: 'src/ui/look/flow.ts', old: 'return onGround ?', put: 'return !onGround ?',
+    check: ['tools/rest-check.mjs', 'light'], says: /FAIL light, the ground at 12x/,
+  },
+  slidingShadows: {
+    fault: 'the shadows of the light picture stay a picture behind while the machine drives',
+    file: 'src/ui/look/lights.ts', old: ' || driven.x !== drawnAt.x || driven.y !== drawnAt.y', put: '',
+    check: ['tools/rest-check.mjs', 'light'], says: /FAIL light, the ground at 1x/,
   },
 };
 
