@@ -91,7 +91,7 @@ const FRAG = /* glsl */ `
     float rough = q * 0.72 + (big - 0.5) * 0.9 + (mid - 0.5) * 0.35, grow = smoothstep(0.0, 4.6, uOn);
     // char: thick in the middle, blown out in tongues
     float lod = nmRl; nmRl += 3.0; float deep = smoothstep(0.52, 0.36, nmField(g).a); nmRl = lod; // the same ground, blurred: near a crack
-    float burnt = scar(at, q, deep, smoothstep(0.05, 2.4, uOn));
+    float burnt = scar(at, g, q, deep, smoothstep(0.05, 2.4, uOn));
     vec3 day = uAmbient + uSunCol * 0.6, c = mix(vec3(0.05, 0.034, 0.023), vec3(0.021, 0.019, 0.018), smoothstep(0.35, 0.95, burnt)) * day * (0.45 + 1.1 * fine);
     float cover = burnt * (0.62 + 0.3 * fine + 0.12 * mid) * mix(1.0, 0.8, smoothstep(0.5, 1.5, q));
     // the joints of the ground itself, and where it is hit hardest new ones between them
