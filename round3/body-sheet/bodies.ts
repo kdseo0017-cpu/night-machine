@@ -27,9 +27,9 @@ let turned = 0;
 let hour = 12;
 const N = -Math.PI / 2;
 const BLUE = new Color('#2a8cff');
-const GUNS = ['old', 'rail', 'autocannon', 'rockets', 'thermite', 'six'] as const;
+const GUNS = ['old', 'rail', 'autocannon', 'rockets', 'thermite'] as const;
 let power = { charge: 0, since: -1, left: 6 };
-const PLACES: Record<(typeof GUNS)[number], readonly [number, number]> = { old: [2, 1], rail: [5, 1], autocannon: [8, 1], rockets: [11, 1], thermite: [14, 1], six: [17, 1] };
+const PLACES: Record<(typeof GUNS)[number], readonly [number, number]> = { old: [2, 1], rail: [5, 1], autocannon: [8, 1], rockets: [11, 1], thermite: [14, 1] };
 
 const view = document.getElementById('view') as HTMLElement;
 const show = new Show(() => {}, () => {});
@@ -38,7 +38,7 @@ const paint = new LookPainter(view, show, quality, () => location.reload());
 show.cues = paint.cues;
 const block: [number, number][] = [];
 for (const [x, y] of Object.values(PLACES)) for (const dx of [-1, 0]) for (const dy of [-1, 0]) block.push([x + dx, y + dy]);
-for (const id of ['old', 'rail', 'rockets', 'six'] as const) for (const dx of [-1, 0]) block.push([PLACES[id][0] + dx, 2]);
+for (const id of ['old', 'rail', 'rockets'] as const) for (const dx of [-1, 0]) block.push([PLACES[id][0] + dx, 2]);
 for (const dx of [-1, 0]) block.push([PLACES.old[0] + dx, 3]);
 const arena = new Arena({
   modules: [{ x: 9, y: 0, closed: true }], blocks: block, quiet: true, turrets: [], lamps: [], mortars: [], flames: [], shells: 0, steps: [], waves: 0, crowd: 0, from: ['n'],
@@ -51,8 +51,8 @@ let made: Record<string, number> = {};
 paint.invite((stage): Guest => {
   const edge = (rig: Parameters<typeof litRig>[0]) => litRig(rig, { edge: true });
   const sets = { autocannon: buildModel(() => autocannon.build({ cap: 1 }), edge), rockets: buildModel(() => rockets.build({ cap: 1 }), edge), thermite: buildModel(() => thermite.build({ cap: 1 }), (rig) => litRig(rig, {})) };
-  const rail = buildModel(() => buildGun(1), edge), six = buildModel(() => buildGun(1, { rounds: true }), edge), old = buildModel(() => buildOld(1));
-  stage.scene.add(six, old);
+  const rail = buildModel(() => buildGun(1), edge), old = buildModel(() => buildOld(1));
+  stage.scene.add(old);
   for (const [name, set] of Object.entries(sets)) {
     set.name = name;
     stage.scene.add(set);
@@ -61,7 +61,7 @@ paint.invite((stage): Guest => {
   const gun = (set: { rigs?: Record<string, { tri: number }> }): number => Object.values(set.rigs ?? {})[0]?.tri ?? 0;
   made = { thermite: gun(sets.thermite as never), autocannon: gun(sets.autocannon as never), rockets: gun(sets.rockets as never), rail: (rail as unknown as { tri: number }).tri };
   return {
-    update: () => {}, light: (rig) => { if (power.charge > 0) for (const id of ['old', 'rail', 'six'] as const) { const [x, z] = PLACES[id], k = 0.12 + 0.6 * power.charge ** 1.7 + 2 * Math.max(0, power.charge - 0.64) / 0.36; for (const [far, h, size, f] of [[0.62 + 2.4 * power.charge, 1.62, 3.2, 3.6], [-0.35, 1.92, 4.2, 2.5]] as const) rig.flash(deck.x + x + Math.sin(turned) * far, WALL_H + h, deck.y + z - Math.cos(turned) * far, size, BLUE, f * k); } }, over: () => false, dispose: () => {}, ready: true,
+    update: () => {}, light: (rig) => { if (power.charge > 0) for (const id of ['old', 'rail'] as const) { const [x, z] = PLACES[id], k = 0.12 + 0.6 * power.charge ** 1.7 + 2 * Math.max(0, power.charge - 0.64) / 0.36; for (const [far, h, size, f] of [[0.62 + 2.4 * power.charge, 1.62, 3.2, 3.6], [-0.35, 1.92, 4.2, 2.5]] as const) rig.flash(deck.x + x + Math.sin(turned) * far, WALL_H + h, deck.y + z - Math.cos(turned) * far, size, BLUE, f * k); } }, over: () => false, dispose: () => {}, ready: true,
     draw(s: Strokes) {
       const at = (id: keyof typeof PLACES): At => ({ x: deck.x + PLACES[id][0], y: WALL_H, z: deck.y + PLACES[id][1], yaw: -N });
       for (const set of Object.values(sets)) set.begin();
@@ -70,9 +70,8 @@ paint.invite((stage): Guest => {
       thermite.pose(sets.thermite, { ...at('thermite'), aim: -turned, ...state });
       for (const set of Object.values(sets)) set.end();
       poseGun(rail, { ...at('rail'), turn: -turned, ...power, dark: hour === 12 ? 0 : 1 });
-      poseGun(six, { ...at('six'), turn: -turned, ...power, dark: hour === 12 ? 0 : 1 });
       poseOld(old, { ...at('old'), turn: -turned, ...power });
-      if (s) for (const id of ['rail', 'six'] as const) { const p = at(id); burnSlot(s, { x: p.x, z: p.z, y: WALL_H, aim: N + turned, charge: power.charge, since: power.since }, 1); }
+      if (s) for (const id of ['rail'] as const) { const p = at(id); burnSlot(s, { x: p.x, z: p.z, y: WALL_H, aim: N + turned, charge: power.charge, since: power.since }, 1); }
     },
   };
 });
