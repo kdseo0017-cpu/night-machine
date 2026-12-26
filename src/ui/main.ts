@@ -738,6 +738,7 @@ function aim(): Seen {
   const [x, y] = [Math.floor(seen.x - ahead.x), Math.floor(seen.y - ahead.y)];
   controls.hover = x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1;
   controls.monster = seen.monster;
+  controls.body = seen.body;
   return seen;
 }
 
@@ -801,7 +802,7 @@ view.addEventListener('pointercancel', () => {
 });
 view.addEventListener('pointerleave', () => {
   mouse.over = false;
-  if (!press.down) controls.hover = controls.monster = -1;
+  if (!press.down) controls.hover = controls.monster = controls.body = -1;
 });
 // The browser's own menu never opens, wherever the button is let go.
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -938,8 +939,8 @@ function step(real: number, now: number, unseen = false): void {
   show.lids.clicked = rackShown(session.board(), controls.inspected, controls.floor);
   show.update(session, real);
   controls.slide(show.slid.x, show.slid.y);
-  // Under a mouse that stands still the ground passes, and monsters run while turrets are picked.
-  if (mouse.over && (show.passed.gone !== 0 || controls.guns(session.board()).length > 0)) aim();
+  // Under a mouse that stands still the ground passes, and monsters run while turrets or an otter are to be sent at them.
+  if (mouse.over && (show.passed.gone !== 0 || controls.guns(session.board()).length > 0 || controls.sends(session.board()))) aim();
   // The turret in hand pushes one out of the power: one click, and again only when the standby has changed or it was held where all fit.
   const gauge = controls.gauge(session);
   if (controls.tool.kind === 'hand' || gauge?.breaks === false) broke = -1;

@@ -21,7 +21,7 @@ import { isOpen } from '../sim/battle/research';
 import { shockProblem } from '../sim/battle/shock';
 import type { Job, Otter } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
-import { launcherAim, letThemAim, turretAim, type Aim } from './aim';
+import { gunAim, launcherAim, letThemAim, turretAim, type Aim } from './aim';
 import { ottersAt } from './panels';
 import { bunkerAt, callOf } from './rescueCall';
 import type { Session } from './session';
@@ -90,8 +90,9 @@ export class Controls {
   tool: Tool = HAND;
   /** Tile under the mouse, or -1. */
   hover = -1;
-  /** Id of the monster under the mouse, or -1. */
+  /** Id of the monster under the mouse or right beside it, or -1; `body` = only when the mouse is on its body. */
   monster = -1;
+  body = -1;
   /** Id of the selected otter, or -1. */
   selected = -1;
   /** Tile of the thing whose panel is open, or -1. A turret also shows its field of fire. */
@@ -100,7 +101,7 @@ export class Controls {
   every = false;
   /** The last left click, and the last order for a turret, for the second one of a double click. */
   private last = { tile: -1, at: -Infinity };
-  private aimedLast = { monster: -1, at: -Infinity };
+  private aimedLast = { monster: -1, by: '', at: -Infinity };
   /** Has something been placed since the button went down? */
   private stroke = false;
   /** Where the stroke under way has put something last, or -1. */
@@ -176,7 +177,19 @@ export class Controls {
 
   /** How the launcher in hand or the picked turrets are aimed, or null. */
   aimed(board: Board): Aim | null {
-    return this.tool.kind === 'shock' ? launcherAim(board, this.tool.otter, this.hover) : turretAim(board, this.guns(board), this.monster);
+    if (this.tool.kind === 'shock') return launcherAim(board, this.tool.otter, this.hover);
+    const turrets = turretAim(board, this.guns(board), this.monster);
+    return turrets ?? (this.tool.kind === 'hand' ? gunAim(board, [this.sent(board)], this.meant(board)) : null);
+  }
+
+  /**
+   * The monster that a right click means for the chosen otter, or -1. Where it could be sent, or fetch a charge, the mouse has
+   * to be on the monster itself; everywhere else one beside the mouse is meant as well, as with turrets.
+   */
+  private meant(board: Board): number {
+    const otter = board.b.otters.find((o) => o.id === this.sent(board));
+    if (!otter) return -1;
+    return this.sendProblem(board) === null || this.fetches(board, otter) ? this.body : this.monster;
   }
 
   /** Puts away the tool in hand, or what is being carried. False when there was nothing. */
@@ -714,7 +727,7 @@ export class Controls {
     if (this.sendGuns(session, board, when)) return true;
     const otter = this.sent(board);
     if (otter < 0 || this.tool.kind !== 'hand') return false;
-    if (this.fetching(session)) return true;
+    if (this.shoots(session, board, when) || this.fetching(session)) return true;
     const problem = this.sendProblem(board);
     if (problem) this.refuse(problem);
     else {
@@ -736,12 +749,26 @@ export class Controls {
       this.refuse(aim.why ?? 'noMonster');
       return true;
     }
-    // Whoever hammers on a monster means it, and does not take the order back with every other click.
-    const again = this.aimedLast.monster === this.monster && when - this.aimedLast.at < TWICE;
-    this.aimedLast = { monster: this.monster, at: when };
-    if (again) return true;
-    session.send(aim.order);
+    this.sendOnce(session, aim.order, this.monster, when);
+    return true;
+  }
+
+  /** Whoever hammers on a monster means it, and does not take the order back with every other click. */
+  private sendOnce(session: Session, order: GameCommand, monster: number, when: number): void {
+    const again = this.aimedLast.monster === monster && this.aimedLast.by === order.type && when - this.aimedLast.at < TWICE;
+    this.aimedLast = { monster, by: order.type, at: when };
+    if (again) return;
+    session.send(order);
     this.clicked();
+  }
+
+  /** The chosen otter shoots at the monster that is meant, from where it stands. False = none is meant, or it has no gun in its paws yet. */
+  private shoots(session: Session, board: Board, when: number): boolean {
+    const monster = this.meant(board);
+    const aim = monster < 0 ? null : gunAim(board, [this.sent(board)], monster);
+    if (!aim) return false;
+    if (aim.order) this.sendOnce(session, aim.order, monster, when);
+    else this.refuse(aim.why ?? 'noMonster');
     return true;
   }
 
