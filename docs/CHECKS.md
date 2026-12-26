@@ -31,7 +31,7 @@ There is no graphics card here, so one picture in the high quality takes about a
 
 The page has these for the tests, all only with `#dev`, on `nightMachine`: `blind(on)` stops the drawing or takes it up again; `hurry(ms)` lets the fastest speed play on for so many milliseconds more in every frame, so that hours pass in a moment; `rare(ms)` draws only so often; `film(seconds)` steps one picture by hand.
 
-The saves the checks begin with are made by the rules themselves (`tools/scenes.ts`) and kept in `dist/scenes` until the rules change. Nothing of them is in the repository.
+The saves the checks begin with are made by the rules themselves (`tools/scenes.ts`) and kept in `dist/scenes` until the rules change. Nothing of them is in the repository. An order that the rules refuse ends the making of a scene, so that no scene goes on without a thing it should have.
 
 ## `npm run fit -- [parts] [sizes]`
 
