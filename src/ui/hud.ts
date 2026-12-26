@@ -818,7 +818,7 @@ export class Hud {
     fill(
       guide,
       `<button class="close" data-close="guide">✕</button><b>${escape(t('guide.title'))}</b><ol>${lines
-        .map(({ text, done }, i) => `<li class="${done ? 'done' : i === next ? 'next' : ''}">${escape(t(text, values))}</li>`)
+        .map(({ text, done, left = [text] }, i) => `<li class="${done ? 'done' : i === next ? 'next' : ''}">${escape(left.map((x) => t(x, values)).join(' '))}</li>`)
         .join('')}</ol>`,
     );
     flag(guide, 'whole', this.guideWhole);

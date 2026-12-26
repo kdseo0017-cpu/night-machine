@@ -26,7 +26,7 @@ import { digOn, homeSpot, isOutside, wayBack } from './outside';
 import { otterFloor, swapSpots } from './placement';
 import { practise } from './skills';
 import type { DeckObject, Haul, Otter } from './types';
-import { canFollow, claimed, closingTiles, isCutOff, mayStay, nearest, route, seatsOf, spotFor, stepAlong } from './ways';
+import { canFollow, claimed, closingTiles, firstInReach, isCutOff, mayStay, nearest, route, seatsOf, spotFor, stepAlong } from './ways';
 import { fetchFor } from './work';
 import { injuryOf, stopOwn } from './wounds';
 
@@ -90,7 +90,7 @@ function pickStep(g: Battle, o: Otter): TileIndex {
     .filter((x) => objectDef(g.cfg, x).firingStep && !others.has(x.tile))
     .map((x) => x.tile)
     .sort((p, q) => towardRaid(g, q) - towardRaid(g, p) || p - q);
-  return steps.find((t) => route(g, o, [t], 'auto') !== null) ?? -1;
+  return firstInReach(g, o, steps);
 }
 
 /** A tile away from the outer walls: far from the holes, or from the raid's side while there is none. */
@@ -111,7 +111,7 @@ function pickShelter(g: Battle, o: Otter): TileIndex {
     if (d.inside[t] === 1 && !beside(t) && otterFloor(g, t, 'auto') && !g.map.base[String(t)] && !others.has(t)) spots.push(t);
   });
   spots.sort((p, q) => safety(q) - safety(p) || p - q);
-  return spots.find((t) => route(g, o, [t], 'auto') !== null) ?? -1;
+  return firstInReach(g, o, spots);
 }
 
 /** One that is called to fight. `busy` = it is at its own wound in this tick: it walks, but does not shoot. */

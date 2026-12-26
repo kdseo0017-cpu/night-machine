@@ -197,6 +197,21 @@ export function nearest(g: Board, o: Otter, goals: readonly TileIndex[]): TileIn
   return path.length === 0 ? at(g, o) : (path[path.length - 1] as TileIndex);
 }
 
+/**
+ * The first of these deck tiles, in their order, that `route` finds a way to, or -1. Mostly that is the very first; when it
+ * is not, one look at everything the otter can reach answers for all others: one that is shut in asks this in every tick.
+ */
+export function firstInReach(g: Board, o: Otter, tiles: readonly TileIndex[]): TileIndex {
+  const [best, ...others] = tiles;
+  if (best === undefined) return -1;
+  if (route(g, o, [best], 'auto') !== null) return best;
+  if (others.length === 0) return -1;
+  const out = offDeck(g, at(g, o));
+  const near = costsFrom(g, o, 'auto', out);
+  const far = !out && mayCross(g, o) ? costsFrom(g, o, 'auto', true) : null;
+  return others.find((t) => near.of(t) < FAR || (far !== null && far.of(t) < FAR)) ?? -1;
+}
+
 /** Sets out for the next tile on the way to `goal`; stands still when there is none. */
 export function stepAlong(g: Battle, o: Otter, goal: TileIndex, mode: PathMode, avoid?: ReadonlySet<TileIndex>): void {
   const next = route(g, o, [goal], mode, avoid)?.[0];

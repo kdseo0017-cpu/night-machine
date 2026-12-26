@@ -7,6 +7,8 @@ import { markedTiles } from '../sim/battle/outside';
 export interface GuideLine {
   text: string;
   done: boolean;
+  /** Only a part of it is still to be done: the texts that say it in its place. */
+  left?: string[];
 }
 
 /** How long a line that is done stays on the list, struck through, in milliseconds. */
@@ -43,12 +45,20 @@ export function guideLines(board: Board, built: boolean, sky: Pick<Sky, 'dark' |
   const raided = b.records.length > (b.raid ? 1 : 0);
   const line = (text: string, test: boolean): GuideLine => ({ text, done: test || b.era.survived > 0 });
   const count = (test: (def: NonNullable<(typeof objects)[string]>) => boolean): number => b.objects.filter((o) => objects[o.def] && test(objects[o.def]!)).length;
+  const food = {
+    'guide.food.stove': count((x) => x.device?.column === 'cooking') > 0,
+    'guide.food.meals': Object.keys(b.targets).some((item) => isDish(board, item) && !asksNothing(board, item)),
+    'guide.food.crops': Object.keys(b.crops).length > 0,
+  };
+  const parts = Object.entries(food).flatMap(([text, seen]) => (seen ? [] : [text]));
+  const meals = line('guide.food', parts.length === 0);
+  if (!meals.done && parts.length < Object.keys(food).length) meals.left = parts;
   const first = [
     line('guide.walls', raided || d.rooms.length > 0),
     line('guide.beds', count((x) => x.bed && !x.forPatients) >= b.otters.length),
     line('guide.gear', count((x) => x.gearRack) > 0),
     line('guide.turret', Object.keys(map.mount).length >= 2 && count((x) => x.firingStep) > 0),
-    line('guide.food', count((x) => x.device?.column === 'cooking') > 0 && Object.keys(b.crops).length > 0 && Object.keys(b.targets).some((item) => isDish(board, item) && !asksNothing(board, item))),
+    meals,
     line('guide.rack', count((x) => x.rackVolume > 0) > 0),
     line('guide.ore', (b.dug.ore ?? 0) > 0 || markedTiles(board).some((tile) => (board.d.land[tile] ?? 0) !== 0)),
     line('guide.smelter', count((x) => x.device?.makes.includes('steel') === true) > 0),

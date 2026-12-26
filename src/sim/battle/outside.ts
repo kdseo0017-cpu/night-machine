@@ -17,6 +17,7 @@ import { practise } from './skills';
 import { crush, fieldKey, groundKey, richAt, tileOfGround } from './terrain';
 import type { Otter } from './types';
 import { FAR, canGoOut, claimed, isCutOff, mainDeck, mayStay, nearest, offDeck, offLimits, reachOf, sidesOf, type Reach, type Spot } from './ways';
+import { workWaits } from './work';
 
 // ------------------------------------------------------------------------------------------------
 // The ground
@@ -335,28 +336,35 @@ export function digStop(g: Board): 'noRoom' | 'noWay' | null {
   return up.some((o) => findDig(g, o, reachOf(g, o))) ? null : 'noWay';
 }
 
+/** Where to dig and where to stand for it. */
+type Dig = Spot & Pick<Ground, 'ends' | 'rich'> & { dig: TileIndex };
+
+/** Rocks and veins, then a field, then the rest of the bare ground. */
+const turnOf = ({ ends, rich }: Pick<Ground, 'ends' | 'rich'>): number => (ends ? 0 : rich ? 1 : 2);
+
 /**
  * The nearest marked place an otter can dig at, and where it stands for it. `item` = only what gives this. Rocks and veins
- * come before the bare ground: that never ends, and whatever else is marked would wait for ever [Claude, for testing].
+ * come before the bare ground: that never ends, and whatever else is marked would wait for ever [Claude, for testing];
+ * a field, which keeps its place among the other work, before the ground off it.
  * What another one was sent to is left to that one. `told` = this tile and no other: whoever digs there makes room.
  */
-export function findDig(g: Board, o: Otter, reach: Reach, item?: string, told?: TileIndex): (Spot & { dig: TileIndex; ends: boolean }) | null {
+export function findDig(g: Board, o: Otter, reach: Reach, item?: string, told?: TileIndex): Dig | null {
   if (!canGoOut(g)) return null;
   const others = claimed(g, o);
   const sitter = told === undefined ? undefined : g.b.otters.find((x) => x !== o && x.dig?.tile === told);
   if (sitter) others.delete(sitter.post);
   const taken = (dig: TileIndex): boolean => told === undefined && g.b.otters.some((x) => x !== o && (x.dig?.tile === dig || (x.errand?.at === 'dig' && x.errand.id === dig)));
   const places: Record<string, boolean> = {};
-  let best: (Spot & { dig: TileIndex; ends: boolean }) | null = null;
+  let best: Dig | null = null;
   for (const dig of told === undefined ? markedTiles(g) : [told]) {
     const def = digAt(g, dig);
-    if (!def || !isMarked(g, dig) || (best?.ends && !def.ends) || (item !== undefined && def.item !== item) || taken(dig)) continue;
+    if (!def || !isMarked(g, dig) || (best && turnOf(best) < turnOf(def)) || (item !== undefined && def.item !== item) || taken(dig)) continue;
     if (item === undefined && !(places[def.item] ??= hasPlace(g, def.item, o))) continue;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const tile = dig + dy * g.d.width + dx;
         const cost = reach.of(tile);
-        if (cost < (!best || (def.ends && !best.ends) ? FAR : best.cost) && offDeck(g, tile) && !others.has(tile)) best = { tile, cost, dig, ends: def.ends };
+        if (cost < (!best || turnOf(def) < turnOf(best) ? FAR : best.cost) && offDeck(g, tile) && !others.has(tile)) best = { tile, cost, dig, ends: def.ends, rich: def.rich };
       }
     }
   }
@@ -366,7 +374,8 @@ export function findDig(g: Board, o: Otter, reach: Reach, item?: string, told?: 
 /**
  * One tick at a rock, a vein or the bare ground. Piece by piece goes into the load; when that is full, or nothing marked is
  * left, it lets go. Bare ground would hold it all day: there it brings in what it has after the hours of a stint, with the
- * piece it is at, and looks again at what there is to do [Claude, for testing].
+ * piece it is at, and looks again at what there is to do [Claude, for testing]; off a field after any piece, when other
+ * work waits [ops 2026-12-26, for testing].
  */
 export function digOn(g: Battle, o: Otter): void {
   const { dig } = o;
@@ -384,7 +393,7 @@ export function digOn(g: Battle, o: Otter): void {
   change(b.dug, def.item, 1);
   if (!def.ends) {
     if (def.rich) change(b.land.pumped, fieldKey(g.cfg, (dig.tile % d.width) + b.travel.x, Math.floor(dig.tile / d.width) + b.travel.y), 1);
-    if (o.stint <= 0) {
+    if (o.stint <= 0 || (!def.rich && workWaits(g, o))) {
       leaveWork(g, o);
       o.lookAt = g.tick;
     } else if (spare(g, o, def.item) < 1) moveOn(g, o);

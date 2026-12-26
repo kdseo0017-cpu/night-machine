@@ -10,7 +10,20 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `3306320`. Its saves do not open (save version 46 instead of 38: the generator can stop, there is one clock, shells may stay with the ground, guns may take several tiles, and turrets have a store of ammunition). `adef504e`, the same file without ammunition (save version 44), is kept as the one to fall back on.
+Compared with the last one, `b59760c4`. Its saves do not open (save version 47 instead of 46: whoever digs bare ground is called in by other work).
+
+- **Great battles run more smoothly.** With hundreds of monsters the screen, the walls and the guns are worked out with less effort; no rule differs. The page of "Measure speed" plays a great battle too.
+- **A base of up to sixteen modules** is lit rightly however its modules lie, with the ground beside it and the blur of the drive. Before, it was four parts at most.
+- **Bare ground is dug last:** otters do all other work of the same mark first, and one that digs there comes in after the piece it is at when other work waits, also when a turret has less than a third of its ammunition. A fuel field keeps its place, and so does a spot you sent an otter to by hand. On trial.
+- **The first steps** in the guide name only what is still missing for food.
+- **The pickaxe over what is to be dug** keeps its dark edge from far away.
+- **At more than three times the speed** a shell's burst lights its surroundings less than half as strongly, on trial.
+
+## Handed out
+
+### `b59760c4`, 2026-12-27, the file with ammunition
+
+Compared with the one before, `3306320`. Its saves do not open (save version 46 instead of 38: the generator can stop, there is one clock, shells may stay with the ground, guns may take several tiles, and turrets have a store of ammunition). `adef504e`, the same file without ammunition (save version 44), is kept as the one to fall back on.
 
 - **Turrets use ammunition, and otters make and load it.** Without an order nothing is made: order steel rounds at the workbench in the first days. In the bots' games nobody who never ordered lived to see day 14. All numbers are on trial.
   - Every turret has a store of its own: a basic turret 150 steel rounds, an autocannon 450, a mortar 12 high-explosive shells, a flame turret refined fuel for a minute of burning. One shot is one round. It still needs power to fire. Without a round it is silent, does not aim and draws no power.
@@ -76,8 +89,6 @@ Compared with the last one, `3306320`. Its saves do not open (save version 46 in
 - **Flame turrets seen from close up** burn more evenly and flash about half as often. With four of them at the nearest zoom it is still above the limit of 3 flashes a second (5 to 6, before 11 to 12); with "reduced flashes" in the options it is not. From the usual height nothing changes.
 - **The first moment of a raid** asks less of the computer.
 - The fuel in the window of the tank is a step brighter and more amber by day.
-
-## Handed out
 
 ### `3306320`, 2026-12-26, the 13th file mended (13-1)
 

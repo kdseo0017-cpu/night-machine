@@ -563,9 +563,11 @@ function givesWay(g: Board, sitter: Otter, mark: Mark, device: DeckObject): bool
 }
 
 /** Out to the nearest marked place. At a rock or a vein it digs until its load is full, whatever the two hours of other work. */
-function digging({ g, o, reach }: Look, told?: TileIndex): Take | null {
+function digging({ g, o, reach }: Look, told?: TileIndex, last = false): Take | null {
   const spot = findDig(g, o, reach, undefined, told);
-  return spot && ((): void => {
+  // Bare ground off a field has a turn of its own (`fromTable`).
+  if (!spot || (told === undefined && (spot.ends || spot.rich) === last)) return null;
+  return ((): void => {
     const sitter = g.b.otters.find((x) => x !== o && x.dig?.tile === spot.dig);
     // What it has dug it brings in.
     if (sitter) {
@@ -620,7 +622,7 @@ const FIND: Record<Column, (look: Look) => Take | null> = {
   cooking: atDevice('cooking'),
   construction,
   growing: (look) => growing(look),
-  mining: digging,
+  mining: (look) => digging(look),
   crafting: atDevice('crafting'),
   hauling,
   research: atDevice('research'),
@@ -633,6 +635,9 @@ export function findWork(g: Battle, o: Otter): boolean {
   return take !== null;
 }
 
+/** Between raids: the way to a turret with little left, for one that may haul. */
+const lowTurret = (g: Battle, o: Otter, reach: Reach): Trip | null => (o.marks.hauling !== 'never' && !g.b.raid && !g.b.leverDown ? findLoading(g, o, reach, g.cfg.ammo.raidCallBelow) : null);
+
 function fromTable(g: Battle, o: Otter): Take | null {
   const look = lookFrom(g, o);
   for (const mark of MARKS) {
@@ -641,11 +646,13 @@ function fromTable(g: Battle, o: Otter): Take | null {
     const over = mark === 'normal' && o.marks.hauling !== 'never' ? bringOver(g, look.reach) : null;
     if (over) return () => takeTrip(o, over);
     // So does a turret with little left [ops 2026-12-26, for testing].
-    const low = mark === 'normal' && o.marks.hauling !== 'never' && !g.b.raid && !g.b.leverDown ? findLoading(g, o, look.reach, g.cfg.ammo.raidCallBelow) : null;
+    const low = mark === 'normal' ? lowTurret(g, o, look.reach) : null;
     if (low) return () => takeTrip(o, low);
-    for (const column of COLUMNS) {
-      if (o.marks[column] !== mark) continue;
-      const take = FIND[column]({ ...look, mark });
+    const finds = COLUMNS.filter((column) => o.marks[column] === mark).map((column) => FIND[column]);
+    // Bare ground never ends: it comes after all other work of the same mark. A field keeps its place [director 2026-12-26].
+    if (o.marks.mining === mark) finds.push((x) => digging(x, undefined, true));
+    for (const find of finds) {
+      const take = find({ ...look, mark });
       if (!take) continue;
       return () => {
         o.post = -1;
@@ -654,6 +661,23 @@ function fromTable(g: Battle, o: Otter): Take | null {
     }
   }
   return null;
+}
+
+/**
+ * Is there anything in the table for one that digs bare ground, which comes last (`fromTable`)? Carrying to racks alone
+ * calls nobody in: something lies about all day; a turret with little left does, as it is loaded before all other work.
+ * While another brings its load in, that one sees to it first.
+ */
+export function workWaits(g: Battle, o: Otter): boolean {
+  if (o.errand) return false;
+  const { item } = g.cfg.land.bare;
+  if (g.b.otters.some((x) => x !== o && !x.down && !x.dig && x.carry?.item === item)) return false;
+  return counting(g, () => {
+    const look = lookFrom(g, o);
+    const before = MARKS.slice(0, MARKS.indexOf(o.marks.mining) + 1);
+    if (before.includes('normal') && lowTurret(g, o, look.reach)) return true;
+    return before.some((mark) => COLUMNS.some((column) => column !== 'hauling' && o.marks[column] === mark && FIND[column]({ ...look, mark }) !== null));
+  });
 }
 
 /** The nearest crop that the player wants harvested now, or null when there is none that this otter could begin with. */
