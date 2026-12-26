@@ -116,12 +116,14 @@ describe('the notice', () => {
 
   it('is a notice of its own for each kind that nobody has ordered, and a single one in a raid', () => {
     const { guns, map, fill, lay, chips, b, session } = setup();
-    build(b);
     map.mount[String(guns[0])]!.def = 'mortar';
     const shell = B.weapons.mortar!.ammo!.item;
     b.magazines[String(guns[0])] = { holds: {}, begun: 0 };
     fill(guns[1]!, 0);
     lay(0);
+    // As long as there is no bench, that is all there is to say.
+    expect(chips().map((c) => c.id)).toEqual(['ammo.workbench']);
+    build(b);
     expect(chips().map((c) => c.id).sort()).toEqual([`ammo.${shell}`, `ammo.${ROUND}`].sort());
     b.targets[ROUND]!.amount = 100;
     expect(chips().map((c) => c.id).sort()).toEqual(['ammo', `ammo.${shell}`]);

@@ -99,7 +99,7 @@ export interface EmptyChip {
 
 /**
  * The notices about them: turrets have nothing to fire, and none is aboard. What nobody has ordered has one of its own that
- * says so, for each kind of ammunition; a click on it leads to where that is made. All the rest is one notice, and in a raid,
+ * says so, for each kind of ammunition; a click on it leads to where that is made, once there is such a place. All the rest is one notice, and in a raid,
  * when it is too late for an order, everything is.
  */
 export function emptyChips(board: Board): EmptyChip[] {
@@ -112,10 +112,17 @@ export function emptyChips(board: Board): EmptyChip[] {
     return t(key, { ...values, who: list.length > 1 ? t('ammo.several', { name, n: list.length }) : name, items: [...new Set(list.map((x) => x.item))].map(nameOf).join(', ') });
   };
   const forgotten = b.raid ? [] : [...new Set(all.map((x) => x.item))].filter((item) => !isComing(board, item));
-  const own = forgotten.map((item) => {
-    const list = all.filter((x) => x.item === item);
+  // Where the machine itself is lacking, all that it would make is one matter.
+  const matters = new Map<string, string[]>();
+  for (const item of forgotten) {
     const { def, stands } = makerOf(board, item);
-    return { id: `ammo.${item}`, text: said(list, stands ? 'chip.ammoOrder' : 'chip.ammoBuild', { place: t(`thing.${def}`) }), tile: stands?.tile ?? (list[0] as Empty).tile, ...(stands ? { item } : {}) };
+    const key = stands ? item : def;
+    matters.set(key, [...(matters.get(key) ?? []), item]);
+  }
+  const own = [...matters].map(([key, items]) => {
+    const list = all.filter((x) => items.includes(x.item));
+    const { def, stands } = makerOf(board, items[0] as string);
+    return { id: `ammo.${key}`, text: said(list, stands ? 'chip.ammoOrder' : 'chip.ammoBuild', { place: t(`thing.${def}`) }), tile: stands?.tile ?? (list[0] as Empty).tile, ...(stands ? { item: key } : {}) };
   });
   const rest = all.filter((x) => !forgotten.includes(x.item));
   const [first] = rest;
