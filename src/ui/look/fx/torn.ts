@@ -22,7 +22,7 @@ const VERT = /* glsl */ `
   }`;
 
 const FRAG = /* glsl */ `
-  uniform vec4 uAt; uniform float uOn; uniform float uOff; uniform float uTime; uniform vec3 uAmbient; uniform vec3 uSunCol;
+  uniform vec4 uAt; uniform float uOn; uniform float uOff; uniform float uLeft; uniform vec2 uGone; uniform float uTime; uniform vec3 uAmbient; uniform vec3 uSunCol;
   varying vec2 vP; varying vec2 vW;
   ${RELIEF_PARS}
   ${HEAT}
@@ -37,7 +37,7 @@ const FRAG = /* glsl */ `
   }
   void main() {
     float q = length(vP); if (uOn < 0.0 || q > ${REACH.toFixed(2)}) discard;
-    vec2 g = vW + uReliefK.xy, at = vW - uAt.xy;
+    vec2 g = vW + uReliefK.xy, at = vW - uAt.xy - uGone;
     nmRl = log2(max(1.0, float(textureSize(uRelief, 0).x) * length(dFdx(vW))));
     float low = nmField(g).a, big = fb(at * 0.33 + 3.0), mid = fb(at * 0.9 + 11.0), fine = fb(at * 3.1 + 5.0);
     float rough = q * 0.72 + (big - 0.5) * 0.9 + (mid - 0.5) * 0.35, grow = smoothstep(0.0, 4.6, uOn);
@@ -83,7 +83,7 @@ const FRAG = /* glsl */ `
     cover = max(cover, melt);
     float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
     if (cover * edge < 0.004) discard;
-    edge *= 1.0 - nmGives(vW, uSoilAt.z - uOn, exp(-max(uOff, 0.0) / 9.0));
+    edge *= uLeft * (1.0 - nmGives(vW, uSoilAt.z - uOn, exp(-max(uOff, 0.0) / 9.0)));
     gl_FragColor = vec4((c * cover + glow) * edge, cover * edge);
   }`;
 
@@ -98,50 +98,94 @@ export interface Standing {
   off: number;
 }
 
-export class Torn {
-  private readonly at = { value: new THREE.Vector4() };
-  private readonly gone = { value: new THREE.Vector2() };
-  private readonly on = { value: -1 };
-  private readonly off = { value: -1 };
-  private readonly was = { x: 0, y: 0 };
-  private stood = -1;
-  private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+/** So many places may lie there at once: the oldest makes room. Seconds until one begins to fade, and until it is gone (as the strips of melt.ts). [Claude, for testing] */
+const ROOM = 4;
+const LASTS = { from: 180, gone: 300, hurried: 3 };
 
-  constructor(scene: THREE.Scene, private readonly soil: Soil) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
-    const uniforms = { ...soil.uniforms, ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: this.at, uGone: this.gone, uOn: this.on, uOff: this.off };
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'torn', uniforms, vertexShader: VERT, fragmentShader: FRAG, ...OVER, side: THREE.DoubleSide }));
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1.5; // over all that never glows (scars.ts): where it has gone cold it gives way by itself
-    this.mesh.visible = false;
-    scene.add(this.mesh);
+interface Place {
+  readonly at: THREE.Vector4;
+  readonly gone: THREE.Vector2;
+  readonly was: { x: number; y: number };
+  readonly how: { on: { value: number }; off: { value: number }; left: { value: number } };
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  used: boolean;
+}
+
+export class Torn {
+  private readonly places: Place[] = [];
+  /** On which the light stands, or stood last. */
+  private now: Place | null = null;
+  private era = 0;
+  private readonly plane = new THREE.BufferGeometry();
+
+  constructor(private readonly scene: THREE.Scene, private readonly soil: Soil) {
+    this.plane.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    this.plane.setIndex([0, 1, 2, 0, 2, 3]);
+    // The first one is there from the start: its shader is built with all others.
+    this.make();
+    this.era = soil.era;
   }
 
-  /** `gone` = how far the ground has moved past the machine so far. */
-  set(s: Standing, gone: { x: number; y: number }): void {
-    if (s.on < 0.02) Object.assign(this.was, { x: gone.x, y: gone.y });
-    this.gone.value.set(gone.x - this.was.x, gone.y - this.was.y);
-    this.at.value.set(s.x, s.y, s.radius, 0);
-    this.on.value = s.on;
-    this.off.value = s.off;
-    this.mesh.visible = s.on >= 0;
-    if (s.on < 0) {
-      this.stood = -1;
-      return;
+  private make(): Place {
+    const [at, gone] = [new THREE.Vector4(), new THREE.Vector2()];
+    const how = { on: { value: -1 }, off: { value: -1 }, left: { value: 1 } };
+    const uniforms = { ...this.soil.uniforms, ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: { value: at }, uGone: { value: gone }, uOn: how.on, uOff: how.off, uLeft: how.left };
+    const mesh = new THREE.Mesh(this.plane, new THREE.ShaderMaterial({ name: 'torn', uniforms, vertexShader: VERT, fragmentShader: FRAG, ...OVER, side: THREE.DoubleSide }));
+    mesh.name = 'torn';
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 1.5; // over all that never glows (scars.ts): where it has gone cold it gives way by itself
+    mesh.visible = false;
+    this.scene.add(mesh);
+    const place = { at, gone, was: { x: 0, y: 0 }, how, mesh, used: false };
+    this.places.push(place);
+    return place;
+  }
+
+  /** `gone` = how far the ground has moved past the machine so far, `dt` = seconds since the last time. To be called for every picture. */
+  set(s: Standing, gone: { x: number; y: number }, dt: number): void {
+    if (this.era !== this.soil.era) {
+      this.era = this.soil.era;
+      this.hide();
     }
-    if (this.stood < 0) this.soil.struck({ x: s.x, y: s.y, wide: s.radius * 1.25, deep: 1, throws: 0, seed: s.radius });
-    this.stood = s.on;
-    this.soil.glows(s.x, s.y, s.x, s.y, s.radius * 1.4, Math.exp(-Math.max(s.off, 0) / 9));
+    if (s.on < 0) this.now = null;
+    else {
+      if (!this.now) {
+        this.now = this.places.find((p) => !p.used) ?? (this.places.length < ROOM ? this.make() : this.places.reduce((a, b) => (b.how.on.value > a.how.on.value ? b : a)));
+        Object.assign(this.now.was, { x: gone.x, y: gone.y });
+        Object.assign(this.now, { used: true });
+        this.now.how.left.value = 1;
+        this.now.at.set(s.x, s.y, s.radius, 0);
+        this.soil.struck({ x: s.x, y: s.y, wide: s.radius * 1.25, deep: 1, throws: 0, seed: s.radius });
+        // The one that would have to make room for the next begins to fade now.
+        const all = this.places.filter((p) => p.used && p !== this.now);
+        if (all.length >= ROOM - 1) all.reduce((a, b) => (b.how.on.value > a.how.on.value ? b : a)).how.left.value = 0.999;
+      }
+      this.now.how.on.value = s.on;
+      this.now.how.off.value = s.off;
+    }
+    for (const p of this.places) {
+      const { on, off, left } = p.how;
+      if (p.used && p !== this.now) {
+        on.value += dt;
+        off.value = Math.max(0, off.value) + dt;
+      }
+      if (left.value < 1) left.value = Math.max(0, left.value - dt / LASTS.hurried);
+      else if (off.value > LASTS.from) left.value = Math.min(0.9999, 1 - (off.value - LASTS.from) / (LASTS.gone - LASTS.from));
+      if (left.value <= 0) p.used = false;
+      p.mesh.visible = p.used;
+      p.gone.set(p.was.x - gone.x, p.was.y - gone.y);
+      if (p.used) this.soil.glows(p.at.x + p.gone.x, p.at.y + p.gone.y, p.at.x + p.gone.x, p.at.y + p.gone.y, p.at.z * 1.05, Math.exp(-Math.max(off.value, 0) / 9));
+    }
   }
   hide(): void {
-    this.stood = -1;
-    this.mesh.visible = false;
+    this.now = null;
+    for (const p of this.places) p.used = p.mesh.visible = false;
   }
   dispose(): void {
-    this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
+    for (const p of this.places) {
+      p.mesh.removeFromParent();
+      p.mesh.material.dispose();
+    }
+    this.plane.dispose();
   }
 }

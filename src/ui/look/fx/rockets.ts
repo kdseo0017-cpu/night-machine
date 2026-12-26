@@ -18,7 +18,6 @@ import type { Burst, Strokes } from '../strokes';
 import { FLASH, type Tier } from '../tiers';
 import { Plumes, type Plume, type PlumeLook } from './plumes';
 import { setPushes } from './push';
-import { Scars } from './scars';
 import { Spikes } from './spikes';
 import { along, Trails, type P3, type Way } from './trails';
 
@@ -111,6 +110,8 @@ const SWEEP = { from: 3, lasts: 6.5, wide: 6.5, k: 1.75 } as const;
 const LEFT = { embers: 6, scraps: 2, from: 1.2, ember: [2.5, 9], scrap: [2, 6.5], puffs: 3, puff: [1.8, 9], light: { up: 0.7, reach: 5.5, k: 5 } } as const;
 /** The earth that each blow throws out along the ground. */
 const EARTH = { jets: 9, spikes: [5, 8] as const, stand: 0.32, seconds: 1.1, far: 3.4, color: [0.2, 0.148, 0.1] as [number, number, number] };
+/** More strikes than this are not kept; long before that the oldest marks have faded (scars.ts). */
+const MANY = 120;
 const CRATER = { size: [1.5, 2.1], from: 24, gone: 32 } as const;
 
 const CLODS: Burst = { out: [2, 7.5], up: [3, 8.5], size: [0.06, 0.26], life: 2.4, hot: 0, glow: 0, color: [0.075, 0.06, 0.047], tone: [0.6, 1.5], from: 0.4 };
@@ -197,7 +198,6 @@ export class Rockets implements Guest {
   private readonly strikes: (Plumes | null)[] = STRIKES.bakes.map(() => null);
   private trio: Plumes | null = null;
   private readonly haze: Haze;
-  private readonly scars: Scars;
   private readonly spikes: Spikes;
   private exhaust: Plumes | null = null;
   private readonly puffs: (Plumes | null)[] = MOUTH.bakes.map(() => null);
@@ -221,7 +221,6 @@ export class Rockets implements Guest {
     stage.scene.add(this.models);
     this.trails = new Trails(stage.scene, 64, 5);
     this.spikes = new Spikes(stage.over, 2.5);
-    this.scars = new Scars(stage.scene, stage.soil);
     this.most = stage.quality === 'light' ? 18 : 48;
     // They do not all fire at the same moment: one salvo follows the other.
     this.guns = posts.map((p, i) => ({ ...p, clock: ROCKETS * EACH - 2 - i * 3.1, state: 'load', shot: 0, target: { x: p.x, y: p.y }, places: [], turned: p.angle, salvo: 0, up: 0, aim: 0, blown: 1000, seed: i * 7 + 1, glow: 0, struck: { x: 0, y: 0, n: 0 }, front: { x: 0, y: 0, age: 1000, away: 1 } }));
@@ -287,9 +286,13 @@ export class Rockets implements Guest {
       if (!f.struck && f.age >= f.way.seconds) this.land(f, show);
     }
     this.flights = this.flights.filter((f) => f.age < f.way.seconds + COURSE.trail.life * 3.2);
-    for (const s of this.fallen) s.age += dt;
+    for (const s of this.fallen) {
+      s.age += dt;
+      s.x -= show.passed.x;
+      s.y -= show.passed.y;
+    }
     this.fallen = this.fallen.filter((s) => s.age < CRATER.gone);
-    if (this.fallen.length > 60) this.fallen.splice(0, this.fallen.length - 60);
+    if (this.fallen.length > MANY) this.fallen.splice(0, this.fallen.length - MANY);
     this.haze.update(dt, this.fallen.map((b) => ({ x: b.x, y: b.y, age: b.age, power: b.shot >= ROCKETS - PEAK ? FIELD_AIR.late : b.shot % 3 === 2 ? FIELD_AIR.seen : FIELD_AIR.weak })));
   }
 
@@ -620,7 +623,6 @@ export class Rockets implements Guest {
 
   private ground(s: Strokes): void {
     s.from(true);
-    this.scars.begin();
     // One ragged scorched ground joins the craters that lie near each other; the craters lie on it, black.
     for (const [i, b] of this.fallen.entries()) {
       let joined = 0;
@@ -629,13 +631,14 @@ export class Rockets implements Guest {
         const away = Math.hypot(o.x - b.x, o.y - b.y);
         if (o.gun !== b.gun || o.salvo !== b.salvo || away > SCORCH.near) continue;
         joined++;
-        this.scars.put((b.x + o.x) / 2, (b.y + o.y) / 2, away / 2 + SCORCH.over, SCORCH.wide * (0.8 + 0.4 * hash2(k, b.seed, 95)), Math.atan2(o.y - b.y, o.x - b.x), SCORCH.dark * smoothstep(0.05, 0.6, b.age) * (1 - smoothstep(CRATER.from, CRATER.gone, o.age)), -0.12, hash2(k, b.seed, 96));
+        // It lies under all craters of its salvo.
+        this.stage.scars.put(b, b.age + 2 * SALVO, (b.x + o.x) / 2, (b.y + o.y) / 2, away / 2 + SCORCH.over, SCORCH.wide * (0.8 + 0.4 * hash2(k, b.seed, 95)), Math.atan2(o.y - b.y, o.x - b.x), SCORCH.dark * smoothstep(0.05, 0.6, b.age) * (1 - smoothstep(CRATER.from, CRATER.gone, o.age)), -0.12, hash2(k, b.seed, 96));
       }
     }
     for (const b of this.fallen) {
       const h = (i: number, k: number): number => hash2(i, b.seed, k);
       const size = CRATER.size[0] + (CRATER.size[1] - CRATER.size[0]) * h(3, 1);
-      this.scars.put(b.x, b.y, size, size * (0.82 + 0.18 * h(4, 1)), h(5, 1) * TAU, 0.94 * smoothstep(0.03, 0.2, b.age) * (1 - smoothstep(CRATER.from, CRATER.gone, b.age)), -1, h(6, 1));
+      this.stage.scars.put(b, b.age, b.x, b.y, size, size * (0.82 + 0.18 * h(4, 1)), h(5, 1) * TAU, 0.94 * smoothstep(0.03, 0.2, b.age) * (1 - smoothstep(CRATER.from, CRATER.gone, b.age)), -1, h(6, 1));
       for (let i = 0; i < 20; i++) s.fragment(b.x, GROUND_Y, b.y, GROUND_Y, b.seed, i, b.age, CLODS);
       if (b.age < 0.7) for (let i = 0; i < 5; i++) s.spark(b.x, 0, b.y, h(i, 11) * TAU, 4 + 5 * h(i, 12), 3 + 4 * h(i, 13), b.age, 0.35 + 0.35 * h(i, 14), GROUND_Y, 0.05, 3, 1.5, 0.4);
       const u = b.age / EARTH.seconds;
@@ -646,7 +649,6 @@ export class Rockets implements Guest {
         for (let n = 0; n < 2; n++) s.smoke(b.x + Math.cos(a) * far * (1 - 0.33 * n), GROUND_Y + 0.3 + (0.5 + 0.7 * h(i, 33)) * Math.sin(Math.PI * Math.min(1, u * 1.2)) * 0.7, b.y + Math.sin(a) * far * (1 - 0.33 * n), 0.5 + 1.1 * Math.sqrt(u) + 0.3 * h(i, 34), EARTH.color, 0.8 + 0.5 * h(i, 35), 0.72 * smoothstep(0, 0.06, u) * (1 - u) ** 1.4, a + n + u, i * 5 + n + b.seed, 0.4);
       }
     }
-    this.scars.end();
     this.left(s);
   }
 
@@ -790,7 +792,6 @@ export class Rockets implements Guest {
     for (const p of this.strikes) p?.dispose();
     this.trio?.dispose();
     this.haze.dispose();
-    this.scars.dispose();
     this.spikes.dispose();
     this.exhaust?.dispose();
     for (const p of this.puffs) p?.dispose();

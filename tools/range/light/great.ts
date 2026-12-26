@@ -203,8 +203,8 @@ export class Great {
     this.t = at;
     this.look = 0;
     this.scorch.clear();
+    // The places it has burnt stay: they go when the ground is another one (fx/torn.ts).
     this.standing.on = this.standing.off = -1;
-    this.torn.hide();
   }
   fire(): void {
     if (this.t > this.charge + COURSE.sweep || this.t < this.charge - 2) this.t = this.charge - 2;
@@ -418,7 +418,7 @@ export class Great {
       const v = show.otters.get(o.id);
       if (v) v.angle = Math.atan2(o.y + 0.5 - spot.y, o.x + 0.5 - spot.x);
     }
-    this.stand(on, show);
+    this.stand(on, show, dt);
     this.burn(board, show, now);
     if (which < 3) {
       const own = [guns.GREAT, guns.POT, guns.DISH][which] as { front: number; up: number }, grown = which ? GROWN : 1, front = own.front * grown - (which ? 0 : kick);
@@ -435,10 +435,10 @@ export class Great {
     }
   }
 
-  private stand(on: number, show: Show): void {
+  private stand(on: number, show: Show, dt: number): void {
     const { standing: s, spot } = this;
     [s.x, s.y, s.radius, s.on, s.off] = [spot.x, spot.y, this.size / 2, on, on - COURSE.sweep];
-    this.torn.set(s, show.ground);
+    this.torn.set(s, show.ground, dt);
   }
   /** What stands in it is a black outline and gone; round it they burn, layer by layer; farther off they are pushed back. */
   private burn(board: Board, show: Show, now: number): void {
