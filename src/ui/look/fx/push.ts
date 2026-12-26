@@ -72,7 +72,7 @@ export const PUSH_BACK = /* glsl */ `${NOISE}
       if (r2 > z2 * ${(FAR * FAR * 2).toFixed(1)}) continue;
       float a = nmBall(b, d), a2 = a * a, from = r2 - a2 * exp(-r2 / (z2 * ${FAR.toFixed(1)}));
       float edge = (sqrt(r2) - a * 1.15) / (0.4 * a + 0.05);
-      thick *= mix(smoothstep(0.0, 0.75, from / max(a2, 1e-4)), 1.0, 0.7 * smoothstep(0.35, 1.6, b.w)) * (1.0 + 1.3 * exp(-edge * edge) * exp(-b.w / ${FRESH.toFixed(2)}));
+      thick *= mix(smoothstep(0.0, 0.75, from / max(a2, 1e-4)), 1.0, 0.7 * smoothstep(0.35, 1.6, b.w)) * (1.0 + 0.9 * exp(-edge * edge) * exp(-b.w / ${FRESH.toFixed(2)}));
       // the hole closes from within: smoke rolls in there with folds of its own, it is no smooth lid
       float in01 = 1.0 - smoothstep(0.0, 0.75, from / max(a2, 1e-4)), roll = 0.9 * in01 * smoothstep(0.35, 1.3, b.w);
       vec2 folds = vec2(nmPushSoft(w * 1.7 + 5.0), nmPushSoft(w * 1.7 + 23.0)) - 0.5;
