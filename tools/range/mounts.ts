@@ -9,13 +9,15 @@ import { pack as fire } from './packs/fire';
 import { LightGuest } from './packs/light';
 import { pack as pulse } from './packs/pulse';
 import { pack as thermite } from './packs/thermite';
-import { RailTrial } from './rail/shot';
+import { RailTrial, type Field as RailField } from './rail/shot';
 
 export type Id = 'rockets' | 'autocannon' | 'thermite' | 'rail' | 'pulse' | 'light';
 export interface Deck {
   x: number;
   y: number;
 }
+/** What a weapon does to the crowd, in the words of all of them. */
+export type Ground = Field & RailField;
 export interface Mounted {
   guest: Guest;
   /** Where they stand, in tiles from the corner of the base. */
@@ -31,7 +33,7 @@ export interface Mount {
   name: string;
   /** Tiles it takes, across and deep. */
   tiles: readonly [number, number];
-  make(stage: Stage, field: Field): Mounted;
+  make(stage: Stage, field: Ground): Mounted;
 }
 
 const ofPack = (id: Id, name: string, tiles: readonly [number, number], made: (stage: Stage, field: Field) => Trial, form: string): Mount => ({
@@ -63,6 +65,7 @@ export const MOUNTS: readonly Mount[] = [
     id: 'rail', name: '레일건', tiles: [2, 3],
     make(stage, field) {
       const trial = new RailTrial(stage, field);
+      trial.first = true; // the giant stands in its lane, and one shot is all one sees of it here
       return {
         guest: trial,
         // It knows one module, at whose eastern wall it stands.

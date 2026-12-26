@@ -179,7 +179,7 @@ export function glowMaterial(): THREE.ShaderMaterial {
       void main() {
         float s = vCol.a, k;
         if (s < 0.5) { float d = dot(vUv, vUv); k = exp(-d * 4.5) * (1.0 - smoothstep(0.7, 1.0, d)); }
-        else if (s < 1.5) { float y = 1.0 - abs(vUv.y); k = y * y * y * smoothstep(-1.0, 0.2, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x)); }
+        else if (s < 1.5) { float y = max(0.0, 1.0 - abs(vUv.y)); k = y * y * y * smoothstep(-1.0, 0.2, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x)); }
         else if (s > 2.5) {
           // never round: a jagged outline, an orange skin, and white-hot metal within that is torn too
           float a = atan(vUv.y, vUv.x), r = length(vUv), q = (s - 3.0) * 6.2832;
