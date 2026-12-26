@@ -116,7 +116,7 @@ interface Shot {
 export interface Field {
   strike(who: { id: number; angle: number; after: number; thrown: number; heat: number }[]): void;
   /** The front of pressure goes over the crowd: looks only, nobody is moved in the rules. */
-  sweep(way: Way): void;
+  sweep?(way: Way): void;
 }
 
 const _a = new THREE.Vector3();
@@ -161,7 +161,7 @@ export class RailTrial implements Guest {
   /** No target stands there. */
   empty = false;
   /** 0..1: how far the lights of the base have sagged. */
-  private sag = 0;
+  private sunk = 0;
   /** Seconds that they still stay down, and since the first shot of this sag. */
   private low = 0;
   private since = 9;
@@ -170,7 +170,7 @@ export class RailTrial implements Guest {
   hearth: { x: number; y: number } | null = null;
   /** What the painter takes from the lights of the rooms (Guest.dim), and this file from the searchlights: 0 = nothing. */
   get dim(): number {
-    return SAG.deep * (this.calm ? 0.5 : 1) * smoothstep(0, 1, this.sag);
+    return SAG.deep * (this.calm ? 0.5 : 1) * smoothstep(0, 1, this.sunk);
   }
 
   constructor(private readonly stage: Stage, private readonly field: Field) {
@@ -267,7 +267,7 @@ export class RailTrial implements Guest {
     this.since += dt;
     this.low -= dt;
     if (this.low > 0 && this.since + soon < SAG.shared) this.low = Math.max(this.low, soon + SAG.down);
-    this.sag = Math.max(0, Math.min(1, this.sag + (this.low > 0 ? dt / SAG.down : -dt / SAG.up)));
+    this.sunk = Math.max(0, Math.min(1, this.sunk + (this.low > 0 ? dt / SAG.down : -dt / SAG.up)));
     this.stage.quake(this.hold ? 0 : Math.max(...this.guns.map((g) => (g.since < 0 ? 0.12 * g.charge ** 3 + 0.22 * blaze(g.charge) : 0))));
 
     this.rig.begin();
@@ -321,7 +321,7 @@ export class RailTrial implements Guest {
       t.hits[k] = 0;
       if (k === 1) t.dead = 0;
     }
-    if (this.sag <= 0) this.since = 0;
+    if (this.sunk <= 0) this.since = 0;
     this.low = SAG.down;
     this.stage.shove('wall', -Math.cos(angle), -Math.sin(angle));
     // ---- the crowd along the line
@@ -337,7 +337,7 @@ export class RailTrial implements Guest {
       die.push({ id, after: Math.max(0, along) / BOW.slug, angle: angle + (beside < 0 ? -1 : 1) * (0.55 + 0.6 * hash2(id, 5, 4)), thrown: 1.9 - 0.7 * Math.abs(beside) + 0.6 * hash2(id, 4, 4), heat: 0 });
     }
     this.field.strike(die);
-    this.field.sweep({ x: from.x, y: from.z, angle, long: far });
+    this.field.sweep?.({ x: from.x, y: from.z, angle, long: far });
   }
 
   light(rig: LightRig, calm: boolean): void {
