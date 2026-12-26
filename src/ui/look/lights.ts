@@ -371,9 +371,10 @@ export class LightRig {
     // The ones that had a shadow keep it, so that shadows do not jump from lamp to lamp.
     const rank = (c: Cone): number => (c.def.low ? -10 : 0) + c.weight + (this.shadowed.includes(c.key) ? 0.75 : 0);
     this.cones.sort((p, q) => rank(q) - rank(p) || p.key - q.key);
-    const n = this.cones.length;
+    // Two that take turns shine for a moment together; on a base with very many of them there are more than places.
+    const n = Math.min(MAX_CONE, this.cones.length);
     /** The low ones never ask for a shadow; they weigh least and come last. */
-    const high = this.cones.filter((c) => !c.def.low).length;
+    const high = this.cones.slice(0, n).filter((c) => !c.def.low).length;
     this.shadowed = this.cones.slice(0, this.spots.length).map((c) => c.key);
     for (let i = 0; i < n; i++) {
       const c = this.cones[i] as Cone;

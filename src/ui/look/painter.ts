@@ -49,7 +49,7 @@ import { GRAPHITE, GUN_EDGE, HEART, KEEP, LAMPS, SHARD, SWING, shadeAt, tierAt, 
 import { World } from './world';
 
 /** Pixels of the 3D picture at most: a picture this soft gains nothing beyond. [Claude, for testing] */
-const PIXELS: Record<Quality, number> = { high: 2_100_000, low: 1_100_000, light: 650_000 };
+export const PIXELS: Record<Quality, number> = { high: 2_100_000, low: 1_100_000, light: 650_000 };
 const EYE = 80;
 /** Milliseconds of a picture for the light of the rooms, while a new wall changes it. */
 const BAKE_MS = 4;

@@ -57,6 +57,14 @@ export interface Plan {
   modules?: readonly { x: number; y: number; closed: boolean }[];
   /** Seconds in which the ring of a great blast runs out, if not `SHOVE`. */
   shove?: number;
+  /** For the great base (greatbase.ts): walls and doors by their names, which wall stands around it, its doors, its crops, and where the crowd stands. */
+  built?: readonly { x: number; y: number; def: string }[];
+  outer?: string;
+  doors?: readonly { def: string; x: number; y: number }[];
+  crops?: readonly { x: number; y: number; def: string }[];
+  crowdAt?: (chance: () => number, first: boolean) => Spot;
+  /** Nobody comes. */
+  peace?: boolean;
   /** One much larger than the rest, slow, that comes from there (tiles from the corner of the base). The game has none yet. */
   giant?: Spot;
 }
@@ -146,13 +154,14 @@ export class Arena {
           modules: [...(plan.modules ?? [])],
           gaps: [],
           wrecks: [],
-          doors: [{ def: 'door', x: 6, y: 8 }],
-          crops: [],
+          ...(plan.outer ? { outerWall: plan.outer } : {}),
+          doors: [...(plan.doors ?? [{ def: 'door', x: 6, y: 8 }])],
+          crops: [...(plan.crops ?? [])],
           piles: [],
-          turrets: [...(plan.walls ?? []).map(([x, y]) => ({ def: battle.start.outerWall, x, y })), ...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y })), ...plan.flames.map(([x, y]) => ({ def: 'flame', x, y }))],
+          turrets: plan.built ? [] : [...(plan.walls ?? []).map(([x, y]) => ({ def: battle.start.outerWall, x, y })), ...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y })), ...plan.flames.map(([x, y]) => ({ def: 'flame', x, y }))],
           objects: [...(plan.room ?? ROOM).filter((o) => !plan.without?.(o)), ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
-          otters: (plan.steps.length > 0 ? plan.steps : plan.otters ?? ([[2, 4], [6, 3], [4, 6]] as const)).map(([x, y], i) => ({ name: `otter.name.${i}`, x, y })),
-          goods: { stone: 60, steel: 90, ore: 20 },
+          otters: (plan.crowdAt ? [...plan.steps, ...(plan.otters ?? [])] : plan.steps.length > 0 ? plan.steps : plan.otters ?? ([[2, 4], [6, 3], [4, 6]] as const)).map(([x, y], i) => ({ name: `otter.name.${i}`, x, y })),
+          goods: plan.crowdAt ? {} : { stone: 60, steel: 90, ore: 20 },
           fuel: 200,
         },
       },
@@ -171,6 +180,18 @@ export class Arena {
       const tile = (home.y + y) * at.width + home.x + x;
       if (!ground.base[String(tile)]) placeBuilding(ground, this.config, null, tile, this.config.battle.start.outerWall);
     }
+    for (const { x, y, def } of plan.built ?? []) {
+      const tile = (home.y + y) * at.width + home.x + x;
+      if (!ground.base[String(tile)]) placeBuilding(ground, this.config, null, tile, def);
+    }
+    // Here the walls under the guns stand only now.
+    if (plan.built) for (const [def, list] of Object.entries({ turret: plan.turrets, mortar: plan.mortars, flame: plan.flames })) for (const [x, y] of list) placeBuilding(ground, this.config, null, (home.y + y) * at.width + home.x + x, def);
+    if (plan.peace) {
+      session.frame(0.04);
+      this.launchers = [];
+      this.ready = [];
+      return;
+    }
     session.send({ type: 'debug.raid', count: 1 });
     session.frame(0.04);
     const { b, d } = session.board();
@@ -187,7 +208,7 @@ export class Arena {
     // The first ones are close enough not to be waited for, and far enough for the guns to be seen waking.
     const [near, far] = plan.first ?? [11, 17];
     if (plan.giant) this.giant();
-    for (let i = 0; i < plan.crowd; i++) if (plan.heaps) this.heap(true); else this.spawn(near + this.chance() * (far - near));
+    for (let i = 0; i < plan.crowd; i++) if (plan.crowdAt) this.placed(true); else if (plan.heaps) this.heap(true); else this.spawn(near + this.chance() * (far - near));
   }
 
   private giant(): void {
@@ -222,6 +243,16 @@ export class Arena {
       const y = Math.round(b.deck.y + mid + (h.y - mid) * out + Math.sin(a) * r);
       const tile = y * d.width + x;
       if (x < 0 || y < 0 || x >= d.width || b.monsters.some((m) => m.x === x && m.y === y) || d.land[tile] !== 0 || d.deck[tile] === 1) continue;
+      this.add(x, y);
+      return;
+    }
+  }
+  private placed(first: boolean): void {
+    const { b, d } = this.session.board();
+    for (let i = 0; i < 60; i++) {
+      const [px, py] = this.plan.crowdAt!(() => this.chance(), first);
+      const [x, y] = [Math.round(b.deck.x + px), Math.round(b.deck.y + py)], tile = y * d.width + x;
+      if (x < 0 || y < 0 || x >= d.width || y >= d.height || b.monsters.some((m) => m.x === x && m.y === y) || d.land[tile] !== 0 || d.deck[tile] === 1) continue;
       this.add(x, y);
       return;
     }
@@ -274,7 +305,7 @@ export class Arena {
     const { session } = this;
     const { b } = session.board();
     const [near, far] = this.plan.later ?? [11, 15];
-    for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) if (this.plan.heaps) this.heap(false); else this.spawn(near + this.chance() * (far - near));
+    for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) if (this.plan.crowdAt) this.placed(false); else if (this.plan.heaps) this.heap(false); else this.spawn(near + this.chance() * (far - near));
     // Nobody tires of it.
     for (const o of b.otters) {
       Object.assign(o, { hp: this.config.battle.otter.hp, hunger: 100, rest: 100, mood: 50 });
@@ -352,7 +383,7 @@ export class Arena {
   shove(from: { x: number; y: number }, reach: number, most: number, still: number): { id: number; angle: number; after: number }[] {
     const { b, d } = this.session.board();
     const { deck } = b;
-    const aboard = (x: number, y: number): boolean => x >= deck.x - 1 && y >= deck.y - 1 && x <= deck.x + deck.size && y <= deck.y + deck.size;
+    const aboard = (x: number, y: number): boolean => (d.deck[y * d.width + x] === 1) || x >= deck.x - 1 && y >= deck.y - 1 && x <= deck.x + deck.size && y <= deck.y + deck.size;
     const met: { id: number; angle: number; after: number }[] = [];
     for (const m of b.monsters) {
       const dx = m.x + 0.5 - from.x;

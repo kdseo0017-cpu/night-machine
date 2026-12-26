@@ -10,6 +10,7 @@
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 //   node tools/build.mjs forms [pack ...]  -> dist/forms.html (weapons on trial, tools/range/packs; with names only those: dist/forms-<name>.html)
 //   node tools/build.mjs together         -> dist/together.html (all of them on one base; tools/range/TOGETHER.md)
+//   node tools/build.mjs greatbase        -> dist/greatbase.html (four shapes of a base of nine modules; tools/range/greatbase.mjs takes their pictures)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -94,13 +95,13 @@ async function buildForms(packs) {
 }
 
 /** All weapons on trial on one base: tools/range/TOGETHER.md. */
-async function buildTogether() {
+async function buildTogether(entry = 'together') {
   const range = join(root, 'tools', 'range');
   // The launcher's folder holds the sheets of older rounds too.
   const only = (name) => name !== 'fire' ? undefined : /^(slant|slantb|trio|plate|mouth|mouthb)[.-]/;
   const baked = ['fire', 'light', 'rail', 'thermite'].map((name) => [join(range, 'baked', name), only(name)]);
   for (const [dir] of baked) if (!existsSync(dir)) throw new Error(`no ${dir}: see tools/range/TOGETHER.md`);
-  await buildPage({ entry: join(range, 'together.ts'), page: join(range, 'together.html'), out: 'together.html', minify: false, baked });
+  await buildPage({ entry: join(range, `${entry}.ts`), page: join(range, 'together.html'), out: `${entry}.html`, minify: false, baked });
 }
 
 /** The trunk before the look was made cheaper. */
@@ -153,6 +154,7 @@ else if (target === 'release') await buildGame({ out: 'night-machine-release.htm
 else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-bench.html', minify: false });
 else if (target === 'range') await buildRange();
 else if (target === 'together') await buildTogether();
+else if (target === 'greatbase') await buildTogether('greatbase');
 else if (target === 'forms') await buildForms(process.argv.slice(3));
 else if (target === 'look-compare') await buildCompare(process.argv[3]);
 else if (target === 'all') {

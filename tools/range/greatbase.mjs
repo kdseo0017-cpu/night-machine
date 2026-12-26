@@ -1,0 +1,50 @@
+/**
+ * Pictures of the great base (tools/range/greatbase/README.md): node tools/build.mjs greatbase, then
+ *   node tools/range/greatbase.mjs <folder> [--bases=keep,ship,star,convoy] [--skies=day,night] [--at=3.6] [--size=1920x1080] [--dots=2] [--view=54,x,y] [--when=rail:3.5,light:3] [--warm=7]
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { rig } from '../look-rig.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const args = process.argv.slice(2), folder = resolve(args.find((a) => !a.startsWith('--')) ?? 'dist/greatbase');
+const flag = (name, fallback) => (args.find((a) => a.startsWith(`--${name}=`)) ?? `--${name}=${fallback}`).slice(name.length + 3);
+const [width, height] = flag('size', '1920x1080').split('x').map(Number), dots = +flag('dots', 1);
+const times = flag('at', '3.6').split(',').map(Number), look = flag('view', '50').split(',').map(Number);
+const when = Object.fromEntries(flag('when', '').split(',').filter(Boolean).map((p) => p.split(':')).map(([k, v]) => [k, +v]));
+mkdirSync(folder, { recursive: true });
+const jobs = flag('bases', 'keep,ship,star,convoy').split(',').flatMap((base) => flag('skies', 'day,night').split(',').map((sky) => ({ base, sky })));
+
+async function take({ base, sky }, open) {
+  const t0 = Date.now();
+  const browser = open.it = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const page = await browser.newPage({ viewport: { width: width * dots, height: height * dots } });
+  const fails = (text) => { console.log(`[${base} ${sky}] ${text.slice(0, 600)}`); process.exitCode = 1; };
+  page.on('pageerror', (e) => fails(e.stack ?? e.message));
+  page.on('console', (m) => m.type() === 'error' && fails(m.text()));
+  await page.addInitScript(rig);
+  await page.goto(`${pathToFileURL(join(root, 'dist', 'greatbase.html'))}`);
+  const small = 320 * 180;
+  // The ground is carved with the first picture, so nothing may be left out there; the way to the moment is drawn small.
+  await page.evaluate(({ base, sky, when, pixels }) => range.set({ base, sky, at: when, pixels }), { base, sky, when, pixels: small });
+  await page.waitForFunction(() => { bench.dry = true; bench.step(0); return range.ready(); }, null, { timeout: 60000, polling: 200 });
+  await page.evaluate(({ look, warm }) => { range.look(...look); for (let i = 0; i < warm * 20; i++) bench.blind(1 / 20); bench.dry = false; }, { look, warm: sky === 'day' ? 0 : +flag('warm', 7) });
+  let now = 0;
+  for (const at of sky === 'day' ? [1] : times) {
+    const n = Math.round((at - now) * 20);
+    await page.evaluate((px) => range.pixels(px), small);
+    for (let i = 0; i < n; i += 5) await page.evaluate((k) => { for (let i = 0; i < k; i++) bench.step(1 / 20); }, Math.min(5, n - i));
+    now = at;
+    const file = join(folder, `${base}-${sky}${times.length > 1 && sky !== 'day' ? `-${at}` : ''}.png`);
+    const url = await page.evaluate((px) => { range.pixels(px); for (let i = 0; i < 3; i++) bench.step(1e-3); return [...document.querySelectorAll('canvas')].find((c) => c.getContext('webgl2')).toDataURL('image/png'); }, width * height * dots * dots);
+    writeFileSync(file, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+    const c = await page.evaluate(() => ({ ...range.painter(), monsters: range.board().b.monsters.length, otters: range.board().b.otters.length }));
+    console.log(`${file} ${((Date.now() - t0) / 1000).toFixed(0)}s draws ${c.drawCalls} triangles ${c.triangles} monsters ${c.monsters} otters ${c.otters}`);
+  }
+  writeFileSync(join(folder, 'bases.json'), JSON.stringify(await page.evaluate(() => range.bases)));
+  await browser.close();
+}
+await Promise.all(Array.from({ length: +flag('jobs', 3) }, async () => { for (let j = jobs.shift(); j; j = jobs.shift()) { const open = {}; await take(j, open).catch((e) => { console.log(`[${j.base} ${j.sky}] ${e.message.slice(0, 500)}`); process.exitCode = 1; return open.it?.close(); }); } }));

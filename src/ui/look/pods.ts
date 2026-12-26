@@ -39,7 +39,7 @@ const SHOE = paint('#62676f', 0.5, 0.6), BAR = paint('#989fa8', 0.42, 0.65), BOL
 export const JACK = { along: L - POD.end + 0.85, reach: 0.98, foot: 0.42, lift: 0.1 };
 
 /** Parts of the deck there is room for. */
-const MODULES = 4;
+const MODULES = 9;
 
 function podBody(): THREE.BufferGeometry {
   const b = new Mesher(), h = TOP - BOTTOM;
