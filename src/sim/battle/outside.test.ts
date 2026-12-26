@@ -218,7 +218,7 @@ describe('digging', () => {
   it('refuses what cannot be marked', () => {
     const t = bench(1, { ...LIGHT, start: morning() });
     const [rock] = standing(t, 'stone') as [number];
-    expect(t.reason({ type: 'dig.mark', tiles: [t.at(4, 4), t.at(-1, 4)], on: true })).toBe('noRock');
+    expect(t.reason({ type: 'dig.mark', tiles: [t.at(4, 4)], on: true })).toBe('noRock');
     const g = board(t);
     const far = [...g.d.land.keys()].find((x) => g.d.land[x] !== 0 && !inDigReach(g, x))!;
     expect(t.reason({ type: 'dig.mark', tiles: [far], on: true })).toBe('tooFar');

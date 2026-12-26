@@ -169,6 +169,8 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
     eachStanding(config.battle, world.meta.seed, b, width, world.state.map.height, (tile) => {
       if (rng.chance(0.2)) tiles.push(tile);
     });
+    // And here and there the bare ground, for raw fuel.
+    if (rng.chance(0.4)) for (let i = 0; i < 4; i++) tiles.unshift((b.deck.y + rng.int(-12, b.deck.size + 11)) * width + b.deck.x + rng.int(-12, b.deck.size + 11));
     if (tiles.length > 0) out.push({ type: 'dig.mark', tiles: tiles.slice(0, 400), on: rng.chance(0.8) });
   }
   if (rng.chance(b.raid ? 0.03 : 0.1)) out.push(anything(world, config, sky, rng));

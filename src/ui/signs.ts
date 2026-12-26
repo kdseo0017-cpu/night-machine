@@ -5,7 +5,7 @@ import { bunkerBox, grown } from '../sim/battle/bunker';
 import { footprint, objectDef, roomAt, type Box } from '../sim/battle/derive';
 import { deviceStatus, type DeviceStatus } from '../sim/battle/devices';
 import { rackAt, rackGroup } from '../sim/battle/goods';
-import { patchOf } from '../sim/battle/outside';
+import { hasSpot, patchOf } from '../sim/battle/outside';
 import { reachOf } from '../sim/battle/byHand';
 import { buildProblem, coverage, fronts, jobTiles, otterFloor, servedFrom } from '../sim/battle/placement';
 import { hangsAt, hungBefore, outward, overField } from '../sim/battle/rig';
@@ -125,7 +125,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
   let room: readonly number[] = [];
   // A plan comes before what stands or lies there now, as in its panel.
   const plan = controls.floor ? undefined : partPlan(board, inspected, under) ?? (hasTurret(board, inspected) ? undefined : controls.planAt(board, inspected));
-  const patch = !plan && inspected >= 0 && d.land[inspected] ? patchOf(board, inspected) : [];
+  const patch = !plan && inspected >= 0 && d.deck[inspected] !== 1 && hasSpot(board, inspected) && !hungBefore(board, inspected) ? patchOf(board, inspected) : [];
   if (plan) frame = jobTiles(board, plan);
   else if (inspected >= 0 && patch.length === 0) {
     const o = objectOn(inspected);

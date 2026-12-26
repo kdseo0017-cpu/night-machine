@@ -1,16 +1,19 @@
 /** How a thing or a plan is doing, in a line or two: the same under the mouse and in a card. */
+import { MARKS } from '../config';
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, workHour } from '../sim/battle/calendar';
 import { objectDef } from '../sim/battle/derive';
 import { deviceStatus, inputsOf, lackOf, nextPiece, paceHere, tanksOf } from '../sim/battle/devices';
 import { kindsIn, missing, rackLack } from '../sim/battle/goods';
 import { builders, jobWaits } from '../sim/battle/jobs';
+import { workSpeed } from '../sim/battle/needs';
+import { digAt, patchOf } from '../sim/battle/outside';
 import { jobTiles } from '../sim/battle/placement';
 import { isSwap, isWaiting, planOnTile } from '../sim/battle/waiting';
 import { isRaise, sameKind } from '../sim/battle/raise';
 import { powerUse, turretDraw } from '../sim/battle/power';
 import { turnsOf } from '../sim/battle/turns';
-import type { DeckObject, Job } from '../sim/battle/types';
+import type { DeckObject, Job, Otter } from '../sim/battle/types';
 import { overField } from '../sim/battle/rig';
 import { t } from './i18n';
 import { hasTurret, planOfPart } from './parts';
@@ -109,6 +112,21 @@ export function deviceLine(board: Board, o: DeckObject, button = false): string 
   const also = device && device.column !== '' && !['nobody', 'working', 'leverDown', 'off'].includes(status) && nobodyMay(board, device.column);
   const nobody = also ? `<div class="bad">${escape(t('device.nobodyAlso'))}</div>` : '';
   return `<div><div class="${kind}">${escape(text)}</div>${nobody}</div>${table || (button && also) ? toTable() : ''}`;
+}
+
+/** What digging bare ground brings in an hour, for each otter that is at this spot, or for the one that would go: to be held against a rig. */
+export function digLine(board: Board, tile: number): string {
+  const ground = digAt(board, tile);
+  if (!ground || ground.ends) return '';
+  const { b, cfg } = board;
+  const { mining } = cfg.skills.columns;
+  const spot = patchOf(board, tile);
+  const at = b.otters.filter((o) => o.dig && spot.includes(o.dig.tile));
+  const pace = (o: Otter): number => workSpeed(board, o, mining);
+  const next = b.otters.filter((o) => !o.down && o.marks.mining !== 'never').sort((p, q) => MARKS.indexOf(p.marks.mining) - MARKS.indexOf(q.marks.mining) || pace(q) - pace(p)).slice(0, 1);
+  const line = (key: string, n: number, name = ''): string => `<div class="${ground.rich ? 'fine' : 'dim'}">${escape(t(`${key}.${ground.rich ? 'field' : 'bare'}`, { n: Math.round(n * 10) / 10, name }))}</div>`;
+  const who = at.length > 0 ? at : next;
+  return who.length > 0 ? who.map((o) => line('dig', ground.perHour * pace(o), t(o.name))).join('') : `${line('rig', ground.perHour)}<div class="bad">${escape(t('device.nobodyAlso'))}</div>`;
 }
 
 /** What a rig stands before, and what it brings up there. */

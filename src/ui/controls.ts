@@ -7,7 +7,7 @@ import type { Building } from '../sim/map/types';
 import { handWeapon, sameKind } from '../sim/battle/byHand';
 import { commandable, maySend } from '../sim/battle/commands';
 import { FOUR, footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
-import { inDigReach, isMarked, patchOf } from '../sim/battle/outside';
+import { digAt, hasSpot, inDigReach, isMarked, patchOf } from '../sim/battle/outside';
 import { hungBefore, outward } from '../sim/battle/rig';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
@@ -525,7 +525,7 @@ export class Controls {
   /** The key for digging: it orders the group whose window is open, or calls that off; with none open it takes the tool in hand. */
   dig(session: Session): void {
     const board = session.board();
-    if (this.inspected < 0 || (board.d.land[this.inspected] ?? 0) === 0) return this.take({ kind: 'dig' });
+    if (this.inspected < 0 || !hasSpot(board, this.inspected)) return this.take({ kind: 'dig' });
     const { dig, off } = digOrders(board, patchOf(board, this.inspected));
     session.send({ type: 'dig.mark', tiles: dig.length > 0 ? dig : off.length > 0 ? off : [this.inspected], on: dig.length > 0 || off.length === 0 });
     this.clicked();
@@ -942,16 +942,20 @@ function standsStill({ b: { travel } }: Board): boolean {
   return travel.phase === 'anchored' || travel.phase === 'lowering';
 }
 
-/** Of these tiles, those that could be marked for digging, and those that are. */
+/**
+ * Of these tiles, those that could be marked for digging, and those that are. Where a rock or a vein is among them, it is
+ * what is meant, and not the bare ground around it.
+ */
 export function digOrders(board: Board, tiles: readonly number[]): { dig: number[]; off: number[] } {
-  const rocks = tiles.filter((t) => (board.d.land[t] ?? 0) !== 0);
-  return { dig: rocks.filter((t) => !isMarked(board, t) && inDigReach(board, t)), off: rocks.filter((t) => isMarked(board, t)) };
+  const all = tiles.filter((t) => digAt(board, t) !== null);
+  const rocks = all.filter((t) => (board.d.land[t] ?? 0) !== 0);
+  return { dig: (rocks.length > 0 ? rocks : all).filter((t) => !isMarked(board, t) && inDigReach(board, t)), off: all.filter((t) => isMarked(board, t)) };
 }
 
 /** Is there something on this tile, or planned there? */
 function occupied(board: Board, tile: number): boolean {
   const key = String(tile);
-  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOnTile(board, tile) !== undefined || hungBefore(board, tile) !== undefined || (standsStill(board) && (board.d.land[tile] ?? 0) !== 0);
+  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOnTile(board, tile) !== undefined || hungBefore(board, tile) !== undefined || (standsStill(board) && hasSpot(board, tile));
 }
 
 /** Why a place will not do; the very plan that is there already is no hindrance, and no order either. */

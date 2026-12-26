@@ -262,7 +262,7 @@ export interface Otter extends Stride {
   job: number;
   /** Id of the device whose place it holds, or -1. With a `haul` it is fetching what that device needs. */
   device: number;
-  /** The rock or vein outside it digs at, or is on its way to: its map tile, and thousandths of a tick worked on the next piece. */
+  /** The rock, the vein or the bare ground outside it digs at, or is on its way to: its map tile, and thousandths of a tick worked on the next piece. */
   dig: { tile: TileIndex; progress: number } | null;
   /** Crop tile it works on, or -1. */
   plot: TileIndex;
@@ -493,7 +493,7 @@ export interface BattleState {
   tier: number;
   /**
    * What was done to the ground, by ground and not by map tile (./terrain.ts, `groundKey`): pieces left in rocks and
-   * veins that somebody has dug at (0 = dug out or crushed, flat ground now), those the player has marked for digging, and the goods that lie on the ground while the machine drives.
+   * veins that somebody has dug at (0 = dug out or crushed, flat ground now), those the player has marked for digging (bare ground, too), and the goods that lie on the ground while the machine drives.
    * `pumped` = pieces taken out of the field of shale in a square of ground (`fieldKey`); absent = none.
    */
   land: { left: Record<string, number>; pumped: Record<string, number>; marked: Record<string, true>; heaps: Record<string, { goods: Goods; fresh: Record<string, number> }> };

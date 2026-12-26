@@ -1159,6 +1159,19 @@ The director decided: a mushroom rack turns into a potato rack by itself again, 
 - **GR-R5 Several at once.** The game has no way to choose several racks. As with the lamps there is a second button for all racks of the same crop that give something now, with the pieces they give together.
 - **GR-R6 Where the pieces lie.** Beside the rack where another takes its place, and where the rack stood when it is taken down.
 
+### Raw fuel dug by hand (2026-12-26)
+
+The director decided (addenda 46 and 47): otters dig raw fuel out of the bare ground anywhere outside the hull, ordered by the same tool as stone and ore, 2 an hour at mining level 5, three times that on a fuel field, whose store it uses up like the rig. Nothing new lies or is drawn on the land; the panel of the spot says who gets how much in an hour. What follows is Claude's reading.
+
+- **FD-R1 Rocks and veins first.** An otter digs what is marked of rock and vein before it goes to bare ground, however near that is. Bare ground never ends, so whatever else is marked would wait for ever.
+- **FD-R2 Two hours at a time.** On bare ground an otter works as long as at a machine (`otter.stintHours`), finishes the piece it is at, brings in what it has and looks again at what there is to do. At a rock it stays until it carries a full load, as before.
+- **FD-R3 What a frame means.** With a rock or a vein in it, it marks those alone; without one, the ground. One click on bare ground is one tile. A frame that begins on something marked takes all marks in it off, the ground's as well.
+- **FD-R4 The order stays.** One otter to a tile. A field that runs dry goes on as bare ground, at its pace. The mark on a rock ends with the rock, although there is ground under it. The mark goes when the machine leaves, or when the ground comes under the machine.
+- **FD-R5 The panel** opens by a click on marked ground; bare ground without a mark has none. Marked tiles that touch are one spot; a field and the ground beside it are two. It names every otter that digs there with its pace, or the one that would go first: by its mark for mining, then by its skill. With the tool in hand the same words stand at the mouse over any ground, before anything is marked.
+- **FD-R6 Where it goes.** Like any raw fuel: to the generator when that asks for some, else to a tank, else to the floor. When there is no room left for a load, digging waits and the note about it stands on the screen, for as long as the mark is there.
+- **FD-R7 The guide's line about ore** is not met by marking bare ground.
+- *Counted:* digging alone, levels 0 / 5 / 12 bring 1 / 2 / 4.2 an hour out of bare ground and 3 / 6 / 12.7 out of a field, so one otter empties a field of 480 in 160 / 80 / 38 hours of digging (the rig: 80). *Measured* over three days, one otter with nothing else to do, two tiles from the hull, with its meals, walks and sleep: 8 / 18 / 39 a day and 27 / 56 / 119; fifteen tiles away a tenth to a sixth less.
+
 ### A flame turret at a place on the ground (2026-12-26)
 
 The director decided: a flame turret picks its monster within 7 tiles as before, by itself or by hand, but heats further, 9 or 10 tiles, so that the player can send it at empty ground and soften those at the end of its reach. A right click on the ground outside points the picked flame turrets there. Settled by ops for testing: 10 tiles; while nobody stands in that cone the turret aims by itself; a place further than 10 only gives the direction; a right click on a monster beyond 7 is taken as the place where it stands; only the flame turret takes a place. Claude's choices, not approved yet:

@@ -172,7 +172,8 @@ export type GameCommand =
   /** `more` = goes on with the stroke of the command before, so undo takes both back together. */
   | { type: 'crop.mark'; tiles: TileIndex[]; def: string; more?: boolean }
   /**
-   * Mark rocks and veins outside for digging, or take the marks off. Of many tiles those count that can be marked.
+   * Mark rocks, veins and bare ground outside for digging, or take the marks off; bare ground stays marked until then or until
+   * the machine leaves. Of many tiles those count that can be marked.
    * Rejects: noRock, tooFar, guards (monsters stand there), unchanged, notAnchored (marking while the machine drives or is about to).
    */
   | { type: 'dig.mark'; tiles: TileIndex[]; on: boolean }
