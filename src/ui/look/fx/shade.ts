@@ -93,11 +93,11 @@ export class SmokeShade {
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       uniforms: { uSunDir: this.shared.uSunDir as THREE.IUniform, tB: { value: tB }, uAspect: { value: aspect }, uBox: { value: this.box } },
       vertexShader: /* glsl */ `
-        attribute vec4 iOrigin; attribute vec4 iWinA; attribute vec4 iWinB; attribute vec4 iMix; attribute vec4 iBox; attribute vec4 iLook; attribute vec4 iMore;
+        attribute vec4 iOrigin; attribute vec4 iWinA; attribute vec4 iWinB; attribute vec4 iMix; attribute vec4 iBox; attribute vec4 iLook; attribute vec4 iMore; attribute vec4 iLate;
         uniform vec3 uSunDir; uniform vec3 uBox;
         varying vec2 vP; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying float vFade;
         void main() {
-          vP = iBox.xy + (position.xy + 0.5) * iBox.zw; vWinA = iWinA; vWinB = iWinB; vMix = iMix; vFade = iLook.z;
+          vP = iBox.xy + (position.xy + 0.5) * iBox.zw; vWinA = iWinA; vWinB = iWinB; vMix = iMix; vFade = iLook.z * pow(1.0 - fract(iLate.w) / 0.98, 1.5);
           float high = ${LOOK.high.toFixed(2)} * mix(iWinA.z, iWinB.z, iMix.x);
           vec2 t = vec2(cos(iMore.w), sin(iMore.w)), q = vec2(vP.x * iLook.y, vP.y); q = vec2(q.x * t.x - q.y * t.y, q.x * t.y + q.y * t.x);
           // where this bit of the picture stands on the ground, and from there away from the sun

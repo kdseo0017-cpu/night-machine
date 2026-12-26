@@ -79,11 +79,11 @@ const PUFF: PlumeLook = { carried: 0.6, ignite: 0, burn: [0.12, 0.4], thin: [50,
  * Each strikes like the great fire of the thermobaric gun, less than half as wide, but at a slant: `slant` and
  * `slantb` are two computations of it, in which the fire goes ahead and aside in uneven tongues. Seconds here are those of the bake; its smoke thins in real seconds (`STRIKES.clears`), so `thin` never comes.
  */
-const STRIKE: PlumeLook = { ignite: 0.9, burn: [1.1, 3], thin: [50, 60], fire: 0.36, toe: [15, 46], even: [0.8, 2.2], inner: 0.13, calm: { fire: 0.17, shift: 0.14 }, soot: [0.05, 0.045, 0.041], pale: [0.17, 0.125, 0.085], shift: -0.1, late: { from: 1.9, to: 3.4, ember: 0.12, grey: 1.3 } };
-const STRIKES = { bakes: ['slant', 'slantb'], scale: [0.2, 0.27], peak: 1.2, first: 5, sooner: 0.27, pace: 1.3, rush: 0.4, clears: [0.9, 5.1], kill: 2.3, shove: 4.6, atNight: 3.6, askew: 0.45 } as const;
+const STRIKE: PlumeLook = { ignite: 0.9, burn: [1.1, 3], thin: [50, 60], fire: 0.36, toe: [15, 46], even: [0.8, 2.2], inner: 0.13, calm: { fire: 0.17, shift: 0.14 }, soot: [0.05, 0.045, 0.041], pale: [0.17, 0.125, 0.085], shift: -0.1, late: { from: 1.9, to: 3.4, ember: 0.12, grey: 1.3 }, leaves: { over: [[0, 0]], wide: 8, lean: [0.24, -0.11] } };
+const STRIKES = { bakes: ['slant', 'slantb'], scale: [0.2, 0.27], peak: 1.2, first: 5, sooner: 0.27, pace: 1.3, rush: 0.4, clears: [0.9, 5.1], stands: [3, 7.5], kill: 2.3, shove: 4.6, atNight: 3.6, askew: 0.45 } as const;
 /** Three blows, 0.6 s apart, computed in ONE gas: the fires of the later ones grow into the smoke of the earlier ones and shove it. Where they fall (tiles of the bake, along the flight and across it), seconds of the bake between them. */
-const TRIO: PlumeLook = { ...STRIKE, soot: [0.032, 0.028, 0.025], burn: [4.2, 6], toe: [15, 34], even: [1, 4], late: { from: 3.6, to: 5.4, ember: 0.12, grey: 1.3 }, several: true, box: [21.5, 17, 7] };
-const GROUP = { bake: 'trio', at: [[-3, -5.5], [1.5, 5], [0.5, -0.5]], apart: 0.6, scale: 0.34, clears: [2.2, 6.2] } as const;
+const TRIO: PlumeLook = { ...STRIKE, soot: [0.032, 0.028, 0.025], burn: [4.2, 6], toe: [15, 34], even: [1, 4], late: { from: 3.6, to: 5.4, ember: 0.12, grey: 1.3 }, several: true, leaves: { over: [[-3.4, -6.5], [2, 6]], wide: 5.6, lean: [0.24, -0.11] }, box: [21.5, 17, 7] };
+const GROUP = { bake: 'trio', at: [[-3, -5.5], [1.5, 5], [0.5, -0.5]], apart: 0.6, scale: 0.34, clears: [3.6, 7.6] } as const;
 /** The smoke runs fast after each blow and calms down again. */
 const together = (age: number): number => { let t = age; for (let i = 0; i < 3; i++) t += STRIKES.rush * (1 - Math.exp(-Math.max(0, age - i * GROUP.apart) / STRIKES.rush)); return STRIKES.pace * t; };
 /**
@@ -93,6 +93,11 @@ const together = (age: number): number => { let t = age; for (let i = 0; i < 3; 
 const AIR = { part: 0.5, ahead: 0.6, opens: 0.09, back: [0.6, 2.8, 0.5], over: 7 } as const;
 /** Of a rocket that flies through smoke: half the width of what it tears open, the seconds between the spots that push, and after which second of its flight; fires younger than so many seconds stay whole. */
 const TEAR = { wide: 0.45, apart: 0.05, from: 0.12, fire: 1 } as const;
+/**
+ * How the smoke goes once the last rocket of its salvo has struck: whoever stands at the wall must be seen again soon. Seconds after that blow in which the low smoke thins, and by how much;
+ * a few blows that lie far apart stand on as columns until later, the others go at once. How much what is left rises (tiles) and widens.
+ */
+const LEAVE = { group: [0.5, 1.7], low: [0.3, 1.7], much: 0.5, last: 5, others: [0.1, 1.7], young: [0.8, 2.3], columns: 2, rises: 1.4, widens: 0.14 } as const;
 /** Tiles a second: what the smoke drifts with once it hangs, and the second from which it does. */
 const WIND = { x: 0.5, y: -0.22, from: 0.7 } as const;
 const drift = (age: number): number => { const t = Math.max(0, age - WIND.from); return (t * t) / (t + 0.8); };
@@ -156,6 +161,8 @@ interface Strike {
   /** Which salvo it belongs to, and which way the three of it that are computed together lie. */
   salvo: number;
   turned: number;
+  /** Whether it stands on as a column when the others go. */
+  stays: boolean;
 }
 interface Launcher extends Post {
   /** Seconds since the loading began, or, while it fires, since the first shot. */
@@ -482,7 +489,8 @@ export class Rockets implements Guest {
     const [x, , y] = f.way.d;
     const late = f.shot >= ROCKETS - PEAK;
     const g = this.guns[f.gun];
-    this.fallen.push({ thinned: 0, salvo: g ? g.salvo : 0, turned: g ? g.turned : 0, shot: f.shot, x, y, age: 0, seed: f.seed, gun: f.gun, great: late ? STRIKES.peak : 1, turn: this.course(f, x, y) + (hash2(f.seed, 2, 17) - 0.5) * 2 * STRIKES.askew });
+    this.fallen.push({ stays: false, thinned: 0, salvo: g ? g.salvo : 0, turned: g ? g.turned : 0, shot: f.shot, x, y, age: 0, seed: f.seed, gun: f.gun, great: late ? STRIKES.peak : 1, turn: this.course(f, x, y) + (hash2(f.seed, 2, 17) - 0.5) * 2 * STRIKES.askew });
+    if (f.shot === ROCKETS - 1 && g) this.columns(f.gun, g.salvo, x, y);
     if (g) {
       const { struck } = g;
       if (f.shot === ROCKETS - 1) g.front = { x, y, age: -FRONT.after, away: (x - g.x) * Math.cos(g.angle) + (y - g.y) * Math.sin(g.angle) - 1 };
@@ -500,6 +508,29 @@ export class Rockets implements Guest {
     this.harm.play('crump', { x, y }, 0.8 + 0.3 * hash2(f.seed, 1, 8));
     // The camera is pushed once, by the last one: away from the blow.
     this.stage.jolt.hit(f.shot === ROCKETS - 1 ? 0.24 : 0.035, (g?.x ?? x) - x, (g?.y ?? y + 1) - y);
+  }
+
+  /** Which of a salvo stand on: those furthest from the group (x, y) and from each other, rather not near the launcher. */
+  private columns(gun: number, salvo: number, x: number, y: number): void {
+    const g = this.guns[gun] as Launcher;
+    const rest = this.fallen.filter((b) => b.gun === gun && b.salvo === salvo && !group(b.shot));
+    const stand: { x: number; y: number }[] = [{ x, y }];
+    for (let n = 0; n < LEAVE.columns && rest.length > 0; n++) {
+      const worth = (b: Strike): number => Math.min(...stand.map((s) => Math.hypot(b.x - s.x, b.y - s.y))) + 0.35 * Math.hypot(b.x - g.x, b.y - g.y);
+      rest.sort((a, b) => worth(b) - worth(a));
+      const next = rest.shift() as Strike;
+      next.stays = true;
+      stand.push(next);
+    }
+  }
+  /** 0-1: how far the smoke of a blow has gone. */
+  private leaves(b: Strike): number {
+    const last = this.fallen.find((o) => o.shot === ROCKETS - 1 && o.salvo === b.salvo && o.gun === b.gun);
+    if (!last) return 0;
+    const together = this.trio !== null && group(b.shot);
+    if (!together && !b.stays) return Math.min(smoothstep(LEAVE.others[0], LEAVE.others[1], last.age), smoothstep(LEAVE.young[0], LEAVE.young[1], b.age));
+    const [from, to] = together ? LEAVE.group : LEAVE.low;
+    return LEAVE.much * smoothstep(from, to, last.age) + (1 - LEAVE.much) * smoothstep(to, LEAVE.last, last.age);
   }
 
   // ---- the picture
@@ -780,9 +811,10 @@ export class Rockets implements Guest {
       for (let i = from; i < this.fallen.length; i++) {
         const b = this.fallen[i] as Strike;
         const h = (n: number): number => hash2(b.seed, n, 21);
-        const fade = smoothstep(0, 0.07, b.age) * (1 - smoothstep(STRIKES.clears[0], STRIKES.clears[1] * (0.7 + 0.6 * h(6)), b.age)) * (1 - smoothstep(0, 1, b.thinned));
-        if (b.seed % this.strikes.length !== k || fade < 0.01 || (this.trio && group(b.shot))) continue;
-        Object.assign(put, { x: b.x + WIND.x * drift(b.age), y: GROUND_Y, z: b.y + WIND.y * drift(b.age), outside: 2, scale: scaleOf(b) * (LEAPS.small + (1 - LEAPS.small) * smoothstep(0, LEAPS.seconds, b.age)), turn: b.turn, mirrored: h(3) > 0.5, t: STRIKE.ignite + elapsed(b), fade, bright: (0.85 + 0.3 * h(5)) * smoothstep(0, 0.14, b.age), own: -1, calm, age: b.age, of: undefined });
+        const leave = this.leaves(b);
+        const fade = smoothstep(0, 0.07, b.age) * (1 - (b.stays ? smoothstep(STRIKES.stands[0], STRIKES.stands[1], b.age) : smoothstep(STRIKES.clears[0], STRIKES.clears[1] * (0.7 + 0.6 * h(6)), b.age))) * (1 - smoothstep(0, 1, b.thinned));
+        if (b.seed % this.strikes.length !== k || fade < 0.01 || leave > 0.99 || (this.trio && group(b.shot))) continue;
+        Object.assign(put, { x: b.x + WIND.x * drift(b.age), y: GROUND_Y + LEAVE.rises * leave, z: b.y + WIND.y * drift(b.age), outside: 2, leave, scale: scaleOf(b) * (1 + LEAVE.widens * leave) * (LEAPS.small + (1 - LEAPS.small) * smoothstep(0, LEAPS.seconds, b.age)), turn: b.turn, mirrored: h(3) > 0.5, t: STRIKE.ignite + elapsed(b), fade, bright: (0.85 + 0.3 * h(5)) * smoothstep(0, 0.14, b.age), own: -1, calm, age: b.age, of: undefined });
         strikes.put(put);
       }
       any = strikes.end() || any;
@@ -795,7 +827,8 @@ export class Rockets implements Guest {
         const [u, v] = GROUP.at[0];
         const x = b.x - (Math.cos(a) * u - Math.sin(a) * v) * GROUP.scale;
         const y = b.y - (Math.sin(a) * u + Math.cos(a) * v) * GROUP.scale;
-        Object.assign(put, { x: x + WIND.x * drift(b.age), y: GROUND_Y, z: y + WIND.y * drift(b.age), outside: 2, scale: GROUP.scale, turn: a, mirrored: false, t: TRIO.ignite + together(b.age), fade: smoothstep(0, 0.07, b.age) * (1 - smoothstep(GROUP.clears[0], GROUP.clears[1], b.age)), bright: smoothstep(0, 0.14, b.age), own: -1, calm, age: b.age, of: b.salvo });
+        const leave = this.leaves(b);
+        Object.assign(put, { x: x + WIND.x * drift(b.age), y: GROUND_Y + LEAVE.rises * leave, z: y + WIND.y * drift(b.age), outside: 2, leave, scale: GROUP.scale * (1 + LEAVE.widens * leave), turn: a, mirrored: false, t: TRIO.ignite + together(b.age), fade: smoothstep(0, 0.07, b.age) * (1 - smoothstep(GROUP.clears[0], GROUP.clears[1], b.age)), bright: smoothstep(0, 0.14, b.age), own: -1, calm, age: b.age, of: b.salvo });
         this.trio.put(put);
       }
       any = this.trio.end() || any;
@@ -806,7 +839,7 @@ export class Rockets implements Guest {
       this.exhaust.begin();
       for (const [i, g] of this.guns.entries()) {
         if (!g.plate || g.blown > JETS.gone) continue;
-        Object.assign(put, { x: g.x, y: WALL_H + 0.2, z: g.y, outside: JETS.over, scale: 1, turn: g.angle + g.aim, mirrored: false, t: g.blown, bright: (0.5 + 0.5 * smoothstep(0.2, 0.8, g.blown)) * (1 + JETS.swell * Math.exp(-(g.blown % APART) / 0.06) * (g.blown < SALVO ? 1 : 0)), own: rig.place(700 + i), calm, age: undefined, fade: 0.95 });
+        Object.assign(put, { x: g.x, y: WALL_H + 0.2, z: g.y, outside: JETS.over, scale: 1, turn: g.angle + g.aim, mirrored: false, t: g.blown, bright: (0.5 + 0.5 * smoothstep(0.2, 0.8, g.blown)) * (1 + JETS.swell * Math.exp(-(g.blown % APART) / 0.06) * (g.blown < SALVO ? 1 : 0)), own: rig.place(700 + i), calm, age: undefined, leave: 0, fade: 0.95 });
         this.exhaust.put(put);
       }
       any = this.exhaust.end() || any;
@@ -823,7 +856,7 @@ export class Rockets implements Guest {
         const ahead = 0.55;
         Object.assign(put, {
           x: g.x + Math.cos(a) * ahead - Math.sin(a) * mz, y: WALL_H + my + 0.75, z: g.y + Math.sin(a) * ahead + Math.cos(a) * mz, outside: MOUTH.over,
-          scale: MOUTH.scale[0] + (MOUTH.scale[1] - MOUTH.scale[0]) * h(1), turn: a + (h(2) - 0.5) * 2 * MOUTH.askew + mz * 0.25, mirrored: h(3) > 0.5, age: undefined, t: f.age, bright: 1, own: -1, calm, fade: MOUTH.thick * (1 - MOUTH.byDay * (1 - this.black) * smoothstep(0.35, 0.5, f.age)) * (1 - smoothstep(MOUTH.clears[0], MOUTH.clears[1], f.age)),
+          scale: MOUTH.scale[0] + (MOUTH.scale[1] - MOUTH.scale[0]) * h(1), turn: a + (h(2) - 0.5) * 2 * MOUTH.askew + mz * 0.25, mirrored: h(3) > 0.5, age: undefined, leave: 0, t: f.age, bright: 1, own: -1, calm, fade: MOUTH.thick * (1 - MOUTH.byDay * (1 - this.black) * smoothstep(0.35, 0.5, f.age)) * (1 - smoothstep(MOUTH.clears[0], MOUTH.clears[1], f.age)),
         });
         puffs.put(put);
       }
