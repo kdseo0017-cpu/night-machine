@@ -252,7 +252,7 @@ export function poseTowerOptic(f, o, s) {
   const [a, b] = f === 0 ? TILT : [[0.86, 0.42], [0.88, 2.68]], h = [GUN.x, GUN.y];
   poseRam(r, 'tilt', [...a, 0], [...b, 0], swing([...b, 0], h, tip));
   for (let i = 0; i < 4; i++) r.glow(i + 1, 0.05 + 1.1 * smooth((s.load * 1.12 - 0.2 - 0.22 * i) / 0.22) + 3.6 * s.out);
-  r.glow(CORE, 0.25 + 1.1 * l2 + 2.5 * s.out).glow(SLIT, lerp(1.5 + 4 * Math.min(1, s.load * 3), 0.1 + 0.4 * s.out, smooth(part * 1.6 - 0.5))).glow(CHIP, 0.5 + 0.7 * s.load * (1 - s.out)).done();
+  r.glow(CORE, 0.25 + 1.1 * l2 + 2.5 * s.out).glow(SLIT, lerp(1.5 + 4 * Math.min(1, s.load * 3), 0, smooth(part * 1.5 - 0.4))).glow(CHIP, 0.5 + 0.7 * s.load * (1 - s.out)).done();
 }
 export function posePrismOptic(f, o, s) {
   o.put({ x: s.x, y: s.y, z: s.z }).turn('head', 0, -s.aim).glow(1, 0.1 + 0.7 * s.load ** 2 + 5 * s.out).done();
