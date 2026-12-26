@@ -456,6 +456,11 @@ export class LookFx {
   }
 
   /** Whether another flash may light a large part of the screen now. */
+  /** How full the shared pools are (strokes.ts), for the tools. */
+  get full(): Strokes['full'] {
+    return this.s.full;
+  }
+
   private bigFlash(): 'new' | 'same' | 'none' {
     const now = this.time();
     if (now < this.held.until) return 'none';
@@ -584,7 +589,7 @@ export class LookFx {
   draw(show: Show, tick: number, tier: Tier, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number, machine: Rig, rig: LightRig): void {
     const { s } = this;
     const ground = GROUND_Y - sunk;
-    s.begin();
+    s.begin(this.passed);
     const sun = Math.min(1, tier.sun.r / DAY.sun.r);
     this.breath = [0, 1, 2].map((i) => (SOOT[i] as number) + ((SMOKE[i] as number) - (SOOT[i] as number)) * sun) as [number, number, number];
     for (const p of this.shots) this.drawShot(p, ground);

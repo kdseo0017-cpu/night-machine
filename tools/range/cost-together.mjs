@@ -71,7 +71,7 @@ async function play(scene, quality, size) {
     return null;
   }
   const got = await page.evaluate(() => {
-    const { T } = bench, out = [], n = range.scenes[range.scene()] * 60;
+    const { T } = bench, out = [], full = {}, n = range.scenes[range.scene()] * 60;
     gc();
     for (let i = 0; i < n; i++) {
       const links = T.links, draws = T.draws;
@@ -79,9 +79,10 @@ async function play(scene, quality, size) {
       const t = bench.real();
       bench.step(1 / 60);
       out.push([bench.real() - t, spent, T.draws - draws, T.links - links]);
+      for (const [k, v] of Object.entries(range.paint().fx.full)) full[k] = Math.max(full[k] ?? 0, v);
     }
     const { bakedMB } = range.painter();
-    return { out, bakedMB, memory: bench.memory() };
+    return { out, full, bakedMB, memory: bench.memory() };
   });
   await browser.close();
   return got;
@@ -98,6 +99,6 @@ await Promise.all(Array.from({ length: +flag('jobs', 1) }, async () => {
     const both = a.out.map((p, i) => p.map((v, k) => (k < 2 ? Math.min(v, b.out[i][k]) : v)));
     const [ms, own, draws, links] = [0, 1, 2, 3].map((k) => both.map((p) => p[k]));
     const worst = Math.max(...ms), f = (v) => v.toFixed(1).padStart(5);
-    console.log(`${job.join(' ').padEnd(34)} ${f(at(own, 0.5))} ${f(at(own, 0.99))} ${f(Math.max(...own))} | ${f(at(ms, 0.5))} ${f(at(ms, 0.99))} ${f(worst)} (${(ms.indexOf(worst) / 60).toFixed(1)}) | ${at(draws, 0.5)} ${Math.max(...draws)} | ${links.reduce((p, q) => p + q, 0)} | ${a.bakedMB.toFixed(1)}, ${a.memory.toFixed(0)}`);
+    console.log(`${job.join(' ').padEnd(34)} ${f(at(own, 0.5))} ${f(at(own, 0.99))} ${f(Math.max(...own))} | ${f(at(ms, 0.5))} ${f(at(ms, 0.99))} ${f(worst)} (${(ms.indexOf(worst) / 60).toFixed(1)}) | ${at(draws, 0.5)} ${Math.max(...draws)} | ${links.reduce((p, q) => p + q, 0)} | ${a.bakedMB.toFixed(1)}, ${a.memory.toFixed(0)} | fullest ${Object.entries(a.full).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(', ')}`);
   }
 }));
