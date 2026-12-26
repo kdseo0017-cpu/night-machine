@@ -11,7 +11,7 @@ const { BASES, search, greatGuns, planOf, battleConfig } = await import(`data:te
 const flag = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`)) ?? `--${name}=${fallback}`).slice(name.length + 3);
 const base = BASES[0], none = { rockets: [], thermite: [], autocannon: [], pulse: [], rails: [], mortars: [], flames: [], turrets: [] };
 const hull = { ...base, ...none, draft: { heavy: [], walls: [], doors: [], things: [], crops: [], rigs: base.draft.rigs, stock: [], names: [] } };
-const OX = 18, OY = -8, fix = flag('fix', 'rail,autocannon').split(',');
+const OX = 18, OY = -7, fix = flag('fix', 'rail,autocannon').split(',');
 const counts = { rail: 3, autocannon: 5, rockets: 4, thermite: 6, turret: 14, flame: 9, mortar: 4, pulse: 6 };
 for (const part of flag('counts', '').split(',').filter(Boolean)) { const [k, n] = part.split(':'); counts[k] = +n; }
 const NAME = { rail: 'rail', autocannon: 'autocannon', rockets: 'rockets', thermite: 'thermite' };

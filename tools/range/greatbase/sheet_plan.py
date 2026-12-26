@@ -170,7 +170,7 @@ ship(new, 46 - x0 * k, py + 40 - y0 * k, k, names=False, ways=False)
 stay = [q['at'] for q in new['modules'][:2]]
 for a, b in (q['at'] for q in new['modules'][2:]): rect(46 + (a - x0) * k, py + 40 + (b - y0) * k, 9 * k, 9 * k, (236, 230, 220, 190))
 for a, b in stay: d.rectangle([(46 + (a - x0) * k) * S, (py + 40 + (b - y0) * k) * S, (46 + (a - x0 + 9) * k) * S, (py + 40 + (b - y0 + 9) * k) * S], outline=(220, 30, 30), width=3 * S)
-for i, s in enumerate(('발전기 칸과 그 왼쪽 침실 칸.', '왼쪽 칸이 한 칸 내려앉아 있고, 찢긴 자리는 둘레 전부다.')): text(36, py + 52 + 28 * k + i * 30, s, 21, SOFT)
+for i, s in enumerate(('발전기 칸과 그 왼쪽 침실 칸.', '이제 게임의 시작처럼 두 칸이 나란하다. 침실은 시작에 없다.')): text(36, py + 52 + 28 * k + i * 30, s, 21, SOFT)
 bottom = int(max(ty + 20, py + 28 * k + 130, y + 40 + 4 * (fh + 44)))
 im = im.crop((0, 0, W * S, bottom * S)).resize((W, bottom), Image.LANCZOS)
 im.save(out, optimize=True); print(im.size)

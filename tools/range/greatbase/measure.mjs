@@ -14,7 +14,7 @@ for (const [k, base] of [['before', was], ['after', now]]) {
   const at = (t) => [(t % W) - site.g.b.deck.x, Math.floor(t / W) - site.g.b.deck.y];
   out[k] = { yes, problems, left, chains, stuck, ways, hold: hold(base), cover, modules: base.modules, guns: greatGuns(base), draft: base.draft ?? null, plan: { ...plan, stock: [...plan.stock] }, doors: base.doors, sizes: Object.fromEntries(Object.entries(battleConfig.battle.objects).map(([n, o]) => [n, [o.w, o.h]])), reach: Object.fromEntries(Object.entries({ ...great, ...small }).map(([n, s]) => [n, s.map((q) => [...q].map(at))])) };
 }
-const { before, after } = out; console.log(`doors without a clear way between them: before ${out.before.stuck.length}, after ${out.after.stuck.length} ${out.after.stuck.map((s) => s.replace(/(-?\\d+),(-?\\d+)/g, (_, x, y) => `${+x + 18},${+y - 8}`)).join('; ')}`);
+const { before, after } = out; console.log(`doors without a clear way between them: before ${out.before.stuck.length}, after ${out.after.stuck.length} ${out.after.stuck.map((s) => s.replace(/(-?\\d+),(-?\\d+)/g, (_, x, y) => `${+x + 18},${+y - 7}`)).join('; ')}`);
 const n = (v) => v.toFixed(1).padStart(6);
 console.log(`buildable: before ${before.yes}, after ${after.yes} ${after.problems.join('; ')} ${after.left.length ? `no place for ${after.left.join(', ')}` : ''}`);
 for (const [i, c] of after.chains.entries()) console.log(`${c.id.padEnd(12)} ${n(before.chains[i].sum)} -> ${n(c.sum)}   ${c.parts.map((p, j) => `${p.what} ${before.chains[i].parts[j].tiles.toFixed(1)} -> ${p.tiles.toFixed(1)}`).join('; ')}`);
