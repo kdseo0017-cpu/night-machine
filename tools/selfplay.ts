@@ -617,7 +617,7 @@ function report(bot: BotName, games: Game[], config: GameConfig): void {
     const at = games.flatMap((g) => g.power.days[day] ?? []);
     return `day ${day} (${at.length} games): generator ${spread(at.map((x) => x.generator))}, driving ${spread(at.map((x) => x.engine))}, hours at a field ${spread(at.map((x) => x.field))}, without power ${mean(at.map((x) => x.dead)).toFixed(1)} h`;
   };
-  for (const day of [8, 16, 24, 25, 28, 29]) if (games.some((g) => g.power.days[day])) console.log(`  fuel burnt by      ${byDay(day)}`);
+  for (const day of [8, 16, 24, 25, 28, 29, 32, 33]) if (games.some((g) => g.power.days[day])) console.log(`  fuel burnt by      ${byDay(day)}`);
   console.log(`  generator stopped  ${mean(games.map((g) => g.power.stops)).toFixed(1)} times a game, in ${games.filter((g) => g.power.stops > 0).length} of ${games.length} games`);
   console.log(`  dug                shale ${mean(games.map((g) => g.dug.shale ?? 0)).toFixed(0)}, ore ${mean(games.map((g) => g.dug.ore ?? 0)).toFixed(0)}; steel used ${mean(games.map((g) => g.spentSteel)).toFixed(0)}`);
   const sum = (of: (x: Life) => number): number => games.reduce((n, g) => n + of(g.life), 0);

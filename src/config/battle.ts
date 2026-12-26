@@ -629,8 +629,8 @@ export const beginning: StartDef = {
   firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
 
-/** The first dark era comes at the end of this day [on trial, accepted by the director 2026-12-24]. */
-const LIGHT_DAYS = 24;
+/** The first dark era comes at the end of this day: later than on day 25 [director 2026-12-26], by one raid more [the day: ops, for testing]. */
+const LIGHT_DAYS = 28;
 /** When work begins on it. */
 const LAST_MORNING = 24 * (LIGHT_DAYS - 1) + 7;
 
