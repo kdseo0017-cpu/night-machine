@@ -53,7 +53,7 @@ const COURSE = {
  * of them on somebody. `apart` = tiles between two heaps; `size` = the least, and how much more at most.
  */
 const FIELD = {
-  heaps: 9, loose: 3, each: 2, apart: 2, heap: [1.05, 0.5],
+  heaps: 9, loose: 3, each: 2, apart: 2, heap: [0.85, 0.85],
   middle: 13, hit: 8, size: [0.45, 0.2],
   small: 41, struck: 12, bit: [0.2, 0.14],
   /** The share of the middle and small ones in the light quality: there the hot ground covers more. */
@@ -107,7 +107,7 @@ const LANCE = { long: 2.1, rags: 16, haze: 0.12, gone: 0.5 } as const;
  * the shot while they fall. The case throws them down as well as aside.
  */
 const FALLS = {
-  great: { first: 0.34, out: 0.38, by: 0.02, lean: [1.1, 0.2] },
+  great: { first: 0.36, out: 0.34, by: 0.14, lean: [0.7, 1.1] },
   middle: { first: 0.56, out: 0.3, by: 0.12, lean: [1.2, 0.4] },
   small: { first: 0.62, out: 0.32, by: 0.16, lean: [1.6, 0.6] },
 } as const;
@@ -506,12 +506,14 @@ export class Thermite implements Guest {
     const great = rain.filter((o) => o.bulk > 1).sort((p, q) => away(p) - away(q));
     for (const to of rain) {
       const kind = to.bulk > 1 ? FALLS.great : to.bulk < 0.6 ? FALLS.small : FALLS.middle;
-      const free = 0.02 + (to.bulk > 1 ? 0.4 : 1) * COURSE.free * this.chance();
       const [x, y] = this.clear(r.gun, to.x, to.y, CLEAR.lands);
       // The great ones strike one by one, evenly enough to be felt as a drumming.
       const outer = to.bulk > 1 ? great.indexOf(to) / Math.max(1, great.length - 1) : Math.min(1, away(to) / COURSE.spread[0]);
-      const falls = kind.first + kind.out * outer + kind.by * this.chance() - free;
-      const high = by + (this.chance() - 0.5) * 0.4;
+      const lands = kind.first + kind.out * outer + kind.by * this.chance();
+      // The great ones tear loose one after another, some of them late: at no moment do they stand in a ring about the burst.
+      const free = to.bulk > 1 ? 0.02 + 0.42 * lands * this.chance() : 0.02 + COURSE.free * this.chance();
+      const falls = lands - free;
+      const high = by + (this.chance() - 0.5) * (to.bulk > 1 ? 1.6 : 0.4);
       const e = (1 - Math.exp(-LUMP.drag * falls)) / LUMP.drag;
       const vy = (GROUND_Y + (to.on ? 0.5 : 0.05) - high + (LUMP.g / LUMP.drag) * (falls - e)) / e;
       // The burst flings each nearly over its place; from there all of them come down on one slant, the way of the shot.
@@ -519,9 +521,9 @@ export class Thermite implements Guest {
       const [fx, fz] = this.clear(r.gun, x - c * lean, y - s * lean, CLEAR.starts);
       const even = Math.atan2(fz - bz, fx - bx);
       const off = sheaves.map((a) => Math.atan2(Math.sin(a - even), Math.cos(a - even))).reduce((p, q) => (Math.abs(q) < Math.abs(p) ? q : p));
-      const flies = even + off * (to.bulk > 1 ? 0.2 : 0.45);
+      const flies = even + off * (to.bulk > 1 ? 0.62 : 0.45);
       // It is first seen where it leaves the edge of the burning scraps.
-      const edge = Math.min(0.3 + (to.bulk > 1 ? 0.75 : 1.9) * this.chance(), Math.hypot(fx - bx, fz - bz));
+      const edge = Math.min(0.2 + (to.bulk > 1 ? 1.5 : 1.9) * this.chance(), Math.hypot(fx - bx, fz - bz));
       const from: V3 = [bx + Math.cos(flies) * edge + (this.chance() - 0.5) * 0.7, high, bz + Math.sin(flies) * edge + (this.chance() - 0.5) * 0.7];
       const far = Math.max(0, Math.hypot(fx - bx, fz - bz) - edge);
       const aside = [Math.cos(flies) * far, Math.sin(flies) * far] as const;
