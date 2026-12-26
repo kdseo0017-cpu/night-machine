@@ -1,0 +1,264 @@
+From d0312d718e594309801ea2d435c65898bad7484d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 18:26:33 +0000
+Subject: [PATCH] Autocannon, round 8: one sees each round fly again
+
+The steady light of round 7 stays; the thin tracers are gone. Every shot is seen as one round, short, thick and bright with a
+glowing tail, and one more in the even middle between two shots, so that they fly one after another with gaps. Under them
+lies the dim steady stream. In a close view the rounds shrink and the one in the middle goes; the flame at the mouth comes back
+there once a gun has stood still on its target. The other two rounds of a shot are only seen by what they strike.
+
+Counted with tools/flash-check.mjs in 30 pieces of night raids, 3 to 7 seconds each: one, two, three guns, three guns with
+two mortars, high and light, the usual view, 15 tiles and the closest, 3 and 12 times the speed, by day and with flashes reduced:
+at most 3 large flashes in a second. Picture only: no rule, no state, no hash. The numbers are for testing.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01NHTeVs5ZufWb5hbJBT5HXX
+---
+ src/ui/look/fx/stream.test.ts | 14 +++++--
+ src/ui/look/fx/stream.ts      | 74 ++++++++++++++++++++++-------------
+ 2 files changed, 57 insertions(+), 31 deletions(-)
+
+diff --git a/src/ui/look/fx/stream.test.ts b/src/ui/look/fx/stream.test.ts
+index 981eff55..5c0bd34a 100644
+--- a/src/ui/look/fx/stream.test.ts
++++ b/src/ui/look/fx/stream.test.ts
+@@ -7,13 +7,13 @@ import { Streams } from './stream';
+ 
+ const DEF = 'autocannon';
+ type Fired = Parameters<Streams['fired']>[0];
+-interface Seen { x1: number; y1: number; target: number; hit: boolean; part: number; there: boolean; outside: boolean }
++interface Seen { x1: number; y1: number; target: number; hit: boolean; part: number; age: number; there: boolean; outside: boolean }
+ 
+ /** A gun in the middle of a base of 4 x 4 tiles that fires toward +x, and those who stand there. */
+ const field = (at: readonly { id: number; x: number; y: number }[]) => {
+   const monsters = new Map(at.map((m) => [m.id, { ...m, def: 'shard', kx: 0, ky: 0 }]));
+   const show = { monsters, mounts: new Map() } as unknown as Show;
+-  const board = { map: { mount: {} } } as unknown as Board;
++  const board = { map: { mount: {} }, cfg: battleConfig.battle } as unknown as Board;
+   const streams = new Streams(kitOf, (x, y) => Math.abs(x) < 2 && Math.abs(y) < 2);
+   const step = (dt: number, rush = 1): void => streams.update(board, show, dt, rush, []);
+   step(0);
+@@ -74,6 +74,14 @@ describe('a stream of rounds', () => {
+     expect(seen()[0]).toMatchObject({ there: true, hit: false });
+   });
+ 
++  it('the round between two shots flies in the middle of them, so that they come in even spacing', () => {
++    const { fire, seen } = field([{ id: 1, x: 8, y: 0 }]);
++    fire(1);
++    const age = (part: number): number => seen().find((r) => r.part === part)!.age;
++    expect(age(0)).toBe(0);
++    expect(age(2)).toBeCloseTo(-battleConfig.battle.weapons[DEF]!.shotSeconds / 2);
++  });
++
+   it('draws less in a fast game', () => {
+     const count = (rush: number): number => {
+       const { fire, seen } = field([{ id: 1, x: 8, y: 0 }]);
+@@ -89,7 +97,7 @@ describe('a stream of rounds', () => {
+     // More than three large flashes a second are not allowed, and it fires twelve rounds in one.
+     const mount = { at: { x: 1, y: 1 }, angle: 0, fired: 0, rise: 0, heat: 0 };
+     const show = { monsters: new Map([[1, { id: 1, x: 8, y: 1, def: 'shard', kx: 0, ky: 0 }]]), mounts: new Map([[0, mount]]) } as unknown as Show;
+-    const board = { map: { mount: { 0: { def: DEF, wrecked: false } }, base: { 0: { wrecked: false } }, width: 9 }, d: { width: 9 }, config: battleConfig } as unknown as Board;
++    const board = { map: { mount: { 0: { def: DEF, wrecked: false } }, base: { 0: { wrecked: false } }, width: 9 }, d: { width: 9 }, config: battleConfig, cfg: battleConfig.battle } as unknown as Board;
+     const streams = new Streams(kitOf, () => false);
+     const jets: number[] = [];
+     for (let i = 0; i < 240; i++) {
+diff --git a/src/ui/look/fx/stream.ts b/src/ui/look/fx/stream.ts
+index cfb756fe..29328db7 100644
+--- a/src/ui/look/fx/stream.ts
++++ b/src/ui/look/fx/stream.ts
+@@ -22,21 +22,26 @@ import type { Burst, Strokes } from '../strokes';
+ 
+ const TAU = Math.PI * 2;
+ /**
+- * A curtain of fire: every shot of the rule is seen as `parts` streaks, the first of them the one that counts, the others
+- * `gap` seconds behind one another (uneven) and spread over a cone of `cone` radians to either side. They
+- * leave `apart` tiles to either side of the axis (how fast they fly: ../../show.ts, STREAM_FIRE). Each is a short thin
+- * tracer, nearly white, the added ones `others` times as bright; in the closest view the first keeps `closest` of its light,
+- * the others none (`CLOSE`). Each ends in the first body on its way, or in the ground. [director 2026-12-26, from an outside draft; for testing]
++ * A curtain of fire: every shot of the rule is `parts` rounds, the first of them the one that counts, the others spread over a
++ * cone of `cone` radians to either side. They leave `apart` tiles to either side of the axis (how fast they fly: ../../show.ts,
++ * STREAM_FIRE). Each ends in the first body on its way, or in the ground. One sees the first and one between two shots
++ * (`SHELL`); of the others only what they strike. [director 2026-12-26; for testing]
+  */
+-const ROUND = { parts: 4, gap: [0.012, 0.029] as const, cone: 0.061, apart: 0.17, head: [0.7, 1.35] as const, wide: [0.05, 0.08] as const, others: 0.5, closest: 0.12 };
++const ROUND = { parts: 4, cone: 0.061, apart: 0.17 };
++/**
++ * The rounds one sees: short, thick and bright, one after another in even spacing, with gaps. What makes a place blink is how
++ * much of it a round fills, so they are short, and in a close view they shrink toward `closest` of their size, and the one
++ * between two shots goes. Under them lies the body of the stream, dim and steady. Lengths and width in tiles; `calm` = what
++ * is left of their light with flashes reduced. [for testing: measured with tools/flash-check.mjs]
++ */
++const SHELL = { long: 0.34, wide: 0.24, tail: 0.8, closest: 0.5, calm: 0.3, core: [5.2, 3.5, 1.35] as Vec3, ember: [1.5, 0.62, 0.11] as Vec3 };
+ /**
+  * The body of the stream. A blink for every round is more than the three large flashes a second that are allowed, so most of
+  * the light is one stream that stands as long as the gun fires: a wide amber glow and in it a few `strands` that wind round
+  * one another (`turns` radians a second, `apart` tiles at its end). It comes and goes within `up` and `down` seconds, and its
+  * length follows the fire from target to target in `follows` seconds. It lies along the barrel; while that swings to another
+  * target, nothing of it is left (half at `swings` radians beside the target; it is `back` seconds later); `thick` = how much
+- * wider it is close by, `calm` = what is left of it with flashes reduced. The tracers in it are thin and bright: seen one by
+- * one, they light up too little to make a place blink. [for testing: measured with tools/flash-check.mjs]
++ * wider it is close by, `calm` = what is left of it with flashes reduced. The rounds (`SHELL`) fly over it. [for testing: measured with tools/flash-check.mjs]
+  */
+ const BODY = { up: 0.25, down: 0.25, follows: 0.45, swings: 0.08, back: 0.5, wide: 0.8, color: [0.154, 0.067, 0.012] as Vec3, strands: 3, strand: 0.22, bright: [0.336, 0.175, 0.046] as Vec3, turns: 2.2, apart: 0.32, thick: 0.25, closest: 0.7, calm: 0.7 };
+ /** Tiles from the top to the bottom of the picture between which a view is close. */
+@@ -62,7 +67,7 @@ const GAS = { life: 2.7, out: [0.7, 1.7] as const, size: [0.4, 1.5] as const, al
+  * over the desert. It comes up with the first shots and then stays; it breathes and does not blink; it sinks slowly, so that
+  * a change of target does not show in it, and turns after the barrel in `turns` seconds. `halo` = the glow at the mouth itself.
+  */
+-const GLOW = { near: 4.2, up: 0.25, down: 0.75, reach: 15, k: 25, more: 0.2, breath: 0.1, ahead: 1.6, over: 2.4, turns: 0.6, swing: 0.14, closest: 0.35, color: new THREE.Color('#ffdfb4'), halo: { size: 2.4, core: 0.75 } };
++const GLOW = { near: 4.2, up: 0.25, down: 0.75, reach: 15, k: 25, more: 0.2, breath: 0.1, ahead: 1.6, over: 2.4, turns: 0.6, swing: 0.14, closest: 0.35, stands: 0.8, still: 0.6, color: new THREE.Color('#ffdfb4'), halo: { size: 2.4, core: 0.75 } };
+ /** Hot barrels smoke: from this heat on, how long after the last shot, seconds between two wisps and how long each lives. */
+ const HEAT = { from: 0.2, after: 0.2, until: 3.5, every: 0.08, life: 2.4, firing: 0.12 };
+ /**
+@@ -133,7 +138,7 @@ interface Round {
+   /** 0 = the shot itself, that counts; the others are only seen. */
+   part: number;
+   gun: number;
+-  /** Is it seen as a tracer of its own? */
++  /** Is it seen on its way? */
+   shown: boolean;
+   /** Every other one of many guns gives no smoke and no haze. */
+   smokes: boolean;
+@@ -158,6 +163,8 @@ interface Gun {
+   end: { far: number; h: number };
+   /** The way its light stands before it: it follows the barrel slowly. */
+   way: Spot;
++  /** How long it has stood still on one target, from 0 to 1: only then its fire is full in a close view. */
++  stands: number;
+   jet: number;
+   holds: number;
+ }
+@@ -196,12 +203,15 @@ export class Streams {
+     this.cases = [];
+   }
+ 
++  /** Seconds between two shots of that weapon. */
++  private pace: (weapon: string) => number = () => 0;
++
+   /** The simulation says: one more round. */
+   fired(w: Word, rush: number): void {
+     const { stream: plan } = this.kitOf(w.weapon);
+     if (!plan) return;
+     let g = this.guns.get(w.gun);
+-    if (!g) this.guns.set(w.gun, (g = { plan, glow: 0, wisp: 0, shots: 0, near: 0, dims: 0, to: { x: 0, y: 0, h: 0 }, end: { far: 0, h: 0 }, way: { x: Math.cos(w.angle), y: Math.sin(w.angle) }, jet: 0, holds: 1 }));
++    if (!g) this.guns.set(w.gun, (g = { plan, glow: 0, wisp: 0, shots: 0, near: 0, dims: 0, to: { x: 0, y: 0, h: 0 }, end: { far: 0, h: 0 }, way: { x: Math.cos(w.angle), y: Math.sin(w.angle) }, jet: 0, holds: 1, stands: 0 }));
+     const { rise } = this.show?.mounts.get(w.gun) ?? { rise: 0 };
+     const parts = rush <= MOST.all ? ROUND.parts : rush <= MOST.rush ? 2 : 1;
+     const seed = this.seeds;
+@@ -221,7 +231,7 @@ export class Streams {
+     g.to = { x: w.to.x - Math.cos(a) * short, y: w.to.y - Math.sin(a) * short, h: (outside ? GROUND_Y : 0) + 0.35 };
+     if (g.jet < 0.02) [g.end, g.holds] = [{ far: Math.hypot(g.to.x - from.x, g.to.y - from.y), h: g.to.h }, 0];
+     const smokes = this.guns.size <= CASE.many || g.shots % 2 === 0;
+-    let wait = 0;
++    const between = this.pace(w.weapon) / 2 / Math.max(1, rush);
+     for (let i = 0; i < parts; i++) {
+       const end = i === 0 ? { ...to, target: w.target, off, hit: w.hit, skips: w.glances > 0.5 } : this.other(from, to, a, w, seed + i, under, short);
+       const lands = i === 0 ? outside : !this.aboard(end.x, end.y);
+@@ -230,10 +240,9 @@ export class Streams {
+       const wide = i > 0 ? (hash2(seed + i, 5, 43) * 2 - 1) * ROUND.apart : 0;
+       this.rounds.push({
+         x0: from.x - s * wide, y0: from.y + c * wide, h0: WALL_H + plan.up + rise, x1: end.x, y1: end.y, h1: (lands ? GROUND_Y : 0) + (end.hit ? 0.3 + 0.16 * hash2(seed + i, 4, 11) : 0.02),
+-        angle: under ? a : Math.atan2(end.y - from.y, end.x - from.x), bore: w.angle, age: -wait, flight: Math.max(0.03, w.flight), seed: seed + i, target: end.target, off: end.off, hit: end.hit, near: w.near, part: i, gun: w.gun, shown: rush <= MOST.all || (i === 0 && g.shots % Math.ceil(rush) === 0), smokes,
++        angle: under ? a : Math.atan2(end.y - from.y, end.x - from.x), bore: w.angle, age: i < 2 ? 0 : -between, flight: Math.max(0.03, w.flight), seed: seed + i, target: end.target, off: end.off, hit: end.hit, near: w.near, part: i, gun: w.gun, shown: rush <= MOST.all || (i === 0 && g.shots % Math.ceil(rush) === 0), smokes,
+         skips: end.skips, kills: false, there: false, outside: lands, plan,
+       });
+-      wait += (ROUND.gap[0] + (ROUND.gap[1] - ROUND.gap[0]) * hash2(seed + i, 12, 11)) / Math.max(1, rush);
+     }
+     if (this.rounds.length > MOST.rounds) this.rounds.splice(0, this.rounds.length - MOST.rounds);
+     // The cases: none in a fast game, where they would be a cloud.
+@@ -320,6 +329,7 @@ export class Streams {
+   /** `dt` = seconds of the picture's time; `doomed` = who is dead in the world, but not yet in the picture. */
+   update(board: Board, show: Show, dt: number, rush: number, doomed: Doomed[]): void {
+     this.show = show;
++    this.pace = (weapon) => board.cfg.weapons[weapon]?.shotSeconds ?? 0;
+     this.now += dt;
+     for (const r of this.rounds) {
+       r.age += dt;
+@@ -377,6 +387,8 @@ export class Streams {
+       const off = Math.acos(Math.max(-1, Math.min(1, (dx * Math.cos(v.angle) + dy * Math.sin(v.angle)) / (Math.hypot(dx, dy) || 1))));
+       const holds = 1 / (1 + (off / BODY.swings) ** 2);
+       g.holds += (holds - g.holds) * (1 - Math.exp(-dt / (holds < g.holds ? 0.03 : BODY.back)));
++      const still = g.holds > 0.8 && fires ? 1 : 0;
++      g.stands += (still - g.stands) * (1 - Math.exp(-dt / (still ? GLOW.stands : 0.2)));
+       g.end.far += (Math.hypot(g.to.x - p.x, g.to.y - p.y) - g.end.far) * on;
+       g.end.h += (g.to.h - g.end.h) * on;
+       const slow = 1 - Math.exp(-dt / GLOW.turns);
+@@ -409,10 +421,10 @@ export class Streams {
+   }
+ 
+   /** The guns that glow now, and where. */
+-  private lit(show: Show): { key: number; glow: number; dims: number; holds: number; way: Spot; plan: StreamPlan; v: MountView }[] {
+-    return [...this.guns].flatMap(([key, { glow, dims, holds, way, plan }]) => {
++  private lit(show: Show): { key: number; glow: number; dims: number; holds: number; stands: number; way: Spot; plan: StreamPlan; v: MountView }[] {
++    return [...this.guns].flatMap(([key, { glow, dims, holds, stands, way, plan }]) => {
+       const v = show.mounts.get(key);
+-      return glow > 0.01 && v ? [{ key, glow, dims, holds, way, plan, v }] : [];
++      return glow > 0.01 && v ? [{ key, glow, dims, holds, stands, way, plan, v }] : [];
+     });
+   }
+ 
+@@ -447,13 +459,14 @@ export class Streams {
+     // The closer the view, the more of the screen each spark and each tracer lights up: then the body of the stream carries the fire.
+     const far = smoothstep(CLOSE[0], CLOSE[1], show.camera.view);
+     // The fire at the mouth: less of it while the barrel swings, and in a close view.
+-    const muzzle = (holds: number): number => {
++    const muzzle = (g?: { holds: number; stands: number }): number => {
++      const [holds, near] = [g?.holds ?? 0, Math.max(far, GLOW.still * (g?.stands ?? 0))];
+       const swing = GLOW.swing * (0.1 + 0.9 * far);
+-      return (swing + (1 - swing) * holds) * (GLOW.closest + (1 - GLOW.closest) * far);
++      return (swing + (1 - swing) * holds) * (GLOW.closest + (1 - GLOW.closest) * near);
+     };
+     const lit = (0.22 + 0.78 * far) * (calm ? 0.5 : 1);
+     for (const r of this.rounds) {
+-      if (r.part === 0) this.leaves(s, r, sun, calm, show.mounts.get(r.gun), muzzle(this.guns.get(r.gun)?.holds ?? 0));
++      if (r.part === 0) this.leaves(s, r, sun, calm, show.mounts.get(r.gun), muzzle(this.guns.get(r.gun)));
+       this.flies(s, r, calm, far);
+       if (r.there) this.arrives(s, r, r.age - r.flight, r.outside ? ground : 0, sun, lit);
+     }
+@@ -463,7 +476,7 @@ export class Streams {
+       if (v && g.jet > 0.01) this.body(s, g, v, (calm ? BODY.calm : 1) * (BODY.closest + (1 - BODY.closest) * far));
+     }
+     for (const g of this.lit(show)) {
+-      const k = g.glow * this.breath(g.key, calm) * (calm ? 0.5 : 1) * muzzle(g.holds);
++      const k = g.glow * this.breath(g.key, calm) * (calm ? 0.5 : 1) * muzzle(g);
+       const p = reached(g.v, g.plan.mouth + 0.12, 0);
+       const { size, core } = GLOW.halo;
+       const dim = 1 - NEAR.dim * g.dims;
+@@ -564,21 +577,26 @@ export class Streams {
+     for (let i = 0; i < BODY.strands; i++) line(this.now * BODY.turns + (i * TAU) / BODY.strands + v.at.x, BODY.apart * (1 - g.dims), BODY.strand * (1 + BODY.thick * g.dims), BODY.bright);
+   }
+ 
+-  /** A tracer on its way in the stream: short, sharp and nearly white. It ends where the round ends. */
++  /** A round on its way: a bright core and a glowing tail. It ends where the round ends. */
+   private flies(s: Strokes, r: Round, calm: boolean, far: number): void {
+     if (r.age < 0 || !r.shown || (r.part > 0 && calm)) return;
+     const [dx, dy, dz] = [r.x1 - r.x0, r.h1 - r.h0, r.y1 - r.y0];
+     const way = Math.hypot(dx, dy, dz) || 1;
+     const h = (k: number): number => hash2(r.seed, k, 41);
+-    const some = (o: readonly [number, number], u: number): number => o[0] + (o[1] - o[0]) * u;
+     // Tiles from the muzzle.
+     const now = (way * r.age) / r.flight + 0.3;
+-    const head = some(ROUND.head, h(2));
+-    const m = (0.75 + 0.45 * h(1)) * (calm ? 0.3 : 1) * (1 - NEAR.dull * r.near) * (r.part === 0 ? ROUND.closest + (1 - ROUND.closest) * far : ROUND.others * far);
+-    if (m < 0.02 || now - head > way) return;
+-    const [a, b] = [Math.max(0, now - head) / way, Math.min(way, now) / way];
++    // In a close view the round between two shots goes.
++    const share = r.part === 0 ? 1 : smoothstep(0.3, 0.8, far);
++    if (r.part % 2 !== 0 || share < 0.02) return;
++    const size = SHELL.closest + (1 - SHELL.closest) * far;
++    const k = (0.9 + 0.2 * h(1)) * (calm ? SHELL.calm : 1) * (1 - NEAR.dull * r.near) * share;
+     s.from(true);
+-    if (b > a) s.streak(r.x0 + dx * a, r.h0 + dy * a, r.y0 + dz * a, r.x0 + dx * b, r.h0 + dy * b, r.y0 + dz * b, some(ROUND.wide, h(4)), 5.6 * m, 4.3 * m, 2.2 * m);
++    const line = (long: number, wide: number, [red, green, blue]: Vec3): void => {
++      const [a, b] = [Math.max(0, now - long * size) / way, Math.min(way, now) / way];
++      if (b > a) s.streak(r.x0 + dx * a, r.h0 + dy * a, r.y0 + dz * a, r.x0 + dx * b, r.h0 + dy * b, r.y0 + dz * b, wide * size, red * k, green * k, blue * k);
++    };
++    line(SHELL.tail, SHELL.wide, SHELL.ember);
++    line(SHELL.long, SHELL.wide, SHELL.core);
+   }
+ 
+   private arrives(s: Strokes, r: Round, b: number, ground: number, sun: number, lit: number): void {
+-- 
+2.43.0
+
