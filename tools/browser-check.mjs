@@ -133,6 +133,15 @@ const press = async (selector) => {
   // A panel that is written anew at this very moment has no place for a blink.
   let box = null;
   for (let i = 0; i < 5 && !box; i++) box = await page.locator(selector).boundingBox();
+  // At the fastest speed that can be at every try, for finding and measuring are two steps: here they are one.
+  box ??= await page.evaluate((css) => {
+    try {
+      const r = document.querySelector(css)?.getBoundingClientRect();
+      return r && r.width > 0 ? { x: r.x, y: r.y, width: r.width, height: r.height } : null;
+    } catch {
+      return null; // A selector that only Playwright knows.
+    }
+  }, selector);
   if (!box) return fail(`${selector} is not on screen`);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
   await page.mouse.down();
