@@ -7,7 +7,7 @@
 import { busyNight, cardName, greatBattle } from '../../src/ui/measure';
 import type { Painter, PainterKind, Quality } from '../../src/ui/painter';
 import type { SlotFile } from '../../src/ui/session';
-import { lineOf, median, type Run } from './result';
+import { at, lineOf, type Run } from './result';
 
 export { busyNight, cardName };
 
@@ -30,6 +30,8 @@ const RUNS = QUALITIES.flatMap((q) => BATTLES.map((b) => ({ ...b, ...q, battle: 
 /** Seconds measured, seconds of running-in before them, and tiles from the top to the bottom of the picture. */
 const SECONDS = 12;
 const REST = 2.5;
+/** The first battle runs in longer: the pictures of fire and smoke may still be loading. */
+const FIRST = 6;
 const VIEW = 36;
 
 /** As the page was built: the game writes its own name there later. */
@@ -125,7 +127,7 @@ export class Measure {
     if (this.hidden && !document.hidden) return this.next();
     this.began ||= now;
     if (!this.from) {
-      if (now - this.began <= REST * 1000) return;
+      if (now - this.began <= (this.run === 0 ? FIRST : REST) * 1000) return;
       this.from = now;
       const { monsters, tick } = game();
       this.first = { tick, monsters: monsters().length };
@@ -156,7 +158,8 @@ export class Measure {
     this.painter = null;
     const canvas = document.querySelector('#view canvas') as HTMLCanvasElement | null;
     const screen = this.idle.slice(10);
-    const hz = 1000 / median(screen.length > 0 ? screen : this.idle);
+    // The game is drawn under the first page too: the quicker pictures tell the beat of the screen.
+    const hz = 1000 / at(screen.length > 0 ? screen : this.idle, 0.2);
     const browser = /(Edg|Firefox|Chrome|Version)\/(\d+)/.exec(navigator.userAgent);
     document.title = TITLE;
     const text = [
