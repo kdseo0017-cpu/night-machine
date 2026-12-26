@@ -43,11 +43,11 @@ describe('the size of raids', () => {
 
   /** The evenings of the first raids, and how many come with neither luck nor the hidden adjustment, those with a shell in brackets. */
   const DAYS = [2, 6, 11, 15, 19, 24, 28];
-  const LIKE_AT_THE_START = [[18, 0], [25, 3], [36, 4], [43, 5], [49, 6], [55, 7], [60, 7]];
+  const LIKE_AT_THE_START = [[14, 0], [21, 2], [27, 3], [33, 4], [37, 5], [42, 5], [45, 6]];
   // Tier 2 from day 12 on, a third module from day 14, a fourth from day 19.
-  const GROWING = [[18, 0], [25, 3], [36, 4], [48, 6], [60, 7], [73, 9], [82, 10]];
+  const GROWING = [[14, 0], [21, 2], [27, 3], [36, 5], [48, 6], [59, 7], [68, 8]];
 
-  it.each([['stays as it is', false, LIKE_AT_THE_START], ['grows', true, GROWING]] as const)('comes close to the numbers aimed at for a base that %s [a few more: director 2026-12-26; how many: lab, for testing]', (_, grows, aims) => {
+  it.each([['stays as it is', false, LIKE_AT_THE_START], ['grows', true, GROWING]] as const)('comes close to the numbers aimed at for a base that %s [director 2026-12-25, for testing]', (_, grows, aims) => {
     const t = bench(1, { raids: { ...B.raids, on: false, chance: 0 } });
     t.b.signal = B.start.signal;
     let hour = B.start.hour;
