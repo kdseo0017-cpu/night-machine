@@ -53,9 +53,9 @@ const COURSE = {
  * of them on somebody. `apart` = tiles between two heaps; `size` = the least, and how much more at most.
  */
 const FIELD = {
-  heaps: 8, loose: 3, each: 3, apart: 1.75, heap: [0.95, 0.5],
-  middle: 24, hit: 10, size: [0.55, 0.3],
-  small: 24, struck: 8, bit: [0.28, 0.18],
+  heaps: 9, loose: 3, each: 2, apart: 2, heap: [1.05, 0.5],
+  middle: 13, hit: 8, size: [0.45, 0.2],
+  small: 41, struck: 12, bit: [0.2, 0.14],
   /** The share of the middle and small ones in the light quality: there the hot ground covers more. */
   light: 0.62,
 } as const;
@@ -64,7 +64,7 @@ const FIELD = {
  * bakes, for a great, a middle and a small one; seconds until it is hot; how much wider in the light quality; tiles further that the sand is scorched. And splashes of
  * iron it throws around itself, and how far.
  */
-const BAKE = { great: 1.9, middle: 1.55, small: 1.2, runs: 0.4, heat: 0.75, light: 1.55, chars: 2 } as const;
+const BAKE = { great: 2.1, middle: 1.55, small: 1.3, runs: 0.4, heat: 0.75, light: 1.55, chars: 2 } as const;
 const SPLASH = { great: 15, middle: 9, small: 5, far: [0.3, 1.15] } as const;
 /** Heaves: seconds between two of the great heaps and between two of one lump; sparks; tiles a second. */
 const HEAVE = { great: [0.32, 0.8], own: [0.5, 1.9], sparks: [60, 16], speed: [6.2, 8.4], lasts: 0.42 } as const;
@@ -72,7 +72,7 @@ const HEAVE = { great: [0.32, 0.8], own: [0.5, 1.9], sparks: [60, 16], speed: [6
  * Runs: the iron that finds a way out of a heap. How many, tiles they go, tiles a second at first, how thick and how wide
  * they lie, and how far they swerve.
  */
-const RUN = { great: 3, long: [1.5, 2.1], short: [0.7, 1], parts: 5, speed: 1.9, thick: 0.048, wide: 0.105, swerve: 7, each: 0.2 } as const;
+const RUN = { great: 3, long: [2, 2.4], short: [0.6, 0.9], parts: 5, speed: 1.9, thick: 0.048, wide: 0.105, swerve: 7, each: 0.2 } as const;
 /** Iron that a lump gives in a second, in tiles of thickness, by its size; and what it brings when it lands. */
 const POUR = { flows: 0.26, lands: 0.09, radius: 0.22, drips: 0.012 };
 /** Tiles in front of the gun: nothing burning falls nearer than this, nor crosses the base on its way. */
@@ -101,12 +101,12 @@ const LANCE = { long: 2.1, rags: 16, haze: 0.12, gone: 0.5 } as const;
  * the shot while they fall. The case throws them down as well as aside.
  */
 const FALLS = {
-  great: { first: 0.34, out: 0.36, by: 0.03, lean: [1.1, 0.2] },
-  middle: { first: 0.45, out: 0.36, by: 0.14, lean: [1.2, 0.4] },
-  small: { first: 0.5, out: 0.45, by: 0.2, lean: [1.6, 0.6] },
+  great: { first: 0.34, out: 0.38, by: 0.02, lean: [1.1, 0.2] },
+  middle: { first: 0.56, out: 0.3, by: 0.12, lean: [1.2, 0.4] },
+  small: { first: 0.62, out: 0.32, by: 0.16, lean: [1.6, 0.6] },
 } as const;
 /** Size of a lump in the air, against its size on the ground. */
-const BULK = { great: 2.3, middle: 1, small: 0.55 } as const;
+const BULK = { great: 2.9, middle: 0.9, small: 0.42 } as const;
 /** The blow of a great lump: seconds its dust stands, puffs, tiles it is kicked, sparks and heavy drops that splash out. */
 const BLOW = { lasts: 0.7, puffs: 13, jets: 9, far: 1.15, sparks: 46, drops: 16 } as const;
 /** Dust that the heat draws in: seconds after the burst, how long until the last begins, how long each runs, how many. */
@@ -480,7 +480,7 @@ export class Thermite implements Guest {
     const away = (o: Aim): number => Math.hypot(o.x - at.x, o.y - at.y);
     const great = rain.filter((o) => o.bulk > 1).sort((p, q) => away(p) - away(q));
     for (const to of rain) {
-      const kind = to.bulk > 1 ? FALLS.great : to.bulk < 1 ? FALLS.small : FALLS.middle;
+      const kind = to.bulk > 1 ? FALLS.great : to.bulk < 0.6 ? FALLS.small : FALLS.middle;
       const free = 0.02 + (to.bulk > 1 ? 0.4 : 1) * COURSE.free * this.chance();
       const [x, y] = this.clear(r.gun, to.x, to.y, CLEAR.lands);
       // The great ones strike one by one, evenly enough to be felt as a drumming.
@@ -641,7 +641,7 @@ export class Thermite implements Guest {
     l.heaved += dt;
     // The ground around it catches: hot within a moment, and kept hot while it burns.
     const light = this.stage.quality === 'light';
-    const reach = (l.bulk > 1 ? BAKE.great : l.bulk < 1 ? BAKE.small : BAKE.middle) * (light ? BAKE.light : 1);
+    const reach = (l.bulk > 1 ? BAKE.great : l.bulk < 0.6 ? BAKE.small : BAKE.middle) * (light ? BAKE.light : 1);
     if (since < BAKE.runs) this.melts.gust(l.map, l.hits[0], l.hits[1], reach + BAKE.chars, l.seed + 23, 0, 0, 0, (0.55 * dt) / BAKE.runs);
     if (since < BAKE.runs) this.melts.gust(l.map, l.on < 0 ? x : l.hits[0], l.on < 0 ? z : l.hits[1], reach * (0.55 + (0.45 * since) / BAKE.runs), l.seed + 11, 0, 0, (BAKE.heat * dt) / BAKE.runs);
     else if (k > 0.2) this.melts.gust(l.map, l.hits[0], l.hits[1], reach * 0.8, l.seed + 11, 0, 0, dt * 0.07 * k);
@@ -650,7 +650,7 @@ export class Thermite implements Guest {
     if (l.on < 0) {
       if (l.runs.length === 0 && since > 0.12 && since < 0.2) this.part(l);
       this.run(l, k, dt);
-      this.melts.pour(l.map, x, z, POUR.radius * (0.55 + 0.6 * size), l.seed, dt * POUR.flows * size * k * (1 - 0.85 * smoothstep(0.6, 2, since)), 1.04, 0);
+      this.melts.pour(l.map, x, z, POUR.radius * (0.55 + 0.6 * size), l.seed, dt * POUR.flows * (l.bulk > 1 ? 1.7 : 1) * size * k * (1 - 0.85 * smoothstep(0.6, 2, since)), 1.04, 0);
       this.melts.pour(l.map, x, z, 0.2 + 0.42 * size, l.seed + 3, 0, 0, dt * 7 * k * (0.75 + 0.5 * Math.exp(-l.heaved * 5) * l.force));
     } else if (k > 0.3) this.melts.pour(l.map, x + (this.chance() - 0.5) * 0.5, z + (this.chance() - 0.5) * 0.5, 0.09, this.chance(), POUR.drips * size * (this.chance() < dt * 7 ? 1 : 0), 1, 0);
     // It simmers low, and now and then throws up a fan of long sparks.
@@ -676,7 +676,7 @@ export class Thermite implements Guest {
   private part(l: Lump): void {
     const [x, , z] = l.at;
     const near = this.lumps.filter((o) => o !== l && o.map === l.map && o.down && o.on < 0).map((o) => ({ far: Math.hypot(o.at[0] - x, o.at[2] - z), way: Math.atan2(o.at[2] - z, o.at[0] - x) })).filter((o) => o.far > 0.8 && o.far < 3.4).sort((p, q) => p.far - q.far);
-    const many = l.great ? RUN.great : l.bulk < 1 ? 1 : this.chance() < 0.5 ? 2 : 1;
+    const many = l.great ? RUN.great : l.bulk < 0.6 ? 1 : this.chance() < 0.5 ? 2 : 1;
     const [least, more] = l.great ? RUN.long : RUN.short;
     // Two or three of the great ones find the way toward the wall, past the feet of those who press there.
     const home = this.guns.map((g) => ({ g, far: Math.hypot(g.x - x, g.y - z) })).sort((p, q) => p.far - q.far)[0];
@@ -704,7 +704,7 @@ export class Thermite implements Guest {
         r.x += Math.cos(r.head) * step;
         r.y += Math.sin(r.head) * step;
         r.gone += step;
-        const wide = RUN.wide * (1.25 - 0.6 * u) * (0.75 + 0.5 * this.chance());
+        const wide = RUN.wide * (l.bulk > 1 ? 1.5 : 0.85) * (1.25 - 0.6 * u) * (0.75 + 0.5 * this.chance());
         this.melts.pour(l.map, r.x, r.y, wide, this.chance(), ((RUN.thick * step) / wide) * (0.8 + 0.6 * this.chance()), 1.04 - 0.3 * u, 0);
         const last = r.past[r.past.length - 1];
         if (!last || Math.hypot(last[0] - r.x, last[1] - r.y) > RUN.each) r.past.push([r.x, r.y, u]);
@@ -745,16 +745,16 @@ export class Thermite implements Guest {
       l.at = [(x - m.x) * k, GROUND_Y + (m.def === 'shelled' ? 0.62 : 0.46), (z - m.y) * k];
     } else l.at = [x, GROUND_Y + 0.05, z];
     const [px, py, pz] = this.place(l, show);
-    if (l.on < 0) this.melts.pour(l.map, px, pz, POUR.radius * (0.6 + 0.7 * l.size), l.seed + 7, POUR.lands * (0.4 + 0.6 * l.size), 1.05, 1);
+    if (l.on < 0) this.melts.pour(l.map, px, pz, POUR.radius * (0.6 + 0.7 * l.size), l.seed + 7, POUR.lands * (l.bulk > 1 ? 1.8 : 1) * (0.4 + 0.6 * l.size), 1.05, 1);
     this.melts.gust(l.map, px, pz, 0.4 + 0.3 * l.size, l.seed, 0.5 * l.size, 0);
     // Fine splashes of iron around it, further on the way it came: they lie between the lumps and set first.
     const flew = Math.atan2(l.v[2], l.v[0]);
-    for (let i = l.bulk > 1 ? SPLASH.great : l.bulk < 1 ? SPLASH.small : SPLASH.middle; i > 0; i--) {
+    for (let i = l.bulk > 1 ? SPLASH.great : l.bulk < 0.6 ? SPLASH.small : SPLASH.middle; i > 0; i--) {
       const a = this.chance() * TAU;
       const far = (SPLASH.far[0] + SPLASH.far[1] * this.chance()) * (1 + 0.35 * Math.cos(a - flew));
       this.melts.pour(l.map, x + Math.cos(a) * far, z + Math.sin(a) * far, 0.05 + 0.1 * this.chance() ** 2, this.chance(), 0.03 + 0.05 * this.chance(), 1.05, 0.6);
     }
-    const n = Math.round(20 * l.size);
+    const n = Math.round((l.bulk > 1 ? 24 : 12) * l.size);
     // It splashes on, the way it came.
     for (let i = 0; i < n; i++) this.spit(px, py, pz, 0.7 + 0.8 * this.chance(), 0.16, l.v[0] * 0.75, l.v[2] * 0.75);
     if (l.bulk > 1) {
@@ -1138,6 +1138,8 @@ const x = b.x + Math.cos(a) * run + wind[0] * 0.5 * b.age;
       this.shine(l, x, z, 0.3 + 0.75 * high, LIGHT.falls * size * burning * pool);
       // Hard metal, white within and orange at its jagged edge, drawn out along its way and tumbling. The higher, the nearer.
       const wide = l.bulk ** 0.7 * (0.86 + 0.42 * size) * (1 + (l.bulk > 1 ? 0.13 : 0.09) * high);
+      // The small ones only fill in: dimmer, so that the great blows carry the picture.
+      const shows = l.bulk > 1 ? 1 : 0.62;
       const tag = Math.floor(l.seed * 1e6);
       const h = (k: number): number => hash2(tag, k, 81);
       const spin = l.age * (0.7 + 0.8 * h(1)) + h(3);
@@ -1147,21 +1149,21 @@ const x = b.x + Math.cos(a) * run + wind[0] * 0.5 * b.age;
       const drawn = Math.min(1, flat / 0.12);
       const long = wide * (0.13 + 0.1 * drawn * smoothstep(0.05, 0.3, l.age));
       const thick = wide * 0.2;
-      s.streak(x - ax * long, y, z - az * long, x + ax * long, y, z + az * long, thick, 3.9 * burning, 2.7 * burning, 1.25 * burning, SHAPE.molten + (spin % 1) * 0.99);
+      s.streak(x - ax * long, y, z - az * long, x + ax * long, y, z + az * long, thick, 3.9 * burning * shows, 2.7 * burning * shows, 1.25 * burning * shows, SHAPE.molten + (spin % 1) * 0.99);
       // Shreds of flame behind it, some of them missing.
       const back = Math.min(1, (0.2 * wide) / (Math.hypot(flat, y - py) || 1));
       const flick = Math.floor(this.now * 40);
-      for (let i = 1; i < (l.bulk < 1 ? 2 : 3); i++) {
+      for (let i = 1; i < (l.bulk < 0.6 ? 2 : 3); i++) {
         if (hash2(flick + i * 7, tag, 82) < 0.35) continue;
         const j = (hash2(flick >> 1, i, 83) - 0.5) * 0.12 * wide;
-        const k = burning * (1 - 0.25 * i);
+        const k = burning * shows * (1 - 0.25 * i);
         const on = back * (0.6 + 0.7 * i);
         s.fire(x + (px - x) * on + j, y + (py - y) * on - 0.03, z + (pz - z) * on - j, (0.19 - 0.035 * i) * wide * (0.75 + 0.5 * h(4 + i)), 1.9 * k, 0.72 * k, 0.14 * k, 0.9 - 0.12 * i, spin * 6 + i * 1.7, i + (tag % 90));
       }
       if (l.bulk > 1) {
         // The great ones burn like torches: fire and grey smoke stream off them the way they came.
         const turn = Math.atan2(-az, -ax) - WIND.angle;
-        this.roots?.put({ x: x - ax * 0.1 * wide, y, z: z - az * 0.1 * wide, size: 0.2 * wide * (0.85 + 0.3 * h(9)) * (0.3 + 0.7 * smoothstep(0.05, 0.32, l.age)), t: this.now * 1.6 + l.seed * 50, mirrored: l.seed > 0.5, turn, heat: 0.75 * burning, smoke: 0.75 * smoothstep(0, 0.15, l.age) });
+        this.roots?.put({ x: x - ax * 0.1 * wide, y, z: z - az * 0.1 * wide, size: 0.2 * wide * (0.85 + 0.3 * h(9)) * (0.2 + 0.8 * smoothstep(0.12, 0.42, l.age)), t: this.now * 1.6 + l.seed * 50, mirrored: l.seed > 0.5, turn, heat: 0.75 * burning, smoke: 0.75 * smoothstep(0, 0.15, l.age) });
       }
       return;
     }

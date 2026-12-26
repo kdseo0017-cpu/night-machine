@@ -174,11 +174,21 @@ const BLOW = /* glsl */ `
 
 /** Shared by the two that are seen. */
 const SEEN = /* glsl */ `
-  uniform sampler2D tM; uniform sampler2D tL; uniform sampler2D tS; uniform vec3 uBox; uniform vec3 uAir; uniform float uFade; uniform float uNow;
+  uniform sampler2D tM; uniform sampler2D tL; uniform sampler2D tS; uniform vec3 uBox; uniform vec3 uAir; uniform float uFade; uniform float uNow; uniform float uAge;
   uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform float uEat; uniform vec2 uEatBand; uniform float uPx;
   ${HULL_PARS}
   ${NOISE}
-  float deep(vec2 uv) { return uNear + textureLod(uDepth, uv, 0.0).r * (uFar - uNear); }`;
+  float deep(vec2 uv) { return uNear + textureLod(uDepth, uv, 0.0).r * (uFar - uNear); }
+  // the smallest map would show its squares: there it is read rounded
+  vec4 metal(vec2 uv) {
+    #if STEPS > 0
+    return textureLod(tM, uv, 0.0);
+    #else
+    vec2 s = vec2(textureSize(tM, 0)), p = uv * s - 0.5, f = fract(p); p -= f;
+    vec2 a = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, b = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, d = f * f * f / 6.0, c = 1.0 - a - b - d, g0 = a + b, g1 = c + d, h0 = (p - 0.5 + b / g0) / s, h1 = (p + 1.5 + d / g1) / s;
+    return (textureLod(tM, h0, 0.0) * g0.x + textureLod(tM, vec2(h1.x, h0.y), 0.0) * g1.x) * g0.y + (textureLod(tM, vec2(h0.x, h1.y), 0.0) * g0.x + textureLod(tM, h1, 0.0) * g1.x) * g1.y;
+    #endif
+  }`;
 const GROUND_V = /* glsl */ `
   uniform vec3 uCamPos; uniform vec3 uAir; varying vec3 vRay; flat varying vec3 vFwd; flat varying vec3 vUp; flat varying vec3 vStep;
   void main() {
@@ -200,7 +210,7 @@ const GROUND_F = /* glsl */ `
     vec4 L = texture2D(tL, at); vec2 in4 = min(at, 1.0 - at); L *= smoothstep(0.0, 0.2, min(in4.x, in4.y));
     float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(P.xz)); vec3 c = vec3(0.0); float cover = 0.0;
     vec2 mu = (P.xz - uBox.xy) / uBox.z; bool in3 = min(mu.x, mu.y) > 0.0 && max(mu.x, mu.y) < 1.0;
-    vec4 m = in3 ? textureLod(tM, mu, 0.0) : vec4(0.0);
+    vec4 m = in3 ? metal(mu) : vec4(0.0);
     vec2 baked2 = texture2D(tS, at).ba; float G = baked2.x;
     if (max(max(L.r, m.a), max(G, baked2.y)) < 0.004) discard;
     if (L.r > 0.004 && aboard > 0.0) {
@@ -245,11 +255,14 @@ const GROUND_F = /* glsl */ `
       // the ground glows through: dark red-brown at the rim, orange toward the middle, torn like embers and never even
       vec2 w = P.xz + (vec2(n2(P.xz * 1.7), n2(P.xz * 1.7 + 13.0)) - 0.5) * 0.9;
       float grain = n2(w * 2.3) * 0.42 + n2(w * 5.9 + 4.0) * 0.34 + n2(P.xz * 15.0) * 0.24, k = clamp(G * (1.6 * grain + 0.1) - 0.08, 0.0, 1.0);
-      // dark joints between the embers
-      k *= 0.5 + 0.5 * smoothstep(0.0, 0.1, abs(n2(w * 3.1 + 40.0) - 0.5));
+      // It bakes to black plates soon, the rim first; what goes on glowing are the veins between them, and they crawl.
+      vec2 o = P.xz - uBox.xy - 0.5 * uBox.z, u2 = w * 1.9 + 0.35 * vec2(n2(P.xz * 1.3 + uNow * 0.22), n2(P.xz * 1.3 + 7.0 - uNow * 0.22));
+      float a1 = abs(n2(u2) - 0.5), a2 = abs(n2(u2 * 2.3 + 40.0) - 0.5), black = smoothstep(1.6, 3.0, uAge + 0.1 * length(o) + 1.6 * (n2(P.xz * 0.8 + 3.0) - 0.5));
+      float vein = max(1.0 - smoothstep(0.015, 0.06 + 0.05 * G, a1), 0.75 * (1.0 - smoothstep(0.01, 0.07, a2))) * (0.55 + 0.45 * n2(P.xz * 2.1 - uNow * 0.5));
+      k = max(k * mix(0.9, 0.3 * smoothstep(0.35, 0.7, grain) + 0.12, black), vein * smoothstep(0.12, 0.7, G) * mix(0.75, 1.0, black));
       float low = 1.0 - smoothstep(0.06, 0.2, high), baked = low * smoothstep(0.03, 0.4, G) * uFade, red = 0.55 * k * sqrt(k);
       vec3 ember = vec3(red, 0.25 * red + 0.045 * pow(smoothstep(0.5, 1.0, k), 1.6), 0.06 * red + 0.004 * smoothstep(0.7, 1.0, k));
-      c = mix(c, c * vec3(0.17, 0.12, 0.1) + vec3(0.012, 0.006, 0.004), baked) + ember * baked; cover = max(cover, baked * 0.9);
+      c = mix(c, c * vec3(0.17, 0.12, 0.1) + vec3(0.012, 0.006, 0.004), baked) + ember * baked * (1.0 + 0.5 * black); cover = max(cover, baked * 0.9);
     }
     if (m.a > 0.004 && beside > -0.02) {
       float low = 1.0 - smoothstep(0.08, 0.24, high);
@@ -264,10 +277,15 @@ const GROUND_F = /* glsl */ `
         float gap = sqrt(f2) - sqrt(f1), open = 0.08 + 0.42 * n2(P.xz * 1.6 + vec2(uNow * 0.5, -uNow * 0.3));
         h -= smoothstep(open * 0.45, open + 0.12, gap) * (0.24 + 0.34 * id) * smoothstep(0.012, 0.035, m.r) * (1.15 - 0.55 * smoothstep(0.85, 1.05, T));
       }
+      // from the third second on the pools go dark from the edge inward, plate by plate; the rifts last longest
+      float late = smoothstep(2.3, 5.2, uAge + 1.2 * (n2(P.xz * 0.9 + 5.0) - 0.5));
+      h -= late * (0.42 * (1.0 - smoothstep(0.012, 0.055, m.r)) + 0.16 * smoothstep(0.4, 0.6, skin));
       vec2 t = vec2(1.0 / float(textureSize(tM, 0).x), 0.0);
       vec2 s = vec2(textureLod(tM, mu + t.xy, 0.0).r - textureLod(tM, mu - t.xy, 0.0).r, textureLod(tM, mu + t.yx, 0.0).r - textureLod(tM, mu - t.yx, 0.0).r) * uBox.z / 0.12;
       vec3 set = vec3(0.012, 0.011, 0.011) + vec3(0.03, 0.03, 0.032) * smoothstep(0.1, 0.9, dot(normalize(vec3(-s.x, 1.0, -s.y)), normalize(vec3(0.5, 0.5, -0.6))));
       float mine = on * low * uFade, burnt = m.a * (1.0 - on) * 0.4 * low * uFade;
+      // it lies on the ground: a dark seam runs around it
+      c *= 1.0 - 0.7 * smoothstep(0.0003, 0.002, m.r) * (1.0 - on) * low * uFade;
       c = mix(c, iron(h), mine); cover = max(cover, mine * 0.93);
       c = mix(c, set, mine * (1.0 - smoothstep(0.08, 0.3, h))); c *= 1.0 - burnt; cover = max(cover, burnt);
     }
@@ -289,7 +307,7 @@ const VEIL_V = /* glsl */ `
   }`;
 const VEIL_F = /* glsl */ `
   ${SEEN}
-  uniform vec3 uEatCol; uniform vec2 uWind; uniform float uAge;
+  uniform vec3 uEatCol; uniform vec2 uWind;
   varying vec3 vP; varying vec3 vSky; varying float vDay;
   void main() {
     vec2 at = (vP.xz - uAir.xy) / uAir.z; if (max(texture2D(tS, at).r, texture2D(tS, at).g) < 0.002) discard;
@@ -301,7 +319,7 @@ const VEIL_F = /* glsl */ `
     s *= mix(0.12, 1.15, smoothstep(0.36, 0.6, n2(q * 0.8 + 3.0) * 0.62 + n2(q * 1.9) * 0.38));
     s *= (0.35 + 1.5 * fine) * mix(0.45, 1.2, smoothstep(0.6, 3.6, nmBeside(vP.xz)));
     // over the middle it lies thinner, so that the iron is seen; by day, when it is white, thinner still at first. It gathers at the rim and high up
-    float thin = max(0.52, vDay * (1.0 - smoothstep(2.6, 4.6, uAge))), mid = 1.0 - smoothstep(2.2, 5.6, length(vP.xz - uBox.xy - 0.5 * uBox.z) + 1.4 * (n2(q * 0.7 + 9.0) - 0.5));
+    float thin = max(0.52, vDay * (1.0 - smoothstep(4.0, 8.0, uAge))), mid = 1.0 - smoothstep(2.2, 5.6, length(vP.xz - uBox.xy - 0.5 * uBox.z) + 1.4 * (n2(q * 0.7 + 9.0) - 0.5));
     s *= 1.0 - thin * mid * vec2(0.92, 0.85) * mix(0.8, 1.0, smoothstep(0.3, 0.6, n2(q * 1.2 + 21.0)));
     s.g *= 1.0 + 0.5 * thin * (1.0 - mid);
     // what is hot under it burns its way through
@@ -432,7 +450,7 @@ export class Melts {
     const seen = (vertexShader: string, fragmentShader: string, name: string, order: number, extra: Record<string, THREE.IUniform>): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> => {
       const mesh = new THREE.Mesh(name === 'veil' ? new THREE.PlaneGeometry(2, 2, 28, 28) : this.plane, new THREE.ShaderMaterial({
         name, vertexShader, fragmentShader, defines: { STEPS: SHADE[q] },
-        uniforms: { ...CLOUD_FRAME, ...sharedUniforms('uHull', 'uEat', 'uEatBand', 'uPx'), tM: { value: metal[0].texture }, tL: { value: light.texture }, tS: { value: smoke[0].texture }, uBox: { value: box }, uAir: { value: air }, uFade: { value: 1 }, uNow: { value: 0 }, ...extra },
+        uniforms: { ...CLOUD_FRAME, ...sharedUniforms('uHull', 'uEat', 'uEatBand', 'uPx'), tM: { value: metal[0].texture }, tL: { value: light.texture }, tS: { value: smoke[0].texture }, uBox: { value: box }, uAir: { value: air }, uFade: { value: 1 }, uNow: { value: 0 }, uAge: { value: 0 }, ...extra },
         transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       }));
       mesh.name = name;
@@ -445,7 +463,7 @@ export class Melts {
     return {
       metal, smoke, bed: this.target(METAL.size[q]), light, box, air, age: LASTS, owed: 0, feeds: [], gusts: [], lamps: [],
       ground: seen(GROUND_V, GROUND_F, 'melt', -3, sharedUniforms('uRelief', 'uReliefK')),
-      veil: seen(VEIL_V, VEIL_F, 'veil', 2, { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uEatCol'), uWind: { value: new THREE.Vector2(...this.wind) }, uAge: { value: 0 } }),
+      veil: seen(VEIL_V, VEIL_F, 'veil', 2, { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uEatCol'), uWind: { value: new THREE.Vector2(...this.wind) } }),
     };
   }
 
@@ -551,7 +569,7 @@ export class Melts {
           u.tM.value = f.metal[0].texture;
           u.tS.value = f.smoke[0].texture;
           u.uNow.value = this.now;
-          if (m === f.veil) (m.material.uniforms.uAge as THREE.IUniform).value = f.age;
+          (m.material.uniforms.uAge as THREE.IUniform).value = f.age;
           u.uFade.value = Math.min(1, (LASTS - f.age) / 3);
         }
       }

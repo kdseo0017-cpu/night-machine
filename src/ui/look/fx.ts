@@ -276,7 +276,7 @@ export class LookFx {
   noShake = false;
   /** How strongly the air wavers over fire, 0-1. */
   get hotAir(): number {
-    return Math.max(this.flames.heat, ...this.guests.map((g) => g.hotAir?.() ?? 0));
+    return Math.max(this.quality === 'light' ? 0 : this.flames.heat, ...this.guests.map((g) => g.hotAir?.() ?? 0));
   }
   get bakedMB(): number {
     return (this.bake?.bytes ?? 0) / 1048576 + this.flames.bakedMB;
@@ -312,7 +312,7 @@ export class LookFx {
   constructor(
     scene: THREE.Scene,
     renderer: THREE.WebGLRenderer,
-    quality: Quality,
+    private readonly quality: Quality,
     /** Height of what stands on the map there. */
     private readonly floorAt: (x: number, y: number) => number,
     /** Seconds of the picture's time. */
