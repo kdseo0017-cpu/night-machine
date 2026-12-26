@@ -4,6 +4,7 @@
  * no light of its own: sky, sun, searchlights and flashes light it, and the motor itself close behind the rocket.
  */
 import * as THREE from 'three';
+import { smokes } from '../gl/veil';
 import { uploadRange } from '../gl/batch';
 import { GROUND_Y } from '../dims';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
@@ -167,6 +168,7 @@ export class Trails {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    smokes(this.mesh, { at: 'vec3(vAt.x, nmY, vAt.y)', y: 'p.y', low: true });
   }
 
   begin(): void {

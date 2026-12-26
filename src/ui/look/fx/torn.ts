@@ -83,7 +83,7 @@ const FRAG = /* glsl */ `
     cover = max(cover, melt);
     float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
     if (cover * edge < 0.004) discard;
-    edge *= uLeft * (1.0 - nmGives(vW, uSoilAt.z - uOn, exp(-max(uOff, 0.0) / 9.0)));
+    edge *= uLeft * (1.0 - 0.7 * nmGives(vW, uSoilAt.z - uOn, exp(-max(uOff, 0.0) / 9.0)));
     gl_FragColor = vec4((c * cover + glow) * edge, cover * edge);
   }`;
 
@@ -155,7 +155,7 @@ export class Torn {
         Object.assign(this.now, { used: true });
         this.now.how.left.value = 1;
         this.now.at.set(s.x, s.y, s.radius, 0);
-        this.soil.struck({ x: s.x, y: s.y, wide: s.radius * 1.25, deep: 1, throws: 0, seed: s.radius });
+        this.soil.struck({ x: s.x, y: s.y, wide: s.radius * 1.25, deep: 1, throws: 0, core: 0.42, seed: s.radius });
         // The one that would have to make room for the next begins to fade now.
         const all = this.places.filter((p) => p.used && p !== this.now);
         if (all.length >= ROOM - 1) all.reduce((a, b) => (b.how.on.value > a.how.on.value ? b : a)).how.left.value = 0.999;
@@ -174,7 +174,7 @@ export class Torn {
       if (left.value <= 0) p.used = false;
       p.mesh.visible = p.used;
       p.gone.set(p.was.x - gone.x, p.was.y - gone.y);
-      if (p.used) this.soil.glows(p.at.x + p.gone.x, p.at.y + p.gone.y, p.at.x + p.gone.x, p.at.y + p.gone.y, p.at.z * 1.05, Math.exp(-Math.max(off.value, 0) / 9));
+      if (p.used) this.soil.glows(p.at.x + p.gone.x, p.at.y + p.gone.y, p.at.x + p.gone.x, p.at.y + p.gone.y, p.at.z * 1.05, Math.exp(-Math.max(off.value, 0) / 9), on.value, true);
     }
   }
   hide(): void {

@@ -42,7 +42,7 @@ const HOLE = 0.62;
 /** The same where nothing is thrown but all of it burns away. */
 const BURNS = 0.88;
 /** Where iron that was torn open smoulders on: so many places round a hole, tiles, seconds, and how strongly. */
-const RIM = { places: 7, wide: [0.25, 0.6], lasts: [4, 8.5], fire: 4 } as const;
+const RIM = { places: 7, wide: [0.25, 0.6], lasts: [2.4, 6], fire: 2.8 } as const;
 
 const NOISE = /* glsl */ `
   float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -94,15 +94,18 @@ const FLOW = /* glsl */ `
 // Something strikes into it: a hole is torn, its floor is bare, and what lay in it flies outward in tongues, broken open and hot
 // again if it was not yet cold. The same for the map of the baked ground, where nothing flies: there only the floor is laid bare.
 const BURST = /* glsl */ `
-  uniform sampler2D tM; uniform vec3 uBox; uniform vec4 uFrom4; uniform vec4 uHow; varying vec2 vUv; // both ends; how wide, how deep, how much flies, seed
+  uniform sampler2D tM; uniform vec3 uBox; uniform vec4 uFrom4; uniform vec4 uHow; uniform float uCore; varying vec2 vUv; // both ends; how wide, how deep, how much flies, seed; core of a great heat
   ${NOISE}
   void main() {
     vec4 m = texture2D(tM, vUv); vec2 p = uBox.xy + vUv * uBox.z, ab = uFrom4.zw - uFrom4.xy, on = uFrom4.xy + ab * clamp(dot(p - uFrom4.xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0), v = p - on;
-    float far = length(v), a = uHow.x, r = far / a + (n2(p * 1.6 + uHow.w) * 0.55 + n2(p * 4.3 + uHow.w) * 0.45 - 0.5) * 0.85, bare = smoothstep(1.02, 0.8, r) * uHow.y;
+    float far = length(v), a = uHow.x, r = far / a + (n2(p * 1.6 + uHow.w) * 0.55 + n2(p * 4.3 + uHow.w) * 0.45 - 0.5) * 0.85, bare = smoothstep(1.02, 0.8, r) * uHow.y, half1 = 0.0;
+    if (uCore > 0.0) { float e = r + (n2(p * 0.8 + 7.0) - 0.5) * 0.5; bare = smoothstep(uCore + 0.1, uCore - 0.08, e); half1 = (1.0 - bare) * smoothstep(1.25, 0.6, e); }
     #ifdef METAL
     float T = m.g / max(m.r, 1e-5), u = (far / a - 0.85) / 1.5, was = 0.0;
     for (int i = 0; i < 5; i++) { float t = float(i) * 1.2566; was = max(was, texture2D(tM, (p + vec2(cos(t), sin(t)) * a * 0.7 - uBox.xy) / uBox.z).a); }
     float torn = m.a, inside = uHow.z > 0.0 ? smoothstep(1.7, 0.4, r) : 0.0; m *= 1.0 - bare;
+    // round the core of a great heat it is half molten: thinner, full of holes, and aglow once more
+    m.r *= 1.0 - half1 * (0.3 + 0.68 * smoothstep(0.42, 0.6, n2(p * 1.9 + uHow.w) * 0.65 + n2(p * 5.1) * 0.35)); T = max(T, 0.8 * half1);
     // its lip: the crust is pushed up there, thick and broken
     m.r += uHow.y * 0.03 * smoothstep(0.004, 0.02, m.r) * smoothstep(0.9, 1.05, r) * (1.0 - smoothstep(1.1, 1.5, r)) * smoothstep(0.35, 0.65, n2(p * 4.0 + uHow.w));
     m.g = m.r * T;
@@ -351,7 +354,7 @@ const GROUND_F = /* glsl */ `
       float wide = 0.008 + 0.026 * alive * G * n2(W * 3.1 + 60.0) * 1.6, seen = max(wide, dot1), crack = (1.0 - smoothstep(seen * 0.4, seen * 1.5, gap)) * min(1.0, 0.35 + 0.65 * wide / seen);
       crack = max(crack, 0.5 * (1.0 - smoothstep(0.004, 0.012 + dot1 * 0.5, fine)) * alive) * smoothstep(0.1, 0.65, G) * (0.16 + 0.94 * alive);
       float low = 1.0 - smoothstep(0.06, 0.2, high), baked = low * smoothstep(0.03, 0.3, G) * uFade, k = clamp(crack, 0.0, 1.0);
-      vec3 ember = mix(vec3(1.35, 0.36, 0.045), vec3(0.6, 0.05, 0.006), smoothstep(0.0, 0.65, ebb)) * k * sqrt(k) * (1.0 - smoothstep(0.6, 1.0, ebb)) + vec3(0.7, 0.55, 0.2) * pow(k, 6.0) * (1.0 - smoothstep(0.0, 0.35, ebb));
+      vec3 ember = mix(vec3(1.35, 0.36, 0.045), vec3(0.5, 0.165, 0.022), smoothstep(0.0, 0.65, ebb)) * k * sqrt(k) * (1.0 - smoothstep(0.6, 1.0, ebb)) + vec3(0.7, 0.55, 0.2) * pow(k, 6.0) * (1.0 - smoothstep(0.0, 0.35, ebb));
       // the plates themselves: soot and slag, a breath of dull red while they are fresh
       vec3 slag = vec3(0.013, 0.0115, 0.011) * even * (0.6 + 1.1 * n2(W * 9.0)) + vec3(0.03, 0.006, 0.002) * G * (1.0 - smoothstep(1.2, 3.0, uAge));
       c = mix(c, c * vec3(0.1, 0.09, 0.09) + slag, baked) + ember * baked; cover = max(cover, baked * 0.92);
@@ -360,6 +363,10 @@ const GROUND_F = /* glsl */ `
       // The hole: dark earth thrown about, darkest at the bottom and under the edge of the crust that stands toward the sun.
       float h0 = clods(W), low = 1.0 - smoothstep(0.06, 0.2, high), crust = textureLod(tM, mu + uSunDir.xz * 0.16 / uBox.z, 0.0).r, shade = 1.0 - 0.75 * smoothstep(0.004, 0.02, crust) * smoothstep(0.05, 0.4, uSunCol.g);
       vec3 earth = mix(vec3(0.014, 0.01, 0.008), vec3(0.082, 0.054, 0.035), smoothstep(0.12, 0.85, h0)) * (1.0 - 0.55 * smoothstep(1.6, 1.95, m.a));
+      // dusty where it has dried, and the wall that looks to the sun is lit
+      vec2 t = vec2(4.0 / float(textureSize(tM, 0).x), 0.0), wall = vec2(textureLod(tM, mu + t.xy, 0.0).a - textureLod(tM, mu - t.xy, 0.0).a, textureLod(tM, mu + t.yx, 0.0).a - textureLod(tM, mu - t.yx, 0.0).a);
+      float steep = length(wall), lit = smoothstep(0.08, 0.5, steep) * smoothstep(0.1, 0.9, dot(wall / max(steep, 1e-4), normalize(uSunDir.xz))) * smoothstep(0.25, 0.6, h0);
+      earth *= 1.35; earth += vec3(0.05, 0.034, 0.021) * lit * shade;
       earth *= even * 0.45 + slant * 1.1 * shade + L.rgb / (1.0 + L.r) * 0.45;
       c = mix(c, earth, dug * low); cover = max(cover, dug * low * 0.96);
     }
@@ -386,21 +393,24 @@ const GROUND_F = /* glsl */ `
       float mine = on * low * uFade, burnt = min(m.a, 1.0) * (1.0 - on) * (1.0 - dug) * 0.4 * low * uFade;
       // it lies on the ground: a dark seam runs around it
       c *= 1.0 - 0.7 * smoothstep(0.0003, 0.002, m.r) * (1.0 - on) * low * uFade;
+      h -= 0.16 * torn * (1.0 - smoothstep(0.02, 0.06, m.r)) * smoothstep(1.02, 0.8, T);
       vec3 glows = iron(h);
-      if (torn > 0.0 && h < 0.62) {
-        // What a blow has opened cools another way: the glow draws back into the joints, and goes from orange over a dull dark orange to brown.
+      if (h < 0.72) {
+        // It cools from orange over a dull dark orange to brown, never through red: that belongs to the eyes. What a blow has opened cools another way, too: the glow draws back into the joints.
         // (iron that ran into the hole of another weapon cools like that, too)
         vec2 q = W * 4.2 + (vec2(n2(W * 5.0), n2(W * 5.0 + 9.0)) - 0.5) * 1.2, i = floor(q), f = fract(q); float f1 = 9.0, f2 = 9.0;
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y), d = o + vec2(h2(i + o), h2(i + o + 41.0)) - f; float e = dot(d, d); if (e < f1) { f2 = f1; f1 = e; } else f2 = min(f2, e); }
-        float gap = sqrt(f2) - sqrt(f1), cools = 1.0 - smoothstep(0.34, 0.62, h), joint = 1.0 - smoothstep(0.03, 0.1 + 0.5 * (1.0 - cools), gap);
-        vec3 dull = mix(vec3(0.05, 0.017, 0.005), vec3(1.5, 0.52, 0.075), smoothstep(0.14, 0.6, h)) * smoothstep(0.1, 0.3, h) * mix(1.0, 0.06 + 0.94 * joint, smoothstep(0.0, 0.5, cools));
-        glows = mix(glows, dull, torn * smoothstep(0.0, 0.35, cools));
+        float gap = sqrt(f2) - sqrt(f1), cools = 1.0 - smoothstep(0.34, mix(0.62, 0.72, torn), h), joint = 1.0 - smoothstep(0.03, 0.1 + 0.5 * (1.0 - cools), gap);
+        vec3 dull = mix(vec3(0.05, 0.017, 0.005), vec3(1.5, 0.52, 0.075), smoothstep(0.14, 0.6, h)) * smoothstep(0.1, 0.3, h) * mix(1.0, 0.06 + 0.94 * joint, torn * smoothstep(0.0, 0.5, cools));
+        glows = mix(glows, dull, smoothstep(0.0, 0.35, cools));
       }
       c = mix(c, glows, mine); cover = max(cover, mine * 0.93);
       c = mix(c, set, mine * (1.0 - smoothstep(0.08, mix(0.3, 0.42, torn), h))); c *= 1.0 - burnt; cover = max(cover, burnt);
     }
     // what is cold here lets through what still glows below it (soil.ts)
-    float lets = beside > -0.02 ? 0.75 * nmGives(P.xz, 1e6, 0.0) * (1.0 - smoothstep(0.12, 0.6, c.r)) : 0.0; c *= 1.0 - lets; cover *= 1.0 - lets;
+    // (where the iron came later it is torn over the heat, not gone)
+    float later = smoothstep(0.5, 1.5, uSoilAt.z - uAge - textureLod(uSoilHeat, (P.xz + uSoilAt.xy) * SOIL_TILE, 0.0).g);
+    float lets = beside > -0.02 ? 0.75 * mix(1.0, smoothstep(0.5, 0.62, n2(W * 1.9 + 9.0) * 0.6 + n2(W * 5.0) * 0.4), later) * nmGives(P.xz, 1e6, 0.0) * (1.0 - smoothstep(0.12, 0.6, c.r)) : 0.0; c *= 1.0 - lets; cover *= 1.0 - lets;
     c *= 1.0 - 0.75 * eaten;
     if (max(max(c.r, c.g), cover) < 0.0008) discard;
     gl_FragColor = vec4(c, cover * (1.0 - 0.8 * eaten));
@@ -502,7 +512,7 @@ export class Melts {
       bed: make(BED, { ...sharedUniforms('uRelief', 'uReliefK'), uFine: { value: METAL.span / METAL.size[quality] } }),
       flow: make(FLOW), shine: make(SHINE, { uDot: { value: AIR.span / AIR.light[quality] / METAL.span } }), spread: make(SPREAD), gather: make(GATHER),
       blow: make(BLOW, { ...sharedUniforms('uHull'), uWind: { value: new THREE.Vector2(...wind) }, uOff: { value: null }, uNow: { value: 0 } }),
-      burst: make(`#define METAL\n${BURST}`, { uFrom4: { value: new THREE.Vector4() }, uHow: { value: new THREE.Vector4() } }), bare: make(BURST, { uFrom4: { value: new THREE.Vector4() }, uHow: { value: new THREE.Vector4() } }),
+      burst: make(`#define METAL\n${BURST}`, { uFrom4: { value: new THREE.Vector4() }, uHow: { value: new THREE.Vector4() }, uCore: { value: 0 } }), bare: make(BURST, { uFrom4: { value: new THREE.Vector4() }, uHow: { value: new THREE.Vector4() }, uCore: { value: 0 } }),
       feed: make(FEED, {}, FEED_V, true), lamp: make(LAMP, {}, FEED_V, true),
     };
     this.quad = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(this.plane, this.mats.flow);
@@ -639,7 +649,7 @@ export class Melts {
       if (f.dents.length > 0) this.splat('feed', f.bed, f.box, f.dents);
       return;
     }
-    const set = { uFrom4: new THREE.Vector4(b.x, b.y, to.x, to.y), uHow: new THREE.Vector4(b.wide * (b.throws ? HOLE : BURNS), Math.max(b.deep, 0.5 * (b.covers ?? 1)), b.throws ?? 0, b.seed) };
+    const set = { uFrom4: new THREE.Vector4(b.x, b.y, to.x, to.y), uHow: new THREE.Vector4(b.wide * (b.throws ? HOLE : b.core ? 1 : BURNS), Math.max(b.deep, 0.5 * (b.covers ?? 1)), b.throws ?? 0, b.seed), uCore: b.core ?? 0 };
     if (b.deep >= 0.3) {
       // It smoulders on in some places of the rim: heat is fed to them, and shows only where iron lies.
       const warm = (b.throws ?? 0) * (1 - smoothstep(6, 11, f.age));

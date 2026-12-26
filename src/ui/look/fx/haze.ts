@@ -11,6 +11,7 @@
  * claude/weapons-thermite). [All numbers: Claude, for testing]
  */
 import * as THREE from 'three';
+import { smokes } from '../gl/veil';
 import { GROUND_Y } from '../dims';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
@@ -192,6 +193,7 @@ export class Haze {
     this.seen.renderOrder = order;
     this.seen.visible = false;
     scene.add(this.seen);
+    smokes(this.seen, { at: 'vP' });
     // Its shaders are built now: at the first shot that would be felt.
     this.lay(0, 0, 40);
     this.step(1 / 60, []);

@@ -73,7 +73,7 @@ export class Scars {
         void main() {
           if (vHow.y < -5.0) {
             vec2 u = vP / vSize; float n = pn(u * 2.6 + vHow.z * 40.0) * 0.6 + pn(u * 6.5 + vHow.z * 11.0) * 0.4, ray = pn(vec2(atan(u.y, u.x) * 5.0, vHow.z * 7.0));
-            float a = smoothstep(1.0, 0.15, length(u) + (n - 0.5) * 0.5 + (ray - 0.5) * 0.35) * vHow.x * (1.0 - nmGives(vW.xz, 1e6, 0.0)); if (a < 0.004) discard;
+            float a = smoothstep(1.0, 0.15, length(u) + (n - 0.5) * 0.5 + (ray - 0.5) * 0.35) * vHow.x * (1.0 - nmGives(vW.xz, 1e6, 0.0)) * (1.0 - nmBuried(vW.xz).y); if (a < 0.004) discard;
             gl_FragColor = vec4(vec3(0.004) * a, a); return;
           }
           float seed = vHow.z * 40.0, n = vn(vP * 0.55 + seed) * 0.6 + vn(vP * 1.7 + seed) * 0.4;
@@ -99,7 +99,8 @@ export class Scars {
           for (int i = 0; i < ${MAX_CONE}; i++) { if (i >= uConeN) break; vec3 l; float a = nmConeAtt(vW, i, l); lit += uConeCol[i].rgb * a * max(dot(N, l), 0.0); }
           float ash = smoothstep(0.55, 0.8, vn(vP * 1.1 + seed + 60.0)) * smoothstep(0.3, 0.8, r);
           vec3 c = mix(vec3(0.022, 0.019, 0.017), vec3(0.085, 0.078, 0.07), mix(ash, 0.0, dug)) * (1.0 - 0.8 * gap - 0.5 * fine) * lit * 0.9;
-          c += dug * rim * (0.35 + 0.65 * vn(vP * 3.1 + seed + 40.0)) * vec3(0.13, 0.093, 0.06) * lit * (1.0 - 0.5 * gap);
+          vec2 buried = nmBuried(vW.xz); // what lay under a fire comes out black and old, never with a fresh rim
+          c += (1.0 - 0.92 * buried.x) * dug * rim * (0.35 + 0.65 * vn(vP * 3.1 + seed + 40.0)) * vec3(0.13, 0.093, 0.06) * lit * (1.0 - 0.5 * gap);
           // what still burns below shows in the joints: hottest in the middle, and going out from the rim inward
           float hot = heat * (1.15 - r) * (0.55 + 0.9 * vn(vP * 0.7 + seed + 90.0)) - 0.12 * (1.0 - heat);
           hot *= 0.94 + 0.06 * sin(uTime * 2.3 + n * 20.0);
@@ -107,7 +108,7 @@ export class Scars {
           vec3 g = nmHeat(0.2 + 0.42 * k) * k * k * seen * ${LOOK.glow.toFixed(2)};
           g.g = max(g.g, g.r * 0.47 * smoothstep(0.12, 0.25, g.r)); // redder and as bright as this, the smoke would take it for eyes and let it through (gl/clouds.ts)
           c += g;
-          float a = burnt * mix(0.9, 1.0, gap) * smoothstep(0.0, 0.2, nmBeside(vW.xz)) * (1.0 - nmGives(vW.xz, 1e6, heat)); // among themselves the later ones lie on top already
+          float a = burnt * mix(0.9, 1.0, gap) * smoothstep(0.0, 0.2, nmBeside(vW.xz)) * (1.0 - nmGives(vW.xz, 1e6, heat)) * (1.0 - 0.3 * buried.x) * (1.0 - buried.y); // among themselves the later ones lie on top already
           gl_FragColor = vec4(c * a, a);
         }`,
       transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,

@@ -1070,8 +1070,17 @@ export class LookFx {
   invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
     this.soil ??= new Soil(renderer, quality);
     this.scars ??= new Scars(scene, this.soil);
+    // Each has scenes of its own within the two: so everybody can tell whose a thing is (gl/veil.ts).
+    const nest = (outer: THREE.Scene): THREE.Scene => {
+      // Those of guests that have left are empty.
+      for (const o of [...outer.children]) if (o.userData.owner > this.guests.length) o.removeFromParent();
+      const own = new THREE.Scene();
+      own.userData.owner = this.guests.length + 1;
+      outer.add(own);
+      return own;
+    };
     const guest = make({
-      soil: this.soil, scars: this.scars, scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared,
+      soil: this.soil, scars: this.scars, scene: nest(scene), over: nest(this.over), renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared,
       shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => (this.jolt.quake = k),
       hold: (seconds) => (this.held = { by: this.guests.indexOf(guest) + 1, until: this.time() + seconds }),
     });

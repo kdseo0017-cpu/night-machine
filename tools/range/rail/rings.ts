@@ -6,6 +6,7 @@
  * light that is there, and it grows, loosens and drifts apart.
  */
 import * as THREE from 'three';
+import { smokes } from '../../../src/ui/look/gl/veil';
 import { LIGHT_PARS, MAX_CONE, MAX_FLASH, HULL_PARS, sharedUniforms } from '../../../src/ui/look/gl/lit';
 import { CLOUD_FRAME } from '../../../src/ui/look/gl/post';
 
@@ -72,6 +73,7 @@ class Ring {
     this.mesh.renderOrder = 9;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    smokes(this.mesh, { at: 'vW + vec3(0.0, 0.4, 0.0)', late: true });
   }
 }
 
