@@ -8,8 +8,11 @@ export const BODY: {
   barrels: number;
   /** Ahead, up, to the right. */
   lamp: readonly [number, number, number];
+  /** The middle of the pierced clamp, and how thick it is. */
+  clamp: number;
+  wide: number;
   /** Where the empty cases fall out. */
   port: { ahead: number; side: number; up: number };
 };
 export function build(options?: { cap?: number }): RigSet;
-export function pose(o: RigSet, s: { x: number; y: number; z: number; aim: number; wake: number; beam?: number; lit: number; spin: number; kick: number; fed: number; heat: number }, time: number): Rig;
+export function pose(o: RigSet, s: { x: number; y: number; z: number; out: number; aim: number; wake: number; beam?: number; lit: number; spin: number; kick: number; fed: number; heat: number }, time: number): Rig;

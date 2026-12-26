@@ -4,17 +4,18 @@
 // behind, the big drum, out of which the rounds run through an open trough over the top into the breech. The family is that of
 // the basic turret: the iron ring in which it turns, dark cast iron for what carries, machined steel for what moves, one
 // searchlight, one status light. Brass is seen only where the rounds run. The barrels glow dully after long fire, nothing else.
-//   state: { x, y, z, aim, wake: 0 asleep .. 1 ready, beam: where its searchlight looks, lit: 0..1 the lamp, spin: turns of the
+// In the inner corner of its block of wall, beside the turning ring, stands the hopper by which an otter loads it.
+//   state: { x, y, z, out: outward, aim, wake: 0 asleep .. 1 ready, beam: where its searchlight looks, lit: 0..1 the lamp, spin: turns of the
 //            barrels, kick: 0..1 how far the gun is pushed back, fed: rounds fed so far, heat: 0..1 }
-import { clamp01, Mesher, own, Rig, RigSet, slots, smooth, statusLight, TAU, tone } from './kit.js';
+import { clamp01, glowPaint, Mesher, own, Rig, RigSet, slots, smooth, statusLight, TAU, tone } from './kit.js';
 
 function colours() {
   const C = slots('turret');
   return {
     // The same iron as the dome of the basic turret, its worn edges, and what lies in shade.
-    skin: tone(C.frame, 1.95), edge: tone(C.metal, 1.15), low: tone(C.frame, 1.05), metal: C.metal, dark: C.dark, hole: tone(C.dark, 0.25), plate: tone(C.frame, 0.72),
+    skin: own('#6f706b', 0.62, 0.25), edge: tone(C.metal, 1.2), low: own('#454744', 0.68, 0.25), drum: own('#878b84', 0.42, 0.45), metal: C.metal, dark: C.dark, hole: tone(C.dark, 0.25), plate: tone(C.frame, 0.72),
     steel: tone(C.metal, 1.3), pale: C.light, rod: own('#b4b8b8', 0.22, 0.75), sooty: own('#2c2b29', 0.7, 0.3),
-    brass: own('#96713a', 0.38, 0.55), tip: own('#5c5f60', 0.35, 0.6), lens: C.lens, status: C.status,
+    amber: glowPaint('#ffa630', 3, 2), brass: own('#96713a', 0.38, 0.55), tip: own('#5c5f60', 0.35, 0.6), lens: C.lens, status: C.status,
   };
 }
 
@@ -68,20 +69,23 @@ const lamp = (m, C, k) => m.at(0, 0, 0, 0, () => {
   m.ball(0.045 * k, 0, 0, 0.03 * k, 0.098 * k, 0.098 * k, C.lens, { seg: 14, rings: 5 });
 }, 0, LEAN);
 
-/** A door let into a slope: the slope's four corners, drawn in toward its middle, and lifted off it by a finger. */
-function door(m, C, face, from, k = 0.7) {
+/** A flat eight-sided hatch let into a slope: the slope's four corners drawn in toward its middle and cut off, lifted by a finger. */
+function hatch(m, C, face, from, k = 0.7) {
   const mid = [0, 1, 2].map((i) => face.reduce((s, v) => s + v[i], 0) / 4), n = unit(cross(sub(face[1], face[0]), sub(face[3], face[0]))), away = sub(mid, from), s = n[0] * away[0] + n[1] * away[1] + n[2] * away[2] < 0 ? -1 : 1;
-  const at = (f, h) => face.map((v) => v.map((x, i) => mid[i] + (x - mid[i]) * f + n[i] * s * h));
-  const [foot, lip] = [at(k, 0.002), at(k - 0.03, 0.018)];
-  for (let i = 0; i < 4; i++) flat(m, [foot[i], foot[(i + 1) % 4], lip[(i + 1) % 4], lip[i]], mid, C.edge);
-  flat(m, lip, from, tone(C.skin, 0.84));
+  const mix = (a, b, f) => a.map((x, i) => x + (b[i] - x) * f), cut = face.flatMap((v, i) => [mix(v, face[(i + 3) % 4], 0.3), mix(v, face[(i + 1) % 4], 0.3)]);
+  const at = (f, h) => cut.map((v) => v.map((x, i) => mid[i] + (x - mid[i]) * f + n[i] * s * h)), [foot, lip] = [at(k, 0.002), at(k - 0.05, 0.02)], top = tone(C.skin, 0.8), c = mid.map((x, i) => x + n[i] * s * 0.02);
+  for (let i = 0; i < 8; i++) {
+    const q = (i + 1) % 8;
+    flat(m, [foot[i], foot[q], lip[q], lip[i]], mid, C.edge);
+    if (i % 2 === 0) flat(m, [c, lip[i], lip[q], lip[(i + 2) % 8]], from, top);
+  }
 }
 
 /** Tiles, before it aims: the axis of the bundle, its mouth, how many barrels and how far from the axis. */
-const AXIS = 0.66, MOUTH = 1.62, N = 6, RING = 0.118;
+const AXIS = 0.66, MOUTH = 1.9, N = 6, RING = 0.152;
 /** Rounds in the trough, and how far apart. */
 const PITCH = 0.088, SHOWN = 7;
-export const BODY = { mouth: MOUTH, up: AXIS, barrels: N, lamp: [0.34, 0.86, -0.5], port: { ahead: -0.78, side: 0.0, up: 0.42 } };
+export const BODY = { mouth: MOUTH, up: AXIS, barrels: N, lamp: [0.34, 0.86, -0.5], port: { ahead: -0.3, side: 0.34, up: 0.62 }, clamp: 1.74, wide: 0.24 };
 
 /** One of the two housings, s = the side: an outline at the foot, one at the waist where it is widest, one at the shoulders, and a roof. */
 function housing(m, C, s) {
@@ -91,9 +95,9 @@ function housing(m, C, s) {
   const foot = on([[0.4, 0.32], [0.4, 0.5], [0.2, 0.74], [-0.38, 0.78], [-0.6, 0.6], [-0.6, 0.32]]);
   casting(m, C, [[foot, 0.18, C.low], [waist, 0.46], [roof, 1.02]], C.skin);
   const at = (i) => [[waist[i][0], 0.46, waist[i][1]], [waist[i + 1][0], 0.46, waist[i + 1][1]], [roof[i + 1][0], 1.02, roof[i + 1][1]], [roof[i][0], 1.02, roof[i][1]]], mid = [-0.1, 0.6, 0.4 * s];
-  // A long door on the flank, and a smaller one on the slope behind it.
-  door(m, C, at(2), mid, 0.74);
-  door(m, C, at(3), mid, 0.62);
+  // A large hatch on the flank, and a smaller one on the slope behind it.
+  hatch(m, C, at(2), mid, 0.74);
+  hatch(m, C, at(3), mid, 0.62);
   // The lid of the roof, with its hinge toward the gun.
   m.box(-0.2, 1.03, s * 0.455, 0.4, 0.03, 0.17, C.low, { bevel: 0.01, top: tone(C.skin, 0.84) });
   for (const x of [-0.32, -0.08]) m.box(x, 1.04, s * 0.355, 0.07, 0.035, 0.04, C.metal, { bevel: 0.01 });
@@ -105,20 +109,33 @@ export function build({ cap = 8 } = {}) {
   m.part('head', 0, 0, 0, () => {
     table(m, C);
     for (const s of [-1, 1]) housing(m, C, s);
+    // The sight: one small box on the right housing, a dark lens, one tiny amber point.
+    m.box(-0.02, 1.1, 0.4, 0.2, 0.13, 0.15, C.low, { bevel: 0.022, top: C.skin });
+    m.cyl(0.075, 1.11, 0.4, 0.045, 0.03, 12, C.metal, { axis: 'x', bevel: 0, top: C.hole });
+    m.box(-0.07, 1.168, 0.44, 0.03, 0.012, 0.03, C.amber, { bevel: 0 });
     // The trunnions on which the gun hangs between them.
     m.cyl(0.02, Y, 0, 0.12, 0.66, 14, C.metal, { axis: 'z', bevel: 0, cap: false });
   });
+  // The hopper stands still in the inner corner, to the right: an open box in which rounds lie, and a low chute into the ring.
+  m.part('hopper', 0, 0, 0, () => {
+    m.box(-0.79, 0.17, 0.79, 0.38, 0.34, 0.38, C.low, { bevel: 0.03, top: C.edge });
+    m.plane(-0.79, 0.343, 0.79, 0.3, 0.3, C.hole);
+    for (let i = 0; i < 4; i++) round(m, C, -0.83, 0.35, 0.69 + i * 0.068, 0.03, 0.17);
+    m.at(-0.62, 0, 0.62, TAU / 8, () => m.box(0, 0.14, 0, 0.3, 0.2, 0.2, C.skin, { bevel: 0.03 }));
+    // Its lid, thrown back toward the room.
+    m.box(-0.985, 0.36, 0.79, 0.03, 0.16, 0.36, C.skin, { bevel: 0.01 });
+  });
   m.part('gun', 0, Y, 0, () => {
     // The drum lies along the gun: a wide smooth casing between two worn rims.
-    pipe(m, -0.9, -0.34, Y, 0, 0.275, C.skin, { seg: 26, cap: true, capStart: true, top: C.dark });
+    pipe(m, -0.9, -0.34, Y, 0, 0.275, C.drum, { seg: 26, cap: true, capStart: true, top: C.dark });
     for (const x of [-0.885, -0.36]) pipe(m, x - 0.028, x + 0.028, Y, 0, 0.293, C.edge, { seg: 26, cap: true, capStart: true });
-    // Its back opens to the inside: the hatch through which the rounds are given in, held by a bar.
+    // Its back is closed by a lid under a bar.
     pipe(m, -0.945, -0.91, Y, 0, 0.17, C.metal, { seg: 18, capStart: true, top: C.metal });
     m.box(-0.955, Y, 0, 0.03, 0.05, 0.4, C.edge, { bevel: 0.01, bottom: true });
     // The breech, and the cradle that draws in toward the barrels.
     m.box(-0.08, Y - 0.02, 0, 0.5, 0.42, 0.46, C.low, { bevel: 0.03, bottom: true });
-    m.prism([[0.12, -0.27], [0.12, 0.27], [0.44, 0.25], [0.64, 0.185], [0.64, -0.185], [0.44, -0.25]], Y - 0.2, Y + 0.24, C.skin, { bevel: 0.05 });
-    pipe(m, 0.62, 0.72, Y, 0, 0.205, C.metal, { seg: 20, cap: true, top: C.dark });
+    m.prism([[0.12, -0.27], [0.12, 0.27], [0.44, 0.265], [0.64, 0.225], [0.64, -0.225], [0.44, -0.265]], Y - 0.22, Y + 0.25, C.skin, { bevel: 0.05 });
+    pipe(m, 0.62, 0.74, Y, 0, 0.245, C.metal, { seg: 20, cap: true, top: C.dark });
     // The motor that turns the bundle, beside the cradle's back.
     pipe(m, 0.16, 0.44, Y + 0.23, 0.15, 0.065, C.metal, { seg: 12, cap: true, capStart: true });
     // The way of the rounds: a dark trough between two rims, from the drum to the hood of the breech.
@@ -133,22 +150,24 @@ export function build({ cap = 8 } = {}) {
   m.part('spin', 0, Y, 0, () => {
     for (let i = 0; i < N; i++) {
       const a = ((i + 0.5) / N) * TAU, y = Y + Math.cos(a) * RING, z = Math.sin(a) * RING;
-      pipe(m, 0.6, 1.24, y, z, 0.051, C.steel, { seg: 10 });
+      pipe(m, 0.6, 1.46, y, z, 0.058, i % 2 ? C.steel : tone(C.steel, 0.8), { seg: 10 });
       // Behind the clamp the steel is burnt dark; after long fire this is where it glows.
-      pipe(m, 1.24, 1.3, y, z, 0.05, C.sooty, { seg: 10 });
-      pipe(m, 1.3, 1.36, y, z, 0.049, hot(0.7), { seg: 10 });
-      pipe(m, 1.36, MOUTH - 0.03, y, z, 0.047, C.sooty, { seg: 10 });
-      pipe(m, MOUTH - 0.03, MOUTH + 0.02, y, z, 0.045, C.sooty, { seg: 10, cap: true, top: C.hole });
+      pipe(m, 1.46, 1.53, y, z, 0.057, hot(0.07), { seg: 10 });
+      pipe(m, 1.53, 1.64, y, z, 0.056, hot(0.16), { seg: 10 });
+      pipe(m, 1.64, MOUTH - 0.05, y, z, 0.055, C.sooty, { seg: 10 });
+      pipe(m, MOUTH - 0.05, MOUTH, y, z, 0.055, hot(0.12), { seg: 10, cap: true, top: C.hole });
     }
-    pipe(m, 0.6, 1.55, Y, 0, 0.06, C.dark, { seg: 8, cap: true });
-    pipe(m, 0.96, 1.015, Y, 0, 0.182, C.metal, { seg: 20, cap: true, capStart: true, top: C.dark });
-    // The clamp at the mouth: a sleeve pierced all round, so that the blast can leave it.
-    pipe(m, 1.36, 1.58, Y, 0, 0.19, C.sooty, { seg: 24, cap: true, capStart: true, top: C.dark });
-    for (const x of [1.36, 1.58]) pipe(m, x - 0.012, x + 0.012, Y, 0, 0.196, C.metal, { seg: 24, cap: true, capStart: true, top: C.dark });
-    for (let i = 0; i < N; i++) for (const [x, off] of [[1.425, 0], [1.515, 0.5]]) {
-      const a = ((i + off) / N) * TAU, o = [0, Math.cos(a), Math.sin(a)], u = [0, -Math.sin(a), Math.cos(a)], r = 0.192, h = 0.031;
-      const p = (dx, du) => [x + dx, Y + o[1] * r + u[1] * du, o[2] * r + u[2] * du];
-      flat(m, [p(-h, 0), p(0, h), p(h, 0), p(0, -h)], [x, Y, 0], C.hole);
+    // Between them it is dark.
+    pipe(m, 0.6, 1.8, Y, 0, 0.09, C.hole, { seg: 8, cap: true });
+    pipe(m, 1.09, 1.16, Y, 0, 0.225, C.metal, { seg: 24, cap: true, capStart: true, top: C.dark });
+    // The clamp at the mouth: a thick sleeve pierced all round, so that the blast can leave it.
+    pipe(m, 1.61, 1.87, Y, 0, 0.24, C.sooty, { seg: 28, cap: true, capStart: true, top: C.dark });
+    for (const x of [1.61, 1.87]) pipe(m, x - 0.014, x + 0.014, Y, 0, 0.247, x > 1.7 ? hot(0.05) : C.metal, { seg: 28, cap: true, capStart: true, top: C.dark });
+    for (let i = 0; i < N; i++) for (const [x, off] of [[1.685, 0], [1.795, 0.5]]) {
+      const a = ((i + off) / N) * TAU, o = [0, Math.cos(a), Math.sin(a)], u = [0, -Math.sin(a), Math.cos(a)], q = 0.2425, h = 0.043;
+      const p = (dx, du) => [x + dx, Y + o[1] * q + u[1] * du, o[2] * q + u[2] * du], k = h * 0.42;
+      // A round hole, as an eight-sided one: a bright worn rim on which the light runs round, black inside.
+      for (const [f, paint, up] of [[1.28, C.metal, 0], [1, C.hole, 0.002]]) for (const c of [[p(-h * f, -k * f), p(-h * f, k * f), p(h * f, k * f), p(h * f, -k * f)], [p(-h * f, k * f), p(-k * f, h * f), p(k * f, h * f), p(h * f, k * f)], [p(-h * f, -k * f), p(-k * f, -h * f), p(k * f, -h * f), p(h * f, -k * f)]]) flat(m, c.map((v) => [v[0], v[1] + o[1] * up, v[2] + o[2] * up]), [x, Y, 0], paint);
     }
   }, 'slide');
   m.part('lamp', ...BODY.lamp, () => m.at(...BODY.lamp, 0, () => lamp(m, C, 0.95)), 'head');
@@ -157,7 +176,7 @@ export function build({ cap = 8 } = {}) {
 
 export function pose(o, s, t) {
   const r = o.put('whole', { x: s.x, y: s.y, z: s.z, yaw: 0 }), w = clamp01(s.wake), asleep = 1 - smooth(w);
-  r.turn('head', 0, -s.aim);
+  r.turn('head', 0, -s.aim).turn('hopper', 0, -s.out);
   // Asleep it lets its barrels hang a little, and the bundle is drawn in.
   r.turn('gun', 0, 0, 0.012 * s.kick - 0.07 * asleep);
   r.move('slide', -0.05 * s.kick - 0.16 * asleep);
@@ -165,5 +184,5 @@ export function pose(o, s, t) {
   r.move('feed', PITCH * (s.fed % 1));
   r.turn('lamp', 0, s.beam === undefined ? 0 : s.aim - s.beam, 0);
   statusLight(r, { wake: w, lit: s.lit, mode: 'on' }, t);
-  return r.glow(2, 0.03 + 0.97 * s.lit).glow(3, 0.5 * clamp01(s.heat) ** 2).done();
+  return r.glow(2, 0.03 + 0.97 * s.lit).glow(3, 3.4 * smooth((s.heat - 0.3) / 0.65)).done();
 }

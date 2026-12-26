@@ -20,29 +20,31 @@ import type { Burst, Strokes } from '../strokes';
 import { LAMPS, SWING, type Tier } from '../tiers';
 
 const TAU = Math.PI * 2;
-/** Seconds between two shots: 12.5 a second (director: 10 to 15), and how far it reaches in tiles. */
-export const EVERY = 0.08;
+/** Seconds between two shots: twelve a second, and how far it reaches in tiles. [for testing] */
+export const EVERY = 1 / 12;
 const RANGE = 15;
 /** The spring it turns on: heavier than the basic turret's (show.ts, GUN). It fires only when it has settled this closely. */
 const AIM = { turn: 9.5, damp: 0.86, most: 3, settled: 0.1, still: 1.6, look: 0.1 };
 /** The bundle: seconds to come up to speed and to run down; it fires from `ready` of its full speed on. A barrel passes for each shot. */
-const SPIN = { up: 0.22, down: 1.1, ready: 0.93, stays: 0.9 };
+const SPIN = { up: 0.25, down: 0.5, ready: 0.99, stays: 0.4 };
+/** Half the cone in which the rounds leave, in radians. */
+const SPREAD = 0.022;
 const WAKES = 0.5;
 /** Tiles a second a round flies: fast, but a thing that flies. */
 const ROUND = { speed: 44, head: 0.4, tail: 2, wide: 0.125 };
 /**
- * The flame: small, and never quite out while it fires, so that it trembles and does not blink. `side`: what leaves
- * through the holes of the clamp.
+ * The fire at the muzzle: short sharp tongues, uneven and other ones with each round, never quite out while it fires, so
+ * that it trembles and does not blink. One leaves the mouth, `jets` more leave through the holes of the clamp.
  */
-const FLAME = { life: 0.085, long: 0.95, wide: 0.42, color: [3.7, 2.2, 0.8] as const, side: 0.34, steady: 0.7 };
+const FLAME = { life: 0.09, long: 0.62, wide: 0.34, color: [3.5, 2.05, 0.72] as const, jets: [3, 5] as const, side: [0.14, 0.46] as const, steady: 0.65 };
 const GAS = { life: 0.7, size: 0.24, alpha: 0.13 };
 /**
- * The light on wall and ground: one glow for guns that stand together. It comes up with the first shots, does not move
+ * The light on wall and ground: one glow for guns that stand together. It comes up with the first shots, only wavers softly
  * with the later ones, and sinks slowly, so that a change of target does not show in it.
  */
-const GLOW = { near: 4.2, up: 0.3, down: 0.75, reach: 5.6, k: 3.4, more: 0.3, ahead: 0.8, color: new THREE.Color('#ffd9a0') };
+const GLOW = { near: 4.2, up: 0.3, down: 0.75, reach: 5.6, k: 3.4, more: 0.3, waver: 0.06, ahead: 0.7, color: new THREE.Color('#ffd9a0') };
 /** How hot the barrels get with each shot and how fast they cool: seen by the smoke, and by a dull glow after long fire. Wisps: seconds between two and how long each lives. */
-const HEAT = { shot: 0.013, cools: 6, from: 0.25, after: 0.32, every: 0.11, life: 1.7 };
+const HEAT = { shot: 0.026, cools: 6, from: 0.2, after: 0.2, until: 1.5, every: 0.09, life: 1.5 };
 /** From five guns on, every other case is enough: the pool of cases is shared with the whole base. */
 const CASE = { size: 0.15, life: 1, floor: 0.02, many: 4 };
 /** What a round knocks out of a black shell, and out of a bare body. */
@@ -216,9 +218,9 @@ export class Autocannon implements Guest {
       g.aim += g.turning * h;
     }
     // It keeps turning for a while between two targets.
-    g.rest = m && this.hold <= 0.5 && g.wake >= 1 ? 0 : g.rest + dt;
-    const runs = g.rest < SPIN.stays;
-    g.speed += ((runs ? 1 : 0) - g.speed) * (1 - Math.exp(-dt / (runs ? SPIN.up : SPIN.down)));
+    g.rest = m && this.hold <= SPIN.up && g.wake >= 1 ? 0 : g.rest + dt;
+    if (g.rest < SPIN.stays) g.speed = Math.min(1, g.speed + dt / SPIN.up);
+    else g.speed *= Math.exp(-dt / SPIN.down);
     g.spin += (g.speed * dt) / EVERY / BODY.barrels;
     // The rounds in the trough run on as long as it fires.
     if (last < EVERY * 1.5) g.fed += dt / EVERY;
@@ -233,7 +235,7 @@ export class Autocannon implements Guest {
     g.glow += ((fires ? 1 : 0) - g.glow) * (1 - Math.exp(-dt / (fires ? GLOW.up : GLOW.down)));
     // A hot barrel smokes once it rests.
     g.wisp -= dt;
-    if (last > HEAT.after && g.heat > HEAT.from && g.wisp <= 0) {
+    if (last > HEAT.after && last < HEAT.until && g.heat > HEAT.from && g.wisp <= 0) {
       g.wisp = HEAT.every;
       this.wisps.push({ ...this.place(g, BODY.mouth - 0.05, 0), h: WALL_H + BODY.up + 0.1, age: 0, seed: this.seeds++, k: Math.min(1, g.heat * 1.5) * Math.exp(-(last - HEAT.after) / 1.6) });
       if (this.wisps.length > 160) this.wisps.shift();
@@ -273,14 +275,15 @@ export class Autocannon implements Guest {
     const wide = hit ? (h(1) - 0.5) * 0.22 : (h(1) > 0.5 ? 1 : -1) * (0.35 + 0.6 * h(2));
     const deep = hit ? 0 : (h(3) - 0.35) * 2.2;
     const a = Math.atan2(g.at.y - from.y, g.at.x - from.x);
-    const to = { x: g.at.x + Math.cos(a) * deep - Math.sin(a) * wide, y: g.at.y + Math.sin(a) * deep + Math.cos(a) * wide };
+    const cone = (h(7) + h(8) - 1) * SPREAD * Math.hypot(g.at.x - from.x, g.at.y - from.y);
+    const to = { x: g.at.x + Math.cos(a) * deep - Math.sin(a) * (wide + cone), y: g.at.y + Math.sin(a) * deep + Math.cos(a) * (wide + cone) };
     // Whoever stands under the muzzle is hit along the barrel: seen from the mouth it would be backwards, into the base.
     const under = Math.hypot(g.at.x - g.x, g.at.y - g.y) < mouth + 0.7;
     const out = this.place(g, port.ahead, port.side);
     const falls = this.guns.length <= CASE.many || g.shots % 2 === 0;
     this.rounds.push({
       x0: from.x, y0: from.y, h0: WALL_H + up, x1: to.x, y1: to.y, h1: GROUND_Y + (hit ? 0.34 + 0.16 * h(4) : 0.02), angle: under ? g.aim : Math.atan2(to.y - from.y, to.x - from.x),
-      bore: g.aim, age: late, flight: Math.max(0.03, Math.hypot(to.x - from.x, to.y - from.y) / ROUND.speed), seed, target: hit ? g.target : -1, inward: g.angle + Math.PI, gun: this.guns.indexOf(g), port: falls ? [out.x, out.y, WALL_H + port.up] : null, outcome: null,
+      bore: g.aim, age: late, flight: Math.max(0.03, Math.hypot(to.x - from.x, to.y - from.y) / ROUND.speed), seed, target: hit ? g.target : -1, inward: g.angle + Math.PI - 0.75, gun: this.guns.indexOf(g), port: falls ? [out.x, out.y, WALL_H + port.up] : null, outcome: null,
     });
     if (this.rounds.length > 260) this.rounds.shift();
     g.since = late;
@@ -330,7 +333,9 @@ export class Autocannon implements Guest {
         y += p.y * g.glow;
       }
       const k = GLOW.k * Math.min(1, sum) * (1 + GLOW.more * (Math.max(1, sum) - 1));
-      rig.flash(x / sum, WALL_H + 0.35, y / sum, GLOW.reach + 0.5 * (group.length - 1), GLOW.color, k * (calm ? 0.7 : 1));
+      // Slow and slight, and for one eye on the whole group.
+      const waver = calm ? 1 : 1 + GLOW.waver * Math.sin(this.now * 7) * Math.sin(this.now * 4.3 + first.key);
+      rig.flash(x / sum, WALL_H + 0.35, y / sum, GLOW.reach + 0.5 * (group.length - 1), GLOW.color, k * waver * (calm ? 0.7 : 1));
     }
     const { lamp } = BODY;
     for (const g of this.guns) {
@@ -350,7 +355,7 @@ export class Autocannon implements Guest {
     this.models.begin();
     for (const g of this.guns) {
       const kick = Math.exp(-g.since / 0.05) * (0.7 + 0.6 * hash2(g.shots, g.key, 5));
-      pose(this.models, { x: g.x, y: WALL_H + 0.01, z: g.y, aim: g.aim, wake: g.wake, beam: g.beam.angle, lit: g.beam.level, spin: g.spin, kick, fed: g.fed, heat: g.heat }, this.now);
+      pose(this.models, { x: g.x, y: WALL_H + 0.01, z: g.y, out: g.angle, aim: g.aim, wake: g.wake, beam: g.beam.angle, lit: g.beam.level, spin: g.spin, kick, fed: g.fed, heat: g.heat }, this.now);
     }
     this.models.end();
     for (const r of this.rounds) {
@@ -385,11 +390,17 @@ export class Autocannon implements Guest {
       const [red, green, blue] = FLAME.color;
       const lean = r.bore + (h(3) - 0.5) * 0.16;
       s.streak(r.x0 - c * 0.04, r.h0, r.y0 - n * 0.04, r.x0 + Math.cos(lean) * long, r.h0, r.y0 + Math.sin(lean) * long, FLAME.wide, red * k, green * k, blue * k, SHAPE.flame);
-      const side = h(4) > 0.5 ? 1 : -1;
-      const w = r.bore + side * (0.95 + 0.5 * h(5));
-      const far = FLAME.side * (0.7 + 0.6 * h(7));
-      const [x, y] = [r.x0 - c * 0.14 - n * side * 0.17, r.y0 - n * 0.14 + c * side * 0.17];
-      s.streak(x, r.h0, y, x + Math.cos(w) * far, r.h0, y + Math.sin(w) * far, 0.17, red * k * 0.4, green * k * 0.32, blue * k * 0.2, SHAPE.flame);
+      const jets = FLAME.jets[0] + Math.floor(h(4) * (FLAME.jets[1] - FLAME.jets[0] + 1));
+      for (let i = 0; i < jets; i++) {
+        const g = (q: number): number => hash2(r.seed + i * 0.37, q, 29);
+        const off = 2 * g(1) - 1;
+        const w = r.bore + Math.sign(off) * (0.35 + 1.05 * g(2));
+        const far = FLAME.side[0] + (FLAME.side[1] - FLAME.side[0]) * g(3) ** 1.6;
+        const ahead = BODY.clamp - BODY.mouth + 0.14 * (g(4) - 0.5);
+        const [x, y] = [r.x0 + c * ahead - n * off * BODY.wide, r.y0 + n * ahead + c * off * BODY.wide];
+        const m = k * (0.3 + 0.35 * g(5));
+        s.streak(x, r.h0 + 0.12, y, x + Math.cos(w) * far, r.h0 + 0.12, y + Math.sin(w) * far, 0.1 + 0.1 * g(6), red * m, green * m * 0.8, blue * m * 0.6, SHAPE.flame);
+      }
     }
     if (a < GAS.life) {
       const k = a / GAS.life;
@@ -447,7 +458,7 @@ export class Autocannon implements Guest {
       // Black pieces of the shell, and splinters of the round that are still hot, thrown back and to the sides.
       for (let i = 0; i < 2; i++) s.fragment(x, y, z, ground, r.seed, i, b, CHIPS, { angle: r.angle + Math.PI, spread: 3.4 });
       for (let i = 0; i < 2; i++) s.fragment(x, y, z, ground, r.seed + 0.5, i, b, HOT, { angle: r.angle + Math.PI, spread: 2.6 });
-      for (let i = 0; i < 3; i++) s.spark(x, y, z, r.angle + Math.PI + (h(11, i) - 0.5) * 2.6, 2.4 + 4 * h(12, i), 1.6 + 2 * h(13, i), b, 0.16 + 0.2 * h(14, i), ground, 0.05, 3.6, 1.8, 0.5);
+      for (let i = 0; i < 4; i++) s.spark(x, y, z, r.angle + Math.PI + (h(11, i) - 0.5) * 2.6, 2.4 + 4 * h(12, i), 1.6 + 2 * h(13, i), b, 0.16 + 0.2 * h(14, i), ground, 0.05, 3.6, 1.8, 0.5);
     } else for (let i = 0; i < 5; i++) s.fragment(x, y, z, ground, r.seed, i, b, SPLINTERS, { angle: r.angle, spread: 1.5 });
     if (b < 0.45) for (let i = 0; i < 2; i++) {
       const k = b / 0.45;
