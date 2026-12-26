@@ -84,6 +84,33 @@ const STRIKES = { bakes: ['slant', 'slantb'], scale: [0.2, 0.27], peak: 1.2, fir
 /** Three blows, 0.6 s apart, computed in ONE gas: the fires of the later ones grow into the smoke of the earlier ones and shove it. Where they fall (tiles of the bake, along the flight and across it), seconds of the bake between them. */
 const TRIO: PlumeLook = { ...STRIKE, soot: [0.032, 0.028, 0.025], burn: [4.2, 6], toe: [15, 34], even: [1, 4], late: { from: 3.6, to: 5.4, ember: 0.12, grey: 1.3 }, several: true, ragged: 5, leaves: { over: [[-3.4, -6.5], [2, 6]], wide: 5.6, lean: [0.24, -0.11] }, box: [21.5, 17, 7] };
 const GROUP = { bake: 'trio', at: [[-3, -5.5], [1.5, 5], [0.5, -0.5]], apart: 0.6, scale: 0.34, clears: [3.6, 7.6] } as const;
+/** Two blows beside each other, one right after the other, are two flashes on one spot: within so many shots and tiles they count against each other. */
+const BESIDE = { shots: 5, tiles: 7 } as const;
+/**
+ * The places stay, only who goes first changes: blows that follow each other closely shall lie far apart, those of the three that are computed
+ * together among them. The first `early` of the others change places among themselves, and so do the rest, which belong to the peak.
+ */
+function apartInTime(places: { x: number; y: number }[], early: number): void {
+  const free = places.map((_, i) => i).filter((i) => !group(i));
+  const near = (i: number, k: number): number => {
+    const [a, b] = [places[i], places[k]] as [{ x: number; y: number }, { x: number; y: number }];
+    return i === k ? 0 : Math.max(0, 1 - Math.abs(i - k) / BESIDE.shots) * Math.max(0, 1 - Math.hypot(a.x - b.x, a.y - b.y) / BESIDE.tiles) ** 2;
+  };
+  const crowded = (i: number, k: number): number => places.reduce((n, _, o) => n + near(i, o) + (o === i ? 0 : near(k, o)), 0);
+  const swap = (i: number, k: number): void => {
+    [places[i], places[k]] = [places[k], places[i]] as [{ x: number; y: number }, { x: number; y: number }];
+  };
+  for (let round = 0, better = true; better && round < 6; round++) {
+    better = false;
+    for (const set of [free.slice(0, early), free.slice(early)]) for (const i of set) for (const k of set) {
+      if (k <= i) continue;
+      const was = crowded(i, k);
+      swap(i, k);
+      if (crowded(i, k) < was - 1e-3) better = true;
+      else swap(i, k);
+    }
+  }
+}
 /** Every other salvo the three lie the other way round, so that no two great clouds after each other have one outline. */
 const flipped = (salvo: number): 1 | -1 => (salvo % 2 === 0 ? -1 : 1);
 /** The smoke runs fast after each blow and calms down again. */
@@ -418,8 +445,10 @@ export class Rockets implements Guest {
       from = others.shift() as (typeof picked)[number];
       row.push(from);
     }
+    const early = row.length;
     row.push(...more);
     const places = Array.from({ length: ROCKETS }, (_, i) => (group(i) ? at[TOGETHER.indexOf(i as 3)] : row.shift()) as { x: number; y: number });
+    apartInTime(places, early);
     delete g.wish;
     return { places, turned, salvo: ++this.salvos };
   }
