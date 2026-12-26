@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS, MARKS, SKILLS } from '../config';
 import { materials } from '../sim/battle/goods';
+import { inputsOf } from '../sim/battle/devices';
 import { priceOf } from '../sim/battle/placement';
 import { offered } from '../sim/battle/research';
 import type { GameEvent } from '../sim/types';
@@ -9,14 +10,14 @@ import { amounts, escape } from './bits';
 import { Controls, crossed } from './controls';
 import { setLang, t, TEXTS } from './i18n';
 import { mostLevel } from '../sim/battle/skills';
-import { DRAWERS } from './looks';
+import { BLEEDS, DOWN, DRAWERS } from './looks';
 import { Notes } from './notes';
 import { gizmoHtml } from './gizmos';
-import { cardOf, MARK_SIGNS, needMark, pageHtml, productHtml, tableHtml, targetHtml } from './panels';
+import { cardOf, faceOf, healthBar, MARK_SIGNS, needMark, pageHtml, productHtml, tableHtml, targetHtml } from './panels';
 import { Saves } from './saves';
 import { Session } from './session';
 import { shade, skillFacts, skillList } from './skills';
-import { otterGizmos } from './otterCard';
+import { otterGizmos, otterHtml } from './otterCard';
 import './testHouse';
 
 const B = battleConfig.battle;
@@ -112,6 +113,35 @@ describe('panels of the day', () => {
     expect(tableHtml(board)).not.toContain('shooting');
   });
 
+  it('tells the wounds of an otter in its card, on its page of health, on its portrait and in a chip', () => {
+    const session = game();
+    const board = session.board();
+    const o = board.b.otters[0]!;
+    const { wounds } = B;
+    const [card, page] = [() => otterHtml(session, board, o), () => pageHtml(session, board, o, 'health')];
+    const stop = (): boolean => otterGizmos(session, board, o).some((x) => JSON.stringify(x.send) === JSON.stringify({ type: 'otter.stop', otter: o.id }));
+    const chips = (): string[] => new Notes().chips(session, board).map((c) => c.id);
+    expect([page().includes(t('health.fine')), card().includes(`<span>${t('otter.health')}</span>`), stop(), chips().includes(`bleeds.${o.id}`)]).toEqual([true, false, false, false]);
+
+    Object.assign(o, { hp: 40.2, bleeding: 0.5, injury: 'leg' });
+    for (const html of [card(), page()]) expect([html.includes('41 / 100'), html.includes(t('injury.leg'))]).toEqual([true, true]);
+    expect(card()).toContain(t('health.bleeds'));
+    expect(page()).toContain(t('health.fallsIn', { n: Math.ceil(40.2 / 0.5) }));
+    expect(page()).toContain(t('injury.leg.about', { walk: Math.round(100 * (1 - wounds.injuries.leg!.walk)) }));
+    expect([stop(), chips().includes(`bleeds.${o.id}`), healthBar(board, o)]).toEqual([true, true, { share: 0.402, color: BLEEDS }]);
+    expect(faceOf(board, o)).toBe('warning');
+
+    // Down: no number below nothing, and how far it is on its way.
+    Object.assign(o, { hp: -35, down: true });
+    expect(card()).toContain(t('otter.worsens'));
+    o.bleeding = 0;
+    const n = Math.floor((100 * (o.hp - wounds.least)) / (wounds.upFrom - wounds.least));
+    expect(card()).toContain(t('otter.recovers', { n }));
+    expect(page()).toContain(`<em>${n}%</em>`);
+    expect([page().includes('-35'), card().includes('-35'), stop(), healthBar(board, o).color]).toEqual([false, false, false, DOWN]);
+    expect(page()).toContain(t('health.perHour', { n: wounds.floorPerHour }));
+  });
+
   it('a skill says its speed in one line, shooting its hits, and the list marks how far an otter can come', () => {
     const board = game().board();
     const o = board.b.otters[0]!;
@@ -120,6 +150,13 @@ describe('panels of the day', () => {
     expect(skillFacts(board, o, 'mining', 'first')).toContain(`Mining 5 · speed ${Math.round(100 * B.skills.speed[5]!)}%</b>`);
     expect(skillFacts(board, o, 'mining', 'first')).toContain(t('skill.limit', { n: mostLevel(board) }));
     expect(skillFacts(board, o, 'shooting')).toContain(`Shooting 1 · hits −${Math.round(100 * (B.skills.shooting.zero - 1) * B.skills.shooting.perLevel)}%`);
+    const { fastFrom, faster, zero, perLevel } = B.skills.shooting;
+    const fast = (level: number): string => {
+      o.skills.shooting = { level, xp: 0 };
+      return skillFacts(board, o, 'shooting');
+    };
+    expect(fast(fastFrom)).toContain(`Shooting ${fastFrom} · hits +${Math.round(100 * (fastFrom - zero) * perLevel)}%</b>`);
+    expect(fast(fastFrom + 2)).toContain(`% · shoots ${Math.round(200 * faster)}% faster</b>`);
     const html = skillList([{ skill: 'mining', level: 3, way: 0.5, limit: 6 }, { skill: 'cooking', level: 12, way: 0, limit: 12 }], 12);
     expect(html).toContain('<u style="width:25%"></u><u class="way" style="left:25%;width:4.2%"></u><s style="left:50%"></s>');
     expect(html).toContain('<b>12</b><div class="bar"><u style="width:100%"></u></div>');
@@ -202,6 +239,81 @@ describe('alarms', () => {
     for (const id of rest) done(id);
     expect(chips().some(([id]) => id === 'next')).toBe(false);
     expect(chips().map(([id]) => id)).toContain(`found.${rest.at(-1)}`);
+  });
+
+  /** A stove, raw food for one plain dish, no dish aboard and none ordered. */
+  const kitchen = () => {
+    const session = game();
+    const { b } = session.board();
+    const { plain } = B.day.food;
+    const [def, { device }] = Object.entries(B.objects).find(([, x]) => x.device?.dishes) as [string, (typeof B.objects)[string] & { device: NonNullable<(typeof B.objects)[string]['device']> }];
+    const dishes = device.makes;
+    b.objects = b.objects.filter((o) => o.def !== def);
+    const base = b.objects[0]!;
+    const stove = { ...base, id: 999, def, holds: {}, makes: '', progress: 0, on: true, tile: (b.deck.y + 4) * session.world.state.map.width + b.deck.x + 1 };
+    b.objects.push(stove);
+    for (const goods of [...Object.values(b.stock), ...b.objects.map((o) => o.holds)]) for (const item of Object.keys(goods)) if (B.day.items[item]) delete goods[item];
+    for (const dish of dishes) Object.assign(b.targets[dish]!, { way: 'stock', amount: 0, count: 0 });
+    const floor = String(stove.tile + 3);
+    const put = (goods: Record<string, number>): void => {
+      b.stock[floor] = { ...goods };
+      session.sim.dropDerived(session.world);
+    };
+    const raw = Object.fromEntries(inputsOf(device, plain).map(({ item, per }) => [item, per]));
+    put(raw);
+    const notes = new Notes();
+    const stands = (): boolean => {
+      session.sim.dropDerived(session.world);
+      return notes.chips(session, session.board()).some((c) => c.id === 'cook');
+    };
+    return { session, b, notes, stove, dishes, plain, raw, put, stands };
+  };
+
+  it('a stove that nobody told to cook says so, and a click goes to it', () => {
+    const { session, notes, stove, stands } = kitchen();
+    expect(stands()).toBe(true);
+    expect(notes.chips(session, session.board()).find((c) => c.id === 'cook')).toEqual({ id: 'cook', colour: 'yellow', text: t('chip.cook'), closable: false, tile: stove.tile });
+  });
+
+  it('it says so only while all of it holds: a stove that is on, raw food, no dish aboard, no raid, the lever up', () => {
+    const { session, b, stove, dishes, raw, put, stands } = kitchen();
+    const off = (change: () => void, back: () => void): void => {
+      change();
+      expect(stands()).toBe(false);
+      back();
+      expect(stands()).toBe(true);
+    };
+    off(() => b.objects.splice(b.objects.indexOf(stove), 1), () => b.objects.push(stove));
+    off(() => (stove.on = false), () => (stove.on = true));
+    off(() => put({}), () => put(raw));
+    for (const [item, per] of Object.entries(raw)) off(() => put({ ...raw, [item]: per - 1 }), () => put(raw));
+    for (const dish of dishes) off(() => put({ ...raw, [dish]: 1 }), () => put(raw));
+    off(() => (b.leverDown = true), () => (b.leverDown = false));
+    off(() => (b.raid = { dirX: 1, dirY: 0, index: 0 } as unknown as typeof b.raid), () => (b.raid = null));
+    // Preserved meals are none that a stove makes.
+    const kept = Object.keys(B.day.items).find((item) => !dishes.includes(item) && !(item in raw) && item.endsWith('Meal'))!;
+    put({ ...raw, [kept]: 5 });
+    expect(stands()).toBe(true);
+    expect(session.world.over).toBeNull();
+  });
+
+  it('it goes the moment a dish is ordered in any way, or laid aside, and does not come back while the order stands', () => {
+    for (const item of kitchen().dishes) {
+      for (const [way, amount] of [['count', 2], ['stock', 5], ['endless', 0]] as const) {
+        const { session, raw, put, stands } = kitchen();
+        expect(stands()).toBe(true);
+        session.send({ type: 'target.set', item, way, amount });
+        session.frame(1 / 30);
+        // Dishes come and go.
+        for (const there of [0, 1, 0]) {
+          put(there > 0 ? { ...raw, [item]: there } : raw);
+          expect([item, way, there, stands()]).toEqual([item, way, there, false]);
+        }
+      }
+      const { b, stands } = kitchen();
+      b.targets[item]!.paused = true;
+      expect(stands()).toBe(false);
+    }
   });
 
   it('the word that a module is walled in takes the place of the one that it was joined', () => {
@@ -307,7 +419,7 @@ describe('tools of the day', () => {
       board.b.otters.forEach((o) => (o.marks.construction = 'never'));
       for (const x of [2, 3, 5]) session.send({ type: 'build.place', def: 'materialRack', tile: at(x, 6), turned: false });
       session.send({ type: 'build.place', def: 'freezerRack', tile: at(4, 6), turned: false });
-      session.send({ type: 'build.place', def: 'smelter', tile: at(6, 6), turned: true });
+      session.send({ type: 'build.place', def: 'smelter', tile: at(7, 6), turned: false, flipped: true });
       expect(session.frame(1 / 30).filter((e) => e.type === 'command.rejected')).toEqual([]);
       const all = plans(session);
       expect(all.length).toBe(4 + 1);
@@ -325,7 +437,7 @@ describe('tools of the day', () => {
         expect(plans(session)).toEqual(all);
       }
       // A thing of two tiles goes once, from either of them.
-      drag(session, controls, true, [7.5, 6.5], [6.5, 6.5]);
+      drag(session, controls, true, [7.5, 6.5], [7.5, 7.5]);
       expect(session.frame(1 / 30).filter((e) => e.type === 'command.rejected')).toEqual([]);
       controls.endStroke();
       expect(plans(session)).toEqual(all.filter((x) => !x.includes('smelter')));
@@ -422,8 +534,8 @@ describe('tools of the day', () => {
     for (let i = 0; i < board.b.deck.size; i++) {
       controls.hover = (y + 6) * board.d.width + x + i;
       const p = controls.preview(session.board());
-      // One that stands there stays, and a line that began on free floor passes over whatever else stands.
-      if (p?.problem === null && !p.same && p.down.length === 0) more++;
+      // One that stands there stays, and so does whatever else stands.
+      if (p?.problem === null && !p.same) more++;
       controls.paint(session, x + i + 0.5, y + 6.5);
       session.frame(1 / 30);
     }

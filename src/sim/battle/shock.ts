@@ -15,10 +15,12 @@ const OK: CommandResult = { ok: true };
 const no = (reason: string): CommandResult => ({ ok: false, reason });
 
 /** Why this otter cannot use its launcher now, or null. */
-export function shockProblem(g: Board, o: Otter | undefined): 'noOtter' | 'otterDown' | 'notGeared' | 'noStep' | 'noCharge' | null {
+export function shockProblem(g: Board, o: Otter | undefined): 'noOtter' | 'otterDown' | 'notGeared' | 'stopping' | 'noStep' | 'noCharge' | null {
   if (!o) return 'noOtter';
   if (o.down) return 'otterDown';
   if (o.outfit !== 'gear' || o.swapping > 0) return 'notGeared';
+  // No shot of any kind while it sees to its own wound (docs/design/body-rooms-care.md, 12.4).
+  if (o.stopping > 0) return 'stopping';
   if (stepWalls(g, o).length === 0) return 'noStep';
   return o.charge === '' ? 'noCharge' : null;
 }

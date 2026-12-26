@@ -23,7 +23,7 @@ async function walk(width, height, language) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: out ? 2 : 1 });
   await context.addInitScript((lang) => location.protocol === 'file:' && !localStorage.getItem('night-machine-options') && localStorage.setItem('night-machine-options', JSON.stringify({ painter: 'plain', lang })), language);
   const page = await context.newPage();
-  page.on('console', (m) => m.type() === 'error' && expect(false, `${at}: console: ${m.text()}`));
+  page.on('console', (m) => (m.type() === 'error' || /INVALID_|program not valid|shader error/i.test(m.text())) && expect(false, `${at}: console: ${m.text()}`));
   page.on('pageerror', (e) => expect(false, `${at}: page: ${e.message}`));
   const visit = async (hash) => {
     await page.goto('about:blank');

@@ -5,7 +5,7 @@
  */
 import type { TileIndex } from '../map/types';
 import type { Board } from './battle';
-import { footprint, objectDef } from './derive';
+import { footprint, frontOf, objectDef } from './derive';
 import { jobTiles } from './placement';
 import { isRaise } from './raise';
 import { isHung } from './rig';
@@ -51,10 +51,30 @@ export function wallToCome(g: Board, tile: TileIndex): Need | null | undefined {
   return base && carries(base.def) && raisedAnyway(g, tile) ? { job: null, later: true } : undefined;
 }
 
+/** The place before a machine that is planned, or -1. */
+function frontOfJob(g: Board, j: Job): TileIndex {
+  const def = j.layer === 'object' && (j.kind === 'build' || j.kind === 'move') ? g.cfg.objects[j.def] : undefined;
+  return (def && frontOf(def, j, g.d.width)?.tile) ?? -1;
+}
+
+/** Every tile that a plan needs for itself: its own, and the one before a machine. */
+function claimsOf(g: Board, j: Job): TileIndex[] {
+  const front = frontOfJob(g, j);
+  return front < 0 ? jobTiles(g, j) : [...jobTiles(g, j), front];
+}
+
+/**
+ * A rack for a crop that is built in the place of one for another crop: the old one is taken down as a part of the work,
+ * and grows on until then [director 2026-12-26].
+ */
+export function isSwap(g: Board, j: Pick<Job, 'kind' | 'layer' | 'tile'>): boolean {
+  return j.kind === 'build' && j.layer === 'crop' && g.b.crops[String(j.tile)] !== undefined && !goes(g, 'crop', j.tile);
+}
+
 /** All that is not yet as a plan needs it. */
 function needsOf(g: Board, j: Job): Need[] {
-  // What is raised in place has its place.
-  if ((j.kind !== 'build' && j.kind !== 'move') || j.layer === 'deck' || isHung(g, j) || isRaise(g.map, j)) return [];
+  // What is raised or changed in place has its place.
+  if ((j.kind !== 'build' && j.kind !== 'move') || j.layer === 'deck' || isHung(g, j) || isRaise(g.map, j) || isSwap(g, j)) return [];
   const { map, b, d } = g;
   const out: Need[] = [];
   const until = (job: Job | null): void => {
@@ -69,8 +89,8 @@ function needsOf(g: Board, j: Job): Need[] {
     if (off || mount?.wrecked === false) until(off);
     return out;
   }
-  // To come: the free tile before the front of a machine is waited for like its own tiles.
-  for (const t of jobTiles(g, j)) {
+  const tiles = jobTiles(g, j);
+  for (const t of tiles) {
     const id = d.objectOn[t] ?? -1;
     if (id >= 0 && !(j.kind === 'move' && j.from === id)) until(objectLeaves(g, id));
     if (b.crops[String(t)]) until(goes(g, 'crop', t));
@@ -83,6 +103,15 @@ function needsOf(g: Board, j: Job): Need[] {
     // that stands is raised in place.
     if (cleared || j.layer === 'crop' || (!base.wrecked && j.layer !== 'base')) until(cleared);
   }
+  // The place before a machine is waited for like its own tiles, and nothing comes to one before what stands has left.
+  const front = frontOfJob(g, j);
+  if (front >= 0) {
+    const id = d.objectOn[front] ?? -1;
+    if (id >= 0 && !(j.kind === 'move' && j.from === id)) until(objectLeaves(g, id));
+    if (b.crops[String(front)]) until(goes(g, 'crop', front));
+    if (map.base[String(front)]) until(goes(g, 'base', front));
+  }
+  for (const { id, tile } of d.fronts) if ((tile === front || tiles.includes(tile)) && !(j.kind === 'move' && j.from === id)) until(objectLeaves(g, id));
   return out;
 }
 
@@ -101,9 +130,8 @@ export function waitingFor(g: Board, j: Job): Job[] {
   return g.b.jobs.filter((x) => x !== j && waitsFor(g, x).includes(j));
 }
 
-/** Does it wait for what nobody will do, or make room for a plan that is gone? Its turn never comes. */
+/** Does it wait for what nobody will do? Its turn never comes. */
 export function waitsInVain(g: Board, j: Job): boolean {
-  if (j.room) return waitingFor(g, j).length === 0;
   return needsOf(g, j).some((x) => !x.job && !x.later);
 }
 
@@ -118,7 +146,10 @@ export function allBefore(g: Board, j: Job): Job[] {
 function changes(g: Board, j: Job): TileIndex[] {
   if (j.layer === 'object' && (j.kind === 'move' || j.kind === 'demolish')) {
     const o = g.b.objects.find((x) => (j.kind === 'move' ? x.id === j.from : x.tile === j.tile));
-    return o ? footprint(objectDef(g.cfg, o), o.tile, o.turned, g.d.width) : [];
+    if (!o) return [];
+    const def = objectDef(g.cfg, o);
+    const front = frontOf(def, o, g.d.width);
+    return [...footprint(def, o.tile, o.turned, g.d.width), ...(front ? [front.tile] : [])];
   }
   if (j.kind === 'move') return [j.from];
   return j.kind === 'demolish' || j.layer === 'base' ? [j.tile] : [];
@@ -129,7 +160,7 @@ export function allAfter(g: Board, j: Job): Job[] {
   const out = new Set([j]);
   for (const x of out) {
     const tiles = changes(g, x);
-    if (tiles.length > 0) for (const y of g.b.jobs) if (!out.has(y) && jobTiles(g, y).some((t) => tiles.includes(t)) && waitsFor(g, y).includes(x)) out.add(y);
+    if (tiles.length > 0) for (const y of g.b.jobs) if (!out.has(y) && claimsOf(g, y).some((t) => tiles.includes(t)) && waitsFor(g, y).includes(x)) out.add(y);
   }
   out.delete(j);
   return [...out];

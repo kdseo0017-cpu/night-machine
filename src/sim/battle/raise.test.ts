@@ -4,6 +4,7 @@ import { battleConfig } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core/serialize';
 import type { GameCommand } from '../types';
 import { readBattle, type Board } from './battle';
+import { checkBattle } from './invariants';
 import { shareOf, wreckPrice } from './jobs';
 import { buildProblem } from './placement';
 import { raisePrice, raiseSeconds } from './raise';
@@ -86,7 +87,7 @@ describe('drawing a better wall over a standing one', () => {
     expect(t.b.jobs[0]).toMatchObject({ def: 'concreteDoor', cost: B.walls.door });
     t.until(() => done(t), t.seconds(200));
     expect(base(t, wall)).toEqual({ def: 'concreteDoor', wrecked: false, door: { open: false, locked: false } });
-    for (const def of ['door', 'concreteDoor']) expect(t.reason(draw(def, t.at(8, 0)))).toBe('occupied');
+    for (const def of ['door', 'concreteDoor']) expect(t.reason(draw(def, t.at(8, 0)))).toBe('stands:turret');
   });
 
   it('does nothing where the wall is as good already, or where the same is planned', () => {
@@ -232,6 +233,58 @@ describe('a raise and what else goes on at the tile', () => {
     const t = site({ steel: 25, turret: 1 });
     t.step(draw('door', t.at(3, 0)), draw('turret', t.at(5, 0)));
     expect([t.reason(draw('turret', t.at(3, 0))), t.reason(draw('door', t.at(5, 0)))]).toEqual(['noMountBase', 'occupied']);
+  });
+
+  it.each(['before the goods come', 'with goods aboard', 'in the middle of the work'])('a turret is moved away while its wall is raised, %s, and both get done', (when) => {
+    const t = site({ stone: 25, steel: 50 });
+    const [from, to] = [t.at(8, 0), t.at(4, 0)];
+    t.step(draw('concreteWall', from));
+    const raise = t.b.jobs[0]!;
+    const sum = (): number => Object.values(raise.got).reduce((n, x) => n + x, 0);
+    if (when !== 'before the goods come') t.until(() => sum() > 0, t.seconds(200));
+    if (when === 'in the middle of the work') t.until(() => raise.done > raise.needed / 3, t.seconds(200));
+    expect([sum() > 0, raise.done > 0, done(t)]).toEqual([when !== 'before the goods come', when === 'in the middle of the work', false]);
+    const [got, worked] = [{ ...raise.got }, raise.done];
+    t.step({ type: 'mount.move', from, to });
+    // What is aboard and what is done stays.
+    expect([t.b.jobs.map((j) => j.kind), raise.done >= worked, Object.keys(got).every((k) => raise.got[k]! >= got[k]!)]).toEqual([['build', 'move'], true, true]);
+    t.until(() => {
+      expect(checkBattle(t.world, t.config)).toEqual([]);
+      return done(t);
+    }, t.seconds(400));
+    expect([base(t, from)!.def, mount(t, from), base(t, to)!.def, mount(t, to)!.def]).toEqual(['concreteWall', undefined, 'wall', 'turret']);
+  });
+
+  it('a wall is raised as well while the turret on it is to go, and one that is mended does not hold its turret', () => {
+    const t = site();
+    const [a, b, c] = [t.at(8, 0), t.at(0, 0), t.at(4, 0)];
+    putBuilding(t, 'turret', 4, 0);
+    t.step({ type: 'demolish.order', tile: a }, draw('boundWall', a));
+    t.b.damage[String(c)] = 20;
+    t.until(() => t.b.jobs.some((j) => j.kind === 'repair' && j.tile === c), t.seconds(5));
+    expect(mount(t, b)!.def).toBe('turret');
+    t.step({ type: 'demolish.order', tile: c });
+    t.until(() => done(t), t.seconds(400));
+    expect([base(t, a)!.def, mount(t, a), base(t, c)!.def, mount(t, c), t.b.damage[String(c)] ?? 0]).toEqual(['boundWall', undefined, 'wall', undefined, 0]);
+  });
+
+  it('a repair may be ordered of the wall alone, or of the turret alone', () => {
+    const t = site();
+    const tile = t.at(8, 0);
+    t.step({ type: 'rebuild.set', on: false }, { type: 'debug.wreck', tile });
+    t.until(() => false === (mount(t, tile)?.wrecked ?? true) || base(t, tile)!.wrecked, t.seconds(5));
+    const kinds = (): string[] => t.b.jobs.map((j) => j.layer).sort();
+    expect([base(t, tile)!.wrecked, mount(t, tile)!.wrecked, kinds()]).toEqual([true, true, []]);
+    t.step({ type: 'repair.order', tile, part: 'base' });
+    expect(kinds()).toEqual(['base']);
+    t.step({ type: 'repair.order', tile, part: 'mount' });
+    expect(kinds()).toEqual(['base', 'mount']);
+    // A turret needs its wall: with nothing on order for that, both are.
+    t.step({ type: 'job.cancel', job: t.b.jobs.find((j) => j.layer === 'base')!.id });
+    expect(kinds()).toEqual([]);
+    t.step({ type: 'repair.order', tile, part: 'mount' });
+    expect(kinds()).toEqual(['base', 'mount']);
+    expect(t.reason({ type: 'repair.order', tile: t.at(0, 0), part: 'mount' })).toBe('notDamaged');
   });
 
   it('a turret comes off a wall that is to be raised', () => {

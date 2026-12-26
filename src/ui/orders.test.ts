@@ -137,33 +137,34 @@ describe('firing steps along two walls', () => {
 });
 
 describe('something new held over what stands', () => {
-  it('shows what would go, takes its place with one click, and a line takes only more of the same', () => {
+  it('is red and says what stands there; a click takes nothing down, and a line passes it over', () => {
     const { session, controls, board, step, refused } = setup();
     session.paused = true;
     const b = session.world.state.battle!;
     const { width } = board().d;
-    const stands = (tile: number): string => { const o = b.objects.find((x) => x.id === board().d.objectOn[tile]); return o ? o.def : ''; };
-    const row = [...board().d.deck.keys()].find((x) => stands(x) === 'materialRack' && stands(x + 1) === 'materialRack')!;
-    const other = b.objects.find((o) => board().cfg.objects[o.def]!.buildable && o.def !== 'materialRack' && !board().cfg.objects[o.def]!.needed && !board().cfg.objects[o.def]!.onHull)!;
     const middle = (tile: number): [number, number] => [(tile % width) + 0.5, Math.floor(tile / width) + 0.5];
     controls.take({ kind: 'build', def: 'freezerRack', turned: false });
-    controls.hover = row;
-    expect(controls.preview(board())).toMatchObject({ problem: null, same: false, down: [{ def: 'materialRack', tile: row }] });
-    expect(signsOf(board(), controls).leaving).toEqual([[row]]);
-    controls.startStroke(...middle(row));
-    controls.use(session, ...middle(row));
-    controls.paint(session, ...middle(row + 1));
+    const verdict = (tile: number): string | null => ((controls.hover = tile), controls.preview(board())!.problem);
+    const racks = b.objects.filter((o) => o.def === 'materialRack').map((o) => o.tile);
+    const stands = [...board().d.deck.keys()].filter((x) => racks.includes(x));
+    // A free tile, a rack in the middle of the line, and a free tile again.
+    const row = racks.flatMap((x) => [[x - 1, 1], [x - width, width], [x + 1, -1], [x + width, -width]] as const).map(([from, by]) => ({ from, by })).find(({ from, by }) => verdict(from) === null && (racks.includes(from + 2 * by) || verdict(from + 2 * by) === null))!;
+    const [first, rack] = [row.from, row.from + row.by];
+    expect(stands).toContain(rack);
+    expect(verdict(rack)).toBe('stands:materialRack');
+    controls.use(session, ...middle(rack));
     step(2);
-    const plans = (): string[] => board().b.jobs.map((j) => `${j.kind} ${j.def} ${j.tile}`).sort();
-    const both = [row, row + 1].flatMap((t) => [`build freezerRack ${t}`, `demolish materialRack ${t}`]).sort();
-    expect(plans()).toEqual(both);
-    // It goes on over something of another kind, and leaves that alone.
-    controls.paint(session, ...middle(other.tile));
-    step(2);
-    expect(plans().filter((x) => x.startsWith('demolish') && !x.includes('materialRack'))).toEqual([]);
+    expect([refused, board().b.jobs]).toEqual([['stands:materialRack'], []]);
+    verdict(first);
+    controls.startStroke(...middle(first));
+    controls.use(session, ...middle(first));
+    controls.paint(session, ...middle(rack + row.by));
     controls.endStroke();
-    session.send({ type: 'order.undo' });
     step(2);
-    expect([plans(), refused]).toEqual([[], []]);
+    const { jobs } = board().b;
+    expect(jobs.every((j) => j.kind === 'build' && j.def === 'freezerRack')).toBe(true);
+    expect(jobs.map((j) => j.tile)).toContain(first);
+    expect(jobs.map((j) => j.tile)).not.toContain(rack);
+    expect(refused).toHaveLength(1);
   });
 });

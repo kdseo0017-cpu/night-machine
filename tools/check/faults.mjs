@@ -1,4 +1,4 @@
-// Proves the checks: builds the game with five faults put in on purpose, one page each, and asks whether the check that is
+// Proves the checks: builds the game with eleven faults put in on purpose, one page each, and asks whether the check that is
 // there for it finds it, and does not find it in the page as it is.
 //   npm run build && node tools/check/faults.mjs [names=all]
 // Nothing under src/ is touched: each page is built from a copy in dist/faults. Exits 1 when a fault stays unseen.
@@ -7,7 +7,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } f
 import { join } from 'node:path';
 import { root, sideBySide } from './kit.mjs';
 
-/** `file` gets `put` in the place of `old` (at its end without one); `check` has to say `says`. */
+/** `file` gets `put` in the place of `old` (at its end without one); `check` has to say `says`, and to fail unless it only tells what has changed. */
 const FAULTS = {
   pushedOff: {
     fault: 'the lever is pushed off the page at 838',
@@ -15,19 +15,49 @@ const FAULTS = {
     check: ['tools/fit-check.mjs', 'peace', '838x870'], says: /#lever .*(outside|cut off|window)/,
   },
   overlapping: {
-    fault: 'the list of otters lies over the bar at the top',
-    file: 'src/ui/style.css', put: '\n#left { translate: 0 -40px; }\n',
-    check: ['tools/fit-check.mjs', 'peace', '960x870'], says: /#(bar|left|crew).* (and|under) #(bar|left|crew)/,
+    fault: 'the box with the time lies over the row of buttons at the bottom',
+    file: 'src/ui/style.css', put: '\n#corner { translate: -200px 0; }\n',
+    check: ['tools/fit-check.mjs', 'peace', '960x870'], says: /lie over each other/,
   },
   wrongTile: {
     fault: 'a click means the tile to the right of it',
     file: 'src/ui/look/pick.ts', old: 'const x = camera.tileX(px);', put: 'const x = camera.tileX(px) + 1;',
     check: ['tools/behave.mjs', 'hand'], says: /FAIL|BROKE OFF/,
   },
+  lostClick: {
+    fault: 'a click on the map is lost',
+    file: 'src/ui/main.ts', old: 'else if (!press.moved) controls.use(', put: 'else if (press.moved) controls.use(',
+    check: ['tools/behave.mjs', 'hand'], says: /FAIL|BROKE OFF/,
+  },
+  underGlass: {
+    fault: 'an unseen box lies over the buttons of a panel',
+    file: 'src/ui/style.css', put: '\n#gizmos::after { content: ""; position: absolute; inset: 0; z-index: 9; pointer-events: auto; }\n',
+    check: ['tools/behave.mjs', 'hand'], says: /FAIL|BROKE OFF/,
+  },
+  refusedOrder: {
+    fault: 'the rules refuse what an otter is told to do first',
+    file: 'src/sim/battle/commands.ts', old: "  'otter.do': (ctx, cmd) => (", put: "  'otter.do': (ctx, cmd) => (cmd.otter >= 0 ? BAD : ",
+    check: ['tools/behave.mjs', 'hand'], says: /FAIL|BROKE OFF/,
+  },
+  refusedPost: {
+    fault: 'the rules refuse to send a fighting otter to a tile',
+    file: 'src/sim/battle/commands.ts', old: "  'otter.move': (ctx, cmd) => (", put: "  'otter.move': (ctx, cmd) => (cmd.otter >= 0 ? BAD : ",
+    check: ['tools/behave.mjs', 'first'], says: /FAIL|BROKE OFF/,
+  },
   blackLight: {
     fault: 'the light picture is black',
     file: 'src/ui/look/gl/post.ts', old: 'value = tier.exposure;', put: 'value = this.lean ? 0 : tier.exposure;',
     check: ['tools/look.mjs', 'raidLight', '--out=blackLight'], says: /FAIL raidLight: it is black/,
+  },
+  brokenShader: {
+    fault: 'a shader of the light picture that the card refuses',
+    file: 'src/ui/look/gl/lean.ts', old: 'float H(vec2 o) { return', put: 'float H(vec2 o) { retrun',
+    check: ['tools/look.mjs', 'baseLight', '--alone', '--out=brokenShader'], says: /FAIL baseLight: .*the card refuses a shader/,
+  },
+  otherStone: {
+    fault: 'the racks for materials are of darker stone',
+    file: 'src/ui/look/models/kit/rack.js', old: 'lid: granite(1.04,', put: 'lid: granite(0.8,',
+    check: ['tools/look.mjs', 'stand', '--out=otherStone'], says: /^stand: materialRack: .* differs/, fails: false,
   },
   missingModel: {
     fault: 'the racks for materials never come into the picture',
@@ -46,7 +76,7 @@ const run = (args, cwd, env = {}) => new Promise((done) => {
 const names = process.argv[2] ? process.argv[2].split(',') : Object.keys(FAULTS);
 let unseen = 0;
 await sideBySide(names, async (name) => {
-  const { fault, file, old, put, check, says } = FAULTS[name];
+  const { fault, file, old, put, check, says, fails = true } = FAULTS[name];
   const at = join(root, 'dist', 'faults', name);
   rmSync(at, { recursive: true, force: true });
   mkdirSync(join(at, 'tools'), { recursive: true });
@@ -61,8 +91,10 @@ await sideBySide(names, async (name) => {
   const [bad, good] = await Promise.all([run(check, root, { CHECK_PAGE: join(at, 'dist', 'night-machine.html') }), run([...check.slice(0, 2), ...check.slice(2).map((x) => (x.startsWith('--out') ? `${x}-not` : x))], root)]);
   const found = bad.said.split('\n').find((line) => says.test(line));
   const anyway = good.said.split('\n').find((line) => says.test(line));
-  const ok = found && bad.status !== 0 && !anyway;
+  const ok = found && (bad.status !== 0 || !fails) && !anyway;
   if (!ok) unseen++;
   console.log(`${ok ? 'found ' : 'UNSEEN'} ${fault}\n       ${check.join(' ')}\n       ${ok ? found.trim().slice(0, 200) : `${anyway ? `also without the fault: ${anyway.slice(0, 200)}` : bad.said.split('\n').slice(-12).join('\n       ')}`}`);
 }, 2);
+// Whole copies of the game: only those that are still to be looked into stay.
+if (unseen === 0) rmSync(join(root, 'dist', 'faults'), { recursive: true, force: true });
 process.exit(unseen === 0 ? 0 : 1);

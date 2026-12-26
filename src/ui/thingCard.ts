@@ -2,16 +2,18 @@
 import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { heartOf, homePower, paceHere, trayVolume } from '../sim/battle/devices';
+import { strengthOf } from '../sim/battle/gate';
 import { kindsIn, rackAt, volumeOf } from '../sim/battle/goods';
-import { errandProblem } from '../sim/battle/errands';
 import { demolishGives, needsRepair } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
-import { isWaiting } from '../sim/battle/waiting';
+import { isSwap, isWaiting } from '../sim/battle/waiting';
 import { leftIn, patchOf } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import { digOrders, toolFor } from './controls';
-import { t } from './i18n';
+import { t, why } from './i18n';
 import { heartCard } from './heart';
+import { timesBed } from './layers';
+import { hasTurret } from './parts';
 import { raiseHtml } from './raising';
 import { lockText } from './research';
 import { cropHtml, freshText, ordersHtml, rackHtml, roomHtml } from './panels';
@@ -20,27 +22,27 @@ import { gizmoHtml, type Gizmo } from './gizmos';
 import type { Session } from './session';
 import { betters, deviceLine, groundLine, planFor, planKey, planText, whoUses, whyOff, wordOf } from './stateLines';
 
-/** The card of the thing that was clicked: what it is, how it is doing, and what it is set to. `alone` = a rack is set by itself. */
-export function thingCard(session: Session, board: Board, tile: number, alone = false, together = 1): string {
-  const plan = planFor(board, tile);
+/** The card of the thing that was clicked: what it is, how it is doing, and what it is set to. `alone` = a rack is set by itself, `under` = the wall below a turret. */
+export function thingCard(session: Session, board: Board, tile: number, alone = false, together = 1, under = false): string {
+  const plan = planFor(board, tile, under);
   // What is to stand here comes before what stands here now.
   const coming = plan && !betters(board, plan) && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
-  const about = (coming ? `<b class="title">${escape(t(planKey(plan)))}</b>` : thingHtml(session, board, tile, alone, together)) + (plan ? planText(session, board, plan, tile, true) : '')
+  const about = (coming ? `<b class="title">${escape(t(planKey(plan)))}</b>` : thingHtml(session, board, tile, alone, together, under)) + (plan ? planText(session, board, plan, tile, true) : '')
     // A machine or rack is used until its place is taken, so what can be set at it stays within reach.
-    + (coming && (board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan) ? thingHtml(session, board, tile, alone, together) : '');
-  return about && about + whyStays(board, tile);
+    + (coming && (((board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan)) || isSwap(board, plan)) ? thingHtml(session, board, tile, alone, together, under) : '');
+  return about && about + whyStays(board, tile, under);
 }
 
 /** The card and its buttons in one. */
-export function panelHtml(session: Session, board: Board, tile: number, movable: boolean, asker = -1): string {
-  const card = thingCard(session, board, tile);
-  return card && card + thingGizmos(board, tile, movable, asker).map(gizmoHtml).join('');
+export function panelHtml(session: Session, board: Board, tile: number, movable: boolean, under = false): string {
+  const card = thingCard(session, board, tile, false, 1, under);
+  return card && card + thingGizmos(board, tile, movable, under).map(gizmoHtml).join('');
 }
 
-function thingHtml(session: Session, board: Board, tile: number, alone: boolean, together: number): string {
+function thingHtml(session: Session, board: Board, tile: number, alone: boolean, together: number, under: boolean): string {
   const { b, cfg, d, map } = board;
   const key = String(tile);
-  const mount = map.mount[key];
+  const mount = under ? undefined : map.mount[key];
   const base = map.base[key];
   const o = b.objects.find((x) => x.id === d.objectOn[tile]) ?? hungBefore(board, tile);
   const title = (def: string): string => `<b class="title">${escape(t(`thing.${def}`))}</b>`;
@@ -49,15 +51,15 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
     const off = (b.aiming[key]?.onSince ?? 0) < 0 ? whyOff(session, board, mount.def) + whoUses(session, board) : '';
     const state = mount.wrecked ? `<div class="bad">${escape(t('thing.wrecked'))}</div>` : off || `<div class="dim">${escape(t(b.leverDown && b.travel.phase === 'anchored' ? 'turret.awake' : 'turret.asleep'))}</div>`;
     const many = together > 1 ? `<b class="title">${escape(t('turret.many', { name: t(`thing.${mount.def}`), n: together }))}</b>` : title(mount.def);
-    const hand = weapon?.byHand && !mount.wrecked ? `<div class="dim">${escape(t('turret.byHand'))}</div>` : '';
-    return `${many}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0 }))}</p>${state}${hand}`;
+    const hand = weapon?.byHand && !mount.wrecked ? `<div class="dim">${escape(t(weapon.fire === 'flame' ? 'turret.byPlace' : 'turret.byHand'))}</div>` : '';
+    return `${many}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, heat: weapon?.heatRange ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0 }))}</p>${state}${hand}`;
   }
   if (o) {
     const def = objectDef(cfg, o);
     const { device } = def;
     if (def.fuelStore) return heartCard(session, board);
     const per = device?.takes?.per ?? 0;
-    const values = { more: Math.round(100 * (def.patientPace - 1)), n: device ? paceHere(board, device, o.makes, o) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, worth: cfg.items[o.makes]?.fuel ?? 0 };
+    const values = { more: Math.round(100 * (timesBed(cfg, def.healPerHour) - 1)), n: device ? paceHere(board, device, o.makes, o) : def.rackVolume + def.tankVolume, draw: device?.draw ?? def.coolDraw, per, worth: cfg.items[o.makes]?.fuel ?? 0 };
     // Machines and racks have much to set, so what it is for stands under the mouse on its name.
     const parts: string[] = [];
     if (device) {
@@ -101,32 +103,32 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
     const lying = goods ? `<div class="label">${escape(t('thing.floor'))}</div><div>${escape(goods)}</div>${fresh ? `<div class="dim">${escape(t('rack.fresh', { goods: fresh }))}</div>` : ''}` : '';
     return (cropHtml(board, tile) || roomHtml(board, tile)) + lying;
   }
-  const hp = cfg.structures[base.def]?.hp ?? 0;
+  const { left, whole } = strengthOf(board, tile);
   const parts = [title(base.def)];
   if (base.wrecked) parts.push(`<div class="bad">${escape(t('thing.wrecked'))}</div>`);
-  else parts.push(`<p>${escape(t(`about.${base.def}`))}</p>`, meter(t('thing.health'), Math.ceil(hp - (b.damage[key] ?? 0)), hp, '#5dff9a'));
+  else parts.push(`<p>${escape(t(`about.${base.def}`))}</p>`, meter(t('thing.health'), left, whole, '#5dff9a'));
   parts.push(raiseHtml(board, tile));
   return parts.join('');
 }
 
 /** What cannot be taken down says why (docs/design/raids-screen.md, 1.9.6). */
-function whyStays(board: Board, tile: number): string {
+function whyStays(board: Board, tile: number, under: boolean): string {
   // Nobody thinks of taking the generator down, and its card has enough to say.
   if (board.d.objectOn[tile] === heartOf(board)?.id) return '';
-  const target = planFor(board, tile) ? 'empty' : demolishTarget(board, tile);
-  return typeof target === 'string' && target !== 'empty' ? `<p>${escape(t(`reason.${target}`))}</p>` : '';
+  const turret = under && board.d.outer[tile] !== 1 ? board.map.mount[String(tile)] : undefined;
+  const target = planFor(board, tile, under) ? 'empty' : !under ? demolishTarget(board, tile) : turret ? `stands:${turret.def}` : board.d.outer[tile] === 1 ? 'outerWall' : 'jobHere';
+  return typeof target === 'string' && target !== 'empty' ? `<p>${escape(why(target))}</p>` : '';
 }
 
 /** What can be done with the thing on a tile: switch it, move it, take it down, repair it, build another, or call off what is planned for it. */
-export function thingGizmos(board: Board, tile: number, movable: boolean, asker = -1): Gizmo[] {
+export function thingGizmos(board: Board, tile: number, movable: boolean, under = false): Gizmo[] {
   const { b, cfg, d, map } = board;
   const out: Gizmo[] = [];
-  const plan = planFor(board, tile);
-  const otter = b.otters.find((o) => o.id === asker);
-  if (otter && errandProblem(board, asker, tile) === null) out.push({ sign: 'first', name: t('otter.first', { name: t(otter.name) }), send: { type: 'otter.do', otter: asker, tile } });
+  const plan = planFor(board, tile, under);
+  const turret = !under && hasTurret(board, tile);
   const o = b.objects.find((x) => x.id === d.objectOn[tile]) ?? hungBefore(board, tile);
-  const mount = map.mount[String(tile)];
-  const base = map.base[String(tile)];
+  const mount = turret ? map.mount[String(tile)] : undefined;
+  const base = turret ? undefined : map.base[String(tile)];
   const def = mount ? undefined : o && objectDef(cfg, o);
   if (o && def?.device && def.device.draw > 0) out.push({ sign: 'power', name: t(o.on ? 'device.turnOff' : 'device.turnOn'), on: !o.on, send: { type: 'device.power', object: o.id, on: !o.on } });
   if (!mount && !o && base?.door && !base.wrecked) out.push({ sign: 'lock', name: t(base.door.locked ? 'door.unlock' : 'door.lock'), on: base.door.locked, send: { type: 'door.lock', tile, locked: !base.door.locked } });
@@ -136,15 +138,18 @@ export function thingGizmos(board: Board, tile: number, movable: boolean, asker 
     if (dig.length > 0) out.push({ sign: 'dig', name: t('tool.dig'), send: { type: 'dig.mark', tiles: dig, on: true } });
     if (off.length > 0) out.push({ sign: 'cancel', name: t('cancel.dig'), send: { type: 'dig.mark', tiles: off, on: false } });
   }
-  const target = demolishTarget(board, tile);
+  // A wall goes only after what stands on it.
+  const target = under || (turret && !mount) ? 'empty' : demolishTarget(board, tile);
   const demolish: Gizmo[] = typeof target === 'string' ? [] : [{ sign: 'demolish', name: t('tool.demolish'), ask: `gives.${tile}`, send: { type: 'demolish.order', tile } }];
   if (plan) {
     if (!cancelProblem(board, plan)) out.push({ sign: 'cancel', name: t(`cancel.${wordOf(board, plan)}`), send: { type: 'job.cancel', job: plan.id } });
     if (yields(plan)) out.push(...demolish);
   } else {
-    if (movable) out.push({ sign: 'move', name: t('tool.move'), ask: 'move', does: { move: tile } });
+    if (movable && !under) out.push({ sign: 'move', name: t('tool.move'), ask: 'move', does: { move: tile } });
     out.push(...demolish);
-    if (needsRepair(board, tile)) out.push({ sign: 'repair', name: t('tool.repair'), send: { type: 'repair.order', tile } });
+    // Each of the two is mended by itself.
+    const part = turret ? 'mount' : under ? 'base' : undefined;
+    if (needsRepair(board, tile, part)) out.push({ sign: 'repair', name: t('tool.repair'), send: { type: 'repair.order', tile, ...(part ? { part } : {}) } });
   }
   const again = mount?.def ?? o?.def ?? base?.def ?? b.crops[String(tile)]?.def ?? plan?.def ?? '';
   if (toolFor(board, again) && lockText(board, again) === '') out.push({ sign: 'another', name: t('tool.another'), ask: `price.${again}`, does: { build: again } });

@@ -673,7 +673,7 @@ describe('work between raids', () => {
     const place = (def: string, x: number, y: number): string | null => t.reason({ type: 'build.place', def, tile: t.at(x, y), turned: false });
     expect(place('turret', 1, 1)).toBe('noMountBase'); // turrets stand on walls only
     expect(place('turret', 0, 0)).toBe('unchanged'); // it stands there
-    expect(place('wall', 3, 3)).toBe('occupied'); // the heart
+    expect(place('wall', 3, 3)).toBe('fixed:heart');
     expect(place('wall', -1, 0)).toBe('notDeck');
     expect(place('firingStep', 5, 6)).toBe('noOuterWall');
     expect(place('heart', 1, 1)).toBe('notBuildable');
@@ -741,7 +741,7 @@ describe('work between raids', () => {
     it('brings back every kind of plan, turned as it was, and leaves out what has no room any more', () => {
       const t = bench();
       supplies(t);
-      const [stove, freezer] = [putObject(t, 'stove', 1, 1, true), putObject(t, 'freezerRack', 1, 6)];
+      const [stove, freezer] = [putObject(t, 'stove', 1, 1), putObject(t, 'freezerRack', 1, 6)];
       const [wall, bed] = [t.at(2, 6), t.at(5, 6)];
       t.step(
         { type: 'demolish.order', tile: t.b.objects.find((o) => o.id === stove)!.tile },
@@ -873,7 +873,7 @@ describe('work between raids', () => {
 
   it('a turned thing is taken down on the tiles it stands on, and called off from each of them', () => {
     const t = bench();
-    const id = putObject(t, 'stove', 1, 1, true);
+    const id = putObject(t, 'stove', 1, 5, true);
     const stove = t.b.objects.find((o) => o.id === id)!;
     const g = readBattle(t.sim, t.world)!;
     const tiles = footprint(objectDef(g.cfg, stove), stove.tile, stove.turned, t.world.state.map.width);
@@ -968,7 +968,7 @@ describe('otters', () => {
     expect(t.reason(send)).toBeNull();
   });
 
-  it('one that is down stays down until the raid ends, then comes back with part of its health', () => {
+  it('one that is down stays down after the raid too, until it has healed, and nobody is well by magic', () => {
     const t = bench();
     disarm(t);
     stageRaid(t, [[4, 40]], 1e6);
@@ -980,12 +980,11 @@ describe('otters', () => {
     expect(o.down).toBe(true);
     t.b.monsters.length = 0;
     t.step();
-    expect(t.b.otters[1]!.hp).toBe(B.otter.hp);
-    // Nobody is put to bed by magic any more: it mends where it lies until it is carried, and quicker in a bed.
+    expect(t.b.otters[1]!.hp).toBe(5);
     expect(o.down).toBe(true);
-    expect(o.mending).toBeGreaterThan(0);
-    t.until(() => !o.down, t.seconds(B.day.care.floorSeconds));
-    expect(o.hp).toBe(B.otter.hp * B.otter.recoveredShare);
+    const { healPerHour } = B.objects.bed!;
+    t.until(() => !o.down, ((B.wounds.upFrom / healPerHour) * B.time.hourSeconds + 40) * t.config.tickRate);
+    expect(o.hp).toBeGreaterThanOrEqual(B.wounds.upFrom);
   });
 });
 

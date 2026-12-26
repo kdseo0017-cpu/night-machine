@@ -4,7 +4,6 @@ import { battleConfig, type StartDef } from '../../config';
 import { hashWorld, loadWorld, saveWorld } from '../../core';
 import type { GameCommand } from '../types';
 import { readBattle, type Board } from './battle';
-import { objectBusy } from './goods';
 import { awaited } from './turns';
 import { errandProblem } from './errands';
 import { checkBattle } from './invariants';
@@ -203,7 +202,7 @@ describe('something in the place of what is to go', () => {
   it('two that want each other\'s place are refused', () => {
     const t = start();
     const [a, b] = [putObject(t, 'pebbleBoard', 5, 1), putObject(t, 'materialRack', 6, 1)];
-    expect([t.reason(move(a, t.at(6, 1))), t.reason(move(b, t.at(5, 1)))]).toEqual(['occupied', 'occupied']);
+    expect([t.reason(move(a, t.at(6, 1))), t.reason(move(b, t.at(5, 1)))]).toEqual(['stands:materialRack', 'stands:pebbleBoard']);
     // Nor by a way round.
     t.step(move(b, t.at(7, 1)), move(a, t.at(6, 1)));
     expect(t.reason(move(b, t.at(5, 1)))).toBe('jobHere');
@@ -314,145 +313,83 @@ describe('waiting plans', () => {
 describe('something new where something else stands', () => {
   const names = (t: Bench): string[] => t.b.jobs.map((j) => `${j.kind} ${j.def}`).sort();
   const crop = Object.keys(B.day.crops)[0]!;
+  const sow = (tile: number): GameCommand => ({ type: 'crop.mark', tiles: [tile], def: crop });
 
-  it('orders the old thing down and is built once its place is free', () => {
+  /** One of everything that stands, by what it is. Where a wall carries a turret, the turret is what is in the way. */
+  const full = (): { t: Bench; at: Record<string, number> } => {
     const t = start();
-    const id = putObject(t, 'pebbleBoard', 5, 1);
-    expect(t.reason(place('bed', t.at(5, 1)))).toBeNull();
-    const [bed, down] = [plan(t, 'build', 'bed'), plan(t, 'demolish', 'pebbleBoard')];
-    expect([waitsFor(board(t), bed), names(t)]).toEqual([[down], ['build bed', 'demolish pebbleBoard']]);
-    watched(t, () => t.b.jobs.length === 0);
-    expect([t.b.objects.some((o) => o.id === id), objectOf(t, 'bed').tile]).toEqual([false, t.at(5, 1)]);
-  });
-
-  it('works for racks for a crop, inner walls and turrets, and for several things at once', () => {
-    const t = start();
+    putObject(t, 'pebbleBoard', 5, 1);
+    putObject(t, 'materialRack', 2, 1);
+    putObject(t, 'firingStep', 1, 6);
     setCrop(t, t.at(1, 5), crop);
     putBuilding(t, 'wall', 6, 5);
-    putBuilding(t, 'turret', 4, 0);
-    putObject(t, 'materialRack', 5, 1);
-    setCrop(t, t.at(5, 2), crop);
-    t.step(place('materialRack', t.at(1, 5)), place('materialRack', t.at(6, 5)), place('mortar', t.at(4, 0)), place('bed', t.at(5, 1)));
-    expect(names(t)).toEqual(['build bed', 'build materialRack', 'build materialRack', 'build mortar', 'demolish materialRack', `demolish ${crop}`, `demolish ${crop}`, 'demolish turret', 'demolish wall'].sort());
-    expect(checkBattle(t.world, t.config)).toEqual([]);
-    // Undo calls off the last order, all of it.
-    t.step({ type: 'order.undo' });
-    expect(names(t)).toEqual(['build materialRack', 'build materialRack', 'build mortar', `demolish ${crop}`, 'demolish turret', 'demolish wall'].sort());
-    // A rack for a crop takes the place of things in the same way.
-    const u = start();
-    putObject(u, 'materialRack', 5, 1);
-    expect(u.reason({ type: 'crop.mark', tiles: [u.at(5, 1)], def: crop })).toBeNull();
-    expect(names(u)).toEqual([`build ${crop}`, 'demolish materialRack'].sort());
-  });
-
-  it('leaves the old thing in use until what the new one needs is aboard', () => {
-    const t = poor();
-    const rack = putObject(t, 'materialRack', 5, 1);
-    t.step(place('bed', t.at(5, 1)));
-    const down = plan(t, 'demolish', 'materialRack');
-    const old = t.b.objects.find((o) => o.id === rack)!;
-    t.run(t.seconds(30));
-    expect([down.otter, down.done, objectBusy(board(t), old), reasonOf(t, down), reasonOf(t, plan(t, 'build', 'bed'))]).toEqual([-1, 0, false, 'kept', 'noGoods']);
-    t.step({ type: 'debug.goods', item: 'stone', amount: B.objects.bed!.cost.stone! });
-    expect([objectBusy(board(t), old), reasonOf(t, plan(t, 'build', 'bed'))]).toEqual([true, 'place']);
-    done(t);
-    expect(objectOf(t, 'bed').tile).toBe(t.at(5, 1));
-  });
-
-  it('counts what earlier plans still need', () => {
-    const t = poor();
-    putObject(t, 'materialRack', 2, 1);
-    putObject(t, 'materialRack', 5, 1);
-    t.step(place('bed', t.at(2, 1)), place('bed', t.at(5, 1)));
-    t.step({ type: 'debug.goods', item: 'stone', amount: B.objects.bed!.cost.stone! });
-    const down = t.b.jobs.filter((j) => j.kind === 'demolish');
-    expect(down.map((j) => reasonOf(t, j) === 'kept')).toEqual([false, true]);
-  });
-
-  it('calls both off together, and undo brings both back', () => {
-    const t = start();
-    putObject(t, 'pebbleBoard', 5, 1);
-    t.step(place('bed', t.at(5, 1)));
-    t.step({ type: 'job.cancel', job: plan(t, 'build', 'bed').id });
-    expect([names(t), checkBattle(t.world, t.config)]).toEqual([[], []]);
-    t.step({ type: 'order.undo' });
-    expect(names(t)).toEqual(['build bed', 'demolish pebbleBoard']);
-    // Calling off the order for the old thing takes the plan along.
-    t.step({ type: 'job.cancel', job: plan(t, 'demolish', 'pebbleBoard').id });
-    expect(names(t)).toEqual([]);
-  });
-
-  it('an order the player gave alone stays when the plan goes', () => {
-    const t = start();
-    putObject(t, 'pebbleBoard', 5, 1);
-    t.step({ type: 'demolish.order', tile: t.at(5, 1) });
-    t.step(place('bed', t.at(5, 1)));
-    t.step({ type: 'job.cancel', job: plan(t, 'build', 'bed').id });
-    expect(names(t)).toEqual(['demolish pebbleBoard']);
-  });
-
-  it('a third thing takes over the place of the plan, and the old thing in its own place keeps it', () => {
-    const t = start();
-    putObject(t, 'pebbleBoard', 5, 1);
-    t.step(place('bed', t.at(5, 1)));
-    t.step(place('materialRack', t.at(5, 1)));
-    expect(names(t)).toEqual(['build materialRack', 'demolish pebbleBoard']);
-    expect(t.reason(place('pebbleBoard', t.at(5, 1)))).toBeNull();
-    expect(names(t)).toEqual([]);
-    t.step({ type: 'order.undo' });
-    expect(names(t)).toEqual(['build materialRack', 'demolish pebbleBoard']);
-    t.step({ type: 'job.cancel', job: plan(t, 'build', 'materialRack').id });
-    expect(t.reason(place('pebbleBoard', t.at(5, 1)))).toBe('unchanged');
-  });
-
-  it('two plans in the place of one thing: it goes for either', () => {
-    const t = start();
-    putObject(t, 'bed', 5, 1);
-    t.step(place('materialRack', t.at(5, 1)));
-    t.step(place('materialRack', t.at(5, 2)));
-    expect(names(t)).toEqual(['build materialRack', 'build materialRack', 'demolish bed']);
-    t.step({ type: 'order.undo' });
-    expect(names(t)).toEqual(['build materialRack', 'demolish bed']);
-    t.step({ type: 'job.cancel', job: plan(t, 'build', 'materialRack').id });
-    expect(names(t)).toEqual([]);
-  });
-
-  it('waits until nobody lies in the bed', () => {
-    const t = start();
-    const id = putObject(t, 'bed', 5, 1);
-    t.b.otters[0]!.bed = id;
-    t.step(place('materialRack', t.at(5, 1)));
-    expect(reasonOf(t, plan(t, 'demolish', 'bed'))).toBe('inUse');
-  });
-
-  it('is refused over what may not be taken down, and for a move', () => {
-    const t = start();
-    const heart = objectOf(t, 'heart');
-    const rack = objectOf(t, 'gearRack');
-    const id = putObject(t, 'pebbleBoard', 5, 1);
     putBuilding(t, 'wall', 2, 5);
     putBuilding(t, 'turret', 2, 5);
-    expect([heart.tile, rack.tile, t.at(4, 0), t.at(2, 5)].map((x) => t.reason(place('materialRack', x)))).toEqual(['occupied', 'lastOne', 'occupied', 'occupied']);
-    const other = putObject(t, 'materialRack', 6, 5);
-    expect([t.reason(move(id, t.at(6, 5))), t.reason(move(other, t.at(5, 1))), names(t)]).toEqual(['occupied', 'occupied', []]);
+    return { t, at: { pebbleBoard: t.at(5, 1), materialRack: t.at(2, 1), firingStep: t.at(1, 6), [crop]: t.at(1, 5), wall: t.at(6, 5), turret: t.at(2, 5) } };
+  };
+
+  it.each(['bed', 'fuelTank', 'smelter', 'freezerRack', 'wall', 'door', crop])('a %s is refused, and the reason names what is there', (def) => {
+    const { t, at } = full();
+    for (const [there, tile] of Object.entries(at)) {
+      // A wall and a door are a step of each other (raise.test.ts).
+      if (['wall', 'door'].includes(def) && ['wall', 'turret'].includes(there)) continue;
+      const order = def === crop ? sow(tile) : place(def, tile);
+      expect([there, t.reason(order)]).toEqual([there, def === there ? 'unchanged' : `stands:${there}`]);
+    }
+    expect(t.b.jobs).toEqual([]);
   });
 
-  it('goes on the same after a save, and belongs to a plan that is there', () => {
-    const t = poor();
-    putObject(t, 'pebbleBoard', 6, 5);
-    putObject(t, 'materialRack', 2, 1);
-    t.step(place('bed', t.at(6, 5)), place('wall', t.at(2, 1)));
-    const copy = loadWorld(saveWorld(t.world), t.config.version);
-    for (const w of [t.world, copy]) {
-      t.sim.step(w, [{ type: 'debug.goods', item: 'stone', amount: 60 }]);
-      for (let i = 0; i < t.seconds(60); i++) t.sim.step(w, []);
+  it('turrets do not take the place of each other, nor beds', () => {
+    const { t, at } = full();
+    for (const def of ['mortar', 'flame']) expect([def, t.reason(place(def, at.turret!))]).toEqual([def, 'stands:turret']);
+    putObject(t, 'bed', 6, 1);
+    expect([t.reason(place('hospital', t.at(6, 1))), t.reason(place('hospital', at.turret!)), t.b.jobs]).toEqual(['stands:bed', 'stands:turret', []]);
+  });
+
+  it('a long thing is refused for the one tile that is taken', () => {
+    const { t, at } = full();
+    const wide = B.objects.bed!;
+    expect(wide.w * wide.h).toBeGreaterThan(1);
+    // Its second tile is the one of the step.
+    const back = wide.w > 1 ? at.firingStep! - 1 : at.firingStep! - t.world.state.map.width;
+    setCrop(t, back, null);
+    expect(t.reason(place('bed', back))).toBe('stands:firingStep');
+  });
+
+  it('what the player cannot take down either is only named', () => {
+    const t = start();
+    const [heart, rack] = [objectOf(t, 'heart').tile, objectOf(t, 'gearRack').tile];
+    expect([heart, rack, t.at(4, 0)].map((x) => t.reason(place('materialRack', x)))).toEqual(['fixed:heart', 'fixed:gearRack', 'fixed:wall']);
+  });
+
+  it('a move is refused for the same reasons', () => {
+    const { t, at } = full();
+    const id = t.b.objects.find((o) => o.def === 'pebbleBoard')!.id;
+    for (const there of ['materialRack', 'firingStep', crop, 'wall', 'turret']) expect([there, t.reason(move(id, at[there]!))]).toEqual([there, `stands:${there}`]);
+  });
+
+  it('is planned where the player has ordered that down, waits for it, and goes with that order', () => {
+    const { t, at } = full();
+    for (const [there, def] of [['pebbleBoard', 'bed'], ['firingStep', 'materialRack'], ['wall', 'materialRack'], ['turret', 'mortar']] as const) {
+      t.step({ type: 'demolish.order', tile: at[there]! }, place(def, at[there]!));
+      const [down, next] = [plan(t, 'demolish', there), plan(t, 'build', def)];
+      expect([there, waitsFor(board(t), next)]).toEqual([there, [down]]);
+      t.step({ type: 'job.cancel', job: next.id });
+      expect(names(t)).toEqual([`demolish ${there}`]);
+      t.step(place(def, at[there]!), { type: 'job.cancel', job: down.id });
+      expect(names(t)).toEqual([]);
     }
-    expect(hashWorld(copy)).toBe(hashWorld(t.world));
-    const u = start();
-    putObject(u, 'pebbleBoard', 5, 1);
-    u.step(place('bed', u.at(5, 1)));
-    u.b.jobs = u.b.jobs.filter((j) => j.kind === 'demolish');
-    expect(checkBattle(u.world, u.config).filter((x) => x.includes('makes room'))).toHaveLength(1);
+    t.step({ type: 'demolish.order', tile: at.firingStep! }, place('materialRack', at.firingStep!));
+    watched(t, () => t.b.jobs.length === 0);
+    expect(t.b.objects.find((o) => o.tile === at.firingStep)?.def).toBe('materialRack');
+  });
+
+  it('a plan still gives way to the newer plan', () => {
+    const t = start();
+    for (const def of ['firingStep', 'materialRack', 'wall', 'pebbleBoard']) {
+      t.step(place(def, t.at(1, 6)));
+      expect(names(t)).toEqual([`build ${def}`]);
+    }
   });
 });
 
@@ -491,7 +428,7 @@ describe('waiting plans at the edges', () => {
     const [o] = t.b.otters;
     const reason = (): string | null => errandProblem(board(t), o!.id, tile);
     const before = reason();
-    t.step(move(id, t.at(5, 6)), place('materialRack', tile));
+    t.step(move(id, t.at(6, 5)), place('materialRack', tile));
     expect(before).not.toBe('place');
     expect(reason()).toBe(before);
   });
@@ -511,16 +448,13 @@ describe('waiting plans at the edges', () => {
     expect(ids.map((job) => t.reason({ type: 'job.cancel', job }))).toEqual(['sealsWay', 'sealsWay']);
   });
 
-  it('a rack over a wall that is to be raised takes the wall down instead, and undo raises it again', () => {
+  it('a rack over a wall that is to be raised is refused, and the wall is raised', () => {
     const t = start();
     putBuilding(t, 'wall', 6, 5);
     const tile = t.at(6, 5);
     t.step(place('boundWall', tile));
-    const [raise] = t.b.jobs;
-    t.step(place('materialRack', tile));
-    expect(t.b.jobs.map((j) => [j.kind, j.def]).sort()).toEqual([['build', 'materialRack'], ['demolish', 'wall']]);
-    t.step({ type: 'order.undo' });
-    expect(t.b.jobs).toMatchObject([{ kind: 'build', layer: 'base', def: 'boundWall', cost: raise!.cost }]);
+    const before = structuredClone(t.b.jobs);
+    expect([t.reason(place('materialRack', tile)), t.b.jobs]).toEqual(['stands:wall', before]);
   });
 
   it('a turret does not wait while the wall under it is raised', () => {

@@ -95,9 +95,10 @@ describe('the research room', () => {
       const t = walled(false);
       t.b.objects = t.b.objects.filter((o) => o.def !== 'researchBench');
       t.b.objectsRev++;
-      if (closed) for (const [def, x, y] of [['wall', 1, 5], ['door', 2, 5], ['wall', 3, 6], ['wall', 4, 6], ['wall', 5, 6], ['wall', 6, 7]] as const) putBuilding(t, def, x, y);
-      putObject(t, 'researchBench', 1, 6, true);
-      putObject(t, 'researchBench', 4, 7);
+      if (closed) for (const [def, x, y] of [['wall', 1, 5], ['door', 2, 5], ['wall', 3, 6], ['wall', 4, 6], ['wall', 5, 6], ['wall', 6, 5], ['wall', 7, 5]] as const) putBuilding(t, def, x, y);
+      t.b.objects.find((o) => o.def === 'fuelTank')!.tile = t.at(6, 3);
+      putObject(t, 'researchBench', 1, 6, true, true);
+      putObject(t, 'researchBench', 7, 6, true);
       t.sim.dropDerived(t.world);
       t.b.otters[1]!.marks.research = 'first';
       expect(use(t) === 'research').toBe(closed);

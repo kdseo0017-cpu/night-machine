@@ -16,12 +16,12 @@ export function raisePlan(board: Board, tile: number): Job | undefined {
 /**
  * One button that orders what drawing the next step over it does, and beside it the goods, as in the window of the
  * generator. While the project is not found out the button is grey and the project is named below. Nothing is here when
- * there is no next step, when something is in its way, and in the window of a turret, which hides its wall.
+ * there is no next step, and when something is in its way. A turret on the wall is not.
  */
 export function raiseHtml(board: Board, tile: number): string {
   const { cfg, map } = board;
   const stands = map.base[String(tile)];
-  if (!stands || stands.wrecked || map.mount[String(tile)] || stepOf(cfg, stands.def) < 0) return '';
+  if (!stands || stands.wrecked || stepOf(cfg, stands.def) < 0) return '';
   const next = cfg.walls.steps[stepOf(cfg, stands.def) + 1];
   if (!next) return '';
   const def = stands.door ? next.door : next.wall;

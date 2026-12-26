@@ -7,6 +7,7 @@ import type { CommandResult } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { Battle, Board } from './battle';
 import { isCalled } from './care';
+import { noPlaceFor } from './clearing';
 import { objectDef } from './derive';
 import { nextPiece, placeOffered } from './devices';
 import { atHand, lacking, leaveMeal, objectAt, objectBusy } from './goods';
@@ -16,7 +17,7 @@ import { isRaise } from './raise';
 import { turnsOf } from './turns';
 import type { Errand, Job, Otter } from './types';
 import { isWaiting } from './waiting';
-import { FAR, approach, reachOf, sidesOf, placeTiles } from './ways';
+import { FAR, approach, reachOf, seatsOf } from './ways';
 import { beginStint, fedWithin } from './work';
 
 /** What an otter could be sent to on a tile: a plan, something damaged that nobody is to repair yet, a machine to work at. */
@@ -63,7 +64,7 @@ export function errandProblem(g: Board, id: number, tile: TileIndex): string | n
     if (!device) return 'empty';
     if (sameErrand(o.errand, target)) return 'unchanged';
     if (!placeOffered(g, device)) return 'standsStill';
-    if (!sidesOf(g, placeTiles(g, target)).some((t) => reach.of(t) < FAR)) return 'unreachable';
+    if (!seatsOf(g, target.id).some((t) => reach.of(t) < FAR)) return 'unreachable';
     return fedWithin(g, reach, device, nextPiece(g, device).item) ? null : 'noGoods';
   }
   const job = target.at === 'job' ? g.b.jobs.find((j) => j.id === target.id) : undefined;
@@ -72,7 +73,7 @@ export function errandProblem(g: Board, id: number, tile: TileIndex): string | n
   if (shut) return shut === 'raid' ? 'raidActive' : shut;
   if (!approach(g, reach, job ? siteTiles(g, job) : [tile], anywhere)) return 'unreachable';
   // Told so, it comes before all other plans.
-  if (job) return lacking(g, job, turnsOf(g, job.id)).length > 0 ? 'noGoods' : null;
+  if (job) return lacking(g, job, turnsOf(g, job.id)).length > 0 ? 'noGoods' : noPlaceFor(g, job) ? 'noRoom' : null;
   const wreck = [g.map.base, g.map.mount].map((layer) => layer[String(tile)]).find((x) => x?.wrecked);
   const price = wreck ? wreckPrice(g, wreck.def) : {};
   return Object.keys(price).some((item) => atHand(g, item) < (price[item] ?? 0)) ? 'noGoods' : null;

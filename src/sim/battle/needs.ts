@@ -5,15 +5,18 @@
  */
 import type { Effort, MoodStep, Skill } from '../../config';
 import { at, halt, record, standingOtters, type Battle, type Board } from './battle';
+import { NOBODY } from './byHand';
 import { calendarTick, dutyOf, hourTicks, onVigil, type Duty } from './calendar';
-import { carePace, endCare, findBed, inHospital, mendTicks, sickRoom } from './care';
+import { endCare, findBed, inHospital, sickRoom } from './care';
 import { objectDef, roomAt } from './derive';
 import { leaveMeal } from './goods';
 import { leaveWork } from './jobs';
-import { endRefill, giveBackCharge, putDownLoad } from './otters';
+import { letGoOf } from './monsters';
+import { endRefill, putDownLoad } from './otters';
 import { isOutside, layLoad } from './outside';
 import { skillSpeed } from './skills';
 import type { Otter } from './types';
+import { injuryOf, painOf } from './wounds';
 
 const EDGE = 1e-9;
 
@@ -47,9 +50,9 @@ export function moodStep(g: Board, o: Otter): MoodStep {
   return [...steps].reverse().find((s) => o.mood >= s.from) ?? (steps[0] as MoodStep);
 }
 
-/** How fast it works, 1 = as the tables say: its level and its hunger, never below a least speed, then its mood. */
+/** How fast it works, 1 = as the tables say: its level, hunger and injury, never below a least speed, then its mood. */
 export function workSpeed(g: Board, o: Otter, skill: Skill | ''): number {
-  return Math.max(g.cfg.skills.leastSpeed, skillSpeed(g, o, skill) * (1 - weakness(g, o))) * moodStep(g, o).work;
+  return Math.max(g.cfg.skills.leastSpeed, skillSpeed(g, o, skill) * (1 - weakness(g, o)) * (injuryOf(g, o)?.work ?? 1)) * moodStep(g, o).work;
 }
 
 /** How hard it works right now: the first that fits counts. */
@@ -119,6 +122,8 @@ export function moodReasons(g: Board, o: Otter): MoodReason[] {
   if (o.hunger === 0) holds('starving', mood.starving);
   else if (o.hunger < hunger.low) holds('hungry', mood.hungry);
   holds('malnourished', [...malnutrition.steps].reverse().find((s) => o.malnutrition >= s.from)?.mood ?? 0);
+  holds('pain', painOf(g, o));
+  holds(o.injury, injuryOf(g, o)?.mood ?? 0);
   holds('sickRoom', sickRoom(g, o)?.mood ?? 0);
   holds('down', mood.down * Math.min(mood.downMost, g.b.otters.filter((x) => x !== o && x.down).length));
   for (const m of o.memories) out.push({ id: m.id, mood: (mood.memories[m.id]?.mood ?? 0) * m.count, until: m.until });
@@ -178,17 +183,20 @@ export function goDown(g: Battle, o: Otter): void {
   o.post = -1;
   o.swapping = 0;
   endRefill(o);
-  o.mending = 0;
+  o.stopping = 0;
+  o.sentAt = NOBODY;
   o.sleepCut = false;
   halt(o);
   record(g)?.downed.push(o.id);
+  letGoOf(g, o.id);
+  if (g.b.era.keeper === o.id) g.b.era.keeper = -1;
   g.d.inStale = true;
   shareMood(g, g.b.otters.filter((x) => x.down).length <= g.cfg.day.mood.downMost ? g.cfg.day.mood.down : 0, o);
   g.ctx.emit({ type: 'otter.down', otter: o.id, cause });
   if (standingOtters(g.b).length === 0) g.ctx.end('lose', 'battle.lose.allDown');
 }
 
-function getUp(g: Battle, o: Otter): void {
+export function getUp(g: Battle, o: Otter): void {
   const { mood } = g.cfg.day;
   // Those who carry or feed it are done.
   for (const x of g.b.otters) if (x.care?.patient === o.id) endCare(g, x);
@@ -198,31 +206,6 @@ function getUp(g: Battle, o: Otter): void {
   g.d.inStale = true;
   if (g.b.otters.filter((x) => x.down).length < mood.downMost) shareMood(g, -mood.down, o);
   g.ctx.emit({ type: 'otter.up', otter: o.id });
-}
-
-/** May one that is down get up? Everything that can fell it must be well under its limit. */
-export function mayGetUp(g: Board, o: Otter): boolean {
-  const { malnutrition, exhaustion } = g.cfg.day;
-  return o.hp > 0 && o.malnutrition < malnutrition.upBelow && o.exhaustion < exhaustion.restedBelow;
-}
-
-/** The beaten mend in a few seconds after a raid, and whoever is fit again gets up. On the real clock. */
-export function mend(g: Battle): void {
-  for (const o of g.b.otters) {
-    if (!o.down) continue;
-    // Its gear is back in the rack at once, wherever it lies (docs/design/body-rooms-care.md, 10.3).
-    if (o.outfit === 'gear' && !g.b.leverDown) {
-      o.outfit = 'work';
-      giveBackCharge(g, o);
-      g.ctx.emit({ type: 'otter.geared', otter: o.id, outfit: o.outfit });
-    }
-    if (o.mending > 0 && !g.b.raid) {
-      // A room that has become a sick room meanwhile helps from now on.
-      o.mending = Math.min(o.mending, mendTicks(g, o)) - 1;
-      if (o.mending === 0) o.hp = g.cfg.otter.hp * g.cfg.otter.recoveredShare;
-    }
-    if (mayGetUp(g, o)) getUp(g, o);
-  }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -255,10 +238,9 @@ export function runNeeds(g: Battle): void {
     o.hunger = gauge(hunger - (day.hunger.perHour * day.hunger.effort[effortOf(g, o)] * faster) / hour, 100);
     o.malnutrition = gauge(malnutrition + (hunger === 0 ? 1 / day.malnutrition.fillHours : -1 / day.malnutrition.fadeHours) / hour, 1);
     const inBed = o.asleep && o.bed >= 0;
-    const pace = carePace(g, o);
-    o.rest = gauge(rest + (lies ? (inBed ? day.rest.bedPerHour : day.rest.floorPerHour) * pace : -day.rest.perHour) / hour, 100);
+    o.rest = gauge(rest + (lies ? (inBed ? day.rest.bedPerHour : day.rest.floorPerHour) : -day.rest.perHour) / hour, 100);
     const cured = o.down || (o.asleep && o.activity === 'cure');
-    if (rest > 0) o.exhaustion = gauge(exhaustion - pace / (cured ? day.exhaustion.cureHours : day.exhaustion.fadeHours) / hour, 1);
+    if (rest > 0) o.exhaustion = gauge(exhaustion - 1 / (cured ? day.exhaustion.cureHours : day.exhaustion.fadeHours) / hour, 1);
     else if (!lies) o.exhaustion = gauge(exhaustion + 1 / day.exhaustion.fillHours / hour, 1);
 
     o.memories = o.memories.filter((m) => m.until > now);
@@ -276,7 +258,7 @@ export function runNeeds(g: Battle): void {
     else if (o.exhaustion >= day.exhaustion.wornOutFrom || (duty !== 'sleep' && (o.asleep || dutyOf(config, now - 1, o) === 'sleep') && o.exhaustion >= day.exhaustion.restedBelow)) o.wornOut = true;
     else if (o.exhaustion < day.exhaustion.restedBelow) o.wornOut = false;
 
-    if (o.activity === 'cure' && cureOver(o) && !o.down && !o.meal && !o.care && o.order < 0) endCure(g, o);
+    if (o.activity === 'cure' && cureOver(g, o) && !o.down && !o.meal && !o.care && o.order < 0) endCure(g, o);
 
     tell(g, o, 'overwork', o.activity === 'overwork' && o.exhaustion >= day.exhaustion.noticeFrom, o.exhaustion < day.exhaustion.noticeAgain);
     const stance = o.armed && !b.raid && !o.down;
@@ -297,8 +279,8 @@ export function runNeeds(g: Battle): void {
 }
 
 /** Is there nothing left that rest cure would cure? */
-export function cureOver(o: Otter): boolean {
-  return o.exhaustion === 0 && o.rest === 100;
+export function cureOver(g: Board, o: Otter): boolean {
+  return o.exhaustion === 0 && o.rest === 100 && o.hp === g.cfg.otter.hp && o.injury === '';
 }
 
 /** Rest cure turns itself off. At night the otter stays in bed, and what follows is ordinary sleep. */

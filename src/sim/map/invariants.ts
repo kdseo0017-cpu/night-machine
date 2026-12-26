@@ -35,7 +35,11 @@ function neighbours(map: MapState, tile: TileIndex): TileIndex[] {
   return out;
 }
 
-function intact(map: MapState, config: GameConfig, tile: TileIndex): { b: Building; def: BuildingDef }[] {
+type Standing = readonly { b: Building; def: BuildingDef }[];
+
+const NOTHING: Standing = [];
+
+function intact(map: MapState, config: GameConfig, tile: TileIndex): Standing {
   const out: { b: Building; def: BuildingDef }[] = [];
   for (const b of [map.base[String(tile)], map.mount[String(tile)]]) {
     if (!b || b.wrecked) continue;
@@ -45,11 +49,18 @@ function intact(map: MapState, config: GameConfig, tile: TileIndex): { b: Buildi
   return out;
 }
 
+/** What stands on each tile, for questions about the whole map. It holds until the map changes. */
+function everything(map: MapState, config: GameConfig): (tile: TileIndex) => Standing {
+  const all = new Map<TileIndex, Standing>();
+  for (const layer of [map.base, map.mount]) for (const key of Object.keys(layer)) all.set(Number(key), intact(map, config, Number(key)));
+  return (tile) => all.get(tile) ?? NOTHING;
+}
+
 /** Movement rule: walls block; off-machine tiles block; automatic movement never crosses a locked door. */
-export function ruleBlocksMove(map: MapState, config: GameConfig, tile: TileIndex, mode: PathMode): boolean {
+export function ruleBlocksMove(map: MapState, config: GameConfig, tile: TileIndex, mode: PathMode, here = intact(map, config, tile)): boolean {
   if (!inRange(map, tile)) return true;
   if (map.buildable[tile] !== 1) return true;
-  for (const { b, def } of intact(map, config, tile)) {
+  for (const { b, def } of here) {
     if (def.blocksMove) return true;
     if (mode === 'auto' && b.door !== null && b.door.locked) return true;
   }
@@ -63,13 +74,13 @@ export function ruleBlocksSight(map: MapState, config: GameConfig, tile: TileInd
 }
 
 /** Room rule: an intact room-boundary building makes the tile part of a room's wall. Wrecks break rooms. */
-export function ruleRoomBoundary(map: MapState, config: GameConfig, tile: TileIndex): boolean {
+export function ruleRoomBoundary(map: MapState, config: GameConfig, tile: TileIndex, here = intact(map, config, tile)): boolean {
   if (!inRange(map, tile)) return false;
-  return intact(map, config, tile).some(({ def }) => def.roomBoundary);
+  return here.some(({ def }) => def.roomBoundary);
 }
 
-function ruleSeed(map: MapState, config: GameConfig, tile: TileIndex): boolean {
-  if (!inRange(map, tile) || ruleRoomBoundary(map, config, tile)) return false;
+function ruleSeed(map: MapState, config: GameConfig, tile: TileIndex, here = intact(map, config, tile)): boolean {
+  if (!inRange(map, tile) || ruleRoomBoundary(map, config, tile, here)) return false;
   const x = tile % map.width;
   const y = (tile - x) / map.width;
   const border = x === 0 || y === 0 || x === map.width - 1 || y === map.height - 1;
@@ -77,29 +88,27 @@ function ruleSeed(map: MapState, config: GameConfig, tile: TileIndex): boolean {
 }
 
 /** Room labels computed the plain way (oracle for the derived room labels). */
-export function oracleRoomOf(map: MapState, config: GameConfig): Int32Array {
+export function oracleRoomOf(map: MapState, config: GameConfig, here = everything(map, config)): Int32Array {
   const n = size(map);
   const UNSET = -3;
   const out = new Int32Array(n).fill(UNSET);
-  for (let t = 0; t < n; t++) if (ruleRoomBoundary(map, config, t)) out[t] = ROOM_BOUNDARY;
+  for (let t = 0; t < n; t++) if (ruleRoomBoundary(map, config, t, here(t))) out[t] = ROOM_BOUNDARY;
   const flood = (seeds: TileIndex[], label: (tiles: TileIndex[]) => number): void => {
-    const seen: TileIndex[] = [];
-    const queue = seeds.filter((t) => out[t] === UNSET);
-    for (const t of queue) out[t] = -4;
-    while (queue.length > 0) {
-      const t = queue.shift() as TileIndex;
-      seen.push(t);
+    const seen = seeds.filter((t) => out[t] === UNSET);
+    for (const t of seen) out[t] = -4;
+    // It grows while it is gone through.
+    for (const t of seen) {
       for (const m of neighbours(map, t)) {
         if (out[m] !== UNSET) continue;
         out[m] = -4;
-        queue.push(m);
+        seen.push(m);
       }
     }
     const value = label(seen);
     for (const t of seen) out[t] = value;
   };
   const seeds: TileIndex[] = [];
-  for (let t = 0; t < n; t++) if (ruleSeed(map, config, t)) seeds.push(t);
+  for (let t = 0; t < n; t++) if (ruleSeed(map, config, t, here(t))) seeds.push(t);
   flood(seeds, () => ROOM_OUTSIDE);
   for (let t = 0; t < n; t++) if (out[t] === UNSET) flood([t], (tiles) => Math.min(...tiles));
   return out;
@@ -207,17 +216,21 @@ export function checkMapDerived(map: MapState, config: GameConfig, derived: MapD
   compareArrays('passableOrdered', derived.passableOrdered, fresh.passableOrdered, broken);
   compareArrays('moveCost', derived.moveCost, fresh.moveCost, broken);
   compareArrays('roomOf', derived.roomOf, fresh.roomOf, broken);
-  const n = size(map);
-  const ruleAuto = Uint8Array.from({ length: n }, (_, t) => (ruleBlocksMove(map, config, t, 'auto') ? 0 : 1));
-  const ruleOrdered = Uint8Array.from({ length: n }, (_, t) => (ruleBlocksMove(map, config, t, 'ordered') ? 0 : 1));
+  const here = everything(map, config);
+  const rule = (mode: PathMode): Uint8Array => {
+    const out = new Uint8Array(size(map));
+    for (let t = 0; t < out.length; t++) out[t] = ruleBlocksMove(map, config, t, mode, here(t)) ? 0 : 1;
+    return out;
+  };
+  const [ruleAuto, ruleOrdered] = [rule('auto'), rule('ordered')];
   compareArrays('full rebuild passableAuto vs the movement rule', fresh.passableAuto, ruleAuto, broken);
   compareArrays('full rebuild passableOrdered vs the movement rule', fresh.passableOrdered, ruleOrdered, broken);
-  compareArrays('full rebuild roomOf vs the room oracle', fresh.roomOf, oracleRoomOf(map, config), broken);
+  compareArrays('full rebuild roomOf vs the room oracle', fresh.roomOf, oracleRoomOf(map, config, here), broken);
   return broken;
 }
 
 /** The steps a walker may take from `t` with their costs: 8 directions, no corner cutting (director 2026-12-20). */
-function stepsFrom(map: MapState, config: GameConfig, t: TileIndex, mode: PathMode): { to: TileIndex; cost: number }[] {
+function stepsFrom(map: MapState, config: GameConfig, t: TileIndex, mode: PathMode, here = everything(map, config)): { to: TileIndex; cost: number }[] {
   const out: { to: TileIndex; cost: number }[] = [];
   const x = t % map.width;
   const y = (t - x) / map.width;
@@ -227,7 +240,7 @@ function stepsFrom(map: MapState, config: GameConfig, t: TileIndex, mode: PathMo
       const ny = y + dy;
       if ((dx === 0 && dy === 0) || nx < 0 || ny < 0 || nx >= map.width || ny >= map.height) continue;
       if (dx !== 0 && dy !== 0) {
-        if (ruleBlocksMove(map, config, y * map.width + nx, mode) || ruleBlocksMove(map, config, ny * map.width + x, mode)) continue;
+        if ([y * map.width + nx, ny * map.width + x].some((side) => ruleBlocksMove(map, config, side, mode, here(side)))) continue;
       }
       out.push({ to: ny * map.width + nx, cost: dx !== 0 && dy !== 0 ? DIAGONAL_STEP : STRAIGHT_STEP });
     }
@@ -241,14 +254,15 @@ function stepsFrom(map: MapState, config: GameConfig, t: TileIndex, mode: PathMo
  */
 export function checkPath(map: MapState, config: GameConfig, start: TileIndex, path: readonly TileIndex[], mode: PathMode): string[] {
   const broken: string[] = [];
+  const here = everything(map, config);
   let prev = start;
   for (const t of path) {
     if (!inRange(map, t)) {
       broken.push(`path leaves the map at ${t}`);
       return broken;
     }
-    if (!stepsFrom(map, config, prev, mode).some((s) => s.to === t)) broken.push(`path jumps from ${prev} to ${t}`);
-    if (ruleBlocksMove(map, config, t, mode)) {
+    if (!stepsFrom(map, config, prev, mode, here).some((s) => s.to === t)) broken.push(`path jumps from ${prev} to ${t}`);
+    if (ruleBlocksMove(map, config, t, mode, here(t))) {
       const door = map.base[String(t)]?.door;
       const why = mode === 'auto' && door && door.locked && !map.base[String(t)]?.wrecked ? 'a locked door' : 'a blocked tile';
       broken.push(`${mode} path enters ${why} at ${t}`);
@@ -275,12 +289,13 @@ export function shortestCost(map: MapState, config: GameConfig, start: TileIndex
   if (!inRange(map, start) || !inRange(map, goal)) return -1;
   if (start === goal) return 0;
   if (ruleBlocksMove(map, config, goal, mode)) return -1;
+  const here = everything(map, config);
   const dist = new Map<TileIndex, number>([[start, 0]]);
   const queue = [start];
   for (let head = 0; head < queue.length; head++) {
     const t = queue[head] as TileIndex;
-    for (const s of stepsFrom(map, config, t, mode)) {
-      if (ruleBlocksMove(map, config, s.to, mode)) continue;
+    for (const s of stepsFrom(map, config, t, mode, here)) {
+      if (ruleBlocksMove(map, config, s.to, mode, here(s.to))) continue;
       const d = (dist.get(t) as number) + s.cost;
       if (d >= (dist.get(s.to) ?? Number.POSITIVE_INFINITY)) continue;
       dist.set(s.to, d);

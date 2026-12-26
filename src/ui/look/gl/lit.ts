@@ -17,10 +17,18 @@ import { ROCK_FULL, ROCK_MAIN, ROCK_VERT, ROCK_VERT_PARS } from './rock';
 
 export const MAX_FLASH = 12;
 export const MAX_CONE = 6;
+/** Lights as long as a line: the path of a slug, a beam, molten ground (fx/). */
+export const MAX_LINE = 8;
 /** Share of the night's light in a raid that the upright faces of walls and doors take on top. [Claude, for testing] */
 const UPRIGHT = 0.8;
 /** Set by the painter: surfaces take their light the cheap way (lean.ts). */
-export const style = { lean: false };
+export const style = {
+  lean: false,
+  /** Surfaces take light from lines, too. Only for the weapons on trial that have such a light (tools/range): the game has none yet and does not carry it. To be set before the painter is made. */
+  lines: false,
+};
+/** A shader without what stands between the marks of the lines of light, unless they are wanted. */
+export const withLines = (text: string): string => (style.lines ? text : text.replace(/\/\/ <lines>[\s\S]*?\/\/ <\/lines>/g, ''));
 /** Rectangles that make up the deck, for what must know where it ends (hull.ts). */
 export const MAX_HULL = 4;
 export const ZONES = 8;
@@ -38,6 +46,11 @@ export const shared = {
   uFlashPos: { value: v4s(MAX_FLASH) },
   uFlashCol: { value: v3s(MAX_FLASH) },
   uConeN: { value: 0 },
+  /** Lines of light: both ends (the first one's w = reach), and colour. */
+  uLineN: { value: 0 },
+  uLineA: { value: v4s(MAX_LINE) },
+  uLineB: { value: v3s(MAX_LINE) },
+  uLineCol: { value: v3s(MAX_LINE) },
   /** The first cones are real spot lamps with shadows; from this one on the surfaces read the array. */
   uConeFrom: { value: 0 },
   /** xyz, reach */
@@ -143,6 +156,22 @@ float nmBeside(vec2 p) {
 }
 `;
 
+/** GLSL of the lines of light. */
+export const LINE_PARS = /* glsl */ `
+uniform int uLineN;
+uniform vec4 uLineA[${MAX_LINE}];
+uniform vec3 uLineB[${MAX_LINE}];
+uniform vec3 uLineCol[${MAX_LINE}];
+// from here to the nearest point of a line of light, and how much of it arrives: a long light dies away with the distance, not with its square
+float nmLineAtt(vec3 p, int i, out vec3 toLight) {
+  vec3 ab = uLineB[i] - uLineA[i].xyz;
+  vec3 v = uLineA[i].xyz + ab * clamp(dot(p - uLineA[i].xyz, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0) - p;
+  float d = length(v), w = clamp(1.0 - (d * d) / (uLineA[i].w * uLineA[i].w), 0.0, 1.0);
+  toLight = v / max(d, 1e-3);
+  return w * w / (0.35 + d);
+}
+`;
+
 /** GLSL shared by every shader that reads the light arrays. */
 export const LIGHT_PARS = /* glsl */ `
 uniform int uFlashN;
@@ -177,13 +206,6 @@ float nmConeAtt(vec3 p, int i, out vec3 toLight) {
   float x = d / uConeApex[i].w;
   float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);
   return spot * win * win / max(pow(d, uConeDecay), 0.01);
-}
-// Most places lie beside, behind or beyond a searchlight, where it gives exactly nothing: they are out before the dear part begins.
-bool nmConeMiss(vec3 p, int i) {
-  vec3 v = p - uConeApex[i].xyz;
-  float ahead = dot(v, uConeAxis[i].xyz);
-  if (ahead < -1.5 || ahead > uConeApex[i].w + 1.5) return true;
-  return uConeLow[i] < 0.5 && (ahead <= 0.0 || ahead * ahead < uConeAxis[i].w * uConeAxis[i].w * dot(v, v));
 }
 // Smoke and dust stand close before the lamps: nearer than about four tiles they get no brighter, or they would be white tufts.
 float nmConeSoft(vec3 p, int i, out vec3 toLight) { return min(nmConeAtt(p, i, toLight), 0.1); }
@@ -303,7 +325,6 @@ uniform vec2 uEatBand;
 uniform vec3 uEatCol;
 uniform vec3 uEatPale;
 uniform int uConeFrom;
-float nmLit = 0.0; // how much the searchlights give here, for the dark
 #if NM_VMAT == 1
 uniform vec3 uKeepDir;
 uniform vec4 uKeepCol;
@@ -334,6 +355,11 @@ uniform vec3 uGazeCol;
 vec3 nmSheen = vec3( 0.0 );
 #endif
 ${LIGHT_PARS}
+// <lines>
+${LINE_PARS}
+// a wall keeps what lies low behind it from a light outside, unless that goes high over it
+float nmBehind( int i ) { return mix( 1.0, 0.16, nmAboard() * ( 1.0 - smoothstep( 0.4, 0.95, vNmW.y ) ) * ( 1.0 - smoothstep( 1.6, 2.4, max( uLineA[ i ].y, uLineB[ i ].y ) ) ) ); }
+// </lines>
 `;
 const FRAG_MAT = /* glsl */ `
 #if NM_VMAT == 1
@@ -442,7 +468,6 @@ const FRAG_LIGHT = /* glsl */ `
   for ( int i = 0; i < ${MAX_FLASH}; i ++ ) {
     if ( i >= uFlashN ) break;
     vec3 nmV = ( viewMatrix * vec4( uFlashPos[ i ].xyz, 1.0 ) ).xyz - geometryPosition;
-    if ( dot( nmV, nmV ) >= uFlashPos[ i ].w * uFlashPos[ i ].w || dot( nmV, geometryNormal ) <= 0.0 ) continue;
     float nmDist = length( nmV );
     float nmAtt = nmFlashAtt( nmDist, uFlashPos[ i ].w );
     if ( nmAtt > 0.0 ) {
@@ -451,15 +476,23 @@ const FRAG_LIGHT = /* glsl */ `
       nmAdd( nmL );
     }
   }
+  // <lines>
+  for ( int i = 0; i < ${MAX_LINE}; i ++ ) {
+    if ( i >= uLineN ) break;
+    vec3 nmToL;
+    float nmAtt = nmLineAtt( vNmW, i, nmToL );
+    if ( nmAtt <= 0.0 ) continue;
+    nmL.direction = normalize( ( viewMatrix * vec4( nmToL, 0.0 ) ).xyz );
+    nmL.color = uLineCol[ i ] * ( nmAtt * nmBehind( i ) );
+    nmAdd( nmL );
+  }
+  // </lines>
   for ( int i = 0; i < ${MAX_CONE}; i ++ ) {
+    if ( i < uConeFrom && uConeLow[ i ] < 0.5 ) continue;
     if ( i >= uConeN ) break;
-    // the lamps with shadows have lit this place already; the dark asks for all of them (FRAG_EAT)
-    bool nmMine = i >= uConeFrom || uConeLow[ i ] > 0.5;
-    if ( ( ! nmMine && uEatThrough <= 0.0 ) || nmConeMiss( vNmW, i ) ) continue;
     vec3 nmToL;
     float nmAtt = nmConeAtt( vNmW, i, nmToL );
-    nmLit += nmAtt * uConeCol[ i ].g;
-    if ( nmMine && nmAtt > 0.001 ) {
+    if ( nmAtt > 0.001 ) {
       nmL.direction = normalize( ( viewMatrix * vec4( nmToL, 0.0 ) ).xyz );
       nmL.color = uConeCol[ i ].rgb * ( nmAtt * nmOverWall() );
       nmAdd( nmL );
@@ -491,7 +524,15 @@ if ( uEat > 0.0 ) {
   #else
     float nmK = uEat * smoothstep( uEatBand.x, uEatBand.y, nmQ );
   #endif
-  if ( uEatThrough > 0.0 ) nmK *= 1.0 - uEatThrough * ( 1.0 - exp( -0.7 * nmLit ) );
+  if ( uEatThrough > 0.0 ) {
+    float nmLit = 0.0;
+    for ( int i = 0; i < ${MAX_CONE}; i ++ ) {
+      if ( i >= uConeN ) break;
+      vec3 nmToL;
+      nmLit += nmConeAtt( vNmW, i, nmToL ) * uConeCol[ i ].g;
+    }
+    nmK *= 1.0 - uEatThrough * ( 1.0 - exp( -0.7 * nmLit ) );
+  }
   float nmLum = dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) );
   float nmPale = smoothstep( 0.0, 0.05, nmLum );
   #if NM_VMAT == 1
@@ -587,7 +628,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
     }
     if (rock) sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${ROCK_VERT_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${ROCK_VERT}`);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_MAIN}`);
-    if (style.lean) sh.fragmentShader = leanFragment({ pars: FRAG_PARS, mat: FRAG_MAT, heat: FRAG_HEAT, eat: FRAG_EAT, zones: LEAN_ZONES, cones: MAX_CONE, relief, rock: rock !== null });
+    if (style.lean) sh.fragmentShader = leanFragment({ pars: FRAG_PARS, mat: FRAG_MAT, heat: FRAG_HEAT, eat: FRAG_EAT, zones: LEAN_ZONES, cones: MAX_CONE, lines: MAX_LINE, relief, rock: rock !== null });
     else sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}\n${rock ? ROCK_FULL : ''}`)
       .replace('#include <shadowmap_pars_fragment>', SHADOWS)
@@ -597,7 +638,8 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_HEAT}`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${FRAG_LIGHT}`)
       .replace('#include <opaque_fragment>', `${FRAG_EAT}\n#include <opaque_fragment>`);
+    sh.fragmentShader = withLines(sh.fragmentShader);
   };
-  mat.customProgramCacheKey = () => `${style.lean ? 'lean' : 'nm'}:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(shard)}${bit(rig !== null)}${ground}${bit(edge)}${bit(hot)}`;
+  mat.customProgramCacheKey = () => `${style.lean ? 'lean' : 'nm'}${style.lines ? '+' : ''}:${bit(vmat)}${bit(heat)}${bit(gaze)}${bit(relief)}${bit(shard)}${bit(rig !== null)}${ground}${bit(edge)}${bit(hot)}`;
   return mat;
 }

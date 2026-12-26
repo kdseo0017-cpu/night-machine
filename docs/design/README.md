@@ -13,4 +13,4 @@ These documents carry the old game's rules over to this game, by the director's 
 - `docs/DECISIONS.md` stands above these documents. Where they disagree, the log stands.
 - All numbers are for testing unless the log fixes them.
 - The one list of who comes first is rule 13.8 of `work-goods-building.md`.
-- Two drafts wait for the director: section 13 of `power-research-craft-skills.md` (new otters) and section 4.1 of `raids-screen.md` (rescue battles and ordinary raids).
+- Two drafts wait for the director: section 13 of `power-research-craft-skills.md` (new otters) and section 4.1 of `raids-screen.md` (rescue battles and ordinary raids). For the fourth otter both are settled: section 6 of `raids-screen.md`.

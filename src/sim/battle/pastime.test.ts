@@ -225,6 +225,19 @@ describe('the nights of the dark era', () => {
     expect(watched.late).toBeLessThan((B.start.otters.length * 12) / 20);
   });
 
+  it('one that goes down on its watch keeps it no more', () => {
+    const t = bench(1, { ...BARE, start: { ...HOUSE, hour: 7, crops: [], fuel: B.fuel.capacity, goods: { preservedMeal: 15 } } });
+    setHour(t, DARK + B.time.hoursPerDay - 1);
+    rolling(t);
+    setAll(t, { hunger: 100, rest: 95 });
+    t.until(() => t.b.era.keeper >= 0, HOUR);
+    const keeper = t.b.otters.find((o) => o.id === t.b.era.keeper)!;
+    Object.assign(keeper, { hunger: 0, malnutrition: 0.99999 });
+    // The bench looks after every tick whether the watch is kept by one that is up.
+    t.until(() => keeper.down, HOUR);
+    expect(t.b.era.keeper).not.toBe(keeper.id);
+  });
+
   it('are watched from the first one on, after a last evening in the light, and up to the hour of the light', () => {
     const day = B.time.hoursPerDay;
     for (const [from, to] of [[DARK, DARK + B.time.wake], [DARK + (B.era.darkDays - 1) * day + B.time.bed, DARK + B.era.darkDays * day]] as const) {

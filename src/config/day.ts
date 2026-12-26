@@ -75,8 +75,8 @@ export interface RoomDef {
   workFactor: number;
   /** Memory of a good sleep in it, or '' for the ordinary one. */
   sleepMemory: string;
-  /** What it does for a patient in one of its beds: the pace of recovery (instead of the bed's), its mood, and how fast that rises. */
-  patients?: { pace: number; mood: number; upPerHour: number };
+  /** What it does for a patient in one of its beds: health an hour (instead of the bed's), its mood, and how fast that rises. */
+  patients?: { healPerHour: number; mood: number; upPerHour: number };
 }
 
 export interface MoodStep {
@@ -208,6 +208,8 @@ export interface DayConfig {
   };
   items: Record<string, FoodDef>;
   crops: Record<string, CropDef>;
+  /** Harvested before it is ripe, or taken down with its rack, a crop gives this share of what it has grown of its harvest. */
+  unripeShare: number;
   /** The most of a raw crop that the player can ask for. */
   cropMost: number;
   /** Raw food this fresh or less is eaten before raw food that is fresher. */
@@ -241,11 +243,6 @@ export interface DayConfig {
     /** and only this long after the last such move of any kind, and of the same kind. */
     waitSeconds: number;
     sameSeconds: number;
-  };
-  care: {
-    /** An otter beaten down in a raid: seconds until it can get up, in a bed and on the floor. */
-    bedSeconds: number;
-    floorSeconds: number;
   };
   module: {
     /** Its deck; the walls it comes with are paid for one by one on top. */
@@ -344,14 +341,16 @@ export const dayNumbers: DayConfig = {
     // Hours, yield, draw, withering and limit of the design [for testing]; the steel of the lamps and the seconds [Claude, for testing].
     potato: { item: 'potato', hours: 96, yield: 5, cost: { stone: 5, steel: 5 }, buildSeconds: 4, sowSeconds: 10, harvestSeconds: 10, draw: 10, wither: 0.5, perOtter: 4, needs: 'growLights' },
   },
+  // That it is less than has grown [director 2026-12-26]; how much [ops, for testing]: like what is taken down.
+  unripeShare: 0.5,
   cropMost: 200,
   oldRaw: 0.2,
   rooms: {
     bedroom: { tag: 'bed', least: 1, most: 1, workFactor: 1, sleepMemory: 'bedroomSleep' },
     research: { tag: 'researchBench', least: 1, most: 0, workFactor: 1.25 /* [director] */, sleepMemory: '' },
     kitchen: { tag: 'stove', least: 1, most: 0, workFactor: 1.3, sleepMemory: '' },
-    // Pace [director 2026-12-25, for testing]; mood [old game].
-    sickRoom: { tag: 'hospital', least: 1, most: 0, workFactor: 1, sleepMemory: '', patients: { pace: 2, mood: 6, upPerHour: 20 } },
+    // Health [design, for testing]; mood [old game].
+    sickRoom: { tag: 'hospital', least: 1, most: 0, workFactor: 1, sleepMemory: '', patients: { healPerHour: 16, mood: 6, upPerHour: 20 } },
   },
   sleep: { good: 'goodSleep', floor: 'floorSleep' },
   leisure: { hours: 2 /* [director] */, memory: 'restfulEvening' },
@@ -389,7 +388,7 @@ export const dayNumbers: DayConfig = {
     mortar: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
     flame: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
     charge: { way: 'stock', amount: 0, most: 99, steps: [1, 5] }, // off [director 2026-12-24]
-    chemfuel: { way: 'stock', amount: 100, most: 999, steps: [10, 50] }, // two thirds of a dark era
+    chemfuel: { way: 'stock', amount: 200, most: 999, steps: [10, 50] }, // about two thirds of a dark era with two modules
     luxuryMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },
     fineMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },
     simpleMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },
@@ -397,7 +396,6 @@ export const dayNumbers: DayConfig = {
   restartShare: 0.8, // [director, for testing]
   stroll: 0.8,
   racks: { least: 25, waitSeconds: 1.5, sameSeconds: 6 },
-  care: { bedSeconds: 8, floorSeconds: 32 },
   // Price and number [director]; it comes with its outer walls [trial, director 2026-12-23]; wallShare (so that its walls take 8 s each, as in the trial) and noticeTiles [Claude, for testing].
   module: { cost: { steel: 60 }, wall: 'wall', door: 'door', buildSeconds: 60, wallShare: 0.8, noticeTiles: 2 },
   flutter: { againSeconds: 1, seconds: 10, most: 3, starts: 20, turns: 4, switches: 4, upHours: 80 },

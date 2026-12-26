@@ -5,11 +5,13 @@ import { homePower } from '../sim/battle/devices';
 import { objectDef } from '../sim/battle/derive';
 import { readPower, turretDraw } from '../sim/battle/power';
 import { outputOf } from '../sim/battle/tier';
-import { heartCard, sharesHtml, tilesOfShare } from './heart';
+import { fightHtml, heartCard, homeHtml, tilesOfShare } from './heart';
 import { setLang, t } from './i18n';
 import { Notes, heartTile } from './notes';
 import { Session } from './session';
 import { blocksOf, drawOf, fightShares, homeShares, statesOf, type Block, type One, type Shares } from './shares';
+import { standing } from '../sim/battle/outlook';
+import { together } from './together';
 import './testHouse';
 
 beforeAll(() => setLang('en'));
@@ -99,7 +101,7 @@ describe('the power in a fight', () => {
     expect(fight.asked).toBe(all);
     expect(given(fight)).toBe(Math.min(all, fight.output));
     expect(given(fight) + missing(fight)).toBe(all);
-    expect(heartCard(session, board())).toContain(t('shares.ifAll'));
+    expect(heartCard(session, board())).toContain(t('shares.ifAll', { n: all }));
   });
 
   it('in a raid it is what happens in that tick', () => {
@@ -122,7 +124,6 @@ describe('the power in a fight', () => {
       expect([states.filter((x) => x === 'fires').length, states.filter((x) => x === 'noPower').length]).toEqual([claims.filter((c) => c.on).length, claims.filter((c) => !c.on).length]);
       return ++seen > 200;
     });
-    expect(heartCard(session, board())).not.toContain(t('shares.ifAll'));
   });
 });
 
@@ -130,18 +131,14 @@ describe('one form for both', () => {
   const one = (draw: number, fed = true): One => ({ draw, fed, state: '', tiles: [draw] });
   const shares: Shares = { output: 100, share: 1, asked: 155, kinds: [{ id: 'smelter', each: 50, ones: [one(50), one(50), one(50, false)] }, { id: 'freezerRack', each: 1, ones: [one(1), one(1), one(1), one(2)] }] };
 
-  it('the same numbers give the same markup, but for the name of the side', () => {
-    const [home, fight] = (['home', 'fight'] as const).map((side) => sharesHtml(side, 'x', shares, 155, true));
-    expect(home).not.toBe(fight);
-    expect(home!.replaceAll('home', 'fight')).toBe(fight);
-  });
-
-  it('a row with a dark turret says as well how many fire, but not how many rest', () => {
-    const ones: One[] = (['fires', 'noPower', 'fires', 'idle'] as const).map((state) => ({ ...one(50, state !== 'noPower'), state }));
-    const html = sharesHtml('fight', 'x', { ...shares, kinds: [{ id: 'turret', each: 50, ones }] }, 200, true);
-    expect(html).toContain(`<span class="bad">${t('shares.noPower')} 1</span>`);
-    expect(html).toContain(`${t('shares.fires')} 2`);
-    expect(html).not.toContain(t('shares.idle'));
+  it('home and fight are put together from the same parts', () => {
+    const { session, board } = game();
+    const g = board();
+    const fight = fightShares(g, session.world.state);
+    const parts = (html: string): string[] => ['class="state"', 'class="bar', 'class="kinds"'].filter((x) => html.includes(x));
+    const [home, away] = [homeHtml(homeShares(g), 500, true), fightHtml(g, fight, together(g.config, fight.output, g.map.mount), 500)];
+    expect(parts(home)).toHaveLength(3);
+    expect(parts(away)).toEqual(parts(home));
   });
 
   it('a block for each thing, those too narrow together, and last in red what gets nothing', () => {
@@ -154,6 +151,73 @@ describe('one form for both', () => {
     expect(blocksOf(shares).filter((x) => x.kind === 'freezerRack').length).toBe(4);
     // One that lies across the end is red from there on.
     expect(blocksOf({ ...shares, output: 70 })[1]).toMatchObject({ draw: 50, past: 30 });
+  });
+});
+
+describe('the turrets in the card', () => {
+  /** The base with these turrets on its outer walls, and no others. */
+  const armed = (...defs: string[]) => {
+    const { session, board } = game();
+    const { map, d } = board();
+    const walls = Object.keys(map.base).filter((key) => d.outer[Number(key)] === 1);
+    for (const key of Object.keys(map.mount)) delete map.mount[key];
+    defs.forEach((def, i) => (map.mount[walls[i]!] = standing(def)));
+    const card = (): string => heartCard(session, board());
+    return { session, board, card, walls: walls.slice(0, defs.length).map(Number) };
+  };
+  const mixed = ['turret', 'turret', 'turret', 'turret', 'mortar', 'mortar', 'flame', 'flame'];
+  /** The blocks of the turrets, with what each looks like. */
+  const blocks = (html: string): string[] => [...html.slice(html.indexOf('data-keep="fight"')).matchAll(/<i class="(\w*)" style="width:calc/g)].map((m) => m[1]!);
+
+  it('tells standby and firing apart, for all and for each kind, and how many can fire together', () => {
+    const { board, card } = armed(...mixed);
+    const { config, map } = board();
+    const { least, most, all, standby, spare } = together(config, outputOf(board()), map.mount);
+    expect([least < all, all]).toEqual([true, mixed.length]);
+    const html = card();
+    expect(html).toContain(t('shares.split', { standby, spare }));
+    for (const def of new Set(mixed)) expect(html).toContain(t('shares.draws', turretDraw(config, def)));
+    const n = t('shares.span', { least, most });
+    expect(html).toContain(t('shares.atOnce', { n, all }));
+    // The line at the top does not promise more.
+    expect(html).toContain(t('heart.butFight', { n, all }));
+    expect(html).not.toContain(t('heart.enough'));
+    expect(html).toContain(t('shares.examples'));
+    expect(blocks(html)).toEqual(mixed.map(() => ''));
+  });
+
+  it('has the rows of home: the same columns, with what one draws where home says so, and what all draw at the end', () => {
+    const html = armed(...mixed).card();
+    const rows = (side: string) => html.split('<div class="kind').slice(1).filter((x) => x.includes(`data-ask="share.${side}.`));
+    const columns = (row: string): string[] => [...row.matchAll(/<(span|em|i|b)>/g)].map((m) => m[1]!).slice(0, 5);
+    expect(rows('fight').length).toBe(new Set(mixed).size);
+    const form = columns(rows('home')[0]!.replace(/<em>.*?<\/em>/, '<em></em>'));
+    for (const row of rows('fight')) expect(columns(row)).toEqual(form);
+  });
+
+  it('says so when all can fire together, without examples', () => {
+    const html = armed('turret', 'mortar', 'flame').card();
+    expect(html).toContain(t('shares.together'));
+    expect(html).toContain(t('heart.enough'));
+    expect(html).not.toContain(t('shares.examples'));
+  });
+
+  it('in a fight each block shows what its turret is at, and the line counts them', () => {
+    const { board, card, walls } = armed(...mixed);
+    const { b } = board();
+    b.raid = { dirX: 1, dirY: 0, index: 0 } as unknown as typeof b.raid;
+    b.leverDown = true;
+    const aim = (onSince: number) => ({ onSince }) as (typeof b.aiming)[string];
+    b.aiming = { [walls[0]!]: aim(1), [walls[4]!]: aim(1), [walls[5]!]: aim(-1) };
+    const html = card();
+    const now = blocks(html);
+    expect(['fires', 'lacks', 'rests'].map((x) => now.filter((y) => y === x).length)).toEqual([2, 1, mixed.length - 3]);
+    expect(html).toContain(t('shares.now', { n: 2 }));
+    expect(html).toContain(t('shares.waiting', { n: 1 }));
+    expect(html).not.toContain(t('shares.examples'));
+    b.aiming = {};
+    expect(card()).toContain(t('shares.now', { n: 0 }));
+    expect(card()).not.toContain('class="bad">');
   });
 });
 

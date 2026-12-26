@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
 import { rng } from '../noise';
 import { uploadRange } from './batch';
-import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from './lit';
+import { HULL_PARS, LIGHT_PARS, LINE_PARS, MAX_CONE, MAX_FLASH, MAX_LINE, sharedUniforms, withLines } from './lit';
 
 export class Sprites {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
@@ -85,13 +85,16 @@ const READS = ['uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeAp
 export function puffMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'puffs',
-    uniforms: sharedUniforms(...READS, 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull', 'uEat', 'uEatBand', 'uEatCol'),
-    vertexShader: /* glsl */ `
+    uniforms: sharedUniforms(...READS, 'uLineN', 'uLineA', 'uLineB', 'uLineCol', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull', 'uEat', 'uEatBand', 'uEatCol'),
+    vertexShader: withLines(/* glsl */ `
       attribute vec4 iA; // centre, size
       attribute vec4 iB; // colour, opacity
       attribute vec4 iC; // turn, fire (1 = burning gas: it shines), seed, how much light shines through it (+2: it comes from outside)
       uniform vec3 uCamRight; uniform vec3 uCamUp; uniform vec3 uCamFwd; uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol;
       ${LIGHT_PARS}
+      // <lines>
+      ${LINE_PARS}
+      // </lines>
       varying vec2 vUv; varying vec4 vCol; varying vec3 vLight; varying vec3 vFx; varying vec2 vAt;
       void main() {
         vec2 q = position.xy;
@@ -115,9 +118,17 @@ export function puffMaterial(): THREE.ShaderMaterial {
           float att = nmConeSoft(wp, i, toL);
           L += uConeCol[i].rgb * att * (0.45 + 0.55 * max(dot(n, toL), 0.0)) * 0.3;
         }
+        // <lines>
+        for (int i = 0; i < ${MAX_LINE}; i++) {
+          if (i >= uLineN) break;
+          vec3 toL;
+          float att = nmLineAtt(iA.xyz, i, toL);
+          L += uLineCol[i] * att * (0.18 + 0.3 * max(dot(n, toL), 0.0) + 0.35 * through1);
+        }
+        // </lines>
         vLight = L; vUv = q; vCol = iB; vFx = vec3(iC.y, iC.z, outside); vAt = wp.xz;
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-      }`,
+      }`),
     fragmentShader: /* glsl */ `
       uniform float uEat; uniform vec2 uEatBand; uniform vec3 uEatCol;
       varying vec2 vUv; varying vec4 vCol; varying vec3 vLight; varying vec3 vFx; varying vec2 vAt;

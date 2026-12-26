@@ -1,9 +1,12 @@
-/** The multiple rocket launcher and the thermobaric gun, three forms of each. */
+/**
+ * The multiple rocket launcher. The thermobaric gun was dropped as a weapon (2026-12-25): the page no longer offers it, its
+ * code and sounds stay for whoever wants its blast.
+ */
 import { Rockets, type Harm } from '../../../src/ui/look/fx/rockets';
 import { Thermobaric } from '../../../src/ui/look/fx/thermobaric';
+import type { Tier } from '../../../src/ui/look/tiers.js';
 import type { Guest, Stage } from '../../../src/ui/look/fx';
 import type { GunForm } from '../../../src/ui/look/models/kit/thermobaric.js';
-import type { LauncherForm } from '../../../src/ui/look/models/kit/rockets.js';
 import type { Field, Pack, Place, Trial, Voice } from '../pack';
 
 const tiles = [2, 2] as const;
@@ -108,16 +111,19 @@ const sounds: Record<string, Voice> = {
 type Rest = Parameters<Guest['update']> extends [number, ...infer R] ? R : never;
 
 class Fire implements Trial {
-  private on: (Guest & { fire(): void; wind(seconds: number): void }) | null = null;
+  private on: (Guest & { ready(): boolean; fire(): void; wind(seconds: number): void }) | null = null;
   constructor(private readonly stage: Stage, private readonly field: Field) {}
 
   set(weapon: string, form: string, places: readonly Place[]): void {
     this.on?.dispose();
     const harm: Harm = this.field;
-    this.on = weapon === 'rockets' ? new Rockets(this.stage, form as LauncherForm, places, harm) : new Thermobaric(this.stage, form as GunForm, places, harm);
+    this.on = weapon === 'rockets' ? new Rockets(this.stage, places.map((p) => ({ ...p, plate: form !== 'front' })), harm) : new Thermobaric(this.stage, form as GunForm, places, harm);
   }
   fire(): void {
     this.on?.fire();
+  }
+  aimFor(x: number, y: number): void {
+    if (this.on instanceof Rockets) this.on.aimFor(x, y);
   }
   wind(seconds: number): void {
     this.on?.wind(seconds);
@@ -132,6 +138,12 @@ class Fire implements Trial {
     // A slow picture may stand for a long time: what happens in it happens in its order.
     const parts = Math.max(1, Math.ceil(dt * 30 - 1e-6));
     for (let i = 0; i < parts; i++) this.on?.update(dt / parts, ...rest);
+  }
+  adapt(tier: Tier): void {
+    this.on?.adapt?.(tier);
+  }
+  sweep(x: number, y: number): { x: number; y: number; k: number } | null {
+    return this.on instanceof Rockets ? this.on.sweep(x, y) : null;
   }
   light(...a: Parameters<Guest['light']>): void {
     this.on?.light(...a);
@@ -151,18 +163,8 @@ export const pack: Pack = {
       id: 'rockets',
       name: '다연장 로켓',
       forms: [
-        { id: 'box', name: '가', idea: '열두 발들이 쇠상자. 하늘을 보고 장전한 뒤, 솟아올라 기울여 쏩니다.', tiles },
-        { id: 'rack', name: '나', idea: '레일 열두 줄을 나란히 얹은 회전대. 옆으로 쓸면서 낮게 쏩니다.', tiles },
-        { id: 'ring', name: '다', idea: '구멍 열두 개를 둥글게 판 수직 발사대. 곧게 솟았다가 우박처럼 내리꽂힙니다.', tiles },
-      ],
-    },
-    {
-      id: 'thermobaric',
-      name: '열압력포',
-      forms: [
-        { id: 'pot', name: '가', idea: '짧고 굵은 가마솥 포. 거대한 포탄이 포구로 차오르고, 높이 던져 둥근 불의 돔을 세웁니다.', tiles },
-        { id: 'long', name: '나', idea: '벽 밖으로 뻗은 긴 포. 낮고 빠르게 쏘고, 불이 앞에서 끝까지 달려갑니다.', tiles },
-        { id: 'ramp', name: '다', idea: '큰 로켓 한 발을 팔로 일으켜 쏘는 발사대. 공중에서 갈라져 넓게 덮습니다.', tiles },
+        { id: 'tubes', name: '후폭풍 뒤로', idea: '관 뒤의 경사 철판이 불을 받아 뒤쪽 위로 가파르게 쳐 올립니다. 앞쪽 불꽃과 연기도 함께 나옵니다. 0.15초마다 한 발.', tiles },
+        { id: 'front', name: '앞쪽만', idea: '철판도 후폭풍도 없습니다. 관마다 앞으로 뿜는 짧은 불꽃과 연기만 있습니다. 0.15초마다 한 발.', tiles },
       ],
     },
   ],

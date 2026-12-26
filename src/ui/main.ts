@@ -3,7 +3,7 @@ import { Controls } from './controls';
 import { WaySigns } from './fieldSign';
 import { callsOff, fleesNow } from './drive';
 import { byId, Hud, type SaveId, type WindowId } from './hud';
-import { lang, setLang, t } from './i18n';
+import { lang, setLang, t, why } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
 import { ASKED, Gatherer } from './howItRan';
@@ -49,7 +49,7 @@ const say = (key: string, values: Record<string, string | number> = {}, urgent =
   hud.say(t(key, words), urgent);
 };
 const refuse = (reason: string): void => {
-  hud.say(t(`reason.${reason}`), false);
+  hud.say(why(reason), false);
   sound.play('refuse');
 };
 const show = new Show((name, at, power) => sound.play(name, at, power), say);
@@ -67,7 +67,7 @@ const chosen = (): PainterKind => (givenUp ? 'plain' : options.painter);
 const ran = document.documentElement.dataset.release === undefined || DEV ? new Gatherer() : null;
 let painter: Painter = makePainter();
 const controls = new Controls(refuse, () => sound.play('click'), (reason) => {
-  hud.beside(t(`reason.${reason}`));
+  hud.beside(why(reason));
   sound.play('refuse');
 });
 const overlay = new Overlay();
@@ -679,7 +679,7 @@ addEventListener('keydown', (e) => {
       show.back(session);
       break;
     case 'KeyR':
-      controls.turnCarried();
+      controls.turnCarried(session.board());
       break;
     case 'Escape':
       // With nothing left to step back from, the menu opens.
@@ -738,6 +738,7 @@ function aim(): Seen {
   const [x, y] = [Math.floor(seen.x - ahead.x), Math.floor(seen.y - ahead.y)];
   controls.hover = x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1;
   controls.monster = seen.monster;
+  controls.body = seen.body;
   return seen;
 }
 
@@ -801,7 +802,7 @@ view.addEventListener('pointercancel', () => {
 });
 view.addEventListener('pointerleave', () => {
   mouse.over = false;
-  if (!press.down) controls.hover = controls.monster = -1;
+  if (!press.down) controls.hover = controls.monster = controls.body = -1;
 });
 // The browser's own menu never opens, wherever the button is let go.
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -938,8 +939,8 @@ function step(real: number, now: number, unseen = false): void {
   show.lids.clicked = rackShown(session.board(), controls.inspected, controls.floor);
   show.update(session, real);
   controls.slide(show.slid.x, show.slid.y);
-  // Under a mouse that stands still the ground passes, and monsters run while turrets are picked.
-  if (mouse.over && (show.passed.gone !== 0 || controls.guns(session.board()).length > 0)) aim();
+  // Under a mouse that stands still the ground passes, and monsters run while turrets or an otter are to be sent at them.
+  if (mouse.over && (show.passed.gone !== 0 || controls.guns(session.board()).length > 0 || controls.sends(session.board()))) aim();
   // The turret in hand pushes one out of the power: one click, and again only when the standby has changed or it was held where all fit.
   const gauge = controls.gauge(session);
   if (controls.tool.kind === 'hand' || gauge?.breaks === false) broke = -1;
@@ -951,12 +952,12 @@ function step(real: number, now: number, unseen = false): void {
   painted = 0;
   if (unseen) return;
   if (now - drawn.at >= rare) {
-    const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge, lit: hud.lit(session) };
+    const signs = { ...signsOf(session.board(), controls, session.playback !== null), power: gauge, facing: mouse.over ? controls.facing(session, hud.layers.shown(session.board(), controls.tool)) : null, lit: hud.lit(session) };
     const from = performance.now();
     painter.draw(session, signs, drawn.unseen);
     if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));
     hud.single(overlay.arrowBelowText);
-    waySigns.update(session.board(), session.world.clock.tick, show.camera, started && controls.tool.kind === 'drive');
+    waySigns.update(session.board(), session.world.clock.tick, show.camera, started, controls.tool.kind === 'drive');
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };
     painted = performance.now() - from;
   }
@@ -990,6 +991,11 @@ requestAnimationFrame(frame);
   /** The rectangle around the whole machine. */
   box: () => ({ ...session.board().d.box }),
   hash: () => hashWorld(session.world),
+  /** The numbers of the calendar and of the drive, so that a check need not know them. */
+  calendar: () => {
+    const { era, time, fuel } = session.board().cfg;
+    return structuredClone({ era, time, fuel });
+  },
   /** Where the monsters are seen, by id: they glide between their tiles. */
   monsters: () => [...show.monsters].map(([id, { x, y }]) => ({ id, x, y })),
   painter: () => ({ kind: painter.kind, ...painter.counts() }),
@@ -1011,6 +1017,11 @@ requestAnimationFrame(frame);
         pictures: () => drawn.count,
         /** Where an otter is seen, on its way from tile to tile too. */
         otterAt: (id: number) => session.spot('otter', id),
+        /** The tile that a turret burns at now, or null while it has no jet. */
+        jetAt: (tile: number) => {
+          const m = show.mounts.get(tile);
+          return m?.aim && m.burns > 0 ? { x: m.aim.x - 0.5, y: m.aim.y - 0.5 } : null;
+        },
         blind: (on: boolean) => {
           blind = on;
           painter.blind = on;

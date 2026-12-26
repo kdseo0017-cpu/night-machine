@@ -1,5 +1,5 @@
-// The thermobaric gun, on trial (tools/range/packs/fire.ts): three forms, each 2 x 2 tiles, half on the wall and half
-// behind it. Forward is +x.
+// The thermobaric gun, on trial (tools/range/packs/fire.ts): three forms, each 2 x 2 tiles, on a block of wall
+// of that size. Forward is +x.
 //   pot    a short fat mortar: from above one looks into its bore, in which the great shell rises
 //   long   a long gun that hangs out over the wall and recoils on a sled; its shell travels on a tray
 //   ramp   a launcher for one great rocket, which an arm lifts from its bed

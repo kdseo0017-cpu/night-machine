@@ -348,10 +348,8 @@ describe('who is outside when it matters', () => {
       expect(outside(t, o)).toBe(true);
       t.b.monsters.length = 0;
       t.sim.dropDerived(t.world);
-      o.mending = 0;
       t.step();
-      // It does not get up by itself while it is carried.
-      o.mending = 1e6;
+      Object.assign(o, { hp: -50, bleeding: 0 });
       t.until(() => !outside(t, o) && !t.b.otters.some((x) => x.care?.patient === o.id), t.seconds(40));
       expect(o.bed >= 0).toBe(beds);
       expect(board(t).d.inside[at(board(t), o)]).toBe(1);

@@ -2,7 +2,7 @@
  * What the shot of a weapon of the forms page adds to a picture: draw calls, triangles, textures, and the script's own time.
  * Every fifth of a second the same moment is drawn twice, with the weapons and without them (their models included).
  *
- * usage: node tools/build.mjs forms && node tools/range/cost.mjs rockets/box [--count=1] [--quality=high] [--sky=night] [--page=dist/forms.html]
+ * usage: node tools/build.mjs forms && node tools/range/cost.mjs rockets/box [--count=1] [--quality=high] [--sky=night] [--view=27.5] [--page=dist/forms.html]
  */
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -16,7 +16,7 @@ const [weapon, form] = what.split('/');
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 480, height: 360 }, deviceScaleFactor: 1 });
 await page.goto(`${pathToFileURL(resolve(flag('page', 'dist/forms.html')))}#film`);
-const o = { weapon, form, count: +flag('count', 1), crowd: 200, sky: flag('sky', 'night'), quality: flag('quality', 'high') };
+const o = { weapon, form, count: +flag('count', 1), crowd: 200, sky: flag('sky', 'night'), quality: flag('quality', 'high'), view: +flag('view', 27.5) };
 const r = await page.evaluate(async (o) => {
   document.getElementById('panel').hidden = true;
   range.set(o);
@@ -42,21 +42,31 @@ const r = await page.evaluate(async (o) => {
     // The same moment without them: what of theirs is instanced goes to nothing with an empty round.
     guests.length = 0;
     const seen = range.paint().scene.children.filter((c) => c.visible && ['forms', 'trails'].includes(c.name));
-    const { models, trails, rings, strikes, exhaust, blasts, muzzle, embers, beads, veils, roots, soaks, gas, melts } = guest.on;
-    const own = [models, trails?.mesh, rings?.mesh, strikes?.mesh, exhaust?.mesh, blasts?.mesh, muzzle?.mesh, embers?.mesh, beads?.mesh, veils?.mesh, roots?.mesh, soaks?.mesh, soaks?.through, gas?.mesh, ...(melts?.fields.flatMap((f) => [f.ground, f.veil]) ?? [])].filter((m) => m?.visible);
+    const { models, trails, rings, scars, strikes, exhaust, puffs, spikes, bends, blasts, muzzle, dust, trio, haze } = guest.on;
+    const clouds = [strikes, blasts, muzzle, exhaust, puffs, dust, trio].flat().filter((p) => p?.mesh.visible);
+    const own = [models, ...[trails, rings, scars, spikes, ...(bends ?? []), ...clouds].map((m) => m?.mesh), haze?.seen].filter((m) => m?.visible);
+    // How many great clouds there are, and how many times over they cover a picture of 960 x 720 that is --view tiles wide.
+    let area = 0;
+    let many = 0;
+    for (const p of clouds) {
+      const [box, look] = ['iBox', 'iLook'].map((n) => p.data.get(n).array);
+      for (let c = 0; c < p.count; c++, many++) area += box[c * 4 + 2] * box[c * 4 + 3] * look[c * 4] ** 2;
+    }
     for (const m of [...own, ...seen]) m.visible = false;
     const any = range.paint().fx.anySeen;
     range.film(0);
     const bare = range.painter();
     for (const m of [...own, ...seen]) m.visible = true;
     guests.push(guest);
-    rows.push([drawCalls - bare.drawCalls, triangles - bare.triangles, ms, drawCalls, triangles, any ? 1 : 0, passes]);
+    rows.push([drawCalls - bare.drawCalls, triangles - bare.triangles, ms, drawCalls, triangles, any ? 1 : 0, many, area / (o.view * o.view * 0.75)]);
   }
   const { bakedMB, textures, programs } = range.painter();
-  return { rows, bakedMB, textures, programs };
+  // The painter counts the game's own fires only; the weapon on trial brings more.
+  const ownMB = guest.on.bakes.reduce((n, b) => n + b.bytes, guest.on.haze?.bytes ?? 0) / 1048576;
+  return { rows, bakedMB, ownMB, textures, programs };
 }, o);
 await browser.close();
 const col = (i) => r.rows.map((x) => x[i]);
 const max = (i) => Math.max(...col(i));
 const mean = (i) => col(i).reduce((a, b) => a + b, 0) / r.rows.length;
-console.log(`${what} x${o.count} ${o.quality}: adds up to ${max(0)} draw calls (mean ${mean(0).toFixed(1)}), up to ${max(1)} triangles (mean ${mean(1).toFixed(0)}); script ${mean(2).toFixed(2)} ms a picture, at most ${max(2).toFixed(2)}; whole picture up to ${max(3)} calls, ${max(4)} triangles; baked ${r.bakedMB.toFixed(1)} MB${max(6) ? `; small maps computed in up to ${max(6)} passes (mean ${mean(6).toFixed(0)})` : ''}`);
+console.log(`${what} x${o.count} ${o.quality}: adds up to ${max(0)} draw calls (mean ${mean(0).toFixed(1)}), up to ${max(1)} triangles (mean ${mean(1).toFixed(0)}); script ${mean(2).toFixed(2)} ms a picture, at most ${max(2).toFixed(2)}; whole picture up to ${max(3)} calls, ${max(4)} triangles; baked ${r.ownMB.toFixed(1)} MB of its own beside the game's ${r.bakedMB.toFixed(1)} MB; up to ${max(6)} great clouds at once, which cover the picture ${max(7).toFixed(2)} times over (mean ${mean(7).toFixed(2)})`);

@@ -140,9 +140,9 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 5. `[old]` Goods move only to a strictly higher rank, never between equal ones.
 6. `[old]` The rank does not follow the power. A freezer rack without power stays at 2.
 7. `[old]` Goods never vanish, and materials on the floor lose nothing. Food put together takes the average freshness, weighted by pieces and not rounded.
-8. `[build 1]` **Putting down.** On the tile where the otter stands or the thing stood; what does not fit goes to the nearest tiles that can be walked to, racks included. Only when the whole machine is full does one tile take more than its limit. Never on doors, beds, firing steps, the combat rack or tiles with a plan.
-9. `[build 1]` **Too full.** A device whose products find no room stops and says so. A crop is harvested only if its yield finds room; ripe crops wait.
-10. `[old]` Floor goods never stop anybody from walking or building there.
+8. `[build 1]` **Putting down.** On the tile where the otter stands or the thing stood; what does not fit goes to the nearest tiles that can be walked to, racks included. Only when the whole machine is full does one tile take more than its limit. Never on doors, beds, firing steps, the combat rack or tiles with a plan. `[decided 2026-12-26]` Nor on racks for a crop, nor on anything else that is built and is no store. *[Claude, for testing]* When there is no other bare floor they lie where something is only planned; when every tile is built over, they fall on the ground beside the machine.
+9. `[build 1]` **Too full.** A device whose products find no room stops and says so. A crop is harvested only if its yield finds room; ripe crops wait. The yield lies around the rack, never on it (rule 8).
+10. `[old]` Floor goods never stop anybody from walking there, or from planning something there. `[decided 2026-12-26]` Before it is built they are carried away (8.24).
 11. `[tuned]` **Changing what a rack accepts** ends every trip bringing the forbidden thing there, in the same tick; goods already in hand follow rule 4.10. What lies in the rack is carried out as soon as another rack has room, never onto the floor.
     *Changed from the old game: its last version had no filters. The version before had them, together with the rule that such trips are cancelled at once; the two belong together.*
 12. `[old]` A rack that is taken down leaves its goods on the floor by rule 8; one that is moved takes them along.
@@ -192,6 +192,12 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 7. `[tuned]` **A plan on rubble is allowed.** Clearing the rubble comes first by itself and gives its 25 % back; cancelling the plan withdraws the clearing too, unless the player had ordered it before. The same building on its own wreck is not a new plan but an order to repair it. *(Build 2: the clearing is part of the plan's own work, and its 25 % comes when the plan is done [Claude, for testing].)*
    *Changed from the old game: there rubble gave nothing back and could not be raised again. Build 1 refuses such plans; the player would clear, wait and place by hand, which the old game had already found tiresome.*
 8. `[build 1]` No plan may cut the deck in two, shut off a bed or a device, or leave the combat rack without a free tile beside it. Other plans count as if they were built.
+9. `[decided 2026-12-25]` **A machine has a front** (addendum 34): workbench, research bench, stove, smelter and refinery. One tile before it is where its otter stands to work, and nowhere else. It turns with the machine through four directions, a quarter clockwise with each press of R.
+   - Nothing is built or planned on it, mushroom racks included, and a machine is refused where it would not be free floor. Otters walk over it, and goods may lie there. *[Claude, for testing]:* two machines never share one. What stands there is not taken down for the machine, as it would be on the machine's own tiles (rule 23); if it is ordered away already, the machine waits for that (rule 22). What is planned on the old place of a machine that is to be moved or taken down waits until it has gone.
+   - Goods come and go from any side, as before.
+   - When nobody gets there, or somebody who is down lies on it, the machine says that there is no way *[Claude, for testing]*.
+   - It is shown on the floor while the machine is in hand or selected. While anything that takes floor is in hand, the places of all other machines are shown as well *[Claude, for testing]*.
+   - The combat rack has neither front nor back: all eight places along its two long sides serve, and are shown in the same way. Some may be built on as long as one can be reached.
 
 ### Bringing goods
 
@@ -222,7 +228,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 ### Finishing
 
-18. `[tuned]` **What closes a tile is finished only when the tile is empty.** Otters on it step to the nearest free tile, goods go by rule 5.8, monsters are waited for. If finishing would shut an otter away from the rest of the deck, it waits. The same holds for a wreck that is raised.
+18. `[tuned]` **What closes a tile is finished only when the tile is empty.** Otters on it step to the nearest free tile, goods have been carried away before (rule 24), monsters are waited for. If finishing would shut an otter away from the rest of the deck, it waits. The same holds for a wreck that is raised.
     *Changed from the old game: it pushed only to the four sides, and with none free somebody was walled in for good. On a crowded deck that would happen.*
 19. `[old]` Whoever was going to fetch goods that are pushed aside chooses again.
 20. `[old]` What can be walked over (doors, racks, beds, steps) pushes nobody.
@@ -238,14 +244,28 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
     - Refused as before is what will never be free. Ways, reach and everything else a plan is checked for are looked at as they will be when its turn comes.
     - A wall that falls while a turret waits for it is repaired first, and the turret goes on waiting; if the wall is not to be raised, the turret's plan goes.
     - The screen says nothing new: a waiting plan is drawn like any other, a turret on the ghost of its wall, and the line of a selected plan says what it waits for.
-23. `[decided 2026-12-25]` **Building where something stands:** what I build there takes its place; the game does not say that something is there already *[the details are Claude's reading, for testing]*.
-    - The plan orders the old thing taken down, if the player may take it down, and waits for its place by rule 22. This holds for furniture, machines, racks for a crop, inner walls and turrets.
-    - The old thing stays in use until all that the new one needs is aboard and not promised to earlier plans. Only then is it given up and taken down, with the goods back that rule 9.1 gives.
-    - The order to take it down belongs to the plan: when the plan is called off or undone, the old thing stays. One undo is enough for both. An order the player gave alone stays as it is.
-    - The very same thing in the very same place changes nothing. If it was to make room for a plan, that plan is called off and the thing stays.
-    - Refused as before: over the generator, over the last combat rack, over what the rig is hung on, over an inner wall that carries a turret, and over an outer wall with anything but a wall, a door or a turret. A bed that somebody lies in is taken down once it is free. A wall or a door over a standing wall or door is no plan of this kind: it is raised in its place, and the old one stands until that is done; a turret planned on it need not wait. Something else planned over a wall that is to be raised takes the wall down instead.
-    - Only building does this. Moving something onto what stands is refused as before, so that no thing is lost by a slip of the hand.
-    - While the new thing is held over it, what would go has a red outline. A line drawn with the button held down takes the place of standing things only if the first one did, and only of the same kind of thing; anything else on its way is passed over.
+23. `[decided 2026-12-26]` **Building where something stands is refused:** what stands is taken down by the player first. The tile is red, and the words name what is there: "Material rack in the way. Take it down first".
+    *Changed from 2026-12-25, when the new thing took the place of the old one: that a refinery is torn down because something else is drawn over it makes no sense.*
+    - This holds for furniture, machines, racks, racks for a crop, firing steps, inner walls and turrets, whatever else is built there: also a turret over another turret, a hospital bed over a bed, a rack over a rack, and a wall or door over any of these.
+    - One tile that is taken is enough to refuse a long thing. A line drawn with the button held down passes it over.
+    - A rack for a crop gives way to a rack for another crop (director, 2026-12-26; `otters-day.md`, 12.5b).
+    - Otherwise only a wall or door gives way to a wall or door: it is raised in its place, and the old one stands until that is done.
+    - What cannot be taken down either is only named: the generator, the last combat rack, an outer wall *[Claude's choice, for testing]*.
+    - A thing that is only planned gives way to the newer plan (rule 1), as before.
+    - What the player has ordered down may be planned over: the new plan waits for its place by rule 22. When the order to take it down is called off, the plan goes with it; when the plan is called off, the order stays.
+    - The very same thing in the very same place changes nothing. Moving something onto what stands is refused in the same words.
+
+### Goods that lie in the way
+
+24. `[decided 2026-12-26]` **Goods that lie where something is to be built are carried away first**, by the otters and by themselves; a tile never shows goods and a building at once *[what the director has not said is Claude's reading, for testing]*.
+    - It is a part of the building: once the plan has all that it takes, the otter that comes to build does this first. One that hauls may do it too. It takes the ordinary time of carrying, and work begins when the place is clear. Until then the goods are seen as they lie.
+    - They go to a rack or a tank that takes them and has room, else to the nearest free floor, 25 a tile: never onto a tile with a plan, before a machine, or into a doorway.
+    - What the plan needs itself is taken from there first.
+    - Goods that somebody is on the way to fetch are left to that otter.
+    - A rack or a tank that will take the goods itself is built over them when there is no other room, as far as they fit into it; then they lie in it. The same holds for one that is moved there, with what it brings along.
+    - When there is no place at all, the plan waits and says so.
+    - When the plan is called off, what still lies there stays, and what is in somebody's paws gets to its place.
+    - It holds for everything built on the deck: furniture, machines, firing steps, racks for a crop, walls and doors. A module and what hangs on the hull stand over the ground outside; what lay there comes aboard, as before.
 
 ## 9. Taking down and moving
 
@@ -353,7 +373,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
    *Changed from the old game: urgent fuel and walls in a raid are new in it. The puller of the lever and the evacuation are gone, because the lever moves at the click and there is no safe zone; with them go four of its known holes, in which two rules took the same person from each other every tick.*
 9. `[tuned]` This list is one table in the code. No rule outside it may take an otter off a job.
    *Changed from the old game: the order was spread over the steps of a tick and had to be pieced together; all its holes sat between two of them.*
-10. `[decided 2026-12-23]` **One job by hand.** With an otter selected, a right click on a device, a plan or a damaged thing lets this otter do that one job first; the window of such a thing has a button for it when it was opened with an otter selected. Then the otter goes back to its own order of work. Ordinary hunger waits, and so do bedtime and the evening; hunger below 15, hunger 0 and rest 0 do not: it sees to that and comes back to the job. Otters that lie down or are called to fight are not concerned.
+10. `[decided 2026-12-23]` **One job by hand.** With an otter selected, a right click on a device, a plan or a damaged thing lets this otter do that one job first. *(The button for it in the window of the thing is gone since 2026-12-26: a left click on a thing lets go of the otter.)* Then the otter goes back to its own order of work. Ordinary hunger waits, and so do bedtime and the evening; hunger below 15, hunger 0 and rest 0 do not: it sees to that and comes back to the job. Otters that lie down or are called to fight are not concerned.
     - *[for testing]* A plan is one job until it is off the list, its goods included; a dish is one dish; a machine is one stint of two hours, also after 19:00. ✕ marks do not stand in the way, ✕ set afterwards does. Whoever is at it makes room; the last otter sent there counts. What was damaged and not on order is ordered with it.
     - *[for testing]* The order is off when the job cannot go on (no goods within reach, the machine stands still, a raid closes the site), when the otter is called to fight, goes down or is put on rest cure. It is refused, with the reason, when that is so from the start.
 

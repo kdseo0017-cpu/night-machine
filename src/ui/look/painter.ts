@@ -8,7 +8,7 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { homePower } from '../../sim/battle/devices';
 import { standLeft } from '../../sim/battle/era';
-import { monsterAt } from '../aim';
+import { monsterAt, ON_BODY } from '../aim';
 import type { Ctx } from '../art';
 import { lookOf } from '../looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Portrayed, Quality, Seen } from '../painter';
@@ -76,7 +76,7 @@ export class LookPainter implements Painter {
   private readonly rig: LightRig;
   private readonly beams: Beams;
   private readonly signs: GroundSigns;
-  private readonly fx: LookFx;
+  readonly fx: LookFx;
   private readonly post: Post;
   private readonly flow = new Flow();
   private readonly still = new Still();
@@ -155,6 +155,16 @@ export class LookPainter implements Painter {
     shared.uRelief.value = this.relief.texture;
   }
 
+  /** A weapon on trial comes into the picture beside those that are there (fx.ts, `Guest`); its shaders are built with the next pictures. */
+  invite(make: (stage: Stage) => Guest): Guest {
+    this.readied = 0;
+    return this.fx.invite(make, this.scene, this.renderer, this.quality);
+  }
+  /** All of them leave. */
+  dismiss(): void {
+    for (const g of this.fx.guests.splice(0)) g.dispose();
+  }
+
   options(o: PainterOptions): void {
     this.calm = o.calmFlash;
     this.fx.calm = o.calmFlash;
@@ -192,13 +202,6 @@ export class LookPainter implements Painter {
     this.post.resize(w, h, this.quality === 'high');
   }
 
-  /** A weapon on trial comes into the picture (fx.ts, `Guest`); its shaders are built with the next pictures. */
-  invite(make: (stage: Stage) => Guest): void {
-    for (const g of this.fx.guests.splice(0)) g.dispose();
-    this.fx.invite(make, this.scene, this.renderer, this.quality);
-    this.readied = 0;
-  }
-
   settle(session: Session): void {
     this.fx.clear();
     this.post.forget();
@@ -232,6 +235,11 @@ export class LookPainter implements Painter {
     this.fx.rush = session.speed;
     this.fx.update(board, show, dt);
     const tier = tierAt(show.daylight, show.gloom, scheme.light.tiers);
+    let dim = 1;
+    for (const g of this.fx.guests) {
+      dim *= 1 - (g.dim ?? 0);
+      g.adapt?.(tier);
+    }
     this.aim(dt === 0 ? [0, 0] : this.fx.shakeOffset());
     look.width = this.size.w;
     look.height = this.size.h;
@@ -264,13 +272,13 @@ export class LookPainter implements Painter {
       of[z] = (of[z] as number) + 1;
     });
     this.zones.forEach((z, i) => {
-      z.warm /= of[i] || 1;
-      z.cold /= of[i] || 1;
+      z.warm *= dim / (of[i] || 1);
+      z.cold *= dim / (of[i] || 1);
     });
     const { combat } = show.scene;
     const { share: home, cooled } = homePower(board);
     this.home += (home - this.home) * Math.min(1, real * 3);
-    const heart = lerp(HEART.glowRun, HEART.glowCombat, combat) * heartShare(deck.size).light * show.surge;
+    const heart = lerp(HEART.glowRun, HEART.glowCombat, combat) * heartShare(deck.size).light * show.surge * dim;
     rig.apply(tier, look, half, this.zones, combat > 0.5 ? 1 : this.home, heart, now);
     rig.strips.forEach((c, i) => (base.chan[i] as THREE.Vector3).set(c.r, c.g, c.b));
     // Only the lenses that look ahead burn.
@@ -287,7 +295,7 @@ export class LookPainter implements Painter {
     const day = show.daylight * (1 - show.gloom);
     const shade = shadeAt(combat);
     shared.uShade.value = shade;
-    const keep = KEPT.light * combat * (1 - day * shade);
+    const keep = KEPT.light * combat * (1 - day * shade) * dim;
     shared.uKeepDir.value.copy(KEEP.dir);
     shared.uKeepCol.value.set(KEPT.color.r * keep, KEPT.color.g * keep, KEPT.color.b * keep, KEPT.floor);
     const rim = GUN_EDGE.light * (1 - day);
@@ -499,12 +507,15 @@ export class LookPainter implements Painter {
       const ca = Math.cos(v.angle);
       const sa = Math.sin(v.angle);
       const { search } = LAMPS;
-      const toward = v.aim ? Math.atan2(v.aim.y - cy, v.aim.x - cx) : v.angle;
-      const far = v.aim ? Math.min(search.range, Math.max(SWING.near, Math.hypot(v.aim.x - cx, v.aim.y - cy))) : SWING.idle;
+      let led: ReturnType<NonNullable<Guest['sweep']>> = null;
+      for (const g of this.fx.guests) led ??= g.sweep?.(cx, cy) ?? null;
+      const to = led ?? v.aim;
+      const toward = to ? Math.atan2(to.y - cy, to.x - cx) : v.angle;
+      const far = to ? Math.min(search.range, Math.max(SWING.near, Math.hypot(to.x - cx, to.y - cy))) : SWING.idle;
       // In the rooms there is light already: at full strength the lamp would only burn out what lies there.
-      const aboard = v.aim && this.hull.inside(Math.floor(v.aim.x), Math.floor(v.aim.y));
+      const aboard = to && this.hull.inside(Math.floor(to.x), Math.floor(to.y));
       // Without a target it is off: light lies only where a gun aims.
-      const bright = aboard ? SWING.aboard : v.aim ? 1 : 0;
+      const bright = aboard ? SWING.aboard : to ? led?.k ?? 1 : 0;
       if (!lamp) this.lamps.set(tile, (lamp = { angle: toward, reach: far, level: bright, power: 1, out: aboard ? 0 : 1 }));
       const fast = Math.min(speed, SWING.fast);
       const ease = Math.min(1, dt * SWING.ease * fast);
@@ -590,7 +601,8 @@ export class LookPainter implements Painter {
   see(session: Session, px: number, py: number): Seen {
     const { camera, monsters } = this.show;
     // A monster is meant where its body is seen, not where its feet stand.
-    return { ...pick(session.board(), camera, px, py, this.world.otters), monster: monsterAt(monsters, camera.tileX(px), camera.tileY(py, GROUND_Y + MONSTER_MIDDLE)) };
+    const [x, y] = [camera.tileX(px), camera.tileY(py, GROUND_Y + MONSTER_MIDDLE)];
+    return { ...pick(session.board(), camera, px, py, this.world.otters), monster: monsterAt(monsters, x, y), body: monsterAt(monsters, x, y, ON_BODY) };
   }
 
   counts(): PainterCounts {

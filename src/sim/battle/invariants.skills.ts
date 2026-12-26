@@ -3,6 +3,7 @@ import { JOBS, SKILLS, type GameConfig, type Skill } from '../../config';
 import type { World } from '../../core/types';
 import type { GameEvent } from '../types';
 import { counting, type Board } from './battle';
+import { cropGives } from './crops';
 import { objectDef, roomAt } from './derive';
 import { homePower, inputsOf, litCrops, stockFor } from './devices';
 import { inside, rooted } from './goods';
@@ -50,6 +51,8 @@ export function checkSkills(world: World, config: GameConfig): string[] {
     if (o.trade !== undefined && !(Object.hasOwn(JOBS, o.trade) && whole(o.age ?? -1) && o.talents)) out.push(`otter ${o.id} is a ${o.trade} of ${o.age}`);
     if (o.coat && b.otters.some((x) => x.id < o.id && x.name === o.name)) out.push(`otter ${o.id} is another ${o.name}`);
     if (!whole(o.misses)) out.push(`otter ${o.id} has missed ${o.misses} times`);
+    // It fires within the tick in which the gun is ready, or it is ready and waits.
+    if (!(o.reload > -1)) out.push(`otter ${o.id} has ${o.reload} ticks to its next shot`);
   }
   return out;
 }
@@ -58,7 +61,7 @@ export function checkSkills(world: World, config: GameConfig): string[] {
 export function checkHospital(world: World, config: GameConfig): string[] {
   const b = world.state.battle;
   if (!b) return [];
-  const hospital = new Set(b.objects.filter((x) => objectDef(config.battle, x).patientPace > 0).map((x) => x.id));
+  const hospital = new Set(b.objects.filter((x) => objectDef(config.battle, x).forPatients).map((x) => x.id));
   return b.otters.flatMap((o) => [
     ...(hospital.has(o.bed) && !o.care && !o.down && o.activity !== 'cure' ? [`otter ${o.id} is fit and in hospital bed ${o.bed}`] : []),
     ...(Number.isInteger(o.nursed) && o.nursed >= 0 && o.nursed < config.battle.skills.speed.length ? [] : [`otter ${o.id} was nursed at level ${o.nursed}`]),
@@ -73,6 +76,7 @@ export function checkCrops(world: World, config: GameConfig): string[] {
     const def = config.battle.day.crops[crop.def];
     if (!def) out.push(`nobody knows the crop ${crop.def} on ${tile}`);
     else if (!(crop.grown >= 0 && crop.grown <= def.hours && crop.peak >= 0 && crop.peak <= def.hours)) out.push(`the crop on ${tile} has grown ${crop.grown} of ${def.hours} hours, at most ${crop.peak}`);
+    if (crop.now && cropGives(config.battle, crop) === 0) out.push(`the crop on ${tile} is to be harvested, and gives nothing`);
     if (!crop.sown && (crop.grown !== 0 || crop.peak !== 0)) out.push(`what is not sown on ${tile} has grown`);
   }
   return out;

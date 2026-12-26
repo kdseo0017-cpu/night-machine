@@ -2,9 +2,9 @@
 import type { Column } from '../config';
 import type { Board } from '../sim/battle/battle';
 import { FOUR, footprint, objectDef } from '../sim/battle/derive';
-import { beyond, deviceStatus, heartOf, homeLine, homePower, readFuel, tanksOf } from '../sim/battle/devices';
+import { beyond, deviceStatus, heartOf, homeLine, homePower, lackOf, readFuel, tanksOf } from '../sim/battle/devices';
 import { fuelFallsShort } from '../sim/battle/era';
-import { foodDays, foodGap } from '../sim/battle/food';
+import { asksNothing, foodDays, foodGap, stockOf } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
 import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
 import { digStop, homeSpot, inDigReach, isOutside, markedTiles, wayBack } from '../sim/battle/outside';
@@ -16,7 +16,10 @@ import type { GameEvent } from '../sim/types';
 import { killsOf } from './diary';
 import { t } from './i18n';
 import { allFound } from './research';
+import { callFacts, callSpot } from './rescueCall';
 import type { Session } from './session';
+import { joinedText } from './skills';
+import { spanText } from './timeWords';
 
 type Colour = 'red' | 'yellow' | 'green';
 
@@ -32,6 +35,8 @@ export interface Chip {
   ask?: string;
   /** A place that is no tile of the base, in tiles. */
   spot?: { x: number; y: number };
+  /** It opens the window about the call for help. */
+  call?: boolean;
   /** It asks to be acted on at once. */
   urgent?: boolean;
   /** Something that happened: a letter, closed by hand. */
@@ -44,7 +49,7 @@ const NEARLY_EMPTY = { on: 5, off: 6 };
 /** Working hours a machine for heavy work stands without room before a word about it. */
 const STUCK_HOURS = 1;
 /** While the lever is down in a raid only these stand (docs/design/raids-screen.md, 1.8.7). */
-const IN_BATTLE = /^(light|raid|down\..*|rack\..*|wall|turret)$/;
+const IN_BATTLE = /^(light|raid|down\..*|bleeds\..*|rack\..*|wall|turret)$/;
 const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 
 interface Note extends Chip {
@@ -131,6 +136,10 @@ export class Notes {
     } else if (e.type === 'research.done' && !nextProject(board)) {
       const bench = board.b.objects.find((o) => objectDef(board.cfg, o).device?.researches);
       this.add({ id: `found.${e.project}`, colour: 'green', text: t('note.found', { project: t(`project.${e.project}`) }), tile: bench?.tile });
+    } else if (e.type === 'rescue.joined' && otter) {
+      const { key, values } = joinedText(otter);
+      const said = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, t(v)]));
+      this.add({ id: 'crew', colour: 'green', text: `${t(key, said)}\n${t('note.tape')}`, otter: otter.id });
     } else if (e.type === 'module.joined') this.add({ id: 'module', colour: 'green', text: t('note.joined', { before: Math.floor(e.before), after: Math.floor(e.after) }), tile: middle(board) });
     else if (e.type === 'module.closed') this.add({ id: 'module', colour: 'green', text: t('note.closed'), tile: middle(board) });
   }
@@ -223,7 +232,8 @@ export class Notes {
       // The lever is at the generator.
       add('raid', 'red', b.leverDown ? text : `${text}\n${t('chip.unarmed')}`, { tile: heart, urgent: !b.leverDown, ...(b.leverDown ? { ask: 'raid' } : {}) });
     }
-    for (const o of b.otters) if (o.down) add(`down.${o.id}`, 'red', t('chip.down', { name: t(o.name) }), { otter: o.id });
+    for (const o of b.otters) if (o.down) add(`down.${o.id}`, 'red', t(o.bleeding > 0 ? 'chip.downBleeds' : 'chip.down', { name: t(o.name) }), { otter: o.id });
+    for (const o of b.otters) if (!o.down && o.bleeding > 0) add(`bleeds.${o.id}`, 'red', t('chip.bleeds', { name: t(o.name) }), { otter: o.id });
 
     const racks = b.objects.filter((o) => objectDef(cfg, o).coolDraw > 0 && volumeOf(cfg, b.stock[String(o.tile)]) > 0);
     const { cooled } = homePower(board);
@@ -239,6 +249,8 @@ export class Notes {
       // It stands until there are some hours of food more than needed, so it does not come and go at the limit.
       add('short', 'red', missing > 0 ? t('chip.short', { n: Math.ceil(10 * missing) / 10 }) : t('chip.shortNearly'), { product: cfg.day.food.plain });
     }
+    const idle = idleStove(board);
+    if (idle >= 0) add('cook', 'yellow', t('chip.cook'), { tile: idle });
     if (warm.length > 0) {
       const rack = warm.reduce((p, q) => (q.cold < p.cold ? q : p));
       add('warm', 'red', rack.cold > 0 ? t('chip.warm', { n: (rack.cold * cfg.day.freezer.warmHours).toFixed(1) }) : t('chip.warmNow'), { tile: rack.tile });
@@ -267,6 +279,9 @@ export class Notes {
     for (const o of this.noRoom(session, board)) add(`stuck.${o.id}`, 'yellow', t(!objectDef(cfg, o).onHull ? 'chip.stuck' : tanksOf(board).length > 0 ? 'chip.tanksFull' : 'chip.noTank', { name: t(`thing.${o.def}`) }), { tile: placeOf(o) });
     const digs = this.digStuck(session, board);
     if (digs) add('stuck.dig', 'yellow', t(digs === 'noRoom' ? 'chip.stuck' : 'chip.noWay', { name: t('column.mining') }), { tile: markedTiles(board)[0] });
+    const call = callFacts(session, board);
+    if (call?.left != null) add('call', 'yellow', t('chip.call', { drive: spanText(call.drive), left: spanText(call.left) }), { spot: callSpot(board) ?? undefined, call: true });
+    if (b.rescue.signal?.phase === 'open') add('freed', 'yellow', t('chip.freed'));
     const next = nextProject(board);
     if (next) add('next', 'yellow', t('chip.next', { project: t(`project.${next.last}`) }), { tile: next.tile });
     return out;
@@ -278,6 +293,22 @@ function nextProject(board: Board): { tile: number; last: string } | null {
   const bench = board.b.objects.find((o) => objectDef(board.cfg, o).device?.researches);
   const last = board.b.research.done.at(-1);
   return bench && last !== undefined && projectNow(board) === '' && !allFound(board) ? { tile: bench.tile, last } : null;
+}
+
+/**
+ * The stove when nobody has told it to cook although there is something to cook (director, 2026-12-26), or -1. A dish that
+ * is laid aside and a stove that is switched off are the player's own choice; preserved meals are not cooked and do not count.
+ */
+function idleStove(board: Board): number {
+  const { b, cfg } = board;
+  if (b.raid || b.leverDown) return -1;
+  for (const o of b.objects) {
+    const { device } = objectDef(cfg, o);
+    if (!device?.dishes || !o.on) continue;
+    if (device.makes.some((dish) => !asksNothing(board, dish) || b.targets[dish]?.paused || stockOf(board, dish) > 0)) return -1;
+    if (lackOf(board, o, cfg.day.food.plain) === '') return o.tile;
+  }
+  return -1;
 }
 
 /** The generator, where the lever and all power come from. */

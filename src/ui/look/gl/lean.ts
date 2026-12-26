@@ -134,8 +134,8 @@ float nmDay = nmShade();
 vec3 nmSky = mix( uSkyLow, uAmbient, 0.5 + 0.5 * nmN.y ) * nmDay;
 if ( uSunCol.r > 0.01 ) {
   vec3 q = vNmSun;
-  float nmOpen = q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ? texture( uSunMap, vec3( q.xy, q.z - 0.0006 ) ) : 1.0;
-  NM_ADD( uSunDir, uSunCol * ( nmOpen * nmHid * nmDay ) )
+  float nmLit = q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ? texture( uSunMap, vec3( q.xy, q.z - 0.0006 ) ) : 1.0;
+  NM_ADD( uSunDir, uSunCol * ( nmLit * nmHid * nmDay ) )
 }
 {
   vec2 nmUv = ( vNmW.xz + nmN.xz * 0.3 - uMapRect.xy ) * uMapRect.zw;
@@ -153,12 +153,22 @@ for ( int i = 0; i < ${LEAN_FLASH}; i ++ ) {
   vec3 v = uFlashPos[ i ].xyz - vNmW; float d2 = dot( v, v ), w = 1.0 - d2 / ( uFlashPos[ i ].w * uFlashPos[ i ].w );
   if ( w > 0.0 ) { v *= inversesqrt( d2 + 1e-6 ); NM_ADD( v, uFlashCol[ i ] * ( w * w / ( 0.3 + d2 ) ) ) }
 }
+// <lines>
+for ( int i = 0; i < MAX_LINES; i ++ ) {
+  if ( i >= uLineN ) break;
+  vec3 toL;
+  float att = nmLineAtt( vNmW, i, toL );
+  if ( att > 0.0 ) NM_ADD( toL, uLineCol[ i ] * ( att * nmBehind( i ) ) )
+}
+// </lines>
 for ( int i = 0; i < MAX_CONES; i ++ ) {
   if ( i >= uConeN ) break;
-  if ( nmConeMiss( vNmW, i ) ) continue;
+  // Most places lie beside, behind or beyond a searchlight: they are out before the dear part begins.
+  vec3 v = vNmW - uConeApex[ i ].xyz; float ahead = dot( v, uConeAxis[ i ].xyz );
+  if ( ahead < -1.5 || ahead > uConeApex[ i ].w + 1.5 ) continue;
+  if ( uConeLow[ i ] < 0.5 && ( ahead <= 0.0 || ahead * ahead < uConeAxis[ i ].w * uConeAxis[ i ].w * dot( v, v ) ) ) continue;
   vec3 toL;
   float att = nmConeAtt( vNmW, i, toL );
-  nmLit += att * uConeCol[ i ].g;
   if ( att > 0.001 ) NM_ADD( toL, uConeCol[ i ].rgb * ( att * nmOverWall() ) )
 }
 #if NM_VMAT == 1
@@ -204,6 +214,7 @@ export interface Pieces {
   eat: string;
   zones: string;
   cones: number;
+  lines: number;
   relief: boolean;
   rock: boolean;
 }
@@ -239,7 +250,7 @@ void main() {
   ${RELIEF_LEAN}
   vec3 normal = ( viewMatrix * vec4( nmN, 0.0 ) ).xyz, totalEmissiveRadiance = vec3( 0.0 );
   ${p.heat}
-  ${LIGHT_LEAN(LAMPS(p.zones)).replaceAll('MAX_CONES', String(p.cones)).replaceAll('nmA2S', 'sqrt( nmA2 )')}
+  ${LIGHT_LEAN(LAMPS(p.zones)).replaceAll('MAX_CONES', String(p.cones)).replaceAll('MAX_LINES', String(p.lines)).replaceAll('nmA2S', 'sqrt( nmA2 )')}
   ${p.eat}
   gl_FragColor = vec4( outgoingLight, diffuseColor.a );
 }

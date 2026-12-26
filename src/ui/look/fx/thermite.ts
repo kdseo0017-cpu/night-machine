@@ -19,7 +19,7 @@ import { C } from '../tiers';
 import { BEAD, catches, Embers, fallen, FLUNG, flung, landing, Veils, type Fall, type V3 } from './embers';
 import { Bend } from '../gl/bend';
 import { SHAPE } from '../gl/sprites';
-import { Melts } from './melt';
+import { Melts } from './iron';
 import { Plumes, type Plume, type PlumeLook } from './plumes';
 import type { Post } from './rockets';
 import { Roots } from './roots';
@@ -126,6 +126,8 @@ const BLOW = { lasts: 0.7, puffs: 13, jets: 9, far: 1.15, sparks: 46, drops: 16 
 const WAVERS = 2.6;
 /** Dust that the heat draws in: seconds after the burst, how long until the last begins, how long each runs, how many. */
 const DRAWN = { from: 0.75, over: 1.1, lasts: 1.2, many: 30 } as const;
+/** The air its burst drives outward (ring.ts): thinner and darker than a great blast's, with some mist. */
+const FRONT = { thick: 0.62, shift: 0.62, shade: 0.42, mist: 0.2, home: 0.35 };
 /** Cold gas: at the mouth, and where the canister comes apart. */
 const GAS: PlumeLook = { ignite: 0, burn: [0, 0.01], thin: [0.7, 2.5], fire: 0, toe: [1, 1], inner: 0, calm: { fire: 0, shift: 0 }, soot: [0.5, 0.49, 0.47], pale: [0.52, 0.51, 0.49] };
 
@@ -295,7 +297,7 @@ export class Thermite implements Guest {
     this.embers = new Embers(above, quality === 'light' ? 3072 : 8192, 7, wind);
     this.beads = new Embers(above, quality === 'light' ? 1024 : 3072, 7, wind, BEAD);
     this.veils = new Veils(stage.scene, 80 + 90 * posts.length, 5, wind, [wind[0] * 0.5, wind[1] * 0.5], LUMP);
-    this.rings = new Rings(stage.over, -30);
+    this.rings = new Rings(stage.over, -30, FRONT);
     this.bends = posts.map(() => new Bend(stage.over));
     this.guns = posts.map((p, i) => ({ ...p, clock: LOAD - 2 - i * 2.2, since: -1, aim: 0, next: 0, target: { x: p.x, y: p.y }, bright: 1 }));
     void this.unpack('root', FIRE).then((b) => (this.roots = b && new Roots(stage.over, 80 + 160 * posts.length, b, 1, WIND.angle)));
