@@ -51,7 +51,10 @@ class PulseTrial implements Trial, Guest {
   numbers(size: Size): void {
     this.size = { seconds: size.seconds, radius: Math.min(WIDEST, size.radius) };
   }
+  /** Where the last one struck. */
+  struck: Spot | null = null;
   place(at: Spot): void {
+    this.struck = at;
     this.pulse.fire(at, this.size);
   }
   /** The thickest of the crowd that a gun reaches, away from the places that others have; a big body counts for a few. */
@@ -79,7 +82,9 @@ class PulseTrial implements Trial, Guest {
       const best = this.thickest(p, taken);
       if (!best) return;
       taken.push(best);
-      if (only.includes(i)) this.pulse.fire(best, this.size, i);
+      if (!only.includes(i)) return;
+      this.struck = best;
+      this.pulse.fire(best, this.size, i);
     });
   }
 
@@ -148,19 +153,19 @@ const thump: Voice = (audio, out, at, power, noise) => {
   tone(audio, out, at, 'triangle', 148, 44, 0.2, 0.35 * power);
   rush(audio, out, at, noise, 'lowpass', 900, 90, 0.42, 0.6 * power);
 };
-/** Sound and air drop towards the middle for a tenth of a second. */
+/** Sound and air drop towards the middle until it is slammed down. */
 const draw: Voice = (audio, out, at, power, noise) => {
   const back = audio.createBufferSource(), low = audio.createBiquadFilter(), swell = audio.createGain();
   back.buffer = noise;
   low.type = 'lowpass';
   low.frequency.setValueAtTime(2400, at);
-  low.frequency.exponentialRampToValueAtTime(240, at + 0.1);
+  low.frequency.exponentialRampToValueAtTime(240, at + 0.15);
   swell.gain.setValueAtTime(0.0001, at);
-  swell.gain.exponentialRampToValueAtTime(0.4 * power, at + 0.09);
-  swell.gain.linearRampToValueAtTime(0.0001, at + 0.1);
+  swell.gain.exponentialRampToValueAtTime(0.4 * power, at + 0.14);
+  swell.gain.linearRampToValueAtTime(0.0001, at + 0.15);
   back.connect(low).connect(swell).connect(out);
   back.start(at, 0.4);
-  back.stop(at + 0.12);
+  back.stop(at + 0.17);
 };
 /** One swell of heavy air; the field plays one after the other, and they run into each other as a slow deep hum. */
 const swell: Voice = (audio, out, at, power, noise) => {
@@ -182,10 +187,10 @@ const rip: Voice = (audio, out, at, power, noise) => {
 /** The hum breaks off with one crack, and all of it comes down at once: a heavy thud, gravel after it. */
 const fall: Voice = (audio, out, at, power, noise) => {
   rush(audio, out, at, noise, 'bandpass', 2400, 900, 0.05, 0.6 * power, 1.8);
-  tone(audio, out, at + 0.17, 'sine', 66, 25, 0.5, 0.9 * power);
-  rush(audio, out, at + 0.17, noise, 'lowpass', 600, 80, 0.35, 0.5 * power);
-  rush(audio, out, at + 0.2, noise, 'highpass', 2600, 1400, 0.24, 0.2 * power);
-  rush(audio, out, at + 0.22, noise, 'bandpass', 900, 480, 0.16, 0.18 * power, 1.4);
+  tone(audio, out, at + 0.12, 'sine', 66, 25, 0.5, 0.9 * power);
+  rush(audio, out, at + 0.12, noise, 'lowpass', 600, 80, 0.35, 0.5 * power);
+  rush(audio, out, at + 0.15, noise, 'highpass', 2600, 1400, 0.24, 0.2 * power);
+  rush(audio, out, at + 0.17, noise, 'bandpass', 900, 480, 0.16, 0.18 * power, 1.4);
 };
 const click: Voice = (audio, out, at, power, noise) => {
   rush(audio, out, at, noise, 'bandpass', 1500, 700, 0.05, 0.22 * power, 3);
