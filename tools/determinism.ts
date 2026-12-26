@@ -700,10 +700,10 @@ function growth(seed: number): boolean {
     return false;
   };
   const mine = new Set<GameCommand['type']>(['research.choose', 'research.line', 'target.set', 'device.power', 'otter.mark', 'otter.do', 'object.move']);
-  const went = { found: false, refined: false, parts: false, pieces: false, large: false, mixed: false };
+  const went = { found: false, refined: false, parts: false, pieces: false, large: false, mixed: false, rounds: false, loaded: false };
   /** Has the flame turret had its fuel since the last time that it was looked at? */
   let paid = false;
-  const limit = 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
+  const limit = 8 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate;
   const known = nothingKnown();
   for (let i = 0; i < limit; i++) {
     const b = world.state.battle as BattleState;
@@ -720,7 +720,10 @@ function growth(seed: number): boolean {
       else if (![...b.objects, ...b.jobs].some((o) => o.def === 'refinery')) commands.push({ type: 'debug.goods', item: 'steel', amount: 60 }, ...[at(-2, 5), at(-8, 2), at(6, 3)].map((tile): GameCommand => ({ type: 'build.place', def: 'refinery', tile, turned: false })));
       // One turret of each kind, from the plan to the wall; what they are made of falls from the sky.
       for (const [def, x] of [['turret', 5], ['mortar', 6], ['flame', 7]] as const) if (!went.pieces && !world.state.map.mount[String(at(x, 0))] && !b.jobs.some((j) => j.tile === at(x, 0))) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 }, { type: 'build.place', def, tile: at(x, 0), turned: false });
-      commands.push({ type: 'target.set', item: 'chemfuel', way: 'stock', amount: 60 }, { type: 'target.set', item: 'component', way: 'stock', amount: 6 }, { type: 'target.set', item: 'turret', way: 'count', amount: 2 });
+      commands.push({ type: 'target.set', item: 'chemfuel', way: 'stock', amount: 60 }, { type: 'target.set', item: 'component', way: 'stock', amount: went.large ? 0 : 6 }, { type: 'target.set', item: 'turret', way: 'count', amount: went.large ? 0 : 2 });
+      // The new turrets are empty: rounds for them, once the bench is done with the guns.
+      if (went.large) commands.push({ type: 'target.set', item: 'mortar', way: 'count', amount: 0 }, { type: 'target.set', item: 'steelRound', way: 'stock', amount: 900 });
+      if (went.large && !went.rounds) commands.push(...(['steel', 'shale'] as const).filter((item) => total(b, item) < 40).map((item): GameCommand => ({ type: 'debug.goods', item, amount: 40 })));
       // And the large gun on walls of its own, with more steel as long as the bench waits for it.
       const large = Object.values(world.state.map.mount).some((m) => m.def === LARGE);
       if (went.pieces && !large && total(b, 'steel') < (numbers.objects.workbench?.device?.recipes?.[LARGE]?.takes.steel ?? 0)) commands.push({ type: 'debug.goods', item: 'steel', amount: 75 });
@@ -749,6 +752,8 @@ function growth(seed: number): boolean {
     if (events.some((e) => e.type === 'research.done')) went.found = true;
     if (events.some((e) => e.type === 'device.made' && e.item === 'component')) went.parts = true;
     if (events.some((e) => e.type === 'device.made' && e.item === 'chemfuel')) went.refined = true;
+    if (events.some((e) => e.type === 'device.made' && e.item === 'steelRound')) went.rounds = true;
+    if (events.some((e) => e.type === 'turret.loaded')) went.loaded = true;
     went.pieces ||= [5, 6, 7].every((x) => world.state.map.mount[String(at(x, 0))]);
     went.large ||= Object.values(world.state.map.mount).some((m) => m.def === LARGE);
     if (b.fuel.fire > hourTicks(battle.config)) went.mixed = true;
@@ -1370,6 +1375,8 @@ function blocks(seed: number): boolean {
     battle: {
       ...base.battle,
       raids: { ...base.battle.raids, on: false },
+      // It is about the blocks: there is no bench for rounds here.
+      ammo: { ...base.battle.ammo, newIsFull: true },
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...time, hourSeconds: 8 },
       structures: { ...structures, [gun]: { ...(structures[gun] as (typeof structures)[string]), cost: { steel: 5 } } },

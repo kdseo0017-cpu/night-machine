@@ -89,6 +89,9 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   ore: { face: '#ff8f38', light: '#ffd3a0', dark: '#6d483a' },
   stone: { face: '#939495', light: '#cfd0cf', dark: '#5a5c5f' },
   steel: { face: '#a3b4c1', light: '#e8f0f6', dark: '#5b6b79' },
+  // Plain ones for now; the card of the turrets has the last word on them.
+  steelRound: { face: '#a3aeb8', light: '#e8eef3', dark: '#5b6b79' },
+  explosiveShell: { face: '#7f8b96', light: '#dfe6ec', dark: '#414950' },
   turret: { face: '#a3aeb8', light: '#c9d3dc', dark: '#4b545d' },
   mortar: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   flame: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
@@ -162,6 +165,21 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
       [light, 'M2 1h7v4H7V3H4v2H2zM2 5h9l1 1H2z'],
       ['#8793a0', 'M4 8.5L5.5 7 8.5 10l3-3L13 8.5 10 11.5l3 3L11.5 16l-3-3-3 3L4 14.5l3-3z'],
       [face, 'M11 5l2-3 4 3-2 3z'],
+    ),
+  // Three slim rounds side by side.
+  steelRound: ({ face, light, dark }) =>
+    flat(
+      [face, 'M1 7l2-5 2 5v9H1zM7 7l2-5 2 5v9H7zM13 7l2-5 2 5v9h-4z'],
+      [light, 'M1 7l2-5v14H1zM7 7l2-5v14H7zM13 7l2-5v14h-2z'],
+      [dark, 'M1 14h4v2H1zM7 14h4v2H7zM13 14h4v2h-4z'],
+    ),
+  // One thick shell with fins.
+  explosiveShell: ({ face, light, dark }) =>
+    flat(
+      [dark, 'M4 17l2-5h6l2 5h-3l-1-2H8l-1 2z'],
+      [face, 'M5 6l4-5 4 5v5l-2 2H7l-2-2z'],
+      [light, 'M5 6l4-5v12H7l-2-2z'],
+      [dark, 'M5 7h8v1.5H5z'],
     ),
   // The guns as goods: the iron dome on its ring with the thick barrel, the steel box with the tube that leans out of it.
   turret: ({ face, light, dark }) =>

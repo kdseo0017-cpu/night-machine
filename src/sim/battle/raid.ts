@@ -16,6 +16,7 @@ import { covers, costAt } from './field';
 import { makeMonster, removeMonster } from './monsters';
 import { orderRepairs } from './jobs';
 import { remember, shareMood, wake } from './needs';
+import { loadsTurret } from './loading';
 import { interrupt, outfitFor } from './otters';
 import { isOutside } from './outside';
 import { tierOf } from './tier';
@@ -225,7 +226,7 @@ export function attack(g: Battle, { dirX, dirY, rescue }: Pick<RaidState, 'dirX'
   }
   // Everybody gets up but those on rest cure, who would lie down again at once. Work goes on until the lever goes down.
   for (const o of b.otters) if (!o.down && o.asleep && (o.activity !== 'cure' || b.leverDown)) wake(g, o, true);
-  if (b.leverDown) for (const o of b.otters) if (!o.down) interrupt(g, o);
+  if (b.leverDown) for (const o of b.otters) if (!o.down && !loadsTurret(o)) interrupt(g, o);
   // Whoever is outside runs in at once.
   for (const o of b.otters) if (isOutside(g, o)) o.lookAt = g.tick;
   ctx.emit({ type: 'raid.alarm', raid: index, dirX, dirY });
@@ -252,7 +253,8 @@ export function setLever(g: Battle, down: boolean): CommandResult {
   if (!down) releasePosts(g);
   for (const o of b.otters) {
     if (!down && !o.armed) o.sentAt = NOBODY;
-    if (!o.down && (down || !o.asleep)) interrupt(g, o);
+    // Whoever brings a turret its rounds sees that through.
+    if (!o.down && (down || !o.asleep) && !loadsTurret(o)) interrupt(g, o);
   }
   g.ctx.emit({ type: 'lever.changed', down });
   // What the fight broke is planned with the order, while the game is paused too.
@@ -327,7 +329,7 @@ export function endRaid(g: Battle, killed: boolean): void {
   for (const o of b.otters) {
     if (o.armed) {
       o.armed = false;
-      if (!b.leverDown && !o.down) interrupt(g, o);
+      if (!b.leverDown && !o.down && !loadsTurret(o)) interrupt(g, o);
     }
   }
   shareMood(g, cfg.day.mood.memories.victory?.mood ?? 0);

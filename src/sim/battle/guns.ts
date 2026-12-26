@@ -24,6 +24,7 @@ import { removeMonster } from './monsters';
 import { anchorMoves, onGround } from './travel';
 import { givePower, readPower, turretDraw, worthOf, type PowerClaim } from './power';
 import { moodStep, remember, shareMood } from './needs';
+import { hasShot, spendShot } from './rounds';
 import { evenChance, hitBonus, learn, shotRate } from './skills';
 import { allEyes, otterEyes } from './eyes';
 import type { Monster, Otter, RaidRecord } from './types';
@@ -286,7 +287,7 @@ function reload({ b, cfg, config, map }: Battle): void {
 
 /**
  * Every working turret, at the anchor and on the road: each looks for a target, the power that they may have goes to the most
- * urgent ones, whatever the lever (power.ts), and those that are on aim and fire, in tile order. A turret that had no target aims for its whole
+ * urgent ones, whatever the lever (power.ts), and those that are on aim and fire, in tile order. One without ammunition does nothing (rounds.ts). A turret that had no target aims for its whole
  * reload time first; losing all targets starts that over. A flame turret that rests keeps its aim and its power, so that
  * nothing else flickers on and off with it [ops, for testing]. While the anchor folds or is lowered none of them aims, fires
  * or draws power, but all reload, and fire at once when it is over.
@@ -326,7 +327,8 @@ export function runTurrets(g: Battle): void {
     const weapon = mount && !mount.wrecked ? cfg.weapons[mount.def] : undefined;
     if (!mount || !weapon) continue;
     const tile = Number(key);
-    const target = look(weapon, tile);
+    // Without a round it does not even aim [director 2026-12-26].
+    const target = hasShot(g, tile, mount.def) ? look(weapon, tile) : null;
     if (!target) {
       delete b.aiming[key];
       continue;
@@ -373,6 +375,7 @@ export function runTurrets(g: Battle): void {
     }
     // What this shot came late, by less than a tick, comes off the next one.
     aim.reload += shotTicks(g.config, weapon);
+    spendShot(g, tile, def);
     if (weapon.fire === 'flame') burn(g, def, weapon, tile, target);
     else if ('id' in target) {
       const { x, y } = gunPlace(g, tile);

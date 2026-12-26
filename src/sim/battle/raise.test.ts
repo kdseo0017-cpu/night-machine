@@ -8,7 +8,7 @@ import { checkBattle } from './invariants';
 import { shareOf, wreckPrice } from './jobs';
 import { buildProblem } from './placement';
 import { raisePrice, raiseSeconds } from './raise';
-import { bench, disarm, eventsOf, give, have, HOUSE, NO_RACKS, putBuilding, putObject, stageRaid, type Bench } from './testHelpers';
+import { arm, bench, disarm, eventsOf, give, have, HOUSE, NO_RACKS, putBuilding, putObject, stageRaid, type Bench } from './testHelpers';
 
 const B = battleConfig.battle;
 const board = (t: Bench): Board => readBattle(t.sim, t.world)!;
@@ -63,6 +63,7 @@ describe('drawing a better wall over a standing one', () => {
     const u = site({ steel: 25 });
     u.step({ type: 'rebuild.set', on: false });
     mount(u, u.at(0, 0))!.wrecked = true;
+    arm(u);
     u.step(draw('boundWall', u.at(0, 0)));
     u.until(() => done(u), u.seconds(200));
     expect([base(u, u.at(0, 0))!.def, mount(u, u.at(0, 0))!.wrecked]).toEqual(['boundWall', true]);

@@ -79,7 +79,7 @@ describe('the start', () => {
 
   it('is what was decided, pinned here and nowhere else', () => {
     expect([1 + S.modules.length, S.fuel, B.fuel.perHour, B.fuel.perModule, S.firstRaid]).toEqual([2, 300, 10, 5, { from: 42, to: 46, monsters: null }]);
-    expect(S.piles.map((p) => [p.item, p.amount])).toEqual([['stone', 400], ['steel', 300], ['preservedMeal', 29]]);
+    expect(S.piles.map((p) => [p.item, p.amount])).toEqual([['stone', 400], ['steel', 300], ['steelRound', 200] /* [ops, for testing] */, ['preservedMeal', 29]]);
     expect(['bed', 'gearRack', 'fuelTank'].map((def) => B.objects[def]!.cost)).toEqual([{ stone: 20 }, { steel: 25 }, { steel: 20 }]);
   });
 

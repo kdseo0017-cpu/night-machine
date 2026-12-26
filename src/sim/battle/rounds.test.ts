@@ -231,10 +231,10 @@ describe('who loads it', () => {
 
 describe('making it', () => {
   const work = (goods: Record<string, number>): Bench => {
-    const t = make({}, { targets: {}, turrets: [] });
-    putObject(t, 'workbench', 4, 6);
+    const t = make({}, { targets: {}, turrets: [], fuel: B.fuel.capacity, objects: BASE.objects.filter(({ def }) => ['heart', 'gearRack', 'rig', 'fuelTank'].includes(def)) });
+    putObject(t, 'workbench', 6, 1);
     let x = 1;
-    for (const [item, amount] of Object.entries(goods)) give(t, { tile: t.at(x++, 6) }, item, amount);
+    for (const [item, amount] of Object.entries(goods)) give(t, { tile: t.at(x++, 2) }, item, amount);
     setAll(t, { armed: false });
     return t;
   };

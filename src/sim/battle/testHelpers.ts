@@ -16,7 +16,7 @@ import { spanOf } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import { makeMonster } from './monsters';
 import { sideOf } from './raid';
-import { ammoOf } from './rounds';
+import { ammoOf, fillStores } from './rounds';
 import type { BattleState, DeckObject, Monster, Otter } from './types';
 
 export interface Bench {
@@ -404,6 +404,11 @@ export const DRIVING = B.fuel.perHour + B.growth.tiers[0]!.burns;
 export function setHour(t: Bench, hour: number): void {
   const perHour = t.config.battle.time.hourSeconds * t.config.tickRate;
   t.b.startTick = Math.round(hour * perHour) - t.world.clock.tick;
+}
+
+/** Full stores for all turrets that stand on the map now, for a test that has put them there or felled them itself. */
+export function arm(t: Bench): void {
+  fillStores(t.config.battle, t.world.state.map.mount, t.b);
 }
 
 /** Takes every turret and otter out of the fight, so monsters can work undisturbed. */

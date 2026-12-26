@@ -297,8 +297,8 @@ export type GameEventBody =
   | { type: 'module.closed'; index: number }
   | { type: 'otter.geared'; otter: number; outfit: 'work' | 'gear' }
   | { type: 'job.done'; kind: JobKind; tile: TileIndex }
-  /** A device finished a piece. */
-  | { type: 'device.made'; object: number; item: string }
+  /** A device finished a piece, or a batch. `second` = made in the other of the two ways of its recipe. */
+  | { type: 'device.made'; object: number; item: string; amount: number; second?: true }
   /** A research project is finished; `next` = the one that is worked at now, '' = none. */
   | { type: 'research.done'; project: string; next: string }
   /** An otter picked up (`put` false) or put down goods. `tile` = the rack or floor tile, -1 for a tray, a store or a plan. */

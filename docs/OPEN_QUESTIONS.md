@@ -1368,6 +1368,34 @@ Its price and its research are decided for testing (addendum 50). Mending a wrec
 
 - **LG-F1 *(mended 2026-12-26, `booth.test.ts`)* An otter that is walled in** on all four sides, by walls or furniture, cannot be got at by monsters, for they have no free tile to strike it from. A raid with nobody else left stands still then and ends by the net for stuck raids, with a fault in the log. That is older than the large guns, but a block of walls beside a firing step in a corner makes it easier to come by. It was seen in the lab only, which no longer builds such a base.
 
+## Ammunition for the turrets (2026-12-26)
+
+Decided in `docs/DECISIONS.md`, addenda 46 to 48 and 56: power is the condition to fire and ammunition is how long one can fire; one shot is one round; every turret holds a store of its own (basic turret 150, autocannon 450); otters load by hand, by themselves in a fight too; steel rounds feed basic turrets and autocannons, high-explosive shells (2 steel and fuel worth 6 a batch) feed mortars, flame turrets burn refined fuel; a batch of rounds takes ten minutes of the clock at most; a turret that has just been built is empty, the one the game starts with is full. The state and the reading for the screen are in `src/sim/battle/rounds.ts`, who loads in `loading.ts`, `mind.ts` and `work.ts`, all numbers in the config.
+
+### For testing [ops, 2026-12-26]
+
+- **AM-R1 The otters' guns need no ammunition** in this file. That is also the floor under everything: a base without steel can still defend itself a little.
+- **AM-R2 Batches.** 2 steel make 100 rounds in 10 minutes, and that from the start of the game; 2 steel and 6 raw fuel, or 2 refined when there is not enough raw fuel aboard, make 5 shells in 20 minutes, with the mortar's research.
+- **AM-R3 Stores.** 12 shells in a mortar; in a flame turret refined fuel for 60 seconds of burning.
+- **AM-R4 One raised again from its wreck is empty too** (`ammo.newIsFull` turns that round for both). 200 rounds lie among the goods of the first morning.
+- **AM-R5 Between raids** a turret under two thirds of its store calls for an otter: first of all hauling after the generator's fuel.
+- **AM-R6 In a raid** it calls under one third. The nearest otter that is free goes, one to a turret, and at most a third of those on their feet at a time, but always one.
+- **AM-R7 Loading** takes some seconds, from inside, on the floor beside the wall. The turret fires on meanwhile.
+- **AM-R8 Without a round** a turret does not aim, draws no power and is silent.
+
+### Claude's readings (built this way, not approved yet)
+
+- **AM-R9 Three seconds** of loading; the rounds go in all at once at the end.
+- **AM-R10 Who is not free in a raid**: whoever bleeds, helps, eats, sleeps, brings the generator its fuel, does something by the player's order, or was sent to a tile by the player. Whoever mends a wall or shoots at a monster of the player's choice goes only if nobody else can.
+- **AM-R11 The right click** on a turret sends the otter to load it, in combat gear too, however little is missing; afterwards it goes back to its place. A plan on that tile comes before it, dents in the wall come after it.
+- **AM-R17 The lever.** Whoever is loading when the lever moves or a raid begins or ends finishes that first. An order by the player breaks it off.
+- **AM-R18 Where to put a turret.** What the screen says about who would fire before a wall takes every turret for loaded.
+- **AM-R12 The way of the rounds.** A turret that is moved keeps them, one that is taken down gives them back, one whose wall falls loses them. One that is to be taken down gets no more.
+- **AM-R13 Stock.** What is in the turrets counts for no stock target and not for the fuel of the generator.
+- **AM-R14 Pieces.** Eight rounds take the room of one steel, a shell that of two. A piece of refined fuel gives a flame turret 6 seconds of burning; a piece that is begun is off the books.
+- **AM-R15 The presets** start with 400 rounds and some shells beside their full turrets.
+- **AM-R16 The bots** that plan a base keep half of what their turrets hold in stock, once they have a bench.
+
 ## Small windows (2026-12-25)
 
 The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.

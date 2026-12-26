@@ -335,6 +335,7 @@ export function placeTiles(g: Board, place: Place): TileIndex[] {
     const j = g.b.jobs.find((x) => x.id === place.id);
     return j ? siteTiles(g, j) : [];
   }
+  if (place.at === 'mount') return mountTiles(g, g.map.mount[String(place.id)]?.def ?? '', place.id);
   const o = g.d.objects.get(place.id);
   if (!o) return [];
   // What hangs on the hull is reached at its wall.
@@ -354,7 +355,13 @@ export function spotFor(g: Board, o: Otter, place: Place): TileIndex {
     const seat = closest(reach, seatsOf(g, place.id), (t) => mayStay(g, t) && !shut.has(t) && !others.has(t));
     if (seat) return seat.tile;
   }
-  return approach(g, reach, tiles, () => true)?.tile ?? -1;
+  // A turret is loaded from inside, from the floor beside its wall [ops 2026-12-26, for testing].
+  return approach(g, reach, tiles, place.at === 'mount' ? (t) => mayLoad(g, t) : () => true)?.tile ?? -1;
+}
+
+/** Floor on which an otter stands to load a turret. */
+export function mayLoad(g: Board, t: TileIndex): boolean {
+  return g.d.inside[t] === 1 && mayStay(g, t);
 }
 
 /** Floor to stand and work on: no door, and open to otters that walk by themselves. */

@@ -3,10 +3,11 @@
  * [director 2026-12-26]. Power is the condition to fire, ammunition is how long one can fire. Who brings it: ./loading.ts.
  */
 import type { BattleConfig, WeaponDef } from '../../config';
-import type { TileIndex } from '../map/types';
-import type { Board } from './battle';
+import type { MapState, TileIndex } from '../map/types';
+import type { Battle, Board } from './battle';
+import { change } from './goods';
 import { mountAt } from './mounts';
-import type { BattleState, Magazine } from './types';
+import type { BattleState, Goods, Magazine } from './types';
 
 type Known = Pick<Board, 'cfg' | 'b'>;
 
@@ -63,4 +64,57 @@ export function hasShot({ cfg, b }: Known, tile: TileIndex, def: string): boolea
   if (!ammo) return true;
   const magazine = b.magazines[String(tile)];
   return magazine !== undefined && (magazine.begun > 0 || piecesIn(magazine, ammo.item) > 0);
+}
+
+/** One shot of the turret on this tile: a new piece is begun when none is in use, and is off the books with that. */
+export function spendShot(g: Battle, tile: TileIndex, def: string): void {
+  const ammo = ammoOf(g.cfg, def);
+  const magazine = g.b.magazines[String(tile)];
+  if (!ammo || !magazine) return;
+  if (magazine.begun === 0) {
+    change(magazine.holds, ammo.item, -1);
+    change(g.b.used, ammo.item, 1);
+    magazine.begun = ammo.shots;
+  }
+  magazine.begun--;
+  if (!hasShot(g, tile, def)) g.ctx.emit({ type: 'turret.empty', tile });
+}
+
+/** A turret that has just been built or raised again gets its store: empty, unless the config says otherwise. */
+export function newMagazine(g: Battle, tile: TileIndex, def: string, full = g.cfg.ammo.newIsFull): void {
+  const ammo = ammoOf(g.cfg, def);
+  if (!ammo) return;
+  const holds: Goods = full ? { [ammo.item]: ammo.holds } : {};
+  change(g.b.made, ammo.item, holds[ammo.item] ?? 0);
+  g.b.magazines[String(tile)] = { holds, begun: 0 };
+}
+
+/** The turret on this tile falls, and its rounds with it. */
+export function loseMagazine(g: Battle, tile: TileIndex): void {
+  const lost = g.b.magazines[String(tile)];
+  if (!lost) return;
+  for (const item of Object.keys(lost.holds)) change(g.b.used, item, lost.holds[item] ?? 0);
+  delete g.b.magazines[String(tile)];
+}
+
+/** The stores of these turrets, as they are when all are full. */
+export function fullStores(cfg: BattleConfig, mount: MapState['mount']): BattleState['magazines'] {
+  const out: BattleState['magazines'] = {};
+  for (const key of Object.keys(mount).sort((x, y) => Number(x) - Number(y))) {
+    const m = mount[key];
+    const ammo = m && !m.wrecked ? ammoOf(cfg, m.def) : null;
+    if (ammo) out[key] = { holds: { [ammo.item]: ammo.holds }, begun: 0 };
+  }
+  return out;
+}
+
+/**
+ * Gives every turret that stands on this map a full store and takes away the stores of those that do not, for whoever puts
+ * turrets up without an otter: the layouts of the tools, and tests.
+ */
+export function fillStores(cfg: BattleConfig, mount: MapState['mount'], b: BattleState): void {
+  const book = (sign: number): void => Object.values(b.magazines).forEach((m) => Object.keys(m.holds).forEach((item) => change(b.made, item, sign * (m.holds[item] ?? 0))));
+  book(-1);
+  b.magazines = fullStores(cfg, mount);
+  book(1);
 }

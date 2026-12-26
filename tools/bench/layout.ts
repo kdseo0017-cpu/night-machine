@@ -11,6 +11,7 @@ import { materials } from '../../src/sim/battle/goods';
 import { makeObject } from '../../src/sim/battle/jobs';
 import { sideOf } from '../../src/sim/battle/raid';
 import { stepOf } from '../../src/sim/battle/raise';
+import { fillStores } from '../../src/sim/battle/rounds';
 import type { BattleState } from '../../src/sim/battle/types';
 import { placeBuilding, wreckTile } from '../../src/sim/map/edit';
 import type { MapState } from '../../src/sim/map/types';
@@ -457,6 +458,7 @@ export function stage(layout: Layout, monsters: Counts, side: Side, seed: number
     const mount = map.mount[String(tileOf(x))];
     if (mount) mount.wrecked = x.wrecked || mount.wrecked;
   }
+  fillStores(battle, map.mount, b);
   map.rev++;
   sortByTile(map);
   for (const o of layout.objects) b.objects.push(makeObject(battle, b.nextId++, o.def, tileOf(o), o.turned, o.flipped));

@@ -8,13 +8,15 @@ import type { TileIndex } from '../map/types';
 import { counting, ticks, type Battle, type Board } from './battle';
 import { hourTicks, takesWork } from './calendar';
 import { objectDef } from './derive';
-import { broughtFuels, choose, crewOf, deviceStatus, fuelUrgent, heartOf, inputsOf, leftFor, lotReady, matchedBy, nextPiece, pieceTicks, placeOffered, readiness, roomFor, stockFor } from './devices';
+import { batchesFor, broughtFuels, choose, crewOf, deviceStatus, fuelUrgent, heartOf, inputsNow, leftFor, lotReady, matchedBy, nextPiece, pieceTicks, placeOffered, readiness, roomFor, stockFor } from './devices';
 import { buildsOn, clearingTrip, isFetched, littered } from './clearing';
 import { cropCalls } from './crops';
 import { inOrder, moreWanted, owed, shareOf, underWay, wanted } from './food';
 import { amountOf, available, freshAt, givesBack, goodsAt, inside, keepsFor, kindsIn, missing, objectBusy, promised, rackAt, rankOf, room, samePlace, supplied } from './goods';
 import { cropLeaves, isAftermath, jobOpen, jobTakes, leaveWork, onHull, sideToClose, workable } from './jobs';
 import { findDig } from './outside';
+import { findLoading, loadTrip } from './loading';
+import { readAmmo } from './rounds';
 import { isOpen } from './research';
 import { otterFloor, siteTiles } from './placement';
 import { putDownLoad } from './otters';
@@ -151,7 +153,7 @@ function fuelTripTo(g: Board, o: Otter, heart: DeckObject): Trip | null {
 /** What a device has too little of in its tray to make a piece. */
 function lackingIn(g: Board, device: DeckObject, makes: string): { item: string; per: number }[] {
   const def = objectDef(g.cfg, device).device;
-  return def ? inputsOf(def, makes).filter((input) => inside(g, device, input.item) < input.per) : [];
+  return def ? inputsNow(g, device, makes).filter((input) => inside(g, device, input.item) < input.per) : [];
 }
 
 /** A trip for a kind of goods a device lacks to make a piece, or null when there is none within reach. */
@@ -165,7 +167,7 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string, in
   const { recipes } = def;
   // The one it has set out to make counts as made already.
   const own = underWay(g, device) ? device.makes : '';
-  const ahead = (x: string): number => moreWanted(g, x) + (x === own ? 1 : 0);
+  const ahead = (x: string): number => batchesFor(g.cfg, x, moreWanted(g, x)) + (x === own ? 1 : 0);
   // Without a limit it fetches for as many as it makes before it looks for other work.
   const session = Math.ceil((g.cfg.otter.stintHours * hourTicks(g.config)) / pieceTicks(g, def, makes));
   // A device that others compete with for its material takes no more than they leave.
@@ -173,7 +175,8 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string, in
   const free = def.dishes ? FAR : leftFor(g, device, input, makes);
   // Only for what this very device may begin here and has the rest for: what lies in it is out of everybody else's reach.
   const pieces = (x: string): number => (ahead(x) < Infinity && isOpen(g, x) && roomFor(g, device, x) ? Math.min(ahead(x), matchedBy(g, device, x, input.item)) : 0);
-  const all = !recipes ? FAR : ahead(makes) === Infinity ? Math.min(session, matchedBy(g, device, makes, input.item)) * input.per : def.makes.reduce((sum, x) => sum + (recipes[x]?.takes[input.item] ? pieces(x) * (recipes[x].takes[input.item] ?? 0) : 0), 0);
+  const taken = (x: string): number => inputsNow(g, device, x).find(({ item }) => item === input.item)?.per ?? 0;
+  const all = !recipes ? FAR : ahead(makes) === Infinity ? Math.min(session, matchedBy(g, device, makes, input.item)) * input.per : def.makes.reduce((sum, x) => sum + taken(x) * (taken(x) > 0 ? pieces(x) : 0), 0);
   const wish = Math.max(input.per, all) - has;
   const plans = !def.dishes && turnsOf(g).products.includes(makes);
   // Out of another tray it takes only what a plan waits for and nobody works with there.
@@ -184,7 +187,7 @@ function inputTrip(g: Board, reach: Reach, device: DeckObject, makes: string, in
   // it besides is only fetched when there is enough for a whole piece, wherever it lies.
   const { fuel, volume } = g.cfg.items[input.item] ?? { fuel: 0, volume: 0 };
   // For a plan it is enough when there is what the plan still needs, however much is ordered besides.
-  const least = plans ? Math.min(wish, Math.max(input.per, (owed(g, makes) + (makes === own ? 1 : 0)) * input.per) - has) : wish;
+  const least = plans ? Math.min(wish, Math.max(input.per, (batchesFor(g.cfg, makes, owed(g, makes)) + (makes === own ? 1 : 0)) * input.per) - has) : wish;
   const enough = (amount: number): boolean => amount >= least || amount * volume >= g.cfg.goods.lotVolume;
   if (!trip || fuel === 0 || def.takes?.item !== input.item || enough(trip.haul.amount)) return trip;
   // The nearest heap is too small: a load may lie further away.
@@ -350,7 +353,7 @@ function collecting(g: Board, reach: Reach): Trip | null {
     const device = o && objectDef(g.cfg, o).device;
     if (!device || !isOpen(g, makes)) continue;
     const place: Place = { at: 'object', id: o.id };
-    for (const input of inputsOf(device, makes)) {
+    for (const input of inputsNow(g, o, makes)) {
       // What benches make themselves they would only put out again, and fuel has tanks of its own.
       if (device.makes.includes(input.item) || isProvision(g, input.item)) continue;
       const short = input.per - stockFor(g, o, input.item);
@@ -586,7 +589,7 @@ function clearing({ g, reach }: Look): Trip | null {
 }
 
 /**
- * Fuel for the generator before all other goods. What keeps, and is no fuel, lies well enough on the floor while there is
+ * Fuel for the generator before all other goods, then rounds for the turrets. What keeps, and is no fuel, lies well enough on the floor while there is
  * something to build for this otter: else whoever has the lower mark at building would fill racks while plans wait. With
  * the highest mark at hauling it is carried all the same.
  */
@@ -595,6 +598,9 @@ function hauling(look: Look): Take | null {
   // The one at the generator goes first.
   const stoker = g.b.otters.some((x) => x !== o && isStoker(g, x) && x.marks.hauling !== 'never' && takesWork(g.config, g.b, g.ctx.world.clock, x));
   const fuel = g.b.fuel.ordered || (g.b.fuel.filling && !stoker) ? findFuelTrip(g, o) : null;
+  // Then the turrets, before all other goods. In a raid ./mind.ts sees to that.
+  const ammo = !fuel && !g.b.raid ? findLoading(g, o, reach) : null;
+  if (ammo) return () => takeTrip(o, ammo);
   // One whose building comes first anyway has found nothing there.
   const builds = !fuel && look.mark !== 'first' && o.marks.construction !== 'never' && MARKS.indexOf(o.marks.construction) > MARKS.indexOf(o.marks.hauling) && construction(look) !== null;
   const trip = fuel ?? tidy(g, reach, (from, item) => builds && from.at === 'tile' && !g.cfg.items[item]?.fuel && keepsFor(g.cfg, item) === null) ?? collecting(g, reach) ?? clearing(look);
@@ -658,6 +664,11 @@ export function findErrand(g: Battle, o: Otter, to: Errand): Take | null {
     const look = lookFrom(g, o);
     if (to.at === 'job') return construction(look, (j) => j.id === to.id, true);
     if (to.at === 'dig') return digging(look, to.id);
+    if (to.at === 'mount') {
+      const turret = readAmmo(g, to.id);
+      const trip = turret && loadTrip(g, o, turret, look.reach);
+      return trip && (() => takeTrip(o, trip));
+    }
     const device = g.d.objects.get(to.id);
     const column = device && objectDef(g.cfg, device).device?.column;
     return column ? atDevice(column, to.id)(look) : null;
@@ -709,6 +720,7 @@ export function columnOfErrand(g: Board, errand: Errand | null): Column | null {
   if (!errand) return null;
   if (errand.at === 'job') return 'construction';
   if (errand.at === 'dig') return 'mining';
+  if (errand.at === 'mount') return 'hauling';
   const device = g.d.objects.get(errand.id);
   return (device && objectDef(g.cfg, device).device?.column) || null;
 }

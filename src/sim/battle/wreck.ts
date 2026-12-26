@@ -7,6 +7,7 @@ import { opensWayIn, rollForHole } from './breach';
 import { dropJobsAt } from './jobs';
 import { mountAt } from './mounts';
 import { releasePlaces } from './monsters';
+import { loseMagazine } from './rounds';
 
 /** Wrecks the wall or door on a tile; the turret on it falls with it, a large one with any tile of its block. */
 export function wreck(g: Battle, tile: TileIndex): EditResult {
@@ -21,6 +22,7 @@ export function wreck(g: Battle, tile: TileIndex): EditResult {
     delete b.aiming[String(mount.tile)];
     if (b.fires) delete b.fires[String(mount.tile)];
     forgetTurret(g, mount.tile);
+    loseMagazine(g, mount.tile);
   }
   delete b.doors[key];
   dropJobsAt(g, tile);

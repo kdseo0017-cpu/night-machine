@@ -10,7 +10,7 @@ import type { BattleConfig } from '../../config';
 import type { TileIndex } from '../map/types';
 import { counted, type Board } from './battle';
 import { objectDef } from './derive';
-import { inputsOf } from './devices';
+import { batchOf, inputsNow } from './devices';
 import { amountOf, available, change, inside, kindsIn, missing, objectBusy, promised, recipeOf, rooted, total, trayRoom } from './goods';
 import { jobShut, jobTakes, rankOfJob } from './jobs';
 import type { DeckObject, Goods, Job } from './types';
@@ -88,8 +88,8 @@ function pool(g: Board, line: readonly Job[]): Pool {
       else if (o.on && !device?.dishes) change(out.trays, item, amountOf(o.holds, item));
     }
     if (!device || !rooted(g, o)) continue;
-    for (const input of inputsOf(device, o.makes)) change(out.left, input.item, -input.per);
-    if (o.on && !objectBusy(g, o)) change(out.soon, o.makes, 1);
+    for (const input of inputsNow(g, o, o.makes)) change(out.left, input.item, -input.per);
+    if (o.on && !objectBusy(g, o)) change(out.soon, o.makes, batchOf(cfg, o.makes));
   }
   return out;
 }
@@ -314,7 +314,7 @@ export function shareFor(g: Board, o: DeckObject, item: string, makes: string, a
  */
 export function leastShare(g: Board, item: string, makes: string, all: number): number {
   const others = Object.values(g.cfg.objects).some(({ device }) =>
-    device?.recipes ? Object.keys(device.recipes).some((x) => x !== makes && device.recipes?.[x]?.takes[item]) : device?.takes?.item === item && device.makes.some((x) => x !== makes),
+    device?.recipes ? Object.keys(device.recipes).some((x) => x !== makes && (device.recipes?.[x]?.takes[item] || device.recipes?.[x]?.or?.[item])) : device?.takes?.item === item && device.makes.some((x) => x !== makes),
   );
   return others ? 0 : g.b.jobs.reduce((left, j) => left - Math.max(0, missing(j, item)), all);
 }

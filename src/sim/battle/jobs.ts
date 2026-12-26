@@ -23,6 +23,7 @@ import { leftBy, mountAt, mountTiles } from './mounts';
 import { isRaise, mendOf, raisedTo, raisePrice, raiseSeconds, stepOf } from './raise';
 import { wake } from './needs';
 import { isOpen } from './research';
+import { newMagazine } from './rounds';
 import { raiseTier } from './tier';
 import { turnsOf } from './turns';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
@@ -149,7 +150,7 @@ function demolishTicks(g: Board, def: string): number {
 
 /**
  * Debug only: a turret stands on its walls at once, for a look at one that cannot be ordered yet. Nothing may be planned there,
- * and nobody fights. The books count what it costs as made and used up.
+ * and nobody fights. It is full. The books count what it costs as made and used up.
  */
 export function putTurret(g: Battle, tile: TileIndex, def: string): CommandResult {
   const { b, config, map } = g;
@@ -161,6 +162,7 @@ export function putTurret(g: Battle, tile: TileIndex, def: string): CommandResul
   if (!result.ok) return result;
   addAll(b.made, priceOf(g, def));
   addAll(b.used, priceOf(g, def));
+  newMagazine(g, tile, def, true);
   edited(g);
   return OK;
 }
@@ -563,6 +565,7 @@ function displaced(g: Board, j: Job): Pile {
   else if (j.kind === 'demolish') {
     const wrecked = (j.layer === 'mount' ? g.map.mount : g.map.base)[String(j.tile)]?.wrecked === true;
     back(refund(g, j.def, j.layer !== 'object' && wrecked));
+    if (j.layer === 'mount') back(g.b.magazines[String(j.tile)]?.holds ?? {});
     const o = j.layer === 'object' ? g.b.objects.find((x) => x.tile === j.tile && x.def === j.def) : undefined;
     if (o) back(o.holds, o.fresh);
     if (o && objectDef(g.cfg, o).rackVolume > 0) lying(j.tile);
@@ -713,16 +716,25 @@ function complete(g: Battle, j: Job): Pile {
     else delete b.crops[key];
     b.objectsRev++;
   } else if (isRaise(map, j)) raise(g, j);
-  else if (j.kind === 'build') placeBuilding(map, config, derived, j.tile, j.def);
+  else if (j.kind === 'build') {
+    placeBuilding(map, config, derived, j.tile, j.def);
+    if (j.layer === 'mount') newMagazine(g, j.tile, j.def);
+  }
   else if (j.kind === 'repair') {
     repairTile(map, config, derived, j.tile);
+    if (j.layer === 'mount') newMagazine(g, j.tile, j.def);
     // A door that fell while it stood open comes back open, and closes like any other.
     if (j.layer === 'base' && map.base[key]?.door?.open) b.doors[key] = ticks(config, g.cfg.door.closeSeconds);
   } else if (j.kind === 'move') {
     removeBuilding(map, config, derived, j.from, 'mount');
     placeBuilding(map, config, derived, j.tile, j.def);
+    // Its rounds come along.
+    const magazine = b.magazines[String(j.from)];
+    delete b.magazines[String(j.from)];
+    if (magazine) b.magazines[key] = magazine;
   } else {
     removeBuilding(map, config, derived, j.tile, j.layer);
+    if (j.layer === 'mount') delete b.magazines[key];
     if (j.layer === 'base') {
       delete b.damage[key];
       delete b.doors[key];

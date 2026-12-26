@@ -10,6 +10,7 @@ import type { Battle, Board } from './battle';
 import { runTurrets } from './guns';
 import { makeMonster } from './monsters';
 import { readPower, turretDraw } from './power';
+import { fullStores } from './rounds';
 import type { Job, Monster, TurretAim } from './types';
 
 /** A turret with a target. */
@@ -61,12 +62,12 @@ function before(g: Board, wall: TileIndex): Monster[] {
   return [...tiles].map((t, i) => makeMonster(g.config, i, g.cfg.raids.monster, t % d.width, Math.floor(t / d.width)));
 }
 
-/** Who would fire at monsters before `wall`, with the lever down and these turrets. */
+/** Who would fire at monsters before `wall`, with the lever down and these turrets, all of them loaded: it is asked where to put them. */
 export function firingBefore(g: Board, state: GameState, mount: Mounts, wall: TileIndex): Outlook {
   const map = { ...g.map, mount };
   // What the turrets have done and whom they were sent to stays with those of now.
   const { fires: _fires, byHand: _byHand, byPlace: _byPlace, loading: _loading, ...rest } = g.b;
-  const b = { ...rest, monsters: before(g, wall), aiming: {}, shells: [], leverDown: true, travel: { ...g.b.travel, phase: 'anchored' as const } };
+  const b = { ...rest, monsters: before(g, wall), aiming: {}, magazines: fullStores(g.cfg, mount), shells: [], leverDown: true, travel: { ...g.b.travel, phase: 'anchored' as const } };
   const then: GameState = { ...state, map, battle: b };
   // In the first tick with a target every turret still aims: nothing is fired and no chance is asked for.
   const ctx = {
