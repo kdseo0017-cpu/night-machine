@@ -1,0 +1,100 @@
+From 8b99321c7e91bd805012a0d8baedbd6494bbb34b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 17:04:25 +0000
+Subject: [PATCH] Autocannon: calmer in a close view
+
+In the closest view two guns that swing from target to target still counted 9 large flashes a second. The closer the view, the
+weaker now the fire at the mouth, the body of the stream and the sparks; from 20 tiles on (the view the game opens with)
+nothing changes. Counted at 11 tiles: at most 3 with two and with three guns.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01NHTeVs5ZufWb5hbJBT5HXX
+---
+ src/ui/look/fx/stream.ts | 25 +++++++++++++++----------
+ 1 file changed, 15 insertions(+), 10 deletions(-)
+
+diff --git a/src/ui/look/fx/stream.ts b/src/ui/look/fx/stream.ts
+index ff19576b..1eee42c6 100644
+--- a/src/ui/look/fx/stream.ts
++++ b/src/ui/look/fx/stream.ts
+@@ -38,7 +38,7 @@ const ROUND = { parts: 4, gap: [0.012, 0.029] as const, cone: 0.061, apart: 0.17
+  * wider it is close by, `calm` = what is left of it with flashes reduced. The tracers in it are thin and bright: seen one by
+  * one, they light up too little to make a place blink. [for testing: measured with tools/flash-check.mjs]
+  */
+-const BODY = { up: 0.25, down: 0.25, follows: 0.45, swings: 0.08, back: 0.5, wide: 0.8, color: [0.44, 0.19, 0.034] as Vec3, strands: 3, strand: 0.22, bright: [0.96, 0.5, 0.13] as Vec3, turns: 2.2, apart: 0.32, thick: 0.25, calm: 0.7 };
++const BODY = { up: 0.25, down: 0.25, follows: 0.45, swings: 0.08, back: 0.5, wide: 0.8, color: [0.44, 0.19, 0.034] as Vec3, strands: 3, strand: 0.22, bright: [0.96, 0.5, 0.13] as Vec3, turns: 2.2, apart: 0.32, thick: 0.25, closest: 0.25, calm: 0.7 };
+ /** Tiles from the top to the bottom of the picture between which a view is close. */
+ const CLOSE = [11, 20] as const;
+ /**
+@@ -62,7 +62,7 @@ const GAS = { life: 2.7, out: [0.7, 1.7] as const, size: [0.4, 1.5] as const, al
+  * over the desert. It comes up with the first shots and then stays; it breathes and does not blink; it sinks slowly, so that
+  * a change of target does not show in it, and turns after the barrel in `turns` seconds. `halo` = the glow at the mouth itself.
+  */
+-const GLOW = { near: 4.2, up: 0.25, down: 0.75, reach: 15, k: 62, more: 0.2, breath: 0.1, ahead: 1.6, over: 2.4, turns: 0.6, swing: 0.14, color: new THREE.Color('#ffdfb4'), halo: { size: 2.4, core: 0.75 } };
++const GLOW = { near: 4.2, up: 0.25, down: 0.75, reach: 15, k: 62, more: 0.2, breath: 0.1, ahead: 1.6, over: 2.4, turns: 0.6, swing: 0.14, closest: 0.1, color: new THREE.Color('#ffdfb4'), halo: { size: 2.4, core: 0.75 } };
+ /** Hot barrels smoke: from this heat on, how long after the last shot, seconds between two wisps and how long each lives. */
+ const HEAT = { from: 0.2, after: 0.2, until: 3.5, every: 0.08, life: 2.4, firing: 0.12 };
+ /**
+@@ -446,19 +446,24 @@ export class Streams {
+   draw(s: Strokes, show: Show, ground: number, sun: number, calm: boolean): void {
+     // The closer the view, the more of the screen each spark and each tracer lights up: then the body of the stream carries the fire.
+     const far = smoothstep(CLOSE[0], CLOSE[1], show.camera.view);
+-    const lit = (0.55 + 0.45 * far) * (calm ? 0.5 : 1);
++    // The fire at the mouth: less of it while the barrel swings, and in a close view.
++    const muzzle = (holds: number): number => {
++      const swing = GLOW.swing * (0.1 + 0.9 * far);
++      return (swing + (1 - swing) * holds) * (GLOW.closest + (1 - GLOW.closest) * far);
++    };
++    const lit = (0.22 + 0.78 * far) * (calm ? 0.5 : 1);
+     for (const r of this.rounds) {
+-      if (r.part === 0) this.leaves(s, r, sun, calm, show.mounts.get(r.gun), this.guns.get(r.gun)?.holds ?? 0);
++      if (r.part === 0) this.leaves(s, r, sun, calm, show.mounts.get(r.gun), muzzle(this.guns.get(r.gun)?.holds ?? 0));
+       this.flies(s, r, calm, far);
+       if (r.there) this.arrives(s, r, r.age - r.flight, r.outside ? ground : 0, sun, lit);
+     }
+     s.from(false);
+     for (const [key, g] of this.guns) {
+       const v = show.mounts.get(key);
+-      if (v && g.jet > 0.01) this.body(s, g, v, calm);
++      if (v && g.jet > 0.01) this.body(s, g, v, (calm ? BODY.calm : 1) * (BODY.closest + (1 - BODY.closest) * far));
+     }
+     for (const g of this.lit(show)) {
+-      const k = g.glow * this.breath(g.key, calm) * (calm ? 0.5 : 1) * (GLOW.swing + (1 - GLOW.swing) * g.holds);
++      const k = g.glow * this.breath(g.key, calm) * (calm ? 0.5 : 1) * muzzle(g.holds);
+       const p = reached(g.v, g.plan.mouth + 0.12, 0);
+       const { size, core } = GLOW.halo;
+       const dim = 1 - NEAR.dim * g.dims;
+@@ -479,7 +484,7 @@ export class Streams {
+   }
+ 
+   /** At the gun: the flame, a breath of gas. */
+-  private leaves(s: Strokes, r: Round, sun: number, calm: boolean, v: MountView | undefined, holds: number): void {
++  private leaves(s: Strokes, r: Round, sun: number, calm: boolean, v: MountView | undefined, bright: number): void {
+     const a = r.age;
+     // The flame sits on the mouth and turns with the barrel; its smoke stays where it was.
+     const bore = v ? v.angle : r.bore;
+@@ -492,7 +497,7 @@ export class Streams {
+       // The next shot takes over before this one is out.
+       const age = a / FLAME.life;
+       // Three at a time, each coming and going softly: together they are always as bright.
+-      const k = Math.sin(Math.PI * age) ** 2 * FLAME.k * (GLOW.swing + (1 - GLOW.swing) * holds) * (calm ? 0.45 : 1);
++      const k = Math.sin(Math.PI * age) ** 2 * FLAME.k * bright * (calm ? 0.45 : 1);
+       const [red, green, blue] = FLAME.color;
+       const some = (o: readonly [number, number], u: number): number => o[0] + (o[1] - o[0]) * u;
+       const g = (i: number, q: number): number => hash2(r.seed, q, 31 + 100 * i);
+@@ -542,10 +547,10 @@ export class Streams {
+   }
+ 
+   /** The body of the stream: it stands as long as the gun fires and only its brightness breathes, so that nothing of it blinks. */
+-  private body(s: Strokes, g: Gun, v: MountView, calm: boolean): void {
++  private body(s: Strokes, g: Gun, v: MountView, bright: number): void {
+     const p = reached(v, g.plan.mouth, 0);
+     const h0 = WALL_H + g.plan.up + v.rise;
+-    const k = g.jet * g.holds * (calm ? BODY.calm : 1);
++    const k = g.jet * g.holds * bright;
+     const [c, n] = [Math.cos(v.angle), Math.sin(v.angle)];
+     const far = g.end.far * 1.06;
+     // Two lengths over one another, one from each end: a streak swells along its way, two of them are even.
+-- 
+2.43.0
+
