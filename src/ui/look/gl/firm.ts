@@ -35,6 +35,8 @@ export function firm(material: THREE.ShaderMaterial): void {
 /** The base has this shape from now on. */
 export function firmBase(has: (x: number, y: number) => boolean, width: number, height: number): void {
   U.uFirmMap.value?.dispose();
+  U.uFirmMap.value = null;
+  if (!style.lines) return;
   const map = new THREE.DataTexture(new Uint8Array(width * height), width, height, THREE.RedFormat);
   const data = map.image.data as Uint8Array;
   for (let i = 0; i < data.length; i++) data[i] = has(i % width, Math.floor(i / width)) ? 255 : 0;
