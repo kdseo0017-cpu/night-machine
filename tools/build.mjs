@@ -135,7 +135,8 @@ else if (target === 'listen') {
 }
 else if (target === 'board') {
   const listen = join(root, 'tools', 'listen');
-  const stamp = process.argv[3] ?? new Date().toISOString().slice(5, 16).replace('T', ' ');
+  // The director reads Korean time.
+  const stamp = process.argv[3] ?? new Date(Date.now() + 9 * 3_600_000).toISOString().slice(5, 16).replace('T', ' ');
   const text = (await pageOf({ entry: join(listen, 'board.ts'), page: join(listen, 'board.html') })).replace('<!--__BAKED__-->', '').replace('<!--__STAMP__-->', stamp);
   writeFileSync(join(root, 'dist', 'sound-board.html'), text);
   console.log(`built dist/sound-board.html ${(text.length / 1024).toFixed(0)} KB`);

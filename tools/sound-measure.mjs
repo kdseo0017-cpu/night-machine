@@ -101,9 +101,10 @@ for (const [id, takes] of byId) {
 const fights = [
   ['a small fight', 'small', 1], ['a small fight, speed 6', 'small', 6], ['a big fight', 'big', 1], ['a big fight, speed 6', 'big', 6],
   ['with two autocannons', 'guns', 1], ['with two autocannons, speed 6', 'guns', 6],
+  ['40 turrets, 8 autocannons, 12 jets', 'swarm', 1], ['the same, speed 12', 'swarm', 12],
   ['with them, all at 100', 'guns', 1, { volumes: { volume: 1, music: 1 } }], ['with music', 'guns', 1, { volumes: { music: 0.7 } }],
 ];
-console.log('\nfight (15 s)                    loudness dB  loudest 50 ms  peak dB  samples at the limit  voices  ms per picture  ms per second of sound');
+console.log('\nfight (15 s)                         loudness dB  loudest 50 ms  peak dB  samples at the limit  voices  ms per picture  ms per second of sound');
 const mean = {};
 for (const [name, kind, speed, how] of fights) {
   const got = await page.evaluate(async ([k, s, h]) => { const r = await globalThis.board.render(k, s, 15, h); return { left: globalThis.text(r.left), right: globalThis.text(r.right), most: r.most, work: r.work, whole: r.whole }; }, [kind, speed, how ?? {}]);
@@ -119,7 +120,7 @@ for (const [name, kind, speed, how] of fights) {
     if (i % 2400 === 2399) { most = Math.max(most, part / 2400); part = 0; }
   }
   if (limit > 0) failed = true;
-  console.log(`${name.padEnd(30)} ${cell(10 * Math.log10(sum / l.length), 12)} ${cell(10 * Math.log10(most), 14)} ${cell(db(peak), 8)} ${cell(String(limit), 21)} ${cell(String(got.most), 7)} ${cell(got.work, 15, 3)} ${cell(got.whole, 23)}`);
+  console.log(`${name.padEnd(35)} ${cell(10 * Math.log10(sum / l.length), 12)} ${cell(10 * Math.log10(most), 14)} ${cell(db(peak), 8)} ${cell(String(limit), 21)} ${cell(String(got.most), 7)} ${cell(got.work, 15, 3)} ${cell(got.whole, 23)}`);
   mean[name] = 10 * Math.log10(sum / l.length);
 }
 

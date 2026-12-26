@@ -126,6 +126,8 @@ export interface MountView {
   shots: number;
   /** Seconds for which its jet of fire goes on burning; 0 = it has none. */
   burns: number;
+  /** The weapon whose jet it is. */
+  burner: string;
   /** Monster it fired at last. */
   target: number;
   /** Where the target was last seen. */
@@ -546,6 +548,7 @@ export class Show {
             m.shots++;
             this.fires(e.weapon, e.shooter, from);
           }
+          m.burner = e.weapon;
           // No further word comes while it rests: the jet ends with its last burst.
           const holds = e.last ? (cfg.weapons[e.weapon]?.shotSeconds ?? 0) : FLAME.holds;
           m.burns = holds;
@@ -792,7 +795,7 @@ export class Show {
   mountView(tile: number): MountView {
     let v = this.mounts.get(tile);
     if (!v) {
-      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0 };
+      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, burner: '', target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0 };
       this.mounts.set(tile, v);
     }
     return v;
@@ -1074,7 +1077,7 @@ export class Show {
       v.heat *= Math.exp(-dt / GUN.cool);
       const burnt = v.burns > 0;
       v.burns = Math.max(0, v.burns - dt);
-      if (burnt && v.burns === 0) this.falls(mount.def, { x, y });
+      if (burnt && v.burns === 0) this.falls(v.burner, { x, y });
       if (v.burns > 0 && v.aim) {
         v.heat = Math.min(1, v.heat + dt * FLAME.heats);
         this.swing(v, Math.atan2(v.aim.y - y, v.aim.x - x), dt, FLAME.heavy, FLAME.turns);

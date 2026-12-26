@@ -15,7 +15,7 @@ const byId = <T extends HTMLElement>(id: string): T => document.getElementById(i
 const GROUPS: readonly [string, string, readonly (readonly [EffectId, string])[]][] = [
   ['클릭과 명령', '가장 자주 듣는 소리입니다. 여러 번 빠르게 눌러 보십시오.', [['click', '버튼 · 탭'], ['place', '건설 놓기'], ['cancel', '취소'], ['refuse', '안 됨'], ['speed', '배속'], ['pause', '일시정지'], ['breaker', '전기 부족 알림']]],
   ['레버와 신호', '레버를 내리면 발전기 울림도 함께 가라앉습니다.', [['leverDown', '전투 레버 내림'], ['leverUp', '전투 레버 올림'], ['alarm', '습격 경보'], ['warning', '어둠 예고 (멀리서)'], ['notice', '알림 (연구 끝 등)'], ['relay', '전등 꺼짐'], ['lampOn', '전등 켜짐'], ['wake', '포탑 깨어남'], ['powerOn', '발전기 켜짐'], ['powerOff', '발전기 꺼짐'], ['raised', '발전기 단계 올림'], ['darkFalls', '어둠이 옴'], ['lightReturns', '빛이 돌아옴'], ['lost', '패배']]],
-  ['전투', '벽이 무너지는 소리와 수달이 쓰러지는 소리는 다른 소리를 누르고 들립니다.', [['wallHit', '벽 맞음'], ['collapse', '벽 무너짐'], ['death', '몬스터 죽음'], ['hit', '총알 맞음'], ['glance', '총알 튕김'], ['otterHit', '수달 맞음'], ['otterDown', '수달 쓰러짐'], ['gear', '무장'], ['wave', '충격파']]],
+  ['전투', '벽이 무너지는 소리와 수달이 쓰러지는 소리는 다른 소리를 누르고 들립니다.', [['wallHit', '벽 맞음'], ['collapse', '벽 무너짐'], ['death', '괴이 죽음'], ['hit', '총알 맞음'], ['glance', '총알 튕김'], ['otterHit', '수달 맞음'], ['otterDown', '수달 쓰러짐'], ['gear', '무장'], ['wave', '충격파']]],
   ['작업', '화면을 가까이 했을 때만 들립니다.', [['dig', '캐기'], ['dug', '캐기 끝 · 굴착기'], ['crush', '궤도에 깔린 돌'], ['build', '건설 중'], ['mend', '수리 중'], ['built', '건설 끝'], ['machine', '작업대'], ['smelt', '제련기'], ['cook', '조리대'], ['refine', '정제기'], ['anchorUp', '앵커 접기 (5초)'], ['anchorDown', '앵커 내리기 (5초)'], ['driveOff', '출발']]],
 ];
 
@@ -32,7 +32,8 @@ const LETTERS = ['가', '나', '다'] as const;
 
 /** A fight as the game would sound it, without the game: guns that fire by their own clocks, and what comes back. */
 class Fight {
-  kind: '' | 'small' | 'big' | 'guns' = '';
+  /** 'swarm' is only for the measurements: more than any base has. */
+  kind: '' | 'small' | 'big' | 'guns' | 'swarm' = '';
   speed = 1;
   private readonly guns: { name: EffectId; at: Spot; every: number; left: number }[] = [];
   private readonly due: { left: number; what: () => void }[] = [];
@@ -50,7 +51,7 @@ class Fight {
     this.speed = speed;
     if (!kind) return;
     const place = (): Spot => ({ x: Math.random() * 24 - 12, y: Math.random() * 12 - 6 });
-    const [turrets, otters, mortars, flames] = kind === 'small' ? [3, 2, 0, 0] : [10, 4, 2, 3];
+    const [turrets, otters, mortars, flames] = kind === 'small' ? [3, 2, 0, 0] : kind === 'swarm' ? [40, 9, 10, 12] : [10, 4, 2, 3];
     const add = (n: number, name: EffectId, every: number): void => {
       for (let i = 0; i < n; i++) this.guns.push({ name, at: place(), every, left: Math.random() * every });
     };
@@ -58,7 +59,7 @@ class Fight {
     add(otters, 'otterGun', 0.625);
     add(mortars, 'mortar', 4);
     this.flames = Array.from({ length: flames }, (_, i) => ({ at: place(), left: i * 1.4 }));
-    this.cannons = kind === 'guns' ? [{ at: { x: -5, y: 0 }, left: 0.5 }, { at: { x: 6, y: 2 }, left: 2 }] : [];
+    this.cannons = kind === 'guns' ? [{ at: { x: -5, y: 0 }, left: 0.5 }, { at: { x: 6, y: 2 }, left: 2 }] : kind === 'swarm' ? Array.from({ length: 8 }, (_, i) => ({ at: place(), left: i * 0.3 })) : [];
     this.lose = { wall: 4, otter: 9 };
   }
 
@@ -128,8 +129,11 @@ class Fight {
     for (const f of this.flames) if ((f.left -= passed) <= 0) (f.left = 6), this.jet(f.at);
     for (const c of this.cannons) if ((c.left -= passed) <= 0) (c.left = 5 + Math.random() * 2), this.saw(c.at, 2.5 + Math.random() * 2);
     const big = this.kind !== 'small';
-    if (often(big ? 3 : 0.6)) sound.play('death', near());
-    if (often(big ? 5 : 0.8)) sound.play('wallHit', near(), Math.random());
+    // Two hundred at the walls strike and fall in every picture.
+    for (let i = 0; i < (this.kind === 'swarm' ? 6 : 1); i++) {
+      if (often(big ? 3 : 0.6)) sound.play('death', near());
+      if (often(big ? 5 : 0.8)) sound.play('wallHit', near(), Math.random());
+    }
     if (!big) return;
     if ((this.lose.wall -= passed) <= 0) {
       this.lose.wall = 7;

@@ -78,6 +78,29 @@ const fast = await count(4);
 expect(slow.n > 0 && fast.n / 4 < (slow.n / 6) * 2, `six times as fast is no hail: ${(slow.n / 6).toFixed(1)} sounds a second at 1, ${(fast.n / 4).toFixed(1)} at 6`);
 expect(Math.max(slow.most, fast.most) <= 40, `voices at once: ${slow.most} and ${fast.most}`);
 console.log('heard:', JSON.stringify((await effects()).heard));
+
+// Two hundred at once against another base, as fast as it goes.
+await page.reload();
+await page.waitForTimeout(500);
+await page.click(AT.startLast);
+if (await page.isVisible(AT.freshYes)) await page.click(AT.freshYes);
+if (await page.isVisible(AT.begin)) await page.click(AT.begin);
+await until((e) => e.ready, 30);
+await page.evaluate(() => globalThis.nightMachine.send({ type: 'debug.raid', count: 200 }));
+let crowd = 0;
+let monsters = 0;
+for (const end = Date.now() + 40_000; Date.now() < end; await page.waitForTimeout(100)) {
+  crowd = Math.max(crowd, (await effects()).voices);
+  monsters = Math.max(monsters, await page.evaluate(() => globalThis.nightMachine.monsters().length));
+  await page.evaluate(() => {
+    if (document.querySelector('#pause')?.classList.contains('on')) document.querySelector('#pause').click();
+    document.querySelector('[data-speed="12"]').click();
+  });
+  const { raid: on, down } = await raid();
+  if (on && !down) await page.keyboard.press('KeyL');
+}
+expect(monsters >= 200 && crowd <= 40, `voices at once with ${monsters} monsters at speed 12: ${crowd}`);
+console.log('heard:', JSON.stringify((await effects()).heard));
 await chrome.close();
 console.log(failed ? `${failed} not as it should be` : 'all right');
 process.exitCode = failed ? 1 : 0;
