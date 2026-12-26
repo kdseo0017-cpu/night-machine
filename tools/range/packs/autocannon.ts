@@ -47,11 +47,16 @@ function thump(audio: BaseAudioContext, out: AudioNode, at: number, from: number
   osc.stop(at + seconds + 0.03);
 }
 const sounds: Record<string, Voice> = {
-  // Twelve of these a second run into one another: short, dry, with little iron in it.
+  // A low tearing: every shot is torn into five beats, sixty a second, so that twelve shots run into one.
   burst(audio, out, at, power, hiss) {
-    thump(audio, out, at, 128, 58, 0.085, 0.42 * power);
-    noise(audio, out, hiss, at, 'lowpass', 3000, 380, 0.075, 0.36 * power);
-    noise(audio, out, hiss, at, 'bandpass', 2300, 1100, 0.03, 0.2 * power, 1.1);
+    for (let i = 0; i < 5; i++) {
+      const t = at + i / 60 + 0.0016 * Math.sin(at * 311 + i * 2.4);
+      const k = power * (i === 0 ? 1 : 0.72 + 0.16 * Math.sin(at * 97 + i));
+      thump(audio, out, t, 104, 52, 0.034, 0.3 * k, 'triangle');
+      noise(audio, out, hiss, t, 'lowpass', 1500, 260, 0.024, 0.42 * k);
+      noise(audio, out, hiss, t, 'bandpass', 720, 420, 0.018, 0.2 * k, 1.6);
+    }
+    thump(audio, out, at, 62, 40, 0.13, 0.3 * power);
   },
   bite(audio, out, at, power, hiss) {
     noise(audio, out, hiss, at, 'bandpass', 1500, 500, 0.07, 0.2 * power, 1);
@@ -89,6 +94,10 @@ class Range implements Trial, Harm {
   left(id: number): number {
     const { hp, share } = this.kind(id);
     return Math.ceil(hp / (DAMAGE * share * HITS));
+  }
+  worn(id: number): number {
+    const { hp } = this.kind(id);
+    return 1 - hp / (monsters[this.field.kind?.(id) ?? '']?.hp ?? 50);
   }
   /** On average as much gets through as the rule says: a round either bites with all it has, or it skips off and only scratches. */
   strikes(id: number, angle: number): Outcome {
