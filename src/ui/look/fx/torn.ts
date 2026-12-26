@@ -99,7 +99,7 @@ const FRAG = /* glsl */ `
     float rough = q * 0.72 + (big - 0.5) * 0.9 + (mid - 0.5) * 0.35, grow = smoothstep(0.0, 4.6, uOn);
     #ifdef PRINT
     // what stays is no disc: bays run into it, and it thins out in grains (the vapour still hides the change)
-    rough += (fb(g * 0.27 + 61.0) - 0.5) * 1.5 * smoothstep(0.3, 1.0, q) + (fine - 0.5) * 0.5 + (n2(g * 9.0) - 0.5) * 0.35;
+    rough += (fb(g * 0.27 + 61.0) - 0.5) * 1.5 * smoothstep(0.3, 1.0, q) + (fine - 0.5) * 0.3 + (n2(g * 6.0) - 0.5) * 0.12;
     #endif
     // char: thick in the middle, blown out in tongues
     float tongue = fb(at / max(length(at), 0.3) * 3.4 + 23.0), burnt = smoothstep(1.55 + 0.9 * (tongue - 0.4), 0.75, rough) * smoothstep(0.05, 0.9, uOn);
