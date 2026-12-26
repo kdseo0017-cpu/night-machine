@@ -1,0 +1,1750 @@
+From 77b22d897c7c6df569f12413bde26d10e2d7fa1d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 11:01:32 +0000
+Subject: [PATCH 1/3] The autocannon's body, and its rounds on their way
+
+The gun of six barrels stands on its block of walls: plate and hopper lie out toward the field, the house turns, the
+bundle spins up and runs down, its lamp, its wreck (which leans over a gap in its block), its piece at the workbench
+and in the paws. Neighbours whose barrels could cross stand one a little higher. Its rounds are drawn on their way and
+end on the near side of whom the simulation says; a miss goes into the ground beside it. Looks only: no rule, no
+state, no number of the simulation, the hash is that of before.
+
+The marks of the three carried guns in tools/check/approved.txt are written anew: they are taken of the whole set of carried
+guns, which has a fourth member now. With the autocannon's left out all the old marks come back, so none of the three looks
+different.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01NHTeVs5ZufWb5hbJBT5HXX
+---
+ src/ui/look/fx.ts                    |  14 +-
+ src/ui/look/fx/stream.ts             | 447 +++++++++++++++++++++++++++
+ src/ui/look/groundsigns.ts           |   3 +-
+ src/ui/look/kit/index.ts             |   2 +-
+ src/ui/look/kit/things.ts            |  31 +-
+ src/ui/look/kit/types.ts             |  30 +-
+ src/ui/look/look.test.ts             |  35 ++-
+ src/ui/look/models/index.d.ts        |  14 +
+ src/ui/look/models/index.js          |   1 +
+ src/ui/look/models/kit/autocannon.js | 279 +++++++++++++++++
+ src/ui/look/models/kit/kit.js        |   2 +-
+ src/ui/look/models/kit/monster.js    |   6 +-
+ src/ui/look/models/kit/piece.js      |   5 +-
+ src/ui/look/models/kit/shelled.js    |   5 +-
+ src/ui/look/painter.ts               |   6 +-
+ src/ui/look/portraits.ts             |   2 +-
+ src/ui/look/strokes.ts               |   8 +-
+ src/ui/look/world.ts                 |  41 ++-
+ src/ui/looks.ts                      |   4 +-
+ src/ui/painter.ts                    |   7 +-
+ src/ui/show.ts                       |  81 ++++-
+ src/ui/sound.ts                      |  10 +-
+ tools/check/approved.txt             |   6 +-
+ 23 files changed, 978 insertions(+), 61 deletions(-)
+ create mode 100644 src/ui/look/fx/stream.ts
+ create mode 100644 src/ui/look/models/kit/autocannon.js
+
+diff --git a/src/ui/look/fx.ts b/src/ui/look/fx.ts
+index 40352334..ab852859 100644
+--- a/src/ui/look/fx.ts
++++ b/src/ui/look/fx.ts
+@@ -15,6 +15,7 @@ import { flight, type Show, waveFront } from '../show';
+ import { mortar, turret } from './models';
+ import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
+ import { Flames } from './flames';
++import { Streams } from './fx/stream';
+ import { kitOf } from './kit';
+ import { loadBake, type Bake } from './gl/baked';
+ import { Bend } from './gl/bend';
+@@ -222,6 +223,8 @@ export interface Dying {
+   thrown: Throw;
+   /** 0-1. */
+   heat: number;
++  /** 0-1: how much of it was knocked off before it died. */
++  worn: number;
+ }
+ /** How far a shell throws a dead one, how high (tiles), and for how many seconds. [Claude, for testing] */
+ const FLING = { far: 1.5, up: 0.8, seconds: 0.45 };
+@@ -258,6 +261,7 @@ export class LookFx {
+   private readonly s: Strokes;
+   private readonly motes: Motes;
+   readonly flames: Flames;
++  private readonly streams = new Streams(kitOf, (x, y) => this.aboard(x, y));
+   private readonly over = new THREE.Scene();
+   private clouds_: Cloud[] = [];
+   private bake: Bake | null = null;
+@@ -311,6 +315,7 @@ export class LookFx {
+         this.add('lever', heart, 0, 1);
+       },
+       shot: (from, to, byHand, hit, glances) => this.shoot(from, to, byHand, hit, glances),
++      streamed: (round) => this.streams.fired(round, this.rush),
+       flamed: (tile, from, angle, range, holds) => this.flames.burns(tile, from, angle, range, holds),
+       waved: (from, angle, reach, wide) => {
+         const [x, y] = [from.x + Math.cos(angle) * 0.75, from.y + Math.sin(angle) * 0.75];
+@@ -329,9 +334,9 @@ export class LookFx {
+         if (this.blasts.length > 12) this.blasts.shift();
+         this.knock('blast', at);
+       },
+-      monsterDied: (id, def, at, angle, { after, thrown, heat }) => {
++      monsterDied: (id, def, at, angle, { after, thrown, heat, worn }) => {
+         this.add('death', at, angle, thrown, -after, undefined, { heat, heavy: lookOf(def).shell === true });
+-        this.dying.push({ id, def, x: at.x, y: at.y, age: -after, heat, thrown: { angle, k: thrown * (kitOf(def).light?.(id) ?? 1) } });
++        this.dying.push({ id, def, x: at.x, y: at.y, age: -after, heat, worn, thrown: { angle, k: thrown * (kitOf(def).light?.(id) ?? 1) } });
+       },
+       wallStruck: (at, dx, dy, crowd) => this.add('strike', at, Math.atan2(-dy, -dx), crowd),
+       wrecked: (at) => {
+@@ -440,6 +445,7 @@ export class LookFx {
+     this.waves = [];
+     this.blasts = [];
+     this.flames.clear();
++    this.streams.clear();
+     this.jolt.rest();
+     this.pace = { x: 0, y: 0, speed: 0 };
+   }
+@@ -459,6 +465,7 @@ export class LookFx {
+     this.blasts = this.blasts.filter((p) => p.age < 40);
+     for (let i = 0; i < this.blasts.length - KEPT; i++) (this.blasts[i] as Blast).worn += dt * 1.5;
+     this.flames.update(show, dt);
++    this.streams.update(board, show, dt, this.rush, this.dying);
+     // The ground takes along what lies on it.
+     const { passed, pace } = { passed: show.passed, pace: this.pace };
+     if (passed.gone !== 0) {
+@@ -466,6 +473,7 @@ export class LookFx {
+         p.x -= passed.x;
+         p.y -= passed.y;
+       };
++      this.streams.slide(passed);
+       for (const p of this.happenings) if (p.outside) slide(p);
+       for (const p of this.dying) if (!this.aboard(p.x, p.y)) slide(p);
+       for (const p of this.blasts) if (p.outside) slide(p);
+@@ -493,6 +501,7 @@ export class LookFx {
+       if (p.age < flame.life && !p.echo) rig.flash(p.x0 + Math.cos(p.angle) * 0.15, p.h0, p.y0 + Math.sin(p.angle) * 0.15, lamp.reach, FLASH.muzzle, lamp.k * p.light * (1 - smoothstep(0.35, 1, p.age / flame.life)) * (calm ? 0.5 : 1));
+     }
+     this.flames.light(rig, calm);
++    this.streams.light(rig, show, calm);
+     for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * MOUTH.ahead, WALL_H + MOUTH.up + 0.1, p.y + Math.sin(p.angle) * MOUTH.ahead, 4, FLASH.muzzle, 11 * p.k * (1 - p.age / 0.16) * spike);
+     for (const p of this.blasts) {
+       if (p.age > 2) continue;
+@@ -531,6 +540,7 @@ export class LookFx {
+     const sun = Math.min(1, tier.sun.r / DAY.sun.r);
+     this.breath = [0, 1, 2].map((i) => (SOOT[i] as number) + ((SMOKE[i] as number) - (SOOT[i] as number)) * sun) as [number, number, number];
+     for (const p of this.shots) this.drawShot(p, ground);
++    this.streams.draw(s, show, ground, sun, this.calm);
+     for (const p of this.thumps) this.drawThump(p);
+     for (const shell of show.shells) {
+       const u = flown(shell, tick);
+diff --git a/src/ui/look/fx/stream.ts b/src/ui/look/fx/stream.ts
+new file mode 100644
+index 00000000..0756324b
+--- /dev/null
++++ b/src/ui/look/fx/stream.ts
+@@ -0,0 +1,447 @@
++/**
++ * The fire of the guns that send out a stream of rounds (`KitThing.stream`): each round on its way, what it does to whom it
++ * strikes or to the ground beside it, the flame and the light at the muzzle, the empty cases, the smoke of hot barrels
++ * (docs/DECISIONS.md, 2026-12-26, addenda 47, 49 and 52). When a gun fires, at whom and whether it hits is the simulation's
++ * alone; this draws one round for each of its words (`Cues.streamed`). Everything is made of the pooled strokes of ../strokes.ts.
++ * [All numbers: Claude, for testing]
++ */
++import * as THREE from 'three';
++import type { Board } from '../../../sim/battle/battle';
++import type { Cues } from '../../painter';
++import { turretSpot } from '../../parts';
++import { type MountView, type Show, STREAM_FIRE } from '../../show';
++import { GROUND_Y, WALL_H } from '../dims';
++import type { Vec3 } from '../gl/geo';
++import { SHAPE } from '../gl/sprites';
++import type { KitModule } from '../kit/types';
++import type { LightRig } from '../lights';
++import type { StreamPlan } from '../models';
++import { hash2, smoothstep } from '../noise';
++import type { Burst, Strokes } from '../strokes';
++
++const TAU = Math.PI * 2;
++/**
++ * Each shot is seen as two streaks: a bright one with its tail,
++ * and `gap` tiles behind it a thin one, a little beside it. What they flew through glows on for a moment, `trace` tiles
++ * long, so that the eye sees one stream.
++ */
++const ROUND = { head: 0.7, tail: 1.9, wide: 0.13, gap: [0.75, 1.25] as const, aside: 0.07, trace: 6 };
++/**
++ * A round that hits is gone: it ends on the near side of the body, `near` tiles before its middle. One that misses goes
++ * into the ground beside its target, `aside` tiles from it and never more than `past` tiles on; a row of misses walks along
++ * with the fire [director 2026-12-26]. It passes nobody: where another body (`body` = half its width) stands in its line, it
++ * falls on the other side, or `short` tiles before that one.
++ */
++const ENDS = { near: 0.26, body: 0.3, aside: [0.56, 0.76] as const, past: 0.85, row: 6, short: 0.45, bounce: 0.14 };
++/**
++ * The fire at the muzzle, ragged and small: each round leaves another barrel, with a few tongues of its own that differ in
++ * length, side and heat, and a few more through the holes of the clamp, mostly on one side. Never the same twice, never a star.
++ */
++const FLAME = { life: 0.1, tongues: [2, 4] as const, long: [0.18, 0.95] as const, lean: 1, wide: [0.1, 0.24] as const, color: [3.6, 2.05, 0.7] as const, jets: [2, 4] as const, side: [0.14, 0.5] as const, steady: 0.6 };
++const GAS = { life: 0.7, size: 0.24, alpha: 0.13 };
++/**
++ * The light on wall, ground and monsters: one glow for guns that stand together, before their mouths, so that it reaches out
++ * over the desert. It comes up with the first shots and then stays; it breathes and does not blink; it sinks slowly, so that
++ * a change of target does not show in it. `halo` = the glow at the mouth itself.
++ */
++const GLOW = { near: 4.2, up: 0.25, down: 0.75, reach: 11, k: 30, more: 0.25, breath: 0.14, ahead: 1.5, over: 1.8, color: new THREE.Color('#ffd9a0'), halo: { size: 1.9, core: 0.62 } };
++/** Hot barrels smoke: from this heat on, how long after the last shot, seconds between two wisps and how long each lives. */
++const HEAT = { from: 0.2, after: 0.2, until: 1.5, every: 0.09, life: 2.2, firing: 0.2 };
++/**
++ * The empty cases stay for a while: some on the block of wall round the gun, the others on the deck at its foot. `near` and
++ * `far` = how hard they are thrown for that. From five guns on every other one is enough: the whole base shares the pool.
++ */
++const CASE = { size: 0.15, life: 5, floor: 0.02, many: 4, stays: 0.4, near: 0.55, far: 2.3, most: 330 };
++/** What a round knocks out of a black shell, and out of a bare body. */
++const CHIPS: Burst = { out: [1.2, 3.4], up: [1.4, 3.4], size: [0.06, 0.15], life: 1.1, hot: 0, color: [0.085, 0.085, 0.09], tone: [0.6, 1.6] };
++const HOT: Burst = { out: [2, 5], up: [1.6, 4], size: [0.035, 0.075], life: 0.8, hot: 1, glow: 0.75, color: [0.1, 0.095, 0.09], tone: [0.8, 1.2] };
++const PIECES: Burst = { out: [0.9, 3], up: [1.6, 3.6], size: [0.09, 0.22], life: 1.5, hot: 0, color: [0.1, 0.094, 0.088], tone: [0.7, 1.6] };
++const CLODS: Burst = { out: [0.6, 2.4], up: [1.6, 3.8], size: [0.05, 0.16], life: 1.3, hot: 0, color: [0.23, 0.15, 0.09], tone: [0.5, 1.2], from: 0.1 };
++const SOIL: Vec3 = [0.27, 0.195, 0.13];
++const ASH: Vec3 = [0.1, 0.096, 0.09];
++const SMOKE: Vec3 = [0.3, 0.29, 0.28];
++/** A round that glances off, in a short bright line: tiles a second, seconds, how long the streak is. */
++const SKIP = { speed: 17, life: 0.11, long: 0.7, up: 0.5 };
++/** The spark on whoever is struck: small, sharp, short. */
++const SPARK = { size: 0.46, life: 0.1 };
++const LIFE = 1.4;
++
++/** Rounds that are kept, the wisps, and how many times its normal speed the game may run at before less is drawn. */
++const MOST = { rounds: 260, wisps: 160, rush: 3 };
++
++type Word = Parameters<NonNullable<Cues['streamed']>>[0];
++interface Round {
++  x0: number; y0: number; h0: number;
++  x1: number; y1: number; h1: number;
++  angle: number;
++  /** Where the barrel pointed: flame and gas leave along it. */
++  bore: number;
++  age: number;
++  flight: number;
++  seed: number;
++  /** -1 = nobody: the ground. */
++  target: number;
++  /** Where it ends, seen from the middle of its target: that one walks on while the round is on its way. */
++  off: { x: number; y: number };
++  hit: boolean;
++  skips: boolean;
++  there: boolean;
++  outside: boolean;
++  plan: StreamPlan;
++}
++interface Gun {
++  plan: StreamPlan;
++  glow: number;
++  wisp: number;
++  shots: number;
++}
++interface Case { x: number; y: number; h: number; turn: number; floor: number; far: number; seed: number; age: number }
++interface Wisp { x: number; y: number; h: number; age: number; seed: number; k: number }
++/** One that stands until the round that kills it is there. */
++interface Doomed { id: number; x: number; y: number; age: number; worn: number }
++interface Spot { x: number; y: number }
++
++const reached = (v: MountView, ahead: number, side: number): Spot => {
++  const [c, s] = [Math.cos(v.angle), Math.sin(v.angle)];
++  return { x: v.at.x + c * ahead - s * side, y: v.at.y + s * ahead + c * side };
++};
++
++export class Streams {
++  private readonly guns = new Map<number, Gun>();
++  private rounds: Round[] = [];
++  private wisps: Wisp[] = [];
++  private cases: Case[] = [];
++  private missed = 0;
++  private seeds = 1;
++  private now = 0;
++  private show: Show | null = null;
++
++  constructor(
++    private readonly kitOf: (def: string) => KitModule,
++    private readonly aboard: (x: number, y: number) => boolean,
++  ) {}
++
++  clear(): void {
++    this.guns.clear();
++    this.rounds = [];
++    this.wisps = [];
++    this.cases = [];
++  }
++
++  /** The simulation says: one more round. */
++  fired(w: Word, rush: number): void {
++    const { stream: plan } = this.kitOf(w.weapon);
++    if (!plan) return;
++    let g = this.guns.get(w.gun);
++    if (!g) this.guns.set(w.gun, (g = { plan, glow: 0, wisp: 0, shots: 0 }));
++    const { rise } = this.show?.mounts.get(w.gun) ?? { rise: 0 };
++    const seed = this.seeds++;
++    const h = (k: number): number => hash2(seed, k, 11);
++    const [c, s] = [Math.cos(w.angle), Math.sin(w.angle)];
++    const at = (ahead: number, side: number): Spot => ({ x: w.from.x + c * ahead - s * side, y: w.from.y + s * ahead + c * side });
++    const from = at(plan.mouth, 0);
++    // Whoever stands under the muzzle is hit along the barrel: seen from the mouth it would be backwards, into the base.
++    const under = Math.hypot(w.to.x - w.from.x, w.to.y - w.from.y) < plan.mouth + 0.7;
++    const a = under ? Math.atan2(w.to.y - w.from.y, w.to.x - w.from.x) : Math.atan2(w.to.y - from.y, w.to.x - from.x);
++    const off = w.hit ? turned(a, -ENDS.near, (h(1) - 0.5) * 0.3) : this.beside(from, w, a, h);
++    const to = { x: w.to.x + off.x, y: w.to.y + off.y };
++    const outside = !this.aboard(to.x, to.y);
++    const floor = outside ? GROUND_Y : 0;
++    this.rounds.push({
++      x0: from.x, y0: from.y, h0: WALL_H + plan.up + rise, x1: to.x, y1: to.y, h1: floor + (w.hit ? 0.3 + 0.16 * h(4) : 0.02), angle: under ? a : Math.atan2(to.y - from.y, to.x - from.x),
++      bore: w.angle, age: 0, flight: Math.max(0.02, w.flight), seed, target: w.target, off, hit: w.hit, skips: w.glances > 0.5, there: false, outside, plan,
++    });
++    if (this.rounds.length > MOST.rounds) this.rounds.shift();
++    // The cases: every one of a few guns, every other one of many, none in a fast game, where they would be a cloud.
++    if (rush <= MOST.rush && (this.guns.size <= CASE.many || g.shots % 2 === 0)) {
++      const out = at(plan.port.ahead, plan.port.side);
++      const stays = h(9) < CASE.stays;
++      this.cases.push({ x: out.x, y: out.y, h: WALL_H + plan.port.up + rise, turn: w.angle + Math.PI - 0.75, floor: stays ? WALL_H + 0.02 : CASE.floor, far: stays ? CASE.near : CASE.far, seed, age: -0.04 });
++      if (this.cases.length > CASE.most) this.cases.shift();
++    }
++    g.shots++;
++  }
++
++  /** Where one that misses goes, seen from its target: beside it, on one side for a while, each a little further on. */
++  private beside(from: Spot, w: Word, a: number, h: (k: number) => number): Spot {
++    const step = this.missed++;
++    const side = hash2(Math.floor(step / ENDS.row), 1, 37) > 0.5 ? 1 : -1;
++    const wide = ENDS.aside[0] + (ENDS.aside[1] - ENDS.aside[0]) * h(2);
++    const deep = ENDS.past * Math.min(1, (step % ENDS.row) / ENDS.row + 0.16 * h(3));
++    const ways = [side, -side].map((k) => turned(a, deep, k * wide));
++    for (const o of ways) if (this.inLine(from, { x: w.to.x + o.x, y: w.to.y + o.y }) === null) return o;
++    const [first] = ways as [Spot];
++    const far = Math.hypot(w.to.x + first.x - from.x, w.to.y + first.y - from.y) || 1;
++    const until = Math.max(0.3, (this.inLine(from, { x: w.to.x + first.x, y: w.to.y + first.y }) ?? far) - ENDS.short) / far;
++    return { x: from.x + (w.to.x + first.x - from.x) * until - w.to.x, y: from.y + (w.to.y + first.y - from.y) * until - w.to.y };
++  }
++
++  /** Tiles to the first body on that line; null = the way is free. */
++  private inLine(from: Spot, to: Spot): number | null {
++    const far = Math.hypot(to.x - from.x, to.y - from.y) || 1;
++    const [c, n] = [(to.x - from.x) / far, (to.y - from.y) / far];
++    let first = Infinity;
++    for (const m of this.show?.monsters.values() ?? []) {
++      const on = (m.x - from.x) * c + (m.y - from.y) * n;
++      if (on > 0 && on < Math.min(first, far + ENDS.body) && Math.abs((m.y - from.y) * c - (m.x - from.x) * n) < ENDS.body) first = on;
++    }
++    return first === Infinity ? null : first;
++  }
++
++  /** `dt` = seconds of the picture's time; `doomed` = who is dead in the world, but not yet in the picture. */
++  update(board: Board, show: Show, dt: number, rush: number, doomed: Doomed[]): void {
++    this.show = show;
++    this.now += dt;
++    for (const r of this.rounds) {
++      r.age += dt;
++      if (r.there) continue;
++      const m = show.monsters.get(r.target) ?? doomed.find((d) => d.id === r.target);
++      if (m) {
++        r.x1 = m.x + r.off.x;
++        r.y1 = m.y + r.off.y;
++      }
++      if (r.age < r.flight) continue;
++      r.there = true;
++      // Those that live are jerked by the show (`Show.bullets`).
++      if (r.hit && m && 'age' in m && m.age < 0) {
++        m.x += Math.cos(r.angle) * 0.05;
++        m.y += Math.sin(r.angle) * 0.05;
++      }
++    }
++    const life = rush > MOST.rush ? LIFE / 3 : LIFE;
++    this.rounds = this.rounds.filter((r) => r.age - r.flight < life);
++    for (const c of this.cases) c.age += dt;
++    this.cases = this.cases.filter((c) => c.age < CASE.life);
++    for (const w of this.wisps) w.age += dt;
++    this.wisps = this.wisps.filter((w) => w.age < HEAT.life);
++    for (const [tile, g] of this.guns) {
++      const mount = board.map.mount[String(tile)];
++      const v = show.mounts.get(tile);
++      if (!v || !mount || mount.wrecked || !this.kitOf(mount.def).stream) {
++        this.guns.delete(tile);
++        continue;
++      }
++      v.at = turretSpot(board, tile);
++      const fires = v.fired < Math.max(0.4, 0.4 * rush);
++      g.glow += ((fires ? 1 : 0) - g.glow) * (1 - Math.exp(-dt / (fires ? GLOW.up : GLOW.down)));
++      // A hot barrel smokes once it rests.
++      g.wisp -= dt;
++      const firing = v.fired <= HEAT.after;
++      if (v.fired >= HEAT.until || v.heat <= (firing ? 2 : 1) * HEAT.from || g.wisp > 0) continue;
++      g.wisp = firing ? HEAT.firing : HEAT.every;
++      this.wisps.push({ ...reached(v, g.plan.mouth - 0.05, 0), h: WALL_H + g.plan.up + v.rise + 0.1, age: 0, seed: this.seeds++, k: Math.min(1, v.heat * 1.5) * Math.exp(-Math.max(0, v.fired - HEAT.after) / 1.6) });
++      if (this.wisps.length > MOST.wisps) this.wisps.shift();
++    }
++  }
++
++  /** The ground goes by under a machine that drives, and takes along what lies on it. */
++  slide(passed: Spot): void {
++    for (const r of this.rounds) if (r.outside) {
++      r.x1 -= passed.x;
++      r.y1 -= passed.y;
++    }
++  }
++
++  // ---- its light
++
++  /** Two slow swells that never quite meet: it breathes, about once a second. */
++  private breath(key: number, calm: boolean): number {
++    return calm ? 1 : 1 + GLOW.breath * (0.6 * Math.sin(this.now * 6.1 + key) + 0.4 * Math.sin(this.now * 9.7 + key * 2));
++  }
++
++  /** The guns that glow now, and where. */
++  private lit(show: Show): { key: number; glow: number; plan: StreamPlan; v: MountView }[] {
++    return [...this.guns].flatMap(([key, { glow, plan }]) => {
++      const v = show.mounts.get(key);
++      return glow > 0.01 && v ? [{ key, glow, plan, v }] : [];
++    });
++  }
++
++  light(rig: LightRig, show: Show, calm: boolean): void {
++    // Guns that stand together light the ground together: one lamp for all of them, in their middle.
++    const left = this.lit(show);
++    while (left.length > 0) {
++      const first = left.shift() as (typeof left)[number];
++      const group = [first];
++      for (let i = left.length - 1; i >= 0; i--) {
++        const { at } = (left[i] as typeof first).v;
++        if (Math.hypot(at.x - first.v.at.x, at.y - first.v.at.y) < GLOW.near) group.push(...left.splice(i, 1));
++      }
++      let [sum, x, y] = [0, 0, 0];
++      for (const g of group) {
++        const p = reached(g.v, g.plan.mouth + GLOW.ahead, 0);
++        sum += g.glow;
++        x += p.x * g.glow;
++        y += p.y * g.glow;
++      }
++      const k = GLOW.k * Math.min(1, sum) * (1 + GLOW.more * (Math.max(1, sum) - 1));
++      const waver = this.breath(first.key, calm);
++      rig.flash(x / sum, WALL_H + first.plan.up + GLOW.over, y / sum, GLOW.reach + 0.4 * (group.length - 1), GLOW.color, k * waver * (calm ? 0.7 : 1));
++    }
++  }
++
++  // ---- the picture of it
++
++  draw(s: Strokes, show: Show, ground: number, sun: number, calm: boolean): void {
++    for (const r of this.rounds) {
++      this.leaves(s, r, sun, calm);
++      this.flies(s, r);
++      if (r.there) this.arrives(s, r, r.age - r.flight, r.outside ? ground : 0, sun);
++    }
++    s.from(false);
++    for (const g of this.lit(show)) {
++      const k = g.glow * this.breath(g.key, calm) * (calm ? 0.5 : 1);
++      const p = reached(g.v, g.plan.mouth + 0.12, 0);
++      const { size, core } = GLOW.halo;
++      s.disc(p.x, WALL_H + g.plan.up + g.v.rise + 0.05, p.y, size, 0.62 * k, 0.3 * k, 0.07 * k);
++      s.disc(p.x, WALL_H + g.plan.up + g.v.rise + 0.06, p.y, core, 1.9 * k, 1.05 * k, 0.32 * k);
++    }
++    for (const c of this.cases) s.casing(c.x, c.h, c.y, c.floor, c.turn, c.seed, c.age, CASE.life, CASE.size, c.far);
++    for (const w of this.wisps) {
++      const k = w.age / HEAT.life;
++      const h = (n: number): number => hash2(w.seed, n, 17);
++      const curl = 0.05 * Math.sin(w.age * 4 + w.seed) * k;
++      // A thread that widens as it rises and goes with the wind.
++      const alpha = 0.3 * w.k * smoothstep(0, 0.08, k) * (1 - k) ** 1.5;
++      const [x, y, z, size] = [w.x + 0.42 * w.age * k + curl, w.h + 0.6 * w.age, w.y - 0.22 * w.age * k + curl * h(2), 0.09 + 0.42 * k];
++      s.smoke(x, y, z, size, SMOKE, 1, alpha, h(3) * TAU, w.seed, 0.8);
++      if (sun < 0.9) s.fire(x, y, z, size, 0.05 * (1 - sun), 0.047 * (1 - sun), 0.043 * (1 - sun), alpha, h(3) * TAU, w.seed);
++    }
++  }
++
++  /** At the gun: the flame, a breath of gas. */
++  private leaves(s: Strokes, r: Round, sun: number, calm: boolean): void {
++    const a = r.age;
++    const c = Math.cos(r.bore);
++    const n = Math.sin(r.bore);
++    const h = (k: number): number => hash2(r.seed, k, 19);
++    s.from(false);
++    if (a < FLAME.life) {
++      // The next shot takes over before this one is out.
++      const age = a / FLAME.life;
++      const k = (FLAME.steady + (1 - FLAME.steady) * (1 - age)) * (calm ? 0.45 : 1);
++      const [red, green, blue] = FLAME.color;
++      const some = (o: readonly [number, number], u: number): number => o[0] + (o[1] - o[0]) * u;
++      // The barrel that has just fired.
++      const turn = h(1) * TAU;
++      const [off, up] = [Math.sin(turn) * r.plan.ring, Math.cos(turn) * r.plan.ring];
++      const drift = (h(2) - 0.5) * 0.7;
++      const tongues = Math.floor(some(FLAME.tongues, h(3)) + 0.5);
++      for (let i = 0; i < tongues; i++) {
++        const g = (q: number): number => hash2(r.seed, q, 31 + 100 * i);
++        const w = r.bore + drift + (g(1) - 0.5) * FLAME.lean;
++        // Most are short, now and then one licks out; each sinks back at its own pace.
++        const far = some(FLAME.long, g(2) ** 1.8) * (1 - (0.2 + 0.5 * g(3)) * age);
++        const [x, y] = [r.x0 - c * 0.03 - n * (off + (g(4) - 0.5) * 0.1), r.y0 - n * 0.03 + c * (off + (g(4) - 0.5) * 0.1)];
++        const m = k * (0.55 + 0.45 * g(5));
++        s.streak(x, r.h0 + up, y, x + Math.cos(w) * far, r.h0 + up + 0.2 * (g(6) - 0.4) * far, y + Math.sin(w) * far, some(FLAME.wide, g(7)), red * m, green * m * (0.7 + 0.3 * g(8)), blue * m, SHAPE.flame);
++      }
++      const jets = Math.floor(some(FLAME.jets, h(4)) + 0.5);
++      for (let i = 0; i < jets; i++) {
++        const g = (q: number): number => hash2(r.seed, q, 29 + 100 * i);
++        const side = (g(1) < 0.75 ? 1 : -1) * (h(5) > 0.5 ? 1 : -1);
++        const at = side * (0.35 + 0.65 * g(2));
++        const w = r.bore + side * (0.5 + 1 * g(7));
++        const far = some(FLAME.side, g(3) ** 1.6) * (1 - 0.4 * age);
++        const ahead = r.plan.clamp - r.plan.mouth + 0.14 * (g(4) - 0.5);
++        const [x, y] = [r.x0 + c * ahead - n * at * r.plan.wide, r.y0 + n * ahead + c * at * r.plan.wide];
++        const m = k * (0.3 + 0.35 * g(5));
++        s.streak(x, r.h0 + 0.12, y, x + Math.cos(w) * far, r.h0 + 0.12, y + Math.sin(w) * far, 0.07 + 0.08 * g(6), red * m, green * m * 0.8, blue * m * 0.6, SHAPE.flame);
++      }
++    }
++    if (a < GAS.life) {
++      const k = a / GAS.life;
++      const w = r.bore + (h(6) - 0.5) * 1.5;
++      const d = 0.2 + 0.75 * (1 - (1 - k) ** 3);
++      s.smoke(r.x0 + Math.cos(w) * d, r.h0 + 0.04 + 0.35 * k, r.y0 + Math.sin(w) * d, GAS.size * (0.7 + 2.1 * k), SMOKE, 0.55 + 0.45 * sun, GAS.alpha * (1 - k) ** 1.6 * smoothstep(0, 0.05, a), h(8) * TAU, r.seed, 1);
++    }
++  }
++
++  /** On its way: a short bright head with its tail, a thin one close behind, and the air they went through. All of it ends where the round ends. */
++  private flies(s: Strokes, r: Round): void {
++    const dx = r.x1 - r.x0;
++    const dy = r.h1 - r.h0;
++    const dz = r.y1 - r.y0;
++    const way = Math.hypot(dx, dy, dz) || 1;
++    const h = (k: number): number => hash2(r.seed, k, 41);
++    // Tiles from the muzzle.
++    const now = (way * r.age) / r.flight + 0.35;
++    if (now - ROUND.trace > way) return;
++    const line = (from: number, to: number, aside: number, wide: number, red: number, green: number, blue: number): void => {
++      const [a, b] = [Math.max(0, from) / way, Math.min(way, to) / way];
++      if (b <= a) return;
++      // Beside the first one at the muzzle, and at the same spot in the end.
++      const [p, q] = [aside * (1 - a), aside * (1 - b)];
++      s.streak(r.x0 + dx * a - (dz / way) * p, r.h0 + dy * a, r.y0 + dz * a + (dx / way) * p, r.x0 + dx * b - (dz / way) * q, r.h0 + dy * b, r.y0 + dz * b + (dx / way) * q, wide, red, green, blue);
++    };
++    s.from(true);
++    // The trace fades from its far end on.
++    for (const [k, share] of [[1, 0.5], [0.55, 0.8]] as const) line(now - ROUND.trace * k, now, 0, ROUND.wide * 0.75, 0.34 * share, 0.135 * share, 0.03 * share);
++    const m = 0.8 + 0.4 * h(1);
++    line(now - ROUND.tail, now, 0, ROUND.wide * 0.95, 1.6 * m, 0.76 * m, 0.2 * m);
++    line(now - ROUND.head, now, 0, ROUND.wide * 1.15, 4.8 * m, 3.35 * m, 1.45 * m);
++    const second = now - ROUND.gap[0] - (ROUND.gap[1] - ROUND.gap[0]) * h(2);
++    const n = 0.65 + 0.5 * h(3);
++    line(second - ROUND.tail * (0.5 + 0.4 * h(4)), second, (h(5) - 0.5) * 2 * ROUND.aside, ROUND.wide * 0.6, 2.3 * n, 1.2 * n, 0.32 * n);
++  }
++
++  private arrives(s: Strokes, r: Round, b: number, ground: number, sun: number): void {
++    const h = (k: number, i = 0): number => hash2(r.seed, k, 23 + 100 * i);
++    const [x, z] = [r.x1, r.y1];
++    const c = Math.cos(r.angle);
++    const n = Math.sin(r.angle);
++    s.from(true);
++    if (!r.hit) {
++      // Earth leaps up, leaning on along the way of the round.
++      if (b < 0.9) for (let i = 0; i < 3; i++) {
++        const k = b / 0.9;
++        const up = (0.32 + 0.24 * i) * (1 - (1 - k) ** 2.4);
++        s.smoke(x + c * up * 0.5 + (h(1, i) - 0.5) * 0.16, ground + 0.1 + up, z + n * up * 0.5 + (h(2, i) - 0.5) * 0.16, 0.2 + 0.09 * i + 0.36 * k, SOIL, 0.75 + 0.35 * h(3, i), 0.65 * (1 - k) ** 1.4 * smoothstep(0, 0.04, b), h(4, i) * TAU, r.seed + i, 0.3);
++      }
++      for (let i = 0; i < 4; i++) s.fragment(x, ground + 0.05, z, ground, r.seed, i, b, CLODS, { angle: r.angle, spread: 2.2 });
++      // Now and then one strikes a stone and jumps.
++      if (h(20) < ENDS.bounce) this.glances(s, r, x, ground + 0.08, z, b, 1.6);
++      return;
++    }
++    const y = r.h1 + 0.12;
++    const back = r.angle + Math.PI;
++    if (r.skips) {
++      this.glances(s, r, x, y, z, b, 1);
++      for (let i = 0; i < 3; i++) s.spark(x, y, z, back + (h(7, i) - 0.5) * 3.4, 2 + 3 * h(8, i), 1.4 + 1.6 * h(9, i), b, 0.1 + 0.12 * h(10, i), ground, 0.05, 4, 2.6, 1.1);
++      if (b < SPARK.life * 0.7) {
++        const k = 1 - b / SPARK.life / 0.7;
++        s.disc(x, y, z, SPARK.size * 0.8, 3 * k, 2.2 * k, 1.2 * k);
++      }
++      return;
++    }
++    // A small sharp spark at the spot; splinters, still hot, back toward the gun and to the sides; dark pieces of the body.
++    if (b < SPARK.life) {
++      const k = (1 - b / SPARK.life) ** 1.4;
++      s.disc(x, y, z, SPARK.size * (0.6 + 0.4 * k), 4.2 * k, 2.6 * k, 1 * k);
++    }
++    for (let i = 0; i < 4; i++) s.spark(x, y, z, back + (h(11, i) - 0.5) * 3, 2.4 + 3.6 * h(12, i), 1.6 + 2 * h(13, i), b, 0.12 + 0.18 * h(14, i), ground, 0.055, 3.8, 2, 0.6);
++    for (let i = 0; i < 2; i++) s.fragment(x, y, z, ground, r.seed, i, b, CHIPS, { angle: back, spread: 3.4 });
++    s.fragment(x, y, z, ground, r.seed + 700001, 0, b, HOT, { angle: back, spread: 2.8 });
++    // One larger piece with every round that bites.
++    s.fragment(x, y, z, ground, r.seed + 900001, 0, b, PIECES, { angle: back, spread: 3.6 });
++    if (b < 0.45) for (let i = 0; i < 2; i++) {
++      const k = b / 0.45;
++      s.smoke(x - c * b * 0.5 + (h(15, i) - 0.5) * 0.24, y + k * 0.3, z - n * b * 0.5 + (h(16, i) - 0.5) * 0.24, 0.2 + k * 0.4, ASH, 1 + 0.5 * sun, 0.45 * (1 - k), h(17, i) * TAU, r.seed + i, 0.5);
++    }
++  }
++
++  /** One short bright line, up and aside. */
++  private glances(s: Strokes, r: Round, x: number, y: number, z: number, b: number, far: number): void {
++    const life = SKIP.life * far;
++    if (b >= life) return;
++    const k = 1 - b / life;
++    const a = r.angle + (hash2(r.seed, 5, 23) > 0.5 ? 1 : -1) * (0.7 + 1 * hash2(r.seed, 6, 23));
++    const [from, to] = [Math.max(0, b * SKIP.speed - SKIP.long), b * SKIP.speed + 0.1];
++    s.streak(x + Math.cos(a) * from, y + from * SKIP.up, z + Math.sin(a) * from, x + Math.cos(a) * to, y + to * SKIP.up, z + Math.sin(a) * to, 0.09, 4 * k, 2.5 * k, 1 * k);
++  }
++}
++
++/** So far on along that way, and so far aside. */
++function turned(a: number, on: number, aside: number): Spot {
++  return { x: Math.cos(a) * on - Math.sin(a) * aside, y: Math.sin(a) * on + Math.cos(a) * aside };
++}
+diff --git a/src/ui/look/groundsigns.ts b/src/ui/look/groundsigns.ts
+index 44e232d5..bddd37d8 100644
+--- a/src/ui/look/groundsigns.ts
++++ b/src/ui/look/groundsigns.ts
+@@ -17,7 +17,7 @@ import { facing } from './facing';
+ import { runsUp } from '../doorway';
+ import { jobTiles } from '../../sim/battle/placement';
+ import { wallToCome } from '../../sim/battle/waiting';
+-import { awayFrom, type Show } from '../show';
++import { awayFrom, quarter, type Show } from '../show';
+ import { fieldTiles, isFitted, lookTiles, type Signs } from '../signs';
+ import { GROUND_Y, RUBBLE_H, SHELL_PEAK, STEP_H, WALL_H } from './dims';
+ import { RIG_MOVE, RIG_NORMAL, RIG_PARS, sharedUniforms } from './gl/lit';
+@@ -348,6 +348,7 @@ export class GroundSigns {
+       }
+       const mount = onWall(def);
+       const out = awayFrom(board, x, y);
++      state.out = quarter(out);
+       const kit = kitOf(def);
+       const along = config.buildings[def]?.door === true && runsUp(board, tiles[0] as number) ? Math.PI / 2 : 0;
+       this.ghosts.put(kit, { w: o?.w ?? 1, h: o?.h ?? 1, stage: 0, variant: 0 }, x, mount ? this.top(board, tiles[0] as number, true) + 0.02 : 0.02, y, mount ? out : o ? facing(o, { tile: tiles[0] as number, turned, flipped }, kit, width) : along, state, now, _c.copy(color).multiplyScalar(k));
+diff --git a/src/ui/look/kit/index.ts b/src/ui/look/kit/index.ts
+index 077439c0..12da3393 100644
+--- a/src/ui/look/kit/index.ts
++++ b/src/ui/look/kit/index.ts
+@@ -21,7 +21,7 @@ export const KIT: Record<string, KitModule> = {
+   tallRock: rock, oreVein, richVein, field, rig, shard: monster, shelled,
+ };
+ 
+-const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel'), mushroom: goodsKit('mushrooms'), fineMeal: goodsKit('fineMeal', 0.15), simpleMeal: goodsKit('simpleMeal'), preservedMeal: goodsKit('preservedMeal'), component: goodsKit('component', 0.15), chemfuel: goodsKit('chemfuel', 0.18), turret: gunKit('turret'), mortar: gunKit('mortar'), flame: gunKit('flame'), autocannon: gunKit('turret') };
++const GOODS: Record<string, KitThing> = { shale: goodsKit('shale'), ore: goodsKit('ore'), stone: goodsKit('stone'), steel: goodsKit('steel'), mushroom: goodsKit('mushrooms'), fineMeal: goodsKit('fineMeal', 0.15), simpleMeal: goodsKit('simpleMeal'), preservedMeal: goodsKit('preservedMeal'), component: goodsKit('component', 0.15), chemfuel: goodsKit('chemfuel', 0.18), turret: gunKit('turret'), mortar: gunKit('mortar'), flame: gunKit('flame'), autocannon: gunKit('autocannon', 0.6) };
+ 
+ export const ITEMS: readonly KitThing[] = Object.values(GOODS);
+ 
+diff --git a/src/ui/look/kit/things.ts b/src/ui/look/kit/things.ts
+index 01f29b2f..4480808a 100644
+--- a/src/ui/look/kit/things.ts
++++ b/src/ui/look/kit/things.ts
+@@ -1,13 +1,13 @@
+ /** How the game's things read in the words of the models: one entry per thing. */
+ import * as THREE from 'three';
+ import {
+-  bed as bedModel, combatRack, door as doorModel, ladder, stepDoors, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, heart2 as heart2Model, hospital as hospitalModel, lever as leverModel,
++  autocannon as autocannonModel, bed as bedModel, combatRack, door as doorModel, ladder, stepDoors, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, heart2 as heart2Model, hospital as hospitalModel, lever as leverModel,
+   flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel, lode as lodeModel, bunker as bunkerModel,
+   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
+ } from '../models';
+ import { STEP_H, WALL_H } from '../dims';
+ import { scheme } from '../scheme';
+-import type { KitState, KitThing } from './types';
++import type { KitState, KitThing, Lamp } from './types';
+ 
+ const nothing = (): void => {};
+ const _v = new THREE.Vector3();
+@@ -55,10 +55,26 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
+   else w.beam = s.lamp;
+ };
+ export const turret: KitThing = { height: 0.55, model: turretModel, painted: true, ruins: RUINS, edge: true, say: gun };
+-/** The regular turret of the demo has no body of its own yet: a large turret on its four walls holds its place. */
+-export const autocannon: KitThing = { ...turret, height: 1, times: 1.8 };
++const lampOf = ({ lamp }: { lamp: { ahead: number; side: number; up: number } }): Lamp => ({ ahead: lamp.ahead, left: -lamp.side, up: lamp.up });
+ /** Where the turret's searchlight sits, from its middle. */
+-export const LAMP_AT = { ahead: turretModel.PLAN.lamp.ahead, left: -turretModel.PLAN.lamp.side, up: turretModel.PLAN.lamp.up };
++export const LAMP_AT = lampOf(turretModel.PLAN);
++/** The regular turret of the demo: a rotary gun on four walls. Its steel is matt, so its edges take no cold light [director 2026-12-26]. */
++export const autocannon: KitThing = {
++  height: 1.3,
++  model: autocannonModel,
++  painted: true,
++  ruins: RUINS,
++  lamp: lampOf(autocannonModel.PLAN),
++  stream: autocannonModel.PLAN,
++  say(s, w, o) {
++    gun(s, w, o);
++    w.out = s.out;
++    w.spin = s.spin;
++    w.fallen = s.fallen;
++    w.rise = s.rise;
++    w.dark = s.dark;
++  },
++};
+ /** It leans to where it aims and never turns. */
+ export const mortar: KitThing = {
+   height: 0.62,
+@@ -356,8 +372,8 @@ export const goodsKit = (kind: string, height = 0.3): KitThing => ({
+ });
+ 
+ /** A gun before it stands on its wall; `amount` = how far it is put together. */
+-export const gunKit = (kind: string): KitThing => ({
+-  height: 0.4,
++export const gunKit = (kind: string, height = 0.4): KitThing => ({
++  height,
+   model: piece,
+   painted: true,
+   large: true,
+@@ -420,6 +436,7 @@ const stony = (kinds: number) => (s: KitState, w: Words): void => {
+   w.since = s.motion === 'strike' ? (((WINDUP - s.left) % s.every) + s.every) % s.every : s.since;
+   w.hit = s.struck;
+   w.heat = s.heat;
++  w.worn = s.worn;
+ };
+ export const monster: KitThing = {
+   height: 0.55,
+diff --git a/src/ui/look/kit/types.ts b/src/ui/look/kit/types.ts
+index c1bd06af..c59515e1 100644
+--- a/src/ui/look/kit/types.ts
++++ b/src/ui/look/kit/types.ts
+@@ -7,7 +7,7 @@
+  */
+ import type * as THREE from 'three';
+ import type { Vec3 } from '../gl/geo';
+-import type { Air, Model, Rig, Words } from '../models';
++import type { Air, Model, Rig, StreamPlan, Words } from '../models';
+ 
+ /** What a body does. Otters and monsters share the list; each knows the part that is its own. */
+ export type Motion =
+@@ -84,6 +84,15 @@ export interface KitState {
+   slack: number;
+   /** Guns: do they fire, or only wait for a target? 0-1. */
+   busy: number;
++  /** Guns on a base that stands still: which way is out, as an angle, and how often the barrels have gone round. */
++  out: number;
++  spin: number;
++  /** Tiles they stand higher than usual, clear of a neighbour whose barrels would cross theirs. */
++  rise: number;
++  /** Their wrecks: which way the walls under them have fallen; NaN = they all stand, or none does. */
++  fallen: number;
++  /** 0 by day, 1 by night. */
++  dark: number;
+   /** The heart and the tanks: how full, 0-1. The heart: how hard it burns (0 = home, 1 = battle). */
+   fuel: number;
+   drive: number;
+@@ -105,6 +114,8 @@ export interface KitState {
+   mix: number;
+   /** Seconds since a blow or a bullet struck it. */
+   struck: number;
++  /** Monsters: 0-1, how much of it a stream of rounds has knocked off. */
++  worn: number;
+   /** Tiles it has walked; tiles a second. */
+   walked: number;
+   speed: number;
+@@ -127,11 +138,16 @@ export interface KitState {
+   coat: { fur: readonly number[]; patch: string; mark: string } | null;
+ }
+ 
++/** Tiles from the middle of a gun that aims, over the wall. */
++export interface Lamp {
++  readonly ahead: number;
++  readonly left: number;
++  readonly up: number;
++}
++
+ interface Kit {
+   /** How high it stands over what it stands on: the mouse hits it up to there. */
+   readonly height: number;
+-  /** It borrows the model of a smaller thing until it has one of its own, and is drawn so many times as large. */
+-  readonly times?: number;
+   /** Where goods lie in it, from its middle: x, y, z, yaw. */
+   readonly shelves?: readonly (readonly [number, number, number, number])[];
+   /** Where a large piece lies on it while it is made, from its middle: x, y, z, yaw. */
+@@ -153,6 +169,10 @@ interface Kit {
+   readonly light?: (id: number) => number;
+   /** Guns: where the small flame stands that waits to light their fuel, from the middle of the mount: ahead, to the side, above the wall. */
+   readonly pilot?: { readonly ahead: number; readonly side: number; readonly up: number };
++  /** Guns: where the searchlight sits, if not where the basic turret has it. */
++  readonly lamp?: Lamp;
++  /** Guns that fire a stream of rounds: what the fire knows of the body (../fx/stream.ts). */
++  readonly stream?: StreamPlan;
+   /** What rises from it: from a freezer whose lid has begun to lift, from a drill that bites. */
+   readonly air?: (fx: Air, words: Words, time: number) => void;
+ }
+@@ -200,13 +220,13 @@ export type KitModule = KitShape | KitThing;
+ /** Puts a state back to rest, so that one object can be filled for thing after thing. */
+ export function rest(s: KitState): KitState {
+   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = s.taken = 0;
+-  s.heat = s.slack = s.busy = s.warm = s.wither = 0;
++  s.heat = s.slack = s.busy = s.warm = s.wither = s.worn = s.out = s.spin = s.rise = s.dark = 0;
+   s.opened = s.fitted = -1;
+   s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
+   s.works = s.off = s.used = s.geared = s.bandaged = s.slung = s.digs = false;
+   s.fired = s.struck = s.left = 1000;
+   s.motion = s.before = 'idle';
+-  s.lamp = NaN;
++  s.lamp = s.fallen = NaN;
+   s.makes = s.mood = '';
+   s.scarf = s.coat = s.boxes = s.joins = null;
+   return s;
+diff --git a/src/ui/look/look.test.ts b/src/ui/look/look.test.ts
+index abf215af..2f768f2c 100644
+--- a/src/ui/look/look.test.ts
++++ b/src/ui/look/look.test.ts
+@@ -16,7 +16,7 @@ import { Jolt, JOLT } from './jolt';
+ import { CREW, goodsOf, KIT, kitOf, stackOf } from './kit';
+ import { LightRig } from './lights';
+ import { LAMPS, tierAt } from './tiers';
+-import { follow, Show, wakes, waveFront } from '../show';
++import { follow, Show, STREAM_FIRE, wakes, waveFront } from '../show';
+ import { digsFrom, joinsOf, steady } from './outside';
+ import { boxesOn, pick, type OtterBox } from './pick';
+ import { APART, gunKit, handdrill, HEARTS, type HeartLook } from './kit/things';
+@@ -29,7 +29,7 @@ const cfg = START_CONFIGS.lastDay.battle;
+ describe('the kit', () => {
+   // What the rules do not know yet, and the rig, which takes no tile.
+   const sizes: Record<string, { w: number; h: number }> = { hospital: { w: 1, h: 2 }, ...Object.fromEntries(Object.entries(cfg.objects).map(([id, o]) => [id, { w: o.w, h: o.h }])), ...Object.fromEntries(Object.entries(battleConfig.buildings).map(([id, { w, h }]) => [id, { w, h }])), rig: { w: 4, h: 2 } };
+-  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ...HEARTS.map((x, i): [string, KitModule] => [`heart of tier ${i + 1}`, x.kit]), ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ['piece flame', gunKit('flame')], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
++  const all: [string, KitModule][] = [...Object.entries(KIT), ['crew', CREW], ...HEARTS.map((x, i): [string, KitModule] => [`heart of tier ${i + 1}`, x.kit]), ['handdrill', handdrill], ['piece turret', gunKit('turret')], ['piece mortar', gunKit('mortar')], ['piece flame', gunKit('flame')], ['piece autocannon', gunKit('autocannon', 0.6)], ...Object.keys(cfg.items).map((id): [string, KitModule] => [`item ${id}`, goodsOf(id)]), ...Object.keys(cfg.items).flatMap((id): [string, KitModule][] => { const pile = stackOf(id); return pile ? [[`pile of ${id}`, pile]] : []; })];
+ 
+   it('has a model for everything the game can put on the map', () => {
+     const ids = [...Object.keys(cfg.structures), ...Object.keys(cfg.objects), ...Object.keys(cfg.monsters), ...Object.keys(cfg.terrain)];
+@@ -37,7 +37,7 @@ describe('the kit', () => {
+   });
+ 
+   /** The box round everything a copy shows, its parts moved to where the pose has put them. */
+-  const boxOf = (rig: Rig): THREE.Box3 => {
++  const boxOf = (rig: Rig, but: readonly string[] = []): THREE.Box3 => {
+     const box = new THREE.Box3();
+     const at = rig.geometry.getAttribute('position');
+     const bone = rig.geometry.getAttribute('aBone');
+@@ -46,6 +46,7 @@ describe('the kit', () => {
+     const p = new THREE.Vector3();
+     for (let i = 0; i < at.count; i++) {
+       const m = rig.mat.subarray(bone.getX(i) * 12, bone.getX(i) * 12 + 12) as unknown as number[];
++      if (but.includes(rig.bones[bone.getX(i)]?.name ?? '')) continue;
+       // Hidden parts are shrunk to nothing.
+       if (m.slice(0, 3).every((v) => v === 0)) continue;
+       const row = (k: number): number => (m[k] as number) * at.getX(i) + (m[k + 1] as number) * at.getY(i) + (m[k + 2] as number) * at.getZ(i) + (m[k + 3] as number);
+@@ -57,7 +58,7 @@ describe('the kit', () => {
+   const measure = (kit: KitModule, o: KitOptions, state: KitState): THREE.Box3 => {
+     if (!('model' in kit)) return new THREE.Box3().setFromObject(kit.build(o));
+     const object = kit.model.build({ cap: 1 });
+-    const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim: 0, scale: kit.times ?? 1 };
++    const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim: 0, scale: 1 };
+     kit.say(state, words, o);
+     kit.model.pose(object, words, 1.7);
+     const rig = object instanceof RigSet ? (Object.values(object.rigs).find((r) => r.count > 0) as Rig) : object;
+@@ -72,7 +73,8 @@ describe('the kit', () => {
+     for (let variant = 0; variant < variants; variant++) for (const stage of [0, 1, 2, 3, 4, 5]) {
+       const box = measure(kit, { w, h, stage, variant }, restState());
+       // A little more for a barrel and doors that hang in their hinges; the stained earth round a great lode runs out further.
+-      const more = id === cfg.land.lodes.def ? 0.75 : 0.42;
++      // The long barrels of a gun that fires over the outer wall reach a hand's breadth beyond that (see the next test).
++      const more = id === cfg.land.lodes.def ? 0.75 : kit.stream && stage < 5 ? kit.stream.mouth - w / 2 + 0.01 : 0.42;
+       expect(Math.max(-box.min.x, box.max.x), 'x').toBeLessThan(w / 2 + more);
+       expect(Math.max(-box.min.z, box.max.z), 'z').toBeLessThan(h / 2 + more);
+       if (stage < 5) expect(Math.abs(box.max.y - kit.height), `height ${box.max.y}`).toBeLessThan(0.16);
+@@ -81,6 +83,29 @@ describe('the kit', () => {
+     complain.mockRestore();
+   });
+ 
++  it('a gun with long barrels keeps all but these inside its block, wherever it aims and whichever way is out', () => {
++    const guns = all.filter(([, kit]) => kit.stream);
++    expect(guns.length).toBeGreaterThan(0);
++    for (const [id, kit] of guns) {
++      if (!('model' in kit)) throw new Error('no model');
++      const { w } = sizes[id]!;
++      const object = kit.model.build({ cap: 1 });
++      for (let out = 0; out < 4; out++) for (let i = 0; i < 16; i++) for (const rise of [0, STREAM_FIRE.rise]) {
++        const aim = (i / 16) * Math.PI * 2;
++        const words: Words = { x: 0, y: 0, z: 0, yaw: 0, face: 0, aim, scale: 1 };
++        kit.say({ ...restState(), out: (out * Math.PI) / 2, rise }, words, { w, h: w, stage: 0, variant: 0 });
++        kit.model.pose(object, words, 0);
++        const rig = object instanceof RigSet ? (Object.values(object.rigs).find((r) => r.count > 0) as Rig) : object;
++        const box = boxOf(rig, ['spin']);
++        expect(Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z), `out ${out}, aim ${i}`).toBeLessThanOrEqual(w / 2);
++        // And the barrels look where it aims.
++        const whole = boxOf(rig);
++        const on = (c: number, low: number, high: number): number => Math.max(c * low, c * high);
++        expect(on(Math.cos(aim), whole.min.x, whole.max.x) + on(Math.sin(aim), whole.min.z, whole.max.z), `out ${out}, aim ${i}`).toBeGreaterThan((kit.stream?.mouth ?? 0) - 0.1);
++      }
++    }
++  });
++
+   it('the generator keeps to its tiles while its next tier is fitted, and loses and gains parts as the work goes on', () => {
+     const [first, second] = HEARTS as [HeartLook, HeartLook];
+     const own = { w: 3, h: 3, stage: 0, variant: 0 };
+diff --git a/src/ui/look/models/index.d.ts b/src/ui/look/models/index.d.ts
+index 50325144..20763564 100644
+--- a/src/ui/look/models/index.d.ts
++++ b/src/ui/look/models/index.d.ts
+@@ -138,6 +138,20 @@ export const flame: Model & {
+   /** Where the fire leaves it, from its middle and over the wall; and its pilot flame. */
+   PLAN: { nozzle: { ahead: number; up: number }; pilot: { ahead: number; side: number; up: number } };
+ };
++/** What the motion and the effects know of the body of a gun that fires a stream of rounds: tiles from its middle, heights over the wall. */
++export interface StreamPlan {
++  /** The mouth of its bundle, how high the bundle lies, from its axis to each barrel; the middle of the clamp at its mouth, and half the thickness of that. */
++  mouth: number;
++  up: number;
++  ring: number;
++  barrels: number;
++  clamp: number;
++  wide: number;
++  lamp: { ahead: number; side: number; up: number };
++  /** Where the empty cases fall out. */
++  port: { ahead: number; side: number; up: number };
++}
++export const autocannon: Model & { PLAN: StreamPlan };
+ export const otter: Model & {
+   LOOKS: { scarf: readonly number[]; fur: readonly number[]; feature: string }[];
+   /** Parts of the coat of a drawn otter (`Words.coat`). */
+diff --git a/src/ui/look/models/index.js b/src/ui/look/models/index.js
+index cae8f3f8..4d83ab19 100644
+--- a/src/ui/look/models/index.js
++++ b/src/ui/look/models/index.js
+@@ -27,6 +27,7 @@ export * as heart from './kit/heart.js';
+ export * as turret from './kit/turret.js';
+ export * as mortar from './kit/mortar.js';
+ export * as flame from './kit/flame.js';
++export * as autocannon from './kit/autocannon.js';
+ export * as otter from './kit/otter.js';
+ export * as monster from './kit/monster.js';
+ export * as shelled from './kit/shelled.js';
+diff --git a/src/ui/look/models/kit/autocannon.js b/src/ui/look/models/kit/autocannon.js
+new file mode 100644
+index 00000000..57df9f3d
+--- /dev/null
++++ b/src/ui/look/models/kit/autocannon.js
+@@ -0,0 +1,279 @@
++// The autocannon: a rotary gun of six barrels in an angular armoured turret, 2 x 2 on a block of walls (docs/DECISIONS.md,
++// 2026-12-26, addenda 47, 49 and 52). Forward is +x; its middle is the middle of the four tiles.
++// A low bolted plate of the whole 2 x 2, a slim neck, and on it a small angular house: two housings of flat slopes, and the gun
++// hung between them: a long bundle with a pierced clamp at its mouth; behind, the big drum, out of which the rounds run through
++// an open trough over the top into the breech. The family is that of the basic turret: dark cast iron for what carries, machined
++// steel for what moves, one searchlight, one status light. Brass is seen only where the rounds run. The barrels glow dully after
++// long fire, nothing else. In the inner corner of its block, beside the neck, stands the hopper by which an otter loads it.
++// Plate, neck and hopper stand still and look `out`; only the house turns.
++//   state: { x, y: the wall top, z, aim, out: outward from the block (both as angles from +x toward +z), wake: 0 asleep .. 1 ready,
++//            beam: where its searchlight looks, lit: 0..1 the lamp, spin: turns of the barrels so far, since: seconds since the last
++//            shot, shot: how many there were, heat: 0..1, slack: 0..1 how far it hangs its head for want of power, dark: 0 by day
++//            .. 1 by night, rise: tiles the house stands higher than usual, mode: 'on' | 'nopower', hurt: 0 | 'wreck', fallen: which way lies the broken wall of its block, NaN = none }
++import { clamp01, frac, glowPaint, Mesher, own, Rig, RigSet, shard, slots, smooth, statusLight, TAU, tone } from './kit.js';
++
++/** Matt: rough steel that throws back no light of the sky. */
++const matt = (p, r = 0.93, m = 0.04) => ({ ...p, r, m });
++/** Worn edges give a little more of what light there is back by night, so that the gun does not sink into the dark (tint 2). */
++const dull = (p) => ({ ...p, t: 2 });
++function colours() {
++  const C = slots('turret'), metal = matt(C.metal), dark = matt(C.dark);
++  return {
++    // The same iron as the dome of the basic turret. Only the worn edges and what turns in the bundle catch a light.
++    skin: own('#8b8b80', 0.95, 0.02), edge: dull(own('#c3c3b9', 0.6, 0.3)), rim: dull(tone(metal, 1.25)), low: own('#5a5b54', 0.95, 0.02), drum: own('#7b7f78', 0.88, 0.08), metal, dark, hole: tone(dark, 0.25), plate: tone(matt(C.frame), 0.72),
++    steel: matt(tone(C.metal, 1.3), 0.6, 0.3), pale: C.light, rod: own('#b4b8b8', 0.22, 0.75), sooty: own('#2c2b29', 0.85, 0.1),
++    amber: glowPaint('#ffa630', 3, 2), brass: own('#96713a', 0.38, 0.55), tip: own('#5c5f60', 0.35, 0.6), lens: C.lens, status: C.status,
++  };
++}
++
++/** Steel after long fire: a dull red, dark while it is cold; the same as on the basic turret (turret.js). */
++const hot = (k) => ({ c: [k, 0.14 * k, 0.02 * k], r: 0.5, m: 0, g: 3, t: 0 });
++
++// ---- shapes
++
++const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
++const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
++const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
++/** A flat facet of four corners that faces away from `from`, whichever way round they are given. */
++function flat(m, [a, b, c, d], from, p) {
++  const n = unit(cross(sub(b, a), sub(d, a))), mid = a.map((v, i) => (v + b[i] + c[i] + d[i]) / 4), k = sub(mid, from);
++  if (n[0] * k[0] + n[1] * k[1] + n[2] * k[2] >= 0) m.quad(a, b, c, d, n, p);
++  else m.quad(d, c, b, a, n.map((v) => -v), p);
++}
++/** A casting of flat slopes over a convex outline: rings = [[outline, height], ...] from the foot up; the ridges between the slopes are worn. */
++function casting(m, C, rings, roof) {
++  const n = rings[0][0].length, mid = [0, 0, 0];
++  for (const [x, z] of rings[0][0]) { mid[0] += x / n; mid[2] += z / n; }
++  mid[1] = rings[0][1];
++  const at = (r, i) => { const [x, z] = rings[r][0][i % n]; return [x, rings[r][1], z]; };
++  for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < n; i++) {
++    flat(m, [at(r, i), at(r, i + 1), at(r + 1, i + 1), at(r + 1, i)], mid, rings[r][2] ?? C.skin);
++    // The ridge, as a narrow facet that looks out between its two slopes.
++    const a = at(r, i), b = at(r + 1, i), along = (p, q, k) => { const d = sub(q, p), l = Math.hypot(...d); return p.map((v, j) => v + (d[j] / l) * k); }, w = 0.022, o = 0.002;
++    const lift = (p) => p.map((v, j) => v + (j === 1 ? 0 : (v - mid[j]) * 0.006) + (j === 1 ? o : 0));
++    if (!rings[r][2]) flat(m, [along(a, at(r, i + n - 1), w), along(a, at(r, i + 1), w), along(b, at(r + 1, i + 1), w), along(b, at(r + 1, i + n - 1), w)].map(lift), mid, C.edge);
++  }
++  const top = rings.length - 1, c = m.v(mid[0], rings[top][1], mid[2], 0, 1, 0, roof), rim = rings[top][0].map(([x, z]) => m.v(x, rings[top][1], z, 0, 1, 0, roof));
++  let area = 0;
++  for (let i = 0; i < n; i++) { const p = rings[top][0][i], q = rings[top][0][(i + 1) % n]; area += p[0] * q[1] - q[0] * p[1]; }
++  for (let i = 0; i < n; i++) if (area > 0) m.t(c, rim[(i + 1) % n], rim[i]); else m.t(c, rim[i], rim[(i + 1) % n]);
++}
++/** An outline drawn in by k on every side. */
++const drawn = (poly, k) => { const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cz = poly.reduce((s, p) => s + p[1], 0) / poly.length; return poly.map(([x, z]) => { const l = Math.hypot(x - cx, z - cz); return [cx + ((x - cx) * (l - k)) / l, cz + ((z - cz) * (l - k)) / l]; }); };
++const pipe = (m, x0, x1, y, z, r, p, o = {}) => m.cyl((x0 + x1) / 2, y, z, r, x1 - x0, o.seg ?? 14, p, { axis: 'x', bevel: 0, cap: false, ...o });
++/** A square of half size a with its corners cut off by k. */
++const eight = (a, k) => [[a, -a + k], [a, a - k], [a - k, a], [-a + k, a], [-a, a - k], [-a, -a + k], [-a + k, -a], [a - k, -a]];
++/** What stands still: a low steel plate, bolted down, that shows the place it takes, and on it a slim neck of four broad slopes with the ring in which the house turns. */
++function base(m, C) {
++  const at = FOOT + PLATE * L, a = 0.93 * L;
++  m.prism(eight(a, 0.1 * L), FOOT, at, C.low, { bevel: 0.02, top: tone(C.low, 0.8) });
++  for (const x of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || z) m.cyl(x * a * 0.87, at + 0.012, z * a * 0.87, 0.04, 0.03, 6, C.metal, { bevel: 0.008 });
++  casting(m, C, [[eight(0.72, 0.24), at, C.metal], [eight(0.7, 0.24), at + 0.07], [eight(0.52, 0.2), -0.02]], C.low);
++  m.cyl(0, 0.04, 0, 0.6, 0.12, 28, C.metal, { bevel: 0.03, top: C.dark });
++}
++/** The floor of the house, as angular as what stands on it. */
++const table = (m, C) => m.prism([[0.5, -0.5], [0.5, 0.5], [0.26, 0.8], [-0.44, 0.84], [-0.7, 0.64], [-0.7, -0.64], [-0.44, -0.84], [0.26, -0.8]], 0.1, 0.2, C.low, { bevel: 0.03, top: C.plate });
++/** One round, its tip toward +x: the middle of its case, and how large. */
++function round(m, C, x, y, z, r = 0.03, long = 0.2) {
++  pipe(m, x - long / 2, x + long / 2, y, z, r, C.brass, { seg: 8, capStart: true });
++  pipe(m, x + long / 2, x + long / 2 + long * 0.55, y, z, r * 0.8, C.tip, { seg: 8, r2: r * 0.22 });
++}
++/** The searchlight about its own middle: a shallow dark bowl, all glass in front, leaning back so that its glass is seen from above. */
++const LEAN = 0.95;
++const lamp = (m, C, k) => m.at(0, 0, 0, 0, () => {
++  m.cyl(0, 0, 0, 0.07 * k, 0.1 * k, 14, C.dark, { axis: 'x', r2: 0.125 * k, bevel: 0.01, top: C.dark, capStart: true });
++  m.ball(0.045 * k, 0, 0, 0.03 * k, 0.098 * k, 0.098 * k, C.lens, { seg: 14, rings: 5 });
++}, 0, LEAN);
++
++/** A flat eight-sided hatch let into a slope: the slope's four corners drawn in toward its middle and cut off, lifted by a finger. */
++function hatch(m, C, face, from, k = 0.7) {
++  const mid = [0, 1, 2].map((i) => face.reduce((s, v) => s + v[i], 0) / 4), n = unit(cross(sub(face[1], face[0]), sub(face[3], face[0]))), away = sub(mid, from), s = n[0] * away[0] + n[1] * away[1] + n[2] * away[2] < 0 ? -1 : 1;
++  const mix = (a, b, f) => a.map((x, i) => x + (b[i] - x) * f), cut = face.flatMap((v, i) => [mix(v, face[(i + 3) % 4], 0.3), mix(v, face[(i + 1) % 4], 0.3)]);
++  const at = (f, h) => cut.map((v) => v.map((x, i) => mid[i] + (x - mid[i]) * f + n[i] * s * h)), [foot, lip] = [at(k, 0.002), at(k - 0.05, 0.02)], top = tone(C.skin, 0.8), c = mid.map((x, i) => x + n[i] * s * 0.02);
++  for (let i = 0; i < 8; i++) {
++    const q = (i + 1) % 8;
++    flat(m, [foot[i], foot[q], lip[q], lip[i]], mid, C.edge);
++    if (i % 2 === 0) flat(m, [c, lip[i], lip[q], lip[(i + 2) % 8]], from, top);
++  }
++}
++
++/**
++ * The house is a size smaller than its place: this gun ranks below the thermite gun, the rocket launcher and the railgun
++ * (director, 2026-12-26). Everything that turns is drawn in units of the house, SIZE tiles each; the barrels keep their reach.
++ */
++const SIZE = 0.78, L = 1 / SIZE;
++/** In tiles: how high its turntable stands over the wall top (it fires over the small turrets on the wall before it, 0.6 high), and how far ahead of its middle the mouth is: a hand's breadth beyond that wall; how thick the plate is. */
++const LIFT = 0.5, REACH = 2.12, PLATE = 0.1;
++/** In units of the house: the axis of the bundle, its mouth, the foot of its neck; how thick the bundle is against the house. */
++const AXIS = 0.66, MOUTH = REACH * L, FOOT = -LIFT * L, BUNDLE = 0.92 * L;
++const N = 6, RING = 0.152 * BUNDLE;
++/** Rounds in the trough, and how far apart. */
++const PITCH = 0.088, SHOWN = 7;
++const LAMP = [0.34, 0.86, -0.5];
++/** What the fire knows of the body: tiles from its middle, heights above the wall top. */
++export const PLAN = { mouth: REACH, up: AXIS * SIZE + LIFT, barrels: N, ring: RING * SIZE, lamp: { ahead: LAMP[0] * SIZE, side: LAMP[2] * SIZE, up: LAMP[1] * SIZE + LIFT }, port: { ahead: -0.3 * SIZE, side: 0.34 * SIZE, up: 0.62 * SIZE + LIFT }, clamp: REACH - 0.16, wide: 0.24 * BUNDLE * SIZE };
++
++/** One of the two housings, s = the side: an outline at the foot, one at the waist where it is widest, one at the shoulders, and a roof. */
++function housing(m, C, s) {
++  const on = (poly) => poly.map(([x, z]) => [x, z * s]);
++  const waist = on([[0.52, 0.32], [0.52, 0.52], [0.26, 0.82], [-0.42, 0.86], [-0.7, 0.64], [-0.7, 0.32]]);
++  const roof = on([[0.1, 0.32], [0.1, 0.44], [-0.02, 0.58], [-0.36, 0.6], [-0.5, 0.5], [-0.5, 0.32]]);
++  const foot = on([[0.4, 0.32], [0.4, 0.5], [0.2, 0.74], [-0.38, 0.78], [-0.6, 0.6], [-0.6, 0.32]]);
++  casting(m, C, [[foot, 0.18, C.low], [waist, 0.46], [roof, 1.02]], C.skin);
++  const at = (i) => [[waist[i][0], 0.46, waist[i][1]], [waist[i + 1][0], 0.46, waist[i + 1][1]], [roof[i + 1][0], 1.02, roof[i + 1][1]], [roof[i][0], 1.02, roof[i][1]]], mid = [-0.1, 0.6, 0.4 * s];
++  // A large hatch on the flank, and a smaller one on the slope behind it.
++  hatch(m, C, at(2), mid, 0.74);
++  hatch(m, C, at(3), mid, 0.62);
++  // The lid of the roof, with its hinge toward the gun.
++  m.box(-0.2, 1.03, s * 0.455, 0.4, 0.03, 0.17, C.low, { bevel: 0.01, top: tone(C.skin, 0.84) });
++  for (const x of [-0.32, -0.08]) m.box(x, 1.04, s * 0.355, 0.07, 0.035, 0.04, C.metal, { bevel: 0.01 });
++}
++
++/** So many tiles behind the mouth. */
++const from = (tiles) => MOUTH - tiles * L;
++const Y = AXIS;
++/** What turns on the ring: the two housings, the sight, the trunnions. */
++function house(m, C) {
++  table(m, C);
++  // The shaft it turns on, inside the neck: it shows where the house stands higher.
++  m.cyl(0, -0.16, 0, 0.44, 0.56, 24, C.metal, { bevel: 0 });
++  for (const s of [-1, 1]) housing(m, C, s);
++  // The sight: one small box on the right housing, a dark lens, one tiny amber point.
++  m.box(-0.02, 1.1, 0.4, 0.2, 0.13, 0.15, C.low, { bevel: 0.022, top: C.skin });
++  m.cyl(0.075, 1.11, 0.4, 0.045, 0.03, 12, C.metal, { axis: 'x', bevel: 0, top: C.hole });
++  m.box(-0.07, 1.168, 0.44, 0.03, 0.012, 0.03, C.amber, { bevel: 0 });
++  // The trunnions on which the gun hangs between them.
++  m.cyl(0.02, Y, 0, 0.12, 0.66, 14, C.metal, { axis: 'z', bevel: 0, cap: false });
++}
++/** Drum, trough, breech and cradle. */
++function breech(m, C) {
++  // The drum lies along the gun behind the house, and is the counterweight of the long barrels: a plain casing between two worn rims.
++  pipe(m, -1.14, -0.34, Y, 0, 0.3, C.drum, { seg: 26, cap: true, capStart: true, top: C.dark });
++  for (const x of [-1.125, -0.74, -0.36]) pipe(m, x - 0.026, x + 0.026, Y, 0, 0.318, C.rim, { seg: 26, cap: true, capStart: true });
++  // Its back is closed by a lid under a bar.
++  pipe(m, -1.18, -1.15, Y, 0, 0.19, C.metal, { seg: 18, capStart: true, top: C.metal });
++  m.box(-1.19, Y, 0, 0.03, 0.05, 0.42, C.edge, { bevel: 0.01, bottom: true });
++  // The breech, and the cradle that draws in toward the barrels.
++  m.box(-0.08, Y - 0.02, 0, 0.5, 0.42, 0.46, C.low, { bevel: 0.03, bottom: true });
++  m.prism([[0.12, -0.27], [0.12, 0.27], [0.44, 0.265], [0.64, 0.25], [0.64, -0.25], [0.44, -0.265]], Y - 0.22, Y + 0.25, C.skin, { bevel: 0.05 });
++  pipe(m, 0.62, 0.76, Y, 0, 0.285, C.rim, { seg: 20, cap: true, top: C.dark });
++  // The motor that turns the bundle, beside the cradle's back.
++  pipe(m, 0.16, 0.44, Y + 0.23, 0.15, 0.065, C.metal, { seg: 12, cap: true, capStart: true });
++  // The way of the rounds: a dark trough between two rims, from the drum to the hood of the breech.
++  m.box(-0.21, Y + 0.245, 0, 0.66, 0.1, 0.36, C.low, { bevel: 0.01 });
++  m.plane(-0.21, Y + 0.299, 0, 0.64, 0.3, C.hole);
++  for (const s of [-1, 1]) m.box(-0.21, Y + 0.305, s * 0.17, 0.68, 0.06, 0.035, C.edge, { bevel: 0.012 });
++  m.box(0.16, Y + 0.285, -0.02, 0.15, 0.15, 0.38, C.skin, { bevel: 0.035 });
++  m.box(-0.62, Y + 0.3, 0, 0.13, 0.05, 0.08, C.status, { bevel: 0.018 });
++}
++const belt = (m, C) => { for (let i = 0; i < SHOWN; i++) m.at(-0.53 + i * PITCH, Y + 0.325, 0.05, TAU / 4, () => round(m, C, 0, 0, 0, 0.037, 0.165)); };
++/** The six barrels and what holds them together. */
++function bundle(m, C) {
++  for (let i = 0; i < N; i++) {
++    const a = ((i + 0.5) / N) * TAU, y = Y + Math.cos(a) * RING, z = Math.sin(a) * RING;
++    pipe(m, 0.6, from(0.44), y, z, 0.058 * BUNDLE, i % 2 ? C.steel : tone(C.steel, 0.8), { seg: 10 });
++    // Behind the clamp the steel is burnt dark; after long fire this is where it glows.
++    pipe(m, from(0.44), from(0.37), y, z, 0.057 * BUNDLE, hot(0.07), { seg: 10 });
++    pipe(m, from(0.37), from(0.26), y, z, 0.056 * BUNDLE, hot(0.16), { seg: 10 });
++    pipe(m, from(0.26), from(0.05), y, z, 0.055 * BUNDLE, C.sooty, { seg: 10 });
++    pipe(m, from(0.05), MOUTH, y, z, 0.055 * BUNDLE, hot(0.12), { seg: 10, cap: true, top: C.hole });
++  }
++  // Between them it is dark.
++  pipe(m, 0.6, from(0.1), Y, 0, 0.09 * BUNDLE, C.hole, { seg: 8, cap: true });
++  for (const x of [from(1.03), from(0.68)]) pipe(m, x, x + 0.07, Y, 0, 0.222 * BUNDLE, C.rim, { seg: 24, cap: true, capStart: true, top: C.dark });
++  // The clamp at the mouth: a thick sleeve pierced all round, so that the blast can leave it.
++  const [c0, c1] = [from(0.29), from(0.03)];
++  pipe(m, c0, c1, Y, 0, 0.24 * BUNDLE, C.sooty, { seg: 28, cap: true, capStart: true, top: C.dark });
++  for (const x of [c0, c1]) pipe(m, x - 0.016, x + 0.016, Y, 0, 0.247 * BUNDLE, x === c1 ? hot(0.05) : C.rim, { seg: 28, cap: true, capStart: true, top: C.dark });
++  for (let i = 0; i < N; i++) for (const [x, off] of [[from(0.215), 0], [from(0.105), 0.5]]) {
++    const a = ((i + off) / N) * TAU, o = [0, Math.cos(a), Math.sin(a)], u = [0, -Math.sin(a), Math.cos(a)], q = 0.2425 * BUNDLE, h = 0.043 * BUNDLE;
++    const p = (dx, du) => [x + dx, Y + o[1] * q + u[1] * du, o[2] * q + u[2] * du], k = h * 0.42;
++    // A round hole, as an eight-sided one: a bright worn rim on which the light runs round, black inside.
++    for (const [f, paint, up] of [[1.28, C.rim, 0], [1, C.hole, 0.002]]) for (const c of [[p(-h * f, -k * f), p(-h * f, k * f), p(h * f, k * f), p(h * f, -k * f)], [p(-h * f, k * f), p(-k * f, h * f), p(k * f, h * f), p(h * f, k * f)], [p(-h * f, -k * f), p(-k * f, -h * f), p(k * f, -h * f), p(h * f, -k * f)]]) flat(m, c.map((v) => [v[0], v[1] + o[1] * up, v[2] + o[2] * up]), [x, Y, 0], paint);
++  }
++}
++
++export function build({ cap = 8 } = {}) {
++  const m = new Mesher(), C = colours();
++  m.part('plate', 0, 0, 0, () => base(m, C));
++  m.part('head', 0, 0, 0, () => house(m, C));
++  // The hopper stands still in the inner corner, to the right: an open box in which rounds lie, and a low chute into the ring.
++  m.part('hopper', 0, 0, 0, () => m.at(-0.2, FOOT + PLATE * L, 0.2, 0, () => {
++    m.box(-0.79, 0.17, 0.79, 0.38, 0.34, 0.38, C.low, { bevel: 0.03, top: C.edge });
++    m.plane(-0.79, 0.343, 0.79, 0.3, 0.3, C.hole);
++    for (let i = 0; i < 4; i++) round(m, C, -0.83, 0.35, 0.69 + i * 0.068, 0.03, 0.17);
++    m.at(-0.5, 0, 0.5, TAU / 8, () => m.box(0, 0.11, 0, 0.5, 0.14, 0.2, C.skin, { bevel: 0.03 }));
++    // Its lid, thrown back toward the room.
++    m.box(-0.985, 0.36, 0.79, 0.03, 0.16, 0.36, C.skin, { bevel: 0.01 });
++  }));
++  m.part('gun', 0, Y, 0, () => breech(m, C), 'head');
++  m.part('feed', 0, Y, 0, () => belt(m, C), 'gun');
++  m.part('slide', 0, Y, 0, () => {}, 'gun');
++  m.part('spin', 0, Y, 0, () => bundle(m, C), 'slide');
++  m.part('lamp', ...LAMP, () => m.at(...LAMP, 0, () => lamp(m, C, 0.95)), 'head');
++  return new RigSet('autocannon', { whole: new Rig('autocannon', m, { cap, glows: 3, tints: 3 }), wreck: new Rig('autocannonWreck', wreck(C), { cap: 2 }) });
++}
++
++/**
++ * The gun as a piece of goods, before it stands on its walls: `size` = tiles its house is wide, its bundle drawn in as far as it
++ * goes. In parts, as they are put together at the workbench: the plate, the house on it, then the gun in the house.
++ */
++export function piece(m, size) {
++  const C = colours(), k = size / 1.8, drawn = 0.7;
++  // Its middle is that of its length, from the drum to the mouth.
++  const put = (name, fn) => m.part(name, 0, 0, 0, () => m.at(-0.42 * k, -FOOT * k, 0, 0, fn, 0, 0, k));
++  put('ring', () => base(m, C));
++  put('body', () => house(m, C));
++  put('arms', () => { breech(m, C); belt(m, C); m.at(-drawn, 0, 0, 0, () => bundle(m, C)); });
++}
++
++/** Shot to pieces: the plate still lies there, the house has slid off its ring and lies on its side, burnt out; the gun has dropped out of it across the plate, its bundle bent. */
++function wreck(C) {
++  const m = new Mesher(), burnt = (p, k = 0.6) => ({ ...tone(p, k), t: 0, r: 0.96, m: 0 }), B = Object.fromEntries(Object.entries(C).map(([k, p]) => [k, burnt(p)]));
++  B.lens = B.status = B.amber = B.hole;
++  const at = FOOT + PLATE * L;
++  m.prism(eight(0.93 * L, 0.1 * L), FOOT, at, B.low, { bevel: 0.02, top: burnt(C.low, 0.45) });
++  casting(m, B, [[eight(0.72, 0.24), at, B.metal], [eight(0.7, 0.24), at + 0.07], [eight(0.56, 0.2), at + 0.3]], B.hole);
++  // The half of the house that still holds together, on its side.
++  m.at(-0.12, at + 0.02, -0.12, 0.5, () => { table(m, B); housing(m, B, 1); }, 0.34, 0.1);
++  // The other housing lies beside it, its open back up.
++  m.at(-0.5, at + 0.12, -0.62, 2.3, () => housing(m, B, -1), -0.62, 0, 0.86);
++  // Drum and breech, rolled to the rim.
++  m.at(-0.1, at + 0.36, 0.5, -0.42, () => {
++    pipe(m, -1.02, -0.3, 0, 0, 0.29, B.drum, { seg: 18, cap: true, capStart: true, top: B.hole });
++    for (const x of [-1, -0.32]) pipe(m, x - 0.026, x + 0.026, 0, 0, 0.31, B.rim, { seg: 18, cap: true, capStart: true });
++    m.box(-0.02, 0, 0, 0.5, 0.4, 0.44, B.low, { bevel: 0.03, bottom: true });
++    // Four barrels are left; they hang down toward the ground and part from each other.
++    for (const [y, z, up, side, long] of [[0.1, 0.02, -0.12, 0.05, 1.5], [-0.02, 0.12, -0.2, -0.06, 1.34], [-0.05, -0.1, -0.16, 0.14, 1.42], [0.06, -0.08, -0.05, 0.3, 0.7]]) m.at(0.2, y, z, side, () => pipe(m, 0, long, 0, 0, 0.056 * BUNDLE, B.steel, { seg: 8, cap: true, top: B.hole }), 0, up);
++    pipe(m, 0.8, 0.88, -0.1, 0, 0.2 * BUNDLE, B.rim, { seg: 16, cap: true, capStart: true, top: B.hole });
++  });
++  for (const [x, z, k, n] of [[0.72, -0.5, 0.13, 3], [0.5, -0.86, 0.09, 5], [-0.86, 0.82, 0.1, 7]]) shard(m, x, at, z, k, n, B.skin);
++  return m;
++}
++
++/** Seconds between two shots, for what moves with each: the rounds in the trough. */
++const EVERY = 1 / 12;
++/** How a gun without power hangs its head, and how a wreck leans over a gap in its block (radians, tiles down). */
++const HANG = 0.13, LEANS = { by: 0.3, down: 0.22 };
++
++export function pose(o, s, t) {
++  const at = { x: s.x, y: s.y + LIFT * (s.scale ?? 1), z: s.z, yaw: 0, scale: SIZE * (s.scale ?? 1) }, aim = s.aim ?? 0, out = s.out ?? 0;
++  if (s.hurt === 'wreck') {
++    // Over a wall that has fallen it has lost its hold: it leans that way.
++    const f = s.fallen ?? NaN, gap = !Number.isNaN(f);
++    return void o.put('wreck', { ...at, yaw: -out, y: at.y - (gap ? LEANS.down : 0), pitch: gap ? Math.sin(f - out) * LEANS.by : 0, roll: gap ? -Math.cos(f - out) * LEANS.by : 0 }).done();
++  }
++  const r = o.put('whole', { ...at, pitch: s.pitch, roll: s.roll }), off = s.mode === 'nopower', w = clamp01(s.wake ?? 1), asleep = 1 - smooth(w), since = s.since ?? 1000, slack = clamp01(s.slack ?? (off ? 1 : 0));
++  const kick = Math.exp(-Math.max(0, since) / 0.05) * (0.7 + 0.6 * frac(Math.sin((s.shot ?? 0) * 12.9898) * 43758.5453));
++  r.turn('head', 0, -aim).move('head', 0, (s.rise ?? 0) * L).turn('hopper', 0, -out).turn('plate', 0, -out);
++  // Asleep it lets its barrels hang a little, and the bundle is drawn in; without power they sink as far as the wall lets them.
++  r.turn('gun', 0, 0, 0.012 * kick - Math.max(0.07 * asleep, HANG * slack));
++  r.move('slide', -0.05 * kick - 0.16 * asleep);
++  r.turn('spin', (s.spin ?? 0) * TAU);
++  r.move('feed', PITCH * frac((s.shot ?? 0) + clamp01(since / EVERY)));
++  r.turn('lamp', 0, s.beam === undefined ? 0 : aim - s.beam, 0);
++  statusLight(r, s, t);
++  const worn = 1 + 0.7 * (s.dark ?? 0);
++  r.tint(2, worn, worn, worn).glow(2, off ? 0 : 0.03 + 0.97 * w * w * (s.lit ?? 1)).glow(3, 3.4 * smooth(((s.heat || 0) - 0.3) / 0.65)).done();
++}
++export const states = [{ wake: 0, aim: -1.2, out: -1.571 }, { wake: 1, aim: -1.2, out: -1.571 }, { wake: 1, aim: -0.6, out: -1.571, since: 0.03, heat: 1 }, { mode: 'nopower', aim: -1.2, out: -1.571 }, { hurt: 'wreck', out: -1.571 }, { hurt: 'wreck', out: -1.571, fallen: -0.785 }];
+diff --git a/src/ui/look/models/kit/kit.js b/src/ui/look/models/kit/kit.js
+index cbb73887..640a1fcc 100644
+--- a/src/ui/look/models/kit/kit.js
++++ b/src/ui/look/models/kit/kit.js
+@@ -7,7 +7,7 @@ import { glowPaint, lin, paint } from './geo.js';
+ import { BODY, BODY_ELSE, LIVING, MORE, SLOTS } from './palette.js';
+ 
+ // ---- shapes
+-export { BEVEL, bevelOf, Mesher, mixPaint, shardFaces, addFaces, tintPaint, tone } from './geo.js';
++export { BEVEL, bevelOf, glowPaint, Mesher, mixPaint, shardFaces, addFaces, tintPaint, tone } from './geo.js';
+ export { Rig, RigSet } from './rig.js';
+ export { blot, clamp01, crack, frac, lerp, shard, smooth, TAU } from './common.js';
+ export { rng } from '../core/rng.js';
+diff --git a/src/ui/look/models/kit/monster.js b/src/ui/look/models/kit/monster.js
+index d6f0b610..1e73af6a 100644
+--- a/src/ui/look/models/kit/monster.js
++++ b/src/ui/look/models/kit/monster.js
+@@ -184,12 +184,16 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
+       else claw(r, V, i, j(40 + i) > 0.3 ? 0.4 * Math.sin(e * Math.PI) : 0, j(50 + i) * 0.4, 0);
+     }
+   }
+-  if (more) more(r, V, seed, dying ? a : -1, hitK);
++  if (more) more(r, V, seed, dying ? a : -1, hitK, s.worn ?? 0);
++  // Steady fire knocks it to pieces: claws and all slabs but the one that carries its eyes, one after the other.
++  else if (!dying && s.worn > 0) for (let i = 0, all = wearing(V), lost = Math.floor(s.worn * (all.length + 1)); i < Math.min(lost, all.length); i++) r.hide(all[(i + (seed | 0)) % all.length]);
+   // Fire blackens its stone; the glow itself is in the light of the surface (view/lit.js, HOT).
+   const char = clamp01(((s.heat ?? 0) - 0.12) / 0.4), fl = (1 + hitK * 3.2 * loose) * (1 - 0.6 * char), dark = dying ? 1 - 0.55 * clamp01(a / 0.8) : 1;
+   r.tint(0, fl * dark, fl * dark * (1 - hitK * 0.08), fl * dark * (1 - hitK * 0.2)).glow(1, dying ? Math.max(0, 1 - a * 14) : stun ? 0.4 : act === 'strike' ? 1 + wind * 0.6 : 0.9 + 0.2 * h(n, seed, 60)).glow(2, s.heat ?? 0);
+   r.done();
+ }
++/** What can be shot off this body. A claw goes with its blade: the blade alone would hang in the air. */
++const wearing = (V) => [...V.slabs.slice(1).map((_, i) => SLAB[i + 1]), ...V.claws.map((_, i) => UPPER[i])];
+ /** It holds for a blink, then the pieces drop out of each other, tumble, and sink into ash. */
+ function crumble(r, V, seed, a) {
+   const b = Math.max(0, a - 0.05), out = 1 - Math.exp(-b * 5), fall = 1 - smooth((a - 0.55) / (GONE - 0.65));
+diff --git a/src/ui/look/models/kit/piece.js b/src/ui/look/models/kit/piece.js
+index 11ca98ad..9efc8b5f 100644
+--- a/src/ui/look/models/kit/piece.js
++++ b/src/ui/look/models/kit/piece.js
+@@ -1,11 +1,12 @@
+ // Guns as goods: what the workbench makes, an otter carries and a wall takes. The guns themselves, without power and in small.
+-//   state: { kind: 'turret' | 'mortar' | 'flame', x, y, z, yaw, scale, made: 0..1 = how far it is put together at the workbench }
++//   state: { kind: 'turret' | 'mortar' | 'flame' | 'autocannon', x, y, z, yaw, scale, made: 0..1 = how far it is put together at the workbench }
+ import { Mesher, Rig, RigSet } from './kit.js';
+ import { piece as turret } from './turret.js';
+ import { piece as mortar } from './mortar.js';
+ import { piece as flame } from './flame.js';
++import { piece as autocannon } from './autocannon.js';
+ 
+-const M = { turret, mortar, flame };
++const M = { turret, mortar, flame, autocannon };
+ export const KINDS = Object.keys(M);
+ /** Tiles from side to side, at scale 1. */
+ const SIZE = 0.6;
+diff --git a/src/ui/look/models/kit/shelled.js b/src/ui/look/models/kit/shelled.js
+index 93f2d3e5..539fac89 100644
+--- a/src/ui/look/models/kit/shelled.js
++++ b/src/ui/look/models/kit/shelled.js
+@@ -77,8 +77,11 @@ export function build({ cap = 24 } = {}) { return new RigSet('shelled', Object.f
+ 
+ const h = (...k) => hash2(...k) - 0.5;
+ /** The plates rattle when it is struck. When it dies the uppermost ones go first; each tips over its outer edge and falls flat. */
+-function plates(r, V, seed, dead, hitK) {
++function plates(r, V, seed, dead, hitK, worn = 0) {
+   const n = V.plates.length;
++  // Under steady fire the plates come off from the uppermost down.
++  const lost = dead < 0 ? Math.min(n, Math.floor(worn * (n + 1))) : 0;
++  for (let i = n - lost; i < n; i++) r.hide(`p${i}`);
+   V.plates.forEach(([x, z, , , , , y], i) => {
+     const name = `p${i}`;
+     if (dead < 0) { if (hitK > 0) r.turn(name, h(seed, i, 1) * 0.3 * hitK, 0, h(seed, i, 2) * 0.3 * hitK).move(name, 0, 0.03 * hitK * hash2(seed, i, 3)); return; }
+diff --git a/src/ui/look/painter.ts b/src/ui/look/painter.ts
+index 123b6606..1d926b47 100644
+--- a/src/ui/look/painter.ts
++++ b/src/ui/look/painter.ts
+@@ -525,7 +525,7 @@ export class LookPainter implements Painter {
+       const level = smoothstep(0.3, 1, v.awake) * (SWING.day + (1 - SWING.day) * beam);
+       if (level <= 0 || Number.isNaN(v.angle)) continue;
+       const { x: cx, y: cy } = turretSpot(board, tile);
+-      const { times = 1 } = kitOf(mount.def);
++      const { lamp: at = LAMP_AT } = kitOf(mount.def);
+       const ca = Math.cos(v.angle);
+       const sa = Math.sin(v.angle);
+       const { search } = LAMPS;
+@@ -545,10 +545,10 @@ export class LookPainter implements Painter {
+       const aim = { x: cx + Math.cos(lamp.angle) * lamp.reach, y: cy + Math.sin(lamp.angle) * lamp.reach };
+       // The lamp sits beside the barrel; its light starts beyond the hull, so that it never lies on the walls.
+       const out = Math.min(SWING.out, leaves(this.hull, (p) => p.closed, cx, cy, Math.cos(lamp.angle), Math.sin(lamp.angle))) * lamp.out;
+-      const [ahead, left] = [LAMP_AT.ahead * times * (1 - lamp.out), LAMP_AT.left * times];
++      const [ahead, left] = [at.ahead * (1 - lamp.out), at.left];
+       const x = cx + ca * ahead + Math.cos(lamp.angle) * out + sa * left;
+       const y = cy + sa * ahead + Math.sin(lamp.angle) * out - ca * left;
+-      rig.cone(tile, x, WALL_H + LAMP_AT.up * times, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
++      rig.cone(tile, x, WALL_H + at.up + v.rise, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
+     }
+   }
+ 
+diff --git a/src/ui/look/portraits.ts b/src/ui/look/portraits.ts
+index f5df3cf0..578c8d94 100644
+--- a/src/ui/look/portraits.ts
++++ b/src/ui/look/portraits.ts
+@@ -76,7 +76,7 @@ export async function portraits(renderer: THREE.WebGLRenderer, things: readonly
+     // What hangs on the hull takes no tile of its own.
+     const reach = 'reaches' in kit ? (kit.reaches ?? 0) : 0;
+     stamper.begin();
+-    stamper.put(kit, { w, h, stage: 0, variant: 0 }, -reach / 2, 0, 0, gun ? AIM : 0, state, 0, undefined, kit.times);
++    stamper.put(kit, { w, h, stage: 0, variant: 0 }, -reach / 2, 0, 0, gun ? AIM : 0, state, 0);
+     stamper.end();
+     const half = Math.max(w, h, reach) / 2 + (gun ? ROOM.gun : ROOM.edge);
+     Object.assign(camera, { left: -half, right: half, top: half, bottom: -half });
+diff --git a/src/ui/look/strokes.ts b/src/ui/look/strokes.ts
+index 145bec7b..35a95a7e 100644
+--- a/src/ui/look/strokes.ts
++++ b/src/ui/look/strokes.ts
+@@ -9,7 +9,7 @@ import { hash2, rng } from './noise';
+ const TAU = 2 * Math.PI;
+ const FRAGMENTS = 1024;
+ const MARKS = 96;
+-const CASINGS = 96;
++const CASINGS = 384;
+ const SHELLS = 16;
+ 
+ /** How a burst of fragments flies: speeds outward and upward (tiles/s), sizes, seconds, share of hot ones, colour, tones. */
+@@ -159,13 +159,13 @@ export class Strokes {
+     this.fragments.put(_m, _c.setRGB(o.color[0] * k, o.color[1] * k, o.color[2] * k));
+   }
+ 
+-  /** An empty casing: thrown out sideways, one small hop on the wall, and it is gone. `turn` = which way it flies. */
+-  casing(x: number, y: number, z: number, floor: number, turn: number, seed: number, age: number, life: number, size: number): void {
++  /** An empty casing: thrown out sideways, one small hop on the wall, and it is gone. `turn` = which way it flies, `far` = how much faster than the basic turret throws its own. */
++  casing(x: number, y: number, z: number, floor: number, turn: number, seed: number, age: number, life: number, size: number, far = 1): void {
+     const left = Math.min(1, (life - age) / 0.2);
+     if (left <= 0 || age < 0 || this.casings.count >= CASINGS) return;
+     const h = (k: number): number => hash2(k, seed, 93);
+     const a = turn + (h(1) - 0.5) * 0.7;
+-    const v = 0.8 + h(2) * 0.5;
++    const v = (0.8 + h(2) * 0.5) * far;
+     const up = 1.5 + h(3) * 0.7;
+     const g = 11;
+     const land = (up + Math.sqrt(up * up + 2 * g * Math.max(0, y - floor))) / g;
+diff --git a/src/ui/look/world.ts b/src/ui/look/world.ts
+index ff8027a8..31d5e0f1 100644
+--- a/src/ui/look/world.ts
++++ b/src/ui/look/world.ts
+@@ -17,12 +17,12 @@ import type { DeckObject, Job, Otter } from '../../sim/battle/types';
+ import { crackStage } from '../art';
+ import { FUR_COLORS } from '../coats';
+ import { OTTER_SCARVES } from '../looks';
+-import { turretSpot } from '../parts';
++import { turretSpot, turretTiles } from '../parts';
+ import type { Lids } from '../racks';
+ import type { Session } from '../session';
+ import { isFitted } from '../signs';
+ import { bedUnder } from '../panels';
+-import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show } from '../show';
++import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, quarter, shelfPlaces, type OtterPicture, type Show } from '../show';
+ import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
+ import { flung, type Dying } from './fx';
+ import { BUNKER, CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
+@@ -225,9 +225,14 @@ export class World {
+       if (!mount) continue;
+       const tile = Number(key);
+       const { x, y, size } = turretSpot(board, tile);
+-      const high = map.base[key]?.wrecked ? RUBBLE_H : WALL_H + 0.01;
++      const { high, fallen } = this.bed(board, tile, x, y);
+       const v = show.mountView(tile);
+       rest(state);
++      state.out = quarter(awayFrom(board, x, y));
++      state.fallen = fallen;
++      state.spin = v.spin;
++      state.rise = v.rise;
++      state.dark = 1 - show.daylight;
+       state.awake = v.awake;
+       state.fired = v.fired;
+       state.shots = v.shots;
+@@ -236,11 +241,21 @@ export class World {
+       state.busy = v.busy;
+       state.off = !mount.wrecked && show.off.has(tile);
+       state.lamp = light.lamps.get(tile)?.angle ?? NaN;
+-      const kit = kitOf(mount.def);
+-      stamper.put(kit, this.shape(size, size, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now, undefined, kit.times);
++      stamper.put(kitOf(mount.def), this.shape(size, size, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now);
+     }
+   }
+ 
++  /** On what a turret stands: how high that is, and which way it leans where some of its walls have fallen and others stand. */
++  private bed(board: Board, tile: number, x: number, y: number): { high: number; fallen: number } {
++    const { map, d } = board;
++    const under = turretTiles(board, tile);
++    const gone = under.filter((t) => map.base[String(t)]?.wrecked);
++    const some = gone.length > 0 && gone.length < under.length;
++    const sum = (of: (t: number) => number): number => gone.reduce((n, t) => n + of(t), 0);
++    const [dx, dy] = [sum((t) => (t % d.width) + 0.5 - x), sum((t) => Math.floor(t / d.width) + 0.5 - y)];
++    return { high: gone.length === under.length ? RUBBLE_H : WALL_H + 0.01, fallen: some && Math.hypot(dx, dy) > 0.1 ? Math.atan2(dy, dx) : NaN };
++  }
++
+   private readonly slides = new Map<number, number>();
+   /** A door swings, and its bar is laid on; they do not jump. */
+   private slide(key: number, to: number, dt: number, pace = 5): number {
+@@ -338,19 +353,21 @@ export class World {
+     this.stacks.clear();
+     for (const key of Object.keys(b.stock)) if (!rackAt(board, Number(key))) this.pile(board, Number(key), b.stock[key], now);
+     for (const j of b.jobs) {
+-      if (isFitted(j)) this.fitted(board, j, now);
++      if (isFitted(j)) this.fitted(board, j, now, 1 - show.daylight);
+       // What the generator is made larger with is seen in it as the work goes on.
+       else if (j.kind !== 'upgrade') this.pile(board, jobTiles(board, j)[0] ?? j.tile, j.got, now);
+     }
+   }
+ 
+   /** The finished gun that an otter is fixing on its wall: it stands there without power and settles as the work goes on. */
+-  private fitted(board: Board, j: Job, now: number): void {
++  private fitted(board: Board, j: Job, now: number, dark: number): void {
+     const { x, y } = turretSpot(board, j.tile, j.def);
+-    const kit = kitOf(j.def);
+     const state = rest(this.state);
++    const out = awayFrom(board, x, y);
+     state.off = true;
+-    this.stamper.put(kit, ONE, x, WALL_H + 0.01 + FITTED.above * (1 - j.done / Math.max(1, j.needed)), y, awayFrom(board, x, y), state, now, undefined, kit.times);
++    state.out = quarter(out);
++    state.dark = dark;
++    this.stamper.put(kitOf(j.def), ONE, x, WALL_H + 0.01 + FITTED.above * (1 - j.done / Math.max(1, j.needed)), y, out, state, now);
+   }
+ 
+   /** On which sides, seen from the thing itself, one of its kind stands. It takes up one tile. */
+@@ -743,6 +760,7 @@ export class World {
+       state.struck = v.flash > 0 && v.tossed > 0.15 ? ((1 - v.flash) / 9) * (light.calm ? 2 : 1) + (light.calm ? 0.12 : 0) : 1000;
+       state.eyes = v.blink < 0 ? 0 : light.eyes;
+       state.heat = v.heat;
++      state.worn = v.worn;
+       this.faces.set(m.id, v.want);
+       // The model throws itself into the strike; the show has done so for the plain picture.
+       const x = v.x - v.thrown[0];
+@@ -756,7 +774,10 @@ export class World {
+       rest(state);
+       state.seed = g.id;
+       state.motion = 'die';
+-      if (g.age < 0) state.motion = 'idle';
++      if (g.age < 0) {
++        state.motion = 'idle';
++        state.worn = g.worn;
++      }
+       state.since = Math.max(0, g.age);
+       state.eyes = light.eyes;
+       // Its pieces cool as they lie there.
+diff --git a/src/ui/looks.ts b/src/ui/looks.ts
+index 88fffa0a..57c03b7d 100644
+--- a/src/ui/looks.ts
++++ b/src/ui/looks.ts
+@@ -17,6 +17,8 @@ export interface Look {
+   sheds?: boolean;
+   /** Monsters: bullets glance off its shell while that is cold. */
+   shell?: boolean;
++  /** Guns: they fire a stream of rounds that are seen on their way, not single shots. */
++  stream?: boolean;
+   /** Walls and doors: bound with iron bands, or cast in one piece with bars inside; none = plain stone. */
+   finish?: 'bound' | 'cast';
+ }
+@@ -30,7 +32,7 @@ const LOOKS: Record<string, Look> = {
+   concreteDoor: { shape: 'door', face: '#dcc095', light: '#f4e2c2', dark: '#82705a', accent: '#a58f70', finish: 'cast' },
+   turret: { shape: 'gun', face: '#d9dee1', light: '#ffffff', dark: '#4b545b', accent: '#ff9a2e' },
+   mortar: { shape: 'tube', face: '#b9c2a5', light: '#e6edd2', dark: '#444b38', accent: '#ff7a2e' },
+-  autocannon: { shape: 'gun', face: '#cbd2d6', light: '#f4f6f7', dark: '#41494f', accent: '#ff9a2e' },
++  autocannon: { shape: 'gun', face: '#cbd2d6', light: '#f4f6f7', dark: '#41494f', accent: '#ff9a2e', stream: true },
+   flame: { shape: 'jet', face: '#a9b0b4', light: '#dfe5e8', dark: '#3f464c', accent: '#ff9a2e' },
+   firingStep: { shape: 'step', face: '#e0b04a', light: '#ffdf8d', dark: '#7a5c1f', accent: '#5a4418' },
+   gearRack: { shape: 'rack', face: '#6f7f93', light: '#a9bace', dark: '#35404d', accent: '#ff9a2e' },
+diff --git a/src/ui/painter.ts b/src/ui/painter.ts
+index 81ea8269..8ba89abe 100644
+--- a/src/ui/painter.ts
++++ b/src/ui/painter.ts
+@@ -19,6 +19,11 @@ export interface Cues {
+   leverPulled(down: boolean, heart: Spot): void;
+   /** A straight shot, by an otter or a turret. `glances` = 0-1: how much of it a hard shell turns aside. */
+   shot(from: Spot, to: Spot, byHand: boolean, hit: boolean, glances: number): void;
++  /**
++   * One round of the stream that the gun on tile `gun` fires: it leaves the mouth now, is there after `flight` seconds, and
++   * ends on the monster `target` or, a miss, in the ground beside it. A painter without it is told of a shot.
++   */
++  streamed?(round: { gun: number; weapon: string; from: Spot; to: Spot; angle: number; target: number; hit: boolean; glances: number; flight: number }): void;
+   /** A wave of air leaves the muzzle in front of `from` as a cone: tiles it reaches from there, and how wide it is at its end. */
+   waved?(from: Spot, angle: number, reach: number, wide: number): void;
+   /** The projector on this tile sends its jet of fire this way, for so many seconds more; said again and again for as long as it burns. */
+@@ -29,7 +34,7 @@ export interface Cues {
+    * `angle` = which way the last hit drove it, `after` = seconds until the bullet that kills it is there in the picture,
+    * `thrown` = 0-1, how strongly a shell throws it, `heat` = 0-1, how hot it is.
+    */
+-  monsterDied(id: number, def: string, at: Spot, angle: number, how: { after: number; thrown: number; heat: number }): void;
++  monsterDied(id: number, def: string, at: Spot, angle: number, how: { after: number; thrown: number; heat: number; worn: number }): void;
+   /** Struck at `at`, toward (dx, dy). `crowd` = how many strike and push. */
+   wallStruck(at: Spot, dx: number, dy: number, crowd: number): void;
+   wrecked(at: Spot, def: string): void;
+diff --git a/src/ui/show.ts b/src/ui/show.ts
+index 6bc0eafc..a3fd6f94 100644
+--- a/src/ui/show.ts
++++ b/src/ui/show.ts
+@@ -51,6 +51,14 @@ export const GUN = {
+   /** Seconds it takes to wake, and at most this share of what a gun aims before its first shot: none fires in its sleep. */
+   wake: 0.4, early: 0.8,
+ };
++/**
++ * A gun that fires a stream of rounds (`Look.stream`): tiles a second a round flies, so slow that the eye follows it; how
++ * quickly the gun turns, and beyond which angle it hurries, since the simulation fires at the next one at once; the heat of
++ * one shot; turns of the barrels: seconds to come up to speed and to run down, and how long it holds its speed after a shot;
++ * how a hit is seen in whom it strikes: flash, push in tiles, push aside; `near` = guns closer together than this could cross
++ * their barrels, so that every other one stands `rise` tiles higher. [Claude, for testing]
++ */
++export const STREAM_FIRE = { speed: 23, quick: 0.75, far: 0.5, hurry: 1.8, heat: 0.026, barrels: 6, up: 0.25, down: 0.5, stays: 0.4, flash: 0.42, push: 0.13, aside: 0.2, near: 3.3, rise: 0.3 };
+ /** How a shell throws those it does not kill: how high in tiles, for how many seconds, and how far. [Claude, for testing] */
+ const TOSS = { up: 0.55, seconds: 0.42, far: 0.75, reach: 2.4 };
+ /** Seconds this gun takes to wake. */
+@@ -112,6 +120,9 @@ export interface MonsterView {
+   tossed: number;
+   toss: number;
+   up: number;
++  /** 0-1: how much of it a stream of rounds has knocked off; `struck` = one of them has hit it. */
++  worn: number;
++  struck: boolean;
+ }
+ 
+ export interface MountView {
+@@ -141,6 +152,11 @@ export interface MountView {
+   slack: number;
+   /** 0-1: whether it draws the current of a gun that fires or only that of one that waits. */
+   busy: number;
++  /** Barrels that turn: how often they have gone round, and the share of their full speed. */
++  spin: number;
++  whirl: number;
++  /** Tiles it stands higher than usual: every other one of guns whose long barrels could cross. */
++  rise: number;
+ }
+ 
+ export interface OtterView {
+@@ -321,7 +337,7 @@ export class Show {
+   private wokenBefore = new Set<number>();
+   private lampsChanged = 0;
+   /** Bullets on their way to someone who will live. */
+-  private bullets: { left: number; id: number; angle: number; far: number; glances: number }[] = [];
++  private bullets: { left: number; id: number; angle: number; far: number; aside: number; flash: number; glances: number; wears: boolean }[] = [];
+ 
+   constructor(
+     private readonly play: Play,
+@@ -502,6 +518,7 @@ export class Show {
+           const to = target ? { x: target.x, y: target.y } : { x: e.x + 0.5, y: e.y + 0.5 };
+           const byHand = e.weapon === cfg.otter.weapon;
+           const angle = Math.atan2(to.y - from.y, to.x - from.x);
++          const stream = lookOf(e.weapon).stream === true;
+           if (byHand) {
+             const o = this.otterView(e.shooter);
+             o.kick = 1;
+@@ -510,22 +527,35 @@ export class Show {
+             o.aimed = 1.4;
+           } else {
+             const m = this.mountView(e.shooter);
+-            m.angle = angle;
++            // One that fires all the time follows its target; a single shot has to come from where the barrel points.
++            if (!stream || Number.isNaN(m.angle)) {
++              m.angle = angle;
++              m.turning = 0;
++            }
+             m.kick = 1;
+             m.fired = 0;
+-            m.turning = 0;
+             m.shots++;
+-            m.heat = Math.min(1, m.heat + GUN.heat);
++            m.heat = Math.min(1, m.heat + (stream ? STREAM_FIRE.heat : GUN.heat));
+             m.target = e.target;
+             m.aim = to;
+             m.held = 0.8;
+           }
+           const glances = target ? glancing(target) : 0;
++          if (stream) {
++            const speed = Math.max(1, session.speed);
++            const left = Math.hypot(to.x - from.x, to.y - from.y) / STREAM_FIRE.speed / speed;
++            if (this.cues?.streamed) this.cues.streamed({ gun: e.shooter, weapon: e.weapon, from, to, angle: this.mountView(e.shooter).angle, target: target ? e.target : -1, hit: e.hit, glances, flight: left });
++            else this.cues?.shot(from, to, false, e.hit, glances);
++            this.play('stream', from);
++            if (e.hit && target) this.bullets.push({ left, id: e.target, angle, far: STREAM_FIRE.push * (1 - 0.65 * glances), aside: STREAM_FIRE.aside * (1 - 0.65 * glances), flash: STREAM_FIRE.flash * (1 - 0.65 * glances), glances, wears: true });
++            break;
++          }
+           this.cues?.shot(from, to, byHand, e.hit, glances);
+           this.play(byHand ? 'otterGun' : 'turret', from);
+           if (e.hit && target) {
+             target.driven = angle;
+-            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: (byHand ? 0.1 : 0.3) * (1 - 0.75 * glances), glances });
++            const far = (byHand ? 0.1 : 0.3) * (1 - 0.75 * glances);
++            this.bullets.push({ left: flight(from, to), id: e.target, angle, far, aside: far, flash: 1 - 0.7 * glances, glances, wears: false });
+           }
+           break;
+         }
+@@ -595,7 +625,7 @@ export class Show {
+           // It stands until the bullet is there.
+           const wait = Math.max(0, ...this.bullets.filter((q) => q.id === e.id).map((q) => q.left));
+           this.bullets = this.bullets.filter((q) => q.id !== e.id);
+-          this.cues?.monsterDied(e.id, m?.def || cfg.raids.monster, at, m?.driven ?? 0, { after: wait, thrown: m && m.tossed === 0 ? m.toss : 0, heat: m?.heat ?? 0 });
++          this.cues?.monsterDied(e.id, m?.def || cfg.raids.monster, at, m?.driven ?? 0, { after: wait, thrown: m && m.tossed === 0 ? m.toss : 0, heat: m?.heat ?? 0, worn: m?.worn ?? 0 });
+           this.monsters.delete(e.id);
+           this.play('death', at);
+           break;
+@@ -773,7 +803,7 @@ export class Show {
+   private monsterView(id: number, at: Spot): MonsterView {
+     let v = this.monsters.get(id);
+     if (!v) {
+-      v = { def: '', heat: 0, x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0 };
++      v = { def: '', heat: 0, x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0, worn: 0, struck: false };
+       this.monsters.set(id, v);
+     }
+     return v;
+@@ -782,7 +812,7 @@ export class Show {
+   mountView(tile: number): MountView {
+     let v = this.mounts.get(tile);
+     if (!v) {
+-      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0 };
++      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0, spin: 0, whirl: 0, rise: 0 };
+       this.mounts.set(tile, v);
+     }
+     return v;
+@@ -852,11 +882,15 @@ export class Show {
+       q.left -= still ? 0 : real;
+       const m = q.left <= 0 ? this.monsters.get(q.id) : undefined;
+       if (!m) continue;
+-      m.flash = 1 - 0.7 * q.glances;
++      m.flash = q.wears ? Math.max(m.flash, q.flash) : q.flash;
+       // Driven back, and jerked aside.
+-      const jerk = (Math.random() - 0.5) * q.far;
++      const jerk = (Math.random() - 0.5) * q.aside;
+       m.kx += Math.cos(q.angle) * q.far - Math.sin(q.angle) * jerk;
+       m.ky += Math.sin(q.angle) * q.far + Math.cos(q.angle) * jerk;
++      if (q.wears) {
++        m.driven = q.angle;
++        m.struck = true;
++      }
+       this.play(q.glances > 0.5 ? 'glance' : 'hit', m);
+     }
+     this.bullets = this.bullets.filter((q) => q.left > 0);
+@@ -871,6 +905,8 @@ export class Show {
+       const def = cfg.monsters[m.def];
+       v.def = m.def;
+       v.heat += (heatOf(m) - v.heat) * Math.min(1, dt * 8);
++      // What it has lost is what is gone of its health, seen a moment later, as the rounds arrive.
++      if (v.struck && def) v.worn += (Math.max(0, 1 - m.hp / def.hp) - v.worn) * Math.min(1, dt * 6);
+       let ox = 0;
+       let oy = 0;
+       let want = v.angle;
+@@ -1015,6 +1051,7 @@ export class Show {
+ 
+   private aimMounts(board: Board, dt: number, real: number): void {
+     const { b, d, map, cfg } = board;
++    const long: { at: Spot; high: boolean }[] = [];
+     for (const key of Object.keys(map.mount)) {
+       const mount = map.mount[key];
+       if (!mount || mount.wrecked) continue;
+@@ -1031,6 +1068,17 @@ export class Show {
+       v.held -= dt;
+       v.look -= dt;
+       v.heat *= Math.exp(-dt / GUN.cool);
++      const stream = lookOf(mount.def).stream === true;
++      if (stream && weapon) {
++        const runs = v.fired < STREAM_FIRE.stays || (b.aiming[key]?.onSince ?? -1) >= 0;
++        v.whirl = runs ? Math.min(1, v.whirl + real / STREAM_FIRE.up) : v.whirl * Math.exp(-real / STREAM_FIRE.down);
++        // One barrel passes for each shot; in a fast game no faster than the eye can tell.
++        const near = long.filter((o) => Math.hypot(o.at.x - x, o.at.y - y) < STREAM_FIRE.near);
++        const high = near.length > 0 && 2 * near.filter((o) => !o.high).length >= near.length;
++        long.push({ at: v.at, high });
++        v.rise = toward(v.rise, high ? STREAM_FIRE.rise : 0, real);
++        v.spin += (v.whirl * real) / weapon.shotSeconds / STREAM_FIRE.barrels;
++      }
+       const burnt = v.burns > 0;
+       v.burns = Math.max(0, v.burns - dt);
+       if (burnt && v.burns === 0) this.play('dies', { x, y });
+@@ -1055,6 +1103,14 @@ export class Show {
+         v.turning = 0;
+         continue;
+       }
++      const goal = stream ? this.monsters.get(v.target) : undefined;
++      if (stream && v.fired < GUN.hold) {
++        if (goal) v.aim = { x: goal.x, y: goal.y };
++        if (!v.aim) continue;
++        const want = Math.atan2(v.aim.y - y, v.aim.x - x);
++        this.swing(v, want, dt, Math.abs(wrap(want - v.angle)) > STREAM_FIRE.far ? STREAM_FIRE.hurry : STREAM_FIRE.quick);
++        continue;
++      }
+       if (v.fired < GUN.hold) continue;
+       if (fed && weapon) {
+         // It looks at whom it will fire at next: while it aims before its first shot, and when the last one has fallen.
+@@ -1075,7 +1131,7 @@ export class Show {
+         if (target) {
+           v.aim = { x: target.x, y: target.y };
+           v.held = 0.8;
+-          this.swing(v, Math.atan2(target.y - y, target.x - x), dt, arc ? GUN.heavy : 1);
++          this.swing(v, Math.atan2(target.y - y, target.x - x), dt, arc ? GUN.heavy : stream ? STREAM_FIRE.quick : 1);
+           continue;
+         }
+       }
+@@ -1223,6 +1279,9 @@ export function awayFrom({ b }: Board, x: number, y: number): number {
+   return Math.atan2(y - m.y - size / 2, x - m.x - size / 2);
+ }
+ 
++/** The nearest of the four turns: what stands still on a block of walls lies along the tiles. */
++export const quarter = (angle: number): number => (Math.round(angle / (TAU / 4)) * TAU) / 4;
++
+ export function wrap(a: number): number {
+   return a - TAU * Math.round(a / TAU);
+ }
+diff --git a/src/ui/sound.ts b/src/ui/sound.ts
+index 1a3db178..8e0f604b 100644
+--- a/src/ui/sound.ts
++++ b/src/ui/sound.ts
+@@ -9,6 +9,7 @@ export type SoundName =
+   | 'lampOn'
+   | 'wake'
+   | 'turret'
++  | 'stream'
+   | 'otterGun'
+   | 'mortar'
+   | 'fall'
+@@ -38,6 +39,7 @@ export type SoundName =
+ /** Shortest time between two sounds of a kind, in seconds, so that a crowd does not turn into a roar. */
+ const GAP: Partial<Record<SoundName, number>> = {
+   turret: 0.05,
++  stream: 0.03,
+   otterGun: 0.06,
+   mortar: 0.09,
+   fall: 0.3,
+@@ -61,7 +63,7 @@ const GAP: Partial<Record<SoundName, number>> = {
+  * Guns: how many may sound within half a second. Each one more is softer than the one before, so that twelve of them are
+  * a rhythm and not a rattle. [Claude, for testing]
+  */
+-const CHOIR: Partial<Record<SoundName, number>> = { turret: 6, otterGun: 4, hit: 5, glance: 4, ignite: 3, dies: 2, death: 5 };
++const CHOIR: Partial<Record<SoundName, number>> = { turret: 6, stream: 12, otterGun: 4, hit: 5, glance: 4, ignite: 3, dies: 2, death: 5 };
+ 
+ /** The roar of a jet: how loud, how much less each further one adds, and the bands of noise it is made of. [Claude, for testing] */
+ const ROAR = {
+@@ -305,6 +307,12 @@ export class Sound {
+         this.tone(out, now, 'triangle', 150 * f, 46, 0.12, 0.66);
+         break;
+       }
++      case 'stream':
++        // Twelve of these a second run into one another: short, dry, with little iron in it.
++        this.tone(out, now, 'sine', 128, 58, 0.085, 0.4);
++        this.burst(out, now, 0.075, 0.3, 'lowpass', 2200 * wild(0.1), 0.8, 420);
++        this.burst(out, now, 0.03, 0.16, 'bandpass', 2000, 1.1);
++        break;
+       case 'otterGun':
+         // A small crack, thin beside a turret.
+         this.burst(out, now, 0.022, 0.42, 'highpass', 2400 * wild(0.2), 0.8);
+diff --git a/tools/check/approved.txt b/tools/check/approved.txt
+index fb03601e..6eb0b0f0 100644
+--- a/tools/check/approved.txt
++++ b/tools/check/approved.txt
+@@ -10,9 +10,9 @@ concreteDoor        9a82bcd3  e6d1cf54  2423465c  5fb6f3f9  b158c033
+ turret              710136f8  5d0ab8b1  bae6fb91  9c02242e  fa0f4a9b
+ mortar              416c04e9  9c14550d  b5475355  c3134c21  507a8e4f
+ flame               6ba8a546  2e6f22fd  7976fdaa  15b92325  7abd5234
+-turret as a piece   6bf27c84  70212d79  61f65336  8e36c201  bb0c11af
+-mortar as a piece   6bf27c84  70212d79  af9b7a4f  8e36c201  bb0c11af
+-flame as a piece    6bf27c84  70212d79  9cc76ca3  8e36c201  bb0c11af
++turret as a piece   79d32f54  645f1449  bba72ce2  803685ba  e4bcf0ea
++mortar as a piece   79d32f54  645f1449  b048257e  803685ba  e4bcf0ea
++flame as a piece    79d32f54  645f1449  f9070e5d  803685ba  e4bcf0ea
+ materialRack        e2d448f7  92308fe3  9ba6d8fe  2b6b0e83  3f0909e4
+ freezerRack         e93a3bda  65d30f39  354ab243  85c2d9ad  c420e788
+ gearRack            c4b1603a  74c12c69  07442814  0380e48f  59b94500
+-- 
+2.43.0
+
