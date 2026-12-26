@@ -5,6 +5,7 @@
  *          --lead=1.5    seconds of loading before the shot     --seconds=8   length of the clip
  *          --ahead=0.5   seconds the crowd walks before the clip begins
  *          --count=1 --crowd=200 --sky=night --quality=high --calm    as on the page
+ *          --fight       the basic turrets on the outer wall fire as well
  *          --fps=30      pictures a second           --slow=1   0.25 = at a quarter of the speed
  *          --size=960x720 --view=26.7,4.5,-2   the picture; tiles across, and its middle in tiles of the base
  *          --page=dist/forms.html
@@ -51,7 +52,7 @@ await page.evaluate(async ([o, look, lead, ahead, slow]) => {
   range.wind(lead);
   range.set({ slow });
   range.hush();
-}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5), +flag('ahead', 0.5), +flag('slow', 1)]);
+}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm'), fight: args.includes('--fight') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5), +flag('ahead', 0.5), +flag('slow', 1)]);
 
 const dir = mkdtempSync(join(tmpdir(), 'film-'));
 const silent = join(dir, 'silent.mp4');

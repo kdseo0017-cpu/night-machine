@@ -25,11 +25,13 @@ interface Settings {
   slow: number;
   /** A mortar of the game beside it, to compare. */
   beside: boolean;
+  /** The basic turrets on the outer wall fire as well, to compare. */
+  fight: boolean;
 }
 
 const weapons = packs.flatMap((pack) => pack.weapons.map((weapon) => ({ pack, weapon })));
 const first = weapons[0]!;
-const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 200, sky: 'night', quality: 'high', slow: 1, beside: false };
+const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 200, sky: 'night', quality: 'high', slow: 1, beside: false, fight: false };
 const chosen = (): { pack: Pack; weapon: Pack['weapons'][number] } => weapons.find((w) => w.weapon.id === set.weapon) ?? first;
 const form = (): Pack['weapons'][number]['forms'][number] => {
   const { forms } = chosen().weapon;
@@ -43,7 +45,7 @@ const form = (): Pack['weapons'][number]['forms'][number] => {
  */
 const ROW = { 1: [3], 2: [2, 5], 4: [1, 3, 6], 8: [0, 2, 5, 7] } as const;
 /** The small turrets on the outer wall in front of them: basic ones that only shine, and a flame turret that rests. */
-const FRONT = { basic: [[1, 0], [3, 0], [6, 0]], flame: [[5, 0]] } as const;
+const FRONT = { basic: [[1, 0], [3, 0], [6, 0]], flame: [[5, 0]], corner: [8, 0] } as const;
 
 let calm = false;
 let loud = false;
@@ -84,9 +86,9 @@ function open(): Arena {
   const behind = row && set.count < 8;
   const plan: Plan = {
     blocks,
-    turrets: [], lamps: behind ? FRONT.basic : row ? [] : [[0, 0], [8, 0]], mortars: set.beside ? [[7, 0]] : [], still: true, flames: [], idle: behind ? FRONT.flame : [], racks: behind ? [[4, 7], [5, 7]] : [], shells: row ? 6 : 0, steps: [], waves: [],
+    turrets: behind && set.fight ? [...FRONT.basic, FRONT.corner] : [], lamps: behind ? (set.fight ? [] : FRONT.basic) : row ? [] : [[0, 0], [8, 0]], mortars: set.beside ? [[7, 0]] : [], still: true, flames: [], idle: behind ? FRONT.flame : [], racks: behind ? [[4, 7], [5, 7]] : [], shells: row ? 6 : 0, steps: [], waves: [],
     crowd: set.crowd, from: set.count === 8 ? ['n', 'e', 'n', 'w'] : row || set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
-    first: row || set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: row || set.count === 1 ? 8 : 4,
+    first: row && set.fight ? [12, 30] : row || set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: row || set.count === 1 ? 8 : 4,
     without: (o) => [0, 1].some((dx) => [0, 1].some((dy) => taken(o.x + dx, o.y + dy))),
   };
   const made = new Arena(plan, () => (set.sky === 'day' ? 12 : 22));
@@ -177,6 +179,7 @@ function offer(): void {
   byId('counts').replaceChildren();
   for (const n of row ? [1, 2, 4, 8] : [1, 4]) button('counts', 'count', String(n), `${n}대`);
   byId('compare').hidden = !row;
+  byId('fight').hidden = !row;
   if (!row && set.count !== 4) set.count = 1;
 }
 for (const { weapon } of weapons) button('weapons', 'weapon', weapon.id, weapon.name);
@@ -199,7 +202,7 @@ function change(to: Partial<Settings>): void {
     settle();
     arm();
   }
-  if ((['weapon', 'form', 'count', 'crowd', 'quality', 'beside'] as const).some((k) => set[k] !== was[k])) start();
+  if ((['weapon', 'form', 'count', 'crowd', 'quality', 'beside', 'fight'] as const).some((k) => set[k] !== was[k])) start();
   if (set.count !== was.count) centre();
   mark();
 }
@@ -215,6 +218,10 @@ byId('fold').addEventListener('click', () => byId('panel').classList.toggle('fol
 byId('compare').addEventListener('click', () => {
   change({ beside: !set.beside });
   byId('compare').classList.toggle('on', set.beside);
+});
+byId('fight').addEventListener('click', () => {
+  change({ fight: !set.fight });
+  byId('fight').classList.toggle('on', set.fight);
 });
 byId('fire').addEventListener('click', () => trial.fire());
 byId('again').addEventListener('click', start);
