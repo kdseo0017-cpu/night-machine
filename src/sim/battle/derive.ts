@@ -9,6 +9,8 @@
 import type { BattleConfig, DeckObjectDef, GameConfig, TerrainDef } from '../../config';
 import { blocksSight } from '../map/tiles';
 import type { MapState, TileIndex } from '../map/types';
+import { STRAIGHT_STEP } from '../pathfinding/types';
+import { eachBunkerTile } from './bunker';
 import { NO_BREAKING, computeField, createField, type FlowField } from './field';
 import { seesTile, type SightBlocks } from './sight';
 import { eachFieldTile, eachLodeTile, eachStanding, nothingKnown, type Known } from './terrain';
@@ -61,6 +63,8 @@ export interface BattleDerived {
   land: Uint8Array;
   /** 1 = a field of shale, under the machine too. */
   field: Uint8Array;
+  /** Tiles of the bunkers on the ground (./bunker.ts). */
+  bunker: Set<TileIndex>;
   /** 1 = a great lode, also where it is dug out. Only for the picture. */
   lode: Uint8Array;
   /** 1 = blocks sight. */
@@ -69,13 +73,18 @@ export interface BattleDerived {
   objectOn: Int32Array;
   /** Deck objects by id. */
   objects: Map<number, DeckObject>;
+  /** The places before the machines that stand, in the order of the objects. */
+  fronts: { id: number; tile: TileIndex }[];
   /** What has been counted already, while nobody changes anything (./battle.ts, `counted`). Null = count anew every time. */
   counts: Map<string, unknown> | null;
   /** What was worked out about the ground so far; it never changes (./terrain.ts). */
   known: Known;
   outerPlaces: OuterPlace[];
+  placeBy: Map<string, OuterPlace>;
   placesAt: Map<TileIndex, OuterPlace[]>;
   fansAt: Map<TileIndex, OuterPlace[]>;
+  /** Walking costs on the ground around places that monsters have drawn (gate.ts), until that ground changes. */
+  around: Map<TileIndex, Near>;
   /** Id of the monster standing on (or having reserved) a tile, or -1. */
   standing: Int32Array;
   stood: TileIndex[];
@@ -129,28 +138,32 @@ export function modulesOf(b: Modules): Joined[] {
   return [{ x: b.deck.x, y: b.deck.y, closed: true }, ...b.joined];
 }
 
-function covered(modules: readonly Joined[], size: number, x: number, y: number): boolean {
-  return modules.some((m) => x >= m.x && y >= m.y && x < m.x + size && y < m.y + size);
+/** Does a module lie there, or one that is closed, as the first one always is? Asked so often that no list is made of them. */
+function covered({ deck, joined }: Modules, closed: boolean, x: number, y: number): boolean {
+  const { size } = deck;
+  if (x >= deck.x && y >= deck.y && x < deck.x + size && y < deck.y + size) return true;
+  for (const m of joined) if ((m.closed || !closed) && x >= m.x && y >= m.y && x < m.x + size && y < m.y + size) return true;
+  return false;
 }
 
-function onRim(b: Modules, modules: readonly Joined[], width: number, tile: TileIndex): boolean {
+function onRim(b: Modules, closed: boolean, width: number, tile: TileIndex): boolean {
   const x = tile % width;
   const y = Math.floor(tile / width);
-  return covered(modules, b.deck.size, x, y) && FOUR.some(([dx, dy]) => !covered(modules, b.deck.size, x + dx, y + dy));
+  return covered(b, closed, x, y) && !(covered(b, closed, x + 1, y) && covered(b, closed, x - 1, y) && covered(b, closed, x, y + 1) && covered(b, closed, x, y - 1));
 }
 
 export function onDeck(b: Modules, width: number, tile: TileIndex): boolean {
-  return covered(modulesOf(b), b.deck.size, tile % width, Math.floor(tile / width));
+  return covered(b, false, tile % width, Math.floor(tile / width));
 }
 
 /** Is the tile in the part that has a hull? The first module always has one, however broken; others lie open until walls and doors have closed them. */
 export function isInside(b: Modules, width: number, tile: TileIndex): boolean {
-  return covered(modulesOf(b).filter((m) => m.closed), b.deck.size, tile % width, Math.floor(tile / width));
+  return covered(b, true, tile % width, Math.floor(tile / width));
 }
 
 /** Is the tile on the rim of the whole deck? */
 export function isEdgeTile(b: Modules, width: number, tile: TileIndex): boolean {
-  return onRim(b, modulesOf(b), width, tile);
+  return onRim(b, false, width, tile);
 }
 
 /** Modules beyond those a run starts with: only they burn more, and call more raids [director 2026-12-23]. */
@@ -212,9 +225,29 @@ export function footprint(def: DeckObjectDef, tile: TileIndex, turned: boolean, 
   return out;
 }
 
+/** The tile before a machine where an otter stands to work, and the way from the machine to it: that side is its front. */
+export interface Front {
+  tile: TileIndex;
+  dx: number;
+  dy: number;
+}
+
+/** Where a machine standing (or planned) like this has its front, or null when any side serves. */
+export function frontOf(def: DeckObjectDef, o: { tile: TileIndex; turned: boolean; flipped: boolean }, width: number): Front | null {
+  if (!def.front) return null;
+  let { x, y } = def.front;
+  let [w, h] = [def.w, def.h];
+  // Clockwise, a quarter at a time.
+  for (let quarters = (o.turned ? 1 : 0) + (o.flipped ? 2 : 0); quarters > 0; quarters--) {
+    [x, y] = [h - 1 - y, x];
+    [w, h] = [h, w];
+  }
+  return { tile: o.tile + y * width + x, dx: x < 0 ? -1 : x >= w ? 1 : 0, dy: y < 0 ? -1 : y >= h ? 1 : 0 };
+}
+
 /** Is the tile part of the hull: on the rim of the closed part, where the outer walls stand? */
 export function isOuterTile(b: Modules, width: number, tile: TileIndex): boolean {
-  return onRim(b, modulesOf(b).filter((m) => m.closed), width, tile);
+  return onRim(b, true, width, tile);
 }
 
 export const FOUR: readonly (readonly [number, number])[] = [
@@ -248,15 +281,19 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     breakable: new Uint8Array(n),
     land: new Uint8Array(n),
     field: new Uint8Array(n),
+    bunker: new Set(),
     lode: new Uint8Array(n),
     sight: new Uint8Array(n),
     objectOn: new Int32Array(n).fill(-1),
     objects: new Map(),
+    fronts: [],
     counts: null,
     known: nothingKnown(),
     outerPlaces: [],
+    placeBy: new Map(),
     placesAt: new Map(),
     fansAt: new Map(),
+    around: new Map(),
     standing: new Int32Array(n).fill(-1),
     stood: [],
     byId: new Map(),
@@ -284,7 +321,6 @@ function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
   d.shape = shapeOf(b);
   d.box = boxOf(b);
   const all = modulesOf(b);
-  const closed = all.filter((m) => m.closed);
   const { width } = d;
   for (const m of all) {
     for (let y = m.y; y < m.y + b.deck.size; y++) {
@@ -294,8 +330,8 @@ function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
         d.land[t] = 0;
         d.inside[t] = m.closed ? 1 : 0;
         if (m.closed) d.outWalk[t] = 0;
-        d.outer[t] = onRim(b, closed, width, t) ? 1 : 0;
-        d.edge[t] = onRim(b, all, width, t) ? 1 : 0;
+        d.outer[t] = onRim(b, true, width, t) ? 1 : 0;
+        d.edge[t] = onRim(b, false, width, t) ? 1 : 0;
       }
     }
   }
@@ -307,8 +343,10 @@ function layDeck(d: BattleDerived, b: BattleState, config: GameConfig): void {
 /** Where walls can be struck from: outside the hull, and around every wall on the open part. */
 function layPlaces(d: BattleDerived, map: MapState, b: BattleState, config: GameConfig): void {
   d.outerPlaces = [];
+  d.placeBy.clear();
   d.placesAt.clear();
   d.fansAt.clear();
+  d.around.clear();
   const { width, outWalk } = d;
   eachDeckTile(d, (t) => {
     if (d.outer[t] !== 1 && (d.inside[t] === 1 || !map.base[String(t)])) return;
@@ -317,6 +355,7 @@ function layPlaces(d: BattleDerived, map: MapState, b: BattleState, config: Game
       if (outWalk[tile] !== 1) continue;
       const place: OuterPlace = { id: placeId(tile, t), tile, wall: t, fan: crowdTiles(config.battle.push.rows, tile, t, width, (x) => outWalk[x] === 1) };
       d.outerPlaces.push(place);
+      d.placeBy.set(place.id, place);
       push(d.placesAt, tile, place);
       for (const f of place.fan) push(d.fansAt, f, place);
     }
@@ -455,6 +494,8 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
     land[t] = 0;
     if (d.deck[t] !== 1) sight[t] = 0;
   }
+  for (const t of d.bunker) if (d.deck[t] !== 1) sight[t] = 0;
+  d.bunker.clear();
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const t = y * width + x;
@@ -474,6 +515,13 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
     }
     if (terrain[id]?.blocksSight) sight[t] = 1;
   }, d.known);
+  eachBunkerTile(config.battle, b, width, height, (t) => {
+    if (d.deck[t] === 1) return;
+    d.bunker.add(t);
+    outWalk[t] = 0;
+    ground[t] = 0;
+    sight[t] = 1;
+  });
   d.lode.fill(0);
   eachLodeTile(config.battle, d.seed, b, width, { x0: 0, y0: 0, x1: width, y1: height }, (t) => {
     d.lode[t] = 1;
@@ -485,6 +533,7 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
   d.outStale = true;
   d.inStale = true;
   d.hull = null;
+  d.around.clear();
   d.viewStamp++;
 }
 
@@ -511,9 +560,12 @@ export function refresh(d: BattleDerived, map: MapState, b: BattleState, config:
     d.objectOn[t] = -1;
   });
   d.objects.clear();
+  d.fronts.length = 0;
   for (const o of b.objects) {
     d.objects.set(o.id, o);
     const def = objectDef(config.battle, o);
+    const front = frontOf(def, o, width);
+    if (front) d.fronts.push({ id: o.id, tile: front.tile });
     for (const t of footprint(def, o.tile, o.turned, width)) {
       d.objectOn[t] = o.id;
       if (def.blocksMove) d.ground[t] = 0;
@@ -552,6 +604,45 @@ export function hullField(d: BattleDerived, upTo: number): FlowField {
     computeField(d.hull, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: d.outerPlaces.map((p) => p.tile), needs: null, upTo });
   }
   return d.hull;
+}
+
+/** Walking costs to one tile, in a rectangle of the map that holds all that are known. */
+export interface Near {
+  /** None dearer than this is known. */
+  upTo: number;
+  box: Box;
+  /** Row by row, -1 = not known. */
+  costs: Int32Array;
+}
+
+/** What it costs from a tile, or -1. */
+export function nearCost({ box, costs }: Near, width: number, tile: TileIndex): number {
+  const [x, y] = [(tile % width) - box.x, Math.floor(tile / width) - box.y];
+  return x < 0 || y < 0 || x >= box.w || y >= box.h ? -1 : (costs[y * box.w + x] as number);
+}
+
+/**
+ * Walking costs to a tile over outside ground, for whoever stands on `from`, but none above `most`: all that are lower than
+ * its own are there. Worked out as far as it probably takes (`guess`), and all the way only when that was not enough.
+ */
+export function around(d: BattleDerived, tile: TileIndex, from: TileIndex, guess: number, most: number): Near {
+  const { width, scratch: f } = d;
+  let known = d.around.get(tile);
+  while (!known || (known.upTo < most && nearCost(known, width, from) < 0)) {
+    const upTo = known && known.upTo >= guess ? most : Math.min(guess, most);
+    computeField(f, { walk: d.outWalk, breakable: null, breakCost: NO_BREAKING, goals: [tile], needs: null, upTo });
+    const far = Math.floor(upTo / STRAIGHT_STEP);
+    const [cx, cy] = [tile % width, Math.floor(tile / width)];
+    const box = { x: cx - far, y: cy - far, w: 2 * far + 1, h: 2 * far + 1 };
+    const costs = new Int32Array(box.w * box.h).fill(-1);
+    for (const t of f.touched) {
+      const cost = f.cost[t] as number;
+      if (cost <= upTo && f.settled[t] === f.version) costs[(Math.floor(t / width) - box.y) * box.w + (t % width) - box.x] = cost;
+    }
+    known = { upTo, box, costs };
+    d.around.set(tile, known);
+  }
+  return known;
 }
 
 /** Does someone on `viewer` see `target`? Remembers the answer until walls or furniture change. */

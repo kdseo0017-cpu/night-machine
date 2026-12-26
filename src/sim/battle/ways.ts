@@ -4,7 +4,7 @@ import { findPathToAny } from '../pathfinding/pathfinding';
 import { DIAGONAL_STEP, STRAIGHT_STEP, type PathGrid } from '../pathfinding/types';
 import { at, halt, stride, type Battle, type Board } from './battle';
 import { hourTicks, calendarTick, skyAt } from './calendar';
-import { FOUR, eachDeckTile, footprint, isInside, objectDef, type Box } from './derive';
+import { FOUR, eachDeckTile, footprint, frontOf, isInside, objectDef, type Box } from './derive';
 import { stepOffsets } from './field';
 import { flood, jobCloses, jobTiles, otterFloor, siteTiles } from './placement';
 import { isHung } from './rig';
@@ -337,7 +337,7 @@ export function spotFor(g: Board, o: Otter, place: Place): TileIndex {
   if (place.at === 'object' && place.id === o.device) {
     const shut = closingTiles(g);
     const others = claimed(g, o);
-    const seat = closest(reach, sidesOf(g, tiles), (t) => mayStay(g, t) && !shut.has(t) && !others.has(t));
+    const seat = closest(reach, seatsOf(g, place.id), (t) => mayStay(g, t) && !shut.has(t) && !others.has(t));
     if (seat) return seat.tile;
   }
   return approach(g, reach, tiles, () => true)?.tile ?? -1;
@@ -351,6 +351,14 @@ export function mayStay(g: Board, t: TileIndex): boolean {
 /** Tiles beside a thing of several tiles, from which it is worked. */
 export function sidesOf(g: Board, tiles: readonly TileIndex[]): TileIndex[] {
   return tiles.flatMap((t) => FOUR.map(([dx, dy]) => t + dy * g.d.width + dx)).filter((t) => !tiles.includes(t));
+}
+
+/** Where an otter stands to work at a machine: before its front, or on any side of one that has none. */
+export function seatsOf(g: Board, id: number): TileIndex[] {
+  const o = g.d.objects.get(id);
+  if (!o) return [];
+  const front = frontOf(objectDef(g.cfg, o), o, g.d.width);
+  return front ? [front.tile] : sidesOf(g, placeTiles(g, { at: 'object', id }));
 }
 
 /** The nearest of the tiles where one may stand, or null. */
@@ -379,8 +387,6 @@ export function claimed(g: Board, o: Otter, idle = false): Set<TileIndex> {
     if (other === o || (other.idle && !idle)) continue;
     if (other.order >= 0) out.add(other.order);
     if (other.post >= 0) out.add(other.post);
-    // One that fetches a charge comes back to its place.
-    if (other.refill >= 0) out.add(other.refill);
     if (other.down || other.asleep || (other.order < 0 && other.post < 0)) out.add(at(g, other));
   }
   return out;

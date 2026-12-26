@@ -175,7 +175,7 @@ describe('work', () => {
     const [job] = t.b.jobs;
     const { clock } = t.world;
     expect(jobWaits(board(t), job!, clock)).toBe('hours');
-    expect(workHour(t.config, t.b.startTick + clock.colonyTick, t.b.otters)).toBe(7);
+    expect(workHour(t.config, t.b.startTick + clock.tick, t.b.otters)).toBe(7);
     only(t, {});
     expect(jobWaits(board(t), job!, clock)).toBe('nobody');
   });
@@ -269,7 +269,7 @@ describe('work', () => {
   });
 
   it('what a machine needs is promised to its worker the moment it chooses the work', () => {
-    const t = bench(1, withStart({ hour: 9, objects: [...bare, { def: 'smelter', x: 5, y: 6, turned: false }], goods: { ore: 20 } }));
+    const t = bench(1, withStart({ hour: 9, objects: [...bare, { def: 'smelter', x: 5, y: 6, turned: true }], goods: { ore: 20 } }));
     only(t, { crafting: 'normal' }, [t.b.otters[0]!]);
     only(t, {}, t.b.otters.slice(1));
     setAll(t, { hunger: 95, rest: 95 });

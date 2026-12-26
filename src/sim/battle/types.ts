@@ -20,9 +20,10 @@ export interface Place {
   id: number;
 }
 
-/** The one thing the player has told an otter to do first: a plan, or a machine to work at. */
+/** The one thing the player has told an otter to do first: a plan, a machine to work at, or a marked tile to dig. */
 export interface Errand {
-  at: 'job' | 'object';
+  at: 'job' | 'object' | 'dig';
+  /** Job id, object id or tile. */
   id: number;
 }
 
@@ -49,14 +50,16 @@ export interface Meal {
   fresh: number;
 }
 
-/** Help for an otter that is down: a bed, or food (the food itself is `Otter.meal`). */
+/** Help for another otter: its bleeding is stopped, or, when it is down, a bed or food (the food itself is `Otter.meal`). */
 export interface Care {
-  kind: 'carry' | 'feed';
+  kind: 'stop' | 'carry' | 'feed';
   patient: number;
   /** The patient is in its arms. */
   holding: boolean;
   /** Told by the player: past locked doors and monsters. */
   ordered: boolean;
+  /** stop: ticks of work left, 0 = not begun. */
+  left: number;
 }
 
 export interface Memory {
@@ -80,6 +83,8 @@ export interface Crop {
   peak: number;
   /** Are its lamps switched on? One without lamps is always on. */
   on: boolean;
+  /** The player wants it harvested as it is, ripe or not, wanted or not. */
+  now?: true;
 }
 
 /** How a product is ordered for the base, beside what plans wait for. Each way keeps its number while another one is set. */
@@ -113,6 +118,8 @@ export interface Haul extends Load {
   /** Where the rest of it still has to be picked up, in this order; empty once the otter has everything. */
   picks: Pick[];
   to: Place;
+  /** The plan out of whose way it is carried (./clearing.ts). */
+  clears?: number;
 }
 
 export interface Pick {
@@ -126,8 +133,10 @@ export interface DeckObject {
   def: string;
   /** Top-left tile of its footprint. */
   tile: TileIndex;
-  /** Turned by 90 degrees (width and height swapped). */
+  /** Turned clockwise by 90 degrees (width and height swapped). */
   turned: boolean;
+  /** And by another 180: a machine with a front has four directions (`frontOf`). Always false for everything else. */
+  flipped: boolean;
   /** Racks: the items it takes. */
   accepts: string[];
   /** Devices: what it makes now ('' for everything else). */
@@ -179,6 +188,8 @@ export interface Monster extends Stride {
   wake: number;
   /** Id of its strike place (`StrikePlace.id`), or '' when it has none. */
   place: string;
+  /** The place it has drawn and is on its way to, '' = it has not drawn yet, '-' = done with it (gate.ts). */
+  aim: string;
   /** Its position in the crowd behind the striker, or -1. */
   slot: number;
   /** toCrowd: the tile it is heading for, or -1. */
@@ -195,9 +206,6 @@ export interface Monster extends Stride {
   did: number;
   /** Has not yet rolled for the holes that were already open when its raid started. */
   rollOnArrival: boolean;
-  /** After a shockwave: ticks at which it does something again, and at which it walks at its own pace again. */
-  stunnedUntil: number;
-  slowUntil: number;
 }
 
 /** A tile from which a wall or door is being struck, with its crowd. Exists only while a striker holds it. */
@@ -229,15 +237,20 @@ export interface Otter extends Stride {
   id: number;
   /** String key. */
   name: string;
+  /** Health, from `wounds.least` to `otter.hp`. */
   hp: number;
+  /** Health it loses a second, 0 = it does not bleed. */
+  bleeding: number;
+  /** Its major injury (`wounds.injuries`), '' = none. */
+  injury: string;
+  /** Ticks left of stopping its own bleeding, 0 = it is not at it. */
+  stopping: number;
   /** Lying helpless. Otters never die (director 2026-12-22). */
   down: boolean;
   outfit: 'work' | 'gear';
   /** Ticks left of the change of clothes in progress, 0 = none. */
   swapping: number;
-  /** Beaten down in a raid that is over: ticks until it has part of its health back. */
-  mending: number;
-  /** Medicine of whoever put it to bed, itself if it walked there. */
+  /** Medicine of whoever stopped its bleeding last, 0 again with the next wound. */
   nursed: number;
   /** Tile the player sent it to, or -1. */
   order: TileIndex;
@@ -247,7 +260,7 @@ export interface Otter extends Stride {
   job: number;
   /** Id of the device whose place it holds, or -1. With a `haul` it is fetching what that device needs. */
   device: number;
-  /** The rock or vein outside it digs at, or is on its way to: its map tile, and thousandths of a tick worked on the next piece. */
+  /** The rock, the vein or the bare ground outside it digs at, or is on its way to: its map tile, and thousandths of a tick worked on the next piece. */
   dig: { tile: TileIndex; progress: number } | null;
   /** Crop tile it works on, or -1. */
   plot: TileIndex;
@@ -295,12 +308,8 @@ export interface Otter extends Stride {
   armed: boolean;
   /** Ticks until its gun is ready. */
   reload: number;
-  /** What its launcher is loaded with, an item; '' = nothing. Only in combat gear. */
-  charge: string;
-  /** It is on its way to a combat rack for a charge, or loading there: the tile it goes back to; -1 = it is not. */
-  refill: TileIndex;
-  /** The outer wall tile over which it lets off its launcher as soon as time passes; -1 = none. */
-  fires: TileIndex;
+  /** Id of the monster the player has it shoot at; -1 = it aims by itself. Only in combat gear, on its feet and called to fight. */
+  sentAt: number;
   // Skills and food
   /** Level of each skill, and experience since it was reached: points times the ticks of a game hour. */
   skills: Record<Skill, { level: number; xp: number }>;
@@ -330,6 +339,7 @@ export interface Job {
   /** build: the record to build. */
   def: string;
   turned: boolean;
+  flipped: boolean;
   /** move: the tile of the mount to bring here, or the id of the object; -1 otherwise. */
   from: number;
   /** Goods it needs, and those already brought. The work starts when all are there. */
@@ -342,15 +352,10 @@ export interface Job {
   done: number;
   needed: number;
   otter: number;
-  /**
-   * demolish: ordered by a plan that takes the place of what stands there, and off with it (docs/design/work-goods-building.md,
-   * 8.23). 'kept' = the old thing stays in use, since the goods for the new one are not aboard; 'clear' = they are.
-   */
-  room?: 'kept' | 'clear';
 }
 
 /** A plan that was called off: what it takes to order it again. */
-export type CalledOff = Omit<Job, 'id' | 'cost' | 'got' | 'done' | 'needed' | 'otter' | 'room'>;
+export type CalledOff = Omit<Job, 'id' | 'cost' | 'got' | 'done' | 'needed' | 'otter'>;
 
 /** A turret that has a target. It aims, fires and reloads only while it is on. */
 export interface TurretAim {
@@ -373,8 +378,11 @@ export interface Shell {
   weapon: string;
   /** Tick on which it lands. */
   land: number;
+  /** Where on the map it lands. The machine stands still there, so this is a place on or beside the hull. */
   x: number;
   y: number;
+  /** Most of those it was fired at stood on the ground: it stays with the ground, and with every step that the machine drives it falls one tile farther behind. */
+  ground: boolean;
 }
 
 /** What happened in one raid, kept for the result screen. */
@@ -382,6 +390,10 @@ export interface RaidRecord {
   /** Day of the calendar on which it came. */
   day: number;
   count: number;
+  /** The same in ordinary monsters: others take the room of several. */
+  size: number;
+  /** The fight at a bunker (`Rescue`) and no ordinary raid: it counts for nothing that goes by the raids before. */
+  rescue: boolean;
   /** Kills by weapon id. */
   kills: Record<string, number>;
   wallsWrecked: number;
@@ -405,6 +417,37 @@ export interface RaidState {
   oldHoles: TileIndex[];
   /** Tick on which a monster last walked, struck, pushed or lost health. */
   lively: number;
+  /** As in its record. */
+  rescue: boolean;
+}
+
+/** A place on the ground, by ground and not by map tile (`groundKey`). */
+export interface Ground {
+  x: number;
+  y: number;
+}
+
+/** An otter in an old bunker calls for help (src/config/rescue.ts). */
+export interface Rescue {
+  /** Calendar tick from which the next call may come; -1 = none is to come. */
+  next: number;
+  /** The bunker it calls from, by its top-left tile. */
+  signal: (Ground & {
+    /** It calls; the fight is on; the fight is over, and the otter comes out as soon as the machine stands. */
+    phase: 'calls' | 'fight' | 'open';
+    /** Calendar tick at which the call goes out. */
+    until: number;
+    /** Calendar tick from which the monsters turn to the machine: not right after an ordinary raid. */
+    calm: number;
+    /** The monsters around it, as long as it calls. Once they turn to the machine they are a raid (`BattleState.raid`). */
+    guards: (Ground & { def: string })[];
+  }) | null;
+  /** Bunkers that stand open and empty, by their top-left tiles, until the machine drives over them. */
+  empty: Ground[];
+  /** The otter that has come out and is not inside yet, or -1. */
+  comes: number;
+  /** Who has come aboard, and at which calendar tick. */
+  joined: { otter: number; tick: number } | null;
 }
 
 /** The machine's drive. It stands on fixed map tiles; the ground passes under it, the other way than it drives. */
@@ -423,9 +466,17 @@ export interface Travel {
   way: { x: number; y: number; dx: number; dy: number; made: number; on: boolean } | null;
   /** The player has pressed depart, and somebody is still outside: the anchors fold once the last one is aboard. */
   leaving: boolean;
+  /** It waits with a way still to go, the fuel for it is aboard again, and the player has been told: in a raid the machine goes on only at their order. Left out otherwise. */
+  fueled?: true;
   /** The way it last had: "depart" without a goal goes on along it. */
   course: { dx: number; dy: number };
 }
+
+/**
+ * For a generator that takes both fuels [director 2026-12-26]: refined fuel is brought and burnt first, and raw fuel when
+ * there is none; or only raw fuel is brought, and refined fuel that is in it already burns last.
+ */
+export type FuelChoice = 'refinedFirst' | 'rawOnly';
 
 /** What can be broken on a tile: a fallen wall or door, a fallen turret, a dented wall or door. */
 export type Repair = 'base' | 'mount' | 'dents';
@@ -439,7 +490,7 @@ export interface BattleState {
   tier: number;
   /**
    * What was done to the ground, by ground and not by map tile (./terrain.ts, `groundKey`): pieces left in rocks and
-   * veins that somebody has dug at (0 = dug out or crushed, flat ground now), those the player has marked for digging, and the goods that lie on the ground while the machine drives.
+   * veins that somebody has dug at (0 = dug out or crushed, flat ground now), those the player has marked for digging (bare ground, too), and the goods that lie on the ground while the machine drives.
    * `pumped` = pieces taken out of the field of shale in a square of ground (`fieldKey`); absent = none.
    */
   land: { left: Record<string, number>; pumped: Record<string, number>; marked: Record<string, true>; heaps: Record<string, { goods: Goods; fresh: Record<string, number> }> };
@@ -476,12 +527,14 @@ export interface BattleState {
     /** Finished, in the order in which that happened. */
     done: string[];
   };
-  /** The machine burns one piece of shale after the other, or what else is worth some of them. */
+  /** Generator and engine burn from the generator's store, one piece after the other. */
   fuel: {
-    /** Ticks run on the piece of shale, or the part of a better one worth as much, that burns now. */
-    burnt: number;
-    /** Such parts of the piece on the fire that are still to come. */
-    rest: number;
+    /** What is left of the piece on the fire: raw pieces times the ticks of a game hour. Each tick takes from it as much as burns in an hour. */
+    fire: number;
+    /** The generator runs. It stops by itself when nothing is left to burn, and starts only by `generator.start`. */
+    running: boolean;
+    /** What the player wants burnt, once the tier takes both fuels. */
+    choice: FuelChoice;
     /** Below the refill mark; stays on until the store is full. */
     filling: boolean;
     /** The player asked for a full store now. */
@@ -514,6 +567,7 @@ export interface BattleState {
   nextRaid: number;
   /** The sides raids are still to come from in this round of four (raid.ts, sideOf), the next one first; empty = the next raid draws a new order. Never shown. */
   sides: number[];
+  rescue: Rescue;
   leverDown: boolean;
   /** Set from the alarm until the last monster is dead. */
   raid: RaidState | null;
@@ -534,12 +588,16 @@ export interface BattleState {
   /** The plans the last orders called off, for undo. Left out when they called off none. */
   off?: CalledOff[];
   shells: Shell[];
-  /** The turrets that have a target, by tile. Empty with the lever up and between raids. */
+  /** The turrets that have a target, by tile. Empty between raids, and while the anchor folds or is lowered. */
   aiming: Record<string, TurretAim>;
+  /** Ticks each turret still has to reload, by tile, while the anchor folds or is lowered in a raid: they fire at once when it is over. Left out otherwise. */
+  loading?: Record<string, number>;
   /** The flame turrets that have burned within their rest time, by tile. Left out when there is none. */
   fires?: Record<string, Fire>;
-  /** Turrets that the player has sent to a monster, by tile: its id. Only with the lever down in a raid. Left out when there is none. */
+  /** Turrets that the player has sent to a monster, by tile: its id. Only in a raid. Left out when there is none. */
   byHand?: Record<string, number>;
+  /** Flame turrets that the player has pointed at a place on the ground, by tile: the tile it is. None of them is in `byHand` too. The place is one beside the hull, not one on the ground that passes: it is a direction. Only in a raid. Left out when there is none. */
+  byPlace?: Record<string, TileIndex>;
   /** Ticks until an open door closes, by tile. */
   doors: Record<string, number>;
   /** Next id for monsters, objects and jobs. */

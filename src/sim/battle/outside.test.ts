@@ -218,7 +218,7 @@ describe('digging', () => {
   it('refuses what cannot be marked', () => {
     const t = bench(1, { ...LIGHT, start: morning() });
     const [rock] = standing(t, 'stone') as [number];
-    expect(t.reason({ type: 'dig.mark', tiles: [t.at(4, 4), t.at(-1, 4)], on: true })).toBe('noRock');
+    expect(t.reason({ type: 'dig.mark', tiles: [t.at(4, 4)], on: true })).toBe('noRock');
     const g = board(t);
     const far = [...g.d.land.keys()].find((x) => g.d.land[x] !== 0 && !inDigReach(g, x))!;
     expect(t.reason({ type: 'dig.mark', tiles: [far], on: true })).toBe('tooFar');
@@ -348,10 +348,8 @@ describe('who is outside when it matters', () => {
       expect(outside(t, o)).toBe(true);
       t.b.monsters.length = 0;
       t.sim.dropDerived(t.world);
-      o.mending = 0;
       t.step();
-      // It does not get up by itself while it is carried.
-      o.mending = 1e6;
+      Object.assign(o, { hp: -50, bleeding: 0 });
       t.until(() => !outside(t, o) && !t.b.otters.some((x) => x.care?.patient === o.id), t.seconds(40));
       expect(o.bed >= 0).toBe(beds);
       expect(board(t).d.inside[at(board(t), o)]).toBe(1);
@@ -445,7 +443,7 @@ describe('the rig', () => {
 
   it('hangs on the hull from the start, pumps while the machine stands and draws its power', () => {
     // How fast it is, and how much faster over a field, is pinned in ./dry.test.ts.
-    expect([draw, buffer]).toEqual([150, 75]);
+    expect([draw, buffer]).toEqual([15, 75]);
     const t = bench(1, { ...LIGHT, start: morning({ objects: TANKLESS, fuel: B.fuel.capacity }), ...BARE });
     const rig = objectOf(t, 'rig');
     expect(outward(board(t), rig.tile)).toEqual([1, 0]);
@@ -497,8 +495,8 @@ describe('the rig', () => {
   });
 
   it('is slowed down with the other machines when power is short', () => {
-    const t = bench(1, { ...LIGHT, ...BARE, start: morning(), growth: giving(100) });
-    expect(Math.abs(pumped(t, 3) - 3 * perHour * (100 / draw))).toBeLessThanOrEqual(1);
+    const t = bench(1, { ...LIGHT, ...BARE, start: morning(), growth: giving(10) });
+    expect(Math.abs(pumped(t, 3) - 3 * perHour * (10 / draw))).toBeLessThanOrEqual(1);
   });
 
   it('moves to the new outer wall when a module is joined on its side, and nowhere otherwise', () => {

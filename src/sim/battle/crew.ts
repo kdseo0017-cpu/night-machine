@@ -2,10 +2,11 @@
  * The first otters: how they are drawn on the screen before a new game, and how the chosen ones enter the run
  * (docs/design/power-research-craft-skills.md, 11 and 12).
  */
-import { crewNumbers, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES, SKILLS, type CrewNumbers, type FurId, type JobId, type MarkingId, type PatchId, type Skill, type SkillsConfig, type Span } from '../../config';
+import { crewNumbers, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES, SKILLS, type BattleConfig, type CrewNumbers, type FurId, type JobId, type MarkingId, type PatchId, type RescueConfig, type Skill, type SkillsConfig, type Span } from '../../config';
 import { bindRng, type Rng } from '../../core/rng';
 import type { Battle } from './battle';
 import { marksFrom } from './skills';
+import type { Otter } from './types';
 
 /** An otter as it comes: all there is to know about it. */
 export interface Newcomer {
@@ -51,18 +52,22 @@ function dress(draw: Draw, locked: readonly boolean[], shown: readonly Newcomer[
   const rng = bindRng(draw.states, draw.seed, LOOKS);
   const names = new Set(shown.map((o) => o.name));
   const shades = new Set<string>();
-  const wear = (coat?: Coat): void => void (coat && shades.add(FURS[coat.fur]));
-  draw.crew.forEach((o, i) => locked[i] && wear(o.coat));
+  draw.crew.forEach((o, i) => locked[i] && o.coat && shades.add(FURS[o.coat.fur]));
   draw.crew = draw.crew.map((o, i) => {
     if (locked[i]) return o;
-    const furs = Object.keys(FURS) as FurId[];
-    const free = furs.filter((f) => !shades.has(FURS[f]));
-    const name = nameKey(rng.pick(OTTER_NAMES.filter((id) => !names.has(nameKey(id)))));
-    const coat: Coat = { fur: rng.pick(free.length > 0 ? free : furs), patch: rng.pick(PATCHES), mark: rng.pick(MARKINGS) };
-    names.add(name);
-    wear(coat);
-    return { ...o, name, coat };
+    const worn = look(rng, names, shades);
+    names.add(worn.name);
+    shades.add(FURS[worn.coat.fur]);
+    return { ...o, ...worn };
   });
+}
+
+/** A name and a coat, other than these names and, as long as there is one, of another shade than these. */
+function look(rng: Rng, names: ReadonlySet<string | undefined>, shades: ReadonlySet<string>): { name: string; coat: Coat } {
+  const furs = Object.keys(FURS) as FurId[];
+  const free = furs.filter((f) => !shades.has(FURS[f]));
+  const name = nameKey(rng.pick(OTTER_NAMES.filter((id) => !names.has(nameKey(id)))));
+  return { name, coat: { fur: rng.pick(free.length > 0 ? free : furs), patch: rng.pick(PATCHES), mark: rng.pick(MARKINGS) } };
 }
 
 const nameKey = (id: string): string => `otter.name.${id}`;
@@ -75,10 +80,10 @@ export function drawAgain(draw: Draw, locked: readonly boolean[], numbers: CrewN
   dress(draw, locked, shown);
 }
 
-/** What it can do, always in this order: job, age, levels, talents, further talents. Name and coat come after it (`dress`). */
-export function drawOtter(rng: Rng, numbers: CrewNumbers = crewNumbers): Newcomer {
+/** What it can do, always in this order: job (unless it is given), age, levels, talents, further talents. Name and coat come after it (`dress`). */
+export function drawOtter(rng: Rng, numbers: CrewNumbers = crewNumbers, given?: JobId): Newcomer {
   const { job: ordinary, raw, talents: rules } = numbers;
-  const job = rng.pick(Object.keys(JOBS) as JobId[]);
+  const job = given ?? rng.pick(Object.keys(JOBS) as JobId[]);
   const span = ({ from, to }: Span): number => rng.int(from, to);
   const age = span(numbers.age);
   const levelOf = (odds: readonly number[]): number => rng.weighted<number>(odds.map((_, level) => level), (level) => odds[level] ?? 0);
@@ -140,14 +145,117 @@ export function isNewcomer({ talent, talents: known }: SkillsConfig, v: unknown)
 
 /** The chosen otters take the places of the fixed ones on the deck, one for one. */
 export function enter(g: Battle, crew: readonly Newcomer[]): void {
-  g.b.otters.forEach((o, i) => {
-    const { job, age, levels, talents, name, coat } = crew[i] as Newcomer;
-    if (name) o.name = name;
-    if (coat) o.coat = { fur: coat.fur, patch: coat.patch, mark: coat.mark };
-    o.trade = job;
-    o.age = age;
-    o.talents = Object.fromEntries(SKILLS.flatMap((s) => (talents[s] === undefined ? [] : [[s, talents[s]]])));
-    o.skills = Object.fromEntries(SKILLS.map((s) => [s, { level: levels[s], xp: 0 }])) as typeof o.skills;
-    o.marks = marksFrom(g.cfg, o.skills, tradeOf({ job, levels }));
-  });
+  g.b.otters.forEach((o, i) => become(g.cfg, o, crew[i] as Newcomer));
+}
+
+/** The otter is from now on as this one was drawn. */
+export function become(cfg: BattleConfig, o: Otter, { job, age, levels, talents, name, coat }: Newcomer, trade = tradeOf({ job, levels })): void {
+  if (name) o.name = name;
+  if (coat) o.coat = { fur: coat.fur, patch: coat.patch, mark: coat.mark };
+  o.trade = job;
+  o.age = age;
+  o.talents = Object.fromEntries(SKILLS.flatMap((s) => (talents[s] === undefined ? [] : [[s, talents[s]]])));
+  o.skills = Object.fromEntries(SKILLS.map((s) => [s, { level: levels[s], xp: 0 }])) as typeof o.skills;
+  o.marks = marksFrom(cfg, o.skills, trade);
+}
+
+/** The otter that calls for help. */
+export interface Rescued extends Newcomer {
+  name: string;
+  coat: Coat;
+  /** What it was called for, the most important first. The last is only as good as it was drawn when the first has the better talent. */
+  gifts: readonly [Skill, Skill, Skill];
+  /** The two of them whose columns it starts with. */
+  trade: readonly [Skill, Skill];
+}
+
+/**
+ * The fourth otter fills the gaps of the crew (src/config/rescue.ts): which three skills, how good it is at them, and no
+ * talent besides. The rest is drawn as at the start, for the job of its first work. No name and no shade of fur that one
+ * of them has, as long as there is another. Only for this one: whoever comes after it is drawn like any otter (`drawOtter`).
+ */
+export function drawRescued(rng: Rng, looks: Rng, crew: readonly Pick<Otter, 'name' | 'skills' | 'talents' | 'coat'>[], cfg: RescueConfig['otter'], numbers: CrewNumbers = crewNumbers): Rescued {
+  const { usual, best } = numbers.talents;
+  const gifts = giftsFor(crew, cfg, numbers);
+  // Shooting has no column on the work table.
+  const trade = gifts.filter((s) => s !== 'shooting').slice(0, 2) as [Skill, Skill];
+  const drawn = drawOtter(rng, numbers, (Object.keys(JOBS) as JobId[]).find((id) => JOBS[id]?.[0] === trade[0]));
+  const genius = rng.chance(cfg.genius);
+  const [first, second, third] = gifts;
+  const levels = { ...drawn.levels, [first]: cfg.levels[0], [second]: cfg.levels[1], ...(genius ? {} : { [third]: cfg.levels[2] }) };
+  const talents: Newcomer['talents'] = genius ? { [first]: best, [second]: usual } : { [first]: usual, [second]: usual, [third]: usual };
+  const names = new Set(crew.map((o) => o.name));
+  const shades = new Set(crew.flatMap((o) => (o.coat ? [FURS[o.coat.fur] as string] : [])));
+  const { name, coat } = look(looks, names, shades);
+  return { ...drawn, levels, talents, name, coat, gifts, trade };
+}
+
+function giftsFor(crew: readonly Pick<Otter, 'skills' | 'talents'>[], cfg: RescueConfig['otter'], { talents: { usual, best } }: CrewNumbers): [Skill, Skill, Skill] {
+  const gifted = (s: Skill): boolean => crew.some(({ talents }) => talents?.[s] === usual || talents?.[s] === best);
+  const levelsOf = (s: Skill): number[] => crew.map((o) => o.skills[s].level);
+  // The sort keeps the order of the list between equals.
+  const by = (skills: readonly Skill[], of: (s: Skill) => number): Skill[] => [...skills].sort((p, q) => of(p) - of(q));
+  const missing = (skills: readonly Skill[]): Skill[] => by(skills.filter((s) => !gifted(s)), (s) => Math.max(...levelsOf(s)));
+  const helps = by(cfg.helps, (s) => levelsOf(s).reduce((a, level) => a + level, 0));
+  return [...new Set([...missing(cfg.gaps), ...missing(cfg.lesser), ...helps])].slice(0, 3) as [Skill, Skill, Skill];
+}
+
+/** A new otter that stands here and has done nothing yet. */
+export function newOtter(cfg: BattleConfig, id: number, name: string, { x, y }: { x: number; y: number }, skills: Otter['skills']): Otter {
+  return {
+    id,
+    name,
+    hp: cfg.otter.hp,
+    bleeding: 0,
+    injury: '',
+    stopping: 0,
+    down: false,
+    outfit: 'work',
+    swapping: 0,
+    nursed: 0,
+    order: -1,
+    post: -1,
+    job: -1,
+    device: -1,
+    dig: null,
+    plot: -1,
+    since: -1,
+    stint: 0,
+    haul: null,
+    carry: null,
+    meal: null,
+    care: null,
+    idle: null,
+    asleep: false,
+    bed: -1,
+    forced: false,
+    sleepCut: false,
+    lookAt: 0,
+    hunger: 100,
+    rest: 100,
+    mood: cfg.day.mood.start,
+    malnutrition: 0,
+    exhaustion: 0,
+    wornOut: false,
+    memories: [],
+    leisure: 0,
+    errand: null,
+    lastMeal: -1,
+    shift: 'day',
+    diet: 'normal',
+    activity: 'normal',
+    marks: marksFrom(cfg, skills),
+    told: [],
+    armed: false,
+    reload: 0,
+    sentAt: -1,
+    skills,
+    misses: 0,
+    x,
+    y,
+    toX: x,
+    toY: y,
+    cost: 0,
+    progress: 0,
+  };
 }

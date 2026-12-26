@@ -13,7 +13,7 @@ Its neighbours in the same series: work, goods and building; raids and screen; p
 - `(old)` — stands as it was in the old game. `(decided)` — the director's decision for the new game, repeated where a maker needs it. `(tuned)` — an old rule that was changed; the italic line under it says how and why. `(gap)` — the old game had no answer because the thing did not exist there; a small rule that closes the hole, *[for testing]*.
 - All numbers are *[for testing]* unless a decision fixes them.
 - **Two units.** Needs, sleep, malnutrition, exhaustion, mood drift, memories, growth, spoiling and cold run in **game hours on the colony clock** (1 h = 30 s = 900 ticks at 1×). Work, eating, walking and gear changes run in **real seconds** (30 ticks/s). An old work amount of 100 is 10 s. Copying old tick numbers would make everything three times too fast.
-- When the colony clock is frozen (lever down while a raid is active), nothing in this document moves except the instant mood changes of 13.8.
+- The colony clock runs on in a raid, whatever the lever *(Changed 2026-12-26, addendum 46)*. Until then it stood still while the lever was down in a raid.
 - "At or below", "below" and "at or above" are meant exactly. Gauges run from 0 to 100, malnutrition and exhaustion from 0% to 100%. A value within 1e-9 of an end is set to the end, because "exactly 0" and "exactly 100" decide things. (old)
 - Every check in a tick uses the values from the start of that tick. (old)
 
@@ -98,7 +98,7 @@ Its neighbours in the same series: work, goods and building; raids and screen; p
 
   *Changed from the old game: the refuelling trip was added, because a tired otter would otherwise drop the shale and pick it up again every tick; the change of clothes, because the call to bed would begin it anew every tick (4 s, work document 13.7).*
 
-4.7 An otter called to fight (lever down, or its own stance on) skips the whole list. It neither eats nor sleeps by itself. (decided)
+4.7 An otter called to fight (lever down, or its own stance on) skips the whole list. It neither eats nor sleeps by itself. (decided) Its hunger, rest and exhaustion go on meanwhile, in a raid too *(Changed 2026-12-26, addendum 46)*; no rule keeps it awake.
 
 4.8 A sleeping otter does not use the list. It wakes only by 5.9. (old)
 
@@ -131,7 +131,7 @@ Its neighbours in the same series: work, goods and building; raids and screen; p
 
 5.10 **Ordinary sleep is off** for every otter that is not on rest cure (tuned)
   - from a raid's alarm to the end of the raid while the lever is up;
-  - from the departure warning (two hours before the dark era) until the machine departs or the dark era begins.
+  - from the departure warning (two hours before the dark era; no raid starts in the last six) until the machine departs or the dark era begins.
 
   Everything else stays: all meals, forced sleep, rest cure. Otters take work whatever the hour, in a raid the outer walls first (work document 7.4); an ordinary meal waits only for those walls.
 
@@ -252,7 +252,7 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
   *Changed from the old game: there needs cut the way back to the rack and an otter could sleep eight hours in combat gear. Here such a sleeper cannot be sent for fuel, and a whole crew released at rest 0 could not have saved a machine that runs dry in the dark (work document 18.17).*
 
-11.3 An otter in its own combat stance while the clock runs does not eat or sleep. The game says so once when it becomes hungry (below 15) and once when its rest reaches 0. (gap)
+11.3 An otter in its own combat stance does not eat or sleep. The game says so once when it becomes hungry (below 15) and once when its rest reaches 0. (gap)
 
 11.4 When a raid is over and the lever is still down, the screen says so and offers to raise it (decided). The offer names hungry (below 15) and tired (rest 0) otters. (tuned)
 
@@ -266,6 +266,8 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
   *Changed 2026-12-25 (director, addendum 34): the tile is a mushroom rack. It costs 5 stone and takes 4 s to build [for testing], brought and built by an otter like the other racks, and taking it down gives half back. Several are still planned with one stroke, and it can still be walked on. A crop on a rack that is to be taken down is neither sown nor harvested any more; it is gone with the rack [Claude, for testing].*
 
+  *Changed 2026-12-26 (director): a crop that goes with its rack is not lost any more, see 12.5a. A rack for one crop is built over a rack for another without an order to take that down (12.5b).*
+
   It follows the old open field, not the old powered mushroom rack, whose rules go to the potato (build 3).
 
 12.2 It needs no power and no light. It grows once a game hour by 1/72 and gives 6 mushrooms after 3 days. (decided)
@@ -277,6 +279,13 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 12.5 **Stock limit.** Ripe tiles are harvested only while there are fewer raw mushrooms on hand (racks, floor, in hands) than the limit. Default: 8 per otter, so 24 for three — one freezer rack full. The player sets 0–200; until then the number follows the size of the crew. (tuned)
 
   *Changed from the old game: it harvested without end, because the old store was large and the new deck is not. Eight tiles for three otters leave 168 surplus mushrooms after 40 days, seven rack tiles full; with the limit it stays at 24 and nobody eats less.*
+
+12.5a **A crop that is not ripe is worth something** *(director 2026-12-26: in proportion to how far it has grown, but clearly less than that)*. Harvested before it is ripe it gives half of the share that has grown, in whole pieces, rounded down *[half: for testing]*. A mushroom rack gives 1 from 24 h and 2 from 48 h on, and all 6 when it is ripe after 72 h; potatoes 1 from 39 h and 2 from 77 h on, 5 when ripe after 96 h. So waiting always yields more an hour. A withered crop counts by what is left of it.
+
+  - Whoever takes a rack down, or builds another in its place, takes the crop with it: all of a ripe one, that share of one that is not. A cancelled order gives nothing.
+  - **Harvest now:** the card of a rack has a button that has it harvested as it is, by whoever grows, in the time of a harvest; then it is sown again. It says what that gives and what waiting would give. The same button takes it back. A ripe rack that waits because there is enough is harvested by it as well.
+
+12.5b **One crop in the place of another** *(director 2026-12-26)*. A rack for one crop that is ordered over a rack for another takes its place: the same otter takes the old one down and builds the new one. The old one grows on, and is sown and harvested, until everything the new one needs is there; nothing is given up in a raid. This holds among racks for crops only: everything else that stands is refused as before (`work-goods-building.md`, 8.23).
 
 ### The stove
 
@@ -377,7 +386,7 @@ What counts as a kitchen or a bedroom, and what breaks it, is in the body docume
 
   Simple and preserved meals give nothing.
 
-13.8 Kill, victory and "an otter is down" are shared by all and change the mood **at once** by the same amount, also with the clock frozen; the goal changes too. (old)
+13.8 Kill, victory and "an otter is down" are shared by all and change the mood **at once** by the same amount; the goal changes too. (old)
   - An otter that is down: −8 for each of the others, at most two counted (−16); given back at once when it gets up.
   - Victory wipes the kill memories. In the goal it counts once, but each victory raises the mood at once.
 
@@ -439,7 +448,7 @@ Both stand in the work document: the stroll to an ordinary meal or to bed (12.3)
 
 17.4 Which tiles go without when power is short: see the power, research, crafting and skills document. (decided)
 
-17.5 Changing what a tile grows wipes out its growth; choosing the same crop again does nothing. (old)
+17.5 Changing what a tile grows wipes out its growth; choosing the same crop again does nothing. (old) *Since 2026-12-26 what had grown is laid beside it (12.5a and 12.5b).*
 
 17.6 A raw potato is food like a raw mushroom: 30, mood −4, lasts 480 h, volume 4. In the fallback raw food at 20% freshness or less comes before fresher raw food. (old)
 
@@ -485,7 +494,7 @@ Not to be brought back: the recreation gauge; mental breaks; a loss for eating w
 
 Each is worth a test.
 
-1. **Alarm at 2:00.** All wake. Lever down: gear on, clock frozen, no needs. Lever up again: gear off (4 s), then bed until 6:00 at any rest (5.8). Those who had rest 100 keep their good sleep (13.9).
+1. **Alarm at 2:00.** All wake. Lever down: gear on; hunger and rest go on falling, nobody eats or sleeps *(Changed 2026-12-26, addendum 46)*. Lever up again: gear off (4 s), then bed until 6:00 at any rest (5.8). Those who had rest 100 keep their good sleep (13.9).
 2. **Alarm at 2:00, lever stays up.** All are awake: broken outer walls first, then the table; nobody lies down until the raid ends (5.10), except at rest 0 or on rest cure.
 3. **Raid won, lever forgotten.** The clock runs, home has no power, freezer racks stay cold 5 h, nobody eats or sleeps. The screen offers to raise the lever and names the tired. Forgotten still: all down after about 30 h, game lost.
 4. **Released at rest 0 in combat gear.** The gear comes off on the spot (4 s), then the otter sleeps. If fuel is urgent, it can be woken for a trip like anybody else.
@@ -502,7 +511,7 @@ Each is worth a test.
 15. **Wall of the bedroom wrecked in the night.** The room is open, the morning gives +5 instead of +10.
 16. **All tiles ripe at the stock limit.** They wait. As soon as mushrooms are used, harvesting goes on; nothing spoils on the tile.
 
-Always true (for the invariant checks): hunger, rest and mood within 0–100; malnutrition and exhaustion within 0–100%; malnutrition rises only at hunger 0, exhaustion only at rest 0; no needs change while the clock is frozen; an otter has at most one of good sleep / bedroom sleep; no otter in combat gear eats or sleeps while it is called to fight; reserved food is reserved by one otter only; no going to and fro between two jobs (the test: work document 17.1).
+Always true (for the invariant checks): hunger, rest and mood within 0–100; malnutrition and exhaustion within 0–100%; malnutrition rises only at hunger 0, exhaustion only at rest 0; an otter has at most one of good sleep / bedroom sleep; no otter in combat gear eats or sleeps while it is called to fight; reserved food is reserved by one otter only; no going to and fro between two jobs (the test: work document 17.1).
 
 ---
 

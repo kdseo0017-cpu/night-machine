@@ -68,7 +68,7 @@ describe('what the picture shows of the otters\' day', () => {
     const [low, by] = draw((s) => {
       const [p, q] = s.board().b.otters;
       p!.down = true;
-      q!.care = { kind: 'carry', patient: p!.id, holding: true, ordered: false };
+      q!.care = { kind: 'carry', patient: p!.id, holding: true, ordered: false, left: 0 };
     }).filter((c) => c.module === CREW);
     expect([low!.state.motion, by!.state.motion]).toEqual(['carried', 'haul']);
     expect(Math.hypot(low!.x - by!.x, low!.z - by!.z)).toBeLessThan(0.2);
@@ -110,7 +110,7 @@ describe('how otters pass their time', () => {
   /** Puts the first otters where they do something, at an hour of work or of leisure. */
   const at = (hour: number, acts: (tile: number, ids: number[]) => NonNullable<Otter['idle']>[]) => (s: Session): void => {
     const { b, d } = s.board();
-    b.startTick = Math.round(hour * s.hourTicks) - s.world.clock.colonyTick;
+    b.startTick = Math.round(hour * s.hourTicks) - s.world.clock.tick;
     const spot = b.otters[0]!.y * d.width + b.otters[0]!.x;
     acts(spot, b.otters.map((o) => o.id)).forEach((idle, i) => {
       const o = b.otters[i]!;

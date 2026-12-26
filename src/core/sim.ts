@@ -20,11 +20,10 @@ export function configHash(config: GameConfig): string {
 /**
  * Builds a simulation from a definition (config + ordered systems + command handlers).
  *
- * The engine owns three guarantees:
+ * The engine owns two guarantees:
  * 1. Determinism: the only inputs to a tick are the world and the commands. No wall clock, no
  *    Math.random, no frame rate.
  * 2. Fixed order: commands (in the order given), then systems (in the order defined).
- * 3. Clock freeze: 'colony' systems do not run while the colony clock is frozen.
  * `order` runs commands of the coming tick ahead of the rest of it, so guarantee 2 holds for them as well.
  */
 export function createSim(def: SimDefinition): Sim {
@@ -47,7 +46,7 @@ export function createSim(def: SimDefinition): Sim {
     const state = def.initialState({ seed, config, rng: (stream) => bindRng(rng, seed, stream) });
     return {
       meta: { version: config.version, seed, configHash: hash },
-      clock: { tick: 0, time: 0, colonyTick: 0, colonyTime: 0, frozen: state.combat },
+      clock: { tick: 0, time: 0 },
       rng,
       state,
       over: null,
@@ -124,21 +123,15 @@ export function createSim(def: SimDefinition): Sim {
     // 1. Commands, in order.
     obey(opened, commands);
 
-    // 2. Systems, in fixed order. The freeze is read once per tick, after commands, so every
-    //    system in a tick agrees on it.
-    world.clock.frozen = world.state.combat;
-    const frozen = world.clock.frozen;
+    // 2. Systems, in fixed order.
     for (const system of def.systems) {
       if (world.over) break;
-      if (system.clock === 'colony' && frozen) continue;
       system.update(ctx);
     }
 
-    // 3. Clocks.
+    // 3. The clock.
     world.clock.tick = tick + 1;
     world.clock.time = world.clock.tick * dt;
-    if (!frozen) world.clock.colonyTick += 1;
-    world.clock.colonyTime = world.clock.colonyTick * dt;
     return result;
   }
 

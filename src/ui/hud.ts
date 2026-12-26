@@ -5,26 +5,28 @@ import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { undoable } from '../sim/battle/commands';
 import { cropDraw } from '../sim/battle/crops';
-import { fuelNobody, fuelRate, hasFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
-import { capReason, moduleCap, outputOf } from '../sim/battle/tier';
+import { engineRate, fuelNobody, fuelRate, hasFuel, homeLine, homePower, paceHere, readFuel, standingRate } from '../sim/battle/devices';
+import { capReason, moduleCap, outputOf, tierOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
+import { feedOf, rawKinds } from '../sim/battle/feed';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
 import { atOnceHtml, shareTip, tilesOfShare } from './heart';
-import { fightShares, outlookShares } from './shares';
+import { fightShares, isFought, outlookShares } from './shares';
 import type { Signs } from './signs';
 import { toolFor, type Controls, type Tool } from './controls';
 import { diaryHtml, killsOf } from './diary';
-import { lang, t } from './i18n';
-import { DRAWERS, healthColor, OTTER_SCARVES } from './looks';
+import { lang, t, why } from './i18n';
+import { DRAWERS, OTTER_SCARVES } from './looks';
 import { heartTile, type Chip, type Notes } from './notes';
 import type { Portrayed } from './painter';
 import { gizmoHtml, SIGNS, type Gizmo } from './gizmos';
-import { aboard, cardOf, foodClass, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, type OtterTab } from './panels';
-import { LAYER_KEYS, LayerSwitch, type Layer } from './layers';
+import { aboard, cardOf, foodClass, healthBar, lacksText, moodColor, moodStep, productHtml, roomHtml, tableHtml, woundText, type OtterTab } from './panels';
+import { LAYER_KEYS, LayerSwitch, timesBed, type Layer } from './layers';
 import { skillFacts } from './skills';
+import { callHtml } from './rescueCall';
 import { known, lockText, researchHtml, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
@@ -33,7 +35,7 @@ import { doing, otterGizmos, otterHtml } from './otterCard';
 import { raidHtml, raidResultHtml } from './raidNotes';
 import { givesText, thingCard, thingGizmos } from './thingCard';
 import { tileHtml } from './tileNote';
-import { adviceText, clockText, graceText, spanText } from './timeWords';
+import { adviceText, against, clockText, graceText, spanText } from './timeWords';
 
 /**
  * Below this many pixels the panels take their small arrangement (`small` in style.css): the bar in two rows, everything
@@ -62,9 +64,10 @@ function drawers(config: GameConfig): { id: string; things: string[] }[] {
 
 /** The numbers that fixed texts mention. More modules burn more. */
 export function numbers({ battle }: GameConfig, board?: Board): Record<string, number> {
-  const { era, fuel, day } = battle;
-  const perHour = board ? fuelRate(board) : fuel.perHour;
-  return { size: battle.deck.size, module: fuel.perModule, food: day.food.greenDays, light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, credit: era.creditSeconds, before: era.warningHours, perHour, chemfuel: battle.items.chemfuel?.fuel ?? 0, fuel: fuelGoal(battle) * perHour };
+  const { era, fuel, day, growth } = battle;
+  const burns = board ? standingRate(board) : (growth.tiers[0]?.burns ?? 0);
+  const perHour = board ? engineRate(board) : fuel.perHour;
+  return { size: battle.deck.size, module: fuel.perModule, food: day.food.greenDays, light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, credit: era.creditSeconds, before: era.warningHours, burns, perHour, chemfuel: battle.items.chemfuel?.fuel ?? 0, fuel: fuelGoal(battle) * (burns + perHour) };
 }
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -184,9 +187,9 @@ export class Hud {
     // These panels are written anew while the mouse button is down, so they act on the press itself.
     for (const id of ['left', 'crew', 'news', 'info', 'gizmos', 'eraBox', 'table']) {
       byId(id).addEventListener('pointerdown', (e) => {
-        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-window], [data-otter], [data-close], [data-move], [data-build], [data-aim], [data-alone], [data-product], [data-chip], [data-does], [data-course]');
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-window], [data-otter], [data-close], [data-move], [data-build], [data-alone], [data-product], [data-chip], [data-does], [data-course]');
         if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
-        const { send, large, otter, close, move, build, aim, alone, product, chip, back } = button.dataset;
+        const { send, large, otter, close, move, build, alone, product, chip, back } = button.dataset;
         if (e.button === 2) {
           // A letter is put away with it too.
           const letter = button.closest('#letters') ? button.dataset.chip : undefined;
@@ -204,13 +207,12 @@ export class Hud {
         else if (chip) this.follow(this.current, chip);
         else if (product) this.controls.look(product);
         else if (close === 'info') {
-          if (this.controls.panel) this.controls.back(this.current.board());
+          if (this.controls.panel) this.controls.closePanel();
           else this.controls.reset();
         } else if (close === 'guide') this.guideOpen = false;
         else if (close === 'eraBox') this.eraOpen = false;
         else if (close === 'table') this.actions.window('');
         else if (close === 'raidResult') this.notes.open = false;
-        else if (aim) this.controls.aim(this.current.board(), Number(aim));
         else if (move) this.controls.lift(this.current.board(), Number(move));
         else if (build) {
           const tool = toolFor(this.current.board(), build);
@@ -355,6 +357,7 @@ export class Hud {
     if (chip.otter !== undefined) this.controls.selected = chip.otter;
     else if (chip.tile !== undefined) this.controls.inspected = chip.tile;
     else if (chip.product) this.controls.product = chip.product;
+    else if (chip.call) this.controls.call = true;
     this.actions.show(chip);
   }
 
@@ -390,8 +393,7 @@ export class Hud {
         this.eraOpen = false;
         return true;
       case 'info':
-        if (this.current) this.controls.back(this.current.board());
-        else this.controls.closePanel();
+        this.controls.closePanel();
         return true;
       case 'build':
         this.building = false;
@@ -436,6 +438,7 @@ export class Hud {
     // In the panels' own pixels, which grow with the window.
     style.setProperty('--corner', `${Math.round((innerHeight - box('corner').top) / k)}px`);
     style.setProperty('--stock', `${Math.round(box('stock').bottom / k)}px`);
+    style.setProperty('--beside', `${Math.ceil(box('stock').right / k) + 4}px`);
     this.covered = { left: 8, right: 8, top: Math.round(box('crew').bottom) + 8, bottom: Math.round(innerHeight - box('tabs').top) };
   }
 
@@ -604,7 +607,7 @@ export class Hud {
     const table = byId('table');
     show(table, this.window !== '' && !watching);
     flag(table, 'work', this.window === 'table');
-    if (!table.hidden) fill(table, `<button class="close" data-close="table">✕</button>${this.window === 'table' ? tableHtml(board) : this.window === 'research' ? `<b class="title">${escape(t('research.title'))}</b>${researchHtml(board)}` : diaryHtml(board, session.diary, session.world.clock.colonyTick, clockText)}`);
+    if (!table.hidden) fill(table, `<button class="close" data-close="table">✕</button>${this.window === 'table' ? tableHtml(board) : this.window === 'research' ? `<b class="title">${escape(t('research.title'))}</b>${researchHtml(board)}` : diaryHtml(board, session.diary, session.world.clock.tick, clockText)}`);
     flag(byId('openTable'), 'on', this.window === 'table');
     flag(byId('openResearch'), 'on', this.window === 'research');
     flag(byId('openBuild'), 'on', this.buildShown);
@@ -629,9 +632,10 @@ export class Hud {
     if (!this.work.hidden) this.workUpdate(board);
 
     // The slim bar of the turrets' power stands by the clock for as long as they fight, whatever card is open.
-    show(byId('load'), raided && b.leverDown);
-    if (raided && b.leverDown) {
-      fill(byId('load'), loneBar(fightShares(board, session.world.state), byId('load').clientWidth || 200));
+    const fought = raided && isFought(board);
+    show(byId('load'), fought);
+    if (fought) {
+      fill(byId('load'), loneBar(fightShares(board), byId('load').clientWidth || 200));
     }
     // The otter or the thing that was clicked.
     const info = byId('info');
@@ -641,13 +645,15 @@ export class Hud {
     let gizmos: Gizmo[] = [];
     if (watching) html = '';
     else if (this.controls.product) html = productHtml(board, this.controls.product, t(`item.${this.controls.product}.about`, numbers(board.config, board)));
+    else if (this.controls.call) html = callHtml(session, board, spanText);
     else if (otter) {
       html = otterHtml(session, board, otter, this.page);
       gizmos = otterGizmos(session, board, otter);
     } else if (inspected >= 0) {
-      html = (this.controls.floor && roomHtml(board, inspected)) || thingCard(session, board, inspected, this.alone, this.controls.guns(board).length);
+      const under = this.controls.under(board);
+      html = (this.controls.floor && roomHtml(board, inspected)) || thingCard(session, board, inspected, this.alone, this.controls.guns(board).length, under);
       // Bare floor has nothing to be done with.
-      if (html !== '' && !(this.controls.floor && roomHtml(board, inspected))) gizmos = thingGizmos(board, inspected, this.controls.liftable(board, inspected) !== null, this.controls.asker);
+      if (html !== '' && !(this.controls.floor && roomHtml(board, inspected))) gizmos = thingGizmos(board, inspected, this.controls.liftable(board, inspected) !== null, under);
     }
     if (inspected < 0) this.alone = false;
     show(info, html !== '');
@@ -688,7 +694,7 @@ export class Hud {
   private chipsUpdate(session: Session, board: Board, off: boolean): void {
     const all = off ? [] : this.notes.chips(session, board);
     const line = (c: Chip): string => {
-      const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined || c.id === 'result';
+      const opens = c.otter !== undefined || c.tile !== undefined || c.product !== undefined || c.call === true || c.id === 'result';
       return `<span class="chip ${c.colour}${c.urgent ? ' urgent' : ''}"${opens ? ` data-chip="${c.id}"` : ''}${c.ask ? ` data-ask="${c.ask}"` : ''}><span>${escape(c.text).replace(/[←-↙]/, '<b class="arrow">$&</b>')}</span>${c.closable ? `<button data-close="note.${c.id}">✕</button>` : ''}</span>`;
     };
     // What has happened, to be closed by hand; below it what is so now, and goes by itself.
@@ -706,8 +712,7 @@ export class Hud {
     const { have, need } = plan;
     const strip = byId('era');
     put(byId('eraWhen'), sky.dark ? t('era.untilLight', { left: spanText(sky.toLight / perHour) }) : t('era.untilDark', { left: spanText(sky.toDark / perHour) }));
-    // Rounded so that what is there never looks like more than it is.
-    put(byId('eraFuel'), t('era.fuel', { have: Math.floor(have), need: Math.ceil(need) }));
+    put(byId('eraFuel'), t('era.fuel', against(have, need)));
     const stuck = fuelNobody(board);
     show(byId('eraParts'), stuck);
     if (stuck) put(byId('eraParts'), t('era.nobody'));
@@ -719,8 +724,9 @@ export class Hud {
     const short = have < need;
     flag(strip, 'short', short);
     flag(strip, 'dark', sky.dark);
-    // Red with the alarm about it, and with the line that says what to do about it.
-    flag(strip, 'soon', this.notes.fuelShort(session, board) || plan.advice === 'short' || plan.advice === 'anchor' || plan.advice === 'anchorDig');
+    // Red with the alarm about it, which lasts a little longer than the fuel is short, and with the line that says what to do about it.
+    const alarm = this.notes.fuelShort(session, board);
+    flag(strip, 'soon', (alarm && short) || plan.advice === 'short' || plan.advice === 'anchor' || plan.advice === 'anchorDig');
 
     const box = byId('eraBox');
     show(box, this.eraOpen);
@@ -742,9 +748,8 @@ export class Hud {
     const { b, cfg } = board;
     const { fuel, time, era } = cfg;
     const perHour = fuelRate(board);
-    // Whole pieces, as the bar counts them. The tiny slack takes back what dividing by the hour may have lost.
-    const aboard = Math.floor(have * perHour + 1e-6);
-    const needed = Math.ceil(need * perHour - 1e-6);
+    // Whole pieces, as the bar counts them.
+    const { have: aboard, need: needed } = against(have * perHour, need * perHour);
     const pieces = Math.max(0, needed - aboard);
     const gap = foodGap(board, session.sky);
     const pumping = b.objects.filter((o) => o.on && o.makes === fuel.item);
@@ -752,15 +757,21 @@ export class Hud {
       const { device } = objectDef(cfg, o);
       return sum + (device ? paceHere(board, device, o.makes, o) * (device.crewed ? time.workTo - time.workFrom : time.hoursPerDay) : 0);
     }, 0) * homePower(board).share;
-    const rows: [string, string, boolean][] = [
+    // Too little of it is no fault: it is said without a colour, and never in red.
+    const raw = rawKinds(cfg).map((item): [string, string, boolean | null] => {
+      const { aboard: n, days } = feedOf(board, item);
+      return [t('eraBox.raw', { item: t(`item.${item}`) }), days === null ? t('eraBox.pieces', { n }) : t('eraBox.rawDays', { n, days: days.toFixed(1), dark: era.darkDays }), days !== null && days >= era.darkDays ? false : null];
+    });
+    const rows: [string, string, boolean | null][] = [
       [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
       [t('eraBox.when'), pieces === 0 ? '–' : aDay > 0 && !session.sky.dark ? t('eraBox.inDays', { n: Math.max(0.1, pieces / aDay).toFixed(1) }) : t('eraBox.notPumping'), pieces > 0 && (aDay <= 0 || (pieces / aDay) * time.hoursPerDay * session.hourTicks > session.sky.toDark)],
       [t('eraBox.food'), t('eraBox.days', { have: foodDays(board, true).toFixed(1), need: gap.days.toFixed(1) }), gap.missing > 0],
+      ...raw,
       [t('eraBox.walls'), String(brokenWalls(board)), brokenWalls(board) > 0],
     ];
     return `<b>${escape(t('eraBox.title'))}</b>
-      <table>${rows.map(([name, value, bad]) => `<tr><td>${escape(name)}</td><td class="${bad ? 'bad' : 'fine'}">${escape(value)}</td></tr>`).join('')}</table>
+      <table>${rows.map(([name, value, bad]) => `<tr><td>${escape(name)}</td><td${bad === null ? '' : ` class="${bad ? 'bad' : 'fine'}"`}>${escape(value)}</td></tr>`).join('')}</table>
       <p>${escape(`${t(`eraBox.${needFor}`, { fuel: needed, before: era.warningHours })} ${t('eraBox.about', { ...numbers(board.config, board), hours: era.darkDays * time.hoursPerDay })}`)}</p>`;
   }
 
@@ -770,7 +781,7 @@ export class Hud {
     const guide = byId('guide');
     show(guide, this.guideOpen && !off && !board.b.leverDown);
     if (guide.hidden) return;
-    const { lines: all, more } = guideLines(board, session.start !== 'beginning');
+    const { lines: all, more } = guideLines(board, session.start !== 'beginning', session.sky);
     const lines = this.guideList.standing(all, performance.now());
     const next = lines.findIndex(({ done }) => !done);
     if (lines.length === 0) {
@@ -853,7 +864,7 @@ export class Hud {
         return t('about.demolish');
       case 'module': {
         // At the cap it says what would lift it (docs/DECISIONS.md, "Modules and the heart generator").
-        if (1 + board.b.joined.length >= moduleCap(board)) return t(`reason.${capReason(board)}`);
+        if (1 + board.b.joined.length >= moduleCap(board)) return why(capReason(board));
         const { store } = readFuel(board);
         const rate = fuelRate(board);
         const text = t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });
@@ -867,7 +878,7 @@ export class Hud {
           return lock === '' ? text : `${text} ${lock}`;
         }
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds } : { more: Math.round(100 * ((cfg.objects[id]?.patientPace ?? 1) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
         return `${text} ${lacksText(board, this.cost(board, id))}`.trim();
@@ -881,12 +892,13 @@ export class Hud {
     const { b, cfg } = board;
     const cards = b.otters.map((o, i) => {
       const step = moodStep(board, o.mood);
-      const share = o.down ? 0 : o.hp / cfg.otter.hp;
+      const { share, color } = healthBar(board, o);
+      const bleeds = o.bleeding > 0;
       const gun = o.outfit === 'gear' || o.armed;
       // Its health shows while it matters: hurt, or in a raid.
-      const hp = share < 1 || b.raid ? `<div class="track hp"><u style="width:${Math.round(share * 100)}%;background:${healthColor(share)}"></u></div>` : '';
-      return `<div class="mate${this.controls.selected === o.id ? ' picked' : ''}${o.down ? ' down' : ''}${step === 0 ? ' worst' : ''}" data-otter="${o.id}" data-ask="mate:${o.id}">
-        ${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, step, o.coat)}<svg class="gun${gun ? ' on' : ''}" viewBox="0 0 20 20">${SIGNS.arm}</svg><b>${escape(t(o.name))}</b>
+      const hp = share < 1 || o.down || b.raid ? `<div class="track hp"><u style="width:${Math.round(share * 100)}%;background:${color}"></u></div>` : '';
+      return `<div class="mate${this.controls.selected === o.id ? ' picked' : ''}${o.down ? ' down' : ''}${bleeds ? ' bleeds' : ''}${step === 0 ? ' worst' : ''}" data-otter="${o.id}" data-ask="mate:${o.id}">
+        ${otterFace(OTTER_SCARVES[i % OTTER_SCARVES.length] as string, step, o.coat)}<svg class="gun${gun ? ' on' : ''}" viewBox="0 0 20 20">${SIGNS.arm}</svg>${bleeds ? '<svg class="drop" viewBox="0 0 20 20"><path d="M10 1c4 6 6 8.500 6 12a6 6 0 0 1-12 0c0-3.500 2-6 6-12z"/></svg>' : ''}<b>${escape(t(o.name))}</b>
         <div class="track"><u style="width:${Math.round(o.mood)}%;background:${moodColor(board, o.mood)}"></u></div>${hp}</div>`;
     });
     flag(this.crew, 'many', b.otters.length > 6);
@@ -987,22 +999,24 @@ export class Hud {
         <div class="course">${log.map((n) => `<i style="height:${Math.max(2, Math.round((34 * n) / most))}px"></i>`).join('')}</div><span class="dim">${escape(t('signal.course'))}</span>`;
     }
     if (what === 'power') {
-      const { engine, cooling, growing } = homePower(board);
-      const { share, draw, driving } = homeLine(board);
+      const { cooling, growing } = homePower(board);
+      const { share, draw } = homeLine(board);
       const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${n}</td></tr>`;
-      // What is left once the machine drives says before the start what will slow down (docs/design/power-research-craft-skills.md, 2.12).
-      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', outputOf(board))}${row('power.engine', engine)}${row('power.cooling', cooling)}${cropDraw(board) > 0 ? row('power.growing', growing) : ''}${row('power.devices', draw)}${row('power.driving', driving)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
+      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', outputOf(board))}${row('power.cooling', cooling)}${cropDraw(board) > 0 ? row('power.growing', growing) : ''}${row('power.devices', draw)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
     }
     if (what === 'food') {
       const { days, missing } = foodGap(board, session.sky);
-      return `<b>${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>${escape(t(missing > 0 ? 'food.gap' : 'food.lasts', { days: days.toFixed(1), n: missing.toFixed(1) }))}`;
+      const has = `<b>${escape(t('food.days', { n: foodDays(board).toFixed(1) }))}</b>`;
+      // Weeks before the dark nobody counts the days to the light.
+      if (!session.sky.dark && session.sky.toDark > cfg.era.noticeHours * session.hourTicks) return has;
+      return `${has}${escape(t(missing > 0 ? 'food.gap' : 'food.lasts', { days: days.toFixed(1), n: missing.toFixed(1) }))}`;
     }
     const { day } = cfg;
     const [ask = '', of = ''] = what.split(':');
-    if (ask === 'heart') return escape(t('about.heart', { hours: of }));
+    if (ask === 'heart') return escape(t('about.heart', { hours: of, output: tierOf(board).output, burns: standingRate(board) }));
     if (ask === 'mate') {
       const o = b.otters.find((x) => x.id === Number(of));
-      return o ? `<b>${escape(t(o.name))}</b>${escape(doing(session, board, o))}<div class="dim">${escape(`${t('otter.mood')} ${Math.round(o.mood)}`)}</div>` : '';
+      return o ? `<b>${escape(t(o.name))}</b>${escape(doing(session, board, o))}${woundText(o) && !o.down ? `<div class="bad">${escape(woundText(o))}</div>` : ''}<div class="dim">${escape(`${t('otter.mood')} ${Math.round(o.mood)}`)}</div>` : '';
     }
     if (ask === 'held.input' || ask === 'held.tray') return escape(t(ask === 'held.input' ? 'device.input' : 'device.tray', { item: t(`item.${of}`) }));
     const values = { n: of, own: day.crops[of]?.perOtter ?? 0, times: Math.round(day.exhaustion.fadeHours / day.exhaustion.cureHours), worn: Math.round(100 * day.exhaustion.wornOutFrom), bed: day.overwork.bed, wake: day.overwork.wake, gap: day.diets.sparing.gapHours + 1, from: (cfg.time.bed + day.nightShift) % 24, to: (cfg.time.wake + day.nightShift) % 24 };
@@ -1013,23 +1027,22 @@ export class Hud {
     const { tool, hover } = this.controls;
     // The outline says it all, and nothing may lie over its rig; only a refusal needs words.
     const course = this.controls.course(session);
-    if (course) return course.problem && course.problem !== 'unchanged' ? `<span class="bad">${escape(t(`reason.${course.problem}`))}</span>` : '';
-    // The lit ground says it; nobody is being sent there.
-    if (tool.kind === 'shock') return '';
+    if (course) return course.problem && course.problem !== 'unchanged' ? `<span class="bad">${escape(why(course.problem))}</span>` : '';
     if (tool.kind === 'demolish') {
-      const target = hover < 0 || this.controls.planAt(board, hover) ? 'empty' : demolishTarget(board, hover);
+      const target = hover < 0 || this.controls.planToGo(board, hover) ? 'empty' : demolishTarget(board, hover);
       if (target === 'empty') return null;
-      return typeof target === 'string' ? `<span class="bad">${escape(t(`reason.${target}`))}</span>` : `<b>${escape(t(`thing.${target.def}`))}</b>${escape(givesText(board, hover))}`;
+      return typeof target === 'string' ? `<span class="bad">${escape(why(target))}</span>` : `<b>${escape(t(`thing.${target.def}`))}</b>${escape(givesText(board, hover))}`;
     }
     const preview = this.controls.preview(board);
     if (!preview) return null;
     const gauge = this.controls.gauge(session);
     const def = board.cfg.objects[preview.def];
-    if (tool.kind === 'module') return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : escape(this.about(board, 'module')));
+    if (tool.kind === 'module') return (preview.problem ? `<span class="bad">${escape(why(preview.problem))}</span>` : escape(this.about(board, 'module')));
     const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
     // A stroke passes over what is as good already without a word; a single click still says why.
     const said = preview.problem === 'noBetter' ? null : preview.problem;
-    return (said ? `<span class="bad">${escape(t(`reason.${said}`))}</span>` : '') + (gauge ? loneBar(outlookShares(board.config, gauge, gauge.mounts), GAUGE_WIDTH) + atOnceHtml(gauge.atOnce) : '') + turns;
+    const down = preview.down ? `<b>${escape(t('tool.instead', { name: t(`thing.${preview.down}`) }))}</b>${escape(givesText(board, preview.tile))}` : '';
+    return (said ? `<span class="bad">${escape(why(said))}</span>` : '') + down + (gauge ? loneBar(outlookShares(board.config, gauge, gauge.mounts), GAUGE_WIDTH) + atOnceHtml(gauge.atOnce) : '') + turns;
   }
 
   // ---- the end
@@ -1055,7 +1068,7 @@ export class Hud {
     const cells = (list: (string | number)[], tag = 'td'): string => list.map((x) => `<${tag}>${escape(String(x))}</${tag}>`).join('');
     const sum = (of: (r: (typeof b.records)[number]) => number): number => b.records.reduce((a, r) => a + of(r), 0);
     const facts: [string, string | number][] = [
-      ['result.days', Math.ceil(session.world.clock.colonyTick / (session.hourTicks * cfg.time.hoursPerDay))],
+      ['result.days', Math.ceil(session.world.clock.tick / (session.hourTicks * cfg.time.hoursPerDay))],
       ['result.raids', b.records.length],
       ['result.killed', sum(killsOf)],
       ['result.shale', b.dug[cfg.fuel.item] ?? 0],

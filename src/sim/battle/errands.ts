@@ -7,19 +7,21 @@ import type { CommandResult } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import type { Battle, Board } from './battle';
 import { isCalled } from './care';
+import { noPlaceFor } from './clearing';
 import { objectDef } from './derive';
 import { nextPiece, placeOffered } from './devices';
 import { atHand, lacking, leaveMeal, objectAt, objectBusy } from './goods';
 import { jobShut, needsRepair, orderRepair, wreckPrice } from './jobs';
+import { digAt, findDig, hasPlace, isMarked } from './outside';
 import { jobTiles, siteTiles } from './placement';
 import { isRaise } from './raise';
 import { turnsOf } from './turns';
 import type { Errand, Job, Otter } from './types';
 import { isWaiting } from './waiting';
-import { FAR, approach, reachOf, sidesOf, placeTiles } from './ways';
+import { FAR, approach, canGoOut, reachOf, seatsOf } from './ways';
 import { beginStint, fedWithin } from './work';
 
-/** What an otter could be sent to on a tile: a plan, something damaged that nobody is to repair yet, a machine to work at. */
+/** What an otter could be sent to on a tile: a plan, something damaged that nobody is to repair yet, a machine to work at, a place that is marked for digging. */
 type Target = Errand | { at: 'repair' };
 
 function errandAt(g: Board, tile: TileIndex): Target | null {
@@ -33,7 +35,7 @@ function errandAt(g: Board, tile: TileIndex): Target | null {
   // A machine works on while a plan waits for its place, unless it is given up.
   if (job && !(object && machine && isWaiting(g, job) && !objectBusy(g, object))) return { at: 'job', id: job.id };
   if (needsRepair(g, tile)) return { at: 'repair' };
-  return machine;
+  return machine ?? (isMarked(g, tile) && digAt(g, tile) ? { at: 'dig', id: tile } : null);
 }
 
 /** Is there anything on this tile that an otter could be sent to? One that sleeps or is down says so when it is asked. */
@@ -63,8 +65,17 @@ export function errandProblem(g: Board, id: number, tile: TileIndex): string | n
     if (!device) return 'empty';
     if (sameErrand(o.errand, target)) return 'unchanged';
     if (!placeOffered(g, device)) return 'standsStill';
-    if (!sidesOf(g, placeTiles(g, target)).some((t) => reach.of(t) < FAR)) return 'unreachable';
+    if (!seatsOf(g, target.id).some((t) => reach.of(t) < FAR)) return 'unreachable';
     return fedWithin(g, reach, device, nextPiece(g, device).item) ? null : 'noGoods';
+  }
+  if (target.at === 'dig') {
+    if (sameErrand(o.errand, target)) return 'unchanged';
+    if (g.b.raid) return 'raidActive';
+    if (g.b.travel.phase !== 'anchored' || g.b.travel.leaving) return 'notAnchored';
+    // The dark is near.
+    if (!canGoOut(g)) return 'darkNear';
+    if (!hasPlace(g, digAt(g, tile)?.item ?? '', o)) return 'noPlace';
+    return findDig(g, o, reach, undefined, tile) ? null : 'unreachable';
   }
   const job = target.at === 'job' ? g.b.jobs.find((j) => j.id === target.id) : undefined;
   if (target.at === 'job' && sameErrand(o.errand, target)) return 'unchanged';
@@ -72,7 +83,7 @@ export function errandProblem(g: Board, id: number, tile: TileIndex): string | n
   if (shut) return shut === 'raid' ? 'raidActive' : shut;
   if (!approach(g, reach, job ? siteTiles(g, job) : [tile], anywhere)) return 'unreachable';
   // Told so, it comes before all other plans.
-  if (job) return lacking(g, job, turnsOf(g, job.id)).length > 0 ? 'noGoods' : null;
+  if (job) return lacking(g, job, turnsOf(g, job.id)).length > 0 ? 'noGoods' : noPlaceFor(g, job) ? 'noRoom' : null;
   const wreck = [g.map.base, g.map.mount].map((layer) => layer[String(tile)]).find((x) => x?.wrecked);
   const price = wreck ? wreckPrice(g, wreck.def) : {};
   return Object.keys(price).some((item) => atHand(g, item) < (price[item] ?? 0)) ? 'noGoods' : null;
@@ -89,7 +100,7 @@ export function orderErrand(g: Battle, id: number, tile: TileIndex): CommandResu
   // Whoever was sent there before does its own work again.
   for (const x of g.b.otters) if (sameErrand(x.errand, target)) x.errand = null;
   o.errand = target;
-  if (target.at === 'object' && o.device === target.id) beginStint(g, o);
+  if ((target.at === 'object' && o.device === target.id) || (target.at === 'dig' && o.dig?.tile === target.id)) beginStint(g, o);
   // It turns back on its way to an ordinary meal. One that has begun is finished, like fuel for the generator and care.
   if (o.meal && !o.care && o.meal.left === 0 && o.hunger >= g.cfg.day.hunger.low) {
     leaveMeal(g, o);

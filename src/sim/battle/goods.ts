@@ -9,8 +9,9 @@ import { at, counted, type Battle, type Board } from './battle';
 import { FOUR, eachDeckTile, objectDef } from './derive';
 import { jobTakes } from './jobs';
 import { jobTiles, otterFloor } from './placement';
-import { givesUp } from './devices';
+import { broughtFuels, givesUp } from './devices';
 import { dueOf, lent, trayShare, turnsOf } from './turns';
+import { fallsOff } from './outside';
 import { canGoOut } from './ways';
 import type { BattleState, DeckObject, Goods, Haul, Job, Otter, Place } from './types';
 
@@ -101,19 +102,19 @@ export function rackAt(g: Board, tile: TileIndex): DeckObject | undefined {
 }
 
 /**
- * Is this object given up already? One that is to be taken down is, unless it is kept until what takes its place can be built; everything else works at its old place until a move
+ * Is this object given up already? One that is to be taken down is; everything else works at its old place until a move
  * is done (docs/design/work-goods-building.md, 2.10 and 9.7).
  */
 export function objectBusy(g: Board, o: DeckObject): boolean {
-  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile && j.room !== 'kept');
+  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile);
 }
 
-/** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. */
+/** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. A rack for a crop is no store. */
 export function tileVolume(g: Board, tile: TileIndex): number {
   if (g.d.deck[tile] !== 1 || g.d.outer[tile] === 1 || g.d.edge[tile] === 1) return 0;
   const o = objectAt(g, tile);
   if (o) return objectDef(g.cfg, o).rackVolume;
-  if (g.map.base[String(tile)] || g.b.jobs.some((j) => j.layer !== 'deck' && jobTiles(g, j).includes(tile))) return 0;
+  if (g.map.base[String(tile)] || g.b.crops[String(tile)] || g.b.jobs.some((j) => j.layer !== 'deck' && jobTiles(g, j).includes(tile))) return 0;
   return g.cfg.goods.floorVolume;
 }
 
@@ -135,11 +136,6 @@ export function promised(g: Board, place: Place, item: string, way: 'out' | 'in'
   }
   if (way === 'out' && place.at === 'tile') for (const o of g.b.otters) if (o.meal && o.meal.from === place.id && o.meal.item === item) sum++;
   return sum;
-}
-
-/** The kinds that burn, in the order of the config. */
-export function fuelKinds(cfg: BattleConfig): string[] {
-  return Object.keys(cfg.items).filter((item) => (cfg.items[item]?.fuel ?? 0) > 0);
 }
 
 /** How far goods drive the machine, counted in pieces of shale. */
@@ -220,8 +216,7 @@ export function available(g: Board, place: Place, item: string, except?: Haul): 
   if (place.at === 'tile' && g.d.deck[place.id] !== 1 && !canGoOut(g)) return 0;
   if (place.at === 'object') {
     const o = g.d.objects.get(place.id);
-    // What a combat rack keeps is for the launchers alone.
-    if (!o || objectDef(g.cfg, o).fuelStore || objectDef(g.cfg, o).gearRack) return 0;
+    if (!o || objectDef(g.cfg, o).fuelStore) return 0;
     return Math.max(0, amountOf(o.holds, item) - kept(g, o, item) - promised(g, place, item, 'out', except));
   }
   return amountOf(goodsAt(g, place), item) - promised(g, place, item, 'out', except);
@@ -244,19 +239,6 @@ export function missing(j: Job, item: string): number {
 /** Everything a job needs is there. */
 export function supplied(j: Job): boolean {
   return Object.keys(j.cost).every((item) => missing(j, item) <= 0);
-}
-
-/**
- * Charges that still go into the combat racks, all of them together: so many for each otter of the crew, less those that
- * are in a rack, in a launcher or on their way (docs/design/raids-screen.md, 3.4.10).
- */
-function chargeRoom(g: Board, except?: Haul): number {
-  const { charge, perGear } = g.cfg.shock;
-  let left = perGear * g.b.otters.length - g.b.otters.filter((o) => o.charge !== '').length;
-  for (const o of g.b.objects) {
-    if (objectDef(g.cfg, o).gearRack) left -= amountOf(o.holds, charge) + promised(g, { at: 'object', id: o.id }, charge, 'in', except);
-  }
-  return Math.max(0, left);
 }
 
 /** Pieces of an item that can still be promised to a place. */
@@ -283,11 +265,10 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     return Math.max(0, Math.floor((def.tankVolume - volumeOf(g.cfg, o.holds) - onTheWay) / volume));
   }
   if (def.fuelStore) {
-    const worth = g.cfg.items[item]?.fuel ?? 0;
+    const worth = broughtFuels(g).includes(item) ? (g.cfg.items[item]?.fuel ?? 0) : 0;
     const onTheWay = hauls(g).reduce((sum, h) => sum + (h !== except && samePlace(h.to, place) ? h.amount * (g.cfg.items[h.item]?.fuel ?? 0) : 0), 0);
     return worth > 0 ? Math.max(0, Math.floor((g.cfg.fuel.capacity - fuelWorth(g.cfg, o.holds) - onTheWay) / worth)) : 0;
   }
-  if (def.gearRack) return item === g.cfg.shock.charge && !objectBusy(g, o) ? chargeRoom(g, except) : 0;
   const most = objectBusy(g, o) ? 0 : trayRoom(def.device, item);
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
@@ -367,7 +348,8 @@ function innerTiles(g: Board, around: TileIndex): TileIndex[] {
 /**
  * Puts goods down around a tile. Goods never vanish: what one tile cannot take goes to the next, first where one can
  * walk, then anywhere on the machine. Only when every tile is full does the first bare floor tile take more than fits;
- * a rack never does. Without any bare floor the pile lies where a plan or a piece of furniture is, never on a ruin.
+ * a rack never does. Without any free floor the pile lies where a plan is, and is carried away before that is built
+ * (./clearing.ts). Never on anything that is built: when there is nothing else at all, it falls beside the machine.
  */
 export function putDown(g: Battle, around: TileIndex, goods: Goods, fresh: Record<string, number> = {}): void {
   const left: Goods = { ...goods };
@@ -384,8 +366,9 @@ export function putDown(g: Battle, around: TileIndex, goods: Goods, fresh: Recor
     for (const item of items()) put(tile, item, Math.min(left[item] ?? 0, room(g, { at: 'tile', id: tile }, item)));
     if (items().length === 0) return;
   }
-  const loose = tiles.filter((t) => !rackAt(g, t) && !g.map.base[String(t)]);
-  const heap = loose.find((t) => tileVolume(g, t) > 0) ?? loose.find((t) => !objectAt(g, t)) ?? loose[0] ?? around;
+  const bare = tiles.filter((t) => !objectAt(g, t) && !g.map.base[String(t)] && !g.b.crops[String(t)]);
+  const heap = bare.find((t) => tileVolume(g, t) > 0) ?? bare[0];
+  if (heap === undefined) return fallsOff(g, around, { goods: left, fresh });
   for (const item of items()) put(heap, item, left[item] ?? 0);
 }
 
@@ -432,7 +415,6 @@ export function total(b: BattleState, item: string): number {
   for (const j of b.jobs) sum += amountOf(j.got, item);
   for (const o of b.otters) {
     if (o.carry?.item === item) sum += o.carry.amount;
-    if (o.charge === item) sum++;
     if (o.meal && o.meal.from < 0 && o.meal.item === item) sum++;
   }
   return sum;

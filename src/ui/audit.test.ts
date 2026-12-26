@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS } from '../config';
 import { atHand } from '../sim/battle/goods';
-import { atOnce, turretDraw } from '../sim/battle/power';
+import { firingBefore, standing } from '../sim/battle/outlook';
+import { turretDraw } from '../sim/battle/power';
 import { atOnceHtml } from './heart';
+import { together } from './together';
 import { placeBuilding } from '../sim/map/edit';
 import type { Otter } from '../sim/battle/types';
 import { Controls } from './controls';
@@ -14,6 +16,7 @@ import { aboard, faceOf } from './panels';
 import { Session } from './session';
 import { doing } from './otterCard';
 import './testHouse';
+import { DRIVING } from '../sim/battle/testHelpers';
 
 const B = battleConfig.battle;
 
@@ -40,7 +43,7 @@ describe('losing', () => {
     b.era.dark = true;
     b.raid = null;
     b.monsters.length = 0;
-    b.startTick = B.era.lightDays * 24 * session.hourTicks + 10 - session.world.clock.colonyTick;
+    b.startTick = B.era.lightDays * 24 * session.hourTicks + 10 - session.world.clock.tick;
     b.era.grace = 2;
     b.era.credit = 2;
     for (let i = 0; i < 5 && !session.world.over; i++) session.frame(1 / 30);
@@ -56,18 +59,20 @@ describe('the fuel for the dark', () => {
     const need = B.era.darkDays * 24;
     /** Is it short, with so many hours aboard and so many to go until the dark? */
     const short = (hours: number, left: number): boolean => {
-      b.startTick = Math.round((B.era.lightDays * 24 - left) * session.hourTicks) - session.world.clock.colonyTick;
+      b.startTick = Math.round((B.era.lightDays * 24 - left) * session.hourTicks) - session.world.clock.tick;
       for (const goods of Object.values(b.stock)) delete goods[B.fuel.item];
       for (const o of b.objects) delete o.holds[B.fuel.item];
-      b.objects.find((o) => B.objects[o.def]?.fuelStore)!.holds[B.fuel.item] = Math.round(hours * B.fuel.perHour);
+      b.objects.find((o) => B.objects[o.def]?.fuelStore)!.holds[B.fuel.item] = Math.round(hours * DRIVING);
       expect(notes.chips(session, session.board()).some((c) => c.id === 'fuel')).toBe(false);
       return notes.fuelShort(session, session.board());
     };
+    // The generator burns until then too, in hours of driving.
+    const until = (20 * (DRIVING - B.fuel.perHour)) / DRIVING;
     expect(short(need - 10, 30)).toBe(false);
-    expect(short(need - 1, 20)).toBe(true);
-    expect(short(need + B.era.shortAgainHours - 1, 20)).toBe(true);
-    expect(short(need + B.era.shortAgainHours, 20)).toBe(false);
-    expect(short(need + 1, 20)).toBe(false);
+    expect(short(need + until - 1, 20)).toBe(true);
+    expect(short(need + until + B.era.shortAgainHours - 1, 20)).toBe(true);
+    expect(short(need + until + B.era.shortAgainHours + 0.1, 20)).toBe(false);
+    expect(short(need + until + 1, 20)).toBe(false);
     b.travel.phase = 'moving';
     expect(short(need - 1, 20)).toBe(true);
   });
@@ -86,7 +91,7 @@ describe('an otter behind locked doors', () => {
     b.jobs.length = 0;
     b.crops = {};
     const id = () => b.nextId++;
-    const place = (def: string, x: number, y: number) => void b.objects.push({ id: id(), def, tile: at(x, y), turned: false, accepts: Object.keys(B.items), makes: B.objects[def]?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 });
+    const place = (def: string, x: number, y: number) => void b.objects.push({ id: id(), def, tile: at(x, y), turned: false, flipped: false, accepts: Object.keys(B.items), makes: B.objects[def]?.device?.makes[0] ?? '', progress: 0, holds: {}, fresh: {}, on: true, cold: 0 });
     // Outside the corner stands one of each.
     place('bed', 1, 1);
     place('materialRack', 3, 1);
@@ -197,7 +202,7 @@ describe('the power bar while a turret is in hand', () => {
   const holding = () => {
     const { b, session } = game();
     const controls = new Controls(() => undefined, () => undefined);
-    controls.tool = { kind: 'build', def: B.power.block, turned: false };
+    controls.tool = { kind: 'build', def: 'turret', turned: false };
     const over = ([x, y]: readonly [number, number]) => {
       controls.hover = (b.deck.y + y) * session.world.state.map.width + b.deck.x + x;
       return controls.gauge(session);
@@ -216,7 +221,7 @@ describe('the power bar while a turret is in hand', () => {
     expect(over(wall)).toEqual(before);
     controls.endStroke();
     expect(over(wall)).toBeNull();
-    expect(over(next)!.standby).toBe(before.standby + turretDraw(session.sim.config, B.power.block).standby);
+    expect(Object.keys(over(next)!.mounts)).toHaveLength(Object.keys(before.mounts).length + 1);
   });
 
   it('tells how many can fire at once, without the one in hand and with it, planned ones counted', () => {
@@ -224,9 +229,11 @@ describe('the power bar while a turret is in hand', () => {
     const { config } = session.sim;
     const g = over(wall)!;
     const { [String(g.tile)]: _, ...others } = g.mounts;
-    expect(g.atOnce).toEqual([atOnce(config, g.output, others).can, atOnce(config, g.output, g.mounts).can]);
+    expect(g.atOnce).toEqual([together(config, g.spare, others), together(config, g.spare, g.mounts)]);
     expect(b.jobs).toEqual([]);
-    expect([atOnceHtml([4, 3]).includes('class="bad"'), atOnceHtml([4, 4]).includes('class="bad"')]).toEqual([true, false]);
+    const span = (least: number, most: number) => ({ least, most, all: 9 });
+    const warns = ([p, q]: [number, number], [r, s]: [number, number]): boolean => atOnceHtml([span(p, q), span(r, s)]).includes('class="bad"');
+    expect([warns([4, 5], [3, 5]), warns([4, 5], [4, 4]), warns([4, 5], [4, 5]), warns([4, 5], [4, 6])]).toEqual([true, true, false, false]);
   });
 
   it('is not shown where no turret can stand', () => {
@@ -242,7 +249,7 @@ describe('the power bar while a turret is in hand', () => {
     // Plans along the same wall until the power is used up.
     let g = first;
     for (let x = 3; x < 8 && fits(g); x++) {
-      b.jobs.push({ kind: 'build', layer: 'mount', def: B.power.block, tile: first.tile - 2 + x, from: -1, got: {} } as unknown as (typeof b.jobs)[number]);
+      b.jobs.push({ kind: 'build', layer: 'mount', def: 'turret', tile: first.tile - 2 + x, from: -1, got: {} } as unknown as (typeof b.jobs)[number]);
       g = over(wall)!;
     }
     expect([fits(g), g.breaks]).toEqual([false, true]);
@@ -256,7 +263,7 @@ describe('the power bar while a turret is in hand', () => {
     const g = over(wall)!;
     const standing = Object.values(mount).filter((m) => !m.wrecked);
     expect(b.jobs.filter((j) => j.layer === 'mount')).toEqual([]);
-    expect(g.standby).toBe(standing.reduce((sum, m) => sum + turretDraw(session.sim.config, m.def).standby, 0));
+    expect(Object.values(g.mounts).filter((m) => !m.wrecked)).toHaveLength(standing.length);
     expect(g.claims.map((c) => c.tile)).toContain(g.tile);
     expect(g.claims.map((c) => c.tile)).not.toContain(from);
   });
@@ -272,5 +279,52 @@ describe('the shale at the top', () => {
     b.stock[Object.keys(b.stock)[0]!]![B.fuel.item] = 4;
     b.objects.find((o) => B.objects[o.def]?.device)!.holds[B.fuel.item] = 3;
     expect(aboard(session.board(), B.fuel.item)).toBe(7);
+  });
+});
+
+describe('who would fire before the wall under the mouse', () => {
+  const pointing = () => {
+    const { b, session } = game();
+    const controls = new Controls(() => undefined, () => undefined);
+    const { map, d } = session.board();
+    const at = (x: number, y: number): number => (b.deck.y + y) * d.width + b.deck.x + x;
+    // On all sides, so that no wall is out of reach of all.
+    for (const key of Object.keys(map.mount)) delete map.mount[key];
+    for (const [i, [x, y]] of ([[1, 0], [7, 0], [1, 8], [7, 8], [0, 2], [0, 6], [8, 2], [8, 6]] as const).entries()) map.mount[String(at(x, y))] = standing(i % 2 ? 'mortar' : 'turret');
+    session.sim.dropDerived(session.world);
+    controls.inspected = b.objects.find((o) => B.objects[o.def]?.fuelStore)!.tile;
+    return { session, controls, at };
+  };
+
+  it('is what the turrets themselves do with monsters there, and changes nothing', () => {
+    const { session, controls, at } = pointing();
+    const before = JSON.stringify(session.world);
+    const over = (x: number, y: number) => {
+      controls.hover = at(x, y);
+      const seen = controls.facing(session, null)!;
+      const board = session.board();
+      expect(seen).toEqual(firingBefore(board, session.world.state, board.map.mount, controls.hover));
+      // While neither the mouse nor the clock moves it is not worked out again.
+      expect(controls.facing(session, null)).toBe(seen);
+      return seen.claims;
+    };
+    const [north, south] = [over(4, 0), over(4, 8)];
+    expect([north.some((c) => c.on), north.some((c) => !c.on)]).toEqual([true, true]);
+    expect(north).not.toEqual(south);
+    expect(JSON.stringify(session.world)).toBe(before);
+  });
+
+  it('only over an outer wall, with empty hands, and with the card of the generator or the power on the map open', () => {
+    const { session, controls, at } = pointing();
+    const seen = (tile: number, layer: 'power' | 'rooms' | null): boolean => {
+      controls.hover = tile;
+      return controls.facing(session, layer) !== null;
+    };
+    const wall = at(4, 0);
+    expect([seen(wall, null), seen(at(4, 4), 'power'), seen(-1, 'power')]).toEqual([true, false, false]);
+    controls.inspected = -1;
+    expect([seen(wall, null), seen(wall, 'rooms'), seen(wall, 'power')]).toEqual([false, false, true]);
+    controls.tool = { kind: 'build', def: 'turret', turned: false };
+    expect(seen(wall, 'power')).toBe(false);
   });
 });

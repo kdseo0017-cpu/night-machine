@@ -17,21 +17,6 @@ export function vest(m) {
   m.box(0, 0.075, 0, 0.06, 0.014, 0.2, STRIPE, { bevel: 0 });
   for (const s of [-1, 1]) m.box(0.0, 0.05, s * 0.11, 0.18, 0.08, 0.06, ARMOR_D, { bevel: 0.02 });
 }
-/** A charge for the launcher, lying along x: the same short canister that sits on it, with a dark band at each end. r = how thick, long = how long. */
-export function charge(m, x, y, z, r, long) {
-  m.cyl(x, y, z, r, long, 9, STRIPE, { axis: 'x', bevel: r * 0.24 });
-  for (const e of [-1, 1]) m.cyl(x + e * long * 0.33, y, z, r * 1.04, long * 0.1, 9, GUN_L, { axis: 'x', bevel: 0 });
-}
-/** The shockwave launcher: a short fat tube that opens like a bell, one charge on top. */
-export function launcher(m) {
-  m.box(-0.02, 0, 0, 0.26, 0.12, 0.12, GUN, { bottom: true, bevel: 0.028 });
-  m.box(-0.2, -0.012, 0, 0.13, 0.12, 0.09, STOCK, { bottom: true, bevel: 0.025 });
-  m.cyl(0.02, 0.1, 0, 0.05, 0.17, 9, STRIPE, { axis: 'x', bevel: 0.012 });
-  m.cyl(0.18, 0.01, 0, 0.085, 0.16, 11, GUN_L, { axis: 'x', bevel: 0 });
-  m.cyl(0.34, 0.01, 0, 0.08, 0.18, 12, GUN, { axis: 'x', r2: 0.175, cap: false });
-  m.cyl(0.42, 0.01, 0, 0.15, 0.01, 12, tone(GUN, 0.3), { axis: 'x', bevel: 0 });
-  m.cyl(0.445, 0.01, 0, 0.19, 0.035, 12, GUN_L, { axis: 'x', bevel: 0, cap: false });
-}
 /** The rifle: chunky, short; the muzzle ends at x = 0.42. */
 export function rifle(m) {
   m.box(0.05, 0, 0, 0.36, 0.085, 0.085, GUN, { bottom: true, bevel: 0.022 });

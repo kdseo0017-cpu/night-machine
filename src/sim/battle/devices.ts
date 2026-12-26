@@ -1,16 +1,16 @@
 /**
- * Devices and the power they share: the rig, smelters, stoves, freezer racks and the engine; and the fuel the engine
- * burns, with the tanks it is kept in. They run on the colony clock, so nothing is made or burnt while a fight has it stopped
+ * Devices and the power they share: the rig, smelters, stoves, freezer racks; and the fuel in the generator and in the tanks
+ * it is kept in: how much there is, how long it lasts, and when it is brought. What burns it: ./generator.ts
  * (docs/design/power-research-craft-skills.md, 1 to 5).
  */
 import type { BattleConfig, DeviceDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import { at, changed, counted, counting, nobodyMay, type Battle, type Board } from './battle';
 import { calendarTick, dayTicks, hourTicks, skyAt, takesWork } from './calendar';
-import { addedModules, footprint, objectDef, roomAt } from './derive';
-import { cropDraw, cropPower } from './crops';
+import { addedModules, footprint, frontOf, objectDef, roomAt } from './derive';
+import { cropPower } from './crops';
 import { asksNothing, inOrder, owed, tickOff, wanted } from './food';
-import { amountOf, atHand, available, change, fits, fuelKinds, fuelWorth, hauls, inside, lay, objectAt, objectBusy, promised, putDown, room, rooted, total, trayRoom, volumeOf } from './goods';
+import { amountOf, atHand, available, change, fits, fuelWorth, hauls, inside, lay, objectAt, objectBusy, promised, putDown, room, rooted, total, trayRoom, volumeOf } from './goods';
 import { lentAll, leastShare, shareFor, turnsOf } from './turns';
 import { leaveWork } from './jobs';
 import { workSpeed } from './needs';
@@ -19,12 +19,13 @@ import { isOpen, projectNow, study } from './research';
 import { groundBefore, overField } from './rig';
 import { practise } from './skills';
 import { fieldKey } from './terrain';
-import { outputOf } from './tier';
+import { outputOf, tierOf } from './tier';
+import { isBound } from './travel';
 import type { DeckObject, Otter } from './types';
-import { canGoOut, onTheRoad, placeTiles, sidesOf } from './ways';
+import { FAR, canGoOut, onTheRoad, placeTiles, reachOf, seatsOf, sidesOf } from './ways';
 
 /** Why a device works or stands still. */
-export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'beingMoved' | 'noInput' | 'plansFirst' | 'noProject' | 'noKitchen' | 'noRoom' | 'enough' | 'noOtter' | 'busy' | 'nobody' | 'noPower';
+export type DeviceStatus = 'working' | 'leverDown' | 'off' | 'notAnchored' | 'beingMoved' | 'noInput' | 'plansFirst' | 'noProject' | 'noKitchen' | 'noRoom' | 'enough' | 'noOtter' | 'busy' | 'nobody' | 'noWay' | 'noPower';
 
 /**
  * Volume of a kind that a device has made and nobody has fetched. Each kind has the tray to itself.
@@ -212,6 +213,13 @@ function allBusy(g: Board, column: DeviceDef['column']): boolean {
   return may.length > 0 && may.every((x) => x.job >= 0 || x.device >= 0 || x.plot >= 0 || x.dig !== null || x.haul !== null || x.care !== null);
 }
 
+/** Does somebody get to the place before it, and does nobody lie there? */
+function frontFree(g: Board, o: DeckObject): boolean {
+  const front = frontOf(objectDef(g.cfg, o), o, g.d.width);
+  if (!front) return true;
+  return !g.b.otters.some((x) => x.down && at(g, x) === front.tile) && g.b.otters.some((x) => !x.down && reachOf(g, x).of(front.tile) < FAR);
+}
+
 /** What stands before everything else that could be said of a device. */
 const FIRST: ReadonlySet<DeviceStatus> = new Set(['leverDown', 'off', 'notAnchored', 'beingMoved']);
 
@@ -223,6 +231,8 @@ export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
   const status = readiness(g, o);
   const { device } = objectDef(g.cfg, o);
   if (!device || FIRST.has(status)) return status;
+  // Beside a stopped generator nothing else matters.
+  if (!g.b.fuel.running && device.draw > 0) return 'noPower';
   if (!device.researches) {
     const lack = device.makes.filter((item) => (device.picks ? isOpen(g, item) : item === o.makes)).map((item) => lacks(g, o, device, item));
     // One that makes several things and is to make none of them lacks nothing: it rests.
@@ -233,15 +243,14 @@ export function deviceStatus(g: Board, o: DeckObject): DeviceStatus {
   if (nextPiece(g, o).why === 'noInput') return 'noInput';
   const there = !device.crewed || g.b.otters.some((x) => x.device === o.id && atWork(g, x));
   if (!there && device.column !== '' && nobodyMay(g, device.column)) return 'nobody';
+  if (!there && !frontFree(g, o)) return 'noWay';
   if (!there) return device.researches && allBusy(g, device.column) ? 'busy' : 'noOtter';
   if (device.draw > 0 && !homePower(g, o).powered.has(o.id)) return 'noPower';
   return status === 'working' ? 'working' : 'noOtter';
 }
 
 export interface HomePower {
-  /** What the engine takes first. */
-  engine: number;
-  /** What the freezer racks take next, and which of them get it. */
+  /** What the freezer racks take first, and which of them get it. */
   cooling: number;
   cooled: Set<number>;
   /** What the lamps over the crops take then, and which tiles are lit. */
@@ -255,18 +264,17 @@ export interface HomePower {
   powered: Set<number>;
 }
 
-/** The engine first, then the freezer racks, then the lamps over the crops, the devices from what is left [director]. With the lever down all of it goes to the turrets. */
+/** The freezer racks first, then the lamps over the crops, the devices from what is left [director]. With the lever down all of it goes to the turrets. */
 export function homePower(g: Board, asking?: DeckObject): HomePower {
   return counting(g, () => counted(g, `power ${asking?.id ?? -1}`, () => powerFor(g, asking)));
 }
 
-/** What comes before the devices: the engine, and the freezer racks that get power. */
-export function coldRacks(g: Board): Pick<HomePower, 'engine' | 'cooling' | 'cooled'> {
+/** What comes before all else: the freezer racks that get power. */
+export function coldRacks(g: Board): Pick<HomePower, 'cooling' | 'cooled'> {
   const { cfg, b } = g;
-  const out = { engine: 0, cooling: 0, cooled: new Set<number>() };
+  const out = { cooling: 0, cooled: new Set<number>() };
   if (b.leverDown) return out;
-  out.engine = b.travel.phase === 'moving' ? cfg.travel.engineDraw : 0;
-  let left = Math.max(0, outputOf(g) - out.engine);
+  let left = outputOf(g);
   const racks = b.objects.filter((o) => objectDef(cfg, o).coolDraw > 0);
   if (racks.length > 0) {
     const far = fromHeart(g);
@@ -284,16 +292,15 @@ export function coldRacks(g: Board): Pick<HomePower, 'engine' | 'cooling' | 'coo
 /** Which crops have light now: what `homePower` says of them, without asking what the machines are at. */
 export function litCrops(g: Board): Set<TileIndex> {
   if (g.b.leverDown) return new Set();
-  const { engine, cooling } = coldRacks(g);
-  return cropPower(g, Math.max(0, outputOf(g) - engine - cooling)).lit;
+  return cropPower(g, Math.max(0, outputOf(g) - coldRacks(g).cooling)).lit;
 }
 
 function powerFor(g: Board, asking?: DeckObject): HomePower {
   const { cfg, b } = g;
-  const out: HomePower = { engine: 0, cooling: 0, cooled: new Set(), growing: 0, lit: new Set(), demand: 0, share: 0, powered: new Set() };
+  const out: HomePower = { cooling: 0, cooled: new Set(), growing: 0, lit: new Set(), demand: 0, share: 0, powered: new Set() };
   if (b.leverDown) return out;
   Object.assign(out, coldRacks(g));
-  let left = Math.max(0, outputOf(g) - out.engine - out.cooling);
+  let left = Math.max(0, outputOf(g) - out.cooling);
   Object.assign(out, cropPower(g, left));
   left -= out.growing;
   const running: { id: number; draw: number; since: number }[] = [];
@@ -327,17 +334,16 @@ export function unpowered(g: Board): DeckObject[] {
 
 /**
  * The home power line (docs/design/power-research-craft-skills.md, 2.12): the share the machines get, those counted
- * that go without, whether a freezer rack with food is off, and what is left for the machines while driving.
+ * that go without, and whether a freezer rack with food is off.
  */
-export function homeLine(g: Board): { share: number; draw: number; warm: boolean; driving: number } {
+export function homeLine(g: Board): { share: number; draw: number; warm: boolean } {
   const { cfg, b } = g;
-  const { cooled, cooling, growing, engine, demand } = homePower(g);
+  const { cooled, cooling, growing, demand } = homePower(g);
   const off = b.leverDown ? [] : unpowered(g);
   const draw = off.reduce((sum, o) => sum + (objectDef(cfg, o).device?.draw ?? 0), demand);
-  const left = Math.max(0, outputOf(g) - engine - cooling - growing);
+  const left = Math.max(0, outputOf(g) - cooling - growing);
   const warm = b.objects.some((o) => objectDef(cfg, o).coolDraw > 0 && !cooled.has(o.id) && Object.values(b.stock[String(o.tile)] ?? {}).some((n) => n > 0));
-  const racks = b.objects.reduce((sum, o) => sum + objectDef(cfg, o).coolDraw, 0);
-  return { share: draw === 0 || b.leverDown ? 1 : Math.min(1, left / draw), draw, warm, driving: Math.max(0, outputOf(g) - cfg.travel.engineDraw - racks - cropDraw(g)) };
+  return { share: draw === 0 || b.leverDown ? 1 : Math.min(1, left / draw), draw, warm };
 }
 
 /**
@@ -352,7 +358,7 @@ function putOut(g: Battle, o: DeckObject, device: DeviceDef): void {
   if (device.outVolume === 0 || holds.length === 0) return;
   const sides = besideOf(g, o);
   // One that has let go in the last tick may take the same place again without leaving it (docs/design/work-goods-building.md, 2.8).
-  if (device.crewed && !crewOf(g, o) && g.b.otters.some((x) => x.lookAt === g.tick - 1 && x.device < 0 && !x.down && x.cost === 0 && sides.includes(at(g, x)))) return;
+  if (device.crewed && !crewOf(g, o) && g.b.otters.some((x) => x.lookAt === g.tick - 1 && x.device < 0 && !x.down && x.cost === 0 && seatsOf(g, o.id).includes(at(g, x)))) return;
   let floor: TileIndex[] | null = null;
   for (const item of holds) {
     // What somebody is on the way to fetch out of the tray stays there.
@@ -445,7 +451,7 @@ function groundFactor(g: Board, device: DeviceDef, o?: DeckObject): number {
 }
 
 /** Work in a room made for it is faster. */
-function roomFactor(g: Board, o: DeckObject): number {
+export function roomFactor(g: Board, o: DeckObject): number {
   const { roomTag } = objectDef(g.cfg, o);
   const room = g.cfg.day.rooms[roomAt(g.d, o.tile)?.use ?? ''];
   return room && room.tag === roomTag ? room.workFactor : 1;
@@ -522,19 +528,51 @@ export function heldFuel(g: Board): number {
   return fuelWorth(g.cfg, heartOf(g)?.holds);
 }
 
-/** Fuel, in pieces of shale, that an hour of driving takes: more with every module joined [director]. */
-export function fuelRate(g: Board): number {
+/** Fuel, in pieces of shale, that the engine takes in an hour: more with every module joined [director]. */
+export function engineRate(g: Board): number {
   return g.cfg.fuel.perHour + g.cfg.fuel.perModule * addedModules(g.cfg, g.b);
 }
 
-/** Colony ticks the running machine takes for one piece of shale. */
-export function fuelTicks(g: Board): number {
-  return Math.round(hourTicks(g.config) / fuelRate(g));
+/** Fuel that the generator takes in an hour while it runs: all that a machine takes that stands. */
+export function standingRate(g: Board): number {
+  return tierOf(g).burns;
+}
+
+/** Fuel that an hour of driving takes, the generator running as well. All hours of driving are counted by it. */
+export function fuelRate(g: Board): number {
+  return engineRate(g) + standingRate(g);
+}
+
+/** Hours of driving that an hour of standing burns: the generator's share. */
+export function standingShare(g: Board): number {
+  return standingRate(g) / fuelRate(g);
+}
+
+/** Does the engine burn fuel? The last step before a stop is driven on it too. */
+export function engineRuns({ b: { travel } }: Board): boolean {
+  return travel.phase === 'moving' || travel.step.done > 0;
 }
 
 /** Is there anything left to burn? */
 export function hasFuel(g: Board): boolean {
-  return g.b.fuel.burnt > 0 || g.b.fuel.rest > 0 || heldFuel(g) > 0;
+  return g.b.fuel.fire > 0 || heldFuel(g) > 0;
+}
+
+/** Does this generator take both fuels, and the player want the refined one first? */
+function refinedFirst(g: Board): boolean {
+  return tierOf(g).fuels.length > 1 && g.b.fuel.choice === 'refinedFirst';
+}
+
+/** The fuels that otters bring to the generator now, the first one first. */
+export function broughtFuels(g: Board): string[] {
+  const { fuels } = tierOf(g);
+  return refinedFirst(g) ? [...fuels].reverse() : fuels.slice(0, 1);
+}
+
+/** Everything that may lie in the generator, in the order in which it burns. What is not brought any more burns last [ops, for testing]. */
+export function burnOrder(g: Board): string[] {
+  const { fuels } = tierOf(g);
+  return refinedFirst(g) ? [...fuels].reverse() : fuels;
 }
 
 /**
@@ -562,49 +600,30 @@ export function beyond(g: Board, item: string): { amount: number; tile: TileInde
 
 /** All fuel out of reach on the road, in pieces of shale. */
 function fuelBeyond(g: Board): number {
-  return fuelKinds(g.cfg).reduce((sum, item) => sum + beyond(g, item).amount * (g.cfg.items[item]?.fuel ?? 0), 0);
+  return broughtFuels(g).reduce((sum, item) => sum + beyond(g, item).amount * (g.cfg.items[item]?.fuel ?? 0), 0);
 }
 
 export interface FuelReading {
-  /** Hours the machine can run on what is in the generator, and on everything else that can be brought there on the road. */
+  /** Hours the machine can drive on what is in the generator, and on everything else that is brought there on the road. */
   store: number;
   elsewhere: number;
 }
 
-/** Hours the machine can run on what is in the generator. */
+/** What is in the generator and on the fire, in pieces of shale. */
 function inStore(g: Board): number {
-  const burning = g.b.fuel.burnt > 0 ? Math.max(0, 1 - g.b.fuel.burnt / fuelTicks(g)) : 0;
-  return (heldFuel(g) + g.b.fuel.rest + burning) / fuelRate(g);
+  return heldFuel(g) + g.b.fuel.fire / hourTicks(g.config);
 }
 
 export function readFuel(g: Board): FuelReading {
-  const kinds = fuelKinds(g.cfg);
-  const all = kinds.reduce((sum, item) => sum + total(g.b, item) * (g.cfg.items[item]?.fuel ?? 0), 0);
-  // Tanks, what the rig and a refinery hold themselves, and stacks on the floor.
-  return { store: inStore(g), elsewhere: (all - heldFuel(g) - fuelBeyond(g)) / fuelRate(g) };
+  const inside = heartOf(g)?.holds;
+  // Tanks, what the rig and a refinery hold themselves, and stacks on the floor. Refined fuel counts only while it is brought.
+  const all = broughtFuels(g).reduce((sum, item) => sum + (total(g.b, item) - amountOf(inside, item)) * (g.cfg.items[item]?.fuel ?? 0), 0);
+  return { store: inStore(g) / fuelRate(g), elsewhere: (all - fuelBeyond(g)) / fuelRate(g) };
 }
 
-/** The running machine burns one piece after the other, shale before better fuel. False = there is nothing left. */
-export function burnFuel(g: Battle): boolean {
-  const { b, cfg } = g;
-  if (b.fuel.burnt === 0) {
-    if (b.fuel.rest > 0) b.fuel.rest--;
-    else {
-      const heart = heartOf(g);
-      const item = heart && fuelKinds(cfg).find((x) => amountOf(heart.holds, x) > 0);
-      if (!heart || !item) return false;
-      change(heart.holds, item, -1);
-      change(b.used, item, 1);
-      b.fuel.rest = (cfg.items[item]?.fuel ?? 1) - 1;
-    }
-  }
-  b.fuel.burnt = b.fuel.burnt + 1 >= fuelTicks(g) ? 0 : b.fuel.burnt + 1;
-  return true;
-}
-
-/** There is no room for a piece of every kind any more. The running machine has always burnt a little of the next piece. */
+/** There is no room for a piece of every kind any more. The generator has always burnt a little of the next piece. */
 export function full(g: Board): boolean {
-  return heldFuel(g) > g.cfg.fuel.capacity - Math.max(2, ...fuelKinds(g.cfg).map((item) => g.cfg.items[item]?.fuel ?? 0));
+  return heldFuel(g) > g.cfg.fuel.capacity - Math.max(2, ...broughtFuels(g).map((item) => g.cfg.items[item]?.fuel ?? 0));
 }
 
 /** Fuel on its way to the generator, in pieces of shale. */
@@ -629,20 +648,20 @@ export function updateFuelMarks(g: Battle): void {
 
 /** Is there fuel to fetch, or on its way? What is cut off counts only while otters may go round over the ground. */
 export function fuelAtHand(g: Board): boolean {
-  const kinds = fuelKinds(g.cfg);
-  const free = kinds.reduce((sum, item) => sum + atHand(g, item) * (g.cfg.items[item]?.fuel ?? 0), 0);
+  const free = broughtFuels(g).reduce((sum, item) => sum + atHand(g, item) * (g.cfg.items[item]?.fuel ?? 0), 0);
   return fuelComing(g) > 0 || free > (canGoOut(g) ? 0 : fuelBeyond(g));
 }
 
-/** Fuel is urgent while the machine runs, and everybody is called to fight (docs/design/work-goods-building.md, 3.8). */
+/** Fuel is urgent while the machine drives, and everybody is called to fight (docs/design/work-goods-building.md, 3.8). */
 export function fuelNobody(g: Board): boolean {
   return g.b.travel.phase === 'moving' && fuelUrgent(g) && g.b.otters.every((o) => o.down || g.b.leverDown || o.armed);
 }
 
 /**
- * Refuelling comes before everything else: the player said so, or the machine would soon stand still. Fuel on its way
- * counts as if it were there.
+ * Refuelling comes before everything else: the player said so, or at what burns now there would soon be nothing left. Fuel on
+ * its way counts as if it were there.
  */
 export function fuelUrgent(g: Board): boolean {
-  return g.b.fuel.ordered || inStore(g) + fuelComing(g) / fuelRate(g) < g.cfg.fuel.urgentHours;
+  const rate = isBound(g.b.travel, true) ? fuelRate(g) : standingRate(g);
+  return g.b.fuel.ordered || (inStore(g) + fuelComing(g)) / rate < g.cfg.fuel.urgentHours;
 }

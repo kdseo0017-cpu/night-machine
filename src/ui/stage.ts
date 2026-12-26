@@ -18,7 +18,8 @@ import { Effects, lampPoint } from './fx';
 import { COLD_REACH, WARM_REACH } from './lamps';
 import { gestureOf, itemLook, lookOf, OTTER_SCARVES } from './looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Seen } from './painter';
-import { monsterAt } from './aim';
+import { bunkersOf } from '../sim/battle/bunker';
+import { monsterAt, ON_BODY } from './aim';
 import { ottersAt } from './panels';
 import { lightFan, lightRound } from './rays';
 import type { Session } from './session';
@@ -104,7 +105,7 @@ export class Stage implements Painter {
     const { camera } = this.show;
     const x = camera.tileX(px);
     const y = camera.tileY(py);
-    return { x, y, otters: ottersAt(session, x, y), monster: monsterAt(this.show.monsters, x, y) };
+    return { x, y, otters: ottersAt(session, x, y), monster: monsterAt(this.show.monsters, x, y), body: monsterAt(this.show.monsters, x, y, ON_BODY) };
   }
 
   heightAt(): number {
@@ -176,6 +177,28 @@ export class Stage implements Painter {
     const halfW = camera.width / camera.scale / 2 + reach;
     const halfH = camera.view / 2 + reach;
     return Math.abs(x - camera.x) < halfW && Math.abs(y - camera.y) < halfH;
+  }
+
+  /** Old bunkers from above, the way in shut or open, and the monsters that stand around the one that calls. */
+  private bunkers({ b, cfg }: Board): void {
+    const { ctx, show: { ground } } = this;
+    const { w, h } = cfg.rescue.bunker;
+    const { signal } = b.rescue;
+    for (const at of bunkersOf(b)) {
+      const [x, y] = [at.x - ground.x, at.y - ground.y];
+      if (!this.visible(x + w / 2, y + h / 2, w)) continue;
+      for (const [by, color] of [[0, '#4a3a2a'], [0.25, '#6f706a'], [0.8, '#85867f']] as const) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x + by, y + by, w - 2 * by, h - 2 * by);
+      }
+      ctx.fillStyle = at === signal && signal?.phase !== 'open' ? '#3a2f2b' : '#0d0f12';
+      ctx.fillRect(x + w / 2 - 0.8, y + h - 0.9, 1.6, 0.85);
+    }
+    if (signal?.phase !== 'calls') return;
+    signal.guards.forEach((m, i) => {
+      const [x, y] = [m.x - ground.x + 0.5, m.y - ground.y + 0.5];
+      if (this.visible(x, y, 1)) drawMonster(ctx, x, y, i, i * 2.4, 1, 0, lookOf(m.def));
+    });
   }
 
   private world(session: Session, board: Board): void {
@@ -288,6 +311,7 @@ export class Stage implements Painter {
       const jolt = 0.035 * hit.power * Math.exp(-hit.age * 16) * Math.cos(hit.age * 60);
       wall(ctx, w, hit.dx * jolt, hit.dy * jolt);
     }
+    this.bunkers(board);
     land(true, (x, y) => drawRockShadow(ctx, x + aheadX, y + aheadY));
     land(true, (x, y, def, tile) => drawRock(ctx, x + aheadX, y + aheadY, seed(x, y), lookOf(def), leftOf(tile, def)));
     for (const tile of markedTiles(board)) if (tile >= 0) drawPick(ctx, (tile % d.width) + aheadX, Math.floor(tile / d.width) + aheadY);
@@ -456,7 +480,7 @@ export class Stage implements Painter {
     const { map, d, cfg, b } = board;
     const { off, scene, grid } = this.show;
     const out: Beam[] = [];
-    if (!b.leverDown) return out;
+    if (!b.leverDown && !b.raid) return out;
     for (const key of Object.keys(map.mount)) {
       const mount = map.mount[key];
       // A gun that fires at what others see has no searchlight of its own.
@@ -464,6 +488,8 @@ export class Stage implements Painter {
       const tile = Number(key);
       if (off.has(tile)) continue;
       const v = this.show.mountView(tile);
+      // With the lever up only the guns that are awake have their light on.
+      if (!b.leverDown && v.awake <= 0) continue;
       const strike = v.kick > 0.6 && scene.beam(tile, true) < 1 ? 1 : scene.beam(tile, this.fx.calmFlash);
       if (strike <= 0 || Number.isNaN(v.angle)) continue;
       const cx = (tile % d.width) + 0.5;
@@ -548,7 +574,7 @@ export class Stage implements Painter {
       ctx.fill();
       if (dark) pool(ctx, null, x - Math.cos(v.angle) * 0.16, y - Math.sin(v.angle) * 0.16, 0.42, [255, 42, 28], 0.6);
       ctx.globalAlpha = 1;
-      if (v.burns > 0) drawJet(ctx, x, y, v.angle, now, cfg.weapons[mount.def]?.range ?? 0);
+      if (v.burns > 0) drawJet(ctx, x, y, v.angle, now, cfg.weapons[mount.def]?.heatRange ?? 0);
     }
 
     // What fire has heated glows, from orange to yellow, over the ground's own temperature first at a fifth of the most.
@@ -581,7 +607,7 @@ export class Stage implements Painter {
     const { scene, off, now } = this.show;
     ctx.lineCap = 'butt';
     for (const line of scene.lines) {
-      // Only the standby trickle reaches a turret that is off.
+      // Hardly anything reaches a turret that is off.
       const bright = off.has(line.tile) ? 0.4 : 1;
       const filled = scene.current(line);
       if (filled <= 0) continue;

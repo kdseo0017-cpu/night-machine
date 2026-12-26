@@ -36,12 +36,13 @@
  * - grower, growerNoRoom: the sensible one, grown to tier 2, four modules and a rig on each (./grow.ts).
  * - digger: has everything dug that it can, and builds nothing.
  * - idle: gives no order but the lever, repairs and the departure (for reference).
- * - banded, concrete, wallsOnly, bound, twoGuns, threeGuns, shocks: the bots of the defence, described in ./defence.ts.
+ * All that roam answer a call for help (./rescue.ts).
+ * - banded, concrete, wallsOnly, bound, twoGuns, threeGuns: the bots of the defence, described in ./defence.ts.
  * - novice, standard, standardTurrets, standardWalls, exploiter: people with their habits, described in ./people.ts.
  */
 import type { World } from '../../src/core';
 import type { DeckObjectDef, GameConfig, Goods } from '../../src/config';
-import { footprint } from '../../src/sim/battle/derive';
+import { footprint, frontOf } from '../../src/sim/battle/derive';
 import type { BattleState } from '../../src/sim/battle/types';
 import { eachStanding, fieldKey, fieldsOnMap, leftInField, tileOfGround } from '../../src/sim/battle/terrain';
 import { lengthOf } from '../../src/sim/battle/travel';
@@ -52,12 +53,13 @@ import { moduleCap } from '../../src/sim/battle/tier';
 import type { Board } from '../../src/sim/battle/battle';
 import type { GameCommand } from '../../src/sim/types';
 import { defencePlans, withDefence, type DefenceBot } from './defence';
-import { grow, growFinds, growOpening, reserved, type Grows } from './grow';
-import { peoplePlans, seat, withPeople, type Person } from './people';
+import { boardOf, grow, growFinds, growOpening, makeWay, reserved, type Grows } from './grow';
+import { peoplePlans, pullStanding, seat, withPeople, type Person } from './people';
+import { isCalled, lacksBed, toRescue } from './rescue';
 
 export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'gourmet' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'grower' | 'growerNoRoom' | 'digger' | 'idle' | DefenceBot | Person;
 
-export type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'flame' | 'module' | 'researchBench' | 'refinery';
+export type Buy = 'smelter' | 'materialRack' | 'fuelTank' | 'pebbleBoard' | 'turret' | 'mortar' | 'flame' | 'module' | 'researchBench' | 'refinery' | 'bed';
 
 export interface Plan {
   /** Bought in this order. */
@@ -143,48 +145,49 @@ const FINDS: readonly string[] = ['refinery', 'mortar'];
 
 export const BOTS = Object.keys(PLANS) as readonly BotName[];
 
-type Spot = readonly [x: number, y: number, turned?: boolean];
+/** Machines have a front: `turned` and `flipped` say where it looks (src/sim/battle/derive.ts, `frontOf`). */
+type Spot = readonly [x: number, y: number, turned?: boolean, flipped?: boolean];
 
 /** What it builds first from the bare start, in this order (deck coordinates). The walls come before all of it. */
 const OPENING: readonly (readonly [def: string, ...Spot])[] = [
   ['bed', 7, 2],
   ['bed', 6, 2],
   ['bed', 7, 4],
-  ['workbench', 5, 7],
+  ['workbench', 5, 7, false, true],
   ['turret', 0, 0],
   ['turret', 8, 8],
   ['stove', 1, 2],
-  ['mushroom', 1, 5],
-  ['mushroom', 2, 5],
-  ['mushroom', 1, 6],
-  ['mushroom', 2, 6],
-  ['mushroom', 2, 2],
   ['mushroom', 2, 3],
+  ['mushroom', 2, 4],
+  ['mushroom', 1, 6],
+  ['mushroom', 3, 6],
+  ['mushroom', 4, 6],
+  ['mushroom', 6, 4],
   ['materialRack', 6, 1],
   ['materialRack', 7, 6],
-  ['smelter', 2, 7, true],
+  ['smelter', 2, 7, true, true],
   ['fuelTank', 3, 2],
   ['materialRack', 6, 5],
   // The rack takes a component.
-  ['freezerRack', 3, 6],
-  ['materialRack', 6, 4],
+  ['freezerRack', 6, 6],
+  ['materialRack', 5, 2],
 ];
 /** The same with the stove in a corner of its own, behind a door. */
 const KITCHEN: typeof OPENING = [
   ['bed', 7, 2],
   ['bed', 6, 2],
   ['bed', 7, 4],
-  ['workbench', 5, 7],
+  ['workbench', 5, 7, false, true],
   ['turret', 0, 0],
   ['turret', 8, 8],
-  ['wall', 2, 5],
+  ['wall', 1, 5],
   ['wall', 3, 6],
   ['wall', 3, 7],
-  ['door', 1, 5],
-  ['stove', 2, 6],
+  ['door', 2, 5],
+  ['stove', 1, 6],
   ['mushroom', 2, 2],
   ['mushroom', 2, 3],
-  ['mushroom', 1, 4],
+  ['mushroom', 4, 6],
   ['mushroom', 2, 4],
   ['mushroom', 3, 2],
   ['mushroom', 4, 2],
@@ -237,10 +240,10 @@ const WALLS: readonly Spot[] = [
 
 /** Floor for what stands on it. */
 const FLOORS: Record<string, readonly Spot[]> = {
-  smelter: [[2, 7, true]],
+  smelter: [[2, 7, true, true]],
   researchBench: [
+    [1, 5, false, true],
     [5, 6],
-    [6, 2],
   ],
   refinery: [
     [6, 4],
@@ -251,6 +254,7 @@ const FLOORS: Record<string, readonly Spot[]> = {
     [6, 1],
     [7, 6],
     [6, 5],
+    [5, 2],
     [6, 4],
     [3, 6],
     [4, 2],
@@ -260,6 +264,13 @@ const FLOORS: Record<string, readonly Spot[]> = {
     [5, 2],
     [4, 6],
     [6, 5],
+  ],
+  bed: [
+    [6, 2],
+    [7, 4],
+    [6, 6],
+    [2, 2],
+    [2, 5],
   ],
   fuelTank: [
     [3, 2],
@@ -301,14 +312,18 @@ const LEAVE = 20;
 const STONE = 40;
 /** Ore aboard that is enough while there is not shale enough; */
 const MUCH_ORE = 60;
-/** and with that aboard: what one smelter gets through in a dark era. */
-const DARK_ORE = 240;
+/** and with that aboard: what one smelter gets through in a day of the dark. */
+const DARK_ORE = 120;
+/** Hours for which it leaves a place alone where the game refused what it ordered. */
+const REFUSED = 12;
 /** Room in the tanks below which it builds another. */
 const TANK_SPARE = 25;
 /** Rocks or veins it keeps marked. */
 const MARKED = 4;
 /** Hours before the dark from which on it does not drive to another place any more; */
 const LATE = 8;
+/** Refined fuel it keeps while its generator takes none: as much as a flame turret needs. */
+const FLAME_FUEL = 20;
 /** and shale it must have to drive in the light, for the way to the next field and back. */
 const ROAM_FUEL = 60;
 /** The directions it takes in the dark, one after the other. */
@@ -324,8 +339,26 @@ const COURSES = [
 ] as const;
 
 export function battleBot(name: BotName, config: GameConfig): (world: World) => GameCommand[] {
-  return withPeople(name, config, withDefence(name, config, planBot(name, config)));
+  return withPower(config, withPeople(name, config, withDefence(name, config, planBot(name, config))));
 }
+
+/** Every bot starts a generator that has stopped as soon as there is fuel in it, and has the better fuel burnt once it can be. */
+function withPower({ battle }: GameConfig, act: (world: World) => GameCommand[]): (world: World) => GameCommand[] {
+  return (world) => {
+    const commands = act(world);
+    const b = world.state.battle;
+    if (!b || world.over) return commands;
+    const inside = b.objects.find((o) => battle.objects[o.def]?.fuelStore)?.holds ?? {};
+    const out: GameCommand[] = [];
+    if (!b.fuel.running && (b.fuel.fire > 0 || Object.values(inside).some((n) => n > 0))) out.push({ type: 'generator.start' });
+    if (fuelsOf(b, battle).length > 1 && b.fuel.choice === 'rawOnly') out.push({ type: 'fuel.choose', choice: 'refinedFirst' });
+    return out.length > 0 ? [...out, ...commands] : commands;
+  };
+}
+
+/** The fuels that its generator takes, and what that burns in an hour. */
+const fuelsOf = (b: BattleState, { growth }: GameConfig['battle']): readonly string[] => growth.tiers[b.tier - 1]?.fuels ?? [];
+const burnsOf = (b: BattleState, { growth }: GameConfig['battle']): number => growth.tiers[b.tier - 1]?.burns ?? 0;
 
 function planBot(name: BotName, config: GameConfig): (world: World) => GameCommand[] {
   const { battle } = config;
@@ -346,6 +379,8 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
   let hopped = false;
   let turned = 0;
   let course = 0;
+  const refused: { def: string; tile: number; until: number }[] = [];
+  let asked: { def: string; tile: number } | null = null;
   const been = new Set<string>();
   const owned = new Set<string>();
   return (world) => {
@@ -373,13 +408,13 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
         const [dx, dy] = ROUND[course % ROUND.length] as readonly [number, number];
         return [{ type: 'travel.steer', dx, dy }];
       }
-      if (hops === 0) return [{ type: 'lever.set', down: true }];
+      if (hops === 0) return pullStanding(b);
       // A few tiles to the other side, and then the lever again.
       if (off) return b.travel.way?.on ? [{ type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) }] : [];
       hopped = !hopped && way === 'anchored';
-      return [hopped ? { type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) } : { type: 'lever.set', down: true }];
+      return hopped ? [{ type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) }] : pullStanding(b);
     }
-    if (b.raid) return !b.leverDown && waited >= REACT ? [{ type: 'lever.set', down: true }] : [];
+    if (b.raid) return !b.leverDown && waited >= REACT ? pullStanding(b) : [];
     if (b.leverDown) return waited >= REACT ? [{ type: 'lever.set', down: false }] : [];
     const sky = skyAt(config, calendarTick(b, world.clock));
     const { phase: drive } = b.travel;
@@ -402,6 +437,15 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       if (fresh) return [{ type: 'otter.activity', otter: fresh.id, activity: 'overwork' }];
     }
     if (!plan || world.clock.tick % 30 !== 0) return [];
+    // No plan stands where it ordered one a moment ago: the game would not have it there, and the next place gets its turn.
+    const last = asked;
+    asked = null;
+    if (last && ![...b.jobs, ...b.objects].some((x) => x.tile === last.tile && x.def === last.def)) refused.push({ ...last, until: world.clock.tick + REFUSED * hourTicks(config) });
+    const buyAt = (def: Buy, parts = plan.parts, kept: readonly number[] = [], seats?: Plan['seats']): GameCommand | null => {
+      const command = purchase(world, config, def, parts, [...kept, ...refused.filter((x) => x.def === def && x.until > world.clock.tick).map((x) => x.tile)], seats);
+      if (command?.type === 'build.place' && battle.objects[def]) asked = { def, tile: command.tile };
+      return command;
+    };
     if (!lights && b.research.done.includes('growLights')) {
       lights = true;
       opening.push(...POTATOES);
@@ -424,11 +468,16 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       if (plan.table !== false && smith && smith.marks.research !== (next ? 'first' : 'helping')) return [{ type: 'otter.mark', otter: smith.id, column: 'research', mark: next ? 'first' : 'helping' }];
       if (plan.table !== false && smith && smith.marks.crafting !== (next ? 'normal' : 'first')) return [{ type: 'otter.mark', otter: smith.id, column: 'crafting', mark: next ? 'normal' : 'first' }];
     }
-    const refined = Math.ceil(plan.shale / (battle.items.chemfuel?.fuel ?? 1));
+    // With each module that was bought the same drive takes half as much again.
+    const added = b.joined.length - battle.start.modules.length;
+    // The generator burns its share through the dark as well.
+    const wanted = plan.shale > 0 ? plan.shale * (1 + added / 2) + burnsOf(b, battle) * battle.era.darkDays * battle.time.hoursPerDay : 0;
+    // A generator that does not take the better fuel leaves it to the flame turrets.
+    const refined = fuelsOf(b, battle).includes('chemfuel') ? Math.ceil(wanted / (battle.items.chemfuel?.fuel ?? 1)) : plan.shale > 0 ? FLAME_FUEL : 0;
     if (!plan.noTargets && b.targets.chemfuel && b.targets.chemfuel.amount !== refined && refined > 0) return [{ type: 'target.set', item: 'chemfuel', way: 'stock', amount: refined }];
     const first = opening[opened];
     if (first && drive === 'anchored') {
-      const [def, x, y, turned = false] = first;
+      const [def, x, y, turned = false, flipped = false] = first;
       const seated = plan.seats && battle.weapons[def] ? seat(world, b, plan.seats, battle.weapons) : null;
       const tile = seated ?? (b.deck.y + y) * world.state.map.width + b.deck.x + x;
       const { base, mount } = world.state.map;
@@ -442,7 +491,9 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       const cost = costOf(config, def);
       if (Object.keys(cost).every((item) => spare(b, config, item) >= (cost[item] ?? 0))) {
         orders++;
-        return [battle.day.crops[def] ? { type: 'crop.mark', tiles: [tile], def, more: false } : { type: 'build.place', def, tile, turned }];
+        if (battle.day.crops[def]) return [{ type: 'crop.mark', tiles: [tile], def, more: false }];
+        const board = boardOf(world, config);
+        return [...((board && makeWay(board, def, tile, turned, flipped)) ?? []), { type: 'build.place', def, tile, turned, flipped }];
       }
     }
     const wall = closeModule(world, config);
@@ -451,39 +502,42 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     const rigs = b.objects.filter((o) => battle.objects[o.def]?.onHull);
     const rig = rigs[0];
     if (rig && rig.on !== plan.shale > 0) return [{ type: 'device.power', object: rig.id, on: plan.shale > 0 }];
-    // With each module that was bought the same drive takes half as much again.
-    const added = b.joined.length - battle.start.modules.length;
-    const lacking = plan.shale * (1 + added / 2) - fuelAboard(b, config);
+    const lacking = wanted - fuelAboard(b, config);
     // Stone for the plans first, then for repairs.
     const lacks = b.jobs.reduce((n, j) => n + (j.cost.stone ?? 0), 0) - total(b, 'stone');
     if (lacks > -STONE) stony = true;
     else if (lacks <= -2 * STONE) stony = false;
-    const dig = plan.buys.length === 0 ? (total(b, 'ore') <= total(b, 'stone') ? 'ore' : 'stone') : stony ? 'stone' : total(b, 'ore') < (lacking > 0 ? MUCH_ORE : DARK_ORE) ? 'ore' : '';
+    const dig = plan.buys.length === 0 ? (total(b, 'ore') <= total(b, 'stone') ? 'ore' : 'stone') : stony ? 'stone' : total(b, 'ore') < (lacking > 0 ? MUCH_ORE : DARK_ORE * battle.era.darkDays) ? 'ore' : '';
     if (drive === 'anchored' && !b.travel.leaving) {
       const { mark, clear, empty } = whatToMark(world, config, dig);
       if (clear.length > 0) return [{ type: 'dig.mark', tiles: clear, on: false }];
       if (mark.length > 0) return [{ type: 'dig.mark', tiles: mark, on: true }];
       const hoursLeft = sky.toDark / hourTicks(config);
-      const pace = rigs.length * (battle.objects[rig?.def ?? '']?.device?.perHour ?? 0);
+      const pace = rigs.length * (battle.objects[rig?.def ?? '']?.device?.perHour ?? 0) - burnsOf(b, battle);
       const dry = lacking > 0 && plan.shale > 0 && lacking > 0.8 * pace * hoursLeft && !onField(looking(world, config));
       const may = plan.roams && !sky.dark && hoursLeft > LATE && fuelAboard(b, config) >= ROAM_FUEL && !b.jobs.some((j) => j.layer === 'deck');
-      const go = may && (empty || dry) ? toField(world, config, been) : null;
+      const help = plan.roams ? toRescue(world, config, fuelAboard(b, config), ROAM_FUEL) : null;
+      if (help) return [help];
+      // While somebody calls it goes to another field only for want of shale.
+      const go = may && (dry || (empty && !isCalled(b))) ? toField(world, config, been) : null;
       if (go) return [go];
     }
+    const bed = plan.buys.length > 0 && lacksBed(b, config) ? purchase(world, config, 'bed') : null;
+    if (bed) return [bed];
 
     // The base comes first.
     if (opened < opening.length) return [];
     // Full tanks stop the rig, and full racks the digging.
-    const tank = plan.shale > 0 && plan.buys.length > 0 && lacking > 0 && tanksFull(world, config) && !b.jobs.some((j) => j.def === 'fuelTank') ? purchase(world, config, 'fuelTank') : null;
+    const tank = plan.shale > 0 && plan.buys.length > 0 && lacking > 0 && tanksFull(world, config) && !b.jobs.some((j) => j.def === 'fuelTank') ? buyAt('fuelTank', false) : null;
     if (tank) return [tank];
-    const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? purchase(world, config, 'materialRack', plan.parts) : null;
+    const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? buyAt('materialRack') : null;
     if (rack) return [rack];
     const grown = plan.grows ? grow(world, config, plan.grows, (item) => spare(b, config, item)) : null;
-    if (grown?.command) return [grown.command];
+    if (grown?.command) return [...(grown.before ?? []), grown.command];
     // What research has opened comes before the list.
     for (const def of ['refinery', 'mortar'] as const) {
       if (!plan.buys.includes(def) || !b.research.done.includes(def) || owned.has(def)) continue;
-      const command = purchase(world, config, def, plan.parts, reserved(world, plan.grows), plan.seats);
+      const command = buyAt(def, plan.parts, reserved(world, plan.grows), plan.seats);
       const cost = costOf(config, def);
       // It waits for the goods, but not for a place where there is none.
       if (command || Object.keys(cost).every((item) => spare(b, config, item) >= (cost[item] ?? 0))) owned.add(def);
@@ -494,7 +548,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       if (drawOf(world, config) >= (plan.load ?? Infinity) * (battle.growth.tiers[b.tier - 1]?.output ?? 0)) return [];
       const open = plan.then.filter((x) => !battle.structures[x]?.needs || b.research.done.includes(battle.structures[x].needs));
       const next = open[(bought - buys.length) % Math.max(1, open.length)];
-      const command = next && purchase(world, config, next, plan.parts, [], plan.seats);
+      const command = next && buyAt(next, plan.parts, [], plan.seats);
       if (command) bought++;
       return command ? [command] : [];
     }
@@ -524,7 +578,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       }
       return [];
     }
-    const command = buy && purchase(world, config, buy, plan.parts, reserved(world, plan.grows), plan.seats);
+    const command = buy && buyAt(buy, plan.parts, reserved(world, plan.grows), plan.seats);
     if (!command) return [];
     bought++;
     return [command];
@@ -547,7 +601,7 @@ function openingOf(config: GameConfig, { wraps, parts, gourmet, guns = 0, grows,
   const early = WALLS.slice(0, Math.max(0, guns)).map(([x, y]) => ['turret', x, y] as const);
   const list = gourmet ? [...KITCHEN] : guns === 0 ? [...OPENING] : [...OPENING.filter(([def]) => guns > 0 && def === 'workbench'), ...early, ...OPENING.filter(([def]) => def !== 'turret' && (guns < 0 || def !== 'workbench'))];
   if (late) list.sort((p, q) => Number(p[0] === 'turret') - Number(q[0] === 'turret'));
-  const rest = !parts || !behind ? list : list.map(([def, x, y, turned]): readonly [string, ...Spot] => [def, def === 'materialRack' || (wraps && def === 'bed' && x === 6) ? x + behind.x : x, y, turned]);
+  const rest = !parts || !behind ? list : list.map(([def, x, y, ...way]): readonly [string, ...Spot] => [def, def === 'materialRack' || (wraps && def === 'bed' && x === 6) ? x + behind.x : x, y, ...way]);
   const steps = posts ? POSTS.map(([x, y]): readonly [string, ...Spot] => ['firingStep', x, y]) : [];
   return [...(wraps ? rim : []), ...(!wraps || parts ? cut : []), ...(grows ? growOpening(rest) : rest), ...steps];
 }
@@ -664,13 +718,15 @@ function closeOne(world: World, config: GameConfig, k: number): GameCommand | nu
     if (inside(x + 2 * dx, y + 2 * dy) && inside(x + 2 * dx + dy, y + 2 * dy + dx) && inside(x + 2 * dx - dy, y + 2 * dy - dx)) joint.push(y * width + x);
   }
   const far = (t: number): number => Math.abs(2 * joint.indexOf(t) - joint.length + 1);
-  // A wall that carries a turret stays one, and a door before furniture is none.
+  // A wall that carries a turret stays one, and a door before furniture or the wall of a room is none.
   const filled = new Set(b.objects.flatMap((o) => (config.battle.objects[o.def]?.blocksMove ? footprint(config.battle.objects[o.def]!, o.tile, o.turned, width) : [])));
-  const usable = (t: number): boolean => !filled.has(t - dy * width - dx) && !filled.has(t + dy * width + dx);
-  const open = joint.some((t) => base[String(t)]?.door || planned(t));
+  const blocked = (t: number): boolean => filled.has(t) || (base[String(t)] !== undefined && !base[String(t)]?.door) || b.jobs.some((j) => j.tile === t && j.layer === 'base' && j.kind === 'build' && j.def === 'wall');
+  const usable = (t: number): boolean => !blocked(t - dy * width - dx) && !blocked(t + dy * width + dx);
+  const open = joint.some((t) => (base[String(t)]?.door || planned(t)) && usable(t));
   const gate = joint.filter((t) => !mount[String(t)]).sort((p, q) => Number(usable(q)) - Number(usable(p)) || far(p) - far(q) || p - q)[0];
-  if (!open && gate !== undefined) return buy('door', gate);
-  if (b.jobs.length > 15 || m.closed) return null;
+  if (!open && gate !== undefined && !base[String(gate)]?.door && !planned(gate)) return buy('door', gate);
+  // The game shuts nothing up behind a door that is only planned.
+  if (b.jobs.length > 15 || m.closed || !joint.some((t) => base[String(t)]?.door && usable(t))) return null;
   // Beside deck that lies outside, such as the second module of the start, it needs walls as well.
   const walled = (x: number, y: number): boolean => [b.deck, ...b.joined.filter((o) => o.closed), m].some((d) => x >= d.x && y >= d.y && x < d.x + size && y < d.y + size);
   for (let i = 0; i < size * size; i++) {
@@ -704,9 +760,9 @@ function racksFull(world: World, config: GameConfig): boolean {
   return free < goods.carryVolume;
 }
 
-/** All fuel aboard, in pieces of shale. */
+/** All fuel aboard that its generator takes, in pieces of shale. */
 function fuelAboard(b: BattleState, { battle }: GameConfig): number {
-  return Object.keys(battle.items).reduce((sum, item) => sum + total(b, item) * (battle.items[item]?.fuel ?? 0), 0);
+  return fuelsOf(b, battle).reduce((sum, item) => sum + total(b, item) * (battle.items[item]?.fuel ?? 0), 0);
 }
 
 /** What a building takes, a turret what its finished part is made of. */
@@ -738,15 +794,20 @@ function purchase(world: World, config: GameConfig, buy: Buy, parts = false, kep
   const made = b.objects.flatMap((o) => (objects[o.def]?.device?.dishes ? [] : Object.keys(objects[o.def]?.device?.recipes ?? {})));
   if (Object.keys(cost).some((item) => !made.includes(item) && spare(b, config, item) < (cost[item] ?? 0))) return null;
   const seated = seats && config.battle.weapons[buy] ? seat(world, b, seats, config.battle.weapons) : null;
-  if (seated !== null) return { type: 'build.place', def: buy, tile: seated, turned: false };
+  if (seated !== null) return { type: 'build.place', def: buy, tile: seated, turned: false, flipped: false };
   const { map } = world.state;
-  const spots = (parts && buy === 'materialRack' ? b.joined : [b.deck, ...b.joined]).flatMap((part) => (FLOORS[buy] ?? WALLS).map(([x, y, turned]) => ({ tile: (part.y + y) * map.width + part.x + x, turned })));
+  const spots = (parts && buy === 'materialRack' ? b.joined : [b.deck, ...b.joined]).flatMap((part) => (FLOORS[buy] ?? WALLS).map(([x, y, turned = false, flipped = false]) => ({ tile: (part.y + y) * map.width + part.x + x, turned, flipped })));
+  const before = (x: { def: string; tile: number; turned: boolean; flipped: boolean }): number[] => {
+    const front = objects[x.def] && frontOf(objects[x.def] as DeckObjectDef, x, map.width);
+    return front ? [front.tile] : [];
+  };
+  const fronts = new Set([...b.objects, ...b.jobs.filter((j) => j.layer === 'object')].flatMap(before));
   const covered = new Set([...b.objects, ...b.jobs].flatMap((o) => (objects[o.def] ? footprint(objects[o.def] as DeckObjectDef, o.tile, o.turned, map.width) : [o.tile])).concat(Object.keys(b.crops).map(Number), kept));
-  for (const { tile, turned } of spots) {
+  for (const { tile, turned, flipped } of spots) {
     if (b.jobs.some((j) => j.tile === tile)) continue;
     const thing = objects[buy];
-    const taken = thing ? footprint(thing, tile, turned ?? false, map.width).some((x) => covered.has(x) || map.base[String(x)] !== undefined) : map.mount[String(tile)] !== undefined || map.base[String(tile)]?.wrecked !== false || map.base[String(tile)]?.door != null;
-    if (!taken) return { type: 'build.place', def: buy, tile, turned: turned ?? false };
+    const taken = thing ? [...footprint(thing, tile, turned, map.width), ...before({ def: buy, tile, turned, flipped })].some((x) => covered.has(x) || fronts.has(x) || map.base[String(x)] !== undefined) : map.mount[String(tile)] !== undefined || map.base[String(tile)]?.wrecked !== false || map.base[String(tile)]?.door != null;
+    if (!taken) return { type: 'build.place', def: buy, tile, turned, flipped };
   }
   return null;
 }

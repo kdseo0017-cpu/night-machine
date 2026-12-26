@@ -23,8 +23,8 @@ export type Counts = Record<string, number>;
 
 /** What a person writes down. Everything may be left out: a preset or `PLAIN` fills it in. */
 export interface Setup {
-  /** Closed modules, 1 to 4: the first, one west of it, one south, and the fourth between those two. */
-  modules: number;
+  /** Closed modules, 1 to 4, or where the others lie, counted from the first: the first, one west of it, one south, and the fourth between those two. */
+  modules: number | readonly Spot[];
   /** Tier of the generator. */
   tier: number;
   /** Step of the outer walls, 1 to 3, for all or by side. */
@@ -86,7 +86,7 @@ export interface Layout {
   base: (Standing & { damage: number; locked: boolean })[];
   mount: Standing[];
   /** Deck objects other than the generator. */
-  objects: { def: string; x: number; y: number; turned: boolean }[];
+  objects: { def: string; x: number; y: number; turned: boolean; flipped?: boolean }[];
   otters: { x: number; y: number; geared: boolean; shooting: number; mood: number; hp: number; hunger: number; malnutrition: number; exhaustion: number; down: boolean }[];
 }
 
@@ -96,10 +96,10 @@ const HALF = Math.floor(size / 2);
 /** Counted over the bases of bot games at their alarms (`npm run arena -- trust`): what at least half of them have, less the steps. */
 const TYPICAL: Layout['objects'] = (
   [
-    ['gearRack', 2, 1], ['stove', 1, 2], ['fuelTank', 3, 2], ['smelter', 2, 7, true], ['workbench', 5, 7], ['bed', 7, 2], ['bed', 6, 2], ['bed', 7, 4], ['materialRack', 6, 1], ['materialRack', 6, 4],
+    ['gearRack', 2, 1], ['stove', 1, 2], ['fuelTank', 3, 2], ['smelter', 2, 7, true, true], ['workbench', 5, 7, false, true], ['bed', 7, 2], ['bed', 6, 2], ['bed', 7, 4], ['materialRack', 6, 1], ['materialRack', 6, 4],
     ['materialRack', 6, 5], ['materialRack', 7, 6], ['freezerRack', 3, 6], ['materialRack', -3, 1], ['materialRack', -3, 4], ['materialRack', -3, 5], ['materialRack', -2, 6], ['materialRack', -6, 6], ['refinery', -8, 2],
   ] as const
-).map(([def, x, y, turned = false]) => ({ def, x, y, turned }));
+).map(([def, x, y, turned = false, flipped = false]) => ({ def, x, y, turned, flipped }));
 
 /** The config that is played: the game's own, unless `changeRules` has changed a number of it. */
 export const rulesNow = (): GameConfig => ({ ...battleConfig, battle });
@@ -192,9 +192,9 @@ export function spotsFor(mods: readonly Spot[], count: number, place: Setup['pla
 
 export function layoutFrom(setup: Setup): Layout {
   const { modules, walls, turrets, otters } = setup;
-  if (!Number.isInteger(modules) || modules < 1 || modules > MODULES.length) throw new Error(`modules: 1 to ${MODULES.length}`);
+  if (typeof modules === 'number' && (!Number.isInteger(modules) || modules < 1 || modules > MODULES.length)) throw new Error(`modules: 1 to ${MODULES.length}`);
   if (!battle.growth.tiers[setup.tier - 1]) throw new Error(`tier: 1 to ${battle.growth.tiers.length}`);
-  const mods = MODULES.slice(0, modules);
+  const mods = typeof modules === 'number' ? MODULES.slice(0, modules) : [[0, 0] as Spot, ...modules];
   const ring = ringOf(mods);
   const base: Layout['base'] = [];
   const put = (x: number, y: number, step: number, door: boolean): void => {
@@ -281,7 +281,7 @@ export function layoutOf(world: World, furniture = false): Layout {
     mount: Object.entries(map.mount).map(([key, x]) => ({ ...xy(key), def: x.def, wrecked: x.wrecked })),
     objects: b.objects.flatMap((o) => {
       const def = battle.objects[o.def];
-      return def && !def.fuelStore && !def.onHull && (furniture || def.firingStep || def.gearRack) ? [{ def: o.def, ...xy(o.tile), turned: o.turned }] : [];
+      return def && !def.fuelStore && !def.onHull && (furniture || def.firingStep || def.gearRack) ? [{ def: o.def, ...xy(o.tile), turned: o.turned, flipped: o.flipped }] : [];
     }),
     otters: b.otters.map((o) => ({ x: o.x - b.deck.x, y: o.y - b.deck.y, geared: o.outfit === 'gear', shooting: o.skills.shooting.level, mood: o.mood, hp: o.hp, hunger: o.hunger, malnutrition: o.malnutrition, exhaustion: o.exhaustion, down: o.down })),
   };
@@ -370,7 +370,7 @@ export function stage(layout: Layout, monsters: Counts, side: Side, seed: number
   }
   map.rev++;
   sortByTile(map);
-  for (const o of layout.objects) b.objects.push(makeObject(battle, b.nextId++, o.def, tileOf(o), o.turned));
+  for (const o of layout.objects) b.objects.push(makeObject(battle, b.nextId++, o.def, tileOf(o), o.turned, o.flipped));
   b.objectsRev++;
   b.tier = layout.tier;
   b.sides = [SIDES.indexOf(side), ...[0, 1, 2, 3].filter((s) => s !== SIDES.indexOf(side))];

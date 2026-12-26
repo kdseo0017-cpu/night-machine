@@ -21,10 +21,11 @@ const SCENES = {
   first: 'day 1, benches, 60 plans and too few goods for them',
   bare: 'day 1, no benches yet, 60 plans',
   grown: 'day 18, four modules, at rest',
-  busy: 'day 18, four modules, eight otters at work, 30 plans, many half supplied',
+  busy: 'day 18, four modules, eight otters at work, over 30 plans, many half supplied',
   dark: 'day 20, four modules, on the move in the dark',
   raid40: 'raid of 40',
   raid200: 'raid of 200',
+  ride200: 'raid of 200, the machine drives through it',
 };
 /** Bases out of records, taken with `npm run layout`. */
 const LAYOUTS = Object.fromEntries(readdirSync(join(root, 'tools', 'ticks')).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), join(root, 'tools', 'ticks', f)]));

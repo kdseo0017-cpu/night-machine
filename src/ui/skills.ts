@@ -5,7 +5,7 @@
  */
 import { SKILLS, type BattleConfig, type Mark, type Skill } from '../config';
 import type { Board } from '../sim/battle/battle';
-import { hitBonus, mostLevel, talentOf, toNext } from '../sim/battle/skills';
+import { hitBonus, shotRate, mostLevel, talentOf, toNext } from '../sim/battle/skills';
 import type { Otter } from '../sim/battle/types';
 import { escape } from './bits';
 import { t } from './i18n';
@@ -73,12 +73,25 @@ export function skillsHtml(board: Board, o: Otter): string {
   return skillList(SKILLS.map((skill) => ({ skill, level: o.skills[skill].level, way: toNext(board, o, skill), limit: mostLevel(board, talentOf(board, o, skill)), talent: talentOf(board, o, skill), ask: `skill.${o.id}.${skill}` })), board.cfg.skills.speed.length - 1);
 }
 
+/** The fourth otter has joined, and what it has a talent for, the best first: a text and its values, which are texts too. */
+export function joinedText(o: Otter): { key: string; values: Record<string, string> } {
+  const flames = (s: Skill): number => FLAMES[o.talents?.[s] ?? ''] ?? 0;
+  const gifts = SKILLS.filter((s) => flames(s) > 0).sort((p, q) => flames(q) - flames(p) || o.skills[q].level - o.skills[p].level);
+  const [first, second, third] = gifts.map((s) => `skill.${s}`);
+  const both = { name: o.name, first: first ?? '', second: second ?? '' };
+  return third ? { key: 'crew.talents', values: { ...both, third } } : { key: 'crew.genius', values: both };
+}
+
 /** The facts about one skill in one line, for the mouse: `mark` = the cell of the table it belongs to, else the way to the next level. */
 export function skillFacts(board: Board, o: Otter, skill: Skill, mark?: Mark): string {
   const { level } = o.skills[skill];
   const { speed } = board.cfg.skills;
   const signed = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
-  const does = skill === 'shooting' ? t('skill.hit', { n: signed(Math.round(100 * hitBonus(board, o))) }) : t('skill.speed', { n: Math.round(100 * (speed[level] ?? 1)) });
+  const shoots = (): string => {
+    const faster = Math.round(100 * (shotRate(board, o) - 1));
+    return t('skill.hit', { n: signed(Math.round(100 * hitBonus(board, o))) }) + (faster > 0 ? ` · ${t('skill.faster', { n: faster })}` : '');
+  };
+  const does = skill === 'shooting' ? shoots() : t('skill.speed', { n: Math.round(100 * (speed[level] ?? 1)) });
   const talent = talentOf(board, o, skill);
   const most = mostLevel(board, talent);
   // Over a cell one line does: level, speed, and how far this otter can come.

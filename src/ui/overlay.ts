@@ -2,28 +2,30 @@
 import type { Board } from '../sim/battle/battle';
 import { footprint, modulesOf, objectDef } from '../sim/battle/derive';
 import { heartOf } from '../sim/battle/devices';
-import { coverage, jobTiles } from '../sim/battle/placement';
+import { jobTiles } from '../sim/battle/placement';
 import { hangsAt, outward, overField } from '../sim/battle/rig';
 import { goalOf } from '../sim/battle/travel';
 import type { Job } from '../sim/battle/types';
 import { disc, drawCrop, drawDerrick, drawDoor, drawMount, drawObject, drawWall, polygon, sidesIn, type Ctx } from './art';
 import { Breach, edgeSigns, type Free, type Hurt } from './breach';
-import type { Camera } from './camera';
+import { outOfSight, type Camera } from './camera';
 import type { Controls } from './controls';
 import { runsUp } from './doorway';
 import { itemLook, lookOf, OTTER_SCARVES, healthColor } from './looks';
-import { bedUnder, needMark, type NeedMark } from './panels';
+import { bedUnder, healthBar, needMark, type NeedMark } from './panels';
 import type { Session } from './session';
 import type { Painter } from './painter';
 import { LayerPainter, type Layer } from './layers';
 import type { Show } from './show';
-import { borderOf, deviceLamp, planShare, standSign, type Signs, type StandSign } from './signs';
+import { borderOf, deviceLamp, fieldTiles, lookTiles, planShare, standSign, type Signs, type StandSign } from './signs';
 
 const TAU = 2 * Math.PI;
 /** Milliseconds for which the ring on the tile an otter was sent to is seen. */
 const RING = 450;
 /** How wide the ring is round a monster that turrets are sent to, in tiles from its middle: the largest just fits in. */
 const TARGET = 0.7;
+/** The same round a place on the ground that flame turrets are pointed at. */
+const PLACE = 0.35;
 const GOOD = '#5dff9a';
 const BAD = '#ff5a4c';
 const PLAN = '#7fd0ff';
@@ -32,14 +34,14 @@ const LAMPS = { works: GOOD, needs: '#ffd23e', rests: '#77848e' } as const;
 interface Field {
   key: string;
   seen: Path2D;
-  hidden: Path2D;
   edge: Path2D;
+  /** Within it, from where a gun fires by itself. */
+  look: Path2D | null;
 }
 
 export class Overlay {
   private field: Field | null = null;
   private fieldAge = 0;
-  private hatch: CanvasPattern | null = null;
   private readonly layers = new LayerPainter();
   private readonly start = performance.now();
   private readonly breach = new Breach();
@@ -71,7 +73,14 @@ export class Overlay {
       const { fire } = signs;
       if (fire) this.fieldOfFire(ctx, board, fire.def, [fire.tile, ...(fire.more ?? [])], px);
       for (const tile of fire?.more ?? []) this.edge(ctx, [tile], d.width, '#ffffff', 2 * px);
+      this.stands(ctx, board, signs, px);
       this.opened(ctx, board, signs, px);
+      const { call } = signs;
+      if (call) {
+        ctx.strokeStyle = '#fff1c8';
+        ctx.lineWidth = 2 * px;
+        ctx.strokeRect(call.x - show.ground.x, call.y - show.ground.y, call.w, call.h);
+      }
     }
     // The lever is up while monsters come: the generator says so itself.
     const heart = b.raid && !b.leverDown ? heartOf(board) : undefined;
@@ -99,19 +108,23 @@ export class Overlay {
       painter.tiles(painter.heightAt(session, c.tile));
       this.powerSign(ctx, (c.tile % d.width) + 0.5, Math.floor(c.tile / d.width) + 0.5, c.on, px);
     }
+    for (const c of signs.facing?.claims ?? []) {
+      painter.tiles(painter.heightAt(session, c.tile));
+      this.facingSign(ctx, (c.tile % d.width) + 0.5, Math.floor(c.tile / d.width) + 0.5, c.on, px);
+    }
     painter.tiles();
     this.courseSigns(ctx, session, board, controls, px);
 
     this.otterSigns(ctx, session, board, controls, px);
     this.ring(ctx, d.width, controls, px);
-    this.targets(ctx, show, signs, px);
+    this.targets(ctx, show, signs, board.d.width, px);
     this.arrowBelowText = false;
     this.wallSigns(ctx, painter, show, session, board, px, textBottom);
     if (b.raid) this.arrow(ctx, show, session, board, beat, textBottom);
     this.pointer(ctx, show, board, textBottom);
   }
 
-  private placing(ctx: Ctx, board: Board, { preview, hover, marking, aim, spots, leaving }: Signs, px: number): void {
+  private placing(ctx: Ctx, board: Board, { preview, hover, marking, aim, spots }: Signs, px: number): void {
     const { d } = board;
     ctx.fillStyle = 'rgba(200,225,255,0.3)';
     for (const t of spots) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
@@ -131,14 +144,6 @@ export class Overlay {
         ctx.lineWidth = 2 * px;
         ctx.strokeRect(tx + px, ty + px, 1 - 2 * px, 1 - 2 * px);
       }
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = BAD;
-      ctx.lineWidth = 3 * px;
-      for (const at of leaving) {
-        const [xs, ys] = [at.map((t) => t % d.width), at.map((t) => Math.floor(t / d.width))];
-        const [left, up] = [Math.min(...xs), Math.min(...ys)];
-        ctx.strokeRect(left, up, Math.max(...xs) - left + 1, Math.max(...ys) - up + 1);
-      }
       ctx.globalAlpha = 0.8;
       if (preview.def !== 'module') this.ghost(ctx, board, preview.def, x, y, preview.turned, preview.tile);
       ctx.globalAlpha = 1;
@@ -153,19 +158,6 @@ export class Overlay {
       ctx.fillStyle = 'rgba(255,196,120,0.2)';
       for (const t of aim.tiles) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
       this.edge(ctx, aim.tiles, d.width, 'rgba(255,196,120,0.7)', 1.5 * px);
-    } else if (aim) {
-      const lit = (t: number, color: string, fill: number): void => {
-        const [tx, ty] = [t % d.width, Math.floor(t / d.width)];
-        ctx.fillStyle = ctx.strokeStyle = color;
-        ctx.globalAlpha = fill;
-        ctx.fillRect(tx, ty, 1, 1);
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = 2 * px;
-        ctx.strokeRect(tx + px, ty + px, 1 - 2 * px, 1 - 2 * px);
-      };
-      for (const w of aim.walls) lit(w, w === aim.wall ? GOOD : '#ffffff', w === aim.wall ? 0.32 : 0);
-      for (const t of aim.tiles) lit(t, GOOD, 0.32);
-      for (const m of board.b.monsters) if (aim.caught.includes(m.id)) lit(m.y * d.width + m.x, '#ffffff', 0.25);
     }
     if (!marking) return;
     ctx.strokeStyle = '#ffd23e';
@@ -271,13 +263,43 @@ export class Overlay {
   }
 
   /** A frame around the thing whose panel is open, or its room. */
-  private opened(ctx: Ctx, board: Board, { frame, patch, room }: Signs, px: number): void {
+  private opened(ctx: Ctx, board: Board, { frame, wall, patch, room }: Signs, px: number): void {
     const { width } = board.d;
     ctx.fillStyle = 'rgba(200,225,255,0.16)';
     for (const t of room) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
     ctx.fillStyle = 'rgba(200,225,255,0.3)';
     for (const t of patch) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
-    if (frame.length > 0) this.edge(ctx, frame, width, '#ffffff', 2 * px);
+    const [only] = frame;
+    if (only === undefined) return;
+    if (wall || !board.map.mount[String(only)]) return this.edge(ctx, frame, width, '#ffffff', (wall ? 3 : 2) * px);
+    // Round the turret, so that it is not taken for its wall.
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2 * px;
+    ctx.beginPath();
+    ctx.arc((only % width) + 0.5, Math.floor(only / width) + 0.5, 0.52, 0, TAU);
+    ctx.stroke();
+  }
+
+  /** Two feet in a dashed frame on each place where an otter stands to use a thing; faint where something is in the way. */
+  private stands(ctx: Ctx, { d }: Board, { stands }: Signs, px: number): void {
+    ctx.lineWidth = 2 * px;
+    ctx.setLineDash([0.16, 0.1]);
+    for (const { tile, kind, faint, stood } of stands) {
+      const x = tile % d.width;
+      const y = Math.floor(tile / d.width);
+      ctx.strokeStyle = ctx.fillStyle = { plan: PLAN, ok: GOOD, blocked: BAD, open: '#ffffff' }[kind];
+      ctx.globalAlpha = faint ? 0.25 : 0.9;
+      ctx.strokeRect(x + 0.1, y + 0.1, 0.8, 0.8);
+      // Whoever stands there shows it well enough.
+      if (stood) continue;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(x + 0.5 + side * 0.12, y + 0.5, 0.075, 0.13, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
   }
 
   /** A lamp on every device: green while it works, yellow while it waits for something the player could change. */
@@ -357,6 +379,20 @@ export class Overlay {
     ctx.stroke();
   }
 
+  /** With a raid before the wall under the mouse: a turret that would fire is lit blue, one that would get no power has a red rim. */
+  private facingSign(ctx: Ctx, x: number, y: number, on: boolean, px: number): void {
+    disc(ctx, x, y, 0.54);
+    if (on) {
+      ctx.fillStyle = '#3fb4ff';
+      ctx.globalAlpha = 0.45;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = on ? '#9fdcff' : '#ff3a2c';
+    ctx.lineWidth = (on ? 2.5 : 4) * px;
+    ctx.stroke();
+  }
+
   // ---- plans
 
   private ghost(ctx: Ctx, board: Board, def: string, x: number, y: number, turned: boolean, from: number): void {
@@ -429,20 +465,15 @@ export class Overlay {
     const key = `${def} ${guns.join()} ${d.mapRev} ${d.objectsRev}`;
     // Shared sight follows the otters, so it is worked out again now and then.
     if (this.field?.key !== key || performance.now() - this.fieldAge > 700) {
-      this.field = outline(board, def, guns, key);
+      const tiles = fieldTiles(board, def, guns);
+      const look = lookTiles(board, def, guns);
+      this.field = { ...outline(tiles, d.width, key), look: look && outline(look, d.width, key, tiles).edge };
       this.fieldAge = performance.now();
     }
-    if (!this.hatch) this.hatch = hatching(ctx);
-    const { seen, hidden, edge } = this.field;
+    const { seen, edge, look } = this.field;
     ctx.globalAlpha = 0.17;
     ctx.fillStyle = '#dff1ff';
     ctx.fill(seen);
-    ctx.globalAlpha = 0.55;
-    if (this.hatch) {
-      this.hatch.setTransform(new DOMMatrix().scale(px * 1.2));
-      ctx.fillStyle = this.hatch;
-      ctx.fill(hidden);
-    }
     // A white edge that fades toward the inside.
     ctx.save();
     ctx.clip(seen);
@@ -453,6 +484,11 @@ export class Overlay {
       ctx.stroke(edge);
     }
     ctx.restore();
+    if (look) {
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 1.2 * px;
+      ctx.stroke(look);
+    }
     ctx.globalAlpha = 0.9;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.5 * px;
@@ -471,7 +507,7 @@ export class Overlay {
       const x = (bed ? bed.tile % d.width : at.x) + 0.5;
       const y = (bed ? Math.floor(bed.tile / d.width) : at.y) + 0.5;
       const color = OTTER_SCARVES[i % OTTER_SCARVES.length] as string;
-      const selected = controls.selected === o.id || controls.asker === o.id;
+      const selected = controls.selected === o.id;
       if (selected) {
         ctx.strokeStyle = color;
         ctx.lineWidth = 2.5 * px;
@@ -517,8 +553,8 @@ export class Overlay {
         ctx.lineTo(x - 0.13, y - 0.35);
         ctx.stroke();
       } else if (o.hp < cfg.otter.hp || b.raid) {
-        const share = o.hp / cfg.otter.hp;
-        bar(ctx, x - 0.36, y - 0.56, 0.72, share, healthColor(share), px);
+        const { share, color } = healthBar(board, o);
+        bar(ctx, x - 0.36, y - 0.56, 0.72, share, color, px);
       }
       const need = needMark(o);
       if (need) needSign(ctx, x, y - 0.86, need);
@@ -571,7 +607,7 @@ export class Overlay {
   }
 
   /** Whom the picked turrets are sent to, each in one quiet thin ring; a fainter one for whom a click would send them to. */
-  private targets(ctx: Ctx, show: Show, { aim }: Signs, px: number): void {
+  private targets(ctx: Ctx, show: Show, { aim }: Signs, width: number, px: number): void {
     ctx.strokeStyle = '#ffe3b0';
     for (const { monster, sent } of aim?.rings ?? []) {
       const m = show.monsters.get(monster);
@@ -580,6 +616,17 @@ export class Overlay {
       ctx.lineWidth = 1.5 * px;
       disc(ctx, m.x, m.y, TARGET);
       ctx.stroke();
+    }
+    // The places that flame turrets are pointed at, in the same style: smaller, and with a dot in the middle.
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = '#ffe3b0';
+    for (const tile of aim?.places ?? []) {
+      const [x, y] = [(tile % width) + 0.5, Math.floor(tile / width) + 0.5];
+      ctx.lineWidth = 1.5 * px;
+      disc(ctx, x, y, PLACE);
+      ctx.stroke();
+      disc(ctx, x, y, 2 * px);
+      ctx.fill();
     }
     ctx.globalAlpha = 1;
   }
@@ -655,11 +702,6 @@ export class Overlay {
     }
     ctx.restore();
   }
-}
-
-/** Is nothing of the whole machine left on the screen? */
-export function outOfSight(camera: Camera, { box }: Board['d']): boolean {
-  return camera.screenX(box.x + box.w) <= 0 || camera.screenX(box.x) >= camera.width || camera.screenY(box.y + box.h) <= 0 || camera.screenY(box.y) >= camera.height;
 }
 
 /** The part of the canvas between the panels, where a sign at the edge can stand. */
@@ -750,44 +792,21 @@ function bar(ctx: Ctx, x: number, y: number, w: number, share: number, color: st
   ctx.fillRect(x, y, w * Math.max(0, Math.min(1, share)), 0.1);
 }
 
-function hatching(ctx: Ctx): CanvasPattern | null {
-  const c = document.createElement('canvas');
-  c.width = c.height = 12;
-  const g = c.getContext('2d');
-  if (!g) return null;
-  g.strokeStyle = 'rgba(255,255,255,0.55)';
-  g.lineWidth = 1.6;
-  g.beginPath();
-  for (const o of [-12, 0, 12]) {
-    g.moveTo(o, 12);
-    g.lineTo(o + 12, 0);
-  }
-  g.stroke();
-  return ctx.createPattern(c, 'repeat');
-}
-
-function outline(board: Board, def: string, guns: readonly number[], key: string): Field {
-  const { width } = board.d;
-  const tiles = guns.flatMap((tile) => coverage(board, def, tile));
+/** The outline of an area; of one inside another only the part beyond which that one goes on. */
+function outline(tiles: ReadonlySet<number>, width: number, key: string, inside?: ReadonlySet<number>): Field {
   const seen = new Path2D();
-  const hidden = new Path2D();
   const edge = new Path2D();
-  const open = new Set(tiles.filter((c) => c.visible).map((c) => c.tile));
-  const done = new Set<number>();
-  for (const c of tiles) {
-    // Several fields are one: what one of the guns sees is seen.
-    if (done.has(c.tile) || (!c.visible && open.has(c.tile))) continue;
-    done.add(c.tile);
-    const x = c.tile % width;
-    const y = Math.floor(c.tile / width);
-    (c.visible ? seen : hidden).rect(x, y, 1, 1);
-    if (!c.visible) continue;
-    if (!open.has(c.tile - width)) edge.rect(x, y, 1, 0);
-    if (!open.has(c.tile + width)) edge.rect(x, y + 1, 1, 0);
-    if (!open.has(c.tile - 1)) edge.rect(x, y, 0, 1);
-    if (!open.has(c.tile + 1)) edge.rect(x + 1, y, 0, 1);
+  const ends = (t: number): boolean => !tiles.has(t) && (inside?.has(t) ?? true);
+  for (const tile of tiles) {
+    const x = tile % width;
+    const y = Math.floor(tile / width);
+    seen.rect(x, y, 1, 1);
+    if (ends(tile - width)) edge.rect(x, y, 1, 0);
+    if (ends(tile + width)) edge.rect(x, y + 1, 1, 0);
+    if (ends(tile - 1)) edge.rect(x, y, 0, 1);
+    if (ends(tile + 1)) edge.rect(x + 1, y, 0, 1);
   }
-  return { key, seen, hidden, edge };
+  return { key, seen, edge, look: null };
 }
 
 /** Tiles with a firing step, planned ones too. */

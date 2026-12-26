@@ -112,7 +112,7 @@ describe('heat', () => {
 
 describe('the flame turret', () => {
   it('has the range, the power and the price the director decided, pinned here and nowhere else', () => {
-    expect([FLAME.range, FLAME.draw / GUN.draw, FLAME.damage]).toEqual([7, 0.5, 0]);
+    expect([FLAME.range, FLAME.heatRange, FLAME.draw / GUN.draw, FLAME.damage]).toEqual([7, 10, 0.5, 0]);
     expect([FLAME.burnSeconds, FLAME.restSeconds, burns.damage]).toEqual([3, 3, 1]);
     expect([B.objects.workbench!.device!.recipes!.flame!.takes, B.structures.flame!.needs]).toEqual([{ steel: 30, component: 1, chemfuel: 20 }, 'refinery']);
   });
@@ -208,11 +208,11 @@ describe('the flame turret', () => {
     }
   });
 
-  it('heats all it sees in its cone, and nothing beside it, behind it or beyond its range', () => {
-    const { t, ms } = range(mine, [[4, -2], [4, -3], [5, -3], [7, -1], [4, -FLAME.range - 1], [1, -1]], 'shard', 1e6);
+  it('heats all it sees in its cone, and nothing beside it, behind it or beyond where its heat ends', () => {
+    const { t, ms } = range(mine, [[4, -2], [4, -3], [5, -3], [7, -1], [4, -FLAME.heatRange - 1], [1, -1], [4, -FLAME.range - 1], [4, -FLAME.heatRange]], 'shard', 1e6);
     const events = t.run(TICKS);
-    const [near, behind, beside, side, far, other] = ms.map((m) => m.heat > 0);
-    expect([near, behind, beside]).toEqual([true, true, true]);
+    const [near, behind, beside, side, far, other, beyond, last] = ms.map((m) => m.heat > 0);
+    expect([near, behind, beside, beyond, last]).toEqual([true, true, true, true, true]);
     expect([side, far, other]).toEqual([false, false, false]);
     const bursts = eventsOf(events, 'flame');
     expect(bursts.length).toBeGreaterThanOrEqual(Math.floor(1 / FLAME.shotSeconds) - 1);
@@ -220,34 +220,38 @@ describe('the flame turret', () => {
     expect(eventsOf(events, 'shot')).toEqual([]);
   });
 
-  it('burns only with the lever down and a monster in reach', () => {
+  it('burns only at the anchor and with a monster in reach, whatever the lever', () => {
     const away = range(mine, [[4, -FLAME.range - 1]], 'shard', 1e6);
     expect(eventsOf(away.t.run(2 * TICKS), 'flame')).toEqual([]);
     const { t } = range(mine, [[4, -2]], 'shard', 1e6);
     t.run(TICKS);
     t.step({ type: 'lever.set', down: false });
+    expect(eventsOf(t.run(TICKS), 'flame').length).toBeGreaterThan(0);
+    t.step({ type: 'travel.set', moving: true });
     expect(eventsOf(t.run(TICKS), 'flame')).toEqual([]);
   });
 
   it('reaches just the tiles that the screen shows as its field while it is placed', () => {
     const [cx, cy] = [8, 0];
     const { t, ms: [m] } = range([{ def: 'flame', x: cx, y: cy }], [[cx, cy - 1]], 'shard', 1e6);
-    const field = new Map(coverage(readBattle(t.sim, t.world)!, 'flame', t.at(cx, cy)).map((c) => [c.tile, c.visible]));
+    const field = new Set(coverage(readBattle(t.sim, t.world)!, 'flame', t.at(cx, cy)));
     let shown = 0;
-    for (let y = cy - FLAME.range - 1; y <= cy + FLAME.range + 1; y++) {
-      for (let x = cx - FLAME.range - 1; x <= cx + FLAME.range + 1; x++) {
+    for (let y = cy - FLAME.heatRange - 1; y <= cy + FLAME.heatRange + 1; y++) {
+      for (let x = cx - FLAME.heatRange - 1; x <= cx + FLAME.heatRange + 1; x++) {
         // Only on the ground outside.
         if (x >= 0 && x <= 8 && y >= 0 && y <= 8) continue;
         Object.assign(m!, { x: t.b.deck.x + x, y: t.b.deck.y + y, toX: t.b.deck.x + x, toY: t.b.deck.y + y, heat: 0 });
         t.b.aiming = {};
         delete t.b.fires;
+        // Pointed right there: that is as far as anybody can send it.
+        t.b.byPlace = { [t.at(cx, cy)]: t.at(x, y) };
         t.run(Math.ceil(FLAME.shotSeconds * TICKS) + 2);
-        const sees = field.get(t.at(x, y)) === true;
+        const sees = field.has(t.at(x, y));
         expect(m!.heat > 0, `${x}, ${y}`).toBe(sees);
         if (sees) shown++;
       }
     }
-    expect(shown).toBeGreaterThan(FLAME.range ** 2);
+    expect(shown).toBeGreaterThan(FLAME.heatRange ** 2);
   });
 
   it('never hurts the machine or its otters', () => {

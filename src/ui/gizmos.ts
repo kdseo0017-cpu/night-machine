@@ -10,7 +10,6 @@ const LIGHT = '#dfe6ec';
 const STEEL = '#8b98a4';
 export const SIGNS = {
   arm: flat([STEEL, 'M0 5h11l1-2h2v2h4v3h-6l-1 3H8l-1 6H3l1-6-4 1z'], [LIGHT, 'M0 5h18v1.500H0z'], ['#4b545d', 'M4 11h4l-1 6H3z']),
-  shock: flat(['#7fd0ff', 'M2 6h4v6H2zM8 4c3 3 3 7 0 10l-1.500-1.500c2-2 2-5 0-7zM12 1c5 5 5 11 0 16l-1.500-1.500c4-4 4-9 0-13z']),
   activity: flat([LIGHT, 'M10 1a3 3 0 1 1-4 4zM6 8l5-1 3 4 3 1-1 2-4-1-2-3-2 3 3 3-3 3-1-2-3-3-3 1-2-2 4-1z']),
   diet: flat(['#c9a066', 'M1 9h16c0 5-3 8-8 8s-8-3-8-8z'], [LIGHT, 'M1 9h16v1.500H1z'], [STEEL, 'M5 2h1.500v5H5zM8.500 1H10v6H8.500zM12 2h1.500v5H12z']),
   day: flat(['#ffd23e', 'M9 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM8 0h2v3H8zM8 15h2v3H8zM0 8h3v2H0zM15 8h3v2h-3z']),
@@ -23,7 +22,7 @@ export const SIGNS = {
   another: flat([STEEL, 'M1 5h10v12H1z'], [LIGHT, 'M1 5h10v2H1z'], ['#5dff9a', 'M12.500 0h2.500v3h3v2.500h-3v3h-2.500v-3h-3V3h3z']),
   dig: flat(['#a0763c', 'M8 5h2.500v12H8z'], [STEEL, 'M0 8c3-6 15-6 18 0-3-2-6-3-9-3S3 6 0 8z']),
   lock: flat([STEEL, 'M4 8V5a5 5 0 0 1 10 0v3h-2.500V5a2.500 2.500 0 0 0-5 0v3zM2 8h14v10H2z'], ['#14181c', 'M8 11h2v4H8z']),
-  first: flat(['#ffd23e', 'M3 0h2v18H3zM5 1h11l-3 4 3 4H5z']),
+  bandage: flat([LIGHT, 'M1 6l3-3 13 9-3 5z'], ['#ff5a4c', 'M8 6h2.500v2H13v2.500h-2.500V13H8v-2.500H5.500V8H8z']),
   research: flat([LIGHT, 'M6 1h6v2h-1v4l5 8-1 2H3l-1-2 5-8V3H6z'], ['#3f9fd0', 'M6 10h6l3 5-.500 1h-11L3 15z']),
 } as const;
 export type GizmoSign = keyof typeof SIGNS;

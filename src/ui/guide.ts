@@ -1,6 +1,8 @@
 /** The list of first steps: short things to do, in the order in which they are needed [director 2026-12-23]. */
 import type { Board } from '../sim/battle/battle';
+import { hourTicks, type Sky } from '../sim/battle/calendar';
 import { asksNothing, isDish } from '../sim/battle/food';
+import { markedTiles } from '../sim/battle/outside';
 
 export interface GuideLine {
   text: string;
@@ -34,7 +36,7 @@ export class GuideList {
 }
 
 /** The lines as they are now. `built` = a base that starts with only the last of them left to do. `more` = others come later. */
-export function guideLines(board: Board, built: boolean): { lines: GuideLine[]; more: boolean } {
+export function guideLines(board: Board, built: boolean, sky: Pick<Sky, 'dark' | 'toDark'>): { lines: GuideLine[]; more: boolean } {
   const { b, cfg, d, map } = board;
   const { objects } = cfg;
   // Fuel is no worry before the first raid is over.
@@ -43,14 +45,16 @@ export function guideLines(board: Board, built: boolean): { lines: GuideLine[]; 
   const count = (test: (def: NonNullable<(typeof objects)[string]>) => boolean): number => b.objects.filter((o) => objects[o.def] && test(objects[o.def]!)).length;
   const first = [
     line('guide.walls', raided || d.rooms.length > 0),
-    line('guide.beds', count((x) => x.bed && x.patientPace === 0) >= b.otters.length),
+    line('guide.beds', count((x) => x.bed && !x.forPatients) >= b.otters.length),
     line('guide.gear', count((x) => x.gearRack) > 0),
     line('guide.turret', Object.keys(map.mount).length >= 2 && count((x) => x.firingStep) > 0),
     line('guide.food', count((x) => x.device?.column === 'cooking') > 0 && Object.keys(b.crops).length > 0 && Object.keys(b.targets).some((item) => isDish(board, item) && !asksNothing(board, item))),
     line('guide.rack', count((x) => x.rackVolume > 0) > 0),
-    line('guide.ore', (b.dug.ore ?? 0) > 0 || Object.keys(b.land.marked).length > 0),
+    line('guide.ore', (b.dug.ore ?? 0) > 0 || markedTiles(board).some((tile) => (board.d.land[tile] ?? 0) !== 0)),
     line('guide.smelter', count((x) => x.device?.makes.includes('steel') === true) > 0),
   ];
-  const last = [line('guide.tank', b.era.dark || count((x) => x.tankVolume > 0) > 0), line('guide.leave', b.era.dark && b.travel.phase === 'moving')];
-  return { lines: built ? last : raided ? [...first, ...last] : first, more: !built && !raided };
+  // Leaving is no step to take in the weeks before: it comes with the notice.
+  const soon = built || sky.dark || sky.toDark <= cfg.era.noticeHours * hourTicks(board.config);
+  const last = [line('guide.tank', b.era.dark || count((x) => x.tankVolume > 0) > 0), ...(soon ? [line('guide.leave', b.era.dark && b.travel.phase === 'moving')] : [])];
+  return { lines: built ? last : raided ? [...first, ...last] : first, more: !built && (!raided || (!soon && b.era.survived === 0)) };
 }

@@ -8,7 +8,7 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { homePower } from '../../sim/battle/devices';
 import { standLeft } from '../../sim/battle/era';
-import { monsterAt } from '../aim';
+import { monsterAt, ON_BODY } from '../aim';
 import type { Ctx } from '../art';
 import { lookOf } from '../looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Portrayed, Quality, Seen } from '../painter';
@@ -477,7 +477,8 @@ export class LookPainter implements Painter {
     const { map, d, cfg, b } = board;
     const { show, rig } = this;
     const { off } = show;
-    if (!b.leverDown) {
+    // With the lever up a gun that has power for a target is awake too.
+    if (!b.leverDown && !b.raid) {
       this.lamps.clear();
       return;
     }
@@ -593,7 +594,8 @@ export class LookPainter implements Painter {
   see(session: Session, px: number, py: number): Seen {
     const { camera, monsters } = this.show;
     // A monster is meant where its body is seen, not where its feet stand.
-    return { ...pick(session.board(), camera, px, py, this.world.otters), monster: monsterAt(monsters, camera.tileX(px), camera.tileY(py, GROUND_Y + MONSTER_MIDDLE)) };
+    const [x, y] = [camera.tileX(px), camera.tileY(py, GROUND_Y + MONSTER_MIDDLE)];
+    return { ...pick(session.board(), camera, px, py, this.world.otters), monster: monsterAt(monsters, x, y), body: monsterAt(monsters, x, y, ON_BODY) };
   }
 
   counts(): PainterCounts {

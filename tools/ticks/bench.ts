@@ -78,9 +78,9 @@ function grown(day: number, hour: number): StartDef {
 function begun(): StartDef {
   const { start } = START_CONFIGS.beginning.battle;
   const benches = [
-    { def: 'workbench', x: 5, y: 7, turned: false },
+    { def: 'workbench', x: 5, y: 7, turned: false, flipped: true },
     { def: 'stove', x: 1, y: 2, turned: false },
-    { def: 'smelter', x: 2, y: 7, turned: true },
+    { def: 'smelter', x: 2, y: 7, turned: true, flipped: true },
   ];
   return { ...start, objects: [...start.objects, ...benches] };
 }
@@ -109,28 +109,42 @@ const KINDS = ['wall', 'materialRack', 'bed', 'turret', 'workbench', 'wall', 'ma
 /** These take goods of two sorts, so that many have the one and wait for the other. */
 const MIXED = ['smelter', 'stove', 'workbench', 'turret', 'smelter', 'fuelTank', 'stove', 'turret', 'wall', 'workbench'];
 
-/** Puts plans wherever one can go, many kinds in turn, until so many wait. `top` = the first row of the deck. */
-function plan(run: Run, wanted: number, kinds = KINDS, top = 0): void {
+/**
+ * Puts plans wherever one can go, many kinds in turn, until so many wait. `top` = the first row of the deck. With `clear`
+ * what stands in the way is ordered down first: up to 95027c3 a plan did that by itself, and a full base has no other room.
+ */
+function plan(run: Run, wanted: number, kinds = KINDS, top = 0, clear = false): void {
   const b = run.world.state.battle;
   if (!b) throw new Error('no battle');
   let next = 0;
-  for (let round = 0; round < 6 && b.jobs.length < wanted; round++) {
-    for (let y = top; y < 9 && b.jobs.length < wanted; y++) {
-      for (let x = -9; x < 9 && b.jobs.length < wanted; x++) {
+  const open = (): boolean => b.jobs.filter((j) => j.kind !== 'demolish').length < wanted;
+  for (let round = 0; round < 6 && open(); round++) {
+    for (let y = top; y < 9 && open(); y++) {
+      for (let x = -9; x < 9 && open(); x++) {
         const had = b.jobs.length;
-        run.step({ type: 'build.place', def: kinds[next % kinds.length] as string, tile: run.tile(x, y), turned: false });
+        const tile = run.tile(x, y);
+        const order: GameCommand = { type: 'build.place', def: kinds[next % kinds.length] as string, tile, turned: false };
+        refused = '';
+        run.step(order);
+        if (clear && refused.startsWith('stands:')) {
+          run.step({ type: 'demolish.order', tile });
+          run.step(order);
+          // Still no place for it: what stands there stays.
+          if (refused !== '' && b.jobs.length > had) run.step({ type: 'order.undo' });
+        }
         if (b.jobs.length > had || (x + y) % 3 === 0) next++;
       }
     }
   }
 }
 
-const raid = (count: number): Scene => ({
+/** `drives` = the machine sets out with the alarm and does not stop. */
+const raid = (count: number, drives = false): Scene => ({
   config: starting(grown(17, 9)),
   ticks: 2700,
   prepare: () => undefined,
   // The alarm is one of the ticks that count.
-  orders: { 0: [{ type: 'debug.raid', count }], 1: [{ type: 'lever.set', down: true }] },
+  orders: { 0: [{ type: 'debug.raid', count }], 1: [{ type: 'lever.set', down: true }, ...(drives ? [{ type: 'travel.steer', dx: 1, dy: 0 } as const] : [])] },
 });
 
 const SCENES: Record<string, Scene> = {
@@ -145,13 +159,14 @@ const SCENES: Record<string, Scene> = {
       const steel = run.world.state.battle?.targets.steel;
       // Older versions take the same order in other words.
       run.step((steel && 'way' in steel ? { type: 'target.set', item: 'steel', way: 'endless', amount: 0 } : { type: 'target.set', item: 'steel', amount: 150, noLimit: true }) as GameCommand);
-      plan(run, 36, MIXED, -9);
+      plan(run, 36, MIXED, -9, true);
       for (let i = 0; i < 1200; i++) run.step();
     },
   },
   dark: { config: starting(grown(20, 8)), ticks: 3600, prepare: (run) => run.step({ type: 'travel.set', moving: true }) },
   raid40: raid(40),
   raid200: raid(200),
+  ride200: raid(200, true),
 };
 
 /** A base out of a record, as it was in its heaviest hour. */

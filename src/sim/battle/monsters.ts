@@ -22,7 +22,8 @@ import { openHoles, rollForOldHoles } from './breach';
 import { forgetMonster } from './byHand';
 import { FOUR, crowdTiles, occupy, placeId, rowOf } from './derive';
 import { NO_BREAKING, UNREACHABLE, computeField, copyField, costAt, covers, stepOffsets, type FlowField, type StepOffset } from './field';
-import { hurtOtter } from './otters';
+import { DRAWN, drawPlace, outerPlace, stepTo } from './gate';
+import { hurtOtter } from './wounds';
 import type { Monster, StrikePlace } from './types';
 import { wreck } from './wreck';
 
@@ -46,6 +47,7 @@ export function makeMonster(config: GameConfig, id: number, def: string, x: numb
     pace: paceOf(config, record.speed),
     wake: 0,
     place: '',
+    aim: '',
     slot: -1,
     crowdTile: -1,
     due: 0,
@@ -54,8 +56,6 @@ export function makeMonster(config: GameConfig, id: number, def: string, x: numb
     waiting: false,
     did: 0,
     rollOnArrival: false,
-    stunnedUntil: 0,
-    slowUntil: 0,
   };
 }
 
@@ -64,22 +64,12 @@ export function pushMultiplier(config: GameConfig, crowd: number): number {
   return Math.min(config.battle.push.cap, Math.sqrt(crowd));
 }
 
-/** Does a shockwave hold it where it is (docs/design/raids-screen.md, 3.4)? */
-function held(g: Battle, m: Monster): boolean {
-  return g.tick < m.stunnedUntil;
-}
-
-/** Its pace now: after the stand it walks slower for a while. */
-function paceNow(g: Battle, m: Monster): number {
-  return g.tick < m.slowUntil ? Math.round(m.pace * (1 - g.cfg.shock.slowBy)) : m.pace;
-}
-
-/** Monsters that count for the push: the striker and everyone standing behind it who is not held. */
+/** Monsters that count for the push: the striker and everyone standing behind it. */
 export function crowdOf(g: Battle, place: StrikePlace): number {
   let n = 1;
   for (const id of place.pushers) {
     const m = g.d.byId.get(id);
-    if (m?.role === 'push' && !held(g, m)) n++;
+    if (m?.role === 'push') n++;
   }
   return n;
 }
@@ -95,6 +85,11 @@ function placeOf(g: Battle, id: string): StrikePlace | undefined {
 function stale(g: Battle): void {
   g.d.outStale = true;
   g.d.inStale = true;
+}
+
+/** Whoever strikes this otter lets go of it. */
+export function letGoOf(g: Battle, otter: number): void {
+  for (const m of g.b.monsters) if (m.role === 'otter' && m.target === otter) setWalking(g, m);
 }
 
 /** Forgets place, crowd and target; the monster looks for something to do from the next tick on. `going`: once it has finished the step it is in. */
@@ -116,14 +111,13 @@ function removePlace(g: Battle, place: StrikePlace): void {
   g.b.places.splice(g.b.places.indexOf(place), 1);
 }
 
-/** The striker is gone: the nearest pusher takes over the place and its running clock. One that is held does so only when all are, after its stand. */
+/** The striker is gone: the nearest pusher takes over the place and its running clock. */
 function stepUp(g: Battle, place: StrikePlace): void {
   let next: Monster | undefined;
   for (const id of place.pushers) {
     const m = g.d.byId.get(id);
     if (m?.role !== 'push') continue;
-    const sooner = next ? Number(held(g, m)) - Number(held(g, next)) || m.slot - next.slot : -1;
-    if (sooner < 0) next = m;
+    if (!next || m.slot < next.slot) next = m;
   }
   stale(g);
   if (!next) {
@@ -156,14 +150,6 @@ export function goIn(g: Battle, m: Monster): void {
   leavePlace(g, m, true);
   m.inside = true;
   m.rollOnArrival = false;
-}
-
-/** A shockwave carries a monster to another tile: it loses its place, its crowd, its way and its half step. */
-export function throwBack(g: Battle, m: Monster, tile: TileIndex): void {
-  leavePlace(g, m);
-  m.x = tile % g.d.width;
-  m.y = Math.floor(tile / g.d.width);
-  halt(m);
 }
 
 export function removeMonster(g: Battle, m: Monster): void {
@@ -215,13 +201,13 @@ function vacant(g: Battle, tile: TileIndex): boolean {
   return (g.d.standing[tile] as number) < 0 && !g.b.places.some((p) => p.tile === tile && g.d.byId.get(p.striker)?.role === 'stepUp');
 }
 
-/** Joins the smallest crowd that has a place on this tile. */
-function joinCrowd(g: Battle, m: Monster, tile: TileIndex): boolean {
+/** Joins the smallest crowd that has a place on this tile, or the one of the place `only`. */
+function joinCrowd(g: Battle, m: Monster, tile: TileIndex, only = ''): boolean {
   if (!vacant(g, tile)) return false;
   let best: { place: StrikePlace; slot: number } | undefined;
   for (const outer of g.d.fansAt.get(tile) ?? []) {
     const place = placeOf(g, outer.id);
-    if (!place) continue;
+    if (!place || (only !== '' && place.id !== only)) continue;
     const slot = outer.fan.indexOf(tile);
     const fewer = best ? place.pushers.length - best.place.pushers.length || slot - best.slot : -1;
     if (fewer < 0) best = { place, slot };
@@ -361,9 +347,39 @@ function seesPrey(g: Battle, m: Monster): boolean {
   return standingOtters(g.b).some((o) => g.d.inside[at(g, o)] !== 1 && Math.max(Math.abs(o.x - m.x), Math.abs(o.y - m.y)) <= near);
 }
 
+/** One that has drawn a place goes there and nowhere else, as long as there is room: does it know what to do? */
+function goesToDrawn(g: Battle, m: Monster): boolean {
+  if (g.cfg.gate.window === 0) return false;
+  if (m.aim === '') m.aim = drawPlace(g, m);
+  const goal = m.aim === '' || m.aim === DRAWN ? undefined : outerPlace(g, m.aim);
+  if (!goal) {
+    if (m.aim !== '') m.aim = DRAWN;
+    return false;
+  }
+  const tile = at(g, m);
+  const taken = placeOf(g, goal.id) !== undefined;
+  const arrived = taken ? joinCrowd(g, m, tile, goal.id) : tile === goal.tile && g.d.breakable[goal.wall] === 1 && vacant(g, tile);
+  if (arrived) {
+    if (!taken) takePlace(g, m, tile, goal.wall);
+    m.aim = DRAWN;
+    if (m.rollOnArrival && rollForOldHoles(g, m)) goIn(g, m);
+    return true;
+  }
+  const room = g.d.breakable[goal.wall] === 1 && (taken ? goal.fan : [goal.tile]).some((t) => (g.d.standing[t] as number) < 0);
+  const s = room && tile !== goal.tile ? stepTo(g, tile, goal.tile) : null;
+  if (!s) {
+    m.aim = DRAWN;
+    return false;
+  }
+  m.waiting = false;
+  stride(m, s.dx, s.dy, s.cost);
+  return true;
+}
+
 /** An outside monster between two steps. */
 function decideOutside(g: Battle, m: Monster): void {
   if (seesPrey(g, m)) return goIn(g, m);
+  if (goesToDrawn(g, m)) return;
   if (claim(g, m)) {
     if (m.rollOnArrival && rollForOldHoles(g, m)) goIn(g, m);
     return;
@@ -491,9 +507,9 @@ function takeHole(g: Battle, m: Monster): boolean {
     const outer = (d.placesAt.get(t) ?? []).find((p) => d.breakable[p.wall] === 1 && !placeOf(g, p.id));
     if (!outer) continue;
     const behind = (x: Monster): boolean => at(g, x) - t === t - outer.wall;
-    if (!behind(m) && b.monsters.some((x) => x.role === 'push' && !held(g, x) && behind(x))) continue;
+    if (!behind(m) && b.monsters.some((x) => x.role === 'push' && behind(x))) continue;
     leavePlace(g, m);
-    const walk = Math.ceil((s.cost * 1000) / paceNow(g, m));
+    const walk = Math.ceil((s.cost * 1000) / m.pace);
     b.places.push({ id: outer.id, tile: t, wall: outer.wall, striker: m.id, pushers: [], due: g.tick + walk + ticks(g.config, monsterDef(g.cfg, m).windupSeconds) });
     m.role = 'stepUp';
     m.place = outer.id;
@@ -526,7 +542,7 @@ function closeUp(g: Battle, m: Monster): void {
     const t = fan[slot] as TileIndex;
     const there = rowOf(place, t, width);
     if (there >= row || !open(t) || !vacant(g, t) || !walksStraight(g, tile, t)) continue;
-    const nearer = b.monsters.some((x) => x !== m && x.role === 'push' && !held(g, x) && x.place === place.id && rowOf(place, at(g, x), width) > there && far(at(g, x), t) < far(tile, t) && walksStraight(g, at(g, x), t));
+    const nearer = b.monsters.some((x) => x !== m && x.role === 'push' && x.place === place.id && rowOf(place, at(g, x), width) > there && far(at(g, x), t) < far(tile, t) && walksStraight(g, at(g, x), t));
     if (nearer) continue;
     d.standing[tile] = -1;
     m.role = 'toCrowd';
@@ -551,7 +567,9 @@ function strikeWall(g: Battle, m: Monster, place: StrikePlace): void {
   const hp = base ? (cfg.structures[base.def]?.hp ?? 0) : 0;
   const taken = b.damage[key] ?? 0;
   const crowd = crowdOf(g, place);
-  const damage = Math.min(hp - taken, def.wallDamage * pushMultiplier(g.config, crowd));
+  // A door of the hull is weaker than its wall; one inside the base is not [ops 2026-12-25].
+  const weak = !m.inside && base && g.config.buildings[base.def]?.door ? cfg.gate.doorHealth : 1;
+  const damage = Math.min(hp - taken, (def.wallDamage * pushMultiplier(g.config, crowd)) / weak);
   b.damage[key] = taken + damage;
   for (const id of [m.id, ...place.pushers]) {
     const other = g.d.byId.get(id);
@@ -577,14 +595,12 @@ function act(g: Battle, m: Monster): void {
     const def = monsterDef(g.cfg, m);
     m.due = g.tick + ticks(g.config, def.strikeSeconds);
     m.did = g.tick;
-    if (hurtOtter(g, o, def.otterDamage)) {
-      for (const other of g.b.monsters) if (other.role === 'otter' && other.target === o.id) setWalking(g, other);
-    }
+    hurtOtter(g, o, def.otterDamage);
     return;
   }
   if (m.role === 'push') return closeUp(g, m);
   if (m.cost > 0 && m.pace > 0) m.did = g.tick;
-  if (!advance(m, paceNow(g, m))) return;
+  if (!advance(m, m.pace)) return;
   if (m.role === 'walk') {
     if (m.inside) decideInside(g, m);
     else decideOutside(g, m);
@@ -623,12 +639,6 @@ export function runMonsters(g: Battle): void {
   const patience = ticks(config, cfg.raids.idleSeconds);
   for (const m of b.monsters.slice()) {
     if (g.ctx.world.over) return;
-    if (held(g, m)) {
-      // Held is not idle: it stands by.
-      m.did = g.tick;
-      if (m.role === 'walk' && m.cost === 0) m.waiting = true;
-      continue;
-    }
     if (g.tick < m.wake) continue;
     act(g, m);
     const idle = g.tick - Math.max(m.did, m.wake);

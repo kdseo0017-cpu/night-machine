@@ -101,7 +101,7 @@ function pool(g: Board, line: readonly Job[]): Pool {
  */
 function outOfReach(g: Board, j: Job): boolean {
   const shut = jobShut(g, j);
-  return shut === 'notAnchored' || shut === 'rock';
+  return shut === 'notAnchored' || shut === 'rock' || shut === 'bunker' || shut === 'guards';
 }
 
 /** The line as it is, or as it would be with this plan at its head. */

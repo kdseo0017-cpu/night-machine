@@ -16,6 +16,7 @@ import { parseSlot, Session } from './session';
 import { raidHtml, raidResultHtml } from './raidNotes';
 import { givesText, panelHtml } from './thingCard';
 import './testHouse';
+import { DRIVING } from '../sim/battle/testHelpers';
 
 const B = battleConfig.battle;
 
@@ -67,8 +68,30 @@ describe('alarms of a raid', () => {
     for (const id of ['raid', `down.${o!.id}`, `starving.${p!.id}`, 'wall', 'spoiled']) expect(calm).toContain(id);
     board.b.leverDown = true;
     expect(ids()).toEqual(['raid', `down.${o!.id}`, 'wall']);
+    // Without the generator no turret fires.
+    board.b.fuel.running = false;
+    expect(ids()).toEqual(['raid', `down.${o!.id}`, 'stopped', 'wall']);
+    board.b.fuel.running = true;
     board.b.leverDown = false;
     expect(ids()).toEqual(calm);
+  });
+
+  it('says once when the fuel lasts for less than a day, and only that it has stopped once it has', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const fuel = () => notes.chips(session, session.board()).map((c) => c.id).filter((id) => ['fuelLow', 'low', 'stopped'].includes(id));
+    const heart = board.b.objects.find((o) => o.def === 'heart')!;
+    const less = B.fuel.noticeHours * B.growth.tiers[0]!.burns - 1 - total(board.b, B.fuel.item) + (heart.holds[B.fuel.item] ?? 0);
+    expect(fuel()).toEqual([]);
+    heart.holds[B.fuel.item] = less;
+    board.b.fuel.fire = 0;
+    expect(fuel()).toEqual(['fuelLow']);
+    heart.holds[B.fuel.item] = less + 2;
+    expect(fuel()).toEqual(['fuelLow']);
+    heart.holds[B.fuel.item] = less + 60;
+    expect(fuel()).toEqual([]);
+    board.b.fuel.running = false;
+    expect(fuel()).toEqual(['stopped']);
   });
 
   it('stands in the fixed order, whatever came first', () => {
@@ -93,7 +116,7 @@ describe('alarms of a raid', () => {
       const chip = (): string | undefined => notes.chips(session, session.board()).find((c) => c.id === 'stuck.dig')?.text;
       const mark = [...board.d.land.keys()].find((tile) => board.d.land[tile] !== 0 && inDigReach(board, tile))!;
       send({ type: 'dig.mark', tiles: [mark], on: true });
-      const wait = (hours: number): void => void (session.world.clock.colonyTick += hours * session.hourTicks);
+      const wait = (hours: number): void => void (session.world.clock.tick += hours * session.hourTicks);
       wait((board.cfg.time.workFrom + 1 - session.sky.hour + 24) % 24);
       expect(chip()).toBeUndefined();
       for (const o of b.otters) o.dig = null;
@@ -122,10 +145,10 @@ describe('alarms of a raid', () => {
     const notes = new Notes();
     const rig = board.b.objects.find((o) => board.cfg.objects[o.def]!.onHull)!;
     const stuck = (): boolean => notes.chips(session, session.board()).some((c) => c.id === `stuck.${rig.id}`);
-    session.world.clock.colonyTick += (board.cfg.time.workFrom + 1 - session.sky.hour + 24) % 24 * session.hourTicks;
+    session.world.clock.tick += (board.cfg.time.workFrom + 1 - session.sky.hour + 24) % 24 * session.hourTicks;
     rig.holds = { shale: board.cfg.objects[rig.def]!.device!.outVolume };
     expect(stuck()).toBe(false);
-    session.world.clock.colonyTick += session.hourTicks;
+    session.world.clock.tick += session.hourTicks;
     expect(stuck()).toBe(true);
     // A click on it leads to the rig, not to the wall it hangs on.
     const { tile } = notes.chips(session, session.board()).find((c) => c.id === `stuck.${rig.id}`)!;
@@ -173,7 +196,7 @@ describe('alarms of a raid', () => {
     const notes = new Notes();
     const low = (): boolean => notes.chips(session, board).some((c) => c.id === 'low');
     const heart = board.b.objects.find((o) => o.def === 'heart')!;
-    const hours = (n: number): void => void (heart.holds.shale = n * B.fuel.perHour);
+    const hours = (n: number): void => void (heart.holds.shale = n * DRIVING);
     board.b.travel.phase = 'moving';
     hours(5);
     expect(low()).toBe(false);
@@ -223,7 +246,7 @@ describe('after a raid', () => {
     expect(raidResultHtml(board, 0)).toContain(`<td class="">${kills}</td>`);
     const raids = session.diary.filter((e) => e.raid >= 0);
     expect(raids.length).toBe(1);
-    const now = session.world.clock.colonyTick;
+    const now = session.world.clock.tick;
     expect(diaryHtml(board, session.diary, now, String)).toContain(`Raid of 6: ${kills} killed`);
     // It comes back with the save, and an older save has none.
     const slot = session.slot(1);
@@ -250,13 +273,12 @@ describe('planning in a raid', () => {
     const controls = new Controls((reason) => refused.push(reason), () => {});
     controls.take({ kind: 'build', def: 'wall', turned: false });
     send({ type: 'debug.raid', count: 1 });
-    const floor = [...Array(81).keys()].map((i) => at(i % 9, Math.floor(i / 9))).filter((tile) => ((controls.hover = tile), controls.preview(session.board())!.problem === null));
-    expect(floor.length).toBeGreaterThan(1);
+    const floor = (): number => [...Array(81).keys()].map((i) => at(i % 9, Math.floor(i / 9))).find((tile) => ((controls.hover = tile), controls.preview(session.board())!.problem === null && !session.board().b.jobs.some((j) => j.tile === tile)))!;
     for (const [i, down] of [false, true].entries()) {
       if (down) send({ type: 'lever.set', down });
       controls.follow(session.board());
       expect(controls.tool.kind).toBe('build');
-      controls.hover = floor[i] as number;
+      controls.hover = floor();
       controls.use(session, 0, 0);
       session.frame(1 / 30);
       expect([session.board().b.jobs.filter((j) => j.kind === 'build').length, refused]).toEqual([i + 1, []]);

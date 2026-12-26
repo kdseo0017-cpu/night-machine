@@ -50,6 +50,7 @@ export function digsFrom(from: { x: number; y: number }, at: { x: number; y: num
 }
 /** Does what is dug on this tile lie flush in the ground, so that one walks and drives over it? */
 export function flushAt({ d, cfg }: Board, tile: number): boolean {
+  if ((d.land[tile] ?? 0) === 0) return true;
   return cfg.terrain[Object.keys(cfg.terrain)[(d.land[tile] ?? 0) - 1] ?? '']?.blocksMove === false;
 }
 
@@ -171,7 +172,12 @@ export class Outside {
     const x = tile.x + 0.5 + ahead.x;
     const y = tile.y + 0.5 + ahead.y;
     this.stamper.put(kitOf(tile.def), ONE, x, level, y, 0, s, 0);
-    if (tile.marked) this.marks.put(_m.makeTranslation(x, level + MARK.up, y));
+    if (tile.marked) this.mark(x, y, level);
+  }
+
+  /** The sign over what is to be dug, a rock or bare ground. */
+  mark(x: number, y: number, level: number): void {
+    this.marks.put(_m.makeTranslation(x, level + MARK.up, y));
   }
 
   /** Gives the otter that was drawn last its drill: into its paws, or on its back. One that digs is drawn at the time `steady`. */

@@ -6,7 +6,7 @@
 import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef } from '../sim/battle/derive';
 import { deviceStatus, homePower } from '../sim/battle/devices';
-import { buildProblem, coverage, takeover } from '../sim/battle/placement';
+import { buildProblem, coverage } from '../sim/battle/placement';
 import { isOpen } from '../sim/battle/research';
 import type { Ctx } from './art';
 import type { Tool } from './controls';
@@ -54,6 +54,11 @@ function keyOf(tool: Tool): string {
   return tool.kind === 'build' || tool.kind === 'carry' ? `${tool.kind} ${tool.def}` : '';
 }
 
+/** How many times as fast as in an ordinary bed wounds heal at so much an hour. */
+export function timesBed(cfg: Board['cfg'], perHour: number): number {
+  return perHour / Math.max(1, ...Object.values(cfg.objects).filter((x) => x.bed && !x.forPatients).map((x) => x.healPerHour));
+}
+
 /** What a room gives, in a few words; '' = it is no room of use. */
 export function roomGives(board: Board, use: string): string {
   const { rooms, mood } = board.cfg.day;
@@ -63,7 +68,7 @@ export function roomGives(board: Board, use: string): string {
   if (def.workFactor !== 1) parts.push(t('layer.work', { n: Math.round(100 * (def.workFactor - 1)) }));
   const feels = def.patients?.mood ?? mood.memories[def.sleepMemory]?.mood ?? 0;
   if (feels > 0) parts.push(t('layer.mood', { n: feels }));
-  if (def.patients && def.patients.pace !== 1) parts.push(t('layer.heals', { n: def.patients.pace }));
+  if (def.patients) parts.push(t('layer.heals', { n: timesBed(board.cfg, def.patients.healPerHour) }));
   return parts.join(' · ');
 }
 
@@ -88,7 +93,6 @@ export function shutTiles(board: Board, tool: Tool): number[] {
   for (let tile = 0; tile < d.deck.length; tile++) {
     if (d.deck[tile] !== 1) continue;
     aboard.push(tile);
-    if (!inHand && takeover(board, 'object', def, tile, turned).down.length > 0) continue;
     if (buildProblem(board, def, tile, turned) === null) for (const x of footprint(object, tile, turned, d.width)) open.add(x);
   }
   return aboard.filter((tile) => !open.has(tile));
@@ -99,7 +103,7 @@ export function sightOf(board: Board): Map<number, number> {
   const out = new Map<number, number>();
   for (const [key, mount] of Object.entries(board.map.mount)) {
     if (mount.wrecked || board.cfg.weapons[mount.def]?.fire === 'arc') continue;
-    for (const c of coverage(board, mount.def, Number(key))) if (c.visible && board.d.deck[c.tile] !== 1) out.set(c.tile, (out.get(c.tile) ?? 0) + 1);
+    for (const tile of coverage(board, mount.def, Number(key))) if (board.d.deck[tile] !== 1) out.set(tile, (out.get(tile) ?? 0) + 1);
   }
   return out;
 }

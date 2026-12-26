@@ -1,3 +1,5 @@
+import type { Board } from '../sim/battle/battle';
+
 /** Tiles the view may go beyond the edge of the map (docs/design/raids-screen.md, 1.12.3). */
 const BEYOND = 2;
 
@@ -74,4 +76,9 @@ export class Camera {
     this.x = held(this.x, this.width / this.scale, width);
     this.y = held(this.y, this.view / this.flat, height);
   }
+}
+
+/** Is nothing of the whole machine left on the screen? */
+export function outOfSight(camera: Camera, { box }: Board['d']): boolean {
+  return camera.screenX(box.x + box.w) <= 0 || camera.screenX(box.x) >= camera.width || camera.screenY(box.y + box.h) <= 0 || camera.screenY(box.y) >= camera.height;
 }

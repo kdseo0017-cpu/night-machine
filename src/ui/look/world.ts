@@ -5,9 +5,10 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { runsUp } from '../doorway';
 import { calendarTick, dutyOf } from '../../sim/battle/calendar';
-import { deviceStatus, homePower, pieceTicks, readFuel, trayVolume } from '../../sim/battle/devices';
+import { deviceStatus, homePower, pieceTicks, heldFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
-import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
+import { bunkersOf } from '../../sim/battle/bunker';
+import { isMarked, isOutside, leftIn, markedTiles } from '../../sim/battle/outside';
 import { isThere } from '../../sim/battle/pastime';
 import { jobTiles, swapSpots } from '../../sim/battle/placement';
 import { hungOn } from '../../sim/battle/rig';
@@ -23,7 +24,8 @@ import { bedUnder } from '../panels';
 import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, shelfPlaces, type OtterPicture, type Show } from '../show';
 import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
 import { flung, type Dying } from './fx';
-import { CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
+import { BUNKER, CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
+import { facing } from './facing';
 import { heartOf, HEARTS, ochre } from './kit/things';
 import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
 import { goods, LIE, monster, otter, stack as stacked, walkway, type Rig, type Words } from './models';
@@ -118,7 +120,7 @@ export class World {
 
   constructor(private readonly scene: THREE.Scene) {
     this.stamper = new Stamper(scene);
-    this.stamper.prepare([CREW, PEBBLE, ...Object.values(KIT), ...HEARTS.flatMap((x) => (x.parts ? [x.kit, x.parts] : [x.kit])), ...ITEMS]);
+    this.stamper.prepare([CREW, PEBBLE, BUNKER, ...Object.values(KIT), ...HEARTS.flatMap((x) => (x.parts ? [x.kit, x.parts] : [x.kit])), ...ITEMS]);
     this.walls = new Walls(scene);
     this.outside = new Outside(scene, this.stamper, this.airs);
   }
@@ -170,6 +172,8 @@ export class World {
     this.furniture(board, show, light);
     this.crops(board, show.now);
     this.ground(board, show, view, sunk);
+    this.eyes = light.eyes;
+    this.bunkers(board, show, view, sunk);
     this.heaps(board, show);
     this.rigs(board, show);
     this.crew(session, board, show, sunk);
@@ -280,7 +284,7 @@ export class World {
         state.makes = o.makes;
       }
       if (def.fuelStore) {
-        state.fuel = Math.min(1, (readFuel(board).store * cfg.fuel.perHour) / cfg.fuel.capacity);
+        state.fuel = Math.min(1, heldFuel(board) / cfg.fuel.capacity);
         state.drive = light.combat;
         state.share = heartShare(b.deck.size).glow * show.surge;
         state.fitted = fitted;
@@ -292,7 +296,6 @@ export class World {
       }
       if (def.gearRack) {
         state.boxes = this.boxes(board, o, show.dt);
-        state.charges = o.holds[cfg.shock.charge] ?? 0;
       }
       if (kit.lidded) {
         const lid = show.lids.of(o.id);
@@ -304,10 +307,11 @@ export class World {
       // One pebble is with whoever throws.
       if (def.players > 0) state.taken = this.games.has(o.tile) ? 1 : 0;
       state.used = def.bed && b.otters.some((q) => bedUnder(board, q)?.id === o.id);
-      // A turned thing has its front to the right, and what lies in it turns with it.
-      const yaw = (o.turned ? -Math.PI / 2 : 0) + (kit.wide && def.w < def.h ? Math.PI / 2 : 0);
-      const across = (px: number, pz: number): number => x + (o.turned ? pz : px);
-      const down = (px: number, pz: number): number => y + (o.turned ? -px : pz);
+      // What lies in it turns with it.
+      const yaw = facing(def, o, kit, d.width);
+      const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+      const across = (px: number, pz: number): number => x + px * cos - pz * sin;
+      const down = (px: number, pz: number): number => y + px * sin + pz * cos;
       stamper.put(kit, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);
       const parts = def.fuelStore && fitted >= 0 ? HEARTS[tier]?.parts : undefined;
       if (parts) stamper.put(parts, this.shape(def.w, def.h, 0, 0), x, 0, y, yaw, state, now);
@@ -448,6 +452,8 @@ export class World {
     this.stamper.put(goodsOf(item), ONE, x, y, z, -yaw, rest(this.piece), now, undefined, size);
   }
   private readonly piece = restState();
+  /** How much the eyes of monsters glow in this picture. */
+  private eyes = 1;
 
   /** What lies outside: rocks, veins and fields of shale. */
   private ground(board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number): void {
@@ -457,6 +463,8 @@ export class World {
     // It lies where whole tiles put it; between two tiles the ground is already on its way.
     const ahead = { x: b.travel.x - show.ground.x, y: b.travel.y - show.ground.y };
     const level = GROUND_Y - sunk;
+    // Nothing lies on bare ground that is dug, but the sign over it.
+    for (const tile of markedTiles(board)) if (tile >= 0 && d.land[tile] === 0) this.outside.mark((tile % width) + 0.5 + ahead.x, Math.floor(tile / width) + 0.5 + ahead.y, level);
     const fieldLeft = (x: number, y: number): number => fieldShare(cfg, b, x + b.travel.x, y + b.travel.y);
     for (let y = Math.max(0, Math.floor(view.y0 - 1)); y < Math.min(d.height, view.y1 + 2); y++) {
       for (let x = Math.max(0, Math.floor(view.x0 - 2)); x < Math.min(width, view.x1 + 2); x++) {
@@ -479,6 +487,33 @@ export class World {
         }
         if (d.field[tile] === 1) this.outside.ground({ ...at, def: 'field', left: fieldLeft(x, y), joins: joinsOf((dx, dy) => d.field[tile + dy * width + dx] === 1), marked: false }, level, ahead);
       }
+    }
+  }
+
+  /** Old bunkers, and the monsters around the one that calls: those stand still until they turn to the machine. */
+  private bunkers(board: Board, show: Show, view: { x0: number; x1: number; y0: number; y1: number }, sunk: number): void {
+    const { b, cfg } = board;
+    const { stamper, state } = this;
+    const { w, h } = cfg.rescue.bunker;
+    const { signal } = b.rescue;
+    const level = GROUND_Y - sunk;
+    const seen = (x: number, y: number, room: number): boolean => x > view.x0 - room && x < view.x1 + room && y > view.y0 - room && y < view.y1 + room + 1;
+    for (const at of bunkersOf(b)) {
+      const [x, y] = [at.x - show.ground.x + w / 2, at.y - show.ground.y + h / 2];
+      if (!seen(x, y, w)) continue;
+      rest(state);
+      state.open = at === signal && signal.phase !== 'open' ? 0 : 1;
+      stamper.put(BUNKER, ONE, x, level, y, 0, state, show.now);
+    }
+    if (signal?.phase !== 'calls') return;
+    for (const [i, m] of signal.guards.entries()) {
+      const [x, y] = [m.x - show.ground.x + 0.5, m.y - show.ground.y + 0.5];
+      if (!seen(x, y, 1)) continue;
+      rest(state);
+      state.seed = i;
+      state.speed = cfg.monsters[m.def]?.speed ?? 0;
+      state.eyes = this.eyes;
+      stamper.put(kitOf(m.def), ONE, x, level, y, hash2(m.x, m.y, 91) * TAU, state, show.now);
     }
   }
 
@@ -605,7 +640,7 @@ export class World {
       rest(state);
       state.seed = i;
       state.geared = p.gear;
-      state.launcher = show.launchers.has(o.id);
+      state.bandaged = o.bleeding === 0 && o.hp < cfg.wounds.injuryOver;
       state.walked = v.walked * STRIDE;
       state.fired = v.fired;
       state.struck = v.hurt > 0 ? (1 - v.hurt) / 4 : 1000;

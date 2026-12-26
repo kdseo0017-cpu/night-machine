@@ -23,6 +23,14 @@ const out = given(4, '') && resolve(given(4, ''));
 const file = resolve(given(5, PAGE));
 if (out) mkdirSync(out, { recursive: true });
 if (file === resolve(PAGE)) built();
+/**
+ * The letters are not those of the player's computer, so words count as fitting only with some room to spare: the page gets
+ * the letters of this machine under the name it asks for first, this much wider. FIT_ROOM=0 = just as they are.
+ */
+const ROOM = Number(process.env.FIT_ROOM ?? 8);
+const HANGUL = 'U+1100-11FF,U+3000-303F,U+3130-318F,U+AC00-D7AF';
+const face = (local, weight, range) => `@font-face { font-family: Pretendard; font-weight: ${weight}; src: local('${local}'); size-adjust: ${100 + ROOM}%; ${range ? `unicode-range: ${range};` : ''} }`;
+const LETTERS = [face('Inter Regular', '100 500'), face('Inter SemiBold', '600'), face('Inter Bold', '700 900'), face('WenQuanYi Zen Hei', '100 900', HANGUL)].join('\n');
 /** What lies over the game on purpose, and what comes and goes over the rest: see tools/check/survey.mjs. */
 const HOW = { covers: '.cover, #menu, #table, #measure, [role=dialog]', lively: '#tip, #say, .waySign, [aria-live]', roomy: { width: 1280, height: 700 } };
 /** Known of the usual arrangement and left as it is. */
@@ -104,6 +112,20 @@ class Part {
     });
   }
 
+  /** Plays on until no otter stands at a tile, and halts at that very moment. */
+  async leaves(tile) {
+    const { game } = this;
+    await game.press('[data-speed="12"]');
+    await game.pause(false);
+    await game.until('the otter there leaves', `(w, { tile, pause }) => {
+      const { width } = w.state.map;
+      if (w.state.battle.otters.some((o) => Math.abs(o.x - (tile % width)) + Math.abs(o.y - Math.floor(tile / width)) <= 1)) return false;
+      if (!document.querySelector(pause).classList.contains('on')) document.querySelector(pause).click();
+      return true;
+    }`, { seconds: 30, arg: { tile, pause: AT.pause } });
+    await game.settled();
+  }
+
   /** The panel of one thing of every kind that is there, by a click on it, with all its pages. */
   async things(only, [nth, of] = [0, 1]) {
     const { game } = this;
@@ -112,19 +134,19 @@ class Part {
     const { width } = state.map;
     const kinds = new Map();
     const add = (kind, tile) => kinds.has(kind) || (only && !only.test(kind)) || kinds.set(kind, Number(tile));
-    for (const o of b.objects) add(o.def, o.tile);
+    // The generator in its middle, where nobody ever stands.
+    for (const o of b.objects) add(o.def, o.def === 'heart' ? o.tile + width + 1 : o.tile);
     for (const [tile, m] of Object.entries(state.map.mount)) add(m.wrecked ? `wreck of ${m.def}` : m.def, tile);
     for (const [tile, w] of Object.entries(state.map.base)) if (!state.map.mount[tile]) add(w.wrecked ? `wreck of ${w.def}` : w.def, tile);
     for (const [tile, c] of Object.entries(b.crops)) add(`crop ${c.def}`, tile);
     for (const j of b.jobs) add(`plan ${j.def || j.kind}`, j.tile);
-    for (const [kind, tile] of [...kinds].filter((_, i) => i % of === nth)) {
-      // An otter that stands there is what the click means.
-      const stands = b.otters.some((o) => Math.abs(o.x - (tile % width)) + Math.abs(o.y - Math.floor(tile / width)) <= 1);
-      if (stands && !only) {
-        console.log(`   ${this.name}: ${kind} left out, an otter stands there`);
-        continue;
-      }
+    // An otter that stands there is what the click means: what has one comes last, when it has gone.
+    const stands = (tile) => b.otters.some((o) => Math.abs(o.x - (tile % width)) + Math.abs(o.y - Math.floor(tile / width)) <= 1);
+    const mine = [...kinds].filter((_, i) => i % of === nth);
+    const later = new Set(only ? [] : mine.filter(([, tile]) => stands(tile)).map(([kind]) => kind));
+    for (const [kind, tile] of [...mine.filter(([kind]) => !later.has(kind)), ...mine.filter(([kind]) => later.has(kind))]) {
       await this.open(`panel of ${kind}`, async () => {
+        if (later.has(kind)) await this.leaves(tile);
         await game.click(tile);
         if (!(await game.sees(AT.info))) throw new Error('a click on it opens no panel');
       }, () => game.free());
@@ -152,6 +174,22 @@ const parts = {
       await p.drawers();
     },
   },
+  call: {
+    save: 'calls',
+    takes: 2,
+    play: async (p) => {
+      await p.measure('somebody calls');
+      await p.open('the call', () => p.game.press('[data-chip="call"]'), () => p.page.keyboard.press('Escape'));
+    },
+  },
+  four: {
+    save: 'four',
+    takes: 2,
+    play: async (p) => {
+      await p.measure('a crew of four');
+      for (const [name, key] of [['work table of four', 'KeyT'], ['the recorder in the log', 'KeyJ']]) await p.open(name, () => p.page.keyboard.press(key), () => p.page.keyboard.press(key));
+    },
+  },
   first: {
     press: AT.start,
     takes: 3,
@@ -177,6 +215,8 @@ const parts = {
       }, () => game.press(AT.loadsBack));
       if (await game.sees(AT.title)) await game.press(AT.options);
       await p.open('table of work', () => game.press(AT.table));
+      // Some of its lines are there only with a smelter and ore.
+      await p.open('dark era window with a smelter', () => game.press(AT.era), () => game.press(AT.era));
       await p.open('research', () => game.press(AT.research));
       await p.open('diary', async () => {
         await game.press(AT.options);
@@ -320,6 +360,15 @@ await sideBySide(chosen, async ({ name, save, press, play }) => {
   const part = new Part(name, game);
   try {
     await game.begin({ save: save && made[save], press });
+    if (ROOM > 0) {
+      await game.page.addStyleTag({ content: LETTERS });
+      const there = await game.page.evaluate(async () => {
+        const all = [...document.fonts];
+        await Promise.allSettled(all.map((x) => x.load('가a')));
+        return all.filter((x) => x.status === 'loaded').length;
+      });
+      if (there < 4) throw new Error('this machine has other letters than Inter and WenQuanYi Zen Hei: name its own in LETTERS, or FIT_ROOM=0');
+    }
     await game.page.evaluate(() => globalThis.nightMachine.rare(500));
     await play(part);
   } catch (e) {

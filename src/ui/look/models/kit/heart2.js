@@ -106,15 +106,15 @@ export function block(m, C, M, inner, seed = 31) {
   const plateAt = (x) => lerp(0.14, 0.34, (x - LEFT) / (RIGHT - LEFT));
   for (const s of [-1, 1]) {
     // Shaded as if the plate lay flat, so that a lamp on one side does not make the two look different.
-    sheet(m, 12, 1, (u, v) => { const x = lerp(LEFT, RIGHT, u); return [x, plateAt(x), s * (v ? inner(x) + 0.06 : WALL - 0.015), 0, 1, 0]; }, tone(C.light, 0.9));
+    sheet(m, 12, 1, (u, v) => { const x = lerp(LEFT, RIGHT, u); return [x, plateAt(x), s * (v ? inner(x) + 0.06 : WALL - 0.015), 0, 1, 0]; }, C.hollow);
     m.box(0, 0.28, s * WALL, RIGHT - LEFT, 0.48, 0.07, C.metal, { top: C.light, bevel: 0.02 });
   }
-  const chance = rng(seed), shale = { ...tone(C.shale, 0.5), r: 0.65 };
+  const chance = rng(seed), shale = { ...tone(C.shale, 0.6), r: 0.65 };
   for (let i = 0; i < STEPS; i++) {
     const s = i % 2 ? 1 : -1, x = lerp(LEFT + 0.12, RIGHT - 0.12, Math.floor(i / 2) / (STEPS / 2 - 1)), y = plateAt(x);
     const near = Math.min(inner(x), WALL - 0.2), deep = WALL - 0.04 - near;
     m.part(`shale${i}`, 0, 0, 0, () => {
-      m.box(x, y + 0.04, s * (near + deep / 2), 0.25, 0.14, deep, tone(shale, 0.5), { bevel: 0.04 });
+      m.box(x, y + 0.04, s * (near + deep / 2), 0.25, 0.14, deep, tone(shale, 0.42), { bevel: 0.04 });
       const rows = Math.max(1, Math.round(deep / 0.24));
       for (let k = 0; k < rows; k++) {
         const size = Math.min(0.17, 0.09 + deep / rows / 5) * (0.92 + 0.16 * chance()), f = shardFaces(chance, size, 0.1, size, 7, { depth: [0.62, 0.92] });

@@ -65,8 +65,8 @@ export function layoutOf(world: World, config: GameConfig): Layout {
     return x >= b.travel.x && y >= b.travel.y && x < b.travel.x + map.width && y < b.travel.y + map.height;
   };
   const orders = b.jobs.flatMap((j): Order[] => {
-    // What goes away for a plan, and repairs, come by themselves.
-    if (j.room !== undefined || j.kind === 'repair') return [];
+    // Repairs come by themselves.
+    if (j.kind === 'repair') return [];
     const order = { at: spot(j.tile), def: j.def, turned: j.turned, more: j.stroke !== undefined && j.stroke !== j.id, got: rounded(j.got), done: round(j.done) };
     if (j.kind === 'demolish') return [{ is: 'demolish', ...order }];
     if (j.kind === 'upgrade') return [{ is: 'upgrade', ...order }];
@@ -74,7 +74,7 @@ export function layoutOf(world: World, config: GameConfig): Layout {
     return [{ is: j.layer === 'crop' ? 'crop' : j.layer === 'deck' ? 'module' : 'build', ...order }];
   });
   return {
-    hour: Math.round((b.startTick + world.clock.colonyTick) / hourTicks(config)),
+    hour: Math.round((b.startTick + world.clock.tick) / hourTicks(config)),
     seed: world.meta.seed,
     tier: b.tier ?? 1,
     modules: b.joined.map((m) => ({ at: [m.x - b.deck.x, m.y - b.deck.y], closed: m.closed })),
@@ -164,7 +164,7 @@ export function furnish(world: World, config: GameConfig, layout: Layout, order:
     else if (o.is === 'upgrade') order({ type: 'generator.upgrade' });
     else if (o.is === 'mountMove') order({ type: 'mount.move', from: tile(o.from as Spot), to: at });
     else order({ type: 'object.move', object: b.objects[o.from as number]?.id ?? -1, tile: at, turned: o.turned });
-    const job = b.jobs.find((j) => !known.has(j.id) && j.tile === at && j.room === undefined);
+    const job = b.jobs.find((j) => !known.has(j.id) && j.tile === at);
     if (job) Object.assign(job, { got: { ...o.got }, done: o.done });
   }
   if (layout.travel.moving) order({ type: 'travel.set', moving: true });

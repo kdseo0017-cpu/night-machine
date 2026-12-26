@@ -1,7 +1,9 @@
 /** The left button chooses, the right one gives orders: every line of the rule for the pointer. What the hand itself does is played in tools/hand-check.mjs. */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
-import { otterFloor } from '../sim/battle/placement';
+import { digAt, inDigReach } from '../sim/battle/outside';
+import { fronts, otterFloor } from '../sim/battle/placement';
 import { Controls } from './controls';
 import { setLang, t, type Lang } from './i18n';
 import { Session } from './session';
@@ -43,13 +45,24 @@ const setup = (armed: boolean) => {
     return what;
   };
   const near = (tile: number): boolean => board.b.otters.some((x) => Math.hypot(x.x - (tile % width), x.y - Math.floor(tile / width)) < 2);
-  const floors = [...board.d.deck.keys()].filter((x) => otterFloor(board, x, 'ordered') && board.d.objectOn[x] === -1 && !board.map.base[String(x)] && !board.b.crops[String(x)] && !near(x));
+  const floors = [...board.d.deck.keys()].filter((x) => otterFloor(board, x, 'ordered') && board.d.objectOn[x] === -1 && !board.map.base[String(x)] && !board.b.crops[String(x)] && !fronts(board).has(x) && !near(x));
   const thing = (is: (def: ReturnType<typeof objectDef>) => boolean): number => board.b.objects.find((x) => is(objectDef(board.cfg, x)) && !near(x.tile))!.tile;
   const gun = Number(Object.keys(board.map.mount)[0]);
   const wall = Number(Object.keys(board.map.base).find((x) => !board.map.mount[x] && !board.map.base[x]!.wrecked && !board.map.base[x]!.door));
   const outside = [...board.d.deck.keys()].find((x) => board.d.deck[x] !== 1 && board.d.land[x] === 0)!;
   return { session, controls, board, o, refused, remarks, left, right, step, floors, thing, gun, wall, outside };
 };
+
+/** A firing step on the deck; one is put there when the start has none. */
+function stepIn(board: Board, floors: readonly number[], thing: (is: (def: ReturnType<typeof objectDef>) => boolean) => number): number {
+  const { b, cfg } = board;
+  const there = b.objects.find((x) => objectDef(cfg, x).firingStep)?.tile;
+  if (there !== undefined) return there;
+  const at = floors[0]!;
+  b.objects.push({ ...structuredClone(b.objects.find((x) => x.tile === thing((d) => d.rackVolume > 0))!), id: 99999, def: 'firingStep', tile: at, holds: {} });
+  b.objectsRev++;
+  return at;
+}
 
 describe('an armed otter is chosen', () => {
   it('the right button sends it, the next one takes over, and it stays chosen', () => {
@@ -73,13 +86,7 @@ describe('an armed otter is chosen', () => {
   it('goes to a firing step; the reach is shown while the mouse is over it', () => {
     const { session, controls, o, right, thing, floors } = setup(true);
     const board = session.board();
-    let at = board.b.objects.find((x) => objectDef(board.cfg, x).firingStep)?.tile;
-    if (at === undefined) {
-      const { b } = board;
-      at = floors[0]!;
-      b.objects.push({ ...structuredClone(b.objects.find((x) => x.tile === thing((d) => d.rackVolume > 0))!), id: 99999, def: 'firingStep', tile: at, holds: {} });
-      b.objectsRev++;
-    }
+    const at = stepIn(board, floors, thing);
     controls.hover = at;
     expect(signsOf(session.board(), controls).fire).toEqual({ def: 'firingStep', tile: at });
     expect(right(at)).toBe('sent');
@@ -108,22 +115,41 @@ describe('an armed otter is chosen', () => {
     expect([o.order, board.b.jobs.length]).toEqual([floors[0], 1]);
   });
 
-  it('the left button opens the window of a turret, a machine and furniture, and the right one still sends it', () => {
-    const { session, controls, board, o, left, right, thing, gun, floors } = setup(true);
-    for (const tile of [gun, thing((d) => d.device !== undefined && !d.onHull), thing((d) => d.rackVolume > 0)]) {
+  it('a left click on a thing chooses that thing as if nobody had been chosen, and lets go of the otter', () => {
+    const { session, controls, board, o, left, right, thing, gun, wall, floors, step } = setup(true);
+    const rock = [...board.d.land.keys()].find((x) => board.d.land[x] !== 0 && board.d.deck[x] !== 1)!;
+    const chosen = (): unknown[] => [controls.selected, controls.sent(board), controls.inspected, controls.floor, signsOf(session.board(), controls)];
+    for (const tile of [gun, wall, rock, thing((d) => d.device !== undefined && !d.onHull), thing((d) => d.rackVolume > 0)]) {
+      controls.reset();
       left(tile);
-      expect([controls.inspected, controls.floor, controls.sent(board), o.order]).toEqual([tile, false, o.id, -1]);
+      const plain = chosen();
+      controls.reset();
+      controls.choose(session, o.id);
+      // Slowly: two quick clicks pick all turrets of a kind.
+      const later = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 5000);
+      left(tile);
+      later.mockRestore();
+      expect(chosen()).toEqual(plain);
+      expect([controls.selected, controls.inspected, o.order]).toEqual([-1, tile, -1]);
+      // Its words beside the mouse are gone too, and the right button sends nobody.
+      controls.hover = floors[2]!;
+      expect(tileHtml(session, board, controls)).not.toContain('Send');
+      expect(right(floors[2]!)).toBe('back');
+      step();
+      expect(o.order).toBe(-1);
+      controls.closePanel();
+      expect(controls.selected).toBe(-1);
     }
-    controls.hover = floors[2]!;
-    expect(tileHtml(session, board, controls)).toContain('Send');
-    expect(right(floors[2]!)).toBe('sent');
-    expect(o.order).toBe(floors[2]);
-    // The window closed, by its cross, by Escape or by another click on the thing: the otter is the one that is chosen.
-    controls.back(board);
-    expect([controls.selected, controls.inspected]).toEqual([o.id, -1]);
-    left(gun);
-    left(gun);
-    expect([controls.selected, controls.inspected]).toEqual([o.id, -1]);
+  });
+
+  it('a firing step that is chosen shows no field of fire', () => {
+    const { session, controls, o, left, thing, floors } = setup(true);
+    const board = session.board();
+    const at = stepIn(board, floors, thing);
+    left(at);
+    expect([controls.selected, controls.inspected, signsOf(session.board(), controls).fire]).toEqual([-1, at, null]);
+    controls.choose(session, o.id);
+    expect(signsOf(session.board(), controls).fire).toEqual({ def: 'firingStep', tile: at });
   });
 
   it('the left button on bare floor means nothing, on another otter it chooses that one, off the machine it lets go', () => {
@@ -132,20 +158,19 @@ describe('an armed otter is chosen', () => {
     expect([controls.selected, controls.inspected, o.order, refused]).toEqual([o.id, -1, -1, []]);
     const other = board.b.otters[1]!;
     left(Math.round(other.y) * board.d.width + Math.round(other.x));
-    expect(controls.selected).not.toBe(o.id);
-    expect(controls.selected).toBeGreaterThanOrEqual(0);
+    expect([controls.selected, controls.inspected]).toEqual([other.id, -1]);
     controls.reset();
     controls.selected = o.id;
     left(outside);
     expect([controls.selected, controls.sent(board), controls.inspected]).toEqual([-1, -1, -1]);
   });
 
-  it('a click on itself keeps it chosen', () => {
-    const { controls, board, o, left } = setup(true);
-    // Whatever lies under it may open on the way: it is still the one that is sent about.
+  it('a click on itself keeps it chosen where nothing lies under it', () => {
+    const { controls, board, o, left, floors } = setup(true);
+    Object.assign(o, { x: floors[0]! % board.d.width, y: Math.floor(floors[0]! / board.d.width) });
     for (let i = 0; i < 3; i++) {
-      left(Math.round(o.y) * board.d.width + Math.round(o.x));
-      expect(controls.sent(board)).toBe(o.id);
+      left(floors[0]!);
+      expect([controls.sent(board), controls.inspected]).toEqual([o.id, -1]);
     }
   });
 
@@ -178,6 +203,37 @@ describe('an otter at work is chosen', () => {
     expect(controls.wipes(board, true)).toBe(null);
     expect(right(floors[0]!)).toBe('order');
     expect([o.errand, board.b.jobs.length]).toEqual([{ at: 'job', id: board.b.jobs[0]!.id }, 1]);
+  });
+
+  it('a right click on ground or a rock that is marked for digging sends it there', () => {
+    const { session, controls, board, o, right, step, refused, remarks } = setup(false);
+    const all = [...board.d.land.keys()].filter((x) => digAt(board, x) && inDigReach(board, x));
+    for (const tile of [all.find((x) => board.d.land[x] === 0)!, all.find((x) => board.d.land[x] !== 0)!]) {
+      expect(right(tile)).toBe('order');
+      expect([o.errand?.id === tile, remarks.length]).toEqual([false, 1]);
+      remarks.length = 0;
+      session.send({ type: 'dig.mark', tiles: [tile], on: true });
+      step();
+      expect(right(tile)).toBe('order');
+      expect([o.errand, controls.selected, refused, remarks]).toEqual([{ at: 'dig', id: tile }, o.id, [], []]);
+    }
+  });
+});
+
+describe('an otter at work is chosen', () => {
+  it('a left click on a thing or on another otter chooses that one alone', () => {
+    const { controls, board, o, left, gun, thing } = setup(false);
+    for (const tile of [gun, thing((d) => d.rackVolume > 0)]) {
+      controls.reset();
+      controls.selected = o.id;
+      left(tile);
+      expect([controls.selected, controls.inspected]).toEqual([-1, tile]);
+    }
+    controls.reset();
+    controls.selected = o.id;
+    const other = board.b.otters[1]!;
+    left(Math.round(other.y) * board.d.width + Math.round(other.x));
+    expect([controls.selected, controls.inspected]).toEqual([other.id, -1]);
   });
 });
 

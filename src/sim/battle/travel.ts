@@ -1,13 +1,15 @@
 /**
- * Driving: anchored or moving, with a few seconds in between. The machine stays on its map tiles and never turns; it
+ * Driving: anchored or moving, with a few seconds in between, in which its turrets are silent. The lever has no say in it: the
+ * machine drives, starts and anchors with it up or down [director 2026-12-26]. It stays on its map tiles and never turns; it
  * drives along a straight line in steps from tile to tile, and with every step the ground outside passes one tile the
  * other way, and with it every monster that is on its feet there. Monsters that hold on to the hull, push behind those
- * that do, or are inside move along with the machine.
+ * that do, or are inside move along with the machine. A shell in the air belongs to the one or the other (guns.ts).
  */
 import type { CommandResult } from '../../core/types';
 import type { TileIndex } from '../map/types';
 import { DIAGONAL_STEP, STRAIGHT_STEP } from '../pathfinding/types';
 import { halt, ticks, type Battle, type Board } from './battle';
+import { shutsOff } from './bunker';
 import { calendarTick, hourTicks, skyAt, type Sky } from './calendar';
 import { layGround } from './derive';
 import { fuelAtHand, hasFuel, readFuel } from './devices';
@@ -53,6 +55,16 @@ export function isBound({ phase, leaving }: Travel, moving: boolean): boolean {
 /** Does it stand only until somebody has brought fuel, with a way still to go? */
 export function awaitsFuel(travel: Travel): boolean {
   return travel.way !== null && !isBound(travel, true);
+}
+
+/** In a raid a machine that ran dry goes on only at the player's order: folding costs seconds in which no turret fires [ops 2026-12-26, for testing]. */
+function awaitsOrder(g: Board): boolean {
+  return g.b.raid !== null && awaitsFuel(g.b.travel);
+}
+
+/** Does the anchor fold or go down? In these seconds no turret fires; otters do [director 2026-12-26]. */
+export function anchorMoves({ phase }: Travel): boolean {
+  return phase === 'folding' || phase === 'lowering';
 }
 
 /** Calls everybody in before the anchors fold, or calls that off again. */
@@ -134,16 +146,34 @@ function aim(g: Battle): boolean {
     goBeyond(travel, way);
   }
   const all = Math.max(Math.abs(way.dx), Math.abs(way.dy));
-  const at = way.made++;
-  travel.step.dx = along(way.dx, at + 1, all) - along(way.dx, at, all);
-  travel.step.dy = along(way.dy, at + 1, all) - along(way.dy, at, all);
+  const dx = along(way.dx, way.made + 1, all) - along(way.dx, way.made, all);
+  const dy = along(way.dy, way.made + 1, all) - along(way.dy, way.made, all);
+  // In the dark nothing stops it.
+  if (!noRest(g, skyNow(g)) && shutsOff(g, travel, { x: travel.x + dx, y: travel.y + dy })) return false;
+  way.made++;
+  travel.step.dx = dx;
+  travel.step.dy = dy;
   return true;
 }
 
-/** Why a machine that stands cannot set out at all, or null. With no raid on, departing raises the lever by itself. */
+/** The last place on the straight way to a goal to which the machine may go: it stops before the monsters around a bunker (./bunker.ts, `shutsOff`), but for nothing in the dark. */
+export function goalBefore(g: Board, sky: Sky, x: number, y: number): { x: number; y: number } {
+  const from = nextStop(g.b.travel);
+  if (!g.b.rescue.signal || noRest(g, sky)) return { x, y };
+  const [dx, dy] = [x - from.x, y - from.y];
+  const all = Math.max(Math.abs(dx), Math.abs(dy));
+  let last = from;
+  for (let made = 1; made <= all; made++) {
+    const next = { x: from.x + along(dx, made, all), y: from.y + along(dy, made, all) };
+    if (shutsOff(g, last, next)) return last;
+    last = next;
+  }
+  return last;
+}
+
+/** Why a machine that stands cannot set out at all, or null. */
 function startProblem(g: Board): string | null {
   if (isBound(g.b.travel, true)) return null;
-  if (g.b.leverDown && g.b.raid) return 'leverDown';
   return hasFuel(g) ? null : 'noFuel';
 }
 
@@ -171,18 +201,20 @@ function isHere(travel: Travel, x: number, y: number): boolean {
 }
 
 /** Why the machine does not set out for a place, or null: it is there already, or its fuel does not reach. In the dark it only has to get away. */
-export function goalProblem(g: Board, sky: Sky, x: number, y: number): string | null {
+export function goalProblem(g: Board, sky: Sky, toX: number, toY: number): string | null {
   const { travel } = g.b;
+  const { x, y } = goalBefore(g, sky, toX, toY);
   const goal = goalOf(travel);
-  if (goal?.x === x && goal.y === y) return 'unchanged';
+  if (goal?.x === x && goal.y === y && !awaitsOrder(g)) return 'unchanged';
   // Pointing at the machine itself means to stop there. In the dark it does not stop.
   if (isHere(travel, x, y)) return travel.way && !noRest(g, sky) ? null : 'unchanged';
   return startProblem(g) ?? (!noRest(g, sky) && !reaches(g, x, y) ? 'fuelShort' : null);
 }
 
 /** The player points at a place. */
-export function setGoal(g: Battle, x: number, y: number): CommandResult {
+export function setGoal(g: Battle, toX: number, toY: number): CommandResult {
   const from = nextStop(g.b.travel);
+  const { x, y } = goalBefore(g, skyNow(g), toX, toY);
   if (isHere(g.b.travel, x, y)) {
     anchorNow(g);
     return OK;
@@ -201,18 +233,22 @@ export function orderProblem(g: Battle, order: { x: number; y: number } | { dx: 
   if ('x' in order) return goalProblem(g, skyNow(g), order.x, order.y);
   if ('moving' in order) return isBound(travel, order.moving) && !(awaitsFuel(travel) && !order.moving) ? 'unchanged' : order.moving ? startProblem(g) : null;
   const { way } = travel;
-  return way?.on && way.dx === order.dx && way.dy === order.dy ? 'unchanged' : startProblem(g);
+  return way?.on && way.dx === order.dx && way.dy === order.dy && !awaitsOrder(g) ? 'unchanged' : startProblem(g);
 }
 
-/** The player departs in the direction the machine last had, or anchors. */
+/** The player departs in the direction the machine last had, or has it go on with the way it kept when the fuel ran out in a raid, or anchors. */
 export function setTravel(g: Battle, moving: boolean): CommandResult {
   const { dx, dy } = g.b.travel.course;
+  if (moving && awaitsOrder(g)) {
+    setOut(g);
+    return OK;
+  }
   if (moving) return take(g, dx, dy, true);
   anchorNow(g);
   return OK;
 }
 
-/** The machine is to stand: the lever went down, or the player says so. */
+/** The machine is to stand. */
 export function anchorNow(g: Battle): void {
   const { travel } = g.b;
   if (travel.leaving) setLeaving(g, false);
@@ -235,7 +271,7 @@ export function runDry(g: Battle): void {
 
 /** Is there enough in the generator again to go on: for the rest of the way, or until somebody can bring more? In the dark any piece will do. */
 function goesOn(g: Battle): boolean {
-  if (!hasFuel(g) || g.b.leverDown) return false;
+  if (!hasFuel(g)) return false;
   const rest = ticksToGoal(g) / hourTicks(g.config);
   return noRest(g, skyNow(g)) || readFuel(g).store >= Math.min(rest, g.cfg.fuel.urgentHours) || !fuelAtHand(g);
 }
@@ -244,10 +280,20 @@ function goesOn(g: Battle): boolean {
 // Rolling
 // ------------------------------------------------------------------------------------------------
 
-/** One tick of folding, driving or lowering, on the real clock. */
+/** One tick of folding, driving or lowering. */
 export function runTravel(g: Battle): void {
   const { travel } = g.b;
-  if (awaitsFuel(travel) && goesOn(g)) return setOut(g);
+  if (!awaitsFuel(travel)) delete travel.fueled;
+  else if (goesOn(g)) {
+    if (!g.b.raid) {
+      delete travel.fueled;
+      return setOut(g);
+    }
+    if (!travel.fueled) {
+      travel.fueled = true;
+      g.ctx.emit({ type: 'travel.fueled' });
+    }
+  }
   if (travel.phase === 'anchored') {
     if (!travel.leaving || outsiders(g).length > 0) return;
     setLeaving(g, false);
@@ -302,6 +348,11 @@ function passGround(g: Battle): void {
   const carried = b.monsters.filter((m) => onGround(g, m));
   b.travel.x += dx;
   b.travel.y += dy;
+  for (const s of b.shells) {
+    if (!s.ground) continue;
+    s.x -= dx;
+    s.y -= dy;
+  }
   crushRocks(g);
   unmarkUnder(g);
   layGround(d, b, g.config);

@@ -3,10 +3,12 @@ import { JOBS, SKILLS, type GameConfig, type Skill } from '../../config';
 import type { World } from '../../core/types';
 import type { GameEvent } from '../types';
 import { counting, type Board } from './battle';
+import { cropGives } from './crops';
 import { objectDef, roomAt } from './derive';
 import { homePower, inputsOf, litCrops, stockFor } from './devices';
 import { inside, rooted } from './goods';
 import type { BattleMark } from './invariants';
+import { powerUse, readPower } from './power';
 import { outputOf } from './tier';
 import { leastShare, shareFor } from './turns';
 import type { BattleState } from './types';
@@ -50,6 +52,8 @@ export function checkSkills(world: World, config: GameConfig): string[] {
     if (o.trade !== undefined && !(Object.hasOwn(JOBS, o.trade) && whole(o.age ?? -1) && o.talents)) out.push(`otter ${o.id} is a ${o.trade} of ${o.age}`);
     if (o.coat && b.otters.some((x) => x.id < o.id && x.name === o.name)) out.push(`otter ${o.id} is another ${o.name}`);
     if (!whole(o.misses)) out.push(`otter ${o.id} has missed ${o.misses} times`);
+    // It fires within the tick in which the gun is ready, or it is ready and waits.
+    if (!(o.reload > -1)) out.push(`otter ${o.id} has ${o.reload} ticks to its next shot`);
   }
   return out;
 }
@@ -58,7 +62,7 @@ export function checkSkills(world: World, config: GameConfig): string[] {
 export function checkHospital(world: World, config: GameConfig): string[] {
   const b = world.state.battle;
   if (!b) return [];
-  const hospital = new Set(b.objects.filter((x) => objectDef(config.battle, x).patientPace > 0).map((x) => x.id));
+  const hospital = new Set(b.objects.filter((x) => objectDef(config.battle, x).forPatients).map((x) => x.id));
   return b.otters.flatMap((o) => [
     ...(hospital.has(o.bed) && !o.care && !o.down && o.activity !== 'cure' ? [`otter ${o.id} is fit and in hospital bed ${o.bed}`] : []),
     ...(Number.isInteger(o.nursed) && o.nursed >= 0 && o.nursed < config.battle.skills.speed.length ? [] : [`otter ${o.id} was nursed at level ${o.nursed}`]),
@@ -73,9 +77,24 @@ export function checkCrops(world: World, config: GameConfig): string[] {
     const def = config.battle.day.crops[crop.def];
     if (!def) out.push(`nobody knows the crop ${crop.def} on ${tile}`);
     else if (!(crop.grown >= 0 && crop.grown <= def.hours && crop.peak >= 0 && crop.peak <= def.hours)) out.push(`the crop on ${tile} has grown ${crop.grown} of ${def.hours} hours, at most ${crop.peak}`);
+    if (crop.now && cropGives(config.battle, crop) === 0) out.push(`the crop on ${tile} is to be harvested, and gives nothing`);
     if (!crop.sown && (crop.grown !== 0 || crop.peak !== 0)) out.push(`what is not sown on ${tile} has grown`);
   }
   return out;
+}
+
+/** What the home takes while the turrets live on what it leaves over; null = they do not. */
+export function homeInRaid(g: Board | null): number | null {
+  return g && g.b.raid && !g.b.leverDown && g.b.fuel.running ? readPower(g).home : null;
+}
+
+/** Home first: with the lever up the turrets that are on have at most what it left over. `before` = what it took a tick ago; it may have begun or ended something since. */
+export function checkShares(before: number | null, g: Board | null): string[] {
+  const now = homeInRaid(g);
+  if (!g || before === null || now === null) return [];
+  const { output, on } = powerUse(g);
+  const firing = on.reduce((sum, x) => sum + x.draw, 0);
+  return firing > output - Math.min(before, now) + 1e-6 ? [`turrets have ${firing} of ${output} beside a home that takes ${before}, then ${now}`] : [];
 }
 
 /**
@@ -86,13 +105,13 @@ export function checkCrops(world: World, config: GameConfig): string[] {
 export function checkHome(before: BattleMark, g: Board): string[] {
   const { b, cfg } = g;
   const out: string[] = [];
-  const { engine, cooling, cooled, growing, lit, demand, share } = homePower(g);
+  const { cooling, cooled, growing, lit, demand, share } = homePower(g);
   const most = outputOf(g);
-  if (engine <= most && engine + cooling + growing + demand * share > most + 1e-9) out.push(`home takes ${engine} + ${cooling} + ${growing} + ${demand * share} of ${most}`);
+  if (cooling + growing + demand * share > most + 1e-9) out.push(`home takes ${cooling} + ${growing} + ${demand * share} of ${most}`);
   if (b.leverDown && cooling + growing + demand > 0) out.push('home has power with the lever down');
   for (const o of b.objects) {
     const { coolDraw } = objectDef(cfg, o);
-    if (coolDraw > 0 && !b.leverDown && !cooled.has(o.id) && lit.size > 0 && engine + cooling + coolDraw <= most) out.push(`lamps burn while freezer rack ${o.id} is without power`);
+    if (coolDraw > 0 && !b.leverDown && !cooled.has(o.id) && lit.size > 0 && cooling + coolDraw <= most) out.push(`lamps burn while freezer rack ${o.id} is without power`);
     const room = objectDef(cfg, o).device?.recipes?.[o.makes]?.room;
     if (room && o.progress > 0 && !before.begun.includes(o.id) && roomAt(g.d, o.tile)?.use !== room) out.push(`${o.makes} is begun at ${o.id}, which is in no ${room}`);
   }

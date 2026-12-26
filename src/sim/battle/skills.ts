@@ -88,6 +88,12 @@ export function hitBonus(g: Board, o: Otter): number {
   return (o.skills.shooting.level - zero) * perLevel;
 }
 
+/** How much faster than its record a gun fires in the hands of this otter: 1 = just as fast. */
+export function shotRate(g: Board, o: Otter): number {
+  const { fastFrom, faster } = g.cfg.skills.shooting;
+  return 1 + faster * Math.max(0, o.skills.shooting.level - fastFrom);
+}
+
 const HALVINGS = 64;
 /** What is left of all runs when the rest of them no longer counts. */
 const TRIFLE = 1e-15;
