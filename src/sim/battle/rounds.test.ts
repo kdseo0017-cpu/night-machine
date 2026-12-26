@@ -298,7 +298,7 @@ describe('who loads it', () => {
     expect([...who]).toEqual([o!.id]);
   });
 
-  it('comes before other work when little is left, and is filled by whoever may haul between the alarm and the lever', () => {
+  it('comes before other work when little is left, and is filled by whoever may haul between the alarm and the fight', () => {
     // One otter works, building has the higher mark, and there is something to build.
     const first = (store: number): string => {
       const t = make();
@@ -318,12 +318,12 @@ describe('who loads it', () => {
     give(t, { tile: t.at(5, 5) }, ROUND, 400);
     for (const o of t.b.otters) o.marks.hauling = 'helping';
     t.b.otters[0]!.marks.hauling = 'never';
-    siege(t);
+    // The monsters are on their way, out of reach.
+    siege(t, [[Math.ceil(B.weapons[GUN]!.range) + 20, 0]]);
     for (const key of Object.keys(t.b.magazines)) setAmmo(t, Number(key), FULL - 20);
     const seen = new Set<number>();
     const loaded = new Set<number>();
     let most = 0;
-    // They fire meanwhile.
     for (let i = 0; i < t.seconds(60); i++) {
       for (const e of eventsOf(t.run(1), 'turret.loaded')) loaded.add(e.tile);
       for (const x of loaders(t)) seen.add(x.id);
@@ -332,6 +332,40 @@ describe('who loads it', () => {
     expect(loaded.size).toBe(3);
     expect(seen.has(t.b.otters[0]!.id)).toBe(false);
     expect(most).toBe(t.b.otters.length - 1);
+  });
+
+  it('keeps nobody from the walls in a fight with the lever up, and is loaded only when little is left', () => {
+    const { ammo: _, ...rest } = B.weapons[GUN]!;
+    const free: Partial<BattleConfig> = { weapons: { ...B.weapons, [GUN]: { ...rest, ammo: null } } };
+    const hurt = [[1, 0], [3, 0], [5, 0], [0, 2], [0, 5]] as const;
+    /** Ticks until the walls are whole, with three turrets that fire all the time. */
+    const mended = (over: Partial<BattleConfig>, store: number): number => {
+      const t = make(over, { turrets: [[8, 0], [0, 0], [0, 8]].map(([x, y]) => ({ def: GUN, x: x!, y: y! })) });
+      give(t, { tile: t.at(5, 5) }, ROUND, 400);
+      siege(t, [[12, -3], [-4, 4]]);
+      setAll(t, { armed: false });
+      for (const [x, y] of hurt) t.b.damage[String(t.at(x, y))] = B.structures.wall!.hp / 2;
+      const keys = Object.keys(t.b.magazines).map(Number);
+      for (const key of keys) setAmmo(t, key, store);
+      const most = Math.max(1, Math.floor(t.b.otters.length * B.ammo.crewShare));
+      let [ticks, fired] = [0, 0];
+      let was: number[] = [];
+      t.until(() => {
+        ticks++;
+        fired += t.b.used[ROUND] ?? 0;
+        // Whoever sets out goes to a turret under the bound, and nobody leaves a wall for it.
+        for (const o of loaders(t)) if (!was.includes(o.id) && t.b.raid?.begun) expect(left(t, o.haul!.to.id)).toBeLessThan(FULL * B.ammo.raidCallBelow);
+        was = loaders(t).map((o) => o.id);
+        expect(was.length).toBeLessThanOrEqual(most);
+        return Object.keys(t.b.damage).length === 0;
+      }, t.seconds(600));
+      expect(t.b.leverDown).toBe(false);
+      if (keys.length > 0) expect(fired).toBeGreaterThan(0);
+      return ticks;
+    };
+    const plain = mended(free, 0);
+    expect(mended({}, FULL)).toBeLessThanOrEqual(plain * 1.1);
+    expect(mended({}, Math.floor(FULL / 5))).toBeLessThanOrEqual(plain * 1.5);
   });
 
   it('is loaded in turn after a raid too, as long as the lever is down', () => {

@@ -338,6 +338,7 @@ export function runTurrets(g: Battle): void {
     claims.push({ tile, draw, held: since >= 0 && g.tick - since < hold, ...urgency(weapon, tile, target, draw) });
   }
   if (claims.length === 0) return;
+  if (b.raid) b.raid.begun = true;
 
   const on = givePower(readPower(g).spare, claims);
   let changed = false;

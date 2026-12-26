@@ -430,6 +430,8 @@ export interface RaidState {
   oldHoles: TileIndex[];
   /** Tick on which a monster last walked, struck, pushed or lost health. */
   lively: number;
+  /** The fight has begun: a turret has had a target, or a monster has gone for a wall. Left out until then. */
+  begun?: true;
   /** As in its record. */
   rescue: boolean;
 }

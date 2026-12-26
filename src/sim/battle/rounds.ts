@@ -39,6 +39,11 @@ export interface AmmoReading {
   coming: number;
 }
 
+/** Is there a fight, or are the otters called to one? Before that there is time to fill every store. */
+export function isFight(b: BattleState): boolean {
+  return b.leverDown || b.raid?.begun === true;
+}
+
 /** The store of the turret that takes this tile; null when there is none, for a wreck, and for one that needs no ammunition. */
 export function readAmmo(g: Board, tile: TileIndex): AmmoReading | null {
   const mount = mountAt(g, tile);
@@ -50,7 +55,7 @@ export function readAmmo(g: Board, tile: TileIndex): AmmoReading | null {
   const most = ammo.holds * ammo.shots;
   const coming = g.b.otters.reduce((sum, { haul }) => sum + (haul?.to.at === 'mount' && haul.to.id === mount.tile ? haul.amount : 0), 0);
   const { callBelow, raidCallBelow } = g.cfg.ammo;
-  return { tile: mount.tile, item: ammo.item, pieces, holds: ammo.holds, shots, most, share: Math.min(1, shots / most), calls: pieces < ammo.holds * (g.b.leverDown ? raidCallBelow : callBelow), coming };
+  return { tile: mount.tile, item: ammo.item, pieces, holds: ammo.holds, shots, most, share: Math.min(1, shots / most), calls: pieces < ammo.holds * (isFight(g.b) ? raidCallBelow : callBelow), coming };
 }
 
 /** Pieces of an item in the stores of all turrets: they are spoken for and count for no stock. */
