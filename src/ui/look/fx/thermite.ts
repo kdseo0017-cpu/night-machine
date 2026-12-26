@@ -99,7 +99,7 @@ const FALLS = {
 /** Size of a lump in the air, against its size on the ground. */
 const BULK = { great: 2.3, middle: 1, small: 0.55 } as const;
 /** The blow of a great lump: seconds its dust stands, puffs, tiles it is kicked, sparks and heavy drops that splash out. */
-const BLOW = { lasts: 0.7, puffs: 13, far: 1.15, sparks: 46, drops: 16 } as const;
+const BLOW = { lasts: 0.7, puffs: 13, jets: 9, far: 1.15, sparks: 46, drops: 16 } as const;
 /** Cold gas: at the mouth, and where the canister comes apart. */
 const GAS: PlumeLook = { ignite: 0, burn: [0, 0.01], thin: [0.7, 2.5], fire: 0, toe: [1, 1], inner: 0, calm: { fire: 0, shift: 0 }, soot: [0.5, 0.49, 0.47], pale: [0.52, 0.51, 0.49] };
 
@@ -248,11 +248,11 @@ export class Thermite implements Guest {
     this.soaks = new Soaks(stage.over, 150, -2);
     this.embers = new Embers(stage.scene, quality === 'light' ? 3072 : 8192, 7, wind);
     this.beads = new Embers(stage.scene, quality === 'light' ? 1024 : 3072, 7, wind, BEAD);
-    this.veils = new Veils(stage.scene, 150, 5, wind, [wind[0] * 0.5, wind[1] * 0.5], LUMP);
+    this.veils = new Veils(stage.scene, 100 + 60 * posts.length, 5, wind, [wind[0] * 0.5, wind[1] * 0.5], LUMP);
     this.rings = new Rings(stage.over, -30);
     this.bends = posts.map(() => new Bend(stage.over));
     this.guns = posts.map((p, i) => ({ ...p, clock: LOAD - 2 - i * 2.2, since: -1, aim: 0, next: 0, target: { x: p.x, y: p.y }, bright: 1 }));
-    void this.unpack('root', FIRE).then((b) => (this.roots = b && new Roots(stage.over, 150, b, 1, WIND.angle)));
+    void this.unpack('root', FIRE).then((b) => (this.roots = b && new Roots(stage.over, 100 + 60 * posts.length, b, 1, WIND.angle)));
     void this.unpack('puff').then((b) => (this.gas = b && new Plumes(stage.over, b, GAS, 4 + posts.length * (SHOT.collar + 1), 3)));
   }
 
@@ -793,7 +793,7 @@ export class Thermite implements Guest {
     return w ? [w.x + l.at[0], l.at[1], w.y + l.at[2]] : l.at;
   }
 
-  draw(s: Strokes, { calm, rig }: { ground: number; sun: number; calm: boolean; rig: LightRig }): void {
+  draw(s: Strokes, { calm, rig, sun }: { ground: number; sun: number; calm: boolean; rig: LightRig }): void {
     const { models, soaks, veils } = this;
     models.begin();
     for (const g of this.guns) pose(models, this.stand(g));
@@ -828,8 +828,8 @@ export class Thermite implements Guest {
     veils.begin();
     this.roots?.begin();
     for (const b of this.bursts) this.tears(b, calm);
-    for (const b of this.blows) this.dust(s, b);
-    for (const l of this.lumps) this.lump(s, l, calm);
+    for (const b of this.blows) this.dust(s, b, sun);
+    for (const l of this.lumps) this.lump(s, l, calm, sun);
     this.wade();
     veils.end();
     this.embers.show(this.now);
@@ -997,20 +997,36 @@ export class Thermite implements Guest {
   }
 
   /** Earth that a great lump kicks up: low, brown, torn, further on the way it came. */
-  private dust(s: Strokes, b: Blow): void {
+  private dust(s: Strokes, b: Blow, sun: number): void {
     const u = b.age / BLOW.lasts;
     s.from(true);
+    // Jets of earth, low and flat, over the light on the ground; the lump lights them from where they start.
+    for (let i = 0; i < BLOW.jets; i++) {
+      const h = (k: number): number => hash2(i, b.seed, k);
+      const a = b.way + ((i + 0.2 + 0.6 * h(101)) / BLOW.jets - 0.5) * TAU;
+      const grown = 1 - Math.exp(-b.age * 11);
+      const left = smoothstep(0, 0.03, b.age) * (1 - smoothstep(0.3 + 0.25 * h(102), 0.7 + 0.3 * h(102), u));
+      const out = 0.12 + 0.3 * grown;
+      this.roots?.put({
+        x: b.x + Math.cos(a) * out, y: GROUND_Y + 0.05, z: b.z + Math.sin(a) * out, size: (0.4 + 0.34 * h(103)) * (1 + 0.3 * Math.cos(a - b.way)) * (0.3 + 0.7 * grown), t: h(104) * 40 + b.age * 2.2, mirrored: h(105) > 0.5,
+        turn: a - WIND.angle + (h(106) - 0.5) * 0.5, heat: 0.2 * Math.exp(-b.age * 5), smoke: 1.5 * left, earth: 1,
+      });
+    }
     for (let i = 0; i < BLOW.puffs; i++) {
       const h = (k: number): number => hash2(i, b.seed, k);
       const a = b.way + ((i + h(91)) / BLOW.puffs - 0.5) * TAU;
       const run = BLOW.far * (0.35 + 0.65 * h(92)) * (1 + 0.45 * Math.cos(a - b.way)) * (1 - Math.exp(-b.age * 9));
       const left = smoothstep(0, 0.03, b.age) * (1 - smoothstep(0.25 + 0.3 * h(93), 0.6 + 0.4 * h(93), u));
-      s.smoke(b.x + Math.cos(a) * run + wind[0] * 0.5 * b.age, GROUND_Y + 0.18 + 0.5 * h(94) * u, b.z + Math.sin(a) * run + wind[1] * 0.5 * b.age, 0.35 + 0.4 * h(95) + 0.8 * u, [0.34, 0.235, 0.145], 1, 0.8 * left, h(96) * TAU, i + b.seed, 0.4);
+const x = b.x + Math.cos(a) * run + wind[0] * 0.5 * b.age;
+      const z = b.z + Math.sin(a) * run + wind[1] * 0.5 * b.age;
+      const y = GROUND_Y + 0.14 + 0.22 * h(94) * u;
+      const size = 0.3 + 0.35 * h(95) + 0.65 * u;
+      s.smoke(x, y, z, size, [0.2 + 0.12 * sun, 0.125 + 0.1 * sun, 0.07 + 0.07 * sun], 1, 0.92 * left, h(96) * TAU, i + b.seed, 0.4);
     }
     s.from(false);
   }
 
-  private lump(s: Strokes, l: Lump, calm: boolean): void {
+  private lump(s: Strokes, l: Lump, calm: boolean, sun: number): void {
     if (l.age <= 0) return;
     const { size } = l;
     this.veils.put({ from: l.from, v: l.v, aside: l.aside, age: l.age, falls: l.falls, size: (0.7 + 0.4 * size) * (l.bulk > 1 ? 1.5 : 0.65 + 0.35 * l.bulk), seed: l.seed });
@@ -1064,7 +1080,7 @@ export class Thermite implements Guest {
       this.soaks.put({ x, y, z, far: 0.25 + 0.6 * smoothstep(0, 3.4, since) * (0.65 + 0.35 * Math.min(1, size)), heat: 1.1 * smoothstep(0, 0.5, since) * (1 - 0.6 * dull), cooled: smoothstep(0.85, 1.75, u), seed: l.seed, spot: this.heat(l) * smoothstep(0, 0.3, since) });
     }
     if (heaves > 0.03) this.shine(l, x, z, 0.7, LIGHT.heaves * size * heaves);
-    const smoke = smoothstep(0, 0.35, since) * (1 - smoothstep(0.85, 1.25, u));
+    const smoke = smoothstep(0, 0.35, since) * (1 - smoothstep(0.85, 1.25, u)) * (1 - 0.6 * sun * (1 - smoothstep(2.2, 4, since)));
     this.roots?.put({ x, y: y + 0.04, z, size: (clings ? 0.46 : 0.5) * (0.42 + 0.6 * size) * (1 + 0.35 * heaves), t: this.now * (0.92 + 0.16 * hash2(Math.floor(l.seed * 1e5), 1)) * 1.25 + l.seed * 50, mirrored: l.seed > 0.5, heat: burning * (0.72 + 0.4 * heaves), smoke: 0.8 * smoke });
   }
 

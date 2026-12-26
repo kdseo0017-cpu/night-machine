@@ -23,6 +23,8 @@ export interface Root {
   smoke: number;
   /** Which way it streams, counted from the wind: in the air what drags it along is its own speed. */
   turn?: number;
+  /** How much of it is earth instead of smoke, 0-1: brown and dense. */
+  earth?: number;
 }
 /** How steeply the smoke rises while the wind carries it. */
 const RISE = 0.34;
@@ -55,7 +57,7 @@ export class Roots {
       vertexShader: /* glsl */ `
         attribute vec4 iAt; // place, size
         attribute vec4 iNow; // two moments, share of the second, -1 = mirrored
-        attribute vec4 iHow; // heat, smoke, turn
+        attribute vec4 iHow; // heat, smoke, turn, earth
         uniform vec2 uWay; uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir;
         ${LIGHT_PARS}
         varying vec2 vUv; varying vec3 vP; varying vec3 vSky; flat varying vec4 vNow; flat varying vec4 vHow;
@@ -68,7 +70,7 @@ export class Roots {
           vec3 m = iAt.xyz + vec3(way.x, 0.6, way.y) * iAt.w * (0.6 + position.x * 2.0);
           for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uGlowN) break; float d = max(distance(uFlashPos[i].xyz, m), 0.9); L += uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w) * 0.2; }
           for (int i = 0; i < 6; i++) { if (i >= uConeN) break; vec3 toL; L += uConeCol[i].rgb * nmConeSoft(m, i, toL) * 0.16; }
-          vSky = L;
+          vSky = L * (1.0 - 0.35 * smoothstep(0.2, 1.0, uSunCol.g * max(uSunDir.y, 0.0)));
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
           gl_Position.z = 0.0;
         }`,
@@ -95,7 +97,7 @@ export class Roots {
           vec3 fire = mix(vec3(1.0, 0.27, 0.13), mix(vec3(1.0, 0.45, 0.2), vec3(1.0, 0.62, 0.27), smoothstep(0.25, 0.7, h)), smoothstep(0.02, 0.35, h)) * min(show * 1.15, 2.1);
           float a = q.y * vHow.y;
           vec3 own = mix(vec3(1.0, 0.76, 0.5), vec3(1.0, 0.68, 0.48), smoothstep(0.1, 1.1, along)) * q.w * 4.6 * vHow.x;
-          vec3 c = vec3(0.66, 0.65, 0.63) * (vSky * (0.35 * q.y + 0.65 * q.x) + own * q.y) * vHow.y;
+          vec3 c = mix(vec3(0.66, 0.65, 0.63), vec3(0.3, 0.185, 0.095), vHow.w) * (vSky * (0.35 * q.y + 0.65 * q.x) + own * q.y) * vHow.y;
           float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(vP.xz));
           c = mix(c, uEatCol * a, eaten * 0.85);
           float near = dot(vP - uCamPos, uCamFwd), scene = uNear + texture2D(uDepth, gl_FragCoord.xy / uScreen).r * (uFar - uNear);
@@ -124,7 +126,7 @@ export class Roots {
     const [at, now, how] = this.data as [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute];
     at.set([o.x, o.y, o.z, o.size], i);
     now.set([...looped(loop, o.t * fps), o.mirrored ? -1 : 1], i);
-    how.set([o.heat, o.smoke, o.turn ?? 0, 0], i);
+    how.set([o.heat, o.smoke, o.turn ?? 0, o.earth ?? 0], i);
   }
   end(): boolean {
     this.mesh.geometry.instanceCount = this.count;

@@ -254,8 +254,9 @@ const GROUND_F = /* glsl */ `
 const VEIL_V = /* glsl */ `
   uniform vec3 uAir; uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir;
   ${LIGHT_PARS}
-  varying vec3 vP; varying vec3 vSky;
+  varying vec3 vP; varying vec3 vSky; varying float vDay;
   void main() {
+    vDay = smoothstep(0.2, 1.0, uSunCol.g * max(uSunDir.y, 0.0));
     vec2 g = uAir.xy + (position.xy * 0.5 + 0.5) * uAir.z; vP = vec3(g.x, ${(GROUND_Y + 1).toFixed(2)}, g.y);
     vec3 L = uAmbient * 0.4 + uSunCol * max(uSunDir.y, 0.0) * 0.36;
     for (int i = 0; i < 6; i++) { if (i >= uConeN) break; vec3 toL; L += uConeCol[i].rgb * nmConeSoft(vP, i, toL) * 0.2; }
@@ -263,8 +264,8 @@ const VEIL_V = /* glsl */ `
   }`;
 const VEIL_F = /* glsl */ `
   ${SEEN}
-  uniform vec3 uEatCol; uniform vec2 uWind;
-  varying vec3 vP; varying vec3 vSky;
+  uniform vec3 uEatCol; uniform vec2 uWind; uniform float uAge;
+  varying vec3 vP; varying vec3 vSky; varying float vDay;
   void main() {
     vec2 at = (vP.xz - uAir.xy) / uAir.z; if (max(texture2D(tS, at).r, texture2D(tS, at).g) < 0.002) discard;
     // wisps finer than the map: its edges are drawn out by small eddies that drift with it
@@ -274,6 +275,10 @@ const VEIL_F = /* glsl */ `
     // torn open here and there, so that the dark ground looks through
     s *= mix(0.12, 1.15, smoothstep(0.36, 0.6, n2(q * 0.8 + 3.0) * 0.62 + n2(q * 1.9) * 0.38));
     s *= (0.35 + 1.5 * fine) * mix(0.45, 1.2, smoothstep(0.6, 3.6, nmBeside(vP.xz)));
+    // by day white smoke would hide the iron: at first it lies thin and in patches over the middle, and is thicker at the edge and high up
+    float early = vDay * (1.0 - smoothstep(2.6, 4.6, uAge)), mid = 1.0 - smoothstep(1.6, 4.6, length(vP.xz - uBox.xy - 0.5 * uBox.z) + 1.4 * (n2(q * 0.7 + 9.0) - 0.5));
+    s *= 1.0 - early * mid * vec2(0.92, 0.8) * mix(0.72, 1.0, smoothstep(0.3, 0.6, n2(q * 1.2 + 21.0)));
+    s.g *= 1.0 + 0.5 * early * (1.0 - mid);
     // what is hot under it burns its way through
     vec2 mu = (vP.xz - uBox.xy) / uBox.z; vec4 m = min(mu.x, mu.y) > 0.0 && max(mu.x, mu.y) < 1.0 ? texture2D(tM, mu) : vec4(0.0);
     s *= 1.0 - 0.75 * smoothstep(0.003, 0.02, m.r) * smoothstep(0.45, 0.9, m.g / max(m.r, 1e-5));
@@ -285,7 +290,7 @@ const VEIL_F = /* glsl */ `
     vec3 under = l.rgb * vec3(1.0, 0.76, 0.55) * 0.62 * exp(-s.r * 0.55) * (1.0 + turn), over = wide * vec3(0.92, 0.88, 0.84) * 0.34 * exp(-(s.r + s.g) * 0.35) * (1.0 + turn);
     under /= 1.0 + 0.75 * under.r; over /= 1.0 + 0.75 * over.r;
     float a1 = 1.0 - exp(-s.r * 0.95), a2 = 1.0 - exp(-s.g * 0.85); a1 *= 0.72; a2 *= 0.66;
-    vec3 body = vec3(0.66, 0.66, 0.67), sky = vSky * (1.0 + 0.35 * turn);
+    vec3 body = mix(vec3(0.66, 0.66, 0.67), vec3(0.4, 0.39, 0.385), vDay), sky = vSky * (1.0 + 0.35 * turn);
     vec3 c = body * (sky * 0.8 + under) * a1; c = c * (1.0 - a2) + body * (sky + over) * a2; float a = a1 + a2 - a1 * a2;
     float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(vP.xz)); c = mix(c, uEatCol * a, eaten * 0.8); a *= 1.0 - 0.6 * eaten;
     float show = uFade * smoothstep(-0.02, 0.3, nmBeside(vP.xz));
@@ -415,7 +420,7 @@ export class Melts {
     return {
       metal, smoke, bed: this.target(METAL.size[q]), light, box, air, age: LASTS, owed: 0, feeds: [], gusts: [], lamps: [],
       ground: seen(GROUND_V, GROUND_F, 'melt', -3, sharedUniforms('uRelief', 'uReliefK')),
-      veil: seen(VEIL_V, VEIL_F, 'veil', 2, { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uEatCol'), uWind: { value: new THREE.Vector2(...this.wind) } }),
+      veil: seen(VEIL_V, VEIL_F, 'veil', 2, { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uEatCol'), uWind: { value: new THREE.Vector2(...this.wind) }, uAge: { value: 0 } }),
     };
   }
 
@@ -521,6 +526,7 @@ export class Melts {
           u.tM.value = f.metal[0].texture;
           u.tS.value = f.smoke[0].texture;
           u.uNow.value = this.now;
+          if (m === f.veil) (m.material.uniforms.uAge as THREE.IUniform).value = f.age;
           u.uFade.value = Math.min(1, (LASTS - f.age) / 3);
         }
       }

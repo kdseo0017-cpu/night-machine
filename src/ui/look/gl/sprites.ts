@@ -139,8 +139,7 @@ export function puffMaterial(): THREE.ShaderMaterial {
   });
 }
 
-/** Shapes of a glow. */
-/** `molten` + a seed from 0 to 0.99: a hard, uneven lump of burning metal; the seed may run on, then it tumbles. */
+/** Shapes of a glow. `molten` + a seed from 0 to 0.99: a hard, uneven lump of burning metal; the seed may run on, then it tumbles. */
 export const SHAPE = { disc: 0, streak: 1, flame: 2, molten: 3 } as const;
 
 export function glowMaterial(): THREE.ShaderMaterial {
