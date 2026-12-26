@@ -186,7 +186,8 @@ describe('the turrets in the card', () => {
   it('has the rows of home: the same columns, with what one draws where home says so, and what all draw at the end', () => {
     const html = armed(...mixed).card();
     const rows = (side: string) => html.split('<div class="kind').slice(1).filter((x) => x.includes(`data-ask="share.${side}.`));
-    const columns = (row: string): string[] => [...row.matchAll(/<(span|em|i|b)>/g)].map((m) => m[1]!).slice(0, 5);
+    // Whether a thing has a small drawing or only a place for its picture is no column.
+    const columns = (row: string): string[] => [...row.replace('<i></i>', '').matchAll(/<(span|em|i|b)>/g)].map((m) => m[1]!).slice(0, 5);
     expect(rows('fight').length).toBe(new Set(mixed).size);
     const form = columns(rows('home')[0]!.replace(/<em>.*?<\/em>/, '<em></em>'));
     for (const row of rows('fight')) expect(columns(row)).toEqual(form);

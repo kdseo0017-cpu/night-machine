@@ -443,7 +443,7 @@ describe('the rig', () => {
 
   it('hangs on the hull from the start, pumps while the machine stands and draws its power', () => {
     // How fast it is, and how much faster over a field, is pinned in ./dry.test.ts.
-    expect([draw, buffer]).toEqual([150, 75]);
+    expect([draw, buffer]).toEqual([15, 75]);
     const t = bench(1, { ...LIGHT, start: morning({ objects: TANKLESS, fuel: B.fuel.capacity }), ...BARE });
     const rig = objectOf(t, 'rig');
     expect(outward(board(t), rig.tile)).toEqual([1, 0]);
@@ -495,8 +495,8 @@ describe('the rig', () => {
   });
 
   it('is slowed down with the other machines when power is short', () => {
-    const t = bench(1, { ...LIGHT, ...BARE, start: morning(), growth: giving(100) });
-    expect(Math.abs(pumped(t, 3) - 3 * perHour * (100 / draw))).toBeLessThanOrEqual(1);
+    const t = bench(1, { ...LIGHT, ...BARE, start: morning(), growth: giving(10) });
+    expect(Math.abs(pumped(t, 3) - 3 * perHour * (10 / draw))).toBeLessThanOrEqual(1);
   });
 
   it('moves to the new outer wall when a module is joined on its side, and nowhere otherwise', () => {

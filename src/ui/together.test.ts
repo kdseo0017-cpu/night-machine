@@ -20,7 +20,7 @@ describe('how many turrets can fire together', () => {
     const all = together(battleConfig, output, base);
     expect(all).toEqual({ least: 3, most: 6, all: 8, spare: 50 });
     expect(spanWords(all)).toBe('3–6');
-    expect(examples(battleConfig, output, base).map((of) => of.map((x) => `${x.def} ${x.count}`).join(' + '))).toEqual(['mortar 2 + flame 1', 'mortar 1 + turret 2 + flame 1', 'turret 4 + flame 1']);
+    expect(examples(battleConfig, output, base).map((of) => of.map((x) => `${x.def} ${x.count}`).join(' + '))).toEqual(['mortar 2 + turret 1', 'mortar 2 + flame 2', 'turret 4 + flame 2']);
   });
 
   it('its two ends are those of all sets to which none could be added, and so are the examples', () => {

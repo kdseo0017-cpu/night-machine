@@ -19,7 +19,7 @@ import { jobTiles } from './placement';
 import { getsThrough } from './heat';
 import { pushMultiplier } from './monsters';
 import { givePower, powerUse, turretDraw, type PowerClaim } from './power';
-import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putBuilding, putObject, stageRaid, supplies, type Bench, fell, BARE, fromSide, giving } from './testHelpers';
+import { CORNERS, HOUSE, NO_RACKS, bench, disarm, eventsOf, have, putBuilding, putObject, spent, stageRaid, supplies, type Bench, fell, BARE, fromSide, giving } from './testHelpers';
 import type { Monster } from './types';
 
 const B = battleConfig.battle;
@@ -129,10 +129,10 @@ describe('alarm and lever', () => {
     }
   });
 
-  it('with the lever up nothing shoots; with it down the turrets fire within a second and the otters after changing', () => {
+  it('with the lever up no otter shoots; with it down the turrets fire within a second and the otters after changing', () => {
     const up = bench();
     stageRaid(up, [[4, -4]], 1e6);
-    expect(eventsOf(up.run(up.seconds(8)), 'shot')).toEqual([]);
+    expect(eventsOf(up.run(up.seconds(8)), 'shot').filter((e) => e.weapon === B.otter.weapon)).toEqual([]);
 
     const t = bench();
     stageRaid(t, [[4, -4]], 1e6);
@@ -309,9 +309,10 @@ describe('turrets and power', () => {
   it('a turret without a target draws nothing, and one that fires draws its whole number [director 2026-12-26]', () => {
     const t = bench(1, BARE);
     const { output } = B.growth.tiers[0]!;
+    const [m] = targets(t, [[4, -40]]);
     t.step({ type: 'lever.set', down: true });
     expect(powerUse(board(t))).toEqual({ output, home: 0, spare: output, on: [], left: output });
-    targets(t, [[4, -3]]);
+    move(t, m!, 4, -3);
     t.step();
     const { on, left } = powerUse(board(t));
     expect(on.length).toBeGreaterThan(0);
@@ -356,7 +357,6 @@ describe('turrets and power', () => {
       const key = put(t, def, 4, 0);
       const full = t.seconds(B.weapons[def]!.shotSeconds);
       const [m] = targets(t, [[4, -5]]);
-      t.step({ type: 'lever.set', down: true });
       const from = t.world.clock.tick - 1;
       const fired = (): number => {
         const e = t.until(() => t.b.aiming[key]?.reload === full, full + 1).find((x) => x.type === 'shot' || x.type === 'shell.fired');
@@ -382,9 +382,11 @@ describe('turrets and power', () => {
     disarm(t);
     const north = put(t, 'turret', 4, 0);
     const south = put(t, 'turret', 4, 8);
-    const [far, near] = targets(t, [[4, -6], [4, 30]]);
+    const [far, near] = targets(t, [[4, -60], [4, 30]]);
     t.step({ type: 'lever.set', down: true });
-    const from = t.world.clock.tick - 1;
+    move(t, far!, 4, -6);
+    const from = t.world.clock.tick;
+    t.step();
     expect([isOn(t, north), isOn(t, south)]).toEqual([true, undefined]);
     move(t, near!, 4, 11);
     t.step();
@@ -407,7 +409,7 @@ describe('turrets and power', () => {
   it('those next to a monster at the wall come before a mortar far off, whose shell comes down on the wall [found by the director 2026-12-25]', () => {
     const turrets = [['turret', 0, 0], ['turret', 0, 4], ['turret', 0, 8], ['turret', 5, 0], ['turret', 3, 8], ['turret', 8, 4], ['turret', 8, 8], ['flame', 8, 0], ['mortar', 2, 0], ['mortar', 2, 8]].map(([def, x, y]) => ({ def, x, y }) as (typeof CORNERS.turrets)[number]);
     const t = bench(1, { ...BARE, start: { ...CORNERS, turrets } });
-    targets(t, [[9, 1], [9, 5]]);
+    for (const m of stageRaid(t, [[9, 1], [9, 5]], 1e9)) m.wake = 1e9;
     // Not enough for all of them, whatever the numbers are.
     const [basic, flame, mortar] = ['turret', 'flame', 'mortar'].map((def) => turretDraw(t.config, def)) as [number, number, number];
     t.config.battle.growth = giving(flame + 2 * basic + mortar);
@@ -433,12 +435,16 @@ describe('turrets and power', () => {
     expect([order(0), order(B.heat.most)]).toEqual([['flame', 'turret'], ['turret', 'flame']]);
   });
 
-  it('raising the lever switches every turret off and clears its aim', () => {
+  it('raising the lever leaves the turrets at it; leaving the anchor clears their aim [director 2026-12-26]', () => {
     const t = bench();
     targets(t, [[4, -4]]);
     t.step({ type: 'lever.set', down: true });
-    expect(Object.keys(t.b.aiming).length).toBeGreaterThan(0);
+    const at = Object.keys(t.b.aiming);
+    expect(at.length).toBeGreaterThan(0);
     t.step({ type: 'lever.set', down: false });
+    expect(Object.keys(t.b.aiming)).toEqual(at);
+    t.step({ type: 'travel.set', moving: true });
+    t.step();
     expect(t.b.aiming).toEqual({});
   });
 
@@ -550,7 +556,7 @@ describe('work between raids', () => {
       expect(before - t.b.damage[tile]!).toBeCloseTo(RAID_REPAIR * (raid ? 1 : B.work.calmRepairFactor), 6);
       t.until(() => t.b.jobs.length === 0, t.seconds(40));
       expect(t.b.damage[tile]).toBeUndefined();
-      expect(t.b.used).toEqual({});
+      expect(spent(t)).toEqual({});
     }
   });
 
@@ -619,7 +625,7 @@ describe('work between raids', () => {
     expect(map.mount[String(tile)]!.wrecked).toBe(true);
     t.until(() => !map.mount[String(tile)]!.wrecked, t.seconds(20));
     expect(t.b.jobs).toEqual([]);
-    expect(t.b.used).toEqual({ stone: price('wall', 'stone'), steel: price('turret', 'steel') });
+    expect(spent(t)).toEqual({ stone: price('wall', 'stone'), steel: price('turret', 'steel') });
   });
 
   it('nothing is repaired or built while the lever is down; the work goes on afterwards', () => {
@@ -648,7 +654,7 @@ describe('work between raids', () => {
     expect(have(t, 'turret')).toBe(whole);
     t.step({ type: 'job.cancel', job: t.b.jobs[0]!.id });
     expect(have(t, 'turret')).toBe(whole);
-    expect(t.b.used).toEqual({});
+    expect(spent(t)).toEqual({});
     t.step({ type: 'build.place', def: 'turret', tile, turned: false });
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
     expect(have(t, 'turret')).toBe(whole - 1);
@@ -888,7 +894,7 @@ describe('work between raids', () => {
     t.step({ type: 'object.move', object: bed.id, tile: t.at(5, 6), turned: true });
     t.until(() => t.b.jobs.length === 0, t.seconds(30));
     expect([bed.tile, bed.turned]).toEqual([t.at(5, 6), true]);
-    expect(t.b.used).toEqual({});
+    expect(spent(t)).toEqual({});
   });
 
 });
@@ -1153,6 +1159,6 @@ describe('plans that depend on each other', () => {
     t.step({ type: 'job.cancel', job: c });
     t.step({ type: 'job.cancel', job: a });
     t.step({ type: 'job.cancel', job: corner });
-    expect(t.b.used).toEqual({});
+    expect(spent(t)).toEqual({});
   });
 });
