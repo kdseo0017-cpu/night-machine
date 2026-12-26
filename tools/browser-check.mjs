@@ -2062,6 +2062,13 @@ await generator();
 await panelWhole('the generator with an autocannon');
 await shot('n3-generator');
 await wordsWhole('the generator with an autocannon');
+// It comes empty, and an otter loads it as soon as there is something to load it with.
+const roundsIn = (w) => Object.values(w.state.battle.magazines[gunOf(w)?.[0]]?.holds ?? {}).reduce((sum, n) => sum + n, 0);
+expect(roundsIn(await world()) === 0, 'the new autocannon is empty');
+await debug({ type: 'debug.goods', item: 'steelRound', amount: 600 });
+await playOn('an otter loads the autocannon', (w) => roundsIn(w) > 0, 120);
+await speed(1);
+await press('#pause');
 // Saved and loaded it stands where it stood, and it fires.
 await press('#options');
 await press('#saveNow');
