@@ -23,6 +23,8 @@ export interface Weapon {
   id: string;
   name: string;
   forms: readonly Form[];
+  /** A regular turret that stands on the wall in numbers and has a searchlight of its own; the page offers 1, 2, 4 and 8 of them, and every sixth monster has a shell. */
+  row?: boolean;
 }
 
 /** One that is struck: which way it is thrown, how strongly and how hot, 0-1. */
@@ -38,6 +40,8 @@ export interface Field {
   strike(who: readonly Struck[]): void;
   /** A shockwave runs out from there: whoever it meets is pushed `far` tiles away, less the further off, and stands dazed. */
   shove(from: { x: number; y: number }, reach: number, far: number, seconds: number): void;
+  /** What kind of monster that one is, as the game's config names it. */
+  kind(id: number): string | undefined;
   /** One of the pack's own sounds, at a place on the map. */
   play(sound: string, at: { x: number; y: number }, power?: number): void;
 }

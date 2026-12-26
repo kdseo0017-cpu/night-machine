@@ -8,6 +8,7 @@
  *          --fps=30      pictures a second
  *          --size=960x720 --view=26.7,4.5,-2   the picture; tiles across, and its middle in tiles of the base
  *          --page=dist/forms.html
+ *          --label="..."   a small line at the lower left of every picture
  */
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -33,6 +34,12 @@ const complain = (text) => { wrong++; console.log(text.slice(0, 600)); };
 page.on('pageerror', (e) => complain(`page error: ${e.message}`));
 page.on('console', (m) => { if (['warning', 'error'].includes(m.type()) && !/ReadPixels/.test(m.text())) complain(`${m.type()}: ${m.text()}`); });
 await page.goto(`${pathToFileURL(resolve(flag('page', 'dist/forms.html')))}#film`);
+await page.evaluate((text) => {
+  if (!text) return;
+  const line = document.body.appendChild(document.createElement('div'));
+  line.textContent = text;
+  line.style.cssText = 'position:fixed;left:10px;bottom:8px;z-index:9;font:500 13px Pretendard,sans-serif;color:#e8e4da;opacity:.85;text-shadow:0 0 3px #000,0 1px 2px #000';
+}, flag('label', ''));
 await page.evaluate(async ([o, look, lead, ahead]) => {
   document.getElementById('panel').hidden = true;
   range.set(o);
