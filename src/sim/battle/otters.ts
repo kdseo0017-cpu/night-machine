@@ -243,7 +243,7 @@ function fight(g: Battle, o: Otter, busy: boolean): void {
   halt(o);
   if (!unarmed) {
     if (!b.raid) o.post = -1;
-    if (o.reload === 0 && !busy) fireOtterGun(g, o);
+    if (o.reload <= 0 && !busy) fireOtterGun(g, o);
   } else if (!busy && rackSpots(g).includes(at(g, o)) && o.post === at(g, o)) startSwap(g, o);
 }
 

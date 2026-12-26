@@ -5,7 +5,7 @@
  */
 import { SKILLS, type BattleConfig, type Mark, type Skill } from '../config';
 import type { Board } from '../sim/battle/battle';
-import { hitBonus, mostLevel, talentOf, toNext } from '../sim/battle/skills';
+import { hitBonus, shotRate, mostLevel, talentOf, toNext } from '../sim/battle/skills';
 import type { Otter } from '../sim/battle/types';
 import { escape } from './bits';
 import { t } from './i18n';
@@ -78,7 +78,11 @@ export function skillFacts(board: Board, o: Otter, skill: Skill, mark?: Mark): s
   const { level } = o.skills[skill];
   const { speed } = board.cfg.skills;
   const signed = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
-  const does = skill === 'shooting' ? t('skill.hit', { n: signed(Math.round(100 * hitBonus(board, o))) }) : t('skill.speed', { n: Math.round(100 * (speed[level] ?? 1)) });
+  const shoots = (): string => {
+    const faster = Math.round(100 * (shotRate(board, o) - 1));
+    return t('skill.hit', { n: signed(Math.round(100 * hitBonus(board, o))) }) + (faster > 0 ? ` · ${t('skill.faster', { n: faster })}` : '');
+  };
+  const does = skill === 'shooting' ? shoots() : t('skill.speed', { n: Math.round(100 * (speed[level] ?? 1)) });
   const talent = talentOf(board, o, skill);
   const most = mostLevel(board, talent);
   // Over a cell one line does: level, speed, and how far this otter can come.

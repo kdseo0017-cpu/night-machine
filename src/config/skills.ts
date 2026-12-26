@@ -31,7 +31,13 @@ export interface SkillsConfig {
   /** Experience for care, once it is done; `own` and `other` = a bleeding stopped; `perLevel` = how much faster each level of whoever stopped a patient's bleeding makes it heal in a hospital bed. */
   care: { carry: number; feed: number; own: number; other: number; perLevel: number };
   /** Hit chance: at this level the gun hits as its record says, and each level above or below changes it by so much. */
-  shooting: { zero: number; perLevel: number };
+  shooting: {
+    zero: number;
+    perLevel: number;
+    /** Each level above this one makes the gun in its hand fire faster, by this share of its rate. */
+    fastFrom: number;
+    faster: number;
+  };
   /** What the work of a column trains, and what makes it faster; '' = nothing. */
   columns: Record<Column, Skill | ''>;
   /** Levels of the fixed first otters, by place in the list, and all their other skills: the starts for testing, and old records. */
@@ -57,7 +63,7 @@ export const skillNumbers: SkillsConfig = {
   perHour: 100,
   perShotSecond: 16,
   care: { carry: 150, feed: 100, own: 300, other: 400, perLevel: 0.03 },
-  shooting: { zero: 2 /* [ops, for testing] */, perLevel: 0.05 /* [director 2026-12-26, for testing] */ },
+  shooting: { zero: 2 /* [ops, for testing] */, perLevel: 0.05 /* [director 2026-12-26, for testing] */, fastFrom: 6, faster: 0.05 /* both [director 2026-12-26, for testing] */ },
   columns: { care: 'medicine', cooking: 'cooking', construction: 'construction', growing: 'farming', mining: 'mining', crafting: 'crafting', hauling: '', research: 'research' },
   // Nobody starts below 2 in construction, or the first day takes far longer [ops 2026-12-25, for testing].
   crew: [
