@@ -9,6 +9,7 @@
  *           is drawn. When there are too many, the cells of this area follow what is drawn only slowly: they keep their mean
  *           brightness and lose the flashing. What happens there is still seen.
  *
+ * It is less light that is let through, before the tone curve: a fire that is held down is a darker orange, not a grey.
  * A picture that does not flash is not touched. Two passes over a few thousand cells; the last pass of the picture (post.ts)
  * reads how much of each place is let through.
  */
@@ -33,15 +34,19 @@ const watch = (tone: string, lean: boolean): string => /* glsl */ `
   ${tone}
   void main() {
     vec2 from = floor(vUv * uCells) / uCells;
-    float Y = 0.0;
+    // how bright the cell comes out with all its light, a half, a quarter and an eighth of it
+    vec4 Ys = vec4(0.0);
+    const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
     for (int j = 0; j < ${TAPS}; j++) for (int i = 0; i < ${TAPS}; i++) {
       vec2 at = from + (vec2(float(i), float(j)) + 0.5) / ${f(TAPS)} / uCells;
       vec3 c = max(textureLod(tScene, at, 0.0).rgb, 0.0);
       ${lean ? 'if (uSmoke > 0.5) { vec4 s = textureLod(tSmoke, at, 0.0); c = c * (1.0 - s.a) + s.rgb; }' : ''}
-      Y += dot(aces((c + textureLod(tBloom, at, 0.0).rgb * uBloom) * uExposure), vec3(0.2126, 0.7152, 0.0722));
+      c = (c + textureLod(tBloom, at, 0.0).rgb * uBloom) * uExposure;
+      Ys += vec4(dot(aces(c), LUM), dot(aces(c * 0.5), LUM), dot(aces(c * 0.25), LUM), dot(aces(c * 0.125), LUM));
     }
-    Y /= ${f(TAPS * TAPS)};
-    oLight = vec4(Y, 0.0, 0.0, 1.0);
+    Ys /= ${f(TAPS * TAPS)};
+    oLight = Ys;
+    float Y = Ys.x;
     // seconds since the last three rises; the level it turned at, under zero while it falls
     if (uNew > 0.5) { oWhen = vec4(9.0, 9.0, 9.0, -Y - 1.0); return; }
     vec4 when = texelFetch(tWhen, ivec2(vUv * uCells), 0);
@@ -66,7 +71,8 @@ const weigh = /* glsl */ `
   uniform vec2 uCells; uniform float uDt; uniform float uNew; uniform float uCalm;
   void main() {
     ivec2 cell = ivec2(vUv * uCells), last = ivec2(uCells) - 1;
-    float Y = texelFetch(tLight, cell, 0).r;
+    vec4 Ys = texelFetch(tLight, cell, 0);
+    float Y = Ys.x;
     // what is let through; how bright it was shown; how free the area is
     if (uNew > 0.5) { oLet = vec4(1.0, Y, 1.0, 1.0); return; }
     // The rises of the last second in the area around, every other cell of it, by tenths of a second.
@@ -86,7 +92,13 @@ const weigh = /* glsl */ `
     if (free > 0.995) free = 1.0;
     float most = ${f(flash.follows)} * uDt;
     float shown = mix(was.g + clamp(Y - was.g, -most, most), Y, free);
-    oLet = vec4(clamp(shown / max(Y, 1e-3), 0.0, ${f(flash.lifts)}), shown, free, 1.0);
+    // How much light makes it that bright.
+    float share = shown >= Y ? min(shown / max(Y, 1e-3), ${f(flash.lifts)})
+      : shown >= Ys.y ? exp2(-(Y - shown) / max(Y - Ys.y, 1e-4))
+      : shown >= Ys.z ? 0.5 * exp2(-(Ys.y - shown) / max(Ys.y - Ys.z, 1e-4))
+      : shown >= Ys.w ? 0.25 * exp2(-(Ys.z - shown) / max(Ys.z - Ys.w, 1e-4))
+      : 0.125 * shown / max(Ys.w, 1e-4);
+    oLet = vec4(share, shown, free, 1.0);
   }`;
 
 export interface Seen {

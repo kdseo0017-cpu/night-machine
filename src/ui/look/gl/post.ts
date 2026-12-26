@@ -61,7 +61,7 @@ const SCREEN = /* glsl */ `    c = toSrgb(c);
 `;
 const FINAL = /* glsl */ `    vec2 d = (vUv - 0.5) * vec2(1.0, 0.72);
     c *= mix(1.0, 1.0 - uVignette, smoothstep(0.25, 0.75, length(d)));
-    c = aces(c * uExposure) * texture2D(tLet, vUv).r;
+    c = aces(c * uExposure * texture2D(tLet, vUv).r);
 #ifdef FLOW
     // where this place was in the last picture: the camera may have moved
     vec2 was = vUv * uWas.xy + uWas.zw;

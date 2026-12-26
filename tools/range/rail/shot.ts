@@ -128,6 +128,10 @@ export class RailTrial implements Guest {
     for (const part of Object.keys(KINDS) as Part[]) {
       const { bake, order, kind } = KINDS[part];
       const made = await loadBake(this.stage.renderer, bake, this.stage.quality, () => this.gone, LAYOUT);
+      if (this.gone) {
+        made?.dispose();
+        return;
+      }
       if (!made) throw new Error(`no bake ${bake}: see tools/range/rail/README.md`);
       for (let i = 0; i < SLOTS; i++) this.wakes[part].push(new Wake(this.stage.over, made, kind, order));
     }
