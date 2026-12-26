@@ -307,14 +307,16 @@ function broken(g: Board, tile: TileIndex, part: Repair): boolean {
   return part === 'dents' ? (g.b.damage[key] ?? 0) > 0 : g.map[part][key]?.wrecked === true;
 }
 
-export function needsRepair(g: Board, tile: TileIndex): boolean {
-  return broken(g, tile, 'base') || broken(g, tile, 'mount') || broken(g, tile, 'dents');
+export function needsRepair(g: Board, tile: TileIndex, part?: 'base' | 'mount'): boolean {
+  return (part !== 'mount' && (broken(g, tile, 'base') || broken(g, tile, 'dents'))) || (part !== 'base' && broken(g, tile, 'mount'));
 }
 
-export function orderRepair(g: Battle, tile: TileIndex): CommandResult {
-  if (!inBounds(g.map, tile) || !needsRepair(g, tile)) return no('notDamaged');
-  if (repairAt(g, tile, ['base', 'mount', 'dents'])) {
-    g.b.spared = g.b.spared.filter((x) => x.tile !== tile);
+/** `part` = only the wall or door, or only the turret; that one needs a wall that stands or is to be raised again. */
+export function orderRepair(g: Battle, tile: TileIndex, part?: 'base' | 'mount'): CommandResult {
+  const parts = (['base', 'mount', 'dents'] as const).filter((x) => part === undefined || (part === 'mount') === (x === 'mount') || (x === 'base' && broken(g, tile, 'base')));
+  if (!inBounds(g.map, tile) || !parts.some((x) => broken(g, tile, x) && (part !== 'mount' || x === 'mount'))) return no('notDamaged');
+  if (repairAt(g, tile, parts)) {
+    g.b.spared = g.b.spared.filter((x) => x.tile !== tile || !parts.includes(x.part));
     return OK;
   }
   return no(openRepairs(g).some((j) => j.tile === tile) ? 'repairOrdered' : 'jobHere');

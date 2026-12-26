@@ -1085,6 +1085,14 @@ The director decided: the left button chooses, the right one gives orders. An ar
 - **RB-R4 Two buttons.** The right button also counts while the left or the middle one drags the picture. With space held it moves the view, and only a click without a drag is an order.
 - **RB-R5 The ring** closes in on the tile and fades within 0.45 s. There is only ever one: the next order takes it along, so five orders in a second are one ring that jumps and no field of flashes. The word beside the mouse stands 1.5 s.
 - **RB-R6 A left click on a thing has nothing to do with the otter that was selected** [director, 2026-12-26]. It selects what is there and lets go of the otter, with its ring, its words beside the mouse and the right button's order. Bare floor on the deck means nothing while an armed otter is selected, as before. Claude's reading of the rest:
+- **RB-R7 The wall under a turret** [director, 2026-12-26: clicking again and again takes turret, wall, turret in turn]. It holds for every kind of turret, for one that is only planned and for wrecks. Built this way, not approved yet:
+  - Two clicks within 0.35 s on a turret that can be aimed by hand still pick all of its kind; from 0.35 s on the second one takes the wall. The time is that of the clicks themselves, so a slow computer changes nothing.
+  - The words beside the mouse end with what the next click takes. The wall is framed at its foot and its top, without a field of fire; in the plain drawing the turret has a ring and the wall a square.
+  - Each card has only its own buttons and tells only its own plans. "Repair" on one of them mends that one; a turret whose wall has fallen gets the wall ordered as well, since it cannot stand without.
+  - A wall under a turret cannot be taken down, and its card says why. The tool for taking down means the turret.
+  - The right click calls off what is planned for the turret first, then what is planned for the wall; with the wall's card open it is the other way round.
+  - When the turret is gone its card closes instead of turning into that of the wall.
+  - A wall that is being mended no longer keeps its turret from being moved or taken down; one that is raised never did.
   - It holds for an otter at work too. So the button "do this first" in the window of a thing is gone: it was there only for the otter selected before. The right click on the thing does the same, as before.
   - Rocks and veins are things: one click selects them. The empty ground outside lets go of the otter, as before.
   - Closing the window of the thing does not bring the otter back.

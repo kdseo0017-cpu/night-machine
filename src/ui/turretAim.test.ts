@@ -169,8 +169,9 @@ describe('a double click', () => {
     expect(controls.guns(board)).toEqual([flame, across]);
     left(across);
     expect([controls.guns(board), controls.every]).toEqual([[across], false]);
+    // The next one takes the wall under it (parts.test.ts).
     left(across);
-    expect(controls.inspected).toBe(-1);
+    expect([controls.inspected, controls.under(board), controls.guns(board)]).toEqual([across, true, []]);
   });
 });
 

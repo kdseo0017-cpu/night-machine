@@ -7,13 +7,22 @@ import { volumeOf } from '../sim/battle/goods';
 import { hungBefore } from '../sim/battle/rig';
 import type { Controls } from './controls';
 import { t, why } from './i18n';
-import { RIGHT_BUTTON, escape, goodsText } from './bits';
+import { partDef } from './parts';
+import { LEFT_BUTTON, RIGHT_BUTTON, escape, goodsText } from './bits';
 import { bunkerAt } from './rescueCall';
 import type { Session } from './session';
 import { deviceLine, groundLine, planKey, planText, whyOff } from './stateLines';
 
-/** The note about the tile under the mouse. */
+/** The note about the tile under the mouse. Where a turret stands on a wall it ends with which of the two a click takes. */
 export function tileHtml(session: Session, board: Board, controls: Controls): string {
+  const html = noteHtml(session, board, controls);
+  const next = html === '' || session.playback ? null : controls.nextPart(session);
+  if (!next) return html;
+  const def = partDef(board, controls.hover, next === 'wall');
+  return `${html}<div class="dim">${LEFT_BUTTON}${escape(t('tip.next', { name: t(`thing.${def}`) }))}</div>`;
+}
+
+function noteHtml(session: Session, board: Board, controls: Controls): string {
   const { hover, tool } = controls;
   if (hover < 0 || session.playback) return '';
   const { b, cfg, d, map } = board;

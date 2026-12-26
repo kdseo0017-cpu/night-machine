@@ -188,11 +188,11 @@ export function yields(j: Job): boolean {
 }
 
 /**
- * Is another job already at work on this tile (or bringing something here)? For a turret (`mount`) the raising of the wall
- * under it is none, unless that becomes a door.
+ * Is another job already at work on this tile (or bringing something here)? For a turret (`mount`) the mending of the wall
+ * under it is none, nor its raising, unless that becomes a door.
  */
 function hasJob(g: Board, tile: TileIndex, mount = false): boolean {
-  const bears = (j: Job): boolean => mount && isRaise(g.map, j) && g.config.buildings[j.def]?.mountable === true;
+  const bears = (j: Job): boolean => mount && j.layer === 'base' && (j.kind === 'repair' || (isRaise(g.map, j) && g.config.buildings[j.def]?.mountable === true));
   return g.b.jobs.some((j) => !yields(j) && !bears(j) && (jobTiles(g, j).includes(tile) || (j.kind === 'move' && j.layer === 'mount' && j.from === tile)));
 }
 

@@ -268,13 +268,21 @@ export class Overlay {
   }
 
   /** A frame around the thing whose panel is open, or its room. */
-  private opened(ctx: Ctx, board: Board, { frame, patch, room }: Signs, px: number): void {
+  private opened(ctx: Ctx, board: Board, { frame, wall, patch, room }: Signs, px: number): void {
     const { width } = board.d;
     ctx.fillStyle = 'rgba(200,225,255,0.16)';
     for (const t of room) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
     ctx.fillStyle = 'rgba(200,225,255,0.3)';
     for (const t of patch) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
-    if (frame.length > 0) this.edge(ctx, frame, width, '#ffffff', 2 * px);
+    const [only] = frame;
+    if (only === undefined) return;
+    if (wall || !board.map.mount[String(only)]) return this.edge(ctx, frame, width, '#ffffff', (wall ? 3 : 2) * px);
+    // Round the turret, so that it is not taken for its wall.
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2 * px;
+    ctx.beginPath();
+    ctx.arc((only % width) + 0.5, Math.floor(only / width) + 0.5, 0.52, 0, TAU);
+    ctx.stroke();
   }
 
   /** Two feet in a dashed frame on each place where an otter stands to use a thing; faint where something is in the way. */

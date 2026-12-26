@@ -648,9 +648,10 @@ export class Hud {
       html = otterHtml(session, board, otter, this.page);
       gizmos = otterGizmos(session, board, otter);
     } else if (inspected >= 0) {
-      html = (this.controls.floor && roomHtml(board, inspected)) || thingCard(session, board, inspected, this.alone, this.controls.guns(board).length);
+      const under = this.controls.under(board);
+      html = (this.controls.floor && roomHtml(board, inspected)) || thingCard(session, board, inspected, this.alone, this.controls.guns(board).length, under);
       // Bare floor has nothing to be done with.
-      if (html !== '' && !(this.controls.floor && roomHtml(board, inspected))) gizmos = thingGizmos(board, inspected, this.controls.liftable(board, inspected) !== null);
+      if (html !== '' && !(this.controls.floor && roomHtml(board, inspected))) gizmos = thingGizmos(board, inspected, this.controls.liftable(board, inspected) !== null, under);
     }
     if (inspected < 0) this.alone = false;
     show(info, html !== '');
@@ -1030,7 +1031,7 @@ export class Hud {
     // The lit ground says it; nobody is being sent there.
     if (tool.kind === 'shock') return '';
     if (tool.kind === 'demolish') {
-      const target = hover < 0 || this.controls.planAt(board, hover) ? 'empty' : demolishTarget(board, hover);
+      const target = hover < 0 || this.controls.planToGo(board, hover) ? 'empty' : demolishTarget(board, hover);
       if (target === 'empty') return null;
       return typeof target === 'string' ? `<span class="bad">${escape(why(target))}</span>` : `<b>${escape(t(`thing.${target.def}`))}</b>${escape(givesText(board, hover))}`;
     }

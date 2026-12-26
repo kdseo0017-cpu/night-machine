@@ -117,8 +117,8 @@ export type GameCommand =
    * Rejects: empty, demolishOrdered, jobHere (another job), notBuildable, outerWall.
    */
   | { type: 'demolish.order'; tile: TileIndex; /** As with `build.place`. */ more?: boolean }
-  /** Repair a tile: the wall or door first, then the turret on it. Rejects: notDamaged, repairOrdered, jobHere (another job). */
-  | { type: 'repair.order'; tile: TileIndex }
+  /** Repair a tile: the wall or door first, then the turret on it; `part` = only one of them. Rejects: notDamaged, repairOrdered, jobHere (another job). */
+  | { type: 'repair.order'; tile: TileIndex; part?: 'base' | 'mount' }
   /** Are wrecks raised again without an order? Off also calls off those nobody has begun with. Rejects: unchanged. */
   | { type: 'rebuild.set'; on: boolean }
   /** Give up a job; what was brought to it is put down around it. Rejects: noJob, sealsWay. */
