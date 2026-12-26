@@ -11,7 +11,7 @@ import type { Show } from '../../../src/ui/show';
 import { GROUND_Y, WALL_H } from '../../../src/ui/look/dims';
 import type { Bake, Moment } from '../../../src/ui/look/gl/baked';
 import { type Cloud } from '../../../src/ui/look/gl/clouds';
-import { Torn, type Standing } from '../../../src/ui/look/fx/torn';
+import { CORE, SWELLS, Torn, type Standing } from '../../../src/ui/look/fx/torn';
 import { Scorch } from '../../../src/ui/look/fx/scorch';
 import { LINE, SWELL, type Ribbons } from '../../../src/ui/look/fx/ribbon';
 import type { LightRig } from '../../../src/ui/look/lights';
@@ -44,6 +44,7 @@ const QUAKE = { blow: 0.85, on: 0.6, end: 1.25, last: 0.4 };
 /** Under a light from a tower no column stands in the picture: there the blow and the ground have to say how heavy it is. `earth`: how much more of it flies. [Claude, for testing] */
 const HEAVY = { blow: 1.2, on: 0.75, earth: 1.8 };
 type Spot = readonly [number, number];
+type Spot2 = { x: number; y: number };
 /** Tiles across of the round place it burns: three sizes to compare. */
 export const SIZES = [7, 5, 9] as const;
 /** Seconds between two looks at the crowd, the last one so long before the shot; a new place must be better by this factor. */
@@ -54,8 +55,11 @@ const PLACE = { clear: 1.3, out: 8, side: 6 };
 const PRESS = { within: 3, others: 0.45 };
 /** The bake: its radius in tiles, and how bright its fire and the light inside its smoke are drawn. [Claude, for testing] */
 const STRIKE = { radius: 4.5, fire: 0.15, inner: 0.3, self: 9 };
-/** How much broader the vapour and the white are where only the foot of the light burns. [Claude, for testing] */
-const FOOT = { wide: 1.4 };
+/**
+ * Under a light from a tower: how much broader the vapour is, what share of it is seen while the light burns, and how
+ * strongly the light shines on it and on the world. The core has to be the brightest by a step. [Claude, for testing]
+ */
+const FOOT = { wide: 1.4, veil: 0.24, self: 0.24, world: 0.72 };
 /** How strongly it shines on the world, 0-1: full at once, and a little more to the end. The computed light wavers too much for that. */
 const steady = (on: number): number => 0.82 + 0.18 * smooth(on / 4.4);
 /** With flashes reduced it is less than half as strong and swells up instead of striking. */
@@ -113,6 +117,8 @@ const SHED = { reach: 7, k: 17, low: 0.26 };
 const SPIT: Burst = { out: [2, 8], up: [2.2, 6.5], size: [0.05, 0.17], life: 1.3, hot: 1, glow: 1.2, color: [0.06, 0.05, 0.045], tone: [0.7, 1.4], from: 0.35 };
 const SPLASH: Burst = { out: [5, 15], up: [4, 10], size: [0.08, 0.2], life: 2.4, hot: 1, glow: 1.3, color: [0.07, 0.055, 0.05], tone: [0.7, 1.4], from: 0.4 };
 const LIFT: Burst = { out: [0.3, 2.6], up: [3.5, 7.5], size: [0.14, 0.42], life: 1.6, hot: 0.55, glow: 0.7, color: [0.2, 0.15, 0.11], tone: [0.5, 1.3], from: 0.3 };
+/** The same at the edge of a core: dark against the white, only some of them glowing. */
+const CHIP: Burst = { ...LIFT, out: [1, 6.5], up: [2.5, 7], hot: 0.2, color: [0.05, 0.045, 0.04] };
 /** Seconds before the blow from which on the place is lit from above. [Claude, for testing] */
 const PILOT = 2.6;
 /** Torn out of the ground at the foot and swept away low over it, as long as it burns. */
@@ -157,10 +163,11 @@ export class Great {
   private readonly torn: Torn;
   /** 0-1: how strongly the strike shines now, as computed with its smoke; and the place somebody has marked for it, in tiles from the corner of the base. */
   private power = 0;
+  private soft = false;
   mark: { x: number; y: number } | null = null;
 
   constructor(private readonly range: Range) {
-    this.torn = new Torn(range.scene);
+    this.torn = new Torn(range.scene, range.soil);
   }
   /** 0-1: how much the eye closes: hard at the blow, less while it stands, and blind for a moment when it is gone. */
   get glare(): number {
@@ -178,6 +185,7 @@ export class Great {
   matter(cloud: Cloud | undefined, bake: Bake | null, calm: boolean): boolean {
     const { x, y, radius: R, on } = this.standing;
     this.power = 0;
+    this.soft = calm;
     if (!cloud || !bake) return false;
     const last = (bake.frames[bake.frames.length - 1] as Moment).t, fade = on < 0 ? 0 : 1 - smooth((on - last + 1.8) / 2.6);
     if (fade <= 0.003) {
@@ -185,9 +193,9 @@ export class Great {
       return false;
     }
     cloud.breath = this.breath * (this.heavy ? (calm ? 0 : 0.4) : calm ? 0.5 : 1); // so broad a bank must not go to and fro: it would flash
-    // Under a light that comes from a tower only the foot burns, and that is the heavier: broader, and growing as long as it stands.
-    const foot = this.heavy ? 0.78 + 0.34 * smooth(on / 0.5) + 0.33 * smooth((on - 0.5) / 4.2) : 0;
-    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), (R / STRIKE.radius) * (foot ? FOOT.wide : 1), STRIKE.fire * (1 - (foot ? 0.1 : 0.48) * smooth((on - 0.8) / 2.6)) * (calm ? 0.45 : 1), STRIKE.inner * (on < COURSE.sweep ? 1 : Math.exp(-(on - COURSE.sweep) * 9)), (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * steady(on) * (1 + 0.8 * Math.exp(-on * 2.4)) * (calm ? (foot ? 0.85 : 1.3) * gentle(on) : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), foot);
+    // Under a light that comes from a tower the core burns in the ground (fx/torn.ts), and the vapour is only a veil round it.
+    const foot = this.heavy ? FOOT.veil * (1 - 0.3 * this.day) : 0;
+    cloud.play(x, GROUND_Y, y, Math.max(0.03, on), (R / STRIKE.radius) * (foot ? FOOT.wide : 1), STRIKE.fire * (1 - (foot ? 0.1 : 0.48) * smooth((on - 0.8) / 2.6)) * (calm ? 0.45 : 1), STRIKE.inner * (on < COURSE.sweep ? 1 : Math.exp(-(on - COURSE.sweep) * 9)), (calm ? 0.5 : 1), on < COURSE.sweep ? STRIKE.self * smooth((on + 0.02) / 0.03) * steady(on) * (1 + 0.8 * Math.exp(-on * 2.4)) * (calm ? (foot ? 0.85 : 1.3) * gentle(on) : 1) * (foot ? FOOT.self : 1) : 0, fade * (1 - 0.25 * smooth((on - COURSE.sweep) / 3)), foot);
     const { deck } = this, beside = Math.abs(x - deck.x - deck.w / 2) - deck.w / 2, below = y - deck.y - deck.h;
     cloud.room = below > 0 && beside < 1.5 * R ? Math.max(3, below - 1.5) : 1e3;
     this.power = on >= 0 && on < last ? 1 : 0;
@@ -240,13 +248,21 @@ export class Great {
     let n = 0;
     for (let i = BEATS.length - 1; i >= 0 && n < rings.length; i--) {
       const [at, k] = BEATS[i] as readonly [number, number], s = on - at;
-      if (s <= 0 || s > 1.2) continue;
+      if (s <= 0 || s > 1.2 || (this.heavy && !SWELLS.some((x) => x === at))) continue; // from a tower: only with the swells of dust
       const r = rings[n++] as { far: number; push: number; seed: number };
       [r.far, r.seed] = [frontOf(i, s), i * 3.7 + 9];
-      r.push = (i === 0 ? 2.4 : 2.3 * k) * smooth(s / 0.06) * (1 - smooth((s - 0.35) / 0.8)) * (calm ? 0.6 : 1);
+      r.push = (i === 0 ? 2.4 : 2.3 * k) * smooth(s / 0.06) * (1 - smooth((s - 0.35) / 0.8)) * (calm ? 0.6 : 1) * (this.heavy ? 0.6 : 1);
     }
     for (; n < rings.length; n++) (rings[n] as { push: number }).push = 0;
     return rings;
+  }
+  /** How much of its colour the ground loses near it: under a core sand has to stay sand. */
+  get pale(): number {
+    return this.heavy ? 0.5 : 0.92;
+  }
+  /** 0-1: how far the ground round it is over-lit; below 0 = not at all, for there a core has its edge. */
+  get spread(): number {
+    return this.heavy ? -1 : smooth(this.standing.on / 1.6);
   }
   /** The light comes down from a tower and is itself the column. */
   private get heavy(): boolean {
@@ -446,7 +462,8 @@ export class Great {
   private stand(on: number, show: Show): void {
     const { standing: s, spot } = this;
     [s.x, s.y, s.radius, s.on, s.off] = [spot.x, spot.y, this.size / 2, on, on - COURSE.sweep];
-    this.torn.set(s, show.ground);
+    // With flashes reduced the core comes up slowly.
+    this.torn.set(s, show.ground, this.heavy && on >= 0 ? (s.off < 0 ? 1 : 1 - smooth(s.off / FADE)) * (this.soft ? 0.3 + 0.7 * smooth(on / 0.9) : 1) : 0);
   }
   /** What stands in it is a black outline and gone; round it they burn, layer by layer; farther off they are pushed back. */
   private burn(board: Board, show: Show, now: number): void {
@@ -462,7 +479,15 @@ export class Great {
       if (far < R + 0.15 && off < 0) {
         // They stand as black outlines, and are torn outward: one after the other, for all at once would be one more flash.
         if (v) v.heat = 0.16;
-        if (on > 0.26 + 0.04 * (far / R) + 0.5 * chance) {
+        // In front of a core that has an edge those at its rim stand longest.
+        const out = (far - R * CORE) / (R - R * CORE), stands = !this.heavy ? 0.26 + 0.04 * (far / R) + 0.5 * chance : out < 0 ? 0.16 + 0.5 * chance : 0.45 + 0.9 * out + 1.3 * chance;
+        if (this.heavy && v) {
+          v.stun = Math.max(v.stun, 0.15);
+          v.act = 'stand';
+          v.x += Math.cos(away) * 0.5 * smooth(on / 0.3);
+          v.y += Math.sin(away) * 0.5 * smooth(on / 0.3);
+        }
+        if (on > stands) {
           this.range.kill(m.id, { angle: away, thrown: 0, heat: 1, after: 0, ash: true });
           this.scorch.ash(now, x, y, away, 1);
         }
@@ -484,6 +509,7 @@ export class Great {
         const sway = off < 0.6 ? 0.13 * Math.sin(now * (5 + 3 * chance) + m.id) * smoothstep(R * 3, 0, rim) : 0;
         v.x += Math.cos(away) * (push + back + beat) - Math.sin(away) * sway;
         v.y += Math.sin(away) * (push + back + beat) + Math.cos(away) * sway;
+        this.outside(board, v, m.x + 0.5, m.y + 0.5);
         if (off < 0.6 && rim < R * 3) {
           v.stun = Math.max(v.stun, 0.15);
           v.angle = away + 1.2 * sway;
@@ -509,6 +535,16 @@ export class Great {
         }
       }
     }
+  }
+
+  /** Whoever is thrown against the wall stays before it: nobody may be seen in the rooms. `x`, `y` = where he truly is. */
+  private outside(board: Board, v: Spot2, x: number, y: number): void {
+    const { box } = board.d, by = 0.45, [w, e, n, s] = [box.x - by, box.x + box.w + by, box.y - by, box.y + box.h + by];
+    if (v.x <= w || v.x >= e || v.y <= n || v.y >= s) return;
+    if (y < box.y) v.y = Math.max(n - 0.5, Math.min(n, y));
+    else if (y > box.y + box.h) v.y = s;
+    else if (x < box.x) v.x = w;
+    else if (x > box.x + box.w) v.x = e;
   }
 
   light(rig: LightRig, calm: boolean): void {
@@ -543,12 +579,12 @@ export class Great {
     if (through > 0) shaft(this.spot.x, this.spot.y, this.size * 0.5, through);
     if (on >= 0 && off < 0) {
       // One lamp throws the shadows; it is as strong as the light that can be seen.
-      const k = 1.8 * power * steady(on) * (calm ? gentle(on) : 1);
+      const k = 1.8 * power * steady(on) * (calm ? gentle(on) : 1) * (this.heavy ? FOOT.world : 1);
       // It dies away slowly to about twenty tiles: beyond that it is still night, and the long shadows run out into it.
       rig.blast(standing.x, 3.2, standing.y, 30, WHITE, 78 * k, 1.455);
       rig.flash(standing.x, 0.7, standing.y, 5.5, WHITE, 70 * k);
       // What lights the dust: from the middle outward, and a little from above, or its billows would have no shape.
-      rig.flash(standing.x, 3.5, standing.y, R * 5, WHITE, 24 * k);
+      rig.flash(standing.x, 3.5, standing.y, R * 5, WHITE, (this.heavy ? 12 : 24) * k);
       rig.flash(standing.x - R * 0.7, 11, standing.y - R * 1.2, 21, WHITE, 5 * k);
     } else if (off >= 0 && off < 30) {
       // What still glows lights the ground round it and the smoke over it from below.
@@ -605,8 +641,8 @@ export class Great {
     if (off < 0) {
       const lifts = 40 * more, first = Math.floor(now * lifts), grow = smooth(on / 4.5);
       for (let i = 0; i < 64 * more; i++) {
-        const n = first - i, a = hash2(n, 6, 91) * Math.PI * 2, d = R * (1 + 0.35 * more * hash2(n, 7, 91));
-        if (now - n / lifts < on && hash2(n, 8, 91) < 0.35 + 0.65 * grow) b.fragment(x + Math.cos(a) * d, y0 + 0.05, y + Math.sin(a) * d, y0, 11, n % 4096, now - n / lifts, LIFT, { angle: a, spread: 1.2 });
+        const n = first - i, a = hash2(n, 6, 91) * Math.PI * 2, d = this.heavy ? R * (CORE * 0.9 + 0.5 * hash2(n, 7, 91)) : R * (1 + 0.35 * more * hash2(n, 7, 91));
+        if (now - n / lifts < on && hash2(n, 8, 91) < 0.35 + 0.65 * grow) b.fragment(x + Math.cos(a) * d, y0 + 0.05, y + Math.sin(a) * d, y0, 11, n % 4096, now - n / lifts, this.heavy ? CHIP : LIFT, { angle: a, spread: 1.2 });
       }
     }
     if (on < COURSE.sweep) {
@@ -614,11 +650,21 @@ export class Great {
       for (let n = 0; n < BEATS.length; n++) {
         const [at, k] = BEATS[n] as readonly [number, number], age = on - at;
         if (age < 0 || age > SWEEP.life) continue;
-        for (let i = 0; i < (n === 0 ? 150 : 90 * k) * more; i++) {
-          const bundle = hash2(i % 17, n, 93) * Math.PI * 2, a = bundle + (hash2(i, n, 94) - 0.5) * 0.5, d = 2 + 1.2 * hash2(i, n, 95);
+        const many = !this.heavy ? (n === 0 ? 150 : 90 * k) : SWELLS.some((s) => s === at) ? 300 : 24;
+        for (let i = 0; i < many; i++) {
+          const bundle = hash2(i % 17, n, 93) * Math.PI * 2, a = bundle + (hash2(i, n, 94) - 0.5) * 0.5, d = 2 + 1.2 * hash2(i, n, 95) + (this.heavy ? 0.8 : 0);
           b.fragment(x + Math.cos(a) * d, y0 + 0.1, y + Math.sin(a) * d, y0, 17 + n, i, age - 0.08 * hash2(i, n, 96), SWEEP, { angle: a, spread: 0.12 });
         }
       }
+    }
+    // White-hot grains are torn off the edge of the core, low and outward, and lose their light within a few tiles.
+    if (this.heavy && off < 0) for (let i = 0; i < 90; i++) {
+      const life = 0.35 + 0.5 * hash2(i, 1, 101), run = now / life + hash2(i, 2, 101), n = Math.floor(run), t = run - n;
+      if (t * life > on || hash2(i, n % 997, 102) > 0.55 + 0.45 * smooth(on / 4)) continue;
+      const a = hash2(i, n % 997, 103) * Math.PI * 2, a2 = a + 0.9 * (hash2(i, n % 997, 104) - 0.5), v = 3 + 9 * hash2(i, n % 997, 105) ** 2, up = 1 + 4 * hash2(i, n % 997, 106), d = R * CORE * (0.85 + 0.25 * hash2(i, n % 997, 107));
+      const at = (u: number): Vec3 => [x + Math.cos(a) * d + Math.cos(a2) * v * u, y0 + 0.1 + Math.max(0, up * u - 6 * u * u), y + Math.sin(a) * d + Math.sin(a2) * v * u];
+      const p = at(Math.max(0, t * life - 0.03)), q = at(t * life), c = 3 * (1 - t) ** 1.5 * (calm ? 0.6 : 1);
+      b.streak(...p, ...q, 0.05 + 0.07 * hash2(i, 3, 101) ** 2, c, c * (0.95 - 0.3 * t), c * (0.88 - 0.6 * t));
     }
     // A narrow stream of embers rises over the hot middle.
     if (off > 0.2) for (let i = 0; i < 46 * Math.exp(-off * 0.12); i++) {

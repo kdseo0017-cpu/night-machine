@@ -307,7 +307,7 @@ export class Thermite implements Guest {
     this.models.begin();
     this.models.end();
     stage.scene.add(this.models);
-    this.melts = new Melts(stage.over, stage.renderer, quality, posts.length + 1, wind);
+    this.melts = new Melts(stage.over, stage.renderer, quality, posts.length + 1, wind, stage.soil);
     this.soaks = new Soaks(stage.over, 100 + 60 * posts.length, -2, 2.5);
     // Sparks fly above the smoke. In the light quality what lies over the picture is drawn at half the size: too coarse for them.
     const above = quality === 'light' ? stage.scene : stage.over;

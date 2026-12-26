@@ -1,5 +1,5 @@
 // The pulse emitter (tools/range/packs/pulse.ts), on trial, 1 x 1 on a wall: a heavy square pillar on a round turning base, on either side
-// of it a tall eight-sided panel with a riveted rim and a fine copper mesh, on top one round searchlight and a small camera side by side
+// of it a tall eight-sided panel with a riveted rim and a fine mesh of dark bare steel, on top one round searchlight and a small camera side by side
 // (order of the director, 2026-12-26, after photographs of acoustic hailers). Panels and lamp look forward and up. Forward is +x. The
 // socket for the discharge chip is at the back of the pillar, toward the inside of the base while it waits.
 //   state: { x, y, z, out: the way outward, aim, lit: [middle, between, rim] 0..1 of the mesh, hot: 0 violet .. 1 blue-white,
@@ -21,7 +21,7 @@ function colours() {
   const C = slots('turret');
   return {
     skin: own('#5d6367', 0.72, 0.2), edge: own('#8f9599', 0.55, 0.3), low: own('#3a3e42', 0.8, 0.2), dark: tone(C.dark, 0.5), metal: tone(C.metal, 0.8),
-    mesh: own('#a86c40', 0.45, 0.55), hole: own('#2c1a10', 0.7, 0.3), plate: own('#4d4a5c', 0.5, 0.2), yellow: own('#c9a227', 0.7), black: own('#15161a', 0.8),
+    mesh: own('#41464b', 0.5, 0.5), hole: own('#0d0e11', 0.7, 0.3), plate: own('#4d4a5c', 0.5, 0.2), yellow: own('#c9a227', 0.7), black: own('#15161a', 0.8),
   };
 }
 /** What shines: channel 1 the chip, 2 to 4 the mesh from the middle outward, 5 the lamp. Each but the lamp has its own colour. */
@@ -129,7 +129,7 @@ export function build({ cap = 4 } = {}) {
   return new Rig('pulse', m, { cap, glows: 5, tints: 5 });
 }
 
-const VIOLET = [0.335, 0.215, 1], WHITE = [0.8, 0.88, 1.12];
+const VIOLET = [0.47, 0.37, 1], WHITE = [0.8, 0.88, 1.12];
 export function pose(r, s) {
   r.put({ i: s.i, x: s.x, y: s.y, z: s.z, yaw: -s.out });
   const back = s.kick || 0;

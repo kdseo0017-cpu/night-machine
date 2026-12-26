@@ -43,9 +43,12 @@ export interface Trail {
   hold?: number;
   pale?: number;
   bright?: number;
+  /** Uneven (0-1): thin and hot behind the rocket, then it swells here and tears there, no two alike. Tiles a second that the wind takes it along x and y. */
+  wild?: number;
+  wind?: readonly [number, number];
 }
 
-const PARTS = ['iA', 'iB', 'iC', 'iD', 'iHow', 'iMore'] as const;
+const PARTS = ['iA', 'iB', 'iC', 'iD', 'iHow', 'iMore', 'iWild'] as const;
 const STEPS = 26;
 
 /** Tiles of its way that a rocket with an open flame still lies in its tube. */
@@ -79,6 +82,8 @@ export class Trails {
         attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; attribute vec4 iD; // the curve; w: age, seconds, ease, seed
         attribute vec4 iHow; // share that burns, width, life, thickness
         attribute vec4 iMore; // tiles of flame, seconds it hangs taut, how light the smoke is, brightness of the flame
+        attribute vec4 iWild; // how uneven, wind
+        float wn(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(fract(sin(i * 127.1 + iD.w * 311.7) * 43758.5), fract(sin((i + 1.0) * 127.1 + iD.w * 311.7) * 43758.5), f); }
         uniform vec3 uCamRight; uniform vec3 uCamUp; uniform vec3 uCamFwd; uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir;
         ${LIGHT_PARS}
         ${PUSH_ON}
@@ -95,6 +100,14 @@ export class Trails {
           float loose = max(since - iMore.y, 0.0), grown = 1.0 - exp(-(iMore.y > 0.0 ? 0.35 * since + loose : since) * 1.9), w = iHow.y * (iMore.y > 0.0 ? 0.58 + 0.6 * grown : 0.16 + 0.84 * grown);
           // it does not hang there like a ruled line: slow eddies carry it aside, the more the older it is
           float s = u * long1, k = 0.32 * iHow.y * (iMore.y > 0.0 ? 1.0 - exp(-loose * 1.9) : grown);
+          float lump = 0.0;
+          if (iWild.x > 0.0) {
+            // a thin hot thread at first; then every stretch of it swells in its own time, and some hardly at all
+            lump = wn(s * 0.62 + 3.0) * 0.65 + wn(s * 1.7 + 11.0) * 0.35;
+            float swell = (1.0 - exp(-since * (1.0 + 2.4 * wn(s * 0.4 + 23.0)))) * (0.35 + 1.75 * lump);
+            w = mix(w, iHow.y * (0.3 + 0.25 * lump + 1.5 * swell), iWild.x);
+            k *= 1.0 + 1.6 * iWild.x * lump;
+          }
           float behind = (head - u) * long1, thin = w;
           float burns = step(gone, 0.9999) * step(head, iHow.x + 0.001);
           if (iMore.x > 0.0) w = max(w, 0.36); // of one width: where a strip gets wider, what is drawn on it gets a kink
@@ -105,7 +118,7 @@ export class Trails {
           vec2 off = vec2(sin(s * 1.7 + iD.w * 9.0) + 0.6 * sin(s * 3.9 + iD.w * 31.0 + since), cos(s * 1.3 + iD.w * 17.0) + 0.6 * sin(s * 4.7 + iD.w * 5.0 - since)) * k;
           float left = nmPushOn(p, since, ${GROUND_Y.toFixed(2)}); // later blows, and its own, throw it aside
           p += uCamRight * (off.x + -q.y * position.y * w) + uCamUp * (off.y + q.x * position.y * w);
-          p.y += 0.22 * since;
+          p.y += 0.22 * since; p.xz += iWild.yz * since * since / (since + 0.7) * (0.6 + 0.8 * lump);
           vUv = vec2(s * 1.15 + iD.w * 57.0, position.y);
           vAt = p.xz;
           vec3 L = vec3(1.03, 1.0, 0.95) * dot(uAmbient, vec3(0.2126, 0.7152, 0.0722)) * 0.3 + uSunCol * 0.2;
@@ -124,7 +137,7 @@ export class Trails {
           vLean *= iMore.y > 0.0 ? max(iMore.z, 1.0) : 0.0;
           vHot = iMore.x > 0.0 ? 0.0 : burning * exp(-since * 13.0);
           vLight = L * max(iMore.z, 1.0) + vec3(1.0, 0.55, 0.2) * (iMore.x > 0.0 ? 3.2 * iMore.w * exp(-since * 5.5) : 1.5 * burning * exp(-since * 5.0));
-          float a = left * free * iHow.w * exp(-since / iHow.z) * smoothstep(0.0, 0.05, since) * smoothstep(0.0, 0.015, u) * (1.0 - smoothstep(0.86, 1.0, position.x) * (1.0 - burning));
+          float a = left * free * iHow.w * mix(1.0, 0.45 + 1.0 * wn(s * 0.9 + 41.0), iWild.x * smoothstep(0.1, 0.7, since)) * exp(-since / (iHow.z * mix(1.0, 0.55 + 1.1 * lump, iWild.x))) * smoothstep(0.0, 0.05, since) * smoothstep(0.0, 0.015, u) * (1.0 - smoothstep(0.86, 1.0, position.x) * (1.0 - burning));
           vSmoke = vec4(a, grown, iD.w, since);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); // also where nothing shows: a point sent away would pull its neighbours into a bar
         }`,
@@ -179,7 +192,7 @@ export class Trails {
     if (this.count >= this.room || o.age < 0) return;
     const i = this.count++ * 4;
     const { a, b, c, d, seconds, ease } = o.way;
-    const rows = [[...a, o.age], [...b, seconds], [...c, ease], [...d, o.seed], [o.burns, o.wide, o.life, o.thick], [o.flame ?? 0, o.hold ?? 0, o.pale ?? 1, o.bright ?? 1]];
+    const rows = [[...a, o.age], [...b, seconds], [...c, ease], [...d, o.seed], [o.burns, o.wide, o.life, o.thick], [o.flame ?? 0, o.hold ?? 0, o.pale ?? 1, o.bright ?? 1], [o.wild ?? 0, o.wind?.[0] ?? 0, o.wind?.[1] ?? 0, 0]];
     rows.forEach((row, n) => (this.data[n] as THREE.InstancedBufferAttribute).set(row, i));
   }
 

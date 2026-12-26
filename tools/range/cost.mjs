@@ -2,7 +2,7 @@
  * What the shot of a weapon of the forms page adds to a picture: draw calls, triangles, textures, and the script's own time.
  * Every fifth of a second the same moment is drawn twice, with the weapons and without them (their models included).
  *
- * usage: node tools/build.mjs forms && node tools/range/cost.mjs rockets/box [--count=1] [--quality=high] [--sky=night] [--view=27.5] [--page=dist/forms.html]
+ * usage: node tools/build.mjs forms && node tools/range/cost.mjs rockets/box [--count=1] [--quality=high] [--sky=night] [--view=27.5] [--page=dist/forms.html] [--size=480x360: a small one, as 96x72, leaves the script waiting less for a painter in software]
  */
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -13,8 +13,9 @@ const args = process.argv.slice(2);
 const flag = (name, or) => (args.find((a) => a.startsWith(`--${name}=`)) ?? `--${name}=${or}`).slice(name.length + 3);
 const what = args.find((a) => !a.startsWith('--'));
 const [weapon, form] = what.split('/');
+const [width, height] = flag('size', '480x360').split('x').map(Number);
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 480, height: 360 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
 await page.goto(`${pathToFileURL(resolve(flag('page', 'dist/forms.html')))}#film`);
 const o = { weapon, form, count: +flag('count', 1), crowd: 200, sky: flag('sky', 'night'), quality: flag('quality', 'high'), view: +flag('view', 27.5) };
 const r = await page.evaluate(async (o) => {
@@ -42,9 +43,9 @@ const r = await page.evaluate(async (o) => {
     // The same moment without them: what of theirs is instanced goes to nothing with an empty round.
     guests.length = 0;
     const seen = range.paint().scene.children.filter((c) => c.visible && ['forms', 'trails'].includes(c.name));
-    const { models, trails, rings, scars, strikes, exhaust, puffs, spikes, bends, blasts, muzzle, dust, trio, haze } = guest.on;
+    const { models, trails, rings, scars, strikes, exhaust, puffs, spikes, bends, blasts, muzzle, dust, trio, haze, shade } = guest.on;
     const clouds = [strikes, blasts, muzzle, exhaust, puffs, dust, trio].flat().filter((p) => p?.mesh.visible);
-    const own = [models, ...[trails, rings, scars, spikes, ...(bends ?? []), ...clouds].map((m) => m?.mesh), haze?.seen].filter((m) => m?.visible);
+    const own = [models, ...[trails, rings, scars, spikes, ...(bends ?? []), ...clouds].map((m) => m?.mesh), haze?.seen, shade?.seen].filter((m) => m?.visible);
     // How many great clouds there are, and how many times over they cover a picture of 960 x 720 that is --view tiles wide.
     let area = 0;
     let many = 0;
@@ -62,7 +63,7 @@ const r = await page.evaluate(async (o) => {
   }
   const { bakedMB, textures, programs } = range.painter();
   // The painter counts the game's own fires only; the weapon on trial brings more.
-  const ownMB = guest.on.bakes.reduce((n, b) => n + b.bytes, guest.on.haze?.bytes ?? 0) / 1048576;
+  const ownMB = guest.on.bakes.reduce((n, b) => n + b.bytes, (guest.on.haze?.bytes ?? 0) + (guest.on.shade?.bytes ?? 0)) / 1048576;
   return { rows, bakedMB, ownMB, textures, programs };
 }, o);
 await browser.close();

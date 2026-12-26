@@ -1,15 +1,19 @@
 /**
  * The pulse emitter, for looking only: one body and its staging. The one thing here that is like the game to come: it never fires by
- * itself, somebody points at a monster. How far it reaches, for how long they stand and when the next chip is in are only for the picture.
+ * itself, somebody points at a place. How far it reaches, for how long they stand and when the next chip is in are only for the picture.
  */
 import type { Object3D } from 'three';
 import type { Board } from '../../../src/sim/battle/battle';
 import type { Guest, Stage } from '../../../src/ui/look/fx';
-import { PULSE, Pulse } from '../../../src/ui/look/fx/pulse';
+import { PULSE, Pulse, WIDEST, type Size } from '../../../src/ui/look/fx/pulse';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Strokes } from '../../../src/ui/look/strokes';
+import type { Spot } from '../../../src/ui/session';
 import type { Show } from '../../../src/ui/show';
 import type { Field, Pack, Place, Trial, Voice } from '../pack';
+
+/** As decided for testing on 2026-12-26: before its upgrade, and after it. */
+const SMALL: Size = { seconds: 3, radius: 3 }, LARGE: Size = { seconds: 5, radius: 4.5 };
 
 class PulseTrial implements Trial, Guest {
   private readonly pulse: Pulse;
@@ -17,6 +21,7 @@ class PulseTrial implements Trial, Guest {
   private board: Board | null = null;
   private show: Show | null = null;
   private wait: number[] = [];
+  private size: Size = SMALL;
 
   constructor(stage: Stage, private readonly field: Field) {
     this.pulse = new Pulse(stage, field);
@@ -38,27 +43,34 @@ class PulseTrial implements Trial, Guest {
   wind(seconds: number, apart = 0): void {
     this.wait = this.places.map((_, i) => seconds + apart * i);
   }
-  point(id: number): void {
-    this.pulse.fire(id);
+  /** The next ones that nobody points go there. */
+  private spot: Spot | null = null;
+  mark(at: Spot | null): void {
+    this.spot = at;
   }
-  /** Nobody points: each takes the largest one it reaches, the others the thick of the crowd, no two the same place. */
+  numbers(size: Size): void {
+    this.size = { seconds: size.seconds, radius: Math.min(WIDEST, size.radius) };
+  }
+  place(at: Spot): void {
+    this.pulse.fire(at, this.size);
+  }
+  /** Nobody points: each takes the thick of the crowd round the largest one it reaches, no two the same place. */
   fire(only: readonly number[] = this.places.map((_, i) => i)): void {
-    const { board, show } = this;
+    const { board, show, size: { radius } } = this;
     if (!board || !show) return;
-    const all = [...show.monsters].map(([id, v]) => ({ id, x: v.x, y: v.y, size: board.cfg.monsters[v.def]?.size ?? 1 }));
-    const taken: { x: number; y: number }[] = [];
+    const all = [...show.monsters].map(([, v]) => ({ x: v.x, y: v.y, size: board.cfg.monsters[v.def]?.size ?? 1 }));
+    const taken: Spot[] = [];
     this.places.forEach((p, i) => {
-      let best = -1, most = 0;
-      for (const m of all) {
+      let best: Spot | null = this.spot, most = 0;
+      if (!best) for (const m of all) {
         const far = Math.hypot(m.x - p.x, m.y - p.y), ahead = (m.x - p.x) * Math.cos(p.angle) + (m.y - p.y) * Math.sin(p.angle);
-        if (far > PULSE.reach || far < 2.5 || ahead < 1.5 || taken.some((t) => Math.hypot(t.x - m.x, t.y - m.y) < 4)) continue;
-        const worth = (m.size >= 3 ? 1000 : 0) + all.filter((o) => Math.hypot(o.x - m.x, o.y - m.y) < PULSE.radius * 0.8).length - far * 0.2 + 5;
-        if (worth > most) [best, most] = [m.id, worth];
+        if (far > PULSE.reach || far < 2.5 || ahead < 1.5 || taken.some((t) => Math.hypot(t.x - m.x, t.y - m.y) < radius + 1)) continue;
+        const worth = (m.size >= 3 ? 1000 : 0) + all.filter((o) => Math.hypot(o.x - m.x, o.y - m.y) < radius).length - far * 0.2 + 5;
+        if (worth > most) [best, most] = [{ x: m.x, y: m.y }, worth];
       }
-      const at = all.find((m) => m.id === best);
-      if (!at) return;
-      taken.push(at);
-      if (only.includes(i)) this.pulse.fire(best, i);
+      if (!best) return;
+      taken.push(best);
+      if (only.includes(i)) this.pulse.fire(best, this.size, i);
     });
   }
 
@@ -78,6 +90,9 @@ class PulseTrial implements Trial, Guest {
   }
   over(): boolean {
     return this.pulse.over();
+  }
+  get sag(): number {
+    return this.pulse.sag;
   }
   dispose(): void {
     this.pulse.dispose();
@@ -121,16 +136,30 @@ const thump: Voice = (audio, out, at, power, noise) => {
   tone(audio, out, at, 'triangle', 148, 44, 0.2, 0.35 * power);
   rush(audio, out, at, noise, 'lowpass', 900, 90, 0.42, 0.6 * power);
 };
-/** A low blow further off, and the crackle of many small discharges that thins out over the stunned. */
-const burst: Voice = (audio, out, at, power, noise) => {
-  tone(audio, out, at, 'sine', 64, 27, 0.7, 0.6 * power);
-  rush(audio, out, at, noise, 'lowpass', 520, 70, 0.6, 0.45 * power);
-  let t = 0;
-  for (let i = 0; t < 1.6; i++) {
-    const h = (Math.sin(i * 127.1 + 3.3) * 43758.5453) % 1, k = Math.abs(h);
-    rush(audio, out, at + t, noise, 'bandpass', 2600 + 3200 * k, 1700 + 900 * k, 0.018 + 0.03 * k, (0.05 + 0.17 * k) * power * (1 - t / 1.75), 2.2);
-    t += 0.012 + 0.05 * Math.abs((h * 17.7) % 1) * (1 + t);
-  }
+/** Sound and air drop towards the middle for a tenth of a second. */
+const draw: Voice = (audio, out, at, power, noise) => {
+  const back = audio.createBufferSource(), low = audio.createBiquadFilter(), swell = audio.createGain();
+  back.buffer = noise;
+  low.type = 'lowpass';
+  low.frequency.setValueAtTime(2400, at);
+  low.frequency.exponentialRampToValueAtTime(240, at + 0.1);
+  swell.gain.setValueAtTime(0.0001, at);
+  swell.gain.exponentialRampToValueAtTime(0.4 * power, at + 0.09);
+  swell.gain.linearRampToValueAtTime(0.0001, at + 0.1);
+  back.connect(low).connect(swell).connect(out);
+  back.start(at, 0.4);
+  back.stop(at + 0.12);
+};
+/** One swell of heavy air; the field plays one after the other, and they run into each other as a slow deep hum. */
+const swell: Voice = (audio, out, at, power, noise) => {
+  for (const [type, pitch, loud] of [['sine', 46, 0.5], ['triangle', 92.5, 0.1], ['sine', 139, 0.035]] as const) tone(audio, out, at, type, pitch, pitch * 0.94, 0.85, loud * power, 0.28);
+  rush(audio, out, at + 0.1, noise, 'lowpass', 260, 90, 0.6, 0.12 * power);
+};
+/** The hum breaks off, and the sand falls: fine gravel, all at once. */
+const fall: Voice = (audio, out, at, power, noise) => {
+  tone(audio, out, at, 'sine', 60, 27, 0.35, 0.5 * power);
+  rush(audio, out, at + 0.2, noise, 'highpass', 2600, 1400, 0.24, 0.2 * power);
+  rush(audio, out, at + 0.22, noise, 'bandpass', 900, 480, 0.16, 0.18 * power, 1.4);
 };
 const click: Voice = (audio, out, at, power, noise) => {
   rush(audio, out, at, noise, 'bandpass', 1500, 700, 0.05, 0.22 * power, 3);
@@ -140,8 +169,11 @@ const click: Voice = (audio, out, at, power, noise) => {
 export const pack: Pack = {
   weapons: [{
     id: 'pulse', name: '펄스 발사기',
-    forms: [{ id: 'twin', name: '1', idea: '괴물 하나를 누르면 그 둘레에서 펄스가 터지고, 안에 있던 괴물은 모두 굳는다. 칩은 잠시 뒤 새로 들어온다.', tiles: [1, 1] }],
+    forms: [
+      { id: 'three', name: '3초 · 3칸', idea: '땅을 누르면 그 자리에 펄스가 쏟아지고, 안에 있는 괴물이 모두 멈춘다. 큰 괴물은 먼저 깨어난다.', tiles: [1, 1], numbers: SMALL },
+      { id: 'five', name: '5초 · 4.5칸', idea: '강화한 뒤: 더 넓고 더 오래 멈춘다.', tiles: [1, 1], numbers: LARGE },
+    ],
   }],
-  sounds: { charge, thump, burst, click },
+  sounds: { charge, thump, draw, swell, fall, click },
   make: (stage, field) => new PulseTrial(stage, field),
 };
