@@ -112,6 +112,20 @@ class Part {
     });
   }
 
+  /** Plays on until no otter stands at a tile, and halts at that very moment. */
+  async leaves(tile) {
+    const { game } = this;
+    await game.press('[data-speed="12"]');
+    await game.pause(false);
+    await game.until('the otter there leaves', `(w, { tile, pause }) => {
+      const { width } = w.state.map;
+      if (w.state.battle.otters.some((o) => Math.abs(o.x - (tile % width)) + Math.abs(o.y - Math.floor(tile / width)) <= 1)) return false;
+      if (!document.querySelector(pause).classList.contains('on')) document.querySelector(pause).click();
+      return true;
+    }`, { seconds: 30, arg: { tile, pause: AT.pause } });
+    await game.settled();
+  }
+
   /** The panel of one thing of every kind that is there, by a click on it, with all its pages. */
   async things(only, [nth, of] = [0, 1]) {
     const { game } = this;
@@ -126,14 +140,13 @@ class Part {
     for (const [tile, w] of Object.entries(state.map.base)) if (!state.map.mount[tile]) add(w.wrecked ? `wreck of ${w.def}` : w.def, tile);
     for (const [tile, c] of Object.entries(b.crops)) add(`crop ${c.def}`, tile);
     for (const j of b.jobs) add(`plan ${j.def || j.kind}`, j.tile);
-    for (const [kind, tile] of [...kinds].filter((_, i) => i % of === nth)) {
-      // An otter that stands there is what the click means.
-      const stands = b.otters.some((o) => Math.abs(o.x - (tile % width)) + Math.abs(o.y - Math.floor(tile / width)) <= 1);
-      if (stands && !only) {
-        console.log(`   ${this.name}: ${kind} left out, an otter stands there`);
-        continue;
-      }
+    // An otter that stands there is what the click means: what has one comes last, when it has gone.
+    const stands = (tile) => b.otters.some((o) => Math.abs(o.x - (tile % width)) + Math.abs(o.y - Math.floor(tile / width)) <= 1);
+    const mine = [...kinds].filter((_, i) => i % of === nth);
+    const later = new Set(only ? [] : mine.filter(([, tile]) => stands(tile)).map(([kind]) => kind));
+    for (const [kind, tile] of [...mine.filter(([kind]) => !later.has(kind)), ...mine.filter(([kind]) => later.has(kind))]) {
       await this.open(`panel of ${kind}`, async () => {
+        if (later.has(kind)) await this.leaves(tile);
         await game.click(tile);
         if (!(await game.sees(AT.info))) throw new Error('a click on it opens no panel');
       }, () => game.free());
@@ -202,6 +215,8 @@ const parts = {
       }, () => game.press(AT.loadsBack));
       if (await game.sees(AT.title)) await game.press(AT.options);
       await p.open('table of work', () => game.press(AT.table));
+      // Some of its lines are there only with a smelter and ore.
+      await p.open('dark era window with a smelter', () => game.press(AT.era), () => game.press(AT.era));
       await p.open('research', () => game.press(AT.research));
       await p.open('diary', async () => {
         await game.press(AT.options);

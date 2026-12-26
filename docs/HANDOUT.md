@@ -12,7 +12,10 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 Compared with the last one, `c69cc1e`. Its saves do not open (save version 31 instead of 30: where each monster means to strike follows a new rule).
 
-- **Monsters gather, on trial.** On a side longer than one module they no longer strike wherever they come to the wall: most are drawn to the stretch across from the generator, and to gates. There 7 of 18 tiles get about 60 to 65 % of the strikes instead of about 40 %. A side of a single module is as before. A gate in the outer wall holds 475 instead of 500, and its card says so. In games played by bots about as many are alive after two weeks as without it.
+- **A left click on a thing means that thing alone,** also while an armed otter is selected: its window opens and the otter is let go. Bare floor on the deck still changes nothing. The button "do this first" in the window of a thing is gone, since no otter stays selected beside it; the right click on the thing does the same.
+- **The field of fire shows only what can really be hit.** The hatching for what a wall hides is gone. A single lone tile seen through a gap is left out.
+- **Monsters gather, on trial.** On a side longer than one module they no longer strike wherever they come to the wall: most are drawn to the stretch across from the generator, and to gates. In whole games played by bots the 7 tiles there, of 18, get about half of the blows instead of about a quarter; it differs much from raid to raid. A side of a single module is as before. A gate in the outer wall holds 475 instead of 500, and its card says so. In games played by bots about as many are alive after two weeks as without it.
+- **The window about the dark era has a line for the ore:** how much is aboard and for about how many days the smelter can work on it, beside the length of the dark. Green when it lasts the whole dark, never red.
 - In windows wider than 1000 px the corner with the clock is a little wider, and the box of the goods grows with its words: with wider letters than ours the English food numbers ran out of it, and "Night" was cut off.
 - A base with many plans and many machines runs a little lighter; nothing in the game changes by it.
 

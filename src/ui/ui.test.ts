@@ -425,18 +425,15 @@ describe('the mouse', () => {
     // On a wall that is whole there is nothing to do: it says so, and the otter stays chosen.
     controls.hover = tile(0, 2);
     expect([controls.order(session), controls.selected, refused]).toEqual([true, o.id, ['noGoods', 'notFloor']]);
-    // The window of the plan offers the same to another otter that was selected, and nobody else.
-    const other = board.b.otters[1]!;
-    controls.choose(session, other.id);
-    const name = t('otter.first', { name: t(other.name) });
-    const html = (): string => panelHtml(session, session.board(), controls.inspected, false, controls.asker);
-    click(...to);
-    expect(controls.asker).toBe(other.id);
-    expect(html()).toContain(name);
+    // The window of the plan is the same whoever was selected before, and lets go of them.
     controls.closePanel();
+    controls.reset();
     click(...to);
-    expect(controls.asker).toBe(-1);
-    expect(html()).not.toContain('otter.do');
+    const alone = panelHtml(session, session.board(), controls.inspected, false);
+    controls.choose(session, board.b.otters[1]!.id);
+    click(...to);
+    expect([controls.selected, panelHtml(session, session.board(), controls.inspected, false)]).toEqual([-1, alone]);
+    expect(alone).not.toContain('otter.do');
   });
 
   it('a turret is planned on a planned wall with the mouse; its panel says what it waits for, as no fault', () => {

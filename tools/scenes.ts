@@ -27,11 +27,11 @@ class Run {
   tile(x: number, y: number): number {
     return (this.b.deck.y + y) * this.s.world.state.map.width + this.b.deck.x + x;
   }
-  /** Orders, carried out at once. */
+  /** Orders, carried out at once. One that the rules refuse ends it: a scene without the thing would go unnoticed. */
   send(...commands: GameCommand[]): void {
     for (const c of commands) this.s.send(c);
     this.s.paused = true;
-    this.s.frame(0);
+    for (const e of this.s.frame(0)) if (e.type === 'command.rejected') throw new Error(`refused: ${e.reason}, one of ${JSON.stringify(commands)}`);
   }
   goods(...goods: [item: string, amount: number][]): void {
     // One order puts down as much as a hand carries at most.
@@ -83,11 +83,12 @@ function settled(): Run {
 function benches(): Run {
   const r = settled();
   r.knows('refinery');
-  // On a floor that is full to the last tile nobody could clear their places.
-  r.goods(['component', 5], ['steel', 60], ['stone', 60]);
-  r.build(['workbench', 5, 7, false, true], ['researchBench', 3, 6], ['smelter', 5, 5]);
-  r.until('the benches stand', () => r.idle() || r.b.objects.filter((o) => ['workbench', 'researchBench', 'smelter'].includes(o.def)).length === 3);
-  r.goods(['component', 25], ['steel', 240], ['stone', 90], ['turret', 2], ['chemfuel', 30], ['preservedMeal', 20]);
+  // On a floor that is full to the last tile nobody could clear their places: first what they cost, the rest when they stand.
+  r.goods(['component', 5], ['steel', 60], ['stone', 60], ['ore', battleConfig.battle.objects.smelter?.cost.ore ?? 0]);
+  r.build(['workbench', 5, 7, false, true], ['researchBench', 3, 7, false, true], ['smelter', 7, 4]);
+  r.until('the benches stand', () => r.b.objects.filter((o) => ['workbench', 'researchBench', 'smelter'].includes(o.def)).length === 3);
+  // Ore enough for all that is said of it.
+  r.goods(['component', 25], ['steel', 240], ['stone', 90], ['ore', 120], ['turret', 2], ['chemfuel', 30], ['preservedMeal', 20]);
   return r;
 }
 

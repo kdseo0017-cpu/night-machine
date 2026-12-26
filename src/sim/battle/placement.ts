@@ -682,17 +682,11 @@ export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | stri
   return base ? { layer: 'base', def: base.def, tile, wrecked: base.wrecked } : 'empty';
 }
 
-export interface CoveredTile {
-  tile: TileIndex;
-  /** False = in range, but out of sight. */
-  visible: boolean;
-}
-
 /**
- * What a turret kind on this wall, or an otter on a firing step here, could shoot at: every tile in range where
- * a monster can stand, and whether it is in sight (for arc fire: of anyone on the machine's side).
+ * What a turret kind on this wall, or an otter on a firing step here, could shoot at: every tile in range and in sight
+ * (for arc fire: of anyone on the machine's side) where a monster can stand.
  */
-export function coverage(g: Board, def: string, tile: TileIndex): CoveredTile[] {
+export function coverage(g: Board, def: string, tile: TileIndex): TileIndex[] {
   const step = own(g.cfg.objects, def)?.firingStep === true;
   const weapon = own(g.cfg.weapons, step ? g.cfg.otter.weapon : def);
   if (!weapon || !inBounds(g.map, tile)) return [];
@@ -701,14 +695,14 @@ export function coverage(g: Board, def: string, tile: TileIndex): CoveredTile[] 
   if (weapon.fire === 'arc') from.push(...allEyes(g));
   const x = tile % d.width;
   const y = Math.floor(tile / d.width);
-  const out: CoveredTile[] = [];
+  const out: TileIndex[] = [];
   const reach = Math.floor(weapon.range);
   for (let ty = Math.max(0, y - reach); ty <= Math.min(d.height - 1, y + reach); ty++) {
     for (let tx = Math.max(0, x - reach); tx <= Math.min(d.width - 1, x + reach); tx++) {
       const d2 = (tx - x) * (tx - x) + (ty - y) * (ty - y);
       const t = ty * d.width + tx;
       if (d2 > weapon.range * weapon.range || d2 < weapon.minRange * weapon.minRange || d.ground[t] !== 1) continue;
-      out.push({ tile: t, visible: from.some((v) => seen(d, v, t)) });
+      if (from.some((v) => seen(d, v, t))) out.push(t);
     }
   }
   return out;

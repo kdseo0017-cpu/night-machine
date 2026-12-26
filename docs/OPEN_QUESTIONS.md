@@ -595,6 +595,7 @@ raids. The numbers are in `src/config/walls.ts`, `src/config/shock.ts` and `raid
   - *The rest is the short side.* A side of one module has 9 tiles, and a crowd fills it anyway. To draw there gathers nobody; it only spreads the crowd evenly. The third start (one module, 40 monsters, lever alone, 200 seeds) is held in 57/32%, and in 31% when every place has the same ticket and doors are whole: neither the generator nor the door does it, but that they draw. The mortar kills two fewer, less of the crowd goes round the corner (damage to other sides 16 to 25% / 9 to 15%), and when the first hole opens, at the same second, about one more is alive. That start is a steep edge: 34/37/40/42/44 monsters are held in 86/72/57/44/26% without the rule, so it is worth three to four monsters.
   - *A limit on the size of a bunker's guard* does not mend it. Size counts a shelled monster as three. Alive at the end without / with the rule: no limit 32/15, 43 (35 monsters) 37/15, 39 (31 monsters) 35/13. Bunker fights held: 84/60, 96/67, 98/85%. Without the rule it does take away the cliff there: up to size 43 44 of 44 were held, from 44 on 4 of 13. Not in the game; the director decides.
   - *Only on a side longer than one module* (`leastPlaces` 10 [Claude, for testing], now part of `gathering`): `sensible` has 49 alive after day 14 instead of 48, and 29 at the end instead of 32 (7 seeds only without, 4 only with it: chance); the third start is held in 58% instead of 57. The bot `wraps`, with walls around both modules, where the pull does work, 180 seeds: 103/99 alive after day 14 and 27/19 at the end, without / with this form (15 seeds only without, 7 only with: a small loss is likely, not proven); its raids are held in 79/77% and are a little larger, 26.6/27.6 on average.
+  - *In whole games it shows less than in single battles* (bot `wraps`, 60 seeds, on the trunk b951ee1; share of the blows on the 7 tiles facing the generator, a side of 18 tiles, mean of the raids, with / without the rule): up to 17 monsters 56/22%, 18 to 22 55/15% (only 10 and 11 raids), 23 to 29 50/27%, 30 to 39 47/37%, 40 and more 45/18%. In 6 of 101 raids it was 80% or more. No clear difference in how many games survive. The shares of the next point come from single battles and are higher than what a game shows.
   - *What a player sees of it* on a side of two modules, without / with, days 10 and 15: the 7 tiles across from the generator get 39 to 43 / 61 to 67% of the strikes; a gate there with the tile on each side of it 17 to 19 / 27 to 31%; a gate 9 tiles away from the generator 17 to 19 / 10 to 12%.
   *On the screen*, looked at in the light picture (`docs/art/raid-at-the-gate.png`: day 8, 45 monsters from the south, a flame turret on each side of the gate). The card of a door in the hull and the note under the mouse show what it really has, 475 of 475 [ops, 2026-12-25]; a door between modules shows the 500 of its wall. A tick in a raid of 200 costs what it did without the rule: 0.27 ms against 0.26, 99% of them below 0.83 ms against 0.78.
   *Measured* on 4 sides, 200 battles a row, the same dice in every row; up to about 7 points can be chance at one and a half times the size, 2 at the size of the day. Doors have 95% of the health of their wall.
@@ -1090,11 +1091,16 @@ The director decided: the left button chooses, the right one gives orders. An ar
 
 ### Claude's choices (built this way, not approved yet)
 
-- **RB-R1 A window beside an armed otter.** While the window of a turret, a machine or a piece of furniture is open, the armed otter that was selected before keeps its ring, and the right button still sends it. Escape, the ✕ of that window or another click on the thing closes only the window; the otter is then the one selected again, and the next Escape or ✕ lets go of it. An otter at work is no longer selected once such a window is open, as before.
-- **RB-R2 What a left click opens** with an armed otter selected: everything that stands or is planned on the deck, walls and plans too, and the rig on the hull. Rocks and veins count as "off the machine": the click lets go, the next one chooses the rock.
+- **RB-R1 A window beside an armed otter.** *(Over since 2026-12-26 [director]: see RB-R6.)*
+- **RB-R2 What a left click opens** with an armed otter selected: *(changed 2026-12-26, see RB-R6)* whatever it opens with nobody selected, but for the window of a room: bare floor still means nothing then.
 - **RB-R3 Off the machine and on walls** an armed otter is refused with "Otters cannot stand here". One at work gets the same words there instead of "Arm this otter first", since being armed would not help. The right click never closes a window while an otter is selected; Escape does.
 - **RB-R4 Two buttons.** The right button also counts while the left or the middle one drags the picture. With space held it moves the view, and only a click without a drag is an order.
 - **RB-R5 The ring** closes in on the tile and fades within 0.45 s. There is only ever one: the next order takes it along, so five orders in a second are one ring that jumps and no field of flashes. The word beside the mouse stands 1.5 s.
+- **RB-R6 A left click on a thing has nothing to do with the otter that was selected** [director, 2026-12-26]. It selects what is there and lets go of the otter, with its ring, its words beside the mouse and the right button's order. Bare floor on the deck means nothing while an armed otter is selected, as before. Claude's reading of the rest:
+  - It holds for an otter at work too. So the button "do this first" in the window of a thing is gone: it was there only for the otter selected before. The right click on the thing does the same, as before.
+  - Rocks and veins are things: one click selects them. The empty ground outside lets go of the otter, as before.
+  - Closing the window of the thing does not bring the otter back.
+  - The field of fire of a firing step is painted only for an armed otter that is selected, while the mouse is over the step, and while a step is being placed. For an otter at work it is not, since it cannot be sent there.
 - `tools/hand-check.mjs` plays all of it with a real mouse.
 
 ## Turrets aimed by hand (2026-12-25)
@@ -1105,7 +1111,7 @@ The director decided: turrets do too much by themselves. The flame turret aims a
 
 - **HA-R1 Out of sight, in range.** Such a monster can be ordered too: the turret aims by itself until it sees it, just as after a loss of sight. Out of range the order is refused; of several turrets those in range take it and the others say nothing. Whoever has left the range once is forgotten, also when it comes back.
 - **HA-R2 With the lever up** nothing can be ordered: a right click on a monster says "Pull the lever first".
-- **HA-R3 An armed otter beside the turret.** The turret was clicked last, so a monster is the turret's, inside the base too. Floor where the otter can stand is the otter's. Ground where it cannot stand gives the turret's order back, and is refused as before when there is none.
+- **HA-R3 An armed otter beside the turret.** *(Over since 2026-12-26: a click on the turret lets go of the otter, see RB-R6.)*
 - **HA-R4 The right click elsewhere.** It gives the order back, wherever it is; without an order it does what it always did (a plan is called off, else one step back). A drag moves the view and gives nothing back.
 - **HA-R5 Clicking.** The order goes out at the press, since monsters run. The mouse means the nearest monster within 0.95 tiles. Another right click on the same monster within 0.35 s belongs to the first one and does not take it back. A double click counts within the same time; a single click on one of the picked turrets then picks that one alone.
 - **HA-R6 What is drawn.** The build preview shows only the range, no cone. The picked turret shows its range too, and the cone toward the monster under the mouse, else toward the one it is sent to. The ring round that one is thin; round the one under the mouse it is fainter. With all of them picked their fields are one. Beside the mouse stands "Aim at this one" or "Let it aim by itself", and the card has one line about it.
@@ -1119,6 +1125,12 @@ The director decided: turrets do too much by themselves. The flame turret aims a
   - **Power** (HA-R7) matters more here: a commander behind the others is far from the walls, and when power is short a turret sent to it is among the first to go dark. To be decided with the commander.
 - **For bots:** `{ type: 'turret.aim', tiles, monster }`, at most when something changes, not every tick. `sameKind(board, tile)` gives the turrets, `aimProblem(board, tile, id)` is null when one can take the order, `sentTo(board, tile)` is whom it has now (all in `src/sim/battle/byHand.ts`). An order that changes nothing is refused as `unchanged`.
 - `tools/aim-check.mjs` plays it with a real mouse and takes the pictures.
+
+## The field of fire without hatching (2026-12-26)
+
+The director decided: only what can be fired at is painted, with the white edge that fades inward; for what a wall hides nothing is drawn. This replaces the hatching of 2026-12-19, in both painters and wherever a field is shown.
+
+- **FF-R1 Lone tiles [Claude's choice, not approved yet].** Between inner walls a gun sometimes sees one tile through a gap that touches no other tile of its field with a side. It is left out of the picture, since it would be a speck that comes and goes when otters move. The turret still fires at a monster there. Two tiles and more are always shown.
 
 ## The view rests while the machine drives (2026-12-25)
 
