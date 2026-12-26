@@ -129,7 +129,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 ### Build 2 (second module)
 
 1. `[decided]` The generator burns 2 per game hour (3 at tier 2) all the time *(Changed 2026-12-26, addendum 46)*. Driving burns 10 on top with one module and 5 more for each further one. *(Since the start with two modules, 2026-12-23: 10 with these two, 5 more for each that is bought. The examples below still count in the old way.)*
-2. `[gap]` All limits given in hours are worked out from that rate at every moment: "below 5 hours" is below 50 with one module and below 75 with two. "Half" stays 150. The hours shown drop the moment the second module is attached.
+2. `[gap]` All limits given in hours are worked out from that rate at every moment: "below 5 hours" is below 50 with one module and below 75 with two. *(With addenda 18 and 46, two modules and tier 1: below 10 at anchor, below 60 on the road.)* "Half" stays 150. The hours shown drop the moment the second module is attached.
 
 ### Build 3 (chemfuel, automatic refilling)
 
@@ -196,6 +196,8 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Flame turret *(made here since 2026-12-24, addendum 33)* | 30 steel, 1 component, 20 chemfuel *(director 2026-12-25)* | 90 s | Refinery | 25 |
 | Autocannon *(2026-12-26, addendum 50)* | 160 steel, 12 components *(director 2026-12-26)* | 240 s | Autocannon | 25 *[Claude, for testing]* |
 
+*(Steel rounds and mortar shells are made here too since the file of 27 December; their amounts and the rules of loading stand in DECISIONS, addenda 56 to 58, for testing.)*
+
 *(The charge of the otters' shockwave launcher stood here until the director took the weapon out on 2026-12-26; raids and screen 3.4.)*
 
 13. `[tuned]` Component crafting needs no research.
@@ -224,7 +226,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 5. Nothing in builds 3 to 5 needs polymer yet; the window says so. (Its first decided use is the third generator tier, after the MVP.)
 6. Price 40 steel and 2 components, 1 × 2 tiles, 30 s *[for testing]*.
 
-*Why 20 per hour: for a dark era with two modules (720) raw shale costs 72 hours of digging; refined it is 48 of digging and 12 of refining, and the racks outside the generator's store shrink from 4.2 tiles to 1.4. At 10 per hour refining would save no work at all.*
+*Why 20 per hour: for a dark era with two modules (720) *(counted for two dark days, before addenda 32 and 46)* raw shale costs 72 hours of digging; refined it is 48 of digging and 12 of refining, and the racks outside the generator's store shrink from 4.2 tiles to 1.4. At 10 per hour refining would save no work at all.*
 
 ---
 
@@ -273,7 +275,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 15. `[tuned]` Price 20 stone and 10 steel, 30 s, 2 × 1 tiles *[for testing]*.
     *Changed from the old game: 40 wood and 10 steel. With 20 stone, one workbench and one research bench fit into the 60 stone at the start; stone comes in only while running.*
 
-*Count: all six take 132 hours, 105.6 in a laboratory.*
+*Count: all seven take 148 hours, 118.4 in a laboratory.*
 
 ---
 

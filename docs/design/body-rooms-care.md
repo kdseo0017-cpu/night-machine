@@ -162,7 +162,7 @@ This document carries over the old game's rules for health, wounds, going down a
 4. Within one class the nearest bed, then the oldest. **[as old]**
 5. Left out: beds that are reserved, beds in which somebody lies, and beds without a free way. **[as old]**
 6. A bed is reserved from the moment somebody sets out for it. **[as old]**
-7. Builds 2 and 3 have only the beds the game starts with; they can be moved for free between raids. New beds are built from build 4 on, when fiberwood is there *(2026-12-22, addendum 8)*. Values in section 16.
+7. ~~Builds 2 and 3 have only the beds the game starts with; new beds are built from build 4 on, when fiberwood is there~~ *(2026-12-22, addendum 8)*. *(Changed 2026-12-23, addendum 18: the start has no beds and they are built from the first day on; 20 stone since addendum 37.)* Beds can be moved for free between raids. Values in section 16.
 
 ## 9. Function rooms: general rules, bedroom, kitchen
 
@@ -218,7 +218,7 @@ This document carries over the old game's rules for health, wounds, going down a
 1. **Research room:** research is 1.25 times as fast at a bench in a research room. **[as old]**
 2. **Luxury meals** can only be begun at a stove in a kitchen. **[as old]**
 3. Care gives experience in Medicine from this build on, at the moment it is completed and nothing if it was broken off. The amounts are in the power document (10.10). **[as old]**
-4. The research project "medical bed" is shown only from build 4 on, because there is nothing to build with it before.
+4. The research project "medical bed" is shown only from build 4 on, because there is nothing to build with it before. *(Changed 2026-12-25, director: it is offered from build 3, stage 4, on; power document, section 8.)*
    *Changed from the old game: there medical beds needed no research; here they do (2026-12-22, addendum 3).*
 
 ---
@@ -343,8 +343,8 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
 
    | | Material | Work |
    |---|---|---|
-   | Ordinary bed | 30 fiberwood | 20 s |
-   | Medical bed | 30 fiberwood, 20 steel | 20 s |
+   | Ordinary bed | 20 stone *(addendum 37; 30 fiberwood before)* | 20 s |
+   | Medical bed | 30 fiberwood, 20 steel; until there is fiberwood see rule 3 | 20 s |
 
    *Changed from the old game: 30 wood for a bed; 20 wood, 10 cloth and 20 steel for a medical bed. Fiberwood is wood and cloth in one.*
 3. **Sick room:** the values of section 14; and an otter lying there down or on rest cure has mood +6, and its mood rises by up to 20 per game hour instead of 12. **[as old]**

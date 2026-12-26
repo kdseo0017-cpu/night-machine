@@ -1,6 +1,6 @@
 # The otters' day — old rules carried over
 
-*(Changed 2026-12-23, director: there is no drill on the deck any more. Stone and ore are dug outside by hand, and a rig on the hull pumps shale. Where this document says drill, see `docs/DECISIONS.md`, "mining goes outside", and `docs/OPEN_QUESTIONS.md`, B2-R46 and B2-R47.)*
+*(Changed 2026-12-23, director: there is no drill on the deck any more. Stone and ore are dug outside by hand, and a rig on the hull pumps shale. Where this document says drill, see `docs/DECISIONS.md`, "mining goes outside", and `docs/OPEN_QUESTIONS.md`, B2-R46 and B2-R47.)* *(Since 2026-12-26, addendum 47, shale is called raw fuel and chemfuel refined fuel.)*
 
 This document carries the old game's rules for hunger, sleep, mood, the daily schedule, food and cooking over to the new game, by the director's order of 2026-12-22: the old rules are used almost as they are; each was first checked for the trouble it would cause here; medium and weak trouble was tuned and is marked; fatal trouble would go to the director.
 
@@ -291,9 +291,9 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
 12.6 A stove is 2×1, has 150 health, takes 30 s to build and costs 20 stone and 10 steel, like the workbench *(director 2026-12-25, amounts for testing; until then 36 steel)*. (tuned)
 
-  *Changed from the old game: 30 steel and 2 components, because there are no components yet; one counts as 3 steel, as with the freezer rack. From build 3 it is 30 steel and 2 components again.*
+  *Changed from the old game: 30 steel and 2 components, because there are no components yet; one counts as 3 steel, as with the freezer rack. From build 3 on it was to be 30 steel and 2 components again; addendum 37 of 2026-12-25 replaced that with the price above.*
 
-12.7 It draws 50 only while somebody cooks. When home power is short it slows down by the share it gets. While that share is below 25%, no new dish is started. (decided; the 25% belongs to 8.7)
+12.7 It draws 5 kW *(50 in the old numbers, addendum 46)* only while somebody cooks. When home power is short it slows down by the share it gets. While that share is below 25%, no new dish is started. (decided; the 25% belongs to 8.7)
 
 12.8 Dishes: simple meal 1 mushroom, 12 s; fine meal 2 mushrooms, 18 s. Speed is 1.0 in this build, times mood (13.3), malnutrition (2.3) and kitchen (12.24). (decided)
 
@@ -428,9 +428,9 @@ Both stand in the work document: the stroll to an ordinary meal or to bed (12.3)
 
 16.1 Every otter starts with hunger 100, rest 100, mood 50 and no last meal. Newcomers too. (old)
 
-16.2 15 preserved meals lie in the material racks. They cannot be made. (decided)
+16.2 15 preserved meals lie in the material racks. They cannot be made. (decided) *(Changed 2026-12-23, addendum 18: 29 preserved meals, lying on the cargo deck.)*
 
-16.3 The starting base has a stove and six mushroom tiles, empty (the whole list: work document, section 14); the otters sow them on the first morning by themselves. Six suffice for fine meals for three, four for simple ones. (tuned)
+16.3 The starting base has a stove and six mushroom tiles, empty (the whole list: work document, section 14); the otters sow them on the first morning by themselves. Six suffice for fine meals for three, four for simple ones. (tuned) *(Changed 2026-12-23, addendum 18: the new start has neither stove nor mushrooms; the player builds both.)*
 
   *Changed from the old game: the player had to mark fields and research the stove, because here the food ends on the fourth morning, hours after the first harvest. Sown on day 2 each otter spends 17 h at hunger 0, on day 3 it is 41 h. The seven-day test without any order cannot pass otherwise.*
 
@@ -440,7 +440,7 @@ Both stand in the work document: the stroll to an ordinary meal or to bed (12.3)
 
 ## 17. The potato
 
-17.1 5 potatoes in 4 days; each tile draws 10 power all the time. (decided)
+17.1 5 potatoes in 4 days; each tile draws 1 kW all the time *(10 in the old numbers, addendum 46)*. (decided)
 
 17.2 Without power it withers at half the speed it grows, ripe ones too, down to 0 (8 days from ripe). It does not die, and grows on from there. (old)
 

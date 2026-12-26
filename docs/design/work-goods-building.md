@@ -1,6 +1,6 @@
 # Work, goods and building: old rules fitted to the new game
 
-*(Changed 2026-12-23, director: there is no drill on the deck any more. Stone and ore are dug outside by hand, and a rig on the hull pumps shale. Where this document says drill, see `docs/DECISIONS.md`, "mining goes outside", and `docs/OPEN_QUESTIONS.md`, B2-R46 and B2-R47.)*
+*(Changed 2026-12-23, director: there is no drill on the deck any more. Stone and ore are dug outside by hand, and a rig on the hull pumps shale. Where this document says drill, see `docs/DECISIONS.md`, "mining goes outside", and `docs/OPEN_QUESTIONS.md`, B2-R46 and B2-R47.)* *(Since 2026-12-26, addendum 47, shale is called raw fuel and chemfuel refined fuel.)*
 
 This document carries old rules over by the director's order of 2026-12-22: the old game's rules are used almost as they are; an independent check looks for the trouble each would cause here and grades it fatal, medium or weak; medium and weak trouble is tuned without asking; only fatal trouble goes to the director. It covers the work table and the choice of work, urgent fuel and refuelling, reservations, racks and floor, hauling, repair, building, taking down and moving, the second module, walking, the player's orders, and every device against otters going back and forth.
 
@@ -63,7 +63,7 @@ This document carries old rules over by the director's order of 2026-12-22: the 
    - all work while ordinary sleep is off (otters' day 5.10): in a raid with the lever up, and from the departure warning until the machine departs or the dark begins;
    - all work for an otter whose bedtime has begun and that is not sleepy yet (rest 75 or more, otters' day 5.6);
    - all work for an otter on overwork, in all its waking hours.
-4. `[old]` The jobs left after rule 5 are sorted by: mark → column → distance → tile number → kind of job → number of the thing. The last three only make sure that the same game always chooses the same.
+4. `[old]` The jobs left after rule 5 are sorted by: mark → column → distance → tile number → kind of job → number of the thing. The last three only make sure that the same game always chooses the same. *(Decided 2026-12-26, addendum 56, for the file after the morning file of 27 December: among jobs of the same mark, digging fuel out of bare ground comes after all others.)*
 5. `[old]` Left out beforehand: what somebody has reserved; what cannot be reached and left again on foot; what misses goods, power or room; what is not allowed at this moment.
 6. `[tuned]` Distance is the walking cost from where the otter stands to where the job is done, not to where its goods lie.
    *Changed from the old game: it counted columns plus rows. Here otters walk diagonally, and in 40 tiles of free floor a wall or the generator often stands between two neighbours.*
@@ -132,7 +132,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 1. `[decided]` A rack is one tile and holds a volume of 100; kinds mix. A floor tile holds 25. A freezer rack follows the same rules, draws power and stops spoiling.
    `[decided 2026-12-24]` **Fuel has a store of its own.** A fuel tank (2 × 1, 20 steel) holds 240 *[for testing]* of whatever burns, and nothing else; racks take no fuel, and nobody carries any there. The rig keeps up to 75 *[for testing]* itself and passes what it pumps into the tanks by itself, wherever they stand on the deck, without pipes, power or otters; they fill one after the other. With all of them and its own store full it stops and says so. Fuel on the floor is brought to a tank or to the generator. A tank that goes leaves its fuel by the same rules as a rack (5.8, 5.12). A run starts without one.
-2. `[decided]` The player chooses what a rack accepts; touching racks of the same kind are set together. `[tuned]` At first a material rack accepts everything, a freezer rack everything that spoils.
+2. `[decided]` The player chooses what a rack accepts; touching racks of the same kind are set together. *(Since 2026-12-25, addendum 38, each single rack can be set too.)* `[tuned]` At first a material rack accepts everything, a freezer rack everything that spoils.
    *Changed from the old game: racks had fixed ranks and nothing to choose. The start values keep the old behaviour, so a player who never opens the panel gets the old game's order.*
 3. `[tuned]` Volume of a preserved meal: 5 *[for testing]*.
    *Changed from the old game: it counted pieces per tile, 10 cooked or 20 preserved meals. Half the size of a cooked meal keeps that relation: the 15 at the start take 75. At 10 each they would take 150 of the 300 that three racks hold.*
@@ -269,7 +269,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 ## 9. Taking down and moving
 
-1. `[decided]` Cancelling returns 100 %, taking down 50 % per material rounded down, clearing a wreck 25 % rounded down. `[old]` Damage does not change it.
+1. `[decided]` Cancelling returns 100 %, taking down 50 % per material rounded down, clearing a wreck 25 % rounded down. *(Since 2026-12-24, addendum 24, a standing wall gives back all its steel and none of its stone.)* `[old]` Damage does not change it.
 2. `[old]` Taking down takes half the building time. `[tuned]` At least 1 s; clearing a wreck takes as long as taking the thing down.
    *Changed from the old game: there rubble took a fixed 10 s, whatever it had been. Build 1 uses 1 s for everything: down and up again would take a wall 17 s, as long as repairing it from nothing (16.7 s), and could be used to make a badly damaged wall whole. With 8 s it takes 24.*
 3. `[old]` Withdrawing the order to take something down loses its progress.
@@ -289,7 +289,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 The old game had nothing like it; only the rules for plans and carrying apply.
 
-1. `[decided]` 60 steel, 9 × 9, at least one tile of edge in common, no overlap, never taken off again, two modules at tier 1; built only while the machine is anchored.
+1. `[decided]` 60 steel, 9 × 9, at least one tile of edge in common, no overlap, never taken off again, two modules at tier 1; built only while the machine is anchored. *(Since 2026-12-23 and 24, addenda 18 and 20, the start has two modules already: the one bought is the third, and it needs the generator's tier 2, which allows four.)*
 2. `[trial, 2026-12-23]` **It comes with its outer walls.** On top of the 60 steel it costs the price of a wall for every tile of it that nothing joins: 25 tiles, 375 stone, along a full side; a few more when it is pushed along the side. The work is the 60 s of rule 2a and half of the walls' own time *[for testing]*.
 2a. `[gap]` It is a plan like any other (section 8). Goods are brought to the inner tile nearest the joint, and from there it is built. **60 s** of work at speed 1.0 *[for testing]*.
 3. `[gap]` Refused in this order: generator tier → the machine is not anchored → no common edge → overlap → rock.
@@ -423,13 +423,13 @@ The player closes the cut (9 tiles) and uses the cargo deck as an open one, or w
 4. `[tuned]` **Pieces larger than a floor tile.** A turret or mortar in store has the volume of its material (20 and 46). A single piece larger than 25 may lie on an empty floor tile, alone.
    *Changed from the old game: its floor had no limit. Without this a mortar could be put down nowhere once the racks are full.*
    *(Build 3, stage 1 [Claude, for testing]: both have volume 25, so they fit on a floor tile and this rule is not needed yet.)*
-5. `[old]` **Plans of several materials** (freezer rack, mortar, generator): the materials are brought in one fixed order; one that is missing is passed over for the next. `[tuned]` Rule 8.11 stands above that: steel does not go to a plan whose components do not exist while another plan can be finished with it.
+5. `[old]` **Plans of several materials** (freezer rack, mortar, generator): the materials are brought in one fixed order; one that is missing is passed over for the next. `[tuned]` Rule 8.11 stands above that: steel does not go to a plan whose components do not exist while another plan can be finished with it. *(Over since 2026-12-25, addendum 40: plans are a queue, and the one at the head keeps what is aboard and what comes in, also when it cannot be finished yet.)*
    *Changed from the old game: it would fill the first plan with steel and wait for components.*
    *(Build 3, stage 1 [Claude, for testing]: steel that plans still lack is theirs, and the workbench does not take it, unless one of these plans waits for components. What lies in its tray goes to them too. Since 2026-12-25 a piece that is begun keeps what it is made of.)*
 6. `[old]` Rounding: a freezer rack taken down gives no component back (half of one). *(The director has accepted this kind of loss, 2026-12-19.)*
 7. `[old]` The upgrade of the generator is supplied and worked like a building; the machine keeps its power meanwhile. 180 s of work, so rule 2.8 cuts it in three, and nobody misses bed for it.
 8. **Both fuels are hauled by the rules of section 3;** which one is taken, and how much of it still fits, is in the power document (4.4).
-9. `[tuned]` With three modules or more a night of running (19 to 7) takes more than the store holds above "urgent": 240 of 300 with three, 300 with four. Then a sleeper is woken every night in the dark, once with three modules, by rule 3.6. That is meant to be so; the cure is one otter on the night shift, and the line of the fuel store says at what hour fuel becomes urgent.
+9. `[tuned]` With three modules or more a night of running (19 to 7) takes more than the store holds above "urgent": 240 of 300 with three, 300 with four. *(Counted before addenda 18 and 46 changed what is burnt.)* Then a sleeper is woken every night in the dark, once with three modules, by rule 3.6. That is meant to be so; the cure is one otter on the night shift, and the line of the fuel store says at what hour fuel becomes urgent.
    *Changed from the old game in no rule; the numbers are new.*
 10. `[tuned]` Repair in a raid stays limited (7.5) however high construction rises.
     *Changed from "skill counts for all work" in this one place, because the limit itself is an older decision of the director (2026-12-20).*
@@ -464,13 +464,13 @@ The player closes the cut (9 tiles) and uses the cargo deck as an open one, or w
 Good cases for tests.
 
 1. *18:50, a miner sits down at the drill; everybody else goes to bed at 22.* It stops at 19:00. What it dug is put out beside the drill; nobody hauls until 7.
-2. *Running at night, two modules, store 160, everybody asleep.* In the old rule: 10.7 hours to empty, urgent after 5.7: at 22:00 that means a sleeper is woken at 3:40. In the new one the store was topped up until 19 and held at least 226 then: urgent at 5 a.m. at the worst, usually not before 6.
+2. *Running at night, two modules, store 160, everybody asleep.* In the old rule: 10.7 hours to empty, urgent after 5.7: at 22:00 that means a sleeper is woken at 3:40. In the new one the store was topped up until 19 and held at least 226 then: urgent at 5 a.m. at the worst, usually not before 6. *(Counted with 15 an hour; since addenda 18 and 46 two modules burn 12 at tier 1.)*
 3. *Everybody has ✕ on hauling.* Trays fill, devices stop with "no room", the line says nobody may haul. Urgent fuel is still carried (3.5, third group). The machine never stands still because of a mark.
 4. *The cook has the last two mushrooms in hand, the lever goes down.* They go to the floor where it stands. The clock runs on, so they go on spoiling *(Changed 2026-12-26, addendum 46)*. After the raid the cook picks up what lies nearest: those.
 5. *A hungry otter carries 75 steel.* It brings them to the rack first, then eats. If hunger is critical it puts them down on three tiles and eats; the steel is hauled later.
 6. *A chase, lever up, hull struck at two places, fuel below 5 hours.* The nearest otter fetches fuel, the two others repair one tile each. None digs: the anchor is up. When fuel is in, all three repair.
 7. *One monster is left, the lever is raised, one otter repairs its wall to keep the raid alive.* It loses a quarter of the monster's damage each second; 200 s later the wall is down. Nothing is gained.
-8. *A plan for a deck (60 steel) and one for a turret (40), 45 steel aboard.* The turret is supplied and built; the other 5 go to the deck. The next steel goes to whatever can then be finished.
+8. *A plan for a deck (60 steel) and one for a turret (40), 45 steel aboard.* The turret is supplied and built; the other 5 go to the deck. The next steel goes to whatever can then be finished. *(Over since 2026-12-25, addendum 40: whichever was ordered first gets the steel first.)*
 9. *A stove is moved while a meal is at 40 %.* The cook goes on until the mover has finished its walk and work. Then stove, ingredients and the 40 % stand at the new place and the cook goes on there.
 10. *A freezer rack loses power for 6 hours.* Nothing is carried anywhere, on purpose: the material rack would be no better. After 5 hours the food begins to spoil. The warning comes from the power document.
 11. *A row of three racks, all full, is taken down on a crowded deck.* 300 volume needs 12 floor tiles. They fill from the nearest on. If the deck is full, the last tile takes more than 25 and the drill stops with "no room".
@@ -509,7 +509,7 @@ Good cases for tests.
 ## 20. Not carried over
 
 - **No place here:** the central store and its eight virtual tiles, supply crates, goods leaving the store from a distance, floors, roofs and their supports, wires, ramparts and gates, climbing, felling trees, digging rock tiles, fields, breakdowns and their repair with components, relocating as something only two devices can do, the switchboard and its puller, evacuation and its safe zone, the table of battle posts (firing steps are chosen by the side of the raid).
-- **Later, if needed:** walls of better materials and their upgrade on the spot.
+- **Later, if needed:** walls of better materials and their upgrade on the spot. *(Both came: addenda 22 to 29, wall steps 2 and 3 in build 3.)* *(Digging rock, listed above, came back as work outside the machine: addendum 15.)*
 - **Dropped in the old game already and not brought back:** storage zones, their three priorities and presets, the table of 0 to 4 with ten columns, lists of cooking orders, emergency duty, power saving and ration orders, refunds by health, floor goods wearing out.
 
 ## 21. Where this meets the other documents

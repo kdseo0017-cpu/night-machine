@@ -476,7 +476,7 @@ Rules to take out again when the thing itself is decided.
 
 - The enemy's morale, retreat at 60% and the "mop up at 3×" button: the last monster has to go (decided 2026-12-19).
 - Loot from the dead: otters do not go outside, and each material has its own source. A held raid is worth the victory mood.
-- Cover, hiding on walls, walking on ramparts, smoke, siege rams: not in the MVP or gone. *(Ammunition and a commander among the monsters stood here too; both have been decided since, addenda 40, 46 and 47, and are not built yet.)*
+- Cover, hiding on walls, walking on ramparts, smoke, siege rams: not in the MVP or gone. *(Ammunition and a commander among the monsters stood here too; both have been decided since, addenda 40, 46 and 47. Ammunition is in the file of 27 December, addendum 58; the commander is not built yet.)*
 - The combat preparation window, the commander's chosen formation, evacuation: replaced by the lever, the firing steps and "fall back inside".
 - The three pulses as they were, their battery and waiting times: the shelf rules take their place.
 - Views for power lines and temperature, the outdoor temperature, the climate mark: nothing of the kind exists here.
