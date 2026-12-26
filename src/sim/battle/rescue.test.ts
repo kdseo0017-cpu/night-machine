@@ -1,6 +1,6 @@
 /** The rescue of the fourth otter: the call, the way there, the fight and coming aboard. Expected values come from the config. */
 import { describe, expect, it } from 'vitest';
-import { FURS, SKILLS, battleConfig, crewNumbers, type BattleConfig, type Skill } from '../../config';
+import { COLUMNS, FURS, JOBS, SKILLS, battleConfig, crewNumbers, type BattleConfig, type Column, type Skill } from '../../config';
 import { bindRng } from '../../core/rng';
 import { readBattle } from './battle';
 import { bunkerBox, doorOf, guardBox, hullGap2, inBox } from './bunker';
@@ -8,6 +8,7 @@ import { calendarTick, dayTicks, hourTicks, skyAt } from './calendar';
 import { drawRescued, firstDraw } from './crew';
 import { hullField } from './derive';
 import { UNREACHABLE, costAt } from './field';
+import { marksFrom } from './skills';
 import { tileOfGround } from './terrain';
 import { setBuildable } from '../map/edit';
 import { BARE, CORNERS, HOUSE, bench, raised, disarm, eventsOf, fell, setHour, type Bench } from './testHelpers';
@@ -521,32 +522,100 @@ describe('coming aboard', () => {
 });
 
 describe('who it is', () => {
-  const crews = Array.from({ length: 60 }, (_, seed) => {
-    const crew = firstDraw(seed + 1, 3).crew.map((o) => ({ name: o.name!, coat: o.coat!, skills: Object.fromEntries(SKILLS.map((s) => [s, { level: o.levels[s], xp: 0 }])) as Record<Skill, { level: number; xp: number }> }));
-    const states = {};
-    return { crew, o: drawRescued(bindRng(states, seed, 'a'), bindRng(states, seed, 'b'), crew, R.otter) };
+  type Mate = Parameters<typeof drawRescued>[2][number];
+  const { gaps, lesser, helps, levels: given } = R.otter;
+  const { usual, best: better } = crewNumbers.talents;
+  const mate = (name: string, levels: Partial<Record<Skill, number>>, talents: Mate['talents'], coat?: Mate['coat']): Mate => ({
+    name,
+    ...(coat ? { coat } : {}),
+    ...(talents ? { talents } : {}),
+    skills: Object.fromEntries(SKILLS.map((s) => [s, { level: levels[s] ?? 0, xp: 0 }])) as Mate['skills'],
   });
-  const best = (crew: (typeof crews)[number]['crew'], s: Skill): number => Math.max(...crew.map((o) => o.skills[s].level));
+  const draw = (crew: Mate[], seed = 1): ReturnType<typeof drawRescued> => {
+    const states = {};
+    return drawRescued(bindRng(states, seed, 'a'), bindRng(states, seed, 'b'), crew, R.otter);
+  };
+  const crews = Array.from({ length: 1000 }, (_, seed) => {
+    const crew = firstDraw(seed + 1, 3).crew.map((o) => mate(o.name!, o.levels, o.talents, o.coat));
+    return { crew, o: draw(crew, seed) };
+  });
+  const best = (crew: Mate[], s: Skill): number => Math.max(...crew.map((o) => o.skills[s].level));
+  const sum = (crew: Mate[], s: Skill): number => crew.reduce((a, o) => a + o.skills[s].level, 0);
+  const gifted = (crew: Mate[], s: Skill): boolean => crew.some((o) => o.talents?.[s] !== undefined);
 
-  it('is good at what the crew is worst at', () => {
+  /** The row its skills are taken from, by the rule: gaps by the best level, then where a hand helps by the sum. */
+  const row = (crew: Mate[]): Skill[] => {
+    const open = (list: Skill[]): Skill[] => list.filter((s) => !gifted(crew, s)).sort((p, q) => best(crew, p) - best(crew, q) || list.indexOf(p) - list.indexOf(q));
+    const all = [...open(gaps), ...open(lesser), ...[...helps].sort((p, q) => sum(crew, p) - sum(crew, q) || helps.indexOf(p) - helps.indexOf(q))];
+    return all.filter((s, i) => all.indexOf(s) === i);
+  };
+
+  it('fills the gaps of the crew: three passions, or a genius and a passion, and nothing by chance on top', () => {
+    let geniuses = 0;
     for (const { crew, o } of crews) {
-      const [main, second] = o.trade;
-      expect(best(crew, main)).toBe(Math.min(...R.otter.mains.map((s) => best(crew, s))));
-      const others = [...R.otter.mains, ...R.otter.seconds].filter((s) => s !== main);
-      expect(best(crew, second)).toBe(Math.min(...others.map((s) => best(crew, s))));
-      expect(o.levels[main]).toBeGreaterThanOrEqual(R.otter.main.from);
-      expect(o.levels[main]).toBeLessThanOrEqual(R.otter.main.to);
-      expect(o.levels[second]).toBeGreaterThanOrEqual(R.otter.second.from);
-      expect(o.levels[second]).toBeLessThanOrEqual(R.otter.second.to);
-      expect([crewNumbers.talents.usual, crewNumbers.talents.best]).toContain(o.talents[main]);
+      expect(o.gifts).toEqual(row(crew).slice(0, 3));
+      const [first, second, third] = o.gifts;
+      const genius = o.talents[first] === better;
+      if (genius) geniuses++;
+      expect(o.talents).toEqual(genius ? { [first]: better, [second]: usual } : { [first]: usual, [second]: usual, [third]: usual });
+      expect([o.levels[first], o.levels[second]]).toEqual([given[0], given[1]]);
+      if (!genius) expect(o.levels[third]).toBe(given[2]);
     }
-    expect(new Set(crews.map(({ o }) => o.trade[0])).size).toBeGreaterThan(1);
+    expect(Math.abs(geniuses / crews.length - R.otter.genius)).toBeLessThan(0.05);
+    // Each of the five comes first in some game.
+    expect(crews.map(({ o }) => o.gifts[0])).toEqual(expect.arrayContaining(gaps));
+  });
+
+  it('starts on the work table with the first two of its skills that are work', () => {
+    for (const { o } of crews) {
+      expect(o.trade).toEqual(o.gifts.filter((s) => s !== 'shooting').slice(0, 2));
+      expect(JOBS[o.job]?.[0]).toBe(o.trade[0]);
+      const marks = marksFrom(B, Object.fromEntries(SKILLS.map((s) => [s, { level: o.levels[s], xp: 0 }])) as Mate['skills'], o.trade);
+      const columnOf = (s: Skill): Column => COLUMNS.find((c) => B.skills.columns[c] === s)!;
+      expect(COLUMNS.filter((c) => marks[c] === B.skills.marks.main)).toEqual([columnOf(o.trade[0])]);
+      expect(marks[columnOf(o.trade[1])]).toBe(B.skills.marks.second);
+    }
+  });
+
+  it('is a shooter who mines and crafts for a miner, a builder and a cook', () => {
+    // The crew of the director's game with the 12th file, day 15: its talents and best levels; the lower levels are filled in.
+    const crew = [
+      mate('miner', { mining: 4, construction: 3, research: 4, shooting: 2 }, { mining: 'passion', construction: 'passion', research: 'passion' }),
+      mate('builder', { construction: 5, crafting: 6, medicine: 3, mining: 1, shooting: 1 }, { construction: 'passion', crafting: 'passion', medicine: 'passion' }),
+      mate('cook', { cooking: 7, farming: 4, crafting: 1, construction: 1 }, { cooking: 'genius', farming: 'passion' }),
+    ];
+    expect(draw(crew).gifts).toEqual(['shooting', 'mining', 'crafting']);
+    expect(draw(crew).trade).toEqual(['mining', 'crafting']);
+  });
+
+  it('is a crafter where nobody has a talent for it, however good they are', () => {
+    const crew = [
+      mate('guard', { shooting: 2, crafting: 6 }, { shooting: 'passion' }),
+      mate('builder', { construction: 5, cooking: 1 }, { construction: 'passion', farming: 'passion' }),
+      mate('researcher', { research: 5, mining: 4, medicine: 2 }, { research: 'genius', mining: 'passion' }),
+    ];
+    // Then what else nobody has a talent for, though all of them are better at crafting than at anything they lack.
+    expect(draw(crew).gifts).toEqual(['crafting', 'cooking', 'medicine']);
+  });
+
+  it('is a pair of hands where they are weakest when there is a talent for everything', () => {
+    const crew = [
+      mate('one', { shooting: 1, crafting: 4, mining: 1, medicine: 2 }, { shooting: 'passion', crafting: 'passion', medicine: 'passion' }),
+      mate('two', { construction: 3, research: 0, crafting: 2 }, { construction: 'passion', research: 'passion', farming: 'passion' }),
+      mate('three', { mining: 3, cooking: 5 }, { mining: 'genius', cooking: 'passion' }),
+    ];
+    expect(SKILLS.every((s) => gifted(crew, s))).toBe(true);
+    expect(draw(crew).gifts).toEqual(['construction', 'mining', 'crafting']);
+  });
+
+  it('goes by the order of the lists between equals, also for the fixed otters, who have no talents', () => {
+    expect(draw([mate('one', {}, undefined), mate('two', {}, undefined)]).gifts).toEqual(gaps.slice(0, 3));
   });
 
   it('has a name and a shade of fur of its own', () => {
     for (const { crew, o } of crews) {
       expect(crew.map((x) => x.name)).not.toContain(o.name);
-      expect(crew.map((x) => FURS[x.coat.fur])).not.toContain(FURS[o.coat.fur]);
+      expect(crew.map((x) => FURS[x.coat!.fur as keyof typeof FURS])).not.toContain(FURS[o.coat.fur]);
     }
   });
 });
