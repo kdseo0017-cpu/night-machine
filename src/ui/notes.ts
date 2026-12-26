@@ -24,6 +24,7 @@ import { joinedText } from './skills';
 import { spanText } from './timeWords';
 import { turretHome } from './parts';
 import { emptyChips } from './ammo';
+import { countWaits } from './waits';
 import { firstChip } from './bench';
 
 type Colour = 'red' | 'yellow' | 'green';
@@ -265,6 +266,7 @@ export class Notes {
   private states(session: Session, board: Board): Chip[] {
     const { b, cfg, config } = board;
     const { sky, hourTicks: hour } = session;
+    countWaits(session, board);
     const heart = heartTile(board);
     const out: Chip[] = [];
     const add = (id: string, colour: Colour, text: string, where: Omit<Chip, 'id' | 'colour' | 'text' | 'closable'> = {}): void => void out.push({ id, colour, text, closable: false, ...where });

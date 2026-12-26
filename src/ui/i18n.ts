@@ -300,6 +300,7 @@ const EN = {
   'device.turnOff': 'Switch off',
   'device.turnOn': 'Switch on',
   'device.noOtter': 'Waiting: no otter at it yet',
+  'device.noOtterLong': 'Waiting: no otter has come to it for more than {h} hours',
   'device.noPower': 'Stopped: no power',
   'device.off': 'Switched off',
 
@@ -1330,6 +1331,7 @@ const KO: Record<TextKey, string> = {
   'device.turnOff': '끄기',
   'device.turnOn': '켜기',
   'device.noOtter': '기다리는 중: 일할 수달이 아직 오지 않았습니다',
+  'device.noOtterLong': '기다리는 중: 수달이 {h}시간 넘게 오지 않았습니다',
   'device.noPower': '멈춤: 전력 없음',
   'device.off': '꺼 두었습니다',
 

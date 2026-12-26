@@ -45,7 +45,7 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
     if (why) return `<span class="bad">${escape(t(`reason.${why}`))}</span>`;
   }
   const plan = controls.planAt(board, hover);
-  if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover, controls.ground) : `${tool.kind === 'dig' ? spotHtml(board, hover) : ''}<span class="dim">${escape(t('tool.cancel'))}</span>`;
+  if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(session, board, hover, controls.ground) : `${tool.kind === 'dig' ? spotHtml(board, hover) : ''}<span class="dim">${escape(t('tool.cancel'))}</span>`;
   const chosen = b.otters.find((o) => o.id === controls.sent(board));
   const loads = controls.loads(board);
   if (chosen && !loads) {
@@ -72,7 +72,7 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   const store = mount ? storeOf(board, [mount.tile]) : null;
   if (store) lines.push(store.silent ? silentHtml(store) : `<div>${escape(t(`item.${store.item}`))} ${store.held} / ${store.most}</div>`);
   if (mount && !store?.silent && (b.aiming[String(mount.tile)]?.onSince ?? 0) < 0) lines.push(whyOff(board, mount.def));
-  if (object && objectDef(cfg, object).device) lines.push(deviceLine(board, object));
+  if (object && objectDef(cfg, object).device) lines.push(deviceLine(session, board, object));
   if (object && objectDef(cfg, object).rackVolume > 0) lines.push(`<div>${escape(goods || t('rack.empty'))}</div><span class="dim">${escape(t('rack.click'))}</span>`);
   if (object && objectDef(cfg, object).tankVolume > 0) lines.push(`<div>${volumeOf(cfg, object.holds)} / ${objectDef(cfg, object).tankVolume}</div>`);
   if (object && objectDef(cfg, object).fuelStore) lines.push(b.fuel.running ? `<div>${escape(lastsText(readGenerator(board)))}</div>` : `<div class="bad">${escape(t('chip.stopped'))}</div>`);
@@ -91,10 +91,10 @@ function spotHtml(board: Board, tile: number): string {
 }
 
 /** The note about a tile before the hull: the rig, a rock or a vein, or goods that lie there. `ground` = the tile of what belongs to the ground (`Controls.ground`). */
-function outsideHtml(board: Board, tile: number, ground: number): string {
+function outsideHtml(session: Session, board: Board, tile: number, ground: number): string {
   const { b, cfg, d } = board;
   const rig = hungBefore(board, tile);
-  if (rig) return `<b>${escape(t(`thing.${rig.def}`))}</b>${deviceLine(board, rig)}${groundLine(board, rig)}`;
+  if (rig) return `<b>${escape(t(`thing.${rig.def}`))}</b>${deviceLine(session, board, rig)}${groundLine(board, rig)}`;
   const old = bunkerAt(board, ground);
   if (old) return `<b>${escape(t('thing.bunker'))}</b>${escape(t(old === 'calls' ? 'call.title' : `bunker.${old}`))}`;
   const kind = Object.keys(cfg.terrain)[(d.land[ground] ?? 0) - 1];
