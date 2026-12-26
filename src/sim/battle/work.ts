@@ -560,9 +560,11 @@ function givesWay(g: Board, sitter: Otter, mark: Mark, device: DeckObject): bool
 }
 
 /** Out to the nearest marked place. At a rock or a vein it digs until its load is full, whatever the two hours of other work. */
-function digging({ g, o, reach }: Look, told?: TileIndex): Take | null {
+function digging({ g, o, reach }: Look, told?: TileIndex, last = false): Take | null {
   const spot = findDig(g, o, reach, undefined, told);
-  return spot && ((): void => {
+  // Bare ground off a field has a turn of its own (`fromTable`).
+  if (!spot || (told === undefined && (spot.ends || spot.rich) === last)) return null;
+  return ((): void => {
     const sitter = g.b.otters.find((x) => x !== o && x.dig?.tile === spot.dig);
     // What it has dug it brings in.
     if (sitter) {
@@ -614,7 +616,7 @@ const FIND: Record<Column, (look: Look) => Take | null> = {
   cooking: atDevice('cooking'),
   construction,
   growing: (look) => growing(look),
-  mining: digging,
+  mining: (look) => digging(look),
   crafting: atDevice('crafting'),
   hauling,
   research: atDevice('research'),
@@ -634,9 +636,11 @@ function fromTable(g: Battle, o: Otter): Take | null {
     // Before the dark what would stay behind a wall comes first, but for what the player has put above everything.
     const over = mark === 'normal' && o.marks.hauling !== 'never' ? bringOver(g, look.reach) : null;
     if (over) return () => takeTrip(o, over);
-    for (const column of COLUMNS) {
-      if (o.marks[column] !== mark) continue;
-      const take = FIND[column]({ ...look, mark });
+    const finds = COLUMNS.filter((column) => o.marks[column] === mark).map((column) => FIND[column]);
+    // Bare ground never ends: it comes after all other work of the same mark. A field keeps its place [director 2026-12-26].
+    if (o.marks.mining === mark) finds.push((x) => digging(x, undefined, true));
+    for (const find of finds) {
+      const take = find({ ...look, mark });
       if (!take) continue;
       return () => {
         o.post = -1;

@@ -85,8 +85,8 @@ export interface GameConfig {
 }
 
 export const defaultConfig: GameConfig = {
-  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22. Build 4: chosen otters 26, wounds and care 27, the rescue of a fourth otter 28; where a monster strikes 29; the fronts of machines 30; monsters gather at a long side 31; otters told whom to shoot at 32; no goods on what is built 33; the otters' gun a basic turret's 34; the time to an otter's next shot has parts of a tick 35; nothing is taken down for a plan 36; flame turrets pointed at the ground 37; crops ordered to be harvested now, and a rack for a crop planned over another 38. The 14th file: fuel makes the power, a generator that can stop, one clock 39; fighting on the move, shells that stay with the ground 40; bare ground marked for digging 41; the otters' shockwave launcher taken out 42; a crop to be harvested now goes before other work 43. The 15th file: guns that stand on a block of walls, the autocannon 44.
-  version: 44,
+  // Build 3: stage 2, the growing base, wrote 19; stage 3, the defences, 20; stage 4, skills and food, 21; all together 22. Build 4: chosen otters 26, wounds and care 27, the rescue of a fourth otter 28; where a monster strikes 29; the fronts of machines 30; monsters gather at a long side 31; otters told whom to shoot at 32; no goods on what is built 33; the otters' gun a basic turret's 34; the time to an otter's next shot has parts of a tick 35; nothing is taken down for a plan 36; flame turrets pointed at the ground 37; crops ordered to be harvested now, and a rack for a crop planned over another 38. The 14th file: fuel makes the power, a generator that can stop, one clock 39; fighting on the move, shells that stay with the ground 40; bare ground marked for digging 41; the otters' shockwave launcher taken out 42; a crop to be harvested now goes before other work 43. The 15th file: guns that stand on a block of walls, the autocannon 44. The 16th file: bare ground is dug after all other work of the same mark 45.
+  version: 45,
   scenario: 'foundation',
   tickRate: 30,
   journey: {
