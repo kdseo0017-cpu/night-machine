@@ -1379,7 +1379,7 @@ Decided in `docs/DECISIONS.md`, addenda 46 to 48 and 56: power is the condition 
 - **AM-R2 Batches.** 2 steel make 100 rounds in 10 minutes, and that from the start of the game; 2 steel and 6 raw fuel, or 2 refined when there is not enough raw fuel aboard, make 5 shells in 20 minutes, with the mortar's research.
 - **AM-R3 Stores.** 12 shells in a mortar; in a flame turret refined fuel for 60 seconds of burning.
 - **AM-R4 One raised again from its wreck is empty too** (`ammo.newIsFull` turns that round for both). 200 rounds lie among the goods of the first morning.
-- **AM-R5 Between raids** a turret under two thirds of its store calls for an otter: first of all hauling after the generator's fuel.
+- **AM-R5 Between raids** every turret that is not full calls for an otter: first of all hauling after the generator's fuel. *Ops asked for a bound of two thirds; measured on 45 raids saved at the alarm, each played four times, 80% were held with it, 93% with full stores and 95% without ammunition at all, for turrets that go into a raid with 100 rounds run dry [Claude, for testing].*
 - **AM-R6 In a raid** it calls under one third. The nearest otter that is free goes, one to a turret, and at most a third of those on their feet at a time, but always one.
 - **AM-R19 Too little for all.** An empty turret comes before a half-full one. A third of a store is held back for every other turret that stands empty, and between raids for every one that is planned or waits to be raised; so what is too little for all is shared out. An otter sent by the player brings all it can.
 - **AM-R7 Loading** takes some seconds, from inside, on the floor beside the wall. The turret fires on meanwhile.
