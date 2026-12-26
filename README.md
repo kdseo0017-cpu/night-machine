@@ -22,6 +22,10 @@ gun, and would only make the page larger. How each was made stands at the top of
 
 `rockets-11-{night,day}-far-true-1226-1814.mp4` (distance of the game, true speed), `rockets-11-night-near-quarter-1226-1814.mp4` (near, quarter speed), `rockets-11-night-far-light-quality-1226-1814.mp4` (light quality), `rockets-11-sheet-1226-1814.jpg`, `rockets-11-day-craters-1226-1814.jpg` (the ground after one salvo). Smoke throws a soft shadow by day; trails fray and later rockets tear them; craters of different size and outline; earth leaps up before the fire. The bakes `slant` and `slantb` are new. Filmed with the old body; `range-fire.html`, the light clip and the picture of the craters have body 1 already. Code: claude/weapons-fire, 5ac5231.
 
+## New body, 5-1 (2026-12-26)
+
+`다연장 몸체 5-1 · 12-26 22-45.jpg`: body 5 at 2.0 tiles (confirmed), laid down to 12 degrees at rest and 36 to fire, its front cut almost square: at rest the holes are a narrow edge. For comparison the same angles with the old slanted front. 0 and 45 degrees, day and night, near and at the size of the game, beside the railgun; two side by side.
+
 ## Round 13: body 5 filmed (2026-12-26)
 
 `rockets-13-{night,day}-far-true-1226-2231.mp4` (distance of the game, true speed), `rockets-13-night-near-quarter-1226-2231.mp4` (launcher and near field, quarter speed), `rockets-13-night-two-far-true-1226-2231.mp4` (two launchers side by side without a free tile, true speed). Body 5 at 2.0 tiles; the width is not decided. Filmed from `range-fire.html`; the clip of two from a copy of that page in which "2" puts two launchers side by side (not committed). Code: claude/weapons-fire, a4c2a4d.
