@@ -15,7 +15,7 @@ it('the game carries no map of the smoke: without weapons on trial no shader is 
   style.lines = false;
   const a = make(), b = make();
   smokes(a, { at: 'vec3(0.0, nmY, 0.0)', y: 'p.y' });
-  underSmoke(a.material, 'p.y', 'vCol');
+  underSmoke(a.material, 'p.y', 'vCol', 'p');
   expect(a.material.vertexShader).toBe(b.material.vertexShader);
   expect(a.material.fragmentShader).toBe(b.material.fragmentShader);
   expect(a.material.uniforms).toEqual({});

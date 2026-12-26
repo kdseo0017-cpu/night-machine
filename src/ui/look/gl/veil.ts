@@ -15,9 +15,14 @@ import { style } from './lit';
  * The game invites no weapon on trial and carries none of this.
  */
 
-/** [Claude, for testing] Thickness = -ln(1 - opacity): up to the first number smoke is as thick as it is made, and it never gets past the second. */
-/** How many great lights there are, and how strong they are on the sides of clouds, and on thin smoke. [Claude, for testing] */
-export const GREAT = { most: 4, light: 2, sides: 6, thin: 0.12, least: 8, near: 5, high: 10 } as const;
+/**
+ * How many great lights there are, and how strong they are on the sides of clouds, and on thin smoke; `falls` = tiles after which
+ * smoke in between has halved them once more. [Claude, for testing]
+ */
+export const GREAT = { most: 4, light: 2, sides: 6, thin: 0.12, least: 8, near: 5, high: 10, falls: 6 } as const;
+/** White-hot things under so much smoke: share of their light it takes, how much of the blue is gone first, and from where to where the core hides them wholly. */
+const HOT = { dims: 0.3, warms: 0.3, core: [2.2, 4], glows: 1.3 } as const;
+/** Thickness = -ln(1 - opacity): up to the first number smoke is as thick as it is made, and it never gets past the second. [Claude, for testing] */
 export const VEIL = { thick: [3, 4.4] as const, part: { high: 4, low: 4, light: 8 } as const };
 
 const U = {
@@ -112,7 +117,7 @@ const GREATS = (add?: string): string => /* glsl */ `
     for (int i = 0; i < ${GREAT.most}; i++) {
       if (i >= uGreatN) break; if (abs(uGreatA[i].w - uOwner) < 0.5) continue;
       vec3 ab = uGreatB[i] - uGreatA[i].xyz, v = uGreatA[i].xyz + ab * clamp(dot(p - uGreatA[i].xyz, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0) - p;
-      float d2 = dot(v, v); vec3 col = uGreatCol[i] / (3.0 + d2);
+      float d2 = dot(v, v); vec3 col = uGreatCol[i] / ((3.0 + d2) * (1.0 + d2 / ${(GREAT.falls ** 2).toFixed(1)}));
       ${add ? `col *= ${GREAT.sides.toFixed(2)}; ${add}(v / sqrt(d2 + 0.05), col / (1.0 + 0.04 * max(col.r, max(col.g, col.b))));` : 'sum += col;'}
     }
     ${add ? '' : `sum *= ${GREAT.thin.toFixed(2)}; return sum / (1.0 + 1.5 * max(sum.r, max(sum.g, sum.b)));`}
@@ -197,12 +202,21 @@ export function smokes(mesh: THREE.Mesh, { at, y, low = false, late = false, own
   joined.push({ mesh, twin, low, owner });
 }
 
-/** What shines and is drawn over the clouds: smoke above it hides it. `y` = its height, `light` = the varying that holds its light (GLSL of the vertices). */
-export function underSmoke(m: THREE.ShaderMaterial, y: string, light: string): void {
+/**
+ * What is white-hot and is drawn over the clouds: smoke above it dims and reddens it, and only a thick core hides it. In smoke
+ * it is a little wider, for the smoke round it glows. `y` = its height, `light` = the varying that holds its light, `middle` = its
+ * middle (all GLSL of the vertices).
+ */
+export function underSmoke(m: THREE.ShaderMaterial, y: string, light: string, middle: string): void {
   if (!style.lines) return;
   Object.assign(m.uniforms, U);
   // Its own smoke is drawn with the world and is not counted.
-  m.vertexShader = last(insert(m.vertexShader, 'void main() {', ABOVE), `if (uVeilOn > 0.5) { vec3 nmM = textureLod(tVeil, gl_Position.xy / gl_Position.w * 0.5 + 0.5, 0.0).rgb; float nmT = max(nmM.y - nmM.z, 0.0); ${light} *= nmThrough(vec3(nmM.x / max(nmM.y, 1e-3) * nmT, nmT, 0.0), ${y}); }`);
+  m.vertexShader = last(insert(m.vertexShader, 'void main() {', 'uniform sampler2D tVeil; uniform float uVeilOn;'), `if (uVeilOn > 0.5) {
+      vec4 nmC = projectionMatrix * viewMatrix * vec4(${middle}, 1.0); vec3 nmM = textureLod(tVeil, nmC.xy / nmC.w * 0.5 + 0.5, 0.0).rgb;
+      float nmT = max(nmM.y - nmM.z, 0.0) * smoothstep(-0.7, 0.9, nmM.x / max(nmM.y, 1e-3) - ${y}), nmG = ${HOT.glows.toFixed(1)} * (1.0 - exp(-nmT));
+      ${light} *= exp(-nmT * (${HOT.dims.toFixed(2)} + ${HOT.warms.toFixed(2)} * vec3(0.0, 0.5, 1.0))) * (1.0 - smoothstep(${HOT.core[0].toFixed(1)}, ${HOT.core[1].toFixed(1)}, nmT)) / (1.0 + 0.5 * nmG);
+      gl_Position.xy += (gl_Position.xy - nmC.xy) * nmG;
+    }`);
 }
 
 /** What lies on the ground but is drawn over the picture (premultiplied): smoke that was drawn with the world stands above it and is seen. */
