@@ -10,7 +10,7 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `3306320`. Its saves do not open (save version 42 instead of 38: the generator can stop, there is one clock, and shells may stay with the ground).
+Compared with the last one, `3306320`. Its saves do not open (save version 43 instead of 38: the generator can stop, there is one clock, and shells may stay with the ground).
 
 - **Power is written in kW,** a tenth of the old numbers: the generator gives 50, later 90.
 - **The generator always burns fuel:** 2 an hour, 3 after its upgrade, whatever is used. The engine burns its own on top while driving and takes no power any more.
@@ -25,6 +25,8 @@ Compared with the last one, `3306320`. Its saves do not open (save version 42 in
 - **The generator's card is new:** first whether it runs, then what the home and the turrets take, what is not used, and how many days and hours the fuel lasts, by what is in it and by all that is aboard. It says so when the turrets are silent because the anchor moves.
 - **The window before the dark** says how much fuel there is room for, and how many more tanks are needed. **The refinery** says that a generator of tier 1 does not burn refined fuel.
 - **A stopped generator no longer glows:** its fire, its light on the floor and the current in the lines to the turrets die down in about a second, and come back when it runs.
+- **"Harvest now" goes before other work** of an otter that may grow crops, on trial; before, the order could wait for hours. When there is no room for the harvest, the card of the rack says so.
+- **A machine turned with `R`** no longer shows red tiles where it can be built.
 - **The view glides.** In a fight on the road it goes along with the base, and rests on the ground again when the raid is over. `C` and the jumps to an otter or a place glide for half a second; a way of more than two screens is a cut. A base that you have dragged out of the picture is not followed.
 - **The ground no longer trembles** when the base drives by day at a fast speed: the ground, the shadows of the rocks and the signs on it go by evenly.
 - **Fighting on the move.** Turrets fire while the machine drives, with the lever up or down, and departing is free in a raid. While the anchor folds or is lowered, 5 s each, all turrets are silent and reload; the otters go on shooting.

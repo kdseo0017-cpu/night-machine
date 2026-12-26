@@ -460,10 +460,11 @@ function before(p: readonly number[], q: readonly number[]): boolean {
   return false;
 }
 
-function growing({ g, o, reach, stand }: Look): Take | null {
+function growing({ g, o, reach, stand }: Look, ordered = false): Take | null {
   let best: Spot & { plot: TileIndex } | null = null;
   for (const key of Object.keys(g.b.crops)) {
     const tile = Number(key);
+    if (ordered && !g.b.crops[key]?.now) continue;
     if (offLimits(g, tile) || g.b.otters.some((x) => x.plot === tile) || !cropCalls(g, tile) || cropLeaves(g, tile)) continue;
     const spot = approach(g, reach, [tile], (t) => stand(t) && otterFloor(g, t, 'auto'));
     if (spot && (!best || spot.cost < best.cost)) best = { ...spot, plot: tile };
@@ -578,7 +579,7 @@ const FIND: Record<Column, (look: Look) => Take | null> = {
   care: () => null,
   cooking: atDevice('cooking'),
   construction,
-  growing,
+  growing: (look) => growing(look),
   mining: digging,
   crafting: atDevice('crafting'),
   hauling,
@@ -610,6 +611,11 @@ function fromTable(g: Battle, o: Otter): Take | null {
     }
   }
   return null;
+}
+
+/** The nearest crop that the player wants harvested now, or null when there is none that this otter could begin with. */
+export function findHarvest(g: Battle, o: Otter): Take | null {
+  return counting(g, () => growing(lookFrom(g, o), true));
 }
 
 /** What the player has told this otter to do, or null when it cannot go on with it now. Whoever is at it makes room. */

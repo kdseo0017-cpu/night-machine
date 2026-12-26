@@ -88,15 +88,22 @@ export function shutTiles(board: Board, tool: Tool): number[] {
   const def = inHand || plain;
   const object = def === undefined ? undefined : cfg.objects[def];
   if (!def || !object) return [];
-  const turned = (tool.kind === 'build' || tool.kind === 'carry') && tool.turned;
+  // With both, for a machine is worked at from its front: where that is free hangs on the way it looks.
+  const [turned, flipped] = tool.kind === 'build' || tool.kind === 'carry' ? [tool.turned, tool.flipped === true] : [false, false];
   const open = new Set<number>();
   const aboard: number[] = [];
   for (let tile = 0; tile < d.deck.length; tile++) {
     if (d.deck[tile] !== 1) continue;
     aboard.push(tile);
-    if (buildProblem(board, def, tile, turned) === null) for (const x of footprint(object, tile, turned, d.width)) open.add(x);
+    if (buildProblem(board, def, tile, turned, flipped) === null) for (const x of footprint(object, tile, turned, d.width)) open.add(x);
   }
   return aboard.filter((tile) => !open.has(tile));
+}
+
+/** What the closed tiles hang on: while it stays the same they are not worked out again. */
+export function shutKey({ b, d }: Board, tool: Tool): string {
+  const inHand = tool.kind === 'build' || tool.kind === 'carry' ? `${tool.def} ${tool.turned} ${tool.flipped === true}` : 'def' in tool ? tool.def : '';
+  return `${inHand} ${d.mapRev} ${d.objectsRev} ${b.jobs.map((j) => j.id).join()} ${b.travel.x} ${b.travel.y}`;
 }
 
 /** By tile of the ground outside: how many turrets see it. A turret that shoots in an arc sees what others see, so it would only hide the gaps. */
@@ -186,8 +193,8 @@ export class LayerPainter {
   }
 
   private place(ctx: Ctx, board: Board, tool: Tool, px: number): void {
-    const { d, b } = board;
-    const key = `${'def' in tool ? `${tool.def} ${'turned' in tool && tool.turned}` : ''} ${d.mapRev} ${d.objectsRev} ${b.jobs.map((j) => j.id).join()} ${b.travel.x} ${b.travel.y}`;
+    const { d } = board;
+    const key = shutKey(board, tool);
     const now = performance.now();
     if (this.shut.key !== key || now - this.shut.at > 1000) this.shut = { key, at: now, tiles: shutTiles(board, tool) };
     ctx.fillStyle = '#ff5a4c';

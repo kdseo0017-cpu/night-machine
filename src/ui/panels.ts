@@ -5,7 +5,7 @@ import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, hourTicks } from '../sim/battle/calendar';
 import { careLacks, helperOf, recovery } from '../sim/battle/care';
 import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
-import { cropGives, cropGoal } from '../sim/battle/crops';
+import { cropGives, cropGoal, harvestFits } from '../sim/battle/crops';
 import { asksNothing, foodDays, isDish, plainOnly, stockOf } from '../sim/battle/food';
 import { amountOf, kindsIn, materials, rackAt, rackGroup, total, volumeOf } from '../sim/battle/goods';
 import { homePower, inputsOf } from '../sim/battle/devices';
@@ -460,7 +460,9 @@ function harvestHtml(board: Board, tile: number, crop: Crop, withers: boolean): 
   });
   const all = others.some((x) => x !== tile) ? sender({ type: 'crop.harvest', tiles: others, on: !on }, escape(on ? t('crop.all') : t('crop.allNow', { n: others.reduce((sum, x) => sum + cropGives(board.cfg, board.b.crops[String(x)] as Crop), 0) }))) : '';
   const off = !on && (n === 0 || leaves);
-  const why = leaves ? t('reason.jobHere') : n === 0 ? t('crop.tooSoon', { n: Math.ceil(firstPiece(board, crop)) }) : on ? t('crop.ordered', { n }) : '';
+  // Somebody would come for it, but there is nowhere to lay it down.
+  const waits = (on || (left <= 0 && total(board.b, def.item) < cropGoal(board, crop.def))) && crop.work === 0 && !harvestFits(board, tile);
+  const why = leaves ? t('reason.jobHere') : n === 0 ? t('crop.tooSoon', { n: Math.ceil(firstPiece(board, crop)) }) : waits ? t('crop.noRoom', { n }) : on ? t('crop.ordered', { n }) : '';
   return `<div class="row do">${sender({ type: 'crop.harvest', tiles: [tile], on: !on }, escape(name), on, { off })}${all}</div>${why ? `<div class="dim">${escape(why)}</div>` : ''}`;
 }
 
