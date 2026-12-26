@@ -174,15 +174,15 @@ const seize: Voice = (audio, out, at, power, noise) => {
 };
 /** All of them are wrenched at once: the hum bends, and dry limbs crack. */
 const wrench: Voice = (audio, out, at, power, noise) => {
-  tone(audio, out, at, 'sine', 64, 41, 0.42, 0.6 * power, 0.03);
+  tone(audio, out, at, 'sine', 64, 36, 0.55, 0.85 * power, 0.025);
   for (let i = 0; i < 5; i++) rush(audio, out, at + 0.012 * i * (1 + (i % 2)), noise, 'bandpass', 900 + 340 * (i % 3), 500, 0.035, 0.12 * power, 3);
 };
 /** The hum breaks off; a breath later many bodies land, not one weight. */
 const fall: Voice = (audio, out, at, power, noise) => {
   for (let i = 0; i < 7; i++) {
     const then = at + 0.125 + 0.011 * i * (1 + (i % 3) * 0.4);
-    tone(audio, out, then, 'sine', 105 + 13 * (i % 4), 48, 0.12, 0.2 * power, 0.004);
-    rush(audio, out, then, noise, 'lowpass', 900 - 70 * i, 160, 0.13, 0.16 * power);
+    tone(audio, out, then, 'sine', 105 + 13 * (i % 4), 44, 0.15, 0.34 * power, 0.003);
+    rush(audio, out, then, noise, 'lowpass', 900 - 70 * i, 160, 0.15, 0.26 * power);
   }
 };
 const click: Voice = (audio, out, at, power, noise) => {

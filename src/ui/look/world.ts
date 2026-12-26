@@ -104,6 +104,9 @@ export function boxBefore(spot: number, spots: number, turned: boolean): number 
   return (turned ? n - 1 - along : along) + (spot < n ? n : 0);
 }
 
+/** The eye looks straight down without perspective: whatever hangs a tile higher is drawn larger by this share, or nobody would see that it is nearer. [Claude, for testing] */
+const NEARER = 0.14;
+
 export class World {
   readonly stamper: Stamper;
   /** Where the otters were drawn: the mouse asks. */
@@ -754,7 +757,7 @@ export class World {
       const y = v.y - v.thrown[1];
       const floor = this.softFloor(board, x, y, sunk, true);
       if (board.d.deck[Math.floor(y) * board.d.width + Math.floor(x)] === 1) this.aboard.set(m.id, floor);
-      stamper.put(kitOf(m.def), ONE, x + (v.held?.dx ?? 0), floor + v.up * (kitOf(m.def).light?.(m.id) ?? 1) + (v.held?.up ?? 0), y + (v.held?.dy ?? 0), v.want, state, show.now - v.lag);
+      stamper.put(kitOf(m.def), ONE, x + (v.held?.dx ?? 0), floor + v.up * (kitOf(m.def).light?.(m.id) ?? 1) + (v.held?.up ?? 0), y + (v.held?.dy ?? 0), v.want, state, show.now - v.lag, undefined, 1 + NEARER * (v.held?.up ?? 0));
     }
     for (const g of light.dying) {
       if (!seen(g.x, g.y)) continue;

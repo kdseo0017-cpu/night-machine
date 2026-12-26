@@ -171,21 +171,25 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
   // an angle of its own, the claws loose. Either way blows no longer move it.
   const p = dying ? 0 : s.pressed ?? 0, l = dying ? 0 : s.lifted ?? 0, spread = 0.55 * p;
   if (p > 0) { up -= p * (0.13 + 0.04 * hash2(seed, 81)); roll += p * (0.12 * h(0, seed, 82) - 0.8 * roll); lean += p * (0.1 * h(0, seed, 83) - 0.8 * lean); }
-  if (l > 0) { const way = hash2(seed, 82) * 6.283, tip = 0.45 + 0.65 * hash2(seed, 83); roll += l * (tip * Math.cos(way) - roll); lean += l * (tip * Math.sin(way) - lean); twist += l * 2.6 * h(0, seed, 85); grow *= 1 + l * (0.02 + 0.3 * hash2(seed, 89)); }
+  if (l > 0) { const way = hash2(seed, 82) * 6.283, tip = 0.45 + 0.65 * hash2(seed, 83); roll += l * (tip * Math.cos(way) - roll); lean += l * (tip * Math.sin(way) - lean); twist += l * 2.6 * h(0, seed, 85); }
   // All are wrenched one way at once: the body is hauled along, what hangs on it trails behind.
   const pull = l * (s.pull ?? 0), trail = (s.pullTo ?? 0) + Math.PI - f - twist, grips = hash2(seed, 80) < 0.4;
-  if (pull > 0) { roll += pull * 0.45 * Math.sin(trail); lean -= pull * 0.45 * Math.cos(trail); }
+  if (pull > 0) { roll += pull * 0.6 * Math.sin(trail); lean -= pull * 0.6 * Math.cos(trail); }
   const ca = Math.cos(f), sa = Math.sin(f);
   q.i = s.i; q.x = s.x + ca * fwd - sa * side; q.z = s.z + sa * fwd + ca * side; q.y = (s.y || 0) + up; q.yaw = -f - twist; q.roll = 0; q.pitch = 0; q.scale = grow;
   const r = o.put(kind, q);
   r.turn('body', roll, 0, lean);
+  // Struck down it is squashed for a blink. Lifted, it throws no shadow of its own: whoever lifts it draws that, small and soft (fx/press.ts).
+  if (p > 0) r.size('body', 1 + 0.22 * p, 1 - 0.5 * p, 1 + 0.22 * p);
+  if (l > 0.4) r.shade(false);
   if (dying) crumble(r, V, seed, a, 1 + 1.3 * (s.lifted ?? 0));
   else {
     for (let i = 1; i < V.slabs.length; i++) r.turn(SLAB[i], j(20 + i) * 0.22, j(23 + i) * 0.4, j(26 + i) * 0.22).move(SLAB[i], j(29 + i) * 0.05, 0, j(32 + i) * 0.05);
+    if (pull > 0) for (let i = 1; i < V.slabs.length; i++) r.turn(SLAB[i], pull * 0.4 * Math.sin(trail), 0, -pull * 0.4 * Math.cos(trail));
     // held in the air: of some the limbs are stretched out stiff, of others pressed to the body
     const held = (i) => (grips ? [-0.75 - 0.35 * hash2(seed, i, 86), 1.3 * h(seed, i, 87), -0.9 - 0.4 * hash2(seed, i, 88)] : [0.3 + 0.55 * hash2(seed, i, 86), 0.9 * h(seed, i, 87), 0.35 + 0.35 * hash2(seed, i, 88)]);
     const limb = (i, a, b, c) => {
-      const [ha, hb, hc] = l > 0 ? held(i) : [0, 0, 0], off = V.claws[i][2] - trail, swing = pull * 0.8 * Math.sin(off);
+      const [ha, hb, hc] = l > 0 ? held(i) : [0, 0, 0], off = V.claws[i][2] - trail, swing = -pull * 1.25 * Math.sin(off);
       claw(r, V, i, a * (1 - 0.7 * l) + spread * (0.7 + 0.6 * hash2(seed, i, 84)) + l * ha, b + l * hb + swing, c * (1 - 0.7 * l) - spread + l * hc + pull * 0.4 * Math.cos(off));
     };
     for (let i = 0; i < N; i++) {
