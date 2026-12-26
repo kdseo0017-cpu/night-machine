@@ -123,6 +123,7 @@ function aim(): void {
   trial.empty = !set.target || set.pose !== 'fire';
   trial.night = set.sky === 'night';
   trial.gap = set.gap;
+  trial.hearth = { x: 2, y: 4 };
   trial.first = set.big;
   trial.set(spots(), arena.session.board().b.deck);
 }

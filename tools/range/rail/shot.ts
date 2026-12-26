@@ -12,7 +12,7 @@ import { LAMPS } from '../../../src/ui/look/tiers';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Rig } from '../../../src/ui/look/models';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
-import { buildModel } from '../../../src/ui/look/stamp';
+import { buildModel, litRig } from '../../../src/ui/look/stamp';
 import type { Burst, Strokes } from '../../../src/ui/look/strokes';
 import { Bend } from '../../../src/ui/look/gl/bend';
 import { buildGun, front, GUN, poseGun } from './guns';
@@ -28,12 +28,17 @@ import { LAYOUT, Wake, type WakeKind } from './wake';
 export const PACE = { charge: 1.1, rest: 2.4, blaze: 0.4 };
 /** Two shots within this time share one light: it stays until the second has gone, and that one adds little of its own. */
 const SHARED = 0.34;
+/** Until this long after a shot, another one lights the ground only this much, and its needle and glow are this bright: more than two great flashes a second never come from railguns alone. */
+const AFTER = { within: 1, light: 0.2, needle: 0.4 };
+/** When a railgun fires, the lights of the base sag once, softly: by how much, and the seconds down and up again. Shots within `shared` seconds are one sag. */
+const SAG = { deep: 0.4, down: 0.1, up: 0.5, shared: 1 };
 /** Every other shot goes into the crowd beside the big one: this far from straight ahead. */
 const LANE = 0.235;
 const BLUE = new THREE.Color('#2a8cff');
 /** The light of the needle itself. */
 const HARD = new THREE.Color('#6ea8ff');
 const PALE = new THREE.Color('#9cc4ff');
+const FIRE = new THREE.Color('#ff9a4a');
 /** What glows in a body that was torn open. */
 const WOUND = new THREE.Color('#e8bfa0');
 const SPARK = new THREE.Color('#ffd2a0');
@@ -153,7 +158,18 @@ export class RailTrial implements Guest {
   night = true;
   /** No target stands there. */
   empty = false;
-  dim = 0;
+  /** 0..1: how far the lights of the base have sagged. */
+  private sag = 0;
+  /** Seconds that they still stay down, and since the first shot of this sag. */
+  private low = 0;
+  private since = 9;
+  private calm = false;
+  /** Where the generator's fire burns, in tiles of the base. */
+  hearth: { x: number; y: number } | null = null;
+  /** What the painter takes from the lights of the rooms (Guest.dim), and this file from the searchlights: 0 = nothing. */
+  get dim(): number {
+    return SAG.deep * (this.calm ? 0.5 : 1) * smoothstep(0, 1, this.sag);
+  }
 
   constructor(private readonly stage: Stage, private readonly field: Field) {
     this.rings = new Rings(stage.over, SLOTS * RINGS.length);
@@ -185,7 +201,7 @@ export class RailTrial implements Guest {
 
   set(places: readonly Place[], deck: { x: number; y: number; size: number }): void {
     this.deck = { x: deck.x, y: deck.y, size: deck.size };
-    if (!this.rig) this.stage.scene.add((this.rig = buildModel(() => buildGun())));
+    if (!this.rig) this.stage.scene.add((this.rig = buildModel(() => buildGun(), (rig) => litRig(rig, { edge: true }))));
     this.guns = places.map((place, i) => ({ place, x: deck.x + place.x, z: deck.y + place.y, aim: place.aim ?? place.angle, charge: 0, since: -1, wait: 0.5 + i * this.gap, big: this.first !== (i % 2 === 1) }));
     this.shots = [];
     this.hold = null;
@@ -225,7 +241,6 @@ export class RailTrial implements Guest {
     for (const s of this.shots) s.age += dt;
     this.shots = this.shots.filter((s) => s.age < 4);
 
-    let draw = 0;
     for (const g of this.guns) {
       const next = t.hits[0] < 0 ? 0 : 1;
       const [px, pz] = this.point(LINES[next] as number, 0);
@@ -242,16 +257,19 @@ export class RailTrial implements Guest {
         g.charge += dt / PACE.charge;
         if (g.charge >= 1) this.fire(g, show);
       }
-      draw = Math.max(draw, g.since >= 0 ? Math.min(0.92, 1.1 * Math.exp(-g.since / 0.22)) : 0.3 * smoothstep(0.1, 1, g.charge));
     }
     // Who fires within a third of a second of another shares its light.
     const soon = Math.min(9, ...this.guns.filter((g) => g.since < 0 && g.charge > 0).map((g) => (1 - g.charge) * PACE.charge));
     for (const x of this.shots) if (x.share === 1 && x.age + soon < SHARED) x.until = Math.max(x.until, x.age + soon + 0.1);
-    this.dim += (draw - this.dim) * (1 - Math.exp(-dt * (draw > this.dim ? 40 : 14)));
+    // Who fires within the second keeps them down, instead of letting them beat.
+    this.since += dt;
+    this.low -= dt;
+    if (this.low > 0 && this.since + soon < SAG.shared) this.low = Math.max(this.low, soon + SAG.down);
+    this.sag = Math.max(0, Math.min(1, this.sag + (this.low > 0 ? dt / SAG.down : -dt / SAG.up)));
     this.stage.quake(this.hold ? 0 : Math.max(...this.guns.map((g) => (g.since < 0 ? 0.12 * g.charge ** 3 + 0.22 * blaze(g.charge) : 0))));
 
     this.rig.begin();
-    for (const g of this.guns) poseGun(this.rig, { x: g.x, y: WALL_H, z: g.z, yaw: -g.place.angle, turn: g.place.angle - g.aim, charge: Math.min(1, g.charge), since: g.since });
+    for (const g of this.guns) poseGun(this.rig, { x: g.x, y: WALL_H, z: g.z, yaw: -g.place.angle, turn: g.place.angle - g.aim, charge: Math.min(1, g.charge), since: g.since, dark: this.night ? 1 : 0 });
     this.rig.end();
     this.hulk.begin();
     if (t.on) poseHulk(this.hulk, { x: t.x, y: GROUND_Y, z: t.z, yaw: t.yaw, walk: t.walk, hits: t.hits, dead: t.dead, scale: t.dead > HULK.falls - 0.7 ? Math.max(0.01, (HULK.falls - t.dead) / 0.7) : 1 } as Parameters<typeof poseHulk>[1]);
@@ -295,12 +313,14 @@ export class RailTrial implements Guest {
     const used = new Set(this.shots.map((s) => s.slot));
     const slot = [0, 1, 2].find((i) => !used.has(i)) ?? this.shots.shift()?.slot ?? 0;
     const through: Shot['through'] = [];
-    this.shots.push({ gun: g, from, to, angle, hit: alive ? reach - 1.75 : 0, out: alive ? reach + 1.75 : 0, age: 0.012, seed: hash2(this.seeds++, 3, 7), slot, through, until: far / BOW.slug + 0.03, share: this.shots.some((x) => x.age < SHARED && x.age > 0.012) ? 0.35 : 1 });
+    this.shots.push({ gun: g, from, to, angle, hit: alive ? reach - 1.75 : 0, out: alive ? reach + 1.75 : 0, age: 0.012, seed: hash2(this.seeds++, 3, 7), slot, through, until: far / BOW.slug + 0.03, share: this.shots.some((x) => x.age < AFTER.within && x.age > 0.012) ? AFTER.light : 1 });
     if (alive) {
       const k = t.hits[0] < 0 ? 0 : 1;
       t.hits[k] = 0;
       if (k === 1) t.dead = 0;
     }
+    if (this.sag <= 0) this.since = 0;
+    this.low = SAG.down;
     this.stage.shove('wall', -Math.cos(angle), -Math.sin(angle));
     // ---- the crowd along the line
     const die: { id: number; angle: number; after: number; thrown: number; heat: number }[] = [];
@@ -319,6 +339,9 @@ export class RailTrial implements Guest {
   }
 
   light(rig: LightRig, calm: boolean): void {
+    this.calm = calm;
+    // The generator answers with a short flare of its fire, while the lamps sink.
+    if (this.hearth && this.since < 0.6) rig.flash(this.deck.x + this.hearth.x, 1.1, this.deck.y + this.hearth.y, 3, FIRE, 1.6 * smoothstep(0, 0.05, this.since) * Math.exp(-this.since / 0.18) * (calm ? 0.5 : 1));
     const soft = calm ? 0.4 : 1;
     // The searchlights of the two corners hold the largest of them, and sink with all other lamps while the gun draws.
     if (this.target.on && this.night) for (const [i, y] of [0.5, 8.5].entries()) {
@@ -329,7 +352,7 @@ export class RailTrial implements Guest {
       // The chips behind it and the lamps on the wall before it: just enough for the upper edges of the rails.
       const c = Math.cos(g.place.angle);
       const d = Math.sin(g.place.angle);
-      rig.flash(g.x + c * GUN.deck, WALL_H + 1.5, g.z + d * GUN.deck, 4.6, BLUE, 1.5 * (1 - 0.5 * this.dim));
+      rig.flash(g.x + c * GUN.deck, WALL_H + 1.5, g.z + d * GUN.deck, 4.6, BLUE, 0.8);
       rig.flash(g.x + c * 2.6 - d * 1.2, WALL_H + 2.1, g.z + d * 2.6 + c * 1.2, 4.4, LAMPS.search.color, 1.5 * (1 - this.dim));
     }
     for (const g of this.guns) {
@@ -468,8 +491,8 @@ export class RailTrial implements Guest {
     for (const x of [...this.bows, ...this.trails]) x.hide();
     for (const b of this.bends) b.hide();
     for (const w of Object.values(this.wakes).flat()) w.hide();
-    const soft = calm ? 0.5 : 1;
     for (const shot of this.shots) {
+      const soft = (calm ? 0.5 : 1) * (shot.share < 1 ? AFTER.needle : 1);
       const { from, to, age, seed, angle, slot } = shot;
       const long = _a.copy(to).sub(from).length();
       const way = _a.clone().normalize();
@@ -495,13 +518,17 @@ export class RailTrial implements Guest {
       RINGS.forEach(([d, size], i) => {
         const far = shot.hit > 0 && i === RINGS.length - 1 ? shot.out + 1.9 : d;
         if (far > long - 1.5 || (shot.hit > 0 && far > shot.hit - 0.7 && far < shot.out + 0.6)) return;
-        const [x, y, z] = at(far + (h(S, 60 + i) - 0.5) * 0.9);
+        const [x, y, z] = at(far + (h(S, 60 + i) - 0.5) * 2);
         // Upright, each a little askew in its own way, so that one just looks into it.
-        const lean = _b.set(way.x - way.z * (h(S, 70 + i) - 0.5) * 0.3, (h(S, 80 + i) < 0.5 ? -1 : 1) * (0.24 + 0.16 * h(S, 85 + i)), way.z + way.x * (h(S, 70 + i) - 0.5) * 0.3);
+        const tip = 0.12 + 0.5 * h(S, 85 + i) ** 1.5;
+        const lean = _b.set(way.x - way.z * (h(S, 70 + i) - 0.5) * 0.9, (h(S, 80 + i) < 0.5 ? -1 : 1) * tip, way.z + way.x * (h(S, 70 + i) - 0.5) * 0.9);
+        // About every second one lacks a side.
+        const turn = h(S, 75 + i) * Math.PI * 2;
+        const gap = new THREE.Vector4(-way.z * Math.cos(turn), Math.sin(turn), way.x * Math.cos(turn), h(S, 78 + i) < 0.55 ? 0.97 : 0.35);
         const q = Math.max(0, age - far / BOW.slug);
         // They drift apart: each a little forward, and with the wind.
         const go = (0.25 + 0.5 * h(S, 97 + i)) * (1 - Math.exp(-q * 2)) + 0.16 * q;
-        this.rings.put(new THREE.Vector3(x + way.x * go, y + 0.05 * q, z + way.z * go - 0.14 * q), lean, size * (0.85 + 0.3 * h(S, 90 + i)), q, 1.05 + 0.45 * h(S, 95 + i), h(S, 65 + i), PALE, soft * 0.3 * Math.exp(-q / 0.08));
+        this.rings.put(new THREE.Vector3(x + way.x * go, y + 0.05 * q, z + way.z * go - 0.14 * q), lean, size * (0.55 + 0.8 * h(S, 90 + i)), q, 1.05 + 0.45 * h(S, 95 + i), h(S, 65 + i), PALE, soft * 0.3 * Math.exp(-q / 0.08), gap);
       });
       // At the mouth: a forked burst of plasma, short and hard; no star, no ball of fire.
       if (age < 0.13) {

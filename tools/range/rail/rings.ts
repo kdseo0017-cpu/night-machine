@@ -17,7 +17,7 @@ const VERT = /* glsl */ `
     gl_Position.z = 0.0;
   }`;
 const FRAG = /* glsl */ `
-  uniform vec3 uAt; uniform vec3 uAxis; uniform float uSize; uniform float uR; uniform float uThick; uniform float uAge; uniform float uSeed; uniform float uK; uniform float uTorn; uniform vec3 uOwn;
+  uniform vec3 uAt; uniform vec3 uAxis; uniform float uSize; uniform float uR; uniform float uThick; uniform float uAge; uniform float uSeed; uniform float uK; uniform float uTorn; uniform vec3 uOwn; uniform vec4 uGap;
   uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol;
   uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform vec3 uCamPos; uniform vec3 uCamFwd;
   varying vec3 vW;
@@ -44,7 +44,9 @@ const FRAG = /* glsl */ `
       float x = a / uThick, e = (r - uR) / (uThick * 1.5 + 0.1 * uR), d = exp(-x * x - e * e);
       if (d < 0.01) continue;
       float n = 0.62 * n3(p * 3.4 + uSeed * 19.0 - uAxis * uAge * 0.5) + 0.38 * n3(p * 8.5 + uSeed * 7.0);
-      sum += d * smoothstep(0.22 + 0.14 * uTorn, 0.74 + 0.1 * uTorn, n) * (0.22 + 1.2 * smoothstep(0.32, 0.72, n3(normalize(p - uAxis * a + 1e-4) * 1.5 + uSeed * 41.0))) * step_;
+      // One side of it was blown away: some are only half a wreath.
+      float gone = uGap.w * smoothstep(-0.35, 0.3, dot(normalize(p - uAxis * a + 1e-4), uGap.xyz) + 0.9 * (n - 0.5));
+      sum += (1.0 - gone) * d * smoothstep(0.22 + 0.14 * uTorn, 0.74 + 0.1 * uTorn, n) * (0.22 + 1.2 * smoothstep(0.32, 0.72, n3(normalize(p - uAxis * a + 1e-4) * 1.5 + uSeed * 41.0))) * step_;
     }
     float al = (1.0 - exp(-sum * uK)) * mix(1.0, smoothstep(-0.1, 0.4, nmBeside(vW.xz)), 1.0);
     if (al < 0.004) discard;
@@ -60,7 +62,7 @@ class Ring {
   readonly U = {
     ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamFwd', 'uHull'),
     ...CLOUD_FRAME,
-    uAt: { value: new THREE.Vector3() }, uAxis: { value: new THREE.Vector3(1, 0, 0) }, uSize: { value: 1 }, uR: { value: 0.5 }, uThick: { value: 0.1 }, uAge: { value: 0 }, uSeed: { value: 0 }, uK: { value: 0 }, uTorn: { value: 0 }, uOwn: { value: new THREE.Vector3() },
+    uAt: { value: new THREE.Vector3() }, uAxis: { value: new THREE.Vector3(1, 0, 0) }, uSize: { value: 1 }, uR: { value: 0.5 }, uThick: { value: 0.1 }, uAge: { value: 0 }, uSeed: { value: 0 }, uK: { value: 0 }, uTorn: { value: 0 }, uOwn: { value: new THREE.Vector3() }, uGap: { value: new THREE.Vector4() },
   };
   constructor(scene: THREE.Scene) {
     const material = new THREE.ShaderMaterial({ name: 'vapour ring', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -81,8 +83,8 @@ export class Rings {
   begin(): void {
     this.n = 0;
   }
-  /** `axis` = the way of the slug, a little askew; `size` = half its width when it is grown; `life` = seconds it hangs there. */
-  put(at: THREE.Vector3, axis: THREE.Vector3, size: number, age: number, life: number, seed: number, own: THREE.Color, glow: number): void {
+  /** `gap` = the side that is missing (x, y, z) and how much of it (w); `axis` = the way of the slug, a little askew; `size` = half its width when it is grown; `life` = seconds it hangs there. */
+  put(at: THREE.Vector3, axis: THREE.Vector3, size: number, age: number, life: number, seed: number, own: THREE.Color, glow: number, gap: THREE.Vector4): void {
     const ring = this.all[this.n];
     if (!ring || age <= 0 || age > life) return;
     this.n++;
@@ -98,6 +100,7 @@ export class Rings {
     U.uK.value = 4.6 * Math.min(1, age / 0.03) * (1 - q) ** 1.3 / (1 + 1.4 * q);
     U.uAt.value.copy(at);
     U.uAxis.value.copy(axis).normalize();
+    U.uGap.value.copy(gap);
     U.uOwn.value.set(own.r, own.g, own.b).multiplyScalar(glow);
     mesh.visible = true;
   }

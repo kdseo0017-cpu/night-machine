@@ -7,4 +7,4 @@ export function jarred(since: number): number;
 export function thrown(since: number): number;
 export function front(charge: number): number;
 export function burning(u: number, charge: number, since: number): number;
-export function poseGun(o: Rig, s: { x: number; y: number; z: number; yaw: number; turn: number; charge: number; since: number; store?: number; left?: number }): Rig;
+export function poseGun(o: Rig, s: { x: number; y: number; z: number; yaw: number; turn: number; charge: number; since: number; store?: number; left?: number; dark?: number }): Rig;
