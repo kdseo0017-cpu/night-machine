@@ -12,8 +12,8 @@ import { clamp01, glowPaint, Mesher, own, Rig, RigSet, slots, smooth, statusLigh
 
 /** Matt: rough steel that throws back no light of the sky. */
 const matt = (p, r = 0.93, m = 0.04) => ({ ...p, r, m });
-/** Worn edges give a little dull light back by night, so that the gun does not sink into the dark (channel 4). */
-const dull = (p) => ({ ...p, g: 4 });
+/** Worn edges give a little more of what light there is back by night, so that the gun does not sink into the dark (tint 2). */
+const dull = (p) => ({ ...p, t: 2 });
 function colours() {
   const C = slots('turret'), metal = matt(C.metal), dark = matt(C.dark);
   return {
@@ -198,7 +198,7 @@ export function build({ cap = 8 } = {}) {
     }
   }, 'slide');
   m.part('lamp', ...LAMP, () => m.at(...LAMP, 0, () => lamp(m, C, 0.95)), 'head');
-  return new RigSet('autocannon', { whole: new Rig('autocannon', m, { cap, glows: 4, tints: 2 }) });
+  return new RigSet('autocannon', { whole: new Rig('autocannon', m, { cap, glows: 3, tints: 3 }) });
 }
 
 export function pose(o, s, t) {
@@ -211,5 +211,6 @@ export function pose(o, s, t) {
   r.move('feed', PITCH * (s.fed % 1));
   r.turn('lamp', 0, s.beam === undefined ? 0 : s.aim - s.beam, 0);
   statusLight(r, { wake: w, lit: s.lit, mode: 'on' }, t);
-  return r.glow(2, 0.03 + 0.97 * s.lit).glow(3, 3.4 * smooth((s.heat - 0.3) / 0.65)).glow(4, 0.2 * (s.dark ?? 0)).done();
+  const worn = 1 + 0.7 * (s.dark ?? 0);
+  return r.tint(2, worn, worn, worn).glow(2, 0.03 + 0.97 * s.lit).glow(3, 3.4 * smooth((s.heat - 0.3) / 0.65)).done();
 }
