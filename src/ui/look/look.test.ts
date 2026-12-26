@@ -131,6 +131,20 @@ describe('the kit', () => {
     expect(full.turned).toBeLessThan(half.turned);
   });
 
+  it('its window is amber where there is fuel and black where there is none', () => {
+    const tank = kitOf('fuelTank');
+    if (!('model' in tank)) throw new Error('no model');
+    const { geometry, bones } = tank.model.build({ cap: 1 }) as Rig;
+    const [at, of, color] = ['position', 'aBone', 'color'].map((name) => geometry.getAttribute(name) as THREE.BufferAttribute);
+    const top = [...Array(at!.count).keys()].filter((i) => at!.getY(i) > 0.88 && Math.abs(at!.getX(i)) < 0.73 && Math.abs(at!.getZ(i)) < 0.14);
+    const paints = (name: string) => top.filter((i) => bones[of!.getX(i)]?.name === name).map((i) => [color!.getX(i), color!.getY(i), color!.getZ(i)] as const);
+    const [fuel, glass] = [paints('level'), paints('tank')];
+    expect(Math.min(fuel.length, glass.length)).toBeGreaterThan(3);
+    // Never the red of the eyes: at least a third as much green as red.
+    for (const [r, g, b] of fuel) expect([r > 0.1, g > r / 3, g > 3 * b]).toEqual([true, true, true]);
+    for (const paint of glass) expect(Math.max(...paint)).toBeLessThan(0.05);
+  });
+
   it('and it follows what is in the tank without a jump, up and down', () => {
     expect(follow(undefined, 0.7, 0.1)).toBe(0.7);
     for (const [from, to] of [[0.2, 0.9], [0.9, 0.2]] as const) {
