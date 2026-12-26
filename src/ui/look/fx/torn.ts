@@ -97,14 +97,18 @@ const FRAG = /* glsl */ `
     nmRl = log2(max(1.0, float(textureSize(uRelief, 0).x) * length(dFdx(vW))));
     float low = nmField(g).a, big = fb(at * 0.33 + 3.0), mid = fb(at * 0.9 + 11.0), fine = fb(at * 3.1 + 5.0);
     float rough = q * 0.72 + (big - 0.5) * 0.9 + (mid - 0.5) * 0.35, grow = smoothstep(0.0, 4.6, uOn);
+    #ifdef PRINT
+    // what stays is no disc: bays run into it, and it thins out in grains (the vapour still hides the change)
+    rough += (fb(g * 0.27 + 61.0) - 0.5) * 1.5 * smoothstep(0.3, 1.0, q) + (fine - 0.5) * 0.5 + (n2(g * 9.0) - 0.5) * 0.35;
+    #endif
     // char: thick in the middle, blown out in tongues
     float tongue = fb(at / max(length(at), 0.3) * 3.4 + 23.0), burnt = smoothstep(1.55 + 0.9 * (tongue - 0.4), 0.75, rough) * smoothstep(0.05, 0.9, uOn);
     #ifdef PRINT
-    vec3 day = vec3(1.0);
+    vec3 day = vec3(1.0); float ash = 0.2;
     #else
-    vec3 day = uAmbient + uSunCol * 0.6;
+    vec3 day = uAmbient + uSunCol * 0.6; float ash = 0.4;
     #endif
-    vec3 c = vec3(0.022, 0.02, 0.019) * day * (0.5 + fine) + vec3(0.2, 0.19, 0.18) * day * smoothstep(0.62, 0.8, mid) * 0.4;
+    vec3 c = vec3(0.022, 0.02, 0.019) * day * (0.5 + fine) + vec3(0.2, 0.19, 0.18) * day * smoothstep(0.62, 0.8, mid) * ash;
     float cover = burnt * (0.72 + 0.2 * fine);
     // the joints of the ground itself, and where it is hit hardest new ones between them
     vec2 bent = at + vec2(fb(at * 0.8), fb(at * 0.8 + 40.0)) * 1.6;
@@ -204,6 +208,7 @@ export class Torn {
   /** On which the light stands, or stood last. */
   private now: Place | null = null;
   private era = 0;
+  private last = 0;
   private readonly plane = new THREE.BufferGeometry();
   private readonly prints: THREE.ShaderMaterial;
 
@@ -231,8 +236,11 @@ export class Torn {
     return place;
   }
 
-  /** `gone` = how far the ground has moved past the machine so far, `core` = 0-1 how brightly the light itself stands in it, 0 = it is drawn elsewhere; `dt` = seconds since the last time. To be called for every picture. */
-  set(s: Standing, gone: { x: number; y: number }, core: number, dt: number): void {
+  /** `gone` = how far the ground has moved past the machine so far, `core` = 0-1 how brightly the light itself stands in it, 0 = it is drawn elsewhere. To be called for every picture. */
+  set(s: Standing, gone: { x: number; y: number }, core: number): void {
+    // By the clock of the ground: it cools on while its weapon stands still.
+    const dt = Math.max(0, this.soil.now - this.last);
+    this.last = this.soil.now;
     if (this.era !== this.soil.era) {
       this.era = this.soil.era;
       this.hide();
