@@ -17,6 +17,8 @@ import type { GameCommand, GameEvent } from '../sim/types';
 import { landAt } from '../sim/battle/derive';
 import { isBound } from '../sim/battle/travel';
 import { calendarTick, type Sky } from '../sim/battle/calendar';
+import { fuelRate, standingRate } from '../sim/battle/devices';
+import { outputOf } from '../sim/battle/tier';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Show } from './show';
 import { rackShown } from './racks';
@@ -991,10 +993,11 @@ requestAnimationFrame(frame);
   /** The rectangle around the whole machine. */
   box: () => ({ ...session.board().d.box }),
   hash: () => hashWorld(session.world),
-  /** The numbers of the calendar and of the drive, so that a check need not know them. */
+  /** The numbers of the calendar, of the fuel that an hour takes and of the power, so that a check need not know them. */
   calendar: () => {
-    const { era, time, fuel } = session.board().cfg;
-    return structuredClone({ era, time, fuel });
+    const board = session.board();
+    const { era, time } = board.cfg;
+    return structuredClone({ era, time, standing: standingRate(board), driving: fuelRate(board), output: outputOf(board), toDark: session.sky.toDark / session.hourTicks });
   },
   /** Where the monsters are seen, by id: they glide between their tiles. */
   monsters: () => [...show.monsters].map(([id, { x, y }]) => ({ id, x, y })),
