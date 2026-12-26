@@ -695,6 +695,9 @@ export const lastDay: StartDef = {
   firstRaid: { from: LAST_MORNING + 3, to: LAST_MORNING + 11, monsters: null },
 };
 
+/** The same base a day earlier: a night in which raids still come. No menu has it; "Measure speed" plays it. */
+export const dayBefore: StartDef = { ...lastDay, hour: LAST_MORNING - 24 };
+
 /** A closed base with a big raid a minute away, to look at the fight at once. All of it is [Claude, for testing]. */
 export const bigRaid: StartDef = {
   ...beginning,

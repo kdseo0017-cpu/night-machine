@@ -2152,10 +2152,13 @@ await shot('23-anchor-again');
 await wordsWhole('anchor again');
 await atGenerator('#drive');
 await until('it is time', (x) => x.state.battle.travel.phase === 'anchored', 12);
+// The short drive has burnt fuel, so the time to leave would come only a second before the dark: at full speed that is easily missed.
+await debug({ type: 'debug.goods', item: 'shale', amount: driving(0.5) - driving(0) });
 if (RUSH) await speed(12);
 await generator();
 for (const end = Date.now() + 40000 * PATIENCE; Date.now() < end && !(await page.locator('#drive.urgent').count()); ) await wait(100);
-expect((await page.locator('#drive.urgent').count()) === 1 && (await text('#banner')).includes('지금 출발하세요'), 'then it says to leave');
+{ const seen = [await page.locator('#drive').count(), await page.locator('#drive.urgent').count(), await text('#banner'), await page.evaluate(() => [globalThis.nightMachine.calendar().toDark, globalThis.nightMachine.world().state.battle.travel.phase])];
+  expect(seen[1] === 1 && seen[2].includes('지금 출발하세요'), `then it says to leave (${JSON.stringify(seen)})`); }
 await closeCard();
 // Not pressed again when it is on: the automatic pause may come between, and would be ended.
 if (!RUSH) await speed(12);

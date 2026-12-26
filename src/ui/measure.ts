@@ -45,7 +45,7 @@ interface Row {
 
 /** A raid at the moment it reaches the walls, with all power on the turrets: by night, or at another hour. */
 export function busyNight(monsters: number, hour = 21): SlotFile {
-  const s = new Session({ seed: 8, start: 'lastDay' });
+  const s = new Session({ seed: 8, start: 'dayBefore' });
   const run = (seconds: number, until: () => boolean = () => false): void => {
     for (let i = 0; i < seconds * 10 && !until(); i++) {
       s.paused = false;

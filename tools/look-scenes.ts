@@ -30,14 +30,15 @@ function run(s: Session, seconds: number, until: () => boolean = () => false): v
 
 const modulesOf = (s: Session): number => 1 + s.board().b.joined.length;
 
-const lastDay = (hour: number): Session => {
-  const s = new Session({ seed: 8, start: 'lastDay' });
+/** `before` = a day earlier: in the last hours before the dark no raid comes. */
+const lastDay = (hour: number, before = false): Session => {
+  const s = new Session({ seed: 8, start: before ? 'dayBefore' : 'lastDay' });
   run(s, 30 * 24, () => at(s, hour));
   return s;
 };
 
 function raid(monsters: number, flames = false, coming = false): Session {
-  const s = lastDay(21);
+  const s = lastDay(21, true);
   if (flames) {
     const { map, b } = s.board();
     const tiles = Object.keys(map.mount).filter((key) => map.mount[key]?.def === 'turret');

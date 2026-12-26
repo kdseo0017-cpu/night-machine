@@ -10,7 +10,7 @@
  * health, costs and work amounts are not decided yet.
  */
 
-import { battleNumbers, bigRaid, lastDay, type BattleConfig } from './battle';
+import { battleNumbers, bigRaid, dayBefore, lastDay, type BattleConfig } from './battle';
 import { crewTables } from './crew';
 import { wallBuildings } from './walls';
 
@@ -113,6 +113,7 @@ export const START_CONFIGS = {
   beginning: battleConfig,
   lastDay: { ...battleConfig, battle: { ...battleNumbers, start: lastDay } },
   bigRaid: { ...battleConfig, battle: { ...battleNumbers, start: bigRaid } },
+  dayBefore: { ...battleConfig, battle: { ...battleNumbers, start: dayBefore } },
 } satisfies Record<string, GameConfig>;
 
 export type StartId = keyof typeof START_CONFIGS;
