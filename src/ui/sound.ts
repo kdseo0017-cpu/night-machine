@@ -42,7 +42,7 @@ const NEAR = { from: 18, to: 34 };
 /** The most recordings that play at once; beyond it no shot and no work is added. */
 const CROWD = 28;
 /** Seconds after which a sound that could not be played at once is not worth it any more. */
-const LATE: Record<Rank, number> = { down: 0.6, break: 0.6, signal: 0.6, hand: 0.25, weapon: 0, work: 0 };
+const LATE: Record<Rank, number> = { down: 0.6, break: 0.6, signal: 0.6, hand: 0.6, weapon: 0, work: 0 };
 /** The horn: which one, how often, and the seconds from one blast to the next. */
 const HORNS = { alarm: { times: 3, every: 2.5 }, warning: { times: 2, every: 3.8 } } as const;
 type HornId = keyof typeof HORNS;
@@ -111,7 +111,8 @@ export class Sound {
       if (!document.hidden && this.live.state !== 'running') this.wake(true);
       return;
     }
-    if (navigator.userActivation?.isActive === false) return;
+    // One click long ago is enough for a browser; `isActive` would be over after some seconds.
+    if (navigator.userActivation?.hasBeenActive === false) return;
     try {
       this.live = new AudioContext();
       this.open(this.live);
@@ -159,6 +160,8 @@ export class Sound {
     void this.store.make(audio, () => {
       if (!this.store.waits('hand')) this.music.start(audio, tunes);
     });
+    // Whatever holds them up, the music does not wait for ever.
+    setTimeout(() => this.music.start(audio, tunes), 4000);
 
     // The generator's hum never stops; with the lever it sinks and grows heavier.
     const dip = gain(1, master);
