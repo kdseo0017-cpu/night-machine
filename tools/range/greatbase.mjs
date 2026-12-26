@@ -33,8 +33,8 @@ async function take({ base, sky }, open) {
   const small = 320 * 180;
   // The ground is carved with the first picture, so nothing may be left out there; the way to the moment is drawn small.
   await page.evaluate(({ base, sky, when, pixels, more }) => range.set({ base, sky, at: when, pixels, ...more }), { base, sky, when, pixels: small, more });
-  await page.waitForFunction(() => { bench.dry = true; bench.step(0); return range.ready(); }, null, { timeout: 60000, polling: 200 });
-  await page.evaluate(({ view, warm }) => { range.look(false, view); for (let i = 0; i < warm * 20; i++) bench.blind(1 / 20); bench.dry = false; }, { view, warm: +flag('warm', sky === 'night' ? 7 : 0) });
+  await page.waitForFunction(() => { bench.step(0); return range.ready(); }, null, { timeout: 180000, polling: 200 });
+  await page.evaluate(({ view, warm }) => { range.look(false, view); bench.dry = true; for (let i = 0; i < warm * 20; i++) bench.blind(1 / 20); bench.dry = false; }, { view, warm: +flag('warm', sky === 'night' ? 7 : 0) });
   let now = 0;
   for (const at of sky !== 'night' ? [+flag('rest', 1)] : times) {
     const n = Math.round((at - now) * 20);
