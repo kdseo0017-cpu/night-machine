@@ -38,6 +38,8 @@ export const HELD = { slows: 0.2, wakes: 0.3, big: 0.5, eyes: 0.8 };
 const LIFT = { edge: 1, middle: 1.8, chance: 0.5, big: 1, rises: 0.16, drops: 0.13, breaks: 0.17 };
 /** They hang out of their ranks (look only: each drops back to where it stood): tiles they keep from each other and from a big one, and how far one goes for it at most. [Claude, for testing] */
 const APART = { small: 1.3, big: 2.15, far: 0.75, most: 1.35 };
+/** While space clenches the bodies alone are drawn toward the middle, before they are plucked up: tiles, how far out as a share of the radius, how far they lean that way, and seconds in which it lets go of them. Ground and rocks stay as they are. [Claude, for testing] */
+const DRAWN = { by: 0.55, out: 1.4, leans: 0.5, fades: 0.09 };
 /** Their shadows: tiles away for each tile of height, half as wide as they are. [Claude, for testing] */
 const SHADOW = { away: 0.74, wide: 0.5, big: 1.1 };
 /** The common jerk: seconds after the grip and how many tiles, for the short and the long field, the second the hardest; how much chance moves its time; in how many seconds it comes, and how long they swing after it. [Claude, for testing; about 0.4 tile, once or twice in 3 s and the hardest second are the order of 2026-12-26] */
@@ -147,6 +149,8 @@ export class Pulse {
   private sun = 0;
   private show: Show | null = null;
   private board: Board | null = null;
+  /** Those drawn toward a middle that no field holds yet. */
+  private readonly drawn = new Set<number>();
 
   constructor(stage: Stage, private readonly hold: Hold) {
     const lean = (this.lean = stage.quality === 'light');
@@ -163,6 +167,8 @@ export class Pulse {
     this.surged = -9;
   }
   private free(): void {
+    for (const id of this.drawn) { const v = this.show?.monsters.get(id); if (v) v.held = null; }
+    this.drawn.clear();
     for (const s of this.shots) for (const id of s.caught.keys()) {
       const v = this.show?.monsters.get(id);
       if (v) v.held = null;
@@ -263,28 +269,34 @@ export class Pulse {
 
   /** Finds a place in the air for those just caught: apart from each other, and clear of a big one. */
   private spread(s: Shot, show: Show, fresh: ReadonlySet<number>): void {
-    const all = [...s.caught.values()].flatMap((c) => { const v = show.monsters.get(c.id); return v ? [{ c, x: v.x, y: v.y, most: APART.far as number }] : []; });
-    for (const q of all) if (fresh.has(q.c.id) && !q.c.big) q.c.drift = [(hash2(q.c.id, s.seed, 7) - 0.5) * 0.5, (hash2(q.c.id, s.seed, 8) - 0.5) * 0.5];
-    for (let round = 0; round < 24; round++) for (const p of all) {
-      if (p.c.big || !fresh.has(p.c.id)) continue;
+    const all = [...s.caught.values()].flatMap((c) => { const v = show.monsters.get(c.id); return v ? [{ c, x: v.x, y: v.y, dx: c.drift[0], dy: c.drift[1], most: APART.far as number }] : []; });
+    const moves = all.filter((q) => fresh.has(q.c.id) && !q.c.big);
+    for (const q of moves) [q.dx, q.dy] = [(hash2(q.c.id, s.seed, 7) - 0.5) * 0.5, (hash2(q.c.id, s.seed, 8) - 0.5) * 0.5];
+    // Plain sums, for a hundred may be caught in one moment.
+    for (let round = 0; round < 24; round++) for (const p of moves) {
       for (const q of all) {
-        if (q === p) continue;
-        const dx = p.x + p.c.drift[0] - q.x - q.c.drift[0], dy = p.y + p.c.drift[1] - q.y - q.c.drift[1], far = Math.max(0.05, Math.hypot(dx, dy)), want = q.c.big ? APART.big : APART.small;
-        if (far >= want) continue;
+        const want = q.c.big ? APART.big : APART.small, dx = p.x + p.dx - q.x - q.dx, dy = p.y + p.dy - q.y - q.dy, square = dx * dx + dy * dy;
+        if (square >= want * want || q === p) continue;
         if (q.c.big) p.most = APART.most;
-        const k = ((want - far) / far) * (q.c.big ? 0.5 : 0.35);
-        p.c.drift[0] += dx * k;
-        p.c.drift[1] += dy * k;
+        const far = Math.max(0.05, Math.sqrt(square)), k = ((want - far) / far) * (q.c.big ? 0.5 : 0.35);
+        p.dx += dx * k;
+        p.dy += dy * k;
       }
-      const long = Math.hypot(...p.c.drift);
-      if (long > p.most) p.c.drift = [(p.c.drift[0] * p.most) / long, (p.c.drift[1] * p.most) / long];
+      const long = Math.sqrt(p.dx * p.dx + p.dy * p.dy);
+      if (long > p.most) {
+        p.dx *= p.most / long;
+        p.dy *= p.most / long;
+      }
     }
+    for (const q of moves) q.c.drift = [q.dx, q.dy];
     for (const { c, x, y } of all) if (this.aboard(x + c.drift[0], y + c.drift[1])) c.drift = [0, 0];
   }
 
   /** What the fields do to each of them now; where two hold the same one, the stronger has the word. */
   private bind(show: Show): void {
     const seen = new Set<number>();
+    for (const id of this.drawn) { const v = show.monsters.get(id); if (v) v.held = null; }
+    this.drawn.clear();
     for (const s of this.shots) for (const c of s.caught.values()) {
       const v = show.monsters.get(c.id);
       if (!v) continue;
@@ -297,18 +309,35 @@ export class Pulse {
       const since = s.t - c.from, slow = 1 - smoothstep(0, HELD.slows, since), free = smoothstep(c.wakes - 0.12, c.wakes, s.t);
       // All that stood there are plucked up in one moment; let go they drop, land hard and flat, and gather themselves.
       const up = this.hangs(s, c.from, c.until), lands = s.t - c.until - LIFT.drops, lift = Math.min(1, smoothstep(0, LIFT.rises, since)) * (1 - smoothstep(c.until + LIFT.drops * 0.5, c.wakes, s.t));
-      const [px, py, pull, pullTo] = this.wrench(s), high = c.high * up;
+      const [gx, gy, leans, to] = this.gathers(s, v, c.big), [px, py, jerk, way] = this.wrench(s), [pull, pullTo] = leans > jerk * up ? [leans, to] : [jerk * up, way], high = c.high * up;
       const mine = {
         pace: Math.max(slow, free), press: lands > -0.02 ? smoothstep(-0.02, 0.01, lands) * (1 - smoothstep(0.07, 0.24, lands)) : 0, lift: c.big ? 0.55 * lift : lift, up: high,
         eyes: mix(mix(1, HELD.eyes, smoothstep(0, 0.12, since)), 1, smoothstep(c.sees - 0.03, c.sees, s.t)), sheen: 0.07 * this.look.rim * up,
         // It hangs over its place as seen from the camera, which looks down a little aslant, drifts out of its rank, and is wrenched with all the others; dropped, it comes down where it stood.
-        dx: (c.drift[0] + px) * up, dy: (c.drift[1] + py) * up + high * ASLANT, pull: pull * up, pullTo,
+        dx: gx + (c.drift[0] + px) * up, dy: gy + (c.drift[1] + py) * up + high * ASLANT, pull, pullTo,
       };
       const other = first ? null : v.held;
       v.held = other ? { pace: Math.min(other.pace, mine.pace), press: Math.max(other.press, mine.press), lift: Math.max(other.lift, mine.lift), up: Math.max(other.up, mine.up), eyes: Math.min(other.eyes, mine.eyes), sheen: Math.max(other.sheen, mine.sheen), dx: other.dx, dy: other.dy, pull: other.pull, pullTo: other.pullTo } : mine;
     }
+    for (const s of this.shots) {
+      if (s.t <= HIT || s.t >= OUT + DRAWN.fades) continue;
+      for (const [id, v] of show.monsters) {
+        if (seen.has(id) || this.drawn.has(id) || this.aboard(v.x, v.y)) continue;
+        const [dx, dy, pull, pullTo] = this.gathers(s, v, (this.board?.cfg.monsters[v.def]?.size ?? 1) >= 3);
+        if (pull < 0.002) continue;
+        this.drawn.add(id);
+        v.held = { pace: 1, press: 0, lift: 0, up: 0, eyes: 1, sheen: 0, dx, dy, pull, pullTo };
+      }
+    }
   }
 
+  /** How far space draws one toward the middle now: tiles along x and y, how far it leans, 0-1, and which way. */
+  private gathers(s: Shot, v: Spot, big: boolean): [number, number, number, number] {
+    const a = s.t - HIT, [dx, dy] = [s.x - v.x, s.y - v.y], far = Math.hypot(dx, dy), u = far / (s.radius * DRAWN.out);
+    if (a <= 0 || a >= PRESS.draw + DRAWN.fades || u >= 1 || far < 0.01) return [0, 0, 0, 0];
+    const k = smoothstep(0, PRESS.draw * 0.8, a) * (1 - smoothstep(PRESS.draw, PRESS.draw + DRAWN.fades, a)) * Math.sin(Math.PI * u ** 0.8) * (this.calm ? 0.5 : 1) * (big ? 0.4 : 1), by = Math.min(DRAWN.by, far * 0.5) * k;
+    return [(dx / far) * by, (dy / far) * by, DRAWN.leans * k, Math.atan2(dy, dx)];
+  }
   /** 0-1: how far what was plucked up at `from` hangs over the ground: it is there in a blink, a hair too high, stands, and drops at `until`. */
   private hangs(s: Shot, from: number, until: number): number {
     const u = clamp01((s.t - from) / LIFT.rises), down = clamp01((s.t - until) / LIFT.drops);
@@ -446,11 +475,11 @@ export class Pulse {
       if (sun < 0.9) brush.fire(x, up, y, size, ...(DUST.seen.map((v) => v * 0.6 * (1 - sun)) as [number, number, number]), alpha, turn, seed);
     };
     brush.from(true);
-    // Space clenches and opens again as they are plucked up. At the end the bending snaps back through nothing, once.
-    const clench = smoothstep(0, PRESS.draw * 0.8, a) * (1 - smoothstep(PRESS.draw, PRESS.draw + 0.09, a)) * (this.calm ? 0.5 : 1);
+    // At the end the bending snaps back through nothing, once.
     const back = clamp01(f / PRESS.falls), hold = f < 0 ? smoothstep(-0.02, 0.12, b) : (1 - back) * Math.cos(back * 4.2), [wx, wy, pull] = this.wrench(s), up = this.hangs(s, OUT, s.end);
-    const held = [...s.caught.values()].flatMap((c) => { const v = this.show?.monsters.get(c.id); return v?.held && v.held.up > 0.1 ? [{ x: v.x + v.held.dx, y: v.y + v.held.dy, wide: c.big ? 1.5 : 0.72, high: v.held.up, shade: c.big ? SHADOW.big : SHADOW.wide }] : []; });
-    this.press.grip(s.x + wx * 0.8, ground + 0.4, s.y + wy * 0.8, s.radius, s.seed * 5.3, Math.max(0, b), clench, hold * (1 + 0.7 * pull), this.look.rim * mix(0.8, 1, up) * (1 + 0.5 * pull), this.look.folds * (1 + 0.6 * pull), held, SHADOW.away);
+    // Whoever hangs near, in whichever field: where two overlap both show the same bodies and shadows.
+    const held = this.shots.flatMap((q) => [...q.caught.values()].filter((c) => q === s || !s.caught.has(c.id))).flatMap((c) => { const v = this.show?.monsters.get(c.id); return v?.held && v.held.up > 0.1 && Math.hypot(v.x - s.x, v.y - s.y) < s.radius * 1.5 + 2 ? [{ x: v.x + v.held.dx, y: v.y + v.held.dy, wide: c.big ? 1.5 : 0.72, high: v.held.up, shade: c.big ? SHADOW.big : SHADOW.wide }] : []; });
+    this.press.grip(s.x + wx * 0.8, ground + 0.4, s.y + wy * 0.8, s.radius, s.seed * 5.3, Math.max(0, b), hold * (1 + 0.7 * pull), this.look.rim * mix(0.8, 1, up) * (1 + 0.5 * pull), this.look.folds * (1 + 0.6 * pull), held, SHADOW.away);
 
     // Dust that was in the air anyway: drawn in a little, then it stands as if cut out of the moment, and sinks at the end.
     const specks = Math.round(mix(SPECKS.few, SPECKS.many, clamp01((s.radius - 3) / 1.5)) * (this.lean ? 0.4 : 1)), seen = smoothstep(0, 0.1, a) * (1 - smoothstep(0, 0.5, f));

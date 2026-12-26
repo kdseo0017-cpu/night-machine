@@ -1,7 +1,7 @@
 /**
  * Space in the grip of the pulse emitter. Like gl/bend.ts it only reads the finished picture from another spot: the ground itself is not
- * touched. For a blink all that is seen there is drawn together toward the middle. Then the air stands thick: the picture of the ground
- * bends in large soft waves, more so close to whatever is held, and fades out unevenly: no line, no ring and no dome tells where it ends.
+ * touched. The air stands thick: the picture of the ground bends in large soft waves, more so close to whatever is held, and fades out
+ * unevenly: no line, no ring and no dome tells where it ends.
  * What stands or hangs over the ground is told by its depth and stays exactly where it is, for the player aims there; those that hang high
  * have a hair of violet light along their outline. One draw call for all of it.
  */
@@ -15,8 +15,8 @@ import { Sprites } from '../gl/sprites';
 export const PRESS = { flight: 0.15, draw: 0.15, falls: 0.14 };
 /** How far the field goes that way, as a share of its radius: no two sides alike. */
 export const edgeAt = (angle: number, seed: number): number => 0.97 + 0.055 * Math.sin(angle * 2 + seed) + 0.05 * Math.sin(angle * 3 - seed * 1.7) + 0.035 * Math.sin(angle * 7 + seed * 2.3) + 0.02 * Math.sin(angle * 13 - seed * 3.1);
-/** Tiles by which it moves the picture: in the clenching, in the waves, close to a body. From how high on a thing counts as lifted. [Claude, for testing] */
-const SHIFT = { draw: 0.85, waves: 0.3, body: 0.3 }, HIGH = 0.6;
+/** Tiles by which it moves the picture: in the waves, close to a body. From how high on a thing counts as lifted. [Claude, for testing] */
+const SHIFT = { waves: 0.3, body: 0.3 }, HIGH = 0.6;
 /** The fold that slides along the edge of the held space: how wide, how strongly it bends (over 1 = what lies in its middle is seen turned round), how strongly it shows, and how fast its open arcs wander round (radians a second). [Claude, for testing] */
 const FOLD = { wide: 0.55, bends: 1.9, light: 0.36, turns: 0.38 };
 /** The map of who is held where: cells along one side, fields that have a place in it, and how much wider than the field it is. */
@@ -30,7 +30,7 @@ export const ASLANT = Math.tan((10 * Math.PI) / 180);
 const VERT = /* glsl */ `
   uniform float uGround;
   attribute vec4 iA; // its middle: x, height, z; its radius
-  attribute vec4 iB; // seed; its place in the map; seconds; how far space is clenched
+  attribute vec4 iB; // seed; its place in the map; seconds; free
   attribute vec4 iC; // how strongly it holds (below 0 = it swings back); light on outlines; light in folds; how dark their shadows are
   varying vec2 vP; varying vec2 vX; varying vec2 vZ; varying vec4 vA; varying vec4 vB; varying vec4 vC; varying vec2 vDeep;
   void main() {
@@ -64,19 +64,17 @@ const FRAG = (lean: boolean): string => /* glsl */ `
     float r = length(vP), R = vA.w, a = atan(vP.y, vP.x), hold = vC.x; vec2 way = vP / max(r, 1e-3), push = vec2(0.0), here = gl_FragCoord.xy / uScreen;
     float out1 = smoothstep(0.1, 0.6, nmBeside(vA.xz + vP)), own = nz(vec2(cos(a), sin(a)) * 1.6 + vB.x);
     vec4 held = texture2D(tHeld, vec2((clamp(vP.x / (R * ${(MAP.wide * 2).toFixed(1)}) + 0.5, 0.012, 0.988) + vB.y) / ${MAP.fields.toFixed(1)}, vP.y / (R * ${(MAP.wide * 2).toFixed(1)}) + 0.5));
-    vec3 glow = vec3(0.0); float shade = 0.0, free = 0.0;
+    vec3 glow = vec3(0.0); float shade = 0.0, bent = 0.0;
     // it thins out over more than a tile, farther on some sides than on others
     float inside = smoothstep(1.24, 0.6, r / R + 0.5 * (own - 0.5)) * out1;
-    // space clenches: all is drawn toward the middle in uneven folds, bodies as well
-    if (vB.w > 0.004) { float x = clamp(r / (R * 1.4), 0.0, 1.0); push -= way * ${SHIFT.draw.toFixed(2)} * vB.w * sin(3.1416 * pow(x, 0.8)) * (0.55 + 0.9 * own) * out1; free = 1.0; shade -= 0.35 * vB.w * inside; }
     if (abs(hold) > 0.004) {
       float e = 0.12, w0 = wave(vP), away = smoothstep(0.9, 2.4, nmBeside(vA.xz + vP)); inside *= away; vec2 slope = vec2(wave(vP + vec2(e, 0.0)) - w0, wave(vP + vec2(0.0, e)) - w0) / e;
       push += slope * ${SHIFT.waves.toFixed(2)} * inside * hold;
       float close = 0.0;
       ${lean ? '' : `push += (held.rg * 255.0 - 128.0) / 127.0 * ${SHIFT.body.toFixed(2)} * hold * away; close = held.b;`}
       // where the held space ends the air lies in a fold, as the edge of a thick lens: open arcs, never a ring, that slide slowly over the ground
-      float turn = a - vB.z * ${FOLD.turns.toFixed(2)}, far = r / R + 0.55 * (nz(vP * 0.42 + vB.x + vB.z * vec2(0.3, -0.21)) - 0.5), arc = smoothstep(0.44, 0.6, nz(vec2(cos(turn), sin(turn)) * 1.25 + vB.x * 1.9 + vB.z * 0.1));
-      float s = (far - 0.96) * R / ${FOLD.wide.toFixed(2)}, bell = exp(-s * s), fold = arc * away * out1 * min(abs(hold), 1.25);
+      float turn = a - vB.z * ${FOLD.turns.toFixed(2)}, far = r / R + ${lean ? '0.75' : '0.55'} * (nz(vP * ${lean ? '0.8' : '0.42'} + vB.x + vB.z * vec2(0.3, -0.21)) - 0.5), arc = smoothstep(0.44, 0.6, nz(vec2(cos(turn), sin(turn)) * 1.25 + vB.x * 1.9 + vB.z * 0.1));
+      float s = (far - 0.96) * R / ${FOLD.wide.toFixed(2)}, bell = exp(-s * s), fold = arc * away * out1 * min(abs(hold), 1.25); bent = bell * fold;
       push += way * ${(FOLD.wide * FOLD.bends).toFixed(3)} * s * bell * fold;
       if (vC.z > 0.0) {
         // the folds of the air: one flank a little lighter, the other darker, and a breath of violet along some of their backs
@@ -89,14 +87,14 @@ const FRAG = (lean: boolean): string => /* glsl */ `
       }
     }
     vec2 from = here - vX * push.x - vZ * push.y;
-    float up = high(here), still = free > 0.5 ? 0.0 : smoothstep(0.05, 0.1, up), rim = 0.0;
+    float up = high(here), still = smoothstep(0.05, 0.1, up), rim = 0.0;
     if (still > 0.5) from = here;
-    ${lean ? '' : `else if (free < 0.5) {
+    ${lean ? '' : `else {
       // close to where a thing stands in the way the bending lets go softly
       vec2 x = vX * 0.16, z = vZ * 0.16; float way1 = stands(from + x) + stands(from - x) + stands(from + z) + stands(from - z);
       from = mix(from, here, smoothstep(0.0, 2.6, way1)); if (stands(from) > 0.5) from = here;
     }`}
-    ${lean ? 'else if (free < 0.5 && stands(from) > 0.5) from = here;' : ''}
+    ${lean ? 'else if (stands(from) > 0.5) from = here;' : ''}
     if (vC.y * hold > 0.01 && up > ${HIGH.toFixed(2)} && held.b > 0.03) {
       // a hair of light where whatever hangs high turns away from the eye, on the one side from which the light of the folds falls: beside it the picture is much lower
       vec2 n = vec2(0.0), q; float drop;
@@ -110,9 +108,11 @@ const FRAG = (lean: boolean): string => /* glsl */ `
     vec3 c = texture2D(tUnder, from).rgb;
     // the soft shadows of those that hang there: on the ground only, and hardly bent, or nobody would know whose each is
     vec2 on = (vP - push * 0.25) / (R * ${(MAP.wide * 2).toFixed(1)}) + 0.5;
-    if (free < 0.5) c *= mix(vec3(1.0), vec3(0.1, 0.08, 0.095), texture2D(tHeld, vec2((clamp(on.x, 0.012, 0.988) + vB.y) / ${MAP.fields.toFixed(1)}, on.y)).a * vC.w * (1.0 - still) * out1);
+    float dark = texture2D(tHeld, vec2((clamp(on.x, 0.012, 0.988) + vB.y) / ${MAP.fields.toFixed(1)}, on.y)).a * vC.w * (1.0 - still) * out1;
+    c *= mix(vec3(1.0), vec3(0.1, 0.08, 0.095), dark);
     c = c * max(1.0 + shade * (1.0 - still), 0.05) + glow * (1.0 - still) + vec3(0.5, 0.36, 1.0) * rim * vC.y * max(hold, 0.0) * mix(0.75, 0.5, uDay);
-    gl_FragColor = vec4(c, smoothstep(${MAP.wide.toFixed(1)}, ${(MAP.wide - 0.12).toFixed(2)}, r / R));
+    // where two fields lie over each other the later one covers the other only as far as it holds itself
+    gl_FragColor = vec4(c, smoothstep(0.0, 0.25, abs(hold)) * smoothstep(0.0, 0.12, max(max(inside, held.b), max(bent, dark))) * smoothstep(${MAP.wide.toFixed(1)}, ${(MAP.wide - 0.12).toFixed(2)}, r / R));
   }`;
 
 export class Press {
@@ -139,12 +139,12 @@ export class Press {
     this.used1 = 0;
     this.pool.begin();
   }
-  /** Space over a place: `clench` and `hold` = 0-1; `rim`, `folds` = how much light lies on outlines and in the folds; `held` = who hangs in it; `away` = how far off its shadow lies for each tile of its height. */
-  grip(x: number, h: number, y: number, radius: number, seed: number, seconds: number, clench: number, hold: number, rim: number, folds: number, held: readonly Held[], away: number): void {
-    if (clench < 0.004 && Math.abs(hold) < 0.004) return;
+  /** Space over a place: `hold` = how strongly it holds, 0-1; `rim`, `folds` = how much light lies on outlines and in the folds; `held` = who hangs in it; `away` = how far off its shadow lies for each tile of its height. */
+  grip(x: number, h: number, y: number, radius: number, seed: number, seconds: number, hold: number, rim: number, folds: number, held: readonly Held[], away: number): void {
+    if (Math.abs(hold) < 0.004) return;
     const place = this.used1++ % MAP.fields;
     this.chart(place, x, y, radius, held, away);
-    this.pool.put(x, h, y, radius, seed, place, seconds, clench, hold, rim, folds, this.day.value);
+    this.pool.put(x, h, y, radius, seed, place, seconds, 0, hold, rim, folds, this.day.value);
   }
   /** Writes down who hangs where, as a slope toward each and how near one is: the picture bends more there. */
   private chart(place: number, x: number, y: number, radius: number, held: readonly Held[], away: number): void {
