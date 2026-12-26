@@ -563,6 +563,8 @@ function dugByHand(seed: number): boolean {
     const b = world.state.battle as BattleState;
     const dug = b.dug[numbers.land.bare.item] ?? 0;
     const commands: GameCommand[] = i === tickRate ? [{ type: 'dig.mark', tiles, on: true }] : [];
+    // One of them is sent there.
+    if (i === 2 * tickRate) commands.push({ type: 'otter.do', otter: (b.otters[1] as BattleState['otters'][number]).id, tile: tiles[0] as TileIndex });
     if (!gone && dug > holds + 6) commands.push({ type: 'travel.set', moving: true });
     const mark = markBattle(b, world, battle.config);
     const { rejected } = battle.step(world, commands);
@@ -683,7 +685,7 @@ function growth(seed: number): boolean {
       raids: { ...base.battle.raids, on: false },
       era: { ...base.battle.era, lightDays: 30 },
       time: { ...base.battle.time, hourSeconds: 8 },
-      start: { ...start, objects: [...start.objects, { def: 'workbench', x: -4, y: 3, turned: false }, { def: 'researchBench', x: -5, y: 5, turned: false }], goods: { ...start.goods, shale: 60, steel: 160 }, fuel: 40 },
+      start: { ...start, objects: [...start.objects, { def: 'workbench', x: -5, y: 3, turned: false }, { def: 'researchBench', x: -5, y: 5, turned: false }], goods: { ...start.goods, shale: 60, steel: 160 }, fuel: 40 },
     },
   });
   const { tickRate, version, battle: numbers } = battle.config;

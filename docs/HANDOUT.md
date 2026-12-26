@@ -19,6 +19,7 @@ Compared with the last one, `3306320`. Its saves do not open (save version 42 in
 - **Turrets draw nothing while they wait,** and they fire with the lever up too, with what the home leaves over. The lever gives them everything and arms the otters.
 - **The clock runs on in a fight.** Hunger, crops, cold racks and the way to the dark do not wait.
 - **Raw fuel can be dug by hand,** out of the bare ground anywhere outside the machine: the tool for digging (`G`), one click on a tile. An otter with mining 5 brings 2 an hour, on a fuel field 6, and uses the field up as the rig does. The words at the mouse and the panel of the spot say who gets how much. Marked rocks and veins come first.
+- **An otter can be sent to dig:** with an otter chosen, a right click on a marked rock, vein or piece of ground. It goes there before all other marks. On bare ground it digs on until it gets another order, is starving or worn out, or a raid, the dark or the departure ends it.
 - **The otters' shockwave launcher is out of the game,** with its charges and its research.
 - **No raid starts in the last 6 hours before the dark.**
 - **Fighting on the move.** Turrets fire while the machine drives, with the lever up or down, and departing is free in a raid. While the anchor folds or is lowered, 5 s each, all turrets are silent and reload; the otters go on shooting.

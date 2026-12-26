@@ -525,9 +525,15 @@ function givesWay(g: Board, sitter: Otter, mark: Mark, device: DeckObject): bool
 }
 
 /** Out to the nearest marked place. At a rock or a vein it digs until its load is full, whatever the two hours of other work. */
-function digging({ g, o, reach }: Look): Take | null {
-  const spot = findDig(g, o, reach);
+function digging({ g, o, reach }: Look, told?: TileIndex): Take | null {
+  const spot = findDig(g, o, reach, undefined, told);
   return spot && ((): void => {
+    const sitter = g.b.otters.find((x) => x !== o && x.dig?.tile === spot.dig);
+    // What it has dug it brings in.
+    if (sitter) {
+      leaveWork(g, sitter);
+      sitter.lookAt = g.tick;
+    }
     if (!spot.ends) beginStint(g, o);
     o.dig = { tile: spot.dig, progress: 0 };
     o.post = spot.tile;
@@ -611,6 +617,7 @@ export function findErrand(g: Battle, o: Otter, to: Errand): Take | null {
   return counting(g, () => {
     const look = lookFrom(g, o);
     if (to.at === 'job') return construction(look, (j) => j.id === to.id, true);
+    if (to.at === 'dig') return digging(look, to.id);
     const device = g.d.objects.get(to.id);
     const column = device && objectDef(g.cfg, device).device?.column;
     return column ? atDevice(column, to.id)(look) : null;
@@ -661,6 +668,7 @@ export function columnOf(g: Board, o: Otter): Column | null {
 export function columnOfErrand(g: Board, errand: Errand | null): Column | null {
   if (!errand) return null;
   if (errand.at === 'job') return 'construction';
+  if (errand.at === 'dig') return 'mining';
   const device = g.d.objects.get(errand.id);
   return (device && objectDef(g.cfg, device).device?.column) || null;
 }
