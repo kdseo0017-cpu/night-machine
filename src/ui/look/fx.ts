@@ -130,7 +130,13 @@ const SHELL = { size: 0.5, grow: 0.9, cold: 0.45 };
 /** The red around the eyes of a monster on the hull. [Claude, for testing] */
 const ABOARD_EYES = 0.18;
 /** Look numbers of the blast's lamps. [Claude, for testing: fitted to a mortar shell] */
-const LAMP = { burst: 44, flash: 22, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25 };
+const LAMP = { burst: 44, flash: 22, reach: 8, tail: 3.2, weak: 0.2, calm: 0.25, rushed: 0.4 /* [ops 2026-12-26, for testing] */ };
+
+/**
+ * How strongly a shell's burst lights what is around it, by whether it is a flash of its own (`bigFlash`). It spreads over
+ * several pictures, and by day at 6x a single shell counted as three flashes in a second: above 3x it is weaker.
+ */
+export const burstLight = (flash: 'new' | 'same' | 'none', rush: number): number => (flash !== 'new' ? LAMP.weak : rush > 3 ? LAMP.rushed : 1);
 
 type Kind = 'death' | 'strike' | 'wreck' | 'fell' | 'built' | 'settled' | 'made' | 'work' | 'woke' | 'anchor' | 'lever' | 'dig' | 'dug' | 'crushed';
 /** Seconds each kind is remembered. */
@@ -325,7 +331,7 @@ export class LookFx {
         // One black hole in the ground, however many shells fall there.
         for (const p of this.blasts) if (Math.hypot(p.x - at.x, p.y - at.y) < 1.6) p.bare = true;
         const flash = this.bigFlash();
-        this.blasts.push({ x: at.x, y: at.y, age: 0, seed: this.seeds++, k: flash === 'new' ? 1 : LAMP.weak, low: flash !== 'new', outside: !this.aboard(at.x, at.y), worn: 0, bare: false });
+        this.blasts.push({ x: at.x, y: at.y, age: 0, seed: this.seeds++, k: burstLight(flash, this.rush), low: flash !== 'new', outside: !this.aboard(at.x, at.y), worn: 0, bare: false });
         if (this.blasts.length > 12) this.blasts.shift();
         this.knock('blast', at);
       },
