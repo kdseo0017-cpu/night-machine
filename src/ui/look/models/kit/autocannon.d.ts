@@ -1,18 +1,15 @@
 import type { Rig, RigSet } from '../index.js';
 
-export type CannonForm = 'naval' | 'twin' | 'casemate' | 'revolver' | 'flanked';
 /** Tiles, before it aims: `ahead` = toward where it aims, `side` = to its right, `up` = above the wall top. */
-export interface CannonBody {
-  /** One for each barrel; they fire by turns. */
-  mouths: readonly { ahead: number; side: number }[];
+export const BODY: {
+  /** How far ahead of its middle the mouth is, and how high the axis of the bundle. */
+  mouth: number;
   up: number;
+  barrels: number;
   /** Ahead, up, to the right. */
   lamp: readonly [number, number, number];
   /** Where the empty cases fall out. */
   port: { ahead: number; side: number; up: number };
-  /** 1 = its muzzle throws part of the gas out to both sides. */
-  brake: number;
-}
-export const BODIES: Readonly<Record<CannonForm, CannonBody>>;
-export function build(options?: { cap?: number; form?: CannonForm }): RigSet;
-export function pose(o: RigSet, form: CannonForm, s: { x: number; y: number; z: number; aim: number; wake: number; beam?: number; lit: number; since: readonly number[]; fed: number }, time: number): Rig;
+};
+export function build(options?: { cap?: number }): RigSet;
+export function pose(o: RigSet, s: { x: number; y: number; z: number; aim: number; wake: number; beam?: number; lit: number; spin: number; kick: number; fed: number; heat: number }, time: number): Rig;

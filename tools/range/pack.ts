@@ -23,7 +23,7 @@ export interface Weapon {
   id: string;
   name: string;
   forms: readonly Form[];
-  /** A gun of one tile that stands on the wall in numbers, side by side, and has a searchlight of its own; the page offers 1, 2, 4 and 8 of them, and every sixth monster has a shell. */
+  /** A regular turret that stands on the wall in numbers and has a searchlight of its own; the page offers 1, 2, 4 and 8 of them, and every sixth monster has a shell. */
   row?: boolean;
 }
 
