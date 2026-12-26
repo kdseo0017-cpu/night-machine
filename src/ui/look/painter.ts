@@ -459,9 +459,9 @@ export class LookPainter implements Painter {
     this.shape = shape;
     this.pods.layout(hull);
     const rects = (this.rects = rectsOf(hull, MAX_HULL));
-    shared.uHull.value.forEach((v, i) => {
-      const r = rects[Math.min(i, rects.length - 1)];
-      if (r) v.set(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2);
+    shared.uHullN.value = rects.length;
+    rects.forEach((r, i) => {
+      (shared.uHull.value[i] as THREE.Vector4).set(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2);
     });
   }
 

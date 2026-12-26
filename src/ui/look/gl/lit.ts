@@ -21,8 +21,8 @@ export const MAX_CONE = 6;
 const UPRIGHT = 0.8;
 /** Set by the painter: surfaces take their light the cheap way (lean.ts). */
 export const style = { lean: false };
-/** Rectangles that make up the deck, for what must know where it ends (hull.ts). */
-export const MAX_HULL = 4;
+/** So many rectangles at most make up the deck, for what must know where it ends (hull.ts): one for each module of the largest bases, however they lie. Only as many as there are cost anything. */
+export const MAX_HULL = 16;
 export const ZONES = 8;
 
 const v4s = (n: number): THREE.Vector4[] => Array.from({ length: n }, () => new THREE.Vector4());
@@ -68,8 +68,9 @@ export const shared = {
   uSkyIn: { value: 1 },
   /** How much of the rooms' light shows outside the hull (little under the sun). */
   uSpill: { value: 1 },
-  /** The rectangles of the deck: middle, half sizes. Those that are not needed repeat the last one. */
+  /** The rectangles of the deck: middle, half sizes; and how many there are. */
   uHull: { value: v4s(MAX_HULL) },
+  uHullN: { value: 0 },
   /** The dark era: how strongly the dark eats the light around the hull. */
   uEat: { value: 0 },
   /** 0-1: how far the light of a lamp keeps the dark away from the ground it falls on. */
@@ -129,16 +130,17 @@ export function sharedUniforms(...names: SharedName[]): Record<string, THREE.IUn
 /** GLSL of every shader that must know where the hull ends. */
 export const HULL_PARS = /* glsl */ `
 uniform vec4 uHull[${MAX_HULL}];
+uniform int uHullN;
 // tiles to the hull, 0 on it
 float nmAway(vec2 p) {
   float best = 1e9;
-  for (int i = 0; i < ${MAX_HULL}; i++) { vec2 q = max(abs(p - uHull[i].xy) - uHull[i].zw, 0.0); best = min(best, dot(q, q)); }
+  for (int i = 0; i < uHullN; i++) { vec2 q = max(abs(p - uHull[i].xy) - uHull[i].zw, 0.0); best = min(best, dot(q, q)); }
   return sqrt(best);
 }
 // the same along the nearer axis only, and below 0 on the hull
 float nmBeside(vec2 p) {
   float best = 1e9;
-  for (int i = 0; i < ${MAX_HULL}; i++) { vec2 q = abs(p - uHull[i].xy) - uHull[i].zw; best = min(best, max(q.x, q.y)); }
+  for (int i = 0; i < uHullN; i++) { vec2 q = abs(p - uHull[i].xy) - uHull[i].zw; best = min(best, max(q.x, q.y)); }
   return best;
 }
 `;

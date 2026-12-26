@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Deck } from './deck';
 import { bare, leaves, makeHull, rectsOf, SIDES, type Part } from './hull';
-import { shared } from './gl/lit';
+import { MAX_HULL, shared } from './gl/lit';
 import { LightMaps, rooms, type LightPlan } from './lightmap';
 import { Pods } from './pods';
 
@@ -58,6 +58,18 @@ describe('the shape of the deck', () => {
     };
     grow([part(40, 40)]);
     expect(bases).toBeGreaterThan(5000);
+  });
+
+  it('is known whole however large a base is, and a row that lies flush is one rectangle', () => {
+    expect(rectsOf(makeHull(9, [part(10, 20), part(19, 20), part(28, 20), part(37, 20)]), MAX_HULL)).toEqual([{ x: 10, y: 20, w: 36, h: 9 }]);
+    // The long base of claude/great-base, and as many modules as there is room for, each out of line with the last.
+    const long = [[0, 0], [-9, 0], [9, -1], [0, -9], [9, -10], [18, -8], [18, 1], [27, -4], [36, -1]].map(([x, y]) => part(40 + (x as number), 40 + (y as number)));
+    const stairs = Array.from({ length: MAX_HULL }, (_, i) => part(9 * i, 5 * i));
+    for (const parts of [long, stairs]) {
+      const some = rectsOf(makeHull(9, parts), MAX_HULL);
+      expect(some.length).toBeLessThanOrEqual(MAX_HULL);
+      for (const p of parts) expect(some.some((r) => r.x <= p.x && r.y <= p.y && r.x + r.w >= p.x + 9 && r.y + r.h >= p.y + 9)).toBe(true);
+    }
   });
 
   it('is left at its edge, or where the parts that count end', () => {

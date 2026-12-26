@@ -74,7 +74,7 @@ abstract class Fires {
     const material = new THREE.ShaderMaterial({
       name,
       uniforms: {
-        ...sharedUniforms('uHull', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uEat', 'uEatBand'),
+        ...sharedUniforms('uHull', 'uHullN', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uEat', 'uEatBand'),
         tA: { value: bake.stacks.a }, tAux: { value: bake.stacks.aux }, uSoot: { value: new THREE.Vector3(...SMOKE.color) },
       },
       vertexShader, fragmentShader,
