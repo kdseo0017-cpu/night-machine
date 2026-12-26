@@ -17,6 +17,7 @@ import type { DeckObject, Job, Otter } from '../../sim/battle/types';
 import { crackStage } from '../art';
 import { FUR_COLORS } from '../coats';
 import { OTTER_SCARVES } from '../looks';
+import { turretSpot } from '../parts';
 import type { Lids } from '../racks';
 import type { Session } from '../session';
 import { isFitted } from '../signs';
@@ -223,8 +224,7 @@ export class World {
       const mount = map.mount[key];
       if (!mount) continue;
       const tile = Number(key);
-      const x = (tile % d.width) + 0.5;
-      const y = Math.floor(tile / d.width) + 0.5;
+      const { x, y, size } = turretSpot(board, tile);
       const high = map.base[key]?.wrecked ? RUBBLE_H : WALL_H + 0.01;
       const v = show.mountView(tile);
       rest(state);
@@ -236,7 +236,8 @@ export class World {
       state.busy = v.busy;
       state.off = !mount.wrecked && show.off.has(tile);
       state.lamp = light.lamps.get(tile)?.angle ?? NaN;
-      stamper.put(kitOf(mount.def), this.shape(1, 1, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now);
+      const kit = kitOf(mount.def);
+      stamper.put(kit, this.shape(size, size, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now, undefined, kit.times);
     }
   }
 
@@ -345,12 +346,11 @@ export class World {
 
   /** The finished gun that an otter is fixing on its wall: it stands there without power and settles as the work goes on. */
   private fitted(board: Board, j: Job, now: number): void {
-    const { width } = board.d;
-    const x = (j.tile % width) + 0.5;
-    const y = Math.floor(j.tile / width) + 0.5;
+    const { x, y } = turretSpot(board, j.tile, j.def);
+    const kit = kitOf(j.def);
     const state = rest(this.state);
     state.off = true;
-    this.stamper.put(kitOf(j.def), ONE, x, WALL_H + 0.01 + FITTED.above * (1 - j.done / Math.max(1, j.needed)), y, awayFrom(board, x, y), state, now);
+    this.stamper.put(kit, ONE, x, WALL_H + 0.01 + FITTED.above * (1 - j.done / Math.max(1, j.needed)), y, awayFrom(board, x, y), state, now, undefined, kit.times);
   }
 
   /** On which sides, seen from the thing itself, one of its kind stands. It takes up one tile. */

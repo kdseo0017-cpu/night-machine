@@ -207,7 +207,8 @@ export type GameCommand =
   /**
    * Debug only: place a building instantly (real construction comes later).
    * Rejects: outOfBounds, unknownDef, notBuildable, then for a base: occupied; for a mount: noMountBase,
-   * baseWrecked, occupied.
+   * baseWrecked, occupied. In a battle only a turret, on walls that stand (its top-left tile): it rejects anything else with
+   * `inBattle`, and before the rest leverDown, needsResearch, jobHere.
    */
   | { type: 'debug.build'; tile: TileIndex; def: string }
   /** Debug only: remove a building instantly. Rejects: outOfBounds, empty, mountAttached (base under a mount). */

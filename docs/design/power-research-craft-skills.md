@@ -194,6 +194,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Basic turret *(made here since 2026-12-24, addendum 30)* | 40 steel *(decided 2026-12-24)* | 60 s | – | 25 *([Claude, for testing]; 20 before)* |
 | Mortar *(made here since 2026-12-24, addendum 30)* | 80 steel, 6 components *(decided 2026-12-24)* | 120 s | Mortar | 25 *([Claude, for testing]; 46 before)* |
 | Flame turret *(made here since 2026-12-24, addendum 33)* | 30 steel, 1 component, 20 chemfuel *(director 2026-12-25)* | 90 s | Refinery | 25 |
+| Autocannon *(2026-12-26, addendum 50)* | 160 steel, 12 components *(director 2026-12-26)* | 240 s | Autocannon | 25 *[Claude, for testing]* |
 
 *(The charge of the otters' shockwave launcher stood here until the director took the weapon out on 2026-12-26; raids and screen 3.4.)*
 
@@ -241,6 +242,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Grow lights | 16 | – | potatoes, and with them luxury meals |
 | Medical bed | 12 | – | medical bed, sick room bonus *(offered from build 3, stage 4: director, 2026-12-25)* |
 | Generator tier 2 | 48 | – | the upgrade of section 9 |
+| Autocannon | 24 | Generator tier 2 | autocannon *(director 2026-12-26, addendum 50)* |
 
 *(The shockwave launcher, 24 hours after the refinery, was taken out on 2026-12-26 by the director; raids and screen 3.4.)*
 

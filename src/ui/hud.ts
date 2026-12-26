@@ -35,7 +35,7 @@ import type { Edges } from './show';
 import { escape, kw, loneBar, otterFace, swatch } from './bits';
 import { doing, otterGizmos, otterHtml } from './otterCard';
 import { raidHtml, raidResultHtml } from './raidNotes';
-import { givesText, thingCard, thingGizmos } from './thingCard';
+import { givesText, thingCard, thingGizmos, sizeOf } from './thingCard';
 import { tileHtml } from './tileNote';
 import { adviceText, against, clockText, graceText, spanText } from './timeWords';
 
@@ -548,7 +548,7 @@ export class Hud {
       for (const def of things) {
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = ICON;
-        const { w = 1, h = 1 } = config.battle.objects[def] ?? {};
+        const { w = 1, h = 1 } = config.battle.objects[def] ?? config.buildings[def] ?? {};
         this.icons.set(def, { canvas, thing: { def, w, h, gun: config.buildings[def]?.layer === 'mount' } });
         const tool: Tool = def === 'module' ? { kind: 'module' } : config.battle.day.crops[def] ? { kind: 'crop', def } : { kind: 'build', def, turned: false };
         add(shelf, def, t(`thing.${def}`), canvas, () => {
@@ -880,7 +880,7 @@ export class Hud {
           return lock === '' ? text : `${text} ${lock}`;
         }
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 }) + (device?.makes.some((item) => useless(board, item)) ? ` ${t('device.cannotBurn', { n: board.b.tier })}` : '');
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds, ...sizeOf(board, id) } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 }) + (device?.makes.some((item) => useless(board, item)) ? ` ${t('device.cannotBurn', { n: board.b.tier })}` : '');
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
         return `${text} ${lacksText(board, this.cost(board, id))}`.trim();

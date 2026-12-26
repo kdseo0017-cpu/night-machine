@@ -10,7 +10,10 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `3306320`. Its saves do not open (save version 43 instead of 38: the generator can stop, there is one clock, and shells may stay with the ground).
+Compared with the last one, `3306320`. Its saves do not open (save version 44 instead of 38: the generator can stop, there is one clock, shells may stay with the ground, and guns may take several tiles). The 14th file, `6f7e017`, is kept as the one to fall back on.
+
+- **The autocannon, a new large turret.** It stands on a block of 2 by 2 walls and fires over the outer wall that its block touches, doors in it too; in a corner over both. It has eight times a basic turret's damage a second, a range of 15, and draws 40 kW while it fires, so it is found out after the generator's upgrade (24 hours of research). The workbench makes it from 160 steel and 12 components in 240 s. It can be aimed by hand like every turret. All of it is on trial.
+- **A bench holds in its tray all that a planned or ordered piece takes,** and otters bring it there already when the racks are too full for the rest. Before, a full base never got 160 steel together. It goes for the mortar too.
 
 - **Power is written in kW,** a tenth of the old numbers: the generator gives 50, later 90.
 - **The generator always burns fuel:** 2 an hour, 3 after its upgrade, whatever is used. The engine burns its own on top while driving and takes no power any more.

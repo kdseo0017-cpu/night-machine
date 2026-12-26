@@ -30,6 +30,7 @@ const LOOKS: Record<string, Look> = {
   concreteDoor: { shape: 'door', face: '#dcc095', light: '#f4e2c2', dark: '#82705a', accent: '#a58f70', finish: 'cast' },
   turret: { shape: 'gun', face: '#d9dee1', light: '#ffffff', dark: '#4b545b', accent: '#ff9a2e' },
   mortar: { shape: 'tube', face: '#b9c2a5', light: '#e6edd2', dark: '#444b38', accent: '#ff7a2e' },
+  autocannon: { shape: 'gun', face: '#cbd2d6', light: '#f4f6f7', dark: '#41494f', accent: '#ff9a2e' },
   flame: { shape: 'jet', face: '#a9b0b4', light: '#dfe5e8', dark: '#3f464c', accent: '#ff9a2e' },
   firingStep: { shape: 'step', face: '#e0b04a', light: '#ffdf8d', dark: '#7a5c1f', accent: '#5a4418' },
   gearRack: { shape: 'rack', face: '#6f7f93', light: '#a9bace', dark: '#35404d', accent: '#ff9a2e' },
@@ -89,6 +90,7 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   turret: { face: '#a3aeb8', light: '#c9d3dc', dark: '#4b545d' },
   mortar: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   flame: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
+  autocannon: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   mushroom: { face: '#df6a4f', light: '#fbe9d0', dark: '#7d3022' },
   potato: { face: '#c79a58', light: '#5f4120', dark: '#a0763c' },
   luxuryMeal: { face: '#f0b64a', light: '#f4f8fa', dark: '#d8402e' },
@@ -177,6 +179,16 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
       ['#7e8a95', 'M2 10h14v3H2z'],
       ['#59636d', 'M2 14h14v2.5H2z'],
     ),
+  // Two long barrels out of a broad housing.
+  autocannon: ({ face, light, dark }) =>
+    flat(
+      [dark, 'M0 7h9v10H0z'],
+      [face, 'M1 8h7v5H1z'],
+      [light, 'M1 8h7v1.5H1z'],
+      [dark, 'M9 7.5h9v3H9zM9 11.5h9v3H9z'],
+      [light, 'M9 8h8v1.2H9zM9 12h8v1.2H9z'],
+      ['#59636d', 'M1 14h7v2.5H1z'],
+    ),
   // The low wide housing, its short thick nozzle, and the fire that says what it is for.
   flame: ({ face, light, dark }) =>
     flat(
@@ -212,7 +224,7 @@ export const MOOD_COLORS = ['#e0304a', '#d9772e', '#c9d0d6', '#3fcf8e', '#ffc845
 export const DRAWERS: readonly { id: string; things: readonly string[] }[] = [
   // The tools stand here (hud.ts).
   { id: 'orders', things: [] },
-  { id: 'defence', things: ['wall', 'boundWall', 'concreteWall', 'door', 'boundDoor', 'concreteDoor', 'turret', 'mortar', 'flame', 'firingStep', 'gearRack'] },
+  { id: 'defence', things: ['wall', 'boundWall', 'concreteWall', 'door', 'boundDoor', 'concreteDoor', 'turret', 'mortar', 'flame', 'autocannon', 'firingStep', 'gearRack'] },
   { id: 'production', things: ['smelter', 'workbench', 'researchBench', 'refinery', 'rig', 'fuelTank', 'materialRack'] },
   { id: 'living', things: ['bed', 'hospital', 'stove', 'mushroom', 'potato', 'freezerRack', 'pebbleBoard'] },
   { id: 'expansion', things: ['module'] },

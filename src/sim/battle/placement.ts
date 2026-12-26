@@ -7,7 +7,8 @@ import type { PathMode, TileIndex } from '../map/types';
 import { inBounds } from '../map/tiles';
 import type { Board } from './battle';
 import { reachOf } from './byHand';
-import { FOUR, eachDeckTile, eyes, footprint, frontOf, isEdgeTile, isOuterTile, landAt, objectDef, outerNeighbours, seen } from './derive';
+import { FOUR, eachDeckTile, eyes, footprint, frontOf, gunEye, isEdgeTile, isOuterTile, landAt, objectDef, outerNeighbours, seen } from './derive';
+import { leftBy, middleOf, mountAt, mountTiles } from './mounts';
 import { isRaise, raisedTo, raiseProblem, sameKind } from './raise';
 import { isOpen } from './research';
 import { beforeHull, hangProblem, hangsOn, hungBefore, isHung } from './rig';
@@ -23,6 +24,7 @@ function own<T>(table: Record<string, T>, id: string): T | undefined {
 /** Tiles a job works on. Of what hangs on the hull it is the ground before it: there it is seen, and clicked. */
 export function jobTiles(g: Board, j: Job): TileIndex[] {
   if (j.layer === 'deck') return moduleTiles(g, j.tile);
+  if (j.layer === 'mount') return mountTiles(g, j.def, j.tile);
   if (j.layer !== 'object') return [j.tile];
   if (isHung(g, j)) return [beforeHull(g, j.tile)];
   const def = own(g.cfg.objects, j.def);
@@ -149,7 +151,7 @@ export function replacing(now: Board, layer: Job['layer'], def: string, tile: Ti
   const object = layer === 'object' ? own(now.cfg.objects, def) : undefined;
   const turned = object !== undefined && turns;
   const flipped = object?.front != null && flips;
-  const tiles = object ? footprint(object, tile, turned, now.d.width) : [tile];
+  const tiles = object ? footprint(object, tile, turned, now.d.width) : layer === 'mount' && inBounds(now.map, tile) ? mountTiles(now, def, tile) : [tile];
   // A wall drawn over a door that stands raises that door.
   const base = layer === 'base' && inBounds(now.map, tile) ? now.map.base[String(tile)] : undefined;
   const as = (base?.wrecked === false && raisedTo(now.cfg, base.def, def)) || def;
@@ -189,12 +191,12 @@ export function yields(j: Job): boolean {
 }
 
 /**
- * Is another job already at work on this tile (or bringing something here)? For a turret (`mount`) the mending of the wall
+ * Is another job already at work on one of these tiles (or bringing something here)? For a turret (`mount`) the mending of the wall
  * under it is none, nor its raising, unless that becomes a door.
  */
-function hasJob(g: Board, tile: TileIndex, mount = false): boolean {
+function hasJob(g: Board, tiles: readonly TileIndex[], mount = false): boolean {
   const bears = (j: Job): boolean => mount && j.layer === 'base' && (j.kind === 'repair' || (isRaise(g.map, j) && g.config.buildings[j.def]?.mountable === true));
-  return g.b.jobs.some((j) => !yields(j) && !bears(j) && (jobTiles(g, j).includes(tile) || (j.kind === 'move' && j.layer === 'mount' && j.from === tile)));
+  return g.b.jobs.some((j) => !yields(j) && !bears(j) && [...jobTiles(g, j), ...leftBy(g, j)].some((t) => tiles.includes(t)));
 }
 
 /** Does a plan claim the floor of this tile? Taking something down claims nothing, and a turret takes no floor. */
@@ -450,14 +452,20 @@ export function behindHoles(g: Board): Set<TileIndex> {
   return new Set(g.b.jobs.flatMap((j) => (j.needed > 0 && j.done >= j.needed && jobCloses(g, j) ? [...cutOffBy(g, j)] : [])));
 }
 
+/** Why a turret of this kind cannot stand here, or null: every tile that it takes needs its wall. `from` = where the one stands that is brought here, else -1. */
+function mountProblem(g: Board, def: string, tile: TileIndex, from = -1): string | null {
+  const tiles = inBounds(g.map, tile) ? mountTiles(g, def, tile) : [];
+  return tiles.length === 0 ? 'notDeck' : (tiles.map((t) => bearsProblem(g, t, from)).find((p) => p !== null) ?? null);
+}
+
 /** Why a turret cannot stand on this tile's wall, on the one that is to come, or once the one there has left. */
-function mountProblem(g: Board, tile: TileIndex): string | null {
+function bearsProblem(g: Board, tile: TileIndex, from: TileIndex): string | null {
   if (!inBounds(g.map, tile) || g.d.deck[tile] !== 1) return 'notDeck';
   const key = String(tile);
   const carries = (def: string): boolean => g.config.buildings[def]?.mountable === true;
-  const mount = g.map.mount[key];
-  if (mount?.wrecked === false && !mountLeaves(g, tile)) return inPlace(g, tile, mount.def);
-  if (g.b.jobs.some((j) => j.layer === 'mount' && j.kind !== 'demolish' && j.tile === tile && !yields(j)) || goes(g, 'base', tile)) return 'occupied';
+  const mount = mountAt(g, tile);
+  if (mount?.wrecked === false && mount.tile !== from && !mountLeaves(g, tile)) return inPlace(g, tile, mount.def);
+  if (g.b.jobs.some((j) => j.layer === 'mount' && j.kind !== 'demolish' && jobTiles(g, j).includes(tile) && !yields(j)) || goes(g, 'base', tile)) return 'occupied';
   const plan = g.b.jobs.find((j) => (j.kind === 'build' || j.kind === 'move') && j.layer !== 'mount' && jobTiles(g, j).includes(tile));
   if (plan) return plan.layer !== 'base' ? 'occupied' : carries(plan.def) ? null : 'noMountBase';
   if (wallToCome(g, tile) !== undefined) return null;
@@ -498,11 +506,12 @@ export function staysDoor(g: Board, def: string, tile: TileIndex): boolean {
 export function rubbleUnder(g: Board, layer: Job['layer'], tiles: readonly TileIndex[]): { layer: 'mount' | 'base'; tile: TileIndex; def: string }[] {
   const out: { layer: 'mount' | 'base'; tile: TileIndex; def: string }[] = [];
   for (const tile of tiles) {
-    if (layer !== 'mount' && g.map.base[String(tile)]?.wrecked === false) continue;
-    for (const part of layer === 'mount' ? (['mount'] as const) : (['mount', 'base'] as const)) {
-      const what = g.map[part][String(tile)];
-      if (what?.wrecked) out.push({ layer: part, tile, def: what.def });
-    }
+    const base = g.map.base[String(tile)];
+    if (layer !== 'mount' && base?.wrecked === false) continue;
+    const mount = mountAt(g, tile);
+    // A large one lies on several of them, and is cleared whole.
+    if (mount?.wrecked && !out.some((x) => x.layer === 'mount' && x.tile === mount.tile)) out.push({ layer: 'mount', tile: mount.tile, def: mount.def });
+    if (layer !== 'mount' && base?.wrecked) out.push({ layer: 'base', tile, def: base.def });
   }
   return out;
 }
@@ -516,9 +525,10 @@ export function raisesWreck(g: Board, def: string, tile: TileIndex): boolean {
   if (!layer || !inBounds(g.map, tile) || g.d.deck[tile] !== 1) return false;
   const what = g.map[layer][String(tile)];
   if (what?.wrecked !== true || what.def !== def) return false;
-  if (layer === 'base') return !hasJob(withJobs(g, g.b.jobs.filter((j) => j.layer !== 'mount')), tile);
+  if (layer === 'base') return !hasJob(withJobs(g, g.b.jobs.filter((j) => j.layer !== 'mount')), [tile]);
   const others = withJobs(g, g.b.jobs.filter((j) => j.layer !== 'base' || j.kind !== 'repair'));
-  return !hasJob(others, tile, true) && (g.map.base[String(tile)]?.wrecked === false || g.b.jobs.some((j) => j.kind === 'repair' && j.layer === 'base' && j.tile === tile) || raisedAnyway(g, tile));
+  const tiles = mountTiles(g, def, tile);
+  return !hasJob(others, tiles, true) && tiles.every((t) => g.map.base[String(t)]?.wrecked === false || g.b.jobs.some((j) => j.kind === 'repair' && j.layer === 'base' && j.tile === t) || raisedAnyway(g, t));
 }
 
 /** Is there nothing on an inner deck tile that stays there, and no plan for it? */
@@ -567,6 +577,7 @@ export function buildProblem(now: Board, def: string, tile: TileIndex, turned: b
   const object = own(now.cfg.objects, def);
   if (!object && !(building && own(now.cfg.structures, def))) return 'unknownDef';
   const tiles = object ? footprint(object, tile, turned, now.d.width) : [tile];
+  const structure = own(now.cfg.structures, def);
   const { then: g, gone, same } = replacing(now, building?.layer ?? 'object', def, tile, turned, flipped);
   if (same) return 'unchanged';
   if (object && !object.buildable) return 'notBuildable';
@@ -583,7 +594,7 @@ export function buildProblem(now: Board, def: string, tile: TileIndex, turned: b
   const raise = raiseProblem(g, def, tile);
   if (raise !== undefined) return raise ?? (gone.length > 0 && layoutProblem(g, plannedLayout(g), { before: plannedLayout(now) }) !== null ? 'sealsWay' : null);
   let problem: string | null;
-  if (building?.layer === 'mount') problem = mountProblem(g, tile);
+  if (building?.layer === 'mount') problem = mountProblem(g, def, tile);
   else {
     problem = tiles.map((t) => floorProblem(g, t, -1, true, building?.layer === 'base')).find((p) => p !== null) ?? null;
     if (!problem && object && tiles.some((t) => onEdge(g, t))) problem = 'edge';
@@ -599,12 +610,14 @@ export function buildProblem(now: Board, def: string, tile: TileIndex, turned: b
 }
 
 export function mountMoveProblem(now: Board, from: TileIndex, to: TileIndex): string | null {
-  const g = without(now, replacedBy(now, 'mount', [to]).filter((j) => j.from !== from));
-  const mount = own(g.map.mount, String(from));
+  const mount = inBounds(now.map, from) ? mountAt(now, from) : null;
   if (!mount) return 'noMount';
   if (mount.wrecked) return 'wrecked';
-  if (hasJob(g, from, true)) return 'jobHere';
-  return mountProblem(g, to);
+  const tiles = inBounds(now.map, to) ? mountTiles(now, mount.def, to) : [];
+  const g = without(now, replacedBy(now, 'mount', tiles).filter((j) => j.from !== mount.tile));
+  if (hasJob(g, mountTiles(g, mount.def, mount.tile), true)) return 'jobHere';
+  // A large one may be shifted by less than its own size.
+  return mountProblem(g, mount.def, to, to === mount.tile ? -1 : mount.tile);
 }
 
 export function objectMoveProblem(now: Board, id: number, tile: TileIndex, turned: boolean, flipped = false): string | null {
@@ -637,7 +650,7 @@ export interface DemolishTarget {
 export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | string {
   if (!inBounds(g.map, tile)) return 'empty';
   const key = String(tile);
-  const mount = g.map.mount[key];
+  const mount = mountAt(g, tile);
   const base = g.map.base[key];
   const outside = g.d.deck[tile] !== 1;
   const object = outside ? hungBefore(g, tile) : g.b.objects.find((o) => o.id === g.d.objectOn[tile]);
@@ -645,8 +658,8 @@ export function demolishTarget(g: Board, tile: TileIndex): DemolishTarget | stri
   if (!mount && !base && !object && !crop) return 'empty';
   if (g.b.jobs.some((j) => j.kind === 'demolish' && jobTiles(g, j).includes(tile))) return 'demolishOrdered';
   // A module planned over what hangs there does not keep it.
-  if ((!outside && hasJob(g, tile, mount !== undefined)) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
-  if (mount) return { layer: 'mount', def: mount.def, tile, wrecked: mount.wrecked };
+  if ((!outside && hasJob(g, mount ? mountTiles(g, mount.def, mount.tile) : [tile], mount !== null)) || (object && g.b.jobs.some((j) => j.layer === 'object' && j.from === object.id))) return 'jobHere';
+  if (mount) return { layer: 'mount', def: mount.def, tile: mount.tile, wrecked: mount.wrecked };
   if (object) {
     const def = objectDef(g.cfg, object);
     if (!def.buildable) return 'notBuildable';
@@ -669,15 +682,13 @@ export function coverage(g: Board, def: string, tile: TileIndex, within = Infini
   const weapon = own(g.cfg.weapons, step ? g.cfg.otter.weapon : def);
   if (!weapon || !inBounds(g.map, tile)) return [];
   const { d } = g;
-  const from = step ? [tile, ...outerNeighbours(d, tile)] : eyes(d, g.b, g.cfg, tile);
+  const from = step ? [tile, ...outerNeighbours(d, tile)] : g.config.buildings[def] ? [gunEye(d, g.config, def, tile)] : eyes(d, g.b, g.cfg, tile);
   if (weapon.fire === 'arc') from.push(...allEyes(g));
-  const x = tile % d.width;
-  const y = Math.floor(tile / d.width);
+  const { x, y } = middleOf(g, def, tile);
   const out: TileIndex[] = [];
   const far = Math.min(reachOf(weapon), within);
-  const reach = Math.floor(far);
-  for (let ty = Math.max(0, y - reach); ty <= Math.min(d.height - 1, y + reach); ty++) {
-    for (let tx = Math.max(0, x - reach); tx <= Math.min(d.width - 1, x + reach); tx++) {
+  for (let ty = Math.max(0, Math.ceil(y - far)); ty <= Math.min(d.height - 1, y + far); ty++) {
+    for (let tx = Math.max(0, Math.ceil(x - far)); tx <= Math.min(d.width - 1, x + far); tx++) {
       const d2 = (tx - x) * (tx - x) + (ty - y) * (ty - y);
       const t = ty * d.width + tx;
       if (d2 > far * far || d2 < weapon.minRange * weapon.minRange || d.ground[t] !== 1) continue;

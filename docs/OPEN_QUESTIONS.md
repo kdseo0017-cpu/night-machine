@@ -1301,6 +1301,32 @@ Decided in `docs/DECISIONS.md`, addenda 46 and 47; the rules as they are built s
 - **RD-R8 On the screen.** The line on the steps stands in a turret's or an otter's card only while the machine drives, not for mortars and flame turrets, and for otters only in combat gear. During the silent seconds the turret's card and the lever say "Silent while the anchor moves". The button to depart is no longer dimmed in a fight.
 - **RD-R9 The bots** still have the machine stand for a fight: with the lever they give the order to anchor.
 
+## Large guns: the autocannon (2026-12-26)
+
+Decided in `docs/DECISIONS.md`, addendum 49; the rules as they are built stand in `docs/design/raids-screen.md`, 1.4.10 to 1.4.12.
+
+Its price and its research are decided for testing (addendum 50). Mending a wreck of it and clearing one away go by the same shares of its material as with every turret.
+
+### Claude's readings (built this way, not approved yet)
+
+- **LG-R1 The middle.** Range is counted from the middle of the block, and shots leave from there.
+- **LG-R2 A block in the hull.** Tiles of the block may themselves be tiles of the outer wall; then the gun fires over that line as well.
+- **LG-R3 Corners.** The tile where two outer walls meet, at an outer or an inner corner, belongs to both lines, so a block that touches or takes that tile fires over both.
+- **LG-R4 Beyond the end of a line** the gun also sees the ground that lies straight on from it.
+- **LG-R5 Eyes.** What a large gun sees, mortars may fire at, as with what any turret sees.
+- **LG-R6 Shifting.** A gun may be moved by less than its own size onto a block that overlaps the old one.
+- **LG-R7 With the mouse** on any tile of a block the gun in hand goes onto that block. A stroke with the button held down draws no large guns.
+- **LG-R8 The bots.** `cannoneer` plays like `grower`, finds out about the autocannon right after tier 2 and plans it before more modules and rigs. The other bots do not build it.
+- **LG-R9 A gun that is longer than wide** (2 by 3) needs a way to be turned, which is not built.
+- **LG-R10 Reaching over a block.** Whoever stands beside the block of a large gun, standing or fallen, reaches the walls right behind it. Without that the corner of the hull could never be mended or raised behind a gun in the corner, for every place within two tiles of it is wall.
+- **LG-R11 The tray of the workbench** holds 80 steel and 6 components as before, and as much as an autocannon takes while one is planned, ordered or being made there.
+- **LG-R12 A store that is too full.** A bench is fed once all that a piece takes is aboard. When the racks have no room for what is still to come, otters who haul bring what is there into the tray already. Before, a full base never got 160 steel together: the first of it lay in the way of the rest, and the smelter stood still. It goes for everything that a plan waits for or that is ordered at a bench, so for mortars too, but not for refined fuel, which has tanks of its own.
+- **LG-R13 Volume.** An autocannon off its wall has volume 25, as the other turrets: one trip of an otter, one floor tile.
+
+### Found while building
+
+- **LG-F1 An otter that is walled in** on all four sides, by walls or furniture, cannot be got at by monsters, for they have no free tile to strike it from. A raid with nobody else left stands still then and ends by the net for stuck raids, with a fault in the log. That is older than the large guns, but a block of walls beside a firing step in a corner makes it easier to come by. It was seen in the lab only, which no longer builds such a base.
+
 ## Small windows (2026-12-25)
 
 The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.

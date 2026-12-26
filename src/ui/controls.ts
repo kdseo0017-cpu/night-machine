@@ -2,6 +2,8 @@
  * What the mouse means: the tool in hand, what is being carried, which otter is selected. Every change to the
  * battle goes out as a command; the checks here only colour the preview and word the refusal early.
  */
+import { mountAt } from '../sim/battle/mounts';
+import { spanOf } from '../sim/map/tiles';
 import type { Board } from '../sim/battle/battle';
 import type { Building } from '../sim/map/types';
 import { handWeapon, sameKind } from '../sim/battle/byHand';
@@ -21,7 +23,7 @@ import type { Job } from '../sim/battle/types';
 import type { GameCommand } from '../sim/types';
 import { gunAim, letThemAim, turretAim, type Aim } from './aim';
 import { ottersAt } from './panels';
-import { hasTurret, hasWallUnder, planHere, planOfPart } from './parts';
+import { hasTurret, hasWallUnder, planHere, planOfPart, turretHome } from './parts';
 import { bunkerAt, callOf } from './rescueCall';
 import type { Layer } from './layers';
 import type { Session, Spot } from './session';
@@ -315,7 +317,8 @@ export class Controls {
     // Of several turrets that are picked together none is it alone.
     if (this.selected >= 0 || this.inspected < 0 || this.every || this.floor !== (p.kind === 'floor')) return false;
     if (p.kind === 'floor') return roomAt(board.d, this.inspected) === roomAt(board.d, hover);
-    if (hasTurret(board, hover) || hasTurret(board, this.inspected)) return this.inspected === hover && this.under(board) === (p.kind === 'wall');
+    // A turret is one thing on all its tiles; each wall under it is one by itself.
+    if (hasTurret(board, hover) || hasTurret(board, this.inspected)) return this.under(board) ? p.kind === 'wall' && this.inspected === hover : p.kind !== 'wall' && this.inspected === turretHome(board, hover);
     return samePanel(board, this.inspected, hover);
   }
 
@@ -339,8 +342,8 @@ export class Controls {
   /** What could be picked up on a tile: the turret first, then the furniture. */
   liftable(board: Board, tile: number): Tool | null {
     if (tile < 0) return null;
-    const mount = board.map.mount[String(tile)];
-    if (mount && !mount.wrecked && !planOfPart(board, tile, false)) return { kind: 'carry', what: 'mount', from: tile, def: mount.def, turned: false };
+    const mount = mountAt(board, tile);
+    if (mount && !mount.wrecked && !planOfPart(board, tile, false)) return { kind: 'carry', what: 'mount', from: mount.tile, def: mount.def, turned: false };
     const object = board.b.objects.find((o) => o.id === board.d.objectOn[tile]);
     if (object && objectDef(board.cfg, object).movable && !board.b.jobs.some((j) => j.layer === 'object' && j.from === object.id)) {
       return { kind: 'carry', what: 'object', from: object.id, def: object.def, turned: object.turned, flipped: object.flipped };
@@ -355,7 +358,7 @@ export class Controls {
 
   /** The plan that the tool for taking down would call off: where a turret stands it means that one, not its wall. */
   planToGo(board: Board, tile: number): Job | undefined {
-    const plan = board.map.mount[String(tile)] ? planOfPart(board, tile, false) : planHere(board, tile);
+    const plan = mountAt(board, tile) ? planOfPart(board, tile, false) : planHere(board, tile);
     return plan && jobTiles(board, plan).includes(tile) ? plan : undefined;
   }
 
@@ -370,8 +373,8 @@ export class Controls {
         const side = outward(board, tile);
         return { def: tool.def, tile, tiles: [side ? tile + side[1] * board.d.width + side[0] : tile], turned: false, flipped: false, ...verdict(buildProblem(board, tool.def, tile, false)) };
       }
-      const tile = object?.firingStep ? this.behindWall(board, tool.def) : hover;
-      const tiles = object ? footprint(object, tile, tool.turned, board.d.width) : [tile];
+      const tile = object?.firingStep ? this.behindWall(board, tool.def) : object ? hover : this.onBlock(board, tool.def, (t) => buildProblem(board, tool.def, t, false));
+      const tiles = object ? footprint(object, tile, tool.turned, board.d.width) : spanOf(board.map, board.config, tool.def, tile);
       return { def: tool.def, tile, tiles, turned: tool.turned, flipped: tool.flipped === true, ...verdict(buildProblem(board, tool.def, tile, tool.turned, tool.flipped)) };
     }
     if (tool.kind === 'crop') {
@@ -385,9 +388,14 @@ export class Controls {
     }
     if (tool.kind !== 'carry') return null;
     const def = tool.what === 'object' ? board.cfg.objects[tool.def] : undefined;
+    if (tool.what === 'mount') {
+      const problemAt = (t: number): string | null => (t === tool.from ? 'unchanged' : mountMoveProblem(board, tool.from, t));
+      const tile = this.onBlock(board, tool.def, problemAt);
+      return { def: tool.def, tile, tiles: spanOf(board.map, board.config, tool.def, tile), turned: false, flipped: false, ...verdict(problemAt(tile)) };
+    }
     const tiles = def ? footprint(def, hover, tool.turned, board.d.width) : [hover];
-    const problem = tool.what === 'mount' ? mountMoveProblem(board, tool.from, hover) : objectMoveProblem(board, tool.from, hover, tool.turned, tool.flipped);
-    const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned && o.flipped === (tool.flipped === true));
+    const problem = objectMoveProblem(board, tool.from, hover, tool.turned, tool.flipped);
+    const home = board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned && o.flipped === (tool.flipped === true));
     return { def: tool.def, tile: hover, tiles, turned: tool.turned, flipped: tool.flipped === true, problem: home ? null : problem, same: home };
   }
 
@@ -398,6 +406,21 @@ export class Controls {
     if (deck[hover] === 1) return hover;
     const walls = FOUR.map(([dx, dy]) => hover - dy * width - dx).filter((t) => deck[t] === 1 && outward(board, t) !== null);
     return walls.find((t) => buildProblem(board, def, t, false) === null) ?? walls[0] ?? hover;
+  }
+
+  /**
+   * Where a building of several tiles goes with the mouse on one of them: its top-left tile where it can stand, so that any
+   * tile of a block of walls will do. Over its own place it stays there; where it can stand nowhere, the tile under the mouse.
+   */
+  private onBlock(board: Board, def: string, problemAt: (tile: number) => string | null): number {
+    const { hover } = this;
+    const { w = 1, h = 1 } = board.config.buildings[def] ?? {};
+    if (w * h === 1) return hover;
+    const all = Array.from({ length: w * h }, (_, i) => [i % w, Math.floor(i / w)] as const)
+      .filter(([dx, dy]) => (hover % board.d.width) >= dx && Math.floor(hover / board.d.width) >= dy)
+      .map(([dx, dy]) => hover - dy * board.d.width - dx);
+    const problems = all.map(problemAt);
+    return all[problems.indexOf('unchanged')] ?? all[problems.indexOf(null)] ?? hover;
   }
 
   /** Where a firing step goes while the mouse is on the outer wall itself: the floor right behind it. */
@@ -426,7 +449,8 @@ export class Controls {
     }
     const { state } = session.world;
     // Without it: a plan that makes room for it is gone too, and one that is carried stands nowhere.
-    const without = plannedMounts(board, (j) => j.tile === tile || (carried && j.from === tool.from));
+    const taken = spanOf(board.map, board.config, tool.def, tile);
+    const without = plannedMounts(board, (j) => jobTiles(board, j).some((t) => taken.includes(t)) || (carried && j.from === tool.from));
     const before = together(board.config, outputOf(board), without);
     if (carried) delete without[String(tool.from)];
     const off = (o: Outlook): number => o.claims.filter((c) => !c.on).length;
@@ -486,7 +510,8 @@ export class Controls {
     if (tool.kind !== 'build') return false;
     const object = board.cfg.objects[tool.def];
     if (object?.onHull) return false;
-    return !object || (object.w === 1 && object.h === 1);
+    const { w, h } = object ?? board.config.buildings[tool.def] ?? { w: 1, h: 1 };
+    return w === 1 && h === 1;
   }
 
   /** With the tool for digging in hand the button goes down: dragging takes in an area, a click all that hangs together. False = no tool, or no time for it. */
@@ -681,9 +706,8 @@ export class Controls {
         const p = this.preview(board);
         if (!p) return;
         if (p.problem) return this.refuse(p.problem);
-        const home = tool.what === 'mount' ? tool.from === hover : board.b.objects.some((o) => o.id === tool.from && o.tile === hover && o.turned === tool.turned && o.flipped === (tool.flipped === true));
-        if (!home) {
-          if (tool.what === 'mount') send({ type: 'mount.move', from: tool.from, to: hover });
+        if (!p.same) {
+          if (tool.what === 'mount') send({ type: 'mount.move', from: tool.from, to: p.tile });
           else send({ type: 'object.move', object: tool.from, tile: hover, turned: tool.turned, flipped: p.flipped });
         }
         this.tool = HAND;
@@ -731,10 +755,11 @@ export class Controls {
     }
     const twice = hover === this.last.tile && when - this.last.at < TWICE;
     this.last = { tile: hover, at: when };
-    if (twice && otters.length === 0 && handWeapon(board, hover)) {
+    const gun = turretHome(board, hover);
+    if (twice && otters.length === 0 && gun >= 0 && handWeapon(board, gun)) {
       // The first click has picked this turret, or let go of it.
       this.close();
-      Object.assign(this, { inspected: hover, part: 'turret', every: true });
+      Object.assign(this, { inspected: gun, part: 'turret', every: true });
       return this.clicked();
     }
     // A click on a thing means that thing, whoever was chosen before [director 2026-12-26]. Only bare floor means nothing
@@ -756,7 +781,8 @@ export class Controls {
     else {
       this.inspected = hover;
       this.floor = next.kind === 'floor';
-      if (next.kind !== 'floor') this.part = next.kind === 'wall' ? 'wall' : hasTurret(board, hover) ? 'turret' : board.map.base[String(hover)] ? 'wall' : '';
+      if (next.kind !== 'floor') this.part = next.kind === 'wall' ? 'wall' : gun >= 0 ? 'turret' : board.map.base[String(hover)] ? 'wall' : '';
+      if (this.part === 'turret') this.inspected = gun;
     }
     this.clicked();
   }
@@ -937,7 +963,7 @@ export function digOrders(board: Board, tiles: readonly number[]): { dig: number
 /** Is there something on this tile, or planned there? */
 function occupied(board: Board, tile: number): boolean {
   const key = String(tile);
-  return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOnTile(board, tile) !== undefined || hungBefore(board, tile) !== undefined || (standsStill(board) && hasSpot(board, tile));
+  return hasTurret(board, tile) || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOnTile(board, tile) !== undefined || hungBefore(board, tile) !== undefined || (standsStill(board) && hasSpot(board, tile));
 }
 
 /** Why a place will not do; the very plan that is there already is no hindrance, and no order either. */

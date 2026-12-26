@@ -7,6 +7,7 @@ import type { TileIndex } from '../map/types';
 import type { Board } from './battle';
 import { footprint, frontOf, objectDef } from './derive';
 import { jobTiles } from './placement';
+import { leftBy, mountAt } from './mounts';
 import { isRaise } from './raise';
 import { isHung } from './rig';
 import type { Job } from './types';
@@ -20,12 +21,12 @@ interface Need {
 
 /** The job that takes a turret, or its rubble, off this tile. */
 export function mountLeaves(g: Board, tile: TileIndex): Job | null {
-  return g.b.jobs.find((j) => j.layer === 'mount' && ((j.kind === 'demolish' && j.tile === tile) || (j.kind === 'move' && j.from === tile))) ?? null;
+  return g.b.jobs.find((j) => j.layer === 'mount' && (j.kind === 'demolish' ? jobTiles(g, j) : leftBy(g, j)).includes(tile)) ?? null;
 }
 
 /** The job that takes down what is on this layer of a tile. */
 export function goes(g: Board, layer: Job['layer'], tile: TileIndex): Job | null {
-  return g.b.jobs.find((j) => j.kind === 'demolish' && j.layer === layer && j.tile === tile) ?? null;
+  return g.b.jobs.find((j) => j.kind === 'demolish' && j.layer === layer && (j.tile === tile || (layer === 'mount' && jobTiles(g, j).includes(tile)))) ?? null;
 }
 
 /** The job after which an object no longer stands where it does. */
@@ -81,12 +82,14 @@ function needsOf(g: Board, j: Job): Need[] {
     if (!out.some((x) => x.job !== null && x.job === job)) out.push({ job, later: false });
   };
   if (j.layer === 'mount') {
-    const wall = wallToCome(g, j.tile);
-    if (wall !== null) out.push(wall ?? { job: null, later: false });
-    const mount = map.mount[String(j.tile)];
-    const off = mount ? mountLeaves(g, j.tile) : null;
-    // Rubble that nobody else clears is a part of the plan's own work.
-    if (off || mount?.wrecked === false) until(off);
+    for (const t of jobTiles(g, j)) {
+      const wall = wallToCome(g, t);
+      if (wall !== null) out.push(wall ?? { job: null, later: false });
+      const mount = mountAt(g, t);
+      const off = mount ? mountLeaves(g, t) : null;
+      // Rubble that nobody else clears is a part of the plan's own work, and what it brings elsewhere itself is in nobody's way.
+      if (off !== j && (off || mount?.wrecked === false)) until(off);
+    }
     return out;
   }
   const tiles = jobTiles(g, j);
@@ -94,7 +97,7 @@ function needsOf(g: Board, j: Job): Need[] {
     const id = d.objectOn[t] ?? -1;
     if (id >= 0 && !(j.kind === 'move' && j.from === id)) until(objectLeaves(g, id));
     if (b.crops[String(t)]) until(goes(g, 'crop', t));
-    const off = map.mount[String(t)] ? mountLeaves(g, t) : null;
+    const off = mountAt(g, t) ? mountLeaves(g, t) : null;
     if (off) until(off);
     const base = map.base[String(t)];
     if (!base) continue;
@@ -151,8 +154,8 @@ function changes(g: Board, j: Job): TileIndex[] {
     const front = frontOf(def, o, g.d.width);
     return [...footprint(def, o.tile, o.turned, g.d.width), ...(front ? [front.tile] : [])];
   }
-  if (j.kind === 'move') return [j.from];
-  return j.kind === 'demolish' || j.layer === 'base' ? [j.tile] : [];
+  if (j.kind === 'move') return leftBy(g, j);
+  return j.kind === 'demolish' || j.layer === 'base' ? jobTiles(g, j) : [];
 }
 
 /** Everything that waits for it, up the chain. */

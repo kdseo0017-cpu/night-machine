@@ -156,7 +156,7 @@ describe('the ways', () => {
 
   it('a new game asks for a stock of what is used up, and for so many of what is set up', () => {
     const ways = (way: MakeWay): string[] => Object.keys(D.targets).filter((item) => D.targets[item]!.way === way);
-    expect(ways('count')).toEqual([PART, GUN, TUBE, 'flame']);
+    expect(ways('count')).toEqual([PART, GUN, TUBE, 'flame', 'autocannon']);
     expect(ways('endless')).toEqual([]);
     const t = bench(1, LIGHT);
     for (const [item, { way, amount }] of Object.entries(D.targets)) if (HOUSE.targets[item] === undefined) expect(t.b.targets[item], item).toMatchObject({ way, amount, count: 0 });

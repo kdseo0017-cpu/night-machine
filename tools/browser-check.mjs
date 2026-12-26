@@ -2,7 +2,7 @@
 //   npm run build && node tools/browser-check.mjs [width=1280] [height=720] [outDir=dist/shots] [seed=8] [painter=both] [part]
 // Needs Playwright with a Chromium on the machine (not a dependency of this repository, not part of `npm run check`).
 // SHOT_SCALE=2 in the environment takes the screenshots at twice the size. About ten minutes for the plain painter; the
-// parts (first, day, table, dawn, hand, growth, base, outside, raid, chase, fight, dark, still, lost, sizes) do not depend on each
+// parts (first, day, table, dawn, hand, growth, base, gun, outside, raid, chase, fight, dark, still, lost, sizes) do not depend on each
 // other and can run one by one.
 //
 // `painter` is look, plain or both (one after the other). Here the look is drawn without a graphics card, a few pictures
@@ -1988,6 +1988,86 @@ const toWarning = rushing(async () => {
   await wait(300);
   expect((await page.locator('[data-speed="1"].on').count()) === 1, 'the warning sets normal speed');
 });
+
+// ---------------------------------------------------------------- a gun that takes a block of walls: from the lock to the first shot
+if (plays('gun')) {
+await open('#start');
+await settle();
+await press('#pause');
+// The gun goes into the hull at the south side, which the build panel would cover.
+const lookSouth = async () => {
+  await page.evaluate(() => globalThis.nightMachine.look(20, 5, 8));
+  await settled(300);
+};
+await tool('turret');
+const inDrawer = page.locator('#work [data-id="autocannon"]');
+expect(await inDrawer.evaluate((e) => e.classList.contains('shut')), 'the autocannon is locked before its research');
+await inDrawer.hover();
+await wait(300);
+await shot('n0-locked');
+await wordsWhole('the locked autocannon');
+await page.keyboard.press('Escape');
+// Both projects take days: they are written into the save as done, and the tier with them.
+await press('#options');
+await press('#saveNow');
+await page.evaluate(() => {
+  const slot = JSON.parse(localStorage.getItem('night-machine-save'));
+  const world = JSON.parse(slot.world);
+  world.world.state.battle.research.done.push('generator2', 'autocannon');
+  world.world.state.battle.tier = 2;
+  slot.world = JSON.stringify(world);
+  localStorage.setItem('night-machine-save', JSON.stringify(slot));
+});
+await open('#goOn');
+await lookSouth();
+// The hull has two walls of the block; the others are planned with the mouse, and the gun on another tile of the same block.
+await debug({ type: 'debug.goods', item: 'stone', amount: 60 });
+await debug({ type: 'debug.goods', item: 'autocannon', amount: 1 });
+await tool('wall');
+for (const x of [4, 5]) await clickTile(x, 7);
+expect((await battle()).jobs.filter((j) => j.def === 'wall').length === 2, `the inner walls are planned (${await text('#tip')})`);
+await page.keyboard.press('Escape');
+await settled();
+await playOn('the block stands', (w) => w.state.battle.jobs.length === 0, 120);
+await speed(1);
+await press('#pause');
+await tool('autocannon');
+const over = await at(5, 8);
+await page.mouse.move(over.x, over.y, { steps: 4 });
+await wait(200);
+await shot('n1-in-hand');
+await wordsWhole('the autocannon in hand');
+await clickTile(5, 8);
+const planned = (await battle()).jobs.filter((j) => j.def === 'autocannon');
+expect(planned.length === 1, `a click on any tile of the block plans the gun (${await text('#tip')})`);
+await page.keyboard.press('Escape');
+const gunOf = (w) => Object.entries(w.state.map.mount).find(([, m]) => m.def === 'autocannon');
+await playOn('the autocannon stands', (w) => gunOf(w) !== undefined, 120);
+await speed(1);
+await press('#pause');
+await clickTile(4, 7);
+await panelWhole('the autocannon');
+await shot('n2-card');
+await bothLanguages('the autocannon');
+await generator();
+await panelWhole('the generator with an autocannon');
+await shot('n3-generator');
+await wordsWhole('the generator with an autocannon');
+// Saved and loaded it stands where it stood, and it fires.
+await press('#options');
+await press('#saveNow');
+await open('#goOn');
+await lookSouth();
+expect(gunOf(await world())?.[0] === String(planned[0].tile), 'the gun is in the save, on its block');
+await debug({ type: 'debug.raid', count: 30 });
+await speed(RUSH ? 12 : 3);
+await until('the raid begins', (w) => w.state.battle.raid !== null, 10);
+await atGenerator('#lever');
+await until('the autocannon has power and fires', (w) => (w.state.battle.aiming[gunOf(w)?.[0]]?.onSince ?? -1) >= 0, 120);
+await speed(1);
+await wait(300);
+await shot('n4-fires');
+}
 
 // ---------------------------------------------------------------- the big raid at once: shells, heat and fire
 if (plays('fight')) {

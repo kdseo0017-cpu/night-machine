@@ -5,7 +5,7 @@ import { createGameSim } from '..';
 import type { GameCommand } from '../types';
 import { emptyMap, placeBuilding, removeBuilding, repairTile, resetMap, setBuildable, setDoorLocked, setDoorOpen, swapBase, wreckTile } from './edit';
 import { checkMapState } from './invariants';
-import { commandsFor, mapFrom, tileOf, withoutRev } from './testHelpers';
+import { at as index, commandsFor, mapFrom, tileOf, withoutRev } from './testHelpers';
 import type { MapDerived, MapState } from './types';
 
 const cfg = defaultConfig;
@@ -337,7 +337,7 @@ describe('swapping a wall or door for another', () => {
   it('is refused without changing anything', () => {
     const map = mapFrom(['#.#']);
     placeBuilding(map, cfg, null, 0, 'turret');
-    wreckTile(map, null, 2);
+    wreckTile(map, cfg, null, 2);
     const before = JSON.stringify(map);
     const why = (tile: number, def: string): unknown => swapBase(map, cfg, null, tile, def);
     expect(why(9, 'boundWall')).toEqual({ ok: false, reason: 'outOfBounds' });
@@ -360,9 +360,9 @@ describe('edit bookkeeping for derived data', () => {
     expect(placeBuilding(map, cfg, derived, 0, 'wall')).toEqual({ ok: true });
     expect(setDoorLocked(map, derived, door, true)).toEqual({ ok: true });
     expect(setDoorOpen(map, derived, door, true)).toEqual({ ok: true });
-    expect(wreckTile(map, derived, wall)).toEqual({ ok: true });
-    expect(repairTile(map, derived, wall)).toEqual({ ok: true });
-    expect(removeBuilding(map, derived, 0, 'base')).toEqual({ ok: true });
+    expect(wreckTile(map, cfg, derived, wall)).toEqual({ ok: true });
+    expect(repairTile(map, cfg, derived, wall)).toEqual({ ok: true });
+    expect(removeBuilding(map, cfg, derived, 0, 'base')).toEqual({ ok: true });
     expect(setBuildable(map, derived, [0, 3], false)).toEqual({ ok: true });
     expect(derived.rev).toBe(map.rev);
     expect(map.rev).toBe(7);
@@ -374,7 +374,7 @@ describe('edit bookkeeping for derived data', () => {
     const map = mapFrom(rows);
     map.rev = 4;
     const derived = fakeDerived(3);
-    expect(wreckTile(map, derived, wall)).toEqual({ ok: true });
+    expect(wreckTile(map, cfg, derived, wall)).toEqual({ ok: true });
     expect(map.rev).toBe(5);
     expect(derived.rev).toBe(3);
     expect(derived.pending).toEqual([]);
@@ -384,7 +384,7 @@ describe('edit bookkeeping for derived data', () => {
     const map = mapFrom(rows);
     const derived = fakeDerived(map.rev);
     const before = JSON.stringify(map);
-    expect(wreckTile(map, derived, 0)).toEqual({ ok: false, reason: 'empty' });
+    expect(wreckTile(map, cfg, derived, 0)).toEqual({ ok: false, reason: 'empty' });
     expect(setBuildable(map, derived, [0, 2], false)).toEqual({ ok: false, reason: 'occupied' });
     expect(JSON.stringify(map)).toBe(before);
     expect(derived.rev).toBe(map.rev);
@@ -401,5 +401,74 @@ describe('edit bookkeeping for derived data', () => {
   it('commands keep the world JSON-plain', () => {
     const world = worldOf(ALL);
     expect(JSON.parse(JSON.stringify(world.state.map))).toEqual(world.state.map);
+  });
+});
+
+describe('a turret that takes a block of walls', () => {
+  /** Walls from (1, 1) to (4, 3) on a map of 6 by 5. */
+  const BLOCK = ['......', '.####.', '.####.', '.####.', '......'];
+  const at = (x: number, y: number): number => index(6, x, y);
+  const big = Object.keys(cfg.buildings).find((id) => cfg.buildings[id]!.w === 2 && cfg.buildings[id]!.h === 2)!;
+  const build = (tile: number, def = big): GameCommand => ({ type: 'debug.build', tile, def });
+
+  it('stands only on a whole block that stands, all of it, and never on another turret', () => {
+    const world = worldOf(BLOCK);
+    expect(rejects(world, build(at(4, 1)))).toBe('noMountBase');
+    expect(rejects(world, build(at(5, 4)))).toBe('outOfBounds');
+    expect(exec(world, { type: 'debug.wreck', tile: at(2, 2) })).toBe('ok');
+    expect(rejects(world, build(at(1, 1)))).toBe('baseWrecked');
+    expect(exec(world, { type: 'debug.repair', tile: at(2, 2) })).toBe('ok');
+    expect(exec(world, build(at(2, 1)))).toBe('ok');
+    expect(Object.keys(world.state.map.mount)).toEqual([String(at(2, 1))]);
+    for (const [x, y] of [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2]] as const) expect(rejects(world, build(at(x, y)))).toBe('occupied');
+    for (const [x, y] of [[2, 1], [3, 1], [2, 2], [3, 2]] as const) expect(rejects(world, build(at(x, y), 'turret'))).toBe('occupied');
+    expect(exec(world, build(at(4, 1), 'turret'))).toBe('ok');
+    expect(checkMapState(world.state.map, cfg)).toEqual([]);
+  });
+
+  it('falls with any of its four walls, and stands again only on all of them', () => {
+    for (const [x, y] of [[2, 1], [3, 1], [2, 2], [3, 2]] as const) {
+      const world = worldOf(BLOCK);
+      exec(world, build(at(2, 1)));
+      const gun = () => world.state.map.mount[String(at(2, 1))]!;
+      expect(exec(world, { type: 'debug.wreck', tile: at(x, y) })).toBe('ok');
+      expect(gun().wrecked).toBe(true);
+      const other = x === 2 && y === 1 ? at(3, 2) : at(2, 1);
+      expect(rejects(world, { type: 'debug.repair', tile: other })).toBe('baseWrecked');
+      expect(exec(world, { type: 'debug.repair', tile: at(x, y) })).toBe('ok');
+      expect(gun().wrecked).toBe(true);
+      expect(exec(world, { type: 'debug.repair', tile: other })).toBe('ok');
+      expect(gun().wrecked).toBe(false);
+      expect(checkMapState(world.state.map, cfg)).toEqual([]);
+    }
+  });
+
+  it('keeps each of its walls, and is taken off by any of its tiles', () => {
+    for (const [x, y] of [[2, 1], [3, 1], [2, 2], [3, 2]] as const) {
+      const world = worldOf(BLOCK);
+      exec(world, build(at(2, 1)));
+      expect(rejects(world, { type: 'debug.remove', tile: at(x, y), layer: 'base' })).toBe('mountAttached');
+      expect(swapBase(world.state.map, cfg, null, at(x, y), 'door')).toEqual({ ok: false, reason: 'mountAttached' });
+      expect(swapBase(world.state.map, cfg, null, at(x, y), 'boundWall')).toEqual({ ok: true });
+      expect(exec(world, { type: 'debug.remove', tile: at(x, y), layer: 'mount' })).toBe('ok');
+      expect(world.state.map.mount).toEqual({});
+      expect(exec(world, { type: 'debug.remove', tile: at(x, y), layer: 'base' })).toBe('ok');
+    }
+  });
+
+  it('is found broken by the invariants when a wall of it is missing, down or shared', () => {
+    const { map } = worldOf(BLOCK).state;
+    map.mount[String(at(2, 1))] = { def: big, wrecked: false, door: null };
+    expect(checkMapState(map, cfg)).toEqual([]);
+    const with_ = (change: (m: MapState) => void): string[] => {
+      const other = structuredClone(map);
+      change(other);
+      return checkMapState(other, cfg);
+    };
+    expect(with_((m) => delete m.base[String(at(3, 2))])).not.toEqual([]);
+    expect(with_((m) => (m.base[String(at(3, 2))]!.wrecked = true))).not.toEqual([]);
+    expect(with_((m) => (m.base[String(at(3, 2))]!.def = 'door'))).not.toEqual([]);
+    expect(with_((m) => (m.mount[String(at(3, 2))] = { def: 'turret', wrecked: true, door: null }))).not.toEqual([]);
+    expect(with_((m) => (m.mount[String(at(1, 2))] = { def: big, wrecked: false, door: null }))).not.toEqual([]);
   });
 });

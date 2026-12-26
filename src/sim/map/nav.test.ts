@@ -104,9 +104,9 @@ describe('paths on the base grid', () => {
     expect(auto()).toEqual([door, goal]);
     expect(setDoorLocked(map, derived, door, true)).toEqual({ ok: true });
     expect(auto()).toEqual([]);
-    expect(wreckTile(map, derived, door)).toEqual({ ok: true });
+    expect(wreckTile(map, cfg, derived, door)).toEqual({ ok: true });
     expect(auto()).toEqual([door, goal]);
-    expect(repairTile(map, derived, door)).toEqual({ ok: true });
+    expect(repairTile(map, cfg, derived, door)).toEqual({ ok: true });
     expect(auto()).toEqual([]);
     expect(setDoorLocked(map, derived, door, false)).toEqual({ ok: true });
     expect(placeBuilding(map, cfg, derived, at(5, 2, 2), 'wall')).toEqual({ ok: true });
