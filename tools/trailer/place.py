@@ -35,6 +35,9 @@ def concrete():
     return s.out(col, s.ramp(mid, 0.2, 0.8, 0.82, 0.97), 0, s.bump(h, 0.0028, 0.9), 0.35)
 
 
+BLOCK = 0.26, 0.20  # how far it stands before the wall, and above it
+
+
 def wall(x0=-14, x1=30, hits=((-3.7, 1.35, 0.42), (4.7, 0.9, 0.36), (-8.8, 1.5, 0.5))):
     """hits: (x, height, radius) of places where the horde has broken the concrete open down to its bars."""
     mat = concrete()
@@ -87,12 +90,16 @@ def wall(x0=-14, x1=30, hits=((-3.7, 1.35, 0.42), (4.7, 0.9, 0.36), (-8.8, 1.5, 
                 h -= 0.008 * g
                 raw = np.maximum(raw, 0.8 * g)
     P = P + n * h[..., None]
+    # The block that carries the gun, two tiles broad, stands a hand's breadth before the wall and above it.
+    out = np.clip((TILE - np.abs(X)) / 0.035, 0, 1)
+    P[..., 1] -= BLOCK[0] * out * np.clip(1 - Y / 0.8, 0, 1)
+    P[..., 2] += BLOCK[1] * out * np.clip((Z - 0.4) / (WALL_TOP - c - 0.4), 0, 1)
     nu, nv = len(xs), len(line)
     o = mesh('wall', P.reshape(-1, 3), grid(nu, nv), mat, True)
     o.data.attributes.new('raw', 'FLOAT', 'POINT').data.foreach_set('value', raw.astype(np.float32).ravel())
     # The block under the gun, two tiles by three, and the deck behind the wall.
     b = Solids()
-    b.box((0, TILE * 1.98, WALL_TOP / 2), (TILE * 2.0, TILE * 2.0, WALL_TOP - 0.004), None, 0.05)
+    b.box((0, TILE * 1.98, (WALL_TOP + BLOCK[1]) / 2), (TILE * 2.0, TILE * 2.0, WALL_TOP + BLOCK[1] - 0.004), None, 0.05)
     b.done('block', mat, None, 30)
     f = Solids()
     for i in range(-3, 8):
@@ -216,9 +223,9 @@ def hide():
     big, mid, fine = s.noise(p, 2.2, 5), s.noise(p, 11, 9, 0.68), s.noise(p, 85, 5, 0.7)
     point = s.node('NewGeometry').outputs['Pointiness']
     col = s.mix(s.ramp(s.add(s.mul(big, 0.5), s.mul(mid, 0.5)), 0.3, 0.7), (0.010, 0.009, 0.0088), (0.040, 0.036, 0.034))
-    col = s.mix(s.mul(s.ramp(point, 0.53, 0.62), s.ramp(mid, 0.4, 0.6)), col, (0.085, 0.080, 0.075))
+    col = s.mix(s.mul(s.ramp(point, 0.53, 0.62), s.ramp(mid, 0.4, 0.6)), col, (0.050, 0.046, 0.043))
     lie = s.mul(s.ramp(s.up(), 0.35, 0.95), s.ramp(mid, 0.4, 0.62))
-    col = s.mix(s.mul(lie, 0.5), col, (0.075, 0.050, 0.032))
+    col = s.mix(s.mul(lie, 0.3), col, (0.045, 0.032, 0.022))
     veins = s.ramp(s.cells(p, 7, 'DISTANCE_TO_EDGE'), 0.0, 0.035)
     h = s.add(s.add(s.mul(mid, 0.8), s.mul(fine, 0.28)), s.mul(veins, 0.35))
     return s.out(col, s.ramp(mid, 0.3, 0.7, 0.62, 0.9), 0, s.bump(h, 0.014, 1.0), 0.45)
@@ -390,11 +397,13 @@ class Searchlight:
             f.bolt((at[0] + math.cos(a) * 0.085, at[1] + math.sin(a) * 0.085, WALL_TOP + 0.01), (0, 0, 1), 0.011)
         f.tube(bezier((at[0], at[1] + 0.22, at[2]), (at[0], at[1] + 0.5, at[2] - 0.1), (at[0] + 0.15, at[1] + 0.35, WALL_TOP + 0.5), (at[0] + 0.1, at[1] + 0.3, WALL_TOP), 24), 0.013, 8)
         f.done('fork', mat, None, 35)
-        g = Shader('lamp-glass')
+        g = Shader(f'lamp-glass-{at[0]:.1f}')
         p = g.at()
         dirt = g.ramp(g.noise(p, 9, 6, 0.65), 0.3, 0.7, 0.55, 1.1)
         r = g.node('VectorMath', {0: p}, operation='LENGTH').outputs['Value']
-        g.shine(color, g.mul(g.mul(dirt, g.ramp(r, size * 0.05, size * 0.9, 1.0, 0.06)), 60))
+        self.live = g.node('Value')
+        self.live.outputs[0].default_value = 1.0
+        g.shine(color, g.mul(g.mul(g.mul(dirt, g.ramp(r, size * 0.05, size * 0.9, 1.0, 0.06)), 60), self.live.outputs[0]))
         g.mat.cycles.emission_sampling = 'NONE'
         q = Solids()
         q.lathe((0, 0, 0), (0, 0, -1), [(size * 0.95, 0.075), (size * 0.6, 0.095), (size * 0.05, 0.105)], 32)
@@ -406,7 +415,11 @@ class Searchlight:
         bpy.context.collection.objects.link(self.lamp)
         self.lamp.parent, self.lamp.location = self.root, (0, 0, -0.16)
         self.lamp.visible_camera = False
+        self.full = power
         self.aim(target)
+
+    def dim(self, k):
+        self.power, self.lamp.data.energy, self.live.outputs[0].default_value = self.full * k, self.full * 20 * k, k
 
     def aim(self, target):
         self.target = np.array(target, float)

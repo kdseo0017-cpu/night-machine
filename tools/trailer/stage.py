@@ -171,7 +171,7 @@ class Stage:
             spots.append([*b['at'], *b['dir'], math.cos(b['angle']), math.cos(b['angle'] * 0.62), *b['color'], math.tan(b['angle'] * 1.08), 0.06])
         return dict(view=np.concatenate([np.array(cam.location), R[:, 0], R[:, 1], -R[:, 2], [tx, tx * 9 / 16]]),
                     spots=np.array(spots, np.float32).reshape(-1, 13), glows=np.array(s.glows(i / 24), np.float32).reshape(-1, 9),
-                    par=np.array([*s.air(i / 24), FAR], np.float32), fog=np.array(s.fog, np.float32), haze=s.haze, exposure=s.exposure, bodies=s.bodies)
+                    par=np.array([*s.air(i / 24), FAR, *s.blown(i / 24)], np.float32), fog=np.array(s.fog, np.float32), haze=s.haze, exposure=s.exposure, bodies=s.bodies)
 
 
 if __name__ == '__main__':
@@ -184,6 +184,10 @@ if __name__ == '__main__':
     t = time.time()
     stage = Stage(a)
     print(f'scene {time.time() - t:.1f} s', flush=True)
+    if ',' in a.frame:  # single frames
+        for f in map(int, a.frame.split(',')):
+            stage.run(f, f)
+        sys.exit()
     lo, _, hi = a.frame.partition('-')
     lo, hi = int(lo), int(hi or lo)
     if a.blur:

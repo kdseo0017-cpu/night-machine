@@ -124,10 +124,16 @@ class Beast(Horde):
         self.all.append(dict(parts=parts, objects=objects, act=act, at=at, face=face, size=size, look=look, seed=seed))
         self.move(self.all[-1], 0)
 
+    light = None  # (where it is, when they begin to see it)
+    blow = None  # (where the line starts, its direction, when)
+
     def move(self, b, frame):
         t, act, seed = frame / 24, b['act'], b['seed']
         h = lambda n, k: float(np.random.default_rng([seed, int(n) + 99, k]).random()) - 0.5
-        rate = {'wait': 1.3, 'stalk': 2.3, 'rear': 1.6}[act] * (1 + 0.3 * h(0, 1))
+        since = t - self.blow[2] if self.blow else -1
+        if since > -0.3:  # before the shot everything holds its breath
+            t = t - since - 0.3 + 0.04 * min(1, (since + 0.3) / 0.3)
+        rate = {'wait': 1.1, 'stalk': 1.75, 'rear': 1.4}[act] * (1 + 0.4 * h(0, 1))
         beat = t * rate + 10 * (h(0, 2) + 0.5)
         n, u = math.floor(beat), beat % 1
         e = 1 - (1 - min(1, u / 0.34)) ** 3  # nearly all of the way at once, then still
@@ -141,15 +147,32 @@ class Beast(Horde):
             R['up' + s] = [k * 0.10 * j(10 + k), 0.12 * j(13 + k), 0]
             R['low' + s] = [0, 0.10 * j(16 + k), 0]
         if act == 'stalk':
-            step = 0.20
-            go = step * (n - math.floor(10 * (h(0, 2) + 0.5)) + e)
+            # One forelimb carries while the other is thrown forward; the weight falls on it, the shoulders sink over it, the
+            # head follows late; the hind legs come after, out of step with the arms.
+            step, ease = 0.24, lambda v: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, v)))
+            go = step * (beat - 10 * (h(0, 2) + 0.5) - 0.85 * math.sin(2 * math.pi * u) / (2 * math.pi))
+            fall = math.exp(-((u - 0.10) / 0.13) ** 2) + math.exp(-((u - 1.10) / 0.13) ** 2)
+            planted = 1 if (n + 1) % 2 else -1  # the side that came down last
+            hind = (beat - 0.38) % 1, math.floor(beat - 0.38)
             for s, k in (('l', 1), ('r', -1)):
-                first = (n + (k > 0)) % 2
-                lift = math.sin(math.pi * e) if first else 0
-                R['up' + s] = [k * (0.35 * lift), (0.28 if first else -0.28) * (0.5 - e), 0]
-                R['low' + s] = [0, -0.45 * lift, 0]
-                R['leg' + s] = [0, (-0.3 if first else 0.3) * (0.5 - e), 0]
-            up += 0.03 * math.sin(math.pi * e)
+                swing = (n + (k > 0)) % 2
+                v = ease(u / 0.92)
+                lift = math.sin(math.pi * min(1, u / 0.92)) if swing else 0
+                R['up' + s] = [k * 0.32 * lift, (0.30 if swing else -0.30) * (0.5 - (v if swing else u)) * 1.0, 0]
+                R['low' + s] = [0, -0.50 * lift + 0.10 * fall * (k == planted), 0]
+                back = (hind[1] + (k > 0)) % 2
+                R['leg' + s] = [0, (0.34 if back else -0.34) * (0.5 - (ease(hind[0]) if back else hind[0])), 0]
+            R['body'] = [0.05 * h(0, 3) - planted * 0.075 * (fall - 0.4), 0.045 * fall + 0.012 * breath, planted * 0.06 * math.cos(math.pi * u)]
+            late = math.exp(-((u - 0.26) / 0.15) ** 2)
+            R['head'] = [0.05 * planted * late, 0.10 + 0.14 * late + 0.10 * h(0, 7), 0.25 * h(0, 8) + 0.05 * math.sin(beat * 1.9)]
+            up -= 0.045 * fall
+        if self.light and not b['look']:
+            # Each turns to the light in its own time, slowly, and not all.
+            q = min(1, max(0, (t - self.light[1] - 1.3 * (h(0, 30) + 0.5)) / 0.55))
+            q = q * q * (3 - 2 * q) * (1.0 if h(0, 31) < 0.3 else 0.35)
+            to = math.atan2(self.light[0][1] - b['at'][1], self.light[0][0] - b['at'][0]) - b['face']
+            to = max(-0.95, min(0.95, (to + math.pi) % (2 * math.pi) - math.pi))
+            R['head'] = [R['head'][0] * (1 - q), R['head'][1] * (1 - q) - 0.42 * q, R['head'][2] * (1 - q) + to * q]
         if act == 'rear':
             R['body'][1] -= 0.55
             R['head'][1] += 0.42
@@ -165,9 +188,27 @@ class Beast(Horde):
             R['head'] = [R['head'][0] * (1 - k), R['head'][1] * (1 - k) + 0.12 * k, R['head'][2] * (1 - k) + angle * 0.74 * k + 0.05 * j(9)]
             R['body'][2] += angle * 0.16 * k
             lift = 0.17 * k
+        thrown = Matrix.Identity(4)
+        if since > 0:
+            (ox, oy), (dx, dy), _ = self.blow
+            px, py = b['at'][0] - ox, b['at'][1] - oy
+            along, off = px * dx + py * dy, px * dy - py * dx
+            away = 1 if off > 0 else -1
+            q = math.exp(-(off / 2.9) ** 2) * (1 if along > 0 else math.exp(-(along / 2.5) ** 2))
+            v = max(0.0, since - 0.012 * abs(off))
+            for s, k in (('l', 1), ('r', -1)):  # it is torn off its limbs, or ducks
+                w = (1 - math.exp(-9 * v)) * min(1, 1.5 * q + 0.25)
+                R['up' + s] = [R['up' + s][0] + k * 0.75 * w * (0.6 + h(0, 40 + k)), R['up' + s][1] + 0.9 * w * h(0, 43 + k), 0]
+                R['low' + s] = [0, R['low' + s][1] - 0.8 * w * (0.7 + h(0, 46 + k)), 0]
+            R['head'] = [R['head'][0], R['head'][1] + 0.35 * w, R['head'][2] - 0.5 * w * h(0, 48)]
+            up -= 0.16 * w * (1 - q)
+            over = min(1.45, 2.3 * q) * (1 - math.exp(-(v / 0.24) ** 2)) + 0.05 * math.sin(v * 13) * math.exp(-3 * v) * q
+            slide, rise = 2.6 * q * (1 - math.exp(-2.8 * v)), max(0.0, q * (3.4 * v - 6.5 * v * v)) + 0.33 * b['size'] * math.sin(over)
+            side = (dy * away, -dx * away, 0)
+            thrown = Matrix.Translation((side[0] * slide, side[1] * slide, rise)) @ Matrix.Translation((*b['at'], 0)) @ Matrix.Rotation(over, 4, (-side[1], side[0], 0)) @ Matrix.Translation((-b['at'][0], -b['at'][1], 0))
         c, s = math.cos(b['face']), math.sin(b['face'])
         x, y = b['at'][0] + c * go * b['size'], b['at'][1] + s * go * b['size']
-        root = Matrix.Translation((x, y, float(relief(np.array(x), np.array(y))) + up)) @ Matrix.Rotation(b['face'], 4, 'Z') @ Matrix.Scale(b['size'], 4)
+        root = thrown @ Matrix.Translation((x, y, float(relief(np.array(x), np.array(y))) + up)) @ Matrix.Rotation(b['face'], 4, 'Z') @ Matrix.Scale(b['size'], 4)
         done = {}
         for name, (parent, pivot, _) in b['parts'].items():
             p = Matrix.Translation(pivot)

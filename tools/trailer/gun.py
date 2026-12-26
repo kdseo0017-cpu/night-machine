@@ -73,7 +73,17 @@ def steel(name, tint=None, worn=0.5, dust=0.6, metal=0.0, fine=1.0, hot=False):
         burn = s.ramp(s.noise(p, 6.5, 9, 0.75), 0.52, 0.6)
         col = s.scale(col, s.lerp(s.mul(inner, burn), 1.0, 0.22))
     n = s.bump(h, 0.0026, 0.9, round_)
-    return s.out(col, rough, s.lerp(s.mul(bare, s.inv(lie)), metal, 1.0), n, 0.45)
+    light = power = None
+    if hot:  # after a shot the faces between the rails glow as iron does, in spots, and cool from the edges
+        heat = s.node('Value')
+        heat.name = heat.label = 'heat'
+        heat.outputs[0].default_value = 0.0
+        # Heat has no sharp edges: broad and soft, most of it toward the mouth.
+        spots = s.mul(s.ramp(s.noise(p, 1.5, 1.5, 0.4), 0.30, 0.72, 0.30, 1.0), s.ramp(s.node('SeparateXYZ', {0: p}).outputs[0], 0.7 * TILE, 3.6 * TILE, 0.06, 1.0))
+        k = s.mul(s.mul(s.ramp(y, (GAP + 0.05) * TILE, (GAP - 0.02) * TILE), spots), heat.outputs[0])
+        light, power = s.mix(s.ramp(k, 0.05, 0.9), (1.0, 0.16, 0.018), (1.0, 0.31, 0.055)), s.mul(s.mul(k, s.ramp(mid, 0.25, 0.7, 0.55, 1.05)), 0.30)
+        s.mat.cycles.emission_sampling = 'NONE'
+    return s.out(col, rough, s.lerp(s.mul(bare, s.inv(lie)), metal, 1.0), n, 0.45, light, power)
 
 
 def plain(name, col, rough, metal=0.0, grain=60, lift=0.0012, dust=0.5):
@@ -109,6 +119,7 @@ class Railgun:
             self.ring()
             self.belly()
             self.deck()
+            self.foot()
 
     # ---- the game's body
 
@@ -139,7 +150,9 @@ class Railgun:
         # Torn, not even: it burns in shreds, and lower in the gap more than at its rim.
         z = s.node('SeparateXYZ', {0: p}).outputs[2]
         flick = s.mul(s.ramp(s.noise(s.at((0.5, 1, 1)), 15, 6, 0.75), 0.42, 0.72, 0.02, 1.6), s.ramp(z, (UP - 0.24) * TILE, (UP + 0.16) * TILE, 1.25, 0.12))
-        s.shine(s.mix(s.ramp(k, 0.8, 5), (0.02, 0.17, 1.0), (0.30, 0.62, 1.0)), s.mul(k, flick))
+        self.ember = s.node('Value')
+        self.ember.outputs[0].default_value = 0.0
+        s.shine(s.mix(self.ember.outputs[0], s.mix(s.ramp(k, 0.8, 5), (0.02, 0.17, 1.0), (0.30, 0.62, 1.0)), (1.0, 0.20, 0.03)), s.mul(k, flick))
         s.mat.cycles.emission_sampling = 'NONE'
         tri = idx[cells]
         self.cells = mesh('cells', pos[tri].reshape(-1, 3), np.arange(len(tri) * 3).reshape(-1, 3), s.mat, parent=self.gun)
@@ -207,7 +220,57 @@ class Railgun:
         for i, (o, u) in enumerate(self.glow):
             o.data.energy = 30 * self.burning(u, charge) * bright * hum(i) * (1.35 - 0.8 * u) * (0.6 + 0.8 * float(vnoise(np.array([u * 3.2, time * 5.0, 0]), 7)))
 
+    def fire(self, turn, levels, heat, kick, time):
+        """For the shot itself: how brightly each of the twenty coils burns, how hot the rails are, how far they are thrown back."""
+        self.table.rotation_euler, self.gun.location = (0, 0, turn), (-0.5 * TILE * kick, 0, 0)
+        torn = 0.35 + 1.3 * vnoise(np.stack([np.arange(20) * 0.16, np.full(20, time * 5.0), np.zeros(20)], -1), 7)
+        k = levels * torn * np.linspace(1.35, 0.7, 20) * 0.13
+        self.ember.outputs[0].default_value = 1.0 if heat > 0 else 0.0
+        if heat > 0:
+            k = heat ** 1.6 * 0.025 * (0.2 + 1.5 * vnoise(np.stack([np.arange(20) * 0.4, np.full(20, 3.0), np.zeros(20)], -1), 5))
+        k[18:] *= (0.4, 0.0)
+        self.cells.data.attributes['burn'].data.foreach_set('value', k[self.cell_of].astype(np.float32))
+        self.cells.data.update()
+        self.rail.node_tree.nodes['heat'].outputs[0].default_value = heat
+        self.now = np.interp([u * 19 for _, u in self.glow], np.arange(20), levels)
+        for (o, u), v in zip(self.glow, self.now):
+            o.data.color = (1.0, 0.22, 0.04) if heat > 0 else (0.10, 0.36, 1.0)
+            o.data.energy = 3.0 * heat ** 2 * (0.3 + 0.7 * u) if heat > 0 else 30 * v * (1.35 - 0.8 * u)
+
     # ---- what a near view needs
+
+    def foot(self):
+        """It sits broad on its block: a skirt of eight thick plates that stands fast, and on it the drum that turns."""
+        skirt, drum, bolts, turning = Solids(), Solids(), Solids(), Solids()
+        T, wide = TILE, 1 / math.cos(math.pi / 8)
+        skirt.lathe((0, 0, 0), (0, 0, 1), [(r * T * wide, h * T) for r, h in ((0.985, 0.02), (0.985, 0.13), (0.965, 0.15), (0.865, 0.43), (0.835, 0.45), (0.76, 0.45))], 8, math.pi / 8)
+        for i in range(8):
+            a = i * math.pi / 4
+            d, e = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
+            up = np.array([0, 0, 0.28]) - d * 0.10
+            up /= np.linalg.norm(up)
+            n = np.cross(e, up)
+            for s in np.linspace(-0.66, 0.66, 6):
+                for v in (0.175, 0.405):
+                    r = 0.965 - 0.10 * (v - 0.15) / 0.28
+                    bolts.bolt(d * r * T + e * s * r * 0.80 + np.array([0, 0, v * T]), n, 0.017, s)
+            c = (d * 0.915 + np.array([0, 0, 0.29])) * T  # a rib over every corner, a cover on every plate
+            skirt.box(c + n * 0.012, (0.62, 0.30, 0.03), (e, up, n), 0.008)
+            b = a + math.pi / 8
+            f, g_ = np.array([math.cos(b), math.sin(b), 0]), np.array([-math.sin(b), math.cos(b), 0])
+            lo, hi = f * 0.975 * wide * T + np.array([0, 0, 0.14 * T]), f * 0.865 * wide * T + np.array([0, 0, 0.44 * T])
+            w = (hi - lo) / np.linalg.norm(hi - lo)
+            skirt.box((lo + hi) / 2, (0.11, np.linalg.norm(hi - lo), 0.07), (g_, w, np.cross(g_, w)), 0.01)
+        drum.lathe((0, 0, 0), (0, 0, 1), [(r * T, h * T) for r, h in ((0.80, 0.455), (0.80, 0.50), (0.755, 0.515), (0.755, 0.70), (0.80, 0.73), (0.80, 0.79))], 64)
+        for i in range(24):
+            a = i * math.pi / 12
+            d, e = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
+            drum.box(d * 0.775 * T + np.array([0, 0, 0.61 * T]), (0.075, 0.035, 0.36), (d, e, np.array([0, 0, 1.0])), 0.006)
+            turning.bolt(d * 0.80 * T + e * 0.19 + np.array([0, 0, 0.76 * T]), d, 0.014, i)
+        skirt.done('skirt', self.dark, self.root, 30)
+        bolts.done('skirt-bolts', self.bare, self.root)
+        drum.done('drum', self.dark, self.table, 30)
+        turning.done('drum-bolts', self.bare, self.table)
 
     def house(self):
         weld, bolts, plates = Solids(), Solids(), Solids()

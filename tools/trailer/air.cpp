@@ -45,14 +45,27 @@ inline float look(V p) {
   float c1 = (a(i, j, K) * (1 - u) + a(I, j, K) * u) * (1 - v) + (a(i, J, K) * (1 - u) + a(I, J, K) * u) * v;
   return c0 * (1 - w) + c1 * w;
 }
-struct Air { float thick, low, height, rough, time, wx, wy; };
+struct Air { float thick, low, height, rough, time, wx, wy, age, ox, oy, dx, dy, blown; };
+/** Dust that a shot has torn off the ground along its line: two walls of it that roll away to both sides, thin out and hang. */
+inline float torn(V p, const Air &a) {
+  const float x = p.x - a.ox, y = p.y - a.oy, along = x * a.dx + y * a.dy, off = x * a.dy - y * a.dx, side = off < 0 ? -1.f : 1.f;
+  if (along < -2.5f || p.z > 6) return 0;
+  const float r = 0.4f + 4.4f * (1 - std::exp(-1.5f * a.age)), w = 0.6f + 1.5f * (1 - std::exp(-1.4f * a.age)), H = 0.30f + 2.1f * (1 - std::exp(-1.7f * a.age));
+  const float d = (std::fabs(off) - r) / w, z = std::max(0.f, p.z) / H, f = off / (r + 0.4f);
+  const float form = (std::exp(-d * d) + 0.35f * std::exp(-f * f)) * std::exp(-z * z);
+  if (form < 0.004f) return 0;
+  const V q{p.x - a.dy * side * r * 0.85f, p.y + a.dx * side * r * 0.85f, p.z - 0.8f * H + 0.3f * side};
+  const float n = 0.55f * look(q * (1 / 5.1f)) + 0.45f * look((q + V{1.7f, 3.3f, 0.4f * a.age}) * (1 / 1.7f));
+  const float s = std::clamp((along + 2.5f) / 4, 0.f, 1.f);
+  return a.blown * std::min(1.f, a.age / 0.09f) * std::exp(-0.45f * a.age) * s * s * (3 - 2 * s) * form * std::clamp((n - 0.40f) * 6, 0.f, 1.7f);
+}
 /** How thick the dust is at a place: heavier near the ground, in drifts that the wind carries along. */
 inline float dust(V p, const Air &a) {
   V q{p.x - a.wx * a.time, p.y - a.wy * a.time, p.z * 1.6f - 0.10f * a.time};
   float big = look(q * (1 / 9.f)), small = look((q + V{3.1f, 7.7f, 1.3f - 0.2f * a.time}) * (1 / 2.3f));
   float n = std::max(0.f, (0.62f * big + 0.38f * small - 0.5f) * a.rough + 0.5f) * 2;
   n = n * n * 0.6f + n * 0.4f;
-  return a.thick * n * (1 + a.low * std::exp(-std::max(0.f, p.z) / a.height));
+  return a.thick * n * (1 + a.low * std::exp(-std::max(0.f, p.z) / a.height)) + (a.age > 0 ? torn(p, a) : 0.f);
 }
 inline float phase(float c, float g) { float d = 1 + g * g - 2 * g * c; return (1 - g * g) / (d * std::sqrt(d)) * 0.0796f; }
 }  // namespace
@@ -60,10 +73,11 @@ inline float phase(float c, float g) { float d = 1 + g * g - 2 * g * c; return (
 extern "C" {
 /** Along the ray of every pixel. cam: eye 3, right 3, up 3, forward 3, tan of half the view across and up.
  *  spots: 13 each: at 3, direction 3, cos outer, cos inner, colour 3, tan of the shadow map, bias. maps: S x S depths along each axis.
- *  glows: 9 each: at 3, colour 3, softness, how much the dust shows in it, how far it reaches. air: thick, low, height, rough, time, wind 2, far. sky: 3. */
+ *  glows: 9 each: at 3, colour 3, softness, how much the dust shows in it, how far it reaches. air: thick, low, height, rough, time, wind 2, far, then the dust of a shot:
+ *  seconds since (below 0: none), where its line begins 2, its direction 2, how thick. sky: 3. */
 void march(int w, int h, const float *depth, const float *cam, int ns, const float *spots, int S, const float *maps, int ng, const float *glows, const float *par, const float *sky, int steps, float *light, float *through) {
   fill();
-  const Air air{par[0], par[1], par[2], par[3], par[4], par[5], par[6]};
+  const Air air{par[0], par[1], par[2], par[3], par[4], par[5], par[6], par[8], par[9], par[10], par[11], par[12], par[13]};
   const float far = par[7];
   auto vec = [](const float *p) { return V{p[0], p[1], p[2]}; };
   const V eye = vec(cam), right = vec(cam + 3), up = vec(cam + 6), fwd = vec(cam + 9);
@@ -74,7 +88,7 @@ void march(int w, int h, const float *depth, const float *cam, int ns, const flo
     d = d * (1 / len);
     const float jit = (mix(x * 1973u + y * 9277u + uint32_t(par[4] * 24 + 0.5f) * 26699u) & 0xffff) / 65535.f;
     // What the dust takes away on the way to the eye, at a few places along the ray.
-    constexpr int K = 12;
+    constexpr int K = 24;
     float tau[K + 1] = {0};
     for (int i = 0; i < K; i++) { float a = end * i * i / (K * K), b = end * (i + 1) * (i + 1) / (K * K); tau[i + 1] = tau[i] + (b - a) * dust(eye + d * ((a + b) / 2), air); }
     auto seen = [&](float t) { float u = std::sqrt(std::clamp(t / end, 0.f, 1.f)) * K; int i = std::min(K - 1, int(u)); return std::exp(-(tau[i] + (tau[i + 1] - tau[i]) * (u - i))); };
