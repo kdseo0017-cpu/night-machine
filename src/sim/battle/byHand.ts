@@ -3,17 +3,22 @@
  * or out of the turret's range; whenever the turret does not see it, it aims by itself and comes back later. Which kinds of
  * turrets take such an order is a property of the weapon (`byHand`).
  *
+ * A flame turret heats further than it looks for targets, so it can be pointed at a place on the ground as well [director
+ * 2026-12-26]: it burns that way whenever a monster stands in the cone, and aims by itself while none does. Sent to a monster
+ * that is out of its range, it is pointed at the place where that one stands.
+ *
  * Otters in combat gear take the same order [director 2026-12-26], and hold it in the same way from the place where they
  * stand. They never leave it for this; one that is sent elsewhere takes its target along, if it can hit it from there.
  */
 import type { WeaponDef } from '../../config';
 import type { CommandResult } from '../../core/types';
+import { inBounds } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import { at, type Battle, type Board } from './battle';
 import { isCalled } from './care';
 import { eyes, seen } from './derive';
 import { allEyes } from './eyes';
-import type { Monster, Otter } from './types';
+import type { BattleState, Monster, Otter } from './types';
 
 /** In a command: no monster, the turrets aim by themselves again. */
 export const NOBODY = -1;
@@ -26,6 +31,9 @@ export function inRange(g: Board, weapon: WeaponDef, tile: TileIndex, { x, y }: 
   const d2 = dx * dx + dy * dy;
   return d2 <= weapon.range * weapon.range && d2 >= weapon.minRange * weapon.minRange;
 }
+
+/** How far from its shooter a weapon does something, in tiles: a flame heats further than it looks for targets. */
+export const reachOf = (weapon: WeaponDef): number => (weapon.fire === 'flame' ? weapon.heatRange : weapon.range);
 
 /** The weapon of the working turret on a tile, if that kind can be aimed by hand. */
 export function handWeapon(g: Board, tile: TileIndex): WeaponDef | null {
@@ -57,33 +65,80 @@ export function aimedAt(g: Board, tile: TileIndex): Monster | null {
   return from.some((t) => seen(g.d, t, at(g, m))) ? m : null;
 }
 
-/** Why the turret on a tile cannot be sent to a monster, or null. */
-export function aimProblem(g: Board, tile: TileIndex, monster: number): string | null {
+/** The place on the ground that a turret was pointed at, or null. */
+export function placeOf(g: Board, tile: TileIndex): { x: number; y: number } | null {
+  const place = g.b.byPlace?.[String(tile)];
+  return place === undefined ? null : { x: place % g.d.width, y: Math.floor(place / g.d.width) };
+}
+
+/** Why the turret on a tile takes no orders at all, or null. */
+function deaf(g: Board, tile: TileIndex): string | null {
   if (!g.b.leverDown || !g.b.raid) return 'leverUp';
   const mount = g.map.mount[String(tile)];
   if (!mount) return 'noMount';
   if (mount.wrecked) return 'wrecked';
-  const weapon = handWeapon(g, tile);
-  if (!weapon) return 'notByHand';
-  if (monster === NOBODY) return null;
+  return handWeapon(g, tile) ? null : 'notByHand';
+}
+
+/** Why the turret on a tile cannot be sent to a monster, or null. */
+export function aimProblem(g: Board, tile: TileIndex, monster: number): string | null {
+  const problem = deaf(g, tile);
+  if (problem || monster === NOBODY) return problem;
   const m = g.d.byId.get(monster);
   if (!m) return 'noMonster';
-  return inRange(g, weapon, tile, m) ? null : 'outOfRange';
+  return orderFor(g, tile, m) ? null : 'outOfRange';
+}
+
+/** What becomes of an order at this monster: the turret is sent to it, or pointed at the place where it stands; null = neither. One that has broken in stands on no such place. */
+export function orderFor(g: Board, tile: TileIndex, m: Monster): { monster: number } | { place: TileIndex } | null {
+  const weapon = handWeapon(g, tile);
+  if (weapon && inRange(g, weapon, tile, m)) return { monster: m.id };
+  return weapon?.fire === 'flame' && g.d.deck[at(g, m)] !== 1 ? { place: at(g, m) } : null;
+}
+
+/** Why the turret on a tile cannot be pointed at a place, or null. How far away it is does not matter: it gives the direction. */
+export function placeProblem(g: Board, tile: TileIndex, place: TileIndex): string | null {
+  const problem = deaf(g, tile);
+  if (problem) return problem;
+  if (handWeapon(g, tile)?.fire !== 'flame') return 'monstersOnly';
+  return inBounds(g.map, place) && g.d.deck[place] !== 1 ? null : 'notGround';
+}
+
+/** Does a turret have this very order? `NOBODY` = it aims by itself. */
+export function hasOrder(g: Board, tile: TileIndex, order: { monster: number } | { place: TileIndex }): boolean {
+  const { byHand, byPlace } = g.b;
+  const key = String(tile);
+  return 'place' in order ? byPlace?.[key] === order.place : (byHand?.[key] ?? NOBODY) === order.monster && byPlace?.[key] === undefined;
+}
+
+/** Points every one of these flame turrets that can at a place on the ground. Refused only when none of them can. */
+export function orderPlace(g: Battle, tiles: readonly TileIndex[], place: TileIndex): CommandResult {
+  const problems = tiles.map((t) => placeProblem(g, t, place));
+  return give(g, tiles.filter((_, i) => problems[i] === null), () => ({ place }), problems[0]);
 }
 
 /** Sends every one of these turrets that can to a monster, or takes their orders back. Refused only when none of them can. */
 export function orderAim(g: Battle, tiles: readonly TileIndex[], monster: number): CommandResult {
   const problems = tiles.map((t) => aimProblem(g, t, monster));
-  const able = tiles.filter((_, i) => problems[i] === null);
-  if (able.length === 0) return no(problems[0] ?? 'noMount');
+  const m = g.d.byId.get(monster);
+  return give(g, tiles.filter((_, i) => problems[i] === null), (t) => (m && orderFor(g, t, m)) || { monster: NOBODY }, problems[0]);
+}
+
+function give(g: Battle, able: readonly TileIndex[], order: (tile: TileIndex) => { monster: number } | { place: TileIndex }, problem: string | null | undefined): CommandResult {
+  if (able.length === 0) return no(problem ?? 'noMount');
+  if (able.every((t) => hasOrder(g, t, order(t)))) return no('unchanged');
   const { b } = g;
-  const now = (t: TileIndex): number => b.byHand?.[String(t)] ?? NOBODY;
-  if (able.every((t) => now(t) === monster)) return no('unchanged');
-  if (monster === NOBODY) drop(g, (_, tile) => able.includes(tile));
-  else for (const t of able) (b.byHand ??= {})[String(t)] = monster;
+  // An order takes the place of the one before, of whichever kind.
+  for (const t of able) forgetTurret(g, t);
+  for (const t of able) {
+    const o = order(t);
+    if ('place' in o) (b.byPlace ??= {})[String(t)] = o.place;
+    else if (o.monster !== NOBODY) (b.byHand ??= {})[String(t)] = o.monster;
+  }
   return { ok: true };
 }
 
+/** Takes back the orders at monsters that are over. */
 function drop({ b }: Battle, gone: (monster: number, tile: TileIndex) => boolean): void {
   const { byHand } = b;
   if (!byHand) return;
@@ -97,8 +152,20 @@ export function forgetMonster(g: Battle, id: number): void {
   for (const o of g.b.otters) if (o.sentAt === id) o.sentAt = NOBODY;
 }
 
-/** A turret is gone, and its order with it. */
-export const forgetTurret = (g: Battle, tile: TileIndex): void => drop(g, (_, t) => t === tile);
+/** A turret is gone or gets another order: the one it has is over, of whichever kind. */
+export function forgetTurret(g: Battle, tile: TileIndex): void {
+  drop(g, (_, t) => t === tile);
+  const { byPlace } = g.b;
+  if (!byPlace) return;
+  delete byPlace[String(tile)];
+  if (Object.keys(byPlace).length === 0) delete g.b.byPlace;
+}
+
+/** The raid is over, or the lever goes up: nobody has an order any more. */
+export function forgetOrders(b: BattleState): void {
+  delete b.byHand;
+  delete b.byPlace;
+}
 
 /** Orders for whoever has left the range are over: the turret does not come back to it. */
 export function forgetFar(g: Battle): void {

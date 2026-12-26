@@ -877,7 +877,7 @@ export class Hud {
           return lock === '' ? text : `${text} ${lock}`;
         }
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
         return `${text} ${lacksText(board, this.cost(board, id))}`.trim();

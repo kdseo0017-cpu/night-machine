@@ -6,7 +6,8 @@
  */
 import type { Goods } from '../config';
 import type { Board } from '../sim/battle/battle';
-import { aimedAt } from '../sim/battle/byHand';
+import { aimedAt, placeOf } from '../sim/battle/byHand';
+import { heldAt } from '../sim/battle/guns';
 import { FOUR, frontOf, modulesOf, objectDef, seen } from '../sim/battle/derive';
 import { deviceStatus, homeLine, paceHere, tankLevel } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
@@ -494,7 +495,7 @@ export class Show {
           m.fired = 0;
           m.aim = to;
           m.held = 0.8;
-          this.cues?.flamed?.(e.shooter, from, m.angle, cfg.weapons[e.weapon]?.range ?? 0, holds);
+          this.cues?.flamed?.(e.shooter, from, m.angle, cfg.weapons[e.weapon]?.heatRange ?? 0, holds);
           break;
         }
         case 'shell.fired': {
@@ -1011,6 +1012,14 @@ export class Show {
       if (v.fired < GUN.hold) continue;
       if (fed && weapon) {
         // It looks at whom it will fire at next: while it aims before its first shot, and when the last one has fallen.
+        const held = heldAt(board, weapon, tile);
+        if (held) {
+          v.target = -1;
+          v.aim = { x: held.x + 0.5, y: held.y + 0.5 };
+          v.held = 0.8;
+          this.swing(v, Math.atan2(v.aim.y - y, v.aim.x - x), dt, 1);
+          continue;
+        }
         const sent = aimedAt(board, tile);
         if (v.look <= 0 || !this.monsters.has(v.target) || (sent && sent.id !== v.target)) {
           v.look = arc ? 4 * GUN.look : GUN.look;
@@ -1027,6 +1036,12 @@ export class Show {
       v.target = -1;
       if (v.held < 0) v.aim = null;
       if (b.leverDown && b.raid && v.held < 0) {
+        const place = placeOf(board, tile);
+        if (place) {
+          v.angle = turn(v.angle, Math.atan2(place.y + 0.5 - y, place.x + 0.5 - x), dt * 2.4);
+          v.turning = 0;
+          continue;
+        }
         // No target: it sweeps toward the raid's side, but never back over the base.
         const side = Math.atan2(b.raid.dirY, b.raid.dirX);
         // On a corner of the deck two sides are open.
