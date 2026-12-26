@@ -113,11 +113,11 @@ const HIGH = 12;
 /** The light that a stretch of the way sheds on what lies under it: how far, how strong, and from what share of its
  * height, or the band on the ground would be too wide to be seen as one. [Claude, for testing] */
 const SHED = { reach: 7, k: 17, low: 0.26 };
-const SPIT: Burst = { out: [2, 8], up: [2.2, 6.5], size: [0.05, 0.17], life: 1.3, hot: 1, glow: 1.2, color: [0.06, 0.05, 0.045], tone: [0.7, 1.4], from: 0.35 };
+const SPIT: Burst = { out: [2, 8], up: [2.2, 6.5], size: [0.05, 0.17], life: 1.3, hot: 1, glow: 0.62, color: [0.06, 0.05, 0.045], tone: [0.7, 1.4], from: 0.35 };
 const SPLASH: Burst = { out: [5, 15], up: [4, 10], size: [0.08, 0.2], life: 2.4, hot: 1, glow: 1.3, color: [0.07, 0.055, 0.05], tone: [0.7, 1.4], from: 0.4 };
 const LIFT: Burst = { out: [0.3, 2.6], up: [3.5, 7.5], size: [0.14, 0.42], life: 1.6, hot: 0.55, glow: 0.7, color: [0.2, 0.15, 0.11], tone: [0.5, 1.3], from: 0.3 };
 /** The same at the edge of a core: dark against the white, only some of them glowing. */
-const CHIP: Burst = { ...LIFT, out: [1, 6.5], up: [2.5, 7], hot: 0.2, color: [0.05, 0.045, 0.04] };
+const CHIP: Burst = { ...LIFT, out: [1, 6.5], up: [2.5, 7], hot: 0, color: [0.05, 0.045, 0.04] };
 /** Seconds before the blow from which on the place is lit from above. [Claude, for testing] */
 const PILOT = 2.6;
 /** Torn out of the ground at the foot and swept away low over it, as long as it burns. */
@@ -656,9 +656,10 @@ export class Great {
       b.streak(...p, ...q, 0.05 + 0.07 * hash2(i, 3, 101) ** 2, c, c * (0.95 - 0.3 * t), c * (0.88 - 0.6 * t));
     }
     // A narrow stream of embers rises over the hot middle.
+    const lit = 1 - 0.45 * this.day; // in the sun a spark that is as bright as by night is a white speck
     if (off > 0.2) for (let i = 0; i < 46 * Math.exp(-off * 0.12); i++) {
       const life = 1.8 + 1.8 * hash2(i, 1, 95), t = (now / life + hash2(i, 2, 95)) % 1, a = hash2(i, 3, 95) * Math.PI * 2, d = R * 0.45 * hash2(i, 4, 95) ** 0.6, c = (calm ? 0.8 : 1.2) * (1 - t) * Math.min(1, t * 8);
-      b.disc(x + Math.cos(a) * d + Math.sin(now * 1.7 + i) * 0.3 * t + 1.6 * t * t, y0 + 0.2 + 6 * t, y + Math.sin(a) * d - 0.8 * t, 0.09 + 0.06 * hash2(i, 5, 95), c * 4, c * 1.25, c * 0.22);
+      b.disc(x + Math.cos(a) * d + Math.sin(now * 1.7 + i) * 0.3 * t + 1.6 * t * t, y0 + 0.2 + 6 * t, y + Math.sin(a) * d - 0.8 * t, (0.09 + 0.06 * hash2(i, 5, 95)) * lit, c * 4 * lit, c * 1.25 * lit * lit, c * 0.22 * lit * lit);
     }
     if (off > 0.6) for (let i = 0; i < 4; i++) {
       const every = 1.7, n = Math.floor(off / every + i / 4), age = (off / every + i / 4 - n) * every, a = hash2(n, i, 61) * Math.PI * 2, d = R * 0.55 * hash2(n, i, 62) ** 0.6;

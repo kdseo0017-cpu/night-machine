@@ -11,6 +11,7 @@ import { HEAT } from '../gl/clouds';
 import { sharedUniforms } from '../gl/lit';
 import { RELIEF_PARS } from '../gl/relief';
 import { OVER } from './ribbon';
+import { SCAR } from './scar';
 
 /** How far the char and the cracks reach, and the dust that races away, in radii of the place. [Claude, for testing] */
 const REACH = 2.1, FAR = 3.3;
@@ -19,6 +20,8 @@ export const CORE = 0.6;
 /** The swells of dust: seconds after the blow; tiles they run at the most. [Claude, for testing] */
 export const SWELLS = [0, 1.6, 3.22] as const;
 const RUN = 12.5;
+/** The core eats its way out: shares of `CORE` at the blow and at the end, and the seconds a bite takes at every swell. [Claude, for testing] */
+const EAT = { first: 0.6, last: 1.02, bite: 0.55 };
 
 const VERT = /* glsl */ `
   uniform vec4 uAt; uniform vec2 uGone;
@@ -47,6 +50,9 @@ const FRAG = /* glsl */ `
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), r = g + vec2(h1(i + g), h1(i + g + 31.7)) - f; float d = dot(r, r); if (d < a) { b = a; a = d; n = h1(i + g + 71.3); at = p + r; } else b = min(b, d); }
     return vec4(sqrt(b) - sqrt(a), n, at);
   }
+  ${SCAR}
+  // 0-1: how far the core has eaten its way out: slowly all the while, and in bites when a swell runs out
+  float eaten() { return 0.25 * clamp(uOn / 4.8, 0.0, 1.0) + 0.75 * (${SWELLS.map((s) => `smoothstep(${s.toFixed(2)}, ${(s + EAT.bite).toFixed(2)}, uOn - 0.15)`).join(' + ')}) / ${SWELLS.length.toFixed(1)}; }
   // Sand and dust that race away low over the ground: a front, open and torn, with streaks of finite length behind it. Premultiplied.
   vec4 swell(vec2 at, float age, float seed) {
     float r = length(at); vec2 way = at / max(r, 0.3);
@@ -60,10 +66,13 @@ const FRAG = /* glsl */ `
       float u = fract(step1 + 0.5 * float(k)), w = 1.0 - abs(2.0 * u - 1.0); vec2 q = at - way * fast * (u - 0.5) + floor(step1 + 0.5 * float(k)) * 3.7 + 19.0 * float(k) + seed;
       for (int i = 0; i < 6; i++) { float n = (n2((q + way * 0.3 * (float(i) + jit)) * 2.4) * 0.5 + n2((q + way * 0.13 * (float(i) + jit)) * 6.1) * 0.5) * w; if (i < 3) near += n; else out1 += n; }
     }
-    float n = (near + out1) / 6.0, thick = smoothstep(0.45, 0.6, n + 0.1 * smoothstep(1.3, 0.0, d)) * band * smoothstep(1.7, 0.75, age);
+    float n = (near + out1) / 6.0, thick = smoothstep(0.33, 0.68, n + 0.12 * smoothstep(1.3, 0.0, d)) * band * smoothstep(1.7, 0.75, age);
     // its light comes from the core alone: the side that looks there is pale, the other one dark
     float shine = uCore * 1.7 / (1.0 + 0.028 * r * r) * clamp(0.55 + 2.6 * (near - out1) / 3.0 + 0.35 * smoothstep(0.0, 1.5, d), 0.12, 1.25);
-    vec3 c = mix(vec3(0.44, 0.31, 0.19), vec3(0.45, 0.35, 0.25), smoothstep(8.0, 3.0, r)) * (0.75 + 0.5 * n2(at * 11.0)) * (shine + (uAmbient + uSunCol * 0.7) * 0.45);
+    // grains, not paint: it is thinner here and there down to the smallest
+    vec2 along = at - way * r * 0.5; float grain = n2((along - way * step1 * 0.5) * 15.0 + seed) * 0.5 + n2(at * 27.0 - way * step1 * 4.0) * 0.5;
+    thick *= 0.72 + 0.5 * smoothstep(0.2, 0.8, grain);
+    vec3 c = mix(vec3(0.44, 0.31, 0.19), vec3(0.45, 0.35, 0.25), smoothstep(8.0, 3.0, r)) * (0.82 + 0.36 * grain) * (shine + (uAmbient + uSunCol * 0.7) * 0.45);
     float al = thick * 0.85;
     return vec4(c * al, al);
   }
@@ -81,9 +90,10 @@ const FRAG = /* glsl */ `
     float low = nmField(g).a, big = fb(at * 0.33 + 3.0), mid = fb(at * 0.9 + 11.0), fine = fb(at * 3.1 + 5.0);
     float rough = q * 0.72 + (big - 0.5) * 0.9 + (mid - 0.5) * 0.35, grow = smoothstep(0.0, 4.6, uOn);
     // char: thick in the middle, blown out in tongues
-    float tongue = fb(at / max(length(at), 0.3) * 3.4 + 23.0), burnt = smoothstep(1.55 + 0.9 * (tongue - 0.4), 0.75, rough) * smoothstep(0.05, 0.9, uOn);
-    vec3 day = uAmbient + uSunCol * 0.6, c = vec3(0.022, 0.02, 0.019) * day * (0.5 + fine) + vec3(0.2, 0.19, 0.18) * day * smoothstep(0.62, 0.8, mid) * 0.4;
-    float cover = burnt * (0.72 + 0.2 * fine);
+    float lod = nmRl; nmRl += 3.0; float deep = smoothstep(0.52, 0.36, nmField(g).a); nmRl = lod; // the same ground, blurred: near a crack
+    float burnt = scar(at, q, deep, smoothstep(0.05, 2.4, uOn));
+    vec3 day = uAmbient + uSunCol * 0.6, c = mix(vec3(0.05, 0.034, 0.023), vec3(0.021, 0.019, 0.018), smoothstep(0.35, 0.95, burnt)) * day * (0.45 + 1.1 * fine);
+    float cover = burnt * (0.62 + 0.3 * fine + 0.12 * mid) * mix(1.0, 0.8, smoothstep(0.5, 1.5, q));
     // the joints of the ground itself, and where it is hit hardest new ones between them
     vec2 bent = at + vec2(fb(at * 0.8), fb(at * 0.8 + 40.0)) * 1.6;
     float wide = max(0.0, 1.25 - rough) * (0.25 + 0.75 * grow);
@@ -106,7 +116,7 @@ const FRAG = /* glsl */ `
     float T = clamp((0.62 + 0.42 * melt - 0.22 * q + 0.2 * (mid - 0.5) - 0.1 * lake + 0.9 * slag) * exp(-0.15 * t / slow), 0.0, 1.0);
     vec3 glow = nmHeat(T) * pow(T, 3.4) * 7.5 * melt * (1.0 - 0.88 * skin * (1.0 - 0.7 * lake));
     // the ground round a joint is hot too, and glows long after
-    glow += vec3(1.0, 0.23, 0.03) * 0.16 * smoothstep(1.35, 0.4, rough) * (0.4 + fine) * exp(-0.3 * t) * smoothstep(0.1, 1.2, uOn);
+    glow += vec3(1.0, 0.23, 0.03) * 0.16 * smoothstep(1.15, 0.3, rough) * burnt * (0.4 + fine) * exp(-0.45 * t) * smoothstep(0.1, 1.2, uOn);
     float much = smoothstep(0.38, 0.66, fb(at * 0.36 + 71.0) + 0.1 * (1.0 - q)); glow *= mix(0.04 + 1.2 * much * much, 0.75, lake); // much here, hardly any there
     // deepest in the middle, where it runs together; outward the joints are thin and dim
     glow *= (0.3 + 0.9 * max(lake, smoothstep(0.95, 0.1, rough))) * 1.0;
@@ -115,7 +125,7 @@ const FRAG = /* glsl */ `
       float turn = fb(at / max(length(at), 0.3) * 1.9 + 47.0), starts = 0.35 + 2.3 * max(0.0, q - 0.45) + 3.4 * max(0.0, turn - 0.3), age = uOn - starts, runs = smoothstep(0.0, 0.5, age);
       float joints = max(max(own, large) * (0.3 + 0.7 * broken), small * broken * 0.8) * smoothstep(1.95, 1.3, q), hot = (uCore > 0.0 ? 1.15 * pow(joints, 4.5) : joints * joints) * runs * (0.85 + 0.5 * exp(-max(age, 0.0) * 2.0) + 0.75 * smoothstep(2.6, 4.8, uOn));
       vec3 white = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.95, 0.88), smoothstep(0.25, 0.9, hot)) * hot * 4.2;
-      float still = smoothstep(0.0, 0.12, uOff); glow = mix(white, glow, still); cover = max(cover, min(1.0, joints * runs));
+      float still = smoothstep(0.0, 0.12, uOff); glow = mix(white, glow, still); cover = max(cover, min(1.0, joints * runs) * (0.4 + 0.6 * max(burnt, smoothstep(0.0, 1.0, hot))));
     }
     // while it burns the ground boils in a ragged ring round its foot: broad blisters that swell and burst, no veins
     if (uOff < 0.35 && uCore <= 0.0) { float w = length(at) + (fb(at * 0.7 + 33.0) - 0.5) * 3.4, some = smoothstep(0.44, 0.6, fb(at * 0.5 + 51.0 + 0.12 * uTime)), ring = smoothstep(1.7, 2.5, w) * smoothstep(3.9, 2.9, w) * some, blister = fb(at * 1.7 + vec2(0.7, -0.5) * uTime) * 0.6 + fb(at * 4.1 - vec2(0.9, 0.6) * uTime) * 0.4; float b = ring * smoothstep(0.43, 0.6, blister) * smoothstep(0.35, 1.3, uOn) * smoothstep(0.35, 0.0, uOff); vec3 boil = nmHeat(0.5 + 0.45 * smoothstep(0.42, 0.72, blister)); boil = mix(vec3(1.0, 0.95, 0.88) * dot(boil, vec3(0.3, 0.59, 0.11)), boil, smoothstep(0.0, 0.12, uOff)); glow += boil * b * (0.6 + 2.2 * smoothstep(0.45, 0.7, blister)); cover = max(cover, b); }
@@ -126,18 +136,24 @@ const FRAG = /* glsl */ `
       // plates of very unequal size, or they would be a pattern
       vec2 bend = (at + 2.6 * (vec2(fb(at * 0.42 + 2.0), fb(at * 0.42 + 42.0)) - 0.5) + 0.3 * (vec2(n2(at * 2.3), n2(at * 2.3 + 33.0)) - 0.5)) * 1.3;
       vec4 pl = plate(bend); vec2 mid2 = at + (pl.zw - bend) / 1.3;
-      float reach = rim * (0.74 + 0.12 * smoothstep(0.0, 0.12, uOn) + 0.24 * smoothstep(0.3, 4.8, uOn)), inside = reach - length(mid2) - 0.4 * (pl.y - 0.5) - 0.9 * (fb(mid2 * 0.6 + 13.0) - 0.5);
+      float reach = rim * mix(${EAT.first.toFixed(2)}, ${EAT.last.toFixed(2)}, eaten()), inside = reach - length(mid2) - 0.4 * (pl.y - 0.5) - 0.9 * (fb(mid2 * 0.6 + 13.0) - 0.5);
       float white = smoothstep(0.0, 0.16, inside), line = smoothstep(0.13, 0.02, pl.x), hair = smoothstep(0.075, 0.02, pl.x);
-      // near its rim it is seen what burns: crusts of unequal size drift on the white and are eaten up
-      float crust = smoothstep(0.47, 0.52, fb(at * 1.7 + at / max(r, 0.4) * 0.8 * uOn + 27.0)) * smoothstep(0.42, 0.72, r / rim) * (1.0 - line);
-      vec3 burn = vec3(0.97, 0.99, 1.0) * mix(2.3, 0.1 + 0.4 * fine, crust * 0.95);
+      // Two tones: the hottest place, where the light comes down, and round it a white a little lower, on which the dark
+      // seams of what melts are drawn inward and grow finer, till they are eaten up.
+      float draw = 0.45 * exp(0.21 * uOn); vec2 q2 = at * draw + 1.2 * (vec2(fb(at * draw * 0.7 + 3.0), fb(at * draw * 0.7 + 63.0)) - 0.5) + 0.22 * (vec2(n2(at * draw * 3.0), n2(at * draw * 3.0 + 33.0)) - 0.5) + 17.0;
+      vec4 raft = plate(q2); float hub = smoothstep(0.75, 1.5, r + 0.7 * (fb(at * 1.3 - 0.4 * uOn + 7.0) - 0.5));
+      // here a seam gapes, there it is a hair, there it is closed
+      float gape = smoothstep(0.3, 0.6, fb(at * draw * 0.9 + 29.0)), seam = smoothstep(0.05 + 0.24 * gape, 0.03, raft.x) * smoothstep(0.02, 0.3, gape) * hub;
+      float crust = smoothstep(0.59, 0.64, fb(q2 * 1.1 + 27.0)) * smoothstep(0.5, 0.9, r / rim) * hub;
+      float tone = mix(2.3, 1.45, hub); tone = mix(tone, 0.08 + 0.25 * fine, max(seam, crust * 0.85));
+      vec3 burn = vec3(0.97, 0.99, 1.0) * mix(tone, 1.9, line * 0.8 * (1.0 - hub));
       // the plates next to it stand black in glowing joints, the nearer the wider; some already glow through
       float next = smoothstep(-0.35 - 3.4 * max(0.0, fb(mid2 * 0.42 + 60.0) - 0.3) * smoothstep(0.0, 1.2, uOn), -0.03, inside) * (1.0 - white), gap = smoothstep(0.02 + 0.11 * next, 0.0, pl.x) * next, through = smoothstep(0.55, 0.8, pl.y) * smoothstep(0.35, 0.75, fb(at * 2.4 - 1.1 * uTime)) * next;
       vec3 beside = vec3(1.0, 0.93, 0.84) * (2.6 * gap * (0.35 + 0.65 * smoothstep(0.3, 0.6, fb(at * 1.2 + 0.9 * uTime))) + 0.5 * through);
       glow = mix(glow * mix(1.0, 0.3, next), burn, white) + beside; c *= 1.0 - 0.7 * next;
       // a trace of the colours of a prism, only on its edge and only here and there
       float some = smoothstep(0.42, 0.62, fb(at * 0.7 + 0.25 * uTime + 81.0)), rimmed = smoothstep(0.75, 0.0, abs(inside));
-      glow += some * rimmed * (white * smoothstep(0.11, 0.03, pl.x) * vec3(-1.7, -0.9, 0.0) + (1.0 - white) * smoothstep(0.24, 0.05, pl.x) * vec3(0.75, 0.16, 0.0));
+      glow += some * rimmed * (white * smoothstep(0.11, 0.03, pl.x) * smoothstep(1.2, 1.8, burn.g) * vec3(-1.5, -0.8, 0.0) + (1.0 - white) * smoothstep(0.24, 0.05, pl.x) * vec3(0.75, 0.16, 0.0));
       glow = max(glow, 0.0) * uCore; cover = max(cover, max(white, smoothstep(0.0, 0.4, next) * 0.94));
     }
     float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
