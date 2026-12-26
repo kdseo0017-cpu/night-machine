@@ -5,20 +5,23 @@ import { edited, record, ticks, touches, type Battle } from './battle';
 import { forgetTurret } from './byHand';
 import { opensWayIn, rollForHole } from './breach';
 import { dropJobsAt } from './jobs';
+import { mountAt } from './mounts';
 import { releasePlaces } from './monsters';
 
-/** Wrecks the wall or door on a tile; the turret on it falls with it. */
+/** Wrecks the wall or door on a tile; the turret on it falls with it, a large one with any tile of its block. */
 export function wreck(g: Battle, tile: TileIndex): EditResult {
   const { b, map } = g;
   const key = String(tile);
-  const mount = map.mount[key];
-  const lostTurret = mount !== undefined && !mount.wrecked;
+  const mount = mountAt(g, tile);
+  const lostTurret = mount !== null && !mount.wrecked;
   const result = wreckTile(map, g.config, g.ctx.derived.map, tile);
   if (!result.ok) return result;
   delete b.damage[key];
-  delete b.aiming[key];
-  if (b.fires) delete b.fires[key];
-  forgetTurret(g, tile);
+  if (mount) {
+    delete b.aiming[String(mount.tile)];
+    if (b.fires) delete b.fires[String(mount.tile)];
+    forgetTurret(g, mount.tile);
+  }
   delete b.doors[key];
   dropJobsAt(g, tile);
   edited(g);

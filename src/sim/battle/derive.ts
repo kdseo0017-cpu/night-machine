@@ -107,7 +107,11 @@ export interface BattleDerived {
   hullTo: number;
   /** Sight already worked out, by viewer tile: `viewStamp * 2 + seen` per target tile. */
   views: Map<TileIndex, Int32Array>;
+  /** The ways in which guns stand that see differently from somebody on their tile: how many tiles they take, and whether over the outer wall. */
+  stands: { w: number; h: number; overLine: boolean }[];
   viewStamp: number;
+  /** The tiles of the outer wall that such a gun looks over, by viewer, as of the `viewStamp` they were worked out at. */
+  lines: Map<TileIndex, { stamp: number; tiles: Set<TileIndex> }>;
   /** The floor that hangs together with the generator (`mainDeck` in ./ways.ts); null = to be looked at anew. */
   main: { floor: ReadonlySet<TileIndex>; whole: boolean } | null;
   /** The same as far as locked doors let one go. */
@@ -307,6 +311,8 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     hull: null,
     hullTo: 0,
     views: new Map(),
+    stands: [],
+    lines: new Map(),
     viewStamp: 0,
     main: null,
     free: null,
@@ -655,15 +661,41 @@ export function seen(d: BattleDerived, viewer: TileIndex, target: TileIndex): bo
   const known = view[target] as number;
   if (known >> 1 === d.viewStamp) return (known & 1) === 1;
   const w = d.width;
-  const blocks: SightBlocks = (x, y) => x >= 0 && y >= 0 && x < w && y < d.height && d.sight[y * w + x] === 1;
-  const yes = seesTile(blocks, viewer % w, Math.floor(viewer / w), target % w, Math.floor(target / w));
+  const all = w * d.height;
+  const tile = viewer % all;
+  const stand = viewer < all ? undefined : d.stands[Math.floor(viewer / all) - 1];
+  let line = stand?.overLine ? d.lines.get(viewer) : undefined;
+  if (stand?.overLine && line?.stamp !== d.viewStamp) d.lines.set(viewer, (line = { stamp: d.viewStamp, tiles: linesAt(d, tile, stand.w, stand.h) }));
+  const blocks: SightBlocks = (x, y) => x >= 0 && y >= 0 && x < w && y < d.height && d.sight[y * w + x] === 1 && !line?.tiles.has(y * w + x);
+  const yes = seesTile(blocks, tile % w, Math.floor(tile / w), target % w, Math.floor(target / w), stand?.w, stand?.h);
   view[target] = d.viewStamp * 2 + (yes ? 1 : 0);
   return yes;
 }
 
 /** Whose eyes a gun of this kind has that stands, or would stand, with its top-left tile here: what `seen` takes as the viewer. */
-export function gunEye(_d: BattleDerived, _config: GameConfig, _def: string, tile: TileIndex): TileIndex {
-  return tile;
+export function gunEye(d: BattleDerived, config: GameConfig, def: string, tile: TileIndex): TileIndex {
+  const { w = 1, h = 1 } = config.buildings[def] ?? {};
+  const overLine = config.battle.weapons[def]?.overLine === true;
+  if (w * h === 1 && !overLine) return tile;
+  let way = d.stands.findIndex((x) => x.w === w && x.h === h && x.overLine === overLine);
+  if (way < 0) way = d.stands.push({ w, h, overLine }) - 1;
+  return (way + 1) * d.width * d.height + tile;
+}
+
+/**
+ * The outer wall that a block of tiles touches, or is a part of: the whole straight line through each such tile, both ways,
+ * until the wall turns [director 2026-12-26]. What stands there does not matter, a door, a wall or its rubble.
+ */
+function linesAt(d: BattleDerived, tile: TileIndex, w: number, h: number): Set<TileIndex> {
+  const out = new Set<TileIndex>();
+  const hull = (t: TileIndex): boolean => d.outer[t] === 1;
+  const block = Array.from({ length: w * h }, (_, i) => tile + Math.floor(i / w) * d.width + (i % w));
+  for (const t of new Set(block.flatMap((x) => [x, ...FOUR.map(([dx, dy]) => x + dy * d.width + dx)]))) {
+    if (!hull(t)) continue;
+    out.add(t);
+    for (const [dx, dy] of FOUR) for (let at = t + dy * d.width + dx; hull(at); at += dy * d.width + dx) out.add(at);
+  }
+  return out;
 }
 
 /** The tiles someone standing on `tile` looks from: a firing step adds every outer wall tile it touches. */

@@ -91,8 +91,8 @@ describe('what a gun behind the outer wall sees', () => {
     const t = make(LONG);
     putGun(t, GUN, MIDDLE, 1);
     expect(north(t, MIDDLE, 1, 2 * N)).toBe(2 * N);
-    // Neither side wall is touched, nor the one across.
-    expect([west(t, MIDDLE, 1, N - 2), sees(t, MIDDLE, 1, MIDDLE, N)]).toEqual([0, false]);
+    // Neither side wall is touched, nor the one across: there it sees only the tile that is in line with its wall.
+    expect([west(t, MIDDLE, 1, N), sees(t, MIDDLE, 1, -1, 0), sees(t, MIDDLE, 1, MIDDLE, N)]).toEqual([1, true, false]);
     // It fires at the farthest of them, from the middle of its block.
     const [m] = range(t, [[0, -1]]);
     expect(nearestTarget(board(t), t.at(MIDDLE, 1) % board(t).d.width + 0.5, t.b.deck.y + 1.5, WEAPON, [gunEye(board(t).d, t.config, GUN, t.at(MIDDLE, 1))])).toBe(m);
