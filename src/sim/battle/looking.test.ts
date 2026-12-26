@@ -42,12 +42,37 @@ describe('who sees whom', () => {
       const many = turn % 3 === 0 ? 0.1 : 0.02;
       for (const to of tiles) if (d.deck[to] !== 1) d.sight[to] = hash2(to, turn, 1) < many ? 1 : 0;
       if (turn % 4 === 0) for (const at of deck) if (hash2(at, turn, 2) < 0.1) d.sight[at] = d.sight[at] === 1 ? 0 : 1;
+      // A wall or two at a time, as in a battle: then what was seen elsewhere is kept.
+      if (turn % 4 === 2) for (let i = 0; i < turn / 2; i++) d.sight[deck[Math.floor(hash2(i, turn, 3) * deck.length)]!]! ^= 1;
       d.sightStale = true;
       const was = d.hullStamp;
       compare();
-      expect(d.hullStamp > was).toBe(turn % 4 === 0);
+      expect(d.hullStamp > was).toBe(turn % 2 === 0);
     }
     expect(Math.min(answers.yes, answers.no)).toBeGreaterThan(5000);
+  });
+
+  it('looks anew only where a wall fell near the way', () => {
+    const t = bench(seed, { start: { ...battleConfig.battle.start, modules } });
+    const { d, b } = readBattle(t.sim, t.world)!;
+    const at = (x: number, y: number): number => (b.deck.y + y) * d.width + b.deck.x + x;
+    const [viewer, near, far, wall] = [at(0, 4), at(8, 4), at(0, 8), at(6, 4)];
+    for (const to of [near, far]) seen(d, viewer, to);
+    // An answer nobody would give: it is still there afterwards only if nobody looked.
+    const view = d.hullViews.get(viewer)!;
+    const kept = view[far]! ^ 1;
+    view[far] = kept;
+    view[near]! ^= 1;
+    const lie = view[near]! & 1;
+    d.sight[wall]! ^= 1;
+    d.sightStale = true;
+    for (const to of [near, far]) seen(d, viewer, to);
+    expect(view[far]! & 1).toBe(kept & 1);
+    expect(view[near]! >> 1).toBe(d.hullStamp);
+    d.sight[wall]! ^= 1;
+    d.sightStale = true;
+    seen(d, viewer, near);
+    expect(view[near]! & 1).not.toBe(lie);
   });
 
   it('looks past the machine only once while it drives', () => {

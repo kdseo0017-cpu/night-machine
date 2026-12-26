@@ -113,6 +113,9 @@ export interface BattleDerived {
   stands: { w: number; h: number; overLine: boolean }[];
   viewStamp: number;
   hullStamp: number;
+  /** The last tiles of the machine that began or ceased to block sight, and the `hullStamp` from which on they did. An answer older than `hullFrom` is not worth keeping. */
+  hullTurns: { tile: TileIndex; stamp: number }[];
+  hullFrom: number;
   /** What `sight` was when the two stamps were made, and the shape of the deck; `sightStale` = it may have changed since. */
   sightWas: Uint8Array;
   sightShape: string;
@@ -327,6 +330,8 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     viewStamp: 0,
     hullViews: new Map(),
     hullStamp: 0,
+    hullTurns: [],
+    hullFrom: 0,
     sightWas: new Uint8Array(n),
     sightShape: '',
     sightStale: true,
@@ -672,8 +677,9 @@ export function around(d: BattleDerived, tile: TileIndex, from: TileIndex, guess
 /** Finds out what has changed of all that blocks sight: nothing, the ground only, as with every tile the machine drives, or the machine. */
 function lookAround(d: BattleDerived): void {
   const { width, height, sight, sightWas, deck, rocks } = d;
-  let hull = d.sightShape !== d.shape;
-  let any = hull;
+  const reshaped = d.sightShape !== d.shape;
+  const turned: TileIndex[] = [];
+  let any = reshaped;
   for (let y = 0; y < height; y++) {
     let row = 0;
     for (let x = 0; x < width; x++) {
@@ -681,7 +687,7 @@ function lookAround(d: BattleDerived): void {
       const is = sight[t] as number;
       if (is !== sightWas[t]) {
         any = true;
-        if (deck[t] === 1) hull = true;
+        if (deck[t] === 1) turned.push(t);
         sightWas[t] = is;
       }
       if (is === 1 && deck[t] !== 1) row++;
@@ -691,13 +697,38 @@ function lookAround(d: BattleDerived): void {
   d.sightShape = d.shape;
   d.sightStale = false;
   if (any) d.viewStamp++;
-  if (hull) d.hullStamp++;
+  if (!reshaped && turned.length === 0) return;
+  d.hullStamp++;
+  for (const tile of turned) d.hullTurns.push({ tile, stamp: d.hullStamp });
+  if (reshaped) d.hullTurns.length = 0;
+  for (const { stamp } of d.hullTurns.splice(0, d.hullTurns.length - TURNS)) d.hullFrom = stamp;
+  if (reshaped) d.hullFrom = d.hullStamp;
 }
+
+/** So many turned tiles are held against an old answer; to look anew costs about as much as a few dozen. */
+const TURNS = 24;
 
 /** So many tiles long is a piece of a line of sight for which the rocks around it are counted. */
 const PIECE = 4;
 /** So far beside the line between two middles `seesTile` asks for tiles, with half of the shooter's own size on top: the tile beside it, and the one across its corner. */
 const BESIDE = 2;
+
+/** Does an answer that was found at this `hullStamp` still hold? It does where nothing has turned near the way between the two since then. */
+function holds({ width, hullTurns, hullFrom }: BattleDerived, stamp: number, sx: number, sy: number, tx: number, ty: number, size: number): boolean {
+  if (stamp < hullFrom) return false;
+  const [dx, dy] = [tx - sx, ty - sy];
+  const wide = BESIDE + size / 2;
+  for (let i = hullTurns.length - 1; i >= 0; i--) {
+    const turn = hullTurns[i]!;
+    if (turn.stamp <= stamp) return true;
+    const x = (turn.tile % width) - sx;
+    const y = Math.floor(turn.tile / width) - sy;
+    // Does the straight way touch the square around that tile?
+    if (x < Math.min(0, dx) - wide || x > Math.max(0, dx) + wide || y < Math.min(0, dy) - wide || y > Math.max(0, dy) + wide) continue;
+    if (Math.abs(x * dy - y * dx) <= wide * (Math.abs(dx) + Math.abs(dy))) return false;
+  }
+  return true;
+}
 
 /** Is there nothing outside that could stand between the two? They may be told no though nothing does, never yes though something does. */
 function bareGround({ width, height, rocks }: BattleDerived, sx: number, sy: number, tx: number, ty: number, size: number): boolean {
@@ -755,11 +786,14 @@ function looks(d: BattleDerived, viewer: TileIndex, target: TileIndex): boolean 
   };
   if (d.deck[tile] !== 1) return past(true);
   const view = viewOf(d, d.hullViews, viewer);
-  let known = view[target] as number;
-  if (known >> 1 !== d.hullStamp) view[target] = known = d.hullStamp * 2 + (past(false) ? 1 : 0);
-  if ((known & 1) === 0) return false;
   const [sw, sh] = [stand?.w ?? 1, stand?.h ?? 1];
-  return bareGround(d, sx + (sw - 1) / 2, sy + (sh - 1) / 2, tx, ty, Math.max(sw, sh)) || past(true);
+  const [mx, my, size] = [sx + (sw - 1) / 2, sy + (sh - 1) / 2, Math.max(sw, sh)];
+  let known = view[target] as number;
+  if (known >> 1 !== d.hullStamp) {
+    const open = known >= 0 && holds(d, known >> 1, mx, my, tx, ty, size) ? (known & 1) === 1 : past(false);
+    view[target] = known = d.hullStamp * 2 + (open ? 1 : 0);
+  }
+  return (known & 1) === 1 && (bareGround(d, mx, my, tx, ty, size) || past(true));
 }
 
 /** Whose eyes a gun of this kind has that stands, or would stand, with its top-left tile here: what `seen` takes as the viewer. */
