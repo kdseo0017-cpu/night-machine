@@ -131,7 +131,7 @@ export class Embers {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
-    underSmoke(material, 'p.y', 'vCol');
+    underSmoke(material, 'p.y', 'vCol', 'b');
   }
 
   /** `at` = the moment it is born, on the clock of `show`. */
