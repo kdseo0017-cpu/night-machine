@@ -54,7 +54,7 @@ const ENDS = { near: 0.26, body: 0.3, aside: [0.56, 0.76] as const, past: 0.85, 
  * gas along them, and jets through the holes of the clamp, mostly on one side. Never the same twice; never a star or a cross. The flames of
  * three shots lie over one another, each comes and goes softly, so that the fire is torn but always as bright. `k` = how bright.
  */
-const FLAME = { life: 0.25, k: 0.7, great: [1.5, 2.3] as const, lean: [0.04, 0.42] as const, broad: [0.55, 0.95] as const, tongues: [2, 4] as const, long: [0.6, 1.6] as const, fan: 1.6, wide: [0.22, 0.46] as const, color: [2.5, 1.12, 0.26] as const, jets: [2, 4] as const, side: [0.5, 1.25] as const, gas: 5 };
+const FLAME = { life: 0.25, k: 0.48, great: [1.5, 2.3] as const, lean: [0.04, 0.42] as const, broad: [0.55, 0.95] as const, tongues: [2, 4] as const, long: [0.6, 1.6] as const, fan: 1.6, wide: [0.22, 0.46] as const, color: [2.5, 1.12, 0.26] as const, jets: [2, 4] as const, side: [0.5, 1.25] as const, gas: 5 };
 /** Grey smoke of the powder, pressed out to both sides: it gathers over the first seconds of fire and drifts off. Thin enough that nobody is lost behind it. */
 const GAS = { life: 2.7, out: [0.7, 1.7] as const, size: [0.4, 1.5] as const, alpha: 0.26, wind: [0.24, -0.12] as const };
 /**
@@ -62,7 +62,7 @@ const GAS = { life: 2.7, out: [0.7, 1.7] as const, size: [0.4, 1.5] as const, al
  * over the desert. It comes up with the first shots and then stays; it breathes and does not blink; it sinks slowly, so that
  * a change of target does not show in it, and turns after the barrel in `turns` seconds. `halo` = the glow at the mouth itself.
  */
-const GLOW = { near: 4.2, up: 0.25, down: 0.75, reach: 15, k: 25, more: 0.2, breath: 0.1, ahead: 1.6, over: 2.4, turns: 0.6, swing: 0.14, closest: 0.35, color: new THREE.Color('#ffdfb4'), halo: { size: 2.4, core: 0.75 } };
+const GLOW = { near: 4.2, up: 0.25, down: 0.75, reach: 15, k: 25, more: 0.2, breath: 0.1, ahead: 1.6, over: 2.4, turns: 0.6, swing: 0.14, closest: 0.5, color: new THREE.Color('#ffdfb4'), halo: { size: 2.4, core: 0.75 } };
 /** Hot barrels smoke: from this heat on, how long after the last shot, seconds between two wisps and how long each lives. */
 const HEAT = { from: 0.2, after: 0.2, until: 3.5, every: 0.08, life: 2.4, firing: 0.12 };
 /**
@@ -467,8 +467,8 @@ export class Streams {
       const p = reached(g.v, g.plan.mouth + 0.12, 0);
       const { size, core } = GLOW.halo;
       const dim = 1 - NEAR.dim * g.dims;
-      s.disc(p.x, WALL_H + g.plan.up + g.v.rise + 0.05, p.y, size, 0.5 * k * dim, 0.23 * k * dim, 0.05 * k * dim);
-      s.disc(p.x, WALL_H + g.plan.up + g.v.rise + 0.06, p.y, core, 2 * k * dim, 1.2 * k * dim, 0.4 * k * dim);
+      s.disc(p.x, WALL_H + g.plan.up + g.v.rise + 0.05, p.y, size, 0.32 * k * dim, 0.15 * k * dim, 0.03 * k * dim);
+      s.disc(p.x, WALL_H + g.plan.up + g.v.rise + 0.06, p.y, core, 1.3 * k * dim, 0.78 * k * dim, 0.26 * k * dim);
     }
     for (const c of this.cases) s.casing(c.x, c.h, c.y, c.floor, c.turn, c.seed, c.age, CASE.life, CASE.size, c.far);
     for (const w of this.wisps) {
