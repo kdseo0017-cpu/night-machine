@@ -58,7 +58,7 @@ export const MOUNTS: readonly Mount[] = [
   ofPack('rockets', '로켓', [2, 2], fire.make, 'tubes'),
   ofPack('autocannon', '기관포', [2, 2], autocannon.make, 'rotary'),
   ofPack('thermite', '테르밋포', [2, 2], thermite.make, 'rain'),
-  ofPack('pulse', '펄스', [1, 1], pulse.make, 'twin'),
+  ofPack('pulse', '펄스', [1, 1], pulse.make, 'three'),
   {
     id: 'rail', name: '레일건', tiles: [2, 3],
     make(stage, field) {

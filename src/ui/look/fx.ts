@@ -217,14 +217,17 @@ export interface Dying {
   thrown: Throw;
   /** 0-1. */
   heat: number;
+  /** One that broke while a field held it (`Guest.halts`): how high its pieces hang, in tiles, and how much farther apart they are, 0-1. */
+  up?: number;
+  loose?: number;
 }
 /** How far a shell throws a dead one, how high (tiles), and for how many seconds. [Claude, for testing] */
 const FLING = { far: 1.5, up: 0.8, seconds: 0.45 };
 /** Where a dying one is by now: along its throw, and how high. */
-export function flung({ x, y, age, thrown }: Dying): [number, number, number] {
+export function flung({ x, y, age, thrown, up = 0 }: Dying): [number, number, number] {
   const u = Math.max(0, Math.min(1, age / FLING.seconds));
   const d = thrown.k * FLING.far * (1 - (1 - u) ** 2);
-  return [x + Math.cos(thrown.angle) * d, y + Math.sin(thrown.angle) * d, thrown.k * FLING.up * 4 * u * (1 - u)];
+  return [x + Math.cos(thrown.angle) * d, y + Math.sin(thrown.angle) * d, thrown.k * FLING.up * 4 * u * (1 - u) + up];
 }
 
 /** What the effects need to know of the machine. */
@@ -260,6 +263,8 @@ export interface Guest {
   adapt?(tier: Tier): void;
   /** Where the searchlight of the gun at (x, y) looks now instead of at its target, and how strong it is. */
   sweep?(x: number, y: number): { x: number; y: number; k: number } | null;
+  /** How fast the time of one that falls apart goes on: 0 = its pieces hang where they are. */
+  halts?(g: Dying): number;
   /** How strongly the air over it wavers: 1 = as over burning oil. (The beam and its kin say it with a number named `heat`.) */
   hotAir?(): number;
   /** 0-1, how far the lamps of the base sink for it. */
@@ -520,7 +525,8 @@ export class LookFx {
     this.soil?.update(dt, show.ground, show.passed);
     for (const g of this.guests) g.update(dt, board, show);
     if (dt <= 0) return;
-    for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.waves, this.blasts] as const) for (const p of list) p.age += dt;
+    for (const list of [this.happenings, this.shots, this.thumps, this.waves, this.blasts] as const) for (const p of list) p.age += dt;
+    for (const p of this.dying) p.age += dt * this.guests.reduce((least, g) => Math.min(least, g.halts?.(p) ?? 1), 1);
     this.happenings = this.happenings.filter((p) => p.age < LIFE[p.kind]);
     this.dying = this.dying.filter((p) => p.age < (kitOf(p.def).gone ?? 1.2));
     this.shots = this.shots.filter((p) => p.age < (p.echo ? 0.07 : 1.2));
