@@ -209,7 +209,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
     }
   }
 
-  out.push(...checkGoods(world, config), ...checkTravel(world, config), ...checkResearch(world, config), ...checkDefence(world, config, ticked));
+  out.push(...checkGoods(world, config), ...checkTravel(world, config), ...checkResearch(world, config), ...checkDefence(world, config));
 
   // A door that stands open is about to close.
   for (const [key, base] of walls) {
@@ -220,7 +220,6 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
   const mostThere = Math.max(...Object.values(cfg.terrain).map((x) => x.amount));
   for (const [key, n] of Object.entries(b.land.left)) {
     if (!Number.isInteger(n) || n < 0 || n >= mostThere) out.push(`${n} pieces are left in the ground at ${key}`);
-    if (n === 0 && b.land.marked[key]) out.push(`the ground at ${key} is marked and there is nothing left`);
   }
   if (b.travel.phase === 'anchored') {
     for (const key of Object.keys(b.land.heaps)) {
@@ -283,7 +282,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
     if (o.dig) {
       if (b.leverDown || o.outfit !== 'work' || o.down) out.push(`otter ${o.id} digs in combat gear`);
       if (b.otters.some((x) => x !== o && x.dig?.tile === o.dig?.tile)) out.push(`two otters dig at ${o.dig.tile}`);
-      if (o.carry && cfg.terrain[standingAt(cfg, world.meta.seed, b, o.dig.tile, width, known)]?.item !== o.carry.item && b.land.marked[groundKey(b, o.dig.tile, width)]) out.push(`otter ${o.id} digs for something else than it carries`);
+      if (o.carry && (cfg.terrain[standingAt(cfg, world.meta.seed, b, o.dig.tile, width, known)]?.item ?? cfg.land.bare.item) !== o.carry.item && b.land.marked[groundKey(b, o.dig.tile, width)]) out.push(`otter ${o.id} digs for something else than it carries`);
     }
     const { wounds } = cfg;
     if (!(o.hp >= wounds.least && o.hp <= cfg.otter.hp) || (o.hp <= 0 && !o.down)) out.push(`otter ${o.id} has ${o.hp} health, down ${o.down}`);
@@ -302,7 +301,7 @@ export function checkBattle(world: World, config: GameConfig, ticked = true, kno
     if (o.job >= 0 && o.outfit !== 'work' && !(mends && o.swapping > 0)) out.push(`otter ${o.id} works in combat gear`);
     if (o.errand) {
       const { at, id } = o.errand;
-      if (!(at === 'job' ? b.jobs : b.objects).some((x) => x.id === id)) out.push(`otter ${o.id} is to do ${at} ${id}, which is gone`);
+      if (at === 'dig' ? !b.land.marked[groundKey(b, id, width)] : !(at === 'job' ? b.jobs : b.objects).some((x) => x.id === id)) out.push(`otter ${o.id} is to do ${at} ${id}, which is gone`);
       if (b.otters.some((x) => x !== o && x.errand?.at === at && x.errand.id === id)) out.push(`two otters are to do ${at} ${id}`);
       if (o.down || o.armed || b.leverDown || o.activity === 'cure') out.push(`otter ${o.id} is to do ${at} ${id} and cannot`);
     }
@@ -432,7 +431,6 @@ function checkGoods(world: World, config: GameConfig): string[] {
     ...b.jobs.map((j) => j.got),
     ...b.otters.flatMap((o) => (o.carry ? [{ [o.carry.item]: o.carry.amount }] : [])),
     ...b.otters.flatMap((o) => (o.meal && o.meal.from < 0 ? [{ [o.meal.item]: 1 }] : [])),
-    ...b.otters.flatMap((o) => (o.charge !== '' ? [{ [o.charge]: 1 }] : [])),
   ];
   const seen: Goods = {};
   for (const goods of holders()) {
@@ -477,7 +475,7 @@ function checkGoods(world: World, config: GameConfig): string[] {
       const n = (o.holds[item] ?? 0) + coming('object', o.id, item);
       // There is room for nothing everywhere.
       if (n === 0) continue;
-      const most = def?.fuelStore ? (worth(item) > 0 ? cfg.fuel.capacity : 0) : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : def?.gearRack ? (item === cfg.shock.charge ? cfg.shock.perGear * b.otters.length : 0) : def?.device ? Math.max(trayRoom(def.device, item), def.device.makes.includes(item) && def.device.takes?.item !== item ? Math.floor(def.device.outVolume / volume(item)) : 0) : 0;
+      const most = def?.fuelStore ? (worth(item) > 0 ? cfg.fuel.capacity : 0) : def?.tankVolume ? (cfg.items[item]?.fuel ? Math.floor(def.tankVolume / volume(item)) : 0) : def?.device ? Math.max(trayRoom(def.device, item), def.device.makes.includes(item) && def.device.takes?.item !== item ? Math.floor(def.device.outVolume / volume(item)) : 0) : 0;
       if (n > most) out.push(`object ${o.id} holds or expects ${n} ${item} of ${most}`);
     }
   }
@@ -875,6 +873,8 @@ export interface BattleMark {
   /** What was dug so far, and what each of those at a rock or vein has in its paws. */
   dug: Goods;
   digging: Record<string, Goods>;
+  /** Pieces left in what each of those is at, by ground; the last one has not been counted there before. */
+  seam: Record<string, number>;
   /** Tiles on which somebody builds or raises a wall. */
   walling: TileIndex[];
   /** Pieces otters were still to take from each tile. */
@@ -988,9 +988,13 @@ export function markBattle(b: BattleState, world: World, config: GameConfig): Ba
     records: b.records.length,
     loads: tileLoads(b, config.battle),
     planned: b.jobs.map((j) => j.tile),
-    defence: markDefence(b, world),
+    defence: markDefence(world),
     dug: { ...b.dug },
     digging: Object.fromEntries(b.otters.filter((o) => o.dig).map((o) => [String(o.id), o.carry ? { [o.carry.item]: o.carry.amount } : {}])),
+    seam: Object.fromEntries(b.otters.flatMap((o) => {
+      const key = o.dig ? groundKey(b, o.dig.tile, width) : '';
+      return key in b.land.left ? [[key, b.land.left[key] as number]] : [];
+    })),
     walling: b.jobs.filter((j) => j.layer === 'base' && j.kind !== 'demolish' && config.buildings[j.def]?.blocksMove === true && (base[String(j.tile)]?.wrecked ?? true)).map((j) => j.tile),
     picked: pickedFrom(b),
     resting: b.otters.filter((o) => step.offDuty.includes(o.id) && !atWork(o)).map((o) => o.id),
@@ -1098,6 +1102,8 @@ export function checkBattleStep(before: BattleMark, world: World, config: GameCo
       if (counted < (got[item] as number)) out.push(`${got[item]} ${item} dug, ${counted} counted`);
     }
   }
+  // What is dug out is marked no more: the bare ground under it is another order.
+  for (const [key, left] of Object.entries(before.seam)) if (left > 0 && b.land.left[key] === 0 && b.land.marked[key]) out.push(`the ground at ${key} is dug out and still marked`);
   // A field from which everything is pumped makes no rig faster.
   for (const [id, was] of Object.entries(before.plain)) {
     const now = after.plain[id];
@@ -1280,7 +1286,7 @@ export class IdleWatch {
       const reach = reachOf(g, o);
       return Object.keys(b.land.marked).some((key) => {
         const tile = tileOfGround(b, key, g.d.width, g.d.height);
-        if (b.otters.some((x) => x.dig?.tile === tile)) return false;
+        if (b.otters.some((x) => x.dig?.tile === tile || (x.errand?.at === 'dig' && x.errand.id === tile))) return false;
         return EIGHT.some(([dx, dy]) => !onDeck(b, g.d.width, tile + dy * g.d.width + dx) && reach.of(tile + dy * g.d.width + dx) < FAR) && this.roomFor(g) >= (1 + b.otters.filter((x) => x.dig || x.carry).length) * cfg.goods.carryVolume;
       });
     });
@@ -1385,8 +1391,7 @@ export class StuckWatch {
       for (const id of p.pushers) {
         const m = b.monsters.find((x) => x.id === id);
         const front = m ? m.y * width + m.x - back : -1;
-        // A shockwave holds it where it is.
-        if (m?.role !== 'push' || m.stunnedUntil > world.clock.tick) continue;
+        if (m?.role !== 'push') continue;
         // A free place at any wall within one step of a pusher outside.
         for (const [dx, dy] of isInside(b, width, m.y * width + m.x) ? [] : EIGHT) {
           const t = (m.y + dy) * width + m.x + dx;
@@ -1514,7 +1519,7 @@ export class StuckWatch {
 
   /** An order by hand makes a new beginning for the one that gets it, and for the one that has to make room for it. */
   private ordered(b: BattleState): void {
-    const all = new Map(b.otters.map((o) => [o.id, o.errand ? `${o.errand.at === 'job' ? 'job' : 'device'} ${o.errand.id}` : '']));
+    const all = new Map(b.otters.map((o) => [o.id, o.errand ? `${o.errand.at === 'object' ? 'device' : o.errand.at} ${o.errand.id}` : '']));
     for (const o of b.otters) {
       const doing = this.habits.get(o.id)?.doing;
       const moved = [...all].some(([id, what]) => id !== o.id && what !== '' && what === doing);

@@ -25,7 +25,7 @@ const MOTIONS: Record<string, readonly Motion[]> = {
 /** What things are shown doing, one after the other; what means nothing to a thing leaves it as it is. */
 const STATES: readonly Partial<KitState>[] = [
   {}, { works: true, tray: 0.5, busy: 1 }, { off: true }, { open: 1, opened: 1.5 }, { locked: 1 }, { used: true }, { joins: { left: true, right: true, front: false, back: false } },
-  { heat: 0.8 }, { slack: 1 }, { awake: 0 }, { fired: 0.05, shots: 1 }, { warm: 0.7 }, { fuel: 0.3, drive: 1 }, { fitted: 0.5 }, { lowered: 0, pumped: 1.3 }, { boxes: [1, 0, 0.5], charges: 2 },
+  { heat: 0.8 }, { slack: 1 }, { awake: 0 }, { fired: 0.05, shots: 1 }, { warm: 0.7 }, { fuel: 0.3, drive: 1 }, { fitted: 0.5 }, { lowered: 0, pumped: 1.3 }, { boxes: [1, 0, 0.5] },
 ];
 const doing = (motions: readonly Motion[], more: Partial<KitState> = {}): Partial<KitState>[] => motions.map((motion) => ({ motion, walked: 0.7, speed: 1, since: 0.3, done: 0.4, left: 0.2, every: 1.2, ...more }));
 
@@ -40,7 +40,7 @@ const APPROVED: Record<string, { kit: KitModule; w?: number; h?: number; states?
   rig: { kit: kitOf('rig'), w: 4, h: 2 },
   smelter: { kit: kitOf('smelter'), w: 2 },
   shard: { kit: kitOf('shard'), states: doing(MOTIONS.monster!) }, shelled: { kit: kitOf('shelled'), states: doing(MOTIONS.monster!) },
-  otter: { kit: CREW, states: [...doing(MOTIONS.otter!), ...doing(['idle', 'walk', 'ready', 'fire'], { geared: true }), ...doing(['ready', 'fire'], { geared: true, launcher: true })] },
+  otter: { kit: CREW, states: [...doing(MOTIONS.otter!), ...doing(['idle', 'walk', 'ready', 'fire'], { geared: true })] },
 };
 
 const mark = (parts: readonly unknown[]): string => createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 8);

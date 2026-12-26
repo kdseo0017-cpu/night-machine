@@ -119,6 +119,36 @@ describe('the moment it starts on a new tier', () => {
   });
 });
 
+describe('its light on the map', () => {
+  it('dies down when it stops, holds in a pause, and comes back when it runs', () => {
+    const { session, board } = setup();
+    const show = new Show(() => {}, () => {});
+    show.settle(session);
+    show.update(session, 0);
+    expect(show.surge).toBe(1);
+    board().b.fuel.running = false;
+    show.update(session, 0.5);
+    expect(show.surge).toBeGreaterThan(0);
+    expect(show.surge).toBeLessThan(1);
+    const before = show.surge;
+    session.paused = true;
+    show.update(session, 5);
+    expect(show.surge).toBe(before);
+    session.paused = false;
+    show.update(session, 5);
+    expect(show.surge).toBe(0);
+    expect(show.scene.source).toBe(0);
+    // A game that is loaded with it stopped begins dark.
+    const loaded = new Show(() => {}, () => {});
+    loaded.settle(session);
+    expect(loaded.surge).toBe(0);
+    expect(loaded.scene.source).toBe(0);
+    board().b.fuel.running = true;
+    show.update(session, 5);
+    expect(show.surge).toBe(1);
+  });
+});
+
 describe('the tree of projects', () => {
   it('shows every project once, to the right of all that come before it, no two at one place', () => {
     const board = new Session({ seed: 1, start: 'beginning' }).board();

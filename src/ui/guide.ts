@@ -2,6 +2,7 @@
 import type { Board } from '../sim/battle/battle';
 import { hourTicks, type Sky } from '../sim/battle/calendar';
 import { asksNothing, isDish } from '../sim/battle/food';
+import { markedTiles } from '../sim/battle/outside';
 
 export interface GuideLine {
   text: string;
@@ -49,7 +50,7 @@ export function guideLines(board: Board, built: boolean, sky: Pick<Sky, 'dark' |
     line('guide.turret', Object.keys(map.mount).length >= 2 && count((x) => x.firingStep) > 0),
     line('guide.food', count((x) => x.device?.column === 'cooking') > 0 && Object.keys(b.crops).length > 0 && Object.keys(b.targets).some((item) => isDish(board, item) && !asksNothing(board, item))),
     line('guide.rack', count((x) => x.rackVolume > 0) > 0),
-    line('guide.ore', (b.dug.ore ?? 0) > 0 || Object.keys(b.land.marked).length > 0),
+    line('guide.ore', (b.dug.ore ?? 0) > 0 || markedTiles(board).some((tile) => (board.d.land[tile] ?? 0) !== 0)),
     line('guide.smelter', count((x) => x.device?.makes.includes('steel') === true) > 0),
   ];
   // Leaving is no step to take in the weeks before: it comes with the notice.

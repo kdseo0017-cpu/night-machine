@@ -20,9 +20,10 @@ export interface Place {
   id: number;
 }
 
-/** The one thing the player has told an otter to do first: a plan, or a machine to work at. */
+/** The one thing the player has told an otter to do first: a plan, a machine to work at, or a marked tile to dig. */
 export interface Errand {
-  at: 'job' | 'object';
+  at: 'job' | 'object' | 'dig';
+  /** Job id, object id or tile. */
   id: number;
 }
 
@@ -205,9 +206,6 @@ export interface Monster extends Stride {
   did: number;
   /** Has not yet rolled for the holes that were already open when its raid started. */
   rollOnArrival: boolean;
-  /** After a shockwave: ticks at which it does something again, and at which it walks at its own pace again. */
-  stunnedUntil: number;
-  slowUntil: number;
 }
 
 /** A tile from which a wall or door is being struck, with its crowd. Exists only while a striker holds it. */
@@ -262,7 +260,7 @@ export interface Otter extends Stride {
   job: number;
   /** Id of the device whose place it holds, or -1. With a `haul` it is fetching what that device needs. */
   device: number;
-  /** The rock or vein outside it digs at, or is on its way to: its map tile, and thousandths of a tick worked on the next piece. */
+  /** The rock, the vein or the bare ground outside it digs at, or is on its way to: its map tile, and thousandths of a tick worked on the next piece. */
   dig: { tile: TileIndex; progress: number } | null;
   /** Crop tile it works on, or -1. */
   plot: TileIndex;
@@ -310,12 +308,6 @@ export interface Otter extends Stride {
   armed: boolean;
   /** Ticks until its gun is ready. */
   reload: number;
-  /** What its launcher is loaded with, an item; '' = nothing. Only in combat gear. */
-  charge: string;
-  /** It is on its way to a combat rack for a charge, or loading there: the tile it goes back to; -1 = it is not. */
-  refill: TileIndex;
-  /** The outer wall tile over which it lets off its launcher as soon as time passes; -1 = none. */
-  fires: TileIndex;
   /** Id of the monster the player has it shoot at; -1 = it aims by itself. Only in combat gear, on its feet and called to fight. */
   sentAt: number;
   // Skills and food
@@ -498,7 +490,7 @@ export interface BattleState {
   tier: number;
   /**
    * What was done to the ground, by ground and not by map tile (./terrain.ts, `groundKey`): pieces left in rocks and
-   * veins that somebody has dug at (0 = dug out or crushed, flat ground now), those the player has marked for digging, and the goods that lie on the ground while the machine drives.
+   * veins that somebody has dug at (0 = dug out or crushed, flat ground now), those the player has marked for digging (bare ground, too), and the goods that lie on the ground while the machine drives.
    * `pumped` = pieces taken out of the field of shale in a square of ground (`fieldKey`); absent = none.
    */
   land: { left: Record<string, number>; pumped: Record<string, number>; marked: Record<string, true>; heaps: Record<string, { goods: Goods; fresh: Record<string, number> }> };

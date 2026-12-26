@@ -7,7 +7,7 @@ import { kindsIn, rackAt, volumeOf } from '../sim/battle/goods';
 import { demolishGives, needsRepair } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
 import { isSwap, isWaiting } from '../sim/battle/waiting';
-import { leftIn, patchOf } from '../sim/battle/outside';
+import { hasSpot, leftIn, patchOf } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import { anchorMoves } from '../sim/battle/travel';
 import { digOrders, toolFor } from './controls';
@@ -21,7 +21,7 @@ import { cropHtml, freshText, ordersHtml, rackHtml, roomHtml } from './panels';
 import { escape, goodsText, meter, sender, swatch } from './bits';
 import { gizmoHtml, type Gizmo } from './gizmos';
 import type { Session } from './session';
-import { accuracyLine, betters, deviceLine, groundLine, planFor, planKey, planText, whoUses, whyOff, wordOf } from './stateLines';
+import { accuracyLine, betters, deviceLine, digLine, groundLine, planFor, planKey, planText, whoUses, whyOff, wordOf } from './stateLines';
 
 /** The card of the thing that was clicked: what it is, how it is doing, and what it is set to. `alone` = a rack is set by itself, `under` = the wall below a turret. */
 export function thingCard(session: Session, board: Board, tile: number, alone = false, together = 1, under = false): string {
@@ -99,6 +99,7 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
     const { dig, off } = digOrders(board, patch);
     return `${title(kind)}<div>${swatch(item)} ${escape(t(`item.${item}`))} ${patch.reduce((sum, x) => sum + leftIn(board, x), 0)}</div>${dig.length + off.length > 0 ? '' : `<div class="bad">${escape(t('reason.tooFar'))}</div>`}`;
   }
+  if (d.deck[tile] !== 1 && hasSpot(board, tile)) return `<b class="title">${escape(t(`item.${cfg.land.bare.item}`))}</b>${digLine(board, tile)}`;
   if (!base) {
     const goods = goodsText(b.stock[key]);
     const fresh = freshText(board, tile);
@@ -134,7 +135,7 @@ export function thingGizmos(board: Board, tile: number, movable: boolean, under 
   const def = mount ? undefined : o && objectDef(cfg, o);
   if (o && def?.device && def.device.draw > 0) out.push({ sign: 'power', name: t(o.on ? 'device.turnOff' : 'device.turnOn'), on: !o.on, send: { type: 'device.power', object: o.id, on: !o.on } });
   if (!mount && !o && base?.door && !base.wrecked) out.push({ sign: 'lock', name: t(base.door.locked ? 'door.unlock' : 'door.lock'), on: base.door.locked, send: { type: 'door.lock', tile, locked: !base.door.locked } });
-  if ((d.land[tile] ?? 0) > 0) {
+  if (d.deck[tile] !== 1 && !o && hasSpot(board, tile)) {
     // All that hangs together is one thing here.
     const { dig, off } = digOrders(board, patchOf(board, tile));
     if (dig.length > 0) out.push({ sign: 'dig', name: t('tool.dig'), send: { type: 'dig.mark', tiles: dig, on: true } });

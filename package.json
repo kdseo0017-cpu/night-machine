@@ -16,6 +16,7 @@
     "determinism": "node tools/build.mjs tools && node dist/tools/determinism.mjs",
     "fit": "node tools/fit-check.mjs",
     "behave": "node tools/behave.mjs",
+    "rest": "node tools/rest-check.mjs",
     "look": "node tools/look.mjs",
     "mapbench": "node tools/build.mjs tools && node dist/tools/mapbench.mjs",
     "ticks": "node tools/ticks.mjs",

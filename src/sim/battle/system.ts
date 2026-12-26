@@ -15,7 +15,6 @@ import { runNeeds } from './needs';
 import { endRaidIfCleared, endStuckRaid, runRaidClock, runSignal } from './raid';
 import { runBunker, runRescue } from './rescue';
 import { runWatch, settleIdle } from './pastime';
-import { runShocks } from './shock';
 import { runTravel } from './travel';
 import { runWounds } from './wounds';
 import { runDoors } from './wreck';
@@ -42,7 +41,7 @@ export const colonySystem: System = {
 };
 
 /**
- * The machine and the fight, in one fixed order per tick: shockwaves, driving, doors, monsters, shells landing, heat, turrets, otters,
+ * The machine and the fight, in one fixed order per tick: driving, doors, monsters, shells landing, heat, turrets, otters,
  * their wounds, then the end of the raid and an otter that comes aboard.
  */
 export const battleSystem: System = {
@@ -50,7 +49,6 @@ export const battleSystem: System = {
   update(ctx) {
     const g = openBattle(ctx);
     if (!g || ctx.world.over) return;
-    runShocks(g);
     runTravel(g);
     runDoors(g);
     runMonsters(g);

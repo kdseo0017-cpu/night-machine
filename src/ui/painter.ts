@@ -19,7 +19,7 @@ export interface Cues {
   leverPulled(down: boolean, heart: Spot): void;
   /** A straight shot, by an otter or a turret. `glances` = 0-1: how much of it a hard shell turns aside. */
   shot(from: Spot, to: Spot, byHand: boolean, hit: boolean, glances: number): void;
-  /** A shockwave leaves the muzzle in front of `from` as a cone: tiles it reaches from there, and how wide it is at its end. */
+  /** A wave of air leaves the muzzle in front of `from` as a cone: tiles it reaches from there, and how wide it is at its end. */
   waved?(from: Spot, angle: number, reach: number, wide: number): void;
   /** The projector on this tile sends its jet of fire this way, for so many seconds more; said again and again for as long as it burns. */
   flamed?(tile: number, from: Spot, angle: number, range: number, holds: number): void;
