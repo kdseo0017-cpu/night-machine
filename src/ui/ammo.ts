@@ -2,7 +2,7 @@
 import { counted, type Board } from '../sim/battle/battle';
 import { asksNothing } from '../sim/battle/food';
 import { atHand } from '../sim/battle/goods';
-import { ammoLies, heldBack } from '../sim/battle/loading';
+import { ammoLies, comesSoon, heldBack } from '../sim/battle/loading';
 import { ammoOf, readAmmo } from '../sim/battle/rounds';
 import type { DeckObject } from '../sim/battle/types';
 import { approach, mayLoad, placeTiles, reachOf } from '../sim/battle/ways';
@@ -58,8 +58,8 @@ export function storeOf(board: Board, guns: readonly number[]): Store | null {
   const pieces = (x: (typeof all)[number]): number => Math.min(x.holds, Math.ceil((x.shots * x.holds) / x.most));
   const cut = all.filter((x) => x.shots < x.most && x.coming === 0 && isCutOff(board, x.tile));
   // As `sharedTrip` in ../sim/battle/loading.ts has it: an otter brings it no more than its part, and that it has.
-  const planned = stock > 0 && !board.b.raid && board.b.jobs.some((j) => j.layer === 'mount' && ammoOf(board.cfg, j.def)?.item === first.item);
-  const kept = planned && all.some((x) => x.shots < x.most && x.coming === 0 && x.pieces >= Math.ceil(x.holds * board.cfg.ammo.scarceShare) && heldBack(board, x) >= stock);
+  const awaited = stock > 0 && !board.b.raid && board.b.jobs.some((j) => comesSoon(j) && ammoOf(board.cfg, j.def)?.item === first.item);
+  const kept = awaited && all.some((x) => x.shots < x.most && x.coming === 0 && x.pieces >= Math.ceil(x.holds * board.cfg.ammo.scarceShare) && heldBack(board, x) >= stock);
   const why = (): Silent => (cut.some((x) => x.shots === 0) ? 'cutOff' : coming > 0 || ammoLies(board, first.item) ? 'unloaded' : 'none');
   return {
     item: first.item,

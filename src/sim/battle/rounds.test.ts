@@ -368,6 +368,25 @@ describe('who loads it', () => {
     expect(mended({}, Math.floor(FULL / 5))).toBeLessThanOrEqual(plain * 1.5);
   });
 
+  it('is loaded by one who mends a wall when nobody else can, and by one only', () => {
+    const t = make({}, { turrets: [[8, 0], [0, 0], [0, 8]].map(([x, y]) => ({ def: GUN, x: x!, y: y! })) });
+    give(t, { tile: t.at(5, 5) }, ROUND, 400);
+    setAll(t, { armed: false });
+    siege(t, [[12, -3], [-4, 4]]);
+    const mending = (): number => t.b.otters.filter((o) => t.b.jobs.some((j) => j.kind === 'repair' && j.id === o.job)).length;
+    for (const [x, y] of [[1, 0], [3, 0], [5, 0], [0, 2], [0, 5]]) t.b.damage[String(t.at(x!, y!))] = B.structures.wall!.hp - 1;
+    t.until(() => mending() === t.b.otters.length, t.seconds(60));
+    for (const key of Object.keys(t.b.magazines)) setAmmo(t, Number(key), 0);
+    t.run(2 * B.otter.thinkTicks);
+    expect([loaders(t).length, mending()]).toEqual([1, t.b.otters.length - 1]);
+    let most = 0;
+    t.until(() => {
+      most = Math.max(most, loaders(t).length);
+      return Object.keys(t.b.magazines).every((key) => left(t, Number(key)) > 0);
+    }, t.seconds(120));
+    expect(most).toBe(1);
+  });
+
   it('is loaded in turn after a raid too, as long as the lever is down', () => {
     const t = make();
     give(t, { tile: t.at(5, 5) }, ROUND, 200);
@@ -382,16 +401,23 @@ describe('who loads it', () => {
   });
 
   it('shares out what is too little for all while a turret stands empty, and brings a whole store otherwise', () => {
-    const first = (stock: number, empty: number, planned = false): number => {
+    const first = (stock: number, empty: number, planned = false, begun = false): number => {
       const t = make({}, { turrets: [[8, 0], [0, 0], [0, 8]].map(([x, y]) => ({ def: GUN, x: x!, y: y! })) });
-      Object.keys(t.b.magazines).slice(0, empty).forEach((key) => setAmmo(t, Number(key), 0));
+      const guns = Object.keys(t.b.magazines);
       give(t, { tile: t.at(5, 5) }, ROUND, stock);
-      // Nothing is there to build it of, so it stays a plan.
+      // Nothing is there to build it of, so it stays a plan, unless it has been brought already.
       if (planned) t.step({ type: 'build.place', def: GUN, tile: t.at(8, 8), turned: false });
+      const plan = t.b.jobs.find((j) => j.layer === 'mount');
+      if (plan && begun) {
+        const [item] = Object.keys(plan.cost);
+        plan.got = { [item!]: 1 };
+        t.b.made[item!] = (t.b.made[item!] ?? 0) + 1;
+      }
+      guns.slice(0, empty).forEach((key) => setAmmo(t, Number(key), 0));
       return eventsOf(t.until(() => Object.values(t.b.magazines).every((m) => (m.holds[ROUND] ?? 0) > 0), t.seconds(120)), 'turret.loaded')[0]!.amount;
     };
     const part = Math.ceil(FULL * B.ammo.scarceShare);
-    expect([first(3 * part, 3), first(3 * FULL, 3), first(FULL, 1), first(FULL, 1, true)]).toEqual([part, FULL, FULL, FULL - part]);
+    expect([first(3 * part, 3), first(3 * FULL, 3), first(FULL, 1), first(FULL, 1, true), first(FULL, 1, true, true)]).toEqual([part, FULL, FULL, FULL, FULL - part]);
   });
 
   it('is told why it cannot', () => {
