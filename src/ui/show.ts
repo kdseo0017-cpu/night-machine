@@ -521,7 +521,7 @@ export class Show {
           this.play(byHand ? 'otterGun' : 'turret', from);
           if (e.hit && target) {
             target.driven = angle;
-            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: (byHand ? 0.1 : 0.24) * (1 - 0.75 * glances), glances });
+            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: (byHand ? 0.1 : 0.3) * (1 - 0.75 * glances), glances });
           }
           break;
         }
@@ -847,8 +847,10 @@ export class Show {
       const m = q.left <= 0 ? this.monsters.get(q.id) : undefined;
       if (!m) continue;
       m.flash = 1 - 0.7 * q.glances;
-      m.kx += Math.cos(q.angle) * q.far;
-      m.ky += Math.sin(q.angle) * q.far;
+      // Driven back, and jerked aside.
+      const jerk = (Math.random() - 0.5) * q.far;
+      m.kx += Math.cos(q.angle) * q.far - Math.sin(q.angle) * jerk;
+      m.ky += Math.sin(q.angle) * q.far + Math.cos(q.angle) * jerk;
       this.play(q.glances > 0.5 ? 'glance' : 'hit', m);
     }
     this.bullets = this.bullets.filter((q) => q.left > 0);
