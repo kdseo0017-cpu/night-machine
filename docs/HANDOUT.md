@@ -10,6 +10,14 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
+Compared with the last one, `eb18c14`.
+
+- **When the dark falls the view goes back to the machine** if it has driven out of the picture. Until now the screen stayed black until C or the house button was pressed. A view that has the machine in it stays as it is.
+
+## Handed out
+
+### `eb18c14`, 2026-12-26, the 13th file of build 3
+
 Compared with the last one, `c69cc1e`. Its saves do not open (save version 38 instead of 30: where each monster means to strike follows a new rule, every otter remembers whom it was told to shoot at, goods never lie on what is built, and a crop can be ordered to be harvested at once).
 
 - **Shooting skill counts for more:** each level is worth 5 points of hit chance instead of 2, counted from level 2 instead of 5. With the gun's 80 % that is 70 % at level 0, 90 % at level 4 and every shot from level 6 on. From level 7 on each level also fires 5 % faster; the window of the otter says so.
@@ -43,8 +51,6 @@ Compared with the last one, `c69cc1e`. Its saves do not open (save version 38 in
 - **The window about the dark era has a line for the ore:** how much is aboard and for about how many days the smelter can work on it, beside the length of the dark. Green when it lasts the whole dark, never red.
 - In windows wider than 1000 px the corner with the clock is a little wider, and the box of the goods grows with its words: with wider letters than ours the English food numbers ran out of it, and "Night" was cut off.
 - A base with many plans and many machines runs a little lighter; nothing in the game changes by it.
-
-## Handed out
 
 ### `c69cc1e`, 2026-12-25, the 12th file of build 3
 
