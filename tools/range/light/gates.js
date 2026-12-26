@@ -127,11 +127,18 @@ function rails(m, C, X, Y, parent, o) {
   const { back, front, gap, wide, h } = o, z1 = gap + wide, near = (fn) => m.at(X, Y, 0, 0, fn), long = front - back, end = front + REACH;
   m.part('rails', X, Y, 0, () => near(() => {
     for (const s of [-1, 1]) {
-      const sec = (x, d) => { const [a, b, c, k] = [-h + d, h - d, z1 - d, 0.15]; return [[a, gap], [b, gap], [b, c - k], [b - k, c], [a + k, c], [a, c - k]].map(([y, z]) => [x, y, z * s]); };
-      loft(m, [sec(back, 0.05), sec(back + 0.05, 0), sec(front - 0.06, 0), sec(front, 0.06)], [C.edge, C.skin, C.edge], [C.iron, C.roof]);
-      ribs(m, C, 'x', back + 0.45, front - 0.12, -h + 0.04, h - 0.04, gap, s);
-      const a = back + long * 0.22, b = front - 0.42;
-      armour(m, C, [0, 0, s * z1], [1, 0, 0], [0, 1, 0], [0, 0, s], [a, lerp(a, b, 0.42), lerp(a, b, 0.62), b], [-h + 0.17, h - 0.17], [C.white, C.skin, C.white], 0.05, 3 + s);
+      if (o.open) {
+        // two chords with posts between: the light is seen from the side and from below
+        for (const [lo, hi] of [[-h, -h + 0.15], [h - 0.16, h]]) loft(m, [[back, 0.04], [back + 0.05, 0], [front - 0.06, 0], [front, 0.05]].map(([x, d]) => [[lo + d, gap], [hi - d, gap], [hi - d, z1 - 0.08 - d], [hi - d - 0.06, z1 - d], [lo + d + 0.06, z1 - d], [lo + d, z1 - 0.08 - d]].map(([y, z]) => [x, y, z * s])), [C.edge, C.skin, C.edge], [C.iron, C.roof]);
+        for (const x of [back + 0.5, 0, 0.88, front - 0.3]) bar(m, [x, -h + 0.05, s * (gap + wide / 2)], [x, h - 0.05, s * (gap + wide / 2)], 0.28, 0.24, C.iron, 0.28, 0.24, C.edge);
+        for (const x of [0.88, front - 0.3]) armour(m, C, [0, 0, s * (gap + wide / 2 + 0.12)], [1, 0, 0], [0, 1, 0], [0, 0, s], [x - 0.11, x + 0.11], [-0.18, 0.17], C.white, 0.05, 4 + s);
+      } else {
+        const sec = (x, d) => { const [a, b, c, k] = [-h + d, h - d, z1 - d, 0.15]; return [[a, gap], [b, gap], [b, c - k], [b - k, c], [a + k, c], [a, c - k]].map(([y, z]) => [x, y, z * s]); };
+        loft(m, [sec(back, 0.05), sec(back + 0.05, 0), sec(front - 0.06, 0), sec(front, 0.06)], [C.edge, C.skin, C.edge], [C.iron, C.roof]);
+        ribs(m, C, 'x', back + 0.45, front - 0.12, -h + 0.04, h - 0.04, gap, s);
+        const a = back + long * 0.22, b = front - 0.42;
+        armour(m, C, [0, 0, s * z1], [1, 0, 0], [0, 1, 0], [0, 0, s], [a, lerp(a, b, 0.42), lerp(a, b, 0.62), b], [-h + 0.17, h - 0.17], [C.white, C.skin, C.white], 0.05, 3 + s);
+      }
       // the fork: two arms that hold the hoop
       const arm = (z, d) => shrink([[front - 0.62, -0.24], [front - 0.1, -0.24], [end + 0.1, -0.15], [end + 0.2, -0.05], [end + 0.2, 0.05], [end + 0.1, 0.15], [front - 0.1, 0.24], [front - 0.62, 0.24]].map(([x, y]) => [x, y, z * s]), d);
       loft(m, [arm(GLASS.arm - 0.05, 0.025), arm(GLASS.arm - 0.02, 0), arm(GLASS.arm + 0.1, 0), arm(GLASS.arm + 0.13, 0.03)], [C.edge, C.roof, C.edge], [C.iron, C.skin]);
@@ -237,7 +244,7 @@ function rises(m) {
   rails(m, C, RISE.x, RISE.y, 'turn', RISE);
 }
 /** It stops a little before upright: so its slot, with the light in it, still looks up at the camera of the game. */
-const STAND = (74 / 180) * Math.PI;
+const STAND = (66 / 180) * Math.PI;
 const SLANT = (55 / 180) * Math.PI, LEAN = { x: -0.72, y: 1.22, back: -0.3, front: 4.7, gap: 0.25, wide: 0.45, h: 0.35, ties: [3.3, 4.4], breech: 0.1 };
 function leans(m) {
   const C = steel();
@@ -255,7 +262,7 @@ function leans(m) {
   rails(m, C, LEAN.x, LEAN.y, 'turn', LEAN);
 }
 /** `lift`: how far it raises its head to fire. */
-const SLUNG = { x: 0, y: 3.35, back: -1.3, front: 2.1, gap: 0.24, wide: 0.43, h: 0.35, ties: [-0.5, 1.05], breech: 0.12, lift: 0.46 }, TILT = [[0.62, 0.5], [0.98, 2.96]];
+const SLUNG = { x: 0, y: 3.35, back: -1.3, front: 2.1, gap: 0.24, wide: 0.43, h: 0.35, ties: [-0.5, 1.05], breech: 0.12, lift: 0.46, open: true }, TILT = [[0.62, 0.5], [0.98, 2.96]];
 function slung(m) {
   const C = steel();
   foot(m, C, true);
@@ -264,14 +271,17 @@ function slung(m) {
     for (const s of [-1, 1]) {
       // two cheeks, broad below and narrow above: a mount that carries, not a post that the gun would cross
       const L = (y) => -1.2 + (0.45 * (y - 0.42)) / 5.18, R = (y) => 1.05 - (0.6 * (y - 0.42)) / 5.18, d = 0.12;
-      sheet(m, C, [[L(0.42), 0.42], [R(0.42), 0.42], [R(5.6), 5.6], [0.18, 6.0], [-0.48, 6.0], [L(5.6), 5.6]], 0.8, 1.22, C.skin, s);
+      const legs = (y0, y1, w0, w1) => { for (const [X, e] of [[L, 1], [R, -1]]) { const q = [[X(y0), y0], [X(y0) + e * w0, y0], [X(y1) + e * w1, y1], [X(y1), y1]]; sheet(m, C, q, 0.8, 1.22, C.skin, s); } };
+      const across = (y0, y1) => sheet(m, C, [[L(y0), y0], [R(y0), y0], [R(y1), y1], [L(y1), y1]], 0.8, 1.22, C.skin, s);
+      // open between the legs, above and below the bearing
+      across(0.42, 1.0); legs(0.95, 2.85, 0.5, 0.42); across(2.8, 3.9); legs(3.85, 5.05, 0.38, 0.33); sheet(m, C, [[L(5.0), 5.0], [R(5.0), 5.0], [R(5.6), 5.6], [0.18, 6.0], [-0.48, 6.0], [L(5.6), 5.6]], 0.8, 1.22, C.skin, s);
       const plate = (y0, y1, a, b, paint) => {
         const at = (y, k) => lerp(L(y) + d, R(y) - d, k), pts = [[at(y0, a), y0], [at(y0, b), y0], [at(y1, b), y1], [at(y1, a), y1]].map(([x, y]) => [x, y, s * 1.22]);
         pad(m, pts, [0, 0, s], 0, 0.05, paint, C.edge, C.dark, 0.022);
-        for (const [x, y] of shrink(pts, 0.14)) face(m, Array.from({ length: 6 }, (_, k) => [x + 0.028 * Math.cos((k / 6) * TAU), y + 0.028 * Math.sin((k / 6) * TAU), s * 1.273]), [0, 0, s], C.dark);
+        for (const [x, y] of shrink(pts, 0.1)) face(m, Array.from({ length: 6 }, (_, k) => [x + 0.028 * Math.cos((k / 6) * TAU), y + 0.028 * Math.sin((k / 6) * TAU), s * 1.273]), [0, 0, s], C.dark);
       };
-      plate(0.66, 2.62, 0, 0.49, C.white); plate(0.66, 2.62, 0.51, 1, C.skin); plate(4.06, 4.7, 0, 1, C.skin); plate(4.74, 5.56, 0, 1, C.white);
-      scuff(m, [-0.9, 0.7, s * 1.274], [s, 0, 0], [0, 1, 0], 0.12, 0.022, C.rubbed, 7 + s); scuff(m, [0.3, 5.5, s * 1.274], [s, 0, 0], [0, 1, 0], 0.02, 0.1, C.rubbed, 9 + s);
+      plate(0.5, 0.94, 0, 0.49, C.skin); plate(0.5, 0.94, 0.51, 1, C.skin); plate(1.08, 2.74, 0, 0.17, C.white); plate(1.08, 2.74, 0.83, 1, C.white); plate(3.96, 4.92, 0, 0.17, C.skin); plate(3.96, 4.92, 0.83, 1, C.skin); plate(5.1, 5.58, 0, 1, C.white);
+      scuff(m, [-0.9, 0.55, s * 1.274], [s, 0, 0], [0, 1, 0], 0.12, 0.022, C.rubbed, 7 + s); scuff(m, [0.3, 5.5, s * 1.274], [s, 0, 0], [0, 1, 0], 0.02, 0.1, C.rubbed, 9 + s);
       // their sloping back and front, seen from above
       for (const [X, e] of [[L, -1], [R, 1]]) for (const [y0, y1, paint] of [[0.8, 2.4, C.skin], [2.46, 4.1, C.white], [4.16, 5.5, e < 0 ? C.white : C.skin]]) pad(m, [[X(y0), y0, s * 0.87], [X(y1), y1, s * 0.87], [X(y1), y1, s * 1.15], [X(y0), y0, s * 1.15]], [e, 0, 0], 0, 0.045, paint, C.edge, C.dark, 0.02);
       m.cyl(0, SLUNG.y, s * 1.24, 0.3, 0.12, 8, C.edge, { axis: 'z', bevel: 0.04, turn: TAU / 16 }); m.cyl(0, SLUNG.y, s * 0.76, 0.26, 0.2, 8, C.edge, { axis: 'z', bevel: 0.03, turn: TAU / 16 });
@@ -284,30 +294,43 @@ function slung(m) {
   rails(m, C, SLUNG.x, SLUNG.y, 'turn', SLUNG);
 }
 
-/** The prism: a large faceted block of clear glass in a heavy upright octagon that grows out of a stepped column, one tile wide at its foot. */
+/** The glass, half its height, width and depth, and how far aside of the middle the steel begins. */
+const BLOCK = { h: 0.92, z: 0.27, x: 0.42, gap: 0.31 };
+/** The tall block of glass about (0, y): loops from its foot to its top. */
+const block = (y, k = 0) => [[-1, 0.5], [-0.8, 0.96], [-0.12, 1], [0.12, 1], [0.8, 0.96], [1, 0.5]].map(([v, w]) => { const [a, b, c] = [BLOCK.x * w + k, BLOCK.z * w + k, 0.13 * w]; return [[a, -b + c], [a, b - c], [a - c * 1.5, b], [-a + c * 1.5, b], [-a, b - c], [-a, -b + c], [-a + c * 1.5, -b], [a - c * 1.5, -b]].map(([x, z]) => [x, y + v * (BLOCK.h + k), z]); });
+/** The prism: one upright body from foot to top. Its upper third splits into two thick blades, and a tall block of clear glass stands between them; that third turns about its upright axis. */
 function prism(m, up) {
-  const C = steel(), low = up - 0.86;
-  post(m, 0, 0, [[0.6, 0], [0.6, 0.9], [0.56, 0.98], [0.54, 1.06], [0.54, 3.9], [0.5, 3.98], [0.48, 4.06], [0.48, low - 0.5], [0.52, low - 0.42], [0.52, low + 0.04]], [C.iron, C.edge, C.iron, C.skin, C.edge, C.iron, C.skin, C.iron, C.skin], [null, C.skin]);
+  const C = steel(), split = up - BLOCK.h - 0.1, seat = split - 0.95, top = up + BLOCK.h + 0.12;
+  const col = (y, w) => { const k = 0.36 * w; return [[w, -w + k], [w, w - k], [w - k, w], [-w + k, w], [-w, w - k], [-w, -w + k], [-w + k, -w], [w - k, -w]].map(([x, z]) => [x, y, z]); };
+  loft(m, [col(0, 0.6), col(0.8, 0.6), col(0.88, 0.56)], [C.iron, C.edge], [null, C.iron]);
+  loft(m, [col(0.8, 0.55), col(seat - 0.05, 0.55), col(seat, 0.52)], [C.skin, C.edge], [null, C.iron]);
+  post(m, 0, 0, [[0.565, seat - 0.05], [0.565, seat + 0.08]], [C.hole], [null, null]);
   for (let i = 0; i < 4; i++) m.at(0, 0, 0, (i * TAU) / 4, () => {
-    bar(m, [0.5, 0.13, 0], [0.61, -0.24, 0], 0.26, 0.1, C.iron, 0.2, 0.08, C.edge);
-    const a = 0.924;
-    armour(m, C, [0.54 * a, 0, 0], [0, 1, 0], [0, 0, 1], [1, 0, 0], [1.2, 2.3, 3.75], [-0.155, 0.155], i % 2 ? [C.skin, C.white] : [C.white, C.white], 0.04, 61 + i);
-    armour(m, C, [0.48 * a, 0, 0], [0, 1, 0], [0, 0, 1], [1, 0, 0], [4.2, 5.3, low - 0.6], [-0.135, 0.135], i % 2 ? [C.white, C.skin] : [C.skin, C.white], 0.04, 65 + i);
+    bar(m, [0.58, 0.13, 0], [0.62, -0.24, 0], 0.4, 0.1, C.iron, 0.32, 0.08, C.edge);
+    armour(m, C, [0.55, 0, 0], [0, 1, 0], [0, 0, 1], [1, 0, 0], [1.05, 2.35, 3.5, seat - 0.2], [-0.27, 0.27], i % 2 ? [C.white, C.skin, C.white] : [C.skin, C.white, C.skin], 0.045, 61 + i);
   });
   m.part('head', 0, up, 0, () => {
-    m.at(0, up, 0, 0, () => {
-      rim(m, C, 0.86, 0.8, 0.23, 0.27);
-      const loop = (x, r) => Array.from({ length: 8 }, (_, i) => { const a = ((i + 0.5) / 8) * TAU; return [x, Math.cos(a) * r, Math.sin(a) * r]; }), L = [loop(-0.4, 0.3), loop(-0.16, 0.6), loop(0.16, 0.6), loop(0.4, 0.3)], P = [C.pane3, C.pane2, C.pane4];
-      for (let k = 0; k < 3; k++) for (let i = 0; i < 8; i++) { const j = (i + 1) % 8, q = [L[k][i], L[k][j], L[k + 1][j], L[k + 1][i]]; face(m, q, [k - 1, q[0][1] + q[1][1], q[0][2] + q[1][2]], P[(i * 2 + k + (i >> 2)) % 3]); }
-      face(m, L[0], [-1, 0, 0], C.pane2); face(m, L[3], [1, 0, 0], C.pane2);
-    }, 0, 0.32);
-    // the shoulders that take the ring
+    loft(m, [col(seat + 0.05, 0.535), col(seat + 0.08, 0.56), col(split, 0.56)], [C.edge, C.skin], [C.iron, C.iron]);
     for (const s of [-1, 1]) {
-      const l = (x, d) => shrink([[low - 0.02, 0.02], [low - 0.02, 0.42], [low + 0.3, 0.6], [up - 0.28, 0.86], [up - 0.1, 0.86], [up - 0.1, 0.7], [low + 0.22, 0.3], [low + 0.16, 0.02]].map(([y, z]) => [x, y, z * s]), d);
-      loft(m, [l(-0.36, 0.03), l(-0.32, 0), l(0.32, 0), l(0.36, 0.03)], [C.edge, C.skin, C.edge], [C.iron, C.iron]);
+      // the blade: as wide as the column it grows from, thick, its outer corners cut
+      const sec = (y, d) => [[-0.56 + d, BLOCK.gap], [0.56 - d, BLOCK.gap], [0.56 - d, 0.36], [0.36, 0.56 - d], [-0.36, 0.56 - d], [-0.56 + d, 0.36]].map(([x, z]) => [x, y, z * s]);
+      loft(m, [sec(split - 0.04, 0), sec(top - 0.16, 0), sec(top, 0.14)], [C.skin, C.edge], [null, C.roof]);
+      armour(m, C, [0, 0, s * 0.56], [0, 1, 0], [1, 0, 0], [0, 0, s], [seat + 0.24, split + 0.1, top - 0.24], [-0.29, 0.29], [C.skin, C.white], 0.045, 71 + s);
+      topPad(m, C, -0.34, 0.34, s * 0.325, s * 0.41, top, C.white, 0.03);
+      // what holds the glass: a dark lining and two shoes
+      m.box(0, up, s * (BLOCK.gap - 0.012), 0.78, 1.7, 0.03, C.hole, { bevel: 0 });
+      for (const e of [-1, 1]) m.box(0, up + e * 0.62, s * (BLOCK.gap - 0.03), 0.5, 0.16, 0.06, C.iron, { bevel: 0.012 });
     }
+    for (const e of [-1, 1]) armour(m, C, [e * 0.56, 0, 0], [0, 1, 0], [0, 0, 1], [e, 0, 0], [seat + 0.24, split - 0.08], [-0.29, 0.29], C.white, 0.045, 75 + e);
+    cutBox(m, -0.4, 0.4, split - 0.02, up - BLOCK.h * 0.93, 0.27, 0.08, [C.edge, C.iron, C.edge], [C.dark, C.dark]);
+    const L = block(up), P = [C.pane2, C.pane4, C.pane3];
+    for (let k = 0; k + 1 < L.length; k++) for (let i = 0; i < 8; i++) { const n = (i + 1) % 8, q = [L[k][i], L[k][n], L[k + 1][n], L[k + 1][i]]; face(m, q, [q[0][0] + q[1][0], (k - 2) * 0.3, q[0][2] + q[1][2]], P[(i + k * 2) % 3]); }
+    face(m, L[L.length - 1], [0, 1, 0], C.pane2);
   });
-  m.part('shine', 0, up, 0, () => m.at(0, up, 0, 0, () => { const loop = (x, r) => Array.from({ length: 8 }, (_, i) => { const a = ((i + 0.5) / 8) * TAU; return [x, Math.cos(a) * r, Math.sin(a) * r]; }); loft(m, [loop(-0.41, 0.31), loop(-0.165, 0.612), loop(0.165, 0.612), loop(0.41, 0.31)], [glass(1, 0.9), glass(1), glass(1, 0.9)]); }, 0, 0.32), 'head');
+  m.part('shine', 0, up, 0, () => loft(m, block(up, 0.012), [glass(1)]), 'head');
+  // the root of the great beam: as tall as the glass, narrowing to the beam
+  m.part('way', 0, up, 0, () => {});
+  m.part('root', 0, up, 0, () => { const q = (x, h, z) => [[x, up - h, -z * 0.4], [x, up - h, z * 0.4], [x, up - h * 0.8, z], [x, up + h * 0.8, z], [x, up + h, z * 0.4], [x, up + h, -z * 0.4], [x, up + h * 0.8, -z], [x, up - h * 0.8, -z]]; loft(m, [q(0.2, 0.86, 0.22), q(0.9, 0.6, 0.21), q(1.9, 0.32, 0.19), q(3.2, 0.17, 0.16)], [glass(1)]); }, 'way');
 }
 
 // ---- how they move, and where the light leaves them
@@ -358,8 +381,12 @@ export function poseGate(f, o, s) {
   // at rest hardly more than a hair of light; the first chip already makes it bright
   r.glow(LINE, lerp(0.5 + 4 * Math.min(1, s.load * 3), 0, smooth(parted * 1.5 - 0.4))).done();
 }
+/** aim: how its upper third stands about the upright axis; go: the way the great beam leaves, [x, up, z]. */
 export function posePrismGate(f, o, s) {
   // clear glass while the body fills; a glimmer from within at the last, then all of it
-  const near = smooth((s.load - 0.7) / 0.3);
-  o.put({ x: s.x, y: s.y, z: s.z }).turn('head', 0, -s.aim).size('shine', Math.max(s.out > 0 ? 1 : 0, 0.3 + 0.62 * near)).glow(1, 0.3 + 0.5 * near + 5 * s.out).done();
+  const near = smooth((s.load - 0.7) / 0.3), [gx, gy, gz] = s.go ?? [Math.cos(s.aim), -0.6, Math.sin(s.aim)], lit = Math.min(1, s.out * 3), k = s.out > 0 ? 1 : 0.3 + 0.62 * near;
+  // at rest it stands square with its column
+  const wake = heavy(s.open ?? 1, 0, 0.8), off = Math.atan2(Math.sin(s.aim - HOME), Math.cos(s.aim - HOME));
+  o.put({ x: s.x, y: s.y, z: s.z }).turn('head', 0, -HOME - off * wake).turn('way', 0, -Math.atan2(gz, gx)).turn('root', 0, 0, Math.atan2(gy, Math.hypot(gx, gz))).size('root', s.out > 0 ? 1 : 0, Math.max(lit, 0.001), Math.max(lit, 0.001))
+    .size('shine', k, k, k).glow(1, 0.3 + 0.5 * near + 5 * s.out).done();
 }
