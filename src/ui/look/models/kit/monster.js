@@ -188,7 +188,7 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
       else limb(i, j(40 + i) > 0.3 ? 0.4 * Math.sin(e * Math.PI) : 0, j(50 + i) * 0.4, 0);
     }
   }
-  if (more) more(r, V, seed, dying ? a : -1, hitK * (1 - Math.max(p, l)), s.worn ?? 0);
+  if (more) more(r, V, seed, dying ? a : -1, hitK * (1 - p), s.worn ?? 0);
   // Steady fire knocks it to pieces: claws and all slabs but the one that carries its eyes, one after the other.
   else if (!dying && s.worn > 0) for (let i = 0, all = wearing(V), lost = Math.floor(s.worn * (all.length + 1)); i < Math.min(lost, all.length); i++) r.hide(all[(i + (seed | 0)) % all.length]);
   // Fire blackens its stone; the glow itself is in the light of the surface (view/lit.js, HOT).
@@ -199,8 +199,8 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
 }
 /** What can be shot off this body. A claw goes with its blade: the blade alone would hang in the air. */
 const wearing = (V) => [...V.slabs.slice(1).map((_, i) => SLAB[i + 1]), ...V.claws.map((_, i) => UPPER[i])];
-/** `wide` = how much farther apart than usual they get. It holds for a blink, then the pieces drop out of each other, tumble, and sink into ash. */
-function crumble(r, V, seed, a, wide = 1) {
+/** It holds for a blink, then the pieces drop out of each other, tumble, and sink into ash. */
+function crumble(r, V, seed, a) {
   const b = Math.max(0, a - 0.05), out = 1 - Math.exp(-b * 5), fall = 1 - smooth((a - 0.55) / (GONE - 0.65));
   const piece = (name, x, z, y, k, i) => {
     const d = Math.hypot(x, z) || 1, v = 0.2 + hash2(seed, i, 71) * 0.3, dy = Math.max(-y * 0.75, b * (0.7 + hash2(seed, i, 72)) - b * b * 6);
