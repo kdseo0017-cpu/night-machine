@@ -248,7 +248,9 @@ export interface Guest {
   update(dt: number, board: Board, show: Show): void;
   light(rig: LightRig, calm: boolean): void;
   /** `sun` = how much of the day's light there is, 0-1. */
-  draw(s: Strokes, at: { ground: number; sun: number; calm: boolean; rig: LightRig }): void;
+/** How strongly the air over it wavers, 0-1. */
+  hotAir?(): number;
+    draw(s: Strokes, at: { ground: number; sun: number; calm: boolean; rig: LightRig }): void;
   /** Whether its baked pictures are there, so that all its shaders can be built. */
   ready(): boolean;
   /** Whether something of it is laid over the picture now (`Stage.over`). */
@@ -272,6 +274,10 @@ export class LookFx {
   readonly guests: Guest[] = [];
   calm = false;
   noShake = false;
+  /** How strongly the air wavers over fire, 0-1. */
+  get hotAir(): number {
+    return Math.max(this.flames.heat, ...this.guests.map((g) => g.hotAir?.() ?? 0));
+  }
   get bakedMB(): number {
     return (this.bake?.bytes ?? 0) / 1048576 + this.flames.bakedMB;
   }

@@ -43,7 +43,7 @@ const r = await page.evaluate(async (o) => {
     guests.length = 0;
     const seen = range.paint().scene.children.filter((c) => c.visible && ['forms', 'trails'].includes(c.name));
     const { models, trails, rings, strikes, exhaust, blasts, muzzle, embers, beads, veils, roots, soaks, gas, melts } = guest.on;
-    const own = [models, trails?.mesh, rings?.mesh, strikes?.mesh, exhaust?.mesh, blasts?.mesh, muzzle?.mesh, embers?.mesh, beads?.mesh, veils?.mesh, roots?.mesh, soaks?.mesh, gas?.mesh, ...(melts?.fields.flatMap((f) => [f.ground, f.veil]) ?? [])].filter((m) => m?.visible);
+    const own = [models, trails?.mesh, rings?.mesh, strikes?.mesh, exhaust?.mesh, blasts?.mesh, muzzle?.mesh, embers?.mesh, beads?.mesh, veils?.mesh, roots?.mesh, soaks?.mesh, soaks?.through, gas?.mesh, ...(melts?.fields.flatMap((f) => [f.ground, f.veil]) ?? [])].filter((m) => m?.visible);
     for (const m of [...own, ...seen]) m.visible = false;
     const any = range.paint().fx.anySeen;
     range.film(0);

@@ -26,10 +26,11 @@ export interface Soak {
 export class Soaks {
   count = 0;
   private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly through: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly data: [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute];
   private readonly ranges = [0, 1].map(() => ({ start: 0, count: 0 }));
 
-  constructor(scene: THREE.Scene, private readonly room: number, order: number) {
+  constructor(scene: THREE.Scene, private readonly room: number, order: number, through: number) {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -82,8 +83,11 @@ export class Soaks {
           float rim = smoothstep(0.1, 0.3, max(max(abs(R - d0), abs(L - d0)), max(abs(T - d0), abs(B - d0)))); rim = max(rim, smoothstep(0.12, 0.34, max(sx, sy)));
           float h = vHow.x * mix(warm * (1.0 - 0.45 * cool), late, smoothstep(0.1, 0.75, cool)) * (1.0 - smoothstep(0.75, 1.0, cool));
           h = max(h, vHow.w * exp(-dot(q.xz, q.xz) * 34.0) * (0.8 + 0.3 * grain) * (1.0 - 0.6 * crack)) * (1.0 - rim);
-          vec3 c = vec3(1.15, 0.76, 0.34) * vec3(smoothstep(0.03, 0.55, h), pow(smoothstep(0.06, 0.95, h), 1.35), pow(smoothstep(0.4, 1.05, h), 1.8)) * body * (1.0 - 0.3 * uEat);
+          vec3 c = vec3(1.15, 0.76, 0.34) * vec3(smoothstep(0.03, 0.55, h), pow(smoothstep(0.05, 0.95, h), 1.4), pow(smoothstep(0.4, 1.05, h), 1.8)) * body * (1.0 - 0.3 * uEat);
           if (c.r < 0.002 && rim < 0.02) discard;
+          #ifdef THROUGH
+          gl_FragColor = vec4(c * vec3(0.34, 0.24, 0.2), 0.0); return;
+          #endif
           // hot stone hides its own colour: the glow is no lamp on grey
           gl_FragColor = vec4(c, max(0.94 * smoothstep(0.03, 0.4, h), 0.85 * rim * smoothstep(0.1, 0.5, k * vHow.x)) * body);
         }`,
@@ -95,6 +99,13 @@ export class Soaks {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    // The same once more over the smoke, as light only: what is this hot is seen through it.
+    const light = material.clone();
+    light.defines = { THROUGH: 1 };
+    light.uniforms = material.uniforms;
+    this.through = new THREE.Mesh(g, light);
+    Object.assign(this.through, { name: 'soaks', frustumCulled: false, renderOrder: through, visible: false });
+    scene.add(this.through);
   }
 
   begin(): void {
@@ -108,7 +119,7 @@ export class Soaks {
   }
   end(): boolean {
     this.mesh.geometry.instanceCount = this.count;
-    this.mesh.visible = this.count > 0;
+    this.mesh.visible = this.through.visible = this.count > 0;
     if (this.count > 0) this.data.forEach((a, i) => uploadRange(a, this.ranges[i] as { start: number; count: number }, this.count * 4));
     return this.count > 0;
   }
@@ -116,5 +127,7 @@ export class Soaks {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
+    this.through.removeFromParent();
+    this.through.material.dispose();
   }
 }

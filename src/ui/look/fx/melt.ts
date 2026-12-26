@@ -8,7 +8,8 @@
  *   light   what the metal shines, spread over the ground around it, and the light of what still falls. One soft field in
  *           the shape of the iron, whatever the number of lumps
  *   smoke   two sheets, a low one and a high one, carried by a restless wind. At the wall it turns aside and runs along it.
- *           Its third channel stays where it is: how hot the ground itself has become, under the iron and between it
+ *           Its third channel stays where it is: how hot the ground itself has become, under the iron and between it;
+ *           the fourth: how far it is scorched, some tiles beyond the rim
  *
  * Two draws lay it all over the finished picture (gl/post.ts): the ground with its iron, and the veil.
  * [All numbers: Claude, for testing]
@@ -168,7 +169,7 @@ const BLOW = /* glsl */ `
     G = clamp(max(G, 0.72 * smoothstep(0.002, 0.012, m.r) * smoothstep(0.35, 0.85, T)), 0.0, 1.0);
     vec2 rim = smoothstep(vec2(0.0), vec2(0.06), vUv) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - vUv);
     float out1 = smoothstep(-0.1, 0.25, nmBeside(p)) * rim.x * rim.y;
-    gl_FragColor = vec4(max(vec2(l, h), 0.0) * out1, G * out1, 1.0);
+    gl_FragColor = vec4(max(vec2(l, h), 0.0) * out1, G * out1, max(texture2D(tM, vUv).a - dt * 0.02, 0.0) * out1);
   }`;
 
 /** Shared by the two that are seen. */
@@ -200,8 +201,8 @@ const GROUND_F = /* glsl */ `
     float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(P.xz)); vec3 c = vec3(0.0); float cover = 0.0;
     vec2 mu = (P.xz - uBox.xy) / uBox.z; bool in3 = min(mu.x, mu.y) > 0.0 && max(mu.x, mu.y) < 1.0;
     vec4 m = in3 ? textureLod(tM, mu, 0.0) : vec4(0.0);
-    float G = texture2D(tS, at).b;
-    if (max(max(L.r, m.a), G) < 0.004) discard;
+    vec2 baked2 = texture2D(tS, at).ba; float G = baked2.x;
+    if (max(max(L.r, m.a), max(G, baked2.y)) < 0.004) discard;
     if (L.r > 0.004 && aboard > 0.0) {
       float r1 = deep(uv + vec2(tx.x, 0.0)), l1 = deep(uv - vec2(tx.x, 0.0)), t1 = deep(uv + vec2(0.0, tx.y)), b1 = deep(uv - vec2(0.0, tx.y));
       float gx = abs(r1 - d0) < abs(d0 - l1) ? r1 - d0 : d0 - l1, gy = abs(t1 - d0) < abs(d0 - b1) ? t1 - d0 : d0 - b1, px = tx.x / vStep.x;
@@ -230,15 +231,25 @@ const GROUND_F = /* glsl */ `
         side *= 1.0 - 0.9 * hide * smoothstep(0.15, 0.5, sure);
       }
       #endif
-      c = albedo * L.rgb * side * aboard; c /= 1.0 + 0.5 * max(c.r, max(c.g, c.b));
+      // rock and wall faces turned toward it glow back warm
+      c = albedo * L.rgb * side * aboard * mix(vec3(1.0), vec3(2.6, 1.7, 0.95), stone * (1.0 - top)); c /= 1.0 + 0.5 * max(c.r, max(c.g, c.b));
+    }
+    if (baked2.y > 0.01 && beside > -0.02) {
+      // scorched sand: dark tongues that reach out from the middle, no two of the same length
+      vec2 o = P.xz - uBox.xy - 0.5 * uBox.z; float a = atan(o.y, o.x), far = length(o);
+      float tongue = n2(vec2(a * 3.4 + 20.0, far * 0.35)) * 0.55 + n2(vec2(a * 9.0 + 60.0, far * 0.6)) * 0.3 + n2(P.xz * 5.0) * 0.15;
+      float black = smoothstep(0.47, 0.63, min(baked2.y, 1.0) * 0.75 + tongue * 0.62 - 0.12) * smoothstep(0.02, 0.2, baked2.y) * (1.0 - smoothstep(0.06, 0.2, high)) * uFade * 0.66;
+      c *= 1.0 - black; cover = black;
     }
     if (G > 0.01 && beside > -0.02) {
       // the ground glows through: dark red-brown at the rim, orange toward the middle, torn like embers and never even
       vec2 w = P.xz + (vec2(n2(P.xz * 1.7), n2(P.xz * 1.7 + 13.0)) - 0.5) * 0.9;
       float grain = n2(w * 2.3) * 0.42 + n2(w * 5.9 + 4.0) * 0.34 + n2(P.xz * 15.0) * 0.24, k = clamp(G * (1.6 * grain + 0.1) - 0.08, 0.0, 1.0);
+      // dark joints between the embers
+      k *= 0.5 + 0.5 * smoothstep(0.0, 0.1, abs(n2(w * 3.1 + 40.0) - 0.5));
       float low = 1.0 - smoothstep(0.06, 0.2, high), baked = low * smoothstep(0.03, 0.4, G) * uFade, red = 0.55 * k * sqrt(k);
       vec3 ember = vec3(red, 0.25 * red + 0.045 * pow(smoothstep(0.5, 1.0, k), 1.6), 0.06 * red + 0.004 * smoothstep(0.7, 1.0, k));
-      c = mix(c, c * vec3(0.17, 0.12, 0.1) + vec3(0.012, 0.006, 0.004), baked) + ember * baked; cover = baked * 0.9;
+      c = mix(c, c * vec3(0.17, 0.12, 0.1) + vec3(0.012, 0.006, 0.004), baked) + ember * baked; cover = max(cover, baked * 0.9);
     }
     if (m.a > 0.004 && beside > -0.02) {
       float low = 1.0 - smoothstep(0.08, 0.24, high);
@@ -442,9 +453,9 @@ export class Melts {
   pour(i: number, x: number, y: number, radius: number, seed: number, thick: number, hot: number, fire: number): void {
     this.fields[i]?.feeds.push([x, y, radius, seed, thick, thick * hot, fire, 0]);
   }
-  /** Smoke that is thrown up there, into the low sheet and the high one; `bakes` = heat it leaves in the ground there. */
-  gust(i: number, x: number, y: number, radius: number, seed: number, low: number, high: number, bakes = 0): void {
-    this.fields[i]?.gusts.push([x, y, radius, seed, low, high, bakes, 0]);
+  /** Smoke that is thrown up there, into the low sheet and the high one; `bakes` = heat it leaves in the ground there, `chars` = how it scorches it. */
+  gust(i: number, x: number, y: number, radius: number, seed: number, low: number, high: number, bakes = 0, chars = 0): void {
+    this.fields[i]?.gusts.push([x, y, radius, seed, low, high, bakes, chars]);
   }
   /** Something that shines, so high over the ground; only for this picture. */
   lamp(i: number, x: number, y: number, high: number, r: number, g: number, b: number): void {

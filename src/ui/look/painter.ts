@@ -327,7 +327,7 @@ export class LookPainter implements Painter {
     if (!this.relief) this.carve();
     if (!this.sized) this.pixels();
     this.renderer.info.reset();
-    this.post.shimmer.set(this.fx.flames.heat, now % 1000);
+    this.post.shimmer.set(this.fx.hotAir, now % 1000);
     const clouds = this.fx.clouds();
     const fresh = this.flow.share(session.speed, session.paused, real, this.calm);
     if (session.paused && fresh >= 1 && this.readied > this.rig.sets) {
