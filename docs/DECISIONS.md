@@ -400,7 +400,7 @@ Answers given while reviewing the look mockups (branch claude/lookdev-v0). The l
 - **Open — how.** With one monster per facing tile, many weak monsters would end up standing in line at the wall, which looks strange and lowers the tension (the director). Being discussed. *(Changed 2026-12-20: decided — monsters behind push, up to 3×. See "2026-12-20 — crowd push, MVP turrets".)*
 
 ### Otter gun ammo
-- **Decided — otters' personal guns use no ammo either.** This answers the open line in "2026-12-20 — strike spots, firing steps, turret power, swarm".
+- **Decided — otters' personal guns use no ammo either.** This answers the open line in "2026-12-20 — strike spots, firing steps, turret power, swarm". *(Changed 2026-12-26: otters' guns use ammunition too, together with the turrets' ammunition. See addendum 47.)*
   - Ammo tiers such as v2.0's standard and armor-piercing rounds are not used. Gun tiers and gun attachments are to cover that role later (the director).
 
 ### Darkness
@@ -858,7 +858,7 @@ The director's answers after a conversation with an outside assistant about the 
   - Rocket artillery (MLRS): 1 s to load each rocket (about 12 s for 12), then 12 rockets at 0.2 s intervals over 2.4 s, carpet-bombing a wide area; strongest against a swarm of 200. Later, aiming that concentrates fire where a rocket does not kill. The highlight is the backblast thrown out behind the launcher. Compare intervals of 0.1 s and 0.2 s. *(Changed 2026-12-26: 0.15 s between rockets and 1.8 s for the salvo, for testing; each rocket seeks its own best place instead of carpet-bombing one area. See "2026-12-26 (addendum 44) — the fourth otter, what shooting is worth, the early raids, and where rockets strike".)*
   - Thermobaric round: about 10 s to load, one shot. The highlight is impact, then a cloud, then a dome of fire, then a shockwave ring. *(Changed 2026-12-26: the thermobaric gun is given up as a weapon; its blast becomes the impact of the rocket launcher. See "2026-12-25 and 26 (addendum 41) — the great weapons, the bunker, the first dark era on day 25, the 12th file".)*
   - Railgun: a shot every 1 s or every 2 s (compare both). Very strong against a single target, piercing in a straight line, drawn as a long blue-white line like a laser.
-  - Medium-calibre rotary cannon: the core of damage per second in the mid and late game; not a decisive weapon. *(Changed 2026-12-22: the mid-game core is a 30 mm autocannon; a small-calibre rotary gun comes later. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)*
+  - Medium-calibre rotary cannon: the core of damage per second in the mid and late game; not a decisive weapon. *(Changed 2026-12-22: the mid-game core is a 30 mm autocannon; a small-calibre rotary gun comes later. See "2026-12-22 (late night) — hard shells and the flame turret, the 30 mm autocannon, how damage and heat work".)* *(Changed 2026-12-26: the autocannon loses its calibre in its name and is a rotary gun with six barrels. See addendum 47.)*
   - The director is also drawn to an incandescent siege mortar and a heat-incinerating rotary gun, and above all wants a white beam that scorches the ground in a long sweep that lasts a while. *(Changed 2026-12-26: the beam does not travel in an arc or a sweep; it plunges into one round place that stands still for about 5 seconds. See "2026-12-25 and 26 (addendum 41) — the great weapons, the bunker, the first dark era on day 25, the 12th file".)*
 - From the outside assistant, used as starting values only: the beam charges 8–10 s and sweeps 45–60° over 2–3 s, its shadows turning, leaving a molten line; the railgun's line glows on for 0.3–0.5 s; the rotary cannon spins up for 0.3 s, with an amber to yellow-white muzzle and a glowing barrel. The outside assistant merged the incandescent siege mortar into the thermobaric round and the heat-incinerating rotary gun into the beam. *Open:* whether the director keeps that merge. *(Changed 2026-12-26: the thermobaric gun is given up as a weapon; its blast becomes the impact of the rocket launcher; the beam does not travel in an arc or a sweep; it plunges into one round place that stands still for about 5 seconds. See "2026-12-25 and 26 (addendum 41) — the great weapons, the bunker, the first dark era on day 25, the 12th file".)*
 - Background events for two themes (look only; light still changes no rule):
@@ -1121,8 +1121,8 @@ None of this is in the MVP. It sets the direction for the first steps after it. 
 - **Decided — chemfuel is spent only to build it; firing uses power alone (approved).** This keeps "turrets and guns stay without ammo". *(Changed 2026-12-25: building it costs 30 steel and no refined fuel. See "2026-12-25 (addendum 37) — notes of the director while playing build 3, light versions 3 to 7".)* *(Changed 2026-12-25: the flame turret costs 30 steel, 1 component and 20 refined fuel. See "2026-12-25 (addendum 40) — the generator at the centre, one trunk, softening flames, the gate, wounds, the fourth otter".)* *(Changed 2026-12-26: turrets get ammunition after all; it is tried in a test file first, after the 14th file. See addendum 46.)*
 - *Ops' desk check:* two flame turrets on the side the raid came from cut the time to clear 50 bare and 8 shelled monsters from about 140 s to 48 s; on the far side they changed nothing. Moving them before a raid is the point of this turret.
 
-### 30 mm autocannon
-- **Decided — the first turret of the middle game is a 30 mm autocannon (director).** The small-calibre rotary gun, which bounces off shells like the basic turret, comes later as raw damage to pair with heat. *(This replaces the look test's "medium-calibre rotary cannon" as the mid-game core.)*
+### 30 mm autocannon *(Changed 2026-12-26: the autocannon loses its calibre in its name and is a rotary gun with six barrels. See addendum 47.)*
+- **Decided — the first turret of the middle game is a 30 mm autocannon (director).** The small-calibre rotary gun, which bounces off shells like the basic turret, comes later as raw damage to pair with heat. *(This replaces the look test's "medium-calibre rotary cannon" as the mid-game core.)* *(Changed 2026-12-26: the autocannon loses its calibre in its name and is a rotary gun with six barrels. This replaces "the small-calibre rotary gun comes later" for the look; the damage a second does not change by that. See addendum 47.)*
 - **Decided — a higher turret tier must be better in damage per unit of power and in range too, not only in damage (director).** Otherwise covering the walls with basic turrets stays the best answer in the middle and late game.
 - **Decided — 8 times the damage per second of a basic turret for 4 times its power (director), and a range of 15 tiles against its 10** *[range for testing]* (approved).
 - **Decided — light, fast shots (director).** Ops had recommended one heavy shot a second, which wastes about half its damage on small monsters and would keep basic turrets useful for longer.
@@ -1133,7 +1133,7 @@ None of this is in the MVP. It sets the direction for the first steps after it. 
 ### Physical damage against a shell
 - **Decided — a weapon has penetration, a monster has a shell value, and a steep continuous curve compares them (director).** The old game's 100 / (100 + armour) is not used: it is so flat that softening the old heavy armour by 40% gave only about 1.2 times the damage.
   - share of damage that gets through = 0.10 + 0.90 / (1 + (shell / penetration)³) *[for testing; the outside assistant's formula, checked by ops]*
-  - Penetration: basic turret and rotary gun 25, 30 mm autocannon 50, railgun 120. Shell: none 0, normal 45, thick 90 *[for testing]*.
+  - Penetration: basic turret and rotary gun 25, 30 mm autocannon 50, railgun 120. Shell: none 0, normal 45, thick 90 *[for testing]*. *(Changed 2026-12-26: the autocannon loses its calibre in its name and is a rotary gun with six barrels. See addendum 47.)*
   - Cold normal shell: 23 / 62 / 95%. Cold thick shell: 12 / 23 / 73%.
 - **Decided — at least 10% always gets through (approved).** The colony clock stands still during a raid, so one monster that cannot be killed would lock the game.
 - **Decided — complicated formulas are fine as long as the director understands them and the player can feel what happens without knowing them (director).**
@@ -2322,7 +2322,7 @@ The director worked out this baseline with an outside assistant and passed it on
   - *Ops' measurement (134 bot games, days 1 to 20):* mining experience rises correctly but slowly, since the miner digs about 4 hours a day and the smith works 8. From day 6 on an hour of mining feeds about 1.2 hours of smelting. *Ops' advice, told to the director:* no change of the smelter.
 
 ### The weapons as a family
-- **Decided — physical weapons (director):** against single targets the basic turret, the 30 mm autocannon and the railgun; against crowds the mortar and the rocket launcher. The 30 mm is the bridge and stays useful against small ones. The railgun is for a lone boss, very strong and of high penetration.
+- **Decided — physical weapons (director):** against single targets the basic turret, the 30 mm autocannon and the railgun; against crowds the mortar and the rocket launcher. The 30 mm is the bridge and stays useful against small ones. The railgun is for a lone boss, very strong and of high penetration. *(Changed 2026-12-26: the autocannon loses its calibre in its name and is a rotary gun with six barrels. See addendum 47.)*
 - **Decided — heat (director):** the flame turret, then the thermite gun. A second level of heat weapon is a must: late shells that a flame turret cannot soften in practice.
 - **Decided — electromagnetic (director):** the pulse emitter, and one more weapon to be found later. The beam gun stands apart as a spell.
 - **Decided — the thermobaric gun is given up as a weapon (director).** Its blast, a little smaller and twelve times at 0.2 s, becomes the impact of the rocket launcher. This takes the place of "only the thermobaric round heats shells" (2026-12-22) and of every role written for that gun before. *(Changed 2026-12-26: 0.15 s between rockets, for testing; each rocket seeks its own best place. See "2026-12-26 (addendum 44) — the fourth otter, what shooting is worth, the early raids, and where rockets strike".)*
@@ -2527,15 +2527,15 @@ From three long exchanges with the director on fuel, power and logistics, with a
 ### Digging shale by hand (14th file)
 - **Decided — no emergency pumping; otters dig shale by hand (director).** Shale, ore and stone stand on the same lowest step; the derrick is the efficient machine one is given at the start.
 - **Decided — shale is dug on bare ground anywhere, as the derrick does. No lumps of shale lie about (director).** Ops had proposed such lumps; rejected.
-- *Pace, for testing:* 1.5 to 2 an hour; the director asked whether the derrick's own pace of 1 would do. *Ops' proposal, not answered yet:* 2 an hour at mining level 5, which makes an unskilled otter exactly as fast as a derrick on bare ground.
+- *Pace, for testing:* 1.5 to 2 an hour; the director asked whether the derrick's own pace of 1 would do. *Ops' proposal, not answered yet:* 2 an hour at mining level 5, which makes an unskilled otter exactly as fast as a derrick on bare ground. *(Changed 2026-12-26: decided: 2 an hour at mining level 5, three times as fast on a shale field. See addendum 47.)*
 
 ### Ammunition, chips and robots (after the 14th file)
 - **Decided — turrets get ammunition after all (director).** This takes back "turrets use power only, with no ammo, in the MVP and later" (2026-12-20). The director's reason: at the start there was too much to put in at once; now there is room for it. It is tried in a test file first.
   - **Power is the condition to fire, ammunition is the time one can fire (director, on ops' wording).**
-  - Each family has its own: rounds, fuel, power chips. They are carried and loaded by hand; a turret holds a store of its own, so that in early raids an otter loads once or not at all (director).
+  - Each family has its own: rounds, fuel, power chips. They are carried and loaded by hand; a turret holds a store of its own, so that in early raids an otter loads once or not at all (director). *(Changed 2026-12-26: the chips are called discharge chips. See addendum 47.)*
   - *Ops' warning, taken up in the draft:* rounds must be very cheap in steel, or a lost raid makes the next one harder.
   - *Ops' measurement (the 12th game):* a basic turret fired 30 to 80 shots in most raids, 137 at most.
-- **Decided — the big spell guns use power chips that are made from the power left over, carried and loaded like other ammunition (director).** A fixed capacitor is dropped. A beam cannot be fired in a row because its cooldown is long and it uses many chips (director). *For testing:* one shot is worth about one day of left-over power; the charger works to a target number.
+- **Decided — the big spell guns use power chips that are made from the power left over, carried and loaded like other ammunition (director).** A fixed capacitor is dropped. A beam cannot be fired in a row because its cooldown is long and it uses many chips (director). *For testing:* one shot is worth about one day of left-over power; the charger works to a target number. *(Changed 2026-12-26: the chips are called discharge chips. See addendum 47.)*
 - **Decided — carrying robots come first, mining robots later (director):** it is also more believable, since a carrier looks simpler to build. They are plain machines on tracks or wheels, never humanoid. Carriers come at a fairly low technology.
 - **Decided — mining robots dig the stone and ore that lie on the land and never shale on bare ground (director).**
 - *Order (roadmap):* 15th file: the smelter that runs by itself and the carrier; then the trial of ammunition and chips; then the mining robot. *Ops' proposal:* the floor their chargers take limits the number of robots, with no fixed cap.
@@ -2557,3 +2557,34 @@ From three long exchanges with the director on fuel, power and logistics, with a
 - *How the flame turret was built (session's readings, for testing):* a click at ground or at a monster where no fire can reach from that turret is refused with one line at the mouse, and the turret keeps its order; when several were chosen, those that can take the order.
 - *How the growing racks were built (session's readings, for testing):* the old rack goes when the whole material for the new one has come to it; choosing the old crop again takes the plan back; "harvest now" waits until there is room for the goods; one more button harvests every rack of the same crop, since racks cannot be chosen together.
 - *Ops' measurement:* the early defeats of one kind of test bot came from its floor plan and not from the rule about the fronts of machines.
+
+## 2026-12-26 (addendum 47) — the kinds of ammunition, the anchor's five seconds, and the looks of the autocannon and the railgun
+
+### Changes to addendum 46
+- **Decided — turrets stay silent for the 5 seconds in which the anchor folds and the 5 seconds in which it is lowered, also from the 14th file on (director).** Changing its stance is when the machine is at its weakest; it gives weight and a decision. Ops had wanted to drop the rule. Otters' own guns go on firing. If it feels too long in play it becomes 3 seconds.
+- **Decided — otters' guns use ammunition too, with a store in the gun as turrets have (director).** This takes back "otters' personal guns use no ammo either" (2026-12-20). It comes together with the turrets' ammunition. *From the outside draft the director passed on:* the store fills by itself when an otter arms at the combat rack; only in long fights does it go back for more.
+- **Decided — digging shale by hand: 2 an hour at mining level 5, three times as fast on a shale field;** an unskilled otter is then as fast as a derrick on bare ground.
+- **Decided — a notice when the fuel lasts less than one more day.**
+- **Decided — names: shale becomes "raw fuel", chemfuel "refined fuel"; the first generator takes raw fuel only, the second both,** with the two amounts shown apart and a choice of "refined first" or "raw only". *Ops, for testing:* a shale field becomes a "fuel field".
+- **Decided — the fuel up to day 25 is tested with four modules and the second generator as well,** and standing on fuel fields must not take too much of the time. *Claude's reading:* not more than half.
+
+### The kinds of ammunition (for the trial after the 15th file)
+- **Decided — few kinds, one for each family of weapons (director):**
+  - **steel rounds** (steel): otters' guns, basic turret, autocannon, railgun
+  - **high-explosive shells** (steel and fuel): mortar, rocket launcher
+  - **refined fuel:** flame turret; whether it also takes high-grade fuel is settled when that fuel comes
+  - **high-grade fuel:** thermite gun
+  - **discharge chips** (power left over): pulse emitter, beam and other spell guns. They are stored in the shape of chips.
+- **Decided — names "steel rounds" and "discharge chip" (director).** The autocannon loses its calibre in its name.
+- *Claude's reading:* with these names the director accepted ops' answers to the outside draft; numbers are for testing.
+  - Better fuel does not make a stronger shell, only a cheaper one. Fuel counts by its heat, which the game already has: a batch of shells takes 2 steel and fuel worth 6, so 6 raw or 2 refined.
+  - One shot uses more than one unit in the stronger guns: basic turret 1, autocannon 3, railgun 20, a rocket 2 shells. Otherwise a railgun would kill a boss for almost no steel.
+  - Store in the gun: 200 rounds for a basic turret and an otter; the autocannon needs more.
+  - A batch takes no longer than 10 minutes of game time at the bench: an early raid uses 500 to 800 rounds, six to ten batches of 80 to 100 for 2 steel each.
+  - A chip is a third of a day of left-over power; a pulse takes 1, a beam 3.
+- **On hold — the otters' shockwave launcher and its charge stay as they are (director);** they are tuned or dropped later.
+
+### Looks
+- **Decided — three great weapons (thermite gun, beam, rocket launcher): the direction is good (director).** *Claude's reading, for testing:* the beam goes on with the lighthouse tower at 9 tiles and a last stretch that swells from the tower and is the column itself. *Ops, for testing:* the beam gun raises its barrel to fire.
+- **Decided — the autocannon is a rotary gun with six barrels in an angular armoured turret, tried first at 2 by 2 tiles (director, with references).** It belongs to the demo as a regular turret. This replaces "the small-calibre rotary gun comes later" for the look; its damage a second does not change by that. Short, stout bundle; pierced clamp at the muzzle; it spins up; 10 to 15 amber tracers a second; brass cases; barrels that glow dully after long fire; hits of sparks and earth, no explosions.
+- **Decided — the railgun is a low naval turret of 2 by 2 tiles with two long rails side by side (director, with references),** so that one looks into the slot between them from above. The ribs light up from breech to muzzle; the shot is a needle of blue-white for an instant, with rings of vapour that hang along its path; everything on the line is pierced.
