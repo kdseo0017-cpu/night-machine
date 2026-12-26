@@ -138,12 +138,13 @@ function plan(run: Run, wanted: number, kinds = KINDS, top = 0, clear = false): 
   }
 }
 
-const raid = (count: number): Scene => ({
+/** `drives` = the machine sets out with the alarm and does not stop. */
+const raid = (count: number, drives = false): Scene => ({
   config: starting(grown(17, 9)),
   ticks: 2700,
   prepare: () => undefined,
   // The alarm is one of the ticks that count.
-  orders: { 0: [{ type: 'debug.raid', count }], 1: [{ type: 'lever.set', down: true }] },
+  orders: { 0: [{ type: 'debug.raid', count }], 1: [{ type: 'lever.set', down: true }, ...(drives ? [{ type: 'travel.steer', dx: 1, dy: 0 } as const] : [])] },
 });
 
 const SCENES: Record<string, Scene> = {
@@ -165,6 +166,7 @@ const SCENES: Record<string, Scene> = {
   dark: { config: starting(grown(20, 8)), ticks: 3600, prepare: (run) => run.step({ type: 'travel.set', moving: true }) },
   raid40: raid(40),
   raid200: raid(200),
+  ride200: raid(200, true),
 };
 
 /** A base out of a record, as it was in its heaviest hour. */

@@ -54,7 +54,7 @@ import type { Board } from '../../src/sim/battle/battle';
 import type { GameCommand } from '../../src/sim/types';
 import { defencePlans, withDefence, type DefenceBot } from './defence';
 import { boardOf, grow, growFinds, growOpening, makeWay, reserved, type Grows } from './grow';
-import { peoplePlans, seat, withPeople, type Person } from './people';
+import { peoplePlans, pullStanding, seat, withPeople, type Person } from './people';
 import { isCalled, lacksBed, toRescue } from './rescue';
 
 export type BotName = 'sensible' | 'mortarFirst' | 'noResearch' | 'wraps' | 'shutOut' | 'halves' | 'noCook' | 'noTargets' | 'noShale' | 'overwork' | 'gourmet' | 'oneModule' | 'stays' | 'runs' | 'zigzags' | 'circles' | 'hops' | 'hopsSeldom' | 'turrets' | 'guns' | 'noTurrets' | 'grower' | 'growerNoRoom' | 'digger' | 'idle' | DefenceBot | Person;
@@ -388,13 +388,13 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
         const [dx, dy] = ROUND[course % ROUND.length] as readonly [number, number];
         return [{ type: 'travel.steer', dx, dy }];
       }
-      if (hops === 0) return [{ type: 'lever.set', down: true }];
+      if (hops === 0) return pullStanding(b);
       // A few tiles to the other side, and then the lever again.
       if (off) return b.travel.way?.on ? [{ type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) }] : [];
       hopped = !hopped && way === 'anchored';
-      return [hopped ? { type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) } : { type: 'lever.set', down: true }];
+      return hopped ? [{ type: 'travel.go', x: b.travel.x, y: b.travel.y + (side = -side) }] : pullStanding(b);
     }
-    if (b.raid) return !b.leverDown && waited >= REACT ? [{ type: 'lever.set', down: true }] : [];
+    if (b.raid) return !b.leverDown && waited >= REACT ? pullStanding(b) : [];
     if (b.leverDown) return waited >= REACT ? [{ type: 'lever.set', down: false }] : [];
     const sky = skyAt(config, calendarTick(b, world.clock));
     const { phase: drive } = b.travel;

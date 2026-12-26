@@ -38,7 +38,7 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect([B.era.lightDays, B.era.darkDays, B.era.warningHours, B.era.noticeHours]).toEqual([24, 4, 2, 24]);
     expect(B.raids).toMatchObject({ gapDays: { from: 3, to: 5 }, quietHours: 12, chance: 0.15, signal: { outputPer: 25, perModule: 3, perOtter: 2, pace: 0.55, fades: 0.04 } });
     expect(B.raids.adjust).toEqual({ stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 });
-    expect([B.start.signal, B.otter.movingHitShare]).toEqual([48, 0.5]);
+    expect(B.start.signal).toBe(48);
   });
 });
 
@@ -68,7 +68,7 @@ describe('driving', () => {
     expect(t.b.travel).toEqual({ phase: 'anchored', left: 0, x: 0, y: 0, gone: 0, step: { dx: 1, dy: 0, done: 0 }, way: null, leaving: false, course: { dx: 1, dy: 0 } });
   });
 
-  it('needs fuel and a raised lever; an empty store lowers the anchor', () => {
+  it('needs fuel, and nothing but fuel; an empty store lowers the anchor', () => {
     const dry = bench(1, { start: { ...CORNERS, fuel: 0 } });
     expect(dry.reason({ type: 'travel.set', moving: true })).toBe('noFuel');
     const t = bench(1, { start: { ...CORNERS, fuel: 1, goods: {} } });
@@ -79,7 +79,10 @@ describe('driving', () => {
     expect(store(t)).toBe(0);
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
     t.step({ type: 'lever.set', down: true });
-    expect(t.reason({ type: 'travel.set', moving: true })).toBe('leverDown');
+    expect(t.reason({ type: 'travel.set', moving: true })).toBe('noFuel');
+    give(t, { object: t.b.objects.find((o) => o.def === 'heart')!.id }, B.fuel.item, 20);
+    t.step({ type: 'travel.set', moving: true });
+    expect([t.b.leverDown, t.b.travel.phase]).toEqual([true, 'folding']);
   });
 
   it('the ground is the same wherever it is seen from: what lies ahead arrives tile by tile', () => {
@@ -97,17 +100,6 @@ describe('driving', () => {
     for (const i of before) if (i % width >= 5) expect(after.has(i - 5)).toBe(true);
     t.sim.dropDerived(t.world);
     expect(new Set(rock())).toEqual(after);
-  });
-
-  it('pulling the lever anchors first; the turrets fire once the anchor holds', () => {
-    const t = bench(1, { ...BARE });
-    drive(t);
-    stageRaid(t, [[4, -3]], 1e6);
-    const pulled = t.world.clock.tick;
-    const events = [...t.step({ type: 'lever.set', down: true }), ...t.run(t.seconds(B.travel.lowerSeconds + 2))];
-    const first = eventsOf(events, 'shot').find((e) => e.weapon === 'turret')!;
-    expect(first.tick - pulled).toBeGreaterThanOrEqual(t.seconds(B.travel.lowerSeconds) - 1);
-    expect(t.b.travel.phase).toBe('anchored');
   });
 });
 
@@ -157,7 +149,7 @@ describe('a chase', () => {
     t.until(() => m!.role === 'otter', t.seconds(20));
   });
 
-  it('from the running machine, monsters that do not move with it are hit half as often', () => {
+  it('from the running machine an otter hits those that hang on it a little less often, and those on the ground much less', () => {
     const rate = (attached: boolean): number => {
       const t = bench(1, { ...BARE, era: { ...B.era, on: false }, start: { ...CORNERS, fuel: B.fuel.capacity }, monsters: { shard: { ...B.monsters.shard!, wallDamage: 1e-3 } } });
       disarm(t);
@@ -183,8 +175,8 @@ describe('a chase', () => {
       return shots.filter((e) => e.hit).length / shots.length;
     };
     const chance = B.weapons.otterGun!.hitChance;
-    expect(Math.abs(rate(true) - chance)).toBeLessThan(0.06);
-    expect(Math.abs(rate(false) - chance * B.otter.movingHitShare)).toBeLessThan(0.06);
+    expect(Math.abs(rate(true) - chance * B.travel.accuracy.held)).toBeLessThan(0.06);
+    expect(Math.abs(rate(false) - chance * B.travel.accuracy.ground)).toBeLessThan(0.06);
   });
 });
 
@@ -408,7 +400,6 @@ describe('the dark era', () => {
     const all = stageRaid(t, [[4, 40]], 1e6);
     all[0]!.wake = 1e9;
     t.step({ type: 'lever.set', down: true });
-    expect(t.reason({ type: 'travel.set', moving: true })).toBe('leverDown');
     setHour(t, DARK);
     t.b.monsters.length = 0;
     t.step();

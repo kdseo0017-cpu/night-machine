@@ -14,6 +14,7 @@ import { moodColor, moodStep, pageHtml, tabsHtml, healthHtml, patientHtml, type 
 import { escape, otterFace, swatch } from './bits';
 import type { Gizmo } from './gizmos';
 import type { Session } from './session';
+import { accuracyLine } from './stateLines';
 
 /** What an otter does right now. */
 export function doing(session: Session, board: Board, o: Otter): string {
@@ -72,7 +73,7 @@ export function otterHtml(session: Session, board: Board, o: Otter, tab: OtterTa
   const scarf = OTTER_SCARVES[b.otters.indexOf(o) % OTTER_SCARVES.length] ?? OTTER_SCARVES[0];
   const hint = commandable(board, o) ? `<p>${escape(t('otter.clickTile'))}</p>` : '';
   const bars = bar('otter.mood', o.mood, moodColor(board, o.mood), 'mood') + bar('otter.hunger', o.hunger, o.hunger < hunger.low ? '#ff5a4c' : '#9fc4d8') + bar('otter.rest', o.rest, o.rest < rest.low ? '#ff5a4c' : '#9fc4d8');
-  return `<div class="who">${otterFace(scarf, moodStep(board, o.mood), o.coat)}<div><b class="title">${escape(t(o.name))}</b><div class="doing">${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</div></div></div>
+  return `<div class="who">${otterFace(scarf, moodStep(board, o.mood), o.coat)}<div><b class="title">${escape(t(o.name))}</b><div class="doing">${o.carry ? swatch(o.carry.item) : ''}${escape(doing(session, board, o))}</div></div></div>${o.outfit === 'gear' && !o.down ? accuracyLine(board) : ''}
     ${tab === 'health' ? '' : healthHtml(board, o)}${patientHtml(board, o)}${hint}${tabsHtml(tab)}<div class="thins">${bars}</div>${pageHtml(session, board, o, tab)}`;
 }
 

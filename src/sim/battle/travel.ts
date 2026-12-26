@@ -1,8 +1,9 @@
 /**
- * Driving: anchored or moving, with a few seconds in between. The machine stays on its map tiles and never turns; it
+ * Driving: anchored or moving, with a few seconds in between, in which its turrets are silent. The lever has no say in it: the
+ * machine drives, starts and anchors with it up or down [director 2026-12-26]. It stays on its map tiles and never turns; it
  * drives along a straight line in steps from tile to tile, and with every step the ground outside passes one tile the
  * other way, and with it every monster that is on its feet there. Monsters that hold on to the hull, push behind those
- * that do, or are inside move along with the machine.
+ * that do, or are inside move along with the machine. A shell in the air belongs to the one or the other (guns.ts).
  */
 import type { CommandResult } from '../../core/types';
 import type { TileIndex } from '../map/types';
@@ -54,6 +55,11 @@ export function isBound({ phase, leaving }: Travel, moving: boolean): boolean {
 /** Does it stand only until somebody has brought fuel, with a way still to go? */
 export function awaitsFuel(travel: Travel): boolean {
   return travel.way !== null && !isBound(travel, true);
+}
+
+/** Does the anchor fold or go down? In these seconds no turret fires; otters do [director 2026-12-26]. */
+export function anchorMoves({ phase }: Travel): boolean {
+  return phase === 'folding' || phase === 'lowering';
 }
 
 /** Calls everybody in before the anchors fold, or calls that off again. */
@@ -160,10 +166,9 @@ export function goalBefore(g: Board, sky: Sky, x: number, y: number): { x: numbe
   return last;
 }
 
-/** Why a machine that stands cannot set out at all, or null. With no raid on, departing raises the lever by itself. */
+/** Why a machine that stands cannot set out at all, or null. */
 function startProblem(g: Board): string | null {
   if (isBound(g.b.travel, true)) return null;
-  if (g.b.leverDown && g.b.raid) return 'leverDown';
   return hasFuel(g) ? null : 'noFuel';
 }
 
@@ -234,7 +239,7 @@ export function setTravel(g: Battle, moving: boolean): CommandResult {
   return OK;
 }
 
-/** The machine is to stand: the lever went down, or the player says so. */
+/** The machine is to stand. */
 export function anchorNow(g: Battle): void {
   const { travel } = g.b;
   if (travel.leaving) setLeaving(g, false);
@@ -257,7 +262,7 @@ export function runDry(g: Battle): void {
 
 /** Is there enough in the generator again to go on: for the rest of the way, or until somebody can bring more? In the dark any piece will do. */
 function goesOn(g: Battle): boolean {
-  if (!hasFuel(g) || g.b.leverDown) return false;
+  if (!hasFuel(g)) return false;
   const rest = ticksToGoal(g) / hourTicks(g.config);
   return noRest(g, skyNow(g)) || readFuel(g).store >= Math.min(rest, g.cfg.fuel.urgentHours) || !fuelAtHand(g);
 }
@@ -324,6 +329,11 @@ function passGround(g: Battle): void {
   const carried = b.monsters.filter((m) => onGround(g, m));
   b.travel.x += dx;
   b.travel.y += dy;
+  for (const s of b.shells) {
+    if (!s.ground) continue;
+    s.x -= dx;
+    s.y -= dy;
+  }
   crushRocks(g);
   unmarkUnder(g);
   layGround(d, b, g.config);

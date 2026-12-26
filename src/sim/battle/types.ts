@@ -386,8 +386,11 @@ export interface Shell {
   weapon: string;
   /** Tick on which it lands. */
   land: number;
+  /** Where on the map it lands. The machine stands still there, so this is a place on or beside the hull. */
   x: number;
   y: number;
+  /** Most of those it was fired at stood on the ground: it stays with the ground, and with every step that the machine drives it falls one tile farther behind. */
+  ground: boolean;
 }
 
 /** What happened in one raid, kept for the result screen. */
@@ -591,13 +594,13 @@ export interface BattleState {
   /** The plans the last orders called off, for undo. Left out when they called off none. */
   off?: CalledOff[];
   shells: Shell[];
-  /** The turrets that have a target, by tile. Empty with the lever up and between raids. */
+  /** The turrets that have a target, by tile. Empty between raids, and while the anchor folds or is lowered. */
   aiming: Record<string, TurretAim>;
   /** The flame turrets that have burned within their rest time, by tile. Left out when there is none. */
   fires?: Record<string, Fire>;
-  /** Turrets that the player has sent to a monster, by tile: its id. Only with the lever down in a raid. Left out when there is none. */
+  /** Turrets that the player has sent to a monster, by tile: its id. Only in a raid. Left out when there is none. */
   byHand?: Record<string, number>;
-  /** Flame turrets that the player has pointed at a place on the ground, by tile: the tile it is. None of them is in `byHand` too. Only with the lever down in a raid. Left out when there is none. */
+  /** Flame turrets that the player has pointed at a place on the ground, by tile: the tile it is. None of them is in `byHand` too. The place is one beside the hull, not one on the ground that passes: it is a direction. Only in a raid. Left out when there is none. */
   byPlace?: Record<string, TileIndex>;
   /** Ticks until an open door closes, by tile. */
   doors: Record<string, number>;

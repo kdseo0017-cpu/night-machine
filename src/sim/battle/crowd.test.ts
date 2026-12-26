@@ -36,7 +36,7 @@ function holes(t: Bench, row: (m: Monster) => number): number[] {
 function kill(t: Bench, who: Monster[]): void {
   for (const m of who) {
     m.hp = 1e-3;
-    t.b.shells.push({ weapon: 'mortar', land: t.world.clock.tick, x: m.x, y: m.y });
+    t.b.shells.push({ weapon: 'mortar', land: t.world.clock.tick, x: m.x, y: m.y, ground: false });
   }
 }
 

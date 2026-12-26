@@ -258,7 +258,8 @@ export type GameEventBody =
   | { type: 'flame'; weapon: string; shooter: TileIndex; fromX: number; fromY: number; x: number; y: number; /** Its rest begins. */ last: boolean }
   /** A turret was switched on or off: every turret with a target, the most urgent first. */
   | { type: 'turrets.power'; turrets: TurretPower[] }
-  | { type: 'shell.fired'; tile: TileIndex; x: number; y: number; land: number }
+  /** `ground`: it stays with the ground, which passes while the machine drives. */
+  | { type: 'shell.fired'; tile: TileIndex; x: number; y: number; land: number; ground: boolean }
   | { type: 'shell.landed'; x: number; y: number; hits: number }
   | { type: 'monster.died'; id: number; x: number; y: number; weapon: string }
   | { type: 'wall.struck'; tile: TileIndex; from: TileIndex; crowd: number; damage: number }

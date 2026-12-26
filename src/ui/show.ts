@@ -156,6 +156,8 @@ export interface FlyingShell {
   y: number;
   start: number;
   land: number;
+  /** It stays with the ground, which passes while the machine drives. */
+  ground: boolean;
   /** Its whistle has begun. */
   falls: boolean;
 }
@@ -508,7 +510,7 @@ export class Show {
           m.fired = 0;
           m.shots++;
           m.aim = to;
-          this.shells.push({ x0: from.x, y0: from.y, x: to.x, y: to.y, start: e.tick, land: e.land, falls: false });
+          this.shells.push({ x0: from.x, y0: from.y, x: to.x, y: to.y, start: e.tick, land: e.land, ground: e.ground, falls: false });
           this.cues?.shellFired(from, to);
           this.play('mortar', from);
           break;
@@ -798,6 +800,10 @@ export class Show {
     const { tick } = session.world.clock;
     this.shells = this.shells.filter((s) => s.land > tick);
     for (const s of this.shells) {
+      if (s.ground) {
+        s.x -= this.passed.x;
+        s.y -= this.passed.y;
+      }
       if (s.falls || tick < s.start + (s.land - s.start) * 0.45) continue;
       s.falls = true;
       this.play('fall', s, 1, (s.land - tick) / config.tickRate / Math.max(1, session.speed));

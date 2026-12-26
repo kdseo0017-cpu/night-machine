@@ -76,6 +76,13 @@ export function whyOff(board: Board, def: string): string {
   return `<div class="bad">${escape(t('off.lacks', { need: turretDraw(board.config, def), left: powerUse(board).left }))}</div>`;
 }
 
+/** While the machine drives: what is left of the aim of a gun that fires straight, at the wall and at the ground. */
+export function accuracyLine({ b, cfg }: Board): string {
+  if (b.travel.phase !== 'moving') return '';
+  const { held, ground } = cfg.travel.accuracy;
+  return `<div class="dim">${escape(t('aim.drives', { wall: Math.round(100 * held), ground: Math.round(100 * ground) }))}</div>`;
+}
+
 /** Where the power goes meanwhile: the home, which comes first while the lever is up, and the turrets that are on, by kind. */
 export function whoUses(board: Board): string {
   const { on, home } = powerUse(board);

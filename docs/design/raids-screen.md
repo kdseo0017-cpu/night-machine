@@ -62,7 +62,7 @@ What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 
 2. *(old)* One chance number per shot. A gun that cannot shoot uses none.
 3. *(old)* A shooter starts waiting for its next shot only after it has really fired. An otter whose gun is ready fires at once when a target appears. *(decided: a turret aims for its full reload time first.)*
 4. *(old)* Exactly at the edge of the range is still in range.
-5. *(decided)* From the running machine, shots at monsters that do not move along with it hit half as often.
+5. *(decided 2026-12-26)* From the running machine whatever fires straight, turrets and otters alike, hits less often: 0.9 of its chance at monsters that come along with it, 0.5 at those on the ground *[for testing]*. All of it: 1.5.8.
 
 **Shells, heat and fire** *(decided 2026-12-22, late night, and 2026-12-24, addendum 33; built 2026-12-24 on trial; all numbers [for testing])*
 
@@ -77,19 +77,29 @@ What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 
    *Changed from the old game: the nearest otter ran to the switchboard and pulled for one second while the others waited to change; because the alarm leaves only 30 s, a machine in the dark only 15 s, and in the old game a hungry puller and its meal could cancel each other for ever. An otter may be drawn hitting the lever if one stands beside it; nothing waits for that.*
 2. *(decided)* It is locked until an alarm sounds; after a raid the player raises it by hand.
 3. *(added)* When a raid is over and the lever is still down, a line stands on the screen until it is raised: "Raid beaten. The lever is still down: home devices are off", with a button **Raise**.
-4. *(tuned)* Pressing **Depart** while the lever is down and no raid is on raises the lever and starts folding the anchor, in one press. While a raid is on, Depart is refused with the reason "raise the lever first".
+4. *(tuned)* Pressing **Depart** while the lever is down and no raid is on raises the lever and starts folding the anchor, in one press. While a raid is on, Depart is free and the lever stays where it is (1.5.8).
    *Changed from the old game: there releasing the crew raised the lever by itself; because here the dark can take the monsters while the lever is down, and two presses would eat into the 15 s.*
 
 5. `[decided 2026-12-24]` **The machine drives anywhere.** With **Drive** in hand (button and M) the pointer carries the outline of the whole machine with its rig; the rig lights up where it would stand over a shale field. A click sends it there: everybody comes aboard, the anchors fold, it drives in a straight line at 1.5 tiles/s, and anchors by itself. It never turns: it goes from tile to tile, straight or slanting, and always stops on whole tiles. A short move is the same order. It can stop at any time, and take a new goal on the way. While it drives, a dashed line and outline show the goal.
    - Pointing at the machine itself means to stop where it is. In the dark, where it does not stop, that changes nothing.
-   - When the generator runs dry the machine anchors, but keeps its goal. It goes on by itself once fuel for the rest of the way is in the generator, or for 5 hours *[for testing]*. In the dark it goes on with the first piece. **Anchor** or the lever calls it off.
+   - When the generator runs dry the machine anchors, but keeps its goal. It goes on by itself once fuel for the rest of the way is in the generator, or for 5 hours *[for testing]*. In the dark it goes on with the first piece. **Anchor** calls it off; the lever does not (1.5.8).
    - The word that the fuel will not last looks at the goal: a machine that will stand again in good time before the dark is not told to anchor *(Claude, for testing)*.
    - A goal farther than the fuel aboard reaches is red and refused in the light *(Claude, for testing)*.
    - From the departure warning on and in the dark there are eight arrows as well: a mere direction, without an end. **Depart** then drives off at once along the way it last had, slanting too. A machine that reaches its goal in the dark, or less than 10 s before it, goes on in the same direction *[for testing]*.
    - Once it is to leave, whoever is aboard stays there: no work, meal, bed or pastime leads over the ground any more, only somebody who is down is still fetched.
-   - Nothing holds it back in a raid but the lever (2026-12-19; confirmed on 2026-12-24).
+   - Nothing holds it back in a raid, not even the lever (changed on 2026-12-26, 1.5.8).
 6. `[decided 2026-12-24]` **The ground has no end in any direction.** Rocks where the machine comes, and within 3 tiles of it, are crushed for good and give nothing. Ore veins lie flush like shale fields: one walks, sees and drives over them, digs them from beside or on top, and not while the machine stands on them. What was dug or crushed stays so when one comes back. What lies loose on the ground stays there when the machine rolls off: it does not count as aboard, and is there again when one comes back *(Claude, for testing)*.
 7. `[decided 2026-12-24]` **Monsters and the way.** Those that hold on, push behind them or are inside come along in every direction. Those on their feet on the ground fall behind by what the machine drives; those before the bow are pushed along and unhurt. One that is left behind past the edge of the map comes on from there.
+8. `[decided 2026-12-26]` **Fighting on the move.** Turrets fire while the machine drives, with the lever down (all the power) or up (what the home leaves over). It drives, starts and anchors with the lever down, and pulling the lever does not touch the way.
+   - While the anchor folds and while it is lowered, 5 s each, all turrets are silent. They draw nothing, and afterwards each aims for its whole reload time again. The otters go on shooting, as well as ever.
+   - Three steps of accuracy for basic turrets and otters' guns: at the anchor 1; on the road 0.9 at monsters that hold on, crowd behind those that do or are inside, 0.5 at monsters on the ground *[for testing]*.
+   - The mortar has no such step. Its shell belongs to the hull and lands where it was aimed, unless more than half of the monsters in its blast stand on the ground when it is fired: then it stays with the ground and falls behind by what the machine drives, 1 to 2 tiles. Half and half counts for the hull *(Claude, for testing)*.
+   - The flame turret is on the road as it is at the anchor *[for testing]*.
+   - Orders by hand hold on the road and through the silent seconds, and can be given in both. The direction a flame turret holds goes with the hull *(Claude, for testing)*.
+   - When the fuel runs out in a raid, the machine lowers its anchor in the usual 5 s. The generator has stopped as well, so no turret fires until there is fuel and the player starts it.
+   - A machine on the road leaves the dark behind that comes in a raid, as without one; one that stands has its 15 s.
+   - Which turrets get the power is decided as at the anchor and does not look at the steps.
+   - The card of a turret that fires straight and of an otter in combat gear has one line on the steps while the machine drives. Nothing of it stands in the world.
 
 ### 1.6 Automatic slowdown
 
@@ -484,7 +494,7 @@ Rules to take out again when the thing itself is decided.
 | Sequence | Without the rules above | With them |
 |---|---|---|
 | Alarm at 12× while everyone sleeps | 2.5 s until the first strike | 1×, 30 s to get up, change (4 s) and man a step (1.6) |
-| The dark takes a raid while the lever is down | machine locked, 15 s run, two presses needed | one press raises and folds; 10 s to decide (1.5.4, 1.6.6) |
+| The dark takes a raid while the lever is down | machine locked, 15 s run, two presses needed | a machine on the road drives on; one that stands needs one press, which raises and folds, and has 10 s to decide (1.5.4, 1.5.8, 1.6.6) |
 | Raid over, lever forgotten, 12× | drill, stove and cold racks off for hours | line until raised, red when food warms (1.5.3, 2.5) |
 | One monster kept alive to put off the next raid | no raid ever again | it breaks walls faster than one otter mends them, at any skill (1.2.2) |
 | A monster wedged somewhere while the lever is down | the clock stands for ever | chooses again after 6 s, stuck raid ended after 30 s (1.3) |

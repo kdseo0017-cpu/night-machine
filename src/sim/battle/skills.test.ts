@@ -371,10 +371,10 @@ describe('shooting', () => {
     const sight = B.wounds.injuries.sight!.hit;
     expect(sight).toBeLessThan(0);
     expect(hits(zero, 'sight', low.from)).toBeCloseTo(sum(zero, sight + low.hit));
-    for (const level of [0, zero, top]) expect(hits(level, 'sight', calm.from, true)).toBeCloseTo(Math.min(1, sum(level, sight) * B.otter.movingHitShare));
+    for (const level of [0, zero, top]) expect(hits(level, 'sight', calm.from, true)).toBeCloseTo(Math.min(1, sum(level, sight) * B.travel.accuracy.ground));
     // What is over 1 is not lost to somebody who is hurt or on the way.
-    expect(hits(top, '', calm.from, true)).toBeCloseTo(Math.min(1, sum(top) * B.otter.movingHitShare));
-    expect(hits(top, '', calm.from, true)).toBeGreaterThan(B.otter.movingHitShare);
+    expect(hits(top, '', calm.from, true)).toBeCloseTo(Math.min(1, sum(top) * B.travel.accuracy.ground));
+    expect(hits(top, '', calm.from, true)).toBeGreaterThan(B.travel.accuracy.ground);
   });
 
   describe('from a high level on', () => {

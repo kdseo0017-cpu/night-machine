@@ -392,6 +392,11 @@ export interface BattleConfig {
     speed: number;
     foldSeconds: number;
     lowerSeconds: number;
+    /**
+     * What is left of the chance to hit of whatever fires straight, turrets and otters alike: at the anchor; while the machine
+     * drives, at a monster that comes along with it (at the wall or inside); while it drives, at one on the ground.
+     */
+    accuracy: { anchored: number; held: number; ground: number };
   };
   /** The steps of walls and doors; their records in `structures` are worked out from it. */
   walls: WallsConfig;
@@ -508,8 +513,6 @@ export interface BattleConfig {
     hp: number;
     speed: number;
     weapon: string;
-    /** Share of its shots that still hit monsters outside that do not move along with the running machine. */
-    movingHitShare: number;
     /** Ticks between two looks around for work. */
     thinkTicks: number;
     /** Game hours at a drill before an otter looks for other work again. */
@@ -793,7 +796,7 @@ export const battleNumbers: BattleConfig = {
   },
   research: projects,
   fuel: { item: 'shale', capacity: 300, perHour: 10, perModule: 5 /* for each one beyond those of the start [director] */, refillBelow: 0.5, urgentHours: 5, noticeHours: 24 /* [director 2026-12-26, for testing] */ }, // [approved, for testing]
-  travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */ },
+  travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */, accuracy: { anchored: 1, held: 0.9, ground: 0.5 } /* the three steps [director 2026-12-26], the numbers [ops, for testing] */ },
   walls,
   shock,
   structures: {
@@ -1027,7 +1030,6 @@ export const battleNumbers: BattleConfig = {
     hp: 100,
     speed: 3, // [director]
     weapon: 'otterGun',
-    movingHitShare: 0.5, // [director]
     thinkTicks: 10, // no rule, only how often an idle otter looks around
     stintHours: 2, // [Claude, for testing]
     swapSeconds: 4, // [director]

@@ -1227,6 +1227,22 @@ The director built turrets that could not fire and did not notice, and asked for
 - **PW-R7a Who would fire before this wall** [director, 2026-12-26]. With the generator's card or the power on the map open and nothing in hand, the outer wall under the mouse asks: the turrets that would fire are lit blue, those that reach it but get no power have a red rim, the others stay as they are. The turrets' own rule answers it, run once on a copy with ordinary monsters before that wall (`firingBefore`, as for a turret in hand). *Claude's reading:* it counts the turrets that stand, not the plans; it is the moment in which the fight begins, so nobody holds on to power yet; in a real raid it still speaks of that wall and not of the fight.
 - The number `power.block` of the config is no longer read by the game. It stays until the config changes anyway, for saves and records know their config.
 
+## Fighting on the move (2026-12-26)
+
+Decided in `docs/DECISIONS.md`, addenda 46 and 47; the rules as they are built stand in `docs/design/raids-screen.md`, 1.5.8.
+
+### Claude's choices (built this way, not approved yet)
+
+- **RD-R1 Depart and the lever.** During a raid departing leaves the lever where it is. When the raid is over and the lever is still down, departing raises it as before (1.5.4 there).
+- **RD-R2 A machine that waits for fuel** with a goal ahead goes on by itself once there is enough, in a raid and with the lever down as well: that folds the anchor, and the turrets are silent for those 5 s. Anchor calls it off; the lever no longer does.
+- **RD-R3 The generator and the engine** are two things. After running dry the machine can drive on as soon as fuel is in the store, while the generator, and with it every turret, waits for the player.
+- **RD-R4 Orders by hand** at monsters and directions of flame turrets hold through folding, the road and lowering, and can be given in all of them. Before, leaving the anchor wiped them. A direction goes with the hull.
+- **RD-R5 Most of the monsters in a blast** means more than half of all that are there, seen or not. Half and half: the shell belongs to the hull.
+- **RD-R6 The last step.** A machine that is told to stop still finishes its step from tile to tile while the anchor goes down. Shells in the air that belong to the ground pass with it; the otters shoot with their full accuracy already.
+- **RD-R7 After the silent seconds** a turret aims for its whole reload time before it fires, as at a new target. A flame turret's rest runs on meanwhile.
+- **RD-R8 On the screen.** The line on the steps stands in a turret's or an otter's card only while the machine drives, not for mortars and flame turrets, and for otters only in combat gear. During the silent seconds the turret's card and the lever say "Silent while the anchor moves". The button to depart is no longer dimmed in a fight.
+- **RD-R9 The bots** still have the machine stand for a fight: with the lever they give the order to anchor.
+
 ## Small windows (2026-12-25)
 
 The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.
