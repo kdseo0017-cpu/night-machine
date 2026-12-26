@@ -10,13 +10,18 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `eb18c14`.
+Compared with the last one, `3306320`.
 
-- **When the dark falls the view goes back to the machine** if it has driven out of the picture. Until now the screen stayed black until C or the house button was pressed. A view that has the machine in it stays as it is.
-- **The speed buttons keep their place.** The date and the buttons are the lowest rows of the corner with the clock now, and the lines about the dark and the power stand above them. Before, a line that came when the dark began pushed the buttons up, and a click on "1x" could open the window about the dark, which lay over the generator.
 - The fuel in the window of the tank is a step brighter and more amber by day.
 
 ## Handed out
+
+### `3306320`, 2026-12-26, the 13th file mended (13-1)
+
+The 13th file, `eb18c14`, with two mends and nothing else. A game begun in that one goes on in it, and exactly the same.
+
+- **When the dark falls the view goes back to the machine** if it has driven out of the picture. Until now the screen stayed black until C or the house button was pressed. A view that has the machine in it stays as it is.
+- **The speed buttons keep their place.** The date and the buttons are the lowest rows of the corner with the clock now, and the lines about the dark and the power stand above them. Before, a line that came when the dark began pushed the buttons up, and a click on "1x" could open the window about the dark, which lay over the generator.
 
 ### `eb18c14`, 2026-12-26, the 13th file of build 3
 
