@@ -13,6 +13,7 @@ import { BENDS, Jets, looped, Standing, type Between } from './gl/fire';
 import { SHAPE } from './gl/sprites';
 import type { LightRig } from './lights';
 import { flame } from './models';
+import { SPOT, type Scars } from './fx/scars';
 import { hash2, smoothstep } from './noise';
 import type { Strokes } from './strokes';
 
@@ -261,7 +262,7 @@ export class Flames {
     return smoothstep(0, 0.25, f.age) * (1 - smoothstep(f.life * 0.55, f.life, f.age));
   }
 
-  draw(show: Show, s: Strokes, ground: number, aboard: ReadonlyMap<number, number>, dying: readonly { id: number; def: string; x: number; y: number; age: number; heat: number }[]): void {
+  draw(show: Show, s: Strokes, ground: number, aboard: ReadonlyMap<number, number>, dying: readonly { id: number; def: string; x: number; y: number; age: number; heat: number }[], scars: Scars | null): void {
     const { jets, standing } = this;
     if (jets) {
       jets.begin();
@@ -312,7 +313,8 @@ export class Flames {
       standing.end();
     }
     // The ground glows through under it, and where nothing burns yet a scorched place is left.
-    for (const f of this.left) s.mark(f.x, ground, f.y, f.size * 0.85, 0.5 * smoothstep(0, 0.5, f.age) * (1 - smoothstep(f.life * 0.8, f.life, f.age)), hash2(f.seed, 9, 7));
+    for (const f of this.left) if (scars) scars.put(f, f.age, f.x, f.y, f.size * 0.45, f.size * 0.42, hash2(f.seed, 9, 8) * 6.28, 0.5 * smoothstep(0, 0.5, f.age), SPOT, hash2(f.seed, 9, 7));
+    else s.mark(f.x, ground, f.y, f.size * 0.85, 0.5 * smoothstep(0, 0.5, f.age) * (1 - smoothstep(f.life * 0.8, f.life, f.age)), hash2(f.seed, 9, 7));
     s.from(false);
   }
 

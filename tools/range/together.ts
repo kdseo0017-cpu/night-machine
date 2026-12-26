@@ -2,6 +2,7 @@
  * All weapons on trial on one base (tools/range/TOGETHER.md): to see where they collide, and what they cost together. The base,
  * the crowd and the light are the game's own; no rule of the game is in it. `node tools/build.mjs together`
  */
+import { hourTicks } from '../../src/sim/battle/calendar';
 import type { GameEvent } from '../../src/sim/types';
 import { KIT } from '../../src/ui/look/kit';
 import { shelled } from '../../src/ui/look/kit/things';
@@ -189,6 +190,8 @@ function change(to: Partial<Settings>): void {
   if (set.scene !== was.scene) centre();
 }
 
+/** The marks that lie on the ground for good are left out: what do they cost? */
+let bare = false;
 let unseen = 0;
 function step(real: number, blind = false): void {
   const { session } = arena;
@@ -216,6 +219,8 @@ function step(real: number, blind = false): void {
 function mark(): void {
   for (const e of document.querySelectorAll<HTMLButtonElement>('[data-set]')) e.classList.toggle('on', String(set[e.dataset.set as keyof Settings]) === e.dataset.to);
   byId('calm').classList.toggle('on', calm);
+  byId('land').classList.toggle('on', bare);
+  paint.fx.printed(!bare);
 }
 for (const [id, { name }] of Object.entries(SCENES)) {
   const e = document.createElement('button');
@@ -235,6 +240,10 @@ function quiet(on: boolean): void {
 byId('fold').addEventListener('click', () => byId('panel').classList.toggle('folded'));
 byId('again').addEventListener('click', begin);
 byId('calm').addEventListener('click', () => quiet(!calm));
+byId('land').addEventListener('click', () => {
+  bare = !bare;
+  mark();
+});
 const ratio = (): number => show.camera.width / Math.max(1, innerWidth);
 view.addEventListener('pointerdown', (e) => view.setPointerCapture(e.pointerId));
 view.addEventListener('pointermove', (e) => {
@@ -385,6 +394,13 @@ byId('watch').addEventListener('click', () => {
 
 /** For the tools. */
 (globalThis as Record<string, unknown>).range = {
+  // The hour changes, everything else goes on: the morning after a raid.
+  sky: (sky: Settings['sky']) => void (set.sky = sky),
+  /** So many hours go by at once. */
+  hours: (n: number) => {
+    const { clock, config } = arena.session.board();
+    clock.colonyTick += Math.round(n * hourTicks(config));
+  },
   scenes: Object.fromEntries(Object.entries(SCENES).map(([id, s]) => [id, s.long])),
   five: FIVE,
   set: (to: Partial<Settings> & { calm?: boolean }) => {
@@ -393,6 +409,10 @@ byId('watch').addEventListener('click', () => {
     change(rest);
   },
   scene: () => set.scene,
+  bare: (on: boolean) => {
+    bare = on;
+    mark();
+  },
   layers: (n: number) => (EVEN_OF.value = n),
   /** The same moment under another sky; nothing starts again. */
   under: (sky: Settings['sky']) => {

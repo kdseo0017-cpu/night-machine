@@ -108,7 +108,7 @@ const TANKS = { charges: 6, filled: [1, 4] } as const;
  * It leaves room for the flashes of other weapons: no more than three large ones a second.
  */
 const AFTER = { seconds: 2.5, bright: 0.16 } as const;
-/** Seconds until the marks under burning iron have become old ones. */
+/** Seconds until the iron has covered what glowed there before. */
 const BURIES = 2;
 /** The burst: tiles of its tear in the air, and in how many seconds; seconds of its light, tiles of its body. */
 const BURST = { ring: 2.6, runs: 0.12, flash: 0.1, wide: 0.8, scraps: 30, flames: 9, tears: 0.3 } as const;
@@ -828,7 +828,7 @@ export class Thermite implements Guest {
     const reach = (l.bulk > 1 ? BAKE.great : l.bulk < 0.6 ? BAKE.small : BAKE.middle) * (light ? BAKE.light : 1);
     if (!l.stray) {
       // whatever lies under it is old when the iron is gone
-      if (since < BURIES) this.stage.soil.burns(l.hits[0], l.hits[1], reach + BAKE.chars, dt / BURIES);
+      if (since < BURIES) this.stage.soil.lies(l.hits[0], l.hits[1], reach + BAKE.chars, dt / BURIES);
       if (since < BAKE.runs) this.melts.gust(l.map, l.hits[0], l.hits[1], reach + BAKE.chars, l.seed + 23, 0, 0, 0, (0.55 * dt) / BAKE.runs);
       if (since < BAKE.runs) this.melts.gust(l.map, l.on < 0 ? x : l.hits[0], l.on < 0 ? z : l.hits[1], reach * (0.55 + (0.45 * since) / BAKE.runs), l.seed + 11, 0, 0, (BAKE.heat * dt) / BAKE.runs);
       else if (k > 0.2) this.melts.gust(l.map, l.hits[0], l.hits[1], reach * 0.8, l.seed + 11, 0, 0, dt * 0.07 * k);

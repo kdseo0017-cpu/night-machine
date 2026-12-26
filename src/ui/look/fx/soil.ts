@@ -4,7 +4,7 @@
  *
  *   hot        what glows stays above what does not, and of two that glow the hotter one is seen
  *   newer      a newer mark covers an older one softly, but only where that one has gone cold; where it is dug out, almost wholly
- *   buried     what lay under something that burnt is old when it comes out again; what lay in the core of a great heat is gone
+ *   to stay    what has gone cold is printed into the land and lies there for good (land.ts)
  *   the place  the ragged edges belong to the place on the ground, not to the mark: the same tongue joins two marks
  *
  * The map lies on the ground, not on the picture: it repeats every SPAN tiles, and what the machine drives over comes in
@@ -14,6 +14,7 @@
  */
 import * as THREE from 'three';
 import { uploadRange } from '../gl/batch';
+import { Land } from './land';
 
 /** Tiles until the map repeats: more than is ever fought over around one base. Its size in dots for each quality, and that of the heat. */
 const SPAN = 64;
@@ -57,17 +58,15 @@ export const SOIL_PARS = /* glsl */ `
     // what glowed there is gone where a later blow has dug it out
     float heat = warm.r * (s.a > 0.004 ? 1.0 - smoothstep(0.2, 0.6, s.r / s.a - warm.g) * smoothstep(0.25, 0.6, s.g) : 1.0), gives = smoothstep(0.1, 0.35, heat - hot);
     if (s.a > 0.004) {
-      float t = s.r / s.a, newer = smoothstep(0.35, 0.8, t - born) * smoothstep(0.0, 0.3, uSoilAt.z - t) * smoothstep(0.08, 0.7, s.g); // by its depth: that falls off softly, the time does not
+      float t = s.r / s.a, newer = smoothstep(0.35, 0.8, t - born) * smoothstep(0.0, 0.3, uSoilAt.z - t) * max(smoothstep(0.08, 0.7, s.g), smoothstep(0.15, 0.6, s.b)); // by its depth: that falls off softly, the time does not
       gives = max(gives, newer * mix(1.0 - smoothstep(0.08, 0.5, hot), 1.0, 0.85 * smoothstep(0.3, 0.7, s.g)));
     }
     return gives;
-  }
-  /** For marks that never glow again: x = how old it has become under others, y = how much of it was burnt away. */
-  vec2 nmBuried(vec2 p) { float b = textureLod(uSoil, (p + uSoilAt.xy) * SOIL_TILE, 0.0).b; return vec2(clamp(b, 0.0, 1.0), smoothstep(0.0, -1.5, b)); }`;
+  }`;
 
 const VERT = /* glsl */ `
   attribute vec4 iFrom; // both ends, in tiles of the ground
-  attribute vec4 iWhat; // how wide; how thickly it covers, or how hot; how deep, below 0 = it only burns what lies there; its core, or when it was made
+  attribute vec4 iWhat; // how wide; how thickly it covers, or how hot; how deep, below 0 = it only lies on it; when it was made
   varying vec2 vG; flat varying vec4 vFrom; flat varying vec4 vWhat;
   void main() {
     vFrom = iFrom; vWhat = iWhat;
@@ -78,15 +77,13 @@ const VERT = /* glsl */ `
 const AWAY = /* glsl */ `
   varying vec2 vG; flat varying vec4 vFrom; flat varying vec4 vWhat;
   float away() { vec2 ab = vFrom.zw - vFrom.xy, v = vG - vFrom.xy; return length(v - ab * clamp(dot(v, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0)) / vWhat.x; }`;
-/** Time times cover, depth times cover, how old it made what lies there (1 = old, far below 0 = gone), cover: what comes later lies over what was there. */
+/** Time times cover, depth times cover, how thickly something lies there that dug nothing, cover: what comes later lies over what was there. */
 const STRUCK = /* glsl */ `
   uniform float uNow; ${AWAY} ${SOIL_NOISE}
   void main() {
     float r = away() + (soN(vG * 0.9) * 0.6 + soN(vG * 2.6) * 0.4 - 0.5) * 0.4, dig = vWhat.w > 0.0 ? 0.0 : 0.24 * clamp(vWhat.z, 0.0, 1.0), c = smoothstep(1.02 - dig, 0.5 - 0.5 * dig, r) * vWhat.y; // a crater wipes only what its own black hides
     if (c < 0.0005) discard;
-    if (vWhat.z < 0.0) { gl_FragColor = vec4(0.0, 0.0, c, 0.0); return; }
-    float core = vWhat.w > 0.0 ? smoothstep(vWhat.w + 0.12, vWhat.w - 0.08, r + (soN(vG * 1.7 + 40.0) - 0.5) * 0.4) : 0.0;
-    gl_FragColor = vec4(uNow * c, max(vWhat.z, 0.0) * smoothstep(0.85, 0.45, r) * c, vWhat.w > 0.0 ? mix(1.0, -8.0, core) * c : 0.0, c);
+    gl_FragColor = vec4(uNow * c, max(vWhat.z, 0.0) * smoothstep(0.85, 0.45, r) * c, vWhat.z < 0.0 ? c : 0.0, c);
   }`;
 const GLOWS = /* glsl */ `
   ${AWAY} ${SOIL_NOISE}
@@ -111,8 +108,13 @@ export class Soil {
   readonly uniforms: { uSoil: THREE.IUniform<THREE.Texture | null>; uSoilHeat: THREE.IUniform<THREE.Texture | null>; uSoilAt: THREE.IUniform<THREE.Vector4> };
   /** The blows of the last seconds, as they lie in the picture now, and how long ago. */
   recent: (Blow & { age: number })[] = [];
+  /** The blows of this picture. */
+  fell: Blow[] = [];
+  /** Where all of it lies when it has gone cold. */
+  readonly land: Land;
   private readonly heard: ((blow: Blow) => void)[] = [];
   private readonly gone = new THREE.Vector2();
+  private lain: { x: number; y: number; wide: number; covers: number }[] = [];
   private blows: Row[] = [];
   private hot: Row[] = [];
   private warm = false;
@@ -126,7 +128,8 @@ export class Soil {
   private readonly ranges = [0, 1].map(() => ({ start: 0, count: 0 })) as [{ start: number; count: number }, { start: number; count: number }];
   private readonly clears = new THREE.Color();
 
-  constructor(private readonly renderer: THREE.WebGLRenderer, quality: 'high' | 'low' | 'light') {
+  constructor(scene: THREE.Scene, private readonly renderer: THREE.WebGLRenderer, quality: 'high' | 'low' | 'light') {
+    this.land = new Land(scene, renderer, quality);
     const target = (size: number): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     this.map = target(SIZE[quality]);
     this.heat = target(HEAT_SIZE[quality]);
@@ -160,12 +163,14 @@ export class Soil {
   /** Something struck the ground there, just now. */
   struck(blow: Blow): void {
     this.recent.push({ ...blow, age: 0 });
+    this.fell.push(blow);
     this.put(this.blows, blow.x, blow.y, blow.to?.x ?? blow.x, blow.to?.y ?? blow.y, blow.wide, blow.covers ?? 1, blow.core ? 0.2 * blow.deep : Math.max(blow.deep, 0.6 * (blow.covers ?? 1)), blow.core ?? 0);
     for (const hears of this.heard) hears(blow);
   }
-  /** Something burns on it, so wide: what lies under it is old when it comes out again. `much` adds up to 1. */
-  burns(x: number, y: number, wide: number, much: number): void {
+  /** Something is spread over it, so wide, and covers what still glows below: `much` adds up to 1. */
+  lies(x: number, y: number, wide: number, much: number): void {
     this.put(this.blows, x, y, x, y, wide, much, -1, 0);
+    this.lain.push({ x, y, wide, covers: Math.min(1, much * 2) });
   }
   /** Something glows there in this picture, from a to b, so wide to either side and so hot, 0-1; `torn` = whole only in its core, in patches farther out; `age` = its seconds. */
   glows(ax: number, ay: number, bx: number, by: number, wide: number, heat: number, age: number, torn = false): void {
@@ -186,9 +191,10 @@ export class Soil {
     }
   }
 
-  /** `ground` = how far the ground has moved past the machine so far, `passed` = since the last picture. */
-  update(dt: number, ground: { x: number; y: number }, passed: { x: number; y: number }): void {
+  /** `ground` = how far the ground has moved past the machine so far, `passed` = since the last picture, `mid` = the middle of the base, `hour` = hours of the game, counted on from day to day. */
+  update(dt: number, ground: { x: number; y: number }, passed: { x: number; y: number }, mid: { x: number; y: number }, hour: number): void {
     this.now += dt;
+    this.land.update(ground, mid, hour);
     this.gone.set(ground.x, ground.y);
     for (const b of this.recent) {
       b.age += dt;
@@ -215,6 +221,11 @@ export class Soil {
       if (this.hot.length > 0) this.lay(this.heat, this.glowing, this.hot);
       this.warm = this.hot.length > 0;
     }
+    // Older marks are on the land by now: what they threw goes over those.
+    this.land.struck(this.fell);
+    if (this.lain.length > 0) this.land.made(this.lain);
+    this.lain = [];
+    this.fell = [];
     this.blows = [];
     this.hot = [];
     this.uniforms.uSoilAt.value.set(this.gone.x, this.gone.y, this.now, 0);
@@ -279,12 +290,15 @@ export class Soil {
   clear(): void {
     this.era++;
     this.recent = [];
+    this.fell = [];
+    this.land.clear();
     this.blows = [];
     this.hot = [];
     this.wipe();
   }
 
   dispose(): void {
+    this.land.dispose();
     this.map.dispose();
     this.heat.dispose();
     this.mesh.geometry.dispose();

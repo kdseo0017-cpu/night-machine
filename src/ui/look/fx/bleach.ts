@@ -1,7 +1,7 @@
 /**
  * What the great white beam does to the picture around it. Its light has no colour: near it everything loses its own and
  * turns to pale greys. And the pressure of the blow, which is only bent air: a front behind which the picture is read a
- * little beside its place. Nothing here shines. One flat piece, laid over the finished picture before the smoke.
+ * little beside its place. Nothing here shines. A flat piece, laid over the finished picture before the smoke.
  */
 import * as THREE from 'three';
 import { firm } from '../gl/firm';
@@ -65,7 +65,11 @@ const FRAG = /* glsl */ `
     vec2 to = way * push * -${FRONT.shift.toFixed(2)};
     vec3 c = texture2D(tUnder, gl_FragCoord.xy / uScreen + vX * to.x + vZ * to.y).rgb;
     float k = uAt.z * smoothstep(${REACH.toFixed(1)} + 1.5 * n2(vP * 0.4), 5.5, r) * smoothstep(0.0, 0.6, nmBeside(vAt));
-    if (k + abs(push) + dust + ash + uDusk < 0.004) discard;
+    float all = k + abs(push) + dust + ash, dim = ${DUSK.toFixed(2)} * uDusk * smoothstep(3.0, 8.0, r) * smoothstep(${(FAR - 1).toFixed(1)}, ${(FAR - 9).toFixed(1)}, r);
+    if (all + uDusk < 0.004) discard;
+    #ifdef ROOM
+      gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0 - (1.0 - smoothstep(0.0, 0.05, all)) * (1.0 - dim)); return;
+    #endif
     vec3 bare = paled(texture2D(tUnder, gl_FragCoord.xy / uScreen).rgb, k, r);
     if (dust + ash + abs(push) > 0.004) {
       // it takes its light from the foot alone: bright close to it, soon dark; and dark where the ground lies in a shadow
@@ -77,7 +81,7 @@ const FRAG = /* glsl */ `
       float was = pow(dot(bare, GREY), 2.2), is = pow(dot(dusty, GREY), 2.2), by = is - was, most = by > 0.0 ? ${GUST.up.toFixed(3)} : ${GUST.down.toFixed(3)};
       by *= most / (most + abs(by)); bare = dusty * pow((was + by) / max(is, 1e-4), 1.0 / 2.2);
     }
-    gl_FragColor = vec4(bare * (1.0 - ${DUSK.toFixed(2)} * uDusk * smoothstep(3.0, 8.0, r)), 1.0);
+    gl_FragColor = vec4(bare * (1.0 - dim), 1.0);
   }`;
 
 export class Bleach {
@@ -85,20 +89,27 @@ export class Bleach {
   private readonly wave = { value: Array.from({ length: FRONTS }, () => new THREE.Vector3()) };
   private readonly dusk = { value: 0 };
   private readonly grow = { value: 0 };
+  private readonly room: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
   constructor(scene: THREE.Scene) {
     const uniforms = { ...sharedUniforms('uHull'), tUnder: CLOUD_FRAME.tUnder, uScreen: CLOUD_FRAME.uScreen, uAt: this.at, uWave: this.wave, uDusk: this.dusk, uGrow: this.grow };
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ name: 'bleach', uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -2;
-    firm(this.mesh.material);
-    this.mesh.visible = false;
-    scene.add(this.mesh);
+    // `tUnder` is older than what other weapons may have lit in the picture since. So it is laid on in two goes: the first
+    // makes room only where colour or air really change and darkens the rest, the second puts the altered copy there and
+    // everywhere else leaves whichever is brighter. So their light stays, and the beam alone looks as it did.
+    const shared = { uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }, plane = new THREE.PlaneGeometry(1, 1);
+    this.room = new THREE.Mesh(plane, new THREE.ShaderMaterial({ ...shared, name: 'bleachRoom', defines: { ROOM: 1 } }));
+    this.mesh = new THREE.Mesh(plane, new THREE.ShaderMaterial({ ...shared, name: 'bleach', blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
+    for (const [m, order] of [[this.room, -3], [this.mesh, -2]] as const) {
+      m.frustumCulled = m.visible = false;
+      m.renderOrder = order;
+      firm(m.material);
+      scene.add(m);
+    }
   }
   /** `k` = 0-1 how much colour is lost; of every front the tiles it has run, how hard it still is, and a number of its own; `dusk` = 0-1 how far the eye is closed; `grow` = 0-1 how far the over-lit ground has spread, below 0 = hardly beyond the middle. */
   show(x: number, y: number, k: number, fronts: readonly { far: number; push: number; seed: number }[], dusk: number, grow: number): boolean {
-    this.mesh.visible = k > 0.004 || dusk > 0.004 || fronts.some((f) => f.push > 0.01);
+    this.mesh.visible = this.room.visible = k > 0.004 || dusk > 0.004 || fronts.some((f) => f.push > 0.01);
     this.at.value.set(x, y, k);
     this.wave.value.forEach((v, i) => v.set(fronts[i]?.far ?? 0, fronts[i]?.push ?? 0, fronts[i]?.seed ?? 0));
     this.dusk.value = dusk;
@@ -106,10 +117,12 @@ export class Bleach {
     return this.mesh.visible;
   }
   hide(): void {
-    this.mesh.visible = false;
+    this.mesh.visible = this.room.visible = false;
   }
   dispose(): void {
     this.mesh.removeFromParent();
+    this.room.removeFromParent();
+    this.room.material.dispose();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
   }
