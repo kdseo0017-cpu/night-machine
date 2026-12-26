@@ -13,7 +13,7 @@ The table says what comes on top of it. Everything that opens a page needs `npm 
 | panels, windows, words, style | `npm run fit` | 1 min |
 | what a click or key does, a window that opens, saves | `npm run behave -- <parts>`; all parts before the push | 2 min for all |
 | the picture (`src/ui/look`, `stage.ts`) | `npm run look`, and look at the sheet | 15 s for a scene, 2 min for all |
-| how the view or the ground moves, the blend of a fast game, shadows (`flow.ts`, `gl/post.ts`, `lights.ts`, `show.ts`) | `npm run rest` | 1 min |
+| how the view or the ground moves, the blend of a fast game, shadows (`flow.ts`, `gl/post.ts`, `lights.ts`, `show.ts`) | `npm run rest` | 2 min |
 | an approved look: `tools/check/approved.txt` turns red | `npm run look -- stand,standRaid --base=<before>`; if the change was asked for, `npx vitest run tools/check/approved -u` | 1 to 2 min |
 | anything, before a push that others build on | `npm run look -- all --alone` | 1 min |
 | a file for the director | `npm run fit -- all all`, `npm run look -- all --base=<the last file's commit>`, `npm run behave -- all 1280x720 look`, `npm run behave -- all 1280x720 plain` | half an hour, 20 min of it the walk with `look` |
@@ -60,7 +60,7 @@ It cannot see what moves wrongly, what goes wrong later than a second and a half
 
 ## `npm run rest [-- light,low,high]`
 
-What rests on the screen while the machine drives must not tremble. `tools/rest-check.mjs` films the scene `driving` by hand in uneven pictures (33, 50, 40, 67 ms) and compares each with the one before: the ground ahead of the machine at 12x and at 1x, and a wall of the machine at 12x after C, when the view goes along. No pixel may change by more than 12 of 255. Light and high unless told otherwise. It was made after the ground trembled at 12x (2026-12-26), which no still picture can show.
+What rests on the screen while the machine drives must not tremble. `tools/rest-check.mjs` films the scenes `driving`, `dark` and `corner` by hand in uneven pictures (33, 50, 40, 67 ms) and compares each with the one before: the ground ahead of the machine at 12x and at 1x, and a wall of the machine at 12x after C, when the view goes along. No pixel may change by more than 12 of 255. Light and high unless told otherwise. Then nothing may smear: a picture on the way is held against the pause that follows on it, at 12x after C, in the dark, and at the inner corner of a base like an L; at most 4 of 100 pixels may differ. By day at 12x the machine itself has to be blurred, and the ground beside it as sharp as in the pause. It was made after the ground trembled at 12x (2026-12-26), which no still picture can show.
 It cannot see whether what moves looks good, nor signs of the page over the picture; those have tests of their own (`view.test.ts`, `groundsigns.test.ts`).
 
 ## `tools/check/approved.txt`

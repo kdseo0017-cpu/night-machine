@@ -10,15 +10,29 @@
  * can be laid over it with the depth buffer at hand.
  *
  * In a fast game every picture flows out of the ones before it, like a long exposure: a crowd that races over pale sand
- * would blink otherwise. The last pass then keeps its picture in linear light, and one more pass shows it.
+ * would blink otherwise. The last pass then keeps its picture in linear light, and one more pass shows it. While the
+ * machine drives, it and the ground go different ways in the picture, and each is laid on its own last picture: both
+ * stay sharp. Close around the machine, where its tracks and its shadow pass over the ground, no old picture is laid.
+ * Where the machine races over a view at rest, the pass that shows the picture blurs it along its way (flow.ts), and one
+ * more pass prepares that. The ground beside it stays sharp, and the picture that is kept is the sharp one.
  *
  * The light version does less at full size: the contact shadow is found at a quarter of the size and travels with the
  * glow, fire and smoke are drawn at half the size and laid over the picture by the last pass, and there is no shimmer.
  */
 import * as THREE from 'three';
 import type { Tier } from '../tiers';
+import { MAX_HULL } from './lit';
+import { most, pieces, WAY } from './pieces';
 
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+/** One rectangle of the screen (pieces.ts), and where each place of it was in the last picture; outside of that = nowhere. */
+const VS_FLOW = /* glsl */ `
+  uniform vec4 uWas; uniform vec2 uOwn; attribute vec4 aBox; attribute float aWay; varying vec2 vUv, vWas;
+  void main() {
+    vUv = mix(aBox.xy, aBox.zw, uv);
+    vWas = aWay > ${WAY.machine}.5 ? vec2(-1.0) : vUv * uWas.xy + (aWay > ${WAY.ground}.5 ? uOwn : uWas.zw);
+    gl_Position = vec4(vUv * 2.0 - 1.0, 0.0, 1.0);
+  }`;
 
 const BRIGHT = /* glsl */ `
   uniform sampler2D tScene; uniform vec2 uTexel; varying vec2 vUv;
@@ -60,10 +74,8 @@ const FINAL = /* glsl */ `    vec2 d = (vUv - 0.5) * vec2(1.0, 0.72);
     c *= mix(1.0, 1.0 - uVignette, smoothstep(0.25, 0.75, length(d)));
     c = aces(c * uExposure);
 #ifdef FLOW
-    // where this place was in the last picture: the camera may have moved, and what it rests on
-    vec2 was = vUv * uWas.xy + uWas.zw;
-    vec3 last = texture2D(tLast, was).rgb;
-    bool good = dot(last, vec3(1.0)) < 4.0 && was.x >= 0.0 && was.y >= 0.0 && was.x <= 1.0 && was.y <= 1.0;
+    vec3 last = texture2D(tLast, vWas).rgb;
+    bool good = dot(last, vec3(1.0)) < 4.0 && vWas.x >= 0.0 && vWas.y >= 0.0 && vWas.x <= 1.0 && vWas.y <= 1.0;
     gl_FragColor = vec4(good ? mix(last, c, uFresh) : c, 1.0);
 #else
 ${SCREEN}#endif
@@ -107,7 +119,7 @@ const finish = (taps: number): string => /* glsl */ `
   uniform vec2 uTexel; uniform vec2 uHalf; uniform float uNear; uniform float uFar; uniform vec2 uShimmer;
   uniform float uBloom; uniform float uAo; uniform float uVignette; uniform float uExposure; uniform vec3 uFloor;
 #ifdef FLOW
-  uniform sampler2D tLast; uniform vec4 uWas; uniform float uFresh;
+  uniform sampler2D tLast; uniform float uFresh; varying vec2 vWas;
 #endif
   varying vec2 vUv;
   vec3 viewPos(vec2 uv) {
@@ -168,7 +180,7 @@ const FINISH_LEAN = /* glsl */ `
   uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tSmoke; uniform float uSmoke;
   uniform float uBloom; uniform float uVignette; uniform float uExposure; uniform vec3 uFloor;
 #ifdef FLOW
-  uniform sampler2D tLast; uniform vec4 uWas; uniform float uFresh;
+  uniform sampler2D tLast; uniform float uFresh; varying vec2 vWas;
 #endif
   varying vec2 vUv;
 ${TONE}
@@ -181,11 +193,57 @@ ${TONE}
     c += glow.rgb * uBloom;
 ${FINAL}  }`;
 
+/** Readings of a place in each of the two passes that blur the machine: together they are as fine as their product. */
+const READS = 8;
+/** So much of the way the blur reaches to either side: half of it, and half of what the first pass blurs. */
+const REACH = 0.5 + 0.5 / READS;
+/** The machine as a camera sees it whose shutter stays open while it goes `uWay` over the picture. */
+const MOVING = /* glsl */ `
+  uniform vec2 uWay; uniform vec4 uBody[${MAX_HULL}]; uniform vec4 uReach;
+  bool inside(vec4 box, vec2 p) { return p.x > box.x && p.y > box.y && p.x < box.z && p.y < box.w; }
+  bool body(vec2 p) {
+    for (int i = 0; i < ${MAX_HULL}; i++) if (inside(uBody[i], p)) return true;
+    return false;
+  }
+  vec2 along(int i) { return uWay * ((float(i) + 0.5) / ${READS}.0 - 0.5); }`;
+
+/** The first of the two: the machine alone, blurred over an eighth of the way, and how much of each place it covers. */
+const SWEEP = /* glsl */ `
+  uniform sampler2D tScene; varying vec2 vUv;
+${MOVING}
+  void main() {
+    vec4 sum = vec4(0.0);
+    if (inside(uReach, vUv)) for (int i = 0; i < ${READS}; i++) {
+      vec2 p = vUv + along(i) / ${READS}.0;
+      if (body(p)) sum += vec4(clamp(textureLod(tScene, p, 0.0).rgb, 0.0, 1.0), 1.0);
+    }
+    gl_FragColor = sum / ${READS}.0;
+  }`;
+
 const SHOW = /* glsl */ `
   uniform sampler2D tScene; uniform vec3 uFloor; varying vec2 vUv;
+#ifdef SWEPT
+  uniform sampler2D tSwept;
+${MOVING}
+#endif
 ${TONE}
   void main() {
     vec3 c = clamp(texture2D(tScene, vUv).rgb, 0.0, 1.0);
+#ifdef SWEPT
+    if (inside(uReach, vUv)) {
+      vec4 sum = vec4(0.0), ground = vec4(0.0);
+      // The ground beside the machine is as sharp as ever; under it, where it shows through, it is that of the nearest places beside.
+      bool under = body(vUv);
+      for (int i = 0; i < ${READS}; i++) {
+        vec2 p = vUv + along(i);
+        sum += textureLod(tSwept, p, 0.0);
+        if (under && !body(p)) ground += vec4(clamp(textureLod(tScene, p, 0.0).rgb, 0.0, 1.0), 1.0);
+      }
+      sum /= ${READS}.0;
+      if (ground.a > 0.0) c = ground.rgb / ground.a;
+      c = sum.a > 0.999 ? sum.rgb / sum.a : sum.rgb + c * (1.0 - sum.a);
+    }
+#endif
 ${SCREEN}  }`;
 
 const ground = (taps: number): string => /* glsl */ `
@@ -225,11 +283,17 @@ export class Post {
   private readonly kind: Kind;
   private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly quad = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(2, 2));
+  /** The screen in pieces, for the pass that lays the last picture. */
+  private readonly cut = new THREE.InstancedBufferGeometry();
+  private readonly screen = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(this.cut);
   private readonly bright: THREE.ShaderMaterial;
   private readonly blur: THREE.ShaderMaterial;
   private readonly finish: THREE.ShaderMaterial;
   private readonly flowing: THREE.ShaderMaterial;
   private readonly show: THREE.ShaderMaterial;
+  /** The two passes of a machine that is blurred along its way. */
+  private readonly sweep: THREE.ShaderMaterial;
+  private readonly swept: THREE.ShaderMaterial;
   private readonly ground: THREE.ShaderMaterial;
   picture: THREE.WebGLRenderTarget | null = null;
   private comp: THREE.WebGLRenderTarget | null = null;
@@ -238,10 +302,22 @@ export class Post {
   /** The picture before this one, and the one that is drawn next; only while the game runs fast. */
   private last: THREE.WebGLRenderTarget | null = null;
   private next: THREE.WebGLRenderTarget | null = null;
+  /** The machine alone, blurred; only while it goes fast over the picture. */
+  private blurred: THREE.WebGLRenderTarget | null = null;
   /** What the camera saw in the last picture: its middle and half its size. Null = there is no last picture. */
   private was: { x: number; y: number; hx: number; hy: number } | null = null;
   private w = 0;
   private h = 0;
+  /**
+   * Where the machine is in the picture, as up to `parts` rectangles from their lower left to their upper right corner,
+   * 0-1: itself, and with what of it passes over the ground beside it. Only asked for while it drives in a fast game.
+   */
+  parts = 0;
+  readonly on = Array.from({ length: MAX_HULL }, () => new THREE.Vector4());
+  readonly around = Array.from({ length: MAX_HULL }, () => new THREE.Vector4());
+  /** The same for what is blurred with it, and over how much of the world's x and z. */
+  readonly body = Array.from({ length: MAX_HULL }, () => new THREE.Vector4());
+  readonly blurs = new THREE.Vector3();
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
@@ -251,7 +327,12 @@ export class Post {
     /** The light version. */
     private readonly lean = false,
   ) {
-    this.quad.frustumCulled = false;
+    this.quad.frustumCulled = this.screen.frustumCulled = false;
+    const { cut } = this;
+    cut.index = this.quad.geometry.index;
+    for (const name of ['position', 'uv']) cut.setAttribute(name, this.quad.geometry.getAttribute(name));
+    for (const [name, size] of [['aBox', 4], ['aWay', 1]] as const) cut.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(most(MAX_HULL) * size), size).setUsage(THREE.DynamicDrawUsage));
+    this.slice({ x: 0, y: 0 });
     this.kind = lean ? SMALL : HALF;
     const mat = (fragmentShader: string, uniforms: Uniforms): THREE.ShaderMaterial => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false });
     const depth = (): Uniforms => ({ tScene: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uHalf: { value: new THREE.Vector2(1, 1) }, uNear: { value: 1 }, uFar: { value: 200 }, uAo: { value: 0.5 } });
@@ -260,9 +341,14 @@ export class Post {
     this.blur = mat(BLUR, { tIn: { value: null }, uStep: { value: new THREE.Vector2() } });
     const end = (): Uniforms => ({ ...depth(), tBloom: { value: null }, uShimmer: { value: new THREE.Vector2() }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
     this.finish = lean ? mat(FINISH_LEAN, { ...end(), ...smoke() }) : mat(finish(taps), end());
-    this.flowing = mat(lean ? FINISH_LEAN : finish(taps), { ...end(), ...smoke(), tLast: { value: null }, uWas: { value: new THREE.Vector4(1, 1, 0, 0) }, uFresh: { value: 1 } });
+    this.flowing = mat(lean ? FINISH_LEAN : finish(taps), { ...end(), ...smoke(), tLast: { value: null }, uWas: { value: new THREE.Vector4(1, 1, 0, 0) }, uFresh: { value: 1 }, uOwn: { value: new THREE.Vector2() } });
+    this.flowing.vertexShader = VS_FLOW;
     this.flowing.defines = { FLOW: 1 };
     this.show = mat(SHOW, { tScene: { value: null }, uFloor: { value: new THREE.Vector3() } });
+    const moving = { uWay: { value: new THREE.Vector2() }, uBody: { value: this.body }, uReach: { value: new THREE.Vector4() } };
+    this.sweep = mat(SWEEP, { tScene: { value: null }, ...moving });
+    this.swept = mat(SHOW, { tScene: { value: null }, tSwept: { value: null }, uFloor: { value: new THREE.Vector3() }, ...moving });
+    this.swept.defines = { SWEPT: 1 };
     this.ground = mat(ground(taps), depth());
   }
 
@@ -282,10 +368,28 @@ export class Post {
     for (const m of [this.bright, this.finish, this.flowing, this.ground]) (m.uniforms.uTexel as THREE.IUniform<THREE.Vector2>).value.set(1 / w, 1 / h);
   }
 
-  private pass(material: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null): void {
-    this.quad.material = material;
+  private pass(material: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null, on: THREE.Mesh<THREE.BufferGeometry, THREE.Material> = this.quad): void {
+    on.material = material;
     this.renderer.setRenderTarget(to);
-    this.renderer.render(this.quad, this.cam);
+    this.renderer.render(on, this.cam);
+  }
+
+  /** Cuts the screen into the pieces of this picture, along whole pixels: a corner between two would shift all that is read in it by a hair, more with every picture. */
+  private slice(back: { x: number; y: number }): void {
+    const { cut, parts } = this;
+    const [boxes, ways] = [cut.getAttribute('aBox') as THREE.InstancedBufferAttribute, cut.getAttribute('aWay') as THREE.InstancedBufferAttribute];
+    const [w, h] = [Math.max(1, this.w), Math.max(1, this.h)];
+    let n = 0;
+    pieces(this.on.slice(0, parts), this.around.slice(0, parts), back, (x0, y0, x1, y1, way) => {
+      boxes.setXYZW(n, Math.round(x0 * w) / w, Math.round(y0 * h) / h, Math.round(x1 * w) / w, Math.round(y1 * h) / h);
+      ways.setX(n++, way);
+    });
+    cut.instanceCount = n;
+    for (const a of [boxes, ways]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, n * a.itemSize);
+      a.needsUpdate = true;
+    }
   }
 
   private depthOf(m: THREE.ShaderMaterial, picture: THREE.WebGLRenderTarget, ao: number): Uniforms {
@@ -330,17 +434,18 @@ export class Post {
   }
 
   private flowReady = false;
-  /** The two shaders of a fast game: they must be there when it is first made faster. */
+  /** The shaders of a fast game: they must be there when it is first made faster. */
   private prepareFlow(comp: THREE.WebGLRenderTarget): void {
     if (this.flowReady) return;
     this.flowReady = true;
-    this.pass(this.flowing, comp);
+    this.pass(this.flowing, comp, this.screen);
+    this.pass(this.sweep, comp);
     // One pixel in a corner of the page: a shader for the page is another one than for a hidden picture.
     const { renderer } = this;
     renderer.getViewport(_view);
     renderer.autoClear = false;
     renderer.setViewport(0, 0, 1, 1);
-    this.pass(this.show, null);
+    for (const m of [this.show, this.swept]) this.pass(m, null);
     renderer.setViewport(_view);
     renderer.autoClear = true;
   }
@@ -385,15 +490,15 @@ export class Post {
     this.was = null;
   }
 
-  /** How far what rests on the screen has gone since the last picture (flow.ts), in the world's x and z. */
-  private readonly rest = new THREE.Vector3();
+  /** How far the ground has gone since the last picture, in the world's x and z. */
+  private readonly went = new THREE.Vector3();
 
   /**
    * `clouds` = what is laid over the picture, or null; `fresh` = the share of this picture in what is shown, the rest is
-   * what was shown before, laid by what `rest` belongs to.
+   * what was shown before; `went` = how far the ground has gone since then (flow.ts), while the machine kept its place.
    */
-  render(tier: Tier, clouds: THREE.Scene | null, fresh = 1, rest = { x: 0, y: 0 }): void {
-    this.rest.set(rest.x, 0, rest.y);
+  render(tier: Tier, clouds: THREE.Scene | null, fresh = 1, went = { x: 0, y: 0 }): void {
+    this.went.set(went.x, 0, went.y);
     const { renderer, scene, camera, picture, a, b } = this;
     if (!picture || !a || !b) return;
     renderer.setRenderTarget(picture);
@@ -424,10 +529,30 @@ export class Post {
       return;
     }
     this.flow(F, fresh);
-    const S = this.show.uniforms;
+    const show = this.blurs.lengthSq() > 0 && this.parts > 0 ? this.sweeps() : this.show;
+    const S = show.uniforms;
     (S.tScene as THREE.IUniform).value = this.last?.texture;
     (S.uFloor as THREE.IUniform<THREE.Vector3>).value.set(tier.floor[0], tier.floor[1], tier.floor[2]);
-    this.pass(this.show, null);
+    this.pass(show, null);
+  }
+
+  /** Blurs the machine, and gives what shows it over the sharp ground. The next picture is laid on the sharp one all the same. */
+  private sweeps(): THREE.ShaderMaterial {
+    const { sweep, swept, camera, blurs, body, parts } = this;
+    const way = (sweep.uniforms.uWay as THREE.IUniform<THREE.Vector2>).value;
+    _right.setFromMatrixColumn(camera.matrixWorld, 0);
+    _up.setFromMatrixColumn(camera.matrixWorld, 1);
+    way.set(_right.dot(blurs) / (camera.right - camera.left), _up.dot(blurs) / (camera.top - camera.bottom));
+    for (let i = parts; i < body.length; i++) (body[i] as THREE.Vector4).copy(body[0] as THREE.Vector4);
+    const [x, y] = [Math.abs(way.x) * REACH, Math.abs(way.y) * REACH];
+    const min = (of: 'x' | 'y'): number => Math.min(...body.map((b) => b[of]));
+    const max = (of: 'z' | 'w'): number => Math.max(...body.map((b) => b[of]));
+    (sweep.uniforms.uReach as THREE.IUniform<THREE.Vector4>).value.set(min('x') - x, min('y') - y, max('z') + x, max('w') + y);
+    const blurred = (this.blurred ??= target(this.w, this.h));
+    (sweep.uniforms.tScene as THREE.IUniform).value = this.last?.texture;
+    this.pass(sweep, blurred);
+    (swept.uniforms.tSwept as THREE.IUniform).value = blurred.texture;
+    return swept;
   }
 
   /** The last passes of the light version. */
@@ -466,7 +591,7 @@ export class Post {
   }
 
   private flow(F: Uniforms, fresh: number): void {
-    const { camera, rest } = this;
+    const { camera, went } = this;
     const last = (this.last ??= target(this.w, this.h, this.kind));
     const next = (this.next ??= target(this.w, this.h, this.kind));
     _right.setFromMatrixColumn(camera.matrixWorld, 0);
@@ -475,11 +600,13 @@ export class Post {
     const was = this.was ?? at;
     const kx = at.hx / was.hx;
     const ky = at.hy / was.hy;
-    const [dx, dy] = [at.x - was.x - _right.dot(rest), at.y - was.y - _up.dot(rest)];
-    (F.uWas as THREE.IUniform<THREE.Vector4>).value.set(kx, ky, dx / (2 * was.hx) + (1 - kx) / 2, dy / (2 * was.hy) + (1 - ky) / 2);
+    const [dx, dy] = [at.x - was.x, at.y - was.y];
+    const own = (F.uOwn as THREE.IUniform<THREE.Vector2>).value.set(dx / (2 * was.hx) + (1 - kx) / 2, dy / (2 * was.hy) + (1 - ky) / 2);
+    const ground = (F.uWas as THREE.IUniform<THREE.Vector4>).value.set(kx, ky, own.x - _right.dot(went) / (2 * was.hx), own.y - _up.dot(went) / (2 * was.hy));
+    this.slice({ x: (ground.z - own.x) / kx, y: (ground.w - own.y) / ky });
     (F.tLast as THREE.IUniform).value = last.texture;
     (F.uFresh as THREE.IUniform).value = this.was ? fresh : 1;
-    this.pass(this.flowing, next);
+    this.pass(this.flowing, next, this.screen);
     this.was = at;
     this.last = next;
     this.next = last;
@@ -487,14 +614,15 @@ export class Post {
 
   private freeTargets(): void {
     this.picture?.depthTexture?.dispose();
-    for (const t of [this.picture, this.comp, this.a, this.b, this.last, this.next]) t?.dispose();
-    this.picture = this.comp = this.a = this.b = this.last = this.next = null;
+    for (const t of [this.picture, this.comp, this.a, this.b, this.last, this.next, this.blurred]) t?.dispose();
+    this.picture = this.comp = this.a = this.b = this.last = this.next = this.blurred = null;
     this.was = null;
   }
 
   dispose(): void {
     this.freeTargets();
-    for (const m of [this.bright, this.blur, this.finish, this.flowing, this.show, this.ground]) m.dispose();
+    for (const m of [this.bright, this.blur, this.finish, this.flowing, this.show, this.sweep, this.swept, this.ground]) m.dispose();
     this.quad.geometry.dispose();
+    this.cut.dispose();
   }
 }

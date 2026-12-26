@@ -1326,7 +1326,7 @@ Its price and its research are decided for testing (addendum 50). Mending a wrec
 
 ### Found while building
 
-- **LG-F1 An otter that is walled in** on all four sides, by walls or furniture, cannot be got at by monsters, for they have no free tile to strike it from. A raid with nobody else left stands still then and ends by the net for stuck raids, with a fault in the log. That is older than the large guns, but a block of walls beside a firing step in a corner makes it easier to come by. It was seen in the lab only, which no longer builds such a base.
+- **LG-F1 *(mended 2026-12-26, `booth.test.ts`)* An otter that is walled in** on all four sides, by walls or furniture, cannot be got at by monsters, for they have no free tile to strike it from. A raid with nobody else left stands still then and ends by the net for stuck raids, with a fault in the log. That is older than the large guns, but a block of walls beside a firing step in a corner makes it easier to come by. It was seen in the lab only, which no longer builds such a base.
 
 ## Small windows (2026-12-25)
 

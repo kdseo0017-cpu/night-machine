@@ -284,14 +284,23 @@ function refreshInField(g: Battle): void {
   if (!d.inStale && needs.every((t) => covers(d.inField, t))) return;
   d.inWalk.set(d.ground);
   const goals: TileIndex[] = [];
+  const walledIn: TileIndex[] = [];
   for (const o of standingOtters(b)) d.inWalk[at(g, o)] = 0;
   for (const o of standingOtters(b)) {
+    let shut = true;
     for (const [dx, dy] of FOUR) {
       const t = at(g, o) + dy * d.width + dx;
-      if (d.inWalk[t] === 1 && (d.standing[t] as number) < 0) goals.push(t);
+      if (d.inWalk[t] !== 1) continue;
+      shut = false;
+      if ((d.standing[t] as number) < 0) goals.push(t);
     }
+    if (shut) walledIn.push(at(g, o));
   }
+  // With no free tile beside it an otter is the goal itself, and what stands round it is in the way like any wall inside.
+  goals.push(...walledIn);
+  for (const t of walledIn) d.inWalk[t] = 1;
   computeField(d.inField, { walk: d.inWalk, breakable: d.breakable, breakCost: (t) => breakCost(g, t), goals, needs });
+  for (const t of walledIn) d.inWalk[t] = 0;
   d.inGoals = goals.length;
   d.inStale = false;
 }

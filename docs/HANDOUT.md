@@ -14,6 +14,7 @@ Compared with the last one, `3306320`. Its saves do not open (save version 44 in
 
 - **The autocannon, a new large turret.** It stands on a block of 2 by 2 walls and fires over the outer wall that its block touches, doors in it too; in a corner over both. It has eight times a basic turret's damage a second, a range of 15, and draws 40 kW while it fires, so it is found out after the generator's upgrade (24 hours of research). The workbench makes it from 160 steel and 12 components in 240 s. It can be aimed by hand like every turret. All of it is on trial.
 - **The first dark era comes on day 29** instead of 25, on trial. It lasts four days as before, and one raid more comes before it.
+- **An otter walled in on all sides can be got at:** monsters inside break what stands round it. Before, they stood still and the raid ended by itself.
 - **A bench holds in its tray all that a planned or ordered piece takes,** and otters bring it there already when the racks are too full for the rest. Before, a full base never got 160 steel together. It goes for the mortar too.
 
 - **Power is written in kW,** a tenth of the old numbers: the generator gives 50, later 90.
@@ -38,7 +39,7 @@ Compared with the last one, `3306320`. Its saves do not open (save version 44 in
 - **The view glides.** In a fight on the road it goes along with the base, and rests on the ground again when the raid is over. `C` and the jumps to an otter or a place glide for half a second; a way of more than two screens is a cut. A base that you have dragged out of the picture is not followed. After a click on the alarm it goes along at every zoom, also when the machine is larger than the window.
 - **On the road a bunker, a rock or a vein answers to the mouse where it is seen;** before, up to a tile beside it.
 - **Ore veins or rocks no longer stay unseen,** or lie over the picture as a black wedge, when their number grew in the first moments after a start or a change of quality.
-- **The ground no longer trembles** when the base drives by day at a fast speed: the ground, the shadows of the rocks and the signs on it go by evenly.
+- **The ground no longer trembles** when the base drives by day at a fast speed: the ground, the shadows of the rocks and the signs on it go by evenly. At high speed the ground stays sharp too; the machine alone is blurred along its way.
 - **Fighting on the move.** Turrets fire while the machine drives, with the lever up or down, and departing is free in a raid. While the anchor folds or is lowered, 5 s each, all turrets are silent and reload; the otters go on shooting.
 - **Shooting from the running machine hits less often:** turrets and otters have 0.9 of their chance at monsters that hold on to the machine or are inside, half of it at those on the ground. A mortar shell lands where it was aimed on the machine; when most of the monsters in its blast stand on the ground it stays with the ground. Flame turrets are as at the anchor. The card of a turret or an armed otter says so while the machine drives.
 - **Orders by hand** at a monster or a direction hold while the machine drives off, drives and anchors.
