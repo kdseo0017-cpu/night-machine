@@ -160,7 +160,7 @@ describe('the notice', () => {
     passes(3);
     expect(chips()).toMatchObject(general);
     passes(2);
-    expect(chips()).toMatchObject([{ id: `ammo.${ROUND}`, window: 'table', colour: 'yellow', text: t('chip.ammoUnmade', { item: t(`item.${ROUND}`) }) }]);
+    expect(chips()).toMatchObject([{ id: 'ammo.unmade', window: 'table', colour: 'yellow', text: t('chip.ammoUnmade', { items: t(`item.${ROUND}`) }) }]);
     // Somebody goes there: it begins anew.
     b.otters[0]!.device = b.objects.at(-1)!.id;
     expect(chips()).toMatchObject(general);

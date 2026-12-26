@@ -127,7 +127,7 @@ export function emptyChips(board: Board, unmade: readonly string[] = []): EmptyC
     return { id: `ammo.${key}`, text: said(list, stands ? 'chip.ammoOrder' : 'chip.ammoBuild', { place: t(`thing.${def}`) }), tile: stands?.tile ?? (list[0] as Empty).tile, ...(stands ? { item: key } : {}) };
   });
   const idle = b.raid ? [] : unmade.filter((item) => !forgotten.includes(item));
-  for (const item of idle) own.push({ id: `ammo.${item}`, text: t('chip.ammoUnmade', { item: nameOf(item) }), tile: makerOf(board, item).stands?.tile ?? -1, window: 'table' });
+  if (idle[0] !== undefined) own.push({ id: 'ammo.unmade', text: t('chip.ammoUnmade', { items: idle.map(nameOf).join(', ') }), tile: makerOf(board, idle[0]).stands?.tile ?? -1, window: 'table' });
   const rest = all.filter((x) => !forgotten.includes(x.item) && !idle.includes(x.item));
   const [first] = rest;
   if (!first) return own;
