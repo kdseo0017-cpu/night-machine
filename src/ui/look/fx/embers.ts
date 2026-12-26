@@ -235,7 +235,7 @@ export class Veils {
           for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uGlowN) break; float d = max(distance(uFlashPos[i].xyz, p), 0.8); L += uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w) * 0.9; }
           // the lump lights the smoke it has just left
           vLight = L + vec3(1.0, 0.83, 0.58) * (iFrom.w < iWay.w ? 0.27 + 0.17 * iHow.x / (0.3 + near * near) : 0.27 * exp(-(iFrom.w - iWay.w) * 1.4));
-          float a = exp(-since / 1.9) * smoothstep(0.0, 0.03, since) * smoothstep(0.0, 0.12, s - (0.26 + 0.34 * iHow.y)) * smoothstep(0.0, 0.35, position.x) * (0.4 + 0.6 / (1.0 + 4.0 * grown));
+          float a = exp(-since / 1.9) * smoothstep(0.0, 0.03, since) * smoothstep(0.0, 0.12, s - (0.1 + 0.2 * iHow.y)) * smoothstep(0.0, 0.35, position.x) * (0.4 + 0.6 / (1.0 + 4.0 * grown));
           vSmoke = vec4(a, grown, iHow.y, since);
           gl_Position = iFrom.w - iWay.w > 8.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
