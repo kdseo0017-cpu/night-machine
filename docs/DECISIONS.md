@@ -2640,3 +2640,41 @@ From three long exchanges with the director on fuel, power and logistics, with a
 - *Ops:* in the box with the clock the lines that come and go now stand above, and the date and the speed buttons are the two lowest rows. Before, a line that appeared when the dark began pushed the buttons by 17 pixels, and a click on a speed could open another window.
 - *Ops' measurement, otters' guns at 80% with the monsters of the 13th file (20 games each):* too hard. Alive after day 16: the sensible bot 6 instead of 16, the standard bot 9 instead of 16. Smaller numbers of monsters are being measured for the 14th file.
 - The 13th file was handed out on 2026-12-26 at 06:05 UTC.
+
+## 2026-12-26 (addendum 50) — a smooth view, the autocannon's price, the turret's price stays, the pulse without fantasy, and old guidance cleared
+
+### The view
+- **Decided — in a fight on the road the view follows the base, on the condition that it follows smoothly; and the view moves smoothly at all times, in a fight and in peace (director).** Judgements stay on whole tiles; what is seen glides. In peace by day the view rests on the ground while the machine drives, as before.
+  - *Claude's reading:* if the player has moved the view elsewhere and the machine is not in the picture, it is not dragged along. When the raid ends the view comes to rest on the ground again.
+  - *Ops, for testing:* taking up and giving back the machine's speed takes about half a second.
+- *Found in play (13-1): by day, with the base sent off and the view on its goal, the background trembled at 12 times speed.* Cause: above normal speed a picture is blended with the one before, and the old one was laid by the machine's place and not by the ground's. Mended for the 14th file.
+
+### The autocannon in the game (after the 14th file)
+- **Decided — the rules of the autocannon are built now, beside the 14th file, and go into the file after it (director).** Its look follows when its rounds are finished.
+- **Approved, for testing (director):** 160 steel and 12 components at the workbench, the block of four wall tiles apart; research of 24 hours that opens after the generator's second tier. *Reason (ops):* it draws 40 kW and a first generator gives 50, so open from the start it would make the early raids too easy.
+  - *Ops, for testing:* 8 hours at the workbench, 20 minutes to mount.
+  - *Ops' readings:* walls of rooms that are not part of the outer line block it; a door in the outer line counts as part of the line; it fires by itself and can be pointed at one monster by hand; the three steps of hit chance on the move hold for it.
+- **Decided — the six weapon looks are brought together on one firing range (director),** to find where flashes, colours and cost collide. Nothing of it goes into the game yet.
+
+### The basic turret keeps its price
+- **Decided — 40 steel and no component (director, on ops' measurement).** The director had thought of adding one component so that early raids rest on otters and walls.
+  - *Ops' measurement (40 seeds a cell, rules of the 13th file, otters' guns at 80%, monsters as below, to day 16), 40 steel against 40 steel and 1 component:* alive on day 16: the standard bot 31 against 22 of 40, the sensible one 31 against 30. The second turret stands about 0.6 days later. It is a price that falls on the slower player only.
+  - *Held at a fixed number of turrets (20 seeds):* two turrets carry through the second raid for the standard bot (19 of 20; the sensible one 13 of 20); from the third on every turret tells. With six, 7 and 5 of 20 live to day 16.
+- *For testing (ops), monsters in raids from the 14th file on:* 3.5 for each otter and a start signal of 42, with otters' guns at 80%.
+
+### Smaller readings for the 14th file *(Claude's, for testing; told to the director)*
+- During the 5 seconds in which the anchor moves turrets are silent but go on reloading.
+- If the fuel runs out in a raid the player gives the word to go on; once the dark era has begun, a machine that ran dry sets off by itself as soon as it has fuel.
+- Digging fuel by hand: rocks marked by the player come first; an otter can be sent to a marked field or rock.
+- The refinery's card says that a first generator does not burn refined fuel; the window about the dark era says how many more fuel tanks are needed.
+- A call for help ends 6 hours before the dark era.
+
+### Looks
+- **Decided — the pulse emitter is less of a fantasy (director):** built on what a strong pulse that slows and confuses would really do, chiefly a strong shimmer of the air that lasts, with a little of a spell in it. The violet stays: it is no other weapon's colour.
+  - *Ops, for testing:* sand in the radius stands up in needles like iron filings, trembles, and falls when the stun ends; by night the red eyes in the radius go out together and come back one by one; pale thin discharges; air drawn in for 0.1 s before it bursts. "Confusion" is looks only, no rule. The mesh is dark bare steel at rest.
+- **Decided — the thermite gun's staging is good (director),** except for the cold ground by night, which looked like burnt bread. *Mended in round 9:* the cold iron and slag shone by themselves.
+
+### How the work runs
+- **Decided — faults found in play go to a session of their own at high effort; the ops session leads and stays free to talk (director).**
+- *Ops' rule, told to the director:* whatever changes game code, or goes back and forth, runs in a session of its own; what changes no code and ends in one go (records, research, reviews) runs in the background.
+- **Decided — old guidance is cleared up (director, after an audit):** the guides name the trunk, one clock and the present effort levels; old lines of this log get a note; a list says which branches live; nothing is deleted. The rule "nothing is built before the director approves it" stays as it is.
