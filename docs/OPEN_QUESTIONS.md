@@ -1239,16 +1239,16 @@ The rules are the director's (`docs/DECISIONS.md`, addendum 46). What stands her
 
 ### Claude's readings (built this way, not approved yet)
 
-- **GP-R1 The fuel choice** stands at "raw only" until the player changes it. Refined fuel aboard that the generator does not take, at tier 1 or with "raw only", does not count in the hours of fuel; only what is in the generator already does.
+- **GP-R1 The fuel choice** stands at "refined first" until the player changes it *[ops, for testing; until 2026-12-26 "raw only", with which a machine was lost in the dark with 150 refined aboard]*. Refined fuel aboard that the generator does not take, at tier 1 or with "raw only", does not count in the hours of fuel; only what is in the generator already does.
 - **GP-R2 Hours of fuel** are counted as if the generator ran, also while it is stopped: the generator's own burn at anchor, that and the engine's while driving.
 - **GP-R3 Urgent fuel.** At anchor the few hours at which refuelling comes before all else are counted with the generator's burn alone. An otter may be woken for it when the generator has stopped.
 - **GP-R4 The notice** counts what is in the generator and what can be brought to it, at the generator's burn alone, driving or not. It comes again only after there were two hours more, like the other warnings.
 - **GP-R5 The fuel to have before the dark** is still counted for the dark days and the two hours of warning, now with the generator's burn on top of the engine's.
 - **GP-R6 A stopped generator** still counts with its full output for the size of raids, or stopping it would be a way to smaller ones.
-- **GP-R7 The lever in a raid.** Turrets take aims by hand whatever the lever, as long as the machine is anchored; raising the lever no longer clears them, leaving the anchor does. The lever must still go up before the machine departs, until firing on the move is built.
+- **GP-R7 The lever in a raid.** Turrets take aims by hand whatever the lever, as long as the machine is anchored; raising the lever does not clear them, and neither does leaving the anchor (RD-R4).
 - **GP-R8 The dark during a raid** still takes the monsters and ends the raid, as before. Addendum 46 says that nothing special happens then.
 - **GP-R9 Raids at a bunker** keep out of the last 6 hours like all others: a call for help goes out 6 hours before the dark at the latest, no longer 2.
-- **GP-R11 In a fight with the lever down** the screen shows only words about the fight; "the generator has stopped" is one of them now. The line at the top about leaving for the dark stands there too, for the clock runs on; the lever has to go up first. Only the red Depart button waits for that.
+- **GP-R11 In a fight with the lever down** the screen shows only words about the fight; "the generator has stopped" is one of them now. The line at the top about leaving for the dark stands there too, for the clock runs on. Departing is free with the lever down (RD-R1).
 - **GP-R10 Lights.** With the lever up a turret's searchlight and pilot flame are lit while it has power for a target.
 
 ### Found while building

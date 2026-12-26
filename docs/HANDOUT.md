@@ -15,7 +15,8 @@ Compared with the last one, `3306320`. Its saves do not open (save version 43 in
 - **Power is written in kW,** a tenth of the old numbers: the generator gives 50, later 90.
 - **The generator always burns fuel:** 2 an hour, 3 after its upgrade, whatever is used. The engine burns its own on top while driving and takes no power any more.
 - **When the generator's fuel is gone it stops,** and home and turrets have no power. Bring fuel, then press "Start again" in its card.
-- **Two fuels:** raw fuel from the fuel fields, refined fuel from the refinery. After the upgrade the generator takes both, and its card asks which goes first.
+- **Two fuels:** raw fuel from the fuel fields, refined fuel from the refinery. After the upgrade the generator takes both, refined first; its card lets you choose raw only. When it then stands still while refined fuel lies in the base, the alarm says so.
+- **Refined fuel is kept up to 20 by itself instead of 200,** enough for one flame turret: more would eat the raw fuel that the first generator burns. The order window raises it.
 - **Turrets draw nothing while they wait,** and they fire with the lever up too, with what the home leaves over. The lever gives them everything and arms the otters.
 - **The clock runs on in a fight.** Hunger, crops, cold racks and the way to the dark do not wait.
 - **Raw fuel can be dug by hand,** out of the bare ground anywhere outside the machine: the tool for digging (`G`), one click on a tile. An otter with mining 5 brings 2 an hour, on a fuel field 6, and uses the field up as the rig does. The words at the mouse and the panel of the spot say who gets how much. Marked rocks and veins come first.

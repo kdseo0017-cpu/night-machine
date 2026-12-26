@@ -122,7 +122,7 @@ Holds for the drill, smelter, refinery, workbench and research bench. The stove 
 
 ## 4. The generator's fuel store
 
-*(Changed 2026-12-26, addendum 46.)* The generator and the engine burn from this one store. On the screen the two fuels are called raw fuel (shale) and refined fuel (chemfuel). A tier 1 generator takes raw fuel only. Tier 2 takes both, shows both amounts, and the player chooses "refined first" or "raw only". The choice rules which is brought and burnt first; with "raw only" nobody brings refined fuel, and what is in there already is burnt last. The generator never stops while any fuel is in it. While it stands still otters may bring fuel, and the machine can drive on it.
+*(Changed 2026-12-26, addendum 46.)* The generator and the engine burn from this one store. On the screen the two fuels are called raw fuel (shale) and refined fuel (chemfuel). A tier 1 generator takes raw fuel only. Tier 2 takes both, shows both amounts, and the player chooses "refined first", which it starts with *[ops, for testing]*, or "raw only". The choice rules which is brought and burnt first; with "raw only" nobody brings refined fuel, and what is in there already is burnt last. The generator never stops while any fuel is in it. While it stands still otters may bring fuel, and the machine can drive on it.
 
 When refilling starts, who goes, who is woken and "fill up now" stand in the work document (section 3). Here: how much the machine burns, what goes in, and the switch.
 

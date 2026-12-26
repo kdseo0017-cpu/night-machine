@@ -94,6 +94,27 @@ describe('alarms of a raid', () => {
     expect(fuel()).toEqual(['stopped']);
   });
 
+  it('a generator that waits for raw fuel by choice says that refined fuel is aboard', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const { b } = board;
+    const told = () => notes.chips(session, session.board()).find((c) => c.id === 'stopped')?.text;
+    for (const o of b.objects) if ((o.holds[B.fuel.item] ?? 0) > 0) o.holds[B.fuel.item] = 0;
+    for (const x of Object.values(b.stock)) delete x[B.fuel.item];
+    b.fuel.fire = 0;
+    b.fuel.running = false;
+    const pile = Object.values(b.stock)[0]!;
+    pile.chemfuel = 7;
+    // A first generator takes no refined fuel: there is nothing to choose.
+    expect(told()).toBe(t('chip.stopped'));
+    b.tier = 2;
+    expect(told()).toBe(t('chip.stopped'));
+    b.fuel.choice = 'rawOnly';
+    expect(told()).toBe(t('chip.stoppedRaw', { n: 7 }));
+    pile[B.fuel.item] = 1;
+    expect(told()).toBe(t('chip.stopped'));
+  });
+
   it('stands in the fixed order, whatever came first', () => {
     const { session, board, at, send } = game();
     const notes = new Notes();

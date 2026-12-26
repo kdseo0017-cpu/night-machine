@@ -235,7 +235,6 @@ describe('the refinery', () => {
     give(t, { object: tank.id }, SHALE, 100);
     t.step({ type: 'target.set', item: CHEM, way: 'stock', amount: 30 });
     raised(t);
-    t.step({ type: 'fuel.choose', choice: 'refinedFirst' });
     const before = hours(t);
     const from = t.world.clock.tick;
     t.until(() => have(t, CHEM) === 30, 6 * HOUR);
@@ -380,7 +379,6 @@ describe('the refinery', () => {
 describe('mixed fuel', () => {
   it('fills the store by worth and never beyond it', () => {
     const t = raised(house([], { fuel: 0 }));
-    t.step({ type: 'fuel.choose', choice: 'refinedFirst' });
     const heart = objectOf(t, 'heart');
     const free = (item: string): number => room(board(t), { at: 'object', id: heart.id }, item);
     expect([free(SHALE), free(CHEM), free('steel')]).toEqual([B.fuel.capacity, B.fuel.capacity / WORTH, 0]);
@@ -415,10 +413,9 @@ describe('mixed fuel', () => {
     expect(last).toBeCloseTo(0, 9);
   });
 
-  it('is brought to a generator that takes both, refined fuel first if the player says so', () => {
+  it('is brought to a generator that takes both, refined fuel first', () => {
     const t = house(['hauling'], { fuel: 0 });
     raised(t);
-    t.step({ type: 'fuel.choose', choice: 'refinedFirst' });
     give(t, { tile: t.at(6, 6) }, SHALE, 50);
     give(t, { tile: t.at(3, 6) }, CHEM, 50);
     t.step({ type: 'fuel.fill', on: true });
