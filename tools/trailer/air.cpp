@@ -72,7 +72,7 @@ void march(int w, int h, const float *depth, const float *cam, int ns, const flo
     V d = fwd + right * ((2 * (x + 0.5f) / w - 1) * cam[12]) + up * ((1 - 2 * (y + 0.5f) / h) * cam[13]);
     const float len = std::sqrt(dot(d, d)), end = std::min(far, depth[y * w + x] * len);
     d = d * (1 / len);
-    const float jit = (mix(x * 1973u + y * 9277u) & 0xffff) / 65535.f;
+    const float jit = (mix(x * 1973u + y * 9277u + uint32_t(par[4] * 24 + 0.5f) * 26699u) & 0xffff) / 65535.f;
     // What the dust takes away on the way to the eye, at a few places along the ray.
     constexpr int K = 12;
     float tau[K + 1] = {0};

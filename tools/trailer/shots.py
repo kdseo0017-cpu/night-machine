@@ -25,7 +25,7 @@ class Shot:
     """What the framings share: night, the wall with the gun on it, two searchlights, lamps behind the wall."""
     sky = ((0.0011, 0.0016, 0.0027), (0.0003, 0.0005, 0.0010))
     fog = (0.0016, 0.0021, 0.0032)  # light of the night sky in the dust
-    haze, exposure, bodies = 0.13, 1.6, 1.0
+    haze, exposure, bodies = 0.17, 1.6, 1.0
     eye0 = (-3.4, -10.6)
 
     lights = (((-4.3, 0.75), (2.6, -7.2, 0.0), 6.5, 2000), ((7.2, 0.75), (1.2, -8.4, 0.0), 6.0, 1300))
@@ -40,7 +40,7 @@ class Shot:
         self.works = [place.cage_lamp((-1.75, -0.2, WALL_TOP - 0.42)), place.cage_lamp((6.0, -0.2, WALL_TOP - 0.42))]
         self.fires = [lamp((-2.6, 6.4, WALL_TOP + 1.1), AMBER, 420), lamp((5.5, 8.0, WALL_TOP + 0.9), AMBER, 300)]
         moon = bpy.data.lights.new('moon', 'SUN')
-        moon.color, moon.energy, moon.angle = (0.62, 0.76, 1.0), 0.16, 0.02
+        moon.color, moon.energy, moon.angle = (0.62, 0.76, 1.0), 0.30, 0.02
         o = bpy.data.objects.new('moon', moon)
         o.rotation_euler = (math.radians(-52), math.radians(24), 0)
         bpy.context.collection.objects.link(o)
@@ -60,7 +60,7 @@ class Shot:
         pass
 
     charge = turn = 0.0
-    blue = 3.6  # how strongly the light of the rails stands in the dust
+    blue = 5.0  # how strongly the light of the rails stands in the dust
 
     def at(self, t):
         """Set self.turn, self.charge and the aim of the lamps for a moment."""
@@ -86,7 +86,7 @@ class Shot:
         for o, u in self.gun.glow:
             p = o.matrix_world.translation
             k = self.gun.burning(u, self.charge) * self.blue
-            g.append([*p, 0.05 * k, 0.30 * k, 1.0 * k, 0.25, 0.9, 1.1])
+            g.append([*p, 0.05 * k, 0.30 * k, 1.0 * k, 0.24, 0.9, 0.85])
         return g
 
 
@@ -97,9 +97,9 @@ class Low(Shot):
     def horde(self, H):
         up = math.pi / 2
         H.put('monster1', 'walk1', (-4.85, -8.75), up + 0.15, 1.25, front=True)
-        H.put('monster4', 'push1', (-1.35, -8.3), up - 0.35, 1.05, front=True)
-        H.put('monster3', 'wait2', (0.55, -6.3), up + 0.5, 1.1, gaze=8, turns=(0.55, 2.0))
-        self.crowd(H, [(-3.0, -5.8), (-6.2, -5.4), (3.0, -4.6), (4.9, -6.4), (-1.5, -3.2), (1.0, -2.6), (-4.4, -2.6), (2.7, -1.7), (5.6, -3.0), (-7.0, -2.8), (-2.9, -1.6), (3.3, -7.6)])
+        H.put('monster4', 'wait1', (-1.25, -8.3), up - 0.35, 1.05, front=True)
+        H.put('monster3', 'wait2', (-1.55, -6.1), up + 0.15, 1.1, gaze=5.5, turns=(0.8, 2.5))
+        self.crowd(H, [(-3.4, -5.0), (-6.2, -5.4), (3.0, -4.6), (4.9, -6.4), (-1.5, -3.2), (1.0, -2.6), (-4.4, -2.6), (2.7, -1.7), (5.6, -3.0), (-7.0, -2.8), (-2.9, -1.6), (1.2, -5.6)])
 
     def at(self, t):
         # It is already on its way, comes to rest like the many tons it is, and only then draws its charge.
@@ -112,7 +112,7 @@ class Low(Shot):
         self.beams[1].aim((1.2 + 0.25 * t, -8.4 + 0.15 * t, 0))
 
     def camera(self, t):
-        return (-3.4 + 0.12 * t, -10.6 + 0.16 * t, 0.80 + 0.025 * t), (0.45 - 0.05 * t, 0, 3.12 + 0.05 * t), 28, 2.0, 11.5
+        return (-3.4 + 0.12 * t, -10.6 + 0.16 * t, 0.80 + 0.025 * t), (0.45 - 0.05 * t, 0, 3.42 + 0.05 * t), 26, 2.0, 11.5
 
 
 class Crown(Shot):

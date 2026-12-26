@@ -401,7 +401,7 @@ class Searchlight:
         glass = q.done('glass', g.mat, self.root)
         glass.visible_shadow = glass.visible_diffuse = glass.visible_glossy = False
         l = bpy.data.lights.new('spot', 'SPOT')
-        l.color, l.energy, l.spot_size, l.spot_blend, l.shadow_soft_size = color, power * 60, math.radians(angle * 2), 0.35, size * 0.4
+        l.color, l.energy, l.spot_size, l.spot_blend, l.shadow_soft_size = color, power * 34, math.radians(angle * 2), 0.35, size * 0.4
         self.lamp = bpy.data.objects.new('spot', l)
         bpy.context.collection.objects.link(self.lamp)
         self.lamp.parent, self.lamp.location = self.root, (0, 0, -0.16)

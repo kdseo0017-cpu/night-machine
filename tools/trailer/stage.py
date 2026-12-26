@@ -176,7 +176,7 @@ class Stage:
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    for k, v in dict(models=None, work=None, air=None, shot='low', frame='0', only='', width=1280, samples=64, noise=0.03, step=1).items():
+    for k, v in dict(models=None, work=None, air=None, shot='low', frame='0', only='', width=1280, samples=64, noise=0.03, step=1, chunk=12).items():
         p.add_argument('--' + k, default=v, type=type(v) if v is not None else str)
     p.add_argument('--again', action='store_true')
     p.add_argument('--blur', action='store_true')
@@ -192,4 +192,5 @@ if __name__ == '__main__':
         stage.scene.render.motion_blur_shutter = 0.5
         stage.key(lo, hi)
         print(f'movement {time.time() - t:.1f} s', flush=True)
-    stage.run(lo, hi)
+    for first in range(lo, hi + 1, a.chunk * a.step):  # in pieces: each is finished before the next begins
+        stage.run(first, min(hi, first + (a.chunk - 1) * a.step))

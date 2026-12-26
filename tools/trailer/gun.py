@@ -97,7 +97,7 @@ class Railgun:
         self.bare = plain('gun-bolts', (0.075, 0.078, 0.082), 0.5, 0.75, 90)
         self.weld = plain('gun-weld', (0.05, 0.050, 0.052), 0.62, 0.35, 70, 0.002)
         self.rubber = plain('gun-rubber', (0.016, 0.0155, 0.015), 0.72, 0, 45, 0.0008, 0.7)
-        self.copper = plain('gun-copper', (0.20, 0.085, 0.04), 0.5, 0.85, 60, 0.0008, 0.4)
+        self.copper = plain('gun-copper', (0.105, 0.088, 0.075), 0.45, 0.85, 60, 0.0008, 0.4)
         self.hose = plain('gun-insulator', (0.026, 0.021, 0.017), 0.6, 0, 60, 0.0008, 0.4)
         self.bodies()
         self.lamps()
@@ -198,10 +198,10 @@ class Railgun:
         torn = 0.35 + 1.3 * vnoise(np.stack([np.arange(20) * 0.43, np.full(20, time * 5.0), np.zeros(20)], -1), 7)
         k = np.array([self.burning((i + 0.5) / 20, charge) * hum(i) for i in range(20)]) * bright * torn
         k[18:] *= (0.4, 0.0)  # the last cell lies open to the eye
-        self.cells.data.attributes['burn'].data.foreach_set('value', (k[self.cell_of] * 1.1).astype(np.float32))
+        self.cells.data.attributes['burn'].data.foreach_set('value', (k[self.cell_of] * 0.4).astype(np.float32))
         self.cells.data.update()
         for i, (o, u) in enumerate(self.glow):
-            o.data.energy = 17 * self.burning(u, charge) * bright * hum(i)
+            o.data.energy = 24 * self.burning(u, charge) * bright * hum(i)
 
     # ---- what a near view needs
 
