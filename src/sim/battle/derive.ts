@@ -107,10 +107,19 @@ export interface BattleDerived {
   hullTo: number;
   /** Sight already worked out, by viewer tile: `viewStamp * 2 + seen` per target tile. */
   views: Map<TileIndex, Int32Array>;
+  /** The same past what stands on the machine alone, as if the ground were bare: `hullStamp * 2 + seen`. It holds while the machine drives. */
+  hullViews: Map<TileIndex, Int32Array>;
   /** The ways in which guns stand that see differently from somebody on their tile: how many tiles they take, and whether over the outer wall. */
   stands: { w: number; h: number; overLine: boolean }[];
   viewStamp: number;
-  /** The tiles of the outer wall that such a gun looks over, by viewer, as of the `viewStamp` they were worked out at. */
+  hullStamp: number;
+  /** What `sight` was when the two stamps were made, and the shape of the deck; `sightStale` = it may have changed since. */
+  sightWas: Uint8Array;
+  sightShape: string;
+  sightStale: boolean;
+  /** How many tiles outside block sight, from the corner of the map up to each corner of a tile: so the rocks in any rectangle are counted at once. */
+  rocks: Int32Array;
+  /** The tiles of the outer wall that such a gun looks over, by viewer, as of the `hullStamp` they were worked out at. */
   lines: Map<TileIndex, { stamp: number; tiles: Set<TileIndex> }>;
   /** The floor that hangs together with the generator (`mainDeck` in ./ways.ts); null = to be looked at anew. */
   main: { floor: ReadonlySet<TileIndex>; whole: boolean } | null;
@@ -314,6 +323,12 @@ export function buildBattleDerived(map: MapState, b: BattleState, config: GameCo
     stands: [],
     lines: new Map(),
     viewStamp: 0,
+    hullViews: new Map(),
+    hullStamp: 0,
+    sightWas: new Uint8Array(n),
+    sightShape: '',
+    sightStale: true,
+    rocks: new Int32Array((width + 1) * (height + 1)),
     main: null,
     free: null,
   };
@@ -540,7 +555,7 @@ export function layGround(d: BattleDerived, b: BattleState, config: GameConfig):
   d.inStale = true;
   d.hull = null;
   d.around.clear();
-  d.viewStamp++;
+  d.sightStale = true;
 }
 
 /** Brings passability, sight and object lookups up to date after an edit. */
@@ -552,7 +567,7 @@ export function refresh(d: BattleDerived, map: MapState, b: BattleState, config:
   d.free = null;
   d.outStale = true;
   d.inStale = true;
-  d.viewStamp++;
+  d.sightStale = true;
   const { width } = d;
   const reshaped = d.shape !== shapeOf(b);
   if (reshaped) layDeck(d, b, config);
@@ -651,25 +666,97 @@ export function around(d: BattleDerived, tile: TileIndex, from: TileIndex, guess
   return known;
 }
 
-/** Does someone on `viewer` see `target`? Remembers the answer until walls or furniture change. */
-export function seen(d: BattleDerived, viewer: TileIndex, target: TileIndex): boolean {
-  let view = d.views.get(viewer);
+/** Finds out what has changed of all that blocks sight: nothing, the ground only, as with every tile the machine drives, or the machine. */
+function lookAround(d: BattleDerived): void {
+  const { width, height, sight, sightWas, deck, rocks } = d;
+  let hull = d.sightShape !== d.shape;
+  let any = hull;
+  for (let y = 0; y < height; y++) {
+    let row = 0;
+    for (let x = 0; x < width; x++) {
+      const t = y * width + x;
+      const is = sight[t] as number;
+      if (is !== sightWas[t]) {
+        any = true;
+        if (deck[t] === 1) hull = true;
+        sightWas[t] = is;
+      }
+      if (is === 1 && deck[t] !== 1) row++;
+      rocks[(y + 1) * (width + 1) + x + 1] = (rocks[y * (width + 1) + x + 1] as number) + row;
+    }
+  }
+  d.sightShape = d.shape;
+  d.sightStale = false;
+  if (any) d.viewStamp++;
+  if (hull) d.hullStamp++;
+}
+
+/** So many tiles long is a piece of a line of sight for which the rocks around it are counted. */
+const PIECE = 4;
+/** So far beside the line between two middles `seesTile` asks for tiles, with half of the shooter's own size on top: the tile beside it, and the one across its corner. */
+const BESIDE = 2;
+
+/** Is there nothing outside that could stand between the two? They may be told no though nothing does, never yes though something does. */
+function bareGround({ width, height, rocks }: BattleDerived, sx: number, sy: number, tx: number, ty: number, size: number): boolean {
+  const pieces = Math.max(1, Math.ceil(Math.max(Math.abs(tx - sx), Math.abs(ty - sy)) / PIECE));
+  const wide = BESIDE + size / 2;
+  for (let i = 0; i < pieces; i++) {
+    const [ax, ay] = [sx + ((tx - sx) * i) / pieces, sy + ((ty - sy) * i) / pieces];
+    const [bx, by] = [sx + ((tx - sx) * (i + 1)) / pieces, sy + ((ty - sy) * (i + 1)) / pieces];
+    const x0 = Math.min(width, Math.max(0, Math.floor(Math.min(ax, bx) - wide)));
+    const y0 = Math.min(height, Math.max(0, Math.floor(Math.min(ay, by) - wide)));
+    const x1 = Math.min(width, Math.max(0, Math.ceil(Math.max(ax, bx) + wide) + 1));
+    const y1 = Math.min(height, Math.max(0, Math.ceil(Math.max(ay, by) + wide) + 1));
+    const w = width + 1;
+    if ((rocks[y1 * w + x1] as number) - (rocks[y0 * w + x1] as number) - (rocks[y1 * w + x0] as number) + (rocks[y0 * w + x0] as number) > 0) return false;
+  }
+  return true;
+}
+
+function viewOf(d: BattleDerived, views: Map<TileIndex, Int32Array>, viewer: TileIndex): Int32Array {
+  let view = views.get(viewer);
   if (!view) {
     view = new Int32Array(d.width * d.height).fill(-1);
-    d.views.set(viewer, view);
+    views.set(viewer, view);
   }
+  return view;
+}
+
+/** Does someone on `viewer` see `target`? Remembers the answer until walls, furniture or the ground around change. */
+export function seen(d: BattleDerived, viewer: TileIndex, target: TileIndex): boolean {
+  if (d.sightStale) lookAround(d);
+  const view = viewOf(d, d.views, viewer);
   const known = view[target] as number;
   if (known >> 1 === d.viewStamp) return (known & 1) === 1;
-  const w = d.width;
-  const all = w * d.height;
-  const tile = viewer % all;
-  const stand = viewer < all ? undefined : d.stands[Math.floor(viewer / all) - 1];
-  let line = stand?.overLine ? d.lines.get(viewer) : undefined;
-  if (stand?.overLine && line?.stamp !== d.viewStamp) d.lines.set(viewer, (line = { stamp: d.viewStamp, tiles: linesAt(d, tile, stand.w, stand.h) }));
-  const blocks: SightBlocks = (x, y) => x >= 0 && y >= 0 && x < w && y < d.height && d.sight[y * w + x] === 1 && !line?.tiles.has(y * w + x);
-  const yes = seesTile(blocks, tile % w, Math.floor(tile / w), target % w, Math.floor(target / w), stand?.w, stand?.h, stand ? true : undefined);
+  const yes = looks(d, viewer, target);
   view[target] = d.viewStamp * 2 + (yes ? 1 : 0);
   return yes;
+}
+
+/**
+ * The machine is asked first, since that answer holds while it drives: what it hides, no rock brings back, and what it leaves
+ * open is seen where no rock is near. Only the rest has to be looked at with both. An eye on the bare ground is always asked
+ * with both, for whether it stands on something that blocks sight is a matter of the ground.
+ */
+function looks(d: BattleDerived, viewer: TileIndex, target: TileIndex): boolean {
+  const { width: w, height: h } = d;
+  const all = w * h;
+  const tile = viewer % all;
+  const stand = viewer < all ? undefined : d.stands[Math.floor(viewer / all) - 1];
+  const [sx, sy, tx, ty] = [tile % w, Math.floor(tile / w), target % w, Math.floor(target / w)];
+  let line = stand?.overLine ? d.lines.get(viewer) : undefined;
+  if (stand?.overLine && line?.stamp !== d.hullStamp) d.lines.set(viewer, (line = { stamp: d.hullStamp, tiles: linesAt(d, tile, stand.w, stand.h) }));
+  const past = (ground: boolean): boolean => {
+    const blocks: SightBlocks = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d.sight[y * w + x] === 1 && (ground || d.deck[y * w + x] === 1) && !line?.tiles.has(y * w + x);
+    return seesTile(blocks, sx, sy, tx, ty, stand?.w, stand?.h, stand ? true : undefined);
+  };
+  if (d.deck[tile] !== 1) return past(true);
+  const view = viewOf(d, d.hullViews, viewer);
+  let known = view[target] as number;
+  if (known >> 1 !== d.hullStamp) view[target] = known = d.hullStamp * 2 + (past(false) ? 1 : 0);
+  if ((known & 1) === 0) return false;
+  const [sw, sh] = [stand?.w ?? 1, stand?.h ?? 1];
+  return bareGround(d, sx + (sw - 1) / 2, sy + (sh - 1) / 2, tx, ty, Math.max(sw, sh)) || past(true);
 }
 
 /** Whose eyes a gun of this kind has that stands, or would stand, with its top-left tile here: what `seen` takes as the viewer. */
