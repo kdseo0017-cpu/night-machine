@@ -278,6 +278,16 @@ const FLOORS: Record<string, readonly Spot[]> = {
     [1, 1],
     [1, 4],
     [5, 3],
+    // The dark takes four of them, and more things stand about than when the ones above were chosen.
+    [6, 3],
+    [1, 7],
+    [5, 7],
+    [3, 1],
+    [5, 1],
+    [1, 6],
+    [6, 2],
+    [1, 3],
+    [6, 5],
   ],
 };
 
@@ -684,8 +694,10 @@ function whatToMark(world: World, config: GameConfig, item: string): { mark: num
   }
   near.sort((p, q) => p.far - q.far || p.tile - q.tile);
   // With enough of everything what is marked is still dug out, and nothing more is marked.
-  const clear = item === '' ? [] : marked.filter((tile) => gives.get(tile) !== item);
-  const good = marked.length - clear.length;
+  // Bare ground that is marked is not the plan's business.
+  const rocks = marked.filter((tile) => gives.has(tile));
+  const clear = item === '' ? [] : rocks.filter((tile) => gives.get(tile) !== item);
+  const good = rocks.length - clear.length;
   const mark = good >= MARKED / 2 ? [] : near.filter(({ tile }) => !marked.includes(tile)).slice(0, MARKED - good).map(({ tile }) => tile);
   return { mark, clear, empty: item !== '' && near.length === 0 };
 }
