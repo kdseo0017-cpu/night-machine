@@ -651,6 +651,21 @@ function fromTable(g: Battle, o: Otter): Take | null {
   return null;
 }
 
+/**
+ * Is there anything in the table for one that digs bare ground, which comes last (`fromTable`)? Carrying to racks alone
+ * calls nobody in: something lies about all day. While another brings its load in, that one sees to it first.
+ */
+export function workWaits(g: Battle, o: Otter): boolean {
+  if (o.errand) return false;
+  const { item } = g.cfg.land.bare;
+  if (g.b.otters.some((x) => x !== o && !x.down && !x.dig && x.carry?.item === item)) return false;
+  return counting(g, () => {
+    const look = lookFrom(g, o);
+    const before = MARKS.slice(0, MARKS.indexOf(o.marks.mining) + 1);
+    return before.some((mark) => COLUMNS.some((column) => column !== 'hauling' && o.marks[column] === mark && FIND[column]({ ...look, mark }) !== null));
+  });
+}
+
 /** The nearest crop that the player wants harvested now, or null when there is none that this otter could begin with. */
 export function findHarvest(g: Battle, o: Otter): Take | null {
   return counting(g, () => growing(lookFrom(g, o), true));

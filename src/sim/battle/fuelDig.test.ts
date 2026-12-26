@@ -232,6 +232,37 @@ describe('among the other work of the table', () => {
     expect(went).toBeGreaterThan(0);
   });
 
+  it('work that comes up calls one of them in after the piece it is at, with all that it has dug', () => {
+    const t = plain(shop());
+    t.step({ type: 'dig.mark', tiles: works(t), on: true });
+    t.until(() => t.b.otters.every((o) => o.dig && o.carry), 3 * HOUR);
+    const smithy = objectOf(t, 'workbench').id;
+    t.step({ type: 'target.set', item: 'turret', way: 'count', amount: 1 });
+    // The slowest needs an hour for a piece.
+    const came = new Set<number>();
+    const aboard = (): number => t.b.dug[FUEL]! - t.b.otters.reduce((n, o) => n + (o.carry?.item === FUEL ? o.carry.amount : 0), 0);
+    t.until(() => {
+      for (const o of t.b.otters) if (!o.dig) came.add(o.id);
+      return t.b.otters.some((o) => o.device === smithy);
+    }, 1.6 * HOUR);
+    expect(came.size).toBe(1);
+    // What it had dug is on the machine.
+    expect(aboard()).toBeGreaterThan(0);
+    // The others go on, although the bench is taken: nothing waits any more.
+    t.run(HOUR / 4);
+    expect(t.b.otters.filter((o) => o.dig)).toHaveLength(2);
+  });
+
+  it('one that was sent there by hand stays for its two hours', () => {
+    const t = plain(shop());
+    const tiles = works(t);
+    const [o] = t.b.otters;
+    t.step({ type: 'dig.mark', tiles, on: true }, { type: 'otter.do', otter: o!.id, tile: tiles[0]! }, { type: 'target.set', item: 'turret', way: 'count', amount: 1 });
+    t.until(() => o!.dig !== null && o!.carry !== null, 3 * HOUR);
+    t.run(HOUR / 2);
+    expect(o!.dig?.tile).toBe(tiles[0]);
+  });
+
   it('whoever has a higher mark for digging goes there first', () => {
     const t = plain(shop());
     order(t, works(t, 'first'));

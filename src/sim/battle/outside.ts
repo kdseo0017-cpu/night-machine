@@ -17,6 +17,7 @@ import { practise } from './skills';
 import { crush, fieldKey, groundKey, richAt, tileOfGround } from './terrain';
 import type { Otter } from './types';
 import { FAR, canGoOut, claimed, isCutOff, mainDeck, mayStay, nearest, offDeck, offLimits, reachOf, sidesOf, type Reach, type Spot } from './ways';
+import { workWaits } from './work';
 
 // ------------------------------------------------------------------------------------------------
 // The ground
@@ -373,7 +374,8 @@ export function findDig(g: Board, o: Otter, reach: Reach, item?: string, told?: 
 /**
  * One tick at a rock, a vein or the bare ground. Piece by piece goes into the load; when that is full, or nothing marked is
  * left, it lets go. Bare ground would hold it all day: there it brings in what it has after the hours of a stint, with the
- * piece it is at, and looks again at what there is to do [Claude, for testing].
+ * piece it is at, and looks again at what there is to do [Claude, for testing]; off a field after any piece, when other
+ * work waits [ops 2026-12-26, for testing].
  */
 export function digOn(g: Battle, o: Otter): void {
   const { dig } = o;
@@ -391,7 +393,7 @@ export function digOn(g: Battle, o: Otter): void {
   change(b.dug, def.item, 1);
   if (!def.ends) {
     if (def.rich) change(b.land.pumped, fieldKey(g.cfg, (dig.tile % d.width) + b.travel.x, Math.floor(dig.tile / d.width) + b.travel.y), 1);
-    if (o.stint <= 0) {
+    if (o.stint <= 0 || (!def.rich && workWaits(g, o))) {
       leaveWork(g, o);
       o.lookAt = g.tick;
     } else if (spare(g, o, def.item) < 1) moveOn(g, o);
