@@ -137,6 +137,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #tabs.raided { max-width: 860px; }
 
 #corner { right: var(--edge); bottom: var(--edge); width: var(--side); display: grid; gap: 6px; }
+/* Lines come and go in it. The buttons are the lowest of it, so that none moves away under the mouse. */
 #time { padding: 6px; display: grid; gap: 5px; }
 #when { display: flex; align-items: baseline; gap: 5px; padding: 0 0 0 3px; font-size: 15px; font-variant-numeric: tabular-nums; }
 #when { align-items: center; }
