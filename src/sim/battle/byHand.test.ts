@@ -260,6 +260,20 @@ describe('a flame turret that is pointed at a place', () => {
     expect(why(hold(t, 4, -5))).toBe('leverUp');
   });
 
+  it('is refused toward ground that its fire never reaches, and keeps the order it has', () => {
+    const { t, ms } = range([...mine, { def: 'flame', x: 4, y: 8 }], [[4, -2]]);
+    // Behind the machine, whether the click is on the ground or on a monster there.
+    const behind = t.b.deck.size + 3;
+    t.step(hold(t, 1, -4));
+    expect(t.reason(hold(t, 4, behind))).toBe('noFire');
+    place(t, ms[0]!, 4, behind);
+    expect(t.reason(aim(t, ms[0]!, [4, 0]))).toBe('noFire');
+    expect(t.b.byPlace).toEqual({ [t.at(4, 0)]: t.at(1, -4) });
+    // The one on that side takes the same order, and the other keeps its own.
+    t.step(hold(t, 4, behind, [4, 0], [4, 8]));
+    expect(t.b.byPlace).toEqual({ [t.at(4, 0)]: t.at(1, -4), [t.at(4, 8)]: t.at(4, behind) });
+  });
+
   it('is as urgent as the monsters in its cone, wherever the place is', () => {
     const claim = (t: Bench): { away: number; worth: number } => {
       t.b.aiming = {};

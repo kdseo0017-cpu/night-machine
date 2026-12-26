@@ -12,7 +12,7 @@ import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from
 import { reachesGuards } from './bunker';
 import { takesWork } from './calendar';
 import { isClear, littered, noPlaceFor } from './clearing';
-import { newCrop } from './crops';
+import { cropGives, newCrop } from './crops';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lay, lift, materials, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
 import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, replacedBy, replacing, type DemolishTarget, inWay, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
@@ -25,7 +25,7 @@ import { isOpen } from './research';
 import { raiseTier } from './tier';
 import { turnsOf } from './turns';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
-import { allAfter, goes, isWaiting, mountLeaves, wallToCome, waitsInVain } from './waiting';
+import { allAfter, goes, isSwap, isWaiting, mountLeaves, wallToCome, waitsInVain } from './waiting';
 import { approach, FAR, reachOf } from './ways';
 
 const OK: CommandResult = { ok: true };
@@ -196,8 +196,15 @@ export function orderCrops(g: Battle, tiles: readonly TileIndex[], def: string):
       why ??= problem;
       continue;
     }
-    plan(g, { kind: 'build', layer: 'crop', tile, def, needed: buildTicks(g, def) });
     some = true;
+    const { gone, same } = replacing(g, 'crop', def, tile);
+    if (same) {
+      for (const x of gone) cancel(g, x);
+      dropVain(g);
+      continue;
+    }
+    const old = isSwap(g, { kind: 'build', layer: 'crop', tile }) ? g.b.crops[String(tile)] : undefined;
+    plan(g, { kind: 'build', layer: 'crop', tile, def, needed: buildTicks(g, def) + (old ? demolishTicks(g, old.def) : 0) });
   }
   return some ? OK : no(why ?? 'notDeck');
 }
@@ -235,9 +242,9 @@ function settle(g: Battle): void {
   recheckHauls(g);
 }
 
-/** Is the rack for a crop on this tile to be taken down? */
+/** Is the rack for a crop on this tile to be taken down? For another one only once all that this needs is there, and never in a raid. */
 export function cropLeaves(g: Board, tile: TileIndex): boolean {
-  return g.b.jobs.some((j) => j.layer === 'crop' && j.kind === 'demolish' && j.tile === tile);
+  return g.b.jobs.some((j) => j.layer === 'crop' && j.tile === tile && (j.kind === 'demolish' || (!g.b.raid && isSwap(g, j) && supplied(j))));
 }
 
 /** A share of a price, item by item. The tiny slack keeps 0.25 x 120 from being rounded past its exact value. */
@@ -452,7 +459,7 @@ function lies(g: Board, j: Job): 'open' | 'inside' {
 export function jobShut(g: Board, j: Job): 'raid' | 'baseWrecked' | 'place' | 'notAnchored' | 'rock' | 'bunker' | 'guards' | 'inUse' | null {
   const { b, map } = g;
   // Turrets move between raids only [director].
-  if (b.raid && (j.layer === 'deck' || lies(g, j) === 'open' || isRaise(g.map, j) || (j.layer === 'mount' && j.kind === 'move'))) return 'raid';
+  if (b.raid && (j.layer === 'deck' || lies(g, j) === 'open' || isRaise(g.map, j) || isSwap(g, j) || (j.layer === 'mount' && j.kind === 'move'))) return 'raid';
   if (j.layer === 'deck') return b.travel.phase !== 'anchored' ? 'notAnchored' : inWay(g, j.tile) ?? (reachesGuards(g, j.tile) ? 'guards' : null);
   // A plan has its turn once its place is free, and its wall stands.
   if (isWaiting(g, j)) return j.layer === 'mount' && wallToCome(g, j.tile) !== null ? 'baseWrecked' : 'place';
@@ -461,6 +468,8 @@ export function jobShut(g: Board, j: Job): 'raid' | 'baseWrecked' | 'place' | 'n
   // A turret goes up only on a standing wall.
   if (j.layer === 'mount' && j.kind !== 'demolish' && map.base[String(j.tile)]?.wrecked !== false) return 'baseWrecked';
   if (isRaise(map, j) && turretInWork(g, j.tile)) return 'inUse';
+  // Whoever sows or harvests the old one finishes that.
+  if (isSwap(g, j) && b.otters.some((o) => o.plot === j.tile)) return 'inUse';
   return j.layer === 'object' && objectInUse(g, j) ? (b.raid ? 'raid' : 'inUse') : null;
 }
 
@@ -521,7 +530,8 @@ function displaced(g: Board, j: Job): Pile {
     const pile = lift(g, t);
     back(pile.goods, pile.fresh);
   };
-  if (j.kind === 'demolish') {
+  if (j.layer === 'crop') back(rackGives(g, j.tile));
+  else if (j.kind === 'demolish') {
     const wrecked = (j.layer === 'mount' ? g.map.mount : g.map.base)[String(j.tile)]?.wrecked === true;
     back(refund(g, j.def, j.layer !== 'object' && wrecked));
     const o = j.layer === 'object' ? g.b.objects.find((x) => x.tile === j.tile && x.def === j.def) : undefined;
@@ -529,7 +539,7 @@ function displaced(g: Board, j: Job): Pile {
     if (o && objectDef(g.cfg, o).rackVolume > 0) lying(j.tile);
   } else if (j.kind !== 'repair' && j.layer === 'mount') {
     for (const x of rubbleUnder(g, j.layer, [j.tile])) back(refund(g, x.def, true));
-  } else if (j.kind !== 'repair' && j.layer !== 'deck' && j.layer !== 'crop') {
+  } else if (j.kind !== 'repair' && j.layer !== 'deck') {
     for (const x of rubbleUnder(g, j.layer, jobTiles(g, j))) back(refund(g, x.def, true));
     // What lies on the ground where something is hung on the hull comes aboard.
     if (isHung(g, j)) for (const t of jobTiles(g, j)) lying(t);
@@ -540,7 +550,18 @@ function displaced(g: Board, j: Job): Pile {
 /** What taking down the thing on a tile gives back; the screen says it before the click. */
 export function demolishGives(g: Board, tile: TileIndex): Goods {
   const target = demolishTarget(g, tile);
-  return typeof target === 'string' ? {} : refund(g, target.def, target.wrecked);
+  if (typeof target === 'string') return {};
+  return target.layer === 'crop' ? rackGives(g, tile) : refund(g, target.def, target.wrecked);
+}
+
+/** What the rack for a crop on a tile gives when it goes: its share of the price, and what has grown on it. */
+export function rackGives(g: Board, tile: TileIndex): Goods {
+  const crop = g.b.crops[String(tile)];
+  const def = g.cfg.day.crops[crop?.def ?? ''];
+  if (!crop || !def) return {};
+  const out = refund(g, crop.def, false);
+  change(out, def.item, cropGives(g.cfg, crop));
+  return out;
 }
 
 /** Its share of the price, kind by kind (`StructureDef.back`): of a wall all steel and no stone [director]. */
@@ -642,7 +663,8 @@ function complete(g: Battle, j: Job): Pile {
     return { goods: {}, fresh: {} };
   }
   // What a building gives back comes into being as goods.
-  if (j.kind === 'demolish') addAll(b.made, refund(g, j.def, j.layer !== 'object' && (j.layer === 'mount' ? map.mount : map.base)[key]?.wrecked === true));
+  if (j.layer === 'crop') addAll(b.made, rackGives(g, j.tile));
+  else if (j.kind === 'demolish') addAll(b.made, refund(g, j.def, j.layer !== 'object' && (j.layer === 'mount' ? map.mount : map.base)[key]?.wrecked === true));
   const rubble = j.kind === 'build' || j.kind === 'move' ? rubbleUnder(g, j.layer, jobTiles(g, j)) : [];
   for (const x of rubble) addAll(b.made, refund(g, x.def, true));
   const pile = displaced(g, j);

@@ -5,14 +5,15 @@ import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, hourTicks } from '../sim/battle/calendar';
 import { careLacks, helperOf, recovery } from '../sim/battle/care';
 import { footprint, objectDef, roomAt, roomLack } from '../sim/battle/derive';
-import { cropGoal } from '../sim/battle/crops';
+import { cropGives, cropGoal } from '../sim/battle/crops';
 import { asksNothing, foodDays, isDish, plainOnly, stockOf } from '../sim/battle/food';
 import { amountOf, kindsIn, materials, rackAt, rackGroup, total, volumeOf } from '../sim/battle/goods';
 import { homePower, inputsOf } from '../sim/battle/devices';
+import { cropLeaves } from '../sim/battle/jobs';
 import { plansTake } from '../sim/battle/turns';
 import { isOpen } from '../sim/battle/research';
 import { cureOver, moodGoal, moodReasons } from '../sim/battle/needs';
-import type { DeckObject, Goods, Otter } from '../sim/battle/types';
+import type { Crop, DeckObject, Goods, Otter } from '../sim/battle/types';
 import { healPerHour, injuryOf, painOf } from '../sim/battle/wounds';
 import { amounts, escape, meter, otterFace, sender, swatch, toTable } from './bits';
 import { cropBy, cropWayButtons, orderBy, orderNumber, wayButtons, type Step } from './making';
@@ -432,9 +433,37 @@ export function cropHtml(board: Board, tile: number): string {
     const all = same.some((x) => x !== tile && board.b.crops[String(x)]?.on === crop.on) ? to(same, t('crop.all')) : '';
     parts.push(`<div class="state"><div class="bad">${dark ? escape(t('device.noPower')) : ''}</div>${to([tile], t(crop.on ? 'device.turnOff' : 'device.turnOn'))}${all}</div>`);
   }
+  parts.push(harvestHtml(board, tile, crop, withers));
   if (nobodyMay(board, 'growing')) parts.push(`<div class="state"><div class="bad">${escape(t('crop.nobody'))}</div>${toTable()}</div>`);
   parts.push(cropLimitHtml(board, def.item));
   return parts.join('');
+}
+
+/** Hours of growing until a crop gives its first piece. */
+function firstPiece(board: Board, crop: Crop): number {
+  const hours = board.cfg.day.crops[crop.def]?.hours ?? 0;
+  let n = Math.floor(crop.grown);
+  while (n < hours && cropGives(board.cfg, { ...crop, grown: n }) === 0) n++;
+  return n - crop.grown;
+}
+
+/** To harvest it as it is, what that gives and what waiting would give; and all of its kind at once. */
+function harvestHtml(board: Board, tile: number, crop: Crop, withers: boolean): string {
+  const def = board.cfg.day.crops[crop.def];
+  if (!def || !crop.sown) return '';
+  const n = cropGives(board.cfg, crop);
+  const left = Math.ceil(def.hours - crop.grown);
+  const leaves = cropLeaves(board, tile);
+  const on = crop.now === true;
+  const name = on ? t('crop.nowOff') : left <= 0 ? t('crop.now', { n }) : t(withers ? 'crop.nowDark' : 'crop.nowOr', { n, h: left, all: def.yield });
+  const others = Object.keys(board.b.crops).map(Number).filter((x) => {
+    const other = board.b.crops[String(x)];
+    return other?.def === crop.def && (other.now === true) === on && cropGives(board.cfg, other) > 0 && !cropLeaves(board, x);
+  });
+  const all = others.some((x) => x !== tile) ? sender({ type: 'crop.harvest', tiles: others, on: !on }, escape(on ? t('crop.all') : t('crop.allNow', { n: others.reduce((sum, x) => sum + cropGives(board.cfg, board.b.crops[String(x)] as Crop), 0) }))) : '';
+  const off = !on && (n === 0 || leaves);
+  const why = leaves ? t('reason.jobHere') : n === 0 ? t('crop.tooSoon', { n: Math.ceil(firstPiece(board, crop)) }) : on ? t('crop.ordered', { n }) : '';
+  return `<div class="row do">${sender({ type: 'crop.harvest', tiles: [tile], on: !on }, escape(name), on, { off })}${all}</div>${why ? `<div class="dim">${escape(why)}</div>` : ''}`;
 }
 
 /** On which side of a tile another one lies, as seen on the screen. */

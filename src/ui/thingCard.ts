@@ -6,7 +6,7 @@ import { strengthOf } from '../sim/battle/gate';
 import { kindsIn, rackAt, volumeOf } from '../sim/battle/goods';
 import { demolishGives, needsRepair } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
-import { isWaiting } from '../sim/battle/waiting';
+import { isSwap, isWaiting } from '../sim/battle/waiting';
 import { leftIn, patchOf } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import { digOrders, toolFor } from './controls';
@@ -29,7 +29,7 @@ export function thingCard(session: Session, board: Board, tile: number, alone = 
   const coming = plan && !betters(board, plan) && (plan.kind === 'build' || plan.kind === 'move') && jobTiles(board, plan).includes(tile);
   const about = (coming ? `<b class="title">${escape(t(planKey(plan)))}</b>` : thingHtml(session, board, tile, alone, together, under)) + (plan ? planText(session, board, plan, tile, true) : '')
     // A machine or rack is used until its place is taken, so what can be set at it stays within reach.
-    + (coming && (board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan) ? thingHtml(session, board, tile, alone, together, under) : '');
+    + (coming && (((board.d.objectOn[tile] ?? -1) >= 0 && isWaiting(board, plan)) || isSwap(board, plan)) ? thingHtml(session, board, tile, alone, together, under) : '');
   return about && about + whyStays(board, tile, under);
 }
 

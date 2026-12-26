@@ -208,6 +208,8 @@ export interface DayConfig {
   };
   items: Record<string, FoodDef>;
   crops: Record<string, CropDef>;
+  /** Harvested before it is ripe, or taken down with its rack, a crop gives this share of what it has grown of its harvest. */
+  unripeShare: number;
   /** The most of a raw crop that the player can ask for. */
   cropMost: number;
   /** Raw food this fresh or less is eaten before raw food that is fresher. */
@@ -339,6 +341,8 @@ export const dayNumbers: DayConfig = {
     // Hours, yield, draw, withering and limit of the design [for testing]; the steel of the lamps and the seconds [Claude, for testing].
     potato: { item: 'potato', hours: 96, yield: 5, cost: { stone: 5, steel: 5 }, buildSeconds: 4, sowSeconds: 10, harvestSeconds: 10, draw: 10, wither: 0.5, perOtter: 4, needs: 'growLights' },
   },
+  // That it is less than has grown [director 2026-12-26]; how much [ops, for testing]: like what is taken down.
+  unripeShare: 0.5,
   cropMost: 200,
   oldRaw: 0.2,
   rooms: {
