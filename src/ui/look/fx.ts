@@ -26,6 +26,7 @@ import { Jolt, type Blow } from './jolt';
 import type { LightRig } from './lights';
 import { Scars, SPOT } from './fx/scars';
 import { Soil } from './fx/soil';
+import { Soot } from './fx/soot';
 import { hash2, smoothstep } from './noise';
 import { Strokes, type Burst } from './strokes';
 import { DAY, FLASH, HEART, type Tier } from './tiers';
@@ -299,6 +300,7 @@ export class LookFx {
   /** Only where weapons on trial stand: the game's own marks do without. */
   private soil: Soil | null = null;
   private scars: Scars | null = null;
+  private soot: Soot | null = null;
   calm = false;
   noShake = false;
   /** How strongly the air wavers over fire: 1 = over burning oil, and no more than that when flashes are reduced. */
@@ -502,6 +504,7 @@ export class LookFx {
     this.blasts = [];
     this.flames.clear();
     this.soil?.clear();
+    this.soot?.clear();
     this.jolt.rest();
     this.pace = { x: 0, y: 0, speed: 0 };
   }
@@ -635,6 +638,7 @@ export class LookFx {
     this.machineDust(machine, ground);
     for (const g of this.guests) g.draw(s, { ground, sun, calm: this.calm, rig });
     this.scars?.end();
+    if (this.soil && this.board) this.soot?.update(this.board, this.soil.fell);
     this.soil?.write();
     s.end();
     this.motes.update(view, show.ground, tier.beam * (shared.uConeN.value + shared.uFlashN.value > 0 ? 1 : 0));
@@ -1066,6 +1070,7 @@ export class LookFx {
   invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
     this.soil ??= new Soil(scene, renderer, quality);
     this.scars ??= new Scars(scene, this.soil);
+    this.soot ??= new Soot();
     // Each has scenes of its own within the two: so everybody can tell whose a thing is (gl/veil.ts).
     const nest = (outer: THREE.Scene): THREE.Scene => {
       // Those of guests that have left are empty.
@@ -1094,6 +1099,7 @@ export class LookFx {
     for (const g of this.guests) g.dispose();
     this.soil?.dispose();
     this.scars?.dispose();
+    this.soot?.dispose();
     this.s.dispose();
     this.motes.dispose();
     for (const c of this.clouds_) c.dispose();

@@ -434,7 +434,7 @@ export class Autocannon implements Guest {
     const n = Math.sin(r.angle);
     s.from(true);
     if (r.outcome === 'missed') {
-      this.stage.scars.put(r, b, x + c * 0.25, z + n * 0.25, 0.34 + 0.3 * h(21), 0.24 + 0.12 * h(22), r.angle + (h(23) - 0.5) * 0.3, 0.95 * smoothstep(0, 0.08, b), PLOUGHED, r.seed % 1);
+      this.stage.scars.put(r, b, x + c * 0.25, z + n * 0.25, 0.34 + 0.3 * h(21), 0.24 + 0.12 * h(22), r.angle + (h(23) - 0.5) * 0.3, (0.4 + 0.55 * h(24)) * smoothstep(0, 0.08, b), PLOUGHED, r.seed % 1);
       // Earth leaps up, leaning on along the way of the round.
       if (b < 0.75) for (let i = 0; i < 3; i++) {
         const k = b / 0.75;

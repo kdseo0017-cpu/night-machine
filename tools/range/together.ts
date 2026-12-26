@@ -319,6 +319,8 @@ if (!FILM) requestAnimationFrame(frame);
 
 /** For the tools. */
 (globalThis as Record<string, unknown>).range = {
+  // The hour changes, everything else goes on: the morning after a raid.
+  sky: (sky: Settings['sky']) => void (set.sky = sky),
   scenes: Object.fromEntries(Object.entries(SCENES).map(([id, s]) => [id, s.long])),
   set: (to: Partial<Settings> & { calm?: boolean }) => {
     const { calm: on, ...rest } = to;
