@@ -75,6 +75,39 @@ describe('the store of a turret', () => {
     }
   });
 
+  it('that no otter can get to says so, on the card, under the mouse and in a notice', () => {
+    const { session, board, b, map, guns, look, fill, lay, chips } = setup();
+    const { width } = board.d;
+    // A block of three by three walls at the corner of the base, and the turret on its outer corner.
+    const walls = Object.keys(map.base).map(Number);
+    const [x, y] = [Math.min(...walls.map((w) => w % width)), Math.min(...walls.map((w) => Math.floor(w / width)))];
+    const wall = structuredClone(map.base[walls.find((w) => !map.base[w]!.door && !map.base[w]!.wrecked)!]!);
+    for (let i = 0; i < 9; i++) map.base[(y + Math.floor(i / 3)) * width + x + (i % 3)] = structuredClone(wall);
+    const gun = y * width + x;
+    map.mount[gun] = structuredClone(map.mount[guns[0]!]!);
+    for (const tile of guns) fill(tile, FULL);
+    fill(gun, 0);
+    const controls = new Controls(() => {}, () => {});
+    controls.hover = gun;
+    for (const n of [0, 50]) {
+      lay(n);
+      for (const html of [thingCard(session, look(), gun), tileHtml(session, look(), controls)]) expect(html).toContain(t('ammo.cutOff'));
+      expect(chips()).toMatchObject([{ id: 'ammo.cutOff', colour: 'yellow', tile: gun, text: t('chip.ammoCutOff', { who: t('thing.turret') }) }]);
+    }
+    // With some in it, it is a line of its own; full, there is nothing to say.
+    fill(gun, 10);
+    expect(thingCard(session, look(), gun)).toContain(t('ammo.noWay'));
+    expect(chips()).toEqual([]);
+    fill(gun, FULL);
+    expect(thingCard(session, look(), gun)).not.toContain(t('ammo.noWay'));
+    // The others are within reach, and with everybody down it is not the way that lacks.
+    fill(guns[0]!, 0);
+    expect(empties(look())).toMatchObject([{ tile: guns[0], silent: 'unloaded' }]);
+    fill(gun, 0);
+    for (const o of b.otters) o.down = true;
+    expect(empties(look()).every((e) => e.silent === 'unloaded')).toBe(true);
+  });
+
   it('is not told of a wreck', () => {
     const { guns, map, look, fill } = setup();
     fill(guns[0]!, 0);

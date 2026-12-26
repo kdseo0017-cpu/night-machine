@@ -1,10 +1,11 @@
 /** What a turret has to fire: its store on the card, and which of them are silent because they have nothing. */
-import type { Board } from '../sim/battle/battle';
+import { counted, type Board } from '../sim/battle/battle';
 import { asksNothing } from '../sim/battle/food';
 import { atHand } from '../sim/battle/goods';
 import { ammoLies } from '../sim/battle/loading';
 import { ammoOf, readAmmo } from '../sim/battle/rounds';
 import type { DeckObject } from '../sim/battle/types';
+import { approach, mayLoad, placeTiles, reachOf } from '../sim/battle/ways';
 import { escape, swatch } from './bits';
 import { t } from './i18n';
 
@@ -16,8 +17,8 @@ const COLORS = { fine: '#d9a441', few: '#b9f6c5' } as const;
 
 const nameOf = (item: string): string => t(`item.${item}`);
 
-/** Why turrets are silent for want of rounds: none is aboard that could be brought, or nobody has brought it yet. */
-export type Silent = 'none' | 'unloaded';
+/** Why turrets are silent for want of rounds: nobody can get to them, none is aboard that could be brought, or nobody has brought it yet. */
+export type Silent = 'cutOff' | 'none' | 'unloaded';
 
 export interface Store {
   item: string;
@@ -29,8 +30,19 @@ export interface Store {
   /** Pieces that lie aboard for it, and those that are on their way. */
   stock: number;
   coming: number;
+  /** One of them is not full, and no otter can get to it now. */
+  cutOff: boolean;
   /** null = it can fire, as far as this goes. */
   silent: Silent | null;
+}
+
+/** Is there no way for any otter to where this turret is loaded from? It may be so for good, or as long as a door is locked. */
+function isCutOff(board: Board, tile: number): boolean {
+  return counted(board, `cut off ${tile}`, () => {
+    const up = board.b.otters.filter((o) => !o.down);
+    const tiles = placeTiles(board, { at: 'mount', id: tile });
+    return up.length > 0 && up.every((o) => !approach(board, counted(board, `loads from ${o.id}`, () => reachOf(board, o)), tiles, (t) => mayLoad(board, t)));
+  });
 }
 
 /** The stores of turrets of one kind, taken together: they all fire the same. null = they need no ammunition, or are wrecks. */
@@ -42,7 +54,18 @@ export function storeOf(board: Board, guns: readonly number[]): Store | null {
   const stock = atHand(board, first.item);
   const coming = sum((x) => x.coming);
   const pieces = (x: (typeof all)[number]): number => Math.min(x.holds, Math.ceil((x.shots * x.holds) / x.most));
-  return { item: first.item, held: sum(pieces), most: sum((x) => x.holds), share: sum((x) => x.shots) / sum((x) => x.most), stock, coming, silent: all.some((x) => x.shots === 0) ? (coming > 0 || ammoLies(board, first.item) ? 'unloaded' : 'none') : null };
+  const cut = all.filter((x) => x.shots < x.most && x.coming === 0 && isCutOff(board, x.tile));
+  const why = (): Silent => (cut.some((x) => x.shots === 0) ? 'cutOff' : coming > 0 || ammoLies(board, first.item) ? 'unloaded' : 'none');
+  return {
+    item: first.item,
+    held: sum(pieces),
+    most: sum((x) => x.holds),
+    share: sum((x) => x.shots) / sum((x) => x.most),
+    stock,
+    coming,
+    cutOff: cut.length > 0,
+    silent: all.some((x) => x.shots === 0) ? why() : null,
+  };
 }
 
 /** Why it is silent for want of rounds, in words; '' = it is not. Want of power is told in other words. */
@@ -51,10 +74,10 @@ export function silentText({ item, silent }: Store): string {
 }
 
 /** The store of these turrets on their card: the bar with its number, how much lies aboard, and what is being brought. */
-export function storeHtml({ item, held, most, share, stock, coming, silent }: Store): string {
+export function storeHtml({ item, held, most, share, stock, coming, cutOff, silent }: Store): string {
   const color = share < FEW ? COLORS.few : COLORS.fine;
   const bar = `<div class="meter"><span>${swatch(item)}${escape(nameOf(item))}</span><em>${held} / ${most}</em><div><u style="width:${(100 * share).toFixed(1)}%;background:${color}"></u></div></div>`;
-  const brought = coming > 0 ? `<div class="fine">${escape(t('ammo.coming', { n: coming }))}</div>` : silent === 'unloaded' ? `<div class="dim">${escape(t('ammo.how'))}</div>` : '';
+  const brought = coming > 0 ? `<div class="fine">${escape(t('ammo.coming', { n: coming }))}</div>` : silent === 'unloaded' ? `<div class="dim">${escape(t('ammo.how'))}</div>` : cutOff && silent === null ? `<div class="warn">${escape(t('ammo.noWay'))}</div>` : '';
   return `<div class="ammo" data-ask="item.${item}">${bar}<div class="${stock > 0 ? 'dim' : 'warn'}">${escape(t('ammo.stock', { n: stock }))}</div></div>${brought}`;
 }
 
@@ -78,7 +101,7 @@ function runningOut(board: Board): Map<string, number> {
   const out = new Map<string, number>();
   for (const tile of Object.keys(board.map.mount).map(Number)) {
     const x = readAmmo(board, tile);
-    if (x && x.share < RUNS_OUT && !out.has(x.item) && !ammoLies(board, x.item)) out.set(x.item, tile);
+    if (x && x.share < RUNS_OUT && !out.has(x.item) && !ammoLies(board, x.item) && !isCutOff(board, tile)) out.set(x.item, tile);
   }
   return out;
 }
@@ -115,12 +138,14 @@ export interface EmptyChip {
  * says so, for each kind of ammunition, as soon as it runs out and not only once a turret is empty; a click on it leads to
  * where that is made, once there is such a place. All the rest is one notice, and so is everything when it is too late for
  * an order: in a raid, once the lever is down or they are here. `unmade` = what is on order while nobody goes to make it:
- * a click on that notice leads to the table of who does what.
+ * a click on that notice leads to the table of who does what. An empty turret that no otter can get to has one as well.
  */
 export function emptyChips(board: Board, unmade: readonly string[] = []): EmptyChip[] {
   const { b, map } = board;
   const late = b.raid !== null && (b.leverDown || (b.records[b.raid.index]?.contactTick ?? -1) >= 0);
-  const all = empties(board).filter((x) => x.silent === 'none');
+  const silent = empties(board);
+  // In a fight that nobody can get there is no news: what counts is that it has nothing.
+  const all = silent.filter((x) => x.silent === 'none' || (late && x.silent === 'cutOff' && !ammoLies(board, x.item)));
   const said = (list: readonly Empty[], key: string, values: Record<string, string> = {}): string => {
     const defs = new Set(list.map((x) => map.mount[String(x.tile)]?.def ?? ''));
     const [def = ''] = defs;
@@ -141,10 +166,12 @@ export function emptyChips(board: Board, unmade: readonly string[] = []): EmptyC
     const { def, stands } = makerOf(board, items[0] as string);
     const place = t(`thing.${def}`);
     // As long as the turrets still have some of it, it is the goods that are told of and not the turrets.
-    const silent = items.every((item) => list.some((x) => x.item === item));
-    const text = silent ? said(list, stands ? 'chip.ammoOrder' : 'chip.ammoBuild', { place }) : t(stands ? 'chip.ammoLow' : 'chip.ammoLowBuild', { items: items.map(nameOf).join(', '), place });
+    const none = items.every((item) => list.some((x) => x.item === item));
+    const text = none ? said(list, stands ? 'chip.ammoOrder' : 'chip.ammoBuild', { place }) : t(stands ? 'chip.ammoLow' : 'chip.ammoLowBuild', { items: items.map(nameOf).join(', '), place });
     return { id: `ammo.${key}`, text, tile: stands?.tile ?? (low.get(items[0] as string) as number), ...(stands ? { item: key } : {}) };
   });
+  const cut = late ? [] : silent.filter((x) => x.silent === 'cutOff');
+  if (cut[0]) own.push({ id: 'ammo.cutOff', text: said(cut, 'chip.ammoCutOff'), tile: cut[0].tile });
   const idle = late ? [] : unmade.filter((item) => !forgotten.includes(item));
   if (idle[0] !== undefined) own.push({ id: 'ammo.unmade', text: t('chip.ammoUnmade', { items: idle.map(nameOf).join(', ') }), tile: makerOf(board, idle[0]).stands?.tile ?? -1, window: 'table' });
   const rest = all.filter((x) => !forgotten.includes(x.item) && !idle.includes(x.item));
