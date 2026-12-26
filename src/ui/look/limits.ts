@@ -11,11 +11,18 @@ export const LIMITS = {
     /** Half a flash: the light of a place changes by so much (of 1 = white), and the darker of the two is under `dark` (WCAG 2.3.1). */
     step: 0.1, dark: 0.8,
     /** An area may have so many flashes in so many seconds: up to the first number all is shown, from the second on none; with "reduce flashing" fewer. */
-    window: 1.1, free: [1.8, 3], calm: [0.5, 1.2],
+    window: 1.1, free: [0.5, 1.2], calm: [0.2, 0.7],
+    /** So many tenths of `window` belong to a flash that has just begun. [Claude, for testing] */
+    first: 1,
     /** Seconds in which an area is shut and opened again. [Claude, for testing] */
     shuts: 0.04, opens: 0.5,
-    /** How fast an area that is shut may grow brighter or darker, in a second, and how much brighter than drawn it may be. [Claude, for testing] */
-    follows: 0.3, lifts: 1.6,
+    /**
+     * How fast an area that is shut may grow brighter or darker, in a second: at four flashes in a second it then swings by less than
+     * `step`. And how much brighter than drawn it may be. [Claude, for testing]
+     */
+    follows: 0.4, lifts: 2,
+    /** A blow is shown whole, if its area has had none for `window` seconds: so much brighter than the mean of the last `mean` seconds, for so many seconds, in so many of the 48 cells looked at. [Claude, for testing] */
+    blow: [0.3, 0.2, 16], mean: 0.35,
   },
   /** The strongest shaking counts whole, the others for this share. */
   shake: { rest: 0.25 },

@@ -61,7 +61,7 @@ const SCREEN = /* glsl */ `    c = toSrgb(c);
 `;
 const FINAL = /* glsl */ `    vec2 d = (vUv - 0.5) * vec2(1.0, 0.72);
     c *= mix(1.0, 1.0 - uVignette, smoothstep(0.25, 0.75, length(d)));
-    c = aces(c * uExposure * texture2D(tLet, vUv).r);
+    c = aces(c * uExposure * let_(vUv));
 #ifdef FLOW
     // where this place was in the last picture: the camera may have moved
     vec2 was = vUv * uWas.xy + uWas.zw;
@@ -105,6 +105,14 @@ ${spiral(taps).map(([x, y]) => `      v = viewPos(vUv + vec2(${x}, ${y}) / uHalf
 /** How far hot air bends the picture, in tiles. [Claude, for testing] */
 const SHIMMER = 0.007;
 
+/** How much light the guard lets through, without a trace of its cells: a cubic B-spline over them, by four reads. */
+const LET = /* glsl */ `  float let_(vec2 at) {
+    vec2 size = vec2(textureSize(tLet, 0)), p = at * size - 0.5, i = floor(p), f = p - i, g = 1.0 - f;
+    vec2 w0 = g * g * g / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w3 = f * f * f / 6.0, w2 = 1.0 - w0 - w1 - w3;
+    vec2 lo = w0 + w1, hi = w2 + w3, a = (i - 0.5 + w1 / lo) / size, b = (i + 1.5 + w3 / hi) / size;
+    return lo.y * (lo.x * texture2D(tLet, a).r + hi.x * texture2D(tLet, vec2(b.x, a.y)).r) + hi.y * (lo.x * texture2D(tLet, vec2(a.x, b.y)).r + hi.x * texture2D(tLet, b).r);
+  }
+`;
 const BENT = /* glsl */ `  // Hot air bends what is seen through it, by a pixel or two. Where it is hot the glow of the fire tells.
   vec2 bent(float glow) {
     // the larger the fire, the wider around it, and in longer waves: what is straight in it stays straight
@@ -129,7 +137,7 @@ const finish = (taps: number): string => /* glsl */ `
     return vec3((uv * 2.0 - 1.0) * uHalf, -(uNear + textureLod(tDepth, uv, 0.0).r * (uFar - uNear)));
   }
 ${TONE}
-${BENT}  void main() {
+${LET}${BENT}  void main() {
     vec3 glow = texture2D(tBloom, vUv).rgb;
     vec2 at = bent(glow.r);
 ${CONTACT(taps, `max(max(c.r + glow.r * uBloom, c.g + glow.g * uBloom), c.b + glow.b * uBloom) * uExposure > ${BLACK}`, 'at')}    c += glow * uBloom;
@@ -178,7 +186,7 @@ const FINISH_LEAN = /* glsl */ `
 #endif
   varying vec2 vUv;
 ${TONE}
-${BENT}  void main() {
+${LET}${BENT}  void main() {
     vec4 glow = texture2D(tBloom, vUv);
     vec2 at = bent(glow.r);
     vec3 c = max(texture2D(tScene, at).rgb, 0.0);

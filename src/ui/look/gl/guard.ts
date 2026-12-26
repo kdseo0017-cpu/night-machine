@@ -29,24 +29,24 @@ const watch = (tone: string, lean: boolean): string => /* glsl */ `
   precision highp float;
   in vec2 vUv;
   layout(location = 0) out vec4 oWhen; layout(location = 1) out vec4 oLight;
-  uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tSmoke; uniform float uSmoke; uniform sampler2D tWhen;
+  uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tSmoke; uniform float uSmoke; uniform sampler2D tWhen; uniform sampler2D tLight;
   uniform vec2 uCells; uniform float uBloom; uniform float uExposure; uniform float uDt; uniform float uNew;
   ${tone}
   void main() {
     vec2 from = floor(vUv * uCells) / uCells;
-    // how bright the cell comes out with all its light, a half, a quarter and an eighth of it
-    vec4 Ys = vec4(0.0);
+    // how bright the cell comes out with all its light, a half and a quarter of it
+    vec3 Ys = vec3(0.0);
     const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
     for (int j = 0; j < ${TAPS}; j++) for (int i = 0; i < ${TAPS}; i++) {
       vec2 at = from + (vec2(float(i), float(j)) + 0.5) / ${f(TAPS)} / uCells;
       vec3 c = max(textureLod(tScene, at, 0.0).rgb, 0.0);
       ${lean ? 'if (uSmoke > 0.5) { vec4 s = textureLod(tSmoke, at, 0.0); c = c * (1.0 - s.a) + s.rgb; }' : ''}
       c = (c + textureLod(tBloom, at, 0.0).rgb * uBloom) * uExposure;
-      Ys += vec4(dot(aces(c), LUM), dot(aces(c * 0.5), LUM), dot(aces(c * 0.25), LUM), dot(aces(c * 0.125), LUM));
+      Ys += vec3(dot(aces(c), LUM), dot(aces(c * 0.5), LUM), dot(aces(c * 0.25), LUM));
     }
     Ys /= ${f(TAPS * TAPS)};
-    oLight = Ys;
-    float Y = Ys.x;
+    float Y = Ys.x, mean = texelFetch(tLight, ivec2(vUv * uCells), 0).a;
+    oLight = vec4(Ys, uNew > 0.5 ? Y : Y + (mean - Y) * exp(-uDt / ${f(flash.mean)}));
     // seconds since the last three rises; the level it turned at, under zero while it falls
     if (uNew > 0.5) { oWhen = vec4(9.0, 9.0, 9.0, -Y - 1.0); return; }
     vec4 when = texelFetch(tWhen, ivec2(vUv * uCells), 0);
@@ -73,18 +73,23 @@ const weigh = /* glsl */ `
     ivec2 cell = ivec2(vUv * uCells), last = ivec2(uCells) - 1;
     vec4 Ys = texelFetch(tLight, cell, 0);
     float Y = Ys.x;
-    // what is let through; how bright it was shown; how free the area is
-    if (uNew > 0.5) { oLet = vec4(1.0, Y, 1.0, 1.0); return; }
+    // what is let through; how bright it was shown; how free the area is; seconds since a blow was let through
+    if (uNew > 0.5) { oLet = vec4(1.0, Y, 1.0, 9.0); return; }
     // The rises of the last second in the area around, every other cell of it, by tenths of a second.
     float many[${BINS}];
     for (int i = 0; i < ${BINS}; i++) many[i] = 0.0;
+    float blow = 9.0, rising = 0.0;
     for (int j = -3; j <= 2; j++) for (int i = -4; i <= 3; i++) {
-      vec3 ago = texelFetch(tWhen, clamp(cell + 2 * ivec2(i, j) + 1, ivec2(0), last), 0).xyz * ${f(BINS / flash.window)};
+      ivec2 there = clamp(cell + 2 * ivec2(i, j) + 1, ivec2(0), last);
+      blow = min(blow, texelFetch(tLet, there, 0).a);
+      vec4 light = texelFetch(tLight, there, 0);
+      rising += step(${f(flash.blow[0])}, light.x - light.a);
+      vec3 ago = texelFetch(tWhen, there, 0).xyz * ${f(BINS / flash.window)};
       for (int k = 0; k < 3; k++) if (ago[k] < ${f(BINS)}) many[int(ago[k])] += 1.0;
     }
-    // A quarter of the area at once is a flash.
+    // A quarter of the area at once is a flash. The one that begins just now does not count yet: the first is shown whole.
     float flashes = 0.0;
-    for (int i = 0; i < ${BINS}; i++) flashes += min(1.0, many[i] / 12.0);
+    for (int i = ${flash.first}; i < ${BINS}; i++) flashes += min(1.0, many[i] / 12.0);
     vec4 was = texelFetch(tLet, cell, 0);
     vec2 limit = uCalm > 0.5 ? vec2(${f(flash.calm[0])}, ${f(flash.calm[1])}) : vec2(${f(flash.free[0])}, ${f(flash.free[1])});
     float goal = 1.0 - smoothstep(limit.x, limit.y, flashes);
@@ -92,13 +97,22 @@ const weigh = /* glsl */ `
     if (free > 0.995) free = 1.0;
     float most = ${f(flash.follows)} * uDt;
     float shown = mix(was.g + clamp(Y - was.g, -most, most), Y, free);
+    // A hit must hit: a blow is let through whole, if the area has had none for a second. Unlike flicker it lifts many cells at
+    // once far over what they were.
+    blow = min(blow, was.a) + uDt;
+    float ago = min(was.a + uDt, 9.0);
+    bool open = blow > ${f(flash.window)} || blow < ${f(flash.blow[1])};
+    if (uCalm < 0.5 && open && rising >= ${f(flash.blow[2])}) ago = blow < ${f(flash.blow[1])} ? blow : 0.0;
+    // Meanwhile it only grows brighter: one blow is one flash.
+    if (ago < ${f(flash.blow[1])}) shown = max(max(shown, Y), was.g);
+    // Nothing glows on when its light is gone.
+    shown = min(shown, Y * ${f(flash.lifts)});
     // How much light makes it that bright.
     float share = shown >= Y ? min(shown / max(Y, 1e-3), ${f(flash.lifts)})
       : shown >= Ys.y ? exp2(-(Y - shown) / max(Y - Ys.y, 1e-4))
       : shown >= Ys.z ? 0.5 * exp2(-(Ys.y - shown) / max(Ys.y - Ys.z, 1e-4))
-      : shown >= Ys.w ? 0.25 * exp2(-(Ys.z - shown) / max(Ys.z - Ys.w, 1e-4))
-      : 0.125 * shown / max(Ys.w, 1e-4);
-    oLet = vec4(share, shown, free, 1.0);
+      : 0.25 * shown / max(Ys.z, 1e-4);
+    oLet = vec4(share, shown, free, ago);
   }`;
 
 export interface Seen {
@@ -128,7 +142,7 @@ export class Guard {
       new THREE.ShaderMaterial({ name: 'guard', glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false });
     const cells = { value: new THREE.Vector2(1, 1) }, dt = { value: 0 }, fresh = { value: 1 };
     this.watching = mat(watch(tone, lean), {
-      tScene: { value: null }, tBloom: { value: null }, tSmoke: { value: null }, uSmoke: { value: 0 }, tWhen: { value: null },
+      tScene: { value: null }, tBloom: { value: null }, tSmoke: { value: null }, uSmoke: { value: 0 }, tWhen: { value: null }, tLight: { value: null },
       uCells: cells, uDt: dt, uNew: fresh, uBloom: { value: 0 }, uExposure: { value: 1 },
     });
     this.weighing = mat(weigh, { tWhen: { value: null }, tLight: { value: null }, tLet: { value: null }, uCells: cells, uDt: dt, uNew: fresh, uCalm: { value: 0 } });
@@ -161,7 +175,7 @@ export class Guard {
     };
     set(this.watching, {
       tScene: seen.scene, tBloom: seen.bloom, tSmoke: seen.smoke, uSmoke: seen.smoke ? 1 : 0, uBloom: seen.glow, uExposure: seen.exposure,
-      tWhen: was.textures[0], uDt: dt, uNew: this.fresh ? 1 : 0,
+      tWhen: was.textures[0], tLight: was.textures[1], uDt: dt, uNew: this.fresh ? 1 : 0,
     });
     this.draw(this.watching, now);
     set(this.weighing, { tWhen: now.textures[0], tLight: now.textures[1], tLet: letWas.texture, uCalm: this.calm ? 1 : 0 });
