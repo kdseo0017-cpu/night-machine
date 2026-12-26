@@ -93,10 +93,31 @@ describe('an armed otter is chosen', () => {
     expect(o.order).toBe(at);
   });
 
-  it('on a wall, on a turret and off the machine it says that nobody can stand there, and it stays chosen', () => {
-    const { controls, o, right, wall, gun, outside, refused } = setup(true);
-    for (const tile of [wall, gun, outside]) expect(right(tile)).toBe('sent');
-    expect([refused, o.order, controls.selected, controls.ring.tile]).toEqual([['notFloor', 'notFloor', 'notFloor'], -1, o.id, -1]);
+  it('on a wall and off the machine it says that nobody can stand there, and it stays chosen', () => {
+    const { controls, o, right, wall, outside, refused } = setup(true);
+    for (const tile of [wall, outside]) expect(right(tile)).toBe('sent');
+    expect([refused, o.order, controls.selected, controls.ring.tile]).toEqual([['notFloor', 'notFloor'], -1, o.id, -1]);
+  });
+
+  it('on a turret it is told to load it, or it is said why not; it stays chosen', () => {
+    const { session, controls, board, o, right, gun, floors, refused } = setup(true);
+    expect([right(gun), refused, o.errand]).toEqual(['sent', ['turretFull'], null]);
+    const { item, holds } = board.cfg.weapons[board.map.mount[String(gun)]!.def]!.ammo!;
+    const made = (n: number): void => void (board.b.made[item] = (board.b.made[item] ?? 0) + n);
+    const note = (): string => {
+      session.sim.dropDerived(session.world);
+      controls.hover = gun;
+      return tileHtml(session, session.board(), controls);
+    };
+    // One round is gone, and none lies about; then some do.
+    board.b.magazines[String(gun)] = { holds: { [item]: holds - 1 }, begun: 0 };
+    made(-1);
+    expect(note()).toContain(t('reason.noAmmo'));
+    board.b.stock[String(floors[0])] = { [item]: 50 };
+    made(50);
+    expect(note()).toContain(t('otter.loadIt', { name: t(o.name) }));
+    expect([right(gun), refused.length, o.errand, controls.selected]).toEqual(['sent', 1, { at: 'mount', id: gun }, o.id]);
+    expect(note()).toContain(t('otter.loadsIt', { name: t(o.name) }));
   });
 
   it('goes to the very tile where another otter stands', () => {

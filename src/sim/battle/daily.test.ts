@@ -7,7 +7,7 @@ import { readBattle } from './battle';
 import { deviceStatus, homePower, readFuel } from './devices';
 import { lacking, rackGroup, volumeOf } from './goods';
 import { jobWaits } from './jobs';
-import { DRIVING, CORNERS, NO_RACKS, setAll, bench, disarm, eventsOf, give, have, putObject, stageRaid, store, supplies, type Bench, MILL, HOUSE, RAW, RAW_GUNS, giving } from './testHelpers';
+import { DRIVING, CORNERS, NO_RACKS, setAll, arm, bench, disarm, eventsOf, give, have, putObject, stageRaid, store, supplies, type Bench, MILL, HOUSE, RAW, RAW_GUNS, giving } from './testHelpers';
 import { placeTiles } from './ways';
 
 const B = battleConfig.battle;
@@ -25,7 +25,7 @@ const LIGHT: Partial<BattleConfig> = { era: { ...B.era, on: false } };
 describe('decided numbers (docs/DECISIONS.md)', () => {
   it('are pinned here and nowhere else', () => {
     expect([B.time.hourSeconds, B.time.wake, B.time.workFrom, B.time.workTo, B.time.bed]).toEqual([30, 6, 7, 19, 22]);
-    expect(Object.fromEntries(Object.entries(B.items).map(([k, v]) => [k, v.volume]))).toEqual({ shale: 1, chemfuel: 1, component: 1, ore: 2, stone: 1, steel: 1, mushroom: 4, simpleMeal: 10, fineMeal: 10, luxuryMeal: 10, potato: 4, preservedMeal: 5, turret: 25, mortar: 25, flame: 25, autocannon: 25 /* [Claude, for testing] */ });
+    expect(Object.fromEntries(Object.entries(B.items).map(([k, v]) => [k, v.volume]))).toEqual({ shale: 1, chemfuel: 1, component: 1, ore: 2, stone: 1, steel: 1, mushroom: 4, simpleMeal: 10, fineMeal: 10, luxuryMeal: 10, potato: 4, preservedMeal: 5, turret: 25, mortar: 25, flame: 25, autocannon: 25 /* [Claude, for testing] */, steelRound: 0.125, explosiveShell: 2 /* both [ops, for testing] */ });
     expect([B.objects.materialRack!.rackVolume, B.goods.floorVolume, B.goods.carryVolume]).toEqual([100, 25, 75]);
     expect([millDef.perHour, smelterDef.perHour]).toEqual([15, 5]);
     expect([millDef.draw, smelterDef.draw]).toEqual([15, 10]);
@@ -320,6 +320,8 @@ describe('goods', () => {
     // Not in alphabetical order, as a save has them.
     t.b.stock[String(first!.tile)] = {};
     t.b.made = { [B.fuel.item]: HOUSE.fuel };
+    t.b.magazines = {};
+    arm(t);
     for (const k of Object.keys(t.b.stock)) if (k !== String(first!.tile)) delete t.b.stock[k];
     for (const item of ['steel', 'stone', 'mushroom', 'ore']) give(t, { tile: first!.tile }, item, 10);
     putObject(t, 'materialRack', 2, 6);

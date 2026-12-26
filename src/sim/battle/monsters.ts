@@ -192,6 +192,7 @@ function takePlace(g: Battle, m: Monster, tile: TileIndex, wall: TileIndex): voi
   const r = record(g);
   if (r && r.contactTick < 0) {
     r.contactTick = g.tick;
+    if (g.b.raid) g.b.raid.begun = true;
     g.ctx.emit({ type: 'raid.contact', raid: g.b.raid?.index ?? 0 });
   }
 }

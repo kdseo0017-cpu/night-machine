@@ -263,6 +263,7 @@ function arm(text, guns) {
     const at = (i, j) => String((deck.y + y + j) * map.width + deck.x + x + i);
     for (const t of [at(0, 0), at(1, 0), at(0, 1), at(1, 1)]) { map.base[t] = { def: 'concreteWall', wrecked: false, door: null }; delete map.mount[t]; }
     map.mount[at(0, 0)] = { def: 'autocannon', wrecked: false, door: null };
+    battle.magazines[at(0, 0)] = { holds: { steelRound: 450 }, begun: 0 }; // one that has just been built is empty and silent
   }
   return JSON.stringify({ ...slot, world: JSON.stringify(save) });
 }

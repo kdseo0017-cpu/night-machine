@@ -5,7 +5,7 @@ import type { GameEvent } from '../types';
 import { counting, type Board } from './battle';
 import { cropGives } from './crops';
 import { objectDef, roomAt } from './derive';
-import { homePower, inputsOf, litCrops, stockFor } from './devices';
+import { homePower, inputsNow, litCrops, stockFor } from './devices';
 import { inside, rooted } from './goods';
 import type { BattleMark } from './invariants';
 import { powerUse, readPower } from './power';
@@ -126,7 +126,7 @@ function checkShortCuts(g: Board, lit: ReadonlySet<number>): string[] {
   for (const o of g.b.objects) {
     const { device } = objectDef(g.cfg, o);
     for (const makes of device?.makes ?? []) {
-      const inputs = device ? inputsOf(device, makes) : [];
+      const inputs = device ? inputsNow(g, o, makes) : [];
       const own = makes === o.makes && rooted(g, o) && inputs.every(({ item, per }) => inside(g, o, item) >= per);
       for (const { item, per } of inputs) {
         const all = stockFor(g, o, item);

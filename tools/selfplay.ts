@@ -37,6 +37,7 @@ import { beyond, deviceStatus, engineRate, readFuel, standingRate, tankLevel, ta
 import { foodDays } from '../src/sim/battle/food';
 import { IdleWatch, StuckWatch, checkFaults } from '../src/sim/battle/invariants';
 import { total, volumeOf } from '../src/sim/battle/goods';
+import { fillStores } from '../src/sim/battle/rounds';
 import { isOutside } from '../src/sim/battle/outside';
 import { onField, overField } from '../src/sim/battle/rig';
 import { leftInField } from '../src/sim/battle/terrain';
@@ -220,7 +221,7 @@ interface Game {
 }
 
 /** For the comparison only, past all commands: the standing turret farthest toward the raid becomes a flame turret. */
-function swapOne(world: World, b: BattleState): void {
+function swapOne(world: World, b: BattleState, battle: GameConfig['battle']): void {
   const { map } = world.state;
   const { raid, deck } = b;
   if (!raid) return;
@@ -230,6 +231,8 @@ function swapOne(world: World, b: BattleState): void {
   const mount = key === undefined ? undefined : map.mount[key];
   if (!mount) return;
   mount.def = 'flame';
+  // Loaded, as every turret is before the comparison begins.
+  fillStores(battle, map.mount, b);
   map.rev++;
 }
 
@@ -428,7 +431,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
       } else if (e.type === 'travel.changed' && e.phase === 'anchored' && !b.era.dark) stops++;
       else if (e.type === 'device.made' && firstGun === 0 && config.battle.items[e.item]?.piece) firstGun = world.clock.tick / hourTicks(config);
       if (e.type === 'job.done') for (const { def } of Object.values(world.state.map.mount)) stood[def] ??= dayNow();
-      if (e.type === 'raid.alarm' && b.records.length === FLAME_AT) swapOne(world, b);
+      if (e.type === 'raid.alarm' && b.records.length === FLAME_AT) swapOne(world, b, config.battle);
       if (e.type === 'raid.alarm') armed.push(Object.values(world.state.map.mount).filter((m) => !m.wrecked).length);
       if (e.type === 'raid.alarm') {
         growth.alarms.push({ modules: 1 + b.joined.length, tier: b.tier, turrets: armed.at(-1) ?? 0, joined: justJoined });

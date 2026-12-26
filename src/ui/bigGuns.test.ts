@@ -60,7 +60,7 @@ function setup(block: [number, number][] = [[1, 1]]) {
     map.rev++;
     return at(x, y);
   };
-  const card = (): string => thingCard(session, board(), controls.inspected, false, 1, controls.under(board()));
+  const card = (): string => thingCard(session, board(), controls.inspected, false, [], controls.under(board()));
   const buttons = (): string[] => thingGizmos(board(), controls.inspected, controls.liftable(board(), controls.inspected) !== null, controls.under(board())).map((g) => g.name).sort();
   return { session, controls, board, map, at, all, send, click, put, card, buttons, refused };
 }

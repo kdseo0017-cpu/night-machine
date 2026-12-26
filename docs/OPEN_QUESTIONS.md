@@ -1369,6 +1369,39 @@ Its price and its research are decided for testing (addendum 50). Mending a wrec
 
 - **LG-F1 *(mended 2026-12-26, `booth.test.ts`)* An otter that is walled in** on all four sides, by walls or furniture, cannot be got at by monsters, for they have no free tile to strike it from. A raid with nobody else left stands still then and ends by the net for stuck raids, with a fault in the log. That is older than the large guns, but a block of walls beside a firing step in a corner makes it easier to come by. It was seen in the lab only, which no longer builds such a base.
 
+## Ammunition for the turrets (2026-12-26)
+
+Decided in `docs/DECISIONS.md`, addenda 46 to 48 and 56: power is the condition to fire and ammunition is how long one can fire; one shot is one round; every turret holds a store of its own (basic turret 150, autocannon 450); otters load by hand, by themselves in a fight too; steel rounds feed basic turrets and autocannons, high-explosive shells (2 steel and fuel worth 6 a batch) feed mortars, flame turrets burn refined fuel; a batch of rounds takes ten minutes of the clock at most; a turret that has just been built is empty, the one the game starts with is full. The state and the reading for the screen are in `src/sim/battle/rounds.ts`, who loads in `loading.ts`, `mind.ts` and `work.ts`, all numbers in the config.
+
+### For testing [ops, 2026-12-26]
+
+- **AM-R1 The otters' guns need no ammunition** in this file. That is also the floor under everything: a base without steel can still defend itself a little.
+- **AM-R2 Batches.** 2 steel make 100 rounds in 10 minutes, and that from the start of the game; 2 steel and 6 raw fuel, or 2 refined when there is not enough raw fuel aboard, make 5 shells in 20 minutes, with the mortar's research.
+- **AM-R3 Stores.** 12 shells in a mortar; in a flame turret refined fuel for 60 seconds of burning.
+- **AM-R4 One raised again from its wreck is empty too** (`ammo.newIsFull` turns that round for both). 200 rounds lie among the goods of the first morning.
+- **AM-R5 Between raids** every turret that is not full calls for an otter: first of all hauling after the generator's fuel. *Ops asked for a bound of two thirds; measured on 45 raids saved at the alarm, each played four times, 80% were held with it, 93% with full stores and 95% without ammunition at all, for turrets that go into a raid with 100 rounds run dry [Claude, for testing].*
+- **AM-R6 In a fight**, from the first monster that a turret has in reach or that goes for a wall, or once the lever is down, it calls under one third. The nearest otter that is free goes, one to a turret, and at most a third of those on their feet at a time, but always one. Nobody is taken from mending a wall for it *[ops, for testing]*.
+- **AM-R19 Too little for all.** An empty turret comes before a half-full one. A third of a store is held back for every other turret that stands empty, and between raids for every one that is planned or waits to be raised; so what is too little for all is shared out. An otter sent by the player brings all it can.
+- **AM-R7 Loading** takes some seconds, from inside, on the floor beside the wall. The turret fires on meanwhile.
+- **AM-R8 Without a round** a turret does not aim, draws no power and is silent.
+
+### Claude's readings (built this way, not approved yet)
+
+- **AM-R9 Three seconds** of loading; the rounds go in all at once at the end.
+- **AM-R10 Who is not free in a raid**: whoever bleeds, helps, eats, sleeps, brings the generator its fuel, does something by the player's order, or was sent to a tile by the player. Whoever mends a wall or shoots at a monster of the player's choice goes only if nobody else can.
+- **AM-R11 The right click** on a turret sends the otter to load it, in combat gear too, however little is missing; afterwards it goes back to its place. A plan on that tile comes before it, dents in the wall come after it.
+- **AM-R17 The lever.** Whoever is loading when the lever moves or a raid begins or ends finishes that first. An order by the player breaks it off.
+- **AM-R18 Where to put a turret.** What the screen says about who would fire before a wall takes every turret for loaded.
+- **AM-R12 The way of the rounds.** A turret that is moved keeps them, one that is taken down gives them back, one whose wall falls loses them. One that is to be taken down gets no more.
+- **AM-R13 Stock.** What is in the turrets counts for no stock target and not for the fuel of the generator.
+- **AM-R14 Pieces.** Eight rounds take the room of one steel, a shell that of two. A piece of refined fuel gives a flame turret 6 seconds of burning; a piece that is begun is off the books.
+- **AM-R20 First at the bench.** While a turret has a third of its store or less and too little is aboard for it, what it fires is made before all that plans and other orders want, and its steel is kept for it; only what is being mended comes before that, and a piece that is begun is finished first. Only what is ordered is made, and an order that is laid aside is not. At the same mark in the work table the bench comes before research, as before *[ops, for testing; 24 games each with the bounds zero and any, 18 with a half, told no difference that is more than chance]*.
+- **AM-R21 Little left.** Between raids a turret under a third of its store, with something aboard for it, is loaded before all other work but what stands at the highest mark, by any otter that may haul. From the alarm until the fight begins or the lever goes down everybody goes who is up and may haul, and fills what is not full; nobody is woken for it. *(Until then it went on with the lever up while the turrets fired: every shot called an otter, and more than half of the crew's time went into loading.)* While the lever stays down after a raid, loading goes on as in the raid *[ops, for testing]*.
+- **AM-R22 One turret, one otter.** A turret that an otter was told to load is left to it, also while it still eats or changes its clothes. When the turret falls or goes, the order is forgotten and what was brought is put down.
+- **AM-R23 Without an order** nothing is made: of 36 games in which nobody ordered rounds none reached day 13, and a third were lost in the second raid. So a notice says it as soon as none are aboard, none are ordered and a turret has less than two thirds left *[ops, for testing]*.
+- **AM-R15 The presets** start with 400 rounds and some shells beside their full turrets.
+- **AM-R16 The bots** that plan a base keep half of what their turrets hold in stock, once they have a bench. They count planned turrets too, so shells are ordered together with the mortar, and their smith makes rounds before it does research while the stores lack more than lies aboard.
+
 ## Small windows (2026-12-25)
 
 The director asked for panels that fit when the game has half a screen. Below 1280 pixels of width or 700 of height the panels take a second arrangement; from 1280x720 up nothing moves.

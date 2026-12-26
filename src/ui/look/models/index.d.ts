@@ -151,6 +151,8 @@ export interface StreamPlan {
   /** Where the empty cases fall out. */
   port: { ahead: number; side: number; up: number };
 }
+/** Empty cases on a tile: `amount` = 0-3. */
+export const spent: Model;
 export const autocannon: Model & { PLAN: StreamPlan };
 export const otter: Model & {
   LOOKS: { scarf: readonly number[]; fur: readonly number[]; feature: string }[];

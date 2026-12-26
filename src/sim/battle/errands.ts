@@ -11,22 +11,29 @@ import { noPlaceFor } from './clearing';
 import { objectDef } from './derive';
 import { nextPiece, placeOffered } from './devices';
 import { atHand, lacking, leaveMeal, objectAt, objectBusy } from './goods';
-import { jobShut, needsRepair, orderRepair, wreckPrice } from './jobs';
+import { jobShut, leaveWork, needsRepair, orderRepair, wreckPrice } from './jobs';
+import { ammoLies, loadsTurret, loadTrip } from './loading';
 import { mountAt } from './mounts';
+import { putDownLoad } from './otters';
 import { digAt, findDig, hasPlace, isMarked } from './outside';
 import { jobTiles, siteTiles } from './placement';
 import { isRaise } from './raise';
+import { readAmmo } from './rounds';
 import { turnsOf } from './turns';
 import type { Errand, Job, Otter } from './types';
 import { isWaiting } from './waiting';
 import { FAR, approach, canGoOut, reachOf, seatsOf } from './ways';
 import { beginStint, fedWithin } from './work';
 
-/** What an otter could be sent to on a tile: a plan, something damaged that nobody is to repair yet, a machine to work at, a place that is marked for digging. */
+/** What an otter could be sent to on a tile: a plan, something damaged that nobody is to repair yet, a machine to work at, a place that is marked for digging, a turret to load. */
 type Target = Errand | { at: 'repair' };
 
-function errandAt(g: Board, tile: TileIndex): Target | null {
+/** `fights` = it is called to fight: then loading a turret is all that it can be sent to. */
+function errandAt(g: Board, tile: TileIndex, fights = false): Target | null {
   if (!inBounds(g.map, tile)) return null;
+  const turret = readAmmo(g, tile);
+  const loading: Target | null = turret ? { at: 'mount', id: turret.tile } : null;
+  if (fights) return loading;
   // Of two repairs the wall comes first: the turret waits for it. A plan that waits comes after what it waits for, and a raise that has to wait keeps nobody from the rest.
   const turn = (j: Job): number => (isWaiting(g, j) || (isRaise(g.map, j) && (jobShut(g, j) !== null || lacking(g, j).length > 0)) ? 2 : j.kind === 'repair' && j.layer === 'mount' ? 1 : 0);
   const [first] = g.b.jobs.filter((j) => jobTiles(g, j).includes(tile)).sort((p, q) => turn(p) - turn(q));
@@ -37,14 +44,16 @@ function errandAt(g: Board, tile: TileIndex): Target | null {
   const device = object && objectDef(g.cfg, object).device;
   const machine: Target | null = object && device?.crewed && device.column !== '' ? { at: 'object', id: object.id } : null;
   // A machine works on while a plan waits for its place, unless it is given up.
+  // A turret with room for more is loaded before the dents of its wall are mended: those have their turn anyway.
+  if (turret && loading && turret.pieces < turret.holds && (!job || (job.kind === 'repair' && job.needed === 0))) return loading;
   if (job && !(object && machine && isWaiting(g, job) && !objectBusy(g, object))) return { at: 'job', id: job.id };
   if (needsRepair(g, tile)) return { at: 'repair' };
-  return machine ?? (isMarked(g, tile) && digAt(g, tile) ? { at: 'dig', id: tile } : null);
+  return loading ?? machine ?? (isMarked(g, tile) && digAt(g, tile) ? { at: 'dig', id: tile } : null);
 }
 
 /** Is there anything on this tile that an otter could be sent to? One that sleeps or is down says so when it is asked. */
 export function takesErrand(g: Board, o: Otter, tile: TileIndex): boolean {
-  return !isCalled(g, o) && errandAt(g, tile) !== null;
+  return errandAt(g, tile, isCalled(g, o)) !== null;
 }
 
 function resting(o: Otter): boolean {
@@ -58,9 +67,10 @@ export function errandProblem(g: Board, id: number, tile: TileIndex): string | n
   const o = g.b.otters.find((x) => x.id === id);
   if (!o) return 'noOtter';
   if (o.down) return 'otterDown';
-  if (isCalled(g, o)) return 'otterCalled';
+  const fights = isCalled(g, o);
+  const target = errandAt(g, tile, fights);
+  if (fights && !target) return 'otterCalled';
   if (resting(o)) return 'otterRests';
-  const target = errandAt(g, tile);
   if (!target) return 'empty';
   const reach = reachOf(g, o);
   const anywhere = (): boolean => true;
@@ -71,6 +81,14 @@ export function errandProblem(g: Board, id: number, tile: TileIndex): string | n
     if (!placeOffered(g, device)) return 'standsStill';
     if (!seatsOf(g, target.id).some((t) => reach.of(t) < FAR)) return 'unreachable';
     return fedWithin(g, reach, device, nextPiece(g, device).item) ? null : 'noGoods';
+  }
+  if (target.at === 'mount') {
+    if (sameErrand(o.errand, target)) return 'unchanged';
+    const turret = readAmmo(g, target.id);
+    if (!turret || turret.pieces >= turret.holds) return 'turretFull';
+    if (!ammoLies(g, turret.item)) return 'noAmmo';
+    // Somebody who is on the way there already hands it over.
+    return turret.coming > 0 || loadTrip(g, o, turret, reach) ? null : 'unreachable';
   }
   if (target.at === 'dig') {
     if (sameErrand(o.errand, target)) return 'unchanged';
@@ -98,11 +116,18 @@ export function orderErrand(g: Battle, id: number, tile: TileIndex): CommandResu
   const o = g.b.otters.find((x) => x.id === id);
   if (reason || !o) return { ok: false, reason: reason ?? 'noOtter' };
   // What is damaged is on order with this, also when the player had called it off.
-  if (errandAt(g, tile)?.at === 'repair') orderRepair(g, tile);
-  const target = errandAt(g, tile);
+  const fights = isCalled(g, o);
+  if (errandAt(g, tile, fights)?.at === 'repair') orderRepair(g, tile);
+  const target = errandAt(g, tile, fights);
   if (!target || target.at === 'repair') return { ok: false, reason: 'empty' };
   // Whoever was sent there before does its own work again.
   for (const x of g.b.otters) if (sameErrand(x.errand, target)) x.errand = null;
+  // One otter to a turret: it takes over from whoever was on the way.
+  for (const x of g.b.otters) {
+    if (x === o || target.at !== 'mount' || !loadsTurret(x) || x.haul?.to.id !== target.id) continue;
+    leaveWork(g, x);
+    if (x.outfit === 'gear') putDownLoad(g, x);
+  }
   o.errand = target;
   if ((target.at === 'object' && o.device === target.id) || (target.at === 'dig' && o.dig?.tile === target.id)) beginStint(g, o);
   // It turns back on its way to an ordinary meal. One that has begun is finished, like fuel for the generator and care.

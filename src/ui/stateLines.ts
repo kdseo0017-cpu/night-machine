@@ -3,7 +3,7 @@ import { MARKS } from '../config';
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, workHour } from '../sim/battle/calendar';
 import { objectDef } from '../sim/battle/derive';
-import { deviceStatus, inputsOf, lackOf, nextPiece, paceHere, stockFor, tanksOf } from '../sim/battle/devices';
+import { deviceStatus, inputsNow, lackOf, nextPiece, paceHere, stockFor, tanksOf } from '../sim/battle/devices';
 import { kindsIn, missing, rackLack } from '../sim/battle/goods';
 import { builders, jobWaits } from '../sim/battle/jobs';
 import { workSpeed } from '../sim/battle/needs';
@@ -110,10 +110,10 @@ export function deviceLine(board: Board, o: DeckObject, button = false): string 
   const { cfg } = board;
   const { device } = objectDef(cfg, o);
   const makes = (device && !device.researches && nextPiece(board, o).for) || o.makes || (device?.makes[0] ?? '');
-  const input = (makes && lackOf(board, o, makes)) || (device && inputsOf(device, makes)[0]?.item) || makes;
+  const input = (makes && lackOf(board, o, makes)) || (device && inputsNow(board, o, makes)[0]?.item) || makes;
   const values = { item: input ? t(`item.${input}`) : '', n: board.b.targets[makes]?.way === 'stock' ? board.b.targets[makes].amount : 0 };
   // At a bench all that it lacks, with how much is there: it may gather one kind for days, and the other is not on its way.
-  const short = status === 'noInput' && device?.picks && !device.dishes ? inputsOf(device, makes).map((x) => ({ ...x, have: stockFor(board, o, x.item) })).filter((x) => x.have < x.per) : [];
+  const short = status === 'noInput' && device?.picks && !device.dishes ? inputsNow(board, o, makes).map((x) => ({ ...x, have: stockFor(board, o, x.item) })).filter((x) => x.have < x.per) : [];
   const few = short.length > 1 || short.some((x) => x.have > 0);
   const list = short.map((x) => `${t(`item.${x.item}`)} ${x.have}/${x.per}`).join(', ');
   const kind = status === 'working' ? 'fine' : ['enough', 'plansFirst', 'noProject'].includes(status) ? 'dim' : 'bad';

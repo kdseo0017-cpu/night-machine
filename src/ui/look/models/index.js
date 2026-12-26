@@ -28,6 +28,7 @@ export * as turret from './kit/turret.js';
 export * as mortar from './kit/mortar.js';
 export * as flame from './kit/flame.js';
 export * as autocannon from './kit/autocannon.js';
+export * as spent from './kit/spent.js';
 export * as otter from './kit/otter.js';
 export * as monster from './kit/monster.js';
 export * as shelled from './kit/shelled.js';

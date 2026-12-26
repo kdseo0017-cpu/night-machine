@@ -65,6 +65,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 /* A tall card needs the whole height: the first steps make way for it. */
 #hud:has(#info:not([hidden]) :is(.page, .shares, .start)) #guide { display: none; }
 @media (max-height: 620px) { #hud:has(#stock:not(.folded)) #guide { display: none; } }
+/* In a low window the kinds of food make way for the drawers of the build window. */
+@media (max-height: 660px) { #hud:has(#work:not([hidden])) #foods { display: none; } }
 .good { display: flex; align-items: center; gap: 6px; min-height: 28px; }
 .good b { margin-left: auto; font-variant-numeric: tabular-nums; }
 #stock.folded .good b { margin-left: 0; }
@@ -211,11 +213,12 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .gizmo svg { width: 22px; height: 22px; }
 .gizmo b { font-size: 12.5px; }
 .accepts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
-.accepts button { display: flex; align-items: center; text-align: left; padding: 1px 6px; min-height: 28px; white-space: normal; line-height: 1.1; }
+.accepts button { display: flex; align-items: center; text-align: left; padding: 1px 4px; min-height: 28px; font-size: 12.5px; white-space: normal; line-height: 1.1; }
+.accepts .sign20 { width: 16px; height: 16px; margin-right: 2px; }
 .accepts button b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .accepts button.on { background: var(--button); border-color: var(--line); color: var(--ink); }
 .accepts button:not(.on) { color: var(--soft); }
-.accepts .tick { flex: none; width: 15px; height: 15px; margin-right: 6px; border: 1px solid #77848e; border-radius: 3px; font-style: normal; font-size: 12px; line-height: 13px; text-align: center; color: var(--orange); }
+.accepts .tick { flex: none; width: 15px; height: 15px; margin-right: 3px; border: 1px solid #77848e; border-radius: 3px; font-style: normal; font-size: 12px; line-height: 13px; text-align: center; color: var(--orange); }
 .every { display: flex; gap: 4px; }
 .every button { padding: 2px 10px; min-height: 28px; }
 .which button { padding: 2px 4px; }
@@ -243,7 +246,7 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .order + .order { border-top: 1px solid var(--line); }
 .order > div { display: flex; align-items: center; gap: 3px; }
 .order > div > span:not(.ways) { flex: 1; min-width: 0; }
-.order > div > span:not(.ways), .more button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.order > div > span:not(.ways) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .order em { font-style: normal; font-size: 12.5px; color: var(--soft); font-variant-numeric: tabular-nums; margin-right: 3px; white-space: nowrap; }
 .order > div > b { flex: none; width: 36px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
 #info .order button { flex: none; width: 28px; height: 28px; padding: 0; line-height: 1; font-size: 13px; }
@@ -255,11 +258,15 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #info .ways button.on { position: relative; cursor: default; }
 #info .ways button:not(.on) { color: var(--soft); }
 .order.paused > div:first-child > span, .order.paused em, .order.paused > div:last-of-type { opacity: 0.45; }
-.mores { display: grid; gap: 3px; }
-.more { display: grid; grid-template-columns: 1fr auto 62px; gap: 8px; align-items: center; }
-.more button { display: flex; align-items: center; padding: 1px 7px; min-height: 28px; }
-.more i { font-style: normal; color: var(--green); margin-right: 5px; }
+.mores { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+/* What the notice that was clicked is about. */
+.sought { outline: 1px solid var(--orange); outline-offset: 3px; border-radius: 3px; }
+.more { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(50px, auto); gap: 8px; align-items: center; }
+.more button { display: flex; align-items: center; padding: 1px 5px; min-height: 28px; }
+.more i { font-style: normal; color: var(--green); margin-right: 4px; }
 .more em { font-style: normal; color: var(--soft); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.more button span { text-align: left; line-height: 1.1; white-space: normal; }
+.more .price { white-space: nowrap; }
 .more .price .sign20 { width: 15px; height: 15px; margin-right: 2px; vertical-align: -3px; }
 
 #menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 300px; max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px; display: grid; gap: 8px; z-index: 8; background: rgba(15, 19, 24, 0.97); }
@@ -448,6 +455,8 @@ tr.sum td { font-weight: 700; border-bottom: 0; }
 /* ---- the otters' day */
 .opens { cursor: pointer; border-radius: 5px; padding: 5px; }
 .opens:hover { background: var(--over); }
+/* In a low window the folded list goes in three columns: the card below it needs the height. */
+@media (max-height: 660px), (max-height: 780px) and (min-width: 1200px) { #stock.folded #goods { grid-template-columns: repeat(3, auto); } }
 .sign20 { width: 18px; height: 18px; flex: none; vertical-align: -4px; margin-right: 4px; }
 .good .sign20 { margin: 0; }
 .toTable { flex: none; margin-left: 8px; padding: 3px 9px; font-size: 12.5px; border-color: var(--orange); }

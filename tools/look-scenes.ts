@@ -14,6 +14,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { START_CONFIGS } from '../src/config';
 import { createGameSim } from '../src/sim';
+import { fillStores } from '../src/sim/battle/rounds';
 import { Session, SIMS, type SlotFile } from '../src/ui/session';
 
 const at = (s: Session, hour: number): boolean => s.sky.hour >= hour && s.sky.hour < hour + 1 && s.board().b.raid === null;
@@ -44,6 +45,7 @@ function raid(monsters: number, flames = false, coming = false): Session {
     const tiles = Object.keys(map.mount).filter((key) => map.mount[key]?.def === 'turret');
     // Only for the picture: no rule leads from one kind of turret to another.
     for (const key of [tiles[0], tiles[3]]) if (key && map.mount[key]) map.mount[key].def = 'flame';
+    fillStores(s.board().cfg, map.mount, b);
     for (const o of b.otters) o.down = false;
   }
   s.send({ type: 'debug.raid', count: monsters });
