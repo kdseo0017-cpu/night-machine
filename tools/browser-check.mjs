@@ -556,7 +556,7 @@ const settle = async (played = false) => {
   for (const [def, x, y, turned = false] of things) await debug({ type: 'build.place', def, tile: tile(x, y), turned });
   await debug({ type: 'crop.mark', tiles: [[1, 4], [2, 4], [1, 5], [2, 5], [1, 6], [2, 7]].map((p) => tile(...p)), def: 'mushroom', more: false });
   const w = await playOn('the base stands', (x) => x.state.battle.jobs.length === 0, 90);
-  expect(w.state.battle.objects.length >= 16 && Object.keys(w.state.map.mount).length === 2 && !Object.values(w.state.map.base).some((x) => x.wrecked), `a small base stands ${((w.clock.colonyTick / 900) || 0).toFixed(1)} hours after the start`);
+  expect(w.state.battle.objects.length >= 16 && Object.keys(w.state.map.mount).length === 2 && !Object.values(w.state.map.base).some((x) => x.wrecked), `a small base stands ${((w.clock.tick / 900) || 0).toFixed(1)} hours after the start`);
   await speed(1);
 };
 
@@ -1153,7 +1153,7 @@ if (alone('dawn')) {
 }
 // Dawn after dawn, three slots in turn.
 const slots = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('night-machine-dawn')).length);
-await playOn('the second morning', (x) => x.clock.colonyTick > 24 * 900 + 100, 90);
+await playOn('the second morning', (x) => x.clock.tick > 24 * 900 + 100, 90);
 await wait(300);
 expect((await slots()) >= 1, 'the game has saved itself at dawn');
 await press('#options');
@@ -1926,8 +1926,11 @@ expect(crowd > 20 && (look || blind || (own < 8 && (large || frames.fps >= 55)))
 await clear('a chase');
 await wordsWhole('a chase');
 await atGenerator('#lever');
-await until('the turrets wake', (x) => x.state.battle.travel.phase === 'anchored', 40);
-expect((await battle()).leverDown, 'pulling the lever on the move anchors first');
+await until('the lever goes down', (x) => x.state.battle.leverDown, 10);
+expect((await battle()).travel.phase === 'moving', 'pulling the lever on the move changes nothing about the way');
+await atGenerator('#drive');
+await until('the machine stands', (x) => x.state.battle.travel.phase === 'anchored', 40);
+expect((await battle()).leverDown, 'the machine anchors with the lever down');
 }
 
 /** Is the line about leaving there? */
@@ -1978,9 +1981,11 @@ await shot('70-fire');
 const glowing = await until('one with a shell glows', (w) => w.state.battle.monsters.some((m) => m.def === 'shelled' && m.heat > 600), 60);
 expect(glowing.state.battle.monsters.some((m) => m.heat > 0 && m.def === 'shelled'), 'a shell gets hot');
 await shot('71-hot-shell');
-const over = await until('the end of the big raid', (w) => w.over !== null || w.state.battle.raid === null, 150);
-const fires = over.state.battle.records[0].kills.flame ?? 0;
-expect(fires > 0, `fire killed ${fires} of ${over.state.battle.records[0].count}`);
+await until('the end of the big raid', (w) => w.over !== null || w.state.battle.raid === null, 150);
+// Whether somebody burns to death hangs on the seed. What fire is for shows over a few of them, played without a picture.
+const { seeds, asItIs, neverSoft } = JSON.parse(execFileSync(process.execPath, [join(root, 'dist', 'tools', 'flames.mjs')], { encoding: 'utf8' }));
+expect(asItIs.killed > 0 && neverSoft.killed > 0 && asItIs.seconds < neverSoft.seconds, `over ${seeds} raids a hot shelled monster falls to the other guns after ${asItIs.seconds.toFixed(1)} s, and after ${neverSoft.seconds.toFixed(1)} s if heat did not soften its shell`);
+expect(asItIs.burnt > 0, `fire alone killed ${asItIs.burnt} in them`);
 }
 
 // ---------------------------------------------------------------- the dark era, with fuel enough this time

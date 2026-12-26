@@ -20,9 +20,9 @@ export function nextTier(g: Tiered): TierDef | undefined {
   return g.cfg.growth.tiers[g.b.tier];
 }
 
-/** Generator output in the unit of `WeaponDef.draw`. */
+/** What the generator gives now, in kW: all it has at its tier, or nothing while it is stopped. */
 export function outputOf(g: Tiered): number {
-  return tierOf(g).output;
+  return g.b.fuel.running ? tierOf(g).output : 0;
 }
 
 /** Modules the generator can carry, the first one included. */

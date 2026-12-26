@@ -23,8 +23,6 @@ export const PRESSED = [
   'otter.move',
   'otter.arm',
   'crew.stance',
-  'otter.shock',
-  'otter.charge',
   'turret.aim',
   'turret.hold',
   'otter.aim',
@@ -39,6 +37,8 @@ export const PRESSED = [
   'device.make',
   'rack.accept',
   'fuel.fill',
+  'fuel.choose',
+  'generator.start',
   'target.set',
   'target.pause',
   'device.power',
@@ -126,7 +126,7 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
   if (!b.raid && !b.leverDown && !sky.quiet && rng.chance(b.travel.phase === 'moving' ? 0.03 : 0.0006)) out.push({ type: 'debug.raid', count: rng.pick([0, 10, 40]) });
   if (b.raid && !b.leverDown && rng.chance(0.02)) out.push({ type: 'lever.set', down: true });
   // In two of three games somebody calls for help now and then, and mostly it goes there, straight at the bunker. That is one
-  // more fight, in which the colony's clock stands: the third game is left the time to come to the dark and out of it.
+  // more fight: the third game is left the time to come to the dark and out of it.
   const { signal } = b.rescue;
   const calls = seed % 3 !== 1;
   if (calls && b.otters.length < config.battle.rescue.crewMost && !signal && b.rescue.comes < 0 && !b.raid && b.travel.phase === 'anchored' && !sky.quiet && rng.chance(0.002)) out.push({ type: 'debug.rescue' });
@@ -169,6 +169,8 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
     eachStanding(config.battle, world.meta.seed, b, width, world.state.map.height, (tile) => {
       if (rng.chance(0.2)) tiles.push(tile);
     });
+    // And here and there the bare ground, for raw fuel.
+    if (rng.chance(0.4)) for (let i = 0; i < 4; i++) tiles.unshift((b.deck.y + rng.int(-12, b.deck.size + 11)) * width + b.deck.x + rng.int(-12, b.deck.size + 11));
     if (tiles.length > 0) out.push({ type: 'dig.mark', tiles: tiles.slice(0, 400), on: rng.chance(0.8) });
   }
   if (rng.chance(b.raid ? 0.03 : 0.1)) out.push(anything(world, config, sky, rng));
@@ -205,6 +207,8 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     () => ({ type: 'travel.go', x: b.travel.x + rng.int(-40, 40), y: b.travel.y + rng.int(-40, 40) }),
     () => (rng.chance(sky.dark ? 1 : 0.2) ? { type: 'travel.steer', dx: rng.int(-3, 3), dy: rng.int(-3, 3) } : { type: 'travel.set', moving: false }),
     () => ({ type: 'fuel.fill', on: rng.chance(0.7) }),
+    () => ({ type: 'fuel.choose', choice: rng.pick(['refinedFirst', 'rawOnly'] as const) }),
+    () => ({ type: 'generator.start' }),
     () => ({ type: 'otter.move', otter: rng.chance(0.9) ? rng.pick(b.otters).id : 999, tile: tile() }),
     () => ({ type: 'otter.arm', otter: rng.pick(b.otters).id, on: rng.chance(0.3) }),
     () => ({ type: 'crew.stance', stance: rng.pick(['post', 'inside'] as const) }),
@@ -272,10 +276,8 @@ function anything(world: World, config: GameConfig, sky: Sky, rng: Rng): GameCom
     },
     () => ({ type: 'debug.wreck', tile: tile() }),
     () => ({ type: 'debug.build', tile: tile(), def: Object.keys(config.buildings)[0] ?? '' }),
-    // A better wall or door over one that stands, and the launcher: mostly for nothing, now and then in earnest.
+    // A better wall or door over one that stands: mostly for nothing, now and then in earnest.
     () => ({ type: 'build.place', def: rng.pick(config.battle.walls.steps.flatMap((s) => [s.wall, s.door])), tile: Number(rng.pick(Object.keys(map.base))), turned }),
-    () => ({ type: 'otter.shock', otter: someone(), wall: Number(rng.pick(Object.keys(map.base))) }),
-    () => ({ type: 'otter.charge', otter: someone() }),
     () => {
       const guns = Object.keys(map.mount).map(Number);
       if (rng.chance(0.3)) return { type: 'turret.hold', tiles: guns.length > 0 ? guns : [tile()], place: rng.int(0, map.width * map.height - 1) };

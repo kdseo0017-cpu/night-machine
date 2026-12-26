@@ -20,6 +20,7 @@ import type { GameConfig } from '../../src/config';
 import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
 import type { BattleState } from '../../src/sim/battle/types';
 import type { GameCommand } from '../../src/sim/types';
+import { awaitsFuel, isBound } from '../../src/sim/battle/travel';
 import { nearest } from '../bench/near';
 import { draw, ringOf } from './defence';
 import type { Buy, Plan } from './battlebots';
@@ -95,6 +96,12 @@ function isReady(world: World, b: BattleState): boolean {
   );
 }
 
+/** Pulls the lever, and has the machine stand for the fight: the bots do not fight on the move yet. */
+export function pullStanding({ travel }: BattleState): GameCommand[] {
+  const pull: GameCommand = { type: 'lever.set', down: true };
+  return isBound(travel, true) || awaitsFuel(travel) ? [pull, { type: 'travel.set', moving: false }] : [pull];
+}
+
 /** The bot with the habits of a person on top; any other bot comes back as it is. */
 export function withPeople(name: string, config: GameConfig, inner: (world: World) => GameCommand[]): (world: World) => GameCommand[] {
   if (!Object.prototype.hasOwnProperty.call(PEOPLE, name)) return inner;
@@ -117,7 +124,7 @@ export function withPeople(name: string, config: GameConfig, inner: (world: Worl
         return [{ type: 'otter.move', otter: hurt.id, tile: (b.deck.y + y) * world.state.map.width + b.deck.x + x }];
       }
       if (!seen) return [];
-      return policy.lever < 0 || (policy.ready && !isReady(world, b)) || nearest(world, config).near <= policy.lever ? [{ type: 'lever.set', down: true }] : [];
+      return policy.lever < 0 || (policy.ready && !isReady(world, b)) || nearest(world, config).near <= policy.lever ? pullStanding(b) : [];
     }
     sent.clear();
     const now = calendarTick(b, world.clock);

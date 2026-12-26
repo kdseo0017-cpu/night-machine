@@ -1,5 +1,5 @@
 /**
- * The calendar: hours, days, the otters' day and the ten-day cycle of light and dark. Pure functions of the colony
+ * The calendar: hours, days, the otters' day and the ten-day cycle of light and dark. Pure functions of the
  * clock, so nothing of it is stored but the moment at which the run began.
  */
 import type { GameConfig } from '../../config';
@@ -16,7 +16,7 @@ export function dayTicks(config: GameConfig): number {
 
 /** Calendar tick: 0 = midnight before day 1. */
 export function calendarTick(b: BattleState, clock: Clock): number {
-  return b.startTick + clock.colonyTick;
+  return b.startTick + clock.tick;
 }
 
 export interface Sky {
@@ -29,7 +29,7 @@ export interface Sky {
   toDark: number;
   /** Ticks to the light; 0 while it is light. */
   toLight: number;
-  /** Inside the time in which no raid starts: the warning, the dark era and the first hours after it. */
+  /** Inside the time in which no raid starts: the last hours before the dark era, the dark era and the first hours after it. */
   quiet: boolean;
   /** Ticks until that time ends; 0 outside it. */
   quietLeft: number;
@@ -56,7 +56,7 @@ export function skyAt(config: GameConfig, tick: number): Sky {
   out.toDark = out.dark ? 0 : darkFrom - into;
   out.toLight = out.dark ? cycle - into : 0;
   const after = raids.quietHours * hour;
-  if (into >= darkFrom - era.warningHours * hour) out.quietLeft = cycle - into + after;
+  if (into >= darkFrom - raids.quietBeforeHours * hour) out.quietLeft = cycle - into + after;
   else if (tick >= cycle && into < after) out.quietLeft = after - into;
   out.quiet = out.quietLeft > 0;
   return out;

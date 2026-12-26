@@ -2,23 +2,11 @@ import type { GameConfig } from '../config';
 import type { CommandType, CommandOf, GameCommand, GameDerived, GameEvent, GameEventBody, GameState } from '../sim/types';
 import type { Rng } from './rng';
 
-/**
- * Two clocks (director decision 2026-12-18, "clock freeze"):
- * - `time` is real game time. It always advances. Combat, the machine's movement, power and
- *   bleeding run on it.
- * - `colonyTime` is the slow clock. It stops while `frozen` is true (during a fight). Hunger,
- *   crops, research and journey days run on it.
- */
+/** One clock (director 2026-12-26): everything runs on it, a fight as well as hunger, crops, research and the calendar. */
 export interface Clock {
   tick: number;
   /** Seconds of game time since the run started. */
   time: number;
-  /** Ticks the colony clock has run (does not advance while frozen). */
-  colonyTick: number;
-  /** Seconds of colony time = colonyTick / tickRate. */
-  colonyTime: number;
-  /** True while the colony clock is stopped. Set from `state.combat` at the start of every step. */
-  frozen: boolean;
 }
 
 export interface WorldMeta {
@@ -45,13 +33,11 @@ export interface World {
   over: RunOver | null;
 }
 
-export type ClockKind = 'real' | 'colony';
-
 export interface StepContext {
   readonly world: World;
   readonly state: GameState;
   readonly config: GameConfig;
-  /** Seconds this tick on this system's clock (always 1 / tickRate; a frozen colony system does not run). */
+  /** Seconds of one tick, always 1 / tickRate. */
   readonly dt: number;
   /** A named random stream. Use one stream per domain ("story", "combat", "crew", ...). */
   rng(stream: string): Rng;
@@ -70,8 +56,6 @@ export interface StepContext {
 export interface System {
   /** Unique, stable id. Also used in error messages and profiling. */
   id: string;
-  /** Which clock drives it. 'colony' systems are skipped while the colony clock is frozen. */
-  clock: ClockKind;
   update(ctx: StepContext): void;
 }
 
@@ -114,7 +98,7 @@ export interface Sim {
    */
   step(world: World, commands?: readonly GameCommand[]): StepResult;
   /**
-   * Carries out commands of the coming tick at once, without its systems and without moving a clock: what the
+   * Carries out commands of the coming tick at once, without its systems and without moving the clock: what the
    * player orders while the game is paused. The next `step` completes that tick, and
    * `order(a)`, `order(b)`, `step(c)` leave the same world as `step([...a, ...b, ...c])`.
    */

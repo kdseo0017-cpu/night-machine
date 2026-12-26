@@ -31,7 +31,7 @@ const lit = (t: Bench): number[] => [...homePower(board(t)).lit].sort((a, b) => 
 
 describe('decided numbers of the potato', () => {
   it('are pinned here and nowhere else', () => {
-    expect([POTATO.hours, POTATO.yield, POTATO.draw, POTATO.wither, POTATO.perOtter, D.crops.mushroom!.perOtter, D.cropMost, D.oldRaw]).toEqual([96, 5, 10, 0.5, 4, 8, 200, 0.2]);
+    expect([POTATO.hours, POTATO.yield, POTATO.draw, POTATO.wither, POTATO.perOtter, D.crops.mushroom!.perOtter, D.cropMost, D.oldRaw]).toEqual([96, 5, 1, 0.5, 4, 8, 200, 0.2]);
     expect([D.items.potato!.keeps, B.items.potato!.volume, D.mood.memories[D.items.potato!.memory!]!.mood]).toEqual([480, 4, -4]);
   });
 });
@@ -53,7 +53,7 @@ describe('power for the lamps', () => {
     // The two are the same way off: the higher tile number goes without.
     const tie = field([[4, 2], [2, 4]], POTATO.draw);
     expect(lit(tie)).toEqual([tie.at(4, 2)]);
-    // What is left for the machines is what the lamps leave: here one watt less than this machine draws.
+    // What is left for the machines is what the lamps leave: here 1 kW less than this machine draws.
     const { draw } = B.objects.smelter!.device!;
     const tight = field(near, RACK + 3 * POTATO.draw + draw - 1);
     putObject(tight, 'freezerRack', 7, 1);
@@ -61,14 +61,13 @@ describe('power for the lamps', () => {
     const line = homeLine(board(tight));
     expect(line.draw).toBeGreaterThanOrEqual(draw);
     expect(line.share).toBeCloseTo((draw - 1) / line.draw, 9);
-    expect(homeLine(board(all)).driving).toBe(Math.max(0, all.config.battle.growth.tiers[0]!.output - B.travel.engineDraw - RACK - 3 * POTATO.draw));
   });
 
-  it('is gone with the lever down and shared with the engine first', () => {
-    const t = field(spots, B.travel.engineDraw + POTATO.draw);
+  it('is gone with the lever down, and driving takes none of it', () => {
+    const t = field(spots, 3 * POTATO.draw);
     expect(lit(t)).toHaveLength(3);
     t.b.travel.phase = 'moving';
-    expect(lit(t)).toHaveLength(1);
+    expect(lit(t)).toHaveLength(3);
     t.b.travel.phase = 'anchored';
     t.b.leverDown = true;
     expect([lit(t), homePower(board(t)).growing]).toEqual([[], 0]);
@@ -107,7 +106,7 @@ describe('growing and withering', () => {
     expect(crop(t, 1, 4).grown).toBe(POTATO.hours);
   });
 
-  it('is ripe after its hours to the tick, and stands still in a raid', () => {
+  it('is ripe after its hours to the tick, and withers while the lever has its power', () => {
     const t = field([[2, 4]]);
     grow(t, 2, 4, POTATO.hours - 1);
     t.run(HOUR - 1);
@@ -118,8 +117,8 @@ describe('growing and withering', () => {
     stageRaid(t, [[60, 60]], 1e6);
     t.step({ type: 'lever.set', down: true });
     const { grown } = crop(t, 2, 4);
-    t.run(20 * battleConfig.tickRate);
-    if (t.b.leverDown) expect(crop(t, 2, 4).grown).toBe(grown);
+    t.run(HOUR);
+    expect([t.b.leverDown, grown - crop(t, 2, 4).grown]).toEqual([true, expect.closeTo(POTATO.wither, 6)]);
   });
 
   it('is sown without power too, and a harvest stops when the crop is no longer ripe', () => {

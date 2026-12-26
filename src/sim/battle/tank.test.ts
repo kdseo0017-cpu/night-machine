@@ -45,9 +45,10 @@ describe('the fuel tank', () => {
     t.until(() => inside(second) === def.tankVolume, 2 * HOUR);
     give(t, { object: rig.id }, FUEL, pump.outVolume - 1);
     t.until(() => deviceStatus(board(t), rig) === 'noRoom', 2 * HOUR);
-    const all = have(t, FUEL);
+    const { made } = t.b;
+    const pumped = made[FUEL];
     t.run(2 * HOUR);
-    expect([inside(rig), have(t, FUEL)]).toEqual([pump.outVolume, all]);
+    expect([inside(rig), made[FUEL]]).toEqual([pump.outVolume, pumped]);
   });
 
   it('is the only place for fuel: racks take none and nobody carries any there', () => {
@@ -97,9 +98,10 @@ describe('the fuel tank', () => {
     const id = putObject(t, 'fuelTank', 1, 5);
     give(t, { object: id }, FUEL, 60);
     objectOf(t, 'rig').on = false;
-    const all = have(t, FUEL);
+    const whole = (): number => have(t, FUEL) + (t.b.used[FUEL] ?? 0);
+    const all = whole();
     t.step({ type: 'demolish.order', tile: t.at(1, 5) });
     t.until(() => t.b.jobs.length === 0, 6 * HOUR);
-    expect([t.b.objects.some((o) => o.id === id), have(t, FUEL)]).toEqual([false, all]);
+    expect([t.b.objects.some((o) => o.id === id), whole()]).toEqual([false, all]);
   });
 });

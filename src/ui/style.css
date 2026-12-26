@@ -167,7 +167,6 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 #drive b { font-size: 14px; }
 #drive span { font-size: 12px; letter-spacing: -0.03em; line-height: 1.1; color: var(--soft); }
 #drive.moving { background: #2d2a22; border-color: #8b6a3a; }
-#drive.locked { opacity: 0.5; }
 #drive.urgent { background: #a5341f; border-color: #ffb0a0; animation: ready 0.9s infinite alternate; }
 #drive.urgent b { font-size: 17px; }
 #drive.urgent span { color: #ffe3de; }
@@ -372,10 +371,8 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .kind > em .bad { color: var(--red); }
 .kind > b { white-space: nowrap; text-align: right; font-weight: 500; }
 .kind.still > * { opacity: 0.5; }
-/* The turrets: what they draw standing by is a paler shade of their colour, and under its row each is a block as wide as in the bar. */
-.fight { --quiet: #e3bd8d; --lit: #ffa93f; }
-.fight.waits { --quiet: #b3946f; }
-.bar .standby { --tone: var(--quiet); }
+/* The turrets: under its row each is a block as wide as in the bar. */
+.fight { --lit: #ffa93f; }
 .bar .fires { --tone: var(--lit); }
 .fight:not(.waits) .bar .left { --tone: #6d4a26; }
 .split, .examples { flex: none; font-size: 12.5px; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -383,10 +380,10 @@ button.on { border-color: var(--orange); color: #ffd9a8; background: #3a2c1b; }
 .gun { border-left: 3px solid var(--tone); padding-bottom: 2px; }
 .gun .kind { border-left: 0; }
 .blocks { display: flex; flex-wrap: wrap; gap: 1px 0; }
-.blocks i { flex: none; height: 5px; box-sizing: border-box; border-right: 2px solid transparent; background: linear-gradient(90deg, var(--quiet) var(--standby), var(--tone) 0) padding-box; }
+.blocks i { flex: none; height: 5px; box-sizing: border-box; border-right: 2px solid transparent; background: var(--tone) padding-box; }
 .blocks i:hover { filter: brightness(1.35); }
 .blocks .fires { --tone: var(--lit); }
-.blocks .lacks { --tone: var(--red); --quiet: var(--red); }
+.blocks .lacks { --tone: var(--red); }
 .blocks .rests { opacity: 0.4; }
 /* In a low window the card is packed closer, so that its rows are seen as long as they can be. */
 @media (max-height: 780px) {

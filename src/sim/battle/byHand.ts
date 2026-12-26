@@ -7,6 +7,9 @@
  * 2026-12-26]: it burns that way whenever a monster stands in the cone, and aims by itself while none does. Sent to a monster
  * that is out of its range, it is pointed at the place where that one stands.
  *
+ * Orders hold on the move as well, and while the turrets are silent [Claude, for testing]. The place of a flame turret is one
+ * beside the hull, so it is a direction and does not fall behind.
+ *
  * Otters in combat gear take the same order [director 2026-12-26], and hold it in the same way from the place where they
  * stand. They never leave it for this; one that is sent elsewhere takes its target along, if it can hit it from there.
  */
@@ -74,7 +77,7 @@ export function placeOf(g: Board, tile: TileIndex): { x: number; y: number } | n
 
 /** Why the turret on a tile takes no orders at all, or null. */
 function deaf(g: Board, tile: TileIndex): string | null {
-  if (!g.b.leverDown || !g.b.raid) return 'leverUp';
+  if (!g.b.raid) return 'noRaid';
   const mount = g.map.mount[String(tile)];
   if (!mount) return 'noMount';
   if (mount.wrecked) return 'wrecked';
@@ -165,7 +168,7 @@ export function forgetTurret(g: Battle, tile: TileIndex): void {
   if (Object.keys(byPlace).length === 0) delete g.b.byPlace;
 }
 
-/** The raid is over, or the lever goes up: nobody has an order any more. */
+/** The raid is over: no turret has an order any more. */
 export function forgetOrders(b: BattleState): void {
   delete b.byHand;
   delete b.byPlace;
@@ -186,7 +189,7 @@ export function forgetFar(g: Battle): void {
 
 /** Where an otter in combat gear fights from: the place it is on its way to, else the one where it is. */
 function standOf(g: Board, o: Otter): TileIndex {
-  return o.order >= 0 ? o.order : o.refill >= 0 ? o.refill : o.post >= 0 ? o.post : at(g, o);
+  return o.order >= 0 ? o.order : o.post >= 0 ? o.post : at(g, o);
 }
 
 /** Why an otter's gun does not reach a monster from a tile, or null. */

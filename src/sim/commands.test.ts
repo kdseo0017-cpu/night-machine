@@ -36,8 +36,6 @@ const MALFORMED: [string, unknown, string][] = [
   ['door.lock without locked', { type: 'door.lock', tile: DOOR }, 'badPayload'],
   ['door.lock with a string tile', { type: 'door.lock', tile: String(DOOR), locked: true }, 'badPayload'],
   ['door.lock with a fractional tile', { type: 'door.lock', tile: DOOR + 0.5, locked: true }, 'outOfBounds'],
-  ['debug.combat without on', { type: 'debug.combat' }, 'badPayload'],
-  ['debug.combat with a number', { type: 'debug.combat', on: 1 }, 'badPayload'],
   ['debug.map without buildable', { type: 'debug.map', width: 3, height: 3 }, 'badPayload'],
   ['debug.map with a non-array buildable', { type: 'debug.map', width: 3, height: 3, buildable: 'all' }, 'badPayload'],
   ['debug.map with a string tile', { type: 'debug.map', width: 3, height: 3, buildable: [0, 'x'] }, 'badPayload'],
@@ -165,7 +163,6 @@ describe('battle commands', () => {
   );
 
   it.each([
-    { type: 'debug.combat', on: true },
     { type: 'debug.map', width: 3, height: 3, buildable: [] },
     { type: 'debug.buildable', tiles: [0], on: true },
     { type: 'debug.build', tile: 0, def: 'wall' },

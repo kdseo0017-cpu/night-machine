@@ -394,7 +394,7 @@ function tilesWhere(g: Battle, good: (t: TileIndex) => boolean): TileIndex[] {
  */
 export function assignFuel(g: Battle): void {
   const { b, cfg } = g;
-  if (g.ctx.state.combat || !fuelUrgent(g)) return;
+  if (!fuelUrgent(g)) return;
   const able = b.otters.filter((o) => !o.down && !isCalled(g, o) && o.order < 0 && o.swapping === 0 && !fuelTrip(g, o));
   // One on rest cure is as good as asleep, even on its way to a meal (docs/design/body-rooms-care.md, 7.3).
   const resting = (o: Otter): boolean => o.asleep || o.activity === 'cure';
@@ -440,7 +440,7 @@ export function assignFuel(g: Battle): void {
     }
   }
   const soon = skyAt(g.config, calendarTick(b, g.ctx.world.clock)).toDark <= dayTicks(g.config);
-  if (!(b.fuel.ordered || b.travel.phase === 'moving' || awaitsFuel(b.travel) || soon) || b.otters.some((o) => fuelTrip(g, o))) return;
+  if (!(b.fuel.ordered || b.travel.phase === 'moving' || awaitsFuel(b.travel) || soon || !b.fuel.running) || b.otters.some((o) => fuelTrip(g, o))) return;
   const last = (o: Otter): number => (o.forced || o.wornOut || o.activity === 'cure' ? 1 : 0);
   for (const o of able.filter((x) => resting(x) && !x.care).sort((p, q) => last(p) - last(q) || q.rest - p.rest)) if (send([o])) return;
 }

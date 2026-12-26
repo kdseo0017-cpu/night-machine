@@ -1,0 +1,261 @@
+/** Raw fuel dug by hand out of the bare ground, anywhere outside (docs/DECISIONS.md, 2026-12-26, addenda 46 and 47). */
+import { describe, expect, it } from 'vitest';
+import { battleConfig, type BattleConfig, type StartDef } from '../../config';
+import { hashWorld, loadWorld, saveWorld } from '../../core/serialize';
+import type { TileIndex } from '../map/types';
+import { at, readBattle, type Board } from './battle';
+import { landAt } from './derive';
+import { readFuel } from './devices';
+import { digAt, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
+import { fieldKey, fieldOfSquare, inField, leftInField } from './terrain';
+import { BARE, bench, setAll, stageRaid, type Bench, HOUSE } from './testHelpers';
+import type { Otter } from './types';
+
+const B = battleConfig.battle;
+const { bare } = B.land;
+const FUEL = bare.item;
+const HOUR = B.time.hourSeconds * battleConfig.tickRate;
+const RIG = B.objects.rig!.device!;
+const board = (t: Bench): Board => readBattle(t.sim, t.world)!;
+const STILL: Partial<BattleConfig> = { era: { ...B.era, on: false } };
+/** Work begins; no rig, so that all raw fuel comes out of paws. */
+const start = (over: Partial<StartDef> = {}): StartDef => ({ ...HOUSE, hour: B.time.workFrom, objects: HOUSE.objects.filter((o) => o.def !== 'rig'), goods: { preservedMeal: 15 }, crops: [], ...over });
+
+/** Bare ground all round, no rocks. */
+const plain = (over: Partial<StartDef> = {}): Bench => bench(1, { ...BARE, ...STILL, skills: B.skills, start: start(over) });
+
+/** The same with a field under what lies north of the machine: its middle is `off` tiles from the hull. */
+function onField(off = 6): Bench {
+  const t = plain();
+  const f = fieldOfSquare(t.config.battle, t.world.meta.seed, 2, 2)!;
+  t.b.travel.x = Math.floor(f.midX / 2) - t.b.deck.x - 4;
+  t.b.travel.y = Math.floor(f.midY / 2) - t.b.deck.y + off;
+  t.sim.dropDerived(t.world);
+  return t;
+}
+
+/** Only this otter works, and only outside, at a level of its own. */
+function digger(t: Bench, level = 5, o: Otter = t.b.otters[0]!): Otter {
+  for (const x of t.b.otters) for (const c of Object.keys(x.marks) as (keyof Otter['marks'])[]) x.marks[c] = x === o && c === 'mining' ? 'first' : 'never';
+  setAll(t, { hunger: 100, rest: 100, mood: 50 });
+  o.skills.mining.level = level;
+  o.skills.mining.xp = 0;
+  return o;
+}
+
+const mark = (t: Bench, tiles: TileIndex[], on = true): void => void t.step({ type: 'dig.mark', tiles, on });
+const digs = (t: Bench, o: Otter) => (): boolean => o.dig !== null && at(board(t), o) === o.post && o.cost === 0;
+/** Game hours for so many pieces, once it has begun. */
+function hoursFor(t: Bench, o: Otter, pieces: number): number {
+  t.until(digs(t, o), 2 * HOUR);
+  t.until(() => o.carry !== null, 3 * HOUR);
+  const [from, had] = [t.world.clock.tick, o.carry!.amount];
+  t.until(() => (o.carry?.amount ?? 0) >= had + pieces, 5 * HOUR);
+  return (t.world.clock.tick - from) / HOUR;
+}
+
+describe('the numbers', () => {
+  it('are the director\'s, pinned here and nowhere else', () => {
+    expect([bare.perHour, bare.fieldPace]).toEqual([2, 3]);
+    // One without skill is as fast as a rig on bare ground.
+    expect(bare.perHour * B.skills.speed[0]!).toBe(RIG.perHour);
+    expect([B.skills.speed[5], FUEL]).toEqual([1, B.fuel.item]);
+  });
+});
+
+describe('what a tile gives', () => {
+  it('bare ground anywhere outside gives raw fuel, a field more of it; the machine nothing', () => {
+    const t = onField();
+    const g = board(t);
+    const f = fieldOfSquare(g.cfg, t.world.meta.seed, 2, 2)!;
+    let [rich, poor] = [0, 0];
+    for (let tile = 0; tile < g.d.land.length; tile++) {
+      if (g.d.deck[tile] === 1) {
+        expect(digAt(g, tile)).toBeNull();
+        continue;
+      }
+      const lies = inField(f, (tile % g.d.width) + t.b.travel.x, Math.floor(tile / g.d.width) + t.b.travel.y);
+      const got = digAt(g, tile);
+      // The edge of the map, and old bunkers.
+      if (!got) continue;
+      if (lies) expect(got).toEqual({ item: FUEL, perHour: bare.perHour * bare.fieldPace, ends: false, rich: true });
+      if (lies) rich++;
+      else if (!got.rich) poor++;
+    }
+    expect(rich).toBeGreaterThan(50);
+    expect(poor).toBeGreaterThan(50);
+  });
+
+  it('a rock or a vein comes first, and the ground under it when it is gone', () => {
+    const t = bench(1, { ...STILL, start: start() });
+    const g = board(t);
+    const vein = [...g.d.land.keys()].find((x) => landAt(g.d, g.cfg, x)?.item === 'ore')!;
+    expect(digAt(g, vein)).toMatchObject({ item: 'ore', ends: true });
+    t.b.land.left[`${(vein % g.d.width) + t.b.travel.x},${Math.floor(vein / g.d.width) + t.b.travel.y}`] = 0;
+    t.sim.dropDerived(t.world);
+    expect(digAt(board(t), vein)).toMatchObject({ item: FUEL, ends: false });
+  });
+});
+
+describe('the pace', () => {
+  for (const level of [0, 5, 12]) {
+    it(`at level ${level} is the table's times the skill, three times that on a field`, () => {
+      for (const [t, times] of [[plain(), 1], [onField(), bare.fieldPace]] as const) {
+        const o = digger(t, level);
+        mark(t, [t.at(4, -2)]);
+        const pieces = times === 1 ? 1 : 4;
+        // Within a tick for each piece, and what hunger takes in that time.
+        expect(Math.abs(hoursFor(t, o, pieces) * bare.perHour * times * B.skills.speed[level]! - pieces)).toBeLessThan(0.03 * pieces);
+      }
+    });
+  }
+});
+
+describe('the ground', () => {
+  it('stays marked: it is dug for days, brought in after each stint, and never runs out', () => {
+    const t = plain();
+    const o = digger(t);
+    const spot = t.at(4, -2);
+    mark(t, [spot]);
+    const most = B.otter.stintHours * bare.perHour;
+    let loads = 0;
+    let had = 0;
+    for (let i = 0; i < 12 * HOUR; i++) {
+      t.step();
+      const has = o.carry?.item === FUEL ? o.carry.amount : 0;
+      if (has < had) loads++;
+      had = has;
+      expect(has).toBeLessThanOrEqual(most);
+    }
+    expect(loads).toBeGreaterThan(3);
+    expect(markedTiles(board(t))).toEqual([spot]);
+    expect(t.b.dug[FUEL]).toBeGreaterThan(0.7 * 12 * bare.perHour);
+    expect([t.b.land.left, t.b.land.pumped]).toEqual([{}, {}]);
+    // Taken off, nobody goes on.
+    mark(t, [spot], false);
+    t.until(() => !o.dig && !o.carry && !isOutside(board(t), o), HOUR);
+    const then = t.b.dug[FUEL];
+    t.run(2 * HOUR);
+    expect(t.b.dug[FUEL]).toBe(then);
+  });
+
+  it('a field gives what it holds, piece by piece as under a rig; dry it is bare ground', () => {
+    const t = onField();
+    const o = digger(t);
+    const spot = t.at(4, -2);
+    const key = fieldKey(t.config.battle, 4 + t.b.deck.x + t.b.travel.x, -2 + t.b.deck.y + t.b.travel.y);
+    const { fieldHolds } = B.growth;
+    t.b.land.pumped[key] = fieldHolds - 5;
+    t.b.dug[FUEL] = fieldHolds - 5;
+    t.b.made[FUEL] = (t.b.made[FUEL] ?? 0) + fieldHolds - 5;
+    t.b.used[FUEL] = (t.b.used[FUEL] ?? 0) + fieldHolds - 5;
+    mark(t, [spot]);
+    t.until(() => leftInField(t.config.battle, t.b, key) === 4, 2 * HOUR);
+    t.until(() => leftInField(t.config.battle, t.b, key) === 0, 6 * HOUR);
+    expect(t.b.dug[FUEL]).toBe(fieldHolds);
+    expect([isMarked(board(t), spot), digAt(board(t), spot)]).toEqual([true, { item: FUEL, perHour: bare.perHour, ends: false, rich: false }]);
+    t.until(() => t.b.dug[FUEL] === fieldHolds + 3, 6 * HOUR);
+    expect(t.b.land.pumped[key]).toBe(fieldHolds);
+    expect(o.down).toBe(false);
+  });
+
+  it('each tile is dug by one otter; several dig beside each other', () => {
+    const t = plain();
+    digger(t);
+    for (const o of t.b.otters) o.marks.mining = 'first';
+    const tiles = [t.at(3, -2), t.at(4, -2), t.at(5, -2)];
+    mark(t, [tiles[0]!]);
+    t.run(HOUR);
+    expect(t.b.otters.filter((o) => o.dig)).toHaveLength(1);
+    mark(t, tiles.slice(1));
+    t.until(() => t.b.otters.every((o) => o.dig), 2 * HOUR);
+    expect(new Set(t.b.otters.map((o) => o.dig!.tile)).size).toBe(3);
+  });
+
+  it('comes after the rocks and veins that are marked, however near it is', () => {
+    const t = bench(1, { ...STILL, start: start() });
+    const o = digger(t);
+    const g = board(t);
+    const rock = [...g.d.land.keys()].filter((x) => landAt(g.d, g.cfg, x)?.item === 'stone' && inDigReach(g, x))[0]!;
+    mark(t, [t.at(6, 10)]);
+    t.until(() => o.carry?.item === FUEL, 3 * HOUR);
+    mark(t, [rock]);
+    // It ends its stint, brings that in and goes to the rock.
+    t.until(() => o.dig?.tile === rock, (B.otter.stintHours + 1.5) * HOUR);
+    t.until(() => leftIn(board(t), rock) === 0, 4 * HOUR);
+    t.until(() => o.dig?.tile === t.at(6, 10), 2 * HOUR);
+  });
+});
+
+describe('the order', () => {
+  it('is that for rocks and veins: refused on the machine, too far away and on the road, and gone when the machine leaves', () => {
+    const t = plain();
+    const g = board(t);
+    expect(t.reason({ type: 'dig.mark', tiles: [t.at(4, 4)], on: true })).toBe('noRock');
+    const far = [...g.d.land.keys()].find((x) => digAt(g, x) && !inDigReach(g, x))!;
+    expect(t.reason({ type: 'dig.mark', tiles: [far], on: true })).toBe('tooFar');
+    expect(t.reason({ type: 'dig.mark', tiles: [t.at(4, -2)], on: false })).toBe('unchanged');
+    mark(t, [t.at(4, -2), t.at(4, 4), far]);
+    expect(markedTiles(board(t))).toEqual([t.at(4, -2)]);
+    t.step({ type: 'travel.set', moving: true });
+    t.until(() => t.b.travel.phase === 'moving', t.seconds(90));
+    expect(t.b.land.marked).toEqual({});
+    expect(t.reason({ type: 'dig.mark', tiles: [t.at(4, -2)], on: true })).toBe('notAnchored');
+  });
+
+  it('is what hangs together on one ground: a field and the bare ground beside it are two', () => {
+    const t = onField();
+    const g = board(t);
+    // A row across the edge of the field.
+    const row = Array.from({ length: g.d.width }, (_, x) => Math.floor(t.at(0, -3) / g.d.width) * g.d.width + x).filter((x) => inDigReach(g, x));
+    mark(t, row);
+    const rich = row.filter((x) => digAt(board(t), x)!.rich);
+    expect(rich.length).toBeGreaterThan(0);
+    expect(rich.length).toBeLessThan(row.length);
+    const patch = patchOf(board(t), rich[0]!);
+    expect(patch.every((x) => rich.includes(x))).toBe(true);
+    const beside = row.find((x) => !rich.includes(x) && (rich.includes(x + 1) || rich.includes(x - 1)))!;
+    expect(patchOf(board(t), beside).some((x) => rich.includes(x))).toBe(false);
+    // Not marked, it is a tile by itself.
+    expect(patchOf(board(t), t.at(4, 20))).toEqual([t.at(4, 20)]);
+  });
+
+  it('an alarm calls everybody in with what they have, and they go out again after it', () => {
+    const t = plain();
+    const o = digger(t);
+    mark(t, [t.at(4, -2)]);
+    t.until(() => (o.carry?.amount ?? 0) > 0, 3 * HOUR);
+    stageRaid(t, [[4, -25]]);
+    t.until(() => !isOutside(board(t), o), t.seconds(60));
+    expect([o.dig, isMarked(board(t), t.at(4, -2))]).toEqual([null, true]);
+  });
+
+  it('goes to the generator when that asks for fuel', () => {
+    const t = plain({ fuel: 20 });
+    const o = digger(t);
+    o.marks.hauling = 'normal';
+    mark(t, [t.at(4, -2)]);
+    const store = (): number => readFuel(board(t)).store;
+    let grew = false;
+    for (let i = 0; i < 5 * HOUR && !grew; i++) {
+      const was = store();
+      t.step();
+      grew = store() > was;
+    }
+    expect([grew, o.down]).toEqual([true, false]);
+  });
+
+  it('a save in the middle of it goes on as it was', () => {
+    const t = onField();
+    digger(t);
+    mark(t, [t.at(4, -2), t.at(5, -2)]);
+    t.run(3 * HOUR);
+    expect(Object.keys(t.b.land.pumped)).toHaveLength(1);
+    const copy = loadWorld(saveWorld(t.world), t.config.version);
+    for (let i = 0; i < 3 * HOUR; i++) {
+      t.step();
+      t.sim.step(copy, []);
+    }
+    expect(hashWorld(copy)).toBe(hashWorld(t.world));
+  });
+});

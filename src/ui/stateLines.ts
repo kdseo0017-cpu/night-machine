@@ -1,16 +1,19 @@
 /** How a thing or a plan is doing, in a line or two: the same under the mouse and in a card. */
+import { MARKS } from '../config';
 import { nobodyMay, type Board } from '../sim/battle/battle';
 import { calendarTick, workHour } from '../sim/battle/calendar';
 import { objectDef } from '../sim/battle/derive';
 import { deviceStatus, inputsOf, lackOf, nextPiece, paceHere, tanksOf } from '../sim/battle/devices';
 import { kindsIn, missing, rackLack } from '../sim/battle/goods';
 import { builders, jobWaits } from '../sim/battle/jobs';
+import { workSpeed } from '../sim/battle/needs';
+import { digAt, patchOf } from '../sim/battle/outside';
 import { jobTiles } from '../sim/battle/placement';
 import { isSwap, isWaiting, planOnTile } from '../sim/battle/waiting';
 import { isRaise, sameKind } from '../sim/battle/raise';
 import { powerUse, turretDraw } from '../sim/battle/power';
 import { turnsOf } from '../sim/battle/turns';
-import type { DeckObject, Job } from '../sim/battle/types';
+import type { DeckObject, Job, Otter } from '../sim/battle/types';
 import { overField } from '../sim/battle/rig';
 import { t } from './i18n';
 import { hasTurret, planOfPart } from './parts';
@@ -72,18 +75,25 @@ export function planFor(board: Board, tile: number, under = false): Job | undefi
 }
 
 /** Why a turret that has a target is off: what it would take, and what is left. */
-export function whyOff(session: Session, board: Board, def: string): string {
-  return `<div class="bad">${escape(t('off.lacks', { need: turretDraw(board.config, def).firing, left: powerUse(session.world.state, board.config).left }))}</div>`;
+export function whyOff(board: Board, def: string): string {
+  return `<div class="bad">${escape(t('off.lacks', { need: turretDraw(board.config, def), left: powerUse(board).left }))}</div>`;
 }
 
-/** Where the power goes meanwhile: the turrets that are on, by kind, and what all of them draw while they wait. */
-export function whoUses(session: Session, board: Board): string {
-  const { on, standby } = powerUse(session.world.state, board.config);
+/** While the machine drives: what is left of the aim of a gun that fires straight, at the wall and at the ground. */
+export function accuracyLine({ b, cfg }: Board): string {
+  if (b.travel.phase !== 'moving') return '';
+  const { held, ground } = cfg.travel.accuracy;
+  return `<div class="dim">${escape(t('aim.drives', { wall: Math.round(100 * held), ground: Math.round(100 * ground) }))}</div>`;
+}
+
+/** Where the power goes meanwhile: the home, which comes first while the lever is up, and the turrets that are on, by kind. */
+export function whoUses(board: Board): string {
+  const { on, home } = powerUse(board);
   const kinds = Object.keys(board.cfg.weapons).flatMap((def) => {
     const those = on.filter((x) => x.def === def);
-    return those.length > 0 ? [t('off.kind', { name: t(`thing.${def}`), n: those.length, power: those.reduce((sum, x) => sum + x.firing, 0) })] : [];
+    return those.length > 0 ? [t('off.kind', { name: t(`thing.${def}`), n: those.length, power: those.reduce((sum, x) => sum + x.draw, 0) })] : [];
   });
-  return `<div class="dim">${escape(t('off.uses', { list: [...kinds, t('off.standby', { power: standby })].join(' · ') }))}</div>`;
+  return `<div class="dim">${escape(t('off.uses', { list: [...(home > 0 ? [t('off.home', { power: home })] : []), ...kinds].join(' · ') }))}</div>`;
 }
 
 /** Why nothing more goes into a device or beside it: what fills the racks, or that nobody carries (docs/design/work-goods-building.md, 18.3). */
@@ -109,6 +119,21 @@ export function deviceLine(board: Board, o: DeckObject, button = false): string 
   const also = device && device.column !== '' && !['nobody', 'working', 'leverDown', 'off'].includes(status) && nobodyMay(board, device.column);
   const nobody = also ? `<div class="bad">${escape(t('device.nobodyAlso'))}</div>` : '';
   return `<div><div class="${kind}">${escape(text)}</div>${nobody}</div>${table || (button && also) ? toTable() : ''}`;
+}
+
+/** What digging bare ground brings in an hour, for each otter that is at this spot, or for the one that would go: to be held against a rig. */
+export function digLine(board: Board, tile: number): string {
+  const ground = digAt(board, tile);
+  if (!ground || ground.ends) return '';
+  const { b, cfg } = board;
+  const { mining } = cfg.skills.columns;
+  const spot = patchOf(board, tile);
+  const at = b.otters.filter((o) => o.dig && spot.includes(o.dig.tile));
+  const pace = (o: Otter): number => workSpeed(board, o, mining);
+  const next = b.otters.filter((o) => !o.down && o.marks.mining !== 'never').sort((p, q) => MARKS.indexOf(p.marks.mining) - MARKS.indexOf(q.marks.mining) || pace(q) - pace(p)).slice(0, 1);
+  const line = (key: string, n: number, name = ''): string => `<div class="${ground.rich ? 'fine' : 'dim'}">${escape(t(`${key}.${ground.rich ? 'field' : 'bare'}`, { n: Math.round(n * 10) / 10, name }))}</div>`;
+  const who = at.length > 0 ? at : next;
+  return who.length > 0 ? who.map((o) => line('dig', ground.perHour * pace(o), t(o.name))).join('') : `${line('rig', ground.perHour)}<div class="bad">${escape(t('device.nobodyAlso'))}</div>`;
 }
 
 /** What a rig stands before, and what it brings up there. */

@@ -52,9 +52,7 @@ export function leavesNow({ advice, from }: FuelPlan): boolean {
 export function adviceText(board: Board, plan: FuelPlan, toDark: number): string {
   const n = Math.ceil(plan.ticks / board.config.tickRate);
   const from = Math.ceil(plan.from / board.config.tickRate);
-  const { raid, leverDown } = board.b;
-  // With the lever down the clock stands still, so there is no hurry.
-  if (raid && leverDown) return '';
+  const { raid } = board.b;
   if (raid && leavesNow(plan)) return t('banner.warningRaid', { n: Math.ceil(toDark) });
   switch (plan.advice) {
     case 'leave':

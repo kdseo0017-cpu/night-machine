@@ -205,9 +205,6 @@ export interface Monster extends Stride {
   did: number;
   /** Has not yet rolled for the holes that were already open when its raid started. */
   rollOnArrival: boolean;
-  /** After a shockwave: ticks at which it does something again, and at which it walks at its own pace again. */
-  stunnedUntil: number;
-  slowUntil: number;
 }
 
 /** A tile from which a wall or door is being struck, with its crowd. Exists only while a striker holds it. */
@@ -262,7 +259,7 @@ export interface Otter extends Stride {
   job: number;
   /** Id of the device whose place it holds, or -1. With a `haul` it is fetching what that device needs. */
   device: number;
-  /** The rock or vein outside it digs at, or is on its way to: its map tile, and thousandths of a tick worked on the next piece. */
+  /** The rock, the vein or the bare ground outside it digs at, or is on its way to: its map tile, and thousandths of a tick worked on the next piece. */
   dig: { tile: TileIndex; progress: number } | null;
   /** Crop tile it works on, or -1. */
   plot: TileIndex;
@@ -310,12 +307,6 @@ export interface Otter extends Stride {
   armed: boolean;
   /** Ticks until its gun is ready. */
   reload: number;
-  /** What its launcher is loaded with, an item; '' = nothing. Only in combat gear. */
-  charge: string;
-  /** It is on its way to a combat rack for a charge, or loading there: the tile it goes back to; -1 = it is not. */
-  refill: TileIndex;
-  /** The outer wall tile over which it lets off its launcher as soon as time passes; -1 = none. */
-  fires: TileIndex;
   /** Id of the monster the player has it shoot at; -1 = it aims by itself. Only in combat gear, on its feet and called to fight. */
   sentAt: number;
   // Skills and food
@@ -386,8 +377,11 @@ export interface Shell {
   weapon: string;
   /** Tick on which it lands. */
   land: number;
+  /** Where on the map it lands. The machine stands still there, so this is a place on or beside the hull. */
   x: number;
   y: number;
+  /** Most of those it was fired at stood on the ground: it stays with the ground, and with every step that the machine drives it falls one tile farther behind. */
+  ground: boolean;
 }
 
 /** What happened in one raid, kept for the result screen. */
@@ -471,9 +465,17 @@ export interface Travel {
   way: { x: number; y: number; dx: number; dy: number; made: number; on: boolean } | null;
   /** The player has pressed depart, and somebody is still outside: the anchors fold once the last one is aboard. */
   leaving: boolean;
+  /** It waits with a way still to go, the fuel for it is aboard again, and the player has been told: in a raid the machine goes on only at their order. Left out otherwise. */
+  fueled?: true;
   /** The way it last had: "depart" without a goal goes on along it. */
   course: { dx: number; dy: number };
 }
+
+/**
+ * For a generator that takes both fuels [director 2026-12-26]: refined fuel is brought and burnt first, and raw fuel when
+ * there is none; or only raw fuel is brought, and refined fuel that is in it already burns last.
+ */
+export type FuelChoice = 'refinedFirst' | 'rawOnly';
 
 /** What can be broken on a tile: a fallen wall or door, a fallen turret, a dented wall or door. */
 export type Repair = 'base' | 'mount' | 'dents';
@@ -487,7 +489,7 @@ export interface BattleState {
   tier: number;
   /**
    * What was done to the ground, by ground and not by map tile (./terrain.ts, `groundKey`): pieces left in rocks and
-   * veins that somebody has dug at (0 = dug out or crushed, flat ground now), those the player has marked for digging, and the goods that lie on the ground while the machine drives.
+   * veins that somebody has dug at (0 = dug out or crushed, flat ground now), those the player has marked for digging (bare ground, too), and the goods that lie on the ground while the machine drives.
    * `pumped` = pieces taken out of the field of shale in a square of ground (`fieldKey`); absent = none.
    */
   land: { left: Record<string, number>; pumped: Record<string, number>; marked: Record<string, true>; heaps: Record<string, { goods: Goods; fresh: Record<string, number> }> };
@@ -524,12 +526,14 @@ export interface BattleState {
     /** Finished, in the order in which that happened. */
     done: string[];
   };
-  /** The machine burns one piece of shale after the other, or what else is worth some of them. */
+  /** Generator and engine burn from the generator's store, one piece after the other. */
   fuel: {
-    /** Ticks run on the piece of shale, or the part of a better one worth as much, that burns now. */
-    burnt: number;
-    /** Such parts of the piece on the fire that are still to come. */
-    rest: number;
+    /** What is left of the piece on the fire: raw pieces times the ticks of a game hour. Each tick takes from it as much as burns in an hour. */
+    fire: number;
+    /** The generator runs. It stops by itself when nothing is left to burn, and starts only by `generator.start`. */
+    running: boolean;
+    /** What the player wants burnt, once the tier takes both fuels. */
+    choice: FuelChoice;
     /** Below the refill mark; stays on until the store is full. */
     filling: boolean;
     /** The player asked for a full store now. */
@@ -583,13 +587,15 @@ export interface BattleState {
   /** The plans the last orders called off, for undo. Left out when they called off none. */
   off?: CalledOff[];
   shells: Shell[];
-  /** The turrets that have a target, by tile. Empty with the lever up and between raids. */
+  /** The turrets that have a target, by tile. Empty between raids, and while the anchor folds or is lowered. */
   aiming: Record<string, TurretAim>;
+  /** Ticks each turret still has to reload, by tile, while the anchor folds or is lowered in a raid: they fire at once when it is over. Left out otherwise. */
+  loading?: Record<string, number>;
   /** The flame turrets that have burned within their rest time, by tile. Left out when there is none. */
   fires?: Record<string, Fire>;
-  /** Turrets that the player has sent to a monster, by tile: its id. Only with the lever down in a raid. Left out when there is none. */
+  /** Turrets that the player has sent to a monster, by tile: its id. Only in a raid. Left out when there is none. */
   byHand?: Record<string, number>;
-  /** Flame turrets that the player has pointed at a place on the ground, by tile: the tile it is. None of them is in `byHand` too. Only with the lever down in a raid. Left out when there is none. */
+  /** Flame turrets that the player has pointed at a place on the ground, by tile: the tile it is. None of them is in `byHand` too. The place is one beside the hull, not one on the ground that passes: it is a direction. Only in a raid. Left out when there is none. */
   byPlace?: Record<string, TileIndex>;
   /** Ticks until an open door closes, by tile. */
   doors: Record<string, number>;

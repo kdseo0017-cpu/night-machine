@@ -6,6 +6,11 @@
  * sent a turret or an otter to goes before all that (byHand.ts). A flame burns at
  * the nearest monster in range and heats all it sees in a cone around it, further than it looks for targets (heat.ts); it
  * touches nothing else, and rests after some seconds.
+ *
+ * On the move all of them go on [director 2026-12-26]. What fires straight hits less often then, turrets and otters alike: a
+ * little at monsters that come along with the machine, much at those on the ground. A shell always lands where it was aimed, on
+ * the hull or, if most of its targets stand there, on the ground, which passes. A flame is as it is at the anchor. While the
+ * anchor folds or is lowered the turrets are silent, and the otters shoot as well as ever.
  */
 import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
@@ -15,7 +20,7 @@ import { aimedAt, forgetFar, inRange, placeOf } from './byHand';
 import { modulesOf, seen } from './derive';
 import { getsThrough, shellNow, warm } from './heat';
 import { removeMonster } from './monsters';
-import { onGround } from './travel';
+import { anchorMoves, onGround } from './travel';
 import { givePower, readPower, turretDraw, worthOf, type PowerClaim } from './power';
 import { moodStep, remember, shareMood } from './needs';
 import { evenChance, hitBonus, learn, shotRate } from './skills';
@@ -146,11 +151,15 @@ function burn(g: Battle, id: string, weapon: WeaponDef, tile: TileIndex, target:
   for (const m of inCone(g, weapon, tile, target)) warm(g.cfg, m, weapon, weapon.shotSeconds);
 }
 
+/** What the road leaves of the chance to hit this monster [director 2026-12-26]. */
+function accuracyAt(g: Board, target: Monster): number {
+  const { anchored, held, ground } = g.cfg.travel.accuracy;
+  return g.b.travel.phase !== 'moving' ? anchored : onGround(g, target) ? ground : held;
+}
+
 /** How often a gun hits this target, `better` = what its shooter adds to it. */
 function hitChance(g: Battle, weapon: WeaponDef, target: Monster, better: number): number {
-  // From the running machine, what does not move along with it is hit less often [director].
-  const slips = g.b.travel.phase === 'moving' && onGround(g, target);
-  return Math.min(1, Math.max(0, (weapon.hitChance + better) * (slips ? g.cfg.otter.movingHitShare : 1)));
+  return Math.min(1, Math.max(0, (weapon.hitChance + better) * accuracyAt(g, target)));
 }
 
 function fireLine(g: Battle, id: string, weapon: WeaponDef, shooter: number, x: number, y: number, target: Monster, chance: number): boolean {
@@ -219,6 +228,12 @@ function inBlast(weapon: WeaponDef, at: { x: number; y: number }, m: Monster): b
   return Math.abs(m.x - at.x) <= weapon.blast && Math.abs(m.y - at.y) <= weapon.blast;
 }
 
+/** Do most of those that a shell on this spot would hit now stand on the ground? Then it stays with the ground, which passes while the machine drives; else it belongs to the hull. */
+export function fallsBehind(g: Board, weapon: WeaponDef, spot: { x: number; y: number }): boolean {
+  const all = g.b.monsters.filter((m) => inBlast(weapon, spot, m));
+  return 2 * all.filter((m) => onGround(g, m)).length > all.length;
+}
+
 export function landShells(g: Battle): void {
   const { b } = g;
   const landing = b.shells.filter((s) => s.land <= g.tick);
@@ -246,17 +261,36 @@ function toWalls(g: Board, x: number, y: number): number {
   return best;
 }
 
+/** The seconds in which the anchor folds or is lowered: every working turret reloads, with a target or without, unless the generator stands still [ops, for testing]. */
+function reload({ b, cfg, config, map }: Battle): void {
+  const loading: Record<string, number> = {};
+  if (b.raid) {
+    for (const [key, mount] of Object.entries(map.mount)) {
+      const weapon = mount.wrecked ? undefined : cfg.weapons[mount.def];
+      if (!weapon) continue;
+      const left = b.loading?.[key] ?? b.aiming[key]?.reload ?? ticks(config, weapon.shotSeconds);
+      loading[key] = Math.max(1, left - (b.fuel.running ? 1 : 0));
+    }
+    b.loading = loading;
+  }
+  b.aiming = {};
+}
+
 /**
- * Every working turret, with the lever down: each looks for a target, the power goes to the most urgent ones
- * (power.ts), and those that are on aim and fire, in tile order. A turret that had no target aims for its whole
+ * Every working turret, at the anchor and on the road: each looks for a target, the power that they may have goes to the most
+ * urgent ones, whatever the lever (power.ts), and those that are on aim and fire, in tile order. A turret that had no target aims for its whole
  * reload time first; losing all targets starts that over. A flame turret that rests keeps its aim and its power, so that
- * nothing else flickers on and off with it [ops, for testing].
+ * nothing else flickers on and off with it [ops, for testing]. While the anchor folds or is lowered none of them aims, fires
+ * or draws power, but all reload, and fire at once when it is over.
  */
 export function runTurrets(g: Battle): void {
   const { b, cfg, ctx, map } = g;
   coolDown(g);
   forgetFar(g);
-  if (!b.leverDown || b.monsters.length === 0 || b.travel.phase !== 'anchored') return;
+  if (anchorMoves(b.travel)) return reload(g);
+  const { loading = {} } = b;
+  delete b.loading;
+  if (b.monsters.length === 0) return;
   let common: Monster[] | null = null;
   /** The monster it was sent to if it sees it, or the place it was pointed at if it heats somebody there, else the nearest one it sees; for a mortar the tile where that one stands, or the one it finds best. */
   const look = (weapon: WeaponDef, tile: TileIndex): Monster | { x: number; y: number } | null => {
@@ -268,14 +302,14 @@ export function runTurrets(g: Battle): void {
   };
 
   /** How urgent it is that a turret hits this: how near to the walls it is, and what the power does there. */
-  const urgency = (weapon: WeaponDef, tile: TileIndex, target: Monster | { x: number; y: number }, firing: number): Pick<PowerClaim, 'away' | 'worth'> => {
+  const urgency = (weapon: WeaponDef, tile: TileIndex, target: Monster | { x: number; y: number }, draw: number): Pick<PowerClaim, 'away' | 'worth'> => {
     const hits = weapon.fire === 'flame' ? inCone(g, weapon, tile, target) : 'id' in target ? [target] : (common ??= spotted(g)).filter((m) => inBlast(weapon, target, m));
     // A flame does its damage by the burning that it starts, whatever the shell; of the others' only what gets through counts.
     const shot = (weapon.damage * weapon.hitChance) / weapon.shotSeconds;
     const each = (m: Monster): number => (weapon.fire === 'flame' ? cfg.heat.burns.damage : shot * getsThrough(cfg, shellNow(cfg, m), weapon.fire === 'arc' ? shellForce(weapon, target, m) : weapon.penetration));
     // A mortar aims at a tile, which may be the wall itself, and a flame turret may be pointed at bare ground: what counts are those that are hit there.
     const away = 'id' in target ? toWalls(g, target.x, target.y) : Math.min(...hits.map((m) => toWalls(g, m.x, m.y)));
-    return { away, worth: worthOf(hits.reduce((sum, m) => sum + each(m), 0), firing) };
+    return { away, worth: worthOf(hits.reduce((sum, m) => sum + each(m), 0), draw) };
   };
 
   const hold = ticks(g.config, cfg.power.holdSeconds);
@@ -291,17 +325,17 @@ export function runTurrets(g: Battle): void {
       continue;
     }
     const since = b.aiming[key]?.onSince ?? -1;
-    const { firing } = turretDraw(g.config, mount.def);
-    claims.push({ tile, firing, held: since >= 0 && g.tick - since < hold, ...urgency(weapon, tile, target, firing) });
+    const draw = turretDraw(g.config, mount.def);
+    claims.push({ tile, draw, held: since >= 0 && g.tick - since < hold, ...urgency(weapon, tile, target, draw) });
   }
   if (claims.length === 0) return;
 
-  const on = givePower(readPower(ctx.state, g.config).spare, claims);
+  const on = givePower(readPower(g).spare, claims);
   let changed = false;
   const report = claims.map(({ tile, held, away, worth }): TurretPower => {
     const key = String(tile);
     const full = ticks(g.config, cfg.weapons[map.mount[key]?.def ?? '']?.shotSeconds ?? 0);
-    const aim = (b.aiming[key] ??= { reload: full, onSince: -1 });
+    const aim = (b.aiming[key] ??= { reload: loading[key] ?? full, onSince: -1 });
     const was = aim.onSince >= 0;
     const is = on.has(tile);
     if (was !== is) {
@@ -334,8 +368,9 @@ export function runTurrets(g: Battle): void {
     else if ('id' in target) fireLine(g, def, weapon, tile, tile % g.d.width, Math.floor(tile / g.d.width), target, hitChance(g, weapon, target, 0));
     else {
       const land = g.tick + ticks(g.config, weapon.flightSeconds);
-      b.shells.push({ weapon: def, land, x: target.x, y: target.y });
-      ctx.emit({ type: 'shell.fired', tile, x: target.x, y: target.y, land });
+      const ground = fallsBehind(g, weapon, target);
+      b.shells.push({ weapon: def, land, x: target.x, y: target.y, ground });
+      ctx.emit({ type: 'shell.fired', tile, x: target.x, y: target.y, land, ground });
     }
   }
 }

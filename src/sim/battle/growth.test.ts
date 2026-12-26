@@ -43,9 +43,9 @@ describe('the size of raids', () => {
 
   /** The evenings of the first raids, and how many come with neither luck nor the hidden adjustment, those with a shell in brackets. */
   const DAYS = [2, 6, 11, 15, 19, 24, 28];
-  const LIKE_AT_THE_START = [[14, 0], [21, 3], [33, 4], [41, 5], [47, 6], [53, 7], [58, 7]];
+  const LIKE_AT_THE_START = [[13, 0], [19, 3], [29, 4], [35, 5], [42, 5], [47, 6], [52, 6]];
   // Tier 2 from day 12 on, a third module from day 14, a fourth from day 19.
-  const GROWING = [[14, 0], [21, 3], [33, 4], [45, 6], [58, 7], [71, 9], [80, 10]];
+  const GROWING = [[13, 0], [19, 3], [29, 4], [42, 5], [52, 7], [66, 8], [74, 9]];
 
   it.each([['stays as it is', false, LIKE_AT_THE_START], ['grows', true, GROWING]] as const)('comes close to the numbers aimed at for a base that %s [a few more: director 2026-12-26; how many: lab, for testing]', (_, grows, aims) => {
     const t = bench(1, { raids: { ...B.raids, on: false, chance: 0 } });

@@ -163,10 +163,9 @@ export function woundsHtml(board: Board, o: Otter): string {
     if (!o.down) line(t('health.fallsIn', { n: Math.ceil(o.hp / o.bleeding) }), true);
     line(t('health.whileBleeding'));
   } else if (o.hp < cfg.otter.hp) {
-    const heals = b.raid && b.leverDown ? 0 : healPerHour(board, o);
+    const heals = healPerHour(board, o);
     row(t('health.healing'), t('health.perHour', { n: one(heals) }), heals / most, '#5dff9a');
-    if (b.raid && b.leverDown) line(t('patient.raid'));
-    else if (heals === 0) line(t('health.lieDown'));
+    if (heals === 0) line(t('health.lieDown'));
     else if (o.down && o.hp < wounds.upFrom && o.malnutrition < day.malnutrition.upBelow && o.exhaustion < day.exhaustion.restedBelow) line(t('health.upIn', { n: Math.max(1, Math.ceil((wounds.upFrom - o.hp) / heals)) }));
   } else line(t('health.fine'));
   const injury = injuryOf(board, o);
@@ -183,7 +182,6 @@ export function patientHtml(board: Board, o: Otter): string {
   if (!o.down && o.bleeding === 0) return '';
   const { malnutrition, exhaustion } = board.cfg.day;
   const lines: string[] = [];
-  if (o.down && o.bleeding === 0 && board.b.raid && board.b.leverDown && o.hp < board.cfg.wounds.upFrom) lines.push(t('patient.raid'));
   if (o.malnutrition >= malnutrition.upBelow) lines.push(t('patient.malnourished', { n: percent(o.malnutrition), below: percent(malnutrition.upBelow) }));
   if (o.exhaustion >= exhaustion.restedBelow) lines.push(t('patient.exhausted', { n: percent(o.exhaustion), below: percent(exhaustion.restedBelow) }));
   const helper = helperOf(board, o);

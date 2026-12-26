@@ -9,9 +9,8 @@ This document carries over the old game's rules for health, wounds, going down a
 - **[as old]** at the end of a rule: carried over unchanged (only seconds instead of ticks).
 - *Changed from the old game: …* after a rule: tuned, with the reason.
 - **[decided]**: a decision of the director for this game that stands above the old rule; the section it comes from is given by its date.
-- **Two clocks.** *Seconds* are seconds of the running game (30 ticks each); they stand still only while the game is paused, and pass faster at higher speeds. *Game hours* are hours of the colony clock (30 s each at 1×); they stand still while the lever is down and a raid is active.
+- **Two units.** *Seconds* are seconds of the running game (30 ticks each); they stand still only while the game is paused, and pass faster at higher speeds. *Game hours* are hours of the same clock (30 s each at 1×) *(changed 2026-12-26, addendum 46: until then they stood still while the lever was down in a raid)*.
 - **Raid active** = from the alarm until the last monster is dead.
-- **Frozen** = raid active and lever down: the colony clock stands still.
 - **Down** = lying helpless. **Standing** = every otter that is not down, asleep ones included.
 - **Care mark** = the mark (★ ○ ▽ ✕) in the care column of the work table.
 - **Post** = the firing step an otter holds or walks to while a raid is active, or a tile the player has ordered it to in that raid. An otter that has fallen back inside has no post once it has arrived.
@@ -242,7 +241,7 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
    | 7 | 30 | 1.12 | 27 | 89 |
    | 10 | 0 | 1.60 | – | 63 |
 
-   *Changed from the old game: there bleeding was counted per game hour (0.6 per point of damage, at most 60). This game's colony clock stands still during a raid, so nobody would bleed in a fight and everybody would start bleeding when it is over. It runs on seconds instead, as fast as a player of the old game saw it: 60 in 37.5 s = 1.6 per second.*
+   *Changed from the old game: there bleeding was counted per game hour (0.6 per point of damage, at most 60). This game's colony clock stood still during a raid until 2026-12-26, so nobody would bleed in a fight and everybody would start bleeding when it is over. It runs on seconds instead, as fast as a player of the old game saw it: 60 in 37.5 s = 1.6 per second.*
 4. Bleeding never stops by itself. It goes on when the otter is down, to −100, and it runs on seconds in every state of the game: during a raid, with the lever up or down, anchored or moving. **[as old]**
 5. While an otter bleeds, nothing heals. **[as old]**
 6. Order within one tick: hits, then care that is completed, then bleeding or healing. If a hit and the end of the treatment fall in the same tick, the bleeding is 0 afterwards. **[as old]**
@@ -275,7 +274,7 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
 ## 13. Care during a raid
 
 1. **Frozen (lever down, raid active):** by itself only bleeding is stopped, for otters that are down and for standing ones without a post. Carrying and feeding wait until the raid is over.
-   *Changed from the old game: there the colony clock ran on in a fight and those who had not been called did all care. Here everybody is called, monsters leave the fallen alone, and beds do not heal while the clock stands still, so carrying gains nothing.*
+   *Changed from the old game: there the colony clock ran on in a fight and those who had not been called did all care. Here everybody is called, monsters leave the fallen alone, and beds did not heal while the clock stood still, so carrying gained nothing. Since 2026-12-26 beds heal in a raid too, but with the lever down there is still nobody free to carry.*
 2. An otter that holds a post does not leave it by itself, and nobody else treats it there by itself: it has its own button (section 12, rule 4), and the player can send anybody (section 4, rule 8). An order to carry a patient during the raid is possible too.
    *Changed from the old game: called otters never helped there at all, which works only if somebody stays uncalled.*
    - What waiting costs: every second at full bleeding is 1.6 health, that is 0.2 game hours in an ordinary bed. An otter left alone from 0 to −100 lies 12.5 game hours longer in an ordinary bed. Nobody is lost for good.
@@ -329,7 +328,7 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
 
    **[as old]**
 4. Armour: once gear has armour values, the weight of ribs is multiplied by 25 ÷ (25 + body armour), that of sight and concussion by 25 ÷ (25 + helmet). Until then the weights stand as they are. **[as old]**
-5. The points for sight are taken off the hit chance first; the factor 0.5 for shooting from the moving machine comes after that (0.8 → 0.65 → 0.325). The injury never changes how far or what an otter sees.
+5. The points for sight are taken off the hit chance first; the factor for shooting from the moving machine comes after that: 0.5 at monsters on the ground (0.8 → 0.65 → 0.325), 0.9 at those that come along with it (`raids-screen.md`, 1.5.8). The injury never changes how far or what an otter sees.
    *Changed from the old game: the moving machine did not exist there; and sight must not depend on injuries, or the shared sight of the turrets would change with them.*
 6. The sixth injury, a deep burn, is left out: no attack burns otters.
    *Changed from the old game: it came only from fire.*

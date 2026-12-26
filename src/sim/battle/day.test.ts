@@ -38,7 +38,7 @@ describe('decided numbers of build 2 (docs/DECISIONS.md)', () => {
 });
 
 describe('gauges', () => {
-  it('fall by what the otter does, and stand still while the lever is down in a raid', () => {
+  it('fall by what the otter does, and go on falling while the lever is down in a raid', () => {
     const t = bench(1, BARE);
     const o = first(t);
     t.run(HOUR);
@@ -48,13 +48,10 @@ describe('gauges', () => {
     disarm(t);
     stageRaid(t, [[4, 40]], 1e6)[0]!.wake = 1e9;
     t.step({ type: 'lever.set', down: true });
-    const before = [o.hunger, o.rest, o.mood, o.exhaustion];
+    const before = [o.hunger, o.rest] as const;
     t.run(HOUR);
-    expect([o.hunger, o.rest, o.mood, o.exhaustion]).toEqual(before);
-    // With the lever up the clock runs again, raid or not.
-    t.step({ type: 'lever.set', down: false });
-    t.run(HOUR);
-    expect(o.hunger).toBeLessThan(before[0]!);
+    expect(before[0] - o.hunger).toBeGreaterThanOrEqual(D.hunger.perHour * D.hunger.effort.rest - 0.1);
+    expect(before[1] - o.rest).toBeCloseTo(D.rest.perHour, 1);
   });
 
   it('hunger 0 fills malnutrition; at the end the otter goes down, and with food and a helper it gets up again', () => {
@@ -181,7 +178,7 @@ describe('the night', () => {
     t.until(() => o.asleep, t.seconds(15));
     expect(t.b.otters.filter((x) => x.asleep)).toHaveLength(1);
     t.until(() => !o.asleep, 9 * HOUR);
-    expect(t.world.clock.colonyTick / HOUR).toBeCloseTo(24 + B.time.wake - B.time.bed, 0);
+    expect(t.world.clock.tick / HOUR).toBeCloseTo(24 + B.time.wake - B.time.bed, 0);
   });
 
   it('the departure warning keeps them up until the machine rolls, but not one at rest 0', () => {
@@ -357,9 +354,10 @@ describe('mood', () => {
       stageRaid(t, [[4, -4]], 1e9)[0]!.wake = 1e9;
       t.step({ type: 'lever.set', down: true });
       t.until(() => t.b.otters.some((o) => o.reload > 0), t.seconds(30));
-      setAll(t, { mood });
-      t.run(t.seconds(2));
-      return eventsOf(t.run(t.seconds(60)), 'shot').length;
+      // The clock goes on in a fight, and so do the moods.
+      const held = (seconds: number): number => Array.from({ length: seconds }, () => (setAll(t, { mood }), eventsOf(t.run(t.seconds(1)), 'shot').length)).reduce((sum, n) => sum + n, 0);
+      held(2);
+      return held(60);
     };
     const [low, high] = [D.mood.steps[0]!, D.mood.steps.at(-1)!];
     expect(shots(high.from) / shots(low.from)).toBeCloseTo(high.fireRate / low.fireRate, 1);

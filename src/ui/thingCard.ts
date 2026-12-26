@@ -7,8 +7,9 @@ import { kindsIn, rackAt, volumeOf } from '../sim/battle/goods';
 import { demolishGives, needsRepair } from '../sim/battle/jobs';
 import { cancelProblem, demolishTarget, jobTiles, yields } from '../sim/battle/placement';
 import { isSwap, isWaiting } from '../sim/battle/waiting';
-import { leftIn, patchOf } from '../sim/battle/outside';
+import { hasSpot, leftIn, patchOf } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
+import { anchorMoves } from '../sim/battle/travel';
 import { digOrders, toolFor } from './controls';
 import { t, why } from './i18n';
 import { heartCard } from './heart';
@@ -20,7 +21,7 @@ import { cropHtml, freshText, ordersHtml, rackHtml, roomHtml } from './panels';
 import { escape, goodsText, meter, sender, swatch } from './bits';
 import { gizmoHtml, type Gizmo } from './gizmos';
 import type { Session } from './session';
-import { betters, deviceLine, groundLine, planFor, planKey, planText, whoUses, whyOff, wordOf } from './stateLines';
+import { accuracyLine, betters, deviceLine, digLine, groundLine, planFor, planKey, planText, whoUses, whyOff, wordOf } from './stateLines';
 
 /** The card of the thing that was clicked: what it is, how it is doing, and what it is set to. `alone` = a rack is set by itself, `under` = the wall below a turret. */
 export function thingCard(session: Session, board: Board, tile: number, alone = false, together = 1, under = false): string {
@@ -48,11 +49,12 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
   const title = (def: string): string => `<b class="title">${escape(t(`thing.${def}`))}</b>`;
   if (mount) {
     const weapon = cfg.weapons[mount.def];
-    const off = (b.aiming[key]?.onSince ?? 0) < 0 ? whyOff(session, board, mount.def) + whoUses(session, board) : '';
-    const state = mount.wrecked ? `<div class="bad">${escape(t('thing.wrecked'))}</div>` : off || `<div class="dim">${escape(t(b.leverDown && b.travel.phase === 'anchored' ? 'turret.awake' : 'turret.asleep'))}</div>`;
+    const off = (b.aiming[key]?.onSince ?? 0) < 0 ? whyOff(board, mount.def) + whoUses(board) : '';
+    const state = mount.wrecked ? `<div class="bad">${escape(t('thing.wrecked'))}</div>` : off || `<div class="dim">${escape(t(anchorMoves(b.travel) ? 'turret.silent' : b.raid ? 'turret.awake' : 'turret.asleep'))}</div>`;
+    const aim = !mount.wrecked && weapon?.fire === 'line' ? accuracyLine(board) : '';
     const many = together > 1 ? `<b class="title">${escape(t('turret.many', { name: t(`thing.${mount.def}`), n: together }))}</b>` : title(mount.def);
     const hand = weapon?.byHand && !mount.wrecked ? `<div class="dim">${escape(t(weapon.fire === 'flame' ? 'turret.byPlace' : 'turret.byHand'))}</div>` : '';
-    return `${many}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, heat: weapon?.heatRange ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0 }))}</p>${state}${hand}`;
+    return `${many}<p>${escape(t(`about.${mount.def}`, { range: weapon?.range ?? 0, heat: weapon?.heatRange ?? 0, min: weapon?.minRange ?? 0, draw: weapon?.draw ?? 0, burn: weapon?.burnSeconds ?? 0, rest: weapon?.restSeconds ?? 0 }))}</p>${state}${aim}${hand}`;
   }
   if (o) {
     const def = objectDef(cfg, o);
@@ -97,6 +99,7 @@ function thingHtml(session: Session, board: Board, tile: number, alone: boolean,
     const { dig, off } = digOrders(board, patch);
     return `${title(kind)}<div>${swatch(item)} ${escape(t(`item.${item}`))} ${patch.reduce((sum, x) => sum + leftIn(board, x), 0)}</div>${dig.length + off.length > 0 ? '' : `<div class="bad">${escape(t('reason.tooFar'))}</div>`}`;
   }
+  if (d.deck[tile] !== 1 && hasSpot(board, tile)) return `<b class="title">${escape(t(`item.${cfg.land.bare.item}`))}</b>${digLine(board, tile)}`;
   if (!base) {
     const goods = goodsText(b.stock[key]);
     const fresh = freshText(board, tile);
@@ -132,7 +135,7 @@ export function thingGizmos(board: Board, tile: number, movable: boolean, under 
   const def = mount ? undefined : o && objectDef(cfg, o);
   if (o && def?.device && def.device.draw > 0) out.push({ sign: 'power', name: t(o.on ? 'device.turnOff' : 'device.turnOn'), on: !o.on, send: { type: 'device.power', object: o.id, on: !o.on } });
   if (!mount && !o && base?.door && !base.wrecked) out.push({ sign: 'lock', name: t(base.door.locked ? 'door.unlock' : 'door.lock'), on: base.door.locked, send: { type: 'door.lock', tile, locked: !base.door.locked } });
-  if ((d.land[tile] ?? 0) > 0) {
+  if (d.deck[tile] !== 1 && !o && hasSpot(board, tile)) {
     // All that hangs together is one thing here.
     const { dig, off } = digOrders(board, patchOf(board, tile));
     if (dig.length > 0) out.push({ sign: 'dig', name: t('tool.dig'), send: { type: 'dig.mark', tiles: dig, on: true } });

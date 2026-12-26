@@ -74,7 +74,7 @@ export function layoutOf(world: World, config: GameConfig): Layout {
     return [{ is: j.layer === 'crop' ? 'crop' : j.layer === 'deck' ? 'module' : 'build', ...order }];
   });
   return {
-    hour: Math.round((b.startTick + world.clock.colonyTick) / hourTicks(config)),
+    hour: Math.round((b.startTick + world.clock.tick) / hourTicks(config)),
     seed: world.meta.seed,
     tier: b.tier ?? 1,
     modules: b.joined.map((m) => ({ at: [m.x - b.deck.x, m.y - b.deck.y], closed: m.closed })),
