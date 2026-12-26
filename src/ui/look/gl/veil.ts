@@ -138,6 +138,8 @@ interface Smoke {
   own?: boolean;
   /** The two functions of a cloud (GLSL) that gather all light at a place, and add one light to its sides: the great lights are gathered with them. */
   sided?: readonly [gather: string, add: string];
+  /** It reads the map and does not write into it: the sparks of its own weapon would lie under it. */
+  quiet?: boolean;
   /** All lights reach it already (the puffs): it has no owner. */
   lit?: boolean;
 }
@@ -147,7 +149,7 @@ const scene = new THREE.Scene();
 scene.matrixWorldAutoUpdate = false;
 
 /** This mesh smokes: its shader (premultiplied colour and opacity) writes into the map and gives way to it. */
-export function smokes(mesh: THREE.Mesh, { at, y, low = false, late = false, own = false, lit = false, sided }: Smoke): void {
+export function smokes(mesh: THREE.Mesh, { at, y, low = false, late = false, own = false, lit = false, quiet = false, sided }: Smoke): void {
   if (!style.lines) return;
   const m = mesh.material as THREE.ShaderMaterial;
   const owner = { value: 0 };
@@ -177,7 +179,7 @@ export function smokes(mesh: THREE.Mesh, { at, y, low = false, late = false, own
         // what lies on top keeps its shape: the clouds beneath it give way
         float less = 1.0 - exp(-t * mix(most / all, 1.0, smoothstep(-0.4, 0.9, at.y - m.x / m.y))); q *= less / a; a = less;
       }
-      ${late ? 'm.xy = max(m.xy - t * vec2(at.y, 1.0), 0.0); q *= nmThrough(m, at.y);' : ''}
+      ${late ? `${quiet ? '' : 'm.xy = max(m.xy - t * vec2(at.y, 1.0), 0.0);'} q *= nmThrough(m, at.y);` : ''}
     }
     q.rgb += vec3(1.0, 0.98, 0.95) * rim * q.a * 0.8;
     gl_FragColor = q;
@@ -191,7 +193,7 @@ export function smokes(mesh: THREE.Mesh, { at, y, low = false, late = false, own
   const twin = new THREE.Mesh(mesh.geometry, m);
   twin.frustumCulled = false;
   twin.matrixAutoUpdate = false;
-  scene.add(twin);
+  if (!quiet) scene.add(twin);
   joined.push({ mesh, twin, low, owner });
 }
 
@@ -201,6 +203,14 @@ export function underSmoke(m: THREE.ShaderMaterial, y: string, light: string): v
   Object.assign(m.uniforms, U);
   // Its own smoke is drawn with the world and is not counted.
   m.vertexShader = last(insert(m.vertexShader, 'void main() {', ABOVE), `if (uVeilOn > 0.5) { vec3 nmM = textureLod(tVeil, gl_Position.xy / gl_Position.w * 0.5 + 0.5, 0.0).rgb; float nmT = max(nmM.y - nmM.z, 0.0); ${light} *= nmThrough(vec3(nmM.x / max(nmM.y, 1e-3) * nmT, nmT, 0.0), ${y}); }`);
+}
+
+/** What lies on the ground but is drawn over the picture (premultiplied): smoke that was drawn with the world stands above it and is seen. */
+export function lies(m: THREE.ShaderMaterial): void {
+  if (!style.lines) return;
+  Object.assign(m.uniforms, U);
+  m.vertexShader = last(insert(m.vertexShader, 'void main() {', 'varying vec3 vVeilAt;'), 'vVeilAt = gl_Position.xyw;');
+  m.fragmentShader = last(insert(m.fragmentShader, 'void main() {', 'uniform sampler2D tVeil; uniform float uVeilOn; varying vec3 vVeilAt;'), 'if (uVeilOn > 0.5) gl_FragColor *= exp(-min(texture2D(tVeil, vVeilAt.xy / vVeilAt.z * 0.5 + 0.5).z, 4.0));');
 }
 
 export class Veil {

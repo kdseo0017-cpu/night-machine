@@ -23,6 +23,7 @@ import { GROUND_Y } from '../dims';
 import { DAY, SUN_DIR } from '../tiers';
 import { hash2, smoothstep } from '../noise';
 import { LAND_FRAG, LAND_VERT } from './land';
+import { lies, smokes } from '../gl/veil';
 import { SOIL_PARS, type Blow, type Soil } from './soil';
 
 /** Tiles each map covers, and its size in pixels for each quality. */
@@ -661,6 +662,9 @@ export class Melts {
       mesh.renderOrder = order;
       mesh.visible = false;
       this.scene.add(mesh);
+      // The iron lies under low smoke, and its own smoke lies under the clouds of others (gl/veil.ts).
+      if (name === 'melt') lies(mesh.material);
+      else smokes(mesh, { at: 'vP', late: true, quiet: true });
       return mesh;
     };
     const ground = seen(GROUND_V, GROUND_F, 'melt', -3, { ...this.soil.uniforms, ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uRelief', 'uReliefK') });

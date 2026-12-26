@@ -5,7 +5,7 @@
 // the basic turret: the iron ring in which it turns, dark cast iron for what carries, machined steel for what moves, one
 // searchlight, one status light. Brass is seen only where the rounds run. The barrels glow dully after long fire, nothing else.
 // In the inner corner of its block of wall, beside the turning ring, stands the hopper by which an otter loads it.
-//   state: { x, y, z, out: outward, aim, wake: 0 asleep .. 1 ready, beam: where its searchlight looks, lit: 0..1 the lamp, spin: turns of the
+//   state: { x, y: the wall top, z, out: outward, aim, wake: 0 asleep .. 1 ready, beam: where its searchlight looks, lit: 0..1 the lamp, spin: turns of the
 //            barrels, kick: 0..1 how far the gun is pushed back, fed: rounds fed so far, heat: 0..1 }
 import { clamp01, glowPaint, Mesher, own, Rig, RigSet, slots, smooth, statusLight, TAU, tone } from './kit.js';
 
@@ -13,7 +13,7 @@ function colours() {
   const C = slots('turret');
   return {
     // The same iron as the dome of the basic turret, its worn edges, and what lies in shade.
-    skin: own('#6f706b', 0.62, 0.25), edge: tone(C.metal, 1.2), low: own('#454744', 0.68, 0.25), drum: own('#878b84', 0.42, 0.45), metal: C.metal, dark: C.dark, hole: tone(C.dark, 0.25), plate: tone(C.frame, 0.72),
+    skin: own('#8b8b80', 0.66, 0.15), edge: tone(C.metal, 1.75), low: own('#5a5b54', 0.68, 0.2), drum: own('#878b84', 0.42, 0.45), metal: C.metal, dark: C.dark, hole: tone(C.dark, 0.25), plate: tone(C.frame, 0.72),
     steel: tone(C.metal, 1.3), pale: C.light, rod: own('#b4b8b8', 0.22, 0.75), sooty: own('#2c2b29', 0.7, 0.3),
     amber: glowPaint('#ffa630', 3, 2), brass: own('#96713a', 0.38, 0.55), tip: own('#5c5f60', 0.35, 0.6), lens: C.lens, status: C.status,
   };
@@ -42,7 +42,7 @@ function casting(m, C, rings, roof) {
   for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < n; i++) {
     flat(m, [at(r, i), at(r, i + 1), at(r + 1, i + 1), at(r + 1, i)], mid, rings[r][2] ?? C.skin);
     // The ridge, as a narrow facet that looks out between its two slopes.
-    const a = at(r, i), b = at(r + 1, i), along = (p, q, k) => { const d = sub(q, p), l = Math.hypot(...d); return p.map((v, j) => v + (d[j] / l) * k); }, w = 0.016, o = 0.002;
+    const a = at(r, i), b = at(r + 1, i), along = (p, q, k) => { const d = sub(q, p), l = Math.hypot(...d); return p.map((v, j) => v + (d[j] / l) * k); }, w = 0.024, o = 0.002;
     const lift = (p) => p.map((v, j) => v + (j === 1 ? 0 : (v - mid[j]) * 0.006) + (j === 1 ? o : 0));
     if (!rings[r][2]) flat(m, [along(a, at(r, i + n - 1), w), along(a, at(r, i + 1), w), along(b, at(r + 1, i + 1), w), along(b, at(r + 1, i + n - 1), w)].map(lift), mid, C.edge);
   }
@@ -82,10 +82,14 @@ function hatch(m, C, face, from, k = 0.7) {
 }
 
 /** Tiles, before it aims: the axis of the bundle, its mouth, how many barrels and how far from the axis. */
-const AXIS = 0.66, MOUTH = 1.9, N = 6, RING = 0.152;
+const AXIS = 0.66, MOUTH = 2.1, N = 6, RING = 0.152;
+/** It stands behind the outer wall and fires over the small turrets on it (0.6 high): so far its turntable is raised above the wall top. */
+export const LIFT = 0.36;
 /** Rounds in the trough, and how far apart. */
 const PITCH = 0.088, SHOWN = 7;
-export const BODY = { mouth: MOUTH, up: AXIS, barrels: N, lamp: [0.34, 0.86, -0.5], port: { ahead: -0.3, side: 0.34, up: 0.62 }, clamp: 1.74, wide: 0.24 };
+const LAMP = [0.34, 0.86, -0.5];
+/** What the fire knows of the body: tiles from its middle, heights above the wall top. */
+export const BODY = { mouth: MOUTH, up: AXIS + LIFT, barrels: N, ring: RING, lamp: [LAMP[0], LAMP[1] + LIFT, LAMP[2]], port: { ahead: -0.3, side: 0.34, up: 0.62 + LIFT }, clamp: MOUTH - 0.16, wide: 0.24 };
 
 /** One of the two housings, s = the side: an outline at the foot, one at the waist where it is widest, one at the shoulders, and a roof. */
 function housing(m, C, s) {
@@ -105,6 +109,9 @@ function housing(m, C, s) {
 
 export function build({ cap = 8 } = {}) {
   const m = new Mesher(), C = colours(), Y = AXIS;
+  // The barbette: a plain round wall of armour that carries the ring, on a worn foot.
+  m.cyl(0, -LIFT / 2, 0, 0.9, LIFT, 32, C.low, { bevel: 0.02, top: C.low });
+  m.cyl(0, 0.05 - LIFT, 0, 0.965, 0.1, 32, C.metal, { bevel: 0.03, top: C.metal });
   ring(m, C);
   m.part('head', 0, 0, 0, () => {
     table(m, C);
@@ -117,14 +124,14 @@ export function build({ cap = 8 } = {}) {
     m.cyl(0.02, Y, 0, 0.12, 0.66, 14, C.metal, { axis: 'z', bevel: 0, cap: false });
   });
   // The hopper stands still in the inner corner, to the right: an open box in which rounds lie, and a low chute into the ring.
-  m.part('hopper', 0, 0, 0, () => {
+  m.part('hopper', 0, 0, 0, () => m.at(0, -LIFT, 0, 0, () => {
     m.box(-0.79, 0.17, 0.79, 0.38, 0.34, 0.38, C.low, { bevel: 0.03, top: C.edge });
     m.plane(-0.79, 0.343, 0.79, 0.3, 0.3, C.hole);
     for (let i = 0; i < 4; i++) round(m, C, -0.83, 0.35, 0.69 + i * 0.068, 0.03, 0.17);
     m.at(-0.62, 0, 0.62, TAU / 8, () => m.box(0, 0.14, 0, 0.3, 0.2, 0.2, C.skin, { bevel: 0.03 }));
     // Its lid, thrown back toward the room.
     m.box(-0.985, 0.36, 0.79, 0.03, 0.16, 0.36, C.skin, { bevel: 0.01 });
-  });
+  }));
   m.part('gun', 0, Y, 0, () => {
     // The drum lies along the gun: a wide smooth casing between two worn rims.
     pipe(m, -0.9, -0.34, Y, 0, 0.275, C.drum, { seg: 26, cap: true, capStart: true, top: C.dark });
@@ -150,32 +157,32 @@ export function build({ cap = 8 } = {}) {
   m.part('spin', 0, Y, 0, () => {
     for (let i = 0; i < N; i++) {
       const a = ((i + 0.5) / N) * TAU, y = Y + Math.cos(a) * RING, z = Math.sin(a) * RING;
-      pipe(m, 0.6, 1.46, y, z, 0.058, i % 2 ? C.steel : tone(C.steel, 0.8), { seg: 10 });
+      pipe(m, 0.6, 1.66, y, z, 0.058, i % 2 ? C.steel : tone(C.steel, 0.8), { seg: 10 });
       // Behind the clamp the steel is burnt dark; after long fire this is where it glows.
-      pipe(m, 1.46, 1.53, y, z, 0.057, hot(0.07), { seg: 10 });
-      pipe(m, 1.53, 1.64, y, z, 0.056, hot(0.16), { seg: 10 });
-      pipe(m, 1.64, MOUTH - 0.05, y, z, 0.055, C.sooty, { seg: 10 });
+      pipe(m, 1.66, 1.73, y, z, 0.057, hot(0.07), { seg: 10 });
+      pipe(m, 1.73, 1.84, y, z, 0.056, hot(0.16), { seg: 10 });
+      pipe(m, 1.84, MOUTH - 0.05, y, z, 0.055, C.sooty, { seg: 10 });
       pipe(m, MOUTH - 0.05, MOUTH, y, z, 0.055, hot(0.12), { seg: 10, cap: true, top: C.hole });
     }
     // Between them it is dark.
-    pipe(m, 0.6, 1.8, Y, 0, 0.09, C.hole, { seg: 8, cap: true });
-    pipe(m, 1.09, 1.16, Y, 0, 0.225, C.metal, { seg: 24, cap: true, capStart: true, top: C.dark });
+    pipe(m, 0.6, 2, Y, 0, 0.09, C.hole, { seg: 8, cap: true });
+    pipe(m, 1.18, 1.25, Y, 0, 0.225, C.metal, { seg: 24, cap: true, capStart: true, top: C.dark });
     // The clamp at the mouth: a thick sleeve pierced all round, so that the blast can leave it.
-    pipe(m, 1.61, 1.87, Y, 0, 0.24, C.sooty, { seg: 28, cap: true, capStart: true, top: C.dark });
-    for (const x of [1.61, 1.87]) pipe(m, x - 0.014, x + 0.014, Y, 0, 0.247, x > 1.7 ? hot(0.05) : C.metal, { seg: 28, cap: true, capStart: true, top: C.dark });
-    for (let i = 0; i < N; i++) for (const [x, off] of [[1.685, 0], [1.795, 0.5]]) {
+    pipe(m, 1.81, 2.07, Y, 0, 0.24, C.sooty, { seg: 28, cap: true, capStart: true, top: C.dark });
+    for (const x of [1.81, 2.07]) pipe(m, x - 0.014, x + 0.014, Y, 0, 0.247, x > 1.9 ? hot(0.05) : C.metal, { seg: 28, cap: true, capStart: true, top: C.dark });
+    for (let i = 0; i < N; i++) for (const [x, off] of [[1.885, 0], [1.995, 0.5]]) {
       const a = ((i + off) / N) * TAU, o = [0, Math.cos(a), Math.sin(a)], u = [0, -Math.sin(a), Math.cos(a)], q = 0.2425, h = 0.043;
       const p = (dx, du) => [x + dx, Y + o[1] * q + u[1] * du, o[2] * q + u[2] * du], k = h * 0.42;
       // A round hole, as an eight-sided one: a bright worn rim on which the light runs round, black inside.
       for (const [f, paint, up] of [[1.28, C.metal, 0], [1, C.hole, 0.002]]) for (const c of [[p(-h * f, -k * f), p(-h * f, k * f), p(h * f, k * f), p(h * f, -k * f)], [p(-h * f, k * f), p(-k * f, h * f), p(k * f, h * f), p(h * f, k * f)], [p(-h * f, -k * f), p(-k * f, -h * f), p(k * f, -h * f), p(h * f, -k * f)]]) flat(m, c.map((v) => [v[0], v[1] + o[1] * up, v[2] + o[2] * up]), [x, Y, 0], paint);
     }
   }, 'slide');
-  m.part('lamp', ...BODY.lamp, () => m.at(...BODY.lamp, 0, () => lamp(m, C, 0.95)), 'head');
+  m.part('lamp', ...LAMP, () => m.at(...LAMP, 0, () => lamp(m, C, 0.95)), 'head');
   return new RigSet('autocannon', { whole: new Rig('autocannon', m, { cap, glows: 3, tints: 2 }) });
 }
 
 export function pose(o, s, t) {
-  const r = o.put('whole', { x: s.x, y: s.y, z: s.z, yaw: 0 }), w = clamp01(s.wake), asleep = 1 - smooth(w);
+  const r = o.put('whole', { x: s.x, y: s.y + LIFT, z: s.z, yaw: 0 }), w = clamp01(s.wake), asleep = 1 - smooth(w);
   r.turn('head', 0, -s.aim).turn('hopper', 0, -s.out);
   // Asleep it lets its barrels hang a little, and the bundle is drawn in.
   r.turn('gun', 0, 0, 0.012 * s.kick - 0.07 * asleep);

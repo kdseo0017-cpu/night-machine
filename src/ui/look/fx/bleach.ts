@@ -59,6 +59,7 @@ const FRAG = /* glsl */ `
       float lump = n2(q * 0.9 - way * w.x * 0.5) * 0.5 + n2(q * 2.3 - way * w.x * 1.1 + 11.0) * 0.5, thread = n2(at * 7.0 + w.z + d * 0.16) * 0.6 + n2(at * 19.0 - w.z + d * 0.3) * 0.4, stuff = mix(thread, lump, 0.35 + 0.5 * smoothstep(0.2, 0.9, spent));
       dust += band * smoothstep(0.3, 0.8, stuff) * 1.25; ash += band * smoothstep(0.34, 0.74, mix(n2(at * 9.0 + w.z + 40.0 - d * 0.2), n2(q * 1.4 - way * w.x * 0.7 + 30.0), 0.5));
     }
+    if (uGrow < 0.0) { dust = 0.0; ash = 0.0; } // there the ground itself sends out its dust (fx/torn.ts)
     float open = smoothstep(0.2, 0.7, nmBeside(vAt)); push *= open; dust = min(dust * open, 1.0); ash = min(ash * open, 1.0);
     vec2 to = way * push * -${FRONT.shift.toFixed(2)};
     vec3 c = texture2D(tUnder, gl_FragCoord.xy / uScreen + vX * to.x + vZ * to.y).rgb;
@@ -93,7 +94,7 @@ export class Bleach {
     this.mesh.visible = false;
     scene.add(this.mesh);
   }
-  /** `k` = 0-1 how much colour is lost; of every front the tiles it has run, how hard it still is, and a number of its own; `dusk` = 0-1 how far the eye is closed; `grow` = 0-1 how far the over-lit ground has spread. */
+  /** `k` = 0-1 how much colour is lost; of every front the tiles it has run, how hard it still is, and a number of its own; `dusk` = 0-1 how far the eye is closed; `grow` = 0-1 how far the over-lit ground has spread, below 0 = hardly beyond the middle. */
   show(x: number, y: number, k: number, fronts: readonly { far: number; push: number; seed: number }[], dusk: number, grow: number): boolean {
     this.mesh.visible = k > 0.004 || dusk > 0.004 || fronts.some((f) => f.push > 0.01);
     this.at.value.set(x, y, k);

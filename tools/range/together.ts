@@ -328,14 +328,14 @@ if (!FILM) requestAnimationFrame(frame);
     change(rest);
   },
   scene: () => set.scene,
+  /** Megabytes of every sheet on the graphics card. */
+  sheets: () => [...unpacked].filter(([, n]) => n > 0).map(([name, n]) => [name, n / 1048576]),
   /** A scene of one's own: which weapons, and when each fires first. */
   plan: (weapons: Scene['weapons'], long = 30) => {
     SCENES.own = { name: '', weapons, long };
     set.scene = 'none';
     change({ scene: 'own' });
   },
-  /** Megabytes of every sheet on the graphics card. */
-  sheets: () => [...unpacked].filter(([, n]) => n > 0).map(([name, n]) => [name, n / 1048576]),
   start: begin,
   ready,
   centre,

@@ -17,13 +17,14 @@
 //   mist <raw> form=0 seed=5 cell=0.16 pic=384 every=1 end=6.2 front=70 burn=20 buoy=13 mix=0.05 heat=2.8 turb=15 spray=14 sprayDiv=70
 //     slump=4.5 expand=3.4 cool=26 wide=0.62 patchy=1.1 breeze=-0.4 sprayT=0.4 jet1=0.7 jet0=1.3 thinLate=0.03 blurFrom=20 slow=0.4
 //     slowHeat=1.7 coolLate=4.5 rich=1.7 heavyFrom=2.0 heavyOver=1.3
-//   the bakes `slant`, `slantb` and `slantc` of the rockets, with  B = form=3 earth=0 cell=0.16 pic=320 every=2 end=6 front=70 burn=20
+//   B, what the bakes of the rockets share: form=3 earth=0 cell=0.16 pic=320 every=2 end=6 front=70 burn=20
 //     buoy=13 mix=0.05 heat=2.8 turb=17 sprayDiv=60 slump=4.5 expand=3.0 cool=26 wide=0.62 patchy=1.2 sprayT=0.4 thinLate=0.05
 //     blurFrom=20 slow=0.4 slowHeat=1.7 coolLate=4.5 rich=1.8 heavyFrom=1.7 heavyOver=1.3
-//   mist <raw1> B seed=12 spray=14 breeze=0.6
-//   mist <raw2> B seed=11 spray=13 ahead=1.35 back=0.2 breeze=0.9
-//   mist <raw3> B seed=23 spray=12 ahead=1.15 back=0.4 breeze=-0.5
-//   and for each: thin.py <raw> few 0.88 5.7 and pack.py few <name> --pic=256 --aux=64 --q=54
+//   the bakes `slant` and `slantb`: one rocket alone, burst and torn in the manner of `trio`, with  D = C (below) but pic=320 end=5.8 and all
+//     that stands behind the blows of `trio`, kick, rough and patchy excepted:
+//   mist <raw1> D blow=-,0,0,0,0,0.85 seed=57 kick=520 rough=2200 patchy=1.6 breeze=0.9
+//   mist <raw2> D blow=-,0,0,0,0,0.85 seed=71 kick=600 rough=2600 patchy=1.7 breeze=0.4
+//   and for each: pack.py few <name> --pic=256 --aux=64 --q=54, few = 19 of its pictures, close together at first
 //   the bake `trio`: three rockets that strike 0.6 s apart in ONE gas. Nothing moves before a strike; then its fire grows inside the smoke of
 //   the earlier ones and shoves it. First the first one alone up to its ignition, with  A = B but pic=64 every=1 frames=14 keep=0.89 :
 //   mist p5 A seed=12 spray=16 mistR=0.95 breeze=0.6

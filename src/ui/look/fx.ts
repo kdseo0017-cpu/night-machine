@@ -265,6 +265,8 @@ export interface Guest {
   hotAir?(): number;
   /** 0-1, how far the lamps of the base sink for it. */
   readonly dim?: number;
+  /** The same, and the searchlights of its guns sink as well. */
+  readonly sag?: number;
   dispose(): void;
 }
 /** Where a guest works: in the picture, over the finished picture (gl/post.ts), and at the camera. */
@@ -986,7 +988,7 @@ export class LookFx {
     const { s } = this;
     let left = 220;
     for (const [id, m] of show.monsters) {
-      if (m.blink < 0 || left-- <= 0) continue;
+      if (m.blink < 0 || (m.held?.eyes ?? 1) < 0.5 || left-- <= 0) continue;
       const floor = aboard.get(id);
       s.from(floor === undefined);
       if (floor !== undefined) {
@@ -1008,7 +1010,7 @@ export class LookFx {
     s.from(true);
     let left = 160;
     for (const [id, m] of show.monsters) {
-      if ((m.act !== 'walk' && m.act !== 'push') || left-- <= 0) continue;
+      if ((m.act !== 'walk' && m.act !== 'push') || m.held || left-- <= 0) continue;
       const n = m.act === 'walk' && show.monsters.size < 90 ? 2 : 1;
       const v = m.act === 'walk' ? 2 : 0.2;
       for (let i = 0; i < n; i++) {

@@ -121,24 +121,31 @@ const FRAG = /* glsl */ `
     }
     float seed = vHow.z * 40.0, n = vn(vP * 0.55 + seed) * 0.6 + vn(vP * 1.7 + seed) * 0.4;
     float ray = vn(vec2(atan(vP.y, vP.x) * 4.0, seed));
-    float r = length(vP / vSize) + (n - 0.5) * 0.34 + (ray - 0.5) * 0.26;
-    float burnt = smoothstep(1.02, 0.42, r) * abs(vHow.x);
+    float dug = max(-vHow.y, 0.0);
+    vec2 out2 = vP / max(length(vP), 0.05);
+    // no two craters are of one shape: each has lobes of its own, and more is thrown to where the shell flew (+x)
+    float lobe = vn(out2 * 1.5 + seed) * 0.6 + vn(out2 * 3.7 + seed + 13.0) * 0.4, ahead = smoothstep(-0.7, 0.9, out2.x + (lobe - 0.5) * 0.9);
+    float plain = length(vP / vSize), outer = mix(1.0, smoothstep(0.15, 0.8, plain), dug); // near the middle nothing runs in rays: it would look like a flower
+    float r = plain + (n - 0.5) * mix(0.34, 0.62, dug) + (ray - 0.5) * 0.26 * outer + dug * outer * ((lobe - 0.5) * 0.75 - 0.16 * ahead);
+    // its soot thins out in streaks, far here and hardly there
+    float burnt = smoothstep(1.02, mix(0.42, 0.6 - 0.45 * vn(out2 * 5.0 + seed + 29.0) * outer, dug), r) * abs(vHow.x);
     if (burnt < 0.01) discard;
     vec2 w = vP + (vec2(vn(vP * 2.3 + seed), vn(vP * 2.3 + 31.0 + seed)) - 0.5) * 0.5;
-    float dug = max(-vHow.y, 0.0), heat = max(vHow.y, 0.0), slab = ${LOOK.slab.toFixed(2)} * clamp(vSize.x / 6.0, 0.3, 1.0);
+    float heat = max(vHow.y, 0.0), slab = ${LOOK.slab.toFixed(2)} * clamp(vSize.x / 6.0, 0.3, 1.0);
     vec3 A = slabs(w / slab + seed), B = slabs(w / (slab * 0.42) + seed + 9.0);
     float torn = smoothstep(0.95, 0.35, r);
     float wide = mix(0.012, 0.085, torn * smoothstep(0.25, 0.75, vn(vP * 0.8 + seed + 5.0)));
+    // loose earth has no joints: only burnt ground breaks into slabs
+    float whole = 1.0 - 0.9 * smoothstep(0.2, 0.6, dug);
     #ifdef PRINT
-    float dot1 = length(dFdx(vP)), gap = nmLine(wide * 0.45, wide, A.x, dot1 / slab), fine = nmLine(0.02, 0.07, B.x, dot1 / (slab * 0.42)) * 0.5 * torn;
+    float dot1 = length(dFdx(vP)), gap = nmLine(wide * 0.45, wide, A.x, dot1 / slab) * whole, fine = nmLine(0.02, 0.07, B.x, dot1 / (slab * 0.42)) * 0.5 * torn * whole;
     #else
-    float gap = 1.0 - smoothstep(wide * 0.45, wide, A.x), fine = (1.0 - smoothstep(0.02, 0.07, B.x)) * 0.5 * torn;
+    float gap = (1.0 - smoothstep(wide * 0.45, wide, A.x)) * whole, fine = (1.0 - smoothstep(0.02, 0.07, B.x)) * 0.5 * torn * whole;
     #endif
     // each slab lies askew, and its edge has crumbled
-    vec2 lie = (h2(A.yz + 3.0) - 0.5) * ${LOOK.askew.toFixed(2)} * torn + (h2(B.yz + 8.0) - 0.5) * 0.3 * torn + (vec2(vn(vP * 5.0 + seed), vn(vP * 5.0 + 17.0 + seed)) - 0.5) * 0.5;
+    vec2 lie = ((h2(A.yz + 3.0) - 0.5) * ${LOOK.askew.toFixed(2)} * torn + (h2(B.yz + 8.0) - 0.5) * 0.3 * torn) * whole + (vec2(vn(w * 1.9 + seed + 3.0), vn(w * 1.9 + seed + 51.0)) - 0.5) * 1.5 * (1.0 - whole) + (vec2(vn(vP * 5.0 + seed), vn(vP * 5.0 + 17.0 + seed)) - 0.5) * 0.5;
     // a crater: its wall faces its middle, the thrown rim faces outward
-    vec2 out2 = vP / max(length(vP), 0.05);
-    float rim = smoothstep(0.42, 0.56, r) * (1.0 - smoothstep(0.68, 1.0, r));
+    float rim = smoothstep(0.42, 0.56, r) * (1.0 - smoothstep(0.68, 1.0, r)) * (0.2 + 1.35 * ahead) * (0.5 + lobe);
     lie += out2 * dug * (1.1 * rim - 1.5 * smoothstep(0.06, 0.3, r) * (1.0 - smoothstep(0.36, 0.5, r)));
     vec3 N = normalize(vec3(lie.x, 1.0, lie.y));
     #ifdef PRINT
@@ -149,6 +156,8 @@ const FRAG = /* glsl */ `
     float ash = smoothstep(0.55, 0.8, vn(vP * 1.1 + seed + 60.0)) * smoothstep(0.3, 0.8, r);
     vec3 c = mix(vec3(0.022, 0.019, 0.017), vec3(0.085, 0.078, 0.07), mix(ash, 0.0, dug)) * (1.0 - 0.8 * gap - 0.5 * fine) * lit * 0.9;
     c += dug * rim * (0.35 + 0.65 * vn(vP * 3.1 + seed + 40.0)) * vec3(0.13, 0.093, 0.06) * lit * (1.0 - 0.5 * gap);
+    // clods and sand show through the soot, the more the further out
+    c += dug * smoothstep(0.52, 0.8, vn(w * 4.3 + seed + 70.0)) * smoothstep(0.15, 0.7, r) * vec3(0.05, 0.036, 0.024) * lit;
     #ifdef PRINT
     if (dug > ${DUG.toFixed(2)} || heat > 0.0) nmPrint(c, N, 0.0, burnt * mix(0.9, 1.0, gap)); else nmSoot(c, burnt * mix(0.9, 1.0, gap));
     #else

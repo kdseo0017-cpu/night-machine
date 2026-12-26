@@ -95,6 +95,10 @@ export interface MonsterView {
   shove: { x: number; y: number; age: number } | null;
   /** Seconds for which it is still dazed by it. */
   stun: number;
+  /** A field holds it: how fast its own time still runs, how far it is pressed down, how bright its eyes and its back are, all 0-1. Set by who draws the field. */
+  held: { pace: number; press: number; eyes: number; sheen: number } | null;
+  /** Seconds by which its own time is behind for it. */
+  lag: number;
   act: 'stand' | 'walk' | 'strike' | 'push';
   /** Where it wants to go or strike, without the tics of `angle`. */
   want: number;
@@ -728,7 +732,7 @@ export class Show {
   private monsterView(id: number, at: Spot): MonsterView {
     let v = this.monsters.get(id);
     if (!v) {
-      v = { def: '', heat: 0, x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0 };
+      v = { def: '', heat: 0, x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0, held: null, lag: 0 };
       this.monsters.set(id, v);
     }
     return v;
@@ -824,6 +828,7 @@ export class Show {
       const v = this.monsterView(m.id, at);
       const def = cfg.monsters[m.def];
       v.def = m.def;
+      const was = v.held && { x: v.x, y: v.y, act: v.act, left: v.left, every: v.every, want: v.want, thrown: v.thrown };
       v.heat += (heatOf(m) - v.heat) * Math.min(1, dt * 8);
       let ox = 0;
       let oy = 0;
@@ -894,6 +899,14 @@ export class Show {
       }
       v.thrown = [throwX, throwY];
       v.want = want;
+      if (v.held && was) {
+        // It slows down in the pose it was in, and stands in it; let go, it slides back into what it has to do.
+        const { pace } = v.held;
+        v.lag += dt * (1 - pace);
+        v.x = was.x + (v.x - was.x) * pace;
+        v.y = was.y + (v.y - was.y) * pace;
+        if (pace < 1) Object.assign(v, { act: was.act, left: was.left - dt * pace, every: was.every, want: was.want, thrown: was.thrown });
+      }
       v.blink -= dt;
       if (v.blink < -0.12) v.blink = 1 + Math.random() * 5;
       // Stop-motion tics: it holds an angle, then snaps to the next.

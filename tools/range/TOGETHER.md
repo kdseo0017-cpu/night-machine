@@ -2,7 +2,8 @@
 
 For looking only. No rule of the game is in it and none was changed; nothing here is in the game. Taken from the trunk
 `claude/build-3-play-notes` (3364de0), with rockets fbb30b2, autocannon 32bbbd8, thermite ae452bd, beam a4d81fa, railgun
-2cc0461 and pulse 6fa870c.
+2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26): rockets round 11 (5ac5231), autocannon 3 (75e18dd), thermite 9 with the
+common ground (65e5dc1), beam 5 (b8161d8), railgun 2 (2cc0461), pulse 5 (256b267).
 
 ## Which version of each shared file
 
@@ -53,7 +54,12 @@ held (`tools/look-rig.mjs`): 200 monsters, high, 960x600, day and night, two to 
 | Rockets, autocannon, pulse (rounds of 414b982) | 0.000 | nothing (one pixel in a million by 1 to 3) |
 | Railgun | 0.034 | single scraps of stone |
 | Beam | 0.096 | where a few of the driven monsters and scraps lie |
-| Thermite | 0.288 | the floor of the range under the gun is wall now, so an otter stands one tile aside and the lamp falls differently; the weapon itself does not differ |
+| Thermite (round 8) | 0.288 | the floor of the range under the gun is wall now, so an otter stands one tile aside and the lamp falls differently; the weapon itself does not differ |
+
+Again after the rounds named at the top, with everything below in place, by night only, one to three moments each: rockets 0.12,
+autocannon 0.09, pulse 0.07 (all three: otters that stand elsewhere, and the fuel window of the stove, which the trunk has made dull
+since those branches left it), rail 0.05, beam 0.37 at 8 s (single scraps and monsters), thermite 0.44 at 2.4 s (its flash smoke
+meets the ceiling). By day this has not been compared.
 
 Whether a new round of one weapon leaves the others alone: build this page before and after it, then
 `node tools/range/same.mjs <before.html> <after.html> --scenes=<the others>`.
@@ -93,7 +99,12 @@ lit it already. For that each weapon gets a scene of its own within `stage.scene
 Lights are counted after the limit for flashes, so a flash that was held back is held back here, too.
 Proof as above: a weapon alone gives the same numbers to the last digit, with this light and without.
 
-`pictures/six-together-1.jpg`: each for itself, and with height and light. Script time does not change (2.1 ms in the middle,
-high, 1680x1050, no graphics card here); up to 22 draw calls and one small picture more.
+`pictures/six-together-1.jpg`: number 0 beside number 1 (the rounds named at the top, height, light, common ground), night and day.
+
+**What lies on the ground but is drawn over the picture** (molten iron): `lies(material)`. Low smoke that was drawn with the world
+stands above it. `quiet` in `smokes` is for smoke that should give way to the clouds of others but hides no sparks of its own weapon.
+
+**Ground**: `stage.soil` (`fx/soil.ts`, by the thermite session). Craters, melted lines and burnt places are written into it by
+whoever makes them; whatever lies there gives way to what came later.
 
 Numbers to judge by eye, all [Claude, for testing]: `VEIL.thick`, `GREAT.sides`, `GREAT.thin`, the rim of the hole.
