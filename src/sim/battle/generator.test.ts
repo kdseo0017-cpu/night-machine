@@ -1,10 +1,10 @@
 /** The generator burns fuel for its power, stops without it, and there is one clock (docs/DECISIONS.md, addendum 46). Expected values come from the config. */
 import { describe, expect, it } from 'vitest';
 import { battleConfig, type BattleConfig } from '../../config';
-import { loadWorld, saveWorld } from '../../core';
+import { hashWorld, loadWorld, saveWorld } from '../../core';
 import { readBattle, type Board } from './battle';
 import { calendarTick, hourTicks, skyAt } from './calendar';
-import { broughtFuels, burnOrder, engineRate, heldFuel, homePower, readFuel, standingRate } from './devices';
+import { broughtFuels, burnOrder, deviceStatus, engineRate, heldFuel, homePower, readFuel, standingRate } from './devices';
 import { fuelLow, readGenerator } from './generator';
 import { powerUse, readPower } from './power';
 import { BARE, bench, disarm, eventsOf, give, giving, HOUSE, objectOf, putBuilding, putObject, raised, rolling, setHour, stageRaid, type Bench } from './testHelpers';
@@ -126,10 +126,25 @@ describe('a generator without fuel', () => {
     expect(from - heldFuel(board(t))).toBeCloseTo(engineRate(board(t)), 6);
   });
 
+  it('every machine that needs power says so beside it, with or without an otter at it', () => {
+    const t = dry();
+    const working = t.b.objects.filter((o) => (t.config.battle.objects[o.def]?.device?.draw ?? 0) > 0 && o.on);
+    expect(working.length).toBeGreaterThan(0);
+    for (const o of working) expect(deviceStatus(board(t), o)).toBe('noPower');
+  });
+
   it('is saved stopped, and goes on the same way', () => {
     const t = dry();
     const copy = loadWorld(saveWorld(t.world), t.config.version);
     expect(copy.state.battle!.fuel).toEqual(t.b.fuel);
+    for (const world of [t.world, copy]) {
+      const b = world.state.battle!;
+      b.objects.find((o) => o.def === 'heart')!.holds = { [RAW]: 5 };
+      expect(t.sim.step(world, [{ type: 'generator.start' }]).rejected).toEqual([]);
+      for (let i = 0; i < HOUR; i++) t.sim.step(world, []);
+      expect(b.fuel.running).toBe(true);
+    }
+    expect(hashWorld(copy)).toBe(hashWorld(t.world));
   });
 });
 
@@ -149,16 +164,27 @@ describe('two fuels', () => {
 
   it('the choice rules what is brought and what is burnt first', () => {
     const t = two();
-    expect(t.b.fuel.choice).toBe('rawOnly');
-    expect([broughtFuels(board(t)), burnOrder(board(t))]).toEqual([[RAW], [RAW, REFINED]]);
-    t.step({ type: 'fuel.choose', choice: 'refinedFirst' });
+    expect(t.b.fuel.choice).toBe('refinedFirst');
     expect([broughtFuels(board(t)), burnOrder(board(t))]).toEqual([[REFINED, RAW], [REFINED, RAW]]);
-    expect(t.reason({ type: 'fuel.choose', choice: 'refinedFirst' })).toBe('unchanged');
+    t.step({ type: 'fuel.choose', choice: 'rawOnly' });
+    expect([broughtFuels(board(t)), burnOrder(board(t))]).toEqual([[RAW], [RAW, REFINED]]);
+    expect(t.reason({ type: 'fuel.choose', choice: 'rawOnly' })).toBe('unchanged');
     expect(t.reason({ type: 'fuel.choose', choice: 'other' as never })).toBe('badPayload');
+  });
+
+  it('all fuel aboard keeps a generator of the second tier going without a word from the player [ops, for testing]', () => {
+    const t = two();
+    give(t, { tile: t.at(3, 6) }, REFINED, 5);
+    give(t, { object: objectOf(t, 'heart').id }, RAW, 1);
+    t.step({ type: 'generator.start' });
+    t.run(HOUR);
+    expect(t.b.fuel.running).toBe(true);
+    expect(holds(t)[REFINED] ?? 0).toBeGreaterThan(0);
   });
 
   it('with raw fuel only, refined fuel that is in there is burnt last, and the generator never stops while there is any', () => {
     const t = alone(two());
+    t.step({ type: 'fuel.choose', choice: 'rawOnly' });
     give(t, { object: objectOf(t, 'heart').id }, RAW, 2);
     give(t, { object: objectOf(t, 'heart').id }, REFINED, 1);
     t.step({ type: 'generator.start' });
@@ -172,6 +198,7 @@ describe('two fuels', () => {
 
   it('the card tells what there is of each', () => {
     const t = two();
+    t.step({ type: 'fuel.choose', choice: 'rawOnly' });
     give(t, { object: objectOf(t, 'heart').id }, RAW, 7);
     give(t, { tile: t.at(3, 6) }, REFINED, 5);
     const { fuels, choice } = readGenerator(board(t));
@@ -210,6 +237,17 @@ describe('who gets the power', () => {
     t.step({ type: 'lever.set', down: true });
     expect(shots(t)).toBeGreaterThan(0);
     expect(homePower(board(t)).cooled.size).toBe(0);
+  });
+
+  it('departing in a pause leaves the turrets as they are; a tick later none aims, and all go on reloading', () => {
+    const t = armed(RACK + DRAW);
+    t.run(3);
+    const before = JSON.stringify(t.b.aiming);
+    expect(before).not.toBe('{}');
+    t.sim.order(t.world, [{ type: 'travel.set', moving: true }]);
+    expect([t.b.travel.phase, JSON.stringify(t.b.aiming)]).toEqual(['folding', before]);
+    t.run(1);
+    expect([t.b.aiming, Object.keys(t.b.loading ?? {}).length > 0]).toEqual([{}, true]);
   });
 
   it('what the home and the turrets use and what is lost are together what it gives', () => {

@@ -60,7 +60,7 @@ const FINAL = /* glsl */ `    vec2 d = (vUv - 0.5) * vec2(1.0, 0.72);
     c *= mix(1.0, 1.0 - uVignette, smoothstep(0.25, 0.75, length(d)));
     c = aces(c * uExposure);
 #ifdef FLOW
-    // where this place was in the last picture: the camera may have moved
+    // where this place was in the last picture: the camera may have moved, and what it rests on
     vec2 was = vUv * uWas.xy + uWas.zw;
     vec3 last = texture2D(tLast, was).rgb;
     bool good = dot(last, vec3(1.0)) < 4.0 && was.x >= 0.0 && was.y >= 0.0 && was.x <= 1.0 && was.y <= 1.0;
@@ -321,6 +321,10 @@ export class Post {
       this.prepareFlow(comp);
     } else this.lay(scene, picture, 0.5);
     for (const o of hidden) o.visible = false;
+    // three.js brings the places of the copies up to date once in every drawing, and its shadows count as part of the next
+    // one. Without another in between, a list that has just grown would never reach the card: that kind of thing would
+    // stay unseen, or lie over the picture as a black wedge.
+    this.renderer.info.render.frame++;
     for (const t of [picture, comp]) t.viewport.set(0, 0, t.width, t.height);
     this.renderer.setRenderTarget(null);
   }
@@ -381,8 +385,15 @@ export class Post {
     this.was = null;
   }
 
-  /** `clouds` = what is laid over the picture, or null; `fresh` = the share of this picture in what is shown, the rest is what was shown before. */
-  render(tier: Tier, clouds: THREE.Scene | null, fresh = 1): void {
+  /** How far what rests on the screen has gone since the last picture (flow.ts), in the world's x and z. */
+  private readonly rest = new THREE.Vector3();
+
+  /**
+   * `clouds` = what is laid over the picture, or null; `fresh` = the share of this picture in what is shown, the rest is
+   * what was shown before, laid by what `rest` belongs to.
+   */
+  render(tier: Tier, clouds: THREE.Scene | null, fresh = 1, rest = { x: 0, y: 0 }): void {
+    this.rest.set(rest.x, 0, rest.y);
     const { renderer, scene, camera, picture, a, b } = this;
     if (!picture || !a || !b) return;
     renderer.setRenderTarget(picture);
@@ -455,7 +466,7 @@ export class Post {
   }
 
   private flow(F: Uniforms, fresh: number): void {
-    const { camera } = this;
+    const { camera, rest } = this;
     const last = (this.last ??= target(this.w, this.h, this.kind));
     const next = (this.next ??= target(this.w, this.h, this.kind));
     _right.setFromMatrixColumn(camera.matrixWorld, 0);
@@ -464,7 +475,8 @@ export class Post {
     const was = this.was ?? at;
     const kx = at.hx / was.hx;
     const ky = at.hy / was.hy;
-    (F.uWas as THREE.IUniform<THREE.Vector4>).value.set(kx, ky, (at.x - was.x) / (2 * was.hx) + (1 - kx) / 2, (at.y - was.y) / (2 * was.hy) + (1 - ky) / 2);
+    const [dx, dy] = [at.x - was.x - _right.dot(rest), at.y - was.y - _up.dot(rest)];
+    (F.uWas as THREE.IUniform<THREE.Vector4>).value.set(kx, ky, dx / (2 * was.hx) + (1 - kx) / 2, dy / (2 * was.hy) + (1 - ky) / 2);
     (F.tLast as THREE.IUniform).value = last.texture;
     (F.uFresh as THREE.IUniform).value = this.was ? fresh : 1;
     this.pass(this.flowing, next);

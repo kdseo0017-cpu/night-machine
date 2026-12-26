@@ -138,7 +138,7 @@ Signs that show play information in the world, such as the placement preview (wa
 - **Scope** (director, 2026-12-20): this section covers only signs drawn on the ground of the world. Numbers, text and menus stay clean screen UI, because they must be read fast and exactly.
 
 **Screen UI: leaning** (director approved ops' handling, 2026-12-20). Not a decision yet; recorded in `docs/DECISIONS.md`.
-- The default screen has almost no permanent UI. The player acts by clicking objects in the base, such as the lever, the gear rack and the otters, and a small popover opens beside the object. Numbers appear on hover or when they matter.
+- The default screen has almost no permanent UI. The player acts by clicking objects in the base, such as the lever, the gear rack and the otters, and a small popover opens beside the object. Numbers appear on hover or when they matter. *(Changed 2026-12-25: the screen has the baseline of addendum 39. See DECISIONS "2026-12-25 (addendum 39) — the baseline for the whole screen".)*
 - The MVP uses plain popovers, the cheapest way.
 - Look-dev round 4 draws no screen UI, except one shot of the lever's hover outline in the projected-light tone.
 

@@ -15,6 +15,8 @@ import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
 import { atOnceHtml, shareTip, tilesOfShare } from './heart';
 import { fightShares, isFought, outlookShares } from './shares';
+import { fuelRoom, useless } from './fuelRoom';
+import { gathering, gatherText } from './gather';
 import type { Signs } from './signs';
 import { toolFor, type Controls, type Tool } from './controls';
 import { diaryHtml, killsOf } from './diary';
@@ -30,7 +32,7 @@ import { callHtml } from './rescueCall';
 import { known, lockText, researchHtml, showAs } from './research';
 import type { Session } from './session';
 import type { Edges } from './show';
-import { escape, loneBar, otterFace, swatch } from './bits';
+import { escape, kw, loneBar, otterFace, swatch } from './bits';
 import { doing, otterGizmos, otterHtml } from './otterCard';
 import { raidHtml, raidResultHtml } from './raidNotes';
 import { givesText, thingCard, thingGizmos, sizeOf } from './thingCard';
@@ -187,9 +189,9 @@ export class Hud {
     // These panels are written anew while the mouse button is down, so they act on the press itself.
     for (const id of ['left', 'crew', 'news', 'info', 'gizmos', 'eraBox', 'table']) {
       byId(id).addEventListener('pointerdown', (e) => {
-        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-window], [data-otter], [data-close], [data-move], [data-build], [data-aim], [data-alone], [data-product], [data-chip], [data-does], [data-course]');
+        const button = (e.target as HTMLElement).closest<HTMLElement>('[data-send], [data-tab], [data-table], [data-window], [data-otter], [data-close], [data-move], [data-build], [data-alone], [data-product], [data-chip], [data-does], [data-course]');
         if (!button || !this.current || (button as HTMLButtonElement).disabled) return;
-        const { send, large, otter, close, move, build, aim, alone, product, chip, back } = button.dataset;
+        const { send, large, otter, close, move, build, alone, product, chip, back } = button.dataset;
         if (e.button === 2) {
           // A letter is put away with it too.
           const letter = button.closest('#letters') ? button.dataset.chip : undefined;
@@ -213,7 +215,6 @@ export class Hud {
         else if (close === 'eraBox') this.eraOpen = false;
         else if (close === 'table') this.actions.window('');
         else if (close === 'raidResult') this.notes.open = false;
-        else if (aim) this.controls.aim(this.current.board(), Number(aim));
         else if (move) this.controls.lift(this.current.board(), Number(move));
         else if (build) {
           const tool = toolFor(this.current.board(), build);
@@ -439,6 +440,7 @@ export class Hud {
     // In the panels' own pixels, which grow with the window.
     style.setProperty('--corner', `${Math.round((innerHeight - box('corner').top) / k)}px`);
     style.setProperty('--stock', `${Math.round(box('stock').bottom / k)}px`);
+    style.setProperty('--beside', `${Math.ceil(box('stock').right / k) + 4}px`);
     this.covered = { left: 8, right: 8, top: Math.round(box('crew').bottom) + 8, bottom: Math.round(innerHeight - box('tabs').top) };
   }
 
@@ -745,27 +747,26 @@ export class Hud {
 
   /** What is missing for the dark era, and when it will be there at the present rate. */
   private eraWindow(session: Session, board: Board, { have, need, needFor }: FuelPlan): string {
-    const { b, cfg } = board;
-    const { fuel, time, era } = cfg;
+    const { time, era } = board.cfg;
     const perHour = fuelRate(board);
     // Whole pieces, as the bar counts them.
     const { have: aboard, need: needed } = against(have * perHour, need * perHour);
     const pieces = Math.max(0, needed - aboard);
+    // Room runs out before the pumping does.
+    const { room, tanks } = fuelRoom(board, needed, aboard);
     const gap = foodGap(board, session.sky);
-    const pumping = b.objects.filter((o) => o.on && o.makes === fuel.item);
-    const aDay = pumping.reduce((sum, o) => {
-      const { device } = objectDef(cfg, o);
-      return sum + (device ? paceHere(board, device, o.makes, o) * (device.crewed ? time.workTo - time.workFrom : time.hoursPerDay) : 0);
-    }, 0) * homePower(board).share;
+    const { days } = gathering(board, needFor, pieces);
+    const late = pieces > 0 && (session.sky.dark || days === null || days * time.hoursPerDay * session.hourTicks > session.sky.toDark);
     // Too little of it is no fault: it is said without a colour, and never in red.
-    const raw = rawKinds(cfg).map((item): [string, string, boolean | null] => {
+    const raw = rawKinds(board.cfg).map((item): [string, string, boolean | null] => {
       const { aboard: n, days } = feedOf(board, item);
       return [t('eraBox.raw', { item: t(`item.${item}`) }), days === null ? t('eraBox.pieces', { n }) : t('eraBox.rawDays', { n, days: days.toFixed(1), dark: era.darkDays }), days !== null && days >= era.darkDays ? false : null];
     });
     const rows: [string, string, boolean | null][] = [
-      [t('eraBox.have'), `${aboard} / ${needed}`, pieces > 0],
+      [t('eraBox.fuel'), t('eraBox.fuelLine', { need: needed, have: aboard, room }), pieces > 0],
+      ...(tanks > 0 ? [[t('eraBox.room'), t('eraBox.tanks', { n: tanks }), true] as [string, string, boolean]] : []),
       [t('eraBox.missing'), pieces > 0 ? t('eraBox.pieces', { n: pieces }) : t('eraBox.enough'), pieces > 0],
-      [t('eraBox.when'), pieces === 0 ? '–' : aDay > 0 && !session.sky.dark ? t('eraBox.inDays', { n: Math.max(0.1, pieces / aDay).toFixed(1) }) : t('eraBox.notPumping'), pieces > 0 && (aDay <= 0 || (pieces / aDay) * time.hoursPerDay * session.hourTicks > session.sky.toDark)],
+      [t('eraBox.when'), gatherText(board, needFor, pieces, session.sky.dark), late],
       [t('eraBox.food'), t('eraBox.days', { have: foodDays(board, true).toFixed(1), need: gap.days.toFixed(1) }), gap.missing > 0],
       ...raw,
       [t('eraBox.walls'), String(brokenWalls(board)), brokenWalls(board) > 0],
@@ -878,7 +879,7 @@ export class Hud {
           return lock === '' ? text : `${text} ${lock}`;
         }
         const device = cfg.objects[id]?.device;
-        const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds, ...sizeOf(board, id) } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 });
+        const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds, ...sizeOf(board, id) } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 }) + (device?.makes.some((item) => useless(board, item)) ? ` ${t('device.cannotBurn', { n: board.b.tier })}` : '');
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
         return `${text} ${lacksText(board, this.cost(board, id))}`.trim();
@@ -1001,7 +1002,7 @@ export class Hud {
     if (what === 'power') {
       const { cooling, growing } = homePower(board);
       const { share, draw } = homeLine(board);
-      const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${n}</td></tr>`;
+      const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${escape(kw(n))}</td></tr>`;
       return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', outputOf(board))}${row('power.cooling', cooling)}${cropDraw(board) > 0 ? row('power.growing', growing) : ''}${row('power.devices', draw)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
     }
     if (what === 'food') {
@@ -1028,8 +1029,6 @@ export class Hud {
     // The outline says it all, and nothing may lie over its rig; only a refusal needs words.
     const course = this.controls.course(session);
     if (course) return course.problem && course.problem !== 'unchanged' ? `<span class="bad">${escape(why(course.problem))}</span>` : '';
-    // The lit ground says it; nobody is being sent there.
-    if (tool.kind === 'shock') return '';
     if (tool.kind === 'demolish') {
       const target = hover < 0 || this.controls.planToGo(board, hover) ? 'empty' : demolishTarget(board, hover);
       if (target === 'empty') return null;

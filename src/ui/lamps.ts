@@ -170,10 +170,12 @@ export class LeverScene {
     return this.down ? k : 1 - k;
   }
 
+  /** 0-1: how hard the generator burns. Once it has stopped no current runs. */
+  source = 1;
   /** Share of a power line the current has filled. */
   current(line: PowerLine): number {
-    if (!this.down) return Math.max(0, 1 - this.since / 0.35);
-    return Math.max(0, Math.min(1, (this.since - 0.25) / Math.max(0.1, line.arrive - 0.25)));
+    if (!this.down) return Math.max(0, 1 - this.since / 0.35) * this.source;
+    return Math.max(0, Math.min(1, (this.since - 0.25) / Math.max(0.1, line.arrive - 0.25))) * this.source;
   }
 
   /** 0 = folded down, 1 = awake. */

@@ -76,6 +76,45 @@ describe('alarms of a raid', () => {
     expect(ids()).toEqual(calm);
   });
 
+  it('says once when the fuel lasts for less than a day, and only that it has stopped once it has', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const fuel = () => notes.chips(session, session.board()).map((c) => c.id).filter((id) => ['fuelLow', 'low', 'stopped'].includes(id));
+    const heart = board.b.objects.find((o) => o.def === 'heart')!;
+    const less = B.fuel.noticeHours * B.growth.tiers[0]!.burns - 1 - total(board.b, B.fuel.item) + (heart.holds[B.fuel.item] ?? 0);
+    expect(fuel()).toEqual([]);
+    heart.holds[B.fuel.item] = less;
+    board.b.fuel.fire = 0;
+    expect(fuel()).toEqual(['fuelLow']);
+    heart.holds[B.fuel.item] = less + 2;
+    expect(fuel()).toEqual(['fuelLow']);
+    heart.holds[B.fuel.item] = less + 60;
+    expect(fuel()).toEqual([]);
+    board.b.fuel.running = false;
+    expect(fuel()).toEqual(['stopped']);
+  });
+
+  it('a generator that waits for raw fuel by choice says that refined fuel is aboard', () => {
+    const { session, board } = game();
+    const notes = new Notes();
+    const { b } = board;
+    const told = () => notes.chips(session, session.board()).find((c) => c.id === 'stopped')?.text;
+    for (const o of b.objects) if ((o.holds[B.fuel.item] ?? 0) > 0) o.holds[B.fuel.item] = 0;
+    for (const x of Object.values(b.stock)) delete x[B.fuel.item];
+    b.fuel.fire = 0;
+    b.fuel.running = false;
+    const pile = Object.values(b.stock)[0]!;
+    pile.chemfuel = 7;
+    // A first generator takes no refined fuel: there is nothing to choose.
+    expect(told()).toBe(t('chip.stopped'));
+    b.tier = 2;
+    expect(told()).toBe(t('chip.stopped'));
+    b.fuel.choice = 'rawOnly';
+    expect(told()).toBe(t('chip.stoppedRaw', { n: 7 }));
+    pile[B.fuel.item] = 1;
+    expect(told()).toBe(t('chip.stopped'));
+  });
+
   it('stands in the fixed order, whatever came first', () => {
     const { session, board, at, send } = game();
     const notes = new Notes();

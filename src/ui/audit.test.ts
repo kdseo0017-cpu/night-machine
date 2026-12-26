@@ -202,7 +202,7 @@ describe('the power bar while a turret is in hand', () => {
   const holding = () => {
     const { b, session } = game();
     const controls = new Controls(() => undefined, () => undefined);
-    controls.tool = { kind: 'build', def: B.power.block, turned: false };
+    controls.tool = { kind: 'build', def: 'turret', turned: false };
     const over = ([x, y]: readonly [number, number]) => {
       controls.hover = (b.deck.y + y) * session.world.state.map.width + b.deck.x + x;
       return controls.gauge(session);
@@ -249,7 +249,7 @@ describe('the power bar while a turret is in hand', () => {
     // Plans along the same wall until the power is used up.
     let g = first;
     for (let x = 3; x < 8 && fits(g); x++) {
-      b.jobs.push({ kind: 'build', layer: 'mount', def: B.power.block, tile: first.tile - 2 + x, from: -1, got: {} } as unknown as (typeof b.jobs)[number]);
+      b.jobs.push({ kind: 'build', layer: 'mount', def: 'turret', tile: first.tile - 2 + x, from: -1, got: {} } as unknown as (typeof b.jobs)[number]);
       g = over(wall)!;
     }
     expect([fits(g), g.breaks]).toEqual([false, true]);
@@ -290,7 +290,7 @@ describe('who would fire before the wall under the mouse', () => {
     const at = (x: number, y: number): number => (b.deck.y + y) * d.width + b.deck.x + x;
     // On all sides, so that no wall is out of reach of all.
     for (const key of Object.keys(map.mount)) delete map.mount[key];
-    for (const [i, [x, y]] of ([[1, 0], [7, 0], [1, 8], [7, 8], [0, 2], [0, 6], [8, 2], [8, 6]] as const).entries()) map.mount[String(at(x, y))] = standing(i % 2 ? 'mortar' : B.power.block);
+    for (const [i, [x, y]] of ([[1, 0], [7, 0], [1, 8], [7, 8], [0, 2], [0, 6], [8, 2], [8, 6]] as const).entries()) map.mount[String(at(x, y))] = standing(i % 2 ? 'mortar' : 'turret');
     session.sim.dropDerived(session.world);
     controls.inspected = b.objects.find((o) => B.objects[o.def]?.fuelStore)!.tile;
     return { session, controls, at };
@@ -324,7 +324,7 @@ describe('who would fire before the wall under the mouse', () => {
     expect([seen(wall, null), seen(at(4, 4), 'power'), seen(-1, 'power')]).toEqual([true, false, false]);
     controls.inspected = -1;
     expect([seen(wall, null), seen(wall, 'rooms'), seen(wall, 'power')]).toEqual([false, false, true]);
-    controls.tool = { kind: 'build', def: B.power.block, turned: false };
+    controls.tool = { kind: 'build', def: 'turret', turned: false };
     expect(seen(wall, 'power')).toBe(false);
   });
 });

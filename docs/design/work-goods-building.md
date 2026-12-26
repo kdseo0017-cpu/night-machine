@@ -362,6 +362,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
    | 12 | giving the gear back | 13.7 |
    | 13 | ordinary meal | otters' day 7 |
    | 14 | ordinary sleep, rest cure | otters' day 5.6, 6.8 |
+   | 14a | a crop that the player wants harvested now ([ops 2026-12-26, for testing]) | otters' day 12.5a |
    | 15 | the table; since build 3 the workbench and the refinery are in its crafting column, the research bench in its research column | 1, 2 |
    | 16 | going to bed early for the watch of a dark night | otters' day 5.15 |
    | 17 | passing the time, posts on the road (decided 2026-12-24) | 12.8, 12.9 |
@@ -373,7 +374,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
    *Changed from the old game: urgent fuel and walls in a raid are new in it. The puller of the lever and the evacuation are gone, because the lever moves at the click and there is no safe zone; with them go four of its known holes, in which two rules took the same person from each other every tick.*
 9. `[tuned]` This list is one table in the code. No rule outside it may take an otter off a job.
    *Changed from the old game: the order was spread over the steps of a tick and had to be pieced together; all its holes sat between two of them.*
-10. `[decided 2026-12-23]` **One job by hand.** With an otter selected, a right click on a device, a plan or a damaged thing lets this otter do that one job first. *(The button for it in the window of the thing is gone since 2026-12-26: a left click on a thing lets go of the otter.)* Then the otter goes back to its own order of work. Ordinary hunger waits, and so do bedtime and the evening; hunger below 15, hunger 0 and rest 0 do not: it sees to that and comes back to the job. Otters that lie down or are called to fight are not concerned.
+10. `[decided 2026-12-23]` **One job by hand.** With an otter selected, a right click on a device, a plan or a damaged thing lets this otter do that one job first. *(Since 2026-12-26 also on a tile that is marked for digging, see `docs/OPEN_QUESTIONS.md`, FD-R8 [ops].)* *(The button for it in the window of the thing is gone since 2026-12-26: a left click on a thing lets go of the otter.)* Then the otter goes back to its own order of work. Ordinary hunger waits, and so do bedtime and the evening; hunger below 15, hunger 0 and rest 0 do not: it sees to that and comes back to the job. Otters that lie down or are called to fight are not concerned.
     - *[for testing]* A plan is one job until it is off the list, its goods included; a dish is one dish; a machine is one stint of two hours, also after 19:00. ✕ marks do not stand in the way, ✕ set afterwards does. Whoever is at it makes room; the last otter sent there counts. What was damaged and not on order is ordered with it.
     - *[for testing]* The order is off when the job cannot go on (no goods within reach, the machine stands still, a raid closes the site), when the otter is called to fight, goes down or is put on rest cure. It is refused, with the reason, when that is so from the start.
 

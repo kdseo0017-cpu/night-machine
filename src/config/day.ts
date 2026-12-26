@@ -388,8 +388,8 @@ export const dayNumbers: DayConfig = {
     mortar: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
     flame: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
     autocannon: { way: 'count', amount: 0, most: 99, steps: [1, 5] },
-    charge: { way: 'stock', amount: 0, most: 99, steps: [1, 5] }, // off [director 2026-12-24]
-    chemfuel: { way: 'stock', amount: 200, most: 999, steps: [10, 50] }, // about two thirds of a dark era with two modules
+    // Enough for one flame turret [ops, for testing]: a first generator burns only the raw fuel that this is made of.
+    chemfuel: { way: 'stock', amount: 20, most: 999, steps: [10, 50] },
     luxuryMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },
     fineMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },
     simpleMeal: { way: 'stock', amount: 0, most: 99, steps: [1, 5] },

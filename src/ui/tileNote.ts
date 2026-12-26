@@ -6,6 +6,7 @@ import { readGenerator } from '../sim/battle/generator';
 import { strengthOf } from '../sim/battle/gate';
 import { volumeOf } from '../sim/battle/goods';
 import { mountAt } from '../sim/battle/mounts';
+import { isMarked } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import type { Controls } from './controls';
 import { lastsText } from './heart';
@@ -14,7 +15,7 @@ import { partDef } from './parts';
 import { LEFT_BUTTON, RIGHT_BUTTON, escape, goodsText } from './bits';
 import { bunkerAt } from './rescueCall';
 import type { Session } from './session';
-import { deviceLine, groundLine, planKey, planText, whyOff } from './stateLines';
+import { deviceLine, digLine, groundLine, planKey, planText, whyOff } from './stateLines';
 
 /** The note about the tile under the mouse. Where a turret stands on a wall it ends with which of the two a click takes. */
 export function tileHtml(session: Session, board: Board, controls: Controls): string {
@@ -43,7 +44,7 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
     if (why) return `<span class="bad">${escape(t(`reason.${why}`))}</span>`;
   }
   const plan = controls.planAt(board, hover);
-  if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover) : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
+  if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover, controls.ground) : `${tool.kind === 'dig' ? spotHtml(board, hover) : ''}<span class="dim">${escape(t('tool.cancel'))}</span>`;
   const chosen = b.otters.find((o) => o.id === controls.sent(board));
   if (chosen) {
     const problem = controls.sendProblem(board);
@@ -75,15 +76,22 @@ function noteHtml(session: Session, board: Board, controls: Controls): string {
   return `<b>${escape(names.join(' · '))}</b>${lines.join('')}`;
 }
 
-/** The note about a tile before the hull: the rig, a rock or a vein, or goods that lie there. */
-function outsideHtml(board: Board, tile: number): string {
+/** Bare ground as a place to dig: what is in it, and how fast it comes. */
+function spotHtml(board: Board, tile: number): string {
+  const line = digLine(board, tile);
+  return line && `<b>${escape(t(`item.${board.cfg.land.bare.item}`))}</b>${line}`;
+}
+
+/** The note about a tile before the hull: the rig, a rock or a vein, or goods that lie there. `ground` = the tile of what belongs to the ground (`Controls.ground`). */
+function outsideHtml(board: Board, tile: number, ground: number): string {
   const { b, cfg, d } = board;
   const rig = hungBefore(board, tile);
   if (rig) return `<b>${escape(t(`thing.${rig.def}`))}</b>${deviceLine(board, rig)}${groundLine(board, rig)}`;
-  const old = bunkerAt(board, tile);
+  const old = bunkerAt(board, ground);
   if (old) return `<b>${escape(t('thing.bunker'))}</b>${escape(t(old === 'calls' ? 'call.title' : `bunker.${old}`))}`;
-  const kind = Object.keys(cfg.terrain)[(d.land[tile] ?? 0) - 1];
+  const kind = Object.keys(cfg.terrain)[(d.land[ground] ?? 0) - 1];
   if (kind !== undefined) return `<b>${escape(t(`thing.${kind}`))}</b>`;
   const goods = goodsText(b.stock[String(tile)]);
-  return goods && `<b>${escape(t('thing.floor'))}</b>${escape(goods)}`;
+  const spot = isMarked(board, ground) ? spotHtml(board, ground) : '';
+  return spot + (goods && `<b>${escape(t('thing.floor'))}</b>${escape(goods)}`);
 }

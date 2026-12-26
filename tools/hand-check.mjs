@@ -27,6 +27,11 @@ for (const [width, height] of sizes) {
   page.on('console', (m) => (m.type() === 'error' || /INVALID_|program not valid|shader error/i.test(m.text())) && expect(false, `console: ${m.text()}`));
   page.on('pageerror', (e) => expect(false, `page: ${e.message}`));
   const wait = (ms) => page.waitForTimeout(ms);
+  /** The view glides back to the machine. */
+  const toMachine = async () => {
+    await page.keyboard.press('c');
+    await page.waitForFunction(() => !globalThis.nightMachine.gliding());
+  };
   await page.goto(`file://${join(root, 'dist', 'night-machine.html')}#seed=8&dev`);
   await page.evaluate((p) => localStorage.setItem('night-machine-options', JSON.stringify({ painter: p, lang: 'en' })), painter);
   await page.reload();
@@ -97,7 +102,7 @@ for (const [width, height] of sizes) {
 
   // ---- armed
   await debug({ type: 'otter.arm', otter: id, on: true });
-  await page.keyboard.press('c');
+  await toMachine();
   await wait(200);
   free = await floors();
   const slid = await drag(free[0], 'right');
@@ -127,14 +132,14 @@ for (const [width, height] of sizes) {
     expect(goals.length === 5 && orders.every(Boolean) && (took < 1000 || painter === 'look'), `five orders in ${took} ms ${state}, each takes over (${orders})`);
   }
   await page.click('#pause');
-  await page.keyboard.press('c');
+  await toMachine();
   await wait(200);
   const last = (await mine(id)).order;
   expect((await drag((await floors())[0], 'left')).moved >= 25 && (await drag((await floors())[0], 'middle')).moved >= 25 && (await mine(id)).order === last && (await picked()), 'the left and the middle button move the picture and order nothing');
   await page.keyboard.down('Space');
   expect((await drag((await floors())[0], 'right')).moved >= 25 && (await mine(id)).order === last, 'so does the right one with space held');
   await page.keyboard.up('Space');
-  await page.keyboard.press('c');
+  await toMachine();
   await wait(200);
   free = await floors();
   await click(free[2]);
@@ -151,7 +156,7 @@ for (const [width, height] of sizes) {
     await page.mouse.up();
     await wait(150);
     expect((await mine(id)).order === free[3] && (await picked()), 'the right button counts while the left one drags the picture');
-    await page.keyboard.press('c');
+    await toMachine();
     await wait(200);
   }
   // Tool in hand: the first right click only puts it away.
@@ -174,7 +179,7 @@ for (const [width, height] of sizes) {
   expect((await world()).state.battle.leverDown, 'the alarm opens the generator, and its lever goes down');
   await wait(1200);
   if ((await page.locator('#pause.on').count()) === 0) await page.click('#pause');
-  await page.keyboard.press('c');
+  await toMachine();
   await wait(200);
   const { state } = await world();
   const guns = Object.entries(state.map.mount).filter(([, m]) => !m.wrecked).map(([tile]) => Number(tile));

@@ -920,16 +920,6 @@ function bedOf(ctx: Ctx, x: number, y: number, seed: number, grown: number, item
   }
 }
 
-/** A short canister with a lighter cap, standing, its middle at x, y; `size` = its height in tiles. */
-function drawCanister(ctx: Ctx, x: number, y: number, look: ItemLook, size: number): void {
-  const w = size * 0.7;
-  block(ctx, x - w / 2, y - size * 0.25, w, size * 0.75, look.face, look.light, look.dark, size * 0.1);
-  ctx.fillStyle = look.dark;
-  ctx.fillRect(x - w * 0.3, y - size * 0.5, w * 0.6, size * 0.27);
-  ctx.fillStyle = look.light;
-  ctx.fillRect(x - w * 0.22, y - size * 0.46, w * 0.44, size * 0.2);
-}
-
 /** A few lumps or bars of one item. `amount` 0-1 = how large the heap is. */
 export function drawGoods(ctx: Ctx, x: number, y: number, item: string, amount: number, seed: number): void {
   const thing = lookOf(item);
@@ -945,10 +935,6 @@ export function drawGoods(ctx: Ctx, x: number, y: number, item: string, amount: 
   const look = itemLook(item);
   const rand = scatter(seed * 17 + 5);
   const count = 1 + Math.round(5 * amount);
-  if (look.canister) {
-    for (let i = 0; i < count; i++) drawCanister(ctx, x - 0.18 + 0.18 * (i % 3) + (rand() - 0.5) * 0.04, y - 0.1 + 0.2 * Math.floor(i / 3), look, 0.24);
-    return;
-  }
   for (let i = 0; i < count; i++) {
     const r = 0.1 + 0.05 * rand();
     const a = rand() * TAU;
@@ -1390,9 +1376,7 @@ export function drawIcon(canvas: HTMLCanvasElement, def: string, w: number, h: n
   ctx.setTransform(canvas.width / (long + 0.2), 0, 0, canvas.height / (long + 0.2), 0, 0);
   ctx.clearRect(0, 0, long + 0.2, long + 0.2);
   ctx.translate(0.1 + (long - w) / 2, 0.1 + (long - h) / 2);
-  // An item that a research opens is pictured as itself.
-  if (itemLook(def).canister) drawCanister(ctx, 0.5, 0.5, itemLook(def), 0.9);
-  else if (look.shape === 'wall') drawWall(ctx, 0, 0, look, 1, 0);
+  if (look.shape === 'wall') drawWall(ctx, 0, 0, look, 1, 0);
   else if (look.shape === 'door') drawDoor(ctx, 0, 0, look, 1, 0, false, false, false);
   else if (look.shape === 'gun' || look.shape === 'tube' || look.shape === 'jet') drawMount(ctx, w / 2, h / 2, Math.min(w, h), look, -0.6, 1, 0);
   else if (look.shape === 'derrick') drawDerrick(ctx, 0, 0, [1, 0], 1, 0.5, look);

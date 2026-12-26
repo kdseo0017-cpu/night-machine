@@ -1,6 +1,11 @@
 # Checks: when to run what
 
-`npm run check` before every push, always. The table says what comes on top of it. Everything that opens a page needs `npm run build` first and a Playwright with Chromium on the machine.
+When the full `npm run check` is run:
+- documents or pictures only: not at all;
+- on a working branch: the tests of what was touched while working, and the full check once before the work is handed to the trunk's keeper;
+- on the trunk, and where a file is joined: before every push of code.
+
+The table says what comes on top of it. Everything that opens a page needs `npm run build` first and a Playwright with Chromium on the machine.
 
 | What was changed | Run | Takes here |
 |---|---|---|
@@ -8,6 +13,7 @@
 | panels, windows, words, style | `npm run fit` | 1 min |
 | what a click or key does, a window that opens, saves | `npm run behave -- <parts>`; all parts before the push | 2 min for all |
 | the picture (`src/ui/look`, `stage.ts`) | `npm run look`, and look at the sheet | 15 s for a scene, 2 min for all |
+| how the view or the ground moves, the blend of a fast game, shadows (`flow.ts`, `gl/post.ts`, `lights.ts`, `show.ts`) | `npm run rest` | 1 min |
 | an approved look: `tools/check/approved.txt` turns red | `npm run look -- stand,standRaid --base=<before>`; if the change was asked for, `npx vitest run tools/check/approved -u` | 1 to 2 min |
 | anything, before a push that others build on | `npm run look -- all --alone` | 1 min |
 | a file for the director | `npm run fit -- all all`, `npm run look -- all --base=<the last file's commit>`, `npm run behave -- all 1280x720 look`, `npm run behave -- all 1280x720 plain` | half an hour, 20 min of it the walk with `look` |
@@ -41,7 +47,7 @@ The letters are not the player's. The page asks for Pretendard, then Malgun Goth
 
 ## `npm run behave -- [parts] [size] [painter]`
 
-The parts of `tools/browser-check.mjs`, each in a browser of its own, side by side: first, day, table, dawn, hand, growth, base, outside, raid, chase, fight, dark, still, lost. Real mouse, real keys. Only failures are printed; `VERBOSE=1` prints every question and its second. `CHECK_JOBS=2` when something else needs the machine.
+The parts of `tools/browser-check.mjs`, each in a browser of its own, side by side: first, day, table, dawn, hand, growth, base, gun, outside, raid, chase, fight, dark, still, lost. Real mouse, real keys. Only failures are printed; `VERBOSE=1` prints every question and its second. `CHECK_JOBS=2` when something else needs the machine.
 With `look` or `plain` as the third word it draws for real and leaves its pictures in `dist/shots`: 20 and 4 minutes for all parts. The hours nobody looks at fly by there too; `tools/browser-check.mjs` called by itself plays them out as before.
 A blind page still has its 3D painter, so what lies under the mouse is worked out as in the game. That costs little: with all 3D switched off in the browser the whole walk took 107 s instead of 112.
 Without a picture it cannot see that a thing is drawn wrongly or not at all, how long a picture takes, or a fault that needs the slowness of real drawing. The hours do not end at the same tick every time, so a fault that hangs on the hour is found in some runs only: the panel of research is a line too long when it says that nobody works there.
@@ -51,6 +57,11 @@ Without a picture it cannot see that a thing is drawn wrongly or not at all, how
 Eleven fixed scenes (`tools/check/still.mjs`): base, walls, raid, driving, dark, windows, the light picture of four of them (baseLight, raidLight, drivingLight, darkLight), and the raid in the plain one. The clock and the dice stand still, and the picture is taken after the same number of frames, so the same page gives the same picture. The commit is built once and kept in `dist/look`, and so is every picture. With `--alone` nothing is compared: it only asks whether every scene is drawn at all, in the high and in the light picture. In both runs every shader is asked after, also in the light picture, where the game itself does not ask; the card must not refuse anything that is drawn, nor lose the picture. `dist/look/sheet.png` has a row for each scene that differs: before, after, and where. Without names it takes the scenes the changed files can touch (table `TOUCHES` in `tools/look.mjs`). It fails by itself when a picture is black, when the page reports an error, or when triangles have vanished and the picture with them although the rules are the same; fewer triangles alone, or with other rules, are only told. Whether a change is good is for the eye.
 Two more scenes are a stand: one of everything the director has approved, each from near in a picture of its own and judged by itself. `stand` has the walls, doors, turrets, racks, bed, generator, rig, smelter and an otter, from the scene `four` of `tools/look-scenes.ts` at noon; `standRaid` has the flame turret and both monsters by day. Nothing walks there. Wall and light around a thing are in its picture, so a neighbour's shadow may show.
 It cannot see what moves wrongly, what goes wrong later than a second and a half into a scene (lamps that burn out), what stands in none of the scenes, or a difference below 8 of 255 or 0.01 % of the picture. When the rules differ too, things stand elsewhere, and the sheet shows that as well.
+
+## `npm run rest [-- light,low,high]`
+
+What rests on the screen while the machine drives must not tremble. `tools/rest-check.mjs` films the scene `driving` by hand in uneven pictures (33, 50, 40, 67 ms) and compares each with the one before: the ground ahead of the machine at 12x and at 1x, and a wall of the machine at 12x after C, when the view goes along. No pixel may change by more than 12 of 255. Light and high unless told otherwise. It was made after the ground trembled at 12x (2026-12-26), which no still picture can show.
+It cannot see whether what moves looks good, nor signs of the page over the picture; those have tests of their own (`view.test.ts`, `groundsigns.test.ts`).
 
 ## `tools/check/approved.txt`
 
@@ -74,6 +85,7 @@ In `dist`, by themselves the last three of each: saves by rules (`scenes`), page
   | dawn | saves |
   | hand | steps laid in one drag, orders to an otter by right click and by button |
   | growth | workbench, turrets, research bench, projects, refinery, fuel |
+  | gun | autocannon: lock, block of walls, mounting, card, save and load, fire |
   | base | the generator's second tier, a second module, more rigs, the way to shale |
   | outside | selecting outside, digging, waiting, driving, arriving |
   | raid | alarm, planning in a raid, turrets off and on, the note after it, the log, repairs |

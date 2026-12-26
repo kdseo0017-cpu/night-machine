@@ -1,7 +1,7 @@
 /** Drawing the first otters, and what a talent does to learning (docs/design/power-research-craft-skills.md, 11 and 12; DECISIONS 2026-12-22, addendum 4). */
 import { describe, expect, it } from 'vitest';
-import { battleConfig, COLUMNS, crewNumbers, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES, SKILLS, type JobId, type Skill, type Span } from '../../config';
-import { bindRng, hashWorld, loadWorld, Recorder, replay, saveWorld } from '../../core';
+import { battleConfig, COLUMNS, crewNumbers, crewTables, FURS, JOBS, MARKINGS, OTTER_NAMES, PATCHES, SKILLS, type JobId, type Skill, type Span } from '../../config';
+import { bindRng, configHash, hashWorld, loadWorld, Recorder, replay, saveWorld } from '../../core';
 import { createGameSim } from '..';
 import type { GameCommand } from '../types';
 import { readBattle, type Battle } from './battle';
@@ -271,6 +271,24 @@ describe('the chosen otters', () => {
       const world = sim.createWorld(4);
       expect([bad, sim.order(world, [{ type: 'crew.choose', crew: bad } as GameCommand]).rejected.map((r) => r.reason)]).toEqual([bad, ['badPayload']]);
       expect(hashWorld(world)).toBe(hashWorld(sim.createWorld(4)));
+    }
+  });
+});
+
+/** The fourth otter is drawn in the run, so a run and its record hang on these tables. */
+describe('what a draw goes by', () => {
+  it('is part of the config, its order as well, and a record of another draw is refused', () => {
+    expect(battleConfig.crew).toEqual({
+      numbers: crewNumbers, skills: SKILLS, jobs: Object.entries(JOBS), names: OTTER_NAMES, furs: Object.entries(FURS), patches: PATCHES, markings: MARKINGS,
+    });
+    const recorder = new Recorder(sim, sim.createWorld(4));
+    recorder.step([]);
+    const { log } = recorder;
+    for (const [table, value] of Object.entries(crewTables)) {
+      const crew = { ...crewTables, [table]: Array.isArray(value) ? [...value].reverse() : { ...N, age: { ...N.age, to: N.age.to + 1 } } };
+      const other = { ...battleConfig, crew } as typeof battleConfig;
+      expect([table, configHash(other) === configHash(battleConfig)]).toEqual([table, false]);
+      expect(() => replay(createGameSim(other), log)).toThrow();
     }
   });
 });

@@ -521,7 +521,7 @@ export class Deck {
       // While the next deck is under way the scene may have other lines already than those that lie here.
       const line = scene.lines[i]?.tile === tile ? scene.lines[i] : scene.lines.find((l) => l.tile === tile);
       const { much, awake } = load(tile);
-      const k = Math.max(line ? scene.current(line) : 0, scene.down ? awake : 0);
+      const k = Math.max(line ? scene.current(line) : 0, scene.down ? awake * scene.source : 0);
       // The pulse runs on past the end, or it would stay standing there.
       this.filled[i] = k <= 0 ? -1 : k * (length + 3);
       this.bright[i] = (much < 0 ? LINE.off + (LINE.idle - LINE.off) * (1 + much) : LINE.idle + (LINE.fires - LINE.idle) * much) * scheme.light.line;

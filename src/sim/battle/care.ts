@@ -118,9 +118,7 @@ function danger(g: Board): Set<TileIndex> {
 export function holdsPost(g: Board, o: Otter): boolean {
   if (!g.b.raid || !isCalled(g, o) || o.down || o.outfit !== 'gear') return false;
   if (o.order >= 0) return true;
-  // One that fetches a charge comes back to its place.
-  const post = o.refill >= 0 ? o.refill : o.post;
-  return post >= 0 && (post !== at(g, o) || g.b.objects.some((x) => x.tile === post && objectDef(g.cfg, x).firingStep));
+  return o.post >= 0 && (o.post !== at(g, o) || g.b.objects.some((x) => x.tile === o.post && objectDef(g.cfg, x).firingStep));
 }
 
 /** Does it stand still for its own wound? One that is called, sent, helps or is outside walks on meanwhile. */

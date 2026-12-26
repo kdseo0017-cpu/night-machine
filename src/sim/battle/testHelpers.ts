@@ -6,7 +6,7 @@ import { createGameSim } from '..';
 import type { GameCommand, GameEvent } from '../types';
 import { IdleWatch, StuckWatch, checkBattle, checkBattleStep, checkFaults, checkHeat, checkMaking, checkPower, checkStrikes, markBattle, type BattleMark } from './invariants';
 import { makeObject } from './jobs';
-import { checkHome } from './invariants.skills';
+import { checkHome, checkShares, homeInRaid } from './invariants.skills';
 import { readBattle, type Battle, type Board } from './battle';
 import { newCrop } from './crops';
 import { footprint, frontOf, objectDef } from './derive';
@@ -192,16 +192,17 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
   if (miner) miner.marks.research = miner.marks.mining;
   const stuck = new StuckWatch(config);
   const idle = new IdleWatch();
-  const guard = (mark: BattleMark, events: GameEvent[]): void => {
+  const guard = (mark: BattleMark, home: number | null, events: GameEvent[]): void => {
     const g = world.clock.tick % 30 === 0 ? readBattle(sim, world) : null;
-    const broken = [...stuck.check(world), ...(g ? idle.check(g) : []), ...checkBattle(world, config, true, stuck.known), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config), ...checkHome(mark, readBattle(sim, world) as Board)];
+    const broken = [...stuck.check(world), ...(g ? idle.check(g) : []), ...checkBattle(world, config, true, stuck.known), ...checkBattleStep(mark, world, config), ...checkFaults(events), ...checkMaking(mark, events, world, config), ...checkHeat(mark, events, world, config), ...checkStrikes(events, config), ...checkPower(events, world, config), ...checkHome(mark, readBattle(sim, world) as Board), ...checkShares(home, readBattle(sim, world))];
     if (broken.length > 0) throw new Error(`tick ${world.clock.tick}: ${broken.join('; ')}`);
   };
   const step = (...commands: GameCommand[]): GameEvent[] => {
     const mark = markBattle(b, world, config);
+    const home = homeInRaid(readBattle(sim, world));
     const r = sim.step(world, commands);
     if (r.rejected.length > 0) throw new Error(`rejected: ${r.rejected.map((x) => `${x.command.type} ${x.reason}`).join(', ')}`);
-    guard(mark, r.events);
+    guard(mark, home, r.events);
     return r.events;
   };
   const until = (done: () => boolean, limit: number): GameEvent[] => {
@@ -227,8 +228,9 @@ export function bench(seed = 1, over: Partial<BattleConfig> = {}): Bench {
     until,
     reason: (command) => {
       const mark = markBattle(b, world, config);
+      const home = homeInRaid(readBattle(sim, world));
       const r = sim.step(world, [command]);
-      guard(mark, r.events);
+      guard(mark, home, r.events);
       return r.rejected[0]?.reason ?? null;
     },
     seconds: (s) => Math.round(s * config.tickRate),

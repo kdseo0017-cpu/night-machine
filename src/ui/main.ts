@@ -17,6 +17,8 @@ import type { GameCommand, GameEvent } from '../sim/types';
 import { landAt } from '../sim/battle/derive';
 import { isBound } from '../sim/battle/travel';
 import { calendarTick, type Sky } from '../sim/battle/calendar';
+import { fuelRate, standingRate } from '../sim/battle/devices';
+import { outputOf } from '../sim/battle/tier';
 import { parseRecord, Session, type NewRun, type RecordFile, type SlotFile } from './session';
 import { Show } from './show';
 import { rackShown } from './racks';
@@ -85,10 +87,9 @@ const hud = new Hud(
     show: ({ otter, tile, spot }) => {
       const at = otter === undefined ? undefined : session.spot('otter', otter);
       const { width } = session.world.state.map;
-      const { camera } = show;
-      if (at) [camera.x, camera.y] = [at.x + 0.5, at.y + 0.5];
-      else if (spot) [camera.x, camera.y] = [spot.x, spot.y];
-      else if (tile !== undefined) [camera.x, camera.y] = [(tile % width) + 0.5, Math.floor(tile / width) + 0.5];
+      if (at) show.goTo(at.x + 0.5, at.y + 0.5, session);
+      else if (spot) show.goTo(spot.x, spot.y, session);
+      else if (tile !== undefined) show.goTo((tile % width) + 0.5, Math.floor(tile / width) + 0.5, session);
     },
     window: (name) => openWindow(name),
     closeMenu: () => closeMenu(),
@@ -222,7 +223,6 @@ function begin(from: NewRun | RecordFile | SlotFile): void {
   due = null;
   hud.window = '';
   held = null;
-  aiming = null;
   controls.reset();
   show.settle(session);
   painter.settle(session);
@@ -243,27 +243,6 @@ function hold(): void {
 function letGo(): void {
   if (held) session.paused = held.paused;
   held = null;
-}
-
-/** While the shockwave launcher is aimed the clock stands (docs/design/raids-screen.md, 3.4.2); speed and pause come back afterwards. */
-let aiming: { paused: boolean; speed: number } | null = null;
-
-function aimHolds(): void {
-  const board = session.board();
-  const aim = controls.aimed(board);
-  if (aim && 'otter' in aim.by) {
-    if (!aiming) {
-      aiming = { paused: session.paused, speed: session.speed };
-      session.paused = true;
-    }
-    show.hold(aim.by.otter, aim.by.angle);
-  } else if (aiming) {
-    // A window that has opened in the meantime holds the clock itself, and gives it back.
-    if (held) held.paused = aiming.paused;
-    else session.paused = aiming.paused;
-    session.speed = aiming.speed;
-    aiming = null;
-  }
 }
 
 function openWindow(name: WindowId): void {
@@ -482,11 +461,10 @@ const togglePause = (): void => {
   // Whoever lets the game go on is done with the options.
   if (!byId('menu').hidden) {
     closeMenu();
-    if (!aiming) session.paused = false;
+    session.paused = false;
     return;
   }
-  // The clock stands for as long as the launcher is aimed.
-  if (aiming || held || session.world.over) return;
+  if (held || session.world.over) return;
   session.paused = !session.paused;
 };
 const setSpeed = (speed: number): void => {
@@ -495,7 +473,6 @@ const setSpeed = (speed: number): void => {
   ran?.picked();
   // A pause stays a pause (docs/design/raids-screen.md, 1.7.1).
   session.speed = speed;
-  if (aiming) aiming.speed = speed;
 };
 
 on('start', () => startNew('beginning'));
@@ -732,11 +709,8 @@ function point(e: { clientX: number; clientY: number; altKey?: boolean }): Seen 
 function aim(): Seen {
   const k = pixelRatio();
   const seen = painter.see(session, mouse.x * k, mouse.y * k);
-  const { map: { width, height }, battle } = session.world.state;
-  // Where the machine is to go is a place on the ground, and between two tiles the ground is already on its way.
-  const ahead = controls.tool.kind === 'drive' && battle ? { x: battle.travel.x - session.ground.x, y: battle.travel.y - session.ground.y } : { x: 0, y: 0 };
-  const [x, y] = [Math.floor(seen.x - ahead.x), Math.floor(seen.y - ahead.y)];
-  controls.hover = x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1;
+  const { map, battle } = session.world.state;
+  controls.point(seen, battle ? { x: battle.travel.x - session.ground.x, y: battle.travel.y - session.ground.y } : { x: 0, y: 0 }, map);
   controls.monster = seen.monster;
   controls.body = seen.body;
   return seen;
@@ -771,8 +745,7 @@ view.addEventListener('pointermove', (e) => {
   // down on: things are moved from their panel only [director 2026-12-25].
   if (press.down && press.moved && !press.painting && !press.marking && !press.wipe && !press.sent && (press.pan || controls.tool.kind === 'hand')) {
     const k = pixelRatio();
-    show.along = false;
-    show.camera.pan((e.clientX - mouse.x) * k, (e.clientY - mouse.y) * k);
+    show.pan((e.clientX - mouse.x) * k, (e.clientY - mouse.y) * k);
   }
   const to = point(e);
   // While another button is down, for one that drags the view, a press comes as a move.
@@ -802,7 +775,7 @@ view.addEventListener('pointercancel', () => {
 });
 view.addEventListener('pointerleave', () => {
   mouse.over = false;
-  if (!press.down) controls.hover = controls.monster = controls.body = -1;
+  if (!press.down) controls.away();
 });
 // The browser's own menu never opens, wherever the button is let go.
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -813,7 +786,7 @@ view.addEventListener(
     const k = pixelRatio();
     // A notch counts 100 here; a touchpad sends many small steps, which add up to the same.
     const notches = e.deltaMode === 0 ? Math.max(-1, Math.min(1, e.deltaY / 100)) : Math.sign(e.deltaY);
-    show.camera.zoom(ZOOM ** notches, e.clientX * k, e.clientY * k);
+    show.zoom(ZOOM ** notches, e.clientX * k, e.clientY * k);
   },
   { passive: false },
 );
@@ -935,12 +908,11 @@ function step(real: number, now: number, unseen = false): void {
   show.empty = startScreen.isOpen;
   show.camera.keepOn(session.world.state.map.width, session.world.state.map.height);
   controls.follow(session.board());
-  aimHolds();
   show.lids.clicked = rackShown(session.board(), controls.inspected, controls.floor);
   show.update(session, real);
   controls.slide(show.slid.x, show.slid.y);
   // Under a mouse that stands still the ground passes, and monsters run while turrets or an otter are to be sent at them.
-  if (mouse.over && (show.passed.gone !== 0 || controls.guns(session.board()).length > 0 || controls.sends(session.board()))) aim();
+  if (mouse.over && (show.passed.gone !== 0 || show.slid.x !== 0 || show.slid.y !== 0 || controls.guns(session.board()).length > 0 || controls.sends(session.board()))) aim();
   // The turret in hand pushes one out of the power: one click, and again only when there are more turrets or it was held where all fit.
   const gauge = controls.gauge(session);
   if (controls.tool.kind === 'hand' || gauge?.breaks === false) broke = -1;
@@ -957,7 +929,7 @@ function step(real: number, now: number, unseen = false): void {
     painter.draw(session, signs, drawn.unseen);
     if (!show.empty) overlay.draw(painter, show, session, signs, controls, hud.textBottom * pixelRatio(), session.playback ? null : hud.layers.shown(session.board(), controls.tool));
     hud.single(overlay.arrowBelowText);
-    waySigns.update(session.board(), session.world.clock.tick, show.camera, started, controls.tool.kind === 'drive');
+    waySigns.update(session.board(), session.world.clock.tick, show, started, controls.tool.kind === 'drive');
     drawn = { count: drawn.count + 1, at: now, unseen: 0 };
     painted = performance.now() - from;
   }
@@ -991,10 +963,11 @@ requestAnimationFrame(frame);
   /** The rectangle around the whole machine. */
   box: () => ({ ...session.board().d.box }),
   hash: () => hashWorld(session.world),
-  /** The numbers of the calendar and of the drive, so that a check need not know them. */
+  /** The numbers of the calendar, of the fuel that an hour takes and of the power, so that a check need not know them. */
   calendar: () => {
-    const { era, time, fuel } = session.board().cfg;
-    return structuredClone({ era, time, fuel });
+    const board = session.board();
+    const { era, time } = board.cfg;
+    return structuredClone({ era, time, standing: standingRate(board), driving: fuelRate(board), output: outputOf(board), toDark: session.sky.toDark / session.hourTicks });
   },
   /** Where the monsters are seen, by id: they glide between their tiles. */
   monsters: () => [...show.monsters].map(([id, { x, y }]) => ({ id, x, y })),
@@ -1004,11 +977,14 @@ requestAnimationFrame(frame);
     const { d, cfg } = session.board();
     return [...d.land.keys()].flatMap((tile) => (d.land[tile] === 0 ? [] : [{ x: tile % d.width, y: Math.floor(tile / d.width), item: landAt(d, cfg, tile)?.item ?? '' }]));
   },
+  /** Is the view still on its way to a place it was sent to? */
+  gliding: () => show.motion.gliding,
   // Debug commands work only in the developer mode.
   ...(DEV
     ? {
         send: (command: GameCommand) => session.send(command),
         look: (view: number, x: number, y: number) => {
+          show.motion.hold();
           Object.assign(show.camera, { view, x: session.board().b.deck.x + x, y: session.board().b.deck.y + y });
         },
         rare: (ms: number) => {

@@ -13,8 +13,7 @@ import { asksNothing } from './food';
 import { placeModule } from './modules';
 import { cureOver, wake } from './needs';
 import { orderStop } from './wounds';
-import { endRefill, interrupt, outfitFor, putDownLoad, sendForCharge } from './otters';
-import { orderShock } from './shock';
+import { interrupt, outfitFor, putDownLoad } from './otters';
 import { markDig } from './outside';
 import { columnOf, columnOfErrand } from './work';
 import { canFollow } from './ways';
@@ -76,8 +75,6 @@ type BattleCommand = Extract<
   | 'crop.power'
   | 'crop.harvest'
   | 'module.place'
-  | 'otter.shock'
-  | 'otter.charge'
   | 'turret.aim'
   | 'turret.hold'
   | 'otter.aim'
@@ -221,7 +218,6 @@ function armOtter(g: Battle, id: number, on: boolean): CommandResult {
   if (o.down) return no('otterDown');
   if (o.armed === on) return no('unchanged');
   o.armed = on;
-  endRefill(o);
   // One that is released finishes the walk it was sent on, as when the lever goes up [director].
   if (on || o.order === at(g, o)) o.order = -1;
   // With the lever down it wears its gear anyway.
@@ -384,7 +380,9 @@ function setDiet(g: Battle, id: number, diet: Diet): CommandResult {
 const SHIFTS: readonly Shift[] = ['day', 'night'];
 const DIETS: readonly Diet[] = ['normal', 'sparing', 'luxury'];
 const ACTIVITIES: readonly Activity[] = ['normal', 'overwork', 'cure'];
-const tilesOk = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= 1000 && v.every(isInt);
+/** The most tiles one command may name: a guard like the next one, more than a frame over all the ground within reach. */
+const MOST_TILES = 20000;
+const tilesOk = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= MOST_TILES && v.every(isInt);
 
 /** The most monsters a debug raid may have: a guard against commands no machine could run. */
 const MOST_MONSTERS = 500;
@@ -412,8 +410,6 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
       return OK;
     }),
   'lever.set': (ctx, cmd) => (typeof cmd.down !== 'boolean' ? BAD : inBattle(ctx, (g) => setLever(g, cmd.down))),
-  'otter.shock': (ctx, cmd) => (!isInt(cmd.otter) || !isInt(cmd.wall) ? BAD : inBattle(ctx, (g) => orderShock(g, cmd.otter, cmd.wall))),
-  'otter.charge': (ctx, cmd) => (!isInt(cmd.otter) ? BAD : inBattle(ctx, (g) => sendForCharge(g, cmd.otter))),
   'turret.aim': (ctx, cmd) => (!tilesOk(cmd.tiles) || !isInt(cmd.monster) ? BAD : inBattle(ctx, (g) => orderAim(g, cmd.tiles, cmd.monster))),
   'turret.hold': (ctx, cmd) => (!tilesOk(cmd.tiles) || !isInt(cmd.place) ? BAD : inBattle(ctx, (g) => orderPlace(g, cmd.tiles, cmd.place))),
   'otter.aim': (ctx, cmd) => (!tilesOk(cmd.otters) || !isInt(cmd.monster) ? BAD : inBattle(ctx, (g) => orderShots(g, cmd.otters, cmd.monster))),
@@ -423,7 +419,6 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
     return inBattle(ctx, (g) => {
       g.b.stance = cmd.stance;
       for (const o of g.b.otters) {
-        endRefill(o);
         o.order = -1;
         // Whoever is changing clothes finishes that first.
         if (o.outfit === 'gear' && g.b.leverDown) o.post = -1;
@@ -467,8 +462,6 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
       ? BAD
       : inBattle(ctx, (g) => {
           const why = orderHelp(g, cmd.otter, cmd.patient);
-          const o = g.b.otters.find((x) => x.id === cmd.otter);
-          if (!why && o) endRefill(o);
           return why ? no(why) : OK;
         }),
   'crop.mark': (ctx, cmd) => 

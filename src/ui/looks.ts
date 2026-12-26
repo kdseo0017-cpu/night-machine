@@ -78,8 +78,6 @@ export interface ItemLook {
   face: string;
   light: string;
   dark: string;
-  /** Lies and is pictured as small canisters, not as lumps. */
-  canister?: boolean;
 }
 
 const ITEM_LOOKS: Record<string, ItemLook> = {
@@ -89,7 +87,6 @@ const ITEM_LOOKS: Record<string, ItemLook> = {
   ore: { face: '#ff8f38', light: '#ffd3a0', dark: '#6d483a' },
   stone: { face: '#939495', light: '#cfd0cf', dark: '#5a5c5f' },
   steel: { face: '#a3b4c1', light: '#e8f0f6', dark: '#5b6b79' },
-  charge: { face: '#d8c477', light: '#f4e6a4', dark: '#6b5b2e', canister: true },
   turret: { face: '#a3aeb8', light: '#c9d3dc', dark: '#4b545d' },
   mortar: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
   flame: { face: '#a3aeb8', light: '#dfe6ec', dark: '#414950' },
@@ -163,14 +160,6 @@ const ITEM_SIGNS: Record<string, (look: ItemLook) => string> = {
       [light, 'M2 1h7v4H7V3H4v2H2zM2 5h9l1 1H2z'],
       ['#8793a0', 'M4 8.5L5.5 7 8.5 10l3-3L13 8.5 10 11.5l3 3L11.5 16l-3-3-3 3L4 14.5l3-3z'],
       [face, 'M11 5l2-3 4 3-2 3z'],
-    ),
-  // A short canister with a lighter cap.
-  charge: ({ face, light, dark }) =>
-    flat(
-      [dark, 'M3 8l2-2h1V1h6v5h1l2 2v8l-2 2H5l-2-2z'],
-      [light, 'M7 2h4v4H7z'],
-      [face, 'M4 8.5L5.5 7h7L14 8.5v7L12.5 17h-7L4 15.5z'],
-      ['#ffc23a', 'M4 11h10v2.5H4z'],
     ),
   // The guns as goods: the iron dome on its ring with the thick barrel, the steel box with the tube that leans out of it.
   turret: ({ face, light, dark }) =>

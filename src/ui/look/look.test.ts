@@ -549,7 +549,7 @@ describe('the picture of the guns', () => {
     for (const w of Object.values(cfg.weapons)) expect(wakes(w)).toBeLessThan(w.shotSeconds);
   });
 
-  it('a shockwave moves monsters from where they were seen to where they are, dazed for its time', () => {
+  it('a wave of air moves monsters from where they were seen to where they are, dazed for its time', () => {
     const session = new Session({ seed: 3, start: 'lastDay' });
     session.send({ type: 'debug.raid', count: 4 });
     session.frame(0.1);
@@ -562,7 +562,7 @@ describe('the picture of the guns', () => {
     const seen = { x: v.x, y: v.y };
     // It stands still where the wave has put it.
     Object.assign(m, { x: m.x + 2, toX: m.x + 2, toY: m.y, cost: 0, progress: 0, wake: session.world.clock.tick + 2 * config.tickRate });
-    show.wave({ otter: b.otters[0]?.id ?? 0, from: { x: seen.x - 2, y: seen.y }, angle: 0, reach: 4.5, wide: 5, still: 2, pushed: [{ id: m.id, dx: 2, dy: 0 }] });
+    show.wave({ from: { x: seen.x - 2, y: seen.y }, angle: 0, reach: 4.5, wide: 5, still: 2, pushed: [{ id: m.id, dx: 2, dy: 0 }] });
     session.speed = 1;
     let far = seen.x;
     for (let f = 0; f < 60; f++) {

@@ -122,7 +122,7 @@ Holds for the drill, smelter, refinery, workbench and research bench. The stove 
 
 ## 4. The generator's fuel store
 
-*(Changed 2026-12-26, addendum 46.)* The generator and the engine burn from this one store. On the screen the two fuels are called raw fuel (shale) and refined fuel (chemfuel). A tier 1 generator takes raw fuel only. Tier 2 takes both, shows both amounts, and the player chooses "refined first" or "raw only". The choice rules which is brought and burnt first; with "raw only" nobody brings refined fuel, and what is in there already is burnt last. The generator never stops while any fuel is in it. While it stands still otters may bring fuel, and the machine can drive on it.
+*(Changed 2026-12-26, addendum 46.)* The generator and the engine burn from this one store. On the screen the two fuels are called raw fuel (shale) and refined fuel (chemfuel). A tier 1 generator takes raw fuel only. Tier 2 takes both, shows both amounts, and the player chooses "refined first", which it starts with *[ops, for testing]*, or "raw only". The choice rules which is brought and burnt first; with "raw only" nobody brings refined fuel, and what is in there already is burnt last. The generator never stops while any fuel is in it. While it stands still otters may bring fuel, and the machine can drive on it.
 
 When refilling starts, who goes, who is woken and "fill up now" stand in the work document (section 3). Here: how much the machine burns, what goes in, and the switch.
 
@@ -195,9 +195,8 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Mortar *(made here since 2026-12-24, addendum 30)* | 80 steel, 6 components *(decided 2026-12-24)* | 120 s | Mortar | 25 *([Claude, for testing]; 46 before)* |
 | Flame turret *(made here since 2026-12-24, addendum 33)* | 30 steel, 1 component, 20 chemfuel *(director 2026-12-25)* | 90 s | Refinery | 25 |
 | Autocannon *(2026-12-26, addendum 50)* | 160 steel, 12 components *(director 2026-12-26)* | 240 s | Autocannon | 25 *[Claude, for testing]* |
-| Launcher charge | 5 chemfuel | 30 s | Shockwave launcher | 1 |
 
-`[gap]` The launcher itself is not made: from the end of its research on it belongs to every set of combat gear. Charges are hauled to the combat rack; how many wait there is in raids and screen 3.4.10.
+*(The charge of the otters' shockwave launcher stood here until the director took the weapon out on 2026-12-26; raids and screen 3.4.)*
 
 13. `[tuned]` Component crafting needs no research.
     *Changed from the old game: it cost 8 hours of research there. The director's list of six projects does not contain it, and components are needed for the second generator tier.*
@@ -242,9 +241,10 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Concrete | 16 | – | reinforced concrete walls *(added with the order for build 3; offered from stage 3)* |
 | Grow lights | 16 | – | potatoes, and with them luxury meals |
 | Medical bed | 12 | – | medical bed, sick room bonus *(offered from build 3, stage 4: director, 2026-12-25)* |
-| Shockwave launcher | 24 | Refinery | launcher charges |
 | Generator tier 2 | 48 | – | the upgrade of section 9 |
 | Autocannon | 24 | Generator tier 2 | autocannon *(director 2026-12-26, addendum 50)* |
+
+*(The shockwave launcher, 24 hours after the refinery, was taken out on 2026-12-26 by the director; raids and screen 3.4.)*
 
 `[gap]` A project is offered only from the build in which what it opens can be used. Otherwise it would be a trap: the old game listed several things that were never made.
 
@@ -313,7 +313,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 6. `[old]` Needed for the next level, 0→1 to 11→12: 680, 1768, 3536, 5984, 8840, 10880, 12920, 14960, 18360, 22440, 31280, 46240. Surplus carries over, and one gain may bring several levels.
 7. `[old]` At the highest level of a talent experience is kept only up to what the last step had cost: 10,880, 18,360 or 46,240.
 8. `[old]` Skills never fade.
-9. `[tuned]` **Shooting:** 16 × the gun's normal time between shots in seconds, for each shot fired, hit or miss: 10 for the otter gun, which fires once in 0.625 s since 2026-12-26 (16 and once a second before), so a second of shooting teaches as much as it did. Mood and injuries do not change it. The launcher gives nothing.
+9. `[tuned]` **Shooting:** 16 × the gun's normal time between shots in seconds, for each shot fired, hit or miss: 10 for the otter gun, which fires once in 0.625 s since 2026-12-26 (16 and once a second before), so a second of shooting teaches as much as it did. Mood and injuries do not change it.
    *Changed from the old game: same amount per real second. It hangs on the shot and not on game hours, because raids are short. It cannot be farmed, since a raid has a fixed number of monsters. At about 23 shots a raid that is about 370 a raid and 4,400 in 30 days, before talent; the old game gave about 3,600.*
 10. `[old]` **Medicine,** in one sum when done: stopping one's own bleeding 300, somebody else's 400, carrying somebody to a bed 150, feeding 100. Carrying and feeding count from build 3, bleeding from build 4.
 

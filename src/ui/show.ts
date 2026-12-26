@@ -18,7 +18,8 @@ import { isBound } from '../sim/battle/travel';
 import { stepOf } from '../sim/battle/raise';
 import type { BattleState, Otter, StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
-import { Camera } from './camera';
+import { Camera, outOfSight } from './camera';
+import { ViewMotion } from './viewMotion';
 import { DIMMEST, LeverScene } from './lamps';
 import { lookOf } from './looks';
 import type { Cues } from './painter';
@@ -93,7 +94,7 @@ export interface MonsterView {
   beat: number;
   /** Seconds it has been on its way: turns its steps. */
   walked: number;
-  /** A shockwave throws it from here to where the world has it. */
+  /** A wave of air throws it from here to where the world has it. */
   shove: { x: number; y: number; age: number } | null;
   /** Seconds for which it is still dazed by it. */
   stun: number;
@@ -174,9 +175,11 @@ export interface Raised {
   blow: number;
 }
 
-/** One wave of the shockwave launcher. The firing range (tools/range) sends some too, to show its picture. */
+/**
+ * A wave of air that pushes monsters back. No weapon of the game sends one since the launcher was taken out [director 2026-12-26]; its
+ * picture is kept for the pulse emitter, and the firing range (tools/range) shows it.
+ */
 export interface ShockWave {
-  otter: number;
   from: Spot;
   angle: number;
   /** Tiles it reaches from the muzzle, and how wide it is there. */
@@ -192,9 +195,6 @@ const STILL: Driven = { x: 0, y: 0, gone: 0 };
 
 /** How a shockwave runs: seconds until it is over, how it slows down, and seconds that those it strikes slide. [Claude, for testing] */
 const BLOW = { seconds: 0.42, slows: 2.2, slide: 0.42 };
-/** Tiles from the muzzle to the end of the last row beyond it; seconds an otter still holds its launcher up. */
-const PAST_ROWS = 1.5;
-const HELD = 1.2;
 /** Tiles the front has come after `age` seconds. */
 export const waveFront = (age: number, reach: number): number => reach * (1 - (1 - Math.min(1, age / BLOW.seconds)) ** BLOW.slows);
 /** Seconds until it is `far` tiles away. */
@@ -251,6 +251,7 @@ export function surge(t: number): number {
 
 export class Show {
   readonly camera = new Camera();
+  readonly motion = new ViewMotion();
   /** What the panels cover in a small window; null = a window with the usual room for them. */
   covered: Edges | null = null;
   private coverKey = '';
@@ -282,10 +283,14 @@ export class Show {
   ground: Driven = STILL;
   /** What it has driven since the last frame: the ground went by the other way. */
   passed: Driven = STILL;
-  /** How far the view went along with the ground since the last frame, in tiles of the map. */
+  /** How far the view was carried since the last frame, in tiles of the map: all that moves it but the player's hand. The picture is blended by it (look/flow.ts). */
   slid: Spot = { x: 0, y: 0 };
-  /** C was pressed on the way: the view goes along with the machine until the player drags it or the machine has arrived. */
+  /** C was pressed on the way: the view goes along with the machine until that is out of the picture or has arrived. */
   along = false;
+  /** The machine is out of the picture: the view does not go along with it. */
+  private lost = false;
+  /** The player has moved the view since the last frame. */
+  private touched = false;
   /** Does it drive up or down rather than across? */
   upright = false;
   /** Seconds of the battle that passed since the last frame: 0 while it is paused. */
@@ -299,9 +304,11 @@ export class Show {
   }
   /** Seconds since the generator was raised a tier. */
   private raised = Infinity;
-  /** How hard the generator burns while it starts on its new tier, 1 at any other time. */
+  /** 0-1: does the generator run? Its fire dies down and comes up in about a second. [Claude, for testing] */
+  burning = 1;
+  /** How hard the generator burns: 1 while it runs, 0 once it has stopped, and up and down while it starts on a new tier. */
   get surge(): number {
-    return surge(this.raised);
+    return surge(this.raised) * this.burning;
   }
   /** The generator has its new tier, but its light is still sinking: the picture changes when that is done. */
   get changing(): boolean {
@@ -333,18 +340,18 @@ export class Show {
     this.otters.clear();
     this.wallHits.clear();
     this.raisedWalls.clear();
-    this.launchers.clear();
-    this.lowers.clear();
     this.lids.settle();
     this.levels.clear();
     this.raised = Infinity;
+    this.burning = this.scene.source = b.fuel.running ? 1 : 0;
     this.shells = [];
     this.bullets = [];
     this.ghosts = [];
     this.ground = session.ground;
     this.passed = STILL;
     this.slid = { x: 0, y: 0 };
-    this.along = false;
+    this.along = this.lost = this.touched = false;
+    this.motion.stop();
     this.gloom = b.era.dark ? 1 : 0;
     this.scene.settle(b.leverDown);
     this.wokenBefore = new Set(b.leverDown ? Object.keys(board.map.mount).map(Number) : []);
@@ -378,27 +385,63 @@ export class Show {
     this.home = { x: camera.x, y: camera.y, view: camera.view };
   }
 
-  /** Back to the machine. On its way the view then goes along with it. */
+  /** Back to the machine, in a short glide. On its way the view then goes along with it; in a raid it does so anyway, and only until the raid is over. */
   back(session: Session): void {
+    const { camera } = this;
+    const { x, y, view } = camera;
     this.centre(session);
-    this.along = underWay(session.board().b);
+    const { b } = session.board();
+    this.along ||= underWay(b) && b.raid === null;
+    this.lost = false;
+    Object.assign(camera, { x, y, view });
+    if (this.home) this.motion.send(camera, this.home);
+  }
+
+  /** Shows a place of the map, in a short glide. */
+  goTo(x: number, y: number, session: Session): void {
+    const { camera } = this;
+    const { map } = session.world.state;
+    const was = { x: camera.x, y: camera.y };
+    Object.assign(camera, { x, y }).keepOn(map.width, map.height);
+    const to = { x: camera.x, y: camera.y, view: camera.view };
+    // What it is sent to counts from now on, not what it passes on the way.
+    this.lost = !camera.sees(session.board().d.box);
+    this.motion.send(Object.assign(camera, was), to);
+  }
+
+  /** The player drags the view, by pixels of the picture. */
+  pan(dx: number, dy: number): void {
+    this.motion.hold();
+    this.camera.pan(dx, dy);
+    this.touched = true;
+  }
+
+  /** The player zooms around a point of the picture. */
+  zoom(factor: number, px: number, py: number): void {
+    this.motion.hold();
+    this.camera.zoom(factor, px, py);
+    this.touched = true;
   }
 
   /**
    * In the light the view rests on the ground while the machine drives [director]: the machine keeps its tiles of the
-   * map and the ground passes, so the view goes with the ground, as far as the map reaches. In the dark the way has no
-   * end, and the view stays with the machine.
+   * map and the ground passes, so the view goes with the ground, as far as the map reaches. It goes along with the
+   * machine in a raid [director], after C, and in the dark, where the way has no end.
    */
-  private rest(session: Session, b: BattleState): void {
-    const { camera, passed } = this;
-    const { map } = session.world.state;
-    this.slid = { x: 0, y: 0 };
+  private follow(session: Session, b: BattleState, box: Board['d']['box'], real: number): void {
+    const { camera, motion } = this;
     if (!underWay(b)) this.along = false;
-    if (b.era.dark || this.along || (passed.x === 0 && passed.y === 0)) return;
+    // One that is out of the picture drags nothing along, until the player has it back in the picture or it has come well
+    // into it by itself: whole, or with its middle if it is too large for the window.
+    if (!motion.gliding) {
+      const middle = { x: box.x + box.w / 2, y: box.y + box.h / 2, w: 0, h: 0 };
+      if (!camera.sees(box)) this.lost = true;
+      else if (this.touched || camera.sees(box, true) || (!camera.fits(box) && camera.sees(middle, true))) this.lost = false;
+    }
+    if (this.lost) this.along = false;
+    this.touched = false;
     const { x, y } = camera;
-    camera.x -= passed.x;
-    camera.y -= passed.y;
-    camera.keepOn(map.width, map.height);
+    motion.move(camera, session.world.state.map, this.passed, b.era.dark || (!this.lost && (this.along || b.raid !== null)), real, session.paused);
     this.slid = { x: camera.x - x, y: camera.y - y };
   }
 
@@ -411,10 +454,12 @@ export class Show {
     const key = `${camera.width} ${camera.height} ${camera.flat} ${JSON.stringify(edges)}`;
     if (key === this.coverKey) return;
     const first = this.coverKey === '';
+    const near = (p: number, q: number): boolean => Math.abs(p - q) < 1e-6;
     this.coverKey = key;
     const was = this.covered;
     this.covered = edges;
-    if (first || (home && home.x === camera.x && home.y === camera.y && home.view === camera.view)) {
+    if (first || (home && near(home.x, camera.x) && near(home.y, camera.y) && near(home.view, camera.view))) {
+      this.motion.hold();
       camera.view = this.before;
       this.centre(session);
       return;
@@ -480,7 +525,7 @@ export class Show {
           this.play(byHand ? 'otterGun' : 'turret', from);
           if (e.hit && target) {
             target.driven = angle;
-            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: (byHand ? 0.1 : 0.24) * (1 - 0.75 * glances), glances });
+            this.bullets.push({ left: flight(from, to), id: e.target, angle, far: (byHand ? 0.1 : 0.3) * (1 - 0.75 * glances), glances });
           }
           break;
         }
@@ -612,15 +657,6 @@ export class Show {
           // The blow at the end of it is all that is heard and seen of the work.
           this.raisedWalls.set(e.tile, { age: 0, blow: config.buildings[e.def]?.door === true ? 0 : (SETS[stepOf(cfg, e.def)] ?? 0) });
           break;
-        case 'shock': {
-          const [o, last] = [b.otters.find((x) => x.id === e.otter), cfg.shock.rows.at(-1) ?? 1];
-          if (!o) break;
-          this.wave({
-            otter: e.otter, from: { x: o.x + 0.5, y: o.y + 0.5 }, angle: Math.atan2(e.dy, e.dx), reach: cfg.shock.rows.length + PAST_ROWS, wide: last, still: cfg.shock.standSeconds,
-            pushed: e.caught.map((c) => ({ id: c.id, dx: c.x - c.fromX, dy: c.y - c.fromY })),
-          });
-          break;
-        }
         case 'generator.upgraded':
           this.raised = 0;
           this.play('raised', this.scene.heart);
@@ -680,6 +716,8 @@ export class Show {
           break;
         case 'era.dark':
           this.ghosts = e.swallowed.map((at, i) => ({ x: at.x + 0.5, y: at.y + 0.5, id: i, angle: i * 2.4, age: 0 }));
+          // In the light the machine may have driven out of the picture; in the dark nothing else is left to see [ops 2026-12-26].
+          if (outOfSight(this.camera, session.board().d)) this.back(session);
           this.say(e.swallowed.length > 0 ? 'say.darkTakes' : 'say.dark', {}, true);
           this.play('collapse');
           break;
@@ -719,23 +757,8 @@ export class Show {
     }
   }
 
-  /** Who holds the shockwave launcher, and which way it is held. */
-  readonly launchers = new Map<number, number>();
-  /** Seconds until each of them takes up its rifle again. */
-  private readonly lowers = new Map<number, number>();
-  /** It holds its launcher that way, for so many seconds: while the player aims it, and a moment after. */
-  hold(otter: number, angle: number, seconds = 0.1): void {
-    this.launchers.set(otter, angle);
-    this.lowers.set(otter, seconds);
-  }
-
-  /** The shockwave launcher is let off. */
+  /** A wave of air leaves `from`. */
   wave(w: ShockWave): void {
-    const o = this.otterView(w.otter);
-    o.fired = 0;
-    o.aim = o.angle = w.angle;
-    o.aimed = HELD;
-    this.hold(w.otter, w.angle, HELD);
     for (const p of w.pushed) {
       const v = this.monsters.get(p.id);
       if (!v) continue;
@@ -784,12 +807,13 @@ export class Show {
     const dt = still ? 0 : real * session.speed;
     this.now += still ? 0 : real;
     this.raised += still ? 0 : real;
+    this.burning = Math.max(0, Math.min(1, this.burning + (still ? 0 : b.fuel.running ? real : -real)));
     this.grid = { width: d.width, height: d.height, blocks: d.sight };
     this.dt = dt;
     const { x, y, gone } = session.ground;
     this.passed = { x: x - this.ground.x, y: y - this.ground.y, gone: gone - this.ground.gone };
     this.ground = { x, y, gone };
-    this.rest(session, b);
+    this.follow(session, b, d.box, real);
     if (b.travel.way) this.upright = Math.abs(b.travel.way.dy) > Math.abs(b.travel.way.dx);
     const near = (from: number, to: number): number => (from < to ? Math.min(to, from + real / 2) : Math.max(to, from - real / 2));
     this.gloom = near(this.gloom, b.era.dark ? 1 : 0);
@@ -801,13 +825,6 @@ export class Show {
       if (r.age < r.blow) continue;
       this.raisedWalls.delete(tile);
       this.play('built', { x: (tile % d.width) + 0.5, y: Math.floor(tile / d.width) + 0.5 });
-    }
-    for (const [id, left] of this.lowers) {
-      if (left > 0) this.lowers.set(id, left - real);
-      else {
-        this.lowers.delete(id);
-        this.launchers.delete(id);
-      }
     }
     const { aiming } = b;
     this.off = new Set(Object.keys(aiming).filter((key) => (aiming[key]?.onSince ?? 0) < 0).map(Number));
@@ -828,6 +845,7 @@ export class Show {
     for (const o of b.objects) if (objectDef(cfg, o).tankVolume > 0) this.levels.set(o.id, follow(this.levels.get(o.id), tankLevel(board, o), dt));
     this.lids.update(board, real);
     this.scene.refresh(board, this.grid);
+    this.scene.source = this.burning;
     this.scene.update(still ? 0 : real);
     this.leverSounds();
     for (const q of this.bullets) {
@@ -835,8 +853,10 @@ export class Show {
       const m = q.left <= 0 ? this.monsters.get(q.id) : undefined;
       if (!m) continue;
       m.flash = 1 - 0.7 * q.glances;
-      m.kx += Math.cos(q.angle) * q.far;
-      m.ky += Math.sin(q.angle) * q.far;
+      // Driven back, and jerked aside.
+      const jerk = (Math.random() - 0.5) * q.far;
+      m.kx += Math.cos(q.angle) * q.far - Math.sin(q.angle) * jerk;
+      m.ky += Math.sin(q.angle) * q.far + Math.cos(q.angle) * jerk;
       this.play(q.glances > 0.5 ? 'glance' : 'hit', m);
     }
     this.bullets = this.bullets.filter((q) => q.left > 0);
@@ -968,7 +988,6 @@ export class Show {
         if (Math.random() < dt * 5) this.cues?.digs(rock, { x: o.x + 0.5, y: o.y + 0.5 });
       } else if (v.aimed > 0) want = v.aim;
       else if (o.idle && o.idle.face >= 0) want = Math.atan2(Math.floor(o.idle.face / d.width) - o.y, (o.idle.face % d.width) - o.x);
-      else if (this.launchers.has(o.id) && (b.raid || this.lowers.has(o.id))) want = this.launchers.get(o.id) as number;
       else if (b.raid && o.outfit === 'gear') want = Math.atan2(b.raid.dirY, b.raid.dirX);
       // One that is seen for the first time, in a save just opened, has long turned.
       if (want !== null && !o.down) v.angle = isNew ? want : turn(v.angle, want, dt * 12);

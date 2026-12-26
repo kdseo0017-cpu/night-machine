@@ -8,7 +8,7 @@ import { calendarTick, dutyOf } from '../../sim/battle/calendar';
 import { deviceStatus, homePower, pieceTicks, heldFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
 import { bunkersOf } from '../../sim/battle/bunker';
-import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
+import { isMarked, isOutside, leftIn, markedTiles } from '../../sim/battle/outside';
 import { isThere } from '../../sim/battle/pastime';
 import { jobTiles, swapSpots } from '../../sim/battle/placement';
 import { hungOn } from '../../sim/battle/rig';
@@ -297,7 +297,6 @@ export class World {
       }
       if (def.gearRack) {
         state.boxes = this.boxes(board, o, show.dt);
-        state.charges = o.holds[cfg.shock.charge] ?? 0;
       }
       if (kit.lidded) {
         const lid = show.lids.of(o.id);
@@ -464,6 +463,8 @@ export class World {
     // It lies where whole tiles put it; between two tiles the ground is already on its way.
     const ahead = { x: b.travel.x - show.ground.x, y: b.travel.y - show.ground.y };
     const level = GROUND_Y - sunk;
+    // Nothing lies on bare ground that is dug, but the sign over it.
+    for (const tile of markedTiles(board)) if (tile >= 0 && d.land[tile] === 0) this.outside.mark((tile % width) + 0.5 + ahead.x, Math.floor(tile / width) + 0.5 + ahead.y, level);
     const fieldLeft = (x: number, y: number): number => fieldShare(cfg, b, x + b.travel.x, y + b.travel.y);
     for (let y = Math.max(0, Math.floor(view.y0 - 1)); y < Math.min(d.height, view.y1 + 2); y++) {
       for (let x = Math.max(0, Math.floor(view.x0 - 2)); x < Math.min(width, view.x1 + 2); x++) {
@@ -640,7 +641,6 @@ export class World {
       state.seed = i;
       state.geared = p.gear;
       state.bandaged = o.bleeding === 0 && o.hp < cfg.wounds.injuryOver;
-      state.launcher = show.launchers.has(o.id);
       state.walked = v.walked * STRIDE;
       state.fired = v.fired;
       state.struck = v.hurt > 0 ? (1 - v.hurt) / 4 : 1000;

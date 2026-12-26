@@ -370,7 +370,7 @@ export class GroundSigns {
       ghost(crop.def, [Number(key)], false, false, SIGN.plan, 0.8, Number(key));
     }
     this.area(K.group, new Set(signs.spots), width, GROUND_Y);
-    if (signs.fields) this.borders(board);
+    if (signs.fields) this.borders(board, show.ground);
     const { call } = signs;
     if (call) this.cell(K.hover, call.x - show.ground.x + call.w / 2, GROUND_Y, call.y - show.ground.y + call.h / 2, call.w / 2, call.h / 2);
     const { well } = signs;
@@ -408,12 +408,6 @@ export class GroundSigns {
     const { marking, aim } = signs;
     // What the picked turrets burn, or would with a click: light on their field, in the colour of fire.
     if (aim && 'turrets' in aim.by) this.area(K.uses, new Set(aim.tiles), width, GROUND_Y + 0.01);
-    else if (aim) {
-      const at = (kind: number, t: number, high: number, half: number): void => this.cell(kind, (t % width) + 0.5, high, Math.floor(t / width) + 0.5, half, half);
-      for (const w of aim.walls) at(w === aim.wall ? K.ok : K.hover, w, this.top(board, w, false), 0.48);
-      for (const t of aim.tiles) at(K.ok, t, GROUND_Y, 0.48);
-      for (const m of board.b.monsters) if (aim.caught.includes(m.id)) at(K.hover, m.y * width + m.x, GROUND_Y, 0.42);
-    }
     if (marking) {
       for (const t of marking.tiles) this.cell(marking.on ? K.repair : K.blocked, (t % width) + 0.5, GROUND_Y + this.standing(board, t), Math.floor(t / width) + 0.5, 0.46, 0.46);
       const { box } = marking;
@@ -452,15 +446,16 @@ export class GroundSigns {
     if (f.look) this.area(K.range, f.look, d.width, GROUND_Y, f.tiles);
   }
 
-  /** Where the fields of shale end. */
-  private borders({ d }: Board): void {
+  /** Where the fields of shale end: they lie on the ground, which is under way between two tiles. */
+  private borders({ b, d }: Board, ground: { x: number; y: number }): void {
     const { width, field } = d;
+    const ahead = { x: b.travel.x - ground.x, y: b.travel.y - ground.y };
     const has = (x: number, y: number): boolean => x >= 0 && x < width && field[y * width + x] === 1;
     for (let t = 0; t < field.length; t++) {
       if (field[t] !== 1) continue;
       const [x, y] = [t % width, Math.floor(t / width)];
       const edges = [has(x, y - 1) ? 0 : 1, has(x + 1, y) ? 0 : 1, has(x, y + 1) ? 0 : 1, has(x - 1, y) ? 0 : 1];
-      if (edges.includes(1)) this.cell(K.field, x + 0.5, GROUND_Y, y + 0.5, 0.5, 0.5, edges);
+      if (edges.includes(1)) this.cell(K.field, x + 0.5 + ahead.x, GROUND_Y, y + 0.5 + ahead.y, 0.5, 0.5, edges);
     }
   }
 
