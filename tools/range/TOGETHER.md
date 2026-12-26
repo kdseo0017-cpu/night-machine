@@ -68,7 +68,7 @@ held (`tools/look-rig.mjs`): 200 monsters, high, 960x600, day and night, two to 
 
 ## Weapons that act on each other (order of ops, 2026-12-26)
 
-No code for pairs of weapons: each writes into a few common parts and reads from them. Order: height (done), light, wind.
+No code for pairs of weapons: each writes into a few common parts and reads from them. Order: height (done), light (done), wind.
 The ground is the thermite session's, scenes and limits are the checks session's.
 
 **Height and thickness: one map of the smoke** (`src/ui/look/gl/veil.ts`). Sorting draw calls cannot do it: a cloud is one
@@ -81,3 +81,16 @@ how high its middle lies. The same shaders do it, with thickness instead of colo
   - ceiling: beyond a thickness of 3 (95 %) the lower clouds give way to the upper ones, and all together stay under 4.4
 Proof, each weapon alone, before and after, held clock, night: rockets, autocannon, pulse, rail and beam differ by 0.18 of 255
 in the middle at most; thermite by 0.36 at 2.4 s, where its own flash smoke is thicker than the ceiling. No difference to the eye.
+
+**Light: the strongest four of the moment light everybody's smoke** (`greats` in `gl/veil.ts`; two in light quality). Whoever
+asks the common lamps for a light (`rig.flash`, `rig.blast`, `rig.line`) takes part, without another call. Those of one weapon
+within 5 tiles count as one; those higher than 10 tiles are light of the sky and do not count. Clouds take the light on the
+side that faces it, by their own baked shading; thin smoke takes it evenly. A weapon's own smoke is left out: its maker has
+lit it already. For that each weapon gets a scene of its own within `stage.scene` and `stage.over` (`fx.ts`, `invite`).
+Lights are counted after the limit for flashes, so a flash that was held back is held back here, too.
+Proof as above: a weapon alone gives the same numbers to the last digit, with this light and without.
+
+`pictures/six-together-1.jpg`: each for itself, and with height and light. Script time does not change (2.1 ms in the middle,
+high, 1680x1050, no graphics card here); up to 22 draw calls and one small picture more.
+
+Numbers to judge by eye, all [Claude, for testing]: `VEIL.thick`, `GREAT.sides`, `GREAT.thin`, the rim of the hole.

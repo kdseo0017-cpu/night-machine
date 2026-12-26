@@ -10,11 +10,14 @@ import { style } from './lit';
  * the picture then asks the map:
  *   - what shines asks how much smoke lies above it (`underSmoke`),
  *   - what smokes and is drawn late asks the same (`late`),
+ *   - all smoke of one weapon is lit by the great lights of the others (`greats`),
  *   - all smoke gives way where too much of it lies on one place, and where a shaft of light from above cuts through it.
  * The game invites no weapon on trial and carries none of this.
  */
 
 /** [Claude, for testing] Thickness = -ln(1 - opacity): up to the first number smoke is as thick as it is made, and it never gets past the second. */
+/** How many great lights there are, and how strong they are on the sides of clouds, and on thin smoke. [Claude, for testing] */
+export const GREAT = { most: 4, light: 2, sides: 6, thin: 0.12, least: 8, near: 5, high: 10 } as const;
 export const VEIL = { thick: [3, 4.4] as const, part: { high: 4, low: 4, light: 8 } as const };
 
 const U = {
@@ -25,6 +28,11 @@ const U = {
   uVeilOn: { value: 0 },
   /** A shaft of light from above: x, z, radius, strength 0-1. */
   uShaft: { value: new THREE.Vector4() },
+  /** The strongest lights of the moment: one end and whose it is, the other end (a point has two equal ones), colour. */
+  uGreatN: { value: 0 },
+  uGreatA: { value: Array.from({ length: GREAT.most }, () => new THREE.Vector4()) },
+  uGreatB: { value: Array.from({ length: GREAT.most }, () => new THREE.Vector3()) },
+  uGreatCol: { value: Array.from({ length: GREAT.most }, () => new THREE.Vector3()) },
 };
 
 /** A shaft of light stands here in this picture, whoever makes it: smoke within it burns away. The strongest one counts. */
@@ -36,10 +44,79 @@ export function noShaft(): void {
   U.uShaft.value.w = 0;
 }
 
+/** A light that is asked for: point or line. Those of one weapon close together count as one. */
+interface Great {
+  a: THREE.Vector3;
+  b: THREE.Vector3;
+  col: THREE.Vector3;
+  k: number;
+  owner: number;
+}
+const found: Great[] = Array.from({ length: 24 }, () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), col: new THREE.Vector3(), k: 0, owner: 0 }));
+let foundN = 0;
+export const greats = {
+  begin(): void {
+    foundN = 0;
+  },
+  add(owner: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, g: number, b: number): void {
+    const k = Math.max(r, g, b);
+    if (owner < 1 || k < 1 || ay > GREAT.high) return;
+    const line = ax !== bx || az !== bz;
+    if (!line) {
+      for (let i = 0; i < foundN; i++) {
+        const f = found[i] as Great;
+        if (f.owner !== owner || !f.a.equals(f.b) || Math.hypot(f.a.x - ax, f.a.z - az) > GREAT.near) continue;
+        const u = k / (f.k + k);
+        f.a.set(f.a.x + (ax - f.a.x) * u, f.a.y + (ay - f.a.y) * u, f.a.z + (az - f.a.z) * u);
+        f.b.copy(f.a);
+        f.col.x += r;
+        f.col.y += g;
+        f.col.z += b;
+        f.k += k;
+        return;
+      }
+    }
+    if (foundN >= found.length) return;
+    const f = found[foundN++] as Great;
+    f.a.set(ax, ay, az);
+    f.b.set(bx, by, bz);
+    f.col.set(r, g, b);
+    f.k = k;
+    f.owner = owner;
+  },
+  /** The strongest few win a place; the weakest of them fades in, so that none appears at once. */
+  end(most: number): void {
+    let n = 0;
+    for (; n < most; n++) {
+      let best: Great | null = null;
+      for (let i = 0; i < foundN; i++) if ((found[i] as Great).k > (best?.k ?? GREAT.least)) best = found[i] as Great;
+      if (!best) break;
+      (U.uGreatA.value[n] as THREE.Vector4).set(best.a.x, best.a.y, best.a.z, best.owner);
+      (U.uGreatB.value[n] as THREE.Vector3).copy(best.b);
+      (U.uGreatCol.value[n] as THREE.Vector3).copy(best.col).multiplyScalar(1 - GREAT.least / best.k);
+      best.k = 0;
+    }
+    U.uGreatN.value = n;
+  },
+};
+
 const ABOVE = /* glsl */ `
   uniform sampler2D tVeil; uniform float uVeilOn;
   /** What is left of the light that comes up from height y through the smoke m above it. */
   float nmThrough(vec3 m, float y) { float t = m.y; return t < 0.02 ? 1.0 : exp(-min(t, 6.0) * smoothstep(-0.7, 0.9, m.x / t - y)); }`;
+
+/** The great lights of the others; its own weapon has lit it as its maker wanted. Clouds know what each of their sides sees (`nmAdd`), thin smoke is lit evenly. */
+const GREATS = (add?: string): string => /* glsl */ `
+  ${add ? 'void' : 'vec3'} nmGreats(vec3 p) {
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < ${GREAT.most}; i++) {
+      if (i >= uGreatN) break; if (abs(uGreatA[i].w - uOwner) < 0.5) continue;
+      vec3 ab = uGreatB[i] - uGreatA[i].xyz, v = uGreatA[i].xyz + ab * clamp(dot(p - uGreatA[i].xyz, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0) - p;
+      float d2 = dot(v, v); vec3 col = uGreatCol[i] / (3.0 + d2);
+      ${add ? `col *= ${GREAT.sides.toFixed(2)}; ${add}(v / sqrt(d2 + 0.05), col / (1.0 + 0.04 * max(col.r, max(col.g, col.b))));` : 'sum += col;'}
+    }
+    ${add ? '' : `sum *= ${GREAT.thin.toFixed(2)}; return sum / (1.0 + 1.5 * max(sum.r, max(sum.g, sum.b)));`}
+  }`;
 
 const insert = (text: string, at: string, what: string): string => text.replace(at, `${what}\n${at}`);
 /** Adds lines at the end of the last function, which is main(). */
@@ -59,20 +136,26 @@ interface Smoke {
   late?: boolean;
   /** A shaft of light does not harm it: it is the shaft's own. */
   own?: boolean;
+  /** The two functions of a cloud (GLSL) that gather all light at a place, and add one light to its sides: the great lights are gathered with them. */
+  sided?: readonly [gather: string, add: string];
+  /** All lights reach it already (the puffs): it has no owner. */
+  lit?: boolean;
 }
 
-const joined: { mesh: THREE.Mesh; twin: THREE.Mesh; low: boolean }[] = [];
+const joined: { mesh: THREE.Mesh; twin: THREE.Mesh; low: boolean; owner: { value: number } }[] = [];
 const scene = new THREE.Scene();
 scene.matrixWorldAutoUpdate = false;
 
 /** This mesh smokes: its shader (premultiplied colour and opacity) writes into the map and gives way to it. */
-export function smokes(mesh: THREE.Mesh, { at, y, low = false, late = false, own = false }: Smoke): void {
+export function smokes(mesh: THREE.Mesh, { at, y, low = false, late = false, own = false, lit = false, sided }: Smoke): void {
   if (!style.lines) return;
   const m = mesh.material as THREE.ShaderMaterial;
-  Object.assign(m.uniforms, U);
+  const owner = { value: 0 };
+  Object.assign(m.uniforms, U, { uOwner: owner });
   m.vertexShader = last(insert(m.vertexShader, 'void main() {', `varying vec3 vVeilAt; ${y ? 'varying float vVeilY;' : ''}`), `vVeilAt = gl_Position.xyw; ${y ? `vVeilY = ${y};` : ''}`);
   m.fragmentShader = last(insert(m.fragmentShader, 'void main() {', `${ABOVE}
-  uniform float uVeil; uniform vec4 uShaft; varying vec3 vVeilAt; ${y ? 'varying float vVeilY;' : ''}
+  uniform float uVeil; uniform vec4 uShaft; uniform float uOwner; uniform int uGreatN; uniform vec4 uGreatA[${GREAT.most}]; uniform vec3 uGreatB[${GREAT.most}]; uniform vec3 uGreatCol[${GREAT.most}]; varying vec3 vVeilAt; ${y ? 'varying float vVeilY;' : ''}
+  ${lit ? '' : GREATS(sided?.[1])}
   void nmVeil(vec3 at) {
     vec4 q = gl_FragColor; float a = clamp(q.a, 0.0, 0.995), rim = 0.0;
     ${own ? '' : `if (uShaft.w > 0.0) {
@@ -84,6 +167,7 @@ export function smokes(mesh: THREE.Mesh, { at, y, low = false, late = false, own
     }`}
     float t = -log(1.0 - a);
     if (uVeil > 0.5) { gl_FragColor = vec4(t * at.y, t, ${low ? 't' : '0.0'}, 0.0); return; }
+    ${lit || sided ? '' : 'q.rgb += nmGreats(at) * a;'}
     if (uVeilOn > 0.5 && a > 0.004) {
       vec3 m = texture2D(tVeil, vVeilAt.xy / vVeilAt.z * 0.5 + 0.5).rgb;
       // too much smoke on one place: the clouds give up their share
@@ -99,11 +183,16 @@ export function smokes(mesh: THREE.Mesh, { at, y, low = false, late = false, own
     gl_FragColor = q;
   }`), `nmVeil(${at});`);
   if (y) m.fragmentShader = m.fragmentShader.replace(`nmVeil(${at});`, `nmVeil(${at.replaceAll('nmY', 'vVeilY')});`);
+  if (sided) {
+    const main = m.fragmentShader.lastIndexOf('void main() {'), head = m.fragmentShader.slice(0, main), body = m.fragmentShader.slice(main);
+    if (!body.includes(`${sided[0]}(`)) throw new Error(`veil: no ${sided[0]}() in ${m.name}`);
+    m.fragmentShader = head + body.replaceAll(new RegExp(`\\b${sided[0]}\\((\\w+)\\);`, 'g'), `${sided[0]}($1); nmGreats($1);`);
+  }
   const twin = new THREE.Mesh(mesh.geometry, m);
   twin.frustumCulled = false;
   twin.matrixAutoUpdate = false;
   scene.add(twin);
-  joined.push({ mesh, twin, low });
+  joined.push({ mesh, twin, low, owner });
 }
 
 /** What shines and is drawn over the clouds: smoke above it hides it. `y` = its height, `light` = the varying that holds its light (GLSL of the vertices). */
@@ -130,6 +219,8 @@ export class Veil {
         joined.splice(i, 1);
         continue;
       }
+      // Whose it is stands on the scene of its weapon (fx.ts, invite).
+      if (j.owner.value === 0) for (let o: THREE.Object3D | null = j.mesh; o && j.owner.value === 0; o = o.parent) j.owner.value = (o.userData.owner as number | undefined) ?? 0;
       j.twin.visible = j.mesh.visible;
       j.twin.renderOrder = j.mesh.renderOrder;
       j.twin.matrixWorld.copy(j.mesh.matrixWorld);

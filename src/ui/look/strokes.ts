@@ -50,7 +50,7 @@ export class Strokes {
 
   constructor(scene: THREE.Scene) {
     this.puffs = new Sprites(scene, 'puffs', puffMaterial(), PUFFS, 8);
-    smokes(this.puffs.mesh, { at: 'vec3(vAt.x, nmY, vAt.y)', y: 'wp.y', low: true });
+    smokes(this.puffs.mesh, { at: 'vec3(vAt.x, nmY, vAt.y)', y: 'wp.y', low: true, lit: true });
     this.glows = new Sprites(scene, 'glows', glowMaterial(), GLOWS, 10);
     const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const dark = scorchMaterial();

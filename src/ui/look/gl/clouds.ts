@@ -173,7 +173,7 @@ export class Cloud {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
-    smokes(this.mesh, { at: 'P', own: white });
+    smokes(this.mesh, { at: 'P', own: white, sided: ['nmGather', 'nmAdd'] });
   }
 
   hide(): void {

@@ -172,7 +172,7 @@ export class Wake {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
-    smokes(this.mesh, { at: 'vW + vec3(0.0, 0.4, 0.0)', late: true });
+    smokes(this.mesh, { at: 'vW + vec3(0.0, 0.4, 0.0)', late: true, sided: ['gather', 'add'] });
   }
 
   /**

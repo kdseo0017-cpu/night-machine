@@ -188,7 +188,7 @@ export class Plumes {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
-    smokes(this.mesh, { at: 'P' });
+    smokes(this.mesh, { at: 'P', sided: ['nmGather', 'nmAdd'] });
     // One flash, not two: from its peak on the fire may only lose brightness.
     const S = bake.frames.map(sides);
     let peak = 0;

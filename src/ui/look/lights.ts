@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import type { Quality } from '../painter';
 import { LEAN_FLASH } from './gl/lean';
 import { MAX_CONE, MAX_FLASH, MAX_LINE, shared, ZONES } from './gl/lit';
-import { noShaft } from './gl/veil';
+import { GREAT, greats, noShaft } from './gl/veil';
 import { scheme } from './scheme';
 import { SHARING, Sharing, type Budget } from './sharing';
 import { HEART, LAMPS, ROOM, SUN_DIR, type LampDef, type Tier } from './tiers';
@@ -60,7 +60,7 @@ export class LightRig {
   /** Who asks from now on: 0 = the game, 1 and up = the weapons on trial (sharing.ts). */
   owner = 0;
   readonly sharing = new Sharing();
-  private readonly lines = Array.from({ length: 4 * MAX_LINE }, () => ({ a: new THREE.Vector4(), b: new THREE.Vector3(), c: new THREE.Vector3(), score: 0, i: 0 }));
+  private readonly lines = Array.from({ length: 4 * MAX_LINE }, () => ({ a: new THREE.Vector4(), b: new THREE.Vector3(), c: new THREE.Vector3(), score: 0, i: 0, owner: 0 }));
   private lineN = 0;
   private cones: Cone[] = [];
   /** The searchlights that had the shadows in the last frame keep them while they shine. */
@@ -186,6 +186,7 @@ export class LightRig {
     l.c.set(color.r * k, color.g * k, color.b * k);
     l.score = k * reach * (1 + Math.hypot(bx - ax, by - ay, bz - az));
     l.i = this.lineN++;
+    l.owner = this.owner;
   }
 
   /** An all-round light close to the ground that throws shadows. The strongest request of the frame gets the lamp. */
@@ -227,6 +228,19 @@ export class LightRig {
     this.keeper = best;
     this.ask = asks[best] as LightRig['ask'];
     this.sharing.settle(this.cand, this.candN, dt, budget);
+    // The strongest of all light the smoke of the others from afar.
+    greats.begin();
+    for (let i = 0; i < this.candN; i++) {
+      const c = this.cand[i] as LightRig['cand'][number];
+      greats.add(c.owner, c.x, c.y, c.z, c.x, c.y, c.z, c.r, c.g, c.b);
+    }
+    for (let i = 0; i < this.lineN; i++) {
+      const l = this.lines[i] as LightRig['lines'][number];
+      greats.add(l.owner, l.a.x, l.a.y, l.a.z, l.b.x, l.b.y, l.b.z, l.c.x, l.c.y, l.c.z);
+    }
+    const { x, y, z, color, k } = this.ask;
+    greats.add(best, x, y, z, x, y, z, color.r * k, color.g * k, color.b * k);
+    greats.end(this.lean ? GREAT.light : GREAT.most);
   }
 
   private writeLines(): void {
