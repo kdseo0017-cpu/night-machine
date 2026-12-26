@@ -31,7 +31,7 @@ Replace its own files and its sheets; nothing else.
 |---|---|
 | Rockets | `fx/rockets.ts`, `models/kit/rockets.*`, `packs/fire.ts`, sheets `baked/fire/` |
 | Autocannon | `fx/autocannon.ts`, `models/kit/autocannon.*`, `packs/autocannon.ts` |
-| Thermite | `fx/thermite.ts`, `iron.ts`, `roots.ts`, `soaks.ts`, `embers.ts`, its model, `packs/thermite.ts`, sheets `baked/thermite/` |
+| Thermite | (its body in the moments of a shot, and beside the other great guns: `tools/range/bodies.mjs`) `fx/thermite.ts`, `iron.ts`, `roots.ts`, `soaks.ts`, `embers.ts`, its model, `packs/thermite.ts`, sheets `baked/thermite/` |
 | Beam | `light/*`, `packs/light.ts`, `fx/bleach.ts`, `glare.ts`, `shaft.ts`, `melt.ts`, `gl/whiteCloud.ts`, sheets `baked/light/` |
 | Railgun | `rail/*`, sheets `baked/rail/` |
 | Pulse | `fx/pulse.ts`, `models/kit/pulse.*`, `packs/pulse.ts` |
@@ -60,6 +60,9 @@ Again after the rounds named at the top, with everything below in place, by nigh
 autocannon 0.09, pulse 0.07 (all three: otters that stand elsewhere, and the fuel window of the stove, which the trunk has made dull
 since those branches left it), rail 0.05, beam 0.37 at 8 s (single scraps and monsters), thermite 0.44 at 2.4 s (its flash smoke
 meets the ceiling). By day this has not been compared.
+
+Whether a new round of one weapon leaves the others alone: build this page before and after it, then
+`node tools/range/same.mjs <before.html> <after.html> --scenes=<the others>`.
 
 ## What is shared among weapons that fire together
 

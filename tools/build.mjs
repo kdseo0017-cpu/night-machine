@@ -9,6 +9,7 @@
 //                                             by hand: needs the git history and the scenes of dist/tools/look-scenes.mjs)
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 //   node tools/build.mjs forms [pack ...]  -> dist/forms.html (weapons on trial, tools/range/packs; with names only those: dist/forms-<name>.html)
+//   node tools/build.mjs bodies           -> dist/bodies.html (the great guns side by side; tools/range/bodies.mjs)
 //   node tools/build.mjs together         -> dist/together.html (all of them on one base; tools/range/TOGETHER.md)
 //   node tools/build.mjs greatbase        -> dist/greatbase.html (four shapes of a base of nine modules; tools/range/greatbase.mjs takes their pictures)
 import { build } from 'esbuild';
@@ -104,6 +105,19 @@ async function buildTogether(entry = 'together') {
   await buildPage({ entry: join(range, `${entry}.ts`), page: join(range, 'together.html'), out: `${entry}.html`, minify: false, baked });
 }
 
+/** Bodies out of the history: the thermite gun before its lid and spout; the rocket launcher and the railgun as they stand on their own branches (git fetch origin claude/weapons-fire claude/weapons-rail). */
+const BODIES = { './thermite-3': '54ea51e:src/ui/look/models/kit/thermite.js', './rockets-3': '51603f2:src/ui/look/models/kit/rockets.js', './rail-3': '20d4d01:tools/range/rail/guns.js' };
+
+/** The bodies of the great guns side by side: tools/range/bodies.mjs. */
+async function buildBodies() {
+  const range = join(root, 'tools', 'range'), kit = join(root, 'src', 'ui', 'look', 'models', 'kit');
+  const plugins = [{ name: 'bodies', setup(b) {
+    b.onResolve({ filter: /^\.\/(thermite|rockets|rail)-3$/ }, ({ path }) => ({ path, namespace: 'bodies' }));
+    b.onLoad({ filter: /.*/, namespace: 'bodies' }, ({ path }) => ({ contents: execFileSync('git', ['show', BODIES[path]], { cwd: root, encoding: 'utf8' }), loader: 'js', resolveDir: path === './rail-3' ? join(range, 'rail') : kit }));
+  } }];
+  await buildPage({ entry: join(range, 'bodies.ts'), page: join(root, 'tools', 'heart2', 'stage.html'), out: 'bodies.html', plugins });
+}
+
 /** The trunk before the look was made cheaper. */
 const SLOW = '0b289d6';
 
@@ -155,6 +169,7 @@ else if (target === 'bench') await buildGame({ out: process.argv[3] ?? 'look-ben
 else if (target === 'range') await buildRange();
 else if (target === 'together') await buildTogether();
 else if (target === 'greatbase') await buildTogether('greatbase');
+else if (target === 'bodies') await buildBodies();
 else if (target === 'forms') await buildForms(process.argv.slice(3));
 else if (target === 'look-compare') await buildCompare(process.argv[3]);
 else if (target === 'all') {
