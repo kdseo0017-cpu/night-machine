@@ -5,7 +5,9 @@
  */
 import * as THREE from 'three';
 import { uploadRange } from '../gl/batch';
+import { GROUND_Y } from '../dims';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
+import { PUSH_ON, PUSH_UNIFORMS } from './push';
 
 export type P3 = readonly [number, number, number];
 /** A way through the air: a cubic curve. `ease` over 1 = it starts slowly and gets faster. */
@@ -71,13 +73,14 @@ export class Trails {
     g.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
       name: 'trails',
-      uniforms: sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull', 'uEat', 'uEatBand', 'uEatCol'),
+      uniforms: { ...PUSH_UNIFORMS, ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull', 'uEat', 'uEatBand', 'uEatCol') },
       vertexShader: /* glsl */ `
         attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; attribute vec4 iD; // the curve; w: age, seconds, ease, seed
         attribute vec4 iHow; // share that burns, width, life, thickness
         attribute vec4 iMore; // tiles of flame, seconds it hangs taut, how light the smoke is, brightness of the flame
         uniform vec3 uCamRight; uniform vec3 uCamUp; uniform vec3 uCamFwd; uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir;
         ${LIGHT_PARS}
+        ${PUSH_ON}
         varying vec2 vUv; varying vec4 vSmoke; varying vec3 vLight; varying vec2 vAt; varying float vHot; varying vec4 vFlame; varying float vTorn; varying vec3 vLean;
         vec3 way(float u) { float v = 1.0 - u; return v * v * v * iA.xyz + 3.0 * v * v * u * iB.xyz + 3.0 * v * u * u * iC.xyz + u * u * u * iD.xyz; }
         void main() {
@@ -99,6 +102,7 @@ export class Trails {
           vFlame.w *= free;
           vTorn = iMore.y > 0.0 ? smoothstep(0.0, 1.1, loose) : 0.0;
           vec2 off = vec2(sin(s * 1.7 + iD.w * 9.0) + 0.6 * sin(s * 3.9 + iD.w * 31.0 + since), cos(s * 1.3 + iD.w * 17.0) + 0.6 * sin(s * 4.7 + iD.w * 5.0 - since)) * k;
+          float left = nmPushOn(p, since, ${GROUND_Y.toFixed(2)}); // later blows, and its own, throw it aside
           p += uCamRight * (off.x + -q.y * position.y * w) + uCamUp * (off.y + q.x * position.y * w);
           p.y += 0.22 * since;
           vUv = vec2(s * 1.15 + iD.w * 57.0, position.y);
@@ -119,7 +123,7 @@ export class Trails {
           vLean *= iMore.y > 0.0 ? max(iMore.z, 1.0) : 0.0;
           vHot = iMore.x > 0.0 ? 0.0 : burning * exp(-since * 13.0);
           vLight = L * max(iMore.z, 1.0) + vec3(1.0, 0.55, 0.2) * (iMore.x > 0.0 ? 3.2 * iMore.w * exp(-since * 5.5) : 1.5 * burning * exp(-since * 5.0));
-          float a = free * iHow.w * exp(-since / iHow.z) * smoothstep(0.0, 0.05, since) * smoothstep(0.0, 0.015, u) * (1.0 - smoothstep(0.86, 1.0, position.x) * (1.0 - burning));
+          float a = left * free * iHow.w * exp(-since / iHow.z) * smoothstep(0.0, 0.05, since) * smoothstep(0.0, 0.015, u) * (1.0 - smoothstep(0.86, 1.0, position.x) * (1.0 - burning));
           vSmoke = vec4(a, grown, iD.w, since);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); // also where nothing shows: a point sent away would pull its neighbours into a bar
         }`,

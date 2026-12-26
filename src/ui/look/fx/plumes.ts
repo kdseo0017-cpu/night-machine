@@ -10,6 +10,7 @@ import { moment, type At, type Bake, type Moment } from '../gl/baked';
 import { CLOUD_FRAG } from '../gl/clouds';
 import { sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
+import { PUSH_BACK, PUSH_UNIFORMS, reached } from './push';
 
 /** How a bake is played: the words of `BLAST` in gl/clouds.ts. Times count from the start of the fire. */
 export interface PlumeLook {
@@ -55,6 +56,9 @@ export interface Plume {
   /** Place of its own lamp in the shared lights (LightRig.place), or -1. */
   own: number;
   calm: boolean;
+  /** Seconds since it began: later blows push it (push.ts); without it nothing does. Those with its number `of` do not, it knows them already. */
+  age?: number | undefined;
+  of?: number | undefined;
 }
 
 /** One number per name: where in the copies' numbers it lies. */
@@ -71,12 +75,12 @@ const VERT = /* glsl */ `
   attribute vec4 iWinA; attribute vec4 iWinB; attribute vec4 iMix; attribute vec4 iBox;
   attribute vec4 iLook; // scale, -1 = mirrored, fade, toe
   attribute vec4 iMore; // inner, after, outside, turn
-  attribute vec4 iLate; // embers under it, grey light from the base
+  attribute vec4 iLate; // embers under it, grey light from the base, which blows push it
   uniform vec3 uCamRight; uniform vec3 uCamUp;
   varying vec2 vP;
-  flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vLate; flat varying vec2 vTurn;
+  flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vLate; flat varying vec2 vTurn; flat varying float vPush;
   void main() {
-    vLate = iLate.xy;
+    vLate = iLate.xy; vPush = iLate.z;
     vP = iBox.xy + (position.xy + 0.5) * iBox.zw;
     vOrigin = iOrigin; vWinA = iWinA; vWinB = iWinB; vMix = iMix; vLook = iLook; vMore = iMore; vTurn = vec2(cos(iMore.w), sin(iMore.w));
     vec2 q = vec2(vP.x * iLook.y, vP.y);
@@ -95,7 +99,7 @@ function fragment(): string {
   f = swap(f, 'uniform int uOwn;', '\n#define uOwn int(vOrigin.w)\n');
   // The light comes from the sides of the world, the bake knows its own.
   f = swap(f, 'void nmAdd(vec3 dir, vec3 col) {', 'void nmAdd(vec3 dir, vec3 col) {\n  dir.xz = vec2(dir.x * vTurn.x + dir.z * vTurn.y, dir.z * vTurn.x - dir.x * vTurn.y);');
-  f = swap(f, 'vec3 P = uOrigin + vec3(p.x * uScale.y, tall, (p.y + tall * CS) / SN) * uScale.x;', 'vec2 flatAt = vec2(p.x * uScale.y, p.y); flatAt = vec2(flatAt.x * vTurn.x - flatAt.y * vTurn.y, flatAt.x * vTurn.y + flatAt.y * vTurn.x);\n    vec3 P = uOrigin + vec3(flatAt.x, tall, (flatAt.y + tall * CS) / SN) * uScale.x;');
+  f = swap(f, 'vec3 P = uOrigin + vec3(p.x * uScale.y, tall, (p.y + tall * CS) / SN) * uScale.x;', 'vec2 flatAt = vec2(vP.x * uScale.y, vP.y); flatAt = vec2(flatAt.x * vTurn.x - flatAt.y * vTurn.y, flatAt.x * vTurn.y + flatAt.y * vTurn.x);\n    vec3 P = uOrigin + vec3(flatAt.x, tall, (flatAt.y + tall * CS) / SN) * uScale.x;');
   // Smoke of a great fire hangs over burning ground: it takes more of the light from below, or it is lost in the night.
   f = swap(f, 'nmB * B.y', 'nmB * B.y * (1.0 + 6.0 * min(uInner, 1.0))');
   // The fire is out, but the smoke is no cut-out: the base lights the side that faces it, and embers glow up into its folds.
@@ -107,6 +111,16 @@ function fragment(): string {
     // nothing from outside hangs over the base`);
   // Great clouds end before the base in billows, not along a ruled line (`outside` = tiles of that, 1 = as a shell's).
   f = swap(f, 'smoothstep(-0.05, 0.3, nmBeside(P.xz)), uOutside)', 'smoothstep(-0.05, 0.3 + 0.3 * step(1.5, uOutside), nmBeside(P.xz) + max(-uOutside, 0.0) - max(uOutside - 1.0, 0.0) * nmBillow(P.xz)), step(0.01, abs(uOutside)))');
+  // Later blows have moved it: what is seen here came from somewhere else.
+  f = swap(f, 'vec2 p = vP;', `vec2 p = vP; float thick = 1.0;
+    if (vPush > 0.5) {
+      vec2 on = vec2(p.x * uScale.y, p.y); on = vec2(on.x * vTurn.x - on.y * vTurn.y, on.x * vTurn.y + on.y * vTurn.x) * uScale.x;
+      on = (nmCameFrom(uOrigin.xz + vec2(on.x, on.y / SN), int(vPush), thick) - uOrigin.xz) * vec2(1.0, SN) / uScale.x;
+      if (thick < 0.004) discard;
+      p = vec2((on.x * vTurn.x + on.y * vTurn.y) * uScale.y, on.y * vTurn.x - on.x * vTurn.y);
+    }`);
+  f = swap(f, 'gl_FragColor = vec4(c * k, al * k);', `if (thick > 1.0) { float dense = 1.0 - pow(1.0 - min(al, 0.999), thick); c *= dense / max(al, 1e-3); al = dense; } else { c *= thick; al *= thick; }
+    gl_FragColor = vec4(c * k, al * k);`);
   // Smoke does not fade as a whole: it is torn open, here first and there last.
   f = swap(f, 'float k = seen * uFade *', 'float k = seen * smoothstep(0.0, 1.0, uFade * 1.75 - 0.75 * nmBillow(P.xz * 1.7 + uOrigin.zx)) *');
   // Empty air has speeds too, and they would carry bits of the fire far away: only gas is moved.
@@ -124,8 +138,9 @@ function fragment(): string {
     vec2 q = r * (r * p) + w * 0.6;
     return smoothstep(0.2, 0.8, nmSoft(q * 0.55 + 3.0) * 0.5 + nmSoft(r * q * 1.3 + w) * 0.3 + nmSoft(r * (r * q) * 2.9) * 0.2);
   }
+  ${PUSH_BACK}
   void main() {`);
-  return `flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vLate; flat varying vec2 vTurn;\n${f}`;
+  return `flat varying vec4 vOrigin; flat varying vec4 vWinA; flat varying vec4 vWinB; flat varying vec4 vMix; flat varying vec4 vLook; flat varying vec4 vMore; flat varying vec2 vLate; flat varying vec2 vTurn; flat varying float vPush;\n${f}`;
 }
 
 /** A bake of dust alone has no fire, and says nothing of it. */
@@ -157,7 +172,7 @@ export class Plumes {
       name: 'plumes',
       uniforms: {
         ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull'),
-        ...CLOUD_FRAME,
+        ...CLOUD_FRAME, ...PUSH_UNIFORMS,
         tA: own(stacks.a), tB: own(stacks.b), tAux: own(stacks.aux), tHeat: own((stacks.heat as THREE.Texture | undefined) ?? stacks.b), uAspect: own(bake.aspect),
         uSoot: own(new THREE.Vector3(...look.soot)), uPale: own(new THREE.Vector3(...look.pale)),
       },
@@ -206,9 +221,11 @@ export class Plumes {
   /** Half the width of what there is at second t, in tiles of the simulation. */
   half(t: number): number {
     const M = moment(this.at, this.bake.frames, t);
-    return ((this.bake.frames[M.a] as Moment).size - 0.8) / 2;
+    const [a, b] = [this.bake.frames[M.a] as Moment, this.bake.frames[M.b] as Moment];
+    return (a.size + (b.size - a.size) * M.f - 0.8) / 2;
   }
 
+  private readonly push = { bits: 0, wider: 0 };
   begin(): void {
     this.count = 0;
   }
@@ -226,10 +243,13 @@ export class Plumes {
     const even = (this.even[M.a] as number) * (1 - M.f) + (this.even[M.b] as number) * M.f;
     const over = Math.max(0, p.t - (frames[frames.length - 1] as Moment).t);
     const q = bake.aspect / 2;
-    const x0 = Math.min(a.cx - a.size / 2, b.cx - b.size / 2);
-    const x1 = Math.max(a.cx + a.size / 2, b.cx + b.size / 2);
-    const y0 = Math.min(a.cv - a.size * q, b.cv - b.size * q);
-    const y1 = Math.max(a.cv + a.size * q, b.cv + b.size * q);
+    const { push } = this;
+    reached(p.x, p.z, (Math.max(a.size, b.size) / 2) * p.scale, p.age ?? -1, p.of, push);
+    const more = push.wider / p.scale;
+    const x0 = Math.min(a.cx - a.size / 2, b.cx - b.size / 2) - more;
+    const x1 = Math.max(a.cx + a.size / 2, b.cx + b.size / 2) + more;
+    const y0 = Math.min(a.cv - a.size * q, b.cv - b.size * q) - more;
+    const y1 = Math.max(a.cv + a.size * q, b.cv + b.size * q) + more;
     const i = this.count++ * 4;
     const write = (name: Part, v0: number, v1: number, v2: number, v3: number): void => {
       const to = (this.data.get(name) as THREE.InstancedBufferAttribute).array;
@@ -245,7 +265,7 @@ export class Plumes {
     write('iBox', x0, y0, x1 - x0, y1 - y0);
     write('iLook', p.scale, p.mirrored ? -1 : 1, fade, look.toe[0] + (look.toe[1] - look.toe[0]) * smoothstep(look.even?.[0] ?? 0.9, look.even?.[1] ?? 2.6, s));
     const late = look.late ? smoothstep(look.late.from, look.late.to, s) * p.fade : 0;
-    write('iLate', look.late ? look.late.ember * late : 0, look.late ? look.late.grey * late : 0, 0, 0);
+    write('iLate', look.late ? look.late.ember * late : 0, look.late ? look.late.grey * late : 0, push.bits, 0);
     write('iMore', look.inner * smoothstep(0.7, 1.9, s), over > 0 ? 1.2 * (1 - Math.exp(-over / 1.2)) : 0, Number(p.outside), p.mirrored ? p.turn + Math.PI : p.turn);
     return true;
   }

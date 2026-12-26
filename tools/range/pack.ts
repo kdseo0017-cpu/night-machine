@@ -52,6 +52,8 @@ export interface Trial extends Guest {
   fire(): void;
   /** The first of them fires by itself after so many seconds, the others in turn (for the tools that film). */
   wind?(seconds: number): void;
+  /** The visitor has clicked on the ground there: the next shot is meant for that place. */
+  aimFor?(x: number, y: number): void;
 }
 export interface Pack {
   weapons: readonly Weapon[];

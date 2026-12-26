@@ -58,6 +58,8 @@ function spots(): Place[] {
   return [n(wide > 1 ? 1 : 2), n(6), { x: 9 - deep / 2, y: beside(4), angle: 0 }, { x: deep / 2, y: beside(4), angle: Math.PI }];
 }
 
+const HEAPS = [{ x: 5.5, y: -9.5, r: 4.1, share: 60 }, { x: -5.5, y: -6.5, r: 2.4, share: 21 }, { x: 14, y: -6, r: 2.2, share: 19 }, { x: -3.5, y: -12.5, r: 2.2, share: 17 }, { x: 13.5, y: -12.5, r: 2.4, share: 21 }];
+
 function open(): Arena {
   const at = spots();
   const [wide, deep] = form().tiles;
@@ -67,8 +69,10 @@ function open(): Arena {
   });
   // Two by two tiles stand wholly on wall (director, 2026-12-25).
   const blocks = Array.from({ length: 81 }, (_, i): [number, number] => [i % 9, Math.floor(i / 9)]).filter(([x, y]) => wide * deep > 1 && taken(x, y));
+  // For one launcher: a thick mass before it and four smaller heaps around, out of which its rockets choose.
+  const heaps = set.weapon === 'rockets' && set.count === 1 && set.crowd > 100 ? HEAPS : undefined;
   const plan: Plan = {
-    blocks,
+    ...(heaps ? { heaps } : {}), blocks,
     turrets: [], lamps: [[0, 0], [8, 0]], mortars: [], flames: [], shells: 0, steps: [], waves: 0,
     crowd: set.crowd, from: set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
     first: set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: set.count === 1 ? 8 : 4,
@@ -206,7 +210,15 @@ byId('sound').addEventListener('click', () => {
 addEventListener('pointerup', () => (document.activeElement as HTMLElement | null)?.blur?.());
 
 const ratio = (): number => show.camera.width / Math.max(1, innerWidth);
-view.addEventListener('pointerdown', (e) => view.setPointerCapture(e.pointerId));
+let pressed = { x: 0, y: 0 };
+view.addEventListener('pointerdown', (e) => {
+  view.setPointerCapture(e.pointerId);
+  pressed = { x: e.clientX, y: e.clientY };
+});
+// A click on the ground, not a drag: the next shot is meant for that place.
+view.addEventListener('pointerup', (e) => {
+  if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 5) trial.aimFor?.(show.camera.tileX(e.clientX * ratio()), show.camera.tileY(e.clientY * ratio()));
+});
 view.addEventListener('pointermove', (e) => {
   if (e.buttons > 0) show.camera.pan(e.movementX * ratio(), e.movementY * ratio());
 });

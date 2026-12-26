@@ -41,6 +41,8 @@ export interface Plan {
   first?: Spot;
   later?: Spot;
   wide?: number;
+  /** The crowd comes in heaps, not in an even stream: middle of each in tiles of the base, how wide, and its share. Later ones come from further out toward the same heap. */
+  heaps?: readonly { x: number; y: number; r: number; share: number }[];
 }
 
 const GUNS: readonly Spot[] = [[4, 0], [0, 0], [8, 0], [8, 4], [2, 0], [6, 0], [0, 4], [8, 2], [0, 2], [8, 6], [0, 6], [8, 8]];
@@ -164,13 +166,47 @@ export class Arena {
     this.ready = this.launchers.map((_, i) => 1.2 + i * (WAVE_PAUSE / Math.max(1, plan.waves)));
     // The first ones are close enough not to be waited for, and far enough for the guns to be seen waking.
     const [near, far] = plan.first ?? [11, 17];
-    for (let i = 0; i < plan.crowd; i++) this.spawn(near + this.chance() * (far - near));
+    for (let i = 0; i < plan.crowd; i++) if (plan.heaps) this.heap(true); else this.spawn(near + this.chance() * (far - near));
   }
 
   /** Not `Math.random`: two measurements must see the same crowd. */
   private chance(): number {
     this.random = (Math.imul(this.random, 1664525) + 1013904223) >>> 0;
     return this.random / 2 ** 32;
+  }
+
+  /** One more for the heap that has the fewest of its share. */
+  private heap(first: boolean): void {
+    const { b, d } = this.session.board();
+    const heaps = this.plan.heaps ?? [];
+    let k = 0;
+    heaps.forEach((h, i) => {
+      if ((this.heaped[i] ?? 0) / h.share < (this.heaped[k] ?? 0) / (heaps[k]?.share ?? 1)) k = i;
+    });
+    const h = heaps[k];
+    if (!h) return;
+    this.heaped[k] = (this.heaped[k] ?? 0) + 1;
+    const mid = (b.deck.size - 1) / 2;
+    const out = first ? 1 : 20 / Math.max(1, Math.hypot(h.x - mid, h.y - mid));
+    for (let i = 0; i < 40; i++) {
+      const a = this.chance() * Math.PI * 2;
+      const r = h.r * Math.sqrt(this.chance()) * (1 + i / 40);
+      const x = Math.round(b.deck.x + mid + (h.x - mid) * out + Math.cos(a) * r);
+      const y = Math.round(b.deck.y + mid + (h.y - mid) * out + Math.sin(a) * r);
+      const tile = y * d.width + x;
+      if (x < 0 || y < 0 || x >= d.width || b.monsters.some((m) => m.x === x && m.y === y) || d.land[tile] !== 0 || d.deck[tile] === 1) continue;
+      this.add(x, y);
+      return;
+    }
+  }
+  private readonly heaped: number[] = [];
+
+  private add(x: number, y: number): void {
+    const { b } = this.session.board();
+    this.spawned++;
+    const m = makeMonster(this.config, b.nextId++, this.plan.shells > 0 && this.spawned % this.plan.shells === 0 ? 'shelled' : this.config.battle.raids.monster, x, y);
+    m.pace = Math.round(m.pace * (0.85 + this.chance() * 0.15));
+    b.monsters.push(m);
   }
 
   private spawn(far: number): void {
@@ -186,10 +222,7 @@ export class Arena {
       const tile = y * d.width + x;
       if (this.plan.first && b.monsters.some((m) => m.x === x && m.y === y)) continue;
       if (d.land[tile] !== 0 || d.deck[tile] === 1) continue;
-      this.spawned++;
-      const m = makeMonster(this.config, b.nextId++, this.plan.shells > 0 && this.spawned % this.plan.shells === 0 ? 'shelled' : this.config.battle.raids.monster, x, y);
-      m.pace = Math.round(m.pace * (0.85 + this.chance() * 0.15));
-      b.monsters.push(m);
+      this.add(x, y);
       return;
     }
   }
@@ -214,7 +247,7 @@ export class Arena {
     const { session } = this;
     const { b } = session.board();
     const [near, far] = this.plan.later ?? [11, 15];
-    for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) this.spawn(near + this.chance() * (far - near));
+    for (let n = 0; n < 2 && b.monsters.length < this.plan.crowd; n++) if (this.plan.heaps) this.heap(false); else this.spawn(near + this.chance() * (far - near));
     // Nobody tires of it.
     for (const o of b.otters) {
       Object.assign(o, { hp: this.config.battle.otter.hp, hunger: 100, rest: 100, mood: 50 });

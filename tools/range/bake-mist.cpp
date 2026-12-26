@@ -24,11 +24,13 @@
 //   mist <raw2> B seed=11 spray=13 ahead=1.35 back=0.2 breeze=0.9
 //   mist <raw3> B seed=23 spray=12 ahead=1.15 back=0.4 breeze=-0.5
 //   and for each: thin.py <raw> few 0.88 5.7 and pack.py few <name> --pic=256 --aux=64 --q=54
-//   the bake `trio` (rough test): three rockets that strike 0.6 s apart in ONE gas, so that the later ones tear open and shove the smoke of the
-//   earlier ones. First each alone up to its ignition, with  A = B but cell=0.2 frames=14 keep=0.89 :
-//   mist o1 A seed=12 spray=14 breeze=0.6      mist o2 A seed=11 spray=13 ahead=1.35 back=0.2 breeze=0.9
-//   then, with C = B but cell=0.2 pic=640 every=1 end=6.9 seed=12 breeze=0.5 clear=0.98 soot=1 slowSoot=1 heavy=8 sigmaLate=2.2 thinLate=0.08 heavyFrom=1.4 heavyOver=1.6 :
-//   mist trio C blow=o1/s013.bin,-3,-5,0,0 blow=o2/s013.bin,2,5,1.18,0 blow=o1/s013.bin,1,-1,2.46,1 dies=0.4 bang=2 bangR=5.8 bangUp=0.12 leap=3 drag=1 early=0.18
+//   the bake `trio`: three rockets that strike 0.6 s apart in ONE gas. Nothing moves before a strike; then its fire grows inside the smoke of
+//   the earlier ones and shoves it. First the first one alone up to its ignition, with  A = B but pic=64 every=1 frames=14 keep=0.89 :
+//   mist p5 A seed=12 spray=16 mistR=0.95 breeze=0.6
+//   then, with C = B but pic=640 every=1 end=6 seed=12 breeze=0.5 soot=1 slowSoot=1 heavy=11 thinLate=0.06 heavyFrom=1.2 heavyOver=1.4 turb=34 release=12 :
+//   mist trio C blow=p5/s013.bin,-3,-5.5,0,0 blow=-,1.5,5,1.18,0 blow=-,0.5,-0.5,2.46,1,1.12 dies=0.4 lift=0.35 drag=0.35 haze=0.012 calm=2.5 calmOver=4
+//     shotR=1.8 shotGrow=4.6 kick=800 kickUp=1.6 kickT=0.25 rough=2000 shotRich=1.4 shotSoot=0.9 open=14
+//   and pack.py few trio --pic=320 --aux=96 --q=54, few = its pictures, close together after each strike
 #include "light.h"
 
 #include <map>
@@ -36,7 +38,7 @@
 #include <sys/stat.h>
 
 static std::map<std::string, float> P = {
-  {"form", 0}, {"sx", 44.8f}, {"sz", 38.4f}, {"midX", 0}, {"clear", 0.75f}, {"bang", 0}, {"early", 0.14f}, {"leap", 0}, {"lean", COS_T / SIN_T}, {"heavy", 13}, {"bangR", 4.5f}, {"bangUp", 0.45f}, {"dies", 0.5f}, {"earth", 11}, {"falls", 0}, {"tear", 0}, {"earthV", 42}, {"ahead", 1.25f}, {"back", 0.3f}, {"long", 9}, {"cans", 3.6f}, {"rim", 4}, {"cell", 0.08f}, {"nx", 0}, {"end", 8.2f}, {"pic", 512}, {"seed", 1}, {"cycles", 5},
+  {"form", 0}, {"sx", 44.8f}, {"sz", 38.4f}, {"midX", 0}, {"shotR", 1.3f}, {"shotHigh", 0.6f}, {"shotGrow", 4.0f}, {"shotHeat", 1.25f}, {"shotRich", 1.0f}, {"shotSoot", 0.35f}, {"leap", 4}, {"kick", 260}, {"kickT", 0.22f}, {"kickUp", 0.8f}, {"rough", 0}, {"open", 9}, {"stir", 22}, {"squeeze", 1.2f}, {"roll", 0}, {"haze", 0.03f}, {"heavy", 13}, {"dies", 0.5f}, {"earth", 11}, {"falls", 0}, {"tear", 0}, {"earthV", 42}, {"ahead", 1.25f}, {"back", 0.3f}, {"long", 9}, {"cans", 3.6f}, {"rim", 4}, {"cell", 0.08f}, {"nx", 0}, {"end", 8.2f}, {"pic", 512}, {"seed", 1}, {"cycles", 5},
   {"spray", 17}, {"sprayT", 0.24f}, {"sprayDiv", 9}, {"mistR", 0.8f}, {"jet0", 1.0f}, {"jet1", 1.0f},
   {"ignite", 0.9f}, {"front", 42}, {"fast", 0.62f}, {"burn", 16}, {"expand", 3.1f}, {"heat", 2.0f}, {"slow", 1.05f}, {"slowHeat", 1.9f}, {"slowExpand", 0.55f},
   {"rich", 1.0f}, {"soot", 1.5f}, {"slowSoot", 1.6f},
@@ -60,13 +62,13 @@ static float rim(const Gas &g, int x, int y, int z, int seed) {
 }
 
 /** Several rockets that strike one after the other in ONE gas: each comes in as the moment of its ignition, computed alone (`form=3 keep=`). */
-struct Blow { std::string from; float x, z, t; bool flip, in, out; };
+struct Blow { std::string from; float x, z, t, power; bool flip, in; };
 
 int main(int argc, char **argv) {
   std::string out = argv[1]; std::vector<Blow> blows;
-  // blow=<state file>,x,z,seconds after the first,1 = mirrored
+  // blow=<state file, or - = it bursts from one point>,x,z,seconds after the first,1 = mirrored,how strong
   for (int i = 2; i < argc; i++) if (!strncmp(argv[i], "blow=", 5)) {
-    std::string s = argv[i] + 5; const size_t e = s.find(','); Blow b; b.from = s.substr(0, e); int f = 0; sscanf(s.c_str() + e, ",%f,%f,%f,%d", &b.x, &b.z, &b.t, &f); b.flip = f; b.in = b.out = false; blows.push_back(b); argv[i] = nullptr;
+    std::string s = argv[i] + 5; const size_t e = s.find(','); Blow b; b.from = s.substr(0, e); int f = 0; b.power = 1; sscanf(s.c_str() + e, ",%f,%f,%f,%d,%f", &b.x, &b.z, &b.t, &f, &b.power); b.flip = f; b.in = false; blows.push_back(b); argv[i] = nullptr;
   }
   for (int i = 2; i < argc; i++) { if (!argv[i]) continue; std::string s = argv[i]; size_t e = s.find('='); if (e == std::string::npos || !P.count(s.substr(0, e))) { fprintf(stderr, "unknown value %s\n", argv[i]); return 1; } P[s.substr(0, e)] = atof(s.c_str() + e + 1); }
   mkdir(out.c_str(), 0755); HEAVY = p("heavy");
@@ -81,11 +83,11 @@ int main(int argc, char **argv) {
   const int seed = (int)p("seed") * 977;
   const float IGN = p("ignite");
 
-  // ---- when pictures are taken: dense while things are fast, thinner later
+  // ---- when pictures are taken: dense while things are fast, thinner later; in a group one just before each strike, so that nothing seems to move ahead of it
   std::vector<float> at;
   for (int i = 1; i <= 14; i++) at.push_back(IGN * powf(i / 14.f, 1.25f));
   if (group) { at.clear(); at.push_back(IGN); }
-  { float s = 1 / 60.f, step = 1 / 60.f; while (IGN + s < p("end")) { at.push_back(IGN + s); if (group) { float since = 9; for (const Blow &b : blows) if (s >= b.t - 0.02f) since = std::min(since, std::max(0.f, s - b.t)); step = since < 0.13f ? 1 / 45.f : std::min(0.2f, 0.022f + 0.11f * since); } else step = s < 0.13f ? 1 / 60.f : std::min(0.2f, step * 1.085f); s += step; } }
+  { float s = 1 / 60.f, step = 1 / 60.f; while (IGN + s < p("end")) { at.push_back(IGN + s); if (group) { float since = 9; for (const Blow &b : blows) if (s >= b.t - 0.02f) since = std::min(since, std::max(0.f, s - b.t)); step = since < 0.13f ? 1 / 45.f : std::min(0.2f, 0.022f + 0.11f * since); for (const Blow &b : blows) { if (s < b.t - 0.003f && s + step > b.t - 0.002f) step = b.t - 0.002f - s; else if (fabsf(s - b.t + 0.002f) < 1e-3f) step = 0.014f; } } else step = s < 0.13f ? 1 / 60.f : std::min(0.2f, step * 1.085f); s += step; } }
   { std::vector<float> k; for (size_t i = at.size() % (size_t)p("every"); i < at.size(); i += (size_t)p("every")) k.push_back(at[i]); at = k; }
   while (p("skip") > 0 && at.size() > 1 && at[0] < p("skip")) at.erase(at.begin());
   if (p("frames") > 0) at.resize(std::min(at.size(), (size_t)p("frames")));
@@ -97,15 +99,25 @@ int main(int argc, char **argv) {
   Field born(group ? d.n : 0);
   auto own = [&](float s, size_t c) { return group ? std::max(0.f, s - born[c]) : s; };
   auto beside = [&](int x, int z) { if (!group) return sqrtf(g.X(x) * g.X(x) + g.Z(z) * g.Z(z)); float q = 1e9f; for (const Blow &b : blows) if (b.in) q = std::min(q, hypotf(g.X(x) - b.x, g.Z(z) - b.z)); return q; };
-  auto shock = [&](Blow &b) {
-    // The blast runs ahead of the fire: a ball of air that grows at once. What hangs there is thrown aside and torn open, up to the top, along the line of sight, or the camera would not see into it
-    g.each([&](int x, int y, int z, size_t c) {
-      const float R = p("bangR"), lz = g.Z(z) - b.z - g.Y(y) * p("lean"), Y = std::max(0.f, g.Y(y) - 1) * p("bangUp"), rr = sqrtf((g.X(x) - b.x) * (g.X(x) - b.x) + lz * lz + Y * Y) / (R * (0.35f + 1.3f * fbm(g.X(x) * 0.42f, g.Y(y) * 0.2f, g.Z(z) * 0.42f, seed + 91 + (int)(b.t * 10), 2)));
-      if (rr < 1) E[c] += p("bang") * smooth01((1 - rr) / 0.6f);
-    });
-    b.out = true;
+  // five or six tongues, most of them ahead and aside, as the rocket flew
+  auto tongues = [&](const Blow &b, float A, float up) {
+    const int seed1 = seed + 131 + (int)(b.t * 100); float k3 = 0.45f + 0.2f * cosf(A) + 0.25f * up;
+    for (int i = 0; i < 6; i++) { const float to = (i - 2.5f) * 1.05f + 0.7f * (hash3(i, 7, 2, seed1) - 0.5f), w = 0.2f + 0.2f * hash3(i, 8, 2, seed1), q3 = (A - to) / w; k3 += (0.2f + 0.9f * hash3(i, 9, 2, seed1)) * (0.8f + 0.3f * cosf(to)) * (1 - 0.6f * up) * expf(-q3 * q3); }
+    return k3;
   };
   auto enter = [&](Blow &b) {
+    if (b.from == "-") {
+      // It bursts from one point into the smoke that hangs there: a small ball of hot gas that grows by itself, here more and there less, and so shoves the smoke. Nothing has moved before.
+      const float R1 = p("shotR"), sd = b.flip ? -1.f : 1.f; const int seed1 = seed + 131 + (int)(b.t * 100);
+      g.each([&](int x, int y, int z, size_t c) {
+        const float X = g.X(x) - b.x, Y = g.Y(y) - p("shotHigh") * (b.power > 1.05f ? 3.5f : 1.f), Z = (g.Z(z) - b.z) * sd; if (fabsf(X) > 2 * R1 || fabsf(Z) > 2 * R1) return;
+        const float r = sqrtf(X * X + Y * Y + Z * Z) / R1 / (0.75f + 0.5f * vnoise(X * 1.7f, Y * 1.7f, Z * 1.7f, seed1)); if (r > 1) return;
+        const float k3 = tongues(b, atan2f(Z, X), std::max(0.f, Y) / (R1 + 0.01f));
+        const float n1 = 0.6f + 0.8f * fbm(X * 2.2f + 9, Y * 2.2f, Z * 2.2f, seed1 + 1, 3);
+        E[c] = p("shotGrow") * b.power * k3 * n1; const float cold = fbm(X * 4.5f + 3, Y * 4.5f, Z * 4.5f, seed1 + 3, 2); T[c] = p("shotHeat") * (0.35f + 1.3f * cold); G[c] = p("shotRich") * (0.5f + fbm(X * 2.6f, Y * 2.6f, Z * 2.6f, seed1 + 2, 3)); S[c] = p("shotSoot") * (2.f - 2.f * cold); D[c] = F[c] = 0; born[c] = b.t; g.v[c] += p("leap") + p("stir") * (fbm(X * 2, Y * 2 + 30, Z * 2, seed1 + 5, 2) - 0.5f) * 2; g.u[c] += p("stir") * (fbm(X * 2, Y * 2, Z * 2, seed1 + 6, 2) - 0.5f) * 2; g.w[c] += p("stir") * (fbm(X * 2, Y * 2, Z * 2 + 30, seed1 + 7, 2) - 0.5f) * 2;
+      });
+      b.in = true; return;
+    }
     const int n1 = cells(25.6f), n2 = cells(15.8f); const Dim q(n1, n2, n1); std::vector<std::vector<float>> in(8, std::vector<float>(q.n)); // S D T G F u v w
     FILE *f = fopen(b.from.c_str(), "rb"); if (!f) { fprintf(stderr, "no %s\n", b.from.c_str()); exit(1); }
     for (auto &v : in) if (fread(v.data(), 4, q.n, f) != q.n) { fprintf(stderr, "%s has another size\n", b.from.c_str()); exit(1); } fclose(f);
@@ -116,8 +128,8 @@ int main(int argc, char **argv) {
       const size_t a = q.id(x, y, z), c = d.id(X, y, Z); const float F1 = in[4][a], w = std::min(1.f, F1 * 1.6f), side = b.flip ? -1.f : 1.f;
       // its gas takes the place of what hangs there, most of which it carries along
       const float hung = std::min(1.f, 8 * (S[c] + T[c] + D[c])); born[c] += std::max(std::min(1.f, F1 * 12), (1 - hung) * smooth01((10 - hypotf(g.X(X) - b.x, g.Z(Z) - b.z)) / 3)) * (b.t - born[c]);
-      const float keep = 1 - p("clear") * w; for (Field *h : {&S, &D, &G, &T}) (*h)[c] *= keep;
-      F[c] = std::max(F[c], F1); g.u[c] += w * in[5][a]; g.v[c] += w * (in[6][a] + (b.t > 0 ? p("leap") : 0.f)); g.w[c] += w * side * in[7][a];
+      const float keep = 1 - w; for (Field *h : {&S, &D, &G, &T}) (*h)[c] *= keep;
+      F[c] = std::max(F[c], F1); g.u[c] += w * in[5][a]; g.v[c] += w * in[6][a]; g.w[c] += w * side * in[7][a];
     }
     b.in = true;
   };
@@ -130,7 +142,6 @@ int main(int argc, char **argv) {
   };
   while (shot < at.size()) {
     if (again) { if (!state("rb")) { shot++; continue; } t = at[shot]; } else {
-    for (Blow &b : blows) if (!b.out && b.t > 0 && t - IGN + 1e-4f >= b.t - p("early")) shock(b);
     for (Blow &b : blows) if (!b.in && t - IGN + 1e-4f >= b.t) enter(b);
     const float dt = std::min(std::min(1 / 40.f, 2.6f * cell / std::max(1.f, g.maxv)), at[shot] - t + 1e-6f), s = t - IGN;
     // ---- sources and chemistry
@@ -170,6 +181,17 @@ int main(int argc, char **argv) {
       }
       // ... and goes on leaking for a while, so the middle of the mist does not run empty
       else if (ct < p("leak")) g.each([&](int x, int y, int z, size_t c) { float X = g.X(x) - q0[0], Y = g.Y(y), Z = g.Z(z) - q0[1]; if (X * X + Y * Y + Z * Z > 0.8f * z1 * z1) return; F[c] = std::max(F[c], 0.8f); g.div[c] = 14 * (1 - ct / p("leak")); });
+    }
+    // the tongues of a young fire shoot out for a moment, each by its own strength
+    for (const Blow &b : blows) if (b.from == "-" && b.in && s - b.t < p("kickT")) {
+      const float sd = b.flip ? -1.f : 1.f, a = p("kick") * b.power * dt * (1 - (s - b.t) / p("kickT"));
+      g.each([&](int x, int y, int z, size_t c) {
+        if (T[c] < 0.3f || own(s, c) > s - b.t + 0.03f) return; const float X = g.X(x) - b.x, Y = g.Y(y), Z = (g.Z(z) - b.z) * sd, r = sqrtf(X * X + Y * Y + Z * Z) + 0.2f; if (r > 11) return;
+        const float k3 = tongues(b, atan2f(Z, X), Y / r) - 0.35f, n1 = 0.3f + 1.4f * vnoise(X * 0.9f, Y * 0.9f, Z * 0.9f, seed + 71); g.u[c] += a * k3 * n1 * X / r; g.v[c] += a * n1 * p("kickUp") * Y / r; g.w[c] += a * k3 * n1 * sd * Z / r;
+        // and its skin is rough from the first moment on, in lumps of three sizes
+        const float b1 = p("rough") * dt * (1 - (s - b.t) / p("kickT")); float amp = 1, fr = 0.8f;
+        for (int o = 0; o < 3; o++, amp *= 0.8f, fr *= 2.1f) { const float qx = X * fr, qy = Y * fr, qz = Z * fr, qt = s * 9 + o * 7; g.u[c] += b1 * amp * (vnoise(qx, qy + qt, qz, seed + 81) - 0.5f); g.v[c] += b1 * amp * (vnoise(qx, qy, qz + qt, seed + 82) - 0.5f); g.w[c] += b1 * amp * (vnoise(qx + qt, qy, qz, seed + 83) - 0.5f); }
+      });
     }
     // the earth it tears out: narrow jets, dark and cold, faster than the fire
     if (form == 3 && !group && s > -0.02f && s < 0.16f) {
@@ -211,8 +233,7 @@ int main(int argc, char **argv) {
       }
     }
     // the hot gas pushes outward for a moment longer than it burns: fast at first, then slower and slower
-    auto b_old = [&](size_t c) { return own(s, c) > 0.35f; };
-    if (s > 0) { const float rl = p("release"), out = 1 - expf(-rl * dt); g.each([&](int, int, int, size_t c) { float e = E[c]; if (e < 1e-5f) return; g.div[c] += e * out / dt; E[c] = e * (1 - out); if (group && b_old(c)) { const float k = expf(-e * out); S[c] *= k; D[c] *= k; T[c] *= k; G[c] *= k; } }); }
+    if (s > 0) { const float rl = p("release"), out = 1 - expf(-rl * dt); g.each([&](int, int, int, size_t c) { float e = E[c]; if (e < 1e-5f) return; g.div[c] += e * out / dt; E[c] = e * (1 - out); }); }
     // ---- heat: the skin of the ball sees the night and cools; the inside does not
     {
       const int q = 2; static Dim cd(d.nx / q, d.ny / q, d.nz / q); static Field ce(cd.n), o(cd.n);
@@ -237,6 +258,12 @@ int main(int argc, char **argv) {
         const float so = own(s, c), cs = std::max(0.f, so) / p("coolT"), cool = (p("coolLate") + (p("cool") - p("coolLate")) * expf(-cs * cs)) * (0.25f + 0.75f * smooth01((so - 0.08f) / p("hold")));
         float see = 0.2f * o[cd.id((x + 1) / q, (y + 1) / q, (z + 1) / q)], h = T[c];
         T[c] = h / powf(1 + 3 * (cool * see) * h * h * h * dt, 1 / 3.f) * (1 - mix * dt);
+        if (group && so > 0.4f && S[c] > 0.004f) {
+          // what is shoved aside piles up; what is lifted off the top of a young fire is torn into rags and goes to the sides with the rest
+          const float V = g.v[c], H = sqrtf(g.u[c] * g.u[c] + g.w[c] * g.w[c]), on = smooth01((V - 1.5f) / 5) * smooth01((V - 0.6f * H) / 3 + 0.5f);
+          if (on > 0) S[c] *= expf(-p("open") * dt * on * 2 * smooth01((fbm(g.X(x) * 0.7f, g.Y(y) * 0.4f, g.Z(z) * 0.7f, seed + 401, 3) - 0.3f) / 0.35f));
+          if (S[c] < 1.4f) S[c] *= 1 + p("squeeze") * dt * 6 * smooth01((H - 3) / 9) * (1 - on);
+        }
         S[c] *= 1 - thin * dt; D[c] *= 1 - (1.4f * thin + (p("falls") > 0 ? 0.9f : 0.f)) * dt; if (so > 0.3f) F[c] *= 1 - 3 * dt;
       });
     }
@@ -266,7 +293,7 @@ int main(int argc, char **argv) {
       // stirring: a noise force where there is gas; the pressure solve keeps only its rolling part
       const float tb = p("turb") * dt;
       if (tb > 0) g.each([&](int x, int y, int z, size_t c) {
-        float m = std::min(1.f, F[c] * 1.5f + T[c] + p("tear") * D[c]); if (m < 0.02f) return;
+        float m = std::min(1.f, F[c] * 1.5f + T[c] + p("tear") * D[c] + p("roll") * S[c]); if (m < 0.02f) return;
         float X = g.X(x), Y = g.Y(y), Z = g.Z(z), sp2 = std::min(3.f, 0.25f * (fabsf(g.u[c]) + fabsf(g.v[c]) + fabsf(g.w[c])));
         float k = tb * m * (1 + 2 * sp2) * expf(-0.5f * sp2 * sp2), q = 1.15f, tt = t * 1.7f;
         g.u[c] += k * (fbm(X * q, Y * q + tt, Z * q, seed + 201, 4) - 0.5f) * 4; g.w[c] += k * (fbm(X * q + 40, Y * q - tt, Z * q, seed + 202, 4) - 0.5f) * 4; g.v[c] += k * (fbm(X * q, Y * q + 30, Z * q + tt, seed + 203, 4) - 0.5f) * 4;
@@ -307,7 +334,8 @@ int main(int argc, char **argv) {
     }
     const Field &so_ = blur > 0 ? soft : S;
     g.each([&](int x, int y, int z, size_t c) { const float s1 = own(s, c), hv = smooth01((s1 - p("heavyFrom")) / p("heavyOver")), sg = p("sigma") + (p("sigmaLate") - p("sigma")) * smooth01((s1 - 1.f) / 2.2f);
-      float k = rim(g, x, y, z, seed), so = k * heavySoot(so_[c] + (group ? 0.f : hv * middle(g, x, y, z)), sg, hv), a = k * ms * F[c], b = k * ds * D[c]; hot[c] = so + k * 0.6f * G[c] * T[c]; pale[c] = a + b; ext[c] = so + a + b + k * 0.2f * G[c]; });
+      const float clear = group ? smooth01((so_[c] - p("haze") * 0.4f) / p("haze")) : 1.f;
+      float k = rim(g, x, y, z, seed) * clear, so = k * heavySoot(so_[c] + (group ? 0.f : hv * middle(g, x, y, z)), sg, hv), a = k * ms * F[c], b = (group ? rim(g, x, y, z, seed) : k) * ds * D[c]; hot[c] = so + k * 0.6f * G[c] * T[c]; pale[c] = a + b; ext[c] = so + a + b + k * 0.2f * G[c]; });
     const bool fire = s > 0;
     Field shine(group ? d.n : 0); if (group) g.each([&](int, int, int, size_t c) { shine[c] = T[c] * (1 - p("dies") * smooth01((own(s, c) - 0.9f) / 1.7f)); });
     const Field &heat = group ? shine : T;
