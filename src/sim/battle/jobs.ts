@@ -8,14 +8,14 @@ import { placeBuilding, removeBuilding, repairTile, swapBase } from '../map/edit
 import { inBounds } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import type { BattleConfig } from '../../config';
-import { counting, edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from './battle';
+import { edited, halt, nobodyMay, ticks, touches, type Battle, type Board } from './battle';
 import { reachesGuards } from './bunker';
 import { takesWork } from './calendar';
 import { isClear, littered, noPlaceFor } from './clearing';
 import { newCrop } from './crops';
 import { FOUR, objectDef } from './derive';
 import { addAll, addTo, change, haulStands, keepsFor, kindsIn, lacking, lay, lift, materials, objectBusy, putDown, rackAt, spread, supplied, type Pile } from './goods';
-import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, replacedBy, takeover, type DemolishTarget, inWay, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
+import { buildProblem, siteTiles, cancelProblem, cropProblem, demolishTarget, jobCloses, jobTiles, modulePrice, moduleWalls, mountMoveProblem, objectMoveProblem, priceOf, raisesWreck, replacedBy, replacing, type DemolishTarget, inWay, cutOffBy, rubbleUnder, shutsIn, otterFloor, yields } from './placement';
 import { enclosedWith, joinModule, moduleDoor, shutModules, wayOutWith } from './modules';
 import { outsiders } from './outside';
 import { hangProblem, isHung } from './rig';
@@ -23,9 +23,9 @@ import { isRaise, mendOf, raisedTo, raisePrice, raiseSeconds, stepOf } from './r
 import { wake } from './needs';
 import { isOpen } from './research';
 import { raiseTier } from './tier';
-import { hasAll, turnsOf } from './turns';
+import { turnsOf } from './turns';
 import type { DeckObject, Goods, Job, Otter, Repair } from './types';
-import { allAfter, goes, isWaiting, mountLeaves, wallToCome, waitingFor, waitsFor, waitsInVain } from './waiting';
+import { allAfter, goes, isWaiting, mountLeaves, wallToCome, waitsInVain } from './waiting';
 import { approach, FAR, reachOf } from './ways';
 
 const OK: CommandResult = { ok: true };
@@ -33,8 +33,7 @@ const no = (reason: string): CommandResult => ({ ok: false, reason });
 
 type NewJob = Pick<Job, 'kind' | 'layer' | 'tile' | 'def'> & Partial<Job>;
 
-/** `first` = the plan it makes room for is added next: until then it looks as if nobody needs it. */
-export function addJob(g: Battle, j: NewJob, first = false): void {
+export function addJob(g: Battle, j: NewJob): void {
   const { b } = g;
   const job: Job = { turned: false, flipped: false, from: -1, cost: {}, got: {}, done: 0, needed: 0, otter: -1, ...j, id: b.nextId++ };
   const placed = job.kind === 'build' || job.kind === 'move';
@@ -46,7 +45,7 @@ export function addJob(g: Battle, j: NewJob, first = false): void {
   if (placed) for (const x of rubbleUnder(g, job.layer, jobTiles(g, job))) if (!clearedBefore(g, job, x)) job.needed += demolishTicks(g, x.def);
   b.jobs.push(job);
   // A wall that nobody has been told to raise yet does not come any more once something else is planned there.
-  if (!first && (replaced || aside.length > 0 || (placed && job.layer !== 'mount'))) dropVain(g);
+  if (replaced || aside.length > 0 || (placed && job.layer !== 'mount')) dropVain(g);
 }
 
 /** Does another job clear this rubble before the turn of a plan? An order to do so, or a new wall under a turret. */
@@ -159,7 +158,7 @@ export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: bool
   if (problem) return no(problem);
   const layer = g.config.buildings[def]?.layer ?? 'object';
   // What is raised again is no new plan, but takes the place of one all the same.
-  if (layer !== 'object' && raisesWreck(takeover(g, layer, def, tile).then, def, tile)) {
+  if (layer !== 'object' && raisesWreck(replacing(g, layer, def, tile).then, def, tile)) {
     makeRoom(g, layer, [tile]);
     const result = orderRepair(g, tile);
     dropVain(g);
@@ -175,38 +174,14 @@ export function orderBuild(g: Battle, def: string, tile: TileIndex, turned: bool
   return OK;
 }
 
-/** Plans something new: what stands in its place is ordered down for it, unless that very thing may simply stay (docs/design/work-goods-building.md, 8.23). */
+/** Plans something new. The first of its kind is cheaper, and a plan for it that makes room here no longer counts. */
 function plan(g: Battle, j: NewJob): void {
-  const { then, gone, down, stands } = takeover(g, j.layer, j.def, j.tile, j.turned, j.flipped);
-  if (stands) {
-    for (const x of gone) cancel(g, x);
-    dropVain(g);
-    return;
-  }
-  // The first of its kind is cheaper, and a plan for it that makes room here no longer counts.
-  const cost = { ...priceOf(then, j.def) };
-  for (const x of down) if (!goes(g, x.layer, x.tile)) takeDown(g, x, 'kept');
-  addJob(g, { ...j, cost });
-  if (down.length > 0) clearRoom(g);
+  addJob(g, { ...j, cost: { ...priceOf(replacing(g, j.layer, j.def, j.tile, j.turned, j.flipped).then, j.def) } });
 }
 
-function takeDown(g: Battle, { layer, tile, def }: DemolishTarget, room?: Job['room']): void {
+function takeDown(g: Battle, { layer, tile, def }: DemolishTarget): void {
   const o = layer === 'object' ? g.b.objects.find((x) => x.tile === tile && x.def === def) : undefined;
-  addJob(g, { kind: 'demolish', layer, tile, def, turned: o?.turned === true, flipped: o?.flipped === true, needed: demolishTicks(g, def), ...(room && { room }) }, room !== undefined);
-}
-
-/** What makes room for a plan is given up once all that the plan needs is aboard, and stays in use until then; in a raid nothing is. */
-export function clearRoom(g: Battle): void {
-  if (g.b.raid) return;
-  if (!g.b.jobs.some((j) => j.room === 'kept')) return;
-  const clear = counting(g, () =>
-    g.b.jobs.flatMap((x) => {
-      const kept = waitsFor(g, x).filter((j) => j.room === 'kept');
-      return kept.length > 0 && hasAll(g, x) ? kept : [];
-    }),
-  );
-  for (const j of clear) j.room = 'clear';
-  if (clear.length > 0) settle(g);
+  addJob(g, { kind: 'demolish', layer, tile, def, turned: o?.turned === true, flipped: o?.flipped === true, needed: demolishTicks(g, def) });
 }
 
 /** Racks for a crop, on those of the tiles that can take one. */
@@ -262,7 +237,7 @@ function settle(g: Battle): void {
 
 /** Is the rack for a crop on this tile to be taken down? */
 export function cropLeaves(g: Board, tile: TileIndex): boolean {
-  return g.b.jobs.some((j) => j.layer === 'crop' && j.kind === 'demolish' && j.tile === tile && j.room !== 'kept');
+  return g.b.jobs.some((j) => j.layer === 'crop' && j.kind === 'demolish' && j.tile === tile);
 }
 
 /** A share of a price, item by item. The tiny slack keeps 0.25 x 120 from being rounded past its exact value. */
@@ -339,14 +314,16 @@ function broken(g: Board, tile: TileIndex, part: Repair): boolean {
   return part === 'dents' ? (g.b.damage[key] ?? 0) > 0 : g.map[part][key]?.wrecked === true;
 }
 
-export function needsRepair(g: Board, tile: TileIndex): boolean {
-  return broken(g, tile, 'base') || broken(g, tile, 'mount') || broken(g, tile, 'dents');
+export function needsRepair(g: Board, tile: TileIndex, part?: 'base' | 'mount'): boolean {
+  return (part !== 'mount' && (broken(g, tile, 'base') || broken(g, tile, 'dents'))) || (part !== 'base' && broken(g, tile, 'mount'));
 }
 
-export function orderRepair(g: Battle, tile: TileIndex): CommandResult {
-  if (!inBounds(g.map, tile) || !needsRepair(g, tile)) return no('notDamaged');
-  if (repairAt(g, tile, ['base', 'mount', 'dents'])) {
-    g.b.spared = g.b.spared.filter((x) => x.tile !== tile);
+/** `part` = only the wall or door, or only the turret; that one needs a wall that stands or is to be raised again. */
+export function orderRepair(g: Battle, tile: TileIndex, part?: 'base' | 'mount'): CommandResult {
+  const parts = (['base', 'mount', 'dents'] as const).filter((x) => part === undefined || (part === 'mount') === (x === 'mount') || (x === 'base' && broken(g, tile, 'base')));
+  if (!inBounds(g.map, tile) || !parts.some((x) => broken(g, tile, x) && (part !== 'mount' || x === 'mount'))) return no('notDamaged');
+  if (repairAt(g, tile, parts)) {
+    g.b.spared = g.b.spared.filter((x) => x.tile !== tile || !parts.includes(x.part));
     return OK;
   }
   return no(openRepairs(g).some((j) => j.tile === tile) ? 'repairOrdered' : 'jobHere');
@@ -438,13 +415,11 @@ export function rankOfJob(g: Board, j: Job): number {
 }
 
 /** Why nobody works on a job yet; null = somebody does, or could any moment. */
-export function jobWaits(g: Board, j: Job, clock: Clock): 'kept' | 'raid' | 'baseWrecked' | 'place' | 'notAnchored' | 'rock' | 'bunker' | 'guards' | 'inUse' | 'nobody' | 'noGoods' | 'noBench' | 'bench' | 'noWay' | 'noRoom' | 'sealsWay' | 'hours' | 'lever' | null {
+export function jobWaits(g: Board, j: Job, clock: Clock): 'raid' | 'baseWrecked' | 'place' | 'notAnchored' | 'rock' | 'bunker' | 'guards' | 'inUse' | 'nobody' | 'noGoods' | 'noBench' | 'bench' | 'noWay' | 'noRoom' | 'sealsWay' | 'hours' | 'lever' | null {
   if (j.otter >= 0) return null;
   // With the lever down nobody builds.
   const shut = jobShut(g, j);
   if (g.b.leverDown) return shut === 'raid' ? 'raid' : 'lever';
-  // What stands in its place is given up only once there are goods for it.
-  if (shut === 'place' && shortGoods(g, j).length > 0 && waitsFor(g, j).some((x) => x.room === 'kept')) return 'noGoods';
   if (shut) return shut;
   if (waitsOpen(g, j)) return 'sealsWay';
   if (nobodyMay(g, 'construction')) return 'nobody';
@@ -474,11 +449,10 @@ function lies(g: Board, j: Job): 'open' | 'inside' {
 }
 
 /** What keeps everybody from a job at this time, goods aside. */
-export function jobShut(g: Board, j: Job): 'kept' | 'raid' | 'baseWrecked' | 'place' | 'notAnchored' | 'rock' | 'bunker' | 'guards' | 'inUse' | null {
+export function jobShut(g: Board, j: Job): 'raid' | 'baseWrecked' | 'place' | 'notAnchored' | 'rock' | 'bunker' | 'guards' | 'inUse' | null {
   const { b, map } = g;
   // Turrets move between raids only [director].
   if (b.raid && (j.layer === 'deck' || lies(g, j) === 'open' || isRaise(g.map, j) || (j.layer === 'mount' && j.kind === 'move'))) return 'raid';
-  if (j.room === 'kept') return 'kept';
   if (j.layer === 'deck') return b.travel.phase !== 'anchored' ? 'notAnchored' : inWay(g, j.tile) ?? (reachesGuards(g, j.tile) ? 'guards' : null);
   // A plan has its turn once its place is free, and its wall stands.
   if (isWaiting(g, j)) return j.layer === 'mount' && wallToCome(g, j.tile) !== null ? 'baseWrecked' : 'place';

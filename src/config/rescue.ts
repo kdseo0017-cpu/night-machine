@@ -3,13 +3,12 @@
  * (docs/design/raids-screen.md, 6). That there is one, that it is won from the base and that its fight is 1.1 to 1.2 times
  * the raid before it [director 2026-12-25]; every other number [baseline of 2026-12-25, for testing] unless a tag says otherwise.
  */
-import type { Span } from './crew';
 import type { Skill } from './skills';
 
 export interface RescueConfig {
   /** Off = nobody calls (tests). */
   on: boolean;
-  /** Otters there can be at most. */
+  /** Otters there can be at most. A fifth and later ones are to be drawn like any otter (`drawOtter`), filling no gaps, and shown beforehand [director 2026-12-26]; there are none yet. */
   crewMost: number;
   /** The call comes after the end of this ordinary raid, so many hours later: any time between the two. */
   afterRaid: number;
@@ -50,11 +49,18 @@ export interface RescueConfig {
   /** The otter sets out for the machine as long as there are more than this many hours to the dark. */
   boardHours: number;
   otter: {
-    /** Its main skill is the one of these that the crew is worst at, and its second the worst of all others in both lists. */
-    mains: Skill[];
-    seconds: Skill[];
-    main: Span;
-    second: Span;
+    /**
+     * Three skills, the first of this row: those of `gaps` that nobody of the crew has a talent for, the one whose best is
+     * lowest first; then those of `lesser`, in the same way; then `helps`, the one in which the levels of the whole crew
+     * together are lowest first. The order of the lists decides between equals.
+     */
+    gaps: Skill[];
+    lesser: Skill[];
+    helps: Skill[];
+    /** How often it has the better talent in the first and the usual one in the second; else it has the usual one in all three. */
+    genius: number;
+    /** Their levels. With the better talent the third stays as it was drawn. */
+    levels: readonly [first: number, second: number, third: number];
     mood: number;
   };
 }
@@ -78,10 +84,12 @@ export const rescueNumbers: RescueConfig = {
   restHours: 2, // [Claude, for testing]
   boardHours: 1, // [Claude, for testing]
   otter: {
-    mains: ['crafting', 'construction', 'research', 'mining'],
-    seconds: ['shooting', 'medicine'],
-    main: { from: 4, to: 5 },
-    second: { from: 3, to: 4 }, // up to what a second skill has at the start
+    // It fills the gaps of the crew, with three talents or with a better one and one more [director 2026-12-26].
+    gaps: ['shooting', 'crafting', 'construction', 'research', 'mining'], // [ops, for testing]
+    lesser: ['medicine', 'cooking', 'farming'], // [ops, for testing]
+    helps: ['crafting', 'construction', 'mining'], // not research: one bench needs one researcher [ops, for testing]
+    genius: 0.5, // [ops, for testing]
+    levels: [5, 4, 3], // [ops, for testing]
     mood: 50,
   },
 };

@@ -122,9 +122,8 @@ export function waitingFor(g: Board, j: Job): Job[] {
   return g.b.jobs.filter((x) => x !== j && waitsFor(g, x).includes(j));
 }
 
-/** Does it wait for what nobody will do, or make room for a plan that is gone? Its turn never comes. */
+/** Does it wait for what nobody will do? Its turn never comes. */
 export function waitsInVain(g: Board, j: Job): boolean {
-  if (j.room) return waitingFor(g, j).length === 0;
   return needsOf(g, j).some((x) => !x.job && !x.later);
 }
 

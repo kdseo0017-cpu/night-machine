@@ -278,14 +278,16 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
 
 ### 3.1 Shooting skill
 
-1. *(old)* Level 5 is the zero line. Each level above or below is worth 2 percentage points of hit chance: level 0 −10, level 12 +14.
-2. *(old)* The skill never changes the fire rate. The general table of work speed by skill does not apply to shooting.
-3. *(old)* Hit chance = (base of the gun + skill + mood) × 0.5 if rule 1.4.5 applies, cut to 0 to 1 at the end. With the gun's 0.8: 0.70 at level 0, 0.80 at 5, 0.94 at 12; half of that against monsters that slip past.
+1. Each level is worth 5 percentage points of hit chance *(director, 2026-12-26, for testing)*, and level 2 is the zero line *(ops, for testing)*: level 0 −10, level 6 +20.
+   *Changed from the old game: 2 points a level around level 5, which hardly told a shooter from any other otter.*
+2. *(director, 2026-12-26, for testing)* From level 7 on each level lets the otter fire 5% faster: 1.05 times the rate at 7, 1.30 times at 12. The time between two shots is divided by 1 + 0.05 × (level − 6), together with mood and injury. The general table of work speed by skill does not apply to shooting.
+   *Changed from the old game: there the skill never changed the fire rate; here all shots hit from level 6 on, so more levels would give nothing.*
+3. *(old)* Hit chance = (base of the gun + skill + mood + injury) × 0.5 if rule 1.4.5 applies, cut to 0 to 1 at the end. With the gun's 0.8: 0.70 at level 0, 0.80 at 2, 0.90 at 4, 1 from 6 on; half of the sum against monsters that slip past. What a level above 6 adds makes up for a low mood, hurt eyes or the running machine; against a target that is hit anyway it gives nothing but the faster fire of rule 2.
 4. *(old)* Only the otters' guns. Turrets have no skill. Whether skill changes the launcher's push is open (decided: it may change nothing else); until then it changes nothing.
 
 ### 3.2 Learning to shoot
 
-How much a shot teaches stands in the power document (10.9): 16 points a second of the gun's own time between shots, times talent, hit or miss. An otter fires about 23 shots a raid in the bot runs, so about 370 a raid and 4,400 in 30 days, against about 3,600 in the old game. Level 5 to 6 costs 10,880. Shooting stays the slowest skill, as it was.
+How much a shot teaches stands in the power document (10.9): 16 points a second of the gun's own time between shots, times talent, hit or miss. Who fires faster by skill learns as much by the hour as before, so less from each shot. An otter fires about 23 shots a raid in the bot runs, so about 370 a raid and 4,400 in 30 days, against about 3,600 in the old game. Level 5 to 6 costs 10,880. Shooting stays the slowest skill, as it was.
 
 ### 3.3 No long run of misses
 
@@ -416,7 +418,13 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 5. There stands an old bunker with monsters around it, as many as 1.1 to 1.2 times the last ordinary raid *(director)*, of the two kinds there are. Kinds are a list in the config; a monster that commands others has its first appearance later *(director)*.
 6. No otter ever goes out to fight for it. Once the machine has anchored within 15 tiles of them, the alarm sounds, and it is a raid like any other. No ordinary raid starts meanwhile; the next one is drawn anew when it ends (4.1.2). It neither uses the base's signal nor moves the hidden adjustment (4.1.4).
 7. When the last monster is dead the door opens. The otter walks to the base and joins with mood 50, hunger and rest 100, and combat gear of its own.
-8. Its main skill is 4 to 5 with a flame: of crafting, building, research and mining the one whose best in the crew is lowest. Its second is 3 to 4: the lowest of the others and of shooting and medicine. The rest is drawn as at the start screen, with a name and a look nobody has.
+8. *(director, 2026-12-26)* It is a special one, near legendary: it has three talents with a flame, or a genius and one flame, and it fills the gaps of the crew. *(ops, for testing)* Half the time the one, half the time the other. Its three skills are the first of this row:
+   1. of shooting, crafting, building, research and mining those for which nobody in the crew has a talent, the one whose best level is lowest first;
+   2. of care, cooking and growing those for which nobody has one, in the same way;
+   3. crafting, building and mining, the one in which the levels of the whole crew together are lowest first. Not research: one bench needs one researcher.
+
+   The first is at level 5 and takes the genius, the second at 4, the third at 3; beside a genius the third has no flame and stays as drawn. It has no other talent. The rest is drawn as at the start screen, for the job of its first work, with a name and a look nobody has.
+   *From the fifth otter on (director, 2026-12-26):* those are drawn like any otter at the start, they fill no gaps, and what they can do is shown beforehand. None of it is built yet.
 9. It brings a recorder: five short lines on how to live through the dark era, never on why it comes. They stay readable in the log for good.
 
 ### 6.2 On the screen
@@ -438,7 +446,7 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 8. **The way in** *(asked for)*. The otter comes in as any otter from outside does, through doors that let it and over parts of the deck that are still open. Where no way in is open it climbs over the wall. It comes out only while the machine stands in the light with more than an hour to the dark; if the machine has left, it comes from the side of the bunker once the machine stands again. When the dark falls it jumps on if the machine would run over its bunker. As long as it waits in the open bunker, a notice says so.
 9. **A fight without an end.** If the dark or the net for stuck raids ends the fight, the door opens as well.
 10. **Combat gear** is not counted in this game: every otter has a set in the combat rack. So the set it brings changes no number; the rack keeps room for one charge more, as for every otter.
-11. **Marks** on the work table: its main skill first, its second as at the start. It is not given a bed: the player builds one.
+11. **Marks** on the work table: the first two of its three skills that are work, the first of them first, the other as a second skill has it at the start. Shooting is not on the table, so a shooter who mines starts with mining *(ops, 2026-12-26)*. It is not given a bed: the player builds one.
 
 ### 6.4 Measured (2026-12-25, one bot that always drives to the call, 20 grounds, to day 20)
 

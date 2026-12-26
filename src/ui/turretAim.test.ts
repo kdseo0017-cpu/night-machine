@@ -2,8 +2,10 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sameKind, shootProblem } from '../sim/battle/byHand';
 import { maySend } from '../sim/battle/commands';
-import { objectDef } from '../sim/battle/derive';
-import { coverage, otterFloor } from '../sim/battle/placement';
+import { eyes, objectDef } from '../sim/battle/derive';
+import { allEyes } from '../sim/battle/eyes';
+import { nearestTarget } from '../sim/battle/guns';
+import { otterFloor } from '../sim/battle/placement';
 import { removeBuilding } from '../sim/map/edit';
 import type { Monster, Otter } from '../sim/battle/types';
 import { monsterAt } from './aim';
@@ -170,8 +172,9 @@ describe('a double click', () => {
     expect(controls.guns(board)).toEqual([flame, across]);
     left(across);
     expect([controls.guns(board), controls.every]).toEqual([[across], false]);
+    // The next one takes the wall under it (parts.test.ts).
     left(across);
-    expect(controls.inspected).toBe(-1);
+    expect([controls.inspected, controls.under(board), controls.guns(board)]).toEqual([across, true, []]);
   });
 });
 
@@ -303,7 +306,7 @@ describe('an armed otter alone', () => {
 });
 
 describe('what is drawn and said', () => {
-  it('the field is only what can be fired at, without lone tiles, however inner walls cut it up', () => {
+  it('the field is exactly what can be fired at, tile by tile, however inner walls cut it up', () => {
     const { session } = setup();
     const { map, d, b } = session.board();
     const wall = map.base[Object.keys(map.base).find((key) => !map.base[key]!.door && !map.base[key]!.wrecked)!]!;
@@ -314,14 +317,25 @@ describe('what is drawn and said', () => {
     map.rev++;
     const board = session.board();
     const beside = (tile: number): number[] => [1, -1, d.width, -d.width].map((by) => tile + by);
-    let lone = 0;
     const guns = [...Object.entries(map.mount).map(([key, m]): [string, number] => [m.def, Number(key)]), ...b.objects.filter((o) => objectDef(board.cfg, o).firingStep).map((o): [string, number] => [o.def, o.tile])];
+    expect(new Set(guns.map(([def]) => def))).toEqual(new Set(['turret', 'mortar', 'flame', 'firingStep']));
+    const [monster] = b.monsters as [Monster];
+    let lone = 0;
     for (const [def, gun] of guns) {
-      const own = new Set(coverage(board, def, gun));
       const field = fieldTiles(board, def, [gun]);
-      for (const tile of field) expect(own.has(tile)).toBe(true);
-      for (const tile of own) expect(field.has(tile), `${def} ${tile}`).toBe(beside(tile).some((x) => own.has(x)));
-      lone += own.size - field.size;
+      const weapon = board.cfg.weapons[def] ?? board.cfg.weapons[board.cfg.otter.weapon]!;
+      const [x, y] = [gun % d.width, Math.floor(gun / d.width)];
+      // Whoever fires is asked itself, about a monster on every tile around.
+      const from = weapon.fire === 'arc' ? allEyes(board) : eyes(d, b, board.cfg, gun);
+      const reach = Math.ceil(weapon.range) + 1;
+      b.monsters = [monster];
+      const hit = new Set<number>();
+      for (let ty = y - reach; ty <= y + reach; ty++) for (let tx = x - reach; tx <= x + reach; tx++) {
+        Object.assign(monster, { x: tx, y: ty });
+        if (d.ground[ty * d.width + tx] === 1 && nearestTarget(board, x, y, weapon, from)) hit.add(ty * d.width + tx);
+      }
+      expect([def, gun, [...field].sort((p, q) => p - q)]).toEqual([def, gun, [...hit].sort((p, q) => p - q)]);
+      lone += [...field].filter((tile) => !beside(tile).some((t) => field.has(t))).length;
     }
     expect(lone).toBeGreaterThan(0);
   });

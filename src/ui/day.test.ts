@@ -150,6 +150,13 @@ describe('panels of the day', () => {
     expect(skillFacts(board, o, 'mining', 'first')).toContain(`Mining 5 · speed ${Math.round(100 * B.skills.speed[5]!)}%</b>`);
     expect(skillFacts(board, o, 'mining', 'first')).toContain(t('skill.limit', { n: mostLevel(board) }));
     expect(skillFacts(board, o, 'shooting')).toContain(`Shooting 1 · hits −${Math.round(100 * (B.skills.shooting.zero - 1) * B.skills.shooting.perLevel)}%`);
+    const { fastFrom, faster, zero, perLevel } = B.skills.shooting;
+    const fast = (level: number): string => {
+      o.skills.shooting = { level, xp: 0 };
+      return skillFacts(board, o, 'shooting');
+    };
+    expect(fast(fastFrom)).toContain(`Shooting ${fastFrom} · hits +${Math.round(100 * (fastFrom - zero) * perLevel)}%</b>`);
+    expect(fast(fastFrom + 2)).toContain(`% · shoots ${Math.round(200 * faster)}% faster</b>`);
     const html = skillList([{ skill: 'mining', level: 3, way: 0.5, limit: 6 }, { skill: 'cooking', level: 12, way: 0, limit: 12 }], 12);
     expect(html).toContain('<u style="width:25%"></u><u class="way" style="left:25%;width:4.2%"></u><s style="left:50%"></s>');
     expect(html).toContain('<b>12</b><div class="bar"><u style="width:100%"></u></div>');
@@ -527,8 +534,8 @@ describe('tools of the day', () => {
     for (let i = 0; i < board.b.deck.size; i++) {
       controls.hover = (y + 6) * board.d.width + x + i;
       const p = controls.preview(session.board());
-      // One that stands there stays, and a line that began on free floor passes over whatever else stands.
-      if (p?.problem === null && !p.same && p.down.length === 0) more++;
+      // One that stands there stays, and so does whatever else stands.
+      if (p?.problem === null && !p.same) more++;
       controls.paint(session, x + i + 0.5, y + 6.5);
       session.frame(1 / 30);
     }
