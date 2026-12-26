@@ -2,6 +2,8 @@
 //
 //   node tools/build.mjs together && node tools/range/count.mjs [--scenes=a,b,c,d,e] [--sky=night,day] [--quality=high,low,light]
 //        [--size=1680x1050,838x870] [--calm] [--eyes=1] [--page=dist/together.html] [--out=dist/count.json] [--jobs=3] [--seconds=..]
+//        [--rate=60]  pictures a second: 60, 30, 20, 15, 12, 10; the guard sees no more than these
+//        [--layers=4]  moments of the flame turrets' stream that lie over each other (with --scenes=near)
 //        [--open]    without the guard against flashes (src/ui/look/gl/guard.ts)
 //        [--without=turrets,mortars,flames,autocannon,...]  leaves these out, to find who does it
 //
@@ -28,12 +30,13 @@ const list = (name, or) => flag(name, or).split(',');
 const PAGE = resolve(root, flag('page', 'dist/together.html'));
 const OUT = resolve(root, flag('out', 'dist/count.json'));
 const CALM = process.argv.includes('--calm');
+const SLOW = Math.round(60 / +flag('rate', 60)); // steps of a sixtieth to a picture
 const EYES = Math.round(+flag('eyes', 1) * FPS_B);
 const skies = list('sky', 'night,day');
 const wrong = new Set();
 
 /** In the page: `n` steps from `from` on, and of every picture under every sky its cells and its light; the eyes now and then. */
-function play([from, n, skies, fw, fh, fine, every]) {
+function play([from, n, skies, fw, fh, fine, every, slow]) {
   const gl = bench.gl();
   const S = (globalThis.__count ??= { px: null, lin: Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) });
   const read = () => {
@@ -71,9 +74,15 @@ function play([from, n, skies, fw, fh, fine, every]) {
   };
   const out = [];
   for (let i = 1; i <= n; i++) {
-    const t = (from + i) / 60, one = { t };
+    const t = (from + i) / 60;
+    let one = { t };
+    // `--rate`: a computer that draws fewer pictures shows each of them for longer.
+    if (slow > 1 && (from + i) % slow !== 1) {
+      out.push({ ...S.shown, t });
+      continue;
+    }
     measure.under(skies[0]);
-    bench.step(1 / 60);
+    bench.step(slow / 60);
     for (const sky of skies) bench.aside(() => {
       measure.under(sky);
       if (sky !== skies[0]) bench.step(0);
@@ -81,6 +90,7 @@ function play([from, n, skies, fw, fh, fine, every]) {
       one[sky] = { rgb: cells(got), ...measure.light(got.px) };
       if (every > 0 && (from + i) % every === 0) one[sky].eyes = look();
     });
+    S.shown = one;
     out.push(one);
   }
   return out;
@@ -102,12 +112,13 @@ async function count(browser, scene, quality, size) {
       if (five?.weapons[id]) delete five.weapons[id];
       if (five?.guns?.[id]) five.guns[id] = [];
     }
+    if (o.layers) range.layers(o.layers);
     range.set(o);
     bench.anew();
     range.start();
     range.centre();
     return range.scenes[o.scene];
-  }, { scene, sky: skies[0], quality, crowd: 200, calm: CALM, without: list('without', '') });
+  }, { scene, sky: skies[0], quality, crowd: 200, calm: CALM, without: list('without', ''), layers: +flag('layers', 0) });
   await page.waitForFunction(() => { bench.step(0); return range.ready(); }, null, { timeout: 180000, polling: 100 });
   // The guard forgets every picture, so it lets everything through.
   if (process.argv.includes('--open')) await page.evaluate(() => Object.defineProperty(range.paint().post.guard, 'fresh', { get: () => true, set: () => {} }));
@@ -116,7 +127,7 @@ async function count(browser, scene, quality, size) {
   const even = (v) => Math.floor(v / FINE / 2) * 2;
   const [fw, fh] = [even(w), even(h)];
   const n = Math.round(+flag('seconds', long) * FPS_B), frames = [];
-  while (frames.length < n) frames.push(...await page.evaluate(play, [frames.length, Math.min(12, n - frames.length), skies, fw, fh, FINE, EYES]));
+  while (frames.length < n) frames.push(...await page.evaluate(play, [frames.length, Math.min(12, n - frames.length), skies, fw, fh, FINE, EYES, SLOW]));
   await page.close();
   return skies.map((sky) => {
     const of = frames.map((f) => ({ t: f.t, ...f[sky] }));

@@ -51,6 +51,8 @@ interface Settings {
   crowd: number;
 }
 const FILM = /[#&]film(?:&|$)/.test(location.hash);
+/** The guard against flashes forgets what it saw when the picture moves. So the view stands still, but for one who asks: #free. */
+const FREE = /[#&]free(?:&|$)/.test(location.hash);
 const set: Settings = { scene: FILM ? 'none' : 'late', sky: 'night', quality: 'high', crowd: 200 };
 let calm = false;
 let age = 0;
@@ -222,7 +224,8 @@ function mark(): void {
   byId('land').classList.toggle('on', bare);
   paint.fx.printed(!bare);
 }
-for (const [id, { name }] of Object.entries(SCENES)) {
+for (const [id, { name, near }] of Object.entries(SCENES)) {
+  if (near && !FREE) continue;
   const e = document.createElement('button');
   Object.assign(e.dataset, { set: 'scene', to: id });
   e.textContent = name;
@@ -245,6 +248,8 @@ byId('land').addEventListener('click', () => {
   mark();
 });
 const ratio = (): number => show.camera.width / Math.max(1, innerWidth);
+byId('moves').hidden = !FREE;
+if (!FREE) view.style.pointerEvents = 'none';
 view.addEventListener('pointerdown', (e) => view.setPointerCapture(e.pointerId));
 view.addEventListener('pointermove', (e) => {
   if (e.buttons > 0) show.camera.pan(e.movementX * ratio(), e.movementY * ratio());
@@ -336,8 +341,8 @@ async function measure(): Promise<void> {
   const rows: string[] = [];
   type Job = readonly [Quality, string, string, number];
   const jobs: Job[] = (Object.keys(QUALITIES) as Quality[]).flatMap((quality) => Object.entries(FIVE).map(([id, s]): Job => [quality, id, s.name.slice(0, 1), 4]));
-  // What the calmer fire of the flame turrets costs where it costs most.
-  for (const n of [1, 2, 4]) jobs.push(['light', 'near', `불길 가까이 ${n}겹`, n]);
+  // What the calmer fire of the flame turrets costs where it costs most. Only for one who asks: from so near it flashes 6 times a second.
+  if (FREE) for (const n of [1, 2, 4]) jobs.push(['light', 'near', `불길 가까이 ${n}겹`, n]);
   const layers = EVEN_OF.value;
   for (const [i, [quality, id, name, n]] of jobs.entries()) {
     EVEN_OF.value = n;
