@@ -266,6 +266,8 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 
   *Changed 2026-12-25 (director, addendum 34): the tile is a mushroom rack. It costs 5 stone and takes 4 s to build [for testing], brought and built by an otter like the other racks, and taking it down gives half back. Several are still planned with one stroke, and it can still be walked on. A crop on a rack that is to be taken down is neither sown nor harvested any more; it is gone with the rack [Claude, for testing].*
 
+  *Changed 2026-12-26 (director): a crop that goes with its rack is not lost any more, see 12.5a. A rack for one crop is built over a rack for another without an order to take that down (12.5b).*
+
   It follows the old open field, not the old powered mushroom rack, whose rules go to the potato (build 3).
 
 12.2 It needs no power and no light. It grows once a game hour by 1/72 and gives 6 mushrooms after 3 days. (decided)
@@ -277,6 +279,13 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 12.5 **Stock limit.** Ripe tiles are harvested only while there are fewer raw mushrooms on hand (racks, floor, in hands) than the limit. Default: 8 per otter, so 24 for three — one freezer rack full. The player sets 0–200; until then the number follows the size of the crew. (tuned)
 
   *Changed from the old game: it harvested without end, because the old store was large and the new deck is not. Eight tiles for three otters leave 168 surplus mushrooms after 40 days, seven rack tiles full; with the limit it stays at 24 and nobody eats less.*
+
+12.5a **A crop that is not ripe is worth something** *(director 2026-12-26: in proportion to how far it has grown, but clearly less than that)*. Harvested before it is ripe it gives half of the share that has grown, in whole pieces, rounded down *[half: for testing]*. A mushroom rack gives 1 from 24 h and 2 from 48 h on, and all 6 when it is ripe after 72 h; potatoes 1 from 39 h and 2 from 77 h on, 5 when ripe after 96 h. So waiting always yields more an hour. A withered crop counts by what is left of it.
+
+  - Whoever takes a rack down, or builds another in its place, takes the crop with it: all of a ripe one, that share of one that is not. A cancelled order gives nothing.
+  - **Harvest now:** the card of a rack has a button that has it harvested as it is, by whoever grows, in the time of a harvest; then it is sown again. It says what that gives and what waiting would give. The same button takes it back. A ripe rack that waits because there is enough is harvested by it as well.
+
+12.5b **One crop in the place of another** *(director 2026-12-26)*. A rack for one crop that is ordered over a rack for another takes its place: the same otter takes the old one down and builds the new one. The old one grows on, and is sown and harvested, until everything the new one needs is there; nothing is given up in a raid. This holds among racks for crops only: everything else that stands is refused as before (`work-goods-building.md`, 8.23).
 
 ### The stove
 
@@ -439,7 +448,7 @@ Both stand in the work document: the stroll to an ordinary meal or to bed (12.3)
 
 17.4 Which tiles go without when power is short: see the power, research, crafting and skills document. (decided)
 
-17.5 Changing what a tile grows wipes out its growth; choosing the same crop again does nothing. (old)
+17.5 Changing what a tile grows wipes out its growth; choosing the same crop again does nothing. (old) *Since 2026-12-26 what had grown is laid beside it (12.5a and 12.5b).*
 
 17.6 A raw potato is food like a raw mushroom: 30, mood −4, lasts 480 h, volume 4. In the fallback raw food at 20% freshness or less comes before fresher raw food. (old)
 

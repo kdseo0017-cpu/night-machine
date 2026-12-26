@@ -18,6 +18,7 @@ import { at, type Battle, type Board } from './battle';
 import { isCalled } from './care';
 import { eyes, seen } from './derive';
 import { allEyes } from './eyes';
+import { heatsGround } from './guns';
 import type { BattleState, Monster, Otter } from './types';
 
 /** In a command: no monster, the turrets aim by themselves again. */
@@ -86,22 +87,25 @@ export function aimProblem(g: Board, tile: TileIndex, monster: number): string |
   if (problem || monster === NOBODY) return problem;
   const m = g.d.byId.get(monster);
   if (!m) return 'noMonster';
-  return orderFor(g, tile, m) ? null : 'outOfRange';
+  if (orderFor(g, tile, m)) return null;
+  return handWeapon(g, tile)?.fire === 'flame' && g.d.deck[at(g, m)] !== 1 ? 'noFire' : 'outOfRange';
 }
 
-/** What becomes of an order at this monster: the turret is sent to it, or pointed at the place where it stands; null = neither. One that has broken in stands on no such place. */
+/** What becomes of an order at this monster: the turret is sent to it, or pointed at the place where it stands; null = neither. One that has broken in stands on no such place, nor does one behind the machine. */
 export function orderFor(g: Board, tile: TileIndex, m: Monster): { monster: number } | { place: TileIndex } | null {
   const weapon = handWeapon(g, tile);
   if (weapon && inRange(g, weapon, tile, m)) return { monster: m.id };
-  return weapon?.fire === 'flame' && g.d.deck[at(g, m)] !== 1 ? { place: at(g, m) } : null;
+  return weapon?.fire === 'flame' && g.d.deck[at(g, m)] !== 1 && heatsGround(g, weapon, tile, m) ? { place: at(g, m) } : null;
 }
 
-/** Why the turret on a tile cannot be pointed at a place, or null. How far away it is does not matter: it gives the direction. */
+/** Why the turret on a tile cannot be pointed at a place, or null. How far away it is does not matter: it gives the direction, and that way there has to be ground it can heat. */
 export function placeProblem(g: Board, tile: TileIndex, place: TileIndex): string | null {
   const problem = deaf(g, tile);
   if (problem) return problem;
-  if (handWeapon(g, tile)?.fire !== 'flame') return 'monstersOnly';
-  return inBounds(g.map, place) && g.d.deck[place] !== 1 ? null : 'notGround';
+  const weapon = handWeapon(g, tile);
+  if (weapon?.fire !== 'flame') return 'monstersOnly';
+  if (!inBounds(g.map, place) || g.d.deck[place] === 1) return 'notGround';
+  return heatsGround(g, weapon, tile, { x: place % g.d.width, y: Math.floor(place / g.d.width) }) ? null : 'noFire';
 }
 
 /** Does a turret have this very order? `NOBODY` = it aims by itself. */

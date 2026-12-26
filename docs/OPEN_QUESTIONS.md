@@ -195,7 +195,7 @@ shown was decided by the director on 2026-12-25 (through ops).
 
 **Skills**
 
-- **B3-F1 Shooting at the start** is 1 for all three, as every skill the design does not name. An otter's gun then hits with 0.72 instead of 0.80.
+- **B3-F1 Shooting at the start** is 1 for all three, as every skill the design does not name. An otter's gun then hits with 0.75 instead of 0.80 *(0.72 until 2026-12-26)*.
 - **B3-F2 The highest level is 6** until there are talents, for everybody and every skill.
 - **B3-F3 Experience is a whole number,** counted in points times ticks of a game hour, so that saves never round.
 - **B3-F4 Marks never change with levels.** They are set from the two best skills when the game begins; from then on the table is the player's. The technician no longer has a normal mark in construction, so B3-R11 (stage 1) is replaced: miner and technician both follow from their skills.
@@ -454,7 +454,7 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **B3-R33 The mix.** From the second raid on one in eight, each taking the room of three. A raid that would have 30 ordinary monsters has 21 and 3 with a shell. The formula for the size is untouched.
 - **B3-R34 Making it [director 2026-12-25].** 30 steel, 1 component and 20 refined fuel, once the refinery is researched (40, 2 and 20 at first, and 30 steel alone and no research for one page in between, which was too cheap). It is a turret of the second tier, and has no research of its own; the second stage of the generator has nothing to do with it *(Claude's reading)*. 90 s at the bench [for testing]. Its plan makes the refinery refine what is missing. A piece begun in a save from when it took steel alone waits for the rest, or is given up when a plan further ahead needs the bench; what a bench holds of kinds that it does not take any more it puts out beside itself. Range 7 instead of 4; for the cone see B3-R30.
 - **B3-R35 The generator leaves refined fuel alone that a planned flame turret waits for** *(gone for one page, back 2026-12-25; now by the line of B2-R105)*, unless the machine would soon stand still or the player orders filling. Without this a half-empty generator took it all and the plan waited forever. For a flame turret made for stock it is not kept back.
-- **B3-R36 The third start.** One module, day 3 at 10:00, the alarm after half a minute, the first strike half a minute later. 34 ordinary and 6 shelled monsters. The flame turrets stand on two corners across from each other, so that every side has one. The lever alone holds it in 5 of 12 games; with basic turrets in place of the two it never does.
+- **B3-R36 The third start.** One module, day 3 at 10:00, the alarm after half a minute, the first strike half a minute later. 34 ordinary and 6 shelled monsters *(41 and 7 since 2026-12-26: with the otters' new gun the lever alone held 198 of 200; now 137)*. The flame turrets stand on two corners across from each other, so that every side has one. The lever alone holds it in 5 of 12 games; with basic turrets in place of the two it never does.
 - **B3-R37 The look is a stand-in:** plates on the back, a glow from orange to yellow that follows the temperature, a plain cone of fire.
 
 **Measured** (60 games each, seeds 1 to 60, to the end of the second raid)
@@ -570,7 +570,7 @@ Built from the order for build 3, stage 3: wall steps 2 and 3 with doors, the sh
 raids. The numbers are in `src/config/walls.ts`, `src/config/shock.ts` and `raids.signal` in `src/config/battle.ts`.
 
 ### Chosen by the director on trial (2026-12-25, all [for testing])
-- **B3-D1 How fast raids grow.** Aimed at, with neither luck nor the hidden adjustment (in brackets those with a shell), for a base that stays as it is: 14 on day 2, 21 (2) on day 6, 27 (3) on day 11, 33 (4) on day 15, 37 (5) on day 19, 42 (5) on day 24, 45 (6) on day 28. With tier 2 from day 12, a third module from day 14 and a fourth from day 19: 14, 21, 27, 36 (5), 48 (6), 59 (7), 68 (8). The numbers in the config were kept: they come to within one monster of every one of these, and `growth.test.ts` holds them there.
+- **B3-D1 How fast raids grow.** Aimed at, with neither luck nor the hidden adjustment (in brackets those with a shell), for a base that stays as it is: 14 on day 2, 21 (2) on day 6, 27 (3) on day 11, 33 (4) on day 15, 37 (5) on day 19, 42 (5) on day 24, 45 (6) on day 28. With tier 2 from day 12, a third module from day 14 and a fourth from day 19: 14, 21, 27, 36 (5), 48 (6), 59 (7), 68 (8). The numbers in the config were kept: they come to within one monster of every one of these, and `growth.test.ts` holds them there. *(Since 2026-12-26, when an otter's gun became worth a basic turret, the director wants a few more. How many [lab, for testing]: the first two raids as before, which the otters, the one turret of the start and good walls hold, and from the third on as many as make whole games of the bots about as hard as before. An otter counts 5 instead of 2 in the signal and a new base starts at 40 instead of 48. Stays as it is: 14, 21 (3), 33 (4), 41 (5), 47 (6), 53 (7), 58 (7); growing: 14, 21, 33, 45 (6), 58 (7), 71 (9), 80 (10).)*
 - **B3-D2 Who may hold the second raid.** Any real preparation counts: who adds nothing falls; who strengthens the walls or adds two or three turrets holds it in most games, with losses. If either of the two alone holds too few, the next try is shelled monsters from the third raid on.
 - **B3-D3 The side a raid comes from.** Each of the four sides once within four raids, in an order drawn anew for every round of four; the angle within a side is chance. Nothing on the screen says so. *Claude's reading:* raids called in developer mode count; a side without ground for monsters is passed over and stays the next in line.
 
@@ -1148,6 +1148,17 @@ The director decided: the player must be able to let at least the otters attack 
 - **HA-R13 With the lever up** it works for an otter that keeps its combat gear on. A left click on a turret lets go of the otter (RB-R6), which keeps its target; the next right click on a monster is the turret's.
 - **One otter at a time:** the screen can choose only one. The command takes several: `{ type: 'otter.aim', otters, monster }`; `shootProblem(board, id, monster)` is null when one can take it.
 
+### Growing racks: one for another, and crops that are not ripe (2026-12-26)
+
+The director decided: a mushroom rack turns into a potato rack by itself again, and what is not ripe gives something, in proportion to how far it has grown but clearly less than that. The share of one half is ops' number, for testing (`unripeShare` in `src/config/day.ts`). What Claude chose *[for testing]*:
+
+- **GR-R1 One job, not two.** The otter that builds the new rack takes the old one down as a part of the same work, as with a wall that is raised. The time is that of both. So the old rack stays in use a little longer than "until everything is aboard": until everything has been brought to it. From then on nobody sows or harvests it, but it goes on growing until it is gone, and whoever is at it finishes.
+- **GR-R2 The way back.** Ordering the crop that stands there while another is planned in its place calls the plan off.
+- **GR-R3 A stroke** that begins on bare floor passes racks over, and one that begins on a rack takes only racks of that kind down.
+- **GR-R4 Harvest now** waits for room like any harvest, and is over when a crop withers until it gives nothing. It cannot be ordered for a rack that is about to go: its crop comes with it.
+- **GR-R5 Several at once.** The game has no way to choose several racks. As with the lamps there is a second button for all racks of the same crop that give something now, with the pieces they give together.
+- **GR-R6 Where the pieces lie.** Beside the rack where another takes its place, and where the rack stood when it is taken down.
+
 ### A flame turret at a place on the ground (2026-12-26)
 
 The director decided: a flame turret picks its monster within 7 tiles as before, by itself or by hand, but heats further, 9 or 10 tiles, so that the player can send it at empty ground and soften those at the end of its reach. A right click on the ground outside points the picked flame turrets there. Settled by ops for testing: 10 tiles; while nobody stands in that cone the turret aims by itself; a place further than 10 only gives the direction; a right click on a monster beyond 7 is taken as the place where it stands; only the flame turret takes a place. Claude's choices, not approved yet:
@@ -1159,6 +1170,7 @@ The director decided: a flame turret picks its monster within 7 tiles as before,
 - **HA-R18 What is drawn.** The strong edge is where the heat ends, the thin line inside where it begins to fire by itself, drawn only where the field goes on beyond it. While the mouse is on the ground its cone is shown, elsewhere the cone of the order it has. The place has the thin ring of a picked monster, half as large, with a dot in the middle, as long as the turret is picked. While it waits, the turret looks that way.
 - **HA-R19 How urgent it is.** Its distance is that of the monster in its cone that is nearest to the walls, as with a mortar.
 - **HA-R20 The view of which ground turrets cover** counts the 10 tiles too.
+- **HA-R21 Where its fire reaches nothing.** A place is refused when the cone toward it holds no ground outside that the turret could heat, walls and machine in the way counted as they stand at the click (ops). Beside the mouse stands "Its fire reaches nothing that way", the click shows the sign of any other impossible order, and the order it has stays. A monster further than 7 tiles away on that side is refused in the same words. With several picked, those that can take the order and the others keep theirs. An order that was possible is not looked at again when a wall goes up later.
 - **For bots:** `{ type: 'turret.hold', tiles, place }`, `placeProblem(board, tile, place)`, `placeOf(board, tile)`; taken back with `turret.aim` and -1.
 
 ## The field of fire without hatching (2026-12-26)
