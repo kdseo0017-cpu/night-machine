@@ -37,9 +37,27 @@ export interface Base {
   /** Where the basic turrets stand; without it they are put along the wall. */
   turrets?: readonly (readonly [number, number])[];
   steps: readonly Spot[];
+  /** Drawn by hand: walls and doors inside, furniture, fields, and derricks on the hull. Without it the rooms come from `room` of the modules. */
+  draft?: Draft;
   otters: readonly Spot[];
   /** Where the crowd is thick: x, y, radius, how thick. */
   thick: readonly (readonly [number, number, number, number])[];
+}
+type Line = readonly [x: number, y: number, across: number, down: number];
+export interface Draft {
+  /** Reinforced concrete and stone; a door in either. */
+  heavy: readonly Line[];
+  walls: readonly Line[];
+  doors: readonly Spot[];
+  things: readonly (readonly [def: string, x: number, y: number, turned?: boolean])[];
+  crops: readonly (readonly [def: string, ...Line])[];
+  rigs: readonly Spot[];
+  /** What lies on the racks: goods, and the tiles. */
+  stock: readonly (readonly [item: string, amount: number, at: readonly Spot[]])[];
+  /** For the plan sheet: Korean, and the middle of the name. */
+  names: readonly (readonly [string, number, number])[];
+  /** No firing step here: before doors, and where one loads. */
+  bare?: readonly Spot[];
 }
 const N = -Math.PI / 2, S = Math.PI / 2, E = 0, W = Math.PI;
 const p = (x: number, y: number, angle: number): Place => ({ x, y, angle });
@@ -118,8 +136,8 @@ const grown: Base = {
  * The battleship of 13 modules the director chose (outline 3 of "전함 윤곽 2": 63 by 28 tiles): a thick superstructure, short and heavy.
  * A little unlike on its two flanks, the stern has a step. Where its guns stand is worked out with cover.ts.
  */
-const battleship: Base = {
-  id: 'battleship', name: '전함 3', wide: 45, eye: [1, -1], near: [38, -4, 28],
+const lastShip: Base = {
+  id: 'battleship-2', name: '전함 3 · 배치 2', wide: 45, eye: [1, -1], near: [38, -4, 28],
   modules: [
     { at: [0, 0], room: 'generator' }, { at: [-9, 0], room: 'cargo' }, { at: [0, -9], room: 'smelting' }, { at: [9, 2], room: 'fuel' }, { at: [9, -7], room: 'workshop' },
     { at: [18, -8], room: 'beam', heavy: true }, { at: [9, -16], room: 'bunks' }, { at: [18, 1], room: 'mess' }, { at: [18, -17], room: 'ward' }, { at: [27, -2], room: 'crops' },
@@ -141,4 +159,74 @@ const battleship: Base = {
   otters: [[6, 6], [-5, 4], [22, 5], [12, -3], [31, 1], [29, -6], [40, -4], [23, -12]],
   thick: [[60, -12, 8, 1], [61, 1, 8, 1.1], [46, 8, 9, 1.1], [31, 13, 9, 1], [14, 17, 9, 1.1], [-2, 14, 8, 1], [-16, 4, 8, 1.1], [-5, -7, 8, 1.1], [7, -20, 9, 1], [24, -23, 9, 1], [38, -16, 9, 1.1]],
 };
-export const BASES: readonly Base[] = [battleship, ship, star, grown];
+
+/** Moves everything: the plan is drawn in the tiles of the outline, the game counts from the generator's module. */
+function from(b: Base, ox: number, oy: number): Base {
+  const s = ([x, y]: Spot): Spot => [x - ox, y - oy], g = (a: Place): Place => ({ ...a, x: a.x - ox, y: a.y - oy }), l = ([x, y, w, h]: Line): Line => [x - ox, y - oy, w, h], d = b.draft!;
+  return {
+    ...b, near: [b.near[0], b.near[1], b.near[2]], modules: b.modules.map((m) => ({ ...m, at: s(m.at) })), doors: b.doors.map(s), rockets: b.rockets.map(g), thermite: b.thermite.map(g), autocannon: b.autocannon.map(g), pulse: b.pulse.map(g),
+    rails: b.rails.map((r) => ({ of: s(r.of), guns: r.guns.map(g) })), beam: { at: s(b.beam.at), prisms: b.beam.prisms.map(s), spare: (b.beam.spare ?? []).map(s), mark: s(b.beam.mark) }, mortars: b.mortars.map(s), flames: b.flames.map(s),
+    turrets: (b.turrets ?? []).map(s), steps: b.steps.map(s), otters: b.otters.map(s), thick: b.thick.map(([x, y, r, k]) => [x - ox, y - oy, r, k] as const),
+    draft: { heavy: d.heavy.map(l), walls: d.walls.map(l), doors: d.doors.map(s), things: d.things.map(([k, x, y, t]) => [k, x - ox, y - oy, t] as const), crops: d.crops.map(([k, x, y, w, h]) => [k, x - ox, y - oy, w, h] as const), rigs: d.rigs.map(s), stock: d.stock.map(([k, n, at]) => [k, n, at.map(s)] as const), names: d.names.map(([k, x, y]) => [k, x - ox, y - oy] as const), bare: (d.bare ?? []).map(s) },
+  };
+}
+const many = (def: string, spots: readonly Spot[], turned = false): (readonly [string, number, number, boolean])[] => spots.map(([x, y]) => [def, x, y, turned] as const);
+/**
+ * The battleship as somebody would have it who has lived in it for sixty days (director, 2026-12-26): the generator in the middle with its fuel, the
+ * bedrooms behind it, work at the stern, food toward the bow, great guns that fire straight in the second row of the corners. Tiles of the outline.
+ */
+const battleship: Base = from({
+  id: 'battleship', name: '전함 3', wide: 45, eye: [1, -1], near: [38, -4, 28],
+  modules: [
+    { at: [18, -8], room: 'generator', heavy: true }, { at: [9, -7], room: 'bunks' }, { at: [18, 1], room: 'fuel' }, { at: [18, -17], room: 'beam' }, { at: [9, -16], room: 'ward' }, { at: [9, 2], room: 'workshop' }, { at: [27, -11], room: 'mess' }, { at: [27, -2], room: 'crops' },
+    { at: [0, -9], room: 'bunks' }, { at: [0, 0], room: 'smelting' }, { at: [36, -7], room: 'racks' }, { at: [45, -6], room: 'racks' }, { at: [-9, 0], room: 'cargo' },
+  ],
+  doors: [[-2, 0], [3, 8]],
+  rails: [{ of: [45, -6], guns: [p(52, -4, N)] }, { of: [-9, 0], guns: [p(-7, 7, S)] }, { of: [9, -16], guns: [p(11, -14, W)] }],
+  autocannon: [p(52, 1, S), p(-7, 2, N), p(25, -15, N), p(11, 9, S), p(34, 5, S)],
+  rockets: [p(5, 3, S), p(19, -12, N), p(36, -2, S), p(27, 3, S)],
+  thermite: [p(3, -6, N), p(-4, 4, S), p(22, -13, N), p(45, -4, N), p(49, -1, S), p(18, 7, S)],
+  pulse: [p(1.5, -8.5, N), p(25.5, 9.5, S), p(52.5, -5.5, N), p(-7.5, 8.5, S), p(25.5, -16.5, N), p(52.5, 2.5, S)],
+  mortars: [[49, -5], [4, -8], [49, 1], [0, 7]],
+  flames: [[-9, 5], [34, -11], [0, -9], [51, -6], [0, 8], [17, 10], [34, 6], [18, -17], [53, 2]],
+  turrets: [[26, -17], [35, 6], [0, -8], [45, 2], [26, 9], [-9, 8], [9, 10], [-9, 0], [9, -16], [53, -6], [-1, 8], [35, -11], [44, -7], [53, 0]],
+  beam: { at: [22.5, -10.5], prisms: [[35.5, -6.5]], spare: [[7.5, -4.5]], mark: [60, -18] },
+  steps: [], otters: [[20, -4], [8, -4], [7, 5], [14, 4], [30, -5], [31, 1], [11, -10], [40, -3]],
+  thick: [[60, -12, 8, 1], [61, 1, 8, 1.1], [46, 8, 9, 1.1], [31, 13, 9, 1], [14, 17, 9, 1.1], [-2, 14, 8, 1], [-16, 4, 8, 1.1], [-5, -7, 8, 1.1], [7, -20, 9, 1], [24, -23, 9, 1], [38, -16, 9, 1.1]],
+  draft: {
+    heavy: [[18, -8, 9, 1], [18, 0, 9, 1], [18, -8, 1, 9], [26, -8, 1, 9], [35, -7, 1, 9], [45, -6, 1, 8], [0, 0, 1, 9]],
+    walls: [
+      [4, -8, 13, 1], [4, -5, 13, 1], [4, -2, 13, 1], [1, 1, 17, 1], [4, -8, 1, 10], [7, -7, 1, 2], [10, -7, 1, 2], [13, -7, 1, 2], [16, -7, 1, 2], [7, -1, 1, 2], [10, -1, 1, 2], [13, -1, 1, 2], [16, -1, 1, 2],
+      [17, -8, 1, 1], [10, -13, 16, 1], [14, -12, 1, 4], [18, -13, 1, 5], [10, -8, 8, 1], [9, -9, 1, 2],
+      [9, 2, 1, 7], [18, 1, 1, 8], [26, 1, 1, 6], [26, -11, 1, 3], [27, -8, 8, 1], [27, -2, 8, 1], [-4, 1, 1, 7], [49, -5, 1, 7],
+    ],
+    doors: [
+      [18, -4], [26, -4], [22, -8], [22, 0], [4, -4], [6, -5], [8, -5], [12, -5], [15, -5], [6, -2], [8, 1], [12, 1], [15, 1], [17, -8], [17, 1], [2, 1], [17, -13], [13, -13], [24, -13], [26, -9], [18, -9],
+      [9, 4], [18, 5], [26, 5], [30, -2], [27, -8], [35, -5], [35, 0], [0, 4], [-4, 6], [45, -1], [49, 0], [49, -4],
+    ],
+    things: [
+      // Fuel round the generator and in the hall beside it.
+      ...many('fuelTank', [[19, -7], [24, -7], [19, -1], [24, -1], [31, -7], [33, -7], [30, -5], [32, -5], [28, -3], [31, -3], [33, -3]]), ...many('fuelTank', [[19, -6], [19, -3], [25, -6], [25, -3]], true),
+      ...many('refinery', [[28, -7], [29, -7]]),
+      ...many('bed', [[5, -7], [9, -7], [11, -7], [14, -7], [5, -1], [9, -1], [11, -1], [14, -1]]),
+      // Ore at both doors, smelters, steel, bench.
+      ...many('materialRack', [[-3, 2], [-3, 3], [-1, 2], [-1, 3], [-1, 5], [-1, 6], [1, 2], [1, 3], [2, 6], [4, 6], [5, 6], [6, 6], [1, 6]]), ...many('smelter', [[3, 2], [6, 2], [7, 2]]), ['workbench', 8, 5, true],
+      // Kitchen under the bedrooms.
+      ...many('stove', [[13, 2], [13, 5]]), ...many('freezerRack', [[16, 2], [16, 3], [16, 4], [15, 4]]), ['pebbleBoard', 11, 3], ['pebbleBoard', 11, 6],
+      ...many('gearRack', [[14, -14], [28, 5]]),
+      ...many('hospital', [[15, -12], [16, -12], [15, -10]]), ['researchBench', 10, -12], ['researchBench', 12, -9],
+      // The second bench, toward the bow.
+      ['workbench', 32, -1], ...many('materialRack', [[27, -1], [27, 0], [28, -1], [31, -1]]),
+      // What lies ready for the great guns, close to each.
+      ...many('materialRack', [[25, -9], [25, -10], [23, -14], [13, -14], [12, 8], [16, 7], [33, 3], [34, 3], [3, -3], [3, -2], [-6, 5], [-6, 6], [46, -4], [46, -3], [46, 0], [48, -4], [48, 0], [50, -1], [37, -4], [37, -3], [37, -2], [44, -2], [44, -1]]),
+    ],
+    crops: [['potato', 19, 1, 3, 4], ['potato', 19, 6, 3, 2], ['mushroom', 23, 1, 3, 4], ['mushroom', 23, 6, 3, 2]],
+    rigs: [[21, 9], [31, 6]],
+    stock: [
+      ['ore', 50, [[-3, 2], [-3, 3], [-1, 2], [-1, 3], [-1, 5], [-1, 6], [1, 2], [1, 3], [2, 6], [4, 6]]], ['steel', 100, [[5, 6], [6, 6], [27, -1], [27, 0], [37, -4]]], ['component', 60, [[1, 6], [31, -1]]], ['stone', 100, [[28, -1], [37, -3], [37, -2]]],
+    ],
+    names: [['발전기', 22.5, -3.5], ['침실 여덟 칸', 10.5, -3], ['제련·작업', 6, 4.5], ['광석', -2, 4], ['꼬리 포실', -6, 4], ['부엌·식당', 14, 5], ['재배실', 22.5, 5], ['병실', 16.5, -10], ['연구', 12, -10.5], ['빛줄기', 22.5, -10.5], ['정제소·연료', 31, -5], ['앞 작업실', 30.5, 2], ['앞 창고', 41, -3], ['탄약', 47, -2], ['뱃머리', 51.6, -1.5]],
+  },
+}, 18, -8);
+
+export const BASES: readonly Base[] = [battleship, lastShip, ship, star, grown];

@@ -69,6 +69,8 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
   };
   for (const { x, y, w, h, on } of greatGuns(base)) if (on === 'wall') block(x, y, w, h);
   for (const s of base.solid ?? []) block(...s, false);
+  const { draft } = base;
+  for (const [x, y, w, h] of draft?.heavy ?? []) block(x, y, w, h, false);
   for (const [x, y] of [...base.mortars, ...base.flames, ...base.doors]) taken.add(key(x, y));
   // The outer walls, and one wall with a door between two rooms.
   const rim: [number, number][] = [];
@@ -84,13 +86,15 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
       }
       const own = (k: number): boolean => k !== n && (heavy === true || (base.modules[k]?.heavy !== true && k > n));
       const to = next.slice(0, 4).map((k) => own(k));
-      if (to.includes(true)) put(x, y, heavy ? OUTER : INNER);
+      if (!draft && to.includes(true)) put(x, y, heavy ? OUTER : INNER);
     }
   });
+  for (const [x, y, w, h] of draft?.walls ?? []) for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) put(x + i, y + j, INNER);
+  for (const [x, y] of draft?.doors ?? []) if (!taken.has(key(x, y))) put(x, y, built.get(key(x, y))?.def === OUTER ? 'concreteDoor' : 'boundDoor', true);
   // Between two rooms one door, in the middle of what they share.
   const floor = (x: number, y: number, n: number): boolean => owner(x, y) === n && !built.has(key(x, y));
   const ways = new Map<string, [number, number][]>();
-  for (const { x, y, def } of built.values()) for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
+  if (!draft) for (const { x, y, def } of built.values()) for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
     const [one, two] = [owner(x - dx, y - dy), owner(x + dx, y + dy)];
     if (/door/i.test(def) || taken.has(key(x, y)) || one < 0 || two < 0 || one === two || !floor(x - dx, y - dy, one) || !floor(x + dx, y + dy, two)) continue;
     const both = `${Math.min(one, two)} ${Math.max(one, two)}`;
@@ -117,7 +121,11 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
   const room: { def: string; x: number; y: number; turned: boolean }[] = [], crops: { def: string; x: number; y: number }[] = [];
   const stock = new Map<string, Record<string, number>>();
   const GOODS: readonly Record<string, number>[] = [{ stone: 100 }, { steel: 100 }, { ore: 50 }, { component: 60 }, { steel: 60 }, { stone: 70 }];
-  for (const { at: [mx, my], room: kind } of base.modules) {
+  for (const [def, x, y, turned = false] of draft?.things ?? []) room.push({ def, x, y, turned });
+  for (const [def, x, y, w, h] of draft?.crops ?? []) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) crops.push({ def, x: x + i, y: y + j });
+  for (const { def, x, y } of room) if (def === 'freezerRack') stock.set(key(x, y), (x + y) % 2 ? { mushroom: 20 } : { fineMeal: 8 });
+  for (const [item, amount, at] of draft?.stock ?? []) for (const [x, y] of at) stock.set(key(x, y), { [item]: amount });
+  if (!draft) for (const { at: [mx, my], room: kind } of base.modules) {
     const { things, crops: grown = [] } = ROOMS[kind];
     for (const [i, [def, x, y, turned = false]] of things.entries()) {
       const [w, h] = DIMS[def] ?? [1, 1];
@@ -136,13 +144,21 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
     }
   }
   const box = boxOf(base);
+  // Firing steps all along the inside of the outer wall, but not in the way of a door or of what stands there.
+  const steps: [number, number][] = [...base.steps].map(([x, y]) => [x, y]);
+  if (draft) {
+    const covered = new Set(room.flatMap((o) => { const [w, h] = DIMS[o.def] ?? [1, 1], [a, c] = o.turned ? [h, w] : [w, h]; return Array.from({ length: a * c }, (_, i) => key(o.x + (i % a), o.y + Math.floor(i / a))); }));
+    for (const c of [...crops, ...(draft.bare ?? []).map(([x, y]) => ({ x, y }))]) covered.add(key(c.x, c.y));
+    const edge = new Set(rim.map(([x, y]) => key(x, y)));
+    base.modules.forEach(({ at: [mx, my] }) => { for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) { const [x, y] = [mx + i, my + j]; if (!built.has(key(x, y)) && !covered.has(key(x, y)) && [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([dx = 0, dy = 0]) => edge.has(key(x + dx, y + dy)) && !isDoor(x + dx, y + dy))) steps.push([x, y]); } });
+  }
   return {
     turrets, mortars: base.mortars, flames: base.flames, lamps: [], shells: 7,
-    steps: base.steps.filter(([x, y]) => free(x, y, 1, 1)), otters: base.otters.filter(([x, y]) => free(x, y, 1, 1)), waves: 0,
+    steps: steps.filter(([x, y]) => free(x, y, 1, 1)), otters: base.otters.filter(([x, y]) => free(x, y, 1, 1)), waves: 0,
     crowd: peace ? 0 : crowd, peace, from: ['n'], shove: 1,
-    modules: base.modules.slice(1).map(({ at: [x, y], room: kind }) => ({ x, y, closed: kind !== 'cargo' })),
+    modules: base.modules.slice(1).map(({ at: [x, y], room: kind }) => ({ x, y, closed: draft !== undefined || kind !== 'cargo' })),
     outer: OUTER, built: [...built.values()], doors: [...built.values()].filter(({ x, y }) => isDoor(x, y)),
-    room: [...room, { def: 'rig', x: 8, y: 6, turned: false }], crops, stock,
+    room: [...draft ? [{ def: 'heart', x: 3, y: 3, turned: false }] : [], ...room, ...(draft?.rigs ?? [[8, 6]]).map(([x, y]) => ({ def: 'rig', x: x!, y: y!, turned: false }))], crops, stock,
     crowdAt(chance, first) {
       for (let i = 0; i < 400; i++) {
         const x = box.x - 24 + chance() * (box.w + 48), y = box.y - 16 + chance() * (box.h + 32), d = away(base, x + 0.5, y + 0.5);

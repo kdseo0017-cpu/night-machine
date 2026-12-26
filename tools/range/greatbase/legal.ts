@@ -137,6 +137,12 @@ export function legal(base: Base, crowd = 0, peace = true, look?: (g: Board) => 
     if (used.has(t) || map.mount[String(t)]) problems.push(`${id} at ${x},${y}: something else stands on ${x + i},${y + j}`);
     used.add(t);
   }
+  // Large guns that fire straight stand in the second row: the outer wall runs on before them and touches their block (director, 2026-12-26).
+  if (base.draft) for (const { id, x, y, w, h } of guns) if (id === 'rail' || id === 'autocannon') {
+    const block = Array.from({ length: w * h }, (_, i) => at(x + (i % w), y + Math.floor(i / w)));
+    if (block.some((t) => g.d.outer[t] === 1)) problems.push(`${id} at ${x},${y}: it stands on the outer wall itself`);
+    if (!block.some((t) => FOUR.some(([dx, dy]) => g.d.outer[t + dy * width + dx] === 1))) problems.push(`${id} at ${x},${y}: no outer wall touches its block`);
+  }
   const beam = guns.filter((x) => x.on === 'floor').flatMap(({ x, y, w, h }) => Array.from({ length: w * h }, (_, i) => at(x + (i % w), y + Math.floor(i / w))));
   // The launcher's pods reach a tile out over the floor: nothing is put under their mouths.
   const mouths = guns.filter((x) => x.id === 'rockets').flatMap(({ cx, cy, angle }) => { const [c, d] = [Math.round(Math.cos(angle)), Math.round(Math.sin(angle))]; return [-1, 0].map((n) => at(cx + (c > 0 ? 1 : c < 0 ? -2 : n), cy + (d > 0 ? 1 : d < 0 ? -2 : n))); });
