@@ -12,7 +12,7 @@ import { monsterAt, ON_BODY } from '../aim';
 import type { Ctx } from '../art';
 import { lookOf } from '../looks';
 import type { Cues, Painter, PainterCounts, PainterOptions, Portrayed, Quality, Seen } from '../painter';
-import type { Session } from '../session';
+import type { Session, Spot } from '../session';
 import { anchorShare, turn, type Show } from '../show';
 import type { Signs } from '../signs';
 import { Beams } from './beams';
@@ -195,6 +195,7 @@ export class LookPainter implements Painter {
   settle(session: Session): void {
     this.fx.clear();
     this.post.forget();
+    this.flow.forget();
     this.world.settle();
     this.maps.dispose();
     this.lights = null;
@@ -239,6 +240,7 @@ export class LookPainter implements Painter {
 
     // Light: asked for by everything that shines, then written down.
     const { rig, deck: base } = this;
+    const rest = this.flow.rests(show);
     rig.begin();
     this.searchlights(board, dt, session.speed, tier.beam);
     this.headlights(board, tier.beam);
@@ -308,7 +310,7 @@ export class LookPainter implements Painter {
     rig.glowOnly(show.scene.heart.x + eye, 1, show.scene.heart.y, 3.2, HEART.color, 1.6 * heart);
     this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, eye, aboard: this.world.aboard, airs: this.world.airs }, rig);
 
-    if (!this.blind) this.render(tier, session, real, now);
+    if (!this.blind) this.render(tier, session, real, now, rest);
     this.marks.setTransform(1, 0, 0, 1, 0, 0);
     this.marks.globalCompositeOperation = 'source-over';
     this.marks.globalAlpha = 1;
@@ -316,7 +318,7 @@ export class LookPainter implements Painter {
   }
 
   /** The picture itself: all that the graphics card does. */
-  private render(tier: ReturnType<typeof tierAt>, session: Session, real: number, now: number): void {
+  private render(tier: ReturnType<typeof tierAt>, session: Session, real: number, now: number, rest?: Spot): void {
     if (!this.relief) this.carve();
     if (!this.sized) this.pixels();
     this.renderer.info.reset();
@@ -337,7 +339,7 @@ export class LookPainter implements Painter {
     this.resting = false;
     this.card.before();
     this.uploads.look();
-    this.post.render(tier, clouds, fresh);
+    this.post.render(tier, clouds, fresh, rest);
     this.card.after();
     this.uploads.teach(this.renderer);
     this.frame.calls = this.renderer.info.render.calls;
