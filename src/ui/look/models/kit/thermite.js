@@ -6,7 +6,7 @@ import { clamp01, lerp, Mesher, own, Rig, RigSet, slots, smooth, TAU, tone } fro
 
 const DOWN = -1.0;
 /** The barrel: where it hangs, how steeply it stands, its length from there to the mouth, its bore; how far it slides back. */
-export const TUBE = { at: [-0.02, 0.52, 0], lean: 0.88, mouth: 0.98, bore: 0.245, recoil: 0.34 };
+export const TUBE = { at: [-0.02, 0.52, 0], lean: 0.88, mouth: 0.98, bore: 0.245, recoil: 0.42 };
 /** The rack: where the middle canister lies, how far apart they lie, and how the tray slopes toward the breech. */
 const RACK = { x: -0.965, y: 0.47, apart: 0.42, lean: -0.1 };
 const CAN = { r: 0.192, long: 0.64 };
@@ -118,11 +118,14 @@ export function build({ cap = 4 } = {}) {
   return new RigSet('thermite', { gun: gun(cap), can: flying(cap * 2), shard: shard(cap * 8) });
 }
 
-/** Back at once, a moment of rest, heavily forward again. */
-const back = (since) => (since < 0 ? 0 : since < 0.07 ? smooth(since / 0.07) : 1 - smooth(clamp01((since - 0.28) / 1.5)));
+/** Slammed back, a moment of rest, and the two cylinders let it forward slowly. */
+const back = (since) => (since < 0 ? 0 : since < 0.045 ? clamp01(since / 0.045 + 0.35) : 1 - smooth(clamp01((since - 0.2) / 1.35)));
+/** What the table takes of it: it is pressed down and back, swings once, and stands. */
+const jarred = (since) => (since < 0 ? 0 : Math.exp(-since * 7) * Math.cos(since * 21));
 export function pose(o, s) {
   const r = o.put('gun', s), { load, since } = s, part = (a, b) => smooth(clamp01((load - a) / (b - a)));
-  r.turn('table', 0, s.aim || 0, 0);
+  const j = jarred(since), aim = s.aim || 0;
+  r.turn('table', 0, aim, 0.05 * j).move('table', -0.075 * j * Math.cos(aim), -0.03 * Math.max(0, j), 0.075 * j * Math.sin(aim));
   const k = back(since) * TUBE.recoil;
   r.move('barrel', -k * Math.cos(TUBE.lean), -k * Math.sin(TUBE.lean), 0);
   // The block drops, the canister slides over, tips up into the breech, and the block shuts behind it.

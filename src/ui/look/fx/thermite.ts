@@ -17,12 +17,14 @@ import { buildModel, litRig } from '../stamp';
 import type { Strokes } from '../strokes';
 import { C } from '../tiers';
 import { BEAD, catches, Embers, fallen, FLUNG, flung, landing, Veils, type Fall, type V3 } from './embers';
+import { Bend } from '../gl/bend';
 import { SHAPE } from '../gl/sprites';
 import { Melts } from './melt';
 import { Plumes, type Plume, type PlumeLook } from './plumes';
 import type { Post } from './rockets';
 import { Roots } from './roots';
 import { Soaks } from './soaks';
+import { Rings } from './ring';
 import { along, type P3, type Way } from './trails';
 
 const TAU = Math.PI * 2;
@@ -36,11 +38,13 @@ const wind = [Math.cos(WIND.angle) * WIND.speed, Math.sin(WIND.angle) * WIND.spe
 /** Burning lumps are heavy, but they boil: the gas that streams off them holds them up. */
 const LUMP: Fall = { g: 8.6, drag: 0.42 };
 const COURSE = {
-  flight: 0.78,
-  /** Where it comes apart: height over the ground, and tiles short of the target and upwind of it. */
-  high: 9, short: 3.7, upwind: 4,
+  flight: 0.44,
+  /** Where it comes apart, on the line from the gun to the field: height over the ground, and tiles short of the target. */
+  high: 7.6, short: 2.6,
+  /** From where the lumps then come down, all on one slant: tiles short of their places and upwind of them. */
+  fan: { short: 2.9, upwind: 2.9 },
   /** Seconds in which the lumps come free, and tiles over which they lie at last. */
-  free: 0.5, spread: [4.7, 3.5] as const,
+  free: 0.15, spread: [4.7, 3.5] as const,
   /** Seconds they burn, and how long the last few of them do. */
   burns: [3.3, 5] as const, last: 5.9,
 };
@@ -66,6 +70,8 @@ const POUR = { flows: 0.26, lands: 0.09, radius: 0.22, drips: 0.012 };
 const CLEAR = { lands: 2.6, starts: 2 };
 /** The one colour of its light. */
 const PALE = C('#ffefd0');
+/** Muzzle and crack. */
+const HOT = C('#ffeab8');
 /** What is left of the propellant's fire in its gas. */
 const GASLIGHT = C('#e9e2d6');
 const LIGHT = { falls: 1.8, clings: 0.5, heaves: 1.1 };
@@ -74,6 +80,12 @@ const LIGHT = { falls: 1.8, clings: 0.5, heaves: 1.1 };
  * it ends: for a heavy shell, and for the others, who would burn away from 600 on.
  */
 const WARMS = { clings: 330, ground: 430, cools: 60, most: 420, light: 300 };
+/** The shot: tiles its air is pressed out and in how many seconds, puffs of its collar, push of the camera in tiles. */
+const SHOT = { ring: 1.9, runs: 0.17, collar: 6, sparks: 15, jolt: 0.08, flash: 0.07 } as const;
+/** The burst: tiles of its tear in the air, and in how many seconds; seconds of its light. */
+const BURST = { ring: 2.5, runs: 0.15, flash: 0.06, shards: 5 } as const;
+/** The thread of smoke behind the canister. */
+const THREAD = { bits: 34, wide: 0.05, grows: 0.17, life: 0.2, light: 0.44 } as const;
 /** Cold gas: at the mouth, and where the canister comes apart. */
 const GAS: PlumeLook = { ignite: 0, burn: [0, 0.01], thin: [0.7, 2.5], fire: 0, toe: [1, 1], inner: 0, calm: { fire: 0, shift: 0 }, soot: [0.5, 0.49, 0.47], pale: [0.52, 0.51, 0.49] };
 
@@ -91,6 +103,8 @@ interface Gun extends Post {
   aim: number;
   next: number;
   target: { x: number; y: number };
+  /** How bright its last flash may be: all share one budget. */
+  bright: number;
 }
 interface Round {
   gun: Post;
@@ -156,6 +170,7 @@ interface Lump {
   leads: boolean;
 }
 interface Burst {
+  bright: number;
   x: number;
   y: number;
   z: number;
@@ -176,6 +191,10 @@ export class Thermite implements Guest {
   private readonly bakes: Bake[] = [];
   private guns: Gun[];
   private rounds: Round[] = [];
+  /** Ways that still smoke, the canister itself long gone. */
+  private threads: Round[] = [];
+  private readonly rings: Rings;
+  private readonly bends: Bend[];
   private bursts: Burst[] = [];
   private lumps: Lump[] = [];
   private readonly hot = new Map<number, number>();
@@ -201,9 +220,11 @@ export class Thermite implements Guest {
     this.embers = new Embers(stage.scene, quality === 'light' ? 3072 : 8192, 7, wind);
     this.beads = new Embers(stage.scene, quality === 'light' ? 1024 : 3072, 7, wind, BEAD);
     this.veils = new Veils(stage.scene, 150, 5, wind, [wind[0] * 0.5, wind[1] * 0.5], LUMP);
-    this.guns = posts.map((p, i) => ({ ...p, clock: LOAD - 2 - i * 2.2, since: -1, aim: 0, next: 0, target: { x: p.x, y: p.y } }));
+    this.rings = new Rings(stage.over);
+    this.bends = posts.map(() => new Bend(stage.over));
+    this.guns = posts.map((p, i) => ({ ...p, clock: LOAD - 2 - i * 2.2, since: -1, aim: 0, next: 0, target: { x: p.x, y: p.y }, bright: 1 }));
     void this.unpack('root', FIRE).then((b) => (this.roots = b && new Roots(stage.over, 150, b, 1, WIND.angle)));
-    void this.unpack('puff').then((b) => (this.gas = b && new Plumes(stage.over, b, GAS, 10, 3)));
+    void this.unpack('puff').then((b) => (this.gas = b && new Plumes(stage.over, b, GAS, 4 + posts.length * (SHOT.collar + 1), 3)));
   }
 
   private async unpack(name: string, layout?: typeof FIRE): Promise<Bake | null> {
@@ -250,6 +271,8 @@ export class Thermite implements Guest {
       r.age += dt;
       if (r.age >= r.way.seconds) this.open(r, show);
     }
+    this.threads = [...this.threads, ...this.rounds.filter((r) => r.age >= r.way.seconds)].filter((r) => r.age < r.way.seconds + THREAD.life * 4);
+    for (const r of this.threads) if (!this.rounds.includes(r)) r.age += dt;
     this.rounds = this.rounds.filter((r) => r.age < r.way.seconds);
     for (const b of this.bursts) b.age += dt;
     this.bursts = this.bursts.filter((b) => b.age < 4);
@@ -308,7 +331,7 @@ export class Thermite implements Guest {
     for (const [at, sound] of [[0.4, 'block'], [3.6, 'roll'], [7, 'block']] as const) if (was < at && g.clock >= at) this.harm.play(sound, g);
     if (g.clock > LOAD - 1.4) g.target = this.choose(show, g);
     const to = Math.atan2(g.target.y - g.y, g.target.x - g.x) - g.angle;
-    const want = g.clock > LOAD - 1.4 ? Math.max(-0.5, Math.min(0.5, Math.atan2(Math.sin(to), Math.cos(to)))) : g.aim;
+    const want = g.clock > LOAD - 1.4 ? Math.max(-0.65, Math.min(0.65, Math.atan2(Math.sin(to), Math.cos(to)))) : g.aim;
     g.aim += (want - g.aim) * Math.min(1, dt * 3);
     if (g.clock >= LOAD) this.shoot(g);
   }
@@ -345,45 +368,70 @@ export class Thermite implements Guest {
       return [g.x + c * out, WALL_H + ty + Math.sin(TUBE.lean) * k, g.y + s * out];
     };
     const from = reach(TUBE.mouth);
-    const { x, y } = g.target;
-    const to: P3 = [x - c * COURSE.short - Math.cos(WIND.angle) * COURSE.upwind, GROUND_Y + COURSE.high, y - s * COURSE.short - Math.sin(WIND.angle) * COURSE.upwind];
-    this.rounds.push({ gun: g, way: { a: from, b: reach(TUBE.mouth + 5), c: [to[0] - c * 2.6, to[1] + 0.9, to[2] - s * 2.6], d: to, seconds: COURSE.flight, ease: 0.9 }, age: 0, angle, seed: this.seeds++ });
+    // The field lies where the barrel points: seen from above, gun, burst and field stand on one line.
+    const ahead = (g.target.x - g.x) * c + (g.target.y - g.y) * s;
+    Object.assign(g, { target: { x: g.x + c * ahead, y: g.y + s * ahead } });
+    const far = ahead - COURSE.short;
+    const to: P3 = [g.x + c * far, GROUND_Y + COURSE.high, g.y + s * far];
+    this.rounds.push({ gun: g, way: { a: from, b: reach(TUBE.mouth + 2.6), c: [to[0] - c * 1.7, to[1] - 0.7, to[2] - s * 1.7], d: to, seconds: COURSE.flight, ease: 0.82 }, age: 0, angle, seed: this.seeds++ });
     this.harm.play('throw', g);
-    // A few sparks, no flame.
-    for (let i = 0; i < 5; i++) this.embers.add(this.now, ...from, c * (3 + 3 * this.chance()) + this.chance() - 0.5, 4 + 3 * this.chance(), s * (3 + 3 * this.chance()) + this.chance() - 0.5, 0.35 + 0.3 * this.chance(), 0.9, 0.02, 0.4);
+    g.bright = this.stage.flash() === 'new' ? 1 : 0.35;
+    this.stage.jolt.hit(SHOT.jolt, -c, -s);
+    // Sparks torn along with the gas, in a narrow cone about the barrel.
+    for (let i = 0; i < SHOT.sparks; i++) {
+      const v = 8 + 13 * this.chance();
+      const side = (this.chance() + this.chance() - 1) * 0.55;
+      const up = TUBE.lean + (this.chance() + this.chance() - 1) * 0.45;
+      const a = angle + side;
+      this.embers.add(this.now, ...from, Math.cos(a) * Math.cos(up) * v, Math.sin(up) * v, Math.sin(a) * Math.cos(up) * v, 0.12 + 0.3 * this.chance(), 1, 0.014 + 0.012 * this.chance(), 2.3);
+    }
   }
 
   /** The canister comes apart. */
   private open(r: Round, show: Show): void {
     const [bx, by, bz] = r.way.d;
-    this.bursts.push({ x: bx, y: by, z: bz, age: 0, angle: r.angle, seed: r.seed });
+    this.bursts.push({ x: bx, y: by, z: bz, age: 0, bright: this.stage.flash() === 'new' ? 1 : 0.35, angle: r.angle, seed: r.seed });
     this.harm.play('crack', { x: bx, y: bz });
     const c = Math.cos(r.angle);
     const s = Math.sin(r.angle);
-    const at = { x: bx + c * COURSE.short + Math.cos(WIND.angle) * COURSE.upwind, y: bz + s * COURSE.short + Math.sin(WIND.angle) * COURSE.upwind };
+    const at = { x: bx + c * COURSE.short, y: bz + s * COURSE.short };
+    // The middle of the rain once it is fanned out: from here on wind and weight have it.
+    const sky = { x: at.x - c * COURSE.fan.short - Math.cos(WIND.angle) * COURSE.fan.upwind, y: at.y - s * COURSE.fan.short - Math.sin(WIND.angle) * COURSE.fan.upwind };
     // It tears along its seams: a few ragged sheaves out of its two ends, not a ball.
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 26; i++) {
       const sheaf = Math.floor(this.chance() * 7) % 4;
       const a = r.angle + (sheaf < 3 ? 0 : Math.PI) + (hash2(sheaf, r.seed, 21) - 0.5) * 2 + (this.chance() + this.chance() - 1) * 1.5;
       const v = (0.4 + 11 * this.chance() ** 2.4) * (0.5 + 0.7 * hash2(sheaf, r.seed, 22));
-      const off = (this.chance() - 0.5) * 0.7;
+      const off = (this.chance() - 0.5) * 1.4;
       this.embers.add(this.now - 0.05 * this.chance(), bx + c * off, by, bz + s * off, Math.cos(a) * v + c * 2, (this.chance() - 0.45) * 7, Math.sin(a) * v + s * 2, 0.08 + 0.34 * this.chance() ** 1.6, 0.6 + 0.4 * this.chance(), 0.006 + 0.016 * this.chance() ** 2, 0);
     }
+    // The sparks open to all sides alike; only the lumps are carried off upwind.
+    const lean = [(sky.x - bx) * 0.7, (sky.y - bz) * 0.7] as const;
     const map = this.melts.open(at.x, at.y);
-    const slant = Math.atan2(at.y - bz, at.x - bx);
+    const slant = Math.atan2(at.y - sky.y, at.x - sky.x);
     for (const to of this.share(r, show, at, slant)) {
       // Most of them at once, the last ones a moment later.
       const free = COURSE.free * this.chance() ** 2.5;
-      const vy = -2.6 + 4.2 * this.chance();
-      const high = by + (this.chance() - 0.5) * 1.6 - free;
+      const vy = -1.2 + 4.2 * this.chance();
+      const high = by + (this.chance() - 0.5) * 0.4;
       const falls = landing(high, vy, LUMP, GROUND_Y + (to.on ? 0.5 : 0.05));
       const [x, y] = this.clear(r.gun, to.x, to.y, CLEAR.lands);
       // The burst flings each to its place in the rain; from there all of them come down on one slant, though never quite.
-      const from: V3 = [bx + c * free * 4, high, bz + s * free * 4];
-      const [fx, fz] = this.clear(r.gun, from[0] + (x - at.x) * 0.92, from[2] + (y - at.y) * 0.92, CLEAR.starts);
+      const from: V3 = [bx + c * free * 2, high, bz + s * free * 2];
+      const [fx, fz] = this.clear(r.gun, sky.x + (x - at.x) * 0.92, sky.y + (y - at.y) * 0.92, CLEAR.starts);
       const aside = [fx - from[0], fz - from[2]] as const;
       const e = (1 - Math.exp(-LUMP.drag * falls)) / LUMP.drag;
       const v: V3 = [(x - from[0] - aside[0] * flung(falls) - wind[0] * (falls - e)) / e, vy, (y - from[2] - aside[1] * flung(falls) - wind[1] * (falls - e)) / e];
+      // Sparks fly ahead of it, the way it is flung: the rain fans open, fast at first. They leave the whole length of the
+      // torn seam, some ways thick and others empty: never a star about one point.
+      const many = Math.floor(6 * this.chance() ** 1.6);
+      const seam = (this.chance() - 0.5) * 1.3;
+      const skew = (this.chance() - 0.5) * 0.7;
+      for (let i = 0; i < many; i++) {
+        const k = (0.3 + 1.1 * this.chance() ** 1.5) * 2.9;
+        const [ax, az] = [aside[0] - lean[0], aside[1] - lean[1]];
+        this.embers.add(this.now + 0.05 * this.chance(), bx + c * seam - s * skew, by, bz + s * seam + c * skew, (ax - az * skew) * k + 1.6 * (this.chance() - 0.5), vy + 3 * (this.chance() - 0.4), (az + ax * skew) * k + 1.6 * (this.chance() - 0.5), 0.08 + 0.26 * this.chance() ** 1.5, 0.65 + 0.35 * this.chance(), 0.006 + 0.012 * this.chance() ** 2, 2.2);
+      }
       const burns = this.chance() < 0.14 ? COURSE.last : COURSE.burns[0] + (COURSE.burns[1] - COURSE.burns[0]) * this.chance();
       this.lumps.push({ from, v, aside, age: -free, falls, size: to.size, seed: this.chance(), burns, at: [0, 0, 0], on: -1, down: false, owed: 0, map, great: to.great, rests: this.chance(), heaved: 9, way: 0, force: 0, runs: [], field: at, away: 0, leads: false });
     }
@@ -655,13 +703,17 @@ export class Thermite implements Guest {
 
   light(rig: LightRig, calm: boolean): void {
     const dim = calm ? 0.6 : 1;
-    // No flame at the mouth; but the gas is hot enough to be seen by night, for a moment.
+    // One hard blink at the mouth, and gas that still glows for a moment: brightness only ever falls, so it counts as one flash.
     for (const [i, g] of this.guns.entries()) if (g.since >= 0 && g.since < 1.1) {
       const out = TUBE.at[0] + Math.cos(TUBE.lean) * (TUBE.mouth + 0.1);
-      rig.flash(g.x + Math.cos(g.angle + g.aim) * out, WALL_H + 1.7, g.y + Math.sin(g.angle + g.aim) * out, 6, GASLIGHT, 34 * Math.exp(-g.since * 6.5) * dim, 810 + i);
+      rig.flash(g.x + Math.cos(g.angle + g.aim) * out, WALL_H + 1.8, g.y + Math.sin(g.angle + g.aim) * out, 9, g.since < SHOT.flash ? HOT : GASLIGHT, (74 * Math.max(0, 1 - g.since / SHOT.flash) + 34 * Math.exp(-g.since * 6)) * g.bright * dim, 810 + i);
     }
     // The crack: small, sharp, and over at once.
-    for (const [i, b] of this.bursts.entries()) if (b.age < 0.16) rig.flash(b.x, b.y, b.z, 12, PALE, 44 * (1 - b.age / 0.16) ** 2 * dim, 820 + i);
+    for (const [i, b] of this.bursts.entries()) if (b.age < BURST.flash) rig.flash(b.x, b.y, b.z, 15, HOT, 150 * (1 - 0.6 * (b.age / BURST.flash)) * b.bright * dim, 820 + i);
+    for (const [i, r] of this.rounds.entries()) {
+      const [x, y, z] = along(r.way, r.age, this.spot);
+      rig.flash(x, y, z, 3, PALE, 2.2 * dim, 825 + i);
+    }
     // Smoke and bodies are lit by a few lamps, each for its neighbourhood; the ground by the iron itself (melt.ts).
     const groups = new Map<string, { x: number; y: number; z: number; k: number }>();
     for (const l of this.lumps) {
@@ -701,11 +753,20 @@ export class Thermite implements Guest {
     s.from(false);
     for (const r of this.rounds) {
       const [x, y, z] = along(r.way, r.age, this.spot);
-      const [bx, by, bz] = along(r.way, r.age + 0.02, this.tip);
-      const flat = Math.hypot(bx - x, bz - z);
-      // It tumbles a little: it is a can, not a shell.
-      poseFlying(models, { x, y, z, yaw: -Math.atan2(bz - z, bx - x), roll: Math.atan2(by - y, flat) + 0.5 * Math.sin(r.age * 7), scale: 1.15 * (1 + 0.06 * Math.max(0, y - 1.5)) });
+      // It points the way it flies, and does not tumble.
+      const [ax, ay, az] = along(r.way, Math.max(0, r.age - 0.03), [0, 0, 0]);
+      const [bx, by, bz] = along(r.way, Math.max(0, r.age - 0.03) + 0.03, this.tip);
+      const [dx, dy, dz] = [bx - ax, by - ay, bz - az];
+      const long = Math.hypot(dx, dy, dz) || 1;
+      poseFlying(models, { x, y, z, yaw: -Math.atan2(dz, dx), roll: Math.atan2(dy, Math.hypot(dx, dz)), scale: 0.72 });
+      // The fuse burns behind it.
+      const tail = (k: number): V3 => [x - (dx / long) * k, y - (dy / long) * k, z - (dz / long) * k];
+      const lick = 0.75 + 0.35 * Math.sin(r.age * 170 + r.seed);
+      s.streak(...tail(0.22 + 0.62 * lick), ...tail(0.2), 0.11, 4.2, 3.4, 1.7);
+      s.streak(...tail(0.42), ...tail(0.16), 0, 2.2, 1.7, 0.8, SHAPE.disc);
     }
+    this.muzzle(s, calm);
+    for (const r of [...this.rounds, ...this.threads]) this.thread(s, r);
     for (const b of this.bursts) {
       this.shards(b);
       this.crack(s, b, calm);
@@ -724,6 +785,7 @@ export class Thermite implements Guest {
     any = soaks.end() || any;
     any = (this.roots?.end() ?? false) || any;
     any = this.puffs(rig, calm) || any;
+    any = this.presses() || any;
     this.wide = any;
   }
 
@@ -736,42 +798,104 @@ export class Thermite implements Guest {
     }
   }
 
-  /** A short hard spark that announces the rain, and a thin ring of smoke that tears at once. */
-  private crack(s: Strokes, b: Burst, calm: boolean): void {
-    const h = (i: number, k: number): number => hash2(i, b.seed, k);
-    const flash = Math.max(0, 1 - b.age / 0.13) ** 1.5 * (calm ? 0.5 : 1);
-    if (flash > 0) {
-      s.streak(b.x - 0.6, b.y, b.z, b.x + 0.6, b.y, b.z, 0, 6 * flash, 5.5 * flash, 4.4 * flash, SHAPE.disc);
-      for (let i = 0; i < 7; i++) {
-        const a = b.angle + (i + 0.8 * (h(i, 31) - 0.5)) * (TAU / 7);
-        const far = (0.8 + 1.9 * h(i, 32) ** 2) * (0.6 + 0.4 * smoothstep(0, 0.05, b.age));
-        s.streak(b.x, b.y, b.z, b.x + Math.cos(a) * far, b.y, b.z + Math.sin(a) * far, 0.075, 4.4 * flash, 3.9 * flash, 2.9 * flash);
+  /** What the fuse leaves in the air: a fine white thread that widens, wavers and is gone. */
+  private thread(s: Strokes, r: Round): void {
+    const { bits } = THREAD;
+    const at = (i: number): V3 => {
+      const born = (i / bits) * r.way.seconds;
+      const since = Math.max(0, r.age - born);
+      const [x, y, z] = along(r.way, Math.min(born, r.age), [0, 0, 0]);
+      const k = 0.16 * (1 - Math.exp(-since * 3));
+      return [x + Math.sin(i * 0.7 + r.seed) * k + wind[0] * 0.4 * since, y, z + Math.cos(i * 0.53 + r.seed * 2) * k + wind[1] * 0.4 * since];
+    };
+    for (let i = 0; i < bits; i++) {
+      const since = r.age - ((i + 1) / bits) * r.way.seconds;
+      if (since < 0) break;
+      const k = THREAD.light * Math.exp(-since / THREAD.life) * (0.65 + 0.7 * hash2(i, r.seed, 51));
+      if (k > 0.008) s.streak(...at(Math.max(0, i - 1)), ...at(i + 2), 2.4 * (THREAD.wide + THREAD.grows * (1 - Math.exp(-since * 2.5))), k, 0.95 * k, 0.84 * k);
+    }
+  }
+
+  /** The blink at the mouth: ragged glare that is blown out along the barrel. */
+  private muzzle(s: Strokes, calm: boolean): void {
+    for (const g of this.guns) {
+      if (g.since < 0 || g.since >= SHOT.flash) continue;
+      const k = (1 - g.since / SHOT.flash) ** 0.6 * g.bright * (calm ? 0.4 : 1);
+      const angle = g.angle + g.aim;
+      const at = (far: number): V3 => {
+        const out = TUBE.at[0] + Math.cos(TUBE.lean) * far;
+        return [g.x + Math.cos(angle) * out, WALL_H + TUBE.at[1] + Math.sin(TUBE.lean) * far, g.y + Math.sin(angle) * out];
+      };
+      for (let i = 0; i < 12; i++) {
+        const h = (n: number): number => hash2(i, g.next + 7, n);
+        const far = i < 2 ? 0.1 + 0.3 * i : 1.9 * h(1) ** 1.3;
+        const wide = i < 2 ? 0.62 : 0.2 + 0.4 * h(2) * (1 - 0.25 * far);
+        const off = i < 2 ? 0 : (h(3) - 0.5) * (0.5 + 0.55 * far);
+        const [x, y, z] = at(TUBE.mouth + far);
+        const m = k * (i < 2 ? 1 : (0.35 + 0.65 * h(4)) * (1 - 0.3 * far));
+        s.streak(x - Math.sin(angle) * off - wide, y, z + Math.cos(angle) * off, x - Math.sin(angle) * off + wide, y, z + Math.cos(angle) * off, 0, 3.6 * m, 3 * m, 1.8 * m, SHAPE.disc);
       }
     }
-    const fade = smoothstep(0.02, 0.08, b.age) * (1 - smoothstep(0.16, 0.62, b.age));
+  }
+
+  /** The air that the shot presses out, and the short tear at the burst. */
+  private presses(): boolean {
+    const { rings } = this;
+    let any = false;
+    for (const [i, g] of this.guns.entries()) {
+      const bend = this.bends[i] as Bend;
+      const out = TUBE.at[0] + Math.cos(TUBE.lean) * TUBE.mouth;
+      const angle = g.angle + g.aim;
+      if (g.since < 0 || g.since >= SHOT.runs) bend.hide();
+      else any = bend.show(g.x + Math.cos(angle) * out, GROUND_Y + 0.5, g.y + Math.sin(angle) * out, angle, 0.6 + (SHOT.ring - 0.6) * (g.since / SHOT.runs) ** 0.7, SHOT.ring * 1.2, 1.9) || any;
+    }
+    rings.begin();
+    for (const b of this.bursts) if (b.age < BURST.runs) rings.put(b.x, b.y, b.z, 0.7 + (BURST.ring - 0.7) * (b.age / BURST.runs) ** 0.7, BURST.ring * 1.15, hash2(b.seed, 4));
+    return rings.end() || any;
+  }
+
+  /** The case tears open: for a moment an uneven, ragged glare along its seam, and a thin ring of smoke that is torn at once. */
+  private crack(s: Strokes, b: Burst, calm: boolean): void {
+    const h = (i: number, k: number): number => hash2(i, b.seed, k);
+    if (b.age < BURST.flash) {
+      const k = (1 - 0.65 * (b.age / BURST.flash)) * b.bright * (calm ? 0.4 : 1);
+      const [c, n] = [Math.cos(b.angle), Math.sin(b.angle)];
+      for (let i = 0; i < 14; i++) {
+        // Four great ones run together, the others are shreds at their edge.
+        const mass = i < 4;
+        const on = mass ? (i - 1.5) * 0.42 + (h(i, 31) - 0.5) * 0.3 : (h(i, 31) - 0.5) * 2.1;
+        const off = (h(i, 32) - 0.5) * (mass ? 0.55 : 1.3);
+        const wide = mass ? 0.26 + 0.44 * h(i, 33) : 0.12 + 0.3 * h(i, 33) ** 2;
+        const [x, y, z] = [b.x + c * on - n * off, b.y, b.z + n * on + c * off];
+        const m = k * (mass ? 0.55 + 0.45 * h(i, 38) : 0.3 + 0.6 * h(i, 38));
+        s.streak(x - wide, y, z, x + wide, y, z, 0, 6 * m, 5.4 * m, 3.9 * m, SHAPE.disc);
+      }
+    }
+    const fade = smoothstep(0.03, 0.07, b.age) * (1 - smoothstep(0.1, 0.36, b.age));
     if (fade <= 0) return;
-    const out = 0.35 + 1.5 * (1 - Math.exp(-b.age * 6));
+    const out = 0.35 + 1.7 * (1 - Math.exp(-b.age * 10));
     for (let i = 0; i < 64; i++) {
       // Whole at first; then one piece after the other is gone.
-      const k = fade * (1 - smoothstep(0.05, 0.28, b.age - 0.35 * h(i >> 2, 34))) * (0.4 + 0.6 * h(i, 35)) * 0.09;
+      const k = fade * (1 - smoothstep(0.02, 0.16, b.age - 0.25 * h(i >> 2, 34))) * h(i, 35) * 0.075;
       if (k < 0.005) continue;
       const a = ((i + h(i, 36)) / 64) * TAU;
       const r = out * (1 + 0.2 * (h(i, 33) - 0.5) + 0.14 * Math.sin(a * 3 + b.seed));
       const [x, y, z] = [b.x + Math.cos(a) * r + wind[0] * b.age, b.y - 0.1, b.z + Math.sin(a) * r + wind[1] * b.age];
       // A disc is as wide as its line is long.
-      const wide = 0.14 + 0.14 * h(i, 37) + 0.3 * b.age;
+      const wide = 0.2 + 0.3 * h(i, 37) + 0.5 * b.age;
       s.streak(x - wide, y, z, x + wide, y, z, 0, k, 0.96 * k, 0.88 * k, SHAPE.disc);
     }
   }
 
   private shards(b: Burst): void {
-    for (let i = 0; i < 7; i++) {
+    if (b.age < 0.03) return;
+    for (let i = 0; i < BURST.shards; i++) {
       const h = (k: number): number => hash2(i, b.seed, k);
-      const a = b.angle + (h(1) - 0.5) * 4.4;
-      const v = 2 + 4.5 * h(2);
+      const a = b.angle + ((i + h(1)) / BURST.shards - 0.5) * 5.4;
+      const v = 5 + 5 * h(2);
       const [x, y, z] = fallen([0, 0, 0], [b.x, b.y, b.z], [Math.cos(a) * v, -1 + 4 * h(3), Math.sin(a) * v], wind, { g: 9, drag: 0.6 }, b.age);
       if (y < GROUND_Y + 0.05) continue;
-      poseShard(this.models, { x, y, z, yaw: h(4) * TAU + b.age * 9 * (h(5) - 0.5), roll: b.age * 14 * (h(6) - 0.5), pitch: b.age * 11 * (h(7) - 0.5), scale: 0.8 + 0.4 * h(8) });
+      poseShard(this.models, { x, y, z, yaw: h(4) * TAU + b.age * 9 * (h(5) - 0.5), roll: b.age * 34 * (h(6) - 0.5), pitch: b.age * 26 * (h(7) - 0.5), scale: 0.85 + 0.35 * h(8) });
     }
   }
 
@@ -822,8 +946,18 @@ export class Thermite implements Guest {
       if (g.since < 0) continue;
       const angle = g.angle + g.aim;
       const out = TUBE.at[0] + Math.cos(TUBE.lean) * TUBE.mouth;
-      Object.assign(put, { x: g.x + Math.cos(angle) * out + wind[0] * 0.5 * g.since, y: WALL_H + 0.7, z: g.y + Math.sin(angle) * out + wind[1] * 0.5 * g.since, outside: false, scale: 0.3 + 0.16 * smoothstep(0, 0.4, g.since), turn: angle, mirrored: i % 2 === 1, t: 0.34 + g.since * 1.1, fade: 0.72 * smoothstep(0, 0.07, g.since), own: -1, calm });
-      gas.put(put);
+      // A dense collar that is pressed out about the mouth and stands there, and the column in the middle that follows the shot.
+      for (let k = 0; k <= SHOT.collar; k++) {
+        const h = hash2(k, g.next, 41);
+        const round = ((k + 0.6 * h) / SHOT.collar) * TAU;
+        const far = k === SHOT.collar ? 0 : (0.2 + (0.42 + 0.3 * h) * (1 - Math.exp(-g.since * 11))) * (1 + 0.25 * g.since);
+        const on = k === SHOT.collar ? 0.55 * (1 - Math.exp(-g.since * 9)) : 0;
+        Object.assign(put, {
+          x: g.x + Math.cos(angle) * (out + on) + Math.cos(round) * far + wind[0] * 0.6 * g.since, y: WALL_H + 0.8 + 0.1 * h, z: g.y + Math.sin(angle) * (out + on) + Math.sin(round) * far + wind[1] * 0.6 * g.since,
+          outside: false, scale: 0.17 + 0.1 * h + 0.16 * smoothstep(0, 0.5, g.since), turn: round, mirrored: k % 2 === 1, t: 0.3 + 0.1 * h + g.since * (1.25 + 0.4 * h), fade: 0.95 * smoothstep(-0.02, 0.03, g.since), own: -1, calm,
+        });
+        gas.put(put);
+      }
     }
     for (const [i, b] of this.bursts.entries()) {
       Object.assign(put, { x: b.x + wind[0] * 0.8 * b.age, y: b.y - 0.5, z: b.z + wind[1] * 0.8 * b.age, outside: true, scale: 0.4, turn: b.angle, mirrored: b.seed % 2 === 0, t: 0.1 + b.age * 1.1, fade: 0.8 * smoothstep(0.1, 0.3, b.age), own: rig.place(820 + i), calm });
@@ -844,6 +978,8 @@ export class Thermite implements Guest {
     this.veils.dispose();
     this.roots?.dispose();
     this.gas?.dispose();
+    this.rings.dispose();
+    for (const b of this.bends) b.dispose();
     for (const b of this.bakes) b.dispose();
   }
 }
