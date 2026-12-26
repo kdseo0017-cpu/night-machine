@@ -41,9 +41,9 @@ const r = await page.evaluate(async (o) => {
     // The same moment without them: what of theirs is instanced goes to nothing with an empty round.
     guests.length = 0;
     const seen = range.paint().scene.children.filter((c) => c.visible && ['forms', 'trails'].includes(c.name));
-    const { models, trails, rings, scars, strikes, exhaust, puffs, spikes, bends, blasts, muzzle, dust } = guest.on;
-    const clouds = [strikes, blasts, muzzle, exhaust, puffs, dust].flat().filter((p) => p?.mesh.visible);
-    const own = [models, ...[trails, rings, scars, spikes, ...(bends ?? []), ...clouds].map((m) => m?.mesh)].filter((m) => m?.visible);
+    const { models, trails, rings, scars, strikes, exhaust, puffs, spikes, bends, blasts, muzzle, dust, trio, haze } = guest.on;
+    const clouds = [strikes, blasts, muzzle, exhaust, puffs, dust, trio].flat().filter((p) => p?.mesh.visible);
+    const own = [models, ...[trails, rings, scars, spikes, ...(bends ?? []), ...clouds].map((m) => m?.mesh), haze?.seen].filter((m) => m?.visible);
     // How many great clouds there are, and how many times over they cover a picture of 960 x 720 that is --view tiles wide.
     let area = 0;
     let many = 0;
@@ -61,7 +61,7 @@ const r = await page.evaluate(async (o) => {
   }
   const { bakedMB, textures, programs } = range.painter();
   // The painter counts the game's own fires only; the weapon on trial brings more.
-  const ownMB = guest.on.bakes.reduce((n, b) => n + b.bytes, 0) / 1048576;
+  const ownMB = guest.on.bakes.reduce((n, b) => n + b.bytes, guest.on.haze?.bytes ?? 0) / 1048576;
   return { rows, bakedMB, ownMB, textures, programs };
 }, o);
 await browser.close();

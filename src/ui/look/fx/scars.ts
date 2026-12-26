@@ -8,7 +8,7 @@ import { uploadRange } from '../gl/batch';
 import { HEAT } from '../gl/clouds';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
 
-const ROOM = 60;
+const ROOM = 140;
 /** How bright the cracks are at first; tiles of one slab; how steep the slabs lie. [Claude, for testing] */
 const LOOK = { glow: 2.6, slab: 1.15, askew: 0.75 };
 

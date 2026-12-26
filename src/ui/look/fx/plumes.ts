@@ -121,6 +121,8 @@ function fragment(): string {
     }`);
   f = swap(f, 'gl_FragColor = vec4(c * k, al * k);', `if (thick > 1.0) { float dense = 1.0 - pow(1.0 - min(al, 0.999), thick); c *= dense / max(al, 1e-3); al = dense; } else { c *= thick; al *= thick; }
     gl_FragColor = vec4(c * k, al * k);`);
+  // Eyes glimmer through thin smoke only: thick smoke hides them.
+  f = swap(f, 'k *= 1.0 - ', 'k *= 1.0 - (1.0 - smoothstep(0.35, 0.75, al)) * ');
   // Smoke does not fade as a whole: it is torn open, here first and there last.
   f = swap(f, 'float k = seen * uFade *', 'float k = seen * smoothstep(0.0, 1.0, uFade * 1.75 - 0.75 * nmBillow(P.xz * 1.7 + uOrigin.zx)) *');
   // Empty air has speeds too, and they would carry bits of the fire far away: only gas is moved.

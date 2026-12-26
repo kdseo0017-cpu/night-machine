@@ -17,9 +17,9 @@ import { CLOUD_FRAME } from '../gl/post';
 import { VS } from '../gl/relief';
 
 /** Pixels of the two maps. */
-const SIZE = { high: { air: 112, dust: 384 }, low: { air: 96, dust: 256 }, light: { air: 72, dust: 160 } } as const;
+const SIZE = { high: { air: 96, dust: 320 }, low: { air: 80, dust: 256 }, light: { air: 64, dust: 160 } } as const;
 /** Tiles a second at which a wave runs; how fast the wind dies. */
-const SOUND = 15;
+const SOUND = 14;
 const DRAG = 1.1;
 /** Blows that act at once; seconds after which one no longer does. */
 const MOST = 14;
@@ -34,21 +34,18 @@ const HEAD = /* glsl */ `
   varying vec2 vUv;
   ${HULL_PARS}`;
 
-/** Wind on the faces between two cells (x: to the right, y: below), pressure in the middle of each. */
-const WIND = /* glsl */ `${HEAD}
+/** One step of the wave. Wind on the faces between two cells (x: to the right, y: below), pressure in the middle of each. */
+const WAVE = /* glsl */ `${HEAD}
+  // the wind that the pressure makes on the right and the lower face of a cell; none goes through the wall
+  vec2 made(vec2 uv, float s, float dx) {
+    vec2 p = uBox.xy + uv * uBox.z; vec4 a = texture2D(tAir, uv);
+    vec2 v = (a.rg - vec2(texture2D(tAir, uv + vec2(s, 0.0)).b - a.b, texture2D(tAir, uv + vec2(0.0, s)).b - a.b) * uDt / dx) * exp(-${DRAG.toFixed(2)} * uDt);
+    v *= step(0.0, nmBeside(p)) * vec2(step(0.0, nmBeside(p + vec2(dx, 0.0))), step(0.0, nmBeside(p + vec2(0.0, dx))));
+    vec2 rim = min(uv, 1.0 - uv); return v * (1.0 - 0.25 * smoothstep(0.08, 0.0, min(rim.x, rim.y)));
+  }
   void main() {
-    float s = 1.0 / uN, dx = uBox.z * s; vec2 p = uBox.xy + vUv * uBox.z; vec4 a = texture2D(tAir, vUv);
-    float right = texture2D(tAir, vUv + vec2(s, 0.0)).b, down = texture2D(tAir, vUv + vec2(0.0, s)).b;
-    vec2 v = (a.rg - vec2(right - a.b, down - a.b) * uDt / dx) * exp(-${DRAG.toFixed(2)} * uDt);
-    float here = step(0.0, nmBeside(p));
-    v *= here * vec2(step(0.0, nmBeside(p + vec2(dx, 0.0))), step(0.0, nmBeside(p + vec2(0.0, dx))));
-    vec2 rim = min(vUv, 1.0 - vUv); v *= 1.0 - 0.25 * smoothstep(0.08, 0.0, min(rim.x, rim.y));
-    gl_FragColor = vec4(v, a.b, 1.0);
-  }`;
-const PRESS = /* glsl */ `${HEAD}
-  void main() {
-    float s = 1.0 / uN, dx = uBox.z * s, c2 = ${(SOUND * SOUND).toFixed(1)}; vec2 p = uBox.xy + vUv * uBox.z; vec4 a = texture2D(tAir, vUv);
-    float left = texture2D(tAir, vUv - vec2(s, 0.0)).r, up = texture2D(tAir, vUv - vec2(0.0, s)).g, q = a.b - uDt * c2 / dx * (a.r - left + a.g - up);
+    float s = 1.0 / uN, dx = uBox.z * s, c2 = ${(SOUND * SOUND).toFixed(1)}; vec2 p = uBox.xy + vUv * uBox.z, v = made(vUv, s, dx);
+    float q = texture2D(tAir, vUv).b - uDt * c2 / dx * (v.x - made(vUv - vec2(s, 0.0), s, dx).x + v.y - made(vUv - vec2(0.0, s), s, dx).y);
     for (int i = 0; i < ${MOST}; i++) {
       if (i >= uBlowN) break;
       vec4 b = uBlow[i]; vec2 d = p - b.xy; float r2 = dot(d, d);
@@ -56,7 +53,7 @@ const PRESS = /* glsl */ `${HEAD}
       q += uDt * c2 * b.w * (4.2 * exp(-r2 / 0.8) * exp(-b.z / 0.05) / 0.05 + 1.5 * exp(-r2 / 3.0) * exp(-b.z / 0.45) / 0.45);
     }
     vec2 rim = min(vUv, 1.0 - vUv); q *= (1.0 - 0.25 * smoothstep(0.08, 0.0, min(rim.x, rim.y))) * exp(-0.8 * uDt) * step(0.0, nmBeside(p));
-    gl_FragColor = vec4(a.rg, q, 1.0);
+    gl_FragColor = vec4(v, q, 1.0);
   }`;
 const CARRY = /* glsl */ `${HEAD}
   uniform vec2 uDrift; uniform float uAirN;
@@ -130,13 +127,13 @@ const SEEN_F = /* glsl */ `
     vec3 c = mix(vec3(0.075, 0.068, 0.062), uPale, d.r / max(all, 1e-3)) * (vSky * (1.0 + 0.35 * turn) + glow * 1.15);
     // whoever walks in it is still seen by its eyes
     vec2 su = gl_FragCoord.xy / uScreen; vec3 under = texture2D(tUnder, su).rgb;
-    a *= 1.0 - 0.8 * smoothstep(0.25, 1.0, under.r) * smoothstep(0.45, 0.2, under.g / max(under.r, 1e-3));
+    a *= 1.0 - 0.8 * (1.0 - smoothstep(0.5, 0.85, a)) * smoothstep(0.25, 1.0, under.r) * smoothstep(0.45, 0.2, under.g / max(under.r, 1e-3));
     vec4 o = vec4(c * a, a);
     // dense air: what lies behind the front of a wave is seen beside its place
     if (uBend > 0.0) {
       float s = 0.3 / uBox.z; vec2 g = vec2(texture2D(tAir, at + vec2(s, 0.0)).b - texture2D(tAir, at - vec2(s, 0.0)).b, texture2D(tAir, at + vec2(0.0, s)).b - texture2D(tAir, at - vec2(0.0, s)).b) / 60.0;
       float k = length(g), on = smoothstep(0.12, 0.6, k) * show; g *= min(1.0, 0.9 / max(k, 1e-3));
-      if (on > 0.01) { vec3 bent = texture2D(tUnder, su + (vX * g.x + vZ * g.y) * 0.3 * uBend).rgb * (1.0 + 0.16 * min(k, 1.0)); o = vec4(o.rgb + bent * on * (1.0 - o.a), 1.0 - (1.0 - o.a) * (1.0 - on)); }
+      if (on > 0.01) { vec3 bent = texture2D(tUnder, su + (vX * g.x + vZ * g.y) * 0.95 * uBend).rgb * (1.0 + 0.08 * min(k, 1.0)); o = vec4(o.rgb + bent * on * (1.0 - o.a), 1.0 - (1.0 - o.a) * (1.0 - on)); }
     }
     if (o.a < 0.003) discard;
     gl_FragColor = o;
@@ -153,7 +150,7 @@ export interface Jolt {
 export class Haze {
   private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly quad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  private readonly mats: Record<'wind' | 'press' | 'carry', THREE.ShaderMaterial>;
+  private readonly mats: Record<'wave' | 'carry', THREE.ShaderMaterial>;
   private readonly seen: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private air: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
   private dust: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
@@ -174,8 +171,8 @@ export class Haze {
       vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
       uniforms: { ...sharedUniforms('uHull'), tAir: { value: null }, tDust: { value: null }, uBox: { value: this.box }, uDt: { value: 0 }, uNow: { value: 0 }, uN: { value: 1 }, uAirN: { value: this.size.air }, uBlowN: { value: 0 }, uBlow: { value: this.blows }, uDrift: wind },
     });
-    this.mats = { wind: make(WIND), press: make(PRESS), carry: make(CARRY) };
-    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mats.wind);
+    this.mats = { wave: make(WAVE), carry: make(CARRY) };
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mats.wave);
     this.quad.frustumCulled = false;
     const target = (size: number): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     this.air = [target(this.size.air), target(this.size.air)];
@@ -217,7 +214,7 @@ export class Haze {
     renderer.setRenderTarget(was);
   }
 
-  private pass(name: 'wind' | 'press' | 'carry', to: THREE.WebGLRenderTarget, dt: number): void {
+  private pass(name: 'wave' | 'carry', to: THREE.WebGLRenderTarget, dt: number): void {
     const m = this.mats[name];
     const set = (key: string, value: unknown): void => {
       (m.uniforms[key] as THREE.IUniform).value = value;
@@ -241,10 +238,8 @@ export class Haze {
     const some = jolts.filter((b) => b.age >= 0 && b.age < ACTS).slice(-MOST);
     some.forEach((b, i) => (this.blows[i] as THREE.Vector4).set(b.x, b.y, b.age, b.power));
     for (const m of Object.values(this.mats)) (m.uniforms.uBlowN as THREE.IUniform).value = some.length;
-    for (const name of ['wind', 'press'] as const) {
-      this.pass(name, this.air[1], dt);
-      this.air.reverse();
-    }
+    this.pass('wave', this.air[1], dt);
+    this.air.reverse();
   }
   private carry(dt: number): void {
     this.pass('carry', this.dust[1], dt);
@@ -256,10 +251,11 @@ export class Haze {
     this.quiet = jolts.some((b) => b.age < ACTS) ? 0 : this.quiet + dt;
     if (this.quiet > 14) return;
     // A wave must not run further than about half a cell in one step.
-    const most = (0.6 * this.box.z) / this.size.air / SOUND;
+    const most = (0.65 * this.box.z) / this.size.air / SOUND;
     this.owed += dt;
-    const n = Math.min(6, Math.ceil(this.owed / most));
-    for (let i = 0; i < n; i++) this.step(this.owed / n, jolts);
+    // Some seconds after the last wave the air stands still.
+    const n = this.quiet > 2.5 ? 0 : Math.min(4, Math.ceil(this.owed / most));
+    for (let i = 0; i < n; i++) this.step(Math.min(most, this.owed / n), jolts);
     this.owed = 0;
     this.carry(Math.min(dt, 0.05));
   }
