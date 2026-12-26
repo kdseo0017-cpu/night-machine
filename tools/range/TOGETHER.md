@@ -2,10 +2,11 @@
 
 For looking only. No rule of the game is in it and none was changed; nothing here is in the game. Taken from the trunk
 `claude/build-3-play-notes` (3364de0), with rockets fbb30b2, autocannon 32bbbd8, thermite ae452bd, beam a4d81fa, railgun
-2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26, picture 6): rockets round 12 with the final body 5-3 (c2a2bfb, two by
+2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26, picture 7): rockets round 12 with the final body 5-3 (c2a2bfb, two by
 three tiles), autocannon 6 (7e91b9f), thermite with body 4-1 (a9b5170, confirmed by the director) on round 6 of the common ground
 (05a65a3), beam 7 (5bf1c01 and its mend bb5b638, sheets `baked/light-07/` of its files branch, put into `baked/light/`), railgun 3 (44116aa), pulse 7-1 (eee97ad, it acts on
-monsters and the air only; not yet confirmed by the director). With the checks (a581139).
+monsters and the air only; not yet confirmed by the director). With the checks (2b06c96) and the wind
+(9627c67).
 
 Of the autocannon only its own commits were taken: its branch also holds file 14 of the game, which is not in the trunk yet, and the
 new strike of the game's ordinary turrets (9f4ce7a), which would be seen in the game.
@@ -130,6 +131,7 @@ whoever makes them; whatever lies there gives way to what came later.
 later, pulse 7-1, a firm base.
 `pictures/six-together-6.jpg`: number 4 beside number 6: ground 6, the beam's mend, the guard against flashes. (In number 5 the guard
 made the beam grey; that is mended, but for its tip in the first 0.2 to 0.3 s.)
+`pictures/six-together-7.jpg`: number 6 beside number 7: the wind.
 `pictures/lineup-1.jpg`: all guns but the beam in one row, at rest and awake, at the game's size and blurred (`tools/range/lineup.mjs`).
 
 **A base does not bend** (`src/ui/look/gl/firm.ts`, order of ops). Whoever shows the picture beneath it a little beside its place
