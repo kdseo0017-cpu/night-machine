@@ -17,7 +17,7 @@ const VERT = /* glsl */ `
   void main() {
     vec3 ab = iB.xyz - iA.xyz; vLen = max(length(ab), 1e-3);
     vec3 ax = ab / vLen, side = cross(ax, uCamFwd); side = length(side) < 1e-3 ? uCamRight : normalize(side);
-    vThin = max(iC.y, 0.75 / uPx);
+    vThin = max(iC.y, 0.42 / uPx);
     float half1 = iA.w * 1.25 + vThin * 9.0, s = mix(-vThin * 4.0, vLen + vThin * 4.0, position.x + 0.5);
     vP = vec2(s, position.y * 2.0 * half1); vC = iC; vK = iB.w; vStray = iA.w;
     float u = clamp(s / vLen, 0.0, 1.0);
@@ -48,14 +48,14 @@ const FRAG = /* glsl */ `
     float twig = step(from, s) * smoothstep(from + 0.42, from + 0.1, s) * smoothstep(0.35, 0.5, vLen);
     core += smoothstep(vThin, vThin * 0.3, e) * twig * 0.55; halo += exp(-e / (vThin * 2.6)) * 0.14 * twig;
     float rim = smoothstep(vStray * 1.25 + vThin * 9.0, vStray * 1.25 + vThin * 4.0, abs(y));
-    vec3 violet = vec3(0.4, 0.25, 1.0), white = vec3(0.86, 0.85, 1.12);
+    vec3 violet = vec3(0.6, 0.5, 1.0), white = vec3(0.86, 0.85, 1.12);
     vec3 c = (mix(violet * 1.25, white * 2.4, vC.w) * core + violet * halo * 1.35) * there * rim * (0.35 + 0.65 * left);
     float dark = uDay * clamp(core + halo * 2.2, 0.0, 0.8) * there * rim * left;
     if (c.b + dark < 0.004) discard;
     gl_FragColor = vec4(c * (1.0 + 0.8 * uDay), dark);
   }`;
 
-const ROOM = 420;
+const ROOM = 64;
 export class Arcs {
   private readonly pool: Sprites;
   private readonly day = { value: 0 };

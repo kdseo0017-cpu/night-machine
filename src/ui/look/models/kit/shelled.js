@@ -76,11 +76,17 @@ export const LIGHT = [0.12, 0.16, 0.1];
 export function build({ cap = 24 } = {}) { return new RigSet('shelled', Object.fromEntries(BODIES.map((V, i) => [i, new Rig(`shelled${i}`, shelled(V), { cap, glows: 2, tints: 1 })]))); }
 
 const h = (...k) => hash2(...k) - 0.5;
-/** The plates rattle when it is struck. When it dies the uppermost ones go first; each tips over its outer edge and falls flat. */
-function plates(r, V, seed, dead, hitK) {
+/** The plates rattle when it is struck, and stand open while a pulse has locked it. When it dies the uppermost ones go first; each tips over its outer edge and falls flat. */
+function plates(r, V, seed, dead, hitK, jam) {
   const n = V.plates.length;
   V.plates.forEach(([x, z, , , , , y], i) => {
     const name = `p${i}`;
+    if (jam >= 0) {
+      // One after another they click open on their inner edge and hang there.
+      const u = clamp01((jam - 0.05 - i * 0.045) / 0.07), open = u * u * (3 - 2 * u) * (1 + 0.25 * Math.sin(Math.min(1, u) * Math.PI)), d = Math.hypot(x, z) || 1, a = (0.34 + 0.3 * hash2(seed, i, 8)) * open + (u >= 1 ? 0.025 * Math.sin(jam * 21 + i * 2) : 0);
+      r.turn(name, -(z / d) * a, 0, (x / d) * a).move(name, (x / d) * 0.05 * open, 0.07 * open, (z / d) * 0.05 * open);
+      return;
+    }
     if (dead < 0) { if (hitK > 0) r.turn(name, h(seed, i, 1) * 0.3 * hitK, 0, h(seed, i, 2) * 0.3 * hitK).move(name, 0, 0.03 * hitK * hash2(seed, i, 3)); return; }
     const wait = 0.04 + (n - 1 - i) * 0.05, a = Math.max(0, dead - wait), d = Math.hypot(x, z) || 1, far = 0.17 + 0.14 * hash2(seed, i, 4), out = smooth(clamp01(a / 0.34));
     // it falls from its height, strikes the ground, and lies

@@ -94,6 +94,8 @@ export interface MonsterView {
   shove: { x: number; y: number; age: number } | null;
   /** Seconds for which it is still dazed by it. */
   stun: number;
+  /** A pulse has locked its limbs: for how many seconds now, and how bright its eyes are, 0-1. Set by who draws the pulse. */
+  jam: { age: number; eyes: number } | null;
   act: 'stand' | 'walk' | 'strike' | 'push';
   /** Where it wants to go or strike, without the tics of `angle`. */
   want: number;
@@ -714,7 +716,7 @@ export class Show {
   private monsterView(id: number, at: Spot): MonsterView {
     let v = this.monsters.get(id);
     if (!v) {
-      v = { def: '', heat: 0, x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0 };
+      v = { def: '', heat: 0, x: at.x + 0.5, y: at.y + 0.5, angle: Math.random() * TAU, snap: 0, flash: 0, kx: 0, ky: 0, blink: Math.random() * 6, beat: 0, walked: Math.random() * 9, act: 'stand', want: 0, thrown: [0, 0], left: 0, every: 0, driven: 0, tossed: 1000, toss: 0, up: 0, shove: null, stun: 0, jam: null };
       this.monsters.set(id, v);
     }
     return v;

@@ -700,13 +700,14 @@ export class World {
       if (!v || !seen(v.x, v.y)) continue;
       rest(state);
       state.seed = m.id;
-      state.motion = v.stun > 0 ? 'stun' : v.act === 'stand' ? 'idle' : v.act === 'push' && drives ? 'cling' : v.act;
+      state.motion = v.jam ? 'jam' : v.stun > 0 ? 'stun' : v.act === 'stand' ? 'idle' : v.act === 'push' && drives ? 'cling' : v.act;
       state.speed = cfg.monsters[m.def]?.speed ?? 0;
       state.left = v.left;
       state.every = v.every || 1;
       // Whom a shell has thrown stands in its light already: a crowd that turns pale on top of it is a second flash.
       state.struck = v.flash > 0 && v.tossed > 0.15 ? ((1 - v.flash) / 9) * (light.calm ? 2 : 1) + (light.calm ? 0.12 : 0) : 1000;
-      state.eyes = v.blink < 0 ? 0 : light.eyes;
+      state.eyes = v.jam ? light.eyes * v.jam.eyes : v.blink < 0 ? 0 : light.eyes;
+      state.since = v.jam?.age ?? 0;
       state.heat = v.heat;
       this.faces.set(m.id, v.want);
       // The model throws itself into the strike; the show has done so for the plain picture.

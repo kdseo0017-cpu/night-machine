@@ -79,6 +79,9 @@ class PulseTrial implements Trial, Guest {
   over(): boolean {
     return this.pulse.over();
   }
+  get sag(): number {
+    return this.pulse.sag;
+  }
   dispose(): void {
     this.pulse.dispose();
   }
@@ -121,16 +124,49 @@ const thump: Voice = (audio, out, at, power, noise) => {
   tone(audio, out, at, 'triangle', 148, 44, 0.2, 0.35 * power);
   rush(audio, out, at, noise, 'lowpass', 900, 90, 0.42, 0.6 * power);
 };
-/** A low blow further off, and the crackle of many small discharges that thins out over the stunned. */
+/** Sound and air drop towards the middle for a tenth of a second; then one low swell, and a hum that trembles as long as the field holds. */
 const burst: Voice = (audio, out, at, power, noise) => {
-  tone(audio, out, at, 'sine', 64, 27, 0.7, 0.6 * power);
-  rush(audio, out, at, noise, 'lowpass', 520, 70, 0.6, 0.45 * power);
-  let t = 0;
-  for (let i = 0; t < 1.6; i++) {
-    const h = (Math.sin(i * 127.1 + 3.3) * 43758.5453) % 1, k = Math.abs(h);
-    rush(audio, out, at + t, noise, 'bandpass', 2600 + 3200 * k, 1700 + 900 * k, 0.018 + 0.03 * k, (0.05 + 0.17 * k) * power * (1 - t / 1.75), 2.2);
-    t += 0.012 + 0.05 * Math.abs((h * 17.7) % 1) * (1 + t);
+  const back = audio.createBufferSource(), low = audio.createBiquadFilter(), swell = audio.createGain();
+  back.buffer = noise;
+  low.type = 'lowpass';
+  low.frequency.setValueAtTime(2400, at);
+  low.frequency.exponentialRampToValueAtTime(240, at + 0.1);
+  swell.gain.setValueAtTime(0.0001, at);
+  swell.gain.exponentialRampToValueAtTime(0.4 * power, at + 0.09);
+  swell.gain.linearRampToValueAtTime(0.0001, at + 0.1);
+  back.connect(low).connect(swell).connect(out);
+  back.start(at, 0.4);
+  back.stop(at + 0.12);
+  const go = at + 0.11;
+  tone(audio, out, go, 'sine', 58, 24, 1.0, 0.95 * power, 0.03);
+  rush(audio, out, go, noise, 'lowpass', 700, 60, 0.8, 0.6 * power);
+  const hum = audio.createOscillator(), shake = audio.createOscillator(), depth = audio.createGain(), gain = audio.createGain();
+  hum.type = 'triangle';
+  hum.frequency.value = 98;
+  shake.frequency.value = 13;
+  depth.gain.value = 0.035 * power;
+  gain.gain.setValueAtTime(0.0001, go);
+  gain.gain.linearRampToValueAtTime(0.07 * power, go + 0.3);
+  gain.gain.setValueAtTime(0.07 * power, go + 1.3);
+  gain.gain.linearRampToValueAtTime(0.0001, go + 1.37);
+  shake.connect(depth).connect(gain.gain);
+  hum.connect(gain).connect(out);
+  for (const o of [hum, shake]) {
+    o.start(go);
+    o.stop(go + 1.36);
   }
+  // Fine grit that rubs on itself, and a dry tick now and then.
+  let t = 0.15;
+  for (let i = 0; t < 1.3; i++) {
+    const k = Math.abs((Math.sin(i * 127.1 + 3.3) * 43758.5453) % 1);
+    rush(audio, out, go + t, noise, 'bandpass', 3800 + 2600 * k, 3000, 0.014 + 0.02 * k, (0.02 + 0.07 * k * k) * power, 2);
+    t += 0.03 + 0.09 * Math.abs((k * 17.7) % 1);
+  }
+};
+/** The needles fall: a handful of fine gravel, all at once. */
+const fall: Voice = (audio, out, at, power, noise) => {
+  rush(audio, out, at + 0.05, noise, 'highpass', 2600, 1500, 0.2, 0.16 * power);
+  rush(audio, out, at + 0.07, noise, 'bandpass', 900, 500, 0.12, 0.16 * power, 1.4);
 };
 const click: Voice = (audio, out, at, power, noise) => {
   rush(audio, out, at, noise, 'bandpass', 1500, 700, 0.05, 0.22 * power, 3);
@@ -142,6 +178,6 @@ export const pack: Pack = {
     id: 'pulse', name: '펄스 발사기',
     forms: [{ id: 'twin', name: '1', idea: '괴물 하나를 누르면 그 둘레에서 펄스가 터지고, 안에 있던 괴물은 모두 굳는다. 칩은 잠시 뒤 새로 들어온다.', tiles: [1, 1] }],
   }],
-  sounds: { charge, thump, burst, click },
+  sounds: { charge, thump, burst, fall, click },
   make: (stage, field) => new PulseTrial(stage, field),
 };

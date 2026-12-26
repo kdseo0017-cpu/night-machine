@@ -37,11 +37,13 @@ interface Settings {
   slow: number;
   /** A basic turret and a mortar of the game beside it, to compare. */
   beside: boolean;
+  /** Turrets, a mortar and a flamethrower of the game fire as well. */
+  melee: boolean;
 }
 
 const weapons = packs.flatMap((pack) => pack.weapons.map((weapon) => ({ pack, weapon })));
 const first = weapons[0]!;
-const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 40, sky: 'night', quality: 'high', slow: 1, beside: false };
+const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 40, sky: 'night', quality: 'high', slow: 1, beside: false, melee: false };
 const chosen = (): { pack: Pack; weapon: Pack['weapons'][number] } => weapons.find((w) => w.weapon.id === set.weapon) ?? first;
 const form = (): Pack['weapons'][number]['forms'][number] => {
   const { forms } = chosen().weapon;
@@ -77,6 +79,9 @@ function spots(): Place[] {
   return set.count === 2 ? two : [...two, { x: 9 - deep / 2, y: beside(4), angle: 0 }, { x: deep / 2, y: beside(4), angle: Math.PI }];
 }
 
+/** What fires beside the one on trial in a melee; a weapon of one tile in the middle of the wall leaves these free. */
+const MELEE = { turrets: [[0, 0], [2, 0], [6, 0], [8, 0]], mortars: [[7, 0]], flames: [[1, 0]] } as const;
+
 function open(): Arena {
   const at = spots();
   const [wide, deep] = form().tiles;
@@ -90,7 +95,7 @@ function open(): Arena {
   const plan: Plan = {
     blocks,
     giant: [set.count === 1 ? 5 : 3, -7],
-    turrets: set.beside ? [[wide > 1 ? 2 : 3, 0]] : [], lamps: row ? [] : [[0, 0], [8, 0]], mortars: set.beside ? [[5, 0]] : [], flames: [], shells: row ? 6 : 0, steps: [], waves: 0,
+    turrets: set.melee ? MELEE.turrets : set.beside ? [[wide > 1 ? 2 : 3, 0]] : [], lamps: row || set.melee ? [] : [[0, 0], [8, 0]], mortars: set.melee ? MELEE.mortars : set.beside ? [[5, 0]] : [], flames: set.melee ? MELEE.flames : [], shells: row ? 6 : 0, steps: [], waves: 0,
     crowd: set.crowd, from: set.count === 8 ? ['n', 'e', 'n', 'w'] : row || set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
     first: row || set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: row || set.count === 1 ? 8 : 4,
     without: (o) => [0, 1].some((dx) => [0, 1].some((dy) => taken(o.x + dx, o.y + dy))),
@@ -215,7 +220,7 @@ function change(to: Partial<Settings>): void {
     settle();
     arm();
   }
-  if ((['weapon', 'form', 'count', 'crowd', 'quality', 'beside'] as const).some((k) => set[k] !== was[k])) start();
+  if ((['weapon', 'form', 'count', 'crowd', 'quality', 'beside', 'melee'] as const).some((k) => set[k] !== was[k])) start();
   if (set.count !== was.count) centre();
   mark();
 }
@@ -231,6 +236,10 @@ byId('fold').addEventListener('click', () => byId('panel').classList.toggle('fol
 byId('compare').addEventListener('click', () => {
   change({ beside: !set.beside });
   byId('compare').classList.toggle('on', set.beside);
+});
+byId('melee').addEventListener('click', () => {
+  change({ melee: !set.melee });
+  byId('melee').classList.toggle('on', set.melee);
 });
 byId('fire').addEventListener('click', () => trial.fire());
 byId('again').addEventListener('click', start);

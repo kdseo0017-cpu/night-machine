@@ -1,7 +1,7 @@
 // The basic monster: six bodies of the same broken stone. It moves like a badly cut film: it stands, snaps, stands.
 //   state: { x, y, z, face, act, kind: 0..5, seed, since, speed, scale }
 //     face    where it goes: an angle on the map, 0 = +x (right), a quarter turn = +z (down the picture)
-//     act     'stun' (a shockwave has knocked it silly: flat, legs out, slow, its eyes half gone) | 'walk' | 'push' (in the crowd before the wall) | 'strike' | 'cling' (on a hull that drives) | 'wait' | 'die'
+//     act     'jam' (a pulse has locked every limb: stiff, askew, a fine shiver; `since` = for how long) | 'stun' (a shockwave has knocked it silly: flat, legs out, slow, its eyes half gone) | 'walk' | 'push' (in the crowd before the wall) | 'strike' | 'cling' (on a hull that drives) | 'wait' | 'die'
 //     since   strike: seconds since the blow was begun (else it strikes by the clock, once a second); die: seconds since death
 //     hit     seconds since a bullet struck it (any act): it flinches and flashes pale
 //     heat    0 = cold .. 1 = 1000 degrees: its stone blackens, glows at the edges and smoulders
@@ -138,19 +138,22 @@ const dart = (u, from = 0, len = 0.3) => { const k = clamp01((u - from) / len); 
 /** How this kind moves: `slow` = share of the pace of its darts, `loose` = share of how far its pieces and it itself jerk about. */
 const SHARD = { bodies: BODIES, slow: 1, loose: 1 };
 export const pose = (o, s, t) => poseAs(o, s, t, SHARD);
-/** `more(r, V, seed, dying ? seconds : -1, hitK)` poses what only this kind has. */
+/** `more(r, V, seed, dying ? seconds : -1, hitK, jammed ? seconds : -1)` poses what only this kind has. */
 export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
   const kind = (s.kind || 0) % bodies.length, V = bodies[kind], seed = s.seed ?? 1, act = s.act || 'walk', f = s.face || 0, N = V.claws.length;
   const rate = slow * (act === 'walk' ? 4.2 + hash2(seed, 3) * 1.6 : act === 'push' ? 6 + hash2(seed, 3) * 3 : 1.1 + hash2(seed, 3) * 0.8);
   const beat = t * rate + hash2(seed, 5) * 10, n = Math.floor(beat), u = beat - n, e = dart(u, 0, act === 'wait' ? 0.09 : 0.42);
   // everything that jerks: from the value of the last beat to the value of this one
-  const stun = act === 'stun';
-  const j = (k) => { if (stun) return loose * h(0, seed, k); const a = h(n - 1, seed, k), b = h(n, seed, k); return loose * (a + (b - a) * e); };
+  const stun = act === 'stun', jam = act === 'jam';
+  const j = (k) => { if (stun || jam) return loose * h(0, seed, k); const a = h(n - 1, seed, k), b = h(n, seed, k); return loose * (a + (b - a) * e); };
   let fwd = 0, side = 0, up = 0, lean = 0, roll = 0, twist = 0, grow = s.scale ?? 1;
   const dying = act === 'die', a = s.since ?? 0;
   if (act === 'walk') { fwd = ((s.speed ?? 3) / rate) * (e - u - 0.18); side = j(1) * 0.14; twist = j(2) * 0.5; roll = j(3) * 0.22; lean = -0.06 + 0.16 * (1 - e); up = 0.05 * Math.sin(e * Math.PI); }
   else if (act === 'push') { fwd = j(1) * 0.16 + 0.04; side = j(2) * 0.16; twist = j(3) * 0.45; lean = 0.1 + j(4) * 0.3; roll = j(5) * 0.24; up = 0.03 + 0.05 * Math.sin(e * Math.PI); }
   else if (stun) { const w = Math.sin(t * 2.4 + seed); twist = j(2) * 1.4 + 0.1 * w; roll = 0.16 * Math.sin(t * 1.9 + seed * 2); lean = 0.12 * w; up = -0.07; }
+  // It locks in a twentieth of a second, turned the wrong way, and shivers so finely that one sees only that it cannot move.
+  const lock = jam ? clamp01((s.since ?? 0) / 0.05) : 0, shiver = jam ? h(Math.floor(t * 27), seed, 9) : 0;
+  if (jam) { twist = (h(0, seed, 2) > 0 ? 1 : -1) * (0.55 + 0.75 * hash2(seed, 6)) * lock + shiver * 0.07; lean = (0.1 + h(0, seed, 4) * 0.35) * lock; roll = h(0, seed, 3) * 0.55 * lock + shiver * 0.05; up = 0.03 * lock; side = shiver * 0.03; }
   else if (act === 'wait') { twist = j(2) * 0.8; lean = j(4) * 0.12; }
   let hitK = 0, wind = 0, slam = 0;
   if (act === 'strike') {
@@ -180,11 +183,12 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
       else if (act === 'push') { const g = j(40 + i); claw(r, V, i, front ? 0.35 + g * 1.3 : g * 0.3, g * 0.6, front ? -0.5 * g : 0); }
       else if (act === 'strike') claw(r, V, i, front ? 1.25 * wind - 0.3 * slam : -0.25 * wind, front ? -0.3 * right * wind : 0, front ? 0.5 * wind - 0.55 * slam : 0);
       else if (act === 'cling') claw(r, V, i, front ? -0.35 + 0.3 * h(Math.floor(t * 3 + i), seed, i) : 0.5 + 0.7 * Math.sin(t * 7 + i * 2 + seed), front ? 0 : 0.5 * Math.sin(t * 5 + i), front ? -0.7 : 0.2);
+      else if (jam) claw(r, V, i, (0.15 + 0.75 * hash2(seed, i, 41)) * lock + h(Math.floor(t * 27 + i * 0.4), seed, i) * 0.12, h(0, seed, 50 + i) * 1.1 * lock, (0.35 + 0.4 * hash2(seed, i, 42)) * lock);
       else if (stun) claw(r, V, i, 0.42 + 0.12 * Math.sin(t * 2.1 + i * 2 + seed), j(50 + i) * 0.9, -0.5);
       else claw(r, V, i, j(40 + i) > 0.3 ? 0.4 * Math.sin(e * Math.PI) : 0, j(50 + i) * 0.4, 0);
     }
   }
-  if (more) more(r, V, seed, dying ? a : -1, hitK);
+  if (more) more(r, V, seed, dying ? a : -1, hitK, jam ? a : -1);
   // Fire blackens its stone; the glow itself is in the light of the surface (view/lit.js, HOT).
   const char = clamp01(((s.heat ?? 0) - 0.12) / 0.4), fl = (1 + hitK * 3.2 * loose) * (1 - 0.6 * char), dark = dying ? 1 - 0.55 * clamp01(a / 0.8) : 1;
   r.tint(0, fl * dark, fl * dark * (1 - hitK * 0.08), fl * dark * (1 - hitK * 0.2)).glow(1, dying ? Math.max(0, 1 - a * 14) : stun ? 0.4 : act === 'strike' ? 1 + wind * 0.6 : 0.9 + 0.2 * h(n, seed, 60)).glow(2, s.heat ?? 0);

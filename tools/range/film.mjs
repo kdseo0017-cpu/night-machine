@@ -4,7 +4,7 @@
  * usage: node tools/build.mjs forms && node tools/range/film.mjs <weapon>/<form> <out.mp4>
  *          --lead=1.5    seconds of loading before the shot     --seconds=8   length of the clip
  *          --ahead=0.5   seconds the crowd walks before the clip begins
- *          --count=1 --crowd=200 --sky=night --quality=high --calm    as on the page
+ *          --count=1 --crowd=200 --sky=night --quality=high --calm --melee    as on the page
  *          --fps=30      pictures a second
  *          --size=960x720 --view=26.7,4.5,-2   the picture; tiles across, and its middle in tiles of the base
  *          --page=dist/forms.html
@@ -50,7 +50,7 @@ await page.evaluate(async ([o, look, lead, ahead]) => {
   for (let i = 0; i < ahead * 30; i++) range.film(1 / 30, i < ahead * 30 - 4);
   range.wind(lead);
   range.hush();
-}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5), +flag('ahead', 0.5)]);
+}, [{ weapon, form, count: +flag('count', 1), crowd: +flag('crowd', 200), sky: flag('sky', 'night'), quality: flag('quality', 'high'), calm: args.includes('--calm'), melee: args.includes('--melee') }, flag('view', '26.7,4.5,-2').split(',').map(Number), +flag('lead', 1.5), +flag('ahead', 0.5)]);
 
 const dir = mkdtempSync(join(tmpdir(), 'film-'));
 const silent = join(dir, 'silent.mp4');

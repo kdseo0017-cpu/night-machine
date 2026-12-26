@@ -12,6 +12,8 @@ import type { Air, Model, Rig, Words } from '../models';
 /** What a body does. Otters and monsters share the list; each knows the part that is its own. */
 export type Motion =
   | 'idle' | 'walk'
+  // monsters: every limb locked by a pulse
+  | 'jam'
   // otters
   | 'carry' | 'build' | 'dig' | 'reach' | 'craft' | 'study' | 'cook' | 'plant' | 'harvest' | 'eat' | 'relax' | 'ready' | 'fire' | 'hit' | 'gear' | 'sleep' | 'down'
   // passing the time and holding a post (../pastimes.ts); `Sat` = the same, sitting on the floor

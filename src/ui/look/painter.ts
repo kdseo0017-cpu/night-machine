@@ -231,9 +231,10 @@ export class LookPainter implements Painter {
     this.fx.update(board, show, dt);
     const tier = tierAt(show.daylight, show.gloom, scheme.light.tiers);
     this.hot = 0;
-    let dim = 1;
+    let dim = 1, sag = 1;
     for (const g of this.fx.guests) {
       dim *= 1 - (g.dim ?? 0);
+      sag *= 1 - (g.sag ?? 0);
       g.adapt?.(tier);
       this.hot = Math.max(this.hot, g.heat ?? 0);
     }
@@ -252,7 +253,8 @@ export class LookPainter implements Painter {
     // Light: asked for by everything that shines, then written down.
     const { rig, deck: base } = this;
     rig.begin();
-    this.searchlights(board, dt, session.speed, tier.beam);
+    this.searchlights(board, dt, session.speed, tier.beam, sag);
+    dim *= sag;
     this.headlights(board, tier.beam);
     this.deviceLight(board, now, tier.sun.r);
     this.fx.light(rig, show, tick);
@@ -479,7 +481,7 @@ export class LookPainter implements Painter {
    */
   private readonly lamps = new Map<number, { angle: number; reach: number; level: number; power: number; out: number }>();
 
-  private searchlights(board: Board, dt: number, speed: number, beam: number): void {
+  private searchlights(board: Board, dt: number, speed: number, beam: number, sag: number): void {
     const { map, d, cfg, b } = board;
     const { show, rig } = this;
     const { off } = show;
@@ -524,7 +526,7 @@ export class LookPainter implements Painter {
       const out = Math.min(SWING.out, leaves(this.hull, (p) => p.closed, cx, cy, Math.cos(lamp.angle), Math.sin(lamp.angle))) * lamp.out;
       const x = cx + ca * LAMP_AT.ahead * (1 - lamp.out) + Math.cos(lamp.angle) * out + sa * LAMP_AT.left;
       const y = cy + sa * LAMP_AT.ahead * (1 - lamp.out) + Math.sin(lamp.angle) * out - ca * LAMP_AT.left;
-      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power, v.aim ? 2 + 0.4 * v.busy : 1);
+      rig.cone(tile, x, WALL_H + LAMP_AT.up, y, aim.x, GROUND_Y + 0.2, aim.y, search, level * lamp.level * lamp.power * sag, v.aim ? 2 + 0.4 * v.busy : 1);
     }
   }
 

@@ -129,7 +129,7 @@ export function build({ cap = 4 } = {}) {
   return new Rig('pulse', m, { cap, glows: 5, tints: 5 });
 }
 
-const VIOLET = [0.335, 0.215, 1], WHITE = [0.8, 0.88, 1.12];
+const VIOLET = [0.47, 0.37, 1], WHITE = [0.8, 0.88, 1.12];
 export function pose(r, s) {
   r.put({ i: s.i, x: s.x, y: s.y, z: s.z, yaw: -s.out });
   const back = s.kick || 0;
