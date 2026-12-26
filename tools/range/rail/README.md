@@ -4,7 +4,7 @@ Pictures only: nothing here is a rule of the game, and every number is a number 
 
 | File | What it is |
 | --- | --- |
-| `guns.js` | the body: a turning house of sloping plates with two free rails, and a low fixed deck with its charge; 2 x 3 tiles. Its steel in one table (`STEEL`); `buildGun(cap, { rounds: true })` = the trial with six rounds |
+| `guns.js` | the body: a turning house of sloping plates with two free rails, and a low fixed deck with its charge; 2 x 3 tiles. The faces that carry the current run parallel; only the upper inner edges open by a tenth toward the mouth (`OPEN`). Six slots, one empties with every shot (`left`). Its steel in one table (`STEEL`) |
 | `slot.ts` | the light that burns between the rails |
 | `shot.ts` | loading, the shot, what it does to crowd, target, ground and base |
 | `wake.ts` | the shader that lights the computed dust, vapour and torn air |

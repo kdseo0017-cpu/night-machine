@@ -89,6 +89,8 @@ interface Gun {
   aim: number;
   charge: number;
   since: number;
+  /** How many of the six in its cassette are left. Looks only: when the last is gone, the range gives it six new ones. */
+  left: number;
   /** Seconds until it begins to load. */
   wait: number;
   /** Its next shot goes at the big one, not into the crowd beside it. */
@@ -202,14 +204,14 @@ export class RailTrial implements Guest {
   set(places: readonly Place[], deck: { x: number; y: number; size: number }): void {
     this.deck = { x: deck.x, y: deck.y, size: deck.size };
     if (!this.rig) this.stage.scene.add((this.rig = buildModel(() => buildGun(), (rig) => litRig(rig, { edge: true }))));
-    this.guns = places.map((place, i) => ({ place, x: deck.x + place.x, z: deck.y + place.y, aim: place.aim ?? place.angle, charge: 0, since: -1, wait: 0.5 + i * this.gap, big: this.first !== (i % 2 === 1) }));
+    this.guns = places.map((place, i) => ({ place, x: deck.x + place.x, z: deck.y + place.y, aim: place.aim ?? place.angle, charge: 0, since: -1, left: 6, wait: 0.5 + i * this.gap, big: this.first !== (i % 2 === 1) }));
     this.shots = [];
     this.hold = null;
     this.rise();
   }
   /** Seconds until the first one begins to load. */
   wind(seconds: number): void {
-    this.guns.forEach((g, i) => Object.assign(g, { charge: 0, since: -1, wait: seconds + i * this.gap, big: this.first !== (i % 2 === 1) }));
+    this.guns.forEach((g, i) => Object.assign(g, { charge: 0, since: -1, left: 6, wait: seconds + i * this.gap, big: this.first !== (i % 2 === 1) }));
   }
   private rise(): void {
     Object.assign(this.target, { on: !this.empty, far: HULK.from, walk: 0, hits: [-1, -1], dead: -1, back: 0 });
@@ -251,7 +253,7 @@ export class RailTrial implements Guest {
         g.since = this.hold.since;
       } else if (g.since >= 0) {
         g.since += dt;
-        if (g.since > PACE.rest) Object.assign(g, { since: -1, charge: 0 });
+        if (g.since > PACE.rest) Object.assign(g, { since: -1, charge: 0, left: g.left || 6 });
       } else if (g.wait > 0) g.wait -= dt;
       else {
         g.charge += dt / PACE.charge;
@@ -269,7 +271,7 @@ export class RailTrial implements Guest {
     this.stage.quake(this.hold ? 0 : Math.max(...this.guns.map((g) => (g.since < 0 ? 0.12 * g.charge ** 3 + 0.22 * blaze(g.charge) : 0))));
 
     this.rig.begin();
-    for (const g of this.guns) poseGun(this.rig, { x: g.x, y: WALL_H, z: g.z, yaw: -g.place.angle, turn: g.place.angle - g.aim, charge: Math.min(1, g.charge), since: g.since, dark: this.night ? 1 : 0 });
+    for (const g of this.guns) poseGun(this.rig, { x: g.x, y: WALL_H, z: g.z, yaw: -g.place.angle, turn: g.place.angle - g.aim, charge: Math.min(1, g.charge), since: g.since, left: g.left, dark: this.night ? 1 : 0 });
     this.rig.end();
     this.hulk.begin();
     if (t.on) poseHulk(this.hulk, { x: t.x, y: GROUND_Y, z: t.z, yaw: t.yaw, walk: t.walk, hits: t.hits, dead: t.dead, scale: t.dead > HULK.falls - 0.7 ? Math.max(0.01, (HULK.falls - t.dead) / 0.7) : 1 } as Parameters<typeof poseHulk>[1]);
@@ -300,7 +302,7 @@ export class RailTrial implements Guest {
   private fire(g: Gun, show: Show): void {
     const t = this.target;
     this.fired++;
-    Object.assign(g, { charge: 1, since: 0.012 });
+    Object.assign(g, { charge: 1, since: 0.012, left: g.left - 1 });
     const from = this.mouth(g, new THREE.Vector3());
     const big = g.big || !t.on;
     g.big = !g.big;

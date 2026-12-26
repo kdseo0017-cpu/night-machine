@@ -2,7 +2,7 @@ import type { Rig } from '../../../src/ui/look/models';
 export const GUN: { mouth: number; up: number; back: number; gap: number; from: number; ribs: number; deck: number };
 export const STEEL: Record<string, [string, number, number]>;
 export function along(u: number): number;
-export function buildGun(cap?: number, o?: { rounds?: boolean }): Rig;
+export function buildGun(cap?: number): Rig;
 export function jarred(since: number): number;
 export function thrown(since: number): number;
 export function front(charge: number): number;
