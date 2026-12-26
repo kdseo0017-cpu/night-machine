@@ -117,7 +117,7 @@ class Fire implements Trial {
   set(weapon: string, form: string, places: readonly Place[]): void {
     this.on?.dispose();
     const harm: Harm = this.field;
-    this.on = weapon === 'rockets' ? new Rockets(this.stage, places, harm) : new Thermobaric(this.stage, form as GunForm, places, harm);
+    this.on = weapon === 'rockets' ? new Rockets(this.stage, places.map((p) => ({ ...p, plate: form !== 'front' })), harm) : new Thermobaric(this.stage, form as GunForm, places, harm);
   }
   fire(): void {
     this.on?.fire();
@@ -160,7 +160,8 @@ export const pack: Pack = {
       id: 'rockets',
       name: '다연장 로켓',
       forms: [
-        { id: 'tubes', name: '열두 관', idea: '굵은 관 열두 개를 띠쇠로 묶은 회전 발사대. 눕혀서 한 발씩 장전하고, 들어 올려 0.2초마다 쏩니다.', tiles },
+        { id: 'tubes', name: '후폭풍 뒤로', idea: '관 뒤의 경사 철판이 불을 받아 뒤쪽 위로 가파르게 쳐 올립니다. 앞쪽 불꽃과 연기도 함께 나옵니다. 0.15초마다 한 발.', tiles },
+        { id: 'front', name: '앞쪽만', idea: '철판도 후폭풍도 없습니다. 관마다 앞으로 뿜는 짧은 불꽃과 연기만 있습니다. 0.15초마다 한 발.', tiles },
       ],
     },
   ],

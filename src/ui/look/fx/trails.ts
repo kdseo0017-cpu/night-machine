@@ -35,10 +35,18 @@ export interface Trail {
   wide: number;
   life: number;
   thick: number;
+  /** Tiles of open flame behind it; 0 = only a glow in the smoke. Its smoke then hangs taut for `hold` seconds before it tears, and is `pale` times as light. */
+  flame?: number;
+  hold?: number;
+  pale?: number;
+  bright?: number;
 }
 
-const PARTS = ['iA', 'iB', 'iC', 'iD', 'iHow'] as const;
+const PARTS = ['iA', 'iB', 'iC', 'iD', 'iHow', 'iMore'] as const;
 const STEPS = 26;
+
+/** Tiles of its way that a rocket with an open flame still lies in its tube. */
+const TUBE = 1.4;
 
 export class Trails {
   count = 0;
@@ -67,9 +75,10 @@ export class Trails {
       vertexShader: /* glsl */ `
         attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; attribute vec4 iD; // the curve; w: age, seconds, ease, seed
         attribute vec4 iHow; // share that burns, width, life, thickness
+        attribute vec4 iMore; // tiles of flame, seconds it hangs taut, how light the smoke is, brightness of the flame
         uniform vec3 uCamRight; uniform vec3 uCamUp; uniform vec3 uCamFwd; uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir;
         ${LIGHT_PARS}
-        varying vec2 vUv; varying vec4 vSmoke; varying vec3 vLight; varying vec2 vAt; varying float vHot;
+        varying vec2 vUv; varying vec4 vSmoke; varying vec3 vLight; varying vec2 vAt; varying float vHot; varying vec4 vFlame; varying float vTorn; varying vec3 vLean;
         vec3 way(float u) { float v = 1.0 - u; return v * v * v * iA.xyz + 3.0 * v * v * u * iB.xyz + 3.0 * v * u * u * iC.xyz + u * u * u * iD.xyz; }
         void main() {
           float gone = clamp(iA.w / iB.w, 0.0, 1.0), head = pow(gone, iC.w);
@@ -79,32 +88,44 @@ export class Trails {
           float long1 = length(iB.xyz - iA.xyz) + length(iC.xyz - iB.xyz) + length(iD.xyz - iC.xyz);
           vec2 q = vec2(dot(dir, uCamRight), dot(dir, uCamUp)) + vec2(1e-4, 0.0);
           q = normalize(q);
-          float grown = 1.0 - exp(-since * 1.9), w = iHow.y * (0.16 + 0.84 * grown);
+          float loose = max(since - iMore.y, 0.0), grown = 1.0 - exp(-(iMore.y > 0.0 ? 0.35 * since + loose : since) * 1.9), w = iHow.y * (iMore.y > 0.0 ? 0.58 + 0.6 * grown : 0.16 + 0.84 * grown);
           // it does not hang there like a ruled line: slow eddies carry it aside, the more the older it is
-          float s = u * long1, k = 0.32 * iHow.y * grown;
+          float s = u * long1, k = 0.32 * iHow.y * (iMore.y > 0.0 ? 1.0 - exp(-loose * 1.9) : grown);
+          float behind = (head - u) * long1, thin = w;
+          float burns = step(gone, 0.9999) * step(head, iHow.x + 0.001);
+          if (iMore.x > 0.0) w = max(w, 0.36); // of one width: where a strip gets wider, what is drawn on it gets a kink
+          vFlame = vec4(iMore.x > 0.0 ? behind / iMore.x : 9.0, w, thin, burns * iMore.w);
+          float free = iMore.x > 0.0 ? smoothstep(${TUBE.toFixed(2)}, ${(TUBE + 0.35).toFixed(2)}, s) : 1.0; // what is still in the tube is not seen
+          vFlame.w *= free;
+          vTorn = iMore.y > 0.0 ? smoothstep(0.0, 1.1, loose) : 0.0;
           vec2 off = vec2(sin(s * 1.7 + iD.w * 9.0) + 0.6 * sin(s * 3.9 + iD.w * 31.0 + since), cos(s * 1.3 + iD.w * 17.0) + 0.6 * sin(s * 4.7 + iD.w * 5.0 - since)) * k;
           p += uCamRight * (off.x + -q.y * position.y * w) + uCamUp * (off.y + q.x * position.y * w);
           p.y += 0.22 * since;
           vUv = vec2(s * 1.15 + iD.w * 57.0, position.y);
           vAt = p.xz;
           vec3 L = vec3(1.03, 1.0, 0.95) * dot(uAmbient, vec3(0.2126, 0.7152, 0.0722)) * 0.3 + uSunCol * 0.2;
+          vec3 across = uCamRight * -q.y + uCamUp * q.x;
+          vLean = vec3(0.0);
           for (int i = 0; i < ${MAX_FLASH}; i++) {
             if (i >= uGlowN) break;
             float d = max(distance(uFlashPos[i].xyz, p), w * 0.6);
-            L += uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w) * 0.32;
+            vec3 one = uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w) * 0.32;
+            L += one;
+            vLean += one * dot(uFlashPos[i].xyz - p, across) / d; // which of its sides that lamp sees
           }
           for (int i = 0; i < ${MAX_CONE}; i++) { if (i >= uConeN) break; vec3 toL; L += uConeCol[i].rgb * nmConeSoft(p, i, toL) * 0.2; }
           // the motor lights the smoke it has just left
-          float burning = step(gone, 0.9999) * step(head, iHow.x + 0.001);
-          vHot = burning * exp(-since * 13.0);
-          vLight = L + vec3(1.0, 0.55, 0.2) * 1.5 * burning * exp(-since * 5.0);
-          float a = iHow.w * exp(-since / iHow.z) * smoothstep(0.0, 0.05, since) * smoothstep(0.0, 0.015, u) * (1.0 - smoothstep(0.86, 1.0, position.x) * (1.0 - burning));
+          float burning = burns;
+          vLean *= iMore.y > 0.0 ? max(iMore.z, 1.0) : 0.0;
+          vHot = iMore.x > 0.0 ? 0.0 : burning * exp(-since * 13.0);
+          vLight = L * max(iMore.z, 1.0) + vec3(1.0, 0.55, 0.2) * (iMore.x > 0.0 ? 3.2 * iMore.w * exp(-since * 5.5) : 1.5 * burning * exp(-since * 5.0));
+          float a = free * iHow.w * exp(-since / iHow.z) * smoothstep(0.0, 0.05, since) * smoothstep(0.0, 0.015, u) * (1.0 - smoothstep(0.86, 1.0, position.x) * (1.0 - burning));
           vSmoke = vec4(a, grown, iD.w, since);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); // also where nothing shows: a point sent away would pull its neighbours into a bar
         }`,
       fragmentShader: /* glsl */ `
         uniform float uEat; uniform vec2 uEatBand; uniform vec3 uEatCol; uniform vec3 uSunDir; uniform vec3 uSunCol;
-        varying vec2 vUv; varying vec4 vSmoke; varying vec3 vLight; varying vec2 vAt; varying float vHot;
+        varying vec2 vUv; varying vec4 vSmoke; varying vec3 vLight; varying vec2 vAt; varying float vHot; varying vec4 vFlame; varying float vTorn; varying vec3 vLean;
         ${HULL_PARS}
         float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -112,16 +133,27 @@ export class Trails {
           vec2 p = vec2(vUv.x * (1.0 - 0.0 * vSmoke.y), vUv.y * 1.25);
           // billows: rounded lumps along both edges
           float n = n2(p * vec2(1.6, 1.5) + vec2(0.0, vSmoke.w * 0.35)) * 0.55 + n2(p * vec2(3.9, 3.3) - vec2(0.0, vSmoke.w * 0.6)) * 0.3 + n2(p * vec2(8.3, 7.1)) * 0.15;
-          float body = 1.0 - abs(vUv.y), d = body * 1.35 - (1.0 - n) * (0.55 + 0.75 * vSmoke.y);
+          float r = abs(vUv.y) * vFlame.y; // tiles from its middle
+          float body = 1.0 - min(r / max(vFlame.z, 1e-3), 1.0), d = body * 1.35 - (1.0 - n) * (0.55 + 0.75 * vSmoke.y) - vTorn * (1.0 - n) * 0.9;
           float a = smoothstep(0.0, 0.34, d) * vSmoke.x;
           float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(vAt));
           a *= 1.0 - 0.9 * eaten;
-          if (a < 0.004 && vHot < 0.01) discard;
+          // the open flame: a white core that thins into a ragged orange point; any redder and the smoke would take it for a monster's eye (gl/clouds.ts)
+          vec3 glow = vec3(0.0);
+          if (vFlame.x < 1.4 && vFlame.w > 0.0) {
+            float x = vFlame.x, lick = n2(vec2(x * 7.0 + vSmoke.w * 60.0, vUv.y * 2.0 + vSmoke.z * 40.0)) - 0.5;
+            float half1 = mix(0.1, 0.2, smoothstep(0.0, 0.3, x)) * step(0.0, x) * pow(max(1.0 - x * (0.85 + 0.9 * lick), 0.0), 0.6) * (1.0 + 1.3 * lick * smoothstep(0.25, 0.8, x));
+            float out1 = smoothstep(1.0, 0.45, r / max(half1, 1e-3)), in1 = smoothstep(1.0, 0.1, r / max(half1 * 0.55 * (1.0 - 0.7 * x), 1e-3)) * (1.0 - smoothstep(0.18, 0.55, x));
+            glow = (mix(vec3(4.2, 2.05, 0.36), vec3(3.8, 1.7, 0.22), x) * out1 * (1.0 - 0.45 * x) + vec3(5.0, 3.9, 2.6) * in1) * vFlame.w;
+            a *= 1.0 - 0.8 * out1;
+          }
+          if (a < 0.004 && vHot < 0.01 && glow.r < 0.01) discard;
           float lit = 0.62 + 0.6 * smoothstep(0.0, 0.9, d) + 0.25 * (n - 0.5);
-          vec3 c = mix(vec3(0.42, 0.40, 0.375) * vLight * lit, uEatCol, eaten) * a;
+          vec3 light = max(vLight + 0.9 * vLean * clamp(vUv.y * vFlame.y / max(vFlame.z, 1e-3), -1.0, 1.0), vLight * 0.25);
+          vec3 c = mix(vec3(0.42, 0.40, 0.375) * light * lit, uEatCol, eaten) * a;
           float core = smoothstep(0.35, 0.95, body) * vHot;
           c += (mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.72, 0.36), core) * 3.2) * core * core;
-          gl_FragColor = vec4(c, a);
+          gl_FragColor = vec4(c + glow, a);
         }`,
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     });
@@ -141,7 +173,7 @@ export class Trails {
     if (this.count >= this.room || o.age < 0) return;
     const i = this.count++ * 4;
     const { a, b, c, d, seconds, ease } = o.way;
-    const rows = [[...a, o.age], [...b, seconds], [...c, ease], [...d, o.seed], [o.burns, o.wide, o.life, o.thick]];
+    const rows = [[...a, o.age], [...b, seconds], [...c, ease], [...d, o.seed], [o.burns, o.wide, o.life, o.thick], [o.flame ?? 0, o.hold ?? 0, o.pale ?? 1, o.bright ?? 1]];
     rows.forEach((row, n) => (this.data[n] as THREE.InstancedBufferAttribute).set(row, i));
   }
 

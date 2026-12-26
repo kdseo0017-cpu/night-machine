@@ -2,9 +2,9 @@
 // rocket it throws. Forward is +x. Twelve long open tubes, three rows of four, bound by three thick collars, on a turntable:
 // level while they are loaded, raised to fire. To be loaded the bundle slides forward, out over the wall, and the rockets come
 // up behind it through a hatch in the turntable: nothing ever reaches over the rooms. The lower a row, the further it reaches
-// out, so that from above all twelve mouths show. Behind them a low shield throws their fire to both sides.
+// out, so that from above all twelve mouths show. Behind them, on the mount, stands a steep steel plate that throws their fire back and up.
 // The rockets are copies of their own: the launcher only says where each of its twelve lies (`SEATS`).
-//   state: { x, y, z, yaw, aim: turn against yaw, up: 0 level .. 1 raised, kick: 0..1 }
+//   state: { x, y, z, yaw, aim: turn against yaw, up: 0 level .. 1 raised, kick: 0..1, plate: false = without the blast plate }
 import { glowPaint, Mesher, Rig, RigSet, slots, TAU, tone, own } from './kit.js';
 
 function colours() {
@@ -74,17 +74,19 @@ function launcher(cap) {
       m.box(-0.47 + s * 0.27, 0.262, 0, 0.045, 0.04, 1.2, C.edge, { bevel: 0.012 });
     }
   }, 'table');
-  // The shield: two slanting plates that meet in a ridge, with ribs behind. It sinks a little into the mount while they load.
-  m.part('shield', -0.74, 0.24, 0, () => {
-    for (const s of [-1, 1]) {
-      const a = [-0.74, 0.2, 0], b = [-0.8, 0.2, s * 0.56], c = [-0.86, 0.78, s * 0.58], d = [-0.8, 0.84, 0], [p, q] = s > 0 ? [d, b] : [b, d];
-      m.quad(a, p, c, q, [0.93, 0.14, s * 0.2], C.shield);
-      const k = (v) => [v[0] - 0.04, v[1], v[2]], [p2, q2] = s > 0 ? [b, d] : [d, b];
-      m.quad(k(a), k(p2), k(c), k(q2), [-0.93, -0.14, -s * 0.2], C.dark);
-      m.tube([[-0.82, 0.84, 0, 0.03], [-0.875, 0.785, s * 0.58, 0.03]], 6, C.worn);
-      m.tube([[-0.82, 0.22, s * 0.57, 0.028], [-0.875, 0.785, s * 0.58, 0.028]], 6, C.edge);
+  // The blast plate: one thick sheet of steel, bent once, steep and leaning back, burnt where the fire strikes it, on ribs. It
+  // sinks a little into the mount while they load.
+  m.part('plate', -0.74, 0.24, 0, () => {
+    const W = 0.66, at = [[-0.71, 0.2], [-0.79, 0.5], [-0.93, 0.98]], thick = 0.05;
+    for (const [i, [x0, y0]] of at.slice(0, 2).entries()) {
+      const [x1, y1] = at[i + 1], l = Math.hypot(x1 - x0, y1 - y0), n = [(y1 - y0) / l, (x0 - x1) / l, 0], paint = i ? C.shield : C.scorch;
+      m.quad([x0, y0, -W], [x1, y1, -W], [x1, y1, W], [x0, y0, W], n, paint);
+      m.quad([x0 - thick, y0, W], [x1 - thick, y1, W], [x1 - thick, y1, -W], [x0 - thick, y0, -W], [-n[0], -n[1], 0], C.dark);
+      for (const s of [-1, 1]) m.tube([[x0 - thick / 2, y0, s * W, 0.034], [x1 - thick / 2, y1, s * W, 0.034]], 6, C.edge);
     }
-    m.tube([[-0.75, 0.2, 0, 0.028], [-0.81, 0.84, 0, 0.028]], 6, C.edge);
+    // Its upper edge is ground bright, with bolts along it; three ribs hold it from behind.
+    m.box(at[2][0] - thick / 2, at[2][1], 0, 0.085, 0.05, 2 * W + 0.06, C.worn, { bevel: 0.014, bottom: true });
+    for (const z of [-0.5, -0.25, 0, 0.25, 0.5]) m.cyl(at[2][0] - thick / 2, at[2][1] + 0.03, z, 0.02, 0.02, 6, C.edge, { bevel: 0.004 });
   }, 'table');
   return new Rig('rocketTubes', m, { cap });
 }
@@ -118,15 +120,17 @@ function rocket(cap) {
 export function build({ cap = 4 } = {}) {
   return new RigSet('rockets', { tubes: launcher(cap), rocket: rocket(cap * 24), rim: rim(cap * 4) });
 }
+/** Tiles by which a shot throws the bundle back in its bed. */
+const KICK = 0.11;
 const ease = (k) => k * k * (3 - 2 * k);
 export function pose(o, s) {
-  const r = o.put('tubes', s), k = s.kick || 0, up = ease(Math.max(0, Math.min(1, s.up || 0))), lean = T.raise * up + 0.022 * k, slide = T.slide * (1 - up);
+  const r = o.put('tubes', s), k = s.kick || 0, up = ease(Math.max(0, Math.min(1, s.up || 0))), lean = T.raise * up + 0.035 * k, slide = T.slide * (1 - up);
   // Where the rams hold the bundle now, seen from their feet.
   const gx = RAM.grip[0] - PX, gy = RAM.grip[1] - PY, c = Math.cos(lean), n = Math.sin(lean);
   const dx = PX + slide + gx * c - gy * n - RAM.x, dy = PY + gx * n + gy * c - RAM.y, far = Math.hypot(dx, dy);
-  r.turn('table', 0, s.aim || 0, 0).turn('bundle', 0, 0, lean).move('bundle', slide - 0.03 * k, 0, 0);
+  r.turn('table', 0, s.aim || 0, 0).turn('bundle', 0, 0, lean).move('bundle', slide - KICK * k * Math.cos(lean), -KICK * k * Math.sin(lean), 0);
   r.turn('ram', 0, 0, Math.atan2(dy, dx)).size('ram', Math.min(1, far / RAM.sleeve), 1, 1).move('rod', Math.max(0, far - RAM.sleeve), 0, 0);
-  return r.move('shield', 0, -0.3 * (1 - up), 0).done();
+  return r.move('plate', 0, s.plate === false ? -2 : -0.3 * (1 - up), 0).done();
 }
 export function poseRocket(o, s) {
   const r = o.put('rocket', s);

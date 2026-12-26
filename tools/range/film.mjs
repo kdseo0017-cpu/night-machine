@@ -5,6 +5,7 @@
  *          --lead=1.5    seconds of loading before the shot     --seconds=8   length of the clip
  *          --ahead=0.5   seconds the crowd walks before the clip begins
  *          --count=1 --crowd=200 --sky=night --quality=high --calm    as on the page
+ *          --fps=30      pictures a second
  *          --size=960x720 --view=26.7,4.5,-2   the picture; tiles across, and its middle in tiles of the base
  *          --page=dist/forms.html
  */
@@ -23,7 +24,7 @@ const [what, out] = args.filter((a) => !a.startsWith('--'));
 const [weapon, form] = what.split('/');
 const [width, height] = flag('size', '960x720').split('x').map(Number);
 const seconds = +flag('seconds', 8);
-const FPS = 30;
+const FPS = +flag('fps', 30);
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
@@ -49,9 +50,9 @@ const silent = join(dir, 'silent.mp4');
 const pipe = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-pix_fmt', 'yuv420p', silent], { stdio: ['pipe', 'inherit', 'inherit'] });
 const start = Date.now();
 for (let i = 0; i < seconds * FPS; i++) {
-  await page.evaluate(() => range.film(1 / 30));
+  await page.evaluate((s) => range.film(s), 1 / FPS);
   if (!pipe.stdin.write(await page.screenshot({ type: 'jpeg', quality: 95 }))) await once(pipe.stdin, 'drain');
-  if (i % 30 === 29) console.log(`${what} ${(i + 1) / FPS} s  [${((Date.now() - start) / 1000).toFixed(0)} s]`);
+  if ((i + 1) % FPS === 0) console.log(`${what} ${(i + 1) / FPS} s  [${((Date.now() - start) / 1000).toFixed(0)} s]`);
 }
 pipe.stdin.end();
 await once(pipe, 'close');
