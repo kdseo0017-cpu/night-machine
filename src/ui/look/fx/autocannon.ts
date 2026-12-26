@@ -36,7 +36,7 @@ const ROUND = { speed: 44, head: 0.4, tail: 2, wide: 0.125 };
  * The fire at the muzzle: short sharp tongues, uneven and other ones with each round, never quite out while it fires, so
  * that it trembles and does not blink. One leaves the mouth, `jets` more leave through the holes of the clamp.
  */
-const FLAME = { life: 0.09, long: 0.62, wide: 0.34, color: [3.5, 2.05, 0.72] as const, jets: [3, 5] as const, side: [0.14, 0.46] as const, steady: 0.65 };
+const FLAME = { life: 0.1, long: 0.62, wide: 0.34, color: [3.5, 2.05, 0.72] as const, jets: [3, 5] as const, side: [0.14, 0.46] as const, steady: 0.65 };
 const GAS = { life: 0.7, size: 0.24, alpha: 0.13 };
 /**
  * The light on wall and ground: one glow for guns that stand together. It comes up with the first shots, only wavers softly
@@ -168,12 +168,13 @@ export class Autocannon implements Guest {
     if (dt <= 0) return;
     this.now += dt;
     this.hold -= dt;
-    for (const g of this.guns) this.serve(g, dt, board.b.leverDown, show);
     for (const r of this.rounds) {
       r.age += dt;
       if (r.outcome === null && r.age >= r.flight) this.land(r, show);
     }
     this.rounds = this.rounds.filter((r) => r.age < LIFE);
+    // After the rounds that are under way, so that a new one is as old as its shot and its flame takes over in time.
+    for (const g of this.guns) this.serve(g, dt, board.b.leverDown, show);
     for (const w of this.wisps) w.age += dt;
     this.wisps = this.wisps.filter((w) => w.age < HEAT.life);
   }
