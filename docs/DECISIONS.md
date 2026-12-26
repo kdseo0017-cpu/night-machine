@@ -30,7 +30,7 @@ Newest last. Each entry: date, decision, and (where given) the reason. Claude re
 - Next step: rewrite the v2.0 idea document together into the new game's design document v1.0, cutting what does not fit and adapting what is close.
 
 ## 2026-12-18 — repository
-- New public repository `night-machine`. During the initial build-out, commits go straight to `main` with no pull requests. *(Changed 2026-12-25: the game is built on one trunk, claude/build-3-play-notes; main takes documents until the trunk is merged.)*
+- New public repository `night-machine`. During the initial build-out, commits go straight to `main` with no pull requests. *(Changed 2026-12-25: the game is built on one trunk, claude/build-3-play-notes; main takes documents until the trunk is merged.)* *(Changed 2026-12-26: the trunk is claude/build-3-pause.)*
 
 ## 2026-12-19 — combat frame, time, map and checks
 Status words: **Decided** (the director said so), **Leaning** (the director's current preference, not final), **Open** (not decided yet).
@@ -113,7 +113,7 @@ Status words: **Decided** (the director said so), **Leaning** (the director's cu
 - **Decided — a simple dark era in the MVP.**
   - It runs on a fixed cycle: for roughly 2–3 days in every ~10, standing still means game over. *(Refined later the same day: the dark era lasts 2 days to start with, and standing still at any point starts a 15-s grace before the machine is swallowed. See "2026-12-19 (later) — lever and dark era".)* *(Changed 2026-12-24: rarer and longer, numbers open. See "2026-12-24 (addendum 31) — the dark era becomes rare and long, raids farther apart, a far goal, the tutorial as a hook".)*
   - A warning comes first. If the machine is anchored when the dark era starts, there is a grace period to fold the anchor. *(Refined later the same day: the warning lasts 2 game hours and the grace is 15 s. See the later 2026-12-19 entries.)* *(Changed 2026-12-22: one dark era now has 30 s of standing in all, at most 15 s at a stretch. See "2026-12-22 (addendum 10) — after playing build 1: standing credit, one stock target per product, the look goes ahead".)*
-  - No raids come during the dark era.
+  - No raids come during the dark era. *(Changed 2026-12-26: the great battles of the demo happen inside the first dark era. See addendum 55.)*
 
 ### Checks, language, tools
 - **Decided — invariant gates at two levels, both with raids and the dark era off.** Combat is checked separately by scenario tests.
@@ -1206,7 +1206,7 @@ None of this is in the MVP. It sets the direction for the first steps after it. 
   - This answers the 2026-12-20 objection to switching off, bare walls: the wall under attack keeps its turrets.
   - Left out for now: letting the player mark turrets to be supplied first.
 - **Decided — a turret aims for its full reload time before its first shot (approved).** Until now every turret fired the moment a target came into range, however little power it had, so many underpowered turrets could shoot at once.
-- **Decided — what the screen shows (approved):** how many turrets are on out of those with a target, and the standby draw, in place of "power %"; a red light on a turret that is switched off; the standby draw before and after when placing a turret. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
+- **Decided — what the screen shows (approved):** how many turrets are on out of those with a target, and the standby draw, in place of "power %"; a red light on a turret that is switched off; the standby draw before and after when placing a turret. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)* *(Changed 2026-12-26: turrets draw nothing on standby. See addendum 46.)*
 
 ### Look: ground and smoke
 - **Decided — the ground of the start terrain keeps its cracked relief and turns brown (director),** so that the grey monsters stand out from it. The relief's joints as small as a monster are thinned out, and the brown is a little lighter than the first try (approved after a comparison of four pictures).
@@ -1456,10 +1456,10 @@ The director asked for the old game's way of starting, which ops had first descr
 Numbers marked *[for testing]* are starting values to tune by play.
 
 ### A time for housework
-- **Decided — in the MVP the dark era brings no new events; it is the time for housework (ops' option (a), director).** Outside, the crew piles up ore and food; in the dark it turns them into research, smelted goods, crafted goods, buildings and healed otters.
+- **Decided — in the MVP the dark era brings no new events; it is the time for housework (ops' option (a), director).** Outside, the crew piles up ore and food; in the dark it turns them into research, smelted goods, crafted goods, buildings and healed otters. *(Changed 2026-12-26: the great battles of the demo happen inside the first dark era. See addendum 55.)*
   - Put off: breakdowns or choices that come up during the run (option (b)). They are added only if play shows that the two days are dull.
 - *Ops' count — what today's rules already do in those two days:*
-  - The drill stands still and no raid comes, so the otters' hands are free. The collector brings in 480 stone. *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-24: the collector goes. See "2026-12-24 (addendum 19) — the first dark era played in the new look: fuel tank, the crew's life, moving anywhere".)*
+  - The drill stands still and no raid comes, so the otters' hands are free. The collector brings in 480 stone. *(Changed 2026-12-23, the part about the drill: mining goes outside, the drill on the deck is gone. See "2026-12-23 (addendum 15) — mining goes outside, four designs instead of six, the objects the director chose".)* *(Changed 2026-12-24: the collector goes. See "2026-12-24 (addendum 19) — the first dark era played in the new look: fuel tank, the crew's life, moving anywhere".)* *(Changed 2026-12-26: the great battles of the demo happen inside the first dark era. See addendum 55.)*
   - At generator tier 1 the engine takes 300 of 500. With five freezer racks and six tiles of potato, 90 are left, less than a research bench and a smelter need together. What to run becomes the choice. *(Changed 2026-12-26: from the 14th file the engine burns fuel directly and takes no power. See addendum 46.)*
   - Generator tier 2, 48 hours of research, takes two level 5 otters at two benches exactly two days of 12 working hours.
 
@@ -1916,7 +1916,7 @@ Ops had RimWorld, Oxygen Not Included, Barotrauma and Space Haven looked at firs
 - **Decided — the game starts with one rig, and a second one is an option of early growth (director).**
 - **Decided — a further rig is dear (ops' option (a), director):** steel and components, and stone as well (director). *For testing:* 60 steel, 6 components, 80 stone. The first rig can always be rebuilt without components *(ops)*.
 - **Decided — no cap for several rigs on plain ground (director):** that all of them together pump no more than one would be too artificial. This withdraws *Claude's reading* in addendum 20. Each rig still counts by itself whether it stands on a field.
-- **Decided — plain ground gives half as much (ops' proposal, approved):** 1 shale an hour instead of 2 *[for testing]*. A field stays at 6.
+- **Decided — plain ground gives half as much (ops' proposal, approved):** 1 shale an hour instead of 2 *[for testing]*. A field stays at 6. *(Changed 2026-12-26, for testing: 8. See addendum 55.)*
   - *Ops' count,* days on a field needed in eight light days, raw shale: two modules with one rig 2.4, with two 0.4; four modules with two rigs 2.4, with three 1.1; six modules with three rigs 2.4, with four 1.4.
 - **Decided — a shale field runs dry as it is pumped (ops' proposal, approved),** like an ore vein, and is plain ground afterwards. This changes "the drill mines endlessly while anchored (no depletion)" of 2026-12-19. Reason: now that the machine can drive anywhere, a base that sits on one field through all light days has no more worries about fuel (independent review of build 2, stage 2).
   - *For testing:* one field holds about 480, enough for one dark era with two modules. The black ground grows paler as it empties; no number and no text are added to the screen.
@@ -2065,7 +2065,7 @@ The director's goal is a game that sells well on Steam. The points below come fr
 - **Trial — an ordinary raid comes every four days on average (ops' recommendation, accepted by the director),** 3 to 5 days apart *[for testing]*. The first stays on the evening of day 2.
   - *Ops' count, rough:* four days are about 48 minutes at 1×, and at the steel output of the bots about four tiles of reinforced concrete can be raised between two raids, against less than two before.
   - Fewer raids must not simply mean larger ones: how fast their size grows is lowered when the later days are tuned (stage 3 of build 3). *(Answered 2026-12-25, addendum 36.)*
-- **Trial — the first dark era comes around day 25 and lasts four days (ops' recommendation, accepted by the director).** That is about five hours at 1×, after five or six raids. *(Noted 2026-12-26: still on trial, and now in the 12th file. See "2026-12-25 and 26 (addendum 41) — the great weapons, the bunker, the first dark era on day 25, the 12th file".)*
+- **Trial — the first dark era comes around day 25 and lasts four days (ops' recommendation, accepted by the director).** That is about five hours at 1×, after five or six raids. *(Noted 2026-12-26: still on trial, and now in the 12th file. See "2026-12-25 and 26 (addendum 41) — the great weapons, the bunker, the first dark era on day 25, the 12th file".)* *(Changed 2026-12-26: day 29 instead of 25, by one raid more, for testing. See `docs/HANDOUT.md` on the trunk.)*
   - *Ops' count, for testing:* four modules running for four days burn about 1,900 shale, about 1,300 as refined fuel. Plain ground does not give that much in the time, so the refinery is needed, and about two shale fields have to be visited.
   - *Claude's reading, shown to the director as part of the same recommendation:* generator tier 2 keeps its days 11–13 and so comes before the first dark era; the goal of the MVP changes from surviving 30 days to getting through the first dark era and seeing the light. *(Corrected. See "2026-12-24 (addendum 33) — a shelled monster and the flame turret come early, into build 3".)*
 - **Order (ops' recommendation, accepted):** the next file to play changes only the interval of raids. The dark era moves once stages 2 and 3 of build 3 give the longer light era something to do.
@@ -2366,11 +2366,11 @@ The director worked out this baseline with an outside assistant and passed it on
   - *Ops' count, a late shell of 180, damage that passes cold / softened by 75%:* basic turret 10 / 23%, 30 mm 12 / 62%, railgun 31 / 95%.
 
 ### Rocket launcher
-- **Decided — look and staging (director's order, checked by ops):** an open bundle of twelve long tubes, 3 rows of 4, with thick collars, raised 35 to 45 degrees; not a box. Zigzag order; backblast, flight and twelve impacts overlap; one amber glow for the field; at the end the base's own searchlights come back. *Ops' changes:* the shield turns fire and smoke sideways along the wall, because the rear points at the rooms; the backblast is one continuous glow with no flash for each rocket; the last three rockets land almost together; craters are black, not glowing, since glow means "hot and soft" in this game.
+- **Decided — look and staging (director's order, checked by ops):** an open bundle of twelve long tubes, 3 rows of 4, with thick collars, raised 35 to 45 degrees; not a box. Zigzag order; backblast, flight and twelve impacts overlap; one amber glow for the field; at the end the base's own searchlights come back. *Ops' changes:* the shield turns fire and smoke sideways along the wall, because the rear points at the rooms; the backblast is one continuous glow with no flash for each rocket; the last three rockets land almost together; craters are black, not glowing, since glow means "hot and soft" in this game. *(Changed 2026-12-26: the launcher grows to 2 by 3; the tubes stay to be seen, held in an armoured frame. See addendum 53.)* *(Changed 2026-12-26: the twelve tubes now lie inside an armoured pod. See addendum 54.)*
 - *Made in the night, not in the game (`claude/weapons-fire`, clip on `claude/weapons-fire-files`):* 74.8 MB in high and 21.4 MB in light, at most one large flash a second also with four launchers. No speed is known on a real graphics card.
 
 ### Thermite gun
-- **Decided — the thermite gun, 테르밋포 (director).** A canister bursts in the air; burning lumps rain down, cling to shells and burn on, others lie as molten iron; no blast, no pressure, no shake. A short, very thick barrel on an armoured turntable, an open rack of three canisters, cooling ribs, two recoil cylinders. The director had the order strengthened: sputtering out of step, colours of cooling iron, smoke lit from below.
+- **Decided — the thermite gun, 테르밋포 (director).** A canister bursts in the air; burning lumps rain down, cling to shells and burn on, others lie as molten iron; no blast, no pressure, no shake. A short, very thick barrel on an armoured turntable, an open rack of three canisters, cooling ribs, two recoil cylinders. The director had the order strengthened: sputtering out of step, colours of cooling iron, smoke lit from below. *(Changed 2026-12-26: the thermite gun has an open inclined rail instead of a barrel, a rack of three and recoil cylinders. See addendum 53.)* *(Changed 2026-12-26: there is no canister any more; the gun throws one lump of liquid iron. See addendum 54.)*
   - *Ops' changes:* pools burn 4 to 6 s; shells glow orange to yellow and not red, since red belongs to the eyes; one light field instead of many lights; the canisters are a picture of the reload, because turrets have no ammunition. Metal powder and refined fuel are read as its building price *(Claude's reading)*.
   - *Open:* whether pools heat those who walk through them (ops recommends yes); what the gun costs. *(Changed 2026-12-26: pools of molten iron heat the monsters that walk through them; how much is open. See "2026-12-26 (addendum 42) — how hard the game is, and five answers".)*
 - *Made in the night, not in the game (`claude/weapons-thermite` c3a54b4, clips on `claude/weapons-thermite-files`):* the iron is computed as a liquid that runs over the relief and sets as a crust. Left out so far: shimmer over the pools, sparks that split. Weak: by day the smoke hides much of the iron. Four at once must be tried on a real graphics card.
@@ -2398,7 +2398,7 @@ The director worked out this baseline with an outside assistant and passed it on
 - *Proposed (ops, not answered yet):* 0.9 to 1.0 times. The number in the file is still the director's. *(Changed 2026-12-26: 0.9 to 1.0 times is refused; the guard stays at 1.1 to 1.2 times the last raid. See "2026-12-26 (addendum 42) — how hard the game is, and five answers".)*
 
 ### The rhythm
-- **On trial, now in the file — the first dark era on day 25, four days long** (director asked for it; on trial since addendum 32). *Ops' measurement:* bots stored enough and none was lost to the dark. *Weak side:* idle for 61 to 90% of the working hours in the dark as the bots play, 3 to 25% with 300 ore more aboard; nothing on the screen says that ore and steel should be brought. *(Changed 2026-12-26: the preparation for the dark era also shows how many days the ore aboard will last, beside the fuel; food and steel there are open. See "2026-12-26 (addendum 42) — how hard the game is, and five answers".)*
+- **On trial, now in the file — the first dark era on day 25, four days long** (director asked for it; on trial since addendum 32). *Ops' measurement:* bots stored enough and none was lost to the dark. *Weak side:* idle for 61 to 90% of the working hours in the dark as the bots play, 3 to 25% with 300 ore more aboard; nothing on the screen says that ore and steel should be brought. *(Changed 2026-12-26: the preparation for the dark era also shows how many days the ore aboard will last, beside the fuel; food and steel there are open. See "2026-12-26 (addendum 42) — how hard the game is, and five answers".)* *(Changed 2026-12-26: day 29 instead of 25, by one raid more, for testing. See `docs/HANDOUT.md` on the trunk.)*
 - *[for testing]* refined fuel is kept up to 200 by itself instead of 100; food for the dark counts five days; the start "one day before the dark" has 640 shale instead of 560, since with 560 it could not be won.
 - *Ops' measurement:* with a tier 1 generator and 23 basic turrets or more a novice bot held 3 of 19 raids, and 35 of 35 if waiting turrets took no power. The 10% is the director's decision and stays; whether a player can see it is open.
 
@@ -2651,7 +2651,7 @@ From three long exchanges with the director on fuel, power and logistics, with a
 ### Where guns stand
 - **Decided — every turret stands on walls, those that fire in an arc too (director).** One rule for all, with a single exception.
   - 1 by 1, on one wall tile: basic turret, flame turret, mortar, prism, pulse emitter.
-  - 2 by 2, on a block of wall of 2 by 2: thermite gun, rocket launcher, autocannon. The first two fire over walls and will mostly stand on inner walls.
+  - 2 by 2, on a block of wall of 2 by 2: thermite gun, rocket launcher, autocannon. The first two fire over walls and will mostly stand on inner walls. *(Changed 2026-12-26: the rocket launcher grows to 2 by 3. See addendum 53.)*
   - 2 by 3, on a block of wall of 2 by 3: railgun, its low deck included. This closes the open question of addendum 48 about the deck; ops' proposal to stand the deck on the floor is dropped.
   - The exception: the beam gun, 3 by 3, stands on the floor inside, like the generator, and fires through prisms.
   - *From the outside draft the director passed on:* otters and later carriers load a gun from a floor tile beside its wall block. A block walled in on all sides therefore cannot be loaded; one side stays open.
@@ -2702,7 +2702,7 @@ From three long exchanges with the director on fuel, power and logistics, with a
 - A call for help ends 6 hours before the dark era.
 
 ### Looks
-- **Decided — the pulse emitter is less of a fantasy (director):** built on what a strong pulse that slows and confuses would really do, chiefly a strong shimmer of the air that lasts, with a little of a spell in it. The violet stays: it is no other weapon's colour.
+- **Decided — the pulse emitter is less of a fantasy (director):** built on what a strong pulse that slows and confuses would really do, chiefly a strong shimmer of the air that lasts, with a little of a spell in it. The violet stays: it is no other weapon's colour. *(Changed 2026-12-26: the pulse is to look more destructive, like a supernatural power; the violet stays. See addendum 54.)*
   - *Ops, for testing:* sand in the radius stands up in needles like iron filings, trembles, and falls when the stun ends; by night the red eyes in the radius go out together and come back one by one; pale thin discharges; air drawn in for 0.1 s before it bursts. "Confusion" is looks only, no rule. The mesh is dark bare steel at rest. *(Changed 2026-12-26: sand hangs knee-high in the air with ripples in it, red eyes go almost out, and the sand drops at the end. See addendum 51.)*
 - **Decided — the thermite gun's staging is good (director),** except for the cold ground by night, which looked like burnt bread. *Mended in round 9:* the cold iron and slag shone by themselves.
 
@@ -2724,11 +2724,11 @@ From three long exchanges with the director on fuel, power and logistics, with a
 ### The pulse emitter stops things
 - **Decided — the pulse emitter's skill becomes a field that stops everything in it (director):** the air shimmers while a huge pulse is poured over the place, and monsters stand still. No shaking on the spot: that looks cheap. It is made for combinations: pulse, then the beam or massed fire. This changes the single burst of addendum 49.
   - **Approved, for testing:** one skill without modes; 3 seconds and 3 tiles of radius, after its upgrade 5 seconds and 4.5 tiles; a big body wakes sooner, but what it was concentrating on breaks at once; one discharge chip, whether the upgrade takes 1 or 2 is measured. Its rules are built after the 14th file.
-  - **Approved, look:** sand hangs knee-high in the air; ripples in the sand, no rings of light; bodies slow within 0.2 s and stand pressed down; red eyes go almost out; the sand drops at the end.
+  - **Approved, look:** sand hangs knee-high in the air; ripples in the sand, no rings of light; bodies slow within 0.2 s and stand pressed down; red eyes go almost out; the sand drops at the end. *(Changed 2026-12-26: stones and small bodies hang in the air; the combed sand is removed. See addendum 54.)*
 - **Decided — a second electromagnetic weapon waits until there is a really good idea (director).**
 
 ### Looks
-- **Decided — the thermite gun is final with round 9 (director).**
+- **Decided — the thermite gun is final with round 9 (director).** *(Changed 2026-12-26: the staging stays; the body and what comes out at the launch are made anew. See addendum 53.)*
 - **Decided — the rocket launcher is still a little short of it (director);** the beam's direction is right, but where it lands it looks like cotton wool or steam: less haze, a sharper core (director, agreeing with an outside assistant).
 
 ## 2026-12-26 (addendum 52) — six weapons on one range, and the next round of railgun and autocannon
@@ -2756,3 +2756,85 @@ From three long exchanges with the director on fuel, power and logistics, with a
 
 ### How the work runs
 - **Decided — ordinary work that leads code runs at medium effort, but hard work that would be costly to do over runs at high (director).** For now the working sessions stay at high.
+
+## 2026-12-26 (addendum 53) — new bodies for the rocket launcher and the thermite gun
+
+- **Decided — the order of rank that the bodies must show at a glance (director):** basic turret < mortar and flame turret < autocannon < thermite gun < rocket launcher and railgun. *Claude's reading:* the beam gun, 3 by 3, stays above them. *(Changed 2026-12-26: the railgun ranks above the rocket launcher. See addendum 54.)*
+- **Decided — the rocket launcher grows to 2 by 3 tiles, as the railgun (director).** This replaces its 2 by 2 of addendum 49. *Claude's reading:* it stands on a wall block of 2 by 3; the bundle turns on the front 2 by 2, and a low fixed deck of 2 by 1 with spare rockets lies behind it.
+  - *Ops, for testing:* twelve tubes stay to be seen as tubes, held by an armoured frame, so that "an open bundle, not a box" still holds; tips of rockets show in the mouths, in ochre and not in red, since red belongs to the eyes; the blast plate turns with the bundle and is not fixed on the deck, since the launcher turns through the full circle. *(Changed 2026-12-26: the tubes lie inside an armoured pod. See addendum 54.)*
+- **Decided — the thermite gun must stop looking like a large mortar; its form follows how such a thing would really work (director).** It stays 2 by 2 and is the great relative of the flame turret.
+  - *From an outside draft sent on by the director, checked by ops, for testing:* no barrel; an open inclined rail with one canister in plain sight, pushed off by a ram, then the next one comes up. This replaces the short thick barrel, the rack of three and the recoil cylinders of 2026-12-26. *(Changed 2026-12-26: replaced by two side tanks, a crucible and a throat. See addendum 54.)*
+  - *Ops' change:* the two vessels beside the rail hold pressed gas that drives the ram, not oxidiser and fuel: thermite carries its own oxygen. A clamp heats the canister before it goes, since thermite is hard to light. *(Changed 2026-12-26: replaced by two side tanks, a crucible and a throat. See addendum 54.)*
+- The staging of both stays as approved, but for the flash and the gas at the barrel's mouth of the thermite gun, which has no mouth any more.
+- **Leaning — the railgun may be matched to them (director):** looked at again when both new bodies are there.
+
+## 2026-12-26 (addendum 54) — weapons that shoot the material itself, a beam that bears down, a stronger pulse
+
+### Thermite gun and flame turret
+- **Decided — both shoot the material they are loaded with, not a warhead (director):** nothing on the thermite gun may look packed.
+  - *From an outside draft sent on by the director, checked by ops, for testing:* two side tanks of high-grade fuel, a ceramic crucible in the middle where the charge is lit and boils, as in thermite welding, and a rectangular throat that throws one lump of liquid iron. The lump tears itself apart in the air; the approved rain of iron after that stays. This replaces the open rail, the ram and the canister of addendum 53.
+  - *Ops' change:* the throat leans about 35 degrees upward, so that the player, who looks from above, sees the white iron when it opens.
+- **Trial (director agrees) — from a turret's body one sees what it eats and about how much is left.** The director's condition: it must not make a design odd. *Ops:* only through parts the machine needs anyway, no gauges or numbers; each weapon is shown with and without it and the director picks one by one.
+
+### Beam
+- **Decided — the direction of beam 5 is approved with great praise, and the white core stays 5 tiles wide, the same as the place it hurts (director).**
+- **Decided — the beam bears down two or three times during its five seconds, each time with a shock wave; its damage stays even (director).**
+  - *Ops, for testing:* at 0, 1.6 and 3.22 seconds; calmer between them; the beam tightens for 0.15 s before each; the third does not ease off and ends when the light snaps off; the core grows from about 4 tiles to 4.5 and 5.
+
+### Pulse emitter
+- **Decided — the pulse is to look more destructive, like a supernatural power (director).** This is newer than "less of a fantasy" of addendum 50 and wins where they clash. The violet stays. It still does no damage *(Claude's reading: the director spoke of looks only)*.
+  - *From an outside draft, checked by ops, for testing:* everything is drawn in, then the ground is slammed down as by a fist; space bends in the field; stones and small bodies are lifted and hang still, big bodies are pressed flat; at the end all of it drops at once. The combed sand is removed. Left out by ops: stones that circle, concentric circles, a blue-white rim, splinters of glass.
+
+### Rocket launcher
+- **Decided — the staging is practically passed (director).** *Ops:* only the smoke of the last seconds is thinned so that monsters are seen.
+- **Decided — the railgun ranks above the rocket launcher (director):** it uses special rounds and discharge chips, the launcher only the mortar's shells. This settles the order of addendum 53, where both stood on one step.
+- **Decided — the direction of the new body is right, but it looks flat and awkward beside the railgun and is made again (director).**
+  - *From an outside draft, checked by ops, for testing:* the twelve tubes lie inside an armoured pod with sunk mouths; spare rockets under a half-closed hatch; dark steel and olive. This replaces "an open bundle, not a box" of addendum 41. *Ops' change:* deep slots in the roof, since a plain roof looks flat from above.
+
+### Autocannon
+- **Decided — rounds that end in the body are right, but the staging is still at the level of an ordinary turret (director).**
+  - *From an outside draft, checked by ops, for testing:* a dense spread curtain of fire, a much larger torn muzzle flame, ground ploughed up where it lands, barrels that glow after about 3 seconds. Rate and damage do not change. *Ops' changes:* no star or cross, a steady light instead of one that beats, no sparks behind the body.
+
+### File 14, numbers set by ops for testing
+- The second tier of the generator takes refined fuel first; a refinery keeps 20 refined fuel in store unless told otherwise.
+- The amount a base without fuel is told it needs to leave is the way to the field plus 5 hours of standing. *Measurement:* 5 of 8 dry bases reached a new field with 20 pieces, 8 of 8 with 30.
+- During a raid the button that starts an empty base's generator is red.
+
+### Faults, for the file after the 14th (ops)
+- Monsters shall attack an otter who is walled in without a free tile beside it by breaking what surrounds it; today they stop and the raid ends for nothing.
+
+## 2026-12-26 (addendum 55) — how far the demo goes, battles inside the first dark era, a turret cooler, traces of a battle, sound
+
+### The demo
+- **Decided — the demo planned for February goes as far as the autocannon; the great weapons are not in its regular game (director).** The rocket launcher, thermite gun, railgun and beam are a hook for the tutorial and the trailer, to show that the game really plays like that. Up to the autocannon and the long great battles of the first dark era it should take a skilled player a little over two hours.
+  - *Proposed (ops), set aside for the full game:* the order of research, prices and ammunition of the great weapons.
+  - *Ops' measurement (the 12th game, days 6 to 15):* a quiet day took the director 80 to 125 real seconds, a day with a raid 160 to 290; the end of the first dark era would then be reached after about 75 to 90 minutes.
+- **Decided — the great battles at the end of the demo happen inside the first dark era, while the machine drives (director).** This takes back "the dark era brings no new events" of addendum 6.
+  - *Trial (ops' proposal; the director ordered that bots try it):* the first day quiet; one chase in the second night, as large as the last raid before the dark; 1.2 times that in the third night; 1.5 to 2 times that in the last hours of the fourth day, until the light returns. Two and three days of dark are measured beside four.
+- **Decided — the length and the time of the dark era and the whole tempo of the game are open to change at this early stage (director).**
+
+### File 14: fourteen readings by Claude, looked at by the director
+- **Decided — two of them change:** monsters rest 6 hours beside the bunker after an ordinary raid that ended there, not 2; the notice of low fuel counts the engine's share while the machine drives.
+- **Approved — the other twelve stay as built (director: "as recommended").**
+- *Ops, for testing, in the file after the 14th:* a derrick on a fuel field gives 8 an hour, not 6. *Measurement (200 games, two modules):* nobody was swallowed and no generator stopped; the share of time that has to be spent on fields falls from 55 to 59% to 39 to 42%.
+
+### The turret cooler (after the 15th file)
+- **Decided — one common part, the turret cooler, for the turrets that fire fast: railgun, autocannon, basic turret (director).** It raises the limit of the rate of fire. Without it nothing overheats and nothing is punished: a turret's own cooling and the air carry its ordinary rate, and its barrel glows. The player is expected to fit it to a railgun first, then an autocannon, then a basic turret.
+- **Decided — research after refinery and autocannon (director, on ops' proposal);** *for testing:* 24 hours.
+- **Agreed (director), for testing — price: 40 steel, 4 components, 10 refined fuel.** *Ops' reason:* a third more fire is worth about 69 steel on an autocannon and 14 on a basic turret, so the price itself makes the order above.
+- **Open — how much it gives.** The director asks whether 35% is right and would move price and gain together. *Trial:* 35% at that price against 50% at 60 steel, 6 components and 15 refined fuel. *Ops, for testing:* one number for all three turrets; the extra draw is a fixed 4 kW, because a draw in proportion would eat the gain whenever power is short.
+- *From an outside draft, for testing:* it can be taken off and fitted elsewhere; it looks like a closed oil cooler with copper fins.
+
+### Traces and details of battle
+- **Decided — what is left in a weapon can be seen on the weapon itself (director),** together with the trial of ammunition. *Ops' change to an outside draft:* the last rounds are not red, because red belongs to the monsters' eyes; pale green is proposed.
+- **Decided — the base's lights sag when a railgun fires (director).** *Ops:* one soft dip of about half a second, shared by all railguns that fire together; it does not count as one more flash.
+- **Decided — the traces of a battle stay (director):** on the ground *(ops:)* as long as the machine stands there, since raids come by day too; soot on a wall until it is repaired.
+- **Decided — empty cases are gathered in a light way (director).** They fall inside the base and pile up *(from an outside draft)*; gathering comes with the carrying robot and gives 10 to 15% of the steel, for testing. Nothing is lost by leaving them. *Ops' count:* an early raid would give back 1 to 3 steel, so it is a picture and not an income.
+- **Dropped (director) — cooling that depends on the weather.** No weather is planned.
+- **Decided — turrets get no health of their own (the director sees no use for it; the wall under them is what falls).** *Claude's reading:* the sparks at the foot of a turret on a weak wall go as well, since the weakest walls already show a bar.
+- *On hold:* a rack of ready ammunition behind a turret that can blow up; looked at again once ammunition has been played.
+
+### Sound
+- **Decided — sound and music are not urgent, but are prepared now (director).** Music may be made in code or come from open sources that fully allow commercial use.
+- **Decided — after a battle the music holds back for a moment (director);** *for testing:* two real seconds with cooling metal, a last case, embers.
+- *Ops:* the music follows the situation and not day or night, since a quiet day lasts a minute at the highest speed. Raw music files in this public repository only under CC0.
