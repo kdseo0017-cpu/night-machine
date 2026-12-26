@@ -4,6 +4,7 @@
  * over the picture with the baked clouds (post.ts).
  */
 import * as THREE from 'three';
+import { firm } from './firm';
 import { smoothstep } from '../noise';
 import { HULL_PARS, sharedUniforms } from './lit';
 import { CLOUD_FRAME } from './post';
@@ -59,6 +60,7 @@ export class Bend {
 
   constructor(scene: THREE.Scene) {
     const material = new THREE.ShaderMaterial({ name: 'bend', uniforms: this.U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    firm(material);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -1;

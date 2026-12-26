@@ -104,6 +104,9 @@ export function boxBefore(spot: number, spots: number, turned: boolean): number 
   return (turned ? n - 1 - along : along) + (spot < n ? n : 0);
 }
 
+/** The eye looks straight down without perspective: whatever hangs a tile higher is drawn larger by this share, or nobody would see that it is nearer. [Claude, for testing] */
+const NEARER = 0.14;
+
 export class World {
   readonly stamper: Stamper;
   /** Where the otters were drawn: the mouse asks. */
@@ -743,7 +746,10 @@ export class World {
       state.struck = v.flash > 0 && v.tossed > 0.15 ? ((1 - v.flash) / 9) * (light.calm ? 2 : 1) + (light.calm ? 0.12 : 0) : 1000;
       state.eyes = v.held ? light.eyes * v.held.eyes : v.blink < 0 ? 0 : light.eyes;
       state.pressed = v.held?.press ?? 0;
+      state.lifted = v.held?.lift ?? 0;
       state.sheen = v.held?.sheen ?? 0;
+      state.pull = v.held?.pull ?? 0;
+      state.pullTo = v.held?.pullTo ?? 0;
       state.heat = v.heat;
       state.worn = v.worn ?? 0;
       this.faces.set(m.id, v.want);
@@ -752,7 +758,7 @@ export class World {
       const y = v.y - v.thrown[1];
       const floor = this.softFloor(board, x, y, sunk, true);
       if (board.d.deck[Math.floor(y) * board.d.width + Math.floor(x)] === 1) this.aboard.set(m.id, floor);
-      stamper.put(kitOf(m.def), ONE, x, floor + v.up * (kitOf(m.def).light?.(m.id) ?? 1), y, v.want, state, show.now - v.lag);
+      stamper.put(kitOf(m.def), ONE, x + (v.held?.dx ?? 0), floor + v.up * (kitOf(m.def).light?.(m.id) ?? 1) + (v.held?.up ?? 0), y + (v.held?.dy ?? 0), v.want, state, show.now - v.lag, undefined, 1 + NEARER * (v.held?.up ?? 0));
     }
     for (const g of light.dying) {
       if (!seen(g.x, g.y)) continue;
@@ -761,6 +767,7 @@ export class World {
       state.motion = 'die';
       if (g.age < 0) state.motion = 'idle';
       state.since = Math.max(0, g.age);
+      state.lifted = g.loose ?? 0;
       state.eyes = light.eyes;
       // Its pieces cool as they lie there.
       state.heat = g.heat * Math.exp(-Math.max(0, g.age) / COOLS);

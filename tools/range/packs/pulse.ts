@@ -4,7 +4,7 @@
  */
 import type { Object3D } from 'three';
 import type { Board } from '../../../src/sim/battle/battle';
-import type { Guest, Stage } from '../../../src/ui/look/fx';
+import type { Dying, Guest, Stage } from '../../../src/ui/look/fx';
 import { PULSE, Pulse, WIDEST, type Size } from '../../../src/ui/look/fx/pulse';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Strokes } from '../../../src/ui/look/strokes';
@@ -51,26 +51,40 @@ class PulseTrial implements Trial, Guest {
   numbers(size: Size): void {
     this.size = { seconds: size.seconds, radius: Math.min(WIDEST, size.radius) };
   }
+  /** Where the last one struck. */
+  struck: Spot | null = null;
   place(at: Spot): void {
+    this.struck = at;
     this.pulse.fire(at, this.size);
   }
-  /** Nobody points: each takes the thick of the crowd round the largest one it reaches, no two the same place. */
-  fire(only: readonly number[] = this.places.map((_, i) => i)): void {
+  /** The thickest of the crowd that a gun reaches, away from the places that others have; a big body counts for a few. */
+  private thickest(p: Place, taken: readonly Spot[]): Spot | null {
     const { board, show, size: { radius } } = this;
-    if (!board || !show) return;
-    const all = [...show.monsters].map(([, v]) => ({ x: v.x, y: v.y, size: board.cfg.monsters[v.def]?.size ?? 1 }));
+    if (this.spot || !board || !show) return this.spot;
+    const all = [...show.monsters.values()].map((v) => ({ x: v.x, y: v.y, worth: (board.cfg.monsters[v.def]?.size ?? 1) >= 3 ? 3 : 1 }));
+    let best: Spot | null = null, most = 0;
+    for (const m of all) {
+      const far = Math.hypot(m.x - p.x, m.y - p.y), ahead = (m.x - p.x) * Math.cos(p.angle) + (m.y - p.y) * Math.sin(p.angle);
+      if (far > PULSE.reach || far < 2.5 || ahead < far * 0.8 || taken.some((t) => Math.hypot(t.x - m.x, t.y - m.y) < radius + 1)) continue;
+      const worth = all.reduce((n, o) => (Math.hypot(o.x - m.x, o.y - m.y) < radius * 0.95 ? n + o.worth : n), 0) - far * 0.1 + 2;
+      if (worth > most) [best, most] = [{ x: m.x, y: m.y }, worth];
+    }
+    return best;
+  }
+  thick(): Spot | null {
+    const [p] = this.places;
+    return p ? this.thickest(p, []) : null;
+  }
+  /** Nobody points: each takes the thick of the crowd, no two the same place. */
+  fire(only: readonly number[] = this.places.map((_, i) => i)): void {
     const taken: Spot[] = [];
     this.places.forEach((p, i) => {
-      let best: Spot | null = this.spot, most = 0;
-      if (!best) for (const m of all) {
-        const far = Math.hypot(m.x - p.x, m.y - p.y), ahead = (m.x - p.x) * Math.cos(p.angle) + (m.y - p.y) * Math.sin(p.angle);
-        if (far > PULSE.reach || far < 2.5 || ahead < 1.5 || taken.some((t) => Math.hypot(t.x - m.x, t.y - m.y) < radius + 1)) continue;
-        const worth = (m.size >= 3 ? 1000 : 0) + all.filter((o) => Math.hypot(o.x - m.x, o.y - m.y) < radius).length - far * 0.2 + 5;
-        if (worth > most) [best, most] = [{ x: m.x, y: m.y }, worth];
-      }
+      const best = this.thickest(p, taken);
       if (!best) return;
       taken.push(best);
-      if (only.includes(i)) this.pulse.fire(best, this.size, i);
+      if (!only.includes(i)) return;
+      this.struck = best;
+      this.pulse.fire(best, this.size, i);
     });
   }
 
@@ -87,6 +101,9 @@ class PulseTrial implements Trial, Guest {
   }
   draw(brush: Strokes, where: { ground: number; sun: number; calm: boolean }): void {
     this.pulse.draw(brush, where);
+  }
+  halts(g: Dying): number {
+    return this.pulse.halts(g);
   }
   over(): boolean {
     return this.pulse.over();
@@ -130,36 +147,43 @@ const charge: Voice = (audio, out, at, power) => {
   tone(audio, out, at, 'triangle', 90, 420, 0.17, 0.16 * power, 0.1);
   tone(audio, out, at, 'sine', 180, 1260, 0.17, 0.05 * power, 0.12);
 };
-/** Dull and heavy: a great skin that is struck once, and the air after it. */
-const thump: Voice = (audio, out, at, power, noise) => {
-  tone(audio, out, at, 'sine', 92, 31, 0.55, 0.95 * power);
-  tone(audio, out, at, 'triangle', 148, 44, 0.2, 0.35 * power);
-  rush(audio, out, at, noise, 'lowpass', 900, 90, 0.42, 0.6 * power);
-};
-/** Sound and air drop towards the middle for a tenth of a second. */
+/** All sound is sucked away into one place, and is gone: a blink of silence. */
 const draw: Voice = (audio, out, at, power, noise) => {
   const back = audio.createBufferSource(), low = audio.createBiquadFilter(), swell = audio.createGain();
   back.buffer = noise;
   low.type = 'lowpass';
   low.frequency.setValueAtTime(2400, at);
-  low.frequency.exponentialRampToValueAtTime(240, at + 0.1);
+  low.frequency.exponentialRampToValueAtTime(240, at + 0.15);
   swell.gain.setValueAtTime(0.0001, at);
-  swell.gain.exponentialRampToValueAtTime(0.4 * power, at + 0.09);
-  swell.gain.linearRampToValueAtTime(0.0001, at + 0.1);
+  swell.gain.exponentialRampToValueAtTime(0.4 * power, at + 0.14);
+  swell.gain.linearRampToValueAtTime(0.0001, at + 0.15);
   back.connect(low).connect(swell).connect(out);
   back.start(at, 0.4);
-  back.stop(at + 0.12);
+  back.stop(at + 0.17);
 };
 /** One swell of heavy air; the field plays one after the other, and they run into each other as a slow deep hum. */
 const swell: Voice = (audio, out, at, power, noise) => {
   for (const [type, pitch, loud] of [['sine', 46, 0.5], ['triangle', 92.5, 0.1], ['sine', 139, 0.035]] as const) tone(audio, out, at, type, pitch, pitch * 0.94, 0.85, loud * power, 0.28);
   rush(audio, out, at + 0.1, noise, 'lowpass', 260, 90, 0.6, 0.12 * power);
 };
-/** The hum breaks off, and the sand falls: fine gravel, all at once. */
+/** The grip closes: no blow, only a pressure that is there at once, as in the ears under water. */
+const seize: Voice = (audio, out, at, power, noise) => {
+  tone(audio, out, at + 0.03, 'sine', 38, 52, 0.9, 0.8 * power, 0.09);
+  tone(audio, out, at + 0.03, 'triangle', 76, 101, 0.6, 0.14 * power, 0.12);
+  rush(audio, out, at + 0.05, noise, 'lowpass', 120, 420, 0.4, 0.16 * power);
+};
+/** All of them are wrenched at once: the hum bends, and dry limbs crack. */
+const wrench: Voice = (audio, out, at, power, noise) => {
+  tone(audio, out, at, 'sine', 64, 36, 0.55, 0.85 * power, 0.025);
+  for (let i = 0; i < 5; i++) rush(audio, out, at + 0.012 * i * (1 + (i % 2)), noise, 'bandpass', 900 + 340 * (i % 3), 500, 0.035, 0.12 * power, 3);
+};
+/** The hum breaks off; a breath later many bodies land, not one weight. */
 const fall: Voice = (audio, out, at, power, noise) => {
-  tone(audio, out, at, 'sine', 60, 27, 0.35, 0.5 * power);
-  rush(audio, out, at + 0.2, noise, 'highpass', 2600, 1400, 0.24, 0.2 * power);
-  rush(audio, out, at + 0.22, noise, 'bandpass', 900, 480, 0.16, 0.18 * power, 1.4);
+  for (let i = 0; i < 7; i++) {
+    const then = at + 0.125 + 0.011 * i * (1 + (i % 3) * 0.4);
+    tone(audio, out, then, 'sine', 105 + 13 * (i % 4), 44, 0.15, 0.34 * power, 0.003);
+    rush(audio, out, then, noise, 'lowpass', 900 - 70 * i, 160, 0.15, 0.26 * power);
+  }
 };
 const click: Voice = (audio, out, at, power, noise) => {
   rush(audio, out, at, noise, 'bandpass', 1500, 700, 0.05, 0.22 * power, 3);
@@ -170,10 +194,10 @@ export const pack: Pack = {
   weapons: [{
     id: 'pulse', name: '펄스 발사기',
     forms: [
-      { id: 'three', name: '3초 · 3칸', idea: '땅을 누르면 그 자리에 펄스가 쏟아지고, 안에 있는 괴물이 모두 멈춘다. 큰 괴물은 먼저 깨어난다.', tiles: [1, 1], numbers: SMALL },
+      { id: 'three', name: '3초 · 3칸', idea: '땅을 누르면 그 자리의 괴물이 모두 보이지 않는 힘에 붙잡혀 공중에 멈춘다. 큰 괴물은 먼저 풀려난다.', tiles: [1, 1], numbers: SMALL },
       { id: 'five', name: '5초 · 4.5칸', idea: '강화한 뒤: 더 넓고 더 오래 멈춘다.', tiles: [1, 1], numbers: LARGE },
     ],
   }],
-  sounds: { charge, thump, draw, swell, fall, click },
+  sounds: { charge, draw, seize, swell, wrench, fall, click },
   make: (stage, field) => new PulseTrial(stage, field),
 };

@@ -1,9 +1,10 @@
 /**
- * The pulse emitter at work: a field that stops things. While it waits its searchlight throws a thin cold cone into the dark. Somebody
- * points at a place; the turret whips round, the light holds the place, and for a few seconds a strong pulse is poured along it. The air
- * over the place turns heavy and bends in slow swells, the sand lifts and hangs in it, and whoever is inside slows down, is pressed to the
- * ground and stands. It ends at once: light and wings drop, the sand falls, and they come to themselves, eyes first. For looking only
- * (tools/range/packs/pulse.ts): the game has no rule for it yet.
+ * The pulse emitter at work: a will without a body takes hold of a place. While it waits its searchlight throws a thin cold cone into the
+ * dark. Somebody points at a place; the turret whips round and the light holds it. Nothing flies there and nothing strikes: for a blink
+ * space clenches, and every monster in it is plucked off its feet in the same moment. They hang in thick air, thrown out of step and out of
+ * line, each tipped its own way, their shadows far below them on ground that nothing has touched. Now and then all of them are wrenched the
+ * same way at once. Then the bending snaps back and they drop together. It acts on monsters and on the air, never on the ground (director,
+ * 2026-12-26). For looking only (tools/range/packs/pulse.ts): the game has no rule for it yet.
  */
 import * as THREE from 'three';
 import type { Board } from '../../../sim/battle/battle';
@@ -11,7 +12,7 @@ import type { Show } from '../../show';
 import type { Spot } from '../../session';
 import { GROUND_Y, WALL_H } from '../dims';
 import type { Vec3 } from '../gl/geo';
-import type { Stage } from '../fx';
+import type { Dying, Stage } from '../fx';
 import type { LightRig } from '../lights';
 import { PLAN, build, pose } from '../models/kit/pulse';
 import type { Rig } from '../models';
@@ -19,9 +20,8 @@ import { hash2, smoothstep } from '../noise';
 import { buildModel } from '../stamp';
 import type { Strokes } from '../strokes';
 import { C, type LampDef } from '../tiers';
-import { Press, PRESS, SWELL, crestAt, edgeAt } from './press';
+import { ASLANT, Press, PRESS, edgeAt } from './press';
 import { LINE, Ribbons } from './ribbon';
-import { SAND, Sand } from './sand';
 
 const TAU = Math.PI * 2;
 /** Seconds of its course and tiles of its reach. How long and how wide the field is, is asked for with the shot. [Claude, for testing] */
@@ -33,12 +33,28 @@ export const PULSE = {
   chip: 1.3, push: 0.45,
 };
 /** They slow down in `slows` seconds and come to themselves within `wakes`, eyes first; a big body stands for this share of the time. [Claude, for testing] */
-export const HELD = { slows: 0.2, wakes: 0.3, big: 0.5, eyes: 0.07 };
+export const HELD = { slows: 0.2, wakes: 0.3, big: 0.5, eyes: 0.8 };
+/** Tiles that a body is lifted at the edge and in the middle of the field, how far chance moves that, and what a big one gets; seconds in which it is plucked up and in which it drops; how old a broken one gets before it hangs in pieces. [Claude, for testing; about 1 to 2 tiles and the seconds of the drop are the order of 2026-12-26] */
+const LIFT = { edge: 1, middle: 1.8, chance: 0.5, big: 1, rises: 0.16, drops: 0.13, breaks: 0.17 };
+/** They hang out of their ranks (look only: each drops back to where it stood): tiles they keep from each other and from a big one, and how far one goes for it at most. [Claude, for testing] */
+const APART = { small: 1.3, big: 2.15, far: 0.75, most: 1.35 };
+/** While space clenches the bodies alone are drawn toward the middle, before they are plucked up: tiles, how far out as a share of the radius, how far they lean that way, and seconds in which it lets go of them. Ground and rocks stay as they are. [Claude, for testing] */
+const DRAWN = { by: 0.55, out: 1.4, leans: 0.5, fades: 0.09 };
+/** Their shadows: tiles away for each tile of height, half as wide as they are. [Claude, for testing] */
+const SHADOW = { away: 0.74, wide: 0.5, big: 1.1 };
+/** The common jerk: seconds after the grip and how many tiles, for the short and the long field, the second the hardest; how much chance moves its time; in how many seconds it comes, and how long they swing after it. [Claude, for testing; about 0.4 tile, once or twice in 3 s and the hardest second are the order of 2026-12-26] */
+const WRENCH = { short: [[0.95, 0.32], [2.2, 0.46]], long: [[0.95, 0.32], [2.5, 0.46], [4.05, 0.36]], chance: 0.3, snap: 0.06, trails: 0.75 } as const;
+/** Dust that was in the air already stands still in it: specks for the smallest and the widest field. [Claude, for testing] */
+const SPECKS = { few: 46, many: 90 };
+/** Seconds from one breath of its hum to the next. */
+const HUM = 0.6;
 const HIT = PULSE.waves + PRESS.flight;
-/** Seconds after the shot at which the field stands. */
+/** Seconds after the shot at which they are plucked up and the field stands. */
 const OUT = HIT + PRESS.draw;
-/** The glow of air under high voltage: a pale cold violet. What stays over the place lies on orange sand, which eats the blue: it is a little bluer. */
-const PALE = C('#d9d6ff'), STAY = C('#a7a5ff');
+/** The glow of its wings: a pale cold violet. */
+const PALE = C('#d9d6ff');
+/** While the field stands the searchlight of the gun goes down to this share: the place is lit by what hangs in it. [Claude, for testing] */
+const DIMMED = 0.1;
 const DUST = { night: [0.2, 0.17, 0.14] as Vec3, day: [0.52, 0.42, 0.31] as Vec3, seen: [0.11, 0.1, 0.12] as Vec3 };
 
 /**
@@ -50,7 +66,7 @@ const COLD = C('#d3e2ff');
 const LOCK: LampDef = { color: COLD, intensity: 380, angle: 0.125, penumbra: 0.5, range: 16, focus: 1.2, air: 0.004 };
 const IDLE = { far: 6.2, high: 1.5, spot: 1.95, k: 80 };
 /** The lamps of the base sink once when the field takes the place: seconds down, how long they stay there, seconds up, how far. Two within `apart` seconds are one. [Claude, for testing] */
-const SURGE = { down: 0.07, stay: 0.1, up: 0.28, by: 0.45, apart: 1.1 };
+const SURGE = { down: 0.08, stay: 0.08, up: 0.3, by: 0.55, apart: 1.1 };
 /** At the end its own light drops, stays down and comes back: seconds. */
 const DROP = { down: 0.05, stay: 0.3, up: 0.7 };
 
@@ -58,8 +74,8 @@ const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const near = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/** Half the width of the cone where it ends, by its length. */
-const halfOf = (long: number): number => Math.min(2, 0.5 + PRESS.spread * long * 0.45);
+/** How high it hangs: the highest near the middle, no two next to each other alike. `out` = 0 in the middle, 1 at the edge. */
+const heightOf = (id: number, out: number): number => mix(LIFT.middle, LIFT.edge, clamp01(out)) + LIFT.chance * (hash2(id, 89) - 0.5);
 
 /** What the range does for it. */
 export interface Hold {
@@ -84,6 +100,9 @@ interface Caught {
   wakes: number;
   /** When its eyes are back. */
   sees: number;
+  /** How high it hangs, and where it drifts to while it does, in tiles from where it stood. */
+  high: number;
+  drift: [number, number];
 }
 interface Shot extends Size {
   gun: Gun;
@@ -97,7 +116,9 @@ interface Shot extends Size {
   caught: Map<number, Caught>;
   /** The lamps of the base answer this one. */
   surge: boolean;
-  swells: number;
+  hums: number;
+  /** When all are wrenched, in seconds after the shot, and which way. */
+  jerks: { at: number; way: number; by: number }[];
 }
 interface Gun extends Stand {
   i: number;
@@ -116,7 +137,9 @@ export class Pulse {
   private readonly model: Rig;
   private readonly press: Press;
   private readonly rays: Ribbons;
-  private readonly sand: Sand;
+  private readonly lean: boolean;
+  /** How much light lies on the outlines of the held, and in the folds of the air: with none of it space only bends. */
+  look = { rim: 1, folds: 1 };
   private surged = -9;
   private calm = false;
   private guns: Gun[] = [];
@@ -126,24 +149,26 @@ export class Pulse {
   private sun = 0;
   private show: Show | null = null;
   private board: Board | null = null;
+  /** Those drawn toward a middle that no field holds yet. */
+  private readonly drawn = new Set<number>();
 
-  constructor(private readonly stage: Stage, private readonly hold: Hold) {
-    const lean = stage.quality === 'light';
+  constructor(stage: Stage, private readonly hold: Hold) {
+    const lean = (this.lean = stage.quality === 'light');
     this.model = buildModel(() => build({ cap: 4 }));
     stage.scene.add(this.model);
     this.press = new Press(stage.over, lean);
     this.rays = new Ribbons(stage.scene, 8);
-    this.sand = new Sand(stage.scene, lean ? 0.5 : 1);
   }
 
   set(stands: readonly Stand[]): void {
     this.guns = stands.map((p, i) => ({ ...p, i, aim: p.angle, from: p.angle, t: 99, over: 99, loaded: 1, lock: 0, look: { x: p.x + Math.cos(p.angle) * IDLE.far, y: p.y + Math.sin(p.angle) * IDLE.far } }));
     this.free();
     this.shots = [];
-    this.sand.clear();
     this.surged = -9;
   }
   private free(): void {
+    for (const id of this.drawn) { const v = this.show?.monsters.get(id); if (v) v.held = null; }
+    this.drawn.clear();
     for (const s of this.shots) for (const id of s.caught.keys()) {
       const v = this.show?.monsters.get(id);
       if (v) v.held = null;
@@ -163,7 +188,8 @@ export class Pulse {
     const [g] = this.guns.filter((q) => q.loaded >= 1 && (gun === undefined || q.i === gun) && far(q) < PULSE.reach).sort((p, q) => far(p) - far(q));
     if (!g) return false;
     Object.assign(g, { t: 0, over: -1, from: g.aim, loaded: 0 });
-    this.shots.push({ gun: g, x: at.x, y: at.y, way: Math.atan2(at.y - g.y, at.x - g.x), t: 0, seed: this.seeds++, seconds, radius, end: OUT + seconds, caught: new Map(), surge: false, swells: 0 });
+    const seed = this.seeds++, jerks = (seconds > 4 ? WRENCH.long : WRENCH.short).map(([at, by], i) => ({ at: OUT + at + (hash2(i, seed, 31) - 0.5) * WRENCH.chance, by, way: (hash2(0, seed, 32) + i * 0.38 + 0.1 * hash2(i, seed, 33)) * TAU }));
+    this.shots.push({ gun: g, x: at.x, y: at.y, way: Math.atan2(at.y - g.y, at.x - g.x), t: 0, seed, seconds, radius, end: OUT + seconds, caught: new Map(), surge: false, hums: 0, jerks });
     this.hold.play('charge', g);
     return true;
   }
@@ -173,18 +199,21 @@ export class Pulse {
     this.board = board;
     this.now += dt;
     for (const s of this.shots) {
+      for (const c of s.caught.values()) if (c.big && c.until < s.end && s.t < c.until && s.t + dt >= c.until && show.monsters.has(c.id)) this.hold.play('fall', { x: s.x, y: s.y }, 0.5);
       const was = s.t, passed = (at: number): boolean => was < at && s.t >= at;
       s.t += dt;
-      if (passed(PULSE.waves)) {
-        this.hold.play('thump', s.gun);
-        this.stage.shove('mortar', Math.cos(s.way), Math.sin(s.way));
+      if (passed(HIT)) {
+        this.hold.play('draw', s);
+        // Two that strike together darken the place once.
+        s.surge = this.now - this.surged > SURGE.apart;
+        if (s.surge) this.surged = this.now;
       }
-      if (passed(HIT)) this.hold.play('draw', s);
       if (s.t >= OUT && s.t < s.end) {
         this.take(s, board, show);
-        if (passed(OUT)) this.stand(s);
-        if (s.t >= OUT + s.swells * SWELL.every && s.end - s.t > 0.2) {
-          s.swells++;
+        if (passed(OUT)) this.hold.play('seize', s);
+        if (s.jerks.some((j) => passed(j.at))) this.hold.play('wrench', s);
+        if (s.t >= OUT + s.hums * HUM && s.end - s.t > 0.2) {
+          s.hums++;
           this.hold.play('swell', s);
         }
       }
@@ -216,18 +245,6 @@ export class Pulse {
     if (was >= 0 && was < PULSE.chip + PULSE.push && g.over >= PULSE.chip + PULSE.push) this.hold.play('click', g);
   }
 
-  /** The field is there at once: the sand rises, the lamps of the base sink. */
-  private stand(s: Shot): void {
-    if (this.now - this.surged > SURGE.apart) {
-      s.surge = true;
-      this.surged = this.now;
-    }
-    const start = this.now - s.t;
-    // Few grains hang over the bodies: they must stay readable.
-    const bodies = [...s.caught.values()].flatMap((c) => { const v = this.show?.monsters.get(c.id); return v ? [{ x: v.x, y: v.y, r: c.big ? 0.95 : 0.42 }] : []; });
-    const bare = (x: number, y: number): boolean => !bodies.some((b) => Math.abs(b.x - x) < b.r && Math.hypot(b.x - x, b.y - y) < b.r) || hash2(Math.floor(x * 31), Math.floor(y * 31), 5) < 0.12;
-    this.sand.raise(s, s.way, s.radius, s.seed * 31, (a) => this.edge(s, a), start + OUT, start + s.end, (x, y) => !this.aboard(x, y) && !this.rock(Math.floor(x), Math.floor(y)) && bare(x, y));
-  }
   private edge(s: Shot, angle: number): number {
     return s.radius * edgeAt(angle, s.seed * 5.3);
   }
@@ -242,15 +259,44 @@ export class Pulse {
       if (far > s.radius * 1.15 || far > this.edge(s, Math.atan2(dy, dx))) continue;
       const big = (board.cfg.monsters[m.def]?.size ?? 1) >= 3, until = big ? Math.min(s.end, s.t + s.seconds * HELD.big) : s.end, own = (k: number): number => hash2(m.id, s.seed, k);
       const sees = until + 0.03 + 0.12 * own(1), wakes = Math.max(sees + 0.06, until + HELD.wakes * (0.5 + 0.5 * own(2)));
-      s.caught.set(m.id, { id: m.id, big, from: s.t, until, sees, wakes });
+      s.caught.set(m.id, { id: m.id, big, from: s.t, until, sees, wakes, high: big ? LIFT.big : heightOf(m.id, far / s.radius), drift: [0, 0] });
       fresh.push({ id: m.id, after: HELD.slows, seconds: wakes - 0.1 - s.t - HELD.slows });
     }
-    if (fresh.length > 0) this.hold.stun(fresh);
+    if (fresh.length === 0) return;
+    this.spread(s, show, new Set(fresh.map((f) => f.id)));
+    this.hold.stun(fresh);
+  }
+
+  /** Finds a place in the air for those just caught: apart from each other, and clear of a big one. */
+  private spread(s: Shot, show: Show, fresh: ReadonlySet<number>): void {
+    const all = [...s.caught.values()].flatMap((c) => { const v = show.monsters.get(c.id); return v ? [{ c, x: v.x, y: v.y, dx: c.drift[0], dy: c.drift[1], most: APART.far as number }] : []; });
+    const moves = all.filter((q) => fresh.has(q.c.id) && !q.c.big);
+    for (const q of moves) [q.dx, q.dy] = [(hash2(q.c.id, s.seed, 7) - 0.5) * 0.5, (hash2(q.c.id, s.seed, 8) - 0.5) * 0.5];
+    // Plain sums, for a hundred may be caught in one moment.
+    for (let round = 0; round < 24; round++) for (const p of moves) {
+      for (const q of all) {
+        const want = q.c.big ? APART.big : APART.small, dx = p.x + p.dx - q.x - q.dx, dy = p.y + p.dy - q.y - q.dy, square = dx * dx + dy * dy;
+        if (square >= want * want || q === p) continue;
+        if (q.c.big) p.most = APART.most;
+        const far = Math.max(0.05, Math.sqrt(square)), k = ((want - far) / far) * (q.c.big ? 0.5 : 0.35);
+        p.dx += dx * k;
+        p.dy += dy * k;
+      }
+      const long = Math.sqrt(p.dx * p.dx + p.dy * p.dy);
+      if (long > p.most) {
+        p.dx *= p.most / long;
+        p.dy *= p.most / long;
+      }
+    }
+    for (const q of moves) q.c.drift = [q.dx, q.dy];
+    for (const { c, x, y } of all) if (this.aboard(x + c.drift[0], y + c.drift[1])) c.drift = [0, 0];
   }
 
   /** What the fields do to each of them now; where two hold the same one, the stronger has the word. */
   private bind(show: Show): void {
     const seen = new Set<number>();
+    for (const id of this.drawn) { const v = show.monsters.get(id); if (v) v.held = null; }
+    this.drawn.clear();
     for (const s of this.shots) for (const c of s.caught.values()) {
       const v = show.monsters.get(c.id);
       if (!v) continue;
@@ -260,21 +306,72 @@ export class Pulse {
         if (first) v.held = null;
         continue;
       }
-      const slow = 1 - smoothstep(0, HELD.slows, s.t - c.from), free = smoothstep(c.wakes - 0.12, c.wakes, s.t), press = smoothstep(0.05, HELD.slows + 0.08, s.t - c.from) * (1 - smoothstep(c.until, c.wakes, s.t));
-      const [dx, dy] = [v.x - s.x, v.y - s.y], [cw, sw] = [Math.cos(s.way), Math.sin(s.way)];
+      const since = s.t - c.from, slow = 1 - smoothstep(0, HELD.slows, since), free = smoothstep(c.wakes - 0.12, c.wakes, s.t);
+      // All that stood there are plucked up in one moment; let go they drop, land hard and flat, and gather themselves.
+      const up = this.hangs(s, c.from, c.until), lands = s.t - c.until - LIFT.drops, lift = Math.min(1, smoothstep(0, LIFT.rises, since)) * (1 - smoothstep(c.until + LIFT.drops * 0.5, c.wakes, s.t));
+      const [gx, gy, leans, to] = this.gathers(s, v, c.big), [px, py, jerk, way] = this.wrench(s), [pull, pullTo] = leans > jerk * up ? [leans, to] : [jerk * up, way], high = c.high * up;
       const mine = {
-        pace: Math.max(slow, free), press, eyes: mix(mix(1, HELD.eyes, smoothstep(0, 0.12, s.t - c.from)), 1, smoothstep(c.sees - 0.03, c.sees, s.t)),
-        sheen: (c.big ? 0.4 : 1) * mix(1, 0.4, this.sun) * press * (s.t < s.end ? 1 : 0) * crestAt(dx * cw + dy * sw, dy * cw - dx * sw, s.t - OUT),
+        pace: Math.max(slow, free), press: lands > -0.02 ? smoothstep(-0.02, 0.01, lands) * (1 - smoothstep(0.07, 0.24, lands)) : 0, lift: c.big ? 0.55 * lift : lift, up: high,
+        eyes: mix(mix(1, HELD.eyes, smoothstep(0, 0.12, since)), 1, smoothstep(c.sees - 0.03, c.sees, s.t)), sheen: 0.07 * this.look.rim * up,
+        // It hangs over its place as seen from the camera, which looks down a little aslant, drifts out of its rank, and is wrenched with all the others; dropped, it comes down where it stood.
+        dx: gx + (c.drift[0] + px) * up, dy: gy + (c.drift[1] + py) * up + high * ASLANT, pull, pullTo,
       };
       const other = first ? null : v.held;
-      v.held = other ? { pace: Math.min(other.pace, mine.pace), press: Math.max(other.press, mine.press), eyes: Math.min(other.eyes, mine.eyes), sheen: Math.max(other.sheen, mine.sheen) } : mine;
+      v.held = other ? { pace: Math.min(other.pace, mine.pace), press: Math.max(other.press, mine.press), lift: Math.max(other.lift, mine.lift), up: Math.max(other.up, mine.up), eyes: Math.min(other.eyes, mine.eyes), sheen: Math.max(other.sheen, mine.sheen), dx: other.dx, dy: other.dy, pull: other.pull, pullTo: other.pullTo } : mine;
+    }
+    for (const s of this.shots) {
+      if (s.t <= HIT || s.t >= OUT + DRAWN.fades) continue;
+      for (const [id, v] of show.monsters) {
+        if (seen.has(id) || this.drawn.has(id) || this.aboard(v.x, v.y)) continue;
+        const [dx, dy, pull, pullTo] = this.gathers(s, v, (this.board?.cfg.monsters[v.def]?.size ?? 1) >= 3);
+        if (pull < 0.002) continue;
+        this.drawn.add(id);
+        v.held = { pace: 1, press: 0, lift: 0, up: 0, eyes: 1, sheen: 0, dx, dy, pull, pullTo };
+      }
     }
   }
 
-  private rock(x: number, y: number): boolean {
-    const board = this.board, kind = board?.d.land[y * board.d.width + x] ?? 0;
-    return kind > 0 && Object.values(board?.cfg.terrain ?? {})[kind - 1]?.blocksMove === true;
+  /** How far space draws one toward the middle now: tiles along x and y, how far it leans, 0-1, and which way. */
+  private gathers(s: Shot, v: Spot, big: boolean): [number, number, number, number] {
+    const a = s.t - HIT, [dx, dy] = [s.x - v.x, s.y - v.y], far = Math.hypot(dx, dy), u = far / (s.radius * DRAWN.out);
+    if (a <= 0 || a >= PRESS.draw + DRAWN.fades || u >= 1 || far < 0.01) return [0, 0, 0, 0];
+    const k = smoothstep(0, PRESS.draw * 0.8, a) * (1 - smoothstep(PRESS.draw, PRESS.draw + DRAWN.fades, a)) * Math.sin(Math.PI * u ** 0.8) * (this.calm ? 0.5 : 1) * (big ? 0.4 : 1), by = Math.min(DRAWN.by, far * 0.5) * k;
+    return [(dx / far) * by, (dy / far) * by, DRAWN.leans * k, Math.atan2(dy, dx)];
   }
+  /** 0-1: how far what was plucked up at `from` hangs over the ground: it is there in a blink, a hair too high, stands, and drops at `until`. */
+  private hangs(s: Shot, from: number, until: number): number {
+    const u = clamp01((s.t - from) / LIFT.rises), down = clamp01((s.t - until) / LIFT.drops);
+    return (1 - (1 - u) ** 3 + 0.16 * Math.sin(u * Math.PI) * u) * (1 - down * down);
+  }
+  /** What the common jerk does now: tiles along x and y, how hard it pulls, 0-1, and which way. They creep back to where they hung. */
+  private wrench(s: Shot): [number, number, number, number] {
+    let [x, y, pull, way] = [0, 0, 0, 0];
+    for (const j of s.jerks) {
+      const u = s.t - j.at;
+      if (u < 0 || u > 1.6) continue;
+      const by = j.by * (smoothstep(0, WRENCH.snap, u) + 0.18 * Math.sin(Math.PI * clamp01(u / 0.16))) * (1 - smoothstep(0.35, 1.5, u)), hard = smoothstep(0, WRENCH.snap * 0.7, u) * (1 - smoothstep(0.12, WRENCH.trails, u)) * Math.min(1, j.by / 0.42);
+      x += Math.cos(j.way) * by;
+      y += Math.sin(j.way) * by;
+      if (hard > pull) [pull, way] = [hard, j.way];
+    }
+    return [x, y, pull, way];
+  }
+  /** One that breaks while it is held: its pieces hang where they are, and come down with all the rest. Says how fast its time goes. */
+  halts(g: Dying): number {
+    if (g.age < 0) return 1;
+    for (const s of this.shots) {
+      const [dx, dy] = [g.x - s.x, g.y - s.y], far = Math.hypot(dx, dy);
+      if (s.t < OUT || far > s.radius * 1.15 || (g.loose === undefined && (s.t >= s.end || far > this.edge(s, Math.atan2(dy, dx))))) continue;
+      g.loose = 1;
+      const up = this.hangs(s, OUT, s.end), [px, py] = this.wrench(s);
+      g.up = heightOf(g.id, far / s.radius) * up;
+      g.pulled = [px * up, py * up];
+      return s.t >= s.end ? 1 : g.age < LIFT.breaks ? 1 : 0;
+    }
+    g.up = 0;
+    return 1;
+  }
+
   private aboard(x: number, y: number): boolean {
     const d = this.board?.d;
     return d !== undefined && d.deck[Math.floor(y) * d.width + Math.floor(x)] === 1;
@@ -287,11 +384,19 @@ export class Pulse {
   get sag(): number {
     if (this.calm) return 0;
     const sink = (t: number): number => SURGE.by * smoothstep(0, SURGE.down, t) * (1 - smoothstep(SURGE.down + SURGE.stay, SURGE.down + SURGE.stay + SURGE.up, t));
-    return this.shots.reduce((most, s) => (s.surge ? Math.max(most, sink(s.t - OUT)) : most), 0);
+    return this.shots.reduce((most, s) => (s.surge ? Math.max(most, sink(s.t - HIT)) : most), 0);
   }
-  /** 0-1: how strongly the field of a shot stands. It is there at once and gone at once. */
-  private stands(s: Shot): number {
-    return smoothstep(OUT - 0.02, OUT + 0.14, s.t) * (1 - smoothstep(s.end - 0.02, s.end + 0.06, s.t));
+  /** 0-1: how much of its searchlight is left: sucked into the place it goes out, and stays low while the field stands. */
+  private given(g: Gun): number {
+    return this.shots.reduce((least, s) => {
+      if (s.gun !== g || s.t < HIT) return least;
+      const out = this.calm ? mix(1, DIMMED, smoothstep(HIT, OUT + 0.3, s.t)) : s.t < OUT ? 1 - smoothstep(HIT + 0.07, OUT, s.t) : DIMMED * smoothstep(OUT + 0.05, OUT + 0.5, s.t);
+      return Math.min(least, mix(out, 1, smoothstep(s.end, s.end + 0.06, s.t)));
+    }, 1);
+  }
+  /** 0-1: how wide its light is: it is drawn together before it goes out. */
+  private narrows(g: Gun): number {
+    return this.calm ? 1 : this.shots.reduce((least, s) => (s.gun === g && s.t >= HIT && s.t < OUT ? Math.min(least, 1 - 0.85 * smoothstep(HIT, OUT - 0.02, s.t)) : least), 1);
   }
   private glass(g: Gun): [number, number, number] {
     const { ahead, side, up } = PLAN.lamp, [c, s] = [Math.cos(g.aim), Math.sin(g.aim)];
@@ -310,10 +415,10 @@ export class Pulse {
     this.calm = calm;
     const dark = 1 - this.sun;
     for (const g of this.guns) {
-      const k = this.power(g) * dark, [x, h, y] = this.glass(g), { look, lock } = g;
+      const k = this.power(g) * this.given(g) * dark, [x, h, y] = this.glass(g), { look, lock } = g;
       if (k < 0.02) continue;
       // It weighs more than the lamps of the base only while it holds a place: then it throws a shadow.
-      rig.cone(9000 + g.i, x + Math.cos(g.aim) * 0.5, h, y + Math.sin(g.aim) * 0.5, look.x, GROUND_Y + 0.35, look.y, LOCK, k * lock, 3);
+      rig.cone(9000 + g.i, x + Math.cos(g.aim) * 0.5, h, y + Math.sin(g.aim) * 0.5, look.x, GROUND_Y + 0.35, look.y, this.narrows(g) < 1 ? { ...LOCK, angle: LOCK.angle * this.narrows(g) } : LOCK, k * lock, 3);
       const idle = k * (1 - lock), [c, s] = [Math.cos(g.aim) * 0.45, Math.sin(g.aim) * 0.45];
       if (idle > 0.02) rig.line(look.x - c, GROUND_Y + IDLE.high, look.y - s, look.x + c, GROUND_Y + IDLE.high, look.y + s, IDLE.spot, COLD, IDLE.k * idle);
       // What the lens scatters lies on its own wings.
@@ -322,9 +427,6 @@ export class Pulse {
     for (const s of this.shots) {
       const { gun: g } = s, [x, h, y] = this.mouth(g), face = this.wings(s);
       if (face > 0.02) rig.flash(x + Math.cos(g.aim) * 0.5, h + 0.3, y + Math.sin(g.aim) * 0.5, 4.2, PALE, 3.2 * face);
-      // By night the air over the place glows, very faintly and evenly.
-      const k = this.stands(s) * dark, [c, d] = [Math.cos(s.way + 0.9) * s.radius * 0.42, Math.sin(s.way + 0.9) * s.radius * 0.42];
-      if (k > 0.02) for (const side of [-1, 1]) rig.flash(s.x + c * side, GROUND_Y + 2.2, s.y + d * side, s.radius * 1.6, STAY, 2.3 * s.radius * k);
     }
   }
 
@@ -336,8 +438,7 @@ export class Pulse {
     for (const g of this.guns) {
       const s = this.shots.find((q) => q.gun === g && q.t < q.end + 0.1), t = s?.t ?? 99, breath = 0.62 + 0.38 * Math.sin(this.now * 1.5 + g.i);
       const full = this.wings(s), white = s ? 1 - smoothstep(OUT, OUT + 0.5, t) : 0, pours = s !== undefined && t > OUT;
-      // While it pours, each swell leaves the middle of the wings a little brighter.
-      const lit = [0, 1, 2].map((i) => full * (pours && !calm ? 0.86 + 0.14 * crestAt(-i * 0.5, 0, t) : 1) * smoothstep(0.02 + i * 0.03, 0.08 + i * 0.04, t));
+      const lit = [0, 1, 2].map((i) => full * (pours && !calm ? 0.9 + 0.1 * Math.sin(t * 5 - i) : 1) * smoothstep(0.02 + i * 0.03, 0.08 + i * 0.04, t));
       const kick = t < PULSE.waves ? 0 : t < 3 ? Math.exp(-(t - PULSE.waves) * 7) * Math.cos((t - PULSE.waves) * 15) : 0;
       // The chip is drained while it pours; burnt it lies there dark until another one is pushed in.
       const drained = s ? clamp01((t - OUT) / s.seconds) : 1, waits = g.t < 0 || g.over < 0 || g.over < PULSE.chip - 0.4, spent = g.over >= 0 && g.t < 90;
@@ -348,84 +449,71 @@ export class Pulse {
         kick, lamp: this.power(g) * (0.72 + 0.28 * g.lock),
       });
       // The thin shaft of its light in the air, by night only.
-      const beam = (1 - sun) * this.power(g) * (1 - 0.55 * g.lock) * 0.17, [x, h, y] = this.glass(g), wide = mix(0.95, 1.5, g.lock);
-      if (beam > 0.004) rays.put(LINE.shaft, x, h, y, g.look.x + Math.cos(g.aim) * 0.5 * (1 - g.lock), ground + 0.15, g.look.y + Math.sin(g.aim) * 0.5 * (1 - g.lock), 0.13, wide, COLD.r * beam, COLD.g * beam, COLD.b * beam, 0, 0, g.i, 0.2);
+      const beam = (1 - sun) * this.power(g) * this.given(g) * (1 - 0.55 * g.lock) * 0.17, [x, h, y] = this.glass(g), wide = mix(0.95, 1.5, g.lock);
+      if (beam > 0.004) rays.put(LINE.shaft, x, h, y, g.look.x + Math.cos(g.aim) * 0.5 * (1 - g.lock), ground + 0.15, g.look.y + Math.sin(g.aim) * 0.5 * (1 - g.lock), 0.13, wide * this.narrows(g), COLD.r * beam, COLD.g * beam, COLD.b * beam, 0, 0, g.i, 0.2);
       const halo = this.power(g) * mix(0.16, 0.05 + 0.16 * g.lock, sun);
       brush.disc(x, h + 0.02, y, 0.62, COLD.r * halo, COLD.g * halo, COLD.b * halo);
       // The faint light of the chip on the iron round it.
       if (g.loaded >= 1) brush.disc(g.x - Math.cos(g.aim) * PLAN.socket.back, WALL_H + PLAN.socket.up + 0.08, g.y - Math.sin(g.aim) * PLAN.socket.back, 0.62, 0.055 * breath, 0.034 * breath, 0.16 * breath);
     }
     model.end();
-    rays.end();
-    this.sand.draw(this.now, ground, sun);
-    press.begin(mix(0.02, 0.034, sun) * (calm ? 0.5 : 1));
+    press.begin(sun);
     for (const s of this.shots) this.drawShot(s, brush, ground, sun);
+    rays.end();
     press.end();
   }
 
   private drawShot(s: Shot, brush: Strokes, ground: number, sun: number): void {
-    const { press } = this;
-    const { gun: g, t } = s;
-    const h = (i: number, k: number): number => hash2(i, s.seed, k);
-    const [x0, h0, y0] = this.mouth(g), long = Math.max(0.6, Math.hypot(s.x - x0, s.y - y0)), way = Math.atan2(s.y - y0, s.x - x0);
-    const [ca, sa] = [Math.cos(way), Math.sin(way)], half = halfOf(long);
+    const { t } = s, a = t - HIT, b = t - OUT, f = t - s.end, h = (i: number, k: number): number => hash2(i, s.seed, k);
+    if (a < 0) return;
     const dust = DUST.night.map((v, i) => mix(v, DUST.day[i] as number, sun)) as [number, number, number];
     const puff = (x: number, up: number, y: number, size: number, alpha: number, turn: number, seed: number): void => {
+      size *= 1.4 - 0.3 * sun; // by night wide and thin: single puffs would be seen
+      alpha *= 0.45 + 0.55 * sun;
       brush.smoke(x, up, y, size, dust, 1.05, alpha, turn, seed, 0.6);
-      // In the black of night it has a faint grey of its own, or nobody would see where the air went.
-      if (sun < 0.9) brush.fire(x, up, y, size, DUST.seen[0] * (1 - sun), DUST.seen[1] * (1 - sun), DUST.seen[2] * (1 - sun), alpha, turn, seed);
+      // In the black of night it has a faint grey of its own.
+      if (sun < 0.9) brush.fire(x, up, y, size, ...(DUST.seen.map((v) => v * 0.6 * (1 - sun)) as [number, number, number]), alpha, turn, seed);
     };
-    const run = t - PULSE.waves, seed = s.seed * 5.3, stands = this.stands(s), edge = Math.max(0.5, long - s.radius * 0.75);
-    // It takes hold: the air in the beam trembles. Then the pulse is poured along it, up to the field and into it.
-    press.tremble(x0, h0, y0, way, long, ground + 0.45, half * 0.6, this.now, seed, smoothstep(0.02, 0.1, t) * (1 - smoothstep(HIT, OUT + 0.1, t)));
-    press.pour(x0, h0, y0, way, edge, mix(h0, ground + 0.45, edge / long), halfOf(edge), t - OUT - (long - edge) / SWELL.apart * -SWELL.every, seed, smoothstep(0, PRESS.flight, run) * (1 - smoothstep(s.end - 0.02, s.end + 0.06, t)));
-    // What it blows off the top of its own wall.
-    if (run > 0 && run < 0.7) {
-      brush.from(false);
-      const k = run / 0.7;
-      for (let i = 0; i < 7; i++) {
-        const side = (h(i, 11) - 0.5) * 1.1, d = 0.3 + 0.5 * (1 - (1 - k) ** 3) * (0.6 + h(i, 12));
-        puff(g.x + ca * d - sa * side, WALL_H + 0.1 + 0.2 * k, g.y + sa * d + ca * side, 0.18 + 0.42 * k, 0.4 * (1 - k) ** 1.6, i, i + s.seed);
-      }
-    }
     brush.from(true);
-    // Dust that is dragged along through the light, low over the heads.
-    if (run > 0 && run < 0.6) for (let i = 0; i < 26; i++) {
-      const b = run - 0.1 * h(i, 61), k = b / 0.5;
-      if (b < 0 || k >= 1) continue;
-      const go = 1 - (1 - Math.min(1, b / (PRESS.flight * 1.5))) ** 1.8, far = Math.min(long, (0.25 + 0.95 * h(i, 62)) * long * go + 0.2), side = (h(i, 63) + h(i, 64) - 1) * 1.1 * mix(PRESS.mouth, half, far / long);
-      puff(x0 + ca * far - sa * side, ground + 0.5 + 0.25 * h(i, 65), y0 + sa * far + ca * side, 0.16 + 0.2 * h(i, 66) + 0.4 * k, 0.4 * smoothstep(0, 0.04, b) * (1 - k) ** 1.6, i + b * 2, i * 3 + s.seed);
+    // At the end the bending snaps back through nothing, once.
+    const back = clamp01(f / PRESS.falls), hold = f < 0 ? smoothstep(-0.02, 0.12, b) : (1 - back) * Math.cos(back * 4.2), [wx, wy, pull] = this.wrench(s), up = this.hangs(s, OUT, s.end);
+    // Whoever hangs near, in whichever field: where two overlap both show the same bodies and shadows.
+    const held = this.shots.flatMap((q) => [...q.caught.values()].filter((c) => q === s || !s.caught.has(c.id))).flatMap((c) => { const v = this.show?.monsters.get(c.id); return v?.held && v.held.up > 0.1 && Math.hypot(v.x - s.x, v.y - s.y) < s.radius * 1.5 + 2 ? [{ x: v.x + v.held.dx, y: v.y + v.held.dy, wide: c.big ? 1.5 : 0.72, high: v.held.up, shade: c.big ? SHADOW.big : SHADOW.wide }] : []; });
+    this.press.grip(s.x + wx * 0.8, ground + 0.4, s.y + wy * 0.8, s.radius, s.seed * 5.3, Math.max(0, b), hold * (1 + 0.7 * pull), this.look.rim * mix(0.8, 1, up) * (1 + 0.5 * pull), this.look.folds * (1 + 0.6 * pull), held, SHADOW.away);
+
+    // Dust that was in the air anyway: drawn in a little, then it stands as if cut out of the moment, and sinks at the end.
+    const specks = Math.round(mix(SPECKS.few, SPECKS.many, clamp01((s.radius - 3) / 1.5)) * (this.lean ? 0.4 : 1)), seen = smoothstep(0, 0.1, a) * (1 - smoothstep(0, 0.5, f));
+    if (seen > 0.01) for (let i = 0; i < specks; i++) {
+      const w = h(i, 2) * TAU, far = this.edge(s, w) * Math.sqrt(h(i, 3)) * (1.25 - 0.25 * smoothstep(0, PRESS.draw, a)), x = s.x + Math.cos(w) * far + wx, y = s.y + Math.sin(w) * far + wy;
+      if (this.aboard(x, y)) continue;
+      const high = ground + (0.25 + 1.5 * h(i, 4)) * (1 - 0.6 * clamp01(f / 0.5)), size = 0.05 + 0.09 * h(i, 5) ** 2;
+      brush.smoke(x, high, y, size, dust, 1.5, 0.85 * seen, h(i, 6) * TAU, i, 0.6);
+      if (sun < 0.9 && this.look.folds > 0) brush.fire(x, high, y, size, 0.1 * (1 - sun), 0.08 * (1 - sun), 0.19 * (1 - sun), 0.6 * seen, h(i, 6) * TAU, i);
     }
-    const a = t - HIT, b = t - OUT, f = t - s.end;
-    if (a < 0) return;
-    // Air and dust are drawn in for a blink.
-    press.draw(s.x, ground + 0.4, s.y, s.radius * 0.95, seed, smoothstep(0, 0.07, a) * (1 - smoothstep(0, 0.08, b)));
-    if (b < 0.12) for (let i = 0; i < 46; i++) {
-      const w = h(i, 21) * TAU, k = clamp01(a / PRESS.draw), d = s.radius * (0.3 + 0.62 * h(i, 22)) * (1 - 0.3 * k * k);
-      if (!this.aboard(s.x + Math.cos(w) * d, s.y + Math.sin(w) * d)) puff(s.x + Math.cos(w) * d, ground + 0.12 + 0.1 * k, s.y + Math.sin(w) * d, 0.2 + 0.25 * h(i, 23), 0.45 * smoothstep(0, 0.5, k) * (1 - smoothstep(0, 0.12, b)), w, i + s.seed);
-    }
-    press.field(s.x, ground + 0.4, s.y, way, s.radius, b, seed, stands);
-    // The sand strikes the ground: a small puff here and there, nothing runs outward.
-    if (f > 0.14 && f < 0.75) for (let i = 0, n = Math.round(5.5 * s.radius ** 2); i < n; i++) {
-      const w = h(i, 33) * TAU, d = Math.sqrt(h(i, 34)) * this.edge(s, w) * 0.97, k = (f - 0.14 - 0.08 * h(i, 35)) / 0.5, [x, y] = [s.x + Math.cos(w) * d, s.y + Math.sin(w) * d];
-      if (k > 0 && k < 1 && !this.aboard(x, y)) puff(x, ground + 0.07 + 0.1 * k, y, 0.22 + 0.36 * k, 0.4 * smoothstep(0, 0.12, k) * (1 - k) ** 1.4, w, i + s.seed);
+    // Each lands with one small puff, and nothing more.
+    for (const c of s.caught.values()) {
+      const v = this.show?.monsters.get(c.id), k = (t - c.until - LIFT.drops) / 0.55;
+      if (!v || k <= 0 || k >= 1 || this.aboard(v.x, v.y)) continue;
+      for (let j = 0; j < (this.lean ? 3 : 6); j++) {
+        const w = (j + 0.8 * hash2(c.id, j, 50)) * 1.05, d = (c.big ? 0.95 : 0.36) + 0.5 * Math.sqrt(k) * (0.6 + 0.8 * hash2(c.id, j, 51));
+        puff(v.x + Math.cos(w) * d, ground + 0.08, v.y + Math.sin(w) * d, (c.big ? 0.9 : 0.48) * (0.7 + 1.1 * Math.sqrt(k)), 0.7 * (1 - k) ** 1.4, w, c.id + j);
+      }
     }
   }
 
   meshes(): THREE.Object3D[] {
-    return [this.model, this.press.mesh, this.rays.mesh, this.sand.mesh];
+    return [this.model, this.press.mesh, this.rays.mesh];
   }
   over(): boolean {
     return this.press.used;
   }
   dispose(): void {
     this.free();
-    this.sand.dispose();
     this.model.removeFromParent();
     this.model.dispose();
     this.press.dispose();
     this.rays.dispose();
   }
 }
-/** The widest field the sand has grains for. */
-export const WIDEST = SAND.widest;
+/** The widest field it is made for. */
+export const WIDEST = 4.5;
