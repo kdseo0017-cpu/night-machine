@@ -1340,6 +1340,7 @@ function blocks(seed: number): boolean {
     { name: 'a raid', orders: [{ type: 'debug.raid', count: 8 }], done: () => fell && sent > 0 && !b.raid },
     { name: 'mended', orders: [{ type: 'lever.set', down: false }, { type: 'debug.goods', item: 'stone', amount: 60 }], done: () => stands(at(left + 1, top)) },
     { name: 'taken away', orders: [{ type: 'demolish.order', tile: last }], done: () => !stands(at(left + 1, top)) && Object.values(map.mount).every((m) => m.def !== gun) },
+    { name: 'put there without a price', orders: [{ type: 'debug.build', tile: at(left + 1, top), def: gun }], done: () => stands(at(left + 1, top)) },
   ];
   const seenBefore = nothingKnown();
   let now = 0;

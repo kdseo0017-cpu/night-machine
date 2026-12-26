@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig } from '../../src/config';
 import { Recorder, hashWorld, loadWorld, saveWorld } from '../../src/core';
 import { createGameSim } from '../../src/sim';
+import { readBattle } from '../../src/sim/battle/battle';
 import { checkBattle } from '../../src/sim/battle/invariants';
 import type { GameCommand } from '../../src/sim/types';
 import { battleBot } from '../bots/battlebots';
@@ -65,6 +66,17 @@ describe('the arena', () => {
       }
       const { sim, world } = stage(layout, { shard: 12 }, 'north', 3);
       expect(checkBattle(world, sim.config, false)).toEqual([]);
+    }
+    // Nobody on a firing step is walled in: no monster could get at them, and the raid would stand still.
+    for (const count of [1, 2, 3]) {
+      const layout = layoutFrom({ ...PLAIN, modules: 2, turrets: { [def]: count } });
+      const { sim, world } = stage(layout, { shard: 1 }, 'north', 3);
+      const { d, b } = readBattle(sim, world)!;
+      const { width } = world.state.map;
+      const [first, ...others] = b.otters.map((o) => o.y * width + o.x) as [number, ...number[]];
+      const reached = [first];
+      for (const t of reached) for (const n of [t - 1, t + 1, t - width, t + width]) if ((d.ground[n] === 1 || world.state.map.base[String(n)]?.door) && !reached.includes(n)) reached.push(n);
+      expect([reached.length > size, others.filter((t) => !reached.includes(t))]).toEqual([true, []]);
     }
     // An exact place, and one that is not all on the deck.
     expect(layoutFrom({ ...PLAIN, turrets: { [def]: [[3, 1]] } }).mount).toEqual([{ x: 3, y: 1, def, wrecked: false }]);

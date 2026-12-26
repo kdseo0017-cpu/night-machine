@@ -270,11 +270,11 @@ export function layoutFrom(setup: Setup): Layout {
   const steps = setup.steps === 'corners' ? corners : setup.steps;
   const mount: Standing[] = [];
   const counts: Counts = {};
-  /** The blocks of large guns keep off steps, the generator, other blocks and whatever lies before a door. */
+  /** The blocks of large guns keep off steps and the way to them, the generator, other blocks and whatever lies before a door. */
   const heart = battle.start.objects.filter((o) => battle.objects[o.def]?.fuelStore).flatMap((o) => footprint(battle.objects[o.def]!, (o.y + 100) * 1000 + o.x + 100, o.turned, 1000).map((t): Spot => [(t % 1000) - 100, Math.floor(t / 1000) - 100]));
   const is = (list: readonly Spot[], x: number, y: number): boolean => list.some(([p, q]) => p === x && q === y);
   const taken = (x: number, y: number): boolean =>
-    is(steps, x, y) || is(heart, x, y) || base.some((b) => b.x === x && b.y === y) || TURNS.some(([dx, dy]) => is(doors, x + dx, y + dy)) || mount.some((m) => is(blockOf(m.def, [m.x, m.y]), x, y));
+    is(steps, x, y) || TURNS.some(([dx, dy]) => is(steps, x + dx, y + dy)) || is(heart, x, y) || base.some((b) => b.x === x && b.y === y) || TURNS.some(([dx, dy]) => is(doors, x + dx, y + dy)) || mount.some((m) => is(blockOf(m.def, [m.x, m.y]), x, y));
   const onBlock = (def: string, spot: Spot): void => {
     for (const [x, y] of blockOf(def, spot)) {
       if (!within(mods, x, y)) throw new Error(`turrets: ${def} at ${spot.join()} is not all on the deck`);
@@ -299,7 +299,7 @@ export function layoutFrom(setup: Setup): Layout {
   const objects: Layout['objects'] = steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }));
   // Where the block of a large gun has taken their usual place, the rack and the otters stand at the next free one.
   const inner = Array.from({ length: (size - 2) ** 2 }, (_, i): Spot => [1 + (i % (size - 2)), 1 + Math.floor(i / (size - 2))]);
-  const free = (list: readonly Spot[]): Spot[] => [...list, ...inner].filter(([x, y], i, all) => !taken(x, y) && all.findIndex(([p, q]) => p === x && q === y) === i);
+  const free = (list: readonly Spot[]): Spot[] => [...list, ...inner].filter(([x, y], i, all) => !is(steps, x, y) && !is(heart, x, y) && !base.some((b) => b.x === x && b.y === y) && all.findIndex(([p, q]) => p === x && q === y) === i);
   if (otters.arms === 'rack') {
     const [x, y] = free([[2, 1]])[0] as Spot;
     objects.push({ def: 'gearRack', x, y, turned: false });
@@ -321,10 +321,34 @@ export function layoutFrom(setup: Setup): Layout {
   };
 }
 
-/** Those of a list of things that find room on the deck between what stands there already. */
+/** Into how many parts walls and things divide the firing steps: nobody walks from one part to another. */
+function stepsApart({ base, objects, joined }: Pick<Layout, 'base' | 'objects' | 'joined'>): number {
+  const mods: Spot[] = [[0, 0], ...joined.map((m): Spot => [m.x, m.y])];
+  const key = (x: number, y: number): number => (y + 100) * 1000 + x + 100;
+  const closed = new Set(base.filter((b) => !battleConfig.buildings[b.def]?.door).map((b) => key(b.x, b.y)));
+  for (const o of objects) if (battle.objects[o.def]?.blocksMove) for (const t of footprint(battle.objects[o.def]!, key(o.x, o.y), o.turned, 1000)) closed.add(t);
+  const seen = new Set<number>();
+  let parts = 0;
+  for (const step of objects.filter((o) => battle.objects[o.def]?.firingStep)) {
+    if (seen.has(key(step.x, step.y))) continue;
+    parts++;
+    const open: Spot[] = [[step.x, step.y]];
+    for (const [x, y] of open) {
+      if (seen.has(key(x, y)) || closed.has(key(x, y)) || !within(mods, x, y)) continue;
+      seen.add(key(x, y));
+      for (const [dx, dy] of TURNS) open.push([x + dx, y + dy]);
+    }
+  }
+  return parts;
+}
+
+/** Those of a list of things that find room on the deck between what stands there already, and leave the way to every firing step open. */
 function fitting(things: Layout['objects'], layout: Pick<Layout, 'base' | 'objects' | 'joined'>): Layout['objects'] {
   const out: Layout['objects'] = [];
-  for (const o of things) if (layoutProblem({ ...layout, objects: [...layout.objects, ...out, o] }) === null) out.push(o);
+  for (const o of things) {
+    const next = { ...layout, objects: [...layout.objects, ...out, o] };
+    if (layoutProblem(next) === null && stepsApart(next) <= stepsApart({ ...layout, objects: [...layout.objects, ...out] })) out.push(o);
+  }
   return out;
 }
 
