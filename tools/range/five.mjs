@@ -4,7 +4,7 @@
 //        [--size=1680x1050] [--width=840] [--page=dist/together.html] [--against=<another page>] [--out=dist/five] [--jobs=3]
 //        [--title=...] [--all]
 //
-// `--against` = the page from before: its row stands above the present one. Same seed, same steps, held clock and chance
+// `--against` = the page from before: its row stands above the present one; `--against=open` = the same without the guard against flashes. Same seed, same steps, held clock and chance
 // (tools/look-rig.mjs): two pages differ only where their pictures do. The pictures are drawn at `--width`, the view is that of
 // `--size`. There is no graphics card where this runs; nothing here says how fast it is on a player's computer.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,8 @@ const [W, H] = flag('size', '1680x1050').split('x').map(Number);
 const width = +flag('width', 840);
 const quality = flag('quality', 'high');
 const out = resolve(root, flag('out', 'dist/five'));
-const pages = [...(flag('against', '') ? [['전', resolve(root, flag('against', ''))]] : []), [flag('against', '') ? '후' : '', resolve(root, flag('page', 'dist/together.html'))]];
+const OPEN = flag('against', '') === 'open'; // the same page without the guard against flashes
+const pages = [...(flag('against', '') ? [['전', resolve(root, OPEN ? flag('page', 'dist/together.html') : flag('against', ''))]] : []), [flag('against', '') ? '후' : '', resolve(root, flag('page', 'dist/together.html'))]];
 const skies = flag('sky', 'night,day').split(',');
 const scenes = flag('scenes', 'a,b,c,d,e').split(',');
 rmSync(out, { recursive: true, force: true }); // nothing old is taken for new
@@ -31,12 +32,13 @@ const launch = () => chromium.launch({ args: ['--use-angle=swiftshader', '--enab
 const wrong = [];
 
 /** The moments of one scene as pictures. It is played once: at each moment every sky is drawn over the same fight. */
-async function shots(browser, file, scene) {
+async function shots(browser, file, scene, when) {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: width / W });
   page.on('pageerror', (e) => wrong.push(`${scene}: ${e.message}`));
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/ReadPixels|GPU stall|GL Driver Message/.test(m.text()) && wrong.push(`${scene}: ${m.text().slice(0, 300)}`));
   await page.addInitScript(rig);
-  await page.addInitScript(`globalThis.under = ${under};`);
+  // `small`: pictures that only the guard sees are drawn at a quarter.
+  await page.addInitScript(`globalThis.under = ${under}; globalThis.small = false; { const dots = devicePixelRatio; Object.defineProperty(globalThis, 'devicePixelRatio', { get: () => (small ? dots / 4 : dots) }); }`);
   await page.goto(`${pathToFileURL(file)}#film`);
   const { name, moments } = await page.evaluate((o) => {
     document.getElementById('panel').hidden = true;
@@ -49,6 +51,7 @@ async function shots(browser, file, scene) {
   }, { scene, sky: skies[0], quality, crowd: 200 });
   // Every start builds the weapons anew, and they unpack their sheets: only then does it begin, with fresh chance.
   await page.waitForFunction(() => { bench.step(0); return range.ready(); }, null, { timeout: 180000, polling: 100 });
+  if (OPEN && when === '전') await page.evaluate(() => Object.defineProperty(range.paint().post.guard, 'fresh', { get: () => true, set: () => {} }));
   await page.evaluate(() => bench.anew());
   const made = Object.fromEntries(skies.map((sky) => [sky, []]));
   let at = 0;
@@ -60,11 +63,13 @@ async function shots(browser, file, scene) {
       for (let i = from; i < Math.min(to, end); i++) {
         const drawn = all || (end - i <= 72 && (end - i) % 2 === 1);
         bench.dry = !drawn && 'picture';
+        small = drawn && !all;
         if (drawn) under(skies[0]);
         bench.step(1 / 60);
         if (drawn) for (const sky of skies.slice(1)) { under(sky); bench.aside(() => bench.step(0)); }
       }
       under(skies[0]);
+      small = false;
       bench.wait(); // or the work for the card piles up
     }, [at, at + 10, n, process.argv.includes('--all'), skies]);
     at = n;
@@ -82,7 +87,7 @@ const jobs = scenes.flatMap((scene) => pages.map(([when, file]) => ({ scene, whe
 const rows = new Map();
 await Promise.all(Array.from({ length: +flag('jobs', 3) }, async () => {
   const browser = await launch();
-  for (let j = jobs.shift(); j; j = jobs.shift()) rows.set([j.scene, j.when].join(), await shots(browser, j.file, j.scene));
+  for (let j = jobs.shift(); j; j = jobs.shift()) rows.set([j.scene, j.when].join(), await shots(browser, j.file, j.scene, j.when));
   await browser.close();
 }));
 

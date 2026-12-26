@@ -153,10 +153,12 @@ node tools/range/clip.mjs --scenes=c,d --against=<page> # clips side by side (ff
 `dist/together.html` is one file: it opens by a double click, plays the scenes and measures the speed on that computer.
 
 - **Weapons on trial live only in pictures that are drawn.** Whoever skips pictures (`film(dt, true)`, `bench.dry = true`) sees them wrong;
-  `bench.dry = 'picture'` leaves out only what goes to the window.
+  `bench.dry = 'picture'` leaves out only what goes to the window. The guard against flashes does not look at such a picture; it knows
+  only what is drawn, so draw the last 1.2 seconds before a still (every second or third step is enough).
 - **Flashes** (`src/ui/look/gl/guard.ts`, numbers in `src/ui/look/limits.ts`): the guard looks at the finished picture, whatever fires. A first
   flash and a blow pass whole; what flashes again in the same area within a second follows only slowly. A weapon need not do
-  anything for it. It cannot help against edges that jump because the camera shakes.
+  anything for it. Light that comes and stays is no flash and may grow quickly, and whoever calls `stage.hold` may strike once whatever was there
+  before. It cannot help against edges that jump because the camera shakes.
 - **Shaking** (`jolt.ts`): the strongest whole, a quarter of the rest, never beyond `JOLT.most`. A weapon says `quake(k)` for itself only.
 - **Particles**: the common pools (`gl/crowding.ts`).
 

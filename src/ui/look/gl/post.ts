@@ -468,7 +468,9 @@ export class Post {
     if (Math.hypot(now.x - seen.x, now.y - seen.y) > 0.006 * now.h || Math.abs(now.h / seen.h - 1) > 0.004) this.guard.forget();
     this.seen = now;
     const dt = now.t - seen.t;
-    (F.tLet as THREE.IUniform).value = this.guard.look({ scene, bloom, smoke, glow: tier.bloom, exposure: tier.exposure }, dt < 0 || dt > 0.25 ? 0.25 : dt);
+    // After a gap it does not know what was shown meanwhile, and so few pictures cannot flash too often.
+    if (dt < 0 || dt > 0.25) this.guard.forget();
+    (F.tLet as THREE.IUniform).value = this.guard.look({ scene, bloom, smoke, glow: tier.bloom, exposure: tier.exposure }, dt < 0 || dt > 0.25 ? 0 : dt);
   }
 
   /** Blurs `a`, by way of `b`. */

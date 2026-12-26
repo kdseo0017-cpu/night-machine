@@ -68,7 +68,7 @@ const weigh = /* glsl */ `
   precision highp float;
   in vec2 vUv; out vec4 oLet;
   uniform sampler2D tWhen; uniform sampler2D tLight; uniform sampler2D tLet;
-  uniform vec2 uCells; uniform float uDt; uniform float uNew; uniform float uCalm;
+  uniform vec2 uCells; uniform float uDt; uniform float uNew; uniform float uCalm; uniform float uHeld;
   void main() {
     ivec2 cell = ivec2(vUv * uCells), last = ivec2(uCells) - 1;
     vec4 Ys = texelFetch(tLight, cell, 0);
@@ -96,12 +96,16 @@ const weigh = /* glsl */ `
     float free = was.b + (goal - was.b) * (1.0 - exp(-uDt / (goal < was.b ? ${f(flash.shuts)} : ${f(flash.opens)})));
     if (free > 0.995) free = 1.0;
     float most = ${f(flash.follows)} * uDt;
-    float shown = mix(was.g + clamp(Y - was.g, -most, most), Y, free);
+    // Light that came and stays is one half of a flash: it need not creep.
+    vec4 when = texelFetch(tWhen, cell, 0);
+    float more = uCalm < 0.5 && when.w > 0.0 && when.x > ${f(flash.stays[0])} ? ${f(flash.stays[1])} * uDt : most;
+    float shown = mix(was.g + clamp(Y - was.g, -most, more), Y, free);
     // A hit must hit: a blow is let through whole, if the area has had none for a second. Unlike flicker it lifts many cells at
     // once far over what they were.
     blow = min(blow, was.a) + uDt;
     float ago = min(was.a + uDt, 9.0);
-    bool open = blow > ${f(flash.window)} || blow < ${f(flash.blow[1])};
+    // Who has all great flashes to itself may strike once, whatever was here before: the others are held down for it.
+    bool open = blow > min(uHeld, ${f(flash.window)}) || blow < ${f(flash.blow[1])};
     if (uCalm < 0.5 && open && rising >= ${f(flash.blow[2])}) ago = blow < ${f(flash.blow[1])} ? blow : 0.0;
     // Meanwhile it only grows brighter: one blow is one flash.
     if (ago < ${f(flash.blow[1])}) shown = max(max(shown, Y), was.g);
@@ -136,6 +140,8 @@ export class Guard {
   private letNow: THREE.WebGLRenderTarget | null = null;
   private fresh = true;
   calm = false;
+  /** Seconds since a weapon was given all great flashes to itself (`Stage.hold`); null = nobody has them. */
+  held: number | null = null;
 
   constructor(private readonly draw: (material: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget) => void, tone: string, lean: boolean) {
     const mat = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
@@ -145,7 +151,7 @@ export class Guard {
       tScene: { value: null }, tBloom: { value: null }, tSmoke: { value: null }, uSmoke: { value: 0 }, tWhen: { value: null }, tLight: { value: null },
       uCells: cells, uDt: dt, uNew: fresh, uBloom: { value: 0 }, uExposure: { value: 1 },
     });
-    this.weighing = mat(weigh, { tWhen: { value: null }, tLight: { value: null }, tLet: { value: null }, uCells: cells, uDt: dt, uNew: fresh, uCalm: { value: 0 } });
+    this.weighing = mat(weigh, { tWhen: { value: null }, tLight: { value: null }, tLet: { value: null }, uCells: cells, uDt: dt, uNew: fresh, uCalm: { value: 0 }, uHeld: { value: 9 } });
   }
 
   /** `wide` = how many times as wide as high the picture is. */
@@ -178,7 +184,7 @@ export class Guard {
       tWhen: was.textures[0], tLight: was.textures[1], uDt: dt, uNew: this.fresh ? 1 : 0,
     });
     this.draw(this.watching, now);
-    set(this.weighing, { tWhen: now.textures[0], tLight: now.textures[1], tLet: letWas.texture, uCalm: this.calm ? 1 : 0 });
+    set(this.weighing, { tWhen: now.textures[0], tLight: now.textures[1], tLet: letWas.texture, uCalm: this.calm ? 1 : 0, uHeld: this.held ?? 9 });
     this.draw(this.weighing, letNow);
     this.was = now;
     this.now = was;

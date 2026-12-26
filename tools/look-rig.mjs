@@ -18,7 +18,16 @@ export function rig() {
   const own = {};
   const names = new Map(), of = new Map(); let program = null; // the shader in use
   const T = { draws: 0, tris: 0, passes: [], links: 0, uniforms: 0, buffer: 0, texture: 0, binds: 0, made: 0 };
-  const B = (globalThis.bench = { real, T, dry: false, quick: true, live: false, step: (dt) => { next(dt); (globalThis.nightMachine ?? range).film(dt); }, blind: (dt) => { next(dt); (globalThis.nightMachine ?? range).film(dt, true); } });
+  // The guard against flashes (src/ui/look/gl/guard.ts) must not look at a picture that was not drawn: to it all would have gone dark.
+  const unseen = (f) => {
+    const post = B.dry && globalThis.range?.paint?.().post, guard = post?.guard;
+    if (!guard?.now) return f();
+    const { was, now, letWas, letNow, fresh } = guard, { seen } = post;
+    f();
+    // A new size makes new maps: those are kept.
+    if (guard.now === now || guard.now === was) { Object.assign(guard, { was, now, letWas, letNow, fresh }); post.seen = seen; }
+  };
+  const B = (globalThis.bench = { real, T, dry: false, quick: true, live: false, step: (dt) => { next(dt); unseen(() => (globalThis.nightMachine ?? range).film(dt)); }, blind: (dt) => { next(dt); (globalThis.nightMachine ?? range).film(dt, true); } });
   const wrap = (name, before) => { const f = (own[name] = P[name]); P[name] = function (...a) { return before.call(this, a) === false ? undefined : f.apply(this, a); }; };
   B.programs = [];
   let to = 'page', view = [0, 0, 0, 0], ids = new WeakMap(), n = 0;

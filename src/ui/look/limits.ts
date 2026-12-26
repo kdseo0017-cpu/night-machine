@@ -23,6 +23,8 @@ export const LIMITS = {
     follows: 0.4, lifts: 2,
     /** A blow is shown whole, if its area has had none for `window` seconds: so much brighter than the mean of the last `mean` seconds, for so many seconds, in so many of the 48 cells looked at. [Claude, for testing] */
     blow: [0.3, 0.2, 16], mean: 0.35,
+    /** Light that has come and stayed for so many seconds is half a flash, no series: it may then grow by so much in a second. [Claude, for testing] */
+    stays: [0.25, 4],
   },
   /** The strongest shaking counts whole, the others for this share. */
   shake: { rest: 0.25 },
