@@ -29,7 +29,7 @@ Compared with the last one, `3306320`. Its saves do not open (save version 43 in
 - **A stopped generator no longer glows:** its fire, its light on the floor and the current in the lines to the turrets die down in about a second, and come back when it runs.
 - **"Harvest now" goes before other work** of an otter that may grow crops, on trial; before, the order could wait for hours. When there is no room for the harvest, the card of the rack says so.
 - **A machine turned with `R`** no longer shows red tiles where it can be built.
-- **The view glides.** In a fight on the road it goes along with the base, and rests on the ground again when the raid is over. `C` and the jumps to an otter or a place glide for half a second; a way of more than two screens is a cut. A base that you have dragged out of the picture is not followed.
+- **The view glides.** In a fight on the road it goes along with the base, and rests on the ground again when the raid is over. `C` and the jumps to an otter or a place glide for half a second; a way of more than two screens is a cut. A base that you have dragged out of the picture is not followed. After a click on the alarm it goes along at every zoom, also when the machine is larger than the window.
 - **On the road a bunker, a rock or a vein answers to the mouse where it is seen;** before, up to a tile beside it.
 - **Ore veins or rocks no longer stay unseen,** or lie over the picture as a black wedge, when their number grew in the first moments after a start or a change of quality.
 - **The ground no longer trembles** when the base drives by day at a fast speed: the ground, the shadows of the rocks and the signs on it go by evenly.
