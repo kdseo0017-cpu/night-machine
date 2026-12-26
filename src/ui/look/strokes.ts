@@ -10,7 +10,7 @@ import { hash2, rng } from './noise';
 const TAU = 2 * Math.PI;
 const PUFFS = 3072;
 const GLOWS = 1024;
-const FRAGMENTS = 1024;
+const FRAGMENTS = 2048;
 const MARKS = 96;
 const CASINGS = 96;
 const SHELLS = 16;
@@ -37,9 +37,10 @@ export class Strokes {
   private readonly fragments: Batch;
   private readonly casings: Batch;
   private readonly shells: Batch;
-  /** Puffs and lights have a fixed number of places; when they get tight, the small and faint go first. */
+  /** Puffs, lights and scraps have a fixed number of places; when they get tight, the small and faint go first. */
   private readonly smokes = new Crowding(PUFFS);
   private readonly sparks = new Crowding(GLOWS);
+  private readonly scraps = new Crowding(FRAGMENTS);
   private readonly heat = new THREE.InstancedBufferAttribute(new Float32Array(FRAGMENTS), 1);
   private readonly heatRange = { start: 0, count: 0 };
   private readonly own: { dispose(): void }[];
@@ -85,11 +86,12 @@ export class Strokes {
   begin(dt = 0): void {
     this.smokes.begin(dt);
     this.sparks.begin(dt);
+    this.scraps.begin(dt);
     for (const p of [this.puffs, this.glows, this.scorch, this.fragments, this.casings, this.shells]) p.begin();
   }
   /** How full the pools were in the last picture: 1 = no place left, above it = some had to go. */
   get full(): { puffs: number; glows: number; fragments: number; marks: number; casings: number } {
-    return { puffs: this.smokes.wanted / PUFFS, glows: this.sparks.wanted / GLOWS, fragments: this.fragments.count / FRAGMENTS, marks: this.scorch.count / MARKS, casings: this.casings.count / CASINGS };
+    return { puffs: this.smokes.wanted / PUFFS, glows: this.sparks.wanted / GLOWS, fragments: this.scraps.wanted / FRAGMENTS, marks: this.scorch.count / MARKS, casings: this.casings.count / CASINGS };
   }
 
   end(): void {
@@ -143,7 +145,7 @@ export class Strokes {
 
   /** One fragment on its way: thrown, one bounce, then at rest until it is gone. All of it follows from seed and age. */
   fragment(x: number, y: number, z: number, floor: number, seed: number, i: number, age: number, o: Burst, toward?: { angle: number; spread: number }): void {
-    const left = Math.min(1, (o.life - age) / 0.7);
+    let left = Math.min(1, (o.life - age) / 0.7);
     if (left <= 0 || age < 0 || this.fragments.count >= FRAGMENTS) return;
     const h = (k: number): number => hash2(i * 13 + k, seed, 91);
     const a = toward ? toward.angle + (h(1) - 0.5) * toward.spread : h(1) * TAU;
@@ -151,6 +153,9 @@ export class Strokes {
     const up = o.up[0] + h(3) * (o.up[1] - o.up[0]);
     const g = 13;
     const size = o.size[0] + h(4) * h(4) * (o.size[1] - o.size[0]);
+    // The oldest go before the fresh ones of the same size.
+    left *= this.scraps.share(size * left * (1 - 0.7 * Math.min(1, age / o.life)));
+    if (left <= 0) return;
     const land = (up + Math.sqrt(up * up + 2 * g * Math.max(0, y - floor))) / g;
     let d: number;
     let py: number;
