@@ -3,7 +3,7 @@
  *   node tools/build.mjs bodies
  *   node tools/range/bodies.mjs look <out.png> [--hour=12] [--turned=0] [--view=6,5,1] [--size=900x700] [--load=0.5] [--since=-1] [--cools=99] [--fuel=1] [--slag=0] [--now=0] [--light]
  *   node tools/range/bodies.mjs flame <folder>   -> the flame turret with and without a window in its bottle, beside the thermite gun
- *   node tools/range/bodies.mjs sheet <folder> [--label="테르밋포 몸체 4"]   -> <label> · <Korean time>.jpg: the moments of a shot, beside the others
+ *   node tools/range/bodies.mjs sheet <folder> [--label="테르밋포 몸체 4-1"]   -> <label> · <Korean time>.jpg: at rest and lit, beside the others
  */
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -40,30 +40,25 @@ function stamped(name) {
   return `${flag('label', name)} · ${now.slice(5, 10)} ${now.slice(11, 16)}`;
 }
 const shot = async (page, o, v, clip) => {
-  await page.evaluate(([a, b]) => bodies.draw(a, ...b, 5), [{ load: 0.5, since: -1, cools: 99, fuel: 1, slag: 0, now: 0, turned: 0, ...o }, v]);
+  await page.evaluate(([a, b]) => bodies.draw(a, ...b, 5), [{ load: 0.5, since: -1, cools: 99, fuel: 1, slag: 0, now: 0, power: 1, turned: 0, ...o }, v]);
   return `data:image/png;base64,${(await page.screenshot(clip ? { clip } : {})).toString('base64')}`;
 };
 const figure = (src, text, width) => `<figure><img src="${src}"${width ? ` width="${width}"` : ''}>${text ? `<figcaption>${text}</figcaption>` : ''}</figure>`;
 const part = async (title, list) => { const all = []; for (const f of list) all.push(await f()); return `<h2>${title}</h2><div class="g">${all.join('')}</div>`; };
 const both = (f) => [day, night].flatMap((hour) => f(hour, hour === day ? '낮' : '밤'));
-/** One shot of the thermite gun in five moments, by day and night, level and turned; the body before it; the great guns; what it must not be taken for; its size in play. */
+/** The thermite gun at rest and lit, by day and night: near, beside its neighbours and the smelter, at its size in play, beside the body before it, and turned so far that the throat rises. */
 async function sheet(folder) {
-  const label = stamped('테르밋포 몸체 4'), ONE = 392, wide = 18.6, over = 0.785;
-  const NAMES = { autocannon: '기관포', thermite: '테르밋포 몸체 4', third: '몸체 3', rockets: '다연장 로켓 몸체 3', rail: '레일건 몸체 3' };
-  const MOMENTS = [
-    ['쉬는 모습, 탱크 가득', { load: 0.5 }], ['탱크가 반쯤 빈 모습', { load: 0.5, fuel: 0.5, slag: 3 }], ['불이 붙음, 발사 0.2초 전', { load: 0.978, fuel: 0.5, slag: 3, now: 2 }],
-    ['덮개가 열린 순간', { load: 0, since: 0.02, cools: 0.02, fuel: 0.5, slag: 4 }], ['발사 2초 뒤', { load: 0, cools: 2, fuel: 0.5, slag: 4 }],
-  ];
-  const [one, big, row, near, play] = [await open(ONE, ONE), await open(780, 640), await open(W, 620), await open(W, 900), await open(838, 870)];
-  const parts = [];
-  for (const turned of [0, over]) parts.push(await part(turned ? '한 발의 다섯 순간, 45도 돌린 모습' : '한 발의 다섯 순간', both((hour, n) => MOMENTS.map(([text, o]) => async () => figure(await shot(one, { ...o, hour, turned }, turned ? [3.1, 5.25, 0.6] : [3.1, 5, 0.5]), `${n}, ${text}`)))));
-  parts.push(await part('왼쪽은 몸체 4, 오른쪽은 몸체 3', both((hour, n) => [async () => figure(await shot(big, { hour, fuel: 0.67, slag: 2 }, [4.7, 6.5, 0.5]), n, (W - 10) / 2)])));
-  const at = await row.evaluate((w) => Object.fromEntries(Object.entries(bodies.places).map(([id, [x]]) => [id, (x - 9.2) / w + 0.5])), wide);
-  const names = `<div class="n">${Object.entries(NAMES).map(([id, n]) => `<b class="${id}" style="left:${at[id] * 100}%">${n}</b>`).join('')}</div>`;
-  parts.push(`<h2>다른 큰 무기들 옆에서, 같은 축척</h2>${names}${(await part('', both((hour, n) => [async () => figure(await shot(row, { hour, slag: 2 }, [(wide * 620) / W, 9.2, 0.2]), n)]))).replace('<h2></h2>', '')}`);
-  parts.push(await part('같은 줄, 45도 돌린 모습', [async () => figure(await shot(row, { hour: day, slag: 2, turned: over }, [(wide * 620) / W, 9.2, 0.2]), '낮')]));
-  parts.push(await part('헷갈리면 안 되는 것들 옆에서: 발전기, 용광로, 정제기', both((hour, n) => [async () => figure(await shot(near, { hour, slag: 2 }, [6.4, 7.4, 3]), n, (W - 10) / 2)])));
-  parts.push(await part('게임에서 보이는 크기 (838 x 870 창)', both((hour, n) => [async () => figure(await shot(play, { hour, slag: 2 }, [24, 8.8, 2], { x: 0, y: 200, width: 838, height: 300 }), n, (W - 10) / 2)])));
+  const label = stamped('테르밋포 몸체 4-1'), rest = { load: 0.5, fuel: 0.67, slag: 2 }, lit = { load: 0.985, fuel: 0.67, slag: 2, now: 2 }, HALF = (W - 10) / 2;
+  const [one, pair, room, play] = [await open(492, 492), await open(HALF, 560), await open(HALF, 640), await open(838, 870)], parts = [];
+  const two = both((hour, n) => [['쉬는 모습', rest], ['불이 붙음, 발사 0.1초 전', lit]].map(([text, o]) => [hour, `${n}, ${text}`, o]));
+  const rows = (page, v, more = {}, clip) => two.map(([hour, text, o]) => async () => figure(await shot(page, { ...o, ...more, hour }, v, clip), text, clip ? HALF : undefined));
+  parts.push(await part('가까이에서', rows(one, [3.1, 5, 0.5])));
+  parts.push(await part('탱크 창과 전기', [['낮, 연료 가득', { fuel: 1 }], ['밤, 연료 가득', { fuel: 1, hour: night }], ['밤, 연료 거의 빔', { fuel: 0.17, hour: night }], ['밤, 전기 끊김', { power: 0, hour: night }]].map(([text, o]) => async () => figure(await shot(one, { ...rest, hour: day, ...o }, [2.2, 5, 1.0]), text))));
+  parts.push(await part('기관포와 화염포 옆에서', rows(pair, [3.7, 4.2, 0.4], { flames: 'plain' })));
+  parts.push(await part('불타는 용광로 옆에서 (아래 가운데)', rows(room, [6.2, 6.1, 2.1])));
+  parts.push(await part('게임에서 보이는 크기 (838 x 870 창): 왼쪽부터 기관포, 테르밋포 4-1, 화염포, 몸체 4, 다연장 로켓, 레일건', rows(play, [24, 8.8, 2], { flames: 'plain' }, { x: 0, y: 200, width: 838, height: 300 })));
+  parts.push(await part('왼쪽은 몸체 4-1, 오른쪽은 몸체 4', both((hour, n) => [async () => figure(await shot(pair, { ...rest, hour }, [3.7, 6.5, 0.5]), n)])));
+  parts.push(await part('옆으로 돌면 이웃을 피해 주둥이를 듭니다: 37도, 45도, 60도, 90도', [37, 45, 60, 90].map((deg) => async () => figure(await shot(one, { ...rest, hour: day, turned: (deg * Math.PI) / 180 }, [3.4, 5.2, 0.7]), `낮, ${deg}도`))));
   await print(folder, label, W, '게임에서처럼 거의 바로 위에서 본 모습입니다. 날아가는 쇳물과 연기는 이 그림에 없고, 움직이는 영상에 나옵니다.', parts);
 }
 /** Lays the pictures out on one sheet, with name and time. */

@@ -1,4 +1,4 @@
-/** Body 3 of the railgun, from its own branch: tools/build.mjs takes it out of the history. */
+/** The final body of the railgun, from its own branch: tools/build.mjs takes it out of the history. */
 import type { Rig } from '../../src/ui/look/models/index.js';
 
 export function buildGun(cap?: number): Rig;
