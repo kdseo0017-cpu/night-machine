@@ -40,6 +40,13 @@ interface Field {
   look: Path2D | null;
 }
 
+/** How many tiles before the hull the arrow of a raid stands. */
+const BEFORE_HULL = 4.7;
+/** Tiles from the middle of the whole base to the arrow of a raid that comes from (dx, dy), a direction of length 1: outside the hull, however many modules there are. */
+export function arrowReach(box: { w: number; h: number }, dx: number, dy: number): number {
+  return Math.min(box.w / 2 / Math.max(Math.abs(dx), 1e-6), box.h / 2 / Math.max(Math.abs(dy), 1e-6)) + BEFORE_HULL;
+}
+
 export class Overlay {
   private field: Field | null = null;
   private fieldAge = 0;
@@ -641,7 +648,7 @@ export class Overlay {
   // ---- the alarm's arrow
 
   private arrow(ctx: Ctx, { camera, covered }: Show, session: Session, board: Board, beat: number, textBottom: number): void {
-    const { b } = board;
+    const { b, d } = board;
     if (!b.raid) return;
     // Its work is done once they are at the wall: it fades within a few seconds.
     const contact = b.records[b.raid.index]?.contactTick ?? -1;
@@ -650,13 +657,13 @@ export class Overlay {
     const long = Math.hypot(b.raid.dirX, b.raid.dirY) || 1;
     const dx = b.raid.dirX / long;
     const dy = b.raid.dirY / long;
-    const midX = camera.screenX(b.deck.x + b.deck.size / 2);
-    const midY = camera.screenY(b.deck.y + b.deck.size / 2);
+    const midX = camera.screenX(d.box.x + d.box.w / 2);
+    const midY = camera.screenY(d.box.y + d.box.h / 2);
     const unit = camera.height / 720;
     // From the base toward the raid's side, but inside the part of the screen that no panel covers.
     const { dots } = camera;
     const { left, right, top, bottom } = freeOf({ camera, covered }, textBottom);
-    let far = camera.scale * 9.2;
+    let far = camera.scale * arrowReach(d.box, dx, dy);
     if (dx > 0) far = Math.min(far, (right - midX) / dx);
     if (dx < 0) far = Math.min(far, (left - midX) / dx);
     if (dy > 0) far = Math.min(far, (bottom - midY) / dy);
