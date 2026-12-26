@@ -47,3 +47,11 @@ after it, when all has gone cold (no longer time was played: from then on nothin
 `5-driving-off`: the base leaves, the marks stay in the land. `6-…-one-place`: six salvos, four irons and two beams on one place.
 `7-wall-soot-and-repair`: soot on the outer wall goes with the repair; the damage was set by hand for this picture.
 `8-rockets-alone`: left before (b773fbea), right now. Code: commit 3f978de7.
+
+## ground05 (2026-12-26)
+
+Old marks gather dust and sand; rocks take soot; the wind cleans a whole wall within a day. Code: commit 49778354 (it holds the
+joined weapons of 2f5f3a3c). `1` to `4` are one run: the evening of a large raid by night, then the clock was put on by 8 hours
+(`2-next-morning`), by 16 more (`3-a-day-later`), and night again. `5` is the same raid by day. `6`: ground 4 left, ground 5 right.
+`7`: a wall nobody has damaged, right after the last blow, 12 and 25 hours later. `8`: the mark of the beam alone.
+The hours were skipped, not played.
