@@ -38,7 +38,7 @@ npm run check        # all of the above + build (this is what CI runs)
 ```
 
 ## Git
-- The game is built on one trunk, `claude/build-3-play-notes`; the 14th file is joined on `claude/build-3-pause` until it is merged into the trunk. Only the trunk's keeper merges into it. `main` holds the newest documents (`docs/DECISIONS.md` above all) and is far behind in code: never start code from `main` and push no code to it. No pull requests unless the director asks. Which branch is alive: `docs/BRANCHES.md`.
+- The game is built on one trunk, `claude/build-3-pause` (until the 13th file `claude/build-3-play-notes`, which is contained in it). Only the trunk's keeper merges into it. `main` holds the newest documents (`docs/DECISIONS.md` above all) and is far behind in code: never start code from `main` and push no code to it. No pull requests unless the director asks. Which branch is alive: `docs/BRANCHES.md`.
 - Run `npm run check` once before code goes to the trunk's keeper; while working, run the tests of what you touch. A change of documents or pictures alone needs no check.
 - This repository is public. Never commit personal information, credentials, or private documents. Summarize ideas from private design notes in your own words; do not paste them.
 

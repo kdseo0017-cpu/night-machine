@@ -1,5 +1,9 @@
 # Rules of build 2, one by one
 
+*An older state, kept as a record: it compares the documents of 2026-12-22 with the code of build 2. Much has changed since
+(one clock, fuel and power, racks for crops, wounds, orders at machines). What holds today stands in `docs/DECISIONS.md` up to
+addendum 58 and in `docs/design/`.*
+
 Every rule marked for build 2 in the five documents of `docs/design/`, checked against the code (2026-12-22).
 
 - **in**: the game does it.

@@ -1,6 +1,6 @@
 # Work, goods and building: old rules fitted to the new game
 
-*(Changed 2026-12-23, director: there is no drill on the deck any more. Stone and ore are dug outside by hand, and a rig on the hull pumps shale. Where this document says drill, see `docs/DECISIONS.md`, "mining goes outside", and `docs/OPEN_QUESTIONS.md`, B2-R46 and B2-R47.)*
+*(Changed 2026-12-23, director: there is no drill on the deck any more. Stone and ore are dug outside by hand, and a rig on the hull pumps shale. Where this document says drill, see `docs/DECISIONS.md`, "mining goes outside", and `docs/OPEN_QUESTIONS.md`, B2-R46 and B2-R47.)* *(Since 2026-12-26, addendum 47, shale is called raw fuel and chemfuel refined fuel.)*
 
 This document carries old rules over by the director's order of 2026-12-22: the old game's rules are used almost as they are; an independent check looks for the trouble each would cause here and grades it fatal, medium or weak; medium and weak trouble is tuned without asking; only fatal trouble goes to the director. It covers the work table and the choice of work, urgent fuel and refuelling, reservations, racks and floor, hauling, repair, building, taking down and moving, the second module, walking, the player's orders, and every device against otters going back and forth.
 
@@ -12,7 +12,7 @@ This document carries old rules over by the director's order of 2026-12-22: the 
 
 - `[old]`: an old rule carried over unchanged, apart from units and names. `[tuned]`: an old rule changed to fit; the italic line says what and why. `[gap]`: the old game had no answer and this one needs one; kept as small as possible. `[decided]`: a decision of the director for this game; it stands above everything else here. `[build 1]`: already made that way in build 1 and kept.
 - Numbers marked *[for testing]* are starting values. All numbers go into the config.
-- *Hours* are colony hours (30 s at 1×). They stand still only while a raid is on **and** the lever is down. *Seconds* are game seconds (30 ticks). Walking, building, repairing and carrying run on seconds, needs and spoiling on hours.
+- *Hours* are colony hours (30 s at 1×). They never stand still, in a raid neither *(Changed 2026-12-26, addendum 46)*. *Seconds* are game seconds (30 ticks). Walking, building, repairing and carrying run on seconds, needs and spoiling on hours.
 - A raid is *on* from its alarm until the last monster is gone.
 - *Marks*: ★ first, ○ normal, ▽ helping, ✕ never.
 - Volumes: ore 2, other materials 1, raw food 4, a cooked meal 10, a preserved meal 5 (rule 5.3). A trip carries 75, a rack tile holds 100, a floor tile 25.
@@ -63,7 +63,7 @@ This document carries old rules over by the director's order of 2026-12-22: the 
    - all work while ordinary sleep is off (otters' day 5.10): in a raid with the lever up, and from the departure warning until the machine departs or the dark begins;
    - all work for an otter whose bedtime has begun and that is not sleepy yet (rest 75 or more, otters' day 5.6);
    - all work for an otter on overwork, in all its waking hours.
-4. `[old]` The jobs left after rule 5 are sorted by: mark → column → distance → tile number → kind of job → number of the thing. The last three only make sure that the same game always chooses the same.
+4. `[old]` The jobs left after rule 5 are sorted by: mark → column → distance → tile number → kind of job → number of the thing. The last three only make sure that the same game always chooses the same. *(Decided 2026-12-26, addendum 56, for the file after the morning file of 27 December: among jobs of the same mark, digging fuel out of bare ground comes after all others.)*
 5. `[old]` Left out beforehand: what somebody has reserved; what cannot be reached and left again on foot; what misses goods, power or room; what is not allowed at this moment.
 6. `[tuned]` Distance is the walking cost from where the otter stands to where the job is done, not to where its goods lie.
    *Changed from the old game: it counted columns plus rows. Here otters walk diagonally, and in 40 tiles of free floor a wall or the generator often stands between two neighbours.*
@@ -84,14 +84,14 @@ This document carries old rules over by the director's order of 2026-12-22: the 
 
 The store itself (300, what shale and chemfuel add, the switch for automatic refilling) is in the power document. Here: who goes, when, and how.
 
-1. `[decided]` Fuel is **urgent** below 5 hours of running at the present size: below 50 with one module, below 75 with two. Fuel on its way counts as if it were there.
+1. `[decided]` Fuel is **urgent** below 5 hours of running at the present size: below 50 with one module, below 75 with two. Fuel on its way counts as if it were there. *(Since 2026-12-26, addendum 46, it is 5 hours of what burns at the moment: with the two modules of the start and the first generator below 10 at anchor and below 60 on the road; power document, section 4.)*
 2. `[tuned]` **When refuelling starts.**
    - While the machine stands and the dark is more than a day away: strictly below half (150).
    - While it runs, or with a day or less to the dark: as soon as a whole load of 75 fits.
    - Once started it goes on until not even one piece fits.
    - From build 3 on the switch for automatic refilling can hold it back while the machine stands (power 4.5).
 
-   *Changed from the old game: it filled below half, always in one trip, because the tank was smaller than a load. Here two modules burn 15 an hour: a store at 151 at 19:00 is urgent at midnight, and a sleeper would be pulled out of bed. Filled up as soon as a load fits, a machine with two modules comes to 5 a.m. in the worst case and through the whole night in the usual one. While the machine stands it burns nothing, and a store left at 160 by the last run would otherwise stay at 160 until departure.*
+   *Changed from the old game: it filled below half, always in one trip, because the tank was smaller than a load. Here two modules burnt 15 an hour when this was counted: a store at 151 at 19:00 is urgent at midnight, and a sleeper would be pulled out of bed. Filled up as soon as a load fits, a machine with two modules comes to 5 a.m. in the worst case and through the whole night in the usual one. A machine that stood burnt nothing then, and a store left at 160 by the last run would otherwise have stayed at 160 until departure. Since 2026-12-26 the generator burns 2 an hour (3 at tier 2) all the time, addendum 46.*
 3. `[build 1]` Several otters may carry at once. Each takes at most what still fits after counting what is on its way.
 4. `[tuned]` Ordinary refuelling is hauling work, but it comes before all other hauling.
    *Changed from the old game: there distance decided. Three devices put out goods without end, so the nearer tray would always win until fuel is urgent.*
@@ -105,7 +105,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
    An otter at hunger 0 or rest 0 goes only if nobody else in groups 1 to 3 can. Never: an otter under an order of the player, one that stops bleeding or carries or feeds a patient, one that is changing clothes, one that is called to fight (lever down, or its own stance). **One that has been released but still wears combat gear counts like any other: it takes the gear off where it stands (4 s) and goes.**
    *Changed from the old game: fuel had no priority at all. The groups follow its choice of a helper for the wounded, where ✕ also helps before anybody is woken. The sentence on released otters closes a hole that only showed when the documents were joined: a crew released at rest 0 would have slept in its gear, nobody in gear may carry fuel, and the machine would have stood still in the dark with 700 shale aboard (followed in a small model, section 18.17).*
 6. `[tuned]` **Waking a sleeper.** Only if nobody of groups 1 to 3 can go and nobody is already on the way; only while the machine runs, the dark is a day or less away, or the player pressed "fill up now"; and only if there is fuel that can be reached. The most rested one goes. An otter that fell asleep at rest 0 or lies on rest cure is taken only if there is nobody else. It makes one trip and goes back to bed; if fuel is still urgent, the choice is made again.
-   *Changed from build 1, which wakes the first sleeper in the list; the old game woke nobody. While the machine stands far from the dark, nothing burns and the night can pass.*
+   *Changed from build 1, which wakes the first sleeper in the list; the old game woke nobody. While the machine stands far from the dark, only the generator burns, 2 or 3 an hour (until 2026-12-26 nothing did), and the night can pass.*
 7. `[tuned]` A fuel trip under way is not broken off by hunger, tiredness or bedtime. Such a trip takes well under a minute.
    *Changed from the old game: its worker at the switchboard was missing from the list of those whom needs leave alone; a hungry one was sent to the switch and to the table in turns, every tick, and neither was ever done.*
 8. `[decided]` An otter that is called to fight does no hauling, fuel included. If every otter is called and fuel is urgent while the machine runs, the fuel line says "nobody can refuel: all in combat gear".
@@ -132,7 +132,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 1. `[decided]` A rack is one tile and holds a volume of 100; kinds mix. A floor tile holds 25. A freezer rack follows the same rules, draws power and stops spoiling.
    `[decided 2026-12-24]` **Fuel has a store of its own.** A fuel tank (2 × 1, 20 steel) holds 240 *[for testing]* of whatever burns, and nothing else; racks take no fuel, and nobody carries any there. The rig keeps up to 75 *[for testing]* itself and passes what it pumps into the tanks by itself, wherever they stand on the deck, without pipes, power or otters; they fill one after the other. With all of them and its own store full it stops and says so. Fuel on the floor is brought to a tank or to the generator. A tank that goes leaves its fuel by the same rules as a rack (5.8, 5.12). A run starts without one.
-2. `[decided]` The player chooses what a rack accepts; touching racks of the same kind are set together. `[tuned]` At first a material rack accepts everything, a freezer rack everything that spoils.
+2. `[decided]` The player chooses what a rack accepts; touching racks of the same kind are set together. *(Since 2026-12-25, addendum 38, each single rack can be set too.)* `[tuned]` At first a material rack accepts everything, a freezer rack everything that spoils.
    *Changed from the old game: racks had fixed ranks and nothing to choose. The start values keep the old behaviour, so a player who never opens the panel gets the old game's order.*
 3. `[tuned]` Volume of a preserved meal: 5 *[for testing]*.
    *Changed from the old game: it counted pieces per tile, 10 cooked or 20 preserved meals. Half the size of a cooked meal keeps that relation: the 15 at the start take 75. At 10 each they would take 150 of the 300 that three racks hold.*
@@ -269,7 +269,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 ## 9. Taking down and moving
 
-1. `[decided]` Cancelling returns 100 %, taking down 50 % per material rounded down, clearing a wreck 25 % rounded down. `[old]` Damage does not change it.
+1. `[decided]` Cancelling returns 100 %, taking down 50 % per material rounded down, clearing a wreck 25 % rounded down. *(Since 2026-12-24, addendum 24, a standing wall gives back all its steel and none of its stone.)* `[old]` Damage does not change it.
 2. `[old]` Taking down takes half the building time. `[tuned]` At least 1 s; clearing a wreck takes as long as taking the thing down.
    *Changed from the old game: there rubble took a fixed 10 s, whatever it had been. Build 1 uses 1 s for everything: down and up again would take a wall 17 s, as long as repairing it from nothing (16.7 s), and could be used to make a badly damaged wall whole. With 8 s it takes 24.*
 3. `[old]` Withdrawing the order to take something down loses its progress.
@@ -289,7 +289,7 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
 
 The old game had nothing like it; only the rules for plans and carrying apply.
 
-1. `[decided]` 60 steel, 9 × 9, at least one tile of edge in common, no overlap, never taken off again, two modules at tier 1; built only while the machine is anchored.
+1. `[decided]` 60 steel, 9 × 9, at least one tile of edge in common, no overlap, never taken off again, two modules at tier 1; built only while the machine is anchored. *(Since 2026-12-23 and 24, addenda 18 and 20, the start has two modules already: the one bought is the third, and it needs the generator's tier 2, which allows four.)*
 2. `[trial, 2026-12-23]` **It comes with its outer walls.** On top of the 60 steel it costs the price of a wall for every tile of it that nothing joins: 25 tiles, 375 stone, along a full side; a few more when it is pushed along the side. The work is the 60 s of rule 2a and half of the walls' own time *[for testing]*.
 2a. `[gap]` It is a plan like any other (section 8). Goods are brought to the inner tile nearest the joint, and from there it is built. **60 s** of work at speed 1.0 *[for testing]*.
 3. `[gap]` Refused in this order: generator tier → the machine is not anchored → no common edge → overlap → rock.
@@ -351,7 +351,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
    | 1 | down: nothing else counts | body 1 |
    | 2 | lever down, or its own combat stance | body 10.1 for what is finished first |
    | 3 | order of the player | 13.1–13.6 |
-   | 4 | urgent bleeding (build 4) | body 3, 4.3 |
+   | 4 | urgent bleeding (build 4) *(open, for the director, addendum 57: whether an otter on a platform loads a turret before it helps a bleeding comrade; today it does)* | body 3, 4.3 |
    | 5 | urgent fuel | 3.5–3.7 |
    | 6 | carry, feed, (build 4) treat | body 3, 4.2 |
    | 7 | critical meal: hunger 0, or malnutrition 40 % and hunger below 15 | otters' day 4 |
@@ -363,6 +363,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
    | 13 | ordinary meal | otters' day 7 |
    | 14 | ordinary sleep, rest cure | otters' day 5.6, 6.8 |
    | 14a | a crop that the player wants harvested now ([ops 2026-12-26, for testing]) | otters' day 12.5a |
+   | – | loading turrets: when it calls and who goes, in peace, from the alarm on and in a fight (addenda 56 to 58, for testing) | raids and screen 3.6 |
    | 15 | the table; since build 3 the workbench and the refinery are in its crafting column, the research bench in its research column | 1, 2 |
    | 16 | going to bed early for the watch of a dark night | otters' day 5.15 |
    | 17 | passing the time, posts on the road (decided 2026-12-24) | 12.8, 12.9 |
@@ -402,7 +403,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
 - *(Since 2026-12-24, addendum 30:)* in the core the combat rack with the basic guns, a firing step in each of its four inside corners, and one basic turret on the outer corner of the wall that is away from the cut, on the side opposite the door `[place: Claude, for testing]`.
 - Nothing else. Beds (20 stone; until 2026-12-25 10 steel) and material racks (10 stone; until then 5 steel) are built like everything else `[for testing]`. *(Until 2026-12-24 the combat rack, 25 steel, had to be built too.)*
 
-The player closes the cut (9 tiles) and uses the cargo deck as an open one, or wraps both modules (25 tiles and the two wrecks). Two modules burn 10 an hour, each further one 5 more. The first raid comes on the evening of day 2.
+The player closes the cut (9 tiles) and uses the cargo deck as an open one, or wraps both modules (25 tiles and the two wrecks). Driving burns 10 an hour with these two modules and 5 more for each further one; the generator burns 2 an hour (3 at tier 2) on top, standing or driving *(Changed 2026-12-26, addendum 46)*. The first raid comes on the evening of day 2.
 
 *(Until 2026-12-23: the closed base of build 1 on one module, with stove, freezer rack, mushroom tiles and 15 preserved meals.)*
 
@@ -423,13 +424,13 @@ The player closes the cut (9 tiles) and uses the cargo deck as an open one, or w
 4. `[tuned]` **Pieces larger than a floor tile.** A turret or mortar in store has the volume of its material (20 and 46). A single piece larger than 25 may lie on an empty floor tile, alone.
    *Changed from the old game: its floor had no limit. Without this a mortar could be put down nowhere once the racks are full.*
    *(Build 3, stage 1 [Claude, for testing]: both have volume 25, so they fit on a floor tile and this rule is not needed yet.)*
-5. `[old]` **Plans of several materials** (freezer rack, mortar, generator): the materials are brought in one fixed order; one that is missing is passed over for the next. `[tuned]` Rule 8.11 stands above that: steel does not go to a plan whose components do not exist while another plan can be finished with it.
+5. `[old]` **Plans of several materials** (freezer rack, mortar, generator): the materials are brought in one fixed order; one that is missing is passed over for the next. `[tuned]` Rule 8.11 stands above that: steel does not go to a plan whose components do not exist while another plan can be finished with it. *(Over since 2026-12-25, addendum 40: plans are a queue, and the one at the head keeps what is aboard and what comes in, also when it cannot be finished yet.)*
    *Changed from the old game: it would fill the first plan with steel and wait for components.*
    *(Build 3, stage 1 [Claude, for testing]: steel that plans still lack is theirs, and the workbench does not take it, unless one of these plans waits for components. What lies in its tray goes to them too. Since 2026-12-25 a piece that is begun keeps what it is made of.)*
 6. `[old]` Rounding: a freezer rack taken down gives no component back (half of one). *(The director has accepted this kind of loss, 2026-12-19.)*
 7. `[old]` The upgrade of the generator is supplied and worked like a building; the machine keeps its power meanwhile. 180 s of work, so rule 2.8 cuts it in three, and nobody misses bed for it.
 8. **Both fuels are hauled by the rules of section 3;** which one is taken, and how much of it still fits, is in the power document (4.4).
-9. `[tuned]` With three modules or more a night of running (19 to 7) takes more than the store holds above "urgent": 240 of 300 with three, 300 with four. Then a sleeper is woken every night in the dark, once with three modules, by rule 3.6. That is meant to be so; the cure is one otter on the night shift, and the line of the fuel store says at what hour fuel becomes urgent.
+9. `[tuned]` With three modules or more a night of running (19 to 7) takes more than the store holds above "urgent": 240 of 300 with three, 300 with four. *(Counted before addenda 18 and 46 changed what is burnt.)* Then a sleeper is woken every night in the dark, once with three modules, by rule 3.6. That is meant to be so; the cure is one otter on the night shift, and the line of the fuel store says at what hour fuel becomes urgent.
    *Changed from the old game in no rule; the numbers are new.*
 10. `[tuned]` Repair in a raid stays limited (7.5) however high construction rises.
     *Changed from "skill counts for all work" in this one place, because the limit itself is an older decision of the director (2026-12-20).*
@@ -464,13 +465,13 @@ The player closes the cut (9 tiles) and uses the cargo deck as an open one, or w
 Good cases for tests.
 
 1. *18:50, a miner sits down at the drill; everybody else goes to bed at 22.* It stops at 19:00. What it dug is put out beside the drill; nobody hauls until 7.
-2. *Running at night, two modules, store 160, everybody asleep.* In the old rule: 10.7 hours to empty, urgent after 5.7: at 22:00 that means a sleeper is woken at 3:40. In the new one the store was topped up until 19 and held at least 226 then: urgent at 5 a.m. at the worst, usually not before 6.
+2. *Running at night, two modules, store 160, everybody asleep.* In the old rule: 10.7 hours to empty, urgent after 5.7: at 22:00 that means a sleeper is woken at 3:40. In the new one the store was topped up until 19 and held at least 226 then: urgent at 5 a.m. at the worst, usually not before 6. *(Counted with 15 an hour; since addenda 18 and 46 two modules burn 12 at tier 1.)*
 3. *Everybody has ✕ on hauling.* Trays fill, devices stop with "no room", the line says nobody may haul. Urgent fuel is still carried (3.5, third group). The machine never stands still because of a mark.
-4. *The cook has the last two mushrooms in hand, the lever goes down.* They go to the floor where it stands. The clock stands still, so they do not spoil. After the raid the cook picks up what lies nearest: those.
+4. *The cook has the last two mushrooms in hand, the lever goes down.* They go to the floor where it stands. The clock runs on, so they go on spoiling *(Changed 2026-12-26, addendum 46)*. After the raid the cook picks up what lies nearest: those.
 5. *A hungry otter carries 75 steel.* It brings them to the rack first, then eats. If hunger is critical it puts them down on three tiles and eats; the steel is hauled later.
 6. *A chase, lever up, hull struck at two places, fuel below 5 hours.* The nearest otter fetches fuel, the two others repair one tile each. None digs: the anchor is up. When fuel is in, all three repair.
 7. *One monster is left, the lever is raised, one otter repairs its wall to keep the raid alive.* It loses a quarter of the monster's damage each second; 200 s later the wall is down. Nothing is gained.
-8. *A plan for a deck (60 steel) and one for a turret (40), 45 steel aboard.* The turret is supplied and built; the other 5 go to the deck. The next steel goes to whatever can then be finished.
+8. *A plan for a deck (60 steel) and one for a turret (40), 45 steel aboard.* The turret is supplied and built; the other 5 go to the deck. The next steel goes to whatever can then be finished. *(Over since 2026-12-25, addendum 40: whichever was ordered first gets the steel first.)*
 9. *A stove is moved while a meal is at 40 %.* The cook goes on until the mover has finished its walk and work. Then stove, ingredients and the 40 % stand at the new place and the cook goes on there.
 10. *A freezer rack loses power for 6 hours.* Nothing is carried anywhere, on purpose: the material rack would be no better. After 5 hours the food begins to spoil. The warning comes from the power document.
 11. *A row of three racks, all full, is taken down on a crowded deck.* 300 volume needs 12 floor tiles. They fill from the nearest on. If the deck is full, the last tile takes more than 25 and the drill stops with "no room".
@@ -509,7 +510,7 @@ Good cases for tests.
 ## 20. Not carried over
 
 - **No place here:** the central store and its eight virtual tiles, supply crates, goods leaving the store from a distance, floors, roofs and their supports, wires, ramparts and gates, climbing, felling trees, digging rock tiles, fields, breakdowns and their repair with components, relocating as something only two devices can do, the switchboard and its puller, evacuation and its safe zone, the table of battle posts (firing steps are chosen by the side of the raid).
-- **Later, if needed:** walls of better materials and their upgrade on the spot.
+- **Later, if needed:** walls of better materials and their upgrade on the spot. *(Both came: addenda 22 to 29, wall steps 2 and 3 in build 3.)* *(Digging rock, listed above, came back as work outside the machine: addendum 15.)*
 - **Dropped in the old game already and not brought back:** storage zones, their three priorities and presets, the table of 0 to 4 with ten columns, lists of cooking orders, emergency duty, power saving and ration orders, refunds by health, floor goods wearing out.
 
 ## 21. Where this meets the other documents

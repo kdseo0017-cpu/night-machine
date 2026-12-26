@@ -4,12 +4,13 @@ A colony survival game about a small crew living aboard a huge tracked machine t
 endless night toward a destination. The machine's generator feeds three things at once — the engine,
 the home, and the defenses — and when the alarm sounds, someone has to pull the lever.
 
-**Status:** in active development; playable builds are made on the branch `claude/build-3-play-notes`.
+**Status:** in active development; the trunk is the branch `claude/build-3-pause`, where work is joined;
+`claude/build-3-play-notes` always points at the last file given to the director.
 The branch `main` has the newest documents but old code.
 
 ## Layout
 ```
-src/core/     deterministic engine: ticks, clocks, RNG streams, commands, events, save/load, replay
+src/core/     deterministic engine: ticks, one clock, RNG streams, commands, events, save/load, replay
 src/sim/      game state and rules: the base grid, pathfinding, and the game itself (src/sim/battle)
 src/config/   every balance number
 src/ui/       the browser game: picture, light, sound, panels, mouse; it only sends commands

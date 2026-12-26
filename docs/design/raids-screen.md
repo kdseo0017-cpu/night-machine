@@ -20,7 +20,7 @@ Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the
 
 ### 1.1 When raids come
 
-1. *(decided)* The first raid comes on day 2. Later ones come ~~1 to 3~~ 3 to 5 days apart, ~~two~~ four on average *(changed 2026-12-24, addendum 32, on trial)*. None starts in the last 6 hours before the dark era *(two until 2026-12-26, addendum 46; the warning still comes 2 hours before it)*, in the dark era or in the first 12 hours of light.
+1. *(decided)* The first raid comes on day 2. Later ones come ~~1 to 3~~ 3 to 5 days apart, ~~two~~ four on average *(changed 2026-12-24, addendum 32, on trial)*. None starts in the last 6 hours before the dark era *(two until 2026-12-26, addendum 46; the warning still comes 2 hours before it)*, in the dark era or in the first 12 hours of light. *(Decided 2026-12-26, addendum 55, not built: the great battles at the end of the demo happen inside the first dark era; how is on trial.)*
 2. *(old)* The gap is counted from the tick in which the last raid **ended**, not from its alarm. It is drawn once, in that tick.
 3. *(old)* Every length between 3 and 5 days is equally likely *(1 and 3 until 2026-12-24)*. No other shape: a long tail would break the promise "at most five days".
 4. *(old)* There are never two raids at once.
@@ -31,7 +31,7 @@ Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the
    *Changed from the old game: it fixed them a day ahead, at its first notice; because here nothing is shown before the alarm. If a notice ever comes earlier, they are fixed at that moment (see "On the shelf").*
 8. *(old)* A test switch turns ordinary raids off. It is a developer option, not a game setting.
 
-What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 to 5 in 99 of 100 cycles), half of the gaps longer than 2.3 days, and never more than about 6.6 days without a raid, around a dark era.
+*(Counted with raids 1 to 3 days apart and a dark era in every ten days; both ended on 2026-12-24, addenda 31 and 32.)* What this gave (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 to 5 in 99 of 100 cycles), half of the gaps longer than 2.3 days, and never more than about 6.6 days without a raid, around a dark era.
 
 ### 1.2 While a raid is on, and how it ends
 
@@ -183,7 +183,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 
 1. *(decided)* One line always shows the time until the dark (or the light) and the hours of fuel, generator and racks apart. *(Changed 2026-12-25: the time to the dark and the hours of fuel stand with the clock. See DECISIONS "2026-12-25 (addendum 39) — the baseline for the whole screen".)*
 2. *(old)* Basic text is one or two lines. Formulas and causes stand behind a further click.
-3. *(old)* Before a choice that costs something, the cost is shown; the choice is never blocked for it. In build 1: standby power before and after placing a turret (decided), materials given back when demolishing, seconds for folding and lowering, and what stops when the lever goes down. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)* *(Changed 2026-12-25: the bar counts what each turret draws in firing. See DECISIONS "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)*
+3. *(old)* Before a choice that costs something, the cost is shown; the choice is never blocked for it. In build 1: how many turrets can fire at once, before and after placing one (no standby power since 2026-12-26, addendum 46), materials given back when demolishing, seconds for folding and lowering, and what stops when the lever goes down. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)* *(Changed 2026-12-25: the bar counts what each turret draws in firing. See DECISIONS "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)*
 4. *(old)* The screen never judges by itself. Whether a tile can be built on, whether a raid is on, whether fuel lasts: the screen asks the function the game itself uses. One question has one function, for every place that shows it.
 5. *(old)* A click picks the first of these on a tile: otter, turret, machine or furniture, goods on the floor or in a rack, wall or door, floor. A second click on the same thing, or a click on empty ground, closes the panel. *(Changed 2026-12-23, director:)* a second click on the same place goes on to what lies under it, and from the floor back to the top; an otter in a bed is picked anywhere on its body.
 6. *(old)* A panel shows only what can be done with that thing right now. If something is not possible, it says why.
@@ -198,7 +198,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 3. *(old)* The alarm does not switch to another screen. The lever is lit, and that is all.
 4. *(old)* Building stays possible to plan during a raid; plans are worked on once the lever is up again.
 5. *(tuned)* **Result note** after every raid: kills, walls lost, turrets lost, otters down. It is a small note at the edge, does not pause, and stays until it is clicked away or the next alarm sounds.
-   *Changed from the old game: there it was a card that had to be confirmed, with power spent and loot; because raids come every two days, there is no battery and nothing is dropped, and what is left are the numbers the hidden adjustment reacts to, which the player should at least be able to see.*
+   *Changed from the old game: there it was a card that had to be confirmed, with power spent and loot; because raids came every two days when this was written (every four on average since 2026-12-24), there is no battery and nothing is dropped, and what is left are the numbers the hidden adjustment reacts to, which the player should at least be able to see.*
 6. *(decided)* Neither the note nor any other place mentions that raids adjust to the player.
 
 ### 1.11 Losing
@@ -244,7 +244,7 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
    *Changed from the old game: +1 for each of the first five kills; because with 20 to 200 monsters the five would be full in the first seconds and say nothing about the fight.*
 6. *(old)* **Victory** (otters' day 13.7, 13.8) comes when a raid ends, however it ends. It wipes the kill points, and the kill of that last tick does not count extra.
 7. *(old)* **Otter down** (otters' day 13.8): with three down, the first to get up changes nothing, because two count at most.
-8. *(added)* A victory counts for 24 hours on the colony clock, so about 40% of all days are victory days (own calculation). With a bedroom and a fine meal an otter stands at 65, a victory takes it to 77: still "lively", so victories alone do not keep a crew on the top step.
+8. *(added)* A victory counts for 24 hours on the colony clock, so about 40% of all days are victory days (own calculation, with a raid every two days; fewer since 2026-12-24). With a bedroom and a fine meal an otter stands at 65, a victory takes it to 77: still "lively", so victories alone do not keep a crew on the top step.
 
 ### 2.2 Needs while a raid is on
 
@@ -326,6 +326,55 @@ Taken out of the game on 2026-12-26 by the director. Crowds will be stopped by a
 3. *(old)* Things still locked stay visible in the building list and name the research they need.
 4. *(added)* Before a generator tier or a further module is ordered, the panel shows output and fuel hours before and after. It says that the base signal will grow, but not by how much (decided: no gain or loss is shown).
 
+### 3.6 Ammunition
+
+*(Added 2026-12-26 from DECISIONS, addenda 46 to 48 and 56 to 58. In the file for the morning of 27 December. "Decided" is the director's; "trial" was set by ops for testing.)*
+
+**What it is**
+1. *(decided, addendum 46)* Power is the condition to fire, ammunition is the time one can fire. Every turret has a store of its own; otters carry and load by hand.
+2. *(decided, addendum 48)* One shot uses one round, in every gun.
+3. *(decided, addendum 56)* It holds for four turrets now: basic turret, autocannon, mortar and flame turret. The otters' own guns stay without in this file *(Claude's reading, addendum 56)*; that they get it later is decided (addendum 47).
+
+**Amounts**
+
+| Turret | Takes *(decided, addendum 47)* | Holds |
+|---|---|---|
+| Basic turret | steel rounds | 150 *(decided, addendum 48)* |
+| Autocannon | steel rounds | 400 to 450 *(decided, addendum 48)*; 450 *(trial, addendum 48)* |
+| Mortar | high-explosive shells | 12 *(trial, addendum 56)* |
+| Flame turret | refined fuel | 10, for 60 seconds of fire *(trial, addendum 56)* |
+
+4. *(decided, addendum 56)* A turret that has just been built is empty and has to be loaded. The turret the game starts with is full. *(trial, addendum 56)* 200 rounds lie at the start.
+5. *(trial, addendum 56)* An empty turret does not aim, is silent and draws no power.
+
+**At the workbench**
+
+6. Steel rounds: 100 for 2 steel in 10 minutes of game time *(trial, addendum 56; decided is only that a batch takes no more than 10 minutes, addendum 48)*.
+7. Shells: a batch takes 2 steel and fuel worth 6, that is 6 raw or 2 refined *(decided, addendum 48; the count of the fuel, addendum 47)*; it gives 5 shells in 20 minutes *(trial, addendum 56)*.
+8. *(trial, addenda 56 and 57)* Nothing is ever ordered by itself, and no stock is set at the start.
+9. *(trial, addendum 57)* Ordered rounds for a turret under a third are made before components and turrets, and their steel is set aside. Repairs of walls come before rounds.
+
+**Loading**
+
+10. *(trial, addendum 57)* **In peace,** between raids, every turret that is not full is filled, as a carrying job, one otter to a turret. Empty turrets share what there is first. A turret under a third is filled before other ordinary carrying.
+11. *(trial, addenda 57 and 58)* **From the alarm** until the fight begins every otter that is awake and can carry fills turrets that are not full. Sleepers are not woken.
+12. *(trial, addendum 58)* **The fight begins** when a turret has a target in reach, a monster goes for a wall, or the lever goes down. From then on, lever up or down, only a turret under a third calls. At most a third of the crew is away for it, one otter to a turret, and nobody is taken from mending a wall. So an empty turret waits while every otter mends walls; the player can send one by hand.
+13. *(trial, addendum 57)* A right click on a turret sends the chosen otter to load it.
+14. *(open, for the director, addendum 57)* Whether an otter on a platform leaves to load a turret before it helps a bleeding comrade. Today it does.
+15. *(trial, addendum 57)* Rounds are held back for turrets that are only planned. *(Changed for the next file, addendum 58, trial: only for one that is being built or whose material has begun to arrive.)*
+
+**Moving, taking down, a lost wall**
+
+16. *(trial, addendum 56)* A turret that is moved keeps its rounds; one that is taken down gives them back.
+17. *(trial, addendum 56; open for the director, addendum 57)* One whose wall falls loses them.
+
+**Notices** *(trial)*
+
+18. A kind has no stock and no order (addendum 57).
+19. Ordered rounds have not been made for six working hours (addendum 57).
+20. The early one about steel rounds: the turrets, planned ones too, lack more than lies aboard and nothing is on order (addendum 58). It stays until rounds are ordered or a raid begins (addendum 57).
+21. A turret that nobody can reach, such as one on the outer corner of a solid 3 × 3 block of wall, says so (addendum 57).
+
 ---
 
 ## Build 4: people
@@ -336,7 +385,7 @@ Taken out of the game on 2026-12-26 by the director. Crowds will be stopped by a
 
 1. *(old)* While a rescue battle is on, no ordinary raid starts.
 2. *(tuned)* When it ends, the next ordinary raid is drawn anew from that moment, 3 to 5 days, through the quiet-time rule 1.1.5.
-   *Changed from the old game: its great battle was followed by at least 4 days of rest at an average gap of 4.5; because the gap here is 2 days, and an ordinary gap from the end is the same rest in proportion.*
+   *Changed from the old game: its great battle was followed by at least 4 days of rest at an average gap of 4.5; because the gap here was 2 days when this was written (4 since 2026-12-24), and an ordinary gap from the end is the same rest in proportion.*
 3. *(tuned)* An ordinary raid whose alarm has already sounded is fought first; the rescue battle cannot be started until it is over.
    *Changed from the old game: there an ordinary raid that was already planned still came during the great battle; because here two raids at once are ruled out and nothing is planned ahead.*
 4. *(decided)* Rescue battles neither use the base signal nor move the hidden adjustment.
@@ -414,7 +463,7 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 
 ### 6.1 The rules
 
-1. *(director)* The fourth otter joins about day 11 to 13 of a game with 8 light days, by a fight from the base, at a distance from the third raid: three otters are to be felt as too few first.
+1. *(director)* The fourth otter joins about day 11 to 13, by a fight from the base, at a distance from the third raid: three otters are to be felt as too few first.
 2. The call comes 18 to 24 hours after the end of the third ordinary raid. None goes out during a raid, in the dark era, on the day before it or in the first 12 hours of light; then it comes in the first hour in which it may. It can be heard for 3 days.
 3. *(ops)* A call that was missed comes again after 2 to 3 days, from another place: the fourth otter is never lost for good.
 4. The place is 40 to 70 tiles from the hull, on free ground from which monsters can walk to the base, never on a great lode or a field of shale. Where the map has none like that, the nearest that will do. It is drawn from the random stream `rescue`.
@@ -468,15 +517,15 @@ With wounds every one of the 15 fights against 39 monsters or fewer (size 49) wa
 
 Rules to take out again when the thing itself is decided.
 
-1. **A notice before the alarm (radar).** Side, size and time are fixed and stored the moment anything is shown, so that switching the radar on and off cannot draw them anew. One function decides what is known, for every place on the screen. The old 24 hours would mean almost constant notice at a raid every two days; start with 6 to 8 hours *[for testing]*. The notice slows the game like the alarm.
-2. **Spells from a battery.** Checked in this order: waiting time, a powered target place, aim, discharge; nothing is spent when one fails. All or nothing; 20% always stays in the battery; each spell has its own waiting time; slows and stands do not add up. The old numbers are not taken over (decided 2026-12-21).
+1. **A notice before the alarm (radar).** Side, size and time are fixed and stored the moment anything is shown, so that switching the radar on and off cannot draw them anew. One function decides what is known, for every place on the screen. The old 24 hours would mean almost constant notice at a raid every two days (every four since 2026-12-24); start with 6 to 8 hours *[for testing]*. The notice slows the game like the alarm.
+2. **Spells from a battery.** Checked in this order: waiting time, a powered target place, aim, discharge; nothing is spent when one fails. All or nothing; 20% always stays in the battery; each spell has its own waiting time; slows and stands do not add up. The old numbers are not taken over (decided 2026-12-21). *(Changed 2026-12-26, addenda 46 and 47: no battery; the great spell guns use discharge chips that are carried and loaded.)*
 3. **Gate battles.** Progress counts only while the thing defended has power and never runs backwards; ordinary raids stop; it is won only when progress is complete, every wave has come, and no monster is left; then a rest. The old strength is not taken over: no automatic run ever won it.
 
 ## Not carried over
 
 - The enemy's morale, retreat at 60% and the "mop up at 3×" button: the last monster has to go (decided 2026-12-19).
 - Loot from the dead: otters do not go outside, and each material has its own source. A held raid is worth the victory mood.
-- Cover, hiding on walls, walking on ramparts, smoke, kinds of ammunition, siege rams, commanders: not in the MVP or gone.
+- Cover, hiding on walls, walking on ramparts, smoke, siege rams: not in the MVP or gone. *(Ammunition and a commander among the monsters stood here too; both have been decided since, addenda 40, 46 and 47. Ammunition is in the file of 27 December, addendum 58; the commander is not built yet.)*
 - The combat preparation window, the commander's chosen formation, evacuation: replaced by the lever, the firing steps and "fall back inside".
 - The three pulses as they were, their battery and waiting times: the shelf rules take their place.
 - Views for power lines and temperature, the outdoor temperature, the climate mark: nothing of the kind exists here.

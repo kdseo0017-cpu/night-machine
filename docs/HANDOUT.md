@@ -1,12 +1,12 @@
 # What the next file for the director holds
 
-Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Every file for the director is built from it: `npm run build` → `dist/night-machine.html`. When a file has gone out, its part moves down under "Handed out".
+Kept with every merge into `claude/build-3-pause`, the trunk, where work is joined; `claude/build-3-play-notes` always points at the last file given to the director (`docs/BRANCHES.md`). Every file for the director is built from the trunk: `npm run build` → `dist/night-machine.html`. When a file has gone out, its part moves down under "Handed out".
 
 ## Not in it yet, though the director asked for it
 
 | What | Where it stands |
 |---|---|
-| Monsters go for weak spots | written, not in this file: the director chooses the form after a new table of measurements |
+| ~~Monsters go for weak spots~~ | withdrawn on 2026-12-25 (DECISIONS, addendum 40); a softer pull to the generator and the gate took its place and is on trial |
 
 ## Next file
 
@@ -24,7 +24,7 @@ Compared with the last one, `b59760c4`. Its saves do not open (save version 47 i
 
 ### `b59760c4`, 2026-12-27, the file with ammunition
 
-Compared with the one before, `3306320`. Its saves do not open (save version 46 instead of 38: the generator can stop, there is one clock, shells may stay with the ground, guns may take several tiles, and turrets have a store of ammunition). `adef504e`, the same file without ammunition (save version 44), is kept as the one to fall back on.
+Given to the director as it is (DECISIONS, addendum 58). Compared with the one before, `3306320`. Its saves do not open (save version 46 instead of 38: the generator can stop, there is one clock, shells may stay with the ground, guns may take several tiles, and turrets have a store of ammunition). `adef504e`, the same file without ammunition (save version 44), is kept as the one to fall back on.
 
 - **Turrets use ammunition, and otters make and load it.** Without an order nothing is made: order steel rounds at the workbench in the first days. In the bots' games nobody who never ordered lived to see day 14. All numbers are on trial.
   - Every turret has a store of its own: a basic turret 150 steel rounds, an autocannon 450, a mortar 12 high-explosive shells, a flame turret refined fuel for a minute of burning. One shot is one round. It still needs power to fire. Without a round it is silent, does not aim and draws no power.

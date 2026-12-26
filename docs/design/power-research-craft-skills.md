@@ -129,7 +129,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 ### Build 2 (second module)
 
 1. `[decided]` The generator burns 2 per game hour (3 at tier 2) all the time *(Changed 2026-12-26, addendum 46)*. Driving burns 10 on top with one module and 5 more for each further one. *(Since the start with two modules, 2026-12-23: 10 with these two, 5 more for each that is bought. The examples below still count in the old way.)*
-2. `[gap]` All limits given in hours are worked out from that rate at every moment: "below 5 hours" is below 50 with one module and below 75 with two. "Half" stays 150. The hours shown drop the moment the second module is attached.
+2. `[gap]` All limits given in hours are worked out from that rate at every moment: "below 5 hours" is below 50 with one module and below 75 with two. *(With addenda 18 and 46, two modules and tier 1: below 10 at anchor, below 60 on the road.)* "Half" stays 150. The hours shown drop the moment the second module is attached.
 
 ### Build 3 (chemfuel, automatic refilling)
 
@@ -196,6 +196,8 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Flame turret *(made here since 2026-12-24, addendum 33)* | 30 steel, 1 component, 20 chemfuel *(director 2026-12-25)* | 90 s | Refinery | 25 |
 | Autocannon *(2026-12-26, addendum 50)* | 160 steel, 12 components *(director 2026-12-26)* | 240 s | Autocannon | 25 *[Claude, for testing]* |
 
+*(Steel rounds and mortar shells are made here too since the file of 27 December; their amounts and the rules of loading stand in raids and screen 3.6.)*
+
 *(The charge of the otters' shockwave launcher stood here until the director took the weapon out on 2026-12-26; raids and screen 3.4.)*
 
 13. `[tuned]` Component crafting needs no research.
@@ -224,7 +226,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 5. Nothing in builds 3 to 5 needs polymer yet; the window says so. (Its first decided use is the third generator tier, after the MVP.)
 6. Price 40 steel and 2 components, 1 × 2 tiles, 30 s *[for testing]*.
 
-*Why 20 per hour: for a dark era with two modules (720) raw shale costs 72 hours of digging; refined it is 48 of digging and 12 of refining, and the racks outside the generator's store shrink from 4.2 tiles to 1.4. At 10 per hour refining would save no work at all.*
+*Why 20 per hour: for a dark era with two modules (720) *(counted for two dark days, before addenda 32 and 46)* raw shale costs 72 hours of digging; refined it is 48 of digging and 12 of refining, and the racks outside the generator's store shrink from 4.2 tiles to 1.4. At 10 per hour refining would save no work at all.*
 
 ---
 
@@ -243,6 +245,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 | Medical bed | 12 | – | medical bed, sick room bonus *(offered from build 3, stage 4: director, 2026-12-25)* |
 | Generator tier 2 | 48 | – | the upgrade of section 9 |
 | Autocannon | 24 | Generator tier 2 | autocannon *(director 2026-12-26, addendum 50)* |
+| Turret cooler *(not built; after the 15th file)* | 24 *(for testing)* | Refinery and autocannon | a part for railgun, autocannon and basic turret: 40 steel, 4 components, 10 refined fuel; 30% more shots for 20% more power; it can be taken off and fitted elsewhere *(director 2026-12-26, addenda 55 and 56; the numbers for testing)* |
 
 *(The shockwave launcher, 24 hours after the refinery, was taken out on 2026-12-26 by the director; raids and screen 3.4.)*
 
@@ -273,7 +276,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 15. `[tuned]` Price 20 stone and 10 steel, 30 s, 2 × 1 tiles *[for testing]*.
     *Changed from the old game: 40 wood and 10 steel. With 20 stone, one workbench and one research bench fit into the 60 stone at the start; stone comes in only while running.*
 
-*Count: all six take 132 hours, 105.6 in a laboratory.*
+*Count: the seven that are built take 148 hours, 118.4 in a laboratory; the turret cooler is not counted.*
 
 ---
 
@@ -376,7 +379,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 
 ## 13. New otters
 
-Decided is only that new otters come through distress signals and a battle fought from the base. **The director keeps all other rules of rescues open (2026-12-22),** so nothing in this section is settled: it is the draft that goes to the director together with the rescue rules, before build 4. The pace of rules 1 and 3 is the director's leaning ("the old intervals, fourth otter on day 3, sixth around day 15").
+Decided is only that new otters come through distress signals and a battle fought from the base. **The director keeps all other rules of rescues open (2026-12-22),** so nothing in this section is settled: it is the draft that goes to the director together with the rescue rules, before build 4. The pace of rules 1 and 3 is the director's leaning ("the old intervals, fourth otter on day 3, sixth around day 15"). *(Changed since: the fourth otter is settled in section 6 of `raids-screen.md`; it joins around days 11 to 13, so rules 1 and 2 no longer hold. From the fifth on otters are drawn at random and shown beforehand, and nothing is filled up for the player; not built. DECISIONS, addenda 40 and 44.)*
 
 ### Build 4
 
@@ -396,6 +399,8 @@ Decided is only that new otters come through distress signals and a battle fough
 ---
 
 ## 14. After the MVP: battery (reference, not to be built now)
+
+*(Changed 2026-12-26, addenda 46 and 47: there is no fixed store of power. The great spell guns use discharge chips that are made from the power left over, carried and loaded like other ammunition; decided, not built. What follows is kept for reference only.)*
 
 1. `[old]` 1200 stored per battery, no loss on charging or discharging, 2 % of the content leaks per game hour, also when switched off. Tearing it down loses the content. A warning when the charge falls to 20 %.
 2. `[old]` Spells may use only what lies above 20 % of the total capacity, all or nothing; exactly enough is enough.

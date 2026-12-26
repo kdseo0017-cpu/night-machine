@@ -2,22 +2,33 @@
 
 Things the code had to assume, or could not build, because no director decision covers them yet. Each
 item says what the code does today. Once the director answers, the answer goes into `docs/DECISIONS.md`
-and the item is removed here.
+and the item moves, word for word, to `docs/archive/OPEN_QUESTIONS_ANSWERED.md`. An id that is not here is there.
+
+## Index (2026-12-27)
+
+**Waits for the director**
+- B3-G5: a rig cannot be moved. Is that right?
+- B3-D17: the pull of a raid toward the generator and the gate, on or off (on trial).
+- "To ask" of build 3, stage 1: should research be worth it before the first dark era, and what is the crew to do in the dark (partly answered, addendum 55)?
+- "To ask" of build 2: a warning about fuel before a module is paid for, and the pressure on food around days 3 and 4.
+- B4-T9: the first dark era on day 29, after play.
+- SC-R23: is the base dark enough by day with the lever down?
+- LK-R9: firing steps as single pieces or as one layer. LK-R16: how bright monsters are outside the lights. LK-R33: the picture of mushrooms as goods.
+- HA-R7 and HA-R8: power for a turret that is sent far from the walls, together with the commander.
+- AM-R12: the rounds of a turret whose wall falls. Open with it in addendum 57: whether an otter on a platform loads a turret before it helps a bleeding comrade.
+- B1-R19 and "Above the goal" (build 1): how many monsters a raid has and how hard the game is, judged by playing.
+
+**Overtaken in part by a later decision; the rest of the entry still holds**
+- B1-R1: the day of the first dark era (day 29, addendum 56).
+- B2-R1 and B3-R3: starting targets (addendum 34).
+- B2-R91: that the lever holds the machine at its place (addendum 46).
+- SC-R18: the row for standby (addendum 46).
+- B3-R5: which fuel goes first (refined fuel first at tier 2, addendum 54).
+
+**Everything else** is a reading that a session chose and built, marked [Claude] or [ops], or a record of a
+measurement. It waits for nobody; it changes when play or the director says so.
 
 ## Base grid, paths and rooms (heritage port steps 2-3, 2026-12-19)
-
-Answered by the director on 2026-12-20: see `docs/DECISIONS.md`, "2026-12-20 — base grid answers".
-- **MAP-R1** approved for otters: tiles off the machine cannot be entered by otters and count as outside
-  for room checks. Monster movement is decided separately (with monster behavior tuning); today the
-  path grids block those tiles for every mode.
-- **MAP-R3, R4** approved; **MAP-Q1 to Q5** answered, which also settles **MAP-R8**.
-- **MAP-R7** answered by Q3: every passable tile costs the same to cross for now (`MOVE_COST = 1`);
-  whether doors or rubble slow movers is decided with indoor-defense tuning.
-- **MAP-R11 to R14** approved: lock and open are independent (a locked door can stand open); locking is
-  instant and remote (`door.lock` takes effect at once, no otter walks to the door); rooms connect
-  through shared edges only (walls touching only at corners still close a room). MAP-R14 (four directions, no
-  diagonal moves) was replaced on 2026-12-20 by eight directions without corner cutting; the pathfinding
-  follows since 2026-12-22.
 
 ### Claude's readings (built this way, not approved yet)
 - **MAP-R2 Frame border.** Tiles on the edge of the map count as outside, as in the old game, so a room
@@ -233,7 +244,6 @@ shown was decided by the director on 2026-12-25 (through ops).
 - **B3-F24 Price** 20 steel and 2 components, 20 s, no power. It stays until there is fiberwood.
 - **B3-F27 Cured at night,** it leaves the hospital bed for an ordinary one. Without a free one it stays up.
 - **B3-F28 Whoever lies in another bed already** is not moved when a hospital bed becomes free.
-- B3-F25 and B3-F26 (Medicine and the pace of rest in these beds) are gone with the trial.
 
 ### Measurements
 
@@ -335,35 +345,12 @@ Built from the order for build 3, stage 2, and the director's decisions up to ad
 - **B3-G22 A door may not go into the wall behind a rig**, and a rig comes down only while the machine is anchored and no raid is on, as it is built.
 - **B3-G23 The last wall around a module beside the open deck.** A wall that would cut the deck in two is refused. A door in the hull now counts as a way there, so a module that lies between a closed part and the open deck can be walled up when a door leads into it. Without one the last place takes a door, not a wall, and a fallen door that is the only way in cannot be replaced by a wall. Inside a closed part the old rule holds: two halves that are joined only over the open deck count as cut in two. Found by a bot whose fourth module stayed open for good. [Claude, for testing]
 - **B3-G24 The way to the next field [director, 2026-12-25, option (b), a trial].** While Drive is in hand a small shale sign with a tip stands at the edge of the screen, toward the nearest field that still holds something; no number, no text, no distance; none while that field is in view. Nearest = from the hull to the edge of the field. The sign stands where the line from the middle of the screen to the field meets the edge; where a panel lies there, at the nearest free place along the edge or on that line; a field that lies wholly under panels counts as not in view. Its size (30 pixels, 50 with the tip) and look. [Claude, for testing]
-- **B3-G20 Nobody has chosen the look of tier 2.** Until then the generator looks as it does at tier 1.
-- **B3-G25 When tier 2 comes** [measured 2026-12-25 after stages 2 to 4 were merged; it replaces an earlier measurement; Claude proposes to keep 48 hours, nothing is changed]. The aim is days 11 to 13. The bot `grower`, which has the refinery researched first, seeds 1 to 20 to the end of day 15, calendar day of tier 2 in the middle of the games: 48 hours of research, as it is now: day 10 (10 to 12, all 20 games); 72 hours: day 12 (11 to 14, all 20); 96 hours: day 14 (13 to 15, 18 of 20).
-  - *Power runs short at the third raid, on day 11 or 12.* At tier 1 the generator feeds three to five turrets at once, by what else runs and what they are. The first turret with a target and no power is seen on day 5 to 7, in the second raid, in 7 of 20 games and one turret only. In the third raid it is 16 of the 19 games still at tier 1 with 72 hours (one turret, at most three). The bot `sensible`, which never upgrades and buys turrets instead, lacks power in the third raid in 19 of 19 games, for 4 of its 10 turrets in the middle, and in the fourth, day 14 or 15, for 5 of 13. With 48 hours 17 of 20 games have tier 2 before the third raid, with 72 hours 1 of 20, with 96 none. No turret lacked power in any raid at tier 2.
-  - *Tier 2 before everything else*, seeds 1 to 12, bench ordered on the morning of day 2 and standing that noon, 48 hours: with one researcher day 9 (8 to 9); with two, one by day and one by night, day 8 (8 to 9); and when nothing at all is bought until the goods lie ready and the third otter makes the components meanwhile, day 7 (11 of 12 games, the other one was lost before). With two researchers 72 hours give day 9 and 96 hours day 10.
-  - *What it costs*, against the bot that has the refinery first: the refinery stands on day 10 instead of day 5; the mortar is researched on day 11, where `sensible` has it researched on day 5 and standing on day 8; five turrets instead of six on day 6 (three when nothing is bought). The third module does not come sooner for it: day 15 in the middle against day 14, since steel is short by then. Lost by day 15: 0 of 12 with one researcher, 3 of 12 with two, 3 of 12 when nothing is bought, 3 of 20 for the usual order; too few games to tell these apart.
-  - *What holds it up.* First the research, 2.8 days with two researchers and 4.1 with one; then the 12 components, about 2 days more, because the same otter makes them after the research; then the work on the generator, over half a day. The components came last in every game except where they are made beforehand; the 60 steel alone held it up in one game only. (Components take 36 steel more.)
 - **B3-G26 A great iron lode** [director, 2026-12-25; how often, how big, how much ore and how fast it is dug: ops, for testing]. One in every square of 110 tiles, 16 to 24 joined tiles of 45 ore, dug at 25 an hour, none on shale, and at least 35 tiles from the modules of the start [director, 2026-12-25], further off than otters go to dig, so that the first one is always one to drive to. A click on it marks all that is left, also where a trench cuts it in two; its window counts all of it. Drive in hand shows an iron sign beside the shale sign; neither can be clicked. An old save may find a lode beside its base.
   - *Chosen by Claude, for testing.* The numbers of the shape (`land.lodes`: how long the main arm is, how it bends, how wide, the margin of 16 to the edge of its square, 12 tries for a place without shale); a dug-out lode stays to be seen as a trench; the second sign stands directly beside the first when both point the same way. The look is draft 1 of `docs/art/iron-lode.png`, and the trench that stays is right [director, 2026-12-25]. Ground on which no light falls is black at night, the lode as well; no glow [ops, 2026-12-25].
   - *Distances*, 200 seeds, tiles from edge to edge, least / one in ten / middle / nine in ten / most: start to the nearest lode 35 / 40 / 53 / 69 / 88; start to the nearest shale 1 / 13 / 27 / 50 / 61, with the lode nearer in 16 of 200; lode to the next lode 25 / 48 / 71 / 95 / 123; lode to the nearest shale 0 / 3 / 21 / 42 / 91. A lode holds 720 to 1,080 ore, 900 in the middle. The machine drives 1.5 tiles a second.
   - *Living on one*, the bot `stays` with two modules through the first light era, seeds 1 to 24, measured 2026-12-25 after stages 2 to 4 were merged; it replaces an earlier measurement with 5 unpaired seeds. Each game is played twice on the same spot beside a lode, once with the lode and once without any. Steel smelted by the evening of day 8, in the middle: with one smelter 209 without the lode and 205 with it (more in 8 of 24 pairs: no difference); with two smelters 225 without and 280 with it (more in 24 of 24). Ore dug: 480 without, about 900 with. Of the lode's ore 344 were not smelted yet with two smelters, 484 with one. All of the lode is dug out on day 3 or 4, since everybody digs at once. So beside a lode smelting is what is short, not ore.
   - *Raids there.* Two in every game, as elsewhere. An otter was outside at the alarm in 2 of 48 raids with a lode, with one smelter as with two; without a lode in 10 and 8 of 48. No game was lost.
 - **B3-G27 Shale fields have an irregular outline** [director, 2026-12-25; the shape: Claude, for testing]. Five round lobes in a bent row, two to four bays in the long sides, about as many tiles as before and the same shale in each. They stay where they were; one in 13 has moved, by 6 tiles at most, because the new outline would leave its square, and near the start one in about 500 is there now or gone. A tile counts when its middle lies in a lobe and in no bay; the drawn edge follows those tiles. Nearest = from the hull to the nearest lobe; a bay on that side is not taken into account, a few tiles at most. A crumb of one to five tiles may lie beside a bay (in about one field of ten).
-- **B3-G28 Less steel since the skills, and the ways to get it back** [measured 2026-12-25 with bots; no rule and no number is changed. The director does not want the smelter twice as fast: the want of iron is part of the fun, and two smelters with more otters are a way out (2026-12-25)]. "Old" is 62507c6, "new" e66e47e. Steel made by the morning of day 8, mean of the games not lost, 20 games a cell, seeds 101 to 120, the same bots on both.
-  - *The cause: the skills.* `sensible` 207 old, 159 new, 207 new with every skill speed at 1; `standard` 206, 129, 183; `grower` 260, 115, 184. So the skills are all of the loss for `sensible`, about 70 percent for `standard`, about half for `grower`. At the start nobody works faster than before at anything, and most work goes at 0.6. One skill at a time put back to 1, `standard`: research +21, crafting +14, building +7, mining +1.
-  - *`grower` has a second cause*, the 48 hours of research for tier 2, which the old version did not offer: 203 without it, 263 without it and without the skills.
-  - *The rest of `standard`, 23 steel:* the rig's slower pace off a field about 6, the line of plans with the new ground and the lodes about 5, neither surely more than chance; the lodes alone and the starting marks nothing. About 12 have no known cause. No price of a turret, wall, bench or smelter differs.
-  - *The limit is the otters' time at the smelter, not ore and not the number of smelters.* `standard`, days 1 to 8, old to new: at the smelter 49 to 41 hours, at the research bench 32 to 40, building 23 to 32; about 270 ore lie in the racks unsmelted in both.
-  - *Ways to get it back*, on 25f0e32, 12 games a cell (seeds 101 to 112), 15 days. Steel by the morning of day 8 / the evening of day 8 / the evening of day 15; then hours saved at the smelter in 15 days, all otters together; then games lost of 12. Day 15 of `standard` rests on 5 to 7 games.
-    - As it is: `standard` 127 / 176 / 573, 7 lost; `sensible` 157 / 204 / 636, 1 lost.
-    - A quarter less time for each steel: 148 / 208 / 649, 14 hours, 5 lost; 175 / 245 / 738, 16 hours, 2 lost.
-    - Twice as fast: 189 / 249 / 801, 27 hours, 6 lost; 214 / 311 / 878, 40 hours, 0 lost. Nearest to the old version, and one value (`objects.smelter.device.perHour`). Turned down.
-    - An otter only loads, in a fifth of the time, and the smelter then runs by itself, also at night: 193 / 253 / 702, 85 hours, 7 lost; 219 / 305 / 944, 91 hours, 1 lost. More than half of the time it saves is idle in the bots' hands. It would be a new rule; it exists only as a measuring copy that is not in the repository.
-  - *Raids* do not get easier for the bots, but they stop at a fixed number of turrets, 9 and 11. A person can build on, so this does not show that raids stay hard.
-  - *Two smelters beside a lode*, 632ebd3, 12 games each, steel by the evening of day 8: as it is 277, one otter bound to the smelter 289, a quarter less time 346, twice as fast 418.
-- **B3-G29 Mining against smelting over 20 days** [measured 2026-12-25 on 15159a9, 134 bot games; nothing is changed; Claude proposes to leave it]. The director asked whether the smelter's pace should follow the mining, with the first 8 days as they are.
-  - *Experience in mining rises as written:* 100 points for every hour of digging, on veins, the lode and rocks, times the talent. It is slow because a miner digs about 4 hours a day; the smith works 8. The fixed three otters, evening of day 5 / 10 / 15 / 20: miner without a talent 5.2 / 5.3 / 5.6 / 5.7, with passion 5.4 / 5.6 / 6.1 / 6.4, as a genius 5.9 / 6.2 / 7.1 / 7.5; smith 5.1 / 5.6 / 6.0 / 6.4, 5.2 / 6.2 / 6.9 / 7.6, 5.5 / 7.1 / 8.3 / 9.2.
-  - *Ore in an hour of work*, bot `sensible`, no talent, days 1-5 / 6-10 / 11-15 / 16-20: dug, with the ways and the carrying, 10.3 / 10.4 / 11.7 / 11.4; eaten at the smelter, with the carrying, 6.5 / 8.7 / 9.2 / 9.4. At the vein itself about 13, on rich ore about 22. So an hour of mining feeds about 1.2 hours of smelting from day 6 on, and the smith catches up. At the end of each dark era this bot has no ore left.
-  - *Two ways to match them*, for the smelter alone, by the crafting level of the otter at it. A: from level 6 on 1.25, 1.5, 1.75, 2 times. B: 1.5 times from level 7 on. Steel by the evening of day 8 / 15 / 20 with passion: 204 / 668 / 1050 as it is, A 204 / 714 / 1130, B 204 / 668 / 1084; as a genius 209 / 711 / 1117, 221 / 835 / 1239, 209 / 819 / 1185. Nobody starts at level 7, so B leaves the first days alone for any otters.
-  - *Limits:* the bot stops buying turrets at 11 and has 670 to 900 steel to spare on day 20, and it digs only while it has less than 240 ore.
 
 ## Build 3, stage 1: materials and research (2026-12-24)
 
@@ -373,14 +360,11 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 ### Claude's choices (built this way, not approved yet, all [Claude, for testing])
 
 - **B3-R1 One place at each machine.** The design gives the workbench two slots. It has one, like the smelter; a second bench does the same, and no window for slots is needed.
-- **B3-R2 No orders at the workbench.** Only the stock target of the product, as at the smelter and the stove (addendum 10). Turrets and mortars are made here too since addendum 30 (B3-R18 and after). *(Over since 2026-12-25, addendum 37: see B3-R44 and after.)*
 - **B3-R3 Starting targets.** 6 components (one mortar), 100 refined fuel. The number goes up to 999, for components by 1 and 5, for steel and refined fuel by 10 and 50; the steps stand with the product in the config.
-- **B3-R4 Steel of the plans.** The workbench takes only steel that no plan still lacks, and says "plans need the steel first" when nothing else is left. What lies in its tray goes to the plans too; a piece that is begun waits there, and its work is not lost. The one exception: when a plan waits for components, the steel for just these is the workbench's. *(Changed 2026-12-25, see B2-R100 and B2-R105: a piece that is begun gives nothing back, and whoever is planned first gets its goods first.)*
 - **B3-R5 Which fuel first.** Otters carry shale first and refined fuel when there is no whole load of shale left; one trip brings one kind. In the store shale burns first. So the better fuel is what remains for the end.
 - **B3-R6 What the refinery takes.** Shale from tanks and floor, never from the generator, and it does not ask whether the dark era needs it: two shale become worth three, so refining never costs hours. What waits in its trays counts in the fuel line and can be fetched from there, also while an otter works at it. Shale is brought to it in loads of 25 or more, like all fuel, and on the day before the dark none is brought to a refinery that would be out of reach on the road.
 - **B3-R7 Choosing a project.** A click on a row starts it now; the one before it is next in line. The small button lines a project up, or takes it out again. The design said that the next one never starts by itself; the order for this stage says that it does when the player has lined it up.
 - **B3-R8 Hours of the bench.** Research is work of the day like the smelter's: it stops at the end of the shift, and an otter gets up after two hours to choose again.
-- **B3-R9 The research room** (a quarter faster) is not built.
 - **B3-R10 Which machine first.** Between machines that make different goods an otter takes the one whose stock is furthest below its target, then the nearest. What a plan waits for comes before both. "No limit" counts as the target the product had at first. *(2026-12-25: a machine with an order for so many goes before all that fill up a stock.)* Without this a smelter with ore beside it keeps everybody from the workbench for good.
 - **B3-R15 A piece begun counts as made** for the stock target, also in a machine that is switched off, as at the smelter before. For a plan it does not: another bench makes the piece. When the first is switched on again it finishes its own, so there can be one more than the target.
 - **B3-R16 Plans before targets.** What a plan waits for is made whatever the target is, 0 included; the machine then rests again. This holds for every product. It looks back as far as the recipes go: with the target of steel at 0 the smelter also makes the steel for a planned turret and for a mortar's components. *(Until addendum 30 it looked one step back only.)*
@@ -423,8 +407,6 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 **What would change it** (24 games each, to the end of the first raid; nothing of this is in the game):
 - A slower bench hardly matters: with 90 s or 120 s for a turret (b) has 4.7 or 4.0 turrets at the first raid instead of 4.9, and still loses nothing.
 - A bigger first raid is felt only by (a). With 17 monsters instead of 14 it holds 22 of 24 games and loses 2.2 walls; with 19 it holds 19 of 24. (b) loses next to nothing in both.
-
-**Proposal:** leave bench and raid as they are. The first raid shows what one turret can do, the second asks for more. **To ask after play:** is a first raid without a scratch right for somebody who has built four turrets by then?
 
 ### Raids every four days, the shelled monster and the flame turret (addenda 32 and 33; built this way, not approved yet, all [Claude, for testing])
 
@@ -471,8 +453,6 @@ machines are those of `docs/design/power-research-craft-skills.md`, 6 to 8.
 - **(a) is not in trouble at the second raid, it is lost.** Two more days without raids make the second one bigger (30 instead of 22 to 23), and one turret is no match for it. That is what the order asks for, only harder.
 - **(b) alone had it almost too easy;** the shelled ones bring the damage back.
 - **The pair works.** The fight with fire is a different one. The measuring swaps one standing turret at the alarm, so the player's choice of place is not in it: a flame turret on the wrong side does nothing.
-
-**To ask after play:** should a player who adds no turret fall at the second raid in every game? If not, the smallest change is the growth of the raid with time (the signal), not the interval.
 
 **The rhythm of 24 light and 4 dark days** is built (2026-12-25), see "Build 4: the long rhythm". What was listed here as resting on the old one is done; two reasons in the design still speak of raids "every two days" (`raids-screen.md` 1.10.5) and "every 1 to 3 days" (`body-rooms-care.md`), and their rules stay.
 
@@ -561,7 +541,7 @@ The rule is in `docs/design/otters-day.md`, 12.10. What the director has not sai
 
 **To ask:**
 - **Should research be worth it before the first dark era?** As it is, fuel is not what bases die of. Either the mortar gets cheaper or stronger for its price, or research is meant to pay only later.
-- **What is the crew to do in the dark?** Longer projects from stage 2 on; or more ore aboard; or a product that is always wanted.
+- **What is the crew to do in the dark?** Longer projects from stage 2 on; or more ore aboard; or a product that is always wanted. *(Partly answered since: the great battles of the demo happen inside the first dark era, on trial. DECISIONS, addendum 55.)*
 
 ## Build 3, stage 3: defence (2026-12-25)
 
@@ -578,7 +558,6 @@ that came with it is out again (B3-D8). The numbers are in `src/config/walls.ts`
 - **B3-D5 Raising.** The better wall or door is drawn over the one that stands. Only what lies between the two is paid, nothing comes back, and the old one stands, with its damage, until the work is done; a turret stays on it. The new one is whole. A stroke that begins on a wall of the same or a better step says so once.
 - **B3-D6 A wreck of a lower step.** It is repaired first and raised afterwards; a better wall cannot be drawn over it. Clearing a wreck gives a quarter of its steel and no stone (B3-G9; the order had said 8 stone for concrete).
 - **B3-D7 Walls and the size of raids.** Walls and their steps never count for the signal.
-- **B3-D8 to B3-D13 The shockwave launcher:** gone, the director took it out of the game on 2026-12-26 (`docs/design/raids-screen.md`, 3.4).
 - **B3-D14 The moment of raising.** Squared stone closes in 0.6 s, concrete is poured in 1.2 s. Doors have no such moment, and of many walls at once only the first ones show it.
 - **B3-D15 The button that raises a wall** (asked for by the director) stands in the window of a wall or door, with the goods beside it as in the window of the generator, and is called "Upgrade". The window of a turret hides its wall and has no such button; there the next step is drawn over it. A wall that is to be raised keeps its own window, with the plan and the way back below.
 - **B3-D17 Where a raid strikes** (chosen by the director [2026-12-25, for testing]; switched off on the evening of that day [ops], because whole games got harder, see *Whole games* below; on again, on trial, in the form that draws only on a side longer than one module [director 2026-12-26]: `gate: gathering` in `src/config/battle.ts`). The idea is the director's and their adviser's: the main thrust goes for what makes the signal, and for the gate. A monster that comes within 10 tiles of the hull draws one place on that side, once, from the stream `gate`. Every place has 1 ticket; across from the generator up to 6 more, falling off to none 5 tiles away; a door 5 more, by what it is and never by its health; a wall of a lower step than most on its side 3 more. No place has more than 15% of the tickets. If there is no room it takes the nearest place with room, as before. All numbers [Claude, for testing]; the level, about six of ten in the best 7 tiles, is the director's. A door of the hull holds 95% of what its wall holds: it keeps the same health, and monsters outside do 1/0.95 of the damage to it. A door inside the base is as strong as its wall [ops]. The idea before this one, weak spots, was not taken; what was measured of it is B3-D16 in commit 258f660.
@@ -622,8 +601,6 @@ Stock targets:
 - **B2-R3 A tray for each kind.** Every kind of goods a machine makes has its tray to itself. Before, a few leftover pieces of ore in a drill set to shale counted as part of a full tray, and otters carried every single piece of shale away.
 
 Base:
-- **B2-R4 Start places** of the stove, the freezer rack and the six mushroom tiles; the second start has food as well.
-- **B2-R5 No beds for sale.** New beds come in build 4 (`docs/design/body-rooms-care.md`, 8.7), so the three beds of the start can only be moved; they cannot be taken down either, because none could be bought back. Moving beds or the stove behind walls and a door is how a bedroom or a kitchen is made. *(Changed 2026-12-23: the new start has none of these, so beds, the combat rack and the collector can be bought, see B2-R54.)*
 - **B2-R6 Edge tiles.** Furniture and mushroom tiles do not go on the edge of a module, where walls and firing steps belong.
 - **B2-R7 Health of machines.** The stove has its 150 health (`docs/design/otters-day.md`, 12.6). No document gives one to the drill, the smelter and the collector, so they have none. Nothing in this build strikes machines. Settled *(director, 2026-12-23)*: monsters aboard break furniture and machines from build 4 on; until then all of them go for the otters.
 - **B2-R8 A second module** is noticed by monsters 2 tiles further out while it lies open. The rows ahead of the wider machine become free of rocks when the anchor folds, never while it stands.
@@ -667,11 +644,8 @@ Screen:
     | rule, damage 8.5 | 38 | 36 | 74 | 1.4 | 0.7 |
 
     Survival and walls lost cannot both come back with this one number: at equal survival a raid costs about a quarter fewer walls, because the damage is spread over more of them. Differences of a few games are chance.
-- **B2-R33 The power bar beside a turret in hand [director; its look Claude, for testing].** *(Standby is gone since 2026-12-26. Changed 2026-12-25, see "Power while placing and in a raid".)* Hatched: what all turrets draw standing by, planned ones and the one in hand included. Blocks: one for each basic turret that could fire at once. A block that the turret costs is broken in two, with one low click. The top of the screen says nothing about turret power in a fight: neither the standby draw nor how many turrets are on. The bar is there only over a place that can take the turret. While the button that placed one is held it speaks of that one; then it is gone until the mouse is on the next such place.
 - **B2-R34 The number of shale at the top [Claude, for testing]** counts racks, floor, paws and trays: what can still go into the generator. What is in the generator stands beside it, and the line about the dark names both in hours.
 - **B2-R35 Things that lie over each other [director; the order as in RimWorld].** An otter in a bed is clicked anywhere on the bed. Another click on the same place picks the next one below: otters, then the furniture, turret, wall, plan or crop, then the floor with its room, then the top again. *[Claude, for testing]:* so furniture in a room no longer closes with a second click; Esc, the right button and the cross close as before. Where only one thing is, a second click still closes it. ~~A bed with an otter in it is dragged only once the bed itself is picked.~~ *(Nothing is dragged any more, see B1-R30.)* An otter that is called to fight is still sent by a click wherever nobody is.
-- **B2-R36 The drill digs stone [trial, director 2026-12-23].** *(Over since 2026-12-23, see B2-R46.)* Ore, shale or stone, whichever the player chose, and nothing else until they choose again; stone comes twice as fast. *[Claude, for testing]:* stone has no stock target, like ore and shale, and the collector goes on stopping at its own limit of stone aboard, whoever dug it.
-- **B2-R37 The drill is one tile and costs 40 steel [trial, director 2026-12-23]** *(Over since 2026-12-23, see B2-R46.)* (before: two tiles, 120). Power, its otter and "only while anchored" are as before. With fewer tiles beside it less can be put down there; the tray is as big as before.
 - **B2-R38 A module comes with its walls [trial, director 2026-12-23].** One plan: 60 steel and the price of a wall for each of its tiles that nothing joins (15 stone since 2026-12-24; 25 tiles flush with the machine = 375; pushed along the side up to 7 more). Goods come load by load and stay in the plan. When it is done, deck and walls stand in the same tick; the walls at the joint stay. A raid stops the work as before, and nothing of the module stands until the raid is over. *[Claude, for testing]:* the work is the 60 s of the deck and half of the walls' own 16 s each (260 s), by one otter at a time; the button shows the price of the place under the pointer; the words after joining no longer ask for walls.
 - **B2-R39 Quick to dig, slow to make [trial, director 2026-12-23].** *(The drill: over since 2026-12-23, see B2-R46.)* The drill digs 15 ore or shale an hour (before: 10) and so 30 stone; the smelter makes 5 steel an hour (before: 10), driving as well as anchored. Meant so that ore dug in the light is smelted in the dark. The watch of the tests that nobody takes up the same thing again and again now lets pass whoever finished a piece in between: with an empty generator in the dark the last shale is carried from the drill piece by piece, every two seconds.
 - **B2-R40 What the bots made of the trial, and where it was stopped.** 24 games each on the same seeds (1-24), to the end of day 25. "Before" is the build before the trial with the bot of that time, which joins its module only after the first dark era; so the bots differ as well as the rules.
@@ -700,7 +674,6 @@ Screen:
   - *Departure.* While the machine waits, the button keeps its place and says that it waits for everybody; pressing it calls it off.
 - **B2-R47 The rig [director]; the edges [Claude, for testing].** What it pumps lies on up to three floor tiles behind its wall, the nearest with nothing else on them; between other goods it would come out in crumbs, and otters ran for three pieces at a time. *(Changed 2026-12-24: it keeps its store and passes it into tanks, see B2-R83.)* It can be switched off like other devices, and cannot be moved or taken down. A click on it opens its panel, with the pace in the hover text of its name. The collector stands at another place at the start, to leave the floor at the rig's foot free. Goods that lie on the ground where a new module is joined come aboard.
 - **B2-R48 One list for racks that touch [director]; the settings [Claude, for testing].** The list counts material and freezer racks together. What a rack accepts is still set for each kind of rack in the block, because a freezer rack takes only what spoils. The block that is open has a frame.
-- **B2-R49 The first steps.** The step about the drill is gone. In its place stands "Have ore dug outside: drag across a vein." The gesture has no button, so nothing else on the screen would tell a new player about it. *(The director answered on 2026-12-23: the line stays as it is.)*
 - **B2-R50 What the bots made of mining outside, and where it was stopped.** `sensible`, seeds 1-24, to the end of day 25. The bot had to learn to mark, to look for fields and to drive on, so bot and rules both differ from B2-R45.
 
   | | B2-R45 | outside, first round | second round |
@@ -734,15 +707,12 @@ The director decided: two modules at the start, one side of the first torn open,
 - **B2-R58 The open deck.** A tile of the hull where nothing was ever built is a hole: monsters come in there, otters see it as one, and "closed" means there is none. Modules that lie open side by side close together, in the moment the last tile of their common rim stands.
 - **B2-R59 The way round.** With the cut walled up and no door in it, the deck can be reached only over the ground. Otters take that way by themselves, through a door of the core. One that is on the open deck when the alarm sounds, or when the machine wants to leave, may come in that way at any time while the machine stands, through a locked door too. The machine waits for whoever would be cut off, wakes a sleeper there, and has one that is down fetched. While it drives, goods on a deck that is cut off stay where they are and cannot be used; nothing is lost.
 - **B2-R60 From the inside.** Outer walls are built from the side of the generator where that is possible, so that nobody shuts himself out. A plan that would cut off otters is judged by the part where the generator stands.
-- **B2-R61 The first raid.** It has 12 to 15 monsters, as before. With the cut closed, two turrets with steps and three otters in gear won all the fights that were tried. With both modules wrapped, three turrets won five of six: there is twice as much wall to hold. Two turrets won only two of six there. Whoever has built nothing loses the run in this raid. **To ask:** is losing the run right for that, or should it only hurt?
 - **B2-R62 The first steps.** The two lines about shale and about leaving appear when the first raid is over. A base counts as closed when there is a room with walls and doors all around. The complaint about the way to a combat rack is silent while there is none.
 - **B2-R63 The second way to start.** Both modules wrapped, eight turrets, a mortar, four steps, beds in the cargo deck, a stove, a freezer rack, a smelter, four racks, the collector and six mushroom tiles. It is a guess at what a base looks like on day 8.
 - **B2-R64 The view.** The machine now stands in the middle between the panels at the sides instead of the middle of the screen, and a long machine is seen from further away. Otherwise an open window at the right would cover its front wall in a small window.
 - **B2-R65 Food on the way.** What otters carry now counts as food aboard. Three of them bringing the meals inside made the bar say "1 day" and could have raised the alarm for want of food.
-- **B2-R66 Racks fill with stone.** The 400 stone go into the racks as soon as there are any, and fill four of them; shale and ore then find no room. The rack's own switches help, and more racks are cheap. **To ask:** leave that to the player, or should racks at first not take stone?
 - **B2-R67 Nobody is shut in or out.** *(Review of batch 8 and the bot games: a crew repaired the only hole between two modules from the wrong side and starved.)* A wall is not finished, whether planned, repaired or raised by auto rebuild, while that would take from anybody's part of the machine the last way to stores, crops, the generator, a bed, a machine or a rack; one that lies outside counts too. It then stays a hole, nobody waits in front of it, and it is closed as soon as there is another way, a door for instance. Nothing on the screen says so yet. The way over the ground counts while the machine stands. On the road only what is inside counts: a hole toward an open deck is closed, since monsters are worse than goods that wait until the next stop.
 - **B2-R68 A module over the only door.** If a joined module would leave no way out of the machine, its outer wall comes with a door in the middle of the side across from the joint, at the same price. If even that gave no way out, the join would wait until nobody is outside.
-- **B2-R69 Who goes out to dig.** An otter goes out for stone or ore when a plan aboard waits for it, when the racks have room for a full load beyond those of the otters that dig for it already, or when there is less than one load of it aboard. Before, room for a single piece sent all three, and up to 390 pieces ended on the floor. *The third case is for the new start:* the 400 stone fill the first racks (B2-R66), so the step "Have ore dug outside" would have been marked and nobody would have gone. Now one otter brings one load, onto the floor if need be, and the next goes when that is used. Rock marked on day 1 still waits while there is stone enough and no room for more; nothing on the screen says so. *(Changed 2026-12-25, see B2-R101: what is marked is dug with full racks too.)*
 - **B2-R70 Smaller edges after the review.** An order to help one that lies outside, with no bed free, brings it behind the hull, as the crew does by itself. Calling off the repair of a fallen wall calls off its turret too, and the steel for it is free again. Escape in the middle of a marking drag drops it.
 - **B2-R71 The rig pumps 2 shale an hour [ops, for testing],** 6 on a field (before: 5 and 15; 8 on a field since 2026-12-26 [ops, for testing]). When it has had no room for an hour of the working day it now has the same yellow line at the edge of the screen as the smelter; its lamp and its panel said so before. All figures of B2-R50 are from the old pace. "Alive after day 25" varies by about 20 points over 24 games, so differences smaller than that say nothing.
 - **B2-R73 Plans before racks [ops, for testing].** Goods that keep, shale aside, stay on the floor while there is something to build for an otter, whatever its marks say about building and hauling. The third otter has a lower mark at building than at hauling, and spent part of day 1 carrying stone from the open deck into racks while beds and turrets waited. What spoils, shale, and what lies in the tray of a machine are carried as before. With the highest mark at hauling the otter hauls all the same: that is the player's word.
@@ -763,7 +733,6 @@ The director decided: two modules at the start, one side of the first torn open,
 - **B2-R96 Stone is dug twice as fast [director 2026-12-25: shorter; the amount ops, for testing].** 60 an hour from a rock, before 30. Ore stays at 15. Measured on six maps with the crew of the start, the nearest 6-7 rocks marked, a full load of 75 stone from three rocks: 73 s of digging and 19-31 s of walking before, 35 s and 19-31 s now. An otter already went on from rock to rock until its load was full or no marked rock was free. From the start to the walls of both modules and three beds: 6.3-6.8 hours before, 5.6-6.0 now.
 - **B2-R97 Saves of the page before [ops 2026-12-25].** A page whose config differs from the one before in numbers alone opens its saves; the run goes on with the new numbers. A record played with other numbers is refused as one of another version, and so is the record of a run that went on from such a save.
 - **B2-R98 A plan on a plan [director 2026-12-25]; the edges [Claude, for testing].** The rule is in `docs/design/work-goods-building.md`, 8.1. It holds for everything that is placed or moved: when something was to be moved to the place, that is called off and it stays where it is. A module takes the place of the planned one it touches; anywhere else there is still only one at a time. A plan stays, and the reason is told, when the new one in its place would close a way, such as a wall for the only door planned between two rooms. A line of walls drawn over a planned door makes a wall of it (over a fallen door it still does not).
-- **B2-R106 Building where something stands** *(Settled 2026-12-26 [director]: it is refused, and what stands is taken down first; only walls and doors give way to each other. See `docs/design/work-goods-building.md`, 8.23.)*
 - **B2-R99 Three colours of a price [ops 2026-12-25, after a card in red with 400 stone aboard was taken for a fault].** Red, and the card dim: there is less aboard than that, whatever is planned. Yellow, and the card as bright as ever: there is enough aboard, but plans that were made before take it first. Else plain. Each number of a price has its own colour, locked cards and the module too, and the help of the card says which it is. The window of a plan that waits tells the same two apart.
 - **B2-R100 One plan after the other is finished [ops 2026-12-25, for testing; found by the director in a game that stood still for ten hours].** A mortar was half made when a refinery was planned. The otter at the bench went to eat, and the steel in the tray went to the refinery; now the bench lacked steel, and the refinery lacked components that only this bench can make. The rules now:
   - *One line.* All plans stand in one line, whether a bench has to make the thing first or not: what an otter was told to do first, then by the order in which they were placed. From the front on it is reckoned which of them can be finished with everything aboard, goods in the places of other plans and in trays included, and with what the benches can make of it. Those are sure of their goods. All others get what is left over, and wait. *(Changed the same day by the director: whoever is first gets its goods first, whether it can be finished or not, see B2-R105.)*
@@ -798,7 +767,6 @@ The director decided: two modules at the start, one side of the first torn open,
   - *Goods on the ground* used to be gone when the machine left. Now they stay at their place and do not count while one is away; what the machine stands on is there again when it has moved off. A machine does not wait for them to be fetched.
   - *The ground.* One group of 2 or 3 tiles of rock in every square of 22 tiles, one of 1 or 2 tiles of vein in every square of 23, one shale field in every square of 100, along or across, none within 10 tiles of the start. Within 25 tiles of a stop that is about 410 stone and 310 ore on average, as before; never less than 90 and 80 at 1,200 stops. Four dark eras of driving in a straight line add less than 20 kB of crushed rocks to a saved game.
   - *Crushed* counts the 3 tiles around the machine too: nothing may stand there, and the machine is there already.
-- **B2-R92 Driving in a raid does not pay [measured].** The same 46 bases (three raids each in 17 games, on days 3, 5 and 7, with 17, 26 and 33 monsters) met the same raid in six ways. Per raid: lost runs of 46 / walls / turrets / otters down. Standing and fighting 4 / 2.0 / 0.1 / 0.3; driving away until the first strike 4 / 2.4 / 0.2 / 0.5; to and fro for 20 s more 5 / 3.7 / 0.4 / 1.1; round and round for 20 s more 4 / 4.2 / 0.5 / 1.0; four tiles to and fro every 45 s of fighting 9 / 3.0 / 0.4 / 1.0; every 15 s 41 / 4.0 / 0.6 / 2.8. The bots are `runs`, `zigzags`, `circles`, `hopsSeldom` and `hops`.
 - **B2-R93 The numbers of the bots for driving anywhere.** `sensible`, 24 games to day 25: 22 pass the first dark era, 20 are alive on day 25. Two tanks, full, when the first dark era starts; 105 shale (74 to 114) left after it. Stone never fills the racks. The rig stands on a field 86% of the time it stands, and is without room 16% of it. Without work in working hours, day 1 to 11: 1, 26, 15, 5, 13, 8, 20, 40, 56, 68, 3%. Steel piles up to about 800 on day 25.
 - **B2-R94 After the review of the first stage [Claude, for testing].**
   - *Departing.* Once the machine is to leave, whoever is aboard takes up nothing any more that lies over the ground: no work, meal, bed or pastime. Whoever stands in a part that has no way over the deck comes over; a part behind doors is aboard. The headless runs check that nobody goes off again and that the wait stays within a bound that comes from the walk home. In about 500 orders at random hours, most of them to bots without doors, the longest wait was 16 s.
@@ -886,13 +854,11 @@ Goods:
 
 Work:
 - **B1-R12 Order of work.** Urgent fuel, damaged walls, building, refuelling below half until full, loading the smelter, carrying, drill; within one kind the nearest. An otter leaves the drill after 2 hours and chooses again.
-- **B1-R24 Whose goods come first.** Rule 8.11 of `docs/design/work-goods-building.md`: plans that what lies free is enough for, the nearest first, then the others. Added by Claude: among the others the one short of the fewest pieces is first, so that a turret planned after a drill gets the next steel; repairs come before all, and steel is brought to a broken turret while the wall under it is still being repaired; otherwise a drill for 120 steel would take the last pieces. *(Replaced 2026-12-25, see B2-R105: whoever is planned first gets its goods first. Repairs still come before all.)*
 - **B1-R13 In a raid with the lever up** work goes on, broken outer walls first; plans can be made at any time in a raid and are worked on once the lever is up (`docs/design/work-goods-building.md`, 8.16). Turrets are moved between raids only [director].
 - **B1-R14 Arming one otter.** Beside the two buttons for everyone, each otter has its own combat stance; it ends with the raid.
 - **B1-R15 Waking for fuel.** Below 5 hours of fuel one sleeper is woken, only while the machine moves or the dark is less than a day away, and only when nobody else is free or already on the way.
 
 Moving:
-- **B1-R16 The lane.** The rows of the machine and 3 tiles on either side never hold rocks. *(Replaced 2026-12-24: the machine crushes them, see B2-R91.)*
 - **B1-R17 Turning back.** Unfolding a half-folded anchor takes only the time spent so far, and the other way round.
 - **B1-R18 Left behind.** A monster that the ground carries off the map comes back on from the edge. One that stands in front of the bow holds on.
 
@@ -912,7 +878,6 @@ Raids and the dark:
 
 The director played the first version of build 1 with signal / 5, held all six raids and left the moment the two-hour warning came, with 491 shale. The goal on the screen said 480, which left out the two hours before the dark; the fuel ran out 36 minutes of game time before the light.
 
-- **B1-R27 The credit for stops [director].** One dark era allows 30 s of standing in all and 15 s in one stretch; whichever is used up first ends the run. Driving gives none of the 30 s back; the 15 s start anew once the machine really drives. Folding and lowering count as standing. The next dark era has a new credit. This settles the earlier question about a grace that could be reset for ever.
 - **B1-R28 The fuel to have [ops, for testing].** The goal is the dark era and the two hours before it: 50 hours, 500 shale. From the warning on, an anchored machine is measured against leaving at the last moment (48 hours and the time to fold), and one that drives on the last day of light against the hours to the light if it never stopped. Before that day driving changes nothing: the goal stays 50 hours. The window behind the line names the same number in shale and says what it is for.
 - **B1-R29 When to leave [ops, for testing].** In the last two hours one line says what helps:
   - fuel enough for leaving now: depart now, with the seconds left to be rolling before the dark;
@@ -926,13 +891,7 @@ The director played the first version of build 1 with signal / 5, held all six r
   - *(Changed 2026-12-26 [ops, for testing], after the director followed the line and saw 96 / 97 hours all through the dark.)* The line wants 1 hour to spare (`era.spareHours`): "depart now" and "depart in so many seconds" are said only with that much left over. When the fuel suffices but no waiting leaves an hour, the line says that it only just lasts, and names both ends of the time to depart; more fuel moves it up by itself. On the way and in the dark nothing asks for the spare hour.
   - *(The same day.)* Hours and pieces of fuel that are set against each other never look short for the rounding, and always do when they are short. A machine that departs a few seconds early on this line is not told to anchor again: until it rolls it burns nothing.
   - Checked with the director's own game: loaded at the warning, it is lost by leaving at once and reaches the light by following the line.
-- **B1-R30 Moving a thing [director].** It is no tool in the bar any more. A click on a thing opens its panel, which offers to move it, take it down or repair it, or to call off what is planned for it. A click on a planned place opens the panel of the plan, which calls it off too. ~~Dragging a thing with the mouse still works.~~ *(Over since 2026-12-25 [director]: who wants to drag the view must never pick something up. A thing is moved only from its panel: "Move", then a click on its new place; a right click or Esc puts it back.)* Take-down and repair stay in the bar for many tiles *[ops, for testing]*.
-- **B1-R31 Sending otters [director].** Only an otter called to fight goes where the player clicks: armed by hand, or by the lever. A click on any other opens its panel. An order given before the lever goes up is still walked to its end.
 - **B1-R32 Repairs that are already on order.** "Repair all" and single repairs say why nothing new was ordered: nothing is damaged, all of it is on order (with the number left), or goods for the wrecks are missing. The note at the button names the missing goods too, and the texts say "on order", not "being repaired". A take-down that is already on order says so too.
-
-**To ask:**
-- **Stops as a way to save fuel.** Standing burns nothing, so a machine that falls less than an hour short in the dark can live by using up its 30 s in two stops. Is that a welcome last resort that the screen should mention, or a hole?
-- **Later, noted from the same game:** stock targets for smelter and drill, the drill's switch between ore and shale, otters with nothing to do, orders to work on one thing now, whether "repair all" stays, the look of the firing steps.
 
 ### Seen in the bot runs (40 games each, to day 11, signal / 5)
 | Bot | Lives through the first dark era | Lost to | At the warning (average) |
@@ -944,7 +903,7 @@ The director played the first version of build 1 with signal / 5, held all six r
 | does nothing | 0% | raids on days 2 to 8 | does not get there |
 | sensible with two drills | 98% | one raid on day 2 | 500 shale, 248 steel |
 
-- **Above the goal.** The goal in `tools/selfplay.ts` is 60 to 80% for the sensible bot. With signal / 3.5 it was 76% of 100 games. Nothing was tuned to bring 95% back down; that waits for the director's playing.
+- **Above the goal.** The goal in `tools/selfplay.ts` is 60 to 80% for the sensible bot. With signal / 3.5 it was 76% of 100 games. Nothing was tuned to bring 95% back down; that waits for the director's playing. *(See also DECISIONS, addendum 42: the game aims at a middle difficulty, or a little above it.)*
 - The sensible bot digs 500 shale and leaves just before the dark, so it arrives with fuel for 2 hours. From the second start it lives through in 40 of 40 games.
 - Changed while tuning: monsters per signal (8 to 3.5, then 5 by ops), drill price (40 to 120 steel), signal at the second start (155 to 125).
 - All losses of the sensible bot are raids, none is the dark: it always digs enough. How tight the last day feels to a person is for play to show.
@@ -964,12 +923,10 @@ The director played the first version of build 1 with signal / 5, held all six r
 
 Base and building:
 
-- **FP-R1 Start layout.** Three firing steps stand in the middle of their faces, the south one a tile off: the 1 × 4 gear rack does not fit beside a middle step inside a 9 × 9 module.
 - **FP-R2 What blocks.** Furniture blocks movement but not sight; the generator blocks both; firing steps block neither.
 - **FP-R3 Limits on building.** Outer walls cannot be demolished. Walls and doors are built only on inner floor. Nothing may be placed so that it cuts the deck in two, shuts off a bed, or leaves the rack without a free tile beside it. Plans count as if they were already built, and fallen inner walls as if they stood. A plan that others were allowed because of cannot be cancelled before them.
 - **FP-R4 Paying.** A price is paid when the work is ordered and comes back in full when it is cancelled. A wall that falls cancels the work on it. Orders are taken with the lever down too; the work starts once it is up. Only the generator upgrade, which is instant, has to wait for the lever.
 - **FP-R5 Work.** One otter works on one job from a tile next to it, or from the nearest free one where furniture or other plans take all of those (walls behind the rack). What closes a tile is finished only once the tile is empty and no otter would be shut in. Moving a turret or furniture takes 2 s of work at the new place. A generator upgrade is instant.
-- **FP-R6 Repair speed.** Answered by the director on 2026-12-22: repairs go faster while no raid is on, and stay at the decided 0.75 × of one monster's damage during one. The factor is 4 *[test]* (`work.calmRepairFactor`): one otter raises a wrecked wall in about 17 s between raids, 67 s during one.
 - **FP-R7 Repair in a raid.** With the lever raised while a raid is still on, otters in work clothes do repairs only. With the lever down nobody repairs.
 
 Otters:
@@ -977,7 +934,6 @@ Otters:
 - **FP-R8 Posts.** Without an order an otter in combat gear takes the free firing step nearest the raid's side. An order in a raid holds until the raid ends, the lever is raised, or a crew-wide button is pressed. Between raids an order is just a walk.
 - **FP-R9 Falling back.** "Everyone fall back inside" sends otters to tiles away from the outer walls, as far as possible from holes, or from the raid's side when there are none.
 - **FP-R10 Shooting.** Otters do not shoot while walking. The wide view from a step counts only while standing on it, and still counts when the outer wall in front is rubble. Range is measured from the otter's own tile.
-- **FP-R11 Recovery.** Otters still standing at the end of a raid are at full health. Those that were down are put to bed at once, get up after 8 s and have 60% health in the next raid.
 
 Monsters:
 
@@ -987,12 +943,10 @@ Monsters:
 Turrets and raids:
 
 - **FP-R14 Eyes.** Any working turret and any otter on its feet counts as eyes for the mortar.
-- **FP-R15 Raised lever.** Raising the lever in a raid switches every turret off and clears its aim: with the lever down again, each aims for its full reload time first. (Changed in the third pass; the reloading used to freeze.)
 - **FP-R16 The end.** The battle is won the moment the last monster of the fifth raid dies.
 
 Screen:
 
-- **FP-R17 Pause.** An order given while paused takes effect at once: the battle moves on by one tick (1/30 s) for it.
 - **FP-R18 Searchlights.** One per basic turret. Without a target it sweeps dimly toward the raid's side. The mortar has none, since it fires at what others see.
 - **FP-R19 The arrow.** The alarm's arrow stays until a few seconds after the first contact.
 - **FP-R20 Records.** "Save record" writes the seed and the commands, and a hash that proves a replay matches. "Open record" plays it back on screen; `tools/replay.ts` replays it without one.
@@ -1003,7 +957,6 @@ Second pass (2026-12-22):
 - **FP-R22 What counts as a repair.** The faster speed holds for every repair: dents, wrecked walls and doors, and wrecked turrets (1 s of work instead of 4). Building, moving and demolishing keep their speed. "No raid" ends with the alarm, not with the first contact. Work done is kept when the speed changes.
 - **FP-R23 Rack places.** Three material racks stand in the north-east (one on the north side, two on the east), the freezer rack beside the stove on the west side. All keep off the corners, since a firing step in a corner sees over two walls. A rack takes its tile like other furniture: to put a firing step there, the player moves the rack first.
 - **FP-R24 Rack looks.** One material rack looks full at 80 materials and the next one fills after it, so all three are full at 240. The freezer rack's glow does not change with the lever. Monsters walk over racks as otters do.
-- **FP-R25 Cheaper generator.** Generator levels cost 40 · 50 · 60 · 70 instead of 60 · 80 · 100 · 120, and raid 4 pays 150 instead of 120. With raid sizes alone, a plan without a mortar fell to about 2% where the mortar-saving one won 60%.
 
 Third pass (2026-12-22):
 
@@ -1011,15 +964,12 @@ Third pass (2026-12-22):
 - **FP-R27 Hold time.** It runs from the moment a turret is switched on and is not renewed. After it, the turret stays on until a more urgent one needs its power. A turret that loses its target gives up its power at once.
 - **FP-R28 A shot at a dead target.** When another turret kills the target in the same tick, the turret takes the next one it sees at once; when there is none, its aiming starts over.
 - **FP-R29 A turret that is off.** Its searchlight goes out and its power line dims. Without a target it is not "off" and keeps its light.
-- **FP-R30 Standby when placing.** Turrets already planned count as built, so planning two in a row shows 40 → 50, then 50 → 60. Moving a turret changes nothing and shows nothing.
-- **FP-R31 The power bar.** *(Changed 2026-12-23, see B2-R33; standby is gone since 2026-12-26.)* The standby draw against the output shows all the time, "turrets on" only in a raid with the lever down.
 - **FP-R32 Messages in a raid from the north.** While the arrow stands under the messages, only the newest one shows.
 - **FP-R33 Korean word for turret.** The screen now says 포탑 everywhere, as the director does; it said 터렛.
 
 ### Seen in the bot runs
 - Goals since the second pass, set by ops and used by `tools/selfplay.ts`: the bot that saves for one mortar beats all five raids in 50 to 65%; the normal bot, without a mortar, does clearly worse but is not hopeless; the weak one wins at most 20%; both old bots beat the first raid in at least 95%; a won game takes 10 to 15 minutes at normal speed; putting everything into one thing does not beat mixing.
 - 200 games each, all five raids beaten: saver 61%, mixed 56%, stepper (firing steps, then as the saver) 51%, mortarFirst 24%, normal 18.5%, mortars only 8.5%, weak, turrets only and generator only 0%. The first raid is beaten every time. On 200 other seeds: saver 61%, mixed 51%, stepper 46%, normal 18.5%, weak 0%.
-- **Missed: the length of a game.** A game the bots win takes 7.5 minutes on average, against 10.3 before. Faster repairs take away nearly three minutes, and larger raids give little back. The bots wait 20 s between raids and pull the lever after 2 s; a player who takes about a minute between raids is at 10 minutes. **To ask:** is a shorter game fine, or should something else fill the time?
 - **Third pass** (raid 5 with 60 monsters, bots unchanged), 200 games each, all five raids beaten: saver 62.5%, mixed 53%, stepper 49%, mortarFirst 27.5%, normal 19.5%, mortars only 1.5%, turrets only 1% (it fills the 12 wall places on the bots' list and then stops), weak and generator only 0%. The first raid is beaten every time. On 200 other seeds: saver 66%, normal 15%, weak 0%. One monster more or less in raid 5 moves the saver by several points: with 61 it wins 56% of 400 games.
 - How often a turret was off for want of power, at least once in the raid, 40 games each: saver 27, 23 and 12 games in raids 3, 4 and 5; normal in none. The normal bot buys more generator than its turrets use. The bots were not taught the new rule.
 - Working out every turret's target each tick costs little: 62 monsters against 8 turrets and a mortar take 0.08 ms a tick instead of 0.03, 22 turrets and 10 mortars 0.28 instead of 0.04. A tick is 33 ms long.
@@ -1031,7 +981,6 @@ Built from `docs/DECISIONS.md`, 2026-12-22 (addendum 4), addenda 35 and 39 of 20
 
 ### Claude's choices (built this way, not approved yet)
 
-- **CO-R1 Names and looks are drawn too** (settled by the director, 2026-12-25, passed on by ops: drawing anew changes name and markings; the scarf stays with the place). How it is built is CO-R9 to CO-R12.
 - **CO-R2 Every otter can be locked, all three as well** (addendum 39; before, only one). With all three locked there is nothing to draw and the button is off.
 - **CO-R3 Words of the jobs.** Builder, technician, researcher, doctor, guard, cook, farmer, miner, raw talent; in Korean 건설공, 기술자, 연구원, 의사, 경비병, 요리사, 농부, 광부, 원석. The talents are "passion" and "genius", 열정 and 천재. The titles of the old game are open and not drawn. *[Claude, for testing]*
 - **CO-R4 One flame is a passion, two are a genius,** behind the bar of the skill. *[Claude, for testing]*
@@ -1088,7 +1037,6 @@ The director decided: the left button chooses, the right one gives orders. An ar
 
 ### Claude's choices (built this way, not approved yet)
 
-- **RB-R1 A window beside an armed otter.** *(Over since 2026-12-26 [director]: see RB-R6.)*
 - **RB-R2 What a left click opens** with an armed otter selected: *(changed 2026-12-26, see RB-R6)* whatever it opens with nobody selected, but for the window of a room: bare floor still means nothing then.
 - **RB-R3 Off the machine and on walls** an armed otter is refused with "Otters cannot stand here". One at work gets the same words there instead of "Arm this otter first", since being armed would not help. The right click never closes a window while an otter is selected; Escape does.
 - **RB-R4 Two buttons.** The right button also counts while the left or the middle one drags the picture. With space held it moves the view, and only a click without a drag is an order.
@@ -1115,8 +1063,6 @@ The director decided: turrets do too much by themselves. The flame turret aims a
 ### Claude's choices (built this way, not approved yet)
 
 - **HA-R1 Out of sight, in range.** Such a monster can be ordered too: the turret aims by itself until it sees it, just as after a loss of sight. Out of range the order is refused; of several turrets those in range take it and the others say nothing. Whoever has left the range once is forgotten, also when it comes back.
-- **HA-R2 With the lever up** *(over since 2026-12-26: turrets fire with the lever up as well)* nothing can be ordered: a right click on a monster says "Pull the lever first".
-- **HA-R3 An armed otter beside the turret.** *(Over since 2026-12-26: a click on the turret lets go of the otter, see RB-R6.)*
 - **HA-R4 The right click elsewhere.** It gives the order back, wherever it is; without an order it does what it always did (a plan is called off, else one step back). A drag moves the view and gives nothing back.
 - **HA-R5 Clicking.** The order goes out at the press, since monsters run. The mouse means the nearest monster within 0.95 tiles. Another right click on the same monster within 0.35 s belongs to the first one and does not take it back. A double click counts within the same time; a single click on one of the picked turrets then picks that one alone.
 - **HA-R6 What is drawn.** The build preview shows only the range, no cone. The picked turret shows its range too, and the cone toward the monster under the mouse, else toward the one it is sent to. The ring round that one is thin; round the one under the mouse it is fainter. With all of them picked their fields are one. Beside the mouse stands "Aim at this one" or "Let it aim by itself", and the card has one line about it.
@@ -1136,7 +1082,6 @@ The director decided: turrets do too much by themselves. The flame turret aims a
 The director decided: the player must be able to let at least the otters attack the enemy that he or she wants. An otter in combat gear is chosen, and a right click on a monster has it shoot at that one from where it stands, as with a turret; a right click on a place still sends it there. Claude's choices, not approved yet:
 
 - **HA-R9 A shot or a walk.** Where the otter could be sent, the mouse has to be on the body of the monster (within 0.55 tiles). Everywhere else, on walls and on the ground outside, one within 0.95 tiles is meant, as with turrets. The note at the mouse says which it will be.
-- **HA-R10 Out of sight is refused** *(approved by the director, 2026-12-26)* ("It cannot be seen from there"), other than with turrets (HA-R1): an otter behind a wall would never see its target. This is the one new reason; all others are the turrets'. Once ordered, the target is kept through a loss of sight, and the otter takes others meanwhile.
 - **HA-R11 On its way.** An otter that walks to a place is asked about that place: in a pause it can be sent to a step and told whom to shoot at from there. When it arrives and cannot hit its target, it aims by itself.
 - **HA-R12 Letting go.** Another right click on the same monster lets it go, as with a turret. A right click on ground where it cannot stand is refused as before and takes nothing back.
 - **HA-R13 With the lever up** it works for an otter that keeps its combat gear on. A left click on a turret lets go of the otter (RB-R6), which keeps its target; the next right click on a monster is the turret's.
@@ -1191,12 +1136,6 @@ The director decided: a flame turret picks its monster within 7 tiles as before,
 - **HA-R20 The view of which ground turrets cover** counts the 10 tiles too.
 - **HA-R21 Where its fire reaches nothing.** A place is refused when the cone toward it holds no ground outside that the turret could heat, walls and machine in the way counted as they stand at the click (ops). Beside the mouse stands "Its fire reaches nothing that way", the click shows the sign of any other impossible order, and the order it has stays. A monster further than 7 tiles away on that side is refused in the same words. With several picked, those that can take the order and the others keep theirs. An order that was possible is not looked at again when a wall goes up later.
 - **For bots:** `{ type: 'turret.hold', tiles, place }`, `placeProblem(board, tile, place)`, `placeOf(board, tile)`; taken back with `turret.aim` and -1.
-
-## The field of fire without hatching (2026-12-26)
-
-The director decided: only what can be fired at is painted, with the white edge that fades inward; for what a wall hides nothing is drawn. This replaces the hatching of 2026-12-19, in both painters and wherever a field is shown.
-
-- **FF-R1 Lone tiles.** *(Settled 2026-12-26 [ops]: a tile that a gun sees only through a gap is painted too. What is painted is exactly what can be fired at.)*
 
 ## The view rests while the machine drives (2026-12-25)
 
@@ -1256,9 +1195,7 @@ The rules are the director's (`docs/DECISIONS.md`, addendum 46). What stands her
 - **GP-R3 Urgent fuel.** At anchor the few hours at which refuelling comes before all else are counted with the generator's burn alone. An otter may be woken for it when the generator has stopped.
 - **GP-R4 The notice** *(decided by the director, 2026-12-26: on the road the engine counts too; before, the generator's burn alone, driving or not)* counts what is in the generator and what can be brought to it: at anchor at the generator's burn alone, while the machine drives at that of the engine and the generator together. It comes again only after there were two hours more, like the other warnings. What it says of driving goes when the machine stands *(ops, for testing)*. In the dark it does not count the engine: there the hours of fuel against the hours to the light speak.
 - **GP-R5 The fuel to have before the dark** is still counted for the dark days and the two hours of warning, now with the generator's burn on top of the engine's.
-- **GP-R6 A stopped generator** *(approved by the director, 2026-12-26)* still counts with its full output for the size of raids, or stopping it would be a way to smaller ones.
-- **GP-R7 The lever in a raid.** Turrets take aims by hand whatever the lever, as long as the machine is anchored; raising the lever does not clear them, and neither does leaving the anchor (RD-R4).
-- **GP-R8 The dark during a raid** *(approved by the director, 2026-12-26)* still takes the monsters and ends the raid, as before. Addendum 46 says that nothing special happens then.
+- **GP-R7 The lever in a raid.** Turrets take aims by hand whatever the lever, at anchor and on the road; raising the lever does not clear them, and neither does leaving the anchor (RD-R4).
 - **GP-R9 Raids at a bunker** keep out of the last 6 hours like all others: a call for help goes out 6 hours before the dark at the latest, no longer 2.
 - **GP-R11 In a fight with the lever down** the screen shows only words about the fight; "the generator has stopped" is one of them now. The line at the top about leaving for the dark stands there too, for the clock runs on. Departing is free with the lever down (RD-R1). In a raid a stopped generator's lever does not call to be pulled *(Claude's reading, 2026-12-26)*: down, it asks to be raised while there is fuel aboard to bring; else it says that there is no power.
 - **GP-R10 Lights.** With the lever up a turret's searchlight and pilot flame are lit while it has power for a target.
@@ -1268,7 +1205,6 @@ The rules are the director's (`docs/DECISIONS.md`, addendum 46). What stands her
 - **GP-F1 Bare ground no longer carries the machine.** The rig brings up 1 raw fuel an hour there and a tier 1 generator burns 2, so a machine that stands off a field loses 1 an hour.
 - **GP-F2 One number is not whole:** the output per point of signal is 2.5 kW (25 before).
 - **GP-F4 The start one day before the dark** came 200 pieces short instead of 20, more than the rig brings up in a day. It has 192 pieces and a fuel tank more now, so it is as short as it was *[for testing]*.
-- **GP-F3 `CLAUDE.md` still speaks of two clocks** (real and colony). It is left as it is.
 
 ### What relied on the clock standing still in a fight, and what happens now
 
@@ -1285,7 +1221,6 @@ Ordered by the director on 2026-12-26: the seat for the music, the quiet after a
 
 ### Claude's choices (built this way, not approved yet)
 
-- **MU-R1 All stand-ins are for testing:** thirteen layers made in code, their levels and fades, the root (47 Hz, the generator's own hum) and the beat (100 a minute). They are to be replaced or tuned once the director has heard them.
 - **MU-R2 "Before a raid"** runs from the alarm to the first shot of either side, or until the monsters touch the hull. The same piece sounds from the alarm before the dark, two hours ahead, until the dark.
 - **MU-R3 What does not wait for the 20 seconds:** an alarm, the fight, the dark, the end of a fight, the title. Only the return to the quiet piece waits.
 - **MU-R4 The time after a battle** lasts 50 real seconds after the two of quiet, the return of the light 60. Then the quiet day.
@@ -1346,9 +1281,7 @@ Decided in `docs/DECISIONS.md`, addenda 46 and 47; the rules as they are built s
 
 - **RD-R1 Depart and the lever.** During a raid departing leaves the lever where it is. When the raid is over and the lever is still down, departing raises it as before (1.5.4 there).
 - **RD-R2 A machine that ran dry in a raid** keeps its goal and says once that there is fuel again. It goes on at the player's order (the button to depart, or the same place again), or by itself once the raid is over; the 5 silent seconds are the player's to choose *[ops, for testing]*. Once the dark has begun it goes on by itself with the first piece, for the dark ends the raid. Anchor calls the way off; the lever no longer does.
-- **RD-R3 The generator and the engine** *(approved by the director, 2026-12-26)* are two things. After running dry the machine can drive on as soon as fuel is in the store, while the generator, and with it every turret, waits for the player.
 - **RD-R4 Orders by hand** at monsters and directions of flame turrets hold through folding, the road and lowering, and can be given in all of them. Before, leaving the anchor wiped them. A direction goes with the hull.
-- **RD-R5 Most of the monsters in a blast** *(approved by the director, 2026-12-26)* means more than half of all that are there, seen or not. Half and half: the shell belongs to the hull.
 - **RD-R6 The last step.** A machine that is told to stop still finishes its step from tile to tile while the anchor goes down. Shells in the air that belong to the ground pass with it; the otters shoot with their full accuracy already.
 - **RD-R7 The silence is no longer than the anchor takes** *[ops, for testing]*. All turrets reload meanwhile, with a target or without, and fire at once when it is over; one that finds its target only later aims for its whole reload time as ever. They draw nothing for it, but with the generator stopped they do not reload *(Claude)*. A flame turret's rest runs on meanwhile.
 - **RD-R8 On the screen.** The line on the steps stands in a turret's or an otter's card only while the machine drives, not for mortars and flame turrets, and for otters only in combat gear. During the silent seconds the turret's card and the lever say "Silent while the anchor moves". The button to depart is no longer dimmed in a fight.
@@ -1375,10 +1308,6 @@ Its price and its research are decided for testing (addendum 50). Mending a wrec
 - **LG-R11 The tray of the workbench** holds 80 steel and 6 components as before, and as much as an autocannon takes while one is planned, ordered or being made there.
 - **LG-R12 A store that is too full.** A bench is fed once all that a piece takes is aboard. When the racks have no room for what is still to come, otters who haul bring what is there into the tray already. Before, a full base never got 160 steel together: the first of it lay in the way of the rest, and the smelter stood still. It goes for everything that a plan waits for or that is ordered at a bench, so for mortars too, but not for refined fuel, which has tanks of its own.
 - **LG-R13 Volume.** An autocannon off its wall has volume 25, as the other turrets: one trip of an otter, one floor tile.
-
-### Found while building
-
-- **LG-F1 *(mended 2026-12-26, `booth.test.ts`)* An otter that is walled in** on all four sides, by walls or furniture, cannot be got at by monsters, for they have no free tile to strike it from. A raid with nobody else left stands still then and ends by the net for stuck raids, with a fault in the log. That is older than the large guns, but a block of walls beside a firing step in a corner makes it easier to come by. It was seen in the lab only, which no longer builds such a base.
 
 ## Ammunition for the turrets (2026-12-26)
 
