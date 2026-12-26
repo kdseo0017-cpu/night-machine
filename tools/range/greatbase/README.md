@@ -66,6 +66,10 @@ Basic turret, flame turret and mortar are measured with the ranges of the config
 
 The baked sheets of the weapons (`tools/range/baked/`, git-ignored) come from the
 `claude/weapons-*-files` branches. The sheet needs a Pretendard font in `~/.fonts`.
+They are unpacked by drawing them once: with `bench.dry` on before `range.ready()` all baked fire and smoke stays empty, without an error. All pictures
+up to 5-1 lack it for this reason.
+
+The moment of the battle picture: `--at=4.15`; the second one: `--when=rail:4.2,rockets:0.8 --at=4.55`.
 
     node tools/range/greatbase/cost.mjs [--why]        # milliseconds of our own script for one picture
 

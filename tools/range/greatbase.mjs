@@ -1,6 +1,6 @@
 /**
  * Pictures of the great base (tools/range/greatbase/README.md): node tools/build.mjs greatbase, then
- *   node tools/range/greatbase.mjs <folder> [--bases=battleship (,ship,star,grown)] [--skies=day,calm,night] [--at=3.6] [--size=1920x1080] [--dots=2] [--view=0 (0 = as its plan says)] [--near=1] [--mid=4,14 (what the picture looks at, tiles from the corner of the generator's module)] [--scene=breach|dark|start|drive|before] [--when=rail:3.5,light:3] [--warm=7] [--rooms=1.8 --keep=1.7 --crowd=500]
+ *   node tools/range/greatbase.mjs <folder> [--bases=battleship (,ship,star,grown)] [--skies=day,calm,night] [--at=4.15] [--size=1920x1080] [--dots=2] [--view=0 (0 = as its plan says)] [--near=1] [--mid=4,14 (what the picture looks at, tiles from the corner of the generator's module)] [--scene=breach|dark|start|drive|before] [--when=rail:3.5,light:3] [--warm=7] [--rooms=1.8 --keep=1.7 --crowd=500]
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2), folder = resolve(args.find((a) => !a.startsWith('--')) ?? 'dist/greatbase');
 const flag = (name, fallback) => (args.find((a) => a.startsWith(`--${name}=`)) ?? `--${name}=${fallback}`).slice(name.length + 3);
 const [width, height] = flag('size', '1920x1080').split('x').map(Number), dots = +flag('dots', 1);
-const times = flag('at', '3.6').split(',').map(Number), view = +flag('view', 0), near = flag('near', 1) !== '0';
+const times = flag('at', '4.15').split(',').map(Number), view = +flag('view', 0), near = flag('near', 1) !== '0';
 const when = Object.fromEntries(flag('when', '').split(',').filter(Boolean).map((p) => p.split(':')).map(([k, v]) => [k, +v]));
 const more = Object.fromEntries(['rooms', 'keep', 'crowd'].filter((k) => flag(k, '')).map((k) => [k, +flag(k, '')]));
 if (flag('scene', '')) more.scene = flag('scene', '');

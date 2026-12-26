@@ -38,7 +38,7 @@ const view = document.getElementById('view') as HTMLElement;
 const set = { base: 'battleship', /** `calm`: a night without monsters, every gun at rest. */
   sky: 'night' as 'day' | 'calm' | 'night', crowd: 500, /** `breach`: the wall of the growing room is broken; `dark`: the stern has lost its light and its guns are silent; `start`: the game's own start among wrecks; `drive`: it is under way; `before`: eyes all round, and no shot yet. */ scene: '' as '' | 'breach' | 'dark' | 'start' | 'drive' | 'before', /** Middle of the picture in tiles of the base; null = as its plan says. */ mid: null as readonly [number, number] | null, rooms: 1.7, keep: 1.7, quality: 'high' as Quality, pixels: PIXELS.high };
 /** Seconds after which each kind fires first; two of a kind follow one another as their own files say. */
-let at: Record<string, number> = { rockets: 0.6, autocannon: 0.2, thermite: 0.7, pulse: 3.1, rail: 3.5, light: 3 };
+let at: Record<string, number> = { rockets: 0.6, autocannon: 0.2, thermite: 0.7, pulse: 3.1, rail: 3.8, light: 2.4 };
 /** How much of the beam's darkening of the base is left: here all of it is to be seen. */
 const DIMS = 0.12;
 const show = new Show(() => {}, () => {});
