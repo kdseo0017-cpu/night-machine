@@ -17,6 +17,7 @@ import { stepOf } from '../sim/battle/raise';
 import type { BattleState, Otter, StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
 import { Camera } from './camera';
+import { ViewMotion } from './viewMotion';
 import { DIMMEST, LeverScene } from './lamps';
 import { lookOf } from './looks';
 import type { Cues } from './painter';
@@ -247,6 +248,7 @@ export function surge(t: number): number {
 
 export class Show {
   readonly camera = new Camera();
+  readonly motion = new ViewMotion();
   /** What the panels cover in a small window; null = a window with the usual room for them. */
   covered: Edges | null = null;
   private coverKey = '';
@@ -278,10 +280,14 @@ export class Show {
   ground: Driven = STILL;
   /** What it has driven since the last frame: the ground went by the other way. */
   passed: Driven = STILL;
-  /** How far the view went along with the ground since the last frame, in tiles of the map. */
+  /** How far the view moved by itself since the last frame, in tiles of the map. */
   slid: Spot = { x: 0, y: 0 };
-  /** C was pressed on the way: the view goes along with the machine until the player drags it or the machine has arrived. */
+  /** C was pressed on the way: the view goes along with the machine until that is out of the picture or has arrived. */
   along = false;
+  /** The machine is out of the picture: the view does not go along with it. */
+  private lost = false;
+  /** The player has moved the view since the last frame. */
+  private touched = false;
   /** Does it drive up or down rather than across? */
   upright = false;
   /** Seconds of the battle that passed since the last frame: 0 while it is paused. */
@@ -340,7 +346,8 @@ export class Show {
     this.ground = session.ground;
     this.passed = STILL;
     this.slid = { x: 0, y: 0 };
-    this.along = false;
+    this.along = this.lost = this.touched = false;
+    this.motion.stop();
     this.gloom = b.era.dark ? 1 : 0;
     this.scene.settle(b.leverDown);
     this.wokenBefore = new Set(b.leverDown ? Object.keys(board.map.mount).map(Number) : []);
@@ -374,27 +381,58 @@ export class Show {
     this.home = { x: camera.x, y: camera.y, view: camera.view };
   }
 
-  /** Back to the machine. On its way the view then goes along with it. */
+  /** Back to the machine, in a short glide. On its way the view then goes along with it; in a raid it does so anyway, and only until the raid is over. */
   back(session: Session): void {
+    const { camera } = this;
+    const { x, y, view } = camera;
     this.centre(session);
-    this.along = underWay(session.board().b);
+    const { b } = session.board();
+    this.along ||= underWay(b) && b.raid === null;
+    this.lost = false;
+    Object.assign(camera, { x, y, view });
+    if (this.home) this.motion.send(camera, this.home);
+  }
+
+  /** Shows a place of the map, in a short glide. */
+  goTo(x: number, y: number, session: Session): void {
+    const { camera } = this;
+    const { map } = session.world.state;
+    const was = { x: camera.x, y: camera.y };
+    Object.assign(camera, { x, y }).keepOn(map.width, map.height);
+    const to = { x: camera.x, y: camera.y, view: camera.view };
+    this.motion.send(Object.assign(camera, was), to);
+    this.touched = true;
+  }
+
+  /** The player drags the view, by pixels of the picture. */
+  pan(dx: number, dy: number): void {
+    this.motion.hold();
+    this.camera.pan(dx, dy);
+    this.touched = true;
+  }
+
+  /** The player zooms around a point of the picture. */
+  zoom(factor: number, px: number, py: number): void {
+    this.motion.hold();
+    this.camera.zoom(factor, px, py);
+    this.touched = true;
   }
 
   /**
    * In the light the view rests on the ground while the machine drives [director]: the machine keeps its tiles of the
-   * map and the ground passes, so the view goes with the ground, as far as the map reaches. In the dark the way has no
-   * end, and the view stays with the machine.
+   * map and the ground passes, so the view goes with the ground, as far as the map reaches. It goes along with the
+   * machine in a raid [director], after C, and in the dark, where the way has no end.
    */
-  private rest(session: Session, b: BattleState): void {
-    const { camera, passed } = this;
-    const { map } = session.world.state;
-    this.slid = { x: 0, y: 0 };
+  private follow(session: Session, b: BattleState, box: Board['d']['box'], real: number): void {
+    const { camera, motion } = this;
     if (!underWay(b)) this.along = false;
-    if (b.era.dark || this.along || (passed.x === 0 && passed.y === 0)) return;
+    // One that is out of the picture drags nothing along, until the player has it back in the picture or it is whole in it by itself.
+    if (camera.sees(box)) this.lost &&= !this.touched && !camera.sees(box, true);
+    else if (!motion.gliding) this.lost = true;
+    if (this.lost) this.along = false;
+    this.touched = false;
     const { x, y } = camera;
-    camera.x -= passed.x;
-    camera.y -= passed.y;
-    camera.keepOn(map.width, map.height);
+    motion.move(camera, session.world.state.map, this.passed, b.era.dark || (!this.lost && (this.along || b.raid !== null)), real, session.paused);
     this.slid = { x: camera.x - x, y: camera.y - y };
   }
 
@@ -407,10 +445,12 @@ export class Show {
     const key = `${camera.width} ${camera.height} ${camera.flat} ${JSON.stringify(edges)}`;
     if (key === this.coverKey) return;
     const first = this.coverKey === '';
+    const near = (p: number, q: number): boolean => Math.abs(p - q) < 1e-6;
     this.coverKey = key;
     const was = this.covered;
     this.covered = edges;
-    if (first || (home && home.x === camera.x && home.y === camera.y && home.view === camera.view)) {
+    if (first || (home && near(home.x, camera.x) && near(home.y, camera.y) && near(home.view, camera.view))) {
+      this.motion.hold();
       camera.view = this.before;
       this.centre(session);
       return;
@@ -783,7 +823,7 @@ export class Show {
     const { x, y, gone } = session.ground;
     this.passed = { x: x - this.ground.x, y: y - this.ground.y, gone: gone - this.ground.gone };
     this.ground = { x, y, gone };
-    this.rest(session, b);
+    this.follow(session, b, d.box, real);
     if (b.travel.way) this.upright = Math.abs(b.travel.way.dy) > Math.abs(b.travel.way.dx);
     const near = (from: number, to: number): number => (from < to ? Math.min(to, from + real / 2) : Math.max(to, from - real / 2));
     this.gloom = near(this.gloom, b.era.dark ? 1 : 0);
