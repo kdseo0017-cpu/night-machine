@@ -81,7 +81,7 @@ export const rescueNumbers: RescueConfig = {
     size: { from: 1.1, to: 1.2 }, // [director 2026-12-25]
     kinds: [{ monster: 'shelled', share: 0.125, room: 3 }], // as in the raids
   },
-  restHours: 2, // [Claude, for testing]
+  restHours: 6, // [director 2026-12-26]
   boardHours: 1, // [Claude, for testing]
   otter: {
     // It fills the gaps of the crew, with three talents or with a better one and one more [director 2026-12-26].
