@@ -11,9 +11,11 @@ export interface Seat {
   mouth: readonly [number, number, number];
 }
 export const SEATS: readonly Seat[];
+/** The family's steel: colour, roughness, metalness. */
+export const STEEL: Readonly<Record<'skin' | 'pale' | 'shade' | 'low' | 'worn' | 'rod' | 'soot', readonly [string, number, number]>>;
 export const LONG: number;
 export const HATCH: number;
-export const TUBES: { r: number; raise: number };
+export const TUBES: { r: number; raise: number; flown: number };
 export interface Stand {
   x: number;
   y: number;
@@ -21,6 +23,6 @@ export interface Stand {
   yaw: number;
 }
 export function build(options?: { cap?: number }): RigSet;
-export function pose(o: RigSet, s: Stand & { aim: number; up: number; kick: number; plate?: boolean }): Rig;
+export function pose(o: RigSet, s: Stand & { aim: number; up: number; out?: number; ready?: number; dark?: number; kick: number; plate?: boolean }): Rig;
 export function poseRocket(o: RigSet, s: Stand & { roll: number; scale: number; long: number }): Rig;
 export function poseRim(o: RigSet, s: Stand & { roll: number; scale: number; heat: number }): Rig;

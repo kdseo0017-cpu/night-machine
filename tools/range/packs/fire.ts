@@ -9,7 +9,9 @@ import type { Guest, Stage } from '../../../src/ui/look/fx';
 import type { GunForm } from '../../../src/ui/look/models/kit/thermobaric.js';
 import type { Field, Pack, Place, Trial, Voice } from '../pack';
 
-const tiles = [2, 2] as const;
+const tiles = [2, 3] as const;
+/** The launcher turns about the middle of its front 2 x 2, half a tile further out than the middle of its block. */
+const ringOf = (p: Place): Place => ({ ...p, x: p.x + 0.5 * Math.cos(p.angle), y: p.y + 0.5 * Math.sin(p.angle) });
 
 // ---- the sounds
 
@@ -117,7 +119,7 @@ class Fire implements Trial {
   set(weapon: string, form: string, places: readonly Place[]): void {
     this.on?.dispose();
     const harm: Harm = this.field;
-    this.on = weapon === 'rockets' ? new Rockets(this.stage, places.map((p) => ({ ...p, plate: form !== 'front' })), harm) : new Thermobaric(this.stage, form as GunForm, places, harm);
+    this.on = weapon === 'rockets' ? new Rockets(this.stage, places.map((p) => ({ ...ringOf(p), plate: form !== 'front' })), harm) : new Thermobaric(this.stage, form as GunForm, places, harm);
   }
   fire(): void {
     this.on?.fire();

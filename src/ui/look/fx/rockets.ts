@@ -11,7 +11,7 @@ import { loadBake } from '../gl/baked';
 import { Haze } from './haze';
 import type { LightRig } from '../lights';
 import type { RigSet } from '../models';
-import { build, HATCH, LONG, pose, poseRim, poseRocket, SEATS } from '../models/kit/rockets.js';
+import { build, HATCH, LONG, pose, poseRim, poseRocket, SEATS, TUBES } from '../models/kit/rockets.js';
 import { hash2, smoothstep } from '../noise';
 import { buildModel, litRig } from '../stamp';
 import type { Burst, Strokes } from '../strokes';
@@ -50,8 +50,8 @@ const PEAK = 3;
 /** The three that are computed in one gas (GROUP) and strike the thick mass: every fourth, the last one the peak. */
 const TOGETHER = [3, 7, 11] as const;
 const COURSE = {
-  /** Seconds in which the bundle rises before the first shot, and from the last shot until it sinks. */
-  before: 0.55, after: 3.2, rises: 0.5, sinks: 1.3,
+  /** Seconds in which the bundle rises before the first shot, from the last shot until it sinks, in which it sinks, and in which it slides out or in. */
+  before: 0.55, after: 3.2, rises: 0.5, sinks: 1.3, draws: 0.8,
   /** Under 1 = a rocket is fast at once; the share of its way on which its motor burns. */
   ease: 0.7, burns: 0.98,
   /** Its way is nearly straight: where its two holds lie on the line (the nearer the last to the middle, the faster the blow), how far the first one still follows the tube, and how much higher they are (tiles). */
@@ -168,6 +168,8 @@ interface Launcher extends Post {
   turned: number;
   salvo: number;
   up: number;
+  /** 1 = slid out over the wall to be loaded, 0 = drawn in. */
+  out: number;
   aim: number;
   /** Where the player wants the thick of it. */
   wish?: { x: number; y: number };
@@ -231,7 +233,7 @@ export class Rockets implements Guest {
   private readonly tip: [number, number, number] = [0, 0, 0];
 
   constructor(private readonly stage: Stage, posts: readonly Post[], private readonly harm: Harm) {
-    this.models = buildModel(() => build({ cap: 4 }), (rig) => litRig(rig, { edge: true }));
+    this.models = buildModel(() => build({ cap: 4 }), (rig) => litRig(rig)); // no lit rim: by night it makes steel look like glass
     this.models.begin();
     this.models.end();
     stage.scene.add(this.models);
@@ -240,7 +242,7 @@ export class Rockets implements Guest {
     this.scars = new Scars(stage.scene);
     this.most = stage.quality === 'light' ? 18 : 48;
     // They do not all fire at the same moment: one salvo follows the other.
-    this.guns = posts.map((p, i) => ({ ...p, clock: ROCKETS * EACH - 2 - i * 3.1, state: 'load', shot: 0, target: { x: p.x, y: p.y }, places: [], turned: p.angle, salvo: 0, up: 0, aim: 0, blown: 1000, seed: i * 7 + 1, glow: 0, struck: { x: 0, y: 0, n: 0 }, front: { x: 0, y: 0, age: 1000, away: 1 } }));
+    this.guns = posts.map((p, i) => ({ ...p, clock: ROCKETS * EACH - 2 - i * 3.1, state: 'load', shot: 0, target: { x: p.x, y: p.y }, places: [], turned: p.angle, salvo: 0, up: 0, out: 1, aim: 0, blown: 1000, seed: i * 7 + 1, glow: 0, struck: { x: 0, y: 0, n: 0 }, front: { x: 0, y: 0, age: 1000, away: 1 } }));
     for (const [i, name] of STRIKES.bakes.entries()) void this.unpack(name, STRIKE, this.most, 2).then((p) => { this.strikes[i] = p; if (p) this.shade.takes(p.casts()); });
     void this.unpack(GROUP.bake, TRIO, 8, 2).then((p) => { this.trio = p; if (p) this.shade.takes(p.casts()); });
     this.haze = new Haze(stage.over, stage.renderer, stage.quality, 1, [WIND.x, WIND.y]);
@@ -321,6 +323,7 @@ export class Rockets implements Guest {
     const was = g.clock;
     g.clock += dt;
     g.blown += dt;
+    g.out = Math.max(0, Math.min(1, g.out + (g.state === 'load' ? dt : -dt) / COURSE.draws));
     if (g.state === 'load') {
       g.up = Math.max(0, g.up - dt / COURSE.sinks);
       g.aim *= Math.exp(-2.5 * dt);
@@ -466,7 +469,7 @@ export class Rockets implements Guest {
     }
     const back = 0.03 * kick;
     const shake = kick * 0.014 * Math.sin(this.now * 90);
-    return { x: g.x - Math.cos(g.angle + g.aim) * back + shake, y: WALL_H, z: g.y - Math.sin(g.angle + g.aim) * back - shake, yaw: -g.angle, aim: -g.aim, up: g.up, kick, plate: g.plate === true };
+    return { x: g.x - Math.cos(g.angle + g.aim) * back + shake, y: WALL_H, z: g.y - Math.sin(g.angle + g.aim) * back - shake, yaw: -g.angle, aim: -g.aim, up: g.up, out: g.out, ready: g.state === 'load' ? 0 : 1, dark: this.black, kick, plate: g.plate === true };
   }
 
   private course(f: Flight, x: number, y: number): number {
@@ -618,7 +621,7 @@ export class Rockets implements Guest {
       const long = Math.hypot(bx - x, by - y, bz - z) || 1;
       const [dx, dy, dz] = f.age < 0.02 ? [f.way.b[0] - f.way.a[0], f.way.b[1] - f.way.a[1], f.way.b[2] - f.way.a[2]].map((v, _, all) => v / (Math.hypot(...all) || 1)) as [number, number, number] : [(bx - x) / long, (by - y) / long, (bz - z) / long];
       // The higher, the nearer to the eye.
-      const near = f.size * (1 + 0.06 * Math.max(0, y - 1.5));
+      const near = (f.size + (TUBES.flown - f.size) * smoothstep(0, 0.2, f.age)) * (1 + 0.06 * Math.max(0, y - 1.5));
       this.rocket(x, y, z, dx, dy, dz, near, f.long);
     }
     this.trails.end();
