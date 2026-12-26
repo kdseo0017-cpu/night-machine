@@ -19,7 +19,7 @@
  */
 import * as THREE from 'three';
 import type { Tier } from '../tiers';
-import { Guard } from './guard';
+import { follow, Guard } from './guard';
 import { style } from './lit';
 
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -107,8 +107,9 @@ ${spiral(taps).map(([x, y]) => `      v = viewPos(vUv + vec2(${x}, ${y}) / uHalf
 const SHIMMER = 0.007;
 
 /** How much light the guard lets through, without a trace of its cells: a cubic B-spline over them, by four reads. */
-const LET = /* glsl */ `  float let_(vec2 at) {
-    vec2 size = vec2(textureSize(tLet, 0)), p = at * size - 0.5, i = floor(p), f = p - i, g = 1.0 - f;
+const LET = /* glsl */ `  uniform vec2 uSlip;
+  float let_(vec2 at) {
+    vec2 size = vec2(textureSize(tLet, 0)), p = at * size + uSlip - 0.5, i = floor(p), f = p - i, g = 1.0 - f;
     vec2 w0 = g * g * g / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w3 = f * f * f / 6.0, w2 = 1.0 - w0 - w1 - w3;
     vec2 lo = w0 + w1, hi = w2 + w3, a = (i - 0.5 + w1 / lo) / size, b = (i + 1.5 + w3 / hi) / size;
     return lo.y * (lo.x * texture2D(tLet, a).r + hi.x * texture2D(tLet, vec2(b.x, a.y)).r) + hi.y * (lo.x * texture2D(tLet, vec2(a.x, b.y)).r + hi.x * texture2D(tLet, b).r);
@@ -251,6 +252,8 @@ export class Post {
   private readonly ground: THREE.ShaderMaterial;
   /** Only where weapons are on trial: the game has not got it (docs/DECISIONS.md: nothing of the firing range goes into the game yet). */
   readonly guard: Guard | null;
+  /** How far the cells of the guard, which lie still on the ground, stand off the picture. */
+  private readonly slip = new THREE.Vector2();
   picture: THREE.WebGLRenderTarget | null = null;
   private comp: THREE.WebGLRenderTarget | null = null;
   private a: THREE.WebGLRenderTarget | null = null;
@@ -278,7 +281,7 @@ export class Post {
     const smoke = (): Uniforms => (lean ? { tSmoke: { value: null }, uSmoke: { value: 0 } } : {});
     this.bright = lean ? mat(BRIGHT_LEAN(taps), { ...depth(), ...smoke() }) : mat(BRIGHT, { tScene: { value: null }, uTexel: { value: new THREE.Vector2() } });
     this.blur = mat(BLUR, { tIn: { value: null }, uStep: { value: new THREE.Vector2() } });
-    const end = (): Uniforms => ({ ...depth(), tBloom: { value: null }, tLet: { value: null }, uShimmer: { value: new THREE.Vector2() }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
+    const end = (): Uniforms => ({ ...depth(), tBloom: { value: null }, tLet: { value: null }, uSlip: { value: this.slip }, uShimmer: { value: new THREE.Vector2() }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
     this.finish = lean ? mat(unguarded(FINISH_LEAN), { ...end(), ...smoke() }) : mat(unguarded(finish(taps)), end());
     this.flowing = mat(unguarded(lean ? FINISH_LEAN : finish(taps)), { ...end(), ...smoke(), tLast: { value: null }, uWas: { value: new THREE.Vector4(1, 1, 0, 0) }, uFresh: { value: 1 } });
     this.flowing.defines = { FLOW: 1 };
@@ -461,7 +464,7 @@ export class Post {
     this.put(F, tier, fresh);
   }
 
-  /** What the guard saw last: when, and where the camera stood. */
+  /** What the guard saw last: when, and where the camera stood when its maps were laid. */
   private seen = { t: 0, x: 0, y: 0, h: 0 };
   private watch(F: Uniforms, tier: Tier, scene: THREE.Texture, bloom: THREE.Texture, smoke: THREE.Texture | null): void {
     const { camera, seen, guard } = this;
@@ -469,12 +472,17 @@ export class Post {
     _right.setFromMatrixColumn(camera.matrixWorld, 0);
     _up.setFromMatrixColumn(camera.matrixWorld, 1);
     const now = { t: this.shimmer.y, x: _right.dot(camera.position), y: _up.dot(camera.position), h: camera.top - camera.bottom };
-    // Whoever moves the picture sees other places in the same cells. A blow that knocks the camera does not count.
-    if (Math.hypot(now.x - seen.x, now.y - seen.y) > 0.006 * now.h || Math.abs(now.h / seen.h - 1) > 0.004) guard.forget();
-    this.seen = now;
+    const { next, from, slip } = follow(seen, now);
+    this.seen = next;
+    guard.from.set(...from ?? [1, 0, 0]);
+    guard.slip.copy(this.slip.set(...slip));
     const dt = now.t - seen.t;
     // After a gap it does not know what was shown meanwhile, and so few pictures cannot flash too often.
-    if (dt < 0 || dt > 0.25) guard.forget();
+    if (!from || dt < 0 || dt > 0.25) {
+      guard.forget();
+      this.seen = now;
+      guard.slip.copy(this.slip.set(0, 0));
+    }
     (F.tLet as THREE.IUniform).value = guard.look({ scene, bloom, smoke, glow: tier.bloom, exposure: tier.exposure }, dt < 0 || dt > 0.25 ? 0 : dt);
   }
 

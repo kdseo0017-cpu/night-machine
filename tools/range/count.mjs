@@ -3,6 +3,7 @@
 //   node tools/build.mjs together && node tools/range/count.mjs [--scenes=a,b,c,d,e] [--sky=night,day] [--quality=high,low,light]
 //        [--size=1680x1050,838x870] [--calm] [--eyes=1] [--page=dist/together.html] [--out=dist/count.json] [--jobs=3] [--seconds=..]
 //        [--rate=60]  pictures a second: 60, 30, 20, 15, 12, 10; the guard sees no more than these
+//        [--view=17]  tiles from top to bottom instead of the scene's own    [--pan=4]  the camera goes to and fro, tiles a second
 //        [--layers=4]  moments of the flame turrets' stream that lie over each other (with --scenes=near)
 //        [--open]    without the guard against flashes (src/ui/look/gl/guard.ts)
 //        [--without=turrets,mortars,flames,autocannon,...]  leaves these out, to find who does it
@@ -36,7 +37,7 @@ const skies = list('sky', 'night,day');
 const wrong = new Set();
 
 /** In the page: `n` steps from `from` on, and of every picture under every sky its cells and its light; the eyes now and then. */
-function play([from, n, skies, fw, fh, fine, every, slow]) {
+function play([from, n, skies, fw, fh, fine, every, slow, pan]) {
   const gl = bench.gl();
   const S = (globalThis.__count ??= { px: null, lin: Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) });
   const read = () => {
@@ -46,11 +47,15 @@ function play([from, n, skies, fw, fh, fine, every, slow]) {
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     return { px, w, h };
   };
+  // While the camera goes to and fro the cells lie still on the ground: an eye goes along, and what slides by is no flash.
+  const { camera } = range.show();
+  S.x0 ??= camera.x;
   const cells = ({ px, w }) => {
+    const left = pan ? Math.max(0, Math.round((Math.abs(pan) * 1.5 - (camera.x - S.x0)) * camera.scale)) : 0;
     const rgb = new Array(fw * fh * 3), k = 1e5 / (fine * fine);
     for (let cy = 0; cy < fh; cy++) for (let cx = 0; cx < fw; cx++) {
       let r = 0, g = 0, b = 0;
-      for (let y = 0; y < fine; y++) for (let x = 0, i = ((cy * fine + y) * w + cx * fine) * 4; x < fine; x++, i += 4) { r += S.lin[px[i]]; g += S.lin[px[i + 1]]; b += S.lin[px[i + 2]]; }
+      for (let y = 0; y < fine; y++) for (let x = 0, i = ((cy * fine + y) * w + left + cx * fine) * 4; x < fine; x++, i += 4) { r += S.lin[px[i]]; g += S.lin[px[i + 1]]; b += S.lin[px[i + 2]]; }
       const o = (cy * fw + cx) * 3;
       rgb[o] = Math.round(r * k); rgb[o + 1] = Math.round(g * k); rgb[o + 2] = Math.round(b * k);
     }
@@ -82,6 +87,11 @@ function play([from, n, skies, fw, fh, fine, every, slow]) {
       continue;
     }
     measure.under(skies[0]);
+    // To and fro, a second and a half each way; by whole dots of the small picture, or fine sparks would twinkle in it that do not on a screen.
+    if (pan) {
+      const at = ((from + i) % 180) / 60;
+      camera.x = S.x0 + Math.round(pan * Math.min(at, 3 - at) * camera.scale) / camera.scale;
+    }
     bench.step(slow / 60);
     for (const sky of skies) bench.aside(() => {
       measure.under(sky);
@@ -117,17 +127,19 @@ async function count(browser, scene, quality, size) {
     bench.anew();
     range.start();
     range.centre();
+    if (o.view) range.show().camera.view = o.view;
     return range.scenes[o.scene];
-  }, { scene, sky: skies[0], quality, crowd: 200, calm: CALM, without: list('without', ''), layers: +flag('layers', 0) });
+  }, { scene, sky: skies[0], quality, crowd: 200, calm: CALM, without: list('without', ''), layers: +flag('layers', 0), view: +flag('view', 0) });
   await page.waitForFunction(() => { bench.step(0); return range.ready(); }, null, { timeout: 180000, polling: 100 });
   // The guard forgets every picture, so it lets everything through.
   if (process.argv.includes('--open')) await page.evaluate(() => Object.defineProperty(range.paint().post.guard, 'fresh', { get: () => true, set: () => {} }));
   const [w, h] = await page.evaluate(() => { bench.anew(); const gl = bench.gl(); return [gl.drawingBufferWidth, gl.drawingBufferHeight]; });
   if (Math.abs(w - width / 4) > 1) throw new Error(`the picture is ${w}x${h}`);
   const even = (v) => Math.floor(v / FINE / 2) * 2;
-  const [fw, fh] = [even(w), even(h)];
+  const aside = await page.evaluate((pan) => Math.ceil(Math.abs(pan) * 1.5 * range.show().camera.scale), +flag('pan', 0));
+  const [fw, fh] = [even(w - aside - (aside > 0 ? 1 : 0)), even(h)];
   const n = Math.round(+flag('seconds', long) * FPS_B), frames = [];
-  while (frames.length < n) frames.push(...await page.evaluate(play, [frames.length, Math.min(12, n - frames.length), skies, fw, fh, FINE, EYES, SLOW]));
+  while (frames.length < n) frames.push(...await page.evaluate(play, [frames.length, Math.min(12, n - frames.length), skies, fw, fh, FINE, EYES, SLOW, +flag('pan', 0)]));
   await page.close();
   return skies.map((sky) => {
     const of = frames.map((f) => ({ t: f.t, ...f[sky] }));

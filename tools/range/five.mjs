@@ -115,7 +115,7 @@ button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-i
 .big{grid-column:1/-1;order:-1}.big button{cursor:zoom-out}figcaption{color:#b4c0c8;font-size:14px;padding-top:4px}
 @media(max-width:900px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body><h1>${flag('title', '여섯 무기, 다섯 장면')}</h1>
-<p>화질 ${grade}, 창 ${W}×${H}. 밤과 낮은 같은 싸움의 같은 순간입니다. 그림을 누르면 커집니다.</p>
+<p>화질 ${grade}, 창 ${W}×${H}. 밤과 낮은 같은 싸움의 같은 순간입니다. 그림을 누르면 커집니다.${OPEN ? ' 전은 번쩍임 막이가 없을 때, 후는 있을 때입니다.' : ''}</p>
 ${skies.map(sheet).join('\n')}
 <script>document.addEventListener('click',(e)=>e.target.closest('figure button')?.parentElement.classList.toggle('big'))</script></body></html>
 `);

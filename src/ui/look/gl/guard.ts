@@ -24,16 +24,23 @@ export const DOWN = 48;
 const { flash } = LIMITS;
 const f = (v: number): string => v.toFixed(4);
 
+/** Where a cell of this picture was in the last one: the maps go with the ground when the camera moves. */
+const BEFORE = /* glsl */ `
+  uniform vec3 uFrom;
+  ivec2 before(ivec2 cell) { return ivec2(floor((vec2(cell) + 0.5 - uCells * 0.5) * uFrom.x + uCells * 0.5 + uFrom.yz)); }
+  bool inside(ivec2 cell) { return all(greaterThanEqual(cell, ivec2(0))) && all(lessThan(cell, ivec2(uCells))); }`;
+
 /** `tone` = the curve of post.ts. */
 const watch = (tone: string, lean: boolean): string => /* glsl */ `
   precision highp float;
   in vec2 vUv;
   layout(location = 0) out vec4 oWhen; layout(location = 1) out vec4 oLight;
   uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tSmoke; uniform float uSmoke; uniform sampler2D tWhen; uniform sampler2D tLight;
-  uniform vec2 uCells; uniform float uBloom; uniform float uExposure; uniform float uDt; uniform float uNew;
+  uniform vec2 uCells; uniform float uBloom; uniform float uExposure; uniform float uDt; uniform float uNew; uniform vec2 uSlip;
+  ${BEFORE}
   ${tone}
   void main() {
-    vec2 from = floor(vUv * uCells) / uCells;
+    vec2 from = (floor(vUv * uCells) - uSlip) / uCells;
     // how bright the cell comes out with all its light, a half and a quarter of it
     vec3 Ys = vec3(0.0);
     const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
@@ -45,11 +52,15 @@ const watch = (tone: string, lean: boolean): string => /* glsl */ `
       Ys += vec3(dot(aces(c), LUM), dot(aces(c * 0.5), LUM), dot(aces(c * 0.25), LUM));
     }
     Ys /= ${f(TAPS * TAPS)};
-    float Y = Ys.x, mean = texelFetch(tLight, ivec2(vUv * uCells), 0).a;
-    oLight = vec4(Ys, uNew > 0.5 ? Y : Y + (mean - Y) * exp(-uDt / ${f(flash.mean)}));
+    // One broken pixel must not stay in the memory.
+    if (!(Ys.x >= 0.0 && Ys.x <= 2.0)) Ys = vec3(0.0);
+    ivec2 old = before(ivec2(vUv * uCells));
+    bool fresh = uNew > 0.5 || !inside(old);
+    float Y = Ys.x, mean = fresh ? Y : texelFetch(tLight, old, 0).a;
+    oLight = vec4(Ys, fresh ? Y : Y + (mean - Y) * exp(-uDt / ${f(flash.mean)}));
     // seconds since the last three rises; the level it turned at, under zero while it falls
-    if (uNew > 0.5) { oWhen = vec4(9.0, 9.0, 9.0, -Y - 1.0); return; }
-    vec4 when = texelFetch(tWhen, ivec2(vUv * uCells), 0);
+    if (fresh) { oWhen = vec4(9.0, 9.0, 9.0, -Y - 1.0); return; }
+    vec4 when = texelFetch(tWhen, old, 0);
     vec3 ago = min(when.xyz + uDt, vec3(9.0));
     bool up = when.w > 0.0;
     float turn = abs(when.w) - 1.0;
@@ -69,6 +80,7 @@ const weigh = /* glsl */ `
   in vec2 vUv; out vec4 oLet;
   uniform sampler2D tWhen; uniform sampler2D tLight; uniform sampler2D tLet;
   uniform vec2 uCells; uniform float uDt; uniform float uNew; uniform float uCalm; uniform float uHeld;
+  ${BEFORE}
   void main() {
     ivec2 cell = ivec2(vUv * uCells), last = ivec2(uCells) - 1;
     vec4 Ys = texelFetch(tLight, cell, 0);
@@ -81,7 +93,7 @@ const weigh = /* glsl */ `
     float blow = 9.0, rising = 0.0;
     for (int j = -3; j <= 2; j++) for (int i = -4; i <= 3; i++) {
       ivec2 there = clamp(cell + 2 * ivec2(i, j) + 1, ivec2(0), last);
-      blow = min(blow, texelFetch(tLet, there, 0).a);
+      blow = min(blow, texelFetch(tLet, clamp(before(there), ivec2(0), last), 0).a);
       vec4 light = texelFetch(tLight, there, 0);
       rising += step(${f(flash.blow[0])}, light.x - light.a);
       vec3 ago = texelFetch(tWhen, there, 0).xyz * ${f(BINS / flash.window)};
@@ -90,7 +102,10 @@ const weigh = /* glsl */ `
     // A quarter of the area at once is a flash. The one that begins just now does not count yet: the first is shown whole.
     float flashes = 0.0;
     for (int i = ${flash.first}; i < ${BINS}; i++) flashes += min(1.0, many[i] / 12.0);
-    vec4 was = texelFetch(tLet, cell, 0);
+    ivec2 old = before(cell);
+    vec4 was = texelFetch(tLet, clamp(old, ivec2(0), last), 0);
+    // What comes into the picture is as free as the place beside it.
+    if (!inside(old)) was.g = Y;
     vec2 limit = uCalm > 0.5 ? vec2(${f(flash.calm[0])}, ${f(flash.calm[1])}) : vec2(${f(flash.free[0])}, ${f(flash.free[1])});
     float goal = 1.0 - smoothstep(limit.x, limit.y, flashes);
     float free = was.b + (goal - was.b) * (1.0 - exp(-uDt / (goal < was.b ? ${f(flash.shuts)} : ${f(flash.opens)})));
@@ -99,8 +114,9 @@ const weigh = /* glsl */ `
     // The reserved strike: light that came and stays is one half of a flash, it need not creep. (A fireball stays that long, too: its
     // next one shall not.)
     vec4 when = texelFetch(tWhen, cell, 0);
-    float more = uCalm < 0.5 && uHeld < 9.0 && when.w > 0.0 && when.x > ${f(flash.stays[0])} ? ${f(flash.stays[1])} * uDt : most;
-    float shown = mix(was.g + clamp(Y - was.g, -most, more), Y, free);
+    float more = uCalm < 0.5 && uHeld < 9.0 && blow <= uHeld && when.w > 0.0 && when.x > ${f(flash.stays[0])} ? ${f(flash.stays[1])} * uDt : most;
+    // However many pictures there are in a second.
+    float shown = mix(was.g + clamp(Y - was.g, -most, more), Y, 1.0 - pow(1.0 - free, 60.0 * uDt));
     // A hit must hit: a blow is let through whole, if the area has had none for a second. Unlike flicker it lifts many cells at
     // once far over what they were.
     blow = min(blow, was.a) + uDt;
@@ -119,6 +135,25 @@ const weigh = /* glsl */ `
       : 0.25 * shown / max(Ys.z, 1e-4);
     oLet = vec4(share, shown, free, ago);
   }`;
+
+/** When, and where the camera stood, on the ground of the picture; `h` = how high the picture is there. */
+export interface Stand {
+  t: number;
+  x: number;
+  y: number;
+  h: number;
+}
+/**
+ * The camera has moved from `seen` to `now`. The cells lie still on the ground: the maps are laid anew by whole cells, and `slip` is
+ * what is left, less than half a cell. `next` = where the maps stand then; `from` is null after a jump to another place.
+ */
+export function follow(seen: Stand, now: Stand): { next: Stand; from: [number, number, number] | null; slip: [number, number] } {
+  const cell = seen.h / DOWN, higher = now.h / seen.h, x = (now.x - seen.x) / cell, y = (now.y - seen.y) / cell;
+  if (!(seen.h > 0) || Math.hypot(x, y) > DOWN / 2 || higher > 2 || higher < 0.5) return { next: now, from: null, slip: [0, 0] };
+  if (Math.abs(higher - 1) > 1 / DOWN) return { next: now, from: [higher, x, y], slip: [0, 0] };
+  const [right, up] = [Math.round(x) + 0, Math.round(y) + 0];
+  return { next: { t: now.t, x: seen.x + right * cell, y: seen.y + up * cell, h: seen.h }, from: [1, right, up], slip: [x - right, y - up] };
+}
 
 export interface Seen {
   scene: THREE.Texture;
@@ -143,16 +178,20 @@ export class Guard {
   calm = false;
   /** Seconds since a weapon was given all great flashes to itself (`Stage.hold`); null = nobody has them. */
   held: number | null = null;
+  /** How the camera moved since the maps were laid: this picture is so many times as high, and lies so many cells to the right and up. */
+  readonly from = new THREE.Vector3(1, 0, 0);
+  /** What is left of a cell: so far the picture lies to the right of its cells and above them. */
+  readonly slip = new THREE.Vector2();
 
   constructor(private readonly draw: (material: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget) => void, tone: string, lean: boolean) {
     const mat = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
       new THREE.ShaderMaterial({ name: 'guard', glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false });
-    const cells = { value: new THREE.Vector2(1, 1) }, dt = { value: 0 }, fresh = { value: 1 };
+    const cells = { value: new THREE.Vector2(1, 1) }, dt = { value: 0 }, fresh = { value: 1 }, from = { value: this.from };
     this.watching = mat(watch(tone, lean), {
       tScene: { value: null }, tBloom: { value: null }, tSmoke: { value: null }, uSmoke: { value: 0 }, tWhen: { value: null }, tLight: { value: null },
-      uCells: cells, uDt: dt, uNew: fresh, uBloom: { value: 0 }, uExposure: { value: 1 },
+      uCells: cells, uDt: dt, uNew: fresh, uFrom: from, uSlip: { value: this.slip }, uBloom: { value: 0 }, uExposure: { value: 1 },
     });
-    this.weighing = mat(weigh, { tWhen: { value: null }, tLight: { value: null }, tLet: { value: null }, uCells: cells, uDt: dt, uNew: fresh, uCalm: { value: 0 }, uHeld: { value: 9 } });
+    this.weighing = mat(weigh, { tWhen: { value: null }, tLight: { value: null }, tLet: { value: null }, uCells: cells, uDt: dt, uNew: fresh, uFrom: from, uCalm: { value: 0 }, uHeld: { value: 9 } });
   }
 
   /** `wide` = how many times as wide as high the picture is. */
