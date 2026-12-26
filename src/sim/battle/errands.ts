@@ -14,6 +14,7 @@ import { atHand, lacking, leaveMeal, objectAt, objectBusy } from './goods';
 import { jobShut, leaveWork, needsRepair, orderRepair, wreckPrice } from './jobs';
 import { ammoLies, loadsTurret, loadTrip } from './loading';
 import { mountAt } from './mounts';
+import { putDownLoad } from './otters';
 import { digAt, findDig, hasPlace, isMarked } from './outside';
 import { jobTiles, siteTiles } from './placement';
 import { isRaise } from './raise';
@@ -122,7 +123,11 @@ export function orderErrand(g: Battle, id: number, tile: TileIndex): CommandResu
   // Whoever was sent there before does its own work again.
   for (const x of g.b.otters) if (sameErrand(x.errand, target)) x.errand = null;
   // One otter to a turret: it takes over from whoever was on the way.
-  if (target.at === 'mount') for (const x of g.b.otters) if (x !== o && loadsTurret(x) && x.haul?.to.id === target.id) leaveWork(g, x);
+  for (const x of g.b.otters) {
+    if (x === o || target.at !== 'mount' || !loadsTurret(x) || x.haul?.to.id !== target.id) continue;
+    leaveWork(g, x);
+    if (x.outfit === 'gear') putDownLoad(g, x);
+  }
   o.errand = target;
   if ((target.at === 'object' && o.device === target.id) || (target.at === 'dig' && o.dig?.tile === target.id)) beginStint(g, o);
   // It turns back on its way to an ordinary meal. One that has begun is finished, like fuel for the generator and care.

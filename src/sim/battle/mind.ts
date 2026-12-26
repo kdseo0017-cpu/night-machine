@@ -347,11 +347,10 @@ export function decide(g: Battle, o: Otter): void {
     toTurret(g, o);
     return;
   }
-  // Nobody hauls in combat gear: what is left of the rounds for a turret stays where it is put down.
-  if (o.outfit === 'gear' && o.carry && !o.haul) putDownLoad(g, o);
   if (o.swapping > 0 || o.order >= 0) return;
   if (o.haul && !haulStands(g, o.haul)) {
     leaveWork(g, o);
+    if (o.outfit === 'gear') putDownLoad(g, o);
     o.lookAt = g.tick;
   }
   // In a raid whoever is on the open part goes inside [10.9].

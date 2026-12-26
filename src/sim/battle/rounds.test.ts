@@ -206,6 +206,35 @@ describe('who loads it', () => {
     expect(o.errand).toBeNull();
   });
 
+  it('finishes when the lever moves, and puts the rounds down when the turret falls or the player sends it elsewhere', () => {
+    const begun = () => {
+      const t = make();
+      give(t, { tile: t.at(5, 5) }, ROUND, 200);
+      siege(t);
+      t.step({ type: 'lever.set', down: true });
+      t.until(() => t.b.otters.every((o) => o.outfit === 'gear'), t.seconds(60));
+      setAmmo(t, corner(t), 20);
+      t.until(() => loaders(t).some((o) => o.carry), t.seconds(60));
+      return { t, o: loaders(t)[0]! };
+    };
+    const { t, o } = begun();
+    const { amount } = o.carry!;
+    t.step({ type: 'lever.set', down: false });
+    expect(loaders(t).map((x) => x.id)).toEqual([o.id]);
+    expect(eventsOf(t.until(() => loaders(t).length === 0, t.seconds(60)), 'turret.loaded')).toMatchObject([{ otter: o.id, amount }]);
+
+    // Nobody hauls in combat gear, which every step is checked for: the rounds stay where the otter hears of it.
+    const w = begun();
+    w.t.step({ type: 'lever.set', down: false });
+    w.t.step({ type: 'debug.wreck', tile: corner(w.t) });
+    w.t.until(() => loaders(w.t).length === 0, w.t.seconds(3));
+    expect(w.o.carry).toBeNull();
+
+    const u = begun();
+    u.t.step({ type: 'otter.move', otter: u.o.id, tile: u.t.at(5, 6) });
+    expect([loaders(u.t).includes(u.o), u.o.carry]).toEqual([false, null]);
+  });
+
   it('is told why it cannot', () => {
     const t = make();
     const o = t.b.otters[0]!;
