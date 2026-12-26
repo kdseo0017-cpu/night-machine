@@ -11,14 +11,14 @@ const CAN = { r: 0.32, long: 1.36 };
 /** Tiles by which the ram pushes the canister until it flies by itself. */
 const STROKE = 1.3;
 /** The rail: where the foot of the canister lies on it (its axis), how steeply it stands, and how far up from there the middle of the canister is let go. */
-export const TUBE = { at: [-0.44, 0.6, 0], lean: 0.6, mouth: CAN.long / 2 + STROKE };
+export const TUBE = { at: [-0.4, 0.6, 0], lean: 0.6, mouth: CAN.long / 2 + STROKE };
 /** Where the launch is seen, in tiles from the middle of the gun before it aims: ahead, up, aside. The slit on top of the clamp; the head of the ram, where its gas leaves; the rail's own ends. */
 const place = (s, v, z) => [TUBE.at[0] + s * Math.cos(TUBE.lean) - v * Math.sin(TUBE.lean), TUBE.at[1] + s * Math.sin(TUBE.lean) + v * Math.cos(TUBE.lean), z];
 export const LAUNCH = { slit: place(0.16, 0.39, 0), vent: place(-0.45, 0, 0.3), rail: [place(0, -0.1, 0), place(1.4, -0.1, 0)], drive: 0.012 };
 /** Along the rail and across it, from the foot of the canister: the rail's walls, the vessels, the ram's cylinders, the clamp. */
 const RAIL = { from: -0.04, to: 1.54, half: 0.365, low: -0.38, high: -0.05 };
 const VESSEL = { r: 0.16, from: -0.26, to: 1.12, up: -0.13, side: 0.572 };
-const RAM = { r: 0.12, from: -0.56, to: -0.1, side: 0.15, up: 0, stages: 3 };
+const RAM = { r: 0.12, from: -0.49, to: -0.1, side: 0.15, up: 0, stages: 3 };
 const CLAMP = { from: 0.05, slit: [0.15, 0.172], to: 0.27, in: 0.332, out: 0.392 };
 
 function colours() {
@@ -74,7 +74,7 @@ function gun(cap) {
   // The ring it turns on.
   m.lathe(0, 0, 0, [[0.93, 0.09, 1], [0.93, 0.15, 1], [0.89, 0.18, 1], [0.8, 0.18, 1]], 40, C.ring);
   m.part('table', 0, 0, 0, () => {
-    m.prism([[0.88, -0.38], [0.88, 0.38], [0.5, 0.82], [-0.5, 0.74], [-0.86, 0.4], [-0.86, -0.4], [-0.5, -0.74], [0.5, -0.82]], 0.15, 0.25, C.low, { bevel: 0.035, top: C.skin });
+    m.prism([[0.88, -0.38], [0.88, 0.38], [0.5, 0.82], [-0.5, 0.74], [-0.84, 0.4], [-0.84, -0.4], [-0.5, -0.74], [0.5, -0.82]], 0.15, 0.25, C.low, { bevel: 0.035, top: C.skin });
     // The armour on either side: it climbs with the rail, and the vessel lies in its roof up to the middle.
     for (const s of [-1, 1]) {
       const low = [[0.92, 0.36], [0.86, 0.5], [0.42, 0.9], [-0.42, 0.9], [-0.74, 0.6], [-0.74, 0.36]], high = [[0.62, 0.36], [0.62, 0.63], [0.36, 0.76], [-0.4, 0.76], [-0.56, 0.6], [-0.56, 0.36]];
@@ -119,7 +119,7 @@ function gun(cap) {
   // The pipes: out of the foot of each vessel, over its end and down into the head of its cylinder.
   lane('pipes', () => {
     for (const s of [-1, 1]) {
-      const y = VESSEL.up + VESSEL.r, way = [[VESSEL.from + 0.13, y + 0.02, 0.56], [VESSEL.from + 0.1, y + 0.1, 0.54], [VESSEL.from + 0.02, y + 0.13, 0.49], [VESSEL.from - 0.09, y + 0.14, 0.41], [VESSEL.from - 0.17, y + 0.14, 0.31], [RAM.from + 0.11, y + 0.13, 0.22], [RAM.from + 0.11, y + 0.09, 0.17], [RAM.from + 0.11, RAM.up + 0.08, RAM.side]];
+      const y = VESSEL.up + VESSEL.r, way = [[VESSEL.from + 0.13, y + 0.02, 0.56], [VESSEL.from + 0.1, y + 0.1, 0.54], [VESSEL.from + 0.02, y + 0.13, 0.49], [VESSEL.from - 0.06, y + 0.14, 0.41], [VESSEL.from - 0.11, y + 0.14, 0.31], [RAM.from + 0.11, y + 0.13, 0.22], [RAM.from + 0.11, y + 0.09, 0.17], [RAM.from + 0.11, RAM.up + 0.08, RAM.side]];
       m.tube(way.map(([x, u, z]) => [x, u, z * s, 0.047]), 10, C.copper);
       m.cyl(RAM.from + 0.11, RAM.up + RAM.r + 0.015, s * RAM.side, 0.066, 0.05, 10, C.copperDark, { bevel: 0.012 });
     }
@@ -130,7 +130,7 @@ function gun(cap) {
     m.box(0.68, RAIL.low + 0.038, s * 0.2, 1.36, 0.05, 0.05, C.rail, { bevel: 0.012, top: C.ram });
   }, 'lane', 0, RAIL.low, s * 0.335);
   // The rods, one in the other, and the head that pushes.
-  for (let k = 1; k <= RAM.stages; k++) lane(`rod${k}`, () => { for (const s of [-1, 1]) m.cyl((RAM.from + RAM.to) / 2 + 0.02, RAM.up, s * RAM.side, RAM.r - 0.022 * k, RAM.to - RAM.from + 0.02, 14, k === RAM.stages ? C.rod : C.lip, { axis: 'x', bevel: 0.008 }); });
+  for (let k = 1; k <= RAM.stages; k++) lane(`rod${k}`, () => { for (const s of [-1, 1]) m.cyl((RAM.from + RAM.to) / 2, RAM.up, s * RAM.side, RAM.r - 0.022 * k, RAM.to - RAM.from + 0.06, 14, k === RAM.stages ? C.rod : C.lip, { axis: 'x', bevel: 0.008 }); });
   lane('head', () => {
     m.box(-0.055, RAM.up, 0, 0.075, 0.24, 0.52, C.lip, { bevel: 0.022, bottom: true });
     m.box(-0.012, RAM.up, 0, 0.02, 0.16, 0.36, C.jaw, { bevel: 0.006, bottom: true });
@@ -182,7 +182,7 @@ export function pose(o, s) {
   // Driven harder and harder over the whole rail: what is quick at its end weighs.
   const drive = gone ? 1 : clamp01((load - LOADS.drives) / (1 - LOADS.drives)), far = STROKE * (gone ? 1 - smooth(clamp01((since - HOME[0]) / (HOME[1] - HOME[0]))) : drive * drive);
   const j = gone ? jarred(since) : drive;
-  r.turn('table', 0, aim, 0.05 * j).move('table', -0.09 * j * Math.cos(aim), -0.03 * Math.max(0, j), 0.09 * j * Math.sin(aim));
+  r.turn('table', 0, aim, 0.05 * j).move('table', -0.08 * j * Math.cos(aim), -0.03 * Math.max(0, j), 0.08 * j * Math.sin(aim));
   // The rail is set in it with a little play of its own, and gives a tremor when the clamp locks.
   const lock = load - LOADS.locks[1], click = !gone && lock > 0 ? Math.exp(-lock * 130) * Math.cos(lock * 420) : 0;
   r.turn('lane', 0, 0, TUBE.lean + 0.006 * click).move('lane', -0.04 * j * Math.cos(TUBE.lean), -0.04 * j * Math.sin(TUBE.lean) - 0.012 * click, 0);

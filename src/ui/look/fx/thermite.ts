@@ -869,7 +869,7 @@ export class Thermite implements Guest {
       const k = this.blink(g);
       if (k <= 0) continue;
       const [x, y, z] = this.on(g, LAUNCH.slit);
-      rig.flash(x, y + 0.5, z, 2.6, HOT, 7 * k * g.bright * dim, 810 + i);
+      rig.flash(x, y + 0.5, z, 2.6, HOT, 4 * k * g.bright * dim, 810 + i);
     }
     // The crack: one hard light over the field that only falls, until the rain itself is bright enough.
     for (const [i, b] of this.bursts.entries()) if (b.age < 0.8) rig.flash(b.x, b.y, b.z, 17, HOT, (230 * (1 - smoothstep(0.04, BURST.flash, b.age)) + 34 * Math.exp(-b.age * 5)) * b.bright * dim, 820 + i);
