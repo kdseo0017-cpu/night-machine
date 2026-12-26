@@ -9,12 +9,13 @@
  * as slower.
  */
 import { execFile, execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { build } from 'esbuild';
 import { COUNTS, counting } from './ticks/count.mjs';
+import { lend } from './older.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCENES = {
@@ -51,9 +52,9 @@ async function bundle(side) {
   let from = root;
   if (side === 'before') {
     from = join(out, 'src-before');
-    mkdirSync(join(from, 'tools', 'ticks'), { recursive: true });
+    mkdirSync(from, { recursive: true });
     execFileSync('tar', ['-x', '-C', from], { input: git('archive', commit, 'src') });
-    for (const file of ['bench.ts', 'layout.ts']) copyFileSync(join(root, 'tools', 'ticks', file), join(from, 'tools', 'ticks', file));
+    lend(root, from, 'ticks');
   }
   const outfile = join(out, `${side}.mjs`);
   const options = { entryPoints: [join(from, 'tools', 'ticks', 'bench.ts')], bundle: true, format: 'esm', platform: 'node', target: 'node22', logLevel: 'warning' };
