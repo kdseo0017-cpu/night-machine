@@ -44,6 +44,12 @@ export interface BuildingDef {
   door: boolean;
   /** A 'mount' building may be attached on top of it. */
   mountable: boolean;
+  /**
+   * Tiles it takes, from its top-left one to the right and down. Only a 'mount' may take more than one: it stands on a whole
+   * block of mountable buildings, and falls with any of them. A 'mount' itself blocks nothing, the walls under it do.
+   */
+  w: number;
+  h: number;
 }
 
 export interface GameConfig {
@@ -90,10 +96,12 @@ export const defaultConfig: GameConfig = {
   buildings: {
     ...wallBuildings,
     // Sits on a wall; the wall under it already blocks movement and sight.
-    turret: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
+    turret: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false, w: 1, h: 1 },
     // Every turret kind stands on walls only (director 2026-12-20).
-    mortar: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
-    flame: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false },
+    mortar: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false, w: 1, h: 1 },
+    flame: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false, w: 1, h: 1 },
+    // On a block of 2 by 2 walls [director 2026-12-26].
+    autocannon: { layer: 'mount', blocksMove: false, blocksSight: false, roomBoundary: false, door: false, mountable: false, w: 2, h: 2 },
   },
   battle: battleNumbers,
   map: {

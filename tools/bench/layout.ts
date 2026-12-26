@@ -363,7 +363,7 @@ export function stage(layout: Layout, monsters: Counts, side: Side, seed: number
     if (x.damage > 0) b.damage[String(tileOf(x))] = x.damage;
   }
   for (const x of layout.mount) must(placeBuilding(map, config, null, tileOf(x), x.def), `${x.def} at ${x.x},${x.y}`);
-  for (const x of layout.base) if (x.wrecked) must(wreckTile(map, null, tileOf(x)), 'wreck');
+  for (const x of layout.base) if (x.wrecked) must(wreckTile(map, config, null, tileOf(x)), 'wreck');
   for (const x of layout.mount) {
     const mount = map.mount[String(tileOf(x))];
     if (mount) mount.wrecked = x.wrecked || mount.wrecked;

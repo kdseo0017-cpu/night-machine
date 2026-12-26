@@ -76,16 +76,16 @@ export const handlers: CommandHandlers = {
   },
   'debug.remove'(ctx, cmd) {
     if (!isNum(cmd.tile) || (cmd.layer !== 'base' && cmd.layer !== 'mount')) return BAD_PAYLOAD;
-    return outsideBattle(ctx, () => removeBuilding(ctx.state.map, ctx.derived.map, cmd.tile, cmd.layer));
+    return outsideBattle(ctx, () => removeBuilding(ctx.state.map, ctx.config, ctx.derived.map, cmd.tile, cmd.layer));
   },
   'debug.wreck'(ctx, cmd) {
     if (!isNum(cmd.tile)) return BAD_PAYLOAD;
     const g = openBattle(ctx);
-    return g ? wreck(g, cmd.tile) : wreckTile(ctx.state.map, ctx.derived.map, cmd.tile);
+    return g ? wreck(g, cmd.tile) : wreckTile(ctx.state.map, ctx.config, ctx.derived.map, cmd.tile);
   },
   'debug.repair'(ctx, cmd) {
     if (!isNum(cmd.tile)) return BAD_PAYLOAD;
-    return outsideBattle(ctx, () => repairTile(ctx.state.map, ctx.derived.map, cmd.tile));
+    return outsideBattle(ctx, () => repairTile(ctx.state.map, ctx.config, ctx.derived.map, cmd.tile));
   },
   'debug.door'(ctx, cmd) {
     if (!isNum(cmd.tile) || !isBool(cmd.open)) return BAD_PAYLOAD;

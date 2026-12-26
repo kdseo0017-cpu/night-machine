@@ -128,7 +128,7 @@ export function furnish(world: World, config: GameConfig, layout: Layout, order:
   for (const w of layout.walls) {
     must(placeBuilding(map, config, null, tile(w.at), w.def));
     if (w.mount) must(placeBuilding(map, config, null, tile(w.at), w.mount));
-    if (w.wrecked) must(wreckTile(map, null, tile(w.at)));
+    if (w.wrecked) must(wreckTile(map, config, null, tile(w.at)));
     if (w.damage > 0) b.damage[String(tile(w.at))] = w.damage;
   }
   if ('tier' in b) b.tier = layout.tier;

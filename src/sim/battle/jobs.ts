@@ -669,7 +669,7 @@ function complete(g: Battle, j: Job): Pile {
   for (const x of rubble) addAll(b.made, refund(g, x.def, true));
   const pile = displaced(g, j);
   for (const x of rubble) {
-    removeBuilding(map, derived, x.tile, x.layer);
+    removeBuilding(map, config, derived, x.tile, x.layer);
     if (x.layer === 'base') delete b.doors[String(x.tile)];
   }
   if (j.layer === 'deck') {
@@ -686,14 +686,14 @@ function complete(g: Battle, j: Job): Pile {
   } else if (isRaise(map, j)) raise(g, j);
   else if (j.kind === 'build') placeBuilding(map, config, derived, j.tile, j.def);
   else if (j.kind === 'repair') {
-    repairTile(map, derived, j.tile);
+    repairTile(map, config, derived, j.tile);
     // A door that fell while it stood open comes back open, and closes like any other.
     if (j.layer === 'base' && map.base[key]?.door?.open) b.doors[key] = ticks(config, g.cfg.door.closeSeconds);
   } else if (j.kind === 'move') {
-    removeBuilding(map, derived, j.from, 'mount');
+    removeBuilding(map, config, derived, j.from, 'mount');
     placeBuilding(map, config, derived, j.tile, j.def);
   } else {
-    removeBuilding(map, derived, j.tile, j.layer);
+    removeBuilding(map, config, derived, j.tile, j.layer);
     if (j.layer === 'base') {
       delete b.damage[key];
       delete b.doors[key];

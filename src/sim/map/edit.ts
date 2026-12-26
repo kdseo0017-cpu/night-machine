@@ -129,7 +129,7 @@ export function swapBase(map: MapState, config: GameConfig, derived: MapDerived 
  * Rejects: `outOfBounds`, `empty` (nothing in that layer), `mountAttached` (removing a base that still has
  * a mount: director decision 2026-12-19, a turret must be detached before its wall is demolished).
  */
-export function removeBuilding(map: MapState, derived: MapDerived | null, tile: TileIndex, layer: BuildingLayer): EditResult {
+export function removeBuilding(map: MapState, config: GameConfig, derived: MapDerived | null, tile: TileIndex, layer: BuildingLayer): EditResult {
   if (!inBounds(map, tile)) return fail('outOfBounds');
   const key = String(tile);
   const slot = layer === 'base' ? map.base : map.mount;
@@ -144,7 +144,7 @@ export function removeBuilding(map: MapState, derived: MapDerived | null, tile: 
  * wall falls, the turret on it drops and is wrecked in place). Door state is kept as is.
  * Rejects: `outOfBounds`, `empty` (no base building), `alreadyWrecked` (the base is wrecked).
  */
-export function wreckTile(map: MapState, derived: MapDerived | null, tile: TileIndex): EditResult {
+export function wreckTile(map: MapState, config: GameConfig, derived: MapDerived | null, tile: TileIndex): EditResult {
   if (!inBounds(map, tile)) return fail('outOfBounds');
   const key = String(tile);
   const base = map.base[key];
@@ -161,7 +161,7 @@ export function wreckTile(map: MapState, derived: MapDerived | null, tile: TileI
  * repairing a turret queues the wall under it first). Door state comes back as it was.
  * Rejects: `outOfBounds`, `empty` (no base building), `notWrecked` (neither base nor mount is wrecked).
  */
-export function repairTile(map: MapState, derived: MapDerived | null, tile: TileIndex): EditResult {
+export function repairTile(map: MapState, config: GameConfig, derived: MapDerived | null, tile: TileIndex): EditResult {
   if (!inBounds(map, tile)) return fail('outOfBounds');
   const key = String(tile);
   const base = map.base[key];

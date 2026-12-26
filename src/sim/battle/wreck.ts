@@ -13,7 +13,7 @@ export function wreck(g: Battle, tile: TileIndex): EditResult {
   const key = String(tile);
   const mount = map.mount[key];
   const lostTurret = mount !== undefined && !mount.wrecked;
-  const result = wreckTile(map, g.ctx.derived.map, tile);
+  const result = wreckTile(map, g.config, g.ctx.derived.map, tile);
   if (!result.ok) return result;
   delete b.damage[key];
   delete b.aiming[key];

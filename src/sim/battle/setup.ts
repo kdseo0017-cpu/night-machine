@@ -36,7 +36,7 @@ export function setUpBattle(config: GameConfig, rng: (stream: string) => Rng, se
     if (!isInside({ deck, joined }, side, t) || !isOuterTile({ deck, joined }, side, t) || listed(cfg.start.gaps, t)) continue;
     const door = cfg.start.doors.find((d) => at(d.x, d.y) === t);
     must(placeBuilding(map, config, null, t, door?.def ?? cfg.start.outerWall));
-    if (listed(cfg.start.wrecks, t)) must(wreckTile(map, null, t));
+    if (listed(cfg.start.wrecks, t)) must(wreckTile(map, config, null, t));
   }
   for (const t of cfg.start.turrets) must(placeBuilding(map, config, null, at(t.x, t.y), t.def));
   let nextId = 1;

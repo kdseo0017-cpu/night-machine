@@ -12,6 +12,7 @@ import { newCrop } from './crops';
 import { footprint, frontOf, objectDef } from './derive';
 import { amountOf, change, lay, lift, objectAt, putDown, rackAt, total } from './goods';
 import { placeBuilding } from '../map/edit';
+import { spanOf } from '../map/tiles';
 import type { TileIndex } from '../map/types';
 import { makeMonster } from './monsters';
 import { sideOf } from './raid';
@@ -311,6 +312,14 @@ export function putBuilding(t: Bench, def: string, x: number, y: number): void {
   const r = placeBuilding(t.world.state.map, t.config, null, t.at(x, y), def);
   if (!r.ok) throw new Error(`no ${def} at ${x}, ${y}: ${r.reason}`);
   aside(t, [t.at(x, y)]);
+}
+
+/** Puts a finished gun on the deck, on walls of its own where none stand yet; (x, y) = its top-left tile. */
+export function putGun(t: Bench, def: string, x: number, y: number): TileIndex {
+  const { map } = t.world.state;
+  for (const tile of spanOf(map, t.config, def, t.at(x, y))) if (!map.base[String(tile)]) putBuilding(t, t.config.battle.start.outerWall, (tile % map.width) - t.b.deck.x, Math.floor(tile / map.width) - t.b.deck.y);
+  putBuilding(t, def, x, y);
+  return t.at(x, y);
 }
 
 /** Puts a finished object on the deck, turned round when its front would not be free. */

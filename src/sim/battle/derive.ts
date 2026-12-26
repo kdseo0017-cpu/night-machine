@@ -661,6 +661,11 @@ export function seen(d: BattleDerived, viewer: TileIndex, target: TileIndex): bo
   return yes;
 }
 
+/** Whose eyes a gun of this kind has that stands, or would stand, with its top-left tile here: what `seen` takes as the viewer. */
+export function gunEye(_d: BattleDerived, _config: GameConfig, _def: string, tile: TileIndex): TileIndex {
+  return tile;
+}
+
 /** The tiles someone standing on `tile` looks from: a firing step adds every outer wall tile it touches. */
 export function eyes(d: BattleDerived, b: BattleState, config: BattleConfig, tile: TileIndex): TileIndex[] {
   const id = d.objectOn[tile] as number;
