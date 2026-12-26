@@ -3,7 +3,7 @@
 // crosswise at the back, half sunk in the roof. It turns as a whole on the ring that the basic turret has. Broader than
 // long: from above neither the round dome of the turret nor the square box of the mortar.
 //   state: as in turret.js. wake 0 = asleep: nozzle drawn in, its shutter down; since = seconds since fuel last left it,
-//          heat: 0..1 how hot the guard is
+//          heat: 0..1 how hot the guard is, fuel: 0..1 in the window, if it has one
 import { clamp01, Mesher, Rig, RigSet, shard, slots, smooth, soot, statusLight, tone } from './kit.js';
 import { WALL_H } from '../view/dims.js';
 
@@ -54,6 +54,21 @@ function housing(m, C) {
   m.quad([0.055, 0.1, SLOT], [0.055, 0.1, -SLOT], [0.055, 0.32, -SLOT], [0.055, 0.32, SLOT], [1, 0, 0], C.hole);
   for (const s of [-1, 1]) m.box(0.165, 0.215, s * (SLOT + 0.018), 0.25, 0.03, 0.036, C.edge, { bevel: 0.008 }), m.box(0.165, 0.16, s * (SLOT + 0.012), 0.23, 0.12, 0.022, C.hole, { bevel: 0 });
 }
+/** On trial: a narrow window along the top of the bottle, sunk in a steel frame, and behind it refined fuel, thinner and darker than what the thermite gun eats. */
+const PANE = { half: 0.112, wide: 0.03, y: BOTTLE.y + BOTTLE.r + 0.002 };
+function pane(m, C) {
+  const { x } = BOTTLE, { half, wide, y } = PANE;
+  for (const s of [-1, 1]) {
+    m.box(x + s * (wide + 0.014), y - 0.014, 0, 0.028, 0.05, 2 * half + 0.02, C.skin, { bevel: 0.008, top: C.roof });
+    m.box(x, y - 0.01, s * (half + 0.004), 2 * wide + 0.03, 0.044, 0.022, C.skin, { bevel: 0.007, top: C.roof });
+  }
+  m.box(x, y - 0.012, 0, 2 * wide, 0.02, 2 * half, C.hole, { bevel: 0 });
+  m.part('fuel', x, y, -half, () => {
+    const n = 5;
+    for (let i = 0; i < n; i++) { const u = [1, 0.86, 1.1, 0.94, 1.04][i]; m.plane(x, y, -half + ((i + 0.5) * 2 * half) / n, 2 * wide - 0.008, (2 * half) / n, { c: [0.135 * u, 0.072 * u, 0.026 * u], r: 0.26, m: 0, g: 0, t: 0 }); }
+  }, 'head');
+  m.box(x, y + 0.008, -0.03, 2 * wide, 0.014, 0.016, C.skin, { bevel: 0.004 });
+}
 function bottle(m, C) {
   const { x, y, r, half } = BOTTLE;
   m.cyl(x, y, 0, r, half * 2, 14, C.bottle, { axis: 'z', bevel: 0.03, top: C.light, capStart: true });
@@ -82,12 +97,14 @@ const shutter = (m, C) => m.at(0.17, 0.262, 0, 0, () => m.box(0, 0, 0, 0.27, 0.0
 
 const ring = (m, C, n) => m.lathe(0, 0, 0, [[0.4, 0], [0.4, 0.075, 1], [0.38, 0.1, 1], [0, 0.1]], n, C.metal, { paintFn: (i) => (i > 1 ? C.dark : C.metal) });
 
-export function build({ cap = 6 } = {}) {
+/** `window` = whether its bottle shows what is in it. */
+export function build({ cap = 6, window = false } = {}) {
   const C = paints(), m = new Mesher();
   ring(m, C, 24);
   m.part('head', 0, 0, 0, () => {
     housing(m, C);
     bottle(m, C);
+    if (window) pane(m, C);
     m.box(0.0, 0.335, 0.25, 0.09, 0.03, 0.055, C.status, { bevel: 0.012 });
   });
   m.part('nozzle', NOZZLE.x, NOZZLE.y, 0, () => m.at(NOZZLE.x, NOZZLE.y, 0, 0, () => nozzle(m, C)), 'head');
@@ -97,7 +114,7 @@ export function build({ cap = 6 } = {}) {
     m.fan([[-0.02, y, 0.36], [0.03, y + 0.006, 0.24], [-0.04, y, 0.14], [-0.09, y, 0.2], [-0.07, y, 0.33]], C.hole);
     m.fan([[-0.05, y, 0.15], [-0.02, y + 0.004, 0.02], [-0.045, y + 0.002, -0.12], [-0.06, y, 0.02]], C.hole);
   }, 'head');
-  return new RigSet('flame', { whole: new Rig('flame', m, { cap, glows: 3, tints: 2 }), wreck: new Rig('flameWreck', wreck(), { cap: 4 }) });
+  return Object.assign(new RigSet('flame', { whole: new Rig('flame', m, { cap, glows: 3, tints: 2 }), wreck: new Rig('flameWreck', wreck(), { cap: 4 }) }), { window });
 }
 /** As goods: see piece.js. */
 export function piece(m, size) {
@@ -140,6 +157,7 @@ export function pose(o, s, t) {
   r.turn('head', 0, -aim, 0.018 * run).move('head', -Math.cos(aim) * 0.02 * run + Math.sin(t * 71) * shake, 0, -Math.sin(aim) * 0.02 * run + Math.sin(t * 83 + 1) * shake);
   r.move('nozzle', -0.27 * (1 - out), -0.03 * (1 - out)).turn('nozzle', 0, 0, -0.2 * slack * out);
   r.turn('lid', 0, 0, 2.55 * lid);
+  if (o.window) r.size('fuel', 1, 1, Math.max(0.001, clamp01(s.fuel ?? 1)));
   if (s.hurt) r.turn('head', 0.04, 0, -0.04).turn('nozzle', 0, 0.12);
   statusLight(r, s, t);
   r.glow(3, 0.9 * (s.heat || 0) ** 2);

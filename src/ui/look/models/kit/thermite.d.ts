@@ -12,7 +12,7 @@ export function burning(load: number): number;
 export function iron(heat: number): [number, number, number];
 /** `windows` = whether the tanks show the fuel in them. */
 export function build(options?: { cap?: number; windows?: boolean }): RigSet;
-/** `load` 0..1; `since` = seconds since it threw, or -1; `cools` = seconds since it last threw; `fuel` 0..1; `slag` = crusts on its lip; `now` = seconds, for the boiling. */
-export function pose(o: RigSet, s: Stand & { load: number; since: number; aim: number; now?: number; cools?: number; fuel?: number; slag?: number }): Rig;
+/** `load` 0..1; `since` = seconds since it threw, or -1; `cools` = seconds since it last threw; `fuel` 0..1; `slag` = crusts on its lip; `now` = seconds, for the boiling; `dark` 0 day .. 1 night. */
+export function pose(o: RigSet, s: Stand & { load: number; since: number; aim: number; now?: number; cools?: number; fuel?: number; slag?: number; dark?: number }): Rig;
 /** `long` = how far it is drawn out along its way. */
 export function poseLump(o: RigSet, s: Stand & { roll: number; pitch?: number; scale: number; heat: number; long: number; spin: number }): Rig;
