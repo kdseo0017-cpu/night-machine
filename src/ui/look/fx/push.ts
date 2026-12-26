@@ -14,6 +14,8 @@ export const PUSHES = 24;
 /** How far it still reaches (balls), and seconds in which the thick front fades. */
 const FAR = 3;
 const FRESH = 1.4;
+/** Seconds in which the light of the fire on the smoke that it touches sinks. */
+const HOT = 0.7;
 
 export interface Push {
   x: number;
@@ -61,10 +63,10 @@ const NOISE = /* glsl */ `
     return b.z * (0.62 + 0.5 * nmPushSoft(to * 1.6 + b.xy * 3.1) + 0.3 * nmPushSoft(to * 4.7 + b.yx * 1.7 + d * 0.5));
   }`;
 
-/** Fragment: where the smoke at place w came from; `thick` = how much of it is left there, over 1 where it is pressed together. */
+/** Fragment: where the smoke at place w came from; `thick` = how much of it is left there, over 1 where it is pressed together; `glare` = 0-1, how much the fire beside it shines on it. */
 export const PUSH_BACK = /* glsl */ `${NOISE}
-  vec2 nmCameFrom(vec2 w, int bits, out float thick) {
-    thick = 1.0;
+  vec2 nmCameFrom(vec2 w, int bits, out float thick, out float glare) {
+    thick = 1.0; glare = 0.0;
     for (int i = 0; i < ${PUSHES}; i++) {
       if (i >= uPushN) break;
       if (((bits >> i) & 1) == 0) continue;
@@ -73,6 +75,8 @@ export const PUSH_BACK = /* glsl */ `${NOISE}
       float a = nmBall(b, d), a2 = a * a, from = r2 - a2 * exp(-r2 / (z2 * ${FAR.toFixed(1)}));
       float edge = (sqrt(r2) - a * 1.15) / (0.4 * a + 0.05);
       thick *= mix(smoothstep(0.0, 0.75, from / max(a2, 1e-4)), 1.0, 0.7 * smoothstep(0.35, 1.6, b.w)) * (1.0 + 0.9 * exp(-edge * edge) * exp(-b.w / ${FRESH.toFixed(2)}));
+      // what touches the fire is lit by it: without that a black seam shows between the two
+      float off = (sqrt(r2) - a) / (0.22 * a + 0.05); glare = max(glare, exp(-off * off * (off > 0.0 ? 1.0 : 0.3)) * exp(-b.w / ${HOT.toFixed(2)}));
       // the hole closes from within: smoke rolls in there with folds of its own, it is no smooth lid
       float in01 = 1.0 - smoothstep(0.0, 0.75, from / max(a2, 1e-4)), roll = 0.9 * in01 * smoothstep(0.35, 1.3, b.w);
       vec2 folds = vec2(nmPushSoft(w * 1.7 + 5.0), nmPushSoft(w * 1.7 + 23.0)) - 0.5;

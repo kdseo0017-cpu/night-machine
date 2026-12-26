@@ -112,14 +112,15 @@ function fragment(): string {
   // Great clouds end before the base in billows, not along a ruled line (`outside` = tiles of that, 1 = as a shell's).
   f = swap(f, 'smoothstep(-0.05, 0.3, nmBeside(P.xz)), uOutside)', 'smoothstep(-0.05, 0.3 + 0.3 * step(1.5, uOutside), nmBeside(P.xz) + max(-uOutside, 0.0) - max(uOutside - 1.0, 0.0) * nmBillow(P.xz)), step(0.01, abs(uOutside)))');
   // Later blows have moved it: what is seen here came from somewhere else.
-  f = swap(f, 'vec2 p = vP;', `vec2 p = vP; float thick = 1.0;
+  f = swap(f, 'vec2 p = vP;', `vec2 p = vP; float thick = 1.0, glare = 0.0;
     if (vPush > 0.5) {
       vec2 on = vec2(p.x * uScale.y, p.y); on = vec2(on.x * vTurn.x - on.y * vTurn.y, on.x * vTurn.y + on.y * vTurn.x) * uScale.x;
-      on = (nmCameFrom(uOrigin.xz + vec2(on.x, on.y / SN), int(vPush), thick) - uOrigin.xz) * vec2(1.0, SN) / uScale.x;
+      on = (nmCameFrom(uOrigin.xz + vec2(on.x, on.y / SN), int(vPush), thick, glare) - uOrigin.xz) * vec2(1.0, SN) / uScale.x;
       if (thick < 0.004) discard;
       p = vec2((on.x * vTurn.x + on.y * vTurn.y) * uScale.y, on.y * vTurn.x - on.x * vTurn.y);
     }`);
   f = swap(f, 'gl_FragColor = vec4(c * k, al * k);', `if (thick > 1.0) { float dense = 1.0 - pow(1.0 - min(al, 0.999), thick); c *= dense / max(al, 1e-3); al = dense; } else { c *= thick; al *= thick; }
+    c += vec3(1.0, 0.27, 0.05) * glare * al * (0.12 + 0.5 * nmBillow(P.xz * 2.1 + uOrigin.xz));
     gl_FragColor = vec4(c * k, al * k);`);
   // Eyes glimmer through thin smoke only: thick smoke hides them.
   f = swap(f, 'k *= 1.0 - ', 'k *= 1.0 - (1.0 - smoothstep(0.35, 0.75, al)) * ');

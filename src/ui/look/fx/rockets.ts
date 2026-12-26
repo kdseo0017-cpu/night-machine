@@ -89,7 +89,7 @@ const together = (age: number): number => { let t = age; for (let i = 0; i < 3; 
  * Each blow shoves aside what hangs around it (push.ts), and what shoves is its fire: which part of the fire's half width the hole is, always less than the fire
  * itself, so that both touch and no bare ground shows between them; how far ahead of the strike its middle lies (tiles of the bake); the seconds in which it opens; from when to when the rising heat draws the smoke in again, and by how much; and after which nothing is left that it moved.
  */
-const AIR = { part: 0.55, ahead: 1.1, opens: 0.09, back: [0.6, 2.8, 0.5], over: 7 } as const;
+const AIR = { part: 0.5, ahead: 1.1, opens: 0.09, back: [0.6, 2.8, 0.5], over: 7 } as const;
 /** Tiles a second: what the smoke drifts with once it hangs, and the second from which it does. */
 const WIND = { x: 0.5, y: -0.22, from: 0.7 } as const;
 const drift = (age: number): number => { const t = Math.max(0, age - WIND.from); return (t * t) / (t + 0.8); };
@@ -719,7 +719,7 @@ export class Rockets implements Guest {
   private clouds(calm: boolean, rig: LightRig): void {
     const { put } = this;
     let any = false;
-    setPushes(this.fallen.filter((b) => b.age < AIR.over).sort((a, b) => a.age - b.age).map((b) => ({ x: b.x + Math.cos(b.turn) * AIR.ahead * scaleOf(b), y: b.y + Math.sin(b.turn) * AIR.ahead * scaleOf(b), wide: (1 - AIR.back[2] * smoothstep(AIR.back[0], AIR.back[1], b.age)) * AIR.part * (this.strikes[0]?.half(STRIKE.ignite + elapsed(b)) ?? 0) * scaleOf(b) * (1 - Math.exp(-b.age / AIR.opens)), age: b.age, of: group(b.shot) ? b.salvo : -1 })));
+    setPushes(this.fallen.filter((b) => b.age < AIR.over).sort((a, b) => a.age - b.age).map((b) => ({ x: b.x + Math.cos(b.turn) * AIR.ahead * scaleOf(b), y: b.y + Math.sin(b.turn) * AIR.ahead * scaleOf(b), wide: (1 - AIR.back[2] * smoothstep(AIR.back[0], AIR.back[1], b.age)) * AIR.part * (this.strikes[b.seed % this.strikes.length]?.half(STRIKE.ignite + elapsed(b)) ?? 0) * scaleOf(b) * (1 - Math.exp(-b.age / AIR.opens)), age: b.age, of: group(b.shot) ? b.salvo : -1 })));
     any = this.haze.show(FIELD_AIR.thick[1] + (FIELD_AIR.thick[0] - FIELD_AIR.thick[1]) * this.black, 1 + FIELD_AIR.atNight * this.black, !calm) || any;
     for (const [k, strikes] of this.strikes.entries()) {
       if (!strikes) continue;
