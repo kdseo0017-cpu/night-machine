@@ -5,8 +5,9 @@ import bpy
 import numpy as np
 
 import place
+from beast import Beast
 from gun import Railgun
-from kit import TILE, WALL_TOP
+from kit import TILE, WALL_TOP, vnoise
 
 AMBER = (1.0, 0.50, 0.17)
 smooth = lambda t: (lambda k: k * k * k * (k * (k * 6 - 15) + 10))(min(1.0, max(0.0, t)))
@@ -25,10 +26,10 @@ class Shot:
     """What the framings share: night, the wall with the gun on it, two searchlights, lamps behind the wall."""
     sky = ((0.0011, 0.0016, 0.0027), (0.0003, 0.0005, 0.0010))
     fog = (0.0016, 0.0021, 0.0032)  # light of the night sky in the dust
-    haze, exposure, bodies = 0.17, 1.6, 1.0
+    haze, exposure, bodies = 0.17, 1.85, 1.0
     eye0 = (-3.4, -10.6)
 
-    lights = (((-4.3, 0.75), (2.6, -7.2, 0.0), 6.5, 2000), ((7.2, 0.75), (1.2, -8.4, 0.0), 6.0, 1300))
+    lights = (((-4.3, 0.75), (2.6, -7.2, 0.0), 6.5, 2000), ((7.2, 0.75), (1.2, -8.4, 0.0), 6.0, 900))
 
     def __init__(self, stage):
         a = stage.a
@@ -44,7 +45,7 @@ class Shot:
         o = bpy.data.objects.new('moon', moon)
         o.rotation_euler = (math.radians(-52), math.radians(24), 0)
         bpy.context.collection.objects.link(o)
-        self.pack = place.Horde(a.models)
+        self.pack = self.breed(a.models)
         self.horde(self.pack)
         self.more()
         self.time = 0
@@ -55,6 +56,8 @@ class Shot:
         for x, y in places:
             H.put(names[rng.integers(len(names))], ['push1', 'push2', 'wait1', 'wait2', 'walk1', 'walk2'][rng.integers(6 if y < -5 else 4)], (x + rng.uniform(-.3, .3), y + rng.uniform(-.3, .3)),
                   math.pi / 2 + rng.uniform(-0.6, 0.6), rng.uniform(0.85, 1.2), start=int(rng.integers(0, 24)))
+
+    breed = place.Horde  # the game's own bodies
 
     def more(self):
         pass
@@ -83,23 +86,36 @@ class Shot:
         g = [[-2.6, 7.5, WALL_TOP + 0.7, *(np.array(AMBER) * 70), 1.4, 0.95, 6.5], [5.5, 9.0, WALL_TOP + 0.5, *(np.array(AMBER) * 40), 1.2, 0.95, 5.0]]
         for at, light in self.works:
             g.append([*at, *(light * 0.012), 0.10, 0.8, 1.6])
-        for o, u in self.gun.glow:
-            p = o.matrix_world.translation
-            k = self.gun.burning(u, self.charge) * self.blue
-            g.append([*p, 0.05 * k, 0.30 * k, 1.0 * k, 0.24, 0.9, 0.85])
+        at = np.array([o.matrix_world.translation for o, _ in self.gun.glow])
+        k = np.array([self.gun.burning(u, self.charge) for _, u in self.gun.glow]) * self.blue
+        for p, v in zip(at, k):
+            g.append([*p, 0.05 * v, 0.30 * v, 1.0 * v, 0.24, 0.9, 0.85])
+        # and closer in, one torn band of light from end to end, so that the ribs do not cut it into windows
+        n, x = 30, np.arange(len(at))
+        for i, u in enumerate(np.linspace(0, len(at) - 1, n)):
+            torn = 0.45 + 1.1 * float(vnoise(np.array([i * 0.33, t * 6.0, 2.5]), 9))
+            v = np.interp(u, x, k) * 1.1 * torn
+            g.append([*(np.interp(u, x, at[:, c]) - (0.05 if c == 2 else 0) for c in range(3)), 0.05 * v, 0.30 * v, 1.0 * v, 0.12, 0.95, 0.45])
         return g
 
 
 class Low(Shot):
     """Between the monsters, from the height of their backs, up at the gun."""
+    breed = Beast
     turn, charge = 0.36, 0.5
 
     def horde(self, H):
         up = math.pi / 2
-        H.put('monster1', 'walk1', (-4.85, -8.75), up + 0.15, 1.25, front=True)
-        H.put('monster4', 'wait1', (-1.25, -8.3), up - 0.35, 1.05, front=True)
-        H.put('monster3', 'wait2', (-1.55, -6.1), up + 0.15, 1.1, gaze=5.5, turns=(0.8, 2.5))
-        self.crowd(H, [(-3.4, -5.0), (-6.2, -5.4), (3.0, -4.6), (4.9, -6.4), (-1.5, -3.2), (1.0, -2.6), (-4.4, -2.6), (2.7, -1.7), (5.6, -3.0), (-7.0, -2.8), (-2.9, -1.6), (1.2, -5.6)])
+        # kind, act, place, way, size: few and apart, so that each has an outline of its own
+        H.put(0, 'wait', (-3.98, -6.55), up - 0.30, 0.98, front=True, seed=3)
+        H.put(1, 'stalk', (0.15, -7.7), up + 0.24, 1.02, front=True, seed=8)
+        H.put(3, 'wait', (-1.70, -5.2), up + 0.05, 1.0, look=(0.75, 2.45), seed=5)
+        H.put(2, 'stalk', (-2.75, -2.5), up - 0.35, 1.05, seed=12)
+        H.put(4, 'rear', (1.35, -3.6), up + 0.15, 1.05, seed=21)
+        H.put(0, 'wait', (3.9, -4.4), up + 0.45, 1.0, look=(-1, 2.2), seed=31)
+        H.put(1, 'stalk', (-5.0, -1.9), up - 0.2, 0.95, seed=17)
+        H.put(3, 'rear', (-1.0, -1.55), up, 0.95, seed=44)
+        H.put(4, 'stalk', (6.0, -5.6), up + 0.3, 1.1, look=(1.5, -2.3), seed=51)
 
     def at(self, t):
         # It is already on its way, comes to rest like the many tons it is, and only then draws its charge.

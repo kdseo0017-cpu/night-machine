@@ -13,6 +13,7 @@ a few seconds, so that haze, beams and exposure can be changed without computing
 | `kit.py` | helpers: shaders in short, solids with true bevels, noise |
 | `gun.py` | the railgun: the game's body welded into whole plates, and on it beads, bolts, hinges, clamps, pipes, copper, soot |
 | `place.py` | the concrete wall, sand, stones, monsters, searchlights, cage lamps |
+| `beast.py` | the monsters as bodies that are read from their outline: broken stone put up with shoulders, a low head, hooked arms; they stand, snap, stand |
 | `shots.py` | the framings: where the camera is, how the gun turns and draws its charge, the air |
 | `stage.py` | builds the scene and computes it layer by layer; what is there already is not computed again |
 | `air.cpp` | the light in the dust, with shadow maps; `picture.py` joins it with the layers: lens glow, film curve, grain |
@@ -31,4 +32,5 @@ cd tools/trailer
 ```
 
 Read by Claude, not decided by the director: the size of a tile in metres; cage lamps and searchlights on posts, which the game
-does not have in this form; damage and claw marks on the wall; everything on the gun that the view from above does not show.
+does not have in this form; damage and claw marks on the wall; the monsters' build in `beast.py` (from above
+they are slabs on claws, which reads as rock from a man's height); everything on the gun that the view from above does not show.

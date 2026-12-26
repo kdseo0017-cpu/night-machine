@@ -39,6 +39,8 @@ def steel(name, tint=None, worn=0.5, dust=0.6, metal=0.0, fine=1.0, hot=False):
     col = s.scale(col, s.ramp(s.noise(runs, 2.4, 5, 0.6), 0.40, 0.66, 1.08, 0.42))
     # Grease and soot wiped about by hands and weather.
     col = s.scale(col, s.ramp(s.noise(s.at((1, 1, 1), shift=(3, 8, 1)), 2.6, 8, 0.7, 0.8), 0.46, 0.62, 1.0, 0.5))
+    weep = s.mul(s.ramp(s.noise(s.at((7.0, 7.0, 0.42), shift=(5, 2, 0)), 1.9, 5, 0.6), 0.56, 0.72), s.ramp(small, 0.2, 0.6, 0.5, 1.0))
+    col = s.mix(s.mul(weep, 0.62), col, s.mix(mid, (0.050, 0.023, 0.012), (0.115, 0.052, 0.024)))
     iron = s.mix(small, (0.16, 0.16, 0.165), (0.34, 0.335, 0.33))
     col = s.mix(bare, col, iron)
     if hot:  # burnt by the current: straw, brown, blue, toward the inner faces
@@ -105,6 +107,7 @@ class Railgun:
             self.house()
             self.rails()
             self.ring()
+            self.belly()
             self.deck()
 
     # ---- the game's body
@@ -195,13 +198,14 @@ class Railgun:
         self.table.rotation_euler = (0, 0, turn)
         self.gun.rotation_euler = (0, 0, 0)
         hum = lambda i: 1 + 0.10 * math.sin(time * 71 + i * 2.1) * math.sin(time * 43 + i)
-        torn = 0.35 + 1.3 * vnoise(np.stack([np.arange(20) * 0.43, np.full(20, time * 5.0), np.zeros(20)], -1), 7)
+        # One long fire from end to end, uneven and strongest toward the breech; not a light for each cell.
+        torn = (0.35 + 1.3 * vnoise(np.stack([np.arange(20) * 0.16, np.full(20, time * 5.0), np.zeros(20)], -1), 7)) * np.linspace(1.35, 0.55, 20)
         k = np.array([self.burning((i + 0.5) / 20, charge) * hum(i) for i in range(20)]) * bright * torn
         k[18:] *= (0.4, 0.0)  # the last cell lies open to the eye
-        self.cells.data.attributes['burn'].data.foreach_set('value', (k[self.cell_of] * 0.4).astype(np.float32))
+        self.cells.data.attributes['burn'].data.foreach_set('value', (k[self.cell_of] * 0.13).astype(np.float32))
         self.cells.data.update()
         for i, (o, u) in enumerate(self.glow):
-            o.data.energy = 24 * self.burning(u, charge) * bright * hum(i)
+            o.data.energy = 30 * self.burning(u, charge) * bright * hum(i) * (1.35 - 0.8 * u) * (0.6 + 0.8 * float(vnoise(np.array([u * 3.2, time * 5.0, 0]), 7)))
 
     # ---- what a near view needs
 
@@ -236,6 +240,35 @@ class Railgun:
                     up = (R[i] * (1 - t) + R[i + 1] * t) - q
                     if rng.random() > 0.06:
                         bolts.bolt(q + up / np.linalg.norm(up) * 0.075, n, 0.0125, rng.random())
+            for i in range(5):
+                a, b, c, d = F[i], F[i + 1], B[i + 1], B[i]
+                n = np.cross(b - a, d - a)
+                n = n / np.linalg.norm(n) * (1 if np.dot(n, (a + b + c + d) / 4 - g(0, 1, 0)) > 0 else -1)
+                x = (b - a) / np.linalg.norm(b - a)
+                y = np.cross(n, x) * (1 if np.cross(n, x)[2] > 0 else -1)
+                at = lambda u, v: (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + c * u) * v
+                L = np.linalg.norm(b - a)
+                k = max(2, int(L / 0.15))
+                for j in range(k):
+                    for v in (0.13, 0.87):
+                        if rng.random() > 0.05:
+                            bolts.bolt(at((j + 0.5) / k, v), n, 0.0125, rng.random())
+                if L > 0.7:  # long plates are made of two, with a strap over the joint, and carry a door for whoever greases the ring
+                    m = at(0.47, 0.5)
+                    H = np.linalg.norm(at(0.47, 1) - at(0.47, 0))
+                    plates.box(m + n * 0.008, (0.085, H * 0.94, 0.018), (x, y, n), 0.004)
+                    for v in np.linspace(-0.4, 0.4, 5):
+                        for e in (-0.026, 0.026):
+                            bolts.bolt(m + n * 0.017 + y * v * H + x * e, n, 0.0095, rng.random())
+                    m = at(0.74, 0.5)
+                    plates.box(m + n * 0.012, (0.40, H * 0.52, 0.026), (x, y, n), 0.007)
+                    for u in (-0.13, 0.13):
+                        bolts.tube([m + n * 0.03 + y * H * 0.27 + x * (u - 0.045), m + n * 0.03 + y * H * 0.27 + x * (u + 0.045)], 0.014, 12)
+                    bolts.lathe(m + n * 0.024 - y * H * 0.14, n, [(0.036, 0), (0.036, 0.014), (0.026, 0.02)], 16)
+                    bolts.box(m + n * 0.052 - y * H * 0.14, (0.13, 0.018, 0.016), (x, y, n), 0.004)
+                    m = at(0.22, 0.5)
+                    for j in range(4):
+                        plates.box(m + y * (j - 1.5) * 0.055 + n * 0.012, (0.32, 0.014, 0.036), (x, (y + n * 0.8) / 1.28, (n - y * 0.8) / 1.28), 0.003)
             # an access plate on the long flank, with hinges and a handle
             i = 2
             a, b, c, d = B[2], B[3], R[3], R[2]
@@ -313,7 +346,6 @@ class Railgun:
             for x in np.arange(0.95, 3.1, 0.155):
                 q, w, t, b = at(x)
                 bolts.bolt(g(x, t + 0.001, s * (q + 0.055)), (0, 0, 1), 0.0085, rng.random())
-                blocks.box(g(x, b - 0.004, s * (q + w * 0.45)), (0.20, 0.26, 0.022), None, 0.005)
             # Every rib is held by a bolt with a strap of copper under it that carries the current on to the next.
             for i in range(20):
                 u = i / 20
@@ -326,6 +358,12 @@ class Railgun:
                     q1, _, t1, _ = at(x1)
                     a, c = g(x, top + 0.003, s * (q - 0.012)), g(x1, t1 + 0.05 - 0.11 * (i + 1) / 20 + 0.003, s * (q1 - 0.012))
                     leads.tube(bezier(a, a + (c - a) * 0.3 - np.array([0, 0, 0.035]), c - (c - a) * 0.3 - np.array([0, 0, 0.035]), c, 9), 0.0075, 7)
+            for x in (1.12, 1.70, 2.28, 2.86):
+                q, w, t, b = at(x)
+                blocks.box(g(x, b - 0.004, s * (q + w * 0.45)), (1.085, 0.25, 0.020), None, 0.005)
+                for dx in (-0.24, -0.08, 0.08, 0.24):
+                    for z in (0.25, 0.68):
+                        bolts.bolt(g(x + dx, b - 0.009, s * (q + w * z)), (0, 0, -1), 0.011, rng.random())
             # Two pipes for what cools it, low along the outside, held by clips; at the front they turn into the rail.
             for k, (dy, r) in enumerate(((0.10, 0.021), (0.045, 0.015))):
                 pts = []
@@ -388,6 +426,22 @@ class Railgun:
             bolts.bolt((math.cos(a) * 0.905 * TILE, math.sin(a) * 0.905 * TILE, 0.212 * TILE), (0, 0, 1), 0.019, i * 0.7)
         teeth.done('teeth', self.bare, self.root, 30)
         bolts.done('ring-bolts', self.bare, self.root)
+
+    def belly(self):
+        webs, bolts, pipes = Solids(), Solids(), Solids()
+        for i in range(18):
+            a = (i + 0.5) * 2 * math.pi / 18
+            d, e = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
+            q = [(0.50, 0.47), (0.50, 0.66), (0.63, 0.735), (0.80, 0.772), (0.80, 0.745), (0.62, 0.66), (0.545, 0.56)]
+            pts = [d * r * TILE + np.array([0, 0, h * TILE]) + e * s * 0.011 for s in (-1, 1) for r, h in q]
+            n = len(q)
+            webs.add(pts, [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)])
+            bolts.bolt(d * 0.565 * TILE + e * 0.13 + np.array([0, 0, 0.70 * TILE]), d * 0.6 + np.array([0, 0, -0.8]), 0.014, i)
+        for k, h in enumerate((0.60, 0.565)):  # what turns with the house is fed by two pipes round its neck
+            pipes.tube([(math.cos(a) * (0.525 + 0.01 * k) * TILE, math.sin(a) * (0.525 + 0.01 * k) * TILE, h * TILE) for a in np.linspace(0, 2 * math.pi, 60)], 0.017, 10)
+        webs.done('gussets', self.dark, self.table, 30)
+        bolts.done('belly-bolts', self.bare, self.table)
+        pipes.done('ring-pipes', self.rubber, self.table)
 
     def deck(self):
         bolts = Solids()

@@ -252,7 +252,7 @@ class Horde:
         self.made[name] = parts, eyes, {k: np.array(v) for k, v in d['poses'].items()}
         return self.made[name]
 
-    def shard(self, corners, seed):
+    def shard(self, corners, seed, rough=1.0, fine=None):
         o = mesh('raw', corners, np.arange(len(corners)).reshape(-1, 3))
         bm = bmesh.new()
         bm.from_mesh(o.data)
@@ -262,7 +262,7 @@ class Horde:
         bm.to_mesh(o.data)
         bm.free()
         r = o.modifiers.new('one', 'REMESH')
-        r.mode, r.voxel_size = 'VOXEL', self.fine
+        r.mode, r.voxel_size = 'VOXEL', fine or self.fine
         me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         bpy.data.objects.remove(o)
         n = len(me.vertices)
@@ -273,7 +273,7 @@ class Horde:
         # Broken, not rolled: every lump of it ends in planes of its own, a little tilted and set back against the next.
         rng = np.random.default_rng(seed + 11)
         area = max(0.05, sum(f.area for f in me.polygons))
-        for size, deep in ((0.26, 0.034), (0.11, 0.013)):
+        for size, deep in ((0.26 * rough ** 0.5, 0.034 * rough), (0.11 * rough ** 0.5, 0.013 * rough)):
             k = min(n, int(1.6 * area / size ** 2) + 4)
             seeds = v[rng.choice(n, k, replace=False)] + rng.normal(0, size * 0.3, (k, 3))
             t = KDTree(k)
@@ -293,7 +293,7 @@ class Horde:
             off = ((v - mid[near]) * mean[near]).sum(1) + rng.uniform(0, deep, k)[near]
             v = v - mean[near] * np.clip(off * 0.8, -deep, deep * 1.6)[:, None]
         q = v + 3.7 * seed
-        v = v + nn * (0.035 * (fbm(q * 7, 4, 71, 0.6, True) - 0.5))[:, None]
+        v = v + nn * (0.035 * rough * (fbm(q * 7, 4, 71, 0.6, True) - 0.5))[:, None]
         me.vertices.foreach_set('co', v.astype(np.float32).ravel())
         me.materials.append(self.hide)
         o = bpy.data.objects.new('tmp', me)
@@ -401,7 +401,7 @@ class Searchlight:
         glass = q.done('glass', g.mat, self.root)
         glass.visible_shadow = glass.visible_diffuse = glass.visible_glossy = False
         l = bpy.data.lights.new('spot', 'SPOT')
-        l.color, l.energy, l.spot_size, l.spot_blend, l.shadow_soft_size = color, power * 34, math.radians(angle * 2), 0.35, size * 0.4
+        l.color, l.energy, l.spot_size, l.spot_blend, l.shadow_soft_size = color, power * 20, math.radians(angle * 2), 0.35, size * 0.4
         self.lamp = bpy.data.objects.new('spot', l)
         bpy.context.collection.objects.link(self.lamp)
         self.lamp.parent, self.lamp.location = self.root, (0, 0, -0.16)
