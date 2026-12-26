@@ -30,6 +30,7 @@ import { Post } from './gl/post';
 import { makeRelief } from './gl/relief';
 import { Still } from './gl/still';
 import { Uploads } from './gl/uploads';
+import { Veil } from './gl/veil';
 import { Gaze, type Pace } from './gaze';
 import { Ground } from './ground';
 import { hullOf, leaves, makeHull, rectsOf, type Hull } from './hull';
@@ -158,6 +159,7 @@ export class LookPainter implements Painter {
   /** A weapon on trial comes into the picture beside those that are there (fx.ts, `Guest`); its shaders are built with the next pictures. */
   invite(make: (stage: Stage) => Guest): Guest {
     this.readied = 0;
+    this.veil ??= new Veil(this.quality);
     return this.fx.invite(make, this.scene, this.renderer, this.quality);
   }
   /** All of them leave. */
@@ -172,6 +174,8 @@ export class LookPainter implements Painter {
     this.world.joinSteps = o.joinSteps;
   }
 
+  /** The map of all smoke: there is none as long as no weapon on trial is invited. */
+  private veil: Veil | null = null;
   private size = { w: 0, h: 0 };
   resize(width: number, height: number): void {
     if (this.size.w === width && this.size.h === height) return;
@@ -351,6 +355,7 @@ export class LookPainter implements Painter {
     } else this.still.forget();
     this.resting = false;
     this.card.before();
+    this.veil?.draw(this.renderer, this.camera, this.renderer.domElement.width, this.renderer.domElement.height);
     this.uploads.look();
     this.post.render(tier, clouds, fresh);
     this.card.after();
@@ -622,6 +627,7 @@ export class LookPainter implements Painter {
   dispose(): void {
     this.gone = true;
     for (const part of [this.ground, this.deck, this.maps, this.pods, this.ruts, this.world, this.rig, this.beams, this.signs, this.fx, this.post]) part.dispose();
+    this.veil?.dispose();
     this.relief?.dispose();
     this.rock?.dispose();
     dropMaterials();
