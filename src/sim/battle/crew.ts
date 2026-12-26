@@ -159,32 +159,45 @@ export function become(cfg: BattleConfig, o: Otter, { job, age, levels, talents,
   o.marks = marksFrom(cfg, o.skills, trade);
 }
 
-/** The otter that calls for help, and the two skills whose columns it starts with. */
+/** The otter that calls for help. */
 export interface Rescued extends Newcomer {
   name: string;
   coat: Coat;
-  trade: readonly [main: Skill, second: Skill];
+  /** What it was called for, the most important first. The last is only as good as it was drawn when the first has the better talent. */
+  gifts: readonly [Skill, Skill, Skill];
+  /** The two of them whose columns it starts with. */
+  trade: readonly [Skill, Skill];
 }
 
 /**
- * Drawn as at the start, but good at what these are worst at (src/config/rescue.ts): the skill of the first list in which
- * the best of them is lowest is its main one, with a talent, and of all others in both lists the lowest is its second. The
- * order of the lists decides between equals. No name and no shade of fur that one of them has, as long as there is another.
+ * The fourth otter fills the gaps of the crew (src/config/rescue.ts): which three skills, how good it is at them, and no
+ * talent besides. The rest is drawn as at the start, for the job of its first work. No name and no shade of fur that one
+ * of them has, as long as there is another. Only for this one: whoever comes after it is drawn like any otter (`drawOtter`).
  */
-export function drawRescued(rng: Rng, looks: Rng, crew: readonly Pick<Otter, 'name' | 'skills' | 'coat'>[], cfg: RescueConfig['otter'], numbers: CrewNumbers = crewNumbers): Rescued {
-  const best = (s: Skill): number => Math.max(...crew.map((o) => o.skills[s].level));
-  // The sort keeps the order of the list between equals.
-  const worst = (skills: readonly Skill[]): Skill => [...skills].sort((p, q) => best(p) - best(q))[0] as Skill;
-  const main = worst(cfg.mains);
-  const second = worst([...cfg.mains, ...cfg.seconds].filter((s) => s !== main));
-  const drawn = drawOtter(rng, numbers, (Object.keys(JOBS) as JobId[]).find((id) => JOBS[id]?.[0] === main));
-  const levels = { ...drawn.levels, [main]: rng.int(cfg.main.from, cfg.main.to), [second]: rng.int(cfg.second.from, cfg.second.to) };
-  // A better talent it was drawn with stays.
-  const talents = { ...drawn.talents, [main]: drawn.talents[main] ?? numbers.talents.usual };
+export function drawRescued(rng: Rng, looks: Rng, crew: readonly Pick<Otter, 'name' | 'skills' | 'talents' | 'coat'>[], cfg: RescueConfig['otter'], numbers: CrewNumbers = crewNumbers): Rescued {
+  const { usual, best } = numbers.talents;
+  const gifts = giftsFor(crew, cfg, numbers);
+  // Shooting has no column on the work table.
+  const trade = gifts.filter((s) => s !== 'shooting').slice(0, 2) as [Skill, Skill];
+  const drawn = drawOtter(rng, numbers, (Object.keys(JOBS) as JobId[]).find((id) => JOBS[id]?.[0] === trade[0]));
+  const genius = rng.chance(cfg.genius);
+  const [first, second, third] = gifts;
+  const levels = { ...drawn.levels, [first]: cfg.levels[0], [second]: cfg.levels[1], ...(genius ? {} : { [third]: cfg.levels[2] }) };
+  const talents: Newcomer['talents'] = genius ? { [first]: best, [second]: usual } : { [first]: usual, [second]: usual, [third]: usual };
   const names = new Set(crew.map((o) => o.name));
   const shades = new Set(crew.flatMap((o) => (o.coat ? [FURS[o.coat.fur] as string] : [])));
   const { name, coat } = look(looks, names, shades);
-  return { ...drawn, levels, talents, name, coat, trade: [main, second] };
+  return { ...drawn, levels, talents, name, coat, gifts, trade };
+}
+
+function giftsFor(crew: readonly Pick<Otter, 'skills' | 'talents'>[], cfg: RescueConfig['otter'], { talents: { usual, best } }: CrewNumbers): [Skill, Skill, Skill] {
+  const gifted = (s: Skill): boolean => crew.some(({ talents }) => talents?.[s] === usual || talents?.[s] === best);
+  const levelsOf = (s: Skill): number[] => crew.map((o) => o.skills[s].level);
+  // The sort keeps the order of the list between equals.
+  const by = (skills: readonly Skill[], of: (s: Skill) => number): Skill[] => [...skills].sort((p, q) => of(p) - of(q));
+  const missing = (skills: readonly Skill[]): Skill[] => by(skills.filter((s) => !gifted(s)), (s) => Math.max(...levelsOf(s)));
+  const helps = by(cfg.helps, (s) => levelsOf(s).reduce((a, level) => a + level, 0));
+  return [...new Set([...missing(cfg.gaps), ...missing(cfg.lesser), ...helps])].slice(0, 3) as [Skill, Skill, Skill];
 }
 
 /** A new otter that stands here and has done nothing yet. */
