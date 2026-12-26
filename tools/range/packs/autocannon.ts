@@ -90,6 +90,10 @@ class Range implements Trial, Harm {
     const { hp, share } = this.kind(id);
     return Math.ceil(hp / (DAMAGE * share * HITS));
   }
+  worn(id: number): number {
+    const { hp } = this.kind(id);
+    return 1 - hp / (monsters[this.field.kind?.(id) ?? '']?.hp ?? 50);
+  }
   /** On average as much gets through as the rule says: a round either bites with all it has, or it skips off and only scratches. */
   strikes(id: number, angle: number): Outcome {
     const { hp, share } = this.kind(id);

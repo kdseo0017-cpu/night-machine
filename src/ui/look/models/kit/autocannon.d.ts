@@ -2,7 +2,7 @@ import type { Rig, RigSet } from '../index.js';
 
 /** Tiles, before it aims: `ahead` = toward where it aims, `side` = to its right, `up` = above the wall top. */
 export const BODY: {
-  /** Heights are above the wall top, with the barbette on which it stands. How far ahead of its middle the mouth is, and how high the axis of the bundle. */
+  /** Heights are above the wall top, with the neck on which it stands. How far ahead of its middle the mouth is, and how high the axis of the bundle. */
   mouth: number;
   up: number;
   barrels: number;
@@ -17,4 +17,4 @@ export const BODY: {
   port: { ahead: number; side: number; up: number };
 };
 export function build(options?: { cap?: number }): RigSet;
-export function pose(o: RigSet, s: { x: number; y: number; z: number; out: number; aim: number; wake: number; beam?: number; lit: number; spin: number; kick: number; fed: number; heat: number }, time: number): Rig;
+export function pose(o: RigSet, s: { x: number; y: number; z: number; out: number; aim: number; wake: number; beam?: number; lit: number; spin: number; kick: number; fed: number; heat: number; dark?: number }, time: number): Rig;

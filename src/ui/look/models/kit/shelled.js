@@ -77,8 +77,11 @@ export function build({ cap = 24 } = {}) { return new RigSet('shelled', Object.f
 
 const h = (...k) => hash2(...k) - 0.5;
 /** The plates rattle when it is struck. When it dies the uppermost ones go first; each tips over its outer edge and falls flat. */
-function plates(r, V, seed, dead, hitK) {
+function plates(r, V, seed, dead, hitK, worn = 0) {
   const n = V.plates.length;
+  // Under steady fire the plates come off from the uppermost down.
+  const lost = dead < 0 ? Math.min(n, Math.floor(worn * (n + 1))) : 0;
+  for (let i = n - lost; i < n; i++) r.hide(`p${i}`);
   V.plates.forEach(([x, z, , , , , y], i) => {
     const name = `p${i}`;
     if (dead < 0) { if (hitK > 0) r.turn(name, h(seed, i, 1) * 0.3 * hitK, 0, h(seed, i, 2) * 0.3 * hitK).move(name, 0, 0.03 * hitK * hash2(seed, i, 3)); return; }
