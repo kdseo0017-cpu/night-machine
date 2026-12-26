@@ -20,6 +20,8 @@
  *        --speed=3       the game at 3, 6 or 12 times its speed
  *        --look=pale     the colour scheme (src/ui/look/scheme.ts)
  *        --quality=light the quality of the picture (src/ui/painter.ts)
+ *        --view=11,-1,9 the game from so near: tiles from top to bottom, and the middle, counted from the base
+ *        --size=838x870  the window (default 1920x1080)
  *        --page=<file>   the built page (default dist/night-machine.html)
  *        --range=all12   the firing range instead (node tools/build.mjs range): turret, mortar, rifle, wave, flame or all, with
  *                        1, 4 or 12 of them; --before = the look from before
@@ -55,16 +57,19 @@ const FORMS = /^(\w+)\/(\w+?)(\d)$/.exec(flag('forms', ''));
 const RAIL = /^()([12])$/.exec(flag('rail', ''));
 const TOGETHER = flag('together', '');
 const PAGE = resolve(root, flag('page', TOGETHER ? 'dist/together.html' : RAIL ? 'dist/rail.html' : FORMS ? 'dist/forms.html' : RANGE ? 'dist/firing-range.html' : 'dist/night-machine.html'));
-const W = 480, H = 270, FW = W / FINE, FH = H / FINE;
+// The page, and its picture at a quarter; whole cells of 10 pixels of it count.
+const VIEW = flag('view', '') && flag('view', '').split(',').map(Number);
+const [PW, PH] = flag('size', '1920x1080').split('x').map(Number);
+const W = PW / 4, H = PH / 4, FW = 2 * Math.floor(W / (2 * FINE)), FH = 2 * Math.floor(H / (2 * FINE));
 const { measures, atOnce, count } = meter(FW, FH);
 
 /** In the page: n pictures, and the mean linear colour of every small cell of each. */
-function sample([n, cell, from]) {
+function sample([n, cell, from, cw, ch]) {
   const canvas = [...document.querySelectorAll('canvas')].find((c) => c.getContext('webgl2'));
   const gl = canvas.getContext('webgl2');
   const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
   const S = (window.__fc ||= { px: new Uint8Array(w * h * 4), lin: Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) });
-  const cw = Math.floor(w / cell), ch = Math.floor(h / cell), out = [], k = 1e5 / (cell * cell);
+  const out = [], k = 1e5 / (cell * cell);
   for (let f = 0; f < n; f++) {
     nightMachine.film(1 / 60);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -111,7 +116,7 @@ if (process.argv.includes('--selftest')) {
 
 const launch = () => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 async function open(browser, slot) {
-  const page = await browser.newPage({ viewport: { width: W * 4, height: H * 4 }, deviceScaleFactor: 1 / 4 });
+  const page = await browser.newPage({ viewport: { width: PW, height: PH }, deviceScaleFactor: 1 / 4 });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
   await page.addInitScript(([slot, options]) => { if (slot) localStorage.setItem('night-machine-save', slot); localStorage.setItem('night-machine-options', options); }, [slot, JSON.stringify({ muted: true, painter: 'look', quality: QUALITY, calmFlash: CALM })]);
   await page.goto(`${pathToFileURL(PAGE)}#${RANGE || FORMS || RAIL || TOGETHER ? 'film' : 'dev'}&look=${LOOK}`);
@@ -160,6 +165,7 @@ const parts = await Promise.all(browsers.map(async (browser, k) => {
   const page = await open(browser, slot);
   // a loaded game waits for the player: let it go on
   if (!RANGE && !FORMS && !RAIL && !TOGETHER) await page.evaluate(() => { document.getElementById('goOn').click(); document.getElementById('pause').click(); nightMachine.film(0); });
+  if (VIEW) await page.evaluate((v) => nightMachine.look(...v), VIEW);
   await page.waitForFunction(() => { nightMachine.film(0); return nightMachine.painter().bakedMB > 5; }, null, { timeout: 120000, polling: 300 });
   if (RANGE) await page.evaluate(() => range.set({})); // the bake may have come late: from the start
   // the way there goes by unseen; the last second of it is drawn, so that what still burns is there
@@ -170,8 +176,8 @@ const parts = await Promise.all(browsers.map(async (browser, k) => {
     if (lever >= at && lever < at + 0.25) await page.evaluate(() => nightMachine.send({ type: 'lever.set', down: true }));
     // The game drops to normal speed by itself at some moments: whoever wants it fast presses again.
     if (SPEED > 1 && !RANGE && !FORMS && !RAIL && !TOGETHER) await page.evaluate((x) => document.querySelector(`[data-speed="${x}"]`).click(), SPEED);
-    const [w, h, more] = await page.evaluate(sample, [Math.min(15, n - frames.length), FINE, at]);
-    if (w !== W || h !== H) throw new Error(`the canvas is ${w}x${h}, not ${W}x${H}`);
+    const [w, h, more] = await page.evaluate(sample, [Math.min(15, n - frames.length), FINE, at, FW, FH]);
+    if (Math.abs(w - W) >= 1 || Math.abs(h - H) >= 1) throw new Error(`the canvas is ${w}x${h}, not ${W}x${H}`);
     frames.push(...more);
   }
   await browser.close();
