@@ -100,6 +100,7 @@ const FRAG = /* glsl */ `
   void main() {
     vec2 p = vP; float f = uMix.x;
     if (uWhite > 0.0) p.x *= 1.0 + 0.07 * (nz(vec2(uAge * 7.0, 3.0 + p.y * 0.2 + uAge * 5.0)) - 0.5) * exp(-p.x * p.x / 9.0) * smoothstep(0.0, -3.0, p.y);
+    vec2 still = p; // the white of a low foot stands still in it: its broad edge going to and fro would be a flash with every blow
     // every blow drives the vapour round the foot outward, and it falls back
     if (uWhite > 0.0) { float r = length(p) * (1.0 + 0.3 * (nz(p * 0.6 + 7.0) - 0.5)); p *= 1.0 - 0.17 * uBreath * smoothstep(2.0, 4.0, r) * smoothstep(-6.0, -2.0, p.y); }
     vec4 a0, b0, x0, a1, b1, x1; vec2 h0, h1;
@@ -158,11 +159,11 @@ const FRAG = /* glsl */ `
       // when the light goes, all of it goes at once
       float burns = smoothstep(5.04, 5.0, uAge); f3 *= burns;
       // the light comes slantwise from somewhere else: only its foot burns here, a ragged white mound, and nothing climbs
-      float low = 1.0; if (uFoot > 0.0) { low = smoothstep(-3.6, -1.2, p.y + 1.6 * (nz(p * 0.9 + vec2(0.0, uAge * 3.0)) - 0.5)) * smoothstep(3.3, 1.2, length(p) / uFoot + 1.0 * (nz(p * 1.3 + uAge * 2.0) - 0.5)); f3 *= low; }
+      float low = 1.0; if (uFoot > 0.0) { low = smoothstep(-3.6, -1.2, still.y + 1.6 * (nz(still * 0.9 + vec2(0.0, uAge * 1.1)) - 0.5)) * smoothstep(3.3, 1.2, length(still) / uFoot + 1.0 * (nz(still * 1.3 + uAge * 0.8) - 0.5)); f3 *= low; }
       vec3 s3 = f3 * f3 / (f3 + uToe) * uMix.z;
       // It wells up out of the ground on a broad foot, narrows as it climbs, and is lost in the dark. Solid white only low down and in its heart;
       // toward its edge it is torn into strands of unequal width with dark between them, which climb faster the higher they are.
-      float up = max(0.0, -p.y), late = smoothstep(1.0, 4.8, uAge), wide = mix(2.6, 1.45, smoothstep(0.0, 6.5, up)) * (1.0 - 0.2 * late), e0 = mix(abs(p.x), length(vec2(p.x, min(p.y, 0.0) * 0.8)) + 0.9 * (nz(p * 0.8 + vec2(11.0, uAge * 2.0)) - 0.5), step(1e-3, uFoot)) / wide, core = smoothstep(1.4, 0.95, e0) * smoothstep(2.4, 0.9, p.y) * burns * low;
+      float up = max(0.0, -p.y), late = smoothstep(1.0, 4.8, uAge), wide = mix(2.6, 1.45, smoothstep(0.0, 6.5, up)) * (1.0 - 0.2 * late), e0 = mix(abs(p.x), length(vec2(still.x, min(still.y, 0.0) * 0.8)) + 0.9 * (nz(still * 0.8 + vec2(11.0, uAge * 0.8)) - 0.5), step(1e-3, uFoot)) / wide, core = smoothstep(1.4, 0.95, e0) * smoothstep(2.4, 0.9, p.y) * burns * low;
       float y = 8.0 * log(1.0 + up / 4.0) - max(0.0, p.y) - uAge * 15.0, x = p.x / wide * 1.9 + 0.1 * sin(y * 0.5) + 0.55 * (nz(vec2(p.x * 0.8 + 3.0, y * 0.2)) - 0.5);
       float broad = nz(vec2(x * 1.3 + 17.0, y * 0.09)), mid1 = nz(vec2(x * 3.4 + 9.0, y * 0.16)), thin1 = nz(vec2(x * 8.5, y * 0.3)), knot = nz(vec2(x * 1.1 + 31.0, y * 0.42));
       float strand = broad * 0.45 + mid1 * 0.33 + thin1 * 0.22 + 0.3 * (knot - 0.5), high = smoothstep(0.5, 5.0, up), need = mix(0.3, 0.62, smoothstep(0.1, 1.05, e0)) * mix(0.45, 1.0, high);
