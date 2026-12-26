@@ -705,7 +705,14 @@ export class Thermite implements Guest {
         const p = place(0.98 * Math.sqrt(this.chance()));
         // A gap at the rim is open to one side and counts a little more. What would be moved out of the way of the base closes no gap.
         if ((p.x - r.gun.x) * Math.cos(r.gun.angle) + (p.y - r.gun.y) * Math.sin(r.gun.angle) < CLEAR.lands + 0.3) continue;
-        const n = Math.min(...aims.map((o) => near(p)(o) - 0.25 * o.size)) * (1 + 0.25 * smoothstep(0.7, 0.95, inside(p.x, p.y)));
+        // Asked thousands of times in the one picture of the burst: no lists, and no further than it can still win.
+        const rim = 1 + 0.25 * smoothstep(0.7, 0.95, inside(p.x, p.y));
+        let gap = Infinity;
+        for (let i = 0; i < aims.length && gap * rim > most; i++) {
+          const o = aims[i] as Aim;
+          gap = Math.min(gap, Math.sqrt((o.x - p.x) ** 2 + (o.y - p.y) ** 2) - 0.25 * o.size);
+        }
+        const n = gap * rim;
         if (n > most) [most, best] = [n, p];
       }
       return best;
@@ -721,7 +728,9 @@ export class Thermite implements Guest {
       if (i < FIELD.loose) for (let k = 0; k < 12 && (k === 0 || hearts.some((h) => near(h)(best) < FIELD.apart * 1.3)); k++) best = place(0.65 * Math.sqrt(this.chance()));
       else for (const m of [...under, ...Array.from({ length: 6 }, () => place(Math.sqrt(this.chance())))]) {
         if (hearts.some((h) => near(h)(m) < FIELD.apart)) continue;
-        const n = under.reduce((sum, o) => sum + (near(m)(o) < 1.2 ? (o.heavy ? 3 : 1) : 0), 0) + 4 * this.chance();
+        let n = 0;
+        for (const o of under) if ((o.x - m.x) ** 2 + (o.y - m.y) ** 2 < 1.44) n += o.heavy ? 3 : 1;
+        n += 4 * this.chance();
         if (n > most) [most, best] = [n, m];
       }
       const heart = { x: best.x + (this.chance() - 0.5) * 0.5, y: best.y + (this.chance() - 0.5) * 0.5 };
