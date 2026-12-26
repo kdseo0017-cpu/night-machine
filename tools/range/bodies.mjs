@@ -1,7 +1,7 @@
 /**
  * Pictures of the great guns' bodies side by side (bodies.ts), at rest and at one scale.
  *   node tools/build.mjs bodies
- *   node tools/range/bodies.mjs look <out.png> [--hour=12] [--turned=0] [--view=6,5,1] [--size=900x700] [--load=1] [--since=-1] [--light]
+ *   node tools/range/bodies.mjs look <out.png> [--hour=12] [--turned=0] [--view=6,5,1] [--size=900x700] [--load=0.82] [--since=-1] [--light]
  *   node tools/range/bodies.mjs sheet <folder> [--label="테르밋포 몸체 1"]   -> <label> · <Korean time>.jpg: day over night, at rest and turned, one larger view
  */
 import { createRequire } from 'node:module';
@@ -27,7 +27,7 @@ export async function open(width, height) {
 }
 if (what === 'look') {
   const [w, h] = flag('size', '900x700').split('x').map(Number), page = await open(w, h);
-  for (const [i, hour] of numbers('hour', '12').entries()) for (const [k, turned] of numbers('turned', '0').entries()) for (const [n, load] of numbers('load', '1').entries()) {
+  for (const [i, hour] of numbers('hour', '12').entries()) for (const [k, turned] of numbers('turned', '0').entries()) for (const [n, load] of numbers('load', '0.82').entries()) {
     await page.evaluate(([o, v]) => bodies.draw(o, ...v, 5), [{ hour, turned, load, since: +flag('since', -1) }, numbers('view', '6,5,1')]);
     await page.screenshot({ path: resolve(out.replace('.png', `${i || k || n ? `-${i}${k}${n}` : ''}.png`)) });
   }
@@ -39,7 +39,7 @@ async function sheet(folder) {
   const W = 1640, ROW = 640, BIG = 540, wide = 18.6, NAMES = { autocannon: '기관포', thermite: '테르밋포 (새 몸체)', before: '테르밋포 (지금까지)', rockets: '다연장 로켓', rail: '레일건' };
   const row = await open(W, ROW), big = await open(BIG, BIG), play = await open(838, 870);
   const shot = async (page, o, v, clip) => {
-    await page.evaluate(([a, b]) => bodies.draw(a, ...b, 5), [{ load: 1, since: -1, ...o }, v]);
+    await page.evaluate(([a, b]) => bodies.draw(a, ...b, 5), [{ load: 0.82, since: -1, ...o }, v]);
     return `data:image/png;base64,${(await page.screenshot(clip ? { clip } : {})).toString('base64')}`;
   };
   const rows = [], tall = (wide * ROW) / W, day = 12, night = 22, over = 0.785;

@@ -11,7 +11,10 @@ const CAN = { r: 0.32, long: 1.36 };
 /** Tiles by which the ram pushes the canister until it flies by itself. */
 const STROKE = 1.3;
 /** The rail: where the foot of the canister lies on it (its axis), how steeply it stands, and how far up from there the middle of the canister is let go. */
-export const TUBE = { at: [-0.44, 0.52, 0], lean: 0.6, mouth: CAN.long / 2 + STROKE };
+export const TUBE = { at: [-0.44, 0.6, 0], lean: 0.6, mouth: CAN.long / 2 + STROKE };
+/** Where the launch is seen, in tiles from the middle of the gun before it aims: ahead, up, aside. The slit on top of the clamp; the head of the ram, where its gas leaves; the rail's own ends. */
+const place = (s, v, z) => [TUBE.at[0] + s * Math.cos(TUBE.lean) - v * Math.sin(TUBE.lean), TUBE.at[1] + s * Math.sin(TUBE.lean) + v * Math.cos(TUBE.lean), z];
+export const LAUNCH = { slit: place(0.16, 0.39, 0), vent: place(-0.45, 0, 0.3), rail: [place(0, -0.1, 0), place(1.4, -0.1, 0)], drive: 0.012 };
 /** Along the rail and across it, from the foot of the canister: the rail's walls, the vessels, the ram's cylinders, the clamp. */
 const RAIL = { from: -0.04, to: 1.54, half: 0.365, low: -0.38, high: -0.05 };
 const VESSEL = { r: 0.16, from: -0.26, to: 1.12, up: -0.13, side: 0.572 };
@@ -23,7 +26,7 @@ function colours() {
   return {
     bed: tone(C.frame, 0.95), bedTop: tone(C.metal, 0.46), ring: tone(C.metal, 0.86), dark: tone(C.dark, 0.6), hole: tone(C.dark, 0.06),
     // The grey steel of the autocannon and the railgun, a step lighter, and bare where its edges are worn.
-    skin: own('#737c85', 0.62, 0.2), roof: own('#818a93', 0.58, 0.22), low: own('#454b52', 0.7, 0.22), worn: own('#b6bcc0', 0.42, 0.45),
+    skin: own('#828b94', 0.62, 0.2), roof: own('#8f99a2', 0.58, 0.22), low: own('#454b52', 0.7, 0.22), worn: own('#b6bcc0', 0.42, 0.45),
     rail: own('#43474b', 0.5, 0.45), lip: own('#a4a8aa', 0.36, 0.6), floor: own('#2d3033', 0.6, 0.35),
     vessel: own('#5c6167', 0.44, 0.45), rib: own('#636970', 0.44, 0.45), copper: own('#8a5a3c', 0.42, 0.6), copperDark: own('#5f4231', 0.52, 0.5),
     ram: own('#53585d', 0.42, 0.5), rod: own('#b9bdbe', 0.24, 0.7), jaw: own('#33363a', 0.5, 0.45), clamp: own('#6b6f73', 0.44, 0.5),
@@ -89,15 +92,13 @@ function gun(cap) {
   lane('lane', () => {
     const { from, to, half, low, high } = RAIL, mid = (from + to) / 2;
     // The well under the floor, black: what comes up comes out of the dark.
-    m.box(mid - 0.05, low - 0.02, 0, to - from - 0.1, 0.02, 2 * half, C.hole, { bevel: 0 });
+    m.box(mid - 0.05, low - 0.03, 0, to - from - 0.1, 0.02, 2 * half, C.hole, { bevel: 0 });
     for (const s of [-1, 1]) {
       // A wall of the U, cut off steeply in front, with a bright lip where the canisters have rubbed.
       const w = 0.03, z = s * half, out = [[from, low], [to - 0.16, low], [to, high], [from, high]];
       for (const d of [-1, 1]) { const pts = out.map(([x, y]) => [x, y, z + d * w]); m.fan(d > 0 ? pts : pts.reverse(), C.rail); }
       m.quad([from, high, z + w], [to, high, z + w], [to, high, z - w], [from, high, z - w], [0, 1, 0], C.lip);
       m.quad([to - 0.16, low, z + w], [to - 0.16, low, z - w], [to, high, z - w], [to, high, z + w], [0.89, -0.45, 0], C.lip);
-      // Two bearers on which it slides.
-      m.box(0.69, low + 0.045, s * 0.2, 1.4, 0.05, 0.05, C.rail, { bevel: 0.012, top: C.ram });
       // The vessel: a thick bottle with round ends, ribbed over its middle, a collar and a valve at its foot.
       const { r, up, side } = VESSEL, long = VESSEL.to - VESSEL.from, round = [0, 1, 2, 3, 4].map((i) => (i / 4) * (TAU / 4));
       const line = [...round.map((a) => [r * Math.sin(a), r * (1 - Math.cos(a))]), [r, 0.34, 1]];
@@ -123,15 +124,19 @@ function gun(cap) {
       m.cyl(RAM.from + 0.11, RAM.up + RAM.r + 0.015, s * RAM.side, 0.066, 0.05, 10, C.copperDark, { bevel: 0.012 });
     }
   });
-  // The floor of the rail: two leaves that slide aside under the vessels.
-  for (const s of [-1, 1]) lane(s < 0 ? 'leaf0' : 'leaf1', () => m.box(0.68, RAIL.low + 0.008, s * 0.168, 1.36, 0.02, 0.33, C.floor, { bevel: 0.006 }));
+  // The floor of the rail: two leaves that drop open into the well, each with the bearer on which the canister slides.
+  for (const s of [-1, 1]) lane(s < 0 ? 'leaf0' : 'leaf1', () => {
+    m.box(0.68, RAIL.low + 0.008, s * 0.168, 1.36, 0.02, 0.33, C.floor, { bevel: 0.006 });
+    m.box(0.68, RAIL.low + 0.038, s * 0.2, 1.36, 0.05, 0.05, C.rail, { bevel: 0.012, top: C.ram });
+  }, 'lane', 0, RAIL.low, s * 0.335);
   // The rods, one in the other, and the head that pushes.
   for (let k = 1; k <= RAM.stages; k++) lane(`rod${k}`, () => { for (const s of [-1, 1]) m.cyl((RAM.from + RAM.to) / 2 + 0.02, RAM.up, s * RAM.side, RAM.r - 0.022 * k, RAM.to - RAM.from + 0.02, 14, k === RAM.stages ? C.rod : C.lip, { axis: 'x', bevel: 0.008 }); });
   lane('head', () => {
     m.box(-0.055, RAM.up, 0, 0.075, 0.24, 0.52, C.lip, { bevel: 0.022, bottom: true });
     m.box(-0.012, RAM.up, 0, 0.02, 0.16, 0.36, C.jaw, { bevel: 0.006, bottom: true });
   });
-  lane('can', () => canister(m, C));
+  // In the well there is no light: the canister gets its colours as it comes up (tint 1).
+  lane('can', () => canister(m, Object.fromEntries(Object.entries(C).map(([name, p]) => [name, { ...p, t: 1 }]))));
   // The clamp: two jaws hinged on the walls. Between their two cheeks the heat shows.
   for (const s of [-1, 1]) lane(s < 0 ? 'jaw0' : 'jaw1', () => {
     const { from, to, slit } = CLAMP, a = s > 0 ? 0.05 : -1.72, b = s > 0 ? 1.72 : -0.05;
@@ -140,7 +145,7 @@ function gun(cap) {
     arc(m, slit[0], slit[1], CLAMP.in, CLAMP.out - 0.018, a, b, 9, C.slit);
     m.box((from + to) / 2, -0.04, s * 0.405, to - from + 0.06, 0.1, 0.06, C.rail, { bevel: 0.018 });
   }, 'lane', 0.16, -0.06, s * 0.4);
-  return new Rig('thermiteGun', m, { cap });
+  return new Rig('thermiteGun', m, { cap, tints: 2 });
 }
 function flying(cap) {
   const m = new Mesher(), C = colours();
@@ -165,11 +170,37 @@ export function build({ cap = 4 } = {}) {
   return new RigSet('thermite', { gun: gun(cap), can: flying(cap * 2), shard: shard(cap * 8) });
 }
 
+/** The loading, in shares of it: the leaves open, the canister rises, the leaves shut, the clamp locks, the heat grows, and the ram drives. */
+const LOADS = { opens: [0.29, 0.385], rises: [0.4, 0.61], shuts: [0.63, 0.71], locks: [0.735, 0.775], warms: [0.84, 0.99], swells: 0.95, drives: 1 - LAUNCH.drive };
+/** The ram is at its end when the canister flies (since = 0); from then on in seconds: it stays there, and comes home. */
+const HOME = [0.6, 1.9];
+/** What the table takes of it: it is pressed down and back while the ram drives, swings once, and stands. */
+const jarred = (since) => Math.exp(-since * 6) * Math.cos(since * 19);
 export function pose(o, s) {
-  const r = o.put('gun', s), { load, since } = s, aim = s.aim || 0;
-  void load; void since;
-  r.turn('table', 0, aim, 0).turn('lane', 0, 0, TUBE.lean);
-  return r.glow(1, 0.35).done();
+  const r = o.put('gun', s), { load, since } = s, aim = s.aim || 0, gone = since >= 0;
+  const part = ([a, b]) => (gone ? 0 : smooth(clamp01((load - a) / (b - a))));
+  // Driven harder and harder over the whole rail: what is quick at its end weighs.
+  const drive = gone ? 1 : clamp01((load - LOADS.drives) / (1 - LOADS.drives)), far = STROKE * (gone ? 1 - smooth(clamp01((since - HOME[0]) / (HOME[1] - HOME[0]))) : drive * drive);
+  const j = gone ? jarred(since) : drive;
+  r.turn('table', 0, aim, 0.05 * j).move('table', -0.09 * j * Math.cos(aim), -0.03 * Math.max(0, j), 0.09 * j * Math.sin(aim));
+  // The rail is set in it with a little play of its own, and gives a tremor when the clamp locks.
+  const lock = load - LOADS.locks[1], click = !gone && lock > 0 ? Math.exp(-lock * 130) * Math.cos(lock * 420) : 0;
+  r.turn('lane', 0, 0, TUBE.lean + 0.006 * click).move('lane', -0.04 * j * Math.cos(TUBE.lean), -0.04 * j * Math.sin(TUBE.lean) - 0.012 * click, 0);
+  for (let k = 1; k <= RAM.stages; k++) r.move(`rod${k}`, (far * k) / RAM.stages);
+  r.move('head', far);
+  // Under pressure the pipes tremble, and jump as it goes.
+  const swell = gone ? Math.exp(-since * 7) : clamp01((load - LOADS.swells) / 0.03), beat = gone ? since * 9 : load * 81;
+  r.move('pipes', 0, swell * (0.012 * Math.sin(beat * 13) + 0.03 * (gone ? 1 : drive)), swell * 0.008 * Math.sin(beat * 17));
+  const open = part(LOADS.opens) * (1 - part(LOADS.shuts)), down = 1 - part(LOADS.rises);
+  r.turn('leaf0', 1.5 * open).turn('leaf1', -1.5 * open);
+  // It rises a little forward, so that it clears the ram; until it does, it waits in the dark under the well.
+  r.move('can', far - 0.36 * down, -0.74 * down).show('can', !gone && down < 0.995);
+  const seen = clamp01((0.85 - down) / 0.6);
+  r.tint(1, seen, seen, seen);
+  const held = part(LOADS.locks) * (1 - clamp01(drive * 3)), wide = 0.62 * (1 - held);
+  r.turn('jaw0', -wide).turn('jaw1', wide).move('jaw0', 0, 0, -0.05 * (1 - held)).move('jaw1', 0, 0, 0.05 * (1 - held));
+  const warm = part(LOADS.warms);
+  return r.glow(1, gone ? 2 * Math.exp(-since / 0.1) : 0.35 * part(LOADS.locks) + 0.65 * warm + 2 * warm ** 6).done();
 }
 export const poseFlying = (o, s) => o.put('can', s).done();
 export const poseShard = (o, s) => o.put('shard', s).done();
