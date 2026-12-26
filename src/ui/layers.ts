@@ -6,7 +6,7 @@
 import type { Board } from '../sim/battle/battle';
 import { footprint, objectDef } from '../sim/battle/derive';
 import { deviceStatus, homePower } from '../sim/battle/devices';
-import { buildProblem, coverage, takeover } from '../sim/battle/placement';
+import { buildProblem, coverage } from '../sim/battle/placement';
 import { isOpen } from '../sim/battle/research';
 import type { Ctx } from './art';
 import type { Tool } from './controls';
@@ -93,7 +93,6 @@ export function shutTiles(board: Board, tool: Tool): number[] {
   for (let tile = 0; tile < d.deck.length; tile++) {
     if (d.deck[tile] !== 1) continue;
     aboard.push(tile);
-    if (!inHand && takeover(board, 'object', def, tile, turned).down.length > 0) continue;
     if (buildProblem(board, def, tile, turned) === null) for (const x of footprint(object, tile, turned, d.width)) open.add(x);
   }
   return aboard.filter((tile) => !open.has(tile));

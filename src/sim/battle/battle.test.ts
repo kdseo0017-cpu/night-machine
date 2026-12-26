@@ -673,7 +673,7 @@ describe('work between raids', () => {
     const place = (def: string, x: number, y: number): string | null => t.reason({ type: 'build.place', def, tile: t.at(x, y), turned: false });
     expect(place('turret', 1, 1)).toBe('noMountBase'); // turrets stand on walls only
     expect(place('turret', 0, 0)).toBe('unchanged'); // it stands there
-    expect(place('wall', 3, 3)).toBe('occupied'); // the heart
+    expect(place('wall', 3, 3)).toBe('fixed:heart');
     expect(place('wall', -1, 0)).toBe('notDeck');
     expect(place('firingStep', 5, 6)).toBe('noOuterWall');
     expect(place('heart', 1, 1)).toBe('notBuildable');

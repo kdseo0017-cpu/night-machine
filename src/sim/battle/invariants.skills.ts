@@ -50,6 +50,8 @@ export function checkSkills(world: World, config: GameConfig): string[] {
     if (o.trade !== undefined && !(Object.hasOwn(JOBS, o.trade) && whole(o.age ?? -1) && o.talents)) out.push(`otter ${o.id} is a ${o.trade} of ${o.age}`);
     if (o.coat && b.otters.some((x) => x.id < o.id && x.name === o.name)) out.push(`otter ${o.id} is another ${o.name}`);
     if (!whole(o.misses)) out.push(`otter ${o.id} has missed ${o.misses} times`);
+    // It fires within the tick in which the gun is ready, or it is ready and waits.
+    if (!(o.reload > -1)) out.push(`otter ${o.id} has ${o.reload} ticks to its next shot`);
   }
   return out;
 }

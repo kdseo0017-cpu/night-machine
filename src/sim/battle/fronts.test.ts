@@ -109,11 +109,10 @@ describe('the front of a machine', () => {
     supply(t);
     t.until(() => t.b.jobs.length === 0, 6 * HOUR);
     expect(t.b.objects.filter((o) => ['stove', 'materialRack'].includes(o.def)).map((o) => [o.def, o.tile])).toEqual([['stove', t.at(6, 5)]]);
-    // On its own tiles it does take the place of what stands there.
+    // On its own tiles the reason is the thing itself.
     const u = empty();
     putObject(u, 'materialRack', 7, 5);
-    u.step(place(u, 'stove', 7, 5, false, true));
-    expect(u.b.jobs.map((j) => [j.kind, j.def])).toEqual([['demolish', 'materialRack'], ['build', 'stove']]);
+    expect(u.reason(place(u, 'stove', 7, 5, false, true))).toBe('stands:materialRack');
   });
 
   it('a machine whose front nobody gets to says that there is no way', () => {

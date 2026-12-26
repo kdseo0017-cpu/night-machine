@@ -383,12 +383,13 @@ export class GroundSigns {
       if (side) this.cell(K.hover, (framed % width) + 0.5 + side[0] * 0.5, GROUND_Y, Math.floor(framed / width) + 0.5 + side[1] * 0.5, 1, 1);
       else if (rackAt(board, framed) && signs.frame.length > 1) this.area(K.group, new Set(signs.frame), width, this.frameHeight(board, framed));
       else this.around(board, K.hover, signs.frame, this.frameHeight(board, framed));
+      // The wall under a turret is framed at its foot as well: the whole block is meant, not what stands on it.
+      if (signs.wall) this.around(board, K.hover, signs.frame, GROUND_Y);
     }
     for (const tile of together) this.around(board, K.hover, [tile], this.frameHeight(board, tile));
     for (const tile of signs.uses) this.cell(K.uses, (tile % width) + 0.5, this.top(board, tile, true), Math.floor(tile / width) + 0.5, 0.5, 0.5, ALL);
     for (const { tile, kind, faint, stood } of signs.stands) this.cell(K.stand, (tile % width) + 0.5, 0, Math.floor(tile / width) + 0.5, 0.42, 0.42, [stood ? 1 : 0, 0, 0, 0], NONE, faint ? 0.3 : 1, STANDS[kind]);
     const { preview, hover } = signs;
-    for (const tiles of signs.leaving) if (tiles[0] !== undefined) this.around(board, K.blocked, tiles, this.top(board, tiles[0], onWall(preview?.def ?? '')) + 0.01, REDDER);
     if (preview) {
       const high = this.top(board, preview.tiles[0] ?? preview.tile, onWall(preview.def));
       // A whole module is one large plate.

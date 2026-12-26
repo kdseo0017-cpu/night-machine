@@ -7,7 +7,7 @@ import { hashWorld, replay } from '../core';
 import { battleBot } from '../../tools/bots/battlebots';
 import { Gatherer } from './howItRan';
 import { QUALITIES } from './painter';
-import { setLang, t, TEXTS } from './i18n';
+import { setLang, t, TEXTS, why } from './i18n';
 import { itemLook, itemSign, lookOf } from './looks';
 import { castRay, lightRound } from './rays';
 import type { Board } from '../sim/battle/battle';
@@ -75,7 +75,7 @@ describe('texts', () => {
     expect([lacks.length, causes.length]).toEqual([11, 3]);
     const wounds = Object.entries(battleConfig.battle.wounds.injuries).flatMap(([id, x]) => [`injury.${id}`, `injury.${id}.about`, ...(x.mood !== 0 ? [`mood.${id}`] : [])]);
     for (const key of [...wounds, ...['stop', 'carry', 'feed'].flatMap((x) => [`patient.${x}`, `otter.care.${x}`]), ...lacks.map((x) => `patient.${x}`), ...causes.map((x) => `say.down.${x}`)]) expect([key, key in TEXTS.en]).toEqual([key, true]);
-    expect([statuses.length, waits.length, phases.length]).toEqual([16, 18, 4]);
+    expect([statuses.length, waits.length, phases.length]).toEqual([16, 17, 4]);
     for (const key of [...statuses.map((x) => `device.${x}`), ...waits.map((x) => `wait.${x}`), ...phases.flatMap((x) => [`drive.${x}`, `say.${x}`])]) expect([key, key in TEXTS.en]).toEqual([key, true]);
   });
 
@@ -86,6 +86,7 @@ describe('texts', () => {
     expect(t('bar.day', { n: 3 })).toBe('3일째');
     // The particle follows the word before it.
     expect([t('device.noRoom.full', { filler: '돌' }), t('device.noRoom.full', { filler: '셰일' }), t('device.noRoom.full', { filler: '원광' }), t('device.noRoom.full', { filler: '간편식' }), t('device.noRoom.full', { filler: '나사' })].map((x) => x.match(/(으로|로) 가득/)?.[1])).toEqual(['로', '로', '으로', '으로', '로']);
+    expect(['stands:materialRack', 'stands:freezerRack', 'stands:stove', 'fixed:heart', 'occupied'].map(why)).toEqual(['자재 랙이 있습니다. 먼저 철거하세요', '냉동 랙이 있습니다. 먼저 철거하세요', `${t('thing.stove')}가 있습니다. 먼저 철거하세요`, '심장 발전기가 있습니다', '이미 다른 것이 있습니다']);
     expect(t('no.such.key')).toBe('no.such.key');
     expect(t('about.demolish', { share: 50, rubble: 25 })).not.toMatch(/%[가-힣]/);
   });

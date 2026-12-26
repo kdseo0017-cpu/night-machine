@@ -11,6 +11,7 @@ import { hangsAt, hungBefore, outward, overField } from '../sim/battle/rig';
 import type { Job } from '../sim/battle/types';
 import type { Aim } from './aim';
 import type { Controls, Preview } from './controls';
+import { hasTurret, planOfPart } from './parts';
 import { callOf } from './rescueCall';
 
 /** Reasons to stand still that something can be done about. */
@@ -65,27 +66,24 @@ export interface Signs {
   /** The place from which somebody calls for help: its rectangle of ground. */
   call: Box | null;
   plans: readonly Job[];
+  /** Is the frame about the wall under a turret, not about the turret? */
+  wall: boolean;
   /** Ids of the plans that go when the wiping under way gets to them. */
   going: readonly number[];
-  /** The tiles of each thing that would be taken down for what is held in hand here. */
-  leaving: readonly (readonly number[])[];
   stands: readonly Stand[];
 }
 
 /** A plan on a wall whose finished gun is there already: the gun itself is shown, not its likeness. */
 export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === 'mount' && (j.got[j.def] ?? 0) > 0;
 
-export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], uses: [], well: null, fields: false, call: null, plans: [], going: [], leaving: [], stands: [] };
+export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], wall: false, room: [], patch: [], marking: null, aim: null, spots: [], uses: [], well: null, fields: false, call: null, plans: [], going: [], stands: [] };
 
 /**
- * The ground that these guns can fire at from where they stand: only what is really in reach and in sight. A lone tile that
- * is seen through some gap and touches no other of the field with a side is left out: it would only be a speck that comes
- * and goes.
+ * The ground that these guns can fire at from where they stand: all that is really in reach and in sight, and nothing else,
+ * also a lone tile that is seen through some gap.
  */
 export function fieldTiles(board: Board, def: string, guns: readonly number[]): ReadonlySet<number> {
-  const { width } = board.d;
-  const all = new Set(guns.flatMap((tile) => coverage(board, def, tile)));
-  return new Set([...all].filter((t) => all.has(t - width) || all.has(t + width) || all.has(t - 1) || all.has(t + 1)));
+  return new Set(guns.flatMap((tile) => coverage(board, def, tile)));
 }
 
 /** `watching` = a record is played: nothing can be ordered. */
@@ -93,6 +91,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
   const { b, d, cfg, map } = board;
   const { inspected, hover: at } = controls;
   const preview = controls.preview(board);
+  const under = controls.under(board);
   const objectOn = (tile: number): Board['b']['objects'][number] | undefined => b.objects.find((x) => x.id === d.objectOn[tile]);
   const stepOn = (tile: number): { def: string; tile: number } | null => {
     const o = objectOn(tile);
@@ -101,7 +100,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
   let fire: Signs['fire'] = null;
   if (preview) {
     if (cfg.weapons[preview.def] || cfg.objects[preview.def]?.firingStep) fire = { def: preview.def, tile: preview.tile };
-  } else if (inspected >= 0 && !controls.floor) {
+  } else if (inspected >= 0 && !controls.floor && !under) {
     const mount = map.mount[String(inspected)];
     fire = mount && !mount.wrecked ? { def: mount.def, tile: inspected, ...(controls.every ? { more: controls.guns(board).filter((t) => t !== inspected) } : {}) } : null;
   } else if (at >= 0 && controls.sends(board)) fire = stepOn(at); // a help for the order that sends an otter there
@@ -115,7 +114,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
   let frame: readonly number[] = [];
   let room: readonly number[] = [];
   // A plan comes before what stands or lies there now, as in its panel.
-  const plan = controls.floor ? undefined : controls.planAt(board, inspected);
+  const plan = controls.floor ? undefined : partPlan(board, inspected, under) ?? (hasTurret(board, inspected) ? undefined : controls.planAt(board, inspected));
   const patch = !plan && inspected >= 0 && d.land[inspected] ? patchOf(board, inspected) : [];
   if (plan) frame = jobTiles(board, plan);
   else if (inspected >= 0 && patch.length === 0) {
@@ -126,18 +125,18 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     else if (rackAt(board, inspected)) frame = rackGroup(board, inspected).map((r) => r.tile);
     else frame = o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : [inspected];
   }
-  const lacks = !plan && !controls.floor && inspected >= 0 && (b.aiming[String(inspected)]?.onSince ?? 0) < 0;
+  const lacks = !plan && !controls.floor && !under && inspected >= 0 && (b.aiming[String(inspected)]?.onSince ?? 0) < 0;
   const uses = lacks ? Object.keys(b.aiming).filter((key) => (b.aiming[key]?.onSince ?? -1) >= 0).map(Number) : [];
   const rig = inspected >= 0 && !plan ? (objectOn(inspected) ?? hungBefore(board, inspected)) : undefined;
   const well = rig && objectDef(cfg, rig).onHull && b.travel.phase !== 'moving' ? { tile: hangsAt(board, rig), rich: overField(board, rig) } : null;
   const callAt = callOf(board);
-  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), aim, spots: spotsOf(board, controls), uses, well, fields: well !== null || (!watching && controls.tool.kind === 'drive'), call: callAt && grown(bunkerBox(cfg, callAt), cfg.rescue.bunker.margin), plans: b.jobs, going: controls.going(board), leaving: (preview?.down ?? []).map((x) => (x.layer === 'object' ? (footprintAt(board, x.tile) ?? [x.tile]) : [x.tile])), stands: standsOf(board, controls, preview) };
+  return { preview, fire, hover, frame, wall: under, room, patch, marking: watching ? null : markingOf(board, controls), aim, spots: spotsOf(board, controls), uses, well, fields: well !== null || (!watching && controls.tool.kind === 'drive'), call: callAt && grown(bunkerBox(cfg, callAt), cfg.rescue.bunker.margin), plans: b.jobs, going: controls.going(board), stands: standsOf(board, controls, preview) };
 }
 
-/** The tiles of the thing that stands with its corner here. */
-function footprintAt({ b, cfg, d }: Board, tile: number): number[] | null {
-  const o = b.objects.find((x) => x.tile === tile && !objectDef(cfg, x).onHull);
-  return o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : null;
+/** What is planned for just the turret, or just the wall under it, at the place itself. */
+function partPlan(board: Board, tile: number, under: boolean): Job | undefined {
+  const plan = hasTurret(board, tile) ? planOfPart(board, tile, under) : undefined;
+  return plan?.tile === tile ? plan : undefined;
 }
 
 function standsOf(board: Board, controls: Controls, preview: Preview | null): Stand[] {

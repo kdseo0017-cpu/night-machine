@@ -60,7 +60,7 @@ export const MORE = {
   // The medical mark is teal on white, never a red cross (director, 2026-12-23), and never the green of a status light.
   hospital: { ...LINEN, blanket: ['#8fa39f', 0.9, 0], medic: ['#1c9a94', 0.5, 0] },
   potato: { water: ['#4f8f9c', 0.2, 0] }, // in the troughs
-  heart: { shale: ['#465163', 0.7, 0] }, // the fuel, in its bunkers
+  heart: { shale: ['#465163', 0.7, 0], hollow: ['#0a0b0c', 0.95, 0] }, // the fuel in its bunkers, and their floor: where there is none it is dark
   // What the machines make, in their trays: the colours of the goods.
   drill: { shale: ['#46505f', 0.7, 0], ore: ['#6b4a3c', 0.8, 0], oreHot: ['#d06a2c', 0.4, 0.5], stone: ['#aeb1b2', 0.8, 0], stoneDark: ['#9ea2a5', 0.82, 0] },
   smelter: { ore: ['#6b4a3c', 0.8, 0], oreHot: ['#d06a2c', 0.4, 0.5], steel: ['#a9c0dc', 0.28, 0.6] },

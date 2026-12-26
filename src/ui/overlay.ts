@@ -116,7 +116,7 @@ export class Overlay {
     this.pointer(ctx, show, board, textBottom);
   }
 
-  private placing(ctx: Ctx, board: Board, { preview, hover, marking, aim, spots, leaving }: Signs, px: number): void {
+  private placing(ctx: Ctx, board: Board, { preview, hover, marking, aim, spots }: Signs, px: number): void {
     const { d } = board;
     ctx.fillStyle = 'rgba(200,225,255,0.3)';
     for (const t of spots) ctx.fillRect(t % d.width, Math.floor(t / d.width), 1, 1);
@@ -135,14 +135,6 @@ export class Overlay {
         ctx.strokeStyle = color;
         ctx.lineWidth = 2 * px;
         ctx.strokeRect(tx + px, ty + px, 1 - 2 * px, 1 - 2 * px);
-      }
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = BAD;
-      ctx.lineWidth = 3 * px;
-      for (const at of leaving) {
-        const [xs, ys] = [at.map((t) => t % d.width), at.map((t) => Math.floor(t / d.width))];
-        const [left, up] = [Math.min(...xs), Math.min(...ys)];
-        ctx.strokeRect(left, up, Math.max(...xs) - left + 1, Math.max(...ys) - up + 1);
       }
       ctx.globalAlpha = 0.8;
       if (preview.def !== 'module') this.ghost(ctx, board, preview.def, x, y, preview.turned, preview.tile);
@@ -276,13 +268,21 @@ export class Overlay {
   }
 
   /** A frame around the thing whose panel is open, or its room. */
-  private opened(ctx: Ctx, board: Board, { frame, patch, room }: Signs, px: number): void {
+  private opened(ctx: Ctx, board: Board, { frame, wall, patch, room }: Signs, px: number): void {
     const { width } = board.d;
     ctx.fillStyle = 'rgba(200,225,255,0.16)';
     for (const t of room) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
     ctx.fillStyle = 'rgba(200,225,255,0.3)';
     for (const t of patch) ctx.fillRect(t % width, Math.floor(t / width), 1, 1);
-    if (frame.length > 0) this.edge(ctx, frame, width, '#ffffff', 2 * px);
+    const [only] = frame;
+    if (only === undefined) return;
+    if (wall || !board.map.mount[String(only)]) return this.edge(ctx, frame, width, '#ffffff', (wall ? 3 : 2) * px);
+    // Round the turret, so that it is not taken for its wall.
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2 * px;
+    ctx.beginPath();
+    ctx.arc((only % width) + 0.5, Math.floor(only / width) + 0.5, 0.52, 0, TAU);
+    ctx.stroke();
   }
 
   /** Two feet in a dashed frame on each place where an otter stands to use a thing; faint where something is in the way. */

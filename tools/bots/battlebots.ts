@@ -53,7 +53,7 @@ import { moduleCap } from '../../src/sim/battle/tier';
 import type { Board } from '../../src/sim/battle/battle';
 import type { GameCommand } from '../../src/sim/types';
 import { defencePlans, withDefence, type DefenceBot } from './defence';
-import { grow, growFinds, growOpening, reserved, type Grows } from './grow';
+import { boardOf, grow, growFinds, growOpening, makeWay, reserved, type Grows } from './grow';
 import { peoplePlans, seat, withPeople, type Person } from './people';
 import { isCalled, lacksBed, toRescue } from './rescue';
 
@@ -474,7 +474,9 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
       const cost = costOf(config, def);
       if (Object.keys(cost).every((item) => spare(b, config, item) >= (cost[item] ?? 0))) {
         orders++;
-        return [battle.day.crops[def] ? { type: 'crop.mark', tiles: [tile], def, more: false } : { type: 'build.place', def, tile, turned, flipped }];
+        if (battle.day.crops[def]) return [{ type: 'crop.mark', tiles: [tile], def, more: false }];
+        const board = boardOf(world, config);
+        return [...((board && makeWay(board, def, tile, turned, flipped)) ?? []), { type: 'build.place', def, tile, turned, flipped }];
       }
     }
     const wall = closeModule(world, config);
@@ -514,7 +516,7 @@ function planBot(name: BotName, config: GameConfig): (world: World) => GameComma
     const rack = plan.buys.length > 0 && racksFull(world, config) && !b.jobs.some((j) => j.def === 'materialRack') ? buyAt('materialRack') : null;
     if (rack) return [rack];
     const grown = plan.grows ? grow(world, config, plan.grows, (item) => spare(b, config, item)) : null;
-    if (grown?.command) return [grown.command];
+    if (grown?.command) return [...(grown.before ?? []), grown.command];
     // What research has opened comes before the list.
     for (const def of ['refinery', 'mortar'] as const) {
       if (!plan.buys.includes(def) || !b.research.done.includes(def) || owned.has(def)) continue;
