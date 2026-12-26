@@ -1,6 +1,11 @@
 # Checks: when to run what
 
-`npm run check` before every push, always. The table says what comes on top of it. Everything that opens a page needs `npm run build` first and a Playwright with Chromium on the machine.
+When the full `npm run check` is run:
+- documents or pictures only: not at all;
+- on a working branch: the tests of what was touched while working, and the full check once before the work is handed to the trunk's keeper;
+- on the trunk, and where a file is joined: before every push of code.
+
+The table says what comes on top of it. Everything that opens a page needs `npm run build` first and a Playwright with Chromium on the machine.
 
 | What was changed | Run | Takes here |
 |---|---|---|
