@@ -21,6 +21,8 @@ export interface Root {
   /** How hot the root is, 0-1, and how thick the smoke. */
   heat: number;
   smoke: number;
+  /** Which way it streams, counted from the wind: in the air what drags it along is its own speed. */
+  turn?: number;
 }
 /** How steeply the smoke rises while the wind carries it. */
 const RISE = 0.34;
@@ -53,16 +55,17 @@ export class Roots {
       vertexShader: /* glsl */ `
         attribute vec4 iAt; // place, size
         attribute vec4 iNow; // two moments, share of the second, -1 = mirrored
-        attribute vec4 iHow; // heat, smoke
+        attribute vec4 iHow; // heat, smoke, turn
         uniform vec2 uWay; uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir;
         ${LIGHT_PARS}
         varying vec2 vUv; varying vec3 vP; varying vec3 vSky; flat varying vec4 vNow; flat varying vec4 vHow;
         void main() {
           float along = ${s.x0.toFixed(4)} + position.x * ${s.long.toFixed(4)}, aside = position.y * ${s.wide.toFixed(4)};
-          vec3 p = iAt.xyz + vec3(uWay.x * along - uWay.y * aside, max(along, 0.0) * ${RISE.toFixed(2)}, uWay.y * along + uWay.x * aside) * iAt.w;
+          float tc = cos(iHow.z), ts = sin(iHow.z); vec2 way = vec2(uWay.x * tc - uWay.y * ts, uWay.x * ts + uWay.y * tc);
+          vec3 p = iAt.xyz + vec3(way.x * along - way.y * aside, max(along, 0.0) * ${RISE.toFixed(2)}, way.y * along + way.x * aside) * iAt.w;
           vUv = vec2(position.x, position.y * iNow.w + 0.5); vP = p; vNow = iNow; vHow = iHow;
           vec3 L = uAmbient * 0.36 + uSunCol * max(uSunDir.y, 0.0) * 0.36;
-          vec3 m = iAt.xyz + vec3(uWay.x, 0.6, uWay.y) * iAt.w * (0.6 + position.x * 2.0);
+          vec3 m = iAt.xyz + vec3(way.x, 0.6, way.y) * iAt.w * (0.6 + position.x * 2.0);
           for (int i = 0; i < ${MAX_FLASH}; i++) { if (i >= uGlowN) break; float d = max(distance(uFlashPos[i].xyz, m), 0.9); L += uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w) * 0.2; }
           for (int i = 0; i < 6; i++) { if (i >= uConeN) break; vec3 toL; L += uConeCol[i].rgb * nmConeSoft(m, i, toL) * 0.16; }
           vSky = L;
@@ -121,7 +124,7 @@ export class Roots {
     const [at, now, how] = this.data as [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute];
     at.set([o.x, o.y, o.z, o.size], i);
     now.set([...looped(loop, o.t * fps), o.mirrored ? -1 : 1], i);
-    how.set([o.heat, o.smoke, 0, 0], i);
+    how.set([o.heat, o.smoke, o.turn ?? 0, 0], i);
   }
   end(): boolean {
     this.mesh.geometry.instanceCount = this.count;
