@@ -383,6 +383,8 @@ export interface BattleConfig {
     refillBelow: number;
     /** Below this many hours, refuelling comes before all other work and wakes an otter. */
     urgentHours: number;
+    /** A base that ran dry is called to start its generator when there is fuel for the way to a field and for so many hours of standing: nobody drives off in the same moment. */
+    idleHours: number;
     /** One line of notice when the generator could run less than this many hours on all the fuel that it holds or can be brought. */
     noticeHours: number;
   };
@@ -793,7 +795,7 @@ export const battleNumbers: BattleConfig = {
     gatherTiles: 3, // [Claude, for testing]
   },
   research: projects,
-  fuel: { item: 'shale', capacity: 300, perHour: 10, perModule: 5 /* for each one beyond those of the start [director] */, refillBelow: 0.5, urgentHours: 5, noticeHours: 24 /* [director 2026-12-26, for testing] */ }, // [approved, for testing]
+  fuel: { item: 'shale', capacity: 300, perHour: 10, perModule: 5 /* for each one beyond those of the start [director] */, refillBelow: 0.5, urgentHours: 5, idleHours: 5 /* [ops 2026-12-26, for testing: with none 5 of 8 dry bases reached a field, with these all 8] */, noticeHours: 24 /* [director 2026-12-26, for testing] */ }, // [approved, for testing]
   travel: { speed: 1.5 /* [director] */, foldSeconds: 5, lowerSeconds: 5 /* [director] */, accuracy: { anchored: 1, held: 0.9, ground: 0.5 } /* the three steps [director 2026-12-26], the numbers [ops, for testing] */ },
   walls,
   structures: {

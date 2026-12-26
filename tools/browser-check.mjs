@@ -1509,8 +1509,11 @@ const { output } = await page.evaluate(() => globalThis.nightMachine.calendar())
 expect(gives === `전체 ${output}kW`, `the card of the generator shows what it gives now (${gives})`);
 // Tier 2 burns both fuels, and the card has the choice which one first.
 await debug({ type: 'debug.goods', item: 'chemfuel', amount: 60 });
+expect((await battle()).fuel.choice === 'refinedFirst', 'refined fuel burns first unless the player says otherwise');
 await press('#info [data-ask="fuelChoice"]:not(.on)');
-expect((await battle()).fuel.choice === 'refinedFirst', 'a click chooses refined fuel first');
+expect((await battle()).fuel.choice === 'rawOnly', 'a click chooses raw fuel only');
+await press('#info [data-ask="fuelChoice"]:not(.on)');
+expect((await battle()).fuel.choice === 'refinedFirst', 'and another refined fuel first again');
 const heart = (w) => w.state.battle.objects.find((o) => o.def === 'heart').holds;
 const mixed = await playOn('the generator holds both kinds', (w) => (heart(w).chemfuel ?? 0) > 0 && (heart(w).shale ?? 0) > 0, 60);
 await speed(1);

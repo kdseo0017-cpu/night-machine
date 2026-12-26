@@ -726,9 +726,10 @@ function growth(seed: number): boolean {
       if (!went.refined && b.objects.some((o) => o.def === 'refinery') && total(b, 'shale') < 160) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
       // The flame turret has taken its refined fuel: more shale for what the machine is to drive on, unless some is aboard. Raw shale burns first.
       if (went.pieces && !paid && inside === 0) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
-      // Only a generator of the second tier burns refined fuel, and only when it is told to bring it.
+      // Only a generator of the second tier burns refined fuel. It is told to leave it, and then to take it again.
       if (went.pieces && b.tier === 1 && !b.jobs.some((j) => j.kind === 'upgrade')) commands.push(...Object.entries(numbers.growth.tiers[1]?.cost ?? {}).map(([item, amount]): GameCommand => ({ type: 'debug.goods', item, amount })), { type: 'generator.upgrade' });
-      if (b.tier > 1 && b.fuel.choice === 'rawOnly') commands.push({ type: 'debug.goods', item: 'chemfuel', amount: 20 }, { type: 'fuel.choose', choice: 'refinedFirst' });
+      if (b.tier > 1 && b.fuel.choice === 'rawOnly') commands.push({ type: 'fuel.choose', choice: 'refinedFirst' });
+      else if (b.tier > 1 && !accepted.has('fuel.choose')) commands.push({ type: 'debug.goods', item: 'chemfuel', amount: 20 }, { type: 'fuel.choose', choice: 'rawOnly' });
       if (!b.fuel.running) commands.push({ type: 'generator.start' });
       paid = went.pieces;
       if (went.refined && went.pieces && b.travel.phase === 'anchored') commands.push({ type: 'travel.steer', dx: 1, dy: 0 });
