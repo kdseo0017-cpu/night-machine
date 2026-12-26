@@ -41,3 +41,22 @@ export function spread(numbers) {
   const sorted = [...numbers].sort((a, b) => a - b);
   return { middle: sorted[Math.floor(sorted.length / 2)] ?? 0, worst: sorted.at(-1) ?? 0 };
 }
+
+/**
+ * In the page: the same moment under another sky. The guard against flashes (src/ui/look/gl/guard.ts) remembers the pictures
+ * of the last second: each sky gets a memory of its own. A page from before the guard has none.
+ */
+export function under(sky) {
+  const { post } = range.paint(), { guard } = post;
+  const S = (globalThis.__skies ??= { now: sky });
+  if (guard && S.now !== sky) {
+    const { was, now, letWas, letNow, fresh } = guard;
+    S[S.now] = [{ was, now, letWas, letNow, fresh }, post.seen];
+    const [own, seen] = S[sky] ?? [{ was: null, now: null, letWas: null, letNow: null, fresh: true }, post.seen];
+    Object.assign(guard, own);
+    post.seen = seen;
+    if (!own.now) guard.resize(post.w / post.h);
+  }
+  S.now = sky;
+  range.under(sky);
+}

@@ -268,43 +268,73 @@ const middle = (all: readonly number[]): number => sorted(all)[Math.floor(all.le
 const worst = (all: readonly number[]): number => sorted(all)[Math.max(0, Math.ceil(all.length * 0.99) - 1)] ?? 0;
 
 const picture = (): Promise<number> => new Promise((done) => requestAnimationFrame(done));
-/** Plays the scenes one after another in this window and says how fast they ran. */
+const QUALITIES = { high: '높음', low: '보통', light: '가볍게' } as const;
+const say = (text: string): void => {
+  byId('now').textContent = text;
+  byId('now').hidden = text === '';
+};
+/** One scene at real speed, in lines for a person. */
+async function run(quality: Quality, id: string, stopped: () => boolean): Promise<string | null> {
+  change({ quality, scene: id, sky: 'night' });
+  // Every start builds the weapons anew: their sheets have to be there, and every shader has to be built, before the clock runs.
+  for (let i = 0; !ready() || i < 40; i++) {
+    if (stopped()) return null;
+    step(0);
+    await picture();
+  }
+  paint.time(true, 1);
+  const [all, script]: [number[], number[]] = [[], []];
+  let then = await picture();
+  for (const end = then + scene().long * 1000; then < end && !stopped();) {
+    const from = performance.now();
+    step(Math.min(0.1, (all.at(-1) ?? 16) / 1000));
+    const ms = performance.now() - from;
+    script.push(ms);
+    const at = await picture();
+    all.push(at - then);
+    paint.paced((at - then) / 1000, ms / 1000);
+    then = at;
+  }
+  const { cardMs, drawCalls } = paint.counts();
+  paint.time(false);
+  if (stopped() || all.length < 2) return null;
+  const canvas = [...view.querySelectorAll('canvas')].find((c) => c.getContext('webgl2'));
+  const whole = (v: number): string => v.toFixed(0), one = (v: number): string => v.toFixed(1);
+  const mean = all.reduce((p, q) => p + q, 0) / all.length;
+  return `${QUALITIES[quality]} ${scene().name.slice(0, 1)}: 1초에 ${whole(1000 / mean)}장, 느린 1% ${whole(1000 / worst(all))}장, 가장 긴 장 ${whole(Math.max(...all))}ms, 계산 ${one(middle(script))}/${one(worst(script))}ms, 그래픽카드 ${cardMs === null ? '-' : `${one(cardMs)}ms`}, 그리기 ${drawCalls}번, 그림 ${canvas?.width}×${canvas?.height}`;
+}
+/** Plays the five scenes one after another in this window and says how fast they ran. */
 async function measure(): Promise<void> {
   filming = true;
+  let why = '';
+  const stop = (e: Event): void => {
+    if (e.type === 'visibilitychange' ? document.hidden : (e as KeyboardEvent).key === 'Escape') why ||= document.hidden ? '창이 가려져서 멈췄습니다. 처음부터 다시 재 주세요.' : '멈췄습니다.';
+  };
+  addEventListener('keydown', stop);
+  document.addEventListener('visibilitychange', stop);
   byId('panel').hidden = true;
+  byId('result').hidden = true;
   const was = { ...set };
   const rows: string[] = [];
-  for (const quality of ['high', 'low', 'light'] as const) for (const id of ['none', 'two', 'late', 'all']) {
-    change({ quality, scene: id, sky: 'night' });
-    while (!ready()) {
-      step(0);
-      await picture();
-    }
-    for (let i = 0; i < 30; i++) {
-      step(0);
-      await picture();
-    }
-    begin();
-    paint.time(true, 1);
-    const [all, script]: [number[], number[]] = [[], []];
-    let then = await picture();
-    for (const end = then + scene().long * 1000; then < end;) {
-      const from = performance.now();
-      step(Math.min(0.1, (all.at(-1) ?? 16) / 1000));
-      script.push(performance.now() - from);
-      const at = await picture();
-      all.push(at - then);
-      then = at;
-    }
-    const { cardMs, drawCalls, bakedMB } = paint.counts();
-    paint.time(false);
-    const f = (v: number): string => v.toFixed(1);
-    rows.push(`<tr><td>${{ high: '높음', low: '보통', light: '가볍게' }[quality]}, ${scene().name}</td><td>${f(1000 / (all.reduce((p, q) => p + q, 0) / all.length))}</td><td>${f(worst(all))}</td><td>${f(Math.max(...all))}</td><td>${f(middle(script))}</td><td>${f(worst(script))}</td><td>${cardMs === null ? '-' : f(cardMs)}</td><td>${drawCalls}</td><td>${f(bakedMB)}</td></tr>`);
+  const jobs = (Object.keys(QUALITIES) as Quality[]).flatMap((quality) => Object.keys(FIVE).map((id) => [quality, id] as const));
+  for (const [i, [quality, id]] of jobs.entries()) {
+    say(`${i + 1} / ${jobs.length} · 화질 ${QUALITIES[quality]} · ${SCENES[id]?.name} · 그만두려면 Esc`);
+    const row = await run(quality, id, () => why !== '');
+    if (row === null) break;
+    rows.push(row);
   }
+  removeEventListener('keydown', stop);
+  document.removeEventListener('visibilitychange', stop);
+  say('');
   change(was);
   const gl = document.createElement('canvas').getContext('webgl2');
   const info = gl?.getExtension('WEBGL_debug_renderer_info');
-  byId('result').innerHTML = `<b>결과</b><p>${info && gl ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)).replace(/[<&]/g, '') : ''} · ${show.camera.width}×${show.camera.height}</p><table><tr><th>장면</th><th>1초에 몇 장</th><th>느린 1% (ms)</th><th>가장 긴 장 (ms)</th><th>계산 (ms)</th><th>계산 느린 1%</th><th>그래픽카드 (ms)</th><th>그리기 횟수</th><th>그림 (MB)</th></tr>${rows.join('')}</table><p>이 화면을 찍어 보내 주세요. 눌러서 닫습니다.</p>`;
+  byId<HTMLTextAreaElement>('lines').value = [
+    `나이트머신 무기 다섯 장면 속도${why ? ` (${why})` : ''}`,
+    `그래픽카드: ${info && gl ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '알 수 없음'}`,
+    `창: ${innerWidth}×${innerHeight}, 배율 ${devicePixelRatio}`, ...rows,
+  ].join('\n');
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
   byId('result').hidden = false;
   byId('panel').hidden = false;
   filming = false;
@@ -312,7 +342,13 @@ async function measure(): Promise<void> {
   requestAnimationFrame(frame);
 }
 byId('measure').addEventListener('click', () => void measure());
-byId('result').addEventListener('click', () => (byId('result').hidden = true));
+byId('close').addEventListener('click', () => (byId('result').hidden = true));
+byId('copy').addEventListener('click', () => {
+  const lines = byId<HTMLTextAreaElement>('lines');
+  lines.select();
+  const done = (): void => void (byId('copy').textContent = '복사했습니다');
+  navigator.clipboard.writeText(lines.value).then(done, () => document.execCommand('copy') && done());
+});
 
 arm();
 begin();

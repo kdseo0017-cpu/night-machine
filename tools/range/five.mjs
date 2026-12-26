@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rig } from '../look-rig.mjs';
+import { under } from './measure.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -35,6 +36,7 @@ async function shots(browser, file, scene) {
   page.on('pageerror', (e) => wrong.push(`${scene}: ${e.message}`));
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/ReadPixels|GPU stall|GL Driver Message/.test(m.text()) && wrong.push(`${scene}: ${m.text().slice(0, 300)}`));
   await page.addInitScript(rig);
+  await page.addInitScript(`globalThis.under = ${under};`);
   await page.goto(`${pathToFileURL(file)}#film`);
   const { name, moments } = await page.evaluate((o) => {
     document.getElementById('panel').hidden = true;
@@ -52,15 +54,22 @@ async function shots(browser, file, scene) {
   let at = 0;
   for (const [second, what] of moments) {
     const n = Math.round(second * 60);
-    // Every step is played, for the weapons live in the picture; only the last two are really drawn
-    // (`--all`: every one, slowly; the pictures must be the same).
-    for (; at < n; at += 10) await page.evaluate(([from, to, end, all]) => {
-      for (let i = from; i < Math.min(to, end); i++) { bench.dry = !all && end - i > 2 && 'picture'; bench.step(1 / 60); }
+    // Every step is played, for the weapons live in the picture. Really drawn is only every second one of the last 1.2 seconds,
+    // under every sky, for the guard against flashes remembers so long (`--all`: every one, slowly; the pictures must be the same).
+    for (; at < n; at += 10) await page.evaluate(([from, to, end, all, skies]) => {
+      for (let i = from; i < Math.min(to, end); i++) {
+        const drawn = all || (end - i <= 72 && (end - i) % 2 === 1);
+        bench.dry = !drawn && 'picture';
+        if (drawn) under(skies[0]);
+        bench.step(1 / 60);
+        if (drawn) for (const sky of skies.slice(1)) { under(sky); bench.aside(() => bench.step(0)); }
+      }
+      under(skies[0]);
       bench.wait(); // or the work for the card piles up
-    }, [at, at + 10, n, process.argv.includes('--all')]);
+    }, [at, at + 10, n, process.argv.includes('--all'), skies]);
     at = n;
     for (const sky of [...skies.slice(1), skies[0]]) {
-      await page.evaluate((to) => { bench.dry = false; range.under(to); bench.aside(() => { bench.step(0); bench.step(0); }); bench.wait(); }, sky);
+      await page.evaluate((to) => { bench.dry = false; under(to); bench.aside(() => bench.step(0)); bench.wait(); }, sky);
       made[sky].push({ second, what, jpg: (await page.screenshot({ type: 'jpeg', quality: 88, timeout: 120000 })).toString('base64') });
     }
   }

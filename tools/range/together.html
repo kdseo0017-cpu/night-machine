@@ -25,10 +25,9 @@ button.on { border-color: #ff9a2e; color: #ffd9a8; background: #3a2c1b; }
 #measure { background: #4a2f16; border-color: #a8641f; }
 p { margin: 8px 0 0; color: #98a5ae; font-size: 13px; }
 #speed { color: #e8edf0; font-variant-numeric: tabular-nums; }
-#result { position: fixed; inset: 0; margin: auto; width: min(880px, calc(100vw - 32px)); height: min(640px, calc(100vh - 32px)); overflow: auto; background: #12171c; border: 1px solid #323c45; border-radius: 10px; padding: 16px; box-sizing: border-box; user-select: text; -webkit-user-select: text; }
-#result table { width: 100%; border-collapse: collapse; margin-top: 12px; font-variant-numeric: tabular-nums; }
-#result th, #result td { text-align: right; padding: 5px 8px; border-bottom: 1px solid #28313a; }
-#result th:first-child, #result td:first-child { text-align: left; }
+#result { position: fixed; inset: 0; margin: auto; width: min(900px, calc(100vw - 32px)); height: min(520px, calc(100vh - 32px)); display: flex; flex-direction: column; background: #12171c; border: 1px solid #323c45; border-radius: 10px; padding: 16px; box-sizing: border-box; }
+#lines { flex: 1; margin-top: 12px; padding: 10px; resize: none; white-space: pre; overflow: auto; font: inherit; line-height: 1.7; color: #e8edf0; background: #0b0e12; border: 1px solid #323c45; border-radius: 6px; }
+#now { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 14px; background: rgba(15, 19, 24, 0.9); border-radius: 8px; color: #e8edf0; margin: 0; }
 </style>
 </head>
 <body>
@@ -41,11 +40,17 @@ p { margin: 8px 0 0; color: #98a5ae; font-size: 13px; }
     <div class="row"><button data-set="quality" data-to="light">가볍게</button><button data-set="quality" data-to="low">보통</button><button data-set="quality" data-to="high">높음</button></div>
     <div class="row"><button id="calm">번쩍임 줄이기</button><button id="again">처음부터</button></div>
     <p id="speed"></p>
-    <div class="row"><button id="measure">속도 재기 (약 3분)</button></div>
+    <div class="row"><button id="measure">속도 재기 (약 5분)</button></div>
+    <p>재는 동안 창을 가리거나 움직이지 마세요. 다섯 장면을 화질마다 한 번씩 틀고, 끝나면 복사할 결과가 나옵니다.</p>
     <p>끌면 화면이 움직이고, 휠로 가까이 봅니다.</p>
   </div>
 </div>
-<div id="result" hidden></div>
+<p id="now" hidden></p>
+<div id="result" hidden>
+  <b>결과: 아래 글을 복사해서 보내 주세요</b>
+  <textarea id="lines" readonly></textarea>
+  <div class="row"><button id="copy">결과 복사</button><button id="close">닫기</button></div>
+</div>
 <!--__BAKED__-->
 <script>/*__JS__*/</script>
 </body>
