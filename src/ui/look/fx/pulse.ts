@@ -35,7 +35,7 @@ export const PULSE = {
 /** They slow down in `slows` seconds and come to themselves within `wakes`, eyes first; a big body stands for this share of the time. [Claude, for testing] */
 export const HELD = { slows: 0.2, wakes: 0.3, big: 0.5, eyes: 0.8 };
 /** Tiles that a body is lifted, a big one less, and how far at most it drifts out of its rank (look only); seconds in which it is plucked up and in which it drops; how old a broken one gets before it hangs in pieces. [Claude, for testing] */
-const LIFT = { low: 0.6, high: 0.9, big: 0.55, apart: 0.27, rises: 0.16, drops: 0.13, breaks: 0.17 };
+const LIFT = { low: 0.5, high: 1.4, big: 0.5, apart: 0.34, rises: 0.16, drops: 0.13, breaks: 0.17 };
 /** The common jerk: seconds after the grip until the first, from one to the next, how many tiles, in how many seconds, and how long they swing after it; none so shortly before the end. [Claude, for testing; that there is one is the order of 2026-12-26] */
 const WRENCH = { first: 0.75, every: [0.75, 1.25] as const, by: 0.24, snap: 0.05, trails: 0.5, last: 0.45 };
 /** Dust that was in the air already stands still in it: specks for the smallest and the widest field. [Claude, for testing] */
@@ -69,6 +69,9 @@ const ASLANT = Math.tan((10 * Math.PI) / 180);
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const near = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/** How high it hangs: low, middle or high, so that a crowd does not become one mass. The higher, the larger it is drawn (models/kit/monster.js). */
+const heightOf = (id: number): number => mix(LIFT.low, LIFT.high, (Math.min(2, Math.floor(hash2(id, 89) * 3)) + 0.5 * hash2(id, 6)) / 2.5);
 
 /** What the range does for it. */
 export interface Hold {
@@ -284,7 +287,7 @@ export class Pulse {
       const since = s.t - c.from, slow = 1 - smoothstep(0, HELD.slows, since), free = smoothstep(c.wakes - 0.12, c.wakes, s.t);
       // All that stood there are plucked up in one moment; let go they drop, land hard and flat, and gather themselves.
       const up = this.hangs(s, c.from, c.until), lands = s.t - c.until - LIFT.drops, lift = Math.min(1, smoothstep(0, LIFT.rises, since)) * (1 - smoothstep(c.until + LIFT.drops * 0.5, c.wakes, s.t));
-      const [px, py, pull, pullTo] = this.wrench(s), high = (c.big ? LIFT.big : mix(LIFT.low, LIFT.high, hash2(c.id, s.seed, 6))) * up;
+      const [px, py, pull, pullTo] = this.wrench(s), high = (c.big ? LIFT.big : heightOf(c.id)) * up;
       const mine = {
         pace: Math.max(slow, free), press: lands > -0.02 ? 0.75 * smoothstep(-0.02, 0.02, lands) * (1 - smoothstep(0.05, 0.2, lands)) : 0, lift: c.big ? 0.55 * lift : lift, up: high,
         eyes: mix(mix(1, HELD.eyes, smoothstep(0, 0.12, since)), 1, smoothstep(c.sees - 0.03, c.sees, s.t)), sheen: 0.07 * this.look.rim * up,
@@ -322,7 +325,7 @@ export class Pulse {
       if (s.t < OUT || far > s.radius * 1.15 || (g.loose === undefined && (s.t >= s.end || far > this.edge(s, Math.atan2(dy, dx))))) continue;
       g.loose = 1;
       const up = this.hangs(s, OUT, s.end), [px, py] = this.wrench(s);
-      g.up = mix(LIFT.low, LIFT.high, hash2(g.id, s.seed, 6)) * up;
+      g.up = heightOf(g.id) * up;
       g.pulled = [px * up, py * up];
       return s.t >= s.end ? 1 : g.age < LIFT.breaks ? 1 : 0;
     }
