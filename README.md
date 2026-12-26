@@ -22,6 +22,10 @@ gun, and would only make the page larger. How each was made stands at the top of
 
 `rockets-11-{night,day}-far-true-1226-1814.mp4` (distance of the game, true speed), `rockets-11-night-near-quarter-1226-1814.mp4` (near, quarter speed), `rockets-11-night-far-light-quality-1226-1814.mp4` (light quality), `rockets-11-sheet-1226-1814.jpg`, `rockets-11-day-craters-1226-1814.jpg` (the ground after one salvo). Smoke throws a soft shadow by day; trails fray and later rockets tear them; craters of different size and outline; earth leaps up before the fire. The bakes `slant` and `slantb` are new. Filmed with the old body; `range-fire.html`, the light clip and the picture of the craters have body 1 already. Code: claude/weapons-fire, 5ac5231.
 
+## Round 12: the body with its roof open, filmed (2026-12-26)
+
+`다연장 12 몸체 · 12-26 19-34.jpg`: level and raised, day over night, the railgun between them, one scale. `rockets-12-{night,day}-far-true-1226-2003.mp4` (distance of the game, true speed), `rockets-12-{night,day}-near-quarter-1226-2003.mp4` (the field, quarter speed), `rockets-12-night-launcher-quarter-1226-2003.mp4` (the launcher itself, quarter speed). New against round 11: the body, and the smoke after the last blow. `range-fire.html` is the page they were filmed from. Code: claude/weapons-fire, e5a7915.
+
 ## New body, 3 (2026-12-26)
 
 `다연장 몸체 3 · 12-26 18-58.jpg` (the same sheet) and `다연장 몸체 3 옆모습 · 12-26 18-58.jpg` (from low down, only to judge its depth; no view of the game). One armoured pod with sunk mouths, deep slots across its roof, dark gunmetal and olive. `range-fire.html` has this body, and the smoke that thins after the last blow (not filmed yet). Code: claude/weapons-fire, 51603f2 and de48b36.
