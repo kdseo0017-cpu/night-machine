@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { smokes, underSmoke } from '../gl/veil';
 import { uploadRange } from '../gl/batch';
+import { feels, WIND_ON } from '../gl/wind';
 import { HULL_PARS, LIGHT_PARS, MAX_FLASH, sharedUniforms } from '../gl/lit';
 import { GROUND_Y } from '../dims';
 
@@ -84,6 +85,7 @@ export class Embers {
         uniform vec3 uCamRight; uniform vec3 uCamUp; uniform float uTime; uniform float uPx;
         ${WAY}
         ${HULL_PARS}
+        ${WIND_ON}
         uniform float uEat; uniform vec2 uEatBand;
         varying vec2 vUv; varying vec3 vCol; varying float vSoft;
         vec3 at(float t) {
@@ -102,6 +104,7 @@ export class Embers {
           float t = uTime - iFrom.w, u = t / iHow.x;
           if (t < 0.0 || u >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
           vec3 b = at(t), a = at(max(t - ${SHUTTER.toFixed(3)} * (iHow.w < 0.0 ? 1.1 : iHow.w > 1.99 ? 2.1 : 1.0), 0.0)), d = b - a;
+          if (uWindN > 0) nmWindOn(b, t, uWindOwner);
           vec2 q = vec2(dot(d, uCamRight), dot(d, uCamUp)); float len = length(q);
           vec2 dir = len > 1e-4 ? q / len : vec2(1.0, 0.0), side = vec2(-dir.y, dir.x);
           // never thinner than the picture can show; then it is fainter instead
@@ -131,6 +134,7 @@ export class Embers {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    feels(this.mesh);
     underSmoke(material, 'p.y', 'vCol', 'b');
   }
 
@@ -219,6 +223,7 @@ export class Veils {
         uniform vec3 uCamRight; uniform vec3 uCamUp; uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform vec2 uDrift;
         ${WAY}
         ${LIGHT_PARS}
+        ${WIND_ON}
         varying vec2 vUv; varying vec4 vSmoke; varying vec3 vLight; varying vec2 vAt;
         vec3 way(float t) { return fallen(iFrom.xyz, iWay.xyz, t) + vec3(iHow.z, 0.0, iHow.w) * (1.0 - exp(-${FLUNG.toFixed(2)} * t)); }
         // slow eddies: neighbours are carried alike, for they hang in the same air
@@ -230,6 +235,7 @@ export class Veils {
           vec2 q = normalize(vec2(dot(q3, uCamRight), dot(q3, uCamUp)) + vec2(1e-4, 0.0));
           float grown = 1.0 - exp(-since * 0.75), w = iHow.x * (0.03 + 0.3 * grown);
           p += eddy(p + iHow.y * 0.6, since) * 0.24 * grown * since / (0.8 + since) + vec3(uDrift.x, 0.12, uDrift.y) * since;
+          float blown = nmWindOn(p, since, uWindOwner);
           float near = distance(p, head);
           p += (uCamRight * -q.y + uCamUp * q.x) * position.y * w;
           vUv = vec2(s * 7.0 + iHow.y * 57.0, position.y); vAt = p.xz;
@@ -241,6 +247,7 @@ export class Veils {
           // by day it would be a white curtain before the iron: greyer and thinner
           float day = smoothstep(0.2, 1.0, uSunCol.g * max(uSunDir.y, 0.0));
           vLight *= 1.0 - 0.35 * day; a *= 0.7 - 0.2 * day;
+          a *= blown;
           vSmoke = vec4(a, grown, iHow.y, since);
           gl_Position = iFrom.w - iWay.w > 8.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
@@ -268,6 +275,7 @@ export class Veils {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    feels(this.mesh);
     smokes(this.mesh, { at: 'vec3(vAt.x, nmY, vAt.y)', y: 'p.y', low: true });
   }
 

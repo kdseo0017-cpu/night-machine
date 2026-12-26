@@ -12,6 +12,7 @@ import { TILT } from '../dims';
 import { smoothstep } from '../noise';
 import { moment, type At, type Bake, type Moment } from './baked';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from './lit';
+import { feels, WIND_BACK, windBox, windy } from './wind';
 import { CLOUD_FRAME } from './post';
 import { whiteCloudFrag } from './whiteCloud';
 
@@ -148,12 +149,30 @@ export const BLAST = {
 
 /** How far the simulation has come after `age` seconds, from the start of the fire. */
 const elapsed = (age: number): number => BLAST.pace * (age + BLAST.rush * (1 - Math.exp(-age / BLAST.rush)));
+/** The blows of weapons on trial have moved it (gl/wind.ts): what is seen here came from somewhere else. */
+function blown(text: string, tall: string): string {
+  const swap = (from: string, to: string): void => {
+    if (!text.includes(from)) throw new Error(`clouds: no "${from}" for the wind`);
+    text = text.replace(from, () => to);
+  };
+  swap('void main() {', `uniform int uWindBits; uniform float uWindK;\n  ${WIND_BACK}\n  void main() {`);
+  swap('vec2 p = vP;', `vec2 p = vP; float nmThick = 1.0, nmFlat = 0.0;
+    if (uWindBits != 0) {
+      vec2 on = uOrigin.xz + vec2(p.x * uScale.y, p.y / SN) * uScale.x; on = (nmWindFrom(on, uWindBits, false, nmThick, nmFlat) - uOrigin.xz) / uScale.x;
+      nmThick = mix(1.0, nmThick, uWindK); nmFlat *= uWindK; if (nmThick < 0.004) discard;
+      p = mix(p, vec2(on.x * uScale.y, on.y * SN), uWindK);
+    }`);
+  swap(tall, `${tall} tall *= 1.0 - 0.78 * nmFlat;`);
+  swap('gl_FragColor = vec4(c * k, al * k);', 'if (uWindBits != 0) nmWindThick(c, al, nmThick);\n    gl_FragColor = vec4(c * k, al * k);');
+  return text;
+}
 const burning = (age: number): number => 1 - smoothstep(BLAST.burn[0], BLAST.burn[1], age);
 
 export class Cloud {
   private readonly U;
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly at: At = { a: 0, b: 0, f: 0, dt: 1 };
+  private readonly air: { readonly owner: number };
 
   constructor(scene: THREE.Scene, order: number, private readonly bake: Bake, kind?: Cloud) {
     const own = <T>(value: T): { value: T } => ({ value });
@@ -165,14 +184,15 @@ export class Cloud {
       tA: own(bake.stacks.a), tB: own(bake.stacks.b), tAux: own(bake.stacks.aux), tHeat: own(bake.stacks.heat),
       uAspect: own(bake.aspect), uWinA: own(new THREE.Vector4()), uWinB: own(new THREE.Vector4()), uMix: own(new THREE.Vector4()), uBox: own(new THREE.Vector4()),
       uOrigin: own(new THREE.Vector3()), uScale: own(new THREE.Vector2(1, 1)), uSoot: own(new THREE.Vector3(0.06, 0.056, 0.053)), uPale: own(new THREE.Vector3(0.29, 0.25, 0.2)),
-      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uTall: own(bake.tall ?? 16), uAge: own(0), uWhite: own(0), uSplit: own(0), uBreath: own(0), uSelf: own(0), uFoot: own(0), uRoom: own(1e3),
+      uFade: own(1), uAfter: own(0), uToe: own(0), uInner: own(0), uOutside: own(1), uOwn: own(-1), uLean: own(bake.lean ?? Math.cos(A)), uTall: own(bake.tall ?? 16), uAge: own(0), uWhite: own(0), uSplit: own(0), uBreath: own(0), uSelf: own(0), uFoot: own(0), uRoom: own(1e3), uWindBits: own(0), uWindK: own(1),
     };
-    const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: white ? whiteCloudFrag() : CLOUD_FRAG, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+    const material = new THREE.ShaderMaterial({ name: 'cloud', uniforms: this.U, vertexShader: VERT, fragmentShader: !windy() ? (white ? whiteCloudFrag() : CLOUD_FRAG) : white ? blown(whiteCloudFrag(), 'float tall = X.z * uTall;') : blown(CLOUD_FRAG, 'float tall = X.z * 16.0;'), transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(kind?.mesh.geometry ?? new THREE.PlaneGeometry(1, 1), material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    this.air = feels(this.mesh);
     smokes(this.mesh, { at: 'P', own: white, sided: ['nmGather', 'nmAdd'] });
   }
 
@@ -200,7 +220,7 @@ export class Cloud {
     const fire = BLAST.fire * burning(age) * (calm ? BLAST.calm.fire * smoothstep(0, 0.5, s) : 1) * evenness(this.bake, t);
     U.uToe.value = BLAST.toe[0] + (BLAST.toe[1] - BLAST.toe[0]) * smoothstep(0.9, 2.6, s);
     U.uInner.value = BLAST.inner * smoothstep(0.7, 1.9, s);
-    this.put(x, y, z, outside, t, BLAST.scale * (0.92 + 0.2 * seed), seed > 0.5, fire, calm ? BLAST.calm.shift : 0, fade, own);
+    this.put(x, y, z, outside, t, BLAST.scale * (0.92 + 0.2 * seed), seed > 0.5, fire, calm ? BLAST.calm.shift : 0, fade, own, age);
     return true;
   }
 
@@ -217,10 +237,12 @@ export class Cloud {
     this.U.uAge.value = t;
     this.U.uSoot.value.set(0.34, 0.34, 0.335);
     this.U.uPale.value.set(0.42, 0.415, 0.405);
-    this.put(x, y, z, true, t, scale, false, fire, 0, fade, -1);
+    // The light itself stands still, and what it burns with it.
+    this.U.uWindK.value = smoothstep(5, 6.2, t);
+    this.put(x, y, z, true, t, scale, false, fire, 0, fade, -1, t);
   }
 
-  private put(x: number, y: number, z: number, outside: boolean, t: number, scale: number, mirrored: boolean, fire: number, shift: number, fade: number, own: number): void {
+  private put(x: number, y: number, z: number, outside: boolean, t: number, scale: number, mirrored: boolean, fire: number, shift: number, fade: number, own: number, age: number): void {
     const { U } = this;
     const { frames } = this.bake;
     const M = moment(this.at, frames, t);
@@ -238,10 +260,10 @@ export class Cloud {
     U.uOwn.value = own;
     // The rectangle holds both windows.
     const q = this.bake.aspect / 2;
-    const x0 = Math.min(a.cx - a.size / 2, b.cx - b.size / 2);
-    const x1 = Math.max(a.cx + a.size / 2, b.cx + b.size / 2);
-    const y0 = Math.min(a.cv - a.size * q, b.cv - b.size * q);
-    const y1 = Math.max(a.cv + a.size * q, b.cv + b.size * q);
+    const { x0, x1, y0, y1, bits } = windBox(this.air.owner, x, z, scale, 0, mirrored ? -1 : 1, age,
+      Math.min(a.cx - a.size / 2, b.cx - b.size / 2), Math.max(a.cx + a.size / 2, b.cx + b.size / 2),
+      Math.min(a.cv - a.size * q, b.cv - b.size * q), Math.max(a.cv + a.size * q, b.cv + b.size * q));
+    U.uWindBits.value = bits;
     U.uBox.value.set(x0, y0, x1 - x0, y1 - y0);
   }
 

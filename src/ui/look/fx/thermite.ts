@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { Show } from '../../show';
 import { GROUND_Y, WALL_H } from '../dims';
+import { wind as air } from '../gl/wind';
 import type { Guest, Stage } from '../fx';
 import { FIRE, loadBake, type Bake } from '../gl/baked';
 import type { LightRig } from '../lights';
@@ -111,7 +112,7 @@ const AFTER = { seconds: 2.5, bright: 0.16 } as const;
 /** Seconds until the iron has covered what glowed there before. */
 const BURIES = 2;
 /** The burst: tiles of its tear in the air, and in how many seconds; seconds of its light, tiles of its body. */
-const BURST = { ring: 2.6, runs: 0.12, flash: 0.1, wide: 0.8, scraps: 30, flames: 9, tears: 0.3 } as const;
+const BURST = { ring: 2.6, runs: 0.12, flash: 0.1, wide: 0.8, scraps: 30, flames: 9, tears: 0.3, shoves: 0.6 } as const;
 /** The lump on its way: its size, sparks and drops it loses in a second; rags of haze behind it, how bright, and seconds until they are gone. */
 const FLIES = { size: 1.05, sparks: 150, drops: 60, rags: 16, haze: 0.12, gone: 0.5 } as const;
 /**
@@ -1010,6 +1011,8 @@ export class Thermite implements Guest {
   }
 
   light(rig: LightRig, calm: boolean): void {
+    // It hardly pushes: a burst high over the ground, and it is short.
+    for (const b of this.bursts) air.burst(rig.owner, b.x, b.z, BURST.shoves * (1 - Math.exp(-b.age / 0.09)), b.age, { h: b.y, back: [0.5, 3.5], front: 0.5 });
     const dim = calm ? 0.6 : 1;
     // One light for each gun: what leaks from the crucible, then the iron in the open throat, then the lip as it cools.
     for (const [i, g] of this.guns.entries()) {

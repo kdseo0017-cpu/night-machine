@@ -16,6 +16,7 @@ import type { Quality } from '../painter';
 import { LEAN_FLASH } from './gl/lean';
 import { MAX_CONE, MAX_FLASH, MAX_LINE, shared, ZONES } from './gl/lit';
 import { GREAT, greats, noShaft } from './gl/veil';
+import { wind } from './gl/wind';
 import { scheme } from './scheme';
 import { SHARING, Sharing, type Budget } from './sharing';
 import { HEART, LAMPS, ROOM, SUN_DIR, type LampDef, type Tier } from './tiers';
@@ -138,6 +139,7 @@ export class LightRig {
 
   begin(): void {
     noShaft();
+    wind.begin();
     shared.uLineN.value = 0;
     this.lineN = 0;
     this.owner = 0;
@@ -241,6 +243,7 @@ export class LightRig {
     const { x, y, z, color, k } = this.ask;
     greats.add(best, x, y, z, x, y, z, color.r * k, color.g * k, color.b * k);
     greats.end(this.lean ? GREAT.light : GREAT.most);
+    wind.end(this.lean);
   }
 
   private writeLines(): void {

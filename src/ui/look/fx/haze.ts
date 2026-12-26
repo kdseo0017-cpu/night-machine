@@ -17,6 +17,7 @@ import { GROUND_Y } from '../dims';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
 import { VS } from '../gl/relief';
+import { feels, wind } from '../gl/wind';
 
 /** Pixels of the two maps. */
 const SIZE = { high: { air: 96, dust: 320 }, low: { air: 80, dust: 256 }, light: { air: 64, dust: 160 } } as const;
@@ -26,13 +27,15 @@ const DRAG = 1.1;
 /** Blows that act at once; seconds after which one no longer does. */
 const MOST = 14;
 const ACTS = 1.6;
+/** Blows of others: strength per tile that they shove; of a cut: strength, and tiles from one jolt to the next. */
+const OTHERS = { wide: 0.35, line: 0.3, apart: 4 } as const;
 
 const NOISE = /* glsl */ `
   float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }`;
 const HEAD = /* glsl */ `
   uniform sampler2D tAir; uniform sampler2D tDust; uniform vec3 uBox; uniform float uDt; uniform float uNow; uniform float uN;
-  uniform int uBlowN; uniform vec4 uBlow[${MOST}]; // place, seconds since, strength
+  uniform int uBlowN; uniform vec4 uBlow[${MOST}]; // place, seconds since, strength; below 0 = a blow of others: it only moves what is there
   varying vec2 vUv;
   ${HULL_PARS}`;
 
@@ -52,7 +55,7 @@ const WAVE = /* glsl */ `${HEAD}
       if (i >= uBlowN) break;
       vec4 b = uBlow[i]; vec2 d = p - b.xy; float r2 = dot(d, d);
       // the jolt itself, and the hot gas that goes on spreading along the ground
-      q += uDt * c2 * b.w * (4.2 * exp(-r2 / 0.8) * exp(-b.z / 0.05) / 0.05 + 1.5 * exp(-r2 / 3.0) * exp(-b.z / 0.45) / 0.45);
+      q += uDt * c2 * abs(b.w) * (4.2 * exp(-r2 / 0.8) * exp(-b.z / 0.05) / 0.05 + 1.5 * exp(-r2 / 3.0) * exp(-b.z / 0.45) / 0.45);
     }
     vec2 rim = min(vUv, 1.0 - vUv); q *= (1.0 - 0.25 * smoothstep(0.08, 0.0, min(rim.x, rim.y))) * exp(-0.8 * uDt) * step(0.0, nmBeside(p));
     gl_FragColor = vec4(v, q, 1.0);
@@ -81,7 +84,7 @@ const CARRY = /* glsl */ `${HEAD}
     d.b = d.b * exp(-0.55 * uDt) + uDt * 1.6 * smoothstep(0.8, 6.0, fast);
     for (int i = 0; i < ${MOST}; i++) {
       if (i >= uBlowN) break;
-      vec4 b = uBlow[i]; if (b.z > 0.5) continue; vec2 o = p - b.xy; float r = length(o), to = atan(o.y, o.x), tongue = n2(vec2(to * 2.6 + b.x * 7.0, b.y)) ;
+      vec4 b = uBlow[i]; if (b.z > 0.5 || b.w < 0.0) continue; vec2 o = p - b.xy; float r = length(o), to = atan(o.y, o.x), tongue = n2(vec2(to * 2.6 + b.x * 7.0, b.y)) ;
       float ring = smoothstep(2.6 * (0.45 + tongue), 0.4, r) * exp(-b.z / 0.18) * uDt * 5.0;
       d.r += ring * 0.9 * b.w; d.g += ring * 0.4 * b.w; d.b += ring * 0.7;
     }
@@ -171,6 +174,9 @@ export class Haze {
   private now = 0;
   /** Seconds since the last blow: after a while the maps are empty and nothing is computed. */
   private quiet = 1000;
+  /** Seconds since a blow of others last moved it. */
+  private alone = 1000;
+  private readonly mine: { readonly owner: number };
   /** Bytes its maps take on the card. */
   readonly bytes: number;
 
@@ -205,6 +211,7 @@ export class Haze {
     scene.add(this.seen);
     firm(this.seen.material);
     smokes(this.seen, { at: 'vP' });
+    this.mine = feels(this.seen);
     // Its shaders are built now: at the first shot that would be felt.
     this.lay(0, 0, 40);
     this.step(1 / 60, []);
@@ -255,6 +262,24 @@ export class Haze {
     this.pass('wave', this.air[1], dt);
     this.air.reverse();
   }
+  /** What the blows of others do to this air (gl/wind.ts); they bring no dust of their own. Along a cut the air is torn at a few places. */
+  private others(): Jolt[] {
+    const found: Jolt[] = [], { x: x0, y: y0, z: across } = this.box;
+    const near = (x: number, y: number): boolean => x > x0 && y > y0 && x < x0 + across && y < y0 + across;
+    wind.each(this.mine.owner, (b, line) => {
+      if (b.age >= ACTS) return;
+      if (!line) {
+        if (near(b.x, b.z)) found.push({ x: b.x, y: b.z, age: b.age, power: -Math.min(1.2, OTHERS.wide * b.wide) });
+        return;
+      }
+      const long = Math.hypot(b.x2 - b.x, b.z2 - b.z);
+      for (let d = OTHERS.apart / 2; d < long && found.length < 6; d += OTHERS.apart) {
+        const [x, y] = [b.x + ((b.x2 - b.x) * d) / long, b.z + ((b.z2 - b.z) * d) / long];
+        if (near(x, y)) found.push({ x, y, age: b.age, power: -OTHERS.line });
+      }
+    });
+    return found;
+  }
   private carry(dt: number): void {
     this.pass('carry', this.dust[1], dt);
     this.dust.reverse();
@@ -264,12 +289,14 @@ export class Haze {
     this.now += dt;
     this.quiet = jolts.some((b) => b.age < ACTS) ? 0 : this.quiet + dt;
     if (this.quiet > 14) return;
+    const others = this.others(), all = [...others, ...jolts];
+    this.alone = others.length > 0 ? 0 : this.alone + dt;
     // A wave must not run further than about half a cell in one step.
     const most = (0.65 * this.box.z) / this.size.air / SOUND;
     this.owed += dt;
     // Some seconds after the last wave the air stands still.
-    const n = this.quiet > 2.5 ? 0 : Math.min(4, Math.ceil(this.owed / most));
-    for (let i = 0; i < n; i++) this.step(Math.min(most, this.owed / n), jolts);
+    const n = Math.min(this.quiet, this.alone) > 2.5 ? 0 : Math.min(4, Math.ceil(this.owed / most));
+    for (let i = 0; i < n; i++) this.step(Math.min(most, this.owed / n), all);
     this.owed = 0;
     // Dust is slow: every other picture is enough for it, and saves a pass.
     this.waits += dt;

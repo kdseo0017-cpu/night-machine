@@ -11,6 +11,7 @@ import type { Board } from '../../../sim/battle/battle';
 import type { Show } from '../../show';
 import type { Spot } from '../../session';
 import { GROUND_Y, WALL_H } from '../dims';
+import { wind } from '../gl/wind';
 import type { Vec3 } from '../gl/geo';
 import type { Dying, Stage } from '../fx';
 import type { LightRig } from '../lights';
@@ -48,6 +49,8 @@ const WRENCH = { short: [[0.95, 0.32], [2.2, 0.46]], long: [[0.95, 0.32], [2.5, 
 const SPECKS = { few: 46, many: 90 };
 /** Seconds from one breath of its hum to the next. */
 const HUM = 0.6;
+/** When it ends: seconds in which the smoke of others that it drew in spreads again, and in which it rises again. [Claude, for testing] */
+const AFTER = { spreads: 1.4, rises: 1.1 } as const;
 const HIT = PULSE.waves + PRESS.flight;
 /** Seconds after the shot at which they are plucked up and the field stands. */
 const OUT = HIT + PRESS.draw;
@@ -425,8 +428,10 @@ export class Pulse {
       rig.flash(x + Math.cos(g.aim) * 0.12, h + 0.42, y + Math.sin(g.aim) * 0.12, 1.1, COLD, 0.85 * k);
     }
     for (const s of this.shots) {
-      const { gun: g } = s, [x, h, y] = this.mouth(g), face = this.wings(s);
+      const { gun: g } = s, [x, h, y] = this.mouth(g), face = this.wings(s), since = s.t - s.end;
       if (face > 0.02) rig.flash(x + Math.cos(g.aim) * 0.5, h + 0.3, y + Math.sin(g.aim) * 0.5, 4.2, PALE, 3.2 * face);
+      // It pushes nothing away: it draws the smoke of others in, beats it down and holds it there until it ends.
+      if (s.t > HIT) wind.press(rig.owner, s.x, s.y, s.radius, smoothstep(HIT, OUT, s.t) * (1 - smoothstep(0, AFTER.spreads, since)), smoothstep(OUT - 0.03, OUT + 0.05, s.t) * (1 - smoothstep(0, AFTER.rises, since)));
     }
   }
 

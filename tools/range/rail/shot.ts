@@ -10,6 +10,7 @@ import type { Guest, Stage } from '../../../src/ui/look/fx';
 import { loadBake } from '../../../src/ui/look/gl/baked';
 import { LAMPS } from '../../../src/ui/look/tiers';
 import type { LightRig } from '../../../src/ui/look/lights';
+import { wind } from '../../../src/ui/look/gl/wind';
 import type { Rig } from '../../../src/ui/look/models';
 import { hash2, smoothstep } from '../../../src/ui/look/noise';
 import { buildModel, litRig } from '../../../src/ui/look/stamp';
@@ -25,6 +26,8 @@ import { burnSlot } from './slot';
 import { Trail } from './trail';
 import { LAYOUT, Wake, type WakeKind } from './wake';
 
+/** Half the width of the cut that the slug leaves in the smoke of others, in tiles. [Claude, for testing] */
+const SLIT = 0.34;
 /** Seconds: of loading, and between a shot and the next loading; the last moments of loading in which the slot blazes up. */
 export const PACE = { charge: 1.1, rest: 2.4, blaze: 0.4 };
 /** Two shots within this time share one light: it stays until the second has gone, and that one adds little of its own. */
@@ -369,6 +372,7 @@ export class RailTrial implements Guest {
     }
     for (const s of this.shots) {
       const { from, to, age } = s;
+      wind.slit(rig.owner, from, to, SLIT, age, BOW.slug);
       const long = _a.copy(to).sub(from).length();
       const way = _a.normalize();
       const lum = level(s) * s.share;
