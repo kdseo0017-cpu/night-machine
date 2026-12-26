@@ -6,8 +6,10 @@
  */
 import type { TileIndex } from '../map/types';
 import type { Board } from './battle';
-import { atHand, room } from './goods';
+import { objectDef } from './derive';
+import { amountOf, atHand, room } from './goods';
 import { ammoOf, readAmmo, type AmmoReading } from './rounds';
+import { turnsOf } from './turns';
 import type { Job, Otter, Place } from './types';
 import { approach, mayLoad, placeTiles, reachOf, type Reach } from './ways';
 import { gather, load, type Trip } from './work';
@@ -38,9 +40,18 @@ export function loadTrip(g: Board, o: Otter, { tile, item }: AmmoReading, reach:
   return gather(g, reach, to, item, Math.min(most, room(g, to, item), load(g, item)), () => true);
 }
 
-/** Is this a turret that will soon want rounds? Somebody works on it, or goods for it have come; a mere plan may wait for ever. */
-export function comesSoon(j: Job): boolean {
-  return j.layer === 'mount' && (j.kind === 'build' || j.kind === 'repair') && (j.otter >= 0 || j.done > 0 || Object.values(j.got).some((n) => n > 0));
+/**
+ * Is this a turret that will soon want rounds? Somebody works on it, goods for it have come, or all that it takes is aboard and
+ * its own by the line of plans (./turns.ts). A plan that lacks something may wait for ever.
+ */
+export function comesSoon(g: Board, j: Job): boolean {
+  if (j.layer !== 'mount' || (j.kind !== 'build' && j.kind !== 'repair')) return false;
+  if (j.otter >= 0 || j.done > 0 || Object.values(j.got).some((n) => n > 0)) return true;
+  const { gets, lacks } = turnsOf(g);
+  const lack = lacks.get(j.id);
+  if (!lack || Object.keys(lack).length > 0) return false;
+  // What is still to be made for it needs a machine that stands.
+  return Object.keys(j.cost).every((item) => amountOf(gets.get(j.id), item) >= amountOf(j.cost, item) || g.b.objects.some((o) => objectDef(g.cfg, o).device?.makes.includes(item)));
 }
 
 /**
@@ -57,7 +68,7 @@ export function heldBack(g: Board, { tile, item }: AmmoReading): number {
     const x = Number(key) === tile ? null : readAmmo(g, Number(key));
     if (x && x.shots === 0 && x.coming === 0) sum += part(g.map.mount[key]?.def ?? '');
   }
-  if (!g.b.raid) for (const j of g.b.jobs) if (comesSoon(j)) sum += part(j.def);
+  if (!g.b.raid) for (const j of g.b.jobs) if (comesSoon(g, j)) sum += part(j.def);
   return sum;
 }
 

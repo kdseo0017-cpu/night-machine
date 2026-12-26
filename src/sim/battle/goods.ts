@@ -308,11 +308,21 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
   return Math.max(0, most - amountOf(o.holds, item) - coming);
 }
 
+/** Does a turret of this base fire it, wrecks included? */
+function isAmmo(g: Board, item: string): boolean {
+  return counted(g, `is ammunition ${item}`, () => Object.values(g.map.mount).some((m) => g.cfg.weapons[m.def]?.ammo?.item === item));
+}
+
+/** What turrets fire is better off behind the walls: nobody fetches it from the open deck in a raid [ops 2026-12-26, for testing]. */
+export function ammoInside(g: Board, tile: TileIndex, item: string): boolean {
+  return g.d.inside[tile] === 1 && isAmmo(g, item);
+}
+
 /** How good a place is for an item (docs/design/work-goods-building.md, 5.4): it only ever moves to a better one. */
 export function rankOf(g: Board, tile: TileIndex, item: string): number {
   const rack = rackAt(g, tile);
   if (!rack?.accepts.includes(item)) return 0;
-  return keepsFor(g.cfg, item) !== null && objectDef(g.cfg, rack).coolDraw > 0 ? 2 : 1;
+  return (keepsFor(g.cfg, item) !== null && objectDef(g.cfg, rack).coolDraw > 0) || ammoInside(g, tile, item) ? 2 : 1;
 }
 
 /** Pieces of an item that lie around and that nobody has been promised. */

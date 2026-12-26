@@ -58,7 +58,7 @@ export function storeOf(board: Board, guns: readonly number[]): Store | null {
   const pieces = (x: (typeof all)[number]): number => Math.min(x.holds, Math.ceil((x.shots * x.holds) / x.most));
   const cut = all.filter((x) => x.shots < x.most && x.coming === 0 && isCutOff(board, x.tile));
   // As `sharedTrip` in ../sim/battle/loading.ts has it: an otter brings it no more than its part, and that it has.
-  const awaited = stock > 0 && !board.b.raid && board.b.jobs.some((j) => comesSoon(j) && ammoOf(board.cfg, j.def)?.item === first.item);
+  const awaited = stock > 0 && !board.b.raid && board.b.jobs.some((j) => comesSoon(board, j) && ammoOf(board.cfg, j.def)?.item === first.item);
   const kept = awaited && all.some((x) => x.shots < x.most && x.coming === 0 && x.pieces >= Math.ceil(x.holds * board.cfg.ammo.scarceShare) && heldBack(board, x) >= stock);
   const why = (): Silent => (cut.some((x) => x.shots === 0) ? 'cutOff' : coming > 0 || ammoLies(board, first.item) ? 'unloaded' : 'none');
   return {

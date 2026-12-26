@@ -5,7 +5,7 @@ import { hashWorld, loadWorld, saveWorld } from '../../core';
 import type { GameCommand, GameEvent } from '../types';
 import { readBattle, type Board } from './battle';
 import { fuelWorth, total } from './goods';
-import { callingTurrets } from './loading';
+import { callingTurrets, heldBack } from './loading';
 import { inMagazines, readAmmo } from './rounds';
 import { BARE, HOUSE, bench, eventsOf, give, have, objectOf, putBuilding, putObject, setAll, setAmmo, stageRaid, type Bench } from './testHelpers';
 import type { Otter } from './types';
@@ -418,6 +418,45 @@ describe('who loads it', () => {
     };
     const part = Math.ceil(FULL * B.ammo.scarceShare);
     expect([first(3 * part, 3), first(3 * FULL, 3), first(FULL, 1), first(FULL, 1, true), first(FULL, 1, true, true)]).toEqual([part, FULL, FULL, FULL, FULL - part]);
+  });
+
+  it('has rounds held back while its own goods are aboard and only wait to be brought, and not while steel lacks', () => {
+    const held = (steel: number): number => {
+      const t = make({}, { objects: [...BASE.objects, { def: 'workbench', x: 5, y: 6, turned: false }] });
+      if (steel > 0) give(t, { tile: t.at(5, 4) }, 'steel', steel);
+      t.step({ type: 'build.place', def: GUN, tile: t.at(8, 8), turned: false });
+      return heldBack(board(t), readAmmo(board(t), corner(t))!);
+    };
+    const price = RECIPES[GUN]!.takes.steel!;
+    expect([held(0), held(price - 1), held(price)]).toEqual([0, 0, Math.ceil(FULL * B.ammo.scarceShare)]);
+  });
+
+  it('has its rounds behind the walls where a rack there has room, and they stay there', () => {
+    // An open module with a rack on it beside the walled house.
+    const N = B.deck.size;
+    const inHouse = (t: Bench, item: string): number => Object.entries(t.b.stock).reduce((n, [key, goods]) => n + (board(t).d.inside[Number(key)] === 1 ? (goods[item] ?? 0) : 0), 0);
+    const base = (over: Partial<StartDef> = {}): Bench => {
+      const t = make({}, { modules: [{ x: -N, y: 0, closed: false }], doors: [{ def: 'door', x: 0, y: 4 }], ...over });
+      putObject(t, 'materialRack', -3, 3);
+      putObject(t, 'materialRack', 6, 6);
+      return t;
+    };
+    const t = base();
+    give(t, { tile: t.at(-3, 3) }, ROUND, 200);
+    give(t, { tile: t.at(-3, 3) }, 'stone', 20);
+    expect(inHouse(t, ROUND)).toBe(0);
+    t.until(() => inHouse(t, ROUND) === 200, t.seconds(4 * HOUR));
+    // What no turret fires stays where it is, and nothing goes back.
+    t.run(t.seconds(4 * HOUR));
+    expect([inHouse(t, ROUND), inHouse(t, 'stone')]).toEqual([200, 0]);
+
+    // The racks inside are full, or no turret here fires them.
+    const full = base();
+    for (const rack of full.b.objects.filter((o) => o.accepts.includes('stone') && board(full).d.inside[o.tile] === 1)) give(full, { tile: rack.tile }, 'stone', B.objects[rack.def]!.rackVolume / B.items.stone!.volume);
+    const none = base({ turrets: [{ def: MORTAR, x: 8, y: 0 }] });
+    for (const u of [full, none]) give(u, { tile: u.at(-3, 3) }, ROUND, 200);
+    for (const u of [full, none]) u.run(u.seconds(4 * HOUR));
+    expect([inHouse(full, ROUND), inHouse(none, ROUND)]).toEqual([0, 0]);
   });
 
   it('is told why it cannot', () => {
