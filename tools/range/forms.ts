@@ -39,6 +39,8 @@ interface Settings {
   beside: boolean;
   /** Turrets, a mortar and a flamethrower of the game fire as well. */
   melee: boolean;
+  /** Rockets that strike into the field of a weapon that holds a place. */
+  mate: boolean;
   /** Of a weapon that holds a place: for how long and how far. */
   seconds: number;
   radius: number;
@@ -46,7 +48,7 @@ interface Settings {
 
 const weapons = packs.flatMap((pack) => pack.weapons.map((weapon) => ({ pack, weapon })));
 const first = weapons[0]!;
-const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 40, sky: 'night', quality: 'high', slow: 1, beside: false, melee: false, ...(first.weapon.forms[0]!.numbers ?? { seconds: 3, radius: 3 }) };
+const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 40, sky: 'night', quality: 'high', slow: 1, beside: false, melee: false, mate: false, ...(first.weapon.forms[0]!.numbers ?? { seconds: 3, radius: 3 }) };
 const chosen = (): { pack: Pack; weapon: Pack['weapons'][number] } => weapons.find((w) => w.weapon.id === set.weapon) ?? first;
 const form = (): Pack['weapons'][number]['forms'][number] => {
   const { forms } = chosen().weapon;
@@ -62,6 +64,13 @@ const ROW = { 1: [3], 2: [2, 5], 4: [1, 3, 6], 8: [0, 2, 5, 7] } as const;
 /** The small turrets on the outer wall in front of them: basic ones that only shine, and a flame turret that rests. */
 const FRONT = { basic: [[1, 0], [3, 0], [6, 0]], flame: [[5, 0]] } as const;
 
+/** The weapon that fires into what the chosen one holds: where it stands, and seconds from one shot to the other. [Claude, for testing] */
+const MATE = { weapon: 'rockets', form: 'tubes', x: 7, y: 1, after: 1.3 } as const;
+const partner = weapons.find((w) => w.weapon.id === MATE.weapon);
+const paired = (): boolean => set.mate && partner !== undefined && form().numbers !== undefined && set.count === 1;
+/** For one emitter: a thick mass in front of it, as it is used, and two smaller ones that press on past it. */
+const THICK = [{ x: 4.5, y: -12, r: 4.6, share: 45 }, { x: -5, y: -12.5, r: 3.4, share: 22 }, { x: 14, y: -12.5, r: 3.4, share: 22 }];
+
 let calm = false;
 let loud = false;
 const mixer = new Mixer(Object.assign({}, ...packs.map((p) => p.sounds)));
@@ -69,6 +78,7 @@ const show = new Show(() => {}, () => {});
 const view = byId('view');
 let paint = brush();
 let trial: Trial;
+let mate: Trial | null = null;
 let arena = open();
 
 function brush(): LookPainter {
@@ -101,15 +111,15 @@ function open(): Arena {
     return Math.abs(x + 0.5 - p.x) < (across ? wide : deep) / 2 && Math.abs(y + 0.5 - p.y) < (across ? deep : wide) / 2;
   });
   // Two by two tiles stand wholly on wall (director, 2026-12-25).
-  const blocks = Array.from({ length: 81 }, (_, i): [number, number] => [i % 9, Math.floor(i / 9)]).filter(([x, y]) => wide * deep > 1 && taken(x, y));
+  const blocks = Array.from({ length: 81 }, (_, i): [number, number] => [i % 9, Math.floor(i / 9)]).filter(([x, y]) => (wide * deep > 1 && taken(x, y)) || (paired() && Math.abs(x + 0.5 - MATE.x) < 1 && Math.abs(y + 0.5 - MATE.y) < 1));
   const row = chosen().weapon.row === true;
   // For one launcher: a thick mass before it and four smaller heaps around, out of which its rockets choose.
-  const heaps = set.weapon === 'rockets' && set.count === 1 && set.crowd > 100 ? HEAPS : undefined;
+  const heaps = set.weapon === 'rockets' && set.count === 1 && set.crowd > 100 ? HEAPS : set.weapon === 'pulse' && set.count === 1 && set.crowd > 40 ? THICK : undefined;
   const behind = row && set.count < 8;
   const plan: Plan = {
     ...(heaps ? { heaps } : {}), blocks, ...(row ? { still: true } : {}),
     ...(set.weapon === 'pulse' ? { giant: [set.count === 1 ? 5 : 3, -7] as const } : {}),
-    turrets: set.melee ? MELEE.turrets : set.beside && !row ? [[wide > 1 ? 2 : 3, 0]] : [], lamps: behind ? FRONT.basic : row || set.melee ? [] : [[0, 0], [8, 0]], mortars: set.melee ? MELEE.mortars : set.beside ? [[row ? 7 : 5, 0]] : [],
+    turrets: set.melee ? MELEE.turrets : set.beside && !row ? [[wide > 1 ? 2 : 3, 0]] : [], lamps: behind ? FRONT.basic : row || set.melee ? [] : paired() ? [[0, 0], [2, 0]] : [[0, 0], [8, 0]], mortars: set.melee ? MELEE.mortars : set.beside ? [[row ? 7 : 5, 0]] : [],
     flames: set.melee ? MELEE.flames : [], idle: behind ? FRONT.flame : [], racks: behind ? [[4, 7], [5, 7]] : [], shells: row ? 6 : chosen().weapon.shells ?? 0, steps: [], waves: [],
     crowd: set.crowd, from: set.count === 8 ? ['n', 'e', 'n', 'w'] : row || set.count === 1 ? ['n'] : ['n', 'e', 'n', 'w'],
     first: row || set.count === 1 ? [7, set.crowd > 100 ? 27 : 20] : [7, 19], later: [18, 23], wide: row || set.count === 1 ? 8 : 4,
@@ -158,12 +168,28 @@ function arm(): void {
   const { pack } = chosen();
   paint.dismiss();
   paint.invite((stage) => (trial = pack.make(stage, field)));
+  mate = null;
+  if (paired()) paint.invite((stage) => (mate = partner!.pack.make(stage, field)));
   aim();
 }
 function aim(): void {
   const { deck } = arena.session.board().b;
   trial.set(set.weapon, form().id, spots().map((p) => ({ ...p, x: deck.x + p.x, y: deck.y + p.y })));
   if (form().numbers) trial.numbers?.(set);
+  mate?.set(MATE.weapon, MATE.form, [{ x: deck.x + MATE.x, y: deck.y + MATE.y, angle: -Math.PI / 2 }]);
+  mate?.wind?.(1000);
+}
+/** The partner fires a moment after the chosen one, at the same place. */
+let follow = -1;
+let due = -1;
+function shoot(at?: { x: number; y: number }): void {
+  const spot = at ?? trial.thick?.();
+  if (at) trial.place?.(at);
+  else trial.fire();
+  if (mate && spot) {
+    mate.aimFor?.(spot.x, spot.y);
+    follow = MATE.after;
+  }
 }
 
 function settle(): void {
@@ -193,6 +219,7 @@ function mark(): void {
   for (const e of document.querySelectorAll<HTMLButtonElement>('[data-set]')) e.classList.toggle('on', String(set[e.dataset.set as keyof Settings]) === e.dataset.to);
   byId('idea').textContent = form().idea;
   byId('numbers').hidden = !form().numbers;
+  byId('mate').hidden = !partner || !form().numbers;
   for (const key of ['seconds', 'radius'] as const) {
     byId<HTMLInputElement>(key).value = String(set[key]);
     byId(`${key}-now`).textContent = key === 'seconds' ? `${set.seconds}초` : `${set.radius}칸`;
@@ -232,13 +259,13 @@ function change(to: Partial<Settings>): void {
     paint.dispose();
     paint = brush();
   }
-  if (other || set.weapon !== was.weapon) {
+  if (other || set.weapon !== was.weapon || set.mate !== was.mate) {
     // Its place may be another one, so the base is opened anew before it comes.
     arena = open();
     settle();
     arm();
   }
-  if ((['weapon', 'form', 'count', 'crowd', 'quality', 'beside', 'melee'] as const).some((k) => set[k] !== was[k])) start();
+  if ((['weapon', 'form', 'count', 'crowd', 'quality', 'beside', 'melee', 'mate'] as const).some((k) => set[k] !== was[k])) start();
   else if (form().numbers) trial.numbers?.(set);
   if (set.count !== was.count) centre();
   mark();
@@ -261,7 +288,11 @@ byId('melee').addEventListener('click', () => {
   byId('melee').classList.toggle('on', set.melee);
 });
 for (const key of ['seconds', 'radius'] as const) byId(key).addEventListener('input', () => change({ [key]: Number(byId<HTMLInputElement>(key).value) }));
-byId('fire').addEventListener('click', () => trial.fire());
+byId('fire').addEventListener('click', () => shoot());
+byId('mate').addEventListener('click', () => {
+  change({ mate: !set.mate });
+  byId('mate').classList.toggle('on', set.mate);
+});
 byId('again').addEventListener('click', start);
 byId('calm').addEventListener('click', () => {
   calm = !calm;
@@ -285,8 +316,8 @@ view.addEventListener('pointerdown', (e) => {
 view.addEventListener('pointerup', (e) => {
   if (dragged > 6) return;
   const { camera } = show, x = camera.tileX(e.clientX * ratio()), y = camera.tileY(e.clientY * ratio());
+  if (trial.place) return shoot({ x, y });
   trial.aimFor?.(x, y);
-  if (trial.place) return trial.place({ x, y });
   let id = -1, best = 1.4;
   for (const [one, v] of show.monsters) {
     const far = Math.hypot(v.x - x, v.y - y);
@@ -325,6 +356,8 @@ function step(real: number, blind = false): void {
   const passed = real * set.slow;
   const { era } = session.board().b;
   era.dark = false;
+  if (due >= 0 && (due -= passed) < 0) shoot();
+  if (follow >= 0 && (follow -= passed) < 0) mate?.fire();
   const events = passed > 0 ? arena.frame(passed) : [];
   era.dark = set.sky === 'dark';
   show.handle(events as GameEvent[], session);
@@ -365,17 +398,27 @@ if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
     if (quiet !== undefined && quiet !== calm) byId('calm').click();
   },
   start,
-  fire: () => trial.fire(),
+  fire: () => shoot(),
   /** The lever: up = the guns go to sleep. */
   pull: (down: boolean) => arena.pull(down),
   load: (on: boolean) => trial.load?.(on),
-  wind: (seconds: number, apart?: number) => trial.wind?.(seconds, apart),
+  wind: (seconds: number, apart?: number) => {
+    // Two that belong together: the page tells both.
+    if (mate) due = seconds;
+    else trial.wind?.(seconds, apart);
+  },
   /** Where the next ones go that nobody points, in tiles of the base; without a place they choose. */
   mark: (x?: number, y?: number) => {
     const { deck } = arena.session.board().b;
     trial.mark?.(x === undefined || y === undefined ? null : { x: deck.x + x, y: deck.y + y });
   },
-  ready: () => trial.ready(),
+  /** Breaks every `nth` that stands there, as a blast would: to see what becomes of them. */
+  smash: (x: number, y: number, reach: number, nth = 1) => {
+    const { b } = arena.session.board();
+    const at = [...show.monsters].filter(([, v]) => Math.hypot(v.x - b.deck.x - x, v.y - b.deck.y - y) < reach);
+    field.strike(at.filter((_, i) => i % nth === 0).map(([id, v]) => ({ id, angle: Math.atan2(v.y - b.deck.y - y, v.x - b.deck.x - x), thrown: 0.5, heat: 0 })));
+  },
+  ready: () => trial.ready() && (mate?.ready() ?? true),
   film: (real: number, blind = false) => {
     filming = true;
     step(real, blind);

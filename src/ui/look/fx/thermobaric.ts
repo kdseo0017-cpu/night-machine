@@ -463,7 +463,7 @@ export class Thermobaric implements Guest {
       const [long, wide] = course.kill;
       const c = Math.cos(b.angle);
       const n = Math.sin(b.angle);
-      this.stage.scars.put(b, b.fire, b.x, b.y, long * 1.02, wide * 1.02, b.angle, 0.96 * smoothstep(0.05, 0.45, b.fire) * (1 - smoothstep(SCAR.from, SCAR.gone, b.fire)), this.glow(b), h(1, 6));
+      this.stage.scars.put(b, b.fire, b.x, b.y, long * 1.02, wide * 1.02, b.angle, 0.96 * smoothstep(0.05, 0.45, b.fire), this.glow(b), h(1, 6));
       if (b.fire > FIRES.from) for (let n = 0; n < FIRES.n; n++) {
         const [x, y, burns] = this.ember(b, n);
         if (burns > 0.02) for (let i = 0; i < 12; i++) {

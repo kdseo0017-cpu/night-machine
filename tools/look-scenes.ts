@@ -6,6 +6,8 @@
  *   night    the same at ten in the evening
  *   raid40   by night: 40 monsters have reached the walls, the lever is down
  *   raid200  the same with 200, and with flame turrets on two corners beside the mortar
+ *   flames2  by night: 40 monsters at the walls of the start 'bigRaid', with two of its flame turrets (for tools/flash-check.mjs)
+ *   flames4  the same with all four
  *   coming   the raid of 200 at the moment the first monster is on the map (for the stutter measurement)
  *   four     four modules full of things, with walls of all three steps, at noon
  *   drive    the base of the last day under way, in the afternoon
@@ -50,6 +52,19 @@ function raid(monsters: number, flames = false, coming = false): Session {
   s.send({ type: 'crew.stance', stance: 'post' });
   run(s, 90, () => s.board().b.monsters.some((m) => coming || m.role === 'strike'));
   if (!coming) run(s, 3);
+  return s;
+}
+
+function flames(count: number, monsters: number): Session {
+  const s = new Session({ seed: 8, start: 'bigRaid' });
+  run(s, 30 * 24, () => at(s, 21));
+  const { map } = s.board();
+  // Only for the picture: the others become plain turrets.
+  Object.values(map.mount).filter((m) => m.def === 'flame').slice(count).forEach((m) => (m.def = 'turret'));
+  s.send({ type: 'debug.raid', count: monsters });
+  run(s, 1);
+  s.send({ type: 'crew.stance', stance: 'post' });
+  run(s, 90, () => s.board().b.monsters.some((m) => m.role === 'strike'));
   return s;
 }
 
@@ -116,7 +131,7 @@ function drive(): Session {
   return s;
 }
 
-const SCENES: Record<string, () => Session> = { day: () => lastDay(12), night: () => lastDay(22), raid40: () => raid(40), raid200: () => raid(200, true), coming: () => raid(200, true, true), four, drive };
+const SCENES: Record<string, () => Session> = { day: () => lastDay(12), night: () => lastDay(22), raid40: () => raid(40), raid200: () => raid(200, true), coming: () => raid(200, true, true), flames2: () => flames(2, 40), flames4: () => flames(4, 40), four, drive };
 
 const [folder = 'dist/bench', ...names] = process.argv.slice(2);
 mkdirSync(folder, { recursive: true });

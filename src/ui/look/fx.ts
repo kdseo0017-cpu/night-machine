@@ -27,6 +27,7 @@ import { Jolt, type Blow } from './jolt';
 import type { LightRig } from './lights';
 import { Scars, SPOT } from './fx/scars';
 import { Soil } from './fx/soil';
+import { hourOf, Soot } from './fx/soot';
 import { hash2, smoothstep } from './noise';
 import { Strokes, type Burst } from './strokes';
 import { DAY, FLASH, HEART, type Tier } from './tiers';
@@ -218,14 +219,19 @@ export interface Dying {
   thrown: Throw;
   /** 0-1. */
   heat: number;
+  /** One that broke while a field held it (`Guest.halts`): how high its pieces hang, in tiles, and how much farther apart they are, 0-1. */
+  up?: number;
+  loose?: number;
+  /** How far the field has wrenched them, in tiles. */
+  pulled?: readonly [number, number];
 }
 /** How far a shell throws a dead one, how high (tiles), and for how many seconds. [Claude, for testing] */
 const FLING = { far: 1.5, up: 0.8, seconds: 0.45 };
 /** Where a dying one is by now: along its throw, and how high. */
-export function flung({ x, y, age, thrown }: Dying): [number, number, number] {
+export function flung({ x, y, age, thrown, up = 0, pulled: [px, py] = [0, 0] }: Dying): [number, number, number] {
   const u = Math.max(0, Math.min(1, age / FLING.seconds));
   const d = thrown.k * FLING.far * (1 - (1 - u) ** 2);
-  return [x + Math.cos(thrown.angle) * d, y + Math.sin(thrown.angle) * d, thrown.k * FLING.up * 4 * u * (1 - u)];
+  return [x + px + Math.cos(thrown.angle) * d, y + py + Math.sin(thrown.angle) * d, thrown.k * FLING.up * 4 * u * (1 - u) + up];
 }
 
 /** What the effects need to know of the machine. */
@@ -261,6 +267,8 @@ export interface Guest {
   adapt?(tier: Tier): void;
   /** Where the searchlight of the gun at (x, y) looks now instead of at its target, and how strong it is. */
   sweep?(x: number, y: number): { x: number; y: number; k: number } | null;
+  /** How fast the time of one that falls apart goes on: 0 = its pieces hang where they are. */
+  halts?(g: Dying): number;
   /** How strongly the air over it wavers: 1 = as over burning oil. (The beam and its kin say it with a number named `heat`.) */
   hotAir?(): number;
   /** 0-1, how far the lamps of the base sink for it. */
@@ -302,8 +310,7 @@ export class LookFx {
   /** Only where weapons on trial stand: the game's own marks do without. */
   private soil: Soil | null = null;
   private scars: Scars | null = null;
-  /** Seconds since the last picture that was drawn. */
-  private passedNow = 0;
+  private soot: Soot | null = null;
   calm = false;
   noShake = false;
   /** How strongly the air wavers over fire: 1 = over burning oil, and no more than that when flashes are reduced. */
@@ -498,6 +505,11 @@ export class LookFx {
     return this.noShake || this.rush > 3 ? [0, 0] : this.jolt.offset(this.calm);
   }
 
+  /** Whether the marks that lie on the ground for good are drawn: off only to measure what they cost. */
+  printed(on: boolean): void {
+    this.soil?.land.hide(!on);
+  }
+
   clear(): void {
     this.happenings = [];
     this.dying = [];
@@ -507,6 +519,7 @@ export class LookFx {
     this.blasts = [];
     this.flames.clear();
     this.soil?.clear();
+    this.soot?.clear();
     this.jolt.rest();
     this.pace = { x: 0, y: 0, speed: 0 };
   }
@@ -516,12 +529,12 @@ export class LookFx {
     this.board = board;
     this.now += dt;
     this.passed = dt;
-    this.passedNow += dt;
     this.jolt.update(dt);
-    this.soil?.update(dt, show.ground, show.passed);
+    this.soil?.update(dt, show.ground, show.passed, show.scene.heart, hourOf(board));
     for (const g of this.guests) g.update(dt, board, show);
     if (dt <= 0) return;
-    for (const list of [this.happenings, this.dying, this.shots, this.thumps, this.waves, this.blasts] as const) for (const p of list) p.age += dt;
+    for (const list of [this.happenings, this.shots, this.thumps, this.waves, this.blasts] as const) for (const p of list) p.age += dt;
+    for (const p of this.dying) p.age += dt * this.guests.reduce((least, g) => Math.min(least, g.halts?.(p) ?? 1), 1);
     this.happenings = this.happenings.filter((p) => p.age < LIFE[p.kind]);
     this.dying = this.dying.filter((p) => p.age < (kitOf(p.def).gone ?? 1.2));
     this.shots = this.shots.filter((p) => p.age < (p.echo ? 0.07 : 1.2));
@@ -635,7 +648,7 @@ export class LookFx {
     for (const p of this.blasts) this.drawBlast(p, ground);
     for (const p of this.waves) this.drawWave(p, ground, sun);
     for (const p of this.happenings) this.drawHappening(p, ground);
-    this.flames.draw(show, s, ground, machine.aboard, this.dying);
+    this.flames.draw(show, s, ground, machine.aboard, this.dying, this.scars);
     this.pilots(show);
     this.swarmDust(show, ground);
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
@@ -645,8 +658,8 @@ export class LookFx {
       g.draw(s, { ground, sun, calm: this.calm, rig });
     });
     s.owner = 0;
-    this.scars?.end(this.passedNow);
-    this.passedNow = 0;
+    this.scars?.end();
+    if (this.soil && this.board) this.soot?.update(this.board, this.soil.fell, hourOf(this.board));
     this.soil?.write();
     s.end();
     this.motes.update(view, show.ground, tier.beam * (shared.uConeN.value + shared.uFlashN.value > 0 ? 1 : 0));
@@ -1006,7 +1019,7 @@ export class LookFx {
         for (const side of [-0.075, 0.075]) s.disc(m.x + ca * 0.25 - sa * side, y, m.y + sa * 0.25 + ca * side, 0.14, 2.6, 0.4, 0.18);
         continue;
       }
-      if (eyes > 0) s.disc(m.x + Math.cos(m.want) * 0.2, ground + 0.45, m.y + Math.sin(m.want) * 0.2, 0.55, 0.036 * eyes, 0.005 * eyes, 0.0015 * eyes);
+      if (eyes > 0) s.disc(m.x + (m.held?.dx ?? 0) + Math.cos(m.want) * 0.2, ground + 0.45 + (m.held?.up ?? 0), m.y + (m.held?.dy ?? 0) + Math.sin(m.want) * 0.2, 0.55, 0.036 * eyes, 0.005 * eyes, 0.0015 * eyes);
     }
   }
 
@@ -1076,8 +1089,9 @@ export class LookFx {
   }
 
   invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
-    this.soil ??= new Soil(renderer, quality);
+    this.soil ??= new Soil(scene, renderer, quality);
     this.scars ??= new Scars(scene, this.soil);
+    this.soot ??= new Soot(scene, this.soil.land.uniforms);
     // Each has scenes of its own within the two: so everybody can tell whose a thing is (gl/veil.ts).
     const nest = (outer: THREE.Scene): THREE.Scene => {
       // Those of guests that have left are empty.
@@ -1089,7 +1103,7 @@ export class LookFx {
     };
     const guest = make({
       soil: this.soil, scars: this.scars, scene: nest(scene), over: nest(this.over), renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared,
-      shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => (this.jolt.quake = k),
+      shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => this.jolt.tremor(this.guests.indexOf(guest) + 1, k),
       hold: (seconds) => (this.held = { by: this.guests.indexOf(guest) + 1, until: this.time() + seconds }),
     });
     this.guests.push(guest);
@@ -1106,6 +1120,7 @@ export class LookFx {
     for (const g of this.guests) g.dispose();
     this.soil?.dispose();
     this.scars?.dispose();
+    this.soot?.dispose();
     this.s.dispose();
     this.motes.dispose();
     for (const c of this.clouds_) c.dispose();

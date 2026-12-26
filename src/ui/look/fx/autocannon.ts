@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { Board } from '../../../sim/battle/battle';
 import type { MonsterView, Show } from '../../show';
+import { PLOUGHED } from './scars';
 import { GROUND_Y, WALL_H } from '../dims';
 import { wind } from '../gl/wind';
 import type { Guest, Stage } from '../fx';
@@ -191,7 +192,7 @@ export class Autocannon implements Guest {
   /** For tools/range/cost.mjs. */
   readonly on: { models: RigSet; bakes: readonly { bytes: number }[] };
 
-  constructor(stage: Stage, posts: readonly Post[], private readonly harm: Harm) {
+  constructor(private readonly stage: Stage, posts: readonly Post[], private readonly harm: Harm) {
     this.models = buildModel(() => build({ cap: 8 }), (rig) => litRig(rig));
     this.models.name = 'autocannon';
     this.models.begin();
@@ -659,6 +660,7 @@ export class Autocannon implements Guest {
       s.smoke(x + (h(30) - 0.5) * 0.7 + GAS.wind[0] * b, ground + HAZE.high + 0.15 * k, z + (h(31) - 0.5) * 0.7 + GAS.wind[1] * b, wide, SOIL, 0.85 + 0.2 * h(32), HAZE.alpha * (1 - 0.5 * r.near) * (1 - k) ** 1.2 * smoothstep(0, 0.15, b), h(33) * TAU, r.seed, 0.3);
     }
     if (r.outcome === 'missed') {
+      if (main) this.stage.scars.put(r, b, x + c * 0.25, z + n * 0.25, 0.24 + 0.85 * h(21) ** 3, 0.2 + 0.4 * h(22) ** 2, r.angle + (h(23) - 0.5) * 0.9, (0.25 + 0.7 * h(24)) * smoothstep(0, 0.08, b), PLOUGHED, r.seed % 1);
       // Earth leaps up in a spout, leaning on along the way of the round.
       const life = SPOUT.life * (main ? 1 : 0.7);
       const high = (SPOUT.high[0] + (SPOUT.high[1] - SPOUT.high[0]) * h(21)) * (main ? 1 : 0.55);

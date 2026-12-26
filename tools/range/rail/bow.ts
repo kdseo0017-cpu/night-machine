@@ -7,6 +7,7 @@
  * (place, how wide, how long ago: the common push of the rocket launcher, `Push` in src/ui/look/fx/push.ts there).
  */
 import * as THREE from 'three';
+import { firm } from '../../../src/ui/look/gl/firm';
 import { smokes } from '../../../src/ui/look/gl/veil';
 import { feels, WIND_BACK, windOn } from '../../../src/ui/look/gl/wind';
 import type { LightRig } from '../../../src/ui/look/lights';
@@ -165,6 +166,7 @@ export class Bow {
   constructor(scene: THREE.Scene) {
     const o = { uniforms: this.U, vertexShader: FLAT, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false } as const;
     this.air = plane(scene, new THREE.ShaderMaterial({ ...o, name: 'bow of air', fragmentShader: AIR }), -1);
+    firm(this.air.material as THREE.ShaderMaterial);
     this.sheet = plane(scene, new THREE.ShaderMaterial({ ...o, name: 'bow of dust', fragmentShader: SHEET, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), 3);
     this.wind = feels(this.sheet);
     smokes(this.sheet, { at: 'vW', late: true, quiet: true });

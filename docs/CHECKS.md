@@ -83,4 +83,4 @@ In `dist`, by themselves the last three of each: saves by rules (`scenes`), page
   | still | anchoring, the automatic pause, being swallowed, digging, out of fuel |
   | lost | the end, with a save and without |
 - Two questions are only asked with real drawing: the frame rate of a chase (`plain`), and the limits on draw calls, triangles and lights (`look`). They are in the row for the director's file.
-- `tools/flash-check.mjs` is unchanged: by hand, for whatever shines or moves fast.
+- `tools/flash-check.mjs`: by hand, for whatever shines or moves fast. It takes a window (`--size=838x870`) and a zoom (`--view=11,-1,9`), for a fire that is harmless from afar can flash too often near by; `look-scenes` writes raids with two and four flame turrets (`flames2`, `flames4`). Its meter lies in `tools/flashes.mjs`; `tools/range/count.mjs` counts the weapons together with the same one.

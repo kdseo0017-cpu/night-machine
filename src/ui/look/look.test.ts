@@ -13,6 +13,7 @@ import { Flow, FLOW } from './flow';
 import { distance, pause } from './gaze';
 import { MAX_CONE, shared } from './gl/lit';
 import { Jolt, JOLT } from './jolt';
+import { LIMITS } from './limits';
 import { CREW, goodsOf, KIT, kitOf, stackOf } from './kit';
 import { LightRig } from './lights';
 import { LAMPS, tierAt } from './tiers';
@@ -507,6 +508,22 @@ describe('the camera push', () => {
     expect(turns.length).toBeLessThanOrEqual(3);
   });
 
+  it('of several at once takes the strongest whole and a quarter of the rest, in whatever order they come', () => {
+    const push = (...blows: number[]): number => {
+      const j = new Jolt();
+      for (const k of blows) j.hit(k, 1, 0);
+      let most = 0;
+      for (let i = 0; i < 30; i++) {
+        j.update(1 / 60);
+        most = Math.max(most, far(j, true) / JOLT.calm);
+      }
+      return most;
+    };
+    expect(push(0.1)).toBeCloseTo(0.1, 2);
+    expect(push(0.1, 0.04)).toBeCloseTo(0.1 + 0.04 * LIMITS.shake.rest, 2);
+    expect(push(0.04, 0.1)).toBeCloseTo(0.1 + 0.04 * LIMITS.shake.rest, 2);
+  });
+
   it('is nearly gone with reduced flashing', () => {
     const j = new Jolt();
     j.hit('wall', 1, 0);
@@ -524,11 +541,12 @@ describe('the camera push', () => {
       }
       return m;
     };
-    j.quake = 1;
+    j.tremor(1, 1);
+    j.tremor(2, 0);
     most(1, false);
     expect(most(2, false)).toBeGreaterThan(JOLT.quake * 0.6);
     expect(most(2, true)).toBeLessThanOrEqual(JOLT.quake * 1.5 * JOLT.calm);
-    j.quake = 0;
+    j.tremor(1, 0);
     most(0.25, false);
     expect(most(1, false)).toBeLessThan(0.002);
   });

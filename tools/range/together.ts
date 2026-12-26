@@ -2,15 +2,18 @@
  * All weapons on trial on one base (tools/range/TOGETHER.md): to see where they collide, and what they cost together. The base,
  * the crowd and the light are the game's own; no rule of the game is in it. `node tools/build.mjs together`
  */
+import { hourTicks } from '../../src/sim/battle/calendar';
 import type { GameEvent } from '../../src/sim/types';
 import { KIT } from '../../src/ui/look/kit';
 import { shelled } from '../../src/ui/look/kit/things';
 import { unpacked } from '../../src/ui/look/gl/baked';
+import { EVEN_OF } from '../../src/ui/look/gl/fire';
 import { LookPainter } from '../../src/ui/look/painter';
 import type { Quality } from '../../src/ui/painter';
 import { NO_SIGNS } from '../../src/ui/signs';
 import { Show } from '../../src/ui/show';
 import { Arena, type Plan } from './arena';
+import { FIVE, type Scene } from './five';
 import { ASH, mountOf, MOUNTS, type Id, type Mounted, type Ground } from './mounts';
 import type { Place } from './pack';
 import { BOW, bowMeets } from './rail/bow';
@@ -28,15 +31,10 @@ const PLACES: Record<Id, readonly Place[]> = {
   rail: [{ x: 16, y: 4, angle: 0 }],
   light: [{ x: 1.5, y: 6.5, angle: N }],
 };
-/** Which weapons, how many of each, and after how many seconds the first shot of each falls. */
-interface Scene {
-  name: string;
-  weapons: Partial<Record<Id, { count?: number; at: number }>>;
-  /** Seconds until all of it has been seen once. */
-  long: number;
-}
 const late = { autocannon: { count: 2, at: 1 }, thermite: { at: 2 }, rockets: { at: 2.4 }, rail: { at: 3 }, pulse: { at: 3.6 } };
 export const SCENES: Record<string, Scene> = {
+  ...FIVE,
+  near: { name: '불길, 가장 가까이', long: 8, near: true, look: [17.6, 8, -2.5], weapons: {}, guns: { turrets: [], mortars: [], flames: [[5, 0], [7, 0], [9, 0], [11, 0]] } },
   none: { name: '무기 없음', weapons: {}, long: 6 },
   ...Object.fromEntries(MOUNTS.map((m) => [m.id, { name: m.name, weapons: { [m.id]: { at: m.id === 'light' ? 6 : 1 } }, long: m.id === 'light' ? 13 : 9 }])),
   two: { name: '로켓 2대', weapons: { rockets: { count: 2, at: 1 } }, long: 9 },
@@ -59,7 +57,8 @@ let age = 0;
 const show = new Show(() => {}, () => {});
 const view = byId('view');
 const scene = (): Scene => SCENES[set.scene] ?? (SCENES.late as Scene);
-const here = (): [Id, { count?: number; at: number }][] => Object.entries(scene().weapons) as [Id, { count?: number; at: number }][];
+type Armed = NonNullable<Scene['weapons'][Id]>;
+const here = (): [Id, Armed][] => Object.entries(scene().weapons) as [Id, Armed][];
 let paint = brush();
 let mounted: { id: Id; at: number; it: Mounted }[] = [];
 let arena = open();
@@ -69,21 +68,21 @@ function brush(): LookPainter {
   show.cues = made.cues;
   return made;
 }
-function spots(id: Id, count = 1): readonly Place[] {
-  return PLACES[id].slice(0, count);
+function spots(id: Id, { count = 1, places = PLACES[id] }: Partial<Armed> = {}): readonly Place[] {
+  return places.slice(0, count);
 }
 
 function open(): Arena {
   const block: [number, number][] = [];
-  for (const [id, { count }] of here()) for (const p of spots(id, count)) {
+  for (const [id, armed] of here()) for (const p of spots(id, armed)) {
     if (id === 'rail') for (const dx of [-2, -1, 0]) for (const dy of [-1, 0]) block.push([p.x + dx, p.y + dy]);
     else if (mountOf(id).tiles[0] === 2) for (const dx of [-1, 0]) for (let dy = 0; dy < mountOf(id).tiles[1]; dy++) block.push([p.x + dx, p.y - mountOf(id).tiles[1] / 2 + dy]);
   }
   const plan: Plan = {
-    modules: [{ x: 9, y: 0, closed: true }], blocks: block, quiet: true, shove: 1,
-    turrets: [], lamps: [[0, 0], [8, 0], [17, 0], [17, 8]], mortars: [], flames: [], shells: 5, steps: [], waves: [],
+    modules: [{ x: 9, y: 0, closed: true }], blocks: block, quiet: !scene().guns, shove: 1,
+    turrets: [], lamps: scene().guns ? [] : [[0, 0], [8, 0], [17, 0], [17, 8]], mortars: [], flames: [], ...scene().guns, shells: 5, steps: [], waves: [],
     crowd: set.crowd, from: ['n'],
-    heaps: [{ x: 4.5, y: -9, r: 4.5, share: 60 }, { x: 14, y: -9.5, r: 4.5, share: 60 }, { x: 27, y: 4, r: 4, share: 45 }, { x: -5, y: -7, r: 2.5, share: 18 }, { x: 22, y: -7, r: 2.5, share: 17 }],
+    heaps: scene().heaps ?? [{ x: 4.5, y: -9, r: 4.5, share: 60 }, { x: 14, y: -9.5, r: 4.5, share: 60 }, { x: 27, y: 4, r: 4, share: 45 }, { x: -5, y: -7, r: 2.5, share: 18 }, { x: 22, y: -7, r: 2.5, share: 17 }],
     room: [{ def: 'heart', x: 3, y: 3, turned: false }, { def: 'fuelTank', x: 6, y: 4, turned: true }, { def: 'smelter', x: 6, y: 6, turned: false }, { def: 'materialRack', x: 10, y: 6, turned: false }, { def: 'materialRack', x: 12, y: 6, turned: false }, { def: 'bed', x: 11, y: 3, turned: false }],
     otters: [[4, 7], [10, 4], [13, 7]],
   };
@@ -156,8 +155,10 @@ function begin(): void {
   paint.settle(arena.session);
   const { deck } = arena.session.board().b;
   for (const { id, at, it } of mounted) {
-    it.set(spots(id, scene().weapons[id]?.count), deck);
+    const armed = scene().weapons[id];
+    it.set(spots(id, armed), deck);
     it.wind(at);
+    if (armed?.aim) it.aimFor?.(...armed.aim, deck);
   }
   arena.pull(true);
   mark();
@@ -168,7 +169,12 @@ function look(across: number, x: number, y: number): void {
 }
 function centre(): void {
   show.centre(arena.session);
-  look(25 * Math.max(1, innerWidth / Math.max(1, innerHeight)), 10, -2);
+  const across = innerWidth / Math.max(1, innerHeight);
+  // As much is seen up and down in a narrow window as in a wide one.
+  const [wide, x, y] = scene().look ?? [40, 10, -2];
+  // As near as the game lets one go.
+  if (scene().near) return look(11, x, y);
+  look(wide * Math.max(0.625, across / 1.6), x, y);
 }
 
 function change(to: Partial<Settings>): void {
@@ -181,8 +187,11 @@ function change(to: Partial<Settings>): void {
   }
   if (other || set.scene !== was.scene) arm();
   begin();
+  if (set.scene !== was.scene) centre();
 }
 
+/** The marks that lie on the ground for good are left out: what do they cost? */
+let bare = false;
 let unseen = 0;
 function step(real: number, blind = false): void {
   const { session } = arena;
@@ -210,6 +219,8 @@ function step(real: number, blind = false): void {
 function mark(): void {
   for (const e of document.querySelectorAll<HTMLButtonElement>('[data-set]')) e.classList.toggle('on', String(set[e.dataset.set as keyof Settings]) === e.dataset.to);
   byId('calm').classList.toggle('on', calm);
+  byId('land').classList.toggle('on', bare);
+  paint.fx.printed(!bare);
 }
 for (const [id, { name }] of Object.entries(SCENES)) {
   const e = document.createElement('button');
@@ -229,6 +240,10 @@ function quiet(on: boolean): void {
 byId('fold').addEventListener('click', () => byId('panel').classList.toggle('folded'));
 byId('again').addEventListener('click', begin);
 byId('calm').addEventListener('click', () => quiet(!calm));
+byId('land').addEventListener('click', () => {
+  bare = !bare;
+  mark();
+});
 const ratio = (): number => show.camera.width / Math.max(1, innerWidth);
 view.addEventListener('pointerdown', (e) => view.setPointerCapture(e.pointerId));
 view.addEventListener('pointermove', (e) => {
@@ -269,43 +284,79 @@ const middle = (all: readonly number[]): number => sorted(all)[Math.floor(all.le
 const worst = (all: readonly number[]): number => sorted(all)[Math.max(0, Math.ceil(all.length * 0.99) - 1)] ?? 0;
 
 const picture = (): Promise<number> => new Promise((done) => requestAnimationFrame(done));
-/** Plays the scenes one after another in this window and says how fast they ran. */
+const QUALITIES = { high: '높음', low: '보통', light: '가볍게' } as const;
+const say = (text: string): void => {
+  byId('now').textContent = text;
+  byId('now').hidden = text === '';
+};
+/** One scene at real speed, in lines for a person. */
+async function run(quality: Quality, id: string, name: string, stopped: () => boolean): Promise<string | null> {
+  change({ quality, scene: id, sky: 'night' });
+  // Every start builds the weapons anew: their sheets have to be there, and every shader has to be built, before the clock runs.
+  for (let i = 0; !ready() || i < 40; i++) {
+    if (stopped()) return null;
+    step(0);
+    await picture();
+  }
+  paint.time(true, 1);
+  const [all, script]: [number[], number[]] = [[], []];
+  let then = await picture();
+  for (const end = then + scene().long * 1000; then < end && !stopped();) {
+    const from = performance.now();
+    step(Math.min(0.1, (all.at(-1) ?? 16) / 1000));
+    const ms = performance.now() - from;
+    script.push(ms);
+    const at = await picture();
+    all.push(at - then);
+    paint.paced((at - then) / 1000, ms / 1000);
+    then = at;
+  }
+  const { cardMs, drawCalls } = paint.counts();
+  paint.time(false);
+  if (stopped() || all.length < 2) return null;
+  const canvas = [...view.querySelectorAll('canvas')].find((c) => c.getContext('webgl2'));
+  const whole = (v: number): string => v.toFixed(0), one = (v: number): string => v.toFixed(1);
+  const mean = all.reduce((p, q) => p + q, 0) / all.length;
+  return `${QUALITIES[quality]} ${name}: 1초에 ${whole(1000 / mean)}장, 느린 1% ${whole(1000 / worst(all))}장, 가장 긴 장 ${whole(Math.max(...all))}ms, 계산 ${one(middle(script))}/${one(worst(script))}ms, 그래픽카드 ${cardMs === null ? '-' : `${one(cardMs)}ms`}, 그리기 ${drawCalls}번, 그림 ${canvas?.width}×${canvas?.height}`;
+}
+/** Plays the five scenes one after another in this window and says how fast they ran. */
 async function measure(): Promise<void> {
   filming = true;
+  let why = '';
+  const stop = (e: Event): void => {
+    if (e.type === 'visibilitychange' ? document.hidden : (e as KeyboardEvent).key === 'Escape') why ||= document.hidden ? '창이 가려져서 멈췄습니다. 처음부터 다시 재 주세요.' : '멈췄습니다.';
+  };
+  addEventListener('keydown', stop);
+  document.addEventListener('visibilitychange', stop);
   byId('panel').hidden = true;
+  byId('result').hidden = true;
   const was = { ...set };
   const rows: string[] = [];
-  for (const quality of ['high', 'low', 'light'] as const) for (const id of ['none', 'two', 'late', 'all']) {
-    change({ quality, scene: id, sky: 'night' });
-    while (!ready()) {
-      step(0);
-      await picture();
-    }
-    for (let i = 0; i < 30; i++) {
-      step(0);
-      await picture();
-    }
-    begin();
-    paint.time(true, 1);
-    const [all, script]: [number[], number[]] = [[], []];
-    let then = await picture();
-    for (const end = then + scene().long * 1000; then < end;) {
-      const from = performance.now();
-      step(Math.min(0.1, (all.at(-1) ?? 16) / 1000));
-      script.push(performance.now() - from);
-      const at = await picture();
-      all.push(at - then);
-      then = at;
-    }
-    const { cardMs, drawCalls, bakedMB } = paint.counts();
-    paint.time(false);
-    const f = (v: number): string => v.toFixed(1);
-    rows.push(`<tr><td>${{ high: '높음', low: '보통', light: '가볍게' }[quality]}, ${scene().name}</td><td>${f(1000 / (all.reduce((p, q) => p + q, 0) / all.length))}</td><td>${f(worst(all))}</td><td>${f(Math.max(...all))}</td><td>${f(middle(script))}</td><td>${f(worst(script))}</td><td>${cardMs === null ? '-' : f(cardMs)}</td><td>${drawCalls}</td><td>${f(bakedMB)}</td></tr>`);
+  type Job = readonly [Quality, string, string, number];
+  const jobs: Job[] = (Object.keys(QUALITIES) as Quality[]).flatMap((quality) => Object.entries(FIVE).map(([id, s]): Job => [quality, id, s.name.slice(0, 1), 4]));
+  // What the calmer fire of the flame turrets costs where it costs most.
+  for (const n of [1, 2, 4]) jobs.push(['light', 'near', `불길 가까이 ${n}겹`, n]);
+  const layers = EVEN_OF.value;
+  for (const [i, [quality, id, name, n]] of jobs.entries()) {
+    EVEN_OF.value = n;
+    say(`${i + 1} / ${jobs.length} · 화질 ${QUALITIES[quality]} · ${SCENES[id]?.name} · 그만두려면 Esc`);
+    const row = await run(quality, id, name, () => why !== '');
+    if (row === null) break;
+    rows.push(row);
   }
+  removeEventListener('keydown', stop);
+  document.removeEventListener('visibilitychange', stop);
+  say('');
+  EVEN_OF.value = layers;
   change(was);
   const gl = document.createElement('canvas').getContext('webgl2');
   const info = gl?.getExtension('WEBGL_debug_renderer_info');
-  byId('result').innerHTML = `<b>결과</b><p>${info && gl ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)).replace(/[<&]/g, '') : ''} · ${show.camera.width}×${show.camera.height}</p><table><tr><th>장면</th><th>1초에 몇 장</th><th>느린 1% (ms)</th><th>가장 긴 장 (ms)</th><th>계산 (ms)</th><th>계산 느린 1%</th><th>그래픽카드 (ms)</th><th>그리기 횟수</th><th>그림 (MB)</th></tr>${rows.join('')}</table><p>이 화면을 찍어 보내 주세요. 눌러서 닫습니다.</p>`;
+  byId<HTMLTextAreaElement>('lines').value = [
+    `나이트머신 무기 다섯 장면 속도${why ? ` (${why})` : ''}`,
+    `그래픽카드: ${info && gl ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '알 수 없음'}`,
+    `창: ${innerWidth}×${innerHeight}, 배율 ${devicePixelRatio}`, ...rows,
+  ].join('\n');
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
   byId('result').hidden = false;
   byId('panel').hidden = false;
   filming = false;
@@ -313,7 +364,13 @@ async function measure(): Promise<void> {
   requestAnimationFrame(frame);
 }
 byId('measure').addEventListener('click', () => void measure());
-byId('result').addEventListener('click', () => (byId('result').hidden = true));
+byId('close').addEventListener('click', () => (byId('result').hidden = true));
+byId('copy').addEventListener('click', () => {
+  const lines = byId<HTMLTextAreaElement>('lines');
+  lines.select();
+  const done = (): void => void (byId('copy').textContent = '복사했습니다');
+  navigator.clipboard.writeText(lines.value).then(done, () => document.execCommand('copy') && done());
+});
 
 arm();
 begin();
@@ -322,13 +379,30 @@ if (!FILM) requestAnimationFrame(frame);
 
 /** For the tools. */
 (globalThis as Record<string, unknown>).range = {
+  // The hour changes, everything else goes on: the morning after a raid.
+  sky: (sky: Settings['sky']) => void (set.sky = sky),
+  /** So many hours go by at once. */
+  hours: (n: number) => {
+    const { clock, config } = arena.session.board();
+    clock.tick += Math.round(n * hourTicks(config));
+  },
   scenes: Object.fromEntries(Object.entries(SCENES).map(([id, s]) => [id, s.long])),
+  five: FIVE,
   set: (to: Partial<Settings> & { calm?: boolean }) => {
     const { calm: on, ...rest } = to;
     if (on !== undefined) quiet(on);
     change(rest);
   },
   scene: () => set.scene,
+  bare: (on: boolean) => {
+    bare = on;
+    mark();
+  },
+  layers: (n: number) => (EVEN_OF.value = n),
+  /** The same moment under another sky; nothing starts again. */
+  under: (sky: Settings['sky']) => {
+    set.sky = sky;
+  },
   /** Megabytes of every sheet on the graphics card. */
   sheets: () => [...unpacked].filter(([, n]) => n > 0).map(([name, n]) => [name, n / 1048576]),
   /** A scene of one's own: which weapons, and when each fires first. */

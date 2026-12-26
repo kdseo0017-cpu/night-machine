@@ -11,6 +11,7 @@
  * claude/weapons-thermite). [All numbers: Claude, for testing]
  */
 import * as THREE from 'three';
+import { firm } from '../gl/firm';
 import { smokes } from '../gl/veil';
 import { GROUND_Y } from '../dims';
 import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
@@ -208,6 +209,7 @@ export class Haze {
     this.seen.renderOrder = order;
     this.seen.visible = false;
     scene.add(this.seen);
+    firm(this.seen.material);
     smokes(this.seen, { at: 'vP' });
     this.mine = feels(this.seen);
     // Its shaders are built now: at the first shot that would be felt.

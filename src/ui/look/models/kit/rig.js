@@ -23,7 +23,7 @@ function depthMaterial(uniforms) {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${RIG_PARS}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nnmRigFetch();\n${RIG_MOVE}`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nnmRigFetch();\n${RIG_MOVE}\ntransformed *= step( 0.5, texelFetch( uRigTex, ivec2( int( uRigAt.y + 0.5 ), gl_InstanceID ), 0 ).w ); // shade( false )`);
   };
   d.customProgramCacheKey = () => 'nm-rig-depth';
   return d;
@@ -108,6 +108,8 @@ export class Rig extends THREE.InstancedMesh {
   /** How strongly glow channel ch (1..) shines. */
   glow(ch, level) { this.row[this.bones.length * 12 + ch - 1] = level; return this; }
   tint(t, r, g, b) { const o = (this.uniforms.uRigAt.value.y + t) * 4, w = this.row; w[o] = r; w[o + 1] = g; w[o + 2] = b; return this; }
+  /** Whether this copy throws a shadow; it does unless told otherwise. */
+  shade(on) { this.row[this.uniforms.uRigAt.value.y * 4 + 3] = on ? 1 : 0; return this; }
   tintA(t, c) { return this.tint(t, c[0], c[1], c[2]); }
 
   /** Work out where every part is and store the copy. */

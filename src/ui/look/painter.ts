@@ -4,6 +4,7 @@
  * only when the map changes (deck.ts, lightmap.ts), light comes from lights.ts, and what happens in a fight from fx.ts.
  */
 import * as THREE from 'three';
+import { firmBase, firmLook } from './gl/firm';
 import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { homePower } from '../../sim/battle/devices';
@@ -170,6 +171,7 @@ export class LookPainter implements Painter {
   options(o: PainterOptions): void {
     this.calm = o.calmFlash;
     this.fx.calm = o.calmFlash;
+    this.post.guard.calm = o.calmFlash;
     this.fx.noShake = o.noShake;
     this.world.joinSteps = o.joinSteps;
   }
@@ -441,6 +443,7 @@ export class LookPainter implements Painter {
     if (shape !== this.shape) this.goOn(true);
     this.shape = shape;
     this.pods.layout(hull);
+    firmBase((x, y) => hull.has(x, y), d.width, d.height);
     const rects = rectsOf(hull, MAX_HULL);
     shared.uHull.value.forEach((v, i) => {
       const r = rects[Math.min(i, rects.length - 1)];
@@ -475,6 +478,7 @@ export class LookPainter implements Painter {
     camera.position.set(x, look.flat * EYE, y + look.lift * EYE);
     camera.lookAt(x, 0, y);
     camera.updateMatrixWorld();
+    firmLook(camera);
     const e = camera.matrixWorld.elements;
     shared.uCamRight.value.set(e[0] as number, e[1] as number, e[2] as number);
     shared.uCamUp.value.set(e[4] as number, e[5] as number, e[6] as number);

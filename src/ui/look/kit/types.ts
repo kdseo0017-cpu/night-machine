@@ -116,10 +116,14 @@ export interface KitState {
   /** Strikers: seconds until the blow lands, and between two blows. */
   left: number;
   every: number;
-  /** Monsters: how much the eyes glow; how far a field presses it down, and the pale light that runs over its back, 0-1. */
+  /** Monsters: how much the eyes glow; how far a field presses it into the ground, or has lifted it off (its limbs hang; of a broken one: its pieces are farther apart), and the pale light on its back, 0-1. */
   eyes: number;
   pressed: number;
+  lifted: number;
   sheen: number;
+  /** How hard it is wrenched, 0-1, and which way on the map: its limbs trail behind. */
+  pull: number;
+  pullTo: number;
   /** Otters: how it bears itself for want of sleep or food, or ''. */
   mood: '' | 'tired' | 'hungry';
   /** Otters: in combat gear; the colour of the scarf. */
@@ -202,7 +206,7 @@ export type KitModule = KitShape | KitThing;
 /** Puts a state back to rest, so that one object can be filled for thing after thing. */
 export function rest(s: KitState): KitState {
   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = s.taken = 0;
-  s.heat = s.pressed = s.sheen = s.slack = s.busy = s.warm = s.wither = s.worn = 0;
+  s.heat = s.pressed = s.lifted = s.sheen = s.pull = s.pullTo = s.slack = s.busy = s.warm = s.wither = s.worn = 0;
   s.opened = s.fitted = -1;
   s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
   s.works = s.off = s.used = s.geared = s.bandaged = s.slung = s.digs = false;

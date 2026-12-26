@@ -22,6 +22,7 @@ import { RELIEF_PARS, VS } from '../gl/relief';
 import { GROUND_Y } from '../dims';
 import { DAY, SUN_DIR } from '../tiers';
 import { hash2, smoothstep } from '../noise';
+import { LAND_FRAG, LAND_VERT } from './land';
 import { lies, smokes } from '../gl/veil';
 import { feels, WIND_BACK, windOn } from '../gl/wind';
 import { SOIL_PARS, type Blow, type Soil } from './soil';
@@ -38,6 +39,9 @@ const MOST = 18;
 const ROWS = 1200;
 /** Seconds a map is kept after the shot: until the last black iron has faded out. */
 const LASTS = 17;
+const FADES = 3;
+/** In how many steps it goes over to the land at the end (land.ts). */
+const STEPS = 8;
 /** How deep a crater lies for iron that runs, in tiles of the bed; and how much of a blow's reach is laid bare. */
 const DENT = 0.16;
 const HOLE = 0.62;
@@ -237,19 +241,38 @@ const SEEN = /* glsl */ `
     #endif
   }`;
 const GROUND_V = /* glsl */ `
+  #ifdef PRINT
+  ${LAND_VERT}
+  varying vec2 vLand;
+  #endif
   uniform vec3 uCamPos; uniform vec3 uAir; uniform vec2 uOff; varying vec3 vRay; flat varying vec3 vFwd; flat varying vec3 vUp; flat varying vec3 vStep;
   void main() {
     mat3 v = mat3(viewMatrix); vUp = vec3(v[0].y, v[1].y, v[2].y); vFwd = -vec3(v[0].z, v[1].z, v[2].z);
     vec2 g = uAir.xy + (position.xy * 0.5 + 0.5) * uAir.z; vec3 p = vec3(g.x - uOff.x, ${GROUND_Y.toFixed(2)}, g.y - uOff.y);
+    #ifdef PRINT
+    vLand = g; gl_Position = nmOnLand(p.xz);
+    #else
     vRay = p - vFwd * dot(p - uCamPos, vFwd);
     mat4 m = projectionMatrix * viewMatrix; vStep = vec3(m[0].x, m[1].y, m[2].y) * 0.5;
     gl_Position = m * vec4(p, 1.0); gl_Position.z = 0.0;
+    #endif
   }`;
 const glsl3 = (r: number, g: number, b: number): string => `vec3(${[r, g, b].map((v) => v.toFixed(4)).join(', ')})`;
 /** What falls on level ground on a clear day, and what of it comes straight from the sun: the dark plates are painted for that light. */
 const NOON = glsl3(DAY.hemiSky.r + DAY.sun.r * SUN_DIR.y, DAY.hemiSky.g + DAY.sun.g * SUN_DIR.y, DAY.hemiSky.b + DAY.sun.b * SUN_DIR.y);
 const SUN = glsl3(DAY.sun.r, DAY.sun.g, DAY.sun.b);
+/** What the land makes of that light where it is level (land.ts): iron printed there has to look as it did. */
+const LEVEL = glsl3(DAY.hemiSky.r * 0.7 + DAY.sun.r * SUN_DIR.y, DAY.hemiSky.g * 0.7 + DAY.sun.g * SUN_DIR.y, DAY.hemiSky.b * 0.7 + DAY.sun.b * SUN_DIR.y);
 const GROUND_F = /* glsl */ `
+  #ifdef PRINT
+  #define NM_LIVE 0.0
+  #else
+  #define NM_LIVE 1.0
+  #endif
+  #ifdef PRINT
+  ${LAND_FRAG}
+  uniform vec2 uSteps; varying vec2 vLand; // how much of it lay here still, and how much does now: the rest goes over to the land
+  #endif
   ${SEEN}
   ${IRON}
   ${RELIEF_PARS}
@@ -260,6 +283,9 @@ const GROUND_F = /* glsl */ `
   bool nmConeMiss(vec3 p, int i) { vec3 v = p - uConeApex[i].xyz; float ahead = dot(v, uConeAxis[i].xyz); return ahead < -1.5 || ahead > uConeApex[i].w + 1.5 || (uConeLow[i] < 0.5 && (ahead <= 0.0 || ahead * ahead < uConeAxis[i].w * uConeAxis[i].w * dot(v, v))); }
   // The light that really falls there, 1 = as on a clear day: all of it, and what glances off a slope. Slag and cold iron have none of their own.
   void falls(vec3 p, vec3 n, out vec3 even, out vec3 slant) {
+    #ifdef PRINT
+    even = vec3(1.0); slant = vec3(0.0);
+    #else
     even = uAmbient + uSunCol * max(uSunDir.y, 0.0); slant = uSunCol * smoothstep(0.18, 0.98, dot(n, uSunDir));
     for (int i = 0; i < ${MAX_FLASH}; i++) {
       if (i >= uFlashN) break;
@@ -271,24 +297,39 @@ const GROUND_F = /* glsl */ `
       vec3 v; vec3 k = uConeCol[i].rgb * nmConeAtt(p, i, v); even += k * max(v.y, 0.0); slant += k * smoothstep(0.18, 0.98, dot(n, v));
     }
     even /= ${NOON}; slant /= ${SUN};
+    #endif
   }
   // loose earth: lumps of three sizes, round on top and with dark gaps between them
   float lumps(vec2 p) { vec2 i = floor(p), f = fract(p); float top = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y); float k = h2(i + o + 23.0); vec2 v = o + vec2(h2(i + o), h2(i + o + 41.0)) - f; top = max(top, k * (1.0 - dot(v, v) / (0.06 + 0.8 * k * k))); } return sqrt(top); }
   float clods(vec2 p) { p += (vec2(n2(p * 5.0), n2(p * 5.0 + 7.0)) - 0.5) * 0.16; vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * p, r = mat2(0.28, 0.96, -0.96, 0.28) * p; return max(lumps(q * 2.9) * 0.62 * smoothstep(0.5, 0.7, n2(p * 1.5 + 50.0)), max(lumps(r * 5.6 + 3.0) * 0.5, lumps(q * 10.0 + 9.0) * 0.36)) + n2(p * 1.7 + 20.0) * 0.22 + n2(r * 21.0) * 0.14; }
   varying vec3 vRay; flat varying vec3 vFwd; flat varying vec3 vUp; flat varying vec3 vStep;
   void main() {
+    #ifdef PRINT
+    vec2 W = vLand; float high = 0.0, beside = 1.0; vec3 P = vec3(W.x - uOff.x, ${GROUND_Y.toFixed(2)}, W.y - uOff.y), lean = vec3(0.0, 1.0, 0.0); float shine = 0.0;
+    #else
     vec2 uv = gl_FragCoord.xy / uScreen, tx = 1.0 / uScreen; float d0 = deep(uv);
     vec3 P = vRay + vFwd * d0; float high = P.y - ${GROUND_Y.toFixed(2)}, beside = nmBeside(P.xz), aboard = smoothstep(-1.3, -0.1, beside);
     vec2 W = P.xz + uOff;
+    #endif
     vec2 at = (W - uAir.xy) / uAir.z; if (min(at.x, at.y) < 0.0 || max(at.x, at.y) > 1.0) discard;
+    #ifdef PRINT
+    vec4 L = vec4(0.0); float eaten = 0.0;
+    #else
     vec4 L = texture2D(tL, at); vec2 in4 = min(at, 1.0 - at); L *= smoothstep(0.0, 0.2, min(in4.x, in4.y));
-    float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(P.xz)); vec3 c = vec3(0.0); float cover = 0.0;
+    float eaten = uEat * smoothstep(uEatBand.x, uEatBand.y, nmAway(P.xz));
+    #endif
+    vec3 c = vec3(0.0); float cover = 0.0;
     vec2 mu = (W - uBox.xy) / uBox.z; bool in3 = min(mu.x, mu.y) > 0.0 && max(mu.x, mu.y) < 1.0;
     vec4 m = in3 ? metal(mu) : vec4(0.0);
+    // what was laid bare may reach over the edge of the map: there it runs out unevenly
+    vec2 rest = min(mu, 1.0 - mu); m.a *= smoothstep(0.0, 0.1, min(rest.x, rest.y) - 0.05 * n2(W * 0.9 + 60.0));
     vec2 baked2 = texture2D(tS, at).ba; float G = baked2.x;
+    // and only where the iron has scorched the ground: beyond that the crater is another's to show (scars.ts)
+    m.a *= smoothstep(0.08, 0.4, baked2.y + 0.3 * (n2(W * 1.9 + 44.0) - 0.5));
     // its rim is torn: bays run in, tongues run out
     if (G > 0.004) { float bay = smoothstep(0.34, 0.7, n2(W * 1.15 + 31.0) * 0.62 + n2(W * 2.7 + 7.0) * 0.38) * (1.0 - smoothstep(0.6, 1.0, G)); G = max(G - 0.44 * bay, 0.0) / (1.0 - 0.44 * bay); }
     if (max(max(L.r, m.a), max(G, baked2.y)) < 0.004) discard;
+    #ifndef PRINT
     if (L.r > 0.004 && aboard > 0.0) {
       float r1 = deep(uv + vec2(tx.x, 0.0)), l1 = deep(uv - vec2(tx.x, 0.0)), t1 = deep(uv + vec2(0.0, tx.y)), b1 = deep(uv - vec2(0.0, tx.y));
       float gx = abs(r1 - d0) < abs(d0 - l1) ? r1 - d0 : d0 - l1, gy = abs(t1 - d0) < abs(d0 - b1) ? t1 - d0 : d0 - b1, px = tx.x / vStep.x;
@@ -320,13 +361,19 @@ const GROUND_F = /* glsl */ `
       // rock and wall faces turned toward it glow back warm
       c = albedo * L.rgb * side * aboard * mix(vec3(1.0), vec3(2.6, 1.7, 0.95), stone * (1.0 - top)); c /= 1.0 + 0.5 * max(c.r, max(c.g, c.b));
     }
+    #endif
     if (baked2.y > 0.01 && beside > -0.02) {
       // scorched sand: dark tongues that reach out from the middle, no two of the same length
       vec2 o = W - uBox.xy - 0.5 * uBox.z; float a = atan(o.y, o.x), far = length(o);
       float tongue = n2(vec2(a * 3.4 + 20.0, far * 0.35)) * 0.55 + n2(vec2(a * 9.0 + 60.0, far * 0.6)) * 0.3 + n2(W * 5.0) * 0.15;
       // its edge is sharp, and soft where a crater of others touches it
       vec2 so = (P.xz + uSoilAt.xy) * SOIL_TILE; float by = 0.0; for (int i = 0; i < 4; i++) { float t = float(i) * 1.5708 + 0.6; by = max(by, textureLod(uSoil, so + vec2(cos(t), sin(t)) * 0.9 * SOIL_TILE, 0.0).g); }
-      float wide = 0.2 * smoothstep(0.03, 0.4, by), black = smoothstep(0.47 - wide, 0.63 + wide, min(baked2.y, 1.0) * 0.75 + tongue * 0.62 - 0.12) * smoothstep(0.02, 0.2, baked2.y) * (1.0 - smoothstep(0.06, 0.2, high)) * uFade * 0.66;
+      float wide = 0.2 * smoothstep(0.03, 0.4, by), burns = min(baked2.y, 1.0) * 0.75 + tongue * 0.62 - 0.12;
+      #ifdef PRINT
+      // what stays is no outline: it thins out in blotches and grains
+      wide = 0.27; burns += (n2(W * 1.3 + 17.0) - 0.5) * 0.36 + (n2(W * 3.7 + 5.0) - 0.5) * 0.26 + (n2(W * 8.0) - 0.5) * 0.18 - 0.05;
+      #endif
+      float black = smoothstep(0.47 - wide, 0.63 + wide, burns) * smoothstep(0.02, 0.2, baked2.y) * (1.0 - smoothstep(0.06, 0.2, high)) * uFade * 0.66;
       c *= 1.0 - black; cover = black;
     }
     vec3 even = vec3(0.0), slant = vec3(0.0);
@@ -345,6 +392,9 @@ const GROUND_F = /* glsl */ `
         n = normalize(vec3(textureLod(tM, mu - t.xy, 0.0).r - textureLod(tM, mu + t.xy, 0.0).r, 0.12 / uBox.z, textureLod(tM, mu - t.yx, 0.0).r - textureLod(tM, mu + t.yx, 0.0).r));
       }
       falls(P, n, even, slant);
+      #ifdef PRINT
+      lean = n;
+      #endif
     }
     if (G > 0.01 && beside > -0.02) {
       // burnt black, in plates; it glows only in the thin cracks between them, some alive and some out, and that wanders
@@ -355,7 +405,7 @@ const GROUND_F = /* glsl */ `
       // never thinner than a dot of the picture: then dimmer instead
       float wide = 0.008 + 0.026 * alive * G * n2(W * 3.1 + 60.0) * 1.6, seen = max(wide, dot1), crack = (1.0 - smoothstep(seen * 0.4, seen * 1.5, gap)) * min(1.0, 0.35 + 0.65 * wide / seen);
       crack = max(crack, 0.5 * (1.0 - smoothstep(0.004, 0.012 + dot1 * 0.5, fine)) * alive) * smoothstep(0.1, 0.65, G) * (0.16 + 0.94 * alive);
-      float low = 1.0 - smoothstep(0.06, 0.2, high), baked = low * smoothstep(0.03, 0.3, G) * uFade, k = clamp(crack, 0.0, 1.0);
+      float low = 1.0 - smoothstep(0.06, 0.2, high), baked = low * smoothstep(0.03, 0.3, G) * uFade, k = NM_LIVE * clamp(crack, 0.0, 1.0);
       vec3 ember = mix(vec3(1.35, 0.36, 0.045), vec3(0.5, 0.165, 0.022), smoothstep(0.0, 0.65, ebb)) * k * sqrt(k) * (1.0 - smoothstep(0.6, 1.0, ebb)) + vec3(0.7, 0.55, 0.2) * pow(k, 6.0) * (1.0 - smoothstep(0.0, 0.35, ebb));
       // the plates themselves: soot and slag, a breath of dull red while they are fresh
       vec3 slag = vec3(0.013, 0.0115, 0.011) * even * (0.6 + 1.1 * n2(W * 9.0)) + vec3(0.03, 0.006, 0.002) * G * (1.0 - smoothstep(1.2, 3.0, uAge));
@@ -363,13 +413,17 @@ const GROUND_F = /* glsl */ `
     }
     if (dug > 0.0 && beside > -0.02) {
       // The hole: dark earth thrown about, darkest at the bottom and under the edge of the crust that stands toward the sun.
-      float h0 = clods(W), low = 1.0 - smoothstep(0.06, 0.2, high), crust = textureLod(tM, mu + uSunDir.xz * 0.16 / uBox.z, 0.0).r, shade = 1.0 - 0.75 * smoothstep(0.004, 0.02, crust) * smoothstep(0.05, 0.4, uSunCol.g);
+      float h0 = clods(W), low = 1.0 - smoothstep(0.06, 0.2, high), crust = textureLod(tM, mu + uSunDir.xz * 0.16 / uBox.z, 0.0).r, shade = 1.0 - NM_LIVE * 0.75 * smoothstep(0.004, 0.02, crust) * smoothstep(0.05, 0.4, uSunCol.g);
       vec3 earth = mix(vec3(0.014, 0.01, 0.008), vec3(0.082, 0.054, 0.035), smoothstep(0.12, 0.85, h0)) * (1.0 - 0.55 * smoothstep(1.6, 1.95, m.a));
       // dusty where it has dried, and the wall that looks to the sun is lit
       vec2 t = vec2(4.0 / float(textureSize(tM, 0).x), 0.0), wall = vec2(textureLod(tM, mu + t.xy, 0.0).a - textureLod(tM, mu - t.xy, 0.0).a, textureLod(tM, mu + t.yx, 0.0).a - textureLod(tM, mu - t.yx, 0.0).a);
       float steep = length(wall), lit = smoothstep(0.08, 0.5, steep) * smoothstep(0.1, 0.9, dot(wall / max(steep, 1e-4), normalize(uSunDir.xz))) * smoothstep(0.25, 0.6, h0);
-      earth *= 1.35; earth += vec3(0.05, 0.034, 0.021) * lit * shade;
+      earth *= 1.35; earth += NM_LIVE * vec3(0.05, 0.034, 0.021) * lit * shade;
+      #ifdef PRINT
+      earth *= 1.4;
+      #else
       earth *= even * 0.45 + slant * 1.1 * shade + L.rgb / (1.0 + L.r) * 0.45;
+      #endif
       c = mix(c, earth, dug * low); cover = max(cover, dug * low * 0.96);
     }
     if (m.a > 0.004 && beside > -0.02) {
@@ -389,6 +443,9 @@ const GROUND_F = /* glsl */ `
       float late = smoothstep(2.3, 5.2, uAge + 1.2 * (n2(W * 0.9 + 5.0) - 0.5));
       h -= late * (0.42 * (1.0 - smoothstep(0.012, 0.055, m.r)) + 0.16 * smoothstep(0.4, 0.6, skin));
       float sinks = night * smoothstep(5.6, 13.0, ebbs - 1.8 * smoothstep(0.02, 0.07, m.r));
+      #ifdef PRINT
+      h = 0.0;
+      #endif
       h = min(h, mix(1.1, 0.36, smoothstep(0.0, 0.6, sinks))) - 0.2 * smoothstep(0.55, 1.0, sinks);
       // cold iron: dark, and it shows only by the light that falls on it, that of the metal beside it too
       vec3 set = vec3(0.012, 0.011, 0.011) * (even + L.rgb * 0.6) + vec3(0.03, 0.03, 0.032) * slant;
@@ -396,7 +453,7 @@ const GROUND_F = /* glsl */ `
       // it lies on the ground: a dark seam runs around it
       c *= 1.0 - 0.7 * smoothstep(0.0003, 0.002, m.r) * (1.0 - on) * low * uFade;
       h -= 0.16 * torn * (1.0 - smoothstep(0.02, 0.06, m.r)) * smoothstep(1.02, 0.8, T);
-      vec3 glows = iron(h);
+      vec3 glows = NM_LIVE * iron(h);
       if (h < 0.72) {
         // It cools from orange over a dull dark orange to brown, never through red: that belongs to the eyes. What a blow has opened cools another way, too: the glow draws back into the joints.
         // (iron that ran into the hole of another weapon cools like that, too)
@@ -408,7 +465,16 @@ const GROUND_F = /* glsl */ `
       }
       c = mix(c, glows, mine); cover = max(cover, mine * 0.93);
       c = mix(c, set, mine * (1.0 - smoothstep(0.08, mix(0.3, 0.42, torn), h))); c *= 1.0 - burnt; cover = max(cover, burnt);
+      #ifdef PRINT
+      // once it lies there for good it is no longer fresh: dull, grey-brown where dust has settled, darker in its folds
+      float dusty = n2(W * 1.7 + 31.0) * 0.5 + n2(W * 6.3 + 3.0) * 0.3 + n2(W * 19.0) * 0.2; c = mix(c, mix(vec3(0.027, 0.0245, 0.023), vec3(0.066, 0.053, 0.041), smoothstep(0.3, 0.7, dusty)) * mix(0.55, 1.1, smoothstep(0.45, 0.95, lean.y)) * ${LEVEL}, mine);
+      shine = 0.022 * mine;
+      #endif
     }
+    #ifdef PRINT
+    if (cover < 0.004) discard;
+    cover = min(cover, 0.98); nmPrint(max(c, 0.0) / cover / ${LEVEL}, lean, shine / cover / ${SUN}.g, cover * (uSteps.x - uSteps.y) / (1.0 - cover * uSteps.y));
+    #else
     // what is cold here lets through what still glows below it (soil.ts)
     // (where the iron came later it is torn over the heat, not gone)
     float later = smoothstep(0.5, 1.5, uSoilAt.z - uAge - textureLod(uSoilHeat, (P.xz + uSoilAt.xy) * SOIL_TILE, 0.0).g);
@@ -416,6 +482,7 @@ const GROUND_F = /* glsl */ `
     c *= 1.0 - 0.75 * eaten;
     if (max(max(c.r, c.g), cover) < 0.0008) discard;
     gl_FragColor = vec4(c, cover * (1.0 - 0.8 * eaten));
+    #endif
   }`;
 
 const VEIL_V = /* glsl */ `
@@ -482,6 +549,9 @@ interface Field {
   off: THREE.Vector2;
   age: number;
   owed: number;
+  /** 1-0: how much of it does not lie on the land yet. */
+  left: number;
+  prints: THREE.ShaderMaterial;
   ground: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   veil: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   feeds: Row[];
@@ -547,6 +617,7 @@ export class Melts {
     this.update(STEP * 2);
     this.light();
     for (const f of this.fields) {
+      soil.land.warm(f.ground, f.prints);
       f.age = LASTS;
       f.ground.visible = f.veil.visible = false;
     }
@@ -562,7 +633,9 @@ export class Melts {
     if (i < 0 && this.fields.length < this.room) i = this.fields.push(this.make()) - 1;
     if (i < 0) i = this.fields.reduce((best, f, k) => (f.age > (this.fields[best] as Field).age ? k : best), 0);
     const f = this.fields[i] as Field;
+    this.print(f, 0);
     f.age = f.owed = 0;
+    f.left = 1;
     f.off.set(0, 0);
     f.rims = [];
     f.box.set(x - METAL.span / 2, y - METAL.span / 2, METAL.span);
@@ -614,9 +687,11 @@ export class Melts {
       }
       return mesh;
     };
+    const ground = seen(GROUND_V, GROUND_F, 'melt', -3, { ...this.soil.uniforms, ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uRelief', 'uReliefK') });
+    const prints = this.soil.land.material('meltPrint', GROUND_V, GROUND_F, { ...ground.material.uniforms, uFade: { value: 1 }, uSteps: { value: new THREE.Vector2() } }, false, { STEPS: SHADE[q] });
     return {
       metal, smoke, bed: this.target(METAL.size[q]), light, box, air, off, age: LASTS, owed: 0, feeds: [], gusts: [], lamps: [], dents: [], rims: [],
-      ground: seen(GROUND_V, GROUND_F, 'melt', -3, { ...this.soil.uniforms, ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uRelief', 'uReliefK') }),
+      ground, prints, left: 0,
       veil: seen(VEIL_V, VEIL_F, 'veil', 2, { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uEatCol'), uWind: { value: new THREE.Vector2(...this.wind) }, uWindBits: { value: 0 } }),
     };
   }
@@ -744,12 +819,24 @@ export class Melts {
     this.blows = [];
   }
 
+  /** Cold iron goes over to the land, until only `left` of it is here. */
+  private print(f: Field, left: number): void {
+    if (left >= f.left) return;
+    (f.prints.uniforms.uSteps as THREE.IUniform<THREE.Vector2>).value.set(f.left, left);
+    f.left = left;
+    const { material } = f.ground;
+    f.ground.material = f.prints;
+    this.soil.land.print(f.ground, { x: f.air.x + f.air.z / 2 - f.off.x, y: f.air.y + f.air.z / 2 - f.off.y, reach: f.air.z / 2 });
+    f.ground.material = material;
+  }
+
   /** What the metal shines, spread out; then the two draws are ready to be seen. */
   light(): boolean {
     let any = false;
     this.work(() => {
       for (const f of this.fields) {
         const on = f.age < LASTS;
+        this.print(f, on ? Math.min(1, Math.ceil(((LASTS - f.age) / FADES) * STEPS) / STEPS) : 0);
         f.ground.visible = f.veil.visible = on;
         if (!on) continue;
         any = true;
@@ -772,7 +859,7 @@ export class Melts {
           u.tS.value = f.smoke[0].texture;
           u.uNow.value = this.now;
           (m.material.uniforms.uAge as THREE.IUniform).value = f.age;
-          u.uFade.value = Math.min(1, (LASTS - f.age) / 3);
+          u.uFade.value = m === f.ground ? f.left : Math.min(1, (LASTS - f.age) / FADES);
         }
         // Its rectangle has room to spare.
         windOn(this.mine.owner, f.air.x + AIR.span / 2 - f.off.x, f.air.y + AIR.span / 2 - f.off.y, AIR.span / 2, -1, this.blow);
@@ -786,6 +873,7 @@ export class Melts {
     this.deaf();
     for (const f of this.fields) {
       for (const t of [...f.metal, ...f.smoke, f.bed, f.light]) t.dispose();
+      f.prints.dispose();
       for (const m of [f.ground, f.veil]) {
         m.removeFromParent();
         m.geometry.dispose();

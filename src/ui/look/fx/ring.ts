@@ -3,6 +3,7 @@
  * behind it is seen a little beside its place; in the dark it is not seen at all. All rings are one draw call, laid over the picture with the baked clouds (gl/post.ts).
  */
 import * as THREE from 'three';
+import { firm } from '../gl/firm';
 import { uploadRange } from '../gl/batch';
 import { HULL_PARS, sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
@@ -68,6 +69,7 @@ export class Rings {
         }`,
       transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
     });
+    firm(material);
     this.mesh = new THREE.Mesh(g, material);
     this.mesh.name = 'rings';
     this.mesh.frustumCulled = false;
