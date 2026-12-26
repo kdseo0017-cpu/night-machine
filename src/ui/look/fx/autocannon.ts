@@ -274,10 +274,12 @@ export class Autocannon implements Guest {
     const deep = hit ? 0 : (h(3) - 0.35) * 2.2;
     const a = Math.atan2(g.at.y - from.y, g.at.x - from.x);
     const to = { x: g.at.x + Math.cos(a) * deep - Math.sin(a) * wide, y: g.at.y + Math.sin(a) * deep + Math.cos(a) * wide };
+    // Whoever stands under the muzzle is hit along the barrel: seen from the mouth it would be backwards, into the base.
+    const under = Math.hypot(g.at.x - g.x, g.at.y - g.y) < mouth + 0.7;
     const out = this.place(g, port.ahead, port.side);
     const falls = this.guns.length <= CASE.many || g.shots % 2 === 0;
     this.rounds.push({
-      x0: from.x, y0: from.y, h0: WALL_H + up, x1: to.x, y1: to.y, h1: GROUND_Y + (hit ? 0.34 + 0.16 * h(4) : 0.02), angle: Math.atan2(to.y - from.y, to.x - from.x),
+      x0: from.x, y0: from.y, h0: WALL_H + up, x1: to.x, y1: to.y, h1: GROUND_Y + (hit ? 0.34 + 0.16 * h(4) : 0.02), angle: under ? g.aim : Math.atan2(to.y - from.y, to.x - from.x),
       bore: g.aim, age: late, flight: Math.max(0.03, Math.hypot(to.x - from.x, to.y - from.y) / ROUND.speed), seed, target: hit ? g.target : -1, inward: g.angle + Math.PI, gun: this.guns.indexOf(g), port: falls ? [out.x, out.y, WALL_H + port.up] : null, outcome: null,
     });
     if (this.rounds.length > 260) this.rounds.shift();
