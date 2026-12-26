@@ -741,7 +741,9 @@ export class World {
       state.every = v.every || 1;
       // Whom a shell has thrown stands in its light already: a crowd that turns pale on top of it is a second flash.
       state.struck = v.flash > 0 && v.tossed > 0.15 ? ((1 - v.flash) / 9) * (light.calm ? 2 : 1) + (light.calm ? 0.12 : 0) : 1000;
-      state.eyes = v.blink < 0 ? 0 : light.eyes;
+      state.eyes = v.held ? light.eyes * v.held.eyes : v.blink < 0 ? 0 : light.eyes;
+      state.pressed = v.held?.press ?? 0;
+      state.sheen = v.held?.sheen ?? 0;
       state.heat = v.heat;
       this.faces.set(m.id, v.want);
       // The model throws itself into the strike; the show has done so for the plain picture.
@@ -749,7 +751,7 @@ export class World {
       const y = v.y - v.thrown[1];
       const floor = this.softFloor(board, x, y, sunk, true);
       if (board.d.deck[Math.floor(y) * board.d.width + Math.floor(x)] === 1) this.aboard.set(m.id, floor);
-      stamper.put(kitOf(m.def), ONE, x, floor + v.up * (kitOf(m.def).light?.(m.id) ?? 1), y, v.want, state, show.now);
+      stamper.put(kitOf(m.def), ONE, x, floor + v.up * (kitOf(m.def).light?.(m.id) ?? 1), y, v.want, state, show.now - v.lag);
     }
     for (const g of light.dying) {
       if (!seen(g.x, g.y)) continue;

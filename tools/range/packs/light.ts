@@ -144,7 +144,7 @@ export class LightGuest implements Guest {
   constructor(private readonly range: Range) {
     this.ribbons = new Ribbons(range.scene);
     this.path = new Ribbons(range.over, 21);
-    this.melt = new Melt(range.scene);
+    this.melt = new Melt(range.scene, range.soil);
     this.models = [guns.buildLong, guns.buildWheel, guns.buildJaws, guns.buildGreat, guns.buildFeed, () => buildTower(TOWER.design, TOWER.head - WALL_H), guns.buildPot, guns.buildDish, guns.buildSky].map((build) => buildModel(build));
     this.lines = PLANS.map(({ runs }) => buildModel(() => guns.buildLines(runs)));
     this.live.add(...this.models, ...this.lines);
@@ -171,6 +171,10 @@ export class LightGuest implements Guest {
     this.great.tower = { design, head };
   }
 
+  /** The great beam strikes there next, in tiles from the corner of the base. */
+  aimFor(x: number, y: number): void {
+    this.great.mark = { x, y };
+  }
   /** How long one whole course lasts. */
   get course(): number {
     return this.weapon === 0 ? (SHOT[this.form] as { every: number }).every : this.great.course;
@@ -348,8 +352,8 @@ export class LightGuest implements Guest {
     if (this.weapon === 1) {
       const { x, y, on, off } = this.great.standing;
       this.laid = this.great.matter(this.cloud, this.bake, where.calm) || path.used;
-      const lost = on < 0 ? 0 : 0.92 * smooth(on / 0.08) * (1 - smooth(off / 0.25));
-      if (this.bleach.show(x, y, lost, this.great.fronts(where.calm), this.great.dusk, smooth(on / 1.6))) this.laid = true;
+      const lost = on < 0 ? 0 : this.great.pale * smooth(on / 0.08) * (1 - smooth(off / 0.25));
+      if (this.bleach.show(x, y, lost, this.great.fronts(where.calm), this.great.dusk, this.great.spread)) this.laid = true;
       if (this.glare.show(this.great.lenses)) this.laid = true;
       const up = this.great.rising;
       if (!up) this.shaft.hide();
