@@ -181,7 +181,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 4. *(old)* The screen never judges by itself. Whether a tile can be built on, whether a raid is on, whether fuel lasts: the screen asks the function the game itself uses. One question has one function, for every place that shows it.
 5. *(old)* A click picks the first of these on a tile: otter, turret, machine or furniture, goods on the floor or in a rack, wall or door, floor. A second click on the same thing, or a click on empty ground, closes the panel. *(Changed 2026-12-23, director:)* a second click on the same place goes on to what lies under it, and from the floor back to the top; an otter in a bed is picked anywhere on its body.
 6. *(old)* A panel shows only what can be done with that thing right now. If something is not possible, it says why.
-7. *(tuned)* A machine shows one line of state, the first that fits: wrecked, all power goes to the turrets, switched off, works only anchored (or only moving), about to be moved, material missing, limit reached, no room, no otter at it, no power, working. *(Since 2026-12-26, addendum 46: "the generator has stopped" comes before the lever.)*
+7. *(tuned)* A machine shows one line of state, the first that fits: wrecked, all power goes to the turrets, switched off, works only anchored (or only moving), about to be moved, material missing, limit reached, no room, no otter at it, no power, working. *(Since 2026-12-26, addendum 46: beside a stopped generator every machine that needs power says "no power", whatever else it lacks.)*
    *Changed from the old game: its list was broken, switched off, no fuel, short of power, working; because machines here can also wait for the anchor, for room and for an otter.*
 8. *(old)* The health of an otter is a bar over it, only when it is hurt or a raid is on: below 60% yellow, below 30% red. Negative health is never shown; a downed otter reads "down".
 
@@ -451,7 +451,7 @@ The first otter that is found. Numbers are in `src/config/rescue.ts`; those with
 1. **Where the machine stops.** It stops by itself 10 tiles before the monsters, also when it only passes by. Whoever points at the bunker gets the fight at the shortest distance; whoever anchors between 10 and 15 gets it, too. In the dark nothing stops it. When an ordinary raid ends beside them, they leave the machine alone for 2 more hours: else one fight would follow the other with no time to mend anything.
 2. **The size of things.** The bunker is 5 x 4 tiles with one free tile around it; the monsters stand within 4 tiles of it. Both distances are measured from the hull to the ground on which they stand.
 3. **They come together.** They turn to the base so that they arrive after the 30 seconds of the alarm. A hit on one of them wakes all.
-4. **The call and the dark.** It goes out at the warning before the dark at the latest, even when its 3 days are not over.
+4. **The call and the dark.** It goes out 6 hours before the dark at the latest, when the time without raids begins *(at the warning until 2026-12-26)*, even when its 3 days are not over.
 5. **A missed bunker** stays where it is, open and empty; whoever called goes on and calls from elsewhere. Empty ones are crushed by the machine like rocks, one with an otter in it is not.
 6. **A full crew** hears no call. A call waits until the base stands still.
 7. **Nobody digs** within reach of the monsters, and no module is added that would come too near to them.
