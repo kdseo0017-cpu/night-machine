@@ -103,8 +103,8 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
     if (cfg.weapons[preview.def] || cfg.objects[preview.def]?.firingStep) fire = { def: preview.def, tile: preview.tile };
   } else if (inspected >= 0 && !controls.floor) {
     const mount = map.mount[String(inspected)];
-    fire = mount && !mount.wrecked ? { def: mount.def, tile: inspected, ...(controls.every ? { more: controls.guns(board).filter((t) => t !== inspected) } : {}) } : stepOn(inspected);
-  } else if (controls.selected >= 0 && at >= 0) fire = stepOn(at);
+    fire = mount && !mount.wrecked ? { def: mount.def, tile: inspected, ...(controls.every ? { more: controls.guns(board).filter((t) => t !== inspected) } : {}) } : null;
+  } else if (at >= 0 && controls.sends(board)) fire = stepOn(at); // a help for the order that sends an otter there
 
   const aim = watching ? null : controls.aimed(board);
   const hovers = !preview && !(aim && 'otter' in aim.by) && at >= 0 && (d.deck[at] === 1 || (controls.tool.kind === 'demolish' && hungBefore(board, at) !== undefined)) && (controls.tool.kind !== 'hand' || controls.sends(board));

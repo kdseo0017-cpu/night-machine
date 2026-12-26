@@ -1078,11 +1078,16 @@ The director decided: the left button chooses, the right one gives orders. An ar
 
 ### Claude's choices (built this way, not approved yet)
 
-- **RB-R1 A window beside an armed otter.** While the window of a turret, a machine or a piece of furniture is open, the armed otter that was selected before keeps its ring, and the right button still sends it. Escape, the ✕ of that window or another click on the thing closes only the window; the otter is then the one selected again, and the next Escape or ✕ lets go of it. An otter at work is no longer selected once such a window is open, as before.
-- **RB-R2 What a left click opens** with an armed otter selected: everything that stands or is planned on the deck, walls and plans too, and the rig on the hull. Rocks and veins count as "off the machine": the click lets go, the next one chooses the rock.
+- **RB-R1 A window beside an armed otter.** *(Over since 2026-12-26 [director]: see RB-R6.)*
+- **RB-R2 What a left click opens** with an armed otter selected: *(changed 2026-12-26, see RB-R6)* whatever it opens with nobody selected, but for the window of a room: bare floor still means nothing then.
 - **RB-R3 Off the machine and on walls** an armed otter is refused with "Otters cannot stand here". One at work gets the same words there instead of "Arm this otter first", since being armed would not help. The right click never closes a window while an otter is selected; Escape does.
 - **RB-R4 Two buttons.** The right button also counts while the left or the middle one drags the picture. With space held it moves the view, and only a click without a drag is an order.
 - **RB-R5 The ring** closes in on the tile and fades within 0.45 s. There is only ever one: the next order takes it along, so five orders in a second are one ring that jumps and no field of flashes. The word beside the mouse stands 1.5 s.
+- **RB-R6 A left click on a thing has nothing to do with the otter that was selected** [director, 2026-12-26]. It selects what is there and lets go of the otter, with its ring, its words beside the mouse and the right button's order. Bare floor on the deck means nothing while an armed otter is selected, as before. Claude's reading of the rest:
+  - It holds for an otter at work too. So the button "do this first" in the window of a thing is gone: it was there only for the otter selected before. The right click on the thing does the same, as before.
+  - Rocks and veins are things: one click selects them. The empty ground outside lets go of the otter, as before.
+  - Closing the window of the thing does not bring the otter back.
+  - The field of fire of a firing step is painted only for an armed otter that is selected, while the mouse is over the step, and while a step is being placed. For an otter at work it is not, since it cannot be sent there.
 - `tools/hand-check.mjs` plays all of it with a real mouse.
 
 ## Turrets aimed by hand (2026-12-25)
@@ -1093,7 +1098,7 @@ The director decided: turrets do too much by themselves. The flame turret aims a
 
 - **HA-R1 Out of sight, in range.** Such a monster can be ordered too: the turret aims by itself until it sees it, just as after a loss of sight. Out of range the order is refused; of several turrets those in range take it and the others say nothing. Whoever has left the range once is forgotten, also when it comes back.
 - **HA-R2 With the lever up** nothing can be ordered: a right click on a monster says "Pull the lever first".
-- **HA-R3 An armed otter beside the turret.** The turret was clicked last, so a monster is the turret's, inside the base too. Floor where the otter can stand is the otter's. Ground where it cannot stand gives the turret's order back, and is refused as before when there is none.
+- **HA-R3 An armed otter beside the turret.** *(Over since 2026-12-26: a click on the turret lets go of the otter, see RB-R6.)*
 - **HA-R4 The right click elsewhere.** It gives the order back, wherever it is; without an order it does what it always did (a plan is called off, else one step back). A drag moves the view and gives nothing back.
 - **HA-R5 Clicking.** The order goes out at the press, since monsters run. The mouse means the nearest monster within 0.95 tiles. Another right click on the same monster within 0.35 s belongs to the first one and does not take it back. A double click counts within the same time; a single click on one of the picked turrets then picks that one alone.
 - **HA-R6 What is drawn.** The build preview shows only the range, no cone. The picked turret shows its range too, and the cone toward the monster under the mouse, else toward the one it is sent to. The ring round that one is thin; round the one under the mouse it is fainter. With all of them picked their fields are one. Beside the mouse stands "Aim at this one" or "Let it aim by itself", and the card has one line about it.

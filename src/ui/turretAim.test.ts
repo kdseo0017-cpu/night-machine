@@ -174,27 +174,23 @@ describe('a double click', () => {
   });
 });
 
-describe('an armed otter beside the turret', () => {
-  it('goes where it can, the monster is for the turret, and ground where it cannot stand takes the order back', () => {
-    const { session, controls, board, step, left, right, flame, far, at, orders, refused } = setup();
+describe('an armed otter that was chosen before the turret', () => {
+  it('has nothing to do with it any more: the right button is for the turret alone', () => {
+    const { session, controls, board, left, right, flame, far, at, orders, refused } = setup();
     const o = board.b.otters.find((x) => !x.down)!;
     controls.choose(session, o.id);
     left(flame);
-    expect([controls.sent(board), controls.guns(board)]).toEqual([o.id, [flame]]);
+    expect([controls.selected, controls.sent(board), controls.guns(board)]).toEqual([-1, -1, [flame]]);
     expect(right(far)).toBe('sent');
     expect([orders(), o.order]).toEqual([{ [flame]: far.id }, -1]);
     const floor = [...board.d.deck.keys()].find((x) => otterFloor(board, x, 'ordered') && board.d.objectOn[x] === -1 && !board.map.base[String(x)])!;
-    expect(right(floor)).toBe('sent');
-    step();
-    expect([orders(), o.order]).toEqual([{ [flame]: far.id }, floor]);
-    expect(right(at(-6, 4))).toBe('sent');
-    expect([orders(), o.order, refused]).toEqual([{}, floor, []]);
-    // With nothing left to take back the ground is refused as before.
-    right(at(-6, 4));
-    expect(refused).toEqual(['notFloor']);
+    expect(right(floor)).toBe('order');
+    expect([orders(), o.order]).toEqual([{}, -1]);
+    expect(right(at(-6, 4))).toBe('back');
+    expect(refused).toEqual([]);
   });
 
-  it('alone, a right click on a monster means what it meant', () => {
+  it('still chosen, a right click on a monster means what it meant', () => {
     const { session, controls, board, right, far, orders, refused } = setup();
     controls.choose(session, board.b.otters.find((x) => !x.down)!.id);
     expect(right(far)).toBe('sent');
