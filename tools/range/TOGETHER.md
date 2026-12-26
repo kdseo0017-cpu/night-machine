@@ -2,9 +2,8 @@
 
 For looking only. No rule of the game is in it and none was changed; nothing here is in the game. Taken from the trunk
 `claude/build-3-play-notes` (3364de0), with rockets fbb30b2, autocannon 32bbbd8, thermite ae452bd, beam a4d81fa, railgun
-2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26): rockets round 11 (5ac5231), autocannon 3
-(75e18dd), thermite 9 with the common ground and its pool of craters (b08764b), beam 6 (5ce2575, sheets of
-`claude/weapons-light-files`, `baked/light-06/`), railgun 3 (503927a), pulse 6 (7e7f69d).
+2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26): rockets round 11 (5ac5231), autocannon 3 (75e18dd), thermite 9 with the
+common ground (65e5dc1), beam 5 (b8161d8), railgun 2 (2cc0461), pulse 5 (256b267).
 
 ## Which version of each shared file
 
@@ -35,7 +34,7 @@ Replace its own files and its sheets; nothing else.
 | Thermite | `fx/thermite.ts`, `iron.ts`, `roots.ts`, `soaks.ts`, `embers.ts`, its model, `packs/thermite.ts`, sheets `baked/thermite/` |
 | Beam | `light/*`, `packs/light.ts`, `fx/bleach.ts`, `glare.ts`, `shaft.ts`, `melt.ts`, `gl/whiteCloud.ts`, sheets `baked/light/` |
 | Railgun | `rail/*`, sheets `baked/rail/` |
-| Pulse | `fx/pulse.ts`, `fx/press.ts`, `fx/sand.ts`, `models/kit/pulse.*`, `packs/pulse.ts`; who stands still is told by `held` in `show.ts` and drawn by `models/kit/monster.js` |
+| Pulse | `fx/pulse.ts`, `models/kit/pulse.*`, `packs/pulse.ts` |
 
 The sheets lie on the branches `claude/weapons-*-files` and go to `tools/range/baked/`, which git ignores.
 
@@ -57,11 +56,10 @@ held (`tools/look-rig.mjs`): 200 monsters, high, 960x600, day and night, two to 
 | Beam | 0.096 | where a few of the driven monsters and scraps lie |
 | Thermite (round 8) | 0.288 | the floor of the range under the gun is wall now, so an otter stands one tile aside and the lamp falls differently; the weapon itself does not differ |
 
-Again after the rounds named at the top, with everything below in place, by night and by day, one to three moments each; worst moment
-by night / by day: rockets 0.12 / 0.34, autocannon 0.09 / 0.09, pulse 0.00 / 0.00, beam 0.03 / 0.03, railgun 0.29 / 0.49 (the trail
-of the slug lies a little under its own dust), thermite 0.40 / 0.28 (its flash smoke meets the ceiling). In all but thermite, beam
-and pulse a part of it is the fuel window of the stove, which the trunk has made dull since those branches left it. In the joined
-range the front of the slug only makes the crowd stagger; the railgun's own range also throws them over.
+Again after the rounds named at the top, with everything below in place, by night only, one to three moments each: rockets 0.12,
+autocannon 0.09, pulse 0.07 (all three: otters that stand elsewhere, and the fuel window of the stove, which the trunk has made dull
+since those branches left it), rail 0.05, beam 0.37 at 8 s (single scraps and monsters), thermite 0.44 at 2.4 s (its flash smoke
+meets the ceiling). By day this has not been compared.
 
 ## What is shared among weapons that fire together
 
@@ -84,8 +82,7 @@ draw call of many pieces, and its foot lies below what its head hides. So before
 drawn once into a small map (a quarter of the size, an eighth in light quality): how thick the smoke is at each place, and
 how high its middle lies. The same shaders do it, with thickness instead of colour.
   - what smokes: `smokes(mesh, { at, y, low, late, own })` after the mesh is made, once. No other change to its shader.
-  - what is white-hot and is drawn over the clouds: `underSmoke(material, height, light, middle)`; smoke of others above it dims and
-    reddens it, it glows a little wider there, and only a thick core (2.2 to 4) hides it
+  - what shines and is drawn over the clouds: `underSmoke(material, height, light)`; smoke of others above it hides it
   - a light from the sky: `shaft(x, z, radius, strength)` in `light()`; it tears a ragged hole with a bright rim into all smoke but its own
   - ceiling: beyond a thickness of 3 (95 %) the lower clouds give way to the upper ones, and all together stay under 4.4
 Proof, each weapon alone, before and after, held clock, night: rockets, autocannon, pulse, rail and beam differ by 0.18 of 255
@@ -93,8 +90,7 @@ in the middle at most; thermite by 0.36 at 2.4 s, where its own flash smoke is t
 
 **Light: the strongest four of the moment light everybody's smoke** (`greats` in `gl/veil.ts`; two in light quality). Whoever
 asks the common lamps for a light (`rig.flash`, `rig.blast`, `rig.line`) takes part, without another call. Those of one weapon
-within 5 tiles count as one; those higher than 10 tiles are light of the sky and do not count. Its light falls off with
-the square of the distance, and after 6 tiles once more. Clouds take the light on the
+within 5 tiles count as one; those higher than 10 tiles are light of the sky and do not count. Clouds take the light on the
 side that faces it, by their own baked shading; thin smoke takes it evenly. A weapon's own smoke is left out: its maker has
 lit it already. For that each weapon gets a scene of its own within `stage.scene` and `stage.over` (`fx.ts`, `invite`).
 Lights are counted after the limit for flashes, so a flash that was held back is held back here, too.
@@ -107,8 +103,5 @@ stands above it. `quiet` in `smokes` is for smoke that should give way to the cl
 
 **Ground**: `stage.soil` (`fx/soil.ts`, by the thermite session). Craters, melted lines and burnt places are written into it by
 whoever makes them; whatever lies there gives way to what came later.
-`pictures/six-together-2.jpg`: number 1 beside number 2: beam 6, pulse 6, railgun 3, the pool of craters, sparks through smoke, light that falls off sooner.
 
-**Lamps of the base** (`Guest.dim`): of two weapons that dim them the darker one wins.
-
-Numbers to judge by eye, all [Claude, for testing]: `VEIL.thick`, `HOT`, `GREAT.falls`, `GREAT.sides`, `GREAT.thin`, the rim of the hole.
+Numbers to judge by eye, all [Claude, for testing]: `VEIL.thick`, `GREAT.sides`, `GREAT.thin`, the rim of the hole.

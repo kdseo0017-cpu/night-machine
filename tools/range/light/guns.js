@@ -381,12 +381,6 @@ export function buildGreat() {
   for (const s of [-1, 1]) for (const z of [0.3, 1.2]) m.box(s * 1.12, -0.5, z, 0.22, 1, 0.22, C.metal, { bevel: 0.025 });
   for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * TAU; m.cyl(Math.cos(a) * 1.37, 0.15, Math.sin(a) * 1.37, 0.045, 0.04, 6, C.edge, { bevel: 0.008 }); }
   m.lathe(0, 0.14, 0, [[1.28, 0], [1.28, 0.06, 1], [1.22, 0.1, 1], [0, 0.1]], 44, C.metal, { paintFn: (i) => (i > 1 ? C.dark : C.metal) });
-  // three discharge chips feed one shot: each sits in a socket of the bed and shines while it is full
-  for (let i = -1; i <= 1; i++) {
-    const x = -1.075 + i * 0.17, z = -1.075 - i * 0.17;
-    m.cyl(x, 0.15, z, 0.085, 0.05, 16, C.dark, { bevel: 0.012 });
-    m.cyl(x, 0.19, z, 0.055, 0.03, 16, { c: [0.62, 0.52, 0.95], r: 0.4, m: 0, g: 14 + i }, { bevel: 0.01 });
-  }
   m.part('head', 0, 0, 0, () => {
     // the slideway it is driven back on
     for (const s of [-1, 1]) {
@@ -436,7 +430,7 @@ export function buildGreat() {
       m.cyl(x, up + 0.555, s * 0.31, 0.04, 0.03, 6, C.edge, { bevel: 0.008 });
     }
   }, 'gun');
-  return new Rig('lightGreat', m, { cap: 2, glows: 15, tints: 2 });
+  return new Rig('lightGreat', m, { cap: 2, glows: 12, tints: 2 });
 }
 /** open, heat, out = 0-1; kick = tiles it stands back; live = how it flickers, near 1. */
 export function poseGreat(o, s) {
@@ -451,7 +445,6 @@ export function poseGreat(o, s) {
     r.glow(3 + i, 0.01 + (0.6 * k ** 1.2 + 0.8 * k ** 7) * s.live + 0.9 * s.out);
   }
   heatTint(r, Math.max(s.heat ** 1.5, s.out));
-  for (let i = 0; i < 3; i++) r.glow(13 + i, s.chips ? 0.02 + 1.6 * s.chips[i] : 0.02);
   r.glow(11, 0.02 + 0.8 * s.heat ** 5 * s.live + 15 * s.out).glow(12, 0.3 * s.heat ** 1.5 * s.live + 0.7 * s.out).done();
 }
 

@@ -115,7 +115,7 @@ export class Melt {
     for (let i = 0; i < this.filled; i++) {
       const [age, hot] = [now - C.getY(i), Math.abs(C.getW(i))];
       const [x, y] = [D.getX(i) - gone.x, D.getY(i) - gone.y];
-      if (age >= 0 && glowsStill(age, hot) > 0.05) this.soil.glows(A.getX(i) + x, A.getY(i) + y, A.getZ(i) + x, A.getW(i) + y, C.getZ(i) * 1.3, glowsStill(age, hot));
+      if (age >= 0 && glowsStill(age, hot) > 0.05) this.soil.glows(A.getX(i) + x, A.getY(i) + y, A.getZ(i) + x, A.getW(i) + y, C.getZ(i) * 1.3, glowsStill(age, hot), age);
     }
   }
 

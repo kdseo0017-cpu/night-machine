@@ -21,7 +21,7 @@ static std::map<std::string, float> P = {
 static float p(const char *k) { return P.at(k); }
 
 // The blows: seconds after the strike, and how hard. The same table stands in tools/range/light/great.ts.
-static const float BEAT[][2] = {{0.f, 1.f}, {0.44f, 0.2f}, {0.8f, 0.27f}, {1.24f, 0.18f}, {1.6f, 1.0f}, {2.04f, 0.2f}, {2.4f, 0.25f}, {2.78f, 0.18f}, {3.22f, 1.1f}, {3.58f, 0.22f}, {4.0f, 0.27f}, {4.36f, 0.3f}, {4.66f, 0.37f}};
+static const float BEAT[][2] = {{0.f, 1.f}, {0.44f, 0.6f}, {0.8f, 0.8f}, {1.24f, 0.55f}, {1.6f, 0.85f}, {2.04f, 0.65f}, {2.4f, 0.75f}, {2.78f, 0.55f}, {3.22f, 0.9f}, {3.58f, 0.65f}, {4.0f, 0.8f}, {4.36f, 0.9f}, {4.66f, 1.1f}};
 static const int BEATS = sizeof BEAT / sizeof BEAT[0];
 /** Tiles from the middle to the front of a blow after s seconds. */
 static float frontOf(float s) { return 2.f + 13.f * (1 - expf(-2.6f * s)); }

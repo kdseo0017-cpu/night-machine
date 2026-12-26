@@ -6,23 +6,23 @@
 //                 short row of fins, and the cables into the neck.
 //
 //   state: { x, y, z, yaw: of the base, turn: of the turret against the base, charge: 0..1, since: seconds since it fired
-//            (-1 = not yet), store: 0..1 light of the chips, left: on the trial with rounds, how many of the six are left }
+//            (-1 = not yet), store: 0..1 light of the chips, left: how many of its six are left }
 import { clamp01, lerp, Mesher, mixPaint, own, Rig, slots, smooth, tone } from '../../../src/ui/look/models/kit/kit.js';
 
-/** Tiles: from the middle of the ring to the mouth, its height over the wall, how far the rails slide back, half the gap, where the ribs begin. */
+/** Tiles: from the middle of the ring to the mouth, its height over the wall, how far the rails slide back, half the gap (the same from end to end), where the ribs begin. */
 export const GUN = { mouth: 3.7, up: 1.12, back: 0.5, gap: 0.25, from: 0.62, ribs: 20, deck: -1.5 };
 /** Its steel, in one place: colour, roughness, metal. */
 export const STEEL = {
   roof: ['#656d74', 0.82, 0.12], hull: ['#4a5259', 0.84, 0.12], low: ['#32383d', 0.85, 0.12], worn: ['#98a1a6', 0.5, 0.25],
-  rail: ['#33393f', 0.74, 0.2], top: ['#49515a', 0.7, 0.2], shoulder: ['#3a4149', 0.74, 0.2], rib: ['#1f2429', 0.6, 0.35],
+  rail: ['#33393f', 0.74, 0.2], top: ['#49515a', 0.7, 0.2], shoulder: ['#3a4149', 0.74, 0.2], rib: ['#15181c', 0.62, 0.3],
   base: ['#2d3237', 0.8, 0.15], deck: ['#434a51', 0.86, 0.08], can: ['#565e66', 0.6, 0.3],
 };
 const N = GUN.ribs, LAST = GUN.mouth - 0.3;
 const noise = (i, k = 0) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
 /** 0..1 along the row of ribs -> tiles from the middle of the ring: they stand closer toward the mouth. */
 export const along = (u) => GUN.from + (LAST - GUN.from) * u * (1.21 - 0.21 * u);
-/** The cells between the ribs have a light of their own each, the same on both rails; then the breech, the chips, the seams. */
-const BREECH = N + 1, CHIPS = N + 2, SEAMS = N + 3;
+/** The cells between the ribs have a light of their own each, the same on both rails; then the breech, the chips, the seams, the edges of the tips. */
+const BREECH = N + 1, CHIPS = N + 2, SEAMS = N + 3, TIP = N + 4;
 /** Colours that are set from outside: the light in the seams, and the worn edges, which give a little more back by night. */
 const SEAM = BREECH + 1, EDGE = BREECH + 2, RIB = BREECH + 3;
 const cell = (i, k = 1) => ({ c: [k, k, k], r: 0.6, m: 0, g: i + 1, t: i + 1 });
@@ -89,9 +89,9 @@ const SHADES = [1.4, 1.16, 0.86, 0.68, 0.56];
 /** One half of the house: `s` = its side. Every corner is [x, y, z] with z outward; plates between a foot, a belt and a roof. */
 function half(m, C, s) {
   const IN = 0.27, p = ([x, y, z]) => [x, y, s * z];
-  const foot = [[0.8, 0.78, IN], [0.74, 0.78, 0.66], [-0.1, 0.78, 0.92], [-0.74, 0.78, 0.8], [-0.98, 0.78, 0.46], [-0.98, 0.78, IN]];
-  const belt = [[1.14, 0.99, IN], [1.08, 0.99, 0.72], [-0.12, 1.02, 1.09], [-0.86, 1.05, 0.92], [-1.15, 1.05, 0.5], [-1.15, 1.05, IN]];
-  const roof = [[0.36, 1.46, IN], [0.32, 1.46, 0.42], [-0.12, 1.49, 0.6], [-0.5, 1.51, 0.52], [-0.68, 1.51, 0.34], [-0.68, 1.51, IN]];
+  const foot = [[0.8, 0.78, IN], [0.76, 0.78, 0.7], [0.22, 0.78, 0.92], [-0.7, 0.78, 0.86], [-0.98, 0.78, 0.5], [-0.98, 0.78, IN]];
+  const belt = [[1.0, 1.1, IN], [0.92, 1.1, 0.78], [0.24, 1.1, 1.06], [-0.78, 1.14, 0.98], [-1.1, 1.14, 0.56], [-1.1, 1.14, IN]];
+  const roof = [[0.42, 1.52, IN], [0.38, 1.52, 0.46], [0.06, 1.55, 0.6], [-0.48, 1.6, 0.56], [-0.66, 1.6, 0.36], [-0.66, 1.6, IN]];
   for (let i = 0; i + 1 < belt.length; i++) {
     const mid = [(belt[i][0] + belt[i + 1][0]) / 2, 0, (s * (belt[i][2] + belt[i + 1][2])) / 2];
     plate(m, [foot[i], foot[i + 1], belt[i + 1], belt[i]].map(p), C.low, mid);
@@ -109,8 +109,8 @@ function half(m, C, s) {
   skin(m, [r[0], r[3], r[5]], C.roof, [0, 1, 0]);
   skin(m, [r[3], r[4], r[5]], C.roof, [0, 1, 0]);
   // A joint across the roof, where the front half can be lifted off.
-  m.tube([[...p([-0.2, 1.498, 0.31]), 0.011], [...p([-0.2, 1.498, 0.575]), 0.011]], 4, C.black, { cap: false });
-  for (const [x, z] of [[0.2, 0.35], [-0.04, 0.49], [-0.44, 0.45]]) m.cyl(x, 1.47 + (0.36 - x) * 0.05, s * z, 0.022, 0.02, 6, C.low, { bevel: 0.004 });
+  m.tube([[...p([-0.2, 1.578, 0.31]), 0.011], [...p([-0.2, 1.578, 0.575]), 0.011]], 4, C.black, { cap: false });
+  for (const [x, z] of [[0.24, 0.35], [0.04, 0.49], [-0.42, 0.47]]) m.cyl(x, 1.54 + (0.42 - x) * 0.088, s * z, 0.022, 0.02, 6, C.low, { bevel: 0.004 });
   // The wall of the cleft, dark.
   plate(m, [foot[0], belt[0], roof[0], roof[5], belt[5], foot[5]].map(p), C.black, [0, 0, -s]);
   // Seams: along the edge of the roof on the rear flank, and at the foot of the rear plates.
@@ -118,40 +118,61 @@ function half(m, C, s) {
   seam(m, C, [on(belt[2], roof[2], 0.5), on(on(belt[2], roof[2], 0.5), on(belt[3], roof[3], 0.5), 0.5), on(belt[3], roof[3], 0.5), on(belt[4], roof[4], 0.5)].map(([x, y, z]) => p([x, y + 0.006, z + 0.006])));
 }
 
+/** One rib: upright below, where the slug runs past it; above, its inner edge leans back by `lean`. */
+function rib(m, x, half, s, [y0, y1], [z0, z1], lean, P) {
+  const level = (y, thin, back) => [[x - half + thin, y, s * (z0 + back)], [x + half - thin, y, s * (z0 + back)], [x + half - thin, y, s * (z1 - thin)], [x - half + thin, y, s * (z1 - thin)]];
+  const levels = [level(y0, 0, 0), level(lerp(y0, y1, 0.75), 0, 0), level(y1 - 0.013, 0, lean), level(y1, 0.013, lean + 0.013)];
+  const outs = [[0, 0.01, -s], [1, 0.01, 0], [0, 0.01, s], [-1, 0.01, 0]];
+  for (let l = 0; l < 3; l++) for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, a = levels[l], b = levels[l + 1]; plate(m, [a[i], a[j], b[j], b[i]], P, outs[i]); }
+  plate(m, levels[3], P, [0, 1, 0]);
+}
+/**
+ * How far the upper inner edges are cut back at the mouth, at the casing and at the tops of the ribs: a tenth of the opening,
+ * nothing at the root. Only there: the slug touches both rails all the way, so the faces below run strictly parallel.
+ */
+const OPEN = { casing: 0.1 * GUN.gap, rib: 0.1 * (GUN.gap - 0.13), deep: 0.07 };
 /** One rail: `s` = its side. Two pieces, the root heavier; the section is a beam with its outer upper edge cut off aslant. */
 function rail(m, C, s) {
   const Y = GUN.up;
-  // x -> [inner side, width, top, bottom]: narrower by a quarter at the mouth, the gap wider by a hair.
-  const at = (x) => { const u = clamp01((x - 0.5) / (GUN.mouth - 0.5)); return [GUN.gap + 0.015 * u, lerp(0.35, 0.265, u), Y + lerp(0.29, 0.22, u), Y - lerp(0.29, 0.21, u)]; };
-  const ring = (x, more = 0, drop = 0) => { const [g, w, t, b] = at(x), e = g + w + more; return [[x, b, s * (g + 0.03)], [x, t + more - drop, s * g], [x, t + more - drop, s * (e - 0.11)], [x, t + more - drop - 0.12, s * e], [x, b + 0.05, s * e], [x, b, s * (e - 0.06)]]; };
+  // x -> [inner side, width, top, bottom, how far the upper inner edge is cut back]: the casing is thinner by a third at the mouth, from outside.
+  const at = (x) => { const u = clamp01((x - 0.5) / (GUN.mouth - 0.5)); return [GUN.gap, lerp(0.35, 0.24, u), Y + lerp(0.29, 0.22, u), Y - lerp(0.29, 0.21, u), OPEN.casing * u]; };
+  const ring = (x, more = 0, drop = 0) => { const [g, w, t, b, o] = at(x), e = g + w + more; return [[x, b, s * (g + 0.03)], [x, t + more - drop - OPEN.deep, s * g], [x, t + more - drop, s * (g + o)], [x, t + more - drop, s * (e - 0.11)], [x, t + more - drop - 0.12, s * e], [x, b + 0.05, s * e], [x, b, s * (e - 0.06)]]; };
   const piece = (x0, x1, more = 0, drop = 0, skew = 0) => {
     const A = ring(x0, more, drop), B = ring(x1, more, drop), mid = GUN.gap + 0.17;
     // The end is cut aslant: the outer side stops earlier than the inner one.
     for (const q of B) q[0] -= skew * (Math.abs(q[2]) - GUN.gap);
-    const paint = [C.black, C.top, C.shoulder, C.rail, C.black, C.black];
-    for (let i = 0; i < 6; i++) { const j = (i + 1) % 6, c = [0, (A[i][1] + A[j][1]) / 2 - Y, (A[i][2] + A[j][2]) / 2 - s * mid]; (i === 1 || i === 2 || i === 3 ? skin : plate)(m, [A[i], A[j], B[j], B[i]], paint[i], c, 0.3); }
+    const paint = [C.black, C.shoulder, C.top, C.shoulder, C.rail, C.black, C.black];
+    for (let i = 0; i < 7; i++) { const j = (i + 1) % 7, c = [0, (A[i][1] + A[j][1]) / 2 - Y, (A[i][2] + A[j][2]) / 2 - s * mid]; (i === 2 || i === 3 || i === 4 ? skin : plate)(m, [A[i], A[j], B[j], B[i]], paint[i], c, 0.3); }
     plate(m, A, C.rail, [-1, 0, 0]);
     plate(m, B, C.shoulder, [1, 0, 0]);
-    for (const k of [1, 2, 3]) rubbed(m, C, A[k], B[k], k === 3 ? 0.008 : 0.012);
-    for (const k of [1, 2, 3]) rubbed(m, C, B[k], B[k + 1], 0.011);
+    for (const k of [2, 3, 4]) rubbed(m, C, A[k], B[k], k === 4 ? 0.008 : 0.012);
+    for (const k of [2, 3, 4]) rubbed(m, C, B[k], B[k + 1], 0.011);
   };
   piece(-0.4, 3.38, 0, 0, 0.35);
   piece(-0.3, 1.62, 0.045, 0, 0.7);
   // The notch at the tip: the rail goes on lower and thinner, and ends in a step.
   const [g, w, t, b] = at(3.5);
-  m.prism([[3.2, s * g], [GUN.mouth, s * g], [GUN.mouth, s * (g + 0.09)], [3.56, s * (g + 0.17)], [3.2, s * (g + 0.17)]], b + 0.04, t - 0.1, C.rail, { bevel: 0.02, top: C.shoulder });
+  const tip = [[3.2, g], [GUN.mouth, g], [GUN.mouth, g + 0.09], [3.56, g + 0.17], [3.2, g + 0.17]], high = t - 0.1, k = 0.045;
+  m.prism(tip.map(([x, z]) => [x, s * z]), b + 0.04, high - 0.11, C.rail, { bevel: 0 });
+  // Its upper edges are ground off steeply: by night they take the light of the sky, and show how long the gun is.
+  const brow = [[3.2, g + OPEN.casing], [GUN.mouth - k, g + OPEN.casing], [GUN.mouth - k, g + 0.09 - k * 0.6], [3.56 - k * 0.5, g + 0.17 - k], [3.2, g + 0.17 - k]];
+  const [low, up] = [tip.map(([x, z]) => [x, high - 0.11, s * z]), brow.map(([x, z]) => [x, high, s * z])], outs = [[0, 0.1, -s], [1, 0.1, 0], [0.4, 0.1, s], [0, 0.1, s]];
+  outs.forEach((out, q) => plate(m, [low[q], low[q + 1], up[q + 1], up[q]], { ...C.shoulder, t: EDGE, g: TIP }, out));
+  plate(m, up, C.shoulder, [0, 1, 0]);
   // Fine teeth along the outer edge, out of the same metal.
   for (let x = 1.74; x < 3.2; x += 0.098) { const [i, wide, top] = at(x); m.box(x, top - 0.1, s * (i + wide - 0.012), 0.042, 0.15, 0.075, C.shoulder, { bevel: 0.008 }); }
+  // Deep in the gap, under the ribs, a black lip from end to end.
+  m.box((GUN.from + LAST) / 2, Y - 0.19, s * (GUN.gap - 0.07), LAST - GUN.from - 0.03, 0.04, 0.15, C.hole, { bevel: 0 });
   // The inner side: upright ribs, each a little lower than the one before, and between them the sloping floor of a cell.
   for (let i = 0; i < N; i++) {
     const u = i / N, x = along(u), x1 = along((i + 1) / N), [q, , top, low] = at(x), tall = lerp(0.05, -0.06, u);
-    m.box(x, (top + tall + low + 0.03) / 2, s * (q - 0.045), lerp(0.066, 0.05, u), top + tall - low - 0.03, 0.17, C.rib, { bevel: 0.012 });
+    rib(m, x, lerp(0.033, 0.025, u), s, [low + 0.03, top + tall], [q - 0.13, q - 0.003], OPEN.rib * u, C.rib);
     const y1 = top - 0.05, y0 = low + 0.06, z1 = s * (q - 0.004), z0 = s * (q - 0.085);
     plate(m, [[x, y0, z0], [x1, y0, z0], [x1, y1, z1], [x, y1, z1]], cell(i, 0.75 + 0.4 * noise(i, s + 2)), [0, 1, -s]);
   }
 }
 
-function model(rounds) {
+function model() {
   const m = new Mesher(), C = colours(), Y = GUN.up;
   m.part('base', 0, 0, 0, () => {
     // One slab under both parts: the ring's base and the deck are one piece.
@@ -160,8 +181,8 @@ function model(rounds) {
   });
   m.part('deck', -1.5, 0, 0, () => {
     m.prism(cut(-1.95, -1.04, 0.92, 0.09), 0.08, 0.2, C.low, { bevel: 0.03, top: C.deck });
-    // The cassette: a strong box; flat chips stand in its slots, and out of it a little, so that a hand can take them.
-    const n = rounds ? 6 : 4, wide = rounds ? 1.3 : 1.12, mid = 0.88 - wide / 2, pitch = (wide - 0.1) / n;
+    // The cassette: a strong box with six slots, one for every shot; flat chips stand in them, and out of them a little, so that a hand can take them.
+    const n = 6, wide = 1.3, mid = 0.88 - wide / 2, pitch = (wide - 0.1) / n;
     m.box(-1.57, 0.27, mid, 0.66, 0.18, wide, C.base, { bevel: 0.035, top: C.low });
     for (let i = 0; i < n; i++) {
       const z = mid + (i - (n - 1) / 2) * pitch;
@@ -182,14 +203,14 @@ function model(rounds) {
     m.box(-0.1, 0.8, 0, 1.6, 0.05, 0.56, C.hole, { bevel: 0 });
     for (const s of [-1, 1]) half(m, C, s);
     // Over the breech the two halves are joined by one plate, bent like a roof, and closed behind.
-    const z = 0.29, a = [[-0.1, 1.45], [-0.26, 1.56], [-0.62, 1.56], [-1.17, 1.06], [-0.98, 0.78]];
+    const z = 0.29, a = [[-0.12, 1.53], [-0.3, 1.66], [-0.62, 1.66], [-1.1, 1.17], [-0.98, 0.78]];
     for (let i = 0; i + 1 < a.length; i++) {
       const [p, q] = [a[i], a[i + 1]], out = [[1, 1, 0], [0, 1, 0], [-1, 1, 0], [-1, -0.2, 0]][i];
       skin(m, [[p[0], p[1], -z], [q[0], q[1], -z], [q[0], q[1], z], [p[0], p[1], z]], [C.hull, C.roof, C.hull, C.low][i], out);
       if (i < 3) rubbed(m, C, [q[0], q[1], -z], [q[0], q[1], z]);
       if (i < 3) for (const s of [-1, 1]) rubbed(m, C, [p[0], p[1], s * z], [q[0], q[1], s * z], 0.011);
     }
-    for (const s of [-1, 1]) plate(m, [[-0.1, 1.45, s * z], [-0.26, 1.56, s * z], [-0.62, 1.56, s * z], [-0.69, 1.49, s * z]], C.hull, [0, 0, s]);
+    for (const s of [-1, 1]) plate(m, [[-0.12, 1.53, s * z], [-0.3, 1.66, s * z], [-0.62, 1.66, s * z], [-0.7, 1.56, s * z]], C.hull, [0, 0, s]);
   });
   m.part('gun', 0, Y, 0, () => {
     for (const s of [-1, 1]) rail(m, C, s);
@@ -207,8 +228,7 @@ function model(rounds) {
   m.part('slug', 0, Y, 0, () => { m.cyl(0.02, Y + 0.12, 0, 0.09, 0.46, 14, C.slug, { axis: 'x', bevel: 0.012, capStart: true }); m.cyl(0.4, Y + 0.12, 0, 0.09, 0.3, 14, C.worn, { axis: 'x', r2: 0.012, bevel: 0 }); m.cyl(0.14, Y + 0.12, 0, 0.098, 0.06, 14, C.band, { axis: 'x', bevel: 0.01, capStart: true }); }, 'gun');
   return m;
 }
-/** `rounds`: on trial, a cassette of six; the shot takes one out of it. */
-export const buildGun = (cap = 2, { rounds = false } = {}) => Object.assign(new Rig('railgun', model(rounds), { cap, glows: SEAMS, tints: RIB + 1 }), { six: rounds });
+export const buildGun = (cap = 2) => new Rig('railgun', model(), { cap, glows: TIP, tints: RIB + 1 });
 
 // ---- how it moves
 
@@ -249,8 +269,8 @@ export function poseGun(o, s) {
   for (let i = 0; i < N; i++) {
     const b = burning((i + 0.5) / N, charge, since), white = clamp01((b - 2.2) * 0.16);
     r.size(`fire${i}`, b > 0.03 ? 1 : 0, 1, smooth(clamp01(b / 0.9)));
-    // At rest a faint cold blue is left on the dark metal.
-    r.glow(i + 1, 1).tint(i + 1, ...BLUE.map((v, k) => [0.012, 0.022, 0.045][k] + 0.95 * b * lerp(v, WHITE[k], white)));
+    // At rest the metal between the ribs is all but black by day, and has a breath of cold blue by night.
+    r.glow(i + 1, 1).tint(i + 1, ...BLUE.map((v, k) => [0.006, 0.009, 0.014][k] * (1 + dark * [1, 1.4, 2.2][k]) + 0.95 * b * lerp(v, WHITE[k], white)));
   }
   const b = since >= 0 ? 3 * Math.exp(-since / 0.3) : charge > 0 ? 0.4 + 2.4 * charge : 0;
   r.glow(BREECH, 1).tint(BREECH, ...BLUE.map((v, k) => 0.03 + b * lerp(v, WHITE[k], 0.5 * charge)));
@@ -258,8 +278,10 @@ export function poseGun(o, s) {
   // The seams are dark grooves until it draws its charge.
   const seep = since >= 0 ? 1.9 * Math.exp(-since / 0.25) : 1.9 * charge ** 1.4;
   r.glow(SEAMS, 1).tint(SEAM, 0.008 + 0.012 * seep, 0.009 + 0.15 * seep, 0.011 + 0.85 * seep);
-  r.tint(EDGE, 1 + 0.6 * dark, 1 + 0.85 * dark, 1 + 1.2 * dark).tint(RIB, 1 + 1.0 * dark, 1 + 1.6 * dark, 1 + 2.4 * dark);
-  if (o.six) for (let i = 0; i < 6; i++) r.show(`chip${i}`, i < left);
+  r.tint(EDGE, 1 + 0.6 * dark, 1 + 0.85 * dark, 1 + 1.2 * dark).tint(RIB, 1 + 2.4 * dark, 1 + 3.6 * dark, 1 + 5 * dark);
+  // The breath of cold blue that the metal between the ribs has by night, on the edges of the tips; nothing by day.
+  r.glow(TIP, 0.5 * dark);
+  for (let i = 0; i < 6; i++) r.show(`chip${i}`, i < left);
   // The next slug is pushed in from the breech while the rails come home.
   const ready = left <= 0 ? 0 : since < 0 ? 1 : smooth(clamp01((since - 1.5) / 0.4));
   r.show('slug', ready > 0.02).move('slug', -0.5 * (1 - ready), 0, 0);

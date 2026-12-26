@@ -421,7 +421,6 @@ const stony = (kinds: number) => (s: KitState, w: Words): void => {
   w.hit = s.struck;
   w.heat = s.heat;
   w.pressed = s.pressed;
-  w.lifted = s.lifted;
   w.sheen = s.sheen;
 };
 export const monster: KitThing = {

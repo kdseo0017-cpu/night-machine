@@ -166,20 +166,18 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
     const jolt = Math.floor(t * 11 + seed), haul = smooth(Math.sin(t * 1.3 + seed) * 3 - 1.6);
     lean = 0.95 - 0.2 * haul; up = 0.34 + 0.12 * haul + h(jolt, seed, 1) * 0.05; fwd = 0.05 + 0.1 * haul; side = h(jolt, seed, 2) * 0.05; roll = 0.24 * Math.sin(t * 2.3 + seed) + h(jolt, seed, 3) * 0.16; twist = 0.2 * Math.sin(t * 1.7 + seed * 2);
   }
-  if (s.hit !== undefined && s.hit >= 0 && !dying) { hitK = Math.exp(-s.hit * 9); const jerk = loose * hitK * (1 - Math.max(s.pressed ?? 0, s.lifted ?? 0)); fwd -= 0.12 * jerk; twist += (h(Math.floor(t * 3), seed, 8) > 0 ? 0.5 : -0.5) * jerk; lean += 0.25 * jerk; }
-  // A field presses it into the ground in the pose it is in: the body deep and flat, the claws spread wide. Or it is lifted off: it hangs askew at
-  // an angle of its own, the claws loose. Either way blows no longer move it.
-  const p = dying ? 0 : s.pressed ?? 0, l = dying ? 0 : s.lifted ?? 0, spread = 0.55 * p;
-  if (p > 0) { up -= p * (0.13 + 0.04 * hash2(seed, 81)); roll += p * (0.12 * h(0, seed, 82) - 0.8 * roll); lean += p * (0.1 * h(0, seed, 83) - 0.8 * lean); }
-  if (l > 0) { const way = hash2(seed, 82) * 6.283, tip = 0.45 + 0.65 * hash2(seed, 83); roll += l * (tip * Math.cos(way) - roll); lean += l * (tip * Math.sin(way) - lean); twist += l * 2.6 * h(0, seed, 85); grow *= 1 + l * (0.12 + 0.1 * hash2(seed, 89)); fwd += l * 0.16 * h(0, seed, 90); side += l * 0.16 * h(0, seed, 91); }
+  if (s.hit !== undefined && s.hit >= 0 && !dying) { hitK = Math.exp(-s.hit * 9); const jerk = loose * hitK * (1 - (s.pressed ?? 0)); fwd -= 0.12 * jerk; twist += (h(Math.floor(t * 3), seed, 8) > 0 ? 0.5 : -0.5) * jerk; lean += 0.25 * jerk; }
+  // A field presses it down in the pose it is in, each a little otherwise: the body lower and askew, the claws spread. Blows no longer move it.
+  const p = s.pressed ?? 0, spread = 0.34 * p;
+  if (p > 0) { up -= p * (0.05 + 0.05 * hash2(seed, 81)); roll += p * 0.3 * h(0, seed, 82); lean += p * (0.26 * h(0, seed, 83) - 0.5 * lean); }
   const ca = Math.cos(f), sa = Math.sin(f);
   q.i = s.i; q.x = s.x + ca * fwd - sa * side; q.z = s.z + sa * fwd + ca * side; q.y = (s.y || 0) + up; q.yaw = -f - twist; q.roll = 0; q.pitch = 0; q.scale = grow;
   const r = o.put(kind, q);
   r.turn('body', roll, 0, lean);
-  if (dying) crumble(r, V, seed, a, 1 + 1.3 * (s.lifted ?? 0));
+  if (dying) crumble(r, V, seed, a);
   else {
     for (let i = 1; i < V.slabs.length; i++) r.turn(SLAB[i], j(20 + i) * 0.22, j(23 + i) * 0.4, j(26 + i) * 0.22).move(SLAB[i], j(29 + i) * 0.05, 0, j(32 + i) * 0.05);
-    const limb = (i, a, b, c) => claw(r, V, i, a * (1 - 0.7 * l) + spread * (0.7 + 0.6 * hash2(seed, i, 84)) - l * (0.15 + 0.6 * hash2(seed, i, 86)), b + l * 0.8 * h(seed, i, 87), c * (1 - 0.7 * l) - spread + l * (0.2 + 0.5 * hash2(seed, i, 88)));
+    const limb = (i, a, b, c) => claw(r, V, i, a + spread * (0.7 + 0.6 * hash2(seed, i, 84)), b, c - spread);
     for (let i = 0; i < N; i++) {
       const d = V.claws[i][2], front = Math.cos(d) > 0.55, right = Math.sin(d) > 0 ? 1 : -1;
       if (act === 'walk') { const g = (i + n) % 2 ? 1 : -1, p = g * (1 - 2 * e), lift = g > 0 ? 0 : Math.sin(e * Math.PI) * 0.75; limb(i, lift + 0.05, p * 0.42 * right, -lift * 0.5); }
@@ -190,18 +188,18 @@ export function poseAs(o, s, t, { bodies, slow, loose, more = null }) {
       else limb(i, j(40 + i) > 0.3 ? 0.4 * Math.sin(e * Math.PI) : 0, j(50 + i) * 0.4, 0);
     }
   }
-  if (more) more(r, V, seed, dying ? a : -1, hitK * (1 - Math.max(p, l)));
+  if (more) more(r, V, seed, dying ? a : -1, hitK * (1 - p));
   // Fire blackens its stone; the glow itself is in the light of the surface (view/lit.js, HOT).
   const char = clamp01(((s.heat ?? 0) - 0.12) / 0.4), fl = (1 + hitK * 3.2 * loose) * (1 - 0.6 * char), dark = dying ? 1 - 0.55 * clamp01(a / 0.8) : 1;
   const pale = 1 + (s.sheen ?? 0) * 2.4, violet = 1 + (s.sheen ?? 0) * 3.4;
   r.tint(0, fl * dark * pale, fl * dark * (1 - hitK * 0.08) * pale, fl * dark * (1 - hitK * 0.2) * violet).glow(1, dying ? Math.max(0, 1 - a * 14) : stun ? 0.4 : act === 'strike' ? 1 + wind * 0.6 : 0.9 + 0.2 * h(n, seed, 60)).glow(2, s.heat ?? 0);
   r.done();
 }
-/** `wide` = how much farther apart than usual they get. It holds for a blink, then the pieces drop out of each other, tumble, and sink into ash. */
-function crumble(r, V, seed, a, wide = 1) {
+/** It holds for a blink, then the pieces drop out of each other, tumble, and sink into ash. */
+function crumble(r, V, seed, a) {
   const b = Math.max(0, a - 0.05), out = 1 - Math.exp(-b * 5), fall = 1 - smooth((a - 0.55) / (GONE - 0.65));
   const piece = (name, x, z, y, k, i) => {
-    const d = Math.hypot(x, z) || 1, v = wide * (0.2 + hash2(seed, i, 71) * 0.3), dy = Math.max(-y * 0.75, b * (0.7 + hash2(seed, i, 72)) - b * b * 6);
+    const d = Math.hypot(x, z) || 1, v = 0.2 + hash2(seed, i, 71) * 0.3, dy = Math.max(-y * 0.75, b * (0.7 + hash2(seed, i, 72)) - b * b * 6);
     r.move(name, (x / d) * v * out * k, dy, (z / d) * v * out * k).turn(name, h(seed, i, 73) * 3 * out, h(seed, i, 74) * 4 * out, h(seed, i, 75) * 3 * out).size(name, fall * (1 - 0.15 * out));
   };
   V.slabs.forEach((S, i) => piece(`s${i}`, S[0] + 0.04, S[1] + 0.02, S[6] * 0.6, 1, i));

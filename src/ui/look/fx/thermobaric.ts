@@ -229,7 +229,7 @@ export class Thermobaric implements Guest {
       const [long, wide] = COURSES[this.form].kill;
       const far = Math.max(0, long - wide);
       const [c, n] = [Math.cos(b.angle) * far, Math.sin(b.angle) * far];
-      if (b.fire > 0) this.stage.soil.glows(b.x - c, b.y - n, b.x + c, b.y + n, wide, Math.max(0, this.glow(b)));
+      if (b.fire > 0) this.stage.soil.glows(b.x - c, b.y - n, b.x + c, b.y + n, wide, Math.max(0, this.glow(b)), b.fire);
     }
   }
 
