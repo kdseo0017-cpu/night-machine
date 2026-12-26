@@ -790,10 +790,13 @@ export class Controls {
     return true;
   }
 
-  /** The picked flame turrets are pointed at the ground under the mouse, or left to themselves if they are already. False = none of them can be. */
+  /** The picked flame turrets are pointed at the ground under the mouse, or left to themselves if they are already. Where their fire reaches nothing they keep what they have, and it is said. False = that is no such ground. */
   private holdGuns(session: Session, board: Board, when = performance.now()): boolean {
     const aim = this.monster < 0 ? turretAim(board, this.guns(board), -1, this.hover) : null;
-    if (!aim?.order) return false;
+    if (!aim?.order) {
+      if (aim?.why) this.refuse(aim.why);
+      return Boolean(aim?.why);
+    }
     this.sendOnce(session, aim.order, this.hover, when);
     return true;
   }

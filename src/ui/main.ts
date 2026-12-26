@@ -1017,6 +1017,11 @@ requestAnimationFrame(frame);
         pictures: () => drawn.count,
         /** Where an otter is seen, on its way from tile to tile too. */
         otterAt: (id: number) => session.spot('otter', id),
+        /** The tile that a turret burns at now, or null while it has no jet. */
+        jetAt: (tile: number) => {
+          const m = show.mounts.get(tile);
+          return m?.aim && m.burns > 0 ? { x: m.aim.x - 0.5, y: m.aim.y - 0.5 } : null;
+        },
         blind: (on: boolean) => {
           blind = on;
           painter.blind = on;

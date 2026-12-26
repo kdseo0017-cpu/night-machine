@@ -89,7 +89,8 @@ export function turretAim(board: Board, turrets: readonly number[], monster: num
     rings: [...[...sent].map((id) => ({ monster: id, sent: true })), ...(follows && !sent.has(monster) ? [{ monster, sent: false }] : [])],
     places: [...new Set(turrets.flatMap((t) => board.b.byPlace?.[String(t)] ?? []))],
     order: able.length === 0 ? null : back ? { type: 'turret.aim', tiles: able, monster: NOBODY } : follows ? { type: 'turret.aim', tiles: able, monster } : { type: 'turret.hold', tiles: able, place: over ? over.y * width + over.x : tile },
-    why: over && able.length === 0 ? aimProblem(board, turrets[0] as number, monster) : null,
+    // Beside a monster only ground that no flame reaches is refused; anything else there means nothing.
+    why: able.length > 0 ? null : over ? aimProblem(board, turrets[0] as number, monster) : tile >= 0 && turrets.some((t) => placeProblem(board, t, tile) === 'noFire') ? 'noFire' : null,
   };
 }
 

@@ -93,13 +93,14 @@ export type GameCommand =
   /**
    * Turrets that can be aimed by hand are sent to one monster, by its id, until it is dead or out of their range; a flame turret
    * that is too far from it is pointed at the place where it stands (`turret.hold`); -1 = they aim by themselves again. All of the named ones that can take the order do. Rejects only when none can, with the reason of the
-   * first: leverUp, noMount, wrecked, notByHand, noMonster, outOfRange; and unchanged.
+   * first: leverUp, noMount, wrecked, notByHand, noMonster, outOfRange, noFire; and unchanged.
    */
   | { type: 'turret.aim'; tiles: TileIndex[]; monster: number }
   /**
    * Flame turrets are pointed at a place on the ground outside, however far away, and burn that way whenever a monster stands
    * in the cone, until they get another order or `turret.aim` with -1. All of the named ones that can take the order do. Rejects
-   * only when none can, with the reason of the first: leverUp, noMount, wrecked, notByHand, monstersOnly, notGround; and unchanged.
+   * only when none can, with the reason of the first: leverUp, noMount, wrecked, notByHand, monstersOnly, notGround, noFire
+   * (it can heat no ground that way); and unchanged.
    */
   | { type: 'turret.hold'; tiles: TileIndex[]; place: TileIndex }
   /**

@@ -112,6 +112,11 @@ export function coneTiles(g: Board, weapon: WeaponDef, tile: TileIndex, target: 
   return out;
 }
 
+/** Is there any ground outside that a flame turret on `tile` could heat while it burns at `target`? Toward the far side of the machine there is none. */
+export function heatsGround(g: Board, weapon: WeaponDef, tile: TileIndex, target: { x: number; y: number }): boolean {
+  return coneTiles(g, weapon, tile, target).some((t) => g.d.deck[t] !== 1);
+}
+
 /** Has a flame turret burned as long as it may in one go? Then it rests until `coolDown` forgets its fire. */
 export function rests(g: Board, tile: TileIndex, weapon: WeaponDef): boolean {
   const fire = g.b.fires?.[String(tile)];

@@ -1170,6 +1170,7 @@ The director decided: a flame turret picks its monster within 7 tiles as before,
 - **HA-R18 What is drawn.** The strong edge is where the heat ends, the thin line inside where it begins to fire by itself, drawn only where the field goes on beyond it. While the mouse is on the ground its cone is shown, elsewhere the cone of the order it has. The place has the thin ring of a picked monster, half as large, with a dot in the middle, as long as the turret is picked. While it waits, the turret looks that way.
 - **HA-R19 How urgent it is.** Its distance is that of the monster in its cone that is nearest to the walls, as with a mortar.
 - **HA-R20 The view of which ground turrets cover** counts the 10 tiles too.
+- **HA-R21 Where its fire reaches nothing.** A place is refused when the cone toward it holds no ground outside that the turret could heat, walls and machine in the way counted as they stand at the click (ops). Beside the mouse stands "Its fire reaches nothing that way", the click shows the sign of any other impossible order, and the order it has stays. A monster further than 7 tiles away on that side is refused in the same words. With several picked, those that can take the order and the others keep theirs. An order that was possible is not looked at again when a wall goes up later.
 - **For bots:** `{ type: 'turret.hold', tiles, place }`, `placeProblem(board, tile, place)`, `placeOf(board, tile)`; taken back with `turret.aim` and -1.
 
 ## The field of fire without hatching (2026-12-26)

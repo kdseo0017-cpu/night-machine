@@ -177,6 +177,14 @@ describe('a flame turret and the ground outside', () => {
     expect([b.byPlace, orders(), refused]).toEqual([undefined, {}, []]);
   });
 
+  it('where its fire reaches nothing the click is refused, and it keeps the order it has', () => {
+    const { controls, board, left, right, flame, away, at, refused } = setup();
+    left(flame);
+    right(at(-6, -6));
+    expect([right(at(14, 12)), right(away)]).toEqual(['order', 'sent']);
+    expect([board.b.byPlace, refused, controls.inspected]).toEqual([{ [flame]: at(-6, -6) }, ['noFire', 'noFire'], flame]);
+  });
+
   it('at the press nothing is said yet, for a drag moves the view', () => {
     const { session, controls, board, left, over, flame, at } = setup();
     left(flame);
@@ -196,20 +204,20 @@ describe('a flame turret and the ground outside', () => {
 
 describe('a double click', () => {
   it('picks all turrets of that kind, and one right click sends those that can', () => {
-    const { controls, board, left, right, flame, across, near, away, at, floor, spotOf, orders, refused } = setup();
+    const { controls, board, left, right, flame, across, near, away, at, floor, orders, refused } = setup();
     left(flame);
     left(flame, 150);
     expect([controls.inspected, controls.guns(board)]).toEqual([flame, [flame, across]]);
     expect(signsOf(board, controls).fire).toEqual({ def: 'flame', tile: flame, more: [across] });
-    // Who is too far from it burns at the place where it stands.
+    // The machine is between the other one and it: that one keeps what it has.
     right(near);
-    expect([orders(), board.b.byPlace]).toEqual([{ [flame]: near.id }, { [across]: spotOf(near) }]);
+    expect([orders(), board.b.byPlace]).toEqual([{ [flame]: near.id }, undefined]);
     right(away);
-    expect([orders(), board.b.byPlace]).toEqual([{ [across]: away.id }, { [flame]: spotOf(away) }]);
-    const { rings, places } = signsOf(board, controls).aim!;
-    expect([rings, places]).toEqual([[{ monster: away.id, sent: true }], [spotOf(away)]]);
+    expect([orders(), board.b.byPlace]).toEqual([{ [flame]: near.id, [across]: away.id }, undefined]);
+    expect(signsOf(board, controls).aim!.rings).toEqual([{ monster: near.id, sent: true }, { monster: away.id, sent: true }]);
+    // Along the wall there is ground for both.
     right(at(-6, 4));
-    expect([orders(), board.b.byPlace]).toEqual([{}, { [flame]: at(-6, 4), [across]: at(-6, 4) }]);
+    expect([orders(), board.b.byPlace, signsOf(board, controls).aim!.places]).toEqual([{}, { [flame]: at(-6, 4), [across]: at(-6, 4) }, [at(-6, 4)]]);
     right(floor);
     expect([orders(), board.b.byPlace, refused]).toEqual([{}, undefined, []]);
   });
@@ -419,9 +427,13 @@ describe('what is drawn and said', () => {
     expect(tileHtml(session, board, controls)).toContain(t('turret.send'));
     right(near);
     expect(tileHtml(session, board, controls)).toContain(t('turret.let'));
-    for (const where of [away, at(-6, 4)]) {
+    for (const where of [at(10, -6), at(-6, 4)]) {
       over(where);
       expect(tileHtml(session, board, controls)).toContain(t('turret.hold'));
+    }
+    for (const where of [away, at(14, 12)]) {
+      over(where);
+      expect(tileHtml(session, board, controls)).toContain(t('reason.noFire'));
     }
     right(at(-6, 4));
     expect(tileHtml(session, board, controls)).toContain(t('turret.let'));
