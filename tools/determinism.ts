@@ -943,7 +943,8 @@ function wounded(seed: number): boolean {
   };
   const went = { injured: false, fell: false, up: false, helped: false, itself: false, loaded: false };
   let fell = -1;
-  for (let i = 0; i < 6 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
+  // Whether one goes down alone or all of them at once is chance: the slowest of 32 plays needed 14 days.
+  for (let i = 0; i < 24 * numbers.time.hoursPerDay * numbers.time.hourSeconds * tickRate; i++) {
     const b = world.state.battle as BattleState;
     const commands: GameCommand[] = [];
     // The next raid finds them whole again and is larger, until one of them is hurt; the lever comes up as soon as one is over.
