@@ -1289,7 +1289,7 @@ Ordered by the director on 2026-12-26: the seat for the music, the quiet after a
 
 ### Found while building
 
-- The effects alone go past the limit when many guns and blasts sound together: well past it with "volume" at 100, as before the music, and at the 70 it starts with just barely when a wall falls on top (0.1 dB in one fight tried, 0.3 to 1.1 dB below it in the others). Not mended; a soft ceiling at the very end would do it.
+- The effects alone went past the limit when many guns and blasts sounded together: well past it with "volume" at 100, as before the music, and just barely at the 70 it starts with. Mended with a soft ceiling at the very end [ops]: what is louder than 0.8 of the limit is bent and stays below 0.98 of it; everything quieter passes unchanged.
 - The short melodies that are left (the light returns, the run is lost, power comes on) are in another key than the music. Whether they stay is for the director.
 
 ## Power while placing and in a raid (2026-12-25)

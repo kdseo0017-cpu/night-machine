@@ -1,4 +1,5 @@
 /** Every effect is made here from noise and oscillators; there are no sound files. The music is in ./music. */
+import { ceiling } from './ceiling';
 import { ease, Music } from './music/player';
 import { TIMES, type Facts } from './music/situation';
 import type { Spot } from './session';
@@ -149,7 +150,8 @@ export class Sound {
     squeeze.ratio.value = 5;
     squeeze.attack.value = 0.003;
     squeeze.release.value = 0.16;
-    master.connect(squeeze).connect(audio.destination);
+    const end = ceiling(audio, audio.destination);
+    master.connect(squeeze).connect(end);
     const noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -157,7 +159,7 @@ export class Sound {
     this.master = master;
     this.noise = noise;
     this.tunes = audio.createGain();
-    this.tunes.connect(audio.destination);
+    this.tunes.connect(end);
     for (const g of [master, this.tunes]) g.gain.value = 0;
     this.setVolume(this.volumes);
     this.music.start(audio, this.tunes);

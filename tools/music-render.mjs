@@ -65,10 +65,8 @@ for (const [i, job] of jobs.entries()) {
   const said = spawnSync('ffmpeg', ['-hide_banner', '-i', wav, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' }).stderr.split('Summary:')[1] ?? '';
   const find = (what) => Number(new RegExp(`${what}:\\s+(-?[\\d.]+|-inf)`).exec(said)?.[1] ?? NaN);
   const bands = share(left);
-  // The music alone keeps a decibel free. With gunfire over it the effects reach the limit by themselves: that is said, and is no fault of a piece.
-  const over = limit > 0 || find('Peak') > (job.how.guns ? 0 : -1);
-  if (over && job.how.guns) console.log(`${job.id}: the effects go past the limit`);
-  else if (over) failed = true;
+  // The music alone keeps a decibel free; gunfire over it goes up to the ceiling (src/ui/ceiling.ts) and not past the limit.
+  if (limit > 0 || find('Peak') > (job.how.guns ? 0.5 : -1)) failed = true;
   console.log(`${job.id.padEnd(9)} ${find('I').toFixed(1).padStart(5)} ${find('LRA').toFixed(1).padStart(6)} ${find('Peak').toFixed(1).padStart(8)} ${String(limit).padStart(6)} | ${bands.map((b) => b.toFixed(0).padStart(4)).join(' ')} | ${(10 * Math.log10((diff + 1e-9) / (mid + 1e-9))).toFixed(1).padStart(6)} ${(got.ms / (job.parts.reduce((s, [, x]) => s + x, 0))).toFixed(1).padStart(8)}`);
 }
 await browser.close();
