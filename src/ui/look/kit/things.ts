@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   autocannon as autocannonModel, bed as bedModel, combatRack, door as doorModel, ladder, stepDoors, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, heart2 as heart2Model, hospital as hospitalModel, lever as leverModel,
-  flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel, lode as lodeModel, bunker as bunkerModel,
+  flame as flameModel, monster as monsterModel, shelled as shelledModel, spent as spentModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel, lode as lodeModel, bunker as bunkerModel,
   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
 } from '../models';
 import { STEP_H, WALL_H } from '../dims';
@@ -50,6 +50,7 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
   w.heat = s.heat;
   w.slack = s.slack;
   w.lit = s.busy;
+  w.full = s.full;
   w.hurt = stage === 5 ? 'wreck' : 0;
   if (Number.isNaN(s.lamp)) delete w.beam;
   else w.beam = s.lamp;
@@ -270,6 +271,18 @@ export const pebbleBoard: KitThing = {
   painted: true,
   say(s, w) {
     w.taken = s.taken;
+  },
+};
+/** Empty cases that have piled up on a tile: `amount` = 0-3. */
+export const spent: KitThing = {
+  height: 0.1,
+  model: spentModel,
+  painted: true,
+  say(s, w) {
+    w.amount = s.amount;
+  },
+  made(rig) {
+    rig.castShadow = false;
   },
 };
 export const pebble: KitThing = { height: 0.1, model: boardModel.pebble, painted: true, say: nothing };

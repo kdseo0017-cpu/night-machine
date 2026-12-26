@@ -9,7 +9,8 @@
 //   state: { x, y: the wall top, z, aim, out: outward from the block (both as angles from +x toward +z), wake: 0 asleep .. 1 ready,
 //            beam: where its searchlight looks, lit: 0..1 the lamp, spin: turns of the barrels so far, since: seconds since the last
 //            shot, shot: how many there were, heat: 0..1, slack: 0..1 how far it hangs its head for want of power, dark: 0 by day
-//            .. 1 by night, rise: tiles the house stands higher than usual, mode: 'on' | 'nopower', hurt: 0 | 'wreck', fallen: which way lies the broken wall of its block, NaN = none }
+//            .. 1 by night, rise: tiles the house stands higher than usual, mode: 'on' | 'nopower', hurt: 0 | 'wreck', fallen: which way lies the broken wall of its block, NaN = none,
+//            full: 0..1 how much of its magazine is left; none given = full }
 import { clamp01, frac, glowPaint, Mesher, own, Rig, RigSet, shard, slots, smooth, statusLight, TAU, tone } from './kit.js';
 
 /** Matt: rough steel that throws back no light of the sky. */
@@ -109,6 +110,8 @@ const AXIS = 0.66, MOUTH = REACH * L, FOOT = -LIFT * L, BUNDLE = 0.92 * L;
 const N = 6, RING = 0.152 * BUNDLE;
 /** Rounds in the trough, and how far apart. */
 const PITCH = 0.088, SHOWN = 7;
+/** Rounds that lie ready in the hopper; and by quarters of the magazine, how many are left there and in the trough, whose end comes nearer to the breech. */
+const SPARE = 4, LEFT = [[0, 0], [0, 3], [1, 5], [2, 7], [4, 7]];
 const LAMP = [0.34, 0.86, -0.5];
 /** What the fire knows of the body: tiles from its middle, heights above the wall top. */
 export const PLAN = { mouth: REACH, up: AXIS * SIZE + LIFT, barrels: N, ring: RING * SIZE, lamp: { ahead: LAMP[0] * SIZE, side: LAMP[2] * SIZE, up: LAMP[1] * SIZE + LIFT }, port: { ahead: -0.3 * SIZE, side: 0.34 * SIZE, up: 0.62 * SIZE + LIFT }, clamp: REACH - 0.16, wide: 0.24 * BUNDLE * SIZE };
@@ -166,7 +169,10 @@ function breech(m, C) {
   m.box(0.16, Y + 0.285, -0.02, 0.15, 0.15, 0.38, C.skin, { bevel: 0.035 });
   m.box(-0.62, Y + 0.3, 0, 0.13, 0.05, 0.08, C.status, { bevel: 0.018 });
 }
-const belt = (m, C) => { for (let i = 0; i < SHOWN; i++) m.at(-0.53 + i * PITCH, Y + 0.325, 0.05, TAU / 4, () => round(m, C, 0, 0, 0, 0.037, 0.165)); };
+/** One round in the trough. */
+const belted = (m, C, i) => m.at(-0.53 + i * PITCH, Y + 0.325, 0.05, TAU / 4, () => round(m, C, 0, 0, 0, 0.037, 0.165));
+/** The last rounds of a magazine have pale green cases: seen in the trough once no more than a quarter is left. */
+const last = (C) => ({ ...C, brass: own('#a3b88c', 0.5, 0.2) });
 /** The six barrels and what holds them together. */
 function bundle(m, C) {
   for (let i = 0; i < N; i++) {
@@ -201,13 +207,16 @@ export function build({ cap = 8 } = {}) {
   m.part('hopper', 0, 0, 0, () => m.at(-0.2, FOOT + PLATE * L, 0.2, 0, () => {
     m.box(-0.79, 0.17, 0.79, 0.38, 0.34, 0.38, C.low, { bevel: 0.03, top: C.edge });
     m.plane(-0.79, 0.343, 0.79, 0.3, 0.3, C.hole);
-    for (let i = 0; i < 4; i++) round(m, C, -0.83, 0.35, 0.69 + i * 0.068, 0.03, 0.17);
     m.at(-0.5, 0, 0.5, TAU / 8, () => m.box(0, 0.11, 0, 0.5, 0.14, 0.2, C.skin, { bevel: 0.03 }));
     // Its lid, thrown back toward the room.
     m.box(-0.985, 0.36, 0.79, 0.03, 0.16, 0.36, C.skin, { bevel: 0.01 });
   }));
+  // What lies in it: the rounds sink away from the edge toward the chute.
+  for (let i = 0; i < SPARE; i++) m.part('spare' + i, 0, 0, 0, () => m.at(-0.2, FOOT + PLATE * L, 0.2, 0, () => round(m, C, -0.83, 0.35, 0.69 + i * 0.068, 0.03, 0.17)), 'hopper');
   m.part('gun', 0, Y, 0, () => breech(m, C), 'head');
-  m.part('feed', 0, Y, 0, () => belt(m, C), 'gun');
+  m.part('feed', 0, Y, 0, () => {}, 'gun');
+  for (let i = 0; i < SHOWN; i++) m.part('round' + i, 0, Y, 0, () => belted(m, C, i), 'feed');
+  for (let i = SHOWN - LEFT[1][1]; i < SHOWN; i++) m.part('last' + i, 0, Y, 0, () => belted(m, last(C), i), 'feed');
   m.part('slide', 0, Y, 0, () => {}, 'gun');
   m.part('spin', 0, Y, 0, () => bundle(m, C), 'slide');
   m.part('lamp', ...LAMP, () => m.at(...LAMP, 0, () => lamp(m, C, 0.95)), 'head');
@@ -235,7 +244,7 @@ export function piece(m, size) {
   const put = (name, fn) => m.part(name, 0, 0, 0, () => m.at(-0.42 * k, -FOOT * k, 0, 0, fn, 0, 0, k));
   put('ring', () => base(m, C));
   put('body', () => house(m, C));
-  put('arms', () => { breech(m, C); belt(m, C); m.at(-drawn, 0, 0, 0, () => bundle(m, C)); });
+  put('arms', () => { breech(m, C); for (let i = 0; i < SHOWN; i++) belted(m, C, i); m.at(-drawn, 0, 0, 0, () => bundle(m, C)); });
 }
 
 /** Shot to pieces: the plate still lies there, the house has slid off its ring and lies on its side, burnt out; the gun has dropped out of it across the plate, its bundle bent. */
@@ -287,6 +296,10 @@ export function pose(o, s, t) {
   r.move('slide', -0.05 * kick - 0.16 * asleep);
   r.turn('spin', (s.spin ?? 0) * TAU);
   r.move('feed', PITCH * frac((s.shot ?? 0) + clamp01(since / EVERY)));
+  const quarters = Math.ceil(clamp01(s.full ?? 1) * 4), [spare, belt] = LEFT[quarters];
+  for (let i = 0; i < SPARE; i++) r.show('spare' + i, i < spare);
+  for (let i = 0; i < SHOWN; i++) r.show('round' + i, quarters > 1 && i >= SHOWN - belt);
+  for (let i = SHOWN - LEFT[1][1]; i < SHOWN; i++) r.show('last' + i, quarters === 1);
   const glow = clamp01(((s.heat || 0) - 0.16) / 0.6);
   r.size('hot', 0.001 + 0.999 * smooth(glow), glow > 0 ? 1 : 0, glow > 0 ? 1 : 0);
   r.turn('lamp', 0, s.beam === undefined ? 0 : aim - s.beam, 0);
