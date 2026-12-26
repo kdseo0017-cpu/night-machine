@@ -30,7 +30,12 @@ it('every look at the picture beneath asks for the base first; one that looks at
 
 it('a spot of the base in the picture is found on the map of the deck, on the floor and on top of a wall', () => {
   const [w, h] = [40, 30], half = [12, 8] as const;
-  firmBase((x, y) => x >= 10 && x < 19 && y >= 12 && y < 21, w, h);
+  const base = (): void => firmBase((x, y) => x >= 10 && x < 19 && y >= 12 && y < 21, w, h);
+  style.lines = false;
+  base();
+  expect(firmTold.uFirmMap.value).toBeNull(); // the game makes no map
+  style.lines = true;
+  base();
   const camera = new THREE.OrthographicCamera(-half[0], half[0], half[1], -half[1], 1, 200);
   camera.position.set(15, 40, 16 + 20);
   camera.lookAt(15, 0, 16);

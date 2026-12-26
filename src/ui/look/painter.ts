@@ -165,13 +165,13 @@ export class LookPainter implements Painter {
   }
   /** All of them leave. */
   dismiss(): void {
-    for (const g of this.fx.guests.splice(0)) g.dispose();
+    this.fx.dismiss();
   }
 
   options(o: PainterOptions): void {
     this.calm = o.calmFlash;
     this.fx.calm = o.calmFlash;
-    this.post.guard.calm = o.calmFlash;
+    if (this.post.guard) this.post.guard.calm = o.calmFlash;
     this.fx.noShake = o.noShake;
     this.world.joinSteps = o.joinSteps;
   }
@@ -362,7 +362,7 @@ export class LookPainter implements Painter {
     this.card.before();
     this.veil?.draw(this.renderer, this.camera, this.renderer.domElement.width, this.renderer.domElement.height);
     this.uploads.look();
-    this.post.guard.held = this.fx.reserved;
+    if (this.post.guard) this.post.guard.held = this.fx.reserved;
     this.post.render(tier, clouds, fresh);
     this.card.after();
     this.uploads.teach(this.renderer);

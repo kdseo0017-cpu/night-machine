@@ -508,9 +508,10 @@ describe('the camera push', () => {
     expect(turns.length).toBeLessThanOrEqual(3);
   });
 
-  it('of several at once takes the strongest whole and a quarter of the rest, in whatever order they come', () => {
-    const push = (...blows: number[]): number => {
+  it('of several at once takes the strongest whole, and with weapons on trial a quarter of the rest, in whatever order they come', () => {
+    const pushed = (joint: boolean, ...blows: number[]): number => {
       const j = new Jolt();
+      j.joint = joint;
       for (const k of blows) j.hit(k, 1, 0);
       let most = 0;
       for (let i = 0; i < 30; i++) {
@@ -519,9 +520,21 @@ describe('the camera push', () => {
       }
       return most;
     };
-    expect(push(0.1)).toBeCloseTo(0.1, 2);
-    expect(push(0.1, 0.04)).toBeCloseTo(0.1 + 0.04 * LIMITS.shake.rest, 2);
-    expect(push(0.04, 0.1)).toBeCloseTo(0.1 + 0.04 * LIMITS.shake.rest, 2);
+    for (const blows of [[0.1], [0.1, 0.04], [0.04, 0.1]]) {
+      expect(pushed(false, ...blows)).toBeCloseTo(0.1, 2);
+      expect(pushed(true, ...blows)).toBeCloseTo(0.1 + (blows.length > 1 ? 0.04 * LIMITS.shake.rest : 0), 2);
+    }
+  });
+
+  it('goes on trembling from a great blow when a small one follows, also with weapons on trial', () => {
+    for (const joint of [false, true]) {
+      const [alone, both] = [new Jolt(), new Jolt()];
+      alone.joint = both.joint = joint;
+      for (const j of [alone, both]) j.hit('wall', 1, 0), j.update(0.05);
+      const before = far(both) - far(both, true) / JOLT.calm;
+      both.hit('mortar', 1, 0);
+      expect(far(both) - far(both, true) / JOLT.calm).toBeCloseTo(before, 6);
+    }
   });
 
   it('is nearly gone with reduced flashing', () => {

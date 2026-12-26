@@ -1,6 +1,9 @@
 # Six weapons on one range: how they were joined
 
-For looking only. No rule of the game is in it and none was changed; nothing here is in the game. Taken from the trunk
+For looking only. No rule of the game is in it and none was changed. Without weapons on trial the game draws as before, with one exception:
+**seen from near (less than 14 to 20 tiles from top to bottom), or with reduced flashing, the flame turret's jet burns more evenly**, and with
+reduced flashing slower (ce7ae3a, `EVEN` in `flames.ts`): a mend against flashes, which costs up to four times the reads of its sheet. The
+guard against flashes and the shake rule of a quarter are off in the game; whether it gets them is for the director. Taken from the trunk
 `claude/build-3-play-notes` (3364de0), with rockets fbb30b2, autocannon 32bbbd8, thermite ae452bd, beam a4d81fa, railgun
 2cc0461 and pulse 6fa870c. **Now in it** (2026-12-26, picture 7): rockets round 12 with the final body 5-3 (c2a2bfb, two by
 three tiles), autocannon 6 (7e91b9f), thermite with body 4-1 (a9b5170, confirmed by the director) on round 6 of the common ground
@@ -195,8 +198,9 @@ node tools/range/clip.mjs --scenes=c,d --against=<page> # clips side by side (ff
 - **Flashes** (`src/ui/look/gl/guard.ts`, numbers in `src/ui/look/limits.ts`): the guard looks at the finished picture, whatever fires. A first
   flash and a blow pass whole; what flashes again in the same area within a second follows only slowly. A weapon need not do
   anything for it. Whoever calls `stage.hold` (0.2 s before the strike) may strike once whatever was there
-  before. It cannot help against edges that jump because the camera shakes.
-- **Shaking** (`jolt.ts`): the strongest whole, a quarter of the rest, never beyond `JOLT.most`. A weapon says `quake(k)` for itself only.
+  before. It cannot help against edges that jump because the camera shakes. Known gaps: it forgets while the camera is moved or zoomed
+  (`watch` in `post.ts`), and during a `hold` it lets the light of others grow as well.
+- **Shaking** (`jolt.ts`, `joint`): the strongest whole, a quarter of the rest (in the game itself the strongest only), never beyond `JOLT.most`. A weapon says `quake(k)` for itself only.
 - **Particles**: the common pools (`gl/crowding.ts`).
 
 ## For later

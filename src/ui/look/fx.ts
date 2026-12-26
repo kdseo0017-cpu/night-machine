@@ -16,6 +16,7 @@ import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
 import { Flames } from './flames';
 import { kitOf } from './kit';
 import { loadBake, type Bake } from './gl/baked';
+import { GREAT, greats } from './gl/veil';
 import { WIND, wind } from './gl/wind';
 import { Bend } from './gl/bend';
 import { Cloud, fireLight } from './gl/clouds';
@@ -1116,7 +1117,19 @@ export class LookFx {
       },
     });
     this.guests.push(guest);
+    this.jolt.joint = true;
     return guest;
+  }
+  /** All of them leave, and what they said of light, air and ground goes with them. */
+  dismiss(): void {
+    for (const g of this.guests.splice(0)) g.dispose();
+    this.held = { by: 0, from: 0, until: -1 };
+    this.jolt.joint = false;
+    this.jolt.still();
+    wind.begin();
+    wind.end(true);
+    greats.begin();
+    greats.end(GREAT.light);
   }
 
   /** What is laid over the finished picture, or null. */

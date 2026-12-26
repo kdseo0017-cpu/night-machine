@@ -1,7 +1,7 @@
 /**
  * How the camera is knocked: one heavy push, back past the middle once, at rest after about a second, with a short
- * tremble on top. It hangs on one spring. Of several blows at once the strongest counts whole and the others for a
- * quarter (limits.ts), and in all it never goes further than `JOLT.most`.
+ * tremble on top. It hangs on one spring. Of several blows at once only the strongest counts; with weapons on trial the others
+ * count for a quarter (limits.ts). In all it never goes further than `JOLT.most`.
  *
  * It is slow on purpose. The base is bright and full of edges: a shake of more than three swings a second counts as
  * flashing (tools/flash-check.mjs).
@@ -43,6 +43,8 @@ export class Jolt {
   tremor(who: number, k: number): void {
     this.quakes[who] = k;
   }
+  /** Weapons on trial are there: the weaker of several blows count for a share, too. The game itself does without. */
+  joint = false;
   private felt = 0;
   private clock = 0;
 
@@ -54,10 +56,11 @@ export class Jolt {
     const uy = long > 0.01 ? dy / long : 1;
     // How far the spring would still go by itself.
     const has = Math.hypot(this.x, this.y) + Math.hypot(this.vx, this.vy) / KICK;
-    const more = (shaken([has, far]) - has) * KICK;
+    const more = ((this.joint ? shaken([has, far]) : Math.max(has, far)) - has) * KICK;
     this.vx += ux * more;
     this.vy += uy * more;
-    if (more > 0) {
+    // A small blow does not end the tremble of a great one.
+    if (more > 0 && (!this.joint || far >= this.last * Math.exp(-this.age / JOLT.trembleFall))) {
       this.last = far;
       this.age = 0;
     }
@@ -87,8 +90,13 @@ export class Jolt {
     return [x * k, y * k];
   }
 
+  /** Nobody shakes the ground any more. */
+  still(): void {
+    this.quakes.length = 0;
+  }
+
   rest(): void {
     this.x = this.y = this.vx = this.vy = this.last = this.felt = 0;
-    this.quakes.length = 0;
+    this.still();
   }
 }

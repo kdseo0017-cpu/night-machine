@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import type { Tier } from '../tiers';
 import { Guard } from './guard';
+import { style } from './lit';
 
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -113,6 +114,8 @@ const LET = /* glsl */ `  float let_(vec2 at) {
     return lo.y * (lo.x * texture2D(tLet, a).r + hi.x * texture2D(tLet, vec2(b.x, a.y)).r) + hi.y * (lo.x * texture2D(tLet, vec2(a.x, b.y)).r + hi.x * texture2D(tLet, b).r);
   }
 `;
+/** The last pass without the guard. */
+const unguarded = (text: string): string => (style.lines ? text : text.replace(LET, '').replace(' * let_(vUv)', '').replace(' uniform sampler2D tLet;', '').replace('uniform sampler2D tLet; ', ''));
 const BENT = /* glsl */ `  // Hot air bends what is seen through it, by a pixel or two. Where it is hot the glow of the fire tells.
   vec2 bent(float glow) {
     // the larger the fire, the wider around it, and in longer waves: what is straight in it stays straight
@@ -246,7 +249,8 @@ export class Post {
   private readonly flowing: THREE.ShaderMaterial;
   private readonly show: THREE.ShaderMaterial;
   private readonly ground: THREE.ShaderMaterial;
-  readonly guard: Guard;
+  /** Only where weapons are on trial: the game has not got it (docs/DECISIONS.md: nothing of the firing range goes into the game yet). */
+  readonly guard: Guard | null;
   picture: THREE.WebGLRenderTarget | null = null;
   private comp: THREE.WebGLRenderTarget | null = null;
   private a: THREE.WebGLRenderTarget | null = null;
@@ -275,12 +279,12 @@ export class Post {
     this.bright = lean ? mat(BRIGHT_LEAN(taps), { ...depth(), ...smoke() }) : mat(BRIGHT, { tScene: { value: null }, uTexel: { value: new THREE.Vector2() } });
     this.blur = mat(BLUR, { tIn: { value: null }, uStep: { value: new THREE.Vector2() } });
     const end = (): Uniforms => ({ ...depth(), tBloom: { value: null }, tLet: { value: null }, uShimmer: { value: new THREE.Vector2() }, uBloom: { value: 0.5 }, uVignette: { value: 0.2 }, uExposure: { value: 1 }, uFloor: { value: new THREE.Vector3() } });
-    this.finish = lean ? mat(FINISH_LEAN, { ...end(), ...smoke() }) : mat(finish(taps), end());
-    this.flowing = mat(lean ? FINISH_LEAN : finish(taps), { ...end(), ...smoke(), tLast: { value: null }, uWas: { value: new THREE.Vector4(1, 1, 0, 0) }, uFresh: { value: 1 } });
+    this.finish = lean ? mat(unguarded(FINISH_LEAN), { ...end(), ...smoke() }) : mat(unguarded(finish(taps)), end());
+    this.flowing = mat(unguarded(lean ? FINISH_LEAN : finish(taps)), { ...end(), ...smoke(), tLast: { value: null }, uWas: { value: new THREE.Vector4(1, 1, 0, 0) }, uFresh: { value: 1 } });
     this.flowing.defines = { FLOW: 1 };
     this.show = mat(SHOW, { tScene: { value: null }, uFloor: { value: new THREE.Vector3() } });
     this.ground = mat(ground(taps), depth());
-    this.guard = new Guard((material, to) => this.pass(material, to), TONE, lean);
+    this.guard = style.lines ? new Guard((material, to) => this.pass(material, to), TONE, lean) : null;
   }
 
   resize(w: number, h: number, msaa: boolean): void {
@@ -296,7 +300,7 @@ export class Post {
     const qh = Math.max(2, Math.round(h / 4));
     this.a = target(qw, qh);
     this.b = target(qw, qh);
-    this.guard.resize(w / h);
+    this.guard?.resize(w / h);
     for (const m of [this.bright, this.finish, this.flowing, this.ground]) (m.uniforms.uTexel as THREE.IUniform<THREE.Vector2>).value.set(1 / w, 1 / h);
   }
 
@@ -397,7 +401,7 @@ export class Post {
   /** The next picture starts anew: the last one shows another place. */
   forget(): void {
     this.was = null;
-    this.guard.forget();
+    this.guard?.forget();
   }
 
   /** `clouds` = what is laid over the picture, or null; `fresh` = the share of this picture in what is shown, the rest is what was shown before. */
@@ -460,17 +464,18 @@ export class Post {
   /** What the guard saw last: when, and where the camera stood. */
   private seen = { t: 0, x: 0, y: 0, h: 0 };
   private watch(F: Uniforms, tier: Tier, scene: THREE.Texture, bloom: THREE.Texture, smoke: THREE.Texture | null): void {
-    const { camera, seen } = this;
+    const { camera, seen, guard } = this;
+    if (!guard) return;
     _right.setFromMatrixColumn(camera.matrixWorld, 0);
     _up.setFromMatrixColumn(camera.matrixWorld, 1);
     const now = { t: this.shimmer.y, x: _right.dot(camera.position), y: _up.dot(camera.position), h: camera.top - camera.bottom };
     // Whoever moves the picture sees other places in the same cells. A blow that knocks the camera does not count.
-    if (Math.hypot(now.x - seen.x, now.y - seen.y) > 0.006 * now.h || Math.abs(now.h / seen.h - 1) > 0.004) this.guard.forget();
+    if (Math.hypot(now.x - seen.x, now.y - seen.y) > 0.006 * now.h || Math.abs(now.h / seen.h - 1) > 0.004) guard.forget();
     this.seen = now;
     const dt = now.t - seen.t;
     // After a gap it does not know what was shown meanwhile, and so few pictures cannot flash too often.
-    if (dt < 0 || dt > 0.25) this.guard.forget();
-    (F.tLet as THREE.IUniform).value = this.guard.look({ scene, bloom, smoke, glow: tier.bloom, exposure: tier.exposure }, dt < 0 || dt > 0.25 ? 0 : dt);
+    if (dt < 0 || dt > 0.25) guard.forget();
+    (F.tLet as THREE.IUniform).value = guard.look({ scene, bloom, smoke, glow: tier.bloom, exposure: tier.exposure }, dt < 0 || dt > 0.25 ? 0 : dt);
   }
 
   /** Blurs `a`, by way of `b`. */
@@ -522,7 +527,7 @@ export class Post {
   dispose(): void {
     this.freeTargets();
     for (const m of [this.bright, this.blur, this.finish, this.flowing, this.show, this.ground]) m.dispose();
-    this.guard.dispose();
+    this.guard?.dispose();
     this.quad.geometry.dispose();
   }
 }
