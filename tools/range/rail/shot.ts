@@ -20,6 +20,7 @@ import { buildHulk, LINES, poseHulk } from './hulk';
 import { Rings } from './rings';
 import { Bow, BOW, type Way } from './bow';
 import { Plates, type Throw } from './plates';
+import { burnSlot } from './slot';
 import { Trail } from './trail';
 import { LAYOUT, Wake, type WakeKind } from './wake';
 
@@ -168,6 +169,11 @@ export class RailTrial implements Guest {
     for (const part of Object.keys(KINDS) as Part[]) {
       const { bake, order, kind } = KINDS[part];
       const made = await loadBake(this.stage.renderer, bake, this.stage.quality, () => this.gone, LAYOUT);
+      // Taken away while its sheets were still on their way: nothing is missing.
+      if (this.gone) {
+        made?.dispose();
+        return;
+      }
       if (!made) throw new Error(`no bake ${bake}: see tools/range/rail/README.md`);
       for (let i = 0; i < SLOTS; i++) this.wakes[part].push(new Wake(this.stage.over, made, kind, order));
     }
@@ -323,7 +329,7 @@ export class RailTrial implements Guest {
       // The chips behind it and the lamps on the wall before it: just enough for the upper edges of the rails.
       const c = Math.cos(g.place.angle);
       const d = Math.sin(g.place.angle);
-      rig.flash(g.x - c * 2.3, WALL_H + 1.5, g.z - d * 2.3, 4.6, BLUE, 1.5 * (1 - 0.5 * this.dim));
+      rig.flash(g.x + c * GUN.deck, WALL_H + 1.5, g.z + d * GUN.deck, 4.6, BLUE, 1.5 * (1 - 0.5 * this.dim));
       rig.flash(g.x + c * 2.6 - d * 1.2, WALL_H + 2.1, g.z + d * 2.6 + c * 1.2, 4.4, LAMPS.search.color, 1.5 * (1 - this.dim));
     }
     for (const g of this.guns) {
@@ -364,27 +370,6 @@ export class RailTrial implements Guest {
         rig.flash(v.x + way.x * off, 0.9, v.z + way.z * off, 3.2, q < 0.2 ? PALE : WOUND, 2.2 * Math.min(1, q / 0.12) * Math.exp(-q / 0.3) * soft);
       }
     }
-  }
-
-  /**
-   * What burns between the rails: the ribs carry the blue (guns.js); here is the one point that is too bright to look at.
-   * It creeps out of the breech with the front of the light, blazes up in the last moments and stands at the mouth when it fires.
-   */
-  private slot(s: Strokes, g: Gun, soft: number): void {
-    if (g.since >= 0 || g.charge < 0.03) return;
-    const k = blaze(g.charge);
-    const c = Math.cos(g.aim);
-    const d = Math.sin(g.aim);
-    const y = WALL_H + GUN.up + 0.03;
-    const at = GUN.from + (GUN.mouth - GUN.from - 0.12) * Math.min(1, front(g.charge));
-    const v = (0.5 + 0.5 * g.charge + 2.4 * k) * (0.85 + 0.3 * hash2(Math.floor(g.charge * 40), 3, 5)) * soft;
-    const x = g.x + c * at;
-    const z = g.z + d * at;
-    s.disc(x, y, z, 0.2 + 0.16 * k, 1.5 * v, 2.3 * v, 3.4 * v);
-    // It lies in the slot, so its light is drawn out along the rails, further behind than ahead, and is thin across.
-    const [back, ahead] = [0.35 + 1.5 * k, 0.12 + 0.2 * k];
-    s.streak(x - c * back, y, z - d * back, x + c * ahead, y, z + d * ahead, 0.13 + 0.07 * k, 0.5 * v, 1.1 * v, 2.4 * v);
-    s.streak(x - c * back * 1.7, y, z - d * back * 1.7, x, y, z, 0.42, 0.02 * v, 0.2 * v, 0.85 * v);
   }
 
   /** In the last moments the current jumps: two to four hard, crooked threads between the rails and round them. */
@@ -462,8 +447,8 @@ export class RailTrial implements Guest {
         const across = side * (0.7 + go * 0.7) + (q(4) - 0.5) * 0.15;
         [x, z, y] = [g.x + c * along - d * across, g.z + d * along + c * across, WALL_H + 1.1 + 0.2 * fast];
       } else { // the fins of the deck: straight up out of their trough
-        const along = -1.72 + (q(3) - 0.5) * 0.7;
-        const across = -0.5 - 0.5 * fast * q(5) + (q(4) - 0.5) * 0.5;
+        const along = GUN.deck + (q(3) - 0.5) * 0.7;
+        const across = -0.6 - 0.5 * fast * q(5) + (q(4) - 0.5) * 0.5;
         [x, z, y] = [g.x + e * along - f * across, g.z + f * along + e * across, WALL_H + 0.4 + 0.5 * fast];
       }
       s.smoke(x + 0.12 * t, y, z - 0.1 * t, 0.26 + 0.85 * fast * (0.6 + 0.6 * q(6)), [0.6, 0.7, 0.86], lit * (1 - 0.35 * sun), 0.24 * smoothstep(0, 0.12, t) * (1 - t / life) ** 1.2 * (1 - 0.6 * smoothstep(0.5, 2.2, a)), q(7) * 6 + t * 0.6, q(8), 0);
@@ -474,7 +459,7 @@ export class RailTrial implements Guest {
     const h = (i: number, k: number): number => hash2(i, k, 71);
     s.from(false);
     for (const g of this.guns) {
-      this.slot(s, g, calm ? 0.5 : 1);
+      burnSlot(s, { x: g.x, z: g.z, y: WALL_H, aim: g.aim, charge: Math.min(1, g.charge), since: g.since }, calm ? 0.5 : 1);
       this.arcs(s, g, calm ? 0.5 : 1);
       this.hiss(s, g, sun);
     }
