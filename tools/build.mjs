@@ -11,7 +11,7 @@
 //   node tools/build.mjs forms [pack ...]  -> dist/forms.html (weapons on trial, tools/range/packs; with names only those: dist/forms-<name>.html)
 //   node tools/build.mjs bodies           -> dist/bodies.html (the great guns side by side; tools/range/bodies.mjs)
 //   node tools/build.mjs together         -> dist/together.html (all of them on one base; tools/range/TOGETHER.md)
-//   node tools/build.mjs greatbase        -> dist/greatbase.html (four shapes of a base of nine modules; tools/range/greatbase.mjs takes their pictures)
+//   node tools/build.mjs greatbase        -> dist/greatbase.html (three shapes of a base of nine modules; tools/range/greatbase.mjs takes their pictures)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

@@ -10,7 +10,7 @@ import { rig } from '../../look-rig.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const page0 = pathToFileURL(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'dist', 'greatbase.html'));
-const bases = (process.argv.find((a) => a.startsWith('--bases=')) ?? '--bases=keep,ship,star,convoy').slice(8).split(',');
+const bases = (process.argv.find((a) => a.startsWith('--bases=')) ?? '--bases=ship,star,grown').slice(8).split(',');
 
 async function play(base) {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

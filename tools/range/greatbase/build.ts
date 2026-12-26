@@ -107,7 +107,7 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
   for (const [i, [x, y]] of rim.entries()) if (!taken.has(key(x, y)) && far(heavy, x, y, 1.5) && far(turrets, x, y, 3.2 + ((i * 7) % 3) * 0.6)) turrets.push([x, y]);
 
   const free = (x: number, y: number, w: number, h: number): boolean => {
-    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (built.has(key(x + i, y + j)) || [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx = 0, dy = 0]) => isDoor(x + i + dx, y + j + dy))) return false;
+    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (owner(x + i, y + j) < 0 || built.has(key(x + i, y + j)) || [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx = 0, dy = 0]) => isDoor(x + i + dx, y + j + dy))) return false;
     return true;
   };
   const DIMS: Record<string, [number, number]> = { heart: [3, 3], fuelTank: [2, 1], bed: [1, 2], smelter: [1, 2], refinery: [1, 2], stove: [1, 2], workbench: [2, 1], researchBench: [2, 1], gearRack: [4, 1] };
@@ -118,10 +118,13 @@ export function planOf(base: Base, crowd: number, peace: boolean): Plan & { stoc
     const { things, crops: grown = [] } = ROOMS[kind];
     for (const [i, [def, x, y, turned = false]] of things.entries()) {
       const [w, h] = DIMS[def] ?? [1, 1];
-      if (!free(mx + x, my + y, w, h)) continue;
-      room.push({ def, x: mx + x, y: my + y, turned });
-      if (def === 'materialRack') stock.set(key(mx + x, my + y), GOODS[(Math.floor(i / 5) + (kind === 'smelting' ? 2 : 0)) % GOODS.length] as Record<string, number>);
-      if (def === 'freezerRack') stock.set(key(mx + x, my + y), i % 2 ? { mushroom: 20 } : { fineMeal: 8 });
+      // Where the wall is thicker it moves a tile or two inward.
+      const spot = [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0], [0, 2], [0, -2]].map(([dx = 0, dy = 0]) => [mx + x + dx, my + y + dy] as const).find(([sx, sy]) => free(sx, sy, w, h) && !room.some((o) => { const [ow, oh] = DIMS[o.def] ?? [1, 1]; return sx < o.x + ow && o.x < sx + w && sy < o.y + oh && o.y < sy + h; }));
+      if (!spot) continue;
+      const [px, py] = spot;
+      room.push({ def, x: px, y: py, turned });
+      if (def === 'materialRack') stock.set(key(px, py), GOODS[(Math.floor(i / 5) + (kind === 'smelting' ? 2 : 0)) % GOODS.length] as Record<string, number>);
+      if (def === 'freezerRack') stock.set(key(px, py), i % 2 ? { mushroom: 20 } : { fineMeal: 8 });
     }
     for (const [def, x, y] of grown) if (free(mx + x, my + y, 1, 1)) crops.push({ def, x: mx + x, y: my + y });
     if (kind === 'cargo') for (const [item, amount, x, y, wide] of PILES) for (let i = 0; i * 25 < amount; i++) {

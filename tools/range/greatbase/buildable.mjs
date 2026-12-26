@@ -1,4 +1,4 @@
-/** Asks the rules of the game whether a player could build the shapes of plans.ts, and draws their plans: node tools/range/greatbase/legal.mjs [id ...] [--plan] */
+/** Asks the rules of the game whether a player could build the shapes of plans.ts, and draws their plans: node tools/range/greatbase/buildable.mjs [id ...] [--plan] */
 import { build } from 'esbuild';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';

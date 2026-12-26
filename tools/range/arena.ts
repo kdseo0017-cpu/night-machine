@@ -152,7 +152,7 @@ export class Arena {
         monsters: { ...battle.monsters, giant: { ...battle.monsters.shelled!, size: 3, speed: 0.4 } },
         era: { ...battle.era, on: false },
         raids: { ...battle.raids, on: false, stuckSeconds: PLENTY },
-        structures: { ...battle.structures, wall: { ...battle.structures.wall, hp: 1e9 }, door: { ...battle.structures.door, hp: 1e9 } } as typeof battle.structures,
+        structures: { ...battle.structures, ...Object.fromEntries(battle.walls.steps.flatMap(({ wall, door }) => [wall, door]).map((id) => [id, { ...battle.structures[id]!, hp: 1e9 }])) },
         growth: { ...battle.growth, tiers: [{ ...battle.growth.tiers[0]!, output: PLENTY }] },
         start: {
           ...battle.start,

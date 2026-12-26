@@ -13,7 +13,7 @@ import { newCrop } from '../../../src/sim/battle/crops';
 import { refresh } from '../../../src/sim/battle/derive';
 import { makeObject } from '../../../src/sim/battle/jobs';
 import { moduleProblem } from '../../../src/sim/battle/modules';
-import { buildProblem, cropProblem, otterFloor } from '../../../src/sim/battle/placement';
+import { buildProblem, coverage, cropProblem, otterFloor } from '../../../src/sim/battle/placement';
 import { seesTile } from '../../../src/sim/battle/sight';
 import { greatGuns, planOf } from './build';
 import type { Base } from './plans';
@@ -121,6 +121,12 @@ export function legal(base: Base, crowd = 0, peace = true): Verdict {
     used.add(t);
   }
   const beam = guns.filter((x) => x.on === 'floor').flatMap(({ x, y, w, h }) => Array.from({ length: w * h }, (_, i) => at(x + (i % w), y + Math.floor(i / w))));
+  /** The tiles beside a block of wall, or beside the beam gun, from which an otter could load the gun on it. */
+  const beside = ({ x, y, w, h }: (typeof guns)[number]): number[] => [
+    ...Array.from({ length: w }, (_, i) => [at(x + i, y - 1), at(x + i, y + h)]), ...Array.from({ length: h }, (_, j) => [at(x - 1, y + j), at(x + w, y + j)]),
+  ].flat().filter((t) => otterFloor(g, t, 'ordered') && !beam.includes(t));
+  const great = guns.filter(({ w }) => w > 1), could = great.filter((x) => beside(x).length > 0);
+  const loaded = (): boolean => could.every((x) => beside(x).length > 0);
   // What does not fit is left out; a machine whose front would not be free is turned round.
   const room: NonNullable<Fitted['room']>[number][] = plan.room!.filter((o) => o.def === 'heart' || o.def === 'rig'), steps: (readonly [number, number])[] = [], crops: NonNullable<Fitted['crops']>[number][] = [];
   const fits = (def: string, x: number, y: number, turned: boolean): boolean => [false, true].some((flipped) => {
@@ -128,7 +134,7 @@ export function legal(base: Base, crowd = 0, peace = true): Verdict {
     const o = makeObject(g.cfg, b.nextId++, def, at(x, y), turned, flipped);
     b.objects.push(o);
     anew();
-    if (beam.some((t) => g.d.objectOn[t] === o.id || g.d.fronts.some((f) => f.id === o.id && f.tile === t))) {
+    if (beam.some((t) => g.d.objectOn[t] === o.id || g.d.fronts.some((f) => f.id === o.id && f.tile === t)) || !loaded()) {
       b.objects.pop();
       anew();
       return false;
@@ -146,6 +152,10 @@ export function legal(base: Base, crowd = 0, peace = true): Verdict {
     anew();
   }
 
+  // Goods lie on the racks that found a place, and in heaps on the cargo deck.
+  const wanted = new Set(plan.room!.map(({ x, y }) => `${x},${y}`)), stands = new Set(room.map(({ x, y }) => `${x},${y}`));
+  const stock = new Map([...plan.stock].filter(([k]) => stands.has(k) || !wanted.has(k)));
+
   // One can walk from the generator to every free tile, and out.
   const open = (t: number): boolean => otterFloor(g, t, 'ordered') && !beam.includes(t);
   const from = [at(2, 2), at(6, 6), at(6, 2), at(2, 6)].find(open) ?? -1;
@@ -161,7 +171,7 @@ export function legal(base: Base, crowd = 0, peace = true): Verdict {
   for (let t = 0; t < g.d.deck.length; t++) if (g.d.deck[t] === 1 && open(t) && !seen.has(t)) lost++;
   if (lost > 0) problems.push(`${lost} tiles of floor nobody can reach`);
   // The game keeps its own rules for the furniture in a base that stands; a great gun is loaded from a tile beside its block (addendum 49).
-  for (const { id, x, y, w, h } of guns) if (w > 1 && ![...seen].some((t) => { const [tx, ty] = [(t % width) - b.deck.x, Math.floor(t / width) - b.deck.y]; return (tx >= x && tx < x + w && (ty === y - 1 || ty === y + h)) || (ty >= y && ty < y + h && (tx === x - 1 || tx === x + w)); })) problems.push(`${id} at ${x},${y}: no floor beside it to load it from`);
+  for (const x of great) if (!beside(x).some((t) => seen.has(t))) problems.push(`${x.id} at ${x.x},${x.y}: no floor beside it to load it from`);
 
   // The guns that fire straight look over the outer walls that touch their block, along the whole straight line of each.
   for (const { id, x, y, w, h, angle, cx, cy } of guns) {
@@ -190,8 +200,10 @@ export function legal(base: Base, crowd = 0, peace = true): Verdict {
     fields.push({ id, x, y, sees });
     if (all < 80 || sees < LEAST) problems.push(`${id} at ${x},${y}: it sees ${Math.round(sees * 100)} % of the ${all} tiles of ground before it`);
   }
+  // Small turrets: the game's own preview of what they reach. A mortar fires over walls.
+  for (const [def, list] of Object.entries({ turret: plan.turrets, mortar: plan.mortars, flame: plan.flames })) for (const [x, y] of list) if (coverage(g, def, at(x, y)).filter((t) => g.d.deck[t] !== 1).length < 20) problems.push(`${def} at ${x},${y}: next to nothing to fire at`);
   const chain = [base.beam.at, ...base.beam.prisms];
   if (base.beam.prisms.length > 2) problems.push('more than two prisms in a row');
   chain.slice(1).forEach(([x, y], i) => { const [px, py] = chain[i]!, far = Math.hypot(x - px, y - py); if (far > LEAP) problems.push(`prism ${i + 1}: ${far.toFixed(1)} tiles from the one before`); });
-  return { yes: problems.length === 0, problems, fields, left, plan: { ...plan, room, steps, crops } };
+  return { yes: problems.length === 0, problems, fields, left, plan: { ...plan, room, steps, crops, stock } };
 }

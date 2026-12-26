@@ -12,7 +12,8 @@ export interface Base {
   id: string;
   /** Korean, for the corner of the picture. */
   name: string;
-  /** The best corner, for the picture from near: middle x, y and tiles from top to bottom. */
+  /** Tiles from top to bottom of the wide picture, and the best corner for the one from near: its middle x, y and tiles. */
+  wide: number;
   near: readonly [number, number, number];
   /** Where the picture looks, beside the middle of it all. */
   eye?: Spot;
@@ -40,26 +41,27 @@ const N = -Math.PI / 2, S = Math.PI / 2, E = 0, W = Math.PI;
 const p = (x: number, y: number, angle: number): Place => ({ x, y, angle });
 
 /**
- * A spearhead: one module, then one a little aside, two, three; every step of the bow is another length, and the two flanks step
- * differently. Railguns at the point, rockets at the widest place, the beam gun amidships; its light jumps forward along the hull.
- * The shaft of the spear is the pair: its one seam runs straight across.
+ * Long, tapering to both ends: every module sits a little aside from the one before, so the flank with the guns runs in steps like
+ * a deck, and the other almost straight. Railguns in the bow, the beam gun amidships; its light jumps forward along the hull.
+ * The pair is the lower quarter of the stern.
  */
 const ship: Base = {
-  id: 'ship', name: '전함 2', eye: [1, 0], near: [35, 0, 24],
+  id: 'ship', name: '전함 2', wide: 37, eye: [1, -1], near: [36, -1, 21],
   modules: [
-    { at: [0, 0], room: 'generator' }, { at: [-9, 0], room: 'cargo' }, { at: [9, 0], room: 'beam', heavy: true },
-    { at: [9, -9], room: 'fuel' }, { at: [9, 9], room: 'smelting' }, { at: [18, -6], room: 'living' }, { at: [18, 3], room: 'workshop' },
+    { at: [0, 0], room: 'generator' }, { at: [-9, 0], room: 'cargo' }, { at: [9, -1], room: 'beam', heavy: true },
+    { at: [0, -9], room: 'fuel' }, { at: [9, -10], room: 'smelting' }, { at: [18, -8], room: 'living' }, { at: [18, 1], room: 'workshop' },
     { at: [27, -4], room: 'crops' }, { at: [36, -1], room: 'racks' },
   ],
+  solid: [[42, -1, 3, 9], [36, -1, 6, 2], [27, -4, 9, 2], [18, -8, 9, 2], [9, -10, 9, 2], [0, -9, 9, 2], [18, 8, 9, 2], [-9, 0, 2, 9], [16, -1, 2, 2], [16, 6, 2, 2]],
   doors: [[4, 8], [-5, 0]],
-  rockets: [p(10, -8, N), p(10, 17, S)], thermite: [p(17, -8, N), p(17, 17, S)],
-  autocannon: [p(26, -5, N), p(26, 11, S), p(-8, 1, W), p(-8, 8, W)],
+  rockets: [p(1, -8, N), p(26, 9, S)], thermite: [p(13, -9, N), p(13, 7, S)],
+  autocannon: [p(26, -7, N), p(30, 4, S), p(-8, 1, W), p(-8, 8, W)],
   pulse: [p(44.5, 3.5, E), p(31.5, -3.5, N)],
   rails: [{ of: [36, -1], guns: [p(44, 1, E), p(44, 6, E)] }],
-  beam: { at: [13.5, 4.5], prisms: [[26.5, 2.5], [38.5, -0.5]], mark: [48, -10] },
-  mortars: [[17, 1], [17, 8], [8, 0], [8, 8]], flames: [[35, -4], [41, 7], [0, 0], [20, 11]],
-  steps: [[21, -5], [29, -3], [29, 3], [21, 10], [38, 6], [2, 7]], otters: [[6, 6], [-6, 4], [22, -2], [22, 7], [40, 3]],
-  thick: [[47, -9, 9, 1.1], [50, 10, 8, 0.8], [28, -13, 8, 0.7], [27, 19, 9, 0.9], [2, -8, 7, 0.7], [-2, 16, 8, 0.7], [-17, 4, 6, 0.6]],
+  beam: { at: [13.5, 2.5], prisms: [[26.5, 0.5], [39.5, -0.5]], mark: [48, -10] },
+  mortars: [[17, -1], [17, 6], [9, -1], [8, 8]], flames: [[35, -4], [41, 7], [-9, 4], [20, 9]],
+  steps: [[25, -5], [1, -4], [33, 3], [28, 3], [38, 6], [2, 7]], otters: [[6, 6], [-6, 4], [22, -3], [22, 5], [40, 3]],
+  thick: [[47, -10, 9, 1.1], [50, 9, 8, 0.8], [28, -13, 8, 0.8], [27, 17, 9, 0.9], [7, -17, 8, 0.7], [2, 16, 9, 0.8], [-17, 4, 6, 0.7]],
 };
 
 /**
@@ -67,15 +69,17 @@ const ship: Base = {
  * of both meets. The arm with the generator runs straight, for the pair must lie as it does in the game.
  */
 const star: Base = {
-  id: 'star', name: '별 요새 2', eye: [0, -1], near: [-13, -10, 24],
+  id: 'star', name: '별 요새 2', wide: 41, eye: [0, -1], near: [-13, -10, 24],
   modules: [
     { at: [0, 0], room: 'generator' }, { at: [-9, 0], room: 'cargo' }, { at: [-18, -5], room: 'beam', heavy: true },
     { at: [-9, -9], room: 'living' }, { at: [0, -15], room: 'crops' }, { at: [-27, -10], room: 'smelting' }, { at: [-36, -16], room: 'fuel' },
     { at: [-27, -1], room: 'workshop' }, { at: [-36, 5], room: 'racks' },
   ],
+  solid: [[-36, -16, 9, 2], [-36, -16, 2, 9], [0, -15, 9, 2], [6, -15, 3, 6], [-36, 5, 2, 9], [-36, 12, 9, 2], [7, 0, 2, 9],
+    [-18, -5, 2, 2], [-11, -5, 2, 2], [-18, 2, 2, 2], [-11, 2, 2, 2]],
   doors: [[4, 8], [-14, 3]],
   rockets: [p(-35, -15, N), p(8, 8, S)], thermite: [p(-23, -9, N), p(-4, -8, N)],
-  autocannon: [p(-35, -8, S), p(-35, 6, N), p(8, -7, S), p(8, 1, N)],
+  autocannon: [p(-28, -13, E), p(1, -12, W), p(8, -7, S), p(-35, 6, N)],
   pulse: [p(-13.5, -4.5, N), p(-26.5, 1.5, W)],
   rails: [{ of: [0, -15], guns: [p(8, -11, E)] }, { of: [-36, 5], guns: [p(-35, 11, W)] }],
   beam: { at: [-13.5, 0.5], prisms: [[-18.5, -9.5], [-8.5, -8.5]], mark: [-13, -18] },
@@ -89,11 +93,12 @@ const star: Base = {
  * corner between them everything can fire at the same place. The late modules still have the walls of an earlier step.
  */
 const grown: Base = {
-  id: 'grown', name: '자라난 요새', eye: [0, 0], near: [-3, -8, 25],
+  id: 'grown', name: '자라난 요새', wide: 43, eye: [0, 0], near: [-3, -8, 25],
   modules: [
     { at: [0, 0], room: 'generator' }, { at: [-9, 0], room: 'cargo' }, { at: [-18, -4], room: 'workshop' }, { at: [-20, -13], room: 'beam', heavy: true },
     { at: [-27, -4], room: 'smelting' }, { at: [-16, -22], room: 'crops' }, { at: [-7, -24], room: 'living' }, { at: [2, -21], room: 'racks', wall: 'boundWall' }, { at: [-36, -9], room: 'fuel', wall: 'boundWall' },
   ],
+  solid: [[-13, -12, 2, 8], [-9, 0, 9, 2], [-7, -17, 9, 2], [-12, -4, 3, 2], [-16, -22, 9, 2], [-16, -22, 2, 9], [6, 0, 3, 3], [-27, 3, 9, 2]],
   doors: [[4, 8], [-14, 4]],
   rockets: [p(-35, -8, N), p(-15, -21, N)], thermite: [p(-19, -12, N), p(-26, 4, S)],
   autocannon: [p(-12, -7, E), p(-3, 1, N), p(-3, -16, S), p(10, -13, S)],
