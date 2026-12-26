@@ -36,3 +36,29 @@ Replace its own files and its sheets; nothing else.
 | Pulse | `fx/pulse.ts`, `models/kit/pulse.*`, `packs/pulse.ts` |
 
 The sheets lie on the branches `claude/weapons-*-files` and go to `tools/range/baked/`, which git ignores.
+
+## How a new round of a weapon comes in
+
+`git merge` its branch. Its own files are taken over whole; where it touched a shared part, only the lines that differ meet.
+Lines that the joining put into a weapon's own file, and that must stay: `thermite.ts` imports `./iron` (not `./melt`) and
+gives `Rings` its own `FRONT`; `fire.ts` one type. After it: `node tools/build.mjs together`, and the proof below for that weapon.
+
+## Proof that each looks as in its own branch (2026-12-26)
+
+Both pages, that of the branch (with the trunk merged in) and that of the joined parts, played with the clock and chance
+held (`tools/look-rig.mjs`): 200 monsters, high, 960x600, day and night, two to four moments each. Difference of all pixels, of 255:
+
+| Weapon | Mean, worst moment | What differs |
+|---|---|---|
+| Rockets, autocannon, pulse | 0.000 | nothing (one pixel in a million by 1 to 3) |
+| Railgun | 0.034 | single scraps of stone |
+| Beam | 0.096 | where a few of the driven monsters and scraps lie |
+| Thermite | 0.288 | the floor of the range under the gun is wall now, so an otter stands one tile aside and the lamp falls differently; the weapon itself does not differ |
+
+## What is shared among weapons that fire together
+
+- **Great flashes** (`src/ui/look/sharing.ts`): one budget, `FLASHES` in `fx.ts`. A light that would be a great flash when the
+  budget is spent is held down until it is over; the hit, its fire and its smoke stay. Around the beam's strike (0.2 s before to
+  0.8 s after) the budget is the beam's alone.
+- **Light of two weapons at one place** adds like the sides of a right angle, not like a sum. One weapon alone is untouched.
+- **Lines of light**: the strongest eight. **Lamp with shadows**: stays with one weapon and does not jump.

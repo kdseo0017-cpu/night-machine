@@ -156,7 +156,7 @@ function look(across: number, x: number, y: number): void {
 }
 function centre(): void {
   show.centre(arena.session);
-  look(34 * Math.max(1, innerWidth / Math.max(1, innerHeight)), 10.5, -1);
+  look(25 * Math.max(1, innerWidth / Math.max(1, innerHeight)), 10, -2);
 }
 
 function change(to: Partial<Settings>): void {
@@ -324,6 +324,7 @@ if (!FILM) requestAnimationFrame(frame);
     if (on !== undefined) quiet(on);
     change(rest);
   },
+  scene: () => set.scene,
   start: begin,
   ready,
   centre,
