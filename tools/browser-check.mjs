@@ -2092,7 +2092,13 @@ await debug({ type: 'device.power', object: (await find('rig')).id, on: false })
 await debug({ type: 'debug.goods', item: 'shale', amount: driving(1) - (await shaleAboard()) });
 await toWarning();
 await generator();
-expect((await page.locator('#drive').count()) === 1 && /\d+초 뒤에 출발하면 연료가 충분합니다/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `it does not say to leave while that wastes fuel (${await text('#banner')})`);
+expect(/겨우 맞습니다.*\d+~\d+초 뒤에 출발하세요/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `with less than an hour to spare at best it says that the fuel only just lasts (${await text('#banner')})`);
+await shot('21-tight');
+await wordsWhole('fuel that only just lasts');
+// Half an hour more, and with some waiting there is an hour to spare.
+await debug({ type: 'debug.goods', item: 'shale', amount: driving(0.5) - driving(0) });
+await wait(300);
+expect((await page.locator('#drive').count()) === 1 && /\d+초 뒤에 출발하면 연료가 넉넉합니다/.test(await text('#banner')) && !(await page.locator('#drive.urgent').count()), `it does not say to leave while that wastes fuel (${await text('#banner')})`);
 await shot('22-wait');
 await closeCard();
 await clear('the wait');
