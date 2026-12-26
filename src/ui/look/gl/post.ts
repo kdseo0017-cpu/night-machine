@@ -321,6 +321,10 @@ export class Post {
       this.prepareFlow(comp);
     } else this.lay(scene, picture, 0.5);
     for (const o of hidden) o.visible = false;
+    // three.js brings the places of the copies up to date once in every drawing, and its shadows count as part of the next
+    // one. Without another in between, a list that has just grown would never reach the card: that kind of thing would
+    // stay unseen, or lie over the picture as a black wedge.
+    this.renderer.info.render.frame++;
     for (const t of [picture, comp]) t.viewport.set(0, 0, t.width, t.height);
     this.renderer.setRenderTarget(null);
   }
