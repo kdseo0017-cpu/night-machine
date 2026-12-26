@@ -605,7 +605,7 @@ export class Stage implements Painter {
     const { scene, off, now } = this.show;
     ctx.lineCap = 'butt';
     for (const line of scene.lines) {
-      // Only the standby trickle reaches a turret that is off.
+      // Hardly anything reaches a turret that is off.
       const bright = off.has(line.tile) ? 0.4 : 1;
       const filled = scene.current(line);
       if (filled <= 0) continue;

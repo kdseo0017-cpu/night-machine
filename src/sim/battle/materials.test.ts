@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { battleConfig, COLUMNS, type Column, type StartDef } from '../../config';
 import { loadWorld, saveWorld } from '../../core/serialize';
 import { readBattle, type Board } from './battle';
-import { burnFuel, deviceStatus, full, fuelRate, fuelTicks, heldFuel, pieceTicks, readFuel } from './devices';
+import { deviceStatus, full, fuelRate, heldFuel, pieceTicks, readFuel } from './devices';
 import { fuelWorth, room } from './goods';
 import { BARE, bench, eventsOf, give, have, HOLLOW, HOUSE, objectOf, putBuilding, putObject, rolling, setAll, setHour, type Bench } from './testHelpers';
 import type { DeckObject } from './types';
@@ -392,28 +392,34 @@ describe('mixed fuel', () => {
     give(t, { object: heart.id }, CHEM, 3);
     const worth = fuelWorth(B, heart.holds);
     expect(worth).toBe(2 + 3 * WORTH);
-    const g = board(t) as Parameters<typeof burnFuel>[0];
-    let last = readFuel(g).store;
+    // Standing at the anchor only the generator burns.
+    const { burns } = B.growth.tiers[0]!;
+    t.b.fuel.running = true;
+    let last = heldFuel(board(t));
     let ticks = 0;
-    while (burnFuel(g)) {
+    while (t.b.fuel.running) {
+      t.step();
       ticks++;
-      const { store } = readFuel(g);
-      // The hours go down evenly, also from one kind to the next.
-      expect(last - store).toBeCloseTo(1 / (fuelRate(g) * fuelTicks(g)), 6);
-      last = store;
+      const held = heldFuel(board(t));
+      // It goes down evenly, also from one kind to the next.
+      expect(last - held).toBeCloseTo(burns / HOUR, 6);
+      last = held;
     }
-    expect(ticks).toBe(worth * fuelTicks(g));
+    expect(ticks).toBe((worth * HOUR) / burns);
     expect(last).toBeCloseTo(0, 9);
   });
 
-  it('is brought as shale first, and better fuel when there is no more of it', () => {
+  it('is brought to a generator that takes both, refined fuel first if the player says so', () => {
     const t = house(['hauling'], { fuel: 0 });
+    t.b.tier = 2;
+    t.step({ type: 'fuel.choose', choice: 'refinedFirst' });
     give(t, { tile: t.at(6, 6) }, SHALE, 50);
     give(t, { tile: t.at(3, 6) }, CHEM, 50);
     t.step({ type: 'fuel.fill', on: true });
     const heart = objectOf(t, 'heart');
-    t.until(() => (heart.holds[SHALE] ?? 0) === 50, HOUR);
     t.until(() => (heart.holds[CHEM] ?? 0) === 50, HOUR);
+    expect(heart.holds[SHALE] ?? 0).toBe(0);
+    t.until(() => (heart.holds[SHALE] ?? 0) === 50, HOUR);
     expect(heldFuel(board(t))).toBe(50 + 50 * WORTH);
   });
 
@@ -422,7 +428,7 @@ describe('mixed fuel', () => {
     const heart = objectOf(t, 'heart');
     give(t, { object: heart.id }, CHEM, 20);
     rolling(t);
-    t.until(() => t.b.fuel.rest > 0 && t.b.fuel.burnt > 1, HOUR);
+    t.until(() => t.b.fuel.fire > HOUR, HOUR);
     const copy = loadWorld(saveWorld(t.world), t.config.version);
     const before = hours(t);
     t.run(HOUR);

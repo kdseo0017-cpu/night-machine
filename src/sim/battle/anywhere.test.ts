@@ -226,7 +226,7 @@ describe('a goal', () => {
     const heart = objectOf(t, 'heart');
     change(t.b.used, B.fuel.item, heart.holds[B.fuel.item]!);
     heart.holds = {};
-    t.b.fuel.burnt = 0;
+    t.b.fuel.fire = 0;
     t.step();
     expect([awaitsFuel(t.b.travel), t.b.travel.way?.on]).toEqual([true, true]);
     give(t, { object: heart.id }, B.fuel.item, 50);

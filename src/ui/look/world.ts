@@ -5,7 +5,7 @@ import type { Board } from '../../sim/battle/battle';
 import { objectDef } from '../../sim/battle/derive';
 import { runsUp } from '../doorway';
 import { calendarTick, dutyOf } from '../../sim/battle/calendar';
-import { deviceStatus, homePower, pieceTicks, readFuel, trayVolume } from '../../sim/battle/devices';
+import { deviceStatus, homePower, pieceTicks, heldFuel, trayVolume } from '../../sim/battle/devices';
 import { rackAt } from '../../sim/battle/goods';
 import { bunkersOf } from '../../sim/battle/bunker';
 import { isMarked, isOutside, leftIn } from '../../sim/battle/outside';
@@ -284,7 +284,7 @@ export class World {
         state.makes = o.makes;
       }
       if (def.fuelStore) {
-        state.fuel = Math.min(1, (readFuel(board).store * cfg.fuel.perHour) / cfg.fuel.capacity);
+        state.fuel = Math.min(1, heldFuel(board) / cfg.fuel.capacity);
         state.drive = light.combat;
         state.share = heartShare(b.deck.size).glow * show.surge;
         state.fitted = fitted;

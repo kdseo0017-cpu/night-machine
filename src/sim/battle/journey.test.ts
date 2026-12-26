@@ -108,7 +108,6 @@ describe('driving', () => {
     const first = eventsOf(events, 'shot').find((e) => e.weapon === 'turret')!;
     expect(first.tick - pulled).toBeGreaterThanOrEqual(t.seconds(B.travel.lowerSeconds) - 1);
     expect(t.b.travel.phase).toBe('anchored');
-    expect(t.world.clock.frozen).toBe(true);
   });
 });
 
@@ -275,7 +274,7 @@ describe('when raids come', () => {
     expect(eventsOf(events, 'raid.alarm')).toHaveLength(1);
     t.b.monsters.length = 0;
     t.step();
-    expect(t.b.nextRaid).toBeGreaterThanOrEqual(t.b.startTick + t.world.clock.colonyTick + B.raids.gapDays.from * DAY - 1);
+    expect(t.b.nextRaid).toBeGreaterThanOrEqual(t.b.startTick + t.world.clock.tick + B.raids.gapDays.from * DAY - 1);
   });
 });
 

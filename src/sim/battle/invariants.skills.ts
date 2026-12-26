@@ -90,13 +90,13 @@ export function checkCrops(world: World, config: GameConfig): string[] {
 export function checkHome(before: BattleMark, g: Board): string[] {
   const { b, cfg } = g;
   const out: string[] = [];
-  const { engine, cooling, cooled, growing, lit, demand, share } = homePower(g);
+  const { cooling, cooled, growing, lit, demand, share } = homePower(g);
   const most = outputOf(g);
-  if (engine <= most && engine + cooling + growing + demand * share > most + 1e-9) out.push(`home takes ${engine} + ${cooling} + ${growing} + ${demand * share} of ${most}`);
+  if (cooling + growing + demand * share > most + 1e-9) out.push(`home takes ${cooling} + ${growing} + ${demand * share} of ${most}`);
   if (b.leverDown && cooling + growing + demand > 0) out.push('home has power with the lever down');
   for (const o of b.objects) {
     const { coolDraw } = objectDef(cfg, o);
-    if (coolDraw > 0 && !b.leverDown && !cooled.has(o.id) && lit.size > 0 && engine + cooling + coolDraw <= most) out.push(`lamps burn while freezer rack ${o.id} is without power`);
+    if (coolDraw > 0 && !b.leverDown && !cooled.has(o.id) && lit.size > 0 && cooling + coolDraw <= most) out.push(`lamps burn while freezer rack ${o.id} is without power`);
     const room = objectDef(cfg, o).device?.recipes?.[o.makes]?.room;
     if (room && o.progress > 0 && !before.begun.includes(o.id) && roomAt(g.d, o.tile)?.use !== room) out.push(`${o.makes} is begun at ${o.id}, which is in no ${room}`);
   }

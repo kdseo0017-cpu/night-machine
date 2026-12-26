@@ -181,7 +181,7 @@ describe('the night', () => {
     t.until(() => o.asleep, t.seconds(15));
     expect(t.b.otters.filter((x) => x.asleep)).toHaveLength(1);
     t.until(() => !o.asleep, 9 * HOUR);
-    expect(t.world.clock.colonyTick / HOUR).toBeCloseTo(24 + B.time.wake - B.time.bed, 0);
+    expect(t.world.clock.tick / HOUR).toBeCloseTo(24 + B.time.wake - B.time.bed, 0);
   });
 
   it('the departure warning keeps them up until the machine rolls, but not one at rest 0', () => {

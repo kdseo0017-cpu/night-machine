@@ -175,7 +175,7 @@ describe('work', () => {
     const [job] = t.b.jobs;
     const { clock } = t.world;
     expect(jobWaits(board(t), job!, clock)).toBe('hours');
-    expect(workHour(t.config, t.b.startTick + clock.colonyTick, t.b.otters)).toBe(7);
+    expect(workHour(t.config, t.b.startTick + clock.tick, t.b.otters)).toBe(7);
     only(t, {});
     expect(jobWaits(board(t), job!, clock)).toBe('nobody');
   });

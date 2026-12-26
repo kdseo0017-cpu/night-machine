@@ -886,7 +886,7 @@ function gather(gap: number): void {
 }
 
 let last = performance.now();
-/** The standby draw at which the breaker clicked last. */
+/** How many turrets there were when the breaker clicked last. */
 let broke = -1;
 let looked = 0;
 /** The test tools film the game picture by picture instead of letting it run. */
@@ -941,11 +941,11 @@ function step(real: number, now: number, unseen = false): void {
   controls.slide(show.slid.x, show.slid.y);
   // Under a mouse that stands still the ground passes, and monsters run while turrets or an otter are to be sent at them.
   if (mouse.over && (show.passed.gone !== 0 || controls.guns(session.board()).length > 0 || controls.sends(session.board()))) aim();
-  // The turret in hand pushes one out of the power: one click, and again only when the standby has changed or it was held where all fit.
+  // The turret in hand pushes one out of the power: one click, and again only when there are more turrets or it was held where all fit.
   const gauge = controls.gauge(session);
   if (controls.tool.kind === 'hand' || gauge?.breaks === false) broke = -1;
-  else if (gauge?.breaks && gauge.standby !== broke && session.board().d.deck[controls.hover] === 1) {
-    broke = gauge.standby;
+  else if (gauge?.breaks && Object.keys(gauge.mounts).length !== broke && session.board().d.deck[controls.hover] === 1) {
+    broke = Object.keys(gauge.mounts).length;
     sound.play('breaker');
   }
   drawn.unseen += real;

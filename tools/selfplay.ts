@@ -275,7 +275,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
     if (toDark <= (config.battle.era.noticeHours + 1) * hourTicks(config)) cutMost = Math.max(cutMost, cut());
     const g = readBattle(sim, world);
     if (!g || b.raid || b.leverDown) return;
-    const gone = world.clock.colonyTick / hourTicks(config);
+    const gone = world.clock.tick / hourTicks(config);
     if (shut === 0 && openHoles(g).length === 0) shut = gone;
     if (beds === 0 && b.objects.filter((o) => config.battle.objects[o.def]?.bed && !config.battle.objects[o.def]?.forPatients).length >= b.otters.length) beds = gone;
     const food = foodDays(g);
@@ -418,7 +418,7 @@ function play(bot: BotName, seed: number, config: GameConfig): Game {
         outside.tanks.push({ share: mean(levels), count: levels.length });
         stops = 0;
       } else if (e.type === 'travel.changed' && e.phase === 'anchored' && !b.era.dark) stops++;
-      else if (e.type === 'device.made' && firstGun === 0 && config.battle.items[e.item]?.piece) firstGun = world.clock.colonyTick / hourTicks(config);
+      else if (e.type === 'device.made' && firstGun === 0 && config.battle.items[e.item]?.piece) firstGun = world.clock.tick / hourTicks(config);
       if (e.type === 'raid.alarm' && b.records.length === FLAME_AT) swapOne(world, b);
       if (e.type === 'raid.alarm') armed.push(Object.values(world.state.map.mount).filter((m) => !m.wrecked).length);
       if (e.type === 'raid.alarm') {

@@ -282,7 +282,7 @@ export class Session {
   private note(events: readonly GameEvent[]): void {
     if (events.length === 0) return;
     const board = this.board();
-    for (const e of events) write(this.diary, e, board, this.world.clock.colonyTick, this.sky);
+    for (const e of events) write(this.diary, e, board, this.world.clock.tick, this.sky);
   }
 
   /** Watching a record: skips to the next alarm. */

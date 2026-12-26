@@ -475,6 +475,12 @@ export interface Travel {
   course: { dx: number; dy: number };
 }
 
+/**
+ * For a generator that takes both fuels [director 2026-12-26]: refined fuel is brought and burnt first, and raw fuel when
+ * there is none; or only raw fuel is brought, and refined fuel that is in it already burns last.
+ */
+export type FuelChoice = 'refinedFirst' | 'rawOnly';
+
 /** What can be broken on a tile: a fallen wall or door, a fallen turret, a dented wall or door. */
 export type Repair = 'base' | 'mount' | 'dents';
 
@@ -524,12 +530,14 @@ export interface BattleState {
     /** Finished, in the order in which that happened. */
     done: string[];
   };
-  /** The machine burns one piece of shale after the other, or what else is worth some of them. */
+  /** Generator and engine burn from the generator's store, one piece after the other. */
   fuel: {
-    /** Ticks run on the piece of shale, or the part of a better one worth as much, that burns now. */
-    burnt: number;
-    /** Such parts of the piece on the fire that are still to come. */
-    rest: number;
+    /** What is left of the piece on the fire: raw pieces times the ticks of a game hour. Each tick takes from it as much as burns in an hour. */
+    fire: number;
+    /** The generator runs. It stops by itself when nothing is left to burn, and starts only by `generator.start`. */
+    running: boolean;
+    /** What the player wants burnt, once the tier takes both fuels. */
+    choice: FuelChoice;
     /** Below the refill mark; stays on until the store is full. */
     filling: boolean;
     /** The player asked for a full store now. */

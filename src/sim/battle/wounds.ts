@@ -126,7 +126,7 @@ export function runWounds(g: Battle): void {
         goDown(g, o);
         if (g.ctx.world.over) return;
       }
-    } else if (!g.clock.frozen && o.hp < g.cfg.otter.hp) o.hp = settle(g, o.hp + healPerHour(g, o) / hourTicks(g.config));
+    } else if (o.hp < g.cfg.otter.hp) o.hp = settle(g, o.hp + healPerHour(g, o) / hourTicks(g.config));
     if (o.hp >= wounds.injuryOver) o.injury = '';
     if (!o.down) continue;
     // Its gear is back in the rack at once, wherever it lies (docs/design/body-rooms-care.md, 10.3).

@@ -11,7 +11,7 @@ import type { WeaponDef } from '../../config';
 import type { TileIndex } from '../map/types';
 import type { TurretPower } from '../types';
 import { at, monsterDef, record, ticks, type Battle, type Board } from './battle';
-import { aimedAt, forgetFar, inRange, placeOf } from './byHand';
+import { aimedAt, forgetFar, forgetOrders, inRange, placeOf } from './byHand';
 import { modulesOf, seen } from './derive';
 import { getsThrough, shellNow, warm } from './heat';
 import { removeMonster } from './monsters';
@@ -247,8 +247,8 @@ function toWalls(g: Board, x: number, y: number): number {
 }
 
 /**
- * Every working turret, with the lever down: each looks for a target, the power goes to the most urgent ones
- * (power.ts), and those that are on aim and fire, in tile order. A turret that had no target aims for its whole
+ * Every working turret, while the machine is anchored: each looks for a target, the power that they may have goes to the most
+ * urgent ones, whatever the lever (power.ts), and those that are on aim and fire, in tile order. A turret that had no target aims for its whole
  * reload time first; losing all targets starts that over. A flame turret that rests keeps its aim and its power, so that
  * nothing else flickers on and off with it [ops, for testing].
  */
@@ -256,7 +256,11 @@ export function runTurrets(g: Battle): void {
   const { b, cfg, ctx, map } = g;
   coolDown(g);
   forgetFar(g);
-  if (!b.leverDown || b.monsters.length === 0 || b.travel.phase !== 'anchored') return;
+  if (b.travel.phase !== 'anchored') {
+    b.aiming = {};
+    forgetOrders(b);
+  }
+  if (b.monsters.length === 0 || b.travel.phase !== 'anchored') return;
   let common: Monster[] | null = null;
   /** The monster it was sent to if it sees it, or the place it was pointed at if it heats somebody there, else the nearest one it sees; for a mortar the tile where that one stands, or the one it finds best. */
   const look = (weapon: WeaponDef, tile: TileIndex): Monster | { x: number; y: number } | null => {
@@ -268,14 +272,14 @@ export function runTurrets(g: Battle): void {
   };
 
   /** How urgent it is that a turret hits this: how near to the walls it is, and what the power does there. */
-  const urgency = (weapon: WeaponDef, tile: TileIndex, target: Monster | { x: number; y: number }, firing: number): Pick<PowerClaim, 'away' | 'worth'> => {
+  const urgency = (weapon: WeaponDef, tile: TileIndex, target: Monster | { x: number; y: number }, draw: number): Pick<PowerClaim, 'away' | 'worth'> => {
     const hits = weapon.fire === 'flame' ? inCone(g, weapon, tile, target) : 'id' in target ? [target] : (common ??= spotted(g)).filter((m) => inBlast(weapon, target, m));
     // A flame does its damage by the burning that it starts, whatever the shell; of the others' only what gets through counts.
     const shot = (weapon.damage * weapon.hitChance) / weapon.shotSeconds;
     const each = (m: Monster): number => (weapon.fire === 'flame' ? cfg.heat.burns.damage : shot * getsThrough(cfg, shellNow(cfg, m), weapon.fire === 'arc' ? shellForce(weapon, target, m) : weapon.penetration));
     // A mortar aims at a tile, which may be the wall itself, and a flame turret may be pointed at bare ground: what counts are those that are hit there.
     const away = 'id' in target ? toWalls(g, target.x, target.y) : Math.min(...hits.map((m) => toWalls(g, m.x, m.y)));
-    return { away, worth: worthOf(hits.reduce((sum, m) => sum + each(m), 0), firing) };
+    return { away, worth: worthOf(hits.reduce((sum, m) => sum + each(m), 0), draw) };
   };
 
   const hold = ticks(g.config, cfg.power.holdSeconds);
@@ -291,12 +295,12 @@ export function runTurrets(g: Battle): void {
       continue;
     }
     const since = b.aiming[key]?.onSince ?? -1;
-    const { firing } = turretDraw(g.config, mount.def);
-    claims.push({ tile, firing, held: since >= 0 && g.tick - since < hold, ...urgency(weapon, tile, target, firing) });
+    const draw = turretDraw(g.config, mount.def);
+    claims.push({ tile, draw, held: since >= 0 && g.tick - since < hold, ...urgency(weapon, tile, target, draw) });
   }
   if (claims.length === 0) return;
 
-  const on = givePower(readPower(ctx.state, g.config).spare, claims);
+  const on = givePower(readPower(g).spare, claims);
   let changed = false;
   const report = claims.map(({ tile, held, away, worth }): TurretPower => {
     const key = String(tile);

@@ -37,9 +37,9 @@ const missing = (shares: Shares): number => sizes(blocksOf(shares), (x) => x.pas
 
 /** The bar at home against the rule, whatever the state. */
 function agrees(board: Board): void {
-  const { engine, cooling, growing, demand, share } = homePower(board);
+  const { cooling, growing, demand, share } = homePower(board);
   const home = homeShares(board);
-  expect(given(home)).toBeCloseTo(engine + cooling + growing + demand * share, 6);
+  expect(given(home)).toBeCloseTo(cooling + growing + demand * share, 6);
   expect(given(home)).toBeLessThanOrEqual(outputOf(board) + 1e-6);
   expect(given(home) + missing(home)).toBeCloseTo(home.asked, 6);
 }
@@ -51,7 +51,6 @@ describe('the power at home', () => {
     agrees(board());
     const { b, cfg } = board();
     b.travel.phase = 'moving';
-    expect(blocksOf(homeShares(board()))[0]).toMatchObject({ kind: 'engine', draw: cfg.travel.engineDraw, past: 0 });
     agrees(board());
     b.travel.phase = 'anchored';
     // More racks than the generator can cool.
@@ -96,7 +95,7 @@ describe('the power in a fight', () => {
   it('in peace it is what all turrets would take at once', () => {
     const { session, board } = game();
     const { config, map } = board();
-    const fight = fightShares(board(), session.world.state);
+    const fight = fightShares(board());
     const all = Object.values(map.mount).filter((m) => !m.wrecked).reduce((n, m) => n + (config.battle.weapons[m.def]?.draw ?? 0), 0);
     expect(fight.asked).toBe(all);
     expect(given(fight)).toBe(Math.min(all, fight.output));
@@ -113,12 +112,10 @@ describe('the power in a fight', () => {
     run(() => {
       const { b, map, config } = board();
       if (!b.leverDown || Object.keys(b.aiming).length === 0) return false;
-      const fight = fightShares(board(), session.world.state);
-      const { standby } = readPower(session.world.state, config);
-      const claims = Object.entries(b.aiming).map(([key, a]) => ({ ...turretDraw(config, map.mount[key]!.def), on: a.onSince >= 0 }));
-      expect(fight.asked).toBe(standby + claims.reduce((n, c) => n + c.firing, 0));
-      // One that may not fire is red as a whole, also the little it draws standing by.
-      expect(missing(fight)).toBe(claims.filter((c) => !c.on).reduce((n, c) => n + c.standby + c.firing, 0));
+      const fight = fightShares(board());
+      const claims = Object.entries(b.aiming).map(([key, a]) => ({ draw: turretDraw(config, map.mount[key]!.def), on: a.onSince >= 0 }));
+      expect(fight.asked).toBe(claims.reduce((n, c) => n + c.draw, 0));
+      expect(missing(fight)).toBe(claims.filter((c) => !c.on).reduce((n, c) => n + c.draw, 0));
       expect(given(fight) + missing(fight)).toBe(fight.asked);
       const states = fight.kinds.flatMap((k) => k.ones.map((x) => x.state));
       expect([states.filter((x) => x === 'fires').length, states.filter((x) => x === 'noPower').length]).toEqual([claims.filter((c) => c.on).length, claims.filter((c) => !c.on).length]);
@@ -134,7 +131,7 @@ describe('one form for both', () => {
   it('home and fight are put together from the same parts', () => {
     const { session, board } = game();
     const g = board();
-    const fight = fightShares(g, session.world.state);
+    const fight = fightShares(g);
     const parts = (html: string): string[] => ['class="state"', 'class="bar', 'class="kinds"'].filter((x) => html.includes(x));
     const [home, away] = [homeHtml(homeShares(g), 500, true), fightHtml(g, fight, together(g.config, fight.output, g.map.mount), 500)];
     expect(parts(home)).toHaveLength(3);
@@ -169,14 +166,14 @@ describe('the turrets in the card', () => {
   /** The blocks of the turrets, with what each looks like. */
   const blocks = (html: string): string[] => [...html.slice(html.indexOf('data-keep="fight"')).matchAll(/<i class="(\w*)" style="width:calc/g)].map((m) => m[1]!);
 
-  it('tells standby and firing apart, for all and for each kind, and how many can fire together', () => {
+  it('tells what there is to fire with, what one of each kind draws, and how many can fire together', () => {
     const { board, card } = armed(...mixed);
     const { config, map } = board();
-    const { least, most, all, standby, spare } = together(config, outputOf(board()), map.mount);
+    const { least, most, all, spare } = together(config, outputOf(board()), map.mount);
     expect([least < all, all]).toEqual([true, mixed.length]);
     const html = card();
-    expect(html).toContain(t('shares.split', { standby, spare }));
-    for (const def of new Set(mixed)) expect(html).toContain(t('shares.draws', turretDraw(config, def)));
+    expect(html).toContain(t('shares.split', { spare }));
+    for (const def of new Set(mixed)) expect(html).toContain(t('shares.each', { n: turretDraw(config, def) }));
     const n = t('shares.span', { least, most });
     expect(html).toContain(t('shares.atOnce', { n, all }));
     // The line at the top does not promise more.
@@ -249,7 +246,7 @@ describe('the card', () => {
     const asks = [...heartCard(session, board()).matchAll(/data-ask="(share\.[^"]+)"/g)].map((m) => m[1]!);
     expect(asks.length).toBeGreaterThan(3);
     // The engine is no thing on the deck.
-    for (const ask of new Set(asks.filter((x) => !x.startsWith('share.home.engine')))) {
+    for (const ask of new Set(asks.filter(() => true))) {
       const { fed, without } = tilesOfShare(session, board(), ask)!;
       expect(fed.length + without.length, ask).toBeGreaterThan(0);
     }

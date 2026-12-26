@@ -35,6 +35,7 @@ import type { Sim } from '../src/core/types';
 import { createGameSim } from '../src/sim';
 import { NOBODY, shootProblem } from '../src/sim/battle/byHand';
 import { readBattle, type Board } from '../src/sim/battle/battle';
+import { hourTicks } from '../src/sim/battle/calendar';
 import { total } from '../src/sim/battle/goods';
 import { raisedTo } from '../src/sim/battle/raise';
 import { shockProblem, stepWalls } from '../src/sim/battle/shock';
@@ -129,7 +130,6 @@ function script(seed: number, tick: number): GameCommand[] {
   if (phase === 250) out.push({ type: 'debug.wreck', tile: m.turret }, { type: 'debug.wreck', tile: m.door });
   if (phase === 330 || phase === 340) out.push({ type: 'debug.repair', tile: m.turret });
   if (phase === 360) out.push({ type: 'debug.repair', tile: m.door }, { type: 'door.lock', tile: m.door, locked: false });
-  if (phase === 400) out.push({ type: 'debug.combat', on: true });
   if (phase === 450) {
     out.push(
       { type: 'debug.remove', tile: m.turret, layer: 'base' }, // rejected: the turret is still attached
@@ -138,7 +138,7 @@ function script(seed: number, tick: number): GameCommand[] {
     );
   }
   if (phase === 480) out.push({ type: 'debug.build', tile: m.turret, def: 'turret' });
-  if (phase === 520) out.push({ type: 'debug.combat', on: false }, { type: 'drive', mode: 'stop' });
+  if (phase === 520) out.push({ type: 'drive', mode: 'stop' });
   if (phase === 560) out.push({ type: 'debug.build', tile: m.inside, def: 'door' });
   if (phase === 600) out.push({ type: 'debug.build', tile: m.split, def: 'wall' }, { type: 'debug.buildable', tiles: [m.hole], on: false });
   if (phase === 601) out.push({ type: 'debug.wreck', tile: m.split }, { type: 'door.lock', tile: m.door, locked: true });
@@ -233,7 +233,7 @@ function quick(config: GameConfig, era: Partial<GameConfig['battle']['era']>): G
     },
   };
 }
-// The clock of the colony stands still in every raid: after a dark era of a whole day hardly a run would come out into the light. In the longer one an otter goes down.
+// In the longer one an otter goes down.
 const QUICK = [quick(battleConfig, { lightDays: 1, darkDays: 0.5 }), quick(START_CONFIGS.lastDay, { darkDays: 0.25 })];
 const battleSeeds = Math.max(2, Math.ceil(seeds * 0.75));
 const battleTicks = Math.round((ticks * 5) / 3);
@@ -265,7 +265,8 @@ function battleTo(battle: Sim, world: World, seed: number, until: number): World
       else if (e.type === 'otter.up') seen.up = true;
     }
     if (b.travel.phase === 'moving' && b.monsters.length > 0) seen.chase = true;
-    if (b.fuel.rest > 0) seen.mixed = true;
+    // A piece on the fire that is worth more than one of raw fuel.
+    if (b.fuel.fire > hourTicks(battle.config)) seen.mixed = true;
     const broken = [
       ...checkClockStep(before, world.clock, battle.config.tickRate),
       ...checkBattle(world, battle.config, true, watch.known),
@@ -667,6 +668,10 @@ function growth(seed: number): boolean {
       if (!went.refined && b.objects.some((o) => o.def === 'refinery') && total(b, 'shale') < 160) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
       // The flame turret has taken its refined fuel: more shale for what the machine is to drive on, unless some is aboard. Raw shale burns first.
       if (went.pieces && !paid && inside === 0) commands.push({ type: 'debug.goods', item: 'shale', amount: 60 });
+      // Only a generator of the second tier burns refined fuel, and only when it is told to bring it.
+      if (went.pieces && b.tier === 1 && !b.jobs.some((j) => j.kind === 'upgrade')) commands.push(...Object.entries(numbers.growth.tiers[1]?.cost ?? {}).map(([item, amount]): GameCommand => ({ type: 'debug.goods', item, amount })), { type: 'generator.upgrade' });
+      if (b.tier > 1 && b.fuel.choice === 'rawOnly') commands.push({ type: 'debug.goods', item: 'chemfuel', amount: 20 }, { type: 'fuel.choose', choice: 'refinedFirst' });
+      if (!b.fuel.running) commands.push({ type: 'generator.start' });
       paid = went.pieces;
       if (went.refined && went.pieces && b.travel.phase === 'anchored') commands.push({ type: 'travel.steer', dx: 1, dy: 0 });
     }
@@ -678,7 +683,7 @@ function growth(seed: number): boolean {
     if (events.some((e) => e.type === 'device.made' && e.item === 'component')) went.parts = true;
     if (events.some((e) => e.type === 'device.made' && e.item === 'chemfuel')) went.refined = true;
     went.pieces ||= [5, 6, 7].every((x) => world.state.map.mount[String(at(x, 0))]);
-    if (b.fuel.rest > 0) went.mixed = true;
+    if (b.fuel.fire > hourTicks(battle.config)) went.mixed = true;
     const broken = [...checkBattle(world, battle.config, true, known), ...checkBattleStep(mark, world, battle.config), ...checkMaking(mark, events, world, battle.config), ...checkFaults(events)];
     if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
     if (i % tickRate === 0) {

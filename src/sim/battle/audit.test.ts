@@ -85,7 +85,7 @@ describe('a sparing otter', () => {
     setHour(t, 60);
     Object.assign(o, { diet: 'sparing', hunger: D.diets.sparing.startAt - 5, lastMeal: -1 });
     t.until(() => (o.meal?.left ?? 0) > 0, 4 * HOUR);
-    const began = t.world.clock.colonyTick + t.b.startTick;
+    const began = t.world.clock.tick + t.b.startTick;
     t.step({ type: 'otter.arm', otter: o.id, on: true });
     expect(o.meal).toBeNull();
     // It may begin again at once.
@@ -93,7 +93,7 @@ describe('a sparing otter', () => {
     t.step({ type: 'otter.arm', otter: o.id, on: false });
     t.until(() => o.hunger > 50, 4 * HOUR);
     const bite = t.seconds(D.hunger.biteSeconds);
-    const now = t.world.clock.colonyTick + t.b.startTick;
+    const now = t.world.clock.tick + t.b.startTick;
     expect(o.lastMeal).toBeGreaterThan(began);
     expect(Math.abs(now - bite - o.lastMeal)).toBeLessThanOrEqual(2);
   });

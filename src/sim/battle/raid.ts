@@ -18,20 +18,12 @@ import { orderRepairs } from './jobs';
 import { remember, shareMood, wake } from './needs';
 import { interrupt, outfitFor } from './otters';
 import { isOutside } from './outside';
-import { outputOf } from './tier';
+import { tierOf } from './tier';
 import { anchorNow, orderProblem, setGoal, setTravel, steer } from './travel';
 import type { BattleState, Monster, RaidRecord, RaidState } from './types';
 
 const OK: CommandResult = { ok: true };
 const no = (reason: string): CommandResult => ({ ok: false, reason });
-
-/** Combat (director 2026-12-19): the lever is down and a raid is on. It freezes the colony clock. */
-function updateCombat(g: Battle): void {
-  const on = g.b.leverDown && g.b.raid !== null;
-  if (g.ctx.state.combat === on) return;
-  g.ctx.state.combat = on;
-  g.ctx.emit({ type: 'combat.changed', on });
-}
 
 type Direction = { dirX: number; dirY: number };
 
@@ -90,13 +82,13 @@ function startTiles(g: Battle, raid: Direction, speed: number): TileIndex[] {
 // When, and how many
 // ------------------------------------------------------------------------------------------------
 
-/** What the base signal gains in a day: full output, modules (those of the start count as one), otters on their feet. Stored goods, turrets and walls never count [director]. */
+/** What the base signal gains in a day: the output of its tier, modules (those of the start count as one), otters on their feet. Stored goods, turrets and walls never count [director]. */
 export function signalGain(config: GameConfig, b: BattleState): number {
   const { signal } = config.battle.raids;
-  return signal.pace * (outputOf({ b, cfg: config.battle }) / signal.outputPer + signal.perModule * (1 + addedModules(config.battle, b)) + signal.perOtter * b.otters.filter((o) => !o.down).length);
+  return signal.pace * (tierOf({ b, cfg: config.battle }).output / signal.outputPer + signal.perModule * (1 + addedModules(config.battle, b)) + signal.perOtter * b.otters.filter((o) => !o.down).length);
 }
 
-/** The signal builds up and fades a little every tick of the colony clock. */
+/** The signal builds up and fades a little every tick. */
 export function runSignal(g: Battle): void {
   g.b.signal += (signalGain(g.config, g.b) - g.cfg.raids.signal.fades * g.b.signal) / dayTicks(g.config);
 }
@@ -121,7 +113,7 @@ export function nextAlarm(config: GameConfig, rng: Rng, from: number): number {
   return quietLeft > 0 ? at + quietLeft + Math.round(rng.range(0, 1) * day) : at;
 }
 
-/** Ordinary raids come by themselves, on the colony clock. */
+/** Ordinary raids come by themselves. */
 export function runRaidClock(g: Battle): void {
   const now = calendarTick(g.b, g.ctx.world.clock);
   if (!g.cfg.raids.on || g.b.raid || now < g.b.nextRaid || skyAt(g.config, now).quiet) return;
@@ -237,7 +229,6 @@ export function attack(g: Battle, { dirX, dirY, rescue }: Pick<RaidState, 'dirX'
   // Whoever is outside runs in at once.
   for (const o of b.otters) if (isOutside(g, o)) o.lookAt = g.tick;
   ctx.emit({ type: 'raid.alarm', raid: index, dirX, dirY });
-  updateCombat(g);
 }
 
 /** Ordinary monsters that one of a kind takes the room of. */
@@ -259,17 +250,12 @@ export function setLever(g: Battle, down: boolean): CommandResult {
   const r = record(g);
   if (down && r && r.leverTick < 0) r.leverTick = g.tick;
   if (down) anchorNow(g);
-  if (!down) {
-    b.aiming = {};
-    forgetOrders(b);
-    releasePosts(g);
-  }
+  if (!down) releasePosts(g);
   for (const o of b.otters) {
     if (!down && !o.armed) o.sentAt = NOBODY;
     if (!o.down && (down || !o.asleep)) interrupt(g, o);
   }
   g.ctx.emit({ type: 'lever.changed', down });
-  updateCombat(g);
   // What the fight broke is planned with the order, while the game is paused too.
   if (!down) orderRepairs(g);
   return OK;
@@ -351,5 +337,4 @@ export function endRaid(g: Battle, killed: boolean): void {
   b.nextRaid = nextAlarm(config, ctx.rng('raids'), calendarTick(b, ctx.world.clock));
   g.d.inStale = true;
   ctx.emit({ type: 'raid.cleared', raid: index });
-  updateCombat(g);
 }

@@ -19,31 +19,31 @@ function ahead(t: Bench, ...defs: string[]): Outlook {
   const row = Object.fromEntries(defs.map((def, x) => [String(t.at(x, 0)), standing(def)]));
   return firingBefore(board(t), t.world.state, row, t.at(4, 0));
 }
-const firing = (o: Outlook, on: boolean): number[] => o.claims.filter((c) => c.on === on).map((c) => c.firing);
+const firing = (o: Outlook, on: boolean): number[] => o.claims.filter((c) => c.on === on).map((c) => c.draw);
 const sum = (list: number[]): number => list.reduce((a, b) => a + b, 0);
 const many = (n: number, def = block): string[] => Array.from({ length: n }, () => def);
 
 describe('who fires at monsters before a stretch of wall', () => {
-  it('as many as the output carries beyond the standby of all; the others are left without', () => {
+  it('as many as the output carries; the others are left without', () => {
     const t = bench();
     for (const n of [1, 5, 7]) {
       const o = ahead(t, ...many(n));
-      expect(o).toMatchObject({ output, standby: n * BASIC.standby });
-      const fit = Math.min(n, Math.floor((output - o.standby) / BASIC.firing));
+      expect(o).toMatchObject({ spare: output });
+      const fit = Math.min(n, Math.floor(output / BASIC));
       expect([firing(o, true).length, firing(o, false).length]).toEqual([fit, n - fit]);
     }
   });
 
   it('each counts with what it really draws', () => {
     const o = ahead(bench(), 'turret', 'mortar', 'flame');
-    const own = (def: string): number => turretDraw(battleConfig, def).firing;
-    expect(o.claims.map((c) => c.firing).sort((a, b) => a - b)).toEqual(['flame', 'turret', 'mortar'].map(own).sort((a, b) => a - b));
+    const own = (def: string): number => turretDraw(battleConfig, def);
+    expect(o.claims.map((c) => c.draw).sort((a, b) => a - b)).toEqual(['flame', 'turret', 'mortar'].map(own).sort((a, b) => a - b));
   });
 
-  it('a turret that cannot see that place has no part in it but its standby', () => {
+  it('a turret that cannot see that place has no part in it', () => {
     const t = bench();
     const far = firingBefore(board(t), t.world.state, { [t.at(4, 8)]: standing(block) }, t.at(4, 0));
-    expect(far).toEqual({ output, standby: BASIC.standby, claims: [] });
+    expect(far).toEqual({ spare: output, claims: [] });
   });
 
   it('where nothing can stand before the wall, the nearest place that can be struck counts', () => {
@@ -65,12 +65,12 @@ describe('who fires at monsters before a stretch of wall', () => {
     const o = firingBefore(g, t.world.state, plannedMounts(g), wall);
     expect(firing(o, false).length).toBeGreaterThan(0);
     // No room is left for the smallest of those without power.
-    expect(output - o.standby - sum(firing(o, true))).toBeLessThan(Math.min(...firing(o, false)));
+    expect(output - sum(firing(o, true))).toBeLessThan(Math.min(...firing(o, false)));
     const place = g.d.outerPlaces.find((p) => p.wall === wall)!;
     const { deck } = t.b;
     stageRaid(t, [place.tile, ...place.fan].map((k) => [(k % g.d.width) - deck.x, Math.floor(k / g.d.width) - deck.y]));
     t.step({ type: 'lever.set', down: true });
-    expect(firingNow(board(t), t.world.state)).toEqual(o);
+    expect(firingNow(board(t))).toEqual(o);
   });
 
   it('looking changes nothing in the world', () => {
@@ -78,7 +78,7 @@ describe('who fires at monsters before a stretch of wall', () => {
     const was = hashWorld(t.world);
     ahead(t, ...many(7));
     plannedMounts(board(t));
-    firingNow(board(t), t.world.state);
+    firingNow(board(t));
     expect(hashWorld(t.world)).toBe(was);
   });
 });
@@ -99,12 +99,12 @@ describe('the turrets once all is built', () => {
 
 describe('how many can fire at once', () => {
   const row = (...defs: string[]) => Object.fromEntries(defs.map((def, i) => [String(i), standing(def)]));
-  const fit = (n: number): number => Math.min(n, Math.floor(Math.max(0, output - n * BASIC.standby) / BASIC.firing));
+  const fit = (n: number): number => Math.min(n, Math.floor(output / BASIC));
 
-  it('all of one kind: what the output carries beyond the standby of all, so one more can make it fewer', () => {
+  it('all of one kind: what the output carries, and one more never makes it fewer', () => {
     const list = Array.from({ length: 21 }, (_, n) => atOnce(battleConfig, output, row(...many(n))));
     expect(list).toEqual(list.map((_, n) => ({ can: fit(n), all: n })));
-    expect(list.some((x, n) => n > 0 && x.can < list[n - 1]!.can)).toBe(true);
+    expect(list.every((x, n) => n === 0 || x.can >= list[n - 1]!.can)).toBe(true);
   });
 
   it('agrees with the turrets when all of them have a target', () => {
@@ -127,27 +127,25 @@ describe('the power bar', () => {
   const bar = (turrets: readonly { def: string; on?: number; off?: number; idle?: number }[]) => {
     const kinds = turrets.flatMap(({ def, on = 0, off = 0, idle = 0 }) => [...many(on, def).map((d) => [d, true] as const), ...many(off, def).map((d) => [d, false] as const), ...many(idle, def).map((d) => [d, null] as const)]);
     const mounts = Object.fromEntries(kinds.map(([def], tile) => [String(tile), standing(def)]));
-    const claims = kinds.flatMap(([def, on], tile) => (on === null ? [] : [{ tile, firing: turretDraw(battleConfig, def).firing, on }]));
-    const standby = sum(kinds.map(([def]) => turretDraw(battleConfig, def).standby));
-    return loneBar(outlookShares(battleConfig, { output, standby, claims }, mounts), 240);
+    const claims = kinds.flatMap(([def, on], tile) => (on === null ? [] : [{ tile, draw: turretDraw(battleConfig, def), on }]));
+    return loneBar(outlookShares(battleConfig, { spare: output, claims }, mounts), 240);
   };
   const widths = (html: string): number[] => [...html.matchAll(/width:([\d.]+)%/g)].map((m) => Number(m[1]));
-  const whole = (def: string): number => sum(Object.values(turretDraw(battleConfig, def)));
+  const whole = (def: string): number => turretDraw(battleConfig, def);
 
-  it('one block for each turret, as long as what it draws, and red for those left without; no words', () => {
+  it('one block for each turret with a target, as long as what it draws, and red for those left without; no words', () => {
     const html = bar([{ def: block, on: 1, off: 1, idle: 1 }, { def: 'mortar', on: 1 }]);
-    expect([html.split('<i ').length - 1, html.split('--past:100.00%').length - 1]).toEqual([4, 1]);
+    expect([html.split('<i ').length - 1, html.split('--past:100.00%').length - 1]).toEqual([3, 1]);
     // The kinds that draw the most come first.
-    const [frame, mortar, basic, idle, off] = widths(html) as [number, number, number, number, number];
+    const [frame, mortar, basic, off] = widths(html) as [number, number, number, number];
     expect(basic / frame).toBeCloseTo(whole(block) / output, 2);
-    expect(idle / frame).toBeCloseTo(BASIC.standby / output, 2);
     expect(mortar / frame).toBeCloseTo(whole('mortar') / output, 2);
     expect(off).toBeCloseTo(basic, 1);
     expect(html.replace(/<[^>]*>/g, '')).toBe('');
   });
 
   it('what does not fit sticks out beyond the end, and nothing runs out of the picture', () => {
-    for (const html of [bar([{ def: block, on: 4, off: 3 }]), bar([{ def: block, off: 20 }]), bar([{ def: 'mortar', idle: Math.ceil(output / turretDraw(battleConfig, 'mortar').standby) + 1 }])]) {
+    for (const html of [bar([{ def: block, on: 4, off: 3 }]), bar([{ def: block, off: 20 }])]) {
       const [frame = 0, ...rest] = widths(html);
       expect(sum(rest)).toBeGreaterThan(frame);
       expect(sum(rest)).toBeLessThanOrEqual(100.2);

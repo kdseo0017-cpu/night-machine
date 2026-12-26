@@ -645,6 +645,14 @@ export class Show {
           this.play('refuse');
           this.say('say.fuelEmpty', {}, true);
           break;
+        case 'generator.stopped':
+          this.play('refuse');
+          this.say('say.generatorStopped', {}, true);
+          break;
+        case 'generator.started':
+          this.play('power');
+          this.say('say.generatorStarted');
+          break;
         case 'era.notice':
           this.play('gear');
           this.say('say.notice');
@@ -998,10 +1006,10 @@ export class Show {
         continue;
       }
       // It has an entry while it has a target; no tick of power in it means that others got the power.
-      const claim = b.leverDown ? b.aiming[key] : undefined;
+      const claim = b.aiming[key];
       const fed = claim !== undefined && claim.onSince >= 0;
       // The current wakes it when it arrives. With a target in sight the simulation has it aim at once, so it wakes at once.
-      v.awake = b.leverDown ? (fed || this.scene.awake(tile) > 0 ? Math.min(1, v.awake + real / wakes(weapon)) : v.awake) : Math.min(v.awake, this.scene.awake(tile));
+      v.awake = b.leverDown || fed ? (fed || this.scene.awake(tile) > 0 ? Math.min(1, v.awake + real / wakes(weapon)) : v.awake) : Math.min(v.awake, this.scene.awake(tile));
       v.slack = toward(v.slack, claim !== undefined && !fed ? 1 : 0, dt * GUN.slack);
       v.busy = toward(v.busy, fed ? 1 : 0, dt * GUN.busy);
       if (claim !== undefined && !fed) {
@@ -1035,7 +1043,7 @@ export class Show {
       }
       v.target = -1;
       if (v.held < 0) v.aim = null;
-      if (b.leverDown && b.raid && v.held < 0) {
+      if (b.raid && v.held < 0) {
         const place = placeOf(board, tile);
         if (place) {
           v.angle = turn(v.angle, Math.atan2(place.y + 0.5 - y, place.x + 0.5 - x), dt * 2.4);

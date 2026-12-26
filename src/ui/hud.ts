@@ -5,8 +5,8 @@ import type { Board } from '../sim/battle/battle';
 import { objectDef } from '../sim/battle/derive';
 import { undoable } from '../sim/battle/commands';
 import { cropDraw } from '../sim/battle/crops';
-import { fuelNobody, fuelRate, hasFuel, homeLine, homePower, paceHere, readFuel } from '../sim/battle/devices';
-import { capReason, moduleCap, outputOf } from '../sim/battle/tier';
+import { engineRate, fuelNobody, fuelRate, hasFuel, homeLine, homePower, paceHere, readFuel, standingRate } from '../sim/battle/devices';
+import { capReason, moduleCap, outputOf, tierOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
 import type { Sky } from '../sim/battle/calendar';
@@ -14,7 +14,7 @@ import { feedOf, rawKinds } from '../sim/battle/feed';
 import { foodDays, foodGap } from '../sim/battle/food';
 import { drawIcon } from './art';
 import { atOnceHtml, shareTip, tilesOfShare } from './heart';
-import { fightShares, outlookShares } from './shares';
+import { fightShares, isFought, outlookShares } from './shares';
 import type { Signs } from './signs';
 import { toolFor, type Controls, type Tool } from './controls';
 import { diaryHtml, killsOf } from './diary';
@@ -64,9 +64,10 @@ function drawers(config: GameConfig): { id: string; things: string[] }[] {
 
 /** The numbers that fixed texts mention. More modules burn more. */
 export function numbers({ battle }: GameConfig, board?: Board): Record<string, number> {
-  const { era, fuel, day } = battle;
-  const perHour = board ? fuelRate(board) : fuel.perHour;
-  return { size: battle.deck.size, module: fuel.perModule, food: day.food.greenDays, light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, credit: era.creditSeconds, before: era.warningHours, perHour, chemfuel: battle.items.chemfuel?.fuel ?? 0, fuel: fuelGoal(battle) * perHour };
+  const { era, fuel, day, growth } = battle;
+  const burns = board ? standingRate(board) : (growth.tiers[0]?.burns ?? 0);
+  const perHour = board ? engineRate(board) : fuel.perHour;
+  return { size: battle.deck.size, module: fuel.perModule, food: day.food.greenDays, light: era.lightDays, days: era.darkDays, grace: era.graceSeconds, credit: era.creditSeconds, before: era.warningHours, burns, perHour, chemfuel: battle.items.chemfuel?.fuel ?? 0, fuel: fuelGoal(battle) * (burns + perHour) };
 }
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -606,7 +607,7 @@ export class Hud {
     const table = byId('table');
     show(table, this.window !== '' && !watching);
     flag(table, 'work', this.window === 'table');
-    if (!table.hidden) fill(table, `<button class="close" data-close="table">✕</button>${this.window === 'table' ? tableHtml(board) : this.window === 'research' ? `<b class="title">${escape(t('research.title'))}</b>${researchHtml(board)}` : diaryHtml(board, session.diary, session.world.clock.colonyTick, clockText)}`);
+    if (!table.hidden) fill(table, `<button class="close" data-close="table">✕</button>${this.window === 'table' ? tableHtml(board) : this.window === 'research' ? `<b class="title">${escape(t('research.title'))}</b>${researchHtml(board)}` : diaryHtml(board, session.diary, session.world.clock.tick, clockText)}`);
     flag(byId('openTable'), 'on', this.window === 'table');
     flag(byId('openResearch'), 'on', this.window === 'research');
     flag(byId('openBuild'), 'on', this.buildShown);
@@ -631,9 +632,10 @@ export class Hud {
     if (!this.work.hidden) this.workUpdate(board);
 
     // The slim bar of the turrets' power stands by the clock for as long as they fight, whatever card is open.
-    show(byId('load'), raided && b.leverDown);
-    if (raided && b.leverDown) {
-      fill(byId('load'), loneBar(fightShares(board, session.world.state), byId('load').clientWidth || 200));
+    const fought = raided && isFought(board);
+    show(byId('load'), fought);
+    if (fought) {
+      fill(byId('load'), loneBar(fightShares(board), byId('load').clientWidth || 200));
     }
     // The otter or the thing that was clicked.
     const info = byId('info');
@@ -997,11 +999,10 @@ export class Hud {
         <div class="course">${log.map((n) => `<i style="height:${Math.max(2, Math.round((34 * n) / most))}px"></i>`).join('')}</div><span class="dim">${escape(t('signal.course'))}</span>`;
     }
     if (what === 'power') {
-      const { engine, cooling, growing } = homePower(board);
-      const { share, draw, driving } = homeLine(board);
+      const { cooling, growing } = homePower(board);
+      const { share, draw } = homeLine(board);
       const row = (key: string, n: number): string => `<tr><td>${escape(t(key))}</td><td>${n}</td></tr>`;
-      // What is left once the machine drives says before the start what will slow down (docs/design/power-research-craft-skills.md, 2.12).
-      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', outputOf(board))}${row('power.engine', engine)}${row('power.cooling', cooling)}${cropDraw(board) > 0 ? row('power.growing', growing) : ''}${row('power.devices', draw)}${row('power.driving', driving)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
+      return `<b>${escape(t('bar.power'))}</b><table class="list">${row('power.output', outputOf(board))}${row('power.cooling', cooling)}${cropDraw(board) > 0 ? row('power.growing', growing) : ''}${row('power.devices', draw)}</table>${share < 1 ? `<div class="bad">${escape(t('bar.powerShort', { share: Math.floor(share * 100) }))}</div>` : ''}<span class="dim">${escape(t('power.order'))}</span>`;
     }
     if (what === 'food') {
       const { days, missing } = foodGap(board, session.sky);
@@ -1012,7 +1013,7 @@ export class Hud {
     }
     const { day } = cfg;
     const [ask = '', of = ''] = what.split(':');
-    if (ask === 'heart') return escape(t('about.heart', { hours: of }));
+    if (ask === 'heart') return escape(t('about.heart', { hours: of, output: tierOf(board).output, burns: standingRate(board) }));
     if (ask === 'mate') {
       const o = b.otters.find((x) => x.id === Number(of));
       return o ? `<b>${escape(t(o.name))}</b>${escape(doing(session, board, o))}${woundText(o) && !o.down ? `<div class="bad">${escape(woundText(o))}</div>` : ''}<div class="dim">${escape(`${t('otter.mood')} ${Math.round(o.mood)}`)}</div>` : '';
@@ -1069,7 +1070,7 @@ export class Hud {
     const cells = (list: (string | number)[], tag = 'td'): string => list.map((x) => `<${tag}>${escape(String(x))}</${tag}>`).join('');
     const sum = (of: (r: (typeof b.records)[number]) => number): number => b.records.reduce((a, r) => a + of(r), 0);
     const facts: [string, string | number][] = [
-      ['result.days', Math.ceil(session.world.clock.colonyTick / (session.hourTicks * cfg.time.hoursPerDay))],
+      ['result.days', Math.ceil(session.world.clock.tick / (session.hourTicks * cfg.time.hoursPerDay))],
       ['result.raids', b.records.length],
       ['result.killed', sum(killsOf)],
       ['result.shale', b.dug[cfg.fuel.item] ?? 0],

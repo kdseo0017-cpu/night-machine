@@ -9,7 +9,7 @@ import { at, counted, type Battle, type Board } from './battle';
 import { FOUR, eachDeckTile, objectDef } from './derive';
 import { jobTakes } from './jobs';
 import { jobTiles, otterFloor } from './placement';
-import { givesUp } from './devices';
+import { broughtFuels, givesUp } from './devices';
 import { dueOf, lent, trayShare, turnsOf } from './turns';
 import { fallsOff } from './outside';
 import { canGoOut } from './ways';
@@ -284,7 +284,7 @@ export function room(g: Board, place: Place, item: string, except?: Haul): numbe
     return Math.max(0, Math.floor((def.tankVolume - volumeOf(g.cfg, o.holds) - onTheWay) / volume));
   }
   if (def.fuelStore) {
-    const worth = g.cfg.items[item]?.fuel ?? 0;
+    const worth = broughtFuels(g).includes(item) ? (g.cfg.items[item]?.fuel ?? 0) : 0;
     const onTheWay = hauls(g).reduce((sum, h) => sum + (h !== except && samePlace(h.to, place) ? h.amount * (g.cfg.items[h.item]?.fuel ?? 0) : 0), 0);
     return worth > 0 ? Math.max(0, Math.floor((g.cfg.fuel.capacity - fuelWorth(g.cfg, o.holds) - onTheWay) / worth)) : 0;
   }

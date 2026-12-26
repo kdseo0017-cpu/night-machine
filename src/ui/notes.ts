@@ -4,6 +4,7 @@ import type { Board } from '../sim/battle/battle';
 import { FOUR, footprint, objectDef } from '../sim/battle/derive';
 import { beyond, deviceStatus, heartOf, homeLine, homePower, lackOf, readFuel, tanksOf } from '../sim/battle/devices';
 import { fuelFallsShort } from '../sim/battle/era';
+import { fuelLow } from '../sim/battle/generator';
 import { asksNothing, foodDays, foodGap, stockOf } from '../sim/battle/food';
 import { volumeOf } from '../sim/battle/goods';
 import { flood, jobTiles, otterFloor, rackReach } from '../sim/battle/placement';
@@ -176,6 +177,9 @@ export class Notes {
     return this.low;
   }
 
+  /** Is there fuel for less than a day of running, as of the last look? */
+  private few = false;
+
   /** Will the fuel not last until the light? The line at the top of the screen asks here too. */
   fuelShort(session: Session, board: Board): boolean {
     this.lacking = fuelFallsShort(board, session.sky, this.lacking);
@@ -185,7 +189,7 @@ export class Notes {
   /** Machines for heavy work, and the rig, that have had no room for an hour of the working day. */
   private noRoom(session: Session, board: Board): DeckObject[] {
     const { b, cfg } = board;
-    const now = session.world.clock.colonyTick;
+    const now = session.world.clock.tick;
     const { hour } = session.sky;
     const heavy = b.objects.filter((o) => objectDef(cfg, o).device?.heavy || objectDef(cfg, o).onHull);
     for (const o of heavy) {
@@ -201,7 +205,7 @@ export class Notes {
    */
   private digStuck(session: Session, board: Board): 'noRoom' | 'noWay' | null {
     const { cfg } = board;
-    const now = session.world.clock.colonyTick;
+    const now = session.world.clock.tick;
     const { hour } = session.sky;
     // It is a way over the whole ground for each otter: a look every now and then will do.
     if (now >= this.looked && now - this.looked < session.hourTicks / 10) return now - (this.stuck.get(DIGS) ?? now) >= STUCK_HOURS * session.hourTicks ? this.digs : null;
@@ -242,7 +246,11 @@ export class Notes {
       const worn = b.otters.filter((o) => !o.down && (o.hunger < cfg.day.hunger.low || o.rest === 0)).map((o) => t(o.name));
       add('lever', warm.length > 0 ? 'red' : 'yellow', worn.length > 0 ? t('chip.leverWorn', { names: worn.join(', ') }) : t('chip.lever'), { tile: heart });
     }
-    if (this.nearlyEmpty(board, readFuel(board).store, sky.dark ? 0 : sky.toDark, hour)) add('low', 'yellow', t('chip.low', { n: Math.floor(readFuel(board).store) }), { tile: heart });
+    // A stopped generator says all there is to say about its fuel.
+    this.few = fuelLow(board, this.few);
+    if (!b.fuel.running) add('stopped', 'red', t('chip.stopped'), { tile: heart, urgent: true });
+    else if (this.nearlyEmpty(board, readFuel(board).store, sky.dark ? 0 : sky.toDark, hour)) add('low', 'yellow', t('chip.low', { n: Math.floor(readFuel(board).store) }), { tile: heart });
+    else if (this.few) add('fuelLow', 'yellow', t('chip.fuelLow'), { tile: heart });
     if (b.foodTold.crisis) add('crisis', 'red', t('chip.crisis', { n: Math.floor(10 * foodDays(board)) / 10 }), { product: cfg.day.food.plain });
     if (b.foodTold.short) {
       const { missing } = foodGap(board, sky);
@@ -261,7 +269,7 @@ export class Notes {
       if (cut.length > 0) add('beyond', 'yellow', t('chip.beyond', { goods: cut.map(({ item, amount }) => `${t(`item.${item}`)} ${amount}`).join(', ') }), { tile: cut[0]?.tile });
     }
     const line = homeLine(board);
-    if (line.share < 1) add('power', line.warm ? 'red' : 'yellow', t('chip.power', { n: Math.floor(100 * line.share) }), { ask: 'power', tile: heart });
+    if (line.share < 1 && b.fuel.running) add('power', line.warm ? 'red' : 'yellow', t('chip.power', { n: Math.floor(100 * line.share) }), { ask: 'power', tile: heart });
     for (const o of b.otters) if (!o.down && o.hunger === 0) add(`starving.${o.id}`, 'red', t('chip.starving', { name: t(o.name) }), { otter: o.id });
     // Without any rack there is nothing to have no way to: the first steps ask for one.
     const gear = b.objects.some((o) => objectDef(cfg, o).gearRack);

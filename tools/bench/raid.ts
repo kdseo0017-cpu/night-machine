@@ -159,7 +159,6 @@ export function playRaid(sim: Sim, world: World, lever: number, first: readonly 
 /** Full draw of the turrets of a list. */
 export function drawOf(sim: Sim, counts: Record<string, number>): number {
   return Object.entries(counts).reduce((n, [def, k]) => {
-    const { standby, firing } = turretDraw(sim.config, def);
-    return n + k * (standby + firing);
+    return n + k * turretDraw(sim.config, def);
   }, 0);
 }

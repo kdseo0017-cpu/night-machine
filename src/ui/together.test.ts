@@ -8,30 +8,30 @@ import { examples, spanWords, together } from './together';
 
 const KINDS = ['mortar', 'turret', 'flame'];
 const row = (...counts: number[]) => Object.fromEntries(counts.flatMap((n, i) => Array.from({ length: n }, () => KINDS[i] as string)).map((def, i) => [String(i), standing(def)]));
-const uses = (of: readonly { def: string; count: number }[]): number => of.reduce((sum, x) => sum + x.count * turretDraw(battleConfig, x.def).firing, 0);
+const uses = (of: readonly { def: string; count: number }[]): number => of.reduce((sum, x) => sum + x.count * turretDraw(battleConfig, x.def), 0);
 const size = (of: readonly { count: number }[]): number => of.reduce((sum, x) => sum + x.count, 0);
 
 describe('how many turrets can fire together', () => {
-  // The director's base of 2026-12-26, with the numbers that ops gave for it.
-  const [output, base] = [500, row(2, 4, 2)];
+  // The director's base of 2026-12-26, by the numbers without standby.
+  const [output, base] = [50, row(2, 4, 2)];
 
-  it("the director's base: 3 to 5 of 8, and the three examples", () => {
+  it("the director's base: 3 to 6 of 8, and the three examples", () => {
     setLang('en');
     const all = together(battleConfig, output, base);
-    expect(all).toEqual({ least: 3, most: 5, all: 8, standby: 90, spare: 410 });
-    expect(spanWords(all)).toBe('3–5');
+    expect(all).toEqual({ least: 3, most: 6, all: 8, spare: 50 });
+    expect(spanWords(all)).toBe('3–6');
     expect(examples(battleConfig, output, base).map((of) => of.map((x) => `${x.def} ${x.count}`).join(' + '))).toEqual(['mortar 2 + flame 1', 'mortar 1 + turret 2 + flame 1', 'turret 4 + flame 1']);
   });
 
   it('its two ends are those of all sets to which none could be added, and so are the examples', () => {
-    for (const power of [300, 500, 900]) for (const m of [0, 1, 2, 5]) for (const b of [0, 1, 4, 9]) for (const f of [0, 1, 2, 4]) {
+    for (const power of [30, 50, 90]) for (const m of [0, 1, 2, 5]) for (const b of [0, 1, 4, 9]) for (const f of [0, 1, 2, 4]) {
       const mounts = row(m, b, f);
       const { least, most, all, spare } = together(battleConfig, power, mounts);
       const counts = [m, b, f];
       const sizes: number[] = [];
       const full = (of: number[]): boolean => {
         const used = uses(of.map((count, i) => ({ def: KINDS[i] as string, count })));
-        return used <= spare && KINDS.every((def, i) => of[i] === counts[i] || used + turretDraw(battleConfig, def).firing > spare);
+        return used <= spare && KINDS.every((def, i) => of[i] === counts[i] || used + turretDraw(battleConfig, def) > spare);
       };
       for (let i = 0; i <= m; i++) for (let j = 0; j <= b; j++) for (let k = 0; k <= f; k++) if (full([i, j, k])) sizes.push(i + j + k);
       expect([power, m, b, f, least, most, all]).toEqual([power, m, b, f, Math.min(...sizes), Math.max(...sizes), m + b + f]);

@@ -57,7 +57,7 @@ await sideBySide(seeds, async (seed) => {
   await game.pause(true);
   await above('day');
   await game.pause(false);
-  await game.playOut('the night', (w) => w.state.battle.otters.every((o) => !o.asleep) && w.clock.colonyTick >= 13.1 * 900, { seconds: 200 });
+  await game.playOut('the night', (w) => w.state.battle.otters.every((o) => !o.asleep) && w.clock.tick >= 13.1 * 900, { seconds: 200 });
   await game.hurry(0);
   await game.pause(true);
   await above('night');

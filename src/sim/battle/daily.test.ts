@@ -28,7 +28,7 @@ describe('decided numbers (docs/DECISIONS.md)', () => {
     expect(Object.fromEntries(Object.entries(B.items).map(([k, v]) => [k, v.volume]))).toEqual({ shale: 1, chemfuel: 1, component: 1, ore: 2, stone: 1, steel: 1, mushroom: 4, simpleMeal: 10, fineMeal: 10, luxuryMeal: 10, potato: 4, preservedMeal: 5, turret: 25, mortar: 25, flame: 25, charge: 1 });
     expect([B.objects.materialRack!.rackVolume, B.goods.floorVolume, B.goods.carryVolume]).toEqual([100, 25, 75]);
     expect([millDef.perHour, smelterDef.perHour]).toEqual([15, 5]);
-    expect([millDef.draw, smelterDef.draw, B.travel.engineDraw]).toEqual([150, 100, 300]);
+    expect([millDef.draw, smelterDef.draw]).toEqual([15, 10]);
     expect([B.fuel.capacity, B.fuel.perHour, B.fuel.refillBelow, B.fuel.urgentHours]).toEqual([300, 10, 0.5, 5]);
     expect(['wall', 'door'].map((def) => B.structures[def]!.cost)).toEqual([{ stone: 15 }, { stone: 15, steel: 5 }]);
     expect([B.objects.smelter!.cost, B.objects.materialRack!.cost, MILL.cost]).toEqual([{ stone: 30, ore: 20 }, { stone: 10 }, { steel: 40 }]);
@@ -177,14 +177,14 @@ describe('devices', () => {
     expect(statusOf(t, mill.id)).not.toBe('noRoom');
   });
 
-  it('the engine is served first', () => {
-    const t = bench(1, { ...LIGHT, growth: giving(B.travel.engineDraw + smelterDef.draw / 4) });
+  it('driving takes no power from the home [director 2026-12-26]', () => {
+    const t = bench(1, { ...LIGHT, growth: giving(smelterDef.draw / 4) });
     putObject(t, 'smelter', 5, 6, true);
     t.step({ type: 'debug.goods', item: 'ore', amount: 20 });
     t.step({ type: 'travel.set', moving: true });
     t.until(() => t.b.travel.phase === 'moving', t.seconds(6));
     t.until(() => homePower(board(t)).demand > 0, t.seconds(20));
-    expect(homePower(board(t))).toMatchObject({ engine: B.travel.engineDraw, demand: smelterDef.draw, share: 0.25 });
+    expect(homePower(board(t))).toMatchObject({ demand: smelterDef.draw, share: 0.25 });
   });
 });
 

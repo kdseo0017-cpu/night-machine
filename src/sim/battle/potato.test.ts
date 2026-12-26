@@ -53,7 +53,7 @@ describe('power for the lamps', () => {
     // The two are the same way off: the higher tile number goes without.
     const tie = field([[4, 2], [2, 4]], POTATO.draw);
     expect(lit(tie)).toEqual([tie.at(4, 2)]);
-    // What is left for the machines is what the lamps leave: here one watt less than this machine draws.
+    // What is left for the machines is what the lamps leave: here 1 kW less than this machine draws.
     const { draw } = B.objects.smelter!.device!;
     const tight = field(near, RACK + 3 * POTATO.draw + draw - 1);
     putObject(tight, 'freezerRack', 7, 1);
@@ -61,14 +61,13 @@ describe('power for the lamps', () => {
     const line = homeLine(board(tight));
     expect(line.draw).toBeGreaterThanOrEqual(draw);
     expect(line.share).toBeCloseTo((draw - 1) / line.draw, 9);
-    expect(homeLine(board(all)).driving).toBe(Math.max(0, all.config.battle.growth.tiers[0]!.output - B.travel.engineDraw - RACK - 3 * POTATO.draw));
   });
 
-  it('is gone with the lever down and shared with the engine first', () => {
-    const t = field(spots, B.travel.engineDraw + POTATO.draw);
+  it('is gone with the lever down, and driving takes none of it', () => {
+    const t = field(spots, 3 * POTATO.draw);
     expect(lit(t)).toHaveLength(3);
     t.b.travel.phase = 'moving';
-    expect(lit(t)).toHaveLength(1);
+    expect(lit(t)).toHaveLength(3);
     t.b.travel.phase = 'anchored';
     t.b.leverDown = true;
     expect([lit(t), homePower(board(t)).growing]).toEqual([[], 0]);
