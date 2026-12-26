@@ -102,6 +102,8 @@ export class Session {
   readonly diary: Entry[];
   /** How it ran on this page. The page fills it in; nothing in the run looks at it, and no save keeps it. */
   readonly ran: Stretch[] = [];
+  /** For how many ticks of the working day a machine, by its id, has waited for an otter, and when that was counted last (./waits.ts). No save keeps it. */
+  readonly waits = new Map<number, { waited: number; seen: number }>();
 
   private readonly recorder: Recorder;
   /** What the log says of its config: more than one for a run from an earlier page. */
