@@ -1,5 +1,6 @@
 /** Makes the recordings of the effects, a few at a time and those first that are heard first, and keeps them. */
 import { Bench } from './bench';
+import { MIDDLE, overtones } from './middle';
 import { EFFECTS, RUNNING, type Effect, type EffectId, type Rank, type RunningId } from './table';
 import { VOICES, type EffectVoice, type Recipe } from './voices';
 
@@ -10,6 +11,11 @@ const PEAK = 0.95;
 const KNEE = 0.5;
 /** The most that is pressed: so many times too high. */
 const PRESS = 2.5;
+/** Decibels that a sound may lose on a small loudspeaker, and the most that its overtones are raised for it. */
+const MAY_LOSE = 6;
+/** The quiet ones are brought nearer to the loudest. */
+const EVEN = { top: 0.4, by: 0.3 };
+const MOST = 6;
 /** Seconds in which the end of a running voice passes into its beginning. */
 export const SEAM = 0.12;
 /** The window over which loudness is taken, and below what the ear counts less, in hertz. */
@@ -17,9 +23,9 @@ const WINDOW = 0.05;
 const DEEP = 130;
 
 /** The loudest twentieth of a second, the deep counted less; and the highest sample. */
-export function loudness(data: Float32Array, rate: number): { loud: number; peak: number } {
+export function loudness(data: Float32Array, rate: number, deep = DEEP): { loud: number; peak: number } {
   const n = Math.max(1, Math.round(rate * WINDOW));
-  const part = 1 - Math.exp((-2 * Math.PI * DEEP) / rate);
+  const part = 1 - Math.exp((-2 * Math.PI * deep) / rate);
   let low = 0;
   let lower = 0;
   let sum = 0;
@@ -48,6 +54,8 @@ export class Store {
   private readonly kit = new Map<string, AudioBuffer>();
   private readonly rest: StoreId[];
   private making = 0;
+  /** How much of the middle is added for small loudspeakers (0 = none): a sound may lose so many decibels without its deep, no more. */
+  middle = 1;
 
   constructor() {
     const order = (id: EffectId): number => ['hand', 'signal', 'down', 'break', 'weapon', 'work'].indexOf(EFFECTS[id].rank);
@@ -102,7 +110,9 @@ export class Store {
       const { voice, seconds, loud } = RUNNING[id as RunningId];
       return [round(this.level(await this.take(voice, 0, seconds + SEAM), loud), seconds)];
     }
-    const { from, seconds, loud } = EFFECTS[id as EffectId] as Effect;
+    const { from, seconds, loud: asked, rank } = EFFECTS[id as EffectId] as Effect;
+    // The work of a quiet day stays in the background.
+    const loud = this.middle > 0 && rank !== 'work' ? EVEN.top * (asked / EVEN.top) ** (1 - EVEN.by * this.middle) : asked;
     if ('file' in from) {
       const bytes = await (await fetch(from.file)).arrayBuffer();
       return [this.level(await audio.decodeAudioData(bytes), loud)];
@@ -118,15 +128,41 @@ export class Store {
   }
   /** What a recipe sounds like, written down. */
   write(recipe: Recipe, take: number, seconds: number, seed = 1): Promise<AudioBuffer> {
-    const audio = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE);
-    recipe(new Bench(audio, (take + 1) * 7919 + seed, this.kit), take);
-    return audio.startRendering();
+    const n = Math.ceil(seconds * RATE);
+    // The sound itself on the first channel, the overtones of its deep on the second.
+    const audio = new OfflineAudioContext(this.middle > 0 ? 2 : 1, n, RATE);
+    const both = audio.createChannelMerger(2);
+    both.connect(audio.destination);
+    const out = audio.createGain();
+    out.connect(both, 0, 0);
+    if (this.middle > 0) {
+      const more = audio.createGain();
+      more.connect(both, 0, 1);
+      overtones(audio, out, more, 1.5);
+    }
+    recipe(new Bench(audio, (take + 1) * 7919 + seed, this.kit, out), take);
+    return audio.startRendering().then((b) => (this.middle > 0 ? this.fill(b) : b));
   }
 
   /** Other recordings in place of what the table says: for the listening board. */
   put(id: StoreId, buffers: readonly AudioBuffer[]): void {
     const { loud, seconds } = id in RUNNING ? RUNNING[id as RunningId] : EFFECTS[id as EffectId];
     this.takes.set(id, buffers.map((b) => (id in RUNNING ? round(this.level(b, loud), seconds) : this.level(b, loud))));
+  }
+
+  /** Adds as much of the overtones as the sound needs to be heard without its deep. */
+  private fill(buffer: AudioBuffer): AudioBuffer {
+    const own = buffer.getChannelData(0);
+    const more = buffer.getChannelData(1);
+    const all = loudness(own, RATE, 40).loud;
+    const small = loudness(own, RATE, MIDDLE.from).loud;
+    const extra = loudness(more, RATE, MIDDLE.from).loud;
+    const want = all * 10 ** (-MAY_LOSE / this.middle / 20);
+    const k = extra > 0 ? Math.min(MOST, Math.sqrt(Math.max(0, want ** 2 - small ** 2)) / extra) : 0;
+    const out = new AudioBuffer({ length: own.length, sampleRate: RATE });
+    const data = out.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (own[i] ?? 0) + k * (more[i] ?? 0);
+    return out;
   }
 
   private level(buffer: AudioBuffer, want: number): AudioBuffer {

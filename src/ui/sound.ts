@@ -7,6 +7,7 @@ import { ease, Music } from './music/player';
 import { TIMES, type Facts } from './music/situation';
 import type { Spot } from './session';
 import { Store } from './sfx/store';
+import { overtones } from './sfx/middle';
 import { EFFECTS, RANKS, RUNNING, STEP_BACK, type Effect, type EffectId, type Rank, type Running, type RunningId } from './sfx/table';
 
 export type SoundName = EffectId | SilentName;
@@ -27,22 +28,31 @@ export interface Volumes {
 }
 
 /** The music at its loudest, before the player's volumes. [Claude, for testing] */
-const TUNES = 0.8;
+const TUNES = 1.2;
+/**
+ * What a slider at 0-1 lets through. It is straight as far as the loudness the director chose (0.7) and rises gently
+ * beyond, so that a setting that was turned up in an older file, when all was far softer, does not blare.
+ */
+export const slide = (x: number): number => (x <= 0.7 ? x : 0.7 + (x - 0.7) * 0.47);
+/** What the music gets for small loudspeakers: the middle raised, and overtones of the deep: how hard they are made and how loud. */
+export const LIFT = { f: 700, q: 0.4, db: 4, drive: 3, over: 1 };
 /** While the music holds back after a battle the hum sinks to this much of itself. [Claude, for testing] */
 const HUSH = 0.3;
 /**
  * The generator's hum: how loud, how much of that with the lever up and down, how far it sinks with the lever (hundredths
  * of a half tone), and how it falls away for a moment as the lamps go out. [Claude, for testing]
  */
-const HUM = { loud: 1.2, up: 0.045, down: 0.105, sinks: -500, dip: { to: 0.2, at: 0.25, back: 2.1 } };
+const HUM = { loud: 1.2, up: 0.045, down: 0.105, sinks: -500, over: 0.1, dip: { to: 0.2, at: 0.25, back: 2.1 } };
 /** Fast time: from this game speed on whatever is marked in the table thins out or falls silent; before it, time beyond the first speed thins a little. */
 const FAST = { from: 6, gap: 3, k: 0.6, some: 1.6 };
 /** Zoom, in tiles from top to bottom: closer than the first everything near is heard, beyond the second nothing of it. */
 const NEAR = { from: 18, to: 34 };
 /** The most recordings that play at once; beyond it no shot and no work is added. */
 const CROWD = 28;
+/** A lone shot is this much louder than its recording, and each gives way as more sound at once: many do not add up to a wall. */
+const LONE = { more: 1.25, per: 14 };
 /** Seconds after which a sound that could not be played at once is not worth it any more. */
-const LATE: Record<Rank, number> = { down: 0.6, break: 0.6, signal: 0.6, hand: 0.25, weapon: 0, work: 0 };
+const LATE: Record<Rank, number> = { down: 0.6, break: 0.6, signal: 0.6, hand: 0.6, weapon: 0, work: 0 };
 /** The horn: which one, how often, and the seconds from one blast to the next. */
 const HORNS = { alarm: { times: 3, every: 2.5 }, warning: { times: 2, every: 3.8 } } as const;
 type HornId = keyof typeof HORNS;
@@ -99,6 +109,8 @@ export class Sound {
   private volumes: Volumes = { volume: 0.7, music: 0, effects: 1, muted: false };
   /** How fast the time runs that is seen: in slow motion a sound that has to end with the picture lasts longer. */
   pace = 1;
+  /** How much of the middle is added for small loudspeakers: 0 = none, as it was; set before anything sounds. */
+  middle = 1;
   /** The game speed. */
   speed = 1;
   /** Middle of the screen and half its width and height in tiles. */
@@ -111,7 +123,8 @@ export class Sound {
       if (!document.hidden && this.live.state !== 'running') this.wake(true);
       return;
     }
-    if (navigator.userActivation?.isActive === false) return;
+    // One click long ago is enough for a browser; `isActive` would be over after some seconds.
+    if (navigator.userActivation?.hasBeenActive === false) return;
     try {
       this.live = new AudioContext();
       this.open(this.live);
@@ -153,12 +166,17 @@ export class Sound {
     this.world = world;
     this.noise = noise;
     const tunes = gain(0, end);
+    const music = gain(1, this.middle === 0 ? tunes : this.lifted(audio, tunes));
+    this.store.middle = this.middle;
+    this.music.plain = this.middle === 0;
     this.tunes = tunes;
     this.setVolume(this.volumes);
     // The player's own clicks first, then the music and the rest side by side.
     void this.store.make(audio, () => {
-      if (!this.store.waits('hand')) this.music.start(audio, tunes);
+      if (!this.store.waits('hand')) this.music.start(audio, music);
     });
+    // Whatever holds them up, the music does not wait for ever.
+    setTimeout(() => this.music.start(audio, music), 4000);
 
     // The generator's hum never stops; with the lever it sinks and grows heavier.
     const dip = gain(1, master);
@@ -167,6 +185,7 @@ export class Sound {
     filter.type = 'lowpass';
     filter.frequency.value = 130;
     filter.connect(level);
+    if (this.middle > 0) overtones(audio, level, gain(HUM.over * this.middle, dip), 8);
     const parts = ([['sawtooth', 47], ['sawtooth', 47.6], ['sine', 94]] as const).map(([type, f]) => {
       const o = audio.createOscillator();
       o.type = type;
@@ -185,14 +204,33 @@ export class Sound {
     this.hum = { gain: level, dip, filter, parts };
   }
 
+  /** The music's way out with its middle brought forward. */
+  private lifted(audio: BaseAudioContext, out: AudioNode): AudioNode {
+    const front = audio.createBiquadFilter();
+    front.type = 'peaking';
+    front.frequency.value = LIFT.f;
+    front.Q.value = LIFT.q;
+    front.gain.value = LIFT.db * this.middle;
+    front.connect(out);
+    const more = audio.createGain();
+    more.gain.value = LIFT.over * this.middle;
+    more.connect(out);
+    const all = audio.createGain();
+    all.connect(front);
+    overtones(audio, all, more, LIFT.drive);
+    return all;
+  }
+
   setVolume(v: Volumes): void {
     this.volumes = { ...v };
     this.music.off = v.muted || v.volume === 0 || v.music === 0;
     const { audio } = this;
     if (!audio || !this.master || !this.tunes) return;
-    const all = v.muted ? 0 : v.volume * v.volume;
-    this.master.gain.setTargetAtTime(all * v.effects * v.effects, audio.currentTime, 0.03);
-    this.tunes.gain.setTargetAtTime(all * v.music * v.music * TUNES, audio.currentTime, 0.03);
+    const old = this.middle === 0;
+    const level = (x: number): number => (old ? x * x : slide(x));
+    const all = v.muted ? 0 : level(v.volume);
+    this.master.gain.setTargetAtTime((all * level(v.effects)) / level(1), audio.currentTime, 0.03);
+    this.tunes.gain.setTargetAtTime(all * level(v.music) * (old ? 0.8 : TUNES), audio.currentTime, 0.03);
   }
 
   /** The music goes with what the game shows. `real` = seconds since the last picture; `burnt` = fuel burned in the battle that is over. */
@@ -210,7 +248,10 @@ export class Sound {
     }
   }
 
-  /** After the last monster: steel that cools and ticks, one last case that rolls, and embers where fuel burned [director 2026-12-26]. */
+  /**
+   * After the last monster: mostly silence. Steel ticks three or four times as it cools, dry and without any pitch, and
+   * embers crackle, barely there; more of them where fuel burned [director and ops 2026-12-26].
+   */
   private quiet(burnt: boolean): void {
     const { audio, master } = this;
     if (!audio || !master) return;
@@ -218,20 +259,14 @@ export class Sound {
     const out = audio.createGain();
     out.connect(master);
     this.embers = out;
-    // Cooling steel ticks fast at first and then ever more slowly.
-    for (let t = 0.12, wait = 0.1; t < TIMES.hold - 0.1; t += wait * (0.6 + Math.random() * 0.8), wait *= 1.28) {
-      const f = 1500 + Math.random() * 1700;
-      this.ring(out, now + t, [f, f * 1.83], 0.035, 0.05 + Math.random() * 0.05);
-      this.burst(out, now + t, 0.006, 0.09, 'bandpass', f * 1.4, 3);
+    const between = (a: number, b: number): number => a + Math.random() * (b - a);
+    // Each a little later than the one before was.
+    for (let t = between(0.12, 0.25), wait = between(0.2, 0.3); t < TIMES.hold - 0.1; t += wait, wait *= between(1.5, 2)) {
+      this.burst(out, now + t, between(0.002, 0.005), between(0.16, 0.34), 'bandpass', between(1100, 2600), 0.5);
     }
-    // The case: it lands, hops twice and rolls out, a rattle that slows down.
-    const brass = 2350 + Math.random() * 350;
-    for (const [t, k] of [[0.42, 1], [0.6, 0.5], [0.7, 0.28]] as const) this.ring(out, now + t, [brass, brass * 1.62, brass * 2.41], 0.14 * k + 0.04, 0.1 * k);
-    for (let t = 0.76, wait = 0.036, k = 0.05; t < 1.55; t += wait, wait *= 1.09, k *= 0.86) this.ring(out, now + t, [brass * (0.92 + Math.random() * 0.05)], 0.03, k);
-    if (!burnt) return;
-    // Embers: small dry cracks over a breath of heat, which dies away as the music comes back.
-    for (let i = 0; i < 16; i++) this.burst(out, now + Math.random() * TIMES.hold, 0.004 + Math.random() * 0.01, 0.06 + Math.random() * 0.16, 'bandpass', 900 + Math.random() * 2600, 1.2);
-    this.burst(out, now, TIMES.hold + 1, 0.12, 'lowpass', 420, 0.6, 160);
+    for (let i = 0; i < (burnt ? 18 : 5); i++) this.burst(out, now + between(0, TIMES.hold), between(0.005, 0.014), between(0.03, burnt ? 0.14 : 0.07), 'bandpass', between(350, 1100), 0.6);
+    // A breath of heat under them, which dies away as the music comes back.
+    if (burnt) this.burst(out, now, TIMES.hold + 1, 0.09, 'lowpass', 380, 0.5, 160);
   }
 
   /**
@@ -340,6 +375,7 @@ export class Sound {
         run.level = level;
         run.ends = level > 0 ? Number.POSITIVE_INFINITY : now + 8 * def.down;
       }
+      if (sum > 0) this.music.underFire();
       if (sum > 0) run.pan.pan.setTargetAtTime(Math.max(-0.6, Math.min(0.6, (side / sum) * 0.7)), now, 0.2);
       def.layers.forEach((l, i) => {
         const want = i === 0 ? 1 : l.k * within(sum - i);
@@ -443,6 +479,7 @@ export class Sound {
     const { k, side } = this.from(at, e.reach);
     if (k < 0.02) return;
     this.times.set(id, [...times, now]);
+    if (e.rank === 'weapon') this.music.underFire();
 
     const way = this.ways.get(e.rank)?.gain ?? this.master;
     const pan = audio.createStereoPanner();
@@ -450,7 +487,8 @@ export class Sound {
     pan.connect(way);
     const out = audio.createGain();
     // In a loud fight the player's own click has to come through.
-    const loud = e.rank === 'hand' ? 1 + 0.8 * this.humAt : fast ? FAST.k : 1;
+    const room = e.rank === 'weapon' && this.middle > 0 ? LONE.more / Math.sqrt(1 + this.playing.size / LONE.per) : 1;
+    const loud = e.rank === 'hand' ? 1 + 0.8 * this.humAt : (fast ? FAST.k : 1) * room;
     out.gain.value = ((k * (0.35 + 0.65 * within(power))) / (1 + 0.3 * others)) * loud;
     out.connect(pan);
     // Never the same recording twice in a row.
@@ -502,28 +540,6 @@ export class Sound {
     this.horn = { id, gate, left: HORNS[id].times, next: audio.currentTime, open: true };
   }
 
-  private tone(out: AudioNode, at: number, type: OscillatorType, from: number, to: number, long: number, loud: number, cut = 0): void {
-    const { audio } = this;
-    if (!audio) return;
-    const o = audio.createOscillator();
-    const g = audio.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(from, at);
-    o.frequency.exponentialRampToValueAtTime(Math.max(1, to), at + long);
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(loud, at + Math.min(0.006, long / 4));
-    g.gain.exponentialRampToValueAtTime(0.0001, at + long);
-    if (cut > 0) {
-      const f = audio.createBiquadFilter();
-      f.type = 'lowpass';
-      f.frequency.value = cut;
-      o.connect(f).connect(g);
-    } else o.connect(g);
-    g.connect(out);
-    o.start(at);
-    o.stop(at + long + 0.02);
-  }
-
   private burst(out: AudioNode, at: number, long: number, loud: number, type: BiquadFilterType, frequency: number, q: number, to = 0): void {
     const { audio, noise } = this;
     if (!audio || !noise) return;
@@ -541,10 +557,5 @@ export class Sound {
     source.connect(f).connect(g).connect(out);
     source.start(at, Math.random() * 1.5);
     source.stop(at + long + 0.02);
-  }
-
-  /** Struck steel: a few partials that die away. */
-  private ring(out: AudioNode, at: number, partials: readonly number[], long: number, loud: number): void {
-    partials.forEach((f, i) => this.tone(out, at, 'sine', f, f * 0.995, long / (1 + i * 0.35), loud / (1 + i * 0.4)));
   }
 }

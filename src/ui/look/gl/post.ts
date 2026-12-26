@@ -199,10 +199,10 @@ const READS = 8;
 const REACH = 0.5 + 0.5 / READS;
 /** The machine as a camera sees it whose shutter stays open while it goes `uWay` over the picture. */
 const MOVING = /* glsl */ `
-  uniform vec2 uWay; uniform vec4 uBody[${MAX_HULL}]; uniform vec4 uReach;
+  uniform vec2 uWay; uniform vec4 uBody[${MAX_HULL}]; uniform int uBodyN; uniform vec4 uReach;
   bool inside(vec4 box, vec2 p) { return p.x > box.x && p.y > box.y && p.x < box.z && p.y < box.w; }
   bool body(vec2 p) {
-    for (int i = 0; i < ${MAX_HULL}; i++) if (inside(uBody[i], p)) return true;
+    for (int i = 0; i < uBodyN; i++) if (inside(uBody[i], p)) return true;
     return false;
   }
   vec2 along(int i) { return uWay * ((float(i) + 0.5) / ${READS}.0 - 0.5); }`;
@@ -345,7 +345,7 @@ export class Post {
     this.flowing.vertexShader = VS_FLOW;
     this.flowing.defines = { FLOW: 1 };
     this.show = mat(SHOW, { tScene: { value: null }, uFloor: { value: new THREE.Vector3() } });
-    const moving = { uWay: { value: new THREE.Vector2() }, uBody: { value: this.body }, uReach: { value: new THREE.Vector4() } };
+    const moving = { uWay: { value: new THREE.Vector2() }, uBody: { value: this.body }, uBodyN: { value: 0 }, uReach: { value: new THREE.Vector4() } };
     this.sweep = mat(SWEEP, { tScene: { value: null }, ...moving });
     this.swept = mat(SHOW, { tScene: { value: null }, tSwept: { value: null }, uFloor: { value: new THREE.Vector3() }, ...moving });
     this.swept.defines = { SWEPT: 1 };
@@ -543,10 +543,11 @@ export class Post {
     _right.setFromMatrixColumn(camera.matrixWorld, 0);
     _up.setFromMatrixColumn(camera.matrixWorld, 1);
     way.set(_right.dot(blurs) / (camera.right - camera.left), _up.dot(blurs) / (camera.top - camera.bottom));
-    for (let i = parts; i < body.length; i++) (body[i] as THREE.Vector4).copy(body[0] as THREE.Vector4);
+    const all = body.slice(0, parts);
+    (sweep.uniforms.uBodyN as THREE.IUniform).value = parts;
     const [x, y] = [Math.abs(way.x) * REACH, Math.abs(way.y) * REACH];
-    const min = (of: 'x' | 'y'): number => Math.min(...body.map((b) => b[of]));
-    const max = (of: 'z' | 'w'): number => Math.max(...body.map((b) => b[of]));
+    const min = (of: 'x' | 'y'): number => Math.min(...all.map((b) => b[of]));
+    const max = (of: 'z' | 'w'): number => Math.max(...all.map((b) => b[of]));
     (sweep.uniforms.uReach as THREE.IUniform<THREE.Vector4>).value.set(min('x') - x, min('y') - y, max('z') + x, max('w') + y);
     const blurred = (this.blurred ??= target(this.w, this.h));
     (sweep.uniforms.tScene as THREE.IUniform).value = this.last?.texture;

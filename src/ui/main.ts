@@ -896,8 +896,11 @@ function frame(now: number): void {
   step(real, now);
   const script = (scripted = performance.now() - began);
   // The speed measurement compares pictures of one size.
-  if (measure.on) measure.frame(now, before, script);
-  else painter.paced?.((now - before) / 1000, script / 1000);
+  if (measure.on) {
+    measure.frame(now, before, script);
+    // After the last picture it is the player's own game again.
+    if (measure.on) session.speed = measure.speed;
+  } else painter.paced?.((now - before) / 1000, script / 1000);
   requestAnimationFrame(frame);
 }
 

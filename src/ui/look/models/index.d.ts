@@ -14,7 +14,8 @@ export interface RigUniforms {
 }
 /** One thing: all its copies are one instanced draw call, each with a row of part matrices, glow levels and colours. */
 export class Rig extends THREE.InstancedMesh {
-  readonly bones: readonly { name: string }[];
+  /** Its parts: the point each turns about, and the part it hangs on. */
+  readonly bones: readonly { name: string; x: number; y: number; z: number; parent: number }[];
   readonly uniforms: RigUniforms;
   readonly tints: number;
   /** Texels per row. */
@@ -31,6 +32,8 @@ export class Rig extends THREE.InstancedMesh {
   readonly index: ReadonlyMap<string, number>;
   /** Of the copy that was posed last: makes a part longer or shorter, writes the copy down, and where a point of a part is on the map. */
   size(part: string, x: number, y?: number, z?: number): this;
+  turn(part: string, x: number, y?: number, z?: number): this;
+  move(part: string, x: number, y?: number, z?: number): this;
   done(): this;
   spot(out: [number, number, number], part: string, x: number, y: number, z: number): [number, number, number];
 }
@@ -167,3 +170,8 @@ export const monster: Model & { GONE: number; KINDS: number; LIGHT: readonly num
 /** The one with a shell: the same words. */
 export const shelled: typeof monster;
 export const modelDims: Record<'WALL_H' | 'GROUND_Y' | 'STEP_H' | 'DOOR_H' | 'RUBBLE_H', number>;
+/** A wall of straight edges, as one body (kit/body.js). */
+export const body: {
+  around(x: number, y: number, look: ConcreteLook, same: (x: number, y: number) => boolean): object;
+  lay(to: object, around: object, profile: object, options: { lost?: (x: number, z: number) => number; fine?: number; sides?: boolean; face?: object }): void;
+};

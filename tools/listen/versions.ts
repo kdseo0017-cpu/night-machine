@@ -152,7 +152,7 @@ export const VERSIONS: Record<'turret' | 'otter' | 'mortar' | 'flame' | 'guns', 
       gunsDown: of(2.2, 2, (b) => {
         for (const [t, k] of [[0.1, 0.8], [0.24, 0.6], [0.44, 0.4]] as const) stroke(b, t, k, 260);
         b.wash(0, 0.8, 'lowpass', 200, 0.9, 0.8, 0.02, 0.7, b.out, 60);
-        for (let i = 0, t = 0.7; t < 2.1; i++, t += 0.12 * 1.2 ** i) b.steel(t, b.between(700, 1400), METAL.box, { k: 0.12, long: 0.03 }, 1);
+        for (let i = 0, t = 0.7; t < 2.1; i++, t += 0.12 * 1.2 ** i) b.tick(t, b.between(1000, 2400), b.between(0.08, 0.2));
       }),
     },
     c: {
