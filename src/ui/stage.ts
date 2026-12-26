@@ -542,7 +542,7 @@ export class Stage implements Painter {
     // Things with a light of their own, in any light around them.
     for (const g of glows(board, working)) pool(ctx, null, g.x, g.y, g.reach * 0.6, g.color, g.strength * 0.7);
 
-    // The heart burns.
+    // The heart burns, unless it has stopped.
     const { heart } = scene;
     const k = scene.combat;
     const pulse = 1 + 0.06 * Math.sin(now * 2.3) + 0.03 * Math.sin(now * 7.1);
@@ -550,9 +550,11 @@ export class Stage implements Painter {
     core.addColorStop(0, `rgba(255,236,190,${0.75 + 0.25 * k})`);
     core.addColorStop(0.35, `rgba(255,150,50,${0.6 + 0.3 * k})`);
     core.addColorStop(1, 'rgba(255,90,10,0)');
+    ctx.globalAlpha = this.show.burning;
     ctx.fillStyle = core;
     disc(ctx, heart.x, heart.y, 0.8 * pulse);
     ctx.fill();
+    ctx.globalAlpha = 1;
 
     this.drawCurrent();
 
