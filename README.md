@@ -55,3 +55,9 @@ joined weapons of 2f5f3a3c). `1` to `4` are one run: the evening of a large raid
 (`2-next-morning`), by 16 more (`3-a-day-later`), and night again. `5` is the same raid by day. `6`: ground 4 left, ground 5 right.
 `7`: a wall nobody has damaged, right after the last blow, 12 and 25 hours later. `8`: the mark of the beam alone.
 The hours were skipped, not played.
+
+## ground06 (2026-12-27)
+
+The cold cracks of the beam are the joints of broken earth now. `1` to `3`: a large raid with the final rocket launcher, the same
+evening, 8 and 24 hours later (the hours were skipped). `4`: the beam alone, hot, cold, a day later. `5`: a salvo on iron a day old;
+`6`: light quality. `5` and `6` were taken from 49778354, the others from the merge with 29eaa335.
