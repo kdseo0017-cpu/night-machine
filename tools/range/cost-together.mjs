@@ -24,7 +24,10 @@ async function open(scene, quality, size) {
   const [width, height] = size.split('x').map(Number);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] });
   const page = await browser.newPage({ viewport: { width, height } });
-  page.on('pageerror', (e) => console.log(`[${scene}] ${e.message}`));
+  // A shader that does not compile leaves its thing out of the picture without another word.
+  const fails = (text) => { console.log(`[${scene}] ${text.slice(0, 400)}`); process.exitCode = 1; };
+  page.on('pageerror', (e) => fails(e.message));
+  page.on('console', (m) => m.type() === 'error' && fails(m.text()));
   await page.addInitScript(rig);
   await page.goto(`${pathToFileURL(PAGE)}#film`);
   await page.evaluate((o) => {

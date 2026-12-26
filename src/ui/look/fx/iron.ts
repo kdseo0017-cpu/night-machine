@@ -209,6 +209,8 @@ const GROUND_F = /* glsl */ `
   ${RELIEF_PARS}
   uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir;
   ${LIGHT_PARS}
+  // Beside, behind and beyond a searchlight it gives exactly nothing: out before the dear part begins.
+  bool nmConeMiss(vec3 p, int i) { vec3 v = p - uConeApex[i].xyz; float ahead = dot(v, uConeAxis[i].xyz); return ahead < -1.5 || ahead > uConeApex[i].w + 1.5 || (uConeLow[i] < 0.5 && (ahead <= 0.0 || ahead * ahead < uConeAxis[i].w * uConeAxis[i].w * dot(v, v))); }
   // The light that really falls there, 1 = as on a clear day: all of it, and what glances off a slope. Slag and cold iron have none of their own.
   void falls(vec3 p, vec3 n, out vec3 even, out vec3 slant) {
     even = uAmbient + uSunCol * max(uSunDir.y, 0.0); slant = uSunCol * smoothstep(0.18, 0.98, dot(n, uSunDir));
