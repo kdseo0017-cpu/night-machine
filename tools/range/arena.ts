@@ -27,12 +27,18 @@ export interface Plan {
   turrets: readonly Spot[];
   /** Objects of the room that stand in the way of what is looked at. */
   without?: (thing: { def: string; x: number; y: number }) => boolean;
+  /** Racks elsewhere for the goods of those that had to go. */
+  racks?: readonly Spot[];
   /** Tiles inside the wall that are wall as well: a heavy gun stands on a block of it. */
   blocks?: readonly Spot[];
   /** Turrets that only shine: in a real raid no weapon stands in the dark by itself. */
   lamps: readonly Spot[];
   mortars: readonly Spot[];
   flames: readonly Spot[];
+  /** Flame turrets that only stand there, to compare. */
+  idle?: readonly Spot[];
+  /** The mortars hold their fire as well. */
+  still?: boolean;
   /** Every so many-th monster has a shell; 0 = none. */
   shells: number;
   /** Firing steps with an otter each; the first `waves` of them hold a launcher instead of a rifle. */
@@ -149,8 +155,8 @@ export class Arena {
           doors: [{ def: 'door', x: 6, y: 8 }],
           crops: [],
           piles: [],
-          turrets: [...(plan.walls ?? []).map(([x, y]) => ({ def: battle.start.outerWall, x, y })), ...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y })), ...plan.flames.map(([x, y]) => ({ def: 'flame', x, y }))],
-          objects: [...(plan.room ?? ROOM).filter((o) => !plan.without?.(o)), ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
+          turrets: [...(plan.walls ?? []).map(([x, y]) => ({ def: battle.start.outerWall, x, y })), ...[...plan.turrets, ...plan.lamps].map(([x, y]) => ({ def: 'turret', x, y })), ...plan.mortars.map(([x, y]) => ({ def: 'mortar', x, y })), ...[...plan.flames, ...(plan.idle ?? [])].map(([x, y]) => ({ def: 'flame', x, y }))],
+          objects: [...(plan.room ?? ROOM).filter((o) => !plan.without?.(o)), ...(plan.racks ?? []).map(([x, y]) => ({ def: 'materialRack', x, y, turned: false })), ...plan.steps.map(([x, y]) => ({ def: 'firingStep', x, y, turned: false }))],
           otters: (plan.steps.length > 0 ? plan.steps : plan.otters ?? ([[2, 4], [6, 3], [4, 6]] as const)).map(([x, y], i) => ({ name: `otter.name.${i}`, x, y })),
           goods: { stone: 60, steel: 90, ore: 20 },
           fuel: 200,
@@ -283,7 +289,7 @@ export class Arena {
     const { deck } = b;
     const { d } = session.board();
     if (!this.launching) Object.assign(d, { rock: d.land.map((kind) => (kind > 0 ? 1 : 0)) });
-    for (const [x, y] of this.plan.lamps) {
+    for (const [x, y] of [...this.plan.lamps, ...(this.plan.idle ?? []), ...(this.plan.still ? this.plan.mortars : [])]) {
       const aim = b.aiming[String((deck.y + y) * d.width + deck.x + x)];
       if (aim) aim.reload = 1000;
     }
