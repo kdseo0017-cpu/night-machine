@@ -15,7 +15,7 @@ import { moduleProblem } from '../sim/battle/modules';
 import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, otterFloor, staysDoor, yields } from '../sim/battle/placement';
 import { planOnTile } from '../sim/battle/waiting';
 import { firingBefore, plannedMounts, standing, type Outlook } from '../sim/battle/outlook';
-import { atOnce, readPower } from '../sim/battle/power';
+import { readPower } from '../sim/battle/power';
 import { goalBefore, goalProblem } from '../sim/battle/travel';
 import { isOpen } from '../sim/battle/research';
 import { shockProblem } from '../sim/battle/shock';
@@ -25,7 +25,9 @@ import { gunAim, launcherAim, letThemAim, turretAim, type Aim } from './aim';
 import { ottersAt } from './panels';
 import { hasTurret, hasWallUnder, planHere, planOfPart } from './parts';
 import { bunkerAt, callOf } from './rescueCall';
+import type { Layer } from './layers';
 import type { Session } from './session';
+import { together, type Span } from './together';
 
 /** Milliseconds within which a second click belongs to the first one. */
 const TWICE = 350;
@@ -58,7 +60,7 @@ export interface Gauge extends Outlook {
   /** Does it push a turret out, itself or another? */
   breaks: boolean;
   /** How many can fire at once, before it stands there and after. */
-  atOnce: [before: number, after: number];
+  atOnce: [before: Span, after: Span];
 }
 
 export interface Preview {
@@ -411,12 +413,31 @@ export class Controls {
     const { state } = session.world;
     // Without it: a plan that makes room for it is gone too, and one that is carried stands nowhere.
     const without = plannedMounts(board, (j) => j.tile === tile || (carried && j.from === tool.from));
-    const before = atOnce(board.config, readPower(state, board.config).output, without).can;
+    const before = together(board.config, readPower(state, board.config).output, without);
     if (carried) delete without[String(tool.from)];
     const off = (o: Outlook): number => o.claims.filter((c) => !c.on).length;
     const mounts = { ...without, [tile]: standing(tool.def) };
     const outlook = firingBefore(board, state, mounts, tile);
-    return { ...outlook, tile, mounts, breaks: off(outlook) > off(firingBefore(board, state, without, tile)), atOnce: [before, atOnce(board.config, outlook.output, mounts).can] };
+    return { ...outlook, tile, mounts, breaks: off(outlook) > off(firingBefore(board, state, without, tile)), atOnce: [before, together(board.config, outlook.output, mounts)] };
+  }
+
+  /** Who would fire before the outer wall under the mouse, and for which wall, which turrets and which tick that is so. */
+  private before: { of: readonly unknown[]; outlook: Outlook } | null = null;
+
+  /**
+   * Who would fire if a raid stood before the outer wall under the mouse (director, 2026-12-26), with nothing in hand and
+   * the generator's card open, or the `layer` of the power on. The turrets' own rule answers it, as for a turret in hand.
+   */
+  facing(session: Session, layer: Layer | null): Outlook | null {
+    const { hover, inspected } = this;
+    const board = session.board();
+    const { b, cfg, d, map } = board;
+    if (this.tool.kind !== 'hand' || d.outer[hover] !== 1) return null;
+    const open = inspected >= 0 && !this.floor ? d.objects.get(d.objectOn[inspected] ?? -1) : undefined;
+    if (layer !== 'power' && !(open && objectDef(cfg, open).fuelStore)) return null;
+    const of = [hover, session.world.clock.tick, b, d.mapRev, d.objectsRev, b.tier];
+    if (this.before?.of.every((x, i) => x === of[i]) !== true) this.before = { of, outlook: firingBefore(board, session.world.state, map.mount, hover) };
+    return this.before.outlook;
   }
 
   /** Where the machine would go with a click at the mouse: how many tiles from where it is, and why it cannot. Null without the tool for it. */

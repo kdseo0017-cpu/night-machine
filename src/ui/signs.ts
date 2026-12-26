@@ -45,6 +45,8 @@ export interface Signs {
   fire: { def: string; tile: number; /** Others of its kind that are picked with it: their fields are one. */ more?: readonly number[] } | null;
   /** Who would fire, and who would lack the power, with the turret in hand where it is held (`Controls.gauge`). */
   power?: Outlook | null;
+  /** The same before the outer wall under the mouse, with the generator's card open (`Controls.facing`). */
+  facing?: Outlook | null;
   hover: { tile: number; refused: boolean } | null;
   /** The tiles of the thing or of the plan whose panel is open; racks that touch are open as one. */
   frame: readonly number[];

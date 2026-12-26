@@ -5,7 +5,7 @@
 import type { Board } from '../sim/battle/battle';
 import { fuelRate, full, heldFuel, homeLine, readFuel } from '../sim/battle/devices';
 import { fuelPlan } from '../sim/battle/era';
-import { atOnce } from '../sim/battle/power';
+import { turretDraw } from '../sim/battle/power';
 import { awaitsFuel } from '../sim/battle/travel';
 import { escape, meter, powerBar, sender } from './bits';
 import { SIGNS } from './gizmos';
@@ -17,6 +17,7 @@ import { upgradeHtml } from './generator';
 import { pictureOf } from './research';
 import type { Session } from './session';
 import { drawOf, fightShares, homeShares, isBad, isFought, statesOf, type Kind, type One, type Shares, type State } from './shares';
+import { examples, spanWords, together, type Span, type Together } from './together';
 
 /** The width of a bar in the card, in pixels (style.css: the card's width less its edges). */
 const BAR_WIDTH = 312;
@@ -28,16 +29,16 @@ export function heartCard(session: Session, board: Board): string {
   const hours = Math.round(cfg.fuel.capacity / fuelRate(board));
   const home = homeShares(board);
   const fight = fightShares(board, session.world.state);
-  const [text, bad] = stateOf(session, board, home);
+  const can = together(board.config, fight.output, board.map.mount);
+  const [text, bad] = stateOf(session, board, home, can);
   const head = `<div class="state"><b class="title" data-ask="heart:${hours}">${escape(t('thing.heart'))} <small>${escape(t('heart.tier', { n: b.tier }))}</small></b><span class="held" data-ask="signal">${escape(t('bar.signal'))} ${Math.round(b.signal)}</span></div><div class="${bad ? 'bad' : 'dim'}">${escape(text)}</div>`;
   const { ordered } = b.fuel;
   const filled = full(board) && !ordered;
   const fill = sender({ type: 'fuel.fill', on: !ordered }, escape(t(ordered ? 'fuel.filling' : filled ? 'fuel.full' : 'fuel.fill')), ordered, { ask: 'fuel', off: filled });
   const fuel = `<div class="fuel"><div>${meter(t('fuel.store'), heldFuel(board), cfg.fuel.capacity, '#ff9a2e')}<div class="dim">${escape(t('fuel.hours', { n: Math.floor(store) }))} · ${escape(t('fuel.elsewhere', { n: Math.floor(elsewhere) }))}</div></div>${fill}</div>`;
-  const can = atOnce(board.config, fight.output, board.map.mount);
   // Both bars on one scale, so that what the generator gives is as long in the one as in the other.
-  const scale = Math.max(home.output, home.asked, fight.asked);
-  const power = sharesHtml('home', t('shares.home'), home, scale, !b.leverDown, b.raid !== null) + sharesHtml('fight', t(isFought(board) ? 'shares.fight' : 'shares.ifAll'), fight, scale, b.leverDown, false, can.all > 0 ? `<div class="atOnce">${escape(t('shares.atOnce', { n: can.can, all: can.all }))}</div>` : '');
+  const scale = Math.max(home.output, home.asked);
+  const power = homeHtml(home, scale, !b.leverDown, b.raid !== null) + fightHtml(board, fight, can, scale);
   const pulls = `<div id="pulls">${driveHtml(session, board)}${leverHtml(session, board)}</div>${courseHtml(session, board)}`;
   const raise = upgradeHtml(board);
   // In a raid every second counts: the lever comes first.
@@ -45,21 +46,60 @@ export function heartCard(session: Session, board: Board): string {
 }
 
 /** How the generator stands, in one line, and whether that is bad. */
-function stateOf(session: Session, board: Board, home: Shares): [string, boolean] {
+function stateOf(session: Session, board: Board, home: Shares, can: Span): [string, boolean] {
   const { b } = board;
   if (b.raid && !b.leverDown) return [t('heart.unarmed'), true];
   if (b.leverDown) return b.travel.phase !== 'anchored' ? [t('lever.anchoring'), true] : b.raid ? [t('heart.fight'), false] : [t('heart.after'), true];
   const { share } = homeLine(board);
   if (share < 1) return [t('heart.short', { n: Math.floor(100 * share) }), true];
   if (home.kinds.some((k) => k.ones.some((x) => isBad(x.state)))) return [t('heart.lacks'), true];
-  return [t(b.travel.phase === 'moving' ? 'heart.drives' : 'heart.enough'), false];
+  const moving = b.travel.phase === 'moving';
+  if (can.least === can.all) return [t(moving ? 'heart.drives' : 'heart.enough'), false];
+  // Plenty at home says nothing about a fight.
+  return [t(moving ? 'heart.drivesButFight' : 'heart.butFight', { n: spanWords(can), all: can.all }), false];
 }
 
-/** How the power is shared out on one `side`: the same for both but for the colour, which is bright on the side that holds `now`. `folded` = its bar alone, as for the home in a raid: the fight has the screen. `note` = a line under the bar. */
-export function sharesHtml(side: 'home' | 'fight', name: string, shares: Shares, scale: number, now: boolean, folded = false, note = ''): string {
+/** How the power is shared out at home. Its colour is bright while the home holds the power (`now`). `folded` = its bar alone, as in a raid: the fight has the screen. */
+export function homeHtml(shares: Shares, scale: number, now: boolean, folded = false): string {
   const { asked, output, kinds, share } = shares;
-  return `<div class="shares ${side}${now ? '' : ' waits'}"><div class="state"><b>${escape(name)}</b><span class="${asked > output ? 'bad' : ''}">${asked} / ${output}</span></div>${powerBar(side, shares, scale, BAR_WIDTH)}${note}${folded ? '' : `<div class="kinds" data-keep="${side}">${kinds.map((k) => rowHtml(side, k, share)).join('')}</div>`}</div>`;
+  return `<div class="shares home${now ? '' : ' waits'}"><div class="state"><b>${escape(t('shares.home'))}</b><span class="${asked > output ? 'bad' : ''}">${asked} / ${output}</span></div>${powerBar('home', shares, scale, BAR_WIDTH)}${folded ? '' : `<div class="kinds" data-keep="home">${kinds.map((k) => rowHtml(k, share)).join('')}</div>`}</div>`;
 }
+
+/** The bar of the turrets, as long as the output: what all draw standing by, those that fire (`on`, with what each draws for it), and what is left. */
+function fightBar(output: number, standby: number, on: readonly { id: string; tile: number; firing: number }[], scale: number): string {
+  const part = (n: number): string => `width:${((100 * n) / Math.max(1, scale)).toFixed(2)}%`;
+  const quiet = Math.min(standby, output);
+  const left = output - quiet - on.reduce((sum, x) => sum + x.firing, 0);
+  return `<div class="bar"><u style="${part(output)}"></u>${quiet > 0 ? `<i class="standby" style="${part(quiet)}"></i>` : ''}${on.map((x) => `<i class="fires" style="${part(x.firing)}" data-ask="share.fight.${x.id}.${x.tile}"></i>`).join('')}${left > 0 ? `<i class="left" style="${part(left)}"></i>` : ''}</div>`;
+}
+
+/**
+ * The power of the turrets (director, 2026-12-26), in the same form as at home. Its bar is as long as the output: what all
+ * draw standing by, then what is left to fire with. In a fight the blocks in it are the turrets that fire in this tick.
+ * Under it how many can fire together, and in a fight how many do; each row shows its turrets on the scale of the bar.
+ */
+export function fightHtml(board: Board, shares: Shares, can: Together, scale: number): string {
+  const { config, map } = board;
+  const fought = isFought(board);
+  const ones = shares.kinds.flatMap((k) => k.ones);
+  const [fire, wait] = (['fires', 'noPower'] as const).map((state) => ones.filter((x) => x.state === state).length) as [number, number];
+  const on = shares.kinds.flatMap((k) => k.ones.filter((x) => x.state === 'fires').map((x) => ({ id: k.id, tile: x.tiles[0] ?? -1, firing: turretDraw(config, k.id).firing })));
+  const all = `<span class="dim">${escape(t('shares.ifAll', { n: shares.kinds.reduce((sum, k) => sum + k.each * k.ones.length, 0) }))}</span>`;
+  const now = `${escape(t('shares.now', { n: fire }))}${wait > 0 ? ` · <span class="bad">${escape(t('shares.waiting', { n: wait }))}</span>` : ''}`;
+  const some = can.least === can.all ? escape(t('shares.together')) : `${escape(t('shares.atOnce', { n: spanWords(can), all: can.all }))}`;
+  const sets = fought ? [] : examples(config, shares.output, map.mount);
+  const told = sets.map((of) => `<span>${escape(of.map(({ def, count }) => t('shares.some', { name: t(`gun.${def}`), n: count })).join(' + '))}</span>`);
+  const note = can.all === 0 ? '' : `<div class="atOnce">${fought ? now : some}</div>${told.length > 0 ? `<div class="examples dim">${escape(t('shares.examples'))} ${told.join(' · ')}</div>` : ''}`;
+  const rows = shares.kinds.map((k) => {
+    const { standby, firing } = turretDraw(config, k.id);
+    const blocks = k.ones.map((x) => `<i class="${fought ? BLOCK[x.state] ?? 'rests' : ''}" style="width:calc(var(--unit) * ${standby + firing});--standby:${(100 * standby) / Math.max(1, standby + firing)}%" data-ask="share.fight.${k.id}.${x.tiles[0]}"></i>`);
+    return `<div class="gun">${columns('fight', k, '', t('shares.draws', { standby, firing }))}<div class="blocks">${blocks.join('')}</div></div>`;
+  });
+  return `<div class="shares fight${board.b.leverDown ? '' : ' waits'}" style="--unit:${(BAR_WIDTH / Math.max(1, scale)).toFixed(4)}px"><div class="state"><b>${escape(t('shares.fight'))}</b>${all}</div><div class="split">${escape(t('shares.split', { standby: can.standby, spare: can.spare }))}</div>${fightBar(shares.output, can.standby, on, scale)}${note}<div class="kinds" data-keep="fight">${rows.join('')}</div></div>`;
+}
+
+/** How the block of a turret looks in a fight. */
+const BLOCK: Partial<Record<State, string>> = { fires: 'fires', noPower: 'lacks' };
 
 const nameOf = (id: string): string => t(id === 'engine' ? 'shares.engine' : `thing.${id}`);
 
@@ -69,13 +109,18 @@ function stateText(state: State, n: number, count: number, share: number): strin
   return escape(state === 'slow' || count === 1 ? text : `${text} ${n}`);
 }
 
-function rowHtml(side: string, k: Kind, share: number): string {
-  const sign = k.id === 'engine' ? `<svg viewBox="0 0 20 20">${SIGNS.move}</svg>` : itemSign(k.id) ? `<svg viewBox="0 0 20 20">${itemSign(k.id)}</svg>` : pictureOf(k.id) ? `<img src="${pictureOf(k.id)}" alt="">` : '<i></i>';
-  const states = statesOf(k);
-  // There is room for the most pressing state, and beside a bad one for how many fire. The others are told when the row is pointed at.
-  const told = states.filter(([state], i) => i === 0 || (state === 'fires' && isBad(states[0]![0])));
+const signOf = (id: string): string => (id === 'engine' ? `<svg viewBox="0 0 20 20">${SIGNS.move}</svg>` : itemSign(id) ? `<svg viewBox="0 0 20 20">${itemSign(id)}</svg>` : pictureOf(id) ? `<img src="${pictureOf(id)}" alt="">` : '<i></i>');
+
+function rowHtml(k: Kind, share: number): string {
+  // There is room for the most pressing state. The others are told when the row is pointed at.
+  const told = statesOf(k).slice(0, 1);
+  return columns('home', k, told.map(([state, n]) => `<span class="${isBad(state) ? 'bad' : ''}">${stateText(state, n, k.ones.length, share)}</span>`).join(' '), t('shares.each', { n: k.each }));
+}
+
+/** A row, for home and fight alike: the kind and its number, a state, what one draws, what all draw. */
+function columns(side: 'home' | 'fight', k: Kind, state: string, each: string): string {
   const draw = drawOf(k);
-  return `<div class="kind${draw === 0 ? ' still' : ''}" data-ask="share.${side}.${k.id}">${sign}<span>${escape(nameOf(k.id))} <b>${k.ones.length}</b></span><em>${told.map(([state, n]) => `<span class="${isBad(state) ? 'bad' : ''}">${stateText(state, n, k.ones.length, share)}</span>`).join(' ')}</em><i>${escape(t('shares.each', { n: k.each }))}</i><b>${draw}</b></div>`;
+  return `<div class="kind${draw === 0 ? ' still' : ''}" data-ask="share.${side}.${k.id}">${signOf(k.id)}<span>${escape(nameOf(k.id))} <b>${k.ones.length}</b></span><em>${state}</em><i>${escape(each)}</i><b>${draw}</b></div>`;
 }
 
 function leverHtml(session: Session, board: Board): string {
@@ -140,6 +185,7 @@ export function shareTip(session: Session, board: Board, ask: string): string {
 }
 
 /** How many can fire at once, before and after the turret in hand stands there; the second is a warning when it is less. */
-export function atOnceHtml([before, after]: readonly [number, number]): string {
-  return `<div class="atOnce">${escape(t('gauge.atOnce', { n: before }))} <b class="${after < before ? 'bad' : ''}">${escape(t('gauge.after', { n: after }))}</b></div>`;
+export function atOnceHtml([before, after]: readonly [Span, Span]): string {
+  const fewer = after.least < before.least || after.most < before.most;
+  return `<div class="atOnce">${escape(t('gauge.atOnce', { n: spanWords(before) }))} <b class="${fewer ? 'bad' : ''}">${escape(t('gauge.after', { n: spanWords(after) }))}</b></div>`;
 }

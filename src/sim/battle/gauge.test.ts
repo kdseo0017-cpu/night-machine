@@ -137,7 +137,8 @@ describe('the power bar', () => {
   it('one block for each turret, as long as what it draws, and red for those left without; no words', () => {
     const html = bar([{ def: block, on: 1, off: 1, idle: 1 }, { def: 'mortar', on: 1 }]);
     expect([html.split('<i ').length - 1, html.split('--past:100.00%').length - 1]).toEqual([4, 1]);
-    const [frame, basic, idle, mortar, off] = widths(html) as [number, number, number, number, number];
+    // The kinds that draw the most come first.
+    const [frame, mortar, basic, idle, off] = widths(html) as [number, number, number, number, number];
     expect(basic / frame).toBeCloseTo(whole(block) / output, 2);
     expect(idle / frame).toBeCloseTo(BASIC.standby / output, 2);
     expect(mortar / frame).toBeCloseTo(whole('mortar') / output, 2);
