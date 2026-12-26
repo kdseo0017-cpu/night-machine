@@ -873,6 +873,8 @@ const EN = {
   'reason.rock': 'A rock is in the way. Drive a little.',
   'reason.notAnchored': 'Only while anchored',
   'reason.noRock': 'Nothing to dig here',
+  'reason.darkNear': 'Nobody goes out so close to the dark',
+  'reason.noPlace': 'There is no room for what is dug',
   'reason.tooFar': 'Too far from the machine',
 
   // Build 3, stage 3
@@ -1834,6 +1836,8 @@ const KO: Record<TextKey, string> = {
   'reason.rock': '바위에 막혔습니다. 조금 달려가세요.',
   'reason.notAnchored': '정박해야 할 수 있습니다',
   'reason.noRock': '캘 것이 없습니다',
+  'reason.darkNear': '암흑기가 가까워 밖에 나가지 않습니다',
+  'reason.noPlace': '캔 것을 놓을 자리가 없습니다',
   'reason.tooFar': '기계에서 너무 멉니다',
 
   // Build 3, stage 3

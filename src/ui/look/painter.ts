@@ -308,7 +308,7 @@ export class LookPainter implements Painter {
     // The heart is in the light map; what floats around it needs it as a lamp.
     const { eye } = heartOf(board.b.tier);
     rig.glowOnly(show.scene.heart.x + eye, 1, show.scene.heart.y, 3.2, HEART.color, 1.6 * heart);
-    this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, eye, aboard: this.world.aboard, airs: this.world.airs }, rig);
+    this.fx.draw(show, tick, tier, view, lift, { exhausts: base.exhausts, pods: this.pods.pods, heart: show.scene.heart, burning: show.burning, eye, aboard: this.world.aboard, airs: this.world.airs }, rig);
 
     if (!this.blind) this.render(tier, session, real, now, rest);
     this.marks.setTransform(1, 0, 0, 1, 0, 0);

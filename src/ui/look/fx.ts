@@ -231,6 +231,8 @@ export interface Rig {
   exhausts: readonly { x: number; z: number; out: readonly [number, number] }[];
   pods: readonly { x: number; z: number }[];
   heart: { x: number; y: number };
+  /** 0-1: does it run? */
+  burning: number;
   /** How far the eye of the generator is from its middle, along x. */
   eye: number;
   /** How high each monster on the hull stands, by id. */
@@ -922,7 +924,7 @@ export class LookFx {
     }
   }
 
-  /** Warm air over the heart, always, and what rises from things on the deck. While the machine drives: exhaust that trails back and dust behind every pod. */
+  /** Warm air over the heart while it runs, and what rises from things on the deck. While the machine drives: exhaust that trails back and dust behind every pod. */
   private machineDust(machine: Rig, ground: number): void {
     const { s, now } = this;
     const { x: vx, y: vy, speed } = this.pace;
@@ -931,7 +933,7 @@ export class LookFx {
       const u = now / 4.5 + i / 4;
       const k = u - Math.floor(u);
       const seed = Math.floor(u) * 4 + i;
-      s.smoke(machine.heart.x + machine.eye + (hash2(seed, 1, 81) - 0.5) * 0.9, 1 + k * 1.3, machine.heart.y + (hash2(seed, 2, 81) - 0.5) * 0.9, 1 + k * 1.2, SMOKE, 1.2, 0.1 * Math.sin(k * Math.PI), seed, seed, 1);
+      s.smoke(machine.heart.x + machine.eye + (hash2(seed, 1, 81) - 0.5) * 0.9, 1 + k * 1.3, machine.heart.y + (hash2(seed, 2, 81) - 0.5) * 0.9, 1 + k * 1.2, SMOKE, 1.2, 0.1 * Math.sin(k * Math.PI) * machine.burning, seed, seed, 1);
     }
     for (const { of, words } of machine.airs) of.air?.(s, words, now);
     if (speed < 0.05) return;

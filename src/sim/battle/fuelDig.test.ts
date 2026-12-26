@@ -5,6 +5,7 @@ import { hashWorld, loadWorld, saveWorld } from '../../core/serialize';
 import type { TileIndex } from '../map/types';
 import { at, readBattle, type Board } from './battle';
 import { landAt } from './derive';
+import { errandProblem } from './errands';
 import { readFuel } from './devices';
 import { digAt, inDigReach, isMarked, isOutside, leftIn, markedTiles, patchOf } from './outside';
 import { fieldKey, fieldOfSquare, inField, leftInField } from './terrain';
@@ -257,5 +258,133 @@ describe('the order', () => {
       t.sim.step(copy, []);
     }
     expect(hashWorld(copy)).toBe(hashWorld(t.world));
+  });
+});
+
+describe('sent there by hand', () => {
+  const send = (t: Bench, o: Otter, tile: TileIndex) => ({ type: 'otter.do', otter: o.id, tile }) as const;
+  /** Nobody digs by itself. */
+  const idle = (t: Bench): Otter => {
+    const o = digger(t);
+    o.marks.mining = 'never';
+    return o;
+  };
+
+  it('marked ground, a field and a rock take the order alike; without a mark there is nothing to do', () => {
+    const rocky = bench(1, { ...STILL, skills: B.skills, start: start() });
+    const g = board(rocky);
+    const rock = [...g.d.land.keys()].filter((x) => landAt(g.d, g.cfg, x) && inDigReach(g, x))[0]!;
+    for (const [t, tile] of [[plain(), plain().at(4, -2)], [onField(), onField().at(4, -2)], [rocky, rock]] as const) {
+      const o = idle(t);
+      expect(t.reason(send(t, o, tile))).toBe('empty');
+      mark(t, [tile]);
+      t.run(HOUR);
+      expect(o.dig).toBeNull();
+      t.step(send(t, o, tile));
+      expect(t.reason(send(t, o, tile))).toBe('unchanged');
+      t.until(digs(t, o), 2 * HOUR);
+      expect([o.dig?.tile, o.errand]).toEqual([tile, { at: 'dig', id: tile }]);
+    }
+  });
+
+  it('comes before the rocks that are marked, and goes on turn after turn past the end of the day', () => {
+    const t = bench(1, { ...STILL, skills: B.skills, start: start() });
+    const o = digger(t);
+    const g = board(t);
+    const rock = [...g.d.land.keys()].filter((x) => landAt(g.d, g.cfg, x) && inDigReach(g, x))[0]!;
+    const ground = t.at(6, 10);
+    mark(t, [rock, ground]);
+    t.until(() => o.dig?.tile === rock, HOUR);
+    t.step(send(t, o, ground));
+    t.until(digs(t, o), 2 * HOUR);
+    let loads = 0;
+    let had = 0;
+    for (let i = 0; i < 13 * HOUR; i++) {
+      t.step();
+      if (o.dig) expect(o.dig.tile).toBe(ground);
+      const has = o.carry?.item === FUEL ? o.carry.amount : 0;
+      if (has < had) loads++;
+      had = has;
+      if (i % HOUR === 0) o.hunger = 60;
+    }
+    expect(loads).toBeGreaterThan(4);
+    expect([o.errand, isMarked(board(t), rock)]).toEqual([{ at: 'dig', id: ground }, true]);
+  });
+
+  it('a need ends it on ground that never does; a rock it comes back to', () => {
+    const t = plain();
+    const o = idle(t);
+    mark(t, [t.at(4, -2)]);
+    t.step(send(t, o, t.at(4, -2)));
+    t.until(() => o.carry !== null, 3 * HOUR);
+    o.hunger = B.day.hunger.low - 1;
+    t.until(() => o.meal !== null, 2 * HOUR);
+    expect([o.errand, o.carry]).toEqual([null, null]);
+    t.run(2 * HOUR);
+    expect(o.dig).toBeNull();
+
+    const r = bench(1, { ...STILL, skills: B.skills, start: start() });
+    const p = idle(r);
+    const g = board(r);
+    const rock = [...g.d.land.keys()].filter((x) => landAt(g.d, g.cfg, x) && inDigReach(g, x))[0]!;
+    mark(r, [rock]);
+    r.step(send(r, p, rock));
+    r.until(() => p.carry !== null, 3 * HOUR);
+    p.hunger = B.day.hunger.low - 1;
+    r.until(() => p.meal !== null, 2 * HOUR);
+    r.until(() => p.dig?.tile === rock, 2 * HOUR);
+    r.until(() => p.errand === null, 24 * HOUR);
+    expect(leftIn(board(r), rock)).toBe(0);
+  });
+
+  it('whoever digs there makes room, and nobody else takes the place while the load is brought in', () => {
+    const t = plain();
+    const [a, b] = t.b.otters as [Otter, Otter];
+    digger(t, 5, a);
+    const tile = t.at(4, -2);
+    mark(t, [tile]);
+    t.until(digs(t, a), 2 * HOUR);
+    t.step(send(t, b, tile));
+    t.until(digs(t, b), 2 * HOUR);
+    for (let i = 0; i < 6 * HOUR; i++) {
+      t.step();
+      expect(a.dig).toBeNull();
+    }
+    expect(b.errand).not.toBeNull();
+    // The last one sent counts.
+    t.step(send(t, a, tile));
+    expect([a.errand, b.errand]).toEqual([{ at: 'dig', id: tile }, null]);
+    t.until(digs(t, a), 2 * HOUR);
+  });
+
+  it('is off with the mark, with an alarm, with a cross for mining, and when the machine leaves', () => {
+    const ends: ((t: Bench, o: Otter, tile: TileIndex) => void)[] = [
+      (t, _, tile) => mark(t, [tile], false),
+      (t) => stageRaid(t, [[4, -25]]),
+      (t, o) => void t.step({ type: 'otter.mark', otter: o.id, column: 'mining', mark: 'never' }),
+      (t) => void t.step({ type: 'travel.set', moving: true }),
+    ];
+    for (const end of ends) {
+      const t = plain();
+      const o = digger(t);
+      mark(t, [t.at(4, -2)]);
+      t.step(send(t, o, t.at(4, -2)));
+      t.until(digs(t, o), 2 * HOUR);
+      end(t, o, t.at(4, -2));
+      t.until(() => o.errand === null && o.dig === null && !isOutside(board(t), o), t.seconds(60));
+    }
+  });
+
+  it('is refused with the reason while nobody may go out', () => {
+    const t = plain();
+    const o = idle(t);
+    mark(t, [t.at(4, -2)]);
+    const why = (): string | null => errandProblem(board(t), o.id, t.at(4, -2));
+    expect(why()).toBeNull();
+    t.b.travel.leaving = true;
+    expect(why()).toBe('notAnchored');
+    t.b.travel.leaving = false;
+    stageRaid(t, [[4, -25]]);
+    expect(why()).toBe('raidActive');
   });
 });
