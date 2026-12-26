@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Guest } from '../../src/ui/look/fx';
 import * as autocannon from '../../src/ui/look/models/kit/autocannon.js';
+import { flame } from '../../src/ui/look/models/index.js';
 import * as rockets from '../../src/ui/look/models/kit/rockets.js';
 import * as thermite from '../../src/ui/look/models/kit/thermite.js';
 import { LookPainter } from '../../src/ui/look/painter';
@@ -20,6 +21,9 @@ type At = { x: number; y: number; z: number; yaw: number };
 /** What the thermite gun does just now: the state of its pose, for the new one. */
 type State = { load: number; since: number; cools: number; fuel: number; slag: number; now: number };
 let state: State = { load: 0.5, since: -1, cools: 99, fuel: 1, slag: 0, now: 0 };
+/** Flame turrets between the great guns, with and without a window in the bottle: only when asked for. */
+let flames = false;
+const FLAMES = { glass: [6.5, 0.5], blind: [9.5, 0.5] } as const;
 let turned = 0;
 let hour = 12;
 const N = -Math.PI / 2;
@@ -46,6 +50,8 @@ let made: Record<string, number> = {};
 paint.invite((stage): Guest => {
   const edge = (rig: Parameters<typeof litRig>[0]) => litRig(rig, { edge: true });
   const sets = { autocannon: buildModel(() => autocannon.build({ cap: 1 }), edge), rockets: buildModel(() => rockets.build({ cap: 1 }), edge), thermite: buildModel(() => thermite.build({ cap: 1 }), (rig) => litRig(rig, {})), plain: buildModel(() => thermite.build({ cap: 1, windows: false }), (rig) => litRig(rig, {})), first: buildModel(() => first.build({ cap: 1 }), (rig) => litRig(rig, {})) };
+  const small = { glass: buildModel(() => (flame.build as (o: { cap: number; window?: boolean }) => ReturnType<typeof flame.build>)({ cap: 1, window: true })), blind: buildModel(() => flame.build({ cap: 1 })) };
+  for (const set of Object.values(small)) stage.scene.add(set);
   const rail = buildModel(() => buildGun());
   for (const [name, set] of Object.entries(sets)) {
     set.name = name;
@@ -72,6 +78,11 @@ paint.invite((stage): Guest => {
       thermite.pose(sets.plain, { ...at('plain'), aim: -turned, ...state });
       first.pose(sets.first, { ...at('first'), aim: -turned, load: 0.82, since: -1 });
       for (const set of Object.values(sets)) set.end();
+      for (const [id, set] of Object.entries(small) as [keyof typeof FLAMES, typeof small.glass][]) {
+        set.begin();
+        if (flames) flame.pose(set, { x: deck.x + FLAMES[id][0], y: WALL_H, z: deck.y + FLAMES[id][1], aim: N + turned, wake: 1, fuel: state.fuel } as never, 0);
+        set.end();
+      }
       poseGun(rail, { ...at('rail'), turn: -turned, charge: 0, since: -1 });
     },
   };
@@ -82,9 +93,10 @@ paint.settle(arena.session);
 
 (globalThis as Record<string, unknown>).bodies = {
   /** `tiles` across the picture, its middle in tiles of the base. */
-  draw(o: { hour?: number; turned?: number; } & Partial<State>, tiles: number, x: number, y: number, times = 2) {
+  draw(o: { hour?: number; turned?: number; flames?: boolean } & Partial<State>, tiles: number, x: number, y: number, times = 2) {
     if (o.hour !== undefined) hour = o.hour;
     if (o.turned !== undefined) turned = o.turned;
+    flames = o.flames ?? false;
     for (const k of Object.keys(state) as (keyof State)[]) state[k] = o[k] ?? state[k];
     for (let i = 0; i < times; i++) {
       Object.assign(show.camera, { width: innerWidth * devicePixelRatio, height: innerHeight * devicePixelRatio, view: tiles, x: deck.x + x, y: deck.y + y });
