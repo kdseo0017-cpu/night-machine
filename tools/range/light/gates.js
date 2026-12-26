@@ -305,11 +305,11 @@ function slung(m) {
 }
 
 /** The glass, half its height, width and depth, and how far aside of the middle the steel begins. */
-const BLOCK = { h: 0.92, z: 0.27, x: 0.42, gap: 0.31 };
+export const BLOCK = { h: 0.92, z: 0.27, x: 0.42, gap: 0.31 };
 /** The slit through each blade: half its height and width. */
 const SLIT = { h: 0.46, w: 0.075 };
 /** The tall block of glass about (0, y): loops from its foot to its top. */
-const block = (y, k = 0) => [[-1, 0.5], [-0.8, 0.96], [-0.12, 1], [0.12, 1], [0.8, 0.96], [1, 0.5]].map(([v, w]) => { const [a, b, c] = [BLOCK.x * w + k, BLOCK.z * w + k, 0.13 * w]; return [[a, -b + c], [a, b - c], [a - c * 1.5, b], [-a + c * 1.5, b], [-a, b - c], [-a, -b + c], [-a + c * 1.5, -b], [a - c * 1.5, -b]].map(([x, z]) => [x, y + v * (BLOCK.h + k), z]); });
+export const block = (y, k = 0) => [[-1, 0.5], [-0.8, 0.96], [-0.12, 1], [0.12, 1], [0.8, 0.96], [1, 0.5]].map(([v, w]) => { const [a, b, c] = [BLOCK.x * w + k, BLOCK.z * w + k, 0.13 * w]; return [[a, -b + c], [a, b - c], [a - c * 1.5, b], [-a + c * 1.5, b], [-a, b - c], [-a, -b + c], [-a + c * 1.5, -b], [a - c * 1.5, -b]].map(([x, z]) => [x, y + v * (BLOCK.h + k), z]); });
 /** The prism: one upright body from foot to top. Its upper third splits into two thick blades, and a tall block of clear glass stands between them; that third turns about its upright axis. */
 function prism(m, up) {
   const C = steel(), split = up - BLOCK.h - 0.1, seat = split - 0.95, top = up + BLOCK.h + 0.12;
@@ -341,10 +341,12 @@ function prism(m, up) {
     }
     for (const e of [-1, 1]) armour(m, C, [e * 0.56, 0, 0], [0, 1, 0], [0, 0, 1], [e, 0, 0], [seat + 0.24, split - 0.08], [-0.29, 0.29], C.white, 0.045, 75 + e);
     cutBox(m, -0.4, 0.4, split - 0.02, up - BLOCK.h * 0.93, 0.27, 0.08, [C.edge, C.iron, C.edge], [C.dark, C.dark]);
+  });
+  m.part('pane', 0, up, 0, () => {
     const L = block(up), P = [C.pane2, C.pane4, C.pane3];
     for (let k = 0; k + 1 < L.length; k++) for (let i = 0; i < 8; i++) { const n = (i + 1) % 8, q = [L[k][i], L[k][n], L[k + 1][n], L[k + 1][i]]; face(m, q, [q[0][0] + q[1][0], (k - 2) * 0.3, q[0][2] + q[1][2]], P[(i + k * 2) % 3]); }
     face(m, L[L.length - 1], [0, 1, 0], C.pane2);
-  });
+  }, 'head');
   m.part('shine', 0, up, 0, () => loft(m, block(up, 0.012), [glass(1)]), 'head');
   // the root of the great beam: as tall as the glass, narrowing to the beam
   m.part('way', 0, up, 0, () => {});
@@ -409,12 +411,14 @@ export function slotOf(f, s) {
   const a = f === 2 ? SLANT : (k.rises ? STAND : SLUNG.lift) * (s.up ?? 1);
   return [k.back + 0.46, k.front + 0.12].map((l) => { const e = k.x + Math.cos(a) * l; return [s.x + Math.cos(dir) * e, k.y + Math.sin(a) * l, s.z + Math.sin(dir) * e]; });
 }
-/** aim: how its upper third stands about the upright axis; go: the way the great beam leaves, [x, up, z]; root: false = its first stretch is drawn elsewhere. */
+/** How the upper third of a prism tower stands about the upright: at rest square with its column. */
+export function prismTurn(s) {
+  return -HOME - Math.atan2(Math.sin(s.aim - HOME), Math.cos(s.aim - HOME)) * heavy(s.open ?? 1, 0, 0.8);
+}
+/** aim: how its upper third stands about the upright axis; go: the way the great beam leaves, [x, up, z]; root: false = its first stretch is drawn elsewhere; clear: its glass is drawn elsewhere (crystal.ts). */
 export function posePrismGate(f, o, s) {
   // clear glass while the body fills; a glimmer from within at the last, then all of it
   const near = smooth((s.load - 0.7) / 0.3), [gx, gy, gz] = s.go ?? [Math.cos(s.aim), -0.6, Math.sin(s.aim)], lit = Math.min(1, s.out * 3), k = s.out > 0 ? 1 : 0.3 + 0.62 * near;
-  // at rest it stands square with its column
-  const wake = heavy(s.open ?? 1, 0, 0.8), off = Math.atan2(Math.sin(s.aim - HOME), Math.cos(s.aim - HOME));
-  o.put({ x: s.x, y: s.y, z: s.z }).turn('head', 0, -HOME - off * wake).turn('way', 0, -Math.atan2(gz, gx)).turn('root', 0, 0, Math.atan2(gy, Math.hypot(gx, gz))).size('root', s.out > 0 && s.root !== false ? 1 : 0, Math.max(lit, 0.001), Math.max(lit, 0.001))
-    .size('shine', k, k, k).glow(1, 0.3 + 0.5 * near + 5 * s.out).done();
+  o.put({ x: s.x, y: s.y, z: s.z }).turn('head', 0, prismTurn(s)).turn('way', 0, -Math.atan2(gz, gx)).turn('root', 0, 0, Math.atan2(gy, Math.hypot(gx, gz))).size('root', ...(s.out > 0 && s.root !== false ? [1, Math.max(lit, 0.001), Math.max(lit, 0.001)] : [0, 0, 0]))
+    .size('pane', s.clear ? 0 : 1).size('shine', s.clear ? 0 : k).glow(1, 0.3 + 0.5 * near + 5 * s.out).done();
 }

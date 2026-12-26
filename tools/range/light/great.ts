@@ -456,6 +456,7 @@ export class Great {
     // In the leap the one lamp with shadows stands in the glass itself: there its own iron would throw black wedges over the base.
     glass.castShadow = out <= 0 || on >= 0;
     const { trial } = this;
+    trial?.crystal?.begin();
     trial?.see(this.x, this.y, first && { x: deck.x + first.x, y: deck.y + first.y }, this.tower.head);
     const from = trial?.mouth;
     let before: readonly [number, number, number] = from ? [from.x, from.h, from.y] : [this.x, WALL_H + guns.GREAT.up, this.y];
@@ -463,7 +464,7 @@ export class Great {
       const p = prisms[i] as { x: number; y: number }, next = prisms[i + 1], { design, head } = this.tower;
       const here = [deck.x + p.x, head, deck.y + p.y] as const, then = next ? [deck.x + next.x, head, deck.y + next.y] as const : this.plan.sky ? [here[0], 99, here[2]] as const : [spot.x + this.sway.x, 0, spot.y + this.sway.y] as const;
       const wake = smooth((u - 0.45) / 0.3) * (1 - smooth((end - 2.4) / 3.4)), full = t < this.shot ? load * (1 - hush) : 0, through = this.lenses[i] ? out * Math.min(1, 4 * (this.lenses[i] as { k: number }).k) : 0;
-      if (trial) trial.posePrism(glass, here, before, then, { open: wake, load: full, out: through });
+      if (trial) trial.posePrism(glass, here, before, then, { open: wake, load: full, out: through, level: mix(0.3, 1, this.day) });
       else poseTower(glass, {
         design, x: here[0], y: WALL_H, z: here[2], come: here.map((v, j) => v - (before[j] as number)), go: then.map((v, j) => v - (here[j] as number)),
         wake, load: full, out: through,
@@ -782,6 +783,11 @@ export class Great {
       }
       const u = this.way(prisms.length);
       if (out > 0 && !sky && u > 0) {
+        // in a clear glass the light is seen itself: the beam begins where it leaves it
+        if (this.trial?.crystal) {
+          const e = 0.5 / Math.hypot(ray.tx - ax, 0.4 - ah, ray.ty - ay);
+          [ax, ay, ah] = [mix(ax, ray.tx, e), mix(ay, ray.ty, e), mix(ah, 0.4, e)];
+        }
         // The last stretch swells from the glass to the place, and there it is the column itself.
         const long = Math.hypot(ray.tx - ax, 0.4 - ah, ray.ty - ay), v = u * (1 + SWELL.on / long), w0 = this.thick(LEAP * prisms.length, calm), w1 = this.thick(LEAP * (prisms.length + 1), calm), first = 0.55 + 0.45 * smooth((since + 0.02) / 0.25);
         this.trial?.root(ribbons, [ax, ah, ay], [ray.tx, 0.4, ray.ty], k);

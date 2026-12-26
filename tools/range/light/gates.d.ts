@@ -9,4 +9,8 @@ export const HOME: number;
 export function burning(load: number, i: number): number;
 export function poseGate(kind: number, o: Rig, s: { x: number; y: number; z: number; aim: number; dir?: number; far?: number; high?: number; open: number; up?: number; load: number; out: number; chips?: readonly number[]; time?: number }): void;
 export function slotOf(kind: number, s: { x: number; z: number; dir?: number; up?: number }): [Point, Point] | null;
-export function posePrismGate(kind: number, o: Rig, s: { x: number; y: number; z: number; aim: number; go?: readonly number[]; root?: boolean; open?: number; load: number; out: number }): void;
+/** The glass of the prism: half its height, width and depth, and where the steel begins; and its loops about (0, y) from foot to top. */
+export const BLOCK: { h: number; z: number; x: number; gap: number };
+export function block(y: number, k?: number): Point[][];
+export function prismTurn(s: { aim: number; open?: number }): number;
+export function posePrismGate(kind: number, o: Rig, s: { x: number; y: number; z: number; aim: number; go?: readonly number[]; root?: boolean; clear?: boolean; open?: number; load: number; out: number }): void;

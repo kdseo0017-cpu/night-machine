@@ -28,6 +28,7 @@ import { buildTower, type Design } from '../light/towers';
 import { Great, OTHERS, PLANS, SIZES, TOWER, type Plan } from '../light/great';
 import * as guns from '../light/guns';
 import { buildGate } from '../light/gates';
+import { Crystal } from '../light/crystal';
 import { Trial } from '../light/trial';
 
 style.lines = true; // the weapons on trial shine as lines, too (gl/lit.ts)
@@ -174,8 +175,8 @@ export class LightGuest implements Guest {
     this.great.tower = { design, head };
   }
 
-  /** Another body for the great gun, with a prism tower of its own: one of `GATES` (light/gates.js), or null = the first one. It can only be seen with the gun on the floor and a tower. */
-  body(kind: number | null): void {
+  /** Another body for the great gun, with a prism tower of its own: one of `GATES` (light/gates.js), or null = the first one. It can only be seen with the gun on the floor and a tower. `clear`: the glass of that tower as a clear crystal (light/crystal.ts). */
+  body(kind: number | null, clear = false): void {
     const { design, head } = this.great.tower;
     const gun = (): Rig => (kind === null ? guns.buildGreat() : buildGate(kind)[0]), tower = (): Rig => (kind === null ? buildTower(design, head - WALL_H) : buildGate(kind)[1]);
     for (const [i, build] of [[3, gun], [5, tower]] as const) {
@@ -185,7 +186,10 @@ export class LightGuest implements Guest {
       this.live.add(rig);
       this.models[i] = rig;
     }
-    this.great.trial = kind === null ? null : new Trial(kind);
+    this.great.trial?.crystal?.dispose();
+    const crystal = clear && kind !== null ? new Crystal() : null;
+    if (crystal) this.live.add(crystal.group);
+    this.great.trial = kind === null ? null : new Trial(kind, crystal);
   }
 
   /** The great beam strikes there next, in tiles from the corner of the base. */
@@ -371,7 +375,7 @@ export class LightGuest implements Guest {
       this.laid = this.great.matter(this.cloud, this.bake, where.calm) || path.used;
       const lost = on < 0 ? 0 : this.great.pale * smooth(on / 0.08) * (1 - smooth(off / 0.25));
       if (this.bleach.show(x, y, lost, this.great.fronts(where.calm), this.great.dusk, this.great.spread)) this.laid = true;
-      if (this.glare.show(this.great.lenses, this.great.trial?.way)) this.laid = true;
+      if (this.glare.show(this.great.lenses, this.great.trial?.way, !!this.great.trial?.crystal)) this.laid = true;
       const up = this.great.rising;
       if (!up) this.shaft.hide();
       else if (this.shaft.show(up.x, up.h, up.y, up.k * (where.calm ? 0.55 : 1), up.age)) this.laid = true;
@@ -408,6 +412,7 @@ export class LightGuest implements Guest {
     this.bleach.dispose();
     this.shaft.dispose();
     this.glare.dispose();
+    this.great.trial?.crystal?.dispose();
     this.bake?.dispose();
     this.ribbons.dispose();
     this.path.dispose();

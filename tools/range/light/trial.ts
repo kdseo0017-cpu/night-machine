@@ -11,7 +11,8 @@ import type { Cool } from '../../../src/ui/look/gl/post';
 import type { LightRig } from '../../../src/ui/look/lights';
 import type { Rig } from '../../../src/ui/look/models';
 import { smoothstep } from '../../../src/ui/look/noise';
-import { aimed, GATES, HOME, poseGate, posePrismGate, slotOf } from './gates';
+import type { Crystal } from './crystal';
+import { aimed, GATES, HOME, poseGate, posePrismGate, prismTurn, slotOf } from './gates';
 
 type Vec = readonly [number, number, number];
 const smooth = (v: number): number => smoothstep(0, 1, v);
@@ -39,7 +40,8 @@ export class Trial {
   /** Which way the great beam leaves the glass in the picture. */
   readonly way: Way = { x: 0, y: 0 };
 
-  constructor(readonly kind: number) {}
+  /** `crystal`: the glass of its prism tower as a clear crystal, or null = the first one. */
+  constructor(readonly kind: number, readonly crystal: Crystal | null = null) {}
 
   see(x: number, y: number, glass: { x: number; y: number } | undefined, head: number): void {
     [this.x, this.y] = [x, y];
@@ -57,12 +59,14 @@ export class Trial {
     [this.load, this.out, this.up] = [s.load, s.out, s.up];
     poseGate(this.kind, o, { ...s, x: this.x, y: 0, z: this.y, aim: this.aim, far: this.far, high: this.high });
   }
-  posePrism(o: Rig, here: Vec, before: Vec, then: Vec, s: { open: number; load: number; out: number }): void {
+  posePrism(o: Rig, here: Vec, before: Vec, then: Vec, s: { open: number; load: number; out: number; level: number }): void {
     const come = unit([here[0] - before[0], here[1] - before[1], here[2] - before[2]]), go = unit([then[0] - here[0], then[1] - here[1], then[2] - here[2]]);
     const up = LEANS * go[1] - go[2], l = Math.hypot(go[0], up) || 1;
     this.way.x = go[0] / l;
     this.way.y = up / l;
-    posePrismGate(this.kind, o, { ...s, x: here[0], y: WALL_H, z: here[2], aim: Math.atan2(come[2] + go[2], come[0] + go[0]), go, root: false });
+    const aim = Math.atan2(come[2] + go[2], come[0] + go[0]), { crystal } = this;
+    posePrismGate(this.kind, o, { ...s, x: here[0], y: WALL_H, z: here[2], aim, go, root: false, clear: crystal !== null });
+    crystal?.put({ x: here[0], y: here[1], z: here[2], turn: prismTurn({ aim, open: s.open }), come, go, near: smooth((s.load - 0.7) / 0.3), out: s.out, level: s.level });
   }
   /** The air stands still round it. */
   get cool(): Cool {

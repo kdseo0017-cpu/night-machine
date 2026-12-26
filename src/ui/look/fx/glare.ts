@@ -26,7 +26,7 @@ const VERT = /* glsl */ `
     gl_Position.z = 0.0;
   }`;
 const FRAG = /* glsl */ `
-  uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform vec3 uCamPos; uniform vec3 uCamFwd; uniform vec2 uWay;
+  uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform vec3 uCamPos; uniform vec3 uCamFwd; uniform vec2 uWay; uniform float uBare;
   varying vec2 vP; varying float vK; varying vec3 vW; varying float vH;
   void main() {
     float r = length(vP); if (r > ${SIZE.far.toFixed(1)}) discard;
@@ -38,6 +38,7 @@ const FRAG = /* glsl */ `
     float strong = min(vK, 1.0);
     vec3 q = r * vec3(0.94, 1.0, 1.07), white = smoothstep(vec3(${(SIZE.white * 1.5).toFixed(3)}), vec3(${(SIZE.white * 0.75).toFixed(3)}), q / (0.5 + 0.35 * strong + 0.75 * max(0.0, vK - 0.5)));
     vec3 air = (0.1 + 0.25 * max(0.0, vK - 0.5)) / (0.1 + q * q) * smoothstep(${SIZE.far.toFixed(1)}, 1.5, r);
+    white *= 1.0 - uBare; air *= 1.0 - 0.7 * uBare;
     vec3 c = white * 2.6 + air * 1.5 * (1.0 - 0.9 * solid * (1.0 - white.g));
     gl_FragColor = vec4(c * vK, clamp(0.88 * solid * min(vK * 4.0, 1.0) * (1.0 - white.g), 0.0, 1.0));
   }`;
@@ -45,6 +46,7 @@ const FRAG = /* glsl */ `
 export class Glare {
   private readonly at = { value: Array.from({ length: MOST }, () => new THREE.Vector4()) };
   private readonly way = { value: new THREE.Vector2() };
+  private readonly bare = { value: 0 };
   private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
   constructor(scene: THREE.Scene) {
@@ -57,7 +59,7 @@ export class Glare {
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('aOf', new THREE.Float32BufferAttribute(of, 1));
     g.setIndex(I);
-    const uniforms = { ...sharedUniforms('uCamFwd'), ...CLOUD_FRAME, uAt: this.at, uWay: this.way };
+    const uniforms = { ...sharedUniforms('uCamFwd'), ...CLOUD_FRAME, uAt: this.at, uWay: this.way, uBare: this.bare };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       name: 'glare', uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -67,8 +69,9 @@ export class Glare {
     this.mesh.visible = false;
     scene.add(this.mesh);
   }
-  /** `k` = 1 while it cannot be looked at, less while the light only goes through it. `way`: iron is not dark before the light there; without it, dark all round. */
-  show(lenses: readonly { x: number; h: number; y: number; k: number }[], way: Way | null = null): boolean {
+  /** `k` = 1 while it cannot be looked at, less while the light only goes through it. `way`: iron is not dark before the light there; without it, dark all round. `bare`: the glass itself can still be looked at. */
+  show(lenses: readonly { x: number; h: number; y: number; k: number }[], way: Way | null = null, bare = false): boolean {
+    this.bare.value = bare ? 1 : 0;
     this.mesh.visible = false;
     this.way.value.set(way?.x ?? 0, way?.y ?? 0);
     this.at.value.forEach((v, i) => {
