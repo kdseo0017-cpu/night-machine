@@ -351,8 +351,9 @@ const freeFloor = async () => {
   });
   // With nobody beside it either; in a full house at least with nobody on it, or below it with the head over it.
   const from = (x, y) => b.otters.map((o) => [Math.abs(o.x - b.deck.x - x), o.y - b.deck.y - y]);
-  const [x, y] = free.find(([x, y]) => from(x, y).every(([dx, dy]) => dx + Math.abs(dy) > 1)) ?? free.find(([x, y]) => from(x, y).every(([dx, dy]) => dx > 0 || dy < 0 || dy > 1)) ?? [6, 6];
-  return { x, y };
+  const lonely = free.find(([x, y]) => from(x, y).every(([dx, dy]) => dx + Math.abs(dy) > 1));
+  const [x, y] = lonely ?? free.find(([x, y]) => from(x, y).every(([dx, dy]) => dx > 0 || dy < 0 || dy > 1)) ?? [6, 6];
+  return { x, y, lonely: lonely !== undefined };
 };
 /** Opens the panel of a rack. An otter that stands on it is what the first click means; the next ones go below it. */
 const openRack = async (touching = false) => {
@@ -1121,7 +1122,14 @@ await wordsWhole('a mushroom tile');
 await press('#gizmos [data-send*="demolish.order"]');
 await wait(100);
 expect((await cropPlans()) === 1, 'one is to be taken down');
-const bare = await freeFloor();
+// An otter beside the tile may be drawn half over it: then the game goes on for a moment.
+let bare = await freeFloor();
+for (let i = 0; i < 20 && !bare.lonely; i++) {
+  await press('#pause');
+  await wait(300);
+  await press('#pause');
+  bare = await freeFloor();
+}
 await clickTile(bare.x, bare.y);
 await press('#pause');
 const floorSays = await text('#info');
