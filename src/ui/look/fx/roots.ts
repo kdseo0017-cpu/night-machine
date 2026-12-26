@@ -10,6 +10,7 @@ import type { Bake } from '../gl/baked';
 import { looped } from '../gl/fire';
 import { HULL_PARS, LIGHT_PARS, MAX_FLASH, sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
+import { feels, WIND_ON } from '../gl/wind';
 
 export interface Root {
   x: number;
@@ -29,6 +30,8 @@ export interface Root {
 }
 /** How steeply the smoke rises while the wind carries it. */
 const RISE = 0.34;
+/** Meshes of its net, along it and across. */
+const NET = [8, 4] as const;
 
 export class Roots {
   count = 0;
@@ -40,8 +43,15 @@ export class Roots {
   constructor(scene: THREE.Scene, private readonly room: number, private readonly bake: Bake, order: number, wind: number) {
     const s = bake.steady ?? { x0: 0, long: 1, wide: 1, fps: 20, loop: [0, 1], dies: 0 };
     const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0, -0.5, 0, 1, -0.5, 0, 1, 0.5, 0, 0, 0.5, 0], 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
+    // A net, so that the wind can bend it (gl/wind.ts).
+    const at: number[] = [], index: number[] = [];
+    for (let j = 0; j <= NET[1]; j++) for (let i = 0; i <= NET[0]; i++) at.push(i / NET[0], j / NET[1] - 0.5, 0);
+    for (let j = 0; j < NET[1]; j++) for (let i = 0; i < NET[0]; i++) {
+      const a = j * (NET[0] + 1) + i, b = a + NET[0] + 1;
+      index.push(a, a + 1, b + 1, a, b + 1, b);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    g.setIndex(index);
     this.data = ['iAt', 'iNow', 'iHow'].map((name) => {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4);
       a.setUsage(THREE.DynamicDrawUsage);
@@ -61,11 +71,17 @@ export class Roots {
         attribute vec4 iHow; // heat, smoke, turn, earth
         uniform vec2 uWay; uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir;
         ${LIGHT_PARS}
+        ${WIND_ON}
+        varying float vLeft;
         varying vec2 vUv; varying vec3 vP; varying vec3 vSky; flat varying vec4 vNow; flat varying vec4 vHow;
         void main() {
           float along = ${s.x0.toFixed(4)} + position.x * ${s.long.toFixed(4)}, aside = position.y * ${s.wide.toFixed(4)};
           float tc = cos(iHow.z), ts = sin(iHow.z); vec2 way = vec2(uWay.x * tc - uWay.y * ts, uWay.x * ts + uWay.y * tc);
           vec3 p = iAt.xyz + vec3(way.x * along - way.y * aside, max(along, 0.0) * ${RISE.toFixed(2)}, way.y * along + way.x * aside) * iAt.w;
+          vLeft = 1.0;
+          if (uWindN > 0) { // the root itself stays where it burns: only what streams off it is blown aside
+            vec3 on = p; float free = smoothstep(0.1, 1.4, along), left = nmWindOn(on, -1.0, uWindOwner); p = mix(p, on, free); vLeft = mix(1.0, left, free);
+          }
           vUv = vec2(position.x, position.y * iNow.w + 0.5); vP = p; vNow = iNow; vHow = iHow;
           vec3 L = uAmbient * 0.36 + uSunCol * max(uSunDir.y, 0.0) * 0.36;
           vec3 m = iAt.xyz + vec3(way.x, 0.6, way.y) * iAt.w * (0.6 + position.x * 2.0);
@@ -80,6 +96,7 @@ export class Roots {
         uniform sampler2DArray tA; uniform sampler2DArray tAux; uniform sampler2D uDepth; uniform vec2 uScreen; uniform float uNear; uniform float uFar; uniform vec3 uCamPos; uniform vec3 uCamFwd;
         uniform float uEat; uniform vec2 uEatBand; uniform vec3 uEatCol;
         ${HULL_PARS}
+        varying float vLeft;
         varying vec2 vUv; varying vec3 vP; varying vec3 vSky; flat varying vec4 vNow; flat varying vec4 vHow;
         const vec2 SIZE = vec2(${s.long.toFixed(4)}, ${s.wide.toFixed(4)});
         vec2 move(vec2 e) { vec2 v = e * 2.0 - 1.0; return v * abs(v) * 30.0; }
@@ -96,6 +113,7 @@ export class Roots {
           // cream at the root, peach, salmon where it tears off
           float f = q.z * vHow.x, show = f * f / (f + 0.35), h = clamp(f * 0.42, 0.0, 1.0) * (1.0 - smoothstep(0.15, 1.3, along) * 0.55);
           vec3 fire = mix(vec3(1.0, 0.27, 0.13), mix(vec3(1.0, 0.45, 0.2), vec3(1.0, 0.62, 0.27), smoothstep(0.25, 0.7, h)), smoothstep(0.02, 0.35, h)) * min(show * 1.15, 2.1);
+          q.xyw *= vLeft;
           float a = q.y * vHow.y;
           vec3 own = mix(vec3(1.0, 0.76, 0.5), vec3(1.0, 0.68, 0.48), smoothstep(0.1, 1.1, along)) * q.w * 4.6 * vHow.x;
           vec3 c = mix(vec3(0.66, 0.65, 0.63), vec3(0.3, 0.185, 0.095), vHow.w) * (vSky * (0.35 * q.y + 0.65 * q.x) + own * q.y) * vHow.y;
@@ -115,6 +133,7 @@ export class Roots {
     this.mesh.renderOrder = order;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    feels(this.mesh);
     smokes(this.mesh, { at: 'vP' });
   }
 
