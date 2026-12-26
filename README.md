@@ -18,6 +18,10 @@ Earlier rounds, kept to compare: `salvo-round*`, `salvo-test-*`, `pot-round2-sti
 these to `tools/range/baked/fire/` before building the page. All others belong to the earlier rounds and to the thermobaric
 gun, and would only make the page larger. How each was made stands at the top of `tools/range/bake-*.cpp`.
 
+## Round 11: shadow, trails, craters, weight (2026-12-26)
+
+`rockets-11-{night,day}-far-true-1226-1814.mp4` (distance of the game, true speed), `rockets-11-night-near-quarter-1226-1814.mp4` (near, quarter speed), `rockets-11-night-far-light-quality-1226-1814.mp4` (light quality), `rockets-11-sheet-1226-1814.jpg`, `rockets-11-day-craters-1226-1814.jpg` (the ground after one salvo). Smoke throws a soft shadow by day; trails fray and later rockets tear them; craters of different size and outline; earth leaps up before the fire. The bakes `slant` and `slantb` are new. Filmed with the old body; `range-fire.html`, the light clip and the picture of the craters have body 1 already. Code: claude/weapons-fire, 5ac5231.
+
 ## New body, 1 (2026-12-26)
 
 `다연장 몸체 1 · 12-26 18-03.jpg`: the launcher on 2 x 3 tiles beside autocannon, thermite gun, its old body and the railgun; one scale from above, day over night, raised and level, turned by 45 degrees, half fired; below larger, and at the size of the game. Only the front 2 x 2 turns.
