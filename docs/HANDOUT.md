@@ -60,6 +60,7 @@ Compared with the last one, `3306320`. Its saves do not open (save version 44 in
 - **One line of notice** when the fuel lasts for less than a day; on the road the engine's share is counted too.
 - **A rig on a fuel field brings 8 an hour** instead of 6, on trial. A field still holds 480, and bare ground still gives 1.
 - **The guard of a bunker rests 6 hours,** not 2, after an ordinary raid that ended beside it.
+- **The red arrow of a raid** stands outside the whole base. When a raid came from the left it lay on the second module.
 - **The first moment of a raid** asks less of the computer.
 - The fuel in the window of the tank is a step brighter and more amber by day.
 
