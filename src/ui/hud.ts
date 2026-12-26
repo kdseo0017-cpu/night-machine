@@ -7,6 +7,7 @@ import { undoable } from '../sim/battle/commands';
 import { cropDraw } from '../sim/battle/crops';
 import { engineRate, fuelNobody, fuelRate, hasFuel, homeLine, homePower, paceHere, readFuel, standingRate } from '../sim/battle/devices';
 import { needsText } from './ammo';
+import { firstText } from './bench';
 import { capReason, moduleCap, outputOf, tierOf } from '../sim/battle/tier';
 import { fuelGoal, fuelPlan, standLeft, type FuelPlan } from '../sim/battle/era';
 import { demolishTarget, modulePrice, priceOf } from '../sim/battle/placement';
@@ -902,7 +903,7 @@ export class Hud {
         const text = t(`about.${id}`, weapon ? { range: weapon.range, heat: weapon.heatRange, min: weapon.minRange, draw: weapon.draw, burn: weapon.burnSeconds, rest: weapon.restSeconds, ...sizeOf(board, id) } : { more: Math.round(100 * (timesBed(cfg, cfg.objects[id]?.healPerHour ?? 0) - 1)), worth: cfg.items[device?.makes[0] ?? '']?.fuel ?? 0, n: device ? paceHere(board, device, device.makes[0] ?? '') : (cfg.objects[id]?.rackVolume || (cfg.objects[id]?.tankVolume ?? 0)), draw: device?.draw ?? cfg.objects[id]?.coolDraw ?? 0, per: device?.takes?.per ?? 0 }) + (device?.makes.some((item) => useless(board, item)) ? ` ${t('device.cannotBurn', { n: board.b.tier })}` : '');
         const lock = lockText(board, id);
         if (lock !== '') return `${text} ${lock}`;
-        return [text, lacksText(board, this.cost(board, id)), needsText(board, id)].filter((x) => x !== '').join(' ');
+        return [text, firstText(board, this.cost(board, id)), lacksText(board, this.cost(board, id)), needsText(board, id)].filter((x) => x !== '').join(' ');
       }
     }
   }
