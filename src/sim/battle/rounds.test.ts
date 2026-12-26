@@ -251,6 +251,36 @@ describe('who loads it', () => {
     expect(have(t, ROUND)).toBe(200);
   });
 
+  it('forgets an order to load a turret that falls before anybody has set out, and a plan when the lever calls whoever is loading', () => {
+    const t = make();
+    give(t, { tile: t.at(5, 5) }, ROUND, 200);
+    setAll(t, { armed: false });
+    const [o] = t.b.otters;
+    o!.swapping = t.seconds(8);
+    setAmmo(t, corner(t), 20);
+    t.step(load(t, o!));
+    expect(o!.errand).not.toBeNull();
+    t.step({ type: 'debug.wreck', tile: corner(t) });
+    expect(o!.errand).toBeNull();
+
+    // It loads by itself and is told to do a plan next; then the lever goes down.
+    const u = make();
+    give(u, { tile: u.at(5, 5) }, ROUND, 200);
+    give(u, { tile: u.at(5, 6) }, 'stone', 20);
+    setAll(u, { armed: false });
+    u.step({ type: 'build.place', def: 'materialRack', tile: u.at(2, 6), turned: false });
+    siege(u);
+    setAmmo(u, corner(u), 20);
+    u.until(() => loaders(u).length > 0, u.seconds(30));
+    const [x] = loaders(u);
+    u.step({ type: 'otter.do', otter: x!.id, tile: u.b.jobs[0]!.tile });
+    expect(x!.errand).toMatchObject({ at: 'job' });
+    expect(loaders(u)).toContain(x);
+    u.step({ type: 'lever.set', down: true });
+    expect(loaders(u)).toContain(x);
+    expect(x!.errand).toBeNull();
+  });
+
   it('is left to whoever was told to load it, even while that one still changes its clothes', () => {
     const t = make();
     give(t, { tile: t.at(5, 5) }, ROUND, 200);

@@ -4,7 +4,7 @@ import type { EditResult, TileIndex } from '../map/types';
 import { edited, record, ticks, touches, type Battle } from './battle';
 import { forgetTurret } from './byHand';
 import { opensWayIn, rollForHole } from './breach';
-import { dropJobsAt } from './jobs';
+import { dropJobsAt, recheckHauls } from './jobs';
 import { mountAt } from './mounts';
 import { releasePlaces } from './monsters';
 import { loseMagazine } from './rounds';
@@ -26,6 +26,7 @@ export function wreck(g: Battle, tile: TileIndex): EditResult {
   }
   delete b.doors[key];
   dropJobsAt(g, tile);
+  if (lostTurret) recheckHauls(g);
   edited(g);
   const r = record(g);
   if (r) {
