@@ -38,6 +38,11 @@ describe('the shape of the deck', () => {
     expect(covers(19, 26)).toBe(true);
   });
 
+  it('is one rectangle for a large base of three by three parts, whatever their order', () => {
+    const all = [0, 9, 18].flatMap((x) => [18, 0, 9].map((y) => part(x, y)));
+    for (const parts of [all, [...all].reverse()]) expect(rectsOf(makeHull(9, parts), 4)).toEqual([{ x: 0, y: 0, w: 27, h: 27 }]);
+  });
+
   it('is left at its edge, or where the parts that count end', () => {
     const all = (): boolean => true;
     expect(leaves(row, all, 12.5, 24.5, 1, 0)).toBeCloseTo(15.5);
