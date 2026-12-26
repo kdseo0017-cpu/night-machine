@@ -16,7 +16,7 @@ import { isBound } from '../sim/battle/travel';
 import { stepOf } from '../sim/battle/raise';
 import type { BattleState, Otter, StrikePlace } from '../sim/battle/types';
 import type { GameEvent } from '../sim/types';
-import { Camera } from './camera';
+import { Camera, outOfSight } from './camera';
 import { DIMMEST, LeverScene } from './lamps';
 import { lookOf } from './looks';
 import type { Cues } from './painter';
@@ -656,6 +656,8 @@ export class Show {
           break;
         case 'era.dark':
           this.ghosts = e.swallowed.map((at, i) => ({ x: at.x + 0.5, y: at.y + 0.5, id: i, angle: i * 2.4, age: 0 }));
+          // In the light the machine may have driven out of the picture; in the dark nothing else is left to see [ops 2026-12-26].
+          if (outOfSight(this.camera, session.board().d)) this.back(session);
           this.say(e.swallowed.length > 0 ? 'say.darkTakes' : 'say.dark', {}, true);
           this.play('collapse');
           break;
