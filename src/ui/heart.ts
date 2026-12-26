@@ -77,6 +77,7 @@ const startsNow = (session: Session, board: Board): boolean => anyWillDo(session
 /** How a generator stands that has stopped: whether the fuel aboard takes the machine to the nearest field. */
 function stoppedText(session: Session, board: Board, { startable }: GeneratorReading): string {
   const { have, need, enough } = wayOut(board);
+  if (board.b.raid && !startable) return t('fuel.stoppedRaid');
   if (anyWillDo(session, board) || need === 0) return t(startable ? 'fuel.ready' : 'fuel.stopped');
   if (need === null) return t('fuel.noField', { have });
   return enough ? t(startable ? 'fuel.leave' : 'fuel.stopped') : t('fuel.way', { have, need });
