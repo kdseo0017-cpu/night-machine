@@ -21,7 +21,7 @@ const byId = <T extends HTMLElement = HTMLElement>(id: string): T => document.ge
 /** Two closed modules side by side; each weapon has places of its own. The railgun stands behind the eastern wall. */
 const N = -Math.PI / 2;
 const PLACES: Record<Id, readonly Place[]> = {
-  rockets: [{ x: 2, y: 1, angle: N }, { x: 11, y: 1, angle: N }],
+  rockets: [{ x: 2, y: 1.5, angle: N }, { x: 11, y: 1.5, angle: N }],
   autocannon: [{ x: 7, y: 1, angle: N }, { x: 14, y: 1, angle: N }],
   thermite: [{ x: 11, y: 1, angle: N }],
   pulse: [{ x: 16.5, y: 0.5, angle: N }],
@@ -77,7 +77,7 @@ function open(): Arena {
   const block: [number, number][] = [];
   for (const [id, { count }] of here()) for (const p of spots(id, count)) {
     if (id === 'rail') for (const dx of [-2, -1, 0]) for (const dy of [-1, 0]) block.push([p.x + dx, p.y + dy]);
-    else if (mountOf(id).tiles[0] === 2) for (const dx of [-1, 0]) for (const dy of [-1, 0]) block.push([p.x + dx, p.y + dy]);
+    else if (mountOf(id).tiles[0] === 2) for (const dx of [-1, 0]) for (let dy = 0; dy < mountOf(id).tiles[1]; dy++) block.push([p.x + dx, p.y - mountOf(id).tiles[1] / 2 + dy]);
   }
   const plan: Plan = {
     modules: [{ x: 9, y: 0, closed: true }], blocks: block, quiet: true, shove: 1,
