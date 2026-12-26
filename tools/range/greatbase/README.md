@@ -77,8 +77,6 @@ growing room, the stern without light, the ship under way (`--skies=day --warm=7
 
 - The look knows a hull as four rectangles at most, the battleship needs more; the ground beside what is missing goes dark. For
   this page alone the build raises the number (`MAX_HULL`, tools/build.mjs).
-- The beam lays an earlier copy of the picture over a square of 88 tiles, which takes away what other weapons light there. Here it
-  only darkens where it does nothing else (`bleach` in `greatbase.ts`).
 - Every monster stands a little aside from its tile (`walls`), or a crowd at a wall looks like a grid.
 - What still bends the picture over the deck (smoke, dust, heat) leaves it as it is (`stiffen`); the weapons' waves do so by themselves.
 - The weapons fire at set moments so that one still shows several at once.

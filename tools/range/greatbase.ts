@@ -213,15 +213,6 @@ function stiffen(): void {
   const mend = (m: unknown): void => {
     if (!(m instanceof THREE.ShaderMaterial) || done.has(m)) return;
     done.add(m);
-    if (m.name === 'bleach') {
-      // The beam lays an earlier copy of the picture over a square of 88 tiles, and what the other weapons have lit since then
-      // is gone in it, up to a hard edge. Here it only darkens where it does nothing else.
-      const last = /gl_FragColor = vec4\(bare \* \(1\.0 - ([^;]+)\), 1\.0\);/;
-      if (!last.test(m.fragmentShader)) throw new Error('greatbase: the beam bleaches in another way');
-      m.fragmentShader = m.fragmentShader.replace(last, `float own = smoothstep(0.0, 0.12, k + abs(push) + dust + ash), dim = $1 * smoothstep(43.0, 30.0, r), all = 1.0 - (1.0 - own) * (1.0 - dim);
-        gl_FragColor = vec4(bare * own * (1.0 - dim) / max(all, 1e-3), all);`);
-      m.needsUpdate = true;
-    }
     if (/texture2D\(tUnder, /.test(m.fragmentShader)) m.fragmentShader = STILL + m.fragmentShader.replace(/texture2D\(tUnder, /g, 'unbent(tUnder, ');
     else if (m.fragmentShader.includes('return vUv + k * ')) m.fragmentShader = STILL + m.fragmentShader.replace('return vUv + k * ', 'return vUv + k * (1.0 - deckAt(vUv)) * ');
     else return;
