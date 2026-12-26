@@ -26,6 +26,8 @@ gun, and would only make the page larger. How each was made stands at the top of
 
 `다연장 몸체 5 · 12-26 21-05.jpg`: two long pods of six tubes, left and right of a low narrow core. One scale from above, day over night: autocannon, thermite gun, body 4, the railgun (its final body, 82e821a), body 5 at rest and raised, at 45 degrees, half fired; below larger, and at the size of the game. A still of the model only: the salvo is not fitted to it yet, `range-fire.html` still has body 4.
 
+`다연장 몸체 5 두 폭 · 12-26 21-17.jpg`: 2.4 against 2.0 tiles over both pods, at the size of the game and larger, day and night, beside the thermite gun's body 4 and the railgun. With 2.0 two launchers side by side do not cut while they look straight ahead.
+
 ## Round 12: the body with its roof open, filmed (2026-12-26)
 
 `다연장 12 몸체 · 12-26 19-34.jpg`: level and raised, day over night, the railgun between them, one scale. `rockets-12-{night,day}-far-true-1226-2003.mp4` (distance of the game, true speed), `rockets-12-{night,day}-near-quarter-1226-2003.mp4` (the field, quarter speed), `rockets-12-night-launcher-quarter-1226-2003.mp4` (the launcher itself, quarter speed). New against round 11: the body, and the smoke after the last blow. `range-fire.html` is the page they were filmed from. Code: claude/weapons-fire, e5a7915.
