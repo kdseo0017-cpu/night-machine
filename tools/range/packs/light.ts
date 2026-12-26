@@ -345,8 +345,8 @@ export class LightGuest implements Guest {
     if (this.weapon === 1) {
       const { x, y, on, off } = this.great.standing;
       this.laid = this.great.matter(this.cloud, this.bake, where.calm) || path.used;
-      const lost = on < 0 ? 0 : 0.92 * smooth(on / 0.08) * (1 - smooth(off / 0.25));
-      if (this.bleach.show(x, y, lost, this.great.fronts(where.calm), this.great.dusk, smooth(on / 1.6))) this.laid = true;
+      const lost = on < 0 ? 0 : this.great.pale * smooth(on / 0.08) * (1 - smooth(off / 0.25));
+      if (this.bleach.show(x, y, lost, this.great.fronts(where.calm), this.great.dusk, this.great.spread)) this.laid = true;
       if (this.glare.show(this.great.lenses)) this.laid = true;
       const up = this.great.rising;
       if (!up) this.shaft.hide();

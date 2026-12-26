@@ -100,7 +100,7 @@ const FRAG = /* glsl */ `
   void main() {
     vec2 p = vP; float f = uMix.x;
     if (uWhite > 0.0) p.x *= 1.0 + 0.07 * (nz(vec2(uAge * 7.0, 3.0 + p.y * 0.2 + uAge * 5.0)) - 0.5) * exp(-p.x * p.x / 9.0) * smoothstep(0.0, -3.0, p.y);
-    vec2 still = p; // the white of a low foot stands still in it: its broad edge going to and fro would be a flash with every blow
+    vec2 still = p;
     // every blow drives the vapour round the foot outward, and it falls back
     if (uWhite > 0.0) { float r = length(p) * (1.0 + 0.3 * (nz(p * 0.6 + 7.0) - 0.5)); p *= 1.0 - 0.17 * uBreath * smoothstep(2.0, 4.0, r) * smoothstep(-6.0, -2.0, p.y); }
     vec4 a0, b0, x0, a1, b1, x1; vec2 h0, h1;
@@ -158,12 +158,12 @@ const FRAG = /* glsl */ `
       if (uAge < 0.7) { float r = length(p), a = atan(p.y, p.x), n = nz(vec2(a * 1.6 + 20.0, r * 0.7 - uAge * 12.0)) * 0.45 + nz(p * 1.5 * (1.0 - 0.6 * uAge) + 40.0) * 0.35 + nz(p * 3.7 + 9.0 - uAge * 5.0) * 0.2; float torn = mix(1.0, smoothstep(0.2, 0.8, n + 0.4 * (1.2 - r)), smoothstep(0.7, 0.35, uAge) * smoothstep(-3.5, -1.0, p.y)); f3 *= torn; c *= 0.75 + 0.25 * torn; }
       // when the light goes, all of it goes at once
       float burns = smoothstep(5.04, 5.0, uAge); f3 *= burns;
-      // the light comes slantwise from somewhere else: only its foot burns here, a ragged white mound, and nothing climbs
-      float low = 1.0; if (uFoot > 0.0) { low = smoothstep(-3.6, -1.2, still.y + 1.6 * (nz(still * 0.9 + vec2(0.0, uAge * 1.1)) - 0.5)) * smoothstep(3.3, 1.2, length(still) / uFoot + 1.0 * (nz(still * 1.3 + uAge * 0.8) - 0.5)); f3 *= low; }
+      // the light comes slantwise from somewhere else and burns in the ground itself: here is only the vapour of it
+      float low = 1.0 - step(1e-3, uFoot); f3 *= low;
       vec3 s3 = f3 * f3 / (f3 + uToe) * uMix.z;
       // It wells up out of the ground on a broad foot, narrows as it climbs, and is lost in the dark. Solid white only low down and in its heart;
       // toward its edge it is torn into strands of unequal width with dark between them, which climb faster the higher they are.
-      float up = max(0.0, -p.y), late = smoothstep(1.0, 4.8, uAge), wide = mix(2.6, 1.45, smoothstep(0.0, 6.5, up)) * (1.0 - 0.2 * late), e0 = mix(abs(p.x), length(vec2(still.x, min(still.y, 0.0) * 0.8)) + 0.9 * (nz(still * 0.8 + vec2(11.0, uAge * 0.8)) - 0.5), step(1e-3, uFoot)) / wide, core = smoothstep(1.4, 0.95, e0) * smoothstep(2.4, 0.9, p.y) * burns * low;
+      float up = max(0.0, -p.y), late = smoothstep(1.0, 4.8, uAge), wide = mix(2.6, 1.45, smoothstep(0.0, 6.5, up)) * (1.0 - 0.2 * late), e0 = abs(p.x) / wide, core = smoothstep(1.4, 0.95, e0) * smoothstep(2.4, 0.9, p.y) * burns * low;
       float y = 8.0 * log(1.0 + up / 4.0) - max(0.0, p.y) - uAge * 15.0, x = p.x / wide * 1.9 + 0.1 * sin(y * 0.5) + 0.55 * (nz(vec2(p.x * 0.8 + 3.0, y * 0.2)) - 0.5);
       float broad = nz(vec2(x * 1.3 + 17.0, y * 0.09)), mid1 = nz(vec2(x * 3.4 + 9.0, y * 0.16)), thin1 = nz(vec2(x * 8.5, y * 0.3)), knot = nz(vec2(x * 1.1 + 31.0, y * 0.42));
       float strand = broad * 0.45 + mid1 * 0.33 + thin1 * 0.22 + 0.3 * (knot - 0.5), high = smoothstep(0.5, 5.0, up), need = mix(0.3, 0.62, smoothstep(0.1, 1.05, e0)) * mix(0.45, 1.0, high);
@@ -176,7 +176,7 @@ const FRAG = /* glsl */ `
       float red = smoothstep(0.015, 0.06, e) * smoothstep(0.24, 0.1, e), blue = smoothstep(0.14, 0.3, e) * smoothstep(0.85, 0.45, e);
       float here = smoothstep(0.25, 0.65, nz(vec2(p.x * 0.8 + 3.0, p.y * 0.45 + uAge * 6.0))); red *= here; blue *= here; // now here, now there, never a drawn line
       vec2 o = vec2(p.x, p.y + 0.6) * vec2(1.0, 1.08); float far = length(o) - 4.3 - 0.5 * (nz(o * 0.6 + uAge * 0.4) - 0.5), some = smoothstep(0.46, 0.74, nz(vec2(atan(o.y, o.x) * 1.9 + 5.0, uAge * 0.7))) * smoothstep(0.1, 0.4, alpha) * smoothstep(0.3, 1.0, uAge) * smoothstep(5.0, 4.9, uAge);
-      red += some * exp(-pow((far - 0.13) / 0.09, 2.0)); blue += some * exp(-pow((far + 0.11) / 0.1, 2.0));
+      some *= low; red += some * exp(-pow((far - 0.13) / 0.09, 2.0)); blue += some * exp(-pow((far + 0.11) / 0.1, 2.0));
       c += l * thin * uSplit * (red * vec3(0.3, -0.05, -0.2) + blue * vec3(-0.2, 0.0, 0.3));
     } else c += nmHeat(clamp(heat + uMix.w + clamp(0.05 * log2((fire + 0.02) / 4.0), -0.2, 0.06), 0.0, 1.05)) * show * uMix.z;
     // the smoke lit from within: what the soot let through
@@ -188,6 +188,8 @@ const FRAG = /* glsl */ `
     float k = seen * uFade * mix(1.0, beside, uOutside);
     // where only its foot burns the vapour stays low, and climbs once the light is gone
     if (uFoot > 0.0) k *= smoothstep(-1.75, 1.75, p.y + min(4.7 + 6.5 * max(0.0, uAge - 5.0), uRoom) + 1.6 * (nz(p * 0.6 + 4.0) - 0.5));
+    // and while the light burns it is a thin veil: open over the core, in rags round it, and thinnest farther out, where the ground has to be seen
+    if (uFoot > 0.0) { float r = length(still) * uScale.x + 1.6 * (nz(still * 0.7 + vec2(3.0, uAge * 0.7)) - 0.5); k *= mix(uFoot * mix(0.12, 1.0, smoothstep(2.4, 4.4, r)) * mix(1.0, 0.45, smoothstep(4.2, 8.0, r)) * mix(0.4, 1.0, smoothstep(0.4, 2.0, uAge)), 1.0, smoothstep(5.0, 6.1, uAge)); }
     // red eyes glow through it
     vec3 behind = texture2D(tUnder, su).rgb;
     k *= 1.0 - (1.0 - uWhite) * ${BLAST_EYES} * smoothstep(0.25, 1.0, behind.r) * smoothstep(0.45, 0.2, behind.g / max(behind.r, 1e-3));
@@ -265,7 +267,7 @@ export class Cloud {
     return true;
   }
 
-  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. `foot` = 0: a column climbs out of it; else only its foot burns, so many times as broad. */
+  /** Another bake, moment by moment: `t` = its second, `fire` and `inner` = how bright its fire and the light inside its smoke are. Its light has no colour, `split` = tiles by which it is torn into colours at its edge, `self` = how strongly it lights its own smoke; that is pale rock vapour. `foot` = 0: a column climbs out of it; else the light burns in the ground, and of its vapour only this share is seen as long as it does. */
   play(x: number, y: number, z: number, t: number, scale: number, fire: number, inner: number, split: number, self: number, fade: number, foot = 0): void {
     this.mesh.visible = fade > 0.003;
     if (!this.mesh.visible) return;
