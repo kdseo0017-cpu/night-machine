@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Board } from '../../src/sim/battle/battle';
 import type { GameEvent } from '../../src/sim/types';
+import { wreckTile } from '../../src/sim/map/edit';
 import { KIT } from '../../src/ui/look/kit';
 import { shelled } from '../../src/ui/look/kit/things';
 import type { Guest, Stage } from '../../src/ui/look/fx';
@@ -16,7 +17,6 @@ import { LookPainter, PIXELS } from '../../src/ui/look/painter';
 import type { Quality } from '../../src/ui/painter';
 import { NO_SIGNS } from '../../src/ui/signs';
 import { makeMonster } from '../../src/sim/battle/monsters';
-import { wreckTile } from '../../src/sim/map/edit';
 import { Show } from '../../src/ui/show';
 import { Arena } from './arena';
 import { away, boxOf } from './greatbase/build';
@@ -256,7 +256,7 @@ function begin(): void {
     const [x, y] = k.split(',').map(Number) as [number, number];
     b.stock[String((deck.y + y) * d.width + deck.x + x)] = { ...goods };
   }
-  if (set.scene === 'breach') for (let x = 2; x <= 5; x++) wreckTile(arena.session.board().map, null, (deck.y + 17) * d.width + deck.x + x);
+  if (set.scene === 'breach') for (const x of [2, 3, 4, 5]) wreckTile(arena.session.board().map, null, (deck.y + 17) * d.width + deck.x + x);
   let i = 0;
   for (const c of Object.values(b.crops)) Object.assign(c, { sown: true, grown: (cfg.day.crops[c.def]?.hours ?? 72) * (0.62 + 0.38 * ((i++ * 0.37) % 1)) });
   paintr.dismiss();
@@ -332,7 +332,7 @@ function enter(first: boolean): void {
 }
 function giveWay(): void {
   const { b, d } = arena.session.board();
-  // Four of the crew were at the wall that broke. They give way toward the two doors and fire as they go; one holds till the others are out.
+  // Four of the crew were at the wall that broke. They give way toward the two doors and fire as they go; two hold till the others are out.
   RETREAT.forEach(([n, x, y, to, up]) => {
     const o = b.otters[n];
     if (!o) return;
@@ -341,7 +341,7 @@ function giveWay(): void {
   });
 }
 /** Which of the crew, where it stands when they come in, and where it goes. */
-const RETREAT = [[0, 4, 11, 4, 11], [1, 4, 12, 4, 9], [2, 6, 12, 9, 12], [3, 2, 12, -2, 12]] as const;
+const RETREAT = [[0, 4, 11, 4, 11], [1, 4, 12, 4, 9], [2, 6, 12, 7, 12], [3, 2, 12, -2, 12]] as const;
 
 let unseen = 0;
 function step(real: number, blind = false): void {

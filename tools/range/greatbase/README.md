@@ -69,6 +69,13 @@ The baked sheets of the weapons (`tools/range/baked/`, git-ignored) come from th
 They are unpacked by drawing them once: with `bench.dry` on before `range.ready()` all baked fire and smoke stays empty, without an error. All pictures
 up to 5-1 lack it for this reason.
 
+    node tools/range/greatbase/film.mjs <out.mp4> --to=10 --label="..."                      # the whole ship, 30 pictures a second, no sound
+    node tools/range/greatbase/film.mjs <out.mp4> --mid=31,2 --view=17 --from=4 --to=10      # the bow
+    ... --small=1                                                                          # first: a quarter as wide, and the count of great flashes
+
+A wall that falls while the picture runs leaves its place and its dust black: the stronger lights of the fight take all places
+for light. In `breach` the wall is therefore down from the start.
+
 The moment of the battle picture: `--at=4.15`; the second one: `--when=rail:4.2,rockets:0.8 --at=4.55`.
 
     node tools/range/greatbase/cost.mjs [--why]        # milliseconds of our own script for one picture
