@@ -875,7 +875,7 @@ export const battleNumbers: BattleConfig = {
       buildSeconds: 30,
       needed: true,
       onHull: true,
-      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 15, makes: ['shale'], picks: false, dishes: false, researches: false, perHour: 1, pace: {}, takes: null, parts: {}, outVolume: 75, fieldPace: 6 }, // draw [approved, for testing]
+      device: { runs: 'anchored', crewed: false, heavy: false, column: '', keepsHalf: false, recipes: null, draw: 15, makes: ['shale'], picks: false, dishes: false, researches: false, perHour: 1, pace: {}, takes: null, parts: {}, outVolume: 75, fieldPace: 8 /* [ops 2026-12-26, for testing: with 6 a base with one rig had to stand on fields for 57 % of days 1 to 24, with 8 for 40 %] */ }, // draw [approved, for testing]
     },
     smelter: {
       ...FURNITURE,

@@ -206,7 +206,7 @@ export interface Ghost {
 }
 export const GHOST_SECONDS = 3;
 /** Strokes of a rig's beam in a second of slow pumping; over a field it is as many times faster as it brings up more. [Claude, for testing] */
-export const STROKES = 0.15;
+export const STROKES = 0.12;
 
 export type Say = (key: string, values?: Record<string, string | number>, urgent?: boolean) => void;
 export type Play = (sound: SoundName, at?: Spot, power?: number, seconds?: number) => void;
