@@ -39,11 +39,14 @@ interface Settings {
   beside: boolean;
   /** Turrets, a mortar and a flamethrower of the game fire as well. */
   melee: boolean;
+  /** Of a weapon that holds a place: for how long and how far. */
+  seconds: number;
+  radius: number;
 }
 
 const weapons = packs.flatMap((pack) => pack.weapons.map((weapon) => ({ pack, weapon })));
 const first = weapons[0]!;
-const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 40, sky: 'night', quality: 'high', slow: 1, beside: false, melee: false };
+const set: Settings = { weapon: first.weapon.id, form: first.weapon.forms[0]!.id, count: 1, crowd: 40, sky: 'night', quality: 'high', slow: 1, beside: false, melee: false, ...(first.weapon.forms[0]!.numbers ?? { seconds: 3, radius: 3 }) };
 const chosen = (): { pack: Pack; weapon: Pack['weapons'][number] } => weapons.find((w) => w.weapon.id === set.weapon) ?? first;
 const form = (): Pack['weapons'][number]['forms'][number] => {
   const { forms } = chosen().weapon;
@@ -105,8 +108,6 @@ function open(): Arena {
   return made;
 }
 
-/** Those that are to stand stunned, each from its own moment on. */
-let held: { id: number; after: number; seconds: number }[] = [];
 const field: Field = {
   strike(who) {
     const { b } = arena.session.board();
@@ -131,10 +132,7 @@ const field: Field = {
       v.driven = p.angle;
     }
   },
-  stun(who) {
-    arena.stun(who);
-    for (const s of who) held.push({ ...s });
-  },
+  stun: (who) => arena.stun(who),
   kind: (id) => show.monsters.get(id)?.def,
   play: (sound, at, power = 1) => mixer.play(sound, at, power),
 };
@@ -152,6 +150,7 @@ function arm(): void {
 function aim(): void {
   const { deck } = arena.session.board().b;
   trial.set(set.weapon, form().id, spots().map((p) => ({ ...p, x: deck.x + p.x, y: deck.y + p.y })));
+  if (form().numbers) trial.numbers?.(set);
 }
 
 function settle(): void {
@@ -170,7 +169,6 @@ function centre(): void {
 }
 
 function start(): void {
-  held = [];
   arena = open();
   settle();
   aim();
@@ -181,6 +179,11 @@ function start(): void {
 function mark(): void {
   for (const e of document.querySelectorAll<HTMLButtonElement>('[data-set]')) e.classList.toggle('on', String(set[e.dataset.set as keyof Settings]) === e.dataset.to);
   byId('idea').textContent = form().idea;
+  byId('numbers').hidden = !form().numbers;
+  for (const key of ['seconds', 'radius'] as const) {
+    byId<HTMLInputElement>(key).value = String(set[key]);
+    byId(`${key}-now`).textContent = key === 'seconds' ? `${set.seconds}초` : `${set.radius}칸`;
+  }
   byId('calm').classList.toggle('on', calm);
   byId('sound').classList.toggle('on', loud);
   byId('sound').textContent = loud ? '소리 끄기' : '소리 켜기';
@@ -209,6 +212,8 @@ function change(to: Partial<Settings>): void {
     offer();
     if (!chosen().weapon.forms.some((f) => f.id === set.form)) set.form = chosen().weapon.forms[0]!.id;
   }
+  // Another form brings its own numbers, unless they are asked for as well.
+  if (set.form !== was.form) Object.assign(set, form().numbers, to);
   const other = set.quality !== was.quality;
   if (other) {
     paint.dispose();
@@ -221,6 +226,7 @@ function change(to: Partial<Settings>): void {
     arm();
   }
   if ((['weapon', 'form', 'count', 'crowd', 'quality', 'beside', 'melee'] as const).some((k) => set[k] !== was[k])) start();
+  else if (form().numbers) trial.numbers?.(set);
   if (set.count !== was.count) centre();
   mark();
 }
@@ -241,6 +247,7 @@ byId('melee').addEventListener('click', () => {
   change({ melee: !set.melee });
   byId('melee').classList.toggle('on', set.melee);
 });
+for (const key of ['seconds', 'radius'] as const) byId(key).addEventListener('input', () => change({ [key]: Number(byId<HTMLInputElement>(key).value) }));
 byId('fire').addEventListener('click', () => trial.fire());
 byId('again').addEventListener('click', start);
 byId('calm').addEventListener('click', () => {
@@ -261,10 +268,11 @@ view.addEventListener('pointerdown', (e) => {
   dragged = 0;
   view.setPointerCapture(e.pointerId);
 });
-// Pointed at a monster: that one is meant.
+// Pointed at a place, or at a monster: that one is meant.
 view.addEventListener('pointerup', (e) => {
   if (dragged > 6) return;
   const { camera } = show, x = camera.tileX(e.clientX * ratio()), y = camera.tileY(e.clientY * ratio());
+  if (trial.place) return trial.place({ x, y });
   let id = -1, best = 1.4;
   for (const [one, v] of show.monsters) {
     const far = Math.hypot(v.x - x, v.y - y);
@@ -310,14 +318,6 @@ function step(real: number, blind = false): void {
   show.camera.keepOn(width, height);
   mixer.ear = { x: show.camera.x, half: show.camera.width / show.camera.scale / 2 };
   mixer.pass(passed, set.slow);
-  for (const h of held) {
-    h.after -= passed;
-    const v = show.monsters.get(h.id);
-    if (h.after > 0 || !v) continue;
-    v.stun = Math.max(v.stun, h.seconds);
-    h.seconds = 0;
-  }
-  held = held.filter((h) => h.seconds > 0);
   show.update(session, passed);
   unseen += passed;
   if (blind) return;
@@ -356,6 +356,11 @@ if (!/[#&]film(?:&|$)/.test(location.hash)) requestAnimationFrame(frame);
   pull: (down: boolean) => arena.pull(down),
   load: (on: boolean) => trial.load?.(on),
   wind: (seconds: number, apart?: number) => trial.wind?.(seconds, apart),
+  /** Where the next ones go that nobody points, in tiles of the base; without a place they choose. */
+  mark: (x?: number, y?: number) => {
+    const { deck } = arena.session.board().b;
+    trial.mark?.(x === undefined || y === undefined ? null : { x: deck.x + x, y: deck.y + y });
+  },
   ready: () => trial.ready(),
   film: (real: number, blind = false) => {
     filming = true;

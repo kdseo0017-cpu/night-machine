@@ -2,7 +2,7 @@
  * What the shot of a weapon of the forms page adds to a picture: draw calls, triangles, textures, and the script's own time.
  * Every fifth of a second the same moment is drawn twice, with the weapons and without them (their models included).
  *
- * usage: node tools/build.mjs forms && node tools/range/cost.mjs pulse/twin [--count=1] [--quality=high] [--sky=night] [--view=27.5] [--page=dist/forms.html]
+ * usage: node tools/build.mjs forms && node tools/range/cost.mjs pulse/three [--count=1] [--quality=high] [--sky=night] [--view=27.5] [--page=dist/forms.html]
  */
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';

@@ -19,6 +19,8 @@ export interface Form {
   idea: string;
   /** Tiles along the wall, and from the outer edge of the wall inward. */
   tiles: readonly [number, number];
+  /** Of a weapon that holds a place: for how long and how far. The page lets one change both. */
+  numbers?: { seconds: number; radius: number };
 }
 export interface Weapon {
   id: string;
@@ -41,7 +43,7 @@ export interface Field {
   strike(who: readonly Struck[]): void;
   /** A shockwave runs out from there: whoever it meets is pushed `far` tiles away, less the further off, and stands dazed. */
   shove(from: { x: number; y: number }, reach: number, far: number, seconds: number): void;
-  /** Each of them stands stunned where it is from `after` seconds on, for so many seconds. Nobody is pushed. */
+  /** Each of them stops where it is from `after` seconds on, for so many seconds; the others walk round it. Nobody is pushed. */
   stun(who: readonly { id: number; after: number; seconds: number }[]): void;
   /** What kind of monster that one is, as the game's config names it. */
   kind(id: number): string | undefined;
@@ -63,6 +65,10 @@ export interface Trial extends Guest {
   ready(): boolean;
   /** The visitor points at one monster: a weapon that is told whom to strike strikes that one. */
   point?(id: number): void;
+  /** The same with a place on the map, and where it goes when nobody points (null = it chooses). */
+  place?(at: { x: number; y: number }): void;
+  mark?(at: { x: number; y: number } | null): void;
+  numbers?(size: { seconds: number; radius: number }): void;
   /** Takes out what it has loaded, or puts it in (for the tools that film). */
   load?(on: boolean): void;
   /** The first of them fires by itself after so many seconds, the others in turn (for the tools that film), `apart` seconds one after the other. */

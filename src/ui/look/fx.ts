@@ -927,7 +927,7 @@ export class LookFx {
     const { s } = this;
     let left = 220;
     for (const [id, m] of show.monsters) {
-      if (m.blink < 0 || (m.jam?.eyes ?? 1) < 0.5 || left-- <= 0) continue;
+      if (m.blink < 0 || (m.held?.eyes ?? 1) < 0.5 || left-- <= 0) continue;
       const floor = aboard.get(id);
       s.from(floor === undefined);
       if (floor !== undefined) {
@@ -949,7 +949,7 @@ export class LookFx {
     s.from(true);
     let left = 160;
     for (const [id, m] of show.monsters) {
-      if ((m.act !== 'walk' && m.act !== 'push') || m.jam || left-- <= 0) continue;
+      if ((m.act !== 'walk' && m.act !== 'push') || m.held || left-- <= 0) continue;
       const n = m.act === 'walk' && show.monsters.size < 90 ? 2 : 1;
       const v = m.act === 'walk' ? 2 : 0.2;
       for (let i = 0; i < n; i++) {

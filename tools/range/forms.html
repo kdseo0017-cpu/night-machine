@@ -26,6 +26,9 @@ button:focus-visible { outline: 2px solid #ff9a2e; outline-offset: 1px; }
 button:disabled { opacity: 0.4; cursor: default; }
 button.on { border-color: #ff9a2e; color: #ffd9a8; background: #3a2c1b; }
 #fire { background: #4a2f16; border-color: #a8641f; }
+#numbers label { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+#numbers input { flex: 1; min-width: 0; accent-color: #ff9a2e; }
+#numbers span { width: 46px; text-align: right; }
 p { margin: 8px 0 0; color: #98a5ae; font-size: 13px; }
 </style>
 </head>
@@ -37,6 +40,10 @@ p { margin: 8px 0 0; color: #98a5ae; font-size: 13px; }
     <div class="row two" id="weapons"></div>
     <div class="row" id="forms"></div>
     <p id="idea"></p>
+    <div id="numbers">
+      <label>시간 <input id="seconds" type="range" min="1" max="8" step="0.5"><span id="seconds-now"></span></label>
+      <label>반경 <input id="radius" type="range" min="1.5" max="4.5" step="0.5"><span id="radius-now"></span></label>
+    </div>
     <div class="row" id="counts"></div>
     <div class="row">
       <button data-set="crowd" data-to="40">괴물 40</button>
