@@ -10,8 +10,9 @@ Kept with every merge into `claude/build-3-play-notes`, the trunk of build 3. Ev
 
 ## Next file
 
-Compared with the last one, `c69cc1e`. Its saves do not open (save version 33 instead of 30: where each monster means to strike follows a new rule, every otter remembers whom it was told to shoot at, and goods never lie on what is built).
+Compared with the last one, `c69cc1e`. Its saves do not open (save version 34 instead of 30: where each monster means to strike follows a new rule, every otter remembers whom it was told to shoot at, and goods never lie on what is built).
 
+- **The otters' gun is a basic turret in the hand:** a shot every 0.5 s instead of every second, and 10 tiles of range instead of 8. How often it hits is still a matter of the skill. NOT READY FOR A FILE YET: the raids are too easy with it until the lab's sizes are in.
 - **Goods that lie where something is to be built are carried away first,** by the otters and by themselves, to a rack with room or to free floor. When there is no place at all the plan waits and says so. The harvest now lies beside its mushroom rack, not on it, so a base with many of them needs some floor or a rack nearby.
 - **An otter in combat gear can be told whom to shoot at:** choose it, right click on a monster, and it fires at that one from where it stands until it is dead or out of range. The same click again lets it aim by itself. A right click on a place still sends it there; the words at the mouse say which it will be.
 - **A left click on a thing means that thing alone,** also while an armed otter is selected: its window opens and the otter is let go. Bare floor on the deck still changes nothing. The button "do this first" in the window of a thing is gone, since no otter stays selected beside it; the right click on the thing does the same.
