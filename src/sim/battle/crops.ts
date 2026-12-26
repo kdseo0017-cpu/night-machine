@@ -48,15 +48,23 @@ export function cropCalls(g: Board, tile: TileIndex): boolean {
   const def = crop && g.cfg.day.crops[crop.def];
   if (!crop || !def) return false;
   if (!crop.sown) return true;
-  const gives = cropGives(g.cfg, crop);
-  if (crop.now ? gives === 0 : !isRipe(g, tile)) return false;
+  if (crop.now ? cropGives(g.cfg, crop) === 0 : !isRipe(g, tile)) return false;
   if (crop.work > 0) return true;
   // What others are about to harvest counts as well.
   const coming = g.b.otters.reduce((sum, o) => sum + (o.plot >= 0 && o.plot !== tile && g.b.crops[String(o.plot)]?.def === crop.def && isRipe(g, o.plot) ? def.yield : 0), 0);
   if (!crop.now && onHand(g, def.item) + coming >= cropGoal(g, crop.def)) return false;
+  return harvestFits(g, tile);
+}
+
+/** Is there room to lay down what a crop gives now? Without it nobody begins to harvest it. */
+export function harvestFits(g: Board, tile: TileIndex): boolean {
+  const crop = g.b.crops[String(tile)];
+  const item = g.cfg.day.crops[crop?.def ?? '']?.item;
+  if (!crop || item === undefined) return false;
+  const gives = cropGives(g.cfg, crop);
   let fits = 0;
   for (const t of spread(g, tile)) {
-    fits += room(g, { at: 'tile', id: t }, def.item);
+    fits += room(g, { at: 'tile', id: t }, item);
     if (fits >= gives) return true;
   }
   return false;

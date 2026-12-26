@@ -1,7 +1,7 @@
 /** Racks for crops on the screen: one in the place of another, and the button to harvest at once (docs/design/otters-day.md, 12 and 17). */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { battleConfig } from '../config';
-import { cropGives, newCrop } from '../sim/battle/crops';
+import { cropGives, harvestFits, newCrop } from '../sim/battle/crops';
 import { cropProblem } from '../sim/battle/placement';
 import type { GameCommand } from '../sim/types';
 import { Controls } from './controls';
@@ -75,6 +75,25 @@ describe('harvesting at once from the card of a rack', () => {
     const from = Array.from({ length: MUSHROOM.hours }, (_, h) => h).find((h) => cropGives(board().cfg, { ...newCrop('mushroom'), sown: true, grown: h }) > 0)!;
     expect(buttons(tiles[0]).map((x) => x.off)).toEqual([true]);
     expect(panelHtml(session, board(), tiles[0], false)).toContain(t('crop.tooSoon', { n: from - 1 }));
+  });
+
+  it('says that there is no room to lay it down instead of promising a harvest', () => {
+    const { session, board, tiles, grow, buttons } = setup();
+    const [a, b] = tiles;
+    grow(a, 'mushroom', MUSHROOM.hours - 20);
+    grow(b, 'mushroom', MUSHROOM.hours);
+    const says = (tile: number): string[] => (['crop.ordered', 'crop.noRoom'] as const).filter((key) => panelHtml(session, board(), tile, false).includes(t(key, { n: cropGives(board().cfg, board().b.crops[String(tile)]!) })));
+    expect([says(a), says(b)]).toEqual([[], []]);
+    session.send(buttons(a)[0]!.send);
+    session.frame(1 / 30);
+    expect(says(a)).toEqual(['crop.ordered']);
+    // Every tile on which something could lie is full.
+    const { cfg, d } = board();
+    const stone = Math.ceil((10 * cfg.goods.floorVolume) / cfg.items.stone!.volume);
+    d.deck.forEach((on, tile) => on === 1 && !board().b.crops[String(tile)] && (board().b.stock[String(tile)] = { stone }));
+    board().b.objectsRev++;
+    // The ripe one waits for the same reason, though nobody has ordered it.
+    expect([harvestFits(board(), a), says(a), says(b)]).toEqual([false, ['crop.noRoom'], ['crop.noRoom']]);
   });
 
   it('taking the rack down names the pieces that come out', () => {

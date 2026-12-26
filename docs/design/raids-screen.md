@@ -134,14 +134,14 @@ One table, one place in the code. "To 1×" means: a faster speed drops to 1×; a
    *Changed from the old game, where each order moved the game on by one tick: with thirty orders the crew walked for a second.*
 3. *(tuned)* A window that covers the base (result, help, later research, equipment, work table, saves, settings) pauses the game and gives back speed and pause as they were; if it was paused before, it stays paused. The small panel beside a clicked thing does not pause.
    *Changed from the old game: there nearly everything was a large window; because the new screen works with small panels, and pausing at every click would chop the game up.*
-4. *(old)* ESC and a right click without dragging undo one step at a time, the first that fits: aiming or a chosen tool, then the panel or window opened last, then the selection.
-5. *(old)* Overload guard: if working out the ticks of one frame takes more than 8 ms three frames in a row *[for testing]*, the speed drops one step, once, with a short line saying why. One frame below 8 ms, or a pause, resets the count. It never goes below 1× and never climbs back by itself.
+4. *(old)* ESC and a right click without dragging undo one step at a time, the first that fits: aiming or a chosen tool, then the panel or window opened last, then the selection. *(Changed 2026-12-25: with an otter selected a right click is an order and no longer deselects. See DECISIONS "2026-12-25 (addendum 37) — notes of the director while playing build 3, light versions 3 to 7".)*
+5. *(old)* Overload guard: if working out the ticks of one frame takes more than 8 ms three frames in a row *[for testing]*, the speed drops one step, once, with a short line saying why. One frame below 8 ms, or a pause, resets the count. It never goes below 1× and never climbs back by itself. *(Changed 2026-12-25: the limit counts the time of one picture, not the share, and is being mended. See DECISIONS "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)*
    Measured with build 1 as it stood on 2026-12-22 on the test computer, not on the director's laptop: one tick with 200 monsters takes 0.14 ms in the middle and 0.9 ms in the slowest hundredth, so 12× (6 ticks a frame) stays well below the limit.
 6. *(old)* A frame never catches up on more than 250 ms of real time (a shorter limit is fine). Time spent in another window is not made up.
 
 ### 1.8 Alarms: one stack
 
-1. *(old)* All alarms stand in one place, in one fixed order, top to bottom:
+1. *(old)* All alarms stand in one place, in one fixed order, top to bottom: *(Changed 2026-12-25: letters for single events at the top right, the list of lasting states below them. See DECISIONS "2026-12-25 (addendum 39) — the baseline for the whole screen".)*
    **dark era > raid > otter down > lever still down > fuel > food > cold racks and power > otters' state > the rest.** Event chips stand below all of them.
 2. *(old)* **State chips** show something that is true now. They come and go with it, cannot be closed, and do not count toward the limit of rule 5.
 3. *(old)* A click on any chip moves the view to the place and selects what is there. No chip offers to solve the problem, except **Depart**, **Raise** (the player's own levers).
@@ -175,9 +175,9 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 
 ### 1.9 What is always there, and panels
 
-1. *(decided)* One line always shows the time until the dark (or the light) and the hours of fuel, generator and racks apart.
+1. *(decided)* One line always shows the time until the dark (or the light) and the hours of fuel, generator and racks apart. *(Changed 2026-12-25: the time to the dark and the hours of fuel stand with the clock. See DECISIONS "2026-12-25 (addendum 39) — the baseline for the whole screen".)*
 2. *(old)* Basic text is one or two lines. Formulas and causes stand behind a further click.
-3. *(old)* Before a choice that costs something, the cost is shown; the choice is never blocked for it. In build 1: standby power before and after placing a turret (decided), materials given back when demolishing, seconds for folding and lowering, and what stops when the lever goes down. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)*
+3. *(old)* Before a choice that costs something, the cost is shown; the choice is never blocked for it. In build 1: standby power before and after placing a turret (decided), materials given back when demolishing, seconds for folding and lowering, and what stops when the lever goes down. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)* *(Changed 2026-12-25: the bar counts what each turret draws in firing. See DECISIONS "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)*
 4. *(old)* The screen never judges by itself. Whether a tile can be built on, whether a raid is on, whether fuel lasts: the screen asks the function the game itself uses. One question has one function, for every place that shows it.
 5. *(old)* A click picks the first of these on a tile: otter, turret, machine or furniture, goods on the floor or in a rack, wall or door, floor. A second click on the same thing, or a click on empty ground, closes the panel. *(Changed 2026-12-23, director:)* a second click on the same place goes on to what lies under it, and from the floor back to the top; an otter in a bed is picked anywhere on its body.
 6. *(old)* A panel shows only what can be done with that thing right now. If something is not possible, it says why.
@@ -256,7 +256,7 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
 1. *(old)* Colour of the mood wherever it is shown: gold from 80, emerald from 60, light grey from 40, dark orange from 20, crimson below, slowly pulsing (2 s there and back).
 2. *(old)* Face on the otter's body, the first that fits: down = unchanged; **warning** = lowest mood step, starving or (build 4) in pain; **tired** = sleepy or exhausted; **happy** = mood above 50 (50 is not); **calm**.
 3. *(tuned)* One small mark over the otter for its most urgent need: hunger below 15 counts 1 − hunger ÷ 15, rest below 10 counts 1 − rest ÷ 10, the larger wins, equal goes to hunger.
-   *Changed from the old game: the mark sat on a permanent row of portraits; because the default screen shows almost nothing permanently, so it moves to the otter itself. The mark for heat and cold falls away.*
+   *Changed from the old game: the mark sat on a permanent row of portraits; because the default screen shows almost nothing permanently, so it moves to the otter itself. The mark for heat and cold falls away.* *(Changed 2026-12-25: a bar of otters stands at the top again. See DECISIONS "2026-12-25 (addendum 39) — the baseline for the whole screen".)*
 4. *(old)* A click on an otter shows its mood, the level it is drifting to and in which direction, every cause that is not zero, and for causes that end the hours left, rounded up. Then hunger, rest, exhaustion, what it is doing, and its two switches.
 5. *(old)* Switching an otter to overwork or sparing food says in one line what it costs before the click, and is not blocked.
 
@@ -474,7 +474,7 @@ Rules to take out again when the thing itself is decided.
 - The combat preparation window, the commander's chosen formation, evacuation: replaced by the lever, the firing steps and "fall back inside".
 - The three pulses as they were, their battery and waiting times: the shelf rules take their place.
 - Views for power lines and temperature, the outdoor temperature, the climate mark: nothing of the kind exists here.
-- Phone things: portrait row, long press, swiping chips away, throwing the map, vibration, the notice to turn the phone.
+- Phone things: portrait row, long press, swiping chips away, throwing the map, vibration, the notice to turn the phone. *(Changed 2026-12-25: the bar of otters at the top is part of the screen again. See DECISIONS "2026-12-25 (addendum 39) — the baseline for the whole screen".)*
 
 ## Awkward sequences, followed to their end
 

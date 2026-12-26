@@ -1,17 +1,20 @@
 /** The generator's card: what its two bars show is what the rules give (docs/DECISIONS.md, 2026-12-25, addendum 40). */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Board } from '../sim/battle/battle';
-import { homePower } from '../sim/battle/devices';
+import { heartOf, homePower } from '../sim/battle/devices';
 import { objectDef } from '../sim/battle/derive';
+import { readGenerator } from '../sim/battle/generator';
 import { readPower, turretDraw } from '../sim/battle/power';
 import { outputOf } from '../sim/battle/tier';
-import { fightHtml, heartCard, homeHtml, tilesOfShare } from './heart';
+import { kw } from './bits';
+import { fightHtml, heartCard, homeHtml, lastsText, tilesOfShare } from './heart';
 import { setLang, t } from './i18n';
 import { Notes, heartTile } from './notes';
 import { Session } from './session';
 import { blocksOf, drawOf, fightShares, homeShares, statesOf, type Block, type One, type Shares } from './shares';
 import { standing } from '../sim/battle/outlook';
-import { together } from './together';
+import { spanText } from './timeWords';
+import { spanWords, together } from './together';
 import './testHouse';
 
 beforeAll(() => setLang('en'));
@@ -100,7 +103,6 @@ describe('the power in a fight', () => {
     expect(fight.asked).toBe(all);
     expect(given(fight)).toBe(Math.min(all, fight.output));
     expect(given(fight) + missing(fight)).toBe(all);
-    expect(heartCard(session, board())).toContain(t('shares.ifAll', { n: all }));
   });
 
   it('in a raid it is what happens in that tick', () => {
@@ -133,7 +135,7 @@ describe('one form for both', () => {
     const g = board();
     const fight = fightShares(g);
     const parts = (html: string): string[] => ['class="state"', 'class="bar', 'class="kinds"'].filter((x) => html.includes(x));
-    const [home, away] = [homeHtml(homeShares(g), 500, true), fightHtml(g, fight, together(g.config, fight.output, g.map.mount), 500)];
+    const [home, away] = [homeHtml(homeShares(g), 500, true, false, readGenerator(g)), fightHtml(g, fight, 500, readGenerator(g))];
     expect(parts(home)).toHaveLength(3);
     expect(parts(away)).toEqual(parts(home));
   });
@@ -166,19 +168,19 @@ describe('the turrets in the card', () => {
   /** The blocks of the turrets, with what each looks like. */
   const blocks = (html: string): string[] => [...html.slice(html.indexOf('data-keep="fight"')).matchAll(/<i class="(\w*)" style="width:calc/g)].map((m) => m[1]!);
 
-  it('tells what there is to fire with, what one of each kind draws, and how many can fire together', () => {
+  it('tells what each number of power is, and how many can fire together with what is not used and with the lever down', () => {
     const { board, card } = armed(...mixed);
     const { config, map } = board();
-    const { least, most, all, spare } = together(config, outputOf(board()), map.mount);
-    expect([least < all, all]).toEqual([true, mixed.length]);
+    const { full, home, turrets, wasted } = readGenerator(board());
     const html = card();
-    expect(html).toContain(t('shares.split', { spare }));
-    for (const def of new Set(mixed)) expect(html).toContain(t('shares.each', { n: turretDraw(config, def) }));
-    const n = t('shares.span', { least, most });
-    expect(html).toContain(t('shares.atOnce', { n, all }));
-    // The line at the top does not promise more.
-    expect(html).toContain(t('heart.butFight', { n, all }));
-    expect(html).not.toContain(t('heart.enough'));
+    expect(turrets).toBe(0);
+    for (const [key, n] of [['shares.home', home], ['shares.of', full], ['shares.fight', turrets], ['shares.unused', wasted]] as const) expect(html).toContain(t(key, { power: kw(n) }));
+    for (const def of new Set(mixed)) expect(html).toContain(t('shares.each', { power: kw(turretDraw(config, def)) }));
+    for (const [key, power] of [['shares.withRest', full - home], ['shares.withLever', full]] as const) {
+      const can = together(config, power, map.mount);
+      expect(can.least).toBeLessThan(can.all);
+      expect(html).toContain(t(key, { n: spanWords(can), all: can.all }));
+    }
     expect(html).toContain(t('shares.examples'));
     expect(blocks(html)).toEqual(mixed.map(() => ''));
   });
@@ -195,7 +197,7 @@ describe('the turrets in the card', () => {
 
   it('says so when all can fire together, without examples', () => {
     const html = armed('turret', 'mortar', 'flame').card();
-    expect(html).toContain(t('shares.together'));
+    expect(html).toContain(t('shares.withLeverAll'));
     expect(html).toContain(t('heart.enough'));
     expect(html).not.toContain(t('shares.examples'));
   });
@@ -217,6 +219,82 @@ describe('the turrets in the card', () => {
     expect(card()).toContain(t('shares.now', { n: 0 }));
     expect(card()).not.toContain('class="bad">');
   });
+
+  it('shows in peace too what fires with the power that is not used', () => {
+    const { board, card, walls } = armed(...mixed);
+    const { b } = board();
+    b.aiming = { [walls[0]!]: { onSince: 1 } as (typeof b.aiming)[string] };
+    expect(b.raid).toBeNull();
+    expect(blocks(card()).filter((x) => x === 'fires')).toHaveLength(1);
+    expect(card()).toContain(t('shares.now', { n: 1 }));
+  });
+});
+
+describe('the fuel in the card', () => {
+  /** The generator has stopped, with so much in it, and with nothing else in the base unless `rest`. */
+  const stopped = (inside: number, rest: boolean) => {
+    const { session, board } = game();
+    const { b } = board();
+    if (!rest) for (const goods of [...Object.values(b.stock), ...b.objects.map((o) => o.holds)]) delete (goods as Record<string, number>).shale;
+    heartOf(board())!.holds = inside > 0 ? { shale: inside } : {};
+    Object.assign(b.fuel, { running: false, fire: 0 });
+    session.sim.dropDerived(session.world);
+    return { session, board, html: heartCard(session, board()) };
+  };
+  const button = (html: string): string => /<div class="start"><button[^>]*>/.exec(html)![0];
+
+  it('a stopped generator comes first, with one button, and no shares of a power that is not there', () => {
+    const { session, board, html } = stopped(40, true);
+    expect(html).toContain(`<div class="bad">${t('fuel.ready')}</div><div class="start">`);
+    expect(html).toContain(t('generator.start'));
+    expect(button(html)).not.toContain('disabled');
+    expect(html).not.toContain('class="shares');
+    session.send({ type: 'generator.start' });
+    session.frame(1 / 30);
+    expect(heartCard(session, board())).not.toContain('class="start"');
+  });
+
+  it('without fuel the button says what is missing', () => {
+    const dry = stopped(0, false).html;
+    expect(button(dry)).toContain('disabled');
+    expect(dry).toContain(t('generator.noFuel'));
+    expect(dry).toContain(t('fuel.stopped'));
+    const { board, html } = stopped(0, true);
+    expect(readGenerator(board()).fuels[0]!.elsewhere).toBeGreaterThan(0);
+    expect(html).toContain(t('generator.awaits'));
+  });
+
+  it('the notice about fuel for less than a day stands once, leads there, and goes with more fuel', () => {
+    const { session, board } = stopped(0, false);
+    const { b, cfg } = board();
+    b.fuel.running = true;
+    const notes = new Notes();
+    const told = (hours: number) => {
+      heartOf(board())!.holds = { shale: Math.ceil(hours * readGenerator(board()).burns) };
+      return notes.chips(session, board()).filter((c) => c.id === 'fuelLow');
+    };
+    const { noticeHours } = cfg.fuel;
+    expect(told(noticeHours + 1)).toEqual([]);
+    const first = told(noticeHours - 1);
+    expect(first).toEqual([expect.objectContaining({ tile: heartTile(board()), text: t('chip.fuelLow') })]);
+    expect(told(noticeHours - 3)).toEqual(first);
+    expect(told(noticeHours + cfg.era.shortAgainHours + 1)).toEqual([]);
+  });
+
+  it('both fuels and the choice between them come with the tier that takes both', () => {
+    const { session, board } = game();
+    expect(heartCard(session, board())).not.toContain('fuel.choose');
+    board().b.tier = 2;
+    session.sim.dropDerived(session.world);
+    const html = heartCard(session, board());
+    for (const x of ['rawOnly', 'refinedFirst'] as const) expect(html).toContain(t(`fuel.choose.${x}`));
+    for (const { item, inside, elsewhere } of readGenerator(board()).fuels) expect(html).toContain(t('fuel.held', { name: t(`item.${item}`), n: inside, more: elsewhere }));
+  });
+
+  it('says days and hours, and the whole only where it is more', () => {
+    expect(lastsText({ hours: { store: 30.9, aboard: 50 } })).toBe(t('fuel.lasts', { left: spanText(30), all: spanText(50) }));
+    expect(lastsText({ hours: { store: 30.2, aboard: 30.8 } })).toBe(t('fuel.lastsOnly', { left: spanText(30) }));
+  });
 });
 
 describe('the card', () => {
@@ -235,6 +313,10 @@ describe('the card', () => {
     const alarm = () => new Notes().chips(session, board()).find((c) => c.id === 'raid')!;
     expect(alarm()).toMatchObject({ tile: heartTile(board()), urgent: true });
     expect(alarm().text).toContain(t('chip.unarmed'));
+    // One that has stopped leaves nothing over.
+    session.world.state.battle!.fuel.running = false;
+    expect(alarm().text).not.toContain(t('chip.unarmed'));
+    session.world.state.battle!.fuel.running = true;
     session.send({ type: 'lever.set', down: true });
     session.frame(1 / 30);
     expect(alarm()).toMatchObject({ urgent: false });

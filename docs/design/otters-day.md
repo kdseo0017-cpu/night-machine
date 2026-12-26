@@ -283,7 +283,7 @@ Who helps, carrying, beds for patients, feeding and getting up are in the body d
 12.5a **A crop that is not ripe is worth something** *(director 2026-12-26: in proportion to how far it has grown, but clearly less than that)*. Harvested before it is ripe it gives half of the share that has grown, in whole pieces, rounded down *[half: for testing]*. A mushroom rack gives 1 from 24 h and 2 from 48 h on, and all 6 when it is ripe after 72 h; potatoes 1 from 39 h and 2 from 77 h on, 5 when ripe after 96 h. So waiting always yields more an hour. A withered crop counts by what is left of it.
 
   - Whoever takes a rack down, or builds another in its place, takes the crop with it: all of a ripe one, that share of one that is not. A cancelled order gives nothing.
-  - **Harvest now:** the card of a rack has a button that has it harvested as it is, by whoever grows, in the time of a harvest; then it is sown again. It says what that gives and what waiting would give. The same button takes it back. A ripe rack that waits because there is enough is harvested by it as well.
+  - **Harvest now:** the card of a rack has a button that has it harvested as it is, by whoever grows, in the time of a harvest; then it is sown again. It says what that gives and what waiting would give. The same button takes it back. A ripe rack that waits because there is enough is harvested by it as well. *(Added 2026-12-26 [ops, for testing]:)* such an order goes before all other work of the table for every otter whose growing mark is not ✕, one otter for each rack, also when it is at something else; a load in its paws and a dish that has been begun are finished first, and whoever digs outside fills its load. Needs, a fight, an order by hand and mending after a raid come before it. When there is no room to lay the harvest down the order waits, and the card says so.
 
 12.5b **One crop in the place of another** *(director 2026-12-26)*. A rack for one crop that is ordered over a rack for another takes its place: the same otter takes the old one down and builds the new one. The old one grows on, and is sown and harvested, until everything the new one needs is there; nothing is given up in a raid. This holds among racks for crops only: everything else that stands is refused as before (`work-goods-building.md`, 8.23).
 
@@ -410,7 +410,7 @@ Both stand in the work document: the stroll to an ordinary meal or to bed (12.3)
 
 15.2 Green from 3 days, yellow below 3, red below 1. (old)
 
-  *Known and left as it is: the default stock (9 meals, 24 mushrooms) swings around 3 days, so with six tiles the number is yellow on about half of the nights. Whoever wants more raises the targets. If yellow stops meaning anything in play, 2 days, the length of the dark era, is the next value to try.*
+  *Known and left as it is: the default stock (9 meals, 24 mushrooms) swings around 3 days, so with six tiles the number is yellow on about half of the nights. Whoever wants more raises the targets. If yellow stops meaning anything in play, 2 days, the length of the dark era, is the next value to try.* *(Changed 2026-12-25: there is no default stock of meals. See DECISIONS "2026-12-25 (addendum 34) — build 3 with shelled monsters played: corner turrets, no stock targets, fronts of machines, a light version".)*
 
 15.3 The food crisis notice comes when the food lasts less than 1 day (exact value) and goes at 1.2 days. (tuned)
 

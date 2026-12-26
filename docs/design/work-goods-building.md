@@ -362,6 +362,7 @@ The old game had nothing like it; only the rules for plans and carrying apply.
    | 12 | giving the gear back | 13.7 |
    | 13 | ordinary meal | otters' day 7 |
    | 14 | ordinary sleep, rest cure | otters' day 5.6, 6.8 |
+   | 14a | a crop that the player wants harvested now ([ops 2026-12-26, for testing]) | otters' day 12.5a |
    | 15 | the table; since build 3 the workbench and the refinery are in its crafting column, the research bench in its research column | 1, 2 |
    | 16 | going to bed early for the watch of a dark night | otters' day 5.15 |
    | 17 | passing the time, posts on the road (decided 2026-12-24) | 12.8, 12.9 |

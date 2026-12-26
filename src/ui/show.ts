@@ -400,8 +400,9 @@ export class Show {
     const was = { x: camera.x, y: camera.y };
     Object.assign(camera, { x, y }).keepOn(map.width, map.height);
     const to = { x: camera.x, y: camera.y, view: camera.view };
+    // What it is sent to counts from now on, not what it passes on the way.
+    this.lost = !camera.sees(session.board().d.box);
     this.motion.send(Object.assign(camera, was), to);
-    this.touched = true;
   }
 
   /** The player drags the view, by pixels of the picture. */
@@ -426,9 +427,13 @@ export class Show {
   private follow(session: Session, b: BattleState, box: Board['d']['box'], real: number): void {
     const { camera, motion } = this;
     if (!underWay(b)) this.along = false;
-    // One that is out of the picture drags nothing along, until the player has it back in the picture or it is whole in it by itself.
-    if (camera.sees(box)) this.lost &&= !this.touched && !camera.sees(box, true);
-    else if (!motion.gliding) this.lost = true;
+    // One that is out of the picture drags nothing along, until the player has it back in the picture or it has come well
+    // into it by itself: whole, or with its middle if it is too large for the window.
+    if (!motion.gliding) {
+      const middle = { x: box.x + box.w / 2, y: box.y + box.h / 2, w: 0, h: 0 };
+      if (!camera.sees(box)) this.lost = true;
+      else if (this.touched || camera.sees(box, true) || (!camera.fits(box) && camera.sees(middle, true))) this.lost = false;
+    }
     if (this.lost) this.along = false;
     this.touched = false;
     const { x, y } = camera;

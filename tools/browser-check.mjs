@@ -1506,7 +1506,7 @@ await speed(1);
 await generator();
 const gives = await text('#info .shares.home .state span');
 const { output } = await page.evaluate(() => globalThis.nightMachine.calendar());
-expect(gives.endsWith(`/ ${output} kW`), `the card of the generator shows what it gives now (${gives})`);
+expect(gives === `전체 ${output}kW`, `the card of the generator shows what it gives now (${gives})`);
 // Tier 2 burns both fuels, and the card has the choice which one first.
 await debug({ type: 'debug.goods', item: 'chemfuel', amount: 60 });
 await press('#info [data-ask="fuelChoice"]:not(.on)');
@@ -1749,9 +1749,7 @@ expect((await battle()).leverDown, 'the lever is down');
 await closeCard();
 await toMachine();
 await wait(2500);
-// A turret draws nothing until it has a target: the bar is empty before the first of them comes near.
-const aimed = Object.keys((await battle()).aiming).length;
-expect((await page.isVisible('#load .bar')) && (await page.locator('#load .bar i').count()) === aimed && (await text('#load')).trim() === '', `a bar at the lever shows the power of the turrets that have a target, without words (${aimed})`);
+expect((await page.isVisible('#load .bar')) && (await page.locator('#load .bar u').count()) === 1 && (await text('#load')).trim() === '', 'a bar at the lever shows the power, without words');
 await clear('during a raid');
 await wordsWhole('during a raid');
 // Plans can be made in the middle of it, and taken back by button or key.
@@ -2039,7 +2037,10 @@ const speedAt = () => page.locator('[data-speed="1"]').boundingBox();
 const stood = await speedAt();
 await until('the dark', (x) => x.state.battle.era.dark, 30);
 expect(!(await paused()), 'no pause when the machine is on its way');
-expect((await page.isVisible('#eraCredit')) && (await speedAt()).y === stood.y, 'a line more for the dark, and the buttons of the speed stay where they are');
+// The panels are written a moment after the world has gone on.
+const credit = await page.waitForSelector('#eraCredit', { state: 'visible', timeout: 2000 }).then(() => true, () => false);
+const stands = await speedAt();
+expect(credit && stands.y === stood.y, `a line more for the dark, and the buttons of the speed stay where they are (${credit}, ${stood.y}, ${stands.y})`);
 await speed(1);
 await wait(4000);
 expect((await text('#eraCredit')).includes('30초'), 'in the dark the line shows what is left for stops');
@@ -2196,7 +2197,7 @@ await wait(150);
 // Read at one moment: under way the shale grows less.
 const [above, told] = await page.evaluate(() => ['eraFuel', 'eraBox'].map((id) => document.getElementById(id).innerText));
 const [, strip] = /\/ (\d+)시간/.exec(above);
-const [, aboard, needed] = /(\d+) \/ (\d+)/.exec(told);
+const [, needed, aboard] = /필요\s(\d+)\s·\s지금\s(\d+)/.exec(told);
 expect(Math.ceil(needed / perHour) === Number(strip) && told.includes(`${needed - aboard}개`) && told.includes(`원료연료 ${needed}개`), `the line and its window agree (${strip} hours, ${aboard} / ${needed})`);
 expect(await page.evaluate(() => document.getElementById('eraBox').getBoundingClientRect().top >= document.getElementById('banner').getBoundingClientRect().bottom), 'and the window leaves the line free');
 await shot('26-anchor-and-dig');
