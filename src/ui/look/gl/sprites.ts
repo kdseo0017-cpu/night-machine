@@ -11,19 +11,21 @@ import * as THREE from 'three';
 import { GROUND_Y } from '../dims';
 import { rng } from '../noise';
 import { uploadRange } from './batch';
+import { feels, WIND_ON, windy } from './wind';
 import { HULL_PARS, LIGHT_PARS, LINE_PARS, MAX_CONE, MAX_FLASH, MAX_LINE, sharedUniforms, withLines } from './lit';
 
 export class Sprites {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly attrs: THREE.InstancedBufferAttribute[];
-  private readonly ranges = [0, 1, 2].map(() => ({ start: 0, count: 0 }));
+  private readonly ranges = [0, 1, 2, 3].map(() => ({ start: 0, count: 0 }));
   count = 0;
 
   constructor(scene: THREE.Scene, name: string, material: THREE.ShaderMaterial, private readonly room: number, order: number) {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.attrs = ['iA', 'iB', 'iC'].map((key) => {
+    // Whose it is (below 0: no wind moves it), and seconds since it began (below 0: nobody knows): only where there is wind (wind.ts).
+    this.attrs = ['iA', 'iB', 'iC', ...(windy() ? ['iAir'] : [])].map((key) => {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4);
       a.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute(key, a);
@@ -35,6 +37,7 @@ export class Sprites {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;
     scene.add(this.mesh);
+    if (windy()) feels(this.mesh);
   }
 
   begin(): void {
@@ -42,10 +45,10 @@ export class Sprites {
   }
 
   /** When the pool is full the rest is left out: it is only smoke. */
-  put(x: number, y: number, z: number, w: number, r: number, g: number, b: number, a: number, c0: number, c1: number, c2: number, c3: number): void {
+  put(x: number, y: number, z: number, w: number, r: number, g: number, b: number, a: number, c0: number, c1: number, c2: number, c3: number, owner = -1, since = -1): void {
     if (this.count >= this.room) return;
     const i = this.count++ * 4;
-    const [A, B, C] = this.attrs.map((q) => q.array) as [Float32Array, Float32Array, Float32Array];
+    const [A, B, C, D] = this.attrs.map((q) => q.array) as [Float32Array, Float32Array, Float32Array, Float32Array | undefined];
     A[i] = x;
     A[i + 1] = y;
     A[i + 2] = z;
@@ -58,6 +61,9 @@ export class Sprites {
     C[i + 1] = c1;
     C[i + 2] = c2;
     C[i + 3] = c3;
+    if (!D) return;
+    D[i] = owner;
+    D[i + 1] = since;
   }
 
   end(): void {
@@ -82,8 +88,16 @@ float nmNoise(vec2 p) {
 
 const READS = ['uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow'] as const;
 
+/** The wind shifts the middle of each: the text of a shader without it stays as it was. */
+function shifted(m: THREE.ShaderMaterial, dims = 'nothing dims'): THREE.ShaderMaterial {
+  if (!windy()) return m;
+  const at = m.vertexShader.indexOf('void main() {'), head = m.vertexShader.slice(0, at), body = m.vertexShader.slice(at).replaceAll('iA.xyz', 'nmAt').replace(dims, `${dims} vCol.a *= nmLeft;`);
+  m.vertexShader = `${head}attribute vec4 iAir; ${WIND_ON}\n${body.replace('void main() {', 'void main() { vec3 nmAt = iA.xyz; float nmLeft = 1.0; if (uWindN > 0 && iAir.x > -0.5) nmLeft = nmWindOn(nmAt, iAir.y, iAir.x);')}`;
+  return m;
+}
+
 export function puffMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return shifted(new THREE.ShaderMaterial({
     name: 'puffs',
     uniforms: sharedUniforms(...READS, 'uLineN', 'uLineA', 'uLineB', 'uLineCol', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uCamFwd', 'uHull', 'uEat', 'uEatBand', 'uEatCol'),
     vertexShader: withLines(/* glsl */ `
@@ -147,14 +161,14 @@ export function puffMaterial(): THREE.ShaderMaterial {
         gl_FragColor = vec4(mix(smoke, fire, vFx.x), a * (1.0 - vFx.x * 0.9));
       }`,
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-  });
+  }), 'vCol = iB;');
 }
 
 /** Shapes of a glow. `molten` + a seed from 0 to 0.99: a hard, uneven lump of burning metal; the seed may run on, then it tumbles. */
 export const SHAPE = { disc: 0, streak: 1, flame: 2, molten: 3 } as const;
 
 export function glowMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return shifted(new THREE.ShaderMaterial({
     name: 'glows',
     uniforms: sharedUniforms('uCamRight', 'uCamUp', 'uCamFwd'),
     vertexShader: /* glsl */ `
@@ -200,7 +214,7 @@ export function glowMaterial(): THREE.ShaderMaterial {
         gl_FragColor = vec4(vCol.rgb * k, 1.0);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  });
+  }));
 }
 
 /** For a flat square per mark; the instance colour carries how dark (r) and a seed (g). */

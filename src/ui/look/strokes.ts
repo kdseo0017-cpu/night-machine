@@ -47,6 +47,8 @@ export class Strokes {
   private readonly own: { dispose(): void }[];
   /** Added to a puff's last number while what is painted comes from outside the base. */
   private outside = 0;
+  /** Whose things are painted now: 0 = the game's own, 1.. = the weapons on trial. Their own blows do not move them (gl/wind.ts). */
+  owner = 0;
 
   constructor(scene: THREE.Scene) {
     this.puffs = new Sprites(scene, 'puffs', puffMaterial(), PUFFS, 8);
@@ -109,7 +111,7 @@ export class Strokes {
   smoke(x: number, y: number, z: number, size: number, color: Vec3, k: number, alpha: number, turn: number, seed: number, through: number): void {
     if (alpha <= 0.004) return;
     const left = this.smokes.share(size * alpha);
-    if (left > 0) this.puffs.put(x, y, z, size, color[0] * k, color[1] * k, color[2] * k, alpha * left, turn, 0, seed, through + this.outside);
+    if (left > 0) this.puffs.put(x, y, z, size, color[0] * k, color[1] * k, color[2] * k, alpha * left, turn, 0, seed, through + this.outside, this.owner);
   }
   fire(x: number, y: number, z: number, size: number, r: number, g: number, b: number, alpha: number, turn: number, seed: number): void {
     const left = this.smokes.share(size * alpha * Math.max(1, r));
@@ -119,13 +121,13 @@ export class Strokes {
     const k = this.sparks.share(size * size * Math.max(r, g, b));
     if (k > 0) this.glows.put(x, y, z, size, r * k, g * k, b * k, SHAPE.disc, 0, 0, 0, 0);
   }
-  streak(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, shape: number = SHAPE.streak): void {
+  streak(ax: number, ay: number, az: number, bx: number, by: number, bz: number, width: number, r: number, g: number, b: number, shape: number = SHAPE.streak, since = -1): void {
     const dx = bx - ax;
     const dy = by - ay;
     const dz = bz - az;
     const len = Math.hypot(dx, dy, dz) || 1e-4;
     const k = this.sparks.share(len * width * Math.max(r, g, b));
-    if (k > 0) this.glows.put((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, len, r * k, g * k, b * k, shape, dx / len, dy / len, dz / len, width);
+    if (k > 0) this.glows.put((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, len, r * k, g * k, b * k, shape, dx / len, dy / len, dz / len, width, since < 0 ? -1 : this.owner, since);
   }
 
   mark(x: number, y: number, z: number, size: number, dark: number, seed: number): void {
@@ -142,7 +144,7 @@ export class Strokes {
     const far = out * age * (1 - 0.4 * (age / life));
     const near = out * was * (1 - 0.4 * (was / life));
     const h = (t: number): number => Math.max(floor + 0.02, y + up * t - 9 * t * t);
-    this.streak(x + Math.cos(turn) * near, h(was), z + Math.sin(turn) * near, x + Math.cos(turn) * far, h(age), z + Math.sin(turn) * far, width, r * k, g * k, b * k);
+    this.streak(x + Math.cos(turn) * near, h(was), z + Math.sin(turn) * near, x + Math.cos(turn) * far, h(age), z + Math.sin(turn) * far, width, r * k, g * k, b * k, SHAPE.streak, age);
   }
 
   /** One fragment on its way: thrown, one bounce, then at rest until it is gone. All of it follows from seed and age. */

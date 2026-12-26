@@ -16,6 +16,7 @@ import { GROUND_Y, POD, STEP_H, WALL_H } from './dims';
 import { Flames } from './flames';
 import { kitOf } from './kit';
 import { loadBake, type Bake } from './gl/baked';
+import { WIND, wind } from './gl/wind';
 import { Bend } from './gl/bend';
 import { Cloud, fireLight } from './gl/clouds';
 import { lin, type Vec3 } from './gl/geo';
@@ -582,6 +583,7 @@ export class LookFx {
     });
     rig.owner = 0;
     for (const p of this.thumps) if (p.age < 0.16) rig.flash(p.x + Math.cos(p.angle) * MOUTH.ahead, WALL_H + MOUTH.up + 0.1, p.y + Math.sin(p.angle) * MOUTH.ahead, 4, FLASH.muzzle, 11 * p.k * (1 - p.age / 0.16) * spike);
+    if (this.guests.length > 0) for (const p of this.blasts) if (p.age < WIND.back[1]) wind.burst(0, p.x, p.y, MORTAR_AIR * p.k * (1 - Math.exp(-p.age / 0.09)), p.age);
     for (const p of this.blasts) {
       if (p.age > 2) continue;
       // The lamp lives as long as the baked fire burns; without a bake it follows a plain curve.
@@ -651,7 +653,11 @@ export class LookFx {
     this.swarmDust(show, ground);
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
     this.machineDust(machine, ground);
-    for (const g of this.guests) g.draw(s, { ground, sun, calm: this.calm, rig });
+    this.guests.forEach((g, i) => {
+      s.owner = i + 1;
+      g.draw(s, { ground, sun, calm: this.calm, rig });
+    });
+    s.owner = 0;
     this.scars?.end();
     if (this.soil && this.board) this.soot?.update(this.board, this.soil.fell, hourOf(this.board));
     this.soil?.write();
@@ -1141,5 +1147,7 @@ function burst(p: Happening): [number, number] {
   return [0, 0];
 }
 
+/** Tiles that a mortar shell shoves the smoke of the weapons on trial aside. [Claude, for testing] */
+const MORTAR_AIR = 1.25;
 const flown = (s: { start: number; land: number }, tick: number): number => Math.max(0, Math.min(1, (tick - s.start) / Math.max(1, s.land - s.start)));
 const _c = new THREE.Color();
