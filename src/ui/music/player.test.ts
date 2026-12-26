@@ -88,6 +88,23 @@ describe('the player', () => {
     expect(front?.gain.to).toBe(1);
   });
 
+  it('goes under the shots for as long as they are heard, and comes back', () => {
+    const p = player();
+    const [, front] = p.buses;
+    const fight = { ...calm, raid: true, fought: true };
+    p.pass(1, fight);
+    p.music.underFire();
+    p.pass(0.1, fight);
+    expect(front?.gain.to).toBe(YIELD.fire.to);
+    p.music.siren = true;
+    p.music.underFire();
+    p.pass(0.1, fight);
+    expect(front?.gain.to).toBe(Math.min(YIELD.siren, YIELD.fire.to));
+    p.music.siren = false;
+    p.pass(YIELD.fire.seconds, fight);
+    expect(front?.gain.to).toBe(1);
+  });
+
   it('goes down in a long pause and comes back, and is not there for a player who has switched it off', () => {
     const p = player();
     const [bus] = p.buses;

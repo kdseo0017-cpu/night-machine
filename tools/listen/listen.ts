@@ -4,7 +4,7 @@
  */
 import { PIECES, SOURCES, type SourceId } from '../../src/ui/music/pieces';
 import { SITUATIONS, TIMES, type Facts, type Situation } from '../../src/ui/music/situation';
-import { Sound, type Volumes } from '../../src/ui/sound';
+import { LIFT, Sound, type Volumes } from '../../src/ui/sound';
 
 const byId = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -154,11 +154,12 @@ if (document.getElementById('situations')) {
  * For tools/music-render.mjs: plays a list of situations into a buffer. `skip` = seconds at the beginning that are not
  * wanted. Everything runs as in the game, picture by picture.
  */
-async function render(parts: readonly [Situation, number][], skip: number, how: { guns?: boolean; volumes?: Partial<Volumes>; every?: number } = {}): Promise<{ left: Float32Array; right: Float32Array; ms: number }> {
+async function render(parts: readonly [Situation, number][], skip: number, how: { middle?: number; guns?: boolean; volumes?: Partial<Volumes>; every?: number } = {}): Promise<{ left: Float32Array; right: Float32Array; ms: number }> {
   const seconds = parts.reduce((sum, [, s]) => sum + s, 0);
   const audio = new OfflineAudioContext(2, Math.round(seconds * 48_000), 48_000);
   const own = new Stage();
   own.guns = how.guns ?? false;
+  own.sound.middle = how.middle ?? 1;
   own.sound.setVolume({ ...volumes, volume: 1, music: 1, ...how.volumes });
   own.sound.open(audio);
   if (parts[0]) own.show(parts[0][0]);
@@ -188,4 +189,4 @@ async function render(parts: readonly [Situation, number][], skip: number, how: 
   return { left: out.getChannelData(0).slice(from), right: out.getChannelData(1).slice(from), ms: performance.now() - began };
 }
 
-(globalThis as Record<string, unknown>).listening = { render, stage, SITUATIONS, NAMES, PIECES, SOURCES, TOUR };
+(globalThis as Record<string, unknown>).listening = { LIFT, render, stage, SITUATIONS, NAMES, PIECES, SOURCES, TOUR };
