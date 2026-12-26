@@ -22,6 +22,10 @@ gun, and would only make the page larger. How each was made stands at the top of
 
 `rockets-11-{night,day}-far-true-1226-1814.mp4` (distance of the game, true speed), `rockets-11-night-near-quarter-1226-1814.mp4` (near, quarter speed), `rockets-11-night-far-light-quality-1226-1814.mp4` (light quality), `rockets-11-sheet-1226-1814.jpg`, `rockets-11-day-craters-1226-1814.jpg` (the ground after one salvo). Smoke throws a soft shadow by day; trails fray and later rockets tear them; craters of different size and outline; earth leaps up before the fire. The bakes `slant` and `slantb` are new. Filmed with the old body; `range-fire.html`, the light clip and the picture of the craters have body 1 already. Code: claude/weapons-fire, 5ac5231.
 
+## Round 15: the final launcher filmed (2026-12-27)
+
+The director chose the band of oxide red (C). Code: `c2a2bfb` on `claude/weapons-fire`; `range-fire.html` is its page. `rockets-15-night-far-true-1227-0004.mp4`, `rockets-15-day-far-true-1227-0004.mp4`, `rockets-15-night-two-far-true-1227-0004.mp4` (two side by side): at the distance of the game, true speed. `rockets-15-night-near-quarter-1227-0004.mp4`: near, a quarter of the speed.
+
 ## A band of oxide red, 5-3, and round 14 filmed (2026-12-26)
 
 `다연장 몸체 5-3 · 12-26 23-11.jpg`: A (no band) beside C (one band per pod in dull red oxide primer, 2.3 times as wide as B's was). Rest, firing, 45 degrees, day and night, large, at the size of the game and twice that, with the thermite gun, the railgun and the monsters' eyes.
