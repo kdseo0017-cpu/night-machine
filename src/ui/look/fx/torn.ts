@@ -11,6 +11,7 @@ import { HEAT } from '../gl/clouds';
 import { sharedUniforms } from '../gl/lit';
 import { RELIEF_PARS } from '../gl/relief';
 import { OVER } from './ribbon';
+import { SOIL_PARS, type Soil } from './soil';
 
 /** How far the char and the cracks reach, and the dust that races away, in radii of the place. [Claude, for testing] */
 const REACH = 2.1, FAR = 3.3;
@@ -33,6 +34,7 @@ const FRAG = /* glsl */ `
   varying vec2 vP; varying vec2 vW;
   ${RELIEF_PARS}
   ${HEAT}
+  ${SOIL_PARS}
   float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
   float fb(vec2 p) { return n2(p) * 0.5 + n2(p * 2.1 + 7.0) * 0.3 + n2(p * 4.3 + 19.0) * 0.2; }
@@ -141,6 +143,7 @@ const FRAG = /* glsl */ `
       glow = max(glow, 0.0) * uCore; cover = max(cover, max(white, smoothstep(0.0, 0.4, next) * 0.94));
     }
     float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
+    edge *= 1.0 - nmGives(vW, uSoilAt.z - uOn, exp(-max(uOff, 0.0) / 9.0));
     vec4 all = vec4((c * cover + glow) * edge, cover * edge); all = blown + all * (1.0 - blown.a);
     if (all.a < 0.004) discard;
     gl_FragColor = all;
@@ -164,16 +167,17 @@ export class Torn {
   private readonly on = { value: -1 };
   private readonly off = { value: -1 };
   private readonly was = { x: 0, y: 0 };
+  private stood = -1;
   private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, private readonly soil: Soil) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    const uniforms = { ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: this.at, uGone: this.gone, uCore: this.core, uOn: this.on, uOff: this.off };
+    const uniforms = { ...soil.uniforms, ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: this.at, uGone: this.gone, uCore: this.core, uOn: this.on, uOff: this.off };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'torn', uniforms, vertexShader: VERT, fragmentShader: FRAG, ...OVER, side: THREE.DoubleSide }));
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1;
+    this.mesh.renderOrder = 1.5; // over all that never glows (scars.ts): where it has gone cold it gives way by itself
     this.mesh.visible = false;
     scene.add(this.mesh);
   }
@@ -187,8 +191,16 @@ export class Torn {
     this.on.value = s.on;
     this.off.value = s.off;
     this.mesh.visible = s.on >= 0;
+    if (s.on < 0) {
+      this.stood = -1;
+      return;
+    }
+    if (this.stood < 0) this.soil.struck({ x: s.x, y: s.y, wide: s.radius * 1.25, deep: 1, throws: 0, seed: s.radius });
+    this.stood = s.on;
+    this.soil.glows(s.x, s.y, s.x, s.y, s.radius * 1.4, Math.exp(-Math.max(s.off, 0) / 9));
   }
   hide(): void {
+    this.stood = -1;
     this.mesh.visible = false;
   }
   dispose(): void {

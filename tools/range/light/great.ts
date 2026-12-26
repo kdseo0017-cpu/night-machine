@@ -167,7 +167,7 @@ export class Great {
   mark: { x: number; y: number } | null = null;
 
   constructor(private readonly range: Range) {
-    this.torn = new Torn(range.scene);
+    this.torn = new Torn(range.scene, range.soil);
   }
   /** 0-1: how much the eye closes: hard at the blow, less while it stands, and blind for a moment when it is gone. */
   get glare(): number {

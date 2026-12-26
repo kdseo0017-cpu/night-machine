@@ -237,7 +237,7 @@ export class Rockets implements Guest {
     stage.scene.add(this.models);
     this.trails = new Trails(stage.scene, 64, 5);
     this.spikes = new Spikes(stage.over, 2.5);
-    this.scars = new Scars(stage.scene);
+    this.scars = new Scars(stage.scene, stage.soil);
     this.most = stage.quality === 'light' ? 18 : 48;
     // They do not all fire at the same moment: one salvo follows the other.
     this.guns = posts.map((p, i) => ({ ...p, clock: ROCKETS * EACH - 2 - i * 3.1, state: 'load', shot: 0, target: { x: p.x, y: p.y }, places: [], turned: p.angle, salvo: 0, up: 0, aim: 0, blown: 1000, seed: i * 7 + 1, glow: 0, struck: { x: 0, y: 0, n: 0 }, front: { x: 0, y: 0, age: 1000, away: 1 } }));
@@ -479,6 +479,7 @@ export class Rockets implements Guest {
     const [x, , y] = f.way.d;
     const late = f.shot >= ROCKETS - PEAK;
     const g = this.guns[f.gun];
+    this.stage.soil.struck({ x, y, wide: CRATER.size[0] + (CRATER.size[1] - CRATER.size[0]) * hash2(3, f.seed, 1), deep: 1, throws: 1, seed: f.seed });
     this.fallen.push({ thinned: 0, salvo: g ? g.salvo : 0, turned: g ? g.turned : 0, shot: f.shot, x, y, age: 0, seed: f.seed, gun: f.gun, great: late ? STRIKES.peak : 1, turn: this.course(f, x, y) + (hash2(f.seed, 2, 17) - 0.5) * 2 * STRIKES.askew });
     if (g) {
       const { struck } = g;
