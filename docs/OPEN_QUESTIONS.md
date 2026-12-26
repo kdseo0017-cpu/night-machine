@@ -1152,6 +1152,15 @@ The director decided: a mushroom rack turns into a potato rack by itself again, 
 - **GR-R5 Several at once.** The game has no way to choose several racks. As with the lamps there is a second button for all racks of the same crop that give something now, with the pieces they give together.
 - **GR-R6 Where the pieces lie.** Beside the rack where another takes its place, and where the rack stood when it is taken down.
 
+"Harvest now" could stand for hours although there was room. Since the 14th file it goes before other work (ops, for testing). How that works is Claude's choice, and ops lets it stand for testing; **each line is the director's to change:**
+
+- **GR-R7 Only in working hours.** An otter that sleeps, eats or has free time is not called for it.
+- **GR-R8 Only those who may grow.** Every otter whose growing mark is not ✕, however low the mark is.
+- **GR-R9 It calls an otter off other work.** What it carries is brought where it belongs first, and a dish it has begun is finished first.
+- **GR-R10 One that digs outside** fills its load before it comes in for it.
+- **GR-R11 One otter for each rack.** Ten racks ordered at once call every otter that may grow, and all their other work waits meanwhile.
+- **GR-R12 What still goes first:** needs, a fight, an order by hand, and mending after a raid.
+
 ### Raw fuel dug by hand (2026-12-26)
 
 The director decided (addenda 46 and 47): otters dig raw fuel out of the bare ground anywhere outside the hull, ordered by the same tool as stone and ore, 2 an hour at mining level 5, three times that on a fuel field, whose store it uses up like the rig. Nothing new lies or is drawn on the land; the panel of the spot says who gets how much in an hour. What follows is Claude's reading.
