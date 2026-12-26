@@ -614,7 +614,7 @@ export const beginning: StartDef = {
   fuel: 300, // [director]
   targets: {},
   research: [],
-  signal: 48, // [director 2026-12-25, for testing], with `raids.signal`
+  signal: 62, // [lab, for testing], with `raids.signal`
   firstRaid: { from: 42, to: 46, monsters: null }, // the evening of day 2 [director]; between 18:00 and 22:00 [ops, for testing]
 };
 
@@ -729,7 +729,7 @@ export const bigRaid: StartDef = {
   research: ['refinery', 'mortar'], // the flame turrets and the mortar need it
   signal: 125,
   // The alarm after half a minute, and half a minute of walking after that.
-  firstRaid: { from: 59, to: 59, monsters: { shelled: 6, shard: 34 } }, // [ops, for testing]
+  firstRaid: { from: 59, to: 59, monsters: { shelled: 7, shard: 41 } }, // [ops, for testing]
 };
 
 const NO_FLAME = { heat: 0, coneCosSquared: 1, burnSeconds: 0, restSeconds: 0 };
@@ -1002,8 +1002,8 @@ export const battleNumbers: BattleConfig = {
     mix: { monster: 'shelled', fromRaid: 2, share: 0.125, room: 3 }, // [Claude, for testing]
     gapDays: { from: 3, to: 5 }, // four on average [director, on trial]; the spread [approved, for testing]
     quietHours: 12, // [approved, for testing]
-    // They meet the numbers of monsters the director chose [director 2026-12-25, for testing] to within one; growth.test.ts holds them.
-    signal: { outputPer: 25, perModule: 3, perOtter: 2, pace: 0.55, fades: 0.04, perMonster: 5 },
+    // The director chose the numbers of monsters 2026-12-25 and, with otters that shoot like a basic turret, a few more 2026-12-26; how many more [lab, for testing]: as hard as before that. growth.test.ts holds them.
+    signal: { outputPer: 25, perModule: 3, perOtter: 5, pace: 0.55, fades: 0.04, perMonster: 5 },
     adjust: { stronger: 1.08, weaker: 0.85, min: 0.8, max: 1.3 }, // [approved, for testing]
     chance: 0.15, // [approved, for testing]
     idleSeconds: 6, // [approved, for testing]
