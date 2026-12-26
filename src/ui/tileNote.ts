@@ -6,7 +6,7 @@ import { strengthOf } from '../sim/battle/gate';
 import { volumeOf } from '../sim/battle/goods';
 import { hungBefore } from '../sim/battle/rig';
 import type { Controls } from './controls';
-import { t } from './i18n';
+import { t, why } from './i18n';
 import { RIGHT_BUTTON, escape, goodsText } from './bits';
 import { bunkerAt } from './rescueCall';
 import type { Session } from './session';
@@ -19,16 +19,16 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
   const { b, cfg, d, map } = board;
   const aim = controls.monster >= 0 ? controls.aimed(board) : null;
   if (aim && 'turrets' in aim.by) {
-    const { order, why } = aim;
+    const { order, why: no } = aim;
     if (order?.type === 'turret.aim') return `${RIGHT_BUTTON}${escape(t(order.monster < 0 ? 'turret.let' : 'turret.send'))}`;
-    if (why) return `<span class="bad">${escape(t(`reason.${why}`))}</span>`;
+    if (no) return `<span class="bad">${escape(why(no))}</span>`;
   }
   const plan = controls.planAt(board, hover);
   if (!plan && d.deck[hover] !== 1) return tool.kind === 'hand' ? outsideHtml(board, hover) : `<span class="dim">${escape(t('tool.cancel'))}</span>`;
   const chosen = b.otters.find((o) => o.id === controls.sent(board));
   if (chosen) {
     const problem = controls.sendProblem(board);
-    return problem ? `<span class="bad">${escape(t(`reason.${problem}`))}</span>` : `${RIGHT_BUTTON}${escape(t('otter.sendTo', { name: t(chosen.name) }))}`;
+    return problem ? `<span class="bad">${escape(why(problem))}</span>` : `${RIGHT_BUTTON}${escape(t('otter.sendTo', { name: t(chosen.name) }))}`;
   }
   if (plan) return `<b>${escape(t(planKey(plan)))}</b>${planText(session, board, plan, hover)}${controls.orders(board) ? '' : `<span class="dim">${escape(t('plan.cancel'))}</span>`}`;
   const key = String(hover);

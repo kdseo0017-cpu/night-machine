@@ -86,7 +86,7 @@ describe('drawing a better wall over a standing one', () => {
     expect(t.b.jobs[0]).toMatchObject({ def: 'concreteDoor', cost: B.walls.door });
     t.until(() => done(t), t.seconds(200));
     expect(base(t, wall)).toEqual({ def: 'concreteDoor', wrecked: false, door: { open: false, locked: false } });
-    for (const def of ['door', 'concreteDoor']) expect(t.reason(draw(def, t.at(8, 0)))).toBe('occupied');
+    for (const def of ['door', 'concreteDoor']) expect(t.reason(draw(def, t.at(8, 0)))).toBe('stands:turret');
   });
 
   it('does nothing where the wall is as good already, or where the same is planned', () => {

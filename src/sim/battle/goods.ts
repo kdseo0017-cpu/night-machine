@@ -101,11 +101,11 @@ export function rackAt(g: Board, tile: TileIndex): DeckObject | undefined {
 }
 
 /**
- * Is this object given up already? One that is to be taken down is, unless it is kept until what takes its place can be built; everything else works at its old place until a move
+ * Is this object given up already? One that is to be taken down is; everything else works at its old place until a move
  * is done (docs/design/work-goods-building.md, 2.10 and 9.7).
  */
 export function objectBusy(g: Board, o: DeckObject): boolean {
-  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile && j.room !== 'kept');
+  return g.b.jobs.some((j) => j.layer === 'object' && j.kind === 'demolish' && j.tile === o.tile);
 }
 
 /** Volume a deck tile can hold: a rack, or bare floor nobody has plans for. */

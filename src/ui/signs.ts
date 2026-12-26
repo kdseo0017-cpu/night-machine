@@ -67,15 +67,13 @@ export interface Signs {
   plans: readonly Job[];
   /** Ids of the plans that go when the wiping under way gets to them. */
   going: readonly number[];
-  /** The tiles of each thing that would be taken down for what is held in hand here. */
-  leaving: readonly (readonly number[])[];
   stands: readonly Stand[];
 }
 
 /** A plan on a wall whose finished gun is there already: the gun itself is shown, not its likeness. */
 export const isFitted = (j: Job): boolean => j.kind === 'build' && j.layer === 'mount' && (j.got[j.def] ?? 0) > 0;
 
-export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], uses: [], well: null, fields: false, call: null, plans: [], going: [], leaving: [], stands: [] };
+export const NO_SIGNS: Signs = { preview: null, fire: null, hover: null, frame: [], room: [], patch: [], marking: null, aim: null, spots: [], uses: [], well: null, fields: false, call: null, plans: [], going: [], stands: [] };
 
 /**
  * The ground that these guns can fire at from where they stand: only what is really in reach and in sight. A lone tile that
@@ -129,13 +127,7 @@ export function signsOf(board: Board, controls: Controls, watching = false): Sig
   const rig = inspected >= 0 && !plan ? (objectOn(inspected) ?? hungBefore(board, inspected)) : undefined;
   const well = rig && objectDef(cfg, rig).onHull && b.travel.phase !== 'moving' ? { tile: hangsAt(board, rig), rich: overField(board, rig) } : null;
   const callAt = callOf(board);
-  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), aim, spots: spotsOf(board, controls), uses, well, fields: well !== null || (!watching && controls.tool.kind === 'drive'), call: callAt && grown(bunkerBox(cfg, callAt), cfg.rescue.bunker.margin), plans: b.jobs, going: controls.going(board), leaving: (preview?.down ?? []).map((x) => (x.layer === 'object' ? (footprintAt(board, x.tile) ?? [x.tile]) : [x.tile])), stands: standsOf(board, controls, preview) };
-}
-
-/** The tiles of the thing that stands with its corner here. */
-function footprintAt({ b, cfg, d }: Board, tile: number): number[] | null {
-  const o = b.objects.find((x) => x.tile === tile && !objectDef(cfg, x).onHull);
-  return o ? footprint(objectDef(cfg, o), o.tile, o.turned, d.width) : null;
+  return { preview, fire, hover, frame, room, patch, marking: watching ? null : markingOf(board, controls), aim, spots: spotsOf(board, controls), uses, well, fields: well !== null || (!watching && controls.tool.kind === 'drive'), call: callAt && grown(bunkerBox(cfg, callAt), cfg.rescue.bunker.margin), plans: b.jobs, going: controls.going(board), stands: standsOf(board, controls, preview) };
 }
 
 function standsOf(board: Board, controls: Controls, preview: Preview | null): Stand[] {

@@ -244,14 +244,15 @@ The store itself (300, what shale and chemfuel add, the switch for automatic ref
     - Refused as before is what will never be free. Ways, reach and everything else a plan is checked for are looked at as they will be when its turn comes.
     - A wall that falls while a turret waits for it is repaired first, and the turret goes on waiting; if the wall is not to be raised, the turret's plan goes.
     - The screen says nothing new: a waiting plan is drawn like any other, a turret on the ghost of its wall, and the line of a selected plan says what it waits for.
-23. `[decided 2026-12-25]` **Building where something stands:** what I build there takes its place; the game does not say that something is there already *[the details are Claude's reading, for testing]*.
-    - The plan orders the old thing taken down, if the player may take it down, and waits for its place by rule 22. This holds for furniture, machines, racks for a crop, inner walls and turrets.
-    - The old thing stays in use until all that the new one needs is aboard and not promised to earlier plans. Only then is it given up and taken down, with the goods back that rule 9.1 gives.
-    - The order to take it down belongs to the plan: when the plan is called off or undone, the old thing stays. One undo is enough for both. An order the player gave alone stays as it is.
-    - The very same thing in the very same place changes nothing. If it was to make room for a plan, that plan is called off and the thing stays.
-    - Refused as before: over the generator, over the last combat rack, over what the rig is hung on, over an inner wall that carries a turret, and over an outer wall with anything but a wall, a door or a turret. A bed that somebody lies in is taken down once it is free. A wall or a door over a standing wall or door is no plan of this kind: it is raised in its place, and the old one stands until that is done; a turret planned on it need not wait. Something else planned over a wall that is to be raised takes the wall down instead.
-    - Only building does this. Moving something onto what stands is refused as before, so that no thing is lost by a slip of the hand.
-    - While the new thing is held over it, what would go has a red outline. A line drawn with the button held down takes the place of standing things only if the first one did, and only of the same kind of thing; anything else on its way is passed over.
+23. `[decided 2026-12-26]` **Building where something stands is refused:** what stands is taken down by the player first. The tile is red, and the words name what is there: "Material rack in the way. Take it down first".
+    *Changed from 2026-12-25, when the new thing took the place of the old one: that a refinery is torn down because something else is drawn over it makes no sense.*
+    - This holds for furniture, machines, racks, racks for a crop, firing steps, inner walls and turrets, whatever is built there: also a turret over another turret, a hospital bed over a bed, a rack over a rack, and a wall or door over any of these.
+    - One tile that is taken is enough to refuse a long thing. A line drawn with the button held down passes it over.
+    - Only a wall or door gives way to a wall or door: it is raised in its place, and the old one stands until that is done.
+    - What cannot be taken down either is only named: the generator, the last combat rack, an outer wall *[Claude's choice, for testing]*.
+    - A thing that is only planned gives way to the newer plan (rule 1), as before.
+    - What the player has ordered down may be planned over: the new plan waits for its place by rule 22. When the order to take it down is called off, the plan goes with it; when the plan is called off, the order stays.
+    - The very same thing in the very same place changes nothing. Moving something onto what stands is refused in the same words.
 
 ## 9. Taking down and moving
 

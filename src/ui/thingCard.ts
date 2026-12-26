@@ -10,7 +10,7 @@ import { isWaiting } from '../sim/battle/waiting';
 import { leftIn, patchOf } from '../sim/battle/outside';
 import { hungBefore } from '../sim/battle/rig';
 import { digOrders, toolFor } from './controls';
-import { t } from './i18n';
+import { t, why } from './i18n';
 import { heartCard } from './heart';
 import { timesBed } from './layers';
 import { raiseHtml } from './raising';
@@ -115,7 +115,7 @@ function whyStays(board: Board, tile: number): string {
   // Nobody thinks of taking the generator down, and its card has enough to say.
   if (board.d.objectOn[tile] === heartOf(board)?.id) return '';
   const target = planFor(board, tile) ? 'empty' : demolishTarget(board, tile);
-  return typeof target === 'string' && target !== 'empty' ? `<p>${escape(t(`reason.${target}`))}</p>` : '';
+  return typeof target === 'string' && target !== 'empty' ? `<p>${escape(why(target))}</p>` : '';
 }
 
 /** What can be done with the thing on a tile: switch it, move it, take it down, repair it, build another, or call off what is planned for it. */

@@ -344,20 +344,6 @@ function checkPlans(world: World, config: GameConfig): string[] {
   const leaves = (o: DeckObject): boolean => goes('object', o.tile) || b.jobs.some((x) => x.kind === 'move' && x.layer === 'object' && x.from === o.id);
   const before = (x: { def: string; tile: TileIndex; turned: boolean; flipped: boolean }): TileIndex | undefined => frontOf(cfg.objects[x.def] as DeckObjectDef, x, width)?.tile;
   const objectOn = new Map(b.objects.filter((o) => !objectDef(cfg, o).onHull).flatMap((o) => footprint(objectDef(cfg, o), o.tile, o.turned, width).map((t) => [t, o] as const)));
-  // What makes room for a plan has one: something is planned on a tile that it frees, on the wall or on the floor.
-  for (const j of b.jobs) {
-    if (!j.room) continue;
-    const o = b.objects.find((x) => x.tile === j.tile);
-    const freed = j.layer === 'object' && o ? before(o) : undefined;
-    const frees = [...(j.layer === 'object' && o ? footprint(objectDef(cfg, o), o.tile, o.turned, width) : [j.tile]), ...(freed === undefined ? [] : [freed])];
-    const taker = b.jobs.some((x) => {
-      if ((x.kind !== 'build' && x.kind !== 'move') || (x.layer === 'mount') !== (j.layer === 'mount')) return false;
-      const wants = x.layer === 'object' ? footprint(cfg.objects[x.def] as DeckObjectDef, x.tile, x.turned, width) : [x.tile];
-      return wants.some((t) => frees.includes(t));
-    });
-    if (j.kind !== 'demolish' || !taker) out.push(`job ${j.id} makes room for nothing`);
-    if (j.room === 'kept' && (j.otter >= 0 || j.done > 0)) out.push(`job ${j.id} is worked on while the old thing is to be kept`);
-  }
   for (const j of b.jobs) {
     if (j.kind === 'demolish' || j.layer === 'deck' || (j.layer === 'object' && cfg.objects[j.def]?.onHull)) continue;
     // Dents are mended while a better wall is on its way.

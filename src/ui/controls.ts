@@ -12,7 +12,7 @@ import { hungBefore, outward } from '../sim/battle/rig';
 import { errandProblem, takesErrand } from '../sim/battle/errands';
 import { needsRepair } from '../sim/battle/jobs';
 import { moduleProblem } from '../sim/battle/modules';
-import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, otterFloor, staysDoor, takeover, yields, type DemolishTarget } from '../sim/battle/placement';
+import { buildProblem, cancelProblem, cropProblem, demolishTarget, jobTiles, moduleTiles, mountMoveProblem, objectMoveProblem, otterFloor, staysDoor, yields } from '../sim/battle/placement';
 import { planOnTile } from '../sim/battle/waiting';
 import { firingBefore, plannedMounts, standing, type Outlook } from '../sim/battle/outlook';
 import { atOnce, readPower } from '../sim/battle/power';
@@ -70,8 +70,6 @@ export interface Preview {
   problem: string | null;
   /** It is there or planned there already, just so: a click changes nothing. */
   same: boolean;
-  /** What stands there and would be taken down for it (docs/design/work-goods-building.md, 8.23). */
-  down: DemolishTarget[];
 }
 
 /** What a wiping drag takes along: plans, or things that stand, all like the one it began on. */
@@ -107,8 +105,6 @@ export class Controls {
   private placed = -1;
   /** Tiles this stroke has taken already: the orders for them may still be on their way. */
   private readonly laid = new Set<number>();
-  /** What the first thing of this stroke took the place of; '' = of nothing that stands. The rest of the stroke takes down nothing else. */
-  private instead = '';
   /** Where the stroke has got to, in tiles. */
   private drawn = { x: 0, y: 0 };
   /** The wiping under way, and what it has taken along already; null = there is none. */
@@ -301,14 +297,6 @@ export class Controls {
 
   /** The thing about to be placed at the mouse, or null. */
   preview(board: Board): Preview | null {
-    const p = this.held(board);
-    if (!p) return null;
-    const { kind } = this.tool;
-    const layer = kind === 'crop' ? 'crop' : kind === 'build' ? (board.config.buildings[p.def]?.layer ?? 'object') : null;
-    return { ...p, down: p.problem || p.same || !layer ? [] : takeover(board, layer, p.def, p.tile, p.turned, p.flipped).down };
-  }
-
-  private held(board: Board): Omit<Preview, 'down'> | null {
     const { tool, hover } = this;
     if (hover < 0) return null;
     if (tool.kind === 'build') {
@@ -466,7 +454,6 @@ export class Controls {
     this.stroke = false;
     this.laid.clear();
     this.placed = -1;
-    this.instead = '';
     this.drawn = { x, y };
   }
 
@@ -563,7 +550,6 @@ export class Controls {
       this.hover = ty * width + tx;
       const p = this.preview(board);
       if (!p || p.problem || p.same || this.laid.has(p.tile) || (tool.kind === 'build' && staysDoor(board, tool.def, p.tile))) continue;
-      if (p.down.some((x) => kindOf(x) !== this.instead)) continue;
       if (tool.kind === 'crop') session.send({ type: 'crop.mark', tiles: [this.hover], def: tool.def, more: this.stroke });
       else if (tool.kind === 'build') session.send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned, flipped: p.flipped, more: this.stroke });
       this.stroke = true;
@@ -598,7 +584,6 @@ export class Controls {
         this.stroke = true;
         this.placed = p.tile;
         this.laid.add(p.tile);
-        this.instead = p.down[0] ? kindOf(p.down[0]) : '';
         send({ type: 'build.place', def: tool.def, tile: p.tile, turned: tool.turned, flipped: p.flipped });
         return;
       }
@@ -619,7 +604,6 @@ export class Controls {
         if (p?.same) return;
         if (p?.problem) return this.refuse(p.problem);
         this.stroke = true;
-        this.instead = p?.down[0] ? kindOf(p.down[0]) : '';
         return send({ type: 'crop.mark', tiles: [hover], def: tool.def });
       }
       case 'module': {
@@ -855,9 +839,6 @@ function occupied(board: Board, tile: number): boolean {
   const key = String(tile);
   return board.map.mount[key] !== undefined || board.map.base[key] !== undefined || (board.d.objectOn[tile] ?? -1) >= 0 || board.b.crops[key] !== undefined || planOnTile(board, tile) !== undefined || hungBefore(board, tile) !== undefined || (standsStill(board) && (board.d.land[tile] ?? 0) !== 0);
 }
-
-/** The kind of a thing that stands somewhere. */
-const kindOf = (x: DemolishTarget): string => `${x.layer} ${x.def}`;
 
 /** Why a place will not do; the very plan that is there already is no hindrance, and no order either. */
 function verdict(problem: string | null): Pick<Preview, 'problem' | 'same'> {

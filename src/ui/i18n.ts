@@ -702,7 +702,6 @@ const EN = {
   'wait.raid': 'Waits for the end of the raid',
   'wait.baseWrecked': 'Waits for the wall under it',
   'wait.place': 'Waits until its place is free',
-  'wait.kept': 'Stays in use until the goods for what comes here are aboard',
   'wait.rock': 'A rock is in the way, drive on a little',
   'wait.noGoods': 'Not enough: {goods}',
   'wait.behind': '{goods} goes to [{name}] first, planned before this',
@@ -778,12 +777,13 @@ const EN = {
   'reason.researched': 'This is researched already',
   'reason.needsProject': 'Something else has to be researched first',
   'reason.occupied': 'Something is already here',
+  'reason.stands': '{name} in the way. Take it down first',
+  'reason.fixed': '{name} in the way',
   'reason.jobHere': 'Something is already planned here',
   'reason.demolishOrdered': 'Already to be taken down',
   'reason.noMountBase': 'Turrets go on walls only',
   'reason.baseWrecked': 'The wall has to stand first',
   'reason.place': 'Its place is not free yet',
-  'reason.kept': 'The goods for what comes here are not aboard yet',
   'reason.noOuterWall': 'Only just inside an outer wall',
   'reason.front': 'The place before a machine must stay free',
   'reason.sealsWay': 'This would close off part of the base',
@@ -1622,7 +1622,6 @@ const KO: Record<TextKey, string> = {
   'wait.raid': '습격이 끝나야 합니다',
   'wait.baseWrecked': '아래 벽이 먼저 서야 합니다',
   'wait.place': '자리가 비어야 합니다',
-  'wait.kept': '새것의 재료가 모일 때까지 그대로 씁니다',
   'wait.rock': '바위에 걸립니다. 조금 더 달려서 정박하세요',
   'wait.noGoods': '재료가 모자랍니다: {goods}',
   'wait.behind': '앞의 [{name}]에 {goods}을(를) 먼저 씁니다',
@@ -1698,12 +1697,13 @@ const KO: Record<TextKey, string> = {
   'reason.researched': '이미 연구했습니다',
   'reason.needsProject': '다른 연구가 먼저입니다',
   'reason.occupied': '이미 다른 것이 있습니다',
+  'reason.stands': '{name}이(가) 있습니다. 먼저 철거하세요',
+  'reason.fixed': '{name}이(가) 있습니다',
   'reason.jobHere': '여기에는 이미 예정된 일이 있습니다',
   'reason.demolishOrdered': '이미 철거할 예정입니다',
   'reason.noMountBase': '포탑은 벽 위에만 놓습니다',
   'reason.baseWrecked': '벽이 먼저 서야 합니다',
   'reason.place': '아직 자리가 비지 않았습니다',
-  'reason.kept': '새것의 재료가 아직 모이지 않았습니다',
   'reason.noOuterWall': '바깥벽 바로 안쪽에만 놓습니다',
   'reason.front': '기계 앞은 비워 두어야 합니다',
   'reason.sealsWay': '길이 막힙니다',
@@ -1865,7 +1865,13 @@ export function t(key: string, values: Record<string, string | number> = {}): st
   if (text === undefined) return key;
   const filled = text.replace(/\{(\w+)\}/g, (all, name: string) => (name in values ? String(values[name]) : all));
   // Korean: the particle goes with the sound the word before it ends on.
-  const full = filled.replace(/(.)\(으\)로/g, (_, last: string) => `${last}${[0, 8].includes(ending(last)) ? '로' : '으로'}`).replace(/(.)을\(를\)/g, (_, last: string) => `${last}${ending(last) === 0 ? '를' : '을'}`);
+  const full = filled.replace(/(.)\(으\)로/g, (_, last: string) => `${last}${[0, 8].includes(ending(last)) ? '로' : '으로'}`).replace(/(.)을\(를\)/g, (_, last: string) => `${last}${ending(last) === 0 ? '를' : '을'}`).replace(/(.)이\(가\)/g, (_, last: string) => `${last}${ending(last) === 0 ? '가' : '이'}`);
   // Browsers may break a line between a percent sign and the particle after it; the word joiner forbids it.
   return full.replace(/%(?=[가-힣])/g, '%\u2060');
+}
+
+/** Why something is refused. After a colon stands which thing is meant. */
+export function why(reason: string): string {
+  const [key = '', def] = reason.split(':');
+  return t(`reason.${key}`, def === undefined ? {} : { name: t(`thing.${def}`) });
 }

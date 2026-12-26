@@ -18,7 +18,7 @@ import { fightShares, outlookShares } from './shares';
 import type { Signs } from './signs';
 import { toolFor, type Controls, type Tool } from './controls';
 import { diaryHtml, killsOf } from './diary';
-import { lang, t } from './i18n';
+import { lang, t, why } from './i18n';
 import { DRAWERS, OTTER_SCARVES } from './looks';
 import { heartTile, type Chip, type Notes } from './notes';
 import type { Portrayed } from './painter';
@@ -862,7 +862,7 @@ export class Hud {
         return t('about.demolish');
       case 'module': {
         // At the cap it says what would lift it (docs/DECISIONS.md, "Modules and the heart generator").
-        if (1 + board.b.joined.length >= moduleCap(board)) return t(`reason.${capReason(board)}`);
+        if (1 + board.b.joined.length >= moduleCap(board)) return why(capReason(board));
         const { store } = readFuel(board);
         const rate = fuelRate(board);
         const text = t('about.module', { ...numbers(board.config), before: Math.floor(store), after: Math.floor((store * rate) / (rate + cfg.fuel.perModule)) });
@@ -1026,23 +1026,23 @@ export class Hud {
     const { tool, hover } = this.controls;
     // The outline says it all, and nothing may lie over its rig; only a refusal needs words.
     const course = this.controls.course(session);
-    if (course) return course.problem && course.problem !== 'unchanged' ? `<span class="bad">${escape(t(`reason.${course.problem}`))}</span>` : '';
+    if (course) return course.problem && course.problem !== 'unchanged' ? `<span class="bad">${escape(why(course.problem))}</span>` : '';
     // The lit ground says it; nobody is being sent there.
     if (tool.kind === 'shock') return '';
     if (tool.kind === 'demolish') {
       const target = hover < 0 || this.controls.planAt(board, hover) ? 'empty' : demolishTarget(board, hover);
       if (target === 'empty') return null;
-      return typeof target === 'string' ? `<span class="bad">${escape(t(`reason.${target}`))}</span>` : `<b>${escape(t(`thing.${target.def}`))}</b>${escape(givesText(board, hover))}`;
+      return typeof target === 'string' ? `<span class="bad">${escape(why(target))}</span>` : `<b>${escape(t(`thing.${target.def}`))}</b>${escape(givesText(board, hover))}`;
     }
     const preview = this.controls.preview(board);
     if (!preview) return null;
     const gauge = this.controls.gauge(session);
     const def = board.cfg.objects[preview.def];
-    if (tool.kind === 'module') return (preview.problem ? `<span class="bad">${escape(t(`reason.${preview.problem}`))}</span>` : escape(this.about(board, 'module')));
+    if (tool.kind === 'module') return (preview.problem ? `<span class="bad">${escape(why(preview.problem))}</span>` : escape(this.about(board, 'module')));
     const turns = def && def.w !== def.h ? `<div class="dim">${escape(t('tool.turn'))}</div>` : '';
     // A stroke passes over what is as good already without a word; a single click still says why.
     const said = preview.problem === 'noBetter' ? null : preview.problem;
-    return (said ? `<span class="bad">${escape(t(`reason.${said}`))}</span>` : '') + (gauge ? loneBar(outlookShares(board.config, gauge, gauge.mounts), GAUGE_WIDTH) + atOnceHtml(gauge.atOnce) : '') + turns;
+    return (said ? `<span class="bad">${escape(why(said))}</span>` : '') + (gauge ? loneBar(outlookShares(board.config, gauge, gauge.mounts), GAUGE_WIDTH) + atOnceHtml(gauge.atOnce) : '') + turns;
   }
 
   // ---- the end

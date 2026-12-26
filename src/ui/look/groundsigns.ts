@@ -388,7 +388,6 @@ export class GroundSigns {
     for (const tile of signs.uses) this.cell(K.uses, (tile % width) + 0.5, this.top(board, tile, true), Math.floor(tile / width) + 0.5, 0.5, 0.5, ALL);
     for (const { tile, kind, faint, stood } of signs.stands) this.cell(K.stand, (tile % width) + 0.5, 0, Math.floor(tile / width) + 0.5, 0.42, 0.42, [stood ? 1 : 0, 0, 0, 0], NONE, faint ? 0.3 : 1, STANDS[kind]);
     const { preview, hover } = signs;
-    for (const tiles of signs.leaving) if (tiles[0] !== undefined) this.around(board, K.blocked, tiles, this.top(board, tiles[0], onWall(preview?.def ?? '')) + 0.01, REDDER);
     if (preview) {
       const high = this.top(board, preview.tiles[0] ?? preview.tile, onWall(preview.def));
       // A whole module is one large plate.

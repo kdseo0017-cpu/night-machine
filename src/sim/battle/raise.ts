@@ -62,7 +62,8 @@ export function raiseProblem(g: Board, drawn: string, tile: TileIndex): string |
   if (!to) return 'noBetter';
   // A turret, also one that is only planned, needs a wall under it. Dents are mended in the meantime.
   const turns = !sameKind(cfg, there.def, to);
-  if (turns && map.mount[String(tile)]) return 'occupied';
+  const mount = map.mount[String(tile)];
+  if (turns && mount) return `stands:${mount.def}`;
   const inWay = (j: Job): boolean => (j.layer === 'mount' ? turns : j.kind !== 'repair' || j.needed > 0);
   return b.jobs.some((j) => j.tile === tile && inWay(j)) ? 'occupied' : null;
 }
