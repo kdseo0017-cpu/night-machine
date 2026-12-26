@@ -20,8 +20,6 @@ export const CORE = 0.6;
 /** The swells of dust: seconds after the blow; tiles they run at the most. [Claude, for testing] */
 export const SWELLS = [0, 1.6, 3.22] as const;
 const RUN = 12.5;
-/** The core eats its way out: shares of `CORE` at the blow and at the end, and the seconds a bite takes at every swell. [Claude, for testing] */
-const EAT = { first: 0.6, last: 1.02, bite: 0.55 };
 
 const VERT = /* glsl */ `
   uniform vec4 uAt; uniform vec2 uGone;
@@ -32,7 +30,7 @@ const VERT = /* glsl */ `
   }`;
 
 const FRAG = /* glsl */ `
-  uniform vec4 uAt; uniform float uCore; uniform float uOn; uniform float uOff; uniform float uTime; uniform vec3 uAmbient; uniform vec3 uSunCol;
+  uniform vec4 uAt; uniform float uCore; uniform vec2 uStrain; uniform float uOn; uniform float uOff; uniform float uTime; uniform vec3 uAmbient; uniform vec3 uSunCol;
   varying vec2 vP; varying vec2 vW;
   ${RELIEF_PARS}
   ${HEAT}
@@ -51,8 +49,6 @@ const FRAG = /* glsl */ `
     return vec4(sqrt(b) - sqrt(a), n, at);
   }
   ${SCAR}
-  // 0-1: how far the core has eaten its way out: slowly all the while, and in bites when a swell runs out
-  float eaten() { return 0.25 * clamp(uOn / 4.8, 0.0, 1.0) + 0.75 * (${SWELLS.map((s) => `smoothstep(${s.toFixed(2)}, ${(s + EAT.bite).toFixed(2)}, uOn - 0.15)`).join(' + ')}) / ${SWELLS.length.toFixed(1)}; }
   // Sand and dust that race away low over the ground: a front, open and torn, with streaks of finite length behind it. Premultiplied.
   vec4 swell(vec2 at, float age, float seed) {
     float r = length(at); vec2 way = at / max(r, 0.3);
@@ -122,7 +118,7 @@ const FRAG = /* glsl */ `
     glow *= (0.3 + 0.9 * max(lake, smoothstep(0.95, 0.1, rough))) * 1.0;
     // while it burns the cracks run outward, one after the other, lit from below: white-hot, and yellow only where they end
     if (uOff < 0.12) {
-      float turn = fb(at / max(length(at), 0.3) * 1.9 + 47.0), starts = 0.35 + 2.3 * max(0.0, q - 0.45) + 3.4 * max(0.0, turn - 0.3), age = uOn - starts, runs = smoothstep(0.0, 0.5, age);
+      float turn = fb(at / max(length(at), 0.3) * 1.9 + 47.0), starts = 0.35 + 2.3 * max(0.0, q - 0.5) + 2.8 * max(0.0, turn - 0.3), age = uStrain.y - starts, runs = smoothstep(0.0, 0.5, age);
       float joints = max(max(own, large) * (0.3 + 0.7 * broken), small * broken * 0.8) * smoothstep(1.95, 1.3, q), hot = (uCore > 0.0 ? 1.15 * pow(joints, 4.5) : joints * joints) * runs * (0.85 + 0.5 * exp(-max(age, 0.0) * 2.0) + 0.75 * smoothstep(2.6, 4.8, uOn));
       vec3 white = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.95, 0.88), smoothstep(0.25, 0.9, hot)) * hot * 4.2;
       float still = smoothstep(0.0, 0.12, uOff); glow = mix(white, glow, still); cover = max(cover, min(1.0, joints * runs) * (0.4 + 0.6 * max(burnt, smoothstep(0.0, 1.0, hot))));
@@ -136,7 +132,7 @@ const FRAG = /* glsl */ `
       // plates of very unequal size, or they would be a pattern
       vec2 bend = (at + 2.6 * (vec2(fb(at * 0.42 + 2.0), fb(at * 0.42 + 42.0)) - 0.5) + 0.3 * (vec2(n2(at * 2.3), n2(at * 2.3 + 33.0)) - 0.5)) * 1.3;
       vec4 pl = plate(bend); vec2 mid2 = at + (pl.zw - bend) / 1.3;
-      float reach = rim * mix(${EAT.first.toFixed(2)}, ${EAT.last.toFixed(2)}, eaten()), inside = reach - length(mid2) - 0.4 * (pl.y - 0.5) - 0.9 * (fb(mid2 * 0.6 + 13.0) - 0.5);
+      float reach = uStrain.x, inside = reach - length(mid2) - 0.4 * (pl.y - 0.5) - 0.9 * (fb(mid2 * 0.6 + 13.0) - 0.5);
       float white = smoothstep(0.0, 0.16, inside), line = smoothstep(0.13, 0.02, pl.x), hair = smoothstep(0.075, 0.02, pl.x);
       // Two tones: the hottest place, where the light comes down, and round it a white a little lower, on which the dark
       // seams of what melts are drawn inward and grow finer, till they are eaten up.
@@ -148,13 +144,13 @@ const FRAG = /* glsl */ `
       float tone = mix(2.3, 1.45, hub); tone = mix(tone, 0.08 + 0.25 * fine, max(seam, crust * 0.85));
       vec3 burn = vec3(0.97, 0.99, 1.0) * mix(tone, 1.9, line * 0.8 * (1.0 - hub));
       // the plates next to it stand black in glowing joints, the nearer the wider; some already glow through
-      float next = smoothstep(-0.35 - 3.4 * max(0.0, fb(mid2 * 0.42 + 60.0) - 0.3) * smoothstep(0.0, 1.2, uOn), -0.03, inside) * (1.0 - white), gap = smoothstep(0.02 + 0.11 * next, 0.0, pl.x) * next, through = smoothstep(0.55, 0.8, pl.y) * smoothstep(0.35, 0.75, fb(at * 2.4 - 1.1 * uTime)) * next;
+      float next = max(smoothstep(-0.35 - 3.4 * max(0.0, fb(mid2 * 0.42 + 60.0) - 0.3) * smoothstep(0.0, 1.2, uOn), -0.03, inside), 0.9 * smoothstep(2.75, 2.45, pow(dot(mid2 * mid2, mid2 * mid2), 0.25) + 0.9 * (pl.y - 0.5) + 1.6 * (fb(mid2 * 0.5 + 8.0) - 0.5))) * (1.0 - white), gap = smoothstep(0.02 + 0.11 * next, 0.0, pl.x) * next, through = smoothstep(0.55, 0.8, pl.y) * smoothstep(0.35, 0.75, fb(at * 2.4 - 1.1 * uTime)) * next;
       vec3 beside = vec3(1.0, 0.93, 0.84) * (2.6 * gap * (0.35 + 0.65 * smoothstep(0.3, 0.6, fb(at * 1.2 + 0.9 * uTime))) + 0.5 * through);
-      glow = mix(glow * mix(1.0, 0.3, next), burn, white) + beside; c *= 1.0 - 0.7 * next;
+      glow = mix(glow * mix(1.0, 0.3, next), burn, white) + beside; float black = next * max(smoothstep(0.7, 0.2, -inside), smoothstep(0.42, 0.58, fb(mid2 * 1.3 + 21.0))); c *= 1.0 - 0.7 * black; // some lie bare in their glowing joints
       // a trace of the colours of a prism, only on its edge and only here and there
       float some = smoothstep(0.42, 0.62, fb(at * 0.7 + 0.25 * uTime + 81.0)), rimmed = smoothstep(0.75, 0.0, abs(inside));
       glow += some * rimmed * (white * smoothstep(0.11, 0.03, pl.x) * smoothstep(1.2, 1.8, burn.g) * vec3(-1.5, -0.8, 0.0) + (1.0 - white) * smoothstep(0.24, 0.05, pl.x) * vec3(0.75, 0.16, 0.0));
-      glow = max(glow, 0.0) * uCore; cover = max(cover, max(white, smoothstep(0.0, 0.4, next) * 0.94));
+      glow = max(glow, 0.0) * uCore; cover = max(cover, max(white, max(smoothstep(0.0, 0.4, black) * 0.94, gap)));
     }
     float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
     vec4 all = vec4((c * cover + glow) * edge, cover * edge); all = blown + all * (1.0 - blown.a);
@@ -177,6 +173,7 @@ export class Torn {
   private readonly at = { value: new THREE.Vector4() };
   private readonly gone = { value: new THREE.Vector2() };
   private readonly core = { value: 0 };
+  private readonly strain = { value: new THREE.Vector2() };
   private readonly on = { value: -1 };
   private readonly off = { value: -1 };
   private readonly was = { x: 0, y: 0 };
@@ -186,7 +183,7 @@ export class Torn {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    const uniforms = { ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: this.at, uGone: this.gone, uCore: this.core, uOn: this.on, uOff: this.off };
+    const uniforms = { ...sharedUniforms('uTime', 'uAmbient', 'uSunCol', 'uRelief', 'uReliefK'), uAt: this.at, uGone: this.gone, uCore: this.core, uStrain: this.strain, uOn: this.on, uOff: this.off };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'torn', uniforms, vertexShader: VERT, fragmentShader: FRAG, ...OVER, side: THREE.DoubleSide }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
@@ -194,8 +191,9 @@ export class Torn {
     scene.add(this.mesh);
   }
 
-  /** `gone` = how far the ground has moved past the machine so far; `core` = 0-1 how brightly the light itself stands in it, 0 = it is drawn elsewhere. */
-  set(s: Standing, gone: { x: number; y: number }, core = 0): void {
+  /** `gone` = how far the ground has moved past the machine so far; `core` = 0-1 how brightly the light itself stands in it, 0 = it is drawn elsewhere; `strain`: how far the core reaches, in tiles, and the seconds its cracks have had to run. */
+  set(s: Standing, gone: { x: number; y: number }, core = 0, strain = { reach: CORE * s.radius, clock: s.on }): void {
+    this.strain.value.set(strain.reach, strain.clock);
     this.core.value = core;
     if (s.on < 0.02) Object.assign(this.was, { x: gone.x, y: gone.y });
     this.gone.value.set(gone.x - this.was.x, gone.y - this.was.y);
