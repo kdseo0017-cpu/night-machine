@@ -1,0 +1,242 @@
+From e20506df81c87f5afe16d7d89553fc7bb9891f24 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 13:19:39 +0000
+Subject: [PATCH] The autocannon and the basic turret show what is left in
+ their magazines
+
+Chosen by the director on 2026-12-26 out of three trials; the mortar's was dropped. In the autocannon's trough and hopper,
+which it needs anyway, the rounds grow fewer in four steps, down to the dark floor. The basic turret has a slot behind its
+gun in which the next five rounds lie; the row grows shorter from behind.
+
+There are no rules for ammunition yet, so both show full. The way in is one number, 0 to 1: `MountView.full`.
+
+The mark of the turret in tools/check/approved.txt is written anew for the slot he approved.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01NHTeVs5ZufWb5hbJBT5HXX
+---
+ src/ui/look/kit/things.ts            |  1 +
+ src/ui/look/kit/types.ts             |  4 +++-
+ src/ui/look/models/kit/autocannon.js | 19 ++++++++++++++-----
+ src/ui/look/models/kit/turret.js     | 25 +++++++++++++++++++++++--
+ src/ui/look/world.ts                 |  1 +
+ src/ui/show.ts                       |  4 +++-
+ tools/check/approved.txt             |  2 +-
+ 7 files changed, 46 insertions(+), 10 deletions(-)
+
+diff --git a/src/ui/look/kit/things.ts b/src/ui/look/kit/things.ts
+index 57b7dcea..affc936d 100644
+--- a/src/ui/look/kit/things.ts
++++ b/src/ui/look/kit/things.ts
+@@ -50,6 +50,7 @@ const gun = (s: KitState, w: Words, { stage }: { stage: number }): void => {
+   w.heat = s.heat;
+   w.slack = s.slack;
+   w.lit = s.busy;
++  w.full = s.full;
+   w.hurt = stage === 5 ? 'wreck' : 0;
+   if (Number.isNaN(s.lamp)) delete w.beam;
+   else w.beam = s.lamp;
+diff --git a/src/ui/look/kit/types.ts b/src/ui/look/kit/types.ts
+index c59515e1..ca9f39ec 100644
+--- a/src/ui/look/kit/types.ts
++++ b/src/ui/look/kit/types.ts
+@@ -84,6 +84,8 @@ export interface KitState {
+   slack: number;
+   /** Guns: do they fire, or only wait for a target? 0-1. */
+   busy: number;
++  /** Guns with a magazine: how much of it is left, 0-1. */
++  full: number;
+   /** Guns on a base that stands still: which way is out, as an angle, and how often the barrels have gone round. */
+   out: number;
+   spin: number;
+@@ -222,7 +224,7 @@ export function rest(s: KitState): KitState {
+   s.seed = s.tray = s.open = s.locked = s.shots = s.drive = s.pulled = s.pumped = s.walked = s.speed = s.since = s.done = s.taken = 0;
+   s.heat = s.slack = s.busy = s.warm = s.wither = s.worn = s.out = s.spin = s.rise = s.dark = 0;
+   s.opened = s.fitted = -1;
+-  s.awake = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
++  s.awake = s.full = s.fuel = s.share = s.mix = s.every = s.eyes = s.grow = s.lowered = s.amount = 1;
+   s.works = s.off = s.used = s.geared = s.bandaged = s.slung = s.digs = false;
+   s.fired = s.struck = s.left = 1000;
+   s.motion = s.before = 'idle';
+diff --git a/src/ui/look/models/kit/autocannon.js b/src/ui/look/models/kit/autocannon.js
+index 3e601223..3fe28882 100644
+--- a/src/ui/look/models/kit/autocannon.js
++++ b/src/ui/look/models/kit/autocannon.js
+@@ -9,7 +9,8 @@
+ //   state: { x, y: the wall top, z, aim, out: outward from the block (both as angles from +x toward +z), wake: 0 asleep .. 1 ready,
+ //            beam: where its searchlight looks, lit: 0..1 the lamp, spin: turns of the barrels so far, since: seconds since the last
+ //            shot, shot: how many there were, heat: 0..1, slack: 0..1 how far it hangs its head for want of power, dark: 0 by day
+-//            .. 1 by night, rise: tiles the house stands higher than usual, mode: 'on' | 'nopower', hurt: 0 | 'wreck', fallen: which way lies the broken wall of its block, NaN = none }
++//            .. 1 by night, rise: tiles the house stands higher than usual, mode: 'on' | 'nopower', hurt: 0 | 'wreck', fallen: which way lies the broken wall of its block, NaN = none,
++//            full: 0..1 how much of its magazine is left; none given = full }
+ import { clamp01, frac, glowPaint, Mesher, own, Rig, RigSet, shard, slots, smooth, statusLight, TAU, tone } from './kit.js';
+ 
+ /** Matt: rough steel that throws back no light of the sky. */
+@@ -109,6 +110,8 @@ const AXIS = 0.66, MOUTH = REACH * L, FOOT = -LIFT * L, BUNDLE = 0.92 * L;
+ const N = 6, RING = 0.152 * BUNDLE;
+ /** Rounds in the trough, and how far apart. */
+ const PITCH = 0.088, SHOWN = 7;
++/** Rounds that lie ready in the hopper; and by quarters of the magazine, how many are left there and in the trough, whose end comes nearer to the breech. */
++const SPARE = 4, LEFT = [[0, 0], [0, 3], [1, 5], [2, 7], [4, 7]];
+ const LAMP = [0.34, 0.86, -0.5];
+ /** What the fire knows of the body: tiles from its middle, heights above the wall top. */
+ export const PLAN = { mouth: REACH, up: AXIS * SIZE + LIFT, barrels: N, ring: RING * SIZE, lamp: { ahead: LAMP[0] * SIZE, side: LAMP[2] * SIZE, up: LAMP[1] * SIZE + LIFT }, port: { ahead: -0.3 * SIZE, side: 0.34 * SIZE, up: 0.62 * SIZE + LIFT }, clamp: REACH - 0.16, wide: 0.24 * BUNDLE * SIZE };
+@@ -166,7 +169,8 @@ function breech(m, C) {
+   m.box(0.16, Y + 0.285, -0.02, 0.15, 0.15, 0.38, C.skin, { bevel: 0.035 });
+   m.box(-0.62, Y + 0.3, 0, 0.13, 0.05, 0.08, C.status, { bevel: 0.018 });
+ }
+-const belt = (m, C) => { for (let i = 0; i < SHOWN; i++) m.at(-0.53 + i * PITCH, Y + 0.325, 0.05, TAU / 4, () => round(m, C, 0, 0, 0, 0.037, 0.165)); };
++/** One round in the trough. */
++const belted = (m, C, i) => m.at(-0.53 + i * PITCH, Y + 0.325, 0.05, TAU / 4, () => round(m, C, 0, 0, 0, 0.037, 0.165));
+ /** The six barrels and what holds them together. */
+ function bundle(m, C) {
+   for (let i = 0; i < N; i++) {
+@@ -201,13 +205,15 @@ export function build({ cap = 8 } = {}) {
+   m.part('hopper', 0, 0, 0, () => m.at(-0.2, FOOT + PLATE * L, 0.2, 0, () => {
+     m.box(-0.79, 0.17, 0.79, 0.38, 0.34, 0.38, C.low, { bevel: 0.03, top: C.edge });
+     m.plane(-0.79, 0.343, 0.79, 0.3, 0.3, C.hole);
+-    for (let i = 0; i < 4; i++) round(m, C, -0.83, 0.35, 0.69 + i * 0.068, 0.03, 0.17);
+     m.at(-0.5, 0, 0.5, TAU / 8, () => m.box(0, 0.11, 0, 0.5, 0.14, 0.2, C.skin, { bevel: 0.03 }));
+     // Its lid, thrown back toward the room.
+     m.box(-0.985, 0.36, 0.79, 0.03, 0.16, 0.36, C.skin, { bevel: 0.01 });
+   }));
++  // What lies in it: the rounds sink away from the edge toward the chute.
++  for (let i = 0; i < SPARE; i++) m.part('spare' + i, 0, 0, 0, () => m.at(-0.2, FOOT + PLATE * L, 0.2, 0, () => round(m, C, -0.83, 0.35, 0.69 + i * 0.068, 0.03, 0.17)), 'hopper');
+   m.part('gun', 0, Y, 0, () => breech(m, C), 'head');
+-  m.part('feed', 0, Y, 0, () => belt(m, C), 'gun');
++  m.part('feed', 0, Y, 0, () => {}, 'gun');
++  for (let i = 0; i < SHOWN; i++) m.part('round' + i, 0, Y, 0, () => belted(m, C, i), 'feed');
+   m.part('slide', 0, Y, 0, () => {}, 'gun');
+   m.part('spin', 0, Y, 0, () => bundle(m, C), 'slide');
+   m.part('lamp', ...LAMP, () => m.at(...LAMP, 0, () => lamp(m, C, 0.95)), 'head');
+@@ -235,7 +241,7 @@ export function piece(m, size) {
+   const put = (name, fn) => m.part(name, 0, 0, 0, () => m.at(-0.42 * k, -FOOT * k, 0, 0, fn, 0, 0, k));
+   put('ring', () => base(m, C));
+   put('body', () => house(m, C));
+-  put('arms', () => { breech(m, C); belt(m, C); m.at(-drawn, 0, 0, 0, () => bundle(m, C)); });
++  put('arms', () => { breech(m, C); for (let i = 0; i < SHOWN; i++) belted(m, C, i); m.at(-drawn, 0, 0, 0, () => bundle(m, C)); });
+ }
+ 
+ /** Shot to pieces: the plate still lies there, the house has slid off its ring and lies on its side, burnt out; the gun has dropped out of it across the plate, its bundle bent. */
+@@ -287,6 +293,9 @@ export function pose(o, s, t) {
+   r.move('slide', -0.05 * kick - 0.16 * asleep);
+   r.turn('spin', (s.spin ?? 0) * TAU);
+   r.move('feed', PITCH * frac((s.shot ?? 0) + clamp01(since / EVERY)));
++  const [spare, belt] = LEFT[Math.ceil(clamp01(s.full ?? 1) * 4)];
++  for (let i = 0; i < SPARE; i++) r.show('spare' + i, i < spare);
++  for (let i = 0; i < SHOWN; i++) r.show('round' + i, i >= SHOWN - belt);
+   const glow = clamp01(((s.heat || 0) - 0.16) / 0.6);
+   r.size('hot', 0.001 + 0.999 * smooth(glow), glow > 0 ? 1 : 0, glow > 0 ? 1 : 0);
+   r.turn('lamp', 0, s.beam === undefined ? 0 : aim - s.beam, 0);
+diff --git a/src/ui/look/models/kit/turret.js b/src/ui/look/models/kit/turret.js
+index a4e360b9..6cdf65e1 100644
+--- a/src/ui/look/models/kit/turret.js
++++ b/src/ui/look/models/kit/turret.js
+@@ -4,12 +4,12 @@
+ // in an iron ring and rolls in it like an eye: asleep only its closed dark back is seen.
+ //   state: { x, z, y (default: the wall top), aim, wake: 0..1, mode: 'on' | 'nopower', since: seconds since its last shot
+ //            (< 0 = none), hurt: 0 | 1 | 'wreck', heat: 0..1 how hot the barrel is,
+-//            slack: 0..1 how far it hangs its gun without power }
++//            slack: 0..1 how far it hangs its gun without power, full: 0..1 how much of its magazine is left; none given = full }
+ // beam (optional): where its searchlight looks, else it looks where the gun does. Turn it slowly and keep it lit from
+ // one target to the next: beams that jump with every new target flicker over the crowd (measured: 8 large flashes a second).
+ // aim is an angle on the map: 0 = +x (right), a quarter turn = +z (down the picture). wake 0 = asleep: rolled shut, the
+ // barrel drawn in, the lamp dark; 1 = ready.
+-import { Mesher, Rig, RigSet, clamp01, shard, slots, smooth, statusLight, tone } from './kit.js';
++import { Mesher, own, Rig, RigSet, clamp01, shard, slots, smooth, statusLight, tone } from './kit.js';
+ import { WALL_H } from '../view/dims.js';
+ 
+ const SIZE = 0.86; // of the whole gun on its tile: between two of them the top of the wall is seen
+@@ -153,6 +153,22 @@ const drum = (m, C) => {
+   m.ball(0.045, 0, 0, 0.03, 0.1, 0.1, C.lens, { seg: 16, rings: 6 });
+ };
+ 
++/** The feed: a slot let into the back behind the gun, in line with it, in which the next rounds lie across. */
++const FEED = { z: [0.085, 0.17, 0.255], deg: [28, 45, 60, 78], rounds: 5 };
++const feedAt = (i) => 71 - i * 9;
++const feed = (m, C, P) => {
++  const [z0, , z1] = FEED.z, a = FEED.deg[0], b = FEED.deg[3], w = 0.016, d = 3;
++  const strip = (y0, y1, p, q, off, paint) => four(m, [on(y0, p, off), on(y1, p, off), on(y1, q, off), on(y0, q, off)], [away(y0, p), away(y1, p), away(y1, q), away(y0, q)], paint);
++  run(FEED.deg, (p, q) => { run(FEED.z, (y0, y1) => strip(y0, y1, p, q, 0.006, tone(C.dark, 0.5))); strip(z0 - w, z0, p, q, 0.009, P.lip); strip(z1, z1 + w, p, q, 0.009, P.lip); });
++  for (const [p, q] of [[a - d, a], [b, b + d]]) run([z0 - w, FEED.z[1], z1 + w], (y0, y1) => strip(y0, y1, p, q, 0.009, P.lip));
++};
++/** One round of it: its case, and its tip to the left. */
++const fed = (m, i) => {
++  const [x, y] = on(0.17, feedAt(i), 0.006);
++  m.cyl(x, y, 0.19, 0.021, 0.1, 8, own('#96713a', 0.38, 0.55), { axis: 'z', bevel: 0, capStart: true });
++  m.cyl(x, y, 0.117, 0.008, 0.046, 8, own('#5c5f60', 0.35, 0.6), { axis: 'z', r2: 0.017, bevel: 0, capStart: true });
++};
++
+ const paints = (C) => ({ skin: tone(C.frame, 1.85), edge: tone(C.frame, 2.5), lip: C.metal, step: tone(C.metal, 0.75), port: C.dark });
+ const inDome = (m, fn) => m.at(...D, 0, fn);
+ 
+@@ -172,7 +188,9 @@ export function build({ cap = 12 } = {}) {
+     rightSide(m, P);
+     rib(m, P);
+     m.at(0, 0, 0, 0, () => m.box(0, R + RIB, 0.0075, 0.1, 0.04, 0.055, C.status, { bevel: 0.015 }), 0, SEEN);
++    feed(m, C, P);
+   }), 'gun');
++  for (let i = 0; i < FEED.rounds; i++) m.part('round' + i, ...D, () => inDome(m, () => fed(m, i)), 'dome');
+   m.part('barrel', D[0] + 0.2, D[1] + GUN[1], D[2] + GUN[2], () => inDome(m, () => barrel(m, C)), 'gun');
+   m.part('lamp', ...lampAt, () => m.at(...lampAt, 0, () => {
+     m.cyl(-0.01, -0.09, 0, 0.045, 0.07, 8, C.metal, { bevel: 0 });
+@@ -269,6 +287,9 @@ export function pose(o, s, t) {
+   // The lamp stands in the step and rolls with the dome, but hangs on the head: it must be free to turn by itself.
+   const a = bow + roll, c = Math.cos(a), k = Math.sin(a);
+   r.move('lamp', LAMP[0] * (c - 1) - LAMP[1] * k, LAMP[0] * k + LAMP[1] * (c - 1)).turn('lamp', 0, s.beam === undefined ? 0 : aim - s.beam, a);
++  // The next round is the one at the gun: the row grows shorter from behind.
++  const left = Math.ceil(clamp01(s.full ?? 1) * FEED.rounds);
++  for (let i = 0; i < FEED.rounds; i++) r.show('round' + i, i < left);
+   statusLight(r, s, t);
+   r.glow(2, off ? 0 : 0.05 + 0.95 * w * w * (s.lit ?? 1)).glow(3, 0.35 * (s.heat || 0) ** 2);
+   r.show('hurt', !!s.hurt).done();
+diff --git a/src/ui/look/world.ts b/src/ui/look/world.ts
+index d3b3f14d..ae445d4e 100644
+--- a/src/ui/look/world.ts
++++ b/src/ui/look/world.ts
+@@ -255,6 +255,7 @@ export class World {
+       state.heat = v.heat;
+       state.slack = v.slack;
+       state.busy = v.busy;
++      state.full = v.full;
+       state.off = !mount.wrecked && show.off.has(tile);
+       state.lamp = light.lamps.get(tile)?.angle ?? NaN;
+       stamper.put(kitOf(mount.def), this.shape(size, size, mount.wrecked ? 5 : 0, 0), x, high, y, Number.isNaN(v.angle) ? 0 : v.angle, state, now);
+diff --git a/src/ui/show.ts b/src/ui/show.ts
+index 51a3e9ee..98259ab7 100644
+--- a/src/ui/show.ts
++++ b/src/ui/show.ts
+@@ -157,6 +157,8 @@ export interface MountView {
+   slack: number;
+   /** 0-1: whether it draws the current of a gun that fires or only that of one that waits. */
+   busy: number;
++  /** How much of its magazine is left, 0-1. There are no rules for ammunition yet: always 1. */
++  full: number;
+   /** Barrels that turn: how often they have gone round, and the share of their full speed. */
+   spin: number;
+   whirl: number;
+@@ -832,7 +834,7 @@ export class Show {
+   mountView(tile: number): MountView {
+     let v = this.mounts.get(tile);
+     if (!v) {
+-      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, burner: '', target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0, spin: 0, whirl: 0, rise: 0 };
++      v = { at: { x: 0, y: 0 }, angle: NaN, kick: 0, fired: 1000, shots: 0, burns: 0, burner: '', target: -1, aim: null, held: 0, turning: 0, look: 0, awake: this.scene.awake(tile), heat: 0, slack: 0, busy: 0, full: 1, spin: 0, whirl: 0, rise: 0 };
+       this.mounts.set(tile, v);
+     }
+     return v;
+diff --git a/tools/check/approved.txt b/tools/check/approved.txt
+index d9b0d58c..c9ad7955 100644
+--- a/tools/check/approved.txt
++++ b/tools/check/approved.txt
+@@ -7,7 +7,7 @@ concreteWall        e266b9bd  e9c4f0f7  5a2fcf2f  73043993  35c0d31f
+ door                6b838fa8  7211b9e8  1c3c007c  a7a057c3  d0d0f455
+ boundDoor           3f86c7ef  fe7487a1  783910e6  125e3cf1  acd9e63e
+ concreteDoor        9a82bcd3  e6d1cf54  2423465c  5fb6f3f9  b158c033
+-turret              710136f8  5d0ab8b1  bae6fb91  9c02242e  fa0f4a9b
++turret              327cd969  c4d7f3f3  26d7c478  9c02242e  fa0f4a9b
+ mortar              416c04e9  9c14550d  b5475355  c3134c21  507a8e4f
+ flame               6ba8a546  2e6f22fd  7976fdaa  15b92325  7abd5234
+ turret as a piece   79d32f54  8db0aad6  bba72ce2  803685ba  e4bcf0ea
+-- 
+2.43.0
+

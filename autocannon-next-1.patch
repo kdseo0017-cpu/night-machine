@@ -1,0 +1,425 @@
+From 404333d6e062f50984bfc41146074b011bfecd63 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 12:43:03 +0000
+Subject: [PATCH] Empty cases pile up by the guns, inside the base
+
+Decided by the director on 2026-12-26 ("Traces and details of battle"): a few on the wall by a gun that throws cases, and on
+the tile of floor right behind it first some that lie about, then a layer, then a heap. Only an amount for each tile is kept,
+in the picture alone: no rule, no state, no hash, and after loading a save they are gone. They fade after a day without a
+shot, lie never on a wall that is hurt or broken, and only a few lie by a bed or a rack. Numbers are for testing.
+
+The steps follow his word that a thick heap needs about one large raid beside an autocannon. Measured in played raids of 60
+(five seeds): the gun fires 184 to 290 shots, 92 to 145 on each of the two tiles behind it. A heap looks thick when its last
+step is half full; hence 12, 60 and 180.
+
+Left out: that a rocket launcher or a railgun shifts them.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01NHTeVs5ZufWb5hbJBT5HXX
+---
+ src/ui/look/kit/index.ts        |   4 +-
+ src/ui/look/kit/things.ts       |  14 ++++-
+ src/ui/look/models/index.d.ts   |   2 +
+ src/ui/look/models/index.js     |   1 +
+ src/ui/look/models/kit/spent.js |  38 ++++++++++++
+ src/ui/look/spent.test.ts       |  68 +++++++++++++++++++++
+ src/ui/look/spent.ts            | 102 ++++++++++++++++++++++++++++++++
+ src/ui/look/world.ts            |  20 ++++++-
+ src/ui/looks.ts                 |   6 +-
+ 9 files changed, 249 insertions(+), 6 deletions(-)
+ create mode 100644 src/ui/look/models/kit/spent.js
+ create mode 100644 src/ui/look/spent.test.ts
+ create mode 100644 src/ui/look/spent.ts
+
+diff --git a/src/ui/look/kit/index.ts b/src/ui/look/kit/index.ts
+index 12da3393..95c5f18b 100644
+--- a/src/ui/look/kit/index.ts
++++ b/src/ui/look/kit/index.ts
+@@ -3,7 +3,7 @@
+  * knows how a thing is built. Its flat likeness for the plain painter is in ../../looks.ts.
+  */
+ import {
+-  autocannon, bunker, boundDoor, boundWall, concreteDoor, concreteWall, bed, door, fiberwood, field, firingStep, freezerRack, fuelTank, gearRack, goodsKit, gunKit, flame, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, pebble, pebbleBoard, potato, refinery, research, richVein, rig, rock, shelled, smelter, stackKit, stove, turret, wall, workbench,
++  autocannon, bunker, boundDoor, boundWall, concreteDoor, concreteWall, bed, door, fiberwood, field, firingStep, freezerRack, fuelTank, gearRack, goodsKit, gunKit, flame, heart, hospital, lever, materialRack, monster, mortar, mushroom, oreVein, otter, pebble, pebbleBoard, potato, refinery, research, richVein, rig, rock, shelled, smelter, spent, stackKit, stove, turret, wall, workbench,
+ } from './things';
+ import { stack } from '../models';
+ import type { KitModule, KitThing } from './types';
+@@ -32,6 +32,8 @@ export const stackOf = (item: string): KitThing | null => STACKS[item] ?? null;
+ /** Everyone aboard, and the stone some of them toss. */
+ export const CREW: KitThing = otter;
+ export const PEBBLE: KitThing = pebble;
++/** Empty cases that lie about. */
++export const SPENT_CASES: KitThing = spent;
+ /** Where the fourth otter waits. */
+ export const BUNKER: KitThing = bunker;
+ 
+diff --git a/src/ui/look/kit/things.ts b/src/ui/look/kit/things.ts
+index 4480808a..57b7dcea 100644
+--- a/src/ui/look/kit/things.ts
++++ b/src/ui/look/kit/things.ts
+@@ -2,7 +2,7 @@
+ import * as THREE from 'three';
+ import {
+   autocannon as autocannonModel, bed as bedModel, combatRack, door as doorModel, ladder, stepDoors, fiberwood as fiberwoodModel, freezer, fuelTank as tankModel, goods, handdrill as handdrillModel, heart as heartModel, heart2 as heart2Model, hospital as hospitalModel, lever as leverModel,
+-  flame as flameModel, monster as monsterModel, shelled as shelledModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel, lode as lodeModel, bunker as bunkerModel,
++  flame as flameModel, monster as monsterModel, shelled as shelledModel, spent as spentModel, mortar as mortarModel, mushroom as mushroomModel, otter as otterModel, piece, pebbleBoard as boardModel, potato as potatoModel, rack, refinery as refineryModel, research as researchModel, rig as rigModel, smelter as smelterModel, stack, step, stove as stoveModel, turret as turretModel, vein as veinModel, lode as lodeModel, bunker as bunkerModel,
+   wall as wallModel, workbench as workbenchModel, type Rig, type Words,
+ } from '../models';
+ import { STEP_H, WALL_H } from '../dims';
+@@ -272,6 +272,18 @@ export const pebbleBoard: KitThing = {
+     w.taken = s.taken;
+   },
+ };
++/** Empty cases that have piled up on a tile: `amount` = 0-3. */
++export const spent: KitThing = {
++  height: 0.1,
++  model: spentModel,
++  painted: true,
++  say(s, w) {
++    w.amount = s.amount;
++  },
++  made(rig) {
++    rig.castShadow = false;
++  },
++};
+ export const pebble: KitThing = { height: 0.1, model: boardModel.pebble, painted: true, say: nothing };
+ 
+ // ---- the lever
+diff --git a/src/ui/look/models/index.d.ts b/src/ui/look/models/index.d.ts
+index 20763564..0788341b 100644
+--- a/src/ui/look/models/index.d.ts
++++ b/src/ui/look/models/index.d.ts
+@@ -151,6 +151,8 @@ export interface StreamPlan {
+   /** Where the empty cases fall out. */
+   port: { ahead: number; side: number; up: number };
+ }
++/** Empty cases on a tile: `amount` = 0-3. */
++export const spent: Model;
+ export const autocannon: Model & { PLAN: StreamPlan };
+ export const otter: Model & {
+   LOOKS: { scarf: readonly number[]; fur: readonly number[]; feature: string }[];
+diff --git a/src/ui/look/models/index.js b/src/ui/look/models/index.js
+index 4d83ab19..0f133174 100644
+--- a/src/ui/look/models/index.js
++++ b/src/ui/look/models/index.js
+@@ -28,6 +28,7 @@ export * as turret from './kit/turret.js';
+ export * as mortar from './kit/mortar.js';
+ export * as flame from './kit/flame.js';
+ export * as autocannon from './kit/autocannon.js';
++export * as spent from './kit/spent.js';
+ export * as otter from './kit/otter.js';
+ export * as monster from './kit/monster.js';
+ export * as shelled from './kit/shelled.js';
+diff --git a/src/ui/look/models/kit/spent.js b/src/ui/look/models/kit/spent.js
+new file mode 100644
+index 00000000..51e12e07
+--- /dev/null
++++ b/src/ui/look/models/kit/spent.js
+@@ -0,0 +1,38 @@
++// Empty cases that lie about on one tile, on the deck or on a wall: a few scattered ones, a layer, a thick heap. One shape for
++// all three: parts of it are shown as the amount grows, so that no case jumps. Brass gone dull and steel; every case is a plain
++// little pipe. Every copy is turned and shifted by its place, so that no pattern repeats.
++// Most places never have more than the scattered ones, so these have a small shape of their own, the same cases as in the full one.
++//   state: { x, y: what they lie on, z, yaw, amount: 0..3 = nothing, scattered, a layer, a heap }
++import { Mesher, own, Rig, RigSet, rng, TAU } from './kit.js';
++
++/** Of each step: in how many parts it comes, cases in a part, how far from the middle they lie, and how high they may lie. */
++const STEPS = [{ parts: 4, n: 4, far: 0.6, high: 0 }, { parts: 4, n: 15, far: 0.57, high: 0.025 }, { parts: 5, n: 28, far: 0.47, high: 0.11 }];
++const LONG = 0.125, THICK = 0.024;
++const BRASS = [own('#7d6239', 0.62, 0.3), own('#6a5434', 0.7, 0.24), own('#8a7044', 0.6, 0.3), own('#5a4a33', 0.76, 0.18)];
++const STEEL = [own('#6d7072', 0.62, 0.3), own('#55585a', 0.7, 0.24)];
++const MOUTH = own('#1b1815', 0.9);
++
++const shape = (name, steps, cap) => {
++  const m = new Mesher(), r = rng(20261226);
++  steps.forEach(({ parts, n, far, high }, s) => {
++    for (let p = 0; p < parts; p++) m.part(`s${s}${p}`, 0, 0, 0, () => {
++      for (let i = 0; i < n; i++) {
++        // Denser toward the middle, with ragged edges.
++        const a = r() * TAU, d = far * (s === 2 ? r() ** 0.95 : Math.sqrt(r())) * (0.75 + 0.25 * r()), low = 1 - (d / far) ** 2;
++        const paint = r() < 0.24 ? STEEL[Math.floor(r() * 2)] : BRASS[Math.floor(r() * 4)];
++        m.at(Math.cos(a) * d, THICK + high * low * (s === 2 ? (p + r()) / parts : r()), Math.sin(a) * d, r() * TAU, () => m.cyl(0, 0, 0, THICK * (0.9 + 0.2 * r()), LONG * (0.85 + 0.3 * r()), 5, paint, { axis: 'x', bevel: 0, top: MOUTH }), 0, high ? (r() - 0.5) * 0.7 : 0);
++      }
++    });
++  });
++  return new Rig(name, m, { cap });
++};
++export function build({ cap = 32 } = {}) {
++  return new RigSet('spent', { few: shape('spent:few', STEPS.slice(0, 1), cap), full: shape('spent:full', STEPS, cap) });
++}
++
++export function pose(o, s) {
++  const amount = s.amount ?? 0, few = amount <= 1, r = o.put(few ? 'few' : 'full', s);
++  (few ? STEPS.slice(0, 1) : STEPS).forEach(({ parts }, k) => { for (let p = 0; p < parts; p++) r.show(`s${k}${p}`, amount - k > (p + 0.5) / parts); });
++  r.done();
++}
++export const states = [{ amount: 1 }, { amount: 2 }, { amount: 3 }];
+diff --git a/src/ui/look/spent.test.ts b/src/ui/look/spent.test.ts
+new file mode 100644
+index 00000000..52a08a76
+--- /dev/null
++++ b/src/ui/look/spent.test.ts
+@@ -0,0 +1,68 @@
++import { describe, expect, it } from 'vitest';
++import { Session } from '../session';
++import { Show } from '../show';
++import { SPENT, Spent, step } from './spent';
++
++const HOUR = 100;
++const open = () => {
++  const session = new Session({ seed: 8, start: 'bigRaid' });
++  const show = new Show(() => {}, () => {});
++  show.settle(session);
++  const board = session.board();
++  const spent = new Spent();
++  const mounts = (def: string): number[] => Object.keys(board.map.mount).filter((k) => board.map.mount[k]?.def === def).map(Number);
++  const fires = (tile: number, shots: number, tick = 0): void => {
++    show.mountView(tile).shots += shots;
++    spent.update(board, show, tick);
++  };
++  spent.update(board, show, 0);
++  return { board, show, spent, mounts, fires };
++};
++
++describe('empty cases that pile up', () => {
++  it('there are none before a gun has fired, and a gun without cases leaves none', () => {
++    const { board, spent, mounts, fires } = open();
++    expect(spent.lying(board, 0, HOUR)).toEqual([]);
++    fires(mounts('mortar')[0]!, 500);
++    expect(spent.lying(board, 0, HOUR)).toEqual([]);
++  });
++
++  it('they lie on the wall and on the floor behind it, never outside and never on another wall', () => {
++    const { board, spent, mounts, fires } = open();
++    const { d, map } = board;
++    for (const tile of mounts('turret')) fires(tile, 700);
++    const all = spent.lying(board, 0, HOUR);
++    expect(all.filter((l) => !l.wall).length).toBeGreaterThan(0);
++    for (const l of all) {
++      expect(d.deck[l.tile]).toBe(1);
++      expect(l.wall).toBe(map.base[String(l.tile)] !== undefined);
++      if (l.wall) expect(mounts('turret')).toContain(l.tile);
++      expect(l.amount).toBeLessThanOrEqual(l.wall ? SPENT.wallMost : (d.objectOn[l.tile] ?? -1) >= 0 ? SPENT.under : 3);
++    }
++  });
++
++  it('they hide no crack of a wall', () => {
++    const { board, spent, mounts, fires } = open();
++    const tile = mounts('turret')[0]!;
++    fires(tile, 700);
++    expect(spent.lying(board, 0, HOUR).some((l) => l.tile === tile)).toBe(true);
++    board.b.damage[String(tile)] = 1;
++    expect(spent.lying(board, 0, HOUR).some((l) => l.tile === tile)).toBe(false);
++  });
++
++  it('they fade after a day, and a new shot keeps them', () => {
++    const { board, spent, mounts, fires } = open();
++    const tile = mounts('turret')[0]!;
++    fires(tile, 700);
++    const amount = (hours: number): number => Math.max(0, ...spent.lying(board, hours * HOUR, HOUR).map((l) => l.amount));
++    expect(amount(SPENT.hours)).toBe(amount(0));
++    fires(tile, 1, SPENT.hours * HOUR);
++    expect(amount(SPENT.hours * 2)).toBeGreaterThanOrEqual(amount(0));
++    expect(amount(SPENT.hours * 2 + SPENT.fades + 1)).toBe(0);
++  });
++
++  it('grows in three steps', () => {
++    expect([0, ...SPENT.steps].map(step)).toEqual([0, 1, 2, 3]);
++    expect(step(1e6)).toBe(3);
++  });
++});
+diff --git a/src/ui/look/spent.ts b/src/ui/look/spent.ts
+new file mode 100644
+index 00000000..11694b0e
+--- /dev/null
++++ b/src/ui/look/spent.ts
+@@ -0,0 +1,102 @@
++/**
++ * Empty cases that stay where they fell, inside the base (docs/DECISIONS.md, 2026-12-26, "Traces and details of battle"): a few
++ * on the wall by the gun, and more and more on the tile of floor behind it. Only an amount for each tile is kept, never a case,
++ * and only in the picture: after loading a save they are gone. The amount grows with every shot that the show has seen a gun
++ * fire (`MountView.shots`), and it fades when nothing has fallen there for a day. To hand this to the simulation one day,
++ * `lying` is all that the picture asks for.
++ */
++import type { Board } from '../../sim/battle/battle';
++import { lookOf } from '../looks';
++import { awayFrom, quarter, type Show } from '../show';
++import { turretSpot, turretTiles } from '../parts';
++import { smoothstep } from './noise';
++
++/**
++ * Shots on one tile after which the floor behind a gun has a few scattered cases, a layer, a heap (in a raid of 60 an
++ * autocannon leaves 92 to 145 on each of the two tiles behind it); the share of them that stays on the wall,
++ * and the most that lies there; hours they lie, and hours in which they fade; places drawn at most. [Claude, for testing]
++ */
++export const SPENT = { steps: [12, 60, 180] as const, wall: 0.3, wallMost: 1, under: 1, hours: 24, fades: 4, most: 32 };
++
++interface Lot {
++  shots: number;
++  /** When the last one fell there: tick of the world. */
++  at: number;
++}
++
++/** 0-3: how much is seen of so many. */
++export function step(shots: number): number {
++  let from = 0;
++  for (const [i, to] of SPENT.steps.entries()) {
++    if (shots < to) return i + (shots - from) / (to - from);
++    from = to;
++  }
++  return SPENT.steps.length;
++}
++
++export class Spent {
++  private readonly lots = new Map<number, Lot>();
++  private readonly seen = new Map<number, number>();
++
++  clear(): void {
++    this.lots.clear();
++    this.seen.clear();
++  }
++
++  /** Counts what the guns have thrown out since the last picture. */
++  update(board: Board, show: Show, tick: number): void {
++    for (const key of Object.keys(board.map.mount)) {
++      const mount = board.map.mount[key];
++      const tile = Number(key);
++      const shots = show.mounts.get(tile)?.shots ?? 0;
++      const n = shots - (this.seen.get(tile) ?? 0);
++      this.seen.set(tile, shots);
++      if (n <= 0 || !mount || lookOf(mount.def).cases !== true) continue;
++      const under = turretTiles(board, tile);
++      for (const t of under) this.add(t, (n * SPENT.wall) / under.length, tick);
++      const floor = this.behind(board, tile, under);
++      for (const t of floor) this.add(t, n / floor.length, tick);
++    }
++  }
++
++  private add(tile: number, shots: number, tick: number): void {
++    const lot = this.lots.get(tile);
++    if (!lot) this.lots.set(tile, { shots, at: tick });
++    else {
++      lot.shots = Math.min(lot.shots + shots, (SPENT.steps[2] as number) * 1.2);
++      lot.at = tick;
++    }
++  }
++
++  /** The tiles of floor that lie right behind the gun, seen from outside; behind one on a corner, the tile across the corner. */
++  private behind(board: Board, tile: number, under: readonly number[]): number[] {
++    const { d, map } = board;
++    const { x, y } = turretSpot(board, tile);
++    const away = awayFrom(board, x, y);
++    const out = quarter(away);
++    const free = (dx: number, dy: number): number[] => under.map((t) => t + dy * d.width + dx).filter((t) => !under.includes(t) && d.deck[t] === 1 && !map.base[String(t)]);
++    const straight = free(-Math.round(Math.cos(out)), -Math.round(Math.sin(out)));
++    return straight.length > 0 ? straight : free(-Math.sign(Math.round(2 * Math.cos(away))), -Math.sign(Math.round(2 * Math.sin(away)))).slice(0, 1);
++  }
++
++  /** What lies where: 0-3 for each tile, the fullest first, no more than can be drawn. */
++  lying(board: Board, tick: number, hour: number): { tile: number; amount: number; wall: boolean }[] {
++    const { d, map, b } = board;
++    const all: { tile: number; amount: number; wall: boolean }[] = [];
++    for (const [tile, { shots, at }] of this.lots) {
++      const left = 1 - smoothstep(SPENT.hours, SPENT.hours + SPENT.fades, (tick - at) / hour);
++      const base = map.base[String(tile)];
++      if (left <= 0 || d.deck[tile] !== 1) {
++        this.lots.delete(tile);
++        continue;
++      }
++      // Nothing lies on broken stone, and nothing hides the cracks of a wall that is hurt.
++      if (base && (base.wrecked || (b.damage[String(tile)] ?? 0) > 0)) continue;
++      // By a bed or a rack only a few lie about.
++      const most = base ? SPENT.wallMost : (d.objectOn[tile] ?? -1) >= 0 ? SPENT.under : SPENT.steps.length;
++      const amount = Math.min(most, step(shots)) * left;
++      if (amount > 0.1) all.push({ tile, amount, wall: base !== undefined });
++    }
++    return all.sort((p, q) => q.amount - p.amount).slice(0, SPENT.most);
++  }
++}
+diff --git a/src/ui/look/world.ts b/src/ui/look/world.ts
+index 31d5e0f1..d3b3f14d 100644
+--- a/src/ui/look/world.ts
++++ b/src/ui/look/world.ts
+@@ -25,7 +25,8 @@ import { bedUnder } from '../panels';
+ import { anchorShare, awayFrom, GHOST_SECONDS, otterPicture, quarter, shelfPlaces, type OtterPicture, type Show } from '../show';
+ import { GROUND_Y, RUBBLE_H, STEP_H, WALL_H } from './dims';
+ import { flung, type Dying } from './fx';
+-import { BUNKER, CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, stackOf } from './kit';
++import { Spent } from './spent';
++import { BUNKER, CREW, goodsOf, ITEMS, KIT, kitOf, PEBBLE, SPENT_CASES, stackOf } from './kit';
+ import { facing } from './facing';
+ import { heartOf, HEARTS, ochre } from './kit/things';
+ import { rest, restState, type KitModule, type KitOptions, type KitState, type Motion } from './kit/types';
+@@ -113,6 +114,7 @@ export class World {
+   readonly airs: { of: KitModule; words: Words }[] = [];
+   readonly outside: Outside;
+   readonly walls: Walls;
++  readonly spent = new Spent();
+   /** Firing steps side by side are one layer instead of a piece each. */
+   joinSteps = false;
+   private readonly state = restState();
+@@ -121,7 +123,7 @@ export class World {
+ 
+   constructor(private readonly scene: THREE.Scene) {
+     this.stamper = new Stamper(scene);
+-    this.stamper.prepare([CREW, PEBBLE, BUNKER, ...Object.values(KIT), ...HEARTS.flatMap((x) => (x.parts ? [x.kit, x.parts] : [x.kit])), ...ITEMS]);
++    this.stamper.prepare([CREW, PEBBLE, SPENT_CASES, BUNKER, ...Object.values(KIT), ...HEARTS.flatMap((x) => (x.parts ? [x.kit, x.parts] : [x.kit])), ...ITEMS]);
+     this.walls = new Walls(scene);
+     this.outside = new Outside(scene, this.stamper, this.airs);
+   }
+@@ -176,6 +178,7 @@ export class World {
+     this.eyes = light.eyes;
+     this.bunkers(board, show, view, sunk);
+     this.heaps(board, show);
++    this.cases(session, board, show);
+     this.rigs(board, show);
+     this.crew(session, board, show, sunk);
+     this.outside.end();
+@@ -195,6 +198,19 @@ export class World {
+     return tiles;
+   }
+ 
++  /** The empty cases that have piled up by the guns. Turned, shifted and sized by their place: no two tiles look alike. */
++  private cases(session: Session, board: Board, show: Show): void {
++    const { tick } = session.world.clock;
++    this.spent.update(board, show, tick);
++    for (const { tile, amount, wall } of this.spent.lying(board, tick, session.hourTicks)) {
++      const h = (k: number): number => hash2(tile, k, 57);
++      const [x, y] = [(tile % board.d.width) + 0.5, Math.floor(tile / board.d.width) + 0.5];
++      const state = rest(this.state);
++      state.amount = amount;
++      this.stamper.put(SPENT_CASES, ONE, x + (h(1) - 0.5) * 0.2, wall ? WALL_H + 0.012 : 0.006, y + (h(2) - 0.5) * 0.2, h(3) * Math.PI * 2, state, show.now, undefined, 0.9 + 0.2 * h(4));
++    }
++  }
++
+   private structures(session: Session, board: Board, show: Show, light: WorldLight): void {
+     const { b, d, map, cfg, config } = board;
+     const { stamper, state } = this;
+diff --git a/src/ui/looks.ts b/src/ui/looks.ts
+index 57c03b7d..e37ef13d 100644
+--- a/src/ui/looks.ts
++++ b/src/ui/looks.ts
+@@ -19,6 +19,8 @@ export interface Look {
+   shell?: boolean;
+   /** Guns: they fire a stream of rounds that are seen on their way, not single shots. */
+   stream?: boolean;
++  /** Guns: they throw out empty cases, which stay lying about. */
++  cases?: boolean;
+   /** Walls and doors: bound with iron bands, or cast in one piece with bars inside; none = plain stone. */
+   finish?: 'bound' | 'cast';
+ }
+@@ -30,9 +32,9 @@ const LOOKS: Record<string, Look> = {
+   boundDoor: { shape: 'door', face: '#cf8a44', light: '#f5c283', dark: '#6c4522', accent: '#8d5a2a', finish: 'bound' },
+   concreteWall: { shape: 'wall', face: '#c9cecd', light: '#e8ebea', dark: '#7b8284', accent: '#a9afb0', finish: 'cast' },
+   concreteDoor: { shape: 'door', face: '#dcc095', light: '#f4e2c2', dark: '#82705a', accent: '#a58f70', finish: 'cast' },
+-  turret: { shape: 'gun', face: '#d9dee1', light: '#ffffff', dark: '#4b545b', accent: '#ff9a2e' },
++  turret: { shape: 'gun', face: '#d9dee1', light: '#ffffff', dark: '#4b545b', accent: '#ff9a2e', cases: true },
+   mortar: { shape: 'tube', face: '#b9c2a5', light: '#e6edd2', dark: '#444b38', accent: '#ff7a2e' },
+-  autocannon: { shape: 'gun', face: '#cbd2d6', light: '#f4f6f7', dark: '#41494f', accent: '#ff9a2e', stream: true },
++  autocannon: { shape: 'gun', face: '#cbd2d6', light: '#f4f6f7', dark: '#41494f', accent: '#ff9a2e', stream: true, cases: true },
+   flame: { shape: 'jet', face: '#a9b0b4', light: '#dfe5e8', dark: '#3f464c', accent: '#ff9a2e' },
+   firingStep: { shape: 'step', face: '#e0b04a', light: '#ffdf8d', dark: '#7a5c1f', accent: '#5a4418' },
+   gearRack: { shape: 'rack', face: '#6f7f93', light: '#a9bace', dark: '#35404d', accent: '#ff9a2e' },
+-- 
+2.43.0
+
