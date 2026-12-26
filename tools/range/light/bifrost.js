@@ -42,7 +42,7 @@ function arch(m, r0, r1, z0, z1, a0, a1, seg, paint, edge = paint) {
 /** The same round the upright axis, from y0 to y1. */
 const drum = (m, r0, r1, y0, y1, a0, a1, seg, paint, edge) => m.at(0, 0, 0, 0, () => arch(m, r0, r1, -y1, -y0, a0, a1, seg, paint, edge), Math.PI / 2);
 /** A ring with a hole, its edges broken. */
-const hoop = (m, y, h, r, hole, paint, edge = paint, b = 0.05) => m.lathe(0, y, 0, [[hole, h - b, 1], [hole, b, 1], [hole + b, 0, 1], [r - b, 0, 1], [r, b, 1], [r, h - b, 1], [r - b, h, 1], [hole + b, h, 1], [hole, h - b, 1]], 48, paint, { paintFn: (i) => (i === 6 ? edge : paint) });
+const hoop = (m, y, h, r, hole, paint, edge = paint, b = 0.05, bore = paint) => m.lathe(0, y, 0, [[hole, h - b, 1], [hole, b, 1], [hole + b, 0, 1], [r - b, 0, 1], [r, b, 1], [r, h - b, 1], [r - b, h, 1], [hole + b, h, 1], [hole, h - b, 1]], 48, paint, { paintFn: (i) => (i < 2 || i > 6 ? bore : i === 5 ? edge : paint) });
 /** A slab whose outline is seen from the side ([x, y]), as thick as z(y) says at either face. */
 function slab(m, line, z0, z1, side, rim) {
   const n = line.length, mid = line.reduce((a, [x, y]) => [a[0] + x / n, a[1] + y / n], [0, 0]);
@@ -76,11 +76,11 @@ function gate(m) {
   for (const s of [-1, 1]) m.part(s < 0 ? 'left' : 'right', 0, 0, 0, () => {
     const { high, foot } = LEAF, out = (y) => lerp(0.7, 0.5, (y - foot) / (high - foot));
     const line = [[-1.04, foot], [1.04, foot], [1.04, 0.95], [0.8, high - 0.62], [0.36, high], [-0.92, high - 0.42]];
-    const inner = (y) => 0.006 + 0 * y;
+    const inner = () => 0.03;
+    // the inner faces are lined with white iron: shut, nothing shows of it
+    const lining = line.map(([x, y]) => [x * 0.985, y > foot ? y - 0.02 : y]);
+    slab(m, lining, () => (s > 0 ? 0.004 : -0.05), () => (s > 0 ? 0.05 : -0.004), WHITE, COAL);
     if (s > 0) slab(m, line, inner, out, BLACK, EDGE); else slab(m, line, (y) => -out(y), (y) => -inner(y), BLACK, EDGE);
-    // the inner face is bare and pale, hollowed for the rod
-    m.box(0, 1.95, s * 0.012, 1.24, 3.0, 0.02, WHITE, { bevel: 0 });
-    m.box(0, 1.95, s * 0.024, 0.42, 3.0, 0.02, glass(CORE), { bevel: 0 });
     // two great plates clad it, the upper one lapped over the lower; what weather and years did to them is not the same
     const x0 = (y) => lerp(-0.96, -0.84, (y - foot) / (high - foot)), x1 = (y) => lerp(0.97, 0.7, Math.max(0, (y - 0.95) / (high - 1.57)));
     for (const [a, b, d, paint] of [[foot + 0.1, 1.62, 0.05, COAL], [1.56, high - 0.72, 0.09, BLACK]]) {
@@ -105,8 +105,8 @@ function gatePrism(m, up) {
     m.at(0, up + 0.1, 0, 0, () => m.box(0, 0, 0, 0.36, 1.15, 0.26, glass(HEART), { bevel: 0.05, bottom: true }));
     for (const s of [-1, 1]) m.part(s < 0 ? 'left' : 'right', 0, up, 0, () => {
       const line = [[-0.4, top + 0.14], [0.4, top + 0.14], [0.34, up + 0.72], [0.14, up + 0.94], [-0.36, up + 0.82]];
-      if (s > 0) slab(m, line, () => 0.012, () => 0.2, BLACK, EDGE); else slab(m, line, () => -0.2, () => -0.012, BLACK, EDGE);
-      m.box(0, up + 0.1, s * 0.02, 0.46, 1.1, 0.02, WHITE, { bevel: 0 });
+      slab(m, line, () => (s > 0 ? 0.03 : -0.21), () => (s > 0 ? 0.21 : -0.03), BLACK, EDGE);
+      slab(m, line.map(([x, y]) => [x * 0.96, y - 0.015]), () => (s > 0 ? 0.008 : -0.04), () => (s > 0 ? 0.04 : -0.008), WHITE, COAL);
     }, 'head');
   });
 }
@@ -136,17 +136,17 @@ function observatory(m) {
   m.at(0, 0, 0, Math.PI * 0.75, () => { m.box(1.3, 0.56, 0, 0.14, 0.72, 0.46, BLACK, { bevel: 0.02 }); m.box(1.37, 0.54, 0, 0.03, 0.62, 0.36, EDGE, { bevel: 0.01 }); });
   m.part('head', 0, 0, 0, () => {
     m.cyl(0, 1.55, 0, 1.36, 0.14, 56, BLACK, { bevel: 0.03 });
-    dome(m, 1.6, 1.32, 0.34, 2.05, WHITE);
+    dome(m, 1.6, 1.32, 0.42, 2.05, WHITE);
     m.cyl(0, 1.63, 0, 1.2, 0.02, 40, glass(CORE, 0.6), { bevel: 0 });
     m.part('tip', 0, 1.75, 0, () => {
       // the great tube with its lens, that looks out through the slit
-      m.cyl(0.3, 1.75, 0, 0.29, 1.3, 26, BLACK, { axis: 'x', bevel: 0.02, capStart: true });
-      m.cyl(0.92, 1.75, 0, 0.325, 0.16, 26, EDGE, { axis: 'x', bevel: 0.03, capStart: true });
-      m.cyl(1.0, 1.75, 0, 0.27, 0.04, 26, glass(HEART), { axis: 'x', bevel: 0.015 });
+      m.cyl(0.3, 1.75, 0, 0.34, 1.3, 26, BLACK, { axis: 'x', bevel: 0.02, capStart: true });
+      m.cyl(0.92, 1.75, 0, 0.385, 0.16, 26, EDGE, { axis: 'x', bevel: 0.03, capStart: true });
+      m.cyl(1.0, 1.75, 0, 0.335, 0.04, 26, glass(HEART), { axis: 'x', bevel: 0.015 });
     }, 'head');
     // the shutter is of two pieces that run up over the top and down the back, one under the other
-    m.part('left', 0, 1.6, 0, () => m.at(0, 1.6, 0, 0, () => arch(m, 1.29, 1.36, -0.335, 0.335, 0.03, 1.08, 20, WORN, BLACK)), 'head');
-    m.part('right', 0, 1.6, 0, () => m.at(0, 1.6, 0, 0, () => arch(m, 1.365, 1.43, -0.4, 0.4, 1.04, 2.1, 20, WORN, BLACK)), 'head');
+    m.part('left', 0, 1.6, 0, () => m.at(0, 1.6, 0, 0, () => arch(m, 1.29, 1.36, -0.415, 0.415, 0.03, 1.08, 20, WORN, BLACK)), 'head');
+    m.part('right', 0, 1.6, 0, () => m.at(0, 1.6, 0, 0, () => arch(m, 1.365, 1.43, -0.48, 0.48, 1.04, 2.1, 20, WORN, BLACK)), 'head');
   });
 }
 function observatoryPrism(m, up) {
@@ -211,15 +211,15 @@ function lampPrism(m, up) {
 // ---- 4 the old relay: heavy rings on a hollow core, older than everything round it; it lifts itself apart when it wakes
 
 /** From below: foot, height, radius, hole, paint, how far it lifts. No two are alike. */
-const STACK = [[0.16, 0.52, 1.42, 0.6, BLACK, 0], [0.68, 0.24, 1.12, 0.58, BONE, 0.3], [0.92, 0.6, 1.3, 0.6, COAL, 0.3], [1.52, 0.2, 0.98, 0.56, BONE, 0.62], [1.72, 0.38, 1.16, 0.58, WORN, 0.62], [2.1, 0.3, 0.9, 0.54, BONE, 0.96], [2.4, 0.46, 1.04, 0.5, BLACK, 0.96]];
+const STACK = [[0.16, 0.62, 1.42, 0.62, BLACK, 0], [0.78, 0.26, 1.08, 0.6, BONE, 0.34], [1.04, 0.78, 1.32, 0.62, COAL, 0.34], [1.82, 0.22, 0.92, 0.58, BONE, 0.78], [2.04, 0.56, 1.1, 0.64, WORN, 0.78]];
 function relay(m) {
   m.prism(eight(1.46, 0.3), 0, 0.16, STONE2, { top: STONE, bevel: 0.04 });
-  m.cyl(0, 1.3, 0, 0.42, 2.2, 28, glass(CORE), { bevel: 0.04 });
-  m.part('core', 0, 0.2, 0, () => m.cyl(0, 1.3, 0, 0.43, 2.2, 28, glass(CORE), { bevel: 0.04 }));
-  STACK.forEach(([y, h, r, hole, paint], i) => m.part(`ring${i}`, 0, y, 0, () => hoop(m, y + 0.006, h - 0.012, r, hole, paint, paint === BONE ? BONE : EDGE, paint === BONE ? 0.09 : 0.05)));
+  m.cyl(0, 1.2, 0, 0.45, 2.0, 28, glass(CORE), { bevel: 0.04 });
+  m.part('core', 0, 0.2, 0, () => m.cyl(0, 1.3, 0, 0.46, 2.2, 32, glass(CORE), { bevel: 0.07 }));
+  STACK.forEach(([y, h, r, hole, paint], i) => m.part(`ring${i}`, 0, y, 0, () => hoop(m, y + 0.006, h - 0.012, r, hole, paint, paint === BONE ? BONE : EDGE, paint === BONE ? 0.09 : 0.06, glass(RIM, 0.9))));
   // what the otters have done to it: a plate over a crack, and cables of their own
-  m.part('ring2', 0, 0, 0, () => m.at(0, 0, 0, 0.9, () => { m.box(1.29, 1.21, 0, 0.07, 0.42, 0.62, WORN, { bevel: 0.015 }); for (const y of [1.06, 1.36]) for (const z of [-0.24, 0.24]) m.cyl(1.325, y, z, 0.028, 0.03, 6, EDGE, { axis: 'x', bevel: 0.006 }); }));
-  for (const [a, r, y] of [[2.2, 1.03, 2.62], [2.42, 1.03, 2.55]]) m.part('slack', 0, 0, 0, () => {
+  m.part('ring2', 0, 0, 0, () => m.at(0, 0, 0, 0.9, () => { m.box(1.31, 1.43, 0, 0.07, 0.5, 0.66, WORN, { bevel: 0.015 }); for (const y of [1.25, 1.61]) for (const z of [-0.26, 0.26]) m.cyl(1.345, y, z, 0.028, 0.03, 6, EDGE, { axis: 'x', bevel: 0.006 }); }));
+  for (const [a, r, y] of [[2.2, 1.09, 2.4], [2.42, 1.09, 2.32]]) m.part('slack', 0, 0, 0, () => {
     const x = Math.cos(a), z = Math.sin(a), side = 0.2;
     m.tube([[x * (r - 0.1), y, z * (r - 0.1), 0.05], [x * (r + 0.16), y - 0.06, z * (r + 0.16), 0.05], [x * 1.42 - z * side, y * 0.55, z * 1.42 + x * side, 0.05], [x * 1.43 - z * side * 1.6, 0.4, z * 1.43 + x * side * 1.6, 0.05], [x * 1.5 - z * side * 2, 0.06, z * 1.5 + x * side * 2, 0.05]], 8, RUBBER);
   });
@@ -252,7 +252,7 @@ export const FAMILIES = [
   { id: 'gate', tower: gate, prism: gatePrism, up: 7.6, mouth: [0.1, 2.5] },
   { id: 'observatory', tower: observatory, prism: observatoryPrism, up: 7.6, mouth: [0.5, 2.1] },
   { id: 'lamp', tower: lamp, prism: lampPrism, up: 7.6, mouth: [0.6, 2.2] },
-  { id: 'relay', tower: relay, prism: relayPrism, up: 7.6, mouth: [0, 3.5] },
+  { id: 'relay', tower: relay, prism: relayPrism, up: 7.6, mouth: [0, 3.55] },
 ];
 export function buildPair(f) {
   return FAMILIES[f] && ['tower', 'prism'].map((which) => { const m = new Mesher(); FAMILIES[f][which](m, FAMILIES[f].up); wind(m); return new Rig(`${FAMILIES[f].id}-${which}`, m, { cap: 1, glows: 4, tints: 1, room: false }); });
@@ -264,7 +264,7 @@ export function poseTowerOf(f, o, s) {
   else if (f === 1) r.turn('head', 0, -s.aim).turn('tip', 0, 0, lerp(0.35, tip, w)).turn('left', 0, 0, 1.98 * w).turn('right', 0, 0, 0.99 * w);
   else if (f === 2) { r.turn('head', 0, -s.aim); for (let i = 0; i < 4; i++) r.move(`plate${i}`, 0, -LAMP.sink * smooth(Math.max(0, Math.min(1, s.open * 1.6 - i * 0.2))), 0); }
   else STACK.forEach(([, , , , , lift], i) => r.move(`ring${i}`, 0, lift * w, 0));
-  if (f === 3) r.size('core', 1, 1 + 0.5 * w, 1).size('slack', 1, 1 + 0.37 * w, 1);
+  if (f === 3) r.size('core', 1, 1 + 0.56 * w, 1).size('slack', 1, 1 + 0.34 * w, 1);
   r.glow(RIM, 0.035 + 0.18 * s.load ** 2 + 0.5 * s.out).glow(HEART, 0.045 + (f === 2 ? 0.4 : 0.9) * s.load ** 2 + (f === 2 ? 1.6 : 5) * s.out).glow(CORE, 0.02 + 0.6 * s.load ** 2 + 3 * s.out).done();
 }
 export function posePrismOf(f, o, s) {
