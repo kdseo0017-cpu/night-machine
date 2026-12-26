@@ -12,7 +12,7 @@ export interface Seat {
 }
 export const SEATS: readonly Seat[];
 /** The family's steel: colour, roughness, metalness. */
-export const STEEL: Readonly<Record<'skin' | 'pale' | 'shade' | 'low' | 'worn' | 'rod' | 'soot', readonly [string, number, number]>>;
+export const STEEL: Readonly<Record<'hull' | 'roof' | 'low' | 'olive' | 'oliveTop' | 'worn' | 'rod' | 'soot', readonly [string, number, number]>>;
 export const LONG: number;
 export const HATCH: number;
 export const TUBES: { r: number; raise: number; flown: number };

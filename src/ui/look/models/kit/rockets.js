@@ -1,44 +1,46 @@
 // The multiple rocket launcher, on trial (tools/range/packs/fire.ts), on a block of wall of 2 x 3 tiles, and the rocket it
 // throws. Forward is +x, the top of the wall is y = 0, the middle of the ring is the origin.
-//   front, 2 x 2: a ring, a turntable, and on it an open bundle of twelve tubes, three rows of four, held by a heavy angular
-//                 frame in front and behind, a band between them and an armoured cheek along each side; two thick rams that
-//                 raise it; behind it a steep bent plate of steel that throws the fire back and up. All of this turns, all the
-//                 way round, clear over the deck and over the small turrets beside it.
-//   rear,  2 x 1: a low deck in one piece with the ring's base: spare rockets in cassettes, and the pump of the rams.
-// The mouths are cut aslant and the lower a row, the further it reaches out: so the tip of every rocket is seen from above,
-// close behind its rim, level or raised. To be loaded the bundle slides forward, out over the wall, and the rockets come up
-// behind it through a hatch in the turntable. They are copies of their own: the launcher only says where each lies (`SEATS`).
+//   front, 2 x 2: a ring, a turntable with two trunnions, and between them, clear above the table, one armoured pod: twelve
+//                 tubes, three rows of four, lie inside a thick casing. Its roof is cut across by three deep slots in which
+//                 the backs of the tubes lie in shadow, its edges step down in two levels. Two rams raise it; behind it a
+//                 bent plate of steel throws the fire back and up. All of this turns, all the way round, over the deck.
+//   rear,  2 x 1: a low deck in one piece with the ring's base: spare rockets under a half-closed hatch, and the ram that loads.
+// The front of the pod leans back, the mouths lie sunk behind its lip: so all twelve are seen from above when it is raised.
+// To be loaded the pod slides forward, out over the wall, and the rockets come up behind it through a hatch in the turntable.
+// They are copies of their own: the launcher only says where each lies (`SEATS`).
 //   state: { x, y, z, yaw, aim: turn against yaw, up: 0 level .. 1 raised, out: 0 drawn in .. 1 slid out to be loaded, kick: 0..1,
 //            ready: 0..1 its amber lamp, dark: 0 day .. 1 night, plate: false = without the blast plate }
 import { glowPaint, Mesher, mixPaint, own, Rig, RigSet, slots, TAU, tone } from './kit.js';
 
-/**
- * The steel of the family: the autocannon's, a shade cooler; `pale` is a light plate of its own for the large forms. Matt:
- * a smooth one catches the night sky in a cold blue rim and looks like glass. The worn edges give a little more light back by night.
- */
-export const STEEL = { skin: ['#8d908e', 0.95, 0.02], pale: ['#cdd3d6', 0.9, 0.03], shade: ['#757876', 0.95, 0.02], low: ['#5b5e5c', 0.95, 0.02], worn: ['#c4c7c4', 0.6, 0.3], rod: ['#eef1f1', 0.35, 0.3], soot: ['#262421', 0.95, 0.0] };
+/** Dark gunmetal and dark olive plates, matt; no darker than the railgun. Only edges rubbed bare are bright. Colour, roughness, metalness. */
+export const STEEL = {
+  hull: ['#606970', 0.8, 0.1], roof: ['#7d868c', 0.76, 0.1], low: ['#454c53', 0.82, 0.1], olive: ['#5d624a', 0.86, 0.04], oliveTop: ['#787d5e', 0.84, 0.04],
+  worn: ['#a3a9ab', 0.5, 0.35], rod: ['#c3c8ca', 0.32, 0.45], soot: ['#1d1c1b', 0.95, 0.0],
+};
 function colours() {
   const C = slots('rockets'), steel = Object.fromEntries(Object.entries(STEEL).map(([k, v]) => [k, own(...v)]));
   return {
-    ...steel, worn: { ...steel.worn, t: 1 }, rod: { ...steel.rod, t: 1 }, tube: own('#50534f', 0.88, 0.08), tubeLow: own('#454844', 0.9, 0.06), lip: own('#a9adad', 0.8, 0.1), hole: tone(C.dark, 0.1), dark: tone(C.dark, 0.6), rubber: own('#1b1c1c', 0.85, 0),
+    ...steel, worn: { ...steel.worn, t: 1 }, rod: { ...steel.rod, t: 1 }, tube: own('#4a5054', 0.7, 0.2), hole: tone(C.dark, 0.06), black: tone(C.dark, 0.3), rubber: own('#1b1c1c', 0.85, 0),
     amber: glowPaint('#ffa630', 2.6, 1),
-    // The one colour: the paint of the warheads.
-    head: own('#d2a740', 0.52, 0.05), body: own('#8d9080', 0.52, 0.2), fin: own('#5b5f58', 0.55, 0.25), tail: own('#1c1c1d', 0.7, 0.2), tip: own('#d9d3c0', 0.4, 0.3),
+    // The one colour, muted: the paint of the warheads, and a thin band on each spare rocket.
+    head: own('#a8843a', 0.62, 0.05), band: own('#b08f35', 0.7, 0.05), body: own('#6f736c', 0.6, 0.2), fin: own('#4c504c', 0.6, 0.25), tail: own('#1c1c1d', 0.7, 0.2), tip: own('#b9a878', 0.45, 0.25), spare: own('#565d60', 0.62, 0.25),
   };
 }
 const eight = (x0, x1, b, k) => [[x1, -b + k], [x1, b - k], [x1 - k, b], [x0 + k, b], [x0, b - k], [x0, -b + k], [x0 + k, -b], [x1 - k, -b]];
 
-/** Tiles: a tube's radius, how far apart they lie, how long the top row is and how much each lower one reaches out, how far each mouth is cut back at its upper lip; where the bundle swings, and how far (radians); how far it slides out to be loaded; the rocket's size as it is seen in flight. */
-export const TUBES = { r: 0.168, bore: 0.14, across: 0.37, rows: 0.32, long: 1.6, step: 0.2, cut: 0.2, pivot: [-0.46, 0.88, 0], raise: 0.68, flown: 0.8, calibre: 0.119, slide: 0.7 };
+/** Tiles: a tube's radius, how far apart they lie, how long the top row is and how much each lower one reaches out, how far the mouths lie behind the lip; where the pod swings, and how far (radians); how far it slides out to be loaded; the rocket's size as it is seen in flight. */
+export const TUBES = { r: 0.143, bore: 0.128, across: 0.36, rows: 0.3, long: 1.5, step: 0.17, sunk: 0.11, pivot: [-0.46, 0.86, 0], raise: 0.68, flown: 0.86, calibre: 0.11, slide: 0.7 };
 const T = TUBES, [PX, PY] = T.pivot, BACK = PX - 0.18;
 const COLS = [-1.5, -0.5, 0.5, 1.5].map((k) => k * T.across), ROWS = [0, 1, 2].map((r) => PY + 0.03 + r * T.rows), REACH = [2, 1, 0].map((k) => T.long + k * T.step);
-/** How far a rocket's tip lies behind the lower lip of its mouth, and its length against that of a short one. */
-const HID = 0.03, FAT = T.calibre / 0.1;
+/** Where the plane of the mouths lies at height y: it leans back. */
+const LEAN = T.step / T.rows, FACE = (y) => BACK + T.long - (y - ROWS[2]) * LEAN;
+/** How far a rocket's tip lies behind its mouth, and its length against that of a short one. */
+const HID = 0.045, FAT = T.calibre / 0.1;
 /** Tiles from the tail of a rocket to its tip, at size 1. */
 export const LONG = 0.98;
 const REST = 0.05, STRETCH = (T.long - HID - REST) / (LONG * FAT);
-/** The rams that raise it: where they stand on the turntable, where they hold the bundle (level), and the length of their sleeves. */
-const RAM = { x: -0.44, y: 0.6, z: 0.885, grip: [0.8, 0.84], sleeve: 0.8 };
+/** The rams that raise it: where they stand on the turntable, where they hold the pod (level), and the length of their sleeves. */
+const RAM = { x: -0.4, y: 0.56, z: 0.925, grip: [0.62, 0.86], sleeve: 0.68 };
 
 /** A body with sloping sides: `low` and `high` are outlines with as many corners, [x, z] each, both the same way round; its upper edges are worn. */
 function hood(m, low, high, y0, y1, P, top, C) {
@@ -51,34 +53,6 @@ function hood(m, low, high, y0, y1, P, top, C) {
   const roof = high.map(([x, z], i) => [x, at(y1, i), z]);
   m.fan(area < 0 ? roof : roof.reverse(), top);
 }
-/** A slab across the bundle from x0 to x1: `edge` = its outline as [height, side], angular; its upper edges are worn. */
-function frame(m, x0, x1, edge, P, top, C) {
-  const n = edge.length, mid = edge.reduce((q, [y, z]) => [q[0] + y / n, q[1] + z / n], [0, 0]), b = 0.022;
-  const inn = edge.map(([y, z]) => { const l = Math.hypot(y - mid[0], z - mid[1]); return [y - ((y - mid[0]) / l) * b, z - ((z - mid[1]) / l) * b]; });
-  const area = edge.reduce((q, [y, z], i) => { const [u, v] = edge[(i + 1) % n]; return q + y * v - u * z; }, 0), way = area > 0 ? -1 : 1;
-  const face = (pts, p) => m.fan(way > 0 ? pts : pts.slice().reverse(), p);
-  for (let i = 0; i < n; i++) {
-    const e = (i + 1) % n, [a, c] = [edge[i], edge[e]], [ia, ic] = [inn[i], inn[e]], up = (a[0] + c[0]) / 2 > mid[0];
-    face([[x0 + b, ...a], [x0 + b, ...c], [x1 - b, ...c], [x1 - b, ...a]].reverse(), up ? top : P);
-    face([[x1 - b, ...a], [x1 - b, ...c], [x1, ...ic], [x1, ...ia]].reverse(), up ? C : P);
-    face([[x0, ...ia], [x0, ...ic], [x0 + b, ...c], [x0 + b, ...a]].reverse(), up ? C : P);
-  }
-  face(inn.map(([y, z]) => [x1, y, z]), P);
-  face(inn.map(([y, z]) => [x0, y, z]).reverse(), P);
-}
-/** The mouth of a tube that points along +x and ends at x: its upper lip lies `T.cut` further back. Rings from outside to inside: [radius, how far behind the cut]. */
-function mouth(m, x, y, z, rings, seg, paints) {
-  const at = rings.map(([r, back]) => Array.from({ length: seg + 1 }, (_, i) => {
-    const a = (i / seg) * TAU, c = Math.cos(a), d = Math.sin(a);
-    return [x - T.cut * (0.5 + 0.5 * c) - back, y + c * r, z + d * r, c, d];
-  }));
-  for (let k = 0; k + 1 < rings.length; k++) {
-    // Outside it looks outward, on the lip forward and up, inside inward.
-    const [nx, side] = rings[k][0] === rings[k + 1][0] ? [0, 1] : rings[k][2] ? [0, -1] : [1, 0], put = (v) => m.v(v[0], v[1], v[2], nx, side * v[3] + nx * 0.6, side * v[4], paints[k]);
-    const [A, B] = [at[k].map(put), at[k + 1].map(put)];
-    for (let i = 0; i < seg; i++) m.q(A[i], A[i + 1], B[i + 1], B[i]);
-  }
-}
 /** One rocket, tail at the origin, along +x. */
 function shell(m, C, long = 1, seg = 12, fins = true) {
   m.at(0, 0, 0, 0, () => {
@@ -88,85 +62,171 @@ function shell(m, C, long = 1, seg = 12, fins = true) {
   }, 0, -TAU / 4);
 }
 
+/**
+ * A body drawn out along x: `edge` = its outline as [height, side], `at` = stations from the back to the front, each
+ * { x: a number or by height, in: how far the outline is drawn in, p: paint, or by height and side }. Flat faces; the ends are closed unless `open`.
+ */
+function drawn(m, edge, at, { open = false, back = null } = {}) {
+  const n = edge.length, mid = edge.reduce((q, [y, z]) => [q[0] + y / n, q[1] + z / n], [0, 0]);
+  const rows = at.map((s) => edge.map(([y, z]) => {
+    const h = Math.sign(y - mid[0]) * Math.min(Math.abs(y - mid[0]), s.in ?? 0), w = Math.sign(z) * Math.min(Math.abs(z), s.in ?? 0), Y = y - h, Z = z - w;
+    return [typeof s.x === 'function' ? s.x(Y) : s.x, Y, Z];
+  }));
+  const hue = (s, q) => (typeof s.p === 'function' ? s.p(q[1], q[2]) : s.p);
+  const four = (a, b, c, d, pa, pb, pc, pd) => {
+    const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]], N = [u[2] * v[1] - u[1] * v[2], u[0] * v[2] - u[2] * v[0], u[1] * v[0] - u[0] * v[1]], l = Math.hypot(...N) || 1;
+    m.q(...[[d, pd], [c, pc], [b, pb], [a, pa]].map(([q, p]) => m.v(...q, N[0] / l, N[1] / l, N[2] / l, p)));
+  };
+  for (let k = 0; k + 1 < at.length; k++) for (let i = 0; i < n; i++) {
+    const e = (i + 1) % n, [A, B] = [rows[k], rows[k + 1]], s = at[k + 1].own ? at[k + 1] : null;
+    four(A[i], B[i], B[e], A[e], hue(s ?? at[k], A[i]), hue(s ?? at[k + 1], B[i]), hue(s ?? at[k + 1], B[e]), hue(s ?? at[k], A[e]));
+  }
+  const lid = (row, s, way) => { for (let i = 0; i < n; i++) { const e = (i + 1) % n, c = [typeof s.x === 'function' ? s.x(mid[0]) : s.x, ...mid], f = way > 0 ? [c, row[i], row[e]] : [c, row[e], row[i]]; m.fan(f, hue(s, f[1])); } };
+  lid(rows[0], back ?? at[0], -1);
+  if (!open) lid(rows.at(-1), at.at(-1), 1);
+}
+/** Half the outline of the pod, from the middle of the roof to the middle of the belly: a flat roof whose edge steps down in two levels, a steep flank, a belly cut off below. [height, side] */
+const TOP = ROWS[2] + T.r + 0.1, LOW = ROWS[0] - T.r - 0.05;
+const HALF = [[TOP, 0.6], [TOP - 0.075, 0.635], [TOP - 0.085, 0.765], [TOP - 0.25, 0.8], [TOP - 0.265, 0.85], [LOW + 0.2, 0.85], [LOW, 0.66]];
+const outline = (half) => [...half, ...half.slice().reverse().map(([y, z]) => [y, -z])];
+const POD = outline(HALF), CORE = outline([[ROWS[2] + 0.02, 0.66], [LOW + 0.16, 0.7], [LOW + 0.06, 0.6]]);
+
+/** The front of the pod: a dark plate that leans back, with twelve round holes, a rubbed rim on each, and the dark bore behind it. */
+function mouths(m, C) {
+  const seg = 18, put = (y, z, r, a, back) => { const h = y + Math.cos(a) * r; return [FACE(h) - back, h, z + Math.sin(a) * r]; };
+  for (const [r, y] of ROWS.entries()) for (const [k, z] of COLS.entries()) {
+    const up = r === 2 ? T.r + 0.012 : T.rows / 2, down = r === 0 ? T.r + 0.03 : T.rows / 2, right = k === 3 ? T.r + 0.02 : T.across / 2, left = k === 0 ? T.r + 0.02 : T.across / 2;
+    const corners = [[up, right], [-down, right], [-down, -left], [up, -left]].map(([v, w]) => (Math.atan2(w, v) + TAU) % TAU);
+    const turns = [...Array.from({ length: seg }, (_, i) => (i / seg) * TAU), ...corners].sort((p, q) => p - q);
+    for (const [i, a] of turns.entries()) {
+      const b = i + 1 < turns.length ? turns[i + 1] : turns[0] + TAU, far = (t) => Math.min(Math.cos(t) > 1e-6 ? up / Math.cos(t) : Math.cos(t) < -1e-6 ? -down / Math.cos(t) : 9, Math.sin(t) > 1e-6 ? right / Math.sin(t) : Math.sin(t) < -1e-6 ? -left / Math.sin(t) : 9);
+      if (b - a < 1e-4) continue;
+      m.fan([put(y, z, far(b), b, 0), put(y, z, T.bore + 0.02, b, 0), put(y, z, T.bore + 0.02, a, 0), put(y, z, far(a), a, 0)], C.low);
+      // the rim stands out a little and is rubbed; behind it all is black
+      m.fan([put(y, z, T.bore + 0.024, b, 0), put(y, z, T.bore + 0.014, b, -0.02), put(y, z, T.bore + 0.014, a, -0.02), put(y, z, T.bore + 0.024, a, 0)], C.roof);
+      m.fan([put(y, z, T.bore + 0.014, b, -0.02), put(y, z, T.bore, b, -0.012), put(y, z, T.bore, a, -0.012), put(y, z, T.bore + 0.014, a, -0.02)], C.worn);
+      m.fan([put(y, z, T.bore, b, -0.012), put(y, z, T.bore, b, 0.09), put(y, z, T.bore, a, 0.09), put(y, z, T.bore, a, -0.012)], C.black);
+      m.fan([put(y, z, T.bore, b, 0.09), put(y, z, T.bore, b, 0.6), put(y, z, T.bore, a, 0.6), put(y, z, T.bore, a, 0.09)], C.hole);
+    }
+    m.cyl(FACE(y) - 0.62, y, z, T.bore + 0.01, 0.02, 12, C.hole, { axis: 'x', bevel: 0 });
+  }
+}
+function pod(m, C) {
+  const b = 0.024, high = (y) => y > ROWS[1], edge = (y) => (high(y) ? C.worn : C.hull);
+  // Soot from behind thins out forward along the roof.
+  const sooty = (x, P) => mixPaint(C.soot, P, Math.max(0, Math.min(1, (x - BACK - 0.02) / 0.42)));
+  const shade = (y, x) => sooty(x, high(y) ? C.roof : y > ROWS[0] ? C.hull : C.low);
+  // One dark core, and on it the backs of the upper tubes: this is what one sees in the slots.
+  drawn(m, CORE, [{ x: BACK + 0.06, p: C.black }, { x: BACK + 1.42, p: C.black }]);
+  for (const z of COLS) m.cyl(BACK + 0.72, ROWS[2], z, T.r - 0.012, 1.3, 14, C.tube, { axis: 'x', bevel: 0, cap: false });
+  // The casing: slabs as wide as the pod, and a slot between every two.
+  const slabs = [[-0.02, 0.34], [0.46, 0.76], [0.87, 1.09]];
+  for (const [u, v] of slabs) {
+    const [x0, x1] = [BACK + u, BACK + v];
+    drawn(m, POD, [{ x: x0, in: b, p: C.black }, { x: x0 + b, p: edge, own: true }, { x: x0 + b, p: (y) => shade(y, x0 + b) }, { x: x1 - b, p: (y) => shade(y, x1 - b) }, { x: x1, in: b, p: edge, own: true }, { x: x1, in: b, p: C.black }]);
+  }
+  // The foremost one leans back like the mouths that lie sunk in it.
+  const lip = (y) => FACE(y) + T.sunk, x0 = BACK + 1.2;
+  drawn(m, POD, [{ x: x0, in: b, p: C.black }, { x: x0 + b, p: edge, own: true }, { x: x0 + b, p: (y) => shade(y, x0) }, { x: (y) => lip(y) - b, p: (y) => shade(y, 1) }, { x: lip, in: b, p: edge, own: true }, { x: lip, in: 0.05, p: C.roof, own: true }, { x: (y) => FACE(y) - 0.015, in: 0.055, p: C.black, own: true }], { open: true });
+  // What closes the gap between the holes and the casing.
+  const seen = POD.flatMap(([y, z], i) => { const [v, w] = POD[(i + 1) % POD.length]; return Array.from({ length: 5 }, (_, k) => [y + ((v - y) * k) / 5, z + ((w - z) * k) / 5]); }), Y0 = ROWS[0] - T.r - 0.03, Y1 = ROWS[2] + T.r + 0.012, Z = COLS[3] + T.r + 0.02;
+  const near = ([y, z]) => [Math.max(Y0, Math.min(Y1, y)), Math.max(-Z, Math.min(Z, z))], on = ([y, z]) => [FACE(y), y, z];
+  for (const [i, q] of seen.entries()) { const e = seen[(i + 1) % seen.length]; m.fan([on(q), on(e), on(near(e)), on(near(q))], C.low); }
+  mouths(m, C);
+
+  // ---- what lies on it. Olive plates, each with a groove round it; ribs between them.
+  const plate = (x, y, z, sx, sz, P = C.olive, top = C.oliveTop, h = 0.045) => { m.box(x, y + 0.004, z, sx + 0.035, 0.008, sz + 0.035, C.black, { bevel: 0 }); m.box(x, y + h / 2, z, sx, h, sz, P, { bevel: 0.014, top }); };
+  for (const s of [-1, 1]) {
+    plate(BACK + 0.61, TOP, s * 0.31, 0.2, 0.46);
+    plate(BACK + 0.98, TOP, s * 0.31, 0.13, 0.46);
+    // The lower level of the edge: a long flat bar over the slots ties the slabs together, with hinges on it.
+    m.box(BACK + 0.68, TOP - 0.062, s * 0.7, 1.28, 0.05, 0.085, C.hull, { bevel: 0.014, top: C.roof });
+    for (const u of [0.16, 0.6, 0.98]) for (const w of [-0.05, 0.05]) m.cyl(BACK + u + w, TOP - 0.03, s * 0.7, 0.017, 0.018, 6, C.worn, { bevel: 0.004 });
+    for (const u of [0.4, 0.815]) { m.cyl(BACK + u, TOP - 0.012, s * 0.625, 0.032, 0.17, 8, C.low, { axis: 'x', bevel: 0.006, capStart: true }); m.cyl(BACK + u, TOP - 0.012, s * 0.625, 0.038, 0.05, 8, C.roof, { axis: 'x', bevel: 0.006, capStart: true }); }
+    // Lifting eyes at the corners.
+    for (const u of [0.24, 1.3]) m.tube([[-0.05, 0], [-0.045, 0.05], [0, 0.075], [0.045, 0.05], [0.05, 0]].map(([v, h]) => [BACK + u + v, TOP + h - 0.005, s * 0.5, 0.014]), 5, C.worn);
+    // The flanks: an olive skirt with its own step, lower than the roof.
+    drawn(m, outline([[ROWS[1] + 0.2, 0.028], [ROWS[1] + 0.16, 0.05], [ROWS[0] - 0.02, 0.05]]).map(([y, z]) => [y, z + s * 0.86]), [{ x: BACK + 0.1, p: C.olive }, { x: BACK + 0.13, p: (y) => (y > ROWS[1] + 0.12 ? C.oliveTop : C.olive) }, { x: BACK + 1.02, p: (y) => (y > ROWS[1] + 0.12 ? C.oliveTop : C.olive) }]);
+    // Lugs for the rams.
+    m.box(RAM.grip[0], RAM.grip[1], s * (RAM.z - 0.02), 0.2, 0.2, 0.17, C.low, { bevel: 0.03, bottom: true, top: C.hull });
+    m.cyl(RAM.grip[0], RAM.grip[1], s * (RAM.z + 0.07), 0.05, 0.03, 10, C.worn, { axis: 'z', bevel: 0.008, capStart: true });
+  }
+  // The brow over the mouths: one heavy bar; a rib along the middle; the seam of the rear cover.
+  plate(BACK + 1.36, TOP, 0, 0.17, 0.92, C.olive, C.oliveTop, 0.055);
+  for (const [u, w] of [[0.61, 0.24], [0.98, 0.17]]) m.box(BACK + u, TOP + 0.02, 0, w, 0.04, 0.06, C.hull, { bevel: 0.012, top: C.roof });
+  m.box(BACK + 0.17, TOP + 0.02, 0, 0.2, 0.04, 0.84, C.low, { bevel: 0.014, top: sooty(BACK + 0.18, C.hull) });
+  for (const z of [-0.3, -0.1, 0.1, 0.3]) m.box(BACK + 0.17, TOP + 0.043, z, 0.15, 0.008, 0.06, C.hole, { bevel: 0 });
+  // The one flat box of its sensors, and the amber lamp that says ready.
+  m.box(BACK + 0.61, TOP + 0.075, -0.4, 0.17, 0.06, 0.16, C.low, { bevel: 0.015, top: C.hull });
+  m.box(BACK + 0.697, TOP + 0.078, -0.4, 0.008, 0.035, 0.1, C.hole, { bevel: 0 });
+  m.cyl(BACK + 0.575, TOP + 0.108, -0.4, 0.022, 0.02, 10, C.amber, { bevel: 0.005 });
+  // Behind: the ends of the nozzles in the soot.
+  for (const y of ROWS) for (const z of COLS) { m.cyl(BACK - 0.05, y, z, 0.125, 0.09, 12, C.low, { axis: 'x', r2: 0.14, bevel: 0, capStart: true }); m.cyl(BACK - 0.098, y, z, 0.095, 0.008, 12, C.hole, { axis: 'x', bevel: 0, capStart: true }); }
+}
+
 function deck(m, C) {
-  // Low and flat: whatever turns passes over it.
-  hood(m, [[-1.96, -0.9], [-1.02, -0.9], [-1.02, 0.9], [-1.96, 0.9]], [[-1.92, -0.86], [-1.06, -0.86], [-1.06, 0.86], [-1.92, 0.86]], 0.08, 0.17, C.low, C.shade);
-  // The cassette: five spare rockets side by side in a trough, tips toward the hatch, held by one strap.
-  m.box(-1.49, 0.176, -0.24, 0.84, 0.012, 1.16, C.hole, { bevel: 0 });
-  for (const z of [-0.84, 0.36]) m.box(-1.49, 0.23, z, 0.86, 0.13, 0.05, C.skin, { bevel: 0.015, top: C.worn });
-  for (let i = 0; i < 5; i++) m.at(-1.9, 0.235, -0.71 + i * 0.235, 0, () => shell(m, C, 0.83, 10, false));
-  m.box(-1.62, 0.335, -0.24, 0.1, 0.03, 1.2, C.low, { bevel: 0.01, top: C.skin });
-  // The pump of the rams: a motor, its block, one hose to the ring.
-  m.box(-1.5, 0.25, 0.64, 0.74, 0.16, 0.34, C.shade, { bevel: 0.035, top: C.skin });
-  m.cyl(-1.62, 0.31, 0.64, 0.1, 0.42, 14, C.low, { axis: 'x', bevel: 0.025, capStart: true });
-  m.cyl(-1.28, 0.335, 0.64, 0.055, 0.02, 10, C.worn, { bevel: 0.008 });
-  for (const z of [0.54, 0.74]) m.tube([[-1.2, 0.24, z, 0.034], [-1.06, 0.25, z, 0.034], [-0.88, 0.18, z, 0.034]], 8, C.rubber);
+  // Low: whatever turns passes over it. A rim round a pit; all that lies in the pit lies in the dark.
+  hood(m, [[-1.96, -0.9], [-1.02, -0.9], [-1.02, 0.9], [-1.96, 0.9]], [[-1.92, -0.86], [-1.06, -0.86], [-1.06, 0.86], [-1.92, 0.86]], 0.08, 0.15, C.low, C.low);
+  m.box(-1.49, 0.156, -0.2, 0.84, 0.012, 1.24, C.hole, { bevel: 0 });
+  for (const [x, z, sx, sz] of [[-1.93, -0.2, 0.07, 1.36], [-1.05, -0.2, 0.07, 1.36], [-1.49, -0.85, 0.95, 0.07], [-1.49, 0.44, 0.95, 0.07]]) m.box(x, 0.24, z, sx, 0.2, sz, C.hull, { bevel: 0.02, top: C.roof });
+  // Spare rockets: dark bodies, half seen, one thin band on each; two cradles hold them.
+  for (let i = 0; i < 5; i++) {
+    const z = -0.68 + i * 0.235;
+    m.cyl(-1.55, 0.225, z, 0.088, 0.62, 12, C.spare, { axis: 'x', bevel: 0.01, capStart: true });
+    m.cyl(-1.17, 0.225, z, 0.088, 0.14, 12, C.spare, { axis: 'x', r2: 0.03, bevel: 0 });
+    m.cyl(-1.33, 0.225, z, 0.0915, 0.026, 12, C.band, { axis: 'x', bevel: 0 });
+  }
+  m.box(-1.66, 0.3, -0.2, 0.07, 0.05, 1.22, C.low, { bevel: 0.012, top: C.hull });
+  // The hatch: an armoured lid in two leaves, hinged on the left, one of them shut and the other pushed half over it.
+  m.box(-1.49, 0.375, -0.6, 0.9, 0.05, 0.5, C.olive, { bevel: 0.018, top: C.oliveTop });
+  m.box(-1.52, 0.425, -0.42, 0.8, 0.045, 0.42, C.olive, { bevel: 0.018, top: C.oliveTop });
+  for (const x of [-1.78, -1.52, -1.26]) m.box(x, 0.462, -0.42, 0.045, 0.035, 0.36, C.low, { bevel: 0.01, top: C.hull });
+  m.tube([[-1.91, 0.45, -0.205, 0.012], [-1.13, 0.45, -0.205, 0.012]], 5, C.worn);
+  for (const x of [-1.74, -1.24]) m.cyl(x, 0.375, -0.86, 0.036, 0.16, 8, C.low, { axis: 'x', bevel: 0.008, capStart: true });
+  // The ram that loads: one thick sleeve in two clamps, its bright rod, one hose to the ring.
+  m.box(-1.49, 0.156, 0.68, 0.84, 0.012, 0.32, C.black, { bevel: 0 });
+  m.cyl(-1.64, 0.31, 0.68, 0.125, 0.56, 16, C.hull, { axis: 'x', bevel: 0.02, capStart: true });
+  for (const x of [-1.86, -1.42]) { m.cyl(x, 0.31, 0.68, 0.145, 0.08, 16, C.low, { axis: 'x', bevel: 0.016, capStart: true }); m.box(x, 0.2, 0.68, 0.08, 0.14, 0.34, C.low, { bevel: 0.015 }); }
+  m.cyl(-1.2, 0.31, 0.68, 0.072, 0.36, 14, C.rod, { axis: 'x', bevel: 0 });
+  m.box(-1.06, 0.29, 0.68, 0.07, 0.24, 0.26, C.low, { bevel: 0.02, top: C.hull });
+  m.tube([[-1.8, 0.42, 0.72, 0.026], [-1.72, 0.5, 0.79, 0.026], [-1.4, 0.44, 0.85, 0.026], [-1.05, 0.26, 0.84, 0.026], [-0.86, 0.2, 0.76, 0.026]], 7, C.rubber);
 }
 
 function launcher(cap) {
-  const m = new Mesher(), C = colours(), HALF = 1.5 * T.across + T.r, LOW = ROWS[0] - T.r, TOP = ROWS[2] + T.r, long = REACH[2];
+  const m = new Mesher(), C = colours();
   // One slab under both parts.
-  m.prism(eight(-1.985, 0.97, 0.97, 0.13), -0.02, 0.1, C.low, { bevel: 0.03, top: C.shade });
+  m.prism(eight(-1.985, 0.97, 0.97, 0.13), -0.02, 0.1, C.low, { bevel: 0.03, top: C.hull });
   for (const [x, z] of [[0.8, 0.8], [0.8, -0.8]]) m.cyl(x, 0.115, z, 0.05, 0.04, 6, C.worn, { bevel: 0.012 });
-  m.lathe(0, 0, 0, [[0.95, 0.08, 1], [0.95, 0.19, 1], [0.9, 0.23, 1], [0.8, 0.23, 1], [0.78, 0.32, 1]], 40, C.low, { paintFn: (i) => (i < 2 ? C.skin : i < 3 ? C.shade : C.low) });
+  m.lathe(0, 0, 0, [[0.95, 0.08, 1], [0.95, 0.17, 1], [0.9, 0.21, 1], [0.84, 0.21, 1], [0.82, 0.15, 1], [0.74, 0.15, 1], [0.74, 0.32, 1]], 40, C.low, { paintFn: (i) => (i < 2 ? C.hull : i < 3 ? C.roof : C.black) });
   deck(m, C);
   m.part('table', 0, 0.3, 0, () => {
-    m.prism([[0.94, -0.42], [0.94, 0.42], [0.42, 0.97], [-0.66, 0.97], [-0.96, 0.68], [-0.96, -0.68], [-0.66, -0.97], [0.42, -0.97]], 0.3, 0.42, C.low, { bevel: 0.03, top: C.shade });
-    // The floor under the bundle, and on it the two rails on which it slides out; the rockets come up on both sides of them.
-    m.box(0.14, 0.424, 0, 1.44, 0.012, 1.4, C.low, { bevel: 0 });
-    for (const s of [-1, 1]) m.box(0.05, 0.455, s * T.across, 1.66, 0.05, 0.07, C.shade, { bevel: 0.012, top: C.skin });
+    m.prism([[0.92, -0.42], [0.92, 0.42], [0.5, 0.88], [-0.66, 0.88], [-0.94, 0.62], [-0.94, -0.62], [-0.66, -0.88], [0.5, -0.88]], 0.27, 0.4, C.low, { bevel: 0.03, top: C.hull });
+    // Dark under the pod: no light falls there. Two rails on which it slides out.
+    m.box(0.12, 0.404, 0, 1.4, 0.01, 1.3, C.low, { bevel: 0 });
+    for (const s of [-1, 1]) m.box(0.05, 0.43, s * T.across, 1.6, 0.05, 0.07, C.hull, { bevel: 0.012, top: C.roof });
     for (const s of [-1, 1]) {
-      // The posts in which it swings, their pins, and the feet of the rams.
-      hood(m, [[PX - 0.24, s * 0.78], [PX + 0.3, s * 0.78], [PX + 0.3, s * 0.87], [PX - 0.24, s * 0.87]], [[PX - 0.12, s * 0.79], [PX + 0.12, s * 0.79], [PX + 0.12, s * 0.86], [PX - 0.12, s * 0.86]], 0.42, PY + 0.12, C.skin, C.skin, C.worn);
-      m.box(RAM.x, RAM.y - 0.04, s * RAM.z, 0.24, 0.16, 0.2, C.low, { bevel: 0.03, top: C.skin });
+      // The trunnions in which it swings: heavy sloping cheeks, a boss with its pin on each, and the feet of the rams.
+      hood(m, [[PX - 0.4, s * 0.87], [PX + 0.34, s * 0.87], [PX + 0.34, s * 0.985], [PX - 0.4, s * 0.985]], [[PX - 0.17, s * 0.875], [PX + 0.13, s * 0.875], [PX + 0.13, s * 0.95], [PX - 0.17, s * 0.95]], 0.36, PY + 0.2, C.olive, C.oliveTop, C.worn);
+      m.cyl(PX, PY + 0.03, s * 0.975, 0.11, 0.06, 14, C.hull, { axis: 'z', bevel: 0.015, capStart: true });
+      m.box(RAM.x + 0.06, RAM.y - 0.08, s * RAM.z, 0.3, 0.14, 0.18, C.low, { bevel: 0.03, top: C.hull });
     }
     // The hatch through which the rockets come up, with its frame.
-    m.box(-0.42, 0.428, 0, 0.42, 0.012, 1.34, tone(C.low, 0.6), { bevel: 0 });
-    for (const s of [-1, 1]) m.box(-0.42 + s * 0.23, 0.43, 0, 0.05, 0.04, 1.4, C.skin, { bevel: 0.012 });
+    m.box(-0.42, 0.41, 0, 0.42, 0.01, 1.3, C.black, { bevel: 0 });
+    for (const s of [-1, 1]) m.box(-0.42 + s * 0.23, 0.415, 0, 0.05, 0.04, 1.34, C.hull, { bevel: 0.012 });
   });
   // The rams: thick sleeves that turn in their feet, and bright rods that slide in them.
   m.part('ram', RAM.x, RAM.y, 0, () => { for (const s of [-1, 1]) {
-    m.cyl(RAM.x + RAM.sleeve / 2, RAM.y, s * RAM.z, 0.115, RAM.sleeve, 14, C.shade, { axis: 'x', bevel: 0.015, capStart: true });
-    for (const x of [0.06, RAM.sleeve - 0.05]) m.cyl(RAM.x + x, RAM.y, s * RAM.z, 0.13, 0.1, 14, C.low, { axis: 'x', bevel: 0.015, capStart: true });
+    m.cyl(RAM.x + RAM.sleeve / 2, RAM.y, s * RAM.z, 0.088, RAM.sleeve, 14, C.hull, { axis: 'x', bevel: 0.015, capStart: true });
+    for (const x of [0.06, RAM.sleeve - 0.05]) m.cyl(RAM.x + x, RAM.y, s * RAM.z, 0.1, 0.09, 14, C.low, { axis: 'x', bevel: 0.015, capStart: true });
   } }, 'table');
-  m.part('rod', RAM.x, RAM.y, 0, () => { for (const s of [-1, 1]) m.cyl(RAM.x + RAM.sleeve / 2 + 0.02, RAM.y, s * RAM.z, 0.078, RAM.sleeve - 0.04, 12, C.rod, { axis: 'x', bevel: 0 }); }, 'ram');
-  m.part('bundle', PX, PY, 0, () => {
-    for (const [r, y] of ROWS.entries()) for (const z of COLS) {
-      const L = REACH[r], end = BACK + L, paint = r === 2 ? C.tube : C.tubeLow, bare = L - T.cut - 0.08;
-      m.cyl(BACK + bare / 2, y, z, T.r, bare, 16, paint, { axis: 'x', bevel: 0, cap: false });
-      const from = BACK + bare, ring = (back) => T.cut + 0.08 - T.cut + back;
-      // From the straight tube to the slanted lip, over it, and into the dark.
-      const seg = 16, A = [], B = [];
-      for (let i = 0; i <= seg; i++) { const a = (i / seg) * TAU, c = Math.cos(a), d = Math.sin(a); A.push(m.v(from, y + c * T.r, z + d * T.r, 0, c, d, paint)); B.push(m.v(end - T.cut * (0.5 + 0.5 * c) - 0.05, y + c * T.r, z + d * T.r, 0, c, d, paint)); }
-      for (let i = 0; i < seg; i++) m.q(A[i], A[i + 1], B[i + 1], B[i]);
-      mouth(m, end, y, z, [[T.r + 0.012, ring(0) - 0.03], [T.r + 0.012, 0], [T.bore, 0], [T.bore, 0.5, true]], 16, [C.lip, C.worn, C.hole]);
-      m.cyl(BACK + 0.45, y, z, T.bore, 0.02, 12, C.hole, { axis: 'x', bevel: 0 });
-      // The nozzle's end.
-      m.cyl(BACK - 0.02, y, z, 0.135, 0.05, 12, C.soot, { axis: 'x', r2: 0.11, bevel: 0, capStart: true });
-    }
-    // The frames: heavy slabs with cut corners, through which the tubes run; behind all is sooty.
-    const o = 0.075, edge = (g) => [[TOP + g, -HALF + 0.12], [TOP + g, HALF - 0.12], [TOP - 0.16, HALF + g], [LOW + 0.12, HALF + g], [LOW - g * 0.6, HALF - 0.1], [LOW - g * 0.6, -HALF + 0.1], [LOW + 0.12, -HALF - g], [TOP - 0.16, -HALF - g]];
-    frame(m, BACK + 0.04, BACK + 0.34, edge(o), C.shade, C.skin, C.worn);
-    frame(m, BACK + 0.66, BACK + 0.8, edge(0.04), C.low, C.skin, C.worn);
-    frame(m, BACK + 1.0, BACK + 1.36, edge(o + 0.045), C.skin, C.pale, C.worn);
-    // The cheeks: one long sloping plate on each side, from frame to frame, lower toward the mouths.
-    const a = BACK + 0.2, b = BACK + 1.02;
-    for (const s of [-1, 1]) {
-      hood(m, [[a, s * (HALF - 0.12)], [b, s * (HALF - 0.12)], [b, s * (HALF + 0.1)], [a + 0.08, s * (HALF + 0.1)]], [[a + 0.04, s * (HALF - 0.1)], [b, s * (HALF - 0.1)], [b, s * (HALF + 0.05)], [a + 0.14, s * (HALF + 0.05)]], LOW + 0.16, [TOP + 0.1, TOP + 0.09, TOP + 0.01, TOP + 0.03], C.skin, C.pale, C.worn);
-      // Lugs for the rams.
-      m.box(RAM.grip[0], RAM.grip[1], s * (RAM.z - 0.03), 0.2, 0.18, 0.24, C.low, { bevel: 0.03, bottom: true, top: C.pale });
-    }
-    // The one flat box of its sensors, and the amber lamp that says ready.
-    m.box(BACK + 0.5, TOP + 0.055, -HALF + 0.24, 0.24, 0.07, 0.2, C.shade, { bevel: 0.018, top: C.skin });
-    m.box(BACK + 0.615, TOP + 0.066, -HALF + 0.24, 0.022, 0.05, 0.13, C.hole, { bevel: 0 });
-    m.cyl(BACK + 0.45, TOP + 0.1, -HALF + 0.24, 0.028, 0.025, 10, C.amber, { bevel: 0.006 });
-  }, 'table');
+  m.part('rod', RAM.x, RAM.y, 0, () => { for (const s of [-1, 1]) m.cyl(RAM.x + RAM.sleeve / 2 + 0.02, RAM.y, s * RAM.z, 0.056, RAM.sleeve - 0.04, 12, C.rod, { axis: 'x', bevel: 0 }); }, 'ram');
+  m.part('bundle', PX, PY, 0, () => pod(m, C), 'table');
   // The blast plate: thick steel, bent twice, its wings folded forward, burnt where the fire strikes, on ribs.
   m.part('plate', -0.8, 0.42, 0, () => {
     const at = [[-0.76, 0.42], [-0.82, 0.74], [-0.99, 1.02], [-1.26, 1.16]], thick = 0.055, W = 0.62, wing = 0.24, fold = 0.13;
     const side = [-1, -0.72, -0.5, -0.3, -0.1, 0.1, 0.3, 0.5, 0.72, 1].map((k) => [k * (W + wing), Math.max(0, Math.abs(k) * (W + wing) - W) * (fold / wing)]), last = side.length - 1;
     // Soot thins out toward the sides and the upper edge, unevenly.
-    const paint = (i, k) => { const u = side[k][0] / (W + wing), far = Math.hypot(u * 1.15, i * 0.26) + 0.12 * Math.sin(k * 2.7 + i * 1.9); return mixPaint(C.soot, C.pale, Math.max(0, Math.min(1, (far - 0.55) / 0.62))); };
+    const paint = (i, k) => { const u = side[k][0] / (W + wing), far = Math.hypot(u * 1.15, i * 0.26) + 0.12 * Math.sin(k * 2.7 + i * 1.9); return mixPaint(C.soot, C.roof, Math.max(0, Math.min(1, (far - 0.55) / 0.62))); };
     const p = (i, k, back) => [at[i][0] + side[k][1] - back, at[i][1] - (k === 0 || k === last ? 0.07 * i / 3 : 0), side[k][0]];
     for (let i = 0; i < 3; i++) {
       const l = Math.hypot(at[i + 1][0] - at[i][0], at[i + 1][1] - at[i][1]), n = [(at[i + 1][1] - at[i][1]) / l, (at[i][0] - at[i + 1][0]) / l];
@@ -177,9 +237,11 @@ function launcher(cap) {
         m.fan([p(i, k, thick), p(i, k + 1, thick), p(i + 1, k + 1, thick), p(i + 1, k, thick)], C.low);
       }
     }
+    // Ribs on the side of the fire cut it into fields.
+    for (const z of [-0.42, -0.14, 0.14, 0.42]) for (let i = 0; i < 3; i++) { const [a, b] = [at[i], at[i + 1]]; m.tube([[a[0] + 0.012, a[1] + 0.01, z, 0.028], [b[0] + 0.012, b[1] + 0.01, z, 0.028]], 4, C.low, { cap: false }); }
     // Its upper edge is ground bright; two ribs hold it from behind.
     m.tube(side.map((_, k) => [...p(3, k, thick / 2), 0.034]), 6, C.worn);
-    for (const k of [0, last]) m.tube(at.map((_, i) => [...p(i, k, thick / 2), 0.03]), 6, C.skin);
+    for (const k of [0, last]) m.tube(at.map((_, i) => [...p(i, k, thick / 2), 0.03]), 6, C.hull);
     for (const z of [-0.4, 0.4]) m.fan([[-0.82, 0.42, z], [-1.24, 1.08, z], [-1.02, 0.5, z]], C.low).fan([[-0.82, 0.42, z], [-1.02, 0.5, z], [-1.24, 1.08, z]], C.low);
   }, 'table');
   return new Rig('rocketTubes', m, { cap, tints: 2 });
@@ -190,10 +252,14 @@ export const SEATS = ROWS.flatMap((y, r) => COLS.map((z) => ({ part: 'bundle', a
 /** Radians by which a rocket stands up in the hatch when it comes. */
 export const HATCH = 1.05;
 
-/** The rim of a tube that has just fired: it glows for a moment. Points along +x. */
+/** The rim of a tube that has just fired: it glows for a moment. Points along +x, leaning back as the mouths do. */
 function rim(cap) {
-  const m = new Mesher(), hot = glowPaint('#c8641e', 1.1, 1); // orange: red belongs to the eyes of the monsters
-  mouth(m, 0.004, 0, 0, [[T.r + 0.02, 0.06], [T.r + 0.02, 0], [T.bore - 0.004, 0], [T.bore - 0.012, 0.12, true]], 16, [hot, hot, hot]);
+  const m = new Mesher(), hot = glowPaint('#c8641e', 1.1, 1), seg = 16; // orange: red belongs to the eyes of the monsters
+  const put = (r, a, back) => [-Math.cos(a) * r * LEAN + back, Math.cos(a) * r, Math.sin(a) * r];
+  for (const [r0, b0, r1, b1] of [[T.bore + 0.03, 0.01, T.bore + 0.014, 0.03], [T.bore + 0.014, 0.03, T.bore - 0.004, 0.02], [T.bore - 0.004, 0.02, T.bore - 0.006, -0.12]]) for (let i = 0; i < seg; i++) {
+    const [a, b] = [(i / seg) * TAU, ((i + 1) / seg) * TAU];
+    m.fan([put(r0, b, b0), put(r1, b, b1), put(r1, a, b1), put(r0, a, b0)], hot);
+  }
   return new Rig('rocketRim', m, { cap, cast: false });
 }
 
@@ -211,7 +277,7 @@ export function build({ cap = 4 } = {}) {
 const KICK = 0.11;
 const ease = (k) => k * k * (3 - 2 * k);
 export function pose(o, s) {
-  const r = o.put('tubes', s), worn = 1 + 0.7 * (s.dark ?? 0), k = s.kick || 0, up = ease(Math.max(0, Math.min(1, s.up || 0))), lean = T.raise * up + 0.035 * k, slide = T.slide * ease(s.out || 0) * (1 - up);
+  const r = o.put('tubes', s), worn = 1 + 0.9 * (s.dark ?? 0), k = s.kick || 0, up = ease(Math.max(0, Math.min(1, s.up || 0))), lean = T.raise * up + 0.035 * k, slide = T.slide * ease(s.out || 0) * (1 - up);
   // Where the rams hold the bundle now, seen from their feet.
   const gx = RAM.grip[0] - PX, gy = RAM.grip[1] - PY, c = Math.cos(lean), n = Math.sin(lean);
   const dx = PX + slide + gx * c - gy * n - RAM.x, dy = PY + gx * n + gy * c - RAM.y, far = Math.hypot(dx, dy);
