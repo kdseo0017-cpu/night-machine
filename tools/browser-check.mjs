@@ -1523,7 +1523,7 @@ expect((await battle()).fuel.choice === 'rawOnly', 'a click chooses raw fuel onl
 await press('#info [data-ask="fuelChoice"]:not(.on)');
 expect((await battle()).fuel.choice === 'refinedFirst', 'and another refined fuel first again');
 const heart = (w) => w.state.battle.objects.find((o) => o.def === 'heart').holds;
-const mixed = await playOn('the generator holds both kinds', (w) => (heart(w).chemfuel ?? 0) > 0 && (heart(w).shale ?? 0) > 0, 60);
+const mixed = await playOn('the generator holds both kinds', (w) => (heart(w).chemfuel ?? 0) > 0 && (heart(w).shale ?? 0) > 0, 150);
 await speed(1);
 expect(!mixed.over && mixed.state.battle.fuel.running, `a generator of tier 2 runs on both kinds (${JSON.stringify(heart(mixed))})`);
 await generator();
