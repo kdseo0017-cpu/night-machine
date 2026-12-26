@@ -8,14 +8,18 @@ export function rig() {
   performance.now = () => (bench.live ? clock + real() - since : clock);
   Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   globalThis.requestAnimationFrame = () => 0;
+  /** Chance begins anew: however long one waited for the page, what comes now is the same. */
+  const anew = () => { nth = 0; seed = 1; };
+  /** What is looked at in between takes nothing of the chance of what comes after. */
+  const aside = (f) => { const was = [nth, seed]; f(); [nth, seed] = was; };
   // The sounds follow a clock of their own and ask for chance, too.
   delete globalThis.AudioContext;
   const P = WebGL2RenderingContext.prototype;
   const own = {};
+  const names = new Map(), of = new Map(); let program = null; // the shader in use
   const T = { draws: 0, tris: 0, passes: [], links: 0, uniforms: 0, buffer: 0, texture: 0, binds: 0, made: 0 };
   const B = (globalThis.bench = { real, T, dry: false, quick: true, live: false, step: (dt) => { next(dt); (globalThis.nightMachine ?? range).film(dt); }, blind: (dt) => { next(dt); (globalThis.nightMachine ?? range).film(dt, true); } });
   const wrap = (name, before) => { const f = (own[name] = P[name]); P[name] = function (...a) { return before.call(this, a) === false ? undefined : f.apply(this, a); }; };
-  const names = new Map(), of = new Map();
   B.programs = [];
   let to = 'page', view = [0, 0, 0, 0], ids = new WeakMap(), n = 0;
   const pass = (tris) => {
@@ -23,12 +27,16 @@ export function rig() {
     if (!p || p.to !== to) T.passes.push((p = { to, w: view[2], h: view[3], draws: 0, tris: 0 }));
     p.draws++; p.tris += tris;
   };
-  const draw = (count, copies) => { T.draws++; const t = (count / 3) * copies; T.tris += t; pass(t); return !B.dry; };
+  // `dry`: true = nothing is drawn at all; 'picture' = only what every picture makes anew is left out, that is the shadows, the picture
+  // and its smaller copies (they have the shape of the window): what an effect reckons on the card from step to step, and what is
+  // unpacked there, goes on.
+  const skipped = () => B.dry === true || (B.dry === 'picture' && (to === 'page' || / MeshD/.test(of.get(program)) || Math.abs((view[2] / view[3]) * (innerHeight / innerWidth) - 1) < 0.02));
+  const draw = (count, copies) => { T.draws++; const t = (count / 3) * copies; T.tris += t; pass(t); return !skipped(); };
   wrap('drawElements', ([, c]) => draw(c, 1));
   wrap('drawArrays', ([, , c]) => draw(c, 1));
   wrap('drawElementsInstanced', ([, c, , , k]) => draw(c, k));
   wrap('drawArraysInstanced', ([, , c, k]) => draw(c, k));
-  wrap('blitFramebuffer', function (a) { T.passes.push({ to: 'resolve', w: a[2], h: a[3], draws: 0, tris: 0 }); return !B.dry; });
+  wrap('blitFramebuffer', function (a) { T.passes.push({ to: 'resolve', w: a[2], h: a[3], draws: 0, tris: 0 }); return !skipped(); });
   wrap('bindFramebuffer', ([, f]) => { T.binds++; if (!f) to = 'page'; else { if (!ids.has(f)) ids.set(f, `target ${++n}`); to = ids.get(f); } });
   wrap('viewport', (a) => { view = a; });
   wrap('linkProgram', ([p]) => { T.links++; B.programs.push(of.get(p)); });
@@ -36,7 +44,6 @@ export function rig() {
   wrap('bufferData', ([, d]) => { T.buffer += typeof d === 'number' ? 0 : d?.byteLength ?? 0; T.made++; });
   wrap('bufferSubData', ([, , d, , len]) => { T.buffer += len ? len * d.BYTES_PER_ELEMENT : d.byteLength; });
   // ---- the time of each draw call: after it one pixel is read back, which only works once it is done
-  let program = null;
   wrap('shaderSource', ([sh, src]) => { names.set(sh, `${/SHADER_TYPE (\w+)/.exec(src)?.[1] ?? '?'} ${/SHADER_NAME (\w+)/.exec(src)?.[1] ?? ''}`); });
   wrap('attachShader', ([p, sh]) => { of.set(p, names.get(sh)); });
   wrap('useProgram', ([p]) => { program = p; });
@@ -84,6 +91,7 @@ export function rig() {
   wrap('deleteRenderbuffer', ([r]) => { kept.delete(r); });
   B.memory = () => [...kept.values()].reduce((a, b) => a + b, 0) / 1e6;
   B.largest = () => [...kept.entries()].map(([k, v]) => `${k instanceof WebGLTexture ? 'texture' : 'buffer'} ${(v / 1e6).toFixed(1)}`).sort((a, b) => b.split(' ')[1] - a.split(' ')[1]).slice(0, 12);
+  Object.assign(B, { anew, aside });
   B.reset = () => Object.assign(T, { draws: 0, tris: 0, passes: [], links: 0, uniforms: 0, buffer: 0, texture: 0, binds: 0, made: 0 });
   B.gl = () => (B.gl_ ??= [...document.querySelectorAll('canvas')].find((c) => c.getContext('webgl2')).getContext('webgl2'));
   B.wait = () => { const gl = B.gl(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); };

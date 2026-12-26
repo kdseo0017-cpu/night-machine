@@ -1,12 +1,13 @@
 /**
  * What the weapons on trial cost together (tools/range/TOGETHER.md): node tools/build.mjs together, then
  *
- *   node tools/range/cost-together.mjs [--scenes=none,late,all] [--quality=high] [--size=1680x1050] [--sky=night] [--jobs=2] [--at=2.4]
+ *   node tools/range/cost-together.mjs [--scenes=none,late,all] [--quality=high] [--size=1680x1050] [--sky=night] [--jobs=2] [--at=2.4] [--after=26]
  *
  * Milliseconds are our own script's alone: nothing is really drawn (tools/look-rig.mjs), and there is mostly no graphics card
  * where this runs. Each scene is played twice and of each picture the shorter time counts; what is slow by chance drops out.
  * `effects` = only what the weapons do themselves; `picture` = everything, the crowd and the battle too.
- * `--at` names the functions of the pictures around that second.
+ * `--at` names the functions of the pictures around that second. `--after`: so many seconds of the same fight go before, so that old
+ * marks lie on the ground.
  */
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
@@ -18,7 +19,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const flag = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`)) ?? `--${name}=${fallback}`).slice(name.length + 3);
 const PAGE = resolve(root, flag('page', 'dist/together.html'));
 const SKY = flag('sky', 'night');
-const AT = +flag('at', -1);
+const AT = +flag('at', -1), AFTER = +flag('after', 0);
 
 async function open(scene, quality, size) {
   const [width, height] = size.split('x').map(Number);
@@ -75,6 +76,7 @@ async function play(scene, quality, size) {
     await browser.close();
     return null;
   }
+  for (let i = 0; i < AFTER; i++) await page.evaluate(() => { for (let k = 0; k < 60; k++) bench.step(1 / 60); });
   const got = await page.evaluate(() => {
     const { T } = bench, out = [], full = {}, n = range.scenes[range.scene()] * 60;
     gc();

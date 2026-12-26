@@ -26,6 +26,7 @@ import { Jolt, type Blow } from './jolt';
 import type { LightRig } from './lights';
 import { Scars, SPOT } from './fx/scars';
 import { Soil } from './fx/soil';
+import { hourOf, Soot } from './fx/soot';
 import { hash2, smoothstep } from './noise';
 import { Strokes, type Burst } from './strokes';
 import { DAY, FLASH, HEART, type Tier } from './tiers';
@@ -314,8 +315,7 @@ export class LookFx {
   /** Only where weapons on trial stand: the game's own marks do without. */
   private soil: Soil | null = null;
   private scars: Scars | null = null;
-  /** Seconds since the last picture that was drawn. */
-  private passedNow = 0;
+  private soot: Soot | null = null;
   calm = false;
   noShake = false;
   /** How strongly the air wavers over fire: 1 = over burning oil, and no more than that when flashes are reduced. */
@@ -515,6 +515,11 @@ export class LookFx {
     return this.noShake || this.rush > 3 ? [0, 0] : this.jolt.offset(this.calm);
   }
 
+  /** Whether the marks that lie on the ground for good are drawn: off only to measure what they cost. */
+  printed(on: boolean): void {
+    this.soil?.land.hide(!on);
+  }
+
   clear(): void {
     this.happenings = [];
     this.dying = [];
@@ -524,6 +529,7 @@ export class LookFx {
     this.blasts = [];
     this.flames.clear();
     this.soil?.clear();
+    this.soot?.clear();
     this.jolt.rest();
     this.pace = { x: 0, y: 0, speed: 0 };
   }
@@ -533,9 +539,8 @@ export class LookFx {
     this.board = board;
     this.now += dt;
     this.passed = dt;
-    this.passedNow += dt;
     this.jolt.update(dt);
-    this.soil?.update(dt, show.ground, show.passed);
+    this.soil?.update(dt, show.ground, show.passed, show.scene.heart, hourOf(board));
     for (const g of this.guests) g.update(dt, board, show);
     if (dt <= 0) return;
     for (const list of [this.happenings, this.shots, this.thumps, this.waves, this.blasts] as const) for (const p of list) p.age += dt;
@@ -652,14 +657,14 @@ export class LookFx {
     for (const p of this.blasts) this.drawBlast(p, ground);
     for (const p of this.waves) this.drawWave(p, ground, sun);
     for (const p of this.happenings) this.drawHappening(p, ground);
-    this.flames.draw(show, s, ground, machine.aboard, this.dying);
+    this.flames.draw(show, s, ground, machine.aboard, this.dying, this.scars);
     this.pilots(show);
     this.swarmDust(show, ground);
     this.eyeGlow(show, ground, tier.eyes * tier.beam, machine.aboard);
     this.machineDust(machine, ground);
     for (const g of this.guests) g.draw(s, { ground, sun, calm: this.calm, rig });
-    this.scars?.end(this.passedNow);
-    this.passedNow = 0;
+    this.scars?.end();
+    if (this.soil && this.board) this.soot?.update(this.board, this.soil.fell, hourOf(this.board));
     this.soil?.write();
     s.end();
     this.motes.update(view, show.ground, tier.beam * (shared.uConeN.value + shared.uFlashN.value > 0 ? 1 : 0));
@@ -1119,8 +1124,9 @@ export class LookFx {
   }
 
   invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
-    this.soil ??= new Soil(renderer, quality);
+    this.soil ??= new Soil(scene, renderer, quality);
     this.scars ??= new Scars(scene, this.soil);
+    this.soot ??= new Soot(scene, this.soil.land.uniforms);
     // Each has scenes of its own within the two: so everybody can tell whose a thing is (gl/veil.ts).
     const nest = (outer: THREE.Scene): THREE.Scene => {
       // Those of guests that have left are empty.
@@ -1132,7 +1138,7 @@ export class LookFx {
     };
     const guest = make({
       soil: this.soil, scars: this.scars, scene: nest(scene), over: nest(this.over), renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared,
-      shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => (this.jolt.quake = k),
+      shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => this.jolt.tremor(this.guests.indexOf(guest) + 1, k),
       hold: (seconds) => (this.held = { by: this.guests.indexOf(guest) + 1, until: this.time() + seconds }),
     });
     this.guests.push(guest);
@@ -1149,6 +1155,7 @@ export class LookFx {
     for (const g of this.guests) g.dispose();
     this.soil?.dispose();
     this.scars?.dispose();
+    this.soot?.dispose();
     this.s.dispose();
     this.motes.dispose();
     for (const c of this.clouds_) c.dispose();

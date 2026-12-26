@@ -75,7 +75,7 @@ abstract class Fires {
       name,
       uniforms: {
         ...sharedUniforms('uHull', 'uAmbient', 'uSunDir', 'uSunCol', 'uCamRight', 'uCamUp', 'uEat', 'uEatBand'),
-        tA: { value: bake.stacks.a }, tAux: { value: bake.stacks.aux }, uSoot: { value: new THREE.Vector3(...SMOKE.color) },
+        tA: { value: bake.stacks.a }, tAux: { value: bake.stacks.aux }, uSoot: { value: new THREE.Vector3(...SMOKE.color) }, uMoments: EVEN_OF,
       },
       vertexShader, fragmentShader,
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -117,6 +117,9 @@ abstract class Fires {
 /** Two moments of a bake and how far between them. */
 export type Between = readonly [number, number, number];
 
+/** Moments of the loop that lie over each other where a jet burns evenly; the tools compare it with fewer. */
+export const EVEN_OF = { value: 4 };
+
 export interface Jet {
   /** The nozzle: x, height, z. */
   at: readonly [number, number, number];
@@ -132,6 +135,8 @@ export interface Jet {
   /** Its length, 1 = as it was baked, and brightness. */
   long: number;
   bright: number;
+  /** 0-1: how evenly it burns. At 1 it is the mean of `EVEN_OF` moments of its loop: the same stream, but its tongues do not flicker. */
+  even: number;
 }
 /** Look numbers of the jet; `white` = how much brighter and hotter the thin stream is over its first `stream` tiles. [Claude, for testing] */
 const JET = { gain: 0.78, toe: 0.6, cool: 0.03, white: 1.6, stream: 1.5 };
@@ -145,13 +150,13 @@ export class Jets extends Fires {
     for (let i = 0; i < STRIPS; i++) index.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
     const s = bake.steady ?? { x0: 0, long: 1, wide: 1, fps: 30, loop: [0, 1], dies: 1 };
     const size = `vec2(${s.long.toFixed(4)}, ${s.wide.toFixed(4)})`;
-    super(scene, 'jets', pool(room, at, index, { iAt: 4, iNow: 3, iThen: 4, iHow: 3, iBendA: 4, iBendB: 4 }), room, bake, order, /* glsl */ `
+    super(scene, 'jets', pool(room, at, index, { iAt: 4, iNow: 3, iThen: 4, iHow: 4, iBendA: 4, iBendB: 4 }), room, bake, order, /* glsl */ `
       attribute vec4 iAt; // nozzle, height at its end
       attribute vec3 iNow; attribute vec4 iThen; // two moments and the share of the second; a = how far it has turned into the other
-      attribute vec3 iHow; // -1 = mirrored, length, brightness
+      attribute vec4 iHow; // -1 = mirrored, length, brightness, how evenly it burns
       attribute vec4 iBendA; attribute vec4 iBendB;
       uniform vec3 uAmbient; uniform vec3 uSunDir; uniform vec3 uSunCol;
-      varying vec2 vUv; varying vec2 vAt; flat varying vec3 vNow; flat varying vec4 vThen; flat varying vec2 vHow; varying vec3 vSky;
+      varying vec2 vUv; varying vec2 vAt; flat varying vec3 vNow; flat varying vec4 vThen; flat varying vec3 vHow; varying vec3 vSky;
       float bend(float k) { int i = int(k); return i < 4 ? iBendA[i] : iBendB[i - 4]; }
       void main() {
         float along = ${s.x0.toFixed(4)} + position.x * ${s.long.toFixed(4)}, far = max(along, 0.0) * iHow.y;
@@ -161,17 +166,28 @@ export class Jets extends Fires {
         // the little that lies behind the nozzle does not bend
         vec2 p = iAt.xz + (along < 0.0 ? way * along : dir * far) + vec2(-dir.y, dir.x) * position.y * ${s.wide.toFixed(4)} * mix(1.0, iHow.y, 0.5);
         float y = mix(iAt.y, iAt.w, smoothstep(0.0, 1.8, far));
-        vUv = vec2(position.x, position.y * iHow.x + 0.5); vAt = p; vNow = iNow; vThen = iThen; vHow = iHow.yz;
+        vUv = vec2(position.x, position.y * iHow.x + 0.5); vAt = p; vNow = iNow; vThen = iThen; vHow = iHow.yzw;
         vSky = ${SKY};
         gl_Position = projectionMatrix * viewMatrix * vec4(p.x, y, p.y, 1.0);
       }`, /* glsl */ `
-      uniform float uEat; uniform vec2 uEatBand;
-      varying vec2 vUv; varying vec2 vAt; flat varying vec3 vNow; flat varying vec4 vThen; flat varying vec2 vHow; varying vec3 vSky;
+      uniform float uEat; uniform vec2 uEatBand; uniform float uMoments;
+      varying vec2 vUv; varying vec2 vAt; flat varying vec3 vNow; flat varying vec4 vThen; flat varying vec3 vHow; varying vec3 vSky;
       ${READ}
       const vec2 SIZE = ${size};
       const float DT = ${(1 / s.fps).toFixed(5)};
       void main() {
         vec4 q = nmBetween(vUv, vNow.xy, vNow.z, DT, SIZE);
+        if (vHow.z > 0.001) {
+          // Its tongues race through every place of the picture, several in a second. Other moments of the loop on top keep it steady.
+          const vec2 LOOP = vec2(${s.loop[0].toFixed(1)}, ${(s.loop[1] - s.loop[0]).toFixed(1)});
+          vec4 sum = vec4(q.xyz, q.w * q.z);
+          for (float i = 1.0; i < uMoments; i++) {
+            vec4 e = nmBetween(vUv, LOOP.x + mod(vNow.xy - LOOP.x + floor(LOOP.y * i / uMoments), LOOP.y), vNow.z, DT, SIZE);
+            sum += vHow.z * vec4(e.xyz, e.w * e.z);
+          }
+          sum /= 1.0 + (uMoments - 1.0) * vHow.z;
+          q = vec4(sum.xyz, sum.w / max(sum.z, 1e-4));
+        }
         if (vThen.w > 0.001) {
           vec4 e = nmBetween(vUv, vThen.xy, vThen.z, DT, SIZE);
           float fire = mix(q.z, e.z, vThen.w);
@@ -189,7 +205,7 @@ export class Jets extends Fires {
   }
   put(j: Jet): void {
     this.write({
-      iAt: [...j.at, j.low], iNow: j.now, iThen: [...j.then, j.mixed], iHow: [j.mirrored ? -1 : 1, j.long, j.bright], iBendA: j.bends.slice(0, 4), iBendB: j.bends.slice(4, 8),
+      iAt: [...j.at, j.low], iNow: j.now, iThen: [...j.then, j.mixed], iHow: [j.mirrored ? -1 : 1, j.long, j.bright, j.even], iBendA: j.bends.slice(0, 4), iBendB: j.bends.slice(4, 8),
     });
   }
   get steady(): NonNullable<Bake['steady']> {
