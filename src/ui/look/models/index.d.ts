@@ -167,3 +167,8 @@ export const monster: Model & { GONE: number; KINDS: number; LIGHT: readonly num
 /** The one with a shell: the same words. */
 export const shelled: typeof monster;
 export const modelDims: Record<'WALL_H' | 'GROUND_Y' | 'STEP_H' | 'DOOR_H' | 'RUBBLE_H', number>;
+/** A wall of straight edges, as one body (kit/body.js). */
+export const body: {
+  around(x: number, y: number, look: ConcreteLook, same: (x: number, y: number) => boolean): object;
+  lay(to: object, around: object, profile: object, options: { lost?: (x: number, z: number) => number; fine?: number; sides?: boolean; face?: object }): void;
+};

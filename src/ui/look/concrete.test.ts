@@ -4,7 +4,7 @@ import { battleConfig } from '../../config';
 import { Session } from '../session';
 import type { Raised } from '../show';
 import { SETS } from '../show';
-import { concrete, ladder, stepDoors, wall, type Shape } from './models';
+import { body, concrete, ladder, stepDoors, wall, type Shape } from './models';
 import { BIND, POUR, POURS } from './pour';
 import { Walls } from './walls';
 
@@ -23,6 +23,17 @@ const sound = (s: Shape): void => {
 };
 
 describe('reinforced concrete', () => {
+  it('finds out only once for each of its places how much is broken away there', () => {
+    const [corners, asked] = [new Set<string>(), { times: 0 }];
+    const grey = { c: [1, 1, 1] };
+    const to = { v: (x: number, _y: number, z: number) => corners.add(`${x},${z}`).size, t: () => undefined };
+    const lost = (): number => (asked.times++, 0);
+    body.lay(to, body.around(7, 5, look(), () => true), { out: [[0, 0.9, grey], [0.5, 0.9, null]] }, { lost, fine: 10, sides: false });
+    expect(corners.size).toBeGreaterThan(100);
+    // There and on its four sides for the slope, and at a few places under the front that are not laid. Asked for each triangle it is 30 times.
+    expect(asked.times).toBeLessThan(7 * corners.size);
+  });
+
   it('can be laid in every state', () => {
     for (const x of [4, 7, 9]) sound(concrete.layTile(x, 5, look()));
     sound(concrete.layTile(7, 5, look({ strong: (x) => x === 7 })));

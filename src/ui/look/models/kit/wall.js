@@ -49,7 +49,10 @@ export function gone(hits, x, z) {
   let most = 0;
   for (const h of hits) {
     if (Math.abs(x - h.x) > 1 || Math.abs(z - h.z) > 1) continue;
-    const d = Math.hypot(x - h.x, z - h.z) / (h.r * (0.72 + 0.56 * vnoise(x * 4, z * 4, 44)));
+    const far = Math.hypot(x - h.x, z - h.z);
+    // Farther than it can reach at its roughest: the noise need not be asked.
+    if (far > h.r * 1.2801) continue;
+    const d = far / (h.r * (0.72 + 0.56 * vnoise(x * 4, z * 4, 44)));
     if (d < 1) most = Math.max(most, h.deep * Math.min(1, (1 - d) * 2.6) * (0.72 + 0.4 * vnoise(x * 7, z * 7, 45)));
   }
   return most;
