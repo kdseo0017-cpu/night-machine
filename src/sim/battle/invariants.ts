@@ -1403,7 +1403,8 @@ export class StuckWatch {
           this.gaps.set(key, since);
           if (world.clock.tick - since > HOLE_SECONDS * this.config.tickRate) out.push(`the place ${t} at a wall stays free beside ${id}, which pushes at ${p.id}`);
         }
-        if (!fan.includes(front) || taken.has(front) || blocked(front)) continue;
+        // One outside never stands on the deck to push, not even where the wall of another module has fallen.
+        if (!fan.includes(front) || taken.has(front) || blocked(front) || (!m.inside && isInside(b, width, front))) continue;
         const key = `${p.id} ${front}`;
         open.add(key);
         const since = this.gaps.get(key) ?? world.clock.tick;
