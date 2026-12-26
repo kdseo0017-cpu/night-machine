@@ -108,7 +108,7 @@ class Low(Shot):
         up = math.pi / 2
         # kind, act, place, way, size: few and apart, so that each has an outline of its own
         H.put(0, 'wait', (-3.98, -6.55), up - 0.30, 0.98, front=True, seed=3)
-        H.put(1, 'stalk', (0.15, -7.7), up + 0.24, 1.02, front=True, seed=8)
+        H.put(1, 'stalk', (0.235, -7.7), up + 0.24, 1.055, front=True, seed=8)
         H.put(3, 'wait', (-1.70, -5.2), up + 0.05, 1.0, look=(0.75, 2.45), seed=5)
         H.put(2, 'stalk', (-2.75, -2.5), up - 0.35, 1.05, seed=12)
         H.put(4, 'rear', (2.55, -2.3), up + 0.15, 1.1, seed=21)
