@@ -10,6 +10,7 @@
 //   node tools/build.mjs range    -> dist/firing-range.html (by hand: needs the git history for the look from before)
 //   node tools/build.mjs forms [pack ...]  -> dist/forms.html (weapons on trial, tools/range/packs; with names only those: dist/forms-<name>.html)
 //   node tools/build.mjs bodies           -> dist/bodies.html (the great guns side by side; tools/range/bodies.mjs)
+//   node tools/build.mjs lineup           -> dist/lineup.html (all guns of today in one row; tools/range/lineup.mjs)
 //   node tools/build.mjs together         -> dist/together.html (all of them on one base; tools/range/TOGETHER.md)
 //   node tools/build.mjs greatbase        -> dist/greatbase.html (the battleship and three smaller bases; tools/range/greatbase.mjs takes their pictures)
 import { build } from 'esbuild';
@@ -178,6 +179,7 @@ else if (target === 'range') await buildRange();
 else if (target === 'together') await buildTogether();
 else if (target === 'greatbase') await buildTogether('greatbase');
 else if (target === 'bodies') await buildBodies();
+else if (target === 'lineup') await buildPage({ entry: join(root, 'tools', 'range', 'lineup.ts'), page: join(root, 'tools', 'heart2', 'stage.html'), out: 'lineup.html' });
 else if (target === 'forms') await buildForms(process.argv.slice(3));
 else if (target === 'look-compare') await buildCompare(process.argv[3]);
 else if (target === 'all') {
