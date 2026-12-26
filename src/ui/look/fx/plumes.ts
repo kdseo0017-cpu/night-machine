@@ -11,6 +11,7 @@ import { CLOUD_FRAG } from '../gl/clouds';
 import { sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
 import { PUSH_BACK, PUSH_UNIFORMS, reached } from './push';
+import type { Casts } from './shade';
 
 /** How a bake is played: the words of `BLAST` in gl/clouds.ts. Times count from the start of the fire. */
 export interface PlumeLook {
@@ -278,6 +279,11 @@ export class Plumes {
     this.mesh.visible = this.count > 0;
     if (this.count > 0) PARTS.forEach((name, i) => uploadRange(this.data.get(name) as THREE.InstancedBufferAttribute, this.ranges[i] as { start: number; count: number }, this.count * 4));
     return this.count > 0;
+  }
+
+  /** What the shadow of this smoke needs (shade.ts). */
+  casts(): Casts {
+    return { geometry: this.mesh.geometry, tB: this.bake.stacks.b, aspect: this.bake.aspect };
   }
 
   dispose(): void {
