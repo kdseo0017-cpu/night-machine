@@ -11,8 +11,9 @@ import { createGameSim } from '../../src/sim';
 import { readBattle, type Board } from '../../src/sim/battle/battle';
 import { calendarTick, hourTicks, skyAt } from '../../src/sim/battle/calendar';
 import { materials, total } from '../../src/sim/battle/goods';
+import { footprint } from '../../src/sim/battle/derive';
 import { moduleProblem } from '../../src/sim/battle/modules';
-import { buildProblem, priceOf } from '../../src/sim/battle/placement';
+import { buildProblem, demolishTarget, priceOf } from '../../src/sim/battle/placement';
 import { hangsAt, outward } from '../../src/sim/battle/rig';
 import { moduleCap } from '../../src/sim/battle/tier';
 import type { BattleState } from '../../src/sim/battle/types';
@@ -72,13 +73,23 @@ export function growFinds(b: BattleState): readonly string[] {
   return b.tier >= 2 ? ['refinery', 'generator2', 'mortar'] : ['refinery', 'generator2'];
 }
 
-function boardOf(world: World, config: GameConfig): Board | null {
+export function boardOf(world: World, config: GameConfig): Board | null {
   // A simulation of its own, so that the derived data are fresh: it is asked only when something is about to be ordered.
   return readBattle(createGameSim(config), world);
 }
 
+/** The orders that clear a place where building is refused because something stands there; null = it is refused for another reason. */
+export function makeWay(g: Board, def: string, tile: number, turned = false, flipped = false): GameCommand[] | null {
+  const problem = buildProblem(g, def, tile, turned, flipped);
+  if (problem === null) return [];
+  if (!problem.startsWith('stands:')) return null;
+  const thing = g.cfg.objects[def];
+  const things = (thing ? footprint(thing, tile, turned, g.d.width) : [tile]).map((x) => demolishTarget(g, x)).filter((x) => typeof x !== 'string');
+  return [...new Set(things.map((x) => x.tile))].map((x) => ({ type: 'demolish.order', tile: x }));
+}
+
 /** What it orders next to grow; `hold` = it saves its steel, and buys nothing else from its list. */
-export function grow(world: World, config: GameConfig, grows: Grows, spare: (item: string) => number): { command?: GameCommand; hold?: boolean } {
+export function grow(world: World, config: GameConfig, grows: Grows, spare: (item: string) => number): { command?: GameCommand; before?: GameCommand[]; hold?: boolean } {
   const b = world.state.battle;
   if (!b) return {};
   const { battle } = config;
@@ -96,7 +107,8 @@ export function grow(world: World, config: GameConfig, grows: Grows, spare: (ite
     const first = want[0];
     if (first && (want.length < ROOM.length || (spare('stone') >= cost('stone') + SPARE_STONE && spare('steel') >= cost('steel')))) {
       const g = boardOf(world, config);
-      if (g && buildProblem(g, first.def, first.tile, false) === null) return { command: { type: 'build.place', def: first.def, tile: first.tile, turned: false } };
+      const before = g && makeWay(g, first.def, first.tile);
+      if (before) return { before, command: { type: 'build.place', def: first.def, tile: first.tile, turned: false } };
     }
   }
 

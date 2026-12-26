@@ -3,7 +3,7 @@ import { Controls } from './controls';
 import { WaySigns } from './fieldSign';
 import { callsOff, fleesNow } from './drive';
 import { byId, Hud, type SaveId, type WindowId } from './hud';
-import { lang, setLang, t } from './i18n';
+import { lang, setLang, t, why } from './i18n';
 import { loadOptions, saveOptions } from './options';
 import { LookPainter } from './look/painter';
 import { ASKED, Gatherer } from './howItRan';
@@ -49,7 +49,7 @@ const say = (key: string, values: Record<string, string | number> = {}, urgent =
   hud.say(t(key, words), urgent);
 };
 const refuse = (reason: string): void => {
-  hud.say(t(`reason.${reason}`), false);
+  hud.say(why(reason), false);
   sound.play('refuse');
 };
 const show = new Show((name, at, power) => sound.play(name, at, power), say);
@@ -67,7 +67,7 @@ const chosen = (): PainterKind => (givenUp ? 'plain' : options.painter);
 const ran = document.documentElement.dataset.release === undefined || DEV ? new Gatherer() : null;
 let painter: Painter = makePainter();
 const controls = new Controls(refuse, () => sound.play('click'), (reason) => {
-  hud.beside(t(`reason.${reason}`));
+  hud.beside(why(reason));
   sound.play('refuse');
 });
 const overlay = new Overlay();

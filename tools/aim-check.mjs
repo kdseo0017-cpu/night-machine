@@ -96,6 +96,22 @@ const gun = await spot(...at(flame));
 await press(gun);
 expect(/Flame turret/.test(await page.textContent('#info')), `a left click picks the flame turret (${(await page.textContent('#info')).slice(0, 40)})`);
 await picture('1-picked');
+// Unhurried, the next click takes the wall under it, and one more the turret again.
+await wait(400);
+await press(gun);
+const names = async () => [await page.textContent('#info b.title'), await page.textContent('#gizmos'), await page.textContent('#tip')];
+const under = await names();
+expect(/[Ww]all/.test(under[0]) && !/Move|Demolish/.test(under[1]) && /Choose: Flame turret/.test(under[2]), `the second click takes the wall (${under.join(' | ')})`);
+await picture('1-wall');
+if (await page.locator('#info .do button:not([disabled])').count()) {
+  await page.click('#info .do button');
+  await film();
+  expect(/Do not raise it/.test((await names())[1]), 'it can be raised with the turret on it');
+}
+await wait(400);
+await press(gun);
+const over = await names();
+expect(/Flame turret/.test(over[0]) && /Move/.test(over[1]) && /Demolish/.test(over[1]) && !/raise/i.test(over[1]), `the third one takes the turret again, with all its buttons (${over.join(' | ')})`);
 const there = await body(target.id);
 await page.mouse.move(there.x, there.y);
 await wait(300);

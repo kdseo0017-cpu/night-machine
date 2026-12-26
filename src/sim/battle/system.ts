@@ -7,7 +7,7 @@ import { runOtters } from './otters';
 import { burnFuel, runDevices, updateFuelMarks } from './devices';
 import { runEra } from './era';
 import { runFood, runTargets } from './food';
-import { clearRoom, orderRepairs } from './jobs';
+import { orderRepairs } from './jobs';
 import { assignHelp } from './mind';
 import { shutModules } from './modules';
 import { runNeeds } from './needs';
@@ -66,7 +66,6 @@ export const battleSystem: System = {
     runTurrets(g);
     // Repairs need no word, in a raid neither.
     if (!g.b.leverDown) orderRepairs(g);
-    clearRoom(g);
     assignHelp(g);
     runWatch(g);
     runOtters(g);

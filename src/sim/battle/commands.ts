@@ -433,7 +433,7 @@ export const battleHandlers: Pick<CommandHandlers, BattleCommand> = {
       ? BAD
       : placing(ctx, (g) => orderObjectMove(g, cmd.object, cmd.tile, cmd.turned, cmd.flipped)),
   'demolish.order': (ctx, cmd) => (!isInt(cmd.tile) || !isMore(cmd.more) ? BAD : placing(ctx, (g) => orderDemolish(g, cmd.tile), cmd.more === true)),
-  'repair.order': (ctx, cmd) => (!isInt(cmd.tile) ? BAD : placing(ctx, (g) => orderRepair(g, cmd.tile))),
+  'repair.order': (ctx, cmd) => (!isInt(cmd.tile) || ![undefined, 'base', 'mount'].includes(cmd.part) ? BAD : placing(ctx, (g) => orderRepair(g, cmd.tile, cmd.part))),
   'rebuild.set': (ctx, cmd) => (typeof cmd.on !== 'boolean' ? BAD : inBattle(ctx, (g) => setRebuild(g, cmd.on))),
   'target.set': (ctx, cmd) =>
     typeof cmd.item !== 'string' || !isInt(cmd.amount) || cmd.amount < 0 || !WAYS.includes(cmd.way) ? BAD : inBattle(ctx, (g) => setTarget(g, cmd.item, cmd.way, cmd.amount)),

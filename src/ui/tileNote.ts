@@ -6,22 +6,31 @@ import { strengthOf } from '../sim/battle/gate';
 import { volumeOf } from '../sim/battle/goods';
 import { hungBefore } from '../sim/battle/rig';
 import type { Controls } from './controls';
-import { t } from './i18n';
-import { RIGHT_BUTTON, escape, goodsText } from './bits';
+import { t, why } from './i18n';
+import { partDef } from './parts';
+import { LEFT_BUTTON, RIGHT_BUTTON, escape, goodsText } from './bits';
 import { bunkerAt } from './rescueCall';
 import type { Session } from './session';
 import { deviceLine, groundLine, planKey, planText, whyOff } from './stateLines';
 
-/** The note about the tile under the mouse. */
+/** The note about the tile under the mouse. Where a turret stands on a wall it ends with which of the two a click takes. */
 export function tileHtml(session: Session, board: Board, controls: Controls): string {
+  const html = noteHtml(session, board, controls);
+  const next = html === '' || session.playback ? null : controls.nextPart(session);
+  if (!next) return html;
+  const def = partDef(board, controls.hover, next === 'wall');
+  return `${html}<div class="dim">${LEFT_BUTTON}${escape(t('tip.next', { name: t(`thing.${def}`) }))}</div>`;
+}
+
+function noteHtml(session: Session, board: Board, controls: Controls): string {
   const { hover, tool } = controls;
   if (hover < 0 || session.playback) return '';
   const { b, cfg, d, map } = board;
   const aim = controls.monster >= 0 ? controls.aimed(board) : null;
   if (aim && 'turrets' in aim.by) {
-    const { order, why } = aim;
+    const { order, why: no } = aim;
     if (order?.type === 'turret.aim') return `${RIGHT_BUTTON}${escape(t(order.monster < 0 ? 'turret.let' : 'turret.send'))}`;
-    if (why) return `<span class="bad">${escape(t(`reason.${why}`))}</span>`;
+    if (no) return `<span class="bad">${escape(why(no))}</span>`;
   }
   if (aim && 'guns' in aim.by) {
     const { by, order, why } = aim;
@@ -34,7 +43,7 @@ export function tileHtml(session: Session, board: Board, controls: Controls): st
   const chosen = b.otters.find((o) => o.id === controls.sent(board));
   if (chosen) {
     const problem = controls.sendProblem(board);
-    return problem ? `<span class="bad">${escape(t(`reason.${problem}`))}</span>` : `${RIGHT_BUTTON}${escape(t('otter.sendTo', { name: t(chosen.name) }))}`;
+    return problem ? `<span class="bad">${escape(why(problem))}</span>` : `${RIGHT_BUTTON}${escape(t('otter.sendTo', { name: t(chosen.name) }))}`;
   }
   if (plan) return `<b>${escape(t(planKey(plan)))}</b>${planText(session, board, plan, hover)}${controls.orders(board) ? '' : `<span class="dim">${escape(t('plan.cancel'))}</span>`}`;
   const key = String(hover);

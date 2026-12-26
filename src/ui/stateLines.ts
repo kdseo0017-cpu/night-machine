@@ -13,6 +13,7 @@ import { turnsOf } from '../sim/battle/turns';
 import type { DeckObject, Job } from '../sim/battle/types';
 import { overField } from '../sim/battle/rig';
 import { t } from './i18n';
+import { hasTurret, planOfPart } from './parts';
 import { raisePlan } from './raising';
 import { restText } from './research';
 import { escape, toTable } from './bits';
@@ -60,8 +61,9 @@ export function planText(session: Session, board: Board, j: Job, tile: number, b
   return parts.map((p) => `<div>${p}</div>`).join('');
 }
 
-/** What is planned for a tile, or for the object on it. */
-export function planFor(board: Board, tile: number): Job | undefined {
+/** What is planned for a tile, or for the object on it; for a turret only its own plans, and with `under` those of its wall. */
+export function planFor(board: Board, tile: number, under = false): Job | undefined {
+  if (hasTurret(board, tile)) return planOfPart(board, tile, under);
   const object = board.d.objectOn[tile] ?? -1;
   // The plan to raise a wall comes before that to mend it.
   return raisePlan(board, tile) ?? planOnTile(board, tile) ?? board.b.jobs.find((j) => j.from >= 0 && j.from === (j.layer === 'object' ? object : tile));
