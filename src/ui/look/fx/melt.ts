@@ -16,10 +16,11 @@
  */
 import * as THREE from 'three';
 import { uploadRange } from '../gl/batch';
-import { HULL_PARS, LIGHT_PARS, sharedUniforms } from '../gl/lit';
+import { HULL_PARS, LIGHT_PARS, MAX_CONE, MAX_FLASH, sharedUniforms } from '../gl/lit';
 import { CLOUD_FRAME } from '../gl/post';
 import { RELIEF_PARS, VS } from '../gl/relief';
 import { GROUND_Y } from '../dims';
+import { DAY, SUN_DIR } from '../tiers';
 
 /** Tiles each map covers, and its size in pixels for each quality. */
 const METAL = { span: 15, size: { high: 512, low: 384, light: 256 } } as const;
@@ -198,10 +199,30 @@ const GROUND_V = /* glsl */ `
     mat4 m = projectionMatrix * viewMatrix; vStep = vec3(m[0].x, m[1].y, m[2].y) * 0.5;
     gl_Position = m * vec4(p, 1.0); gl_Position.z = 0.0;
   }`;
+const glsl3 = (r: number, g: number, b: number): string => `vec3(${[r, g, b].map((v) => v.toFixed(4)).join(', ')})`;
+/** What falls on level ground on a clear day, and what of it comes straight from the sun: the dark plates are painted for that light. */
+const NOON = glsl3(DAY.hemiSky.r + DAY.sun.r * SUN_DIR.y, DAY.hemiSky.g + DAY.sun.g * SUN_DIR.y, DAY.hemiSky.b + DAY.sun.b * SUN_DIR.y);
+const SUN = glsl3(DAY.sun.r, DAY.sun.g, DAY.sun.b);
 const GROUND_F = /* glsl */ `
   ${SEEN}
   ${IRON}
   ${RELIEF_PARS}
+  uniform vec3 uAmbient; uniform vec3 uSunCol; uniform vec3 uSunDir;
+  ${LIGHT_PARS}
+  // The light that really falls there, 1 = as on a clear day: all of it, and what glances off a slope. Slag and cold iron have none of their own.
+  void falls(vec3 p, vec3 n, out vec3 even, out vec3 slant) {
+    even = uAmbient + uSunCol * max(uSunDir.y, 0.0); slant = uSunCol * smoothstep(0.18, 0.98, dot(n, uSunDir));
+    for (int i = 0; i < ${MAX_FLASH}; i++) {
+      if (i >= uFlashN) break;
+      vec3 v = uFlashPos[i].xyz - p; float d = max(length(v), 1e-3); if (d > uFlashPos[i].w) continue;
+      vec3 k = uFlashCol[i] * nmFlashAtt(d, uFlashPos[i].w); v /= d; even += k * max(v.y, 0.0); slant += k * smoothstep(0.18, 0.98, dot(n, v));
+    }
+    for (int i = 0; i < ${MAX_CONE}; i++) {
+      if (i >= uConeN) break; if (nmConeMiss(p, i)) continue;
+      vec3 v; vec3 k = uConeCol[i].rgb * nmConeAtt(p, i, v); even += k * max(v.y, 0.0); slant += k * smoothstep(0.18, 0.98, dot(n, v));
+    }
+    even /= ${NOON}; slant /= ${SUN};
+  }
   varying vec3 vRay; flat varying vec3 vFwd; flat varying vec3 vUp; flat varying vec3 vStep;
   void main() {
     vec2 uv = gl_FragCoord.xy / uScreen, tx = 1.0 / uScreen; float d0 = deep(uv);
@@ -253,19 +274,30 @@ const GROUND_F = /* glsl */ `
       float black = smoothstep(0.47, 0.63, min(baked2.y, 1.0) * 0.75 + tongue * 0.62 - 0.12) * smoothstep(0.02, 0.2, baked2.y) * (1.0 - smoothstep(0.06, 0.2, high)) * uFade * 0.66;
       c *= 1.0 - black; cover = black;
     }
+    vec3 even = vec3(0.0), slant = vec3(0.0);
+    // The end in the dark: place by place, the thick pools last, what still glows dulls from orange to dark red and sinks. (By day it only pales.)
+    float night = 1.0 - smoothstep(0.05, 0.5, uSunCol.g), ebbs = uAge + 3.4 * (n2(P.xz * 0.7 + 71.0) - 0.5) + 1.6 * (n2(P.xz * 2.3 + 11.0) - 0.5);
+    if ((G > 0.01 || m.a > 0.004) && beside > -0.02) {
+      vec3 n = vec3(0.0, 1.0, 0.0);
+      if (m.r > 0.0) {
+        vec2 t = vec2(1.0 / float(textureSize(tM, 0).x), 0.0);
+        n = normalize(vec3(textureLod(tM, mu - t.xy, 0.0).r - textureLod(tM, mu + t.xy, 0.0).r, 0.12 / uBox.z, textureLod(tM, mu - t.yx, 0.0).r - textureLod(tM, mu + t.yx, 0.0).r));
+      }
+      falls(P, n, even, slant);
+    }
     if (G > 0.01 && beside > -0.02) {
       // burnt black, in plates; it glows only in the thin cracks between them, some alive and some out, and that wanders
       vec2 w = P.xz * 1.25 + (vec2(n2(P.xz * 1.1 + 5.0), n2(P.xz * 1.1 + 23.0)) - 0.5) * 2.2 + (vec2(n2(P.xz * 3.7), n2(P.xz * 3.7 + 13.0)) - 0.5) * 0.7, i = floor(w), f = fract(w); float f1 = 9.0, f2 = 9.0;
       for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y); vec2 d = o + vec2(h2(i + o), h2(i + o + 41.0)) - f; float e = dot(d, d); if (e < f1) { f2 = f1; f1 = e; } else f2 = min(f2, e); }
       float gap = (sqrt(f2) - sqrt(f1)) * 0.5, fine = abs(n2(P.xz * 4.6 + 40.0) - 0.5) * 0.22, dot1 = (STEPS > 0 ? 0.9 : 1.4) / uPx;
-      float alive = smoothstep(0.42, 0.68, n2(P.xz * 0.85 + vec2(uNow * 0.16, -uNow * 0.11)) * 0.6 + n2(P.xz * 2.6 - uNow * 0.3) * 0.4);
+      float ebb = night * smoothstep(5.0, 13.0, ebbs), alive = smoothstep(0.42 + 0.2 * ebb, 0.68 + 0.14 * ebb, n2(P.xz * 0.85 + vec2(uNow * 0.16, -uNow * 0.11)) * 0.6 + n2(P.xz * 2.6 - uNow * 0.3) * 0.4);
       // never thinner than a dot of the picture: then dimmer instead
       float wide = 0.008 + 0.026 * alive * G * n2(P.xz * 3.1 + 60.0) * 1.6, seen = max(wide, dot1), crack = (1.0 - smoothstep(seen * 0.4, seen * 1.5, gap)) * min(1.0, 0.35 + 0.65 * wide / seen);
       crack = max(crack, 0.5 * (1.0 - smoothstep(0.004, 0.012 + dot1 * 0.5, fine)) * alive) * smoothstep(0.1, 0.65, G) * (0.16 + 0.94 * alive);
       float low = 1.0 - smoothstep(0.06, 0.2, high), baked = low * smoothstep(0.03, 0.3, G) * uFade, k = clamp(crack, 0.0, 1.0);
-      vec3 ember = vec3(1.35, 0.36, 0.045) * k * sqrt(k) + vec3(0.7, 0.55, 0.2) * pow(k, 6.0);
+      vec3 ember = mix(vec3(1.35, 0.36, 0.045), vec3(0.6, 0.05, 0.006), smoothstep(0.0, 0.65, ebb)) * k * sqrt(k) * (1.0 - smoothstep(0.6, 1.0, ebb)) + vec3(0.7, 0.55, 0.2) * pow(k, 6.0) * (1.0 - smoothstep(0.0, 0.35, ebb));
       // the plates themselves: soot and slag, a breath of dull red while they are fresh
-      vec3 slag = vec3(0.013, 0.0115, 0.011) * (0.6 + 1.1 * n2(P.xz * 9.0)) + vec3(0.03, 0.006, 0.002) * G * (1.0 - smoothstep(1.2, 3.0, uAge));
+      vec3 slag = vec3(0.013, 0.0115, 0.011) * even * (0.6 + 1.1 * n2(P.xz * 9.0)) + vec3(0.03, 0.006, 0.002) * G * (1.0 - smoothstep(1.2, 3.0, uAge));
       c = mix(c, c * vec3(0.1, 0.09, 0.09) + slag, baked) + ember * baked; cover = max(cover, baked * 0.92);
     }
     if (m.a > 0.004 && beside > -0.02) {
@@ -284,9 +316,10 @@ const GROUND_F = /* glsl */ `
       // from the third second on the pools go dark from the edge inward, plate by plate; the rifts last longest
       float late = smoothstep(2.3, 5.2, uAge + 1.2 * (n2(P.xz * 0.9 + 5.0) - 0.5));
       h -= late * (0.42 * (1.0 - smoothstep(0.012, 0.055, m.r)) + 0.16 * smoothstep(0.4, 0.6, skin));
-      vec2 t = vec2(1.0 / float(textureSize(tM, 0).x), 0.0);
-      vec2 s = vec2(textureLod(tM, mu + t.xy, 0.0).r - textureLod(tM, mu - t.xy, 0.0).r, textureLod(tM, mu + t.yx, 0.0).r - textureLod(tM, mu - t.yx, 0.0).r) * uBox.z / 0.12;
-      vec3 set = vec3(0.012, 0.011, 0.011) + vec3(0.03, 0.03, 0.032) * smoothstep(0.1, 0.9, dot(normalize(vec3(-s.x, 1.0, -s.y)), normalize(vec3(0.5, 0.5, -0.6))));
+      float sinks = night * smoothstep(5.6, 13.0, ebbs - 1.8 * smoothstep(0.02, 0.07, m.r));
+      h = min(h, mix(1.1, 0.36, smoothstep(0.0, 0.6, sinks))) - 0.2 * smoothstep(0.55, 1.0, sinks);
+      // cold iron: dark, and it shows only by the light that falls on it, that of the metal beside it too
+      vec3 set = vec3(0.012, 0.011, 0.011) * (even + L.rgb * 0.6) + vec3(0.03, 0.03, 0.032) * slant;
       float mine = on * low * uFade, burnt = m.a * (1.0 - on) * 0.4 * low * uFade;
       // it lies on the ground: a dark seam runs around it
       c *= 1.0 - 0.7 * smoothstep(0.0003, 0.002, m.r) * (1.0 - on) * low * uFade;
@@ -466,7 +499,7 @@ export class Melts {
     };
     return {
       metal, smoke, bed: this.target(METAL.size[q]), light, box, air, age: LASTS, owed: 0, feeds: [], gusts: [], lamps: [],
-      ground: seen(GROUND_V, GROUND_F, 'melt', -3, sharedUniforms('uRelief', 'uReliefK')),
+      ground: seen(GROUND_V, GROUND_F, 'melt', -3, sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uRelief', 'uReliefK')),
       veil: seen(VEIL_V, VEIL_F, 'veil', 2, { ...sharedUniforms('uFlashN', 'uGlowN', 'uFlashPos', 'uFlashCol', 'uConeN', 'uConeApex', 'uConeAxis', 'uConeCol', 'uConeDecay', 'uConeLow', 'uAmbient', 'uSunDir', 'uSunCol', 'uEatCol'), uWind: { value: new THREE.Vector2(...this.wind) } }),
     };
   }
