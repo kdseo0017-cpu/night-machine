@@ -228,8 +228,11 @@ function walls(m) {
   }, 'turn');
   mirror(m, C, 0, y, 'turn', true);
 }
-const RISE = { x: -0.55, y: 2.4, back: -0.5, front: 3.0, gap: 0.25, wide: 0.45, h: 0.35, ties: [0.25, 1.5], breech: 0.12 }, LIFT = [[1.02, 0.52], [0.1, 2.03]];
-function rises(m) {
+const RISE = { x: -0.55, y: 2.4, back: -0.5, front: 3.0, gap: 0.25, wide: 0.45, h: 0.35, ties: [0.25, 1.5], breech: 0.12, rises: true }, LIFT = [[1.02, 0.52], [0.1, 2.03]];
+/** The same with rails a tile shorter: at rest it hides less of the floor before its foot. */
+const RISE_B = { ...RISE, front: 2.0, ties: [0.25, 1.3] };
+const rises = (m) => rising(m, RISE), risesB = (m) => rising(m, RISE_B);
+function rising(m, o) {
   const C = steel();
   foot(m, C, 0);
   m.part('turn', 0, 0, 0, () => {
@@ -248,7 +251,7 @@ function rises(m) {
     m.box(0.78, 1.93, 0, 0.36, 0.1, 1.1, C.edge, { bevel: 0.03 });
   });
   for (const s of [-1, 1]) ram(m, C, `lift${s}`, [...LIFT[0], s * 0.52], [...LIFT[1], s * 0.52], 0.12, 'turn', 0.04);
-  rails(m, C, RISE.x, RISE.y, 'turn', RISE);
+  rails(m, C, RISE.x, RISE.y, 'turn', o);
 }
 /** It stops a little before upright: so its slot, with the light in it, still looks up at the camera of the game. */
 const STAND = (66 / 180) * Math.PI;
@@ -353,7 +356,7 @@ function prism(m, up) {
 /** `up` = from the top of the wall to the middle of the prism's glass. */
 export const GATES = [
   { id: 'gate', tower: gate, prism, up: 7.7 }, { id: 'rises', tower: rises, prism, up: 7.7, rails: RISE }, { id: 'leans', tower: leans, prism, up: 7.7, rails: LEAN },
-  { id: 'walls', tower: walls, prism, up: 7.7 }, { id: 'slung', tower: slung, prism, up: 7.7, rails: SLUNG },
+  { id: 'walls', tower: walls, prism, up: 7.7 }, { id: 'slung', tower: slung, prism, up: 7.7, rails: SLUNG }, { id: 'rises-b', tower: risesB, prism, up: 7.7, rails: RISE_B },
 ];
 export function buildGate(f) {
   return ['tower', 'prism'].map((which) => { const m = new Mesher(); GATES[f][which](m, GATES[f].up); return new Rig(`${GATES[f].id}-${which}`, m, { cap: 1, glows: 8, tints: 1, room: false }); });
@@ -363,7 +366,7 @@ export function buildGate(f) {
  * rails stand, where the middle of its mirror is (ahead, up), and how the hoop tilts and the mirror turns in it.
  */
 export function aimed(f, far, high, off) {
-  const o = GATES[f].rails, slope = !o ? Math.PI / 2 : f === 1 ? STAND : f === 2 ? SLANT : SLUNG.lift, l = o ? o.front + REACH : 0, at = o ? [o.x + Math.cos(slope) * l, o.y + Math.sin(slope) * l] : [0, HIGH[f === 0 ? 'gate' : 'walls'][1]];
+  const o = GATES[f].rails, slope = !o ? Math.PI / 2 : o.rises ? STAND : f === 2 ? SLANT : SLUNG.lift, l = o ? o.front + REACH : 0, at = o ? [o.x + Math.cos(slope) * l, o.y + Math.sin(slope) * l] : [0, HIGH[f === 0 ? 'gate' : 'walls'][1]];
   const to = [far * Math.cos(off) - at[0], high - at[1], far * Math.sin(off)], k = Math.hypot(...to), r = to.map((v) => v / k);
   // in the frame of the hoop: along the rails, or upright over the slabs
   const turn = o ? slope : 0, c = Math.cos(turn), d = Math.sin(turn), n = o ? [r[0] * c + r[1] * d - 1, r[1] * c - r[0] * d, r[2]] : [r[0], r[1] - 1, r[2]], q = Math.hypot(...n);
@@ -380,13 +383,13 @@ export function poseGate(f, o, s) {
   const r = o.put({ x: s.x, y: s.y, z: s.z }), k = GATES[f].rails, dir = s.dir ?? HOME, { slope, tilt, yaw } = aimed(f, s.far ?? 5, s.high ?? 8.7, s.aim - dir), parted = heavy(s.open, 0, 0.45);
   const fed = [0, 1, 2].map((i) => burning(s.load, i)), all = (fed[0] + fed[1] + fed[2]) / 3, grown = smooth(s.load / 0.22), wide = 0.05 + 0.13 * all + 0.12 * s.out;
   // the mirror lies flat like a lid, its glass up; when all is fed it rises and turns, and the light is out
-  const up = s.up ?? heavy(s.open, 0.08, 0.8), turned = Math.max(s.out, heavy(s.open, 0.62, 1) * (f === 1 || f === 4 ? heavy(up, 0.75, 1) : 1)), flat = -Math.PI / 2;
+  const up = s.up ?? heavy(s.open, 0.08, 0.8), turned = Math.max(s.out, heavy(s.open, 0.62, 1) * (k?.rises || f === 4 ? heavy(up, 0.75, 1) : 1)), flat = -Math.PI / 2;
   r.turn('turn', 0, -dir).turn('hoop', 0, 0, lerp(flat, tilt, turned)).turn('mirror', 0, yaw * turned);
   if (k) {
     const stands = f === 2 ? slope : slope * up;
     const long = (k.front - k.back - 0.12 + (REACH - 0.36) * turned) * Math.max(grown, 0.001);
     r.turn('rails', 0, 0, stands).move('left', 0, 0, -0.4 * parted).move('right', 0, 0, 0.4 * parted).size('light', long, wide * 1.5, wide * 1.5);
-    if (f === 1) for (const i of [-1, 1]) poseRam(r, `lift${i}`, ...LIFT, about(LIFT[1], k, stands));
+    if (k.rises) for (const i of [-1, 1]) poseRam(r, `lift${i}`, ...LIFT, about(LIFT[1], k, stands));
     if (f === 4) poseRam(r, 'tilt', ...TILT, about(TILT[1], k, stands));
   } else {
     const shut = f === 0 ? 0.2 - 0.3 * parted : 0.17 - 0.22 * parted, tall = (HIGH[f === 0 ? 'gate' : 'walls'][f === 0 ? 1 : 0] - (f === 0 ? 0.92 : 0.45)) * Math.max(grown, 0.001);
@@ -403,7 +406,7 @@ export function poseGate(f, o, s) {
 export function slotOf(f, s) {
   const k = GATES[f].rails, dir = s.dir ?? HOME;
   if (!k) return null;
-  const a = f === 2 ? SLANT : (f === 1 ? STAND : SLUNG.lift) * (s.up ?? 1);
+  const a = f === 2 ? SLANT : (k.rises ? STAND : SLUNG.lift) * (s.up ?? 1);
   return [k.back + 0.46, k.front + 0.12].map((l) => { const e = k.x + Math.cos(a) * l; return [s.x + Math.cos(dir) * e, k.y + Math.sin(a) * l, s.z + Math.sin(dir) * e]; });
 }
 /** aim: how its upper third stands about the upright axis; go: the way the great beam leaves, [x, up, z]; root: false = its first stretch is drawn elsewhere. */
