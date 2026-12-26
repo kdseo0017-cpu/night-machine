@@ -40,9 +40,9 @@ const ROUND = { speed: 23, most: 0.3, parts: 4, gap: [0.012, 0.029] as const, co
 /**
  * A round that hits is gone: it ends on the near side of the body, `near` tiles before its middle. One that misses goes
  * into the ground beside its target or just behind it, never more than `past` tiles on, and never through another body:
- * whoever stands in its line, so close to it, takes it; it rather picks one it has a free line to. A row of misses walks along with the fire. [director, 2026-12-26; numbers: Claude, for testing]
+ * whoever stands in its line, so close to it, takes it; it rather picks one it has a free line to. `loose` = the share of the added streaks that go wide between the bodies [ops]. A row of misses walks along with the fire. [director, 2026-12-26; numbers: Claude, for testing]
  */
-const ENDS = { near: 0.26, body: 0.3, aside: [0.56, 0.76] as const, past: 0.85, row: 6, on: 0.9, bounce: 0.14, blocked: 4 };
+const ENDS = { loose: 0.22, near: 0.26, body: 0.3, aside: [0.56, 0.76] as const, past: 0.85, row: 6, on: 0.9, bounce: 0.14, blocked: 4 };
 /**
  * The fire at the muzzle: large and torn. Each shot throws one great tongue that leans to a side, a few shorter ones, burning
  * gas along them, and jets through the holes of the clamp, mostly on one side. Never the same twice; never a star or a cross.
@@ -77,6 +77,8 @@ const SKIP = { speed: 17, life: 0.11, long: 0.7, up: 0.5 };
 /** The spark on whoever is struck: small, sharp, short; and the thick splinters that leave it to the sides and back toward the gun, never on past the body. */
 const SPARK = { size: 0.48, life: 0.09 };
 const SPLINTER = { n: [5, 8] as const, fan: 3.3, out: [4.5, 11] as const, up: [1.2, 3.8] as const, life: [0.14, 0.32] as const, wide: 0.17 };
+/** When the crowd stands so close, in tiles from the mouth: the share of the added streaks that fall further back, how far, and how the fire sweeps (radians, pace). [ops, for testing] */
+const SWEEP = { close: 2.4, share: 0.6, far: [1.1, 3.6] as const, wide: 0.4, pace: 2.3 };
 /** Where the fire falls the ground is ploughed up: how high the spouts leap, in tiles, and the low haze that hangs over the place for a while, thin enough to see everyone in it. */
 const SPOUT = { life: 0.95, high: [0.5, 1.05] as const };
 const HAZE = { life: 1.9, size: [0.6, 1.7] as const, alpha: 0.13, high: 0.22 };
@@ -316,6 +318,28 @@ export class Autocannon implements Guest {
     return who;
   }
 
+  /** Whoever stands there, or so close to it. */
+  private at(show: Show, p: { x: number; y: number }, near: number): { id: number; x: number; y: number } | null {
+    for (const [id, m] of show.monsters) if (Math.hypot(m.x - p.x, m.y - p.y) < near) return { id, x: m.x, y: m.y };
+    return null;
+  }
+  /** A place further back in the crowd at the wall; the fire sweeps slowly from side to side over it. */
+  private behind(g: Gun, from: { x: number; y: number }, far: number, aside: number): { x: number; y: number } {
+    const w = g.aim + SWEEP.wide * Math.sin(this.now * SWEEP.pace + g.key) + (aside - 0.5) * 0.24;
+    const d = SWEEP.far[0] + (SWEEP.far[1] - SWEEP.far[0]) * far;
+    return { x: from.x + Math.cos(w) * d, y: from.y + Math.sin(w) * d };
+  }
+  /** Bare ground beside `to`, for a round that goes wide between the bodies: nobody stands there, or in the way to it. */
+  private gap(show: Show, from: { x: number; y: number }, to: { x: number; y: number }, a: number, over: boolean, u: (q: number) => number): { x: number; y: number } | null {
+    for (let k = 0; k < 4; k++) {
+      const wide = (k % 2 === (u(10) > 0.5 ? 1 : 0) ? 1 : -1) * (0.45 + 0.8 * u(11 + k));
+      const deep = 1.2 * u(20 + k) - 0.3;
+      const p = { x: to.x + Math.cos(a) * deep - Math.sin(a) * wide, y: to.y + Math.sin(a) * deep + Math.cos(a) * wide };
+      if (!this.at(show, p, 0.42) && (over || !this.inLine(show, from, p, -1))) return p;
+    }
+    return null;
+  }
+
   private shoot(g: Gun, late: number, show: Show): void {
     const { mouth, up, port } = BODY;
     const seed = this.seeds;
@@ -347,10 +371,19 @@ export class Autocannon implements Guest {
     let wait = 0;
     for (let i = 0; i < ROUND.parts; i++) {
       let [end, whom] = [to, target];
-      if (i > 0 && !under) {
+      const u = (q: number): number => hash2(seed + i, q, 43);
+      const far = Math.hypot(to.x - from.x, to.y - from.y);
+      // With the crowd at the wall it fires steeply down: some rounds go over the first heads and fall further back.
+      const close = under || far < SWEEP.close;
+      const loose = i > 0 && u(6) < ENDS.loose ? this.gap(show, from, close ? this.behind(g, from, u(7), u(8)) : to, a, close, u) : null;
+      if (loose) [end, whom] = [loose, -1];
+      else if (i > 0 && close && u(9) < SWEEP.share) {
+        end = this.behind(g, from, u(7), u(8));
+        const met = this.at(show, end, 0.45);
+        whom = met?.id ?? -1;
+        if (met) end = { x: met.x - Math.cos(a) * ENDS.near, y: met.y - Math.sin(a) * ENDS.near };
+      } else if (i > 0 && !under) {
         // The others spread round the first one; whoever stands in the way of one takes it.
-        const u = (q: number): number => hash2(seed + i, q, 43);
-        const far = Math.hypot(to.x - from.x, to.y - from.y);
         const off = (u(1) * 2 - 1) * ROUND.cone * (0.75 + 0.25 * u(2)) * (far + mouth);
         const deep = (u(3) - 0.25) * 0.9;
         end = { x: to.x + Math.cos(a) * deep - Math.sin(a) * off, y: to.y + Math.sin(a) * deep + Math.cos(a) * off };
@@ -361,7 +394,7 @@ export class Autocannon implements Guest {
       const way = Math.hypot(end.x - from.x, end.y - from.y);
       const wideAt = i > 0 ? (hash2(seed + i, 5, 43) * 2 - 1) * ROUND.apart : 0;
       this.rounds.push({
-        x0: from.x - Math.sin(g.aim) * wideAt, y0: from.y + Math.cos(g.aim) * wideAt, h0: WALL_H + up, x1: end.x, y1: end.y, h1: GROUND_Y + (whom >= 0 ? 0.3 + 0.16 * hash2(seed + i, 4, 11) : 0.02), angle: under ? g.aim : Math.atan2(end.y - from.y, end.x - from.x),
+        x0: from.x - Math.sin(g.aim) * wideAt, y0: from.y + Math.cos(g.aim) * wideAt, h0: WALL_H + up, x1: end.x, y1: end.y, h1: GROUND_Y + (whom >= 0 ? 0.3 + 0.16 * hash2(seed + i, 4, 11) : 0.02), angle: under && end === to ? g.aim : Math.atan2(end.y - from.y, end.x - from.x),
         bore: g.aim, age: late - wait, flight: Math.max(0.03, Math.min(ROUND.most - wait, way / ROUND.speed)), seed: seed + i, target: whom, part: i, outcome: null,
       });
       wait += ROUND.gap[0] + (ROUND.gap[1] - ROUND.gap[0]) * hash2(seed + i, 12, 11);
