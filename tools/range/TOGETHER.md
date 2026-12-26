@@ -37,7 +37,7 @@ Replace its own files and its sheets; nothing else.
 |---|---|
 | Rockets | `fx/rockets.ts`, `models/kit/rockets.*`, `packs/fire.ts`, sheets `baked/fire/` |
 | Autocannon | `fx/autocannon.ts`, `models/kit/autocannon.*`, `packs/autocannon.ts` |
-| Thermite | `fx/thermite.ts`, `iron.ts`, `roots.ts`, `soaks.ts`, `embers.ts`, its model, `packs/thermite.ts`, sheets `baked/thermite/` |
+| Thermite | (its body in the moments of a shot, and beside the other great guns: `tools/range/bodies.mjs`) `fx/thermite.ts`, `iron.ts`, `roots.ts`, `soaks.ts`, `embers.ts`, its model, `packs/thermite.ts`, sheets `baked/thermite/` |
 | Beam | `light/*`, `packs/light.ts`, `fx/bleach.ts`, `glare.ts`, `shaft.ts`, `melt.ts`, `gl/whiteCloud.ts`, sheets `baked/light/` |
 | Railgun | `rail/*`, sheets `baked/rail/` |
 | Pulse | `fx/pulse.ts`, `fx/press.ts`, `fx/sand.ts`, `models/kit/pulse.*`, `packs/pulse.ts`; who stands still is told by `held` in `show.ts` and drawn by `models/kit/monster.js` |
@@ -68,6 +68,9 @@ railgun 0.29 / 0.49 (the trail of the slug lies a little under its own dust), th
 ceiling). A part of it is, in most, the fuel window of the stove, which the trunk has made dull since those branches left it. In the
 joined range the front of the slug only makes the crowd stagger; the railgun's own range also throws them over. Wait until all sheets
 are unpacked before the first picture: a missing fireball was taken for a difference once.
+
+Whether a new round of one weapon leaves the others alone: build this page before and after it, then
+`node tools/range/same.mjs <before.html> <after.html> --scenes=<the others>`.
 
 ## What is shared among weapons that fire together
 
