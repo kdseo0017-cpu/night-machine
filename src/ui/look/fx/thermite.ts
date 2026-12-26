@@ -19,7 +19,7 @@ import { C } from '../tiers';
 import { BEAD, catches, Embers, fallen, FLUNG, flung, landing, Veils, type Fall, type V3 } from './embers';
 import { Bend } from '../gl/bend';
 import { SHAPE } from '../gl/sprites';
-import { Melts } from './melt';
+import { Melts } from './iron';
 import { Plumes, type Plume, type PlumeLook } from './plumes';
 import type { Post } from './rockets';
 import { Roots } from './roots';

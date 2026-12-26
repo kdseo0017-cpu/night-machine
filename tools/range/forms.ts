@@ -125,6 +125,7 @@ const field: Field = {
 /** The weapon that is chosen comes into the picture. */
 function arm(): void {
   const { pack } = chosen();
+  paint.dismiss();
   paint.invite((stage) => (trial = pack.make(stage, field)));
   aim();
 }

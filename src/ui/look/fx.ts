@@ -240,25 +240,28 @@ export interface Rig {
 }
 
 /**
- * Somebody who is looked at before they belong to the game: a weapon on trial (tools/range/forms.ts) that brings its own
- * models and effects. The game itself invites nobody.
+ * Somebody who is looked at before they belong to the game: a weapon on trial (tools/range) that brings its own models and
+ * effects, and is lit and painted with all else. The game itself invites nobody. The two families of weapons ask for a few
+ * things in words of their own; both are understood here, so that a weapon's own files come in as they are.
  */
 export interface Guest {
   /** `dt` = seconds of the picture's time, 0 while paused. */
   update(dt: number, board: Board, show: Show): void;
   light(rig: LightRig, calm: boolean): void;
   /** `sun` = how much of the day's light there is, 0-1. */
-/** How strongly the air over it wavers, 0-1. */
-  hotAir?(): number;
-    draw(s: Strokes, at: { ground: number; sun: number; calm: boolean; rig: LightRig }): void;
+  draw(s: Strokes, at: { ground: number; sun: number; calm: boolean; rig: LightRig }): void;
   /** Whether its baked pictures are there, so that all its shaders can be built. */
-  ready(): boolean;
+  readonly ready?: boolean | (() => boolean);
   /** Whether something of it is laid over the picture now (`Stage.over`). */
   over(): boolean;
   /** Changes the light of the hour: an eye that is dazzled sees the rest darker. */
   adapt?(tier: Tier): void;
   /** Where the searchlight of the gun at (x, y) looks now instead of at its target, and how strong it is. */
   sweep?(x: number, y: number): { x: number; y: number; k: number } | null;
+  /** How strongly the air over it wavers, 0-1. (The beam and its kin say it with a number named `heat`.) */
+  hotAir?(): number;
+  /** 0-1, how far the lamps of the base sink for it. */
+  readonly dim?: number;
   dispose(): void;
 }
 /** Where a guest works: in the picture, over the finished picture (gl/post.ts), and at the camera. */
@@ -272,6 +275,15 @@ export interface Stage {
   flash(): 'new' | 'same' | 'none';
   /** Those who burn in a way of the guest's own: the game's flames leave them alone. */
   spared: Set<number>;
+  /** Knocks the camera. */
+  shove(blow: Blow, dx: number, dy: number): void;
+  /** The camera goes on trembling as hard as this until something else is said: 1 = heavy. */
+  quake(k: number): void;
+}
+
+function heatOf(g: Guest): number {
+  const { heat } = g as { heat?: unknown };
+  return g.hotAir?.() ?? (typeof heat === 'number' ? heat : 0);
 }
 
 export class LookFx {
@@ -280,7 +292,7 @@ export class LookFx {
   noShake = false;
   /** How strongly the air wavers over fire, 0-1. */
   get hotAir(): number {
-    return Math.max(this.quality === 'light' ? 0 : this.flames.heat, ...this.guests.map((g) => g.hotAir?.() ?? 0));
+    return Math.max(this.quality === 'light' ? 0 : this.flames.heat, ...this.guests.map(heatOf));
   }
   get bakedMB(): number {
     return (this.bake?.bytes ?? 0) / 1048576 + this.flames.bakedMB;
@@ -399,7 +411,7 @@ export class LookFx {
 
   /** Hands over what is drawn after everything else, to have its shaders built. False = the baked clouds are not there yet. */
   prepare(build: (scene: THREE.Scene) => void): boolean {
-    const there = this.clouds_.length > 0 && this.guests.every((g) => g.ready());
+    const there = this.clouds_.length > 0 && this.guests.every((g) => (typeof g.ready === 'function' ? g.ready() : g.ready !== false));
     if (there) build(this.over);
     return there;
   }
@@ -1012,8 +1024,13 @@ export class LookFx {
     });
   }
 
-  invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): void {
-    this.guests.push(make({ scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared }));
+  invite(make: (stage: Stage) => Guest, scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality): Guest {
+    const guest = make({
+      scene, over: this.over, renderer, quality, jolt: this.jolt, flash: () => this.bigFlash(), spared: this.flames.spared,
+      shove: (blow, dx, dy) => this.jolt.hit(blow, dx, dy), quake: (k) => (this.jolt.quake = k),
+    });
+    this.guests.push(guest);
+    return guest;
   }
 
   /** What is laid over the finished picture, or null. */

@@ -17,6 +17,8 @@ import { ROCK_FULL, ROCK_MAIN, ROCK_VERT, ROCK_VERT_PARS } from './rock';
 
 export const MAX_FLASH = 12;
 export const MAX_CONE = 6;
+/** Lights as long as a line: the path of a slug, a beam, molten ground (fx/). */
+export const MAX_LINE = 8;
 /** Share of the night's light in a raid that the upright faces of walls and doors take on top. [Claude, for testing] */
 const UPRIGHT = 0.8;
 /** Set by the painter: surfaces take their light the cheap way (lean.ts). */
@@ -38,6 +40,11 @@ export const shared = {
   uFlashPos: { value: v4s(MAX_FLASH) },
   uFlashCol: { value: v3s(MAX_FLASH) },
   uConeN: { value: 0 },
+  /** Lines of light: both ends (the first one's w = reach), and colour. */
+  uLineN: { value: 0 },
+  uLineA: { value: v4s(MAX_LINE) },
+  uLineB: { value: v3s(MAX_LINE) },
+  uLineCol: { value: v3s(MAX_LINE) },
   /** The first cones are real spot lamps with shadows; from this one on the surfaces read the array. */
   uConeFrom: { value: 0 },
   /** xyz, reach */
@@ -140,6 +147,22 @@ float nmBeside(vec2 p) {
   float best = 1e9;
   for (int i = 0; i < ${MAX_HULL}; i++) { vec2 q = abs(p - uHull[i].xy) - uHull[i].zw; best = min(best, max(q.x, q.y)); }
   return best;
+}
+`;
+
+/** GLSL of the lines of light. */
+export const LINE_PARS = /* glsl */ `
+uniform int uLineN;
+uniform vec4 uLineA[${MAX_LINE}];
+uniform vec3 uLineB[${MAX_LINE}];
+uniform vec3 uLineCol[${MAX_LINE}];
+// from here to the nearest point of a line of light, and how much of it arrives: a long light dies away with the distance, not with its square
+float nmLineAtt(vec3 p, int i, out vec3 toLight) {
+  vec3 ab = uLineB[i] - uLineA[i].xyz;
+  vec3 v = uLineA[i].xyz + ab * clamp(dot(p - uLineA[i].xyz, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0) - p;
+  float d = length(v), w = clamp(1.0 - (d * d) / (uLineA[i].w * uLineA[i].w), 0.0, 1.0);
+  toLight = v / max(d, 1e-3);
+  return w * w / (0.35 + d);
 }
 `;
 
@@ -326,6 +349,9 @@ uniform vec3 uGazeCol;
 vec3 nmSheen = vec3( 0.0 );
 #endif
 ${LIGHT_PARS}
+${LINE_PARS}
+// a wall keeps what lies low behind it from a light outside, unless that goes high over it
+float nmBehind( int i ) { return mix( 1.0, 0.16, nmAboard() * ( 1.0 - smoothstep( 0.4, 0.95, vNmW.y ) ) * ( 1.0 - smoothstep( 1.6, 2.4, max( uLineA[ i ].y, uLineB[ i ].y ) ) ) ); }
 `;
 const FRAG_MAT = /* glsl */ `
 #if NM_VMAT == 1
@@ -441,6 +467,15 @@ const FRAG_LIGHT = /* glsl */ `
       nmL.color = uFlashCol[ i ] * nmAtt;
       nmAdd( nmL );
     }
+  }
+  for ( int i = 0; i < ${MAX_LINE}; i ++ ) {
+    if ( i >= uLineN ) break;
+    vec3 nmToL;
+    float nmAtt = nmLineAtt( vNmW, i, nmToL );
+    if ( nmAtt <= 0.0 ) continue;
+    nmL.direction = normalize( ( viewMatrix * vec4( nmToL, 0.0 ) ).xyz );
+    nmL.color = uLineCol[ i ] * ( nmAtt * nmBehind( i ) );
+    nmAdd( nmL );
   }
   for ( int i = 0; i < ${MAX_CONE}; i ++ ) {
     if ( i < uConeFrom && uConeLow[ i ] < 0.5 ) continue;
@@ -583,7 +618,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, { vmat = true,
     }
     if (rock) sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${ROCK_VERT_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${ROCK_VERT}`);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_MAIN}`);
-    if (style.lean) sh.fragmentShader = leanFragment({ pars: FRAG_PARS, mat: FRAG_MAT, heat: FRAG_HEAT, eat: FRAG_EAT, zones: LEAN_ZONES, cones: MAX_CONE, relief, rock: rock !== null });
+    if (style.lean) sh.fragmentShader = leanFragment({ pars: FRAG_PARS, mat: FRAG_MAT, heat: FRAG_HEAT, eat: FRAG_EAT, zones: LEAN_ZONES, cones: MAX_CONE, lines: MAX_LINE, relief, rock: rock !== null });
     else sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}\n${relief ? RELIEF_PARS : ''}\n${rock ? ROCK_FULL : ''}`)
       .replace('#include <shadowmap_pars_fragment>', SHADOWS)

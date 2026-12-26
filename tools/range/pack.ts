@@ -54,6 +54,7 @@ export interface Field {
 export type Voice = (audio: BaseAudioContext, out: AudioNode, at: number, power: number, noise: AudioBuffer) => void;
 
 export interface Trial extends Guest {
+  ready(): boolean;
   /** Another weapon, form or number of them: everything of the old ones is gone at once. */
   set(weapon: string, form: string, places: readonly Place[]): void;
   /** Loaded or not, all of them fire now. */

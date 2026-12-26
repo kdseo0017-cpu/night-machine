@@ -153,6 +153,12 @@ for ( int i = 0; i < ${LEAN_FLASH}; i ++ ) {
   vec3 v = uFlashPos[ i ].xyz - vNmW; float d2 = dot( v, v ), w = 1.0 - d2 / ( uFlashPos[ i ].w * uFlashPos[ i ].w );
   if ( w > 0.0 ) { v *= inversesqrt( d2 + 1e-6 ); NM_ADD( v, uFlashCol[ i ] * ( w * w / ( 0.3 + d2 ) ) ) }
 }
+for ( int i = 0; i < MAX_LINES; i ++ ) {
+  if ( i >= uLineN ) break;
+  vec3 toL;
+  float att = nmLineAtt( vNmW, i, toL );
+  if ( att > 0.0 ) NM_ADD( toL, uLineCol[ i ] * ( att * nmBehind( i ) ) )
+}
 for ( int i = 0; i < MAX_CONES; i ++ ) {
   if ( i >= uConeN ) break;
   // Most places lie beside, behind or beyond a searchlight: they are out before the dear part begins.
@@ -206,6 +212,7 @@ export interface Pieces {
   eat: string;
   zones: string;
   cones: number;
+  lines: number;
   relief: boolean;
   rock: boolean;
 }
@@ -241,7 +248,7 @@ void main() {
   ${RELIEF_LEAN}
   vec3 normal = ( viewMatrix * vec4( nmN, 0.0 ) ).xyz, totalEmissiveRadiance = vec3( 0.0 );
   ${p.heat}
-  ${LIGHT_LEAN(LAMPS(p.zones)).replaceAll('MAX_CONES', String(p.cones)).replaceAll('nmA2S', 'sqrt( nmA2 )')}
+  ${LIGHT_LEAN(LAMPS(p.zones)).replaceAll('MAX_CONES', String(p.cones)).replaceAll('MAX_LINES', String(p.lines)).replaceAll('nmA2S', 'sqrt( nmA2 )')}
   ${p.eat}
   gl_FragColor = vec4( outgoingLight, diffuseColor.a );
 }
