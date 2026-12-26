@@ -15,7 +15,11 @@
  * Red flashes are counted apart in both: R / (R + G + B) >= 0.8, and (R - G - B) x 320 moves by more than 20.
  *
  * usage: node tools/build.mjs game && node tools/flash-check.mjs [monsters=60] [seconds=16] [--day] [--calm] [--from=0]
- *          the busy night raid of the speed measurement, with the mortar; --calm = flashes reduced; --day = at noon
+ *          the busy night raid of the speed measurement, with the mortar: once as it is and once with an autocannon on
+ *          the corner toward the raid, which is still on its way, so that the gun fires far out into the dark; --calm = flashes reduced; --day = at noon
+ *        --guns=0,1      with so many autocannons (0, 1 or 2), one after the other
+ *        --view=20       tiles from the top to the bottom of the picture: 11 is the closest, 46 the widest; --at=10,8.5 = its middle, in
+ *                        tiles from the corner of the base: the corner where the first autocannon stands
  *        --slot=<file>   a saved game instead    --lever=<s>  pulls the lever after so many seconds
  *        --speed=3       the game at 3, 6 or 12 times its speed
  *        --look=pale     the colour scheme (src/ui/look/scheme.ts)
@@ -40,9 +44,11 @@ const HOUR = args.includes('--day') ? 12 : 21;
 const JOBS = +flag('jobs', 3);
 const FROM = +flag('from', 0);
 const SPEED = +flag('speed', 1);
+const VIEW = +flag('view', 0), AT = flag('at', '10,8.5').split(',').map(Number);
 const LOOK = flag('look', 'pale');
 const QUALITY = flag('quality', 'high');
 const RANGE = /^([a-z]+?)(\d+)$/.exec(flag('range', ''));
+const GUNS = RANGE || flag('slot', '') ? [0] : flag('guns', '0,1').split(',').map(Number);
 const PAGE = resolve(root, flag('page', RANGE ? 'dist/firing-range.html' : 'dist/night-machine.html'));
 const FPS = 30, FPS_B = 60;
 const W = 480, H = 270, CELL = 10, CW = W / CELL, CH = H / CELL; // 48 x 27 cells
@@ -250,46 +256,65 @@ async function open(browser, slot) {
   return page;
 }
 
-const t0 = Date.now();
-const browsers = await Promise.all(Array.from({ length: JOBS }, launch));
-let slot;
-if (RANGE) slot = null;
-else if (flag('slot', '')) slot = readFileSync(resolve(flag('slot', '')), 'utf8');
-else {
-  const page = await open(browsers[0], null);
-  slot = await page.evaluate(([n, hour]) => JSON.stringify(nightMachine.busyNight(n, hour)), [monsters, HOUR]);
-  await page.close();
-}
-const lever = +flag('lever', -1);
-const each = (seconds - 1) / JOBS;
-const parts = await Promise.all(browsers.map(async (browser, k) => {
-  const from = FROM + each * k, n = Math.round((each + 1) * FPS_B);
-  const page = await open(browser, slot);
-  // a loaded game waits for the player: let it go on
-  if (!RANGE) await page.evaluate(() => { document.getElementById('goOn').click(); document.getElementById('pause').click(); nightMachine.film(0); });
-  await page.waitForFunction(() => { nightMachine.film(0); return nightMachine.painter().bakedMB > 5; }, null, { timeout: 120000, polling: 300 });
-  if (RANGE) await page.evaluate(() => range.set({})); // the bake may have come late: from the start
-  // the way there goes by unseen; the last second of it is drawn, so that what still burns is there
-  await page.evaluate(([from, lever]) => { for (let i = 0; i < Math.round(from * 30); i++) { if (lever >= 0 && Math.round(lever * 30) === i) nightMachine.send({ type: 'lever.set', down: true }); nightMachine.film(1 / 30, i < from * 30 - 30); } }, [from, lever]);
-  const frames = [];
-  while (frames.length < n) {
-    const at = from + frames.length / FPS_B;
-    if (lever >= at && lever < at + 0.25) await page.evaluate(() => nightMachine.send({ type: 'lever.set', down: true }));
-    // The game drops to normal speed by itself at some moments: whoever wants it fast presses again.
-    if (SPEED > 1 && !RANGE) await page.evaluate((x) => document.querySelector(`[data-speed="${x}"]`).click(), SPEED);
-    const [w, h, more] = await page.evaluate(sample, [Math.min(15, n - frames.length), FINE, at]);
-    if (w !== W || h !== H) throw new Error(`the canvas is ${w}x${h}, not ${W}x${H}`);
-    frames.push(...more);
+/** Puts autocannons on the wall of a stored game, first on the corner toward the raid: each stands on a block of 2x2 walls. */
+function arm(text, guns) {
+  const slot = JSON.parse(text), save = JSON.parse(slot.world), { map, battle } = save.world.state, { deck } = battle;
+  for (const [x, y] of [[7, 7], [7, 4]].slice(0, guns)) {
+    const at = (i, j) => String((deck.y + y + j) * map.width + deck.x + x + i);
+    for (const t of [at(0, 0), at(1, 0), at(0, 1), at(1, 1)]) { map.base[t] = { def: 'concreteWall', wrecked: false, door: null }; delete map.mount[t]; }
+    map.mount[at(0, 0)] = { def: 'autocannon', wrecked: false, door: null };
   }
-  await browser.close();
-  const A = measures(frames, 2), F = measures(frames, 1), half = A.filter((_, f) => f % 2 === 0);
-  const lum = analyse(half, 'lum', STEP, (dark) => dark < DARK), red = analyse(half, 'red', 20, () => true);
-  const worse = (p) => (p[1].large > p[0].large ? p[1] : p[0]);
-  const B = worse([atOnce(A, 'lum', STEP, 2), atOnce(F, 'lum', STEP, 1)]), BR = worse([atOnce(A, 'raw', 20, 2), atOnce(F, 'raw', 20, 1)]);
-  const most = [0, 1, 2, 3].map((i) => frames.reduce((a, f) => Math.max(a, f.info[i]), 0));
-  console.log(`${from.toFixed(1)}-${(from + n / FPS_B).toFixed(1)} s\n   A  large ${lum.large}/s (single cell ${lum.cell}/s, biggest change ${lum.share}% of a window)  red ${red.large}/s (cell ${red.cell})  ${JSON.stringify(lum.at)}\n   B  large ${B.large}/s (one-sided ${B.most})  red ${BR.large}/s (one-sided ${BR.most})  ${JSON.stringify(B.at)} ${JSON.stringify(BR.at)}\n   most: ${most[0]} draw calls, ${most[1]} triangles, ${most[2]} lights, ${most[3]} with shadow  [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
-  return Math.max(lum.large, red.large, B.large, BR.large);
-}));
-const worst = Math.max(...parts);
+  return JSON.stringify({ ...slot, world: JSON.stringify(save) });
+}
+
+const t0 = Date.now();
+let worst = 0;
+for (const guns of GUNS) worst = Math.max(worst, await count(guns));
 console.log(`worst: ${worst} large flashes in a second (WCAG 2.3.1 allows 3)`);
 process.exitCode = worst > 3 ? 1 : 0;
+
+async function count(guns) {
+  const browsers = await Promise.all(Array.from({ length: JOBS }, launch));
+  let slot;
+  if (RANGE) slot = null;
+  else if (flag('slot', '')) slot = readFileSync(resolve(flag('slot', '')), 'utf8');
+  else {
+    const page = await open(browsers[0], null);
+    slot = await page.evaluate(([n, hour, off]) => JSON.stringify(nightMachine.busyNight(n, hour, off)), [monsters, HOUR, guns > 0 ? 17 : 0]);
+    await page.close();
+    if (guns > 0) slot = arm(slot, guns);
+    console.log(`--- with ${guns} autocannon${guns === 1 ? '' : 's'}`);
+  }
+  const lever = +flag('lever', -1);
+  const each = (seconds - 1) / JOBS;
+  const parts = await Promise.all(browsers.map(async (browser, k) => {
+    const from = FROM + each * k, n = Math.round((each + 1) * FPS_B);
+    const page = await open(browser, slot);
+    // a loaded game waits for the player: let it go on
+    if (!RANGE) await page.evaluate(() => { document.getElementById('goOn').click(); document.getElementById('pause').click(); nightMachine.film(0); });
+    await page.waitForFunction(() => { nightMachine.film(0); return nightMachine.painter().bakedMB > 5; }, null, { timeout: 120000, polling: 300 });
+    if (VIEW) await page.evaluate(([view, x, y]) => nightMachine.look(view, x, y), [VIEW, ...AT]);
+    if (RANGE) await page.evaluate(() => range.set({})); // the bake may have come late: from the start
+    // the way there goes by unseen; the last second of it is drawn, so that what still burns is there
+    await page.evaluate(([from, lever]) => { for (let i = 0; i < Math.round(from * 30); i++) { if (lever >= 0 && Math.round(lever * 30) === i) nightMachine.send({ type: 'lever.set', down: true }); nightMachine.film(1 / 30, i < from * 30 - 30); } }, [from, lever]);
+    const frames = [];
+    while (frames.length < n) {
+      const at = from + frames.length / FPS_B;
+      if (lever >= at && lever < at + 0.25) await page.evaluate(() => nightMachine.send({ type: 'lever.set', down: true }));
+      // The game drops to normal speed by itself at some moments: whoever wants it fast presses again.
+      if (SPEED > 1 && !RANGE) await page.evaluate((x) => document.querySelector(`[data-speed="${x}"]`).click(), SPEED);
+      const [w, h, more] = await page.evaluate(sample, [Math.min(15, n - frames.length), FINE, at]);
+      if (w !== W || h !== H) throw new Error(`the canvas is ${w}x${h}, not ${W}x${H}`);
+      frames.push(...more);
+    }
+    await browser.close();
+    const A = measures(frames, 2), F = measures(frames, 1), half = A.filter((_, f) => f % 2 === 0);
+    const lum = analyse(half, 'lum', STEP, (dark) => dark < DARK), red = analyse(half, 'red', 20, () => true);
+    const worse = (p) => (p[1].large > p[0].large ? p[1] : p[0]);
+    const B = worse([atOnce(A, 'lum', STEP, 2), atOnce(F, 'lum', STEP, 1)]), BR = worse([atOnce(A, 'raw', 20, 2), atOnce(F, 'raw', 20, 1)]);
+    const most = [0, 1, 2, 3].map((i) => frames.reduce((a, f) => Math.max(a, f.info[i]), 0));
+    console.log(`${from.toFixed(1)}-${(from + n / FPS_B).toFixed(1)} s\n   A  large ${lum.large}/s (single cell ${lum.cell}/s, biggest change ${lum.share}% of a window)  red ${red.large}/s (cell ${red.cell})  ${JSON.stringify(lum.at)}\n   B  large ${B.large}/s (one-sided ${B.most})  red ${BR.large}/s (one-sided ${BR.most})  ${JSON.stringify(B.at)} ${JSON.stringify(BR.at)}\n   most: ${most[0]} draw calls, ${most[1]} triangles, ${most[2]} lights, ${most[3]} with shadow  [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
+    return Math.max(lum.large, red.large, B.large, BR.large);
+  }));
+  return Math.max(...parts);
+}
