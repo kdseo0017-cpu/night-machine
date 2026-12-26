@@ -6,6 +6,8 @@ folder, turn = sys.argv[1], sys.argv[2]
 FONT = os.path.expanduser('~/.fonts/Pretendard-SemiBold.otf')
 font = lambda size: ImageFont.truetype(FONT, size)
 SAND, BLACK, INK, PAPER = (196, 160, 112), (14, 13, 12), (232, 237, 240), (14, 17, 21)
+# The letters under which the director knows them.
+LETTER = {'ship': '나', 'star': '다', 'grown': '라'}
 bases = json.load(open(os.path.join(folder, 'bases.json')))
 
 
@@ -49,7 +51,7 @@ for i, base in enumerate(bases):
         if name: label(im, name, 48)
         sheet.paste(im, at)
 
-    put('night', (W, H), (x, y), f"{'가나다라마'[i]}  {base['name']}")
+    put('night', (W, H), (x, y), f"{LETTER[base['id']]}  {base['name']}")
     put('day-near', low, (x, y + H + G))
     put(line, low, (x + low[0] + G, y + H + G))
     put('night-near', side, (x + W + G, y))

@@ -58,11 +58,9 @@ The baked sheets of the weapons (`tools/range/baked/`, git-ignored) come from th
 
 | base | our script, middle | slowest of twenty | draws | triangles |
 | --- | --- | --- | --- | --- |
-| `keep` | 15.7 ms | 23.6 ms | 289 | 2.4 M |
-| `ship` | 16.9 ms | 25.5 ms | 281 | 2.6 M |
-| `star` | 16.2 ms | 28.6 ms | 301 | 2.7 M |
-| `convoy` | 41.8 ms | 183 ms | 291 | 2.7 M |
+| `ship` | 18.3 ms | 26.6 ms | 306 | 2.4 M |
+| `star` | 18.9 ms | 27.2 ms | 315 | 2.4 M |
+| `grown` | 19.3 ms | 29.3 ms | 311 | 2.6 M |
 
-About 15 ms of it is the picture. The rest of the convoy's time is one search: in a raid an otter looks for shelter in every
-tick (`pickShelter` in `src/sim/battle/otters.ts`), farthest tile first, with a whole search for a way to each. Where it cannot
-get to most of the deck, that is hundreds of searches. The game knows no bridges, so in the convoy every otter is shut in.
+A battle this full with every weapon at once does not hold 60 pictures a second on this script time alone; it is the
+heaviest moment there is, not a common one.
