@@ -719,7 +719,7 @@ export class Overlay {
 
 /** Is nothing of the whole machine left on the screen? */
 export function outOfSight(camera: Camera, { box }: Board['d']): boolean {
-  return camera.screenX(box.x + box.w) <= 0 || camera.screenX(box.x) >= camera.width || camera.screenY(box.y + box.h) <= 0 || camera.screenY(box.y) >= camera.height;
+  return !camera.sees(box);
 }
 
 /** The part of the canvas between the panels, where a sign at the edge can stand. */
