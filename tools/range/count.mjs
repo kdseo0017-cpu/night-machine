@@ -2,6 +2,7 @@
 //
 //   node tools/build.mjs together && node tools/range/count.mjs [--scenes=a,b,c,d,e] [--sky=night,day] [--quality=high,low,light]
 //        [--size=1680x1050,838x870] [--calm] [--eyes=1] [--page=dist/together.html] [--out=dist/count.json] [--jobs=3] [--seconds=..]
+//        [--open]    without the guard against flashes (src/ui/look/gl/guard.ts)
 //        [--without=turrets,mortars,flames,autocannon,...]  leaves these out, to find who does it
 //
 //   flashes   great flashes in the worst second, by both methods of tools/flash-check.mjs; at most 3 are allowed
@@ -108,6 +109,8 @@ async function count(browser, scene, quality, size) {
     return range.scenes[o.scene];
   }, { scene, sky: skies[0], quality, crowd: 200, calm: CALM, without: list('without', '') });
   await page.waitForFunction(() => { bench.step(0); return range.ready(); }, null, { timeout: 180000, polling: 100 });
+  // The guard forgets every picture, so it lets everything through.
+  if (process.argv.includes('--open')) await page.evaluate(() => Object.defineProperty(range.paint().post.guard, 'fresh', { get: () => true, set: () => {} }));
   const [w, h] = await page.evaluate(() => { bench.anew(); const gl = bench.gl(); return [gl.drawingBufferWidth, gl.drawingBufferHeight]; });
   if (Math.abs(w - width / 4) > 1) throw new Error(`the picture is ${w}x${h}`);
   const even = (v) => Math.floor(v / FINE / 2) * 2;
