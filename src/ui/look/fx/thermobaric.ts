@@ -156,7 +156,7 @@ export class Thermobaric implements Guest {
     stage.scene.add(this.models);
     this.trails = new Trails(stage.scene, 8, 5);
     this.rings = new Rings(stage.over);
-    this.scars = new Scars(stage.scene);
+    this.scars = new Scars(stage.scene, stage.soil);
     this.guns = posts.map((p, i) => ({ ...p, clock: LOAD - 2.2 - i * 2.4, since: -1, aim: 0, seed: i * 5 + 1, target: { x: p.x, y: p.y } }));
     const course = COURSES[form];
     void this.unpack(course.blast.bake, BLAST, 6, 2).then((p) => (this.blasts = p));

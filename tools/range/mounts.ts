@@ -23,6 +23,8 @@ export interface Mounted {
   /** The first one fires after so many seconds. */
   wind(seconds: number): void;
   ready(): boolean;
+  /** Where it strikes next, in tiles from the corner of the base; only for tests of one place. */
+  aimFor?(x: number, y: number): void;
 }
 export interface Mount {
   id: Id;
@@ -105,6 +107,7 @@ export const MOUNTS: readonly Mount[] = [
           },
           dispose: () => guest.dispose(),
         },
+        aimFor: (x, y) => guest.aimFor(x, y),
         // One tower on the northern wall, the gun inside.
         set: () => guest.set(1, 1, 3),
         wind(seconds) {
