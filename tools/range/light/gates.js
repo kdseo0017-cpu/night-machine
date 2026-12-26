@@ -13,7 +13,7 @@ import { add, bar, cross, cutBox, face, glass, heavy, loft, own, pad, paints, po
 
 const LIGHT = 1, MIRROR = 2, LINE = 3, CHIP = 4, LINING = 7;
 /** Matt off-white plates that keep the heat off: they mark this gun from above. */
-const steel = () => ({ ...paints(), white: own('#b4b1a6', 0.9, 0), dim: own('#8f8d84', 0.92, 0), lining: { ...glass(LINING), c: [0.8, 0.82, 0.82], r: 0.5 }, rubbed: own('#85837b', 0.8, 0.1), pane: own('#93a6b0', 0.07, 0.15), pane2: own('#e4ecef', 0.06, 0.05), pane3: own('#b3c0c6', 0.08, 0.1), pane4: own('#a6b7bf', 0.07, 0.15) });
+const steel = () => ({ ...paints(), white: own('#b4b1a6', 0.9, 0), dim: own('#8f8d84', 0.92, 0), lining: { ...glass(LINING), c: [0.8, 0.82, 0.82], r: 0.5 }, rubbed: own('#85837b', 0.8, 0.1), pane: own('#93a6b0', 0.42, 0.1), pane2: own('#e4ecef', 0.06, 0.05), pane3: own('#b3c0c6', 0.08, 0.1), pane4: own('#a6b7bf', 0.07, 0.15), sky: own('#a6b7bf', 0.42, 0.1) });
 
 // ---- pieces they share
 
@@ -90,7 +90,7 @@ function mirror(m, C, x, y, parent, upright = false) {
     const inn = rim(m, C, GLASS.y, GLASS.z, 0.115, 0.085), pane = (d, dir, p) => face(m, inn.map(([a, b]) => [d, a, b]), [dir, 0, 0], p);
     pane(-0.03, -1, C.pane); pane(0.03, 1, C.pane);
     // the sky in it, so that it is glass from far away
-    for (const e of [-1, 1]) for (const [a, b, p] of [[-0.2, 0.12, C.pane4]]) face(m, [[e * 0.032, a - 0.12, -0.3], [e * 0.032, b - 0.12, -0.3], [e * 0.032, b + 0.12, 0.3], [e * 0.032, a + 0.12, 0.3]], [e, 0, 0], p);
+    for (const e of [-1, 1]) for (const [a, b, p] of [[-0.2, 0.12, C.sky]]) face(m, [[e * 0.032, a - 0.12, -0.3], [e * 0.032, b - 0.12, -0.3], [e * 0.032, b + 0.12, 0.3], [e * 0.032, a + 0.12, 0.3]], [e, 0, 0], p);
   }), 'hoop');
   // its own light lies inside the glass until it shines
   m.part('shine', x, y, 0, () => m.at(x, y, 0, 0, () => { const a = GLASS.y - 0.115, b = GLASS.z - 0.115, k = 0.14; for (const e of [-1, 1]) face(m, [[a, -b + k], [a, b - k], [a - k, b], [-a + k, b], [-a, b - k], [-a, -b + k], [-a + k, -b], [a - k, -b]].map(([p, q]) => [e * 0.04, p, q]), [e, 0, 0], glass(MIRROR)); }), 'mirror');
@@ -262,11 +262,20 @@ function slung(m) {
   m.part('turn', 0, 0, 0, () => {
     bed(m, C);
     for (const s of [-1, 1]) {
-      slab(m, C, -0.4, 0.4, 0.8, 1.22, 0.42, 6.3, s, 0.14, 0.12, 0.09);
-      armour(m, C, [0, 0, s * 1.22], [0, 1, 0], [1, 0, 0], [0, 0, s], [1.35, 2.15, 2.9], [-0.25, 0.25], [C.skin, C.white], 0.05, 51 + s); armour(m, C, [0, 0, s * 1.22], [0, 1, 0], [1, 0, 0], [0, 0, s], [3.8, 5.05, 6.05], [-0.25, 0.25], [C.white, C.white], 0.05, 53 + s);
-      for (const e of [-1, 1]) { armour(m, C, [e * 0.4, 0, 0], [0, 1, 0], [0, 0, s], [e, 0, 0], [1.35, 2.2, 2.9], [0.86, 1.06], [C.skin, C.iron], 0.04, 55 + e); armour(m, C, [e * 0.4, 0, 0], [0, 1, 0], [0, 0, s], [e, 0, 0], [3.8, 4.7, 6.05], [0.86, 1.06], [C.skin, C.white], 0.04, 57 + e); }
+      // two cheeks, broad below and narrow above: a mount that carries, not a post that the gun would cross
+      const L = (y) => -1.2 + (0.45 * (y - 0.42)) / 5.18, R = (y) => 1.05 - (0.6 * (y - 0.42)) / 5.18, d = 0.12;
+      sheet(m, C, [[L(0.42), 0.42], [R(0.42), 0.42], [R(5.6), 5.6], [0.18, 6.0], [-0.48, 6.0], [L(5.6), 5.6]], 0.8, 1.22, C.skin, s);
+      const plate = (y0, y1, a, b, paint) => {
+        const at = (y, k) => lerp(L(y) + d, R(y) - d, k), pts = [[at(y0, a), y0], [at(y0, b), y0], [at(y1, b), y1], [at(y1, a), y1]].map(([x, y]) => [x, y, s * 1.22]);
+        pad(m, pts, [0, 0, s], 0, 0.05, paint, C.edge, C.dark, 0.022);
+        for (const [x, y] of shrink(pts, 0.14)) face(m, Array.from({ length: 6 }, (_, k) => [x + 0.028 * Math.cos((k / 6) * TAU), y + 0.028 * Math.sin((k / 6) * TAU), s * 1.273]), [0, 0, s], C.dark);
+      };
+      plate(0.66, 2.62, 0, 0.49, C.white); plate(0.66, 2.62, 0.51, 1, C.skin); plate(4.06, 4.7, 0, 1, C.skin); plate(4.74, 5.56, 0, 1, C.white);
+      scuff(m, [-0.9, 0.7, s * 1.274], [s, 0, 0], [0, 1, 0], 0.12, 0.022, C.rubbed, 7 + s); scuff(m, [0.3, 5.5, s * 1.274], [s, 0, 0], [0, 1, 0], 0.02, 0.1, C.rubbed, 9 + s);
+      // their sloping back and front, seen from above
+      for (const [X, e] of [[L, -1], [R, 1]]) for (const [y0, y1, paint] of [[0.8, 2.4, C.skin], [2.46, 4.1, C.white], [4.16, 5.5, e < 0 ? C.white : C.skin]]) pad(m, [[X(y0), y0, s * 0.87], [X(y1), y1, s * 0.87], [X(y1), y1, s * 1.15], [X(y0), y0, s * 1.15]], [e, 0, 0], 0, 0.045, paint, C.edge, C.dark, 0.02);
       m.cyl(0, SLUNG.y, s * 1.24, 0.3, 0.12, 8, C.edge, { axis: 'z', bevel: 0.04, turn: TAU / 16 }); m.cyl(0, SLUNG.y, s * 0.76, 0.26, 0.2, 8, C.edge, { axis: 'z', bevel: 0.03, turn: TAU / 16 });
-      topPad(m, C, -0.24, 0.24, s * 0.9, s * 1.1, 6.3, C.white, 0.05);
+      topPad(m, C, -0.4, 0.1, s * 0.9, s * 1.12, 6.0, C.white, 0.05);
     }
     // a beam between their feet keeps them from spreading
     bar(m, [-0.12, 0.72, -0.85], [-0.12, 0.72, 0.85], 0.4, 0.5, C.iron, 0.4, 0.5, C.edge);
@@ -328,15 +337,15 @@ const poseRam = (r, name, a, b, now) => { const p = [b[0] - a[0], b[1] - a[1]], 
 const about = (p, o, a) => { const [x, y] = [p[0] - o.x, p[1] - o.y]; return [o.x + x * Math.cos(a) - y * Math.sin(a), o.y + x * Math.sin(a) + y * Math.cos(a)]; };
 /** How hard each of the three chips burns while it is loaded: they light one after the other and stay lit. */
 export const burning = (load, i) => smooth((load - 0.04 - 0.3 * i) / 0.16);
-/** open 0-1: how far it has opened; load 0-1: how much it holds; out 0-1: the light goes through; aim, far, high: where the glass is, seen from its foot; chips: how much of each is left; dir: the way it stands. */
+/** open 0-1: how far it has opened; load 0-1: how much it holds; out 0-1: the light goes through; aim, far, high: where the glass is, seen from its foot; up 0-1: how far it has raised its rails; chips: how much of each is left; dir: the way it stands. */
 export function poseGate(f, o, s) {
   const r = o.put({ x: s.x, y: s.y, z: s.z }), k = GATES[f].rails, dir = s.dir ?? HOME, { slope, tilt, yaw } = aimed(f, s.far ?? 5, s.high ?? 8.7, s.aim - dir), parted = heavy(s.open, 0, 0.45);
   const fed = [0, 1, 2].map((i) => burning(s.load, i)), all = (fed[0] + fed[1] + fed[2]) / 3, grown = smooth(s.load / 0.22), wide = 0.05 + 0.13 * all + 0.12 * s.out;
   // the mirror lies flat like a lid; when all is fed it rises and turns, and the light is out
-  const turned = Math.max(s.out, heavy(s.open, 0.62, 1)), flat = tilt > 0 ? Math.PI / 2 : -Math.PI / 2;
+  const up = s.up ?? heavy(s.open, 0.08, 0.8), turned = Math.max(s.out, heavy(s.open, 0.62, 1) * (f === 1 || f === 4 ? heavy(up, 0.75, 1) : 1)), flat = tilt > 0 ? Math.PI / 2 : -Math.PI / 2;
   r.turn('turn', 0, -dir).turn('hoop', 0, 0, lerp(flat, tilt, turned)).turn('mirror', 0, yaw * turned);
   if (k) {
-    const stands = f === 1 ? slope * heavy(s.open, 0.08, 0.8) : f === 2 ? slope : slope * heavy(s.open, 0.2, 0.8);
+    const stands = f === 2 ? slope : slope * up;
     r.turn('rails', 0, 0, stands).move('left', 0, 0, -0.4 * parted).move('right', 0, 0, 0.4 * parted).size('light', (k.front - k.back - 0.4 + (REACH - 0.25) * turned) * Math.max(grown, 0.001), wide * 1.5, wide * 1.5);
     if (f === 1) for (const i of [-1, 1]) poseRam(r, `lift${i}`, ...LIFT, about(LIFT[1], k, stands));
     if (f === 4) poseRam(r, 'tilt', ...TILT, about(TILT[1], k, stands));
@@ -350,6 +359,7 @@ export function poseGate(f, o, s) {
   r.glow(LINE, lerp(0.5 + 4 * Math.min(1, s.load * 3), 0, smooth(parted * 1.5 - 0.4))).done();
 }
 export function posePrismGate(f, o, s) {
-  const lit = s.load > 0.02 || s.out > 0;
-  o.put({ x: s.x, y: s.y, z: s.z }).turn('head', 0, -s.aim).size('shine', lit ? 1 : 0.8).glow(1, 0.4 + 0.6 * s.load ** 2 + 5 * s.out).done();
+  // clear glass while the body fills; a glimmer from within at the last, then all of it
+  const near = smooth((s.load - 0.7) / 0.3);
+  o.put({ x: s.x, y: s.y, z: s.z }).turn('head', 0, -s.aim).size('shine', Math.max(s.out > 0 ? 1 : 0, 0.3 + 0.62 * near)).glow(1, 0.3 + 0.5 * near + 5 * s.out).done();
 }
