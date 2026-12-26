@@ -10,6 +10,7 @@ import { calendarTick, skyAt, type Sky } from '../../src/sim/battle/calendar';
 import { drawAgain, firstDraw } from '../../src/sim/battle/crew';
 import { eachStanding } from '../../src/sim/battle/terrain';
 import { total } from '../../src/sim/battle/goods';
+import { spanOf } from '../../src/sim/map/tiles';
 import type { CommandType, GameCommand } from '../../src/sim/types';
 
 /** The commands of the game: each must be accepted at least once in the runs. */
@@ -64,6 +65,7 @@ export const PRESSED = [
   'debug.rescue',
   'debug.goods',
   'debug.wreck',
+  'debug.build',
 ] as const satisfies readonly CommandType[];
 
 export function monkey(world: World, config: GameConfig, seed: number): GameCommand[] {
@@ -172,6 +174,17 @@ export function monkey(world: World, config: GameConfig, seed: number): GameComm
       if (rng.chance(0.2)) tiles.push(tile);
     });
     if (tiles.length > 0) out.push({ type: 'dig.mark', tiles: tiles.slice(0, 400), on: rng.chance(0.8) });
+  }
+  // A gun that takes a block of walls, at the hull: first the walls it lacks, then the gun itself, which nobody can order yet.
+  const large = Object.keys(config.buildings).filter((id) => config.buildings[id]?.layer === 'mount' && (config.buildings[id]?.w ?? 1) * (config.buildings[id]?.h ?? 1) > 1);
+  const { map } = world.state;
+  if (large.length > 0 && !b.jobs.some((j) => j.layer === 'base' && j.kind === 'build') && Object.values(map.mount).filter((m) => large.includes(m.def)).length < 2 && rng.chance(0.01)) {
+    const def = rng.pick(large);
+    const { w = 1, h = 1 } = config.buildings[def] ?? {};
+    const spot = at(rng.int(0, b.deck.size - w), rng.pick([0, b.deck.size - h]));
+    const lacks = spanOf(map, config, def, spot).filter((t) => map.base[String(t)]?.wrecked !== false);
+    if (lacks.length === 0) out.push({ type: 'debug.build', tile: spot, def });
+    else for (const tile of lacks) out.push({ type: 'build.place', def: 'wall', tile, turned: false });
   }
   if (rng.chance(b.raid ? 0.03 : 0.1)) out.push(anything(world, config, sky, rng));
   const doors = Object.keys(world.state.map.base).filter((k) => world.state.map.base[k]?.door);

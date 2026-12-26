@@ -1293,6 +1293,96 @@ function waiting(seed: number): boolean {
 }
 
 /**
+ * A gun that takes a block of walls, from the first plan to the last bolt (docs/DECISIONS.md, 2026-12-26, addendum 49): planned
+ * on planned walls, shifted by less than its own size, its wall raised under it, in a raid sent by hand and thrown down with one of
+ * its walls, mended and taken away. Saved and loaded every second. The price of the gun is not decided, so this run makes one up.
+ */
+function blocks(seed: number): boolean {
+  const base = QUICK[1] as GameConfig;
+  const { start, time, structures } = base.battle;
+  const large = (id: string): boolean => base.buildings[id]?.layer === 'mount' && (base.buildings[id]?.w ?? 1) * (base.buildings[id]?.h ?? 1) > 1;
+  const gun = Object.keys(base.buildings).find(large) as string;
+  const { w = 1, h = 1 } = base.buildings[gun] ?? {};
+  const { undecided: _none, ...known } = structures[gun] as (typeof structures)[string];
+  const battle = createGameSim({
+    ...base,
+    battle: {
+      ...base.battle,
+      raids: { ...base.battle.raids, on: false },
+      era: { ...base.battle.era, lightDays: 30 },
+      time: { ...time, hourSeconds: 8 },
+      structures: { ...structures, [gun]: { ...known, hp: 1, cost: { steel: 5 } } },
+      start: { ...start, gaps: [], hour: 8, turrets: ([[0, 8], [8, 8], [8, 0]] as const).map(([x, y]) => ({ def: 'turret', x, y })), objects: ([['heart', 3, 3], ['gearRack', 1, 7], ['materialRack', 7, 5], ['materialRack', 7, 6]] as const).map(([def, x, y]) => ({ def, x, y, turned: false })), crops: [], goods: { preservedMeal: 20, stone: 40, steel: 30 }, targets: {}, fuel: 100, research: Object.keys(base.battle.research) },
+    },
+  });
+  const { tickRate, version } = battle.config;
+  const world = battle.createWorld(seed);
+  let copy = loadWorld(saveWorld(world), version);
+  const fail = (why: string): boolean => {
+    console.log(`FAIL blocks, seed ${seed}: ${why}`);
+    return false;
+  };
+  const { map } = world.state;
+  const b = world.state.battle as BattleState;
+  const at = (x: number, y: number): number => (b.deck.y + y) * map.width + b.deck.x + x;
+  const [left, top] = seed % 2 === 0 ? [1, 1] : [2, 1];
+  const span = (x: number): number[] => Array.from({ length: w * h }, (_, i) => at(x + (i % w), top + Math.floor(i / w)));
+  const wallAt = (tile: number, def = 'wall'): GameCommand => ({ type: 'build.place', def, tile, turned: false });
+  const stands = (tile: number): boolean => map.mount[String(tile)]?.def === gun && map.mount[String(tile)]?.wrecked === false;
+  const last = span(left + 1).at(-1) as number;
+  let shots = 0;
+  let sent = 0;
+  let fell = false;
+  const steps: { name: string; orders: GameCommand[]; done(): boolean }[] = [
+    { name: 'planned on planned walls', orders: [{ type: 'debug.goods', item: 'stone', amount: 80 }, ...span(left).map((tile) => wallAt(tile)), { type: 'build.place', def: gun, tile: at(left, top), turned: false }], done: () => stands(at(left, top)) },
+    { name: 'shifted by one tile', orders: [...span(left + 1).filter((t) => !span(left).includes(t)).map((tile) => wallAt(tile)), { type: 'mount.move', from: at(left, top), to: at(left + 1, top) }], done: () => stands(at(left + 1, top)) && !stands(at(left, top)) },
+    { name: 'its wall raised', orders: [{ type: 'debug.goods', item: 'steel', amount: 30 }, wallAt(last, 'boundWall')], done: () => map.base[String(last)]?.def === 'boundWall' && stands(at(left + 1, top)) },
+    { name: 'a raid', orders: [{ type: 'debug.raid', count: 8 }], done: () => fell && sent > 0 && !b.raid },
+    { name: 'mended', orders: [{ type: 'lever.set', down: false }, { type: 'debug.goods', item: 'stone', amount: 60 }], done: () => stands(at(left + 1, top)) },
+    { name: 'taken away', orders: [{ type: 'demolish.order', tile: last }], done: () => !stands(at(left + 1, top)) && Object.values(map.mount).every((m) => m.def !== gun) },
+  ];
+  const seenBefore = nothingKnown();
+  let now = 0;
+  let since = 0;
+  for (let i = 0; i < 1200 * tickRate; i++) {
+    const step = steps[now];
+    if (!step) {
+      console.log(`ok   blocks, seed ${seed}: ${gun} ${steps.map((x) => x.name).join(', ')}, ${shots} shots, ${sent} orders by hand, in ${Math.round(i / tickRate)} s, game and loaded copy agree`);
+      return true;
+    }
+    if (i - since > 400 * tickRate) return fail(`never came to: ${step.name}`);
+    const commands: GameCommand[] = i === since ? [...step.orders] : [];
+    if (b.raid) {
+      if (!b.leverDown) commands.push({ type: 'lever.set', down: true });
+      // Any tile of it is as good as another.
+      if (i % tickRate === 3 && !fell && b.monsters.length > 0) commands.push({ type: 'turret.aim', tiles: [last], monster: b.monsters[Math.floor(i / tickRate) % b.monsters.length]?.id ?? NOBODY });
+      if (shots > 25 && !fell && sent > 0) commands.push({ type: 'debug.wreck', tile: span(left + 1)[1] as number });
+    }
+    const mark = markBattle(b, world, battle.config);
+    const { rejected, events } = battle.step(world, commands);
+    battle.step(copy, commands);
+    for (const c of commands) if (!rejected.some((r) => r.command === c)) accepted.add(c.type);
+    // The order by hand may come to nothing: nobody has to be in sight.
+    const refused = rejected.find((r) => r.command.type !== 'turret.aim');
+    if (refused) return fail(`${step.name}: ${refused.command.type} refused: ${refused.reason}`);
+    if (commands.some((c) => c.type === 'turret.aim') && rejected.length === 0) sent++;
+    for (const e of events) if (e.type === 'shot' && e.weapon === gun) shots++;
+    fell ||= map.mount[String(at(left + 1, top))]?.wrecked === true;
+    const broken = [...checkBattle(world, battle.config, true, seenBefore), ...checkBattleStep(mark, world, battle.config), ...checkHeat(mark, events, world, battle.config), ...checkFaults(events)];
+    if (broken.length > 0) return fail(`tick ${i}: ${broken.join('; ')}`);
+    if (world.over) return fail(`over: ${world.over.reason}`);
+    if (step.done()) {
+      now++;
+      since = i + 1;
+    }
+    if (i % tickRate !== 0) continue;
+    if (hashWorld(world) !== hashWorld(copy)) return fail(`the loaded game goes its own way ${i} ticks after the start`);
+    copy = loadWorld(saveWorld(copy), version);
+  }
+  return fail('never ended');
+}
+
+/**
  * Goods that lie where something is to be built (docs/design/work-goods-building.md, 8.24): plans on goods of all kinds, on a
  * floor with room and on one that is full, and now and then called off halfway. Saved and loaded every second.
  */
@@ -1413,6 +1503,7 @@ const checks: Check[] = [
   ...times(2, 'ward', 3, 9000, ward),
   ...times(2, 'waiting', 6, 10000, waiting),
   ...times(2, 'clearing', 6, 12000, clearing),
+  ...times(2, 'blocks', 6, 12000, blocks),
   ...times(2, 'fourth', 15, 11000, fourth),
   ...times(2, 'wounded', 20, 11000, wounded),
 ];
