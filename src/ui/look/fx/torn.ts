@@ -126,18 +126,18 @@ const FRAG = /* glsl */ `
       // plates of very unequal size, or they would be a pattern
       vec2 bend = (at + 2.6 * (vec2(fb(at * 0.42 + 2.0), fb(at * 0.42 + 42.0)) - 0.5) + 0.3 * (vec2(n2(at * 2.3), n2(at * 2.3 + 33.0)) - 0.5)) * 1.3;
       vec4 pl = plate(bend); vec2 mid2 = at + (pl.zw - bend) / 1.3;
-      float reach = rim * (0.8 + 0.12 * smoothstep(0.0, 0.12, uOn) + 0.14 * smoothstep(0.3, 4.6, uOn)), inside = reach - length(mid2) - 0.4 * (pl.y - 0.5) - 0.9 * (fb(mid2 * 0.6 + 13.0) - 0.5);
+      float reach = rim * (0.74 + 0.12 * smoothstep(0.0, 0.12, uOn) + 0.24 * smoothstep(0.3, 4.8, uOn)), inside = reach - length(mid2) - 0.4 * (pl.y - 0.5) - 0.9 * (fb(mid2 * 0.6 + 13.0) - 0.5);
       float white = smoothstep(0.0, 0.16, inside), line = smoothstep(0.13, 0.02, pl.x), hair = smoothstep(0.075, 0.02, pl.x);
       // near its rim it is seen what burns: crusts of unequal size drift on the white and are eaten up
-      float crust = smoothstep(0.49, 0.55, fb(at * 1.7 + at / max(r, 0.4) * -0.4 * uOn + 27.0)) * smoothstep(0.5, 0.88, r / rim) * (1.0 - line);
+      float crust = smoothstep(0.47, 0.52, fb(at * 1.7 + at / max(r, 0.4) * 0.8 * uOn + 27.0)) * smoothstep(0.42, 0.72, r / rim) * (1.0 - line);
       vec3 burn = vec3(0.97, 0.99, 1.0) * mix(2.3, 0.1 + 0.4 * fine, crust * 0.95);
       // the plates next to it stand black in glowing joints, the nearer the wider; some already glow through
-      float next = smoothstep(-0.35 - 3.4 * max(0.0, fb(mid2 * 0.42 + 60.0) - 0.3) * smoothstep(0.0, 1.2, uOn), -0.03, inside) * (1.0 - white), gap = smoothstep(0.02 + 0.11 * next, 0.0, pl.x) * next, through = smoothstep(0.55, 0.8, pl.y) * smoothstep(0.35, 0.75, fb(at * 2.4 - 0.5 * uTime)) * next;
-      vec3 beside = vec3(1.0, 0.93, 0.84) * (2.6 * gap * (0.35 + 0.65 * smoothstep(0.3, 0.6, fb(at * 1.2 + 0.4 * uTime))) + 0.5 * through);
+      float next = smoothstep(-0.35 - 3.4 * max(0.0, fb(mid2 * 0.42 + 60.0) - 0.3) * smoothstep(0.0, 1.2, uOn), -0.03, inside) * (1.0 - white), gap = smoothstep(0.02 + 0.11 * next, 0.0, pl.x) * next, through = smoothstep(0.55, 0.8, pl.y) * smoothstep(0.35, 0.75, fb(at * 2.4 - 1.1 * uTime)) * next;
+      vec3 beside = vec3(1.0, 0.93, 0.84) * (2.6 * gap * (0.35 + 0.65 * smoothstep(0.3, 0.6, fb(at * 1.2 + 0.9 * uTime))) + 0.5 * through);
       glow = mix(glow * mix(1.0, 0.3, next), burn, white) + beside; c *= 1.0 - 0.7 * next;
       // a trace of the colours of a prism, only on its edge and only here and there
       float some = smoothstep(0.42, 0.62, fb(at * 0.7 + 0.25 * uTime + 81.0)), rimmed = smoothstep(0.75, 0.0, abs(inside));
-      glow += some * rimmed * (white * smoothstep(0.2, 0.06, pl.x) * vec3(-2.4, -1.3, 0.0) + (1.0 - white) * smoothstep(0.24, 0.05, pl.x) * vec3(0.75, 0.16, 0.0));
+      glow += some * rimmed * (white * smoothstep(0.11, 0.03, pl.x) * vec3(-1.7, -0.9, 0.0) + (1.0 - white) * smoothstep(0.24, 0.05, pl.x) * vec3(0.75, 0.16, 0.0));
       glow = max(glow, 0.0) * uCore; cover = max(cover, max(white, smoothstep(0.0, 0.4, next) * 0.94));
     }
     float edge = smoothstep(${REACH.toFixed(2)}, ${(REACH - 0.5).toFixed(2)}, q);
