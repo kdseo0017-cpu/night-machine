@@ -93,6 +93,35 @@ describe('the kit', () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
+  it('works out a rock, a vein and a great lode only once while they lie there, and anew when some of it is dug or its neighbour goes', () => {
+    for (const thing of [KIT.tallRock!, KIT.oreVein!, KIT.field!, KIT.richVein!] as KitThing[]) {
+      const object = thing.model.build({ cap: 2 });
+      const rigs = object instanceof RigSet ? Object.values(object.rigs) : [object];
+      const done = rigs.map((r) => vi.spyOn(r, 'done'));
+      const joins = { left: true, right: false, front: false, back: false };
+      const draw = (x: number, amount: number, left = true): number[] => {
+        const words: Words = { x, y: 0, z: 0, yaw: 0, face: 0, aim: 0, scale: 1 };
+        thing.say({ ...restState(), seed: 0.37, amount, joins: { ...joins, left } }, words, { w: 1, h: 1, stage: 0, variant: 0 });
+        object.begin();
+        thing.model.pose(object, words, 0);
+        object.end();
+        const rig = rigs.find((r) => r.count > 0)!;
+        expect(rig.instanceMatrix.array[12]).toBeCloseTo(x, 5);
+        return [...rig.data.subarray(0, rig.width * 4)];
+      };
+      const times = (): number => done.reduce((n, d) => n + d.mock.calls.length, 0);
+      const first = draw(0, 1);
+      const dug = draw(0.1, 0.4);
+      const alone = draw(0.2, 1, false);
+      expect(times()).toBe(3);
+      expect(dug).not.toEqual(first);
+      expect(alone).not.toEqual(first);
+      for (let i = 0; i < 5; i++) expect(draw(0.2 + i / 10, 1, false)).toEqual(alone);
+      expect(times()).toBe(3);
+      expect(draw(1, 1)).toEqual(first);
+    }
+  });
+
   it.each(all)('%s keeps to its tiles and to the height the mouse goes by', (id, kit) => {
     const complain = vi.spyOn(console, 'error');
     const { w, h } = kit.wide ? { w: 2, h: 1 } : (sizes[HEARTS.some((x) => x.kit === kit) ? 'heart' : id] ?? { w: 1, h: 1 });

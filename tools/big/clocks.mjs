@@ -16,6 +16,7 @@ const CALLS = {
     ['accompany(events, real)', 'music'],
   ],
   'src/ui/look/painter.ts': [
+    ['this.maps.go(slow ? Infinity : BAKE_MS)', 'painter: light of the rooms'],
     ['this.fx.update(board, show, dt)', 'painter: effects go on'],
     ['this.fx.light(rig, show, tick)', 'painter: light of the effects'],
     ['rig.apply(tier, look, half, this.zones, combat > 0.5 ? 1 : this.home, heart, now, show.ground, rest)', 'painter: lamps'],

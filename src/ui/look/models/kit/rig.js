@@ -14,6 +14,8 @@ export const kitMaterial = {
   make: (rig, room) => lit(new THREE.MeshStandardMaterial({ name: 'kit', vertexColors: true, roughness: 0.6, metalness: 0 }), { room, vmat: true, rig }),
 };
 
+/** So many copies that lie still are kept, more than ever lie in the picture. */
+const STILL = 1500;
 const _m = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 
 function depthMaterial(uniforms) {
@@ -138,8 +140,24 @@ export class Rig extends THREE.InstancedMesh {
         mat[r + 3] = A * l3 + C * l7 + D * l11 + mat[w + 3];
       }
     }
-    // Only what is new goes to the card; from the first number that differs on all of it is written.
-    const D = this.data, at = this.at * this.width * 4;
+    if (this.keep) { this.keep.row = row.slice(); this.keep = null; }
+    return this.store();
+  }
+  /**
+   * For what lies still and is asked for in every picture, right after put(): was the copy with this number in the same state
+   * before? Then it is taken from there, and nothing is worked out; else what done() makes of it is kept.
+   */
+  still(id, ...state) {
+    this.known ??= new Map();
+    const was = this.known.get(id);
+    if (was?.row && was.state.every((v, i) => v === state[i])) { this.row.set(was.row); this.store(); return true; }
+    if (this.known.size >= STILL) this.known.clear();
+    this.known.set(id, (this.keep = { state, row: null }));
+    return false;
+  }
+  /** Writes the row down. Only what is new goes to the card; from the first number that differs on all of it is written. */
+  store() {
+    const { row } = this, D = this.data, at = this.at * this.width * 4;
     for (let j = 0; j < row.length; j++) {
       if (D[at + j] === row[j]) continue;
       D.set(row, at);
