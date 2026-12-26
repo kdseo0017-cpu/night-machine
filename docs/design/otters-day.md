@@ -1,5 +1,7 @@
 # The otters' day — old rules carried over
 
+*(This copy on `main` is older than the one on the trunk, `claude/build-3-pause`, which is the current one: `git show origin/claude/build-3-pause:docs/design/otters-day.md`.)*
+
 This document carries the old game's rules for hunger, sleep, mood, the daily schedule, food and cooking over to the new game, by the director's order of 2026-12-22: the old rules are used almost as they are; each was first checked for the trouble it would cause here; medium and weak trouble was tuned and is marked; fatal trouble would go to the director.
 
 **Open for the director:** nothing. No old rule in this field turned out to be fatal. The one closest to it, overwork, is cured by two numbers (rules 3.4 and 6.3–6.4).
@@ -11,7 +13,7 @@ Its neighbours in the same series: work, goods and building; raids and screen; p
 - `(old)` — stands as it was in the old game. `(decided)` — the director's decision for the new game, repeated where a maker needs it. `(tuned)` — an old rule that was changed; the italic line under it says how and why. `(gap)` — the old game had no answer because the thing did not exist there; a small rule that closes the hole, *[for testing]*.
 - All numbers are *[for testing]* unless a decision fixes them.
 - **Two units.** Needs, sleep, malnutrition, exhaustion, mood drift, memories, growth, spoiling and cold run in **game hours on the colony clock** (1 h = 30 s = 900 ticks at 1×). Work, eating, walking and gear changes run in **real seconds** (30 ticks/s). An old work amount of 100 is 10 s. Copying old tick numbers would make everything three times too fast.
-- When the colony clock is frozen (lever down while a raid is active), nothing in this document moves except the instant mood changes of 13.8.
+- The colony clock runs on in a raid, whatever the lever *(Changed 2026-12-26, addendum 46)*. Until then it stood still while the lever was down in a raid.
 - "At or below", "below" and "at or above" are meant exactly. Gauges run from 0 to 100, malnutrition and exhaustion from 0% to 100%. A value within 1e-9 of an end is set to the end, because "exactly 0" and "exactly 100" decide things. (old)
 - Every check in a tick uses the values from the start of that tick. (old)
 
@@ -360,7 +362,7 @@ What counts as a kitchen or a bedroom, and what breaks it, is in the body docume
 
   Simple and preserved meals give nothing.
 
-13.8 Kill, victory and "an otter is down" are shared by all and change the mood **at once** by the same amount, also with the clock frozen; the goal changes too. (old)
+13.8 Kill, victory and "an otter is down" are shared by all and change the mood **at once** by the same amount; the goal changes too. (old)
   - An otter that is down: −8 for each of the others, at most two counted (−16); given back at once when it gets up.
   - Victory wipes the kill memories. In the goal it counts once, but each victory raises the mood at once.
 
@@ -468,7 +470,7 @@ Not to be brought back: the recreation gauge; mental breaks; a loss for eating w
 
 Each is worth a test.
 
-1. **Alarm at 2:00.** All wake. Lever down: gear on, clock frozen, no needs. Lever up again: gear off (4 s), then bed until 6:00 at any rest (5.8). Those who had rest 100 keep their good sleep (13.9).
+1. **Alarm at 2:00.** All wake. Lever down: gear on; hunger and rest go on falling, nobody eats or sleeps *(Changed 2026-12-26, addendum 46)*. Lever up again: gear off (4 s), then bed until 6:00 at any rest (5.8). Those who had rest 100 keep their good sleep (13.9).
 2. **Alarm at 2:00, lever stays up.** All are awake: broken outer walls first, then the table; nobody lies down until the raid ends (5.10), except at rest 0 or on rest cure.
 3. **Raid won, lever forgotten.** The clock runs, home has no power, freezer racks stay cold 5 h, nobody eats or sleeps. The screen offers to raise the lever and names the tired. Forgotten still: all down after about 30 h, game lost.
 4. **Released at rest 0 in combat gear.** The gear comes off on the spot (4 s), then the otter sleeps. If fuel is urgent, it can be woken for a trip like anybody else.
@@ -485,7 +487,7 @@ Each is worth a test.
 15. **Wall of the bedroom wrecked in the night.** The room is open, the morning gives +5 instead of +10.
 16. **All tiles ripe at the stock limit.** They wait. As soon as mushrooms are used, harvesting goes on; nothing spoils on the tile.
 
-Always true (for the invariant checks): hunger, rest and mood within 0–100; malnutrition and exhaustion within 0–100%; malnutrition rises only at hunger 0, exhaustion only at rest 0; no needs change while the clock is frozen; an otter has at most one of good sleep / bedroom sleep; no otter in combat gear eats or sleeps while it is called to fight; reserved food is reserved by one otter only; no going to and fro between two jobs (the test: work document 17.1).
+Always true (for the invariant checks): hunger, rest and mood within 0–100; malnutrition and exhaustion within 0–100%; malnutrition rises only at hunger 0, exhaustion only at rest 0; an otter has at most one of good sleep / bedroom sleep; no otter in combat gear eats or sleeps while it is called to fight; reserved food is reserved by one otter only; no going to and fro between two jobs (the test: work document 17.1).
 
 ---
 

@@ -1,5 +1,7 @@
 # Design documents
 
+*(This copy on `main` is older than the one on the trunk, `claude/build-3-pause`, which is the current one: `git show origin/claude/build-3-pause:docs/design/README.md`.)*
+
 These documents carry the old game's rules over to this game, by the director's order of 2026-12-22.
 
 - `otters-day.md` — hunger, sleep, mood, the daily schedule, food and cooking. Builds 2 to 4.

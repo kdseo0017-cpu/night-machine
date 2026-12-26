@@ -1,5 +1,7 @@
 # Body, care and rooms
 
+*(This copy on `main` is older than the one on the trunk, `claude/build-3-pause`, which is the current one: `git show origin/claude/build-3-pause:docs/design/body-rooms-care.md`.)*
+
 This document carries over the old game's rules for health, wounds, going down and getting up, carrying, feeding, treating, beds and function rooms, by the director's order of 2026-12-22: old rules are used almost as they are; trouble they would cause in this game is graded fatal, medium or weak; medium and weak trouble is cured here without asking; fatal trouble goes to the director.
 
 **Fatal points: none.** Nothing below waits for an answer. Every number marked *[for testing]* may be moved by play.
@@ -9,9 +11,8 @@ This document carries over the old game's rules for health, wounds, going down a
 - **[as old]** at the end of a rule: carried over unchanged (only seconds instead of ticks).
 - *Changed from the old game: …* after a rule: tuned, with the reason.
 - **[decided]**: a decision of the director for this game that stands above the old rule; the section it comes from is given by its date.
-- **Two clocks.** *Seconds* are seconds of the running game (30 ticks each); they stand still only while the game is paused, and pass faster at higher speeds. *Game hours* are hours of the colony clock (30 s each at 1×); they stand still while the lever is down and a raid is active.
+- **Two units.** *Seconds* are seconds of the running game (30 ticks each); they stand still only while the game is paused, and pass faster at higher speeds. *Game hours* are hours of the same clock (30 s each at 1×) *(changed 2026-12-26, addendum 46: until then they stood still while the lever was down in a raid)*.
 - **Raid active** = from the alarm until the last monster is dead.
-- **Frozen** = raid active and lever down: the colony clock stands still.
 - **Down** = lying helpless. **Standing** = every otter that is not down, asleep ones included.
 - **Care mark** = the mark (★ ○ ▽ ✕) in the care column of the work table.
 - **Post** = the firing step an otter holds or walks to while a raid is active, or a tile the player has ordered it to in that raid. An otter that has fallen back inside has no post once it has arrived.
@@ -242,7 +243,7 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
    | 7 | 30 | 1.12 | 27 | 89 |
    | 10 | 0 | 1.60 | – | 63 |
 
-   *Changed from the old game: there bleeding was counted per game hour (0.6 per point of damage, at most 60). This game's colony clock stands still during a raid, so nobody would bleed in a fight and everybody would start bleeding when it is over. It runs on seconds instead, as fast as a player of the old game saw it: 60 in 37.5 s = 1.6 per second.*
+   *Changed from the old game: there bleeding was counted per game hour (0.6 per point of damage, at most 60). This game's colony clock stood still during a raid until 2026-12-26, so nobody would bleed in a fight and everybody would start bleeding when it is over. It runs on seconds instead, as fast as a player of the old game saw it: 60 in 37.5 s = 1.6 per second.*
 4. Bleeding never stops by itself. It goes on when the otter is down, to −100, and it runs on seconds in every state of the game: during a raid, with the lever up or down, anchored or moving. **[as old]**
 5. While an otter bleeds, nothing heals. **[as old]**
 6. Order within one tick: hits, then care that is completed, then bleeding or healing. If a hit and the end of the treatment fall in the same tick, the bleeding is 0 afterwards. **[as old]**
@@ -274,8 +275,8 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
 
 ## 13. Care during a raid
 
-1. **Frozen (lever down, raid active):** by itself only bleeding is stopped, for otters that are down and for standing ones without a post. Carrying and feeding wait until the raid is over.
-   *Changed from the old game: there the colony clock ran on in a fight and those who had not been called did all care. Here everybody is called, monsters leave the fallen alone, and beds do not heal while the clock stands still, so carrying gains nothing.*
+1. **Lever down, raid active:** by itself only bleeding is stopped, for otters that are down and for standing ones without a post. Carrying and feeding wait until the raid is over.
+   *Changed from the old game: there the colony clock ran on in a fight and those who had not been called did all care. Here everybody is called, monsters leave the fallen alone, and beds did not heal while the clock stood still, so carrying gained nothing. Since 2026-12-26 beds heal in a raid too, but with the lever down there is still nobody free to carry.*
 2. An otter that holds a post does not leave it by itself, and nobody else treats it there by itself: it has its own button (section 12, rule 4), and the player can send anybody (section 4, rule 8). An order to carry a patient during the raid is possible too.
    *Changed from the old game: called otters never helped there at all, which works only if somebody stays uncalled.*
    - What waiting costs: every second at full bleeding is 1.6 health, that is 0.2 game hours in an ordinary bed. An otter left alone from 0 to −100 lies 12.5 game hours longer in an ordinary bed. Nobody is lost for good.
@@ -285,7 +286,7 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
 
 ## 14. Healing
 
-1. Health comes back only while the otter is not bleeding, only in game hours (so not while the clock is frozen), and only lying down **[decided 2026-12-18: "health comes back only in bed"]**:
+1. Health comes back only while the otter is not bleeding, only in game hours, and only lying down **[decided 2026-12-18: "health comes back only in bed"]**:
 
    | Where it lies | Health per game hour *[for testing]* |
    |---|---|
@@ -297,7 +298,7 @@ The interim rule of section 2, rule 3, and the full health after every raid are 
 
    *Changed from the old game, twice.*
    *(a) Awake otters healed 2 there. The decision allows healing only in bed. The floor keeps a small value for one reason only: without it, an otter with no bed left would never get up again.*
-   *(b) The other values are twice the old ones (1, 4, 5, 8). Raids come every 1 to 3 days here and came every 3 to 6 days there. With the old values an otter that left a raid at −50 and is not put on rest cure would still have its major injury in 68% of the following raids and enter them with 67 health on average (old game: 0% and 100); one that sank to −100 would still be down in 18% of them. Three otters would never recover between raids. Doubled, the shares are 8% with 95 health, and 0% still down. For an otter that is not badly hurt, a normal day gives back 64 health, exactly as before (8 hours in bed × 8; before: 8 × 4 + 16 × 2).*
+   *(b) The other values are twice the old ones (1, 4, 5, 8). Raids came every 1 to 3 days here when this was counted (3 to 5 since 2026-12-24) and came every 3 to 6 days there. With the old values an otter that left a raid at −50 and is not put on rest cure would still have its major injury in 68% of the following raids and enter them with 67 health on average (old game: 0% and 100); one that sank to −100 would still be down in 18% of them. Three otters would never recover between raids. Doubled, the shares are 8% with 95 health, and 0% still down. For an otter that is not badly hurt, a normal day gives back 64 health, exactly as before (8 hours in bed × 8; before: 8 × 4 + 16 × 2).*
 2. "In bed" means lying in it, asleep or not. **[as old]**
 3. In a medical bed, with or without a sick room, the value is multiplied by 1 + 0.03 × the Medicine of the otter who last stopped this patient's bleeding. It stays until the next hit that wounds, even if that helper sleeps or is down. Without such a treatment it is 1.
    *Changed from the old game: there it counted everywhere, also in ordinary beds; the decision of 2026-12-22 (addendum 4) ties it to medical beds.*
@@ -372,7 +373,7 @@ Texts are keys; the wording is free.
 ## 19. Always true (checks for headless runs)
 
 1. −100 ≤ health ≤ 100.
-2. From build 4: health never rises in a tick in which the otter bleeds, while the clock is frozen, or while it is on its feet.
+2. From build 4: health never rises in a tick in which the otter bleeds, or while it is on its feet.
 3. An otter that is down has no job, no load, no reservation and does not move unless it is carried.
 4. A patient has at most one helper, a helper at most one patient. Every reservation of a patient belongs to a helper who is caring for it; every reservation of a bed to a helper or a sleeper who is on the way to it or lies in it.
 5. No monster ever strikes an otter that is down.

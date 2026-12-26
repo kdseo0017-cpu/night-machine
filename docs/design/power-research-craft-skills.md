@@ -1,5 +1,7 @@
 # Power, crafting, research, skills and the choice of otters — old rules fitted to the new game
 
+*(This copy on `main` is older than the one on the trunk, `claude/build-3-pause`, which is the current one: `git show origin/claude/build-3-pause:docs/design/power-research-craft-skills.md`.)*
+
 This document carries rules of the old game over to Night Machine by the director's order of 2026-12-22: old rules are used almost as they are; an independent check looks for the trouble each would cause; medium and weak trouble is tuned here without asking; only fatal trouble goes to the director. **No fatal point was found in this part.** Section 13 is only a draft, because the director keeps the rules of rescues open.
 
 What the director decided for the new game stands above everything here (decisions of 2026-12-19 to 2026-12-22; for this part above all those of 2026-12-22: the final entry, addenda 1, 3, 4, 6, 7 and 8, and the answers that came after them). Where a rule below only repeats such a decision, it is marked `[decided]`, so that the maker finds the whole system in one place.
@@ -9,7 +11,7 @@ What the director decided for the new game stands above everything here (decisio
 - `[old]` — carried over unchanged. `[tuned]` — carried over and changed; the italic line says what and why. `[gap]` — the old game had no answer and the new game needs one; kept as small as possible. `[decided]` — already decided for the new game.
 - Numbers marked *[for testing]* are starting values.
 - A *game hour* is 30 s at 1×. *Work* is given in game hours or seconds at **speed 1.0** (skill level 5). All of it is counted per tick, so every game speed gives the same result.
-- *Marks* are ★ ○ ▽ ✕ of the work table. *Clock* means the colony clock. It stands still only while a raid is active and the lever is down.
+- *Marks* are ★ ○ ▽ ✕ of the work table. *Clock* means the colony clock. It never stands still *(Changed 2026-12-26, addendum 46)*.
 - Volumes: ore 2, every other material 1. A trip is 75 volume, a rack tile 100, a floor tile 25, a lot 25.
 
 | Build | From this document |
@@ -51,6 +53,14 @@ Holds for the drill, smelter, refinery, workbench and research bench. The stove 
 ---
 
 ## 2. Home power
+
+*(Changed 2026-12-26, addendum 46.)* Power is written in kW, a tenth of the numbers used before. The sections below still count in the old way; these rules stand above them:
+
+- **The generator always runs at full output:** 50 kW at tier 1, 90 at tier 2. What nobody uses is lost; nothing stores power for ordinary turrets.
+- **It burns a fixed amount of fuel for that:** 2 an hour at tier 1, 3 at tier 2, whatever is used.
+- **The engine burns fuel directly** (section 4) and takes no power.
+- **Turrets draw nothing on standby.** With the lever up they fire with what the home leaves over; with the lever down they get everything.
+- **When its fuel is gone the generator stops:** no power for home or turrets. It does not start by itself. The player starts it again as soon as there is fuel in it. There is no switch to turn it off.
 
 ### Build 2
 
@@ -118,7 +128,7 @@ When refilling starts, who goes, who is woken and "fill up now" stand in the wor
 
 ### Build 2 (second module)
 
-1. `[decided]` Running burns 10 per game hour with one module and 5 more for each further one.
+1. `[decided]` The generator burns 2 per game hour (3 at tier 2) all the time *(Changed 2026-12-26, addendum 46)*. Driving burns 10 on top with one module and 5 more for each further one. *(Since the start with two modules, 2026-12-23: 10 with these two, 5 more for each that is bought. The examples below still count in the old way.)*
 2. `[gap]` All limits given in hours are worked out from that rate at every moment: "below 5 hours" is below 50 with one module and below 75 with two. "Half" stays 150. The hours shown drop the moment the second module is attached.
 
 ### Build 3 (chemfuel, automatic refilling)
@@ -183,7 +193,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 | Mortar | 40 steel, 6 components | 120 s | Mortar | 46 |
 | Launcher charge | 5 chemfuel | 30 s | Shockwave launcher | 1 |
 
-`[gap]` The launcher itself is not made: from the end of its research on it belongs to every set of combat gear. Charges are hauled to the combat rack; how many wait there is in raids and screen 3.4.10.
+*(Changed 2026-12-26, addendum 48: the shockwave launcher and its charge go, for now.)* `[gap]` The launcher itself is not made: from the end of its research on it belongs to every set of combat gear. Charges are hauled to the combat rack; how many wait there is in raids and screen 3.4.10.
 
 13. `[tuned]` Component crafting needs no research.
     *Changed from the old game: it cost 8 hours of research there. The director's list of six projects does not contain it, and components are needed for the second generator tier.*
@@ -296,7 +306,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 7. `[old]` At the highest level of a talent experience is kept only up to what the last step had cost: 10,880, 18,360 or 46,240.
 8. `[old]` Skills never fade.
 9. `[tuned]` **Shooting:** 16 × the gun's normal time between shots in seconds, for each shot fired, hit or miss: 16 for the otter gun. Mood and injuries do not change it. The launcher gives nothing.
-   *Changed from the old game: same amount per real second. It hangs on the shot and not on game hours, because the clock stands still in a raid. It cannot be farmed, since a raid has a fixed number of monsters. At about 23 shots a raid that is about 370 a raid and 4,400 in 30 days, before talent; the old game gave about 3,600.*
+   *Changed from the old game: same amount per real second. It hangs on the shot and not on game hours, because raids are short. It cannot be farmed, since a raid has a fixed number of monsters. At about 23 shots a raid that is about 370 a raid and 4,400 in 30 days, before talent; the old game gave about 3,600.*
 10. `[old]` **Medicine,** in one sum when done: stopping one's own bleeding 300, somebody else's 400, carrying somebody to a bed 150, feeding 100. Carrying and feeding count from build 3, bleeding from build 4.
 
 **Until the start screen exists (build 3 only)**
@@ -358,7 +368,7 @@ Price 30 steel, 1 × 2 tiles, as in build 1.
 
 ## 13. New otters
 
-Decided is only that new otters come through distress signals and a battle fought from the base. **The director keeps all other rules of rescues open (2026-12-22),** so nothing in this section is settled: it is the draft that goes to the director together with the rescue rules, before build 4. The pace of rules 1 and 3 is the director's leaning ("the old intervals, fourth otter on day 3, sixth around day 15").
+Decided is only that new otters come through distress signals and a battle fought from the base. **The director keeps all other rules of rescues open (2026-12-22),** so nothing in this section is settled: it is the draft that goes to the director together with the rescue rules, before build 4. The pace of rules 1 and 3 is the director's leaning ("the old intervals, fourth otter on day 3, sixth around day 15"). *(Changed since: the fourth otter is settled in section 6 of `raids-screen.md`; it joins around days 11 to 13, so rules 1 and 2 no longer hold. From the fifth on otters are drawn at random and shown beforehand, and nothing is filled up for the player; not built. DECISIONS, addenda 40 and 44.)*
 
 ### Build 4
 
@@ -379,6 +389,8 @@ Decided is only that new otters come through distress signals and a battle fough
 
 ## 14. After the MVP: battery (reference, not to be built now)
 
+*(Changed 2026-12-26, addenda 46 and 47: there is no fixed store of power. The great spell guns use discharge chips that are made from the power left over, carried and loaded like other ammunition; decided, not built. What follows is kept for reference only.)*
+
 1. `[old]` 1200 stored per battery, no loss on charging or discharging, 2 % of the content leaks per game hour, also when switched off. Tearing it down loses the content. A warning when the charge falls to 20 %.
 2. `[old]` Spells may use only what lies above 20 % of the total capacity, all or nothing; exactly enough is enough.
 3. *To check then:* the leak was meant to stop batteries from being piled up. It holds content at 50 × the surplus. The new generator leaves 400 to 500 spare while anchored, which allows about 17 to 20 full batteries, so the leak no longer holds anybody back here. Deck space and price must.
@@ -388,7 +400,7 @@ Decided is only that new otters come through distress signals and a battle fough
 ## 15. Not carried over
 
 - **No place in the new game:** power lines and separate grids, shelter battery, solar, wind, wood generator, breakdowns and repair with components, climate control and its 2 hours of waiting, tiers of the combat rack, old-world relay, radar, EMP rounds, first-aid kit (it had no use even in the old game), the penalty for work in the dark.
-- **Overdrive** (× 1.4 output, × 2 fuel, heat): left out. Its heat ran on game hours, and with the clock standing still in a raid it would be free power. If it is ever wanted, the heat must run on real seconds.
+- **Overdrive** (× 1.4 output, × 2 fuel, heat): left out. Its heat ran on game hours, and the clock stood still in a raid then, so it would have been free power.
 - **Dropped in the old game already and not brought back:** order lists with ~~"keep n in stock" or "without end"~~ *(Replaced 2026-12-22, DECISIONS addendum 10: the whole base has one stock target per product, shared by every machine that makes it; work starts again at 80% of the target [for testing]; a "no limit" switch stands beside the number.)*, skills fading, penalties for dirty, dark or cold laboratories. *(Changed 2026-12-25: a product is ordered so many times, until there are so many, or without end. See DECISIONS "2026-12-25 (addendum 37) — notes of the director while playing build 3, light versions 3 to 7".)*
 
 ## 16. Awkward sequences, followed to the end

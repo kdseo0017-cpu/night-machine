@@ -32,8 +32,8 @@ Never run `git commit`, `git checkout`, `git switch`, `git reset`, `git restore`
 
 ## Implementation rules
 
-- Follow `docs/ARCHITECTURE.md`. A system is `{ id, clock, update(ctx) }` and changes the world in place through `ctx`; command handlers return `{ ok: true }` or `{ ok: false, reason }`. Helper functions outside that path must not mutate their inputs; return new values.
-- Pick the clock deliberately as the contract or task says: `colony` systems stop while the colony clock is frozen during combat; `real` systems always run.
+- Follow `docs/ARCHITECTURE.md`. A system is `{ id, update(ctx) }` and changes the world in place through `ctx`; command handlers return `{ ok: true }` or `{ ok: false, reason }`. Helper functions outside that path must not mutate their inputs; return new values.
+- There is one clock, and it never stops in a fight: every system runs in every tick.
 - No `Math.random`, `Date`, `performance.now`, timers, DOM, or global mutable state in `src/core` or `src/sim` (a hygiene test enforces this). Randomness comes only from the named stream the task gives, `ctx.rng('<stream>')`; time comes only from ticks and `ctx.dt`.
 - Keep state JSON-plain: no classes, `Map`/`Set`, `undefined` or `NaN`.
 - Do not hard-code balance numbers (HP, weights, thresholds, multipliers, durations, speeds). Apart from `0`, `1` and clamp bounds, every number is read from the config (`ctx.config`, defined in `src/config`). If a needed number is missing from the config, stop and report.

@@ -1,5 +1,7 @@
 # Open questions
 
+*(This copy on `main` is older than the one on the trunk, `claude/build-3-pause`, which is the current one: `git show origin/claude/build-3-pause:docs/OPEN_QUESTIONS.md`.)*
+
 Things the code had to assume, or could not build, because no director decision covers them yet. Each
 item says what the code does today. Once the director answers, the answer goes into `docs/DECISIONS.md`
 and the item is removed here.

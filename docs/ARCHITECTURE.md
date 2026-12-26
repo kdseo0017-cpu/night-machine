@@ -1,5 +1,7 @@
 # Architecture
 
+*(This copy on `main` is older than the one on the trunk, `claude/build-3-pause`, which is the current one: `git show origin/claude/build-3-pause:docs/ARCHITECTURE.md`. It describes the old code on `main`, with two clocks and a freeze; the trunk has one clock that never stops.)*
+
 ## Goals
 1. **Deterministic.** The same config, seed and command log always produce the same world, bit for bit, on every machine. This is what lets bots balance the game, lets anyone replay a bug, and lets a checkpoint be re-run thousands of times.
 2. **Headless first.** The simulation runs without a browser. The UI is a thin client that sends commands and draws the state.

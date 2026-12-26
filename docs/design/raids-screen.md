@@ -1,5 +1,7 @@
 # Raids, battle and the screen: old rules fitted to the new game
 
+*(This copy on `main` is older than the one on the trunk, `claude/build-3-pause`, which is the current one: `git show origin/claude/build-3-pause:docs/design/raids-screen.md`.)*
+
 This document carries old rules over by the director's order of 2026-12-22: the old rules were tuned with care and are used almost as they are; trouble they would cause here is graded, medium and weak trouble is tuned without asking, and only fatal trouble goes to the director. It covers raid pacing and the end of a raid, what is left of the old enemies' behaviour, who shoots at whom and how well, mood in battle, the otters' shockwave launcher, alarms, automatic slowdown, information on screen, guidance, saves and automatic long runs.
 
 Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the rules of rescues, which the director keeps open.
@@ -10,7 +12,7 @@ Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the
 - *(tuned)*: an old rule changed to fit. The italic line under it says what changed and why.
 - *(added)*: a small rule without which an old rule does not work here. All of them are for testing.
 - *[for testing]*: a number to try out. Numbers go into the config, never into the rules.
-- "Hour" and "day" are colony time: 30 s and 12 min at 1×. The colony clock stands still while the lever is down **and** a raid is on (decided 2026-12-19). "Seconds" are real seconds at 1×, whether the clock stands or not.
+- "Hour" and "day" are colony time: 30 s and 12 min at 1×. There is one clock: it runs on in a fight, whatever the lever *(Changed 2026-12-26, addendum 46)*; until then it stood still while the lever was down in a raid. "Seconds" are real seconds at 1×.
 - A raid is **on** from its alarm until its last monster is gone.
 - Neighbouring documents: *work, goods and building* (with the one list of who comes first, 13.8), *otters' day*, *body, care and rooms*, *power, research, crafting and skills*. Each owns its own rules; here they are only pointed to.
 
@@ -20,9 +22,9 @@ Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the
 
 ### 1.1 When raids come
 
-1. *(decided)* The first raid comes on day 2. Later ones come 1 to 3 days apart, two on average. None starts in the two hours of warning, in the dark era or in the first 12 hours of light.
+1. *(decided)* The first raid comes on day 2. Later ones come ~~1 to 3~~ 3 to 5 days apart, ~~two~~ four on average *(changed 2026-12-24, addendum 32, on trial)*. None starts in the last 6 hours before the dark era *(two until 2026-12-26, addendum 46; the warning still comes 2 hours before it)*, in the dark era or in the first 12 hours of light. *(Decided 2026-12-26, addendum 55, not built: the great battles at the end of the demo happen inside the first dark era; how is on trial.)*
 2. *(old)* The gap is counted from the tick in which the last raid **ended**, not from its alarm. It is drawn once, in that tick.
-3. *(old)* Every length between 1 and 3 days is equally likely. No other shape: a long tail would break the promise "at most three days".
+3. *(old)* Every length between 3 and 5 days is equally likely *(1 and 3 until 2026-12-24)*. No other shape: a long tail would break the promise "at most five days".
 4. *(old)* There are never two raids at once.
 5. *(tuned)* A raid whose time falls into the quiet time (rule 1) is not dropped and does not wait at the door. It gets a new time, any moment of the 24 hours after the quiet time, all equally likely *[for testing]*.
    *Changed from the old game: it had no quiet time and could only push a raid to the end of the one before; because a raid pushed to the edge would always come exactly 12 hours after the light, and a dropped one would thin out the raids.*
@@ -31,7 +33,7 @@ Nothing in this part turned out fatal. Only section 4.1 waits: it belongs to the
    *Changed from the old game: it fixed them a day ahead, at its first notice; because here nothing is shown before the alarm. If a notice ever comes earlier, they are fixed at that moment (see "On the shelf").*
 8. *(old)* A test switch turns ordinary raids off. It is a developer option, not a game setting.
 
-What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 to 5 in 99 of 100 cycles), half of the gaps longer than 2.3 days, and never more than about 6.6 days without a raid, around a dark era.
+*(Counted with raids 1 to 3 days apart and a dark era in every ten days; both ended on 2026-12-24, addenda 31 and 32.)* What this gave (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 to 5 in 99 of 100 cycles), half of the gaps longer than 2.3 days, and never more than about 6.6 days without a raid, around a dark era.
 
 ### 1.2 While a raid is on, and how it ends
 
@@ -62,7 +64,7 @@ What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 
 2. *(old)* One chance number per shot. A gun that cannot shoot uses none.
 3. *(old)* A shooter starts waiting for its next shot only after it has really fired. An otter whose gun is ready fires at once when a target appears. *(decided: a turret aims for its full reload time first.)*
 4. *(old)* Exactly at the edge of the range is still in range.
-5. *(decided)* From the running machine, shots at monsters that do not move along with it hit half as often.
+5. *(decided)* From the running machine, shots at monsters that do not move along with it hit half as often. *(Changed 2026-12-26, addenda 46 and 48: turrets fire on the move as well; 0.9 of the chance at monsters on the wall, 0.5 at those on the ground, for testing.)*
 
 ### 1.5 The lever and leaving
 
@@ -70,7 +72,7 @@ What this gives (own calculation, 20,000 cycles): 4 raids in a ten-day cycle (3 
    *Changed from the old game: the nearest otter ran to the switchboard and pulled for one second while the others waited to change; because the alarm leaves only 30 s, a machine in the dark only 15 s, and in the old game a hungry puller and its meal could cancel each other for ever. An otter may be drawn hitting the lever if one stands beside it; nothing waits for that.*
 2. *(decided)* It is locked until an alarm sounds; after a raid the player raises it by hand.
 3. *(added)* When a raid is over and the lever is still down, a line stands on the screen until it is raised: "Raid beaten. The lever is still down: home devices are off", with a button **Raise**.
-4. *(tuned)* Pressing **Depart** while the lever is down and no raid is on raises the lever and starts folding the anchor, in one press. While a raid is on, Depart is refused with the reason "raise the lever first".
+4. *(tuned)* Pressing **Depart** while the lever is down and no raid is on raises the lever and starts folding the anchor, in one press. While a raid is on, Depart is refused with the reason "raise the lever first". *(Changed 2026-12-26, addendum 46: the machine drives with the lever down too, so Depart is free in a raid.)*
    *Changed from the old game: there releasing the crew raised the lever by itself; because here the dark can take the monsters while the lever is down, and two presses would eat into the 15 s.*
 
 ### 1.6 Automatic slowdown
@@ -147,7 +149,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 
 1. *(decided)* One line always shows the time until the dark (or the light) and the hours of fuel, generator and racks apart. *(Changed 2026-12-25: the time to the dark and the hours of fuel stand with the clock. See DECISIONS "2026-12-25 (addendum 39) — the baseline for the whole screen".)*
 2. *(old)* Basic text is one or two lines. Formulas and causes stand behind a further click.
-3. *(old)* Before a choice that costs something, the cost is shown; the choice is never blocked for it. In build 1: standby power before and after placing a turret (decided), materials given back when demolishing, seconds for folding and lowering, and what stops when the lever goes down. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)* *(Changed 2026-12-25: the bar counts what each turret draws in firing. See DECISIONS "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)*
+3. *(old)* Before a choice that costs something, the cost is shown; the choice is never blocked for it. In build 1: how many turrets can fire at once, before and after placing one (no standby power since 2026-12-26, addendum 46), materials given back when demolishing, seconds for folding and lowering, and what stops when the lever goes down. *(Changed 2026-12-23. See "2026-12-23 (addendum 12) — monsters aboard, a closing crowd, no added screen text".)* *(Changed 2026-12-25: the bar counts what each turret draws in firing. See DECISIONS "2026-12-25 (addendum 38) — light version 7 played to day 15: flame turrets, weak spots, iron lodes, power shown truly".)*
 4. *(old)* The screen never judges by itself. Whether a tile can be built on, whether a raid is on, whether fuel lasts: the screen asks the function the game itself uses. One question has one function, for every place that shows it.
 5. *(old)* A click picks the first of these on a tile: otter, turret, machine or furniture, goods on the floor or in a rack, wall or door, floor. A second click on the same thing, or a click on empty ground, closes the panel.
 6. *(old)* A panel shows only what can be done with that thing right now. If something is not possible, it says why.
@@ -162,7 +164,7 @@ Event chips of build 1: wall or door fell (red), turret lost (red), the generato
 3. *(old)* The alarm does not switch to another screen. The lever is lit, and that is all.
 4. *(old)* Building stays possible to plan during a raid; plans are worked on once the lever is up again.
 5. *(tuned)* **Result note** after every raid: kills, walls lost, turrets lost, otters down. It is a small note at the edge, does not pause, and stays until it is clicked away or the next alarm sounds.
-   *Changed from the old game: there it was a card that had to be confirmed, with power spent and loot; because raids come every two days, there is no battery and nothing is dropped, and what is left are the numbers the hidden adjustment reacts to, which the player should at least be able to see.*
+   *Changed from the old game: there it was a card that had to be confirmed, with power spent and loot; because raids came every two days when this was written (every four on average since 2026-12-24), there is no battery and nothing is dropped, and what is left are the numbers the hidden adjustment reacts to, which the player should at least be able to see.*
 6. *(decided)* Neither the note nor any other place mentions that raids adjust to the player.
 
 ### 1.11 Losing
@@ -202,16 +204,16 @@ Mood runs from 0 to 100 in the decided five steps. Shared by the whole crew unle
 1. The steps, what each does to fire rate, hit chance and work, and every number of points stand in the otters' day document (section 13). Turrets do not care about mood.
 2. *(old)* Only the lowest and the highest step touch the hit chance.
 3. *(old)* Time between two shots = the gun's own time ÷ fire rate, rounded to ticks, at least one tick (1 s becomes 38, 33, 30, 28 and 26 ticks).
-4. *(old)* Battle events change the mood **now** as well as the level it drifts to, and are cut to 0 to 100. The drift (12 up, 8 down an hour) belongs to the colony clock and stands still in a fight; the events do not.
+4. *(old)* Battle events change the mood **now** as well as the level it drifts to, and are cut to 0 to 100. The drift (12 up, 8 down an hour) goes on in a fight as well *(Changed 2026-12-26, addendum 46)*.
 5. *(tuned)* **Kills:** +1 each time another fifth of the raid is dead, at most +5, whoever killed. It lasts 5 hours, or until the raid ends.
    *Changed from the old game: +1 for each of the first five kills; because with 20 to 200 monsters the five would be full in the first seconds and say nothing about the fight.*
 6. *(old)* **Victory** (otters' day 13.7, 13.8) comes when a raid ends, however it ends. It wipes the kill points, and the kill of that last tick does not count extra.
 7. *(old)* **Otter down** (otters' day 13.8): with three down, the first to get up changes nothing, because two count at most.
-8. *(added)* A victory counts for 24 hours on the colony clock, so about 40% of all days are victory days (own calculation). With a bedroom and a fine meal an otter stands at 65, a victory takes it to 77: still "lively", so victories alone do not keep a crew on the top step.
+8. *(added)* A victory counts for 24 hours on the colony clock, so about 40% of all days are victory days (own calculation, with a raid every two days; fewer since 2026-12-24). With a bedroom and a fine meal an otter stands at 65, a victory takes it to 77: still "lively", so victories alone do not keep a crew on the top step.
 
 ### 2.2 Needs while a raid is on
 
-1. *(decided)* Lever down: the colony clock stands, nobody gets hungrier, sleepier or more exhausted, nothing spoils.
+1. *(decided)* Lever down: the clock runs on, so everybody gets hungrier and sleepier, and food in a rack that is no longer cold spoils *(Changed 2026-12-26, addendum 46)*. Armed otters still neither eat nor sleep by themselves.
 2. *(tuned)* Lever up: the clock runs and so do needs. Bedtime waits until the raid is over, meals do not; an ordinary meal comes after the outer walls (otters' day 5.10, work document 13.8). An otter that is called to fight answers no need (decided 2026-12-22). Without this a long chase starves a crew that has food aboard.
 3. *(decided)* The alarm wakes everyone. How released otters go back to their day: work document 13.7.
 
@@ -277,6 +279,8 @@ How much a shot teaches stands in the power document (10.9): 16 points a second 
 
 ### 3.4 The shockwave launcher
 
+*(Changed 2026-12-26, addendum 48: the shockwave launcher and its charge go, for now. What follows, and the launcher wherever this document names it, is kept for reference only.)*
+
 It takes over the role of the old rampart pulse; its edge rules come from there.
 
 1. *(decided)* An otter uses it only from a firing step. The player aims, also while paused; otters never use it by themselves; it goes exactly where the player aims. One charge comes with putting on combat gear.
@@ -311,8 +315,8 @@ Calculated: one shock takes 3.25 s of striking from everyone it moves, for a ful
 **A draft, not settled:** the director keeps the rules of rescues open (2026-12-22). These lines go to the director together with them, before build 4. They only say how rescues and ordinary raids could share the time.
 
 1. *(old)* While a rescue battle is on, no ordinary raid starts.
-2. *(tuned)* When it ends, the next ordinary raid is drawn anew from that moment, 1 to 3 days, through the quiet-time rule 1.1.5.
-   *Changed from the old game: its great battle was followed by at least 4 days of rest at an average gap of 4.5; because the gap here is 2 days, and an ordinary gap from the end is the same rest in proportion.*
+2. *(tuned)* When it ends, the next ordinary raid is drawn anew from that moment, 3 to 5 days, through the quiet-time rule 1.1.5.
+   *Changed from the old game: its great battle was followed by at least 4 days of rest at an average gap of 4.5; because the gap here was 2 days when this was written (4 since 2026-12-24), and an ordinary gap from the end is the same rest in proportion.*
 3. *(tuned)* An ordinary raid whose alarm has already sounded is fought first; the rescue battle cannot be started until it is over.
    *Changed from the old game: there an ordinary raid that was already planned still came during the great battle; because here two raids at once are ruled out and nothing is planned ahead.*
 4. *(decided)* Rescue battles neither use the base signal nor move the hidden adjustment.
@@ -320,7 +324,7 @@ Calculated: one shock takes 3.25 s of striking from everyone it moves, for a ful
 
 ### 4.2 Wounds in a fight (the body document owns them)
 
-1. Bleeding and first aid go by **real seconds**, because the colony clock stands still. Numbers: body document 11.3.
+1. Bleeding and first aid go by **real seconds**, so that they can be followed in a fight. Numbers: body document 11.3.
 2. *(old)* Where wounds change shooting: an injured eye −15 percentage points (added in 3.1.3 before the half), an injured arm 12% fewer shots (multiplied with the mood's fire rate, rounded once).
 
 ### 4.3 Alarms and windows added in build 4
@@ -388,15 +392,15 @@ The two decided gates stay: 7 days for every change and 30 days for a milestone,
 
 Rules to take out again when the thing itself is decided.
 
-1. **A notice before the alarm (radar).** Side, size and time are fixed and stored the moment anything is shown, so that switching the radar on and off cannot draw them anew. One function decides what is known, for every place on the screen. The old 24 hours would mean almost constant notice at a raid every two days; start with 6 to 8 hours *[for testing]*. The notice slows the game like the alarm.
-2. **Spells from a battery.** Checked in this order: waiting time, a powered target place, aim, discharge; nothing is spent when one fails. All or nothing; 20% always stays in the battery; each spell has its own waiting time; slows and stands do not add up. The old numbers are not taken over (decided 2026-12-21).
+1. **A notice before the alarm (radar).** Side, size and time are fixed and stored the moment anything is shown, so that switching the radar on and off cannot draw them anew. One function decides what is known, for every place on the screen. The old 24 hours would mean almost constant notice at a raid every two days (every four since 2026-12-24); start with 6 to 8 hours *[for testing]*. The notice slows the game like the alarm.
+2. **Spells from a battery.** Checked in this order: waiting time, a powered target place, aim, discharge; nothing is spent when one fails. All or nothing; 20% always stays in the battery; each spell has its own waiting time; slows and stands do not add up. The old numbers are not taken over (decided 2026-12-21). *(Changed 2026-12-26, addenda 46 and 47: no battery; the great spell guns use discharge chips that are carried and loaded.)*
 3. **Gate battles.** Progress counts only while the thing defended has power and never runs backwards; ordinary raids stop; it is won only when progress is complete, every wave has come, and no monster is left; then a rest. The old strength is not taken over: no automatic run ever won it.
 
 ## Not carried over
 
 - The enemy's morale, retreat at 60% and the "mop up at 3×" button: the last monster has to go (decided 2026-12-19).
 - Loot from the dead: otters do not go outside, and each material has its own source. A held raid is worth the victory mood.
-- Cover, hiding on walls, walking on ramparts, smoke, kinds of ammunition, siege rams, commanders: not in the MVP or gone.
+- Cover, hiding on walls, walking on ramparts, smoke, siege rams: not in the MVP or gone. *(Ammunition and a commander among the monsters stood here too; both have been decided since, addenda 40, 46 and 47, and are not built yet.)*
 - The combat preparation window, the commander's chosen formation, evacuation: replaced by the lever, the firing steps and "fall back inside".
 - The three pulses as they were, their battery and waiting times: the launcher and the shelf rules take their place.
 - Views for power lines and temperature, the outdoor temperature, the climate mark: nothing of the kind exists here.
