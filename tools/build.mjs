@@ -106,14 +106,14 @@ async function buildTogether(entry = 'together') {
 }
 
 /** Bodies out of the history: the thermite gun before its lid and spout; the rocket launcher and the railgun as they stand on their own branches (git fetch origin claude/weapons-fire claude/weapons-rail). */
-const BODIES = { './thermite-3': '54ea51e:src/ui/look/models/kit/thermite.js', './rockets-3': '51603f2:src/ui/look/models/kit/rockets.js', './rail-3': '20d4d01:tools/range/rail/guns.js' };
+const BODIES = { './thermite-4': 'f911d4e:src/ui/look/models/kit/thermite.js', './rockets-4': 'c814581:src/ui/look/models/kit/rockets.js', './rail-4': '82e821a:tools/range/rail/guns.js' };
 
 /** The bodies of the great guns side by side: tools/range/bodies.mjs. */
 async function buildBodies() {
   const range = join(root, 'tools', 'range'), kit = join(root, 'src', 'ui', 'look', 'models', 'kit');
   const plugins = [{ name: 'bodies', setup(b) {
-    b.onResolve({ filter: /^\.\/(thermite|rockets|rail)-3$/ }, ({ path }) => ({ path, namespace: 'bodies' }));
-    b.onLoad({ filter: /.*/, namespace: 'bodies' }, ({ path }) => ({ contents: execFileSync('git', ['show', BODIES[path]], { cwd: root, encoding: 'utf8' }), loader: 'js', resolveDir: path === './rail-3' ? join(range, 'rail') : kit }));
+    b.onResolve({ filter: /^\.\/(thermite|rockets|rail)-4$/ }, ({ path }) => ({ path, namespace: 'bodies' }));
+    b.onLoad({ filter: /.*/, namespace: 'bodies' }, ({ path }) => ({ contents: execFileSync('git', ['show', BODIES[path]], { cwd: root, encoding: 'utf8' }), loader: 'js', resolveDir: path === './rail-4' ? join(range, 'rail') : kit }));
   } }];
   await buildPage({ entry: join(range, 'bodies.ts'), page: join(root, 'tools', 'heart2', 'stage.html'), out: 'bodies.html', plugins });
 }
